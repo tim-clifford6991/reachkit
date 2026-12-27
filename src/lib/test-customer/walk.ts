@@ -291,6 +291,22 @@ export async function nextStep(shown: string, now: Date, send: Send): Promise<bo
   return true;
 }
 
+function gone(deleted: { error: { message: string } | null }): void {
+  if (deleted.error !== null) throw new Error(`test customer: could not delete a row: ${deleted.error.message}`);
+}
+
+/** Purges the account at the test customer's address, where there is one, and what is kept of an address after a purge. */
+async function accountGone(address: string, now: Date): Promise<void> {
+  for (const { id } of rowsOf(await db().from("users").select("id").eq("email", address))) {
+    const { lifecycleStore } = await import("@/lib/account/lifecycle/store");
+    const due = await lifecycleStore().stampTombstone(id, { deletedAt: now, purgeDueAt: now });
+    if (!due.ok) throw new Error("test customer: could not mark the account due");
+    await (await import("@/lib/account/lifecycle")).purgeAccount(id);
+  }
+  gone(await db().from("ops_events").delete().eq("read", address));
+  for (const table of ["churned_contacts", "email_suppressions"] as const) gone(await db().from(table).delete().eq("email", address.toLowerCase()));
+}
+
 /** Everything of the test customer's: the account by the one purge, then what a purge leaves of a visitor. Pressed again, it finishes.
  *  Refused while a scan runs, whose late writes would outlive it. */
 export async function deleteTestCustomer(now: Date): Promise<boolean> {
@@ -300,25 +316,17 @@ export async function deleteTestCustomer(now: Date): Promise<boolean> {
   // Once nothing refuses the delete and before any row goes, so a Stripe that does not answer leaves all of it to the next press.
   await (await import("./checkout")).endTestPayments(domain);
   // Read again: a payment that arrived meanwhile has opened an account, and with its checkout forgotten none starts from here.
-  const user = (await current())?.user ?? null;
-  if (user !== null) {
-    const { lifecycleStore } = await import("@/lib/account/lifecycle/store");
-    const due = await lifecycleStore().stampTombstone(user.id, { deletedAt: now, purgeDueAt: now });
-    if (!due.ok) throw new Error("test customer: could not mark the account due");
-    await (await import("@/lib/account/lifecycle")).purgeAccount(user.id);
-  }
-  const gone = (deleted: { error: { message: string } | null }): void => {
-    if (deleted.error !== null) throw new Error(`test customer: could not delete a row: ${deleted.error.message}`);
-  };
+  await accountGone(address, now);
   const scans = rowsOf(await db().from("scans").select("id").eq("domain", domain)).map((row) => row.id);
   gone(await db().from("leads").delete().eq("domain", domain));
   for (const table of ["fetch_facts", "fetch_text", "fetches"] as const) gone(await db().from(table).delete().in("scan_id", scans));
   gone(await db().from("site_profiles").delete().eq("domain", domain));
-  gone(await db().from("ops_events").delete().in("read", [domain, address]));
-  for (const table of ["churned_contacts", "email_suppressions"] as const) gone(await db().from(table).delete().eq("email", address.toLowerCase()));
-  // Last, since the scan is what a second press finds the rest by.
+  gone(await db().from("ops_events").delete().eq("read", domain));
+  // Last of these, since the scan is what a second press finds the rest by.
   gone(await db().from("scans").update({ supersedes_scan_id: null }).eq("domain", domain));
   gone(await db().from("scans").delete().eq("domain", domain));
   (await import("@/lib/scan/report-cache")).invalidateReport(domain);
+  // Once more: a payment event already past its checks may have written its account since.
+  await accountGone(address, now);
   return true;
 }

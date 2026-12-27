@@ -264,12 +264,13 @@ it("is paid for with Stripe's test card, and each Stripe mode reaches its own ac
     import("@/lib/test-customer/walk"), import("@/lib/scan/run"), import("../account/stripe-double"), import("../stores"), import("../account/identity/fake-auth"), import("stripe"), import("@/lib/account/provisioning/webhook"), import("@/lib/account/billing"), import("@/lib/account/provisioning/provision"), import("@/lib/config/env"),
   ]);
   const auth = newFakeAuth();
-  setIdentityAuth({ ...fakeIdentityAuth(auth), ensureUser: async (email) => ({ ok: true, userId: (auth.users.find((u) => u.email === email.toLowerCase()) ?? addAuthUser(auth, { id: crypto.randomUUID(), email })).id }) });
+  const identity: ReturnType<typeof fakeIdentityAuth> = { ...fakeIdentityAuth(auth), ensureUser: async (email) => ({ ok: true, userId: (auth.users.find((u) => u.email === email.toLowerCase()) ?? addAuthUser(auth, { id: crypto.randomUUID(), email })).id }) };
+  setIdentityAuth(identity);
   // Two Stripes, each checking a signature as Stripe's own code does.
   const real = newStripeDouble(), test = { ...newStripeDouble(), sessionPrefix: "cs_test_" };
   const signed = (state: typeof real) => ({ ...stripeDouble(state), webhooks: Stripe.webhooks }) as never;
   setStripe(signed(real));
-  const testVendor = signed(test) as { subscriptions: { cancel: (id: string) => Promise<unknown> } };
+  const testVendor = signed(test) as { subscriptions: Record<"cancel" | "retrieve", (id: string) => Promise<unknown>> };
   setTestStripe(testVendor as never);
   const webhook = async (mode: "main" | "test", type: string, object: object, livemode = mode === "main", secret = mode === "main" ? env.STRIPE_WEBHOOK_SECRET : "whsec_test") => {
     const payload = JSON.stringify({ id: `evt_${crypto.randomUUID()}`, object: "event", type, livemode, data: { object } });
@@ -385,6 +386,33 @@ it("is paid for with Stripe's test card, and each Stripe mode reaches its own ac
   expect(opened).toContain("cs_test_2");
   expect(test.cancelled).toContain("sub_untold");
   await webhook("test", "checkout.session.completed", { id: "cs_test_2" });
+
+  // A payment event past its checks when the delete begins, whose account is written once the scan row has gone.
+  await start();
+  await openPayment(new Date());
+  const last = (await walk()).address, send = globalThis.fetch;
+  pay("cs_test_3", test, { email: last, key: "last", livemode: false });
+  // 1: past its checks. 2: the scan row has gone. 3: the account is written, and its site is not. 4: deleted.
+  let stage = 0;
+  const reached = (wanted: number) => vi.waitFor(() => expect(stage).toBeGreaterThanOrEqual(wanted), 30_000);
+  setIdentityAuth({ ...identity, ensureUser: async (email) => ((stage = 1), await reached(2), identity.ensureUser(email)) });
+  testVendor.subscriptions.retrieve = async () => ((stage = 3), await reached(4), Promise.reject(new Error("down")));
+  const event = expect(webhook("test", "checkout.session.completed", { id: "cs_test_3" })).rejects.toThrow("redelivered");
+  await reached(1);
+  vi.stubGlobal("fetch", async (...asked: Parameters<typeof fetch>) => {
+    const answer = await send(...asked);
+    if (stage === 1 && asked[1]?.method === "DELETE" && String(asked[0]).includes("/scans?domain=")) {
+      stage = 2;
+      await reached(3);
+      opened = users(last);
+    }
+    return answer;
+  });
+  expect(await deleteTestCustomer(new Date())).toBe(true);
+  vi.stubGlobal("fetch", send);
+  expect([opened, users(last)]).toEqual([expect.stringContaining("cs_test_3"), ""]);
+  stage = 4;
+  await event;
 
   // A Stripe that does not answer stops the delete; a checkout it no longer holds does not.
   await start();
