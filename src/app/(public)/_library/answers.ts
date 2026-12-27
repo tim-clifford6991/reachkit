@@ -3,9 +3,7 @@
 // figure was read on the vendor's own page on 2026-10-15.
 import { turnedTo } from "@/lib/free-page/turn";
 import { PRODUCT as P } from "./product";
-import type { Answer } from "./types";
-
-const FREE_TIER = turnedTo({ name: "ReachKit free scan", terms: "free, no account" }, { name: "ReachKit free page", terms: "free, sent by email" });
+import type { Answer, TierRow } from "./types";
 
 export const ANSWERS: readonly Answer[] = [
   {
@@ -34,12 +32,10 @@ export const ANSWERS: readonly Answer[] = [
             { name: "Seobility Basic", terms: "free", limit: "3 competitors", amount: 3 },
             { name: "Moz Keyword Gap", terms: "part of Competitive Research", limit: "up to 3", amount: 3 },
             { name: "Seobility Premium", terms: "paid, 14-day trial", limit: "20 competitors", amount: 20 },
-            {
-              ...FREE_TIER,
-              limit: turnedTo(`the ones on Google's first page for ${P.searches} searches`, "one page written, no competitors"),
-              amount: turnedTo(null, 0),
-              ours: true,
-            },
+            ...turnedTo<TierRow[]>(
+              [{ name: "ReachKit free scan", terms: "free, no account", limit: `the ones on Google's first page for ${P.searches} searches`, amount: null, ours: true }],
+              []
+            ),
             { name: "ReachKit", get terms() { return `${P.price} a month`; }, limit: `up to ${P.competitors}, every Monday`, amount: Number(P.competitors), ours: true },
           ],
         },
@@ -50,7 +46,7 @@ export const ANSWERS: readonly Answer[] = [
             { name: "Seobility Basic", terms: "free", limit: "10 searches · weekly", amount: 10 },
             { name: "Seobility Premium", terms: "paid", limit: "300 searches · daily", amount: 300 },
             { name: "Moz Pro Campaigns", terms: "free trial", limit: "weekly · count not stated", amount: null },
-            { ...FREE_TIER, limit: turnedTo(`${P.searches} searches · once`, "one page written, no searches"), amount: turnedTo(Number(P.searches), 0), ours: true },
+            ...turnedTo<TierRow[]>([{ name: "ReachKit free scan", terms: "free, no account", limit: `${P.searches} searches · once`, amount: Number(P.searches), ours: true }], []),
             {
               name: "ReachKit",
               get terms() {
