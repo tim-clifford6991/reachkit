@@ -83,13 +83,17 @@ export const MAIL_COPY = Object.freeze({
   "mail.setupReminder.heading": "Finish Setup for Your First Page",
   "mail.setupReminder.action": "Finish Setup",
   "mail.setupReminder.written": "Your first page is written and waiting.",
-  "mail.setupReminder.connect": "One setting at {provider} puts it live.",
+  // Setup is done and only the record is missing: the mail then carries it.
+  "mail.setupReminder.line.subject": "Your first page waits for one line",
+  "mail.setupReminder.line.heading": "One Line Puts Your Page Live",
   "mail.setupReminder.connectAny": "Connecting your website puts it live.",
   // SPEC §5: the connect steps a buyer sends to their web person, who never asked for mail from us.
   "mail.webPerson.subject": "Add one DNS record for {domain}",
   "mail.webPerson.heading": "Add One DNS Record for {domain}",
   "mail.webPerson.preheader": "One record, about 5 minutes. Reply to reach the person who asked.",
-  "mail.webPerson.intro": "Someone at {domain} asked us to send you these steps. Replying reaches them, not us.",
+  "mail.webPerson.intro": "{email} uses ReachKit to publish pages at {host}, and asked us to send you this.",
+  "mail.webPerson.safe": "It adds one record. The website and email stay as they are.",
+  "mail.webPerson.done": "Once it’s saved, you’re done. We tell them when it works.",
   "mail.reason.webPerson": "Someone at {domain} typed your address to send you this. We use it for nothing else.",
 
   // What `POST /api/lead` answers with. The adapter maps each arm of `captureLead()` to one of
@@ -184,7 +188,7 @@ export const MAIL_COPY = Object.freeze({
   "mail.weekly.standing": "Your Overview shows where each page stands this week.",
   // The first row while the hosted address waits for its record, every Monday until it is
   // connected.
-  "mail.weekly.connect": "Your pages are written but can't go live at {host} yet. Add one line at the company you bought your address from.",
+  "mail.weekly.connect": "Your pages are written but can't go live at {host} yet. Add one line where you manage your address.",
   "mail.weekly.connect.action": "Connect Your Website",
   "mail.weekly.next": "This Week’s Pages",
   // An empty week says the week's supply, as This week's supply line does.
@@ -229,11 +233,8 @@ export const MAIL_COPY = Object.freeze({
 
   // A hosted address still waiting for its record: no page goes live there until it is connected,
   // so this mail names no moment.
-  "mail.draftReady.dest.addressNotConnected": "This page can't go live at {site} until your website is connected. Add the line below at the company you bought your address from.",
+  "mail.draftReady.dest.addressNotConnected": "This page can't go live at {site} until your website is connected.",
   "mail.draftReady.dest.addressNotConnected.noRecord": "This page can't go live at {site} until your website is connected. Your Overview shows the one line to add.",
-  "mail.draftReady.record.type": "Type",
-  "mail.draftReady.record.name": "Name",
-  "mail.draftReady.record.value": "Value",
   "mail.draftReady.waiting.subject": "Your page waits for your website",
   "mail.draftReady.waiting.preheader": "Connect your website and it goes live.",
 

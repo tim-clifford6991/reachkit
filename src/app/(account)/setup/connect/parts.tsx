@@ -1,17 +1,17 @@
 // SPEC §5 — the parts setup's Connect step and `/setup/connect`
-// both draw, as plate F7 lays them out: the record to paste, its steps behind one press, the send to a web person, the
-// week that needs nothing more, and the foot bar with doing it later beside the check. daisyUI and lucide only.
+// both draw, as plate F7 lays them out: the record to add, the send to a web person, the week that needs nothing more,
+// and the foot bar with doing it later beside the check. daisyUI and lucide only.
 "use client";
 
 import type React from "react";
 import Link from "next/link";
-import { Check, ChevronDown, RefreshCcw } from "lucide-react";
+import { Check, RefreshCcw } from "lucide-react";
 import { WEEK_PLAN } from "@/lib/config/constants";
 import { fill } from "@/lib/presentation/copy/fill";
 import type { DnsRecord } from "@/lib/publish/setup/cards";
 import type { HostnameState } from "@/lib/publish/destinations/hosted/hostname";
 import type { CheckKeys } from "../../_destination/CheckConnection";
-import { CnameRecord, CopyValue, SendSteps } from "../../_destination/CnameRecord";
+import { CnameRecord, SendSteps } from "../../_destination/CnameRecord";
 import { PRIMARY, QUIET, REGION } from "../frame";
 import type { ConnectWords } from "../words";
 
@@ -20,17 +20,9 @@ export const APP_PATH = "/app";
 
 const ICON = { strokeWidth: 1.75, "aria-hidden": true } as const;
 const BOX = "card border border-base-300 bg-base-100 shadow-(--shadow-card)";
-const COPY_BUTTON = "btn btn-ghost btn-sm min-h-11 shrink-0 text-primary";
 const LATER = "btn btn-ghost h-11 shrink-0 text-(length:--t-body) text-primary";
 /** Two rows on a phone (doing it later over Back and the check), one row from `lg`, on the two columns' measure. */
 const CONNECT_BAR = "mx-auto grid w-full max-w-[calc(var(--w-wide)+2rem)] min-w-0 grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-2 px-4 py-3 lg:flex";
-
-const STEPS = [
-  "setup.connect.steps.1",
-  "setup.connect.steps.2",
-  "setup.connect.steps.3",
-  "setup.connect.steps.4",
-] as const satisfies readonly (keyof ConnectWords)[];
 
 const WEEK_LINES = [
   "setup.connect.week.1",
@@ -45,56 +37,13 @@ export const CHECK_KEYS: CheckKeys = {
   icon: RefreshCcw,
 };
 
-/** The site address a record sits under, and the record's name in it:
- *  `hostFor` composes every name as `<label>.<address>`. */
-export function split(name: string): { label: string; address: string } {
-  const dot = name.indexOf(".");
-  return { label: name.slice(0, dot), address: name.slice(dot + 1) };
-}
-
-/** The record as three rows to copy, and the steps behind one press. `name`
- *  stands in the Name row's value where the founder still chooses the label. */
+/** The record to add, and the send for whoever adds it. `name` stands in the Name row where the founder still chooses the label. */
 export function DnsCard(p: { record: DnsRecord; state?: HostnameState; name?: React.ReactNode; prepare?: () => Promise<boolean>; words: ConnectWords }): React.JSX.Element {
-  const w = p.words;
-  const { label, address } = split(p.record.name);
-  const rows = [
-    { field: w["setup.destination.guide.field.type"], value: p.record.type, own: null },
-    { field: w["setup.destination.guide.field.name"], value: label, own: p.name ?? null },
-    { field: w["setup.destination.guide.field.value"], value: p.record.value, own: null },
-  ];
   return (
     <section className={BOX} data-testid="setup-dns">
-      <div className="card-body gap-2 p-5">
-        <h2 className="text-(length:--t-body) font-bold wrap-anywhere">{fill(w["setup.connect.record.title"], { domain: address })}</h2>
-        <p className={`mb-1 ${QUIET}`}>{w["setup.connect.record.usually"]}</p>
-        <div data-testid="setup-record">
-          {rows.map((row) => (
-            <div key={row.field} className="grid min-h-14 min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 border-t border-base-300 py-1.5 sm:grid-cols-[3rem_minmax(0,1fr)_auto]">
-              <span className={`max-sm:col-span-2 ${QUIET}`}>{row.field}</span>
-              {row.own ?? <span className="min-w-0 grow font-mono text-sm break-all">{row.value}</span>}
-              <CopyValue text={row.value} field={row.field} name={fill(w["setup.connect.record.copy"], { field: row.field })} className={COPY_BUTTON} words={w} />
-            </div>
-          ))}
-        </div>
-        {/* daisyUI `collapse`, so a closed section lays out nothing that could escape it. */}
-        <details className="group collapse min-w-0 rounded-none border-t border-base-300" data-testid="setup-connect-steps">
-          <summary className="collapse-title flex min-h-11 items-center gap-2 p-0 text-sm font-semibold text-primary">
-            <ChevronDown {...ICON} size={16} className="transition-transform group-open:rotate-180" />
-            {w["setup.connect.steps"]}
-          </summary>
-          <div className="collapse-content grid min-w-0 gap-2.5 p-0 pb-2 text-(length:--t-sm)">
-            <ol className="grid list-decimal gap-2 ps-5">
-              {STEPS.map((step) => (
-                <li key={step}>{w[step]}</li>
-              ))}
-            </ol>
-            {/* The provider's own steps, looked up from the address's nameservers, open with the steps above. */}
-            <h3 className="font-semibold">{w["setup.connect.steps.guide"]}</h3>
-            <CnameRecord record={p.record} {...(p.state === undefined ? {} : { state: p.state })} words={w} />
-          </div>
-        </details>
-        {/* Outside the fold: whoever cannot edit DNS needs this, not the steps. */}
-        {p.state === "live" ? null : <SendSteps host={p.record.name} {...(p.prepare === undefined ? {} : { prepare: p.prepare })} words={w} />}
+      <div className="card-body gap-4 p-5">
+        <CnameRecord level={2} record={p.record} name={p.name} {...(p.state === undefined ? {} : { state: p.state })} words={p.words} />
+        {p.state === "live" ? null : <SendSteps host={p.record.name} {...(p.prepare === undefined ? {} : { prepare: p.prepare })} words={p.words} />}
       </div>
     </section>
   );

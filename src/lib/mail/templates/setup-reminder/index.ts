@@ -4,7 +4,9 @@
 // paying customer outside the product.
 import { measured } from "@/lib/measure/measured";
 import type { CopyKey } from "@/lib/presentation/copy";
+import type { GuideView } from "@/lib/publish/destinations/hosted/dns-guide";
 import type { ListRow, MailBlock } from "../../blocks/types";
+import { recordBlocks } from "../record";
 
 // Keys named once, so the string-literal sweep never reads a key field as a written sentence.
 const SUBJECT = "mail.setupReminder.subject" satisfies CopyKey;
@@ -14,7 +16,9 @@ const PREHEADER = "mail.setupReminder.preheader" satisfies CopyKey;
 const ACTION = "mail.setupReminder.action" satisfies CopyKey;
 const REASON = "mail.reason.setupReminder" satisfies CopyKey;
 const WRITTEN = "mail.setupReminder.written" satisfies CopyKey;
-const CONNECT_AT = "mail.setupReminder.connect" satisfies CopyKey;
+const LINE_SUBJECT = "mail.setupReminder.line.subject" satisfies CopyKey;
+const LINE_HEADING = "mail.setupReminder.line.heading" satisfies CopyKey;
+const SAFE = "setup.connect.safe" satisfies CopyKey;
 const CONNECT = "mail.setupReminder.connectAny" satisfies CopyKey;
 const CONNECT_ACTION = "setup.connect.title" satisfies CopyKey;
 const ROW_PAY = "mail.setupReminder.row.pay" satisfies CopyKey;
@@ -41,31 +45,35 @@ export interface SetupReminderMail {
   readonly reason: CopyKey;
 }
 
-/** A stamped site that is not live is asked for the one missing step, Connect, by its DNS provider where that is known. */
+/** A stamped site that is not live is asked for the one missing step, Connect. `record` is the record its host still
+ *  needs; `null` where that is not what is missing. */
 export interface ConnectPending {
   readonly written: boolean;
-  readonly provider: string | null;
+  readonly record: { readonly host: string; readonly view: GuideView } | null;
 }
 
-function connectBlocks(c: ConnectPending): MailBlock[] {
-  const step: MailBlock =
-    c.provider === null
-      ? { block: "paragraph", text: CONNECT }
-      : { block: "paragraph", text: CONNECT_AT, vars: { provider: c.provider } };
-  return c.written ? [{ block: "paragraph", text: WRITTEN }, step] : [step];
+function connectBlocks({ written, record }: ConnectPending): MailBlock[] {
+  return [
+    ...(written ? [{ block: "paragraph", text: WRITTEN } as const] : []),
+    ...(record === null
+      ? [{ block: "paragraph", text: CONNECT } as const]
+      : [{ block: "paragraph", text: SAFE, vars: { host: record.host } } as const, ...recordBlocks(record.view)]),
+  ];
 }
 
 /** `place` is whether the account holds a founding place; unread is `false`, so no call is offered. */
 export function buildSetupReminder(a: { signInHref: string; connect?: ConnectPending; at: Date; place?: boolean }): SetupReminderMail {
+  const line = a.connect !== undefined && a.connect.record !== null;
+  const heading = line ? LINE_HEADING : HEADING;
   return {
-    subject: SUBJECT,
+    subject: line ? LINE_SUBJECT : SUBJECT,
     // Setup is done on the connect arm, so its inbox line is the step left.
     preheader: a.connect === undefined ? PREHEADER : CONNECT,
     reason: REASON,
     blocks: [
       ...(a.connect === undefined ? [{ block: "pill", text: STEP, vars: { step: 2, steps: STEPS.length } } as const] : []),
       // Opens on its subject line, as the other sequence mails do.
-      { block: "heading", text: HEADING },
+      { block: "heading", text: heading },
       ...(a.connect === undefined
         ? [{ block: "list", items: measured(STEPS, a.at), emptyLine: HEADING } as const]
         : connectBlocks(a.connect)),
