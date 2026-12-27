@@ -4,7 +4,7 @@
 // `src/lib/account/checkout/**` import.
 import { measured } from "@/lib/measure/measured";
 import type { CopyKey } from "@/lib/presentation/copy";
-import { paidOpening, type AccountMail } from "../magic-link";
+import { paidOpening, signInAction, type AccountMail } from "../magic-link";
 
 /** Which of the two notices this is: two subjects, one body. */
 export type HostingEndOccasion = "access_ended" | "seven_days";
@@ -81,7 +81,7 @@ export function buildChaseWithLink(a: { href: string; place?: number | null }): 
     blocks: [
       ...paidOpening(a.place ?? null),
       { block: "paragraph", text: CHASE_LINK_READY },
-      { block: "action", label: CHASE_ACTION, href: a.href },
+      ...signInAction(CHASE_ACTION, a.href),
       { block: "notice", text: REACH_A_PERSON },
     ],
   };
@@ -151,7 +151,7 @@ export function buildDestinationBroken(a: { held: number; href: string; at: Date
       { block: "heading", text: BROKEN_HEADING },
       { block: "stats", shape: "tiles", items: [{ label: BROKEN_HELD, value: measured(a.held, a.at), format: "integer" }] },
       { block: "paragraph", text: BROKEN_LINE, vars: { host: a.host } },
-      { block: "action", label: BROKEN_ACTION, href: a.href },
+      ...signInAction(BROKEN_ACTION, a.href),
       { block: "notice", text: REACH_A_PERSON },
     ],
   };

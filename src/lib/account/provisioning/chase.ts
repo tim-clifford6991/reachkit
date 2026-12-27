@@ -23,7 +23,8 @@ import { MAILED_LINK_REUSE_MIN } from "@/lib/config/constants";
 import { sendEmail } from "@/lib/mail/send";
 import { buildChaseWithLink } from "@/lib/mail/templates/account";
 import { mailWaits, noteUnsent } from "@/lib/mail/unsent";
-import { issueLink } from "../identity/links";
+import { SETUP_LANDING_PATH } from "../identity/addresses";
+import { signInLinkTo } from "../identity/links";
 import { accountStore } from "../store";
 
 export type ChaseOutcome =
@@ -50,13 +51,13 @@ export async function chaseSignIn(sessionId: string, now: Date = new Date()): Pr
   const event = `chase/${account.id}`;
   if ((await mailWaits(event)) !== null) return { chased: false, because: "stopped" };
 
-  const link = await issueLink({ userId: account.id, to: account.email, purpose: "sign_in", reuseMin: MAILED_LINK_REUSE_MIN });
-  if (!link.issued) {
+  const href = await signInLinkTo({ userId: account.id, to: account.email, landsOn: SETUP_LANDING_PATH, reuseMin: MAILED_LINK_REUSE_MIN });
+  if (href === null) {
     await noteUnsent(event, "no_link");
     return { chased: false, because: "no_link" };
   }
   const place = (await founderPlaceOf(account.id, null))?.place?.place ?? null;
-  const mail = buildChaseWithLink({ href: link.url, place });
+  const mail = buildChaseWithLink({ href, place });
 
   const sent = await sendEmail({
     kind: "account",
