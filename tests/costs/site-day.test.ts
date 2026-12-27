@@ -1,10 +1,12 @@
 // tests/costs/site-day.test.ts — issue 1478: the owner's cost page, from
 // stored rows. Every figure is a sum of the rows it was read from; a charge
-// nobody reported stays unreported; a site's month is set against its net
-// price; and the day is judged on billed spend where it is known.
+// nobody reported stays unreported; a customer's 30 days are set against what
+// its price leaves, and its articles and scans add up to them; and the day is
+// judged on billed spend where it is known.
 import "../generate/env";
 import { describe, expect, it } from "vitest";
-import { costPage, type SiteDayRow, type VendorDay } from "../../src/lib/costs/site-day";
+import { customerOf, type CallRow } from "../../src/lib/costs/customer";
+import { costPage, leftOf, type SiteDayRow, type VendorDay } from "../../src/lib/costs/site-day";
 
 const NOW = new Date("2026-10-17T12:00:00.000Z");
 
@@ -28,7 +30,10 @@ const ROWS: SiteDayRow[] = [
   line({ day: "2026-10-17", site_id: "site-a", segment: null, activity: "weekly", calls: 10, estimated_cents: "30.0000", billed_cents: "27.0000", billed_calls: 10, judged_cents: "27.0000" }),
   line({ day: "2026-10-16", site_id: "site-a", segment: null, vendor: "anthropic", activity: "draft", calls: 5, estimated_cents: "15.0000", judged_cents: "15.0000" }),
   line({ day: "2026-10-16", estimated_cents: "6.0000", calls: 4, timeout_calls: 1 }),
-  // Outside the week: not counted.
+  // Outside the week and inside the 30 days.
+  line({ day: "2026-09-18", site_id: "site-a", segment: null, activity: "weekly", estimated_cents: "8.0000" }),
+  // Outside both: not counted.
+  line({ day: "2026-09-17", site_id: "site-a", segment: null, activity: "weekly", estimated_cents: "500.0000" }),
   line({ day: "2026-10-09", estimated_cents: "500.0000" }),
 ];
 
@@ -49,20 +54,51 @@ describe("the week", () => {
   });
 
   it("names a site by its domain and a free scan by its segment, and a charge nobody reported stays unreported", () => {
-    const site = page.week.find((week) => week.who.kind === "site");
+    const site = page.siteDays.find((day) => day.who.kind === "site");
     expect(site?.who).toEqual({ kind: "site", siteId: "site-a", domain: "plumber-fixture.com" });
-    expect(site?.cell).toMatchObject({ estimatedCents: 45, billedCents: 27, judgedCents: 42 });
-    const free = page.week.find((week) => week.who.kind === "segment" && week.who.segment === "free");
+    const free = page.siteDays.find((day) => day.who.kind === "segment" && day.who.segment === "free");
     expect(free?.cell).toMatchObject({ billedCents: null, timeoutCalls: 1 });
-    expect(free?.monthEurCents).toBeNull();
+  });
+});
+
+describe("a customer's 30 days", () => {
+  it("are every row of them, set against what the price leaves after sales tax and card fees", () => {
+    expect(page.customers).toHaveLength(1);
+    expect(page.customers[0]).toMatchObject({ siteId: "site-a", paying: false, days: 30, cell: { judgedCents: 50 } });
+    expect(page.customers[0]?.costEurCents).toBeCloseTo(50 / 1.0695, 6);
+    // €119 holds €19 of tax and pays 2.2% + €0.25; €10 of cost leaves €87.132 of €100.
+    const { netEurCents, leftEurCents } = leftOf(11900, 1000);
+    expect([netEurCents, leftEurCents].map((value) => Number(value.toFixed(4)))).toEqual([10000, 8713.2]);
   });
 
-  it("sets a site's month, its fixed share included, against its net price", () => {
-    const site = page.week.find((week) => week.who.kind === "site");
-    // 42¢ a week × 4.348 in euros, plus the one site's share of €0.99 Stripe fees.
-    const expected = Math.round((42 / 100 / 1.1206) * 100 * 4.348 + 99);
-    expect(site?.monthEurCents).toBe(expected);
-    expect(site?.shareOfNet).toBeCloseTo(expected / 4050, 6);
+  it("split into articles, scans, edits and calls tied to no article, each call once", () => {
+    const call = (a: Partial<CallRow>): CallRow => ({ scan_id: "week", draft_id: null, activity: "weekly", source: "serp/google/organic", cost_cents: "1.0000", billed_cents: null, ...a });
+    const draft = { title: "A page", state: "published", scheduled_for: "2026-10-16", created_at: "2026-10-16T08:00:00Z", carried_cents: 0, test: null, correction: null };
+    const read = customerOf({
+      calls: [
+        call({ billed_cents: "0.5000" }),
+        call({ source: "topic-title" }),
+        call({ activity: "draft" }),
+        call({ activity: "draft", draft_id: "live", source: "generate.write", cost_cents: "20.0000" }),
+        call({ activity: "draft", draft_id: "stopped", source: "generate.write", cost_cents: "10.0000" }),
+        call({ activity: "draft", draft_id: "test", source: "generate.write", cost_cents: "90.0000" }),
+        call({ activity: "draft", draft_id: "old", source: "generate.fit_check" }),
+        call({ activity: "draft", draft_id: "link", source: "generate.link_back", cost_cents: "0.2000" }),
+      ],
+      drafts: [
+        { ...draft, id: "live", cost_cents: "20.0000" },
+        { ...draft, id: "stopped", state: "needs_attention", scheduled_for: null, created_at: "2026-10-15T08:00:00Z", cost_cents: "10.0000" },
+        { ...draft, id: "test", state: "skipped", test: true, scheduled_for: null, cost_cents: "90.0000" },
+        { ...draft, id: "old", scheduled_for: "2026-09-10", cost_cents: "31.0000" },
+        { ...draft, id: "link", correction: { from: "live" }, cost_cents: "0.2000" },
+      ],
+      scans: [{ id: "week", tier: "weekly", status: "done", week_start: "2026-10-12", created_at: "2026-10-12T05:00:00Z", cost_cents: "2.0000", carried_cents: 0 }],
+    });
+    expect(read.articles.map((line) => [line.id, line.end, line.day])).toEqual([["live", "live", "2026-10-16"], ["test", "test", "2026-10-16"], ["stopped", "attention", "2026-10-15"], ["old", "live", "2026-09-10"]]);
+    // A test write and an article partly paid for before these days are in the total and not in the average.
+    expect(read.article).toEqual({ cents: 15, of: 2 });
+    expect(read.scans).toMatchObject([{ kind: "weekly", end: "done", split: { aiCents: 1, searchCents: 0.5, totalCents: 1.5 } }]);
+    expect([read.unassigned.totalCents, read.edits.split.totalCents, read.total.totalCents]).toEqual([1, 0.2, 123.7]);
   });
 });
 
