@@ -11,7 +11,7 @@ import { MAILED_LINK_REUSE_MIN, SETUP_REMINDER_OFFSETS_H } from "@/lib/config/co
 import { dbAdmin } from "@/lib/db";
 import { everyRow } from "@/lib/db/rows";
 import { sendEmail } from "../send";
-import { buildSetupReminder } from "../templates/setup-reminder";
+import { buildSetupReminder, type ConnectPending } from "../templates/setup-reminder";
 import { mailWaits, noteUnsent } from "../unsent";
 
 const MS_PER_HOUR = 3_600_000;
@@ -26,7 +26,6 @@ export type ReminderOutcome =
 
 interface ReminderRow {
   id: string;
-  domain: string | null;
   created_at: string;
   setup_completed_at: string | null;
   setup_reminders_sent: number;
@@ -45,7 +44,7 @@ export function dueReminderIndex(a: {
   return a.now.getTime() >= dueAt ? a.sent : null;
 }
 
-const ROW_COLUMNS = "id, domain, created_at, setup_completed_at, setup_reminders_sent, user_id";
+const ROW_COLUMNS = "id, created_at, setup_completed_at, setup_reminders_sent, user_id";
 
 /** Founders whose next reminder is due: the unfinished over the partial `idx_sites_setup_incomplete`, and the stamped inside
  *  their window and not live, filtered by `dueReminderIndex`. `created_at` stands in for the payment (§13). */
@@ -75,18 +74,18 @@ export async function sitesDueSetupReminder(now: Date = new Date()): Promise<rea
 }
 
 /** What a stamped site still lacks: live (a published page, or a destination with `health = 'ok'`), whether a page is
- *  written, and where its hosted host's DNS is managed. */
+ *  written, and the hosted address whose record is still missing. */
 interface Standing {
   live: boolean;
   written: boolean;
-  hosted: boolean;
+  waitingHost: string | null;
 }
 
 async function standingOf(row: ReminderRow): Promise<Standing> {
   const db = dbAdmin();
   const [published, destinations, written] = await Promise.all([
     db.from("publications").select("id").eq("site_id", row.id).not("published_at", "is", null).limit(1),
-    db.from("destinations").select("kind, health").eq("site_id", row.id).is("deleted_at", null),
+    db.from("destinations").select("kind, health, hostname, hostname_state").eq("site_id", row.id).is("deleted_at", null),
     db.from("drafts").select("id").eq("site_id", row.id).not("body_md", "is", null).limit(1),
   ]);
   const error = published.error ?? destinations.error ?? written.error;
@@ -95,18 +94,17 @@ async function standingOf(row: ReminderRow): Promise<Standing> {
   return {
     live: (published.data ?? []).length > 0 || held.some((d) => d.health === "ok"),
     written: (written.data ?? []).length > 0,
-    hosted: held.some((d) => d.kind === "hosted"),
+    // Once live, the record is not what is missing.
+    waitingHost: held.find((d) => d.kind === "hosted" && d.hostname_state !== "live")?.hostname ?? null,
   };
 }
 
-/** The DNS provider's name for `{provider}`, or `null` where it is not known: one free NS lookup, never a vendor call. */
-async function providerFor(domain: string): Promise<string | null> {
-  const { dnsZoneOf, dnsWhereFrom } = await import("@/lib/publish/destinations/hosted/dns-provider");
-  const zone = dnsZoneOf(domain);
-  if (zone === null) return null;
-  const { nameserversOf } = await import("@/lib/egress");
-  const where = dnsWhereFrom(await nameserversOf(zone));
-  return where.kind === "provider" ? where.provider : null;
+/** The record to carry, or `null` where the address holds none; a failed read leaves the mail without it. */
+async function missingRecord(siteId: string, host: string | null): Promise<ConnectPending["record"]> {
+  if (host === null) return null;
+  // Lazy, as the sign-in link is: this module rides the maintenance job's static imports.
+  const view = await import("../record").then(({ recordGuide }) => recordGuide({ siteId, host })).catch(() => null);
+  return view === null ? null : { host, view };
 }
 
 async function readReminderRow(siteId: string): Promise<ReminderRow | null> {
@@ -173,10 +171,7 @@ export async function sendSetupReminder(
   }
   if (href === null) return failed("no-link", "no-link");
 
-  const connect =
-    standing === null
-      ? undefined
-      : { written: standing.written, provider: standing.hosted && row.domain !== null ? await providerFor(row.domain).catch(() => null) : null };
+  const connect = standing === null ? undefined : { written: standing.written, record: await missingRecord(siteId, standing.waitingHost) };
   // A failed read is no place, so the mail offers no call it cannot keep.
   const held = await import("@/lib/account/offer/places").then(({ founderPlaceOf }) => founderPlaceOf(row.user_id, null)).catch(() => null);
   const mail = buildSetupReminder({ signInHref: href, connect, at: now, place: held?.place != null });

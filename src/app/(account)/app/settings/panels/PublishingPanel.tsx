@@ -121,7 +121,7 @@ function Where(p: { destination: SettingsDestination; words: PublishingWords }):
             {d.dns === null ? null : (
               <>
                 <CnameRecord record={d.dns} {...(live ? { state: broken ? null : ("live" as const) } : {})} words={w} />
-                {live && !broken ? null : <SendSteps host={d.dns.name} words={w} />}
+                {live && !broken ? null : <SendSteps host={d.dns.name} again={live} words={w} />}
                 {/* The destination names its own host: nothing is sent. */}
                 <CheckConnection pressClass={CHECK_PRESS} words={w} />
               </>
