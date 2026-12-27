@@ -1,5 +1,5 @@
 // The words of a page as a text reader meets them: one line per block, in page order, with nothing a person cannot see.
-import { HTMLElement, TextNode } from "node-html-parser";
+import { HTMLElement, TextNode, type Node } from "node-html-parser";
 
 const UNSEEN = new Set(["script", "style", "template", "noscript", "svg", "select", "textarea", "iframe", "head"]);
 const INLINE = new Set([
@@ -39,15 +39,31 @@ export const ADDRESS_MAX = 2_000;
 const LINKS_MAX = 2_000;
 const LABEL_MAX = 200;
 
-/** A page's links in its order. A link inside another is not read on its own, so no text is read twice. */
+/** The start of what an element says, however much stands under it. */
+function labelOf(element: HTMLElement): string {
+  let out = "";
+  const pending: Node[] = [element];
+  for (let looked = 0; looked < LABEL_MAX && out.length < LABEL_MAX; looked++) {
+    const next = pending.pop();
+    if (next === undefined) break;
+    if (next instanceof TextNode) out += new TextNode(next.rawText.slice(0, LABEL_MAX * 5)).text;
+    if (!(next instanceof HTMLElement)) continue;
+    const tag = next.rawTagName?.toLowerCase() ?? "";
+    if (UNSEEN.has(tag)) continue;
+    if (!INLINE.has(tag)) out += " ";
+    for (const child of next.childNodes.slice(0, LABEL_MAX).reverse()) pending.push(child);
+  }
+  return out.replace(/\s+/g, " ").trim().slice(0, LABEL_MAX);
+}
+
+/** A page's links in its order. */
 export function linksOf(root: HTMLElement): { href: string; label: string }[] {
   const out: { href: string; label: string }[] = [];
   const pending: HTMLElement[] = [root];
   for (let next = pending.pop(); next !== undefined && out.length < LINKS_MAX; next = pending.pop()) {
     const href = next.rawTagName?.toLowerCase() === "a" ? next.getAttribute("href") : undefined;
-    if (href === undefined) {
-      for (const child of [...next.childNodes].reverse()) if (child instanceof HTMLElement) pending.push(child);
-    } else if (href.length <= ADDRESS_MAX) out.push({ href, label: next.structuredText.slice(0, LABEL_MAX).replace(/\s+/g, " ").trim() });
+    if (href !== undefined && href.length <= ADDRESS_MAX) out.push({ href, label: labelOf(next) });
+    for (const child of [...next.childNodes].reverse()) if (child instanceof HTMLElement) pending.push(child);
   }
   return out;
 }

@@ -185,9 +185,11 @@ describe("the limits on the length of what is read", () => {
     made.mockRestore();
   });
 
-  it("passes over a link no page has, and reads a link inside a link once", () => {
+  it("passes over a link no page has, and reads a phone link inside another", () => {
     const links = `<a href="https://shop.example.com/${"/".repeat(LONG)}x">a</a>${'<a href="/contact">b'.repeat(900)}${"word ".repeat(LONG)}`;
     expect(quick(() => pagesFor(site("en", [links]), ["contact"]))).toEqual(["https://shop.example.com/contact"]);
+    const [phone] = factsFound([site("en", ['<a href="/visit">Visit <a href="tel:01270000000">01270 000000</a></a>'])]);
+    expect(phone).toMatchObject({ fact: "contact", words: "01270 000000" });
   });
 
   it("asks for every page at the reader's own size limit", async () => {
