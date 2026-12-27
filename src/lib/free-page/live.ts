@@ -49,7 +49,8 @@ export async function owedTopic(siteId: string, now: Date): Promise<string | nul
       volume: null,
       evidence: { family: "write", query: page.question, volume: unmeasured("not_attempted", now), rival: null },
       acceptance: { form: "top20", query: page.question },
-      fit_band: null,
+      // A page carries a band; no one measured this search, so it claims neither end.
+      fit_band: "reach",
     });
     topic = await topicOf(siteId, page.question);
   }
