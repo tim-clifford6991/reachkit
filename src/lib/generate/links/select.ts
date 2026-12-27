@@ -16,10 +16,11 @@
 // offered are those whose title, heading and address share the most with
 // the page's topic. A word every page of the site carries (its name) tells
 // no two pages apart and counts for nothing; a word one page carries counts
-// most. One place is kept for the page where a reader acts on what they
-// read — the pricing page, else the product or features page nearest the
-// topic — because a page with no way to the product is a dead end. No more
-// than two come from one section of the site.
+// most. One place is kept for the page where a reader buys — the pricing
+// page, else the product or features page nearest the topic, where one is
+// near it — because a page with no way to the product is a dead end. No more
+// than two come from one section of the site. The contact and booking pages
+// are offered beside them, for the closing line (`actionUrl`).
 //
 // **Earlier pages are the cluster's live ones.** A cluster target is a
 // publication with a live address, published and not since unpublished,
@@ -33,6 +34,7 @@
 // product's. A page with no words to link with is left out.
 import { CROSS_LINKS } from "@/lib/config/constants";
 import { hostOf } from "@/lib/host";
+import { reachRank } from "@/lib/site-profile/purpose";
 import type { InventoryRow, PagePurpose } from "@/lib/site-profile/types";
 import { knownLinkTargets as chooseKnownLinks } from "@/lib/known-content/links";
 import type { KnownPage } from "@/lib/known-content/types";
@@ -92,9 +94,9 @@ interface Ranked {
 }
 
 /** The site's own pages a page for `query` links to: up to
- *  `CROSS_LINKS.SITE_MAX`, the page a reader acts on first and then the
- *  pages nearest the topic. The home page and the legal pages are never
- *  among them: one is where every page already leads, the others answer no
+ *  `CROSS_LINKS.SITE_MAX`, the page a reader buys on first and then the
+ *  pages nearest the topic, then its contact and booking pages. The home
+ *  page and the legal pages are never among them: one is where every page already leads, the others answer no
  *  sentence of an article; nor is a sign-in, search or basket page. */
 export function siteLinkTargets(a: {
   domain: string;
@@ -138,11 +140,11 @@ export function siteLinkTargets(a: {
     })
     .sort((x, y) => y.score - x.score || depth(x.row.url) - depth(y.row.url));
 
-  // The page a reader acts on: the pricing page where the site has one,
-  // else the product or features page nearest the topic.
+  // The page a reader buys on: the pricing page where the site has one,
+  // else the product or features page nearest the topic, never one that shares nothing with it.
   const buying = (purpose: PagePurpose): number => (BUYING_PURPOSES as readonly PagePurpose[]).indexOf(purpose);
   const action = [...ranked]
-    .filter((each) => buying(each.row.purpose) >= 0)
+    .filter((each) => each.row.purpose === "pricing" || (buying(each.row.purpose) >= 0 && each.score > 1e-3))
     .sort(
       (x, y) => buying(x.row.purpose) - buying(y.row.purpose) || y.score - x.score || depth(x.row.url) - depth(y.row.url)
     )[0];
@@ -181,9 +183,17 @@ export function siteLinkTargets(a: {
     }
   }
 
-  return chosen.map((each) => ({
+  // Where a customer reaches the business: the main site's own page of each kind first.
+  const elsewhere = (row: InventoryRow): number => (hostOf(row.url) === hostOf(a.domain) ? 0 : 1);
+  const reach = (["contact", "book"] as const).flatMap((kind) => {
+    const rank = (each: Ranked): number => reachRank(each.row.url, kind);
+    return ranked.filter((each) => rank(each) >= 0).sort((x, y) => elsewhere(x.row) - elsewhere(y.row) || rank(x) - rank(y) || depth(x.row.url) - depth(y.row.url)).slice(0, 1);
+  });
+
+  return [...chosen.filter((each) => !reach.includes(each)), ...reach].map((each) => ({
     source: "site" as const,
-    purpose: each.row.purpose,
+    // A page read as contact by its title alone ("Contact lenses") is one to read, not where a customer writes.
+    purpose: reach.includes(each) ? ("contact" as const) : each.row.purpose === "contact" ? ("other" as const) : each.row.purpose,
     url: each.row.url,
     label: pageName(each.row),
     why:
@@ -192,6 +202,29 @@ export function siteLinkTargets(a: {
         : { kind: each === action ? ("buy" as const) : ("main" as const) },
     said: [each.row.h1, each.row.title].filter((text) => text.trim() !== ""),
   }));
+}
+
+/** A phone number, longer than any date, or an e-mail address: a line that holds one asks the reader to get in touch. */
+const REACHED_BY_RE = /(?:\d[ ()./-]{0,3}){9,}|\S@\S/;
+
+/**
+ * Where a closing line leads (SPEC §7): the page its writer linked, whatever words it linked with; else the page for
+ * what the line asks — the contact page where it gives a number or an address to reach, else the pricing page, else the
+ * product page near the topic, else the contact page. The home page where the site has none: never an address nobody read.
+ */
+export function actionUrl(closing: string, links: readonly { url: string; purpose?: string | null; why?: LinkWhy }[], domain: string): string {
+  const home = `https://${domain}/`;
+  const written = /\]\(([^)\s]+)\)/.exec(closing)?.[1];
+  const meant = written === undefined ? null : urlKey(written.startsWith("/") ? new URL(written, home).href : written);
+  if (meant !== null && meant === urlKey(home)) return home;
+  const to = (purpose: PagePurpose): string | undefined => links.find((link) => link.purpose === purpose)?.url;
+  // A main page that only fills the list is not near the topic.
+  const product = links.find((link) => (link.purpose === "product" || link.purpose === "features") && link.why?.kind !== "main")?.url;
+  return (
+    links.find((link) => meant !== null && urlKey(link.url) === meant)?.url ??
+    (REACHED_BY_RE.test(closing) ? to("contact") : (to("pricing") ?? product ?? to("contact"))) ??
+    home
+  );
 }
 
 /**
