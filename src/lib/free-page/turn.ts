@@ -21,7 +21,6 @@ const TURNS = {
   "gallery.empty.cta": "flow.site.button",
   "tools.scan.name": "turn.tools.name",
   "tools.scan.line": "flow.site.lead",
-  "tools.problem.limit": "turn.tools.limit",
   "report.reads-differently": "turn.report.stale",
   "report.locale.country-read-as": "turn.report.country",
   "legal.follow-ups.note": "turn.privacy.note",

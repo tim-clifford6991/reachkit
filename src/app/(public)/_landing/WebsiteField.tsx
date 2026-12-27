@@ -7,8 +7,8 @@ import { PageForm } from "./PageForm";
 import { ScanForm, ScanFormFromQuery, type LandingSearchParams } from "./ScanForm";
 import { scanFormWords } from "./scan-form-words";
 
-/** `domain` is a website already known, kept in the field; `initial` a refusal a per-request page hands in. */
-export function WebsiteField(p: { hero?: boolean; domain?: string; initial?: LandingSearchParams }): React.JSX.Element {
+/** `domain` is a website already known, kept in the field; `initial` a refusal a per-request page hands in; `tool` the free tool this field closes. */
+export function WebsiteField(p: { hero?: boolean; domain?: string; initial?: LandingSearchParams; tool?: string }): React.JSX.Element {
   const words = scanFormWords();
   if (flowOpen()) {
     const { fieldLabel, placeholder, problem } = words;
@@ -17,6 +17,7 @@ export function WebsiteField(p: { hero?: boolean; domain?: string; initial?: Lan
       <PageForm
         key={p.domain}
         hero={p.hero}
+        tool={p.tool}
         words={{ fieldLabel, placeholder, submit: turned("landing.submit.label") }}
         value={p.domain ?? p.initial?.value}
         problem={wrong !== undefined && Object.hasOwn(problem, wrong) ? problem[wrong as keyof typeof problem] : undefined}

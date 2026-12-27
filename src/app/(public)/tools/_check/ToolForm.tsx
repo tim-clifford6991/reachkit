@@ -3,7 +3,6 @@
 // share.
 import type React from "react";
 import { ArrowRight, Check } from "lucide-react";
-import { turned } from "@/lib/free-page/turn";
 import { copy } from "@/lib/presentation/copy";
 import type { PageRead } from "./read";
 
@@ -57,7 +56,7 @@ export function ReadProblem(p: { read: Extract<PageRead, { ok: false }> }): Reac
     p.read.problem === "address"
       ? copy("tools.problem.address")
       : p.read.problem === "limit"
-        ? turned("tools.problem.limit")
+        ? copy("tools.problem.limit")
         : p.read.problem === "robots"
           ? copy("tools.problem.robots", { url })
           : copy("tools.problem.read", { url });

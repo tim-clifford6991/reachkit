@@ -13,7 +13,6 @@ export const FREE_ASK_COPY = Object.freeze({
   "turn.gallery.heading": "No report matches that yet.",
   "turn.gallery.body": "We can write a free page for it instead.",
   "turn.tools.name": "Your First Page",
-  "turn.tools.limit": "That is the hourly limit for free checks. Try again in an hour, or get your first page free.",
   "turn.report.stale": "Scanned {date}. We’ve changed how we scan since.",
   "turn.report.country": "Searched in {country}, in {language}, because your site is in {readLanguage}.",
   "turn.report.none": "No Report for This Website",

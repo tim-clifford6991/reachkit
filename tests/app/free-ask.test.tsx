@@ -1,0 +1,131 @@
+// The free page's one switch, turned on: every ask on the website leads to the free page, and no visitor starts a free scan.
+import React from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { copy } from "@/lib/presentation/copy";
+import { FREE_ASK_COPY } from "@/lib/presentation/copy/keys/free-ask";
+import { memoryStore, newMemoryState } from "../mail/leads/memory-store";
+import { applyEnvFixture } from "../mail/env-fixture";
+import { setLeadStore } from "../stores";
+import { panelReport } from "./scan-address/panel-report";
+
+applyEnvFixture();
+const claimed = vi.hoisted(() => ({ scans: vi.fn(), reruns: vi.fn(), sent: vi.fn(), referer: "" }));
+vi.mock("@/lib/config/constants", async (original) => {
+  const real = await original<typeof import("@/lib/config/constants")>();
+  return { ...real, FREE_PAGE: { ...real.FREE_PAGE, open: true } };
+});
+vi.mock("@/lib/scan/admission", async (original) => ({ ...(await original<object>()), claimFreeScanSlot: claimed.scans }));
+vi.mock("@/lib/scan/run", () => ({}));
+vi.mock("@/lib/scan/retry", async (original) => ({ ...(await original<object>()), readRetryFacts: async () => ({ scanId: "s" }), retryOffer: () => ({ offered: true }), retryRunner: () => claimed.reruns }));
+vi.mock("@/lib/market/coherence/offer", () => ({ correctionOffer: () => ({ offered: true, as: "first" }) }));
+vi.mock("@/lib/scan/correction", () => ({
+  readCorrectionFacts: async () => ({ scanId: "s", correctionState: "none" }),
+  correctionRunner: () => claimed.reruns,
+  advanceCorrectionState: claimed.reruns,
+  freeCorrectionLeftRunning: claimed.reruns,
+}));
+vi.mock("next/headers", () => ({ headers: async () => new Headers({ referer: claimed.referer }) }));
+vi.mock("next/navigation", () => ({ usePathname: () => "/pricing", useSearchParams: () => new URLSearchParams(), redirect: vi.fn(), notFound: vi.fn() }));
+vi.mock("@/app/(public)/first-page/actions", () => ({ sendWebsite: claimed.sent }));
+
+const LABEL = copy("flow.site.button");
+const OLD = copy("landing.submit.label");
+const drawn = (element: React.JSX.Element): string => renderToStaticMarkup(element);
+const json = (body: unknown): RequestInit => ({ method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+
+beforeEach(() => vi.clearAllMocks());
+
+describe("no visitor starts a free scan", () => {
+  it("a scan press, from a page or a tab opened before, leads to the free page with the website kept", async () => {
+    const { POST } = await import("@/app/api/scan/route");
+    const url = "https://reachkit.example/api/scan";
+    const answer = await POST(new Request(url, json({ value: "Bakery.example", smoke: true, rescan: "incomplete" })));
+    expect(await answer.json()).toEqual({ ok: true, location: "/first-page?website=Bakery.example" });
+    const form = await POST(new Request(url, { method: "POST", body: new URLSearchParams({ value: "bakery.example" }) }));
+    expect([form.status, form.headers.get("location")]).toEqual([303, "https://reachkit.example/first-page?website=bakery.example"]);
+    expect(claimed.scans).not.toHaveBeenCalled();
+  });
+
+  it("a report is not measured again, whole, in part or for another market", async () => {
+    const params = { params: Promise.resolve({ domain: "bakery.com" }) };
+    const [retry, correct] = await Promise.all([import("@/app/api/report/[domain]/retry/route"), import("@/app/api/report/[domain]/correct/route")]);
+    const answers = [
+      await retry.POST(new Request("https://reachkit.example/r", json({ part: "ai_answers" })), params),
+      await correct.POST(new Request("https://reachkit.example/c", json({ category: "bakeries" })), params),
+    ];
+    for (const answer of answers) expect(await answer.json()).toEqual({ ok: false, refused: "scanning_unavailable" });
+    expect(claimed.reruns).not.toHaveBeenCalled();
+  });
+
+  it("a report takes no address for a page of its own, but the owner's walk still gives one", async () => {
+    const state = newMemoryState();
+    const { ownerAlias } = await import("@/lib/account/owner");
+    const walk = "rk-0123456789abcdef.test";
+    state.scans.set("scan-1", "bakery.example");
+    state.scans.set("scan-2", walk);
+    setLeadStore(memoryStore(state));
+    const { captureLead } = await import("@/lib/mail/leads/capture");
+    expect(await captureLead({ scanId: "scan-1", email: "anna@bakery.example", network: "n" as never })).toEqual({ captured: false, reason: "unavailable" });
+    expect(await captureLead({ scanId: "scan-2", email: ownerAlias(walk), network: "n" as never })).toMatchObject({ captured: true });
+    setLeadStore(null);
+  });
+});
+
+describe("every ask names the free page", () => {
+  it("the closing, the legal pages' band, the header, the footer and a removed page", async () => {
+    const [asks, { Header }, { Footer }, gone] = await Promise.all([import("@/app/(public)/_offer/asks"), import("@/app/(public)/_chrome/Header"), import("@/app/(public)/_chrome/Footer"), import("@/app/(public)/gone/route")]);
+    const pages = [drawn(<asks.ScoreTeaser domain="bakery.example" />), drawn(<asks.PurpleBand />), drawn(<Header />), drawn(<Footer />), await gone.GET().text()];
+    for (const html of pages) {
+      expect(html).toContain(LABEL);
+      expect(html).not.toContain(OLD);
+    }
+    expect(pages[0]).toContain('value="bakery.example"');
+    // The picture says it is an example.
+    expect(pages[0]).toMatch(new RegExp(`data-testid="finished-page"[\\s\\S]*${copy("how.example")}`));
+  });
+
+  it.each(["saas", "local"] as const)("the %s report asks with its own website in the field and offers no new scan", async (which) => {
+    const report = panelReport(which);
+    const { AddressView } = await import("@/app/(public)/scan/[domain]/_address/view");
+    const state = { kind: "report" as const, report, notice: null, control: { kind: "rescan" as const, because: "age" as const }, correction: { offered: true as const, as: "first" as const }, retryParts: ["free_page" as const, "ai_answers" as const] };
+    const html = drawn(<AddressView state={state} />);
+    expect(html).toContain(`value="${report.domain}"`);
+    for (const gone of ["control.rescan-age", "control.retry-part", "verdict.not-your-market"] as const) expect(html).not.toContain(copy(gone));
+    expect(html).not.toMatch(/\/api\/scan|lead-form/);
+    // A customer's website gets no free page, so its report asks with an empty field.
+    expect(drawn(<AddressView state={{ ...state, site: true }} />)).not.toContain(`value="${report.domain}"`);
+  });
+
+  it("a website with no report is offered the free page, and nothing is started", async () => {
+    const { AddressView } = await import("@/app/(public)/scan/[domain]/_address/view");
+    const html = drawn(<AddressView state={{ kind: "starting", domain: "bakery.example" as never }} />);
+    expect(html).toContain(copy("turn.report.none"));
+    expect(html).toContain('value="bakery.example"');
+  });
+
+  it("the field's press says which page and which link it came from, never another site's address", async () => {
+    const { askForPage } = await import("@/app/(public)/_landing/actions");
+    const from = async (referer: string, tool?: string): Promise<unknown[]> => {
+      claimed.referer = referer;
+      const form = new FormData();
+      if (tool !== undefined) form.set("ref", tool);
+      await askForPage({}, form);
+      return [form.get("from"), form.get("ref")];
+    };
+    const own = process.env.NEXT_PUBLIC_APP_URL!;
+    expect(await from(`${own}/pricing?ref=linkedin`)).toEqual(["/pricing", "linkedin"]);
+    expect(await from(`${own}/tools/on-page-check?url=x`, "onpagecheck")).toEqual(["/tools/on-page-check", "onpagecheck"]);
+    expect(await from("https://elsewhere.example/a?ref=x")).toEqual(["", ""]);
+  });
+});
+
+it("the terms and the privacy notice carry the approved sentences, and no word of the old ones", async () => {
+  const { PRIVACY, TERMS } = await import("@/app/(public)/_legal/documents");
+  const [privacy, terms] = [copy(PRIVACY.body, PRIVACY.vars), copy(TERMS.body, TERMS.vars)];
+  for (const [key, text] of Object.entries(FREE_ASK_COPY)) {
+    if (/^turn\.terms\./.test(key)) expect(terms).toContain(text);
+    if (/^turn\.privacy\.(?!note)/.test(key)) expect(privacy).toContain(text);
+  }
+  expect(terms + privacy).not.toMatch(/free report costs nothing|up to three short follow-ups|stays with that report/);
+});
