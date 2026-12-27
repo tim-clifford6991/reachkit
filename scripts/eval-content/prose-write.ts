@@ -32,6 +32,7 @@
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { bodyWords, lengthRangeFor } from "@/lib/generate/length";
+import { actionUrl } from "@/lib/generate/links/select";
 import { layoutPage, withClosing } from "@/lib/generate/pipeline/compose";
 import type { ContextPack } from "@/lib/generate/pipeline/pack";
 import { titleOf } from "@/lib/generate/pipeline/title";
@@ -181,7 +182,7 @@ async function checked(parts: PageParts, pack: ContextPack): Promise<Checked> {
     names: [pack.business.name ?? "", pack.business.domain.split(".")[0] ?? ""],
     sources: pack.facts.map((fact) => ({ passage: fact.passage, url: fact.url })),
   });
-  const markdown = withClosing(laid.body.bodyMarkdown, laid.closing, pack.links[0]?.url ?? `https://${pack.business.domain}/`);
+  const markdown = withClosing(laid.body.bodyMarkdown, laid.closing, actionUrl(laid.closing, pack.links, pack.business.domain));
   const language = pack.locale?.language ?? "en";
   const passages = pack.facts.map((fact) => fact.passage);
   const flagged = language === "en" ? await lintProse(proseText(markdown, passages)) : [];

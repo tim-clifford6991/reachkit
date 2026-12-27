@@ -84,7 +84,8 @@ export const PROFILE_PROMPT_CAPS = Object.freeze({
  *  customer's own site. Up to `SITE_MAX` pages are offered to the writer,
  *  ranked by how much they share with the page's topic across the whole
  *  crawled inventory; a page the writer linked fewer than `SITE_MIN` of
- *  has the best of the rest listed until it holds that many.
+ *  has the best of the rest listed until it holds that many. Its contact and
+ *  booking pages are offered beside them and never listed.
  *
  *  `LISTED_MAX` — the most pages the *See also* list names, of those no sentence reached.
  *
