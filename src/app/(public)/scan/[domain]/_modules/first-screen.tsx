@@ -9,7 +9,6 @@ import { shownReading } from "@/lib/scan/shown-score";
 import type { CanonicalDomain } from "@/lib/scan/domain";
 import type { FreePageSection, StoredReport } from "@/lib/scan/report";
 import { BAND_TONE } from "@/ui/bands";
-import { isTestCustomer } from "@/lib/test-customer/mark";
 import { SiteMark } from "@/ui/SiteMark";
 import { Ask } from "../../../_offer/asks";
 import { CategoryCorrection } from "../_address/correction";
@@ -136,8 +135,8 @@ export function FirstScreen(p: {
 }): React.JSX.Element {
   const { report } = p;
   const unread = nothingMeasured(p.shown, p.missing);
-  // Once the free page is open a report asks for that one, not its own; a page already written stays, and the owner's walk keeps its report's.
-  const open = flowOpen() && !isTestCustomer(report.domain);
+  // Once the free page is open a report asks for that one, not its own; a page already written stays.
+  const open = flowOpen();
   const asks = open && p.written === undefined;
   const domain = p.site ? undefined : report.domain;
   const own = asks ? null : p.freePage;

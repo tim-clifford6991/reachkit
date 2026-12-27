@@ -2,16 +2,17 @@
 import { notFound } from "next/navigation";
 import { currentSession } from "@/lib/account/identity";
 import { isOwner } from "@/lib/account/owner";
+import { isRunningTest } from "@/lib/test-customer/running";
 import { flowOpen } from "./turn";
 
 /** The owner's walk, while it is closed. */
-export async function flowAllowed(): Promise<boolean> {
-  if (flowOpen()) return true;
+export async function flowAllowed(website?: string): Promise<boolean> {
+  if (flowOpen() || (await isRunningTest(website))) return true;
   const session = await currentSession();
   return session !== null && (await isOwner(session.userId));
 }
 
 /** Asked again by every screen and every press: an action is an address of its own, open to any request. */
-export async function flowOnly(): Promise<void> {
-  if (!(await flowAllowed())) notFound();
+export async function flowOnly(website?: string): Promise<void> {
+  if (!(await flowAllowed(website))) notFound();
 }

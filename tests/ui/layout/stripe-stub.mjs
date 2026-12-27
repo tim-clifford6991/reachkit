@@ -1,4 +1,4 @@
-// Stripe's test mode as the sweep's second app reads it: the right price and coupon, and a checkout nobody has paid yet.
+// Stripe's test mode as the sweep's second app reads it: the right price and coupon.
 import { EventEmitter } from "node:events";
 import https from "node:https";
 import { syncBuiltinESMExports } from "node:module";
@@ -7,7 +7,6 @@ import { Readable } from "node:stream";
 const ANSWERS = {
   prices: { currency: "eur", unit_amount: 7900, recurring: { interval: "month" }, tax_behavior: "inclusive", active: true },
   coupons: { currency: "eur", amount_off: 3000, duration: "forever", valid: true },
-  checkout: { status: "open", url: `https://checkout.stripe.com/c/pay/cs_test_sweep#${"fid".repeat(100)}` },
 };
 
 const real = https.request;

@@ -119,7 +119,7 @@ Each setting is the owner's, in live and in test mode separately unless it says 
   active configuration whose `metadata.reachkit` matches; do not edit it in the dashboard. The
   untagged ones are left over and can be deactivated.
 - **The test customer’s card.** Beside the live four, production may hold three values from Stripe's test mode, which only
-  `/app/test-customer` uses: `STRIPE_TEST_SECRET_KEY`, `STRIPE_TEST_LIST_PRICE_ID` (€79, the fields above) and
+  the test customer uses: `STRIPE_TEST_SECRET_KEY`, `STRIPE_TEST_LIST_PRICE_ID` (€79, the fields above) and
   `STRIPE_TEST_WEBHOOK_SECRET`, from a test-mode endpoint at `{app origin}/api/stripe/test-webhook` on the same API version with
   the events of `src/lib/account/provisioning/events.ts`. The coupon `launch-offer` must exist there too: €30 off, `eur`, forever.
   The page names whatever is missing or wrong and opens no checkout until it is right. Delete the test customer before removing
@@ -302,11 +302,11 @@ curl -sS -X POST https://reachkit.app/api/ops/trigger \
 ```
 
 **The test customer** is another thing: one pretend customer, not a business, for walking the whole app at 0¢. Signed in at one of
-`OWNER_EMAILS`, open `/app/test-customer` and press Start. Follow the report address it shows in a private window, and give the mail
-address it shows wherever one is asked for. Next runs the next timed step by moving the test customer's own dates. Delete purges it, once no scan runs.
+`OWNER_EMAILS`, open `/app/test-customer` and press Start. Follow the first address it shows in a private window, and give the mail
+address it shows wherever one is asked for: it walks the free first page as any visitor will, also while `FREE_PAGE.open` is off. Next runs the next timed step by moving the test customer's own dates. Delete purges it, once no page or scan is being made.
 Its scans, topics and pages are copied when needed from reachkit.app's two newest finished weekly scans and its published pages, so
 it needs both to exist. A step with no stored result is named on the page and buys nothing. With Stripe's test values set (§2), its
-account is paid for with a test card on that page; without them it opens as if paid. It proves neither a live payment nor how well
+account is paid for with a test card from the free page; without them it opens as if paid. It proves neither a live payment nor how well
 a new page is written.
 
 **Forgetting a test site.** `{"kind":"forget","domain":"<domain>"}` marks the test site's account due for purge now and

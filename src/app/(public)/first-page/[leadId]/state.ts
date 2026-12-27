@@ -134,7 +134,7 @@ export async function resolveFirstPage(leadId: string): Promise<FirstPageState |
   if (lead === null) return null;
   if (await removed(lead.domain)) return { kind: "removed", domain: lead.domain };
   if (lead.flow) {
-    await flowOnly();
+    await flowOnly(lead.domain);
     const state = await flowStateOf(lead, new Date());
     return state.kind === "site" ? paid(state.siteId, lead.domain) : state;
   }

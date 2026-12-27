@@ -10,7 +10,9 @@ import type { RefTag } from "@/lib/analytics/ref";
 import type { NetworkKey } from "@/lib/scan/admission";
 import { parseDomain, type DomainProblem } from "@/lib/scan/domain";
 import { isDomainRemoved, siteHolds } from "@/lib/scan/removal";
+import { ownerAlias } from "@/lib/account/owner";
 import { isTestCustomer } from "@/lib/test-customer/mark";
+import { isRunningTest } from "@/lib/test-customer/running";
 import { nextDay, standingOf } from "./standing";
 import { changeIdle, holdPage, holdWithWords, insertVisit, pageRowFor, visitOf } from "./store";
 
@@ -28,8 +30,9 @@ export async function enterWebsite(a: { typed: string; network: NetworkKey; ref:
   const parsed = parseDomain(a.typed);
   if (!parsed.ok) return { kind: "refused", because: parsed.problem };
   const domain = parsed.domain;
-  if (isTestCustomer(domain)) return { kind: "refused", because: "no_public_suffix" };
-  if (!(await takeLimits("first_page_site", { network: a.network }))) return { kind: "refused", because: "limited" };
+  const test = await isRunningTest(domain);
+  if (isTestCustomer(domain) && !test) return { kind: "refused", because: "no_public_suffix" };
+  if (!test && !(await takeLimits("first_page_site", { network: a.network }))) return { kind: "refused", because: "limited" };
   const found = await Promise.race([resolvesInDns(domain), new Promise<true>((resolve) => setTimeout(() => resolve(true), LOOKUP_MS))]);
   if (!found) return { kind: "refused", because: "not_found" };
   const visitId = await insertVisit({ domain, network: a.network, ref: a.ref, cameFrom: a.cameFrom });
@@ -55,9 +58,10 @@ async function used(lead: LeadRow): Promise<boolean> {
 export async function giveEmail(a: { visitId: string; typed: string; network: NetworkKey }): Promise<EmailAnswer> {
   const visit = await visitOf(a.visitId);
   if (visit === null) return { kind: "refused", because: "no_website" };
-  const email = normaliseAddress(a.typed);
-  if (!ADDRESS_FORM.test(email)) return { kind: "refused", because: "invalid" };
-  if (!(await takeLimits("lead", { network: a.network, email }))) return { kind: "refused", because: "limited" };
+  const email = normaliseAddress(a.typed), test = await isRunningTest(visit.domain);
+  // Its mails reach the owner and nobody else.
+  if (!ADDRESS_FORM.test(email) || (test && email !== normaliseAddress(ownerAlias(visit.domain)))) return { kind: "refused", because: "invalid" };
+  if (!test && !(await takeLimits("lead", { network: a.network, email }))) return { kind: "refused", because: "limited" };
   if (await hasNone(visit.domain)) return { kind: "refused", because: "none" };
 
   const store = leadStore();
@@ -72,13 +76,13 @@ export async function giveEmail(a: { visitId: string; typed: string; network: Ne
 
   // One lead a visit: its checkout, its mails and its account then name one person.
   const visitId = taken.leads.length === 0 ? visit.id : await insertVisit({ ...visit, network: a.network });
-  await want(visitId, visit.domain, a.network);
+  await want(visitId, visit.domain, test ? null : a.network);
   const lead = await store.insertLead({ scanId: visitId, email, domain: visit.domain });
   return lead.ok ? { kind: "page", leadId: lead.id, fresh: true } : { kind: "refused", because: "unavailable" };
 }
 
-/** Counts a new page against the network before anything is paid for; one over the day's number is kept for the next day. */
-async function want(visitId: string, domain: string, network: NetworkKey): Promise<void> {
+/** Counts a new page against the network before anything is paid for; one over the day's number is kept for the next day. `null` counts against none. */
+async function want(visitId: string, domain: string, network: NetworkKey | null): Promise<void> {
   await holdPage(visitId);
   const owed = async () => {
     const row = await pageRowFor({ id: visitId, domain });
@@ -86,7 +90,7 @@ async function want(visitId: string, domain: string, network: NetworkKey): Promi
   };
   let row = await owed();
   if (row === null) return;
-  const today = await takeLimits("first_page", { network }, false);
+  const today = network === null || (await takeLimits("first_page", { network }, false));
   for (; row !== null; row = await owed()) {
     if (await changeIdle(row, { ...row.record, wanted: true, startedAt: new Date().toISOString(), ...(today ? {} : { notBefore: nextDay(new Date()) }) })) return;
   }

@@ -11,6 +11,11 @@ import { enterWebsite, giveEmail, isOwn, OWN_KEY, ownPath, tellBusiness } from "
 import { leadStore, type LeadRow } from "@/lib/mail/leads/store";
 import { copy, type CopyKey } from "@/lib/presentation/copy";
 import { networkKeyOf } from "@/lib/scan/admission";
+import { parseDomain } from "@/lib/scan/domain";
+import { visitOf } from "@/lib/free-page/store";
+import { isTestCustomer } from "@/lib/test-customer/mark";
+import { REFUSED_MARKER } from "@/lib/account/identity/addresses";
+import { now } from "@/lib/config/now";
 
 /** What a form says after a press that led nowhere: the problem, and what was typed, still in its field. */
 export interface Asked {
@@ -41,8 +46,8 @@ const SITE_PROBLEM = {
 } as const satisfies Record<string, CopyKey>;
 
 export async function sendWebsite(_: Asked, form: FormData): Promise<Asked> {
-  await flowOnly();
-  const typed = field(form, "website").slice(0, 300);
+  const typed = field(form, "website").slice(0, 300), parsed = parseDomain(typed);
+  await flowOnly(parsed.ok ? parsed.domain : undefined);
   // The page of ours that led here, as a path alone.
   const cameFrom = /^\/[^?#\s]{0,200}/.exec(field(form, "from"))?.[0] ?? null;
   const answer = await enterWebsite({ typed, network: networkKeyOf(await headers()), ref: refOf(field(form, "ref")), cameFrom });
@@ -57,7 +62,7 @@ export async function sendWebsite(_: Asked, form: FormData): Promise<Asked> {
 const EMAIL_PROBLEM = { invalid: "lead.invalid_address", limited: "flow.email.limited", unavailable: "lead.unavailable" } as const satisfies Record<string, CopyKey>;
 
 export async function sendEmailAddress(visitId: string, _: Asked, form: FormData): Promise<Asked> {
-  await flowOnly();
+  await flowOnly((await visitOf(visitId))?.domain);
   const typed = field(form, "email").slice(0, 320);
   const answer = await giveEmail({ visitId, typed, network: networkKeyOf(await headers()) });
   if (answer.kind === "refused") {
@@ -77,27 +82,28 @@ export async function sendEmailAddress(visitId: string, _: Asked, form: FormData
 
 async function flowLead(leadId: string): Promise<LeadRow> {
   const read = await leadStore().readLead(leadId);
+  await flowOnly(read.ok ? read.lead?.domain : undefined);
   if (!read.ok || read.lead?.flow !== true) redirect("/first-page");
   return read.lead;
 }
 
 export async function sendWords(leadId: string, _: Asked, form: FormData): Promise<Asked> {
-  await flowOnly();
+  const lead = await flowLead(leadId);
   const typed = field(form, "sells");
   if (typed.trim() === "") return { problem: copy("flow.ask.empty") };
-  const lead = await flowLead(leadId);
   if (await tellBusiness(lead, typed, { chars: FIRST_PAGE.sentenceChars, network: networkKeyOf(await headers()) })) write(leadId, "words");
   redirect(isOwn(leadId, form.get(OWN_KEY)) ? ownPath(leadId) : `/first-page/${leadId}`, RedirectType.replace);
 }
 
 /** Start: this page's checkout, with the email address filled in only for the person who gave it. */
 export async function startFreePage(leadId: string, form: FormData): Promise<void> {
-  await flowOnly();
   const lead = await flowLead(leadId);
-  const [{ startCheckoutFrom }, { captureAfterResponse }, { finishedPage }] = await Promise.all([import("@/lib/account/checkout/session"), import("@/lib/analytics"), import("@/lib/free-page/store")]);
+  const [{ offerAt, startCheckoutFrom }, { captureAfterResponse }, { finishedPage }] = await Promise.all([import("@/lib/account/checkout/session"), import("@/lib/analytics"), import("@/lib/free-page/store")]);
   const page = await finishedPage(lead.scan_id);
   if (page === null) redirect(`/first-page/${leadId}`);
   captureAfterResponse("start_pressed", { subject: lead.domain, surface: "report" });
-  const own = isOwn(leadId, form.get(OWN_KEY));
-  await startCheckoutFrom({ kind: "first-page", scanId: lead.scan_id, email: own ? lead.email : null, title: page.title }, own ? ownPath(leadId) : `/first-page/${leadId}`, "offer");
+  const own = isOwn(leadId, form.get(OWN_KEY)), back = own ? ownPath(leadId) : `/first-page/${leadId}`;
+  // The test customer's checkout is Stripe's test one or none.
+  if (isTestCustomer(lead.domain)) redirect((await (await import("@/lib/test-customer/checkout")).testCheckout({ scanId: lead.scan_id, domain: lead.domain, title: page.title, back }, now())) ?? offerAt(back, REFUSED_MARKER, "offer"));
+  await startCheckoutFrom({ kind: "first-page", scanId: lead.scan_id, email: own ? lead.email : null, title: page.title }, back, "offer");
 }

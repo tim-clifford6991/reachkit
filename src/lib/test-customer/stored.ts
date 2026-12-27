@@ -1,11 +1,15 @@
 // The test customer's paid work: the finished result our own site's rows already hold, written as the test customer's own.
 // Our site's rows are read and never written. A result we do not hold ends the step and is named for the owner.
 import { FAMILY_OF, type OpportunityType } from "@/lib/opportunities/types";
-import { PREVIEW_HOST_SUFFIX, SITE_PROFILE } from "@/lib/config/constants";
+import { PREVIEW_HOST_SUFFIX } from "@/lib/config/constants";
 import { dbAdmin, type Json, type Tables, type TablesInsert } from "@/lib/db";
+import type { FirstPageBusiness, FirstPageInput, FirstPageResult, FirstPageStage } from "@/lib/first-page";
+import { DEFAULT_LOCALE, localeOf } from "@/lib/locale/locales";
+import { readSiteMarket } from "@/lib/market/infer/stored";
 import type { Drivers } from "@/lib/measure/score";
 import { recordOpsEvent } from "@/lib/ops/events";
-import { fromStored } from "@/lib/presentation/generated";
+import { freePageOf } from "@/lib/opportunities/free-page";
+import { storedSiteName } from "@/lib/site-profile/site-name";
 import { REPORT_VERSION, readStoredReport, type StoredReport, type Tier } from "@/lib/scan/report";
 import { STAGES, asSummary, emitEnding, enterStage, exitStage, type StageName } from "@/lib/scan/stages";
 import { storeCurrentReport, type ScanStatus } from "@/lib/scan/store";
@@ -82,43 +86,7 @@ function articleText(body: string, domain: string): string {
   return movedTo(domain)(body).replace(/(?<!!)\[([^\]]*)\]\((https?:\/\/[^)\s]+)[^)]*\)/g, (link, words: string, url: string) => (new URL(url).hostname.endsWith(domain) ? words : link));
 }
 
-/** What a free scan's crawl would have found: its page cap of the pages checked. */
-function asFree(issues: StoredReport["siteIssues"]): StoredReport["siteIssues"] {
-  if (issues === null || issues.checkedPages === null || issues.checkedPages.length <= SITE_PROFILE.FREE_MAX_PAGES) return issues;
-  const read = new Set(issues.checkedPages.slice(0, SITE_PROFILE.FREE_MAX_PAGES));
-  return {
-    ...issues,
-    pagesChecked: read.size,
-    checkedPages: [...read],
-    stoppedBy: "page_cap",
-    issues: issues.issues.map((issue) => {
-      if (!issue.ran || issue.unit !== "pages" || issue.pages === null) return issue;
-      const { ms, parts, ...rest } = issue;
-      const kept = issue.pages.flatMap((page, i) => (read.has(page) ? [i] : []));
-      return { ...rest, count: kept.length, over: read.size, pages: kept.map((i) => issue.pages![i]!), severity: kept.length === 0 ? "nothing_to_fix" : issue.severity, ...(ms === undefined ? {} : { ms: kept.map((i) => ms[i]!) }), ...(parts === undefined || kept.length < issue.count ? {} : { parts }) };
-    }),
-  };
-}
-
-/** The free report's page offer: the article that stands ready, as the scan's own card tells it. */
-async function freePageFor(report: StoredReport): Promise<StoredReport["freePage"]> {
-  const [{ freePageId, freePageOf }, [article]] = await Promise.all([import("@/lib/opportunities/free-page"), ownArticles()]);
-  const card = freePageOf(report);
-  if (article === undefined) return card;
-  const { target_query, volume, proposed_slug, type } = article.opportunities;
-  const slug = proposed_slug ?? article.id;
-  return {
-    opportunityId: freePageId(report.scanId, slug),
-    title: fromStored("questions.wording", article.title ?? target_query!),
-    slug: fromStored("opportunities.proposed_slug", slug),
-    target: { keyword: target_query!, volume: volume ?? 0 },
-    beats: card?.beats ?? null,
-    format: type,
-    totalPages: card?.totalPages ?? 1,
-  };
-}
-
-/** Where `runScan` would measure: the stored scan, its stages told as they pass. The free and first scans take the older of our two
+/** Where `runScan` would measure: the stored scan, its stages told as they pass. The first scan takes the older of our two
  *  newest, Monday's the newer, so the week between them is a real one. */
 export async function storedScan(a: { scanId: string; domain: string; tier: Tier; siteId?: string; onStage?: (stage: StageName) => void | Promise<void> }): Promise<{ scanId: string; status: ScanStatus }> {
   const scans = await ownScans(await ownSiteId());
@@ -142,10 +110,10 @@ export async function storedScan(a: { scanId: string; domain: string; tier: Tier
 
   // A scan deleted meanwhile is given nothing back.
   if (held(await db().from("scans").select("id").eq("id", a.scanId).limit(1)).length === 0) return { scanId: a.scanId, status: "failed" };
-  // The pages asked about are ours, and a free scan asks neither ChatGPT nor AI Mode.
-  const { prompts, marketPrompts, ...stored } = without(readStoredReport(move(row.report)), "previous", "previousColumns", "finishingReads");
-  const report: StoredReport = { ...stored, scanId: a.scanId, tier: a.tier, pageQuestions: null, ...(a.tier === "free" ? { siteIssues: asFree(stored.siteIssues) } : { ...(prompts === undefined ? {} : { prompts }), ...(marketPrompts === undefined ? {} : { marketPrompts }) }) };
-  report.freePage = await freePageFor(report);
+  const stored = without(readStoredReport(move(row.report)), "previous", "previousColumns", "finishingReads");
+  // The pages asked about are ours.
+  const report: StoredReport = { ...stored, scanId: a.scanId, tier: a.tier, pageQuestions: null };
+  report.freePage = freePageOf(report);
   await copyProfile(a.domain, move);
   if (a.siteId !== undefined) await copySite({ siteId: a.siteId, scanId: a.scanId, domain: a.domain, from: row.site_id!, first: a.tier !== "weekly" }, move);
 
@@ -196,10 +164,43 @@ export async function storedPage(a: { siteId: string; site: { domain: string }; 
   return { ok: true, draftId };
 }
 
-/** Where `writeLeadPage` would write: the article the free report offers. */
-export async function storedLeadPage(report: StoredReport): Promise<{ written: true; title: string; markdown: string; card: StoredReport["freePage"] } | { written: false; refused: false }> {
-  const article = (await ownArticles()).find((one) => one.opportunities.target_query === report.freePage?.target.keyword);
-  if (article !== undefined) return { written: true, title: article.title ?? "", markdown: articleText(article.body_md!, report.domain), card: report.freePage };
-  await unstored("free_page", report.domain);
-  return { written: false, refused: false };
+/** Where `firstPage` would write: our newest published page, as the free page of a website that has none on its question. */
+export async function storedFirstPage(a: FirstPageInput, domain: string): Promise<FirstPageResult> {
+  const siteId = await ownSiteId(), [article, ...others] = await ownArticles();
+  if (siteId === null || article === undefined) {
+    await unstored("free_page", domain);
+    return { kind: "failed", reason: "no_question", why: "No finished page of our own to copy.", retry: "no", cents: 0 };
+  }
+  const [market, [profile]] = await Promise.all([readSiteMarket(siteId), db().from("site_profiles").select("site_name, pages_read").eq("domain", PREVIEW_HOST_SUFFIX).limit(1).then(held)]);
+  const pages = profile?.pages_read ?? 0, question = article.opportunities.target_query!, nextQuestions = others.slice(0, 2).map((one) => one.opportunities.target_query!);
+  const told = async (stage: FirstPageStage): Promise<void> => {
+    await new Promise((resolve) => setTimeout(resolve, STAGE_MS));
+    await a.onStage(stage);
+  };
+  await told({ at: "reading", pages });
+  await a.save({ version: 1 });
+  await told({ done: "read", pages });
+  if (a.upTo === "read") return { kind: "read", pages };
+
+  const move = movedTo(domain);
+  const business: FirstPageBusiness = {
+    name: (profile === undefined ? null : storedSiteName({ domain, site_name: profile.site_name })) ?? domain, domain, ...(localeOf(market?.country, market?.language) ?? DEFAULT_LOCALE), town: null, category: market?.category ?? "", sells: [], competitors: [...(market?.competitors ?? [])], tone: null,
+  };
+  await told({ done: "question", question, pagesChecked: pages });
+  if (a.upTo === "question") return { kind: "question", question, nextQuestions, business, cents: 0 };
+  // No answer of ChatGPT's is stored as it was given, so the page stands beside none.
+  await told({ done: "asked", chatgpt: null });
+  await told({ done: "written" });
+  await told({ done: "checked" });
+  const { meta, fact } = move({ meta: without((article.meta ?? {}) as Record<string, Json>, "first_edited_at", "last_saved_at"), fact: article.grounded_fact as { passage?: string; url?: string } | null });
+  const title = article.title ?? question, body = articleText(article.body_md!, domain);
+  return {
+    kind: "page",
+    page: {
+      question, nextQuestions, chatgpt: null, title, description: typeof meta.description === "string" ? meta.description : "", bodyMarkdown: body, business, cents: 0, writtenAt: new Date().toISOString(),
+      facts: fact?.passage === undefined ? [] : [{ text: fact.passage, url: fact.url ?? null }],
+      missing: { show: false, texts: [] },
+      draft: { title, body_md: body, meta, grounded_fact: fact, claim_check: move(article.claim_check), rule_failures: move(article.rule_failures), hard_rules_passed: true },
+    },
+  };
 }

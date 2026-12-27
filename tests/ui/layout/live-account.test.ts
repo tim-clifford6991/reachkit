@@ -39,7 +39,7 @@ const routes = enumerateRoutes(APP_ROOT, {
 
 const byTestId = (id: string): string => `[data-testid="${id}"]`;
 
-/** The owner's walk with a test customer: its free scan is what the page finds it by. */
+/** The owner's walk with a test customer: its first row is what the page finds it by. */
 const WALK = "rk-0123456789abcdef.test", WALK_PAGE = { path: "/app/test-customer", cookie: getAccountCookie };
 
 /** The `/app` states the signed-in account never shows, each with what it must draw, so a sweep of the wrong screen fails. */
@@ -87,15 +87,15 @@ const STATES: readonly {
     },
   },
   {
-    name: "test customer waiting for its scan",
+    name: "test customer whose free page is being written",
     ...WALK_PAGE,
-    before: () => sql(`insert into scans (domain, tier, status, created_at) values ('${WALK}', 'free', 'running', '${SWEEP_NOW}');`),
+    before: () => sql(`with visit as (insert into scans (domain, tier, status, created_at, free_page_state, first_page) values ('${WALK}', 'first_page', 'done', '${SWEEP_NOW}', 'writing', '{"startedAt":"${SWEEP_NOW}"}') returning id) insert into leads (scan_id, email, domain) select id, 'owner+test@example.com', '${WALK}' from visit;`),
     draws: { [`${byTestId("test-customer")} p[role=status]`]: 1, [`${byTestId("test-customer")} button[aria-haspopup=dialog]`]: 0 },
   },
   {
     name: "test customer at its next step",
     ...WALK_PAGE,
-    before: () => sql(`update scans set status = 'done' where domain = '${WALK}'; insert into ops_events (kind, code, read, at) values ('test_customer_unstored', 'free_page', '${WALK}', '${SWEEP_NOW}');`),
+    before: () => sql(`update leads set first_page_state = 'sent', sequence_state = 'finished' where domain = '${WALK}'; insert into ops_events (kind, code, read, at) values ('test_customer_unstored', 'free_page', '${WALK}', '${SWEEP_NOW}');`),
     draws: { [`${byTestId("test-customer")} button[type=submit]:visible`]: 1, [`${byTestId("test-customer")} dialog[open]`]: 0 },
   },
   {
@@ -108,14 +108,7 @@ const STATES: readonly {
     name: "test customer ready to pay",
     ...WALK_PAGE,
     paying: true,
-    draws: { [`${byTestId("test-customer")} button[type=submit]:visible`]: 1, [`${byTestId("test-customer")} ${byTestId("dns-copy")}`]: 2 },
-  },
-  {
-    name: "test customer with its checkout open",
-    ...WALK_PAGE,
-    paying: true,
-    before: () => sql(`insert into ops_events (kind, code, read, at) values ('test_checkout', '${WALK}', 'cs_test_sweep', '${SWEEP_NOW}');`),
-    draws: { [`${byTestId("test-customer")} button[type=submit]:visible`]: 0, [`${byTestId("test-customer")} ${byTestId("dns-copy")}`]: 3 },
+    draws: { [`${byTestId("test-customer")} button[type=submit]:visible`]: 0, [`${byTestId("test-customer")} ${byTestId("dns-copy")}`]: 2 },
   },
 ];
 

@@ -2,9 +2,8 @@
 // Stripe's test mode is the owner's test customer's alone: a payment is in it only where the owner's page started that very
 // checkout for the test customer running now, and an account only where such a payment opened it.
 import { isOwnerAlias, ownerAlias } from "@/lib/account/owner";
-import { dbAdmin } from "@/lib/db";
 import { opsEvents } from "@/lib/ops/events";
-import { isTestCustomer, MARK_LIKE } from "@/lib/test-customer/mark";
+import { runningTestDomain } from "@/lib/test-customer/running";
 import type { StripeMode } from "./client";
 
 const TEST_SESSION = "cs_test_";
@@ -12,14 +11,6 @@ const TEST_SESSION = "cs_test_";
 interface Holder {
   readonly email: string;
   readonly checkout_session_id: string | null;
-}
-
-/** The running test customer's domain, or `null` with none. Throws where it cannot be read. */
-async function runningTestDomain(): Promise<string | null> {
-  const { data, error } = await dbAdmin().from("scans").select("domain").like("domain", MARK_LIKE).is("site_id", null).order("created_at").order("id").limit(1);
-  if (error !== null) throw new Error(`test customer: ${error.message}`);
-  const domain = data[0]?.domain;
-  return isTestCustomer(domain) ? domain! : null;
 }
 
 /** Whether an address is the running test customer's. No customer's address costs the read. */

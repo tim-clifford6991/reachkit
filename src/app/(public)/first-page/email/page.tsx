@@ -25,8 +25,8 @@ export function generateMetadata(): Metadata {
 
 export default async function EmailPage(p: { searchParams: Promise<Record<string, string | string[] | undefined>> }): Promise<React.JSX.Element> {
   const query = await p.searchParams, example = isExample(query.example);
-  if (!example) await flowOnly();
   const visit = example ? { id: "example", domain: EXAMPLE_DOMAIN } : typeof query.visit === "string" ? await visitOf(query.visit) : null;
+  if (!example) await flowOnly(visit?.domain);
   if (visit === null) redirect("/first-page");
   if (query.said === "mailbox") {
     const again = <Link href={`/first-page/email?visit=${visit.id}`} className="btn btn-soft btn-primary">{copy("flow.another-email")}</Link>;

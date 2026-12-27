@@ -3,17 +3,18 @@
 // Each function trusts its caller to have asked `isOwner` (`src/app/(account)/app/test-customer/actions.ts`).
 import { addDays } from "date-fns";
 import { ownerAlias } from "@/lib/account/owner";
-import { RETENTION_MAIL, SETUP_REMINDER_OFFSETS_H, TIMING } from "@/lib/config/constants";
+import { FREE_PAGE, RETENTION_MAIL, SETUP_REMINDER_OFFSETS_H, TIMING } from "@/lib/config/constants";
 import { dbAdmin, type Tables, type TablesUpdate } from "@/lib/db";
 import { everyRow } from "@/lib/db/rows";
 import { heldForLastDay } from "@/lib/mail/leads/deadline";
 import { opsEvents, writeOpsEvents } from "@/lib/ops/events";
 import type { SubjectEvent } from "@/jobs/types";
-import { RUNNING_ROW_BOUND_S } from "@/lib/scan/stuck";
+import { pageRowFor, TIER } from "@/lib/free-page/store";
 import { DAY_MS, nextDueAfter, siteZone, weekHasBegun, weekStartFor } from "@/lib/scan/weekly/week";
 import { testValuesMissing, type TestValue } from "@/lib/account/stripe/client";
 import type { TestPayment } from "./checkout";
-import { MARK_LIKE, newTestDomain } from "./mark";
+import { newTestDomain } from "./mark";
+import { runningTestDomain } from "./running";
 import { movedTo } from "./stored";
 
 /* eslint-disable local/no-select-star -- time passes for every date a row holds, so a moved row is read whole */
@@ -23,7 +24,7 @@ const PLAN_DAYS = 30;
 /** What the next press does, in the order a customer meets them. */
 export type TimedStep = "lead_page" | "lead_mail" | "open_account" | "setup_reminder" | "publish" | "live_check" | "monday" | "monday_mail" | "end_access" | "winback";
 /** What the owner, or a job already running, does first. */
-export type Waiting = "scan" | "scan_failed" | "scan_stopped" | "payment" | "setup" | "first_scan" | "week" | "weekly_scan" | "finished";
+export type Waiting = "website" | "page" | "page_unstored" | "scan_stopped" | "payment" | "setup" | "first_scan" | "week" | "weekly_scan" | "finished";
 
 export interface Walk {
   readonly domain: string;
@@ -31,7 +32,7 @@ export interface Walk {
   readonly startedAt: Date;
   readonly signedInAt: Date | null;
   readonly waiting: Waiting | null;
-  /** While a scan runs, when Delete opens at the latest: a run still writing would put rows back. */
+  /** While its page or a scan is made, when Delete opens at the latest: a run still writing would put rows back. */
   readonly runsUntil: Date | null;
   /** When the week begins, while Monday's scan waits for it. */
   readonly weekBegins: Date | null;
@@ -47,8 +48,8 @@ export interface Walk {
 type Send = (jobId: "weekly/refresh", events: readonly SubjectEvent[]) => Promise<void>;
 
 interface State {
-  scan: Pick<Tables<"scans">, "id" | "domain" | "status" | "created_at">;
-  lead: Pick<Tables<"leads">, "id" | "first_page_state" | "sequence_state" | "next_touch_at"> | null;
+  scan: Pick<Tables<"scans">, "id" | "domain" | "created_at">;
+  lead: Pick<Tables<"leads">, "id" | "scan_id" | "first_page_state" | "sequence_state" | "next_touch_at"> | null;
   user: Pick<Tables<"users">, "id" | "first_signed_in_at" | "cancelled_at" | "winback_sent_at" | "paid_through"> | null;
   site: Pick<Tables<"sites">, "id" | "domain" | "timezone" | "created_at" | "setup_completed_at" | "setup_released_at" | "setup_stage" | "setup_reminders_sent"> | null;
 }
@@ -60,12 +61,13 @@ function rowsOf<T>(read: { data: T[] | null; error: { message: string } | null }
   return read.data;
 }
 
-/** The one test customer's rows, found by its free scan, which stands from Start to Delete. */
+/** The one test customer's rows, found by the row Start made, its oldest, which stands until Delete. */
 async function current(): Promise<State | null> {
-  const scan = rowsOf(await db().from("scans").select("id, domain, status, created_at").like("domain", MARK_LIKE).is("site_id", null).order("created_at").order("id").limit(1))[0];
+  const domain = await runningTestDomain();
+  const scan = domain === null ? undefined : rowsOf(await db().from("scans").select("id, domain, created_at").eq("domain", domain).is("site_id", null).order("created_at").order("id").limit(1))[0];
   if (scan === undefined) return null;
   const [lead, site, user] = await Promise.all([
-    db().from("leads").select("id, first_page_state, sequence_state, next_touch_at").eq("domain", scan.domain).limit(1).then(rowsOf),
+    db().from("leads").select("id, scan_id, first_page_state, sequence_state, next_touch_at").eq("domain", scan.domain).limit(1).then(rowsOf),
     db().from("sites").select("id, domain, timezone, created_at, setup_completed_at, setup_released_at, setup_stage, setup_reminders_sent").eq("domain", scan.domain).limit(1).then(rowsOf),
     db().from("users").select("id, first_signed_in_at, cancelled_at, winback_sent_at, paid_through").eq("email", ownerAlias(scan.domain)).limit(1).then(rowsOf),
   ]);
@@ -76,15 +78,15 @@ const at = (value: string | null | undefined): Date => new Date(value ?? Date.no
 
 type Standing = Pick<Walk, "next" | "waiting" | "runsUntil" | "weekBegins"> & { subject?: string };
 
-/** The scans that may still write, asked before anything else about the customer: neither an unfinished setup, an ended plan nor a deleted
+/** The page and the scans that may still write, asked before anything else about the customer: neither an unfinished setup, an ended plan nor a deleted
  *  account stops one. `until` is when the last is dead at the latest, `null` with none. */
-async function scansOf({ scan, site }: State, now: Date) {
+async function scansOf({ scan, lead, site }: State, now: Date) {
   /** `since`'s bound where it has not passed, else 0. */
   const alive = (since: string | null | undefined, boundS: number = TIMING.weeklyPassEndsWithinS): number => {
     const ends = since == null ? 0 : Date.parse(since) + boundS * 1000;
     return ends > now.getTime() ? ends : 0;
   };
-  const free = scan.status === "running" ? alive(scan.created_at, RUNNING_ROW_BOUND_S) : 0;
+  const page = lead?.first_page_state === "pending" ? alive((await pageRowFor({ id: lead.scan_id, domain: scan.domain }))?.record.startedAt, FREE_PAGE.claimStaleMinutes * 60) : 0;
   const passes = site === null ? [] : rowsOf(await db().from("scans").select("id, tier, status, digest_sent_at, created_at").eq("site_id", site.id).order("created_at", { ascending: false }));
 
   // The first scan starts in setup and goes on to the release; the release's own deadline can come first, and the stage then still stands.
@@ -98,7 +100,7 @@ async function scansOf({ scan, site }: State, now: Date) {
   const running = !none && (week.status === "running" || (week.digest_sent_at === null && (await opsEvents("monday_mail", { siteId: site!.id, code: week.id }, { limit: 1 })).length === 0));
   const weekly = running ? alive(week.created_at) : queued ? alive(asked.at) : 0;
 
-  const until = Math.max(free, first, weekly);
+  const until = Math.max(page, first, weekly);
   return { until: until === 0 ? null : new Date(until), first: first > 0, weekly: running || weekly > 0, week: none ? undefined : week, asked: queued ? asked.code : undefined };
 }
 
@@ -109,12 +111,12 @@ async function nextOf(s: State, now: Date): Promise<Standing> {
   /** One past its bound is dead and never finishes. */
   const runs = (waiting: Waiting) => waits(scans.until === null ? "scan_stopped" : waiting);
   const step = (name: TimedStep, dueAt: Date = now, subject?: string) => ({ ...still, next: { step: name, dueAt }, waiting: null, ...(subject === undefined ? {} : { subject }) });
-  const { scan, lead, user, site } = s;
+  const { lead, user, site } = s;
   if (user === null || site === null) {
-    if (scan.status === "running") return runs("scan");
-    if (scan.status === "failed") return waits("scan_failed");
-    if (lead !== null && ["pending", "written"].includes(lead.first_page_state)) return step("lead_page");
-    if (lead?.first_page_state === "sent" && [null, "waiting", "running"].includes(lead.sequence_state) && !heldForLastDay(now)) return step("lead_mail", at(lead.next_touch_at));
+    if (lead === null) return waits("website");
+    if (lead.first_page_state === "pending") return scans.until === null ? step("lead_page") : waits("page");
+    if (lead.first_page_state !== "sent") return waits("page_unstored");
+    if ([null, "waiting", "running"].includes(lead.sequence_state) && !heldForLastDay(now)) return step("lead_mail", at(lead.next_touch_at));
     return testValuesMissing().length === 0 ? waits("payment") : step("open_account");
   }
   if (user.cancelled_at !== null) return user.winback_sent_at === null ? step("winback", addDays(at(user.paid_through), RETENTION_MAIL.winbackAfterAccessDays)) : waits("finished");
@@ -167,11 +169,11 @@ export async function readWalk(now: Date): Promise<Walk | null> {
   };
 }
 
-/** Claims the one test customer's free scan, which `run` then fills. Outside every bound on visitors' free scans, which it costs nothing. */
+/** Makes the one test customer: a website nobody has entered yet, on a row that holds no page. */
 export async function startTestCustomer(): Promise<{ scanId: string; domain: string } | null> {
   if ((await current()) !== null) return null;
   const made = { scanId: crypto.randomUUID(), domain: newTestDomain() };
-  rowsOf(await db().from("scans").insert({ id: made.scanId, domain: made.domain, tier: "free", status: "running" }).select("id"));
+  rowsOf(await db().from("scans").insert({ id: made.scanId, domain: made.domain, tier: TIER, status: "done" }).select("id"));
   // Two presses at once each made one: the older stands.
   if ((await current())?.scan.id === made.scanId) return made;
   rowsOf(await db().from("scans").delete().eq("id", made.scanId).select("id"));
@@ -222,12 +224,6 @@ async function untilDue(table: Dated, id: string, due: Date, now: Date): Promise
   if (days > 0) await movedBack(table, id, days);
 }
 
-/** Opens the test customer's checkout in Stripe's test mode, where paying is what comes next. */
-export async function openPayment(now: Date): Promise<void> {
-  const s = await current();
-  if (s !== null && (await nextOf(s, now)).waiting === "payment") await (await import("./checkout")).startTestCheckout(s.scan, now);
-}
-
 /** An account as a paid checkout opens it, with no payment and no place taken: the way while the test values are not set. */
 async function openAccount(s: State, now: Date): Promise<void> {
   const [{ accountStore }, { convertLead }, { sendSignInLink }] = await Promise.all([import("@/lib/account/store"), import("@/lib/account/provisioning/lead-conversion"), import("@/lib/account/provisioning/sign-in-mail")]);
@@ -239,9 +235,9 @@ async function openAccount(s: State, now: Date): Promise<void> {
     userId = added.id;
   }
   rowsOf(await db().from("users").update({ plan_status: "active", paid_through: addDays(now, PLAN_DAYS).toISOString() }).eq("id", userId).select("id"));
-  const site = await store.insertSite({ userId, domain: s.scan.domain, provisionedFromScanId: s.scan.id, isTest: true });
+  const site = await store.insertSite({ userId, domain: s.scan.domain, provisionedFromScanId: s.lead!.scan_id, isTest: true });
   if (!site.ok) throw new Error("test customer: could not add the site");
-  await convertLead({ email, scanId: s.scan.id }, now);
+  await convertLead({ email, scanId: s.lead!.scan_id }, now);
   await sendSignInLink({ userId, email, afterPayment: { place: null, subscriptionId: null, mode: "main" } });
 }
 
@@ -308,7 +304,7 @@ async function accountGone(address: string, now: Date): Promise<void> {
 }
 
 /** Everything of the test customer's: the account by the one purge, then what a purge leaves of a visitor. Pressed again, it finishes.
- *  Refused while a scan runs, whose late writes would outlive it. */
+ *  Refused while its page or a scan is made, whose late writes would outlive it. */
 export async function deleteTestCustomer(now: Date): Promise<boolean> {
   const found = await current();
   if (found === null || (await scansOf(found, now)).until !== null) return false;

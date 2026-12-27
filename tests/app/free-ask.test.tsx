@@ -58,16 +58,12 @@ describe("no visitor starts a free scan", () => {
     expect(claimed.reruns).not.toHaveBeenCalled();
   });
 
-  it("a report takes no address for a page of its own, but the owner's walk still gives one", async () => {
+  it("a report takes no address for a page of its own", async () => {
     const state = newMemoryState();
-    const { ownerAlias } = await import("@/lib/account/owner");
-    const walk = "rk-0123456789abcdef.test";
     state.scans.set("scan-1", "bakery.example");
-    state.scans.set("scan-2", walk);
     setLeadStore(memoryStore(state));
     const { captureLead } = await import("@/lib/mail/leads/capture");
     expect(await captureLead({ scanId: "scan-1", email: "anna@bakery.example", network: "n" as never })).toEqual({ captured: false, reason: "unavailable" });
-    expect(await captureLead({ scanId: "scan-2", email: ownerAlias(walk), network: "n" as never })).toMatchObject({ captured: true });
     setLeadStore(null);
   });
 });

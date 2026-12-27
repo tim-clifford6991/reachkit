@@ -10,7 +10,9 @@ applyEnvFixture();
 process.env.SUPABASE_URL = REST_URL;
 process.env.SUPABASE_SERVICE_ROLE_KEY = SERVICE_ROLE_KEY;
 
-const { jar, queued, bought, testValues } = vi.hoisted(() => ({
+const { jar, queued, bought, testValues, behind } = vi.hoisted(() => ({
+  /** What an action leaves to run after its answer. */
+  behind: [] as Promise<unknown>[],
   testValues: {} as Record<string, string>,
   jar: new Map<string, string>(),
   queued: [] as { job: string; data: Record<string, unknown>; at: Date | null; subject: boolean }[],
@@ -23,6 +25,9 @@ vi.mock("@/lib/config/env", async (original) => {
   return { ...real, env: new Proxy(real.env, { get: (env, name) => testValues[String(name)] ?? Reflect.get(env, name) }) };
 });
 vi.mock("next/headers", async () => (await import("../journeys/harness")).nextHeaders(jar));
+vi.mock("next/server", async (original) => ({ ...(await original<object>()), after: (body: () => Promise<unknown>) => void behind.push(body()) }));
+// A day whose free budget is used keeps every visitor's page, and not the test customer's.
+vi.mock("@/lib/costs/daily", async (original) => ({ ...(await original<object>()), readFreeDaySpendCents: async () => 1_000_000 }));
 vi.mock("next/cache", async () => (await import("../journeys/harness")).nextCache());
 vi.mock("@/jobs/client", () => ({
   sendJobEvent: async (job: string, data: Record<string, unknown>, options: { at?: Date } = {}) => void queued.push({ job, data, at: options.at ?? null, subject: false }),
@@ -58,6 +63,25 @@ const OWN = "reachkit.app";
 const inbox: SentMail[] = [];
 const run = (sql: string): void => void psql(["-v", "ON_ERROR_STOP=1", "-c", sql]);
 const one = (sql: string): string => psqlRows(sql)[0]![0]!;
+
+/** Where a page or a press led: the address it sent the browser to, `NOT_FOUND`, or "" where it stayed. */
+const NOT_FOUND = "NEXT_HTTP_ERROR_FALLBACK;404";
+async function led(press: Promise<unknown>): Promise<string> {
+  const to = await press.then(() => "", (error: { digest?: string }) => {
+    if (error.digest === undefined) throw error;
+    return error.digest.startsWith("NEXT_REDIRECT") ? error.digest.split(";").slice(2, -2).join(";") : error.digest;
+  });
+  await Promise.all(behind.splice(0));
+  return to;
+}
+const opens = async (step: "site" | "email", query: Record<string, string>): Promise<string> =>
+  led((await (step === "site" ? import("@/app/(public)/first-page/page") : import("@/app/(public)/first-page/email/page"))).default({ searchParams: Promise.resolve(query) }));
+/** Sends one of the flow's two forms, as the browser does. */
+async function send(step: "website" | "email", typed: string, visitId = ""): Promise<string> {
+  const { sendWebsite, sendEmailAddress } = await import("@/app/(public)/first-page/actions"), form = new FormData();
+  form.set(step, typed);
+  return led(step === "website" ? sendWebsite({}, form) : sendEmailAddress(visitId, {}, form));
+}
 
 /** Our own site with two finished weeks and eight published articles, every word of it invented. */
 async function seedOwnSite(): Promise<void> {
@@ -120,19 +144,22 @@ beforeAll(async () => {
 }, 60_000);
 afterAll(() => vi.unstubAllGlobals());
 
-it("walks from the free scan to the win-back mail and leaves nothing, with nothing bought and our own site untouched", async () => {
+it("walks from the website to the win-back mail and leaves nothing, with nothing bought and our own site untouched", async () => {
   const { startTestCustomer, nextStep, readWalk, deleteTestCustomer } = await import("@/lib/test-customer/walk");
-  const [{ sendSubjectEvents }, { runScan }] = await Promise.all([import("@/jobs/client"), import("@/lib/scan/run")]);
+  const { sendSubjectEvents } = await import("@/jobs/client");
   const walk = async () => (await readWalk(new Date()))!;
   const go = async (step: string): Promise<void> => {
     expect((await walk()).next?.step).toBe(step);
     expect(await nextStep(step, new Date(), sendSubjectEvents)).toBe(true);
   };
 
-  // The free scan.
+  const { addAuthUser, fakeIdentityAuth, newFakeAuth, signedInCookie } = await import("../account/identity/fake-auth");
+  const auth = newFakeAuth();
+  (await import("../stores")).setIdentityAuth(fakeIdentityAuth(auth));
+
   const made = (await startTestCustomer())!;
   expect(await startTestCustomer()).toBeNull();
-  /** While a scan runs nothing can be deleted, and a dead run frees it. */
+  /** While its page or a scan is made nothing can be deleted, and a dead run frees it. */
   const held = async (waiting: string): Promise<void> => {
     expect(await walk()).toMatchObject({ waiting, next: null, runsUntil: expect.any(Date) });
     expect(await deleteTestCustomer(new Date())).toBe(false);
@@ -154,32 +181,38 @@ it("walks from the free scan to the win-back mail and leaves nothing, with nothi
     });
     return open;
   };
-  await held("scan");
-  await runScan({ ...made, tier: "free" } as never);
-  expect(one(`select status || ' ' || score || ' ' || cost_cents from scans where id = '${made.scanId}';`)).toBe("done 40 0.0000");
-
-  // No visitor can ask for its scan again, and no card is taken for it.
+  // No visitor can scan it, and no card is taken for it.
   const [{ POST: scanDoor }, { SiteBody }, { resolveOrigin }] = await Promise.all([import("@/app/api/scan/route"), import("@/lib/ops/test-site"), import("@/lib/account/checkout/origin")]);
   const asked = await scanDoor(new Request("https://reachkit.example/api/scan", { method: "POST", headers: { "content-type": "application/json", "x-forwarded-for": "203.0.113.9" }, body: JSON.stringify({ value: made.domain }) }));
   expect(await asked.text()).toMatch(/no_public_suffix|first-page/);
   const site = (domain: string) => SiteBody.safeParse({ kind: "site", domain, country: "DE", zone: "Europe/Berlin" }).success;
   expect([site("bakery-fixture.com"), site(made.domain)]).toEqual([true, false]);
-  expect(await resolveOrigin({ kind: "report", scanId: made.scanId })).toMatchObject({ ok: false });
+  for (const origin of [{ kind: "report" }, { kind: "first-page", email: null, title: "A page" }] as const) expect(await resolveOrigin({ ...origin, scanId: made.scanId })).toMatchObject({ ok: false });
 
-  // A visitor's address on the report.
-  const { captureLead } = await import("@/lib/mail/leads/capture");
+  // With the switch off nobody is served a website but the test customer's, one that only looks like it included.
   const { address } = await walk();
-  expect(await captureLead({ scanId: made.scanId, email: "stranger@bakery.example", network: "n" as never })).toMatchObject({ captured: false });
-  expect(await captureLead({ scanId: made.scanId, email: address, network: "n" as never })).toMatchObject({ captured: true });
+  const counted = () => one("select count(*) from scans;"), scans = counted();
+  for (const other of ["rk-0123456789abcdef.test", "bakery.example"]) expect([await opens("site", { website: other }), await send("website", other), counted()]).toEqual([NOT_FOUND, NOT_FOUND, scans]);
+  const { enterWebsite, giveEmail } = await import("@/lib/free-page/visit");
+  expect(await enterWebsite({ typed: "rk-0123456789abcdef.test", network: "n" as never, ref: null, cameFrom: null })).toEqual({ kind: "refused", because: "no_public_suffix" });
+
+  // The website and the one address, past every network's limit and on a day whose free budget is used.
+  expect((await walk()).waiting).toBe("website");
+  expect(await opens("site", { website: made.domain })).toBe("");
+  const visitId = (await send("website", made.domain)).split("visit=")[1]!;
+  expect(await opens("email", { visit: visitId })).toBe("");
+  expect(await giveEmail({ visitId, typed: "stranger@bakery.example", network: "n" as never })).toEqual({ kind: "refused", because: "invalid" });
+  const link = await send("email", address, visitId), leadId = /first-page\/([0-9a-f-]{36})\?m=/.exec(link)![1]!;
+  const asks = async () => (await (await import("@/app/api/first-page/[leadId]/route")).GET(new Request(`https://reachkit.example/api/first-page/${leadId}`), { params: Promise.resolve({ leadId }) } as never)).status;
+  expect([await asks(), one("select count(*) from rate_limits;")]).toEqual([200, "0"]);
+  await held("page");
   await runJobs();
-  await go("lead_page");
+  const free = one(`select free_page_title from scans where domain = '${made.domain}' and free_page_state = 'written';`);
+  expect(one(`select cost_cents || ' ' || (first_page->'page'->>'bodyMarkdown' like '%A checklist gives each step an owner.%') from scans where domain = '${made.domain}' and free_page_state = 'written';`)).toBe("0.0000 true");
   while ((await walk()).next?.step === "lead_mail") await go("lead_mail");
 
   // The account, and setup through its own door.
-  const { addAuthUser, fakeIdentityAuth, newFakeAuth, signedInCookie } = await import("../account/identity/fake-auth");
-  const auth = newFakeAuth();
   addAuthUser(auth, { id: crypto.randomUUID(), email: address });
-  (await import("../stores")).setIdentityAuth(fakeIdentityAuth(auth));
   await go("open_account");
   const userId = one(`select id from users where email = '${address}';`);
   const siteId = one(`select id from sites where user_id = '${userId}';`);
@@ -235,9 +268,12 @@ it("walks from the free scan to the win-back mail and leaves nothing, with nothi
   for (const step of ["monday_mail", "end_access", "winback"]) await go(step);
 
   const kinds = (await walk()).mails.map(({ kind }) => kind);
-  expect(kinds.filter((kind) => kind !== "nurture")).toEqual(["report", "first-page", "magic-link", "setup-reminder", "setup-reminder", "account", "account", "draft-ready", "published", expect.any(String), expect.any(String), expect.any(String)]);
+  expect(kinds.filter((kind) => kind !== "nurture")).toEqual(["first-page", "magic-link", "setup-reminder", "setup-reminder", "account", "account", "draft-ready", "published", expect.any(String), expect.any(String), expect.any(String)]);
   expect(inbox).toHaveLength(kinds.length);
   expect(inbox.flatMap((mail) => mail.to).filter((to) => to !== address)).toEqual([]);
+
+  // The first page live is the free one, read before the account.
+  expect(one(`select d.title from publications p join drafts d on d.id = p.draft_id where p.site_id = '${siteId}' order by p.published_at limit 1;`)).toBe(free);
 
   // The live page: the article under the hidden address, kept from search engines, with no address of ours in it.
   const liveUrl = one(`select live_url from publications where site_id = '${siteId}';`);
@@ -249,19 +285,21 @@ it("walks from the free scan to the win-back mail and leaves nothing, with nothi
   expect(new Set([...html.matchAll(/(?:href|src)="(\/[^"]*)/g)].map(([, path]) => path!.split("/")[1]))).toEqual(new Set(["test-page"]));
   expect(await deleteTestCustomer(new Date())).toBe(true);
   expect(await readWalk(new Date())).toBeNull();
-  // Its account is gone, and so is its page.
+  // Its account is gone, and so are its pages: its address answers as any other.
+  jar.clear();
+  expect([await opens("site", { website: made.domain }), await opens("email", { visit: visitId }), await send("website", made.domain), await asks()]).toEqual([NOT_FOUND, NOT_FOUND, NOT_FOUND, 404]);
   expect((await served(liveUrl)).status).toBe(404);
   // A first scan still queued at the delete finds no account and writes nothing.
   queued.push({ job: "weekly/refresh", data: { siteId, domain: made.domain, first: true }, at: null, subject: true });
   await runJobs();
   expect([queued, bought]).toEqual([[], []]);
-  // The hashed counts of the lead form's limits name nobody and are swept within two days.
+  // The hashed counts of a changed address's limit name nobody and are swept within two days.
   expect(everything()).toEqual({ ...before, rate_limits: expect.any(String) });
 }, 240_000);
 
 it("is paid for with Stripe's test card, and each Stripe mode reaches its own accounts and no other", async () => {
-  const [{ startTestCustomer, openPayment, readWalk, deleteTestCustomer }, { runScan }, { newStripeDouble, stripeDouble, subscriptionDouble }, { setStripe, setTestStripe, setIdentityAuth }, { addAuthUser, fakeIdentityAuth, newFakeAuth }, { default: Stripe }, { handleStripeWebhook }, billing, { provisionFromPayment }, { env }] = await Promise.all([
-    import("@/lib/test-customer/walk"), import("@/lib/scan/run"), import("../account/stripe-double"), import("../stores"), import("../account/identity/fake-auth"), import("stripe"), import("@/lib/account/provisioning/webhook"), import("@/lib/account/billing"), import("@/lib/account/provisioning/provision"), import("@/lib/config/env"),
+  const [{ startTestCustomer, readWalk, deleteTestCustomer }, { newStripeDouble, stripeDouble, subscriptionDouble }, { setStripe, setTestStripe, setIdentityAuth }, { addAuthUser, fakeIdentityAuth, newFakeAuth }, { default: Stripe }, { handleStripeWebhook }, billing, { provisionFromPayment }, { env }] = await Promise.all([
+    import("@/lib/test-customer/walk"), import("../account/stripe-double"), import("../stores"), import("../account/identity/fake-auth"), import("stripe"), import("@/lib/account/provisioning/webhook"), import("@/lib/account/billing"), import("@/lib/account/provisioning/provision"), import("@/lib/config/env"),
   ]);
   const auth = newFakeAuth();
   const identity: ReturnType<typeof fakeIdentityAuth> = { ...fakeIdentityAuth(auth), ensureUser: async (email) => ({ ok: true, userId: (auth.users.find((u) => u.email === email.toLowerCase()) ?? addAuthUser(auth, { id: crypto.randomUUID(), email })).id }) };
@@ -294,10 +332,22 @@ it("is paid for with Stripe's test card, and each Stripe mode reaches its own ac
   const customer = users("founder@bakery.example");
   expect(customer).toContain("cs_live_1");
   const start = async () => {
-    const made = (await startTestCustomer())!;
-    await runScan({ ...made, tier: "free" } as never);
-    return made;
+    const { domain } = (await startTestCustomer())!;
+    const visitId = (await send("website", domain)).split("visit=")[1]!;
+    const leadId = /first-page\/([0-9a-f-]{36})/.exec(await send("email", (await walk()).address, visitId))![1]!;
+    await runJobs();
+    // Its follow-up mails have all gone.
+    run(`update leads set sequence_state = 'finished' where id = '${leadId}';`);
+    return { domain, scanId: visitId, press: async () => led((await import("@/app/(public)/first-page/actions")).startFreePage(leadId, new FormData())) };
   };
+  // A visitor's page is paid for in live mode alone, whichever origin asks.
+  const { createCheckoutSession } = await import("@/lib/account/checkout/session");
+  const visitor = one("insert into scans (domain, tier, status) values ('bakery.example', 'first_page', 'done') returning id;"), returnTo = `${env.NEXT_PUBLIC_APP_URL}/pricing`;
+  const asked = { scanId: visitor, email: "anna@bakery.example", title: "Cakes" };
+  expect(await createCheckoutSession({ origin: { kind: "test", ...asked }, returnTo })).toMatchObject({ ok: false });
+  expect(await createCheckoutSession({ origin: { kind: "first-page", ...asked }, returnTo })).toMatchObject({ ok: true, sessionId: expect.stringMatching(/^(?!cs_test_)/) });
+  run(`delete from scans where id = '${visitor}';`);
+  expect([real.created.length, test.created.length]).toEqual([1, 0]);
   const standing = everything();
   const made = await start(), { address } = await walk();
 
@@ -312,16 +362,18 @@ it("is paid for with Stripe's test card, and each Stripe mode reaches its own ac
   for (const [wrong, state] of [[{ coupon: null }, "coupon"], [{ listPrice: { ...listPrice, unit_amount: 100 } }, "price"]] as const) {
     Object.assign(test, wrong);
     expect((await walk()).payment).toEqual({ state });
-    await openPayment(new Date());
+    expect(await made.press()).toContain("checkout=");
     Object.assign(test, { coupon, listPrice });
   }
   // A live Price's ID in the test slot is none of the test mode's.
   testValues.STRIPE_TEST_LIST_PRICE_ID = "price_of_live_mode";
   expect((await walk()).payment).toEqual({ state: "price" });
-  await openPayment(new Date());
+  await made.press();
   testValues.STRIPE_TEST_LIST_PRICE_ID = "price_list_fixture";
   expect(test.created).toEqual([]);
-  await openPayment(new Date());
+  // The free page's own button, pressed twice, opens one checkout, and never a live one.
+  expect(await createCheckoutSession({ origin: { kind: "first-page", scanId: made.scanId, email: null, title: "A page" }, returnTo })).toMatchObject({ ok: false });
+  expect([await made.press(), await made.press()]).toEqual([expect.stringContaining("cs_test_1"), expect.stringContaining("cs_test_1")]);
   expect(test.created).toEqual([expect.objectContaining({ customer_email: address, line_items: [{ price: "price_list_fixture", quantity: 1 }], discounts: [{ coupon: "launch-offer" }], metadata: { originKind: "test", scanId: made.scanId } })]);
   expect((await walk()).payment).toEqual({ state: "open", url: expect.stringContaining("cs_test_1") });
 
@@ -366,12 +418,11 @@ it("is paid for with Stripe's test card, and each Stripe mode reaches its own ac
   await webhook("test", ...events("t")[2]);
   expect([one(`select plan_status || ' ' || (paid_through <= now()) from users where id = '${userId}';`), test.cancelled]).toEqual(["canceled true", ["sub_t"]]);
   expect(await billing.startAgain(userId, `${env.NEXT_PUBLIC_APP_URL}/app/settings`)).toEqual({ kind: "failed" });
-  expect([test.created.length, real.created.length]).toEqual([1, 0]);
+  expect([test.created.length, real.created.length]).toEqual([1, 1]);
 
   // Deleted with nothing left to renew, a payment whose event comes during the delete included; a later one finds nobody.
   expect(await deleteTestCustomer(new Date())).toBe(true);
-  await start();
-  await openPayment(new Date());
+  await (await start()).press();
   const late = (await walk()).address;
   pay("cs_test_2", test, { email: late, key: "untold", livemode: false });
   expect((await walk()).payment).toEqual({ state: "paid" });
@@ -388,9 +439,8 @@ it("is paid for with Stripe's test card, and each Stripe mode reaches its own ac
   await webhook("test", "checkout.session.completed", { id: "cs_test_2" });
 
   // A payment event past its checks when the delete begins, whose account is written once the scan row has gone.
-  await start();
-  await openPayment(new Date());
-  const last = (await walk()).address, send = globalThis.fetch;
+  await (await start()).press();
+  const last = (await walk()).address, fetched = globalThis.fetch;
   pay("cs_test_3", test, { email: last, key: "last", livemode: false });
   // 1: past its checks. 2: the scan row has gone. 3: the account is written, and its site is not. 4: deleted.
   let stage = 0;
@@ -400,7 +450,7 @@ it("is paid for with Stripe's test card, and each Stripe mode reaches its own ac
   const event = expect(webhook("test", "checkout.session.completed", { id: "cs_test_3" })).rejects.toThrow("redelivered");
   await reached(1);
   vi.stubGlobal("fetch", async (...asked: Parameters<typeof fetch>) => {
-    const answer = await send(...asked);
+    const answer = await fetched(...asked);
     if (stage === 1 && asked[1]?.method === "DELETE" && String(asked[0]).includes("/scans?domain=")) {
       stage = 2;
       await reached(3);
@@ -409,14 +459,13 @@ it("is paid for with Stripe's test card, and each Stripe mode reaches its own ac
     return answer;
   });
   expect(await deleteTestCustomer(new Date())).toBe(true);
-  vi.stubGlobal("fetch", send);
+  vi.stubGlobal("fetch", fetched);
   expect([opened, users(last)]).toEqual([expect.stringContaining("cs_test_3"), ""]);
   stage = 4;
   await event;
 
   // A Stripe that does not answer stops the delete; a checkout it no longer holds does not.
-  await start();
-  await openPayment(new Date());
+  await (await start()).press();
   test.sessionRetrieveError = new Error("down");
   await expect(deleteTestCustomer(new Date())).rejects.toThrow("down");
   test.sessionRetrieveError = null;

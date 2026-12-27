@@ -36,7 +36,7 @@ export function PressForm(p: { action: () => Promise<boolean>; failed: string; c
   );
 }
 
-/** Reads the page again while a scan runs, so its end shows with no reload. */
+/** Reads the page again while something happens elsewhere, so its end shows with no reload. */
 export function KeepFresh(): null {
   const router = useRouter();
   useEffect(() => {

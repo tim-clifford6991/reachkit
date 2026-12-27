@@ -1,9 +1,10 @@
-// The test customer's payment, in Stripe's test mode: whether it can start, the checkout the owner opens, and its end.
+// The test customer's payment, in Stripe's test mode: whether it can start, the checkout its free page opens, and its end.
 // Every checkout is kept by its session's id, which is all that makes a test payment one of ours (`src/lib/account/stripe/mode.ts`).
 import { LaunchCouponWrong, PriceObjectMismatch, PriceObjectUnknown, assertTestPriceMatchesSpec, isResourceMissing } from "@/lib/account/checkout/price-object";
-import { createCheckoutSession } from "@/lib/account/checkout/session";
+import { createCheckoutSession, offerAt } from "@/lib/account/checkout/session";
+import { BACK_MARKER } from "@/lib/account/identity/addresses";
 import { ownerAlias } from "@/lib/account/owner";
-import { stripe } from "@/lib/account/stripe/client";
+import { stripe, testValuesMissing } from "@/lib/account/stripe/client";
 import { env } from "@/lib/config/env";
 import { dropOpsEvents, opsEvents, writeOpsEvents } from "@/lib/ops/events";
 
@@ -34,16 +35,19 @@ export async function testPayment(domain: string, now: Date): Promise<TestPaymen
   }
 }
 
-/** Opens the test customer's checkout, where nothing stands in its way. Trusts its caller to have asked `isOwner`. */
-export async function startTestCheckout(scan: { id: string; domain: string }, now: Date): Promise<void> {
-  if ((await testPayment(scan.domain, now)).state !== "ready") return;
+/** The checkout the free page's button opens for the test customer: the one still open, else a new one. `null` where none can be. */
+export async function testCheckout(a: { scanId: string; domain: string; title: string; back: string }, now: Date): Promise<string | null> {
+  if (testValuesMissing().length > 0) return null;
+  const standing = await testPayment(a.domain, now);
+  if (standing.state !== "ready") return standing.state === "open" ? standing.url : null;
   const started = await createCheckoutSession({
-    origin: { kind: "test", scanId: scan.id, email: ownerAlias(scan.domain) },
-    returnTo: new URL(`/scan/${scan.domain}`, env.NEXT_PUBLIC_APP_URL).toString(),
+    origin: { kind: "test", scanId: a.scanId, email: ownerAlias(a.domain), title: a.title },
+    returnTo: new URL(offerAt(a.back, BACK_MARKER, "offer"), env.NEXT_PUBLIC_APP_URL).toString(),
   });
-  if (!started.ok) throw new Error(`test customer: could not open the checkout (${started.reason})`);
+  if (!started.ok) return null;
   // Before anybody is shown its address: a payment on a checkout not kept here opens nothing.
-  await writeOpsEvents("test_checkout", { code: scan.domain, read: started.sessionId });
+  await writeOpsEvents("test_checkout", { code: a.domain, read: started.sessionId });
+  return started.url;
 }
 
 /** Closes every checkout still open and ends every subscription one began, paid just now or not, so none renews with no account. */

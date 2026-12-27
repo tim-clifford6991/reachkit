@@ -4,6 +4,7 @@ import { CAPS, FREE_DAY_C, FREE_PAGE } from "@/lib/config/constants";
 import { readFreeDaySpendCents } from "@/lib/costs/daily";
 import { firstPage, type FirstPageStage } from "@/lib/first-page";
 import { DAY_MS } from "@/lib/scan/weekly/week";
+import { isRunningTest } from "@/lib/test-customer/running";
 import { isDated, nextDay, standingOf, withStage, type Standing } from "./standing";
 import { changeIdle, claimPage, holdPage, isHeld, keepPage, keptBefore, pageRowFor, type FlowRecord, type PageRow } from "./store";
 
@@ -66,7 +67,8 @@ export async function writePage(visit: { id: string; domain: string }, now: Date
       }
       if (!isDated(await keptBefore(row.createdAt, now))) return standing;
     }
-    if (!(await hasRoom(now, kept))) {
+    // The test customer's page is a stored one: it costs the day nothing and waits for none of it.
+    if (!(await isRunningTest(row.domain)) && !(await hasRoom(now, kept))) {
       const notBefore = nextDay(now);
       await changeIdle(row, { ...row.record, notBefore });
       return { kind: "kept", notBefore };
