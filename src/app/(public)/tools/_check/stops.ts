@@ -5,7 +5,7 @@ import type { HTMLElement } from "node-html-parser";
 import { registrableDomain } from "@/lib/market/rivals/domains";
 import { parseMarkup } from "@/lib/markup";
 import { readPageFacts } from "@/lib/site-issues";
-import { linesOf, tooFewWords, wordsIn } from "./lines";
+import { ADDRESS_MAX, linesOf, tooFewWords, wordsIn } from "./lines";
 import type { SitePage } from "./read";
 import { letsIn, type SiteRules } from "./site";
 
@@ -37,8 +37,10 @@ function otherSite(root: HTMLElement, url: string): string | null {
   const named = new Set<string>();
   for (const link of root.querySelectorAll("head link[rel]")) {
     if (!/(?:^|\s)canonical(?:\s|$)/i.test(link.getAttribute("rel") ?? "")) continue;
+    const href = link.getAttribute("href") ?? "";
+    if (href.length > ADDRESS_MAX) continue;
     try {
-      named.add(new URL((link.getAttribute("href") ?? "").trim(), url).toString());
+      named.add(new URL(href.trim(), url).toString());
     } catch {
       // An address no browser reads names nothing.
     }

@@ -3,7 +3,6 @@
 // and time cap). No vendor is called and nothing is stored, so a check costs nothing.
 import { safeFetch } from "@/lib/egress";
 import { takeLimits } from "@/lib/limits";
-import { OWN_FETCH_OPTS } from "@/lib/measure/own-fetch";
 import { networkKeyOf } from "@/lib/scan/admission";
 import { parseDomain } from "@/lib/scan/domain";
 
@@ -50,7 +49,7 @@ export async function readPage(raw: string, requestHeaders: Pick<Headers, "get">
   if (!(await takeLimits("tool_check", { network: networkKeyOf(requestHeaders) }))) {
     return { ok: false, problem: "limit" };
   }
-  const outcome = await safeFetch(url, { ...OWN_FETCH_OPTS, timeoutMs: 8000 });
+  const outcome = await safeFetch(url, { timeoutMs: 8000, userAgent: "reachkit-measure" });
   if (!outcome.ok) return { ok: false, problem: outcome.reason === "robots_disallowed" ? "robots" : "read", url };
   if (outcome.html.trim() === "") return { ok: false, problem: "read", url };
   return { ok: true, url: outcome.url, status: outcome.status, html: outcome.html, headers: outcome.headers };

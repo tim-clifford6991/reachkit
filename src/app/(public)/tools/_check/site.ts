@@ -8,11 +8,11 @@ import { hostOf } from "@/lib/host";
 import { registrableDomain } from "@/lib/market/rivals/domains";
 import { parseMarkup } from "@/lib/markup";
 import { notTheSiteOf } from "@/lib/measure/challenge";
-import { OWN_FETCH_OPTS } from "@/lib/measure/own-fetch";
 import { dedupeKey, inScopeUrl } from "@/lib/site-profile/crawl-address";
 import { isGone } from "@/lib/site-profile/crawl-reader";
 import { derivePurpose } from "@/lib/site-profile/purpose";
 import type { Fact } from "./facts";
+import { linksOf } from "./lines";
 import type { SitePage } from "./read";
 
 export type SiteRules = RobotsPolicy | { readonly ok: false; readonly reason: string };
@@ -21,7 +21,7 @@ export type SiteRules = RobotsPolicy | { readonly ok: false; readonly reason: st
 const MORE_PAGES = 4;
 const MORE_MS = 8_000;
 
-const fetchOne = (url: string, signal: AbortSignal): Promise<FetchOutcome> => safeFetch(url, { ...OWN_FETCH_OPTS, timeoutMs: MORE_MS, signal });
+const fetchOne = (url: string, signal: AbortSignal): Promise<FetchOutcome> => safeFetch(url, { userAgent: "reachkit-measure", timeoutMs: MORE_MS, signal });
 
 export const rulesOf = (url: string): Promise<SiteRules> => readRobots(new URL(url).origin);
 
@@ -41,11 +41,12 @@ export function pagesFor(home: SitePage, missing: readonly Fact[]): string[] {
   const site = registrableDomain(home.url);
   const reach = missing.some((fact) => fact === "where" || fact === "contact" || fact === "hours");
   const wanted = new Map<string, number>();
-  for (const link of parseMarkup(home.html)?.querySelectorAll("a[href]") ?? []) {
-    const url = inScopeUrl(link.getAttribute("href") ?? "", home.url, site);
+  const root = parseMarkup(home.html);
+  for (const { href, label } of root === null ? [] : linksOf(root)) {
+    const url = inScopeUrl(href, home.url, site);
     const key = url === null ? null : dedupeKey(url);
     if (url === null || key === null || key === dedupeKey(home.url) || hostOf(url) !== hostOf(home.url)) continue;
-    const rank = rankOf(url, link.structuredText.replace(/\s+/g, " ").trim(), { reach, prices: missing.includes("prices") });
+    const rank = rankOf(url, label, { reach, prices: missing.includes("prices") });
     if (rank !== null && rank < (wanted.get(key) ?? Infinity)) wanted.set(key, rank);
   }
   return [...wanted].sort(([, a], [, b]) => a - b).slice(0, MORE_PAGES).map(([url]) => url);

@@ -11,7 +11,7 @@ import { parseMarkup } from "@/lib/markup";
 import { prose } from "@/lib/measure/prose";
 import { hoursInMarkup } from "@/lib/site-profile/knowledge/hours";
 import { derivePurpose } from "@/lib/site-profile/purpose";
-import { linesOf, wordsIn } from "./lines";
+import { linesOf, linksOf, wordsIn } from "./lines";
 import type { SitePage } from "./read";
 
 export const FACTS = ["sells", "where", "contact", "prices", "hours"] as const;
@@ -35,8 +35,10 @@ export interface Readable {
 }
 
 const QUOTE_MAX = 160;
+/** What is read of one text before it is cut to a quote. */
+const TEXT_MAX = 1_000;
 const clip = (text: string): string => {
-  const said = text.replace(/\s+/g, " ").replace(/[\s/|·,;:–-]+$/, "").trim();
+  const said = text.slice(0, TEXT_MAX).replace(/\s+/g, " ").replace(/[\s/|·,;:–-]+$/, "").trim();
   if (said.length <= QUOTE_MAX) return said;
   const cut = said.slice(0, QUOTE_MAX);
   return `${cut.slice(0, Math.max(cut.lastIndexOf(" "), QUOTE_MAX / 2)).replace(/[\s,;:–-]+$/, "")}…`;
@@ -47,7 +49,7 @@ interface Read {
   readonly url: string;
   readonly root: HTMLElement;
   readonly lines: readonly string[];
-  /** The page's languages as tags: the one it declares and the one its words are in. */
+  /** The page's languages: the one it declares and the one its words are in. */
   readonly languages: readonly string[];
   /** The nodes of its structured data that are the business itself. */
   readonly own: readonly Node[];
@@ -73,22 +75,23 @@ function ownNodes(root: HTMLElement): Node[] {
   return out;
 }
 
-function validTags(tags: readonly (string | null | undefined)[]): string[] {
-  return [...new Set(tags.flatMap((tag) => {
-    try {
-      return Intl.getCanonicalLocales((tag ?? "").trim().replace("_", "-"));
-    } catch {
-      return [];
-    }
-  }))];
+/** The language of each tag, without its region or anything else a page may write after it. */
+function languagesOf(tags: readonly (string | null | undefined)[]): string[] {
+  return [...new Set(tags.flatMap((tag) => /^\s*([a-z]{2,3})(?![a-z])/i.exec(tag ?? "")?.[1]?.toLowerCase() ?? []))];
 }
 
+/** The home page is asked twice, before and after the site's other pages. */
+const known = new WeakMap<SitePage, Read>();
+
 function readOf(page: SitePage): Read | null {
-  const root = parseMarkup(page.html);
-  if (root === null) return null;
+  const before = known.get(page);
+  const root = before === undefined ? parseMarkup(page.html) : null;
+  if (root === null) return before ?? null;
   const examples = new Set(prose(page.html)?.examples ?? []);
   const lines = linesOf(root).filter((line) => !examples.has(line));
-  return { url: page.url, root, lines, own: ownNodes(root), languages: validTags([root.querySelector("html")?.getAttribute("lang"), languageOfText(lines.join("\n")), "en"]) };
+  const read = { url: page.url, root, lines, own: ownNodes(root), languages: languagesOf([root.querySelector("html")?.getAttribute("lang"), languageOfText(lines.join("\n")), "en"]) };
+  known.set(page, read);
+  return read;
 }
 
 // ── What it sells ──────────────────────────────────────────────────────────
@@ -97,9 +100,9 @@ function readOf(page: SitePage): Read | null {
 const SAYS_SOMETHING = 5;
 
 function sellsOn(read: Read): string | null {
-  const heading = (read.root.querySelector("h1")?.structuredText ?? "").replace(/\s+/g, " ").trim();
+  const heading = (read.root.querySelector("h1")?.structuredText ?? "").slice(0, TEXT_MAX).replace(/\s+/g, " ").trim();
   const described = read.root.querySelectorAll("meta[name]").find((meta) => /^description$/i.test(meta.getAttribute("name") ?? ""))?.getAttribute("content") ?? "";
-  for (const said of [described, heading]) if (wordsIn(said) >= SAYS_SOMETHING) return said;
+  for (const said of [described.slice(0, TEXT_MAX), heading]) if (wordsIn(said, SAYS_SOMETHING) >= SAYS_SOMETHING) return said;
   return null;
 }
 
@@ -146,9 +149,12 @@ function whereOn(read: Read): string | null {
 
 // ── How to reach it ────────────────────────────────────────────────────────
 
-const EMAIL = /[\p{L}\d._%+-]{1,64}@[\p{L}\d-]{1,63}(?:\.[\p{L}\d-]{1,63}){1,4}/gu;
+/** Read from where a word starts, so a long one is read once. */
+const EMAIL = /(?<![\p{L}\d._%+-])[\p{L}\d._%+-]{1,64}@[\p{L}\d-]{1,63}(?:\.[\p{L}\d-]{1,63}){1,4}/gu;
 /** Addresses a theme ships with. */
 const SAMPLE_EMAIL = /@(?:example|domain|yourdomain|yoursite|email|mysite|sentry)\./i;
+/** Addresses looked at on one page. */
+const MAILS_MAX = 200;
 /** A number written to be dialled: from its country, its area or its trunk digit. */
 const PLAIN_PHONE = /(?:\+\s?\d|\(?0\d|(?<!\d)1[.\- ]\(?\d{3})[\d\s().\-/]{6,18}\d/;
 const DATED = /[./-]\s?(?:19|20)\d{2}(?!\d)/;
@@ -160,9 +166,7 @@ function contactOn(read: Read): string | null {
   const site = registrableDomain(read.url);
   const phones: string[] = [];
   const mails: string[] = [];
-  for (const link of read.root.querySelectorAll("a[href]")) {
-    const href = link.getAttribute("href") ?? "";
-    const said = link.structuredText.replace(/\s+/g, " ").trim();
+  for (const { href, label: said } of linksOf(read.root)) {
     // The number itself is the text a reader finds, never a button that says "Call us".
     if (/^tel:/i.test(href) && digitsIn(said) >= 6 && said.length <= 60) phones.push(said);
     if (/^mailto:/i.test(href)) mails.push(...(said.match(EMAIL) ?? []));
@@ -174,7 +178,7 @@ function contactOn(read: Read): string | null {
     if (number === undefined || digitsIn(number) < 9 || digitsIn(number) > 15) continue;
     if (forContact || number.startsWith("+") || (line.length - number.length <= 2 && digitsIn(number) >= 10)) phones.push(line);
   }
-  mails.push(...(text.match(EMAIL) ?? []).filter((mail) => registrableDomain(mail.split("@")[1] ?? "") === site));
+  mails.push(...(text.match(EMAIL) ?? []).slice(0, MAILS_MAX).filter((mail) => registrableDomain(mail.split("@")[1] ?? "") === site));
   for (const node of read.own) {
     for (const from of [node, ...[node.contactPoint].flat().filter(isNode)]) {
       if (digitsIn(textOf(from.telephone)) >= 6) phones.push(textOf(from.telephone));
@@ -188,6 +192,7 @@ function contactOn(read: Read): string | null {
 
 const escaped = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const amounts = new Map<string, RegExp>();
+const AMOUNTS_KEPT = 30;
 
 /** An amount with its currency: any currency sign, any ISO code, and the letters the page's own language writes for one ("zł", "kr"). */
 function amountIn(languages: readonly string[]): RegExp {
@@ -202,6 +207,7 @@ function amountIn(languages: readonly string[]): RegExp {
   const mark = `(?:\\p{Sc}|(?<!\\p{L})(?:${letters})(?!\\p{L}))`;
   const number = String.raw`\d{1,3}(?:[.,'’\u00a0 ]\d{3})+(?:[.,]\d{1,2})?|\d{1,6}(?:[.,]\d{1,2})?`;
   const made = new RegExp(`${mark}\\s?(?:${number})(?![\\d])|(?<![\\d.,])(?:${number})(?:[.,][-–])?\\s?${mark}`, "gu");
+  if (amounts.size >= AMOUNTS_KEPT) amounts.delete(amounts.keys().next().value ?? "");
   amounts.set(key, made);
   return made;
 }
@@ -228,7 +234,7 @@ function joinedPrices(lines: readonly string[]): string[] {
     const last = out[out.length - 1] ?? "";
     const goesOn = /[\d\p{Sc}]$/u.test(last) && last.length < PRICE_LINE_MAX;
     if (/^\p{Sc}$/u.test(last) || (goesOn && /^[.,]\d{2}\b/.test(line))) out[out.length - 1] = `${last}${line}`;
-    else if (goesOn && (/^(?:\/\s?\p{L}|\p{Sc}$)/u.test(line) || unitOf(line) !== "") && line.length <= PRICE_LINE_MAX) out[out.length - 1] = `${last} ${line}`;
+    else if (goesOn && line.length <= PRICE_LINE_MAX && (/^(?:\/\s?\p{L}|\p{Sc}$)/u.test(line) || unitOf(line) !== "")) out[out.length - 1] = `${last} ${line}`;
     else out.push(line);
   }
   return out;

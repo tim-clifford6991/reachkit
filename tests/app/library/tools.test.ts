@@ -8,7 +8,9 @@ import { pageTags } from "@/app/(public)/tools/_check/tags";
 import { refOf, TOOL_TAGS } from "@/lib/analytics/ref";
 import { copy } from "@/lib/presentation/copy";
 import { factsFound } from "@/app/(public)/tools/_check/facts";
+import { pagesFor, readMore } from "@/app/(public)/tools/_check/site";
 import { whatStopsGoogle } from "@/app/(public)/tools/_check/stops";
+import * as fetcher from "@/lib/egress/safe-fetch";
 import { parseRobotsTxt } from "@/lib/egress/robots";
 
 const PAGE = `<!doctype html><html lang="en"><head>
@@ -150,5 +152,48 @@ describe("the facts a text reader finds", () => {
 
   it("never takes a size, a saving, a threshold, an empty cart, an event or a count for one of them", () => {
     expect(found("en", "$2M saved", "Save $500", "Free shipping over $50", "Cart $0.00", "Galaxy S24 5GB", "Seit 1998", "5000 Kunden", "10000 Happy Customers", "Webinar on Friday 12 June 10:00 - 11:00", "Delivery Mon-Fri 2-3 days")).toEqual({});
+  });
+});
+
+// The bound is wide, so it holds on a slow machine.
+describe("the limits on the length of what is read", () => {
+  const LONG = 200_000;
+  const quick = <T>(read: () => T): T => {
+    const from = performance.now();
+    const out = read();
+    expect(performance.now() - from).toBeLessThan(4_000);
+    return out;
+  };
+
+  it("cuts a long text before it is quoted", () => {
+    const said = `We bake bread in town${" /".repeat(LONG)} today`;
+    const [sells] = quick(() => factsFound([site("en", [], `<meta name="description" content="${said}">`)]));
+    expect(sells).toMatchObject({ fact: "sells", words: "We bake bread in town" });
+  });
+
+  it("takes the language alone of what a page writes in `lang`, and keeps few of them", () => {
+    const made = vi.spyOn(Intl, "supportedValuesOf");
+    const builds = (lang: string): number => {
+      made.mockClear();
+      factsFound([site(lang, ["Coupe", "à 25 €/séance"])]);
+      return made.mock.calls.length;
+    };
+    expect(builds("nl-NL")).toBe(1);
+    for (let each = 0; each < 5; each++) expect(builds(`nl-x-${"abc-".repeat(LONG)}${each}`)).toBe(0);
+    for (let each = 0; each < 30; each++) builds(`q${String.fromCharCode(97 + (each % 26))}${each < 26 ? "" : "a"}`);
+    expect(builds("nl")).toBe(1);
+    made.mockRestore();
+  });
+
+  it("passes over a link no page has, and reads a link inside a link once", () => {
+    const links = `<a href="https://shop.example.com/${"/".repeat(LONG)}x">a</a>${'<a href="/contact">b'.repeat(900)}${"word ".repeat(LONG)}`;
+    expect(quick(() => pagesFor(site("en", [links]), ["contact"]))).toEqual(["https://shop.example.com/contact"]);
+  });
+
+  it("asks for every page at the reader's own size limit", async () => {
+    const asked = vi.spyOn(fetcher, "safeFetch").mockResolvedValue({ ok: false, reason: "too_large", url: "https://shop.example.com/a", readAt: new Date(0) });
+    await readMore(["https://shop.example.com/a"]);
+    expect(asked.mock.calls.map(([, opts]) => opts?.maxBytes)).toEqual([undefined]);
+    asked.mockRestore();
   });
 });
