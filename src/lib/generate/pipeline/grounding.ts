@@ -46,6 +46,7 @@ import { opensOnBackReference } from "../rules/standalone";
 import { saysAny, splitSentences } from "../rules/text";
 import { withBefore } from "../fact";
 import { urlKey } from "../links/select";
+import { daysNear } from "./dated";
 import { namedIn } from "./source-tier";
 
 /** A sentence carrying a numeral says something a reader can check against
@@ -201,6 +202,13 @@ export function wordsBefore(text: string, passage: string): string | undefined {
   return before === "" || before.length > PASSAGE_MAX_CHARS || CHROME_RE.test(before) ? undefined : before;
 }
 
+/** The facts without any day the words before them name: the site was read up to a week ago, and the day may have moved since.
+ *  A fact said straight after a day still to come (an offer's end) is held back with it, as it may mean nothing alone. */
+export function withoutMovedDays(facts: readonly SourcedFact[], now: Date): SourcedFact[] {
+  const today = now.toISOString().slice(0, 10), days = (before = ""): string[] => daysNear(before, now);
+  return withBefore(facts.filter((sourced) => !days(sourced.before).some((day) => day >= today)), (before) => days(before).length === 0);
+}
+
 /** A row's fit fact, which a page quotes word for word linked to its page, kept only where that page's stored read says
  *  it (hard rule 1's check): a digest of an offering's name and uses is on no page. A founder's answer links no page. */
 export function fitFactRead<T extends { text: string; source: { kind: "page"; url: string } | { kind: "founder" } }>(fit: T | null | undefined, facts: readonly SourcedFact[]): T | null {
@@ -318,5 +326,7 @@ export function allowedFacts(
 ): SourcedFact[] {
   if (factsOff.length === 0) return [...all];
   const off = new Set(factsOff);
-  return withBefore(all.filter((sourced) => !saysAny(sourced.fact.passage, off)), (before) => !saysAny(before, off));
+  // A refused passage may hold several sentences, and any one of them can stand before another fact.
+  const sentences = factsOff.flatMap(splitSentences).map((sentence) => sentence.trim()).filter((sentence) => SENTENCE_END_RE.test(sentence));
+  return withBefore(all.filter((sourced) => !saysAny(sourced.fact.passage, off)), (before) => !saysAny(before, off) && !sentences.some((sentence) => before.includes(sentence)));
 }

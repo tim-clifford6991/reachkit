@@ -9,7 +9,7 @@ import { withBefore } from "./fact";
 import { clusterLinkTargets, knownLinkTargets as knownContentTargets, siteLinkTargets, type LinkTarget } from "./links/select";
 import { targetSearches } from "./pipeline";
 import { siteRulesOf } from "./pipeline/battery";
-import { allowedFacts, readAllFacts, readDemoPhrases } from "./pipeline/grounding";
+import { allowedFacts, readAllFacts, readDemoPhrases, withoutMovedDays } from "./pipeline/grounding";
 import { confirmedForWriting } from "./voice/confirmed";
 import { siteWritingMarket } from "./voice/market";
 import { generateStore, type SiteFacts } from "./store";
@@ -67,10 +67,10 @@ export async function dayInputs(a: { siteId: string; site: SiteFacts; report: St
 
   // The customer's own passages, the pages that speak to the target first, minus the ones they
   // switched off.
-  const facts = withBefore(allowedFacts(
+  const facts = withoutMovedDays(withBefore(allowedFacts(
     await readAllFacts({ siteId: a.siteId, target: targetSearches(opportunity)[0] }),
     confirmed.factsOff
-  ).filter((sourced) => lasting(sourced.fact.passage)), lasting);
+  ).filter((sourced) => lasting(sourced.fact.passage)), lasting), new Date());
   // What no page may repeat whole: the site's demo phrases — the ones kept with its knowledge base
   // ride in `factsOff`.
   const demoPhrases = [
