@@ -329,7 +329,7 @@ export function fakeDb(): FakeDb {
         return self;
       },
       /** PostgREST's upsert on its conflict columns (`id` by default): a row equal on all of them is merged, or left
-       *  as it is with `ignoreDuplicates`, else inserted. */
+       *  as it is and not returned with `ignoreDuplicates`, else inserted. */
       upsert(values: Row | Row[], opts?: { onConflict?: string; ignoreDuplicates?: boolean }) {
         const keys = (opts?.onConflict ?? "id").split(",").map((k) => k.trim());
         for (const one of [values].flat()) {
@@ -339,7 +339,7 @@ export function fakeDb(): FakeDb {
             query.verb = "insert";
             query.values = one;
             inserted = [Object.assign(hit, one)];
-          }
+          } else inserted ??= [];
         }
         return self;
       },
