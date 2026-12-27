@@ -1,19 +1,20 @@
 // SPEC §7 — what the hard rules read of a page, and the one pass over it: the checks and the
 // repairs code can make. Built here once so a page as written and a stored page re-checked
 // (`../recheck.ts`) are read by the same inputs.
-import { CLAIM_WORDS, DATED_AFTER_DAYS } from "@/lib/config/constants";
+import { CLAIM_WORDS, DATED_AFTER_DAYS, TITLE } from "@/lib/config/constants";
 import type { CostContext } from "@/lib/costs";
 import type { Opportunity } from "@/lib/opportunities";
 import { contentTypeOf } from "@/lib/opportunities/content-type";
 import { registrableDomain } from "@/lib/market/rivals/domains";
 import { pageTypeOf } from "@/lib/opportunities/page-type";
 import { stillAsked, type FitVerdict } from "../claims/fit";
-import { lengthRangeFor } from "../length";
+import { lengthRangeFor, typeLength } from "../length";
 import { sourcesNeed } from "../templates";
 import { runHardRules, type BatteryOutcome } from "../rules";
 import { namedRivals } from "../rules/rivals";
 import { pricesAfterSaving } from "../rules/figures";
-import { headingsOf } from "../rules/text";
+import { answerBoxOf } from "../rules/blocks";
+import { headingsOf, renderOf, sentencesOf } from "../rules/text";
 import type { HardRule, SiteRuleInputs } from "../rules/types";
 import type { SiteFacts } from "../store";
 import type { StoredReport } from "@/lib/scan/report";
@@ -76,7 +77,8 @@ export function batteryBasis(a: {
   // A page's length follows the options or gaps it covers.
   const covered = table !== null ? table.options.length + (table.baseline === null ? 0 : 1) : (pack.gaps?.length ?? 0);
   // A kept page's own range ignores what it covers, but the room its pack fills counts its options (it has no gap sections).
-  const rangeOf = (fitted: boolean) => lengthRangeFor(whole, { questions: pack.questions.length, covered: kept && (!fitted || table === null) ? 0 : covered, voice: voiceLength(pack.voice), kept, fitted });
+  // The first page's own length already follows what its pages say.
+  const rangeOf = (fitted: boolean) => pack.first !== undefined ? typeLength(whole) : lengthRangeFor(whole, { questions: pack.questions.length, covered: kept && (!fitted || table === null) ? 0 : covered, voice: voiceLength(pack.voice), kept, fitted });
   const held = rangeOf(false);
   const fitted = rangeOf(true);
   /** What `cites_market` holds the page to, as the writer is told it. */
@@ -169,9 +171,9 @@ export function batteryInputs(b: BatteryBasis, page: CheckedPage, markdown: stri
     description: page.description,
     faq: page.faq,
     pageType: b.pageType,
-    // SPEC §0 *Stop: unsupported*: the one model judgement, on a list page only.
-    ...(b.ownWords !== true && pack.type === "listicle" && pack.profile?.knowledge !== undefined
-      ? { knowledge: pack.profile, market: pack.business.market }
+    // SPEC §0 *Stop: unsupported*: the one model judgement, on a list page and the free first page.
+    ...(b.ownWords !== true && (pack.first !== undefined || (pack.type === "listicle" && pack.profile?.knowledge !== undefined)) && pack.profile !== null
+      ? { knowledge: pack.profile, market: pack.business.market, ...(pack.first === undefined ? {} : { question: pack.target.question }) }
       : {}),
     site,
     grounded: b.grounding?.fact ?? null,
@@ -203,17 +205,20 @@ export function batteryInputs(b: BatteryBasis, page: CheckedPage, markdown: stri
  * code can make edit the writer's words, which are laid out again, and are kept only where the
  * page then passes or fails fewer checks, or fewer that stop it, and no new one. A fit check that
  * could not run fails every business sentence, which its drop then removes. Each rule the first
- * check failed is added to `broken`. A stored page has no parts: it is read as it stands, and a
+ * check failed is added to `broken`. `mayRewrite`: the free first page has its fix call left, so a claim that goes too far is put
+ * right there. After it, what still goes too far is left out, and a description that does is the short answer or none. What is
+ * left is judged once more, for words read otherwise where others are gone, and stands only if nothing in it is refused. A stored page has no parts: it is read as it stands, and a
  * repair lays its sources list again. */
 export async function checkPage(
   c: CostContext,
   b: BatteryBasis,
-  page: CheckedPage,
+  given: CheckedPage,
   written: string,
-  at: { siteId: string; draftId: string; broken?: Set<HardRule>; fit?: FitVerdict; lay?: (writer: string) => string },
+  at: { siteId: string; draftId: string; broken?: Set<HardRule>; fit?: FitVerdict; mayRewrite?: boolean; lay?: (writer: string) => string },
   settled = false
 ) {
   const lay = at.lay ?? b.withStoredList;
+  let page = given;
   const read = (text: string, laid: string, fit?: FitVerdict) => runHardRules(c, batteryInputs(b, page, text, settled, fit, laid));
   let writer = written;
   let markdown = at.lay?.(written) ?? written;
@@ -221,9 +226,12 @@ export async function checkPage(
   for (const failure of outcome.failed) at.broken?.add(failure.rule);
   const repairs: RepairRecord[] = [];
   const inputs = batteryInputs(b, page, writer, settled);
-  const reading = (text: string) => ({ title: page.title, markdown: text, businessName: b.site.businessName, domain: b.site.domain, titleOwed: (inputs.titleRule.business?.length ?? 0) > 0, faq: page.faq });
+  const reading = (text: string) => ({ title: page.title, markdown: text, businessName: b.site.businessName, domain: b.site.domain, titleOwed: (inputs.titleRule.business?.length ?? 0) > 0, faq: page.faq, ...(b.pack.first === undefined ? {} : { description: page.description }) });
   const stopping = (o: BatteryOutcome): Set<HardRule> => new Set(o.failed.filter((failure) => stops(failure)).map((failure) => failure.rule));
-  const tried = repairable(outcome.failed);
+  const first = b.pack.first !== undefined;
+  const refused = first && outcome.fit.state === "failed" ? outcome.fit : null, answered = sentencesOf(answerBoxOf(writer) ?? "").map((sentence) => sentence.text);
+  // The free first page is not mended by a judgement that never came, before the fix that is to rewrite it, or where its answer is what was refused.
+  const tried = refused !== null && (refused.notRun === true || at.mayRewrite === true || refused.sentences.some((sentence) => answered.includes(sentence))) ? [] : repairable(outcome.failed);
   if (tried.length > 0) {
     const named = stillAsked(outcome.fit, reading(writer));
     const mended = repairRecorded(writer, tried, {
@@ -237,11 +245,16 @@ export async function checkPage(
         tabled: tabledHeading(b.template, page.sections),
         // The sentences the fit check named.
         ...(named.state === "failed" ? { fit: named.sentences } : {}),
+        ...(b.pack.first === undefined ? {} : { judgedAgain: true as const }),
       });
     const repaired = mended.markdown;
-    // The verdict stands for the sentences the repaired page still asks about; no fit call is bought again.
-    const fit = stillAsked(outcome.fit, reading(repaired));
-    const again = repaired === writer ? null : await read(repaired, lay(repaired), fit);
+    if (first && named.state === "failed" && sentencesOf(page.description).some((sentence) => named.sentences.includes(sentence.text))) {
+      const answer = renderOf(answerBoxOf(repaired) ?? "").trim();
+      page = { ...page, description: [...answer].length <= TITLE.description.max ? answer : "" };
+    }
+    // The verdict stands for the sentences the repaired page still asks about; no fit call is bought again, but for the free first page.
+    const fit = first ? undefined : stillAsked(outcome.fit, reading(repaired));
+    const again = (repaired === writer && page === given) || (first && headingsOf(repaired).length === 0) ? null : await read(repaired, lay(repaired), fit);
     for (const rule of tried) repairs.push(repairRecordOf(rule, mended.dropped[rule], repaired, again?.failed ?? null, b.site.rivals));
     const headingsKept = outcome.fit.state === "failed" ? outcome.fit.sentences.filter((sentence) => headingsOf(writer).includes(sentence)) : [];
     console.log(JSON.stringify({ event: "draft_repaired", siteId: at.siteId, draftId: at.draftId, repairs, ...(headingsKept.length === 0 ? {} : { headingsKept }) }));
@@ -252,9 +265,13 @@ export async function checkPage(
       writer = repaired;
       markdown = lay(repaired);
       outcome = again;
+    } else {
+      page = given;
+      // A last look that never came is no verdict on the page, and is asked again.
+      if (first && again !== null && "notRun" in again.fit) outcome = again;
     }
   }
-  return { writer, markdown, outcome, repairs };
+  return { writer, markdown, description: page.description, outcome, repairs };
 }
 
 /** What a market fact says of a rival beyond its words: its kind, the rival it is from or about,
