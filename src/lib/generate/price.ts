@@ -22,4 +22,4 @@ export const MONTH_RE = /^(?:mo|mon|month|monthly|monat|monatlich)$/i, YEAR_RE =
 /** A price a page says is gone is not one the product charges. */
 export const RETIRED_RE = /\b(?:retired|discontinued|no longer|sunset|withdrawn|eingestellt|nicht mehr)\b/i;
 /** What a page says of tax beside a price: "excluding tax", "VAT included", "zzgl. MwSt". */
-export const TAX_RE = /(?<!\p{L})(?:(?:incl|excl|inkl|exkl|zzgl|plus|before|without|ohne|\+)\p{L}*\.?\s*(?:VAT|GST|(?:sales )?tax(?:es)?|MwSt|USt|Mehrwertsteuer|Umsatzsteuer)|(?:VAT|GST|tax(?:es)?|MwSt|USt|Mehrwertsteuer|Umsatzsteuer)\.?\s+(?:not )?(?:incl|excl|inkl|exkl)\p{L}*)(?!\p{L})/iu;
+export const TAX_RE = /(?<!\p{L})(?<!(?:not|n[’']t|nicht)\s+)(?:(?:incl|excl|inkl|exkl|zzgl|plus|before|without|ohne|\+)\p{L}*\.?\s*(?:VAT|GST|(?:sales )?tax(?:es)?|MwSt|USt|Mehrwertsteuer|Umsatzsteuer)|(?:VAT|GST|tax(?:es)?|MwSt|USt|Mehrwertsteuer|Umsatzsteuer)\.?\s+(?:not )?(?:incl|excl|inkl|exkl)\p{L}*)(?!\p{L})/iu;

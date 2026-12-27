@@ -4,6 +4,7 @@
 // Pure and deterministic. The pack applies it once, where a page's facts are selected.
 import { SHAPES } from "@/lib/locale/language";
 import type { PromptProfile } from "../voice/profile-block";
+import { withBefore } from "../fact";
 import type { SourcedFact } from "./grounding";
 import type { PackInputs } from "./pack";
 
@@ -84,7 +85,7 @@ export function forItsBuyers<T extends { facts: readonly SourcedFact[]; profile:
   const unplaced = (text: string): boolean => !statesTerms(text) || stated(text, theirs) < 0.5 || stated(text, ours) >= stated(text, theirs);
   return {
     ...a,
-    facts: a.facts.filter(({ fact }) => placed({ text: fact.passage, from: fact.url })),
+    facts: withBefore(a.facts.filter(({ fact }) => placed({ text: fact.passage, from: fact.url })), (text, from) => placed({ text, from })),
     profile: a.profile && {
       ...a.profile,
       promises: a.profile.promises.filter(unplaced),

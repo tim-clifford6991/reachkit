@@ -22,6 +22,7 @@ import { localeTag } from "@/lib/locale/locales";
 import { PAGE_LOCALE } from "@/lib/publish/render/byline";
 import { voiceLength } from "../voice/register";
 import type { LaidSection } from "./compose";
+import { inPlace } from "../fact";
 import type { SourcedFact } from "./grounding";
 import { ageDays } from "./claims";
 import { sourcingUrls } from "./original";
@@ -102,7 +103,7 @@ export function batteryBasis(a: {
   const ownFacts = a.ownWords === true ? a.facts.map((sourced) => sourced.fact) : [];
   const brief = {
     // A price and a saving one passage states together also settle the price after it.
-    facts: [...passages, ...ownFacts.map((fact) => fact.passage), ...(pack.type === "offering" ? passages.flatMap((passage) => pricesAfterSaving(passage, listAs.language)) : [])],
+    facts: [...pack.facts.map(inPlace), ...passages.slice(pack.facts.length), ...ownFacts.map((fact) => fact.passage), ...(pack.type === "offering" ? passages.flatMap((passage) => pricesAfterSaving(passage, listAs.language)) : [])],
     // A planned title's number was read from the titles that rank, so it is handed to the page.
     queries: [...searches, target.question, ...(target.title === undefined ? [] : [target.title])],
     marketFacts: pack.claims.map((claim) => ({ url: claim.url, passage: claim.passage, ...scopeOf(claim) })),

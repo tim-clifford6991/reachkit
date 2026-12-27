@@ -51,9 +51,8 @@ import { packSums, withSums, type PackSum } from "./sums";
 import { missingFrom } from "../standard";
 
 export interface PackFact {
-  passage: string;
-  url: string;
-  readAt: string;
+  passage: string; url: string; readAt: string;
+  /** What its page says just before it. */ before?: string;
   /** A measurement of the report's own, not a page of theirs. */
   report?: true;
 }
@@ -502,7 +501,7 @@ export function buildPack(given: PackInputs): ContextPack {
     livePages.map((page) => page.markdown)
   );
   const packFacts = (from: readonly SourcedFact[]): PackFact[] =>
-    from.slice(0, PACK.facts).map(({ fact, report }) => ({ passage: fact.passage, url: fact.url, readAt: fact.readAt.toISOString(), ...(report === true ? { report: true as const } : {}) }));
+    from.slice(0, PACK.facts).map(({ fact, report, before }) => ({ ...(before === undefined ? {} : { before }), passage: fact.passage, url: fact.url, readAt: fact.readAt.toISOString(), ...(report === true ? { report: true as const } : {}) }));
   // SPEC §7: a rival's price read more than 30 days ago is not handed to the writer. A product left
   // with no claim of its own is no longer one the page may name; one whose own pages state amounts
   // carries them.

@@ -5,6 +5,7 @@ import { writingLocale } from "@/lib/locale/site";
 import { sitePagesFor, type Opportunity } from "@/lib/opportunities";
 import type { StoredReport } from "@/lib/scan/report";
 import { newSite } from "./day-refresh";
+import { withBefore } from "./fact";
 import { clusterLinkTargets, knownLinkTargets as knownContentTargets, siteLinkTargets, type LinkTarget } from "./links/select";
 import { targetSearches } from "./pipeline";
 import { siteRulesOf } from "./pipeline/battery";
@@ -66,10 +67,10 @@ export async function dayInputs(a: { siteId: string; site: SiteFacts; report: St
 
   // The customer's own passages, the pages that speak to the target first, minus the ones they
   // switched off.
-  const facts = allowedFacts(
+  const facts = withBefore(allowedFacts(
     await readAllFacts({ siteId: a.siteId, target: targetSearches(opportunity)[0] }),
     confirmed.factsOff
-  ).filter((sourced) => lasting(sourced.fact.passage));
+  ).filter((sourced) => lasting(sourced.fact.passage)), lasting);
   // What no page may repeat whole: the site's demo phrases — the ones kept with its knowledge base
   // ride in `factsOff`.
   const demoPhrases = [
