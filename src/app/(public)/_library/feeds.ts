@@ -6,6 +6,7 @@ import { priceAt } from "@/lib/account/offer/launch";
 import { now } from "@/lib/config/now";
 import { ANSWERS, COMPARISONS, TEARDOWNS } from ".";
 import { HOW_FACTS } from "../_how/facts";
+import { TOOLS } from "../tools/_check/tools";
 
 function xmlEscape(value: string): string {
   return value
@@ -72,8 +73,7 @@ export function llmsText(origin: string): string {
     "",
     `## ${copy("chrome.nav.tools")}`,
     "",
-    line(copy("tools.meta.name"), "/tools/meta-preview", copy("tools.meta.line")),
-    line(copy("tools.onpage.name"), "/tools/on-page-check", copy("tools.onpage.line")),
+    ...TOOLS.map((t) => line(copy(t.name), t.path, copy(t.line))),
     "",
     `## ${copy("chrome.nav.compare")}`,
     "",
