@@ -37,6 +37,8 @@ export function CnameRecord(p: {
   record: DnsRecord;
   /** The domain list's word for the host. Absent is "waiting for DNS"; `null` is a host once live that is broken now. */
   state?: HostnameState | null;
+  /** The record is already there (`recordAdded`), so the block says to check it. */
+  added?: boolean;
   /** The label's own field, where the founder still chooses it: the address is not saved yet, so nothing checks it. */
   name?: React.ReactNode;
   /** The heading's level under the screen's own. */
@@ -67,7 +69,7 @@ export function CnameRecord(p: {
   const found = answer !== null && answer.address === address ? answer.found : null;
   // Until the zone is known, the address is the zone: a site address is
   // almost always a registrable domain.
-  const view = guideView({ record: p.record, where: found?.where ?? UNKNOWN, zone: found?.zone ?? address });
+  const view = guideView({ record: p.record, where: found?.where ?? UNKNOWN, zone: found?.zone ?? address, added: p.added === true });
 
   return (
     <div className="flex min-w-0 flex-col gap-3" data-testid="dns-guide" data-guide={view.id}>
@@ -82,7 +84,7 @@ export function CnameRecord(p: {
               <ExternalLink {...ICON} />
             </a>
           )}
-          {waiting ? <p className={`${QUIET} wrap-anywhere`} data-testid="dns-safe">{fill(w["setup.connect.safe"], { host: p.record.name })}</p> : null}
+          {waiting && !view.added ? <p className={`${QUIET} wrap-anywhere`} data-testid="dns-safe">{fill(w["setup.connect.safe"], { host: p.record.name })}</p> : null}
         </div>
       )}
 

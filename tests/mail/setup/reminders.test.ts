@@ -171,6 +171,7 @@ describe("R15 — a stamped setup is reminded until the first page is live", () 
   it.each([
     ["a published page", () => db.tables.publications!.push({ id: "p-1", site_id: SITE, published_at: at(10).toISOString() })],
     ["a destination with health ok", () => (db.tables.destinations![0]!.health = "ok")],
+    ["its line is right and the secure connection is being made", () => (db.tables.destinations![0]!.health_reason = "unreachable")],
   ])("live before 24h → none: %s", async (_name, goLive) => {
     stampedNotLive();
     goLive();

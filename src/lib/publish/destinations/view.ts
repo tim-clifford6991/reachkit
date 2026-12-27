@@ -32,6 +32,9 @@ export function lineFor(hostnameState: DestinationFacts["hostnameState"], reason
   return hostnameState === "live" ? BROKEN_LINE_KEY : LINE_KEY[reason];
 }
 
+/** Whether the customer's record is already there: live once, pointing elsewhere, or right while HTTPS is still being made. */
+export const recordAdded = (state: DestinationFacts["hostnameState"], reason: HealthReason | null): boolean => state === "live" || reason === "dns_elsewhere" || reason === "unreachable";
+
 /** Stored or derived facts only; no message, status or payload, as `DestinationView` has nowhere for one. */
 export interface DestinationFacts {
   id: string;

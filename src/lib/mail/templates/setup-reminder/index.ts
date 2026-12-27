@@ -58,7 +58,7 @@ function connectBlocks({ written, record }: ConnectPending): MailBlock[] {
     ...(written ? [{ block: "paragraph", text: WRITTEN } as const] : []),
     ...(record === null
       ? [{ block: "paragraph", text: CONNECT } as const]
-      : [...recordBlocks(record.view), { block: "paragraph", text: SAFE, vars: { host: record.host } } as const]),
+      : [...recordBlocks(record.view), ...(record.view.added ? [] : [{ block: "paragraph", text: SAFE, vars: { host: record.host } } as const])]),
   ];
 }
 

@@ -42,6 +42,9 @@ const byTestId = (id: string): string => `[data-testid="${id}"]`;
 /** The owner's walk with a test customer: its free scan is what the page finds it by. */
 const WALK = "rk-0123456789abcdef.test", WALK_PAGE = { path: "/app/test-customer", cookie: getAccountCookie };
 
+/** The dialog that holds the record to paste. */
+const openRecord = (page: Page) => page.locator(byTestId("setting-destinations-change")).click();
+
 /** The `/app` states the signed-in account never shows, each with what it must draw, so a sweep of the wrong screen fails. */
 const STATES: readonly {
   name: string;
@@ -75,16 +78,35 @@ const STATES: readonly {
     },
   },
   {
+    name: "address pointing elsewhere",
+    cookie: getUnconnectedAccountCookie,
+    before: () => sql(`update destinations set health_reason = 'dns_elsewhere' where site_id = '${UNCONNECTED_ACCOUNT.siteId}';`),
+    draws: { [byTestId("overview-connect")]: 1, [byTestId("dns-safe")]: 0 },
+  },
+  {
+    name: "settings with an address pointing elsewhere",
+    path: "/app/settings/pages",
+    cookie: getUnconnectedAccountCookie,
+    open: openRecord,
+    draws: { [`dialog[open] ${byTestId("dns-record")}`]: 1, [byTestId("dns-safe")]: 0 },
+  },
+  {
     name: "address once live and broken now",
     cookie: getUnconnectedAccountCookie,
     before: () => sql(`update destinations set hostname_state = 'live', health_reason = 'unreachable' where site_id = '${UNCONNECTED_ACCOUNT.siteId}';`),
     open: (page) => page.locator(`${byTestId("dns-steps")} > summary`).click(),
     draws: {
       [byTestId("overview-connect")]: 1,
-      [byTestId("connect-steps")]: 0,
       [byTestId("dns-wait")]: 0,
       [byTestId("overview-progress-later")]: 0,
     },
+  },
+  {
+    name: "settings with an address broken now",
+    path: "/app/settings/pages",
+    cookie: getUnconnectedAccountCookie,
+    open: openRecord,
+    draws: { [`dialog[open] ${byTestId("dns-record")}`]: 1, [byTestId("dns-wait")]: 0 },
   },
   {
     name: "test customer waiting for its scan",

@@ -153,13 +153,16 @@ export interface GuideView {
   id: DnsGuideId;
   /** The heading over the record: the company, or the domain where the company is not known. */
   title: { key: GuideKey; vars: Record<string, string> };
+  /** The record is already there, so it is checked and not added. */
+  added: boolean;
   steps: readonly { key: GuideKey; vars: Record<string, string> }[];
   rows: readonly GuideRow[];
   proxy: boolean;
   link: string | null;
 }
 
-export function guideView(a: { record: { type: string; name: string; value: string }; where: DnsWhere; zone: string }): GuideView {
+export function guideView(a: { record: { type: string; name: string; value: string }; where: DnsWhere; zone: string; added?: boolean }): GuideView {
+  const added = a.added === true;
   const id = a.where.kind === "provider" ? a.where.guide : "generic";
   const guide = DNS_GUIDES[id];
   const slots = { zone: a.zone, name: nameInZone(a.record.name, a.zone), host: a.record.name };
@@ -168,8 +171,9 @@ export function guideView(a: { record: { type: string; name: string; value: stri
     id,
     title:
       a.where.kind === "provider"
-        ? { key: "setup.connect.record.title", vars: { provider: a.where.provider } }
-        : { key: "setup.connect.record.title.unknown", vars: { domain: a.zone } },
+        ? { key: added ? "setup.connect.record.title.check" : "setup.connect.record.title", vars: { provider: a.where.provider } }
+        : { key: added ? "setup.connect.record.title.check.unknown" : "setup.connect.record.title.unknown", vars: { domain: a.zone } },
+    added,
     steps: guide.steps.map((key) => ({ key, vars: slots })),
     rows: guide.fields.map(({ label, value }) =>
       "word" in value ? { label, word: value.word } : { label, from: value.from, text: texts[value.from] },

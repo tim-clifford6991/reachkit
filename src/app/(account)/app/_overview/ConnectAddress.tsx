@@ -1,12 +1,11 @@
 // SPEC §5 — Overview while the customer's address waits for its DNS record, as board OverviewDNS
-// draws it: the head, the one setting in three steps with its values and the check, help with the
-// step, and the first page waiting to go live. No line names a go-live time (Q11). A host live once
-// and now broken draws the same card under the one broken sentence, without the first-time steps.
+// draws it: the head, the one line to paste with its check, help with it, and the first page waiting
+// to go live. No line names a go-live time (Q11). A host live once and now broken draws the same card
+// under the one broken sentence.
 import type React from "react";
 import Link from "next/link";
-import { Check } from "lucide-react";
 import { copy } from "@/lib/presentation/copy";
-import { lineFor } from "@/lib/publish/destinations/view";
+import { lineFor, recordAdded } from "@/lib/publish/destinations/view";
 import { DAY_MS } from "@/lib/scan/weekly/week";
 import { CnameRecord, SendSteps } from "../../_destination/CnameRecord";
 import { dayKeyOf } from "../calendar/dates";
@@ -16,11 +15,8 @@ import type { AddressWaiting } from "./model";
 import type { WaitingPage } from "./waiting";
 
 const QUIET = "text-sm text-base-content/70";
-/** A step's number tile; the last step's is the success check. */
-const MARKER = "grid size-7 shrink-0 place-items-center rounded-field text-sm font-extrabold tabular-nums";
 /** The needs-you ground: the warning tint laid on a white card, so the page's ground does not show through. */
 const NEEDS_YOU = "card border border-warning/25 min-w-0 overflow-hidden bg-base-100";
-const INNER = "rounded-box border border-warning/25 bg-base-100";
 
 /** The site-local day the screen is on, counted from the day the address was
  *  set up as day 1; `null` where that day is not known. */
@@ -28,23 +24,6 @@ function connectDay(since: Date | null, today: Date, timeZone: string): number |
   if (since === null) return null;
   const days = (Date.parse(dayKeyOf(today, timeZone)) - Date.parse(dayKeyOf(since, timeZone))) / DAY_MS;
   return Number.isFinite(days) && days >= 0 ? days + 1 : null;
-}
-
-function Step(p: { marker: React.ReactNode; tone: string; title: string; line: string | null }): React.JSX.Element {
-  return (
-    <li className={`flex min-w-0 items-start gap-2.5 p-3.5 ${INNER}`} data-testid="connect-step">
-      <span className={`${MARKER} ${p.tone}`}>{p.marker}</span>
-      <span className="min-w-0 pt-1 text-sm">
-        <strong>{p.title}</strong>
-        {p.line === null ? null : (
-          <>
-            <br />
-            <span className="text-base-content/70 wrap-anywhere">{p.line}</span>
-          </>
-        )}
-      </span>
-    </li>
-  );
 }
 
 /** What the last check stored, said until a press answers: the line Settings says for it; `null` where no setting was
@@ -62,8 +41,6 @@ export function ConnectAddress(p: {
   today: Date;
 }): React.JSX.Element {
   const { record } = p.connect;
-  const dot = p.connect.hostname.indexOf(".");
-  const domain = p.connect.hostname.slice(dot + 1);
   const { broken } = p.connect;
   const words = checkWords();
   const day = broken ? null : connectDay(p.connect.since, p.today, p.timeZone);
@@ -92,19 +69,8 @@ export function ConnectAddress(p: {
             <h2 className="text-xl font-bold tracking-tight">{copy(broken ? "overview.connect.title.broken" : "overview.connect.title")}</h2>
           </div>
 
-          {broken ? null : <ol className="grid min-w-0 grid-cols-[repeat(auto-fit,minmax(12rem,1fr))] gap-2.5" data-testid="connect-steps">
-            <Step marker={1} tone="bg-primary text-primary-content" title={copy("overview.connect.step.open")} line={copy("overview.connect.step.open.line", { domain })} />
-            <Step marker={2} tone="bg-primary text-primary-content" title={copy("overview.connect.step.paste")} line={null} />
-            <Step
-              marker={<Check aria-hidden size={16} strokeWidth={2.25} />}
-              tone="bg-success text-success-content"
-              title={copy("overview.connect.step.rest")}
-              line={copy("overview.connect.step.rest.line", { host: p.connect.hostname })}
-            />
-          </ol>}
-
           <div className="rounded-box border border-base-300 bg-base-100 p-3 sm:p-4">
-            <CnameRecord record={record} {...(broken ? { state: null } : {})} words={words} />
+            <CnameRecord record={record} added={recordAdded(broken ? "live" : "pending_dns", p.connect.reason)} {...(broken ? { state: null } : {})} words={words} />
           </div>
 
           <CheckNow checkedAt={p.connect.checkedAt?.toISOString() ?? null} standing={standingLine(p.connect)} timeZone={p.timeZone} words={words} />
@@ -144,6 +110,7 @@ function ConnectWaiting(p: { page: WaitingPage | null; broken?: boolean }): Reac
             <p className="min-w-0 font-semibold wrap-anywhere" data-testid="overview-waiting-title">
               {p.page.title}
             </p>
+            {p.broken === true ? null : <p className={QUIET} data-testid="overview-connect-waiting">{copy("overview.connect.waiting")}</p>}
             <Link className="link link-primary link-hover inline-flex min-h-11 items-center self-start text-sm font-semibold no-underline" href={p.page.href} data-testid="overview-waiting-read">
               {copy("overview.connect.page.read")}
             </Link>

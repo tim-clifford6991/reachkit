@@ -5,6 +5,7 @@
 // reports the week it announces.
 import { dbAdmin } from "@/lib/db";
 import { env } from "@/lib/config/env";
+import { hostOf } from "@/lib/host";
 import type { Example } from "@/lib/fact-changes/stop";
 import { accessCause } from "@/lib/account/billing";
 import { PAGES_LANDING_PATH } from "@/lib/account/identity/addresses";
@@ -102,6 +103,7 @@ export async function sendWeeklyDigest(a: {
 
   const connect = await addressToConnect(a.siteId);
   const held = await siteHold(a.siteId);
+  const menuLink = connect === undefined ? await menuLinkDue(a.siteId, recipient) : null;
   const needsYou = await oneNeedsYou(a.siteId, now);
   const settings = await readPublishingSettings(a.siteId).catch(() => null);
   const { zone } = a;
@@ -117,7 +119,7 @@ export async function sendWeeklyDigest(a: {
           time: formatMailClock(settings.publishTime),
           planHref: appHref("/app/calendar"),
         };
-  const head = { greeting, held, untimed, ...(connect === undefined ? {} : { connect }), ...(needsYou === undefined ? {} : { needsYou }) };
+  const head = { greeting, held, untimed, menuLink, ...(connect === undefined ? {} : { connect }), ...(needsYou === undefined ? {} : { needsYou }) };
   const mail = buildWeekly({ ...head, ...(calendar === undefined ? {} : { calendar }), ...(await measuredWeek({ siteId: a.siteId, domain: recipient.domain, weekStart: a.weekStart, scanId: week.id, held, zone, now })) });
 
   // The footer's ways out: pause every page, the mail settings, and this mail's unsubscribe, which an inbox can press too.
@@ -179,6 +181,25 @@ async function addressToConnect(siteId: string): Promise<Connect | undefined> {
     return { host: host.hostname, href: new URL("/setup/connect", env.NEXT_PUBLIC_APP_URL).toString() };
   } catch {
     return undefined;
+  }
+}
+
+/** The live host to link from the main site's menu: asked in the first Monday mail after the connected one, unless the site
+ *  was read to link it. A failed read asks nothing, as Site Fixes keeps the job. */
+async function menuLinkDue(siteId: string, a: { domain: string; connectedAt: string | null }): Promise<string | null> {
+  if (a.connectedAt === null) return null;
+  try {
+    const [{ hostedHostFor }, { readMainSite }] = await Promise.all([import("@/lib/publish/destinations/hosted/hostname"), import("@/lib/site-profile/store")]);
+    const [host, main, mailed] = await Promise.all([
+      hostedHostFor(siteId),
+      readMainSite(a.domain),
+      dbAdmin().from("scans").select("id").eq("site_id", siteId).gt("digest_sent_at", a.connectedAt).limit(1),
+    ]);
+    if (host?.state !== "live" || mailed.error !== null || (mailed.data ?? []).length > 0) return null;
+    const linked = main?.links.some((link) => link.host === hostOf(host.hostname) && link.state === "linked") === true;
+    return linked ? null : host.hostname;
+  } catch {
+    return null;
   }
 }
 
@@ -407,10 +428,10 @@ async function readWeekRow(a: { siteId: string; scanId: string; weekStart: strin
 
 async function readRecipient(
   siteId: string
-): Promise<{ email: string; userId: string; name: string | null; domain: string; paused: boolean; createdAt: Date | null } | null> {
+): Promise<{ email: string; userId: string; name: string | null; domain: string; paused: boolean; createdAt: Date | null; connectedAt: string | null } | null> {
   const { data: sites, error: siteError } = await dbAdmin()
     .from("sites")
-    .select("id, user_id, domain, created_at, publishing_enabled")
+    .select("id, user_id, domain, created_at, publishing_enabled, connected_mail_sent_at")
     .eq("id", siteId)
     .limit(1);
   if (siteError !== null) throw new Error(`sendWeeklyDigest(${siteId}): ${siteError.message}`);
@@ -432,6 +453,7 @@ async function readRecipient(
     name: user.name ?? null,
     domain: site.domain,
     paused: site.publishing_enabled === false,
+    connectedAt: site.connected_mail_sent_at ?? null,
     createdAt: Number.isNaN(created) ? null : new Date(created),
   };
 }

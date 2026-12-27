@@ -73,7 +73,8 @@ export async function sitesDueSetupReminder(now: Date = new Date()): Promise<rea
   return [...(unstamped.data ?? []).filter(due).map((row) => row.id), ...stampedDue];
 }
 
-/** What a stamped site still lacks: live (a published page, or a destination with `health = 'ok'`), whether a page is
+/** What a stamped site still lacks: live (a published page, a destination with `health = 'ok'`, or one whose record is right
+ *  while we make its connection secure, so nothing waits on the customer), whether a page is
  *  written, and the hosted address whose record is still missing. */
 interface Standing {
   live: boolean;
@@ -85,14 +86,14 @@ async function standingOf(row: ReminderRow): Promise<Standing> {
   const db = dbAdmin();
   const [published, destinations, written] = await Promise.all([
     db.from("publications").select("id").eq("site_id", row.id).not("published_at", "is", null).limit(1),
-    db.from("destinations").select("kind, health, hostname, hostname_state").eq("site_id", row.id).is("deleted_at", null),
+    db.from("destinations").select("kind, health, health_reason, hostname, hostname_state").eq("site_id", row.id).is("deleted_at", null),
     db.from("drafts").select("id").eq("site_id", row.id).not("body_md", "is", null).limit(1),
   ]);
   const error = published.error ?? destinations.error ?? written.error;
   if (error) throw new Error(`sendSetupReminder: could not read site ${row.id}: ${error.message}`);
   const held = destinations.data ?? [];
   return {
-    live: (published.data ?? []).length > 0 || held.some((d) => d.health === "ok"),
+    live: (published.data ?? []).length > 0 || held.some((d) => d.health === "ok" || (d.hostname_state !== "live" && d.health_reason === "unreachable")),
     written: (written.data ?? []).length > 0,
     // Once live, the record is not what is missing.
     waitingHost: held.find((d) => d.kind === "hosted" && d.hostname_state !== "live")?.hostname ?? null,

@@ -59,7 +59,6 @@ export const OVERVIEW_COPY = Object.freeze({
   "check.blog-link.next": "We look for it again on {next}.",
   "check.blog-link.anchor": "Blog",
   "check.blog-link.field": "Menu link",
-  "mail.account.connected.link": "Add “Blog” to your website’s menu, linked to {host}, so Google can find your pages. Or send this code to whoever runs your website.",
 
   // ── The one supply statement Overview may make, resolved in this order.
   "overview.supply.exhausted": "Every page worth writing now is planned. Monday’s check looks for more.",
@@ -150,19 +149,15 @@ export const OVERVIEW_COPY = Object.freeze({
   "overview.connect.lead": "They go live once your website is connected. Everything else runs on its own.",
   "overview.connect.lead.ready": "It goes live once your website is connected.",
   "overview.connect.eyebrow": "Needs you",
-  "overview.connect.title": "Add One Setting to Your Domain",
+  "overview.connect.title": "Connect Your Website",
   "overview.connect.head.broken": "Visitors Can’t Open Your Pages",
-  "overview.connect.title.broken": "Check This Setting Is Saved",
-  "overview.connect.step.open": "Open Your Domain Settings",
-  "overview.connect.step.open.line": "Where you manage {domain}.",
-  "overview.connect.step.paste": "Paste These Values",
-  "overview.connect.step.rest": "We Do the Rest",
-  "overview.connect.step.rest.line": "Your pages appear on {host}.",
+  "overview.connect.title.broken": "Check the Line You Added",
   "overview.connect.check": "Check Connection Now",
   "overview.connect.checked": "Last checked {time}.",
   "overview.connect.unchecked": "Not checked yet.",
   "overview.connect.page.eyebrow": "Ready to go live",
   "overview.connect.page.read": "Read or Edit It →",
+  "overview.connect.waiting": "We’ve written your first page. The rest start once you’re connected.",
   "overview.connect.progress": "Progress shows here once your first page is live.",
 
   // SPEC §4 — the first day after setup: Overview shows the pass's named steps in the hero and

@@ -9,6 +9,7 @@ import { useOptimistic, useState } from "react";
 import { Check, Clock4, Globe, Minus, PenLine, Plus } from "lucide-react";
 import { fill } from "@/lib/presentation/copy/fill";
 import { VETO } from "@/lib/config/constants";
+import { recordAdded } from "@/lib/publish/destinations/view";
 import { vetoHoursFromDays } from "@/lib/publish/settings/veto";
 import { CheckConnection } from "../../../_destination/CheckConnection";
 import { CnameRecord, SendSteps } from "../../../_destination/CnameRecord";
@@ -120,7 +121,7 @@ function Where(p: { destination: SettingsDestination; words: PublishingWords }):
             {d.copy.line === null ? null : <p className={NOTE}>{fill(w[d.copy.line], { host: d.hostname ?? "" })}</p>}
             {d.dns === null ? null : (
               <>
-                <CnameRecord record={d.dns} {...(live ? { state: broken ? null : ("live" as const) } : {})} words={w} />
+                <CnameRecord record={d.dns} added={recordAdded(d.hostnameState, d.reason)} {...(live ? { state: broken ? null : ("live" as const) } : {})} words={w} />
                 {live && !broken ? null : <SendSteps host={d.dns.name} again={live} words={w} />}
                 {/* The destination names its own host: nothing is sent. */}
                 <CheckConnection pressClass={CHECK_PRESS} words={w} />

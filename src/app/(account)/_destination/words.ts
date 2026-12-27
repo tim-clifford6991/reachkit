@@ -6,7 +6,7 @@ import { DNS_GUIDES, type GuideKey } from "@/lib/publish/destinations/hosted/dns
 /** Every word a guide, and the line over it, can draw, read off the guides themselves. */
 const GUIDE_KEYS: readonly GuideKey[] = [
   ...new Set(Object.values(DNS_GUIDES).flatMap((guide) => [...guide.steps, ...guide.fields.flatMap(({ label, value }) => ("word" in value ? [label, value.word] : [label]))])),
-  "setup.connect.record.title", "setup.connect.record.title.unknown",
+  "setup.connect.record.title", "setup.connect.record.title.unknown", "setup.connect.record.title.check", "setup.connect.record.title.check.unknown",
 ];
 
 const COPY_VALUE_KEYS = ["setup.destination.guide.copied", "setup.destination.guide.copy", "setup.connect.copied.sr"] as const;
