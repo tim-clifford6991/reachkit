@@ -208,6 +208,7 @@ describe("R15 — a stamped setup is reminded until the first page is live", () 
       { block: "paragraph", text: "setup.destination.dnsProxy", tone: "quiet" },
       { block: "paragraph", text: "setup.connect.safe", vars: { host: "content.acme.example" } },
       { block: "action", label: "setup.connect.title", href: "https://reachkit.example/auth/confirm?t=1" },
+      { block: "paragraph", text: "mail.signsIn", tone: "quiet" },
       { block: "founder", text: "mail.founder.setup" },
     ]);
   });
@@ -218,6 +219,7 @@ describe("R15 — a stamped setup is reminded until the first page is live", () 
     expect(await sendSetupReminder(SITE, at(24))).toEqual({ sent: true, index: 0 });
     expect(mailAt(0).blocks.filter((b) => b.block === "paragraph")).toEqual([
       { block: "paragraph", text: "mail.setupReminder.connectAny" },
+      { block: "paragraph", text: "mail.signsIn", tone: "quiet" },
     ]);
   });
 

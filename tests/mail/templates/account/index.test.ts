@@ -24,6 +24,7 @@ const ACCOUNT_MAIL_KEYS = [
   "mail.account.reach_a_person",
   "mail.account.address_moved.subject",
   "mail.account.address_moved",
+  "mail.signsIn",
 ] as const;
 
 describe('REQ-024 c5 — the chase carries a working link', () => {
@@ -31,6 +32,7 @@ describe('REQ-024 c5 — the chase carries a working link', () => {
     expect(buildChaseWithLink({ href: HREF }).blocks.slice(1)).toEqual([
       { block: "paragraph", text: "mail.account.chase.link_ready" },
       { block: "action", label: "mail.magicLink.action", href: HREF },
+      { block: "paragraph", text: "mail.signsIn", tone: "quiet" },
       { block: "notice", text: "mail.account.reach_a_person" },
     ]);
   });
@@ -105,8 +107,8 @@ describe("the register row, and the sentences it speaks", () => {
     for (const key of ACCOUNT_MAIL_KEYS) expect(Object.keys(COPY)).toContain(key);
   });
 
-  it("all seven are written (issue #458, the owner's 2026-09-10 approval), so every account mail composes and speaks them", async () => {
-    expect(ACCOUNT_MAIL_KEYS).toHaveLength(7);
+  it("all are written (issue #458, the owner's 2026-09-10 approval), so every account mail composes and speaks them", async () => {
+    expect(ACCOUNT_MAIL_KEYS).toHaveLength(8);
     for (const key of ACCOUNT_MAIL_KEYS) {
       expect(COPY[key], key).not.toBe("");
     }

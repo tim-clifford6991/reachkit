@@ -84,15 +84,15 @@ Pinned numbers live in `src/lib/config/constants/`. Each section states the outc
 
 ## §3 Pay and sign-in
 
-**User gets** Stripe Checkout at the day's price, tax-inclusive, no account beforehand. After payment the browser lands on setup. Card, invoices, cancel in Stripe’s portal from Settings; Start Again there once access ends.
+**User gets** Stripe Checkout at the day's price, tax-inclusive, no account beforehand. Card, invoices, cancel in Stripe’s portal from Settings; Start Again there once access ends.
 
 | name | block/warn | outcome protected | ruling |
 |---|---|---|---|
 | Two live Prices, one sold | warn | Monthly, tax-inclusive Stripe Prices: €79 (`STRIPE_LIST_PRICE_ID`), the one sold, and €49 (`STRIPE_PRICE_ID`), kept for its subscribers. While `phaseAt` reads `launch`, checkout adds coupon `launch-offer` (€30 off forever, "Launch Offer, Locked While You Stay"). No promotion code. €79 may change with notice (Terms §4), a launch €49 never. A wrong Price or coupon fails the production build. | owner, 2026-12-24 |
-| Checkout asks for card and email | warn | Nothing else: no tax ID field, no terms or business tick, no phone and no custom field. | owner, 2026-11-07 |
+| Checkout asks for card and email | warn | Nothing else: no tax ID, terms, business, phone or custom field. | owner, 2026-11-07 |
 | Account from the payment | warn | The payment webhook creates the account, never a signup form; the payer lands on `/setup` signed in. A second payment from that address buys no second subscription and says so. Stripe's test mode reaches only the test customer; live mode never does. The email changes only in Settings; Stripe follows. | owner, 2026-12-22; 2026-12-27 |
 | Businesses only, month to month | warn | ReachKit sells only to businesses. Cancel any time: access runs to the end of the paid month and payments made are not refunded, except the first-payment money back (§1) and what the law requires, both by hand. A launch subscription stays €49 a month while it runs, and Terms §10 cannot remove that; one that ends and restarts pays the price current then. There is no consumer withdrawal section. | owner R22, 2026-12-08 |
-| Magic link only | warn | No password or social sign-in. A link is single use, lasts 24 h, and asked for within 15 min is the same link. A valid link, or a dead sign-in link opened signed in, opens the app with no confirm page; sign-out ends every session. | owner O2, C5, 2026-11-08 |
+| Magic link only | warn | No password or social sign-in. A link is single use, lasts 24 h, and asked for within 15 min is the same link. A valid link, or a dead sign-in link opened signed in, opens the app with no confirm page; sign-out ends every session. The "You're In" mail opens setup on any device, asking for a fresh link once its own is spent. | owner O2, C5, 2026-11-08 |
 | One answer for every address | warn | Sign-in copy is identical whatever the address and reveals nothing about who has an account. An address the mail vendor has stopped is sent nothing and told so at once, with the way to support. | owner ruling 84.4, 2026-11-22 |
 | Who is signed in | warn | The middleware and a page render read the session from the token's signature with no network call; every write asks the server and refuses an ended session at once. | owner R-C, R-E, R4, 2026-12-09 |
 | Paid means no outstanding invoice | warn | Only a paid invoice moves `paid_through`. A renewal still being collected stays paid 7 days. An unpaid site gets no scan, draft or publishing. Hosted pages stop 30 days after `paid_through`: that date alone decides, set once the first notice is sent; none while Stripe retries. An unreadable account is not paid; the owner's own (`OWNER_EMAILS`) always is. Only Stripe's retries and mails recover it. Every billing number is read from Stripe. | owner C4, 2026-12-17 |
@@ -100,7 +100,7 @@ Pinned numbers live in `src/lib/config/constants/`. Each section states the outc
 | Refund or dispute ends access | warn | A full refund or an opened dispute ends access and paid generation at once, and the subscription is cancelled first so nothing is charged again; the export stays. The app refunds nothing itself, on any event, and a partial refund changes nothing. Settings › Billing states no refund date, and no mail says a refund was made or promised. The rows already in `refunds` and `renewal_refunds` stay as history, and no migration drops either table. A dispute later won is restored by the owner by hand. | owner, 2026-11-18 |
 | Delete | warn | Delete ends every subscription, then takes pages down and tombstones the account, purged within 30 days. It unlocks once the words shown are typed, then an "Are You Sure?" dialog states what happens. Every deletion sends one Goodbye mail, and keeps the name and email in `churned_contacts`, which the purge never removes. | owner, 2026-11-15 |
 
-**Done when** A Stripe test-mode payment on this deployment creates the account and lands the payer on `/setup`, signed in, with no form before pay. Settings shows the subscription's own price and links to Stripe’s portal.
+**Done when** A Stripe test-mode payment on this deployment creates the account and lands the payer on `/setup`, signed in, with no form before pay. Settings shows the subscription's own price.
 
 ## §4 Dashboard
 

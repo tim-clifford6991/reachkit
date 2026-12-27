@@ -66,7 +66,7 @@ describe("an open account's chase carries a working link", () => {
     const action = (sendCalls[0]?.blocks ?? []).find(
       (block) => (block as { block: string }).block === "action"
     );
-    expect(action).toMatchObject({ href: expect.stringMatching(/\/auth\/confirm\?token_hash=tok&type=magiclink$/) });
+    expect(action).toMatchObject({ href: expect.stringMatching(/\/auth\/confirm\?token_hash=tok&type=magiclink&next=%2Fsetup$/) });
   });
 });
 

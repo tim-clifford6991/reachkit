@@ -89,8 +89,8 @@ export const SEGMENT_FIXTURES: Readonly<Record<string, string>> = {
 export const EXTRA_SEGMENT_VALUES: Readonly<Record<string, readonly string[]>> = {
   /** The longest tool name in `_library/compare/suites.ts`. */
   "[tool]": ["seobility-competitor-analysis"],
-  /** An unspent link's line in place of the lead. */
-  "[arrival]": ["open"],
+  /** An unspent link's line in place of the lead, and a known payment's heading and line. */
+  "[arrival]": ["open", "paid"],
   /** The report that measured nothing, with its date line and with its one offered button; and the report whose free page was refused. */
   "[domain]": ["unread.example.com", "unread-offered.example.com", "page-refused.example.com"],
   /** The free page with its notes, being written, not written, taken down (a redirect to its report's removed answer), and both paid states. */
