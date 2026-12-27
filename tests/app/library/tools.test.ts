@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { onPageChecks } from "@/app/(public)/tools/_check/checks";
 import { pageAddress, readPage } from "@/app/(public)/tools/_check/read";
 import { pageTags } from "@/app/(public)/tools/_check/tags";
+import { refOf, TOOL_TAGS } from "@/lib/analytics/ref";
 import { copy } from "@/lib/presentation/copy";
 
 const PAGE = `<!doctype html><html lang="en"><head>
@@ -93,5 +94,14 @@ describe("the hourly brake", () => {
     const read = await readPage("shop.example.com/service", new Headers({ "x-forwarded-for": "203.0.113.9" }));
     expect(read).toEqual({ ok: false, problem: "limit" });
     expect(asked).toEqual(["https://fixture.supabase.co/rest/v1/rpc/take_rate_limits"]);
+  });
+});
+
+describe("a tool's tag on the scan it leads to", () => {
+  it("is kept by the scan's allow-list, in the only form the `scans.ref` column takes", () => {
+    for (const tag of Object.values(TOOL_TAGS)) {
+      expect(tag).toMatch(/^[a-z]{1,16}$/);
+      expect(refOf(tag)).toBe(tag);
+    }
   });
 });
