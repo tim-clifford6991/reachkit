@@ -5,6 +5,9 @@ import { copy, type CopyKey } from "@/lib/presentation/copy";
 
 export const flowOpen = (): boolean => FREE_PAGE.open;
 
+/** An article's own words, which are no copy key: as they stand, and once the flow is open. */
+export const turnedTo = <T>(closed: T, open: T): T => (flowOpen() ? open : closed);
+
 const TURNS = {
   "landing.submit.label": "flow.site.button",
   "landing.hero.offer.free": "turn.hero.free",
@@ -13,6 +16,9 @@ const TURNS = {
   "offer.banner.standing": "turn.banner",
   "offer.free": "turn.free",
   "pricing.scan.first": "turn.first",
+  "landing.faq.trial.a": "turn.trial",
+  "removal.line.removed": "turn.removed",
+  "control.scan-another": "flow.site.button",
   "ask.score.start": "turn.start",
   "signin.new": "turn.signin",
   "gone.line": "turn.gone",

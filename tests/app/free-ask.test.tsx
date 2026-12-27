@@ -106,6 +106,27 @@ describe("every ask names the free page", () => {
     expect(html).toContain('value="bakery.example"');
   });
 
+  it("a removed report, on screen and as the document its address answers with, and the pricing question", async () => {
+    const { RemovedView, removedDocument } = await import("@/app/(public)/scan/[domain]/_address/removal");
+    for (const html of [drawn(<RemovedView domain={"bakery.example" as never} />), removedDocument("bakery.example" as never)]) {
+      expect(html).toContain(LABEL);
+      expect(html).toContain("To bring it back, write to");
+      expect(html).not.toMatch(/>[^<]*scan/i);
+    }
+    const { default: Pricing } = await import("@/app/(public)/pricing/page");
+    const pricing = drawn(<Pricing />);
+    expect(pricing).toContain(copy("turn.trial"));
+    expect(pricing).not.toContain(copy("landing.faq.trial.a"));
+  });
+
+  it("no comparison or answer offers the free scan beside it, and each says an email address is asked for", async () => {
+    const { ANSWERS, COMPARISONS } = await import("@/app/(public)/_library");
+    const body = (page: Record<string, unknown>): string => JSON.stringify({ ...page, description: "" });
+    for (const page of [...COMPARISONS, ...ANSWERS]) expect(body(page as never), page.slug).not.toMatch(/free scan|scan is free|scans? [^.]{0,30}free/i);
+    for (const slug of ["seobility", "seobility-competitor-analysis", "semrush"]) expect(COMPARISONS.find((page) => page.slug === slug)?.intro, slug).toContain("asks for your email address");
+    expect(body(ANSWERS[0] as never)).toContain("only an email address to send it to");
+  });
+
   it("the field's press says which page and which link it came from, never another site's address", async () => {
     const { askForPage } = await import("@/app/(public)/_landing/actions");
     const from = async (referer: string, tool?: string): Promise<unknown[]> => {
