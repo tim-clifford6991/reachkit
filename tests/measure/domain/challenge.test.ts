@@ -159,7 +159,7 @@ describe("a café's pages", () => {
 describe("a website that opens on one of its two names", () => {
   const AT = new Date("2026-12-24T08:00:00.000Z");
   const BARE = "https://example.com/", WWW = "https://www.example.com/";
-  type Answer = "dns" | "refused" | "timeout" | "robots_disallowed" | number | { movedTo: string };
+  type Answer = "dns" | "refused" | "timeout" | "robots_disallowed" | number | { movedTo: string; then?: "dns" | "refused" };
   const scan = async (servers: Readonly<Record<string, Answer>>) => {
     const asked: string[] = [], robots: string[] = [], rows: { cacheKey: string; payload: unknown }[] = [];
     const cost = {
@@ -175,6 +175,7 @@ describe("a website that opens on one of its two names", () => {
         asked.push(url);
         const answer = servers[url] ?? 200;
         if (typeof answer === "string") return { ok: false, reason: answer, url, readAt: AT };
+        if (typeof answer === "object" && answer.then !== undefined) return { ok: false, reason: answer.then, url: answer.movedTo, readAt: AT };
         const html = '<h1>Fresh bread</h1><p>We bake 12 loaves each morning, open since 2019.</p><a href="/prices">Prices</a>';
         const at = typeof answer === "number" ? { status: answer, url } : { status: 200, url: answer.movedTo };
         return { ok: true, ...at, html, bytes: html.length, readAt: AT, headers: { "retry-after": "60" } };
@@ -204,6 +205,14 @@ describe("a website that opens on one of its two names", () => {
 
   it("takes a refusal, an error, a slow answer and its robots.txt as the website's answer", async () => {
     for (const answer of [403, 429, 404, 503, "timeout", "robots_disallowed"] as const) expect((await scan({ [BARE]: answer })).asked).not.toContain(WWW);
+  });
+
+  it("takes a redirect as an answer, though the address it leads to does not open", async () => {
+    for (const then of ["dns", "refused"] as const) {
+      const { read, asked } = await scan({ [BARE]: { movedTo: "https://shop.example.org/", then } });
+      expect([asked, read.homeRefusal]).toEqual([[BARE], then]);
+      expect((await scan({ [BARE]: "dns", [WWW]: { movedTo: "https://shop.example.org/", then: "refused" } })).read.homeRefusal).toBe("dns");
+    }
   });
 
   it("keeps the first name's failure where neither opens", async () => {

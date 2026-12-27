@@ -15,8 +15,13 @@ function otherName(url: string): string | null {
   return other.toString();
 }
 
-/** Nothing of the site answered at that name. A slow site, a refusal and an error page are answers. */
-const unanswered = (outcome: FetchOutcome): boolean => !outcome.ok && (outcome.reason === "dns" || outcome.reason === "refused");
+/** Nothing answered at the address asked. A slow site, a refusal and an error page are answers, and so is a redirect,
+ *  whatever became of the address it led to. */
+const unanswered = (outcome: FetchOutcome, asked: string): boolean =>
+  !outcome.ok && (outcome.reason === "dns" || outcome.reason === "refused") && outcome.url === new URL(asked).toString();
+
+/** Failures that say nothing of the other name, so the first one's stands. */
+const SAYS_NOTHING: ReadonlySet<string> = new Set(["dns", "refused", "timeout", "blocked_by_policy"]);
 
 export interface Opened<T> {
   outcome: T;
@@ -27,11 +32,11 @@ export interface Opened<T> {
 /** Reads a website's address, and its other name only where the first did not answer. Where neither did, the first one's failure stands. */
 export async function openSite<A = never>(url: string, read: (url: string) => Promise<FetchOutcome | A>): Promise<Opened<FetchOutcome | A>> {
   const outcome = await read(url);
-  if (!isOutcome(outcome) || !unanswered(outcome)) return { outcome };
+  if (!isOutcome(outcome) || !unanswered(outcome, url)) return { outcome };
   const other = otherName(url);
   if (other === null) return { outcome };
   const second = await read(other);
-  const answered = isOutcome(second) && !unanswered(second) && (second.ok || (second.reason !== "timeout" && second.reason !== "blocked_by_policy"));
+  const answered = isOutcome(second) && (second.ok || !SAYS_NOTHING.has(second.reason));
   return answered ? { outcome: second, openedAt: other } : { outcome };
 }
 
