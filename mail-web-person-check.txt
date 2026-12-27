@@ -1,0 +1,35 @@
+Subject: Check one DNS record for cafe-linde.de
+
+ReachKit
+
+Check One DNS Record for cafe-linde.de
+
+anna@cafe-linde.de uses ReachKit to publish pages at content.cafe-linde.de, and asked us to send you this.
+
+Only this record needs a look. The website and email stay as they are.
+
+Check This at Cloudflare
+
+Type: CNAME
+Name: content
+Target: 3f2b8c1d9e4a4f6cb1a7d5e8f9012345.edge.reachkit.app
+Proxy status: DNS only
+TTL: Auto
+
+Set Proxy status to DNS only (the grey cloud). With the proxy on, the connection often fails.
+
+The full name of this record is content.cafe-linde.de.
+
+Open the Cloudflare dashboard and choose cafe-linde.de.
+
+Go to DNS, then Records, and press Add record.
+
+Fill in the fields as shown. In Name, enter only content, and Cloudflare adds cafe-linde.de.
+
+Set Proxy status to DNS only, then press Save.
+
+Once it’s saved, you’re done. We check for it every hour.
+
+————————————————————————
+Someone at cafe-linde.de typed your address to send you this. We use it for nothing else.
+ReachKit · Tim Clifford · Schwedter Straße 235, 10435 Berlin, Germany

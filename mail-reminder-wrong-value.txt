@@ -1,0 +1,27 @@
+Subject: Your first page needs one line
+
+ReachKit
+
+One Line Puts Your Page Live
+
+Your first page is written and waiting.
+
+Check This at Cloudflare
+
+Type: CNAME
+Name: content
+Target: 3f2b8c1d9e4a4f6cb1a7d5e8f9012345.edge.reachkit.app
+Proxy status: DNS only
+TTL: Auto
+
+Set Proxy status to DNS only (the grey cloud). With the proxy on, the connection often fails.
+
+Connect Your Website: https://app.example/auth/confirm
+
+This button can sign you in, so please don’t forward this mail.
+
+Stuck on a step? Reply to this mail, and it reaches me.
+
+————————————————————————
+Up to 3 reminders, until your first page is live.
+ReachKit · Tim Clifford · Schwedter Straße 235, 10435 Berlin, Germany

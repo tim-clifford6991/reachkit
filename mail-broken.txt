@@ -1,0 +1,20 @@
+Subject: Visitors can’t open content.cafe-linde.de
+
+ReachKit
+
+Needs you
+
+Visitors Can’t Open Your Pages
+
+New pages waiting: 3
+
+Visitors can’t open your pages at content.cafe-linde.de. Check the line you added is still there; we check again every hour.
+
+Check Your Connection: https://app.example/auth/confirm
+
+This button can sign you in, so please don’t forward this mail.
+
+To reach a person, reply to this mail.
+
+————————————————————————
+ReachKit · Tim Clifford · Schwedter Straße 235, 10435 Berlin, Germany
