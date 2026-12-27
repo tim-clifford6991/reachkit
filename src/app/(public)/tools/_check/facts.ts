@@ -109,7 +109,11 @@ function sellsOn(read: Read): string | null {
 const POSTCODE_TOWN = /^(?:[A-Z]{1,3}[- ])?(?:\d{4,5}|\d{3} \d{2}|\d{2}-\d{3}|\d{4,5}-\d{3}|\d{4} ?[A-Z]{2}) \p{Lu}[\p{L}.'’ -]{1,40}/u;
 /** A street with its number on either side: "Torstraße 12a", "12 rue de la Paix". A year is no house number: "Seit 1998" stands
  *  above "5000 Kunden" on many a page. */
-const STREET = /^(?:\p{L}[\p{L}.'’ -]{2,50} ?(?!(?:19|20)\d{2}(?!\d))\d{1,4} ?[a-zA-Z]?(?:[-–/]\d{1,4}[a-z]?)?|(?!(?:19|20)\d{2} )\d{1,5}[a-zA-Z]?(?:[-–]\d{1,5})?,? \p{L}[\p{L}\d.'’ -]{2,50})$/u;
+const STREET = /^(?:\p{L}[\p{L}.'’ -]{2,50} ?(?!(?:19|20)\d{2}(?!\d))\d{1,4} ?[a-zA-Z]?(?:[-–/]\d{1,4}[a-z]?)?|(?!(?:19|20)\d{2} )\d{1,4}[a-zA-Z]?(?:[-–]\d{1,5})?,? \p{L}[\p{L}\d.'’ -]{2,50})$/u;
+/** "5000 customers" over "10000 Orders" has the shape of a French address, so there a street needs a short number and two words. */
+const COUNTED = /^(?:\d{4}|\d+\S* \S+$)/u;
+/** Only America numbers houses past 9999; elsewhere five digits before a word are a count. */
+const US_LONG_STREET = /^\d{5} \p{L}[\p{L}\d.'’ -]{2,50}$/u;
 /** "Austin, TX 78701". */
 const US_TOWN = /^(?:[A-Z]{2},?|\p{Lu}[\p{L}.' -]{1,40} [A-Z]{2}) \d{5}(?:-\d{4})?(?!\d)/u;
 const JAPAN = /〒\s?\d{3}-\d{4}/;
@@ -120,8 +124,11 @@ function addressIn(lines: readonly string[]): string | null {
   for (const [at, part] of parts.entries()) {
     if (JAPAN.test(part)) return [part, parts[at + 1] ?? ""].join(" ");
     const before = parts.slice(Math.max(0, at - 3), at);
-    const street = before.map((each) => STREET.test(each)).lastIndexOf(true);
-    const town = POSTCODE_TOWN.test(part) || US_TOWN.test(part) || (part.length <= 60 && countryOfPostcode(part) !== null);
+    const inUs = US_TOWN.test(part);
+    const isStreet = (each: string): boolean =>
+      (STREET.test(each) && !(COUNTED.test(each) && /^\d/.test(part))) || (inUs && US_LONG_STREET.test(each));
+    const street = before.map(isStreet).lastIndexOf(true);
+    const town = POSTCODE_TOWN.test(part) || inUs || (part.length <= 60 && countryOfPostcode(part) !== null);
     if (town && street >= 0) return [...before.slice(street), part].join(", ");
   }
   return null;

@@ -144,6 +144,6 @@ describe("the facts a text reader finds", () => {
   });
 
   it("never takes a size, a saving, a threshold, an empty cart, an event or a count for one of them", () => {
-    expect(found("en", "$2M saved", "Save $500", "Free shipping over $50", "Cart $0.00", "Seit 1998", "5000 Kunden", "Webinar on Friday 12 June 10:00 - 11:00", "Delivery Mon-Fri 2-3 days")).toEqual({});
+    expect(found("en", "$2M saved", "Save $500", "Free shipping over $50", "Cart $0.00", "Galaxy S24 5GB", "Seit 1998", "5000 Kunden", "10000 Happy Customers", "Webinar on Friday 12 June 10:00 - 11:00", "Delivery Mon-Fri 2-3 days")).toEqual({});
   });
 });
