@@ -13,7 +13,8 @@ import { sourcesNeed } from "../templates";
 import { runHardRules, type BatteryOutcome } from "../rules";
 import { namedRivals } from "../rules/rivals";
 import { pricesAfterSaving } from "../rules/figures";
-import { headingsOf } from "../rules/text";
+import { answerBoxOf } from "../rules/blocks";
+import { headingsOf, renderOf, sentencesOf } from "../rules/text";
 import type { HardRule, SiteRuleInputs } from "../rules/types";
 import type { SiteFacts } from "../store";
 import type { StoredReport } from "@/lib/scan/report";
@@ -21,7 +22,7 @@ import { siteZone } from "@/lib/scan/weekly/week";
 import { localeTag } from "@/lib/locale/locales";
 import { PAGE_LOCALE } from "@/lib/publish/render/byline";
 import { voiceLength } from "../voice/register";
-import type { LaidSection } from "./compose";
+import { fitDescription, type LaidSection } from "./compose";
 import { inPlace } from "../fact";
 import type { SourcedFact } from "./grounding";
 import { ageDays } from "./claims";
@@ -205,17 +206,19 @@ export function batteryInputs(b: BatteryBasis, page: CheckedPage, markdown: stri
  * page then passes or fails fewer checks, or fewer that stop it, and no new one. A fit check that
  * could not run fails every business sentence, which its drop then removes. Each rule the first
  * check failed is added to `broken`. `mayRewrite`: the free first page has its fix call left, so a claim that goes too far is put
- * right there: dropping it takes its paragraph from a page this short. A stored page has no parts: it is read as it stands, and a
+ * right there. After it, what still goes too far is left out, a description that does is the short answer's, and the page stands
+ * while its answer and one section do. A stored page has no parts: it is read as it stands, and a
  * repair lays its sources list again. */
 export async function checkPage(
   c: CostContext,
   b: BatteryBasis,
-  page: CheckedPage,
+  given: CheckedPage,
   written: string,
   at: { siteId: string; draftId: string; broken?: Set<HardRule>; fit?: FitVerdict; mayRewrite?: boolean; lay?: (writer: string) => string },
   settled = false
 ) {
   const lay = at.lay ?? b.withStoredList;
+  let page = given;
   const read = (text: string, laid: string, fit?: FitVerdict) => runHardRules(c, batteryInputs(b, page, text, settled, fit, laid));
   let writer = written;
   let markdown = at.lay?.(written) ?? written;
@@ -239,11 +242,14 @@ export async function checkPage(
         tabled: tabledHeading(b.template, page.sections),
         // The sentences the fit check named.
         ...(named.state === "failed" ? { fit: named.sentences } : {}),
+        ...(b.pack.first === undefined ? {} : { short: true as const }),
       });
     const repaired = mended.markdown;
     // The verdict stands for the sentences the repaired page still asks about; no fit call is bought again.
+    const first = b.pack.first !== undefined, answer = renderOf(answerBoxOf(repaired) ?? "").trim();
+    if (first && named.state === "failed" && sentencesOf(page.description).some((sentence) => named.sentences.includes(sentence.text))) page = { ...page, description: fitDescription(answer, answer) };
     const fit = stillAsked(outcome.fit, reading(repaired));
-    const again = repaired === writer ? null : await read(repaired, lay(repaired), fit);
+    const again = (repaired === writer && page === given) || (first && headingsOf(repaired).length === 0) ? null : await read(repaired, lay(repaired), fit);
     for (const rule of tried) repairs.push(repairRecordOf(rule, mended.dropped[rule], repaired, again?.failed ?? null, b.site.rivals));
     const headingsKept = outcome.fit.state === "failed" ? outcome.fit.sentences.filter((sentence) => headingsOf(writer).includes(sentence)) : [];
     console.log(JSON.stringify({ event: "draft_repaired", siteId: at.siteId, draftId: at.draftId, repairs, ...(headingsKept.length === 0 ? {} : { headingsKept }) }));
@@ -254,9 +260,9 @@ export async function checkPage(
       writer = repaired;
       markdown = lay(repaired);
       outcome = again;
-    }
+    } else page = given;
   }
-  return { writer, markdown, outcome, repairs };
+  return { writer, markdown, description: page.description, outcome, repairs };
 }
 
 /** What a market fact says of a rival beyond its words: its kind, the rival it is from or about,

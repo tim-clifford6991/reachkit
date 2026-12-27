@@ -62,23 +62,30 @@ export const REACHES_NO_FURTHER =
   "most of which can be made without nuts does not say that this dish can. The same holds for a condition, a place, a time or " +
   "an option the passage names and the sentence leaves out.";
 
-/** `states` and `about` come before `basis`: set side by side, the thing claimed and the thing known of are seen to differ. */
+/** `states` and `about` come before `basis`: set side by side, the thing claimed and the thing known of are seen to differ. How far
+ *  a sentence reaches and whether that could cost its reader are two answers: a true, harmless line may well join two passages. */
 const EACH_CLAIM_SCHEMA = z.strictObject({
-  claims: z.array(z.strictObject({ index: z.number().int(), states: z.string(), nearest: z.string(), about: z.string(), basis: z.enum(["same", "wider", "none"]) })),
+  claims: z.array(z.strictObject({ index: z.number().int(), states: z.string(), about: z.string(), basis: z.enum(["no_claim", "same", "wider", "none"]), misleads: z.boolean() })),
 });
+type EachClaim = z.infer<typeof EACH_CLAIM_SCHEMA>["claims"][number];
+
+/** What the page may not say: what nothing says of the business, and what goes further than its passage to a reader's cost. */
+const goesTooFar = (claim: EachClaim): boolean => claim.basis === "none" || (claim.basis === "wider" && claim.misleads);
 
 const EACH_CLAIM_TASK =
   "`sentences` are from a page a business is to put on its own website, in any language; one in the first person speaks as `business`. " +
-  "`knowledge`, `facts` and `market` are everything known about it, and `sources` what public pages say. Take one at a time, in order, " +
-  "every sentence that says or takes for granted something of the business, of what it sells, how, where, when, for whom or for how much, " +
-  "or of health or safety, a heading that asks among them. Leave out only one that claims nothing and just invites the reader or tells them what to do. Return each in " +
-  "`claims`: its 0-based `index`; `states`, the claim in it that goes furthest, in a few words, naming the thing it is made of; `nearest`, the first twelve words of the passage closest " +
-  "to that claim, or empty; `about`, what that passage speaks of, in its own words; and `basis`: `same`, where that passage, or several " +
-  "together, say it of that very thing, in other words, another language or more detail; `wider`, where they say it only of something " +
-  "wider, of some of it or of something else; `none`, where nothing says it. " +
+  "`knowledge`, `facts` and `market` are everything known about it, and `sources` what public pages say. Take every sentence, one at a time and in order, and return it in " +
+  "`claims`: its 0-based `index`; `states`, in a few words, the claim in it that goes furthest, naming the thing it is made of, or empty where it makes none; `about`, what the passage closest " +
+  "to that claim says and of what, in at most twelve of its own words, or empty; `basis`; and `misleads`. " +
+  "`basis` is `no_claim`, where the sentence states nothing of the business that could be true or false: it asks, invites, tells the reader what to do, or speaks of this page itself; " +
+  "`same`, where that passage, or several read together, say it of that very thing, in other words, another language or more detail; `wider`, where they say it only of something " +
+  "wider, of some of it or of something else; `none`, where it states something of the business that nothing says. A question claims only what it takes for granted: \"How do you order?\" is `no_claim`, " +
+  "\"Which of your cakes are free of nuts?\" claims that some are. " +
   REACHES_NO_FURTHER +
-  " A sentence that keeps the passage's own limit, and says it of most where the passage does, is `same`. Where you waver between `same` and `wider`, " +
-  "choose `wider` if a reader who trusts the sentence could be harmed or lose money by it, as with an allergy, a diet, health, safety, a price or a guarantee, and `same` otherwise.";
+  " A sentence that keeps the passage's own limit, and says it of most where the passage does, is `same`. " +
+  "`misleads` is true where a customer who trusted the sentence could come, order, pay or eat for something the passages do not promise: what they get, how much of it is theirs, what it costs, when and where they get it, or what is safe for them. " +
+  "It is false where they would find things as they were told: true statements joined, or everyday advice added to one. Go by what could really go wrong for them, not by the subject: a right price or opening time misleads nobody. " +
+  "Only where an allergy, a diet, health or safety hangs on the difference and you are not sure, it is true.";
 
 const TABLE_LINE_RE = /^[ \t]*\|.*\|[ \t]*$/;
 const TABLE_RULE_RE = /^[ \t|:-]+$/;
@@ -169,7 +176,7 @@ export async function fitCheck(
 
   if (a.each === true) {
     const each = await llm(c, { site: "first-page.check", tier: "sonnet", schema: EACH_CLAIM_SCHEMA, input: { task: EACH_CLAIM_TASK, ...material } });
-    return each.kind === "unmeasured" ? unrun(each.reason) : verdictOf(each.value.claims.filter((claim) => claim.basis !== "same").map((claim) => claim.index));
+    return each.kind === "unmeasured" ? unrun(each.reason) : verdictOf(each.value.claims.filter(goesTooFar).map((claim) => claim.index));
   }
   const verdict = await llm(c, {
     site: FIT_CHECK_CALL_SITE,

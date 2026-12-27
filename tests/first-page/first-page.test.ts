@@ -15,6 +15,9 @@ const SITE: Record<string, string> = {
 };
 /** What the writer makes of `MOST`: true of most dishes, said of one. */
 const LEAP = "Auch unsere Hochzeitstorte ist auf Wunsch ohne Nüsse.";
+/** Two of the site's statements joined, true and harmless. */
+const JOINED = "Am besten rufen Sie uns an einem Werktag an.";
+const HEADING = "Was bekommen Sie?";
 const QUESTION = "Wer backt in Ottersbach eine glutenfreie Hochzeitstorte?";
 const TITLE = "Glutenfreie Hochzeitstorten aus Ottersbach";
 const asked = (question: string, title: string) => ({ need: "", question, title, facts: [{ url: HOME, words: LAST }] });
@@ -41,30 +44,30 @@ const ANSWERS: Record<string, unknown> = {
     slug: "torten", description: "Mühlenbrot in Ottersbach backt Hochzeitstorten auch glutenfrei, ab 180 Euro für zwei Etagen. Kommen Sie in der Mühlgasse 4 vorbei.",
     answer: "Ja, wir von Mühlenbrot backen in Ottersbach auch glutenfreie Hochzeitstorten. Zwei Etagen kosten ab 180 Euro.",
     takeaways: [`Sie finden uns in der [Mühlgasse 4](${HOME}).`, `Wir backen seit 1987 [mit der Hand](${HOME}).`],
-    sections: [{ key: "what", heading: "Was bekommen Sie?", body: `Eine Hochzeitstorte mit zwei Etagen gibt es bei uns [auch glutenfrei](${CAKES}). Der Preis beginnt bei 180 Euro. ${LEAP} ${MOST}` }],
+    sections: [{ key: "what", heading: HEADING, body: `${JOINED} Eine Hochzeitstorte mit zwei Etagen gibt es bei uns [auch glutenfrei](${CAKES}). Der Preis beginnt bei 180 Euro. ${LEAP} ${MOST}` }],
     closing: `Besuchen Sie uns [in der Mühlgasse](${HOME}).`, faq: [], updated: "",
     first: { facts: [{ says: "Der Preis beginnt bei 180 Euro.", words: LAST, url: HOME }, { says: "Wir liefern überall hin.", words: "Wir liefern jeden Morgen.", url: HOME }], missing: ["Wie lange vorher man bestellt"] },
   },
 };
 
-/** Judges as its instructions say: the one claim made of a cake rests on a passage about most dishes. */
+/** Judges as its instructions say: the one claim made of a cake rests on a passage about most dishes, and a question claims nothing. */
 const checked = (sent: string) => ({
   claims: (JSON.parse(sent.slice(sent.indexOf("{"), sent.lastIndexOf("}") + 1)) as { sentences: { index: number; sentence: string }[] }).sentences.map(({ index, sentence }) =>
-    sentence === LEAP ? { index, states: "Hochzeitstorte ohne Nüsse", nearest: MOST, about: "die meisten Speisen", basis: "wider" } : { index, states: "", nearest: "", about: "", basis: "same" }
+    ({ index, states: "", about: "", basis: sentence === LEAP || sentence === JOINED ? "wider" : world.unknown.some((words) => sentence.startsWith(words)) ? "none" : sentence === HEADING ? "no_claim" : "same", misleads: sentence === LEAP })
   ),
 });
 
-const world = vi.hoisted(() => ({ calls: [] as string[], down: new Set<string>(), free: 0, cents: 0, ledger: new Map<string, unknown>(), online: true, prompts: {} as Record<string, { system: string; user: string }> }));
+const world = vi.hoisted(() => ({ calls: [] as string[], down: new Set<string>(), unknown: [] as string[], mends: true, free: 0, cents: 0, ledger: new Map<string, unknown>(), online: true, prompts: {} as Record<string, { system: string; user: string }> }));
 
 vi.mock("@anthropic-ai/sdk", () => ({
   default: class {
     messages = {
       create: async (request: { system: string; messages: { content: string }[]; tools: { name: string }[] }) => {
-        const name = request.tools[0]!.name, sent = request.messages[0]!.content;
+        const name = request.tools[0]!.name, sent = request.messages[0]!.content, fixing = sent.includes(`"fix":`);
         world.calls.push(name);
         world.prompts[name] = { system: request.system, user: sent };
-        if (world.down.has(name)) throw new Error("unavailable");
-        return { content: [{ type: "tool_use", input: name === "first-page_check" ? checked(sent) : sent.includes(`"fix":`) && sent.includes(LEAP) ? JSON.parse(JSON.stringify(ANSWERS[name]).replace(`${LEAP} `, "")) : ANSWERS[name] }], stop_reason: "tool_use", usage: { input_tokens: 12_000, output_tokens: 1500 } };
+        if (world.down.has(name) || (fixing && world.down.has("fix"))) throw new Error("unavailable");
+        return { content: [{ type: "tool_use", input: name === "first-page_check" ? checked(sent) : fixing && world.mends ? JSON.parse(JSON.stringify(ANSWERS[name]).replace(`${LEAP} `, "")) : ANSWERS[name] }], stop_reason: "tool_use", usage: { input_tokens: 12_000, output_tokens: 1500 } };
       },
     };
   },
@@ -107,7 +110,7 @@ const run = (a: Partial<FirstPageInput> = {}) =>
   firstPage({ scanId: "row", website: "muehlenbrot-beispiel.de", upTo: "page", saved, save: async (kept) => void (saved = structuredClone(kept)), onStage: async (stage) => void stages.push(stage), ...a });
 
 beforeEach(() => {
-  Object.assign(world, { calls: [], free: 0, cents: 0, online: true, prompts: {} });
+  Object.assign(world, { calls: [], free: 0, cents: 0, online: true, prompts: {}, unknown: [], mends: true });
   world.down.clear();
   world.ledger.clear();
   saved = null;
@@ -126,6 +129,9 @@ describe("the free first page", () => {
     // Most is not each: the sentence that made it so was put right, and the one that keeps to it stays.
     expect(page.bodyMarkdown).not.toContain(LEAP);
     expect(page.bodyMarkdown).toContain(MOST);
+    // A question claims nothing, and true statements joined mislead nobody.
+    expect(page.bodyMarkdown).toContain(HEADING);
+    expect(page.bodyMarkdown).toContain(JOINED);
     expect(world.prompts["first-page_write"]!.user).toContain(LAST);
     expect(world.prompts["first-page_read"]!.system).not.toContain("Mühlgasse");
     expect(stages.map((stage) => ("done" in stage ? stage.done : stage.at)).filter((stage) => stage !== "asked")).toEqual(["reading", "reading", "read", "question", "written", "checked"]);
@@ -142,6 +148,25 @@ describe("the free first page", () => {
     world.calls = [];
     expect((await run()).kind).toBe("page");
     expect(world.calls).toEqual([]);
+  });
+
+  it("leaves out what still goes too far after its one fix, and gives no page only where the answer does", async () => {
+    const left = async (unknown: string[], fixAnswers = true) => {
+      Object.assign(world, { mends: false, unknown, cents: 0 });
+      world.ledger.clear();
+      saved = null;
+      if (fixAnswers) world.down.clear();
+      else world.down.add("fix");
+      const result = await run();
+      return result.kind === "page" ? result.page : result;
+    };
+    const kept = await left([]);
+    expect(kept).toMatchObject({ bodyMarkdown: expect.not.stringContaining(LEAP) });
+    for (const words of [HEADING, JOINED, MOST, "180 Euro"]) expect(kept).toMatchObject({ bodyMarkdown: expect.stringContaining(words) });
+    expect(await left([], false)).toEqual({ ...kept, chatgpt: expect.anything(), cents: expect.anything(), writtenAt: expect.anything(), draft: expect.anything() });
+    // A description that goes too far is the answer's own words instead.
+    expect(await left(["Kommen Sie in der Mühlgasse"])).toMatchObject({ description: "Ja, wir von Mühlenbrot backen in Ottersbach auch glutenfreie Hochzeitstorten. Zwei Etagen kosten ab 180 Euro." });
+    for (const needed of ["Ja, wir von Mühlenbrot", HEADING]) expect(await left([needed])).toMatchObject({ kind: "failed", reason: "stopped_by_check" });
   });
 
   it("stops at the page's own 45 cents and at the day's free budget, and says which", async () => {
