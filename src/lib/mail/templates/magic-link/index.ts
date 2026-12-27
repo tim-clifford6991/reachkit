@@ -13,6 +13,7 @@ const HEADING = "mail.magicLink.heading" satisfies CopyKey;
 const BODY = "mail.magicLink.body" satisfies CopyKey;
 const PREHEADER = "mail.magicLink.preheader" satisfies CopyKey;
 const ACTION = "mail.magicLink.action" satisfies CopyKey;
+const SIGNS_IN = "mail.signsIn" satisfies CopyKey;
 const FACT_FOR = "mail.magicLink.fact.for" satisfies CopyKey;
 const REASON = "mail.reason.magicLink" satisfies CopyKey;
 const PAID_SUBJECT = "mail.magicLink.paid.subject" satisfies CopyKey;
@@ -35,7 +36,12 @@ export interface AccountMail {
   readonly reason?: CopyKey;
 }
 
-/** SPEC §8's sign-in mail: heading, line, the action straight after, then the address as a fact row,
+/** The button of every mail that carries a sign-in link, and the line that says so. */
+export function signInAction(label: CopyKey, href: string): MailBlock[] {
+  return [{ block: "action", label, href }, { block: "paragraph", text: SIGNS_IN, tone: "quiet" }];
+}
+
+/** SPEC §8's sign-in mail: heading, line, the action straight after with its line, then the address as a fact row,
  *  so someone sent it at an unfamiliar address sees that beside the button. */
 export function buildMagicLink(a: { href: string; address: string }): AccountMail {
   return {
@@ -45,7 +51,7 @@ export function buildMagicLink(a: { href: string; address: string }): AccountMai
     blocks: [
       { block: "heading", text: HEADING },
       { block: "paragraph", text: BODY },
-      { block: "action", label: ACTION, href: a.href },
+      ...signInAction(ACTION, a.href),
       { block: "facts", items: [{ label: FACT_FOR, value: a.address }] },
     ],
   };
@@ -79,7 +85,7 @@ export function buildPaidMagicLink(a: { href: string; address: string; place: nu
       { block: "paragraph", text: PAID_LINE },
       { block: "facts", items: planRows(a.plan), face: "body" },
       { block: "paragraph", text: PAID_BODY },
-      { block: "action", label: PAID_ACTION, href: a.href },
+      ...signInAction(PAID_ACTION, a.href),
       { block: "facts", items: [{ label: FACT_FOR, value: a.address }] },
       // The setup call is a founding place's alone; no place, or an unread one, gets the reply line.
       { block: "founder", text: a.place === null ? FOUNDER : FOUNDER_PLACE },
