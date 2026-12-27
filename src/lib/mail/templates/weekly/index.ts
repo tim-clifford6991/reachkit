@@ -9,8 +9,9 @@ import { env } from "@/lib/config/env";
 import { measured, unmeasured, type Measured } from "@/lib/measure/measured";
 import type { Tile } from "@/lib/measure/results";
 import { besideWords, changeWords, clicksWords, lineWords, TILE_NAME, type TileFormat } from "@/lib/measure/results-words";
-import type { CopyKey } from "@/lib/presentation/copy";
+import { copy, type CopyKey } from "@/lib/presentation/copy";
 import { HELD_COPY_KEY, type SiteHold } from "@/lib/presentation/stopped";
+import { pasteLink } from "@/lib/site-profile/blog-link";
 import type { weekSupply } from "@/lib/opportunities";
 import { formatMailDayMonth, formatMailWeekday } from "../../blocks/format";
 import type { CopyVars, ListRow, MailBlock, StatRow } from "../../blocks/types";
@@ -21,6 +22,9 @@ const HI = "mail.weekly.hi" satisfies CopyKey;
 const HI_UNNAMED = "mail.weekly.hi.unnamed" satisfies CopyKey;
 const CALM = "mail.weekly.calm" satisfies CopyKey;
 const NEEDS_YOU_ACTION = "mail.weekly.needsYou.action" satisfies CopyKey;
+const MENU_LINK = "mail.weekly.menu-link" satisfies CopyKey;
+const LINK_FIELD = "check.blog-link.field" satisfies CopyKey;
+const LINK_ANCHOR = "check.blog-link.anchor" satisfies CopyKey;
 const CONNECT = "mail.weekly.connect" satisfies CopyKey;
 const CONNECT_ACTION = "mail.weekly.connect.action" satisfies CopyKey;
 const DID = "mail.weekly.did" satisfies CopyKey;
@@ -188,6 +192,8 @@ export function buildWeekly(a: {
   greeting: { readonly name: string | null; readonly week: number; readonly business: string };
   /** The address waiting to be connected, or a live one visitors cannot open, with its own line and action; absent once working. */
   connect?: { readonly host: string; readonly href: string; readonly text?: CopyKey; readonly action?: CopyKey };
+  /** The connected host to link from the main site's menu, asked for in one mail. */
+  menuLink?: string | null;
   /** What holds the site's pages. */
   held?: SiteHold | null;
   /** The one critical thing waiting on the customer, where there is one. */
@@ -205,6 +211,7 @@ export function buildWeekly(a: {
   calendar?: WeeklyCalendar;
 }): WeeklyMail {
   const g = a.greeting;
+  const menuLink = a.menuLink ?? null;
   const blocked = a.needsYou !== undefined || a.connect !== undefined;
   const hold = a.held ?? null;
   // No page goes live, so none is given a day it does.
@@ -239,6 +246,12 @@ export function buildWeekly(a: {
             { block: "action", label: NEEDS_YOU_ACTION, href: a.needsYou.href, variant: solid === "needsYou" ? "primary" : "secondary" },
           ] as const)),
       ...didBlocks(a.did, a.calendar),
+      ...(menuLink === null
+        ? []
+        : ([
+            { block: "paragraph", text: MENU_LINK, vars: { host: menuLink } },
+            { block: "facts", items: [{ label: LINK_FIELD, value: pasteLink(menuLink, copy(LINK_ANCHOR)) }] },
+          ] as const)),
       ...(a.results === undefined ? [] : resultBlocks(held ? { ...a.results, goLive: null } : a.results)),
       { block: "paragraph", text: STANDING, tone: "quiet" },
       ...weekBlocks(a.next, a.calendar, a.supply, held),

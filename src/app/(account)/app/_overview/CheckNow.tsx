@@ -17,8 +17,6 @@ import type { CheckWords } from "./words";
 export function CheckNow(p: {
   /** When the domain list was last asked, as the row stores it. */
   checkedAt: string | null;
-  /** What the last check stored, said until a press answers; `null` where the head already says it. */
-  standing: string | null;
   timeZone: string;
   words: CheckWords;
 }): React.JSX.Element {
@@ -68,7 +66,6 @@ export function CheckNow(p: {
           <strong className="me-1" data-testid="connect-checked">
             {checked}
           </strong>
-          {lines !== null || p.standing === null ? null : <span className="text-base-content/70">{p.standing}</span>}
         </span>
       </p>
       {lines === null ? null : <PressAnswer lines={lines} words={w} />}

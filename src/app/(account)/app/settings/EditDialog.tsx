@@ -116,8 +116,8 @@ export function EditDialog(p: {
       </button>
       <dialog ref={dialog} className="modal" aria-labelledby={title} onClose={() => opener.current?.focus()} data-testid={p.testId}>
         <div className={DIALOG_BOX}>
-          <div className="flex min-w-0 items-start gap-2">
-            <div className="flex min-w-0 grow flex-col gap-1">
+          <div className="-mt-2.5 flex min-w-0 items-start gap-2">
+            <div className="flex min-w-0 grow flex-col gap-1 pt-2.5">
               <h3 id={title} className="font-semibold wrap-anywhere">
                 {p.label}
               </h3>
@@ -126,7 +126,7 @@ export function EditDialog(p: {
             {/* Discards, as Cancel does. */}
             <button
               type="button"
-              className="btn btn-ghost btn-square -my-2.5 size-11 shrink-0"
+              className="btn btn-ghost btn-square size-11 shrink-0"
               aria-label={p.words["settings.close"]}
               onClick={() => dialog.current?.close()}
             >

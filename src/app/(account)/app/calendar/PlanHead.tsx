@@ -3,6 +3,7 @@
 // checked next. One function for the loaded screen and its waiting state,
 // so the two are one shape.
 import type React from "react";
+import Link from "next/link";
 import { copy } from "@/lib/presentation/copy";
 import { Box } from "../_shell/skeletons";
 import type { ScreenHead } from "./week-screen";
@@ -26,7 +27,7 @@ export function PlanHead(p: { words: ScreenHead | null }): React.JSX.Element {
             </p>
           )}
           {w.mix === null ? null : <p className="min-w-0 text-sm text-base-content/70 wrap-anywhere" data-testid="plan-week-mix">{w.mix}</p>}
-          {w.held === null ? null : <p className="min-w-0 text-sm wrap-anywhere" data-testid="plan-head-held">{w.held}</p>}
+          {w.held === null ? null : <p className="min-w-0 text-sm wrap-anywhere" data-testid="plan-head-held">{w.heldOnOverview ? <Link className="link link-primary inline-flex min-h-11 items-center" href="/app">{w.held}</Link> : w.held}</p>}
         </>
       )}
     </header>

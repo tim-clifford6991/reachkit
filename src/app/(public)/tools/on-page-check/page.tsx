@@ -179,8 +179,6 @@ function OnPageResult(p: { found: PageTags; example: boolean }): React.JSX.Eleme
 
 export default function OnPageCheckPage(p: { searchParams: ToolQuery }): React.JSX.Element {
   return (
-    <ToolPage slug={SLUG} query={p.searchParams} example={EXAMPLE_ON_PAGE} check={tagsOf} Result={OnPageResult}>
-      <Compare variant="onpage" />
-    </ToolPage>
+    <ToolPage slug={SLUG} query={p.searchParams} example={EXAMPLE_ON_PAGE} check={tagsOf} Result={OnPageResult} before={<Compare variant="onpage" />} />
   );
 }

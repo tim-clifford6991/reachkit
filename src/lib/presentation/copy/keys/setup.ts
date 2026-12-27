@@ -132,7 +132,7 @@ export const SETUP_COPY = Object.freeze({
   "setup.destination.guide.generic.3": "Save the record. If your provider offers a proxy or forwarding for it, leave that off.",
   /** The written line that stands where the record will sit until a site address is given — never a
    * blank, dash or placeholder. */
-  "setup.destination.dnsPending": "The setting shows once you enter your website.",
+  "setup.destination.dnsPending": "Your line shows once you enter your website.",
 
   // ── The subdomain label (SPEC §5) ─────────────
   // The two words its state is read as ("waiting for DNS", "live") are in `settings.ts`.
@@ -300,6 +300,9 @@ export const SETUP_COPY = Object.freeze({
   // The record to add, headed by the company the domain's nameservers name; `.unknown` where they name none we know.
   "setup.connect.record.title": "Add This at {provider}",
   "setup.connect.record.title.unknown": "Add This Where You Manage {domain}",
+  /** A record already there, pointing elsewhere, being secured, or live before and broken now. */
+  "setup.connect.record.title.check": "Check This at {provider}",
+  "setup.connect.record.title.check.unknown": "Check This Where You Manage {domain}",
   "setup.connect.safe": "This adds one new address, {host}. Your website and your email stay as they are.",
   "setup.connect.wait": "Most changes show within an hour. Some take up to two days.",
   /** Only once the address is saved, as nothing checks it before. */
@@ -308,6 +311,8 @@ export const SETUP_COPY = Object.freeze({
   "setup.connect.record.copy": "Copy {field}",
   "setup.connect.copied.sr": "{field} copied",
   "setup.connect.steps": "Show the Steps",
+  /** Above the steps, which add a line, where one is already there. */
+  "setup.connect.steps.check": "If a line named {name} is already there, edit it to match. Add one only if it’s missing.",
   // Sending the steps to whoever runs the address; optional, and the address typed is never kept.
   "setup.connect.send.label": "Email these steps to your web person, or to yourself",
   "setup.connect.send.action": "Send",
@@ -315,7 +320,7 @@ export const SETUP_COPY = Object.freeze({
   /** An address that was live before: the connected mail goes once, so none is promised. */
   "setup.connect.send.sent.again": "Sent. We check every hour.",
   "setup.connect.send.limited": "You’ve sent this as often as you can today. Try again tomorrow.",
-  "setup.connect.send.invalid": "Enter their email address.",
+  "setup.connect.send.invalid": "Enter an email address.",
   "setup.connect.send.failed": "We couldn’t send it just now. Try again in a minute.",
 
   // The press and its answer on this screen.

@@ -25,7 +25,7 @@ import type { ConnectWords } from "../words";
 const STEP = "publishing" as const;
 
 /** Where a founder who chose the hosted address comes back to connect it, from Overview or Settings, until it is live. */
-export function ConnectScreen(p: { hostname: string; record: DnsRecord; publishTime: string | null; words: ConnectWords }): React.JSX.Element {
+export function ConnectScreen(p: { hostname: string; record: DnsRecord; added: boolean; publishTime: string | null; words: ConnectWords }): React.JSX.Element {
   const w = p.words;
   // What the founder's own press last said; `undefined` is "not asked".
   const [state, setState] = useState<HostnameState | undefined>(undefined);
@@ -41,7 +41,7 @@ export function ConnectScreen(p: { hostname: string; record: DnsRecord; publishT
               <h1 className="text-(length:--h1) leading-tight tracking-[-0.03em]">{w["setup.connect.title"]}</h1>
               <p className="text-base-content/80">{w["setup.step.publishing.line"]}</p>
             </div>
-            <DnsCard record={p.record} {...(state === undefined ? {} : { state })} words={w} />
+            <DnsCard record={p.record} added={p.added} {...(state === undefined ? {} : { state })} words={w} />
           </div>
           <WeekCard time={p.publishTime} words={w} />
         </main>

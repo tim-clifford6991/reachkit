@@ -33,7 +33,7 @@ describe('REQ-024 c5 — the chase carries a working link', () => {
       { block: "paragraph", text: "mail.account.chase.link_ready" },
       { block: "action", label: "mail.magicLink.action", href: HREF },
       { block: "paragraph", text: "mail.signsIn", tone: "quiet" },
-      { block: "notice", text: "mail.account.reach_a_person" },
+      { block: "paragraph", text: "mail.account.reach_a_person" },
     ]);
   });
 

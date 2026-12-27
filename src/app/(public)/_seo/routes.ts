@@ -174,6 +174,18 @@ export const PUBLIC_ROUTE_SEO = Object.freeze({
     description: "meta.tools.onpage.description",
     indexable: true,
   },
+  notOnGoogle: {
+    route: "/tools/website-not-showing-on-google",
+    title: "meta.tools.listed.title",
+    description: "meta.tools.listed.description",
+    indexable: true,
+  },
+  chatgptReads: {
+    route: "/tools/can-chatgpt-read-my-website",
+    title: "meta.tools.readable.title",
+    description: "meta.tools.readable.description",
+    indexable: true,
+  },
   signin: {
     route: "/signin",
     title: "meta.signin.title",
