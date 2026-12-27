@@ -11,7 +11,7 @@ import { SUPPORTED_LOCALES, type Country } from "@/lib/locale/locales";
 import { writeSiteLocale } from "@/lib/locale/site";
 import { writePlace } from "@/lib/market/infer/stored";
 import { parseDomain } from "@/lib/scan/domain";
-import { isTestCustomer } from "@/lib/test-customer/mark";
+import { isTestCustomer, MARK_LIKE } from "@/lib/test-customer/mark";
 import { claimBoxTrigger, opsEventHeld } from "./events";
 import type { Answer, Send } from "./trigger";
 
@@ -61,7 +61,7 @@ export async function addTestSite(body: z.infer<typeof SiteBody>, now: Date, sen
   if (held.error !== null) throw new Error(`test site: could not read the domain: ${held.error.message}`);
   if (held.data.some((row) => !row.is_test)) return { status: 409, body: { error: "not_a_test_site" } };
   if (held.data.length > 0) return repeat(held.data[0]!.id, code);
-  const tests = await db.from("sites").select("id", { count: "exact", head: true }).eq("is_test", true).not("domain", "like", "rk-%.test");
+  const tests = await db.from("sites").select("id", { count: "exact", head: true }).eq("is_test", true).not("domain", "like", MARK_LIKE);
   if (tests.error !== null) throw new Error(`test site: could not count the test sites: ${tests.error.message}`);
   if ((tests.count ?? 0) >= TEST_SITES_MAX) return { status: 409, body: { error: "test_sites_full" } };
   if (await dayRefused(NO_SITE, now, RUN_MAX_C.first)) return { status: 429, body: { error: "spend_ceiling" } };

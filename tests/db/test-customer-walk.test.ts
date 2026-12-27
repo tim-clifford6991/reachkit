@@ -123,7 +123,13 @@ it("walks from the free scan to the win-back mail and leaves nothing, with nothi
   // The free scan.
   const made = (await startTestCustomer())!;
   expect(await startTestCustomer()).toBeNull();
-  expect((await walk()).waiting).toBe("scan");
+  /** While a scan runs nothing can be deleted, and a dead run frees it. */
+  const held = async (waiting: string): Promise<void> => {
+    expect(await walk()).toMatchObject({ waiting, next: null, runsUntil: expect.any(Date) });
+    expect(await deleteTestCustomer(new Date())).toBe(false);
+    expect((await readWalk(new Date(Date.now() + 4 * 3_600_000)))!.runsUntil).toBeNull();
+  };
+  await held("scan");
   await runScan({ ...made, tier: "free" } as never);
   expect(one(`select status || ' ' || score || ' ' || cost_cents from scans where id = '${made.scanId}';`)).toBe("done 40 0.0000");
 
@@ -173,11 +179,30 @@ it("walks from the free scan to the win-back mail and leaves nothing, with nothi
   await setup({ step: "site", domain: made.domain });
   await setup({ step: "check", ...market, lists: {} });
   await setup({ domain: made.domain, ...market, destination: { kind: "hosted", label: "content" } });
+  await held("first_scan");
   await runJobs();
 
   // An unlisted page is asked about twice, a day apart, as a customer's blocked page is.
-  for (const step of ["publish", "live_check", "live_check", "monday"]) await go(step);
+  for (const step of ["publish", "live_check", "live_check"]) await go(step);
+
+  // In a Monday's first hours the press is refused with the hour. Two presses at once, and a third, move the dates by one week.
+  const { nextDueAfter, WEEK_MS } = await import("@/lib/scan/weekly/week");
+  const begins = nextDueAfter({ at: new Date(), zone: timezone }), early = new Date(+begins - 60_000);
+  expect(await readWalk(early)).toMatchObject({ waiting: "week", next: null, weekBegins: begins, runsUntil: null });
+  expect(await nextStep("monday", early, sendSubjectEvents)).toBe(false);
+  const opened = () => Date.parse(one(`select created_at from sites where id = '${siteId}';`));
+  const wasOpened = opened(), press = () => nextStep("monday", new Date(), sendSubjectEvents);
+  expect((await Promise.all([press(), press()])).sort()).toEqual([false, true]);
+  expect(await press()).toBe(false);
+  expect(Math.round((wasOpened - opened()) / 1000)).toBe(WEEK_MS / 1000);
+  expect(queued).toHaveLength(1);
+  await held("weekly_scan");
   await runJobs();
+
+  // The owner's weekly figures leave it out.
+  const [{ readPromiseWeek }, { readVisitsWeek }, { readCostWeek }, { mondayOf }] = await Promise.all([import("@/lib/scan/weekly/promise-week"), import("@/lib/scan/weekly/visits-week"), import("@/lib/scan/weekly/cost-week"), import("@/lib/scan/weekly/week")]);
+  const week = mondayOf(new Date().toISOString().slice(0, 10));
+  expect(JSON.stringify([await readPromiseWeek(week, week), await readVisitsWeek(week), await readCostWeek(week)])).not.toContain(made.domain);
   for (const step of ["monday_mail", "end_access", "winback"]) await go(step);
 
   const kinds = (await walk()).mails.map(({ kind }) => kind);

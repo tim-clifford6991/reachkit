@@ -29,6 +29,7 @@ import {
   UNCONNECTED_HOST,
   WEEK_ZERO_ACCOUNT,
 } from "./seed";
+import { SWEEP_NOW } from "./seed-rows";
 import { THIN_MARKET_ACCOUNT } from "./seed-thin-market";
 import { widths } from "./widths";
 
@@ -42,9 +43,15 @@ const routes = enumerateRoutes(APP_ROOT, {
 
 const byTestId = (id: string): string => `[data-testid="${id}"]`;
 
+/** The owner's walk with a test customer: its free scan is what the page finds it by. */
+const WALK = "rk-0123456789abcdef.test";
+const walkScan = (status: string, at: string): void =>
+  sql(`insert into scans (domain, tier, status, created_at) values ('${WALK}', 'free', '${status}', '${at}');`);
+
 /** The `/app` states the signed-in account never shows, each with what it must draw, so a sweep of the wrong screen fails. */
 const STATES: readonly {
   name: string;
+  path?: string;
   cookie: () => string;
   draws: Readonly<Record<string, number>>;
   /** Moves the account's row into the state; the states run in order. */
@@ -83,6 +90,29 @@ const STATES: readonly {
       [byTestId("dns-state")]: 0,
       [byTestId("overview-progress-later")]: 0,
     },
+  },
+  {
+    name: "test customer waiting for its scan",
+    path: "/app/test-customer",
+    cookie: getAccountCookie,
+    before: () => walkScan("running", SWEEP_NOW),
+    draws: { [`${byTestId("test-customer")} [role=status]`]: 1, [`${byTestId("test-customer")} button`]: 0 },
+  },
+  {
+    name: "test customer at its next step",
+    path: "/app/test-customer",
+    cookie: getAccountCookie,
+    before: () =>
+      sql(`update scans set status = 'done' where domain = '${WALK}';
+        insert into ops_events (kind, code, read, at) values ('test_customer_unstored', 'free_page', '${WALK}', '${SWEEP_NOW}');`),
+    draws: { [`${byTestId("test-customer")} button[type=submit]:visible`]: 1, [`${byTestId("test-customer")} dialog[open]`]: 0 },
+  },
+  {
+    name: "test customer about to be deleted",
+    path: "/app/test-customer",
+    cookie: getAccountCookie,
+    open: (page) => page.locator(`${byTestId("test-customer")} button[aria-haspopup=dialog]`).click(),
+    draws: { [`${byTestId("test-customer")} dialog[open]`]: 1 },
   },
 ];
 
@@ -226,16 +256,17 @@ describe("a customer's first week, and a market too small", () => {
       if (state.before) beforeAll(state.before);
 
       // The main sweep's own widths, themes, checks and axe.
-      for (const { width, themes } of noOverflowCasesFor("/app")) {
+      const screen = state.path ?? "/app";
+      for (const { width, themes } of noOverflowCasesFor(screen)) {
         it.concurrent(
-          `/app, ${state.name} @ ${width}px, ${themes.join(" and ")}`,
+          `${screen}, ${state.name} @ ${width}px, ${themes.join(" and ")}`,
           async () => {
-            const route = { path: "/app", cookie: state.cookie() };
+            const route = { path: screen, cookie: state.cookie() };
             const seen = await withPage(
               width,
               async (page) => {
                 const offenders: string[] = [];
-                for (const theme of themes) offenders.push(...(await reportOn(page, urlFor(route), theme, `/app, ${state.name}`, state.open)));
+                for (const theme of themes) offenders.push(...(await reportOn(page, urlFor(route), theme, `${screen}, ${state.name}`, state.open)));
                 const drawn: Record<string, number> = {};
                 for (const selector of Object.keys(state.draws)) drawn[selector] = await page.locator(selector).count();
                 return { drawn, offenders };

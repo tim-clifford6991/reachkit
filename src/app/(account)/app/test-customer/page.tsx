@@ -6,15 +6,45 @@ import { notFound } from "next/navigation";
 import { env } from "@/lib/config/env";
 import { now } from "@/lib/config/now";
 import { isOwner } from "@/lib/account/owner";
+import { MAIL_KINDS, type MailKind } from "@/lib/mail/kinds";
 import { copy } from "@/lib/presentation/copy";
-import { readWalk, type Walk } from "@/lib/test-customer/walk";
+import { readWalk, type TimedStep, type Walk } from "@/lib/test-customer/walk";
 import { appAccount } from "../_session/account";
 import { CARD_BODY } from "../costs/parts";
-import { deleteWalk, goToNextStep, startWalk } from "./actions";
+import { goToNextStep, startWalk } from "./actions";
+import { DeleteDialog, KeepFresh, PressButton } from "./Press";
 
 export const metadata: Metadata = { title: copy("meta.app.walk.title") };
 
 const WHEN = new Intl.DateTimeFormat("en-GB", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "UTC", timeZoneName: "short" });
+
+/** The steps that wait for a date, which a press brings forward. */
+const DATED: ReadonlySet<TimedStep> = new Set(["lead_mail", "setup_reminder", "publish", "live_check", "monday", "winback"]);
+
+/** What to do in the private window before the press. */
+function instruction(walk: Walk, step: TimedStep): string {
+  if (step === "open_account" && walk.mails.length === 0) return copy("overview.walk.do.open_account.unasked");
+  if (step === "setup_reminder" && walk.signedInAt === null) return copy("overview.walk.do.setup_reminder.unopened");
+  return copy(`overview.walk.do.${step}`);
+}
+
+const SKIPPED = {
+  "scan:free": "overview.walk.unstored.scan_free",
+  "scan:deep": "overview.walk.unstored.scan_first",
+  "scan:weekly": "overview.walk.unstored.scan_weekly",
+  free_page: "overview.walk.unstored.free_page",
+  topics: "overview.walk.unstored.topics",
+  article: "overview.walk.unstored.article",
+} as const;
+/** A paid read nobody foresaw is recorded by its source's own name. */
+const skipped = (code: string): string => copy(code in SKIPPED ? SKIPPED[code as keyof typeof SKIPPED] : "overview.walk.unstored.other");
+const mailName = (kind: string): string => copy(kind in MAIL_KINDS ? `overview.walk.mail.${kind as MailKind}` : "overview.walk.mail.other");
+
+/** The line in place of a next step. */
+function waitingLine(walk: Walk): string {
+  if (walk.waiting === "scan_failed" && walk.unstored.some((row) => row.step === "scan:free")) return copy("overview.walk.waiting.scan_unstored");
+  return copy(`overview.walk.waiting.${walk.waiting!}`, walk.weekBegins === null ? {} : { when: WHEN.format(walk.weekBegins) });
+}
 
 function Card(p: { title: string; children: React.ReactNode }): React.JSX.Element {
   return (
@@ -44,18 +74,17 @@ function Customer({ walk }: { walk: Walk }): React.JSX.Element {
   const report = `${env.NEXT_PUBLIC_APP_URL}/scan/${walk.domain}`;
   return (
     <>
+      {walk.runsUntil !== null || walk.waiting === "week" ? <KeepFresh /> : null}
       <Card title={copy("overview.walk.next.title")}>
         {walk.next === null ? (
-          <p>{copy(`overview.walk.waiting.${walk.waiting!}`)}</p>
+          <p role="status">{waitingLine(walk)}</p>
         ) : (
           <form action={goToNextStep} className="flex min-w-0 flex-col gap-3">
             <input type="hidden" name="step" value={walk.next.step} />
             <p className="font-semibold">{copy(`overview.walk.step.${walk.next.step}`)}</p>
-            <p className="text-sm text-base-content/70">{copy("overview.walk.next.due", { when: WHEN.format(walk.next.dueAt) })}</p>
-            {walk.next.step === "setup_reminder" ? <p className="text-sm text-base-content/70">{copy("overview.walk.setup")}</p> : null}
-            <button type="submit" className="btn btn-primary w-fit">
-              {copy("overview.walk.next.go")}
-            </button>
+            <p>{instruction(walk, walk.next.step)}</p>
+            {DATED.has(walk.next.step) ? <p className="text-sm text-base-content/70">{copy("overview.walk.next.due", { when: WHEN.format(walk.next.dueAt) })}</p> : null}
+            <PressButton label={copy("overview.walk.next.go")} />
           </form>
         )}
       </Card>
@@ -77,18 +106,17 @@ function Customer({ walk }: { walk: Walk }): React.JSX.Element {
       {walk.unstored.length === 0 ? null : (
         <Card title={copy("overview.walk.unstored.title")}>
           <p className="text-sm text-base-content/70">{copy("overview.walk.unstored.lead")}</p>
-          <Dated rows={walk.unstored.map((row) => ({ name: row.step, at: row.at }))} />
+          <Dated rows={walk.unstored.map((row) => ({ name: skipped(row.step), at: row.at }))} />
         </Card>
       )}
 
-      <Card title={copy("overview.walk.mails.title")}>{walk.mails.length === 0 ? <p>{copy("overview.walk.mails.none")}</p> : <Dated rows={walk.mails.map((mail) => ({ name: mail.kind, at: mail.at }))} />}</Card>
+      <Card title={copy("overview.walk.mails.title")}>{walk.mails.length === 0 ? <p>{copy("overview.walk.mails.none")}</p> : <Dated rows={walk.mails.map((mail) => ({ name: mailName(mail.kind), at: mail.at }))} />}</Card>
 
-      <form action={deleteWalk} className="flex min-w-0 flex-col gap-2">
-        <button type="submit" className="btn btn-outline btn-error w-fit">
-          {copy("overview.walk.delete")}
-        </button>
-        <p className="text-sm text-base-content/70">{copy("overview.walk.delete.sub")}</p>
-      </form>
+      {walk.runsUntil === null ? (
+        <DeleteDialog words={{ open: copy("overview.walk.delete"), title: copy("overview.walk.delete.title"), line: copy("overview.walk.delete.sub"), keep: copy("overview.walk.delete.keep") }} />
+      ) : (
+        <p className="text-sm text-base-content/70">{copy("overview.walk.delete.held", { when: WHEN.format(walk.runsUntil) })}</p>
+      )}
     </>
   );
 }
@@ -104,6 +132,7 @@ export default async function TestCustomerPage(): Promise<React.JSX.Element> {
         <p className="eyebrow">{copy("overview.costs.eyebrow")}</p>
         <h1>{copy("overview.walk.title")}</h1>
         <p className="min-w-0 text-base-content/70">{copy("overview.walk.lead")}</p>
+        <p className="min-w-0 text-base-content/70">{copy("overview.walk.kept")}</p>
       </header>
       {walk === undefined ? (
         <div role="alert" className="alert alert-soft alert-warning">
@@ -112,9 +141,7 @@ export default async function TestCustomerPage(): Promise<React.JSX.Element> {
       ) : walk === null ? (
         <form action={startWalk} className="flex min-w-0 flex-col gap-3">
           <p>{copy("overview.walk.none")}</p>
-          <button type="submit" className="btn btn-primary w-fit">
-            {copy("overview.walk.start")}
-          </button>
+          <PressButton label={copy("overview.walk.start")} />
         </form>
       ) : (
         <Customer walk={walk} />

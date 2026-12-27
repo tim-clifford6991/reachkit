@@ -72,7 +72,7 @@ const DB = [
   /^src\/(middleware|jobs\/(client|index)|app\/api\/(scan|setup)\/route)\.ts$/,
   /^src\/app\/\(hosted\)\/hosted-live\//,
   /^src\/lib\/(test-customer\/|account\/(checkout\/origin|identity\/index)\.ts$|mail\/leads\/capture\.ts$|market\/infer\/stored\.ts$)/,
-  /^src\/lib\/(measure\/measured|scan\/(run|weekly\/week))\.ts$/,
+  /^src\/lib\/(measure\/measured|scan\/(run|weekly\/(week|(cost|promise|visits)-week)))\.ts$/,
   /^tests\/(stores|account\/identity\/fake-auth|journeys\/harness|scan\/report\/fixtures)\.ts$/,
   /^src\/lib\/config\/((env|now|constants)\.ts$|constants\/)/,
   /^src\/lib\/opportunities\/(verdicts\/)?types\.ts$/,

@@ -109,8 +109,9 @@ export async function beginEmailChange(
 ): Promise<BeginEmailChange> {
   const candidate = next.trim().toLowerCase();
   const held = await identityStore().account(userId);
+  if (!held.ok) return { ok: false, reason: "unavailable", lineKey: "settings.account.email-change-unavailable" };
   // The test customer's mail reaches the owner's mailbox and no other.
-  if (!address.safeParse(candidate).success || (held.ok && held.account !== null && isOwnerAlias(held.account.email))) {
+  if (!address.safeParse(candidate).success || (held.account !== null && isOwnerAlias(held.account.email))) {
     return { ok: false, reason: "invalid", lineKey: "settings.account.email-invalid" };
   }
 

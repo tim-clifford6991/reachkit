@@ -4,6 +4,9 @@
 
 const MARK = /^(?:[a-z0-9-]+\.)?rk-[0-9a-f]{16}\.test$/;
 
+/** The same for a query, whose pattern matches only a whole domain. */
+export const MARK_LIKE = "rk-%.test";
+
 /** Whether a domain, or a host under it, is the test customer's. */
 export function isTestCustomer(domain: string | null | undefined): boolean {
   return typeof domain === "string" && MARK.test(domain);

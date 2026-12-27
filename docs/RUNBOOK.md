@@ -297,7 +297,7 @@ curl -sS -X POST https://reachkit.app/api/ops/trigger \
 
 **The test customer** is another thing: one pretend customer, not a business, for walking the whole app at 0¢. Signed in at one of
 `OWNER_EMAILS`, open `/app/test-customer` and press Start. Follow the report address it shows in a private window, and give the mail
-address it shows wherever one is asked for. Next runs the next timed step by moving the test customer's own dates. Delete purges it.
+address it shows wherever one is asked for. Next runs the next timed step by moving the test customer's own dates. Delete purges it, once no scan runs.
 Its scans, topics and pages are copied when needed from reachkit.app's two newest finished weekly scans and its published pages, so
 it needs both to exist. A step with no stored result is named on the page and buys nothing. It proves neither a real payment nor
 how well a new page is written.

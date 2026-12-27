@@ -3,25 +3,25 @@
 // Each function trusts its caller to have asked `isOwner` (`src/app/(account)/app/test-customer/actions.ts`).
 import { addDays } from "date-fns";
 import { ownerAlias } from "@/lib/account/owner";
-import { RETENTION_MAIL, SETUP_REMINDER_OFFSETS_H } from "@/lib/config/constants";
+import { RETENTION_MAIL, SETUP_REMINDER_OFFSETS_H, TIMING } from "@/lib/config/constants";
 import { dbAdmin, type Tables, type TablesUpdate } from "@/lib/db";
 import { everyRow } from "@/lib/db/rows";
 import { heldForLastDay } from "@/lib/mail/leads/deadline";
-import { opsEvents } from "@/lib/ops/events";
+import { opsEvents, writeOpsEvents } from "@/lib/ops/events";
 import type { SubjectEvent } from "@/jobs/types";
+import { RUNNING_ROW_BOUND_S } from "@/lib/scan/stuck";
 import { DAY_MS, nextDueAfter, siteZone, weekHasBegun, weekStartFor } from "@/lib/scan/weekly/week";
-import { newTestDomain } from "./mark";
+import { MARK_LIKE, newTestDomain } from "./mark";
 import { movedTo } from "./stored";
 
 /* eslint-disable local/no-select-star -- time passes for every date a row holds, so a moved row is read whole */
 
-const MARK_LIKE = "rk-%.test";
 const PLAN_DAYS = 30;
 
 /** What the next press does, in the order a customer meets them. */
 export type TimedStep = "lead_page" | "lead_mail" | "open_account" | "setup_reminder" | "publish" | "live_check" | "monday" | "monday_mail" | "end_access" | "winback";
 /** What the owner, or a job already running, does first. */
-export type Waiting = "scan" | "scan_failed" | "setup" | "first_scan" | "weekly_scan" | "finished";
+export type Waiting = "scan" | "scan_failed" | "setup" | "first_scan" | "week" | "weekly_scan" | "finished";
 
 export interface Walk {
   readonly domain: string;
@@ -29,6 +29,10 @@ export interface Walk {
   readonly startedAt: Date;
   readonly signedInAt: Date | null;
   readonly waiting: Waiting | null;
+  /** While a scan runs, when Delete opens at the latest: a run still writing would put rows back. */
+  readonly runsUntil: Date | null;
+  /** When the week begins, while Monday's scan waits for it. */
+  readonly weekBegins: Date | null;
   readonly next: { readonly step: TimedStep; readonly dueAt: Date } | null;
   readonly mails: readonly { readonly kind: string; readonly at: Date }[];
   readonly unstored: readonly { readonly step: string; readonly at: Date }[];
@@ -64,12 +68,20 @@ async function current(): Promise<State | null> {
 
 const at = (value: string | null | undefined): Date => new Date(value ?? Date.now());
 
-async function nextOf(s: State, now: Date): Promise<{ next: Walk["next"]; waiting: Waiting | null; subject?: string }> {
-  const waits = (waiting: Waiting) => ({ next: null, waiting });
-  const step = (name: TimedStep, dueAt: Date = now, subject?: string) => ({ next: { step: name, dueAt }, waiting: null, ...(subject === undefined ? {} : { subject }) });
+type Standing = Pick<Walk, "next" | "waiting" | "runsUntil" | "weekBegins"> & { subject?: string };
+
+async function nextOf(s: State, now: Date): Promise<Standing> {
+  const still = { runsUntil: null, weekBegins: null };
+  const waits = (waiting: Waiting) => ({ ...still, next: null, waiting });
+  /** A scan runs, and past its bound it is dead. */
+  const runs = (waiting: Waiting, since: string, boundS: number = TIMING.weeklyPassEndsWithinS) => {
+    const ends = new Date(Date.parse(since) + boundS * 1000);
+    return { ...waits(waiting), runsUntil: ends > now ? ends : null };
+  };
+  const step = (name: TimedStep, dueAt: Date = now, subject?: string) => ({ ...still, next: { step: name, dueAt }, waiting: null, ...(subject === undefined ? {} : { subject }) });
   const { scan, lead, user, site } = s;
   if (user === null || site === null) {
-    if (scan.status === "running") return waits("scan");
+    if (scan.status === "running") return runs("scan", scan.created_at, RUNNING_ROW_BOUND_S);
     if (scan.status === "failed") return waits("scan_failed");
     if (lead !== null && ["pending", "written"].includes(lead.first_page_state)) return step("lead_page");
     if (lead?.first_page_state === "sent" && [null, "waiting", "running"].includes(lead.sequence_state) && !heldForLastDay(now)) return step("lead_mail", at(lead.next_touch_at));
@@ -80,7 +92,11 @@ async function nextOf(s: State, now: Date): Promise<{ next: Walk["next"]; waitin
     const offsetH = SETUP_REMINDER_OFFSETS_H[site.setup_reminders_sent];
     return offsetH === undefined ? waits("setup") : step("setup_reminder", new Date(Date.parse(site.created_at) + offsetH * 3_600_000));
   }
-  if (site.setup_released_at === null) return waits("first_scan");
+  if (site.setup_released_at === null) return runs("first_scan", site.setup_completed_at);
+  const passes = rowsOf(await db().from("scans").select("id, tier, status, digest_sent_at, created_at").eq("site_id", site.id).order("created_at", { ascending: false }));
+  // A first scan that ended short is measured once more after the release.
+  const again = passes.find((pass) => pass.tier === "deep" && pass.status === "running");
+  if (again !== undefined && runs("first_scan", again.created_at).runsUntil !== null) return runs("first_scan", again.created_at);
 
   const page = rowsOf(await db().from("publications").select("id, verify, verify_due_at").eq("site_id", site.id).not("published_at", "is", null).order("published_at").limit(1))[0];
   if (page === undefined) {
@@ -91,9 +107,17 @@ async function nextOf(s: State, now: Date): Promise<{ next: Walk["next"]; waitin
     }
   } else if (page.verify === null && page.verify_due_at !== null) return step("live_check", at(page.verify_due_at), page.id);
 
-  const week = rowsOf(await db().from("scans").select("id, status, digest_sent_at").eq("site_id", site.id).eq("tier", "weekly").order("created_at", { ascending: false }).limit(1))[0];
-  if (week === undefined || week.status === "failed") return step("monday", nextDueAfter({ at: now, zone: siteZone(site.timezone) }));
-  if (week.status === "running" || (week.digest_sent_at === null && (await opsEvents("monday_mail", { siteId: site.id, code: week.id }, { limit: 1 })).length === 0)) return waits("weekly_scan");
+  const week = passes.find((pass) => pass.tier === "weekly");
+  if (week === undefined || week.status === "failed") {
+    const [asked] = await opsEvents("test_customer_monday", { read: scan.domain }, { newest: true, limit: 1 });
+    const queued = asked !== undefined && (week === undefined || Date.parse(asked.at) > Date.parse(week.created_at));
+    if (queued && runs("weekly_scan", asked.at).runsUntil !== null) return runs("weekly_scan", asked.at);
+    const at = { at: now, zone: siteZone(site.timezone) };
+    if (!weekHasBegun(at)) return { ...waits("week"), weekBegins: nextDueAfter(at) };
+    // A subject here says the week's dates have moved already, and its scan never came.
+    return step("monday", nextDueAfter(at), queued ? asked.code : undefined);
+  }
+  if (week.status === "running" || (week.digest_sent_at === null && (await opsEvents("monday_mail", { siteId: site.id, code: week.id }, { limit: 1 })).length === 0)) return runs("weekly_scan", week.created_at);
   if (week.digest_sent_at === null) return step("monday_mail", now, week.id);
   return step("end_access", at(user.paid_through));
 }
@@ -103,13 +127,15 @@ export async function readWalk(now: Date): Promise<Walk | null> {
   const s = await current();
   if (s === null) return null;
   const address = ownerAlias(s.scan.domain);
-  const [{ next, waiting }, mails, unstored] = await Promise.all([nextOf(s, now), opsEvents("test_customer_mail", { read: address }), opsEvents("test_customer_unstored", { read: s.scan.domain })]);
+  const [{ next, waiting, runsUntil, weekBegins }, mails, unstored] = await Promise.all([nextOf(s, now), opsEvents("test_customer_mail", { read: address }), opsEvents("test_customer_unstored", { read: s.scan.domain })]);
   return {
     domain: s.scan.domain,
     address,
     startedAt: at(s.scan.created_at),
     signedInAt: s.user?.first_signed_in_at == null ? null : at(s.user.first_signed_in_at),
     waiting,
+    runsUntil,
+    weekBegins,
     next,
     mails: mails.map((row) => ({ kind: row.code, at: at(row.at) })),
     unstored: [...new Map(unstored.map((row) => [row.code, { step: row.code, at: at(row.at) }])).values()],
@@ -146,8 +172,11 @@ async function movedBack(table: Dated, id: string, days: number): Promise<void> 
 
 const DATED = ["scans", "opportunities", "drafts", "publications"] as const;
 
-/** A week passes for the site: every date its rows hold is a week older. Oldest first, so no two rows meet on one day. */
-async function passWeek(siteId: string): Promise<void> {
+/** A week passes for the site: every date its rows hold is a week older. Oldest first, so no two rows meet on one day.
+ *  The site's own row goes first and only from the `created_at` the press read, so of two presses one moves the week. */
+async function passWeek(siteId: string, standing: string): Promise<boolean> {
+  const site = rowsOf(await db().from("sites").select("*").eq("id", siteId).limit(1))[0]!;
+  if (rowsOf(await db().from("sites").update(earlier(site, 7)).eq("id", siteId).eq("created_at", standing).select("id")).length === 0) return false;
   for (const table of DATED) {
     const rows = rowsOf<{ id: string }>(await everyRow(() => db().from(table).select("*").eq("site_id", siteId).order("id")));
     const order = (row: object) => String((row as { scheduled_for?: string }).scheduled_for ?? (row as { week_start?: string }).week_start ?? "");
@@ -159,7 +188,7 @@ async function passWeek(siteId: string): Promise<void> {
   for (const row of rowsOf(await db().from("draft_days").select("*").eq("site_id", siteId).order("publish_date"))) {
     rowsOf(await db().from("draft_days").update(earlier(row, 7)).eq("site_id", siteId).eq("publish_date", row.publish_date).select("site_id"));
   }
-  await movedBack("sites", siteId, 7);
+  return true;
 }
 
 /** Moves one row's dates back by the whole days until `due` has come. */
@@ -213,11 +242,10 @@ export async function nextStep(shown: string, now: Date, send: Send): Promise<bo
     await untilDue("publications", subject!, next.dueAt, now);
     await (await import("@/jobs/engine")).verifyLive({ publicationId: subject! });
   } else if (step === "monday") {
-    const zone = siteZone(site!.timezone);
-    // In a Monday's first hours the week has not begun, and nothing is moved for a scan that would refuse.
-    if (!weekHasBegun({ at: now, zone })) return false;
-    const weekStart = weekStartFor({ at: now, zone });
-    await passWeek(site!.id);
+    const zone = siteZone(site!.timezone), weekStart = weekStartFor({ at: now, zone });
+    // Said before any date moves, so a press that reads the moved dates reads this too.
+    await writeOpsEvents("test_customer_monday", { code: weekStart, read: s.scan.domain });
+    if (subject === undefined && !(await passWeek(site!.id, site!.created_at))) return false;
     await send("weekly/refresh", [{ key: `weekly:${site!.id}:${weekStart}:${now.toISOString()}`, data: { siteId: site!.id, domain: site!.domain, zone, weekStart, at: now.toISOString() } }]);
   } else if (step === "monday_mail") {
     const zone = siteZone(site!.timezone);
@@ -233,10 +261,11 @@ export async function nextStep(shown: string, now: Date, send: Send): Promise<bo
   return true;
 }
 
-/** Everything of the test customer's: the account by the one purge, then what a purge leaves of a visitor. Pressed again, it finishes. */
+/** Everything of the test customer's: the account by the one purge, then what a purge leaves of a visitor. Pressed again, it finishes.
+ *  Refused while a scan runs, whose late writes would outlive it. */
 export async function deleteTestCustomer(now: Date): Promise<boolean> {
   const s = await current();
-  if (s === null) return false;
+  if (s === null || (await nextOf(s, now)).runsUntil !== null) return false;
   const { domain } = s.scan, address = ownerAlias(domain);
   if (s.user !== null) {
     const { lifecycleStore } = await import("@/lib/account/lifecycle/store");

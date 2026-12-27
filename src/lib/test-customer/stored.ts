@@ -140,6 +140,8 @@ export async function storedScan(a: { scanId: string; domain: string; tier: Tier
     await exitStage(a.scanId, stage, asSummary(move(told.get(stage))));
   }
 
+  // A scan deleted meanwhile is given nothing back.
+  if (held(await db().from("scans").select("id").eq("id", a.scanId).limit(1)).length === 0) return { scanId: a.scanId, status: "failed" };
   // The pages asked about are ours, and a free scan asks neither ChatGPT nor AI Mode.
   const { prompts, marketPrompts, ...stored } = without(readStoredReport(move(row.report)), "previous", "previousColumns", "finishingReads");
   const report: StoredReport = { ...stored, scanId: a.scanId, tier: a.tier, pageQuestions: null, ...(a.tier === "free" ? { siteIssues: asFree(stored.siteIssues) } : { ...(prompts === undefined ? {} : { prompts }), ...(marketPrompts === undefined ? {} : { marketPrompts }) }) };

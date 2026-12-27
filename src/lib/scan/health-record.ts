@@ -3,6 +3,7 @@
 // It never throws and never changes the pass: unrecorded health stays null, which no reader calls unhealthy.
 import { dbAdmin, type Json } from "@/lib/db";
 import { everyRow } from "@/lib/db/rows";
+import { isTestCustomer } from "@/lib/test-customer/mark";
 import { checkHealth, failingChecks, parseHealth, type ScanHealth, type SerpReads } from "./health";
 import type { PromptsSection, StoredReport } from "./report";
 
@@ -124,7 +125,8 @@ export async function unhealthyPassesBetween(a: { from: string; to: string }): P
     dbAdmin().from("scans").select("id, domain, created_at, health").gte("created_at", a.from).lt("created_at", a.to).not("health", "is", null).order("id")
   );
   if (error !== null) throw new Error(`unhealthyPassesBetween: ${error.message}`);
-  return [...(data ?? [])]
+  return (data ?? [])
+    .filter((row) => !isTestCustomer(row.domain))
     .sort((x, y) => String(x.created_at).localeCompare(String(y.created_at)))
     .flatMap((row) => {
       const failing = failingChecks(parseHealth(row.health));
