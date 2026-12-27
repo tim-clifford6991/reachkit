@@ -348,6 +348,12 @@
     "/tools/meta-preview": {
       "status": 200
     },
+    "/tools/can-chatgpt-read-my-website": {
+      "status": 200
+    },
+    "/tools/website-not-showing-on-google": {
+      "status": 200
+    },
     "/tools/on-page-check": {
       "status": 200
     },

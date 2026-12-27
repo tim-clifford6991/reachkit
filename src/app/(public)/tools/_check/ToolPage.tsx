@@ -7,6 +7,7 @@ import { copy, type CopyKey } from "@/lib/presentation/copy";
 import { checkedDomain, LibraryPage, Trail } from "../../_library/parts";
 import { countUse } from "./count";
 import { readPage, type SiteRead } from "./read";
+import { pagePlace } from "./parts";
 import { ToolClose } from "./ToolClose";
 import { ReadProblem, ToolForm } from "./ToolForm";
 import { toolOf } from "./tools";
@@ -15,19 +16,23 @@ export type ToolQuery = Promise<{ url?: string | string[] }>;
 
 export interface Answer<T> {
   readonly found: T;
-  /** The closing's line for this answer; `null` draws no closing, where the next step would fail on this site too. */
-  readonly next: CopyKey | null;
+  /** The closing's line for this answer. Left out, the closing has none, where the answer can't back one; `null` draws no closing, where the next step would fail on this site too. */
+  readonly next?: CopyKey | null;
 }
 
 interface ToolPageProps<T> {
   readonly slug: ToolSlug;
   readonly query: ToolQuery;
+  /** The tool is about a website, so whatever address is typed, its home page is read. */
+  readonly home?: true;
   readonly example: T;
   /** `null` where the read gives this tool nothing to say: the visitor is told why instead. */
   readonly check: (site: SiteRead) => Answer<T> | null | Promise<Answer<T> | null>;
   readonly Result: (p: { found: T; example: boolean }) => React.JSX.Element;
   /** The tool's own text, between its answer and the closing. */
   readonly children?: React.ReactNode;
+  /** What the page holds only until an address is typed, so nothing stands between an answer and the closing. */
+  readonly before?: React.ReactNode;
 }
 
 export async function ToolPage<T>(p: ToolPageProps<T>): Promise<React.JSX.Element> {
@@ -39,17 +44,17 @@ export async function ToolPage<T>(p: ToolPageProps<T>): Promise<React.JSX.Elemen
   let close: React.JSX.Element | null = <ToolClose tool={tool.tag} />;
   if (value !== "") {
     const requestHeaders = await headers();
-    const read = await readPage(value, requestHeaders);
+    const read = await readPage(value, requestHeaders, p.home);
     const asked: SiteRead | null = read.ok || "url" in read ? read : null;
     const answer = asked === null ? null : await p.check(asked);
     const site = checkedDomain(value);
     if (answer !== null) {
       countUse(tool.tag, requestHeaders);
       result = <p.Result found={answer.found} example={false} />;
-      close = answer.next === null ? null : <ToolClose tool={tool.tag} site={site} line={answer.next} />;
+      close = answer.next === null ? null : <ToolClose tool={tool.tag} site={site} {...(answer.next === undefined ? {} : { line: answer.next })} />;
     } else {
       const problem = read.ok ? "read" : read.problem;
-      result = <ReadProblem line={copy(tool.field.problem[problem], asked === null ? {} : { url: asked.url })} />;
+      result = <ReadProblem line={copy(tool.field.problem[problem], asked === null ? {} : { url: asked.url, site: pagePlace(asked.url) })} />;
       close = problem === "limit" ? <ToolClose tool={tool.tag} site={site} /> : null;
     }
   }
@@ -65,6 +70,7 @@ export async function ToolPage<T>(p: ToolPageProps<T>): Promise<React.JSX.Elemen
       {result}
       <div className="flex min-w-0 flex-col gap-10 pt-6">
         {p.children}
+        {value === "" ? p.before : null}
         {close}
       </div>
     </LibraryPage>

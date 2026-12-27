@@ -24,6 +24,7 @@ import { CHROME_COPY } from "./keys/chrome.ts";
 import { META_COPY } from "./keys/meta.ts";
 import { REVIEW_COPY } from "./keys/review.ts";
 import { OPS_COPY } from "./keys/ops.ts";
+import { FREE_TOOLS_COPY } from "./keys/free-tools.ts";
 import { LANDING_COPY } from "./keys/landing.ts";
 import { JOBS_COPY } from "./keys/jobs.ts";
 import { FIRST_PAGE_COPY } from "./keys/first-page.ts";
@@ -53,6 +54,7 @@ const ENTRIES = {
   ...META_COPY,
   ...REVIEW_COPY,
   ...OPS_COPY,
+  ...FREE_TOOLS_COPY,
   ...LANDING_COPY,
   ...JOBS_COPY,
   ...FIRST_PAGE_COPY,

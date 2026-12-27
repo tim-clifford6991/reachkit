@@ -53,7 +53,7 @@ export function ToolForm(p: { value: string; words: Tool["field"] }): React.JSX.
 /** The one line a check that could not run gives instead of a result. */
 export function ReadProblem(p: { line: string }): React.JSX.Element {
   return (
-    <p id={RESULT_ID} tabIndex={-1} role="alert" className="alert alert-warning scroll-mt-24 break-words" data-testid="tool-problem">
+    <p id={RESULT_ID} tabIndex={-1} role="alert" className="alert alert-warning scroll-mt-24 break-words whitespace-pre-line" data-testid="tool-problem">
       {p.line}
     </p>
   );

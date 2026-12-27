@@ -229,9 +229,9 @@ export async function checkPage(
   const reading = (text: string) => ({ title: page.title, markdown: text, businessName: b.site.businessName, domain: b.site.domain, titleOwed: (inputs.titleRule.business?.length ?? 0) > 0, faq: page.faq, ...(b.pack.first === undefined ? {} : { description: page.description }) });
   const stopping = (o: BatteryOutcome): Set<HardRule> => new Set(o.failed.filter((failure) => stops(failure)).map((failure) => failure.rule));
   const first = b.pack.first !== undefined;
-  const refused = first && outcome.fit.state === "failed" ? outcome.fit : null, answered = sentencesOf(answerBoxOf(writer) ?? "").map((sentence) => sentence.text);
+  const refused = first && outcome.fit.state === "failed" ? outcome.fit : null;
   // The free first page is not mended by a judgement that never came, before the fix that is to rewrite it, or where its answer is what was refused.
-  const tried = refused !== null && (refused.notRun === true || at.mayRewrite === true || refused.sentences.some((sentence) => answered.includes(sentence))) ? [] : repairable(outcome.failed);
+  const tried = refused !== null && (refused.notRun === true || at.mayRewrite === true || refused.unanswered === true) ? [] : repairable(outcome.failed);
   if (tried.length > 0) {
     const named = stillAsked(outcome.fit, reading(writer));
     const mended = repairRecorded(writer, tried, {

@@ -296,6 +296,8 @@ What each screen, public page and mail holds and says. A line keeps the name and
 | Free tools | `/tools` | [board](design/boards/canvas/PubTools.dc.html) |
 | Tool: meta preview | `/tools/meta-preview` | [board](design/boards/canvas/PubToolMeta.dc.html) |
 | Tool: on-page check | `/tools/on-page-check` | [board](design/boards/canvas/PubToolOnPage.dc.html) |
+| Tool: website not on Google | `/tools/website-not-showing-on-google` | no board: the UX review’s words on the shared tool page (2026-12-27) |
+| Tool: can ChatGPT read it | `/tools/can-chatgpt-read-my-website` | no board: the same |
 | Recent free scans (the gallery) | `/scans` | [board](design/boards/canvas/PubScans.dc.html) |
 | Sign in | `/signin` | [board](design/boards/canvas/AuthSignIn.dc.html) |
 | Check your email | `/signin` | [board](design/boards/canvas/AuthCheckEmail.dc.html) |

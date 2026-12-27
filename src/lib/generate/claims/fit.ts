@@ -20,15 +20,15 @@ import type { Language } from "@/lib/locale/locales";
 import { namesBrand } from "../rules/brand";
 import type { MarketFactRead } from "../rules/brief";
 import { rivalsNamedIn } from "../rules/rivals";
-import { answerBoxOf } from "../rules/blocks";
 import { headingsOf, renderOf, sentencesOf, sourceBlocksOf } from "../rules/text";
 import type { PromptProfile } from "../voice/profile-block";
 
-/** `notRun`: the judgement never answered, and code's reading of the business's own sentences stands in for it. */
+/** `notRun`: the judgement never answered, and code's reading of the business's own sentences stands in for it. `unanswered`: on
+ *  the free first page, what was refused is the answer to its question, so no sentence left out mends the page. */
 export type FitVerdict =
   | { state: "passed"; notRun?: true }
   /** The page's own sentences, as written. */
-  | { state: "failed"; sentences: string[]; notRun?: true }
+  | { state: "failed"; sentences: string[]; notRun?: true; unanswered?: true }
   | { state: "unrun"; reason: "llm_unavailable" | "cap_hit" };
 
 /** The one call site this module reaches the model at. */
@@ -97,6 +97,12 @@ const EACH_CLAIM_TASK =
   "`misled` names what a customer who trusted it would wrongly come, order, pay or eat for, because the passages do not promise it: `what_they_get`, or how much of it is theirs; `price`; `guarantee`; `time_or_place`; or `safety`, what is safe for them. " +
   "It is `nothing` where they would find things as they were told, as they do by nearly every sentence: whatever is `no_claim` or `same`, true statements joined, everyday advice added to one, a right price or opening time. Go by what would go wrong for them, not by the subject. " +
   "Only where an allergy, a diet, health or safety hangs on the difference and you are not sure, it is `safety`.";
+
+/** The short answer's sentences, split as the page's own are, however many lines they stand on. */
+function answerOf(markdown: string): string[] {
+  const [, from = ""] = markdown.split(/^:::answer[ \t]*$/m, 2);
+  return sourceBlocksOf(from.split(/^:::[ \t]*$/m, 1)[0]!).flatMap((block) => sentencesOf(block.raw).map(({ text }) => text)).filter((text) => text !== "");
+}
 
 /** The page as its reader meets it: each sentence with the heading it stands under, or before any the question the page answers. */
 function placedSentences(a: FitPage, question: string): { under: string; sentence: string }[] {
@@ -193,20 +199,24 @@ export async function fitCheck(
     market: a.market ?? null,
     sentences: sentences.map((sentence, index) => ({ index, sentence })),
   };
-  const verdictOf = (indexes: readonly number[], from: readonly string[] = sentences): FitVerdict => {
-    const named = [...new Set(indexes)].map((index) => from[index]).filter((sentence): sentence is string => sentence !== undefined);
+  const verdictOf = (indexes: readonly number[]): FitVerdict => {
+    const named = [...new Set(indexes)].map((index) => sentences[index]).filter((sentence): sentence is string => sentence !== undefined);
     return named.length === 0 ? { state: "passed" } : { state: "failed", sentences: named };
   };
   const unrun = (reason: string): FitVerdict => ({ state: "unrun", reason: reason === "not_attempted" ? "cap_hit" : "llm_unavailable" });
 
   if (a.question !== undefined) {
-    const { question, title } = a, answer = sentencesOf(answerBoxOf(a.markdown) ?? "").map(({ text }) => text), placed = placedSentences(a, question), texts = placed.map(({ sentence }) => sentence);
+    const { question, title } = a, answer = answerOf(a.markdown), placed = placedSentences(a, question);
+    // A page with no answer to its question is no page, and nothing is asked of it.
+    if (answer.length === 0) return { state: "failed", sentences: [title], unanswered: true };
     const input = { task: EACH_CLAIM_TASK, ...material, question, title, answer: answer.join(" "), sentences: placed.map((each, index) => ({ index, ...each })) };
     const each = await llm(c, { site: "first-page.check", tier: "sonnet", schema: eachClaimOf(placed.length), input });
     if (each.kind === "unmeasured") return unrun(each.reason);
-    // The short answer is one claim with the question: where that goes too far, all of the answer is named.
-    const unanswered = goesTooFar(each.value.whole) ? answer.map((sentence) => texts.indexOf(sentence)) : [];
-    return verdictOf([...each.value.claims.filter(goesTooFar).map((claim) => claim.index), ...unanswered], texts);
+    const refused = new Set(each.value.claims.filter(goesTooFar).flatMap((claim) => placed[claim.index]?.sentence ?? []));
+    // The short answer is one claim with the question: where that goes too far, or any of its sentences does, all of it is named.
+    const unanswered = goesTooFar(each.value.whole) || answer.some((sentence) => refused.has(sentence));
+    if (unanswered) return { state: "failed", sentences: [...new Set([...answer, ...refused])], unanswered };
+    return refused.size === 0 ? { state: "passed" } : { state: "failed", sentences: [...refused] };
   }
   const verdict = await llm(c, {
     site: FIT_CHECK_CALL_SITE,
