@@ -11,10 +11,9 @@ export const headerWords = () => wordsOf(HEADER);
 /** `/setup/connect`, and the record, the bar and the week that `/setup`'s last step draws too. */
 const CONNECT = [
   ...HEADER, ...DESTINATION_KEYS,
-  "setup.connect.later", "setup.connect.onward.live", "setup.connect.record.copy", "setup.connect.record.title", "setup.connect.record.usually",
-  "setup.connect.skipping", "setup.connect.steps", "setup.connect.steps.1", "setup.connect.steps.2", "setup.connect.steps.3", "setup.connect.steps.4",
-  "setup.connect.steps.guide", "setup.connect.title", "setup.connect.week.1", "setup.connect.week.2", "setup.connect.week.3",
-  "setup.destination.guide.field.name", "setup.destination.guide.field.type", "setup.destination.guide.field.value", "setup.next.after",
+  "setup.connect.later", "setup.connect.onward.live",
+  "setup.connect.skipping", "setup.connect.title", "setup.connect.week.1", "setup.connect.week.2", "setup.connect.week.3",
+  "setup.next.after",
   "setup.step.publishing.line",
 ] as const;
 export const connectWords = () => wordsOf(CONNECT);

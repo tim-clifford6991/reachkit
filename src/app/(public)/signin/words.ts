@@ -6,6 +6,8 @@ export type SignInWords = ReturnType<typeof signInWords>;
 export function signInWords() {
   return {
     heading: copy("signin.heading"),
+    headingPaid: copy("signin.heading.paid"),
+    headingCheckout: copy("signin.heading.checkout"),
     body: copy("signin.body"),
     linkOpen: copy("signin.link_open"),
     checkoutReturn: copy("signin.checkout_return"),

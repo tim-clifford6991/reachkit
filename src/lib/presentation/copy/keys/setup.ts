@@ -67,16 +67,6 @@ export const SETUP_COPY = Object.freeze({
 
   // ── Destination ──────────────────────────────────────────
   // No mode pair and no mode title (SPEC §7): the card is headed with `settings.publishing.title`.
-  /** Where that provider is — beside the record on `/setup` and in Settings: the fallback for a
-   * lookup that could not answer. */
-  "setup.destination.dnsWhere": "Paste this at the company you bought your web address from. If you use Cloudflare, paste it there.",
-  /** The guidance is derived, not generic. An NS lookup on the site's domain names where the record
-   * is added — the provider where the nameservers are one we know, the nameserver itself where they
-   * are not (never a guessed brand), and `dnsWhere` above where nothing could be looked up.
-   * `dnsProxy` is shown only when the provider is Cloudflare. `{provider}` is a brand and
-   * `{nameserver}` a host name: data, never composed words. */
-  "setup.destination.dnsAt": "Your web address is at {provider}. Paste this there.",
-  "setup.destination.dnsNameserver": "Your web address uses {nameserver}. Paste this wherever you manage that.",
   /** One instruction, not a choice: a custom domain behind Cloudflare's proxy commonly fails its certificate. */
   "setup.destination.dnsProxy": "Set Proxy status to DNS only (the grey cloud). With the proxy on, the connection often fails.",
 
@@ -87,7 +77,7 @@ export const SETUP_COPY = Object.freeze({
   // words as its dashboard prints them.
   "setup.destination.guide.copy": "Copy",
   "setup.destination.guide.copied": "Copied",
-  "setup.destination.guide.open": "Open Your {provider} DNS Settings",
+  "setup.destination.guide.open": "Open {provider}",
   "setup.destination.guide.full-name": "The full name of this record is {host}.",
 
   "setup.destination.guide.field.type": "Type",
@@ -121,11 +111,11 @@ export const SETUP_COPY = Object.freeze({
   "setup.destination.guide.namecheap.1": "Sign in to Namecheap, open Domain List and press Manage beside {zone}.",
   "setup.destination.guide.namecheap.2": "Open the Advanced DNS tab, press Add New Record and choose CNAME Record.",
   "setup.destination.guide.namecheap.3": "Fill in the fields as shown. In Host, enter only {name}, and Namecheap adds {zone}.",
-  "setup.destination.guide.namecheap.4": "Press the green tick to save the record.",
+  "setup.destination.guide.namecheap.4": "Press Save All Changes.",
 
   "setup.destination.guide.squarespace.1": "Sign in to Squarespace, open Domains and choose {zone}.",
-  "setup.destination.guide.squarespace.2": "Open DNS, then DNS Settings, and under Custom records press Add record.",
-  "setup.destination.guide.squarespace.3": "Fill in the fields as shown. In Host, enter only {name}, and Squarespace adds {zone}.",
+  "setup.destination.guide.squarespace.2": "Open DNS, then DNS Settings, and under Custom Records press Add record.",
+  "setup.destination.guide.squarespace.3": "Fill in the fields as shown. In Name, enter only {name}, not {host}.",
   "setup.destination.guide.squarespace.4": "Press Save.",
 
   "setup.destination.guide.route53.1": "Open Route 53 in the AWS console, choose Hosted zones and open {zone}.",
@@ -133,11 +123,11 @@ export const SETUP_COPY = Object.freeze({
   "setup.destination.guide.route53.3": "Fill in the fields as shown. In Record name, enter only {name}, and Route 53 shows {zone} after it.",
   "setup.destination.guide.route53.4": "Press Create records.",
 
-  "setup.destination.guide.vercel.1": "Open the Vercel dashboard, go to Domains and choose {zone}.",
-  "setup.destination.guide.vercel.2": "Fill in the fields under DNS Records as shown. In Name, enter only {name}, and Vercel adds {zone}.",
-  "setup.destination.guide.vercel.3": "Press Add.",
+  "setup.destination.guide.vercel.1": "Open the Vercel dashboard, go to Domains, choose {zone} and open DNS Records.",
+  "setup.destination.guide.vercel.2": "Press Add record and fill in the fields as shown. In Name, enter only {name}, not {host}.",
+  "setup.destination.guide.vercel.3": "Press Add record again to save it.",
 
-  "setup.destination.guide.generic.1": "Sign in where you bought your web address. Open the DNS records for {zone}.",
+  "setup.destination.guide.generic.1": "Sign in where you manage {zone} and open its DNS records.",
   "setup.destination.guide.generic.2": "Add a CNAME record with the fields shown. In Name, enter {name}, or {host} if it asks for the full name.",
   "setup.destination.guide.generic.3": "Save the record. If your provider offers a proxy or forwarding for it, leave that off.",
   /** The written line that stands where the record will sit until a site address is given — never a
@@ -307,22 +297,23 @@ export const SETUP_COPY = Object.freeze({
   "setup.connect.onward.live": "Connected. Go to Your Overview",
   "setup.connect.skipping": "We’ll email you a reminder. Your first page waits for it.",
 
-  // The record, as three rows to copy, and the steps behind one press.
-  "setup.connect.record.title": "Paste This Where You Bought {domain}",
-  "setup.connect.record.usually": "Look for its DNS settings.",
+  // The record to add, headed by the company the domain's nameservers name; `.unknown` where they name none we know.
+  "setup.connect.record.title": "Add This at {provider}",
+  "setup.connect.record.title.unknown": "Add This Where You Manage {domain}",
+  "setup.connect.safe": "This adds one new address, {host}. Your website and your email stay as they are.",
+  "setup.connect.wait": "Most changes show within an hour. Some take up to two days.",
+  /** Only once the address is saved, as nothing checks it before. */
+  "setup.connect.wait.close": "You can close this page: we check every hour and email you when it’s connected.",
   /** A copy button's name: `{field}` is the row's own label. */
   "setup.connect.record.copy": "Copy {field}",
   "setup.connect.copied.sr": "{field} copied",
   "setup.connect.steps": "Show the Steps",
-  "setup.connect.steps.1": "Sign in where you bought your web address.",
-  "setup.connect.steps.2": "Open the DNS settings and add a new record.",
-  "setup.connect.steps.3": "Pick the type CNAME, then paste the name and the value above.",
-  "setup.connect.steps.4": "Save. Come back here and press Check Connection Now.",
-  "setup.connect.steps.guide": "Steps for Where You Bought Your Address",
   // Sending the steps to whoever runs the address; optional, and the address typed is never kept.
-  "setup.connect.send.label": "Or email these steps to your web person",
+  "setup.connect.send.label": "Email these steps to your web person, or to yourself",
   "setup.connect.send.action": "Send",
-  "setup.connect.send.sent": "Sent. When they reply, it comes to you.",
+  "setup.connect.send.sent": "Sent. We check every hour and email you when it’s connected.",
+  /** An address that was live before: the connected mail goes once, so none is promised. */
+  "setup.connect.send.sent.again": "Sent. We check every hour.",
   "setup.connect.send.limited": "You’ve sent this as often as you can today. Try again tomorrow.",
   "setup.connect.send.invalid": "Enter their email address.",
   "setup.connect.send.failed": "We couldn’t send it just now. Try again in a minute.",
