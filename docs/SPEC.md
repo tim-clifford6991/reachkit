@@ -55,7 +55,7 @@ Pinned numbers live in `src/lib/config/constants/`. Each section states the outc
 | Only what it does today | warn | Public pages state only what the product does today, and describe autopilot: a page goes live on its own, and the customer may edit or stop it first. | owner, 2026-10-10 |
 | Every old address answers | warn | Every address an earlier ReachKit published answers again: 301 to today's page, or 410. A customer's hosted page is never moved by it. | owner, 2026-10-15 |
 
-**Done when** `Example.com`, `https://www.example.com/pricing` and `EXAMPLE.COM` hit the same report. `/pricing` states the price of a checkout started now and has one checkout control (owner, 2026-12-24). `/privacy`, `/terms` and `/imprint` are in the landing footer.
+**Done when** `Example.com`, `https://www.example.com/pricing` and `EXAMPLE.COM` hit the same report. `/pricing` states the price of a checkout started now and has one checkout control (owner, 2026-12-24).
 
 ## §2 Free scan
 
@@ -64,7 +64,7 @@ Pinned numbers live in `src/lib/config/constants/`. Each section states the outc
 | name | block/warn | outcome protected | ruling |
 |---|---|---|---|
 | Cost and time | warn | A free pass costs at most 12¢, runs at most 50 s and outlives the HTTP response; its site profile reads up to 20 pages. | owner, 2026-12-07 |
-| A first page from a website | warn | One question that asks for a business and no page of the site answers, written from its own facts for at most 45¢, retries included. One failing a check is not given. | owner, 2026-12-27 |
+| A first page from a website | warn | One question that asks for a business and no page of the site answers, written from its own facts for at most 45¢, retries included. A page failing a check is not given. | owner, 2026-12-27 |
 | The free first page | warn | Both forms are the owner's alone until `flowOpen()`; a page asked for always works. A website, stored at once, then an address: one page each, two new a network a day; then kept for later. An address that had its page is sent to its mailbox, never shown that page or its link. An address is shown to its giver alone. | owner, 2026-12-27 |
 | Repeat and cool-down | warn | A domain rescanned in 7 days gets its stored report. A failed free pass cools down 24 h unless our time limit cut it off. The market may be corrected once in 7 days from cached answers. A site's domain gets no free scan, retry or correction. `/scans` rebuilds when a report changes. | owner R1, 2026-12-09; 2026-12-21 |
 | Free scan bounds | warn | Per IP, with corrections and retries: 5 a clock hour, 20 a UTC day, 1 in flight. Per domain: 3 a UTC day. 200 a UTC day. Each refuses in writing with the wait, at the press. Takedowns (`domain_blocks`) show a removal line at once, 410 after deploy. | owner, 2026-12-09 |
@@ -115,7 +115,7 @@ Pinned numbers live in `src/lib/config/constants/`. Each section states the outc
 | Visits are people | warn | Visits counts people's visits, those that click through from AI apps included. Fetches, visits and mentions are never merged into one number. | owner ruling 82, 2026-11-22 |
 | Headline numbers stay on healthy passes | warn | A pass that failed its own health check is left out of the rolling figures; with fewer than two healthy weeks the count and sample show with no percentage or trend. The answers to the pages' own questions are judged on themselves: each one read counts, whatever else in its pass failed. | owner D58, D64, 2026-10-06; owner, 2026-12-22 |
 | Stopped means stopped | warn | "ReachKit stopped its own work" is said only when the kill switch is engaged or the day's spend ceiling is reached, with no vendor or cap detail. A degraded pass is not a stop, and a market too small to measure is its own state. | owner, 2026-09-17 |
-| A changed market is measured now | warn | A changed market, website or country starts a pass at once; its lines say so and the cost. Unedited competitors, questions and topics follow; no page waits. Saved mid-check, it is measured next. A refused start says why. | owner, 2026-09-17 |
+| A changed market is measured now | warn | A market, website or country the founder changes starts a pass at once, and every line about it says so with roughly what it costs, never a Monday. Unedited competitors, questions and topics follow; no page waits. Saved mid-check, it is measured next. A refused start says why. | owner, 2026-09-17 |
 | The owner's screens | warn | `/app/costs`, `/app/review` and `/app/test-customer` are owner-only and in no navigation. Costs: each customer's 30 days by article and scan with its margin, estimated beside billed spend per site and vendor day. Review, read-only: each paying site's week of pages with why each was chosen or not, live pages' readings and stored AI answers. Test customer: one pretend customer on stored results, paid by test card, buys nothing, is never indexed or counted, mails only the owner. No customer sees a cost, vendor or activity. | owner, 2026-10-11; 2026-12-22; 2026-12-27 |
 
 **Done when** Sign-in lands on `/app`. No session on `/app` goes to `/signin`, but the live demo, opened or on its host, shows ReachKit's own account read-only. A paid account before its first Monday shows no invented score or rivals.
@@ -141,7 +141,7 @@ Pinned numbers live in `src/lib/config/constants/`. Each section states the outc
 | What the knowledge base never holds | warn | Never facts: legal or gallery pages, navigation, buttons, footers, marked examples or demos, a sentence cut from its subject. No heading or call to action is a buyer question. | owner D65, 2026-10-07; #4902 |
 | Never a fact off our own page | warn | Facts come only from the customer's pages and edits. A page ReachKit published is never one. Where ours cannot be told apart, nothing is read and what was stored stands. | owner, 2026-10-15 |
 
-**Done when** Finishing setup, or a retry after a failed finish, reaches `/app` at once; the first draft follows, or the founder hears the market was too small. The chosen label's CNAME is shown; the destination reads waiting, then live. A voice edit persists in Settings.
+**Done when** Finishing setup, or a retry after a failed finish, reaches `/app` at once; the first draft follows, or the founder hears the market was too small. The chosen label's CNAME is shown. A voice edit persists in Settings.
 
 ## §6 Weekly scan
 
@@ -235,7 +235,7 @@ Pinned numbers live in `src/lib/config/constants/`. Each section states the outc
 | name | block/warn | outcome protected | ruling |
 |---|---|---|---|
 | Unwritten keys send nothing | warn | A mail with an unwritten registry key is not sent. Every mail is from `hello@reachkit.app`; the six founder-block mails as "Tim at ReachKit". | SPEC, 2026-09-12 |
-| Sent, or stores why | warn | A sign-in chase, setup reminder, setup-done, connected, broken-destination, hosting-end, cancellation, win-back, nurture, report or Goodbye mail that fails stores why, is tried each tick for an hour and hourly after, and stops with one digest line at its first failed try 3 days after the first. A failed read of who is due fails the run; a retry reuses its link; no link, no mail. A cancellation with its price unread goes without it. | 2026-12-23 |
+| Sent, or stores why | warn | A sign-in chase, setup reminder, setup-done, connected, broken-destination, hosting-end, cancellation, win-back, nurture, report or Goodbye mail that fails stores why, is tried each tick for an hour and hourly after, and stops with one digest line at its first failed try 3 days after the first. A failed read of who is due fails the run, never "nothing due"; a retry reuses its link; no link, no mail. A cancellation with its price unread goes without it. | 2026-12-23 |
 | One-click unsubscribe | warn | Only a mail with a stop control carries one-click unsubscribe headers, applied on one POST with no session. The opt-out and the switches never reach each other. | 2026-10-23 |
 | An opt-out stops marketing only | warn | The address-wide opt-out stops the lead follow-up and the win-back, no system mail (sign-in, billing, account, pages). Bounces are the provider's; a spam complaint is an opt-out. | owner rulings 102.2, 105, 2026-11-24 |
 | The Monday mail | warn | Sent once per measured week, on the hourly tick after its pass ends. One not sent stores why and retries hourly that week unless switched off. Shape: the greeting, *What We Did*, the results, *This Week's Pages*, the pace line to week 8, *Open Your Overview*. Results: Overview's four tiles; a fall is in words, an uncounted tile blank. The first three committed pages: planned title, why, *Stop This Page*, *Edit*; no spare. An empty week states its supply. | owner ruling 78, 2026-11-22 |
