@@ -6,6 +6,8 @@
 // and a billed figure that is missing stays missing. The rows already in the
 // ledger get the same at 0¢ when the migration is applied.
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import "../generate/env";
+import { customerOf, type CallRow, type DraftRow, type ScanRow } from "../../src/lib/costs/customer";
 import { MIGRATIONS, applyMigrations, psql, psqlRows, resetSchema } from "../db/substrate";
 import { acceptanceFor, seededVolume, writeEvidence } from "../ui/layout/seed-rows";
 
@@ -183,6 +185,21 @@ describe("every new call is attributed, and every roll-up is the ledger's", () =
       `select segment, vendor, billed_cents is null, billed_calls from cost_site_day where site_id is null and vendor = 'anthropic';`
     );
     expect(free_).toEqual(["free", "anthropic", "t", "0"]);
+  });
+
+  it("a site's articles, scans and calls tied to no article add up to its days", () => {
+    const siteId = site("saas-fixture.com");
+    const weekly = scan({ domain: "saas-fixture.com", tier: "weekly", siteId });
+    const page = draft(siteId, weekly);
+    call({ scanId: weekly, cents: 2.4, billed: 2.1 });
+    call({ scanId: weekly, source: "topic-title", cents: 1.7 });
+    call({ scanId: weekly, cents: 0.6, billed: 0.6, activity: "draft" });
+    call({ scanId: weekly, source: "generate.write", cents: 21.3333, activity: "draft", draftId: page });
+    run(`update scans set status = 'done' where id = '${weekly}'; update drafts set state = 'in_review' where id = '${page}';`);
+    const of = <T>(table: string, where: string) => JSON.parse(psql(["-Atc", `select json_agg(t) from ${table} t where ${where};`])) as T[];
+    const read = customerOf({ calls: of<CallRow>("fetches", `site_id = '${siteId}'`), drafts: of<DraftRow>("drafts", `site_id = '${siteId}'`), scans: of<ScanRow>("scans", `site_id = '${siteId}'`) });
+    expect(read.total.totalCents).toBe(Number(value(`select sum(judged_cents) from cost_site_day where site_id = '${siteId}';`)));
+    expect(read).toMatchObject({ article: { cents: 21.3333, of: 1 }, weekly: { cents: 3.8, of: 1 }, unassigned: { totalCents: 0.6 } });
   });
 
   it("no session reaches a cost figure", () => {

@@ -92,7 +92,7 @@ export const VENDOR_LOW = Object.freeze({ runwayDays: 14, floorC: 1000 } as cons
  * US dollars for one euro.
  *
  * Every figure the product records is a US cent, the currency both vendors
- * bill in. `npm run costs` judges the test sites' day in euros with this rate.
+ * bill in. `npm run costs` judges the test sites' day in euros with this rate; no paid call is stopped by it.
  *
  * `rate` is the European Central Bank's euro foreign exchange reference
  * rate for `asOf`: https://www.ecb.europa.eu/stats/eurofxref/eurofxref-daily.xml.
@@ -100,10 +100,17 @@ export const VENDOR_LOW = Object.freeze({ runwayDays: 14, floorC: 1000 } as cons
  * than a few per cent, with the new date.
  */
 export const USD_PER_EUR = Object.freeze({
-  rate: 1.1206,
-  asOf: "2026-10-09",
+  rate: 1.0695,
+  asOf: "2026-12-24",
   source: "ECB euro foreign exchange reference rate",
 } as const);
+
+/** The sales tax inside a price, the German standard rate (§ 12 (1) UStG): https://www.gesetze-im-internet.de/ustg_1980/__12.html */
+export const PRICE_TAX = Object.freeze({ rate: 0.19, asOf: "2026-12-27" } as const);
+
+/** What Stripe keeps of one monthly charge: a standard EEA card's share and fixed fee, and Billing's share. Other cards
+ *  cost more. https://stripe.com/de/pricing */
+export const CARD_FEES = Object.freeze({ card: 0.015, fixedEurCents: 25, billing: 0.007, asOf: "2026-12-27" } as const);
 
 /** The test sites' day, `CAPS.TEST_DAY_C`, in euros: judged on what the vendors billed where it is known, with a
  *  warning at three quarters. Read by `npm run costs` and the owner's cost page. */

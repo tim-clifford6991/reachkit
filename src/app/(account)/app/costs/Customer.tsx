@@ -1,0 +1,232 @@
+// The cost page's customers: each one's last 30 days with its margin, then the chosen one's articles, scans and the
+// calls tied to neither, which together are its total. The one shown is `?site=`.
+import type React from "react";
+import Link from "next/link";
+import { CARD_FEES, PRICE_TAX, USD_PER_EUR } from "@/lib/config/constants";
+import type { ArticleEnd, Average, Customer, ScanEnd, ScanKind, Split } from "@/lib/costs/customer";
+import { MONTH_DAYS, type CustomerLine } from "@/lib/costs/site-day";
+import { copy, type CopyKey } from "@/lib/presentation/copy";
+import { cents, DATED, dayIn, eur, euros, Head, NUM, Scroll, SHORT_DAY, STACKED, STACKED_OFF, TABLE, WHOLE } from "./parts";
+
+export const CUSTOMER_ANCHOR = "customer";
+/** A figure with nothing to read it from. */
+const NONE = "—";
+const MUTED = "text-sm text-base-content/70";
+const FINE = "text-xs text-base-content/70";
+/** On a phone a customer's two figures share a line under its name. */
+const SIDE = `${NUM} max-sm:inline-block! max-sm:pr-4!`;
+/** The least difference a figure at two decimals can show. */
+const GAP_CENTS = 0.01;
+
+const ENDED = {
+  live: { key: "overview.costs.end.live", badge: "badge badge-soft badge-success" },
+  waiting: { key: "overview.costs.end.waiting", badge: "badge badge-soft" },
+  writing: { key: "overview.costs.end.writing", badge: "badge badge-soft" },
+  stopped: { key: "overview.costs.end.stopped", badge: "badge badge-soft badge-warning" },
+  down: { key: "overview.costs.end.down", badge: "badge badge-soft" },
+  test: { key: "overview.costs.end.test", badge: "badge badge-ghost" },
+  done: { key: "overview.costs.end.done", badge: "badge badge-soft badge-success" },
+  short: { key: "overview.costs.end.short", badge: "badge badge-soft badge-warning" },
+  failed: { key: "overview.costs.end.failed", badge: "badge badge-soft badge-error" },
+  running: { key: "overview.costs.end.running", badge: "badge badge-soft" },
+} as const satisfies Record<ArticleEnd | ScanEnd, { key: CopyKey; badge: string }>;
+
+const KIND = {
+  weekly: "overview.costs.activity.weekly",
+  onboarding: "overview.costs.activity.onboarding",
+  rescore: "overview.costs.activity.rescore",
+  free_scan: "overview.costs.activity.free_scan",
+} as const satisfies Record<ScanKind, CopyKey>;
+
+const share = (margin: number): string => WHOLE.format(margin * 100);
+
+export function Customers(p: { lines: readonly CustomerLine[]; shown: string | undefined }): React.JSX.Element {
+  const title = copy("overview.costs.customers.title");
+  return (
+    <>
+      {p.lines.length === 0 ? (
+        <p className={MUTED}>{copy("overview.costs.customers.empty")}</p>
+      ) : (
+        <Scroll label={title} long>
+          <table className={`${TABLE} ${STACKED}`}>
+            <Head cols={[copy("overview.costs.col.site"), copy("overview.costs.col.cost"), copy("overview.costs.col.margin")]} />
+            <tbody>
+              {p.lines.map((line) => (
+                <tr key={line.siteId} className={line.siteId === p.shown ? "bg-base-200" : undefined}>
+                  <td className="min-w-0">
+                    <span className="flex flex-col">
+                      <Link
+                        href={`?site=${line.siteId}#${CUSTOMER_ANCHOR}`}
+                        prefetch={false}
+                        aria-current={line.siteId === p.shown ? "true" : undefined}
+                        className="link link-primary flex min-h-11 items-center font-mono break-all sm:min-h-6"
+                      >
+                        {line.domain}
+                      </Link>
+                      {line.paying ? null : <span className={FINE}>{copy("overview.costs.customers.unpaid")}</span>}
+                      {line.days < MONTH_DAYS ? <span className={FINE}>{copy("overview.costs.customers.days", { days: WHOLE.format(line.days) })}</span> : null}
+                    </span>
+                  </td>
+                  <td className={SIDE}>{eur(line.costEurCents / 100)}</td>
+                  <td className={SIDE}>{copy("overview.costs.customers.margin", { margin: share(line.margin), price: euros(line.priceEurCents / 100) })}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </Scroll>
+      )}
+      <p className={FINE}>
+        {copy("overview.costs.customers.note", {
+          vat: euros(PRICE_TAX.rate * 100),
+          card: euros((CARD_FEES.card + CARD_FEES.billing) * 100),
+          fixed: euros(CARD_FEES.fixedEurCents / 100),
+          rate: String(USD_PER_EUR.rate),
+          day: dayIn(DATED, USD_PER_EUR.asOf),
+        })}
+      </p>
+    </>
+  );
+}
+
+function Tile(p: { name: string; figure: string; sub: string }): React.JSX.Element {
+  return (
+    <div className="flex min-w-0 flex-col gap-1">
+      <p className="eyebrow">{p.name}</p>
+      <p className="figure text-2xl leading-none">{p.figure}</p>
+      <p className={MUTED}>{p.sub}</p>
+    </div>
+  );
+}
+
+const meanOf = (mean: Average): string => (mean.cents === null ? NONE : cents(mean.cents));
+
+const counted = (key: "overview.costs.customer.article.of" | "overview.costs.customer.weekly.of", count: number): string =>
+  count === 1 ? copy(`${key}.one`) : copy(`${key}.other`, { count: WHOLE.format(count) });
+
+function Money(p: { split: Split }): React.JSX.Element {
+  return (
+    <>
+      <td className={`${NUM} ${STACKED_OFF}`}>{cents(p.split.aiCents)}</td>
+      <td className={`${NUM} ${STACKED_OFF}`}>{cents(p.split.searchCents)}</td>
+      <td className={NUM}>
+        {cents(p.split.totalCents)}
+        <span className={`${FINE} block sm:hidden`}>{copy("overview.costs.customers.sub", { ai: cents(p.split.aiCents), search: cents(p.split.searchCents) })}</span>
+      </td>
+    </>
+  );
+}
+
+const MONEY = ["overview.costs.col.ai", "overview.costs.col.search", "overview.costs.col.total"] as const satisfies readonly CopyKey[];
+
+const ARTICLE = "overview.costs.col.article", SCAN = "overview.costs.col.scan";
+
+interface Row {
+  id: string;
+  name: string;
+  sub: string;
+  whole: boolean;
+  end: keyof typeof ENDED;
+  split: Split;
+}
+
+/** One long list, closed until it is opened. */
+function Lines(p: { title: string; col: CopyKey; rows: readonly Row[]; testId: string }): React.JSX.Element {
+  return (
+    <details className="collapse collapse-arrow card-border min-w-0 bg-base-100" data-testid={p.testId}>
+      <summary className="collapse-title font-semibold">{p.title}</summary>
+      <div className="collapse-content min-w-0">
+        <Scroll label={p.title} long>
+          <table className={`${TABLE} ${STACKED}`}>
+            <Head cols={[p.col, "overview.costs.col.ended" as const, ...MONEY].map((key) => copy(key))} />
+            <tbody>
+              {p.rows.map((row) => (
+                <tr key={row.id}>
+                  <td className="min-w-0">
+                    <span className="flex flex-col">
+                      <span className="break-words">{row.name}</span>
+                      <span className={FINE}>{row.sub}</span>
+                      {row.whole ? null : <span className={FINE}>{copy("overview.costs.customer.part")}</span>}
+                    </span>
+                  </td>
+                  <td>
+                    <span className={ENDED[row.end].badge}>{copy(ENDED[row.end].key)}</span>
+                  </td>
+                  <Money split={row.split} />
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </Scroll>
+      </div>
+    </details>
+  );
+}
+
+const sumOf = (rows: readonly { split: Split }[]): Split =>
+  rows.reduce((sum, { split }) => ({ calls: sum.calls + split.calls, aiCents: sum.aiCents + split.aiCents, searchCents: sum.searchCents + split.searchCents, totalCents: sum.totalCents + split.totalCents }), { calls: 0, aiCents: 0, searchCents: 0, totalCents: 0 });
+
+export function CustomerDetail(p: { line: CustomerLine; customer: Customer | null }): React.JSX.Element {
+  const { line, customer } = p;
+  if (customer === null) {
+    return (
+      <div role="alert" className="alert alert-soft alert-warning">
+        {copy("overview.costs.customer.unreadable")}
+      </div>
+    );
+  }
+  const price = euros(line.priceEurCents / 100);
+  const count = (key: CopyKey, of: number) => copy(key, { count: WHOLE.format(of) });
+  const articles = count("overview.costs.customer.articles", customer.articles.length);
+  const scans = count("overview.costs.customer.scans", customer.scans.length);
+  const parts: readonly [string, Split][] = [
+    [articles, sumOf(customer.articles)],
+    [scans, sumOf(customer.scans)],
+    [count("overview.costs.customer.edits", customer.edits.count), customer.edits.split],
+    [count("overview.costs.customer.unassigned", customer.unassigned.calls), customer.unassigned],
+  ];
+  return (
+    <>
+      <div className="grid min-w-0 grid-cols-2 items-start gap-4 lg:grid-cols-4" data-testid="costs-customer-figures">
+        <Tile name={copy("overview.costs.customer.month")} figure={eur(line.costEurCents / 100)} sub={line.days < MONTH_DAYS ? copy("overview.costs.customers.days", { days: WHOLE.format(line.days) }) : cents(line.cell.judgedCents)} />
+        <Tile name={copy("overview.costs.customer.margin")} figure={`${share(line.margin)}%`} sub={copy(line.paying ? "overview.costs.customer.margin.of" : "overview.costs.customer.margin.today", { price })} />
+        <Tile name={copy("overview.costs.customer.article")} figure={meanOf(customer.article)} sub={counted("overview.costs.customer.article.of", customer.article.of)} />
+        <Tile name={copy("overview.costs.customer.weekly")} figure={meanOf(customer.weekly)} sub={counted("overview.costs.customer.weekly.of", customer.weekly.of)} />
+      </div>
+      {Math.abs(customer.total.totalCents - line.cell.judgedCents) < GAP_CENTS ? null : (
+        <div role="alert" className="alert alert-soft alert-warning" data-testid="costs-customer-gap">
+          {copy("overview.costs.customer.gap", { listed: cents(customer.total.totalCents), ledger: cents(line.cell.judgedCents) })}
+        </div>
+      )}
+      <Scroll label={copy("overview.costs.customer.parts")}>
+        <table className={`${TABLE} ${STACKED}`} data-testid="costs-customer-parts">
+          <Head cols={[copy("overview.costs.customer.parts"), ...MONEY.map((key) => copy(key))]} />
+          <tbody>
+            {parts.map(([name, split]) => (
+              <tr key={name}>
+                <td className="min-w-0">{name}</td>
+                <Money split={split} />
+              </tr>
+            ))}
+            <tr className="font-semibold">
+              <td>{copy("overview.costs.col.total")}</td>
+              <Money split={customer.total} />
+            </tr>
+          </tbody>
+        </table>
+      </Scroll>
+      <Lines
+        title={articles}
+        col={ARTICLE}
+        testId="costs-customer-articles"
+        rows={customer.articles.map((row) => ({ ...row, name: row.title ?? copy("overview.costs.customer.untitled"), sub: dayIn(SHORT_DAY, row.day) }))}
+      />
+      <Lines
+        title={scans}
+        col={SCAN}
+        testId="costs-customer-scans"
+        rows={customer.scans.map((row) => ({ ...row, name: copy("overview.costs.customer.week", { day: dayIn(SHORT_DAY, row.week) }), sub: copy(KIND[row.kind]) }))}
+      />
+      <p className={FINE}>{copy("overview.costs.customer.note")}</p>
+    </>
+  );
+}

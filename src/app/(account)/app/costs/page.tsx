@@ -1,8 +1,8 @@
 // SPEC §6 — the owner's cost page, at `/app/costs`.
 //
-// What each site cost, each UTC day and the week, estimated beside billed,
-// with what the vendors' own accounts say and the test sites' day judged
-// on billed spend. Every figure is a sum of the rows `readCostPage` reads
+// Each customer's last 30 days with its margin, one customer's articles and
+// scans, then the week by site and day: estimated beside billed, with what the
+// vendors' own accounts say and the test sites' day judged on billed spend. Every figure is a sum of the rows `readCostPage` reads
 // (`src/lib/costs/site-day.ts`), so each equals the rows it came from.
 //
 // Owner-only: any other account is answered `notFound()`, the screen a
@@ -15,17 +15,17 @@ import { ChevronDown } from "lucide-react";
 import { notFound } from "next/navigation";
 import { TEST_DAY_EUR } from "@/lib/config/constants";
 import { now } from "@/lib/config/now";
-import { readCostPage, usdCentsToEur, WEEKS_A_MONTH, type Activity, type Cell, type CostPage, type Who } from "@/lib/costs/site-day";
+import { readCustomer } from "@/lib/costs/customer";
+import { readCostPage, usdCentsToEur, type Activity, type Cell, type CostPage, type Who } from "@/lib/costs/site-day";
 import type { FixedVendor } from "@/lib/costs/vendor-days";
 import { copy, type CopyKey } from "@/lib/presentation/copy";
 import { CapDays } from "@/ui/charts";
 import { appAccount } from "../_session/account";
 import { isOwner } from "@/lib/account/owner";
+import { CUSTOMER_ANCHOR, CustomerDetail, Customers } from "./Customer";
+import { CARD_BODY, cents, dayIn, eur, euros, Head, LONG_DAY, MONTH, NUM, Scroll, SHORT_DAY, TABLE, TICK_DAY, WHOLE } from "./parts";
 
 export const metadata: Metadata = { title: copy("meta.app.costs.title") };
-
-/** A column head names its column. */
-const COL = "col";
 
 const SEGMENT_KEY = {
   free: "overview.costs.segment.free",
@@ -59,33 +59,8 @@ const VENDOR_KEY = {
 const CAP_KEY = { ok: "overview.costs.cap.ok", warn: "overview.costs.cap.warn", over: "overview.costs.cap.over" } as const;
 const CAP_BADGE = { ok: "badge badge-soft badge-success", warn: "badge badge-soft badge-warning", over: "badge badge-soft badge-error" } as const;
 
-const TWO_PLACES = new Intl.NumberFormat("en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-const WHOLE = new Intl.NumberFormat("en-GB", { maximumFractionDigits: 0 });
-const LONG_DAY = new Intl.DateTimeFormat("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
-const SHORT_DAY = new Intl.DateTimeFormat("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
-const TICK_DAY = new Intl.DateTimeFormat("en-GB", { weekday: "short", day: "numeric", timeZone: "UTC" });
-const MONTH = new Intl.DateTimeFormat("en-GB", { month: "long", timeZone: "UTC" });
-
-/** A UTC day (`YYYY-MM-DD`) or month (`YYYY-MM-01`) as the format writes it. */
-function dayIn(format: Intl.DateTimeFormat, day: string): string {
-  return format.format(new Date(`${day.slice(0, 10)}T00:00:00Z`));
-}
-
-/** A euro figure as the constants hold it: whole where it is whole. */
-function euros(value: number): string {
-  return Number.isInteger(value) ? String(value) : TWO_PLACES.format(value);
-}
-
 function days(key: "overview.costs.cap.over-days" | "overview.costs.cap.warn-days", count: number): string {
   return count === 1 ? copy(`${key}.one`) : copy(`${key}.other`, { count: WHOLE.format(count) });
-}
-
-function cents(value: number): string {
-  return copy("overview.costs.cents", { cents: TWO_PLACES.format(value) });
-}
-
-function eur(value: number): string {
-  return copy("overview.costs.eur", { eur: TWO_PLACES.format(value) });
 }
 
 function billed(cell: Cell): string {
@@ -100,29 +75,9 @@ function whoKey(who: Who): string {
   return who.kind === "site" ? who.siteId : who.segment;
 }
 
-/** Columns a phone drops: the site's line says them instead. */
-const OPT = "max-sm:hidden";
-
-function Head(p: { cols: readonly string[]; opt?: readonly string[] }): React.JSX.Element {
+function Section(p: { title: string; testId: string; id?: string; children: React.ReactNode }): React.JSX.Element {
   return (
-    <thead className="text-base-content/70">
-      <tr>
-        {p.cols.map((label) => (
-          <th key={label} scope={COL} className={p.opt?.includes(label) ? OPT : undefined}>
-            {label}
-          </th>
-        ))}
-      </tr>
-    </thead>
-  );
-}
-
-/** Card padding as the board draws it: 16px a side on a phone. */
-const CARD_BODY = "card-body min-w-0 p-5 max-sm:px-4";
-
-function Section(p: { title: string; testId: string; children: React.ReactNode }): React.JSX.Element {
-  return (
-    <section className="card card-border min-w-0 bg-base-100" data-testid={p.testId}>
+    <section id={p.id} className="card card-border min-w-0 scroll-mt-4 bg-base-100" data-testid={p.testId}>
       <div className={`${CARD_BODY} gap-3`}>
         <h2 className="card-title text-(length:--h3)">{p.title}</h2>
         {p.children}
@@ -143,30 +98,6 @@ function Closed(p: { title: string; sub: string; testId: string; children: React
     </details>
   );
 }
-
-const TABLE = "table table-sm";
-
-/** A table wider than its card scrolls inside its own box, never the page. It scrolls, so it is
- * reachable from a keyboard: a named region and a tab stop, named by its card's head. */
-function Scroll(p: { label: string; children: React.ReactNode }): React.JSX.Element {
-  return (
-    <div className="min-w-0 overflow-x-auto" tabIndex={0} role="region" aria-label={p.label}>
-      {p.children}
-    </div>
-  );
-}
-
-const NUM = "tabular-nums";
-
-/** A row the site table draws not applying, as the board marks it. */
-const NONE = "—";
-
-/** A stacked row's cell a phone drops: important, so the stack's `block` does not bring it back. */
-const STACKED_OFF = "max-sm:hidden!";
-
-/** Below 640px the site table is stacked rows, its heads dropped. */
-const STACKED =
-  "max-sm:block max-sm:[&_thead]:hidden max-sm:[&_tbody]:block max-sm:[&_tr]:block max-sm:[&_tr]:px-0 max-sm:[&_tr]:py-3 max-sm:[&_td]:block max-sm:[&_td]:px-0 max-sm:[&_td]:py-0.5";
 
 function Figures(p: { page: CostPage }): React.JSX.Element {
   const today = p.page.capDays[0];
@@ -261,12 +192,12 @@ function Cap(p: { page: CostPage }): React.JSX.Element {
   );
 }
 
-export default async function CostsPage(): Promise<React.JSX.Element> {
+export default async function CostsPage(p: { searchParams: Promise<{ site?: string | string[] }> }): Promise<React.JSX.Element> {
   const asking = await appAccount();
   if (!asking.ok || !(await isOwner(asking.account.userId))) notFound();
 
-  const page = await readCostPage(now()).catch(() => null);
-  if (page === null) {
+  const [{ site }, read] = await Promise.all([p.searchParams, readCostPage(now()).catch(() => null)]);
+  if (read === null) {
     return (
       <div className="flex min-w-0 flex-col gap-6" data-testid="costs">
         <h1>{copy("overview.costs.title")}</h1>
@@ -276,6 +207,10 @@ export default async function CostsPage(): Promise<React.JSX.Element> {
       </div>
     );
   }
+  const page = read.page;
+  // One customer's calls are read at a time, so the page costs the same however many there are.
+  const shown = page.customers.find((line) => line.siteId === site) ?? page.customers[0];
+  const customer = shown === undefined ? null : await readCustomer({ siteId: shown.siteId, fromScan: read.fromScan.get(shown.siteId), now: now() }).catch(() => null);
 
   return (
     <div className="flex min-w-0 flex-col gap-6" data-testid="costs">
@@ -289,53 +224,18 @@ export default async function CostsPage(): Promise<React.JSX.Element> {
 
       <Cap page={page} />
 
-      <Section title={copy("overview.costs.week.title")} testId="costs-week">
-        {page.week.length === 0 ? (
-          <p className="text-sm text-base-content/70">{copy("overview.costs.week.empty")}</p>
-        ) : (
-          <Scroll label={copy("overview.costs.week.title")}>
-            <table className={`${TABLE} ${STACKED}`}>
-              <Head
-                cols={[copy("overview.costs.col.site"), copy("overview.costs.col.estimated"), copy("overview.costs.col.billed"), copy("overview.costs.col.month")]}
-                opt={[copy("overview.costs.col.estimated"), copy("overview.costs.col.billed")]}
-              />
-              <tbody>
-                {page.week.map((line) => (
-                  <tr key={whoKey(line.who)}>
-                    <td className="min-w-0">
-                      <span className="flex flex-col">
-                        {whoName(line.who)}
-                        <span className="text-xs text-base-content/70 sm:hidden">
-                          {line.cell.billedCents === null
-                            ? copy("overview.costs.week.sub.unbilled", { estimated: cents(line.cell.estimatedCents) })
-                            : copy("overview.costs.week.sub", { estimated: cents(line.cell.estimatedCents), billed: cents(line.cell.billedCents) })}
-                        </span>
-                      </span>
-                    </td>
-                    <td className={`${NUM} ${STACKED_OFF}`}>{cents(line.cell.estimatedCents)}</td>
-                    <td className={`${NUM} ${STACKED_OFF}`}>{billed(line.cell)}</td>
-                    {line.monthEurCents === null || line.shareOfNet === null || line.priceEurCents === null ? (
-                      <td className={`text-base-content/70 ${STACKED_OFF}`}>{NONE}</td>
-                    ) : (
-                      <td className={NUM}>
-                        <span className="flex min-w-0 items-center gap-2.5 max-sm:mt-1.5">
-                          <span className="text-sm whitespace-nowrap text-base-content/70 sm:hidden">{copy("overview.costs.week.month", { price: euros(line.priceEurCents / 100) })}</span>
-                          <progress className="progress progress-primary w-30 shrink" value={Math.min(line.shareOfNet, 1)} max={1} aria-hidden="true" />
-                          <span className="whitespace-nowrap">{copy("overview.costs.share", { eur: TWO_PLACES.format(line.monthEurCents / 100), share: WHOLE.format(line.shareOfNet * 100) })}</span>
-                        </span>
-                      </td>
-                    )}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </Scroll>
-        )}
-        <p className="text-xs text-base-content/70">{copy("overview.costs.week.note", { weeks: TWO_PLACES.format(WEEKS_A_MONTH) })}</p>
+      <Section title={copy("overview.costs.customers.title")} testId="costs-customers">
+        <Customers lines={page.customers} shown={shown?.siteId} />
       </Section>
 
+      {shown === undefined ? null : (
+        <Section title={shown.domain} testId="costs-customer" id={CUSTOMER_ANCHOR}>
+          <CustomerDetail line={shown} customer={customer} />
+        </Section>
+      )}
+
       <Closed title={copy("overview.costs.days.title")} sub={copy("overview.costs.days.sub")} testId="costs-days">
-        <Scroll label={copy("overview.costs.days.title")}>
+        <Scroll label={copy("overview.costs.days.title")} long>
           <table className={TABLE}>
             <Head cols={[copy("overview.costs.col.day"), copy("overview.costs.col.site"), copy("overview.costs.col.estimated"), copy("overview.costs.col.billed")]} />
             <tbody>
