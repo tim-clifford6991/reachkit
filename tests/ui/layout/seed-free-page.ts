@@ -18,7 +18,7 @@ export function seedFreePageAccount(): void {
   const record = JSON.stringify({ page: state.standing.page }).replaceAll("'", "''");
   sql(`insert into users (id, email, plan_status, paid_through) values ('${userId}', 'layout-sweep-free-page@example.com', 'active', now() + interval '1 year');`);
   sql(
-    `with bought as (insert into scans (domain, tier, status, free_page_state, first_page) values ('${domain}', 'first_page', 'done', 'written', '${record}'::jsonb) returning id) ` +
+    `with bought as (insert into scans (domain, tier, status, free_page_state, free_page_title, free_page_markdown, first_page) values ('${domain}', 'first_page', 'done', 'written', 'Written', 'Written.', '${record}'::jsonb) returning id) ` +
       `insert into sites (id, user_id, domain, timezone, provisioned_from_scan_id) select '${siteId}', '${userId}', '${domain}', '${timeZone}', id from bought;`
   );
 }

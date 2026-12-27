@@ -56,7 +56,7 @@ export const CAPS = Object.freeze({
    *  pages and is never why a day has none: past it, each attempt of a date with no page opens with one page's room. */
   DRAFT_C: 250,
   /** One website's free first page (SPEC §2), summed over every retry on its scan row. Reserved: the read ~10¢, its judgement
-   *  ~2.5¢, ChatGPT 0.12¢, a write or its fix ~14¢ each and their check ~4¢; billed, about 20¢, and 11¢ more with a fix. */
+   *  ~2.5¢, ChatGPT 0.12¢, a write or its fix ~15¢ each and each check ~5¢; billed, about 20¢, 13¢ more with a fix and 4¢ more with a last look. */
   FIRST_PAGE_C: 45,
   DAILY_SITE_C: 150,
   /** The test sites' one shared day, summed across them, while the owner proves sources on them. */
@@ -219,8 +219,8 @@ export const INFERENCE_MAX_OUTPUT_TOKENS = Object.freeze({
   "first-page.names": 300,
   /** A page of at most 750 words, its passages and what is missing: ~1,900 billed for 530 words in English, more in German. */
   "first-page.write": 4608,
-  /** Each claim of that page, ~60 each, at most about forty: cut off, the page would have no check. */
-  "first-page.check": 3000,
+  /** Each claim of that page, ~70 each, at most about fifty: cut off, the page would have no check. */
+  "first-page.check": 3600,
   "question-phrasing": 800,
   /** `{ pairs: { search, sameAs }[] }` over at most the pass's candidates:
    *  ~25 a pair. Sized to a whole batch pairing: 2,397 tokens in is about 70 topics, ~1,750 out, cut off at 512.
