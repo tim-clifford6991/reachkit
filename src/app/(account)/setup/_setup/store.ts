@@ -9,14 +9,14 @@
 //   saveStep         one step's own answer and the resume point beside it
 //                    (SPEC §5)
 //   enqueueDeepPass  the site's first weekly pass, one keyed event on the queue
-//   resolvesInDns    §6.4's resolver, through the egress seam
+//   resolvesInDns    `websiteResolves`: either of the website's names resolves
 //
 // **The provider hands this store out.** Which account a request belongs to is
 // `currentSession()`'s, so `POST /api/setup` resolves the founder from the session and this store
 // reads and writes that founder's own rows. The two are one switch — `provider.ts` says why.
 import { dbAdmin, type TablesUpdate } from "@/lib/db";
 import { sendOnboardingMails } from "@/lib/mail/onboarding";
-import { resolvesInDns } from "@/lib/egress/dns";
+import { websiteResolves } from "@/lib/site-address";
 import { applySetupChoice } from "@/lib/publish/setup/apply";
 import { hostFor } from "@/lib/publish/destinations/hosted/label";
 import { writePlace, writeSiteMarket } from "@/lib/market/infer/stored";
@@ -237,7 +237,7 @@ export function progressOf(site: Pick<SiteSetupRow, "id" | "domain" | "created_a
 
 export function liveSetupStore(): SetupStore {
   return {
-    resolvesInDns: (host) => resolvesInDns(host),
+    resolvesInDns: (host) => websiteResolves(host),
 
     /** SPEC §5's "already-taken label", asked of the rows. The unique
      * index is what actually decides; this is the readable form of the

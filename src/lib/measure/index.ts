@@ -41,6 +41,7 @@ import { CACHE_WINDOWS_D, CHALLENGE_RENDER_MS, HOME_RETRY, PRICE_BOOK, SLOW_HOME
 import { sleep } from "@/lib/config/sleep";
 import { isFetchRefusal, refusalOf, type CostContext, type FetchRefusal, type FetchRefusalReason, type VendorFailure } from "@/lib/costs";
 import { answersAt } from "@/lib/market/rivals/domains";
+import { openSite } from "@/lib/site-address";
 import { safeFetch, type SafeFetchOpts } from "@/lib/egress/safe-fetch";
 import { readRobots } from "@/lib/egress/robots";
 import type { FetchOutcome, RobotsPolicy } from "@/lib/egress/types";
@@ -136,6 +137,8 @@ interface DocumentRead {
   html: string | null;
   /** Where the document answered after its redirects; absent where the site's own page was not read. */
   answeredAt?: string;
+  /** The website's other name, where that alone answered. */
+  openedAt?: string;
   at: Date;
   /** Why the fetcher refused the document, where it did; `null` where it
    *  was read, served from the cache, or never attempted. */
@@ -157,7 +160,8 @@ async function readDocument(
   ports: MeasurePorts,
   url: string,
   windowDays: number = CACHE_WINDOWS_D.own,
-  timeoutMs?: number
+  timeoutMs?: number,
+  home = false
 ): Promise<DocumentRead> {
   // The failed outcome is kept beside the ledgered refusal so its `readAt`
   // can date the `unmeasured` arm — the row stores the refusal, not a date.
@@ -171,8 +175,9 @@ async function readDocument(
       // A caller's own time bounds the whole read: the fetcher's robots
       // check before the page waits on the signal, not on `timeoutMs`.
       const opts = timeoutMs === undefined ? OWN_FETCH_OPTS : { ...OWN_FETCH_OPTS, timeoutMs, signal: AbortSignal.timeout(timeoutMs) };
-      const outcome = await ports.fetchDocument(url, opts);
-      if (outcome.ok) return toStoredDocument(outcome);
+      const ask = (at: string) => ports.fetchDocument(at, opts);
+      const { outcome, openedAt } = home ? await openSite(url, ask) : { outcome: await ask(url) };
+      if (outcome.ok) return toStoredDocument(outcome, openedAt);
       stash.failure = outcome;
       // A refusal is a row, never a `null` — `fetches.payload` is `not null`, and the insert's
       // throw would become the stage's reason in place of the refusal itself.
@@ -193,8 +198,9 @@ async function readDocument(
   // A bot-protection page or an error answer is not the site's: nothing on
   // it is a fact of the site, so it is read as a page that could not be read.
   const not = notTheSiteOf(stored);
-  if (not === null) return { url, answeredAt: stored.url, ...readOf(stored, at), at, refusal: null, protection: null, error: null };
-  const unread = { url, html: null, at, refusal: null };
+  const opened = stored.openedAt === undefined ? {} : { openedAt: stored.openedAt };
+  if (not === null) return { url, ...opened, answeredAt: stored.url, ...readOf(stored, at), at, refusal: null, protection: null, error: null };
+  const unread = { url, ...opened, html: null, at, refusal: null };
   return not.kind === "protection"
     ? { ...unread, facts: unmeasured("undeterminable", at, BOT_PROTECTION), protection: not.vendor, error: null }
     : { ...unread, facts: unmeasured("undeterminable", at), protection: null, error: { status: not.status, retryAfterMs: not.retryAfterMs, fresh: result.fresh } };
@@ -216,7 +222,7 @@ async function readHomeAgain(c: CostContext, ports: MeasurePorts, first: Documen
   if (waitMs <= HOME_RETRY.MAX_WAIT_MS) {
     if (waitMs > 0) await sleep(waitMs);
     // A window of none: the answer just stored is not served back.
-    again = await readDocument(c, ports, first.url, 0);
+    again = await readDocument(c, ports, first.url, 0, undefined, true);
     if (again.error === null && !(again.facts.kind === "unmeasured" && again.facts.reason === "not_attempted")) return again;
   }
   const last = again?.error ?? error;
@@ -256,6 +262,8 @@ async function renderedHome(
 export interface DomainMeasurement extends BlankHome {
   /** The other domain the home page answered at (`answersAt`), read off the one home fetch. */
   answersAt?: string;
+  /** The home address on the website's other name, where that alone answered (`openSite`). */
+  openedAt?: string;
   drivers: Drivers;
   /** The rendered text of the documents this call read. Handed over rather than re-fetched: BUILD
    * §6.7 step 1 derives the business profile "from the fetched home + pricing pages", and this
@@ -354,10 +362,12 @@ export async function measureDomain(
   //    `src/lib/scan/challenged.ts` finds the read a report was measured from. An error or
   //    rate-limit answer is asked once more. A free pass gives up on it sooner, so a slow site's
   //    rendered read and its listing still fit the stage.
-  const plain = await readHomeAgain(c, ports, await readDocument(c, ports, homeUrl, windowDays, HOME_READ_MS_BY_TIER[a.tier]));
+  const plain = await readHomeAgain(c, ports, await readDocument(c, ports, homeUrl, windowDays, HOME_READ_MS_BY_TIER[a.tier], true));
+  // What is read beside the home page is asked for where that opened; the ledger keeps one key for it.
+  const siteUrl = plain.openedAt ?? homeUrl;
   // 1'. A bot-protection page in its place: the vendor's browser is asked
   //     once. Its document is dated as the plain read is.
-  const drawn = plain.protection === null ? null : await renderedHome(c, ports, homeUrl, windowDays);
+  const drawn = plain.protection === null ? null : await renderedHome(c, ports, siteUrl, windowDays);
   // 1''. A home page that did not answer in time is the site unread as a
   //     protected one is, not a refused one: the vendor's browser is asked once, beside the reads
   //     below, and where it does not return the page either, the market is read from the site's
@@ -411,7 +421,7 @@ export async function measureDomain(
   // 2. The pricing page is named by the home document's own links, so its
   //    URL is decided here — synchronously, from bytes already in hand —
   //    before anything else is read.
-  const pricingUrl = home.html === null ? null : detectPricingUrl(home.html, homeUrl);
+  const pricingUrl = home.html === null ? null : detectPricingUrl(home.html, siteUrl);
 
   // The one priced call. `capHit()` first — the ceiling names itself in the log and the call is not
   // made (BUILD §6.5). The count itself, which §6.6's banding and §7's bars are expressed in
@@ -489,7 +499,7 @@ export async function measureDomain(
     (async (): Promise<Measured<RobotsPolicy>> => {
       let timer: ReturnType<typeof setTimeout> | undefined;
       try {
-        const read = ports.readRobots(new URL(homeUrl).origin);
+        const read = ports.readRobots(new URL(siteUrl).origin);
         const policy = !slow
           ? await read
           : await Promise.race([
@@ -572,6 +582,7 @@ export async function measureDomain(
     stated: readPlaceSignals(home.html),
     homeRefusal: null,
     ...(movedTo === undefined ? {} : { answersAt: movedTo }),
+    ...(plain.openedAt === undefined ? {} : { openedAt: plain.openedAt }),
     ...guarded,
     ...blankHomeOf(home.html),
   };

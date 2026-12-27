@@ -125,7 +125,7 @@ export type SetupProgressState =
  * elsewhere. `_setup/store.ts`'s `liveSetupStore()` supplies every member, and `_setup/provider.ts`
  * is what hands it to `POST /api/setup` — against the account `currentSession()` names:
  *
- *   resolvesInDns    → §6.4's `resolvesInDns` — passed in rather
+ *   resolvesInDns    → `websiteResolves` — passed in rather
  *                      than imported so this function stays decidable
  *                      without a network stub
  *   readProgress     → `sites.setup_completed_at`

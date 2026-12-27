@@ -2,7 +2,7 @@
 //
 // The one question a browser cannot answer for itself: does this address resolve in DNS? "Reaching"
 // is exactly that — a site that is new, thin, unbuilt, coming-soon or blocking our fetcher resolves
-// and is accepted — so this route runs `resolvesInDns` from the egress seam and nothing else. It
+// and is accepted — so this route asks `websiteResolves`, with or without `www.`, and nothing else. It
 // fetches nothing, measures nothing and spends nothing.
 //
 // It answers with the current report for the domain in the same breath, because a founder who
@@ -12,7 +12,7 @@
 // product has not measured. Nothing here claims a report was found.
 import { adapter } from "../../_adapter";
 import { currentSession } from "@/lib/account/identity";
-import { resolvesInDns } from "@/lib/egress";
+import { websiteResolves } from "@/lib/site-address";
 import { registrableDomain } from "@/lib/market/rivals/domains";
 import { readLocaleFor, readPlaceFor, readReportFor } from "@/app/(account)/setup/_setup/provider";
 import type { ReportFacts } from "@/lib/market/setup/state";
@@ -58,7 +58,7 @@ export const POST = adapter(
 
     const answer: ResolveDomainResponse = {
       domain,
-      resolves: await resolvesInDns(domain),
+      resolves: await websiteResolves(domain),
       // Nothing is presented as measured for a domain nobody has measured — which is what this seam
       // answering `null` means, not a value withheld.
       report: await readReportFor(domain),

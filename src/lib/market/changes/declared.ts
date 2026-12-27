@@ -24,7 +24,7 @@
 // the one read it needs comes from `@/lib/scan/report` by file.
 import { dbAdmin } from "@/lib/db";
 import { siteScan } from "@/lib/scan/report";
-import { resolvesInDns } from "@/lib/egress";
+import { websiteResolves } from "@/lib/site-address";
 import type { RivalSet } from "../setup/rivals";
 import { registrableDomain } from "../rivals/domains";
 import { DEFAULT_LOCALE, localeKey, type Locale } from "@/lib/locale/locales";
@@ -196,7 +196,7 @@ export async function saveDomain(a: { siteId: string; domain: string }): Promise
   if (domain === null) return { ok: false, because: "unreachable" };
   const site = await siteMarketOf(a.siteId);
   if (domain === registrableDomain(site.domain)) return { ok: true, changed: false };
-  if (!(await resolvesInDns(domain))) return { ok: false, because: "unreachable" };
+  if (!(await websiteResolves(domain))) return { ok: false, because: "unreachable" };
   const { area } = site.stored;
   await writeSiteMarket(a.siteId, { stored: unconcluded(site, area?.by === "founder" ? area : undefined), domain });
   return { ok: true, changed: true };

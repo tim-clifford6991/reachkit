@@ -7,12 +7,14 @@
 import "../../generate/env.ts";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import dns from "node:dns";
+import { describe, expect, it, vi } from "vitest";
 import { saysNothing } from "@/lib/measure/blank-page";
 import { challengeOf, isProtectionName, notTheSiteOf } from "@/lib/measure/challenge";
 import type { CostContext } from "@/lib/costs";
 import { measureDomain, withMeasuredPages, type MeasurePorts } from "@/lib/measure";
 import { measuredPagesOf, storedFactsOf } from "@/lib/measure/pages";
+import { websiteResolves } from "@/lib/site-address";
 
 const page = (name: string): string => readFileSync(join(__dirname, "fixtures/challenge", name), "utf8");
 
@@ -148,6 +150,76 @@ describe("a café's pages", () => {
     const stored = { url: "https://cafe.example/menu", status: 404, html: "<h1>Oops</h1>", bytes: 13, readAt: AT.toISOString() };
     expect(storedFactsOf(stored, AT)).toEqual({ kind: "unmeasured", reason: "undeterminable", at: AT });
     expect(measuredPagesOf({ tier: "deep", domain: "cafe.example", pricingUrl: null, pages: ["https://www.cafe.example/"] })).toEqual([]);
+  });
+});
+
+// Invented servers, each answering as `safeFetch` reports it: the name without `www.`, the name with it, and what is asked of either.
+describe("a website that opens on one of its two names", () => {
+  const AT = new Date("2026-12-24T08:00:00.000Z");
+  const BARE = "https://example.com/", WWW = "https://www.example.com/";
+  type Answer = "dns" | "refused" | "timeout" | "robots_disallowed" | number | { movedTo: string };
+  const scan = async (servers: Readonly<Record<string, Answer>>) => {
+    const asked: string[] = [], robots: string[] = [], rows: { cacheKey: string; payload: unknown }[] = [];
+    const cost = {
+      recordFetch: async (call: { cacheKey: string; run: () => Promise<unknown> }) => {
+        const payload = await call.run();
+        rows.push({ cacheKey: call.cacheKey, payload });
+        return { payload, fresh: true, costCents: 0 };
+      },
+      capHit: () => true,
+    } as unknown as CostContext;
+    const ports = {
+      fetchDocument: async (url: string) => {
+        asked.push(url);
+        const answer = servers[url] ?? 200;
+        if (typeof answer === "string") return { ok: false, reason: answer, url, readAt: AT };
+        const html = '<h1>Fresh bread</h1><p>We bake 12 loaves each morning, open since 2019.</p><a href="/prices">Prices</a>';
+        const at = typeof answer === "number" ? { status: answer, url } : { status: 200, url: answer.movedTo };
+        return { ok: true, ...at, html, bytes: html.length, readAt: AT, headers: { "retry-after": "60" } };
+      },
+      readRobots: async (origin: string) => (robots.push(origin), { ok: false, reason: "timeout" }),
+    } as unknown as MeasurePorts;
+    const read = await measureDomain(cost, { domain: "example.com", at: AT, tier: "deep" }, ports);
+    return { read, asked, robots, rows };
+  };
+
+  it.each(["dns", "refused"] as const)("is read on www where the bare name answers %s, stored as the same website", async (answer) => {
+    const { read, asked, robots, rows } = await scan({ [BARE]: answer });
+    expect(read).toMatchObject({ homeRefusal: null, openedAt: WWW, pricing: { url: `${WWW}prices` } });
+    expect([asked, robots]).toEqual([[BARE, WWW, `${WWW}prices`], ["https://www.example.com"]]);
+    // One website, one key: the row every other reader looks for.
+    expect(rows[0]).toMatchObject({ cacheKey: BARE, payload: { url: WWW, openedAt: WWW } });
+    expect(read.answersAt).toBeUndefined();
+  });
+
+  it("asks once, and reads as before, where the first name opens or moves the reader on", async () => {
+    for (const servers of [{}, { [BARE]: { movedTo: WWW } }]) {
+      const { read, asked, robots } = await scan(servers);
+      expect([asked, robots, read.openedAt]).toEqual([[BARE, `${BARE}prices`], ["https://example.com"], undefined]);
+    }
+  });
+
+  it("takes a refusal, an error, a slow answer and its robots.txt as the website's answer", async () => {
+    for (const answer of [403, 429, 404, 503, "timeout", "robots_disallowed"] as const) expect((await scan({ [BARE]: answer })).asked).not.toContain(WWW);
+  });
+
+  it("keeps the first name's failure where neither opens", async () => {
+    for (const other of ["dns", "refused", "timeout"] as const) {
+      expect((await scan({ [BARE]: "refused", [WWW]: other })).read.homeRefusal).toBe("refused");
+    }
+  });
+
+  it("exists for setup and a typed competitor at either name, and a deeper host has one name", async () => {
+    const lookup = vi.spyOn(dns.promises, "lookup") as unknown as { mockImplementation: (answer: (host: string) => Promise<unknown>) => void; mock: { calls: unknown[][] } };
+    const names = async (domain: string, known: string | null) => {
+      lookup.mock.calls.length = 0;
+      lookup.mockImplementation(async (host) => (host === known ? { address: "93.184.216.34", family: 4 } : Promise.reject(new Error("ENOTFOUND"))));
+      return [await websiteResolves(domain), lookup.mock.calls.map((call) => call[0])];
+    };
+    expect(await names("example.com", "example.com")).toEqual([true, ["example.com"]]);
+    expect(await names("example.com", "www.example.com")).toEqual([true, ["example.com", "www.example.com"]]);
+    expect(await names("example.com", null)).toEqual([false, ["example.com", "www.example.com"]]);
+    expect(await names("shop.example.com", null)).toEqual([false, ["shop.example.com"]]);
   });
 });
 

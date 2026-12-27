@@ -164,6 +164,25 @@ describe("crawlSite", () => {
     expect(out.stoppedBy).toBe("complete");
   });
 
+  it("reads a website that opens on www alone from there, its sitemap and links included", async () => {
+    const WWW = "https://www.example.com/";
+    const refused: FetchOutcome = { ok: false, reason: "refused", url: HOME, readAt: READ_AT };
+    const documents = {
+      [HOME]: refused,
+      [WWW]: ok(WWW, page("Home", `<a href="/about">About</a>`)),
+      [`${WWW}sitemap.xml`]: ok(`${WWW}sitemap.xml`, `<urlset><url><loc>${WWW}pricing</loc></url></urlset>`),
+      [`${WWW}about`]: ok(`${WWW}about`, page("About")),
+      [`${WWW}pricing`]: ok(`${WWW}pricing`, page("Pricing")),
+    };
+    // Its home document read here, and handed over by a pass that found the name.
+    for (const handed of [{ homeHtml: null }, { homeHtml: page("Home", `<a href="/about">About</a>`), openedAt: WWW }]) {
+      const ports = fakePorts(documents);
+      const out = await crawlSite(fakeCost(), { domain: DOMAIN, homeUrl: HOME, sitemaps: [], ...handed }, ports);
+      expect(out.pages.map((p) => p.url)).toEqual([WWW, `${WWW}about`, `${WWW}pricing`]);
+      expect(ports.fetched.filter((url) => !url.startsWith(WWW))).toEqual("openedAt" in handed ? [] : [HOME]);
+    }
+  });
+
   it("follows a sitemap index one level down", async () => {
     const index = `<sitemapindex><sitemap><loc>https://example.com/sitemap-posts.xml</loc></sitemap></sitemapindex>`;
     const child = `<urlset><url><loc>https://example.com/blog/one</loc></url></urlset>`;
