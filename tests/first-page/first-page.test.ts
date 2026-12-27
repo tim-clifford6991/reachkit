@@ -233,12 +233,22 @@ describe("the free first page", () => {
     expect(sent.sentences.map(({ sentence, under }) => [sentence, under])).toEqual([["Aus Ottersbach", question], [answer, question], [heading, question], [line, heading]]);
     // Every sentence holds alone, and the answer to this question does not.
     world.whole = { basis: "wider", misled: "what_they_get" };
-    expect(await fitCheck(c, page)).toEqual({ state: "failed", sentences: [answer] });
+    expect(await fitCheck(c, page)).toEqual({ state: "failed", sentences: [answer], unanswered: true });
   });
 
   it("gives no page where the answer to its question is refused, whatever its sentences say", async () => {
     Object.assign(world, { whole: { basis: "wider", misled: "safety" } });
     expect(await run()).toMatchObject({ kind: "failed", reason: "stopped_by_check" });
+    const wanting = async (answer: string, unknown: string[] = []) => {
+      Object.assign(world, { whole: {}, answer, unknown, cents: 0 });
+      world.ledger.clear();
+      saved = null;
+      return run();
+    };
+    // Any sentence of it counts, however the answer is set out, and so does an answer that is not there.
+    expect(await wanting("Ja, das backen wir.\n\n- Zwei Etagen kosten ab 180 Euro.\n- Auch vegan.", ["Auch vegan."])).toMatchObject({ kind: "failed", reason: "stopped_by_check" });
+    expect(await wanting(" ")).toMatchObject({ kind: "failed", reason: "stopped_by_check" });
+    expect(world.calls.filter((call) => call === "first-page_check").length).toBe(4);
   });
 
   it("stops at the page's own 45 cents and at the day's free budget, and says which", async () => {
