@@ -79,14 +79,17 @@ async function seedOwnSite(): Promise<void> {
 /** Every table's rows, as one hash a table. */
 const everything = (): Record<string, string> => Object.fromEntries(psqlRows("select tablename from pg_tables where schemaname = 'public' order by 1;").map(([table]) => [table, one(`select count(*) || ' ' || coalesce(md5(string_agg(t::text, '|' order by t::text)), '') from ${table} t;`)]));
 
-/** Runs what the job platform holds, as it would: each queued event by its own job. */
-async function runJobs(): Promise<void> {
+/** Runs what the job platform holds, as it would: each queued event by its own job, with `after` each of its steps. */
+async function runJobs(after?: (step: string) => Promise<void>): Promise<void> {
   const { jobs } = await import("@/jobs");
   for (let event = queued.shift(); event !== undefined; event = queued.shift()) {
     const { job, data, subject, at } = event;
     expect(at, `${job} waits at the platform`).toBeNull(); // a delete could not take it back
     const definition = jobs.find(({ id }) => id === job)!;
-    await (subject ? definition.perSubject! : definition.run)({ data, now: new Date(), step: async (_name, body) => JSON.parse(JSON.stringify((await body()) ?? null)) });
+    await (subject ? definition.perSubject! : definition.run)({ data, now: new Date(), step: async (name, body) => {
+      const said = JSON.parse(JSON.stringify((await body()) ?? null));
+      return (await after?.(name), said);
+    } });
   }
 }
 
@@ -128,6 +131,20 @@ it("walks from the free scan to the win-back mail and leaves nothing, with nothi
     expect(await walk()).toMatchObject({ waiting, next: null, runsUntil: expect.any(Date) });
     expect(await deleteTestCustomer(new Date())).toBe(false);
     expect((await readWalk(new Date(Date.now() + 4 * 3_600_000)))!.runsUntil).toBeNull();
+  };
+  /** Runs the queued scan and answers the steps after which Delete is open: for the account as it stands, its plan ended, and deleted in Settings. */
+  const openDuring = async (midway?: (step: string) => Promise<void>): Promise<string[]> => {
+    const open: string[] = [], stamp = (columns: string) => run(`update users set (cancelled_at, deleted_at) = (${columns}) where email = '${address}';`);
+    await runJobs(async (step) => {
+      for (const [state, columns] of [["", "null, null"], [" ended", "now(), null"], [" deleted", "null, now()"]] as const) {
+        stamp(columns);
+        if ((await walk()).runsUntil === null) open.push(step + state);
+        else expect(await deleteTestCustomer(new Date())).toBe(false);
+      }
+      stamp("null, null");
+      await midway?.(step);
+    });
+    return open;
   };
   await held("scan");
   await runScan({ ...made, tier: "free" } as never);
@@ -178,9 +195,15 @@ it("walks from the free scan to the win-back mail and leaves nothing, with nothi
   expect(await (await import("@/lib/account/identity")).beginEmailChange(userId, "stranger@bakery.example")).toMatchObject({ ok: false });
   await setup({ step: "site", domain: made.domain });
   await setup({ step: "check", ...market, lists: {} });
-  await setup({ domain: made.domain, ...market, destination: { kind: "hosted", label: "content" } });
-  await held("first_scan");
-  await runJobs();
+  // The first scan starts here, and setup is finished while it runs.
+  const open = await openDuring(async (step) => {
+    if (step !== "first-week-research") return;
+    expect(await walk()).toMatchObject({ next: { step: "setup_reminder" }, runsUntil: expect.any(Date) });
+    await setup({ domain: made.domain, ...market, destination: { kind: "hosted", label: "content" } });
+    await held("first_scan");
+  });
+  // Before the scan has a row and once it has released the customer, never between.
+  expect(open.slice(0, open.indexOf("release"))).toEqual(["site-before", "site-before ended", "site-before deleted"]);
 
   // An unlisted page is asked about twice, a day apart, as a customer's blocked page is.
   for (const step of ["publish", "live_check", "live_check"]) await go(step);
@@ -190,14 +213,12 @@ it("walks from the free scan to the win-back mail and leaves nothing, with nothi
   const begins = nextDueAfter({ at: new Date(), zone: timezone }), early = new Date(+begins - 60_000);
   expect(await readWalk(early)).toMatchObject({ waiting: "week", next: null, weekBegins: begins, runsUntil: null });
   expect(await nextStep("monday", early, sendSubjectEvents)).toBe(false);
-  const opened = () => Date.parse(one(`select created_at from sites where id = '${siteId}';`));
-  const wasOpened = opened(), press = () => nextStep("monday", new Date(), sendSubjectEvents);
-  expect((await Promise.all([press(), press()])).sort()).toEqual([false, true]);
-  expect(await press()).toBe(false);
-  expect(Math.round((wasOpened - opened()) / 1000)).toBe(WEEK_MS / 1000);
-  expect(queued).toHaveLength(1);
+  const opened = () => Date.parse(one(`select created_at from sites where id = '${siteId}';`)), wasOpened = opened(), press = () => nextStep("monday", new Date(), sendSubjectEvents);
+  expect([...(await Promise.all([press(), press()])).sort(), await press()]).toEqual([false, true, false]);
+  expect([Math.round((wasOpened - opened()) / 1000), queued.length]).toEqual([WEEK_MS / 1000, 1]);
   await held("weekly_scan");
-  await runJobs();
+  // Its last write is the mail it owes.
+  expect((await openDuring()).filter((step) => !/^(mail-owed|hot)-/.test(step))).toEqual([]);
 
   // The owner's weekly figures leave it out.
   const [{ readPromiseWeek }, { readVisitsWeek }, { readCostWeek }, { mondayOf }] = await Promise.all([import("@/lib/scan/weekly/promise-week"), import("@/lib/scan/weekly/visits-week"), import("@/lib/scan/weekly/cost-week"), import("@/lib/scan/weekly/week")]);
@@ -222,6 +243,9 @@ it("walks from the free scan to the win-back mail and leaves nothing, with nothi
   expect(await readWalk(new Date())).toBeNull();
   // Its account is gone, and so is its page.
   expect((await served(liveUrl)).status).toBe(404);
+  // A first scan still queued at the delete finds no account and writes nothing.
+  queued.push({ job: "weekly/refresh", data: { siteId, domain: made.domain, first: true }, at: null, subject: true });
+  await runJobs();
   expect([queued, bought]).toEqual([[], []]);
   // The hashed counts of the lead form's limits name nobody and are swept within two days.
   expect(everything()).toEqual({ ...before, rate_limits: expect.any(String) });

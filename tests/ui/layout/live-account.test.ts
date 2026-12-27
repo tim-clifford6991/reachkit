@@ -44,9 +44,7 @@ const routes = enumerateRoutes(APP_ROOT, {
 const byTestId = (id: string): string => `[data-testid="${id}"]`;
 
 /** The owner's walk with a test customer: its free scan is what the page finds it by. */
-const WALK = "rk-0123456789abcdef.test";
-const walkScan = (status: string, at: string): void =>
-  sql(`insert into scans (domain, tier, status, created_at) values ('${WALK}', 'free', '${status}', '${at}');`);
+const WALK = "rk-0123456789abcdef.test", WALK_PAGE = { path: "/app/test-customer", cookie: getAccountCookie };
 
 /** The `/app` states the signed-in account never shows, each with what it must draw, so a sweep of the wrong screen fails. */
 const STATES: readonly {
@@ -93,24 +91,19 @@ const STATES: readonly {
   },
   {
     name: "test customer waiting for its scan",
-    path: "/app/test-customer",
-    cookie: getAccountCookie,
-    before: () => walkScan("running", SWEEP_NOW),
+    ...WALK_PAGE,
+    before: () => sql(`insert into scans (domain, tier, status, created_at) values ('${WALK}', 'free', 'running', '${SWEEP_NOW}');`),
     draws: { [`${byTestId("test-customer")} [role=status]`]: 1, [`${byTestId("test-customer")} button`]: 0 },
   },
   {
     name: "test customer at its next step",
-    path: "/app/test-customer",
-    cookie: getAccountCookie,
-    before: () =>
-      sql(`update scans set status = 'done' where domain = '${WALK}';
-        insert into ops_events (kind, code, read, at) values ('test_customer_unstored', 'free_page', '${WALK}', '${SWEEP_NOW}');`),
+    ...WALK_PAGE,
+    before: () => sql(`update scans set status = 'done' where domain = '${WALK}'; insert into ops_events (kind, code, read, at) values ('test_customer_unstored', 'free_page', '${WALK}', '${SWEEP_NOW}');`),
     draws: { [`${byTestId("test-customer")} button[type=submit]:visible`]: 1, [`${byTestId("test-customer")} dialog[open]`]: 0 },
   },
   {
     name: "test customer about to be deleted",
-    path: "/app/test-customer",
-    cookie: getAccountCookie,
+    ...WALK_PAGE,
     open: (page) => page.locator(`${byTestId("test-customer")} button[aria-haspopup=dialog]`).click(),
     draws: { [`${byTestId("test-customer")} dialog[open]`]: 1 },
   },

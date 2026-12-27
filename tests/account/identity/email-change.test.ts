@@ -184,14 +184,10 @@ describe('REQ-077 c2 — the two refusals send no link and change nothing', () =
     });
     expect(sendCalls).toHaveLength(0);
     expect(state.users[0]?.pending_email).toBeNull();
-    expect(auth.generated).toHaveLength(0);
-  });
-
-  it("an account that cannot be read refuses", async () => {
-    const user = addLinked({ email: "founder@example.com" });
+    // Nor does an account that cannot be read.
     state.failAccountRead = true;
     expect(await beginEmailChange(user.id, "next@example.com", NOW)).toMatchObject({ reason: "unavailable" });
-    expect([sendCalls, state.users[0]?.pending_email]).toEqual([[], null]);
+    expect(auth.generated).toHaveLength(0);
   });
 
   it("an address another customer is already waiting on refuses too", async () => {

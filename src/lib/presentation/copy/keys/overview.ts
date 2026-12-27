@@ -465,5 +465,5 @@ export const OVERVIEW_COPY = Object.freeze({
   "overview.walk.delete.title": "Delete the Test Customer?",
   "overview.walk.delete.sub": "Its account, pages and every row go for good.",
   "overview.walk.delete.keep": "Keep It",
-  "overview.walk.delete.held": "You can delete the test customer when this scan ends, or from {when}.",
+  "overview.walk.delete.held": "You can delete the test customer when its scan ends, or from {when}.",
 }) satisfies CopyPartition;
