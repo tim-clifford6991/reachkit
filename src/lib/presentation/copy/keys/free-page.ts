@@ -72,6 +72,7 @@ export const FREE_PAGE_COPY = Object.freeze({
   "flow.page.wrong": "Something wrong? You can change any words before the page goes live.",
   "flow.page.copied": "Copied. Paste it into a new page on your website.",
   "flow.page.sources": "Where the Facts Came From",
+  "flow.page.sources.told": "You told us",
   "flow.page.next": "Two More Questions Your Customers Ask",
   "flow.page.next.one": "One More Question Your Customers Ask",
   "flow.page.next.line": "Once you start, we plan up to {weekPages} new pages a week from questions like these.",
