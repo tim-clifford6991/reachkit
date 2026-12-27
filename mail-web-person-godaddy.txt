@@ -1,0 +1,31 @@
+Subject: Add one DNS record for harborplumbing.com
+
+ReachKit
+
+Add One DNS Record for harborplumbing.com
+
+dana@harborplumbing.com uses ReachKit to publish pages at content.harborplumbing.com, and asked us to send you this.
+
+It adds one record. The website and email stay as they are.
+
+Add This at GoDaddy
+
+Type: CNAME
+Name: content
+Value: 3f2b8c1d9e4a4f6cb1a7d5e8f9012345.edge.reachkit.app
+
+The full name of this record is content.harborplumbing.com.
+
+Sign in to GoDaddy, open harborplumbing.com from your domains and choose DNS.
+
+Press Add New Record and choose CNAME as the type.
+
+Fill in the fields as shown. In Name, enter only content, and GoDaddy adds harborplumbing.com.
+
+Press Save.
+
+Once it’s saved, you’re done. We tell them when it works.
+
+————————————————————————
+Someone at harborplumbing.com typed your address to send you this. We use it for nothing else.
+ReachKit · Tim Clifford · Schwedter Straße 235, 10435 Berlin, Germany

@@ -1,0 +1,34 @@
+Subject: Your page waits for your website
+
+ReachKit
+
+Needs you
+
+Your Page Waits for Your Website
+
+Not live yet
+Where to Buy Rye Bread: https://app.example/setup/connect
+Written by ReachKit
+A short page.
+
+This page can't go live at content.cafe-linde.de until your website is connected.
+
+Add This at Cloudflare
+
+Type: CNAME
+Name: content
+Target: 3f2b8c1d9e4a4f6cb1a7d5e8f9012345.edge.reachkit.app
+Proxy status: DNS only
+TTL: Auto
+
+Set Proxy status to DNS only (the grey cloud). With the proxy on, the connection often fails.
+
+Read or Edit This Page: https://app.example/setup/connect
+
+Stop This Page: https://app.example/setup/connect
+
+Stop This Page works without signing in. It won’t go live, and we won’t write this topic again.
+
+————————————————————————
+Sent for each new page until your first Monday mail, unless you keep it on. Turn it off in Settings › Pages.
+ReachKit · Tim Clifford · Schwedter Straße 235, 10435 Berlin, Germany

@@ -1,0 +1,21 @@
+Subject: Your first page needs one line
+
+ReachKit
+
+One Line Puts Your Page Live
+
+Add This Where You Manage bakery.co.uk
+
+Type: CNAME
+Name (or Host): content
+Target (or Value, Points to): 3f2b8c1d9e4a4f6cb1a7d5e8f9012345.edge.reachkit.app
+
+This adds one new address, content.bakery.co.uk. Your website and your email stay as they are.
+
+Connect Your Website: https://app.example/setup/connect
+
+Stuck on a step? Reply to this mail, and it reaches me.
+
+————————————————————————
+Up to 3 reminders, until your first page is live.
+ReachKit · Tim Clifford · Schwedter Straße 235, 10435 Berlin, Germany
