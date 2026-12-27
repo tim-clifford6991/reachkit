@@ -23,6 +23,7 @@ const REASON = "flow.mail.reason" satisfies CopyKey;
 const OPEN = "flow.mail.open" satisfies CopyKey;
 const NOT_LIVE = "first-page.not-live" satisfies CopyKey;
 
+const key = (named: CopyKey): CopyKey => named;
 const say = (text: CopyKey, vars?: CopyVars): MailBlock => ({ block: "paragraph", text, ...(vars === undefined ? {} : { vars }) });
 const head = (text: CopyKey, vars?: CopyVars): MailBlock => ({ block: "heading", level: 1, text, ...(vars === undefined ? {} : { vars }) });
 const frame = (lead: FlowLead, page: FirstPage): MailBlock => ({ block: "pageBody", pageTitle: page.title, written: true, markdown: firstLinesText(page.bodyMarkdown), badge: NOT_LIVE, pageHref: ownHref(lead.id) });
@@ -36,7 +37,7 @@ const framed = (lead: FlowLead, mail: Pick<LeadMail, "subject" | "subjectVars" |
 export function buildFlowPage(lead: FlowLead, page: FirstPage, at: Date): LeadMail {
   const vars = { domain: lead.domain, question: page.question };
   return framed(lead, {
-    subject: "flow.mail.page.subject",
+    subject: key("flow.mail.page.subject"),
     subjectVars: { title: page.title },
     preheader: "flow.mail.page.preheader",
     preheaderVars: vars,
@@ -55,7 +56,7 @@ export function buildFlowPage(lead: FlowLead, page: FirstPage, at: Date): LeadMa
 /** The website could not be read: the one question that lets the page be written. */
 export function buildFlowAsk(lead: FlowLead): LeadMail {
   return framed(lead, {
-    subject: "flow.mail.ask.subject",
+    subject: key("flow.mail.ask.subject"),
     preheader: "flow.ask.line",
     blocks: [head("flow.ask.title"), say("flow.ask.line"), { block: "action", label: "flow.mail.ask.button", href: ownHref(lead.id) }],
   });
@@ -72,7 +73,7 @@ export const FAILED: Readonly<Record<Refusal, { title: CopyKey; line: CopyKey }>
 export function buildFlowFailed(lead: FlowLead, reason: Refusal): LeadMail {
   const { title, line } = FAILED[reason];
   return framed(lead, {
-    subject: "flow.mail.failed.subject",
+    subject: key("flow.mail.failed.subject"),
     subjectVars: { domain: lead.domain },
     preheader: line,
     blocks: [head(title), say(line), { block: "action", label: "flow.another-site", href: new URL("/first-page", env.NEXT_PUBLIC_APP_URL).toString() }],
@@ -88,7 +89,7 @@ export function buildFlowNote(a: { lead: FlowLead; touch: 1 | 2 | 3; at: Date; p
   switch (touch) {
     case 1:
       return framed(lead, {
-        subject: "flow.mail.note1.subject",
+        subject: key("flow.mail.note1.subject"),
         preheader: "flow.mail.note1.preheader",
         preheaderVars: vars,
         blocks: [
@@ -104,7 +105,7 @@ export function buildFlowNote(a: { lead: FlowLead; touch: 1 | 2 | 3; at: Date; p
     case 2:
       if (page.nextQuestions.length === 0) return null;
       return framed(lead, {
-        subject: "flow.mail.note2.subject",
+        subject: key("flow.mail.note2.subject"),
         preheader: "flow.mail.note2.preheader",
         preheaderVars: vars,
         blocks: [
@@ -116,9 +117,9 @@ export function buildFlowNote(a: { lead: FlowLead; touch: 1 | 2 | 3; at: Date; p
       });
     case 3:
       return framed(lead, {
-        subject: "flow.mail.note3.subject",
+        subject: key("flow.mail.note3.subject"),
         preheader: "flow.mail.note3.preheader",
-        blocks: [head("flow.mail.note3.heading"), say("flow.mail.note3.line", vars), frame(lead, page), say("flow.offer.after"), say("flow.offer.help"), ...sell, { block: "founder", text: "flow.mail.founder" }],
+        blocks: [head("flow.mail.note3.heading"), say("flow.mail.note3.line", vars), frame(lead, page), say("flow.offer.after"), say("flow.offer.help"), ...sell, { block: "founder", text: key("flow.mail.founder") }],
       });
   }
 }

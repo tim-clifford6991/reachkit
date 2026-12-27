@@ -56,6 +56,7 @@ export const FREE_PAGE_COPY = Object.freeze({
   "flow.wait.ready": "Your page is ready.",
   "flow.another-email": "Use Another Email",
   "flow.another-site": "Use Another Website",
+  "flow.quoted": "“{text}”",
   "flow.time": "{time} UTC",
 
   "flow.page.meta": "Your page is ready · ReachKit",

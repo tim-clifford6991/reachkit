@@ -32,6 +32,10 @@ import { Account, LockedMenu, Opened, Start, Timed, Waiting, type LockedItem, ty
 type Flow = Extract<FlowState, { kind: "flow" }>;
 type Row = { text: string; at: "done" | "now" | "next" };
 
+/** Filled in the browser, where the address is known to be the reader's. */
+const EMAIL_SLOT = "{email}";
+const RELOAD = { httpEquiv: "refresh", content: "10" } as const;
+
 const clock = (iso: string): string => copy("flow.time", { time: iso.slice(11, 16) });
 
 /** The five stages as they stand: ChatGPT is asked while the page is written, so both may be under way. */
@@ -88,12 +92,12 @@ function Wait(p: { state: Flow; stages: readonly FirstPageStage[]; startedAt: st
   const rows = rowsOf(stages, state.words);
   const question = stages.find((stage) => "done" in stage && stage.done === "question");
   const asked = stages.find((stage) => "done" in stage && stage.done === "asked");
-  const latest = rows.findLast((row) => row.at === "done");
+  const latest = rows.filter((row) => row.at === "done").at(-1);
   return (
     <Surface arms={{ compact: { kind: "columns", count: 1 }, medium: { kind: "same-as-below" }, wide: { kind: "same-as-below" } }}>
       <main className="mx-auto flex w-full max-w-xl min-w-0 flex-col gap-4 px-4 py-8 sm:py-12" data-testid="flow-wait">
         {/* Without script nothing asks, so the page loads itself again. */}
-        <noscript><meta httpEquiv="refresh" content="10" /></noscript>
+        <noscript><meta {...RELOAD} /></noscript>
         <p role="status" className="sr-only">{latest?.text}</p>
         <section className="card bg-base-100 shadow-(--shadow-card)">
           <div className="card-body gap-4">
@@ -116,7 +120,7 @@ function Wait(p: { state: Flow; stages: readonly FirstPageStage[]; startedAt: st
           <section className="card bg-base-100 shadow-(--shadow-card)">
             <div className="card-body gap-2">
               <h2 className="text-xl font-bold">{copy("flow.wait.question")}</h2>
-              <p className="font-semibold wrap-anywhere">“{question.question}”</p>
+              <p className="font-semibold wrap-anywhere">{copy("flow.quoted", { text: question.question })}</p>
               {state.words ? null : <p className="text-base-content/70">{copy("flow.wait.question.why")}</p>}
             </div>
           </section>
@@ -168,8 +172,8 @@ function Offer(p: { state: Flow; mine: Mine; checkout: unknown }): React.JSX.Ele
         <p className="text-sm">{copy("flow.offer.after")}</p>
         <p className="text-sm">{copy("flow.offer.help")}</p>
         <p className={small}>{copy("flow.offer.honest")}</p>
-        <p className={`${small} wrap-anywhere`}>
-          <Account mine={mine} text={copy("flow.offer.account", { email: "{email}" })} />{" "}
+        <p className={`${small} flex flex-wrap gap-x-1 wrap-anywhere`}>
+          <Account mine={mine} text={copy("flow.offer.account", { email: EMAIL_SLOT })} />
           <Link href={anotherEmail(state, mine.served !== null)} className="link">{copy("flow.another-email")}</Link>
         </p>
       </div>
@@ -178,12 +182,12 @@ function Offer(p: { state: Flow; mine: Mine; checkout: unknown }): React.JSX.Ele
 }
 
 function Sources(p: { facts: FirstPage["facts"] }): React.JSX.Element {
-  const pages = Map.groupBy(p.facts, (fact) => fact.url);
+  const pages = [...new Set(p.facts.map((fact) => fact.url))].map((url) => ({ url, facts: p.facts.filter((fact) => fact.url === url) }));
   return (
     <section id="facts" className="card bg-base-100 shadow-(--shadow-card) scroll-mt-20">
       <div className="card-body gap-4">
         <h2 className="text-xl font-bold">{copy("flow.page.sources")}</h2>
-        {[...pages].map(([url, facts]) => (
+        {pages.map(({ url, facts }) => (
           <div key={url} className="flex min-w-0 flex-col gap-1">
             <a href={url} target="_blank" rel="noopener noreferrer nofollow" className="link font-mono text-sm break-all">{url.replace(/^https?:\/\//, "").replace(/\/$/, "")}</a>
             <ul className="list-disc ps-5">{facts.map((fact) => <li key={fact.text} className="wrap-anywhere">{fact.text}</li>)}</ul>

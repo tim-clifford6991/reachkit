@@ -74,8 +74,10 @@ export async function writePage(visit: { id: string; domain: string }, now: Date
 }
 
 async function run(row: PageRow, token: string, visit: { id: string; domain: string }, now: Date): Promise<Standing> {
-  const { notBefore: _day, failure: _last, ...held } = row.record;
-  const record: FlowRecord = { ...held, startedAt: held.startedAt ?? now.toISOString() };
+  const record: FlowRecord = { ...row.record, startedAt: row.record.startedAt ?? now.toISOString() };
+  // What the last run ended with is over.
+  delete record.notBefore;
+  delete record.failure;
   // One write after another: two stages told together would otherwise overwrite each other's row.
   let last: Promise<unknown> = Promise.resolve();
   const keep = (part: Partial<FlowRecord>, end?: Parameters<typeof keepPage>[3]): Promise<void> => {
