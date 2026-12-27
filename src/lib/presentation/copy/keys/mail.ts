@@ -84,7 +84,7 @@ export const MAIL_COPY = Object.freeze({
   "mail.setupReminder.action": "Finish Setup",
   "mail.setupReminder.written": "Your first page is written and waiting.",
   // Setup is done and only the record is missing: the mail then carries it.
-  "mail.setupReminder.line.subject": "Your first page waits for one line",
+  "mail.setupReminder.line.subject": "Your first page needs one line",
   "mail.setupReminder.line.heading": "One Line Puts Your Page Live",
   "mail.setupReminder.connectAny": "Connecting your website puts it live.",
   // SPEC §5: the connect steps a buyer sends to their web person, who never asked for mail from us.
