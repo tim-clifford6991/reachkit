@@ -1,6 +1,6 @@
 // SPEC §2 *The free first page*: reads the website, then writes its one page, inside the day's free budget.
 // The row is the queue: a run claims it, keeps what it paid for, and a later run goes on from there.
-import { FREE_DAY_C, FREE_PAGE } from "@/lib/config/constants";
+import { CAPS, FREE_DAY_C, FREE_PAGE } from "@/lib/config/constants";
 import { readFreeDaySpendCents } from "@/lib/costs/daily";
 import { firstPage, type FirstPageStage } from "@/lib/first-page";
 import { DAY_MS } from "@/lib/scan/weekly/week";
@@ -42,7 +42,7 @@ export async function readAhead(visit: { id: string; domain: string }): Promise<
 /** Whether today's free budget has room for one more page; a kept one has only its share of the day. */
 async function hasRoom(now: Date, kept: boolean): Promise<boolean> {
   const spent = await readFreeDaySpendCents(now);
-  return spent !== null && spent + FREE_PAGE.pageC <= FREE_DAY_C * (kept ? FREE_PAGE.keptShare : 1);
+  return spent !== null && spent + CAPS.FIRST_PAGE_C <= FREE_DAY_C * (kept ? FREE_PAGE.keptShare : 1);
 }
 
 /** Whether a new page would be kept for the next day. */

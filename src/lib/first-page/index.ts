@@ -1,67 +1,111 @@
-// A stand-in with invented data, so the screens can be built beside the writing. The same call is the real one later.
-// `website` steers it: an address holding "unreadable", "covered", "stopped" or "tomorrow" ends the way that word says.
-import type { ChatGptAnswer, FirstPage, FirstPageBusiness, FirstPageFailure, FirstPageInput, FirstPageResult } from "./types";
+// SPEC §2 — the free first page: from a website alone, the best customer question none of its pages answers, and one finished
+// page for it from the site's own facts. The one entry; what is around it (leads, screens, mails) is the caller's.
+import { FREE_DAY_C } from "@/lib/config/constants";
+import { now } from "@/lib/config/now";
+import { withCostContext, type CostContext } from "@/lib/costs";
+import { readDayCeilingCents, readDaySpendCents, readFreeDaySpendCents } from "@/lib/costs/daily";
+import { killSwitchEngaged } from "@/jobs/kill-switch";
+import { DRAFT_POLICY_VERSION } from "@/lib/generate/cost";
+import { parseDomain } from "@/lib/scan/domain";
+import { askChatGpt } from "./chatgpt";
+import { briefOf, writeFirstPage, type Brief, type Written } from "./page";
+import { chooseQuestion, type Chosen } from "./question";
+import { otherScript, readSite, toldSite, type SiteRead } from "./read";
+import type { ChatGptAnswer, FirstPageFailure, FirstPageInput, FirstPageResult, FirstPageStage } from "./types";
 
 export type { ChatGptAnswer, FirstPage, FirstPageFailure, FirstPageInput, FirstPageResult, FirstPageSaved, FirstPageStage } from "./types";
 
-const STEP_MS = 3000;
-const wait = () => new Promise((resolve) => setTimeout(resolve, STEP_MS));
-const failed = (reason: FirstPageFailure["reason"], why: string, retry: FirstPageFailure["retry"], cents: number): FirstPageFailure => ({ kind: "failed", reason, why, retry, cents });
-
-const QUESTION = "Who can bake a gluten-free wedding cake near Otterby?";
-const NEXT = ["Where can I buy fresh rolls in Otterby before seven in the morning?", "Which bakery near Otterby delivers bread to a small café?"];
-
-function example(domain: string): { business: FirstPageBusiness; chatgpt: ChatGptAnswer; page: Omit<FirstPage, "business" | "chatgpt"> } {
-  const home = `https://${domain}/`;
-  const title = "Gluten-Free Wedding Cakes from Our Otterby Bakery";
-  const description = "Brambling Bakery makes gluten-free wedding cakes in Otterby, from £180 for two tiers. Tastings are on Thursdays: call 01632 960123 to book yours.";
-  const facts = [
-    { text: "Two-tier gluten-free wedding cakes from £180", url: `${home}cakes` },
-    { text: "Tastings every Thursday from 2pm to 5pm", url: `${home}cakes` },
-    { text: "We deliver within 15 miles of Otterby", url: home },
-  ];
-  const bodyMarkdown = [
-    ":::answer", "Brambling Bakery in Otterby bakes gluten-free wedding cakes, from £180 for two tiers.", ":::", "",
-    ":::takeaways", `- Tastings are every Thursday from 2pm to 5pm, on [our cakes page](${home}cakes).`, `- We deliver within 15 miles of Otterby ([delivery](${home})).`, ":::", "",
-    "## What gluten-free cakes can we order?", "", "Two-tier cakes start at £180. Choose lemon, vanilla or chocolate sponge.", "",
-    "## How do we book a tasting?", "", "Call 01632 960123 and pick a Thursday between 2pm and 5pm.", "",
-    `[Call 01632 960123 to book a tasting.](${home}contact)`,
-  ].join("\n");
-  return {
-    business: { name: "Brambling Bakery", domain, country: "GB", language: "en", town: "Otterby", category: "bakery", sells: ["wedding cakes", "bread and rolls", "wholesale bread"], competitors: [], tone: "Warm and plain, speaking as we." },
-    chatgpt: { askedAt: new Date().toISOString(), question: QUESTION, text: "For a gluten-free wedding cake near Otterby, I would start with **Tansy & Rye** and **The Cake Loft**.", names: ["Tansy & Rye", "The Cake Loft"], citedDomains: ["tansyandrye.example"], namesBusiness: false },
-    page: {
-      question: QUESTION, nextQuestions: NEXT, title, description, bodyMarkdown, facts, missing: { show: false, texts: ["How long before the wedding to order"] }, cents: 16.4, writtenAt: new Date().toISOString(),
-      draft: { title, body_md: bodyMarkdown, meta: { description, contentType: "offering", faq: [] }, grounded_fact: null, claim_check: null, rule_failures: [], hard_rules_passed: true },
-    },
-  };
+/** What a run keeps. Each model answer is also served again from the ledger for the same input, so this need not hold them all. */
+interface Kept {
+  site?: SiteRead;
+  chosen?: Chosen;
+  brief?: Brief;
+  chatgpt?: ChatGptAnswer;
+  page?: Written;
 }
 
 /** One website, its best open question and one finished page for it. Safe to call again with what it saved. */
 export async function firstPage(a: FirstPageInput): Promise<FirstPageResult> {
-  const { business, chatgpt, page } = example(a.website.replace(/^https?:\/\//, "").replace(/\/.*$/, ""));
-  const has = (part: string) => a.saved?.[part] === true;
-  if (a.website.includes("unreadable") && a.sentence === undefined) return failed("site_unreadable", "The home page did not load.", "no", 0);
-  const pages = a.sentence === undefined ? 12 : 0;
-  for (let read = 4; !has("read") && read <= pages; read += 4) {
-    await wait();
-    await a.onStage({ at: "reading", pages: read });
+  const parsed = parseDomain(a.website);
+  if (!parsed.ok) return failure("site_unreadable", "That is not a website's address.", "no", 0);
+  return withCostContext({ scanId: a.scanId, cap: "FIRST_PAGE", policyVersion: DRAFT_POLICY_VERSION, rollUp: "add" }, (c) => run(c, a, parsed.domain));
+}
+
+const failure = (reason: FirstPageFailure["reason"], why: string, retry: FirstPageFailure["retry"], cents: number): FirstPageFailure => ({ kind: "failed", reason, why, retry, cents });
+
+/** A call that did not answer: refused for money, by the day or by this page's own 45¢, or lost. */
+async function unanswered(c: CostContext, refused: boolean): Promise<FirstPageFailure> {
+  if (!refused) return failure("no_answer", "A model did not answer.", "now", c.spentCents());
+  const [free, day, ceiling] = await Promise.all([readFreeDaySpendCents(now()), readDaySpendCents(now()), readDayCeilingCents(now())]);
+  // An unread ledger holds every call, as a full day does, and is read again the next day.
+  if (killSwitchEngaged() || free === null || day === null || free >= FREE_DAY_C || day >= ceiling) return failure("day_budget_used", "The day's budget for free pages is used.", "tomorrow", c.spentCents());
+  return failure("page_budget_used", "This page's own budget is used.", "no", c.spentCents());
+}
+
+async function run(c: CostContext, a: FirstPageInput, domain: string): Promise<FirstPageResult> {
+  // What was kept for the site is not the visitor's own words, nor the other way round.
+  const before = (a.saved ?? {}) as Kept;
+  const told = a.sentence !== undefined && a.sentence.trim() !== "";
+  const kept: Kept = before.site === undefined || (before.site.told === true) === told ? { ...before } : {};
+  // Two steps run together, and what each tells and keeps arrives in one order.
+  let last: Promise<void> = Promise.resolve();
+  const inTurn = (act: () => Promise<void>): Promise<void> => (last = last.then(act));
+  const tell = (stage: FirstPageStage) => inTurn(() => a.onStage(stage));
+  const keep = (part: Partial<Kept>) => inTurn(() => a.save({ version: 1, ...Object.assign(kept, part) }));
+
+  if (kept.site === undefined) {
+    let heard = 0;
+    const site = told
+      ? toldSite(domain, a.sentence!, now())
+      : await readSite(c, domain, { mayRender: a.upTo !== "read", onPages: (pages) => void tell({ at: "reading", pages: (heard = pages) }).catch(() => undefined) });
+    if (site !== null && site !== "needs_rendering" && otherScript(site.pages)) return failure("site_unreadable", "The text is in a script none of our languages is written in.", "no", c.spentCents());
+    if (site === null) return failure("site_unreadable", "The website could not be read.", "no", c.spentCents());
+    if (site === "needs_rendering") {
+      await tell({ done: "read", pages: heard });
+      return { kind: "read", pages: heard };
+    }
+    await keep({ site });
   }
-  await a.onStage({ done: "read", pages });
-  await a.save({ ...a.saved, version: 1, read: true });
+  const site = kept.site!;
+  const pages = site.told === true ? 0 : site.pages.length;
+  await tell({ done: "read", pages });
   if (a.upTo === "read") return { kind: "read", pages };
-  if (a.website.includes("tomorrow")) return failed("day_budget_used", "The day's free budget is used.", "tomorrow", 0);
-  if (!has("question")) await wait();
-  if (a.website.includes("covered")) return failed("no_question", "Every question this site has facts for is answered by one of its pages.", "no", 5.2);
-  await a.onStage({ done: "question", question: QUESTION, pagesChecked: pages });
-  await a.save({ ...a.saved, version: 1, read: true, question: true });
-  if (a.upTo === "question") return { kind: "question", question: QUESTION, nextQuestions: NEXT, business, cents: 5.2 };
-  await wait();
-  await a.onStage({ done: "asked", chatgpt });
-  await wait();
-  await a.onStage({ done: "written" });
-  await wait();
-  if (a.website.includes("stopped")) return failed("stopped_by_check", "The page states a price its site does not.", "no", 27.9);
-  await a.onStage({ done: "checked" });
-  return { kind: "page", page: { ...page, business, chatgpt } };
+
+  if (kept.chosen === undefined) {
+    const read = await chooseQuestion(c, site);
+    if (read.kind === "unmeasured") return unanswered(c, read.reason === "not_attempted");
+    if (read.value.chosen === null) return failure("no_question", "Every question this website has facts for is answered by one of its pages, or it holds too few facts to answer one.", "no", c.spentCents());
+    await keep({ chosen: read.value.chosen });
+  }
+  const chosen = kept.chosen!;
+  const { question, nextQuestions, business } = chosen;
+  await tell({ done: "question", question, pagesChecked: pages });
+  if (a.upTo === "question") return { kind: "question", question, nextQuestions, business, cents: c.spentCents() };
+
+  if (kept.brief === undefined) await keep({ brief: briefOf(site, chosen, now()) });
+  const asking = (async () => {
+    // An answer that failed is none, and never the page's failure.
+    const chatgpt = kept.chatgpt ?? (await askChatGpt(c, question, business).catch(() => null));
+    if (chatgpt !== null && kept.chatgpt === undefined) await keep({ chatgpt });
+    await tell({ done: "asked", chatgpt });
+    return chatgpt;
+  })();
+  const writing = async (): Promise<FirstPageFailure | null> => {
+    if (kept.page !== undefined) return tell({ done: "written" }).then(() => null);
+    // Whether the writing's last call was refused for money: a call of the ChatGPT step that was is not why this one ended.
+    let refused = false;
+    const own: CostContext = { ...c, recordFetch: async (call) => c.recordFetch(call).then((got) => ((refused = "skipped" in got), got)) };
+    const written = await writeFirstPage(own, { scanId: a.scanId, site, chosen, brief: kept.brief!, onWritten: () => tell({ done: "written" }) });
+    if ("unjudged" in written) return unanswered(c, refused || c.capHit());
+    if ("page" in written) return keep({ page: written.page }).then(() => null);
+    const { outcome } = written;
+    if (outcome.reason === "step_failed") return unanswered(c, refused || c.capHit());
+    // A fix there was no time for is made by the next run, which is served the write it has.
+    if (outcome.stop !== undefined) return unanswered(c, outcome.stop === "budget");
+    return failure("stopped_by_check", `The page was stopped by: ${outcome.failed.map((each) => each.rule).join(", ")}.`, "no", c.spentCents());
+  };
+  const [failed, chatgpt] = await Promise.all([writing(), asking]);
+  if (failed !== null) return failed;
+  await tell({ done: "checked" });
+  return { kind: "page", page: { question, nextQuestions, chatgpt, business, cents: c.spentCents(), ...kept.page! } };
 }
