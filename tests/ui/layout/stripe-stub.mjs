@@ -1,4 +1,6 @@
 // Stripe's test mode as the sweep's second app reads it: the right price and coupon, and a checkout nobody has paid yet.
+// And public DNS for the unconnected account: its company is GoDaddy, and its line points elsewhere.
+import dns from "node:dns";
 import { EventEmitter } from "node:events";
 import https from "node:https";
 import { syncBuiltinESMExports } from "node:module";
@@ -19,4 +21,6 @@ https.request = (options, ...rest) => {
   setImmediate(() => request.emit("socket", { connecting: false }));
   return request;
 };
+dns.promises.resolveNs = async () => ["ns1.domaincontrol.com", "ns2.domaincontrol.com"];
+dns.promises.resolveCname = async () => ["old-host.example.net"];
 syncBuiltinESMExports();

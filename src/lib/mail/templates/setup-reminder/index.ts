@@ -19,6 +19,9 @@ const REASON = "mail.reason.setupReminder" satisfies CopyKey;
 const WRITTEN = "mail.setupReminder.written" satisfies CopyKey;
 const LINE_SUBJECT = "mail.setupReminder.line.subject" satisfies CopyKey;
 const LINE_HEADING = "mail.setupReminder.line.heading" satisfies CopyKey;
+const CHECK_SUBJECT = "mail.setupReminder.check.subject" satisfies CopyKey;
+const CHECK_HEADING = "mail.setupReminder.check.heading" satisfies CopyKey;
+const CHECK_LINE = "mail.setupReminder.check.body" satisfies CopyKey;
 const SAFE = "setup.connect.safe" satisfies CopyKey;
 const CONNECT = "mail.setupReminder.connectAny" satisfies CopyKey;
 const CONNECT_ACTION = "setup.connect.title" satisfies CopyKey;
@@ -58,16 +61,18 @@ function connectBlocks({ written, record }: ConnectPending): MailBlock[] {
     ...(written ? [{ block: "paragraph", text: WRITTEN } as const] : []),
     ...(record === null
       ? [{ block: "paragraph", text: CONNECT } as const]
-      : [...recordBlocks(record.view), { block: "paragraph", text: SAFE, vars: { host: record.host } } as const]),
+      : [...(record.view.edit === null ? [] : [{ block: "paragraph", text: CHECK_LINE } as const]), ...recordBlocks(record.view), ...(record.view.edit !== null ? [] : [{ block: "paragraph", text: SAFE, vars: { host: record.host } } as const])]),
   ];
 }
 
 /** `place` is whether the account holds a founding place; unread is `false`, so no call is offered. */
 export function buildSetupReminder(a: { signInHref: string; connect?: ConnectPending; at: Date; place?: boolean }): SetupReminderMail {
   const line = a.connect !== undefined && a.connect.record !== null;
-  const heading = line ? LINE_HEADING : HEADING;
+  // A line already there is wrong, so the mail says that and never asks for one.
+  const check = a.connect?.record != null && a.connect.record.view.edit !== null;
+  const heading = check ? CHECK_HEADING : line ? LINE_HEADING : HEADING;
   return {
-    subject: line ? LINE_SUBJECT : SUBJECT,
+    subject: check ? CHECK_SUBJECT : line ? LINE_SUBJECT : SUBJECT,
     // Setup is done on the connect arm, so its inbox line is the step left.
     preheader: a.connect === undefined ? PREHEADER : CONNECT,
     reason: REASON,

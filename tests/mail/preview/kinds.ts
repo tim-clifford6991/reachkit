@@ -319,6 +319,7 @@ export async function composeWeekly(
     ...(sample.blocked
       ? { connect, needsYou: { line: "mail.weekly.needsYou", vars: { page: "emergency plumber austin" }, href: `${APP}/app/draft/preview` } }
       : {}),
+    ...(week === "page" ? { menuLink: "blog.harborplumbing.example" } : {}),
     did: sample.did,
     results: { tiles: sample.tiles, at: AT, due: DUE, goLive: null, firstPage: false },
     next: measured(WEEKLY_NEXT.slice(0, sample.days ?? WEEKLY_NEXT.length), AT),
