@@ -54,7 +54,7 @@ export interface LeadRow {
 /** What the deadline mails read of a lead: its notes, its marks, and when its report was scanned. */
 export type DeadlineLead = Pick<
   LeadRow,
-  "id" | "email" | "domain" | "converted_at" | "sequence_state" | "sequence_started_at" | "touch_count" | "deadline_mails" | "flow"
+  "id" | "email" | "domain" | "converted_at" | "sequence_state" | "sequence_started_at" | "touch_count" | "first_page_state" | "deadline_mails" | "flow"
 > & { readonly scanned_at: string };
 
 /** Every column a caller writes. `email` and `domain` are written once at capture; `scan_id` is the row's identity. */
@@ -74,11 +74,12 @@ export interface LeadPatch {
 
 /** Nothing throws: an unreadable store is a different fact from an empty one, and collapsing them mails someone who opted out. */
 export interface LeadStore {
+  /** `known` where the address already has its lead on the scan, as a second press at the same moment finds. */
   insertLead(a: {
     scanId: string;
     email: string;
     domain: string;
-  }): Promise<{ ok: true; id: string } | { ok: false }>;
+  }): Promise<{ ok: true; id: string; known?: true } | { ok: false }>;
 
   /** A lead whose own scan is not a free one is answered on its domain's public scan, where it has one. */
   readLead(id: string): Promise<{ ok: true; lead: LeadRow | null } | { ok: false }>;
@@ -213,6 +214,10 @@ export function supabaseLeadStore(): LeadStore {
           first_page_state: "pending",
         })
         .select("id");
+      if (error?.code === UNIQUE_VIOLATION) {
+        const held = await dbAdmin().from("leads").select("id").eq("scan_id", a.scanId).eq("email", a.email).limit(1);
+        return held.data?.[0] === undefined ? { ok: false } : { ok: true, id: held.data[0].id, known: true };
+      }
       if (error) return { ok: false };
       const row = data?.[0];
       return row === undefined ? { ok: false } : { ok: true, id: row.id };
@@ -286,7 +291,7 @@ export function supabaseLeadStore(): LeadStore {
       const { data: rows } = await everyRow(() =>
         dbAdmin()
           .from("leads")
-          .select("id, email, domain, converted_at, sequence_state, sequence_started_at, touch_count, deadline_mails, scans!inner(created_at, tier)")
+          .select("id, email, domain, converted_at, sequence_state, sequence_started_at, touch_count, first_page_state, deadline_mails, scans!inner(created_at, tier)")
           .in("scans.status", FINISHED_SCANS)
           .order("id")
       );

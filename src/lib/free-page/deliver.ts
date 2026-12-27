@@ -8,7 +8,7 @@ import { sendEmail } from "@/lib/mail/send";
 import { buildFlowAsk, buildFlowFailed, buildFlowPage } from "@/lib/mail/templates/first-page/flow";
 import type { LeadMail } from "@/lib/mail/templates/first-page";
 import { isDated, standingOf, type Standing } from "./standing";
-import { keptBefore, pageRowFor } from "./store";
+import { askedAt, keptBefore, pageRowFor } from "./store";
 import { writePage } from "./write";
 
 const NONE: DeliveryOutcome = { delivered: "none", cause: "delivery-failed" };
@@ -32,7 +32,7 @@ async function send(lead: LeadRow, kind: "first-page" | "first-page-unavailable"
 /** Mails one waiting address what its page has come to. */
 async function tell(lead: LeadRow, standing: Standing, now: Date): Promise<DeliveryOutcome> {
   if (standing.kind === "page") {
-    if (!(await send(lead, "first-page", lead.id, buildFlowPage(lead, standing.page, now), now))) return NONE;
+    if (!(await send(lead, "first-page", lead.id, buildFlowPage(lead, standing.page, now, standing.words), now))) return NONE;
     await leadStore().patchLead(lead.id, { first_page_state: "sent", page_delivered_at: now.toISOString() });
     return { delivered: "page" };
   }
@@ -64,30 +64,52 @@ export async function deliverFlowPage(lead: LeadRow, now: Date): Promise<Deliver
   if (outcome.delivered !== "none") {
     for (const other of await waitingLeads()) {
       if (other.id === lead.id || other.domain !== lead.domain) continue;
-      const row = await pageRowFor(visitOfLead(other));
-      if (row !== null) await tell(other, standingOf(row), now);
+      await alone(other, async () => {
+        const row = await pageRowFor(visitOfLead(other));
+        if (row !== null) await tell(other, standingOf(row), now);
+      });
     }
   }
   return outcome;
 }
 
-/** The tick: mails what waits only for a mail, and answers the leads whose page a run must write. */
+/** One lead of the tick: true where a run must write its page; what waits only for a mail is mailed here. */
+async function isDue(lead: LeadRow, now: Date): Promise<boolean> {
+  if (lead.first_page_failure === ASKED && (await pageRowFor(visitOfLead(lead)))?.record.sentence === undefined) return false;
+  if (await isGone(lead, now)) return false;
+  const row = await pageRowFor(visitOfLead(lead));
+  const standing: Standing = row === null ? { kind: "writing", stages: [], startedAt: now.toISOString() } : standingOf(row);
+  switch (standing.kind) {
+    case "writing":
+      return true;
+    case "kept": {
+      // Older than it is kept for: its run ends it. Otherwise its day has come and its turn with it.
+      const old = Date.parse(askedAt(row!)) < hoursAfter(now, -24 * FREE_PAGE.keptDays).getTime();
+      return standing.notBefore <= now.toISOString() && (old || isDated(await keptBefore(askedAt(row!), now)));
+    }
+    case "ask":
+      if (await send(lead, "first-page-unavailable", `${lead.id}/${ASKED}`, buildFlowAsk(lead), now)) await leadStore().patchLead(lead.id, { first_page_failure: ASKED });
+      return false;
+    default:
+      await tell(lead, standing, now);
+      return false;
+  }
+}
+
+/** One lead's trouble is its own: it is said, and the others go on. */
+async function alone<T>(lead: LeadRow, body: () => Promise<T>): Promise<T | null> {
+  return body().catch((error: unknown) => {
+    console.error(JSON.stringify({ event: "free_page_lead_failed", leadId: lead.id, detail: String(error) }));
+    return null;
+  });
+}
+
+/** The tick: the leads whose page a run must write. */
 export async function dueFlowPages(now: Date): Promise<readonly string[]> {
   const due: string[] = [];
   for (const lead of await waitingLeads()) {
     if (due.length >= RUNS_A_TICK) break;
-    if (lead.first_page_failure === ASKED && (await pageRowFor(visitOfLead(lead)))?.record.sentence === undefined) continue;
-    if (await isGone(lead, now)) continue;
-    const row = await pageRowFor(visitOfLead(lead));
-    const standing: Standing = row === null ? { kind: "writing", stages: [], startedAt: now.toISOString() } : standingOf(row);
-    if (standing.kind === "writing") due.push(lead.id);
-    else if (standing.kind === "kept") {
-      // Older than it is kept for: its run ends it. Otherwise its day has come and its turn with it.
-      const old = Date.parse(row!.createdAt) < hoursAfter(now, -24 * FREE_PAGE.keptDays).getTime();
-      if (standing.notBefore <= now.toISOString() && (old || isDated(await keptBefore(row!.createdAt, now)))) due.push(lead.id);
-    } else if (standing.kind === "ask") {
-      if (await send(lead, "first-page-unavailable", `${lead.id}/${ASKED}`, buildFlowAsk(lead), now)) await leadStore().patchLead(lead.id, { first_page_failure: ASKED });
-    } else await tell(lead, standing, now);
+    if (await alone(lead, () => isDue(lead, now))) due.push(lead.id);
   }
   return due;
 }
@@ -97,5 +119,5 @@ export async function mailAgain(lead: LeadRow, now: Date): Promise<void> {
   const row = await pageRowFor(visitOfLead(lead));
   const standing = row === null ? null : standingOf(row);
   if (standing?.kind !== "page" || (await suppressionState(lead.email)) !== "send") return;
-  await sendEmail({ kind: "first-page", to: lead.email, event: `${lead.id}/again/${now.toISOString().slice(0, 10)}`, ...buildFlowPage(lead, standing.page, now) });
+  await sendEmail({ kind: "first-page", to: lead.email, event: `${lead.id}/again/${now.toISOString().slice(0, 10)}`, ...buildFlowPage(lead, standing.page, now, standing.words) });
 }

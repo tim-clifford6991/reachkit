@@ -347,6 +347,37 @@ export async function composeDeadline(mail: "three" | "last"): Promise<PreviewMa
   return composeMail({ kind: "nurture", ...letter });
 }
 
+/** The free first page's own mails (`src/lib/free-page`), as a visitor gets them, and the page a visitor's own words made. */
+export type FlowSample = "page" | "words" | "ask" | "failed" | "note-1" | "note-2" | "note-3" | "checkout" | "deadline";
+export async function composeFlow(sample: FlowSample): Promise<PreviewMail> {
+  const composeMail = await composer();
+  const flow = await import("../../../src/lib/mail/templates/first-page/flow");
+  const state = (await import("../../../src/lib/free-page/example")).exampleState("example-flow-page");
+  if (state?.kind !== "flow" || state.standing.kind !== "page") throw new Error("the example page is gone");
+  const { page } = state.standing, lead = { id: "preview", email: state.email, domain: state.domain };
+  const href = flow.ownHref(lead.id, "#offer"), note = (touch: 1 | 2 | 3) => composeMail({ kind: "nurture", ...flow.buildFlowNote({ lead, touch, at: SELLING_AT, page })! });
+  switch (sample) {
+    case "page":
+      return composeMail({ kind: "first-page", ...flow.buildFlowPage(lead, page, SELLING_AT) });
+    case "words":
+      return composeMail({ kind: "first-page", ...flow.buildFlowPage(lead, { ...page, facts: page.facts.map((fact) => ({ ...fact, url: null })) }, SELLING_AT, true) });
+    case "ask":
+      return composeMail({ kind: "first-page-unavailable", ...flow.buildFlowAsk(lead) });
+    case "failed":
+      return composeMail({ kind: "first-page-unavailable", ...flow.buildFlowFailed(lead, "no_question") });
+    case "note-1":
+      return note(1);
+    case "note-2":
+      return note(2);
+    case "note-3":
+      return note(3);
+    case "checkout":
+      return composeMail({ kind: "nurture", ...(await import("../../../src/lib/mail/templates/nurture/checkout")).buildCheckout({ email: lead.email, domain: lead.domain, at: SELLING_AT, search: page.question, href }) });
+    case "deadline":
+      return composeMail({ kind: "nurture", ...(await import("../../../src/lib/mail/templates/nurture/deadline")).buildDeadline({ email: lead.email, domain: lead.domain, mail: "last", at: new Date((await import("../../../src/lib/account/offer/launch")).SALES[0].ends - 86_400_000), href }) });
+  }
+}
+
 /** SPEC §8's retention mails (issue 641). Their lines are owner-owed, so a
  *  preview shows each `TODO(copy)` marker where a sentence will go. */
 export const RETENTION_PREVIEW_KINDS = [

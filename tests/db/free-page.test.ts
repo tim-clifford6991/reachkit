@@ -99,6 +99,23 @@ it("a run holds its page against a retry, a late job and the visitor's words, un
   expect(bought()).toBe(2);
 });
 
+it("a website given up is tried again for its next visitor, and a kept page's age counts from the request", async () => {
+  psql(["-v", "ON_ERROR_STOP=1", "-c", `update scans set free_page_state = 'refused', free_page_claimed_at = null, first_page = first_page || '{"tries": 4, "notBefore": "2026-01-01T00:00:00.000Z"}' where domain = 'broken.com';`]);
+  await lead("broken.com", "e2@example.com", "net-h");
+  expect(psqlRows("select free_page_state, first_page->>'tries' is null, first_page->'saved' is null from scans where domain = 'broken.com' and first_page is not null;")).toEqual([["writing", "t", "t"]]);
+
+  psql(["-v", "ON_ERROR_STOP=1", "-c", "update scans set created_at = now() - interval '30 days', first_page = first_page || jsonb_build_object('notBefore', '2026-01-01T00:00:00.000Z') where domain = 'three-shop.com';"]);
+  await deliver(one("select id from leads where domain = 'three-shop.com';"));
+  expect(written).toContain("three-shop.com");
+});
+
+it("two presses at the same moment are one lead", async () => {
+  const id = await visit("twice-shop.com", "net-i");
+  const [first, second] = await Promise.all([give(id, "f1@example.com", "net-i"), give(id, "f1@example.com", "net-i")]);
+  expect([first.kind, second.kind]).toEqual(["page", "page"]);
+  expect(one("select count(*) from leads where domain = 'twice-shop.com';")).toBe("1");
+});
+
 it("a page written from one visitor's words is shown to that visitor alone", async () => {
   const [{ tellBusiness }, { leadStore }, { pageRowFor }] = await Promise.all([import("@/lib/free-page/visit"), import("@/lib/mail/leads/store"), import("@/lib/free-page/store")]);
   const mine = await lead("unreadable-cafe.com", "d1@example.com", "net-e");
@@ -120,7 +137,10 @@ it("the page a buyer read is their site's first draft once, as stored", async ()
   const topic = (await owedTopic(site, new Date()))!;
   const asked = { siteId: site, opportunity: { id: topic, targetQuery: "Who bakes for bakery.com?" }, publishDate: "2027-01-04" };
   const draft = await draftOwed(asked);
-  expect(one(`select title || ' / ' || body_md || ' / ' || state from drafts where id = '${draft}';`)).toBe("Cakes from bakery.com / We bake. / generating");
+  expect(one(`select title || ' / ' || body_md || ' / ' || state || ' / ' || hard_rules_passed from drafts where id = '${draft}';`)).toBe("Cakes from bakery.com / We bake. / generating / true");
   expect([await owedTopic(site, new Date()), await draftOwed(asked)]).toEqual([null, null]);
+  // The run that made it died before review, and the hourly check ended the draft: the page is owed again.
+  psql(["-v", "ON_ERROR_STOP=1", "-c", `update drafts set state = 'skipped', scheduled_for = null, transitions = '[{"from": "generating", "to": "skipped", "reason": "step_failed:interrupted"}]' where id = '${draft}'; update opportunities set status = 'open' where id = '${topic}';`]);
+  expect(await owedTopic(site, new Date())).toBe(topic);
   expect(written.filter((website) => website === "bakery.com")).toHaveLength(1);
 });

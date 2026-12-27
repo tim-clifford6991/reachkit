@@ -12,6 +12,7 @@ import { CHECKOUT_QUERY_KEY } from "@/lib/account/identity/addresses";
 import { exampleState } from "@/lib/free-page/example";
 import { markOf } from "@/lib/free-page/state";
 import { isOwn, OWN_KEY } from "@/lib/free-page/visit";
+import { NoSale } from "../Card";
 import { FlowView, SetupWaits } from "./flow";
 import { resolveFirstPage } from "./state";
 import { FirstPageView } from "./view";
@@ -39,12 +40,13 @@ export default async function FirstPagePage({ params, searchParams }: { params: 
   const state = await stateFor(leadId);
   if (state === null) notFound();
   if (state.kind === "removed") redirect(`/scan/${state.domain}`);
-  if (state.kind === "setup") return <div data-paid className="contents"><SetupWaits /></div>;
+  if (state.kind === "setup") return <NoSale><SetupWaits /></NoSale>;
   if (state.kind === "flow") {
     const query = await searchParams, token = query[OWN_KEY];
     // The address is drawn for the person who gave it alone; an example has no other reader.
     const own = typeof token === "string" && isOwn(state.leadId, token) ? token : exampleState(leadId) !== null ? "example" : null;
-    return <FlowView state={state} own={own} at={markOf(state)} checkout={query[CHECKOUT_QUERY_KEY]} />;
+    const view = <FlowView state={state} own={own} at={markOf(state)} checkout={query[CHECKOUT_QUERY_KEY]} />;
+    return state.standing.kind === "page" ? view : <NoSale>{view}</NoSale>;
   }
   const view = <FirstPageView state={state} />;
   // A paid state marks itself, so the chrome drops the banner and the header leads to the app.

@@ -12,6 +12,7 @@ import { sendOnce } from "../once";
 import { sendEmail } from "../send";
 import { isCheckoutMark } from "./checkout";
 import { hoursAfter } from "./clock";
+import { isOver, isPaused } from "./passed";
 import { leadStore, type DeadlineLead, type LeadRow } from "./store";
 
 const HOUR_MS = 3_600_000;
@@ -73,11 +74,11 @@ export function heldForLastDay(now: Date): boolean {
   return isProduction() && now.getTime() >= last - DAY_MS && now.getTime() < last;
 }
 
-/** The lead an address's mail is about: its newest finished report with a note left, a skipped one being no note, never a test site's.
+/** The lead an address's mail is about: its newest finished report with a note left, a skipped one being no note, never a test site's, nor a free page's before its mail went.
  *  The 3-days mail never takes the third place, which is the last day's. */
 function target(leads: readonly DeadlineLead[], testDomains: ReadonlySet<string>, mail: DeadlineMail): DeadlineLead | null {
   const most = mail === "three" ? NURTURE_MAX_TOUCHES - 1 : NURTURE_MAX_TOUCHES;
-  const open = leads.filter((lead) => lead.touch_count - skipsOf(lead).length < most && !testDomains.has(lead.domain.toLowerCase()));
+  const open = leads.filter((lead) => lead.touch_count - skipsOf(lead).length < most && !isPaused(lead) && (lead.flow !== true || lead.first_page_state === "sent") && !testDomains.has(lead.domain.toLowerCase()));
   return open.sort((left, right) => right.scanned_at.localeCompare(left.scanned_at))[0] ?? null;
 }
 
@@ -118,8 +119,7 @@ export async function sendDeadlineMails(now: Date): Promise<number> {
     if (lead === null) continue;
     // One selling mail a day: a lead mailed in the last 24 hours waits, inside the window, or misses this one.
     if (Math.max(...leads.map(lastSellingAt)) > at - DAY_MS) continue;
-    const taken = await store.isRemoved(lead.domain);
-    if (!taken.ok || taken.removed) continue;
+    if ((await isOver(lead)) !== false) continue;
     const account = await accountStore().accountByEmail(address);
     if (!account.ok || account.account !== null) continue;
 

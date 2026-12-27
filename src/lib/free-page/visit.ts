@@ -12,7 +12,7 @@ import { parseDomain, type DomainProblem } from "@/lib/scan/domain";
 import { isDomainRemoved, siteHolds } from "@/lib/scan/removal";
 import { isTestCustomer } from "@/lib/test-customer/mark";
 import { nextDay, standingOf } from "./standing";
-import { changeIdle, holdPage, holdWithWords, insertVisit, pageRowFor, visitOf } from "./store";
+import { changeIdle, holdPage, holdWithWords, insertVisit, pageRowFor, visitOf, type PageRow } from "./store";
 
 /** A slow lookup never holds the visitor: the website is then taken as it stands. */
 const LOOKUP_MS = 2_000;
@@ -61,7 +61,8 @@ export async function giveEmail(a: { visitId: string; typed: string; network: Ne
   if (await hasNone(visit.domain)) return { kind: "refused", because: "none" };
 
   const store = leadStore();
-  const [held, taken] = await Promise.all([store.leadsForAddress(email), store.leadsOfScans([visit.id])]);
+  // In this order, so a lead another press makes between the two is still found as the same person's.
+  const held = await store.leadsForAddress(email), taken = await store.leadsOfScans([visit.id]);
   if (!held.ok || !taken.ok) return { kind: "refused", because: "unavailable" };
   // The visit's own id is known to the browser that entered the website alone, so this is the same person pressing twice.
   const same = taken.leads.find((lead) => lead.email === email);
@@ -74,21 +75,30 @@ export async function giveEmail(a: { visitId: string; typed: string; network: Ne
   const visitId = taken.leads.length === 0 ? visit.id : await insertVisit({ ...visit, network: a.network });
   await want(visitId, visit.domain, a.network);
   const lead = await store.insertLead({ scanId: visitId, email, domain: visit.domain });
-  return lead.ok ? { kind: "page", leadId: lead.id, fresh: true } : { kind: "refused", because: "unavailable" };
+  return lead.ok ? { kind: "page", leadId: lead.id, fresh: lead.known !== true } : { kind: "refused", because: "unavailable" };
 }
+
+/** A website given up, as after hours without an answer, is tried again for its next visitor. */
+const isReopened = (row: PageRow): boolean => {
+  const standing = standingOf(row);
+  return standing.kind === "failed" && standing.reason === "gave_up" && row.record.sentence === undefined && (row.record.notBefore ?? "") <= new Date().toISOString();
+};
 
 /** Counts a new page against the network before anything is paid for; one over the day's number is kept for the next day. */
 async function want(visitId: string, domain: string, network: NetworkKey): Promise<void> {
   await holdPage(visitId);
   const owed = async () => {
     const row = await pageRowFor({ id: visitId, domain });
-    return row !== null && row.state === "writing" && row.claimedAt === null && row.record.wanted !== true ? row : null;
+    return row !== null && row.claimedAt === null && (row.state === "writing" ? row.record.wanted !== true : isReopened(row)) ? row : null;
   };
   let row = await owed();
   if (row === null) return;
   const today = await takeLimits("first_page", { network }, false);
   for (; row !== null; row = await owed()) {
-    if (await changeIdle(row, { ...row.record, wanted: true, startedAt: new Date().toISOString(), ...(today ? {} : { notBefore: nextDay(new Date()) }) })) return;
+    const { saved, stages, failure, rev } = row.record;
+    // Of a page given up, what was paid for stays.
+    const known = row.state === "writing" ? { stages, failure } : {};
+    if (await changeIdle(row, { ...known, saved, rev, wanted: true, startedAt: new Date().toISOString(), ...(today ? {} : { notBefore: nextDay(new Date()) }) })) return;
   }
 }
 
