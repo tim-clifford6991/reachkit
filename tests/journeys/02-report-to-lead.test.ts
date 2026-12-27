@@ -46,6 +46,8 @@ import { memoryAccountStore, newMemoryAccounts, type MemoryAccounts } from "../a
 import { setAccountStore, setDraftWriter, setLeadStore, setOfferReader, setStripe } from "../stores";
 
 const db = fakeDb();
+// The free scan as it stands while the free page is closed.
+vi.mock("@/lib/free-page/turn", async (original) => ({ ...(await original<object>()), flowOpen: () => false }));
 vi.mock("@/lib/db", () => ({ dbAdmin: () => db.client, db: () => db.client }));
 const HOOK_KEY = Buffer.from("journey-02-mail-webhook");
 process.env.RESEND_WEBHOOK_SECRET = `whsec_${HOOK_KEY.toString("base64")}`;

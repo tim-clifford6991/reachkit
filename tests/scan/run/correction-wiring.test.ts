@@ -11,6 +11,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { fakeDb, type DbQuery } from "./harness";
 
 const db = fakeDb();
+// The free scan as it stands while the free page is closed.
+vi.mock("@/lib/free-page/turn", async (original) => ({ ...(await original<object>()), flowOpen: () => false }));
 vi.mock("@/lib/db", () => ({ dbAdmin: () => db.client, db: () => db.client }));
 const pending: Promise<void>[] = [];
 vi.mock("next/server", () => ({ after: (task: () => Promise<void>) => void pending.push(task()) }));

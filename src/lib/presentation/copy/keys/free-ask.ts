@@ -3,7 +3,7 @@ import type { CopyPartition } from "../registry.ts";
 
 export const FREE_ASK_COPY = Object.freeze({
   "turn.hero.free": "Your first page, written for you. Free.",
-  "turn.hero.quick": "No account. About 2 minutes.",
+  "turn.hero.quick": "No account. About a minute.",
   "turn.banner": "Your First Page Is Free.",
   "turn.first": "Not sure yet? Get your first page free.",
   "turn.start": "Ready now? Start today.",
