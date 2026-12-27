@@ -780,7 +780,6 @@ export function seedLedger(): void {
   const [freeScan] = rows(`select id from scans where tier = 'free' order by created_at limit 1;`);
   const [ownDraft] = rows(`select id from drafts where site_id = '${LIVE_ACCOUNT.siteId}' and state = 'published' order by created_at limit 1;`);
   const at = sweepNow().getTime();
-  // US cents for the day's draft: 280 is past €2 and 190 past €1.50 at any rate near today's.
   const draftCents = (day: number) => (day === 5 ? 280 : day === 3 ? 190 : 4.1);
   const calls: string[] = [];
   for (let day = 0; day < 7; day++) {
@@ -793,9 +792,8 @@ export function seedLedger(): void {
       [freeScan, "question-phrasing", 0.31, null, '{"parseOutcome":"success"}'],
     ] as const) {
       if (scan === undefined) continue;
-      const draft = source === "generate.write" && ownDraft !== undefined ? `'draft', '${ownDraft}'` : "null, null";
       calls.push(
-        `('${scan}', '${source}', 'sweep-${day}-${source}', 1, ${cents}, ${cents}, ${billed ?? "null"}, '${payload}'::jsonb, timestamptz '${when}', ${draft})`
+        `('${scan}', '${source}', 'sweep-${day}-${source}', 1, ${cents}, ${cents}, ${billed ?? "null"}, '${payload}'::jsonb, timestamptz '${when}', ${source === "generate.write" && ownDraft !== undefined ? `'draft', '${ownDraft}'` : "null, null"})`
       );
     }
   }

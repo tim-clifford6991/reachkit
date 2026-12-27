@@ -73,7 +73,7 @@ describe("a customer's 30 days", () => {
 
   it("split into articles, scans, edits and calls tied to no article, each call once", () => {
     const call = (a: Partial<CallRow>): CallRow => ({ scan_id: "week", draft_id: null, activity: "weekly", source: "serp/google/organic", cost_cents: "1.0000", billed_cents: null, ...a });
-    const draft = { title: "A page", state: "published", scheduled_for: "2026-10-16", created_at: "2026-10-16T08:00:00Z", carried_cents: 0, test: null, correction: null, gave_up: null };
+    const draft = { title: "A page", state: "published", scheduled_for: "2026-10-16", created_at: "2026-10-16T08:00:00Z", carried_cents: 0, test: null, correction: null };
     const read = customerOf({
       calls: [
         call({ billed_cents: "0.5000" }),
@@ -87,7 +87,7 @@ describe("a customer's 30 days", () => {
       ],
       drafts: [
         { ...draft, id: "live", cost_cents: "20.0000" },
-        { ...draft, id: "stopped", state: "needs_attention", scheduled_for: null, gave_up: "2026-10-15", cost_cents: "10.0000" },
+        { ...draft, id: "stopped", state: "needs_attention", scheduled_for: null, created_at: "2026-10-15T08:00:00Z", cost_cents: "10.0000" },
         { ...draft, id: "test", state: "skipped", test: true, scheduled_for: null, cost_cents: "90.0000" },
         { ...draft, id: "old", scheduled_for: "2026-09-10", cost_cents: "31.0000" },
         { ...draft, id: "link", correction: { from: "live" }, cost_cents: "0.2000" },

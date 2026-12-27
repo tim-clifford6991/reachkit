@@ -5,7 +5,6 @@
 import { dbAdmin } from "@/lib/db";
 import { everyRow } from "@/lib/db/rows";
 import { mondayOf } from "@/lib/scan/weekly/week";
-import { GAVE_UP } from "@/lib/generate/cost";
 import { costDays, MONTH_DAYS, round, rowsOf } from "./site-day";
 
 /** One ledger row, its payload never read. */
@@ -30,7 +29,6 @@ export interface DraftRow {
   test: unknown;
   /** `meta.correction`: a link or a changed fact put into a page already live. */
   correction: unknown;
-  gave_up: string | null;
 }
 
 export interface ScanRow {
@@ -58,7 +56,7 @@ export type ScanKind = "weekly" | "onboarding" | "rescore" | "free_scan";
 export interface ArticleLine {
   id: string;
   title: string | null;
-  /** The date it was written for, or the UTC day it was written where it had none. */
+  /** The date it was written for, or the UTC day it was written where it has none, as a stopped page gives its up. */
   day: string;
   end: ArticleEnd;
   split: Split;
@@ -152,7 +150,7 @@ export function customerOf(a: { calls: readonly CallRow[]; drafts: readonly Draf
     const part = drafts.get(row.id);
     if (part === undefined) return [];
     const end: ArticleEnd = row.test === true ? "test" : (ENDS[row.state] ?? "waiting");
-    return [{ edit: row.correction != null, line: { id: row.id, title: row.title, day: row.scheduled_for ?? row.gave_up ?? row.created_at.slice(0, 10), end, split: part.split, whole: wholeOf(part, row) } }];
+    return [{ edit: row.correction != null, line: { id: row.id, title: row.title, day: row.scheduled_for ?? row.created_at.slice(0, 10), end, split: part.split, whole: wholeOf(part, row) } }];
   });
   const articles = pages.flatMap((page) => (page.edit ? [] : [page.line])).sort((x, y) => y.day.localeCompare(x.day));
   const edits = pages.flatMap((page) => (page.edit ? [page.line.split] : []));
@@ -193,7 +191,7 @@ export async function readCustomer(a: { siteId: string; fromScan: string | undef
   const named = (key: "draft_id" | "scan_id") => [...new Set(rows.flatMap((row) => row[key] ?? []))];
   const [drafts, scans] = await Promise.all([
     everyRow(
-      (ids) => db.from("drafts").select(`id, title, state, scheduled_for, created_at, cost_cents, carried_cents, test:meta->test, correction:meta->correction, gave_up:meta->>${GAVE_UP}`).in("id", [...ids]).order("id"),
+      (ids) => db.from("drafts").select("id, title, state, scheduled_for, created_at, cost_cents, carried_cents, test:meta->test, correction:meta->correction").in("id", [...ids]).order("id"),
       named("draft_id")
     ),
     everyRow((ids) => db.from("scans").select("id, tier, status, week_start, created_at, cost_cents, carried_cents").in("id", [...ids]).order("id"), named("scan_id")),

@@ -76,8 +76,8 @@ export function Customers(p: { lines: readonly CustomerLine[]; shown: string | u
         </Scroll>
       )}
       <p className={FINE}>
-        {copy("overview.costs.customers.note", {
-          vat: euros(PRICE_TAX.rate * 100),
+        <span className="block">{copy("overview.costs.customers.note", { vat: euros(PRICE_TAX.rate * 100) })}</span>
+        {copy("overview.costs.customers.note.rates", {
           card: euros((CARD_FEES.card + CARD_FEES.billing) * 100),
           fixed: euros(CARD_FEES.fixedEurCents / 100),
           rate: String(USD_PER_EUR.rate),
@@ -226,7 +226,10 @@ export function CustomerDetail(p: { line: CustomerLine; customer: Customer | nul
         testId="costs-customer-scans"
         rows={customer.scans.map((row) => ({ ...row, name: copy("overview.costs.customer.week", { day: dayIn(SHORT_DAY, row.week) }), sub: copy(KIND[row.kind]) }))}
       />
-      <p className={FINE}>{copy("overview.costs.customer.note")}</p>
+      <p className={FINE}>
+        <span className="block">{copy("overview.costs.customer.note")}</span>
+        {copy("overview.costs.customer.note.bases")}
+      </p>
     </>
   );
 }
