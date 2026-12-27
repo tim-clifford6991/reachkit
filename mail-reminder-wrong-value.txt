@@ -1,10 +1,12 @@
-Subject: Your first page needs one line
+Subject: Check the line you added
 
 ReachKit
 
-One Line Puts Your Page Live
+Check the Line You Added
 
 Your first page is written and waiting.
+
+Your line points elsewhere, or Cloudflare’s proxy is on. Change it to match this.
 
 Check This at Cloudflare
 

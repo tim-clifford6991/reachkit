@@ -20,6 +20,8 @@ Set Proxy status to DNS only (the grey cloud). With the proxy on, the connection
 
 The full name of this record is content.cafe-linde.de.
 
+If a line named content is already there, edit it to match. Add one only if it’s missing.
+
 Open the Cloudflare dashboard and choose cafe-linde.de.
 
 Go to DNS, then Records, and press Add record.

@@ -4,13 +4,15 @@ ReachKit
 
 Hi Dana, here’s week 2 for harborplumbing.com.
 
-Add “Blog” to your website’s menu, linked to content.harborplumbing.com, so Google can find your pages. Or send this code to whoever runs your website.
-
-Menu link: <a href="https://content.harborplumbing.com/">Blog</a>
+Nothing needs you this week. Each page goes live at 9:00 AM on its day.
 
 What We Did
 
 emergency plumber austin (New page): https://content.harborplumbing.com/emergency-plumber
+
+Optional: a “Blog” link to content.harborplumbing.com in your website’s menu helps Google find your pages. Paste this code, or send it to whoever runs your website.
+
+Menu link: <a href="https://content.harborplumbing.com/">Blog</a>
 
 Your Overview shows where each page stands this week.
 

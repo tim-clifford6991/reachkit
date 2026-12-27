@@ -1,0 +1,18 @@
+Subject: Payment received
+
+ReachKit
+
+Founding place 7 of 20
+
+You’re In
+
+Your payment went through and your account is open. Sign in below.
+
+Sign In: https://app.example/auth/confirm
+
+This button can sign you in, so please don’t forward this mail.
+
+To reach a person, reply to this mail.
+
+————————————————————————
+ReachKit · Tim Clifford · Schwedter Straße 235, 10435 Berlin, Germany
