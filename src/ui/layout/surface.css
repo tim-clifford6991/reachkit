@@ -210,7 +210,7 @@
 }
 
 /* The public pages' sticky block, the offer banner over the navbar: one height that the banner is drawn at and that
- * every anchor jump and sticky part clears. A paid first page draws none. */
+ * every anchor jump and sticky part clears. A paid first page and the sign-in after a payment draw none. */
 html:has([data-public-shell]) {
   --banner-h: 0rem;
   --head-top: 0rem;

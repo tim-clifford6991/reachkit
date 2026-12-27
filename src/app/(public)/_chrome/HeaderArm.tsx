@@ -66,11 +66,13 @@ export type CtaWords = { scan: string; start: Partial<Record<Phase, string>>; bu
 /** The pages with their own price card at `#start`: the report and the free first page. */
 const STARTS = ["/scan/", "/first-page/"];
 const CTA = "btn btn-primary btn-sm px-3 sm:btn-md sm:px-4";
+/** Someone who has paid is asked to start nothing. */
+const UNPAID = "group-has-[[data-paid]]/shell:hidden";
 
 /** Narrower from `lg` to `xl`, where a report's copy link and the nav share the bar. */
-const SCAN = `${SCAN_LOOK} lg:max-xl:px-2 max-md:hidden group-has-[[data-paid]]/shell:hidden`;
-/** On a page with its own price card or a paid first page the plain Start gives way; the price card is a `div`, so the scan section the landing names `#start` is not one. */
-const GIVES_WAY = "group-has-[div#start]/shell:hidden group-has-[[data-paid]]/shell:hidden";
+const SCAN = `${SCAN_LOOK} lg:max-xl:px-2 max-md:hidden ${UNPAID}`;
+/** On a page with its own price card the plain Start gives way; the price card is a `div`, so the scan section the landing names `#start` is not one. */
+const GIVES_WAY = "group-has-[div#start]/shell:hidden";
 
 /** The header's two asks: Start Now solid, narrower on a phone so the wordmark fits, and from `md` the scan; below it the scan is in the menu. */
 export function HeaderCta(p: { words: CtaWords }): React.JSX.Element {
@@ -80,7 +82,7 @@ export function HeaderCta(p: { words: CtaWords }): React.JSX.Element {
   return (
     <>
       <ToField className={SCAN}>{p.words.scan}</ToField>
-      <Link href={path === "/" ? "#offer" : "/pricing#offer"} prefetch={false} className={`${CTA} ${owns ? GIVES_WAY : ""}`}>
+      <Link href={path === "/" ? "#offer" : "/pricing#offer"} prefetch={false} className={`${CTA} ${UNPAID} ${owns ? GIVES_WAY : ""}`}>
         {start}
       </Link>
       {/* The page says what it asks: its price card is `#start`, a paid first page carries `data-paid`; CSS reads it, so nothing flickers. */}

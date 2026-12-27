@@ -96,7 +96,7 @@ const { FIXTURE_REPORT } = await import("../../src/app/(public)/scan/[domain]/_f
 const { createCheckoutSession } = await import("../../src/lib/account/checkout/session");
 const { checkoutParams } = await import("../../src/lib/account/checkout/params");
 const { hasActiveAccess, planOf } = await import("../../src/lib/account/billing");
-const { deadLinkPath, LANDING_QUERY_KEY } = await import("../../src/lib/account/identity/addresses");
+const { checkoutSignInPath, LANDING_QUERY_KEY } = await import("../../src/lib/account/identity/addresses");
 const { advanceSequences, scheduleSequence } = await import("../../src/lib/mail/leads/sequence");
 const { __setVendorTransportForTesting } = await import("../mail/resend-stub");
 const { MAIL_KINDS } = await import("../../src/lib/mail/kinds");
@@ -519,7 +519,7 @@ describe("Start → Checkout → webhook → magic link → /setup (JN-002 steps
     const mail = mails[0] as SentMail;
     expect(mail.to).toEqual([ADDRESS]);
     expect(mail.html).toContain("mail.magicLink.paid.line");
-    expect(mail.html).toContain("mail.magicLink.action");
+    expect(mail.html).toContain("mail.magicLink.paid.action");
 
     // The link points at this deployment's own sign-in route and at a
     // token that was written down as a hash and nowhere else.
@@ -554,13 +554,13 @@ describe("Start → Checkout → webhook → magic link → /setup (JN-002 steps
     // Single use: the second arrival is a dead link, and a dead link says
     // only that it is dead (REQ-098 c7).
     const second = await followTheLink(link);
-    expect(second.headers.get("location")).toBe(`https://app.example.com${deadLinkPath()}`);
+    expect(second.headers.get("location")).toBe(`https://app.example.com${checkoutSignInPath(true)}`);
     expect(second.cookies.get(FAKE_AUTH_COOKIE)).toBeUndefined();
     // A token nobody ever issued lands in exactly the same place.
     const invented = new URL(link);
     invented.searchParams.set("token_hash", "not-a-token-anyone-issued");
     const inventedArrival = await followTheLink(invented);
-    expect(inventedArrival.headers.get("location")).toBe(`https://app.example.com${deadLinkPath()}`);
+    expect(inventedArrival.headers.get("location")).toBe(`https://app.example.com${checkoutSignInPath(true)}`);
 
     // And the founder who has signed in once goes into the product next
     // time, not back to setup (REQ-024 c4/c5).

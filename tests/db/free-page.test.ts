@@ -16,6 +16,7 @@ vi.mock("@/lib/first-page", () => ({
   firstPage: async (a: FirstPageInput): Promise<FirstPageResult> => {
     if (a.sentence === undefined && a.website.startsWith("unreadable")) return { kind: "failed", reason: "site_unreadable", why: "", retry: "no", cents: 0 };
     written.push(a.website);
+    if (a.website.startsWith("broken")) throw new Error("one half failed while the other still buys");
     await a.save({ version: 1 });
     await a.onStage({ done: "written" });
     const title = `Cakes from ${a.website}`, question = `Who bakes for ${a.website}?`;
@@ -77,6 +78,25 @@ it("a network's third new page of the day is kept, and nothing is paid for it", 
   for (const id of [one_, two, three]) await deliver(id);
   expect(written).toEqual(["bakery.com", "one-shop.com", "two-shop.com"]);
   expect(one("select first_page->>'notBefore' is not null from scans where domain = 'three-shop.com';")).toBe("t");
+});
+
+it("a run holds its page against a retry, a late job and the visitor's words, until ten minutes are over", async () => {
+  const bought = () => written.filter((website) => website === "broken.com").length;
+  const { holdWithWords } = await import("@/lib/free-page/store");
+  const id = await lead("broken.com", "e1@example.com", "net-g");
+  const scan = one(`select scan_id from leads where id = '${id}';`);
+  await deliver(id);
+  // The run threw. Its claim stays, whatever time the next job believes it is.
+  await deliver(id);
+  await (await import("@/lib/mail/leads/giveaway")).deliverFirstPage(id, new Date(Date.now() + 3_600_000));
+  await (await import("@/lib/mail/leads/giveaway")).deliverFirstPage(id, new Date(Date.now() - 3_600_000));
+  expect(await holdWithWords(scan, { sentence: "Cafe." })).toBe(false);
+  expect(bought()).toBe(1);
+  psql(["-v", "ON_ERROR_STOP=1", "-c", `update scans set free_page_claimed_at = now() - interval '11 minutes' where id = '${scan}';`]);
+  // Late by an hour in the queue, it still holds the page from now.
+  await (await import("@/lib/mail/leads/giveaway")).deliverFirstPage(id, new Date(Date.now() - 3_600_000));
+  await Promise.all([deliver(id), deliver(id)]);
+  expect(bought()).toBe(2);
 });
 
 it("a page written from one visitor's words is shown to that visitor alone", async () => {

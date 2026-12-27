@@ -218,7 +218,7 @@ function OwnFrame(p: { state: Flow; mine: Mine; children: React.ReactNode }): Re
   const site = (
     <span className="flex min-w-0 items-center gap-2">
       <SiteMark domain={p.state.domain} hasLogo={false} size={20} />
-      <span className="num text-base-content/70 min-w-0 truncate text-sm lg:break-all lg:whitespace-normal" title={p.state.domain}>{p.state.domain}</span>
+      <span className="text-base-content/70 min-w-0 font-mono text-sm max-lg:truncate lg:break-all" title={p.state.domain}>{p.state.domain}</span>
     </span>
   );
   const badge = <span className="badge badge-sm shrink-0">{copy("first-page.not-live")}</span>;

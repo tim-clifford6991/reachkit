@@ -6,6 +6,7 @@ import { measured } from "@/lib/measure/measured";
 import type { CopyKey } from "@/lib/presentation/copy";
 import type { GuideView } from "@/lib/publish/destinations/hosted/dns-guide";
 import type { ListRow, MailBlock } from "../../blocks/types";
+import { signInAction } from "../magic-link";
 import { recordBlocks } from "../record";
 
 // Keys named once, so the string-literal sweep never reads a key field as a written sentence.
@@ -77,7 +78,7 @@ export function buildSetupReminder(a: { signInHref: string; connect?: ConnectPen
       ...(a.connect === undefined
         ? [{ block: "list", items: measured(STEPS, a.at), emptyLine: HEADING } as const]
         : connectBlocks(a.connect)),
-      { block: "action", label: a.connect === undefined ? ACTION : CONNECT_ACTION, href: a.signInHref },
+      ...signInAction(a.connect === undefined ? ACTION : CONNECT_ACTION, a.signInHref),
       { block: "founder", text: a.place === true ? FOUNDER_PLACE : FOUNDER },
     ],
   };
