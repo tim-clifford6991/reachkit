@@ -82,7 +82,7 @@ export interface PackGap {
 
 export interface ContextPack {
   version: 1;
-  type: WrittenType;
+  type: WrittenType; /** The free first page (SPEC §2): the business's own pages that answer its question, whole or in part, as text to write from. */ first?: { pages: { url: string; text: string }[] };
   /** A live page an earlier rule refreshed: its title was its live one, so it is not judged as a new page's. */ refreshed?: true;
   /** The query's own type, where the ladder fell from it to `type`: the needs the page keeps of it (`packNeeds`). */ own?: WrittenType;
   builtAt: string;
@@ -178,7 +178,7 @@ export function packStatements(pack: ContextPack): string[] {
             `${measured.questions.filter((q) => q.namesBusiness).length} ${measured.engines.length} ` +
             measured.questions.map((q) => `${q.search} ${q.citedSites}`).join(" "),
         ]),
-    ...(pack.ownData === undefined ? [] : [pack.ownData.passage]),
+    ...(pack.first?.pages.map((page) => page.text) ?? []), ...(pack.ownData === undefined ? [] : [pack.ownData.passage]),
     // Another's sum is backed by its claim alone, beside its page's link.
     ...(pack.sums ?? []).flatMap((sum) => sum.steps.map((step) => `${step.times}${sum.of === pack.business.domain ? ` ${step.is}` : ""}`)),
     ...(pack.worked ?? []),

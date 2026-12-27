@@ -1,0 +1,143 @@
+// The free first page, whole: only the database, the ledger's rows, the network, the vendor and the model are stand-ins.
+import "../generate/env";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { CAPS, FREE_DAY_C } from "@/lib/config/constants";
+import type { FirstPageInput, FirstPageSaved, FirstPageStage } from "@/lib/first-page";
+
+const HOME = "https://muehlenbrot-beispiel.de/";
+const CAKES = `${HOME}torten`;
+const DISHES = Array.from({ length: 850 }, (_, i) => `<p>Brot Nummer ${i}, aus Roggen und Weizen, frisch aus dem Ofen für die ganze Familie und den Tag.</p>`).join("");
+const LAST = "Hochzeitstorten backen wir auch glutenfrei, ab 180 Euro für zwei Etagen.";
+const SITE: Record<string, string> = {
+  [HOME]: `<html lang="de"><head><title>Mühlenbrot</title><meta property="og:site_name" content="Mühlenbrot"></head><body><h1>Mühlenbrot, die Bäckerei in Ottersbach</h1><p>Wir backen das Brot für Ottersbach und die Dörfer, und das seit 1987 mit der Hand.</p><p>Sie finden uns in der Mühlgasse 4 in Ottersbach.</p><a href="/torten">Torten</a></body></html>`,
+  [CAKES]: `<html lang="de"><head><title>Unsere Karte</title></head><body><h1>Unsere Karte</h1>${DISHES}<p>${LAST}</p></body></html>`,
+};
+const QUESTION = "Wer backt in Ottersbach eine glutenfreie Hochzeitstorte?";
+const TITLE = "Glutenfreie Hochzeitstorten aus Ottersbach";
+const asked = (question: string, title: string) => ({ need: "", question, title, facts: [{ url: HOME, words: LAST }] });
+const ANSWERS: Record<string, unknown> = {
+  "first-page_read": {
+    business: { name: "Mühlenbrot", category: "Bäckerei", sells: ["Brot", "Torten"], town: "Ottersbach", country: "DE", competitors: ["Backhaus Nord"], tone: "Freundlich, als wir" },
+    questions: [
+      asked("Lohnt sich eine glutenfreie Hochzeitstorte?", "Glutenfrei feiern"),
+      asked("Welche Bäckerei gibt es in Ottersbach?", "Bäckerei in Ottersbach"),
+      { ...asked("Wer liefert Brot nach Ottersbach?", "Brot für Ottersbach"), facts: [{ url: HOME, words: "Wir liefern jeden Morgen." }] },
+      asked(QUESTION, TITLE),
+    ],
+  },
+  "first-page_judge": {
+    verdicts: (["advice", "one_to_choose", "one_to_choose", "one_to_choose"] as const).map((best, index) => ({ index, best, page: index === 1 ? HOME : null, lasts: true, sameAs: null, asked: index === 3 ? "sometimes" : "often" })),
+  },
+  "first-page_names": { names: ["Konditorei Tann", "Erfunden"] },
+  "first-page_write": {
+    slug: "torten", description: "Mühlenbrot in Ottersbach backt Hochzeitstorten auch glutenfrei, ab 180 Euro für zwei Etagen. Kommen Sie in der Mühlgasse 4 vorbei.",
+    answer: "Ja, wir von Mühlenbrot backen in Ottersbach auch glutenfreie Hochzeitstorten. Zwei Etagen kosten ab 180 Euro.",
+    takeaways: [`Sie finden uns in der [Mühlgasse 4](${HOME}).`, `Wir backen seit 1987 [mit der Hand](${HOME}).`],
+    sections: [{ key: "what", heading: "Was bekommen Sie?", body: `Eine Hochzeitstorte mit zwei Etagen gibt es bei uns [auch glutenfrei](${CAKES}). Der Preis beginnt bei 180 Euro.` }],
+    closing: `Besuchen Sie uns [in der Mühlgasse](${HOME}).`, faq: [], updated: "",
+    first: { facts: [{ says: "Der Preis beginnt bei 180 Euro.", words: LAST, url: HOME }, { says: "Wir liefern überall hin.", words: "Wir liefern jeden Morgen.", url: HOME }], missing: ["Wie lange vorher man bestellt"] },
+  },
+  generate_fit_check: { suspected: [] },
+};
+
+const world = vi.hoisted(() => ({ calls: [] as string[], down: new Set<string>(), free: 0, cents: 0, ledger: new Map<string, unknown>(), online: true, prompts: {} as Record<string, { system: string; user: string }> }));
+
+vi.mock("@anthropic-ai/sdk", () => ({
+  default: class {
+    messages = {
+      create: async (request: { system: string; messages: { content: string }[]; tools: { name: string }[] }) => {
+        const name = request.tools[0]!.name;
+        world.calls.push(name);
+        world.prompts[name] = { system: request.system, user: request.messages[0]!.content };
+        if (world.down.has(name)) throw new Error("unavailable");
+        return { content: [{ type: "tool_use", input: ANSWERS[name] }], stop_reason: "tool_use", usage: { input_tokens: 12_000, output_tokens: 1500 } };
+      },
+    };
+  },
+}));
+vi.mock("@/lib/vendors/dataforseo", async (original) => ({
+  ...(await original<object>()),
+  llmScraper: async () => {
+    world.calls.push("chatgpt");
+    return { kind: "measured", value: { answered: true, text: "Fragen Sie die Konditorei Tann.", citedDomains: [] }, at: new Date() };
+  },
+}));
+vi.mock("@/lib/egress/safe-fetch", async (original) => ({
+  ...(await original<object>()),
+  safeFetch: async (url: string) => {
+    const html = world.online ? SITE[url] : undefined;
+    return html === undefined ? { ok: false, reason: "timeout", url, readAt: new Date() } : { ok: true, status: 200, url, html, bytes: html.length, readAt: new Date(), headers: { "content-type": "text/html" } };
+  },
+}));
+vi.mock("@/lib/db", () => {
+  const rows = { select: () => rows, eq: () => rows, limit: async () => ({ data: [{ cost_cents: world.cents, site_id: null }], error: null }) };
+  return { dbAdmin: () => ({ rpc: async () => ({ data: world.free, error: null }), from: () => rows }) };
+});
+vi.mock("../../src/lib/costs/cache", () => ({
+  readCache: async (a: { source: string; cacheKey: string; freshnessDays: number }) => {
+    const payload = a.freshnessDays > 0 ? world.ledger.get(`${a.source}|${a.cacheKey}`) : undefined;
+    return payload === undefined || (payload as { parseOutcome?: string }).parseOutcome === "unavailable" ? null : { payload, storedAt: new Date() };
+  },
+}));
+vi.mock("../../src/lib/costs/ledger", () => ({
+  writeFetchRow: async (row: { source: string; cacheKey: string; costCents: number; payload: unknown }) => {
+    world.cents += row.costCents;
+    world.ledger.set(`${row.source}|${row.cacheKey}`, row.payload);
+  },
+}));
+
+const { firstPage } = await import("@/lib/first-page");
+let saved: FirstPageSaved | null;
+let stages: FirstPageStage[];
+const run = (a: Partial<FirstPageInput> = {}) =>
+  firstPage({ scanId: "row", website: "muehlenbrot-beispiel.de", upTo: "page", saved, save: async (kept) => void (saved = structuredClone(kept)), onStage: async (stage) => void stages.push(stage), ...a });
+
+beforeEach(() => {
+  Object.assign(world, { calls: [], free: 0, cents: 0, online: true, prompts: {} });
+  world.down.clear();
+  world.ledger.clear();
+  saved = null;
+  stages = [];
+});
+
+describe("the free first page", () => {
+  it("writes the one question that asks for a business and no page answers, from the end of a long menu", async () => {
+    const result = await run();
+    if (result.kind !== "page") throw new Error(JSON.stringify(result));
+    const { page } = result;
+    expect(page).toMatchObject({ question: QUESTION, title: TITLE, nextQuestions: [], business: { language: "de", town: "Ottersbach", competitors: [] }, chatgpt: { names: ["Konditorei Tann"], namesBusiness: false }, missing: { show: false } });
+    // The passage is found on the page that holds it, whatever address the model gave.
+    expect(page.facts).toEqual([{ text: LAST, url: CAKES }]);
+    expect(page.bodyMarkdown).toContain("180 Euro");
+    expect(world.prompts["first-page_write"]!.user).toContain(LAST);
+    expect(world.prompts["first-page_read"]!.system).not.toContain("Mühlgasse");
+    expect(stages.map((stage) => ("done" in stage ? stage.done : stage.at)).filter((stage) => stage !== "asked")).toEqual(["reading", "reading", "read", "question", "written", "checked"]);
+  });
+
+  it("never returns a page its claims check did not judge, and a retry buys nothing twice", async () => {
+    world.down.add("generate_fit_check");
+    expect(await run()).toMatchObject({ kind: "failed", reason: "no_answer", retry: "now" });
+    world.down.clear();
+    world.calls = [];
+    expect((await run()).kind).toBe("page");
+    expect(world.calls).toEqual(["generate_fit_check"]);
+    world.calls = [];
+    expect((await run()).kind).toBe("page");
+    expect(world.calls).toEqual([]);
+  });
+
+  it("stops at the page's own 45 cents and at the day's free budget, and says which", async () => {
+    world.cents = CAPS.FIRST_PAGE_C - 1;
+    expect(await run()).toMatchObject({ reason: "page_budget_used", retry: "no" });
+    Object.assign(world, { cents: 0, free: FREE_DAY_C });
+    expect(await run()).toMatchObject({ reason: "day_budget_used", retry: "tomorrow" });
+    expect(world.calls).toEqual([]);
+  });
+
+  it("writes from the visitor's own words where the website cannot be read", async () => {
+    world.online = false;
+    expect(await run()).toMatchObject({ reason: "site_unreadable", cents: 0 });
+    const result = await run({ sentence: `Mühlenbrot ist eine Bäckerei in Ottersbach, Mühlgasse 4, und wir backen seit 1987 mit der Hand. ${LAST}` });
+    expect(result).toMatchObject({ kind: "page", page: { question: QUESTION, facts: [{ text: LAST, url: HOME }] } });
+  });
+});

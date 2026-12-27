@@ -25,7 +25,7 @@ export {
   type VendorFailure,
 } from "./refusal";
 
-export type CapName = "FREE" | "DEEP" | "WEEK" | "DRAFT";
+export type CapName = "FREE" | "DEEP" | "WEEK" | "DRAFT" | "FIRST_PAGE";
 
 /** Each cap's figure: what a context refuses a call against, and what `remainingCents()` reads. */
 export const CAP_VALUES: Readonly<Record<CapName, number>> = {
@@ -33,6 +33,7 @@ export const CAP_VALUES: Readonly<Record<CapName, number>> = {
   DEEP: CAPS.DEEP_C,
   WEEK: CAPS.WEEK_C,
   DRAFT: CAPS.DRAFT_C,
+  FIRST_PAGE: CAPS.FIRST_PAGE_C,
 };
 
 /** What a context has ledgered and holds in flight. */

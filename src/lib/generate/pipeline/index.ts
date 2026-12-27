@@ -163,6 +163,8 @@ interface Finished {
   notes: number;
   /** The pack with the sums its table states. */
   summed: ContextPack;
+  /** What the free first page's writer listed beside it. */
+  first?: PageParts["first"];
 }
 
 export async function generateDraft(c: CostContext, a: GenerateInputs): Promise<GenerateOutcome> {
@@ -295,9 +297,9 @@ export async function generateDraft(c: CostContext, a: GenerateInputs): Promise<
       const closed = closing !== "" && words.trimEnd().endsWith(closing);
       const body = closed ? words.trimEnd().slice(0, -closing.length) : words;
       const tabled = compared === null ? body : withTable(body, glance, [compared.markdown, compared.currencies, compared.checked].filter((line) => line !== null).join("\n\n"), pack.answerCounts);
-      return withList(withClosing(applyLinks(tabled, { ...linking, appendUnder: own, appendLead: copyIn(pack.locale?.language ?? "en", "body.related.lead") }), closed ? closing : "", actionUrl(laid.closing, a.links, a.site.domain)));
+      return withList(withClosing(applyLinks(tabled, { ...linking, appendUnder: own, appendLead: copyIn(pack.locale?.language ?? "en", "body.related.lead"), appendMissing: pack.first === undefined }), closed ? closing : "", actionUrl(laid.closing, a.links, a.site.domain)));
     };
-    return { laid, writer, markdown: lay(writer), lay, notes: notes.dropped, summed: withTableSums(pack, compared) };
+    return { laid, writer, markdown: lay(writer), lay, notes: notes.dropped, summed: withTableSums(pack, compared), first: asWritten.first };
   };
 
   const metaOf = (page: Finished, repairs: readonly RepairRecord[], outcome?: BatteryOutcome): Record<string, unknown> => {
@@ -306,6 +308,7 @@ export async function generateDraft(c: CostContext, a: GenerateInputs): Promise<
     return {
       ...baseMeta,
       pack: page.summed,
+      ...(page.first === undefined ? {} : { first: page.first }),
       description: page.laid.body.description,
       // "Three to six questions buyers ask, stored as `drafts.meta.faq`" —
       // beside the page, never in its body.

@@ -8,7 +8,7 @@ import { contentTypeOf } from "@/lib/opportunities/content-type";
 import { registrableDomain } from "@/lib/market/rivals/domains";
 import { pageTypeOf } from "@/lib/opportunities/page-type";
 import { stillAsked, type FitVerdict } from "../claims/fit";
-import { lengthRangeFor } from "../length";
+import { lengthRangeFor, typeLength } from "../length";
 import { sourcesNeed } from "../templates";
 import { runHardRules, type BatteryOutcome } from "../rules";
 import { namedRivals } from "../rules/rivals";
@@ -76,7 +76,8 @@ export function batteryBasis(a: {
   // A page's length follows the options or gaps it covers.
   const covered = table !== null ? table.options.length + (table.baseline === null ? 0 : 1) : (pack.gaps?.length ?? 0);
   // A kept page's own range ignores what it covers, but the room its pack fills counts its options (it has no gap sections).
-  const rangeOf = (fitted: boolean) => lengthRangeFor(whole, { questions: pack.questions.length, covered: kept && (!fitted || table === null) ? 0 : covered, voice: voiceLength(pack.voice), kept, fitted });
+  // The first page's own length already follows what its pages say.
+  const rangeOf = (fitted: boolean) => pack.first !== undefined ? typeLength(whole) : lengthRangeFor(whole, { questions: pack.questions.length, covered: kept && (!fitted || table === null) ? 0 : covered, voice: voiceLength(pack.voice), kept, fitted });
   const held = rangeOf(false);
   const fitted = rangeOf(true);
   /** What `cites_market` holds the page to, as the writer is told it. */
@@ -169,8 +170,8 @@ export function batteryInputs(b: BatteryBasis, page: CheckedPage, markdown: stri
     description: page.description,
     faq: page.faq,
     pageType: b.pageType,
-    // SPEC §0 *Stop: unsupported*: the one model judgement, on a list page only.
-    ...(b.ownWords !== true && pack.type === "listicle" && pack.profile?.knowledge !== undefined
+    // SPEC §0 *Stop: unsupported*: the one model judgement, on a list page and the free first page.
+    ...(b.ownWords !== true && (pack.first !== undefined || (pack.type === "listicle" && pack.profile?.knowledge !== undefined)) && pack.profile !== null
       ? { knowledge: pack.profile, market: pack.business.market }
       : {}),
     site,

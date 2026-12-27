@@ -9,7 +9,7 @@ export type FirstPageStage =
   | { done: "read"; pages: number }
   /** None of the `pagesChecked` pages answers it; 0 where the visitor's own words stand in for the site. */
   | { done: "question"; question: string; pagesChecked: number }
-  /** `null`: ChatGPT gave no answer in time. That is no failure, and the page does not wait for it. */
+  /** `null`: ChatGPT gave no answer within a minute. That is no failure, and the page is written beside it. */
   | { done: "asked"; chatgpt: ChatGptAnswer | null }
   | { done: "written" }
   | { done: "checked" };

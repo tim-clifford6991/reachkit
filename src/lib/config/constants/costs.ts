@@ -55,6 +55,9 @@ export const CAPS = Object.freeze({
    *  expensive failed attempts (~164¢ on one day) plus one more full write and its fix. It paces a day's
    *  pages and is never why a day has none: past it, each attempt of a date with no page opens with one page's room. */
   DRAFT_C: 250,
+  /** One website's free first page (SPEC §2), summed over every retry on its scan row. Reserved: the read ~10¢, its judgement
+   *  ~2¢, ChatGPT 0.12¢, a write or its fix ~20¢ each; billed, about 17¢ before any fix. */
+  FIRST_PAGE_C: 45,
   DAILY_SITE_C: 150,
   /** The test sites' one shared day, summed across them, while the owner proves sources on them. */
   TEST_DAY_C: 1000,
@@ -198,12 +201,20 @@ export const WRITE_AIM_MAX_WORDS = 2400;
  * finer. Measured writes billed 22,089 and 22,131 tokens against ~14,150 estimated (1.56), its
  * research calls 21,656 and 24,831 against 15,750 and 16,750 (1.48 at most). Reserving under the
  * bill let the ledger settle 56.10¢ for 63.55¢ billed. */
-export const INFERENCE_INPUT_RESERVE: Readonly<Partial<Record<string, number>>> = Object.freeze({ "generate.write": 1.6, "generate.research": 1.5 });
+export const INFERENCE_INPUT_RESERVE: Readonly<Partial<Record<string, number>>> = Object.freeze({ "generate.write": 1.6, "generate.research": 1.5, "first-page.write": 1.6, "first-page.read": 1.6 });
 
 export const INFERENCE_MAX_OUTPUT_TOKENS = Object.freeze({
   /** Up to four offerings (a name, a category, a weight), a kind and a reach
    *  beside the seven fields: ~120 more. */
   profile: 900,
+  /** The free first page's one read of a site: the business (~300) and eight questions with their passages (~200 each). */
+  "first-page.read": 2800,
+  /** One verdict of ~45 for each of those questions. */
+  "first-page.judge": 700,
+  /** The names in one ChatGPT answer. */
+  "first-page.names": 300,
+  /** A page of at most 750 words, its passages and what is missing: ~1,900 billed for 530 words in English, more in German. */
+  "first-page.write": 6144,
   "question-phrasing": 800,
   /** `{ pairs: { search, sameAs }[] }` over at most the pass's candidates:
    *  ~25 a pair. Sized to a whole batch pairing: 2,397 tokens in is about 70 topics, ~1,750 out, cut off at 512.
@@ -314,6 +325,11 @@ export const INFERENCE_ATTEMPTS: Readonly<Partial<Record<keyof typeof INFERENCE_
  *  a changed fact is judged once per change, however often the site is read. */
 export const INFERENCE_REUSE_D: Readonly<Partial<Record<keyof typeof INFERENCE_MAX_OUTPUT_TOKENS, number>>> = Object.freeze({
   "generate.fact_change": 90,
+  // One website's first page is read and judged once, whoever asks next and however often a run is retried.
+  "first-page.read": 7,
+  "first-page.judge": 7,
+  "first-page.names": 7,
+  "first-page.write": 7,
   profile: 30,
   "site-profile": 30,
   "question-phrasing": 30,

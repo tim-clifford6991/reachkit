@@ -3,6 +3,7 @@ import type { WrittenType } from "@/lib/opportunities/content-type";
 import type { Language } from "@/lib/locale/locales";
 import { DE_TEMPLATES } from "./de";
 import { documentation } from "./documentation";
+import { firstPage } from "./first-page";
 import { howTo } from "./how-to";
 import { insights } from "./insights";
 import { listicle } from "./listicle";
@@ -10,6 +11,7 @@ import { offering } from "./offering";
 import { pair } from "./pair";
 import { ideas, qa } from "./qa";
 import { research } from "./research";
+import type { ContextPack } from "../pipeline/pack";
 import type { Template, TemplateWords } from "./types";
 
 export type { PackNeed, PackRequirement, SectionFacts, Template } from "./types";
@@ -24,8 +26,8 @@ export const TEMPLATES: Readonly<Record<WrittenType, Template>> = Object.freeze(
   offering,
 });
 
-/** The template a pack is written to: its type's, a Q&A's on ideas or a method, or a comparison's with one competitor. */
-export const templateOf = (pack: { type: WrittenType; ideas?: true; pair?: string }): Template => (pack.ideas === true ? ideas : pack.pair !== undefined ? pair : TEMPLATES[pack.type]);
+/** The template a pack is written to: its type's, a Q&A's on ideas or a method, a comparison's with one competitor, or the free first page's. */
+export const templateOf = (pack: { type: WrittenType; ideas?: true; pair?: string; first?: ContextPack["first"] }): Template => (pack.first !== undefined ? firstPage(pack.first.pages) : pack.ideas === true ? ideas : pack.pair !== undefined ? pair : TEMPLATES[pack.type]);
 
 /** Each language's own template words. English has none: the templates are
  *  written in it. Adding a language is one file like `./de.ts` and one row
