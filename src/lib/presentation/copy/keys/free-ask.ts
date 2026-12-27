@@ -3,9 +3,11 @@ import type { CopyPartition } from "../registry.ts";
 
 export const FREE_ASK_COPY = Object.freeze({
   "turn.hero.free": "Your first page, written for you. Free.",
-  "turn.hero.quick": "No account. About a minute.",
+  "turn.hero.quick": "No account. Next, we ask where to send it.",
   "turn.banner": "Your First Page Is Free.",
   "turn.first": "Not sure yet? Get your first page free.",
+  "turn.trial": "Yes. We write your first page free, with no account.",
+  "turn.removed": "The site’s owner asked us to remove this report. To bring it back, write to {address}.",
   "turn.start": "Ready now? Start today.",
   "turn.free": "Free before you pay: your first page.",
   "turn.signin": "No account yet? Get your first page free.",

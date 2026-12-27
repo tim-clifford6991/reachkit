@@ -1,8 +1,11 @@
 // The one answer page first published in ReachKit v2, brought back at its old address. The answer
 // comes first and names no product of ours; ReachKit appears after it. Every Seobility and Moz
 // figure was read on the vendor's own page on 2026-10-15.
+import { turnedTo } from "@/lib/free-page/turn";
 import { PRODUCT as P } from "./product";
 import type { Answer } from "./types";
+
+const FREE_TIER = turnedTo({ name: "ReachKit free scan", terms: "free, no account" }, { name: "ReachKit free page", terms: "free, sent by email" });
 
 export const ANSWERS: readonly Answer[] = [
   {
@@ -32,10 +35,9 @@ export const ANSWERS: readonly Answer[] = [
             { name: "Moz Keyword Gap", terms: "part of Competitive Research", limit: "up to 3", amount: 3 },
             { name: "Seobility Premium", terms: "paid, 14-day trial", limit: "20 competitors", amount: 20 },
             {
-              name: "ReachKit free scan",
-              terms: "free, no account",
-              limit: `the ones on Google's first page for ${P.searches} searches`,
-              amount: null,
+              ...FREE_TIER,
+              limit: turnedTo(`the ones on Google's first page for ${P.searches} searches`, "one page written, no competitors"),
+              amount: turnedTo(null, 0),
               ours: true,
             },
             { name: "ReachKit", get terms() { return `${P.price} a month`; }, limit: `up to ${P.competitors}, every Monday`, amount: Number(P.competitors), ours: true },
@@ -48,7 +50,7 @@ export const ANSWERS: readonly Answer[] = [
             { name: "Seobility Basic", terms: "free", limit: "10 searches · weekly", amount: 10 },
             { name: "Seobility Premium", terms: "paid", limit: "300 searches · daily", amount: 300 },
             { name: "Moz Pro Campaigns", terms: "free trial", limit: "weekly · count not stated", amount: null },
-            { name: "ReachKit free scan", terms: "free, no account", limit: `${P.searches} searches · once`, amount: Number(P.searches), ours: true },
+            { ...FREE_TIER, limit: turnedTo(`${P.searches} searches · once`, "one page written, no searches"), amount: turnedTo(Number(P.searches), 0), ours: true },
             {
               name: "ReachKit",
               get terms() {
@@ -114,12 +116,18 @@ export const ANSWERS: readonly Answer[] = [
       {
         q: "Does ReachKit have a free competitor analysis tool?",
         get a() {
-          return `In part. ReachKit's free scan checks ${P.searches} Google searches buyers in your market make and shows the competitors on the first page of them, with no account. It does not list their search terms or the sites that link to them. The paid plan, ${P.price} a month, follows up to ${P.competitors} competitors and checks them again every week.`;
+          return turnedTo(
+            `In part. ReachKit's free scan checks ${P.searches} Google searches buyers in your market make and shows the competitors on the first page of them, with no account. It does not list their search terms or the sites that link to them. The paid plan, ${P.price} a month, follows up to ${P.competitors} competitors and checks them again every week.`,
+            `No. ReachKit gives one written page free, and asks for your email address. The paid plan, ${P.price} a month, checks ${P.searches} Google searches buyers in your market make, follows up to ${P.competitors} competitors and checks them again every week. It does not list their search terms or the sites that link to them.`
+          );
         },
       },
       {
         q: "What does ReachKit check for free?",
-        a: `The free scan gives a Visibility Score (one number for how easy you are to find), the competitors that show up instead of you, whether AI answers mention or link you, and what's holding your site back across up to ${P.freePages} pages. The free on-page check reads one page's title, the text Google shows under its link, main heading, main address, whether Google may list it, business details Google can read, link previews, phone layout, image descriptions and language. Neither needs an account or an email.`,
+        a: turnedTo(
+          `The free scan gives a Visibility Score (one number for how easy you are to find), the competitors that show up instead of you, whether AI answers mention or link you, and what's holding your site back across up to ${P.freePages} pages. The free on-page check reads one page's title, the text Google shows under its link, main heading, main address, whether Google may list it, business details Google can read, link previews, phone layout, image descriptions and language. Neither needs an account or an email.`,
+          `The free on-page check reads one page's title, the text Google shows under its link, main heading, main address, whether Google may list it, business details Google can read, link previews, phone layout, image descriptions and language. It needs no account and no email. ReachKit also writes one page for your website free: that needs no account, only an email address to send it to.`
+        ),
       },
     ],
     checked: "2026-10-15",
