@@ -63,7 +63,7 @@ export const META_COPY = Object.freeze({
   "meta.teardowns.description": "How real products present themselves to buyers on Google and in AI answers, read from the outside, dated and revised.",
   "meta.tools.title": "Free SEO Tools · ReachKit",
   "meta.tools.description": "Free SEO tools with no account: preview how a page looks in Google and when shared, and check the tags search engines read on any page.",
-  "meta.tools.meta.title": "Meta Tag Preview · ReachKit",
+  "meta.tools.meta.title": "Google Search Preview · ReachKit",
   "meta.tools.meta.description": "Free, no account: see how a page looks in a Google result and when shared on X, LinkedIn or Slack, and which title, description and share tags are missing.",
   "meta.tools.onpage.title": "Free On-Page SEO Check · ReachKit",
   "meta.tools.onpage.description": "Free, no account: check one page’s title, meta description, main heading, canonical, indexing, structured data, share tags, phone layout and image text.",

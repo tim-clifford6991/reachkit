@@ -1,24 +1,25 @@
-// The one field both free tools ask for: a page address, sent back to the same address as `?url=`.
+// The one field every free tool asks for, sent back to the same address as `?url=`. The `#` moves the reader and the keyboard to the answer.
 // A plain GET form: it works with no script, and the result is a page of its own the visitor can
 // share.
 import type React from "react";
 import { ArrowRight, Check } from "lucide-react";
 import { copy } from "@/lib/presentation/copy";
-import type { PageRead } from "./read";
+import { RESULT_ID } from "./parts";
+import type { Tool } from "./tools";
 
 const FIELD_ID = "tool-url";
 const FIELD_NAME = "url";
 const INPUT_MODE = "url";
 const AUTO_COMPLETE = "url";
-/** The costs line is one key, its parts set apart by middle dots. */
+/** The ticks are one key, its parts set apart by middle dots. */
 const COST_GAP = " · ";
 
 /** The field in its card, and under the button what a check costs the visitor, one tick each. */
-export function ToolForm(p: { value: string }): React.JSX.Element {
+export function ToolForm(p: { value: string; words: Tool["field"] }): React.JSX.Element {
   return (
-    <form method="get" className="card bg-base-100 card-body min-w-0 gap-2.5 shadow-(--shadow-card)" data-testid="tool-form">
+    <form method="get" action={`#${RESULT_ID}`} className="card bg-base-100 card-body min-w-0 gap-2.5 shadow-(--shadow-card)" data-testid="tool-form">
       <label htmlFor={FIELD_ID} className="text-sm font-semibold">
-        {copy("tools.field.label")}
+        {copy(p.words.label)}
       </label>
       <input
         id={FIELD_ID}
@@ -27,16 +28,16 @@ export function ToolForm(p: { value: string }): React.JSX.Element {
         inputMode={INPUT_MODE}
         autoComplete={AUTO_COMPLETE}
         defaultValue={p.value}
-        placeholder={copy("tools.field.placeholder")}
+        placeholder={copy(p.words.placeholder)}
         className="input w-full min-w-0 font-mono"
         required
       />
       <button type="submit" className="btn btn-primary self-start active:scale-[.98]">
-        {copy("tools.submit")}
+        {copy(p.words.submit)}
         <ArrowRight size={20} strokeWidth={1.75} aria-hidden />
       </button>
       <p className="text-base-content/70 flex flex-wrap gap-x-3.5 gap-y-1 text-sm">
-        {copy("tools.micro")
+        {copy(p.words.ticks)
           .split(COST_GAP)
           .map((cost) => (
             <span key={cost} className="inline-flex items-center gap-1">
@@ -50,19 +51,10 @@ export function ToolForm(p: { value: string }): React.JSX.Element {
 }
 
 /** The one line a check that could not run gives instead of a result. */
-export function ReadProblem(p: { read: Extract<PageRead, { ok: false }> }): React.JSX.Element {
-  const url = p.read.url ?? "";
-  const line =
-    p.read.problem === "address"
-      ? copy("tools.problem.address")
-      : p.read.problem === "limit"
-        ? copy("tools.problem.limit")
-        : p.read.problem === "robots"
-          ? copy("tools.problem.robots", { url })
-          : copy("tools.problem.read", { url });
+export function ReadProblem(p: { line: string }): React.JSX.Element {
   return (
-    <p role="alert" className="alert alert-warning break-words" data-testid="tool-problem">
-      {line}
+    <p id={RESULT_ID} tabIndex={-1} role="alert" className="alert alert-warning scroll-mt-24 break-words" data-testid="tool-problem">
+      {p.line}
     </p>
   );
 }
