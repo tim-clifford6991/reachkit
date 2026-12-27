@@ -232,7 +232,7 @@ export function buildWeekly(a: {
         : { block: "heading", level: 1, text: HI, vars: { name: g.name.trim(), week: String(g.week), business: g.business } },
       // A critical week leads with why nothing goes live; otherwise the calm line.
       ...(said === null ? [] : [{ block: "notice", text: HELD_COPY_KEY[said] } as const]),
-      ...(blocked || held || menuLink !== null || a.calendar === undefined ? [] : [{ block: "paragraph", text: CALM, vars: { time: a.calendar.time } } as const]),
+      ...(blocked || held || a.calendar === undefined ? [] : [{ block: "paragraph", text: CALM, vars: { time: a.calendar.time } } as const]),
       ...(a.connect === undefined
         ? []
         : ([
@@ -245,13 +245,13 @@ export function buildWeekly(a: {
             { block: "notice", text: a.needsYou.line, ...(a.needsYou.vars === undefined ? {} : { vars: a.needsYou.vars }) },
             { block: "action", label: NEEDS_YOU_ACTION, href: a.needsYou.href, variant: solid === "needsYou" ? "primary" : "secondary" },
           ] as const)),
+      ...didBlocks(a.did, a.calendar),
       ...(menuLink === null
         ? []
         : ([
             { block: "paragraph", text: MENU_LINK, vars: { host: menuLink } },
             { block: "facts", items: [{ label: LINK_FIELD, value: pasteLink(menuLink, copy(LINK_ANCHOR)) }] },
           ] as const)),
-      ...didBlocks(a.did, a.calendar),
       ...(a.results === undefined ? [] : resultBlocks(held ? { ...a.results, goLive: null } : a.results)),
       { block: "paragraph", text: STANDING, tone: "quiet" },
       ...weekBlocks(a.next, a.calendar, a.supply, held),

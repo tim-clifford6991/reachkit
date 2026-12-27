@@ -17,7 +17,7 @@
 import { cache } from "react";
 import { env } from "@/lib/config/env";
 import type { DnsRecord } from "@/lib/publish/setup/cards";
-import { recordAdded } from "@/lib/publish/destinations/view";
+import { addressSecuring, recordAdded } from "@/lib/publish/destinations/view";
 import { publishTimeOf, readSetupSiteId } from "./provider";
 
 export interface ConnectModel {
@@ -40,7 +40,8 @@ export const readConnect = cache(async function readConnect(): Promise<ConnectMo
   // A host that is live needs no record from anybody. The step is skipped
   // rather than drawn as already done: `/setup/connect` is a thing to do,
   // and Settings is where a connected blog is read about.
-  if (host === null || host.state === "live") return null;
+  // While only we are still at it, Overview says so and asks for nothing.
+  if (host === null || host.state === "live" || addressSecuring(host.state, host.reason)) return null;
 
   const { edgeForSite, recordForHost } = await import("@/lib/publish/setup/cards");
   const record = recordForHost({ hostname: host.hostname, siteEdge: edgeForSite({ edge: env.HOSTED_EDGE_CNAME_TARGET, siteId, since: host.since }) });

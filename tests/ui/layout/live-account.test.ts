@@ -84,11 +84,48 @@ const STATES: readonly {
     draws: { [byTestId("overview-connect")]: 1, [byTestId("dns-safe")]: 0 },
   },
   {
+    name: "address at a named company, checked just now",
+    cookie: getUnconnectedAccountCookie,
+    paying: true,
+    open: async (page) => {
+      await page.locator(`${byTestId("dns-guide")}[data-guide="godaddy"]`).waitFor();
+      await page.locator(`${byTestId("dns-steps")} > summary`).click();
+      await page.locator(byTestId("connect-check")).click();
+      await page.locator('[data-line="points_elsewhere"]').waitFor();
+    },
+    draws: { [byTestId("dns-edit")]: 1, [byTestId("connect-standing")]: 1 },
+  },
+  {
+    name: "connect step with a line already there",
+    path: "/setup/connect",
+    cookie: getUnconnectedAccountCookie,
+    draws: { [byTestId("setup-connect")]: 1, [byTestId("dns-safe")]: 0 },
+  },
+  {
+    name: "this week with an address not connected",
+    path: "/app/calendar",
+    cookie: getUnconnectedAccountCookie,
+    draws: { [`${byTestId("plan-head-held")} a`]: 1 },
+  },
+  {
     name: "settings with an address pointing elsewhere",
     path: "/app/settings/pages",
     cookie: getUnconnectedAccountCookie,
     open: openRecord,
     draws: { [`dialog[open] ${byTestId("dns-record")}`]: 1, [byTestId("dns-safe")]: 0 },
+  },
+  {
+    name: "address being made secure",
+    cookie: getUnconnectedAccountCookie,
+    before: () => sql(`update destinations set health_reason = 'unreachable' where site_id = '${UNCONNECTED_ACCOUNT.siteId}';`),
+    draws: { [byTestId("connect-standing")]: 1, [byTestId("connect-check")]: 1, [byTestId("dns-record")]: 0, [byTestId("web-person")]: 0 },
+  },
+  {
+    name: "settings with an address being made secure",
+    path: "/app/settings/pages",
+    cookie: getUnconnectedAccountCookie,
+    open: openRecord,
+    draws: { [`dialog[open] ${byTestId("check-connection")}`]: 1, [byTestId("dns-record")]: 0 },
   },
   {
     name: "address once live and broken now",

@@ -27,7 +27,7 @@ export interface WebPersonMail {
 /** `email` is the buyer's own address. `again` is an address live before, whose buyer gets no second connected mail. */
 export function buildWebPersonMail(a: { domain: string; host: string; email: string; again?: boolean; view: GuideView }): WebPersonMail {
   const domain = { domain: a.domain };
-  const job = a.view.added ? "check" : "add";
+  const job = a.view.edit === null ? "add" : "check";
   return {
     subject: SUBJECT[job],
     subjectVars: domain,
@@ -40,6 +40,7 @@ export function buildWebPersonMail(a: { domain: string; host: string; email: str
       { block: "paragraph", text: SAFE[job] },
       ...recordBlocks(a.view),
       { block: "paragraph", text: FULL_NAME, vars: { host: a.host } },
+      ...(a.view.edit === null ? [] : [{ block: "paragraph", text: a.view.edit.key, vars: a.view.edit.vars } as const]),
       ...a.view.steps.map((step): MailBlock => ({ block: "paragraph", text: step.key, vars: step.vars })),
       { block: "paragraph", text: a.again === true ? DONE_AGAIN : DONE },
     ],

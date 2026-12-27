@@ -5,7 +5,7 @@
 import type React from "react";
 import Link from "next/link";
 import { copy } from "@/lib/presentation/copy";
-import { lineFor, recordAdded } from "@/lib/publish/destinations/view";
+import { addressSecuring, lineFor, recordAdded } from "@/lib/publish/destinations/view";
 import { DAY_MS } from "@/lib/scan/weekly/week";
 import { CnameRecord, SendSteps } from "../../_destination/CnameRecord";
 import { dayKeyOf } from "../calendar/dates";
@@ -26,8 +26,8 @@ function connectDay(since: Date | null, today: Date, timeZone: string): number |
   return Number.isFinite(days) && days >= 0 ? days + 1 : null;
 }
 
-/** What the last check stored, said until a press answers: the line Settings says for it; `null` where no setting was
- *  seen, as the record says how long that takes, and once broken, as the head says it. */
+/** What the last check stored, under the card's title: the line Settings says for it; `null` where no line was seen, as
+ *  the record says how long that takes, and once broken, as the head says it. */
 function standingLine({ broken, reason }: AddressWaiting): string | null {
   const held = reason === "destination_rejected" || reason === "dns_elsewhere" || reason === "unreachable";
   return broken || !held ? null : copy(lineFor("pending_dns", reason));
@@ -42,6 +42,8 @@ export function ConnectAddress(p: {
 }): React.JSX.Element {
   const { record } = p.connect;
   const { broken } = p.connect;
+  const securing = !broken && addressSecuring("pending_dns", p.connect.reason);
+  const standing = standingLine(p.connect);
   const words = checkWords();
   const day = broken ? null : connectDay(p.connect.since, p.today, p.timeZone);
   const head = broken ? "overview.connect.head.broken" : p.page === null ? "overview.connect.head" : "overview.connect.head.ready";
@@ -62,20 +64,22 @@ export function ConnectAddress(p: {
         </p>
       </header>
 
-      <section className={NEEDS_YOU} data-testid="overview-connect">
-        <div className="card-body min-w-0 gap-4 bg-warning/8 p-4 sm:p-6">
+      {/* While only we are still at it, the card asks for nothing and draws no record. */}
+      <section className={securing ? "card card-border min-w-0 bg-base-100" : NEEDS_YOU} data-testid="overview-connect">
+        <div className={`card-body min-w-0 gap-4 p-4 sm:p-6 ${securing ? "" : "bg-warning/8"}`}>
           <div className="flex min-w-0 flex-col gap-1">
-            <p className="text-xs font-bold tracking-[0.1em] text-warning uppercase">{copy("overview.connect.eyebrow")}</p>
-            <h2 className="text-xl font-bold tracking-tight">{copy(broken ? "overview.connect.title.broken" : "overview.connect.title")}</h2>
+            {securing ? null : <p className="text-xs font-bold tracking-[0.1em] text-warning uppercase">{copy("overview.connect.eyebrow")}</p>}
+            <h2 className="text-xl font-bold tracking-tight">{copy(broken ? "overview.connect.title.broken" : securing ? "overview.connect.title.securing" : "overview.connect.title")}</h2>
+            {standing === null ? null : <p className={QUIET} data-testid="connect-standing">{standing}</p>}
           </div>
 
-          <div className="rounded-box border border-base-300 bg-base-100 p-3 sm:p-4">
+          {securing ? null : <div className="rounded-box border border-base-300 bg-base-100 p-3 sm:p-4">
             <CnameRecord record={record} added={recordAdded(broken ? "live" : "pending_dns", p.connect.reason)} {...(broken ? { state: null } : {})} words={words} />
-          </div>
+          </div>}
 
-          <CheckNow checkedAt={p.connect.checkedAt?.toISOString() ?? null} standing={standingLine(p.connect)} timeZone={p.timeZone} words={words} />
+          <CheckNow checkedAt={p.connect.checkedAt?.toISOString() ?? null} timeZone={p.timeZone} words={words} />
 
-          <SendSteps host={record.name} again={broken} words={words} />
+          {securing ? null : <SendSteps host={record.name} again={broken} words={words} />}
         </div>
       </section>
 

@@ -150,6 +150,7 @@ export const OVERVIEW_COPY = Object.freeze({
   "overview.connect.lead.ready": "It goes live once your website is connected.",
   "overview.connect.eyebrow": "Needs you",
   "overview.connect.title": "Connect Your Website",
+  "overview.connect.title.securing": "We’re Making Your Address Secure",
   "overview.connect.head.broken": "Visitors Can’t Open Your Pages",
   "overview.connect.title.broken": "Check the Line You Added",
   "overview.connect.check": "Check Connection Now",
@@ -157,7 +158,7 @@ export const OVERVIEW_COPY = Object.freeze({
   "overview.connect.unchecked": "Not checked yet.",
   "overview.connect.page.eyebrow": "Ready to go live",
   "overview.connect.page.read": "Read or Edit It →",
-  "overview.connect.waiting": "We’ve written your first page. The rest start once you’re connected.",
+  "overview.connect.waiting": "We’ve written your first page. We write the rest once you’re connected.",
   "overview.connect.progress": "Progress shows here once your first page is live.",
 
   // SPEC §4 — the first day after setup: Overview shows the pass's named steps in the hero and

@@ -30,6 +30,8 @@ import {
 import { sendEmail, type SendResult } from "../send";
 import { pairKeyOf, settingsOf } from "@/lib/publish/settings/pair";
 import { siteZone } from "@/lib/scan/weekly/week";
+import { hostedHostFor } from "@/lib/publish/destinations/store";
+import { addressSecuring } from "@/lib/publish/destinations/view";
 import { recordGuide } from "../record";
 import {
   buildDraftReady,
@@ -94,7 +96,9 @@ export async function sendDraftReadyMail(a: {
   // §12's "title, why-data": the draft's title and body and §7's stored evidence, both read, never re-measured or composed.
   const page = await readPage(a.draftId);
 
-  const record = telling.destination === null ? null : await recordGuide({ siteId: draft.siteId, host: telling.destination.site });
+  const stored = telling.destination === null ? null : await hostedHostFor(draft.siteId).catch(() => null);
+  const securing = stored !== null && addressSecuring(stored.state, stored.reason);
+  const record = telling.destination === null || securing ? null : await recordGuide({ siteId: draft.siteId, host: telling.destination.site });
   const mail = buildDraftReady({
     telling: telling as TellableTelling,
     ...(page.page === null ? {} : { page: page.page }),
@@ -108,6 +112,7 @@ export async function sendDraftReadyMail(a: {
       ? { stopHref: stopHref(telling.stopAction.token) }
       : {}),
     ...(record === null ? {} : { record }),
+    securing,
   });
 
   // Setup done and connected, where due, go first, so the sequence reads in order.

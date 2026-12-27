@@ -10,6 +10,7 @@ import { CONNECT_LANDING_PATH, SETUP_LANDING_PATH } from "@/lib/account/identity
 import { MAILED_LINK_REUSE_MIN, SETUP_REMINDER_OFFSETS_H } from "@/lib/config/constants";
 import { dbAdmin } from "@/lib/db";
 import { everyRow } from "@/lib/db/rows";
+import { addressSecuring } from "@/lib/publish/destinations/view";
 import { sendEmail } from "../send";
 import { buildSetupReminder, type ConnectPending } from "../templates/setup-reminder";
 import { mailWaits, noteUnsent } from "../unsent";
@@ -93,7 +94,7 @@ async function standingOf(row: ReminderRow): Promise<Standing> {
   if (error) throw new Error(`sendSetupReminder: could not read site ${row.id}: ${error.message}`);
   const held = destinations.data ?? [];
   return {
-    live: (published.data ?? []).length > 0 || held.some((d) => d.health === "ok" || (d.hostname_state !== "live" && d.health_reason === "unreachable")),
+    live: (published.data ?? []).length > 0 || held.some((d) => d.health === "ok" || addressSecuring(d.hostname_state, d.health_reason)),
     written: (written.data ?? []).length > 0,
     // Once live, the record is not what is missing.
     waitingHost: held.find((d) => d.kind === "hosted" && d.hostname_state !== "live")?.hostname ?? null,

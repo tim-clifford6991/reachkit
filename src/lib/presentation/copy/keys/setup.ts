@@ -311,6 +311,8 @@ export const SETUP_COPY = Object.freeze({
   "setup.connect.record.copy": "Copy {field}",
   "setup.connect.copied.sr": "{field} copied",
   "setup.connect.steps": "Show the Steps",
+  /** Above the steps, which add a line, where one is already there. */
+  "setup.connect.steps.check": "If a line named {name} is already there, edit it to match. Add one only if it’s missing.",
   // Sending the steps to whoever runs the address; optional, and the address typed is never kept.
   "setup.connect.send.label": "Email these steps to your web person, or to yourself",
   "setup.connect.send.action": "Send",

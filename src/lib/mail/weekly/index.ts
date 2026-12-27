@@ -29,6 +29,7 @@ import { becameUpdate, critical, needsYouOf, setAsideOf } from "@/lib/publish/re
 import { fromMail } from "@/lib/publish/reads/count";
 import { firstsIn, readVisits } from "@/lib/publish/reads/visits";
 import { neverClaimOf, overdueDay, siteHold } from "@/lib/publish/publishable/goes-live";
+import { addressSecuring, lineFor } from "@/lib/publish/destinations/view";
 import { heldPages } from "@/lib/publish/switch";
 import { pauseTokenFor } from "@/lib/publish/switch/pause-link";
 import { readPublishingSettings } from "@/lib/publish/settings/settings";
@@ -171,14 +172,14 @@ const BROKEN_LINE = "publish.destination.line.broken" satisfies CopyKey;
 const BROKEN_ACTION = "mail.account.destinationBroken.action" satisfies CopyKey;
 
 /** The address waiting to be connected, with the step that connects it, or a live one visitors cannot open, with the
- *  breakage's one sentence; `undefined` once working, with none, on a failed read, or with no address to name. */
+ *  breakage's one sentence; `undefined` once working, while only we are still at it, with none, on a failed read, or with no address to name. */
 async function addressToConnect(siteId: string): Promise<Connect | undefined> {
   try {
     const { hostedHostFor } = await import("@/lib/publish/destinations/hosted/hostname");
     const host = await hostedHostFor(siteId);
-    if (host === null || (host.state === "live" && host.ok) || host.hostname === "") return undefined;
+    if (host === null || (host.state === "live" && host.ok) || host.hostname === "" || addressSecuring(host.state, host.reason)) return undefined;
     if (host.state === "live") return { host: host.hostname, href: appHref(PAGES_LANDING_PATH), text: BROKEN_LINE, action: BROKEN_ACTION };
-    return { host: host.hostname, href: new URL("/setup/connect", env.NEXT_PUBLIC_APP_URL).toString() };
+    return { host: host.hostname, href: new URL("/setup/connect", env.NEXT_PUBLIC_APP_URL).toString(), ...(host.reason === "dns_elsewhere" ? { text: lineFor(host.state, host.reason) } : {}) };
   } catch {
     return undefined;
   }
