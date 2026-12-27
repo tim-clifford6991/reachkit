@@ -9,6 +9,7 @@
 import { UNCRAWLED_AFTER_D } from "@/lib/config/constants";
 import { dbAdmin } from "@/lib/db";
 import { everyRow } from "@/lib/db/rows";
+import { isTestCustomer, MARK_LIKE } from "@/lib/test-customer/mark";
 import { marketTooSmall, stoppedOnCeiling } from "../market-floor";
 import { readStoredReport } from "../report";
 import type { MarketWeek } from "@/lib/mail/templates/ops";
@@ -63,9 +64,11 @@ async function untoldBefore(weekStart: string): Promise<UntoldWeek | null> {
       .in("id", [...new Set(days.map((day) => day.siteId))]);
     if (sites.error) throw new Error(sites.error.message);
     const domains = new Map((sites.data ?? []).map((site) => [site.id, site.domain]));
-    return days
+    const told = days
+      .filter((day) => !isTestCustomer(domains.get(day.siteId)))
       .map((day) => ({ domain: domains.get(day.siteId) ?? "unknown", date: day.publishDate, reason: day.reason }))
       .sort((a, b) => a.domain.localeCompare(b.domain) || a.date.localeCompare(b.date));
+    return told.length === 0 ? null : told;
   } catch (error) {
     console.warn(JSON.stringify({ event: "market_digest_untold_unread", error: error instanceof Error ? error.name : "unknown" }));
     return null;
@@ -80,14 +83,16 @@ async function changesBefore(weekStart: string): Promise<ChangesWeek | null> {
   try {
     const from = addDays(weekStart, -7);
     const { readMarketChanges } = await import("./store");
-    const weeks = await readMarketChanges({ from, to: from });
-    if (weeks.length === 0) return null;
+    const recorded = await readMarketChanges({ from, to: from });
+    if (recorded.length === 0) return null;
     const [sites, drafts] = await Promise.all([
       everyRow(() => dbAdmin().from("sites").select("id, domain").order("id")),
       everyRow(() => dbAdmin().from("drafts").select("id, site_id, facts:meta->marketFacts").gte("created_at", `${from}T00:00:00Z`).lt("created_at", `${weekStart}T00:00:00Z`).order("id")),
     ]);
     if (sites.error || drafts.error) throw new Error((sites.error ?? drafts.error)!.message);
     const domains = new Map((sites.data ?? []).map((site) => [site.id, site.domain]));
+    const weeks = recorded.filter((week) => !isTestCustomer(domains.get(week.siteId)));
+    if (weeks.length === 0) return null;
     const urlsOf = (facts: unknown): unknown[] => (Array.isArray(facts) ? facts.map((fact) => (fact as { url?: unknown } | null)?.url) : []);
     return {
       weekStart: from,
@@ -196,6 +201,7 @@ export async function marketWeekSection(now: Date): Promise<WeekSection> {
     .select("id, report, site_id, digest_sent_at")
     .eq("tier", "weekly")
     .eq("week_start", weekStart)
+    .not("domain", "like", MARK_LIKE)
     .in("status", FINISHED)
     .is("market_digest_at", null)
     .limit(ROWS_PER_DIGEST);

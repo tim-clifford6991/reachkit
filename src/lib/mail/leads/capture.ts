@@ -4,6 +4,8 @@
 // written in the job. The one vendor call is the stored report's mail (SPEC §8). A suppressed
 // address still gets a new domain's page, via `stoppable: false`, so no suppression check belongs
 // here.
+import { ownerAlias } from "@/lib/account/owner";
+import { isTestCustomer } from "@/lib/test-customer/mark";
 import { takeLimits } from "@/lib/limits";
 import type { NetworkKey } from "@/lib/scan/admission";
 import { oweMail } from "../unsent";
@@ -51,6 +53,8 @@ export async function captureLead(a: {
     );
     return { captured: false, reason: "unavailable" };
   }
+
+  if (isTestCustomer(scan.domain) && email !== normaliseAddress(ownerAlias(scan.domain))) return { captured: false, reason: "invalid-address" };
 
   const scanId = free.scanId;
 

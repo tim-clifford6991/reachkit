@@ -68,6 +68,12 @@ const DB = [
   /^\.github\/workflows\//,
   /^\.github\/actions\/(deps|db-substrate)/,
   // What the live-schema suites import at run time; the test walks them.
+  // The doors the test customer's walk goes through, from free scan to delete, and what stands in for its vendors.
+  /^src\/(middleware|jobs\/(client|index)|app\/api\/(scan|setup)\/route)\.ts$/,
+  /^src\/app\/\(hosted\)\/hosted-live\//,
+  /^src\/lib\/(test-customer\/|account\/(checkout\/origin|identity\/index)\.ts$|mail\/leads\/capture\.ts$|market\/infer\/stored\.ts$)/,
+  /^src\/lib\/(measure\/measured|scan\/(run|weekly\/(week|(cost|promise|visits)-week)))\.ts$/,
+  /^tests\/(stores|account\/identity\/fake-auth|journeys\/harness|scan\/report\/fixtures)\.ts$/,
   /^src\/lib\/config\/((env|now|constants)\.ts$|constants\/)/,
   /^src\/lib\/opportunities\/(verdicts\/)?types\.ts$/,
   /^src\/lib\/(opportunities\/(client|row|store)|hot\/(offer|detect|timely))\.ts$/,

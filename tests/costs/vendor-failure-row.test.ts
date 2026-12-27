@@ -63,6 +63,7 @@ function stubNonJsonBody(): void {
 
 beforeEach(() => {
   db.reset();
+  db.rows.set("scans", [{ cost_cents: 0 }]);
   vi.spyOn(console, "log").mockImplementation(() => {});
 });
 

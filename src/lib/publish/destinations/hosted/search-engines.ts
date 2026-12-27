@@ -25,6 +25,7 @@ import { dbAdmin, type Json } from "@/lib/db";
 import { everyRow } from "@/lib/db/rows";
 import { readCells } from "../../reads/store";
 import { closedWeeks, keepWeeks, pageWeeks, type WeekRow } from "../../reads/weeks";
+import { isTestCustomer } from "@/lib/test-customer/mark";
 import { announceHosted, announceUnannounced, type AnnounceSend } from "./announce";
 
 /** `destinations.search_verification`. */
@@ -151,7 +152,7 @@ export async function readSearchEngines(a: { siteId: string; scanId?: string; no
     let google: Map<string, GoogleReading> | GoogleUnread = "not_in_property";
     let refusal: GscRefusal | undefined;
     const siteUrl = host === null || host === "" ? null : `https://${host}/`;
-    if (destination !== undefined && siteUrl !== null) {
+    if (destination !== undefined && siteUrl !== null && !isTestCustomer(host)) {
       const verification: SearchVerification = { ...((destination.search_verification ?? {}) as SearchVerification) };
       const save = async (): Promise<void> => void (await db.from("destinations").update({ search_verification: verification as Json }).eq("id", destination.id));
       google = await readGoogle({

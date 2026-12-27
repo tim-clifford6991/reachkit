@@ -10,6 +10,8 @@ import { buildReadOptions, lanedFetch } from "./rest";
 import type { Database } from "./types.generated";
 
 export type { Database, Json, TablesInsert, TablesUpdate } from "./types.generated";
+/** A stored row of one table. */
+export type Tables<T extends keyof Database["public"]["Tables"]> = Database["public"]["Tables"][T]["Row"];
 
 let adminClient: SupabaseClient<Database> | undefined;
 
