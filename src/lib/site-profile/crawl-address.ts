@@ -45,24 +45,29 @@ export function absoluteUrl(raw: string, from: string): string | null {
 /** Query parameters that track a click and never address a page. */
 const TRACKING_PARAM_RE = /^(?:utm_.*|gclid|fbclid|msclkid)$/i;
 
+/** A longer address is nobody's page, and has no key. */
+const ADDRESS_MAX = 2_000;
+
 /** The identity two addresses share when they are the same address: scheme and host lower-cased by
  * the URL parser, no fragment, no trailing slash below the root, and the query without its
  * tracking parameters, sorted. The query stays here because `/product?id=1` and `/product?id=2`
  * may be two pages — whether they are is the document's own canonical to say (`aliasOf`); the
  * tracking parameters go because they never address a page. */
 export function dedupeKey(url: string): string | null {
+  if (url.length > ADDRESS_MAX) return null;
   let parsed: URL;
   try {
     parsed = new URL(url);
   } catch {
     return null;
   }
-  const path = parsed.pathname.replace(/\/+$/, "");
-  for (const name of [...parsed.searchParams.keys()]) {
-    if (TRACKING_PARAM_RE.test(name)) parsed.searchParams.delete(name);
-  }
-  parsed.searchParams.sort();
-  const query = parsed.searchParams.toString();
+  const { pathname } = parsed;
+  let end = pathname.length;
+  while (end > 0 && pathname[end - 1] === "/") end--;
+  const path = pathname.slice(0, end);
+  const kept = new URLSearchParams([...parsed.searchParams].filter(([name]) => !TRACKING_PARAM_RE.test(name)));
+  kept.sort();
+  const query = kept.toString();
   return `${parsed.protocol}//${parsed.host}${path === "" ? "/" : path}${query === "" ? "" : `?${query}`}`;
 }
 
