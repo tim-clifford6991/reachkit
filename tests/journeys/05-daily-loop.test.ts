@@ -149,7 +149,7 @@ vi.mock("@/lib/egress", () => ({
 // ── Anthropic ───────────────────────────────────────────────────────────
 
 const modelCalls: { task: string; tokens: number }[] = [];
-const linkReplies: object[] = [], asText: Record<string, (list: unknown[]) => unknown>[] = [];
+const asText: Record<string, (list: unknown[]) => unknown>[] = [];
 
 /** A page that passes every one of §8's deterministic rules: the brand is
  *  not named in the opening, the grounded passage is stated word for word
@@ -189,7 +189,7 @@ vi.mock("@anthropic-ai/sdk", () => {
         modelCalls.push({ task: asked.task, tokens: input.length });
         // The one write call's answer: the page in its template's parts.
         const { partsFromPage } = await import("../generate/fixtures");
-        const answer = (linkReplies.shift() ?? partsFromPage(PAGE_BODY, "tool")) as ReturnType<typeof partsFromPage>;
+        const answer = partsFromPage(PAGE_BODY, "tool");
         for (const [key, text] of Object.entries(asText.shift() ?? {})) Object.assign(answer, { [key]: text(answer[key as keyof typeof answer] as unknown[]) });
         return {
           content: [{ type: "text", text: JSON.stringify(answer) }],
@@ -1000,20 +1000,18 @@ describe("the daily loop: pick → generate → tell → publish → +24h check 
     if (full) { db.seed("drafts", [{ id: "stopped", site_id: SITE_ID, state: "skipped", scheduled_for: null, meta: { gaveUpDate: date } }]); db.seed("fetches", [{ id: "earlier", scan_id: SCAN_ID, site_id: SITE_ID, draft_id: "stopped", activity: "draft", source: "earlier", cost_cents: CAPS.DRAFT_C - WRITE_AND_FIX_CENTS - 0.01, created_at: EVENING.toISOString() }]); }
     expect(await engine.generateDraft({ siteId: SITE_ID, publishDate: date, now: EVENING })).toEqual(full ? { degraded: `generate:no_room;tried:${first}=customer_stop` } : { done: true, instead: expect.stringContaining(`next:tried:${first}=customer_stop`) }); expect(db.rows("drafts").filter((d) => d.id !== "stopped").map((d) => [d.opportunity_id, d.scheduled_for])).toEqual(full ? [] : [[spare, date]]);
   }, JOURNEY_TIMEOUT_MS);
-  it("a link to another page is one sentence on a live page, asked for once; a bad reply writes no version and is asked for again for three days", async () => {
+  it("a link to another page is one line of a live page's See also list, added once at no cost, and no other byte changes", async () => {
     const { addLinkBacks } = await import("../../src/lib/generate/link-back"), liveId = await generateTonightsPage(), live = generateStore.rows.get(liveId)!, at = `https://${SITE_DOMAIN}/live`, url = `https://${SITE_DOMAIN}/newer`;
     const meta = live.meta as { pack: object }, profile = { job: null, products: [], audience: [], promises: ["Your crew is set up in 37 days."], vocabulary: [] }; // A live title that states the business's own figure never refuses a link.
-    Object.assign(live, { title: `${live.title} in 37 Days`, meta: { ...meta, pack: { ...meta.pack, profile } } }); Object.assign(db.rows("drafts").find((d) => d.id === liveId)!, { state: "published" });
+    Object.assign(live, { title: `${live.title} in 37 Days`, meta: { ...meta, pack: { ...meta.pack, profile } }, body_md: `${live.body_md!.trimEnd()}\n\nSee also:\n\n- [Crew pricing](https://${SITE_DOMAIN}/pricing)\n- [Crew guide](https://${SITE_DOMAIN}/guide)\n` }); Object.assign(db.rows("drafts").find((d) => d.id === liveId)!, { state: "published" });
     db.seed("publications", [{ id: "pub-live", site_id: SITE_ID, draft_id: liveId, destination_id: DEST_ID, live_url: at, published_at: EVENING.toISOString(), unpublished_at: null }]);
     generateStore.liveVersionAt = async () => ({ draft: live, publishedAt: EVENING });
     const id = await seedOneOpportunity("seat plans", { type: "refresh_page", shortfall: { kind: "due", cause: "link", link: { url, title: "Seat plans for crews" } } }), row = opportunities.rows.find((each) => each.id === id)!;
     for (const each of [row, db.rows("opportunities").find((o) => o.id === id)!]) Object.assign(each, { site_id: SITE_ID, type: "refresh_page", status: "open", target_ref: at });
-    const heading = /^## (.+)$/m.exec(live.body_md!)![1]!, before = modelCalls.length, run = async (...leads: string[]) => (linkReplies.push(...leads.map((lead) => ({ heading, lead, words: "seat plans for crews" }))), [(await addLinkBacks({ siteId: SITE_ID, now: EVENING })).length, modelCalls.length - before]), bad = "In 37 days, see", aged = (days: number) => Object.assign(row, { created_at: new Date(EVENING.getTime() - days * 86_400_000).toISOString() });
-    expect([(aged(2), await run(bad)), row.status, (aged(3), await run(bad)), row.status, db.rows("drafts").length, await run()]).toEqual([[0, 1], "open", [0, 2], "done", 1, [0, 2]]);
-    const sentence = `To seat a crew, see [seat plans for crews](${url}).`;
-    expect([(row.status = "open", await run("To seat a crew, see")), await run()]).toEqual([[1, 3], [0, 3]]);
-    const version = db.rows("drafts").find((d) => d.id !== liveId)!, [left, right] = String(version.body_md).split(sentence);
-    expect([version.state, version.scheduled_for, left!.trimEnd() + right!]).toEqual(["in_review", null, live.body_md]);
+    const before = modelCalls.length, run = async () => [(await addLinkBacks({ siteId: SITE_ID, now: EVENING })).length, modelCalls.length - before];
+    expect([await run(), await run()]).toEqual([[1, 0], [0, 0]]);
+    const version = db.rows("drafts").find((d) => d.id !== liveId)!, line = `- [Seat plans for crews](${url})\n`, [left, right] = String(version.body_md).split(line);
+    expect([version.state, version.scheduled_for, left! + right!]).toEqual(["in_review", null, live.body_md]);
   }, JOURNEY_TIMEOUT_MS);
   const movesOf = (row: { transitions?: unknown }) => (row.transitions as { from: string; to: string; reason?: string }[]).map((move) => [move.from, move.to, move.reason]);
   it("an interrupted write is stopped and its date freed, and the next tick writes the day again: one page on the date", async () => {

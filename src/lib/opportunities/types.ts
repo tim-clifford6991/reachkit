@@ -431,7 +431,7 @@ export function isRetarget(o: { evidence?: Evidence | null }): boolean {
   return evidence?.family === "improve" && evidence.shortfall?.kind === "retarget";
 }
 
-/** The newer live page a planned `link` refresh adds a sentence for, as its row records it; `null` on every other row. */
+/** The newer live page a planned `link` refresh adds a link to, as its row records it; `null` on every other row. */
 export function linkBackOf(o: { evidence?: unknown }): { url: string; title: string } | null {
   const shortfall = (o.evidence as { shortfall?: { cause?: unknown; link?: { url?: unknown; title?: unknown; replaces?: unknown } | null } } | null | undefined)?.shortfall;
   const link = shortfall?.cause === "link" ? shortfall.link : undefined;

@@ -94,8 +94,8 @@ export const PROFILE_PROMPT_CAPS = Object.freeze({
  *  into an index of the old ones.
  *
  *  `BACK_PAGES_MAX` — links in: a live page linked by fewer of the site's
- *  other live pages than this is owed a new sentence on a near one
- *  (`generate/link-plan.ts`). Words that already name it are linked past it.
+ *  other live pages than this is owed a line in a near one's
+ *  *See also* list (`generate/link-plan.ts`). Words that already name it are linked past it.
  *
  *  The live check at publish: each address is asked once, `HEAD` then
  *  `GET`, for at most `CHECK_TIMEOUT_MS`, `CHECK_CONCURRENCY` at a time, and
@@ -350,8 +350,6 @@ export const CLAIM_WORDS = Object.freeze({ each: 100, least: 500 });
 
 /** The links between live pages one run adds, so a backlog never fills the run's step. */
 export const LINK_BACKS_A_RUN = 10;
-/** The days a link whose sentence was unusable is asked for again, so it never holds one of the run's places for good. */
-export const LINK_RETRY_D = 3;
 
 /** SPEC §7: a time-sensitive source older than this many days states its month and year. */
 export const DATED_AFTER_DAYS = 365;

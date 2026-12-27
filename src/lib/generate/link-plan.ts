@@ -1,17 +1,19 @@
 // SPEC §7 *A live page changes four ways only*: which live page of ours links which, planned each day over every live
 // page, so one that found no neighbour the day it went live finds one later. The page with the fewest links in goes
 // first; it is linked from the nearest page whose words already name it, else, while it is short of links, from the
-// nearest page by a new sentence. A run gives a page one link in and one link out at most, and changes none the customer
-// holds. Pure, 0¢.
+// nearest page whose See also list has room. A page neither can link waits, and takes none of the run's places. A run
+// gives a page one link in and one link out at most, and changes none the customer holds. Pure, 0¢.
 import { CROSS_LINKS, LINK_BACKS_A_RUN } from "@/lib/config/constants";
+import { copyIn } from "@/lib/presentation/copy/translated";
 import { SHAPES, languagePack } from "@/lib/locale/language";
 import type { Language } from "@/lib/locale/locales";
 import type { Candidate } from "@/lib/opportunities/derive/candidate";
 import { addressKey, refreshOfPage, type OwnLivePage } from "@/lib/opportunities/refresh";
+import { withListed } from "./links/apply";
 import { linkTextProblem, sameWord } from "./links/text";
 import { linksOf, renderOf, splitSentences } from "./rules/text";
 
-/** How alike two pages' words are, from 0 to 1, before a sentence may link one from the other. */
+/** How alike two pages' words are, from 0 to 1, before one may be linked from the other. */
 const NEAR_MIN = 0.1;
 /** The nearest pages whose words are searched for a mention of a page. */
 const MENTION_PAGES = 25;
@@ -120,11 +122,16 @@ function nearness(pages: readonly OwnLivePage[], language: Language): (from: Own
 
 const labelsIn = (known: readonly Known[], key: string): Set<string> => new Set(known.flatMap((each) => each.links.get(key) ?? []));
 
-/** What `source` holds of the page at `url`: the words the site already links it by, and those of `source` that name it
- *  and may be linked, `null` where there are none. */
-export function mentionOf(pages: readonly OwnLivePage[], source: OwnLivePage, url: string, language: Language): { used: Set<string>; named: Named | null } {
-  const known = knownOf(pages, language), key = addressKey(url), target = known.find((each) => each.key === key), used = labelsIn(known, key);
-  return { used, named: target === undefined ? null : mentionIn(known, source, target, used, language) };
+const listedIn = (markdown: string, link: { url: string; title: string }, language: Language) => withListed(markdown, copyIn(language, "body.related.lead"), { url: link.url, label: link.title });
+
+/** `source`'s body with one link to the live page at `link`, and the words added: on words that already name it, else as a
+ *  line of its See also list; `null` where neither can take it. */
+export function withLink(pages: readonly OwnLivePage[], source: OwnLivePage, link: { url: string; title: string }, language: Language): { markdown: string; added: string } | null {
+  const known = knownOf(pages, language), key = addressKey(link.url), target = known.find((each) => each.key === key), body = source.markdown ?? "";
+  const named = target === undefined ? null : mentionIn(known, source, target, labelsIn(known, key), language);
+  if (named === null) return listedIn(body, link, language);
+  const added = `[${body.slice(named.from, named.to)}](${link.url})`;
+  return { markdown: `${body.slice(0, named.from)}${added}${body.slice(named.to)}`, added };
 }
 
 function mentionIn(known: readonly Known[], source: OwnLivePage, target: Known, used: ReadonlySet<string>, language: Language): Named | null {
@@ -148,7 +155,7 @@ export function linkPlan(pages: readonly OwnLivePage[], a: { at: Date; language:
       .map((each) => ({ each, near: near(each.page, to.page) }))
       .filter((each) => each.near >= NEAR_MIN)
       .sort((x, y) => y.near - x.near);
-    const source = from.slice(0, MENTION_PAGES).find(({ each }) => mentionIn(known, each.page, to, used, a.language) !== null) ?? (linksIn.get(to)! < CROSS_LINKS.BACK_PAGES_MAX ? from[0] : undefined);
+    const source = from.slice(0, MENTION_PAGES).find(({ each }) => mentionIn(known, each.page, to, used, a.language) !== null) ?? (linksIn.get(to)! < CROSS_LINKS.BACK_PAGES_MAX ? from.find(({ each }) => listedIn(each.page.markdown ?? "", { url: to.page.url, title: to.title }, a.language) !== null) : undefined);
     if (source === undefined) continue;
     spent.add(source.each.key);
     plan.push(refreshOfPage(source.each.page, "link", a.at, { url: to.page.url, title: to.title }));
