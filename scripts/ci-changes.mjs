@@ -71,7 +71,8 @@ const DB = [
   // The doors the test customer's walk goes through, from free scan to delete, and what stands in for its vendors.
   /^src\/(middleware|jobs\/(client|index)|app\/api\/(scan|setup)\/route)\.ts$/,
   /^src\/app\/\(hosted\)\/hosted-live\//,
-  /^src\/lib\/(test-customer\/|free-page\/|account\/(checkout\/origin|identity\/index|provisioning\/(provision|webhook)|stripe\/(client|mode))\.ts$|mail\/leads\/(capture|giveaway|store)\.ts$|market\/infer\/stored\.ts$)/,
+  /^src\/app\/(\(public\)|api)\/first-page\//,
+  /^src\/lib\/(test-customer\/|free-page\/|account\/(checkout\/(origin|session)|identity\/index|provisioning\/(provision|webhook)|stripe\/(client|mode))\.ts$|mail\/leads\/(capture|giveaway|store)\.ts$|market\/infer\/stored\.ts$)/,
   /^src\/lib\/(measure\/measured|scan\/(run|weekly\/(week|(cost|promise|visits)-week)))\.ts$/,
   /^tests\/(stores|mail\/leads\/send-mock|account\/(stripe-double|identity\/fake-auth)|journeys\/harness|scan\/report\/fixtures)\.ts$/,
   /^src\/lib\/config\/((env|now|constants)\.ts$|constants\/)/,

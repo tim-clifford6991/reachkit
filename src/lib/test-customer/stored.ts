@@ -184,7 +184,7 @@ export async function storedFirstPage(a: FirstPageInput, domain: string): Promis
 
   const move = movedTo(domain);
   const business: FirstPageBusiness = {
-    name: (profile === undefined ? null : storedSiteName({ domain, site_name: profile.site_name })) ?? domain, domain, ...(localeOf(market?.country, market?.language) ?? DEFAULT_LOCALE), town: null, category: market?.category ?? "", sells: [], competitors: [...(market?.competitors ?? [])], tone: null,
+    name: (profile === undefined ? null : storedSiteName({ ...profile, domain })) ?? domain, domain, ...(localeOf(market?.country, market?.language) ?? DEFAULT_LOCALE), town: null, category: market?.category ?? "", sells: [], competitors: [...(market?.competitors ?? [])], tone: null,
   };
   await told({ done: "question", question, pagesChecked: pages });
   if (a.upTo === "question") return { kind: "question", question, nextQuestions, business, cents: 0 };
