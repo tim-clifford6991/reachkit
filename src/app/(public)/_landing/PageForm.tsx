@@ -22,12 +22,13 @@ export function PageForm(p: {
   const id = useId();
   const wrong = said.problem !== undefined;
   return (
-    <form action={run} noValidate className="flex w-full flex-col gap-2">
+    <form action={run} noValidate className="@container flex w-full flex-col gap-2">
       {p.tool === undefined ? null : <input type="hidden" name="ref" value={p.tool} />}
       <label htmlFor={id} className={p.hero ? "text-base font-bold" : "text-sm font-semibold"}>
         {p.words.fieldLabel}
       </label>
-      <div className="join w-full">
+      {/* One pill where there is room; in a phone or a narrow card the button goes under the field, so a website fits in it. */}
+      <div className="flex w-full flex-col gap-2 @sm:flex-row @sm:gap-0">
         {/* Drawn fresh for each answer, so what was typed stays in the field. */}
         <input
           key={said.typed}
@@ -35,11 +36,11 @@ export function PageForm(p: {
           {...FIELD}
           defaultValue={said.typed}
           placeholder={p.words.placeholder}
-          className={`input join-item rounded-s-full ${p.hero ? "input-lg text-base" : "h-12"} ${wrong ? "input-error" : ""} w-full min-w-0 flex-1 placeholder:font-mono`}
+          className={`input rounded-full @sm:rounded-e-none @sm:border-e-0 ${p.hero ? "input-lg text-base" : "h-12"} ${wrong ? "input-error" : ""} w-full min-w-0 @sm:flex-1 placeholder:font-mono`}
           aria-invalid={wrong}
           aria-describedby={wrong ? `${id}-wrong` : undefined}
         />
-        <button type="submit" className={`${SCAN_LOOK} join-item rounded-e-full ${p.hero ? "btn-lg" : "h-12"}`} disabled={busy} aria-busy={busy || undefined}>
+        <button type="submit" className={`${SCAN_LOOK} rounded-full @sm:rounded-s-none ${p.hero ? "btn-lg" : "h-12"}`} disabled={busy} aria-busy={busy || undefined}>
           {p.words.submit}
           <ArrowRight aria-hidden size={20} strokeWidth={1.75} className="shrink-0" />
         </button>

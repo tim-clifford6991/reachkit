@@ -224,7 +224,7 @@ export function PageWithSources(): React.JSX.Element {
 export function FinishedPage(): React.JSX.Element {
   const page = EXAMPLES.cafe;
   return (
-    <figure className={`mockup-browser border-base-300 bg-base-100 w-full min-w-0 border ${FLOAT}`} data-testid="finished-page">
+    <div className={`mockup-browser border-base-300 bg-base-100 w-full min-w-0 border ${FLOAT}`} data-testid="finished-page">
       <div className="mockup-browser-toolbar">
         <div className="input h-auto w-full min-w-0 py-1">
           <span className="min-w-0 font-mono text-xs break-all whitespace-normal" data-example>{page.site}</span>
@@ -238,7 +238,7 @@ export function FinishedPage(): React.JSX.Element {
         <p data-example>{page.text}</p>
         <From site={page.site} path={page.path} />
       </div>
-    </figure>
+    </div>
   );
 }
 
