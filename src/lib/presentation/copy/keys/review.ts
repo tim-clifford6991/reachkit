@@ -1,4 +1,4 @@
-// The owner's review screen, `/app/review`: each paying site's week and why
+// The owner's screens, `/app/review`: each paying site's week and why
 // each page was chosen. Owner-only; no customer reads these.
 import type { CopyPartition } from "../registry.ts";
 

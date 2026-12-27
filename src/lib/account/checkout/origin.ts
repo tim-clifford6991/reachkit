@@ -12,6 +12,7 @@
 // was still running would otherwise start checkout against a report that
 // does not exist. A `degraded` pass still produced a report, so it resolves
 // like `done`.
+import { isTestCustomer } from "@/lib/test-customer/mark";
 import { accountStore, type ScanStatus } from "../store";
 
 /** Where the buyer came from; `restart` is an ended account starting again on its own Stripe customer. */
@@ -43,7 +44,8 @@ export async function resolveOrigin(origin: CheckoutOrigin): Promise<ResolvedOri
   // An unreadable store and a missing scan are both "no report we can see",
   // and neither may start a checkout that claims one.
   if (!read.ok || read.scan === null) return { ok: false, reason: "origin_scan_incomplete" };
-  if (!HAS_REPORT[read.scan.status]) return { ok: false, reason: "origin_scan_incomplete" };
+  // No live card is ever taken for the test customer.
+  if (!HAS_REPORT[read.scan.status] || isTestCustomer(read.scan.domain)) return { ok: false, reason: "origin_scan_incomplete" };
 
   return { ok: true, scanId: origin.scanId, domain: read.scan.domain };
 }

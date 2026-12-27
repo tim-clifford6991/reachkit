@@ -40,13 +40,14 @@ interface DestinationRow {
   id: string;
   site_id: string;
   kind: DestinationKind;
+  sites?: { domain: string | null } | null;
 }
 
 /** The site's live destination — at most one, by the partial unique index. */
 async function liveDestination(siteId: string): Promise<DestinationRow | null> {
   const { data, error } = await dbAdmin()
     .from("destinations")
-    .select("id, site_id, kind")
+    .select("id, site_id, kind, sites(domain)")
     .eq("site_id", siteId)
     .is("deleted_at", null)
     .limit(1);
@@ -260,6 +261,7 @@ export interface PublishDue {
   readonly draftId: string;
   readonly destinationId: string;
   readonly at: Date;
+  readonly domain: string | null;
 }
 
 /** When a page first becomes publishable and due, or `null` with no such moment or nowhere to go; reads only. */
@@ -270,5 +272,5 @@ export async function publishDueAt(draftId: string): Promise<PublishDue | null> 
   if (!answer.publishable) return null;
   const destination = await liveDestination(draft.siteId);
   if (destination === null) return null;
-  return { draftId, destinationId: destination.id, at: answer.at };
+  return { draftId, destinationId: destination.id, at: answer.at, domain: destination.sites?.domain ?? null };
 }

@@ -132,6 +132,7 @@ describe(`the signed-in account — ${routes.length} route(s)`, () => {
       "/app/settings",
       "/app/settings/account",
       "/app/settings/pages",
+      "/app/test-customer",
     ]);
   });
 

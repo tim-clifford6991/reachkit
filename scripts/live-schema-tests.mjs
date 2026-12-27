@@ -54,7 +54,6 @@ export const LIVE_SCHEMA_TESTS = [
   "tests/db/ops-events.test.ts",
   // Each job's invocations and CPU per day and site, added atomically.
   "tests/db/job-days.test.ts",
-  "tests/db/churned-contacts.test.ts",
   // The daily check's runway query, run on seeded rows.
   "tests/db/runway.test.ts",
   // Issue 1483: no `public` function a session can execute unless
@@ -76,4 +75,6 @@ export const LIVE_SCHEMA_TESTS = [
   "tests/scan/report/fetches-cost.test.ts",
   // The panel's evidence, loaded with the attribution trigger off.
   "tests/scripts/panel-evidence-load.test.ts",
+  // The test customer walked start to delete, every purchase refused.
+  "tests/db/test-customer-walk.test.ts",
 ];

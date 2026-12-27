@@ -23,6 +23,7 @@
 //     (`src/jobs/engine.ts`) writes the next topic (`pageForDay`), each call here being one
 //     topic's;
 //   * a short pack writes the planned page with what it holds.
+import { isTestCustomer } from "@/lib/test-customer/mark";
 import { plannedTopic } from "@/lib/opportunities/plan";
 import {
   opportunityById,
@@ -151,7 +152,7 @@ export async function generateDayPage(a: {
       const own = sinceNow(cost);
       let outcome: DayPageOutcome;
       try {
-        outcome = await writePage({ ...page, attempts: MAX_AUTOMATIC_ATTEMPTS, startedAt, fixStep: "owe" }, own);
+        outcome = isTestCustomer(site.domain) ? await (await import("@/lib/test-customer/stored")).storedPage(page) : await writePage({ ...page, attempts: MAX_AUTOMATIC_ATTEMPTS, startedAt, fixStep: "owe" }, own);
       } catch (error) {
         if (!(error instanceof PageStopped)) throw error;
         outcome = { ok: false, because: "customer_stop" };

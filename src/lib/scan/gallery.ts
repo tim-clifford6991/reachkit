@@ -136,9 +136,9 @@ async function withdrawnMarkets(): Promise<readonly string[]> {
   return [...new Set((data ?? []).map((row) => row.domain))];
 }
 
-/** The one row rule for every count and list of free scans: no withdrawn market, and none of the sites we scan ourselves. */
-function listed<Q extends { not(column: "domain", operator: "in", value: string): Q }>(query: Q, withdrawn: readonly string[]): Q {
-  return query.not("domain", "in", `(${[...UNCOUNTED_DOMAINS, ...withdrawn].join(",")})`);
+/** The one row rule for every count and list of free scans: no withdrawn market, none of the sites we scan ourselves, and never the test customer. */
+function listed<Q extends { not(column: "domain", operator: "in" | "like", value: string): Q }>(query: Q, withdrawn: readonly string[]): Q {
+  return query.not("domain", "in", `(${[...UNCOUNTED_DOMAINS, ...withdrawn].join(",")})`).not("domain", "like", "rk-%.test");
 }
 
 function searched<Q extends { or(filters: string): Q }>(query: Q, term: string): Q {

@@ -1,18 +1,17 @@
 // The owner's one way to add a real business's site as an unpaid test site: an account no one paid for, so it never has
 // access or a destination, mailed only at the owner's alias, and its first pass sent once.
-import { createHash } from "node:crypto";
 import { z } from "zod";
 import { purgeAccount } from "@/lib/account/lifecycle";
 import { lifecycleStore } from "@/lib/account/lifecycle/store";
-import { isOwnerSite } from "@/lib/account/owner";
+import { isOwnerSite, ownerAlias } from "@/lib/account/owner";
 import { accountStore } from "@/lib/account/store";
-import { env } from "@/lib/config/env";
 import { BOX_TRIGGER_CAP, CAPS, RUN_MAX_C, TEST_SITES_MAX } from "@/lib/config/constants";
 import { dbAdmin } from "@/lib/db";
 import { SUPPORTED_LOCALES, type Country } from "@/lib/locale/locales";
 import { writeSiteLocale } from "@/lib/locale/site";
 import { writePlace } from "@/lib/market/infer/stored";
 import { parseDomain } from "@/lib/scan/domain";
+import { isTestCustomer } from "@/lib/test-customer/mark";
 import { claimBoxTrigger, opsEventHeld } from "./events";
 import type { Answer, Send } from "./trigger";
 
@@ -22,19 +21,14 @@ const validZone = (zone: string): boolean => { try { new Intl.DateTimeFormat("en
 
 export const SiteBody = z.strictObject({
   kind: z.literal("site"),
-  domain: z.string().refine((domain) => parseDomain(domain).ok),
+  // The walk's test customer is started by the owner's page alone.
+  domain: z.string().refine((domain) => { const parsed = parseDomain(domain); return parsed.ok && !isTestCustomer(parsed.domain); }),
   country: z.enum(SUPPORTED_LOCALES.map((locale) => locale.country) as [Country, ...Country[]]),
   zone: z.string().refine(validZone),
   place: z.string().trim().min(1).optional(),
 });
 
 export const ForgetBody = z.strictObject({ kind: z.literal("forget"), domain: z.string().refine((domain) => parseDomain(domain).ok) });
-
-/** The owner's first address with a plus tag the domain fixes, so a repeat finds the same account and the tag never spells the business. */
-function aliasOf(domain: string): string {
-  const [local, host] = env.OWNER_EMAILS[0]!.split("@");
-  return `${local}+test-${createHash("sha256").update(domain).digest("hex").slice(0, 8)}@${host}`;
-}
 
 /** Whether the box may run the site it names: a marked test site, or the owner's own, which is never marked. */
 export async function boxMayRun(siteId: string): Promise<boolean> {
@@ -67,12 +61,12 @@ export async function addTestSite(body: z.infer<typeof SiteBody>, now: Date, sen
   if (held.error !== null) throw new Error(`test site: could not read the domain: ${held.error.message}`);
   if (held.data.some((row) => !row.is_test)) return { status: 409, body: { error: "not_a_test_site" } };
   if (held.data.length > 0) return repeat(held.data[0]!.id, code);
-  const tests = await db.from("sites").select("id", { count: "exact", head: true }).eq("is_test", true);
+  const tests = await db.from("sites").select("id", { count: "exact", head: true }).eq("is_test", true).not("domain", "like", "rk-%.test");
   if (tests.error !== null) throw new Error(`test site: could not count the test sites: ${tests.error.message}`);
   if ((tests.count ?? 0) >= TEST_SITES_MAX) return { status: 409, body: { error: "test_sites_full" } };
   if (await dayRefused(NO_SITE, now, RUN_MAX_C.first)) return { status: 429, body: { error: "spend_ceiling" } };
 
-  const store = accountStore(), email = aliasOf(domain);
+  const store = accountStore(), email = ownerAlias(domain);
   const added = await store.insertAccount({ email, checkoutSessionId: null, stripeCustomerId: null });
   const prior = added.ok || added.conflict === undefined ? null : await store.accountByEmail(email);
   const userId = added.ok ? added.id : prior?.ok === true ? prior.account?.id : undefined;

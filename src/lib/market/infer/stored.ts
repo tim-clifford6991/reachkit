@@ -5,6 +5,7 @@ import { dbAdmin, type Database, type Json, type TablesUpdate } from "@/lib/db";
 import type { Locale } from "@/lib/locale/locales";
 import { areaOf, placeOf } from "@/lib/locale/place";
 import { isBusinessKind } from "@/lib/market/kinds";
+import { mayMoveTo } from "@/lib/test-customer/mark";
 import { registrableDomain } from "../rivals/domains";
 import type { MarketChange, StoredMarketWithChange } from "./stability";
 import { EMPTY_STORED_MARKET, type BrandDemand, type MarketConclusion, type MarketTerm, type RivalConclusion } from "./types";
@@ -213,6 +214,10 @@ export async function writeSiteMarket(
   read?: SiteMarket
 ): Promise<boolean> {
   const values: TablesUpdate<"sites"> = { market: a.stored as unknown as Json };
+  if (a.domain !== undefined) {
+    const held = await dbAdmin().from("sites").select("domain").eq("id", siteId).limit(1);
+    if (held.error !== null || !mayMoveTo(held.data[0]?.domain ?? null, a.domain)) throw new Error("writeSiteMarket: the site may not move to this address");
+  }
   if (a.domain !== undefined) values.domain = a.domain;
   if (a.category !== undefined) values.category = a.category;
   if (a.locale !== undefined) Object.assign(values, { country: a.locale.country, language: a.locale.language });

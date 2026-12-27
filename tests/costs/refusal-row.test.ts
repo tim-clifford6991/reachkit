@@ -62,6 +62,7 @@ async function inContext<T>(body: Parameters<typeof withCostContext<T>>[1]): Pro
 
 beforeEach(() => {
   db.reset();
+  db.rows.set("scans", [{ cost_cents: 0 }]);
   vi.spyOn(console, "log").mockImplementation(() => {});
 });
 

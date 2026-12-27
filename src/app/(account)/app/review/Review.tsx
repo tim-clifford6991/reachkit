@@ -1,4 +1,4 @@
-// The owner's review screen, on one screen: the week's figures across every paying site, then one site's committed
+// The owner's screens, on one screen: the week's figures across every paying site, then one site's committed
 // week, its live pages and its AI answers. It only reads.
 import type React from "react";
 import Link from "next/link";

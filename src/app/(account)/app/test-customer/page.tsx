@@ -1,0 +1,124 @@
+// The owner's walk with one test customer, at `/app/test-customer`: start it, move it to its next timed step, delete it.
+// Owner-only and in no navigation: any other account is answered `notFound()`, as on the cost page.
+import type React from "react";
+import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { env } from "@/lib/config/env";
+import { now } from "@/lib/config/now";
+import { isOwner } from "@/lib/account/owner";
+import { copy } from "@/lib/presentation/copy";
+import { readWalk, type Walk } from "@/lib/test-customer/walk";
+import { appAccount } from "../_session/account";
+import { CARD_BODY } from "../costs/parts";
+import { deleteWalk, goToNextStep, startWalk } from "./actions";
+
+export const metadata: Metadata = { title: copy("meta.app.walk.title") };
+
+const WHEN = new Intl.DateTimeFormat("en-GB", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "UTC", timeZoneName: "short" });
+
+function Card(p: { title: string; children: React.ReactNode }): React.JSX.Element {
+  return (
+    <section className="card card-border min-w-0 bg-base-100">
+      <div className={`${CARD_BODY} gap-3`}>
+        <h2 className="card-title text-(length:--h3)">{p.title}</h2>
+        {p.children}
+      </div>
+    </section>
+  );
+}
+
+function Dated(p: { rows: readonly { name: string; at: Date }[] }): React.JSX.Element {
+  return (
+    <ul className="list min-w-0">
+      {p.rows.map((row) => (
+        <li key={`${row.name}-${row.at.toISOString()}`} className="list-row px-0">
+          <span className="list-col-grow min-w-0 break-words">{row.name}</span>
+          <span className="text-sm whitespace-nowrap text-base-content/70">{WHEN.format(row.at)}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function Customer({ walk }: { walk: Walk }): React.JSX.Element {
+  const report = `${env.NEXT_PUBLIC_APP_URL}/scan/${walk.domain}`;
+  return (
+    <>
+      <Card title={copy("overview.walk.next.title")}>
+        {walk.next === null ? (
+          <p>{copy(`overview.walk.waiting.${walk.waiting!}`)}</p>
+        ) : (
+          <form action={goToNextStep} className="flex min-w-0 flex-col gap-3">
+            <input type="hidden" name="step" value={walk.next.step} />
+            <p className="font-semibold">{copy(`overview.walk.step.${walk.next.step}`)}</p>
+            <p className="text-sm text-base-content/70">{copy("overview.walk.next.due", { when: WHEN.format(walk.next.dueAt) })}</p>
+            {walk.next.step === "setup_reminder" ? <p className="text-sm text-base-content/70">{copy("overview.walk.setup")}</p> : null}
+            <button type="submit" className="btn btn-primary w-fit">
+              {copy("overview.walk.next.go")}
+            </button>
+          </form>
+        )}
+      </Card>
+
+      <Card title={copy("overview.walk.title")}>
+        <p>{copy("overview.walk.how")}</p>
+        <dl className="grid min-w-0 grid-cols-1 gap-x-6 gap-y-2 sm:grid-cols-[max-content_1fr]">
+          <dt className="text-base-content/70">{copy("overview.walk.report")}</dt>
+          <dd className="min-w-0 break-all">{report}</dd>
+          <dt className="text-base-content/70">{copy("overview.walk.address")}</dt>
+          <dd className="min-w-0 break-all">{walk.address}</dd>
+          <dt className="text-base-content/70">{copy("overview.walk.started")}</dt>
+          <dd>{WHEN.format(walk.startedAt)}</dd>
+          <dt className="text-base-content/70">{copy("overview.walk.signed-in")}</dt>
+          <dd>{walk.signedInAt === null ? copy("overview.walk.signed-in.no") : WHEN.format(walk.signedInAt)}</dd>
+        </dl>
+      </Card>
+
+      {walk.unstored.length === 0 ? null : (
+        <Card title={copy("overview.walk.unstored.title")}>
+          <p className="text-sm text-base-content/70">{copy("overview.walk.unstored.lead")}</p>
+          <Dated rows={walk.unstored.map((row) => ({ name: row.step, at: row.at }))} />
+        </Card>
+      )}
+
+      <Card title={copy("overview.walk.mails.title")}>{walk.mails.length === 0 ? <p>{copy("overview.walk.mails.none")}</p> : <Dated rows={walk.mails.map((mail) => ({ name: mail.kind, at: mail.at }))} />}</Card>
+
+      <form action={deleteWalk} className="flex min-w-0 flex-col gap-2">
+        <button type="submit" className="btn btn-outline btn-error w-fit">
+          {copy("overview.walk.delete")}
+        </button>
+        <p className="text-sm text-base-content/70">{copy("overview.walk.delete.sub")}</p>
+      </form>
+    </>
+  );
+}
+
+export default async function TestCustomerPage(): Promise<React.JSX.Element> {
+  const asking = await appAccount();
+  if (!asking.ok || !(await isOwner(asking.account.userId))) notFound();
+
+  const walk = await readWalk(now()).catch(() => undefined);
+  return (
+    <div className="flex min-w-0 flex-col gap-6" data-testid="test-customer">
+      <header className="flex min-w-0 flex-col gap-1.5">
+        <p className="eyebrow">{copy("overview.costs.eyebrow")}</p>
+        <h1>{copy("overview.walk.title")}</h1>
+        <p className="min-w-0 text-base-content/70">{copy("overview.walk.lead")}</p>
+      </header>
+      {walk === undefined ? (
+        <div role="alert" className="alert alert-soft alert-warning">
+          {copy("overview.walk.unread")}
+        </div>
+      ) : walk === null ? (
+        <form action={startWalk} className="flex min-w-0 flex-col gap-3">
+          <p>{copy("overview.walk.none")}</p>
+          <button type="submit" className="btn btn-primary w-fit">
+            {copy("overview.walk.start")}
+          </button>
+        </form>
+      ) : (
+        <Customer walk={walk} />
+      )}
+    </div>
+  );
+}
