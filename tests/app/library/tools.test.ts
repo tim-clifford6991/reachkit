@@ -125,6 +125,11 @@ describe("what keeps a website off Google", () => {
     expect(kinds('<link rel="canonical" href="https://www.example.com/">', "User-agent: GPTBot\nDisallow: /")).toEqual([]);
   });
 
+  it("says the rules were not read, beside what does stop Google", () => {
+    const unread = whatStopsGoogle(site("en", [], '<meta name="robots" content="noindex">'), { ok: false, reason: "timeout" })!;
+    expect([unread.rulesUnread, unread.stops.map((stop) => stop.kind)]).toEqual([true, ["noindex"]]);
+  });
+
   it("names each thing that stops Google", () => {
     expect(kinds("", "User-agent: *\nDisallow: /")).toEqual(["rules"]);
     expect(kinds('<meta name="googlebot" content="none"><link rel="canonical" href="https://example.org/">')).toEqual(["noindex", "canonical"]);

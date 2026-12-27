@@ -35,6 +35,7 @@ async function check(site: SiteRead): Promise<Answer<Readable> | null> {
   const rules = await rulesOf(site.url);
   const shut = !letsIn(rules, SEARCH_READER, site.url);
   const none = { url: site.url, found: [], pages: 0, text: "" };
+  if (!site.ok && !rules.ok) return null;
   if (!site.ok) return { found: { ...none, state: shut ? "shut" : "closed" }, next: null };
   const root = notTheSite(site) ? null : parseMarkup(site.html);
   if (root === null) return null;
@@ -46,7 +47,8 @@ async function check(site: SiteRead): Promise<Answer<Readable> | null> {
   const found = more.length === 0 ? onHome : factsFound([site, ...more]);
   return {
     found: { url: site.url, state: rules.ok ? "open" : "unread", found, pages: 1 + more.length, text: text.slice(0, TEXT_SHOWN) },
-    next: "tools.readable.next",
+    // Rules nobody could read back no word that ChatGPT may read the site.
+    ...(rules.ok ? { next: "tools.readable.next" } : {}),
   };
 }
 

@@ -62,7 +62,7 @@ export function Said(p: { Icon: LucideIcon; tone?: "success" | "warning" | "mute
       <Tile Icon={p.Icon} tone={p.tone ?? "muted"} />
       <span className="flex min-w-0 flex-col gap-1">
         <span className="font-semibold wrap-anywhere">{p.name}</span>
-        <span className="text-base-content/70 text-sm wrap-anywhere">{p.children}</span>
+        <span className="text-base-content/70 text-sm wrap-anywhere whitespace-pre-line">{p.children}</span>
         {p.from === undefined ? null : <span className="text-base-content/70 text-xs wrap-anywhere">{p.from}</span>}
       </span>
     </li>

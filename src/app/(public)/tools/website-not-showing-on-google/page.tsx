@@ -32,13 +32,17 @@ async function check(site: SiteRead): Promise<Answer<Listed> | null> {
   if (!site.ok && site.problem === "read") return null;
   const rules = await rulesOf(site.url);
   if (!site.ok) {
+    if (!rules.ok) return null;
     const stops: Stop[] = letsIn(rules, "Googlebot", site.url) ? [] : [{ kind: "rules" }];
     return { found: { url: site.url, closed: true, stops, words: 0, rulesUnread: false, noSitemap: false }, next: null };
   }
   const read = notTheSite(site) ? null : whatStopsGoogle(site, rules);
   if (read === null) return null;
   const noSitemap = await lacksSitemap(site, rules);
-  return { found: { url: site.url, closed: false, ...read, noSitemap }, next: read.stops.length === 0 ? "tools.listed.next" : "tools.listed.next.fix" };
+  const found = { url: site.url, closed: false, ...read, noSitemap };
+  if (read.stops.length > 0) return { found, next: "tools.listed.next.fix" };
+  // Rules nobody could read back no word that Google may read the site.
+  return read.rulesUnread ? { found } : { found, next: "tools.listed.next" };
 }
 
 const STOP_ICON: Readonly<Record<Stop["kind"], LucideIcon>> = { rules: Eye, noindex: Search, canonical: LinkIcon, words: Type };
@@ -65,10 +69,11 @@ function Problem(p: { stop: Stop; host: string }): React.JSX.Element {
 }
 
 /** The one search that shows whether Google lists the site, and what each answer to it means. */
-function LookForIt(p: { host: string; example: boolean }): React.JSX.Element {
+function LookForIt(p: { host: string; example: boolean; alone: boolean }): React.JSX.Element {
+  const Heading = p.alone ? "h2" : "h3";
   return (
     <div className="flex min-w-0 flex-col gap-3">
-      <h3 className="text-xl font-semibold">{copy("tools.listed.look")}</h3>
+      <Heading className="text-xl font-semibold">{copy("tools.listed.look")}</Heading>
       <p>{copy("tools.listed.look.line")}</p>
       {p.example ? null : (
         <a
@@ -98,7 +103,14 @@ function Result(p: { found: Listed; example: boolean }): React.JSX.Element {
   const site = pagePlace(f.url);
   const host = new URL(f.url).hostname;
   const n = f.stops.length;
-  if (f.closed && n === 0) return <ReadProblem line={copy("tools.listed.closed", { site })} />;
+  if (f.closed && n === 0) {
+    return (
+      <div className={`flex min-w-0 flex-col gap-6 ${BAND}`}>
+        <ReadProblem line={copy("tools.listed.closed", { site })} />
+        <LookForIt host={host} example={p.example} alone />
+      </div>
+    );
+  }
   const fine = fineRows(f, host);
   return (
     <section aria-labelledby={RESULT_ID} className={`flex min-w-0 flex-col gap-6 ${BAND}`} data-testid="listed-result">
@@ -137,7 +149,7 @@ function Result(p: { found: Listed; example: boolean }): React.JSX.Element {
           </ul>
         </div>
       ) : null}
-      {n === 0 ? <LookForIt host={host} example={p.example} /> : null}
+      {n === 0 ? <LookForIt host={host} example={p.example} alone={false} /> : null}
       <OtherTool href={OTHER} line={OTHER_LINE} />
     </section>
   );

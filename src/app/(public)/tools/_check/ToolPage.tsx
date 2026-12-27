@@ -16,8 +16,8 @@ export type ToolQuery = Promise<{ url?: string | string[] }>;
 
 export interface Answer<T> {
   readonly found: T;
-  /** The closing's line for this answer; `null` draws no closing, where the next step would fail on this site too. */
-  readonly next: CopyKey | null;
+  /** The closing's line for this answer. Left out, the closing has none, where the answer can't back one; `null` draws no closing, where the next step would fail on this site too. */
+  readonly next?: CopyKey | null;
 }
 
 interface ToolPageProps<T> {
@@ -51,7 +51,7 @@ export async function ToolPage<T>(p: ToolPageProps<T>): Promise<React.JSX.Elemen
     if (answer !== null) {
       countUse(tool.tag, requestHeaders);
       result = <p.Result found={answer.found} example={false} />;
-      close = answer.next === null ? null : <ToolClose tool={tool.tag} site={site} line={answer.next} />;
+      close = answer.next === null ? null : <ToolClose tool={tool.tag} site={site} {...(answer.next === undefined ? {} : { line: answer.next })} />;
     } else {
       const problem = read.ok ? "read" : read.problem;
       result = <ReadProblem line={copy(tool.field.problem[problem], asked === null ? {} : { url: asked.url, site: pagePlace(asked.url) })} />;

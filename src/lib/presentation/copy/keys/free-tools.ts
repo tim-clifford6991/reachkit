@@ -30,7 +30,7 @@ export const FREE_TOOLS_COPY = Object.freeze({
   "tools.listed.unread": "We couldn’t read your rules",
   "tools.listed.unread.line": "{host}/robots.txt didn’t open for us, so we can’t say if it lets Google in.",
   "tools.listed.rules": "Your website tells Google not to read it.",
-  "tools.listed.rules.fix": "Remove the line that blocks Googlebot in {host}/robots.txt.",
+  "tools.listed.rules.fix": "Remove the line that blocks Googlebot in {host}/robots.txt.\nNot sure how? Ask the person who looks after your website.",
   "tools.listed.noindex": "Your home page tells Google not to list it.",
   "tools.listed.noindex.fix": "Let search engines list it again. Steps are below.",
   "tools.listed.canonical": "Your home page names {address} as its main address, so Google may list that one.",
