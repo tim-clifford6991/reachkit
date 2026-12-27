@@ -4,6 +4,7 @@
 //
 // Every string here is internal: directive names and the origins they name.
 import { createHash } from "node:crypto";
+import { TOOL_TAGS } from "../../lib/analytics/ref";
 import { THEME_SCRIPT } from "../_theme/theme";
 
 /** Vercel's preview toolbar, which the platform injects into a preview
@@ -79,7 +80,9 @@ export function contentSecurityPolicy(script: ScriptRule, isDev: boolean, siteIc
 
 /** The pages that echo what a visitor typed, carry a single-use token or insert model-written HTML raw
  *  (the lead's free page): only they keep the nonce. */
-const NONCE_ROUTE = /^\/(?:(?:app|setup)(?:\/.*)?|(?:veto|opt-out|pause|unsubscribe)\/.+|first-page(?:\/[^/]+)?|tools\/(?:meta-preview|on-page-check)|scan\/refused|scans)$/;
+const NONCE_ROUTE = new RegExp(
+  `^/(?:(?:app|setup)(?:/.*)?|(?:veto|opt-out|pause|unsubscribe)/.+|first-page(?:/[^/]+)?|tools/(?:${Object.keys(TOOL_TAGS).join("|")})|scan/refused|scans)$`
+);
 
 export function nonceRoute(pathname: string): boolean {
   return NONCE_ROUTE.test(pathname);

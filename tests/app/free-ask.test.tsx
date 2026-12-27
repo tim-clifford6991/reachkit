@@ -73,14 +73,16 @@ describe("no visitor starts a free scan", () => {
 });
 
 describe("every ask names the free page", () => {
-  it("the closing, the legal pages' band, the header, the footer and a removed page", async () => {
-    const [asks, { Header }, { Footer }, gone] = await Promise.all([import("@/app/(public)/_offer/asks"), import("@/app/(public)/_chrome/Header"), import("@/app/(public)/_chrome/Footer"), import("@/app/(public)/gone/route")]);
-    const pages = [drawn(<asks.ScoreTeaser domain="bakery.example" />), drawn(<asks.PurpleBand />), drawn(<Header />), drawn(<Footer />), await gone.GET().text()];
+  it("the closing, a tool's closing, the legal pages' band, the header, the footer and a removed page", async () => {
+    const [asks, { ToolClose }, { Header }, { Footer }, gone] = await Promise.all([import("@/app/(public)/_offer/asks"), import("@/app/(public)/tools/_check/ToolClose"), import("@/app/(public)/_chrome/Header"), import("@/app/(public)/_chrome/Footer"), import("@/app/(public)/gone/route")]);
+    const pages = [drawn(<asks.ScoreTeaser />), drawn(<ToolClose tool="onpagecheck" site="bakery.example" />), drawn(<asks.PurpleBand />), drawn(<Header />), drawn(<Footer />), await gone.GET().text()];
     for (const html of pages) {
       expect(html).toContain(LABEL);
       expect(html).not.toContain(OLD);
     }
-    expect(pages[0]).toContain('value="bakery.example"');
+    // A tool hands over the website it just checked, and its own tag.
+    expect(pages[1]).toContain('value="bakery.example"');
+    expect(pages[1]).toContain('name="ref" value="onpagecheck"');
     // The picture says it is an example.
     expect(pages[0]).toMatch(new RegExp(`data-testid="finished-page"[\\s\\S]*${copy("how.example")}`));
   });

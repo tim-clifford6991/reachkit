@@ -69,8 +69,8 @@ export function PurpleBand(): React.JSX.Element {
 }
 
 /** The closing of every public page: a finished page to want once the free page is open; until then the visitor's own score as the question,
- *  its ring whole so it never reads as a score. `domain` is the site a tool was just asked about, kept in the field. */
-export function ScoreTeaser(p: Offer & { domain?: string }): React.JSX.Element {
+ *  its ring whole so it never reads as a score. */
+export function ScoreTeaser(p: Offer): React.JSX.Element {
   const start = (
     <Link href={p.offer ?? OFFER_HREF} prefetch={false} className="link link-primary inline-flex min-h-11 items-center self-start font-semibold">
       {turned("ask.score.start")}
@@ -83,7 +83,7 @@ export function ScoreTeaser(p: Offer & { domain?: string }): React.JSX.Element {
           <div className="flex min-w-0 flex-col gap-4">
             <h2 className={SECTION_HEADING}>{copy("flow.site.title")}</h2>
             <p className="text-base-content/70 text-xl">{copy("flow.site.lead")}</p>
-            <Ask domain={p.domain} />
+            <Ask />
             {start}
           </div>
           <FinishedPage />
@@ -109,7 +109,7 @@ export function ScoreTeaser(p: Offer & { domain?: string }): React.JSX.Element {
           </ul>
         </div>
         <div className="flex min-w-0 flex-col gap-4">
-          <Ask domain={p.domain} />
+          <Ask />
           {start}
         </div>
       </div>

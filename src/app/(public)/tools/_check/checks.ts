@@ -3,18 +3,21 @@
 import { identityOf, typeWords } from "@/lib/business/identity";
 import { RESULT_DESCRIPTION_MAX, RESULT_TITLE_MAX } from "@/lib/config/constants";
 import { copy, type CopyKey } from "@/lib/presentation/copy";
-import type { PageTags } from "./read";
+import type { PageTags } from "./tags";
 
 /** The three share tags a card needs. */
 const SHARE_NEEDED = ["og:title", "og:description", "og:image"] as const;
 
+/** The ten checks, by the key that names each. */
+type CheckName = `tools.check.${"title" | "description" | "share" | "h1" | "canonical" | "index" | "schema" | "lang" | "viewport" | "images"}`;
+
 export interface CheckResult {
-  readonly name: CopyKey;
+  readonly name: CheckName;
   readonly fine: boolean;
   readonly line: string;
 }
 
-function lengthCheck(name: CopyKey, value: string, max: number, keys: { fine: CopyKey; long: CopyKey; none: CopyKey }): CheckResult {
+function lengthCheck(name: CheckName, value: string, max: number, keys: { fine: CopyKey; long: CopyKey; none: CopyKey }): CheckResult {
   if (value === "") return { name, fine: false, line: copy(keys.none) };
   const chars = [...value].length;
   if (chars > max) return { name, fine: false, line: copy(keys.long, { chars, value }) };
@@ -85,7 +88,7 @@ export function onPageChecks(t: PageTags): readonly CheckResult[] {
 }
 
 /** The three groups the on-page check lists its ten checks in, each by its checks' names. */
-export const CHECK_GROUPS: readonly { readonly name: CopyKey; readonly checks: readonly CopyKey[] }[] = [
+export const CHECK_GROUPS: readonly { readonly name: CopyKey; readonly checks: readonly CheckName[] }[] = [
   { name: "tools.group.google", checks: ["tools.check.title", "tools.check.description", "tools.check.share"] },
   {
     name: "tools.group.reads",
