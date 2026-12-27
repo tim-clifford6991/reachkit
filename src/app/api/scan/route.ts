@@ -186,7 +186,8 @@ async function answer(request: Request, requestStartedAt: number): Promise<{ res
   const isForm = body.transport === "form";
   // Once the free page is open no visitor starts a scan: every press, a tab opened before included, leads to the page's first step.
   if (flowOpen()) {
-    const to = `/first-page?website=${encodeURIComponent(body.value.slice(0, 300))}`;
+    // `URLSearchParams` also takes half an emoji, which the cut can leave and `encodeURIComponent` throws on.
+    const to = `/first-page?${new URLSearchParams({ website: body.value.slice(0, 300) })}`;
     const response = isForm ? Response.redirect(new URL(to, request.url).toString(), 303) : Response.json({ ok: true, location: to } satisfies StartScanResponse);
     return { response, outcome: "free_page" };
   }
