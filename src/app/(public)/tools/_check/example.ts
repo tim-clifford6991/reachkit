@@ -1,7 +1,7 @@
 // What each tool draws before anyone types an address: the example's service page,
 // read as the tools read a page. Nothing here is fetched or measured.
 import { EXAMPLES } from "../../_how/specimen";
-import type { PageTags } from "./read";
+import type { PageTags } from "./tags";
 
 const { business: BUSINESS, site: SITE, place: EXAMPLE_CITY } = EXAMPLES.plumber;
 

@@ -29,7 +29,8 @@
 // records at the one place the vendor SDK is named: the guard is for URLs a customer or a dataset
 // supplied, and the cost seam ledgers what a scan spends. A portal session is neither.
 import { checkReturnTo } from "../checkout/return-to";
-import { stripe } from "../stripe/client";
+import { stripe, type StripeMode } from "../stripe/client";
+import { accountMode } from "../stripe/mode";
 import { billingStore } from "./store";
 
 /** The portal configuration, declared here and applied to the vendor. The email is not offered: it
@@ -53,9 +54,9 @@ export type PortalLinkResult =
 
 /** Stripe's one active configuration for these features, created only where none exists. The tag is the
  *  features themselves, so a change to them is never served by the configuration made before it. */
-async function portalConfiguration(): Promise<string> {
+async function portalConfiguration(mode: StripeMode): Promise<string> {
   const tag = JSON.stringify(PORTAL_FEATURES);
-  const { configurations } = stripe().billingPortal;
+  const { configurations } = stripe(mode).billingPortal;
   for await (const held of configurations.list({ active: true, limit: 100 })) {
     if (held.metadata?.reachkit === tag) return held.id;
   }
@@ -89,14 +90,15 @@ export async function portalLink(userId: string, returnTo: string): Promise<Port
 
   const read = await billingStore().account(userId);
   if (!read.ok) return { ok: false, reason: "vendor" };
-  const customerId = read.account?.stripe_customer_id ?? null;
-  if (customerId === null) return { ok: false, reason: "no_customer" };
+  const account = read.account;
+  if (account === null || account.stripe_customer_id === null) return { ok: false, reason: "no_customer" };
 
   try {
-    const session = await stripe().billingPortal.sessions.create({
-      customer: customerId,
+    const mode = accountMode(account);
+    const session = await stripe(mode).billingPortal.sessions.create({
+      customer: account.stripe_customer_id,
       return_url: checked.url.toString(),
-      configuration: await portalConfiguration(),
+      configuration: await portalConfiguration(mode),
     });
     return { ok: true, url: session.url };
   } catch {

@@ -1,5 +1,11 @@
-// The outreach channel a free scan came from, read off the landing's `?ref=`. Server code only: an
+// The outreach channel or free tool a free scan came from. Server code only: an
 // allow-list, so no name, address or free text ever reaches `scans.ref`.
+
+/** Each free tool by its address under `/tools/`, and the tag its closing and its count carry; `scans.ref` holds 1 to 16 lowercase letters and nothing else. */
+export const TOOL_TAGS = { "on-page-check": "onpagecheck", "meta-preview": "metapreview" } as const;
+
+export type ToolSlug = keyof typeof TOOL_TAGS;
+export type ToolTag = (typeof TOOL_TAGS)[ToolSlug];
 
 export const REF_TAGS = [
   "linkedin",
@@ -15,6 +21,7 @@ export const REF_TAGS = [
   "whatsapp",
   "referral",
   "coldemail",
+  ...Object.values(TOOL_TAGS),
 ] as const;
 
 export type RefTag = (typeof REF_TAGS)[number];

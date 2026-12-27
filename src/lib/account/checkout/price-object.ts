@@ -21,7 +21,7 @@ import {
 } from "@/lib/config/constants";
 import { env } from "@/lib/config/env";
 import { now } from "@/lib/config/now";
-import { stripe } from "../stripe/client";
+import { keyModeOf, stripe, stripeValues, type KeyMode, type StripeMode } from "../stripe/client";
 
 /** What the Price object behind `STRIPE_PRICE_ID` must be. Frozen, and
  *  built from the pins rather than from four literals — a price that
@@ -70,18 +70,6 @@ export class PriceObjectMismatch extends Error {
   }
 }
 
-/** Which mode the configured secret key belongs to, read off its prefix.
- *  Stripe's secret and restricted keys both carry it (`sk_live_…`,
- *  `rk_test_…`); a key wearing neither is `unrecognised` rather than
- *  guessed at. */
-export type KeyMode = "live" | "test" | "unrecognised";
-
-export function keyModeOf(secretKey: string): KeyMode {
-  if (/^[a-z]+_live_/.test(secretKey)) return "live";
-  if (/^[a-z]+_test_/.test(secretKey)) return "test";
-  return "unrecognised";
-}
-
 /** Thrown when Stripe answered, and its answer was that the price behind
  * `STRIPE_PRICE_ID` does not exist under this secret key.
  *
@@ -120,7 +108,7 @@ export class PriceObjectUnknown extends Error {
  *  constructed lazily behind `stripe()` and its error classes would have to
  *  be imported at module load to be compared against, while `code` is the
  *  stable, documented handle and is what a double can honestly wear. */
-function isResourceMissing(error: unknown): boolean {
+export function isResourceMissing(error: unknown): boolean {
   if (typeof error !== "object" || error === null) return false;
   return (error as { code?: unknown }).code === "resource_missing";
 }
@@ -175,10 +163,10 @@ export class LaunchCouponWrong extends Error {
   }
 }
 
-async function assertLaunchCouponMatchesSpec(): Promise<void> {
+async function assertLaunchCouponMatchesSpec(mode: StripeMode = "main"): Promise<void> {
   let coupon: Record<keyof typeof LAUNCH_COUPON_SPEC, unknown>;
   try {
-    coupon = await stripe().coupons.retrieve(LAUNCH_COUPON_ID);
+    coupon = await stripe(mode).coupons.retrieve(LAUNCH_COUPON_ID);
   } catch (error) {
     if (isResourceMissing(error)) throw new LaunchCouponWrong("does not exist");
     throw error;
@@ -191,19 +179,27 @@ async function assertLaunchCouponMatchesSpec(): Promise<void> {
   }
 }
 
+/** A vendor that could not be read establishes nothing; one that answered `resource_missing` says the binding is
+ *  not in the key's mode, which is this deployment's own configuration and refuses the build. */
+async function assertPrice(id: string, binding: PriceBinding, mode: StripeMode = "main"): Promise<void> {
+  let price: unknown;
+  try {
+    price = await stripe(mode).prices.retrieve(id);
+  } catch (error) {
+    if (isResourceMissing(error)) throw new PriceObjectUnknown(keyModeOf(stripeValues(mode).key), binding);
+    throw error;
+  }
+  assertPriceMatchesSpec(price as unknown as LivePrice, binding);
+}
+
 /** Reads the Price behind each binding, and in the launch the coupon checkout adds, and compares each against its spec. */
 export async function assertLivePriceMatchesSpec(at: Date = now()): Promise<void> {
-  for (const binding of Object.keys(PRICE_BINDINGS) as PriceBinding[]) {
-    let price: unknown;
-    try {
-      price = await stripe().prices.retrieve(env[binding]);
-    } catch (error) {
-      // A vendor that could not be read establishes nothing; one that answered `resource_missing` says the binding is
-      // not in the key's mode, which is this deployment's own configuration and refuses the build.
-      if (isResourceMissing(error)) throw new PriceObjectUnknown(keyModeOf(env.STRIPE_SECRET_KEY), binding);
-      throw error;
-    }
-    assertPriceMatchesSpec(price as unknown as LivePrice, binding);
-  }
+  for (const binding of Object.keys(PRICE_BINDINGS) as PriceBinding[]) await assertPrice(env[binding], binding);
   if (phaseAt(at).phase === "launch") await assertLaunchCouponMatchesSpec();
+}
+
+/** The same for the owner's test checkout: the test Price must be what the list Price is, and the coupon must stand there too. */
+export async function assertTestPriceMatchesSpec(at: Date): Promise<void> {
+  await assertPrice(stripeValues("test").listPrice, "STRIPE_LIST_PRICE_ID", "test");
+  if (phaseAt(at).phase === "launch") await assertLaunchCouponMatchesSpec("test");
 }

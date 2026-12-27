@@ -1,7 +1,7 @@
 // src/lib/account/checkout/record.ts — BUILD §13
 //
 // The facts a completed session carries, read from Stripe; nothing is written here.
-import { stripe, type Stripe } from "../stripe/client";
+import { stripe, type Stripe, type StripeMode } from "../stripe/client";
 import { isTransient } from "../stripe/transient";
 import type { CheckoutOrigin } from "./origin";
 import { checkoutEvent } from "./redaction";
@@ -62,10 +62,10 @@ function emailOf(session: Stripe.Checkout.Session): string | null {
   return session.customer_details?.email ?? session.customer_email ?? null;
 }
 
-export async function recordCheckoutFacts(sessionId: string): Promise<RecordResult> {
+export async function recordCheckoutFacts(sessionId: string, mode: StripeMode = "main"): Promise<RecordResult> {
   let session: Stripe.Checkout.Session;
   try {
-    session = await stripe().checkout.sessions.retrieve(sessionId);
+    session = await stripe(mode).checkout.sessions.retrieve(sessionId);
   } catch (error) {
     checkoutEvent({ sessionId, originKind: "pricing", outcome: "vendor" });
     return { ok: false, reason: "vendor", transient: isTransient(error) };

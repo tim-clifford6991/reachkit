@@ -211,6 +211,8 @@ const nextConfig: NextConfig = {
         source: "/veto/:token",
         headers: [{ key: "X-Robots-Tag", value: NOINDEX }],
       },
+      // A tool's answer about a visitor's own page; the tool's plain address stays indexed.
+      { source: "/tools/:tool", has: [{ type: "query" as const, key: "url" }], headers: [{ key: "X-Robots-Tag", value: NOINDEX }] },
       // A lead's free page: unlisted, its id the only way to it.
       { source: "/first-page/:leadId", headers: [{ key: "X-Robots-Tag", value: NOINDEX }] },
     ];

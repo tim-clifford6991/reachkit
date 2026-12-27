@@ -6,6 +6,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowRight, Eye, ListChecks, Search } from "lucide-react";
 import { bandOf } from "@/lib/measure/bands";
+import type { ToolSlug } from "@/lib/analytics/ref";
 import { copy, type CopyKey } from "@/lib/presentation/copy";
 import { PUBLIC_ROUTE_SEO } from "../_seo/routes";
 import { staticMetadata } from "../_seo/metadata";
@@ -14,10 +15,11 @@ import { scanFormWords } from "../_landing/scan-form-words";
 import { EXAMPLES } from "../_how/specimen";
 import { ExampleTag } from "../_how/visuals";
 import { BAND, LibraryPage, Tile, Compare } from "../_library/parts";
-import { ShortGuarantee, Start } from "../_offer/asks";
 import { onPageChecks } from "./_check/checks";
 import { EXAMPLE_META, EXAMPLE_ON_PAGE } from "./_check/example";
 import { GoogleResult, Status } from "./_check/parts";
+import { ToolClose } from "./_check/ToolClose";
+import { TOOLS, type Tool } from "./_check/tools";
 
 export const metadata: Metadata = staticMetadata(PUBLIC_ROUTE_SEO.tools);
 
@@ -86,44 +88,24 @@ function ScanExample(): React.JSX.Element {
   );
 }
 
-interface Tool {
-  readonly href: string;
-  readonly icon: typeof Search;
-  readonly name: CopyKey;
-  readonly line: CopyKey;
-  readonly cta: CopyKey;
-  readonly example: () => React.JSX.Element;
-}
+/** What each tool's card shows: its icon, and its answer for the example business. */
+const CARDS: Readonly<Record<ToolSlug, { icon: typeof Search; Example: () => React.JSX.Element }>> = {
+  "on-page-check": { icon: ListChecks, Example: OnPageExample },
+  "meta-preview": { icon: Eye, Example: () => <GoogleResult tags={EXAMPLE_META} /> },
+};
 
-const TOOLS: readonly Tool[] = [
-  {
-    href: "/tools/on-page-check",
-    icon: ListChecks,
-    name: "tools.onpage.name",
-    line: "tools.onpage.line",
-    cta: "tools.onpage.cta",
-    example: OnPageExample,
-  },
-  {
-    href: "/tools/meta-preview",
-    icon: Eye,
-    name: "tools.meta.name",
-    line: "tools.meta.line",
-    cta: "tools.meta.cta",
-    example: () => <GoogleResult tags={EXAMPLE_META} />,
-  },
-];
-
-function ToolCard(p: Tool): React.JSX.Element {
+function ToolCard(p: { tool: Tool }): React.JSX.Element {
+  const { path, name, line, cta, slug } = p.tool;
+  const { icon, Example } = CARDS[slug];
   return (
     <li className="flex min-w-0">
-      <Link href={p.href} className={TILE}>
+      <Link href={path} className={TILE}>
         <div className="card-body gap-3">
-          <CardHead icon={p.icon} name={p.name} />
-          <p.example />
-          <span>{copy(p.line)}</span>
+          <CardHead icon={icon} name={name} />
+          <Example />
+          <span>{copy(line)}</span>
           <span className="text-primary mt-auto flex items-center gap-1 font-semibold">
-            {copy(p.cta)}
+            {copy(cta)}
             <ArrowRight {...ICON} />
           </span>
         </div>
@@ -154,16 +136,13 @@ export default function ToolsPage(): React.JSX.Element {
       <section aria-label={copy("tools.list.label")} className={BAND}>
         <ul className="grid min-w-0 gap-3 sm:grid-cols-2">
           {TOOLS.map((tool) => (
-            <ToolCard key={tool.href} {...tool} />
+            <ToolCard key={tool.slug} tool={tool} />
           ))}
         </ul>
       </section>
       <div className="flex min-w-0 flex-col gap-10 pt-6">
         <Compare variant="tools" />
-        <div className="flex flex-col items-center gap-3 text-center">
-          <Start />
-          <ShortGuarantee />
-        </div>
+        <ToolClose />
       </div>
     </LibraryPage>
   );

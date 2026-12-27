@@ -69,6 +69,8 @@ export interface AccountStore {
     userId: string;
     domain: string | null;
     provisionedFromScanId: string | null;
+    /** The test customer's: left out of what counts paying sites. */
+    isTest?: boolean;
   }): Promise<{ ok: true; id: string } | { ok: false; conflict?: boolean }>;
 
   siteForAccount(userId: string): Promise<{ ok: true; siteId: string | null } | { ok: false }>;
@@ -186,6 +188,7 @@ export function supabaseAccountStore(): AccountStore {
           user_id: a.userId,
           domain: a.domain,
           provisioned_from_scan_id: a.provisionedFromScanId,
+          ...(a.isTest === true && { is_test: true }),
         })
         .select("id");
       if (error) {

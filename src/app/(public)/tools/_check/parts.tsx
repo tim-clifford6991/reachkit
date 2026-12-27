@@ -1,11 +1,12 @@
-// The pieces both tools and their index draw: a result's heading, a Google
+// The pieces the tools and their index draw: a result's heading, a Google
 // result, and a status badge. daisyUI classes in place.
 import { Fragment } from "react";
 import type React from "react";
-import { Check, TriangleAlert } from "lucide-react";
+import { Check, TriangleAlert, type LucideIcon } from "lucide-react";
 import { copy } from "@/lib/presentation/copy";
 import { ExampleTag } from "../../_how/visuals";
-import type { PageTags } from "./read";
+import { Tile } from "../../_library/parts";
+import type { PageTags } from "./tags";
 
 export const RESULT_ID = "res";
 const SLASH = "/";
@@ -27,12 +28,38 @@ export function Status(p: { fine: boolean }): React.JSX.Element {
   );
 }
 
+/** One thing a tool looked at: its name and what was found there, in the page's own words. */
+export interface ResultLine {
+  readonly name: string;
+  readonly line: string;
+  readonly fine: boolean;
+  readonly Icon: LucideIcon;
+}
+
+/** What a tool found, a row each, with an icon and a word; it holds no score. */
+export function ResultList(p: { lines: readonly ResultLine[] }): React.JSX.Element {
+  return (
+    <ul className="list min-w-0">
+      {p.lines.map((l) => (
+        <li key={l.name} className="list-row min-w-0 items-start">
+          <Tile Icon={l.Icon} tone={l.fine ? "success" : "warning"} />
+          <span className="flex min-w-0 flex-col gap-1">
+            <span className="font-semibold">{l.name}</span>
+            <span className="text-base-content/70 text-sm break-words" data-example>{l.line}</span>
+          </span>
+          <Status fine={l.fine} />
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 /** The result's heading, with the page it read in mono, free to wrap after each slash. */
 export function ResultHead(p: { heading: string; place: string; example: boolean }): React.JSX.Element {
   const at = p.heading.indexOf(p.place);
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-      <h2 id={RESULT_ID} className="min-w-0 break-words">
+      <h2 id={RESULT_ID} tabIndex={-1} className="min-w-0 scroll-mt-24 break-words outline-none">
         {at < 0 ? (
           p.heading
         ) : (

@@ -10,12 +10,18 @@ applyEnvFixture();
 process.env.SUPABASE_URL = REST_URL;
 process.env.SUPABASE_SERVICE_ROLE_KEY = SERVICE_ROLE_KEY;
 
-const { jar, queued, bought } = vi.hoisted(() => ({
+const { jar, queued, bought, testValues } = vi.hoisted(() => ({
+  testValues: {} as Record<string, string>,
   jar: new Map<string, string>(),
   queued: [] as { job: string; data: Record<string, unknown>; at: Date | null; subject: boolean }[],
   bought: [] as string[],
 }));
 
+// The three test values, set or not as a test asks: every other binding is the fixture's.
+vi.mock("@/lib/config/env", async (original) => {
+  const real = await original<typeof import("@/lib/config/env")>();
+  return { ...real, env: new Proxy(real.env, { get: (env, name) => testValues[String(name)] ?? Reflect.get(env, name) }) };
+});
 vi.mock("next/headers", async () => (await import("../journeys/harness")).nextHeaders(jar));
 vi.mock("next/cache", async () => (await import("../journeys/harness")).nextCache());
 vi.mock("@/jobs/client", () => ({
@@ -130,7 +136,9 @@ it("walks from the free scan to the win-back mail and leaves nothing, with nothi
   const held = async (waiting: string): Promise<void> => {
     expect(await walk()).toMatchObject({ waiting, next: null, runsUntil: expect.any(Date) });
     expect(await deleteTestCustomer(new Date())).toBe(false);
-    expect((await readWalk(new Date(Date.now() + 4 * 3_600_000)))!.runsUntil).toBeNull();
+    const dead = (await readWalk(new Date(Date.now() + 4 * 3_600_000)))!;
+    expect(dead.waiting).not.toBe(waiting);
+    expect(dead.runsUntil).toBeNull();
   };
   /** Runs the queued scan and answers the steps after which Delete is open: for the account as it stands, its plan ended, and deleted in Settings. */
   const openDuring = async (midway?: (step: string) => Promise<void>): Promise<string[]> => {
@@ -249,4 +257,173 @@ it("walks from the free scan to the win-back mail and leaves nothing, with nothi
   expect([queued, bought]).toEqual([[], []]);
   // The hashed counts of the lead form's limits name nobody and are swept within two days.
   expect(everything()).toEqual({ ...before, rate_limits: expect.any(String) });
+}, 240_000);
+
+it("is paid for with Stripe's test card, and each Stripe mode reaches its own accounts and no other", async () => {
+  const [{ startTestCustomer, openPayment, readWalk, deleteTestCustomer }, { runScan }, { newStripeDouble, stripeDouble, subscriptionDouble }, { setStripe, setTestStripe, setIdentityAuth }, { addAuthUser, fakeIdentityAuth, newFakeAuth }, { default: Stripe }, { handleStripeWebhook }, billing, { provisionFromPayment }, { env }] = await Promise.all([
+    import("@/lib/test-customer/walk"), import("@/lib/scan/run"), import("../account/stripe-double"), import("../stores"), import("../account/identity/fake-auth"), import("stripe"), import("@/lib/account/provisioning/webhook"), import("@/lib/account/billing"), import("@/lib/account/provisioning/provision"), import("@/lib/config/env"),
+  ]);
+  const auth = newFakeAuth();
+  const identity: ReturnType<typeof fakeIdentityAuth> = { ...fakeIdentityAuth(auth), ensureUser: async (email) => ({ ok: true, userId: (auth.users.find((u) => u.email === email.toLowerCase()) ?? addAuthUser(auth, { id: crypto.randomUUID(), email })).id }) };
+  setIdentityAuth(identity);
+  // Two Stripes, each checking a signature as Stripe's own code does.
+  const real = newStripeDouble(), test = { ...newStripeDouble(), sessionPrefix: "cs_test_" };
+  const signed = (state: typeof real) => ({ ...stripeDouble(state), webhooks: Stripe.webhooks }) as never;
+  setStripe(signed(real));
+  const testVendor = signed(test) as { subscriptions: Record<"cancel" | "retrieve", (id: string) => Promise<unknown>> };
+  setTestStripe(testVendor as never);
+  const webhook = async (mode: "main" | "test", type: string, object: object, livemode = mode === "main", secret = mode === "main" ? env.STRIPE_WEBHOOK_SECRET : "whsec_test") => {
+    const payload = JSON.stringify({ id: `evt_${crypto.randomUUID()}`, object: "event", type, livemode, data: { object } });
+    return (await handleStripeWebhook(Buffer.from(payload), Stripe.webhooks.generateTestHeaderString({ payload, secret }), mode)).handled;
+  };
+  const users = (email: string) => psqlRows(`select u::text from users u where email = '${email}';`)[0]?.[0] ?? "";
+  const walk = async () => (await readWalk(new Date()))!;
+  const monthOn = new Date(Date.now() + 30 * 86_400_000);
+  const pay = (id: string, state: typeof real, a: { email: string; key: string; livemode: boolean }) => {
+    const subscription = { ...subscriptionDouble({ id: `sub_${a.key}`, customer: `cus_${a.key}`, periodEnd: monthOn, price: { id: "price", unit_amount: 7900, startedAt: new Date() } }), livemode: a.livemode, discounts: [{ source: { coupon: { id: "launch-offer", amount_off: 3000 } } }] };
+    for (const vendor of [real, test]) {
+      vendor.subscriptions.set(`sub_${a.key}`, subscription);
+      vendor.paidFor.set(`pi_${a.key}`, `sub_${a.key}`);
+    }
+    state.sessions.set(id, { metadata: {}, created: Date.now() / 1000, ...state.sessions.get(id), id, status: "complete", livemode: a.livemode, customer: `cus_${a.key}`, subscription, customer_details: { email: a.email } });
+  };
+
+  // A real customer, opened by a live payment at the normal address.
+  pay("cs_live_1", real, { email: "founder@bakery.example", key: "live", livemode: true });
+  expect(await webhook("main", "checkout.session.completed", { id: "cs_live_1" })).toBe(true);
+  const customer = users("founder@bakery.example");
+  expect(customer).toContain("cs_live_1");
+  const start = async () => {
+    const made = (await startTestCustomer())!;
+    await runScan({ ...made, tier: "free" } as never);
+    return made;
+  };
+  const standing = everything();
+  const made = await start(), { address } = await walk();
+
+  // Missing values are named, and a live key is not a test key.
+  expect(await walk()).toMatchObject({ next: { step: "open_account" }, missing: ["STRIPE_TEST_SECRET_KEY", "STRIPE_TEST_LIST_PRICE_ID", "STRIPE_TEST_WEBHOOK_SECRET"] });
+  Object.assign(testValues, { STRIPE_TEST_SECRET_KEY: "sk_live_x", STRIPE_TEST_LIST_PRICE_ID: "price_list_fixture", STRIPE_TEST_WEBHOOK_SECRET: "whsec_test" });
+  expect((await walk()).missing).toEqual(["STRIPE_TEST_SECRET_KEY"]);
+  testValues.STRIPE_TEST_SECRET_KEY = "sk_test_x";
+
+  // No checkout at another price than the real one.
+  const { coupon, listPrice } = test;
+  for (const [wrong, state] of [[{ coupon: null }, "coupon"], [{ listPrice: { ...listPrice, unit_amount: 100 } }, "price"]] as const) {
+    Object.assign(test, wrong);
+    expect((await walk()).payment).toEqual({ state });
+    await openPayment(new Date());
+    Object.assign(test, { coupon, listPrice });
+  }
+  // A live Price's ID in the test slot is none of the test mode's.
+  testValues.STRIPE_TEST_LIST_PRICE_ID = "price_of_live_mode";
+  expect((await walk()).payment).toEqual({ state: "price" });
+  await openPayment(new Date());
+  testValues.STRIPE_TEST_LIST_PRICE_ID = "price_list_fixture";
+  expect(test.created).toEqual([]);
+  await openPayment(new Date());
+  expect(test.created).toEqual([expect.objectContaining({ customer_email: address, line_items: [{ price: "price_list_fixture", quantity: 1 }], discounts: [{ coupon: "launch-offer" }], metadata: { originKind: "test", scanId: made.scanId } })]);
+  expect((await walk()).payment).toEqual({ state: "open", url: expect.stringContaining("cs_test_1") });
+
+  // A checkout nobody started here, a wrong secret, an event Stripe calls live, another payer: nothing opens.
+  pay("cs_test_other", test, { email: address, key: "other", livemode: false });
+  expect(await webhook("test", "checkout.session.completed", { id: "cs_test_other" })).toBe(true);
+  expect((await provisionFromPayment("cs_test_other")).created).toBe(false);
+  pay("cs_test_1", test, { email: "stranger@bakery.example", key: "t", livemode: false });
+  await webhook("test", "checkout.session.completed", { id: "cs_test_1" });
+  pay("cs_test_1", test, { email: address, key: "t", livemode: false });
+  expect(await webhook("test", "checkout.session.completed", { id: "cs_test_1" }, false, env.STRIPE_WEBHOOK_SECRET)).toBe(false);
+  await webhook("test", "checkout.session.completed", { id: "cs_test_1" }, true);
+  // A real card at its address buys nothing: that subscription is cancelled at once.
+  pay("cs_live_2", real, { email: address, key: "again", livemode: true });
+  await webhook("main", "checkout.session.completed", { id: "cs_live_2" });
+  expect([users(address), users("stranger@bakery.example"), users("founder@bakery.example"), real.cancelled, test.cancelled]).toEqual(["", "", customer, ["sub_again"], []]);
+
+  // Paid: the account a payment opens, counted nowhere.
+  for (let i = 0; i < 2; i += 1) await webhook("test", "checkout.session.completed", { id: "cs_test_1" });
+  const userId = one(`select id from users where email = '${address}' and plan_status = 'active' and stripe_subscription_id = 'sub_t' and paid_through > now() + interval '29 days';`);
+  expect(one(`select domain || ' ' || is_test from sites where user_id = '${userId}';`)).toBe(`${made.domain} true`);
+  expect([one("select count(*) from offer_spots;"), one("select count(*) from ops_events where kind = 'owner-digest' and read = 'paid';"), await (await import("@/lib/account/billing/gate")).payingSitesAt(new Date())]).toEqual(["1", "1", 2]);
+  expect([await billing.planOfUser(userId), await billing.portalLink(userId, `${env.NEXT_PUBLIC_APP_URL}/app/settings`)]).toMatchObject([{ cents: 4900, launch: true }, { ok: true }]);
+  expect([test.portalSessions.length, real.portalSessions.length]).toEqual([1, 0]);
+
+  // Every kind of event at the wrong address, and one said to be of the other mode, changes neither account.
+  const paidUser = users(address);
+  const events = (key: string) => [
+    ["customer.subscription.deleted", { ...test.subscriptions.get(`sub_${key}`), status: "canceled" }],
+    ["invoice.paid", { parent: { type: "subscription_details", subscription_details: { subscription: `sub_${key}` } }, lines: { data: [{ period: { end: monthOn.getTime() / 1000 + 9e6 } }] } }],
+    ["charge.refunded", { refunded: true, customer: `cus_${key}`, payment_intent: `pi_${key}` }],
+    ["charge.dispute.created", { charge: { customer: `cus_${key}`, payment_intent: `pi_${key}` } }],
+  ] as const;
+  for (const [type, object] of events("live")) await webhook("test", type, object);
+  for (const [type, object] of events("t")) for (const [mode, livemode] of [["main", true], ["main", false], ["test", true]] as const) await webhook(mode, type, object, livemode);
+  expect([users("founder@bakery.example"), users(address), real.cancelled, test.cancelled]).toEqual([customer, paidUser, ["sub_again"], []]);
+
+  // Cancelled in the portal, then refunded: access ends, and no checkout of the customer's own opens.
+  test.subscriptions.set("sub_t", { ...test.subscriptions.get("sub_t"), cancel_at: monthOn.getTime() / 1000 });
+  await webhook("test", "customer.subscription.updated", test.subscriptions.get("sub_t")!);
+  expect(one(`select cancelled_at is not null and paid_through > now() from users where id = '${userId}';`)).toBe("t");
+  await webhook("test", ...events("t")[2]);
+  expect([one(`select plan_status || ' ' || (paid_through <= now()) from users where id = '${userId}';`), test.cancelled]).toEqual(["canceled true", ["sub_t"]]);
+  expect(await billing.startAgain(userId, `${env.NEXT_PUBLIC_APP_URL}/app/settings`)).toEqual({ kind: "failed" });
+  expect([test.created.length, real.created.length]).toEqual([1, 0]);
+
+  // Deleted with nothing left to renew, a payment whose event comes during the delete included; a later one finds nobody.
+  expect(await deleteTestCustomer(new Date())).toBe(true);
+  await start();
+  await openPayment(new Date());
+  const late = (await walk()).address;
+  pay("cs_test_2", test, { email: late, key: "untold", livemode: false });
+  expect((await walk()).payment).toEqual({ state: "paid" });
+  const { cancel } = testVendor.subscriptions;
+  let opened = "";
+  testVendor.subscriptions.cancel = async (id) => {
+    await webhook("test", "checkout.session.completed", { id: "cs_test_2" });
+    opened ||= users(late);
+    return cancel(id);
+  };
+  expect(await deleteTestCustomer(new Date())).toBe(true);
+  expect(opened).toContain("cs_test_2");
+  expect(test.cancelled).toContain("sub_untold");
+  await webhook("test", "checkout.session.completed", { id: "cs_test_2" });
+
+  // A payment event past its checks when the delete begins, whose account is written once the scan row has gone.
+  await start();
+  await openPayment(new Date());
+  const last = (await walk()).address, send = globalThis.fetch;
+  pay("cs_test_3", test, { email: last, key: "last", livemode: false });
+  // 1: past its checks. 2: the scan row has gone. 3: the account is written, and its site is not. 4: deleted.
+  let stage = 0;
+  const reached = (wanted: number) => vi.waitFor(() => expect(stage).toBeGreaterThanOrEqual(wanted), 30_000);
+  setIdentityAuth({ ...identity, ensureUser: async (email) => ((stage = 1), await reached(2), identity.ensureUser(email)) });
+  testVendor.subscriptions.retrieve = async () => ((stage = 3), await reached(4), Promise.reject(new Error("down")));
+  const event = expect(webhook("test", "checkout.session.completed", { id: "cs_test_3" })).rejects.toThrow("redelivered");
+  await reached(1);
+  vi.stubGlobal("fetch", async (...asked: Parameters<typeof fetch>) => {
+    const answer = await send(...asked);
+    if (stage === 1 && asked[1]?.method === "DELETE" && String(asked[0]).includes("/scans?domain=")) {
+      stage = 2;
+      await reached(3);
+      opened = users(last);
+    }
+    return answer;
+  });
+  expect(await deleteTestCustomer(new Date())).toBe(true);
+  vi.stubGlobal("fetch", send);
+  expect([opened, users(last)]).toEqual([expect.stringContaining("cs_test_3"), ""]);
+  stage = 4;
+  await event;
+
+  // A Stripe that does not answer stops the delete; a checkout it no longer holds does not.
+  await start();
+  await openPayment(new Date());
+  test.sessionRetrieveError = new Error("down");
+  await expect(deleteTestCustomer(new Date())).rejects.toThrow("down");
+  test.sessionRetrieveError = null;
+  test.sessions.clear();
+  expect((await walk()).payment).toEqual({ state: "ready" });
+  expect(await deleteTestCustomer(new Date())).toBe(true);
+  expect(users("founder@bakery.example")).toBe(customer);
+  expect(everything()).toEqual({ ...standing, rate_limits: expect.any(String), ops_events: expect.any(String) });
+  expect([one("select count(*) from ops_events where kind = 'test_checkout';"), bought]).toEqual(["0", []]);
 }, 240_000);
