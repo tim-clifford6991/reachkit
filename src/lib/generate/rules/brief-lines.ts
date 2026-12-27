@@ -26,8 +26,8 @@ const DEMO_PHRASES_TOLD = 25;
 
 const quoted = (phrases: readonly string[]): string => phrases.map((phrase) => `"${phrase}"`).join(", ");
 
-/** How every sentence on a page reads, as `./prose.ts` counts it: a page's writer and a link's sentence are told the same lines. */
-export const PLAIN_PROSE: readonly string[] = [
+/** How every sentence on a page reads, as `./prose.ts` counts it. */
+const PLAIN_PROSE: readonly string[] = [
   "Write plain statements: say what a thing is or does (\"X is Y\", \"X does Y\"), and never define it by what it is not. Mix sentence lengths: a sentence of a few words beside a longer one, and never three sentences of one shape in a row.",
   `Join two clauses with a full stop, a comma or "and", never a dash: at most two dashes on the whole page. Say no sentence, and no run of ${PROSE.repeatedSentence.minWords} words or more, more than ${PAGE_BLOCKS.taglineRepeats} times on the page. Each item of a list is its own sentence, with no label repeated down the list.`,
   `Say a promise or tagline of the business at most ${PAGE_BLOCKS.taglineRepeats} times on the whole page.`,

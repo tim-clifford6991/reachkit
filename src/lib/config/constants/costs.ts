@@ -258,8 +258,6 @@ export const INFERENCE_MAX_OUTPUT_TOKENS = Object.freeze({
   /** The places a changed fact stands on one live page, each rewritten to the new sentence: up to ~12 titles, cells or
    *  sentences of ~60 tokens on reachkit.app's pages; 1,024 out is 0.5¢, inside the page's 2¢. */
   "generate.fact_correct": 1024,
-  /** `{ heading, sentence }`: a heading of the page and one sentence with its link, ~120 needed. */
-  "generate.link_back": 300,
   /** `{ changes }` for a site's changed pages, at most 12,000 characters read: a few figures with a sentence each,
    *  ~300 needed; two attempts reserve ~1.3¢ at the Haiku price. */
   "generate.fact_change": 600,
@@ -465,9 +463,6 @@ export const CHECKOUT_RETURN_WINDOW_MS = 60 * 60 * 1000;
 
 /** The most one page's correction call may spend, in cents, inside the site's day. */
 export const FACT_CORRECTION_CALL_C = 2;
-
-/** The most the call that links one live page from another may spend, in cents. */
-export const LINK_BACK_CALL_C = 1;
 
 /** A model call's attempts unless `INFERENCE_ATTEMPTS` names its site: one retry, both inside the same `binding.timeoutMs`, so a retry never doubles the call's bound. */
 export const INFERENCE_DEFAULT_ATTEMPTS = 2;
