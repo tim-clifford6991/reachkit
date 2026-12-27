@@ -450,7 +450,7 @@ export async function composeRemainingPreview(
       const { guideView } = await import("../../../src/lib/publish/destinations/hosted/dns-guide");
       const record = { type: "CNAME", name: "help.example.com", value: "hosted.example.net" };
       const view = guideView({ record, where: { kind: "provider", provider: "Cloudflare", guide: "cloudflare" }, zone: "example.com" });
-      return composeMail({ kind, ...buildWebPersonMail({ domain: "example.com", host: record.name, view }) });
+      return composeMail({ kind, ...buildWebPersonMail({ domain: "example.com", host: record.name, email: "dana@example.com", view }) });
     }
   }
 }

@@ -188,8 +188,12 @@ function Sources(p: { facts: FirstPage["facts"] }): React.JSX.Element {
       <div className="card-body gap-4">
         <h2 className="text-xl font-bold">{copy("flow.page.sources")}</h2>
         {pages.map(({ url, facts }) => (
-          <div key={url} className="flex min-w-0 flex-col gap-1">
-            <a href={url} target="_blank" rel="noopener noreferrer nofollow" className="link font-mono text-sm break-all">{url.replace(/^https?:\/\//, "").replace(/\/$/, "")}</a>
+          <div key={url ?? "told"} className="flex min-w-0 flex-col gap-1">
+            {url === null ? (
+              <p className="text-sm font-semibold">{copy("flow.page.sources.told")}</p>
+            ) : (
+              <a href={url} target="_blank" rel="noopener noreferrer nofollow" className="link font-mono text-sm break-all">{url.replace(/^https?:\/\//, "").replace(/\/$/, "")}</a>
+            )}
             <ul className="list-disc ps-5">{facts.map((fact) => <li key={fact.text} className="wrap-anywhere">{fact.text}</li>)}</ul>
           </div>
         ))}
@@ -214,7 +218,7 @@ function OwnFrame(p: { state: Flow; mine: Mine; children: React.ReactNode }): Re
   const site = (
     <span className="flex min-w-0 items-center gap-2">
       <SiteMark domain={p.state.domain} hasLogo={false} size={20} />
-      <span className="num text-base-content/70 min-w-0 truncate text-sm">{p.state.domain}</span>
+      <span className="num text-base-content/70 min-w-0 truncate text-sm lg:break-all lg:whitespace-normal" title={p.state.domain}>{p.state.domain}</span>
     </span>
   );
   const badge = <span className="badge badge-sm shrink-0">{copy("first-page.not-live")}</span>;
@@ -264,7 +268,7 @@ function Ready(p: { state: Flow; page: FirstPage; own: string | null; checkout: 
             {language === "en" ? null : <p className="text-base-content/70 text-sm">{copy("flow.page.language", { language: new Intl.DisplayNames(["en"], { type: "language" }).of(language) ?? language })}</p>}
           </header>
           <div className="lg:hidden"><ShortOffer mine={mine} /></div>
-          {page.facts.length === 0 ? null : (
+          {!page.facts.some((fact) => fact.url !== null) ? null : (
             <p className="text-sm">
               {page.facts.length === 1 ? copy("flow.page.facts.one") : copy("flow.page.facts", { n: page.facts.length })} <a href="#facts" className="link link-primary">{copy("flow.page.facts.link")}</a>
             </p>

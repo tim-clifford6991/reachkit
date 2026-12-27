@@ -1,17 +1,19 @@
 // SPEC §5 — the connect steps a buyer sends to whoever runs their web address: the record and the provider's steps
 // exactly as the record block draws them (`guideView`), and no link into the buyer's account.
-import { copy, type CopyKey } from "@/lib/presentation/copy";
+import type { CopyKey } from "@/lib/presentation/copy";
 import type { GuideView } from "@/lib/publish/destinations/hosted/dns-guide";
 import type { CopyVars, MailBlock } from "../../blocks/types";
+import { recordBlocks } from "../record";
 
 const SUBJECT = "mail.webPerson.subject" satisfies CopyKey;
 const HEADING = "mail.webPerson.heading" satisfies CopyKey;
 const PREHEADER = "mail.webPerson.preheader" satisfies CopyKey;
 const INTRO = "mail.webPerson.intro" satisfies CopyKey;
-const DONE = "settings.destination.check.wait" satisfies CopyKey;
+const SAFE = "mail.webPerson.safe" satisfies CopyKey;
+const DONE = "mail.webPerson.done" satisfies CopyKey;
+const DONE_AGAIN = "settings.destination.check.wait" satisfies CopyKey;
 const REASON = "mail.reason.webPerson" satisfies CopyKey;
 const FULL_NAME = "setup.destination.guide.full-name" satisfies CopyKey;
-const PROXY = "setup.destination.dnsProxy" satisfies CopyKey;
 
 export interface WebPersonMail {
   readonly subject: CopyKey;
@@ -22,7 +24,8 @@ export interface WebPersonMail {
   readonly reasonVars: CopyVars;
 }
 
-export function buildWebPersonMail(a: { domain: string; host: string; view: GuideView }): WebPersonMail {
+/** `email` is the buyer's own address. `again` is an address live before, whose buyer gets no second connected mail. */
+export function buildWebPersonMail(a: { domain: string; host: string; email: string; again?: boolean; view: GuideView }): WebPersonMail {
   const domain = { domain: a.domain };
   return {
     subject: SUBJECT,
@@ -32,16 +35,12 @@ export function buildWebPersonMail(a: { domain: string; host: string; view: Guid
     reasonVars: domain,
     blocks: [
       { block: "heading", text: HEADING, vars: domain },
-      { block: "paragraph", text: INTRO, vars: domain },
-      { block: "paragraph", text: a.view.where.key, vars: a.view.where.vars },
-      {
-        block: "facts",
-        items: a.view.rows.map((row) => ({ label: row.label, value: "word" in row ? copy(row.word) : row.text })),
-      },
+      { block: "paragraph", text: INTRO, vars: { email: a.email, host: a.host } },
+      { block: "paragraph", text: SAFE },
+      ...recordBlocks(a.view),
       { block: "paragraph", text: FULL_NAME, vars: { host: a.host } },
       ...a.view.steps.map((step): MailBlock => ({ block: "paragraph", text: step.key, vars: step.vars })),
-      ...(a.view.proxy ? [{ block: "paragraph", text: PROXY, tone: "quiet" } as const] : []),
-      { block: "paragraph", text: DONE },
+      { block: "paragraph", text: a.again === true ? DONE_AGAIN : DONE },
     ],
   };
 }

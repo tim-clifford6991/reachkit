@@ -243,7 +243,7 @@ describe("UI strategy: plain words (O6, docs/SPEC.md §0 Plain words)", () => {
     expect(rules("Ask [[owner: the name]], e.g. Acme. It is fine. Done.")).toEqual(["paragraph 3"]);
     expect(rules("{date}. {stage}. {title}", { key: "calendar.row.aria" })).toEqual([]);
     expect(rules("Add a CNAME record", { key: "setup.dns.record" })).toEqual([]);
-    for (const key of ["setup.destination.guide.godaddy.2", "setup.connect.steps.3"]) expect(rules("Add a CNAME record", { key }), key).toEqual([]);
+    expect(rules("Add a CNAME record", { key: "setup.destination.guide.godaddy.2" })).toEqual([]);
     expect(rules("Add a CNAME record", { key: "overview.anything" })).toEqual(["CNAME"]);
   });
 

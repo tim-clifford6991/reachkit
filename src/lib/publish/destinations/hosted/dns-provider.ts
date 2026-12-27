@@ -1,14 +1,12 @@
 // SPEC §5 — where a founder adds their CNAME, named from their domain's nameservers by a small closed suffix table.
-// An unknown nameserver is named as itself, never mapped to a plausible brand that would send the founder to the wrong
-// dashboard; a suffix one provider runs for several (NS1's `nsone.net`) is left out for the same reason.
-// `googledomains.com` serves Squarespace Domains and Google Cloud DNS; it is named "Squarespace" with the Google/Squarespace guide.
+// Any other nameserver is `unknown`, never mapped to a plausible brand that would send the founder to the wrong
+// dashboard; a suffix several companies' customers share (`nsone.net`, `googledomains.com`) is left out for the same reason.
 // Each provider carries its guide (six of their own, `generic` for the rest). Names are brands, data for `{provider}`, never a sentence.
 import { parse as pslParse } from "psl";
 
 /** What the founder can be told about where their DNS is. */
 export type DnsWhere =
   | { kind: "provider"; provider: string; guide: DnsGuideId }
-  | { kind: "nameserver"; nameserver: string }
   | { kind: "unknown" };
 
 /** The providers with steps of their own; `generic` is everyone else's. */
@@ -22,13 +20,13 @@ const PROVIDERS: readonly (readonly [RegExp, string, DnsGuideId])[] = [
   [/(^|\.)domaincontrol\.com$/, "GoDaddy", "godaddy"],
   [/(^|\.)awsdns-\d+\.[a-z.]+$/, "Amazon Route 53", "route53"],
   [/(^|\.)registrar-servers\.com$/, "Namecheap", "namecheap"],
-  [/(^|\.)googledomains\.com$/, "Squarespace", "squarespace"],
+  [/(^|\.)squarespacedns\.com$/, "Squarespace", "squarespace"],
   [/(^|\.)vercel-dns\.com$/, "Vercel", "vercel"],
   [/(^|\.)digitalocean\.com$/, "DigitalOcean", "generic"],
   [/(^|\.)ovh\.net$/, "OVHcloud", "generic"],
   [/(^|\.)gandi\.net$/, "Gandi", "generic"],
   [/(^|\.)porkbun\.com$/, "Porkbun", "generic"],
-  [/(^|\.)dnsimple\.com$/, "DNSimple", "generic"],
+  [/(^|\.)dnsimple(-edge)?\.(com|net|io|org)$/, "DNSimple", "generic"],
   [/(^|\.)hover\.com$/, "Hover", "generic"],
   [/(^|\.)ui-dns\.(com|de|org|biz)$/, "IONOS", "generic"],
   [/(^|\.)wixdns\.net$/, "Wix", "generic"],
@@ -49,15 +47,16 @@ export function dnsZoneOf(domain: string): string | null {
 }
 
 /** Where the DNS is, from what the lookup answered. `null` — no answer —
- *  is `unknown`. Every nameserver must name the same provider for the
- *  provider to be named; a zone split across two is named by its first
- *  nameserver instead. */
+ *  is `unknown`, and so is a zone split across two providers. Squarespace
+ *  runs its own nameservers beside NS1's, so there NS1's are passed over. */
 export function dnsWhereFrom(nameservers: readonly string[] | null): DnsWhere {
   if (nameservers === null || nameservers.length === 0) return { kind: "unknown" };
-  const providers = new Set(nameservers.map(providerOf));
+  const rows = nameservers.map(providerOf);
+  const squarespace = rows.some((row) => row?.[2] === "squarespace");
+  const providers = new Set(rows.filter((row, i) => row !== null || !squarespace || !/\.nsone\.net$/.test(nameservers[i]!)));
   const [only] = providers;
   if (providers.size === 1 && only !== null && only !== undefined) {
     return { kind: "provider", provider: only[1], guide: only[2] };
   }
-  return { kind: "nameserver", nameserver: nameservers[0]! };
+  return { kind: "unknown" };
 }

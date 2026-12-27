@@ -4,13 +4,11 @@
 // and now broken draws the same card under the one broken sentence, without the first-time steps.
 import type React from "react";
 import Link from "next/link";
-import { Check, ChevronDown } from "lucide-react";
+import { Check } from "lucide-react";
 import { copy } from "@/lib/presentation/copy";
-import { nameInZone } from "@/lib/publish/destinations/hosted/dns-guide";
 import { lineFor } from "@/lib/publish/destinations/view";
 import { DAY_MS } from "@/lib/scan/weekly/week";
-import { CnameRecord, CopyValue, SendSteps } from "../../_destination/CnameRecord";
-import { copyValueWords } from "../../_destination/words";
+import { CnameRecord, SendSteps } from "../../_destination/CnameRecord";
 import { dayKeyOf } from "../calendar/dates";
 import { CheckNow } from "./CheckNow";
 import { checkWords } from "./words";
@@ -49,12 +47,11 @@ function Step(p: { marker: React.ReactNode; tone: string; title: string; line: s
   );
 }
 
-/** What the last check stored, said until a press answers: the line Settings says for it, or the one wait line where no
- *  setting was seen; `null` once broken, as the head says it. */
+/** What the last check stored, said until a press answers: the line Settings says for it; `null` where no setting was
+ *  seen, as the record says how long that takes, and once broken, as the head says it. */
 function standingLine({ broken, reason }: AddressWaiting): string | null {
-  if (broken) return null;
   const held = reason === "destination_rejected" || reason === "dns_elsewhere" || reason === "unreachable";
-  return copy(held ? lineFor("pending_dns", reason) : "settings.destination.check.wait");
+  return broken || !held ? null : copy(lineFor("pending_dns", reason));
 }
 
 export function ConnectAddress(p: {
@@ -74,11 +71,6 @@ export function ConnectAddress(p: {
   const lead = broken
     ? copy("publish.destination.line.broken", { host: p.connect.hostname })
     : copy(p.page === null ? "overview.connect.lead" : "overview.connect.lead.ready");
-  const fields = [
-    { label: copy("setup.destination.guide.field.type"), value: record.type, name: copy("overview.connect.copy.type"), testId: "dns-type" },
-    { label: copy("setup.destination.guide.field.name"), value: nameInZone(record.name, domain), name: copy("overview.connect.copy.name"), testId: "dns-name" },
-    { label: copy("setup.destination.guide.field.value"), value: record.value, name: copy("overview.connect.copy.value"), testId: "dns-value" },
-  ];
 
   return (
     <>
@@ -111,40 +103,13 @@ export function ConnectAddress(p: {
             />
           </ol>}
 
-          <dl
-            className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 rounded-box border border-base-300 bg-base-100 p-3 text-sm"
-            data-testid="dns-record"
-            data-host={record.name}
-          >
-            {fields.map((field) => (
-              <div key={field.testId} className="contents">
-                <dt className="text-base-content/70">{field.label}</dt>
-                <dd className="min-w-0 font-mono break-all" data-testid={field.testId}>
-                  {field.value}
-                </dd>
-                <dd>
-                  <CopyValue text={field.value} field={field.label} name={field.name} words={copyValueWords()} />
-                </dd>
-              </div>
-            ))}
-          </dl>
+          <div className="rounded-box border border-base-300 bg-base-100 p-3 sm:p-4">
+            <CnameRecord record={record} {...(broken ? { state: null } : {})} words={words} />
+          </div>
 
           <CheckNow checkedAt={p.connect.checkedAt?.toISOString() ?? null} standing={standingLine(p.connect)} timeZone={p.timeZone} words={words} />
 
-          <details className="collapse group min-w-0 rounded-none" data-testid="connect-other">
-            {/* daisyUI darkens a hovered link, which is under 4.5:1 on this tinted card in dark. */}
-            <summary className="collapse-title link link-primary link-hover hover:text-primary inline-flex min-h-11 items-center gap-2 p-0 text-sm font-semibold no-underline">
-              <ChevronDown className="size-4 shrink-0 transition-transform group-open:rotate-180" strokeWidth={1.75} aria-hidden />
-              {copy("overview.connect.other")}
-            </summary>
-            <div className={`collapse-content flex flex-col gap-2 px-0 ${QUIET}`}>
-              <h3 className="font-semibold text-base-content">{copy("setup.connect.steps.guide")}</h3>
-              <CnameRecord record={record} {...(broken ? { state: null } : {})} words={words} />
-              <p>{copy("overview.connect.later")}</p>
-            </div>
-          </details>
-
-          <SendSteps host={record.name} words={words} />
+          <SendSteps host={record.name} again={broken} words={words} />
         </div>
       </section>
 

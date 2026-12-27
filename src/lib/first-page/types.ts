@@ -9,7 +9,7 @@ export type FirstPageStage =
   | { done: "read"; pages: number }
   /** None of the `pagesChecked` pages answers it; 0 where the visitor's own words stand in for the site. */
   | { done: "question"; question: string; pagesChecked: number }
-  /** `null`: ChatGPT gave no answer in time. That is no failure, and the page does not wait for it. */
+  /** `null`: ChatGPT gave no answer within a minute. That is no failure, and the page is written beside it. */
   | { done: "asked"; chatgpt: ChatGptAnswer | null }
   | { done: "written" }
   | { done: "checked" };
@@ -61,15 +61,16 @@ export interface FirstPageFailure {
 
 export interface FirstPage {
   question: string;
-  /** At most two, best first: the next pages. */
+  /** The next pages, best first: two, or fewer where the site has no facts for two more that none of its pages is about. */
   nextQuestions: string[];
   chatgpt: ChatGptAnswer | null;
   /** The title and H1, written for the page and never the question word for word. */
   title: string;
   description: string;
   bodyMarkdown: string;
-  /** What the page states of the business, each in words found on `url`, the page of theirs it came from. */
-  facts: { text: string; url: string }[];
+  /** What the page states of the business, each in words found on `url`, the page of theirs it came from. `null`: from what
+   *  the visitor told us (`sentence`), and on no page we read. */
+  facts: { text: string; url: string | null }[];
   business: FirstPageBusiness;
   /** What a customer would ask that the site does not state. Not reliable yet, so no screen or mail shows it. */
   missing: { show: false; texts: string[] };
