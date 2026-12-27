@@ -17,7 +17,7 @@ import { mailWaits, noteUnsent } from "../unsent";
 
 const MS_PER_HOUR = 3_600_000;
 
-/** A stamped site past its last offset by a day is not reminded, so one stamped before R15 is never sent all three at once. */
+/** A stamped site past its last offset by a day is not reminded, so one stamped before R15 is not mailed long after. */
 const STAMPED_WINDOW_H = SETUP_REMINDER_OFFSETS_H.at(-1)! + SETUP_REMINDER_OFFSETS_H[0]!;
 
 /** Why a send did nothing. Every arm is reported; none is a silent skip. */
@@ -33,16 +33,15 @@ interface ReminderRow {
   user_id: string;
 }
 
-/** Which reminder is due, as an index into `SETUP_REMINDER_OFFSETS_H`, or `null`. Pure, and the whole schedule; more than three is refused here too. */
+/** Which reminder is due, as an index into `SETUP_REMINDER_OFFSETS_H`, or `null`: the latest offset passed, so missed ones never go out in a row. Pure, and the whole schedule; more than three is refused here too. */
 export function dueReminderIndex(a: {
   paidAt: Date;
   sent: number;
   now: Date;
 }): number | null {
-  if (a.sent >= SETUP_REMINDER_OFFSETS_H.length) return null;
-  const offsetH = SETUP_REMINDER_OFFSETS_H[a.sent]!;
-  const dueAt = a.paidAt.getTime() + offsetH * MS_PER_HOUR;
-  return a.now.getTime() >= dueAt ? a.sent : null;
+  const hours = (a.now.getTime() - a.paidAt.getTime()) / MS_PER_HOUR;
+  const latest = SETUP_REMINDER_OFFSETS_H.filter((offset) => hours >= offset).length - 1;
+  return latest >= a.sent ? latest : null;
 }
 
 const ROW_COLUMNS = "id, created_at, setup_completed_at, setup_reminders_sent, user_id";

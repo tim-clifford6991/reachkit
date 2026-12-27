@@ -214,6 +214,16 @@ describe("R15 — a stamped setup is reminded until the first page is live", () 
     ]);
   });
 
+  it("a line that turns out wrong after the reminders it was spared sends one mail, not the missed ones", async () => {
+    stampedNotLive();
+    const host = db.tables.destinations![0]!;
+    host.health_reason = "unreachable";
+    for (const hours of [25, 73, 169.9]) expect(await sendSetupReminder(SITE, at(hours))).toEqual({ sent: false, reason: "live" });
+    host.health_reason = "dns_elsewhere";
+    for (const hours of [170, 170.25, 170.5]) await sendSetupReminder(SITE, at(hours));
+    expect([sent.mock.calls.length, await sitesDueSetupReminder(at(171))]).toEqual([1, []]);
+  });
+
   it("once its address was live, no record is asked for again", async () => {
     stampedNotLive();
     db.tables.destinations![0]!.hostname_state = "live";
