@@ -197,7 +197,7 @@ it("walks from the website to the win-back mail and leaves nothing, with nothing
   expect(await enterWebsite({ typed: "rk-0123456789abcdef.test", network: "n" as never, ref: null, cameFrom: null })).toEqual({ kind: "refused", because: "no_public_suffix" });
 
   // The website and the one address, past every network's limit and on a day whose free budget is used.
-  expect((await walk()).waiting).toBe("website");
+  expect(await walk()).toMatchObject({ waiting: "website", opensCheckout: false });
   expect(await opens("site", { website: made.domain })).toBe("");
   const visitId = (await send("website", made.domain)).split("visit=")[1]!;
   expect(await opens("email", { visit: visitId })).toBe("");
@@ -214,6 +214,7 @@ it("walks from the website to the win-back mail and leaves nothing, with nothing
   // The account, and setup through its own door.
   addAuthUser(auth, { id: crypto.randomUUID(), email: address });
   await go("open_account");
+  expect((await walk()).opensCheckout).toBeNull();
   const userId = one(`select id from users where email = '${address}';`);
   const siteId = one(`select id from sites where user_id = '${userId}';`);
   expect(await (await import("@/lib/account/billing/gate")).payingSitesAt(new Date())).toBe(1);
@@ -356,6 +357,7 @@ it("is paid for with Stripe's test card, and each Stripe mode reaches its own ac
   Object.assign(testValues, { STRIPE_TEST_SECRET_KEY: "sk_live_x", STRIPE_TEST_LIST_PRICE_ID: "price_list_fixture", STRIPE_TEST_WEBHOOK_SECRET: "whsec_test" });
   expect((await walk()).missing).toEqual(["STRIPE_TEST_SECRET_KEY"]);
   testValues.STRIPE_TEST_SECRET_KEY = "sk_test_x";
+  expect((await walk()).opensCheckout).toBe(true);
 
   // No checkout at another price than the real one.
   const { coupon, listPrice } = test;

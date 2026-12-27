@@ -36,15 +36,20 @@ export function PressForm(p: { action: () => Promise<boolean>; failed: string; c
   );
 }
 
-/** Reads the page again while something happens elsewhere, so its end shows with no reload. */
-export function KeepFresh(): null {
+/** Reads the page again when its tab comes back into view, and every few seconds while something happens elsewhere. */
+export function KeepFresh({ polls }: { polls: boolean }): null {
   const router = useRouter();
   useEffect(() => {
-    const timer = setInterval(() => {
+    const refresh = (): void => {
       if (!document.hidden) router.refresh();
-    }, REFRESH_MS);
-    return () => clearInterval(timer);
-  }, [router]);
+    };
+    document.addEventListener("visibilitychange", refresh);
+    const timer = polls ? setInterval(refresh, REFRESH_MS) : undefined;
+    return () => {
+      document.removeEventListener("visibilitychange", refresh);
+      clearInterval(timer);
+    };
+  }, [router, polls]);
   return null;
 }
 

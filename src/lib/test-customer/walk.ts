@@ -39,6 +39,8 @@ export interface Walk {
   readonly next: { readonly step: TimedStep; readonly dueAt: Date } | null;
   /** Where its test payment stands, while that is what comes next. */
   readonly payment: TestPayment | null;
+  /** Whether the free page's button opens the test checkout, `null` once the account is open. */
+  readonly opensCheckout: boolean | null;
   /** The Stripe test values without which the account opens with no payment. */
   readonly missing: readonly TestValue[];
   readonly mails: readonly { readonly kind: string; readonly at: Date }[];
@@ -163,6 +165,7 @@ export async function readWalk(now: Date): Promise<Walk | null> {
     weekBegins,
     next,
     payment: waiting === "payment" ? await (await import("./checkout")).testPayment(s.scan.domain, now) : null,
+    opensCheckout: s.user === null || s.site === null ? testValuesMissing().length === 0 : null,
     missing: next?.step === "open_account" ? testValuesMissing() : [],
     mails: mails.map((row) => ({ kind: row.code, at: at(row.at) })),
     unstored: [...new Map(unstored.map((row) => [row.code, { step: row.code, at: at(row.at) }])).values()],

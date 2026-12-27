@@ -86,16 +86,22 @@ function Payment({ payment }: { payment: TestPayment }): React.JSX.Element {
   return (
     <Card title={copy("overview.walk.pay.title")}>
       <p role="status">{copy(`overview.walk.pay.${payment.state}`, { price: LADDER_SLOTS.standingPrice, saving: offerSlots(now()).saving, coupon: LAUNCH_COUPON_ID })}</p>
-      {payment.state === "ready" || payment.state === "open" ? <p>{copy("overview.walk.pay.card")}</p> : null}
     </Card>
   );
 }
 
+/** What the free page's button does, from Start until the account is open; `null` where the payment's own line says why it does nothing. */
+function payingLine({ opensCheckout, payment }: Walk): string | null {
+  if (opensCheckout === null || (payment !== null && payment.state !== "ready" && payment.state !== "open")) return null;
+  return copy(opensCheckout ? "overview.walk.pay.card" : "overview.walk.pay.none");
+}
+
 function Customer({ walk }: { walk: Walk }): React.JSX.Element {
   const start = `${env.NEXT_PUBLIC_APP_URL}/first-page?website=${walk.domain}`;
+  const paying = payingLine(walk);
   return (
     <>
-      {walk.runsUntil !== null || ["website", "week", "payment"].includes(walk.waiting ?? "") ? <KeepFresh /> : null}
+      <KeepFresh polls={walk.runsUntil !== null || ["website", "week", "payment"].includes(walk.waiting ?? "")} />
       {walk.payment !== null ? (
         <Payment payment={walk.payment} />
       ) : (
@@ -129,6 +135,7 @@ function Customer({ walk }: { walk: Walk }): React.JSX.Element {
       <Card title={copy("overview.walk.title")}>
         <p>{copy("overview.walk.how")}</p>
         <p className="font-semibold">{copy("overview.walk.real-money")}</p>
+        {paying === null ? null : <p>{paying}</p>}
         <dl className="grid min-w-0 grid-cols-1 gap-x-6 gap-y-2 sm:grid-cols-[max-content_1fr]">
           <dt className="text-base-content/70 sm:self-center">{copy("overview.walk.site")}</dt>
           <dd className="min-w-0">
