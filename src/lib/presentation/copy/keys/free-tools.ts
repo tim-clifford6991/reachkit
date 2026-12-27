@@ -49,7 +49,7 @@ export const FREE_TOOLS_COPY = Object.freeze({
   "tools.listed.look.yes.line": "Google lists you. People find you when a page answers what they search for.",
   "tools.listed.look.no": "You see nothing:",
   "tools.listed.look.no.line": "Google most likely hasn’t listed you yet. Ask it to in Google Search Console, which is free.",
-  "tools.listed.other": "Google can read it. Can ChatGPT?",
+  "tools.listed.other": "Can ChatGPT read it? Check that too.",
   "tools.listed.next": "Google may read your website. The next question is what people find there.",
   "tools.listed.next.fix": "Fix this first. Then give Google a page worth showing.",
   "tools.listed.how": "How to Let Google In",
