@@ -52,7 +52,7 @@ export function partOf(text: string, chars: number, around: readonly string[] = 
   const lines = text.split("\n");
   const starts: number[] = [];
   lines.reduce((at, line) => (starts.push(at), at + line.length + 1), 0);
-  const lineAt = (at: number) => starts.findLastIndex((start) => start <= at);
+  const lineAt = (at: number) => starts.filter((start) => start <= at).length - 1;
   const held = around.map((words) => text.indexOf(words)).filter((at) => at >= 0).map(lineAt);
   const centres = [...new Set([0, ...(held.length === 0 ? [lines.length - 1] : held)])];
   const kept = new Set<number>();
