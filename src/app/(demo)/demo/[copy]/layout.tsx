@@ -2,6 +2,7 @@
 import type React from "react";
 import type { Metadata } from "next";
 import { NuqsAdapter } from "nuqs/adapters/next/app";
+import { turned } from "@/lib/free-page/turn";
 import { copy } from "@/lib/presentation/copy";
 import { now } from "@/lib/config/now";
 import { SCAN_LOOK } from "@/app/(public)/_landing/sections";
@@ -70,7 +71,7 @@ export default async function DemoLayout({ children }: { children: React.ReactNo
                 {since.map((line) => <p key={line} data-testid="demo-since">{line}</p>)}
               </div>
               <a href="/scan" className={`${SCAN_LOOK} whitespace-nowrap in-data-framed:hidden`}>
-                {copy("chrome.cta.scan")}
+                {turned("landing.submit.label")}
               </a>
             </div>
             {children}

@@ -54,7 +54,7 @@ export default async function WebsitePage(p: { searchParams: Promise<Record<stri
         action={sendWebsite}
         label={copy("flow.site.label")}
         button={copy("flow.site.button")}
-        field={{ name: "website", value: visit?.domain ?? "", placeholder: copy("setup.address.placeholder"), type: "text", inputMode: "url", autoComplete: "url", maxLength: 300 }}
+        field={{ name: "website", value: visit?.domain ?? (typeof query.website === "string" ? query.website.slice(0, 300) : ""), placeholder: copy("setup.address.placeholder"), type: "text", inputMode: "url", autoComplete: "url", maxLength: 300 }}
         hidden={{ ref: visit?.ref ?? (typeof query.ref === "string" ? query.ref.slice(0, 40) : ""), from: visit?.cameFrom ?? (await cameFrom()) }}
       />
       <p className="text-base-content/70 text-sm">{copy("flow.site.under")}</p>

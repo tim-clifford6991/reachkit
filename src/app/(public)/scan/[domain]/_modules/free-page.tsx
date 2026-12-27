@@ -8,6 +8,7 @@
 import type React from "react";
 import { Link } from "lucide-react";
 import { FIRST_PAGE_ANCHOR } from "../_problems/cards";
+import { turned } from "@/lib/free-page/turn";
 import { copy, type CopyKey } from "@/lib/presentation/copy";
 import { fromStored, renderGenerated } from "@/lib/presentation/generated";
 import { firstLinesOf, type FirstLine } from "@/lib/presentation/first-lines";
@@ -15,6 +16,7 @@ import { hostFor } from "@/lib/publish/destinations/hosted/label";
 import type { FreePageSection } from "@/lib/scan/report";
 import type { CanonicalDomain } from "@/lib/scan/domain";
 import type { RetryPart } from "@/lib/scan/retry";
+import { Ask } from "../../../_offer/asks";
 import { Num } from "../_address/measured";
 import { RetryPartControl } from "../_address/retry-part";
 import { leadWords, retryPartWords } from "../_address/words";
@@ -84,6 +86,8 @@ export function FreePageCard(p: {
   scanId: string;
   domain: string;
   written?: WrittenPage;
+  /** Whether it takes an address; the free page's own flow does once it is open. */
+  ask: boolean;
 }): React.JSX.Element {
   const { section } = p;
   const proposed = {
@@ -145,7 +149,22 @@ export function FreePageCard(p: {
             </div>
           </details>
         )}
-        <LeadCapture scanId={p.scanId} heading={copy("free-page.inbox")} consent={copy("free-page.consent")} words={leadWords()} />
+        {p.ask ? <LeadCapture scanId={p.scanId} heading={copy("free-page.inbox")} consent={copy("free-page.consent")} words={leadWords()} /> : null}
+      </div>
+    </section>
+  );
+}
+
+/** The report's first card once the free page is open: the ask, with the report's own website in the field. */
+export function FreePageAsk(p: { domain?: string }): React.JSX.Element {
+  return (
+    <section id={FIRST_PAGE_ANCHOR} aria-labelledby="first-page-h" className="card ring-success/40 bg-(--ok-bg) ring-1" data-testid="report-first-page">
+      <div className="card-body gap-3 p-5">
+        <h2 id="first-page-h" className="text-2xl font-bold text-balance">
+          {copy("flow.site.title")}
+        </h2>
+        <p>{copy("flow.site.lead")}</p>
+        <Ask domain={p.domain} />
       </div>
     </section>
   );
@@ -153,18 +172,18 @@ export function FreePageCard(p: {
 
 /** The phone's first screen: the free page in one row that jumps to its field, gone once an address is sent. It names the stored search
  *  the page answers, not the model's title, so it needs no "proposed" label of its own. */
-export function FreePageJump(p: { search: string }): React.JSX.Element {
+export function FreePageJump(p: { search?: string; open: boolean }): React.JSX.Element {
   return (
     <a
-      href="#lead-email"
+      href={p.open ? `#${FIRST_PAGE_ANCHOR}` : "#lead-email"}
       className="rounded-box ring-success/40 flex items-center gap-3 bg-(--ok-bg) p-3 ring-1 group-has-[[data-lead-sent]]/report:hidden md:hidden"
       data-testid="first-page-jump"
     >
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="text-xs font-bold tracking-widest uppercase">{copy("free-page.title")}</span>
-        <span className="font-bold wrap-anywhere">{`“${p.search}”`}</span>
+        <span className="font-bold wrap-anywhere">{p.search === undefined ? copy("flow.site.lead") : `“${p.search}”`}</span>
       </span>
-      <span className="link link-success shrink-0 text-sm font-semibold">{copy("free-page.jump")}</span>
+      <span className="link link-success shrink-0 text-sm font-semibold">{p.search === undefined ? turned("landing.submit.label") : copy(p.open ? "report.list.read" : "free-page.jump")}</span>
     </a>
   );
 }

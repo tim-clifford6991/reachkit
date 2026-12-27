@@ -1,0 +1,40 @@
+// The website's side of the free page's one switch, `FREE_PAGE.open`: each sentence that sold the free scan, with the one said instead.
+// It reads no session, so a static page stays static.
+import { FREE_PAGE } from "@/lib/config/constants";
+import { copy, type CopyKey } from "@/lib/presentation/copy";
+
+export const flowOpen = (): boolean => FREE_PAGE.open;
+
+const TURNS = {
+  "landing.submit.label": "flow.site.button",
+  "landing.hero.offer.free": "turn.hero.free",
+  "landing.hero.offer.quick": "turn.hero.quick",
+  "landing.hero.assurance": "flow.site.under",
+  "offer.banner.standing": "turn.banner",
+  "offer.free": "turn.free",
+  "pricing.scan.first": "turn.first",
+  "ask.score.start": "turn.start",
+  "signin.new": "turn.signin",
+  "gone.line": "turn.gone",
+  "gallery.empty.heading": "turn.gallery.heading",
+  "gallery.empty.body": "turn.gallery.body",
+  "gallery.empty.cta": "flow.site.button",
+  "tools.scan.name": "turn.tools.name",
+  "tools.scan.line": "flow.site.lead",
+  "tools.problem.limit": "turn.tools.limit",
+  "report.reads-differently": "turn.report.stale",
+  "report.locale.country-read-as": "turn.report.country",
+  "legal.follow-ups.note": "turn.privacy.note",
+  "legal.privacy.updated": "turn.legal.updated",
+  "legal.terms.updated": "turn.legal.updated",
+  "legal.terms.service": "turn.terms.service",
+  "legal.terms.free": "turn.terms.free",
+  "legal.privacy.scan": "turn.privacy.scan",
+  "legal.privacy.email": "turn.privacy.email",
+  "legal.privacy.marketing": "turn.privacy.marketing",
+  "legal.privacy.kept": "turn.privacy.kept",
+} as const satisfies Partial<Record<CopyKey, CopyKey>>;
+
+export const turnedKey = (key: keyof typeof TURNS): CopyKey => (flowOpen() ? TURNS[key] : key);
+
+export const turned = (key: keyof typeof TURNS, vars?: Record<string, string | number>): string => copy(turnedKey(key), vars);

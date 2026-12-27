@@ -64,7 +64,7 @@ export function llmsText(origin: string): string {
     "",
     `## ${copy("chrome.footer.product")}`,
     "",
-    line(copy("chrome.cta.scan"), "/", copy("meta.landing.description", { weekPages: HOW_FACTS.weekPages })),
+    line(copy("landing.submit.label"), "/", copy("meta.landing.description", { weekPages: HOW_FACTS.weekPages })),
     line(copy("chrome.nav.works"), "/how-it-works", copy("meta.how.description")),
     line(copy("chrome.nav.pricing"), "/pricing", copy("meta.pricing.description", { weekPages: HOW_FACTS.weekPages, price: priceAt(now()) })),
     line(copy("chrome.nav.scans"), "/scans", copy("meta.scans.description")),

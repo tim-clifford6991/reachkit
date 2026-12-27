@@ -12,7 +12,7 @@ import { FIELD_SECTION_ID } from "./sections";
 export function focusField(id: string = FIELD_SECTION_ID): void {
   const section = document.getElementById(id);
   section?.scrollIntoView({ block: "start" });
-  section?.querySelector("input")?.focus({ preventScroll: true });
+  section?.querySelector<HTMLInputElement>("input:not([type=hidden])")?.focus({ preventScroll: true });
 }
 
 /** `className` is the button's daisyUI look; each band names its own. */

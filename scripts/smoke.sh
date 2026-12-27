@@ -235,9 +235,11 @@ body="$WORK/landing.html"
 code=$(curl -sS -o "$body" -w '%{http_code}' --max-time 30 "$BASE_URL/" 2>"$WORK/landing.err") \
   || fail "$step" "GET / did not answer ($(tr -d '\n' < "$WORK/landing.err"))"
 [ "$code" = 200 ] || fail "$step" "GET / answered $code"
-grep -q 'action="/api/scan"' "$body" || fail "$step" "GET / carries no form posting to /api/scan"
-fields=$(grep -o 'name="value"' "$body" | wc -l)
-[ "$fields" -ge 1 ] || fail "$step" "GET / carries no domain field (name=\"value\")"
+# The free page's field, or until its switch is on the free scan's.
+if ! grep -q 'name="website"' "$body"; then
+  grep -q 'action="/api/scan"' "$body" || fail "$step" "GET / carries no form posting to /api/scan"
+  grep -q 'name="value"' "$body" || fail "$step" "GET / carries no domain field (name=\"value\")"
+fi
 grep -q 'type="submit"' "$body" || fail "$step" "GET / carries no submit control"
 ok "$step" "200 · the one field and its CTA"
 

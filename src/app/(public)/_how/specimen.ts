@@ -72,7 +72,17 @@ const PLUMBER = Object.freeze({
   report: { score: 27 },
 });
 
-export const EXAMPLES = Object.freeze({ plumber: PLUMBER });
+/** An invented cafe's finished page; `.example` can be no one's address. */
+const CAFE = Object.freeze({
+  site: "harbourlanecafe.example",
+  title: "Gluten-Free Breakfast in Leeds, Every Day Until 2 pm",
+  lead: "Harbour Lane Cafe in Leeds serves gluten-free breakfasts from £7.50, every day until 2 pm.",
+  heading: "What can I order?",
+  text: "The full gluten-free breakfast is £11. Porridge with fruit is £7.50, and both can be made vegan.",
+  path: "/menu",
+});
+
+export const EXAMPLES = Object.freeze({ plumber: PLUMBER, cafe: CAFE });
 
 /** The hour a page goes live on every card: the product's default. */
 export const LIVE_AT = "09:00";

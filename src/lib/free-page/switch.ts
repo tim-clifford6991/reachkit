@@ -2,10 +2,7 @@
 import { notFound } from "next/navigation";
 import { currentSession } from "@/lib/account/identity";
 import { isOwner } from "@/lib/account/owner";
-import { FREE_PAGE } from "@/lib/config/constants";
-
-/** The switch itself, for every button that leads here: read without a session, so a static page stays static. */
-export const flowOpen = (): boolean => FREE_PAGE.open;
+import { flowOpen } from "./turn";
 
 /** The owner's walk, while it is closed. */
 export async function flowAllowed(): Promise<boolean> {

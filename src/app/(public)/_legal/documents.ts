@@ -11,7 +11,8 @@
 import { Ban, Cookie, Database, Download, type LucideIcon } from "lucide-react";
 import { ERASURE_DAYS } from "@/lib/config/constants";
 import { LADDER_SLOTS } from "@/lib/account/offer/launch";
-import type { CopyKey } from "@/lib/presentation/copy";
+import { flowOpen, turned, turnedKey } from "@/lib/free-page/turn";
+import { copy, type CopyKey } from "@/lib/presentation/copy";
 
 /** The three sentences a legal page is made of: its title, the date the
  *  owner last revised it, and its body in Markdown. */
@@ -39,9 +40,15 @@ export type LegalFigure = "follow-ups" | "providers" | "rights";
 
 export const PRIVACY: LegalDocument = Object.freeze({
   title: "legal.privacy.title",
-  updated: "legal.privacy.updated",
+  updated: turnedKey("legal.privacy.updated"),
   body: "legal.privacy.body",
-  vars: Object.freeze({ erasureDays: String(ERASURE_DAYS) }),
+  vars: Object.freeze({
+    erasureDays: String(ERASURE_DAYS),
+    scan: turned("legal.privacy.scan"),
+    email: turned("legal.privacy.email"),
+    marketing: turned("legal.privacy.marketing"),
+    kept: turned("legal.privacy.kept"),
+  }),
   summary: "legal.privacy.summary",
   summaryIcons: Object.freeze([Database, Ban, Cookie, Download]),
   path: "/privacy",
@@ -54,9 +61,9 @@ export const PRIVACY: LegalDocument = Object.freeze({
 
 export const TERMS: LegalDocument = Object.freeze({
   title: "legal.terms.title",
-  updated: "legal.terms.updated",
+  updated: turnedKey("legal.terms.updated"),
   body: "legal.terms.body",
-  vars: LADDER_SLOTS,
+  vars: Object.freeze({ ...LADDER_SLOTS, service: turned("legal.terms.service"), free: turned("legal.terms.free"), use: flowOpen() ? ` ${copy("turn.terms.use")}` : "" }),
   path: "/terms",
 });
 

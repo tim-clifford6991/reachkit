@@ -28,6 +28,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { Surface } from "@/ui/layout";
+import { turned } from "@/lib/free-page/turn";
 import { copy, type CopyKey } from "@/lib/presentation/copy";
 import { BUSINESS_KIND_NAMES, isBusinessKind, type BusinessKind } from "@/lib/market/kinds";
 import {
@@ -336,13 +337,13 @@ export default async function ScansPage(props: {
               {shown === 0 ? (
                 <div className="flex flex-col items-center gap-2 py-12 text-center" data-testid="gallery-empty">
                   <h3 className="text-lg font-semibold">
-                    {copy("gallery.empty.heading")}
+                    {turned("gallery.empty.heading")}
                   </h3>
                   <p className="text-base-content/70">
-                    {copy("gallery.empty.body")}
+                    {turned("gallery.empty.body")}
                   </p>
                   <Link href="/" className={`${SCAN_LOOK} mt-2`}>
-                    {copy("gallery.empty.cta")}
+                    {turned("gallery.empty.cta")}
                   </Link>
                 </div>
               ) : (

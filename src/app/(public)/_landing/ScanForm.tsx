@@ -17,9 +17,9 @@
 
 import { useId, useState, type FormEvent } from "react";
 import { useSearchParams } from "next/navigation";
-import { ArrowRight, CircleAlert } from "lucide-react";
+import { CircleAlert } from "lucide-react";
 import { fill, fillWait } from "@/lib/presentation/copy/fill";
-import { SCAN_LOOK } from "./sections";
+import { Pill } from "./Pill";
 import type { ScanFormWords } from "./scan-form-words";
 import type { DomainProblem } from "@/lib/scan/domain";
 import type { StartScanResponse } from "@/app/api/scan/route";
@@ -107,24 +107,14 @@ export function ScanForm(props: ScanFormProps): React.JSX.Element {
       <label htmlFor={fieldId} className={hero ? "text-base font-bold" : "text-sm font-semibold"}>
         {props.words.fieldLabel}
       </label>
-      {/* One control: the field and its button joined into one pill, unless the label is too long to sit beside it. */}
-      <div className={stacked ? "flex flex-col gap-2" : "join w-full"}>
-        <input
-          id={fieldId}
-          type="text"
-          name="value"
-          placeholder={props.words.placeholder}
-          className={`input ${stacked ? "rounded-full" : "join-item rounded-s-full"} ${hero ? "input-lg text-base" : "h-12"} ${problem ? "input-error" : ""} w-full min-w-0 ${stacked ? "" : "flex-1"} placeholder:font-mono`}
-          value={value}
-          onChange={(e) => setValue(e.target.value)}
-          aria-invalid={problem !== undefined}
-          aria-describedby={problem ? problemId : undefined}
-        />
-        <button type="submit" className={`${SCAN_LOOK} ${stacked ? "h-auto min-h-12 rounded-3xl py-2 wrap-anywhere whitespace-normal" : `join-item rounded-e-full ${hero ? "btn-lg" : "h-12"}`}`} disabled={submitting} aria-busy={submitting || undefined}>
-          {props.words.submit}
-          <ArrowRight aria-hidden size={20} strokeWidth={1.75} className="shrink-0" />
-        </button>
-      </div>
+      <Pill
+        hero={hero}
+        stacked={stacked}
+        submit={props.words.submit}
+        busy={submitting}
+        wrong={problem !== undefined}
+        field={{ id: fieldId, name: "value", placeholder: props.words.placeholder, value, onChange: (e) => setValue(e.target.value), "aria-describedby": problem ? problemId : undefined }}
+      />
       {problem ? (
         <p id={problemId} className="text-sm text-error">
           {props.words.problem[problem]}
