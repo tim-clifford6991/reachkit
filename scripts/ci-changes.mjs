@@ -71,9 +71,9 @@ const DB = [
   // The doors the test customer's walk goes through, from free scan to delete, and what stands in for its vendors.
   /^src\/(middleware|jobs\/(client|index)|app\/api\/(scan|setup)\/route)\.ts$/,
   /^src\/app\/\(hosted\)\/hosted-live\//,
-  /^src\/lib\/(test-customer\/|account\/(checkout\/origin|identity\/index|provisioning\/(provision|webhook)|stripe\/(client|mode))\.ts$|mail\/leads\/capture\.ts$|market\/infer\/stored\.ts$)/,
+  /^src\/lib\/(test-customer\/|free-page\/|account\/(checkout\/origin|identity\/index|provisioning\/(provision|webhook)|stripe\/(client|mode))\.ts$|mail\/leads\/(capture|giveaway|store)\.ts$|market\/infer\/stored\.ts$)/,
   /^src\/lib\/(measure\/measured|scan\/(run|weekly\/(week|(cost|promise|visits)-week)))\.ts$/,
-  /^tests\/(stores|account\/(stripe-double|identity\/fake-auth)|journeys\/harness|scan\/report\/fixtures)\.ts$/,
+  /^tests\/(stores|mail\/leads\/send-mock|account\/(stripe-double|identity\/fake-auth)|journeys\/harness|scan\/report\/fixtures)\.ts$/,
   /^src\/lib\/config\/((env|now|constants)\.ts$|constants\/)/,
   /^src\/lib\/opportunities\/(verdicts\/)?types\.ts$/,
   /^src\/lib\/(opportunities\/(client|row|store)|hot\/(offer|detect|timely))\.ts$/,
