@@ -1,0 +1,136 @@
+// SPEC §2 *The free first page*: its one stored record. Each website entered is a `scans` row at tier `first_page`, with its date,
+// tag and the page it came from. One row a website holds the page (a partial unique index), so the next visitor gets it at no cost.
+// A page written from a visitor's own words stays on that visitor's row and is shown to no one else.
+import { FREE_PAGE } from "@/lib/config/constants";
+import { dbAdmin, type Json } from "@/lib/db";
+import type { FirstPage, FirstPageFailure, FirstPageSaved, FirstPageStage } from "@/lib/first-page";
+import type { RefTag } from "@/lib/analytics/ref";
+import type { NetworkKey } from "@/lib/scan/admission";
+import { DAY_MS } from "@/lib/scan/weekly/week";
+
+export const TIER = "first_page";
+const UNIQUE_VIOLATION = "23505";
+
+/** `scans.first_page`: plain JSON, written whole by the one run that holds the row. */
+export interface FlowRecord {
+  /** What the writing module bought already; read by it alone. */
+  saved?: FirstPageSaved;
+  /** What a screen may show of the run so far, one of each kind. */
+  stages?: FirstPageStage[];
+  /** When the visitor's wait began. */
+  startedAt?: string;
+  sentence?: string;
+  /** An email address was given and a network's allowance taken, so it may be written. */
+  wanted?: true;
+  /** Kept for a later day: not written before this instant. */
+  notBefore?: string;
+  tries?: number;
+  failure?: FirstPageFailure;
+  page?: FirstPage;
+}
+
+/** The row that holds a website's page, or is to. */
+export interface PageRow {
+  readonly scanId: string;
+  readonly domain: string;
+  readonly createdAt: string;
+  /** `refused` ends it: no later run can end differently. */
+  readonly state: "writing" | "written" | "refused";
+  readonly claimedAt: string | null;
+  readonly record: FlowRecord;
+}
+
+const COLUMNS = "id, domain, created_at, free_page_state, free_page_claimed_at, first_page";
+
+interface Stored {
+  id: string;
+  domain: string;
+  created_at: string;
+  free_page_state: string | null;
+  free_page_claimed_at: string | null;
+  first_page: unknown;
+}
+
+function rowOf(row: Stored | undefined): PageRow | null {
+  if (row === undefined || row.free_page_state === null) return null;
+  return { scanId: row.id, domain: row.domain, createdAt: row.created_at, state: row.free_page_state as PageRow["state"], claimedAt: row.free_page_claimed_at, record: (row.first_page ?? {}) as FlowRecord };
+}
+
+const json = (record: FlowRecord): Json => record as unknown as Json;
+
+function asked<T>(what: string, read: { data: T | null; error: { message: string } | null }): T {
+  if (read.error !== null || read.data === null) throw new Error(`free-page.${what}: ${read.error?.message ?? "no answer"}`);
+  return read.data;
+}
+
+/** Stores the website the moment it is entered. */
+export async function insertVisit(a: { domain: string; network: NetworkKey; ref: RefTag | null; cameFrom: string | null }): Promise<string> {
+  const rows = asked("insertVisit", await dbAdmin().from("scans").insert({ domain: a.domain, tier: TIER, status: "done", network_hash: a.network, ref: a.ref, came_from: a.cameFrom }).select("id"));
+  return rows[0]!.id;
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export async function visitOf(id: string): Promise<{ id: string; domain: string; ref: RefTag | null; cameFrom: string | null } | null> {
+  if (!UUID.test(id)) return null;
+  const row = asked("visitOf", await dbAdmin().from("scans").select("id, domain, ref, came_from").eq("id", id).eq("tier", TIER).limit(1))[0];
+  return row === undefined ? null : { id: row.id, domain: row.domain, ref: row.ref as RefTag | null, cameFrom: row.came_from };
+}
+
+/** The page this visitor reads: the one written from their own words, else the website's. */
+export async function pageRowFor(visit: { id: string; domain: string }): Promise<PageRow | null> {
+  const rows = asked("pageRowFor", await dbAdmin().from("scans").select(COLUMNS).eq("domain", visit.domain).eq("tier", TIER).not("free_page_state", "is", null).or(`id.eq.${visit.id},first_page->>sentence.is.null`)).map(rowOf);
+  return rows.find((row) => row?.scanId === visit.id && row.record.sentence !== undefined) ?? rows.find((row) => row?.record.sentence === undefined) ?? null;
+}
+
+/** The website's own finished page, for the site that was bought from it. */
+export async function finishedPage(scanId: string): Promise<FirstPage | null> {
+  const visit = await visitOf(scanId);
+  const row = visit === null ? null : await pageRowFor(visit);
+  return row?.state === "written" ? (row.record.page ?? null) : null;
+}
+
+/** Makes this visit the website's page row, where no other is. */
+export async function holdPage(scanId: string): Promise<void> {
+  const { error } = await dbAdmin().from("scans").update({ free_page_state: "writing", first_page: json({}) }).eq("id", scanId).is("free_page_state", null).select("id");
+  if (error !== null && error.code !== UNIQUE_VIOLATION) throw new Error(`free-page.holdPage: ${error.message}`);
+}
+
+/** Changes a row no run holds; false where one does, or it has ended. */
+export async function changeIdle(row: PageRow, record: FlowRecord, state: PageRow["state"] = "writing"): Promise<boolean> {
+  return asked("changeIdle", await dbAdmin().from("scans").update({ first_page: json(record), free_page_state: state }).eq("id", row.scanId).eq("free_page_state", "writing").is("free_page_claimed_at", null).select("id")).length > 0;
+}
+
+/** Gives the visitor's own words a row of their own: this visit's, which then holds no website's place. */
+export async function holdWithWords(scanId: string, sentence: string): Promise<boolean> {
+  const patch = { free_page_state: "writing", free_page_claimed_at: null, first_page: json({ sentence, wanted: true, startedAt: new Date().toISOString() }) };
+  return asked("holdWithWords", await dbAdmin().from("scans").update(patch).eq("id", scanId).eq("tier", TIER).is("first_page->>sentence", null).or("free_page_state.is.null,free_page_state.eq.writing").select("id")).length > 0;
+}
+
+/** Takes the row for one run, or `null` where another run has it. The instant is the run's token on every later write. */
+export async function claimPage(row: PageRow, at: Date): Promise<string | null> {
+  const token = at.toISOString(), stale = new Date(at.getTime() - FREE_PAGE.claimStaleMinutes * 60_000).toISOString();
+  const rows = asked("claimPage", await dbAdmin().from("scans").update({ free_page_claimed_at: token }).eq("id", row.scanId).eq("free_page_state", "writing").or(`free_page_claimed_at.is.null,free_page_claimed_at.lt."${stale}"`).select("id"));
+  return rows.length > 0 ? token : null;
+}
+
+/** Writes what the run knows. A run whose claim was taken over stops here, before it pays for more. */
+export async function keepPage(scanId: string, token: string, record: FlowRecord, end?: "written" | "refused" | "released"): Promise<void> {
+  const page = record.page;
+  const patch = {
+    first_page: json(record),
+    ...(end === undefined || end === "released" ? {} : { free_page_state: end }),
+    ...(end === undefined ? {} : { free_page_claimed_at: null }),
+    ...(end === "written" && page !== undefined ? { free_page_title: page.title, free_page_markdown: page.bodyMarkdown } : {}),
+  };
+  const rows = asked("keepPage", await dbAdmin().from("scans").update(patch).eq("id", scanId).eq("free_page_claimed_at", token).select("id"));
+  if (rows.length === 0) throw new Error("free-page.keepPage: another run holds this page");
+}
+
+/** How many pages kept for a later day were asked for before this one. */
+export async function keptBefore(createdAt: string, now: Date): Promise<number> {
+  const { count, error } = await dbAdmin().from("scans").select("id", { count: "exact", head: true }).eq("tier", TIER).eq("free_page_state", "writing").not("first_page->>notBefore", "is", null)
+    .gte("created_at", new Date(now.getTime() - FREE_PAGE.keptDays * DAY_MS).toISOString()).lt("created_at", createdAt);
+  if (error !== null) throw new Error(`free-page.keptBefore: ${error.message}`);
+  return count ?? 0;
+}

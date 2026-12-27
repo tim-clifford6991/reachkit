@@ -86,9 +86,9 @@ export async function generateDraft(a: {
     const day = { siteId: a.siteId, publishDate: a.publishDate, now: a.now, further: turn > 1 ? rowless : undefined };
     const decided = await step(named("select"), () => decideDayPage({ ...day, tried }));
     if (!decided.ok) return decided.because === "already_drafted" ? written() : ended(`generate:${decided.because}`);
-    // Research SERPs are queued before the write, which reads them at 0¢.
+    // Research SERPs are queued before the write, which reads them at 0¢; a page already written needs none.
     const topic = { ...day, opportunityId: decided.opportunityId };
-    let left = await step(named("research-post"), () => askDayResearch({ ...topic, waitMs: RESEARCH_COLLECT.askMs }));
+    let left = decided.stored === true ? 0 : await step(named("research-post"), () => askDayResearch({ ...topic, waitMs: RESEARCH_COLLECT.askMs }));
     for (let round = 1; a.waits !== false && left > 0 && round <= RESEARCH_COLLECT.rounds; round++) left = await step(named(`research-collect-${round}`), () => askDayResearch({ ...topic, waitMs: RESEARCH_COLLECT.stepMs }));
     // The write never waits on the queue: research still out is no page today and no rest, and the next tick asks again.
     if (left > 0) return ended("generate:research_pending", `;topic:${topic.opportunityId}`);

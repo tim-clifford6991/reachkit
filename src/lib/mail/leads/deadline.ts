@@ -7,6 +7,7 @@ import { LAST_HOURS_MS, NURTURE_H, NURTURE_MAX_TOUCHES } from "@/lib/config/cons
 import { isProduction } from "@/lib/config/now";
 import { DAY_MS } from "@/lib/scan/weekly/week";
 import { buildDeadline, type DeadlineMail } from "../templates/nurture/deadline";
+import { ownHref } from "../templates/first-page/flow";
 import { sendOnce } from "../once";
 import { sendEmail } from "../send";
 import { isCheckoutMark } from "./checkout";
@@ -122,7 +123,7 @@ export async function sendDeadlineMails(now: Date): Promise<number> {
     const account = await accountStore().accountByEmail(address);
     if (!account.ok || account.account !== null) continue;
 
-    const letter = buildDeadline({ email: lead.email, domain: lead.domain, mail: due, at: now });
+    const letter = buildDeadline({ email: lead.email, domain: lead.domain, mail: due, at: now, ...(lead.flow ? { href: ownHref(lead.id, "#offer") } : {}) });
     const mark = now.toISOString();
     const result = await sendOnce({
       kind: "nurture",

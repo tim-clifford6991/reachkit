@@ -43,7 +43,11 @@ async function deliverDueFirstPages(now: Date): Promise<number> {
   const { dueFirstPageDeliveries, deliverFirstPage } = await import("@/lib/mail/leads");
   const due = await dueFirstPageDeliveries(now);
   for (const leadId of due) await deliverFirstPage(leadId, now);
-  return due.length;
+  // A page of the free flow takes minutes to write, so each gets a run of its own.
+  const [{ dueFlowPages }, { sendFirstPage }] = await Promise.all([import("@/lib/free-page/deliver"), import("./lead-first-page")]);
+  const flow = await dueFlowPages(now);
+  for (const leadId of flow) await sendFirstPage(leadId, now.toISOString().slice(0, 13));
+  return due.length + flow.length;
 }
 
 export const leadNurture: JobDefinition = {

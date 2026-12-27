@@ -1280,6 +1280,7 @@ export type Database = {
       }
       scans: {
         Row: {
+          came_from: string | null
           carried_cents: number
           correction_state: string
           cost_cents: number
@@ -1288,6 +1289,7 @@ export type Database = {
           domain: string
           drivers: Json | null
           finished_at: string | null
+          first_page: Json | null
           free_page_claimed_at: string | null
           free_page_markdown: string | null
           free_page_state: string | null
@@ -1316,6 +1318,7 @@ export type Database = {
           report_md5: string | null
         }
         Insert: {
+          came_from?: string | null
           carried_cents?: number
           correction_state?: string
           cost_cents?: number
@@ -1324,6 +1327,7 @@ export type Database = {
           domain: string
           drivers?: Json | null
           finished_at?: string | null
+          first_page?: Json | null
           free_page_claimed_at?: string | null
           free_page_markdown?: string | null
           free_page_state?: string | null
@@ -1351,6 +1355,7 @@ export type Database = {
           week_start?: string | null
         }
         Update: {
+          came_from?: string | null
           carried_cents?: number
           correction_state?: string
           cost_cents?: number
@@ -1359,6 +1364,7 @@ export type Database = {
           domain?: string
           drivers?: Json | null
           finished_at?: string | null
+          first_page?: Json | null
           free_page_claimed_at?: string | null
           free_page_markdown?: string | null
           free_page_state?: string | null

@@ -1,0 +1,113 @@
+// SPEC §2 *The free first page*, its two forms: the website, stored at once, then the email address, stored as that website's lead.
+// An address is never confirmed: one that has had its page is answered in the same words whatever we hold, and its link goes by mail alone.
+import { signToken, readToken } from "@/lib/crypto/keys";
+import { resolvesInDns } from "@/lib/egress";
+import { takeLimits } from "@/lib/limits";
+import { ADDRESS_FORM } from "@/lib/mail/leads/capture";
+import { leadStore, type LeadRow } from "@/lib/mail/leads/store";
+import { normaliseAddress } from "@/lib/mail/leads/suppress";
+import type { RefTag } from "@/lib/analytics/ref";
+import type { NetworkKey } from "@/lib/scan/admission";
+import { parseDomain, type DomainProblem } from "@/lib/scan/domain";
+import { isDomainRemoved, siteHolds } from "@/lib/scan/removal";
+import { isTestCustomer } from "@/lib/test-customer/mark";
+import { nextDay, standingOf } from "./standing";
+import { changeIdle, holdPage, holdWithWords, insertVisit, pageRowFor, visitOf } from "./store";
+
+/** A slow lookup never holds the visitor: the website is then taken as it stands. */
+const LOOKUP_MS = 2_000;
+
+export type WebsiteAnswer =
+  | { kind: "visit"; visitId: string; domain: string }
+  | { kind: "refused"; because: DomainProblem | "not_found" | "limited" | "none" };
+
+/** Removed at its owner's request, or a customer's already: no free page, in one set of words for both. */
+const hasNone = async (domain: string): Promise<boolean> => (await isDomainRemoved(domain)) || (await siteHolds(domain));
+
+export async function enterWebsite(a: { typed: string; network: NetworkKey; ref: RefTag | null; cameFrom: string | null }): Promise<WebsiteAnswer> {
+  const parsed = parseDomain(a.typed);
+  if (!parsed.ok) return { kind: "refused", because: parsed.problem };
+  const domain = parsed.domain;
+  if (isTestCustomer(domain)) return { kind: "refused", because: "no_public_suffix" };
+  if (!(await takeLimits("first_page_site", { network: a.network }))) return { kind: "refused", because: "limited" };
+  const found = await Promise.race([resolvesInDns(domain), new Promise<true>((resolve) => setTimeout(() => resolve(true), LOOKUP_MS))]);
+  if (!found) return { kind: "refused", because: "not_found" };
+  const visitId = await insertVisit({ domain, network: a.network, ref: a.ref, cameFrom: a.cameFrom });
+  if (await hasNone(domain)) return { kind: "refused", because: "none" };
+  await holdPage(visitId);
+  return { kind: "visit", visitId, domain };
+}
+
+export type EmailAnswer =
+  | { kind: "page"; leadId: string; fresh: boolean }
+  /** `again` is the lead whose link is mailed once more, where it has one. */
+  | { kind: "mailbox"; again: LeadRow | null }
+  | { kind: "refused"; because: "invalid" | "limited" | "unavailable" | "none" | "no_website" };
+
+/** Whether this lead has used its address's one page: written, or still coming. */
+async function used(lead: LeadRow): Promise<boolean> {
+  const row = await pageRowFor({ id: lead.scan_id, domain: lead.domain });
+  if (row === null) return true;
+  const { kind } = standingOf(row);
+  return kind !== "failed" && kind !== "ask";
+}
+
+export async function giveEmail(a: { visitId: string; typed: string; network: NetworkKey }): Promise<EmailAnswer> {
+  const visit = await visitOf(a.visitId);
+  if (visit === null) return { kind: "refused", because: "no_website" };
+  const email = normaliseAddress(a.typed);
+  if (!ADDRESS_FORM.test(email)) return { kind: "refused", because: "invalid" };
+  if (!(await takeLimits("lead", { network: a.network, email }))) return { kind: "refused", because: "limited" };
+  if (await hasNone(visit.domain)) return { kind: "refused", because: "none" };
+
+  const store = leadStore();
+  const [held, taken] = await Promise.all([store.leadsForAddress(email), store.leadsOfScans([visit.id])]);
+  if (!held.ok || !taken.ok) return { kind: "refused", because: "unavailable" };
+  // The visit's own id is known to the browser that entered the website alone, so this is the same person pressing twice.
+  const same = taken.leads.find((lead) => lead.email === email);
+  if (same !== undefined) return { kind: "page", leadId: same.id, fresh: false };
+  for (const lead of held.leads.filter((each) => each.flow)) {
+    if (await used(lead)) return { kind: "mailbox", again: lead.first_page_state === "sent" ? lead : null };
+  }
+
+  // One lead a visit: its checkout, its mails and its account then name one person.
+  const visitId = taken.leads.length === 0 ? visit.id : await insertVisit({ ...visit, network: a.network });
+  await want(visitId, visit.domain, a.network);
+  const lead = await store.insertLead({ scanId: visitId, email, domain: visit.domain });
+  return lead.ok ? { kind: "page", leadId: lead.id, fresh: true } : { kind: "refused", because: "unavailable" };
+}
+
+/** Counts a new page against the network before anything is paid for; one over the day's number is kept for the next day. */
+async function want(visitId: string, domain: string, network: NetworkKey): Promise<void> {
+  await holdPage(visitId);
+  const row = await pageRowFor({ id: visitId, domain });
+  if (row === null || row.state !== "writing" || row.record.wanted === true) return;
+  const today = await takeLimits("first_page", { network }, false);
+  await changeIdle(row, { ...row.record, wanted: true, startedAt: new Date().toISOString(), ...(today ? {} : { notBefore: nextDay(new Date()) }) });
+}
+
+/** The visitor's own words, where their website could not be read; false where it is not asked for. They are kept as data, cut at `chars`. */
+export async function tellBusiness(lead: LeadRow, words: string, a: { chars: number; network: NetworkKey }): Promise<boolean> {
+  const row = await pageRowFor({ id: lead.scan_id, domain: lead.domain });
+  if (row === null || standingOf(row).kind !== "ask") return false;
+  if (!(await holdWithWords(lead.scan_id, words.replace(/\s+/g, " ").trim().slice(0, a.chars)))) return false;
+  if (!(await takeLimits("first_page", { network: a.network }, false))) {
+    const own = await pageRowFor({ id: lead.scan_id, domain: lead.domain });
+    if (own !== null) await changeIdle(own, { ...own.record, notBefore: nextDay(new Date()) });
+  }
+  return true;
+}
+
+/** Signs the link of the person who gave the address: the first screen after the form, and the mail. Without it no screen or checkout shows the address. */
+const OWN_LINK = "reachkit/free-page-own-link/v1";
+export const OWN_KEY = "m";
+
+export const ownToken = (leadId: string): string => signToken(OWN_LINK, leadId);
+export const isOwn = (leadId: string, token: unknown): boolean => typeof token === "string" && readToken(OWN_LINK, token) === leadId;
+
+/** The page's address for that person, as a path. */
+export const ownPath = (leadId: string, hash = ""): string => `/first-page/${leadId}?${OWN_KEY}=${ownToken(leadId)}${hash}`;
+
+/** `s…@example.com`: enough for its owner to know it, too little for anyone else. */
+export const shortAddress = (email: string): string => `${email.slice(0, 1)}…${email.slice(email.indexOf("@"))}`;
+

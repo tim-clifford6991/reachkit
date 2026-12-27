@@ -13,7 +13,7 @@ const PAGE = "mail.nurture.reason.checkout.page" satisfies CopyKey;
 const REPLY = "mail.nurture.reason.checkout.reply" satisfies CopyKey;
 
 /** `search` is the one the lead's free page answers, `null` where none was written. */
-export function buildCheckout(a: { email: string; domain: string; at: Date; search: string | null }): LeadMail {
+export function buildCheckout(a: { email: string; domain: string; at: Date; search: string | null; href?: string }): LeadMail {
   const vars = noteVars(a.domain, a.at, WEEK_PLAN.days);
   return {
     subject: SUBJECT,
@@ -25,7 +25,7 @@ export function buildCheckout(a: { email: string; domain: string; at: Date; sear
       { block: "heading", level: 1, text: TITLE, vars },
       { block: "paragraph", text: LINE, vars },
       ...(a.search === null ? [] : [{ block: "paragraph", text: PAGE, vars: { ...vars, search: a.search } } as const]),
-      ...sellingBlocks(a.domain, a.at),
+      ...sellingBlocks(a.domain, a.at, a.href),
       { block: "paragraph", text: REPLY },
     ],
     optOut: optOutControlFor(a.email),

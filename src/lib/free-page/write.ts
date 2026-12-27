@@ -1,0 +1,114 @@
+// SPEC §2 *The free first page*: reads the website, then writes its one page, inside the day's free budget.
+// The row is the queue: a run claims it, keeps what it paid for, and a later run goes on from there.
+import { FREE_DAY_C, FREE_PAGE } from "@/lib/config/constants";
+import { readFreeDaySpendCents } from "@/lib/costs/daily";
+import { firstPage, type FirstPageStage } from "@/lib/first-page";
+import { DAY_MS } from "@/lib/scan/weekly/week";
+import { isDated, nextDay, standingOf, withStage, type Standing } from "./standing";
+import { changeIdle, claimPage, holdPage, keepPage, keptBefore, pageRowFor, type FlowRecord, type PageRow } from "./store";
+
+/** A second try in one run starts only while the job has the time for it. */
+const AGAIN_WITHIN_MS = 100_000;
+
+/** Reads the website at no cost while the visitor types their address. A run that starts meanwhile takes over, and this one stops. */
+export async function readAhead(visit: { id: string; domain: string }): Promise<void> {
+  const idle = async () => {
+    const row = await pageRowFor(visit);
+    return row !== null && row.state === "writing" && row.claimedAt === null && row.record.sentence === undefined ? row : null;
+  };
+  const first = await idle();
+  if (first === null || first.record.saved !== undefined || first.record.failure !== undefined) return;
+  let stages: FirstPageStage[] = [];
+  const keep = async (part: Partial<FlowRecord>) => {
+    const row = await idle();
+    if (row === null || !(await changeIdle(row, { ...row.record, ...part }))) throw new Error("free-page.readAhead: a run took over");
+  };
+  const read = await firstPage({
+    scanId: first.scanId,
+    website: visit.domain,
+    upTo: "read",
+    saved: null,
+    save: (saved) => keep({ saved }),
+    onStage: async (stage) => keep({ stages: (stages = withStage(stages, stage)) }),
+  });
+  if (read.kind === "failed" && read.reason === "site_unreadable") await keep({ failure: read });
+}
+
+/** Whether today's free budget has room for one more page; a kept one has only its share of the day. */
+async function hasRoom(now: Date, kept: boolean): Promise<boolean> {
+  const spent = await readFreeDaySpendCents(now);
+  return spent !== null && spent + FREE_PAGE.pageC <= FREE_DAY_C * (kept ? FREE_PAGE.keptShare : 1);
+}
+
+/** Whether a new page would be kept for the next day. */
+export const dayIsFull = async (now: Date): Promise<boolean> => !(await hasRoom(now, false));
+
+/** Writes the visitor's page where it is still owed, and says where it stands. */
+export async function writePage(visit: { id: string; domain: string }, now: Date): Promise<Standing> {
+  let row = await pageRowFor(visit);
+  if (row === null) {
+    await holdPage(visit.id);
+    row = await pageRowFor(visit);
+  }
+  if (row === null) throw new Error("free-page.writePage: no row holds the page");
+  const standing = standingOf(row), kept = standing.kind === "kept";
+  if ((standing.kind !== "writing" && !kept) || row.record.wanted !== true) return standing;
+  if (kept) {
+    if (standing.notBefore > now.toISOString()) return standing;
+    if (Date.parse(row.createdAt) < now.getTime() - FREE_PAGE.keptDays * DAY_MS) {
+      await changeIdle(row, row.record, "refused");
+      return { kind: "failed", reason: "gave_up" };
+    }
+    if (!isDated(await keptBefore(row.createdAt, now))) return standing;
+  }
+  if (!(await hasRoom(now, kept))) {
+    const notBefore = nextDay(now);
+    await changeIdle(row, { ...row.record, notBefore });
+    return { kind: "kept", notBefore };
+  }
+  const token = await claimPage(row, now);
+  return token === null ? standing : run(row, token, visit, now);
+}
+
+async function run(row: PageRow, token: string, visit: { id: string; domain: string }, now: Date): Promise<Standing> {
+  const { notBefore: _day, failure: _last, ...held } = row.record;
+  const record: FlowRecord = { ...held, startedAt: held.startedAt ?? now.toISOString() };
+  // One write after another: two stages told together would otherwise overwrite each other's row.
+  let last: Promise<unknown> = Promise.resolve();
+  const keep = (part: Partial<FlowRecord>, end?: Parameters<typeof keepPage>[3]): Promise<void> => {
+    Object.assign(record, part);
+    const next = last.then(() => keepPage(row.scanId, token, { ...record }, end));
+    last = next.catch(() => undefined);
+    return next;
+  };
+  await keep({});
+  for (let again = false; ; again = true) {
+    const result = await firstPage({
+      scanId: row.scanId,
+      website: row.domain,
+      ...(record.sentence === undefined ? {} : { sentence: record.sentence }),
+      upTo: "page",
+      saved: record.saved ?? null,
+      save: (saved) => keep({ saved }),
+      onStage: (stage) => keep({ stages: withStage(record.stages ?? [], stage) }),
+    }).catch((error: unknown) => {
+      console.error(JSON.stringify({ event: "free_page_run_failed", scanId: row.scanId, detail: String(error) }));
+      return { kind: "failed" as const, reason: "no_answer" as const, why: "The run stopped.", retry: "now" as const, cents: 0 };
+    });
+    if (result.kind === "page") {
+      delete record.saved;
+      await keep({ page: result.page }, "written");
+      break;
+    }
+    if (result.kind !== "failed") throw new Error(`free-page.run: ended at ${result.kind}`);
+    console.log(JSON.stringify({ event: "free_page_unwritten", scanId: row.scanId, reason: result.reason, why: result.why, cents: result.cents }));
+    if (result.retry === "now" && !again && Date.now() - now.getTime() < AGAIN_WITHIN_MS) continue;
+    const tries = (record.tries ?? 0) + 1;
+    if (result.retry === "tomorrow") await keep({ failure: result, notBefore: nextDay(now) }, "released");
+    else if (result.reason === "site_unreadable") await keep({ failure: result }, record.sentence === undefined ? "released" : "refused");
+    else await keep({ failure: result, tries }, result.retry === "now" && tries < FREE_PAGE.tries ? "released" : "refused");
+    break;
+  }
+  const ended = await pageRowFor(visit);
+  return ended === null ? { kind: "failed", reason: "gave_up" } : standingOf(ended);
+}

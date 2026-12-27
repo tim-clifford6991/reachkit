@@ -2,8 +2,10 @@
 // the three notes and their one-a-day pace, so it moves no note. The mark on the lead is claimed before the send, so a re-run sends nothing twice.
 import { accountStore } from "@/lib/account/store";
 import { CHECKOUT_MAIL_AFTER_H } from "@/lib/config/constants";
+import { finishedPage } from "@/lib/free-page/store";
 import { DAY_MS } from "@/lib/scan/weekly/week";
 import { buildCheckout } from "../templates/nurture/checkout";
+import { ownHref } from "../templates/first-page/flow";
 import { sendOnce } from "../once";
 import { sendEmail } from "../send";
 import { noteUnsent } from "../unsent";
@@ -51,8 +53,8 @@ export async function sendCheckoutMails(now: Date): Promise<number> {
     const account = await accountStore().accountByEmail(lead.email);
     if (!account.ok || account.account !== null) continue;
 
-    const { page } = await noteFacts(lead);
-    const letter = buildCheckout({ email: lead.email, domain: lead.domain, at: now, search: page?.search ?? null });
+    const search = lead.flow ? ((await finishedPage(lead.scan_id))?.question ?? null) : ((await noteFacts(lead)).page?.search ?? null);
+    const letter = buildCheckout({ email: lead.email, domain: lead.domain, at: now, search, ...(lead.flow ? { href: ownHref(lead.id, "#offer") } : {}) });
     const mark = `${MARK}${opening}`;
     const markedAt = now.toISOString();
     const claim = async () => {

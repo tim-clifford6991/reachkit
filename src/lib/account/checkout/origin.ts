@@ -19,6 +19,8 @@ import { accountStore, type ScanStatus } from "../store";
 export type CheckoutOrigin =
   | { kind: "report"; scanId: string }
   | { kind: "pricing" }
+  /** A written free first page: `email` only where this buyer proved it theirs, since Stripe's page shows it. */
+  | { kind: "first-page"; scanId: string; email: string | null; title: string }
   | { kind: "restart"; userId: string; customerId: string }
   /** The owner's test customer, from the owner's page alone (`src/lib/test-customer/checkout.ts`): the one origin in Stripe's test mode. */
   | { kind: "test"; scanId: string; email: string };
@@ -38,7 +40,7 @@ const HAS_REPORT: Readonly<Record<ScanStatus, boolean>> = Object.freeze({
 });
 
 export async function resolveOrigin(origin: CheckoutOrigin): Promise<ResolvedOrigin> {
-  if (origin.kind === "test") return { ok: true, scanId: origin.scanId, domain: null };
+  if (origin.kind === "test" || origin.kind === "first-page") return { ok: true, scanId: origin.scanId, domain: null };
   // A price surface resolves with no read at all: there is nothing to check
   // and nothing a read could supply.
   if (origin.kind !== "report") return { ok: true, scanId: null, domain: null };

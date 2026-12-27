@@ -38,16 +38,17 @@ export interface CheckoutParams {
   readonly custom_text: { readonly submit: { readonly message: string } };
 }
 
-/** The launch's price, lock and deadline first, which Stripe's page cannot show; a restart carries no guarantee, which covers a first payment only. Stripe renders `**` as bold. */
-function submitMessage(at: Date, restart: boolean): string {
+/** The buyer's own page where one is written, then the launch's price, lock and deadline first, which Stripe's page cannot show; a restart carries no guarantee, which covers a first payment only. Stripe renders `**` as bold. */
+function submitMessage(at: Date, restart: boolean, page: string | null): string {
   const s = offerSlots(at);
+  const first = page === null ? "" : `${copy("flow.stripe", { title: page })} `;
   const close = restart ? copy("offer.restart.note") : `**${copy("offer.guarantee.title", s)}.** ${copy("offer.guarantee.how")}`;
-  return phaseAt(at).phase === "launch" ? `**${copy("offer.banner.price", s)}** ${copy("offer.locked.ends", s)} ${close}` : close;
+  return phaseAt(at).phase === "launch" ? `${first}**${copy("offer.banner.price", s)}** ${copy("offer.locked.ends", s)} ${close}` : `${first}${close}`;
 }
 
 /** Built once per call rather than at module load: the Price binding is read
  *  when checkout runs, and the discount chosen by `at`, the moment checkout starts. */
-export function checkoutParams(at: Date, restart = false, stripeMode: StripeMode = "main"): CheckoutParams {
+export function checkoutParams(at: Date, restart = false, stripeMode: StripeMode = "main", page: string | null = null): CheckoutParams {
   return Object.freeze({
     mode: "subscription",
     line_items: Object.freeze([
@@ -60,6 +61,6 @@ export function checkoutParams(at: Date, restart = false, stripeMode: StripeMode
     phone_number_collection: Object.freeze({ enabled: false as const }),
     custom_fields: Object.freeze([] as const),
     currency: PRICE_CURRENCY,
-    custom_text: Object.freeze({ submit: Object.freeze({ message: submitMessage(at, restart) }) }),
+    custom_text: Object.freeze({ submit: Object.freeze({ message: submitMessage(at, restart, page) }) }),
   } as const);
 }

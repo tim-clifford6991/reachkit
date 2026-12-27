@@ -19,14 +19,14 @@ export type MeasurementState =
   | { state: "complete" }
   | { state: "partial"; unmeasured: readonly CopyKey[] };
 
-/** The stop control. `mechanism` picks the label from the closed pair, so a template never authors
+/** The stop control. `mechanism` picks the label from a closed list, so a template never authors
  * one. `oneClickHref` is the RFC 8058 address the inbox POSTs to; it is required because a stop
  * the inbox cannot see is the defect, and it leaves through `sendEmail` as a header, not in the
  * body. */
 export interface OptOutControl {
   href: string;
   oneClickHref: string;
-  mechanism: "opt-out" | "unsubscribe";
+  mechanism: "opt-out" | "unsubscribe" | "stop";
 }
 
 interface ComposeCommon {
@@ -64,10 +64,11 @@ const WEEK_PARTLY_MEASURED = "mail.week_partly_measured" satisfies CopyKey;
 const WORDMARK = "mail.shell.wordmark" satisfies CopyKey;
 const IMPRINT = "mail.shell.imprint" satisfies CopyKey;
 
-/** The stop labels, keyed by the two mechanisms; closed so no template names a third. */
+/** The stop labels, keyed by mechanism; closed so no template names another. */
 const OPT_OUT_LABELS: Readonly<Record<OptOutControl["mechanism"], CopyKey>> = Object.freeze({
   "opt-out": "mail.optout.label",
   unsubscribe: "mail.unsubscribe.label",
+  stop: "flow.mail.stop",
 });
 
 /** Between the names of a partial week's unmeasured sections. */

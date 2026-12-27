@@ -38,6 +38,7 @@ export interface LeadMail {
   readonly blocks: readonly MailBlock[];
   /** UI-SPEC S20's footer line: why this mail arrived. */
   readonly reason?: CopyKey;
+  readonly reasonVars?: CopyVars;
   readonly optOut: OptOutControl;
 }
 
@@ -72,7 +73,7 @@ export function offerLine(at: Date): { block: "paragraph"; text: CopyKey; vars: 
 }
 
 /** The guarantee under a Start, by the offer card's one name and one line. */
-function guaranteeBlocks(at: Date): MailBlock[] {
+export function guaranteeBlocks(at: Date): MailBlock[] {
   return [
     { block: "paragraph", text: GUARANTEE, vars: offerSlots(at) },
     { block: "paragraph", text: GUARANTEE_LINE },
