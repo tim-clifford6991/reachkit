@@ -10,7 +10,7 @@ import { parseDomain } from "@/lib/scan/domain";
 import { askChatGpt } from "./chatgpt";
 import { briefOf, writeFirstPage, type Brief, type Written } from "./page";
 import { chooseQuestion, type Chosen } from "./question";
-import { readSite, toldSite, type SiteRead } from "./read";
+import { otherScript, readSite, toldSite, type SiteRead } from "./read";
 import type { ChatGptAnswer, FirstPageFailure, FirstPageInput, FirstPageResult, FirstPageStage } from "./types";
 
 export type { ChatGptAnswer, FirstPage, FirstPageBusiness, FirstPageFailure, FirstPageInput, FirstPageResult, FirstPageSaved, FirstPageStage } from "./types";
@@ -58,6 +58,7 @@ async function run(c: CostContext, a: FirstPageInput, domain: string): Promise<F
     const site = told
       ? toldSite(domain, a.sentence!, now())
       : await readSite(c, domain, { mayRender: a.upTo !== "read", onPages: (pages) => void tell({ at: "reading", pages: (heard = pages) }).catch(() => undefined) });
+    if (site !== null && site !== "needs_rendering" && otherScript(site.pages)) return failure("site_unreadable", "The text is in a script none of our languages is written in.", "no", c.spentCents());
     if (site === null) return failure("site_unreadable", "The website could not be read.", "no", c.spentCents());
     if (site === "needs_rendering") {
       await tell({ done: "read", pages: heard });
@@ -91,12 +92,16 @@ async function run(c: CostContext, a: FirstPageInput, domain: string): Promise<F
   })();
   const writing = async (): Promise<FirstPageFailure | null> => {
     if (kept.page !== undefined) return tell({ done: "written" }).then(() => null);
-    const written = await writeFirstPage(c, { scanId: a.scanId, site, chosen, brief: kept.brief!, onWritten: () => tell({ done: "written" }) });
-    if ("unjudged" in written) return unanswered(c, c.degraded());
+    // Whether the writing's last call was refused for money: a call of the ChatGPT step that was is not why this one ended.
+    let refused = false;
+    const own: CostContext = { ...c, recordFetch: async (call) => c.recordFetch(call).then((got) => ((refused = "skipped" in got), got)) };
+    const written = await writeFirstPage(own, { scanId: a.scanId, site, chosen, brief: kept.brief!, onWritten: () => tell({ done: "written" }) });
+    if ("unjudged" in written) return unanswered(c, refused || c.capHit());
     if ("page" in written) return keep({ page: written.page }).then(() => null);
     const { outcome } = written;
-    if (outcome.reason === "step_failed") return unanswered(c, c.degraded());
-    if (outcome.stop !== undefined) return unanswered(c, true);
+    if (outcome.reason === "step_failed") return unanswered(c, refused || c.capHit());
+    // A fix there was no time for is made by the next run, which is served the write it has.
+    if (outcome.stop !== undefined) return unanswered(c, outcome.stop === "budget");
     return failure("stopped_by_check", `The page was stopped by: ${outcome.failed.map((each) => each.rule).join(", ")}.`, "no", c.spentCents());
   };
   const [failed, chatgpt] = await Promise.all([writing(), asking]);

@@ -89,6 +89,12 @@ export function fitted(pages: readonly ReadPage[]): ReadPage[] {
   return said.map((page, i) => ({ ...page, text: partOf(page.text, shares[i]!) }));
 }
 
+/** Whether most of the text is in a script none of our languages is written in: no page could be written in it, or checked. */
+export function otherScript(pages: readonly { text: string }[]): boolean {
+  const text = pages.map((page) => page.text).join("\n"), letters = (of: RegExp) => text.match(of)?.length ?? 0;
+  return letters(/\p{Script=Latin}/gu) < letters(/\p{L}/gu) / 2;
+}
+
 /** What the visitor says of their own business, in place of a site that could not be read. */
 export function toldSite(domain: string, sentence: string, at: Date): SiteRead {
   const text = sentence.replace(/\s+/g, " ").trim().slice(0, FIRST_PAGE.sentenceChars);

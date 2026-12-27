@@ -411,6 +411,7 @@ export async function generateDraft(c: CostContext, a: GenerateInputs): Promise<
     // The free first page whose fix never came is still given without what goes too far: the verdict is in hand, so nothing is bought.
     const mended = answered ? await check(finish(again.value)) : pack.first === undefined ? null : await check(checked.page, false, checked.outcome.fit);
     if (mended === null || (!answered && !mended.outcome.passed)) {
+      if (pack.first !== undefined && stop === null) return stepFailed(a.siteId, "fix", draftId);
       logRun({ siteId: a.siteId, draftId, step: "fix", outcome: stop ?? (again === null ? "not_started" : "step_failed") });
       return { ok: false, reason: "rules", draftId, failed: checked.outcome.failed, attempt: attemptsBefore + 1, ...(stop === null ? {} : { stop }) };
     } else {
