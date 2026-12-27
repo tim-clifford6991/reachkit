@@ -15,6 +15,8 @@ import type { CostContext } from "@/lib/costs";
 import { measureDomain, withMeasuredPages, type MeasurePorts } from "@/lib/measure";
 import { measuredPagesOf, storedFactsOf } from "@/lib/measure/pages";
 import { websiteResolves } from "@/lib/site-address";
+import { crawlSite } from "@/lib/site-profile/crawl";
+import type { CrawlPorts } from "@/lib/site-profile/crawl-reader";
 
 const page = (name: string): string => readFileSync(join(__dirname, "fixtures/challenge", name), "utf8");
 
@@ -193,7 +195,8 @@ describe("a website that opens on one of its two names", () => {
   });
 
   it("asks once, and reads as before, where the first name opens or moves the reader on", async () => {
-    for (const servers of [{}, { [BARE]: { movedTo: WWW } }]) {
+    const opens: Readonly<Record<string, Answer>>[] = [{}, { [BARE]: { movedTo: WWW } }];
+    for (const servers of opens) {
       const { read, asked, robots } = await scan(servers);
       expect([asked, robots, read.openedAt]).toEqual([[BARE, `${BARE}prices`], ["https://example.com"], undefined]);
     }
@@ -206,6 +209,26 @@ describe("a website that opens on one of its two names", () => {
   it("keeps the first name's failure where neither opens", async () => {
     for (const other of ["dns", "refused", "timeout"] as const) {
       expect((await scan({ [BARE]: "refused", [WWW]: other })).read.homeRefusal).toBe("refused");
+    }
+  });
+
+  it("is crawled from the name that opens, its sitemap and links included", async () => {
+    const page = (url: string, body: string) => ({ ok: true, status: 200, url, html: `<h1>Bread</h1>${body}`, bytes: 99, readAt: AT, headers: {} });
+    const loc = `<urlset><url><loc>${WWW}pricing</loc></url></urlset>`, link = '<a href="/about">About</a>';
+    // Its home document read by the crawl, and handed over by a pass that found the name.
+    for (const handed of [{ homeHtml: null }, { homeHtml: link, openedAt: WWW }]) {
+      const asked: string[] = [];
+      const ports = {
+        fetchDocument: async (url: string) => {
+          asked.push(url);
+          return url.startsWith(WWW) ? page(url, url.endsWith("sitemap.xml") ? loc : link) : { ok: false, reason: "refused", url, readAt: AT };
+        },
+        readRobots: async () => ({ ok: false, reason: "timeout" }),
+      } as unknown as CrawlPorts;
+      const cost = { recordFetch: async (call: { run: () => Promise<unknown> }) => ({ payload: await call.run(), fresh: true, costCents: 0 }), capHit: () => false } as unknown as CostContext;
+      const out = await crawlSite(cost, { domain: "example.com", homeUrl: BARE, sitemaps: [], ...handed }, ports);
+      expect(out.pages.map(({ url }) => url)).toEqual([WWW, `${WWW}about`, `${WWW}pricing`]);
+      expect(asked.filter((url) => !url.startsWith(WWW))).toEqual("openedAt" in handed ? [] : [BARE]);
     }
   });
 

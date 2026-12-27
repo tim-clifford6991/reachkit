@@ -132,22 +132,18 @@ const EPOCH = new Date(0);
 interface DocumentRead {
   url: string;
   facts: Measured<OnPageFacts>;
-  /** The HTML where the document was read; `null` otherwise. Kept only
-   *  long enough to detect the pricing link. */
+  /** The HTML where the document was read; `null` otherwise. */
   html: string | null;
   /** Where the document answered after its redirects; absent where the site's own page was not read. */
   answeredAt?: string;
   /** The website's other name, where that alone answered. */
   openedAt?: string;
   at: Date;
-  /** Why the fetcher refused the document, where it did; `null` where it
-   *  was read, served from the cache, or never attempted. */
+  /** Why the fetcher refused the document; `null` where it was read or never attempted. */
   refusal: FetchRefusalReason | null;
-  /** The bot protection whose page was served in the document's place (SPEC §2); `null` where the
-   * site's own page was read. */
+  /** The bot protection whose page was served in the document's place (SPEC §2). */
   protection: ProtectionVendor | null;
-  /** An error or rate-limit answer in the document's place: its status, how long the server asked
-   * to be left, and whether this pass read it or the cache served it. `null` otherwise. */
+  /** An error or rate-limit answer in its place: its status, how long the server asked to be left, and whether this pass read it. */
   error: { status: number; retryAfterMs: number | null; fresh: boolean } | null;
 }
 
@@ -163,8 +159,7 @@ async function readDocument(
   timeoutMs?: number,
   home = false
 ): Promise<DocumentRead> {
-  // The failed outcome is kept beside the ledgered refusal so its `readAt`
-  // can date the `unmeasured` arm — the row stores the refusal, not a date.
+  // Kept beside the ledgered refusal, which stores no date, so its `readAt` can date the `unmeasured` arm.
   const stash: { failure: Extract<FetchOutcome, { ok: false }> | null } = { failure: null };
   const result = await c.recordFetch<StoredDocument | FetchRefusal>({
     source: OWN_FETCH_SOURCE,
@@ -172,15 +167,13 @@ async function readDocument(
     freshnessDays: windowDays,
     costCents: 0,
     run: async () => {
-      // A caller's own time bounds the whole read: the fetcher's robots
-      // check before the page waits on the signal, not on `timeoutMs`.
+      // A caller's own time bounds the whole read: the robots check before the page waits on the signal alone.
       const opts = timeoutMs === undefined ? OWN_FETCH_OPTS : { ...OWN_FETCH_OPTS, timeoutMs, signal: AbortSignal.timeout(timeoutMs) };
       const ask = (at: string) => ports.fetchDocument(at, opts);
       const { outcome, openedAt } = home ? await openSite(url, ask) : { outcome: await ask(url) };
       if (outcome.ok) return toStoredDocument(outcome, openedAt);
       stash.failure = outcome;
-      // A refusal is a row, never a `null` — `fetches.payload` is `not null`, and the insert's
-      // throw would become the stage's reason in place of the refusal itself.
+      // A refusal is a row, never a `null`: `fetches.payload` is `not null`.
       return refusalOf(outcome);
     },
   });
@@ -195,8 +188,7 @@ async function readDocument(
     return { url, facts: unmeasured("undeterminable", at), html: null, at, refusal, protection: null, error: null };
   }
   const at = new Date(stored.readAt);
-  // A bot-protection page or an error answer is not the site's: nothing on
-  // it is a fact of the site, so it is read as a page that could not be read.
+  // Nothing on a bot-protection page or an error answer is a fact of the site: the page could not be read.
   const not = notTheSiteOf(stored);
   const opened = stored.openedAt === undefined ? {} : { openedAt: stored.openedAt };
   if (not === null) return { url, ...opened, answeredAt: stored.url, ...readOf(stored, at), at, refusal: null, protection: null, error: null };
@@ -211,8 +203,7 @@ async function readDocument(
  * answer is no home document, and nothing is read off it. The second read waits what the server
  * asked (`Retry-After`) where this pass met the answer itself, and none where the cache served it;
  * a server that asks for longer than `HOME_RETRY.MAX_WAIT_MS` is not asked again inside this pass.
- * An answer that is still no document is a refused home: the site is unread and the pass says so,
- * so no profile, market or brand is inferred from it.
+ * An answer that is still no document is a refused home, and no profile, market or brand is inferred from it.
  */
 async function readHomeAgain(c: CostContext, ports: MeasurePorts, first: DocumentRead): Promise<DocumentRead> {
   const error = first.error;
@@ -221,8 +212,7 @@ async function readHomeAgain(c: CostContext, ports: MeasurePorts, first: Documen
   let again: DocumentRead | null = null;
   if (waitMs <= HOME_RETRY.MAX_WAIT_MS) {
     if (waitMs > 0) await sleep(waitMs);
-    // A window of none: the answer just stored is not served back.
-    again = await readDocument(c, ports, first.url, 0, undefined, true);
+    again = await readDocument(c, ports, first.url, 0, undefined, true); // a window of none: the answer just stored is not served back
     if (again.error === null && !(again.facts.kind === "unmeasured" && again.facts.reason === "not_attempted")) return again;
   }
   const last = again?.error ?? error;
@@ -230,9 +220,8 @@ async function readHomeAgain(c: CostContext, ports: MeasurePorts, first: Documen
   return { ...first, refusal: "status", error: last };
 }
 
-/** The home page as the vendor's browser draws it, asked once where the plain read was a
- * bot-protection page. `null` where the vendor met the protection too, did not answer inside
- * `CHALLENGE_RENDER_MS`, or the cap is spent. Never throws. */
+/** The home page as the vendor's browser draws it, asked once where the plain read was a bot-protection page. `null`
+ * where it met the protection too, did not answer inside `CHALLENGE_RENDER_MS`, or the cap is spent. Never throws. */
 async function renderedHome(
   c: CostContext,
   ports: MeasurePorts,
