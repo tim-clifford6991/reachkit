@@ -38,6 +38,7 @@ import { reachRank } from "@/lib/site-profile/purpose";
 import type { InventoryRow, PagePurpose } from "@/lib/site-profile/types";
 import { knownLinkTargets as chooseKnownLinks } from "@/lib/known-content/links";
 import type { KnownPage } from "@/lib/known-content/types";
+import { topicWords } from "../rules/gaps";
 import { linkWords, pageName, sameWord } from "./text";
 
 /** The purposes of a page where a reader acts on what they read, in the
@@ -210,9 +211,9 @@ const REACHED_BY_RE = /(?:\d[ ()./-]{0,3}){9,}|\S@\S/;
 /**
  * Where a closing line leads (SPEC §7): the page its writer linked, whatever words it linked with; else the page for
  * what the line asks — the contact page where it gives a number or an address to reach, else the pricing page, else the
- * product page near the topic, else the contact page. The home page where the site has none: never an address nobody read.
+ * product page near the topic, else the offered page the line itself names, else the contact page. The home page where the site has none: never an address nobody read.
  */
-export function actionUrl(closing: string, links: readonly { url: string; purpose?: string | null; why?: LinkWhy }[], domain: string): string {
+export function actionUrl(closing: string, links: readonly { url: string; label: string; purpose?: string | null; why?: LinkWhy }[], domain: string): string {
   const home = `https://${domain}/`;
   const written = /\]\(([^)\s]+)\)/.exec(closing)?.[1];
   const meant = written === undefined ? null : urlKey(written.startsWith("/") ? new URL(written, home).href : written);
@@ -220,9 +221,18 @@ export function actionUrl(closing: string, links: readonly { url: string; purpos
   const to = (purpose: PagePurpose): string | undefined => links.find((link) => link.purpose === purpose)?.url;
   // A main page that only fills the list is not near the topic.
   const product = links.find((link) => (link.purpose === "product" || link.purpose === "features") && link.why?.kind !== "main")?.url;
+  // "Our decaf coffees" is the decaf page; an article or the about page is not where a reader acts.
+  const said = [...topicWords(closing.replace(/\]\([^)]*\)/g, "]"))];
+  // A word that also brought the page near the topic counts twice: "coffee" is on half a coffee shop's pages.
+  const shares = (link: (typeof links)[number]): number =>
+    [linkWords(`${link.label} ${pathOf(link.url)}`), link.why?.kind === "topic" ? link.why.words : []]
+      .reduce((sum, held) => sum + said.filter((word) => held.some((other) => sameWord(word, other))).length, 0);
+  const named = links
+    .filter((link) => ["product", "features", "other"].includes(link.purpose ?? "") && shares(link) > 0)
+    .sort((x, y) => shares(y) - shares(x))[0]?.url;
   return (
     links.find((link) => meant !== null && urlKey(link.url) === meant)?.url ??
-    (REACHED_BY_RE.test(closing) ? to("contact") : (to("pricing") ?? product ?? to("contact"))) ??
+    (REACHED_BY_RE.test(closing) ? to("contact") : (to("pricing") ?? product ?? named ?? to("contact"))) ??
     home
   );
 }
