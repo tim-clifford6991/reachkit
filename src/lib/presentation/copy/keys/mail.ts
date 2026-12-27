@@ -120,6 +120,9 @@ export const MAIL_COPY = Object.freeze({
   "mail.magicLink.paid.subject": "You’re in: first page is next",
   "mail.magicLink.paid.heading": "You’re In",
   "mail.magicLink.paid.line": "Two quick checks and one line to paste. Then we do the rest.",
+  // The return from Stripe may have used the link already, so it promises setup and never one click.
+  "mail.magicLink.paid.body": "Set up on your phone or your computer. If you’re asked to sign in, enter the email below for a fresh link.",
+  "mail.magicLink.paid.action": "Open Setup",
 
   // The 15-minute chase: the payment succeeded, and here is a working link.
   "mail.account.chase.subject": "Payment received",

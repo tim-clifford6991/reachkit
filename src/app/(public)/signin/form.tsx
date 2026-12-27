@@ -95,6 +95,9 @@ function SignInScreen(props: ScreenProps & { arrival: SignInArrival | undefined 
   const deadLink = arrival === "expired";
   const fromCheckout = arrival === "checkout";
   const fromPaid = arrival === "paid";
+  const afterPayment = fromCheckout || fromPaid;
+  // The payment's own address, so a buyer who mistyped is not sent back to the offer; a full load, which empties the form.
+  const askAgain = afterPayment ? `${SIGN_IN_PATH}/${arrival}` : SIGN_IN_PATH;
   const linkOpen = arrival === "open";
   // A reader holding a dead link typed nothing here, so the field never echoes an address they did not enter.
   const fieldValue = deadLink ? (typed ?? "") : value;
@@ -146,7 +149,8 @@ function SignInScreen(props: ScreenProps & { arrival: SignInArrival | undefined 
         wide: { kind: "same-as-below" },
       }}
     >
-      <main className={SECTION}>
+      {/* `data-paid`: the chrome drops the banner, the scan and Start for someone who has paid. */}
+      <main className={SECTION} data-paid={afterPayment || undefined}>
         <div className={COLUMN}>
           {/* The action's answer before the arrival: a Server Action leaves the URL, so an expired arrival stays expired after a submit. */}
           {state.answer === "blocked" ? (
@@ -158,9 +162,9 @@ function SignInScreen(props: ScreenProps & { arrival: SignInArrival | undefined 
               <p role="status" aria-live="polite" className={`${LEAD} wrap-break-word`}>
                 {fill(w.blockedLine, { email: value.trim(), support: w.support })}
               </p>
-              <Link href={SIGN_IN_PATH} className="btn btn-soft btn-primary h-11 self-start border-transparent text-(length:--t-body)">
+              <a href={askAgain} className="btn btn-soft btn-primary h-11 self-start border-transparent text-(length:--t-body)">
                 {w.resend}
-              </Link>
+              </a>
             </>
           ) : answered ? (
             <>
@@ -188,9 +192,9 @@ function SignInScreen(props: ScreenProps & { arrival: SignInArrival | undefined 
                 </p>
               </div>
               <p className={`text-sm ${QUIET}`}>{w.sentTerms}</p>
-              <Link href={SIGN_IN_PATH} className="btn btn-soft btn-primary h-11 self-start border-transparent text-(length:--t-body)">
+              <a href={askAgain} className="btn btn-soft btn-primary h-11 self-start border-transparent text-(length:--t-body)">
                 {w.resend}
-              </Link>
+              </a>
             </>
           ) : deadLink ? (
             <>
@@ -203,14 +207,14 @@ function SignInScreen(props: ScreenProps & { arrival: SignInArrival | undefined 
             </>
           ) : (
             <>
-              <h1 className="t-hero">{w.heading}</h1>
-              {fromCheckout || fromPaid ? (
+              <h1 className="t-hero">{fromPaid ? w.headingPaid : fromCheckout ? w.headingCheckout : w.heading}</h1>
+              {afterPayment ? (
                 <p className={`text-sm ${QUIET}`}>{fromPaid ? w.checkoutPaid : w.checkoutReturn}</p>
               ) : null}
               <p className={LEAD}>{linkOpen ? w.linkOpen : w.body}</p>
               {askForLink(w.fieldLabel, w.submit)}
               {/* A visitor who never paid has no account: the way in is the free scan. A buyer back from checkout would read it as "pay again". */}
-              {fromCheckout || fromPaid ? null : (
+              {afterPayment ? null : (
                 <Link href={`/#${FIELD_SECTION_ID}`} className={`link link-hover inline-flex min-h-11 items-center self-start text-sm ${QUIET}`}>
                   {w.new}
                 </Link>

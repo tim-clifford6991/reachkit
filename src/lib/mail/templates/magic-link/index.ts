@@ -18,6 +18,8 @@ const REASON = "mail.reason.magicLink" satisfies CopyKey;
 const PAID_SUBJECT = "mail.magicLink.paid.subject" satisfies CopyKey;
 const PAID_HEADING = "mail.magicLink.paid.heading" satisfies CopyKey;
 const PAID_LINE = "mail.magicLink.paid.line" satisfies CopyKey;
+const PAID_BODY = "mail.magicLink.paid.body" satisfies CopyKey;
+const PAID_ACTION = "mail.magicLink.paid.action" satisfies CopyKey;
 const PAID_PREHEADER = "mail.account.chase.preheader" satisfies CopyKey;
 const PLACE = "offer.billing.place" satisfies CopyKey;
 const FOUNDER = "mail.founder.paid" satisfies CopyKey;
@@ -68,7 +70,6 @@ function planRows(plan: PlanPrice | null): FactRow[] {
 
 /** The same mail after a payment: it leads with the payment, since that is what the buyer is waiting to hear. */
 export function buildPaidMagicLink(a: { href: string; address: string; place: number | null; plan: PlanPrice | null }): AccountMail {
-  const [, ...rest] = buildMagicLink(a).blocks;
   return {
     subject: PAID_SUBJECT,
     preheader: PAID_PREHEADER,
@@ -77,7 +78,9 @@ export function buildPaidMagicLink(a: { href: string; address: string; place: nu
       ...paidOpening(a.place),
       { block: "paragraph", text: PAID_LINE },
       { block: "facts", items: planRows(a.plan), face: "body" },
-      ...rest,
+      { block: "paragraph", text: PAID_BODY },
+      { block: "action", label: PAID_ACTION, href: a.href },
+      { block: "facts", items: [{ label: FACT_FOR, value: a.address }] },
       // The setup call is a founding place's alone; no place, or an unread one, gets the reply line.
       { block: "founder", text: a.place === null ? FOUNDER : FOUNDER_PLACE },
     ],
