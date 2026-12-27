@@ -37,6 +37,8 @@ interface OpsEvents {
   /** Monday's scan was asked for: `code` is its week, `read` the domain. */
   test_customer_monday: { code: Day; read: string };
   test_customer_unstored: { code: string; read: string };
+  /** A checkout the owner started in Stripe's test mode: `code` is the test customer's domain, `read` the session's id. */
+  test_checkout: { code: string; read: string };
   // Claims: one row per site and `code`, held by the unique index.
   /** `code` is the news event's key; no `outcome` until its topic landed or was refused. */
   hot_topic: { code: string; read: { day: Day; signal: string; at: string; outcome?: string } };

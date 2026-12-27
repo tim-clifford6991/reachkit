@@ -118,6 +118,12 @@ Each setting is the owner's, in live and in test mode separately unless it says 
 - **The customer portal** configures itself from `PORTAL_FEATURES` on first use and reuses the one
   active configuration whose `metadata.reachkit` matches; do not edit it in the dashboard. The
   untagged ones are left over and can be deactivated.
+- **The test customer’s card.** Beside the live four, production may hold three values from Stripe's test mode, which only
+  `/app/test-customer` uses: `STRIPE_TEST_SECRET_KEY`, `STRIPE_TEST_LIST_PRICE_ID` (€79, the fields above) and
+  `STRIPE_TEST_WEBHOOK_SECRET`, from a test-mode endpoint at `{app origin}/api/stripe/test-webhook` on the same API version with
+  the events of `src/lib/account/provisioning/events.ts`. The coupon `launch-offer` must exist there too: €30 off, `eur`, forever.
+  The page names whatever is missing or wrong and opens no checkout until it is right. Delete the test customer before removing
+  the values: deleting ends its test subscription with them.
 - Two v2 prices are still `active` on archived products ("Solo Monthly €59", "Growth Monthly €129").
   Nothing binds them; deactivating them is a dashboard act.
 
@@ -158,7 +164,7 @@ Sensitive rows are write-only. Agents never see a value.
 
 | Where it lives | Names |
 |---|---|
-| Vercel, both targets | `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_PRICE_ID`, `STRIPE_LIST_PRICE_ID`, `RESEND_API_KEY`, `MAIL_FROM`, `DATAFORSEO_LOGIN`, `DATAFORSEO_PASSWORD`, `ANTHROPIC_API_KEY`, `INNGEST_SIGNING_KEY`, `INNGEST_EVENT_KEY`, `IP_HASH_SALT`, `KILL_SWITCH`, `OWNER_EMAILS`, `NEXT_PUBLIC_APP_URL`, `HOSTED_EDGE_CNAME_TARGET`, `VERCEL_API_TOKEN`, `VERCEL_PROJECT_ID`, `VERCEL_TEAM_ID`, `POSTHOG_API_KEY`, `POSTHOG_HOST`, `ANTHROPIC_ADMIN_KEY` (optional), `RESEND_WEBHOOK_SECRET` (optional; unset refuses every mail webhook), `GOOGLE_SEARCH_CONSOLE_KEYS` (optional; unset reads no engine), `IP_HASH_SALT_PREVIOUS` (only while the salt is rotated, below), `BOX_TRIGGER_SECRET` (optional; unset refuses every `/api/ops/trigger` call; set it or leave it absent, never blank, which fails the boot) |
+| Vercel, both targets | `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_PRICE_ID`, `STRIPE_LIST_PRICE_ID`, `STRIPE_TEST_SECRET_KEY`, `STRIPE_TEST_LIST_PRICE_ID` and `STRIPE_TEST_WEBHOOK_SECRET` (optional; production only; §2 *The test customer’s card*), `RESEND_API_KEY`, `MAIL_FROM`, `DATAFORSEO_LOGIN`, `DATAFORSEO_PASSWORD`, `ANTHROPIC_API_KEY`, `INNGEST_SIGNING_KEY`, `INNGEST_EVENT_KEY`, `IP_HASH_SALT`, `KILL_SWITCH`, `OWNER_EMAILS`, `NEXT_PUBLIC_APP_URL`, `HOSTED_EDGE_CNAME_TARGET`, `VERCEL_API_TOKEN`, `VERCEL_PROJECT_ID`, `VERCEL_TEAM_ID`, `POSTHOG_API_KEY`, `POSTHOG_HOST`, `ANTHROPIC_ADMIN_KEY` (optional), `RESEND_WEBHOOK_SECRET` (optional; unset refuses every mail webhook), `GOOGLE_SEARCH_CONSOLE_KEYS` (optional; unset reads no engine), `IP_HASH_SALT_PREVIOUS` (only while the salt is rotated, below), `BOX_TRIGGER_SECRET` (optional; unset refuses every `/api/ops/trigger` call; set it or leave it absent, never blank, which fails the boot) |
 | Vercel, preview only | `HOSTED_TEST_HOST` (ignored on production) |
 | Vercel, both targets | `DEMO_DOMAIN` (ReachKit's own domain, the site the live demo draws; unset or naming no site, every demo address answers an error page; never blank, which fails the boot) |
 | The owner's shell only, never Vercel | `DATABASE_URL` (Supabase → Project Settings → Database) |
@@ -299,8 +305,9 @@ curl -sS -X POST https://reachkit.app/api/ops/trigger \
 `OWNER_EMAILS`, open `/app/test-customer` and press Start. Follow the report address it shows in a private window, and give the mail
 address it shows wherever one is asked for. Next runs the next timed step by moving the test customer's own dates. Delete purges it, once no scan runs.
 Its scans, topics and pages are copied when needed from reachkit.app's two newest finished weekly scans and its published pages, so
-it needs both to exist. A step with no stored result is named on the page and buys nothing. It proves neither a real payment nor
-how well a new page is written.
+it needs both to exist. A step with no stored result is named on the page and buys nothing. With Stripe's test values set (§2), its
+account is paid for with a test card on that page; without them it opens as if paid. It proves neither a live payment nor how well
+a new page is written.
 
 **Forgetting a test site.** `{"kind":"forget","domain":"<domain>"}` marks the test site's account due for purge now and
 runs the account purge (`purgeAccount`, the one deleter) at once: its `users` and `auth.users` rows, its site and every row the purge names,

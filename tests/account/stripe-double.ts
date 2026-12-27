@@ -1,15 +1,7 @@
 // tests/account/stripe-double.ts — the vendor the payment suites drive.
 //
-// `setStripe()` takes the SDK's own type, so this double is cast at exactly
-// one place and every call site is type-checked against Stripe's real
-// signatures. What it records is what the assertions are about: which
-// sessions were created, which subscriptions were cancelled, and whether a
-// charge was ever made.
-//
-// **`chargesCreated` is asserted to stay zero on both backstop paths.**
-// REQ-024 criterion 6 — "with no second charge" — is the property most
-// easily broken by a well-meant fix, and a counter that no code path
-// increments is the only way to see it did not happen.
+// It is cast to the SDK's type in one place and records what the assertions are about. `chargesCreated` must stay zero on every
+// second payment: a counter no code path increments is the only way to see that no second charge was made.
 import Stripe from "stripe";
 
 export interface StripeDoubleState {
@@ -35,6 +27,7 @@ export interface StripeDoubleState {
   chargesCreated: number;
   pricesCreated: Record<string, unknown>[];
   nextSessionId: number;
+  sessionPrefix: string;
   // ── Subscriptions and the billing portal (issue #34)
   subscriptions: Map<string, Record<string, unknown>>;
   subscriptionRetrieveError: Error | null;
@@ -76,6 +69,7 @@ export function newStripeDouble(): StripeDoubleState {
     chargesCreated: 0,
     pricesCreated: [],
     nextSessionId: 1,
+    sessionPrefix: "cs_created_",
     subscriptions: new Map(),
     subscriptionRetrieveError: null,
     subscriptionListError: null,
@@ -208,18 +202,19 @@ export function stripeDouble(state: StripeDoubleState): Stripe {
       sessions: {
         create: async (params: Record<string, unknown>) => {
           raise(state.sessionCreateError);
-          const id = `cs_created_${state.nextSessionId++}`;
+          const id = `${state.sessionPrefix}${state.nextSessionId++}`;
           state.created.push(params);
-          const session = { id, url: `https://checkout.stripe.com/${id}`, created: Math.floor(Date.now() / 1000), ...params };
+          const session = { id, status: "open", url: `https://checkout.stripe.com/${id}`, created: Math.floor(Date.now() / 1000), ...params };
           state.sessions.set(id, session);
           return session;
         },
         retrieve: async (id: string) => {
           raise(state.sessionRetrieveError);
           const session = state.sessions.get(id);
-          if (session === undefined) throw new Error("no such session");
+          if (session === undefined) throw resourceMissing("checkout.session");
           return session;
         },
+        expire: async (id: string) => void state.sessions.set(id, { ...state.sessions.get(id), status: "expired" }),
         list: async () => {
           raise(state.listError);
           return { data: state.listed };

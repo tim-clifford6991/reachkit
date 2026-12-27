@@ -41,6 +41,11 @@ const schema = z.object({
   STRIPE_PRICE_ID: z.string().min(1),
   // The one Price sold; in the launch it carries `LAUNCH_COUPON_ID`.
   STRIPE_LIST_PRICE_ID: z.string().min(1),
+  // The owner's test customer pays through Stripe's test mode with these three. `.optional()` and blank allowed: a missing
+  // or wrong one is named on the owner's page and never stops a boot.
+  STRIPE_TEST_SECRET_KEY: z.string().trim().optional(),
+  STRIPE_TEST_LIST_PRICE_ID: z.string().trim().optional(),
+  STRIPE_TEST_WEBHOOK_SECRET: z.string().trim().optional(),
   RESEND_API_KEY: z.string().min(1),
   // **The mailbox every ReachKit mail comes from.** Bound rather than derived
   // from the app URL, because a preview's app URL is a `*.vercel.app` host
@@ -138,6 +143,8 @@ const SERVER_ONLY_KEYS = [
   "SUPABASE_SERVICE_ROLE_KEY",
   "STRIPE_SECRET_KEY",
   "STRIPE_WEBHOOK_SECRET",
+  "STRIPE_TEST_SECRET_KEY",
+  "STRIPE_TEST_WEBHOOK_SECRET",
   "RESEND_API_KEY",
   "DATAFORSEO_PASSWORD",
   "ANTHROPIC_API_KEY",

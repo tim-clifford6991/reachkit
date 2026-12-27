@@ -55,8 +55,8 @@ const BILLING_SURFACE = "/app/settings";
 export async function readBilling(userId: string): Promise<BillingFacts> {
   const summary = await read("billing", () => import("@/lib/account/billing"), ({ billingSummary }) => billingSummary(userId));
   if (!summary.ok || !summary.value.ok) return { readable: false, surfaceHref: BILLING_SURFACE };
-  const { planOf } = await import("@/lib/account/billing");
-  const plan = await planOf(summary.value.summary.subscriptionId);
+  const { planOfUser } = await import("@/lib/account/billing");
+  const plan = await planOfUser(userId);
   const founder = await import("@/lib/account/offer/places").then(({ founderPlaceOf }) => founderPlaceOf(userId, plan?.launch === true ? plan.startedAt : null)).catch(() => null);
   return {
     readable: true,

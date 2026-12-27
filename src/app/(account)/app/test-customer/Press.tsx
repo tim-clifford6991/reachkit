@@ -2,7 +2,7 @@
 "use client";
 
 import type React from "react";
-import { useEffect, useRef } from "react";
+import { useActionState, useEffect, useRef } from "react";
 import { useFormStatus } from "react-dom";
 import { useRouter } from "next/navigation";
 import { DIALOG_BOX } from "../settings/frame";
@@ -21,6 +21,21 @@ export function PressButton(p: { label: string; tone?: "btn-error" }): React.JSX
   );
 }
 
+/** A form whose press can fail at Stripe: it says so in one line and stays, so the press can be made again. */
+export function PressForm(p: { action: () => Promise<boolean>; failed: string; className: string; children: React.ReactNode }): React.JSX.Element {
+  const [done, act] = useActionState(p.action, true);
+  return (
+    <form action={act} className={p.className}>
+      {p.children}
+      {done ? null : (
+        <p role="alert" className="text-sm text-error">
+          {p.failed}
+        </p>
+      )}
+    </form>
+  );
+}
+
 /** Reads the page again while a scan runs, so its end shows with no reload. */
 export function KeepFresh(): null {
   const router = useRouter();
@@ -34,7 +49,7 @@ export function KeepFresh(): null {
 }
 
 /** Opens on Keep, so a stray Enter deletes nothing. */
-export function DeleteDialog(p: { words: { open: string; title: string; line: string; keep: string } }): React.JSX.Element {
+export function DeleteDialog(p: { words: { open: string; title: string; line: string; keep: string; failed: string } }): React.JSX.Element {
   const dialog = useRef<HTMLDialogElement>(null);
   const close = (): void => dialog.current?.close();
   return (
@@ -50,12 +65,12 @@ export function DeleteDialog(p: { words: { open: string; title: string; line: st
           <p id="walk-delete-line" className="text-sm">
             {p.words.line}
           </p>
-          <form action={deleteWalk} className="modal-action mt-0 flex-wrap">
+          <PressForm action={deleteWalk} failed={p.words.failed} className="modal-action mt-0 flex-wrap">
             <button type="button" className="btn btn-soft min-h-11" onClick={close}>
               {p.words.keep}
             </button>
             <PressButton label={p.words.open} tone="btn-error" />
-          </form>
+          </PressForm>
         </div>
         <button type="button" className="modal-backdrop" tabIndex={-1} aria-hidden="true" onClick={close} />
       </dialog>

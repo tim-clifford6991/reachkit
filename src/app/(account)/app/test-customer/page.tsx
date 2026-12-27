@@ -1,4 +1,4 @@
-// The owner's walk with one test customer, at `/app/test-customer`: start it, move it to its next timed step, delete it.
+// The owner's walk with one test customer, at `/app/test-customer`: start it, pay for it with a test card, move it to its next timed step, delete it.
 // Owner-only and in no navigation: any other account is answered `notFound()`, as on the cost page.
 import type React from "react";
 import type { Metadata } from "next";
@@ -6,13 +6,18 @@ import { notFound } from "next/navigation";
 import { env } from "@/lib/config/env";
 import { now } from "@/lib/config/now";
 import { isOwner } from "@/lib/account/owner";
+import { LAUNCH_COUPON_ID } from "@/lib/config/constants";
+import { LADDER_SLOTS, offerSlots } from "@/lib/account/offer/launch";
 import { MAIL_KINDS, type MailKind } from "@/lib/mail/kinds";
 import { copy } from "@/lib/presentation/copy";
-import { readWalk, type TimedStep, type Walk } from "@/lib/test-customer/walk";
+import type { TestPayment } from "@/lib/test-customer/checkout";
+import { readWalk, type TimedStep, type Waiting, type Walk } from "@/lib/test-customer/walk";
+import { CopyValue } from "../../_destination/CnameRecord";
+import { copyValueWords } from "../../_destination/words";
 import { appAccount } from "../_session/account";
 import { CARD_BODY } from "../costs/parts";
-import { goToNextStep, startWalk } from "./actions";
-import { DeleteDialog, KeepFresh, PressButton } from "./Press";
+import { goToNextStep, openTestCheckout, startWalk } from "./actions";
+import { DeleteDialog, KeepFresh, PressButton, PressForm } from "./Press";
 
 export const metadata: Metadata = { title: copy("meta.app.walk.title") };
 
@@ -43,7 +48,7 @@ const mailName = (kind: string): string => copy(kind in MAIL_KINDS ? `overview.w
 /** The line in place of a next step. */
 function waitingLine(walk: Walk): string {
   if (walk.waiting === "scan_failed" && walk.unstored.some((row) => row.step === "scan:free")) return copy("overview.walk.waiting.scan_unstored");
-  return copy(`overview.walk.waiting.${walk.waiting!}`, walk.weekBegins === null ? {} : { when: WHEN.format(walk.weekBegins) });
+  return copy(`overview.walk.waiting.${walk.waiting as Exclude<Waiting, "payment">}`, walk.weekBegins === null ? {} : { when: WHEN.format(walk.weekBegins) });
 }
 
 function Card(p: { title: string; children: React.ReactNode }): React.JSX.Element {
@@ -70,36 +75,78 @@ function Dated(p: { rows: readonly { name: string; at: Date }[] }): React.JSX.El
   );
 }
 
+/** An address for the private window: never a link, which would open it in the owner's own. */
+function Address(p: { name: string; value: string; shown?: boolean }): React.JSX.Element {
+  return (
+    <div className="flex min-w-0 flex-wrap items-center gap-x-3">
+      {p.shown === false ? p.name : <span className="min-w-0 break-all">{p.value}</span>}
+      <CopyValue text={p.value} field={p.name} name={`${copy("setup.destination.guide.copy")}: ${p.name}`} words={copyValueWords()} />
+    </div>
+  );
+}
+
+function Payment({ payment, asked }: { payment: TestPayment; asked: boolean }): React.JSX.Element {
+  return (
+    <Card title={copy("overview.walk.pay.title")}>
+      <p role="status">{copy(`overview.walk.pay.${payment.state}`, { price: LADDER_SLOTS.standingPrice, saving: offerSlots(now()).saving, coupon: LAUNCH_COUPON_ID })}</p>
+      {payment.state === "ready" && !asked ? <p>{copy("overview.walk.pay.unasked")}</p> : null}
+      {payment.state === "open" ? <Address name={copy("overview.walk.pay.link")} value={payment.url} shown={false} /> : null}
+      {payment.state === "ready" ? (
+        <PressForm action={openTestCheckout} failed={copy("overview.walk.pay.failed")} className="flex min-w-0 flex-col gap-3">
+          <PressButton label={copy("overview.walk.pay.go")} />
+        </PressForm>
+      ) : null}
+    </Card>
+  );
+}
+
 function Customer({ walk }: { walk: Walk }): React.JSX.Element {
   const report = `${env.NEXT_PUBLIC_APP_URL}/scan/${walk.domain}`;
   return (
     <>
-      {walk.runsUntil !== null || walk.waiting === "week" ? <KeepFresh /> : null}
-      <Card title={copy("overview.walk.next.title")}>
-        {walk.next === null ? (
-          <p role="status">{waitingLine(walk)}</p>
-        ) : (
-          <form action={goToNextStep} className="flex min-w-0 flex-col gap-3">
-            <input type="hidden" name="step" value={walk.next.step} />
-            <p className="font-semibold">{copy(`overview.walk.step.${walk.next.step}`)}</p>
-            <p>{instruction(walk, walk.next.step)}</p>
-            {DATED.has(walk.next.step) ? <p className="text-sm text-base-content/70">{copy("overview.walk.next.due", { when: WHEN.format(walk.next.dueAt) })}</p> : null}
-            <PressButton label={copy("overview.walk.next.go")} />
-          </form>
-        )}
-      </Card>
+      {walk.runsUntil !== null || walk.waiting === "week" || walk.payment?.state === "open" || walk.payment?.state === "paid" ? <KeepFresh /> : null}
+      {walk.payment !== null ? (
+        <Payment payment={walk.payment} asked={walk.mails.length > 0} />
+      ) : (
+        <Card title={copy("overview.walk.next.title")}>
+          {walk.next === null ? (
+            <p role="status">{waitingLine(walk)}</p>
+          ) : (
+            <form action={goToNextStep} className="flex min-w-0 flex-col gap-3">
+              <input type="hidden" name="step" value={walk.next.step} />
+              <p className="font-semibold">{copy(`overview.walk.step.${walk.next.step}`)}</p>
+              <p>{instruction(walk, walk.next.step)}</p>
+              {DATED.has(walk.next.step) ? <p className="text-sm text-base-content/70">{copy("overview.walk.next.due", { when: WHEN.format(walk.next.dueAt) })}</p> : null}
+              {walk.missing.length === 0 ? null : (
+                <div className="flex min-w-0 flex-col gap-1 text-sm text-base-content/70">
+                  <p>{copy("overview.walk.pay.missing")}</p>
+                  <ul className="list-disc pl-5">
+                    {walk.missing.map((name) => (
+                      <li key={name} className="break-words">
+                        {copy(`overview.walk.pay.missing.${name}`, { name })}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+              <PressButton label={copy("overview.walk.next.go")} />
+            </form>
+          )}
+        </Card>
+      )}
 
       <Card title={copy("overview.walk.title")}>
         <p>{copy("overview.walk.how")}</p>
+        <p className="font-semibold">{copy("overview.walk.real-money")}</p>
         <dl className="grid min-w-0 grid-cols-1 gap-x-6 gap-y-2 sm:grid-cols-[max-content_1fr]">
-          <dt className="text-base-content/70">{copy("overview.walk.report")}</dt>
-          <dd className="min-w-0 break-all">
-            <a href={report} target="_blank" rel="noreferrer" className="link">
-              {report}
-            </a>
+          <dt className="text-base-content/70 sm:self-center">{copy("overview.walk.report")}</dt>
+          <dd className="min-w-0">
+            <Address name={copy("overview.walk.report")} value={report} />
           </dd>
-          <dt className="text-base-content/70">{copy("overview.walk.address")}</dt>
-          <dd className="min-w-0 break-all">{walk.address}</dd>
+          <dt className="text-base-content/70 sm:self-center">{copy("overview.walk.address")}</dt>
+          <dd className="min-w-0">
+            <Address name={copy("overview.walk.address")} value={walk.address} />
+          </dd>
           <dt className="text-base-content/70">{copy("overview.walk.started")}</dt>
           <dd>{WHEN.format(walk.startedAt)}</dd>
           <dt className="text-base-content/70">{copy("overview.walk.signed-in")}</dt>
@@ -117,7 +164,7 @@ function Customer({ walk }: { walk: Walk }): React.JSX.Element {
       <Card title={copy("overview.walk.mails.title")}>{walk.mails.length === 0 ? <p>{copy("overview.walk.mails.none")}</p> : <Dated rows={walk.mails.map((mail) => ({ name: mailName(mail.kind), at: mail.at }))} />}</Card>
 
       {walk.runsUntil === null ? (
-        <DeleteDialog words={{ open: copy("overview.walk.delete"), title: copy("overview.walk.delete.title"), line: copy("overview.walk.delete.sub"), keep: copy("overview.walk.delete.keep") }} />
+        <DeleteDialog words={{ open: copy("overview.walk.delete"), title: copy("overview.walk.delete.title"), line: copy("overview.walk.delete.sub"), keep: copy("overview.walk.delete.keep"), failed: copy("overview.walk.delete.failed") }} />
       ) : (
         <p className="text-sm text-base-content/70">{copy("overview.walk.delete.held", { when: WHEN.format(walk.runsUntil) })}</p>
       )}

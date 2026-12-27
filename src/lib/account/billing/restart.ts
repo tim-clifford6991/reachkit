@@ -12,6 +12,7 @@
 // started because they left, and it stops because they came back.
 import { invalidateHosted } from "@/lib/publish/destinations/hosted/cache";
 import { stripe, type Stripe } from "../stripe/client";
+import { accountMode } from "../stripe/mode";
 import { isTransient } from "../stripe/transient";
 import { endsAt, paidThroughOf } from "./period";
 import { hasEnded, recordedStatus } from "./status";
@@ -71,7 +72,8 @@ export async function startAgain(userId: string, returnTo: string): Promise<Star
   if (!read.ok || read.account === null) return { kind: "failed" };
   if (!hasEnded(read.account, new Date())) return { kind: "not_ended" };
   const customerId = read.account.stripe_customer_id;
-  if (customerId === null) return { kind: "failed" };
+  // Only the owner's page starts a test payment, so the test customer starts none of its own.
+  if (customerId === null || accountMode(read.account) === "test") return { kind: "failed" };
   const paid = await paidRestartOn(userId, customerId);
   if (paid !== "none") return { kind: paid };
   const { createCheckoutSession } = await import("../checkout/session");
@@ -83,7 +85,7 @@ export async function startAgain(userId: string, returnTo: string): Promise<Star
  *  so the card never reads Ended after paying. It trusts nothing from the address it was reached by. */
 export async function applyPaidRestart(userId: string): Promise<void> {
   const read = await billingStore().account(userId);
-  if (!read.ok || read.account === null || read.account.stripe_customer_id === null || !hasEnded(read.account, new Date())) return;
+  if (!read.ok || read.account === null || read.account.stripe_customer_id === null || accountMode(read.account) === "test" || !hasEnded(read.account, new Date())) return;
   await paidRestartOn(userId, read.account.stripe_customer_id);
 }
 

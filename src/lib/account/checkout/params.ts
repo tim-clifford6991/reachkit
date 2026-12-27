@@ -15,8 +15,8 @@
 // until somebody says what it asks the buyer for.
 import { LAUNCH_COUPON_ID, PRICE_CURRENCY } from "@/lib/config/constants";
 import { offerSlots, phaseAt } from "@/lib/account/offer/launch";
-import { env } from "@/lib/config/env";
 import { copy } from "@/lib/presentation/copy";
+import { stripeValues, type StripeMode } from "../stripe/client";
 
 export interface CheckoutParams {
   readonly mode: "subscription";
@@ -47,11 +47,11 @@ function submitMessage(at: Date, restart: boolean): string {
 
 /** Built once per call rather than at module load: the Price binding is read
  *  when checkout runs, and the discount chosen by `at`, the moment checkout starts. */
-export function checkoutParams(at: Date, restart = false): CheckoutParams {
+export function checkoutParams(at: Date, restart = false, stripeMode: StripeMode = "main"): CheckoutParams {
   return Object.freeze({
     mode: "subscription",
     line_items: Object.freeze([
-      Object.freeze({ price: env.STRIPE_LIST_PRICE_ID, quantity: 1 as const }),
+      Object.freeze({ price: stripeValues(stripeMode).listPrice, quantity: 1 as const }),
     ] as const),
     ...(phaseAt(at).phase === "launch" && { discounts: Object.freeze([Object.freeze({ coupon: LAUNCH_COUPON_ID })] as const) }),
     billing_address_collection: "auto",

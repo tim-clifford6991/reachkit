@@ -27,6 +27,7 @@
 // Neither writes anything. `chase.ts` and `backstop.ts` own what happens to
 // what these return.
 import { PAYMENT_BACKSTOP_LOOKBACK_H, PAYMENT_BACKSTOP_MINUTES, PAYMENT_CHASE_MINUTES } from "@/lib/config/constants";
+import { isOwnerAlias } from "../owner";
 import { accountStore } from "../store";
 import { stripe, type Stripe } from "../stripe/client";
 
@@ -101,6 +102,8 @@ async function secondPurchaseSettled(session: Stripe.Checkout.Session): Promise<
   if (subscription.status !== "canceled") return false;
   const email = session.customer_details?.email ?? null;
   if (email === null) return false;
+  // Paid from one of our own test addresses: provisioning cancelled it, account or not.
+  if (isOwnerAlias(email)) return true;
   const holder = await accountStore().accountByEmail(email);
   // Unreadable is not settled: the backstop runs, and provisioning's own
   // constraints decide.

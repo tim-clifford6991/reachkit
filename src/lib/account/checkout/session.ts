@@ -108,12 +108,15 @@ export async function createCheckoutSession(a: {
     resolved.scanId === null ? { originKind: a.origin.kind } : { originKind: a.origin.kind, scanId: resolved.scanId };
   // A restart pays on the account's own customer, which locks its email, and comes back to Settings either way.
   const restart = a.origin.kind === "restart" ? a.origin : null;
+  const mode = a.origin.kind === "test" ? "test" : "main";
 
   try {
-    const session = await stripe().checkout.sessions.create({
-      ...toVendorParams(checkoutParams(now(), restart !== null)),
+    const session = await stripe(mode).checkout.sessions.create({
+      ...toVendorParams(checkoutParams(now(), restart !== null, mode)),
       ...(restart === null ? returnUrls(returnTo.url) : { success_url: restartedUrl(returnTo.url), cancel_url: returnTo.url.href }),
       ...(restart === null ? { metadata } : { metadata: { ...metadata, userId: restart.userId }, customer: restart.customerId }),
+      // Given here, Stripe lets nobody change it, so every mail reaches the owner.
+      ...(a.origin.kind === "test" && { customer_email: a.origin.email }),
     });
     if (session.url === null || session.url === undefined) {
       // A session with no URL is a session nobody can pay through. It is
