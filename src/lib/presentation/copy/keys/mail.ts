@@ -117,9 +117,14 @@ export const MAIL_COPY = Object.freeze({
   // The lifetime is SPEC §3's 24 h, the OTP expiry Supabase is set to.
   "mail.magicLink.body": "One click signs you in on this device. The link works once and expires in 24 hours.",
   "mail.magicLink.action": "Sign In",
+  // Under the button of every mail that carries a sign-in link.
+  "mail.signsIn": "This button can sign you in, so please don’t forward this mail.",
   "mail.magicLink.paid.subject": "You’re in: first page is next",
   "mail.magicLink.paid.heading": "You’re In",
   "mail.magicLink.paid.line": "Two quick checks and one line to paste. Then we do the rest.",
+  // The return from Stripe may have used the link already, so it promises setup and never one click.
+  "mail.magicLink.paid.body": "Set up on your phone or your computer. If you’re asked to sign in, enter the email below for a fresh link.",
+  "mail.magicLink.paid.action": "Open Setup",
 
   // The 15-minute chase: the payment succeeded, and here is a working link.
   "mail.account.chase.subject": "Payment received",
