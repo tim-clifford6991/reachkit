@@ -11,6 +11,8 @@ import { opsEvents, writeOpsEvents } from "@/lib/ops/events";
 import type { SubjectEvent } from "@/jobs/types";
 import { RUNNING_ROW_BOUND_S } from "@/lib/scan/stuck";
 import { DAY_MS, nextDueAfter, siteZone, weekHasBegun, weekStartFor } from "@/lib/scan/weekly/week";
+import { testValuesMissing, type TestValue } from "@/lib/account/stripe/client";
+import type { TestPayment } from "./checkout";
 import { MARK_LIKE, newTestDomain } from "./mark";
 import { movedTo } from "./stored";
 
@@ -21,7 +23,7 @@ const PLAN_DAYS = 30;
 /** What the next press does, in the order a customer meets them. */
 export type TimedStep = "lead_page" | "lead_mail" | "open_account" | "setup_reminder" | "publish" | "live_check" | "monday" | "monday_mail" | "end_access" | "winback";
 /** What the owner, or a job already running, does first. */
-export type Waiting = "scan" | "scan_failed" | "setup" | "first_scan" | "week" | "weekly_scan" | "finished";
+export type Waiting = "scan" | "scan_failed" | "scan_stopped" | "payment" | "setup" | "first_scan" | "week" | "weekly_scan" | "finished";
 
 export interface Walk {
   readonly domain: string;
@@ -34,6 +36,10 @@ export interface Walk {
   /** When the week begins, while Monday's scan waits for it. */
   readonly weekBegins: Date | null;
   readonly next: { readonly step: TimedStep; readonly dueAt: Date } | null;
+  /** Where its test payment stands, while that is what comes next. */
+  readonly payment: TestPayment | null;
+  /** The Stripe test values without which the account opens with no payment. */
+  readonly missing: readonly TestValue[];
   readonly mails: readonly { readonly kind: string; readonly at: Date }[];
   readonly unstored: readonly { readonly step: string; readonly at: Date }[];
 }
@@ -100,14 +106,16 @@ async function nextOf(s: State, now: Date): Promise<Standing> {
   const scans = await scansOf(s, now);
   const still = { runsUntil: scans.until, weekBegins: null };
   const waits = (waiting: Waiting) => ({ ...still, next: null, waiting });
+  /** One past its bound is dead and never finishes. */
+  const runs = (waiting: Waiting) => waits(scans.until === null ? "scan_stopped" : waiting);
   const step = (name: TimedStep, dueAt: Date = now, subject?: string) => ({ ...still, next: { step: name, dueAt }, waiting: null, ...(subject === undefined ? {} : { subject }) });
   const { scan, lead, user, site } = s;
   if (user === null || site === null) {
-    if (scan.status === "running") return waits("scan");
+    if (scan.status === "running") return runs("scan");
     if (scan.status === "failed") return waits("scan_failed");
     if (lead !== null && ["pending", "written"].includes(lead.first_page_state)) return step("lead_page");
     if (lead?.first_page_state === "sent" && [null, "waiting", "running"].includes(lead.sequence_state) && !heldForLastDay(now)) return step("lead_mail", at(lead.next_touch_at));
-    return step("open_account");
+    return testValuesMissing().length === 0 ? waits("payment") : step("open_account");
   }
   if (user.cancelled_at !== null) return user.winback_sent_at === null ? step("winback", addDays(at(user.paid_through), RETENTION_MAIL.winbackAfterAccessDays)) : waits("finished");
   if (site.setup_completed_at === null) {
@@ -115,7 +123,7 @@ async function nextOf(s: State, now: Date): Promise<Standing> {
     return offsetH === undefined ? waits("setup") : step("setup_reminder", new Date(Date.parse(site.created_at) + offsetH * 3_600_000));
   }
   // A first scan that ended short is measured once more after the release.
-  if (site.setup_released_at === null || scans.first) return waits("first_scan");
+  if (site.setup_released_at === null || scans.first) return runs("first_scan");
 
   const page = rowsOf(await db().from("publications").select("id, verify, verify_due_at").eq("site_id", site.id).not("published_at", "is", null).order("published_at").limit(1))[0];
   if (page === undefined) {
@@ -126,7 +134,7 @@ async function nextOf(s: State, now: Date): Promise<Standing> {
     }
   } else if (page.verify === null && page.verify_due_at !== null) return step("live_check", at(page.verify_due_at), page.id);
 
-  if (scans.weekly) return waits("weekly_scan");
+  if (scans.weekly) return runs("weekly_scan");
   if (scans.week === undefined) {
     const at = { at: now, zone: siteZone(site.timezone) };
     if (!weekHasBegun(at)) return { ...waits("week"), weekBegins: nextDueAfter(at) };
@@ -152,6 +160,8 @@ export async function readWalk(now: Date): Promise<Walk | null> {
     runsUntil,
     weekBegins,
     next,
+    payment: waiting === "payment" ? await (await import("./checkout")).testPayment(s.scan.domain, now) : null,
+    missing: next?.step === "open_account" ? testValuesMissing() : [],
     mails: mails.map((row) => ({ kind: row.code, at: at(row.at) })),
     unstored: [...new Map(unstored.map((row) => [row.code, { step: row.code, at: at(row.at) }])).values()],
   };
@@ -212,7 +222,13 @@ async function untilDue(table: Dated, id: string, due: Date, now: Date): Promise
   if (days > 0) await movedBack(table, id, days);
 }
 
-/** An account as a paid checkout opens it, with no payment and no place taken. */
+/** Opens the test customer's checkout in Stripe's test mode, where paying is what comes next. */
+export async function openPayment(now: Date): Promise<void> {
+  const s = await current();
+  if (s !== null && (await nextOf(s, now)).waiting === "payment") await (await import("./checkout")).startTestCheckout(s.scan, now);
+}
+
+/** An account as a paid checkout opens it, with no payment and no place taken: the way while the test values are not set. */
 async function openAccount(s: State, now: Date): Promise<void> {
   const [{ accountStore }, { convertLead }, { sendSignInLink }] = await Promise.all([import("@/lib/account/store"), import("@/lib/account/provisioning/lead-conversion"), import("@/lib/account/provisioning/sign-in-mail")]);
   const store = accountStore(), email = ownerAlias(s.scan.domain);
@@ -223,11 +239,10 @@ async function openAccount(s: State, now: Date): Promise<void> {
     userId = added.id;
   }
   rowsOf(await db().from("users").update({ plan_status: "active", paid_through: addDays(now, PLAN_DAYS).toISOString() }).eq("id", userId).select("id"));
-  const site = await store.insertSite({ userId, domain: s.scan.domain, provisionedFromScanId: s.scan.id });
+  const site = await store.insertSite({ userId, domain: s.scan.domain, provisionedFromScanId: s.scan.id, isTest: true });
   if (!site.ok) throw new Error("test customer: could not add the site");
-  rowsOf(await db().from("sites").update({ is_test: true }).eq("id", site.id).select("id"));
   await convertLead({ email, scanId: s.scan.id }, now);
-  await sendSignInLink({ userId, email, afterPayment: { place: null, subscriptionId: null } });
+  await sendSignInLink({ userId, email, afterPayment: { place: null, subscriptionId: null, mode: "main" } });
 }
 
 /** Runs the step the owner was shown, once its time has come for the test customer; `false` where it is no longer the next one. */
@@ -279,14 +294,18 @@ export async function nextStep(shown: string, now: Date, send: Send): Promise<bo
 /** Everything of the test customer's: the account by the one purge, then what a purge leaves of a visitor. Pressed again, it finishes.
  *  Refused while a scan runs, whose late writes would outlive it. */
 export async function deleteTestCustomer(now: Date): Promise<boolean> {
-  const s = await current();
-  if (s === null || (await scansOf(s, now)).until !== null) return false;
-  const { domain } = s.scan, address = ownerAlias(domain);
-  if (s.user !== null) {
+  const found = await current();
+  if (found === null || (await scansOf(found, now)).until !== null) return false;
+  const { domain } = found.scan, address = ownerAlias(domain);
+  // Once nothing refuses the delete and before any row goes, so a Stripe that does not answer leaves all of it to the next press.
+  await (await import("./checkout")).endTestPayments(domain);
+  // Read again: a payment that arrived meanwhile has opened an account, and with its checkout forgotten none starts from here.
+  const user = (await current())?.user ?? null;
+  if (user !== null) {
     const { lifecycleStore } = await import("@/lib/account/lifecycle/store");
-    const due = await lifecycleStore().stampTombstone(s.user.id, { deletedAt: now, purgeDueAt: now });
+    const due = await lifecycleStore().stampTombstone(user.id, { deletedAt: now, purgeDueAt: now });
     if (!due.ok) throw new Error("test customer: could not mark the account due");
-    await (await import("@/lib/account/lifecycle")).purgeAccount(s.user.id);
+    await (await import("@/lib/account/lifecycle")).purgeAccount(user.id);
   }
   const gone = (deleted: { error: { message: string } | null }): void => {
     if (deleted.error !== null) throw new Error(`test customer: could not delete a row: ${deleted.error.message}`);

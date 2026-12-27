@@ -35,6 +35,7 @@ const opportunity = slot<OpportunityStore>();
 const verdict = slot<VerdictStore>();
 const auth = slot<IdentityAuth>();
 const vendor = slot<Stripe>();
+const testVendor = slot<Stripe>();
 const siteLocale = slot<SiteLocaleStore>();
 const offerReader = slot<OfferReader>();
 const draftWriter = slot<DraftWriter>();
@@ -52,6 +53,8 @@ export const setOpportunityStore = opportunity.set;
 export const setVerdictStore = verdict.set;
 export const setIdentityAuth = auth.set;
 export const setStripe = vendor.set;
+/** Stripe's test mode, for the test customer alone. */
+export const setTestStripe = testVendor.set;
 export const setSiteLocaleStore = siteLocale.set;
 export const setOfferReader = offerReader.set;
 export const setDraftWriter = draftWriter.set;
@@ -98,7 +101,7 @@ vi.mock(import("../src/lib/account/identity/auth"), async (original) => {
 });
 vi.mock(import("../src/lib/account/stripe/client"), async (original) => {
   const real = await original();
-  return { ...real, stripe: () => vendor.now ?? real.stripe() };
+  return { ...real, stripe: (mode) => (mode === "test" ? testVendor.now : vendor.now) ?? real.stripe(mode) };
 });
 vi.mock(import("../src/lib/locale/site-store"), async (original) => {
   const real = await original();
