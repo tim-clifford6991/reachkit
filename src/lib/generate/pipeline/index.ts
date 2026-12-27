@@ -44,7 +44,7 @@ import { bodyWords } from "../length";
 import { applyLinks } from "../links/apply";
 import { neverASource } from "./original";
 import type { LinkTarget } from "../links/select";
-import { urlKey } from "../links/select";
+import { actionUrl, urlKey } from "../links/select";
 import { recordedRulesValue, recordedRunValue, recordedVerdictValue } from "../record";
 import { deployedStandard, meetsStandard } from "../standard";
 import { batteryCleared, type BatteryOutcome } from "../rules";
@@ -295,7 +295,7 @@ export async function generateDraft(c: CostContext, a: GenerateInputs): Promise<
       const closed = closing !== "" && words.trimEnd().endsWith(closing);
       const body = closed ? words.trimEnd().slice(0, -closing.length) : words;
       const tabled = compared === null ? body : withTable(body, glance, [compared.markdown, compared.currencies, compared.checked].filter((line) => line !== null).join("\n\n"), pack.answerCounts);
-      return withList(withClosing(applyLinks(tabled, { ...linking, appendUnder: own, appendLead: copyIn(pack.locale?.language ?? "en", "body.related.lead") }), closed ? closing : "", a.links[0]?.url ?? `https://${a.site.domain}/`));
+      return withList(withClosing(applyLinks(tabled, { ...linking, appendUnder: own, appendLead: copyIn(pack.locale?.language ?? "en", "body.related.lead") }), closed ? closing : "", actionUrl(laid.closing, a.links, a.site.domain)));
     };
     return { laid, writer, markdown: lay(writer), lay, notes: notes.dropped, summed: withTableSums(pack, compared) };
   };

@@ -82,14 +82,16 @@ export function applyLinks(
   });
   linkMentions(lines, [...chosen.values(), ...live.values()], linked);
 
-  // The site's own pages the body reached, and how many more it is owed.
-  const reached = a.targets.filter((target) => {
+  // The site's own pages the body reached, and how many more it is owed. The contact page is where a line leads, never a
+  // page to read next.
+  const related = a.targets.filter((target) => target.source !== "site" || target.purpose !== "contact");
+  const reached = related.filter((target) => {
     const key = urlKey(target.url);
     return target.source === "site" && key !== null && linked.has(key);
   }).length;
   let owed = Math.max(0, CROSS_LINKS.SITE_MIN - reached);
   let listed = 0;
-  const missing = a.targets.filter((target) => {
+  const missing = related.filter((target) => {
     const key = urlKey(target.url);
     if (key === null || linked.has(key) || listed === CROSS_LINKS.LISTED_MAX) return false;
     if (target.source === "site") {
