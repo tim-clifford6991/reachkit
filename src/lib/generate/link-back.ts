@@ -1,9 +1,10 @@
 // SPEC §7 *A live page changes four ways only*: a live page gains one link to another (`./link-plan`). Code copies the
 // live version and links the words that already name the other page, at 0¢; where there are none, one small call writes a
-// sentence and names the words in it to link; code puts the link on them, and the sentence at the end of the section it
-// names. The version enters review undated, as a fact's correction does. A reply that is not that writes no version.
+// sentence in two parts, its lead and the words to link; code puts the link on those words, and the sentence at the end
+// of the section it names. The version enters review undated, as a fact's correction does. A reply that is not that
+// writes no version.
 import { z } from "zod";
-import { CAPS, LINK_BACKS_A_RUN, LINK_BACK_CALL_C } from "@/lib/config/constants";
+import { CAPS, LINK_BACKS_A_RUN, LINK_BACK_CALL_C, LINK_RETRY_D } from "@/lib/config/constants";
 import { withCostContext, type CostContext } from "@/lib/costs";
 import { setsHeld } from "@/lib/fact-changes/store";
 import { llm } from "@/lib/llm";
@@ -19,6 +20,7 @@ import { opportunityStore } from "@/lib/opportunities/store";
 import { isOwnRefresh, linkBackOf, type Opportunity } from "@/lib/opportunities/types";
 import { holdsOf } from "@/lib/publish/take-down/standing";
 import type { Actor } from "@/lib/publish/types";
+import { DAY_MS } from "@/lib/scan/weekly/week";
 import { DRAFT_POLICY_VERSION } from "./cost";
 import { waitingVersion } from "./edit-live";
 import { linkPlan, mentionOf } from "./link-plan";
@@ -60,16 +62,29 @@ export function sectionsOf(markdown: string): Section[] {
 
 interface LinkReply {
   heading: string;
-  sentence: string;
-  /** The sentence's own words the link goes on. */
+  /** The sentence up to the words the link goes on, which end it. */
+  lead: string;
   words: string;
 }
 
+/** `words` with a name `body` mostly capitals inside its sentences given its capitals back. Headings, tables and link
+ *  labels are left out: they may capital every word. */
+function namesKept(words: string, body: string): string {
+  const prose = renderOf(body.replace(/^[ \t]*[#|].*$/gm, "").replace(/\[[^\]\n]*\]\([^)\s]+\)/g, "."));
+  const said = [...prose.matchAll(/(?<=(?:[\p{Ll}\p{N},]|(?<!\p{L})\p{L}) )[\p{L}\p{N}]+/gu)].map((match) => match[0]);
+  return words.replace(/(?<![\p{L}\p{N}'’])\p{Ll}+(?![\p{L}\p{N}])/gu, (word) => {
+    const forms = said.filter((form) => form.toLowerCase() === word), named = forms.filter((form) => form !== word);
+    return named.length * 2 > forms.length ? named[0]! : word;
+  });
+}
+
 /** The reply's one sentence, with the link to `url` put on its words, under a live heading; or `why` it is not that. The
- *  model writes no link: a call told to write one leaves it out more often than not. Pure. */
-export function linkedReply(reply: LinkReply, a: { markdown: string; url: string; used: ReadonlySet<string>; language: Language }): { heading: string; sentence: string } | { why: string } {
+ *  model writes no link: a call told to write one leaves it out more often than not. `about` is the linked page's body. Pure. */
+export function linkedReply(reply: LinkReply, a: { markdown: string; url: string; about: string; used: ReadonlySet<string>; language: Language }): { heading: string; sentence: string } | { why: string } {
   const heading = reply.heading.trim(), said = (text: string) => renderOf(text).replace(/\s+/g, " ").trim();
-  const plain = said(reply.sentence), words = said(reply.words).replace(/[.!?,;:]+$/, ""), at = plain.toLowerCase().indexOf(words.toLowerCase()), problem = linkTextProblem(words);
+  const words = said(reply.words).replace(/[.!?,;:]+$/, ""), opened = splitSentences(said(reply.lead)).at(-1)!, problem = linkTextProblem(words);
+  // A lead that already ends on the words is not made to say them twice.
+  const lead = (opened.toLowerCase().endsWith(words.toLowerCase()) ? opened.slice(0, opened.length - words.length) : opened).trimEnd(), plain = `${lead} ${words}.`;
   const parts = words.split(" "), { stopWords } = languagePack(a.language);
   // Words another page links it by lose their first ones ("how to decide" is "decide"), never down to a single word.
   let from = 0;
@@ -77,13 +92,11 @@ export function linkedReply(reply: LinkReply, a: { markdown: string; url: string
   const label = parts.slice(from).join(" ");
   if (!sectionsOf(a.markdown).some((section) => section.heading === heading)) return { why: "heading" };
   if (problem !== null) return { why: `words_${problem}` };
-  if (at < 0) return { why: "words_not_in_sentence" };
   if (from > 0 && parts.length - from < 2) return { why: "words_used" };
   if (/[<>[\]]/.test(plain) || hasLink(plain)) return { why: "markup" };
-  if (MARKED_RE.test(plain) || splitSentences(plain).length !== 1 || !/[.!?]$/.test(plain)) return { why: "sentence" };
+  if (lead === "" || MARKED_RE.test(plain) || splitSentences(plain).length !== 1) return { why: "sentence" };
   if (/\p{N}/u.test(plain)) return { why: "figure" };
-  const end = at + words.length, start = end - label.length;
-  return { heading, sentence: `${plain.slice(0, start)}[${plain.slice(start, end)}](${a.url})${plain.slice(end)}` };
+  return { heading, sentence: `${plain.slice(0, -label.length - 1)}[${namesKept(label, a.about)}](${a.url}).` };
 }
 
 /** The live body with the sentence at the end of its section, every other byte as it was. Pure. */
@@ -98,10 +111,10 @@ export async function askSentence(cost: CostContext, a: { markdown: string; link
   const reply = await llm(cost, {
     site: "generate.link_back",
     tier: "haiku",
-    schema: z.strictObject({ heading: z.string(), sentence: z.string(), words: z.string() }),
+    schema: z.strictObject({ heading: z.string(), lead: z.string(), words: z.string() }),
     locale: a.locale,
     input: {
-      task: "`page` is a live page's sections, each by its heading and how it opens. Write one sentence to stand at the end of the one section that speaks most to `other`, sending its reader to that other page of the same site. `heading` is that section's heading exactly as given. `sentence` is one new sentence of at most 25 words, in the page's language, that repeats nothing the section says, with one full stop, its last character. It reads as the page's own writer would say it: `rules` hold, `voice` is how the business sounds, and it tells the reader what to do, as \"you\" in the page's own form of address. Open on the moment its reader would want the other page, then send them there. Take the shape of these, never their words: \"If you have no time to write the pages yourself, see how to automate your website publishing.\" \"If the tap still drips after that, see when to call a plumber.\" `words` is the part of `sentence` that names what the other page answers, copied from it letter for letter (\"how to automate your website publishing\", \"when to call a plumber\"): the link is put on it, so write no address and no link yourself. `words` says what the other page's title says and adds nothing to it, with every name spelled as there, and the sentence ends on it. State no figure, no digit and nothing about what any business or product offers.",
+      task: "`page` is a live page's sections, each by its heading and how it opens. Write one sentence to stand at the end of the one section that speaks most to `other`, sending its reader to that other page of the same site. `heading` is that section's heading exactly as given. The sentence is `lead`, then `words`, then a full stop that is added for you: in the page's language, and grammar a person would write when the two are read as one. It repeats nothing the section says. It reads as the page's own writer would say it: `rules` hold, `voice` is how the business sounds, and it speaks to the reader as \"you\" in the page's own form of address. `lead` is at most 15 words: the one moment its reader would want the other page, then the verb that sends them there, its last word, as in \"If the tap still drips after that, see\". It gives no other instruction and says nothing of what the other page holds or does for them. `words` is what the other page's title says, put as the end of that sentence, with nothing added from anywhere else: \"When to Call a Plumber: The Signs\" is \"when to call a plumber\", \"Is a Heat Pump Worth It?\" is \"whether a heat pump is worth it\", \"Choosing a Bakery for Your Wedding\" is \"how to choose a bakery for your wedding\", \"Gas vs Electric: How to Decide What Your Home Needs\" is \"how to decide between gas and electric\", \"Top Study Tips for Nurses\" is \"the top study tips for nurses\". The link is put on `words`, so write no address and no link yourself. State no figure, no digit and nothing about what any business or product offers.",
       rules: [...PLAIN_PROSE, LINK_TEXT_RULE, ...(a.voice === undefined ? [] : [personRule(a.voice)]), ...languageRules(a.locale.language)],
       avoid: languagePack(a.locale.language).machine.avoid,
       voice: a.voiceText,
@@ -115,7 +128,8 @@ export async function askSentence(cost: CostContext, a: { markdown: string; link
 
 /** The day's links planned over the site's live pages, then every open one written and entered for review, or ended with
  *  why in the log. Returns the versions that entered review. A row whose page has another version waiting is left for a
- *  later run, as is one whose reply was not usable; a pair ended without a link rests for §6's floor. */
+ *  later run, as is one under `LINK_RETRY_D` old whose reply was not usable; a pair ended without a link rests for §6's
+ *  floor. */
 export async function addLinkBacks(a: { siteId: string; now: Date }): Promise<string[]> {
   const store = generateStore(), opportunities = opportunityStore();
   const [pages, locale] = await Promise.all([opportunities.refreshPages(a.siteId), writingLocale(a.siteId)]);
@@ -194,8 +208,9 @@ async function addLink(a: { siteId: string; now: Date; row: Opportunity; pages: 
   return withCostContext({ scanId: a.scanId, cap: "DRAFT", policyVersion: DRAFT_POLICY_VERSION, rollUp: "none", holdBackCents: CAPS.DRAFT_C - LINK_BACK_CALL_C }, async (cost) => {
     const reply = await askSentence(cost, { markdown: body, link, locale: a.locale, voice: readPack(meta)?.voice, voiceText: a.voiceText });
     if (reply === null) return (log(a.siteId, a.row, "no_answer"), null);
-    const linked = linkedReply(reply, { markdown: body, url: link.url, used, language: a.locale.language });
-    // The row stays open, so the next day asks again: another answer to the same question is usually sound.
-    return "why" in linked ? (log(a.siteId, a.row, linked.why), null) : enter(withSentence(body, linked), linked.sentence, cost);
+    const linked = linkedReply(reply, { markdown: body, url: link.url, about: newer.draft.body_md ?? "", used, language: a.locale.language });
+    // Another answer to the same question is usually sound, so a young row stays open for the next day's run to ask again.
+    if ("why" in linked) return a.now.getTime() - a.row.createdAt.getTime() < LINK_RETRY_D * DAY_MS ? (log(a.siteId, a.row, linked.why), null) : ended(linked.why);
+    return enter(withSentence(body, linked), linked.sentence, cost);
   });
 }

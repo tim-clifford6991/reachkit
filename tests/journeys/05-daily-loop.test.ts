@@ -1000,7 +1000,7 @@ describe("the daily loop: pick → generate → tell → publish → +24h check 
     if (full) { db.seed("drafts", [{ id: "stopped", site_id: SITE_ID, state: "skipped", scheduled_for: null, meta: { gaveUpDate: date } }]); db.seed("fetches", [{ id: "earlier", scan_id: SCAN_ID, site_id: SITE_ID, draft_id: "stopped", activity: "draft", source: "earlier", cost_cents: CAPS.DRAFT_C - WRITE_AND_FIX_CENTS - 0.01, created_at: EVENING.toISOString() }]); }
     expect(await engine.generateDraft({ siteId: SITE_ID, publishDate: date, now: EVENING })).toEqual(full ? { degraded: `generate:no_room;tried:${first}=customer_stop` } : { done: true, instead: expect.stringContaining(`next:tried:${first}=customer_stop`) }); expect(db.rows("drafts").filter((d) => d.id !== "stopped").map((d) => [d.opportunity_id, d.scheduled_for])).toEqual(full ? [] : [[spare, date]]);
   }, JOURNEY_TIMEOUT_MS);
-  it("a link to another page is one sentence on a live page, asked for once; a bad reply writes no version and is asked for again", async () => {
+  it("a link to another page is one sentence on a live page, asked for once; a bad reply writes no version and is asked for again for three days", async () => {
     const { addLinkBacks } = await import("../../src/lib/generate/link-back"), liveId = await generateTonightsPage(), live = generateStore.rows.get(liveId)!, at = `https://${SITE_DOMAIN}/live`, url = `https://${SITE_DOMAIN}/newer`;
     const meta = live.meta as { pack: object }, profile = { job: null, products: [], audience: [], promises: ["Your crew is set up in 37 days."], vocabulary: [] }; // A live title that states the business's own figure never refuses a link.
     Object.assign(live, { title: `${live.title} in 37 Days`, meta: { ...meta, pack: { ...meta.pack, profile } } }); Object.assign(db.rows("drafts").find((d) => d.id === liveId)!, { state: "published" });
@@ -1008,10 +1008,11 @@ describe("the daily loop: pick → generate → tell → publish → +24h check 
     generateStore.liveVersionAt = async () => ({ draft: live, publishedAt: EVENING });
     const id = await seedOneOpportunity("seat plans", { type: "refresh_page", shortfall: { kind: "due", cause: "link", link: { url, title: "Seat plans for crews" } } }), row = opportunities.rows.find((each) => each.id === id)!;
     for (const each of [row, db.rows("opportunities").find((o) => o.id === id)!]) Object.assign(each, { site_id: SITE_ID, type: "refresh_page", status: "open", target_ref: at });
-    const heading = /^## (.+)$/m.exec(live.body_md!)![1]!, before = modelCalls.length, run = async (...sentences: string[]) => (linkReplies.push(...sentences.map((sentence) => ({ heading, sentence, words: "seat plans for crews" }))), [(await addLinkBacks({ siteId: SITE_ID, now: EVENING })).length, modelCalls.length - before]);
-    expect([await run("Crews can compare seat plans first."), row.status, db.rows("drafts").length]).toEqual([[0, 1], "open", 1]);
-    const sentence = `Crews can compare [seat plans for crews](${url}) first.`;
-    expect([await run("Crews can compare seat plans for crews first."), await run()]).toEqual([[1, 2], [0, 2]]);
+    const heading = /^## (.+)$/m.exec(live.body_md!)![1]!, before = modelCalls.length, run = async (...leads: string[]) => (linkReplies.push(...leads.map((lead) => ({ heading, lead, words: "seat plans for crews" }))), [(await addLinkBacks({ siteId: SITE_ID, now: EVENING })).length, modelCalls.length - before]);
+    const bad = "In 37 days, see", aged = (days: number) => Object.assign(row, { created_at: new Date(EVENING.getTime() - days * 86_400_000).toISOString() });
+    expect([(aged(2), await run(bad)), row.status, (aged(3), await run(bad)), row.status, db.rows("drafts").length, await run()]).toEqual([[0, 1], "open", [0, 2], "done", 1, [0, 2]]);
+    const sentence = `To seat a crew, see [seat plans for crews](${url}).`;
+    expect([(row.status = "open", await run("To seat a crew, see")), await run()]).toEqual([[1, 3], [0, 3]]);
     const version = db.rows("drafts").find((d) => d.id !== liveId)!, [left, right] = String(version.body_md).split(sentence);
     expect([version.state, version.scheduled_for, left!.trimEnd() + right!]).toEqual(["in_review", null, live.body_md]);
   }, JOURNEY_TIMEOUT_MS);
