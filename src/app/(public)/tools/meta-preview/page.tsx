@@ -1,36 +1,29 @@
-// The free meta tag preview, at the address v1 and v2 published. How the page reads in a Google
+// The free Google search preview, at the address v1 and v2 published. How the page reads in a Google
 // result, how its link looks when shared, and every tag behind the two. Nothing is stored or paid
 // for. Before an address is typed it draws the example page, in the same shape.
 import type React from "react";
 import type { Metadata } from "next";
-import { headers } from "next/headers";
 import { CircleCheck, Image as ImageIcon, Search, Share2, TriangleAlert } from "lucide-react";
 import { RESULT_DESCRIPTION_MAX, RESULT_TITLE_MAX } from "@/lib/config/constants";
-import { copy, type CopyKey } from "@/lib/presentation/copy";
+import { copy } from "@/lib/presentation/copy";
 import { PUBLIC_ROUTE_SEO } from "../../_seo/routes";
 import { staticMetadata } from "../../_seo/metadata";
-import { BAND, BODY, CARD, checkedDomain, LibraryPage, Compare, Trail } from "../../_library/parts";
-import { ScoreTeaser } from "../../_offer/asks";
+import { BAND, BODY, CARD, Compare } from "../../_library/parts";
 import { PREVIEW_TAGS, tagName, tagValue, tagWords } from "../_check/checks";
 import { EXAMPLE_META } from "../_check/example";
 import { Callout, GoogleResult, pagePlace, ResultHead, RESULT_ID, Status } from "../_check/parts";
-import { readPage, type PageTags } from "../_check/read";
-import { ReadProblem, ToolForm } from "../_check/ToolForm";
+import { tagsOf, type PageTags } from "../_check/tags";
+import { ToolPage, type ToolQuery } from "../_check/ToolPage";
 
 export const metadata: Metadata = staticMetadata(PUBLIC_ROUTE_SEO.metaPreview);
 
 // Rendered per request, so its scripts carry the nonce the middleware's policy names.
 export const dynamic = "force-dynamic";
 
-const INDEX_NAME: CopyKey = "tools.eyebrow";
-const PAGE_TEST_ID = "meta-preview";
-const INDEX = "/tools";
-const TRAIL: CopyKey = "compare.item.trail";
+const SLUG = "meta-preview";
 const NO_REFERRER = "no-referrer";
 /** The image repeats the card's own title, so it is decorative. */
 const DECORATIVE = "";
-
-type Props = { searchParams: Promise<{ url?: string | string[] }> };
 
 /** An `og:image` drawn only where it is an absolute https address. */
 function shareImage(t: PageTags): string | null {
@@ -69,8 +62,8 @@ function Note(p: { n: number; label: string; line: string; fine: boolean }): Rea
   );
 }
 
-function Preview(p: { tags: PageTags }): React.JSX.Element {
-  const t = p.tags;
+function Preview(p: { found: PageTags; example: boolean }): React.JSX.Element {
+  const t = p.found;
   const host = new URL(t.url).hostname;
   const title = t.share["og:title"] || t.title;
   const description = t.share["og:description"] || t.description;
@@ -81,7 +74,7 @@ function Preview(p: { tags: PageTags }): React.JSX.Element {
   const textLength = length(t.description, RESULT_DESCRIPTION_MAX);
   return (
     <section aria-labelledby={RESULT_ID} className={`flex min-w-0 flex-col gap-4 ${BAND}`} data-testid="meta-preview-result">
-      <ResultHead heading={copy("tools.preview.of", { page: pagePlace(t.url) })} place={pagePlace(t.url)} example={p.tags === EXAMPLE_META} />
+      <ResultHead heading={copy("tools.preview.of", { page: pagePlace(t.url) })} place={pagePlace(t.url)} example={p.example} />
 
       <div className={CARD} data-testid="meta-preview-score">
         <div className={`${BODY} sm:flex-row sm:items-center`} data-example>
@@ -189,28 +182,10 @@ function Preview(p: { tags: PageTags }): React.JSX.Element {
   );
 }
 
-async function Result(p: { raw: string }): Promise<React.JSX.Element> {
-  const read = await readPage(p.raw, await headers());
-  if (!read.ok) return <ReadProblem read={read} />;
-  return <Preview tags={read.tags} />;
-}
-
-export default async function MetaPreviewPage({ searchParams }: Props): Promise<React.JSX.Element> {
-  const raw = (await searchParams).url;
-  const value = typeof raw === "string" ? raw : "";
+export default function MetaPreviewPage(p: { searchParams: ToolQuery }): React.JSX.Element {
   return (
-    <LibraryPage
-      testId={PAGE_TEST_ID}
-      trail={<Trail label={copy(TRAIL)} href={INDEX} index={copy(INDEX_NAME)} here={copy("tools.meta.name")} />}
-      title={copy("tools.meta.name")}
-      lead={<p className="text-lg">{copy("tools.meta.intro")}</p>}
-      aside={<ToolForm value={value} />}
-    >
-      {value === "" ? <Preview tags={EXAMPLE_META} /> : <Result raw={value} />}
-      <div className="flex min-w-0 flex-col gap-10 pt-6">
-        <Compare variant="meta" />
-        <ScoreTeaser domain={checkedDomain(value)} />
-      </div>
-    </LibraryPage>
+    <ToolPage slug={SLUG} query={p.searchParams} example={EXAMPLE_META} check={tagsOf} Result={Preview}>
+      <Compare variant="meta" />
+    </ToolPage>
   );
 }

@@ -37,21 +37,6 @@ export function Start(p: Offer & { className?: string }): React.JSX.Element {
 
 export const ShortGuarantee = (): React.JSX.Element => <p className="text-sm">{copy("ask.guarantee.short", offerSlots(now()))}</p>;
 
-/** The scan beside a Start, its checked address kept, and stacked where the button carries that address. */
-function Scan(p: { domain?: string }): React.JSX.Element {
-  const domain = p.domain;
-  return (
-    <div className="flex min-w-0 flex-col gap-2">
-      {domain === undefined ? (
-        <ScanForm words={scanFormWords()} />
-      ) : (
-        <ScanForm key={domain} stacked words={scanFormWords(copy("library.close.scan.domain", { domain }))} initial={{ value: domain }} />
-      )}
-      <p className={SMALL}>{copy("landing.hero.assurance")}</p>
-    </div>
-  );
-}
-
 /** The legal pages' close; they hold no field, so its scan goes to the landing's. */
 export function PurpleBand(): React.JSX.Element {
   return (
@@ -72,9 +57,8 @@ export function PurpleBand(): React.JSX.Element {
   );
 }
 
-/** The visitor's own score as the question, its ring whole so it never reads as a score. `domain` is the
- *  site a tool was just asked about, kept in the field. */
-export function ScoreTeaser(p: Offer & { domain?: string }): React.JSX.Element {
+/** The visitor's own score as the question, its ring whole so it never reads as a score. */
+export function ScoreTeaser(p: Offer): React.JSX.Element {
   return (
     <section id={START_ID} className="card bg-base-200">
       <div className="card-body grid grid-cols-1 items-center gap-8 lg:grid-cols-2 lg:p-10">
@@ -94,7 +78,10 @@ export function ScoreTeaser(p: Offer & { domain?: string }): React.JSX.Element {
           </ul>
         </div>
         <div className="flex min-w-0 flex-col gap-4">
-          <Scan domain={p.domain} />
+          <div className="flex min-w-0 flex-col gap-2">
+            <ScanForm words={scanFormWords()} />
+            <p className={SMALL}>{copy("landing.hero.assurance")}</p>
+          </div>
           <Link href={p.offer ?? OFFER_HREF} prefetch={false} className="link link-primary inline-flex min-h-11 items-center self-start font-semibold">
             {copy("ask.score.start")}
           </Link>
