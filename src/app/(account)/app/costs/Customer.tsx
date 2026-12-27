@@ -6,7 +6,7 @@ import { CARD_FEES, PRICE_TAX, USD_PER_EUR } from "@/lib/config/constants";
 import type { ArticleEnd, Average, Customer, ScanEnd, ScanKind, Split } from "@/lib/costs/customer";
 import { MONTH_DAYS, type CustomerLine } from "@/lib/costs/site-day";
 import { copy, type CopyKey } from "@/lib/presentation/copy";
-import { cents, DATED, dayIn, eur, euros, Head, NUM, Scroll, SHORT_DAY, STACKED, STACKED_OFF, TABLE, WHOLE } from "./parts";
+import { cents, DATED, dayIn, eur, euros, Head, NUM, Scroll, SHORT_DAY, STACKED, STACKED_OFF, TABLE, TWO_PLACES, WHOLE } from "./parts";
 
 export const CUSTOMER_ANCHOR = "customer";
 /** A figure with nothing to read it from. */
@@ -15,6 +15,8 @@ const MUTED = "text-sm text-base-content/70";
 const FINE = "text-xs text-base-content/70";
 /** On a phone a customer's two figures share a line under its name. */
 const SIDE = `${NUM} max-sm:inline-block! max-sm:pr-4!`;
+/** Below `sm` the heads are gone, so each figure carries its own. */
+const PHONE = "pr-1.5 text-base-content/70 sm:hidden";
 /** The least difference a figure at two decimals can show. */
 const GAP_CENTS = 0.01;
 
@@ -23,6 +25,7 @@ const ENDED = {
   waiting: { key: "overview.costs.end.waiting", badge: "badge badge-soft" },
   writing: { key: "overview.costs.end.writing", badge: "badge badge-soft" },
   stopped: { key: "overview.costs.end.stopped", badge: "badge badge-soft badge-warning" },
+  attention: { key: "overview.costs.end.attention", badge: "badge badge-soft badge-warning" },
   down: { key: "overview.costs.end.down", badge: "badge badge-soft" },
   test: { key: "overview.costs.end.test", badge: "badge badge-ghost" },
   done: { key: "overview.costs.end.done", badge: "badge badge-soft badge-success" },
@@ -38,7 +41,7 @@ const KIND = {
   free_scan: "overview.costs.activity.free_scan",
 } as const satisfies Record<ScanKind, CopyKey>;
 
-const share = (margin: number): string => WHOLE.format(margin * 100);
+const share = (line: CustomerLine): string => WHOLE.format((line.leftEurCents / line.netEurCents) * 100);
 
 export function Customers(p: { lines: readonly CustomerLine[]; shown: string | undefined }): React.JSX.Element {
   const title = copy("overview.costs.customers.title");
@@ -67,8 +70,14 @@ export function Customers(p: { lines: readonly CustomerLine[]; shown: string | u
                       {line.days < MONTH_DAYS ? <span className={FINE}>{copy("overview.costs.customers.days", { days: WHOLE.format(line.days) })}</span> : null}
                     </span>
                   </td>
-                  <td className={SIDE}>{eur(line.costEurCents / 100)}</td>
-                  <td className={SIDE}>{copy("overview.costs.customers.margin", { margin: share(line.margin), price: euros(line.priceEurCents / 100) })}</td>
+                  <td className={SIDE}>
+                    <span className={PHONE}>{copy("overview.costs.col.cost")}</span>
+                    {eur(line.costEurCents / 100)}
+                  </td>
+                  <td className={SIDE}>
+                    <span className={PHONE}>{copy("overview.costs.col.margin")}</span>
+                    {copy("overview.costs.customers.margin", { margin: share(line), price: euros(line.priceEurCents / 100) })}
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -77,6 +86,7 @@ export function Customers(p: { lines: readonly CustomerLine[]; shown: string | u
       )}
       <p className={FINE}>
         <span className="block">{copy("overview.costs.customers.note", { vat: euros(PRICE_TAX.rate * 100) })}</span>
+        <span className="block">{copy("overview.costs.customers.note.price")}</span>
         {copy("overview.costs.customers.note.rates", {
           card: euros((CARD_FEES.card + CARD_FEES.billing) * 100),
           fixed: euros(CARD_FEES.fixedEurCents / 100),
@@ -88,19 +98,23 @@ export function Customers(p: { lines: readonly CustomerLine[]; shown: string | u
   );
 }
 
-function Tile(p: { name: string; figure: string; sub: string }): React.JSX.Element {
+function Tile(p: { name: string; figure: string; subs: readonly string[] }): React.JSX.Element {
   return (
     <div className="flex min-w-0 flex-col gap-1">
       <p className="eyebrow">{p.name}</p>
       <p className="figure text-2xl leading-none">{p.figure}</p>
-      <p className={MUTED}>{p.sub}</p>
+      {p.subs.map((sub) => (
+        <p key={sub} className={MUTED}>
+          {sub}
+        </p>
+      ))}
     </div>
   );
 }
 
 const meanOf = (mean: Average): string => (mean.cents === null ? NONE : cents(mean.cents));
 
-const counted = (key: "overview.costs.customer.article.of" | "overview.costs.customer.weekly.of", count: number): string =>
+const counted = (key: "overview.costs.customer.article.of" | "overview.costs.customer.weekly.of" | "overview.costs.customer.unassigned", count: number): string =>
   count === 1 ? copy(`${key}.one`) : copy(`${key}.other`, { count: WHOLE.format(count) });
 
 function Money(p: { split: Split }): React.JSX.Element {
@@ -129,15 +143,16 @@ interface Row {
   split: Split;
 }
 
-/** One long list, closed until it is opened. */
-function Lines(p: { title: string; col: CopyKey; rows: readonly Row[]; testId: string }): React.JSX.Element {
+/** One long list, closed until it is opened; an empty one is left out. */
+function Lines(p: { title: string; col: CopyKey; rows: readonly Row[]; testId: string }): React.JSX.Element | null {
+  if (p.rows.length === 0) return null;
   return (
     <details className="collapse collapse-arrow card-border min-w-0 bg-base-100" data-testid={p.testId}>
       <summary className="collapse-title font-semibold">{p.title}</summary>
       <div className="collapse-content min-w-0">
         <Scroll label={p.title} long>
           <table className={`${TABLE} ${STACKED}`}>
-            <Head cols={[p.col, "overview.costs.col.ended" as const, ...MONEY].map((key) => copy(key))} />
+            <Head cols={[p.col, "overview.costs.col.status" as const, ...MONEY].map((key) => copy(key))} />
             <tbody>
               {p.rows.map((row) => (
                 <tr key={row.id}>
@@ -174,7 +189,11 @@ export function CustomerDetail(p: { line: CustomerLine; customer: Customer | nul
       </div>
     );
   }
-  const price = euros(line.priceEurCents / 100);
+  const margin = [
+    copy("overview.costs.customer.margin.of", { left: TWO_PLACES.format(line.leftEurCents / 100), net: TWO_PLACES.format(line.netEurCents / 100), price: euros(line.priceEurCents / 100) }),
+    ...(line.paying ? [] : [copy("overview.costs.customer.margin.today")]),
+    ...(line.days < MONTH_DAYS ? [copy("overview.costs.customers.days", { days: WHOLE.format(line.days) })] : []),
+  ];
   const count = (key: CopyKey, of: number) => copy(key, { count: WHOLE.format(of) });
   const articles = count("overview.costs.customer.articles", customer.articles.length);
   const scans = count("overview.costs.customer.scans", customer.scans.length);
@@ -182,15 +201,15 @@ export function CustomerDetail(p: { line: CustomerLine; customer: Customer | nul
     [articles, sumOf(customer.articles)],
     [scans, sumOf(customer.scans)],
     [count("overview.costs.customer.edits", customer.edits.count), customer.edits.split],
-    [count("overview.costs.customer.unassigned", customer.unassigned.calls), customer.unassigned],
+    [counted("overview.costs.customer.unassigned", customer.unassigned.calls), customer.unassigned],
   ];
   return (
     <>
       <div className="grid min-w-0 grid-cols-2 items-start gap-4 lg:grid-cols-4" data-testid="costs-customer-figures">
-        <Tile name={copy("overview.costs.customer.month")} figure={eur(line.costEurCents / 100)} sub={line.days < MONTH_DAYS ? copy("overview.costs.customers.days", { days: WHOLE.format(line.days) }) : cents(line.cell.judgedCents)} />
-        <Tile name={copy("overview.costs.customer.margin")} figure={`${share(line.margin)}%`} sub={copy(line.paying ? "overview.costs.customer.margin.of" : "overview.costs.customer.margin.today", { price })} />
-        <Tile name={copy("overview.costs.customer.article")} figure={meanOf(customer.article)} sub={counted("overview.costs.customer.article.of", customer.article.of)} />
-        <Tile name={copy("overview.costs.customer.weekly")} figure={meanOf(customer.weekly)} sub={counted("overview.costs.customer.weekly.of", customer.weekly.of)} />
+        <Tile name={copy("overview.costs.customer.month")} figure={eur(line.costEurCents / 100)} subs={[copy("overview.costs.customer.month.of", { cents: TWO_PLACES.format(line.cell.judgedCents) })]} />
+        <Tile name={copy("overview.costs.customer.margin")} figure={`${share(line)}%`} subs={margin} />
+        <Tile name={copy("overview.costs.customer.article")} figure={meanOf(customer.article)} subs={[counted("overview.costs.customer.article.of", customer.article.of), copy("overview.costs.customer.article.low")]} />
+        <Tile name={copy("overview.costs.customer.weekly")} figure={meanOf(customer.weekly)} subs={[counted("overview.costs.customer.weekly.of", customer.weekly.of)]} />
       </div>
       {Math.abs(customer.total.totalCents - line.cell.judgedCents) < GAP_CENTS ? null : (
         <div role="alert" className="alert alert-soft alert-warning" data-testid="costs-customer-gap">
@@ -224,7 +243,7 @@ export function CustomerDetail(p: { line: CustomerLine; customer: Customer | nul
         title={scans}
         col={SCAN}
         testId="costs-customer-scans"
-        rows={customer.scans.map((row) => ({ ...row, name: copy("overview.costs.customer.week", { day: dayIn(SHORT_DAY, row.week) }), sub: copy(KIND[row.kind]) }))}
+        rows={customer.scans.map((row) => ({ ...row, name: copy("overview.costs.customer.week", { day: dayIn(SHORT_DAY, row.week) }), sub: copy("overview.costs.customer.ran", { kind: copy(KIND[row.kind]), day: dayIn(SHORT_DAY, row.day) }) }))}
       />
       <p className={FINE}>
         <span className="block">{copy("overview.costs.customer.note")}</span>

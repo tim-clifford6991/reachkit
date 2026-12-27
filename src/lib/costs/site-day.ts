@@ -78,8 +78,9 @@ export interface CustomerLine {
   cell: Cell;
   costEurCents: number;
   priceEurCents: number;
-  /** What is left of the price after VAT, card fees and this cost, as a share of the price after VAT. */
-  margin: number;
+  /** The price without VAT, and what card fees and this cost leave of it, before fixed costs. */
+  netEurCents: number;
+  leftEurCents: number;
 }
 
 export interface VendorLine {
@@ -172,10 +173,10 @@ export function costDays(now: Date, count: number = COST_DAYS): string[] {
   return Array.from({ length: count }, (_, i) => addDays(utcDay(now), -i));
 }
 
-/** The share of a month's price, after VAT, that its card fees and this cost leave; before fixed costs. */
-export function marginOf(priceEurCents: number, costEurCents: number): number {
-  const net = priceEurCents / (1 + PRICE_TAX.rate);
-  return (net - priceEurCents * (CARD_FEES.card + CARD_FEES.billing) - CARD_FEES.fixedEurCents - costEurCents) / net;
+/** A month's price without VAT, and what its card fees and this cost leave of it, before fixed costs. */
+export function leftOf(priceEurCents: number, costEurCents: number): { netEurCents: number; leftEurCents: number } {
+  const netEurCents = priceEurCents / (1 + PRICE_TAX.rate);
+  return { netEurCents, leftEurCents: netEurCents - priceEurCents * (CARD_FEES.card + CARD_FEES.billing) - CARD_FEES.fixedEurCents - costEurCents };
 }
 
 /** The page's figures, from the rows. Pure. */
@@ -236,7 +237,7 @@ export function costPage(a: {
       const priceEurCents = priceCentsAt(started ?? a.now);
       const created = a.created?.get(siteId);
       const days = created === undefined ? MONTH_DAYS : month.filter((day) => day >= utcDay(created)).length;
-      return { siteId, domain: a.domains.get(siteId) ?? siteId, paying: started !== undefined, days, cell, costEurCents, priceEurCents, margin: marginOf(priceEurCents, costEurCents) };
+      return { siteId, domain: a.domains.get(siteId) ?? siteId, paying: started !== undefined, days, cell, costEurCents, priceEurCents, ...leftOf(priceEurCents, costEurCents) };
     })
     .sort((x, y) => y.cell.judgedCents - x.cell.judgedCents);
 
@@ -315,7 +316,7 @@ export async function readCostPage(now: Date = new Date()): Promise<{ page: Cost
     everyRow(() => dbAdmin().from("users").select("id, created_at, stripe_subscription_id").order("id")),
   ]);
   const sites = rowsOf(siteRead, "the sites");
-  // No stored column holds a site's price; the account's start stands in for its checkout's.
+  // No stored column holds a site's price or its checkout's date; the account's start stands in, and the page says so.
   const paidSince = new Map(rowsOf(userRead, "the accounts").flatMap((user) => (user.stripe_subscription_id === null ? [] : [[user.id, new Date(user.created_at)] as const])));
   // The view gives a free scan to the first site made from it, and to no other.
   const owner = new Map<string, string>();

@@ -49,7 +49,7 @@ export interface Split {
   totalCents: number;
 }
 
-export type ArticleEnd = "live" | "waiting" | "writing" | "stopped" | "down" | "test";
+export type ArticleEnd = "live" | "waiting" | "writing" | "stopped" | "failed" | "attention" | "down" | "test";
 export type ScanEnd = "done" | "short" | "failed" | "running";
 export type ScanKind = "weekly" | "onboarding" | "rescore" | "free_scan";
 
@@ -69,6 +69,8 @@ export interface ScanLine {
   kind: ScanKind;
   /** The Monday of its week. */
   week: string;
+  /** The UTC day it ran. */
+  day: string;
   end: ScanEnd;
   split: Split;
   whole: boolean;
@@ -112,7 +114,7 @@ function splitOf(row: CallRow): Split {
 
 const ENDS: Readonly<Record<string, ArticleEnd>> = {
   published: "live", generating: "writing", unpublished: "down",
-  skipped: "stopped", failed: "stopped", needs_attention: "stopped",
+  skipped: "stopped", failed: "failed", needs_attention: "attention",
 };
 const SCAN_ENDS: Readonly<Record<string, ScanEnd>> = { done: "done", degraded: "short", failed: "failed" };
 
@@ -160,7 +162,7 @@ export function customerOf(a: { calls: readonly CallRow[]; drafts: readonly Draf
       const part = scans.get(row.id);
       if (part === undefined) return [];
       const kind: ScanKind = row.tier === "weekly" ? "weekly" : row.tier === "free" ? "free_scan" : part.activities.has("rescore") ? "rescore" : "onboarding";
-      return [{ id: row.id, kind, week: row.week_start ?? mondayOf(row.created_at.slice(0, 10)), end: SCAN_ENDS[row.status] ?? "running", split: part.split, whole: wholeOf(part, row) }];
+      return [{ id: row.id, kind, week: row.week_start ?? mondayOf(row.created_at.slice(0, 10)), day: row.created_at.slice(0, 10), end: SCAN_ENDS[row.status] ?? "running", split: part.split, whole: wholeOf(part, row) }];
     });
   return {
     articles,

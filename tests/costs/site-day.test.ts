@@ -6,7 +6,7 @@
 import "../generate/env";
 import { describe, expect, it } from "vitest";
 import { customerOf, type CallRow } from "../../src/lib/costs/customer";
-import { costPage, marginOf, type SiteDayRow, type VendorDay } from "../../src/lib/costs/site-day";
+import { costPage, leftOf, type SiteDayRow, type VendorDay } from "../../src/lib/costs/site-day";
 
 const NOW = new Date("2026-10-17T12:00:00.000Z");
 
@@ -67,8 +67,8 @@ describe("a customer's 30 days", () => {
     expect(page.customers[0]).toMatchObject({ siteId: "site-a", paying: false, days: 30, cell: { judgedCents: 50 } });
     expect(page.customers[0]?.costEurCents).toBeCloseTo(50 / 1.0695, 6);
     // €119 holds €19 of tax and pays 2.2% + €0.25; €10 of cost leaves €87.132 of €100.
-    expect(marginOf(11900, 0)).toBeCloseTo(0.97132, 6);
-    expect(marginOf(11900, 1000)).toBeCloseTo(0.87132, 6);
+    const { netEurCents, leftEurCents } = leftOf(11900, 1000);
+    expect([netEurCents, leftEurCents].map((value) => Number(value.toFixed(4)))).toEqual([10000, 8713.2]);
   });
 
   it("split into articles, scans, edits and calls tied to no article, each call once", () => {
@@ -94,7 +94,7 @@ describe("a customer's 30 days", () => {
       ],
       scans: [{ id: "week", tier: "weekly", status: "done", week_start: "2026-10-12", created_at: "2026-10-12T05:00:00Z", cost_cents: "2.0000", carried_cents: 0 }],
     });
-    expect(read.articles.map((line) => [line.id, line.end, line.day])).toEqual([["live", "live", "2026-10-16"], ["test", "test", "2026-10-16"], ["stopped", "stopped", "2026-10-15"], ["old", "live", "2026-09-10"]]);
+    expect(read.articles.map((line) => [line.id, line.end, line.day])).toEqual([["live", "live", "2026-10-16"], ["test", "test", "2026-10-16"], ["stopped", "attention", "2026-10-15"], ["old", "live", "2026-09-10"]]);
     // A test write and an article partly paid for before these days are in the total and not in the average.
     expect(read.article).toEqual({ cents: 15, of: 2 });
     expect(read.scans).toMatchObject([{ kind: "weekly", end: "done", split: { aiCents: 1, searchCents: 0.5, totalCents: 1.5 } }]);
