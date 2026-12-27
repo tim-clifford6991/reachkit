@@ -488,6 +488,8 @@ export function layoutPage(parts: PageParts, template: Template, a: TidyInputs):
     const body = sectionBody(section.body, heading);
     return [{ key: slot, heading, body: slot === "business" ? withPromisesAtMost(body, a.promises) : slot === "example" ? madeUp(body, exampleLine) : body, from: section.from }];
   });
+  // The verdict says who should choose each option, so a promise the page has made is no repeat there.
+  const verdict = sections.findIndex((section) => section.key === "which_to_choose"), before = verdict === -1 ? sections.length : verdict;
   const listed = parts.takeaways
     .map((item) => tidyText(oneLine(item)))
     .filter((item) => item !== "")
@@ -512,7 +514,7 @@ export function layoutPage(parts: PageParts, template: Template, a: TidyInputs):
       heading: title,
       slug: parts.slug,
       description,
-      bodyMarkdown: `${lead.join("\n\n")}\n\n${tidy(text.join("\n\n"), a)}`,
+      bodyMarkdown: `${lead.join("\n\n")}\n\n${[tidy(text.slice(0, before).join("\n\n"), a), tidy(text.slice(before).join("\n\n"), { ...a, promises: [] })].filter(Boolean).join("\n\n")}`,
     },
     closing: tidyText(oneLine(parts.closing)),
     // Q&A: the page's further questions are its FAQ data, and it stores no others — each question with

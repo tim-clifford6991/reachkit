@@ -29,7 +29,7 @@ import type { ContextPack } from "./pack";
 import { TERMS_RES } from "./claims";
 import { completeTables, currenciesOf } from "./sources";
 import { sameSite, topicStems } from "./source-tier";
-import { claimRate, moneyAs, rateOf, type Rate } from "./sums";
+import { claimRate, moneyAs, rateOf, taxNote, type Rate } from "./sums";
 
 type Criterion = "pricing" | "does";
 const CRITERIA: readonly Criterion[] = ["pricing", "does"];
@@ -339,9 +339,15 @@ function monthly(held: Cell | undefined): { value: number; written: string; url:
 function yearOf(pack: TablePack, options: readonly Option[]): Column[] {
   const prices = options.map((option) => monthly(option.cells.pricing));
   if (prices.some((price) => price === null)) return [];
-  return [{ name: say(pack, "body.table.year"), cells: prices.map((price) => {
+  // What each side's page says of tax on this price, or on all its prices, where the two do not say the same.
+  const taxes = options.map((option, at) => {
+    const said = option.own ? ownPassages(pack) : ownClaims(pack, option.domain).filter((claim) => claim.kind === CLAIM_KIND.pricing), price = prices[at]!, amounts = (text: string): string[] => figuresIn((text.match(AMOUNT_RE) ?? []).join(" "));
+    return taxNote([option.cells.pricing!.text, ...said.filter((each) => (PRICE_RE.test(each.passage) ? amounts(each.passage).includes(amounts(price.written)[0]!) : !option.own || each.url === price.url)).map((each) => each.passage)]);
+  });
+  const uneven = new Set(taxes).size > 1;
+  return [{ name: say(pack, "body.table.year"), cells: prices.map((price, at) => {
     const sum = moneyAs(price!, price!.value * 12, pack.locale?.language ?? "en");
-    return { text: `${sum} (${price!.written} × 12)`, url: price!.url, sum };
+    return { text: `${sum} (${price!.written} × 12)${uneven && taxes[at] !== undefined ? `, ${taxes[at]}` : ""}`, url: price!.url, sum };
   }) }];
 }
 

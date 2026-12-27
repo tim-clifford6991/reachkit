@@ -44,7 +44,9 @@ import type { GroundedFact } from "../rules/types";
 import { checkGrounding } from "../rules/grounding";
 import { opensOnBackReference } from "../rules/standalone";
 import { saysAny, splitSentences } from "../rules/text";
+import { withBefore } from "../fact";
 import { urlKey } from "../links/select";
+import { daysNear } from "./dated";
 import { namedIn } from "./source-tier";
 
 /** A sentence carrying a numeral says something a reader can check against
@@ -182,9 +184,29 @@ export function sitePassages<P extends { url: string; text: string; examples?: r
 export interface SourcedFact {
   fact: GroundedFact;
   sourceText: string;
+  /** What its page says just before it (`wordsBefore`), kept only where the customer lets it be said. */
+  before?: string;
   /** Read off the report's own page, not one of the customer's: a measurement, which no page of
    * theirs states. */
   report?: true;
+}
+
+/** What a page says just before a passage: the sentence or line there, with the one before it where that is too short to be a
+ *  fact itself ("When does the offer end? On 15 January."). Only a reader can tell that "by then" or „dieser Preis“ points
+ *  back, in any language, so the writer is handed every passage with these words and no passage is changed or dropped. */
+export function wordsBefore(text: string, passage: string): string | undefined {
+  const at = text.indexOf(passage), from = Math.max(0, at - 3 * PASSAGE_MAX_CHARS);
+  const said = at < 0 ? [] : text.slice(from, at).split("\n").flatMap(splitSentences).map((piece) => piece.trim()).filter((piece) => /\p{L}|\d/u.test(piece));
+  const last = said.at(-1) ?? "", both = [said.at(-2) ?? "", last].join(" ").trim();
+  const before = last.length < PASSAGE_MIN_CHARS && both.length <= PASSAGE_MAX_CHARS ? both : last;
+  return before === "" || before.length > PASSAGE_MAX_CHARS || CHROME_RE.test(before) ? undefined : before;
+}
+
+/** The facts without any day the words before them name: the site was read up to a week ago, and the day may have moved since.
+ *  A fact said straight after a day still to come (an offer's end) is held back with it, as it may mean nothing alone. */
+export function withoutMovedDays(facts: readonly SourcedFact[], now: Date): SourcedFact[] {
+  const today = now.toISOString().slice(0, 10), days = (before = ""): string[] => daysNear(before, now);
+  return withBefore(facts.filter((sourced) => !days(sourced.before).some((day) => day >= today)), (before) => days(before).length === 0);
 }
 
 /** A row's fit fact, which a page quotes word for word linked to its page, kept only where that page's stored read says
@@ -269,7 +291,7 @@ function factsInOrder(a: { measured: readonly MeasuredText[]; report: MeasuredTe
     out.push({
       fact: { url: queue.page.url, readAt: queue.page.measuredAt, passage },
       sourceText: queue.page.text,
-      ...(report !== null && queue.page.url === report.url ? { report: true as const } : {}),
+      ...(report !== null && queue.page.url === report.url ? { report: true as const } : { before: wordsBefore(queue.page.text, passage) }),
     });
   }
   return out;
@@ -304,5 +326,7 @@ export function allowedFacts(
 ): SourcedFact[] {
   if (factsOff.length === 0) return [...all];
   const off = new Set(factsOff);
-  return all.filter((sourced) => !saysAny(sourced.fact.passage, off));
+  // A refused passage may hold several sentences, and any one of them can stand before another fact.
+  const sentences = factsOff.flatMap(splitSentences).map((sentence) => sentence.trim()).filter((sentence) => SENTENCE_END_RE.test(sentence));
+  return withBefore(all.filter((sourced) => !saysAny(sourced.fact.passage, off)), (before) => !saysAny(before, off) && !sentences.some((sentence) => before.includes(sentence)));
 }
