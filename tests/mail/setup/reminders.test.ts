@@ -203,10 +203,10 @@ describe("R15 — a stamped setup is reminded until the first page is live", () 
     expect(mailAt(0).blocks).toEqual([
       { block: "heading", text: "mail.setupReminder.line.heading" },
       { block: "paragraph", text: "mail.setupReminder.written" },
-      { block: "paragraph", text: "setup.connect.safe", vars: { host: "content.acme.example" } },
       { block: "heading", level: 2, text: "setup.connect.record.title", vars: { provider: "Cloudflare" } },
       { block: "facts", items: expect.arrayContaining([expect.objectContaining({ value: "content" }), expect.objectContaining({ value: "DNS only" })]) },
       { block: "paragraph", text: "setup.destination.dnsProxy", tone: "quiet" },
+      { block: "paragraph", text: "setup.connect.safe", vars: { host: "content.acme.example" } },
       { block: "action", label: "setup.connect.title", href: "https://reachkit.example/auth/confirm?t=1" },
       { block: "founder", text: "mail.founder.setup" },
     ]);
