@@ -1008,8 +1008,7 @@ describe("the daily loop: pick → generate → tell → publish → +24h check 
     generateStore.liveVersionAt = async () => ({ draft: live, publishedAt: EVENING });
     const id = await seedOneOpportunity("seat plans", { type: "refresh_page", shortfall: { kind: "due", cause: "link", link: { url, title: "Seat plans for crews" } } }), row = opportunities.rows.find((each) => each.id === id)!;
     for (const each of [row, db.rows("opportunities").find((o) => o.id === id)!]) Object.assign(each, { site_id: SITE_ID, type: "refresh_page", status: "open", target_ref: at });
-    const heading = /^## (.+)$/m.exec(live.body_md!)![1]!, before = modelCalls.length, run = async (...leads: string[]) => (linkReplies.push(...leads.map((lead) => ({ heading, lead, words: "seat plans for crews" }))), [(await addLinkBacks({ siteId: SITE_ID, now: EVENING })).length, modelCalls.length - before]);
-    const bad = "In 37 days, see", aged = (days: number) => Object.assign(row, { created_at: new Date(EVENING.getTime() - days * 86_400_000).toISOString() });
+    const heading = /^## (.+)$/m.exec(live.body_md!)![1]!, before = modelCalls.length, run = async (...leads: string[]) => (linkReplies.push(...leads.map((lead) => ({ heading, lead, words: "seat plans for crews" }))), [(await addLinkBacks({ siteId: SITE_ID, now: EVENING })).length, modelCalls.length - before]), bad = "In 37 days, see", aged = (days: number) => Object.assign(row, { created_at: new Date(EVENING.getTime() - days * 86_400_000).toISOString() });
     expect([(aged(2), await run(bad)), row.status, (aged(3), await run(bad)), row.status, db.rows("drafts").length, await run()]).toEqual([[0, 1], "open", [0, 2], "done", 1, [0, 2]]);
     const sentence = `To seat a crew, see [seat plans for crews](${url}).`;
     expect([(row.status = "open", await run("To seat a crew, see")), await run()]).toEqual([[1, 3], [0, 3]]);
