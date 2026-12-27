@@ -20,11 +20,13 @@ export interface FlowRecord {
   /** When the visitor's wait began. */
   startedAt?: string;
   sentence?: string;
-  /** An email address was given and a network's allowance taken, so it may be written. */
+  /** An email address was given and a network's allowance taken for it, which is taken once a page. */
   wanted?: true;
   /** Kept for a later day: not written before this instant. */
   notBefore?: string;
   tries?: number;
+  /** Counts the changes made while no run holds the row, so two at once never lose each other's. */
+  rev?: number;
   failure?: FirstPageFailure;
   page?: FirstPage;
 }
@@ -96,9 +98,11 @@ export async function holdPage(scanId: string): Promise<void> {
   if (error !== null && error.code !== UNIQUE_VIOLATION) throw new Error(`free-page.holdPage: ${error.message}`);
 }
 
-/** Changes a row no run holds; false where one does, or it has ended. */
+/** Changes a row no run holds; false where one does, it has ended, or it changed since it was read. */
 export async function changeIdle(row: PageRow, record: FlowRecord, state: PageRow["state"] = "writing"): Promise<boolean> {
-  return asked("changeIdle", await dbAdmin().from("scans").update({ first_page: json(record), free_page_state: state }).eq("id", row.scanId).eq("free_page_state", "writing").is("free_page_claimed_at", null).select("id")).length > 0;
+  const { rev } = row.record;
+  const update = dbAdmin().from("scans").update({ first_page: json({ ...record, rev: (rev ?? 0) + 1 }), free_page_state: state }).eq("id", row.scanId).eq("free_page_state", "writing").is("free_page_claimed_at", null);
+  return asked("changeIdle", await (rev === undefined ? update.is("first_page->>rev", null) : update.eq("first_page->>rev", String(rev))).select("id")).length > 0;
 }
 
 /** Gives the visitor's own words a row of their own: this visit's, which then holds no website's place. */

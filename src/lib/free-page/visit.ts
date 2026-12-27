@@ -80,10 +80,16 @@ export async function giveEmail(a: { visitId: string; typed: string; network: Ne
 /** Counts a new page against the network before anything is paid for; one over the day's number is kept for the next day. */
 async function want(visitId: string, domain: string, network: NetworkKey): Promise<void> {
   await holdPage(visitId);
-  const row = await pageRowFor({ id: visitId, domain });
-  if (row === null || row.state !== "writing" || row.record.wanted === true) return;
+  const owed = async () => {
+    const row = await pageRowFor({ id: visitId, domain });
+    return row !== null && row.state === "writing" && row.claimedAt === null && row.record.wanted !== true ? row : null;
+  };
+  let row = await owed();
+  if (row === null) return;
   const today = await takeLimits("first_page", { network }, false);
-  await changeIdle(row, { ...row.record, wanted: true, startedAt: new Date().toISOString(), ...(today ? {} : { notBefore: nextDay(new Date()) }) });
+  for (; row !== null; row = await owed()) {
+    if (await changeIdle(row, { ...row.record, wanted: true, startedAt: new Date().toISOString(), ...(today ? {} : { notBefore: nextDay(new Date()) }) })) return;
+  }
 }
 
 /** The visitor's own words, where their website could not be read; false where it is not asked for. They are kept as data, cut at `chars`. */

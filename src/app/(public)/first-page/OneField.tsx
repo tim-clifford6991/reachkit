@@ -26,7 +26,7 @@ export function OneField(p: {
   return (
     <form action={run} noValidate className="flex min-w-0 flex-col gap-3">
       {Object.entries(p.hidden ?? {}).map(([name, held]) => <input key={name} type="hidden" name={name} value={held} />)}
-      {p.heading ? <h1 className="text-3xl font-bold text-balance"><label htmlFor={id}>{p.label}</label></h1> : <label htmlFor={id} className="font-semibold">{p.label}</label>}
+      {p.heading ? <h1 className="text-3xl font-bold text-balance"><label htmlFor={id} className="block">{p.label}</label></h1> : <label htmlFor={id} className="font-semibold">{p.label}</label>}
       {/* Drawn fresh for each answer, so what was typed stays in the field. */}
       {rows === undefined ? (
         <input key={said.typed} {...shared} {...AS_TYPED} className={`input input-lg w-full ${wrong ? "input-error" : ""}`} />

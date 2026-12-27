@@ -22,8 +22,8 @@ export async function readAhead(visit: { id: string; domain: string }): Promise<
   if (first === null || (!again && (first.record.saved !== undefined || first.record.failure !== undefined))) return;
   let stages: FirstPageStage[] = [];
   const keep = async (part: { [K in keyof FlowRecord]?: FlowRecord[K] | undefined }) => {
-    const row = await idle();
-    if (row === null || !(await changeIdle(row, { ...row.record, ...part }))) throw new Error("free-page.readAhead: a run took over");
+    for (let row = await idle(); row !== null; row = await idle()) if (await changeIdle(row, { ...row.record, ...part })) return;
+    throw new Error("free-page.readAhead: a run took over");
   };
   if (again) await keep({ failure: undefined, stages });
   const read = await firstPage({
@@ -55,7 +55,7 @@ export async function writePage(visit: { id: string; domain: string }, now: Date
   }
   if (row === null) throw new Error("free-page.writePage: no row holds the page");
   const standing = standingOf(row), kept = standing.kind === "kept";
-  if ((standing.kind !== "writing" && !kept) || row.record.wanted !== true) return standing;
+  if (standing.kind !== "writing" && !kept) return standing;
   if (kept) {
     if (standing.notBefore > now.toISOString()) return standing;
     if (Date.parse(row.createdAt) < now.getTime() - FREE_PAGE.keptDays * DAY_MS) {

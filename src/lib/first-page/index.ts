@@ -2,7 +2,7 @@
 // `website` steers it: an address holding "unreadable", "covered", "stopped" or "tomorrow" ends the way that word says.
 import type { ChatGptAnswer, FirstPage, FirstPageBusiness, FirstPageFailure, FirstPageInput, FirstPageResult } from "./types";
 
-export type { ChatGptAnswer, FirstPage, FirstPageBusiness, FirstPageFailure, FirstPageInput, FirstPageResult, FirstPageSaved, FirstPageStage } from "./types";
+export type { ChatGptAnswer, FirstPage, FirstPageFailure, FirstPageInput, FirstPageResult, FirstPageSaved, FirstPageStage } from "./types";
 
 const STEP_MS = 3000;
 const wait = () => new Promise((resolve) => setTimeout(resolve, STEP_MS));
