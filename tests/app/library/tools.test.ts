@@ -7,6 +7,9 @@ import { pageAddress, readPage } from "@/app/(public)/tools/_check/read";
 import { pageTags } from "@/app/(public)/tools/_check/tags";
 import { refOf, TOOL_TAGS } from "@/lib/analytics/ref";
 import { copy } from "@/lib/presentation/copy";
+import { factsFound } from "@/app/(public)/tools/_check/facts";
+import { whatStopsGoogle } from "@/app/(public)/tools/_check/stops";
+import { parseRobotsTxt } from "@/lib/egress/robots";
 
 const PAGE = `<!doctype html><html lang="en"><head>
 <title>Bike servicing in Leeds</title>
@@ -103,5 +106,44 @@ describe("a tool's tag on the scan it leads to", () => {
       expect(tag).toMatch(/^[a-z]{1,16}$/);
       expect(refOf(tag)).toBe(tag);
     }
+  });
+});
+
+/** A home page with enough to read, in `lang`, holding `lines`. */
+const site = (lang: string, lines: readonly string[], head = "") => ({
+  url: "https://shop.example.com/",
+  status: 200,
+  headers: {},
+  html: `<html lang="${lang}"><head>${head}</head><body>${lines.map((line) => `<p>${line}</p>`).join("")}<p>${"word ".repeat(60)}</p></body></html>`,
+});
+const rules = (text: string) => ({ ok: true as const, origin: "https://shop.example.com", readAt: new Date(0), absent: false, ...parseRobotsTxt(text) });
+
+describe("what keeps a website off Google", () => {
+  const kinds = (head: string, robots = "") => whatStopsGoogle(site("en", [], head), rules(robots))!.stops.map((stop) => stop.kind);
+
+  it("finds nothing on a page Google may read and list, its own www address and other readers' rules included", () => {
+    expect(kinds('<link rel="canonical" href="https://www.example.com/">', "User-agent: GPTBot\nDisallow: /")).toEqual([]);
+  });
+
+  it("names each thing that stops Google", () => {
+    expect(kinds("", "User-agent: *\nDisallow: /")).toEqual(["rules"]);
+    expect(kinds('<meta name="googlebot" content="none"><link rel="canonical" href="https://example.org/">')).toEqual(["noindex", "canonical"]);
+  });
+});
+
+describe("the facts a text reader finds", () => {
+  const found = (lang: string, ...lines: string[]) => Object.fromEntries(factsFound([site(lang, lines)]).map((each) => [each.fact, each.words]));
+
+  it("reads them by their shape, in languages we hold no words of", () => {
+    expect(found("fr", "12 rue de la Paix", "69002 Lyon", "Lundi – Vendredi", "7h00 – 19h30", "Coupe", "à 25 €/séance")).toEqual({
+      where: "12 rue de la Paix, 69002 Lyon",
+      hours: "Lundi – Vendredi 7h00 – 19h30",
+      prices: "Coupe: à 25 €/séance",
+    });
+    expect(found("pl", "ul. Długa 10", "00-590 Warszawa", "Chleb", "14 zł", "Bułka", "2,50 zł", "Rogal", "6 zł")).toMatchObject({ where: "ul. Długa 10, 00-590 Warszawa", prices: "Chleb: 14 zł" });
+  });
+
+  it("never takes a size, a saving, a threshold, an empty cart, an event or a count for one of them", () => {
+    expect(found("en", "$2M saved", "Save $500", "Free shipping over $50", "Cart $0.00", "Seit 1998", "5000 Kunden", "Webinar on Friday 12 June 10:00 - 11:00", "Delivery Mon-Fri 2-3 days")).toEqual({});
   });
 });
