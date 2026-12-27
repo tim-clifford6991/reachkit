@@ -59,7 +59,7 @@ const CITED = [
   ".github/workflows/drift-audit.yml",
 ];
 const PACKAGE_SCRIPTS = ["typecheck", "lint", "panel", "costs", "box"];
-const BINS = ["heavy.sh", "redeploy.sh", "deploy-dev-once.sh", "resource-guard.sh", "deployer.sh"];
+const BINS = ["heavy.sh", "redeploy.sh", "resource-guard.sh", "deployer.sh"];
 const ABSENT_ON_BOX = [
   "/root/ops/reachkit/corpus-drafts",
   "/root/ops/reachkit/state/archive",
