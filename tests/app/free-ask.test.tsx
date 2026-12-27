@@ -42,6 +42,8 @@ describe("no visitor starts a free scan", () => {
     const url = "https://reachkit.example/api/scan";
     const answer = await POST(new Request(url, json({ value: "Bakery.example", smoke: true, rescan: "incomplete" })));
     expect(await answer.json()).toEqual({ ok: true, location: "/first-page?website=Bakery.example" });
+    // Cut in the middle of an emoji.
+    expect((await POST(new Request(url, json({ value: `${"a".repeat(299)}\u{1F370}` })))).status).toBe(200);
     const form = await POST(new Request(url, { method: "POST", body: new URLSearchParams({ value: "bakery.example" }) }));
     expect([form.status, form.headers.get("location")]).toEqual([303, "https://reachkit.example/first-page?website=bakery.example"]);
     expect(claimed.scans).not.toHaveBeenCalled();
