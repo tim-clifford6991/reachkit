@@ -29,12 +29,12 @@ const TURNS = {
   "legal.follow-ups.note": "turn.privacy.note",
   "legal.privacy.updated": "turn.legal.updated",
   "legal.terms.updated": "turn.legal.updated",
-  "legal.terms.service": "turn.terms.service",
-  "legal.terms.free": "turn.terms.free",
-  "legal.privacy.scan": "turn.privacy.scan",
-  "legal.privacy.email": "turn.privacy.email",
-  "legal.privacy.marketing": "turn.privacy.marketing",
-  "legal.privacy.kept": "turn.privacy.kept",
+  "legal.terms.service.body": "turn.terms.service",
+  "legal.terms.free.body": "turn.terms.free",
+  "legal.privacy.scan.body": "turn.privacy.scan",
+  "legal.privacy.email.body": "turn.privacy.email",
+  "legal.privacy.marketing.body": "turn.privacy.marketing",
+  "legal.privacy.kept.body": "turn.privacy.kept",
 } as const satisfies Partial<Record<CopyKey, CopyKey>>;
 
 export const turnedKey = (key: keyof typeof TURNS): CopyKey => (flowOpen() ? TURNS[key] : key);

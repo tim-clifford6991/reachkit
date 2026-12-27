@@ -1,5 +1,5 @@
 // This Week's window over every site-local day of two weeks in three zones: the site's own week from setup, today in
-// it, no past pane promising its day, one count on This Week and Overview.
+// it, no past pane promising its day, one count on This Week and Overview. And the shell's line: the week of service, or the first due date.
 import { describe, expect, it } from "vitest";
 import { FIXTURE_CALENDAR_FACTS, FIXTURE_PLAN_HEAD } from "./facts";
 import { assembleMonth, pagesThisWeek, weekOf, type CalendarFacts } from "@/app/(account)/app/calendar/month";
@@ -7,6 +7,7 @@ import { addDays, commitEnd, dayKeyOf, monthOf } from "@/app/(account)/app/calen
 import { weekScreen } from "@/app/(account)/app/calendar/week-screen";
 import { weekListOf } from "@/app/(account)/app/_overview/this-week";
 import { weekStartFor } from "@/lib/scan/weekly/week";
+import { weeksMeasured, type MeasuredWeek } from "@/app/(account)/app/_shell/weeks";
 import { ALL_ARMS } from "./arms";
 
 function screenOf(facts: CalendarFacts, setupDay: string | null) {
@@ -45,4 +46,24 @@ it("a week with only today dated, on its first day, draws one card", () => {
   const now = new Date("2026-09-14T15:00:00Z");
   const facts = { ...FIXTURE_CALENDAR_FACTS, now, instructions: {}, drafts: FIXTURE_CALENDAR_FACTS.drafts.filter((draft) => draft.scheduledFor === "2026-09-14") };
   expect(screenOf(facts, null).screen.cards.map((card) => card.day)).toEqual(["2026-09-14"]);
+});
+
+const MONDAY = (day: number): Date => new Date(Date.UTC(2026, 8, day, 6, 0, 0));
+const FIRST_DUE = MONDAY(7);
+const count = (domain: string, weeks: readonly MeasuredWeek[]) => weeksMeasured({ domain, weeks, week: 4, firstDueOn: FIRST_DUE });
+
+it("a missed week leaves the week of service standing, and the last measured one dates the line", () => {
+  const weeks = [
+    { domain: "example.com", weekStart: MONDAY(7), measured: true },
+    { domain: "example.com", weekStart: MONDAY(14), measured: true },
+    { domain: "example.com", weekStart: MONDAY(21), measured: false },
+  ];
+  expect(count("example.com", weeks)).toEqual({ kind: "counted", week: 4, lastMeasuredOn: MONDAY(14) });
+});
+
+it("a domain no weekly check has measured states no week and names the date its first is due", () => {
+  const none = { kind: "none", firstDueOn: FIRST_DUE };
+  expect(count("example.com", [])).toEqual(none);
+  expect(count("example.com", [{ domain: "example.com", weekStart: MONDAY(7), measured: false }])).toEqual(none);
+  expect(count("new-domain.com", [{ domain: "old-domain.com", weekStart: MONDAY(7), measured: true }])).toEqual(none);
 });
