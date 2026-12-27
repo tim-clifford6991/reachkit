@@ -17,12 +17,15 @@ export async function readAhead(visit: { id: string; domain: string }): Promise<
     return row !== null && row.state === "writing" && row.claimedAt === null && row.record.sentence === undefined ? row : null;
   };
   const first = await idle();
-  if (first === null || first.record.saved !== undefined || first.record.failure !== undefined) return;
+  // A website that did not load last time is tried again for its next visitor.
+  const again = first?.record.failure?.reason === "site_unreadable";
+  if (first === null || (!again && (first.record.saved !== undefined || first.record.failure !== undefined))) return;
   let stages: FirstPageStage[] = [];
-  const keep = async (part: Partial<FlowRecord>) => {
+  const keep = async (part: { [K in keyof FlowRecord]?: FlowRecord[K] | undefined }) => {
     const row = await idle();
     if (row === null || !(await changeIdle(row, { ...row.record, ...part }))) throw new Error("free-page.readAhead: a run took over");
   };
+  if (again) await keep({ failure: undefined, stages });
   const read = await firstPage({
     scanId: first.scanId,
     website: visit.domain,

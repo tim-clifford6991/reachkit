@@ -1,0 +1,158 @@
+// The free page's live parts: the wait's own question, the reader's clock, the person's key and the locked menu. No copy key here.
+"use client";
+
+import type React from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { Calendar, FileText, House, Lock, Settings, type LucideIcon } from "lucide-react";
+import { useRefreshWhenMoved } from "@/app/_poll/useRefreshWhenMoved";
+import { fill } from "@/lib/presentation/copy/fill";
+import { StartButton } from "../../scan/[domain]/_modules/offer-bar";
+import { startFreePage } from "../actions";
+
+const never = () => () => undefined;
+/** An invented page has nothing to ask about. */
+const EXAMPLE = "example";
+const POLL_MS = 2500;
+/** An hour: past it the mail brings the page. */
+const POLL_FOR_MS = 3_600_000;
+
+/** `{time}` on the reader's clock; the server's own until the browser runs. */
+export function Timed(p: { text: string; iso: string; served: string }): string {
+  const here = useSyncExternalStore(never, () => new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit" }).format(Date.parse(p.iso)), () => p.served);
+  return fill(p.text, { time: here });
+}
+
+const waitKey = (leadId: string) => `free-page-wait-${leadId}`;
+const ownKey = (leadId: string) => `free-page-own-${leadId}`;
+
+/** Asks until something moved, from a hidden tab too; after a while the line says it takes longer. */
+export function Waiting(p: { leadId: string; at: string; slowFrom: number; usual: React.ReactNode; slow: string }): React.JSX.Element {
+  const [until] = useState(() => (p.leadId === EXAMPLE ? 0 : Date.now() + POLL_FOR_MS));
+  useRefreshWhenMoved({ url: `/api/first-page/${p.leadId}`, everyMs: POLL_MS, field: "at", waiting: p.at, untilMs: until, whileHidden: true });
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    sessionStorage.setItem(waitKey(p.leadId), "1");
+    const timer = setTimeout(() => setSlow(true), Math.max(0, p.slowFrom - Date.now()));
+    return () => clearTimeout(timer);
+  }, [p.leadId, p.slowFrom]);
+  return <>{slow ? p.slow : p.usual}</>;
+}
+
+/** Keeps the person's key in this browser session and takes it off the address, so a copied link never carries it.
+ *  After a wait the page's heading takes the focus, so it is read out. */
+export function Opened(p: { leadId: string; own: string | null; short: string | null; heading: string }): null {
+  useEffect(() => {
+    if (p.own !== null && p.short !== null) {
+      sessionStorage.setItem(ownKey(p.leadId), JSON.stringify({ own: p.own, short: p.short }));
+      const url = new URL(window.location.href);
+      url.searchParams.delete("m");
+      window.history.replaceState(window.history.state, "", url);
+    }
+    if (sessionStorage.getItem(waitKey(p.leadId)) === null) return;
+    sessionStorage.removeItem(waitKey(p.leadId));
+    document.getElementById(p.heading)?.focus();
+  }, [p.leadId, p.own, p.short, p.heading]);
+  return null;
+}
+
+/** The key and the short address this browser session holds; the server's where it was just given. */
+function useOwn(leadId: string, served: { own: string; short: string } | null): { own: string; short: string } | null {
+  const held = useSyncExternalStore(never, () => sessionStorage.getItem(ownKey(leadId)), () => null);
+  if (served !== null) return served;
+  return held === null ? null : (JSON.parse(held) as { own: string; short: string });
+}
+
+export interface Mine {
+  readonly leadId: string;
+  readonly served: { own: string; short: string } | null;
+}
+
+/** One Start. A page the browser brings back from Stripe is drawn again, so no button stays busy. */
+export function Start(p: { mine: Mine; label: string; id?: string }): React.JSX.Element {
+  const own = useOwn(p.mine.leadId, p.mine.served);
+  useEffect(() => {
+    const back = (event: PageTransitionEvent) => event.persisted && window.location.reload();
+    window.addEventListener("pageshow", back);
+    return () => window.removeEventListener("pageshow", back);
+  }, []);
+  return (
+    <form action={startFreePage.bind(null, p.mine.leadId)}>
+      <input type="hidden" name="m" value={own?.own ?? ""} />
+      <StartButton label={p.label} className="h-auto min-h-12 py-2 whitespace-normal" submit />
+    </form>
+  );
+}
+
+/** Drawn only for the person whose address it is. */
+export function Account(p: { mine: Mine; text: string }): string | null {
+  const own = useOwn(p.mine.leadId, p.mine.served);
+  return own === null ? null : fill(p.text, { email: own.short });
+}
+
+export interface LockedItem {
+  readonly id: "overview" | "calendar" | "settings";
+  readonly name: string;
+  readonly label: string;
+  readonly title: string;
+  readonly line: string;
+}
+const ICON: Readonly<Record<LockedItem["id"], LucideIcon>> = { overview: House, calendar: Calendar, settings: Settings };
+
+/** The app's own menu before the start: this page open, the rest locked, each saying what it holds. */
+export function LockedMenu(p: { name: string; here: string; back: string; items: readonly LockedItem[]; start: React.ReactNode }): React.JSX.Element {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [shown, setShown] = useState<LockedItem | null>(null);
+  const open = (item: LockedItem) => {
+    setShown(item);
+    dialog.current?.showModal();
+  };
+  return (
+    <>
+      <nav aria-label={p.name} className="hidden lg:block">
+        <ul className="menu w-full gap-1 p-0">
+          <li>
+            <a href="#page" aria-current="page" className="bg-primary/10 text-primary min-h-11 content-center items-center font-semibold">
+              <FileText size={20} strokeWidth={1.75} aria-hidden />
+              {p.here}
+            </a>
+          </li>
+          {p.items.map((item) => {
+            const Icon = ICON[item.id];
+            return (
+              <li key={item.id}>
+                <button type="button" aria-label={item.label} aria-haspopup="dialog" className="min-h-11 content-center items-center" onClick={() => open(item)}>
+                  <Icon size={20} strokeWidth={1.75} aria-hidden />
+                  <span className="truncate">{item.name}</span>
+                  <Lock size={16} strokeWidth={1.75} aria-hidden className="ms-auto" />
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      </nav>
+      <nav aria-label={p.name} className="dock dock-sm rounded-box border-base-300 bg-base-100/90 inset-x-3 bottom-3 w-auto border shadow-sm backdrop-blur-md lg:hidden">
+        <a href="#page" aria-current="page" className="dock-active text-primary">
+          <FileText size={20} strokeWidth={1.75} aria-hidden />
+          <span className="dock-label truncate text-(length:--t-eyebrow)">{p.here}</span>
+        </a>
+        {p.items.map((item) => (
+          <button key={item.id} type="button" aria-label={item.label} aria-haspopup="dialog" onClick={() => open(item)}>
+            <Lock size={20} strokeWidth={1.75} aria-hidden />
+            <span className="dock-label truncate text-(length:--t-eyebrow)">{item.name}</span>
+          </button>
+        ))}
+      </nav>
+      {/* The browser gives the focus back to the item that opened it. */}
+      <dialog ref={dialog} className="modal modal-bottom sm:modal-middle" aria-labelledby="locked-title">
+        <div className="modal-box flex flex-col gap-4">
+          <h2 id="locked-title" className="text-xl font-bold">{shown?.title}</h2>
+          <p>{shown?.line}</p>
+          {p.start}
+          <form method="dialog">
+            <button type="submit" className="btn btn-ghost btn-block">{p.back}</button>
+          </form>
+        </div>
+      </dialog>
+    </>
+  );
+}

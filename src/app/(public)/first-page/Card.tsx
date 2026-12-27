@@ -1,0 +1,15 @@
+// The one card a step of the free first page stands on, before the page is there.
+import type React from "react";
+import { Surface } from "@/ui/layout";
+
+export function StepCard(p: { children: React.ReactNode; testId: string }): React.JSX.Element {
+  return (
+    <Surface arms={{ compact: { kind: "columns", count: 1 }, medium: { kind: "same-as-below" }, wide: { kind: "same-as-below" } }}>
+      <main className="mx-auto flex w-full max-w-xl flex-col gap-4 px-4 py-12 sm:py-16">
+        <section className="card bg-base-100 shadow-(--shadow-card)" data-testid={p.testId}>
+          <div className="card-body gap-4">{p.children}</div>
+        </section>
+      </main>
+    </Surface>
+  );
+}

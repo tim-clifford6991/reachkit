@@ -8,24 +8,31 @@ import { useRouter } from "next/navigation";
 
 /** Polls `url` every `everyMs` until `untilMs`, skipping hidden tabs, and
  *  refreshes once `field` no longer reads `waiting`; a 5xx or a network
- *  error leaves the screen as it is. */
-export function useRefreshWhenMoved(a: { url: string; everyMs: number; field: string; waiting: string | boolean; untilMs?: number }): void {
+ *  error leaves the screen as it is. `whileHidden` asks from a hidden tab too, whose title is then what moves. */
+export function useRefreshWhenMoved(a: { url: string; everyMs: number; field: string; waiting: string | boolean; untilMs?: number; whileHidden?: boolean }): void {
   const router = useRouter();
-  const { url, everyMs, field, waiting, untilMs = Infinity } = a;
+  const { url, everyMs, field, waiting, untilMs = Infinity, whileHidden = false } = a;
   useEffect(() => {
-    const timer = setInterval(() => {
+    const ask = () => {
       if (Date.now() >= untilMs) {
         clearInterval(timer);
         return;
       }
-      if (document.hidden) return;
+      if (document.hidden && !whileHidden) return;
       void fetch(url)
         .then(async (response) => (response.status >= 500 ? null : ((await response.json()) as Record<string, unknown>)))
         .then((body) => {
           if (body !== null && body[field] !== waiting) router.refresh();
         })
         .catch(() => undefined);
-    }, everyMs);
-    return () => clearInterval(timer);
-  }, [router, url, everyMs, field, waiting, untilMs]);
+    };
+    const timer = setInterval(ask, everyMs);
+    // A phone holds a hidden tab's timers, so a tab that is looked at again asks at once.
+    const seen = () => document.hidden || ask();
+    if (whileHidden) document.addEventListener("visibilitychange", seen);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", seen);
+    };
+  }, [router, url, everyMs, field, waiting, untilMs, whileHidden]);
 }
