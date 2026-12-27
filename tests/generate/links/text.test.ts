@@ -3,7 +3,7 @@
 import "../env";
 import { describe, expect, it } from "vitest";
 import { applyLinks } from "../../../src/lib/generate/links/apply";
-import type { LinkTarget } from "../../../src/lib/generate/links/select";
+import { actionUrl, type LinkTarget } from "../../../src/lib/generate/links/select";
 import { linkTextProblem, pageName, widenNumberLinks } from "../../../src/lib/generate/links/text";
 
 describe("what cannot stand as a link's text", () => {
@@ -73,5 +73,17 @@ describe("a finished body is held to it", () => {
   it("a described link stands, and nothing is listed for it", () => {
     const body = "See [what each plan costs](https://example.com/pricing).";
     expect(apply(body)).toBe(body);
+  });
+});
+
+describe("a closing line with no link leads where a reader acts", () => {
+  const page = (path: string, label: string, purpose: string, words: string[] = []) => ({ url: `https://example.com${path}`, label, purpose, why: { kind: "topic" as const, words } });
+  const offered = [page("/about", "About", "about"), page("/calendars", "Coffee advent calendars", "other", ["best"]), page("/offers/decaf", "Decaf", "other", ["decaf"]), page("/contact", "Contact", "contact")];
+  it.each([
+    ["See our decaf coffees and pick one.", "/offers/decaf"],
+    ["Get in touch about your order.", "/contact"],
+    ["Try our decaf: call 020 7946 0000.", "/contact"],
+  ])("%s leads to %s", (line, path) => {
+    expect(actionUrl(line, offered, "example.com")).toBe(`https://example.com${path}`);
   });
 });

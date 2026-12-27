@@ -61,6 +61,26 @@ const ENGLISH_HEADINGS: readonly { purpose: PagePurpose; phrases: readonly strin
   { purpose: "product", phrases: ["integrations", "use cases", "solutions", "our services"] },
 ];
 
+/** Path words of a page that books or quotes, read here and on the home page's own links (`main-site.ts`). */
+export const BOOK_PATHS = ["book", "booking", "bookings", "book-now", "book-online", "appointment", "appointments", "book-an-appointment",
+  "book-a-demo", "book-a-call", "book-a-meeting", "book-a-consultation"] as const;
+export const QUOTE_PATHS = ["quote", "get-a-quote", "request-a-quote", "free-quote", "estimate", "free-estimate", "request-an-estimate"] as const;
+
+/** Where a customer reaches the business, nearest words first: its contact page, and its booking or quote page. */
+const REACH_PATHS = {
+  contact: pagePathWords("contact", ["contact", "contact-us", "get-in-touch"]),
+  book: [
+    ...pagePathWords("book", [...BOOK_PATHS, "book-a-table", "reservation", "reservations", "reservierung", "reservierungen", "tischreservierung"]),
+    ...pagePathWords("quote", QUOTE_PATHS),
+  ],
+} as const;
+
+/** How near a page's own address names it as one of those pages, 0 the nearest; -1 where it does not. The address
+ *  alone: "Contact lenses" in a title is what a shop sells. */
+export function reachRank(url: string, kind: keyof typeof REACH_PATHS): number {
+  return REACH_PATHS[kind].indexOf(pathSegments(url).at(-1) ?? "");
+}
+
 /**
  * The one purpose this page carries. Total: every input returns a member
  * of the closed set, and an address that will not parse is `other` rather
