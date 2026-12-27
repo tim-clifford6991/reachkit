@@ -80,7 +80,7 @@ const STATES: readonly {
   {
     name: "address pointing elsewhere",
     cookie: getUnconnectedAccountCookie,
-    before: () => sql(`update destinations set health_reason = 'dns_elsewhere' where site_id = '${UNCONNECTED_ACCOUNT.siteId}';`),
+    before: () => sql(`update destinations set health_reason = 'dns_elsewhere', hostname_checked_at = '${SWEEP_NOW}' where site_id = '${UNCONNECTED_ACCOUNT.siteId}';`),
     draws: { [byTestId("overview-connect")]: 1, [byTestId("dns-safe")]: 0 },
   },
   {
