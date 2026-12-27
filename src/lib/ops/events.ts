@@ -35,6 +35,11 @@ interface OpsEvents {
   publish_held: { code: string; read: DraftId };
   /** One answered check of a free tool: `code` is the day, `read` the tool, `at` that day's midnight; nothing of the visitor. */
   tool_used: { code: Day; read: ToolTag };
+  /** `code` is the step or source the test customer had no stored result for; `read` its domain. `test_customer_mail` keeps each mail's kind by its address. */
+  test_customer_mail: { code: string; read: string };
+  /** Monday's scan was asked for: `code` is its week, `read` the domain. */
+  test_customer_monday: { code: Day; read: string };
+  test_customer_unstored: { code: string; read: string };
   // Claims: one row per site and `code`, held by the unique index.
   /** `code` is the news event's key; no `outcome` until its topic landed or was refused. */
   hot_topic: { code: string; read: { day: Day; signal: string; at: string; outcome?: string } };

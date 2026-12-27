@@ -57,7 +57,7 @@ left join lateral (
   where e.site_id = s.id and e.kind = 'supply_short'
   order by e.at desc limit 1
 ) short on true
-where s.setup_completed_at is not null and u.deleted_at is null
+where s.setup_completed_at is not null and u.deleted_at is null and coalesce(s.domain, '') not like 'rk-%.test'
 order by s.domain;`;
 
 /**

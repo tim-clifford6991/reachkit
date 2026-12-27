@@ -6,6 +6,7 @@
 import { safeFetch, type FetchOutcome, type SafeFetchOpts } from "@/lib/egress";
 import { INDEXNOW_SINCE, sendIndexNow } from "@/lib/vendors/indexnow";
 import { dbAdmin } from "@/lib/db";
+import { isTestCustomer } from "@/lib/test-customer/mark";
 import { hostedHostFor } from "./hostname";
 
 /** Google's public WebSub hub, which the feed names and each change pings. */
@@ -45,7 +46,7 @@ function statusOf(outcome: FetchOutcome | null): number | string {
 export async function announceHosted(a: { siteId: string; urls: readonly string[]; send?: AnnounceSend; at?: Date }): Promise<boolean> {
   try {
     const live = await hostedHostFor(a.siteId);
-    if (live === null || live.state !== "live") return false;
+    if (live === null || live.state !== "live" || isTestCustomer(live.hostname)) return false;
     const host = live.hostname.trim().toLowerCase();
     const changed = a.urls.map((url) => onHost(url, host)).filter((url): url is string => url !== null);
     if (changed.length === 0) return false;

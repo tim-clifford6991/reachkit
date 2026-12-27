@@ -25,6 +25,15 @@ it("every table referring to a purged table is purged before it", () => {
 it("no delete cascades: a customer's rows go in the purge's own order or not at all", () => {
   expect(psqlRows("select conname from pg_constraint where contype = 'f' and confdeltype = 'c' and connamespace = 'public'::regnamespace;")).toEqual([]);
 });
+it("a deleted customer's kept contact: no customer session reaches it, and it holds these four fields alone", () => {
+  const value = (sql: string): string | undefined => psqlRows(sql)[0]?.[0];
+  expect(value("select relrowsecurity from pg_class where relname = 'churned_contacts';")).toBe("t");
+  expect(value("select count(*) from pg_policies where tablename = 'churned_contacts';")).toBe("0");
+  for (const role of ["anon", "authenticated"]) {
+    for (const privilege of ["select", "insert", "update", "delete"]) expect(value(`select has_table_privilege('${role}', 'churned_contacts', '${privilege}');`)).toBe("f");
+  }
+  expect(value("select string_agg(column_name, ',' order by column_name) from information_schema.columns where table_name = 'churned_contacts';")).toBe("churned_at,email,name,reason");
+});
 it("a date holds one draft whatever its state, dateless drafts are no duplicates, and a grounded passage is written once", () => {
   const add = (sql: string): string => psqlRows(`${sql} returning id;`)[0]![0]!;
   const user = add("insert into users (email, plan_status) values ('one-a-date@example.com', 'active')");

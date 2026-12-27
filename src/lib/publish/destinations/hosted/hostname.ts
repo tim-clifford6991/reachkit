@@ -13,6 +13,7 @@ import { env } from "@/lib/config/env";
 import { dbAdmin } from "@/lib/db";
 import type { DestinationHealth } from "../../types";
 import { dateOrNull, hostedHostFor, writeHealth } from "../store";
+import { isTestCustomer } from "@/lib/test-customer/mark";
 import { invalidateHosted } from "./cache";
 import { isOwnHost } from "./label";
 import { addProjectDomain, type TxtChallenge } from "@/lib/vendors/vercel/domains";
@@ -111,6 +112,8 @@ type VendorAnswer = { asked: true; state: HostnameState; hold?: HostHold; dns?: 
 /** Attaches the host (idempotent, per `addProjectDomain`) and judges every host one way: attached and verified, public
  *  DNS names `edgeForSite(...)`, then its page answers over HTTPS. `verified` is ownership only, never the record. */
 async function askVendor(hostname: string, proof: { siteId: string; since: Date | null }, onceLive: boolean): Promise<VendorAnswer> {
+  // Its pages answer on the app's own host, so there is no domain to attach and no record to read.
+  if (isTestCustomer(hostname)) return { asked: true, state: "live" };
   const vendor = await addProjectDomain(hostname);
   if (!vendor.ok) return vendor.because === "elsewhere" ? { asked: true, state: "pending_dns", hold: { why: "in_use", host: hostname } } : { asked: false };
   // Only a challenge the customer can answer is a refusal; with no record to show, the record decides as before.

@@ -1,6 +1,7 @@
 // SPEC §7 *Every day has a new page* — what a day's write reads once for the day, before any topic's pack is built.
 import { undatedPrice } from "@/lib/fact-changes/match";
 import { endingPrices } from "@/lib/fact-changes/store";
+import { withoutPlace } from "@/lib/locale/place";
 import { writingLocale } from "@/lib/locale/site";
 import { sitePagesFor, type Opportunity } from "@/lib/opportunities";
 import type { StoredReport } from "@/lib/scan/report";
@@ -49,13 +50,16 @@ export async function dayInputs(a: { siteId: string; site: SiteFacts; report: St
   const known = await store.knownPages(a.siteId);
   const linksFor = (o: Opportunity): LinkTarget[] => {
     const selfUrl = o.family === "improve" ? o.targetRef : null;
+    // The town a local business serves is on most of its pages: sharing it brings no page near the topic.
+    const serves = site.market?.current?.serves;
+    const query = serves == null ? (o.targetQuery ?? "") : withoutPlace(o.targetQuery ?? "", serves);
     const chosen: LinkTarget[] = [
-      ...siteLinkTargets({ domain: site.domain, inventory, query: o.targetQuery ?? "", selfUrl }),
+      ...siteLinkTargets({ domain: site.domain, inventory, query, selfUrl }),
       ...clusterLinkTargets(earlier),
     ];
     return [
       ...chosen,
-      ...knownContentTargets(known, { domain: site.domain, query: o.targetQuery ?? "", selfUrl, already: chosen }),
+      ...knownContentTargets(known, { domain: site.domain, query, selfUrl, already: chosen }),
     ];
   };
   // SPEC §7: every page the site has published or planned, each with its address where the index

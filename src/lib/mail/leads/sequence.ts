@@ -86,25 +86,31 @@ export async function scheduleSequence(a: {
   });
 }
 
+/** The leads in these states, or `only` those of the one domain the owner's walk moves. */
+async function leadsIn(states: Parameters<ReturnType<typeof leadStore>["leadsInSequenceState"]>[0], only?: string): ReturnType<ReturnType<typeof leadStore>["leadsInSequenceState"]> {
+  const read = await leadStore().leadsInSequenceState(states);
+  return !read.ok || only === undefined ? read : { ...read, leads: read.leads.filter((lead) => lead.domain === only) };
+}
+
 /** The nurture job's body: its steps, in this order only, in one place. A deadline mail goes first, so a touch due the same day waits. */
-export async function advanceSequences(now: Date): Promise<{
+export async function advanceSequences(now: Date, only?: string): Promise<{
   dropped: number;
   released: number;
   sent: number;
 }> {
-  const deadline = await sendDeadlineMails(now);
-  await start(now);
-  const dropped = await sweep(now);
-  const released = await release(now);
-  const sent = await sendDueTouches(now);
+  const deadline = only === undefined ? await sendDeadlineMails(now) : 0;
+  await start(now, only);
+  const dropped = await sweep(now, only);
+  const released = await release(now, only);
+  const sent = await sendDueTouches(now, only);
   // Last and outside the notes' count and pace, so it holds none of them up.
-  const checkout = await sendCheckoutMails(now);
+  const checkout = only === undefined ? await sendCheckoutMails(now) : 0;
   return { dropped, released, sent: deadline + sent + checkout };
 }
 
 /** Before the steps: every delivered page still inside its start deadline with no sequence, so a read that fails one hour is asked the next. */
-async function start(now: Date): Promise<void> {
-  const read = await leadStore().leadsInSequenceState([null]);
+async function start(now: Date, only?: string): Promise<void> {
+  const read = await leadsIn([null], only);
   if (!read.ok) throw new Error("leads unreadable: start");
   const since = now.getTime() - SEQUENCE_START_DEADLINE_DAYS * DAY_MS;
   for (const { email, domain, converted_at, first_page_state, page_delivered_at } of read.leads) {
@@ -114,9 +120,9 @@ async function start(now: Date): Promise<void> {
 }
 
 /** Step 1: `waiting` rows past `SEQUENCE_START_DEADLINE_DAYS` go to `dropped`, first and on every run, so the stored state is true. No path back. */
-async function sweep(now: Date): Promise<number> {
+async function sweep(now: Date, only?: string): Promise<number> {
   const store = leadStore();
-  const read = await store.leadsInSequenceState(["waiting"]);
+  const read = await leadsIn(["waiting"], only);
   if (!read.ok) throw new Error("leads unreadable: sweep");
 
   let dropped = 0;
@@ -144,9 +150,9 @@ async function sweep(now: Date): Promise<number> {
 }
 
 /** Step 2: for each address with nothing running, its oldest `waiting` row by delivery, never for a suppressed address. */
-async function release(now: Date): Promise<number> {
+async function release(now: Date, only?: string): Promise<number> {
   const store = leadStore();
-  const read = await store.leadsInSequenceState(["waiting", "running"]);
+  const read = await leadsIn(["waiting", "running"], only);
   if (!read.ok) throw new Error("leads unreadable: release");
 
   const byAddress = new Map<string, LeadRow[]>();
@@ -192,10 +198,10 @@ async function release(now: Date): Promise<number> {
 /** Step 3: every `running` row whose touch is due, measured from `sequence_started_at` (24, 72 and
  * 168 hours). Through `advanceLead`, as the `lead/nurture` job is, so the two cannot disagree on
  * what a touch does. */
-async function sendDueTouches(now: Date): Promise<number> {
+async function sendDueTouches(now: Date, only?: string): Promise<number> {
   if (heldForLastDay(now)) return 0;
   const store = leadStore();
-  const read = await store.leadsInSequenceState(["running"]);
+  const read = await leadsIn(["running"], only);
   if (!read.ok) throw new Error("leads unreadable: touches");
 
   let sent = 0;

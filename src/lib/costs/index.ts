@@ -12,6 +12,7 @@ import { withRobotsMemo } from "@/lib/egress/robots-memo";
 import { CAPS, FREE_DAY_C } from "@/lib/config/constants";
 import { killSwitchEngaged } from "@/jobs/kill-switch";
 import { now } from "@/lib/config/now";
+import { isTestCustomer } from "@/lib/test-customer/mark";
 import { pendingTask, readCache } from "./cache";
 import { openDayLedger, openSiteDayLedger, readFreeDaySpendCents, type SiteDayLedger } from "./daily";
 import { nameDraftOnRows, storeCollected, writeFetchRow } from "./ledger";
@@ -45,9 +46,9 @@ interface Tally {
  *  pass) spends from the same sum. */
 const openWeeks = new Map<string, Tally>();
 
-/** Why a call was refused. All five refuse alike (`{ skipped: "cap" }`,
+/** Why a call was refused. All refuse alike (`{ skipped: "cap" }`,
  *  degrade, never throw), so the reason is logged rather than returned. */
-type CapReason = "kill_switch" | "scan_cap" | "daily_ceiling" | "free_share" | "site_cap";
+type CapReason = "test_customer" | "scan_unreadable" | "kill_switch" | "scan_cap" | "daily_ceiling" | "free_share" | "site_cap";
 
 /** One line the first time a context refuses, naming the ceiling; a line per
  *  skipped call would bury it. */
@@ -231,6 +232,9 @@ export async function withCostContext<T>(
     return false;
   }
 
+  /** The test customer buys nothing, and a scan nobody can read may be its. */
+  const never = row.unreadable !== null ? "scan_unreadable" : isTestCustomer(row.domain) ? "test_customer" : null;
+
   function spentCents(): number {
     return tally.ledgered + tally.inFlight;
   }
@@ -239,6 +243,10 @@ export async function withCostContext<T>(
    *  calls in flight together never all pass the check before any of them has reserved. */
   async function reserve(source: string, cents: number): Promise<boolean> {
     // The one place spend is stopped, so a paid path nobody guarded is still held.
+    if (never !== null) {
+      if (never === "test_customer" && !capHitLogged) await (await import("@/lib/test-customer/stored")).unstored(source, row.domain!);
+      return refuse(never, source, 0);
+    }
     if (killSwitchEngaged()) return refuse("kill_switch", source, 0);
     // The product's day outranks this pass's headroom. Re-read so a pass beside this one is counted, with this
     // pass's in-flight calls added; this call may still carry the day over, and that crossing is the alert.
@@ -417,28 +425,23 @@ export async function withCostContext<T>(
  *
  *  `costCents` is `null` where the row could not be read — the `"add"`
  *  roll-up raises on that, for the reason its own caller states. `siteId`
- *  is `null` both for a row that carries no site (every free scan) and for
- *  a row that could not be read: an unreadable row is not evidence of a
- *  site whose cap could be reached, and the product's own ceiling still
- *  stands over the call either way. An unreadable site *total* does hold the
- *  call (`SiteDayLedger`); failing closed on whether there is a site at all
- *  would stop the free path too. The log line makes it visible. */
+ *  is `null` for a row that carries no site (every free scan). A row that
+ *  could not be read holds every call: it may be the test customer's. */
 async function readScanRow(
   scanId: string
-): Promise<{ costCents: number | null; siteId: string | null; tier: string | null; unreadable: string | null }> {
-  const { data, error } = await dbAdmin()
-    .from("scans")
-    .select("cost_cents, site_id, tier")
-    .eq("id", scanId)
-    .limit(1);
-  if (error) {
-    console.warn(JSON.stringify({ event: "scan_row_unreadable", scanId, reason: error.message }));
-    return { costCents: null, siteId: null, tier: null, unreadable: error.message };
+): Promise<{ costCents: number | null; siteId: string | null; tier: string | null; domain: string | null; unreadable: string | null }> {
+  const read = () => dbAdmin().from("scans").select("cost_cents, site_id, tier, domain").eq("id", scanId).limit(1);
+  // Read twice before it is unreadable: an unread row buys nothing, and one dropped read is no reason to stop a pass.
+  let { data, error } = await read();
+  if (data?.[0] === undefined) ({ data, error } = await read());
+  const row = data?.[0];
+  if (error !== null || row === undefined) {
+    const reason = error?.message ?? "no such scan";
+    console.warn(JSON.stringify({ event: "scan_row_unreadable", scanId, reason }));
+    return { costCents: null, siteId: null, tier: null, domain: null, unreadable: reason };
   }
-  const row = data?.[0] as { cost_cents?: unknown; site_id?: unknown; tier?: unknown } | undefined;
-  const cents = Number(row?.cost_cents ?? 0);
-  const siteId = typeof row?.site_id === "string" && row.site_id.length > 0 ? row.site_id : null;
-  return { costCents: Number.isFinite(cents) ? cents : 0, siteId, tier: typeof row?.tier === "string" ? row.tier : null, unreadable: null };
+  const cents = Number(row.cost_cents ?? 0);
+  return { costCents: Number.isFinite(cents) ? cents : 0, siteId: row.site_id === "" ? null : (row.site_id ?? null), tier: row.tier ?? null, domain: row.domain ?? null, unreadable: null };
 }
 
 /** What the row's week has spent: a weekly pass's row is all week; another row (a deep pass's) counts only the

@@ -5,6 +5,8 @@
 // leaves twice: as a link in both bodies and as RFC 8058's headers, since an inbox does not read
 // the body. It never throws and retries nothing; the caller's `event` makes a retry of the same
 // occasion one mail.
+import { isOwnerAlias } from "@/lib/account/owner";
+import { recordOpsEvent } from "@/lib/ops/events";
 import type { CopyKey } from "@/lib/presentation/copy";
 import type { CopyVars, MailBlock } from "./blocks/types";
 import { MAIL_KINDS, type MailKind } from "./kinds";
@@ -149,6 +151,8 @@ export async function sendEmail(input: SendInput): Promise<SendResult> {
 
   if (result.ok) {
     log({ kind: m.kind, recipient, outcome: "sent", omitted, vendorId: result.id });
+    // The owner's page lists what the test customer was sent.
+    if (isOwnerAlias(m.to)) await recordOpsEvent("test_customer_mail", m.to.toLowerCase(), m.kind);
     return { sent: true, id: result.id };
   }
 

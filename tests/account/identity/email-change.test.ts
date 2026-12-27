@@ -184,6 +184,9 @@ describe('REQ-077 c2 — the two refusals send no link and change nothing', () =
     });
     expect(sendCalls).toHaveLength(0);
     expect(state.users[0]?.pending_email).toBeNull();
+    // Nor does an account that cannot be read.
+    state.failAccountRead = true;
+    expect(await beginEmailChange(user.id, "next@example.com", NOW)).toMatchObject({ reason: "unavailable" });
     expect(auth.generated).toHaveLength(0);
   });
 

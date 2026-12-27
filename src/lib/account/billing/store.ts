@@ -19,6 +19,7 @@ import { everyRow } from "@/lib/db/rows";
 import { pagesLive } from "@/lib/measure/publications";
 import { SITE_PASS_TIERS } from "@/lib/scan/report";
 import { siteZone } from "@/lib/scan/weekly/week";
+import { isTestCustomer } from "@/lib/test-customer/mark";
 import { accessEndedAt, type AccessAccount } from "./status";
 
 /** The `users` row, as billing reads it. Narrow on purpose: a column not
@@ -211,11 +212,11 @@ export function supabaseBillingStore(): BillingStore {
     async payingSiteCount(at, siteId) {
       // A site with no account is excluded by the inner join, so the gate fails closed.
       const { data, error } = await everyRow(() => {
-        const sites = dbAdmin().from("sites").select("id, users!inner(email, plan_status, paid_through, cancelled_at, stripe_subscription_id, deleted_at)");
+        const sites = dbAdmin().from("sites").select("id, domain, users!inner(email, plan_status, paid_through, cancelled_at, stripe_subscription_id, deleted_at)");
         return (siteId === undefined ? sites : sites.eq("id", siteId)).order("id");
       });
       if (error) return { ok: false };
-      return { ok: true, count: data.filter((site) => accessEndedAt(site.users, at) === null).length };
+      return { ok: true, count: data.filter((site) => (siteId !== undefined || !isTestCustomer(site.domain)) && accessEndedAt(site.users, at) === null).length };
     },
 
     account: (userId) => oneAccount("id", userId),

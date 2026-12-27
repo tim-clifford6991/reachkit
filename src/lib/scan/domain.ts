@@ -4,6 +4,7 @@
 import { isIP } from "node:net";
 import { parse as pslParse } from "psl";
 import { hostOf } from "@/lib/host";
+import { isTestCustomer } from "@/lib/test-customer/mark";
 
 /** The product's one domain key. Produced only by `parseDomain`; every
  *  domain-keyed row, URL segment, cache key and counter uses this value. */
@@ -75,7 +76,7 @@ export function parseDomain(raw: string): DomainParse {
         problem: TOO_LONG_CODES.has(parsed.error.code) ? "too_long" : "not_a_hostname",
       };
     }
-    if (!parsed.listed) return { ok: false, problem: "no_public_suffix" };
+    if (!parsed.listed && !isTestCustomer(host)) return { ok: false, problem: "no_public_suffix" };
 
     return { ok: true, domain: host as CanonicalDomain };
   } catch {
