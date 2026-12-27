@@ -67,10 +67,9 @@ const STATES: readonly {
   {
     name: "address not connected",
     cookie: getUnconnectedAccountCookie,
-    // Two records: the card's own, and the provider guide's under "Help with this step".
     draws: {
       [byTestId("overview-connect")]: 1,
-      [`${byTestId("dns-record")}[data-host="${UNCONNECTED_HOST}"]`]: 2,
+      [`${byTestId("dns-record")}[data-host="${UNCONNECTED_HOST}"]`]: 1,
       [byTestId("overview-tiles")]: 0,
       [byTestId("shell-waiting-when")]: 0,
     },
@@ -79,11 +78,11 @@ const STATES: readonly {
     name: "address once live and broken now",
     cookie: getUnconnectedAccountCookie,
     before: () => sql(`update destinations set hostname_state = 'live', health_reason = 'unreachable' where site_id = '${UNCONNECTED_ACCOUNT.siteId}';`),
-    open: (page) => page.locator(`${byTestId("connect-other")} > summary`).click(),
+    open: (page) => page.locator(`${byTestId("dns-steps")} > summary`).click(),
     draws: {
       [byTestId("overview-connect")]: 1,
       [byTestId("connect-steps")]: 0,
-      [byTestId("dns-state")]: 0,
+      [byTestId("dns-wait")]: 0,
       [byTestId("overview-progress-later")]: 0,
     },
   },

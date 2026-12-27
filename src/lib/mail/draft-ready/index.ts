@@ -20,8 +20,6 @@ import { pageTitle } from "@/lib/presentation/page-title";
 import { explainChoice } from "@/lib/opportunities";
 import { machineDraftFor } from "@/lib/publish/machine";
 import { neverClaimOf, overdueDay, siteHold, waitsItsTurn } from "@/lib/publish/publishable/goes-live";
-import { nameInZone } from "@/lib/publish/destinations/hosted/dns-guide";
-import { recordForHost } from "@/lib/publish/setup/cards";
 import {
   issueVetoLink,
   recordTold,
@@ -32,10 +30,10 @@ import {
 import { sendEmail, type SendResult } from "../send";
 import { pairKeyOf, settingsOf } from "@/lib/publish/settings/pair";
 import { siteZone } from "@/lib/scan/weekly/week";
+import { recordGuide } from "../record";
 import {
   buildDraftReady,
   type DraftReadyPage,
-  type DraftReadyRecord,
   type DraftReadyWhy,
   type TellableTelling,
 } from "../templates/draft-ready";
@@ -57,16 +55,6 @@ export type DraftReadyOutcome =
 /** The stop link's absolute address (`GET /veto/{token}`): a mail has no host, so the origin comes from the binding; `vetoLinkPath` owns the path. */
 function stopHref(token: string): string {
   return new URL(vetoLinkPath(token), env.NEXT_PUBLIC_APP_URL).toString();
-}
-
-/** The setting an unconnected hosted address needs, written as the Overview writes it, with this site's own value. */
-async function withRecord(telling: TellableTelling, siteId: string): Promise<{ record?: DraftReadyRecord }> {
-  if (telling.destination === null) return {};
-  const host = telling.destination.site;
-  const { siteEdgeOf } = await import("@/lib/publish/destinations/hosted/hostname");
-  const record = recordForHost({ hostname: host, siteEdge: await siteEdgeOf(siteId) });
-  if (record === null) return {};
-  return { record: { type: record.type, name: nameInZone(record.name, host.slice(host.indexOf(".") + 1)), value: record.value } };
 }
 
 /** The publish moment in the customer's zone, else UTC, the zone the page publishes in. */
@@ -106,6 +94,7 @@ export async function sendDraftReadyMail(a: {
   // §12's "title, why-data": the draft's title and body and §7's stored evidence, both read, never re-measured or composed.
   const page = await readPage(a.draftId);
 
+  const record = telling.destination === null ? null : await recordGuide({ siteId: draft.siteId, host: telling.destination.site });
   const mail = buildDraftReady({
     telling: telling as TellableTelling,
     ...(page.page === null ? {} : { page: page.page }),
@@ -118,7 +107,7 @@ export async function sendDraftReadyMail(a: {
     ...(telling.stopAction.token !== ""
       ? { stopHref: stopHref(telling.stopAction.token) }
       : {}),
-    ...(await withRecord(telling as TellableTelling, draft.siteId)),
+    ...(record === null ? {} : { record }),
   });
 
   // Setup done and connected, where due, go first, so the sequence reads in order.

@@ -23,15 +23,13 @@ export async function sendToWebPerson(a: { host: string; to: string }): Promise<
 
   const { siteAddressFor } = await import("../setup/_setup/store");
   const { hostFor } = await import("@/lib/publish/destinations/hosted/label");
-  const { recordForHost } = await import("@/lib/publish/setup/cards");
-  const { siteEdgeOf } = await import("@/lib/publish/destinations/hosted/hostname");
+  const { recordGuide } = await import("@/lib/mail/record");
   const site = await siteAddressFor(session.userId);
   const domain = site?.domain.trim().toLowerCase() ?? "";
   const host = a.host.trim().toLowerCase();
-  const record = site === null ? null : recordForHost({ hostname: host, siteEdge: await siteEdgeOf(site.siteId) });
-  if (site === null || domain === "" || record === null || hostFor({ label: host.split(".")[0] ?? "", domain }) !== host) {
-    return { outcome: "refused", because: "no_host" };
-  }
+  const own = site !== null && domain !== "" && hostFor({ label: host.split(".")[0] ?? "", domain }) === host;
+  const view = own ? await recordGuide({ siteId: site.siteId, host }) : null;
+  if (site === null || view === null) return { outcome: "refused", because: "no_host" };
 
   const buyer = await accountCard(session.userId);
   if (buyer === null) return { outcome: "failed" };
@@ -42,15 +40,11 @@ export async function sendToWebPerson(a: { host: string; to: string }): Promise<
   if (taken === "unavailable") return { outcome: "failed" };
   if (!taken) return { outcome: "refused", because: "limited" };
 
-  const { dnsWhereFrom, dnsZoneOf } = await import("@/lib/publish/destinations/hosted/dns-provider");
-  const { guideView } = await import("@/lib/publish/destinations/hosted/dns-guide");
-  const { nameserversOf } = await import("@/lib/egress");
-  const zone = dnsZoneOf(domain) ?? domain;
-  const where = dnsWhereFrom(await nameserversOf(zone).catch(() => null));
-
   const { buildWebPersonMail } = await import("@/lib/mail/templates/web-person");
   const { sendEmail } = await import("@/lib/mail/send");
-  const mail = buildWebPersonMail({ domain, host, view: guideView({ record, where, zone }) });
+  const { hostedHostFor } = await import("@/lib/publish/destinations/hosted/hostname");
+  const again = (await hostedHostFor(site.siteId).catch(() => null))?.state === "live";
+  const mail = buildWebPersonMail({ domain, host, email: buyer.email, again, view });
   const sent = await sendEmail({ kind: "web-person", to, replyTo: buyer.email, event: `${host}/${new Date().toISOString().slice(0, 10)}`, ...mail });
   return sent.sent ? { outcome: "sent" } : { outcome: "failed" };
 }

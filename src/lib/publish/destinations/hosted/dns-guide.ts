@@ -4,7 +4,7 @@
 import type { CopyKey } from "@/lib/presentation/copy";
 import type { DnsGuideId, DnsWhere } from "./dns-provider";
 /** Every word a guide draws, so a screen can be handed them as one closed set. */
-export type GuideKey = Extract<CopyKey, `setup.destination.${string}`>;
+export type GuideKey = Extract<CopyKey, `setup.destination.${string}` | `setup.connect.record.title${string}`>;
 
 /** Which of the record's values a field is filled with, or a fixed word
  *  from the provider's own dashboard. */
@@ -15,7 +15,7 @@ export interface DnsGuide {
   steps: readonly GuideKey[];
   /** The record as the provider's form asks for it, top to bottom. */
   fields: readonly { label: GuideKey; value: GuideValue }[];
-  /** The provider's DNS page for `zone`, or `null` with no stable address. */
+  /** The provider's page for `zone`, or its list of domains; `null` with no address its own site answers. */
   link: ((zone: string) => string) | null;
   /** Cloudflare's one proxy instruction is drawn beside the steps. */
   proxy: boolean;
@@ -84,11 +84,11 @@ export const DNS_GUIDES: Readonly<Record<DnsGuideId, DnsGuide>> = {
       "setup.destination.guide.squarespace.4",
     ],
     fields: [
-      { label: "setup.destination.guide.field.host", value: NAME },
       { label: "setup.destination.guide.field.type", value: TYPE },
+      { label: "setup.destination.guide.field.name", value: NAME },
       { label: "setup.destination.guide.field.data", value: TARGET },
     ],
-    link: (zone) => `https://account.squarespace.com/domains/managed/${encodeURIComponent(zone)}/dns/dns-settings`,
+    link: () => "https://account.squarespace.com/domains",
     proxy: false,
   },
   route53: {
@@ -151,7 +151,8 @@ export type GuideRow = { label: GuideKey; from: "name" | "type" | "target"; text
 /** What the record block and the web person's mail both draw, so the two cannot differ. */
 export interface GuideView {
   id: DnsGuideId;
-  where: { key: GuideKey; vars: Record<string, string> };
+  /** The heading over the record: the company, or the domain where the company is not known. */
+  title: { key: GuideKey; vars: Record<string, string> };
   steps: readonly { key: GuideKey; vars: Record<string, string> }[];
   rows: readonly GuideRow[];
   proxy: boolean;
@@ -163,15 +164,12 @@ export function guideView(a: { record: { type: string; name: string; value: stri
   const guide = DNS_GUIDES[id];
   const slots = { zone: a.zone, name: nameInZone(a.record.name, a.zone), host: a.record.name };
   const texts = { name: slots.name, type: a.record.type, target: a.record.value };
-  const where: GuideView["where"] =
-    a.where.kind === "provider"
-      ? { key: "setup.destination.dnsAt" as const, vars: { provider: a.where.provider } }
-      : a.where.kind === "nameserver"
-        ? { key: "setup.destination.dnsNameserver" as const, vars: { nameserver: a.where.nameserver } }
-        : { key: "setup.destination.dnsWhere" as const, vars: {} };
   return {
     id,
-    where,
+    title:
+      a.where.kind === "provider"
+        ? { key: "setup.connect.record.title", vars: { provider: a.where.provider } }
+        : { key: "setup.connect.record.title.unknown", vars: { domain: a.zone } },
     steps: guide.steps.map((key) => ({ key, vars: slots })),
     rows: guide.fields.map(({ label, value }) =>
       "word" in value ? { label, word: value.word } : { label, from: value.from, text: texts[value.from] },
