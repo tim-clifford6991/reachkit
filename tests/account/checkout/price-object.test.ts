@@ -21,9 +21,9 @@ const {
   PriceObjectMismatch,
   PriceObjectUnknown,
   assertPriceMatchesSpec,
-  keyModeOf,
 } = await import("@/lib/account/checkout/price-object");
 const { assertLivePriceMatchesSpec } = await import("@/lib/account/checkout/price-object");
+const { keyModeOf } = await import("@/lib/account/stripe/client");
 const { newStripeDouble, stripeDouble } = await import("../stripe-double");
 
 /** A live Price that matches the spec exactly — the base every difference

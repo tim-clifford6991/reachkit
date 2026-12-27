@@ -31,6 +31,8 @@ interface ToolPageProps<T> {
   readonly Result: (p: { found: T; example: boolean }) => React.JSX.Element;
   /** The tool's own text, between its answer and the closing. */
   readonly children?: React.ReactNode;
+  /** What the page holds only until an address is typed, so nothing stands between an answer and the closing. */
+  readonly before?: React.ReactNode;
 }
 
 export async function ToolPage<T>(p: ToolPageProps<T>): Promise<React.JSX.Element> {
@@ -68,6 +70,7 @@ export async function ToolPage<T>(p: ToolPageProps<T>): Promise<React.JSX.Elemen
       {result}
       <div className="flex min-w-0 flex-col gap-10 pt-6">
         {p.children}
+        {value === "" ? p.before : null}
         {close}
       </div>
     </LibraryPage>

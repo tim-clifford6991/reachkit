@@ -442,7 +442,7 @@ describe("openSubscription — provisioning's own stamp", () => {
       subscriptionDouble({ id: "sub_1", customer: "cus_u1", periodEnd })
     );
 
-    expect(await openSubscription({ userId: "u1", subscriptionId: "sub_1" })).toEqual({ ok: true, transient: false });
+    expect(await openSubscription({ userId: "u1", subscriptionId: "sub_1", mode: "main" })).toEqual({ ok: true, transient: false });
     expect(storedUser(state).paid_through).toBe(periodEnd.toISOString());
     expect(storedUser(state).stripe_subscription_id).toBe("sub_1");
   });
@@ -456,14 +456,14 @@ describe("openSubscription — provisioning's own stamp", () => {
       "sub_1",
       subscriptionDouble({ id: "sub_1", customer: "cus_u1", periodEnd })
     );
-    await openSubscription({ userId: "u1", subscriptionId: "sub_1" });
+    await openSubscription({ userId: "u1", subscriptionId: "sub_1", mode: "main" });
     expect(storedUser(state).last_subscription_event_id).toBeNull();
   });
 
   it("a vendor that cannot be read leaves the account open on the column's default", async () => {
     state.users.push(account({ id: "u1", paid_through: NOW.toISOString() }));
     vendor.subscriptionRetrieveError = new Error("stripe is down");
-    expect(await openSubscription({ userId: "u1", subscriptionId: "sub_1" })).toEqual({
+    expect(await openSubscription({ userId: "u1", subscriptionId: "sub_1", mode: "main" })).toEqual({
       ok: false,
       transient: false,
     });

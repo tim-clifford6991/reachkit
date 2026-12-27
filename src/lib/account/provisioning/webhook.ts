@@ -22,8 +22,7 @@
 // This module creates no table and writes no row of its own. The durable
 // record that lets a replayed delivery be recognised is the `users` row's
 // `checkout_session_id`, which the provisioning branch writes.
-import { env } from "@/lib/config/env";
-import { stripe, type Stripe } from "../stripe/client";
+import { stripe, stripeValues, type Stripe, type StripeMode } from "../stripe/client";
 import { redeliver } from "../stripe/transient";
 import { STRIPE_EVENTS, type StripeEventRoute } from "./events";
 
@@ -40,11 +39,13 @@ function log(fields: { outcome: string; type: string | null }): void {
 
 export async function handleStripeWebhook(
   rawBody: Buffer,
-  signature: string
+  signature: string,
+  /** Which address it arrived at: each mode has its own, with its own secret. */
+  mode: StripeMode = "main"
 ): Promise<WebhookResult> {
   let event: Stripe.Event;
   try {
-    event = stripe().webhooks.constructEvent(rawBody, signature, env.STRIPE_WEBHOOK_SECRET);
+    event = stripe(mode).webhooks.constructEvent(rawBody, signature, stripeValues(mode).webhookSecret);
   } catch {
     // Nothing has been parsed, nothing has been read and no other module
     // has been called. A tampered body, a wrong secret, a stale timestamp
@@ -60,6 +61,12 @@ export async function handleStripeWebhook(
     return { handled: true, event: event.type, route: "ignore" };
   }
 
+  // Only an event Stripe itself calls a test one, about a checkout the owner started, gets further than this at the test address.
+  if (mode === "test" && (event.livemode !== false || (route === "provision" && (await (await import("../stripe/mode")).sessionMode((event.data.object as Stripe.Checkout.Session).id)) !== "test"))) {
+    log({ outcome: "wrong_mode", type: event.type });
+    return { handled: true, event: event.type, route: "ignore" };
+  }
+
   if (route === "provision") {
     const session = event.data.object as Stripe.Checkout.Session;
     // Imported lazily, so this module and `provision.ts` form no load-time cycle through the store.
@@ -69,10 +76,10 @@ export async function handleStripeWebhook(
     if ((await provisionFromPayment(session.id))?.retry === true) redeliver("provision");
   } else if (route === "subscription") {
     const { onSubscriptionEvent } = await import("../billing");
-    await onSubscriptionEvent(event);
+    await onSubscriptionEvent(event, mode);
   } else if (route === "end") {
     const { onRefundOrDispute } = await import("../billing");
-    await onRefundOrDispute(event);
+    await onRefundOrDispute(event, mode);
   }
 
   log({ outcome: route, type: event.type });
