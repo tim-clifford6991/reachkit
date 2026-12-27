@@ -1,15 +1,7 @@
 // tests/account/stripe-double.ts — the vendor the payment suites drive.
 //
-// `setStripe()` takes the SDK's own type, so this double is cast at exactly
-// one place and every call site is type-checked against Stripe's real
-// signatures. What it records is what the assertions are about: which
-// sessions were created, which subscriptions were cancelled, and whether a
-// charge was ever made.
-//
-// **`chargesCreated` is asserted to stay zero on both backstop paths.**
-// REQ-024 criterion 6 — "with no second charge" — is the property most
-// easily broken by a well-meant fix, and a counter that no code path
-// increments is the only way to see it did not happen.
+// It is cast to the SDK's type in one place and records what the assertions are about. `chargesCreated` must stay zero on every
+// second payment: a counter no code path increments is the only way to see that no second charge was made.
 import Stripe from "stripe";
 
 export interface StripeDoubleState {
