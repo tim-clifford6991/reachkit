@@ -100,7 +100,7 @@ it("the page a buyer read is their site's first draft once, as stored", async ()
   const topic = (await owedTopic(site, new Date()))!;
   const asked = { siteId: site, opportunity: { id: topic, targetQuery: "Who bakes for bakery.com?" }, publishDate: "2027-01-04" };
   const draft = await draftOwed(asked);
-  expect(one(`select title || '|' || body_md || '|' || state from drafts where id = '${draft}';`)).toBe("Cakes from bakery.com|We bake.|generating");
+  expect(one(`select title || ' / ' || body_md || ' / ' || state from drafts where id = '${draft}';`)).toBe("Cakes from bakery.com / We bake. / generating");
   expect([await owedTopic(site, new Date()), await draftOwed(asked)]).toEqual([null, null]);
   expect(written.filter((website) => website === "bakery.com")).toHaveLength(1);
 });
