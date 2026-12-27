@@ -398,3 +398,7 @@ export const ASKED_DEMAND_RESULTS = 3;
 
 /** When a draft's row is taken back from a dead run: longer than a run's `write` → `review` gap, its step retries and its queue included, so a live run's row is not taken. */
 export const DRAFT_RUN_FLOOR_MS = 2 * 60 * 60_000;
+
+/** The free first page (SPEC §2). `pages`: the most of a site read. `chars`: the text of them read for its question, and kept
+ *  for a retry; a site with more is read in a part of each page. `sentenceChars`: what is read of a visitor's own words. */
+export const FIRST_PAGE = Object.freeze({ pages: 20, chars: 70_000, sentenceChars: 1000 } as const);

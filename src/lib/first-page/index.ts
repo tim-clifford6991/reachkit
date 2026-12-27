@@ -42,14 +42,18 @@ export async function firstPage(a: FirstPageInput): Promise<FirstPageResult> {
   const { business, chatgpt, page } = example(a.website.replace(/^https?:\/\//, "").replace(/\/.*$/, ""));
   const has = (part: string) => a.saved?.[part] === true;
   if (a.website.includes("unreadable") && a.sentence === undefined) return failed("site_unreadable", "The home page did not load.", "no", 0);
-  if (!has("read")) await wait();
-  await a.onStage({ done: "read", pages: 12 });
+  const pages = a.sentence === undefined ? 12 : 0;
+  for (let read = 4; !has("read") && read <= pages; read += 4) {
+    await wait();
+    await a.onStage({ at: "reading", pages: read });
+  }
+  await a.onStage({ done: "read", pages });
   await a.save({ ...a.saved, version: 1, read: true });
-  if (a.upTo === "read") return { kind: "read", pages: 12 };
+  if (a.upTo === "read") return { kind: "read", pages };
   if (a.website.includes("tomorrow")) return failed("day_budget_used", "The day's free budget is used.", "tomorrow", 0);
   if (!has("question")) await wait();
   if (a.website.includes("covered")) return failed("no_question", "Every question this site has facts for is answered by one of its pages.", "no", 5.2);
-  await a.onStage({ done: "question", question: QUESTION });
+  await a.onStage({ done: "question", question: QUESTION, pagesChecked: pages });
   await a.save({ ...a.saved, version: 1, read: true, question: true });
   if (a.upTo === "question") return { kind: "question", question: QUESTION, nextQuestions: NEXT, business, cents: 5.2 };
   await wait();

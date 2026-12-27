@@ -1,12 +1,15 @@
 // The free first page: what the flow around it hands in and gets back. Every value that is saved or returned is plain JSON.
 import type { Country, Language } from "@/lib/locale/locales";
 
-/** What is finished, told once each, with what a screen may show of it. The first of `read`, `question`, `asked`, `written`,
- *  `checked` not yet told is the one running; `asked` and `written` run together, so either may be told first. */
+/** Told as it happens, with what a screen may show of it. A call that starts from what was saved tells the finished ones
+ *  again. `asked` and `written` run together, so either may be told first. */
 export type FirstPageStage =
+  /** Every page read so far, as each one arrives. */
+  | { at: "reading"; pages: number }
   | { done: "read"; pages: number }
-  | { done: "question"; question: string }
-  /** `null`: ChatGPT gave no answer in time. The page does not wait for it. */
+  /** None of the `pagesChecked` pages answers it; 0 where the visitor's own words stand in for the site. */
+  | { done: "question"; question: string; pagesChecked: number }
+  /** `null`: ChatGPT gave no answer in time. That is no failure, and the page does not wait for it. */
   | { done: "asked"; chatgpt: ChatGptAnswer | null }
   | { done: "written" }
   | { done: "checked" };
@@ -16,7 +19,8 @@ export interface FirstPageInput {
   scanId: string;
   /** The visitor's website as they typed it. */
   website: string;
-  /** What they sell and where, in their own words: given where the site could not be read (`site_unreadable`). */
+  /** What they sell, where and what it costs, in the visitor's own words, where the site could not be read
+   *  (`site_unreadable`). The page is then written from this alone. At most `FIRST_PAGE.sentenceChars` of it are read. */
   sentence?: string;
   /** Where to stop. `read` costs nothing, so it may run before the email address is known; the other two spend. */
   upTo: "read" | "question" | "page";
@@ -36,7 +40,7 @@ export type FirstPageResult =
 export interface FirstPageFailure {
   kind: "failed";
   reason:
-    /** Ask for the one sentence, then call again with it. */
+    /** Ask what they sell, where and what it costs, then call again with it as `sentence`. */
     | "site_unreadable"
     /** Every question the site has facts for is answered by a page of theirs, or it holds no facts to answer one. */
     | "no_question"
