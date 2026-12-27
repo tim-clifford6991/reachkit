@@ -1,4 +1,4 @@
-// The free first page's presses (SPEC §2). Each asks the switch again: an action answers any request, whichever page drew it.
+// The free first page's presses (SPEC §2). The two that ask for a new page ask the switch again: an action answers any request, whichever page drew it.
 "use server";
 
 import { after } from "next/server";
@@ -80,9 +80,9 @@ export async function sendEmailAddress(visitId: string, _: Asked, form: FormData
   redirect(ownPath(answer.leadId), RedirectType.replace);
 }
 
+/** A page once asked for answers its link and its buttons whatever the switch says since. */
 async function flowLead(leadId: string): Promise<LeadRow> {
   const read = await leadStore().readLead(leadId);
-  await flowOnly(read.ok ? read.lead?.domain : undefined);
   if (!read.ok || read.lead?.flow !== true) redirect("/first-page");
   return read.lead;
 }

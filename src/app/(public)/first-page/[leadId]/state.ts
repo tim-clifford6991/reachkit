@@ -11,7 +11,6 @@ import { opportunityStore } from "@/lib/opportunities/store";
 import { reportOrNone, type FreePageSection, type StoredReport } from "@/lib/scan/report";
 import { exampleState } from "@/lib/free-page/example";
 import { flowStateOf, type FlowState } from "@/lib/free-page/state";
-import { flowOnly } from "@/lib/free-page/switch";
 import { isDomainRemoved } from "@/lib/scan/removal";
 import { FIXTURE_REPORT } from "../../scan/[domain]/_fixture/states";
 import { missingPagesOf, type MissingPage } from "../../scan/[domain]/_problems/model";
@@ -134,7 +133,6 @@ export async function resolveFirstPage(leadId: string): Promise<FirstPageState |
   if (lead === null) return null;
   if (await removed(lead.domain)) return { kind: "removed", domain: lead.domain };
   if (lead.flow) {
-    await flowOnly(lead.domain);
     const state = await flowStateOf(lead, new Date());
     return state.kind === "site" ? paid(state.siteId, lead.domain) : state;
   }

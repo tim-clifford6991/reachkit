@@ -1,4 +1,4 @@
-// The free first page's one switch: until `FREE_PAGE.open`, every screen and press of the flow answers the owner alone.
+// The free first page's one switch: until `FREE_PAGE.open`, every screen and press that leads to a new page answers the owner alone.
 import { notFound } from "next/navigation";
 import { currentSession } from "@/lib/account/identity";
 import { isOwner } from "@/lib/account/owner";
@@ -12,7 +12,7 @@ export async function flowAllowed(website?: string): Promise<boolean> {
   return session !== null && (await isOwner(session.userId));
 }
 
-/** Asked again by every screen and every press: an action is an address of its own, open to any request. */
+/** Asked by every screen and press that leads to a new page: an action is an address of its own, open to any request. */
 export async function flowOnly(website?: string): Promise<void> {
   if (!(await flowAllowed(website))) notFound();
 }
