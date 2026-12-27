@@ -1,13 +1,13 @@
 // tests/publish/publishable/schema.test.ts — the columns the veto leaf
-// writes, and the two statements it depends on.
+// writes, and the settings save it depends on.
 //
 // **Promoted to a live-schema suite (issue #78, via #6).** Every assertion
 // here used to be against the migration *text*, because a line in
 // `LIVE_SCHEMA_TESTS` (`vitest.config.ts`) was the owner's to add and a
 // feature PR could not add it. Issue #6 owns that file: the baseline plus
 // `*_sites_timezone_column*`, `*_drafts_core*`, `*_drafts_veto*` and
-// `*_sites_settings*` are applied to the scratch database, and the two
-// functions are now called rather than read.
+// `*_sites_settings*` are applied to the scratch database, and the
+// save is called rather than read.
 //
 // **Run this file with `--no-file-parallelism`** alongside the rest of the
 // `db` project — every file in it resets and rebuilds the same physical
@@ -129,7 +129,6 @@ describe("the telling and the token are columns on `drafts`", () => {
     ["told", "jsonb"],
     ["veto_token_hash", "text"],
     ["veto_token_expires_at", "timestamp with time zone"],
-    ["veto_token_used_at", "timestamp with time zone"],
   ])("adds `%s`, nullable", (column, type) => {
     expect(columnOf("drafts", column)).toEqual([type, "YES"]);
   });
@@ -146,55 +145,6 @@ describe("the telling and the token are columns on `drafts`", () => {
     // The index is partial: a draft with no link is not a draft sharing one.
     expect(() => insertDraft()).not.toThrow();
     expect(() => insertDraft()).not.toThrow();
-  });
-});
-
-describe("the redemption is one statement", () => {
-  it("it marks the token used in the same statement that reads it, so a double click cannot skip twice", () => {
-    const id = insertDraft({
-      columns: {
-        veto_token_hash: "'redeem-once'",
-        veto_token_expires_at: "now() + interval '1 hour'",
-      },
-    });
-    const first = psqlRows(`select draft_id, state from redeem_veto_token('redeem-once', now());`);
-    expect(first).toEqual([[id, "in_review"]]);
-    // The second click redeems nothing: the row no longer matches.
-    expect(psqlRows(`select count(*) from redeem_veto_token('redeem-once', now());`)).toEqual([["0"]]);
-    expect(psqlRows(`select veto_token_used_at is null from drafts where id = '${id}';`)).toEqual([["f"]]);
-  });
-
-  it("it refuses an expired token", () => {
-    insertDraft({
-      columns: {
-        veto_token_hash: "'redeem-expired'",
-        veto_token_expires_at: "now() - interval '1 second'",
-      },
-    });
-    expect(psqlRows(`select count(*) from redeem_veto_token('redeem-expired', now());`)).toEqual([["0"]]);
-    expect(
-      psqlRows(`select veto_token_used_at is null from drafts where veto_token_hash = 'redeem-expired';`)
-    ).toEqual([["t"]]);
-  });
-
-  it("it moves no page — the `in_review → skipped` move stays `transition()`'s", () => {
-    const id = insertDraft({
-      columns: {
-        veto_token_hash: "'redeem-no-move'",
-        veto_token_expires_at: "now() + interval '1 hour'",
-      },
-    });
-    psql(["-v", "ON_ERROR_STOP=1", "-c", `select * from redeem_veto_token('redeem-no-move', now());`]);
-    expect(psqlRows(`select state from drafts where id = '${id}';`)).toEqual([["in_review"]]);
-    expect(bodyContains("redeem_veto_token", "skipped")).toBe(false);
-  });
-
-  it("it compares a hash the caller computed, so no token reaches the database", () => {
-    const [row] = psqlRows(
-      `select pg_get_function_arguments(p.oid) from pg_proc p join pg_namespace n on n.oid = p.pronamespace ` +
-        `where n.nspname = 'public' and p.proname = 'redeem_veto_token';`
-    );
-    expect(row?.[0]).toContain("p_token_hash text");
   });
 });
 

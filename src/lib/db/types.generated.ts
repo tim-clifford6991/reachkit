@@ -37,48 +37,9 @@ export type Database = {
         }
         Relationships: []
       }
-      danger_tickets: {
-        Row: {
-          action: string
-          created_at: string
-          expires_at: string
-          site_id: string
-          spent_at: string | null
-          taken_at: string | null
-          ticket: string
-        }
-        Insert: {
-          action: string
-          created_at?: string
-          expires_at: string
-          site_id: string
-          spent_at?: string | null
-          taken_at?: string | null
-          ticket: string
-        }
-        Update: {
-          action?: string
-          created_at?: string
-          expires_at?: string
-          site_id?: string
-          spent_at?: string | null
-          taken_at?: string | null
-          ticket?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "danger_tickets_site_id_fkey"
-            columns: ["site_id"]
-            isOneToOne: false
-            referencedRelation: "sites"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
       destinations: {
         Row: {
           broken_mail_sent_at: string | null
-          config: Json | null
           created_at: string
           deleted_at: string | null
           health: string
@@ -95,7 +56,6 @@ export type Database = {
         }
         Insert: {
           broken_mail_sent_at?: string | null
-          config?: Json | null
           created_at?: string
           deleted_at?: string | null
           health?: string
@@ -112,7 +72,6 @@ export type Database = {
         }
         Update: {
           broken_mail_sent_at?: string | null
-          config?: Json | null
           created_at?: string
           deleted_at?: string | null
           health?: string
@@ -224,7 +183,6 @@ export type Database = {
           veto_deadline: string | null
           veto_token_expires_at: string | null
           veto_token_hash: string | null
-          veto_token_used_at: string | null
         }
         Insert: {
           attribution?: string | null
@@ -250,7 +208,6 @@ export type Database = {
           veto_deadline?: string | null
           veto_token_expires_at?: string | null
           veto_token_hash?: string | null
-          veto_token_used_at?: string | null
         }
         Update: {
           attribution?: string | null
@@ -276,7 +233,6 @@ export type Database = {
           veto_deadline?: string | null
           veto_token_expires_at?: string | null
           veto_token_hash?: string | null
-          veto_token_used_at?: string | null
         }
         Relationships: [
           {
@@ -611,7 +567,6 @@ export type Database = {
       }
       known_content: {
         Row: {
-          headings: string
           id: string
           live: boolean
           published_at: string | null
@@ -624,7 +579,6 @@ export type Database = {
           url: string | null
         }
         Insert: {
-          headings?: string
           id?: string
           live?: boolean
           published_at?: string | null
@@ -637,7 +591,6 @@ export type Database = {
           url?: string | null
         }
         Update: {
-          headings?: string
           id?: string
           live?: boolean
           published_at?: string | null
@@ -1738,8 +1691,6 @@ export type Database = {
           currency: string
           day: string
           deposited_cents: number | null
-          domain: string
-          estimated_cents: number | null
           id: string
           kind: string
           read_at: string
@@ -1752,8 +1703,6 @@ export type Database = {
           currency?: string
           day: string
           deposited_cents?: number | null
-          domain?: string
-          estimated_cents?: number | null
           id?: string
           kind: string
           read_at?: string
@@ -1766,8 +1715,6 @@ export type Database = {
           currency?: string
           day?: string
           deposited_cents?: number | null
-          domain?: string
-          estimated_cents?: number | null
           id?: string
           kind?: string
           read_at?: string
@@ -1863,7 +1810,6 @@ export type Database = {
       known_content_near: {
         Args: { p_limit?: number; p_query: string; p_site_id: string }
         Returns: {
-          headings: string
           id: string
           live: boolean
           published_at: string | null
@@ -1905,13 +1851,6 @@ export type Database = {
           p_site_id: string
         }
         Returns: undefined
-      }
-      redeem_veto_token: {
-        Args: { p_now: string; p_token_hash: string }
-        Returns: {
-          draft_id: string
-          state: string
-        }[]
       }
       report_md5: {
         Args: { s: Database["public"]["Tables"]["scans"]["Row"] }

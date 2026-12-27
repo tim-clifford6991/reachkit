@@ -26,7 +26,6 @@ function source(name: string): string {
 }
 
 const USERS_ERASURE = "20260906150000_users_erasure_columns.sql";
-const TICKETS = "20260906150100_users_erasure_tickets.sql";
 
 describe("REQ-079 c7 — the promised purge date is stored, and the tombstone is not re-created", () => {
   it("users.purge_due_at is added, nullable and timestamped", () => {
@@ -52,31 +51,6 @@ describe("REQ-079 c7 — the promised purge date is stored, and the tombstone is
   it("the promised date's comment says it is never recomputed", () => {
     expect(source(USERS_ERASURE)).toMatch(/comment on column users\.purge_due_at is/);
     expect(source(USERS_ERASURE)).toMatch(/never recomputed/);
-  });
-});
-
-describe("REQ-079 c2 — a ticket is a row with taken_at, spent_at and an expiry", () => {
-  it("danger_tickets carries taken_at, spent_at and expires_at", () => {
-    const sql = source(TICKETS);
-    expect(sql).toMatch(/create table danger_tickets/);
-    expect(sql).toMatch(/taken_at timestamptz null/);
-    expect(sql).toMatch(/spent_at timestamptz null/);
-    expect(sql).toMatch(/expires_at timestamptz not null/);
-  });
-
-  it("its action column admits exactly the two REQ-079 c1 closes the offer at", () => {
-    expect(source(TICKETS)).toMatch(
-      /check \(action in \('unpublish_all', 'delete_account'\)\)/
-    );
-  });
-
-  it("RLS is on and it carries a policy, so the table cannot leak by omission", () => {
-    expect(source(TICKETS)).toMatch(/alter table danger_tickets enable row level security/);
-    expect(source(TICKETS)).toMatch(/create policy danger_tickets_no_access/);
-  });
-
-  it("its foreign key carries no cascade — the purge removes the row with the account", () => {
-    expect(source(TICKETS)).toMatch(/site_id uuid not null references sites \(id\)(?!\s+on delete)/);
   });
 });
 
