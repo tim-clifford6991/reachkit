@@ -19,7 +19,9 @@ export interface FlowLead {
 /** The reader's own page, absolute: an inbox resolves no relative path. */
 export const ownHref = (leadId: string, hash = ""): string => new URL(ownPath(leadId, hash), env.NEXT_PUBLIC_APP_URL).toString();
 
-const REASON = "flow.mail.reason" satisfies CopyKey;
+const REASON = "flow.mail.reason.plain" satisfies CopyKey;
+/** The first mail alone promises the notes after it. */
+const FIRST_REASON = "flow.mail.reason" satisfies CopyKey;
 const OPEN = "flow.mail.open" satisfies CopyKey;
 const NOT_LIVE = "first-page.not-live" satisfies CopyKey;
 
@@ -27,19 +29,19 @@ const key = (named: CopyKey): CopyKey => named;
 const say = (text: CopyKey, vars?: CopyVars): MailBlock => ({ block: "paragraph", text, ...(vars === undefined ? {} : { vars }) });
 const head = (text: CopyKey, vars?: CopyVars): MailBlock => ({ block: "heading", level: 1, text, ...(vars === undefined ? {} : { vars }) });
 const frame = (lead: FlowLead, page: FirstPage): MailBlock => ({ block: "pageBody", pageTitle: page.title, written: true, markdown: firstLinesText(page.bodyMarkdown), badge: NOT_LIVE, pageHref: ownHref(lead.id) });
-const framed = (lead: FlowLead, mail: Pick<LeadMail, "subject" | "subjectVars" | "preheader" | "preheaderVars" | "blocks">): LeadMail => ({
+const framed = (lead: FlowLead, mail: Pick<LeadMail, "subject" | "subjectVars" | "preheader" | "preheaderVars" | "blocks">, reason: CopyKey = REASON): LeadMail => ({
   ...mail,
-  reason: REASON,
+  reason,
   reasonVars: { domain: lead.domain },
   optOut: { ...optOutControlFor(lead.email), mechanism: "stop" },
 });
 
-export function buildFlowPage(lead: FlowLead, page: FirstPage, at: Date): LeadMail {
+export function buildFlowPage(lead: FlowLead, page: FirstPage, at: Date, words = false): LeadMail {
   const vars = { domain: lead.domain, question: page.question };
   return framed(lead, {
     subject: key("flow.mail.page.subject"),
     subjectVars: { title: page.title },
-    preheader: "flow.mail.page.preheader",
+    preheader: words ? "flow.mail.page.preheader.words" : "flow.mail.page.preheader",
     preheaderVars: vars,
     blocks: [
       head("flow.page.title"),
@@ -50,7 +52,7 @@ export function buildFlowPage(lead: FlowLead, page: FirstPage, at: Date): LeadMa
       offerLine(at),
       ...guaranteeBlocks(at),
     ],
-  });
+  }, FIRST_REASON);
 }
 
 /** The website could not be read: the one question that lets the page be written. */

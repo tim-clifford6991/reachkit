@@ -59,6 +59,9 @@ interface TransitionLike {
 /** Whether the writing stopped the page with this move: out of `generating` and not into review. */
 export const isWritingStop = (move: { from?: unknown; to?: unknown } | null | undefined): boolean => move?.from === "generating" && (move.to === "skipped" || move.to === "needs_attention");
 
+/** Why a draft was ended whose run died before review. */
+export const INTERRUPTED = "step_failed:interrupted";
+
 /** The reason on the last move that stopped the page, or `null`; a malformed blob has no cause, never a throw. */
 export function stopReasonOf(transitions: unknown): string | null {
   if (!Array.isArray(transitions)) return null;

@@ -21,6 +21,7 @@ import { heldForLastDay, lastSellingAt, owesRetry, sendDeadlineMails, skipMark }
 import { accountStore } from "@/lib/account/store";
 import { finishedPage } from "@/lib/free-page/store";
 import { DAY_MS } from "@/lib/scan/weekly/week";
+import { isOver, isPaused } from "./passed";
 import { noteFacts } from "./report";
 import { leadStore, type LeadRow } from "./store";
 import { normaliseAddress, suppressionState } from "./suppress";
@@ -214,7 +215,12 @@ async function sendDueTouches(now: Date, only?: string): Promise<number> {
     // One selling mail a day per address: a touch waits, still due, while another of the address's leads was mailed.
     const address = await store.leadsForAddress(lead.email);
     if (!address.ok || Math.max(...address.leads.map(lastSellingAt)) > now.getTime() - DAY_MS || owesRetry(address.leads, now)) continue;
-    const outcome = await advanceLead(lead, now);
+    if (only === undefined && isPaused(lead)) continue;
+    // One lead's trouble is its own, and its touch is still owed.
+    const outcome = await advanceLead(lead, now).catch((error: unknown) => {
+      console.error(JSON.stringify({ event: "lead_sequence", leadId: lead.id, outcome: "failed", detail: String(error) }));
+      return touchNotSent(lead, "failed");
+    });
     if (outcome.advanced) sent += 1;
   }
   return sent;
@@ -232,7 +238,7 @@ export type TouchOutcome =
         | "converted"
         /** They opted out. */
         | "suppressed"
-        /** The report was taken down. */
+        /** The report was taken down, or the website is a customer's. */
         | "removed"
         /** Three touches have gone; there is no fourth. */
         | "finished"
@@ -273,9 +279,9 @@ async function advanceLead(lead: LeadRow, now: Date): Promise<TouchOutcome> {
     return { advanced: false, reason: "suppressed" };
   }
 
-  const taken = await store.isRemoved(lead.domain);
-  if (!taken.ok) return touchNotSent(lead, "removal-unreadable");
-  if (taken.removed) {
+  const over = await isOver(lead);
+  if (over === null) return touchNotSent(lead, "removal-unreadable");
+  if (over) {
     await store.patchLead(lead.id, { sequence_state: "stopped", next_touch_at: null });
     log({ leadId: lead.id, domain: lead.domain, outcome: "stopped", cause: "removed" });
     return { advanced: false, reason: "removed" };

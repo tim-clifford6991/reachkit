@@ -37,6 +37,8 @@ export function CnameRecord(p: {
   record: DnsRecord;
   /** The domain list's word for the host. Absent is "waiting for DNS"; `null` is a host once live that is broken now. */
   state?: HostnameState | null;
+  /** The record is already there (`recordAdded`), so the block says to check it. */
+  added?: boolean;
   /** The label's own field, where the founder still chooses it: the address is not saved yet, so nothing checks it. */
   name?: React.ReactNode;
   /** The heading's level under the screen's own. */
@@ -67,7 +69,7 @@ export function CnameRecord(p: {
   const found = answer !== null && answer.address === address ? answer.found : null;
   // Until the zone is known, the address is the zone: a site address is
   // almost always a registrable domain.
-  const view = guideView({ record: p.record, where: found?.where ?? UNKNOWN, zone: found?.zone ?? address });
+  const view = guideView({ record: p.record, where: found?.where ?? UNKNOWN, zone: found?.zone ?? address, added: p.added === true });
 
   return (
     <div className="flex min-w-0 flex-col gap-3" data-testid="dns-guide" data-guide={view.id}>
@@ -82,7 +84,7 @@ export function CnameRecord(p: {
               <ExternalLink {...ICON} />
             </a>
           )}
-          {waiting ? <p className={`${QUIET} wrap-anywhere`} data-testid="dns-safe">{fill(w["setup.connect.safe"], { host: p.record.name })}</p> : null}
+          {waiting && view.edit === null ? <p className={`${QUIET} wrap-anywhere`} data-testid="dns-safe">{fill(w["setup.connect.safe"], { host: p.record.name })}</p> : null}
         </div>
       )}
 
@@ -130,6 +132,7 @@ export function CnameRecord(p: {
           {w["setup.connect.steps"]}
         </summary>
         <div className="collapse-content grid min-w-0 gap-2 p-0 pb-2 text-sm">
+          {view.edit === null ? null : <p className="wrap-anywhere" data-testid="dns-edit">{fill(w[view.edit.key], view.edit.vars)}</p>}
           <ol className="steps steps-vertical">
             {view.steps.map((step) => (
               <li key={step.key} className="step step-primary text-left" data-testid="dns-step">

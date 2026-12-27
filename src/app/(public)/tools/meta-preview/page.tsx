@@ -184,8 +184,6 @@ function Preview(p: { found: PageTags; example: boolean }): React.JSX.Element {
 
 export default function MetaPreviewPage(p: { searchParams: ToolQuery }): React.JSX.Element {
   return (
-    <ToolPage slug={SLUG} query={p.searchParams} example={EXAMPLE_META} check={tagsOf} Result={Preview}>
-      <Compare variant="meta" />
-    </ToolPage>
+    <ToolPage slug={SLUG} query={p.searchParams} example={EXAMPLE_META} check={tagsOf} Result={Preview} before={<Compare variant="meta" />} />
   );
 }

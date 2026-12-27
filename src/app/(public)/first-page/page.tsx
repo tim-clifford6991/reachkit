@@ -13,7 +13,7 @@ import { env } from "@/lib/config/env";
 import { publicMetadata } from "../_seo/metadata";
 import { PUBLIC_ROUTE_SEO } from "../_seo/routes";
 import { sendWebsite } from "./actions";
-import { StepCard } from "./Card";
+import { NoSale, StepCard } from "./Card";
 import { OneField } from "./OneField";
 
 export const dynamic = "force-dynamic";
@@ -45,7 +45,7 @@ export default async function WebsitePage(p: { searchParams: Promise<Record<stri
         <Link href="/first-page" className="btn btn-ghost">{copy("flow.another-site")}</Link>
       </>
     );
-    return <QuietPage icon={CircleOff} heading={copy("flow.none.title")} lines={[copy("flow.none.line")]} actions={actions} testId="flow-none" />;
+    return <NoSale><QuietPage icon={CircleOff} heading={copy("flow.none.title")} lines={[copy("flow.none.line")]} actions={actions} testId="flow-none" /></NoSale>;
   }
   return (
     <StepCard testId="flow-site">

@@ -1,5 +1,6 @@
 -- One row per website entered for a free first page, and the page itself on one of them.
--- Safe before and after the code that writes it: nothing existing reads or writes these, and every stored row passes the wider check.
+-- Safe before and after the code that writes it: nothing existing reads or writes these, and every stored row passes the wider check
+-- and the new index.
 begin;
 set local lock_timeout = '3s';
 
@@ -15,6 +16,10 @@ comment on column public.scans.first_page is 'How far the free first page is, an
 -- One page per website. A page written from one visitor's own words is theirs alone, so it takes no website's place.
 create unique index idx_scans_one_first_page_per_domain on public.scans (domain)
   where tier = 'first_page' and free_page_state is not null and first_page ->> 'sentence' is null;
+
+-- One lead per address and scan: two presses at the same moment are one person.
+-- Refused, and all of this undone, where a pair exists: select scan_id, lower(email), count(*) from leads group by 1, 2 having count(*) > 1;
+create unique index idx_leads_one_per_scan_and_address on public.leads (scan_id, lower(email));
 
 -- Its spend is free-scan spend.
 create or replace function public.scan_activity(p_scan_id uuid)

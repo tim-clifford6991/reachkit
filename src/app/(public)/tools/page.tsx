@@ -4,7 +4,7 @@
 import type React from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowRight, Eye, ListChecks, Search } from "lucide-react";
+import { ArrowRight, Eye, Globe, ListChecks, Search, Sparkles } from "lucide-react";
 import { bandOf } from "@/lib/measure/bands";
 import { flowOpen, turned, turnedKey } from "@/lib/free-page/turn";
 import type { ToolSlug } from "@/lib/analytics/ref";
@@ -16,7 +16,7 @@ import { EXAMPLES } from "../_how/specimen";
 import { ExampleTag, FinishedPage } from "../_how/visuals";
 import { BAND, LibraryPage, Tile, Compare } from "../_library/parts";
 import { onPageChecks } from "./_check/checks";
-import { EXAMPLE_META, EXAMPLE_ON_PAGE } from "./_check/example";
+import { EXAMPLE_META, EXAMPLE_ON_PAGE, EXAMPLE_READABLE } from "./_check/example";
 import { GoogleResult, Status } from "./_check/parts";
 import { ToolClose } from "./_check/ToolClose";
 import { TOOLS, type Tool } from "./_check/tools";
@@ -88,8 +88,36 @@ function ScanExample(): React.JSX.Element {
   );
 }
 
+/** What a site tool's card shows of its example: a name a row, each with its icon and word. */
+function RowsExample(p: { rows: readonly { name: string; end: React.ReactNode }[] }): React.JSX.Element {
+  return (
+    <div className="rounded-box border-base-300 bg-base-100 divide-base-300 flex min-w-0 flex-col divide-y border px-3 py-1">
+      {p.rows.map((row) => (
+        <span key={row.name} className="flex min-w-0 items-center justify-between gap-2 py-2 text-sm">
+          <span>{row.name}</span>
+          {row.end}
+        </span>
+      ))}
+    </div>
+  );
+}
+
+const LISTED_ROWS = ["tools.listed.opens", "tools.listed.read", "tools.listed.list"] as const;
+
 /** What each tool's card shows: its icon, and its answer for the example business. */
 const CARDS: Readonly<Record<ToolSlug, { icon: typeof Search; Example: () => React.JSX.Element }>> = {
+  "website-not-showing-on-google": {
+    icon: Globe,
+    Example: () => <RowsExample rows={LISTED_ROWS.map((name) => ({ name: copy(name), end: <Status fine /> }))} />,
+  },
+  "can-chatgpt-read-my-website": {
+    icon: Sparkles,
+    Example: () => (
+      <RowsExample
+        rows={EXAMPLE_READABLE.found.slice(1).map((f) => ({ name: copy(`tools.readable.${f.fact}`), end: <span className="min-w-0 text-end font-semibold wrap-anywhere" data-example>{f.words}</span> }))}
+      />
+    ),
+  },
   "on-page-check": { icon: ListChecks, Example: OnPageExample },
   "meta-preview": { icon: Eye, Example: () => <GoogleResult tags={EXAMPLE_META} /> },
 };

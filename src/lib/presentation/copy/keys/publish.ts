@@ -52,12 +52,12 @@ export const PUBLISH_COPY = Object.freeze({
   "publish.needs-you.live-edit": "Your change to this page breaks one of our checks. Open it to fix your words.",
   "publish.needs-you.unknown": "This page didn’t go live, and we have no reason on record. You can read it or stop it.",
   "publish.destination.line.never-connected": "Not connected yet. Your pages wait here, and you can read them.",
-  "publish.destination.line.dns-unset": "We can’t see your setting yet. Your pages wait, and nothing is lost.",
-  "publish.destination.line.dns-elsewhere": "Your pages wait: your setting points elsewhere, or Cloudflare’s proxy is on. Press Check Connection Now to see which.",
+  "publish.destination.line.dns-unset": "We can’t see your line yet. Your pages wait, and nothing is lost.",
+  "publish.destination.line.dns-elsewhere": "Your pages wait: your line points elsewhere, or Cloudflare’s proxy is on. Press Check Connection Now to see which.",
   // A hosted row's own: a once-live host not answering (SPEC §5), and a host never live the vendor refused or not yet secure.
-  "publish.destination.line.broken": "Visitors can’t open your pages at {host}. Check your setting is still there and unchanged; we check again every hour.",
+  "publish.destination.line.broken": "Visitors can’t open your pages at {host}. Check the line you added is still there; we check again every hour.",
   "publish.destination.line.hosted-refused": "Your pages wait: your address needs one more step. Press Check Connection Now to see it.",
-  "publish.destination.line.hosted-securing": "Your setting is right. Pages wait until your address opens securely; we check every hour.",
+  "publish.destination.line.hosted-securing": "Your line is right. Pages wait until your address opens securely; we check every hour.",
 
   // §9, §12's `draft-ready` "one veto link": the four lines `GET /veto/{token}` can speak — one per
   // arm of the closed switch over what redeeming a stop link did, and no fifth.

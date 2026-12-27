@@ -171,6 +171,7 @@ describe("R15 — a stamped setup is reminded until the first page is live", () 
   it.each([
     ["a published page", () => db.tables.publications!.push({ id: "p-1", site_id: SITE, published_at: at(10).toISOString() })],
     ["a destination with health ok", () => (db.tables.destinations![0]!.health = "ok")],
+    ["its line is right and the secure connection is being made", () => (db.tables.destinations![0]!.health_reason = "unreachable")],
   ])("live before 24h → none: %s", async (_name, goLive) => {
     stampedNotLive();
     goLive();
@@ -211,6 +212,16 @@ describe("R15 — a stamped setup is reminded until the first page is live", () 
       { block: "paragraph", text: "mail.signsIn", tone: "quiet" },
       { block: "founder", text: "mail.founder.setup" },
     ]);
+  });
+
+  it("a line that turns out wrong after the reminders it was spared sends one mail, not the missed ones", async () => {
+    stampedNotLive();
+    const host = db.tables.destinations![0]!;
+    host.health_reason = "unreachable";
+    for (const hours of [25, 73, 169.9]) expect(await sendSetupReminder(SITE, at(hours))).toEqual({ sent: false, reason: "live" });
+    host.health_reason = "dns_elsewhere";
+    for (const hours of [170, 170.25, 170.5]) await sendSetupReminder(SITE, at(hours));
+    expect([sent.mock.calls.length, await sitesDueSetupReminder(at(171))]).toEqual([1, []]);
   });
 
   it("once its address was live, no record is asked for again", async () => {

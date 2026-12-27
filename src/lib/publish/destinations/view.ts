@@ -32,6 +32,12 @@ export function lineFor(hostnameState: DestinationFacts["hostnameState"], reason
   return hostnameState === "live" ? BROKEN_LINE_KEY : LINE_KEY[reason];
 }
 
+/** The record is right and only our HTTPS is still being made: nothing is asked of the customer, so no record is drawn. */
+export const addressSecuring = (state: string | null | undefined, reason: string | null): boolean => state !== "live" && reason === "unreachable";
+
+/** Whether the customer's record is already there, so it is checked and not added: live once, pointing elsewhere, or right. */
+export const recordAdded = (state: DestinationFacts["hostnameState"], reason: HealthReason | null): boolean => state === "live" || reason === "dns_elsewhere" || addressSecuring(state, reason);
+
 /** Stored or derived facts only; no message, status or payload, as `DestinationView` has nowhere for one. */
 export interface DestinationFacts {
   id: string;

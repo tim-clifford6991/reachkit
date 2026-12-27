@@ -1,4 +1,5 @@
-// The free first page's presses (SPEC §2). The two that ask for a new page ask the switch again: an action answers any request, whichever page drew it.
+// The free first page's presses (SPEC §2). The two forms ask the switch again: an action answers any request.
+// What comes after them answers whoever holds a lead's link: only the forms make one, and its page was promised.
 "use server";
 
 import { after } from "next/server";
@@ -88,11 +89,11 @@ async function flowLead(leadId: string): Promise<LeadRow> {
 }
 
 export async function sendWords(leadId: string, _: Asked, form: FormData): Promise<Asked> {
-  const lead = await flowLead(leadId);
   const typed = field(form, "sells");
   if (typed.trim() === "") return { problem: copy("flow.ask.empty") };
+  const lead = await flowLead(leadId);
   if (await tellBusiness(lead, typed, { chars: FIRST_PAGE.sentenceChars, network: networkKeyOf(await headers()) })) write(leadId, "words");
-  redirect(isOwn(leadId, form.get(OWN_KEY)) ? ownPath(leadId) : `/first-page/${leadId}`, RedirectType.replace);
+  redirect(`/first-page/${leadId}`, RedirectType.replace);
 }
 
 /** Start: this page's checkout, with the email address filled in only for the person who gave it. */

@@ -6,6 +6,7 @@ import type { Page } from "playwright";
 import {
   getAccountCookie,
   getBaseURL,
+  getFreePageAccountCookie,
   getPayingURL,
   getThinMarketAccountCookie,
   getUnconnectedAccountCookie,
@@ -25,6 +26,7 @@ import {
   UNCONNECTED_HOST,
   WEEK_ZERO_ACCOUNT,
 } from "./seed";
+import { FREE_PAGE_ACCOUNT } from "./seed-free-page";
 import { SWEEP_NOW } from "./seed-rows";
 import { THIN_MARKET_ACCOUNT } from "./seed-thin-market";
 import { widths } from "./widths";
@@ -44,6 +46,9 @@ const WALK = "rk-0123456789abcdef.test", WALK_PAGE = { path: "/app/test-customer
 const WALK_WAITS = `${byTestId("test-customer")} p[role=status]`, WALK_PRESS = `${byTestId("test-customer")} button[type=submit]:visible`;
 /** What its free page's button does: the test checkout, or nothing yet. */
 const TEST_CARD = `${byTestId("test-customer")} p:has-text("4242")`, NO_CHECKOUT = `${byTestId("test-customer")} p:has-text("opens nothing yet")`;
+
+/** The dialog that holds the record to paste. */
+const openRecord = (page: Page) => page.locator(byTestId("setting-destinations-change")).click();
 
 /** The `/app` states the signed-in account never shows, each with what it must draw, so a sweep of the wrong screen fails. */
 const STATES: readonly {
@@ -78,16 +83,85 @@ const STATES: readonly {
     },
   },
   {
+    name: "address pointing elsewhere",
+    cookie: getUnconnectedAccountCookie,
+    before: () => sql(`update destinations set health_reason = 'dns_elsewhere', hostname_checked_at = '${SWEEP_NOW}' where site_id = '${UNCONNECTED_ACCOUNT.siteId}';`),
+    draws: { [byTestId("overview-connect")]: 1, [byTestId("dns-safe")]: 0 },
+  },
+  {
+    name: "address at a named company, checked just now",
+    cookie: getUnconnectedAccountCookie,
+    paying: true,
+    open: async (page) => {
+      await page.locator(`${byTestId("dns-guide")}[data-guide="godaddy"]`).waitFor();
+      await page.locator(`${byTestId("dns-steps")} > summary`).click();
+      await page.locator(byTestId("connect-check")).click();
+      await page.locator('[data-line="points_elsewhere"]').waitFor();
+    },
+    draws: { [byTestId("dns-edit")]: 1, [byTestId("connect-standing")]: 1 },
+  },
+  {
+    name: "connect step with a line already there",
+    path: "/setup/connect",
+    cookie: getUnconnectedAccountCookie,
+    draws: { [byTestId("setup-connect")]: 1, [byTestId("dns-safe")]: 0 },
+  },
+  {
+    name: "this week with an address not connected",
+    path: "/app/calendar",
+    cookie: getUnconnectedAccountCookie,
+    draws: { [`${byTestId("plan-head-held")} a`]: 1 },
+  },
+  {
+    name: "settings with an address pointing elsewhere",
+    path: "/app/settings/pages",
+    cookie: getUnconnectedAccountCookie,
+    open: openRecord,
+    draws: { [`dialog[open] ${byTestId("dns-record")}`]: 1, [byTestId("dns-safe")]: 0 },
+  },
+  {
+    name: "address being made secure",
+    cookie: getUnconnectedAccountCookie,
+    before: () => sql(`update destinations set health_reason = 'unreachable' where site_id = '${UNCONNECTED_ACCOUNT.siteId}';`),
+    draws: { [byTestId("connect-standing")]: 1, [byTestId("connect-check")]: 1, [byTestId("dns-record")]: 0, [byTestId("web-person")]: 0 },
+  },
+  {
+    name: "settings with an address being made secure",
+    path: "/app/settings/pages",
+    cookie: getUnconnectedAccountCookie,
+    open: openRecord,
+    draws: { [`dialog[open] ${byTestId("check-connection")}`]: 1, [byTestId("dns-record")]: 0 },
+  },
+  {
     name: "address once live and broken now",
     cookie: getUnconnectedAccountCookie,
     before: () => sql(`update destinations set hostname_state = 'live', health_reason = 'unreachable' where site_id = '${UNCONNECTED_ACCOUNT.siteId}';`),
     open: (page) => page.locator(`${byTestId("dns-steps")} > summary`).click(),
     draws: {
       [byTestId("overview-connect")]: 1,
-      [byTestId("connect-steps")]: 0,
       [byTestId("dns-wait")]: 0,
       [byTestId("overview-progress-later")]: 0,
     },
+  },
+  {
+    name: "setup from a free page",
+    path: "/setup",
+    cookie: getFreePageAccountCookie,
+    draws: { [byTestId("setup-step-time")]: 1 },
+  },
+  {
+    name: "setup from a free page, at its last step",
+    path: "/setup",
+    cookie: getFreePageAccountCookie,
+    before: () => sql(`update sites set setup_step = 'publishing' where id = '${FREE_PAGE_ACCOUNT.siteId}';`),
+    draws: { [byTestId("setup-step-line")]: 1, [byTestId("setup-step-time")]: 0 },
+  },
+  {
+    name: "settings with an address broken now",
+    path: "/app/settings/pages",
+    cookie: getUnconnectedAccountCookie,
+    open: openRecord,
+    draws: { [`dialog[open] ${byTestId("dns-record")}`]: 1, [byTestId("dns-wait")]: 0 },
   },
   {
     name: "test customer waiting for its website",

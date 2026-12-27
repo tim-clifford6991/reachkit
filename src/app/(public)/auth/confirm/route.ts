@@ -13,6 +13,7 @@ import { deadLinkPath, redeemLink, type CookieToSet } from "@/lib/account/identi
 import {
   LANDING_QUERY_KEY,
   SETUP_LANDING_PATH,
+  SIGNIN_PATH,
   TOKEN_HASH_QUERY_KEY,
   TYPE_QUERY_KEY,
   checkoutSignInPath,
@@ -49,14 +50,15 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
   const purpose = type === "email_change" ? "email_change" : "sign_in";
   const signal = openSignal(request.headers, request.cookies.get(PENDING_COOKIE)?.value, type);
   const landing = linkLandingOf(query.get(LANDING_QUERY_KEY));
-  // Only mail to someone who paid opens setup: a link there that signs nobody in asks for a fresh one on the payment's own screen, whatever the token is.
-  const paid = purpose === "sign_in" && landing === SETUP_LANDING_PATH ? checkoutSignInPath(true) : null;
+  // Only mail to someone who paid names a landing: a link there that signs nobody in asks for a fresh one, whatever the token
+  // is, on the payment's own screen where setup is still to do and on plain sign-in after it.
+  const fresh = purpose !== "sign_in" || landing === null ? null : landing === SETUP_LANDING_PATH ? checkoutSignInPath(true) : SIGNIN_PATH;
   if (signal === "none") {
     logLink({ event: "auth_link_opened", userId: undefined, purpose, outcome: "not_person", signal });
-    return seeOther(paid ?? linkOpenPath(), request);
+    return seeOther(fresh ?? linkOpenPath(), request);
   }
 
-  const dead = paid ?? deadLinkPath();
+  const dead = fresh ?? deadLinkPath();
   const tokenHash = query.get(TOKEN_HASH_QUERY_KEY) ?? "";
   if (tokenHash.length === 0 || type === null) return seeOther(dead, request);
 

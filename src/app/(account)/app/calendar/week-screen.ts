@@ -34,6 +34,8 @@ export interface ScreenHead {
   line: string | null;
   /** What holds the pages, stated in place of the go-live clause. */
   held: string | null;
+  /** What holds the week is fixed on Overview, so its line links there. */
+  heldOnOverview: boolean;
   /** The week's pages counted by the type each chip says; `null` with no page. */
   mix: string | null;
   /** The line names the time the week's pages go live. */
@@ -182,6 +184,7 @@ export function headOf(facts: PlanHeadFacts, week: WeekModel): ScreenHead {
           ? copy("calendar.head.line.held", { date: chosen, next })
           : copy("calendar.head.line", { date: chosen, time, next }),
     held: week.held === null ? null : copy(HELD_COPY_KEY[week.held]),
+    heldOnOverview: week.held === "address_waiting" || week.held === "destination_broken",
     mix: mixOf(week),
     timed: chosen !== null && time !== null,
     foot: {

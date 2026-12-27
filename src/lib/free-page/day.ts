@@ -13,7 +13,7 @@ export async function fullDay(visit: { id: string; domain: string }, now: Date):
 }
 
 /** The day a kept request is written on, or `null` where its turn is further off than one day's share. */
-export async function keptDay(a: { createdAt: string; notBefore: string }, now: Date): Promise<string | null> {
+export async function keptDay(a: { askedAt: string; notBefore: string }, now: Date): Promise<string | null> {
   if (a.notBefore <= now.toISOString()) return null;
-  return isDated(await keptBefore(a.createdAt, now)) ? a.notBefore.slice(0, 10) : null;
+  return isDated(await keptBefore(a.askedAt, now)) ? a.notBefore.slice(0, 10) : null;
 }

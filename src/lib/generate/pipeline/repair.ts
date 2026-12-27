@@ -97,8 +97,8 @@ export interface RepairInputs {
   prose?: ProseRuleInputs;
   /** The sentences the fit check named (`fit_claim`'s `detail.sentences`). */
   fit?: readonly string[];
-  /** The free first page: a named sentence takes only what leans on it, and a named heading its section. */
-  short?: true;
+  /** The free first page, whose judgement reads again what a drop leaves: a named sentence goes alone, and a named heading with its section. */
+  judgedAgain?: true;
   /** The customer's do-not-claim list. */
   doNotClaim?: readonly string[];
   /** The heading code lays the page's table under, once the words are settled. */
@@ -290,9 +290,8 @@ export function repairRecorded(markdown: string, rules: readonly HardRule[], inp
     } else if (rule === "rival_claim") {
       out = withoutUnsourcedRivals(repairRivalFigures(out, inputs), inputs);
     } else if (rule === "fit_claim") {
-      const unfit = inputs.short === true
-        ? withoutUnfit(out, withSections(out, inputs.fit ?? []), inputs.tabled, inputs.products, (words) => leansBack("", words, inputs.prose?.language ?? "en"))
-        : withoutUnfit(out, inputs.fit ?? [], inputs.tabled, inputs.products);
+      const named = inputs.fit ?? [];
+      const unfit = inputs.judgedAgain === true ? withoutUnfit(out, withSections(out, named), inputs.tabled, inputs.products, () => false) : withoutUnfit(out, named, inputs.tabled, inputs.products);
       out = unfit.markdown;
       if (unfit.dropped.length > 0) dropped.fit_claim = unfit.dropped;
     } else {

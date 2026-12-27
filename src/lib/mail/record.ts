@@ -3,7 +3,8 @@
 import { nameserversOf } from "@/lib/egress";
 import { guideView, type GuideView } from "@/lib/publish/destinations/hosted/dns-guide";
 import { dnsWhereFrom, dnsZoneOf } from "@/lib/publish/destinations/hosted/dns-provider";
-import { siteEdgeOf } from "@/lib/publish/destinations/hosted/hostname";
+import { hostedHostFor, siteEdgeOf } from "@/lib/publish/destinations/hosted/hostname";
+import { recordAdded } from "@/lib/publish/destinations/view";
 import { recordForHost } from "@/lib/publish/setup/cards";
 
 /** `null` for a host the record would not name exactly. */
@@ -11,5 +12,6 @@ export async function recordGuide(a: { siteId: string; host: string }): Promise<
   const record = recordForHost({ hostname: a.host, siteEdge: await siteEdgeOf(a.siteId) });
   if (record === null) return null;
   const zone = dnsZoneOf(a.host) ?? a.host.slice(a.host.indexOf(".") + 1);
-  return guideView({ record, where: dnsWhereFrom(await nameserversOf(zone)), zone });
+  const [nameservers, stored] = await Promise.all([nameserversOf(zone), hostedHostFor(a.siteId).catch(() => null)]);
+  return guideView({ record, where: dnsWhereFrom(nameservers), zone, added: stored !== null && recordAdded(stored.state, stored.reason) });
 }

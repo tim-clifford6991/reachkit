@@ -6,7 +6,7 @@ import { firstPage, type FirstPageStage } from "@/lib/first-page";
 import { DAY_MS } from "@/lib/scan/weekly/week";
 import { isRunningTest } from "@/lib/test-customer/running";
 import { isDated, nextDay, standingOf, withStage, type Standing } from "./standing";
-import { changeIdle, claimPage, holdPage, isHeld, keepPage, keptBefore, pageRowFor, type FlowRecord, type PageRow } from "./store";
+import { askedAt, changeIdle, claimPage, holdPage, isHeld, keepPage, keptBefore, pageRowFor, type FlowRecord, type PageRow } from "./store";
 
 /** A second try in one run starts only while the job has the time for it. */
 const AGAIN_WITHIN_MS = 100_000;
@@ -49,6 +49,9 @@ async function hasRoom(now: Date, kept: boolean): Promise<boolean> {
 /** Whether a new page would be kept for the next day. */
 export const dayIsFull = async (now: Date): Promise<boolean> => !(await hasRoom(now, false));
 
+/** Given up: a part of the last run may still be buying, so the next visitor waits that out too. */
+const givenUp = () => ({ notBefore: new Date(Date.now() + FREE_PAGE.claimStaleMinutes * 60_000).toISOString() });
+
 /** Writes the visitor's page where it is still owed, and says where it stands. */
 export async function writePage(visit: { id: string; domain: string }, now: Date): Promise<Standing> {
   for (let read = 0; read < CLAIM_READS; read++) {
@@ -61,16 +64,16 @@ export async function writePage(visit: { id: string; domain: string }, now: Date
     if ((standing.kind !== "writing" && !kept) || isHeld(row, new Date())) return standing;
     if (kept) {
       if (standing.notBefore > now.toISOString()) return standing;
-      if (Date.parse(row.createdAt) < now.getTime() - FREE_PAGE.keptDays * DAY_MS) {
+      if (Date.parse(askedAt(row)) < now.getTime() - FREE_PAGE.keptDays * DAY_MS) {
         await changeIdle(row, row.record, "refused");
         return { kind: "failed", reason: "gave_up" };
       }
-      if (!isDated(await keptBefore(row.createdAt, now))) return standing;
+      if (!isDated(await keptBefore(askedAt(row), now))) return standing;
     }
     // The test customer's page is a stored one: it costs the day nothing and waits for none of it.
     if (!(await isRunningTest(row.domain)) && !(await hasRoom(now, kept))) {
       const notBefore = nextDay(now);
-      await changeIdle(row, { ...row.record, notBefore });
+      await changeIdle(row, { ...row.record, startedAt: askedAt(row), notBefore });
       return { kind: "kept", notBefore };
     }
     const token = await claimPage(row);
@@ -110,7 +113,7 @@ async function run(row: PageRow, token: string, visit: { id: string; domain: str
     if (result === null) {
       // A part of it may still be buying, so the claim is not given back: it ends by itself, after any job has.
       const tries = (record.tries ?? 0) + 1;
-      await keep({ tries }, tries < FREE_PAGE.tries ? undefined : "refused");
+      await (tries < FREE_PAGE.tries ? keep({ tries }) : keep({ tries, ...givenUp() }, "refused"));
       break;
     }
     if (result.kind === "page") {
@@ -124,7 +127,8 @@ async function run(row: PageRow, token: string, visit: { id: string; domain: str
     const tries = (record.tries ?? 0) + 1;
     if (result.retry === "tomorrow") await keep({ failure: result, notBefore: nextDay(now) }, "released");
     else if (result.reason === "site_unreadable") await keep({ failure: result }, record.sentence === undefined ? "released" : "refused");
-    else await keep({ failure: result, tries }, result.retry === "now" && tries < FREE_PAGE.tries ? "released" : "refused");
+    else if (result.retry === "now" && tries < FREE_PAGE.tries) await keep({ failure: result, tries }, "released");
+    else await keep({ failure: result, tries, ...givenUp() }, "refused");
     break;
   }
   const ended = await pageRowFor(visit);

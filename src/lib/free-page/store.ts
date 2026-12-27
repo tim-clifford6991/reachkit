@@ -22,7 +22,7 @@ export interface FlowRecord {
   sentence?: string;
   /** An email address was given and a network's allowance taken for it, which is taken once a page. */
   wanted?: true;
-  /** Kept for a later day: not written before this instant. */
+  /** Not written before this instant: kept for a later day or, once given up, closed to the next visitor until then. */
   notBefore?: string;
   tries?: number;
   /** Counts the changes and the runs, so none acts on the row as it was before another. */
@@ -101,10 +101,13 @@ export async function holdPage(scanId: string): Promise<void> {
 /** Whether a row's holder may still be running. */
 export const isHeld = (row: PageRow, at: Date): boolean => row.claimedAt !== null && Date.parse(row.claimedAt) >= at.getTime() - FREE_PAGE.claimStaleMinutes * 60_000;
 
-/** Changes a row no run holds; false where one does, it has ended, or it changed since it was read. */
+/** When its visitor asked for it: a website typed and left is no request. */
+export const askedAt = (row: PageRow): string => row.record.startedAt ?? new Date(row.createdAt).toISOString();
+
+/** Changes a row no run holds; false where one does, or it changed since it was read. */
 export async function changeIdle(row: PageRow, record: FlowRecord, state: PageRow["state"] = "writing"): Promise<boolean> {
   const { rev } = row.record;
-  const update = dbAdmin().from("scans").update({ first_page: json({ ...record, rev: (rev ?? 0) + 1 }), free_page_state: state }).eq("id", row.scanId).eq("free_page_state", "writing").is("free_page_claimed_at", null);
+  const update = dbAdmin().from("scans").update({ first_page: json({ ...record, rev: (rev ?? 0) + 1 }), free_page_state: state }).eq("id", row.scanId).eq("free_page_state", row.state).is("free_page_claimed_at", null);
   return asked("changeIdle", await (rev === undefined ? update.is("first_page->>rev", null) : update.eq("first_page->>rev", String(rev))).select("id")).length > 0;
 }
 
@@ -138,9 +141,9 @@ export async function keepPage(scanId: string, token: string, record: FlowRecord
 }
 
 /** How many pages kept for a later day were asked for before this one. */
-export async function keptBefore(createdAt: string, now: Date): Promise<number> {
+export async function keptBefore(asked: string, now: Date): Promise<number> {
   const { count, error } = await dbAdmin().from("scans").select("id", { count: "exact", head: true }).eq("tier", TIER).eq("free_page_state", "writing").not("first_page->>notBefore", "is", null)
-    .gte("created_at", new Date(now.getTime() - FREE_PAGE.keptDays * DAY_MS).toISOString()).lt("created_at", createdAt);
+    .gte("first_page->>startedAt", new Date(now.getTime() - FREE_PAGE.keptDays * DAY_MS).toISOString()).lt("first_page->>startedAt", asked);
   if (error !== null) throw new Error(`free-page.keptBefore: ${error.message}`);
   return count ?? 0;
 }

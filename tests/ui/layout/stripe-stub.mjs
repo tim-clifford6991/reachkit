@@ -1,4 +1,6 @@
 // Stripe's test mode as the sweep's second app reads it: the right price and coupon, and a checkout as its id names it.
+// And public DNS for the unconnected account: its company is GoDaddy, and its line points elsewhere.
+import dns from "node:dns";
 import { EventEmitter } from "node:events";
 import https from "node:https";
 import { syncBuiltinESMExports } from "node:module";
@@ -9,7 +11,7 @@ const ANSWERS = {
   coupons: { currency: "eur", amount_off: 3000, duration: "forever", valid: true },
 };
 
-const checkout = (id) => (id.startsWith("cs_test_paid") ? { status: "complete" } : { status: "open", url: "https://checkout.stripe.com/c/pay/sweep" });
+const checkout = (id) => (id?.startsWith("cs_test_paid") ? { status: "complete" } : { status: "open", url: `https://checkout.stripe.com/c/pay/cs_test_sweep#${"fid".repeat(100)}` });
 
 const real = https.request;
 https.request = (options, ...rest) => {
@@ -21,4 +23,6 @@ https.request = (options, ...rest) => {
   setImmediate(() => request.emit("socket", { connecting: false }));
   return request;
 };
+dns.promises.resolveNs = async () => ["ns1.domaincontrol.com", "ns2.domaincontrol.com"];
+dns.promises.resolveCname = async () => ["old-host.example.net"];
 syncBuiltinESMExports();

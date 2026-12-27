@@ -14,7 +14,7 @@ import { copy } from "@/lib/presentation/copy";
 import { publicMetadata } from "../../_seo/metadata";
 import { PUBLIC_ROUTE_SEO } from "../../_seo/routes";
 import { sendEmailAddress } from "../actions";
-import { StepCard } from "../Card";
+import { NoSale, StepCard } from "../Card";
 import { OneField } from "../OneField";
 
 export const dynamic = "force-dynamic";
@@ -30,7 +30,7 @@ export default async function EmailPage(p: { searchParams: Promise<Record<string
   if (visit === null) redirect("/first-page");
   if (query.said === "mailbox") {
     const again = <Link href={`/first-page/email?visit=${visit.id}`} className="btn btn-soft btn-primary">{copy("flow.another-email")}</Link>;
-    return <QuietPage icon={Mail} heading={copy("flow.mailbox.title")} lines={[copy("flow.mailbox.line")]} actions={again} testId="flow-mailbox" />;
+    return <NoSale><QuietPage icon={Mail} heading={copy("flow.mailbox.title")} lines={[copy("flow.mailbox.line")]} actions={again} testId="flow-mailbox" /></NoSale>;
   }
   const full = example ? (query.example === "full" ? { day: "2027-01-05" } : null) : await fullDay(visit, new Date());
   return (

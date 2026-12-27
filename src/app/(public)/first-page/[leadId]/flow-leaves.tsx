@@ -2,6 +2,7 @@
 "use client";
 
 import type React from "react";
+import Link from "next/link";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Calendar, FileText, House, Lock, Settings, type LucideIcon } from "lucide-react";
 import { useRefreshWhenMoved } from "@/app/_poll/useRefreshWhenMoved";
@@ -13,6 +14,7 @@ const never = () => () => undefined;
 /** An invented page has nothing to ask about. */
 const EXAMPLE = "example";
 const POLL_MS = 2500;
+const EASE_AFTER_MS = 120_000;
 /** An hour: past it the mail brings the page. */
 const POLL_FOR_MS = 3_600_000;
 
@@ -25,51 +27,74 @@ export function Timed(p: { text: string; iso: string; served: string }): string 
 const waitKey = (leadId: string) => `free-page-wait-${leadId}`;
 const ownKey = (leadId: string) => `free-page-own-${leadId}`;
 
-/** Asks until something moved, from a hidden tab too; after a while the line says it takes longer. */
-export function Waiting(p: { leadId: string; at: string; slowFrom: number; usual: React.ReactNode; slow: string }): React.JSX.Element {
-  const [until] = useState(() => (p.leadId === EXAMPLE ? 0 : Date.now() + POLL_FOR_MS));
-  useRefreshWhenMoved({ url: `/api/first-page/${p.leadId}`, everyMs: POLL_MS, field: "at", waiting: p.at, untilMs: until, whileHidden: true });
+/** What the person who gave the address holds of it, and no one else is sent. */
+export interface Own {
+  readonly own: string;
+  readonly email: string;
+  readonly short: string;
+  /** The email step again, for the same website. */
+  readonly again: string;
+}
+export interface Mine {
+  readonly leadId: string;
+  readonly served: Own | null;
+}
+
+/** Keeps the person's key in this browser session and takes it off the address, so a copied link never carries it. */
+function useKept(p: Mine): void {
+  const held = p.served === null ? null : JSON.stringify(p.served);
+  useEffect(() => {
+    if (held === null) return;
+    sessionStorage.setItem(ownKey(p.leadId), held);
+    const url = new URL(window.location.href);
+    url.searchParams.delete("m");
+    window.history.replaceState(window.history.state, "", url);
+  }, [p.leadId, held]);
+}
+
+/** Asks until something moved, less often after two minutes; after a while the line says it takes longer. */
+export function Waiting(p: { mine: Mine; at: string; slowFrom: number; usual: React.ReactNode; slow: string }): React.JSX.Element {
+  const { leadId } = p.mine;
+  const [from] = useState(() => (leadId === EXAMPLE ? -POLL_FOR_MS : Date.now()));
+  useKept(p.mine);
+  useRefreshWhenMoved({ url: `/api/first-page/${leadId}`, everyMs: POLL_MS, field: "at", waiting: p.at, untilMs: from + POLL_FOR_MS, easeMs: from + EASE_AFTER_MS });
   const [slow, setSlow] = useState(false);
   useEffect(() => {
-    sessionStorage.setItem(waitKey(p.leadId), "1");
+    sessionStorage.setItem(waitKey(leadId), "1");
     const timer = setTimeout(() => setSlow(true), Math.max(0, p.slowFrom - Date.now()));
     return () => clearTimeout(timer);
-  }, [p.leadId, p.slowFrom]);
+  }, [leadId, p.slowFrom]);
   return <>{slow ? p.slow : p.usual}</>;
 }
 
-/** Keeps the person's key in this browser session and takes it off the address, so a copied link never carries it.
- *  After a wait the page's heading takes the focus, so it is read out. */
-export function Opened(p: { leadId: string; own: string | null; short: string | null; heading: string }): null {
+/** After a wait the page's heading takes the focus, so it is read out. */
+export function Opened(p: { mine: Mine; heading: string }): null {
+  useKept(p.mine);
+  const { leadId } = p.mine;
   useEffect(() => {
-    if (p.own !== null && p.short !== null) {
-      sessionStorage.setItem(ownKey(p.leadId), JSON.stringify({ own: p.own, short: p.short }));
-      const url = new URL(window.location.href);
-      url.searchParams.delete("m");
-      window.history.replaceState(window.history.state, "", url);
-    }
-    if (sessionStorage.getItem(waitKey(p.leadId)) === null) return;
-    sessionStorage.removeItem(waitKey(p.leadId));
+    if (sessionStorage.getItem(waitKey(leadId)) === null) return;
+    sessionStorage.removeItem(waitKey(leadId));
     document.getElementById(p.heading)?.focus();
-  }, [p.leadId, p.own, p.short, p.heading]);
+  }, [leadId, p.heading]);
   return null;
 }
 
-/** The key and the short address this browser session holds; the server's where it was just given. */
-function useOwn(leadId: string, served: { own: string; short: string } | null): { own: string; short: string } | null {
-  const held = useSyncExternalStore(never, () => sessionStorage.getItem(ownKey(leadId)), () => null);
-  if (served !== null) return served;
-  return held === null ? null : (JSON.parse(held) as { own: string; short: string });
+/** On a question between the form and the page. */
+export function Kept(p: { mine: Mine }): null {
+  useKept(p.mine);
+  return null;
 }
 
-export interface Mine {
-  readonly leadId: string;
-  readonly served: { own: string; short: string } | null;
+/** What this browser session holds; the server's where it was just given. */
+function useOwn(p: Mine): Own | null {
+  const held = useSyncExternalStore(never, () => sessionStorage.getItem(ownKey(p.leadId)), () => null);
+  if (p.served !== null) return p.served;
+  return held === null ? null : (JSON.parse(held) as Own);
 }
 
 /** One Start. A page the browser brings back from Stripe is drawn again, so no button stays busy. */
 export function Start(p: { mine: Mine; label: string; id?: string }): React.JSX.Element {
-  const own = useOwn(p.mine.leadId, p.mine.served);
+  const own = useOwn(p.mine);
   useEffect(() => {
     const back = (event: PageTransitionEvent) => event.persisted && window.location.reload();
     window.addEventListener("pageshow", back);
@@ -83,10 +108,16 @@ export function Start(p: { mine: Mine; label: string; id?: string }): React.JSX.
   );
 }
 
-/** Drawn only for the person whose address it is. */
-export function Account(p: { mine: Mine; text: string }): string | null {
-  const own = useOwn(p.mine.leadId, p.mine.served);
-  return own === null ? null : fill(p.text, { email: own.short });
+/** Drawn only for the person whose address it is; `plain` is anyone else's. */
+export function Account(p: { mine: Mine; text: string; whole?: true; plain?: string }): string | null {
+  const own = useOwn(p.mine);
+  return own === null ? (p.plain ?? null) : fill(p.text, { email: p.whole ? own.email : own.short });
+}
+
+/** The email step again: for the same website where this is the person who gave the address, else from the start or not at all. */
+export function AnotherEmail(p: { mine: Mine; label: string; className: string; plain?: string }): React.JSX.Element | null {
+  const href = useOwn(p.mine)?.again ?? p.plain;
+  return href === undefined ? null : <Link href={href} className={p.className}>{p.label}</Link>;
 }
 
 export interface LockedItem {

@@ -50,7 +50,7 @@ export function buildDeadline(a: { email: string; domain: string; mail: Deadline
       ...bodyOf(a.mail, vars),
       ...sellingBlocks(a.domain, a.at, a.href),
     ],
-    reason: a.href === undefined ? "mail.reason.deadline" : "flow.mail.reason",
+    reason: a.href === undefined ? "mail.reason.deadline" : "flow.mail.reason.plain",
     reasonVars: { domain: a.domain, touches: NURTURE_MAX_TOUCHES },
     optOut: optOutControlFor(a.email),
   };
