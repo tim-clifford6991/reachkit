@@ -22,6 +22,7 @@
 //
 // A site's first pass is a subject event too, sent once by setup with `first: true` under `first:{site}`: it measures as onboarding needs,
 // plans the first week and releases the founder, and sends no Monday mail. *Measure again* sends it once more with `again: true`.
+import { isTestCustomer } from "@/lib/test-customer/mark";
 import { JOB_SUBJECT_CONCURRENCY, LLM_RUN_THROTTLE, RESEARCH_COLLECT, TIMING, WEEK_RESEARCH } from "@/lib/config/constants";
 import { withDbLane } from "@/lib/db/rest";
 import type { OwedMail } from "@/lib/mail/weekly/owed";
@@ -161,7 +162,8 @@ export async function startWeeklyScan(
     if (outcome.ran && outcome.status !== "failed") {
       const [{ askWeekResearch, checkWeekResearch }, { commitWeek, judgeWeekRows }] = await Promise.all([import("@/lib/generate/research-queue"), import("@/lib/scan/weekly/commit")]);
       const week = { siteId: a.siteId, scanId: outcome.scanId, weekStart: a.weekStart, now: a.now };
-      const { rows, ranking } = await step(`rank-${a.siteId}`, () => judgeWeekRows(week)), at = (n: number) => rows.slice(n * WEEK_RESEARCH.batch, (n + 1) * WEEK_RESEARCH.batch);
+      // With no scan named it is offered no news, whose outcome would reach the owner's digest as a customer's.
+      const { rows, ranking } = await step(`rank-${a.siteId}`, () => judgeWeekRows(isTestCustomer(domain) ? { siteId, weekStart, now } : week)), at = (n: number) => rows.slice(n * WEEK_RESEARCH.batch, (n + 1) * WEEK_RESEARCH.batch);
       let left = await step(`research-post-${a.siteId}`, () => askWeekResearch({ ...week, rows, waitMs: RESEARCH_COLLECT.askMs }));
       for (let n = 1; left > 0 && n <= TIMING.weeklyCollectRounds; n++) left = await step(`research-collect-${a.siteId}-${n}`, () => askWeekResearch({ ...week, rows, waitMs: RESEARCH_COLLECT.stepMs }));
       const checks: Awaited<ReturnType<typeof checkWeekResearch>> = [];

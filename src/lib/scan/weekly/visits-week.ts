@@ -5,6 +5,7 @@ import type { MarketWeek } from "@/lib/mail/templates/ops/incident";
 import { googleRead, readingOf } from "@/lib/measure/page-reading";
 import { dbAdmin } from "@/lib/db";
 import { everyRow } from "@/lib/db/rows";
+import { isTestCustomer } from "@/lib/test-customer/mark";
 import { addDays } from "./week";
 
 export type VisitsWeek = NonNullable<MarketWeek["visits"]>;
@@ -58,7 +59,7 @@ export async function readVisitsWeek(from: string): Promise<VisitsWeek | null> {
   ]);
   const [readRows, pageRows] = [rowsOf(reads, "the week's visits"), rowsOf(pages, "the live pages")];
   const lines = rowsOf(sites, "the sites").flatMap((site) =>
-    site.domain === null || !ids.has(site.id) ? [] : visitsSite({ domain: site.domain, reads: readRows.filter((row) => row.site_id === site.id), pages: pageRows.filter((row) => row.site_id === site.id) })
+    site.domain === null || isTestCustomer(site.domain) || !ids.has(site.id) ? [] : visitsSite({ domain: site.domain, reads: readRows.filter((row) => row.site_id === site.id), pages: pageRows.filter((row) => row.site_id === site.id) })
   );
   return { weekStart: from, sites: lines.sort((x, y) => x.domain.localeCompare(y.domain)) };
 }

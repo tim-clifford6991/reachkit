@@ -33,6 +33,7 @@ import { env } from "@/lib/config/env";
 import { isProduction } from "@/lib/config/now";
 import { countHostedRequest } from "@/lib/publish/reads/count";
 import { ceilingHour } from "@/lib/scan/report-cache";
+import { testPageTarget } from "@/lib/test-customer/mark";
 import { GATE_PATH_HEADER } from "@/app/(account)/setup/gate";
 import { movedAnswer } from "@/app/(public)/_seo/moved";
 import { contentSecurityPolicy, nonceRoute, type ScriptRule } from "@/app/_root/csp";
@@ -437,6 +438,14 @@ export async function middleware(
   // destination and never an address: it names its host, so no other host may read it.
   if (pathname.split("/")[1] === HOSTED_LIVE_SEGMENT) {
     return sealed(new NextResponse(null, { status: 404 }));
+  }
+
+  // The test customer's pages, on the app's own host and never for a search engine.
+  const testPage = testPageTarget(pathname, String(ceilingHour()));
+  if (testPage !== null) {
+    const res = NextResponse.rewrite(new URL(testPage, req.url), { request: { headers: forwarded } });
+    res.headers.set("X-Robots-Tag", "noindex, nofollow");
+    return sealed(res);
   }
 
   // An address an earlier ReachKit published. Decided here, after the hosted edge, so a customer's

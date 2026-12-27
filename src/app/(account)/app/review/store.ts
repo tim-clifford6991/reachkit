@@ -9,6 +9,7 @@ import { dbAdmin } from "@/lib/db";
 import { COLUMNS, readOpportunity, storedRow, type OpportunityRow } from "@/lib/opportunities/row";
 import { opportunityStore } from "@/lib/opportunities/store";
 import { isWritingStop } from "@/lib/publish/record/needs-you";
+import { isTestCustomer } from "@/lib/test-customer/mark";
 import { weekStartFor } from "@/lib/scan/weekly/week";
 import type { TargetFacts } from "@/lib/opportunities/types";
 import { reviewModel, type Review, type SiteRead } from "./model";
@@ -83,7 +84,7 @@ export async function readReview(now: Date): Promise<Review> {
     "sites",
     await dbAdmin().from("sites").select("id, domain, timezone").order("domain", { ascending: true })
   );
-  const paying = (await Promise.all(sites.map(async (site) => ((await hasActiveAccess(site.id)) ? site : null)))).filter(
+  const paying = (await Promise.all(sites.filter((site) => !isTestCustomer(site.domain)).map(async (site) => ((await hasActiveAccess(site.id)) ? site : null)))).filter(
     (site): site is Site => site !== null
   );
   // One UTC week for every site, whatever its zone: the owner reviews them all at once.

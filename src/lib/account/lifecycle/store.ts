@@ -24,6 +24,7 @@ import type { SearchVerification } from "@/lib/publish/destinations/hosted/searc
 import { hasPublicReport } from "@/lib/scan/removal";
 import { siteZone } from "@/lib/scan/weekly/week";
 import { gscClient, gscPool } from "@/lib/vendors/gsc";
+import { isTestCustomer } from "@/lib/test-customer/mark";
 import { isOwnHost } from "@/lib/publish/destinations/hosted/label";
 import { removeProjectDomain } from "@/lib/vendors/vercel/domains";
 import { identityAuth } from "../identity/auth";
@@ -341,7 +342,7 @@ async function hostedHostsOf(siteIds: readonly string[]): Promise<readonly strin
     .eq("kind", "hosted")
     .not("hostname", "is", null);
   if (own.error !== null || own.data === null) return null;
-  const hosts = [...new Set(own.data.map((row) => row.hostname))].filter((host) => !isOwnHost(host));
+  const hosts = [...new Set(own.data.map((row) => row.hostname))].filter((host) => !isOwnHost(host) && !isTestCustomer(host));
   if (hosts.length === 0) return [];
   const live = await dbAdmin()
     .from("destinations")

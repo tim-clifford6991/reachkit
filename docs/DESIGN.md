@@ -313,6 +313,7 @@ What each screen, public page and mail holds and says. A line keeps the name and
 | Draft: a page in review, and editing | `/app/draft/{draftId}` | plates F4b/F8; › Screen rules, *A page's screen* |
 | Site Fixes | `/app/issues` | plate F5; › Screen rules, *Site fixes and Costs* |
 | Costs (owner only) | `/app/costs` | [board](design/boards/canvas/AppCosts.dc.html) |
+| Test customer (owner only) | `/app/test-customer` | plain cards and lists, no board (owner, 2026-12-27) |
 | Review (owner only) | `/app/review` | [board](design/boards/canvas/Review.dc.html) · its OK and Flag marks, Flagged tab and flag count are deleted (owner, 2026-12-22) |
 | Settings, Your business | `/app/settings` | plates F1a/F9; › Screen rules, *Your business* |
 | Settings, Pages | `/app/settings/pages` | plate F2; › Screen rules, *Pages tab* |

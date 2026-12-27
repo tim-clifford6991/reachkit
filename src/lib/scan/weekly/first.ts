@@ -259,7 +259,8 @@ async function stillPaid(siteId: string): Promise<boolean> {
   const { accessCause } = await import("@/lib/account/billing");
   const cause = await accessCause(siteId);
   if (cause === "active") return true;
-  if (cause === "unreadable") throw new Error(`first pass: could not read the access of ${siteId}`);
+  // A site deleted while its pass was queued has no access to read, and a retry would find none either.
+  if (cause === "unreadable" && (await siteAddress(siteId)) !== undefined) throw new Error(`first pass: could not read the access of ${siteId}`);
   console.log(JSON.stringify({ event: "first_pass_refused", siteId, cause }));
   const last = await (await import("../deep/remeasure")).latestPass(siteId);
   if (last?.status === "running") await (await import("../stuck")).finishScanLeftRunning(last.id);

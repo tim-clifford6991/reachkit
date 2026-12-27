@@ -21,6 +21,7 @@
 // Rename any value here together with the page that reads it.
 import { parseDomain, type DomainProblem } from "@/lib/scan/domain";
 import { networkKeyOf, claimFreeScanSlot, type Admission } from "@/lib/scan/admission";
+import { isTestCustomer } from "@/lib/test-customer/mark";
 import { recordRequest } from "../_log";
 import { startPipeline } from "../_start-pipeline";
 import { refOf, type RefTag } from "@/lib/analytics/ref";
@@ -183,7 +184,9 @@ async function answer(request: Request, requestStartedAt: number): Promise<{ res
   }
   const isForm = body.transport === "form";
 
-  const parsed = parseDomain(body.value);
+  const read = parseDomain(body.value);
+  // Only the owner's Start scans the test customer.
+  const parsed = read.ok && isTestCustomer(read.domain) ? { ok: false as const, problem: "no_public_suffix" as const } : read;
   if (!parsed.ok) {
     const response = isForm
       ? landingRedirect(request, parsed.problem, body.value)

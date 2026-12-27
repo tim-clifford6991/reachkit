@@ -1,5 +1,6 @@
 // src/jobs/engine.ts — BUILD §11. The day's page: its sites, and the page written, reviewed, published and checked.
 // This module reaches no database and no vendor of its own: every rule is the called module's.
+import { isTestCustomer } from "@/lib/test-customer/mark";
 import { RESEARCH_COLLECT } from "@/lib/config/constants";
 import { fanOut, type FanOutResult } from "./fan-out";
 import type { DailySelection } from "@/lib/publish/daily";
@@ -180,7 +181,8 @@ export async function schedulePublish(a: { readonly draftId: string }): Promise<
   try {
     const { publishDueAt } = await import("@/lib/publish/attempt/window");
     const due = await publishDueAt(a.draftId);
-    if (due === null) return { scheduled: false };
+    // The hourly tick or the owner's next step delivers the test customer's page, so deleting it leaves no event waiting.
+    if (due === null || isTestCustomer(due.domain)) return { scheduled: false };
     const { sendJobEvent } = await import("./client");
     await sendJobEvent(
       "publish/execute",

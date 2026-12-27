@@ -22,11 +22,11 @@ export function unguardedSegments(root) {
   return served.filter((s) => !guarded.has(s)).map((s) => `/${s} is served from src/app but is not in ${MIDDLEWARE}'s GUARDED_SEGMENTS`);
 }
 
-// The live demo draws every /app page but the owner's two, so a page added to one tree and not the other fails here.
+// The live demo draws every /app page but the owner's three, so a page added to one tree and not the other fails here.
 export function missingDemoTwins(root) {
   const app = "src/app/(account)/app";
   return readdirSync(path.join(root, app), { recursive: true })
-    .filter((rel) => path.basename(rel) === "page.tsx" && !/^(?:costs|review)\//.test(rel))
+    .filter((rel) => path.basename(rel) === "page.tsx" && !/^(?:costs|review|test-customer)\//.test(rel))
     .filter((rel) => !existsSync(path.join(root, "src/app/(demo)/demo/[copy]", rel)))
     .map((rel) => `${app}/${rel} has no twin under src/app/(demo)/demo/[copy]`);
 }

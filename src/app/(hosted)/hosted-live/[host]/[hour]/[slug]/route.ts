@@ -8,6 +8,7 @@
 import { HOSTED_GONE_STATUS } from "@/lib/config/constants";
 import { readingIn } from "@/lib/presentation/copy/reader";
 import { taggedForHosted } from "@/lib/publish/destinations/hosted";
+import { isTestCustomer, testPagePath } from "@/lib/test-customer/mark";
 import { hostedRead } from "../../../../resolve-host";
 import { articleDocument, businessOf } from "../../../../hosted-page/[[...slug]]/article";
 import { emptyDocument, goneDocument } from "../../../../hosted-page/[[...slug]]/gone";
@@ -41,7 +42,8 @@ export async function GET(
   if (site === null || address === null) return new Response(await emptyDocument(host), NOT_FOUND);
   if (address.state === "moved") return new Response(null, { status: 301, headers: { Location: `https://${site.host}/${address.slug}` } });
   const html = address.state === "live" ? await articleDocument(site.host, slug) : null;
-  if (html !== null) return new Response(html, { headers: HTML });
+  // The test customer's page stands under a path of the app's host, so what it loads and links to does as well.
+  if (html !== null) return new Response(isTestCustomer(host) ? html.replaceAll(/(href|src)="\//g, `$1="${testPagePath(host, "")}`) : html, { headers: HTML });
   // A live site's address with no page now: its own short note, 410 where a page was taken down and 404 where none was.
   const note = await readingIn(async () => goneDocument(await businessOf(site), site.host));
   return new Response(note, address.state === "retired" ? GONE : NOT_FOUND);

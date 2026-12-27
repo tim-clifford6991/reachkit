@@ -1,0 +1,64 @@
+// The owner page's parts that need the browser: a press that shows it is working, the question before Delete, and a page kept fresh.
+"use client";
+
+import type React from "react";
+import { useEffect, useRef } from "react";
+import { useFormStatus } from "react-dom";
+import { useRouter } from "next/navigation";
+import { DIALOG_BOX } from "../settings/frame";
+import { deleteWalk } from "./actions";
+
+const REFRESH_MS = 5_000;
+
+/** Its form's submit: it spins and is disabled while pressed. */
+export function PressButton(p: { label: string; tone?: "btn-error" }): React.JSX.Element {
+  const { pending } = useFormStatus();
+  return (
+    <button type="submit" className={`btn ${p.tone ?? "btn-primary"} min-h-11 w-fit`} disabled={pending}>
+      {pending ? <span className="loading loading-spinner loading-xs" aria-hidden /> : null}
+      {p.label}
+    </button>
+  );
+}
+
+/** Reads the page again while a scan runs, so its end shows with no reload. */
+export function KeepFresh(): null {
+  const router = useRouter();
+  useEffect(() => {
+    const timer = setInterval(() => {
+      if (!document.hidden) router.refresh();
+    }, REFRESH_MS);
+    return () => clearInterval(timer);
+  }, [router]);
+  return null;
+}
+
+/** Opens on Keep, so a stray Enter deletes nothing. */
+export function DeleteDialog(p: { words: { open: string; title: string; line: string; keep: string } }): React.JSX.Element {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const close = (): void => dialog.current?.close();
+  return (
+    <>
+      <button type="button" className="btn btn-outline btn-error min-h-11 w-fit" aria-haspopup="dialog" onClick={() => dialog.current?.showModal()}>
+        {p.words.open}
+      </button>
+      <dialog ref={dialog} className="modal" role="alertdialog" aria-labelledby="walk-delete-title" aria-describedby="walk-delete-line">
+        <div className={DIALOG_BOX}>
+          <h3 id="walk-delete-title" className="font-semibold">
+            {p.words.title}
+          </h3>
+          <p id="walk-delete-line" className="text-sm">
+            {p.words.line}
+          </p>
+          <form action={deleteWalk} className="modal-action mt-0 flex-wrap">
+            <button type="button" className="btn btn-soft min-h-11" onClick={close}>
+              {p.words.keep}
+            </button>
+            <PressButton label={p.words.open} tone="btn-error" />
+          </form>
+        </div>
+        <button type="button" className="modal-backdrop" tabIndex={-1} aria-hidden="true" onClick={close} />
+      </dialog>
+    </>
+  );
+}

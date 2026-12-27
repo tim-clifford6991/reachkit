@@ -1,10 +1,25 @@
 // The owner is an account signed in at one of `OWNER_EMAILS`; an account or site that cannot be read is a customer's.
+import { createHash } from "node:crypto";
 import { env } from "@/lib/config/env";
 import { dbAdmin } from "@/lib/db";
 
 /** Whether an address is an owner's, whatever its case. */
 export function isOwnerEmail(email: string): boolean {
   return env.OWNER_EMAILS.some((owner) => owner.toLowerCase() === email.toLowerCase());
+}
+
+/** The owner's first address with a plus tag the domain fixes, so a repeat finds the same account and the tag never spells
+ *  the business. It lands in the owner's mailbox and carries no owner rights. */
+export function ownerAlias(domain: string): string {
+  const [local, host] = env.OWNER_EMAILS[0]!.split("@");
+  return `${local}+test-${createHash("sha256").update(domain).digest("hex").slice(0, 8)}@${host}`;
+}
+
+/** Whether an address is one of those aliases. */
+export function isOwnerAlias(email: string): boolean {
+  const [local, host] = env.OWNER_EMAILS[0]!.toLowerCase().split("@");
+  const [tagged, at] = email.toLowerCase().split("@");
+  return at === host && tagged!.startsWith(`${local}+test-`);
 }
 
 /** Whether `userId`'s sign-in address is an owner's. */
