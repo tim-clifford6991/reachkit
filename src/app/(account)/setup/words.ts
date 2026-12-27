@@ -23,7 +23,7 @@ export type ConnectWords = Words<(typeof CONNECT)[number]>;
 export const setupWords = () =>
   wordsOf([
     ...CONNECT, ...Object.values(QUESTION_COPY), "setup.pass.started", ...Object.values(ROW_COPY_KEY),
-    "setup.destination.dnsPending", "flow.setup.site", "flow.setup.filled", "flow.setup.connect",
+    "setup.destination.dnsPending", "flow.setup.site", "flow.setup.connect",
     "ai-answers.questions.title", "chrome.footer.contact.address", "offer.setup.book", "offer.setup.help.all",
     "offer.setup.late", "offer.setup.lock", "offer.setup.lock.line", "offer.setup.place", "offer.setup.place.call", "offer.setup.place.line",
     "offer.setup.place.reply", "setup.address.assurance", "setup.address.change", "setup.address.label",

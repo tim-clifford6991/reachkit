@@ -124,7 +124,6 @@ export const FREE_PAGE_COPY = Object.freeze({
 
   "flow.stripe": "Your page goes live first, once your website is connected: {title}.",
   "flow.setup.site": "Payment received. Your page goes live first, once your website is connected.",
-  "flow.setup.filled": "Filled in from your free page. Change anything that’s wrong.",
   "flow.setup.connect": "“{title}” is written. It goes live first, once you’re connected.",
 
   "flow.mail.reason": "Sent because you asked for a free page for {domain}. A few short notes follow.",

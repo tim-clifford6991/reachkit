@@ -380,7 +380,7 @@ export function SetupForm(p: { model: SetupScreenModel & { launchPrice?: string 
   const connecting = step === "publishing";
   // Connect's line promises a first page only while a pass is writing it.
   const freePage = p.model.freePage ?? null;
-  const line = !connecting && freePage !== null ? "flow.setup.filled" : connecting && p.model.passStage === null ? "setup.connect.lead" : STEP_COPY[step].line;
+  const line = connecting && p.model.passStage === null ? "setup.connect.lead" : STEP_COPY[step].line;
   const head = (
     <div className={QUESTION_HEAD}>
       {step === "site" && freePage !== null ? <p className="font-semibold">{w["flow.setup.site"]}</p> : null}
