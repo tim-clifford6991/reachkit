@@ -126,7 +126,7 @@ export function Trail(p: { label: string; href: string; index: string; here?: st
             {p.index}
           </Link>
         </li>
-        {p.here === undefined ? null : <li>{p.here}</li>}
+        {p.here === undefined ? null : <li className="min-w-0 whitespace-normal">{p.here}</li>}
       </ul>
     </nav>
   );

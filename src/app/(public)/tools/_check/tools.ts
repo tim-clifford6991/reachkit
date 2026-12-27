@@ -30,6 +30,20 @@ const ONE_PAGE: FieldWords = {
   },
 };
 
+const ONE_SITE: FieldWords = {
+  label: "tools.site.label",
+  placeholder: "tools.site.placeholder",
+  submit: "tools.site.submit",
+  ticks: "tools.site.ticks",
+  problem: {
+    address: "tools.site.address",
+    limit: "tools.problem.limit",
+    read: "tools.site.unopened",
+    // Each of these tools has an answer to a site that keeps our reader out.
+    robots: "tools.site.unopened",
+  },
+};
+
 interface ToolWords {
   readonly name: CopyKey;
   /** Under the name on the page itself. */
@@ -41,6 +55,14 @@ interface ToolWords {
 }
 
 const WORDS: Readonly<Record<ToolSlug, ToolWords>> = {
+  "website-not-showing-on-google": {
+    name: "tools.listed.name",
+    intro: "tools.listed.intro",
+    line: "tools.listed.line",
+    cta: "tools.listed.cta",
+    field: { ...ONE_SITE, problem: { ...ONE_SITE.problem, read: "tools.listed.unopened" } },
+  },
+  "can-chatgpt-read-my-website": { name: "tools.readable.name", intro: "tools.readable.intro", line: "tools.readable.line", cta: "tools.readable.cta", field: ONE_SITE },
   "on-page-check": { name: "tools.onpage.name", intro: "tools.onpage.intro", line: "tools.onpage.line", cta: "tools.onpage.cta", field: ONE_PAGE },
   "meta-preview": { name: "tools.meta.name", intro: "tools.meta.intro", line: "tools.meta.line", cta: "tools.meta.cta", field: ONE_PAGE },
 };
