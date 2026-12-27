@@ -5,10 +5,12 @@ import { readFreeDaySpendCents } from "@/lib/costs/daily";
 import { firstPage, type FirstPageStage } from "@/lib/first-page";
 import { DAY_MS } from "@/lib/scan/weekly/week";
 import { isDated, nextDay, standingOf, withStage, type Standing } from "./standing";
-import { changeIdle, claimPage, holdPage, keepPage, keptBefore, pageRowFor, type FlowRecord, type PageRow } from "./store";
+import { changeIdle, claimPage, holdPage, isHeld, keepPage, keptBefore, pageRowFor, type FlowRecord, type PageRow } from "./store";
 
 /** A second try in one run starts only while the job has the time for it. */
 const AGAIN_WITHIN_MS = 100_000;
+/** Reads of a row that changes under a run, as the free reading of the website does, before the job's own retry. */
+const CLAIM_READS = 8;
 
 /** Reads the website at no cost while the visitor types their address. A run that starts meanwhile takes over, and this one stops. */
 export async function readAhead(visit: { id: string; domain: string }): Promise<void> {
@@ -48,33 +50,36 @@ export const dayIsFull = async (now: Date): Promise<boolean> => !(await hasRoom(
 
 /** Writes the visitor's page where it is still owed, and says where it stands. */
 export async function writePage(visit: { id: string; domain: string }, now: Date): Promise<Standing> {
-  let row = await pageRowFor(visit);
-  if (row === null) {
-    await holdPage(visit.id);
-    row = await pageRowFor(visit);
-  }
-  if (row === null) throw new Error("free-page.writePage: no row holds the page");
-  const standing = standingOf(row), kept = standing.kind === "kept";
-  if (standing.kind !== "writing" && !kept) return standing;
-  if (kept) {
-    if (standing.notBefore > now.toISOString()) return standing;
-    if (Date.parse(row.createdAt) < now.getTime() - FREE_PAGE.keptDays * DAY_MS) {
-      await changeIdle(row, row.record, "refused");
-      return { kind: "failed", reason: "gave_up" };
+  for (let read = 0; read < CLAIM_READS; read++) {
+    const row = await pageRowFor(visit);
+    if (row === null) {
+      await holdPage(visit.id);
+      continue;
     }
-    if (!isDated(await keptBefore(row.createdAt, now))) return standing;
+    const standing = standingOf(row), kept = standing.kind === "kept";
+    if ((standing.kind !== "writing" && !kept) || isHeld(row, new Date())) return standing;
+    if (kept) {
+      if (standing.notBefore > now.toISOString()) return standing;
+      if (Date.parse(row.createdAt) < now.getTime() - FREE_PAGE.keptDays * DAY_MS) {
+        await changeIdle(row, row.record, "refused");
+        return { kind: "failed", reason: "gave_up" };
+      }
+      if (!isDated(await keptBefore(row.createdAt, now))) return standing;
+    }
+    if (!(await hasRoom(now, kept))) {
+      const notBefore = nextDay(now);
+      await changeIdle(row, { ...row.record, notBefore });
+      return { kind: "kept", notBefore };
+    }
+    const token = await claimPage(row);
+    if (token !== null) return run(row, token, visit, now);
   }
-  if (!(await hasRoom(now, kept))) {
-    const notBefore = nextDay(now);
-    await changeIdle(row, { ...row.record, notBefore });
-    return { kind: "kept", notBefore };
-  }
-  const token = await claimPage(row, now);
-  return token === null ? standing : run(row, token, visit, now);
+  throw new Error("free-page.writePage: the row kept changing");
 }
 
 async function run(row: PageRow, token: string, visit: { id: string; domain: string }, now: Date): Promise<Standing> {
-  const record: FlowRecord = { ...row.record, startedAt: row.record.startedAt ?? now.toISOString() };
+  const startedMs = Date.now();
+  const record: FlowRecord = { ...row.record, rev: (row.record.rev ?? 0) + 1, startedAt: row.record.startedAt ?? now.toISOString() };
   // What the last run ended with is over.
   delete record.notBefore;
   delete record.failure;
@@ -98,8 +103,14 @@ async function run(row: PageRow, token: string, visit: { id: string; domain: str
       onStage: (stage) => keep({ stages: withStage(record.stages ?? [], stage) }),
     }).catch((error: unknown) => {
       console.error(JSON.stringify({ event: "free_page_run_failed", scanId: row.scanId, detail: String(error) }));
-      return { kind: "failed" as const, reason: "no_answer" as const, why: "The run stopped.", retry: "now" as const, cents: 0 };
+      return null;
     });
+    if (result === null) {
+      // A part of it may still be buying, so the claim is not given back: it ends by itself, after any job has.
+      const tries = (record.tries ?? 0) + 1;
+      await keep({ tries }, tries < FREE_PAGE.tries ? undefined : "refused");
+      break;
+    }
     if (result.kind === "page") {
       delete record.saved;
       await keep({ page: result.page }, "written");
@@ -107,7 +118,7 @@ async function run(row: PageRow, token: string, visit: { id: string; domain: str
     }
     if (result.kind !== "failed") throw new Error(`free-page.run: ended at ${result.kind}`);
     console.log(JSON.stringify({ event: "free_page_unwritten", scanId: row.scanId, reason: result.reason, why: result.why, cents: result.cents }));
-    if (result.retry === "now" && !again && Date.now() - now.getTime() < AGAIN_WITHIN_MS) continue;
+    if (result.retry === "now" && !again && Date.now() - startedMs < AGAIN_WITHIN_MS) continue;
     const tries = (record.tries ?? 0) + 1;
     if (result.retry === "tomorrow") await keep({ failure: result, notBefore: nextDay(now) }, "released");
     else if (result.reason === "site_unreadable") await keep({ failure: result }, record.sentence === undefined ? "released" : "refused");

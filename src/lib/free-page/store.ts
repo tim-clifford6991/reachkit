@@ -25,7 +25,7 @@ export interface FlowRecord {
   /** Kept for a later day: not written before this instant. */
   notBefore?: string;
   tries?: number;
-  /** Counts the changes made while no run holds the row, so two at once never lose each other's. */
+  /** Counts the changes and the runs, so none acts on the row as it was before another. */
   rev?: number;
   failure?: FirstPageFailure;
   page?: FirstPage;
@@ -98,6 +98,9 @@ export async function holdPage(scanId: string): Promise<void> {
   if (error !== null && error.code !== UNIQUE_VIOLATION) throw new Error(`free-page.holdPage: ${error.message}`);
 }
 
+/** Whether a row's holder may still be running. */
+export const isHeld = (row: PageRow, at: Date): boolean => row.claimedAt !== null && Date.parse(row.claimedAt) >= at.getTime() - FREE_PAGE.claimStaleMinutes * 60_000;
+
 /** Changes a row no run holds; false where one does, it has ended, or it changed since it was read. */
 export async function changeIdle(row: PageRow, record: FlowRecord, state: PageRow["state"] = "writing"): Promise<boolean> {
   const { rev } = row.record;
@@ -106,15 +109,18 @@ export async function changeIdle(row: PageRow, record: FlowRecord, state: PageRo
 }
 
 /** Gives the visitor's own words a row of their own: this visit's, which then holds no website's place. */
-export async function holdWithWords(scanId: string, sentence: string): Promise<boolean> {
-  const patch = { free_page_state: "writing", free_page_claimed_at: null, first_page: json({ sentence, wanted: true, startedAt: new Date().toISOString() }) };
-  return asked("holdWithWords", await dbAdmin().from("scans").update(patch).eq("id", scanId).eq("tier", TIER).is("first_page->>sentence", null).or("free_page_state.is.null,free_page_state.eq.writing").select("id")).length > 0;
+export async function holdWithWords(scanId: string, words: { sentence: string; notBefore?: string }): Promise<boolean> {
+  const patch = { free_page_state: "writing", first_page: json({ ...words, wanted: true, startedAt: new Date().toISOString(), rev: Date.now() }) };
+  return asked("holdWithWords", await dbAdmin().from("scans").update(patch).eq("id", scanId).eq("tier", TIER).is("free_page_claimed_at", null).is("first_page->>sentence", null).or("free_page_state.is.null,free_page_state.eq.writing").select("id")).length > 0;
 }
 
-/** Takes the row for one run, or `null` where another run has it. The instant is the run's token on every later write. */
-export async function claimPage(row: PageRow, at: Date): Promise<string | null> {
+/** Takes the row as it was read for one run, or `null` where another run has it or it changed. The instant is the run's token on
+ *  every later write, and is the clock's own: a job's time can be old, and its claim would then look like a dead run's. */
+export async function claimPage(row: PageRow): Promise<string | null> {
+  const at = new Date(), { rev } = row.record;
   const token = at.toISOString(), stale = new Date(at.getTime() - FREE_PAGE.claimStaleMinutes * 60_000).toISOString();
-  const rows = asked("claimPage", await dbAdmin().from("scans").update({ free_page_claimed_at: token }).eq("id", row.scanId).eq("free_page_state", "writing").or(`free_page_claimed_at.is.null,free_page_claimed_at.lt."${stale}"`).select("id"));
+  const update = dbAdmin().from("scans").update({ free_page_claimed_at: token }).eq("id", row.scanId).eq("free_page_state", "writing").or(`free_page_claimed_at.is.null,free_page_claimed_at.lt."${stale}"`);
+  const rows = asked("claimPage", await (rev === undefined ? update.is("first_page->>rev", null) : update.eq("first_page->>rev", String(rev))).select("id"));
   return rows.length > 0 ? token : null;
 }
 

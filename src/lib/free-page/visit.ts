@@ -96,12 +96,8 @@ async function want(visitId: string, domain: string, network: NetworkKey): Promi
 export async function tellBusiness(lead: LeadRow, words: string, a: { chars: number; network: NetworkKey }): Promise<boolean> {
   const row = await pageRowFor({ id: lead.scan_id, domain: lead.domain });
   if (row === null || standingOf(row).kind !== "ask") return false;
-  if (!(await holdWithWords(lead.scan_id, words.replace(/\s+/g, " ").trim().slice(0, a.chars)))) return false;
-  if (!(await takeLimits("first_page", { network: a.network }, false))) {
-    const own = await pageRowFor({ id: lead.scan_id, domain: lead.domain });
-    if (own !== null) await changeIdle(own, { ...own.record, notBefore: nextDay(new Date()) });
-  }
-  return true;
+  const today = await takeLimits("first_page", { network: a.network }, false);
+  return holdWithWords(lead.scan_id, { sentence: words.replace(/\s+/g, " ").trim().slice(0, a.chars), ...(today ? {} : { notBefore: nextDay(new Date()) }) });
 }
 
 /** Signs the link of the person who gave the address: the first screen after the form, and the mail. Without it no screen or checkout shows the address. */
