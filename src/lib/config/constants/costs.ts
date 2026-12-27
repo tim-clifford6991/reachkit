@@ -56,7 +56,7 @@ export const CAPS = Object.freeze({
    *  pages and is never why a day has none: past it, each attempt of a date with no page opens with one page's room. */
   DRAFT_C: 250,
   /** One website's free first page (SPEC §2), summed over every retry on its scan row. Reserved: the read ~10¢, its judgement
-   *  ~2¢, ChatGPT 0.12¢, a write or its fix ~20¢ each; billed, about 17¢ before any fix. */
+   *  ~2.5¢, ChatGPT 0.12¢, a write or its fix ~14¢ each and their check ~4¢; billed, about 20¢, and 11¢ more with a fix. */
   FIRST_PAGE_C: 45,
   DAILY_SITE_C: 150,
   /** The test sites' one shared day, summed across them, while the owner proves sources on them. */
@@ -207,14 +207,16 @@ export const INFERENCE_MAX_OUTPUT_TOKENS = Object.freeze({
   /** Up to four offerings (a name, a category, a weight), a kind and a reach
    *  beside the seven fields: ~120 more. */
   profile: 900,
-  /** The free first page's one read of a site: the business (~300) and eight questions with their passages (~200 each). */
-  "first-page.read": 2800,
-  /** One verdict of ~45 for each of those questions. */
-  "first-page.judge": 700,
+  /** The free first page's one read of a site: the business (~300) and ten questions with their passages (~200 each). */
+  "first-page.read": 3000,
+  /** One verdict of ~90 for each of those questions. */
+  "first-page.judge": 1400,
   /** The names in one ChatGPT answer. */
   "first-page.names": 300,
   /** A page of at most 750 words, its passages and what is missing: ~1,900 billed for 530 words in English, more in German. */
-  "first-page.write": 6144,
+  "first-page.write": 4608,
+  /** Each claim of that page, ~60 each, at most about forty: cut off, the page would have no check. */
+  "first-page.check": 3000,
   "question-phrasing": 800,
   /** `{ pairs: { search, sameAs }[] }` over at most the pass's candidates:
    *  ~25 a pair. Sized to a whole batch pairing: 2,397 tokens in is about 70 topics, ~1,750 out, cut off at 512.
@@ -330,6 +332,7 @@ export const INFERENCE_REUSE_D: Readonly<Partial<Record<keyof typeof INFERENCE_M
   "first-page.judge": 7,
   "first-page.names": 7,
   "first-page.write": 7,
+  "first-page.check": 7,
   profile: 30,
   "site-profile": 30,
   "question-phrasing": 30,

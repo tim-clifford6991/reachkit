@@ -7,11 +7,14 @@ import type { FirstPageInput, FirstPageSaved, FirstPageStage } from "@/lib/first
 const HOME = "https://muehlenbrot-beispiel.de/";
 const CAKES = `${HOME}torten`;
 const DISHES = Array.from({ length: 850 }, (_, i) => `<p>Brot Nummer ${i}, aus Roggen und Weizen, frisch aus dem Ofen für die ganze Familie und den Tag.</p>`).join("");
+const MOST = "Die meisten Speisen machen wir auf Wunsch ohne Nüsse.";
 const LAST = "Hochzeitstorten backen wir auch glutenfrei, ab 180 Euro für zwei Etagen.";
 const SITE: Record<string, string> = {
-  [HOME]: `<html lang="de"><head><title>Mühlenbrot</title><meta property="og:site_name" content="Mühlenbrot"></head><body><h1>Mühlenbrot, die Bäckerei in Ottersbach</h1><p>Wir backen das Brot für Ottersbach und die Dörfer, und das seit 1987 mit der Hand.</p><p>Sie finden uns in der Mühlgasse 4 in Ottersbach.</p><a href="/torten">Torten</a></body></html>`,
+  [HOME]: `<html lang="de"><head><title>Mühlenbrot</title><meta property="og:site_name" content="Mühlenbrot"></head><body><h1>Mühlenbrot, die Bäckerei in Ottersbach</h1><p>Wir backen das Brot für Ottersbach und die Dörfer, und das seit 1987 mit der Hand.</p><p>Sie finden uns in der Mühlgasse 4 in Ottersbach.</p><p>${MOST}</p><a href="/torten">Torten</a></body></html>`,
   [CAKES]: `<html lang="de"><head><title>Unsere Karte</title></head><body><h1>Unsere Karte</h1>${DISHES}<p>${LAST}</p></body></html>`,
 };
+/** What the writer makes of `MOST`: true of most dishes, said of one. */
+const LEAP = "Auch unsere Hochzeitstorte ist auf Wunsch ohne Nüsse.";
 const QUESTION = "Wer backt in Ottersbach eine glutenfreie Hochzeitstorte?";
 const TITLE = "Glutenfreie Hochzeitstorten aus Ottersbach";
 const asked = (question: string, title: string) => ({ need: "", question, title, facts: [{ url: HOME, words: LAST }] });
@@ -22,23 +25,34 @@ const ANSWERS: Record<string, unknown> = {
       asked("Lohnt sich eine glutenfreie Hochzeitstorte?", "Glutenfrei feiern"),
       asked("Welche Bäckerei gibt es in Ottersbach?", "Bäckerei in Ottersbach"),
       { ...asked("Wer liefert Brot nach Ottersbach?", "Brot für Ottersbach"), facts: [{ url: HOME, words: "Wir liefern jeden Morgen." }] },
-      asked(QUESTION, TITLE),
+      asked("Wer liefert glutenfreies Konditoreihandwerk für Feierlichkeiten?", "Konditoreileistungen glutenfrei"),
+      { ...asked("Wo gibt es in Ottersbach Frühstück ohne Nüsse?", "Frühstück ohne Nüsse"), facts: [{ url: HOME, words: MOST }] },
+      asked("Wer backt eine Torte für zwei Etagen?", "Torten mit Etagen"),
     ],
   },
   "first-page_judge": {
-    verdicts: (["advice", "one_to_choose", "one_to_choose", "one_to_choose"] as const).map((best, index) => ({ index, best, page: index === 1 ? HOME : null, lasts: true, sameAs: null, asked: index === 3 ? "sometimes" : "often" })),
+    verdicts: ["advice", ...Array(5).fill("one_to_choose")].map((best, index) => ({
+      index, best, met: index === 4 ? "partly" : "fully", page: index === 1 ? HOME : null, lasts: true, sameAs: null, asked: index === 3 ? "sometimes" : index === 5 ? "rarely" : "often",
+      ask: index === 3 ? QUESTION : "", title: index === 3 ? TITLE : "",
+    })),
   },
   "first-page_names": { names: ["Konditorei Tann", "Erfunden"] },
   "first-page_write": {
     slug: "torten", description: "Mühlenbrot in Ottersbach backt Hochzeitstorten auch glutenfrei, ab 180 Euro für zwei Etagen. Kommen Sie in der Mühlgasse 4 vorbei.",
     answer: "Ja, wir von Mühlenbrot backen in Ottersbach auch glutenfreie Hochzeitstorten. Zwei Etagen kosten ab 180 Euro.",
     takeaways: [`Sie finden uns in der [Mühlgasse 4](${HOME}).`, `Wir backen seit 1987 [mit der Hand](${HOME}).`],
-    sections: [{ key: "what", heading: "Was bekommen Sie?", body: `Eine Hochzeitstorte mit zwei Etagen gibt es bei uns [auch glutenfrei](${CAKES}). Der Preis beginnt bei 180 Euro.` }],
+    sections: [{ key: "what", heading: "Was bekommen Sie?", body: `Eine Hochzeitstorte mit zwei Etagen gibt es bei uns [auch glutenfrei](${CAKES}). Der Preis beginnt bei 180 Euro. ${LEAP} ${MOST}` }],
     closing: `Besuchen Sie uns [in der Mühlgasse](${HOME}).`, faq: [], updated: "",
     first: { facts: [{ says: "Der Preis beginnt bei 180 Euro.", words: LAST, url: HOME }, { says: "Wir liefern überall hin.", words: "Wir liefern jeden Morgen.", url: HOME }], missing: ["Wie lange vorher man bestellt"] },
   },
-  generate_fit_check: { suspected: [] },
 };
+
+/** Judges as its instructions say: the one claim made of a cake rests on a passage about most dishes. */
+const checked = (sent: string) => ({
+  claims: (JSON.parse(sent.slice(sent.indexOf("{"), sent.lastIndexOf("}") + 1)) as { sentences: { index: number; sentence: string }[] }).sentences.map(({ index, sentence }) =>
+    sentence === LEAP ? { index, states: "Hochzeitstorte ohne Nüsse", nearest: MOST, about: "die meisten Speisen", basis: "wider" } : { index, states: "", nearest: "", about: "", basis: "same" }
+  ),
+});
 
 const world = vi.hoisted(() => ({ calls: [] as string[], down: new Set<string>(), free: 0, cents: 0, ledger: new Map<string, unknown>(), online: true, prompts: {} as Record<string, { system: string; user: string }> }));
 
@@ -46,11 +60,11 @@ vi.mock("@anthropic-ai/sdk", () => ({
   default: class {
     messages = {
       create: async (request: { system: string; messages: { content: string }[]; tools: { name: string }[] }) => {
-        const name = request.tools[0]!.name;
+        const name = request.tools[0]!.name, sent = request.messages[0]!.content;
         world.calls.push(name);
-        world.prompts[name] = { system: request.system, user: request.messages[0]!.content };
+        world.prompts[name] = { system: request.system, user: sent };
         if (world.down.has(name)) throw new Error("unavailable");
-        return { content: [{ type: "tool_use", input: ANSWERS[name] }], stop_reason: "tool_use", usage: { input_tokens: 12_000, output_tokens: 1500 } };
+        return { content: [{ type: "tool_use", input: name === "first-page_check" ? checked(sent) : sent.includes(`"fix":`) && sent.includes(LEAP) ? JSON.parse(JSON.stringify(ANSWERS[name]).replace(`${LEAP} `, "")) : ANSWERS[name] }], stop_reason: "tool_use", usage: { input_tokens: 12_000, output_tokens: 1500 } };
       },
     };
   },
@@ -105,22 +119,26 @@ describe("the free first page", () => {
     const result = await run();
     if (result.kind !== "page") throw new Error(JSON.stringify(result));
     const { page } = result;
-    expect(page).toMatchObject({ question: QUESTION, title: TITLE, nextQuestions: [], business: { language: "de", town: "Ottersbach", competitors: [] }, chatgpt: { names: ["Konditorei Tann"], namesBusiness: false }, missing: { show: false } });
+    expect(page).toMatchObject({ question: QUESTION, title: TITLE, nextQuestions: ["Wer backt eine Torte für zwei Etagen?"], business: { language: "de", town: "Ottersbach", competitors: [] }, chatgpt: { names: ["Konditorei Tann"], namesBusiness: false }, missing: { show: false } });
     // The passage is found on the page that holds it, whatever address the model gave.
     expect(page.facts).toEqual([{ text: LAST, url: CAKES }]);
     expect(page.bodyMarkdown).toContain("180 Euro");
+    // Most is not each: the sentence that made it so was put right, and the one that keeps to it stays.
+    expect(page.bodyMarkdown).not.toContain(LEAP);
+    expect(page.bodyMarkdown).toContain(MOST);
     expect(world.prompts["first-page_write"]!.user).toContain(LAST);
     expect(world.prompts["first-page_read"]!.system).not.toContain("Mühlgasse");
     expect(stages.map((stage) => ("done" in stage ? stage.done : stage.at)).filter((stage) => stage !== "asked")).toEqual(["reading", "reading", "read", "question", "written", "checked"]);
   });
 
   it("never returns a page its claims check did not judge, and a retry buys nothing twice", async () => {
-    world.down.add("generate_fit_check");
+    world.down.add("first-page_check");
     expect(await run()).toMatchObject({ kind: "failed", reason: "no_answer", retry: "now" });
     world.down.clear();
     world.calls = [];
     expect((await run()).kind).toBe("page");
-    expect(world.calls).toEqual(["generate_fit_check"]);
+    // The second write is the fix the check asked for, never the page again.
+    expect(world.calls).toEqual(["first-page_check", "first-page_write", "first-page_check"]);
     world.calls = [];
     expect((await run()).kind).toBe("page");
     expect(world.calls).toEqual([]);

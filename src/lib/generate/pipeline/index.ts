@@ -346,10 +346,10 @@ export async function generateDraft(c: CostContext, a: GenerateInputs): Promise<
   const draftId = await writeRow({ title: page.laid.body.title, body_md: page.markdown, meta: metaOf(page, []) });
 
   // 4. Check: code only.
-  const check = async (candidate: Finished) => {
+  const check = async (candidate: Finished, mayRewrite = false) => {
     const { laid } = candidate;
     const page = { title: laid.body.title, heading: laid.body.heading, description: laid.body.description, sections: laid.sections, faq: laid.faq };
-    const checked = await checkPage(c, basis, page, candidate.writer, { siteId: a.siteId, draftId, broken, lay: candidate.lay });
+    const checked = await checkPage(c, basis, page, candidate.writer, { siteId: a.siteId, draftId, broken, mayRewrite, lay: candidate.lay });
     return { ...checked, page: { ...candidate, writer: checked.writer, markdown: checked.markdown } };
   };
 
@@ -392,7 +392,7 @@ export async function generateDraft(c: CostContext, a: GenerateInputs): Promise<
   };
 
   const attemptsBefore = existing?.hard_rule_attempts ?? 0;
-  let checked = await check(page);
+  let checked = await check(page, pack.first !== undefined);
   let repairs = checked.repairs;
   let fixed = false;
 
@@ -400,6 +400,8 @@ export async function generateDraft(c: CostContext, a: GenerateInputs): Promise<
   // A page short on sections, sources or words is a warning and buys none. Not started without the money or the time.
   if (!checked.outcome.passed) {
     await record(checked, repairs, attemptsBefore + 1);
+    // The free first page is judged before its fix is bought: a check that never answered names nothing to put right.
+    if (pack.first !== undefined && "notRun" in checked.outcome.fit) return stepFailed(a.siteId, "fix", draftId);
     const notes = notesFor(checked);
     const { again, stop, owed: later } = await tryFix(c, { startedAt, writtenAt, owe: a.fixStep === "owe", call: () => fixPage(c, { ...writing, parts: written.value, fix: notes }) });
     // The `fix` step reads the row as this run found it, with the write's parts beside it.

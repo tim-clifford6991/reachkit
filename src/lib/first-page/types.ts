@@ -61,7 +61,7 @@ export interface FirstPageFailure {
 
 export interface FirstPage {
   question: string;
-  /** At most two, best first: the next pages. */
+  /** The next pages, best first: two, or fewer where the site has no facts for two more that none of its pages is about. */
   nextQuestions: string[];
   chatgpt: ChatGptAnswer | null;
   /** The title and H1, written for the page and never the question word for word. */

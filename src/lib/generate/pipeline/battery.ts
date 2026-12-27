@@ -172,7 +172,7 @@ export function batteryInputs(b: BatteryBasis, page: CheckedPage, markdown: stri
     pageType: b.pageType,
     // SPEC §0 *Stop: unsupported*: the one model judgement, on a list page and the free first page.
     ...(b.ownWords !== true && (pack.first !== undefined || (pack.type === "listicle" && pack.profile?.knowledge !== undefined)) && pack.profile !== null
-      ? { knowledge: pack.profile, market: pack.business.market }
+      ? { knowledge: pack.profile, market: pack.business.market, ...(pack.first === undefined ? {} : { each: true as const }) }
       : {}),
     site,
     grounded: b.grounding?.fact ?? null,
@@ -204,14 +204,15 @@ export function batteryInputs(b: BatteryBasis, page: CheckedPage, markdown: stri
  * code can make edit the writer's words, which are laid out again, and are kept only where the
  * page then passes or fails fewer checks, or fewer that stop it, and no new one. A fit check that
  * could not run fails every business sentence, which its drop then removes. Each rule the first
- * check failed is added to `broken`. A stored page has no parts: it is read as it stands, and a
+ * check failed is added to `broken`. `mayRewrite`: the free first page has its fix call left, so a claim that goes too far is put
+ * right there: dropping it takes its paragraph from a page this short. A stored page has no parts: it is read as it stands, and a
  * repair lays its sources list again. */
 export async function checkPage(
   c: CostContext,
   b: BatteryBasis,
   page: CheckedPage,
   written: string,
-  at: { siteId: string; draftId: string; broken?: Set<HardRule>; fit?: FitVerdict; lay?: (writer: string) => string },
+  at: { siteId: string; draftId: string; broken?: Set<HardRule>; fit?: FitVerdict; mayRewrite?: boolean; lay?: (writer: string) => string },
   settled = false
 ) {
   const lay = at.lay ?? b.withStoredList;
@@ -222,9 +223,9 @@ export async function checkPage(
   for (const failure of outcome.failed) at.broken?.add(failure.rule);
   const repairs: RepairRecord[] = [];
   const inputs = batteryInputs(b, page, writer, settled);
-  const reading = (text: string) => ({ title: page.title, markdown: text, businessName: b.site.businessName, domain: b.site.domain, titleOwed: (inputs.titleRule.business?.length ?? 0) > 0, faq: page.faq });
+  const reading = (text: string) => ({ title: page.title, markdown: text, businessName: b.site.businessName, domain: b.site.domain, titleOwed: (inputs.titleRule.business?.length ?? 0) > 0, faq: page.faq, ...(b.pack.first === undefined ? {} : { description: page.description }) });
   const stopping = (o: BatteryOutcome): Set<HardRule> => new Set(o.failed.filter((failure) => stops(failure)).map((failure) => failure.rule));
-  const tried = repairable(outcome.failed);
+  const tried = repairable(outcome.failed).filter((rule) => rule !== "fit_claim" || at.mayRewrite !== true || outcome.fit.state !== "failed" || outcome.fit.notRun === true);
   if (tried.length > 0) {
     const named = stillAsked(outcome.fit, reading(writer));
     const mended = repairRecorded(writer, tried, {

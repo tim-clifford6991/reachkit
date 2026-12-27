@@ -134,7 +134,7 @@ export async function writeFirstPage(c: CostContext, a: { scanId: string; site: 
   const shown = fold(renderOf(body));
   const facts = (meta.first?.facts ?? []).flatMap((fact) => {
     const held = shown.includes(fold(fact.says)) ? found(fact, site.pages) : null;
-    return held === null ? [] : [{ text: held.words, url: site.told === true ? null : held.url }];
+    return held === null ? [] : [{ text: held.words.replace(/\s+/g, " "), url: site.told === true ? null : held.url }];
   });
   return {
     page: {

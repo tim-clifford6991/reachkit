@@ -20,7 +20,7 @@ export function firstPage(pages: readonly { text: string }[]): Template {
       { key: "visit", task: `How the customer does it, in the order they do it: where it is or where the business comes to, when, whether to book, and how to reach it. ${ONLY}`, repeat: { min: 0, max: 1 } },
       { key: "next", task: `The one thing this same customer would ask next before deciding, where the pages answer it. ${ONLY}`, repeat: { min: 0, max: 1 } },
     ],
-    blocks: { faq: { max: 0 } },
+    blocks: { faq: { max: 0 }, takeaways: { min: 1 } },
     length: { floor: Math.round(target * 0.6), target, ceiling: Math.round(target * 1.8) },
     research: false,
     sources: 0,
