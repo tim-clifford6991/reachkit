@@ -14,6 +14,7 @@ import { Check, CircleCheck, CircleStop, FileText, Info, Lock, MailX } from "luc
 import { copy } from "@/lib/presentation/copy";
 import type { CopyKey } from "@/lib/presentation/copy";
 import { applyOptOutToken } from "@/lib/mail/leads";
+import { leadStore } from "@/lib/mail/leads/store";
 import { AddressLine } from "@/app/_fallback/AddressLine";
 import { QuietPage, type QuietTone } from "@/app/_quiet/QuietCard";
 import { PUBLIC_ROUTE_SEO } from "../../_seo/routes";
@@ -42,7 +43,7 @@ const CHANGES = [
   { label: "optout.changes.account", icon: FileText, kept: true },
 ] as const satisfies readonly { label: CopyKey; icon: unknown; kept: boolean }[];
 
-function Changes(): React.JSX.Element {
+function Changes(p: { freePage: boolean }): React.JSX.Element {
   return (
     <section className="text-start">
       <h2 className="eyebrow mb-1">{copy("optout.changes.title")}</h2>
@@ -52,7 +53,7 @@ function Changes(): React.JSX.Element {
             <span className="rounded-field bg-base-200 text-base-content/70 grid size-9 place-items-center">
               <row.icon size={20} strokeWidth={1.75} aria-hidden />
             </span>
-            <span className="list-col-grow text-base-content min-w-0 font-semibold">{copy(row.label)}</span>
+            <span className="list-col-grow text-base-content min-w-0 font-semibold">{copy(p.freePage && !row.kept ? "optout.changes.followups.page" : row.label)}</span>
             <span className={`badge badge-sm badge-soft h-auto ${row.kept ? "badge-success" : ""}`}>
               {row.kept ? <Check size={14} aria-hidden /> : <CircleStop size={14} aria-hidden />}
               {copy(row.kept ? "optout.changes.still" : "optout.changes.stopped")}
@@ -82,6 +83,12 @@ function ReportLine(): React.JSX.Element {
   );
 }
 
+/** Whether this address only ever asked for a free page, so it has no report to be told about. Fails soft to the words for both. */
+async function onlyFreePage(email: string): Promise<boolean> {
+  const held = await leadStore().leadsForAddress(email).catch(() => null);
+  return held?.ok === true && held.leads.length > 0 && held.leads.every((lead) => lead.flow === true);
+}
+
 /** The head and the lines for what applying the token did. Total over the
  *  three arms — no default, and no fourth rendering. */
 async function arm(token: string): Promise<{
@@ -94,12 +101,13 @@ async function arm(token: string): Promise<{
 }> {
   const applied = await applyOptOutToken(token);
   if ("email" in applied) {
+    const freePage = await onlyFreePage(applied.email);
     return {
       head: "optout.head",
       lines: [
         <AddressLine key="line" copyKey={CONFIRMED} address={applied.email} />,
-        <Changes key="changes" />,
-        <ReportLine key="report" />,
+        <Changes key="changes" freePage={freePage} />,
+        freePage ? <p key="page">{copy("optout.page")}</p> : <ReportLine key="report" />,
       ],
       tone: "ok",
       icon: CircleCheck,
