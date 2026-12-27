@@ -86,10 +86,18 @@ export const MAIL_COPY = Object.freeze({
   // Setup is done and only the record is missing: the mail then carries it.
   "mail.setupReminder.line.subject": "Your first page needs one line",
   "mail.setupReminder.line.heading": "One Line Puts Your Page Live",
+  // A line already there and wrong: elsewhere, or behind the proxy.
+  "mail.setupReminder.check.subject": "Check the line you added",
+  "mail.setupReminder.check.heading": "Check the Line You Added",
+  "mail.setupReminder.check.body": "Your line points elsewhere, or Cloudflare’s proxy is on. Change it to match this.",
   "mail.setupReminder.connectAny": "Connecting your website puts it live.",
   // SPEC §5: the connect steps a buyer sends to their web person, who never asked for mail from us.
   "mail.webPerson.subject": "Add one DNS record for {domain}",
   "mail.webPerson.heading": "Add One DNS Record for {domain}",
+  // A record already there is checked, not added.
+  "mail.webPerson.check.subject": "Check one DNS record for {domain}",
+  "mail.webPerson.check.heading": "Check One DNS Record for {domain}",
+  "mail.webPerson.check.safe": "Only this record needs a look. The website and email stay as they are.",
   "mail.webPerson.preheader": "One record, about 5 minutes. Reply to reach the person who asked.",
   "mail.webPerson.intro": "{email} uses ReachKit to publish pages at {host}, and asked us to send you this.",
   "mail.webPerson.safe": "It adds one record. The website and email stay as they are.",
@@ -213,6 +221,8 @@ export const MAIL_COPY = Object.freeze({
   "mail.weekly.next.edit": "Edit",
   "mail.weekly.next.all": "See All {n} in This Week",
   "mail.weekly.calm": "Nothing needs you this week. Each page goes live at {time} on its day.",
+  // The first Monday mail after the address connects, while the main site has no known link to it.
+  "mail.weekly.menu-link": "Optional: a “Blog” link to {host} in your website’s menu helps Google find your pages. Paste this code, or send it to whoever runs your website.",
   "mail.weekly.hi": "Hi {name}, here’s week {week} for {business}.",
   "mail.weekly.hi.unnamed": "Here’s week {week} for {business}.",
   "mail.weekly.pace": "Google finds a new page in a few days to a few weeks. Reaching Google's first page can take months.",
@@ -344,7 +354,7 @@ export const MAIL_COPY = Object.freeze({
   "mail.account.destinationBroken.subject": "Visitors can’t open {host}",
   "mail.account.destinationBroken.preheader": "New pages wait, and nothing is lost.",
   "mail.account.destinationBroken.held": "New pages waiting",
-  "mail.account.destinationBroken.action": "Check Your Setting",
+  "mail.account.destinationBroken.action": "Check Your Connection",
 
   // ── The mail shell ──
 
@@ -381,7 +391,7 @@ export const MAIL_COPY = Object.freeze({
 
   // The headings S20 gives these kinds; a page's own title travels in its frame.
   "mail.magicLink.heading": "Sign In to ReachKit",
-  "mail.magicLink.fact.for": "for",
+  "mail.magicLink.fact.for": "Your email",
   "mail.draftReady.heading": "Your Next Page Is Ready",
   "mail.draftReady.fact.search": "search",
   "mail.draftReady.fact.answeredBy": "buyers find instead",

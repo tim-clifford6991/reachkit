@@ -82,7 +82,7 @@ export function buildChaseWithLink(a: { href: string; place?: number | null }): 
       ...paidOpening(a.place ?? null),
       { block: "paragraph", text: CHASE_LINK_READY },
       ...signInAction(CHASE_ACTION, a.href),
-      { block: "notice", text: REACH_A_PERSON },
+      { block: "paragraph", text: REACH_A_PERSON },
     ],
   };
 }
@@ -152,7 +152,7 @@ export function buildDestinationBroken(a: { held: number; href: string; at: Date
       { block: "stats", shape: "tiles", items: [{ label: BROKEN_HELD, value: measured(a.held, a.at), format: "integer" }] },
       { block: "paragraph", text: BROKEN_LINE, vars: { host: a.host } },
       ...signInAction(BROKEN_ACTION, a.href),
-      { block: "notice", text: REACH_A_PERSON },
+      { block: "paragraph", text: REACH_A_PERSON },
     ],
   };
 }

@@ -38,11 +38,11 @@ export const CHECK_KEYS: CheckKeys = {
 };
 
 /** The record to add, and the send for whoever adds it. `name` stands in the Name row where the founder still chooses the label. */
-export function DnsCard(p: { record: DnsRecord; state?: HostnameState; name?: React.ReactNode; prepare?: () => Promise<boolean>; words: ConnectWords }): React.JSX.Element {
+export function DnsCard(p: { record: DnsRecord; added?: boolean; state?: HostnameState; name?: React.ReactNode; prepare?: () => Promise<boolean>; words: ConnectWords }): React.JSX.Element {
   return (
     <section className={BOX} data-testid="setup-dns">
       <div className="card-body gap-4 p-5">
-        <CnameRecord level={2} record={p.record} name={p.name} {...(p.state === undefined ? {} : { state: p.state })} words={p.words} />
+        <CnameRecord level={2} record={p.record} added={p.added === true} name={p.name} {...(p.state === undefined ? {} : { state: p.state })} words={p.words} />
         {p.state === "live" ? null : <SendSteps host={p.record.name} {...(p.prepare === undefined ? {} : { prepare: p.prepare })} words={p.words} />}
       </div>
     </section>
