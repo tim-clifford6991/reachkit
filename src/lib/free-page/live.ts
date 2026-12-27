@@ -4,6 +4,7 @@ import type { FirstPage } from "@/lib/first-page";
 import { unmeasured } from "@/lib/measure/measured";
 import { slugify } from "@/lib/opportunities/derive/candidate";
 import { opportunityStore } from "@/lib/opportunities/store";
+import { INTERRUPTED, stopReasonOf } from "@/lib/publish/record/needs-you";
 import { finishedPage, TIER } from "./store";
 
 /** The free page this site was bought from, or `null`; one whose website was changed at setup is no longer theirs. */
@@ -17,11 +18,11 @@ export async function boughtPage(siteId: string): Promise<{ scanId: string; page
   return page === null ? null : { scanId: scan.id, page };
 }
 
-/** Whether a draft was ever made on the topic: a page the customer stopped is not brought back. */
+/** Whether a draft was ever made on the topic: a page the customer stopped is not brought back. One a dead run left is no draft. */
 async function drafted(opportunityId: string): Promise<boolean> {
-  const { data, error } = await dbAdmin().from("drafts").select("id").eq("opportunity_id", opportunityId).limit(1);
+  const { data, error } = await dbAdmin().from("drafts").select("transitions").eq("opportunity_id", opportunityId);
   if (error !== null) throw new Error(`free-page.drafted: ${error.message}`);
-  return data.length > 0;
+  return data.some((row) => stopReasonOf(row.transitions) !== INTERRUPTED);
 }
 
 async function topicOf(siteId: string, question: string): Promise<{ id: string; status: string } | null> {
@@ -63,7 +64,5 @@ export async function draftOwed(a: { siteId: string; opportunity: { id: string; 
   if (bought === null || bought.page.question !== a.opportunity.targetQuery || (await drafted(a.opportunity.id))) return null;
   const { title, body_md, meta, grounded_fact, claim_check, rule_failures, hard_rules_passed } = bought.page.draft;
   const store = (await import("@/lib/generate/store")).supabaseGenerateStore();
-  const draftId = await store.insertDraft({ site_id: a.siteId, opportunity_id: a.opportunity.id, state: "generating", title, body_md, grounded_fact, attribution: null, scheduled_for: a.publishDate, meta });
-  await store.patchDraft(draftId, { hard_rules_passed, claim_check, rule_failures });
-  return draftId;
+  return store.insertDraft({ site_id: a.siteId, opportunity_id: a.opportunity.id, state: "generating", title, body_md, grounded_fact, attribution: null, scheduled_for: a.publishDate, meta, hard_rules_passed, claim_check, rule_failures });
 }

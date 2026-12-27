@@ -3,7 +3,7 @@ import { dbAdmin } from "@/lib/db";
 import { siteBoughtBy, type LeadRow } from "@/lib/mail/leads/store";
 import { keptDay } from "./day";
 import { standingOf, type Standing } from "./standing";
-import { pageRowFor } from "./store";
+import { askedAt, pageRowFor } from "./store";
 
 export type FlowState =
   | {
@@ -43,7 +43,7 @@ export async function flowStateOf(lead: LeadRow, now: Date): Promise<FlowState |
     email: lead.email,
     words: row?.record.sentence !== undefined,
     standing,
-    ...(standing.kind === "kept" ? { day: await keptDay({ createdAt: row!.createdAt, notBefore: standing.notBefore }, now) } : {}),
+    ...(standing.kind === "kept" ? { day: await keptDay({ askedAt: askedAt(row!), notBefore: standing.notBefore }, now) } : {}),
   };
 }
 

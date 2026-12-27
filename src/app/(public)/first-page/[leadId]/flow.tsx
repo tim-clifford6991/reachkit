@@ -11,7 +11,7 @@ import { BACK_MARKER } from "@/lib/account/identity/addresses";
 import { FIRST_PAGE, FREE_PAGE, WEEK_PLAN } from "@/lib/config/constants";
 import type { ChatGptAnswer, FirstPage, FirstPageStage } from "@/lib/first-page";
 import type { FlowState } from "@/lib/free-page/state";
-import { OWN_KEY, shortAddress } from "@/lib/free-page/visit";
+import { shortAddress } from "@/lib/free-page/visit";
 import { formatMailDay } from "@/lib/mail/blocks/format";
 import { FAILED } from "@/lib/mail/templates/first-page/flow";
 import { copy, type CopyKey } from "@/lib/presentation/copy";
@@ -27,7 +27,7 @@ import { sendWords } from "../actions";
 import { StepCard } from "../Card";
 import { OneField } from "../OneField";
 import { CopyPage } from "./copy-page";
-import { Account, LockedMenu, Opened, Start, Timed, Waiting, type LockedItem, type Mine } from "./flow-leaves";
+import { Account, AnotherEmail, Kept, LockedMenu, Opened, Start, Timed, Waiting, type LockedItem, type Mine } from "./flow-leaves";
 
 type Flow = Extract<FlowState, { kind: "flow" }>;
 type Row = { text: string; at: "done" | "now" | "next" };
@@ -51,7 +51,7 @@ function rowsOf(stages: readonly FirstPageStage[], words: boolean): Row[] {
     row(question !== undefined, read !== undefined, "flow.wait.question.now", copy("flow.wait.question.done")),
     row(asked !== undefined, question !== undefined, "flow.wait.asked.now", copy(asked?.chatgpt === null ? "flow.wait.asked.none" : "flow.wait.asked.done")),
     row(written !== undefined, question !== undefined, "flow.wait.written.now", copy("flow.wait.written.done")),
-    row(checked !== undefined, written !== undefined, "flow.wait.checked.now", copy("flow.wait.checked.done")),
+    row(checked !== undefined, written !== undefined, words ? "flow.wait.checked.words" : "flow.wait.checked.now", copy("flow.wait.checked.done")),
   ];
 }
 
@@ -84,10 +84,13 @@ function ChatGptCard(p: { answer: ChatGptAnswer }): React.JSX.Element {
   );
 }
 
-/** The email step again for the same website; the visit is known to the person who gave the address alone. */
-const anotherEmail = (state: Flow, own: boolean) => (own ? `/first-page/email?visit=${state.scanId}` : "/first-page");
+/** The address, and the visit behind it, go to the person who gave it alone. */
+const mineOf = (state: Flow, own: string | null): Mine => ({
+  leadId: state.leadId,
+  served: own === null ? null : { own, email: state.email, short: shortAddress(state.email), again: `/first-page/email?visit=${state.scanId}` },
+});
 
-function Wait(p: { state: Flow; stages: readonly FirstPageStage[]; startedAt: string; own: string | null; at: string }): React.JSX.Element {
+function Wait(p: { state: Flow; stages: readonly FirstPageStage[]; startedAt: string; mine: Mine; at: string }): React.JSX.Element {
   const { state, stages, startedAt } = p;
   const rows = rowsOf(stages, state.words);
   const question = stages.find((stage) => "done" in stage && stage.done === "question");
@@ -103,7 +106,7 @@ function Wait(p: { state: Flow; stages: readonly FirstPageStage[]; startedAt: st
           <div className="card-body gap-4">
             <h1 className="text-3xl font-bold text-balance">{copy("flow.wait.title")}</h1>
             <p className="text-base-content/70">
-              <Waiting leadId={state.leadId} at={p.at} slowFrom={Date.parse(startedAt) + FREE_PAGE.slowAfterS * 1000} usual={<Timed text={copy("flow.wait.line", { time: "{time}" })} iso={startedAt} served={clock(startedAt)} />} slow={copy("flow.wait.slow")} />
+              <Waiting mine={p.mine} at={p.at} slowFrom={Date.parse(startedAt) + FREE_PAGE.slowAfterS * 1000} usual={<Timed text={copy("flow.wait.line", { time: "{time}" })} iso={startedAt} served={clock(startedAt)} />} slow={copy("flow.wait.slow")} />
             </p>
             <ol className="flex flex-col gap-3">
               {rows.map((row, i) => (
@@ -126,8 +129,8 @@ function Wait(p: { state: Flow; stages: readonly FirstPageStage[]; startedAt: st
           </section>
         )}
         {asked === undefined || !("chatgpt" in asked) || asked.chatgpt === null ? null : <ChatGptCard answer={asked.chatgpt} />}
-        <p className="text-sm wrap-anywhere">{p.own === null ? copy("flow.wait.close.plain") : copy("flow.wait.close", { email: state.email })}</p>
-        {p.own === null ? null : <Link href={anotherEmail(state, true)} className="link link-primary self-start text-sm">{copy("flow.another-email")}</Link>}
+        <p className="text-sm wrap-anywhere"><Account mine={p.mine} text={copy("flow.wait.close", { email: EMAIL_SLOT })} whole plain={copy("flow.wait.close.plain")} /></p>
+        <AnotherEmail mine={p.mine} label={copy("flow.another-email")} className="link link-primary self-start text-sm" />
       </main>
     </Surface>
   );
@@ -146,6 +149,7 @@ function ShortOffer(p: { mine: Mine }): React.JSX.Element {
   });
 }
 
+const START = "/first-page";
 const SAID = { [BACK_MARKER]: "flow.offer.back", refused: "offer.checkout.refused", limited: "offer.checkout.refused.limit" } as const satisfies Record<string, CopyKey>;
 
 function Offer(p: { state: Flow; mine: Mine; checkout: unknown }): React.JSX.Element {
@@ -174,7 +178,7 @@ function Offer(p: { state: Flow; mine: Mine; checkout: unknown }): React.JSX.Ele
         <p className={small}>{copy("flow.offer.honest")}</p>
         <p className={`${small} flex flex-wrap gap-x-1 wrap-anywhere`}>
           <Account mine={mine} text={copy("flow.offer.account", { email: EMAIL_SLOT })} />
-          <Link href={anotherEmail(state, mine.served !== null)} className="link">{copy("flow.another-email")}</Link>
+          <AnotherEmail mine={mine} label={copy("flow.another-email")} className="link" plain={START} />
         </p>
       </div>
     </section>
@@ -251,16 +255,15 @@ function OwnFrame(p: { state: Flow; mine: Mine; children: React.ReactNode }): Re
 
 const HEADING = "page";
 
-function Ready(p: { state: Flow; page: FirstPage; own: string | null; checkout: unknown }): React.JSX.Element {
-  const { state, page } = p, { language } = page.business;
-  const mine: Mine = { leadId: state.leadId, served: p.own === null ? null : { own: p.own, short: shortAddress(state.email) } };
+function Ready(p: { state: Flow; page: FirstPage; mine: Mine; checkout: unknown }): React.JSX.Element {
+  const { state, page, mine } = p, { language } = page.business;
   const say = (key: CopyKey, vars?: Record<string, string | number>): string => copyInto(language, key, vars);
   const markdown = `# ${page.title}\n\n${page.bodyMarkdown}`;
   const html = framedSections({ bodyMd: page.bodyMarkdown, title: page.title, say }).map((part) => part.html).join("\n");
   return (
     <OwnFrame state={state} mine={mine}>
       <main className="mx-auto grid w-full max-w-7xl min-w-0 gap-6 px-4 pt-5 pb-28 lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)] lg:gap-8 lg:px-10 lg:py-8" data-testid="flow-page">
-        <Opened leadId={state.leadId} own={mine.served?.own ?? null} short={mine.served?.short ?? null} heading={HEADING} />
+        <Opened mine={mine} heading={HEADING} />
         <div className="flex min-w-0 flex-col gap-5">
           <header className="flex min-w-0 flex-col gap-2">
             <h1 id={HEADING} tabIndex={-1} className="scroll-mt-20 text-2xl font-bold text-balance outline-none md:text-4xl">{copy("flow.page.title")}</h1>
@@ -306,18 +309,19 @@ function Ready(p: { state: Flow; page: FirstPage; own: string | null; checkout: 
 const anotherSite = <Link href="/first-page" className="btn btn-soft btn-primary">{copy("flow.another-site")}</Link>;
 
 export function FlowView(p: { state: Flow; own: string | null; checkout: unknown; at: string }): React.JSX.Element {
-  const { state, own } = p, { standing } = state;
+  const { state } = p, { standing } = state, mine = mineOf(state, p.own);
   switch (standing.kind) {
     case "writing":
-      return <Wait state={state} stages={standing.stages} startedAt={standing.startedAt} own={own} at={p.at} />;
+      return <Wait state={state} stages={standing.stages} startedAt={standing.startedAt} mine={mine} at={p.at} />;
     case "page":
-      return <Ready state={state} page={standing.page} own={own} checkout={p.checkout} />;
+      return <Ready state={state} page={standing.page} mine={mine} checkout={p.checkout} />;
     case "ask":
       return (
         <StepCard testId="flow-ask">
+          <Kept mine={mine} />
           <h1 className="text-3xl font-bold text-balance">{copy("flow.ask.title")}</h1>
           <p>{copy("flow.ask.line")}</p>
-          <OneField action={sendWords.bind(null, state.leadId)} label={copy("flow.ask.label")} button={copy("flow.ask.button")} field={{ name: "sells", placeholder: copy("flow.ask.example"), maxLength: FIRST_PAGE.sentenceChars, rows: 4 }} hidden={{ [OWN_KEY]: own ?? "" }} />
+          <OneField action={sendWords.bind(null, state.leadId)} label={copy("flow.ask.label")} button={copy("flow.ask.button")} field={{ name: "sells", placeholder: copy("flow.ask.example"), maxLength: FIRST_PAGE.sentenceChars, rows: 4 }} />
           <Link href="/first-page" className="btn btn-ghost">{copy("flow.another-site")}</Link>
         </StepCard>
       );

@@ -52,7 +52,7 @@ const base = { kind: "flow", leadId: "example", scanId: "example", domain: EXAMP
 const STATES: Readonly<Record<string, FlowState>> = {
   "example-flow-reading": { ...base, standing: { kind: "writing", stages: [{ at: "reading", pages: 6 }], startedAt: AT } },
   "example-flow-writing": { ...base, standing: { kind: "writing", stages: [...READ, { done: "asked", chatgpt: CHATGPT }], startedAt: AT } },
-  "example-flow-page": { ...base, standing: { kind: "page", page: PAGE } },
+  "example-flow-page": { ...base, standing: { kind: "page", page: PAGE, words: false } },
   "example-flow-ask": { ...base, standing: { kind: "ask" } },
   "example-flow-kept": { ...base, standing: { kind: "kept", notBefore: AT }, day: "2027-01-05" },
   "example-flow-failed": { ...base, standing: { kind: "failed", reason: "no_question" } },

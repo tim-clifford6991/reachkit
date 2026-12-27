@@ -181,15 +181,15 @@ const SETUP_STAGE_TIMES = {
 const SETUP_REPORT_AT = "2026-09-05T09:00:00.000Z";
 const SETUP_REPORT_SCORE = 44;
 
-/** Each account's own address, never mailed: the session is minted onto the stub (`seededSessionCookie`). */
 const EMAIL_OF: Readonly<Record<string, string>> = {
-  [LIVE_ACCOUNT.userId]: "layout-sweep@example.com", // an owner in CI, so the owner's own screens are measured
+  [LIVE_ACCOUNT.userId]: "layout-sweep@example.com", // an owner in CI, so the owner's own screens are measured; none is ever mailed
   [SETUP_ACCOUNT.userId]: "layout-sweep-setup@example.com",
   [WEEK_ZERO_ACCOUNT.userId]: "layout-sweep-week0@example.com",
   [PUBLISHER_ACCOUNT.userId]: "layout-sweep-publisher@example.com",
   [UNCONNECTED_ACCOUNT.userId]: "layout-sweep-unconnected@example.com",
   "00000000-0000-0000-0000-0000000000a8": "layout-sweep-thin-market@example.com", // seed-thin-market.ts
   "00000000-0000-0000-0000-0000000000aa": "layout-sweep-unpaid@example.com", // seed-unpaid.ts
+  "00000000-0000-0000-0000-0000000000ab": "layout-sweep-free-page@example.com", // seed-free-page.ts
 };
 
 /**

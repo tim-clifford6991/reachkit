@@ -392,7 +392,7 @@ export function SetupForm(p: { model: SetupScreenModel & { launchPrice?: string 
       ) : null}
       <h1 className="text-(length:--h1) leading-tight tracking-[-0.03em] wrap-anywhere">{w[STEP_COPY[step].question]}</h1>
       <p className="text-base-content/80" data-testid="setup-step-line">
-        {w[line]}
+        {connecting && freePage !== null ? fill(w["flow.setup.connect"], { title: freePage }) : w[line]}
       </p>
     </div>
   );
@@ -417,7 +417,6 @@ export function SetupForm(p: { model: SetupScreenModel & { launchPrice?: string 
             {fill(w["setup.check.status"], { time: started })}
           </p>
         ) : null}
-        {step === "publishing" && freePage !== null ? <p className="text-sm text-base-content/70">{fill(w["flow.setup.connect"], { title: freePage })}</p> : null}
         {step === "publishing" && freePage === null ? (
           <PassStatusLine stage={p.model.passStage} startedAt={p.model.passStartedAt} clock={clock} words={w} />
         ) : null}

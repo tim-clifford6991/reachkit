@@ -77,6 +77,8 @@ export async function captureLead(a: {
     return { captured: false, reason: "unavailable" };
   }
 
+  if (inserted.known) return { captured: true, leadId: inserted.id, fresh: false };
+
   // A report mail that does not go is stored for the maintenance tick and never refuses the lead.
   const unsent = earlier.ok ? await mailReport({ scanId, email }) : "store";
   if (unsent !== null) await oweMail({ mail: "report", id: inserted.id }, unsent);

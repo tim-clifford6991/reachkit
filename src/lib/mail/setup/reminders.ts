@@ -10,13 +10,14 @@ import { CONNECT_LANDING_PATH, SETUP_LANDING_PATH } from "@/lib/account/identity
 import { MAILED_LINK_REUSE_MIN, SETUP_REMINDER_OFFSETS_H } from "@/lib/config/constants";
 import { dbAdmin } from "@/lib/db";
 import { everyRow } from "@/lib/db/rows";
+import { addressSecuring } from "@/lib/publish/destinations/view";
 import { sendEmail } from "../send";
 import { buildSetupReminder, type ConnectPending } from "../templates/setup-reminder";
 import { mailWaits, noteUnsent } from "../unsent";
 
 const MS_PER_HOUR = 3_600_000;
 
-/** A stamped site past its last offset by a day is not reminded, so one stamped before R15 is never sent all three at once. */
+/** A stamped site past its last offset by a day is not reminded, so one stamped before R15 is not mailed long after. */
 const STAMPED_WINDOW_H = SETUP_REMINDER_OFFSETS_H.at(-1)! + SETUP_REMINDER_OFFSETS_H[0]!;
 
 /** Why a send did nothing. Every arm is reported; none is a silent skip. */
@@ -32,16 +33,15 @@ interface ReminderRow {
   user_id: string;
 }
 
-/** Which reminder is due, as an index into `SETUP_REMINDER_OFFSETS_H`, or `null`. Pure, and the whole schedule; more than three is refused here too. */
+/** Which reminder is due, as an index into `SETUP_REMINDER_OFFSETS_H`, or `null`: the latest offset passed, so missed ones never go out in a row. Pure, and the whole schedule; more than three is refused here too. */
 export function dueReminderIndex(a: {
   paidAt: Date;
   sent: number;
   now: Date;
 }): number | null {
-  if (a.sent >= SETUP_REMINDER_OFFSETS_H.length) return null;
-  const offsetH = SETUP_REMINDER_OFFSETS_H[a.sent]!;
-  const dueAt = a.paidAt.getTime() + offsetH * MS_PER_HOUR;
-  return a.now.getTime() >= dueAt ? a.sent : null;
+  const hours = (a.now.getTime() - a.paidAt.getTime()) / MS_PER_HOUR;
+  const latest = SETUP_REMINDER_OFFSETS_H.filter((offset) => hours >= offset).length - 1;
+  return latest >= a.sent ? latest : null;
 }
 
 const ROW_COLUMNS = "id, created_at, setup_completed_at, setup_reminders_sent, user_id";
@@ -73,7 +73,8 @@ export async function sitesDueSetupReminder(now: Date = new Date()): Promise<rea
   return [...(unstamped.data ?? []).filter(due).map((row) => row.id), ...stampedDue];
 }
 
-/** What a stamped site still lacks: live (a published page, or a destination with `health = 'ok'`), whether a page is
+/** What a stamped site still lacks: live (a published page, a destination with `health = 'ok'`, or one whose record is right
+ *  while we make its connection secure, so nothing waits on the customer), whether a page is
  *  written, and the hosted address whose record is still missing. */
 interface Standing {
   live: boolean;
@@ -85,14 +86,14 @@ async function standingOf(row: ReminderRow): Promise<Standing> {
   const db = dbAdmin();
   const [published, destinations, written] = await Promise.all([
     db.from("publications").select("id").eq("site_id", row.id).not("published_at", "is", null).limit(1),
-    db.from("destinations").select("kind, health, hostname, hostname_state").eq("site_id", row.id).is("deleted_at", null),
+    db.from("destinations").select("kind, health, health_reason, hostname, hostname_state").eq("site_id", row.id).is("deleted_at", null),
     db.from("drafts").select("id").eq("site_id", row.id).not("body_md", "is", null).limit(1),
   ]);
   const error = published.error ?? destinations.error ?? written.error;
   if (error) throw new Error(`sendSetupReminder: could not read site ${row.id}: ${error.message}`);
   const held = destinations.data ?? [];
   return {
-    live: (published.data ?? []).length > 0 || held.some((d) => d.health === "ok"),
+    live: (published.data ?? []).length > 0 || held.some((d) => d.health === "ok" || addressSecuring(d.hostname_state, d.health_reason)),
     written: (written.data ?? []).length > 0,
     // Once live, the record is not what is missing.
     waitingHost: held.find((d) => d.kind === "hosted" && d.hostname_state !== "live")?.hostname ?? null,

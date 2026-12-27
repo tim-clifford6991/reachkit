@@ -1,4 +1,5 @@
-// The free first page's presses (SPEC §2). Each asks the switch again: an action answers any request, whichever page drew it.
+// The free first page's presses (SPEC §2). The two forms ask the switch again: an action answers any request.
+// What comes after them answers whoever holds a lead's link: only the forms make one, and its page was promised.
 "use server";
 
 import { after } from "next/server";
@@ -82,17 +83,15 @@ async function flowLead(leadId: string): Promise<LeadRow> {
 }
 
 export async function sendWords(leadId: string, _: Asked, form: FormData): Promise<Asked> {
-  await flowOnly();
   const typed = field(form, "sells");
   if (typed.trim() === "") return { problem: copy("flow.ask.empty") };
   const lead = await flowLead(leadId);
   if (await tellBusiness(lead, typed, { chars: FIRST_PAGE.sentenceChars, network: networkKeyOf(await headers()) })) write(leadId, "words");
-  redirect(isOwn(leadId, form.get(OWN_KEY)) ? ownPath(leadId) : `/first-page/${leadId}`, RedirectType.replace);
+  redirect(`/first-page/${leadId}`, RedirectType.replace);
 }
 
 /** Start: this page's checkout, with the email address filled in only for the person who gave it. */
 export async function startFreePage(leadId: string, form: FormData): Promise<void> {
-  await flowOnly();
   const lead = await flowLead(leadId);
   const [{ startCheckoutFrom }, { captureAfterResponse }, { finishedPage }] = await Promise.all([import("@/lib/account/checkout/session"), import("@/lib/analytics"), import("@/lib/free-page/store")]);
   const page = await finishedPage(lead.scan_id);

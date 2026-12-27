@@ -43,11 +43,22 @@ async function deliverDueFirstPages(now: Date): Promise<number> {
   const { dueFirstPageDeliveries, deliverFirstPage } = await import("@/lib/mail/leads");
   const due = await dueFirstPageDeliveries(now);
   for (const leadId of due) await deliverFirstPage(leadId, now);
-  // A page of the free flow takes minutes to write, so each gets a run of its own.
-  const [{ dueFlowPages }, { sendFirstPage }] = await Promise.all([import("@/lib/free-page/deliver"), import("./lead-first-page")]);
-  const flow = await dueFlowPages(now);
-  for (const leadId of flow) await sendFirstPage(leadId, now.toISOString().slice(0, 13));
-  return due.length + flow.length;
+  return due.length + (await askFlowPages(now));
+}
+
+/** A page of the free flow takes minutes to write, so each gets a run of its own. Its trouble never holds the notes back. */
+async function askFlowPages(now: Date): Promise<number> {
+  let asked = 0;
+  try {
+    const [{ dueFlowPages }, { sendFirstPage }] = await Promise.all([import("@/lib/free-page/deliver"), import("./lead-first-page")]);
+    for (const leadId of await dueFlowPages(now)) {
+      await sendFirstPage(leadId, now.toISOString().slice(0, 13));
+      asked += 1;
+    }
+  } catch (error) {
+    console.error(JSON.stringify({ event: "free_pages_failed", detail: String(error) }));
+  }
+  return asked;
 }
 
 export const leadNurture: JobDefinition = {

@@ -6,7 +6,8 @@ import type { PageRow } from "./store";
 export type Refusal = Exclude<FirstPageFailure["reason"], "site_unreadable" | "day_budget_used" | "no_answer"> | "gave_up";
 
 export type Standing =
-  | { kind: "page"; page: FirstPage }
+  /** `words`: written from what the visitor told us, not from their website. */
+  | { kind: "page"; page: FirstPage; words: boolean }
   | { kind: "writing"; stages: readonly FirstPageStage[]; startedAt: string }
   /** The website could not be read, and the visitor has not said what they sell. */
   | { kind: "ask" }
@@ -15,7 +16,7 @@ export type Standing =
 
 export function standingOf(row: PageRow): Standing {
   const { record } = row;
-  if (row.state === "written" && record.page !== undefined) return { kind: "page", page: record.page };
+  if (row.state === "written" && record.page !== undefined) return { kind: "page", page: record.page, words: record.sentence !== undefined };
   if (row.state === "refused") {
     const reason = record.failure?.reason;
     return { kind: "failed", reason: reason === "no_question" || reason === "stopped_by_check" || reason === "page_budget_used" ? reason : "gave_up" };

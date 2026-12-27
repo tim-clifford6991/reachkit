@@ -228,8 +228,8 @@ export async function runHardRules(
     /** The site's market in force, which the fit check reads beside the
      *  knowledge base. */
     market?: unknown;
-    /** The free first page: the fit check judges every claim, the description's too. */
-    each?: true;
+    /** The question the free first page answers: the fit check judges every claim against it, the description's too. */
+    question?: string;
   }
 ): Promise<BatteryOutcome> {
   const read = withoutSources(given);
@@ -255,9 +255,9 @@ export async function runHardRules(
     ...(a.prose === undefined ? {} : { language: a.prose.language }),
     ...(a.brief.marketFacts === undefined ? {} : { claims: a.brief.marketFacts }),
     faq: a.faq,
-    ...(given.each === true ? { description: a.description } : {}),
+    ...(given.question === undefined ? {} : { description: a.description }),
   };
-  const verdict = given.fit ?? await fitCheck(c, { ...asking, facts: a.brief.facts, knowledge: a.knowledge, market: given.market, ...(given.each === true ? { each: true as const } : {}) });
+  const verdict = given.fit ?? await fitCheck(c, { ...asking, facts: a.brief.facts, knowledge: a.knowledge, market: given.market, ...(given.question === undefined ? {} : { question: given.question }) });
   // A business sentence the check could not read is never kept as if it had passed.
   const unread = verdict.state === "unrun" ? brandSentences(asking) : [];
   const fit: FitVerdict = verdict.state !== "unrun" ? verdict : unread.length === 0 ? { state: "passed", notRun: true } : { state: "failed", sentences: unread, notRun: true };
