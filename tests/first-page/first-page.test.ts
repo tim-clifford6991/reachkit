@@ -138,6 +138,6 @@ describe("the free first page", () => {
     world.online = false;
     expect(await run()).toMatchObject({ reason: "site_unreadable", cents: 0 });
     const result = await run({ sentence: `Mühlenbrot ist eine Bäckerei in Ottersbach, Mühlgasse 4, und wir backen seit 1987 mit der Hand. ${LAST}` });
-    expect(result).toMatchObject({ kind: "page", page: { question: QUESTION, facts: [{ text: LAST, url: HOME }] } });
+    expect(result).toMatchObject({ kind: "page", page: { question: QUESTION, facts: [{ text: LAST, url: null }] } });
   });
 });

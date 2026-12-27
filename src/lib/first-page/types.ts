@@ -68,8 +68,9 @@ export interface FirstPage {
   title: string;
   description: string;
   bodyMarkdown: string;
-  /** What the page states of the business, each in words found on `url`, the page of theirs it came from. */
-  facts: { text: string; url: string }[];
+  /** What the page states of the business, each in words found on `url`, the page of theirs it came from. `null`: from what
+   *  the visitor told us (`sentence`), and on no page we read. */
+  facts: { text: string; url: string | null }[];
   business: FirstPageBusiness;
   /** What a customer would ask that the site does not state. Not reliable yet, so no screen or mail shows it. */
   missing: { show: false; texts: string[] };
