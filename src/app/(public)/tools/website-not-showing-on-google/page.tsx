@@ -13,6 +13,7 @@ import { Explained, OtherTool, pagePlace, ResultHead, ResultList, RESULT_ID, Sai
 import type { SiteRead } from "../_check/read";
 import { lacksSitemap, letsIn, notTheSite, rulesOf } from "../_check/site";
 import { whatStopsGoogle, type Listed, type Stop } from "../_check/stops";
+import { ReadProblem } from "../_check/ToolForm";
 import { ToolPage, type Answer, type ToolQuery } from "../_check/ToolPage";
 
 export const metadata: Metadata = staticMetadata(PUBLIC_ROUTE_SEO.notOnGoogle);
@@ -97,13 +98,7 @@ function Result(p: { found: Listed; example: boolean }): React.JSX.Element {
   const site = pagePlace(f.url);
   const host = new URL(f.url).hostname;
   const n = f.stops.length;
-  if (f.closed && n === 0) {
-    return (
-      <p id={RESULT_ID} tabIndex={-1} role="alert" className="alert alert-warning scroll-mt-24 break-words" data-testid="tool-problem">
-        {copy("tools.listed.closed", { site })}
-      </p>
-    );
-  }
+  if (f.closed && n === 0) return <ReadProblem line={copy("tools.listed.closed", { site })} />;
   const fine = fineRows(f, host);
   return (
     <section aria-labelledby={RESULT_ID} className={`flex min-w-0 flex-col gap-6 ${BAND}`} data-testid="listed-result">
@@ -154,14 +149,14 @@ export default function NotOnGooglePage(p: { searchParams: ToolQuery }): React.J
       <Explained name="tools.listed.how">
         <ul className="flex flex-col gap-2">
           {BUILDERS.map((builder) => (
-            <li key={builder}>
+            <li key={builder} className="whitespace-pre-line">
               <strong>{copy(`tools.listed.how.${builder}`)}</strong> {copy(`tools.listed.how.${builder}.line`)}
             </li>
           ))}
         </ul>
       </Explained>
       <Explained name="tools.listed.far">
-        <p>{copy("tools.listed.far.line")}</p>
+        <p className="whitespace-pre-line">{copy("tools.listed.far.line")}</p>
       </Explained>
       <Explained name="tools.listed.long">
         <p>{copy("tools.listed.long.line")}</p>

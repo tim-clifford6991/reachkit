@@ -14,6 +14,7 @@ import { linesOf, tooFewWords } from "../_check/lines";
 import { Explained, OtherTool, pagePlace, ResultHead, RESULT_ID, Said } from "../_check/parts";
 import type { SiteRead } from "../_check/read";
 import { letsIn, notTheSite, pagesFor, readMore, rulesOf } from "../_check/site";
+import { ReadProblem } from "../_check/ToolForm";
 import { ToolPage, type Answer, type ToolQuery } from "../_check/ToolPage";
 
 export const metadata: Metadata = staticMetadata(PUBLIC_ROUTE_SEO.chatgptReads);
@@ -65,7 +66,7 @@ function Stopped(p: { kind: "shut" | "empty"; site: string; host: string }): Rea
       <ResultHead heading={copy(`tools.readable.${p.kind}`, { site: p.site })} place={p.site} example={false} />
       <p className="alert alert-warning break-words">
         <TriangleAlert size={20} strokeWidth={1.75} aria-hidden />
-        <span className="min-w-0 wrap-anywhere">{copy(`tools.readable.${p.kind}.line`, { host: p.host })}</span>
+        <span className="min-w-0 whitespace-pre-line wrap-anywhere">{copy(`tools.readable.${p.kind}.line`, { host: p.host })}</span>
       </p>
     </section>
   );
@@ -75,13 +76,7 @@ function Result(p: { found: Readable; example: boolean }): React.JSX.Element {
   const f = p.found;
   const site = pagePlace(f.url);
   const host = new URL(f.url).hostname;
-  if (f.state === "closed") {
-    return (
-      <p id={RESULT_ID} tabIndex={-1} role="alert" className="alert alert-warning scroll-mt-24 break-words" data-testid="tool-problem">
-        {copy("tools.readable.closed", { site })}
-      </p>
-    );
-  }
+  if (f.state === "closed") return <ReadProblem line={copy("tools.readable.closed", { site })} />;
   if (f.state === "shut" || f.state === "empty") return <Stopped kind={f.state} site={site} host={host} />;
   const missing = FACTS.filter((fact) => !f.found.some((each) => each.fact === fact));
   return (
@@ -141,7 +136,7 @@ export default function CanChatgptReadPage(p: { searchParams: ToolQuery }): Reac
     <ToolPage slug={SLUG} query={p.searchParams} home example={EXAMPLE_READABLE} check={check} Result={Result}>
       {(["easy", "uses", "training"] as const).map((each) => (
         <Explained key={each} name={`tools.readable.${each}`}>
-          <p>{copy(`tools.readable.${each}.line`)}</p>
+          <p className="whitespace-pre-line">{copy(`tools.readable.${each}.line`)}</p>
         </Explained>
       ))}
     </ToolPage>

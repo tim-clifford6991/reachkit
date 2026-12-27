@@ -120,7 +120,7 @@ function addressIn(lines: readonly string[]): string | null {
   for (const [at, part] of parts.entries()) {
     if (JAPAN.test(part)) return [part, parts[at + 1] ?? ""].join(" ");
     const before = parts.slice(Math.max(0, at - 3), at);
-    const street = before.findLastIndex((each) => STREET.test(each));
+    const street = before.map((each) => STREET.test(each)).lastIndexOf(true);
     const town = POSTCODE_TOWN.test(part) || US_TOWN.test(part) || (part.length <= 60 && countryOfPostcode(part) !== null);
     if (town && street >= 0) return [...before.slice(street), part].join(", ");
   }
