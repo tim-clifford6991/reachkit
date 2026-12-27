@@ -93,7 +93,11 @@ function Customer({ walk }: { walk: Walk }): React.JSX.Element {
         <p>{copy("overview.walk.how")}</p>
         <dl className="grid min-w-0 grid-cols-1 gap-x-6 gap-y-2 sm:grid-cols-[max-content_1fr]">
           <dt className="text-base-content/70">{copy("overview.walk.report")}</dt>
-          <dd className="min-w-0 break-all">{report}</dd>
+          <dd className="min-w-0 break-all">
+            <a href={report} target="_blank" rel="noreferrer" className="link">
+              {report}
+            </a>
+          </dd>
           <dt className="text-base-content/70">{copy("overview.walk.address")}</dt>
           <dd className="min-w-0 break-all">{walk.address}</dd>
           <dt className="text-base-content/70">{copy("overview.walk.started")}</dt>
