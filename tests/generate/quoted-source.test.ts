@@ -82,7 +82,7 @@ it.each([["US", "en", "we"], ["DE", "de", "third"]] as const)("a link's sentence
   await writePage(cost, { template: TEMPLATES.how_to, pack: { ...stored, locale, voice }, pageType: "product", length: { floor: 900, ceiling: 1400 } });
   const counting = { ...cost, recordFetch: (call: { costCents: number }) => (reserved.push(call.costCents), cost.recordFetch(call as never)) } as unknown as CostContext;
   const markdown = Array.from({ length: 20 }, (_, i) => `## Section ${i}\n\n${"words ".repeat(60)}`).join("\n\n");
-  await askSentence(counting, { markdown, link: { url: `${PAGE}/other`, title: "How to fix a tap" }, used: new Set(), locale, voice, voiceText: PLANTED });
+  await askSentence(counting, { markdown, link: { url: `${PAGE}/other`, title: "How to fix a tap" }, locale, voice, voiceText: PLANTED });
   const [page, link] = [createMock.mock.calls[0], createMock.mock.calls.at(-1)].map((call) => JSON.parse((call![0] as { system: string }).system.split("\n\n")[2]!) as { rules: string[]; avoid: string[] });
   expect([link!.rules.filter((rule) => !page!.rules.includes(rule)), link!.rules, link!.avoid]).toEqual([[], expect.arrayContaining([personRule(voice), ...languageRules(language)]), page!.avoid]);
   expect([sent().at(-1), reserved[0]! * 2 < LINK_BACK_CALL_C]).toEqual([safe, true]);
