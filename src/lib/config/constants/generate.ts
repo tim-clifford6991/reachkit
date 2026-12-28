@@ -325,9 +325,11 @@ export const ADDS = Object.freeze({ min: 3, max: 12 } as const);
 export const CITES_MARKET = Object.freeze({ min: 2 } as const);
 
 /** The most sentence text one pass's changed-fact calls read, and one of them: small, so an answer that copies a sentence a
- *  change ends inside its limit and the tier's timeout. What a pass has no room for is judged first by the next. */
+ *  change ends inside its limit and the tier's timeout. What a pass has no room for waits for the next. */
 export const FACT_CHANGE_PASS_CHARS = 12_000;
 export const FACT_CHANGE_CALL_CHARS = 4_000;
+/** The lost sentences of one page a call judges: a changed menu's prices, ~45 tokens each, end inside the answer's limit. */
+export const FACT_CHANGE_CALL_SENTENCES = 25;
 
 /** The newer read's new sentences the fact-change call may judge a lost cited one against. */
 export const FACT_CHANGE_FRESH_SENTENCES = 40;

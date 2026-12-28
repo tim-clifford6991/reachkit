@@ -63,9 +63,9 @@ export const CAPS = Object.freeze({
   TEST_DAY_C: 1000,
 } as const);
 
-/** Cents of `CAPS.WEEK_C` the weekly pass, its typing and its top-up leave unspent, so the steps that must run after
- *  them always find room: the week's titles (~3¢ reserved), the Monday commit's target SERPs (2¢) and the changed-fact
- *  calls (~2.5¢ at the most pages one pass reads, one call reserved at a time; one refused is judged by the next pass). */
+/** Cents of `CAPS.WEEK_C` the weekly pass, its typing and its top-up leave unspent for the steps that must run
+ *  after them: the week's titles (~3¢ reserved) and the Monday commit's target SERPs (2¢) always find room, and the changed-fact
+ *  calls, last of the three, the ~2¢ left: their fullest pass is ~2.5¢, and a page whose call is refused waits for the next. */
 export const WEEK_AFTER_C = 7;
 
 /** The product-wide ceiling for one UTC day, in cents: `baseC` plus

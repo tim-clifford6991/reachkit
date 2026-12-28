@@ -5,7 +5,7 @@ import type { Span } from "./correct";
 import { daysNear } from "@/lib/generate/pipeline/dated";
 import { addDays, DAY_MS } from "@/lib/scan/weekly/week";
 import { opsEvents, replaceOpsEvent } from "@/lib/ops/events";
-import type { CitedFact, FactChange, Judged, PageRead } from "./detect";
+import type { CitedFact, Compared, FactChange, Judged } from "./detect";
 
 /** One page that states a set's old figure: the version that corrects it, or why it was left, and how often it was tried. */
 export interface SetPage {
@@ -65,17 +65,22 @@ export async function citedFacts(siteId: string): Promise<CitedFact[]> {
   return facts.flatMap((fact) => (typeof fact?.passage === "string" && typeof fact.url === "string" && !kept.some((was) => was.includes(fact.passage as string)) ? [{ passage: fact.passage, url: fact.url }] : []));
 }
 
-/** What the site's last pass before this one judged; `null` where none has said. */
+/** How far the site's last pass before this one judged; `null` where none has said. */
 export async function lastJudged(siteId: string, scanId: string): Promise<Judged | null> {
-  const read = (await opsEvents("facts_judged", { siteId }, { newest: true, limit: 2 })).find((row) => row.code !== scanId)?.read;
+  const read = (await opsEvents("facts_judged", { siteId, notCode: scanId }, { newest: true, limit: 1 }))[0]?.read;
   return read?.at === undefined ? null : { at: read.at, left: read.left ?? {} };
 }
 
-/** Records how far this pass judged: each page in `unjudged` stands at the read it was compared from, so the next pass compares from it again. */
-export async function storeJudged(siteId: string, scanId: string, last: readonly { before: PageRead; after: PageRead }[], unjudged: ReadonlySet<string>): Promise<void> {
-  if (last.length === 0) return;
-  const at = new Date(Math.max(...last.map((page) => page.after.at.getTime()))).toISOString(), left: Record<string, string> = {};
-  for (const { before, after } of last) if (unjudged.has(after.url)) left[after.url] = [before.at.toISOString(), left[after.url] ?? at].sort()[0]!;
+/** Records how far this pass judged. A page not judged stays where the last pass left it, or at the read it was compared from where none
+ *  has said; one that failed also keeps when it was asked, so it waits behind the pages not asked since. */
+export async function storeJudged(siteId: string, scanId: string, a: { last: readonly Compared[]; stands: Judged | null; unjudged: readonly string[]; failed: readonly string[] }): Promise<void> {
+  if (a.last.length === 0) return;
+  const at = new Date(Math.max(...a.last.map((page) => page.after.at.getTime()))).toISOString();
+  const left = Object.fromEntries(a.unjudged.map((url) => {
+    const held = a.stands?.left[url], from = Math.min(...a.last.filter((page) => page.after.url === url).map((page) => page.before.at.getTime()));
+    const asked = a.failed.includes(url) ? at : held?.asked;
+    return [url, { to: held?.to ?? a.stands?.at ?? new Date(from).toISOString(), ...(asked === undefined ? {} : { asked }) }];
+  }));
   await replaceOpsEvent("facts_judged", siteId, scanId, { at, left });
 }
 

@@ -4,7 +4,7 @@
 // Code keeps an answer only where the newer read states its sentence word for word and a lost sentence its old values.
 import { createHash } from "node:crypto";
 import { z } from "zod";
-import { FACT_CHANGE_CALL_CHARS, FACT_CHANGE_FRESH_SENTENCES, FACT_CHANGE_PASS_CHARS, FACT_CHANGE_STILL_SENTENCES } from "@/lib/config/constants";
+import { FACT_CHANGE_CALL_CHARS, FACT_CHANGE_CALL_SENTENCES, FACT_CHANGE_FRESH_SENTENCES, FACT_CHANGE_PASS_CHARS, FACT_CHANGE_STILL_SENTENCES } from "@/lib/config/constants";
 import type { CostContext } from "@/lib/costs";
 import type { Language, Locale } from "@/lib/locale/locales";
 import { figuresIn, type Figure } from "@/lib/market/prompts/misstated";
@@ -160,15 +160,30 @@ const TASK =
 
 const sizeOf = (page: ChangedPage): number => JSON.stringify([page.gone.map((s) => s.text), page.now]).length;
 
-/** The pages' changes, and the addresses judged: `first` go first, within `FACT_CHANGE_PASS_CHARS` a pass, in small Haiku calls that a
- *  retried round of the same pass is served at 0¢. A page of a call that failed, or past the room, is not judged. */
-export async function askedChanges(c: CostContext, a: { siteId: string; pages: readonly ChangedPage[]; first: ReadonlySet<string>; locale: Locale }): Promise<{ changes: FactChange[]; judged: string[] }> {
-  const { llm } = await import("@/lib/llm"), changes: FactChange[] = [], judged: string[] = [], calls: ChangedPage[][] = [];
+/** A page in parts of at most `most` lost sentences, each beside all the newer read states. */
+const partsOf = (page: ChangedPage, most: number): ChangedPage[] =>
+  page.gone.length <= most ? [page] : Array.from({ length: Math.ceil(page.gone.length / most) }, (_, n) => ({ ...page, gone: page.gone.slice(n * most, (n + 1) * most), ends: n === 0 && page.ends === true }));
+
+/** The pages' changes, the addresses judged, and those asked with no whole answer. The page asked longest ago goes first, a settled one
+ *  last, within `FACT_CHANGE_PASS_CHARS` a pass; the first is taken whatever its size. A long page is asked in parts of its own, and an
+ *  answered part is served at 0¢ to a later pass while the page keeps its words, so what a cap cut short goes on. */
+export async function askedChanges(c: CostContext, a: { siteId: string; pages: readonly ChangedPage[]; last: Judged | null; settled: ReadonlySet<string>; locale: Locale }): Promise<{ changes: FactChange[]; judged: string[]; failed: string[] }> {
+  const { llm } = await import("@/lib/llm"), changes = new Map<string, FactChange>(), taken: string[] = [], calls: ChangedPage[][] = [];
+  const missed = new Map<string, "failed" | "refused">();
+  const standing = (page: ChangedPage) => a.last?.left[page.after.url], failedBefore = (page: ChangedPage) => standing(page)?.asked !== undefined;
+  const asked = (page: ChangedPage) => standing(page)?.asked ?? standing(page)?.to ?? a.last?.at ?? "";
+  const queue = [...a.pages].sort((x, y) => Number(a.settled.has(x.after.url)) - Number(a.settled.has(y.after.url)) || Date.parse(asked(x)) - Date.parse(asked(y)) || Number(failedBefore(x)) - Number(failedBefore(y)));
   let room = FACT_CHANGE_PASS_CHARS, space = 0;
-  for (const page of [...a.pages].sort((x, y) => Number(a.first.has(y.after.url)) - Number(a.first.has(x.after.url)))) {
-    const size = sizeOf(page);
-    if (size > room) continue;
+  for (const page of queue) {
+    const size = sizeOf(page), parts = partsOf(page, FACT_CHANGE_CALL_SENTENCES);
+    if (size > room && taken.length > 0) continue;
     room -= size;
+    taken.push(page.after.url);
+    if (parts.length > 1 || failedBefore(page)) {
+      calls.push(...parts.map((part) => [part]));
+      space = 0;
+      continue;
+    }
     if (size > space) {
       calls.push([]);
       space = FACT_CHANGE_CALL_CHARS;
@@ -176,40 +191,44 @@ export async function askedChanges(c: CostContext, a: { siteId: string; pages: r
     space -= size;
     calls.at(-1)!.push(page);
   }
-  const ask = async (batch: readonly ChangedPage[], halves: boolean): Promise<void> => {
+  const ask = async (batch: readonly ChangedPage[], again: boolean): Promise<void> => {
     const pages = batch.map((page, n) => ({ page: n, ...(page.ends ? { read: localDay(page.after.at, "UTC") } : {}), gone: page.gone.map((s) => ({ sentence: s.text, figures: s.figures.map((f) => ({ kind: f.kind, unit: f.key, values: f.values })) })), now: page.now }));
     const answer = await llm(c, { site: "generate.fact_change", tier: "haiku", schema: SCHEMA, locale: a.locale, input: { task: TASK, pages } }), half = Math.ceil(batch.length / 2);
     if (answer.kind !== "unmeasured") {
-      changes.push(...factChanges(a.siteId, batch, answer.value.changes, a.locale.language));
-      judged.push(...batch.map((page) => page.after.url));
-    } else if (halves && answer.because === "cut_off" && batch.length > 1) {
-      await ask(batch.slice(0, half), false);
-      await ask(batch.slice(half), false);
+      for (const change of factChanges(a.siteId, batch, answer.value.changes, a.locale.language)) if (!changes.has(change.key)) changes.set(change.key, change);
+      return;
     }
+    const halves = batch.length > 1 ? [batch.slice(0, half), batch.slice(half)] : partsOf(batch[0]!, Math.max(1, Math.ceil(batch[0]!.gone.length / 2))).map((part) => [part]);
+    if (again && answer.because === "cut_off" && halves.length > 1) for (const each of halves) await ask(each, false);
+    else for (const { after } of batch) if (missed.get(after.url) !== "failed") missed.set(after.url, answer.reason === "not_attempted" ? "refused" : "failed");
   };
   // In turn, so each call's reservation is settled before the next is made.
   for (const batch of calls) await ask(batch, true);
-  return { changes, judged };
+  return { changes: [...changes.values()], judged: taken.filter((url) => !missed.has(url)), failed: taken.filter((url) => missed.get(url) === "failed") };
 }
 
-/** Where the last finished judgement stands: every read up to `at` was judged, but a page in `left` only up to its own instant. */
+/** How far a pass judged: every read up to `at`, but a page in `left` only those up to its `to`; `asked`, when its last call failed. */
 export interface Judged {
   at: string;
-  left: Record<string, string>;
+  left: Record<string, { to: string; asked?: string }>;
 }
+
+/** One page's reads as they are compared; `settled`: its newest words are those last judged. */
+export type Compared = { before: PageRead; after: PageRead; seen: string[]; settled: boolean };
 
 /** Each page's newest read beside its last judged read whose words differ, with the words of the reads before that; a page whose words
  *  never differed is its own earlier read, and an empty one shows nothing. */
-export function lastTwoReads(reads: readonly (PageRead & { rendered?: true })[], last: Judged | null = null): { before: PageRead; after: PageRead; seen: string[] }[] {
+export function lastTwoReads(reads: readonly (PageRead & { rendered?: true })[], last: Judged | null = null): Compared[] {
   const byPage = new Map<string, PageRead[]>();
   const of = (read: PageRead & { rendered?: true }) => `${read.rendered === true ? "r" : "o"}|${read.url}`;
   for (const read of reads.filter((one) => one.text.trim() !== "")) byPage.set(of(read), [...(byPage.get(of(read)) ?? []), read]);
-  const out: { before: PageRead; after: PageRead; seen: string[] }[] = [];
+  const out: Compared[] = [];
   for (const held of byPage.values()) {
-    const sorted = [...held].sort((x, y) => x.at.getTime() - y.at.getTime()), after = sorted.at(-1)!, until = last === null ? Infinity : Date.parse(last.left[after.url] ?? last.at);
+    const sorted = [...held].sort((x, y) => x.at.getTime() - y.at.getTime()), after = sorted.at(-1)!, until = last === null ? Infinity : Date.parse(last.left[after.url]?.to ?? last.at);
+    const judged = last === null || last.left[after.url] !== undefined ? undefined : sorted.filter((read) => read.at.getTime() <= until).at(-1);
     let at = sorted.length - 2;
     while (at >= 0 && (sorted[at]!.at.getTime() > until || fold(sorted[at]!.text) === fold(after.text))) at--;
-    out.push({ before: sorted[Math.max(at, 0)]!, after, seen: sorted.slice(0, Math.max(at, 0)).map((read) => fold(read.text)) });
+    out.push({ before: sorted[Math.max(at, 0)]!, after, seen: sorted.slice(0, Math.max(at, 0)).map((read) => fold(read.text)), settled: judged !== undefined && fold(judged.text) === fold(after.text) });
   }
   return out;
 }

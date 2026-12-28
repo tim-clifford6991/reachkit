@@ -42,14 +42,17 @@ export async function correctChangedFacts(a: { siteId: string; domain: string; s
     const locale = await siteLocale(a.siteId), { language } = locale;
     const reads = (await readMeasuredText({ siteId: a.siteId, customerOnly: true, recent: FACT_CHANGE_RECENT_SCANS })).map((read) => ({ url: read.url, text: read.text, at: read.measuredAt, ...(read.rendered === true ? { rendered: true as const } : {}) }));
     const stands = await lastJudged(a.siteId, a.scanId), last = lastTwoReads(reads, stands), changed = changedPages(last, language, await citedFacts(a.siteId));
-    const { changes: raised, judged } = await withCostContext({ scanId: a.scanId, cap: "WEEK", policyVersion: DRAFT_POLICY_VERSION, rollUp: "none", activity: "weekly" }, (cost) => askedChanges(cost, { siteId: a.siteId, pages: changed, first: new Set(Object.keys(stands?.left ?? {})), locale }));
+    // A price about to end is news of its day, not of the page's words, so its page is never settled.
+    const moved = new Set([...last.filter((page) => !page.settled).map((page) => page.after.url), ...changed.filter((page) => page.ends).map((page) => page.after.url)]);
+    const settled = new Set(changed.map((page) => page.after.url).filter((url) => !moved.has(url)));
+    const { changes: raised, judged, failed } = await withCostContext({ scanId: a.scanId, cap: "WEEK", policyVersion: DRAFT_POLICY_VERSION, rollUp: "none", activity: "weekly" }, (cost) => askedChanges(cost, { siteId: a.siteId, pages: changed, last: stands, settled, locale }));
     const found = raised.filter((change) => !stillOffered(change, reads)).map((change): FactChange => {
       const still = stillStated(change, last.map((read) => read.after), language);
       // A price about to end is wrong undated wherever it stands, so no place of it is told it may stay.
       return still.length === 0 || change.until !== undefined ? change : { ...change, still };
     });
     if (found.length > 0) await claimSets(a.siteId, a.scanId, found);
-    await storeJudged(a.siteId, a.scanId, last, new Set(changed.map((page) => page.after.url).filter((url) => !judged.includes(url))));
+    await storeJudged(a.siteId, a.scanId, { last, stands, failed, unjudged: changed.map((page) => page.after.url).filter((url) => !settled.has(url) && !judged.includes(url)) });
     await setAsideUnconfirmed(a.siteId, found, judged);
     const settings = await standingSettings(a.siteId, a.domain), changes = [...found, ...settings];
     for (const change of changes) console.log(JSON.stringify({ event: "fact_change_set", siteId: a.siteId, set: change.key, kind: change.kind, old: change.old, was: change.was, now: change.now, url: change.url }));

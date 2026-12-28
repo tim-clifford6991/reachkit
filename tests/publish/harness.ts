@@ -206,7 +206,8 @@ export function fakeDb(): FakeDb {
         out = [...out].sort((a, b) => {
           const av = String(a[order.column] ?? "");
           const bv = String(b[order.column] ?? "");
-          return (av < bv ? -1 : av > bv ? 1 : 0) * (order.ascending ? 1 : -1);
+          // A made-up id ends in a counter, which orders as the database's number does.
+          return (order.column === "id" ? av.localeCompare(bv, "en", { numeric: true }) : av < bv ? -1 : av > bv ? 1 : 0) * (order.ascending ? 1 : -1);
         });
       }
       // PostgREST answers at most 1,000 rows a request.
