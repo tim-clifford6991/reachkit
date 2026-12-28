@@ -342,6 +342,16 @@ describe("the free first page", () => {
     }
   });
 
+  it("takes no wording that lost the town the business serves, and any other as put", async () => {
+    const { judged } = await import("@/lib/first-page/question");
+    const site = [{ url: HOME, title: "", h1: "", text: LAST, readAt: "" }], verdict = (ANSWERS["first-page_judge"] as { verdicts: Parameters<typeof judged>[1] }).verdicts[3]!;
+    const put = { ...verdict, index: 0, ask: "Wer backt eine Torte ohne Gluten?", title: "Torten ohne Gluten" }, own = asked(QUESTION, TITLE);
+    expect(judged([own], [put], site, "Ottersbach")).toMatchObject([{ question: QUESTION, title: TITLE, refused: null }]);
+    // Several towns or none; and a title that is none is not kept for its town.
+    expect(judged([own], [put], site, null)).toMatchObject([{ question: put.ask, title: put.title, refused: null }]);
+    expect(judged([asked(QUESTION, "24 Torten aus Ottersbach")], [put], site, "Ottersbach")).toMatchObject([{ question: QUESTION, title: put.title, refused: null }]);
+  });
+
   it("asks for the visitor's own words where every question has its page, and repeats none of theirs", async () => {
     world.covered = true;
     expect(await run()).toMatchObject({ kind: "failed", reason: "no_question" });
