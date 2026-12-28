@@ -78,9 +78,10 @@ export const readSetupScreen = cache(async function readSetupScreen(): Promise<S
   };
 });
 
-/** The title of the free page the signed-in account was bought from, or `null`. */
+/** The title of the free page that goes live first for the signed-in account, or `null`; one that waits for their press does not. */
 export async function readFreePageTitle(): Promise<string | null> {
-  return (await freePageFor((await currentFounder()).domain))?.page.title ?? null;
+  const bought = await freePageFor((await currentFounder()).domain);
+  return bought === null || bought.unseen ? null : bought.page.title;
 }
 
 /** The site's publish time as "4:00 PM", for the week Connect promises; an unread row is `null`, never a guess. */

@@ -3,6 +3,7 @@ import { dbAdmin } from "@/lib/db";
 import { accessCause } from "@/lib/account/billing";
 import type { LeadRow } from "@/lib/mail/leads/store";
 import { keptDay } from "./day";
+import { boughtPage } from "./live";
 import { standingOf, type Standing } from "./standing";
 import { askedAt, pageRowFor } from "./store";
 
@@ -20,8 +21,8 @@ export type FlowState =
       /** On a kept page alone: the day it is surely written, or `null` where none can be promised. */
       day?: string | null;
     }
-  /** Paid, and setup not finished. */
-  | { kind: "setup"; domain: string }
+  /** Paid, and setup not finished. `first`: its page goes live first, by itself. */
+  | { kind: "setup"; domain: string; first: boolean }
   /** The website has a customer, and whoever opened this is not signed in as them, or their plan has ended: signing in is the way on. */
   | { kind: "taken"; domain: string };
 
@@ -45,7 +46,7 @@ export async function soldAs(lead: Pick<LeadRow, "scan_id" | "domain">): Promise
 export async function flowStateOf(lead: LeadRow, now: Date): Promise<FlowState | { kind: "site"; siteId: string }> {
   const siteId = await soldAs(lead);
   if (siteId === "taken") return { kind: "taken", domain: lead.domain };
-  if (siteId !== null) return (await setUp(siteId)) ? { kind: "site", siteId } : { kind: "setup", domain: lead.domain };
+  if (siteId !== null) return (await setUp(siteId)) ? { kind: "site", siteId } : { kind: "setup", domain: lead.domain, first: (await boughtPage(siteId))?.unseen === false };
   const row = await pageRowFor({ id: lead.scan_id, domain: lead.domain });
   // The job makes the row where the form could not.
   const standing: Standing = row === null ? { kind: "writing", stages: [], startedAt: now.toISOString() } : standingOf(row);

@@ -41,7 +41,7 @@ export default async function FirstPagePage({ params, searchParams }: { params: 
   if (state === null) notFound();
   if (state.kind === "removed") redirect(`/scan/${state.domain}`);
   if (state.kind === "taken") return <NoneHere />;
-  if (state.kind === "setup") return <NoSale><SetupWaits /></NoSale>;
+  if (state.kind === "setup") return <NoSale><SetupWaits first={state.first} /></NoSale>;
   if (state.kind === "flow") {
     const query = await searchParams, token = query[OWN_KEY];
     // The address is drawn for the person who gave it alone; an example has no other reader.

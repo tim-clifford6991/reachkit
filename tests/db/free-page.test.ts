@@ -380,6 +380,7 @@ it.each([["from Pricing", false], ["from its own Start", true]] as const)("a pag
   await p.tell(p.early, "Cakes.");
   await deliver(p.early);
   const site = await pay(`1@${domain}`, own ? (await p.row(p.early)).scan_id : undefined);
+  expect(await link(p.early)).toEqual({ kind: "setup", domain, first: own });
   await saveSetup(site, domain);
   const [{ owedTopic }, { enterReview, dueApprovals }, { firstPageToCome }] = await Promise.all([import("@/lib/free-page/live"), import("@/lib/publish/attempt/window"), import("@/lib/publish/publishable/first")]);
   const drafts = () => psqlRows(`select state, scheduled_for is null, title from drafts where site_id = '${site}';`), title = `Cakes from ${domain}`;
