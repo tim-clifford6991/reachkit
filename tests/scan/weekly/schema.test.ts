@@ -24,6 +24,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
   REST_URL,
   psql,
+  reloadRestSchema,
   psqlRows,
   signJwt,
   loopbackFetch,
@@ -323,9 +324,7 @@ describe("ADR-050 · issue #180 — the weekly selection decides who pays, throu
     clearRows();
     const site = givenSite("weak", "2026-12-31T00:00:00Z"), now = new Date("2026-11-27T00:00:00Z");
     const scanId = psqlRows(`insert into scans (site_id, domain, tier, status) values ('${site}', 'weak.example.com', 'weekly', 'done') returning id;`)[0]![0]!;
-    // PostgREST reads the tables this suite applied only once its schema cache reloads.
-    psql(["-c", "NOTIFY pgrst, 'reload schema';"]);
-    await new Promise((resolve) => setTimeout(resolve, 300));
+    reloadRestSchema();
     const { storeWeek } = await import("../../../src/lib/scan/weekly/market-changes"), { readHotEvents } = await import("../../../src/lib/hot/detect");
     await (await import("../../../src/lib/scan/weekly/store")).claimMarketWeek({ siteId: site, weekStart: "2026-11-23", scanId });
     const { hotRow } = await import("../../../src/lib/hot/offer"), { timelyOf } = await import("../../../src/lib/hot/timely");

@@ -1,11 +1,10 @@
 // `ops_events`, against a live database: service_role writes and counts it, and no customer's session reaches it.
 //
 // A `db`-project suite (`scripts/live-schema-tests.mjs`), run against `scripts/db-substrate/` in CI's `schema · RLS` gate.
-import { execFileSync } from "node:child_process";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { SETTINGS_READS_SQL } from "../../scripts/daily-check/settings-reads.mjs";
 import { applyEnvFixture } from "../mail/env-fixture";
-import { REST_URL, SERVICE_ROLE_KEY, applyMigrations, loopbackFetch, psql, psqlRows, resetSchema } from "./substrate";
+import { REST_URL, SERVICE_ROLE_KEY, applyMigrations, loopbackFetch, psql, psqlRows, resetSchema, reloadRestSchema } from "./substrate";
 
 // Local, not `../stores`: that file would pull every store it mocks into the database job's reach.
 let auth: Partial<import("@/lib/account/identity/auth").IdentityAuth> = {};
@@ -35,8 +34,7 @@ beforeAll(async () => {
   // Supabase's own default, so the purge reaches every table as it does in production.
   run("alter default privileges in schema public grant all on tables to service_role;");
   applyMigrations();
-  run("NOTIFY pgrst, 'reload schema';");
-  execFileSync("sleep", ["0.3"]); // PostgREST's schema-cache reload is async.
+  reloadRestSchema();
 });
 
 afterAll(() => {
