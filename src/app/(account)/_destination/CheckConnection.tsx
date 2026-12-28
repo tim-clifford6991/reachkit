@@ -109,7 +109,7 @@ export function PressAnswer(p: { lines: readonly PressLine[]; words: Destination
   const w = p.words;
   if (p.lines.length === 0) return null;
   return (
-    <div className="flex min-w-0 flex-col gap-2" data-testid="check-connection-answer">
+    <div className="flex min-w-0 flex-col gap-2" data-testid="check-connection-answer" data-answered>
       {p.lines.map((line) => (
         <div key={line.id} role="status" className={`min-w-0 ${line.tone}`} data-line={line.id}>
           <span className="flex min-w-0 flex-col gap-2">

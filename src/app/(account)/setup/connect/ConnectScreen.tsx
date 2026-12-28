@@ -32,6 +32,7 @@ export function ConnectScreen(p: { hostname: string; record: DnsRecord; added: b
   const w = p.words;
   // What the founder's own press last said; `undefined` is "not asked".
   const [state, setState] = useState<HostnameState | undefined>(undefined);
+  const [added, setAdded] = useState(p.added);
   const live = state === "live";
 
   return (
@@ -46,7 +47,7 @@ export function ConnectScreen(p: { hostname: string; record: DnsRecord; added: b
               <h1 className="text-(length:--h1) leading-tight tracking-[-0.03em]">{w["setup.connect.title"]}</h1>
               <p className="text-base-content/80 wrap-anywhere">{p.freePage === null ? w["setup.step.publishing.line"] : fill(w["flow.setup.connect"], { title: p.freePage })}</p>
             </div>
-            <DnsCard record={p.record} added={p.added} {...(state === undefined ? {} : { state })} words={w} />
+            <DnsCard record={p.record} added={added} {...(state === undefined ? {} : { state })} words={w} />
           </div>
           <WeekCard time={p.publishTime} words={w} />
         </main>
@@ -61,6 +62,8 @@ export function ConnectScreen(p: { hostname: string; record: DnsRecord; added: b
             pressClass={live ? "hidden" : PRIMARY}
             onAnswer={(answer) => {
               if (answer.outcome === "asked") setState(answer.state);
+              const seen = answer.outcome === "refused" ? undefined : answer.dns?.state;
+              if (seen !== undefined && seen !== "unknown") setAdded(seen !== "not_yet");
             }}
           />
         </ConnectBar>

@@ -122,13 +122,13 @@ const STATES: readonly {
       await page.locator(byTestId("connect-check")).click();
       await page.locator('[data-line="points_elsewhere"]').waitFor();
     },
-    draws: { [byTestId("dns-edit")]: 1, [byTestId("connect-standing")]: 1 },
+    draws: { [`${byTestId("dns-edit")}:visible`]: 1, [`${byTestId("connect-standing")}:visible`]: 0 },
   },
   {
     name: "connect step with a line already there",
     path: "/setup/connect",
     cookie: getUnconnectedAccountCookie,
-    draws: { [byTestId("setup-connect")]: 1, [byTestId("dns-safe")]: 0 },
+    draws: { [byTestId("setup-connect")]: 1, [byTestId("dns-safe")]: 0, [`${byTestId("dns-edit")}:visible`]: 1 },
   },
   {
     name: "this week with an address not connected",
@@ -155,6 +155,18 @@ const STATES: readonly {
     cookie: getUnconnectedAccountCookie,
     open: openRecord,
     draws: { [`dialog[open] ${byTestId("check-connection")}`]: 1, [byTestId("dns-record")]: 0 },
+  },
+  {
+    // The press stores what it found, so the card that drew no record draws it again.
+    name: "address being made secure, then found pointing elsewhere",
+    cookie: getUnconnectedAccountCookie,
+    paying: true,
+    open: async (page) => {
+      await page.locator(byTestId("connect-check")).click();
+      await page.locator('[data-line="points_elsewhere"]').waitFor();
+      await page.locator(`${byTestId("dns-guide")}[data-guide="godaddy"]`).waitFor();
+    },
+    draws: { [byTestId("dns-record")]: 1, [byTestId("web-person")]: 1, [`${byTestId("connect-standing")}:visible`]: 0 },
   },
   {
     name: "address once live and broken now",

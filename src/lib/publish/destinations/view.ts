@@ -38,6 +38,9 @@ export const addressSecuring = (state: string | null | undefined, reason: string
 /** Whether the customer's record is already there, so it is checked and not added: live once, pointing elsewhere, or right. */
 export const recordAdded = (state: DestinationFacts["hostnameState"], reason: HealthReason | null): boolean => state === "live" || reason === "dns_elsewhere" || addressSecuring(state, reason);
 
+/** Whether the stored line asks for the press that says more, so it goes once that press has answered. */
+export const asksForPress = (state: string | null | undefined, reason: string | null): boolean => state !== "live" && (reason === "dns_elsewhere" || reason === "destination_rejected");
+
 /** Stored or derived facts only; no message, status or payload, as `DestinationView` has nowhere for one. */
 export interface DestinationFacts {
   id: string;

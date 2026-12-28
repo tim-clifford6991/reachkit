@@ -1,8 +1,8 @@
 // BUILD §9 — a broken address is a state (its record to set, the queue holds), not an error loop: this check finds that
 // state, in one conclusion and one write.
 // It never writes to the customer's site. `health_changed_at` moves only on a change (`breakage-mail.ts` counts from it).
-import { siteEdgeOf, syncHostname } from "../hosted/hostname";
-import { checkPublicDns } from "../hosted/dns-check";
+import { siteEdgeOf, syncHostname, type HostnameCheck } from "../hosted/hostname";
+import { checkPublicDns, type PublicDns } from "../hosted/dns-check";
 import { httpsRead } from "@/lib/egress";
 import type { DestinationHealth, HealthReason } from "../../types";
 import { alertStillSecuring } from "./securing";
@@ -12,6 +12,22 @@ export interface HealthCheck {
   health: DestinationHealth;
   reason: HealthReason | null;
   checkedAt: Date;
+}
+
+/** What a check or a customer's press learned about a host never live yet. */
+interface Learned {
+  asked: boolean;
+  hold?: Extract<HostnameCheck, { outcome: "asked" }>["hold"];
+  dns: PublicDns;
+}
+
+/** Why a waiting host waits, `null` where the last answer stands. A challenge counts only once the first record is right,
+ *  as the press says it; an hour's throttle or a silent resolver is not a fresh answer. */
+function waitingReason({ asked, hold, dns }: Learned): HealthReason | null {
+  if (hold?.why === "securing") return "unreachable";
+  const missed = dns.state === "not_yet" ? "dns_unset" : dns.state === "points_elsewhere" || dns.state === "proxied" ? "dns_elsewhere" : null;
+  if (hold?.why === "in_use" || (hold !== undefined && missed === null)) return "destination_rejected";
+  return missed ?? (asked ? "dns_unset" : null);
 }
 
 /** A once-live host keeps serving (SPEC §5) and is `ok` while HTTPS answers; a record gone or elsewhere, or two missed
@@ -27,16 +43,23 @@ async function hostedHealth(row: DestinationRecord): Promise<{ health: Destinati
   const synced = row.hostname_state === "live" ? null : await syncHostname({ destinationId: row.id, hostname: host });
   // A fresh live answer has just read DNS and HTTPS.
   if (synced?.asked === true && synced.state === "live") return { health: "ok", reason: null };
-  if (synced?.hold !== undefined) return reason(synced.hold.why === "securing" ? "unreachable" : "destination_rejected");
   const dns = synced?.dns ?? (await checkPublicDns({ hostname: host, edge: await siteEdgeOf(row.site_id) }));
   if (synced === null || synced.state === "live") {
     if (dns.state === "not_yet" || dns.state === "points_elsewhere") return reason(dns.state === "not_yet" ? "dns_unset" : "dns_elsewhere");
     const https = await httpsRead(host);
     return https === "unknown" ? stood : https === "pass" ? { health: "ok", reason: null } : reason("unreachable");
   }
-  // An hour's throttle or a silent resolver is not a fresh answer: the last stands until one is had.
-  if (!synced.asked && (dns.state === "points_here" || dns.state === "unknown")) return stood;
-  return reason(dns.state === "points_elsewhere" || dns.state === "proxied" ? "dns_elsewhere" : "dns_unset");
+  const waits = waitingReason({ ...synced, dns });
+  return waits === null ? stood : reason(waits);
+}
+
+/** Stores what a customer's own press found, so every screen and mail says what its answer says. A host once live is left
+ *  to the hourly check, since its miss holds pages. An unasked press moves no date, or pressing would put that check off. */
+export async function storePress(destinationId: string, found: Learned): Promise<void> {
+  const row = await readDestination(destinationId);
+  const reason = waitingReason(found);
+  if (row === null || row.hostname_state === "live" || reason === null) return;
+  await writeHealth({ destinationId, health: "expired", reason, checkedAt: found.asked ? new Date() : new Date(row.last_checked_at), changed: row.health !== "expired" });
 }
 
 /** Checks one destination and records it. */

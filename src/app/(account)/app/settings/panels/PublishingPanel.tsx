@@ -9,7 +9,7 @@ import { useOptimistic, useState } from "react";
 import { Check, Clock4, Globe, Minus, PenLine, Plus } from "lucide-react";
 import { fill } from "@/lib/presentation/copy/fill";
 import { VETO } from "@/lib/config/constants";
-import { addressSecuring, recordAdded } from "@/lib/publish/destinations/view";
+import { addressSecuring, asksForPress, recordAdded } from "@/lib/publish/destinations/view";
 import { vetoHoursFromDays } from "@/lib/publish/settings/veto";
 import { CheckConnection } from "../../../_destination/CheckConnection";
 import { CnameRecord, SendSteps } from "../../../_destination/CnameRecord";
@@ -127,7 +127,8 @@ function Where(p: { destination: SettingsDestination; words: PublishingWords }):
       testId={`destination-${d.id}`}
       action={
         <EditDialog label={label} lead={w["settings.publishing.where.same"]} testId="setting-destinations" words={w}>
-          {d.copy.line === null ? null : <p className={NOTE}>{fill(w[d.copy.line], { host: d.hostname ?? "" })}</p>}
+          <div className="group/connect flex min-w-0 flex-col gap-4">
+          {d.copy.line === null ? null : <p className={`${NOTE} ${asksForPress(d.hostnameState, d.reason) ? "group-has-[[data-answered]]/connect:hidden" : ""}`}>{fill(w[d.copy.line], { host: d.hostname ?? "" })}</p>}
           {d.dns === null ? null : (
             <>
               {securing ? null : <CnameRecord record={d.dns} added={recordAdded(d.hostnameState, d.reason)} {...(live ? { state: broken ? null : ("live" as const) } : {})} words={w} />}
@@ -136,6 +137,7 @@ function Where(p: { destination: SettingsDestination; words: PublishingWords }):
               <CheckConnection pressClass={CHECK_PRESS} words={w} />
             </>
           )}
+          </div>
         </EditDialog>
       }
     />
