@@ -203,6 +203,7 @@ export const CALENDAR_COPY = Object.freeze({
   "calendar.live.showing": "Showing in results",
   "calendar.pages.link": "See All Live Pages",
   "calendar.head.line": "Chosen {date} · each goes live at {time} unless you stop it · next check {next}",
+  "calendar.head.line.one": "Chosen {date} · goes live at {time} unless you stop it · next check {next}",
   "calendar.head.line.held": "Chosen {date} · next check {next}",
   "calendar.day.writing": "Being written",
   "calendar.day.writing.line": "Being written now, started {time}",

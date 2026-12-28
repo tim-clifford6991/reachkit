@@ -308,7 +308,7 @@ export const OVERVIEW_COPY = Object.freeze({
   "overview.head.lead.chosen-on": "This week’s {n} were picked on {weekday}. Checked {date}.",
   "overview.head.lead.chosen-on.one": "This week’s page was picked on {weekday}. Checked {date}.",
   "overview.head.lead.week1": "Your first {n} were picked on {weekday}. Google and AI are first checked {date}.",
-  "overview.head.lead.week1.one": "Your first page was picked on {weekday}. Google and AI are first checked {date}.",
+  "overview.head.lead.week1.one": "Google and AI are first checked {date}.",
   "overview.head.first-live": "Your first page went live {date}.",
   "overview.week.summary": "{live} live, {left} to come",
   "overview.week.next": "Next Monday, {date}, we pick the next {n}.",
