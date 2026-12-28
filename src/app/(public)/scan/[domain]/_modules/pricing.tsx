@@ -13,7 +13,7 @@ import { Gift, ShieldCheck } from "lucide-react";
 import { FOUNDING_ENDS_AT, OFFER_CHECKIN_DAYS, OFFER_VIDEO_DAYS } from "@/lib/config/constants";
 import { LEFT_SLOT, SALES, offerSlots, type Phase } from "@/lib/account/offer/launch";
 import { now } from "@/lib/config/now";
-import { turned } from "@/lib/free-page/turn";
+import { turned, turnedKey } from "@/lib/free-page/turn";
 import { copy, type CopyKey } from "@/lib/presentation/copy";
 import { FLOAT } from "@/ui/lift";
 import { HOW_FACTS } from "@/app/(public)/_how/facts";
@@ -51,7 +51,7 @@ export const phased = (draw: (arm: (typeof ARMS)[number]) => React.ReactNode): R
 
 const TILES = ["offer.tile.write", "offer.tile.publish", "offer.tile.track", "offer.tile.report"] as const satisfies readonly CopyKey[];
 
-const BONUSES = ["offer.bonus.call", "offer.bonus.video", "offer.bonus.checkins", "offer.bonus.direct"] as const satisfies readonly CopyKey[];
+const BONUSES: readonly CopyKey[] = ["offer.bonus.call", turnedKey("offer.bonus.video"), "offer.bonus.checkins", "offer.bonus.direct"];
 
 /** What we do every week, in four tiles; one column on a phone. */
 export function Work(p: { className?: string }): React.JSX.Element {

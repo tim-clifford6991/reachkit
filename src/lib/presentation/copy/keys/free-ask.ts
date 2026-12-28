@@ -6,6 +6,8 @@ export const FREE_ASK_COPY = Object.freeze({
   "turn.hero.quick": "No account. Next, we ask where to send it.",
   "turn.banner": "Your First Page Is Free.",
   "turn.first": "Not sure yet? Get your first page free.",
+  "turn.bonus.video": "Your First Results on Video",
+  "turn.bonus.video.line": "In {videoHours} hours after setup.",
   "turn.trial": "Yes. We write your first page free, with no account.",
   "turn.removed": "The site’s owner asked us to remove this report. To bring it back, write to {address}.",
   "turn.start": "Ready now? Start today.",
@@ -30,6 +32,7 @@ export const FREE_ASK_COPY = Object.freeze({
   "turn.privacy.marketing": "we send no marketing beyond the notes and offers described above and one mail",
   "turn.privacy.kept": "The email address you give for a free page stays with that page until you ask us to remove it.",
   "turn.privacy.note": "Then at most one a week, plus a mail if a checkout isn’t finished. They stop when you subscribe or opt out, by the link in each.",
+  "legal.privacy.browser.body": "While you use the free page, your browser keeps your email address and your page’s private key until you close it.",
   /** The day the terms and the privacy notice change. */
   "turn.legal.updated": "28 Dec 2026",
 } as const satisfies CopyPartition);

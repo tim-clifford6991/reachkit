@@ -102,7 +102,7 @@ export interface DismissedSearch {
   recorded?: true;
 }
 
-const MERGED: ReadonlySet<Dismissal["by"]> = new Set<Dismissal["by"]>(["key", "top_ten", "same_question"]);
+const MERGED: ReadonlySet<Dismissal["by"]> = new Set<Dismissal["by"]>(["key", "words", "top_ten", "same_question"]);
 
 /** The dismissed rows' searches as the passes' ledgers explain them: a row's own, and with a stopped topic's every one
  *  it absorbed or a pass judged one question with it. Folds by shared results or the market's words may be other topics. */

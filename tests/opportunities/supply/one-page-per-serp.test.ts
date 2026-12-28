@@ -144,6 +144,38 @@ describe("a topic a page of the site covers", () => {
   });
 });
 
+describe("topics near a live page, more real repeats than one pass may ask about", () => {
+  it("asks each pair once, frees the different ones, holds the repeats, and asks again once a page changes", async () => {
+    // No two of the names share a trigram, so each topic is near its own page only.
+    const name = (n: number) => String.fromCharCode(97 + (n % 25), 98 + Math.floor(n / 25)).repeat(6), other = (query: string) => Number(query.split(" ")[1]) >= 145;
+    const page = (n: number) => ({ source: "reachkit" as const, ref: `p${n}`, url: `https://austinplumbery.com/p${n}`, title: `${name(n)} ${n + 100}`, headings: [], live: true, publishedAt: AT });
+    const row = (id: string, n: number, over: object) => ({ id, site_id: SITE_ID, scan_id: "earlier", type: "keyword_page", family: "write", target_query: `${name(n)} ${n + 100}${id.startsWith("t") ? " x" : ""}`, target_ref: id, proposed_slug: null, title: null, volume: null, evidence: { family: "write", query: id, volume: { kind: "unmeasured", reason: "no_data", at: AT.toISOString() }, fitFact: null }, acceptance: { form: "top20", query: id }, fit_band: "reach", status: "open", business_fit: 3, cluster_key: null, absorbed_queries: [], ready: true, unready_reason: null, created_at: AT.toISOString(), ...over }) as unknown as OpportunityRow;
+    const fifty = Array.from({ length: 50 }, (_, n) => n);
+    state.asked = [];
+    state.knownContent = fifty.map(page);
+    state.rows.push(...fifty.map((n) => row(`l${n}`, n, { status: "done" })), ...fifty.map((n) => row(`t${n}`, n, {})));
+    state.livePages = fifty.map((n) => ({ url: page(n).url, title: page(n).title, publishedAt: AT, row: readOpportunity(row(`l${n}`, n, { status: "done" })) }));
+    let asked: string[] = [];
+    const fit = createMock.getMockImplementation()!;
+    createMock.mockImplementation(async (request: { messages: { content: string }[]; tools?: { name: string }[] }) => {
+      if (request.tools?.[0]?.name !== "topic-same-question") return fit(request);
+      const { topics } = JSON.parse(request.messages[0]!.content) as { topics: { i: number; search: string; alike?: number[] }[] };
+      const pairs = topics.flatMap(({ i, search, alike = [] }) => alike.map((to) => ({ i, to, search })));
+      asked = pairs.map(({ search }) => search);
+      return toolUseMessage({ pairs: pairs.filter(({ search }) => !other(search)).map(({ i, to }) => ({ i, sameAs: to })), apart: pairs.filter(({ search }) => other(search)).map(({ i, to }) => ({ i, from: to })) }, 900, 30, "topic-same-question");
+    });
+    const pass = async () => ((asked = []), await deriveForPass(fakeCost().ctx, { tier: "weekly", siteId: SITE_ID, report: report(), hasActiveAccess: true }), asked.length);
+    expect([await pass(), await pass(), await pass()]).toEqual([40, 10, 0]);
+    const ready = () => state.rows.filter((one) => one.id.startsWith("t") && one.status === "open" && one.ready).map((one) => one.id);
+    expect(ready()).toEqual(["t45", "t46", "t47", "t48", "t49"]);
+    // One page is retitled, and one retired and written again at a new address.
+    state.livePages[3]!.title = "A new title";
+    state.livePages[4]!.url = state.knownContent[4]!.url = "https://austinplumbery.com/again";
+    expect([await pass(), asked.sort()]).toEqual([2, [`${name(3)} 103 x`, `${name(4)} 104 x`]]);
+    expect(ready()).toHaveLength(5);
+  });
+});
+
 describe("one page per distinct results page", () => {
   it("a live page on that results page is untouched, and a question shown beside its search is a topic of its own", async () => {
     const live = {
