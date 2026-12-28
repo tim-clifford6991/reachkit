@@ -1,5 +1,7 @@
 // BUILD §4.3 — the writes and reads completing setup actually makes: `submit.ts` declares `SetupStore`, and this is it.
 // Which account a request belongs to is `currentSession()`'s; this store reads and writes that founder's own rows.
+import { accountStore } from "@/lib/account/store";
+import { keepsWebsite, tellSharedWebsite } from "@/lib/account/website";
 import { dbAdmin, type TablesUpdate } from "@/lib/db";
 import { sendOnboardingMails } from "@/lib/mail/onboarding";
 import { websiteResolves } from "@/lib/site-address";
@@ -101,14 +103,24 @@ async function writeTimezone(siteId: string, timezone: string | null): Promise<v
   }
 }
 
-/** The website, its country and place, and what its report already says of its market; the same address again clears nothing. */
+/** The website; the same address again clears nothing. */
+async function moveTo(siteId: string, domain: string): Promise<void> {
+  if ((await siteById(siteId)).domain === domain) return;
+  // The write Settings makes for a new address: what was read off the old one goes with it, and here the country, market and competitors shown for it too, in the one write.
+  await writeSiteMarket(siteId, { stored: { ...EMPTY_STORED_MARKET, lastChange: null }, domain, category: null, competitors: [], locale: null });
+  await forgetDescription(siteId);
+}
+
+/** Tells the owner of a payment whose website has a customer; the test customer paid nothing. */
+async function tellHeld(userId: string, domain: string): Promise<void> {
+  const [{ billingStore }, { accountMode }] = await Promise.all([import("@/lib/account/billing"), import("@/lib/account/stripe/mode")]);
+  const read = await billingStore().account(userId);
+  if (read.ok && read.account !== null && read.account.stripe_customer_id !== null && accountMode(read.account) === "main") await tellSharedWebsite(read.account.stripe_customer_id, domain);
+}
+
+/** The website, its country and place, and what its report already says of its market. */
 async function writeSite(siteId: string, a: SetupSubmission): Promise<void> {
-  const moved = (await siteById(siteId)).domain !== a.domain;
-  if (moved) {
-    // The write Settings makes for a new address: what was read off the old one goes with it, and here the country, market and competitors shown for it too, in the one write.
-    await writeSiteMarket(siteId, { stored: { ...EMPTY_STORED_MARKET, lastChange: null }, domain: a.domain, category: null, competitors: [], locale: null });
-    await forgetDescription(siteId);
-  }
+  await moveTo(siteId, a.domain);
   // Before the country and market below, which its page may say.
   await (await import("@/lib/free-page/live")).adoptPage(siteId, a.domain);
   await writeLocale(siteId, { domain: a.domain, asked: a.locale });
@@ -167,6 +179,21 @@ export function progressOf(site: Pick<SiteSetupRow, "id" | "domain" | "created_a
 export function liveSetupStore(): SetupStore {
   return {
     resolvesInDns: (host) => websiteResolves(host),
+
+    async claimWebsite({ userId, siteId, domain }): Promise<boolean> {
+      const held = await accountStore().domainHeld(domain, userId);
+      if (!held.ok) throw new Error(`setup store: could not read who holds the website of ${siteId}`);
+      let kept: boolean | null = held.by.length === 0;
+      const { domain: was } = await siteById(siteId);
+      if (kept && was !== domain) {
+        await moveTo(siteId, domain);
+        kept = await keepsWebsite({ userId, domain });
+        if (kept !== true) await updateSite(siteId, { domain: was });
+        if (kept === null) throw new Error(`setup store: could not read who holds the website of ${siteId}`);
+      }
+      if (!kept) await tellHeld(userId, domain);
+      return kept;
+    },
 
     async hostnameTaken(a): Promise<boolean> {
       const { hostnameTaken } = await import("@/lib/publish/destinations/hosted/hostname");

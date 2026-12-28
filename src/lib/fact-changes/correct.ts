@@ -23,7 +23,7 @@ import type { Language, Locale } from "@/lib/locale/locales";
 import { figuresIn } from "@/lib/market/prompts/misstated";
 import type { Actor } from "@/lib/publish/types";
 import type { FactChange } from "./detect";
-import { TABLE_ROW, namesOld, undatedPrice, withSums, type LiveWords, type Mention } from "./match";
+import { TABLE_ROW, freshOf, mentionsOn, namesEnd, namesOld, withSums, type LiveWords, type Mention, type Whose } from "./match";
 
 const BY: Actor = { kind: "system", job: "weekly/facts" };
 
@@ -45,22 +45,25 @@ export function corrected(words: LiveWords, mentions: readonly Mention[], rewrit
   let { title, heading, description, body } = words;
   let faq = words.faq.map((pair) => ({ ...pair }));
   const left: Mention[] = [], spans: Span[] = [];
-  for (const mention of mentions) {
+  // Cells first: they are found by line, and a sentence over two lines becomes one mark.
+  for (const mention of [...mentions.filter((each) => each.place === "cell"), ...mentions.filter((each) => each.place !== "cell")]) {
     const written = rewritten.get(mention.text), to = typeof mention.fix === "object" ? mention.fix.swap : written === undefined ? undefined : withSums(written, mention.sums ?? []);
     if (to === undefined) {
       left.push(mention);
       continue;
     }
+    // Marked, a place that stays would hide a longer one that holds its words.
+    if (to === mention.text) continue;
     const mark = `\u0000${spans.push({ set: mention.set, place: mention.place, from: mention.text, to }) - 1}\u0000`;
     if (mention.place === "title") title = mark;
     else if (mention.place === "heading") heading = mark;
     else if (mention.place === "description") description = mark;
     else if (mention.place === "question" || mention.place === "answer") faq = faq.map((pair) => ({ question: swapAll(pair.question, mention.text, mark), answer: swapAll(pair.answer, mention.text, mark) }));
-    else if (mention.place === "cell") body = body.split("\n").map((line) => (TABLE_ROW.test(line) ? swapAll(line, mention.text, mark) : line)).join("\n");
+    else if (mention.place === "cell") body = body.split("\n").map((line, n) => (!TABLE_ROW.test(line) ? line : mention.at === undefined ? swapAll(line, mention.text, mark) : line.split("|").map((cell, at) => (mention.at!.some(([row, column]) => row === n && column === at - 1) ? swapAll(cell, mention.text, mark) : cell)).join("|"))).join("\n");
     else body = swapAll(body, mention.text, mark);
   }
   const marked = { title, heading, description, faq, body }, put = (side: "from" | "to") => mapped(marked, (text) => text.replace(/\u0000(\d+)\u0000/g, (_, n: string) => spans[Number(n)]![side]));
-  return { words: put("to"), left, spans, whole: JSON.stringify(put("from")) === JSON.stringify(mapped(words, (text) => text)) };
+  return { words: put("to"), left, spans: [...spans.filter((span) => span.place !== "cell"), ...spans.filter((span) => span.place === "cell")], whole: JSON.stringify(put("from")) === JSON.stringify(mapped(words, (text) => text)) };
 }
 
 /** A page's structure: its headings, list items, table rows with their cells, and FAQ pairs. A removed false claim may take
@@ -71,13 +74,18 @@ const structureOf = (words: LiveWords, items: boolean): string =>
     return mark === undefined ? [] : mark.startsWith("#") ? [mark] : mark === "|" ? [`|${line.split("|").length}`] : items ? ["-"] : [];
   })]);
 
+/** Whether a correction left a title, an answer, a heading, a list item or a table cell with no words. */
+function emptied(before: LiveWords, after: LiveWords): boolean {
+  const own = (words: LiveWords) => [words.title, words.heading, words.description, ...words.faq.flatMap((pair) => [pair.question, pair.answer])], was = own(before);
+  const bare = (body: string) => body.split("\n").reduce((sum, line) => sum + (TABLE_ROW.test(line) ? line.split("|").filter((cell) => cell.trim() === "").length : /^\s*(?:#{1,6}|[-*+]|\d+[.)]|>)\s*$/.test(line) ? 1 : 0), 0);
+  return own(after).some((text, at) => (text ?? "").trim() === "" && (was[at] ?? "").trim() !== "") || bare(after.body) > bare(before.body);
+}
+
 /** A recorded source that states an old figure or item, read again as the new sentence and the page it was read on. */
 function resourced<T>(value: T, changes: readonly FactChange[], language: Language): T {
   const passage = (value as { passage?: unknown } | null)?.passage;
   if (typeof passage !== "string") return value;
   const named = changes.find((each) => each.kind === "offering" && each.now !== "" && namesOld(passage, each));
-  // A price still offered stays on its page as it was read.
-  changes = changes.filter((each) => each.until === undefined);
   // Settings is no page a reader can open, so the passage keeps its own.
   if (named !== undefined) return { ...value, passage: named.now, ...(named.url.startsWith("/") ? {} : { url: named.url }), readAt: named.readAt };
   const change = changes.find((each) => figuresIn(passage, language, true).some((figure) => figure.kind === each.kind && figure.key === each.unit && figure.values.some((v) => each.old.includes(v))));
@@ -85,42 +93,56 @@ function resourced<T>(value: T, changes: readonly FactChange[], language: Langua
 }
 
 /** The places no swap fixed, rewritten to the new sentences by one Haiku call inside the page's `FACT_CORRECTION_CALL_C`; a
- *  rewrite stating a figure of the changed kind that no new sentence states, or still naming a changed item, is not used. */
-export async function rewritten(a: { scanId: string; draftId: string; priorCents: number; spans: readonly string[]; rows?: ReadonlyMap<string, string>; titles?: readonly string[]; changes: readonly FactChange[]; language: Language; locale: Locale }): Promise<{ texts: Map<string, string>; cents: number }> {
+ *  rewrite stating a figure of the changed kind that no new sentence states, or still naming a changed item, is not used.
+ *  Of an ended offer, one still giving its price, its last day or an amount worked out from it is not used either, and a
+ *  place comes back word for word only where the call says why it stays true, or where it only stands `beside` one. */
+export async function rewritten(a: { scanId: string; draftId: string; priorCents: number; spans: readonly string[]; rows?: ReadonlyMap<string, string>; beside?: ReadonlySet<string>; worked?: ReadonlyMap<string, readonly string[]>; changes: readonly FactChange[]; language: Language; locale: Locale }): Promise<{ texts: Map<string, string>; cents: number }> {
   if (a.spans.length === 0 || a.priorCents >= FACT_CORRECTION_CALL_C) return { texts: new Map(), cents: 0 };
-  const allowed = new Set(a.changes.flatMap((change) => figuresIn(change.now, a.language, true).flatMap((figure) => figure.values.map((value) => `${figure.kind}|${figure.key}|${value}`))));
+  // The call is told what holds after a price ends, never the ending price beside it.
+  const nowOf = (change: FactChange) => (change.until === undefined ? change.now : freshOf(change, a.language).map((figure) => figure.raw).join(" / "));
+  const allowed = new Set(a.changes.flatMap((change) => figuresIn(nowOf(change), a.language, true).flatMap((figure) => figure.values.map((value) => `${figure.kind}|${figure.key}|${value}`))));
   const changed = new Set(a.changes.map((change) => `${change.kind}|${change.unit}`));
-  const offerings = a.changes.filter((change) => change.kind === "offering"), ending = a.changes.filter((change) => change.until !== undefined), titles = a.titles ?? [];
-  for (const change of ending) for (const value of change.old) allowed.add(`${change.kind}|${change.unit}|${value}`);
+  const offerings = a.changes.filter((change) => change.kind === "offering");
   const valuesOf = (text: string, change: FactChange) => figuresIn(text, a.language, true).filter((figure) => figure.kind === change.kind && figure.key === change.unit).flatMap((figure) => figure.values);
   // Another price the span already gave, a competitor's or an agency's, is no figure this change brings.
   const kept = (from: string) => new Set(a.changes.flatMap((change) => valuesOf(from, change).filter((value) => !change.old.includes(value)).map((value) => `${change.kind}|${change.unit}|${value}`)));
-  const dated = (text: string, from: string) => ending.every((change) => !undatedPrice(text, change, a.language) && !(titles.includes(from) && valuesOf(text, change).some((value) => change.old.includes(value))));
+  const over = a.changes.filter((change) => change.until !== undefined);
+  const priced = (text: string) => over.some((change) => valuesOf(text, change).some((value) => change.old.includes(value)));
+  const ended = (text: string, from: string) => priced(text) || over.some((change) => namesEnd(text, change.until!) || valuesOf(text, change).some((value) => a.worked?.get(from)?.includes(value) === true));
+  // A place that states another change too is never true as it stands.
+  const others = (text: string) => a.changes.some((change) => change.until === undefined && (change.kind === "offering" ? namesOld(text, change) : valuesOf(text, change).some((value) => change.old.includes(value))));
+  const stays = (text: string, from: string, why?: "holders" | "other") => text.trim() === from.trim() && !others(from) && (why === "holders" || (why === "other" && !priced(from)) || (a.beside?.has(from) === true));
   const still = [...new Set(a.changes.flatMap((change) => change.still ?? []))];
-  const fits = (text: string, from: string): boolean => (still.length > 0 && text.trim() === from.trim() && dated(text, from)) || text.trim() !== "" && !offerings.some((change) => namesOld(text, change)) && figuresIn(text, a.language, true).every((figure) => !changed.has(`${figure.kind}|${figure.key}`) || figure.values.some((value) => allowed.has(`${figure.kind}|${figure.key}|${value}`) || kept(from).has(`${figure.kind}|${figure.key}|${value}`))) && dated(text, from);
+  const fits = (text: string, from: string): boolean => !ended(text, from) && (still.length > 0 && text.trim() === from.trim() || (text.trim() !== "" || over.length > 0) && !offerings.some((change) => namesOld(text, change)) && figuresIn(text, a.language, true).every((figure) => !changed.has(`${figure.kind}|${figure.key}`) || figure.values.some((value) => allowed.has(`${figure.kind}|${figure.key}|${value}`) || kept(from).has(`${figure.kind}|${figure.key}|${value}`))));
   return withCostContext({ scanId: a.scanId, cap: "DRAFT", policyVersion: DRAFT_POLICY_VERSION, rollUp: "none", draftId: a.draftId, priorCents: a.priorCents, holdBackCents: CAPS.DRAFT_C - FACT_CORRECTION_CALL_C }, async (cost) => {
     const { llm } = await import("@/lib/llm");
     const written = await llm(cost, {
       site: "generate.fact_correct",
       tier: "haiku",
-      schema: z.strictObject({ spans: z.array(z.strictObject({ id: z.number().int(), text: z.string() })) }),
+      schema: z.strictObject({ spans: z.array(z.strictObject({ id: z.number().int(), text: z.string(), stays: z.enum(["holders", "other"]).optional() })) }),
       locale: a.locale,
       input: {
         task: "Each span is from a live page of this business and states a figure the business has since changed on its own site. Rewrite each span so it states what `now` says instead: change only the figures and the words that qualify them, keep every other word, the Markdown and the links as they are, and state no figure `now` does not state. Where a span compares with or computes from the figure, state the comparison with the new figure, or state the new figure without the computed words. Return every span by its id." +
           (offerings.length === 0 ? "" : " `dropped` lists what the business no longer offers or says: rewrite a span naming one so it no longer does, with what `now` says in its place or with nothing invented, and return an empty text where nothing true is left to say.") +
-          (ending.length === 0 ? "" : " Each of `ending` is a price a new buyer is offered up to and including `until`, and then the other price of its `now`: rewrite a span so it is true before and after that day, giving the ending price, that day with its month and year, and the price a new buyer pays after it. A span in `titles` gives no price: leave it out and say what the reader gets.") +
-          (still.length === 0 ? "" : " `still` are sentences other pages of the site state today with the old figure: where a span speaks of that other plan, product or tier and not of what `now` speaks of, return it unchanged. `row` is the table row a span stands in, which says what its figure is of."),
-        now: a.changes.filter((change) => change.now !== "").map((change) => ({ sentence: change.now, page: change.url })),
+          (still.length === 0 ? "" : " `still` are sentences other pages of the site state today with the old figure: where a span speaks of that other plan, product or tier and not of what `now` speaks of, return it unchanged. `row` is the table row a span stands in, which says what its figure is of.") +
+          (over.length === 0 ? "" : " Each of `over` is an offer that has ended: its `price` was open to new buyers up to and including `until`, and a new buyer now pays `now`. Rewrite a span so all of it is true after that day: give the new price, and take out whatever belonged to the offer alone, never moving it to the new price: its last day and any call to start by it, a promise to keep, lock or hold its price, what it saved, and any amount worked out from it. Name neither day. Give an empty text where nothing is left to say. Return a span word for word only with `stays`: `holders` where the old price or day is said only of customers who already have that price and the sentence is still true of them, `other` where its day or amount is not this offer's. A span marked `beside` stands next to one that tells of the offer: return it only where it leans on the offer, as in 'that price', and must change; leave it out otherwise. `row` is every table row a span stands in, each under its heading row: leave the span out where no one answer is right in all of them."),
+        now: a.changes.filter((change) => change.now !== "").map((change) => ({ sentence: nowOf(change), page: change.url })),
         ...(offerings.length === 0 ? {} : { dropped: offerings.flatMap((change) => change.old) }),
-        ...(ending.length === 0 ? {} : { ending: ending.map(({ old, unit, until, now }) => ({ price: old.map((value) => `${unit}${value}`), until, now })), titles: a.spans.flatMap((text, id) => (titles.includes(text) ? [id] : [])) }),
         ...(still.length === 0 ? {} : { still }),
-        spans: a.spans.map((text, id) => ({ id, text, ...(still.length > 0 && a.rows?.has(text) ? { row: a.rows.get(text) } : {}) })),
+        ...(over.length === 0 ? {} : { over: [...new Map(over.map((change) => { const offer = { price: change.old.map((value) => `${change.unit}${value}`).join(" / "), until: change.until, now: nowOf(change) }; return [JSON.stringify(offer), offer]; })).values()] }),
+        spans: a.spans.map((text, id) => ({ id, text, ...(still.length + over.length > 0 && a.rows?.has(text) ? { row: a.rows.get(text) } : {}), ...(a.beside?.has(text) ? { beside: true } : {}) })),
       },
     });
     const cents = cost.spentCents() - a.priorCents;
     if (written.kind === "unmeasured") return { texts: new Map(), cents };
     const texts = new Map<string, string>();
-    for (const span of written.value.spans) if (a.spans[span.id] !== undefined && fits(span.text, a.spans[span.id]!)) texts.set(a.spans[span.id]!, span.text.trim());
+    for (const { id, text, stays: why } of written.value.spans) {
+      const from = a.spans[id];
+      if (from !== undefined && stays(text, from, why)) texts.set(from, from);
+      else if (from !== undefined && fits(text, from)) texts.set(from, text.trim());
+    }
+    const answered = new Set(written.value.spans.map((span) => a.spans[span.id]));
+    for (const text of a.beside ?? []) if (!answered.has(text)) texts.set(text, text);
     return { texts, cents };
   });
 }
@@ -180,13 +202,17 @@ export async function correctPage(a: {
   now: Date;
   /** What this page's earlier tries spent, so its calls never pass `FACT_CORRECTION_CALL_C` in all. */
   priorCents: number;
+  whose: Whose;
   /** A false claim goes at the next publish time, not after the customer's window. */
   windowless?: boolean;
 }): Promise<PageOutcome> {
   const store = generateStore();
   const meta = (typeof a.live.draft.meta === "object" && a.live.draft.meta !== null ? a.live.draft.meta : {}) as Record<string, unknown>;
   const first = corrected(a.words, a.mentions, new Map());
-  const marker = { sets: a.changes.map((change) => change.key), at: a.url, from: a.live.draft.id, changes: a.changes.map(({ old, was, now, url, readAt }) => ({ old, was, now, url, readAt })) };
+  // A price's own last day: its correction goes live when that has passed, never before. One already over keeps the customer's window.
+  const ends = a.changes.find((change) => change.until !== undefined && change.offer === undefined)?.until;
+  // An offer's end stands under the offer's own set too, so one stop holds for both.
+  const marker = { sets: [...new Set(a.changes.flatMap((change) => (change.offer === undefined ? [change.key] : [change.key, change.offer])))], at: a.url, from: a.live.draft.id, changes: a.changes.map(({ old, was, now, url, readAt, until, offer }) => ({ old, was, now, url, readAt, ...(until === undefined || offer !== undefined ? {} : { until }) })), ...(ends === undefined ? {} : { until: ends }) };
   const factsUsed = Array.isArray(meta.factsUsed) ? meta.factsUsed.map((fact) => resourced(fact, a.changes, a.language)).filter((fact) => !isOld(fact, a.world.facts, a.language)) : meta.factsUsed;
   // The new sentence joins what the page was written from, so the figure check can trace the price it brings.
   const pack = packToday(meta.pack, a.world, a.language, first.spans), read = a.changes.filter((change) => change.now !== "" && !change.url.startsWith("/")).map(({ now, url, readAt }) => ({ passage: now, url, readAt }));
@@ -204,10 +230,14 @@ export async function correctPage(a: {
   // A version that throws before review is set aside, so it never holds its page as `generating`.
   return corrects().catch((error: unknown) => (entered ? Promise.reject(error) : aside("error")));
   async function corrects(): Promise<PageOutcome> {
-    const call = await rewritten({ scanId: a.scanId, draftId, priorCents: a.priorCents, spans: [...new Set(first.left.map((mention) => mention.text))], rows: new Map(first.left.flatMap((mention) => (mention.row === undefined ? [] : [[mention.text, mention.row]]))), titles: first.left.filter((mention) => mention.place === "title" || mention.place === "heading").map((mention) => mention.text), changes: a.changes, language: a.language, locale: a.locale });
+    const call = await rewritten({ scanId: a.scanId, draftId, priorCents: a.priorCents, spans: [...new Set(first.left.map((mention) => mention.text))], rows: new Map(first.left.flatMap((mention) => (mention.row === undefined ? [] : [[mention.text, mention.row]]))), beside: new Set(first.left.flatMap((mention) => (mention.beside === true ? [mention.text] : []))), worked: new Map(first.left.flatMap((mention) => (mention.worked === undefined ? [] : [[mention.text, mention.worked]]))), changes: a.changes, language: a.language, locale: a.locale });
     cents = call.cents;
     const done = corrected(a.words, a.mentions, call.texts);
     if (done.left.length > 0 || !done.whole) return aside(done.whole ? [...new Set(done.left.map((mention) => mention.place))].join(",") : "spans");
+    // An offer that has ended is told nowhere on the page but where the call said why it stays true.
+    const over = a.changes.filter((change) => change.until !== undefined);
+    if (over.length > 0 && emptied(a.words, done.words)) return aside("emptied");
+    if (over.length > 0 && mentionsOn(done.words, over, a.whose, a.language).some((mention) => mention.beside !== true && call.texts.get(mention.text) !== mention.text)) return aside("offer");
     if (structureOf(done.words, a.windowless !== true) !== structureOf(a.words, a.windowless !== true)) return aside("structure");
     const spans = done.spans.filter((span) => span.from !== span.to);
     // Each place speaks of what the site still states elsewhere: the live page is right as it is.
@@ -222,7 +252,7 @@ export async function correctPage(a: {
     await store.patchDraft(draftId, { body_md: words.body, meta: judgedMeta, claim_check: checked.patch.claim_check, rule_failures: checked.patch.rule_failures, hard_rules_passed: added.length === 0, title: words.title });
     if (added.length > 0) return aside(`rules:${added.join(",")}`);
     const { enterReview, publishDueAt } = await import("@/lib/publish/attempt/window");
-    const entry = await enterReview({ draftId, at: a.now, by: BY, windowless: a.windowless === true });
+    const entry = await enterReview({ draftId, at: a.now, by: BY, windowless: a.windowless === true, ...(ends === undefined ? {} : { until: ends }) });
     if (entry.kind !== "entered") return aside(entry.reason);
     entered = true;
     // The engines' date is the moment the corrected words go out; the planner's stays the live version's.

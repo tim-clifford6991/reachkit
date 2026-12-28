@@ -19,7 +19,7 @@ export interface SetupSubmission {
   label?: string;
 }
 
-export type SetupRefusal = "no_active_access" | "already_complete" | "not_a_domain" | "invalid_domain" | "not_a_place";
+export type SetupRefusal = "no_active_access" | "already_complete" | "not_a_domain" | "invalid_domain" | "website_held" | "not_a_place";
 
 export type SetupResult = { ok: true; siteId: string } | { ok: false; refused: SetupRefusal };
 
@@ -32,6 +32,8 @@ export type SetupProgressState =
 /** The writes and reads completing setup needs, declared where they are used and implemented in `_setup/store.ts`. */
 export interface SetupStore {
   resolvesInDns(host: string): Promise<boolean>;
+  /** Puts the website on the account's site, unless it has a customer: then the site is left as it was, and `false`. */
+  claimWebsite(a: { userId: string; siteId: string; domain: string }): Promise<boolean>;
   /** Whether another site already serves at this host (SPEC §5). */
   hostnameTaken(a: { hostname: string; siteId: string }): Promise<boolean>;
   /** The address the site already holds, from an earlier setup; `null` for none. */
@@ -73,6 +75,7 @@ export async function completeSetup(
   if (!(await store.resolvesInDns(domain))) return { ok: false, refused: "invalid_domain" };
 
   const { siteId } = progress;
+  if (!(await store.claimWebsite({ userId: a.userId, siteId, domain }))) return { ok: false, refused: "website_held" };
   const submission = { ...a.submission, domain };
   const committed = await claimFreeHost({
     domain,

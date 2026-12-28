@@ -29,6 +29,9 @@ export const SETUP_COPY = Object.freeze({
   /** It says the address cannot be reached, names one way to reach a person, and tells the founder
    * they can cancel without finishing setup. */
   "setup.address.refused.unreachable": "We can’t reach that website. Check the spelling, or write to hello@reachkit.app for help.",
+  "setup.address.refused.held": "This website already has a ReachKit account. For another website, change the address above.",
+  "setup.address.refused.held.yours": "If it’s yours, sign in with its email, not the one you just paid with.",
+  "setup.address.refused.held.help": "Paid twice, or can’t get in? Write to hello@reachkit.app and we’ll help.",
   "setup.address.missing": "Enter your website to start.",
 
   // ── Destination ──────────────────────────────────────────
@@ -229,6 +232,6 @@ export const SETUP_COPY = Object.freeze({
   /** The question where nothing is read yet: the first pass reads the home page. */
   "setup.locale.unread": "We’ll read this from your website",
   "setup.place.label": "City or area you serve",
-  "setup.place.note": "Leave it empty if you sell nationwide or online.",
+  "setup.place.note": "One city or area, like Austin, TX. Leave it empty if you sell nationwide or online.",
   "setup.locale.note": "Your pages are written in this language.",
 }) satisfies CopyPartition;

@@ -3,7 +3,7 @@
 // overrides through it.
 import { dbAdmin, type Database, type Json, type TablesUpdate } from "@/lib/db";
 import type { Locale } from "@/lib/locale/locales";
-import { areaOf, placeOf, placeText } from "@/lib/locale/place";
+import { areaOf, placeOf, placeText, samePlace } from "@/lib/locale/place";
 import { isBusinessKind } from "@/lib/market/kinds";
 import { mayMoveTo } from "@/lib/test-customer/mark";
 import { registrableDomain } from "../rivals/domains";
@@ -308,7 +308,6 @@ export async function writePlace(siteId: string, answer: string | undefined): Pr
   const place = placeOf(answer);
   const held = site.stored.area;
   // The same place keeps the search vendor's name for it.
-  const same = place !== null && held?.place !== null && held?.place !== undefined && held.place.name.toLowerCase() === place.name.toLowerCase();
-  const area = same ? { ...held!, by: "founder" as const } : { place, by: "founder" as const };
+  const area = { ...(held !== undefined && samePlace(held.place, place) ? held : { place }), by: "founder" as const };
   await writeSiteMarket(siteId, { stored: { ...site.stored, area } });
 }
