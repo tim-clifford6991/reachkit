@@ -5,6 +5,7 @@ import type { CopyPartition } from "../registry.ts";
 export const MAIL_STATUS_COPY = Object.freeze({
   "mail.paid.fact.price": "Price",
   "mail.magicLink.paid.received": "We received your payment and opened your account.",
+  "mail.magicLink.paid.preheader": "One quick check and one line to paste.",
   "mail.reason.paid": "Sent once, because this address was used to pay for ReachKit.",
   "mail.setupReminder.step": "Step {step} of {steps}",
   "mail.setupReminder.row.pay": "Payment",
@@ -28,6 +29,9 @@ export const MAIL_STATUS_COPY = Object.freeze({
   "mail.draftReady.waiting.heading": "Your Page Waits for Your Website",
   "mail.draftReady.first.waiting.subject": "Written: your first page",
   "mail.draftReady.first.waiting.heading": "Your First Page Is Written",
+  "mail.draftReady.read.subject": "Your page has a go-live time",
+  "mail.draftReady.read.heading": "Your Page Has a Go-Live Time",
+  "mail.draftReady.read.when": "The page you read before you started goes live {publishesAt}. Until then, you can edit or stop it.",
   "mail.draftReady.first.found": "We checked {domain} and found {n} searches we can write for.",
   "mail.draftReady.first.found.one": "We checked {domain} and found one search we can write for.",
   "mail.draftReady.preheader.when": "It goes live {publishesAt}. You can edit or stop it.",
