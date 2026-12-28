@@ -37,7 +37,7 @@ export async function enterWebsite(a: { typed: string; network: NetworkKey; ref:
   if (!found) return { kind: "refused", because: "not_found" };
   const visitId = await insertVisit({ domain, network: a.network, ref: a.ref, cameFrom: a.cameFrom });
   if (await hasNone(domain)) return { kind: "refused", because: "none" };
-  await holdPage(visitId);
+  await holdPage({ id: visitId, domain });
   return { kind: "visit", visitId, domain };
 }
 
@@ -91,7 +91,7 @@ const isReopened = (row: PageRow): boolean => {
 
 /** Counts a new page against the network before anything is paid for; one over the day's number is kept for the next day. `null` counts against none. */
 async function want(visitId: string, domain: string, network: NetworkKey | null): Promise<void> {
-  await holdPage(visitId);
+  await holdPage({ id: visitId, domain });
   const owed = async () => {
     const row = await pageRowFor({ id: visitId, domain });
     return row !== null && row.claimedAt === null && (row.state === "writing" ? row.record.wanted !== true : isReopened(row)) ? row : null;
@@ -112,8 +112,7 @@ export async function tellBusiness(lead: LeadRow, words: string, a: { chars: num
   const row = await pageRowFor({ id: lead.scan_id, domain: lead.domain });
   if (row === null || standingOf(row).kind !== "ask") return false;
   const today = await takeLimits("first_page", { network: a.network }, false);
-  const { saved } = row.record;
-  return holdWithWords(lead.scan_id, { ...(saved === undefined ? {} : { saved }), sentence: words.replace(/\s+/g, " ").trim().slice(0, a.chars), ...(today ? {} : { notBefore: nextDay(new Date()) }) });
+  return holdWithWords(lead.scan_id, row, { sentence: words.replace(/\s+/g, " ").trim().slice(0, a.chars), ...(today ? {} : { notBefore: nextDay(new Date()) }) });
 }
 
 /** Signs the link of the person who gave the address: the first screen after the form, and the mail. Without it no screen or checkout shows the address. */

@@ -28,13 +28,13 @@ export async function readAhead(visit: { id: string; domain: string }): Promise<
     for (let row = await idle(); row !== null; row = await idle()) if (await changeIdle(row, { ...row.record, ...part })) return;
     throw new Error("free-page.readAhead: a run took over");
   };
-  if (again) await keep({ failure: undefined, stages });
   const read = await firstPage({
     scanId: first.scanId,
     website: visit.domain,
     upTo: "read",
     saved: null,
-    save: (saved) => keep({ saved }),
+    // Whoever was asked what they sell stays asked until the website was read.
+    save: (saved) => keep({ saved, failure: undefined }),
     onStage: async (stage) => keep({ stages: (stages = withStage(stages, stage)) }),
   });
   if (read.kind === "failed" && read.reason === "site_unreadable") await keep({ failure: read });
@@ -57,7 +57,7 @@ export async function writePage(visit: { id: string; domain: string }, now: Date
   for (let read = 0; read < CLAIM_READS; read++) {
     const row = await pageRowFor(visit);
     if (row === null) {
-      await holdPage(visit.id);
+      await holdPage(visit);
       continue;
     }
     const standing = standingOf(row), kept = standing.kind === "kept";
