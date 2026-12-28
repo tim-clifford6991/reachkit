@@ -4,7 +4,7 @@
 "use client";
 
 import type React from "react";
-import { useEffect, useState, useTransition } from "react";
+import { useState, useTransition } from "react";
 import { RefreshCw } from "lucide-react";
 import { say } from "@/app/_toast/say";
 import { AlsoServesNote } from "@/app/_business/WhatWeRead";
@@ -14,6 +14,7 @@ import type { BusinessScreen, Line } from "../business-screen";
 import { remeasureNowAction, saveDomainAction, saveMarketAction } from "../change-actions";
 import { EditDialog, TextField, type DialogAnswer } from "../EditDialog";
 import { CARD, CARD_BODY, CARD_FOOT, CARD_LEAD, CARD_TITLE, SOFT } from "../frame";
+import { useLanding } from "../landing";
 import {
   MARKET_CATEGORY_FIELD,
   MARKET_DOMAIN_FIELD,
@@ -23,7 +24,6 @@ import {
   type MarketRemeasureState,
 } from "../market-state";
 import type { SettingsModel } from "../model";
-import { SETTINGS_ANCHOR } from "../tabs";
 import { SettingLine } from "./SettingRow";
 import { useWritable } from "../../_shell/writable";
 import type { MarketWords } from "../words";
@@ -83,10 +83,7 @@ export function MarketPanel(p: {
   words: MarketWords;
 }): React.JSX.Element {
   const w = p.words;
-  // A link to this card is followed while the tab still shows its skeleton, where the router finds no anchor and stays at the top.
-  useEffect(() => {
-    if (window.location.hash === `#${SETTINGS_ANCHOR.market}`) document.getElementById(SETTINGS_ANCHOR.market)?.scrollIntoView();
-  }, []);
+  useLanding();
   function action(line: Line): React.ReactNode {
     switch (line.id) {
       case "domain":
