@@ -48,6 +48,7 @@ export const PRIVACY: LegalDocument = Object.freeze({
     email: turned("legal.privacy.email.body"),
     marketing: turned("legal.privacy.marketing.body"),
     kept: turned("legal.privacy.kept.body"),
+    browser: flowOpen() ? ` ${copy("legal.privacy.browser.body")}` : "",
   }),
   summary: "legal.privacy.summary",
   summaryIcons: Object.freeze([Database, Ban, Cookie, Download]),
