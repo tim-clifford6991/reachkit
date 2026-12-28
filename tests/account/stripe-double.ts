@@ -44,7 +44,10 @@ export interface StripeDoubleState {
   refundsCreated: { params: Record<string, unknown>; idempotencyKey: string | undefined }[];
   /** The subscription each payment intent's invoice paid for, as `invoicePayments.list` reads it. */
   paidFor: Map<string, string>;
+  /** The end of the period that intent's invoice bought; now where a case names none. */
+  paidTo: Map<string, Date>;
   invoicePaymentsError: Error | null;
+  invoiceListError: Error | null;
   /** Each subscription's paid invoices, newest first, as `invoices.list` reads them. */
   paidInvoices: Map<string, Record<string, unknown>[]>;
   /** Each subscription's open invoice ids; voiding one takes it out. */
@@ -83,7 +86,9 @@ export function newStripeDouble(): StripeDoubleState {
     portalError: null,
     refundsCreated: [],
     paidFor: new Map([["pi_ch_1", "sub_1"]]),
+    paidTo: new Map(),
     invoicePaymentsError: null,
+    invoiceListError: null,
     paidInvoices: new Map(),
     openInvoices: new Map(),
   };
@@ -117,6 +122,9 @@ export function paidInvoiceDouble(a: {
     },
   };
 }
+
+/** An invoice's lines, whose period says what month it bought. */
+export const invoiceLines = (paidTo: Date) => ({ data: [{ period: { end: paidTo.getTime() / 1000 } }] });
 
 /** One subscription, in the shape the SDK returns it — `current_period_end`
  *  on the **items**, which is where it lives in this API version and the
@@ -261,14 +269,14 @@ export function stripeDouble(state: StripeDoubleState): Stripe {
       },
     },
     invoices: {
-      list: async (params: { subscription: string; status?: string; limit: number }) => ({ data: (params.status === "open" ? (state.openInvoices.get(params.subscription) ?? []).map((id) => ({ id })) : (state.paidInvoices.get(params.subscription) ?? [])).slice(0, params.limit) }),
+      list: async (params: { subscription: string; status?: string; limit: number }) => (raise(state.invoiceListError), { data: (params.status === "open" ? (state.openInvoices.get(params.subscription) ?? []).map((id) => ({ id })) : (state.paidInvoices.get(params.subscription) ?? [])).slice(0, params.limit) }),
       voidInvoice: async (id: string) => state.openInvoices.forEach((ids, subscription) => state.openInvoices.set(subscription, ids.filter((each) => each !== id))),
     },
     invoicePayments: {
       list: async (params: { payment: { payment_intent: string } }) => {
         raise(state.invoicePaymentsError);
         const subscription = state.paidFor.get(params.payment.payment_intent);
-        return { data: subscription === undefined ? [] : [{ invoice: { parent: { type: "subscription_details", subscription_details: { subscription } } } }] };
+        return { data: subscription === undefined ? [] : [{ invoice: { parent: { type: "subscription_details", subscription_details: { subscription } }, lines: invoiceLines(state.paidTo.get(params.payment.payment_intent) ?? new Date()) } }] };
       },
     },
     refunds: {

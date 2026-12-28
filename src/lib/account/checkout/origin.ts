@@ -44,7 +44,7 @@ const HAS_REPORT: Readonly<Record<ScanStatus, boolean>> = Object.freeze({
 /** A website is sold once: its customer signs in, whatever page of ours is still open. `null` while it is for sale; unread, a later press may find it so. */
 async function soldOr(domain: string): Promise<Extract<ResolvedOrigin, { ok: false }> | null> {
   const read = await accountStore().domainHeld(domain);
-  return !read.ok ? { ok: false, reason: "origin_scan_incomplete" } : read.held ? { ok: false, reason: "sold" } : null;
+  return !read.ok ? { ok: false, reason: "origin_scan_incomplete" } : read.by.length > 0 ? { ok: false, reason: "sold" } : null;
 }
 
 export async function resolveOrigin(origin: CheckoutOrigin): Promise<ResolvedOrigin> {

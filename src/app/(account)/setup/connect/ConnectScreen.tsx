@@ -28,7 +28,7 @@ import type { ConnectWords } from "../words";
 const STEP = "publishing" as const;
 
 /** Setup's second step, and where a founder comes back to from Overview or Settings until the address is live. */
-export function ConnectScreen(p: { hostname: string; record: DnsRecord; added: boolean; publishTime: string | null; pass: ConnectModel["pass"]; freePage: string | null; words: ConnectWords }): React.JSX.Element {
+export function ConnectScreen(p: { hostname: string; record: DnsRecord; added: boolean; publishTime: string | null; pass: ConnectModel["pass"]; freePage: ConnectModel["freePage"]; words: ConnectWords }): React.JSX.Element {
   const w = p.words;
   // What the founder's own press last said; `undefined` is "not asked".
   const [state, setState] = useState<HostnameState | undefined>(undefined);
@@ -45,7 +45,7 @@ export function ConnectScreen(p: { hostname: string; record: DnsRecord; added: b
           <div className="grid min-w-0 gap-6">
             <div className={QUESTION_HEAD}>
               <h1 className="text-(length:--h1) leading-tight tracking-[-0.03em]">{w["setup.connect.title"]}</h1>
-              <p className="text-base-content/80 wrap-anywhere">{p.freePage === null ? w["setup.step.publishing.line"] : fill(w["flow.setup.connect"], { title: p.freePage })}</p>
+              <p className="text-base-content/80 wrap-anywhere">{p.freePage === null ? w["setup.step.publishing.line"] : fill(w[p.freePage.first ? "flow.setup.connect" : "flow.setup.connect.unsettled"], { title: p.freePage.title })}</p>
             </div>
             <DnsCard record={p.record} added={added} {...(state === undefined ? {} : { state })} words={w} />
           </div>

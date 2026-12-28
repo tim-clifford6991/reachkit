@@ -4,6 +4,7 @@
 // every number on screen carries the date it was measured.
 //
 // Pure over its arguments: no clock is read here and no row.
+import { placeText, samePlace } from "@/lib/locale/place";
 import type { ChangeKind, DeclaredAnswers, MeasuredAnswers } from "./declared";
 
 /** One answer that differs, with the two values written out, so a surface
@@ -54,6 +55,12 @@ export function pendingChanges(a: {
       declared: a.declared.category,
       measured: a.measured.category,
     });
+  }
+
+  // Only the customer's own answer is a change; a place a pass read is that pass's.
+  const { area } = a.declared;
+  if (area?.by === "founder" && !samePlace(area.place, a.measured.place ?? null)) {
+    changes.push({ kind: "place", declared: placeText(area.place), measured: placeText(a.measured.place) });
   }
 
   // Order is the customer's own and a reordering is not a change: what is
