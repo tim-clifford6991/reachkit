@@ -94,7 +94,7 @@ const DB = [
   /^src\/lib\/scan\/weekly\/(index|access|store|market-changes)\.ts$/,
   /^src\/lib\/generate\/test-draft\.ts$/,
   /^src\/lib\/account\/billing\/(index|gate|store)\.ts$/,
-  /^src\/app\/\(account\)\/app\/(_session\/account|settings\/(provider|store|model))\.ts$/,
+  /^src\/app\/\(account\)\/app\/(_session\/account|_overview\/business-(actions|check)|settings\/(provider|store|model))\.ts$/,
   /^src\/lib\/account\/lifecycle\/purge\.ts$/,
   /^src\/lib\/account\/identity\/auth\.ts$/,
   /^scripts\/daily-check\/(settings-reads|runway)\.mjs$/,
