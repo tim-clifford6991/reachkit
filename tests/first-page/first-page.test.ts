@@ -399,6 +399,8 @@ describe("the free first page", () => {
       judge.proof = { passage_1: "other", passage_2: "business" };
       expect(await chooseQuestion(c, site)).toMatchObject({ value: { chosen: { proof: [{ url: HOME, words: CHECKED }] } } });
       expect(world.prompts["first-page_judge"]!.user).toContain(rating);
+      // What the business sells tells a job done once from one it offers.
+      expect(world.prompts["first-page_judge"]!.user).toContain(`"sells":[`);
     } finally {
       [read.proof, judge.proof] = before;
     }
@@ -407,12 +409,12 @@ describe("the free first page", () => {
   it("hands the writer the site's proof, and links no page with next to nothing on it", async () => {
     const { briefOf } = await import("@/lib/first-page/page"), { templateOf } = await import("@/lib/generate/templates");
     const page = (path: string, text: string) => ({ url: `${HOME}${path}`, title: path || "Mühlenbrot", h1: "", text, readAt: "2026-12-28T00:00:00Z" });
-    const site = { domain: "muehlenbrot-beispiel.de", name: "Mühlenbrot", locale: { country: "DE", language: "de" }, countryRead: true, examples: [], pages: [page("", `${LAST} Auch: Reparatur.`), page("products", "Produkte\nSuche"), page("services", LAST.repeat(4)), page("kontakt", "Rufen Sie an."), page("preise", "Torte 180 Euro"), page("reparatur", LAST.repeat(4)), page("aktuelles", LAST.repeat(4)), page("booking", "Buchen"), page("pruefung", CHECKED)] } as unknown as Parameters<typeof briefOf>[0];
+    const site = { domain: "muehlenbrot-beispiel.de", name: "Mühlenbrot", locale: { country: "DE", language: "de" }, countryRead: true, examples: [], pages: [page("", `${LAST} Auch: Reparatur. Register: Handwerk.`), page("products", "Produkte\nSuche"), page("services", LAST.repeat(4)), page("kontakt", "Rufen Sie an."), page("preise", "Torte 180 Euro"), page("reparatur", LAST.repeat(4)), page("aktuelles", LAST.repeat(4)), page("register", LAST.repeat(4)), page("booking", "Buchen"), page("pruefung", CHECKED)] } as unknown as Parameters<typeof briefOf>[0];
     const chosen = { question: QUESTION, title: TITLE, passages: [{ url: HOME, words: LAST }], nextQuestions: [], laterQuestions: [], business: { name: "Mühlenbrot", domain: site.domain, country: "DE", language: "de", town: null, category: "Bäckerei", sells: ["Torten"], competitors: [], tone: null } } as unknown as Parameters<typeof briefOf>[1];
     const made = (proof?: { url: string; words: string }[]) => briefOf(site, { ...chosen, ...(proof === undefined ? {} : { proof }) }, new Date()).pack;
     const none = made(), some = made([{ url: `${HOME}pruefung`, words: CHECKED }]);
     expect(none.links.map((link) => link.url.slice(HOME.length)).sort()).toEqual(["", "booking", "kontakt", "preise", "reparatur", "services"]);
-    // A page those the writer reads name is linked for itself; one nobody names is not.
+    // A page those the writer reads name is linked for itself; one nobody names is not, nor a sign-up page.
     // With no proof the page has no place for any; with some, the offering page's own section.
     expect(none.profile!.knowledge).toBeUndefined();
     expect(some.profile!.knowledge!.proof).toEqual([{ text: CHECKED, from: `${HOME}pruefung` }]);
