@@ -3,12 +3,15 @@
 // the four blocks beside each other on a tablet and a desktop. A report that measured nothing draws its score, the offered button or the
 // date a scan opens, and no price.
 import type React from "react";
+import { flowOpen } from "@/lib/free-page/turn";
 import { copy } from "@/lib/presentation/copy";
 import { shownReading } from "@/lib/scan/shown-score";
 import type { CanonicalDomain } from "@/lib/scan/domain";
 import type { FreePageSection, StoredReport } from "@/lib/scan/report";
 import { BAND_TONE } from "@/ui/bands";
+import { isTestCustomer } from "@/lib/test-customer/mark";
 import { SiteMark } from "@/ui/SiteMark";
+import { Ask } from "../../../_offer/asks";
 import { CategoryCorrection } from "../_address/correction";
 import { dash, Num } from "../_address/measured";
 import { RescanControl } from "../_address/rescan";
@@ -17,7 +20,7 @@ import { correctionWords, rescanWords } from "../_address/words";
 import { BADGE_TONE, ScoreStrip } from "../_address/verdict";
 import type { MissingPage } from "../_problems/model";
 import { BuyerCounts } from "./buyers";
-import { FreePageAbsent, FreePageCard, FreePageJump } from "./free-page";
+import { FreePageAbsent, FreePageAsk, FreePageCard, FreePageJump } from "./free-page";
 import { MissingPagesList } from "./missing-pages";
 import { PriceCard, Work } from "./pricing";
 
@@ -62,7 +65,7 @@ function Title(p: { report: StoredReport; shown: Pick<StoredReport, "aiAnswers" 
 }
 
 /** Nothing about the market was read: three dashes that say so, then the button where a scan is offered, else the date one opens. */
-function NothingMeasured(p: { domain: CanonicalDomain; control: AddressControl; opensOn: string | null }): React.JSX.Element {
+function NothingMeasured(p: { domain: CanonicalDomain; control: AddressControl; opensOn: string | null; ask: React.ReactNode }): React.JSX.Element {
   const labels = [copy("report.unread.ai"), copy("report.unread.google"), copy("report.unread.rivals")];
   return (
     <section aria-labelledby="unread-h" className="col-span-full flex max-w-xl flex-col gap-4" data-testid="report-unread">
@@ -89,7 +92,9 @@ function NothingMeasured(p: { domain: CanonicalDomain; control: AddressControl; 
           <RescanControl domain={p.domain} label={copy("report.unread.scan")} incomplete={p.control.because === "incomplete"} variant="solid" testId="report-unread-scan" words={rescanWords()} />
           <p className="text-base-content/70 text-sm">{copy("report.unread.after")}</p>
         </>
-      ) : p.opensOn === null ? null : (
+      ) : p.opensOn === null ? (
+        p.ask
+      ) : (
         <p className="text-base-content/70 text-sm">{copy("report.unread.after.closed", { date: p.opensOn })}</p>
       )}
     </section>
@@ -120,6 +125,8 @@ export function FirstScreen(p: {
   control: AddressControl;
   /** The date this report's next free scan opens, drawn where none is offered; `null` where none ever opens. */
   opensOn: string | null;
+  /** A customer's site holds the domain, so no free page is written for it. */
+  site: boolean;
   startAction: () => Promise<void>;
   offer?: Offer;
   /** An old report's quiet Scan Again, drawn in the header row. */
@@ -129,12 +136,17 @@ export function FirstScreen(p: {
 }): React.JSX.Element {
   const { report } = p;
   const unread = nothingMeasured(p.shown, p.missing);
+  // Once the free page is open a report asks for that one, not its own; a page already written stays, and the owner's walk keeps its report's.
+  const open = flowOpen() && !isTestCustomer(report.domain);
+  const asks = open && p.written === undefined;
+  const domain = p.site ? undefined : report.domain;
+  const own = asks ? null : p.freePage;
   return (
     <>
       <HeaderRow report={report} measurement={p.measurement} correction={p.correction} correctionSaid={p.correctionSaid} hasLogo={p.hasLogo} rescan={p.rescan} unread={unread} />
       {unread ? (
         <>
-          <NothingMeasured domain={report.domain} control={p.control} opensOn={p.opensOn} />
+          <NothingMeasured domain={report.domain} control={p.control} opensOn={p.opensOn} ask={open ? <Ask domain={domain} /> : null} />
           {p.underTitle}
         </>
       ) : (
@@ -142,22 +154,24 @@ export function FirstScreen(p: {
           <Title report={report} shown={p.shown} date={p.date} />
           {p.underTitle}
           {/* On a phone the free page's ask comes before the strip, so it is on the first screen under the banner and the navbar. */}
-          {p.freePage === null ? null : (
+          {own === null && !asks ? null : (
             <div className="col-span-full md:hidden">
-              <FreePageJump search={p.freePage.target.keyword} />
+              <FreePageJump search={own?.target.keyword} open={open} />
             </div>
           )}
           <ScoreStrip verdict={report.verdict} {...(p.rescored === undefined ? {} : { rescored: p.rescored })} counts={<BuyerCounts ai={p.shown.aiAnswers} presence={p.shown.presence} />} />
           <div className="col-span-full grid min-w-0 gap-5 md:grid-cols-2 md:[grid-template-areas:'page_price'_'list_list'_'tiles_tiles'] xl:grid-cols-[minmax(0,1fr)_minmax(0,1.35fr)_minmax(0,23rem)] xl:[grid-template-areas:'page_list_price'_'tiles_tiles_price']">
             <div className="min-w-0 md:[grid-area:page]">
-              {p.freePage === null ? (
+              {asks ? (
+                <FreePageAsk domain={domain} />
+              ) : own === null ? (
                 <FreePageAbsent retry={p.retryFreePage} />
               ) : (
-                <FreePageCard section={p.freePage} scanId={report.scanId} domain={report.domain} written={p.written} />
+                <FreePageCard section={own} ask={!open} scanId={report.scanId} domain={report.domain} written={p.written} />
               )}
             </div>
             <div className="min-w-0 md:[grid-area:list]">
-              <MissingPagesList pages={p.missing ?? []} freeSearch={p.freePage?.target.keyword ?? null} />
+              <MissingPagesList pages={p.missing ?? []} freeSearch={own?.target.keyword ?? null} />
             </div>
             <div className="min-w-0 md:[grid-area:tiles]">
               <Work className="xl:grid-cols-4" />

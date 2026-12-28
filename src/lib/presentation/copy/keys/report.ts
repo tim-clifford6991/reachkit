@@ -332,7 +332,6 @@ export const REPORT_COPY = Object.freeze({
   // ── The landing, composed ─────────────────────────────
   // `landing.headline` above is the tagline (BUILD §3, DESIGN *The hero*).
   "landing.subline": "We write your pages and put them live. Every week.",
-  "landing.start.cta": "Scan My Site",
 
 
   /** Short enough to show whole in a phone's field. */

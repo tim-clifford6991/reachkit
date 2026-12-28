@@ -11,10 +11,12 @@
 // five more: same union, same wording obligation, one home per claim.
 import type React from "react";
 import Link from "next/link";
-import { Clock } from "lucide-react";
+import { Clock, FileText } from "lucide-react";
+import { flowOpen } from "@/lib/free-page/turn";
 import { copy } from "@/lib/presentation/copy";
 import { QuietPage } from "@/app/_quiet/QuietCard";
 import LandingPage from "@/app/(public)/page";
+import { Ask } from "../../../_offer/asks";
 import { ReportView } from "./report-view";
 import { RemovedView } from "./removal";
 import { ScanningView } from "./scanning";
@@ -82,6 +84,25 @@ export function AddressView(p: {
     // rendered bare, for the same reason the `removed` and `malformed`
     // arms are: two `Surface`s on one document is one too many.
     case "starting":
+      // Once the free page is open no address starts a scan; it offers that page instead.
+      if (flowOpen())
+        return (
+          <QuietPage
+            icon={FileText}
+            testId="report-none"
+            eyebrow={<Num>{state.domain}</Num>}
+            heading={copy("turn.report.none")}
+            lines={[copy("flow.site.lead")]}
+            actions={
+              <div className="flex w-full flex-col items-start gap-3">
+                <Ask domain={state.domain} />
+                <Link href={REAL_REPORTS} className="btn btn-ghost btn-sm">
+                  {copy("control.real-reports")}
+                </Link>
+              </div>
+            }
+          />
+        );
       return <ScanningView domain={state.domain} teaser={<PriceTeaser />} words={scanningWords()} />;
     case "scanning":
       return <ScanningView domain={state.domain} scanId={state.scanId} teaser={<PriceTeaser />} words={scanningWords()} />;

@@ -7,11 +7,12 @@
 // A plain document, like the removed report's (`removedDocument`): only a
 // route can set the status, and a route cannot render a component. It says
 // what happened and gives one way on.
+import { turned } from "@/lib/free-page/turn";
 import { copy } from "@/lib/presentation/copy";
 import { plainDocument } from "@/lib/publish/render/plain-document";
 
 function goneDocument(): string {
-  return plainDocument({ head: copy("gone.head"), line: copy("gone.line"), onward: copy("landing.start.cta") });
+  return plainDocument({ head: copy("gone.head"), line: turned("gone.line"), onward: turned("landing.submit.label") });
 }
 
 export function GET(): Response {

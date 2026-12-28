@@ -7,6 +7,7 @@ import { memoryStore, newMemoryState, type MemoryState } from "./memory-store";
 import { setLeadStore } from "../../stores";
 
 applyEnvFixture();
+vi.mock("@/lib/free-page/turn", async (original) => ({ ...(await original<object>()), flowOpen: () => false })); // The free page is closed.
 // Outside a request `after` has no scope; the queued send is the job's, not this suite's.
 vi.mock("next/server", () => ({ after: () => {} }));
 

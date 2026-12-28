@@ -10,6 +10,7 @@ import type { Metadata } from "next";
 import { Sparkles } from "lucide-react";
 import { Surface } from "@/ui/layout";
 import { CARD_LIFT } from "@/ui/lift";
+import { turned } from "@/lib/free-page/turn";
 import { copy, type CopyKey } from "@/lib/presentation/copy";
 import { measuredCountryLists } from "@/lib/locale/locales";
 import { PUBLIC_ROUTE_SEO } from "../_seo/routes";
@@ -65,7 +66,7 @@ function Section(p: {
   );
 }
 
-const ScanCta = (): React.JSX.Element => <FieldCta section={START_ID} label={copy("landing.submit.label")} className={`${SCAN_LOOK} btn-lg`} />;
+const ScanCta = (): React.JSX.Element => <FieldCta section={START_ID} label={turned("landing.submit.label")} className={`${SCAN_LOOK} btn-lg`} />;
 
 /** The four steps, each card a link to its first job. */
 const Steps = (): React.JSX.Element => (
@@ -97,7 +98,7 @@ function Top(): React.JSX.Element {
                 <Start offer={OFFER} />
                 <ScanCta />
               </div>
-              <p className={`${BODY} font-mono text-xs`}>{copy("landing.hero.assurance")}</p>
+              <p className={`${BODY} font-mono text-xs`}>{turned("landing.hero.assurance")}</p>
             </>
           }
           aside={<Steps />}

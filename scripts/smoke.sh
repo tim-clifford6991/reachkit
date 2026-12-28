@@ -235,9 +235,11 @@ body="$WORK/landing.html"
 code=$(curl -sS -o "$body" -w '%{http_code}' --max-time 30 "$BASE_URL/" 2>"$WORK/landing.err") \
   || fail "$step" "GET / did not answer ($(tr -d '\n' < "$WORK/landing.err"))"
 [ "$code" = 200 ] || fail "$step" "GET / answered $code"
-grep -q 'action="/api/scan"' "$body" || fail "$step" "GET / carries no form posting to /api/scan"
-fields=$(grep -o 'name="value"' "$body" | wc -l)
-[ "$fields" -ge 1 ] || fail "$step" "GET / carries no domain field (name=\"value\")"
+# The free page's field, or until its switch is on the free scan's.
+if ! grep -q 'name="website"' "$body"; then
+  grep -q 'action="/api/scan"' "$body" || fail "$step" "GET / carries no form posting to /api/scan"
+  grep -q 'name="value"' "$body" || fail "$step" "GET / carries no domain field (name=\"value\")"
+fi
 grep -q 'type="submit"' "$body" || fail "$step" "GET / carries no submit control"
 ok "$step" "200 · the one field and its CTA"
 
@@ -349,6 +351,13 @@ code=$(curl -sS -o "$start" -w '%{http_code}' --max-time 30 \
   "$BASE_URL/api/scan" 2>"$WORK/start.err") \
   || fail "$step" "POST /api/scan did not answer ($(tr -d '\n' < "$WORK/start.err"))"
 [ "$code" = 200 ] || fail "$step" "POST /api/scan answered $code: $(head -c 200 "$start")"
+# Once the free page's switch is on the press leads to that page's first step and claims nothing: there is no report to walk to.
+if grep -qF "\"location\":\"/first-page?website=$DOMAIN\"" "$start"; then
+  ok "$step" "no scan started, /first-page asks for the page"
+  [ -z "$missed" ] || { echo "smoke: RED at $missed · $BASE_URL walked landing → free page for $DOMAIN"; exit 1; }
+  echo "smoke: PASS · $BASE_URL walked landing → free page for $DOMAIN"
+  exit 0
+fi
 SCAN_ID=$(sed -n 's/.*"scanId":"\([^"]*\)".*/\1/p' "$start")
 [ -n "$SCAN_ID" ] || fail "$step" "POST /api/scan claimed no scan: refused, or $DOMAIN has a report under ${RESCAN_WINDOW_D} days old, so give a domain not scanned in the last ${RESCAN_WINDOW_D} days: $(head -c 200 "$start")"
 ok "$step" "scanId $SCAN_ID"
