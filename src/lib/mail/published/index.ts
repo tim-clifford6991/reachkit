@@ -10,7 +10,7 @@ import { countedBy } from "@/lib/measure/published";
 import { pageTitle } from "@/lib/presentation/page-title";
 import { tellingFor } from "@/lib/publish/verify";
 import { siteZone } from "@/lib/scan/weekly/week";
-import { firstLines } from "../draft-ready";
+import { firstLinesText } from "../templates/first-page";
 import { tellOwner } from "../ops/incident";
 import { sendEmail } from "../send";
 import { buildPublished, type PublishedPage } from "../templates/published";
@@ -96,7 +96,7 @@ async function pageOf(publicationId: string): Promise<PublishedPage | null> {
     .limit(1);
   const row = read.data?.[0];
   if (row?.title === undefined || row.title === null || row.title === "") return null;
-  return { title: pageTitle(row.title, row.sites?.language), markdown: firstLines(row.body_md ?? "") };
+  return { title: pageTitle(row.title, row.sites?.language), markdown: firstLinesText(row.body_md ?? "") };
 }
 
 /** Visits are counted only on a connected address, never while it waits; unread, no line. */
