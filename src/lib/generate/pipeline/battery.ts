@@ -180,7 +180,7 @@ export function batteryInputs(b: BatteryBasis, page: CheckedPage, markdown: stri
     pageType: b.pageType,
     // SPEC §0 *Stop: unsupported*: the one model judgement, on a list page and the free first page.
     ...(b.ownWords !== true && (pack.first !== undefined || (pack.type === "listicle" && pack.profile?.knowledge !== undefined)) && pack.profile !== null
-      ? { knowledge: pack.profile, market: pack.business.market, ...(pack.first === undefined ? {} : { question: pack.target.question, ...(b.narrowing === undefined ? {} : { narrowing: b.narrowing }) }) }
+      ? { knowledge: pack.profile, market: pack.business.market, ...(pack.first === undefined ? {} : { question: pack.target.question, ...(b.narrowing === undefined || page.asked !== undefined ? {} : { narrowing: b.narrowing }) }) }
       : {}),
     site,
     grounded: b.grounding?.fact ?? null,
@@ -214,7 +214,7 @@ export function batteryInputs(b: BatteryBasis, page: CheckedPage, markdown: stri
  * could not run fails every business sentence, which its drop then removes. Each rule the first
  * check failed is added to `broken`. `mayRewrite`: the free first page has its fix call left, so a claim that goes too far is put
  * right there. Its short answer is never mended here, whichever check refused a sentence of it: that is the fix call's, and after it the page stops. After it, what still goes too far is left out, and a description that does is the short answer or none. What is
- * left is judged once more, for words read otherwise where others are gone, and stands only if nothing in it is refused. Where only its question goes further than its sentences, it goes on under the one they answer. A stored page has no parts: it is read as it stands, and a
+ * left is judged once more, for words read otherwise where others are gone, and stands only if nothing in it is refused. Where only its question goes further than its sentences, it goes on under the one they answer, where another look lets that stand. A stored page has no parts: it is read as it stands, and a
  * repair lays its sources list again. */
 export async function checkPage(
   c: CostContext,
@@ -231,8 +231,8 @@ export async function checkPage(
     if (asked === undefined || asked.question === page.asked?.question) return found;
     const title = titleOf(askedOf(b.pack, asked));
     page = { ...page, asked, title, heading: title };
-    // The verdict is in hand, so only code's own rules read the page again, under its new title.
-    return runHardRules(c, batteryInputs(b, page, text, settled, found.fit, laid));
+    // Nobody has judged the new wording: a page that is to stand is looked at under it. One with a sentence still refused is, once that is mended.
+    return runHardRules(c, batteryInputs(b, page, text, settled, found.fit.state === "passed" ? undefined : found.fit, laid));
   };
   let writer = written;
   let markdown = at.lay?.(written) ?? written;

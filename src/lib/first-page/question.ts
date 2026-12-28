@@ -6,8 +6,7 @@ import { FIRST_PAGE } from "@/lib/config/constants";
 import type { CostContext } from "@/lib/costs";
 import { NEAREST_PAGE, REACHES_NO_FURTHER, type Asked, type Fits } from "@/lib/generate/claims/fit";
 import { llm } from "@/lib/llm";
-import { languagePack } from "@/lib/locale/language";
-import { isCountry, resolveLocale, type Language, type Locale } from "@/lib/locale/locales";
+import { isCountry, resolveLocale, type Locale } from "@/lib/locale/locales";
 import { measured, type Measured } from "@/lib/measure/measured";
 import { fitted, ownPages, type ReadPage, type SiteRead } from "./read";
 import type { FirstPage, FirstPageBusiness } from "./types";
@@ -136,48 +135,12 @@ function worded<Q extends Asked>(q: Q, verdict: Pick<Judgement, "ask" | "title" 
 /** Only a page there for the very need is repeated by another: one that names it beside other things leaves it open. */
 const repeatsPage = (verdict: Pick<Judgement, "page" | "is">): boolean => verdict.page !== null && verdict.is === "this_need";
 
-/** Words that ask for a business and promise nothing of it. Those of amount and time ("any", "every", "within", "now") are not among them. */
-const ASKING = new Set("who which where what how there has have will would could one someone somebody me near nearby around into out up if when get find look looking need want help offer offers wer welche welcher welches welchen wo was wie gibt hat haben habe bekomme bekommt bekommen finde finden hilft helfen macht machen bietet nahe nähe hier mir mich uns".split(" "));
-/** Words a customer would come, pay or eat for: speed and time, price, a guarantee, an amount, a rank, a diet and safety. */
-const PROMISE_RE = /\d|garant|gewähr|frei$|^(?:within|hour|minut|day|today|tonight|tomorrow|now$|same|fast|quick|rapid|prompt|immediate|instant|urgent|emergenc|soon|earl|late|open|weekend|always|guarant|warrant|insur|certif|approv|accredit|qualif|licen|safe|free|cheap|afford|low|fixed|discount|best|top$|expert|award|all$|any|every|each|only|never|vegan|vegetar|gluten|dairy|lactos|nut|allerg|halal|kosher|organic|innerhalb|binnen|stunde|tag|heute|morgen|sofort|gleich|schnell|rasch|eil|not(?:fall|dienst)|spät|früh|offen|geöffnet|wochenend|immer|jede|versicher|zertifi|geprüft|sicher|kostenlos|gratis|günstig|billig|preiswert|fest|rabatt|alle|nur$|nie|lakto|nuss|nüss|bio)/u;
-/** An English word without its ending: "fitted" and "fitting" are "fit". */
-const rootOf = (word: string): string => word.replace(/(?<=\p{L}{3})(?:ings?|ed|ers?|e?ments?|es|e)$/u, "").replace(/([^aeiou])\1$/u, "$1");
-
-/** Whether a wording says something of the business that neither what the page was asked and called nor what stands on it (`known`) does. One word
- *  may come from the rest of the website, for a customer says "pipe" where the page says "leak"; never one that promises. */
-function promisesMore(wording: string, known: string, site: string, language: Language): boolean {
-  const pack = languagePack(language), text = plain(known), rooted = (word: string) => (language === "en" ? rootOf(pack.stem(word)) : pack.stem(word));
-  // "same-day" is not held by "the same price" and "every day".
-  if ((wording.match(/[\p{L}\p{N}]+(?:[-\u2011][\p{L}\p{N}]+)+/gu) ?? []).some((each) => !` ${text} `.includes(` ${plain(each)} `))) return true;
-  const isIn = (words: string) => {
-    const held = new Set(words.split(" ").map(rooted));
-    // German joins words: "Ecke" stands in "Spielecke".
-    return (word: string) => pack.supports(rooted(word), held) || (language === "de" && word.length > 3 && words.includes(word));
-  };
-  const onPage = isIn(text), onSite = isIn(plain(site));
-  const more = [...new Set(plain(wording).split(" "))].filter((word) => word !== "" && !ASKING.has(word) && !pack.stopWords.has(word) && !onPage(word));
-  return more.some((word) => PROMISE_RE.test(word) || !onSite(word)) || new Set(more.map(rooted)).size > 1;
-}
-
-const PLACE_RE = /(?<![\p{L}\p{N}])(?:[Ii]n|[Nn]ear|[Aa]round|[Aa]cross|[Ss]erving|[Cc]overing|[Nn]ahe|[Uu]m)[ \t]+(\p{Lu}[\p{L}'’-]*(?:(?:,?[ \t]+(?:and|or|und|oder|&)|,)?[ \t]+\p{Lu}[\p{L}'’-]*)*)/gu;
-const placesIn = (text: string): string[] => [...text.matchAll(PLACE_RE)].flatMap((match) => plain(match[1]!).split(" "));
-
-/** Whether a wording names a place that `known` does not: one it or the website speaks of as a place, and that the website never writes as a common word. */
-function namesNewPlace(wording: string, known: string, site: string): boolean {
-  const places = new Set([...placesIn(wording), ...placesIn(site)]), common = new Set(wordsOf(site).filter((word) => /^\p{Ll}/u.test(word))), said = new Set(plain(known).split(" "));
-  return wordsOf(wording).some((word) => /^\p{Lu}/u.test(word) && places.has(word.toLowerCase()) && !common.has(word.toLowerCase()) && !said.has(word.toLowerCase()));
-}
-
-/** The narrower question the check says a finished page answers, held to what a chosen one is, or `null`. `was` is what the page was judged under, `held` its
- *  sentences that were not refused. Nothing judges the new wording again, so it may say no more than those do. */
-export function narrower(chosen: Chosen, fits: Fits, was: Asked, held: string, pages: readonly ReadPage[]): Asked | null {
+/** The narrower question the check says a finished page answers, held to what a chosen one is, or `null`. Whether it goes too far itself is for the next look to say. */
+export function narrower(chosen: Chosen, fits: Fits, pages: readonly ReadPage[]): Asked | null {
   if (!says(fits.question) || repeatsPage(fits)) return null;
-  const site = pages.map((page) => page.text).join("\n"), { town, category, language } = chosen.business;
-  const { question, title } = worded({ question: was.question, title: was.title }, { ask: fits.question, title: fits.title, met: "fully" }, town ?? "", plain(site));
+  const { question, title } = worded<Asked>(chosen, { ask: fits.question, title: fits.title, met: "fully" }, chosen.business.town ?? "", plain(pages.map((page) => page.text).join("\n")));
   // Asked as before, it goes as far as before; and the title that was refused with it never comes back in place of one that is none.
-  if ([was, chosen].some((before) => fold(before.question) === fold(question)) || !isTitle(title, question) || fold(title) !== fold(fits.title)) return null;
-  const wording = `${question}\n${title}`, before = `${was.question}\n${was.title}\n${town ?? ""}`;
-  return promisesMore(wording, `${before}\n${category}\n${held}`, site, language) || namesNewPlace(wording, before, site) ? null : { question, title };
+  return fold(question) === fold(chosen.question) || !isTitle(title, question) || fold(title) !== fold(fits.title) ? null : { question, title };
 }
 
 /** Why a question is not one to write, or `null`. */

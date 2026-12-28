@@ -61,12 +61,12 @@ const ANSWERS: Record<string, unknown> = {
   },
 };
 
-type Sent = { question: string; answer: string; sentences: { index: number; sentence: string; under: string }[] };
+type Sent = { question: string; title: string; answer: string; sentences: { index: number; sentence: string; under: string }[] };
 const sentIn = (sent: string) => JSON.parse(sent.slice(sent.indexOf("{"), sent.lastIndexOf("}") + 1)) as Sent;
 const FINE = { states: "", about: "", basis: "same", misled: "nothing" };
 /** Judges as its instructions say: the one claim made of a cake rests on a passage about most dishes, and a question claims nothing. */
 const checked = (sent: string) => ({
-  whole: { ...FINE, ...(world.fits !== null && sentIn(sent).question === world.fits.question ? {} : world.whole) },
+  whole: { ...FINE, ...(world.fits !== null && sentIn(sent).question === world.fits.question && !/heute|Tannbach/.test(`${sentIn(sent).question} ${sentIn(sent).title}`) ? {} : world.whole) },
   fits: world.fits,
   claims: sentIn(sent).sentences.slice(world.skips).map(({ index, sentence }) => ({
     ...FINE,
@@ -304,22 +304,26 @@ describe("the free first page", () => {
     expect(world.calls.filter((call) => call === "first-page_check").length).toBe(4);
   });
 
-  it("gives a page whose question alone goes too far under the narrower one it answers, never one that promises more, lost its town or has its page", async () => {
+  it("gives a page whose question alone goes too far under the narrower one it answers, once another look lets that stand", async () => {
     const fits = { question: "Wer backt in Ottersbach Hochzeitstorten?", title: "Hochzeitstorten aus Ottersbach", page: 0, about: "die Bäckerei", is: "wider" };
-    const under = async (more: object, clean = true) => {
-      Object.assign(world, { whole: { basis: "wider", misled: "time_or_place" }, fits: { ...fits, ...more }, clean, calls: [], cents: 0 });
+    const under = async (more: object, clean = true, cents = 0) => {
+      Object.assign(world, { whole: { basis: "wider", misled: "time_or_place" }, fits: { ...fits, ...more }, clean, calls: [], cents });
       world.ledger.clear();
       saved = null;
       return run();
     };
     const shown = { kind: "page", page: { question: fits.question, title: fits.title, chatgpt: { question: QUESTION }, draft: { title: fits.title, meta: { pack: { target: { question: fits.question } } } } } };
     expect(await under({})).toMatchObject(shown);
-    expect(world.calls.filter((call) => /check|write/.test(call))).toEqual(["first-page_write", "first-page_check"]);
+    expect(world.calls.filter((call) => /check|write/.test(call))).toEqual(["first-page_write", "first-page_check", "first-page_check"]);
     expect(await under({ question: "Wo bekomme ich in Ottersbach eine Torte zur Hochzeit?" })).toMatchObject({ kind: "page" });
     // With a sentence refused too, the one fix is written for the narrower question.
     expect(await under({}, false)).toMatchObject(shown);
     expect(world.prompts["first-page_write"]!.user).toContain(`"question":"${fits.question}"`);
     for (const none of [{ is: "this_need" }, { question: "Wer backt Hochzeitstorten?" }, { question: "" }, { title: "" }, { title: "Hochzeitstorten noch heute aus Ottersbach" }, { question: "Wer backt in Ottersbach und Tannbach Hochzeitstorten?" }]) expect(await under(none)).toMatchObject({ kind: "failed", reason: "stopped_by_check" });
+    // No money for the look under the new question: no page.
+    world.tokens = 12_000;
+    expect(await under({}, true, 19)).toMatchObject({ kind: "failed", reason: "page_budget_used" });
+    expect(world.calls.filter((call) => /check|write/.test(call))).toEqual(["first-page_write", "first-page_check"]);
   });
 
   it.each([

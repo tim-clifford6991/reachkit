@@ -135,7 +135,7 @@ export async function writeFirstPage(c: CostContext, a: { scanId: string; site: 
       narrowing: {
         // A heading says what its page is about; its first words cost money at every look.
         pages: ownPages(site).map(({ url, title, h1, opens }, index) => ({ index, url, title, h1, ...(h1 === "" ? { opens } : {}) })),
-        take: (fits, was, held) => narrower(chosen, fits, was, held, site.pages),
+        take: (fits) => narrower(chosen, fits, site.pages),
       },
     })
   );
