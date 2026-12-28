@@ -26,6 +26,7 @@ const SaveBodySchema = z.object({
   title: z.string(),
   bodyMd: z.string(),
   description: z.string(),
+  faq: z.array(z.strictObject({ question: z.string(), answer: z.string() })),
 }) satisfies z.ZodType<SaveBody>;
 
 export async function saveDraft(input: SaveBody): Promise<SaveResult> {
@@ -39,6 +40,7 @@ export async function saveDraft(input: SaveBody): Promise<SaveResult> {
     title: body.title,
     bodyMd: body.bodyMd,
     description: body.description,
+    faq: body.faq,
   });
   if (!outcome.ok) return outcome;
 
@@ -92,6 +94,7 @@ export async function saveLiveEdit(input: SaveBody): Promise<LiveEditOutcome> {
     title: body.title,
     bodyMd: body.bodyMd,
     description: body.description,
+    faq: body.faq,
   });
   if (!outcome.ok || !outcome.changed) return outcome;
   if (outcome.told) {

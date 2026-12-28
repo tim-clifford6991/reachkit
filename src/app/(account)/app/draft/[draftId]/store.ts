@@ -55,6 +55,7 @@ import { SHORT_OF_HAND_OFF } from "@/lib/generate/store";
 import type { State } from "../../calendar/stages";
 import { checksPassed, firstPage, goesLive } from "@/lib/publish/publishable/goes-live";
 import { pageRecordFor } from "@/lib/publish/record";
+import { storedFaq } from "@/lib/publish/render/faq";
 import { needsYouLine } from "@/lib/publish/record/lines";
 import { needsYouOf } from "@/lib/publish/record/needs-you";
 import { readPublishingSettings } from "@/lib/publish/settings";
@@ -380,6 +381,7 @@ export async function readDraftRow(a: {
     title: row.title,
     shownTitle: pageTitle(row.title, row.sites?.language),
     description: stringAt(row.meta, "description") ?? "",
+    faq: storedFaq(row.meta),
     writtenAt: new Date(row.created_at),
     emailedAt: emailedAtOf(row.told),
     bodyMd,

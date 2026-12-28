@@ -7,6 +7,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AUTOSAVE_DEBOUNCE_MS } from "@/lib/config/constants";
 import { NO_CHECKS, type RecordedChecks } from "@/lib/generate/rules/types";
+import { sameFaq } from "@/lib/publish/render/faq";
 import { fill } from "@/lib/presentation/copy/fill";
 import { say } from "../../../../_toast/say";
 import { formatTime } from "../../_shell/format";
@@ -16,14 +17,15 @@ import { draftStore, REFUSED_COPY_KEY, type SaveBody, type SaveRefusal } from ".
 import { useDebounced } from "./useDebounced";
 import type { DraftWords } from "./words";
 
-/** The three fields the customer edits, as one value. */
+/** The fields the customer edits, as one value. */
 type DraftText = Omit<SaveBody, "draftId">;
 
 function sameText(a: DraftText, b: DraftText): boolean {
   return (
     a.title === b.title &&
     a.bodyMd === b.bodyMd &&
-    a.description === b.description
+    a.description === b.description &&
+    sameFaq(a.faq, b.faq)
   );
 }
 
@@ -77,6 +79,7 @@ export function useDraftText(view: DraftView, words: DraftWords): DraftBuffer {
     title: view.title,
     bodyMd: view.bodyMd,
     description: view.description,
+    faq: view.faq,
   };
   const [text, setText] = useState<DraftText>(() => {
     const kept = left.get(view.draftId);

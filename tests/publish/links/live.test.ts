@@ -135,3 +135,19 @@ describe("an emptied title in the editor", () => {
     expect(db.rows("drafts").map((row) => [row.title, row.body_md])).toEqual([[LIVE_TITLE, words.bodyMd], [LIVE_TITLE, "My own words."]]);
   }, 60_000);
 });
+
+describe("a live page whose source sentence left the customer's site", () => {
+  it("waits while it still says that sentence, and goes out once it and an answer are corrected", async () => {
+    seedWorld(db, SITE);
+    const live = db.rows("drafts").find((row) => row.id === LIVE_DRAFT)!, faq = [{ question: "What does it cost?", answer: "It is a flat monthly fee." }];
+    Object.assign(live, { meta: { ...(live.meta as Row), faq } });
+    const { startLiveEdit } = await import("@/lib/generate/edit-live");
+    const { saveDraftEdit } = await import("@/lib/generate/edit");
+    const words = { siteId: SITE.siteId, title: LIVE_TITLE, bodyMd: liveBody(SITE), description: LIVE_DESCRIPTION, faq: [{ ...faq[0]!, answer: "It is a yearly fee." }] };
+    const made = await startLiveEdit({ ...words, userId: USER_ID, liveDraftId: LIVE_DRAFT });
+    if (!made.ok || !made.changed) throw new Error(JSON.stringify(made));
+    const saved = await saveDraftEdit({ ...words, draftId: made.draftId, bodyMd: words.bodyMd.replaceAll("25 seats", "every seat") });
+    expect([made.passed, saved.ok && saved.passed]).toEqual([false, true]);
+    expect((db.rows("drafts").at(-1)!.meta as Row).faq).toEqual(words.faq);
+  }, 60_000);
+});

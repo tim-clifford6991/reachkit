@@ -1,7 +1,7 @@
 // SPEC §7 — the founder's edit, saved and re-checked.
 //
-// The draft editor saves the title, the body and the meta description the
-// founder typed. The words land first and are never refused for what they
+// The draft editor saves the title, the body, the meta description and the
+// buyer questions the founder typed. The words land first and are never refused for what they
 // say: a save that failed a rule and dropped the text would lose the one
 // thing the editor promises to keep. What an edit changes is whether the
 // page may publish, and that is decided the way generation decides it —
@@ -24,15 +24,22 @@
 //
 // The battery's input is the written page's own (`./pipeline/battery.ts`),
 // over the stored pack; `ownWords` is the one way an edit differs.
-import { DRAFT_EDIT_MAX_CHARS } from "@/lib/config/constants";
+import { DRAFT_EDIT_MAX_CHARS, EDIT_SOURCES } from "@/lib/config/constants";
+import type { CostContext } from "@/lib/costs";
+import { refusalOf, type FetchRefusal } from "@/lib/costs/refusal";
+import { safeFetch } from "@/lib/egress";
+import { OWN_FETCH_OPTS, OWN_FETCH_SOURCE, toStoredDocument } from "@/lib/measure/own-fetch";
+import { textRowOf } from "@/lib/measure/text-store";
 import { isEditableDraft } from "@/lib/publish/machine/table";
-import { readFaq } from "@/lib/publish/render/faq";
+import { readFaq, sameFaq, storedFaq, type FaqEntry } from "@/lib/publish/render/faq";
 import type { State } from "@/lib/publish/types";
 import { withDraftCost } from "./cost";
 import { claimCheck, type ClaimVerdict } from "./claims/check";
 import { claimNow } from "./claims/outstanding";
+import { readRecordedFact } from "./fact";
+import { onSite } from "./links/select";
 import type { WrittenType } from "@/lib/opportunities/content-type";
-import { batteryInputs } from "./pipeline/battery";
+import { batteryInputs, type BatteryBasis } from "./pipeline/battery";
 import type { LaidSection } from "./pipeline/compose";
 import { buildPack, readPack, type ContextPack, type PackClaim, type PackInputs } from "./pipeline/pack";
 import { NO_RESEARCH } from "./pipeline/research";
@@ -47,7 +54,8 @@ import {
   stops,
 } from "./record";
 import { runHardRules } from "./rules";
-import { pageText } from "./rules/text";
+import { checkGrounding } from "./rules/grounding";
+import { pageText, renderOf } from "./rules/text";
 import type { RuleFailure } from "./rules/types";
 import { generateStore, type DraftRow } from "./store";
 import { TEMPLATES } from "./templates";
@@ -59,6 +67,8 @@ export interface DraftEdit {
   bodyMd: string;
   /** The meta description (`drafts.meta.description`). */
   description: string;
+  /** The buyer questions whole (`drafts.meta.faq`); absent leaves the stored ones. */
+  faq?: readonly FaqEntry[];
   at?: Date;
 }
 
@@ -83,6 +93,10 @@ export type DraftEditOutcome =
   | { ok: false; refused: "not_editable" | "too_large" };
 
 type Meta = Record<string, unknown>;
+
+/** The characters an edit holds, against the most a page may. */
+export const editChars = (a: Pick<DraftEdit, "title" | "bodyMd" | "description" | "faq">): number =>
+  a.bodyMd.length + a.title.length + a.description.length + (a.faq === undefined ? 0 : JSON.stringify(a.faq).length);
 
 /** The title a save stores: an emptied one keeps the stored one, so no page goes live without a title. */
 export const keptTitle = (typed: string, stored: string | null): string => (typed.trim() === "" ? (stored ?? "") : typed);
@@ -132,15 +146,16 @@ export async function saveDraftEdit(typed: DraftEdit): Promise<DraftEditOutcome>
   }
   const state = row.state as State;
   const a = { ...typed, title: keptTitle(typed.title, row.title) };
-  if (a.bodyMd.length + a.title.length + a.description.length > DRAFT_EDIT_MAX_CHARS) {
+  if (editChars(a) > DRAFT_EDIT_MAX_CHARS) {
     return { ok: false, refused: "too_large" };
   }
 
   const meta = metaOf(row);
   const fix = fixOf(meta);
   const before = { title: row.title ?? "", bodyMd: row.body_md ?? "", description: stringAt(meta, "description") ?? "" };
+  const asked = a.faq !== undefined && !sameFaq(a.faq, storedFaq(meta));
   const changed =
-    a.title !== before.title || a.bodyMd !== before.bodyMd || a.description !== before.description;
+    asked || a.title !== before.title || a.bodyMd !== before.bodyMd || a.description !== before.description;
 
   if (!changed && row.claim_check !== null) {
     // Nothing to write and nothing to spend: the recorded verdict already
@@ -153,6 +168,7 @@ export async function saveDraftEdit(typed: DraftEdit): Promise<DraftEditOutcome>
   const nextMeta: Meta = {
     ...meta,
     description: a.description,
+    ...(asked ? { faq: a.faq } : {}),
     // The page as ReachKit wrote it, kept once so the authorship label and
     // the heading rule read the generated text rather than the latest edit.
     body_md_generated: stringAt(meta, "body_md_generated") ?? before.bodyMd,
@@ -225,7 +241,7 @@ async function recheck(
   meta: Meta,
   isFix: boolean
 ): Promise<{ claim: ClaimVerdict; failed: RuleFailure[]; run: RecordedRun | null } | null> {
-  const store = generateStore();
+  const store = generateStore(), at = new Date();
   const site = await store.siteFacts(a.siteId);
   const report = await store.latestReport(a.siteId);
   // No list to check against, or no scan to ledger the check to: the page
@@ -252,9 +268,46 @@ async function recheck(
     if (opportunity === null) return null;
     const sets = await siteSets(a.siteId, site, report);
     const pack = packOf(meta, { opportunity, site: sets.site, facts: sets.facts, report, now: new Date() });
-    const basis = await storedBasis(row, pack, { ...sets, opportunity }, true);
+    // A source sentence the customer took out of the page no longer needs its page to say it.
+    const recorded = readRecordedFact(row.grounded_fact), said = pageText(words);
+    const says = (sourceText: string): boolean => recorded !== null && checkGrounding({ grounded: { ...recorded, readAt: at }, sourceText }) === null;
+    const basis = await storedBasis(says(said) || says(renderOf(said)) ? row : { ...row, grounded_fact: null }, pack, { ...sets, opportunity }, true);
     const page = { ...words, sections: Array.isArray(meta.sections) ? (meta.sections as LaidSection[]) : [] };
-    const outcome = await runHardRules(cost, batteryInputs(basis, page, a.bodyMd, row.hard_rule_attempts >= 2));
+    const judge = (b: BatteryBasis) => runHardRules(cost, batteryInputs(b, page, a.bodyMd, row.hard_rule_attempts >= 2));
+    let outcome = await judge(basis);
+    // The stored reads can be a week old, and the customer corrects the page once their site has changed.
+    if (outcome.failed.some((failure) => failure.rule === "grounding" || failure.rule === "traceable_numerals")) {
+      const own = [...new Set([...(recorded === null ? [] : [recorded.url]), ...pack.facts.map((fact) => fact.url)])].filter((url) => onSite(url, site.domain));
+      const now = await sourcesNow(cost, own.slice(0, EDIT_SOURCES.pages));
+      const source = now.find((read) => read.url === recorded?.url && says(read.text));
+      if (now.length > 0) {
+        outcome = await judge({
+          ...basis,
+          ...(basis.grounding === undefined || source === undefined ? {} : { grounding: { ...basis.grounding, sourceText: source.text } }),
+          brief: { ...basis.brief, facts: [...basis.brief.facts, ...now.map((read) => read.text)] },
+        });
+      }
+    }
     return { claim: outcome.claim, failed: recordedRulesValue(outcome), run: recordedRunValue(outcome, [], sets.site.young) };
   });
+}
+
+/** The customer's own pages as they are now, at 0¢; one that does not read is left out. Kept under its own name, so no
+ *  weekly read is ever served one of these. */
+async function sourcesNow(c: CostContext, urls: readonly string[]): Promise<{ url: string; text: string }[]> {
+  const reads = await Promise.all(
+    urls.map((url) =>
+      c.recordFetch<{ url: string; text: string } | FetchRefusal>({
+        source: "generate.edit.source",
+        cacheKey: url,
+        freshnessDays: EDIT_SOURCES.freshnessDays,
+        costCents: 0,
+        run: async () => {
+          const outcome = await safeFetch(url, { ...OWN_FETCH_OPTS, timeoutMs: EDIT_SOURCES.timeoutMs });
+          return outcome.ok ? { url, text: textRowOf(OWN_FETCH_SOURCE, toStoredDocument(outcome)).text } : refusalOf(outcome);
+        },
+      }).catch(() => null)
+    )
+  );
+  return reads.flatMap((read) => (read !== null && "payload" in read && "text" in read.payload && read.payload.text !== "" ? [read.payload] : []));
 }

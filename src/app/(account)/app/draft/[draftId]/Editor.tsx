@@ -60,10 +60,11 @@ import {
 import { fill } from "@/lib/presentation/copy/fill";
 import { PREVIEW_DEBOUNCE_MS } from "@/lib/config/constants";
 import { HOSTED_BODY_CLASSES } from "@/app/(hosted)/hosted-page/body-classes";
-import { labelledIn, markPassage, parseMarkdown, toHtml } from "@/lib/publish/render/markdown";
+import type { FaqEntry } from "@/lib/publish/render/faq";
+import { markPassage, toHtml } from "@/lib/publish/render/markdown";
 import { isPlaced, liveBreaks, type Break, type MarkInputs } from "./marks";
 import { useDebounced } from "./useDebounced";
-import { AddressBar } from "./PublishedPageView";
+import { AddressBar, pageBlocks } from "./PublishedPageView";
 import type { DraftWords } from "./words";
 
 /** §7's panes. The third is a phone's only: from `lg` up the search result
@@ -282,6 +283,8 @@ function diagnosticOf(found: Break, length: number, w: DraftWords): Diagnostic {
 
 export function Editor(p: {
   bodyMd: string;
+  /** Edited beside this pane; the preview draws them with the text. */
+  faq: readonly FaqEntry[];
   onChange: (bodyMd: string) => void;
   /** "or leaves the view": blur flushes the pending save immediately rather
    *  than waiting out the debounce. */
@@ -305,6 +308,7 @@ export function Editor(p: {
   // rides the same pause, which is what makes "within a second" true of
   // both the underline and the page beside it.
   const previewBody = useDebounced(p.bodyMd, PREVIEW_DEBOUNCE_MS);
+  const previewFaq = useDebounced(p.faq, PREVIEW_DEBOUNCE_MS);
 
   const breaks = useMemo(() => liveBreaks(previewBody, p.inputs), [previewBody, p.inputs]);
 
@@ -339,7 +343,7 @@ export function Editor(p: {
   const marked = breaks.find(isPlaced) ?? null;
 
   const html = useMemo(() => {
-    const blocks = labelledIn(parseMarkdown(previewBody), (key) => w[key]);
+    const blocks = pageBlocks(previewBody, previewFaq, w);
     if (marked !== null) {
       const passage = previewBody.slice(marked.from, marked.to);
       return toHtml(markPassage(blocks, passage).blocks, {
@@ -351,7 +355,7 @@ export function Editor(p: {
       p.markFact === null ? blocks : markPassage(blocks, p.markFact).blocks,
       HOSTED_BODY_CLASSES
     );
-  }, [previewBody, marked, p.markFact, w]);
+  }, [previewBody, previewFaq, marked, p.markFact, w]);
 
   const format = useCallback(
     (view: EditorView | null, key: Format["key"], placeholder: string): void => {

@@ -35,6 +35,7 @@ export const draftWords = () =>
     "draft.authorship.edited", "draft.back", "draft.checks.count.fixed", "draft.checks.decided", "draft.checks.more",
     "check.status.not-run", "draft.checks.status.failed", "draft.checks.status.skipped", "draft.checks.status.warned", "draft.checks.title", "draft.claim.matched",
     "draft.copy.done", "draft.copy.failed", "draft.copy.html", "draft.copy.markdown", "draft.copy.title", "draft.day.title", "draft.decide.goes-live", "draft.decide.title", "draft.edit.back", "draft.edit.description-label",
+    "body.faq.heading", "body.sources.heading", "draft.edit.faq-answer", "draft.edit.faq-note", "draft.edit.faq-question", "draft.edit.source-gone",
     "draft.edit.discard", "draft.edit.done", "draft.edit.entered-review", "draft.edit.footnote", "draft.edit.rules-held", "draft.edit.saved",
     "draft.edit.saving", "draft.edit.state.edited", "draft.edit.state.unsaved", "draft.edit.title-kept", "draft.edit.title-label",
     "draft.editor.break.do-not-claim", "draft.editor.break.first-block-answers",

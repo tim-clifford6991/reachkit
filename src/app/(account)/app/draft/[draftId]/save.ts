@@ -3,8 +3,8 @@
 // The editor saves when the founder pauses or leaves, and where two sessions
 // edit one draft the most recently saved version is the draft (last write
 // wins — no merge, no conflict prompt, no version list). The write is
-// `saveDraft` (`./save-actions.ts`), which stores the title, the body and
-// the meta description and re-runs the hard rules and the claim check on
+// `saveDraft` (`./save-actions.ts`), which stores the title, the body, the
+// meta description and the buyer questions and re-runs the hard rules and the claim check on
 // the edited text (`@/lib/generate/edit`).
 //
 // **A refused or failed save is not a dead end.** Every refusal is retryable and none discards the
@@ -14,6 +14,7 @@
 import type { ClaimState } from "./model";
 import type { RecordedChecks } from "@/lib/generate/rules/types";
 import type { CopyKey } from "@/lib/presentation/copy";
+import type { FaqEntry } from "@/lib/publish/render/faq";
 import type { LiveEditOutcome } from "@/lib/generate/edit-live";
 import { saveDraft, saveLiveEdit } from "./save-actions";
 
@@ -25,6 +26,8 @@ export interface SaveBody {
   title: string;
   bodyMd: string;
   description: string;
+  /** The page's buyer questions; an entry missing a half is kept here and left out of the page. */
+  faq: readonly FaqEntry[];
 }
 
 /**

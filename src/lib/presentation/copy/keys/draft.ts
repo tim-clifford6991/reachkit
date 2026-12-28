@@ -174,6 +174,12 @@ export const DRAFT_COPY = Object.freeze({
   "draft.edit.title-label": "Title",
   "draft.edit.title-kept": "A page always needs a title. Left empty, this goes back to the last one saved.",
   "draft.edit.description-label": "Description in search results",
+  // The page's buyer questions, one pair of fields each, under the text as the page draws them.
+  "draft.edit.faq-note": "Your page shows these under the text. Empty a question or its answer to leave both out.",
+  "draft.edit.faq-question": "Question {n}",
+  "draft.edit.faq-answer": "Answer {n}",
+  // Follows `draft.edit.rules-held` where the sentence the page quotes from the customer's site is gone from it.
+  "draft.edit.source-gone": "“{sentence}” is no longer on your site. Change that sentence or take it out.",
   "draft.edit.rules-held": "This edit breaks a page rule, so the page won’t go live until it passes.",
   // A page the rules stopped, fixed by the founder, enters review on a passing save.
   "draft.edit.entered-review": "Your edit passes every rule. This page now goes live on its own, on schedule.",

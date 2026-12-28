@@ -8,7 +8,7 @@ import type { DraftView } from "./model";
 import { PublishedPageView } from "./PublishedPageView";
 import type { DraftWords } from "./words";
 
-export function DraftArticle(p: { view: DraftView; bodyMd: string; grounded: boolean; words: DraftWords }): React.JSX.Element {
+export function DraftArticle(p: { view: DraftView; bodyMd: string; faq: DraftView["faq"]; grounded: boolean; words: DraftWords }): React.JSX.Element {
   const { view, bodyMd, grounded } = p;
   const hasGrounding =
     view.grounded.passage !== "" ||
@@ -46,6 +46,7 @@ export function DraftArticle(p: { view: DraftView; bodyMd: string; grounded: boo
       <PublishedPageView
         title={view.shownTitle}
         bodyMd={bodyMd}
+        faq={p.faq}
         grounded={view.grounded}
         publisher={view.publisher}
         // Nothing of ours belongs inside the frame, so the generated-content label stays in the head.
