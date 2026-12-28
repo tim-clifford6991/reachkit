@@ -83,6 +83,8 @@ const landsOn = (card: string, cards: readonly string[], follow: (page: Page) =>
   await page.screenshot({ path: `zz-shots/${card}-lands-${width}px.jpg`, type: "jpeg", quality: 70 });
 };
 
+const openPublishing = (page: Page) => page.evaluate(() => (window as unknown as { next: { router: { push(href: string): void } } }).next.router.push("/app/settings/pages#publishing"));
+
 /** The country question where nothing was read yet. */
 const READ_LATER = `${byTestId("setup-locale")} option[value=""]`;
 
@@ -165,16 +167,8 @@ const STATES: readonly {
     open: landsOn("settings-market", ["settings-business", "settings-voice", "settings-market"], (page) => page.locator(byTestId("setup-connect-wrong-site")).click()),
     draws: { [byTestId("settings-market")]: 1 },
   },
-  {
-    // Overview's own link needs a page whose publish failed, so its address is followed as that link follows it.
-    name: "the publishing card a page that did not go out leads to",
-    path: "/app",
-    cookie: getUnconnectedAccountCookie,
-    open: landsOn("publishing-flow", ["publishing-flow", "setting-notifications", "settings-link-map"], (page) =>
-      page.evaluate(() => (window as unknown as { next: { router: { push(href: string): void } } }).next.router.push("/app/settings/pages#publishing"))
-    ),
-    draws: { [byTestId("publishing-flow")]: 1 },
-  },
+  // The address Overview's own link follows: that link needs a page whose publish failed, which no account here has.
+  { name: "the publishing card a page that did not go out leads to", cookie: getUnconnectedAccountCookie, open: landsOn("publishing-flow", ["setting-notifications", "settings-link-map"], openPublishing), draws: { [byTestId("publishing-flow")]: 1 } },
   {
     name: "this week with an address not connected",
     path: "/app/calendar",
