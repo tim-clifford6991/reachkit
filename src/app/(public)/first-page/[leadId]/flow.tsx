@@ -326,9 +326,9 @@ export function FlowView(p: { state: Flow; own: string | null; checkout: unknown
         </StepCard>
       );
     case "kept":
-      return <QuietPage icon={CalendarClock} heading={state.day == null ? copy("flow.kept.title.undated") : copy("flow.kept.title", { day: formatMailDay(state.day) })} lines={[copy("flow.kept.line")]} actions={null} testId="flow-kept" />;
+      return <><Kept mine={mine} /><QuietPage icon={CalendarClock} heading={state.day == null ? copy("flow.kept.title.undated") : copy("flow.kept.title", { day: formatMailDay(state.day) })} lines={[copy("flow.kept.line")]} actions={null} testId="flow-kept" /></>;
     case "failed":
-      return <QuietPage icon={CircleOff} heading={copy(FAILED[standing.reason].title)} lines={[copy(FAILED[standing.reason].line)]} actions={anotherSite} testId="flow-failed" />;
+      return <><Kept mine={mine} /><QuietPage icon={CircleOff} heading={copy(FAILED[standing.reason].title)} lines={[copy(FAILED[standing.reason].line)]} actions={anotherSite} testId="flow-failed" /></>;
   }
 }
 
