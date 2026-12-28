@@ -3,9 +3,11 @@
 // one or on the read day (a site-wide stamp), are dropped, and the HTTP `Last-Modified` header is never read, because a CDN stamps it at render time.
 import type { HTMLElement } from "node-html-parser";
 import { parseMarkup } from "@/lib/markup";
-import { LANGUAGE_PACKS } from "@/lib/locale/language";
-import { LANGUAGES } from "@/lib/locale/locales";
+import { LANGUAGE_PACKS, languagePack } from "@/lib/locale/language";
+import { LANGUAGES, type Language } from "@/lib/locale/locales";
 import { visibleText } from "@/lib/measure/parse";
+import { withBefore } from "../fact";
+import type { SourcedFact } from "./grounding";
 
 /** Where a page's date was read, in the order the sources are tried. */
 export type DatedBy = "jsonld" | "meta" | "visible" | "time" | "url" | "serp";
@@ -115,9 +117,24 @@ const MONTH_ALONE = `(?<![\\p{L}])(?:${Object.keys(LANGUAGES).flatMap((language)
 
 /** The words before a fact with "…" for each day or month they name, and none where nothing else is said: a site was read up
  *  to a week ago, and the day may have moved since. The writer sees that one stood there, and leaves out a fact that needs it. */
-export function withoutWhen(before: string | undefined): string | undefined {
+function withoutWhen(before: string | undefined): string | undefined {
   const said = before?.replace(new RegExp(`${DATE_TEXT}|${YEARLESS}|${MONTH_YEAR}`, "giu"), "…").replace(new RegExp(MONTH_ALONE, "gu"), "…").replace(new RegExp(`(?<![\\p{L}\\d])\\d{1,2}(?:\\.|${TH})?\\s*(?:[-–]|to|bis)\\s*…`, "giu"), "…");
   return said !== undefined && /\p{L}/u.test(said) ? said : undefined;
+}
+
+/** The facts without any day the words before them name, and without a fact that itself points to that day ("start by then"):
+ *  a page can live longer than the offer it repeats. A fact that states its own day first points to that one, and stays. */
+export function withoutMovedDays(facts: readonly SourcedFact[], language: Language): SourcedFact[] {
+  const pointsBack = ({ before, fact: { passage } }: SourcedFact): boolean => {
+    const pointer = withoutWhen(before) === before ? null : languagePack(language).pointsToDay.exec(passage);
+    const upTo = pointer === null ? "" : passage.slice(0, pointer.index + pointer[0].length);
+    return upTo !== "" && withoutWhen(upTo) === upTo;
+  };
+  const gone = facts.filter(pointsBack);
+  return withBefore(facts.filter((sourced) => !gone.includes(sourced)), (before) => !gone.some(({ fact }) => before.includes(fact.passage))).map(({ before: said, ...alone }) => {
+    const before = withoutWhen(said);
+    return before === undefined ? alone : { ...alone, before };
+  });
 }
 
 /** When an event happened, as the claims call copied it off its page: with its year, the page's own words; with none, the

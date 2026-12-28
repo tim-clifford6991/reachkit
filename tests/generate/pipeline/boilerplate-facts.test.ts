@@ -4,7 +4,8 @@
 import "../env";
 import { describe, expect, it } from "vitest";
 import TATTLY from "./fixtures/tattly-facts-2026-11-05.json";
-import { allowedFacts, sitePassages, withoutMovedDays, wordsBefore } from "../../../src/lib/generate/pipeline/grounding";
+import { withoutMovedDays } from "../../../src/lib/generate/pipeline/dated";
+import { allowedFacts, sitePassages, wordsBefore } from "../../../src/lib/generate/pipeline/grounding";
 import { isNeverRead, isReadForFacts } from "../../../src/lib/site-profile/knowledge/priority";
 
 const tattly = TATTLY.pages.map((page) => ({ ...page, measuredAt: new Date(page.measuredAt) }));

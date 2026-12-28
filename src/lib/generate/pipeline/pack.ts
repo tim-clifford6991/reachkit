@@ -38,7 +38,8 @@ import type { WritingMarket } from "../voice/market";
 import type { PromptKnowledge, PromptProfile } from "../voice/profile-block";
 import { chooseVoice, type PageVoice, type WritingVoice } from "../voice/register";
 import { forItsBuyers, pageBuyers } from "./buyers";
-import { withoutMovedDays, type SourcedFact } from "./grounding";
+import { withoutMovedDays } from "./dated";
+import type { SourcedFact } from "./grounding";
 import { agesOf, buyingFacts, newestCredible, type SourceAges } from "./claims";
 import { belongs, byTier, pairedRival, subjectStems, type SourceMix } from "./source-tier";
 import { neverASource, staleRivalPrice } from "./original";
@@ -53,8 +54,7 @@ import { missingFrom } from "../standard";
 export interface PackFact {
   passage: string; url: string; readAt: string;
   /** What its page says just before it. */ before?: string;
-  /** A measurement of the report's own, not a page of theirs. */
-  report?: true;
+  /** A measurement of the report's own, not a page of theirs. */ report?: true;
 }
 
 /** A market fact as the pack stores it: its read time as an ISO string. */
