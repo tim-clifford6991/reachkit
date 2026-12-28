@@ -61,7 +61,7 @@ function Fact(p: { fact: FactRow; held: boolean }): React.JSX.Element {
   const { fact } = p, { n, changed, left, stands, said } = fact, id = `fact-${fact.key}`, head = headOf(fact, p.held);
   return (
     <li className="list-row flex min-w-0 flex-col gap-3 p-4 sm:p-5" data-testid="overview-fact" data-stands={stands}>
-      <Row id={id} head={head} source={stands === "dropped" ? null : copy(`mail.weekly.fact.${said.arm}`, said.vars)} pages={changed.length + left.length}>
+      <Row id={id} head={head} source={stands === "dropped" ? copy("publish.veto.fact.about", { old: fact.old }) : copy(`mail.weekly.fact.${said.arm}`, said.vars)} pages={changed.length + left.length}>
         {changed.map((page) => (
           <Page key={page.draftId} page={page}>
             <FactSentences before={page.before} after={page.after} live={stands === "changed"} />
