@@ -224,7 +224,7 @@ export function buildOwnerDigest({ figures: f, lines, due, week }: DigestInput):
   const day = dayMonth(f.day), or = (value: string | undefined) => value ?? copy(UNREAD);
   return {
     subject: SUBJECT,
-    subjectVars: { day, leads: or(f.leads?.figure.day.toString()), customers: or(f.customers?.figure.day.toString()), spend: or(f.spend === null ? undefined : dollars(f.spend.total.day)) },
+    subjectVars: { leads: or(f.leads?.figure.day.toString()), customers: or(f.customers?.figure.day.toString()), spend: or(f.spend === null ? undefined : dollars(f.spend.total.day)) },
     blocks: [
       { block: "heading", level: 1, text: HEADING, vars: { day } },
       { block: "paragraph", text: LEAD },
