@@ -205,7 +205,7 @@ export const PUBLIC_ROUTE_SEO = Object.freeze({
     description: "first-page.lead",
     indexable: false,
   },
-  // The free first page's two questions, unlinked until its switch is on.
+  // The free first page's two questions: a form's steps, never a search result.
   firstPageSite: {
     route: "/first-page",
     title: "flow.site.meta",

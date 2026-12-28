@@ -64,8 +64,7 @@ const inbox: SentMail[] = [];
 const run = (sql: string): void => void psql(["-v", "ON_ERROR_STOP=1", "-c", sql]);
 const one = (sql: string): string => psqlRows(sql)[0]![0]!;
 
-/** Where a page or a press led: the address it sent the browser to, `NOT_FOUND`, or "" where it stayed. */
-const NOT_FOUND = "NEXT_HTTP_ERROR_FALLBACK;404";
+/** Where a page or a press led: the address it sent the browser to, or "" where it stayed. */
 async function led(press: Promise<unknown>): Promise<string> {
   const to = await press.then(() => "", (error: { digest?: string }) => {
     if (error.digest === undefined) throw error;
@@ -192,10 +191,10 @@ it("walks from the website to the win-back mail and leaves nothing, with nothing
   expect([site("bakery-fixture.com"), site(made.domain)]).toEqual([true, false]);
   for (const origin of [{ kind: "report" }, { kind: "first-page", email: null, title: "A page" }] as const) expect(await resolveOrigin({ ...origin, scanId: made.scanId })).toMatchObject({ ok: false });
 
-  // With the switch off nobody is served a website but the test customer's, one that only looks like it included.
+  // Anybody opens the form; a website nobody can have is refused and stores nothing, one that only looks like the test customer's included.
   const { address } = await walk();
   const counted = () => one("select count(*) from scans;"), scans = counted();
-  for (const other of ["rk-0123456789abcdef.test", "bakery.example"]) expect([await opens("site", { website: other }), await send("website", other), counted()]).toEqual([NOT_FOUND, NOT_FOUND, scans]);
+  for (const other of ["rk-0123456789abcdef.test", "bakery.example"]) expect([await opens("site", { website: other }), await send("website", other), counted()]).toEqual(["", "", scans]);
   const { enterWebsite, giveEmail } = await import("@/lib/free-page/visit");
   expect(await enterWebsite({ typed: "rk-0123456789abcdef.test", network: "n" as never, ref: null, cameFrom: null })).toEqual({ kind: "refused", because: "no_public_suffix" });
 
@@ -321,7 +320,7 @@ it("walks from the website to the win-back mail and leaves nothing, with nothing
   expect(await readWalk(new Date())).toBeNull();
   // Its account is gone, and so are its pages: its address answers as any other.
   jar.clear();
-  expect([await opens("site", { website: made.domain }), await opens("email", { visit: visitId }), await send("website", made.domain), await asks()]).toEqual([NOT_FOUND, NOT_FOUND, NOT_FOUND, 404]);
+  expect([await opens("site", { website: made.domain }), await opens("email", { visit: visitId }), await send("website", made.domain), await asks()]).toEqual(["", "/first-page", "", 404]);
   expect((await served(liveUrl)).status).toBe(404);
   // A first scan still queued at the delete finds no account and writes nothing.
   queued.push({ job: "weekly/refresh", data: { siteId, domain: made.domain, first: true }, at: null, subject: true });

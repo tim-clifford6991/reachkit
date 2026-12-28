@@ -253,7 +253,7 @@ export default async function ScansPage(props: {
 
         <section aria-labelledby="list" className="flex flex-col">
           <h2 id="list" className="mx-auto w-full max-w-6xl px-4 pb-3 text-2xl">
-            {copy("gallery.list.heading")}
+            {turned("gallery.list.heading")}
           </h2>
           <div
             data-testid="gallery-toolbar"

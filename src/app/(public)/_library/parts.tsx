@@ -279,7 +279,7 @@ const COMPARES = {
   },
   scans: {
     title: "library.close.scans.title",
-    them: "library.close.scans.them",
+    them: turnedKey("library.close.scans.them"),
     us: "library.close.weekly",
     rows: [
       [turnedKey("library.close.scans.1.them"), "library.close.scans.1.us"],
