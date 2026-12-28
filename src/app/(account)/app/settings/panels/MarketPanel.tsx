@@ -4,7 +4,7 @@
 "use client";
 
 import type React from "react";
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { RefreshCw } from "lucide-react";
 import { say } from "@/app/_toast/say";
 import { AlsoServesNote } from "@/app/_business/WhatWeRead";
@@ -23,6 +23,7 @@ import {
   type MarketRemeasureState,
 } from "../market-state";
 import type { SettingsModel } from "../model";
+import { SETTINGS_ANCHOR } from "../tabs";
 import { SettingLine } from "./SettingRow";
 import { useWritable } from "../../_shell/writable";
 import type { MarketWords } from "../words";
@@ -82,6 +83,10 @@ export function MarketPanel(p: {
   words: MarketWords;
 }): React.JSX.Element {
   const w = p.words;
+  // A link to this card is followed while the tab still shows its skeleton, where the router finds no anchor and stays at the top.
+  useEffect(() => {
+    if (window.location.hash === `#${SETTINGS_ANCHOR.market}`) document.getElementById(SETTINGS_ANCHOR.market)?.scrollIntoView();
+  }, []);
   function action(line: Line): React.ReactNode {
     switch (line.id) {
       case "domain":

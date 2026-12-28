@@ -66,6 +66,20 @@ const connect = async (page: Page): Promise<void> => {
   await page.locator('[data-line="live"]').waitFor();
 };
 
+/** "Not your website? Change it", followed on a phone-high window: once every card has loaded, the website's card opens the screen. */
+const followWrongWebsite = async (page: Page): Promise<void> => {
+  const { width } = page.viewportSize()!;
+  await page.setViewportSize({ width, height: 844 });
+  await page.locator(byTestId("setup-connect-wrong-site")).click();
+  for (const card of ["settings-business", "settings-voice", "settings-market"]) await page.locator(byTestId(card)).waitFor();
+  await page.waitForFunction((card) => {
+    const top = document.querySelector(card)!.getBoundingClientRect().top;
+    return top >= 0 && top < window.innerHeight / 2;
+  }, byTestId("settings-market"), { timeout: 5_000 });
+  // As the window shows it: the sweep's own picture is of the whole page.
+  await page.screenshot({ path: `zz-shots/wrong-website-lands-${width}px.jpg`, type: "jpeg", quality: 70 });
+};
+
 /** The country question where nothing was read yet. */
 const READ_LATER = `${byTestId("setup-locale")} option[value=""]`;
 
@@ -130,6 +144,13 @@ const STATES: readonly {
     path: "/setup/connect",
     cookie: getUnconnectedAccountCookie,
     draws: { [byTestId("setup-connect")]: 1, [byTestId("dns-safe")]: 0 },
+  },
+  {
+    name: "the website card a wrong website leads to",
+    path: "/setup/connect",
+    cookie: getUnconnectedAccountCookie,
+    open: followWrongWebsite,
+    draws: { [byTestId("settings-market")]: 1 },
   },
   {
     name: "this week with an address not connected",

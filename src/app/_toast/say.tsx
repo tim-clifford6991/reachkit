@@ -9,8 +9,8 @@
 // `sonner` owns the hard parts — one stack per document, placement, stacking, timing,
 // swipe-to-dismiss and the `aria-live` region that announces a toast that arrives after the page
 // has settled. What it does not own is how the thing looks: `toast.custom` renders the node this
-// module builds, and a custom toast is `data-styled="false"` in `sonner`'s own stylesheet, so the
-// only visual rules that reach it are the daisyUI ones written here. No wrapper component and no
+// module builds, and of `sonner`'s look only the system font it sets on the stack reaches one, so
+// the app's own font is set here beside the daisyUI classes. No wrapper component and no
 // stylesheet: this is a function that returns an `alert`, which is the class `docs/DESIGN.md` rule
 // 1 names for exactly this.
 //
@@ -29,11 +29,12 @@
 import type React from "react";
 import { toast } from "sonner";
 
-/** How long an answer stands. Long enough to read a sentence, short
- *  enough that it never sits over the screen the customer went back to.
- *  A refusal stands longer: it is the one the customer has to act on. */
+/** The least an answer stands. A refusal stands longer: it is the one the customer has to act on. */
 const OK_MS = 5_000;
 const BAD_MS = 8_000;
+/** A longer line stands as long as a slow reader takes: the time to notice it, then half a second a word. */
+const NOTICE_MS = 3_000;
+const WORD_MS = 500;
 
 export type AnswerTone = "ok" | "bad";
 
@@ -56,7 +57,7 @@ export function say(line: string, tone: AnswerTone): void {
     (id): React.JSX.Element => (
       <div
         key={id}
-        className={`${ALERT_CLASS[tone]} w-full min-w-0 items-start shadow-lg`}
+        className={`${ALERT_CLASS[tone]} font-(family-name:--font-ui) w-full min-w-0 items-start shadow-lg`}
         role={tone === "bad" ? "alert" : "status"}
         aria-live={tone === "bad" ? "assertive" : "polite"}
         data-testid={`answer-${tone}`}
@@ -64,6 +65,6 @@ export function say(line: string, tone: AnswerTone): void {
         <span className="min-w-0 wrap-anywhere text-sm">{line}</span>
       </div>
     ),
-    { duration: tone === "bad" ? BAD_MS : OK_MS }
+    { duration: Math.max(tone === "bad" ? BAD_MS : OK_MS, NOTICE_MS + WORD_MS * line.trim().split(/\s+/).length) }
   );
 }
