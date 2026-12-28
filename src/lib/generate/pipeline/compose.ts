@@ -44,6 +44,8 @@ export interface TidyInputs {
   title: string;
   /** What the business does not claim, taken out of the description (`unclaimedSuperlatives`). Absent, nothing is. */
   unclaimed?: (line: string) => string;
+  /** The free first page, whose short answer is never cut to its words. */
+  wholeAnswer?: boolean;
 }
 
 const collapse = (text: string): string => text.replace(/\s+/g, " ").trim();
@@ -329,8 +331,9 @@ export function fitAnswer(answer: string): string {
 }
 
 /** The short-answer box as Markdown. */
-export function answerBox(answer: string): string {
-  return `:::answer\n${fitAnswer(tidyText(oneLine(answer)))}\n:::`;
+export function answerBox(answer: string, whole = false): string {
+  const line = tidyText(oneLine(answer));
+  return `:::answer\n${whole ? line : fitAnswer(line)}\n:::`;
 }
 
 /**
@@ -494,7 +497,7 @@ export function layoutPage(parts: PageParts, template: Template, a: TidyInputs):
     .map((item) => tidyText(oneLine(item)))
     .filter((item) => item !== "")
     .slice(0, PAGE_BLOCKS.takeaways.max);
-  const box = answerBox(parts.answer);
+  const box = answerBox(parts.answer, a.wholeAnswer);
   const text = sections.map((section) => `## ${section.heading}${section.body === "" ? "" : `\n\n${section.body}`}`);
   const unclaimed = a.unclaimed ?? ((line: string) => line);
   const description = fitDescription(tidyText(collapse(unclaimed(parts.description))), parts.answer);
