@@ -109,10 +109,15 @@ export async function openedHome(domain: string): Promise<string> {
   const home = `https://${domain}/`;
   try {
     const [{ dbAdmin }, { OWN_FETCH_SOURCE }] = await Promise.all([import("@/lib/db"), import("@/lib/measure/own-fetch")]);
-    // A refusal holds no `url`: a website down for a day keeps the address it had.
-    const { data, error } = await dbAdmin().from("fetches").select("url:payload->>url, openedAt:payload->>openedAt").eq("source", OWN_FETCH_SOURCE).eq("cache_key", home).order("created_at", { ascending: false }).limit(5);
+    // The ids first: a payload read beside the sort is read for every row of the website, not for the five kept.
+    const newest = await dbAdmin().from("fetches").select("id").eq("source", OWN_FETCH_SOURCE).eq("cache_key", home).order("created_at", { ascending: false }).limit(5);
+    if (newest.error !== null) throw new Error(newest.error.message);
+    const ids = newest.data.map((row) => row.id);
+    if (ids.length === 0) return home;
+    const { data, error } = await dbAdmin().from("fetches").select("id, url:payload->>url, openedAt:payload->>openedAt").in("id", ids);
     if (error !== null) throw new Error(error.message);
-    return data.find((row) => row.url !== null)?.openedAt ?? home;
+    // A refusal holds no `url`: a website down for a day keeps the address it had.
+    return ids.map((id) => data.find((row) => row.id === id)).find((row) => row !== undefined && row.url !== null)?.openedAt ?? home;
   } catch (error) {
     console.log(JSON.stringify({ event: "opened_home_unread", because: error instanceof Error ? error.message : String(error) }));
     return home;

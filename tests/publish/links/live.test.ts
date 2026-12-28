@@ -109,6 +109,18 @@ describe("a live page's gone link, unwrapped by the weekly pass", () => {
   }, 60_000);
 });
 
+it("a home page link follows the newest read that opened, in whatever order the reads come back, and is the bare address where they can't be read", async () => {
+  const { openedHome } = await import("@/lib/site-address");
+  const read = (id: string, day: number, payload: Row) => ({ id, source: "egress.safeFetch", cache_key: "https://example.com/", created_at: `2026-12-0${day}T00:00:00.000Z`, payload });
+  db.seed("fetches", [read("old", 1, { url: "http://example.com/", openedAt: "http://example.com/" }), read("down", 3, { refusal: "timeout" }), read("new", 2, { url: "https://www.example.com/", openedAt: "https://www.example.com/" })]);
+  expect(await openedHome("example.com")).toBe("https://www.example.com/");
+  const client = db.client as { from: (table: string) => unknown }, from = client.from.bind(client), log = vi.spyOn(console, "log").mockImplementation(() => {});
+  const failing = { select: () => ({ in: async () => ({ data: null, error: { message: "down" } }) }) };
+  const reads = vi.spyOn(client, "from").mockImplementationOnce(from).mockImplementationOnce(() => failing);
+  expect([await openedHome("example.com"), reads.mock.calls.length, log.mock.calls.flat()]).toEqual(["https://example.com/", 2, [JSON.stringify({ event: "opened_home_unread", because: "down" })]]);
+  vi.restoreAllMocks();
+});
+
 describe("an emptied title in the editor", () => {
   it.each([SITE, SAAS_HOSTED])("leaves the stored title as it was and keeps the other words: $kind", async (site) => {
     seedWorld(db, site);
