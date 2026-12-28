@@ -1,30 +1,9 @@
-// BUILD §4.3 — the rival set the founder leaves setup with.
-//
-// "**Competitors** — suggested chips from `competitors_domain`, up to 5 selected." (§4.3). The set
-// is a value, not a store: four total functions over `RivalSet`, no I/O, no clock, no throw.
-// Whether a typed domain resolves in DNS is decided outside — `resolves` is an argument — because
-// that is the one part that is a network fact, and this module is the part that must stay pure
-// enough to decide every refusal in a unit test.
-//
-// **Every domain reaching these functions is already canonical**, and the caller is what
-// canonicalises it — `registrableDomain` is deliberately *not* imported here. That is not tidiness:
-// `parseDomain`, which it calls, imports `node:net` for its IP-literal rejection, and this
-// module runs inside the setup screen's client bundle, where Turbopack
-// refuses a Node built-in outright ("the chunking context does not support external modules
-// (request: node:net)"). So the one impure step — turning what a person typed into an eTLD+1 —
-// happens on the server, in `POST /api/setup/domain` and in `completeSetup`, and arrives here as a
-// `string` or as `null` for a value that is not a domain name at all. Comparison is then plain
-// equality on the canonical form, which is exactly what "already in the set however it is typed"
-// and "is their own site" (which reduces `www.` and the `content.` publishing subdomain alike) both
-// mean.
-//
-// It is placed under `market/setup/` beside the state machine that consumes it (the only consumer):
-// one directory for the setup decision, and no second module for a four-function value type.
-// Settings needs the same rules after setup, so it imports this file rather than restating it.
+// SPEC §5 — the rival set and the refusals a rival is added with, as Settings changes it. A value, not a store: total
+// functions, no I/O. Every domain here is canonical already (`registrableDomain`, on the server), and whether it resolves
+// is an argument.
 import { BATTERY } from "@/lib/config/constants";
 
-/** Where a rival in the set came from. The distinction is load-bearing: a domain change clears
- * every suggestion and keeps everything the founder typed. */
+/** Where a rival in the set came from. */
 export type RivalOrigin = "suggested" | "typed";
 
 export interface Rival {
@@ -94,16 +73,4 @@ export function addRival(
  *  already dropped by a domain change. */
 export function removeRival(set: RivalSet, domain: string): RivalSet {
   return Object.freeze(set.filter((rival) => rival.domain !== domain));
-}
-
-/** On a domain change "every rival that came from suggestions for the replaced domain is cleared
- * from the set, a rival they typed themselves is kept". Order is preserved. */
-export function clearSuggested(set: RivalSet): RivalSet {
-  return Object.freeze(set.filter((rival) => rival.origin === "typed"));
-}
-
-/** True once the founder holds the five the product tracks. The screen states the limit rather than
- * enforcing it silently, so this predicate exists for the renderer as much as for `addRival`. */
-export function isFull(set: RivalSet): boolean {
-  return set.length >= BATTERY.COMPETITORS_MAX;
 }

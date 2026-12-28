@@ -131,7 +131,7 @@ export const MAIL_COPY = Object.freeze({
   "mail.signsIn": "This button can sign you in, so please don’t forward this mail.",
   "mail.magicLink.paid.subject": "You’re in: first page is next",
   "mail.magicLink.paid.heading": "You’re In",
-  "mail.magicLink.paid.line": "Two quick checks and one line to paste. Then we do the rest.",
+  "mail.magicLink.paid.line": "One quick check and one line to paste. Then we do the rest.",
   // The return from Stripe may have used the link already, so it promises setup and never one click.
   "mail.magicLink.paid.body": "Set up on your phone or your computer. If you’re asked to sign in, enter the email below for a fresh link.",
   "mail.magicLink.paid.action": "Open Setup",

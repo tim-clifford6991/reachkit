@@ -1,6 +1,5 @@
 // SPEC §5 — the hosted address's one DNS record, as setup, Settings, Overview and the mails state
-// it. `dns` has exactly two shapes, the record or the stated pending one, never a blank. Pure: the
-// edge hostname is passed in.
+// it. Pure: the edge hostname is passed in.
 import { HOSTED_SITE_EDGE_FROM } from "@/lib/config/constants/publish";
 import { hostFor } from "../destinations/hosted/label";
 
@@ -9,12 +8,6 @@ export interface DnsRecord {
   type: "CNAME";
   name: string;
   value: string;
-}
-
-/** The pending line, as a shape rather than an absence. */
-export interface DnsPending {
-  pending: "no_domain_yet";
-  copy: "setup.destination.dnsPending";
 }
 
 /** Whether a hosted host connected at `since` keeps the shared edge. `null`, not connected yet, is read as connecting
@@ -37,27 +30,6 @@ export function recordForHost(a: {
 }): DnsRecord | null {
   const dot = a.hostname.indexOf(".");
   if (dot === -1) return null;
-  const record = dnsRecordFor({
-    siteDomain: a.hostname.slice(dot + 1),
-    cnameTarget: a.siteEdge,
-    label: a.hostname.slice(0, dot),
-  });
-  return "pending" in record || record.name !== a.hostname ? null : record;
-}
-
-/** The `<label>.{customer-domain}` CNAME (SPEC §5), or the pending shape with no site address yet. The label follows
- *  the field being typed; `null` is the default. */
-export function dnsRecordFor(a: {
-  siteDomain: string | null;
-  cnameTarget: string;
-  label?: string | null;
-}): DnsRecord | DnsPending {
-  if (a.siteDomain === null) {
-    return { pending: "no_domain_yet", copy: "setup.destination.dnsPending" };
-  }
-  return {
-    type: "CNAME",
-    name: hostFor({ label: a.label ?? null, domain: a.siteDomain }),
-    value: a.cnameTarget,
-  };
+  const name = hostFor({ label: a.hostname.slice(0, dot), domain: a.hostname.slice(dot + 1) });
+  return name === a.hostname ? { type: "CNAME", name, value: a.siteEdge } : null;
 }

@@ -61,7 +61,6 @@ beforeAll(async () => {
  */
 const APPROVED_EXPORTS = [
   "aiMode",
-  "competitorsDomain",
   // SPEC §6, owner D49 (2026-10-05, issue 1270): Labs keyword overview,
   // for the search volume of a market's terms.
   "keywordOverview",
@@ -152,8 +151,6 @@ describe('BP-008 decision 1 — "a generic dataforseo(endpoint, params) with a r
     void dataforseo.aiMode(null as never, { query: "x", mode: "std", loadAsyncAiOverview: false });
     // @ts-expect-error — keywordSuggestions admits no loadAsyncAiOverview.
     void dataforseo.keywordSuggestions(null as never, { seed: "x", rows: 50, loadAsyncAiOverview: false });
-    // @ts-expect-error — competitorsDomain admits no loadAsyncAiOverview.
-    void dataforseo.competitorsDomain(null as never, { domain: "x", loadAsyncAiOverview: false });
   }
   void _noSignatureAdmitsForbiddenArguments;
 
@@ -301,7 +298,6 @@ describe("the transport sends only the paths the endpoint modules use (BUILD §6
     rankedKeywords: [{ run: () => dataforseo.rankedKeywords(fakeCostContext().ctx, { domain: "example.com", rows: constants.PRICE_BOOK.RANKED_FREE_ROWS, locale: US }), sent: ["POST /v3/dataforseo_labs/google/ranked_keywords/live"] }],
     keywordSuggestions: [{ run: () => dataforseo.keywordSuggestions(fakeCostContext().ctx, { seed: "crm", rows: constants.VENDOR.suggestionsRows, volume: { min: 0, max: 1000, maxDifficulty: 50 }, locale: US }), sent: ["POST /v3/dataforseo_labs/google/keyword_suggestions/live"] }],
     keywordOverview: [{ run: () => dataforseo.keywordOverview(fakeCostContext().ctx, { keywords: ["crm"], locale: US }), sent: ["POST /v3/dataforseo_labs/google/keyword_overview/live"] }],
-    competitorsDomain: [{ run: () => dataforseo.competitorsDomain(fakeCostContext().ctx, { domain: "example.com", locale: US }), sent: ["POST /v3/dataforseo_labs/google/competitors_domain/live"] }],
     serpOrganic: [
       { run: () => dataforseo.serpOrganic(fakeCostContext().ctx, { query: "crm", mode: "live", loadAsyncAiOverview: false, locale: US, scope: SCOPE, freshnessDays: 7 }), sent: ["POST /v3/serp/google/organic/live/advanced"] },
       {

@@ -18,7 +18,6 @@ export const SETUP_COPY = Object.freeze({
   "setup.refused.no-access": "We found no subscription on this account, so setup can’t start. You can still cancel or export in Settings.",
   // ── The two arms' own lines ───────────────
   "setup.address.assurance": "We check this site and put your pages live on it.",
-  "setup.competitors.add.placeholder.first": "competitor.com",
 
   // ── The site address ──────────────────────────────────────
   "setup.address.label": "Your website",
@@ -31,39 +30,6 @@ export const SETUP_COPY = Object.freeze({
    * they can cancel without finishing setup. */
   "setup.address.refused.unreachable": "We can’t reach that website. Check the spelling, or write to hello@reachkit.app for help.",
   "setup.address.missing": "Enter your website to start.",
-
-  // ── Your market ───────────────────────────────────────────
-  "setup.market.change": "Change",
-  /** The empty card asks them to state their market in their own words, with nothing pre-filled and
-   * nothing presented as inferred. */
-  "setup.market.state-it": "Describe your market in a few words.",
-  "setup.market.label": "Your market, in a few words",
-  "setup.market.placeholder": "payroll software for small teams",
-  "setup.market.missing": "Describe your market to start.",
-
-  // ── Competitors ───────────────────────────────────────────
-  "setup.competitors.title": "Competitors",
-  "setup.competitors.concluded": "We found these competitors and update them every month. Remove or add any.",
-  "setup.market.concluded": "We read this from your site and update it every Monday. Change it only if it’s wrong.",
-  /** Waiting on the market, never "none found". */
-  "setup.competitors.awaiting-market": "We suggest competitors once you describe your market.",
-  "setup.competitors.seeking": "Looking for competitors in your market…",
-  /** A known market whose suggestions came back empty. */
-  "setup.competitors.none-found": "We found no competitors yet. Add up to five, or carry on and we keep looking.",
-  /** The limit is stated on screen rather than silently enforced. `{max}` is
-   * `BATTERY.COMPETITORS_MAX`. */
-  /** The count chosen and the limit, both slots. */
-  "setup.competitors.limit": "{chosen} of {max}",
-  "setup.competitors.add.label": "Add a competitor",
-  "setup.competitors.add.placeholder": "add another",
-  "setup.competitors.add.action": "Add",
-  /** The accessible name on a chosen tag's ×, naming the rival it takes out. */
-  "setup.competitors.remove": "Remove {rival}",
-  "setup.competitors.refused.not-a-domain": "That isn’t a web address. Enter one like competitor.com.",
-  "setup.competitors.refused.does-not-resolve": "We can’t find a website at that address. Check the spelling.",
-  "setup.competitors.refused.own-domain": "That’s your own site, not a competitor.",
-  "setup.competitors.refused.already-present": "That site is already on your list.",
-  "setup.competitors.refused.set-full": "Your list is full. Remove a competitor to add another.",
 
   // ── Destination ──────────────────────────────────────────
   // No mode pair and no mode title (SPEC §7): the card is headed with `settings.publishing.title`.
@@ -130,17 +96,6 @@ export const SETUP_COPY = Object.freeze({
   "setup.destination.guide.generic.1": "Sign in where you manage {zone} and open its DNS records.",
   "setup.destination.guide.generic.2": "Add a CNAME record with the fields shown. In Name, enter {name}, or {host} if it asks for the full name.",
   "setup.destination.guide.generic.3": "Save the record. If your provider offers a proxy or forwarding for it, leave that off.",
-  /** The written line that stands where the record will sit until a site address is given — never a
-   * blank, dash or placeholder. */
-  "setup.destination.dnsPending": "Your line shows once you enter your website.",
-
-  // ── The subdomain label (SPEC §5) ─────────────
-  // The two words its state is read as ("waiting for DNS", "live") are in `settings.ts`.
-  "setup.destination.label.label": "The first part of the address",
-  /** The one written line for a label that is not a label at all. */
-  "setup.destination.label.refused.invalid": "That name can’t be used here. Try another short word.",
-  /** The one written line for a label somebody else already serves at. */
-  "setup.destination.label.refused.taken": "That name is already taken. Try another.",
 
   // ── The waiting screen ────────────────────────────────────
   "setup.waiting.head": "Your first page is coming",
@@ -155,16 +110,6 @@ export const SETUP_COPY = Object.freeze({
   "setup.waiting.stage.finding-pages": "Finding pages worth writing",
   "setup.waiting.stage.writing-your-first-page": "Writing your first page",
   "setup.waiting.stage.checking-it": "Checking it against your facts",
-
-  // ── Your voice (SPEC §5) ─
-  // §5's "The site profile is confirmed here": the page inventory, the site name and the editable
-  // brand voice.
-  "setup.profile.voice.label": "How your pages sound",
-  /** Above an empty voice box, where no voice has been read of the site yet — the free scan does not
-   * read one, and the deep pass that does runs after this submit. */
-  "setup.profile.voice.unread": "We haven’t read how your site sounds yet. Describe it, or leave this empty and we’ll read it.",
-  /** The note under the voice box: the same text is editable in Settings afterwards. */
-  "setup.profile.voice.later": "You can change this later in Settings.",
 
   // ── The release notice ──────────────────────────────────
   // The one written sentence that travels with a founder into the app when their pass did not
@@ -199,98 +144,42 @@ export const SETUP_COPY = Object.freeze({
   /** A refusal after a stored change: `{line}` is the refusal's own sentence. */
   "setup.remeasure.saved": "Saved. {line}",
 
-  // ── The five steps (SPEC §5) ──────────────────────
-  // No line says "on the right": that is false on a phone, where the panel sits under the question.
-
-  /** The one-word labels on the daisyUI `steps` indicator, three equal columns. */
+  // ── The two steps (SPEC §5) ──────────────────────
+  /** The one-word labels under the step bars. */
   "setup.step.site": "Site",
-  "setup.step.check": "Details",
   "setup.step.publishing": "Connect",
 
-  "setup.step.time": "Two quick checks, then one line to paste.",
+  "setup.step.time": "One quick check, then one line to paste.",
 
-  /** One question per step — the screen's `<h1>`. */
   "setup.step.site.question": "Is This Your Business?",
-  "setup.step.check.question": "What We Found on Your Site",
-  "setup.step.publishing.question": "Connect Your Website",
 
-  /** The line under each question. */
+  /** The same two where the account holds no website yet. */
+  "setup.step.site.question.empty": "What’s Your Website?",
+  "setup.step.site.line.empty": "That’s all we need. We read the rest from it.",
+
   "setup.step.site.line": "We write every page from this site. Fix anything wrong.",
-  "setup.step.check.line": "Open a section to change it, or carry on.",
   /** No hour: each site sets its own publish time. */
   "setup.step.publishing.line": "Connect once. Every page after goes live by itself.",
-  /** Connect's line where no pass is writing the first page. */
-  "setup.connect.lead": "Your first page goes live once your website is connected.",
 
-  /** The controls at the foot of every step, Check included. */
-  "setup.back": "Back",
   "setup.continue": "Save and Continue",
 
-  // ── Check: here's what we read ─────────────────────────────────────
-  /** `{time}` is when the running pass began, on the founder's clock. Shown only while a pass runs. */
-  "setup.check.status": "Checking your buyers and competitors · started {time}",
   /** The pass's step and when the pass began, on the founder's clock: `{step}` is the step's own line. */
   "setup.pass.started": "{step} · started {time}",
-  /** `{n}` is the inventory's own row count — what was read, never a target. */
-  "setup.check.pages": "{n} pages read",
-  "setup.check.business": "Your Business",
-  "setup.check.market": "Your Market and Competitors",
-  "setup.check.market.summary": "{market} · {n} competitors",
-  "setup.check.voice": "How Your Pages Sound",
-  "setup.check.asks.summary": "Answer any, or none.",
-  /** Before the profile crawl has read a page. */
-  "setup.check.unread": "We’re still reading your site, so carry on. You can change what we find in Settings.",
 
   // ── After setup: the week that needs nothing more ──────────────────
   "setup.next.after": "After This, Nothing to Do",
 
-  // ── Step two: what we learned about your business (SPEC §5) ──
-  // The groups below are the confirmed business profile's
-  // (`src/lib/site-profile/business/types.ts`): what you do, sell, serve, promise, the words you
-  // use, the facts.
-
-  /** Under the pages-read chips. */
-  "setup.business.assurance": "We never invent prices, people or reviews. Facts about you come from your site and from you.",
-  "setup.business.group.job": "What You Do",
-  "setup.business.group.products": "What You Sell",
-  "setup.business.group.audienceTerms": "Who you serve",
-  "setup.business.group.claims": "What You Promise",
-  "setup.business.group.vocabulary": "Words You Use",
-  "setup.business.group.facts": "Facts We Can Quote",
-  /** The quiet note beside each group head. `{max}` is the list's own
-   *  bound, from `VOICE_LIST_MAX`. */
-  "setup.business.group.products.note": "up to {max}",
-  "setup.business.group.job.note": "one sentence",
-  "setup.business.group.audienceTerms.note": "2 to {max}",
-  "setup.business.group.claims.note": "we may repeat these",
-  "setup.business.group.vocabulary.note": "so pages sound like you",
-  "setup.business.group.facts.note": "in your own words, from your own pages",
-  /** The accessible name on an item's ×. `{item}` is the founder's own
-   *  text, data and never composed words. */
-  "setup.business.remove": "Remove {item}",
-  "setup.business.add": "Add",
-  /** The label on a group's own add field. `{group}` is the group head
-   *  above it, so the field is named even when the head is scrolled off. */
-  "setup.business.add.label": "Add to {group}",
-  "setup.business.empty": "Nothing read for this yet. Add what we missed.",
-  "setup.business.full": "This list is full. Remove one to add another.",
-  // SPEC §5: the five optional questions, each one field, on this step and in Settings › Your
-  // business.
+  // SPEC §5: the five optional questions, each one field, in Settings › Your business.
   "setup.business.questions": "Five Things Only You Know",
-  "setup.business.questions.note": "Optional. We use an answer in your pages as something you told us.",
   "setup.business.question.buyers": "Who buys from you, and why?",
   "setup.business.question.edge": "What do you do that your competitors don’t?",
   "setup.business.question.asked": "What do buyers ask before they buy?",
   "setup.business.question.result": "A result a customer got, in numbers if you have them",
   "setup.business.question.byline": "Your name and one line about you, shown on your pages as the writer",
 
-  // ── Step four: your voice ───────────────────────────────────────────
-  /** The second list on the voice step — the claims the site never makes
-   *  and ReachKit must not start making (`VoiceSummary.claimsToAvoid`). */
-  "setup.voice.never": "Never say",
-
-
   // ── SPEC §5: the DNS record as its own step after setup.
+  /** Links to Settings › Your Business, where the website is changed. */
+  "setup.connect.wrong-site": "Not your website? Change it",
   "setup.connect.title": "Connect Your Website",
   // The two ways onward. Neither is a lesser path, and the note under them says so.
   "setup.connect.later": "Do This Later",
@@ -337,6 +226,8 @@ export const SETUP_COPY = Object.freeze({
   // search in, filled with what was read of the site.
   "setup.locale.label": "Where your buyers are",
   "setup.locale.option": "{country} · {language}",
+  /** The question where nothing is read yet: the first pass reads the home page. */
+  "setup.locale.unread": "We’ll read this from your website",
   "setup.place.label": "City or area you serve",
   "setup.place.note": "Leave it empty if you sell nationwide or online.",
   "setup.locale.note": "Your pages are written in this language.",

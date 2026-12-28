@@ -181,7 +181,7 @@ describe('BP-008 error behaviour — "A vendor error, a timeout or an unparseabl
 });
 
 describe("BUILD §6.5 — a cap-skipped call is `not_attempted` and never reaches the vendor", () => {
-  it.each(["rankedKeywords", "keywordSuggestions", "competitorsDomain"] as const)(
+  it.each(["rankedKeywords", "keywordSuggestions"] as const)(
     "%s under a spent cap returns `unmeasured / not_attempted`",
     async (name) => {
       const stub = stubVendorFetch(() => envelope({ items: [] }));
@@ -189,9 +189,7 @@ describe("BUILD §6.5 — a cap-skipped call is `not_attempted` and never reache
       const result =
         name === "rankedKeywords"
           ? await labs.rankedKeywords(ctx, { locale: { country: "US", language: "en" }, domain: "example.com", rows: 50 })
-          : name === "keywordSuggestions"
-            ? await labs.keywordSuggestions(ctx, { locale: { country: "US", language: "en" }, seed: "crm", rows: 50, volume: WINDOW })
-            : await labs.competitorsDomain(ctx, { locale: { country: "US", language: "en" }, domain: "example.com" });
+          : await labs.keywordSuggestions(ctx, { locale: { country: "US", language: "en" }, seed: "crm", rows: 50, volume: WINDOW });
 
       expect(result.kind).toBe("unmeasured");
       if (result.kind !== "unmeasured") throw new Error("unreachable");
@@ -219,14 +217,6 @@ describe("BUILD §6.1 price book — each call reserves the pinned price, read f
     await labs.keywordSuggestions(ctx, { locale: { country: "US", language: "en" }, seed: "crm software", rows: 50, volume: WINDOW });
     expect(calls[0]?.costCents).toBe(constants.PRICE_BOOK.SUGGESTIONS_COST_C);
     expect(stub.tasks[0]).toMatchObject({ keyword: "crm software", limit: constants.VENDOR.suggestionsRows });
-  });
-
-  it("competitorsDomain reserves PRICE_BOOK.COMPETITORS_DOMAIN_COST_C at the row count that price is derived from", async () => {
-    const stub = stubVendorFetch(() => envelope({ items: [] }));
-    const { ctx, calls } = fakeCostContext();
-    await labs.competitorsDomain(ctx, { locale: { country: "US", language: "en" }, domain: "example.com" });
-    expect(calls[0]?.costCents).toBe(constants.PRICE_BOOK.COMPETITORS_DOMAIN_COST_C);
-    expect(stub.tasks[0]).toMatchObject({ target: "example.com", limit: constants.VENDOR.competitorsDomainRows });
   });
 });
 
@@ -272,14 +262,6 @@ describe('BUILD §6.4 — "Cache windows: own domain 7d · rivals 30d … sugges
     await labs.keywordSuggestions(ctx, { locale: { country: "US", language: "en" }, seed: "crm", rows: 50, volume: WINDOW });
     expect(calls[0]?.freshnessDays).toBe(constants.CACHE_WINDOWS_D.suggestions);
   });
-
-  it("competitorsDomain passes CACHE_WINDOWS_D.rival — a warm-start supplement keyed on the customer's rankings", async () => {
-    stubVendorFetch(() => envelope({ items: [] }));
-    const { ctx, calls } = fakeCostContext();
-    await labs.competitorsDomain(ctx, { locale: { country: "US", language: "en" }, domain: "example.com" });
-    expect(calls[0]?.freshnessDays).toBe(constants.CACHE_WINDOWS_D.rival);
-  });
-
   it("the cache key separates row counts, seeds and domains, and carries the pinned locale (BUILD §6.3a)", async () => {
     stubVendorFetch(() => envelope({ items: [] }));
     const { ctx, calls } = fakeCostContext();
@@ -335,7 +317,7 @@ describe("keywordSuggestions buys inside the right-sizing window (issue 846)", (
   });
 });
 
-describe("BUILD §6.3 — keywordSuggestions and competitorsDomain parse into their product rows", () => {
+describe("BUILD §6.3 — keywordSuggestions parses into its product rows", () => {
   it("keywordSuggestions returns keyword, volume and difficulty, defaulting a missing volume to 0 and a missing difficulty to null", async () => {
     stubVendorFetch(() =>
       envelope({
@@ -356,47 +338,6 @@ describe("BUILD §6.3 — keywordSuggestions and competitorsDomain parse into th
       { keyword: "crm tool", searchVolume: 0, difficulty: null },
     ]);
   });
-
-  it("competitorsDomain reads each competitor's footprint and the target's own from full_domain_metrics (issue 858)", async () => {
-    stubVendorFetch(() =>
-      envelope({
-        items: [
-          { domain: "example.com", intersections: 3, full_domain_metrics: { organic: { count: 3 } } },
-          { domain: "zapier.com", intersections: 2, full_domain_metrics: { organic: { count: 218224 } } },
-          { domain: "small.io", intersections: 1 },
-        ],
-      })
-    );
-    const { ctx } = fakeCostContext();
-    const result = await labs.competitorsDomain(ctx, { locale: { country: "US", language: "en" }, domain: "example.com" });
-
-    if (result.kind !== "measured") throw new Error("expected measured");
-    expect(result.value).toEqual([
-      { domain: "zapier.com", overlapKeywords: 2, rankedCount: 218224, ownRankedCount: 3 },
-      { domain: "small.io", overlapKeywords: 1, ownRankedCount: 3 },
-    ]);
-  });
-
-  it("competitorsDomain drops the target the vendor lists as its own first competitor", async () => {
-    stubVendorFetch(() =>
-      envelope({
-        items: [
-          { domain: "Example.com", intersections: 900 },
-          { domain: "rival-one.com", intersections: 320 },
-          { domain: "rival-two.com" },
-        ],
-      })
-    );
-    const { ctx } = fakeCostContext();
-    const result = await labs.competitorsDomain(ctx, { locale: { country: "US", language: "en" }, domain: "example.com" });
-
-    expect(result.kind).toBe("measured");
-    if (result.kind !== "measured") throw new Error("unreachable");
-    expect(result.value).toEqual([
-      { domain: "rival-one.com", overlapKeywords: 320 },
-      { domain: "rival-two.com", overlapKeywords: 0 },
-    ]);
-  });
 });
 
 // Type-level witnesses (checked by `npm run typecheck`, never executed) —
@@ -408,8 +349,6 @@ describe("BUILD §6.3 — keywordSuggestions and competitorsDomain parse into th
     void labs.rankedKeywords(null as never, { domain: "x", rows: 50, mode: "std" });
     // @ts-expect-error — keywordSuggestions admits no `mode`.
     void labs.keywordSuggestions(null as never, { seed: "x", rows: 50, volume: WINDOW, mode: "std" });
-    // @ts-expect-error — competitorsDomain admits no `mode`.
-    void labs.competitorsDomain(null as never, { domain: "x", mode: "std" });
   }
   void _noLabsCallAdmitsAMode;
 

@@ -212,8 +212,8 @@ function pathOf(address: string): string | null {
   }
 }
 
-/** A version starts from its live page's record; what made that page the site's first is not the version's. */
-function ofItsOwn(meta: DraftInsert["meta"]): DraftInsert["meta"] {
+/** A page's record without what made it the site's first: a version of a live page never was, and a page left with its website no longer is. */
+export function ofItsOwn(meta: DraftInsert["meta"]): DraftInsert["meta"] {
   if (typeof meta !== "object" || meta === null) return meta;
   return Object.fromEntries(Object.entries(meta).filter(([key]) => !["first_page", "free_page", "next_from"].includes(key)));
 }

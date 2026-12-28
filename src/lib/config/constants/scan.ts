@@ -367,9 +367,6 @@ export const TIMING = Object.freeze({
    *  (`MAINTENANCE_TICK_MINUTES`), so a wider margin never delays a row by
    *  more than the tick it would have waited for anyway. */
   sweepMarginS: 30,
-  // A rival suggestion call is bounded so setup is never held on suggestions:
-  // on timeout `SuggestionState` stays `none_found`. Seconds, like its neighbours.
-  suggestCeilingS: 3,
 } as const);
 
 /** BUILD §5's four score bands, as lower bounds on a 0–100 score:

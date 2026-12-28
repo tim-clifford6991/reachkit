@@ -9,7 +9,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { BATTERY } from "../../../src/lib/config/constants.ts";
 import type { Profile } from "../../../src/lib/market/questions/profile.ts";
 import type { SuggestionRow } from "../../../src/lib/market/questions/market-set.ts";
-import { derivableMarket, rederiveQuestions } from "../../../src/lib/market/questions/rederive.ts";
 import { passesRelevanceGuard, selectTwelve } from "../../../src/lib/market/questions/select.ts";
 import { qualifyingDemand } from "../../../src/lib/opportunities/winnability/bars.ts";
 import {
@@ -151,29 +150,5 @@ describe("the relevance guard for a rival's rows", () => {
     // The brand is the whole label, never its parts.
     expect(passesRelevanceGuard("user pilot alternatives", profile, undefined, ["user-pilot.com"])).toBe(false);
     expect(passesRelevanceGuard("pilot training courses", profile, undefined, ["user-pilot.com"])).toBe(false);
-  });
-});
-
-describe("a category corrected at setup re-derives with the same pool and steps", () => {
-  it("a thin stored market yields questions where the 50/mo cut yielded none", () => {
-    const carried = derivableMarket({
-      profile: PROFILE,
-      ownRanked: OWN_RANKED, proven: PROVEN,
-      suggestions: [
-        { keyword: "employee scheduling app", volume: 20 },
-        { keyword: "shift planner", volume: 4 },
-      ],
-      pool: [
-        { keyword: "deputy alternatives", volume: 10, rival: "deputy.com" },
-        { keyword: "rota", volume: 3, rival: null },
-      ],
-    });
-    expect(carried.market).toEqual([{ keyword: "employee scheduling app", volume: 20 }]);
-    expect(carried.pool).toEqual([{ keyword: "deputy alternatives", volume: 10, rival: "deputy.com" }]);
-
-    const questions = rederiveQuestions({ ...carried, category: "employee scheduling" });
-    expect(questions.map((q) => q.search)).toEqual(
-      expect.arrayContaining(["employee scheduling app", "deputy alternatives"])
-    );
   });
 });
