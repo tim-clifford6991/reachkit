@@ -109,6 +109,8 @@ async function writeSite(siteId: string, a: SetupSubmission): Promise<void> {
     await writeSiteMarket(siteId, { stored: { ...EMPTY_STORED_MARKET, lastChange: null }, domain: a.domain, category: null, competitors: [], locale: null });
     await forgetDescription(siteId);
   }
+  // Before the country and market below, which its page may say.
+  await (await import("@/lib/free-page/live")).adoptPage(siteId, a.domain);
   await writeLocale(siteId, { domain: a.domain, asked: a.locale });
   await writePlace(siteId, a.place);
   await adoptReport(siteId, a.domain);

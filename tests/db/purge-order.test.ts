@@ -1,4 +1,4 @@
-// The account purge cannot stop half way: every table referring to a table it empties is emptied first, and nothing cascades. A date's one draft and the access gate's query run on the same full schema.
+// The account purge cannot stop half way: every table referring to a table it empties is emptied first, and nothing cascades. A date's one draft and the access gate's query, and the prune of re-score runs, run on the same full schema.
 import { beforeAll, expect, it, vi } from "vitest";
 import { stubEnv } from "../jobs/env-fixture";
 import { applyEnvFixture } from "../mail/env-fixture";
@@ -33,6 +33,15 @@ it("a deleted customer's kept contact: no customer session reaches it, and it ho
     for (const privilege of ["select", "insert", "update", "delete"]) expect(value(`select has_table_privilege('${role}', 'churned_contacts', '${privilege}');`)).toBe("f");
   }
   expect(value("select string_agg(column_name, ',' order by column_name) from information_schema.columns where table_name = 'churned_contacts';")).toBe("churned_at,email,name,reason");
+});
+it("a sealed sign-in link is out of every customer session's reach, its own account's too", () => {
+  const value = (sql: string): string | undefined => psqlRows(sql)[0]?.[0];
+  expect([value("select relrowsecurity from pg_class where oid = 'public.signin_links'::regclass;"), value("select count(*) from pg_policies where tablename = 'signin_links';")]).toEqual(["t", "0"]);
+  for (const role of ["anon", "authenticated"]) {
+    for (const privilege of ["select", "insert", "update", "delete", "truncate", "references", "trigger"]) expect(value(`select has_table_privilege('${role}', 'signin_links', '${privilege}');`)).toBe("f");
+  }
+  for (const privilege of ["select", "insert", "update", "delete"]) expect(value(`select has_table_privilege('service_role', 'signin_links', '${privilege}');`)).toBe("t");
+  expect(value("select count(*) from information_schema.columns where table_schema = 'public' and table_name = 'users' and column_name like 'signin_link%';")).toBe("0");
 });
 it("a date holds one draft whatever its state, dateless drafts are no duplicates, and a grounded passage is written once", () => {
   const add = (sql: string): string => psqlRows(`${sql} returning id;`)[0]![0]!;
@@ -81,6 +90,26 @@ it("the access gate: the owner's account has access with its term over, a custom
     const [[owner], [paying]] = [cases[0]!, cases.at(-1)!];
     psql(["-v", "ON_ERROR_STOP=1", "-c", `update sites set is_test = true where id in ('${owner}', '${paying}');`]);
     expect([await hasActiveAccess(paying), await payingSitesAt(new Date())]).toEqual([true, counted - 1]);
+  } finally {
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+  }
+});
+it("the daily prune of re-score runs keeps the newest, one not finished, the guard's count and the deployed derivation's, however old", async () => {
+  psql(["-v", "ON_ERROR_STOP=1", "-c", `insert into rescore_runs (summary, requested_at, finished_at, derivation, scans_unreadable) values ${[
+    ["deployed", 90, "here", 0], ["gone", 80, "old", 0], ["unfinished", 70, "old", null], ["counted", 60, "old", 0], ["gone too", 50, "old", null], ["newest", 40, "old", null],
+  ].map(([name, days, derivation, unreadable]) => `('${name}', now() - interval '${days} days', ${name === "unfinished" ? "null" : "now()"}, '${derivation}', ${unreadable})`).join(", ")};`, "-c", "notify pgrst, 'reload schema';"]);
+  const left = () => psqlRows("select summary from rescore_runs order by summary;").flat();
+  stubEnv(false);
+  vi.stubEnv("SUPABASE_URL", REST_URL);
+  vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", SERVICE_ROLE_KEY);
+  vi.stubGlobal("fetch", loopbackFetch);
+  try {
+    const { rescoreRunsPrune } = await import("@/lib/scan/derivation");
+    await rescoreRunsPrune(new Date(), "here", false);
+    expect(left()).toHaveLength(6);
+    await vi.waitFor(() => rescoreRunsPrune(new Date(), "here", true), { timeout: 10_000, interval: 250 });
+    expect(left()).toEqual(["counted", "deployed", "newest", "unfinished"]);
   } finally {
     vi.unstubAllGlobals();
     vi.unstubAllEnvs();

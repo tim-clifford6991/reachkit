@@ -92,7 +92,7 @@ export interface Checkout {
   readonly scanId: string | null;
   /** The address it was opened or paid with. */
   readonly email: string | null;
-  readonly status: "open" | "complete" | "expired" | null;
+  readonly status: string | null;
   readonly createdAt: number;
   readonly endsAt: number;
 }

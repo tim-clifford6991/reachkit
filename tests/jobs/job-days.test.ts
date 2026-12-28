@@ -133,3 +133,12 @@ it("an obligation that throws is retried alone: the one before it is not asked a
   const { jobs } = await import("@/jobs");
   for (const job of jobs.filter((j) => j.id.startsWith("account/"))) expect(boundsOf(job)).toEqual({ concurrency: { limit: 1 } });
 });
+
+it("an obligation that keeps failing stops none behind it, and the run says that it failed", async () => {
+  stubEnv(false);
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  const { runObligations } = await import("@/jobs/account-maintenance"), asked: string[] = [];
+  const obligation = (name: string, down = false) => ({ name, due: async () => (down ? Promise.reject(new Error("down")) : (asked.push(name), [])), handOff: async () => ({ done: true as const }) });
+  await expect(runObligations([obligation("free-pages", true), obligation("owner-digest")], { data: {}, now: new Date() })).rejects.toThrow("down");
+  expect(asked).toEqual(["owner-digest"]);
+});

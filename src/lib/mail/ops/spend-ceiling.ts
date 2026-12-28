@@ -8,18 +8,20 @@ import { readDaySpendCents, readDayCeilingCents } from "@/lib/costs/daily";
 import type { LedgerUnreadable, SpendAlert } from "@/lib/costs/daily";
 import { buildSpendCeilingAlert } from "../templates/ops";
 import type { OpsOccasion, OpsSubject, SpendAlertInput } from "../templates/ops";
-import { claimOwnerMail, mailOwners, releaseOwnerMail, tellOwner } from "./incident";
+import { claimOwnerMail, mailOwners, releaseOwnerMail, tellOnce, tellOwner } from "./incident";
 
 function log(occasion: OpsOccasion, outcome: string): void {
   console.warn(JSON.stringify({ event: "ops_spend_alert", occasion, outcome }));
 }
+
+const figures = (a: { spentCents: number; ceilingCents: number }): string => `${Math.round(a.spentCents)} of ${Math.round(a.ceilingCents)} cents`;
 
 /** Sends a refused spend to every owner address, or stores a warning or a free-path bound for the digest; each result is logged,
  *  never raised. True when at least one address was accepted, or the row was stored. */
 export async function sendOpsAlert(a: SpendAlertInput): Promise<boolean> {
   const mail = buildSpendCeilingAlert(a);
   if (mail === null) {
-    const code = a.occasion === "ledger-unreadable" ? a.reason : a.subject?.kind === "free-scan" ? a.subject.bound : `${Math.round(a.spentCents)} of ${Math.round(a.ceilingCents)} cents`;
+    const code = a.occasion === "ledger-unreadable" ? a.reason : a.subject?.kind === "free-scan" ? a.subject.bound : figures(a);
     return tellOwner(a.occasion, [code]);
   }
   return mailOwners(mail, `${new Date().toISOString().slice(0, 10)}/${JSON.stringify(a)}`, (outcome) => log(a.occasion, outcome));
@@ -69,14 +71,20 @@ export async function reportKillSwitchEngaged(): Promise<void> {
   });
 }
 
+/** The day's ceiling reached: mailed once a UTC day. The ceiling moves with the paying sites, so a later stop at another one is a digest row, once each. */
+async function tellDayCeiling(a: Exclude<SpendAlertInput, { occasion: "ledger-unreadable" }>): Promise<void> {
+  await tellOnce("day-ceiling", String(a.ceilingCents), async () => {
+    let mailed: boolean | null = null;
+    await tellOnce("day-ceiling", "mail", async () => (mailed = await sendOpsAlert(a)));
+    return mailed ?? tellOwner(a.occasion, [figures(a)]);
+  });
+}
+
 /** The cost seam's crossing sink, registered at boot behind a forwarder that loads this module on the first alert.
  *  Synchronous: a spending call never waits on an alert, so the send is started, not awaited, and swallows its own failures. */
 export function spendAlertSink(alert: SpendAlert): void {
-  void sendOpsAlert({
-    ...occasionOf(alert),
-    spentCents: alert.spentCents,
-    ceilingCents: alert.ceilingCents,
-  });
+  const input = { ...occasionOf(alert), spentCents: alert.spentCents, ceilingCents: alert.ceilingCents };
+  void (input.occasion === "reached" ? tellDayCeiling(input) : sendOpsAlert(input));
 }
 
 /** The cost seam's unreadable-ledger sink, registered the same way. */

@@ -51,6 +51,8 @@ export const CHECKOUT_SESSION_QUERY_KEY = "session_id";
 export const CHECKOUT_QUERY_KEY = "checkout";
 export const REFUSED_MARKER = "refused";
 export const LIMITED_MARKER = "limited";
+/** The website has a customer, so no press of Start can work. */
+export const SOLD_MARKER = "sold";
 /** Stripe's own way back, from a checkout that was left. */
 export const BACK_MARKER = "back";
 

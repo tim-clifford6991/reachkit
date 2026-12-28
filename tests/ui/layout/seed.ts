@@ -65,6 +65,7 @@ import {
   seededVolume,
   SETUP_COMPLETED_ON,
   sweepNow,
+  UNSEEN_DRAFT_ID,
   writeEvidence,
 } from "./seed-rows";
 
@@ -407,6 +408,11 @@ export function seedLiveAccount(): void {
     rivals: LIVE_RIVALS,
     publishing: LIVE_PUBLISHING,
   });
+  // A page that waits for its customer's press, on no day.
+  sql(
+    `insert into drafts (id, opportunity_id, site_id, state, title, body_md, hard_rules_passed, claim_check, transitions) select '${UNSEEN_DRAFT_ID}', d.opportunity_id, d.site_id, 'needs_attention', 'Which onboarding tool fits a team of ten?', d.body_md, true, ` +
+      `(select claim_check from drafts where id = '${LIVE_DRAFT_ID}'), '[{"from":"generating","to":"needs_attention","at":"2026-09-07T06:00:00.000Z","reason":"unseen"}]'::jsonb from drafts d where d.id = '${LIVE_DRAFTS[2]!.id}';`
+  );
   // Its week opens on Monday, not on the day the row was inserted.
   sql(`update sites set created_at = '${LIVE_ACCOUNT.createdAt.toISOString()}' where id = '${LIVE_ACCOUNT.siteId}';`);
   seedMeasuredWeeks(LIVE_ACCOUNT);
@@ -455,8 +461,8 @@ export function seedUnconnectedAccount(): void {
     publishing: WEEK_ZERO_PUBLISHING,
   });
   sql(
-    `insert into destinations (site_id, kind, config, health, health_reason, hostname, hostname_state, created_at) values ` +
-      `('${siteId}', 'hosted', null, 'expired', 'dns_unset', '${UNCONNECTED_HOST}', 'pending_dns', '${HOSTED_SITE_EDGE_FROM}');`
+    `insert into destinations (site_id, kind, health, health_reason, hostname, hostname_state, created_at) values ` +
+      `('${siteId}', 'hosted', 'expired', 'dns_unset', '${UNCONNECTED_HOST}', 'pending_dns', '${HOSTED_SITE_EDGE_FROM}');`
   );
 }
 
@@ -801,10 +807,10 @@ export function seedLedger(): void {
   }
   const yesterday = new Date(at - 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
   sql(
-    `insert into vendor_days (vendor, day, kind, domain, billed_cents, currency, estimated_cents, source) values ` +
-      `('dataforseo', '${yesterday}', 'usage', '', 21.4, 'usd', null, 'balance'), ` +
-      `('stripe', '2026-08-01', 'fixed', '', 99, 'eur', null, 'stripe_fees'), ` +
-      `('vercel', '2026-08-01', 'fixed', '', null, 'usd', null, 'not_reported');`
+    `insert into vendor_days (vendor, day, kind, billed_cents, currency, source) values ` +
+      `('dataforseo', '${yesterday}', 'usage', 21.4, 'usd', 'balance'), ` +
+      `('stripe', '2026-08-01', 'fixed', 99, 'eur', 'stripe_fees'), ` +
+      `('vercel', '2026-08-01', 'fixed', null, 'usd', 'not_reported');`
   );
 }
 
@@ -835,8 +841,8 @@ export function seedSetupAccount(): void {
   );
   // A hosted address waiting for its record, dated from the cutover so `/setup/connect` draws the site's own value.
   sql(
-    `insert into destinations (site_id, kind, config, health, health_reason, hostname, hostname_state, created_at) values ` +
-      `('${siteId}', 'hosted', null, 'expired', 'dns_unset', '${DEFAULT_HOSTED_LABEL}.${domain}', 'pending_dns', '${HOSTED_SITE_EDGE_FROM}');`
+    `insert into destinations (site_id, kind, health, health_reason, hostname, hostname_state, created_at) values ` +
+      `('${siteId}', 'hosted', 'expired', 'dns_unset', '${DEFAULT_HOSTED_LABEL}.${domain}', 'pending_dns', '${HOSTED_SITE_EDGE_FROM}');`
   );
 
   const measuredAt = new Date(SETUP_REPORT_AT);
@@ -1095,13 +1101,7 @@ export function seedSite(
     // deliberately so the live sweep photographs the omitted arm rather
     // than only the fixture route's grounded one — the arm the finding was
     // raised against is the arm the baselines hold.
-    //
-    // The *other* half of #268 — a record with no scan behind it — cannot
-    // be seeded at all: `opportunities.scan_id` is `not null references
-    // scans (id)`, so no row here can point at a scan that is not there.
-    // It is reachable in production through a deleted or unreadable
-    // opportunity, and `tests/publish/record/record.test.ts` holds it
-    // against the database double instead.
+    // A record with no scan behind it cannot be seeded; `tests/publish/record/record.test.ts` holds it.
     const bodyMd =
       draft.bodyMd ??
       "A paragraph of body copy, so the draft view renders a page rather than an empty one";

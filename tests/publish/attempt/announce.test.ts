@@ -73,7 +73,6 @@ function seed(a: { hostState?: "live" | "pending_dns" } = {}): void {
       hostname: HOST,
       hostname_state: a.hostState ?? "live",
       health: "ok",
-      config: null,
       deleted_at: null,
     },
   ]);

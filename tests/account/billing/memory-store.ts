@@ -183,8 +183,8 @@ export function memoryBillingStore(state: MemoryBilling): BillingStore {
       };
     },
 
-    async writeSubscriptionFacts(userId, facts: SubscriptionFacts) {
-      if (state.failWrite) return { ok: false };
+    async writeSubscriptionFacts(userId, facts: SubscriptionFacts, holding) {
+      if (state.failWrite || (holding !== undefined && find(userId)?.stripe_subscription_id !== holding)) return { ok: false };
       const patch: Partial<Writable<BillingRow>> = {
         ...(facts.stripe_subscription_id === null ? {} : { stripe_subscription_id: facts.stripe_subscription_id }),
         ...(facts.paid_through === null ? {} : { paid_through: facts.paid_through.toISOString() }),
@@ -197,8 +197,15 @@ export function memoryBillingStore(state: MemoryBilling): BillingStore {
       return patchUser(userId, patch) ? { ok: true } : { ok: false };
     },
 
-    async stampCancelled(userId, at) {
+    async takeSubscription(userId, a) {
       if (state.failWrite) return { ok: false };
+      if (find(userId)?.stripe_subscription_id !== a.from || find(userId)?.deleted_at !== null) return { ok: true, taken: false };
+      patchUser(userId, { stripe_subscription_id: a.subscriptionId, stripe_customer_id: a.customerId, paid_through: a.paidThrough.toISOString(), plan_status: a.planStatus, ...(a.ends ? {} : { cancelled_at: null }) });
+      return { ok: true, taken: true };
+    },
+
+    async stampCancelled(userId, at, holding) {
+      if (state.failWrite || (holding !== undefined && find(userId)?.stripe_subscription_id !== holding)) return { ok: false };
       return patchUser(userId, { cancelled_at: at === null ? null : at.toISOString() })
         ? { ok: true }
         : { ok: false };

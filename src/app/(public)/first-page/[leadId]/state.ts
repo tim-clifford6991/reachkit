@@ -3,14 +3,18 @@
 import type { CopyKey } from "@/lib/presentation/copy";
 import { measuredLocale, type Language } from "@/lib/locale/locales";
 import { asFailure, type FirstPageFailure } from "@/lib/mail/leads/giveaway";
-import { freePageSearch, leadStore, siteBoughtBy, type LeadRow } from "@/lib/mail/leads/store";
+import { freePageSearch, leadStore, type LeadRow } from "@/lib/mail/leads/store";
 import { carriedRow } from "@/lib/opportunities/choose";
 import { beatsOf } from "@/lib/opportunities/free-page";
 import { readOpportunity } from "@/lib/opportunities/row";
 import { opportunityStore } from "@/lib/opportunities/store";
 import { reportOrNone, type FreePageSection, type StoredReport } from "@/lib/scan/report";
 import { exampleState } from "@/lib/free-page/example";
-import { flowStateOf, type FlowState } from "@/lib/free-page/state";
+import { flowStateOf, soldAs, type FlowState } from "@/lib/free-page/state";
+import { waitingPage } from "@/lib/free-page/live";
+import { formatMoment } from "@/app/(account)/app/settings/next-page";
+import { readPublishingSettings } from "@/lib/publish/settings";
+import { siteZone } from "@/lib/scan/weekly/week";
 import { isDomainRemoved } from "@/lib/scan/removal";
 import { FIXTURE_REPORT } from "../../scan/[domain]/_fixture/states";
 import { missingPagesOf, type MissingPage } from "../../scan/[domain]/_problems/model";
@@ -32,6 +36,8 @@ export type FirstPageState =
   | { kind: "writing"; domain: string; scanId: string }
   // Paid: the site this lead bought from the scan; `search` is its written free page's, `day` the date a row on it is planned for.
   | { kind: "yours"; domain: string; search: string | null; day: string | null }
+  /** Their free page is written: `at` is when it goes live, or `null` until the website is connected. */
+  | { kind: "waits"; domain: string; title: string; at: string | null }
   | { kind: "live"; domain: string; search: string; url: string }
   | { kind: "failed"; domain: string; scanId: string; cause: CopyKey };
 
@@ -88,6 +94,8 @@ const FIXTURES: Readonly<Record<string, () => FirstPageState>> = {
   "example-failed": () => ({ kind: "failed", domain: FIXTURE_REPORT.domain, scanId: FIXTURE_REPORT.scanId, cause: CAUSE["writing-failed"] }),
   "example-removed": () => ({ kind: "removed", domain: "removed.example.com" }),
   "example-yours": () => ({ kind: "yours", domain: FIXTURE_REPORT.domain, search: FIXTURE_REPORT.freePage?.target.keyword ?? null, day: "2026-12-14" }),
+  "example-waits": () => ({ kind: "waits", domain: FIXTURE_REPORT.domain, title: FIXTURE_REPORT.freePage?.title.text ?? "", at: null }),
+  "example-dated": () => ({ kind: "waits", domain: FIXTURE_REPORT.domain, title: FIXTURE_REPORT.freePage?.title.text ?? "", at: formatMoment(new Date("2026-12-28T17:00:00.000Z"), "Europe/Berlin") }),
   "example-live": () => ({ kind: "live", domain: FIXTURE_REPORT.domain, search: FIXTURE_REPORT.freePage?.target.keyword ?? "", url: `https://${FIXTURE_REPORT.domain}/${FIXTURE_REPORT.freePage?.slug.text ?? ""}` }),
 };
 
@@ -107,6 +115,8 @@ async function paid(siteId: string, domain: string): Promise<FirstPageState> {
   if (search === null) return { kind: "yours", domain, search, day: null };
   const live = carriedRow((await store.refreshPages(siteId).catch(() => [])).map((page) => ({ ...page.row, url: page.url })), search);
   if (live !== undefined) return { kind: "live", domain, search, url: live.url };
+  const waits = await waitingPage(siteId, new Date());
+  if (waits !== null) return { kind: "waits", domain, title: waits.title, at: waits.at === null ? null : formatMoment(waits.at, siteZone((await readPublishingSettings(siteId)).timezone)) };
   // Only a new page is "a new page"; a past date that is not live is not stated.
   const planned = (await store.plannedRows(siteId).catch(() => [])).flatMap((row) => (row.planned_for == null ? [] : [{ ...readOpportunity(row), day: row.planned_for }])).filter((o) => o.family === "write" || o.family === "earn");
   const day = carriedRow(planned, search)?.day ?? null;
@@ -140,7 +150,8 @@ export async function resolveFirstPage(leadId: string): Promise<FirstPageState |
   const held = await leadStore().scanReport(lead.scan_id);
   if (!held.ok) throw new Error("first page: report read failed");
   if (held.report === null) return null;
-  const site = await siteBoughtBy(lead);
+  const site = await soldAs(lead);
+  if (site === "taken") return { kind: "taken", domain: lead.domain };
   if (site !== null) return paid(site, lead.domain);
   const report = lead.first_page_state === "pending" ? null : reportOrNone(held.report);
   if (report === null && lead.first_page_state !== "pending") return null;

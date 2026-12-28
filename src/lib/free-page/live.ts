@@ -1,29 +1,83 @@
 // SPEC §5 *The first week*: the free page a buyer read before paying is the first page of their site, stored and never written again.
 import { dbAdmin } from "@/lib/db";
 import type { FirstPage } from "@/lib/first-page";
+import { leadStore } from "@/lib/mail/leads/store";
+import { normaliseAddress } from "@/lib/mail/leads/suppress";
 import { unmeasured } from "@/lib/measure/measured";
 import { slugify } from "@/lib/opportunities/derive/candidate";
 import { opportunityStore } from "@/lib/opportunities/store";
-import { INTERRUPTED, stopReasonOf, WEBSITE_LEFT } from "@/lib/publish/record/needs-you";
-import { finishedPage, TIER } from "./store";
+import { INTERRUPTED, stopReasonOf, UNSEEN, WEBSITE_LEFT } from "@/lib/publish/record/needs-you";
+import { isDomainRemoved } from "@/lib/scan/removal";
+import { changeIdle, finishedPage, insertVisit, pageRowFor, TIER, visitOf } from "./store";
+
+/** No scan has it: read with it, a website's row is the one everyone gets. */
+const NOBODY = "00000000-0000-4000-8000-000000000000";
+
+/** The finished page a new customer brings, as a visit of their own: the one mailed to their address, of any website where they named none,
+ *  else the one made from their website. One made from another person's words is never among them, and a website that has a customer brings none. */
+export async function pageOfBuyer(a: { email: string; domain: string | null; siteId?: string }): Promise<{ scanId: string; domain: string } | null> {
+  const free = async (domain: string): Promise<boolean> => {
+    const { data, error } = await dbAdmin().from("sites").select("id").eq("domain", domain).neq("id", a.siteId ?? NOBODY).limit(1);
+    if (error !== null) throw new Error(`free-page.pageOfBuyer: ${error.message}`);
+    return data.length === 0 && !(await isDomainRemoved(domain));
+  };
+  if (a.domain !== null && !(await free(a.domain))) return null;
+  const read = await leadStore().leadsForAddress(normaliseAddress(a.email));
+  if (!read.ok) throw new Error("free-page.pageOfBuyer: leads unread");
+  let own: { scanId: string; domain: string; at: string } | null = null;
+  for (const { flow, scan_id: scanId, domain } of read.leads) {
+    if (flow !== true || (a.domain ?? domain) !== domain) continue;
+    const at = (await finishedPage(scanId))?.writtenAt;
+    if (at !== undefined && at > (own?.at ?? "") && (a.domain !== null || (await free(domain)))) own = { scanId, domain, at };
+  }
+  if (own !== null || a.domain === null) return own;
+  const row = await pageRowFor({ id: NOBODY, domain: a.domain });
+  // The row is its first visitor's visit, whose link must not become this buyer's.
+  return row?.state === "written" ? { scanId: await insertVisit({ domain: a.domain, network: null, ref: null, cameFrom: null }), domain: a.domain } : null;
+}
+
+/** The website named at setup brings its page too, where the payment brought none. A failure leaves the site without one, never without its setup. */
+export async function adoptPage(siteId: string, domain: string): Promise<void> {
+  try {
+    if ((await boughtPage(siteId)) !== null) return;
+    const { data, error } = await dbAdmin().from("sites").select("users!sites_user_id_fkey(email)").eq("id", siteId).limit(1);
+    if (error !== null) throw new Error(error.message);
+    const email = data[0]?.users?.email, page = email === undefined ? null : await pageOfBuyer({ email, domain, siteId });
+    if (page === null) return;
+    const written = await dbAdmin().from("sites").update({ provisioned_from_scan_id: page.scanId }).eq("id", siteId);
+    if (written.error !== null) throw new Error(written.error.message);
+  } catch (error) {
+    console.error(JSON.stringify({ event: "free_page_not_adopted", siteId, detail: String(error) }));
+  }
+}
 
 /** The free page this site was bought from, or `null`; one whose website was changed at setup is no longer theirs. */
-export async function boughtPage(siteId: string): Promise<{ scanId: string; page: FirstPage } | null> {
+export async function boughtPage(siteId: string): Promise<{ scanId: string; page: FirstPage; unseen: boolean } | null> {
   if (siteId === "") return null;
   const { data, error } = await dbAdmin().from("sites").select("domain, scans!sites_provisioned_from_scan_id_fkey(id, tier, domain)").eq("id", siteId).limit(1);
   if (error !== null) throw new Error(`free-page.boughtPage: ${error.message}`);
   const site = data[0], scan = site?.scans;
   if (scan?.tier !== TIER || scan.domain !== site?.domain) return null;
-  const page = await finishedPage(scan.id);
-  return page === null ? null : { scanId: scan.id, page };
+  const row = await pageRowFor(scan), { page, sentence, boughtHere } = row?.record ?? {};
+  // Nothing but its own Start shows that the buyer read a page made from typed words.
+  return row?.state !== "written" || page === undefined ? null : { scanId: scan.id, page, unseen: sentence !== undefined && boughtHere !== true };
 }
 
-/** Whether a draft was ever made on the topic: a page the customer stopped is not brought back. One a dead run left, or a website since come back to, is no draft. */
-async function drafted(opportunityId: string): Promise<boolean> {
-  const { data, error } = await dbAdmin().from("drafts").select("transitions").eq("opportunity_id", opportunityId);
-  if (error !== null) throw new Error(`free-page.drafted: ${error.message}`);
-  return data.some((row) => stopReasonOf(row.transitions) !== INTERRUPTED && !JSON.stringify(row.transitions).includes(`"${WEBSITE_LEFT}"`));
+/** Keeps that a page was paid from its own Start. */
+export async function markBoughtHere(scanId: string): Promise<void> {
+  const visit = await visitOf(scanId), row = visit === null ? null : await pageRowFor(visit);
+  if (row?.scanId === scanId && row.record.sentence !== undefined && row.record.boughtHere !== true) await changeIdle(row, { ...row.record, boughtHere: true }, row.state);
 }
+
+/** The drafts ever made on the topic. One a dead run left, or a website since come back to, is no draft. */
+async function draftsOf(opportunityId: string): Promise<{ state: string }[]> {
+  const { data, error } = await dbAdmin().from("drafts").select("state, transitions").eq("opportunity_id", opportunityId);
+  if (error !== null) throw new Error(`free-page.draftsOf: ${error.message}`);
+  return data.filter((row) => stopReasonOf(row.transitions) !== INTERRUPTED && !JSON.stringify(row.transitions).includes(`"${WEBSITE_LEFT}"`));
+}
+
+/** A page the customer stopped is not brought back. */
+const drafted = async (opportunityId: string): Promise<boolean> => (await draftsOf(opportunityId)).length > 0;
 
 async function topicOf(siteId: string, question: string): Promise<{ id: string; status: string; stopped: boolean } | null> {
   const { data, error } = await dbAdmin().from("opportunities").select("id, status, stopped").eq("site_id", siteId).eq("target_query", question).eq("family", "write").limit(1);
@@ -31,11 +85,12 @@ async function topicOf(siteId: string, question: string): Promise<{ id: string; 
   return data[0] ?? null;
 }
 
-/** The stored page still owed as the site's first, as the topic it answers; `null` once it was drafted, or where there is none. */
+/** The stored page still owed as the site's first, as the topic it answers; `null` once it was drafted, or where there is none.
+ *  One its buyer may never have read is laid aside for them, undated, and the day goes to the next topic. */
 export async function owedTopic(siteId: string, now: Date): Promise<string | null> {
   const bought = await boughtPage(siteId);
   if (bought === null) return null;
-  const { page, scanId } = bought;
+  const { page, scanId, unseen } = bought;
   let topic = await topicOf(siteId, page.question);
   if (topic === null) {
     await opportunityStore().insert({
@@ -60,16 +115,38 @@ export async function owedTopic(siteId: string, now: Date): Promise<string | nul
   if (topic.status === "dismissed") {
     const { error } = await dbAdmin().from("opportunities").update({ status: "open" }).eq("id", topic.id).eq("stopped", false);
     if (error !== null) throw new Error(`free-page.owedTopic: ${error.message}`);
-    return topic.id;
-  }
-  return topic.status === "open" ? topic.id : null;
+  } else if (topic.status !== "open") return null;
+  if (!unseen) return topic.id;
+  const [{ transition }, { queueForDraft }] = await Promise.all([import("@/lib/publish/machine"), import("@/lib/opportunities")]);
+  const draftId = await insertStored(siteId, topic.id, page, null);
+  await transition(draftId, "needs_attention", { kind: "system", job: "draft/generate" }, { at: now, reason: UNSEEN });
+  await queueForDraft(topic.id);
+  return null;
+}
+
+async function insertStored(siteId: string, opportunityId: string, page: FirstPage, day: string | null): Promise<string> {
+  const { title, body_md, meta, grounded_fact, claim_check, rule_failures, hard_rules_passed } = page.draft;
+  const store = (await import("@/lib/generate/store")).supabaseGenerateStore();
+  return store.insertDraft({ site_id: siteId, opportunity_id: opportunityId, state: "generating", title, body_md, grounded_fact, attribution: null, scheduled_for: day, meta: { ...(meta as object | null), free_page: true }, hard_rules_passed, claim_check, rule_failures });
 }
 
 /** The stored page as the date's draft, at no cost, or `null` where this topic is not it. */
 export async function draftOwed(a: { siteId: string; opportunity: { id: string; targetQuery: string | null }; publishDate: string }): Promise<string | null> {
   const bought = await boughtPage(a.siteId);
-  if (bought === null || bought.page.question !== a.opportunity.targetQuery || (await drafted(a.opportunity.id))) return null;
-  const { title, body_md, meta, grounded_fact, claim_check, rule_failures, hard_rules_passed } = bought.page.draft;
-  const store = (await import("@/lib/generate/store")).supabaseGenerateStore();
-  return store.insertDraft({ site_id: a.siteId, opportunity_id: a.opportunity.id, state: "generating", title, body_md, grounded_fact, attribution: null, scheduled_for: a.publishDate, meta: { ...(meta as object | null), free_page: true }, hard_rules_passed, claim_check, rule_failures });
+  if (bought === null || bought.unseen || bought.page.question !== a.opportunity.targetQuery || (await drafted(a.opportunity.id))) return null;
+  return insertStored(a.siteId, a.opportunity.id, bought.page, a.publishDate);
+}
+
+const WAITING: readonly string[] = ["generating", "in_review", "approved"];
+
+/** The bought page while it waits to go live, as its buyer's link says it: `at` once the website is connected. `null` where nothing certain can be said, or its customer stopped it. */
+export async function waitingPage(siteId: string, now: Date): Promise<{ title: string; at: Date | null } | null> {
+  const bought = await boughtPage(siteId);
+  if (bought === null || bought.unseen) return null;
+  const [{ firstWaiting }, { hostedHostFor }] = await Promise.all([import("@/lib/publish/publishable/first"), import("@/lib/publish/destinations/hosted/hostname")]);
+  const first = await firstWaiting(siteId, now);
+  if (first !== null) return { title: first.title, at: first.at };
+  const [host, topic] = await Promise.all([hostedHostFor(siteId), topicOf(siteId, bought.page.question)]);
+  const stopped = topic !== null && (topic.stopped || (await draftsOf(topic.id)).some((draft) => !WAITING.includes(draft.state)));
+  return host?.state === "live" || stopped ? null : { title: bought.page.title, at: null };
 }

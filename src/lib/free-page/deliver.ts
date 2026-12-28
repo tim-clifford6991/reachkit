@@ -2,13 +2,17 @@
 import { FIRST_PAGE_RETRY_WINDOW_H, FREE_PAGE } from "@/lib/config/constants";
 import type { DeliveryOutcome } from "@/lib/mail/leads/giveaway";
 import { hoursAfter } from "@/lib/mail/leads/clock";
+import { againMark, isAgainMark } from "@/lib/mail/leads/deadline";
+import { isOver } from "@/lib/mail/leads/passed";
 import { leadStore, type LeadRow } from "@/lib/mail/leads/store";
-import { tellOnce, tellOwner } from "@/lib/mail/ops/incident";
 import { suppressionState } from "@/lib/mail/leads/suppress";
+import { sendOnce } from "@/lib/mail/once";
+import { tellOnce, tellOwner } from "@/lib/mail/ops/incident";
 import { sendEmail } from "@/lib/mail/send";
-import { buildFlowAsk, buildFlowFailed, buildFlowPage } from "@/lib/mail/templates/first-page/flow";
+import { buildFlowAsk, buildFlowFailed, buildFlowLink, buildFlowPage } from "@/lib/mail/templates/first-page/flow";
 import type { LeadMail } from "@/lib/mail/templates/first-page";
 import { isTestCustomer } from "@/lib/test-customer/mark";
+import { DAY_MS } from "@/lib/scan/weekly/week";
 import { isDated, standingOf, type Standing } from "./standing";
 import { askedAt, keptBefore, pageRowFor } from "./store";
 import { writePage } from "./write";
@@ -61,11 +65,12 @@ async function waitingLeads(): Promise<readonly LeadRow[]> {
   return read.leads.filter((lead) => lead.flow);
 }
 
+/** Taken down, or sold meanwhile: no page is written for it and no link mailed. */
 async function isGone(lead: LeadRow, now: Date): Promise<boolean> {
-  const taken = await leadStore().isRemoved(lead.domain);
-  if (!taken.ok) throw new Error("removals unreadable: free pages");
-  if (taken.removed) await leadStore().patchLead(lead.id, { first_page_state: "abandoned", dropped_at: now.toISOString() });
-  return taken.removed;
+  const over = await isOver(lead);
+  if (over === null) throw new Error("removals and sites unreadable: free pages");
+  if (over) await leadStore().patchLead(lead.id, { first_page_state: "abandoned", dropped_at: now.toISOString() });
+  return over;
 }
 
 /** The job's body: writes the page where it is owed, then tells every address that waits for the same one. */
@@ -124,12 +129,33 @@ export async function dueFlowPages(now: Date): Promise<readonly string[]> {
   return due;
 }
 
-/** The link once more, at most once a day, to an address that asked for a second page and stopped no mail. */
+/** The link once more, to an address that asked for a second page. It is the mail they ask for, so an opt-out does not stop it: that address gets the page alone, once a week, any other the mail it had, once a day. */
 export async function mailAgain(lead: LeadRow, now: Date): Promise<void> {
   const row = await pageRowFor(visitOfLead(lead));
   const standing = row === null ? null : standingOf(row);
-  if (standing?.kind !== "page" || (await suppressionState(lead.email)) !== "send") return;
-  const taken = await leadStore().isRemoved(lead.domain);
+  if (standing?.kind !== "page") return;
+  const store = leadStore(), taken = await store.isRemoved(lead.domain);
   if (!taken.ok || taken.removed) return;
-  await sendEmail({ kind: "first-page", to: lead.email, event: `${lead.id}/again/${now.toISOString().slice(0, 10)}`, ...buildFlowPage(lead, standing.page, now, standing.words) });
+  const day = Math.floor(now.getTime() / DAY_MS);
+  const mail = { kind: "first-page", to: lead.email, event: `${lead.id}/again/${day}` } as const;
+  if ((await suppressionState(lead.email)) === "send") {
+    await sendEmail({ ...mail, ...buildFlowPage(lead, standing.page, now, standing.words), reason: "flow.mail.reason.plain" });
+    return;
+  }
+  const last = Object.entries(lead.deadline_mails).filter(([mark]) => isAgainMark(mark)).map(([, at]) => Date.parse(at));
+  if (last.some((at) => now.getTime() - at < 7 * DAY_MS)) return;
+  // The vendor forgets an event after a day, so the week is kept on the lead.
+  const mark = againMark(day), markedAt = now.toISOString();
+  await sendOnce({
+    kind: mail.kind,
+    subjectId: lead.id,
+    claim: async () => {
+      const claimed = await store.claimDeadlineMail(lead, mark, markedAt);
+      return claimed.ok && claimed.claimed;
+    },
+    send: () => sendEmail({ ...mail, ...buildFlowLink(lead, standing.page, standing.words) }),
+    release: async () => {
+      if (!(await store.releaseDeadlineMail(lead, mark, markedAt)).ok) throw new Error("the lead store refused the release");
+    },
+  });
 }

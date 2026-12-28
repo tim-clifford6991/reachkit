@@ -270,6 +270,15 @@ export async function composeCheckout(): Promise<PreviewMail> {
   return composeMail({ kind: "nurture", ...buildCheckout({ email: "you@example.com", domain: "example.com", at: SELLING_AT, search: NOTE_FACTS.page.search }) });
 }
 
+/** A payment on an address that already had an account: what it brought back, a second one beside a cancelled plan, or one for a deleted account. */
+export async function composePaidAgain(sample: "ended" | "paused" | "second" | "closed"): Promise<PreviewMail> {
+  const composeMail = await composer();
+  const { buildClosedPayment, buildSecondPurchase } = await import("../../../src/lib/mail/templates/account");
+  if (sample === "second" || sample === "closed") return composeMail({ kind: "account", ...(sample === "second" ? buildSecondPurchase("Jan 14, 2027") : buildClosedPayment()) });
+  const { buildCameBack } = await import("../../../src/lib/mail/templates/magic-link");
+  return composeMail({ kind: "magic-link", ...buildCameBack({ href: `${APP}/signin?t=preview`, address: "you@example.com", hosting: true, paused: sample === "paused" }) });
+}
+
 /** What last week did, by search, at its live address. */
 const DID_PAGES = ["water heater repair austin", "drain cleaning cost austin", "toilet repair austin", "slab leak repair austin"].map((search, i) => ({
   search,
@@ -351,7 +360,7 @@ export async function composeDeadline(mail: "three" | "last"): Promise<PreviewMa
 const LATER = { question: "Which cafe in Leeds takes dogs at breakfast?", words: "Dogs are welcome at every table outside, all day.", url: "https://harbourlanecafe.example/visit" };
 
 /** The free first page's own mails (`src/lib/free-page`), as a visitor gets them, and the page a visitor's own words made. */
-export type FlowSample = "page" | "words" | "ask" | "ask-more" | "failed" | "note-1" | "note-2" | "note-3" | "checkout" | "deadline" | "week-chatgpt" | "week-question" | "week-facts";
+export type FlowSample = "page" | "again" | "words" | "ask" | "ask-more" | "failed" | "note-1" | "note-2" | "note-3" | "checkout" | "deadline" | "week-chatgpt" | "week-question" | "week-facts";
 export async function composeFlow(sample: FlowSample): Promise<PreviewMail> {
   const composeMail = await composer();
   const flow = await import("../../../src/lib/mail/templates/first-page/flow");
@@ -363,6 +372,8 @@ export async function composeFlow(sample: FlowSample): Promise<PreviewMail> {
   switch (sample) {
     case "page":
       return composeMail({ kind: "first-page", ...flow.buildFlowPage(lead, page, SELLING_AT) });
+    case "again":
+      return composeMail({ kind: "first-page", ...flow.buildFlowLink(lead, page) });
     case "words":
       return composeMail({ kind: "first-page", ...flow.buildFlowPage(lead, { ...page, facts: page.facts.map((fact) => ({ ...fact, url: null })) }, SELLING_AT, true) });
     case "ask":

@@ -79,7 +79,11 @@ export async function deleteAccount(a: {
   const stamped = await store.stampTombstone(userId, { deletedAt: now, purgeDueAt });
   if (!stamped.ok) return { ok: false, reason: "store" };
   // Another confirmation finished first: its date and its Goodbye stand.
-  if (!stamped.stamped) return { ok: false, reason: "already_deleted" };
+  if (!stamped.stamped) {
+    // A payment that landed meanwhile runs a new plan: pressing again ends it.
+    const since = await store.account(userId);
+    return { ok: false, reason: since.ok && since.account?.deleted_at !== null ? "already_deleted" : "subscription" };
+  }
   // Every cached address on the site answers 410 from the next request.
   invalidateHosted({ siteId: a.siteId });
 

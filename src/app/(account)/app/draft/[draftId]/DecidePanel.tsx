@@ -1,6 +1,6 @@
 // SPEC §7 — a page's rail: when the page goes live on its own, Edit and Stop (or, on a page that
 // needs the customer, Edit and Skip), what Stop does, the page's day and the copy-out buttons.
-// There is no Approve (autopilot only), and no control on it is a solid primary.
+// Only a page that waits for its customer's press has a solid primary, *Put This Page Live*; every other goes live on its own.
 //
 // Below `md` the controls and Stop's line are a bar at the foot (`SHAPE.foot`): one set of buttons
 // at every width, so the phone cannot offer an action §9's table refuses. `draftActionsFor`
@@ -110,7 +110,7 @@ export function DecidePanel(p: {
   words: DraftWords;
 }): React.JSX.Element {
   const { view } = p;
-  const actions = draftActionsFor({ state: p.state, enteredReview: view.enteredReview });
+  const actions = draftActionsFor({ state: p.state, enteredReview: view.enteredReview, unseen: view.doNothing.needsYou === "publish.needs-you.unseen" });
   const writable = useWritable();
   const publishesAt = view.doNothing.publishesAt;
   /** Stated only while the page can still be stopped: the moment Stop is
@@ -152,7 +152,7 @@ export function DecidePanel(p: {
         >
           {actions.length === 0 ? null : (
             <div
-              className="grid grid-cols-1 gap-2 max-lg:auto-cols-fr max-lg:grid-flow-col max-lg:grid-cols-none"
+              className={`grid grid-cols-1 gap-2 ${actions.length > 2 ? "max-lg:grid-cols-2 max-lg:[&>:first-child]:col-span-2" : "max-lg:auto-cols-fr max-lg:grid-flow-col max-lg:grid-cols-none"}`}
               data-testid="draft-actions"
             >
               {actions.map((action) =>
@@ -171,7 +171,7 @@ export function DecidePanel(p: {
                   <button
                     key={action.key}
                     type="button"
-                    className="btn btn-ghost btn-warning border-warning/30 min-h-11"
+                    className={`btn min-h-11 ${action.command === "putLive" ? "btn-primary" : "btn-ghost btn-warning border-warning/30"}`}
                     data-testid={`draft-action-${action.key}`}
                     aria-describedby={action.command === "veto" ? STOP_NOTE_ID : undefined}
                     disabled={p.deciding}
@@ -179,6 +179,8 @@ export function DecidePanel(p: {
                   >
                     {p.pressed === action.command ? (
                       <span className="loading loading-spinner loading-xs" aria-hidden />
+                    ) : action.command === "putLive" ? (
+                      <CircleCheck size={14} strokeWidth={1.75} aria-hidden />
                     ) : (
                       <CircleStop size={14} strokeWidth={1.75} aria-hidden />
                     )}

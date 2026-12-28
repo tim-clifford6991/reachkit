@@ -30,6 +30,8 @@ const NIGHT: readonly Obligation[] = Object.freeze([
   { name: "hashes", due: () => import("@/lib/limits").then((l) => l.forgetOldHashes()).then(() => []), handOff: nothingLeft },
   // Each job's invocations and CPU a day are kept for a window, then deleted in one statement.
   { name: "job-days", due: jobDaysPrune, handOff: nothingLeft },
+  // Answered re-score runs are kept for a window, then deleted in one statement.
+  { name: "rescore-runs", due: () => import("@/lib/scan/derivation").then((d) => d.rescoreRunsPrune()), handOff: nothingLeft },
   // Raw page html is kept 30 days; the read's cost and its kept facts and text stay.
   { name: "page-html", due: async () => ((await (await import("@/lib/costs/ledger")).prunePageHtml()) ? ["more"] : []), handOff: nothingLeft, batches: HTML_BATCHES },
   // What a visitor gave the free page is kept for the time the privacy page says.

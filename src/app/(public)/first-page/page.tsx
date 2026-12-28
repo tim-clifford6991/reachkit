@@ -2,9 +2,6 @@
 import type React from "react";
 import type { Metadata } from "next";
 import { headers } from "next/headers";
-import Link from "next/link";
-import { CircleOff } from "lucide-react";
-import { QuietPage } from "@/app/_quiet/QuietCard";
 import { isExample } from "@/lib/free-page/example";
 import { flowOnly } from "@/lib/free-page/switch";
 import { visitOf } from "@/lib/free-page/store";
@@ -13,7 +10,7 @@ import { env } from "@/lib/config/env";
 import { publicMetadata } from "../_seo/metadata";
 import { PUBLIC_ROUTE_SEO } from "../_seo/routes";
 import { sendWebsite } from "./actions";
-import { NoSale, StepCard } from "./Card";
+import { NoneHere, StepCard } from "./Card";
 import { OneField } from "./OneField";
 
 export const dynamic = "force-dynamic";
@@ -39,13 +36,7 @@ export default async function WebsitePage(p: { searchParams: Promise<Record<stri
   const website = visit?.domain ?? (typeof query.website === "string" ? query.website.slice(0, 300) : "");
   if (!isExample(query.example)) await flowOnly(website);
   if (query.said === "none") {
-    const actions = (
-      <>
-        <Link href="/signin" className="btn btn-primary">{copy("flow.none.sign-in")}</Link>
-        <Link href="/first-page" className="btn btn-ghost">{copy("flow.another-site")}</Link>
-      </>
-    );
-    return <NoSale><QuietPage icon={CircleOff} heading={copy("flow.none.title")} lines={[copy("flow.none.line")]} actions={actions} testId="flow-none" /></NoSale>;
+    return <NoneHere />;
   }
   return (
     <StepCard testId="flow-site">

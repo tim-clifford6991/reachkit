@@ -1,7 +1,7 @@
-// SPEC §6 *One URL per question*: two searches are one topic where they share a mechanical word key (`clusterKey`),
-// the pass's one same-question judgement pairs them, or their stored top tens share `SAME_TOPIC_SHARED_ADDRESSES`
-// addresses and it has not judged them apart. Pure: both are handed in, and nothing is bought or asked here.
-import { EARNING, KNOWN_CONTENT, SAME_TOPIC_HINTS, SAME_TOPIC_SHARED_ADDRESSES } from "@/lib/config/constants";
+// SPEC §6 *One URL per question*: two searches are one topic where the pass's one same-question judgement pairs them, or
+// where their words (`clusterKey`) or `SAME_TOPIC_SHARED_ADDRESSES` shared results hint it and it has not judged them
+// apart. Pure: both are handed in, and nothing is bought or asked here.
+import { EARNING, KNOWN_CONTENT, SAME_TOPIC_SHARED_ADDRESSES } from "@/lib/config/constants";
 import { closestKnown, sameAlternatives } from "@/lib/known-content/match";
 import type { KnownPage } from "@/lib/known-content/types";
 import { PRICE_WORDS, SHAPES } from "@/lib/locale/language";
@@ -61,37 +61,46 @@ export function shareATopTen(a: readonly string[], b: readonly string[]): boolea
 
 /** What `sameTopic` reads of a row. */
 export type TopicOf = Pick<Opportunity, "targetQuery" | "clusterKey" | "absorbedQueries"> & Judged;
-type Judged = Pick<Opportunity, "targetQuery"> & { evidence?: Pick<Evidence, "apart"> | null };
+type Judged = Pick<Opportunity, "targetQuery"> & { evidence?: Pick<Evidence, "apart" | "uncovered"> | null };
 
-/** Whether a pass judged that no one page answers both, though their top tens are alike. */
+/** The searches a row was judged another question than: open topics' and live pages'. */
+export const apartOf = (x: Judged): string[] => [...(x.evidence?.apart ?? []), ...(x.evidence?.uncovered ?? [])];
+
+/** Whether a pass judged that no one page answers both, though their words or top tens are alike. */
 function judgedApart(a: Judged, b: Judged): boolean {
-  const says = (x: Judged, y: Judged) => y.targetQuery !== null && x.evidence?.apart?.includes(queryKey(y.targetQuery)) === true;
+  const says = (x: Judged, y: Judged) => y.targetQuery !== null && apartOf(x).includes(queryKey(y.targetQuery));
   return says(a, b) || says(b, a);
 }
 
-/** Whether two rows are one topic: one cluster key, one search, a search the other absorbed or Google shows the other's
- *  live page for (`shownFor`), or shared top tens. */
+/** Whether two rows are one topic: one search, a search the other absorbed, any search it holds that Google shows
+ *  the other's live page for (`shownFor`), or, unless judged apart, one cluster key or shared top tens. */
 export function sameTopic(a: TopicOf, b: TopicOf, topTens: ReadonlyMap<string, readonly string[]>, shown?: ReadonlyMap<string, ReadonlySet<string>>): boolean {
-  if (a.clusterKey !== null && a.clusterKey === b.clusterKey) return true;
-  if (a.targetQuery === null || b.targetQuery === null) return false;
+  const oneKey = a.clusterKey !== null && a.clusterKey === b.clusterKey;
+  if (a.targetQuery === null || b.targetQuery === null) return oneKey;
   const [qa, qb] = [queryKey(a.targetQuery), queryKey(b.targetQuery)];
   if (qa === qb) return true;
   if (a.absorbedQueries.some((q) => queryKey(q) === qb) || b.absorbedQueries.some((q) => queryKey(q) === qa)) return true;
-  if (shown?.get(qa)?.has(qb) || shown?.get(qb)?.has(qa)) return true;
-  const [ta, tb] = [topTens.get(qa), topTens.get(qb)];
-  return ta !== undefined && tb !== undefined && shareATopTen(ta, tb) && !judgedApart(a, b);
+  const shownTo = (page: string, o: TopicOf) => [o.targetQuery ?? "", ...o.absorbedQueries].some((q) => shown?.get(page)?.has(queryKey(q)));
+  if (shownTo(qa, b) || shownTo(qb, a)) return true;
+  return !judgedApart(a, b) && (oneKey || shareATopTen(topTens.get(qa) ?? [], topTens.get(qb) ?? []));
 }
 
-/** SPEC §6: the open topics whose own top ten each of `rows` shares and no pass has judged against it, a pair once and
- *  the first `max` of them: a hint to the same-question judgement. */
-export function alikeResults(rows: readonly Pick<Opportunity, "targetQuery" | "evidence">[], topTens: ReadonlyMap<string, readonly string[]>, max: number = SAME_TOPIC_HINTS): Map<string, string[]> {
+/** SPEC §6: the topics each of `rows` may repeat and no pass has judged against it (`settled` where one asked and it did
+ *  not say apart), a pair once and the first `max` of them: a hint to the same-question judgement. Two open topics that
+ *  share a top ten, or two not both `live` that are one in the market's own words (`wordsOf`). */
+export function alikeTopics(
+  rows: readonly Pick<Opportunity, "targetQuery" | "evidence">[],
+  topTens: ReadonlyMap<string, readonly string[]>,
+  a: { max: number; live: Pick<ReadonlySet<string>, "has">; wordsOf: (query: string) => string | null; settled: (x: string, y: string) => boolean }
+): Map<string, string[]> {
   const hints = new Map<string, string[]>();
-  const read = rows.flatMap((row) => (row.targetQuery === null ? [] : [{ row, query: queryKey(row.targetQuery) }]));
-  let left: number = max;
+  const read = rows.flatMap((row) => (row.targetQuery === null ? [] : [{ row, query: queryKey(row.targetQuery), words: a.wordsOf(row.targetQuery), live: a.live.has(queryKey(row.targetQuery)) }]));
+  let left = a.max;
   for (const [i, x] of read.entries()) {
     for (const y of read.slice(i + 1)) {
       if (left <= 0) return hints;
-      if (x.query === y.query || judgedApart(x.row, y.row) || !shareATopTen(topTens.get(x.query) ?? [], topTens.get(y.query) ?? [])) continue;
+      if (x.query === y.query || (x.live && y.live) || judgedApart(x.row, y.row) || a.settled(x.query, y.query)) continue;
+      if ((x.words === null || x.words !== y.words) && (x.live || y.live || !shareATopTen(topTens.get(x.query) ?? [], topTens.get(y.query) ?? []))) continue;
       hints.set(x.query, [...(hints.get(x.query) ?? []), y.query]);
       left -= 1;
     }
@@ -101,12 +110,12 @@ export function alikeResults(rows: readonly Pick<Opportunity, "targetQuery" | "e
 
 type JoinOf = { topTens: ReadonlyMap<string, readonly string[]>; shown?: ReadonlyMap<string, ReadonlySet<string>>; market: (MarketWords & { rivals?: readonly { domain: string; name?: string }[] }) | null; brandTokens: readonly string[] };
 
-/** B1's one-question join: `sameTopic`, or one market-aware cluster key; given no market, only `sameTopic`. */
+/** B1's one-question join: `sameTopic`, or one market-aware cluster key not judged apart; given no market, only `sameTopic`. */
 export function oneQuestion(a: JoinOf): (x: TopicOf, y: TopicOf) => boolean {
   const rivals = (a.market?.rivals ?? []).map((rival) => (registrableDomain(rival.domain) ?? rival.domain).split(".")[0] ?? "");
   const keys = new Map<TopicOf, string | null>();
   const keyOf = (o: TopicOf) => keys.get(o) ?? keys.set(o, a.market === null ? null : clusterKey(o.targetQuery, [...a.brandTokens, ...rivals], a.market)).get(o)!;
-  return (x, y) => sameTopic(x, y, a.topTens, a.shown) || (keyOf(x) !== null && keyOf(x) === keyOf(y));
+  return (x, y) => sameTopic(x, y, a.topTens, a.shown) || (keyOf(x) !== null && keyOf(x) === keyOf(y) && !judgedApart(x, y));
 }
 
 /** B1's join between two searches as typed: a stored row's own search and those it absorbed are one question already. */
@@ -128,14 +137,16 @@ export function liveQuestion(a: JoinOf): (page: LivePageText, o: Opportunity) =>
 
 const searchesOf = (o: Opportunity): string[] => [o.targetQuery ?? [], ...o.absorbedQueries].flat().map(queryKey);
 
-/** Beside B1's join, a live page of ours answers a row's question where either holds a search of the other, two of their
- *  searches share a top ten, they name one product (`oneHead`), or its title or answer-box question is the row's topic by
- *  its own words at `LIVE_TWIN_MIN` (the market's words make one market's titles alike). Every live page is compared. */
+/** Beside B1's join, a live page of ours answers a row's question where either holds a search of the other or, unless
+ *  the row was judged apart from it, two of their searches share a top ten, they name one product (`oneHead`), or its
+ *  title or answer-box question is the row's topic by its own words at `LIVE_TWIN_MIN` (the market's words make one
+ *  market's titles alike). Every live page is compared. */
 function liveTwin(page: LivePageText, o: Opportunity, topTens: ReadonlyMap<string, readonly string[]>, names: readonly string[]): boolean {
   const [mine, theirs] = [searchesOf(o), searchesOf(page.row)];
   if (mine.some((q) => theirs.includes(q))) return true;
+  if (judgedApart(page.row, o)) return false;
   const tens = (qs: string[]) => qs.flatMap((q) => (topTens.has(q) ? [topTens.get(q)!] : []));
-  if (!judgedApart(page.row, o) && tens(mine).some((a) => tens(theirs).some((b) => shareATopTen(a, b)))) return true;
+  if (tens(mine).some((a) => tens(theirs).some((b) => shareATopTen(a, b)))) return true;
   const question = /^##\s+(.+)$/m.exec(page.markdown ?? "")?.[1]?.trim();
   const known: KnownPage = { source: "reachkit", ref: page.row.id, url: page.url, title: page.title ?? "", headings: question === undefined ? [] : [question], live: true, publishedAt: page.publishedAt };
   // A comparison is one question only with the same products: the keys above, or the alternatives to one of the market's rivals.
@@ -210,7 +221,7 @@ export interface CollapsePlan {
   /** Each new-page candidate not inserted: the row it folded into (an inserted candidate's search, until written) and why. */
   folded: Fold[];
 }
-export type Fold = { query: string; into: string; by: "key" | "top_ten" | "same_question" };
+export type Fold = { query: string; into: string; by: "key" | "words" | "top_ten" | "same_question" };
 /** A held row a pass dismissed: the link or pruning predicate that did, and what absorbed its search, `null` where nothing did. */
 export type Dismissal = { id: string; query: string | null; into: string | null; by: Fold["by"] | "rival_price" | "rival_brand" | "rivals_compared" | "not_a_search" | "website_left" };
 
@@ -284,10 +295,11 @@ export function collapse(a: {
   // A stored absorbed search stays a row's only while it is directly one question with the row's own search, so a list
   // an earlier chain of joins wrote heals here and binds nothing more.
   const same = new Set([...(a.sameQuestion ?? [])].flatMap(([x, y]) => [`${queryKey(x)}\n${queryKey(y)}`, `${queryKey(y)}\n${queryKey(x)}`]));
-  const words = (q: string) => [clusterKey(q, a.brandTokens), a.market == null ? null : clusterKey(q, a.brandTokens, a.market)];
+  const marketKey = (q: string) => (a.market == null ? null : clusterKey(q, a.brandTokens, a.market));
   const tens = (q: string) => a.topTens?.get(queryKey(q)) ?? [];
-  const split = new Set([...a.existing, ...a.candidates].flatMap((o) => (o.targetQuery === null ? [] : (o.evidence.apart ?? []).flatMap((q) => [`${queryKey(o.targetQuery!)}\n${q}`, `${q}\n${queryKey(o.targetQuery!)}`]))));
-  const direct = (own: string, q: string) => words(own).some((k, i) => k !== null && k === words(q)[i]) || (shareATopTen(tens(own), tens(q)) && !split.has(`${queryKey(own)}\n${queryKey(q)}`)) || same.has(`${queryKey(own)}\n${queryKey(q)}`);
+  const split = new Set([...a.existing, ...a.candidates].flatMap((o) => (o.targetQuery === null ? [] : apartOf(o).flatMap((q) => [`${queryKey(o.targetQuery!)}\n${q}`, `${q}\n${queryKey(o.targetQuery!)}`]))));
+  const one = (x: string | null, y: string | null) => x !== null && x === y;
+  const direct = (own: string, q: string) => one(clusterKey(own, a.brandTokens), clusterKey(q, a.brandTokens)) || (!split.has(`${queryKey(own)}\n${queryKey(q)}`) && (one(marketKey(own), marketKey(q)) || shareATopTen(tens(own), tens(q)))) || same.has(`${queryKey(own)}\n${queryKey(q)}`);
   const trimmed: Opportunity[] = [];
   for (const held of a.existing) {
     if (held.family === "fix" || held.status === "dismissed") continue;
@@ -299,7 +311,7 @@ export function collapse(a: {
     add(held.clusterKey ?? clusterKey(held.targetQuery, a.brandTokens), member);
   }
   for (const candidate of a.candidates) {
-    const key = candidate.family === "fix" ? null : clusterKey(candidate.targetQuery, a.brandTokens, a.market);
+    const key = candidate.family === "fix" ? null : clusterKey(candidate.targetQuery, a.brandTokens);
     if (!add(key, { kind: "candidate", candidate })) insert.push({ ...candidate, clusterKey: null, absorbedQueries: [] });
   }
 
@@ -307,7 +319,7 @@ export function collapse(a: {
     m.kind === "row" && a.today !== undefined ? a.today(m.row) ?? m.row.fitBand : bandOf(m);
   const rank = (x: Member, y: Member) => compareMembers(x, y, band);
   const why = new Map<string, Fold["by"]>();
-  const groups = joinTopics(byKey, a.topTens ?? new Map(), a.sameQuestion ?? new Map(), (query) => (a.market == null ? null : clusterKey(query, a.brandTokens, a.market)), rank, why, split);
+  const groups = joinTopics(byKey, a.topTens ?? new Map(), a.sameQuestion ?? new Map(), marketKey, rank, why, split);
   const isLive = (m: Member): boolean => m.kind === "row" && (m.row.status === "done" || a.live?.has(m.row.id) === true);
 
   const dismiss: Dismissal[] = [], folded: Fold[] = [];
@@ -365,25 +377,25 @@ function joinTopics(
   const join = (x: string, y: string, by: Fold["by"]) => link(x, y, by) && link(y, x, by);
 
   const keyOfQuery = new Map<string, string>();
-  const keyOfMarket = new Map<string, string[]>();
+  const keyOfMarket = new Map<string, { key: string; query: string }[]>();
   const tops: { key: string; query: string; urls: readonly string[] }[] = [];
-  const alike = (x: { key: string; query: string }, y: { key: string; query: string }) => x.key !== y.key && !split.has(`${queryKey(x.query)}\n${queryKey(y.query)}`) && join(x.key, y.key, "top_ten");
+  const alike = (x: { key: string; query: string }, y: { key: string; query: string }, by: Fold["by"]) => x.key !== y.key && !split.has(`${queryKey(x.query)}\n${queryKey(y.query)}`) && join(x.key, y.key, by);
   for (const [key, members] of byKey) {
     for (const member of members) {
       const query = queryOf(member);
       if (query === null || !plansANewPage(member)) continue;
       keyOfQuery.set(queryKey(query), key);
-      // One search in the market's own words is one topic: a held row keyed before them joins its twin.
+      // One search in the market's own words is one topic until it is judged apart.
       const shared = marketKey(query), twins = shared === null ? [] : (keyOfMarket.get(shared) ?? []);
-      for (const other of twins) join(other, key, "key");
-      if (shared !== null) keyOfMarket.set(shared, [...twins, key]);
+      for (const other of twins) alike(other, { key, query }, "words");
+      if (shared !== null) keyOfMarket.set(shared, [...twins, { key, query }]);
       const urls = topTens.get(queryKey(query));
       if (urls !== undefined) tops.push({ key, query, urls });
     }
   }
   for (let i = 0; i < tops.length; i++) {
     for (let j = i + 1; j < tops.length; j++) {
-      if (shareATopTen(tops[i]!.urls, tops[j]!.urls)) alike(tops[i]!, tops[j]!);
+      if (shareATopTen(tops[i]!.urls, tops[j]!.urls)) alike(tops[i]!, tops[j]!, "top_ten");
     }
   }
   for (const [search, sameAs] of sameQuestion) {

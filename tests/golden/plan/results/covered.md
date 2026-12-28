@@ -1,4 +1,3 @@
-top booking tools for consultants: held, destination_cannot_address
 savvycal vs calendly: placed
 meeting scheduler apps compared: which one to pick: held, destination_cannot_address
 meeting scheduling software pricing: placed

@@ -117,6 +117,7 @@ describe("REQ-079 c6 — the vendor first, so no customer is left paying with no
     expect(await endSubscriptionNow("u-1", NOW, "every")).toEqual({ ok: true, endedAt: NOW });
     expect(vendor.cancelled).toEqual(["sub_2", "sub_1"]);
     vendor.subscriptions.delete("sub_1");
+    vendor.subscriptions.set("sub_2", subscriptionDouble({ id: "sub_2", customer: "cus_1", periodEnd: PAID_THROUGH }));
     expect(await endSubscriptionNow("u-1", NOW, "every")).toEqual({ ok: true, endedAt: NOW });
     expect(vendor.cancelled).toEqual(["sub_2", "sub_1", "sub_2"]);
   });

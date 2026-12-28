@@ -16,7 +16,7 @@ export const OFFER_CALL_MINUTES = 15 as const;
 export const OFFER_BOOKING_URL: string = "";
 /** The founder checks in with a launch customer this many days after their subscription started. */
 export const OFFER_CHECKIN_DAYS = [14, 30] as const;
-/** The founder sends the report video within a day (`marketing/first-customers/walkthrough-video.md`). */
+/** The founder sends the video within a day: of the payment, and once the free page is open, of the end of setup. */
 export const OFFER_VIDEO_DAYS = 1 as const;
 
 /** A sale's last hours: the offer card's clock icon turns to the warning colour. */

@@ -90,7 +90,6 @@ describe("no function in `public` is executable by a session unless allow-listed
         "apply_setup_choice",
         "known_content_near",
         "publish_transition",
-        "redeem_veto_token",
         "save_publishing_settings",
         "store_current_report",
       ])
@@ -117,16 +116,16 @@ describe("no function in `public` is executable by a session unless allow-listed
 
   it("a session calling one is refused", () => {
     expect(() =>
-      run("begin; set local role anon; select redeem_veto_token('x', now()); commit;")
-    ).toThrow(/permission denied for function redeem_veto_token/);
+      run("begin; set local role anon; select take_rate_limits('{}', '{}', '{}', '{}'); commit;")
+    ).toThrow(/permission denied for function take_rate_limits/);
   });
 
   it("a grant to a session is what fails — the mutation this test guards against", () => {
-    run("grant execute on function redeem_veto_token(text, timestamptz) to authenticated;");
+    run("grant execute on function take_rate_limits(text[], text[], integer[], integer[]) to authenticated;");
     try {
-      expect(sessionExecutable()).toEqual(["redeem_veto_token(p_token_hash text, p_now timestamp with time zone)"]);
+      expect(sessionExecutable()).toEqual(["take_rate_limits(p_scopes text[], p_keys text[], p_window_s integer[], p_max integer[])"]);
     } finally {
-      run("revoke execute on function redeem_veto_token(text, timestamptz) from authenticated;");
+      run("revoke execute on function take_rate_limits(text[], text[], integer[], integer[]) from authenticated;");
     }
   });
 });

@@ -10,9 +10,9 @@ process.env.SUPABASE_URL = REST_URL;
 process.env.SUPABASE_SERVICE_ROLE_KEY = SERVICE_ROLE_KEY;
 
 /** `told`: each answer a run was given, with the row it paid on. `read`: each run on a website alone. `opens`: websites that did not load before and do now. */
-const { written, told, read, opens, during } = vi.hoisted(() => ({ written: [] as string[], told: [] as string[][], read: [] as string[], opens: new Set<string>(), during: [] as (() => Promise<unknown>)[] }));
+const { written, told, read, opens, during, jar } = vi.hoisted(() => ({ jar: new Map<string, string>(), written: [] as string[], told: [] as string[][], read: [] as string[], opens: new Set<string>(), during: [] as (() => Promise<unknown>)[] }));
 vi.mock("@/lib/mail/send", () => sendMock());
-vi.mock(import("@/lib/account/identity/auth"), async (original) => ({ ...(await original()), identityAuth: () => ({ deleteUser: async () => ({ ok: true }) }) as never }));
+vi.mock("next/headers", async () => (await import("../journeys/harness")).nextHeaders(jar));
 vi.mock("@/lib/egress", async (original) => ({ ...(await original<object>()), resolvesInDns: async (host: string) => !["only-www.com", "nowhere.com", "www.nowhere.com"].includes(host), publicRecordOf: async () => ({ kind: "none" }) }));
 vi.mock("@/lib/first-page", () => ({
   firstPage: async (a: FirstPageInput): Promise<FirstPageResult> => {
@@ -266,6 +266,35 @@ it("a website that was removed has its page's link mailed to no one again", asyn
   expect(await again()).toBe(1);
 });
 
+it("an address that asks again gets its page's link: the whole mail once a day, or after an opt-out the page alone once a week", async () => {
+  const [{ mailAgain }, { leadStore }, { giveEmail }] = await Promise.all([import("@/lib/free-page/deliver"), import("@/lib/mail/leads/store"), import("@/lib/free-page/visit")]);
+  const id = await lead("opted-mail.com", "h2@example.com", "net-k2");
+  await deliver(id);
+  const asks = async () => giveEmail({ visitId: await visit("other-mail.com", "net-k2"), typed: "h2@example.com", network: "net-k2" as never });
+  expect(await asks()).toMatchObject({ kind: "mailbox", again: { id } });
+  const askAgain = async (inDays: number) => {
+    const held = await leadStore().readLead(id);
+    await mailAgain((held.ok ? held.lead : null)!, new Date(Date.now() + inDays * 86_400_000));
+    return sendCalls.filter((mail) => (mail as unknown as { event: string }).event.startsWith(`${id}/again`)) as unknown as { to: string; reason: string; optOut?: { oneClickHref: string }; blocks: { block: string; text?: string }[] }[];
+  };
+  const blocks = (mail: { blocks: { block: string; text?: string }[] }) => mail.blocks.map((each) => each.text ?? each.block);
+
+  const [whole] = await askAgain(0);
+  expect(whole).toMatchObject({ to: "h2@example.com", reason: "flow.mail.reason.plain", optOut: { oneClickHref: expect.any(String) } });
+  expect(blocks(whole!)).toEqual(expect.arrayContaining(["flow.mail.page.offer", "offer.guarantee.title"]));
+
+  expect(await leadStore().addSuppression("h2@example.com")).toMatchObject({ ok: true });
+  expect(await asks()).toMatchObject({ kind: "mailbox", again: { id } });
+  const [, alone] = await askAgain(1);
+  expect(alone).toMatchObject({ to: "h2@example.com", reason: "flow.mail.reason.plain" });
+  expect(alone).not.toHaveProperty("optOut");
+  expect(blocks(alone!)).toEqual(["flow.page.title", "pageBody", "action"]);
+  expect(await askAgain(2)).toHaveLength(2);
+  expect(await askAgain(7.9)).toHaveLength(2);
+  expect(await askAgain(8.1)).toHaveLength(3);
+  expect(await leadStore().isSuppressed("h2@example.com")).toEqual({ ok: true, suppressed: true });
+});
+
 it("a website that was removed starts no checkout from its page", async () => {
   const { resolveOrigin } = await import("@/lib/account/checkout/origin");
   const scanId = await visit("down-pay.com", "net-l");
@@ -274,6 +303,99 @@ it("a website that was removed starts no checkout from its page", async () => {
   takeDown("down-pay.com");
   expect(await checkout()).toBe(false);
 });
+
+/** One payment, from the Start its `scanId` names or from Pricing, by the address typed at Stripe. */
+const pay = async (email: string, scanId?: string) => {
+  const [{ newStripeDouble, stripeDouble }, { addAuthUser, fakeIdentityAuth, newFakeAuth, signedInCookie }, { setIdentityAuth, setStripe }, { provisionFromPayment }] = await Promise.all([import("../account/stripe-double"), import("../account/identity/fake-auth"), import("../stores"), import("@/lib/account/provisioning/provision")]);
+  const auth = newFakeAuth(), vendor = newStripeDouble(), id = `cs_live_${email}`;
+  setIdentityAuth({ ...fakeIdentityAuth(auth), ensureUser: async (to: string) => ({ ok: true, userId: addAuthUser(auth, { id: crypto.randomUUID(), email: to }).id }) } as never);
+  vendor.sessions.set(id, { id, status: "complete", livemode: true, created: Date.now() / 1000, customer: `cus_${email}`, subscription: null, customer_details: { email }, metadata: scanId === undefined ? { originKind: "pricing" } : { originKind: "first-page", scanId } } as never);
+  setStripe(stripeDouble(vendor));
+  const { siteId, userId } = await provisionFromPayment(id);
+  psql(["-v", "ON_ERROR_STOP=1", "-c", `update users set paid_through = now() + interval '1 month' where id = '${userId}';`]);
+  jar.set(...(signedInCookie(auth, userId!).split("=") as [string, string]));
+  return siteId!;
+};
+const saveSetup = async (siteId: string, domain: string) => (await import("@/app/(account)/setup/_setup/store")).liveSetupStore().commitSetup({ siteId, submission: { domain, timezone: null }, hostname: `blog.${domain}` });
+const bought = async (siteId: string) => (await (await import("@/lib/free-page/live")).boughtPage(siteId))?.page.question ?? null;
+const link = async (leadId: string) => (await import("@/app/(public)/first-page/[leadId]/state")).resolveFirstPage(leadId);
+const signedOut = async <T>(read: () => Promise<T>): Promise<T> => {
+  const held = [...jar];
+  jar.clear();
+  return read().finally(() => held.forEach(([name, value]) => jar.set(name, value)));
+};
+
+it("paid from Pricing with the address the page was mailed to, the site brings that page and its link tells its signed-in customer what happens next", async () => {
+  const id = await lead("brought.com", "k1@example.com", "net-m");
+  await deliver(id);
+  const site = await pay("K1@example.com");
+  expect([one(`select domain from sites where id = '${site}';`), await bought(site), (await link(id))?.kind]).toEqual(["brought.com", "Who bakes for brought.com?", "setup"]);
+  expect(await signedOut(() => link(id))).toEqual({ kind: "taken", domain: "brought.com" });
+  await saveSetup(site, "brought.com");
+  psql(["-v", "ON_ERROR_STOP=1", "-c", `update sites set setup_completed_at = now() where id = '${site}';`]);
+  expect(await link(id)).toEqual({ kind: "waits", domain: "brought.com", title: "Cakes from brought.com", at: null });
+  expect(await signedOut(() => link(id))).toEqual({ kind: "taken", domain: "brought.com" });
+  // Stopped by its customer, it is promised no more; with the plan ended, the link leads to sign-in.
+  await (await import("@/lib/free-page/live")).owedTopic(site, new Date());
+  psql(["-v", "ON_ERROR_STOP=1", "-c", `update opportunities set stopped = true where site_id = '${site}';`]);
+  expect((await link(id))?.kind).toBe("yours");
+  psql(["-v", "ON_ERROR_STOP=1", "-c", "update users set plan_status = 'canceled', paid_through = now() - interval '1 day' where email = 'K1@example.com' or email = 'k1@example.com';"]);
+  expect((await link(id))?.kind).toBe("taken");
+}, 30_000);
+
+it("paid with another address, the website named at setup brings its page, and no one else's page of it is sold", async () => {
+  const id = await lead("named.com", "l1@example.com", "net-n");
+  await deliver(id);
+  const scanId = one(`select scan_id from leads where id = '${id}';`), report = one("insert into scans (domain, tier, status) values ('named.com', 'free', 'done') returning id;");
+  const { resolveOrigin } = await import("@/lib/account/checkout/origin");
+  const said = (start: Awaited<ReturnType<typeof resolveOrigin>>) => start.ok || start.reason;
+  const starts = async () => [said(await resolveOrigin({ kind: "first-page", scanId, email: null, title: "Cakes" })), said(await resolveOrigin({ kind: "report", scanId: report }))];
+  expect(await starts()).toEqual([true, true]);
+  const site = await pay("l2@example.com");
+  expect([one(`select domain is null from sites where id = '${site}';`), await bought(site)]).toEqual(["t", null]);
+  (await import("../stores")).setSiteLocaleStore(null);
+  await saveSetup(site, "named.com");
+  expect([await bought(site), one(`select country || ' ' || category from sites where id = '${site}';`)]).toEqual(["Who bakes for named.com?", "GB bakery"]);
+  // Whoever asked for the page first learns no more than a stranger does, and a second customer is brought nothing of it.
+  expect([await signedOut(() => link(id)), await starts()]).toEqual([{ kind: "taken", domain: "named.com" }, ["sold", "sold"]]);
+  // A page still owed there is neither bought nor mailed.
+  const late = one(`insert into leads (scan_id, email, domain, first_page_state) values ((select id from scans where domain = 'named.com' and id <> '${scanId}' and tier = 'first_page' limit 1), 'l3@example.com', 'named.com', 'pending') returning id;`), mails = sendCalls.length;
+  await deliver(late);
+  expect([sendCalls.length - mails, one(`select first_page_state from leads where id = '${late}';`)]).toEqual([0, "abandoned"]);
+  const second = await pay("l1@example.com");
+  expect([one(`select domain is null from sites where id = '${second}';`), await bought(second), await link(id)]).toEqual(["t", null, { kind: "taken", domain: "named.com" }]);
+}, 30_000);
+
+it("a page from a person's own words is brought by that person alone", async () => {
+  const domain = "covered-brought.com", p = await asked(domain);
+  await p.tell(p.early, "Cakes.");
+  await deliver(p.early);
+  const stranger = await pay("m9@example.com");
+  await saveSetup(stranger, domain);
+  expect(await bought(stranger)).toBeNull();
+  psql(["-v", "ON_ERROR_STOP=1", "-c", `update sites set domain = 'elsewhere.com' where id = '${stranger}';`]);
+  expect(await bought(await pay(`1@${domain}`))).toBe("Who sells: Cakes.");
+}, 30_000);
+
+it.each([["from Pricing", false], ["from its own Start", true]] as const)("a page made from typed words and paid %s goes live by itself only where it was bought", async (_from, own) => {
+  const domain = `covered-press-${own}.com`, p = await asked(domain);
+  await p.tell(p.early, "Cakes.");
+  await deliver(p.early);
+  const site = await pay(`1@${domain}`, own ? (await p.row(p.early)).scan_id : undefined);
+  expect(await link(p.early)).toEqual({ kind: "setup", domain, first: own });
+  await saveSetup(site, domain);
+  const [{ owedTopic }, { enterReview, dueApprovals }, { firstPageToCome }] = await Promise.all([import("@/lib/free-page/live"), import("@/lib/publish/attempt/window"), import("@/lib/publish/publishable/first")]);
+  const drafts = () => psqlRows(`select state, scheduled_for is null, title from drafts where site_id = '${site}';`), title = `Cakes from ${domain}`;
+  expect((await owedTopic(site, new Date())) !== null).toBe(own);
+  if (own) return expect(drafts()).toEqual([]);
+  // It waits on no day, however often the day's topic is asked for, so the site's first day is still the next page's.
+  expect([await owedTopic(site, new Date()), drafts(), await firstPageToCome(site)]).toEqual([null, [["needs_attention", "t", title]], true]);
+  const draftId = one(`select id from drafts where site_id = '${site}';`), later = new Date(Date.now() + 90 * 86_400_000);
+  expect((await dueApprovals(later)).map((due) => due.draftId)).not.toContain(draftId);
+  expect(await enterReview({ draftId, at: new Date() })).toMatchObject({ kind: "not_entered" });
+  expect(await enterReview({ draftId, at: new Date(), by: { kind: "customer", userId: one(`select user_id from sites where id = '${site}';`) } })).toMatchObject({ kind: "entered" });
+  expect(drafts()).toEqual([["in_review", "f", title]]);
+}, 30_000);
 
 it("the page a buyer read is their site's first draft once, as stored", async () => {
   const { owedTopic, draftOwed } = await import("@/lib/free-page/live");
@@ -369,12 +491,12 @@ it("an address that goes live while an older check runs stays connected, and one
 
 it("what a visitor gave goes when its time is over, with its account or on request, and nothing an account or someone else's request holds goes with it", async () => {
   const run = (sql: string) => psql(["-v", "ON_ERROR_STOP=1", "-c", sql]);
-  const [{ forgetExpired }, { boxTrigger }, { purgeAccount }, report] = await Promise.all([import("@/lib/free-page/forget"), import("@/lib/ops/trigger"), import("@/lib/account/lifecycle"), import("@/lib/mail/leads/report")]);
+  const [{ forgetExpired }, { boxTrigger }, { purgeAccount }, report, { setIdentityAuth }] = await Promise.all([import("@/lib/free-page/forget"), import("@/lib/ops/trigger"), import("@/lib/account/lifecycle"), import("@/lib/mail/leads/report"), import("../stores")]);
+  setIdentityAuth({ deleteUser: async () => ({ ok: true }) } as never);
   /** A website entered `age` ago, holding its page unless `state` is null, with what was read of it and the address given for it. */
   const entered = (domain: string, age: string, a: { email?: string; words?: string; state?: null; tier?: string } = {}): string => {
     const id = one(`insert into scans (domain, tier, status, ref, created_at, free_page_state, first_page) values ('${domain}', '${a.tier ?? "first_page"}', 'done', 'linkedin', now() - interval '${age}', ${a.state === null || a.tier !== undefined ? "null" : "'writing'"}, ${a.tier === undefined ? `'${JSON.stringify(a.words === undefined ? { rev: 1 } : { rev: 1, sentence: a.words })}'` : "null"}) returning id;`);
-    run(`insert into fetches (scan_id, source, cache_key, policy_version, cost_cents, reserved_cents, payload) values ('${id}', 'vendor', 'k', 1, 1, 1, '{}');`);
-    if (a.email !== undefined) run(`insert into leads (scan_id, email, domain) values ('${id}', '${a.email}', '${domain}');`);
+    run(`insert into fetches (scan_id, source, cache_key, policy_version, cost_cents, reserved_cents, payload) values ('${id}', 'vendor', 'k', 1, 1, 1, '{}');${a.email === undefined ? "" : ` insert into leads (scan_id, email, domain) values ('${id}', '${a.email}', '${domain}');`}`);
     return id;
   };
   const account = (email: string, domain: string, from: string | null): string => {
@@ -395,6 +517,9 @@ it("what a visitor gave goes when its time is over, with its account or on reque
     today: entered("t-today.com", "2 years", { email: "t-today@example.com", tier: "free" }),
     shared: entered("t-shared.com", "2 years", { email: "t-first@example.com" }),
     reader: entered("t-shared.com", "2 months", { email: "t-reader@example.com", state: null }),
+    // The page a customer's site reads, on the visit of someone who asked for it before them.
+    page: entered("t-brought.com", "2 years", { email: "t-visitor@example.com" }),
+    site: entered("t-brought.com", "13 months", { state: null }),
     topic: entered("t-topic.com", "2 years", { email: "t-topic@example.com" }),
     report: entered("t-report.com", "2 years", { email: "t-report@example.com", tier: "free" }),
   };
@@ -406,19 +531,21 @@ it("what a visitor gave goes when its time is over, with its account or on reque
   };
   run("update leads set first_page_state = 'sent', page_delivered_at = now() - interval '13 months' where email like 't-%' and email not in ('t-young@example.com', 't-today@example.com', 't-reader@example.com');");
   account("t-buyer@example.com", "t-bought.com", kept.bought);
+  const owner = account("t-owner@example.com", "t-brought.com", kept.site);
   // The account's address as it was typed at checkout, on another website.
   account("T-Account@example.com", "t-elsewhere.com", null);
   run(`insert into opportunities (site_id, scan_id, type, family, target_query, target_ref, proposed_slug, fit_band, effort, evidence, acceptance, status) select id, '${kept.topic}', 'answer_page', 'write', 'q', 't-q', 't-q', 'winnable', 0.5, '{"family":"write"}', '{}', 'open' from sites where domain = 't-bought.com';
     insert into email_suppressions (email, cause) values ('t-old@example.com', 'opt_out');`);
 
-  const checkouts = vi.spyOn(report, "readCheckouts").mockResolvedValue(null);
-  const checkout = (scanId: string | null, status: "open" | "complete", email: string | null = null) => ({ scanId, email, status, createdAt: Date.now() - 60_000, endsAt: Date.now() + 23 * 3_600_000 });
+  const checkouts = vi.spyOn(report, "readCheckouts").mockResolvedValue(null), checkout = (scanId: string | null, status: "open" | "complete", email: string | null = null) => ({ scanId, email, status, createdAt: Date.now() - 60_000, endsAt: Date.now() + 23 * 3_600_000 });
   await expect(forgetExpired(new Date())).rejects.toThrow(/checkouts/);
   expect(left(gone)).toEqual(Object.keys(gone));
   checkouts.mockResolvedValue({ whole: true, list: [checkout(kept.paying, "open"), checkout(kept.paid, "complete")] });
   while (await forgetExpired(new Date()));
   expect([left(kept), left(gone)]).toEqual([Object.keys(kept), []]);
   expect(leads("t-%")).toEqual(["t-account@example.com", "t-bought@example.com", "t-paid@example.com", "t-paying@example.com", "t-reader@example.com", "t-today@example.com", "t-topic@example.com", "t-young@example.com"]);
+  // The page is still whole for its customer, and another visitor's request for that website goes without it.
+  const guest = entered("t-brought.com", "3 days", { email: "t-guest@example.com", state: null }), whole = () => one(`select first_page is not null and free_page_state is not null from scans where id = '${kept.page}';`);
   // How a page's first reader came is theirs, not the website's.
   expect(one(`select ref is null from scans where id = '${kept.shared}';`)).toBe("t");
   expect(one("select count(*) from email_suppressions where email = 't-old@example.com';")).toBe("1");
@@ -426,11 +553,13 @@ it("what a visitor gave goes when its time is over, with its account or on reque
   const ask = async (email: string, confirm?: boolean) => (await boxTrigger({ authorization: "Bearer s", secret: "s", read: async () => JSON.stringify({ kind: "forget_person", email, confirm }), now: new Date(), send: async () => {} })).body;
   expect(await ask("T-Young@example.com")).toEqual({ kind: "forget_person", deleted: false, leads: 1, visits: 1, held: 0, checkoutUntil: null });
   expect(left(kept)).toEqual(Object.keys(kept));
+  expect([whole(), await ask("t-guest@example.com", true), left({ guest }), whole()]).toMatchObject(["t", { deleted: true, leads: 1, visits: 1 }, [], "t"]);
+  expect(await ask("t-owner@example.com", true)).toMatchObject({ deleted: false, leads: 0, visits: 0 });
   expect(await ask("t-bought@example.com", true)).toMatchObject({ leads: 0, visits: 0, held: 1 });
   expect(await ask("t-young@example.com", true)).toMatchObject({ deleted: true, leads: 1, visits: 1 });
   // The last reader's request goes, and the website's page with it.
   expect(await ask("t-reader@example.com", true)).toMatchObject({ leads: 1, visits: 2 });
-  expect(left(kept)).toEqual(["recent", "bought", "account", "paying", "paid", "today", "topic", "report"]);
+  expect(left(kept)).toEqual(["recent", "bought", "account", "paying", "paid", "today", "page", "site", "topic", "report"]);
   expect(one("select count(*) from ops_events where read::text like '%t-%@example.com%' or code like '%@%';")).toBe("0");
 
   // While they may be paying a count says until when, and a confirmed call takes nothing.
@@ -462,6 +591,9 @@ it("what a visitor gave goes when its time is over, with its account or on reque
   const mine = entered("t-mine.com", "3 days", { email: "t-before@example.com" }), other = entered("t-mine.com", "2 days", { email: "t-other@example.com", state: null });
   const also = entered("t-also.com", "3 days", { email: "t-mine@example.com" });
   await purgeAccount(account("t-mine@example.com", "t-mine.com", mine));
-  expect(left({ mine, other, also })).toEqual(["mine", "other"]);
-  expect(leads("t-%")).toEqual(["t-account@example.com", "t-bought@example.com", "t-other@example.com", "t-paid@example.com", "t-paying@example.com", "t-today@example.com", "t-topic@example.com"]);
+  const { page, site } = kept;
+  expect(left({ mine, other, also, page, site })).toEqual(["mine", "other", "page", "site"]);
+  await purgeAccount(owner);
+  expect(left({ page, site })).toEqual([]);
+  expect(leads("t-%")).toEqual(["t-account@example.com", "t-bought@example.com", "t-other@example.com", "t-today@example.com", "t-topic@example.com"]);
 }, 30_000);

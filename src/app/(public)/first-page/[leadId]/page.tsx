@@ -12,7 +12,7 @@ import { CHECKOUT_QUERY_KEY } from "@/lib/account/identity/addresses";
 import { exampleState } from "@/lib/free-page/example";
 import { markOf } from "@/lib/free-page/state";
 import { isOwn, OWN_KEY } from "@/lib/free-page/visit";
-import { NoSale } from "../Card";
+import { NoneHere, NoSale } from "../Card";
 import { FlowView, SetupWaits } from "./flow";
 import { resolveFirstPage } from "./state";
 import { FirstPageView } from "./view";
@@ -21,7 +21,7 @@ export const dynamic = "force-dynamic";
 export const revalidate = 0;
 
 /** The tab's title moves with the page: whoever waits is often in another tab. */
-const FLOW_TITLE = { writing: "flow.wait.meta", page: "flow.page.meta", ask: "flow.site.meta", kept: "flow.site.meta", failed: "flow.site.meta", setup: "flow.site.meta" } as const satisfies Record<string, CopyKey>;
+const FLOW_TITLE = { writing: "flow.wait.meta", page: "flow.page.meta", ask: "flow.site.meta", kept: "flow.site.meta", failed: "flow.site.meta", setup: "flow.site.meta", taken: "flow.site.meta" } as const satisfies Record<string, CopyKey>;
 
 /** One read a request, shared by the head and the page. */
 const stateFor = cache(resolveFirstPage);
@@ -31,7 +31,7 @@ export async function generateMetadata({ params }: { params: Promise<{ leadId: s
   const seo = PUBLIC_ROUTE_SEO.firstPage;
   // The row's pattern, not the address: the id is the link's only secret, so no canonical restates it.
   if (state === null) return { robots: { index: false, follow: false } };
-  if (state.kind === "flow" || state.kind === "setup") return { ...publicMetadata({ seo, path: seo.route, vars: { domain: state.domain } }), title: copy(FLOW_TITLE[state.kind === "setup" ? "setup" : state.standing.kind]) };
+  if (state.kind === "flow" || state.kind === "setup" || state.kind === "taken") return { ...publicMetadata({ seo, path: seo.route, vars: { domain: state.domain } }), title: copy(FLOW_TITLE[state.kind === "flow" ? state.standing.kind : state.kind]) };
   return publicMetadata({ seo, path: seo.route, vars: { domain: state.domain } });
 }
 
@@ -40,7 +40,8 @@ export default async function FirstPagePage({ params, searchParams }: { params: 
   const state = await stateFor(leadId);
   if (state === null) notFound();
   if (state.kind === "removed") redirect(`/scan/${state.domain}`);
-  if (state.kind === "setup") return <NoSale><SetupWaits /></NoSale>;
+  if (state.kind === "taken") return <NoneHere />;
+  if (state.kind === "setup") return <NoSale><SetupWaits first={state.first} /></NoSale>;
   if (state.kind === "flow") {
     const query = await searchParams, token = query[OWN_KEY];
     // The address is drawn for the person who gave it alone; an example has no other reader.
@@ -50,5 +51,5 @@ export default async function FirstPagePage({ params, searchParams }: { params: 
   }
   const view = <FirstPageView state={state} />;
   // A paid state marks itself, so the chrome drops the banner and the header leads to the app.
-  return state.kind === "yours" || state.kind === "live" ? <div data-paid className="contents">{view}</div> : view;
+  return state.kind === "yours" || state.kind === "waits" || state.kind === "live" ? <div data-paid className="contents">{view}</div> : view;
 }

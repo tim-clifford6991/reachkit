@@ -190,7 +190,8 @@ export interface DayLedger {
   ceilingCents(): number;
   /** Whether the day's ceiling is reached, counting `pendingCents` this
    *  pass has reserved and not yet ledgered — the seam's refusal. Always
-   *  true where the ledger could not be read on its last read. */
+   *  true where the ledger could not be read on its last read. A stop is
+   *  published however the ceiling was met: it can drop below the spend. */
   ceilingReached(pendingCents?: number): boolean;
   /** Records `cents` against the day and publishes a crossing if this is
    *  the spend that made one. */
@@ -202,6 +203,17 @@ export async function openDayLedger(now: Date): Promise<DayLedger> {
   let spent = 0;
   let ceiling: number = DAILY_PRODUCT_CEILING.baseC;
   let day = dayStartedAt(now).getTime();
+  /** The day and ceiling this pass last told as reached, so its refused calls tell it once. */
+  let told = "";
+
+  function tell(crossed: SpendCrossing): void {
+    const ceilingCents = alertThresholdsCents(ceiling).ceiling;
+    if (crossed === "ceiling") {
+      if (told === `${day} ${ceilingCents}`) return;
+      told = `${day} ${ceilingCents}`;
+    }
+    publishSpendAlert({ crossed, spentCents: spent, ceilingCents });
+  }
 
   async function refresh(at: Date): Promise<void> {
     const [read, ceilingCents] = await Promise.all([readDaySpendCents(at), readDayCeilingCents(at)]);
@@ -222,19 +234,19 @@ export async function openDayLedger(now: Date): Promise<DayLedger> {
     spentCents: () => spent,
     ceilingCents: () => ceiling,
     refresh,
-    ceilingReached: (pendingCents = 0) => !readable || ceilingReached(spent + pendingCents, ceiling),
+    ceilingReached(pendingCents = 0): boolean {
+      if (!readable) return true;
+      const reached = ceilingReached(spent + pendingCents, ceiling);
+      if (reached) tell("ceiling");
+      return reached;
+    },
     add(cents: number): void {
       // No alert off a figure nobody has.
       if (!readable) return;
       const before = spent;
       spent += cents;
       const crossed = crossingOf(before, spent, ceiling);
-      if (crossed === null) return;
-      publishSpendAlert({
-        crossed,
-        spentCents: spent,
-        ceilingCents: alertThresholdsCents(ceiling).ceiling,
-      });
+      if (crossed !== null) tell(crossed);
     },
   };
 }

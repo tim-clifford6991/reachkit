@@ -63,7 +63,7 @@ function seed(state: State, claimCheck: unknown, over: Row = {}): void {
       do_not_claim: LIST,
     },
   ]);
-  db.seed("destinations", [{ id: "dest-1", site_id: "s1", kind: "hosted", health: "ok", config: {} }]);
+  db.seed("destinations", [{ id: "dest-1", site_id: "s1", kind: "hosted", health: "ok" }]);
   db.seed("drafts", [
     {
       id: "d1",
