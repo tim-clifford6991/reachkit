@@ -108,7 +108,7 @@ export const FIRST_PAGE_STEPS: readonly { name: string; path?: string; cookie: (
     path: DRAFT,
     cookie: getFirstPageAccountCookie,
     open: async (page) => {
-      await page.locator(byTestId("draft-action-edit")).click();
+      await page.locator(byTestId("draft-action-draft.action.edit")).click();
       await page.locator(".cm-content").waitFor();
     },
     draws: { [HELD]: 1, [`${byTestId("draft-editor-questions")} textarea`]: 4 },
