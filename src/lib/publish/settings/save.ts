@@ -101,8 +101,8 @@ export async function savePublishingSettings(
         changedAt: at,
       });
       const toldPair = toldPairOf(row.told);
-      // Never told: the telling is already owed.
-      const clearTold = toldPair !== null && !samePair(toldPair, nextPair);
+      // Never told: the telling is already owed. A first page keeps its deadline, so what it was told stands.
+      const clearTold = row.first !== true && toldPair !== null && !samePair(toldPair, nextPair);
       return { draft_id: row.id, veto_deadline: deadline.toISOString(), clear_told: clearTold };
     });
 

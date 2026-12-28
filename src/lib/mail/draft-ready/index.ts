@@ -4,7 +4,7 @@
 // written only after the seam accepted the mail, so a refused send is owed again next tick; a mail
 // the customer switched off is a telling declined, so it is recorded. Once per pair, not per page:
 // changing the window, publish time or time zone is owed a fresh telling, and `toldCurrentPair` is
-// that key. It refuses a draft not `in_review`, since a mail at the wrong moment is a false
+// that key. A first page is told once: no setting moves it. It refuses a draft not `in_review`, since a mail at the wrong moment is a false
 // statement the caller is least able to see. It lives here, not in the veto leaf, so publishing
 // does not import the mail seam for one occasion.
 import { dbAdmin } from "@/lib/db";
@@ -123,6 +123,7 @@ export async function sendDraftReadyMail(a: {
     // The draft and its pair, not its date: a new draft, or a changed window, publish time or time zone, is owed a fresh telling.
     event: `${a.draftId}/${pairKeyOf(draft.governing)}`,
     userId: account.userId,
+    firstPage: draft.first,
     subject: mail.subject,
     preheader: mail.preheader,
     blocks: mail.blocks,
