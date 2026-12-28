@@ -100,19 +100,22 @@ export interface DismissedSearch {
   merged?: Pick<Dismissal, "into" | "by">;
   /** A pass dismissed it for its words alone, by a rule that then had no question of the business or of a page. */
   recorded?: true;
+  /** On a stopped new page's own search: what the same-question judgement is shown of it. */
+  topic?: Pick<Opportunity, "targetQuery" | "title" | "evidence">;
 }
 
 const MERGED: ReadonlySet<Dismissal["by"]> = new Set<Dismissal["by"]>(["key", "words", "top_ten", "same_question"]);
 
 /** The dismissed rows' searches as the passes' ledgers explain them: a row's own, and with a stopped topic's every one
  *  it absorbed or a pass judged one question with it. Folds by shared results or the market's words may be other topics. */
-export function dismissedSearchesOf(rows: readonly Pick<OpportunityRow, "id" | "target_query" | "volume" | "stopped" | "absorbed_queries" | "business_fit">[], passes: readonly { dismissed?: readonly Dismissal[]; folded?: readonly Fold[] }[]): DismissedSearch[] {
+export function dismissedSearchesOf(rows: readonly Pick<OpportunityRow, "id" | "target_query" | "volume" | "stopped" | "absorbed_queries" | "business_fit" | "family" | "title" | "evidence">[], passes: readonly { dismissed?: readonly Dismissal[]; folded?: readonly Fold[] }[]): DismissedSearch[] {
   const lost = new Map(passes.flatMap((pass) => pass.dismissed ?? []).map((one) => [one.id, one] as const));
   const folds = passes.flatMap((pass) => pass.folded ?? []);
   return rows.flatMap((row) => {
     const stopped = row.stopped === true, dismissal = lost.get(row.id);
     const queries = [row.target_query, ...(stopped ? [...(row.absorbed_queries ?? []), ...folds.flatMap((fold) => (fold.into === row.id && fold.by === "same_question" ? [fold.query] : []))] : [])];
-    return queries.flatMap((query) => (query === null ? [] : [{ id: row.id, query, volume: row.volume, stopped, fit: row.business_fit ?? null, ...(dismissal === undefined ? {} : MERGED.has(dismissal.by) ? { merged: dismissal } : { recorded: true as const }) }]));
+    const topic = stopped && (row.family === "write" || row.family === "earn") ? { targetQuery: row.target_query, title: row.title, evidence: row.evidence as Evidence } : undefined;
+    return queries.flatMap((query, at) => (query === null ? [] : [{ id: row.id, query, volume: row.volume, stopped, fit: row.business_fit ?? null, ...(at === 0 && topic !== undefined ? { topic } : {}), ...(dismissal === undefined ? {} : MERGED.has(dismissal.by) ? { merged: dismissal } : { recorded: true as const }) }]));
   });
 }
 

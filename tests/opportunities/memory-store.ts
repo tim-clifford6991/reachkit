@@ -350,9 +350,9 @@ export function memoryStore(state: MemoryState): OpportunityStore {
       state.statusChangedAt.set(row.id, state.now);
     },
 
-    async dismissIfOpen(opportunityId) {
+    async stopUnwritten(opportunityId) {
       const row = state.rows.find((r) => r.id === opportunityId);
-      if (row === undefined || row.status !== "open") return false;
+      if (row === undefined || (row.status !== "open" && row.status !== "dismissed")) return false;
       row.status = "dismissed";
       row.stopped = true;
       state.statusChangedAt.set(row.id, state.now);
