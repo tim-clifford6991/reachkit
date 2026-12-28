@@ -129,6 +129,7 @@ export function MarketPanel(p: {
               </select>
             </label>
             <p className={CARD_LEAD}>{w["settings.locale.note"]}</p>
+            {p.place === "" ? null : <p className={CARD_LEAD}>{w["settings.locale.place"]}</p>}
             <AlsoServesNote n={p.alsoServes} words={w} />
           </EditDialog>
         );

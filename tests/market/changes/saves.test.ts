@@ -30,7 +30,7 @@ const { saveCategory, saveDomain, saveLocale, savePlace, saveRivals } = await im
 const { afterSave } = await import("@/app/(account)/app/_shell/written");
 const { copy } = await import("@/lib/presentation/copy");
 const { concludeMarketForPass, recheckRivals } = await import("@/lib/scan/market-conclusion");
-const { confirmMarket, readSiteMarket, writeSiteMarket } = await import("@/lib/market/infer/stored");
+const { confirmMarket, readSiteMarket, writePlace, writeSiteMarket } = await import("@/lib/market/infer/stored");
 
 beforeEach(() => {
   db.reset();
@@ -87,6 +87,8 @@ describe("a changed answer leaves the old market's conclusion behind", () => {
     expect(await saveLocale({ siteId: "site-1", locale: { country: "US", language: "en" } })).toEqual({ ok: true, changed: false });
     db.seed("sites", [site({ market: { ...MARKET, area: { place: { name: "London", region: "Greater London, England" }, by: "read" } } })]);
     expect(await savePlace({ siteId: "site-1", place: "London, Greater London, England" })).toEqual({ ok: true, changed: false });
+    db.seed("sites", [site({ market: { current: null } })]);
+    expect(await savePlace({ siteId: "site-1", place: "" })).toEqual({ ok: true, changed: false, unread: true });
     expect(db.writes).toEqual([]);
   });
 
@@ -100,6 +102,9 @@ describe("a changed answer leaves the old market's conclusion behind", () => {
     await saveLocale({ siteId: "site-1", locale: { country: "GB", language: "en" } });
     expect((await stored()).stored).toMatchObject({ current: null });
     expect((await stored()).stored.area).toBeUndefined();
+    db.seed("sites", [site({ market: { ...MARKET, area: { place: { name: "Cambridge", location: "Cambridge,Massachusetts,United States" }, by: "founder", located: true } } })]);
+    await saveLocale({ siteId: "site-1", locale: { country: "GB", language: "en" } });
+    expect((await stored()).stored.area).toEqual({ place: { name: "Cambridge" }, by: "founder" });
     db.seed("sites", [site({ market: MARKET })]);
     await saveDomain({ siteId: "site-1", domain: "newname.com" });
     expect(await stored()).toMatchObject({ domain: "newname.com", stored: { current: null } });
@@ -113,7 +118,8 @@ describe("an edit saved while a check runs", () => {
     country: { save: () => saveLocale({ siteId: "site-1", locale: { country: "GB", language: "en" } }), stands: { country: "GB", stored: { current: null } } },
     language: { save: () => saveLocale({ siteId: "site-1", locale: { country: "US", language: "de" } }), stands: { language: "de", stored: { current: null } } },
     "city of the same name": { area: { place: { name: "Springfield", region: "IL" }, by: "read" }, save: () => savePlace({ siteId: "site-1", place: "Springfield, MA" }), stands: { stored: { current: null, area: { place: { name: "Springfield", region: "MA" }, by: "founder" } } } },
-    "answer of no city": { save: () => savePlace({ siteId: "site-1", place: "" }), stands: { stored: { current: null, area: { place: null, by: "founder" } } } },
+    "city of the same name at setup": { area: { place: { name: "Springfield", region: "IL" }, by: "read" }, save: () => writePlace("site-1", "Springfield, MA"), stands: { stored: { area: { place: { name: "Springfield", region: "MA" }, by: "founder" } } } },
+    "answer of no city": { area: { place: { name: "Leeds" }, by: "read" }, save: () => savePlace({ siteId: "site-1", place: "" }), stands: { stored: { current: null, area: { place: null, by: "founder" } } } },
     competitors: { save: () => saveRivals({ siteId: "site-1", rivals: [{ domain: "theirs.com", origin: "typed" }] }), stands: { competitors: ["theirs.com"], stored: { rivalsOverridden: true } } },
   };
 

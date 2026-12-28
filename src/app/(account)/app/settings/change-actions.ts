@@ -44,6 +44,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { SIGNIN_PATH } from "@/lib/account/identity/addresses";
 import type { RivalSet } from "@/lib/market/setup/rivals";
+import { copy } from "@/lib/presentation/copy";
 import { DESTINATION_HREF } from "../_shell/destinations";
 import { VOICE_FIELD, WRITING_VOICE_FIELD } from "./voice-state";
 import { afterSave, remeasureRefusal } from "../_shell/written";
@@ -124,6 +125,7 @@ export async function savePlaceAction(form: FormData): Promise<MarketChangeState
   const account = await site();
   const saved = await savePlace({ siteId: account.siteId, place: value });
   if (!saved.ok) return { answer: "refused", lineKey: "settings.market.place.refused", value };
+  if (saved.unread) return { answer: "saved", said: copy("setup.locale.unread") };
   return saved.changed ? measureNow(account) : { answer: "saved", note: "unchanged" };
 }
 

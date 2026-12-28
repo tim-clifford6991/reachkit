@@ -164,7 +164,7 @@ export async function readLiveSettingsFacts(
     // category. A blank beside the label is the fact; the card
     // states it and offers the control that names one.
     category: answers?.category ?? "",
-    place: answers?.place,
+    place: answers?.area?.place,
     competitors: answers?.rivals ?? [],
     measuredRivals: measured?.rivals ?? null,
     concluded,

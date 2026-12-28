@@ -108,7 +108,7 @@ export interface SettingsModel {
     category: string;
     /** The city or area served; `null` for nationwide or online, absent where nothing has said. */
     place?: Place | null;
-    /** A changed website or market the current scan has not measured. */
+    /** A changed website, market or city the current scan has not measured. */
     unmeasured: boolean;
   };
   competitors: readonly string[];
@@ -173,7 +173,7 @@ export interface SettingsFacts {
   now: Date;
   /** `sites` (§10). */
   domain: string;
-  /** `pendingChanges()` names the website or the market. */
+  /** `pendingChanges()` names the website, the market or the city. */
   pendingChange: boolean;
   category: string;
   place?: Place | null;

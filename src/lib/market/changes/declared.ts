@@ -28,14 +28,13 @@ import { websiteResolves } from "@/lib/site-address";
 import type { RivalSet } from "../setup/rivals";
 import { registrableDomain } from "../rivals/domains";
 import { DEFAULT_LOCALE, localeKey, type Locale, type Place } from "@/lib/locale/locales";
-import { areaOf, namesNoPlace, placeOf, placeText, type ServingArea } from "@/lib/locale/place";
+import { areaOf, namesNoPlace, placeOf, samePlace, type ServingArea } from "@/lib/locale/place";
 import { readStoredLocale } from "@/lib/locale/site";
 import { markRivalsOverridden, readSiteMarket, sameName, writeSiteMarket, type SiteMarket } from "../infer/stored";
 
-/** The three answers, and no fourth. Each is a thing every number is a
- *  measurement *of*; the publishing settings are not — they decide when a
+/** The answers every number is a measurement *of*; the publishing settings are not — they decide when a
  *  page goes out, not what the numbers mean. */
-export type ChangeKind = "domain" | "category" | "rivals";
+export type ChangeKind = "domain" | "category" | "rivals" | "place";
 
 export interface DeclaredAnswers {
   domain: string;
@@ -49,14 +48,16 @@ export interface DeclaredAnswers {
    * suggestion-clearing at setup), not the stored answer's. Inventing an origin on read would be a
    * fact this product does not have. */
   rivals: readonly string[];
-  /** The city or area it serves; `null` where it sells nationwide or online, absent where nothing has said. */
-  place?: Place | null;
+  /** Where it serves and whose answer that is; absent where nothing has said. */
+  area?: ServingArea;
 }
 
 export interface MeasuredAnswers {
   domain: string;
   category: string | null;
   rivals: readonly string[];
+  /** The city or area it was measured in; absent for the whole country. */
+  place?: Place;
   /** The date the measurement carries, the one every surface states for it. */
   at: Date;
   scanId: string;
@@ -108,7 +109,7 @@ export async function declaredAnswers(siteId: string): Promise<DeclaredAnswers> 
     // A cleared market is none, not a market with an empty name.
     category: sameName(row.category, "") ? null : row.category,
     rivals: storedDomains(row.competitors),
-    ...(area === null ? {} : { place: area.place }),
+    ...(area === null ? {} : { area }),
   };
 }
 
@@ -118,6 +119,7 @@ interface CurrentScanRow {
   domain: string;
   category: unknown;
   rivals: unknown;
+  place: { name?: unknown; region?: unknown } | null;
   measuredAt: unknown;
   created_at: string;
 }
@@ -154,10 +156,11 @@ function measuredAtOf(at: unknown, createdAt: string): Date {
  */
 export async function measuredAnswers(siteId: string): Promise<MeasuredAnswers | null> {
   const row = await siteScan<CurrentScanRow>(
-    "id, domain, created_at, category:report->measuredCategory, rivals:report->presence->rivals, measuredAt:report->verdict->measuredAt",
+    "id, domain, created_at, category:report->measuredCategory, rivals:report->presence->rivals, place:report->locale->place, measuredAt:report->verdict->measuredAt",
     siteId
   );
   if (row === undefined) return null;
+  const place = placeOf(row.place?.name, row.place?.region);
   // The category the pass measured under, as the pass recorded it
   // (`StoredReport.measuredCategory`). Not `categoryOf(market)`: that is the category the model
   // inferred from the site, and a founder measured in their own confirmed one would have that
@@ -167,6 +170,7 @@ export async function measuredAnswers(siteId: string): Promise<MeasuredAnswers |
     domain: row.domain,
     category: typeof row.category === "string" ? row.category : null,
     rivals: reportRivals(row.rivals),
+    ...(place === null ? {} : { place }),
     at: measuredAtOf(row.measuredAt, row.created_at),
     scanId: row.id,
   };
@@ -234,22 +238,25 @@ export async function saveCategory(a: { siteId: string; category: string }): Pro
   return { ok: true, changed: true };
 }
 
-/** The country and language the site is measured and written in. Its market, terms and town were read in the old pair. */
+/** The country and language the site is measured and written in. Its market, terms and town were read in the old pair; a town the customer
+ *  gave stays, to be looked up in the new country. */
 export async function saveLocale(a: { siteId: string; locale: Locale }): Promise<Saved> {
   if (localeKey((await readStoredLocale(a.siteId)) ?? DEFAULT_LOCALE) === localeKey(a.locale)) return { ok: true, changed: false };
   const site = await siteMarketOf(a.siteId);
-  await writeSiteMarket(a.siteId, { stored: unconcluded(site, undefined), locale: a.locale });
+  const { area } = site.stored;
+  const place = area?.place ? { name: area.place.name, ...(area.place.region === undefined ? {} : { region: area.place.region }) } : null;
+  await writeSiteMarket(a.siteId, { stored: unconcluded(site, area?.by === "founder" ? { place, by: "founder" } : undefined), locale: a.locale });
   return { ok: true, changed: true };
 }
 
-/** The city or area the site is measured in; empty is nationwide or online. The market, terms and rivals concluded for the old one go. */
-export async function savePlace(a: { siteId: string; place: string }): Promise<Saved | { ok: false; because: "not_a_place" }> {
+/** The city or area the site is measured in; empty is nationwide or online. The market, terms and rivals concluded for the old one go.
+ *  `unread` says an empty field was saved where nothing was read yet: no answer, so the next pass reads it. */
+export async function savePlace(a: { siteId: string; place: string }): Promise<(Saved & { unread?: boolean }) | { ok: false; because: "not_a_place" }> {
   if (namesNoPlace(a.place)) return { ok: false, because: "not_a_place" };
   const site = await siteMarketOf(a.siteId);
   const place = placeOf(a.place);
   const held = site.stored.area;
-  // Both as the field reads them back, so a stored place saved untouched is no change.
-  if (held !== undefined && sameName(placeText(placeOf(placeText(held.place))), placeText(place))) return { ok: true, changed: false };
+  if (samePlace(held?.place ?? null, place)) return { ok: true, changed: false, ...(held === undefined ? { unread: true } : {}) };
   await writeSiteMarket(a.siteId, { stored: unconcluded(site, { place, by: "founder" }) });
   return { ok: true, changed: true };
 }

@@ -41,7 +41,7 @@ export const SETTINGS_COPY = Object.freeze({
    * stored field, and a field the site was not read for has no group on the screen at all rather
    * than an empty one — so there is no "not measured" sentence per field, only the one for a
    * profile nobody has read. */
-  "settings.business.title": "What We Read from Your Site",
+  "settings.business.title": "What We Know About Your Business",
   "settings.business.lead": "Change any line. Your next page follows it.",
   // The group heads.
   "settings.business.job": "What you do",
@@ -118,7 +118,7 @@ export const SETTINGS_COPY = Object.freeze({
   "settings.market.place.none": "Nationwide or online",
   "settings.market.place.starts-now": "Saving a new city or area checks your market and competitors there again right away. Any you set yourself stay.",
   "settings.market.place.unchanged": "Saved. That’s your current answer, so nothing changed.",
-  "settings.market.place.refused": "That isn’t the name of a city or area, so it wasn’t saved. Type a name, like Austin, TX, not a ZIP code.",
+  "settings.market.place.refused": "That isn’t the name of a city or area, so it wasn’t saved. Type a name, like Austin, TX, not a ZIP code or postcode.",
   "settings.market.not-measured-yet": "Saved. The results you see are from before this change.",
   "settings.market.saved.running": "Saved, but a check already running may miss this change. When it’s done, press Check My Market Now.",
   "settings.market.saved.moved": "Saved, and we check your new website next. Your line to paste has changed: find it on Overview.",
@@ -138,6 +138,7 @@ export const SETTINGS_COPY = Object.freeze({
   "settings.market.refused.unreachable": "We can’t reach that website, so it wasn’t saved. Check the spelling.",
   // The locale, after setup.
   "settings.locale.note": "Changing it starts a new check. Older results stay, with their dates.",
+  "settings.locale.place": "A city or area you set yourself stays. If it’s different there, change it on its own line.",
   "settings.locale.refused": "We don’t cover that country in that language, so it wasn’t saved.",
 
   // ── Competitors ────────────────────────────────────────────────────────
