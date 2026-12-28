@@ -391,6 +391,10 @@ export const OUTSIDE_SITE_PAGES_A_WEEK = 3;
  *  the job route's 300 s, about 45 minutes in all, the queue's own turnaround (`VENDOR.stdQueueDeadlineMin`). */
 export const RESEARCH_COLLECT = Object.freeze({ rounds: 11, stepMs: 240_000, askMs: 20_000 });
 
+/** SPEC §7 *Every day has a new page*: this close to its publish time a day stops waiting for a topic's research. The next hourly
+ *  ask would leave two hours, and a spare's own rounds and write take one. */
+export const RESEARCH_GIVES_UP_MS = 3 * 3_600_000;
+
 /** seo-master's test of a result: the first `results` organic rows are read, a readable one holds `words`, and a
  *  laid-out how-to has `steps` step headings. */
 export const RESEARCH_READ = Object.freeze({ results: 8, words: 300, steps: 3 });

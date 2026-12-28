@@ -64,6 +64,12 @@ export async function askDayResearch(a: { siteId: string; opportunityId: string;
   });
 }
 
+/** Whether a topic can be written without waiting on the queue: its type reads no research, or the week's commit found enough of it. Read at 0¢. */
+export async function readsHeld(siteId: string, o: Opportunity, now: Date): Promise<boolean> {
+  const { type, own } = await dayTypes(siteId, o, now), state = o.planReason?.research?.state;
+  return type !== null && (!TEMPLATES[researchedAs(type, own)].research || state === "met" || state === "at_margin");
+}
+
 /** The searches the title call wrote for a page's sources. */
 export const lookOf = (o: Pick<Opportunity, "evidence">): readonly string[] | undefined => (o.evidence.family === "write" || o.evidence.family === "earn" ? o.evidence.lookFor : undefined);
 

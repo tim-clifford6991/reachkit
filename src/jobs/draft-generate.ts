@@ -109,7 +109,8 @@ async function draftSite(input: JobInput): Promise<Outcome> {
     // Before the write, so the day's own row is still open and a page not yet asked for a title this pass is asked.
     await step("titles", async () => (await import("@/lib/scan/weekly/titles")).titleWeek(siteId));
     // Every delivery of a date, a rewrite's too, spends what is left of the date's one cap, counted from its due hour.
-    const result = await generateDraft({ siteId, publishDate, now: hour, clock: input.now, ...(input.step === undefined ? {} : { step: input.step }) });
+    const dueOut = site === null ? {} : { dueOut: new Date(hour.getTime() + site.vetoHours * 3_600_000) };
+    const result = await generateDraft({ siteId, publishDate, now: hour, clock: input.now, ...dueOut, ...(input.step === undefined ? {} : { step: input.step }) });
     // The first page is just out: no page is owed, and nothing is recorded or alerted.
     if ("degraded" in result && result.degraded === (await import("@/lib/publish/daily")).NO_WHOLE_WINDOW) return { outcome: "skipped", subjectId: siteId, reason: "not-due" };
     // Its own step, so a failed write is retried without running the paid steps again.

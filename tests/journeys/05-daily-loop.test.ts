@@ -180,6 +180,13 @@ const PAGE_BODY = {
 
 vi.mock("@/lib/generate/pipeline/pack", async (importOriginal) => (await import("./harness")).packStandIn(importOriginal));
 
+/** Searches whose results stay on the vendor's queue. */
+const queued = new Set<string>();
+vi.mock("@/lib/vendors/dataforseo/serp", async (original) => {
+  const real = await original<typeof import("@/lib/vendors/dataforseo/serp")>();
+  return { ...real, serpOrganic: async (...[c, read]: Parameters<typeof real.serpOrganic>) => (queued.has(read.query) && read.onFailure?.({ taskId: "queued" } as never), real.serpOrganic(c, { ...read, onFailure: undefined } as never)) };
+});
+
 vi.mock("@anthropic-ai/sdk", () => {
   class FakeAnthropic {
     messages = {
@@ -1081,6 +1088,18 @@ describe("the daily loop: pick → generate → tell → publish → +24h check 
     // The day has its page, so nothing asks for it again.
     await engine.recordDraftDay({ siteId: SITE_ID, publishDate: date, outcome: "drafted", reason: null, at: EVENING });
     expect(await engine.missedDays([{ siteId: SITE_ID, publishDate: date, hour: EVENING }])).toEqual([]);
+  }, JOURNEY_TIMEOUT_MS);
+  it("a topic whose research is stuck gives its day to the next ready spare near the publish time, once, and keeps its place", async () => {
+    const date = nextPublishDate(EVENING, SITE_CLOCK), dueOut = new Date(EVENING.getTime() + 24 * 3_600_000), { ids: [own, unread, ready], row } = await committed(date, ["task tracking for agencies", "client billing for studios", TARGET_SEARCH], 2);
+    for (const [id, state] of [[unread, "queued"], [ready, "met"]] as const) Object.assign(row(id!), { plan_reason: { parts: [], research: { state } } });
+    db.rows("drafts").push({ id: "yesterday", site_id: SITE_ID, state: "published", scheduled_for: "2026-08-31", meta: {}, transitions: [{ to: "in_review" }] });
+    queued.add("task tracking for agencies");
+    const at = (hoursLeft: number) => engine.generateDraft({ siteId: SITE_ID, publishDate: date, now: EVENING, clock: new Date(dueOut.getTime() - hoursLeft * 3_600_000), dueOut });
+    const ended = [await at(4), await at(2), await at(1)];
+    queued.clear();
+    expect(ended).toEqual([{ degraded: `generate:research_pending;topic:${own}` }, { done: true, instead: `next:tried:${own}=research_pending` }, { done: true }]);
+    expect([db.rows("drafts").slice(1).map((d) => [d.opportunity_id, d.scheduled_for, d.state]), ledger().filter((r) => r.source === "generate.write").length, row(own!).status]).toEqual([[[ready, date, "in_review"]], 1, "open"]);
+    expect((await (await import("../../src/lib/opportunities/plan")).plannedTopic(SITE_ID, "2026-09-03", EVENING)).topic?.id).toBe(own);
   }, JOURNEY_TIMEOUT_MS);
   it("a day with nothing left to write says so with each topic it tried; one past its cap says no room, and its re-send writes one topic more", async () => {
     const date = nextPublishDate(EVENING, SITE_CLOCK), { DAY_PAGE_C } = await import("../../src/lib/generate/cost"), writes = () => ledger().filter((r) => r.source === "generate.write").length;

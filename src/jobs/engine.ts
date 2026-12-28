@@ -1,7 +1,7 @@
 // src/jobs/engine.ts — BUILD §11. The day's page: its sites, and the page written, reviewed, published and checked.
 // This module reaches no database and no vendor of its own: every rule is the called module's.
 import { isTestCustomer } from "@/lib/test-customer/mark";
-import { RESEARCH_COLLECT } from "@/lib/config/constants";
+import { RESEARCH_COLLECT, RESEARCH_GIVES_UP_MS } from "@/lib/config/constants";
 import { fanOut, type FanOutResult } from "./fan-out";
 import type { DailySelection } from "@/lib/publish/daily";
 import type { Actor } from "@/lib/publish/types";
@@ -70,6 +70,8 @@ export async function generateDraft(a: {
   readonly step?: StepRunner;
   /** False for the first draft: a founder is waiting, so research still on the queue is left to the next tick. */
   readonly waits?: boolean;
+  /** When the page is due out: near it, a topic still waiting for its research gives the day to a ready spare. Absent, it never does. */
+  readonly dueOut?: Date;
 }): Promise<EngineResult> {
   const step: StepRunner = a.step ?? ((_name, body) => body());
   const [{ decideDayPage, generateDayPage, stopPage }, { roomForTopic }, { askDayResearch }, { startDay }] = await Promise.all([import("@/lib/generate"), import("@/lib/generate/cost"), import("@/lib/generate/research-queue"), import("@/lib/publish/daily")]);
@@ -81,29 +83,48 @@ export async function generateDraft(a: {
   const written = (): EngineResult => ({ done: true, ...(trail.length === 0 ? {} : { instead: `next:${told()[0]}` }) });
   // A day with no page ends with why, each topic tried, and whether a spend ceiling was reached.
   const ended = async (why: string, topic = ""): Promise<EngineResult> => ({ degraded: `${[why, ...told()].join(";")}${topic}${await step("ceiling", ceiling)}` });
+  const { clock: read } = a, clockNow = () => (typeof read === "function" ? read() : (read ?? a.now));
+  // The topic still waiting for its research, which keeps its place in the week, and the spare that takes its day.
+  let waiting: string | null = null, spare: string | null = null;
+  const handOver = async (named: string, topic: string, rowless: number): Promise<string | null> => {
+    const { dueOut } = a;
+    if (dueOut === undefined || waiting !== null) return null;
+    const next = await step(named, async () => (dueOut.getTime() - clockNow().getTime() > RESEARCH_GIVES_UP_MS || (await ceiling()) !== "" || !(await roomForTopic(a.siteId, a.publishDate, rowless)) ? null : (await import("@/lib/generate")).readySpare({ siteId: a.siteId, publishDate: a.publishDate, now: a.now, tried: [...tried, topic] })));
+    if (next === null) return null;
+    tried.push(topic); trail.push(`${topic}=research_pending`); waiting = topic;
+    return next;
+  };
+  const pending = (topic: string) => ended("generate:research_pending", `;topic:${topic}`);
   for (let turn = 1, rowless = 0; ; turn++) { // `rowless`: what this attempt's topics spent that left no row
     const named = (name: string) => (turn === 1 ? name : `${name}-${turn}`);
     const day = { siteId: a.siteId, publishDate: a.publishDate, now: a.now, further: turn > 1 ? rowless : undefined };
-    const decided = await step(named("select"), () => decideDayPage({ ...day, tried }));
-    if (!decided.ok) return decided.because === "already_drafted" ? written() : ended(`generate:${decided.because}`);
+    const given = spare, decided = given !== null ? { ok: true as const, opportunityId: given } : await step(named("select"), () => decideDayPage({ ...day, tried }));
+    spare = null;
+    if (!decided.ok) return decided.because === "already_drafted" ? written() : waiting !== null && decided.because === "no_opportunity" ? pending(waiting) : ended(`generate:${decided.because}`);
     // Research SERPs are queued before the write, which reads them at 0¢; a page already written needs none.
     const topic = { ...day, opportunityId: decided.opportunityId };
-    let left = decided.stored === true ? 0 : await step(named("research-post"), () => askDayResearch({ ...topic, waitMs: RESEARCH_COLLECT.askMs }));
+    let left = "stored" in decided && decided.stored === true ? 0 : await step(named("research-post"), () => askDayResearch({ ...topic, waitMs: RESEARCH_COLLECT.askMs }));
     for (let round = 1; a.waits !== false && left > 0 && round <= RESEARCH_COLLECT.rounds; round++) left = await step(named(`research-collect-${round}`), () => askDayResearch({ ...topic, waitMs: RESEARCH_COLLECT.stepMs }));
-    // The write never waits on the queue: research still out is no page today and no rest, and the next tick asks again.
-    if (left > 0) return ended("generate:research_pending", `;topic:${topic.opportunityId}`);
+    // The write never waits on the queue: research still out is no rest, and the next tick asks again until the publish time is near.
+    // A spare the day was given had its results at the week's commit, so it is written without what is still out.
+    if (left > 0 && given === null) {
+      if ((spare = await handOver(named("spare"), topic.opportunityId, rowless)) === null) return pending(topic.opportunityId);
+      continue;
+    }
     const outcome = await step(named("write"), () => generateDayPage(topic));
     if (!outcome.ok && outcome.because === "already_drafted") return written();
     // Read in a step of its own, so a retried review keeps the window it opened.
-    const { clock: read } = a, clock = typeof read === "function" ? new Date(await step(named("review-at"), async () => read().toISOString())) : read;
+    const clock = typeof read === "function" ? new Date(await step(named("review-at"), async () => read().toISOString())) : read;
     const reviewed = await step(named("review"), () => reviewWritten(outcome, { ...day, clock }));
     if (!("degraded" in reviewed)) return { ...reviewed, ...written() };
     const draftId = "draftId" in outcome ? outcome.draftId : null, stop = (why: string) => step(named("stop"), () => stopPage(draftId!, why, a.now));
     // A passing page review refused is ended here, and the day with it: the next topic would meet the same.
     if (!reviewed.degraded.startsWith("generate:")) return (draftId !== null && (await stop(reviewed.degraded)), reviewed);
+    rowless += "cents" in outcome ? (outcome.cents ?? 0) : 0;
+    if (reviewed.degraded === "generate:research_pending" && (spare = await handOver(named("spare"), topic.opportunityId, rowless)) !== null) continue;
     if (ENDS_ATTEMPT.test(reviewed.degraded)) return ended(reviewed.degraded, `;topic:${topic.opportunityId}`);
     const why = reviewed.degraded.slice("generate:".length);
-    tried.push(topic.opportunityId); rowless += "cents" in outcome ? (outcome.cents ?? 0) : 0;
+    tried.push(topic.opportunityId);
     trail.push(`${topic.opportunityId}=${draftId === null ? why.replaceAll(",", "+") : `${await stop(why)};draft:${draftId}`}`);
     if (!(await step(named("room"), async () => (await ceiling()) === "" && roomForTopic(a.siteId, a.publishDate, rowless)))) return ended("generate:no_room");
   }
