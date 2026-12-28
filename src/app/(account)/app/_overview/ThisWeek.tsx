@@ -32,7 +32,7 @@ export interface WeekList {
   coming: number;
   /** The distinct pages live among them, by address. */
   live: number;
-  /** The day the week's pages were picked, and the last and next Monday check; `null` where unread. */
+  /** The day the week's pages were picked, and the last and next Monday check; `null` where not known. */
   chosen: DayKey | null;
   checked: DayKey | null;
   nextCheck: DayKey | null;

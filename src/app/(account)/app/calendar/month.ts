@@ -61,6 +61,8 @@ export interface DraftOnDay {
   publishAt: Date | null;
   /** The customer's first page: its moment is its own, not the week's hour. */
   first?: boolean;
+  /** The page a buyer read before paying, chosen before the week was. */
+  freePage?: boolean;
   held?: PageHold | null;
   /** Why this page needs the customer, from its own record, or `null` where it does not. The panel
    * states it and `actions.ts` reads it to decide which control the page earns — never its stage,

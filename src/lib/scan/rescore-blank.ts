@@ -9,7 +9,7 @@ import { isPlaceholder, withoutPlaceholders } from "@/lib/measure/placeholder";
 import type { Profile } from "@/lib/market/questions/profile-types";
 import { readAsProtection } from "./challenged";
 import type { ReportChange, RescoreReport, RescoreScan } from "./rescore";
-import type { SiteWrite, StoredSiteRow } from "./rescore-port";
+import type { ScanRef, SiteWrite, StoredSiteRow } from "./rescore-port";
 import type { Row } from "./rescore-row";
 import type { StoredReport } from "./report";
 import { marketStands } from "./sections";
@@ -67,7 +67,8 @@ export function withdrawnSitesOf(sites: readonly StoredSiteRow[], rows: readonly
   return sites.flatMap((site) => {
     const market = site.market;
     if (market === null || market.categoryOverridden === true || market.current == null) return [];
-    const row = adoptingRow(site, rows);
+    const adopted = adoptingScan(site, rows.map((r) => r.scan));
+    const row = rows.find((r) => r.scan === adopted);
     if (row === undefined || (row.report as Partial<Pick<StoredReport, "marketFrom">>).marketFrom === "search") return [];
     const because = unreadBecause(row.report, row.read);
     if (because === null) return [];
@@ -79,10 +80,10 @@ export function withdrawnSitesOf(sites: readonly StoredSiteRow[], rows: readonly
 
 /** The scan whose pass adopted the site's market: the one its last change of
  *  category names, else its own newest, or the domain's public one. */
-function adoptingRow(site: StoredSiteRow, rows: readonly Row[]): Row | undefined {
+export function adoptingScan<S extends ScanRef>(site: StoredSiteRow, scans: readonly S[]): S | undefined {
   const change = site.market?.lastChange as { scanId?: unknown; category?: unknown } | null | undefined;
-  if (typeof change?.scanId === "string" && change.category != null) return rows.find((r) => r.scan.id === change.scanId);
-  return rows.find((r) => r.scan.siteId === site.id && r.scan.isCurrent) ?? rows.find((r) => r.scan.siteId === null && r.scan.domain === site.domain && r.scan.isCurrent);
+  if (typeof change?.scanId === "string" && change.category != null) return scans.find((s) => s.id === change.scanId);
+  return scans.find((s) => s.siteId === site.id && s.isCurrent) ?? scans.find((s) => s.siteId === null && s.domain === site.domain && s.isCurrent);
 }
 
 /** Why the home read the market came from held none of the site's words. */

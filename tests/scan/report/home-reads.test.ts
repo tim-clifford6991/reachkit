@@ -77,7 +77,8 @@ describe("the home reads the re-score asks for", () => {
     const histories: Record<string, StoredRead>[] = [history, { home: history.home, failedBefore: history.failedBefore, later: history.later }];
     for (const reads of histories) {
       const storeOf = (homeReads: RescoreStore["homeReads"]): RescoreStore => ({
-        scans: async () => [{ ...gusto, domain: gusto.report.domain, md5: "m", report: structuredClone(gusto.report), siteId: null, isCurrent: false }],
+        scans: async () => [{ ...gusto, domain: gusto.report.domain, siteId: null, isCurrent: false }],
+        report: async (ref) => ({ ...gusto, ...ref, md5: "m", report: structuredClone(gusto.report) }),
         homeReads,
         ownReads: async () => ({ own: [], ours: [], oursReads: [] }),
         sites: async () => [],

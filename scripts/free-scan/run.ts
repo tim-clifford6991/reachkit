@@ -280,8 +280,9 @@ function shownOf(domain: string, scan: Row | null): Omit<SiteResult, "cents" | "
 /** The rows the production re-score reads for this scan, through its own store. */
 async function rescoreInputs(domain: string, scanId: string): Promise<SiteResult["stored"]> {
   const store = databaseRescore();
-  const scan = (await store.scans()).find((row) => row.id === scanId);
-  if (scan === undefined) return null;
+  const ref = (await store.scans()).find((row) => row.id === scanId);
+  const scan = ref === undefined ? null : await store.report(ref);
+  if (scan === null) return null;
   const profile = (await store.profiles()).find((p) => p.domain === domain);
   return {
     scan,
