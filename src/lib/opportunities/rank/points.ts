@@ -16,6 +16,9 @@ export function isRising(evidence: Opportunity["evidence"] | null | undefined): 
 /** The fit a row ranks and scores in: one no pass has judged as a judged 2, neither lifted nor dropped. */
 export const fitOf = (o: Pick<Opportunity, "businessFit">): number => o.businessFit ?? 2;
 
+/** A topic a judgement freed from a page near it, and no pass has scored yet: it takes only a place no other row fills. */
+export const freedUnscored = (o: Pick<Opportunity, "businessFit"> & { evidence?: Opportunity["evidence"] | null }): boolean => (o.businessFit ?? null) === null && (o.evidence?.uncovered?.length ?? 0) > 0;
+
 type Scorable = Pick<Opportunity, "businessFit" | "volume"> & {
   evidence?: Opportunity["evidence"] | null;
   fitBand?: Opportunity["fitBand"];
