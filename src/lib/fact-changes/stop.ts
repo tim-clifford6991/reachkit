@@ -124,6 +124,7 @@ async function setsOf(siteId: string, keys?: readonly string[]): Promise<FactSet
 export type FactStopRead =
   | { ok: true; set: FactSet; n: number }
   | { ok: false; reason: "used"; set: FactSet }
+  | { ok: false; reason: "dropped" }
   | { ok: false; reason: "closed"; at: Date | null; zone: string }
   | { ok: false; reason: "unknown" };
 
@@ -140,7 +141,8 @@ async function previewSet(siteId: string, setKey: string): Promise<FactStopRead>
   // While anything holds the site no go-live time holds, so none is given.
   if (n > 0) return { ok: true, set: { ...set, changed: set.changed.filter((page) => open.has(page.draftId)), ...((await siteHold(siteId)) === null ? {} : { at: null }) }, n };
   const written = set.pages.filter((page) => page.draftId !== null);
-  if (set.pages.some((page) => page.pressed !== undefined) || (written.some((page) => page.outcome === "left:stopped") && written.every((page) => LEFT_THEIRS.includes(page.outcome)))) return { ok: false, reason: "used", set };
+  const pressed = set.pages.some((page) => page.pressed !== undefined);
+  if (pressed || (written.some((page) => page.outcome === "left:stopped") && written.every((page) => LEFT_THEIRS.includes(page.outcome)))) return !pressed && droppedAt(set) > 0 ? { ok: false, reason: "dropped" } : { ok: false, reason: "used", set };
   const published = set.versions.filter((version) => version.state === "published" || version.state === "publishing");
   if (published.length > 0) {
     const at = Math.min(...published.map((version) => Date.parse(version.correctedAt ?? version.veto_deadline ?? "")).filter((ms) => !Number.isNaN(ms)));
@@ -232,8 +234,8 @@ function saidOf(fact: FactSet): Said {
 export interface FactRow {
   key: string;
   said: Said;
-  /** `going` is past its window and not yet out; `left` has only pages left for the customer. */
-  stands: "waiting" | "going" | "changed" | "stopped" | "left";
+  /** `going` is past its window and not yet out; `dropped` was set aside by ReachKit; `left` has only pages left for the customer. */
+  stands: "waiting" | "going" | "changed" | "stopped" | "dropped" | "left";
   /** A press would stop something, as `previewSet` judges it. */
   stoppable: boolean;
   /** The pages waiting, else those out; never the pages left. */
@@ -250,6 +252,8 @@ export interface FactRow {
 const movesOf = (version: Version | undefined) => (Array.isArray(version?.transitions) ? (version.transitions as { to?: unknown; at?: unknown; actor?: { kind?: unknown } }[]) : []);
 const wentLive = (version: Version) => Math.max(0, ...movesOf(version).filter((move) => move.to === "published").map((move) => Date.parse(String(move.at))));
 const stoppedByCustomer = (version: Version | undefined) => version?.state === "skipped" && movesOf(version).at(-1)?.actor?.kind === "customer";
+/** When ReachKit itself last set a waiting version of the set aside, or 0: the customer's stop is kept under the same outcome. */
+const droppedAt = (set: FactSet) => Math.max(0, ...set.pages.filter((page) => page.outcome === "left:stopped").flatMap((page) => set.versions.filter((version) => version.id === page.draftId && version.state === "skipped")).map((version) => movesOf(version).at(-1)).filter((move) => move?.actor?.kind === "system").map((move) => Date.parse(String(move?.at))));
 
 /** Each changed fact the pass `scanId`, begun at `since`, has to tell, and any still waiting from an earlier one. */
 async function rowsOf(sets: readonly FactSet[], scanId: string, since: number): Promise<FactRow[]> {
@@ -260,14 +264,15 @@ async function rowsOf(sets: readonly FactSet[], scanId: string, since: number): 
     const out = corrected.filter((page) => version(page)?.state === "published" && (page.scan === scanId || wentLive(version(page)!) >= since));
     const pages = waiting.length > 0 ? waiting : out, n = pages.length;
     const stopped = n === 0 && set.pages.some((page) => page.pressed !== undefined && (page.scan === scanId || Date.parse(page.pressed) >= since));
-    // A version ReachKit set aside itself is also kept as `left:stopped`, and is nobody's stop.
-    const left = set.pages.filter((page) => (page.pressed === undefined || n > 0) && (page.scan === scanId || waiting.length > 0) && LEFT_THEIRS.includes(page.outcome) && page.live !== undefined && (page.draftId === null || stoppedByCustomer(version(page))));
+    const dropped = n === 0 && !stopped && droppedAt(set) >= since;
+    // What the site says has moved on since a dropped change, so no page of it is said to have the old wording.
+    const left = dropped ? [] : set.pages.filter((page) => (page.pressed === undefined || n > 0) && (page.scan === scanId || waiting.length > 0) && LEFT_THEIRS.includes(page.outcome) && page.live !== undefined && (page.draftId === null || stoppedByCustomer(version(page))));
     // Pages left alone are told with the set's first line only; a set whose every page went with another's stop is not told.
-    if (n === 0 && !stopped && (set.scan !== scanId || !left.some((page) => page.draftId === null || page.outcome === "left:edited"))) return [];
+    if (n === 0 && !stopped && !dropped && (set.scan !== scanId || !left.some((page) => page.draftId === null || page.outcome === "left:edited"))) return [];
     const open = waiting.some((page) => version(page)?.state === "in_review"), over = set.at !== null && set.at.getTime() <= Date.now();
     return [{
       key: set.key, said: saidOf(set), n, at: set.at, zone: set.zone,
-      stands: n === 0 ? (stopped ? "stopped" : "left") : waiting.length === 0 ? "changed" : open && !over ? "waiting" : "going",
+      stands: n === 0 ? (stopped ? "stopped" : dropped ? "dropped" : "left") : waiting.length === 0 ? "changed" : open && !over ? "waiting" : "going",
       stoppable: open,
       changed: set.changed.filter((page) => pages.some((each) => each.draftId === page.draftId)),
       left: left.map((page) => ({ url: page.url, live: page.live!, title: null })),
@@ -333,5 +338,7 @@ export async function factsNow(siteId: string): Promise<{ facts: FactRow[]; riva
   const pass = scans.data?.[0];
   if (pass === undefined || sets.length === 0) return { facts: [], rival: null };
   const [facts, rival] = await Promise.all([rowsOf(sets, pass.id, Date.parse(pass.created_at)), rivalRow(sets, siteId, pass.id)]);
-  return { facts, rival };
+  // Every dropped change reads the same one sentence, so it is said once.
+  const dropped = facts.find((fact) => fact.stands === "dropped");
+  return { facts: facts.filter((fact) => fact.stands !== "dropped" || fact === dropped), rival };
 }
