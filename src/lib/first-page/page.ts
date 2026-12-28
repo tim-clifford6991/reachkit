@@ -14,8 +14,8 @@ import { chooseVoice } from "@/lib/generate/voice/register";
 import { measured } from "@/lib/measure/measured";
 import type { Opportunity } from "@/lib/opportunities/types";
 import { derivePurpose, reachRank } from "@/lib/site-profile/purpose";
-import { fold, found, type Chosen } from "./question";
-import { partOf, sharesOf, type SiteRead } from "./read";
+import { fold, found, narrower, type Chosen } from "./question";
+import { ownPages, partOf, sharesOf, type SiteRead } from "./read";
 import type { FirstPage } from "./types";
 
 /** No site exists yet: the id only names the page in the log. */
@@ -106,7 +106,7 @@ function memoryStore(onWritten: () => Promise<void>): Pick<GenerateStore, "inser
   };
 }
 
-export type Written = Pick<FirstPage, "title" | "description" | "bodyMarkdown" | "facts" | "missing" | "writtenAt" | "draft">;
+export type Written = Pick<FirstPage, "question" | "title" | "description" | "bodyMarkdown" | "facts" | "missing" | "writtenAt" | "draft">;
 
 /** The page, checked, or how its making ended. `unjudged`: the claims check never answered, so the page is not held to it. */
 export async function writeFirstPage(c: CostContext, a: { scanId: string; site: SiteRead; chosen: Chosen; brief: Brief; onWritten: () => Promise<void> }): Promise<{ page: Written } | { outcome: Extract<GenerateOutcome, { ok: false }> } | { unjudged: true }> {
@@ -132,10 +132,15 @@ export async function writeFirstPage(c: CostContext, a: { scanId: string; site: 
       adds: async () => null,
       links,
       demoPhrases: site.examples,
+      narrowing: {
+        // A heading says what its page is about; its first words cost money at every look.
+        pages: ownPages(site).map(({ url, title, h1, opens }, index) => ({ index, url, title, h1, ...(h1 === "" ? { opens } : {}) })),
+        take: (fits, was) => narrower(chosen, fits, was, site.pages),
+      },
     })
   );
   const row = await store.draftById(NO_SITE);
-  const meta = (row?.meta ?? {}) as { description?: string; checks?: { asked?: string[] }; first?: PageParts["first"] } & Record<string, unknown>;
+  const meta = (row?.meta ?? {}) as { pack: ContextPack; description?: string; checks?: { asked?: string[] }; first?: PageParts["first"] } & Record<string, unknown>;
   if (meta.checks !== undefined && meta.checks.asked?.includes("fit_claim") !== true) return { unjudged: true };
   if (!outcome.ok) return { outcome };
   if (row === null) throw new Error("A page that passed has no row.");
@@ -147,6 +152,7 @@ export async function writeFirstPage(c: CostContext, a: { scanId: string; site: 
   });
   return {
     page: {
+      question: meta.pack.target.question,
       title: row.title!,
       description: meta.description ?? "",
       bodyMarkdown: body,

@@ -7,7 +7,7 @@ import type { Opportunity } from "@/lib/opportunities";
 import { contentTypeOf } from "@/lib/opportunities/content-type";
 import { registrableDomain } from "@/lib/market/rivals/domains";
 import { pageTypeOf } from "@/lib/opportunities/page-type";
-import { answerOf, stillAsked, type FitVerdict } from "../claims/fit";
+import { answerOf, stillAsked, type Asked, type FitVerdict, type Narrowing } from "../claims/fit";
 import { lengthRangeFor, typeLength } from "../length";
 import { sourcesNeed } from "../templates";
 import { runHardRules, type BatteryOutcome } from "../rules";
@@ -35,7 +35,7 @@ import { reportFactsAllowed } from "./report-scope";
 import { withSources } from "./sources";
 import { datesOf } from "./dated";
 import { comparisonTable, withTableSums } from "./table";
-import { targetOf, titleRuleFor } from "./title";
+import { targetOf, titleOf, titleRuleFor } from "./title";
 import type { FaqEntry } from "./write";
 
 /** The site as the rules read it. The one name the product holds for the business is the brand the profile measured
@@ -55,6 +55,8 @@ export function batteryBasis(a: {
   /** The passage the page stands on (§8 hard rule 1), absent where it stands on research alone. */
   grounding?: SourcedFact;
   demoPhrases?: readonly string[];
+  /** What a narrower question of the free first page is held to. */
+  narrowing?: Narrowing;
   /** The customer's own edit: their word on their business needs no fit check, and any allowed passage of their site
    *  sources a figure, since they were never held to the ones the pack picked. */
   ownWords?: true;
@@ -134,7 +136,12 @@ export interface CheckedPage {
   description: string;
   sections: readonly LaidSection[];
   faq: readonly FaqEntry[];
+  /** The narrower question the free first page's check found it to answer. */
+  asked?: Asked;
 }
+
+/** The pack of a page that answers this instead of what it was written for. */
+export const askedOf = (pack: ContextPack, asked: Asked | undefined): ContextPack => (asked === undefined ? pack : { ...pack, target: { ...pack.target, ...asked, searches: [asked.question] } });
 
 /** What `required_blocks` reads of the page beside its body. */
 export function blockInputs(b: BatteryBasis, page: CheckedPage) {
@@ -162,7 +169,7 @@ export const tabledHeading = (template: BatteryBasis["template"], sections: read
 /** Everything `runHardRules` is handed for one text of the page: the writer's words, and `laid`, the page code lays
  *  out of them. `settled` is the page after its fix call, whose title no longer stops it for want of a specific. */
 export function batteryInputs(b: BatteryBasis, page: CheckedPage, markdown: string, settled = false, fit?: FitVerdict, laid?: string) {
-  const { pack, site } = b;
+  const { site } = b, pack = askedOf(b.pack, page.asked);
   return {
     ...(fit === undefined ? {} : { fit }),
     markdown,
@@ -173,7 +180,7 @@ export function batteryInputs(b: BatteryBasis, page: CheckedPage, markdown: stri
     pageType: b.pageType,
     // SPEC §0 *Stop: unsupported*: the one model judgement, on a list page and the free first page.
     ...(b.ownWords !== true && (pack.first !== undefined || (pack.type === "listicle" && pack.profile?.knowledge !== undefined)) && pack.profile !== null
-      ? { knowledge: pack.profile, market: pack.business.market, ...(pack.first === undefined ? {} : { question: pack.target.question }) }
+      ? { knowledge: pack.profile, market: pack.business.market, ...(pack.first === undefined ? {} : { question: pack.target.question, ...(b.narrowing === undefined ? {} : { narrowing: b.narrowing }) }) }
       : {}),
     site,
     grounded: b.grounding?.fact ?? null,
@@ -207,7 +214,7 @@ export function batteryInputs(b: BatteryBasis, page: CheckedPage, markdown: stri
  * could not run fails every business sentence, which its drop then removes. Each rule the first
  * check failed is added to `broken`. `mayRewrite`: the free first page has its fix call left, so a claim that goes too far is put
  * right there. Its short answer is never mended here, whichever check refused a sentence of it: that is the fix call's, and after it the page stops. After it, what still goes too far is left out, and a description that does is the short answer or none. What is
- * left is judged once more, for words read otherwise where others are gone, and stands only if nothing in it is refused. A stored page has no parts: it is read as it stands, and a
+ * left is judged once more, for words read otherwise where others are gone, and stands only if nothing in it is refused. Where only its question goes further than its sentences, it goes on under the one they answer. A stored page has no parts: it is read as it stands, and a
  * repair lays its sources list again. */
 export async function checkPage(
   c: CostContext,
@@ -219,12 +226,19 @@ export async function checkPage(
 ) {
   const lay = at.lay ?? b.withStoredList;
   let page = given;
-  const read = (text: string, laid: string, fit?: FitVerdict) => runHardRules(c, batteryInputs(b, page, text, settled, fit, laid));
+  const read = async (text: string, laid: string, fit?: FitVerdict): Promise<BatteryOutcome> => {
+    const found = await runHardRules(c, batteryInputs(b, page, text, settled, fit, laid)), asked = found.fit.state === "unrun" ? undefined : found.fit.narrower;
+    if (asked === undefined || asked.question === page.asked?.question) return found;
+    const title = titleOf(askedOf(b.pack, asked));
+    page = { ...page, asked, title, heading: title };
+    // The verdict is in hand, so only code's own rules read the page again, under its new title.
+    return runHardRules(c, batteryInputs(b, page, text, settled, found.fit, laid));
+  };
   let writer = written;
   let markdown = at.lay?.(written) ?? written;
   let outcome: BatteryOutcome = await read(writer, markdown, at.fit);
   for (const failure of outcome.failed) at.broken?.add(failure.rule);
-  const repairs: RepairRecord[] = [];
+  const repairs: RepairRecord[] = [], before = page;
   const inputs = batteryInputs(b, page, writer, settled);
   const reading = (text: string) => ({ title: page.title, markdown: text, businessName: b.site.businessName, domain: b.site.domain, titleOwed: (inputs.titleRule.business?.length ?? 0) > 0, faq: page.faq, ...(b.pack.first === undefined ? {} : { description: page.description }) });
   const stopping = (o: BatteryOutcome): Set<HardRule> => new Set(o.failed.filter((failure) => stops(failure)).map((failure) => failure.rule));
@@ -256,7 +270,7 @@ export async function checkPage(
     }
     // The verdict stands for the sentences the repaired page still asks about; no fit call is bought again, but for the free first page.
     const fit = first ? undefined : stillAsked(outcome.fit, reading(repaired));
-    const again = (repaired === writer && page === given) || (first && headingsOf(repaired).length === 0) ? null : await read(repaired, lay(repaired), fit);
+    const again = (repaired === writer && page === before) || (first && headingsOf(repaired).length === 0) ? null : await read(repaired, lay(repaired), fit);
     for (const rule of tried) repairs.push(repairRecordOf(rule, untouched ? mended.dropped[rule] : undefined, repaired, again?.failed ?? null, b.site.rivals));
     const headingsKept = outcome.fit.state === "failed" ? outcome.fit.sentences.filter((sentence) => headingsOf(writer).includes(sentence)) : [];
     console.log(JSON.stringify({ event: "draft_repaired", siteId: at.siteId, draftId: at.draftId, repairs, ...(headingsKept.length === 0 ? {} : { headingsKept }) }));
@@ -268,12 +282,12 @@ export async function checkPage(
       markdown = lay(repaired);
       outcome = again;
     } else {
-      page = given;
+      page = before;
       // A last look that never came is no verdict on the page, and is asked again.
       if (first && again !== null && "notRun" in again.fit) outcome = again;
     }
   }
-  return { writer, markdown, description: page.description, outcome, repairs };
+  return { writer, markdown, page, outcome, repairs };
 }
 
 /** What a market fact says of a rival beyond its words: its kind, the rival it is from or about,

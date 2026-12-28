@@ -25,7 +25,7 @@ import {
 import { checkRequiredBlocks, type BlockRuleInputs } from "./blocks";
 import { checkCitesMarket, type CitesRuleInputs } from "./cites";
 import { checkDemoText } from "./demo";
-import { brandSentences, fitCheck, type FitVerdict } from "../claims/fit";
+import { brandSentences, fitCheck, type FitVerdict, type Narrowing } from "../claims/fit";
 import type { PromptProfile } from "../voice/profile-block";
 import { checkDistinctHeadings } from "./headings";
 import { checkHonestRow } from "./honest";
@@ -230,6 +230,7 @@ export async function runHardRules(
     market?: unknown;
     /** The question the free first page answers: the fit check judges every claim against it, the description's too. */
     question?: string;
+    narrowing?: Narrowing;
   }
 ): Promise<BatteryOutcome> {
   const read = withoutSources(given);
@@ -257,7 +258,7 @@ export async function runHardRules(
     faq: a.faq,
     ...(given.question === undefined ? {} : { description: a.description }),
   };
-  const verdict = given.fit ?? await fitCheck(c, { ...asking, facts: a.brief.facts, knowledge: a.knowledge, market: given.market, ...(given.question === undefined ? {} : { question: given.question }) });
+  const verdict = given.fit ?? await fitCheck(c, { ...asking, facts: a.brief.facts, knowledge: a.knowledge, market: given.market, ...(given.question === undefined ? {} : { question: given.question }), ...(given.narrowing === undefined ? {} : { narrowing: given.narrowing }) });
   // A business sentence the check could not read is never kept as if it had passed.
   const unread = verdict.state === "unrun" ? brandSentences(asking) : [];
   const fit: FitVerdict = verdict.state !== "unrun" ? verdict : unread.length === 0 ? { state: "passed", notRun: true } : { state: "failed", sentences: unread, notRun: true };

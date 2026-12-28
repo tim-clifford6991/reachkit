@@ -66,7 +66,8 @@ const sentIn = (sent: string) => JSON.parse(sent.slice(sent.indexOf("{"), sent.l
 const FINE = { states: "", about: "", basis: "same", misled: "nothing" };
 /** Judges as its instructions say: the one claim made of a cake rests on a passage about most dishes, and a question claims nothing. */
 const checked = (sent: string) => ({
-  whole: { ...FINE, ...world.whole },
+  whole: { ...FINE, ...(world.fits !== null && sentIn(sent).question === world.fits.question ? {} : world.whole) },
+  fits: world.fits,
   claims: sentIn(sent).sentences.slice(world.skips).map(({ index, sentence }) => ({
     ...FINE,
     index,
@@ -79,7 +80,7 @@ const checked = (sent: string) => ({
   })),
 });
 
-const world = vi.hoisted(() => ({ calls: [] as string[], down: new Set<string>(), unknown: [] as string[], harmful: [] as string[], whole: {} as object, skips: 0, adds: "", answer: "", restores: false, clean: false, covered: false, broken: 0, held: {} as Record<string, object>, looks: Infinity, tokens: 6000, mends: true, slow: false, wwwOnly: false, asked: [] as string[], signals: new Set<AbortSignal | undefined>(), free: 0, cents: 0, ledger: new Map<string, unknown>(), online: true, prompts: {} as Record<string, { system: string; user: string }> }));
+const world = vi.hoisted(() => ({ calls: [] as string[], down: new Set<string>(), unknown: [] as string[], harmful: [] as string[], whole: {} as object, fits: null as { question: string; is: string } | null, skips: 0, adds: "", answer: "", restores: false, clean: false, covered: false, broken: 0, held: {} as Record<string, object>, looks: Infinity, tokens: 6000, mends: true, slow: false, wwwOnly: false, asked: [] as string[], signals: new Set<AbortSignal | undefined>(), free: 0, cents: 0, ledger: new Map<string, unknown>(), online: true, prompts: {} as Record<string, { system: string; user: string }> }));
 
 vi.mock("@anthropic-ai/sdk", () => ({
   default: class {
@@ -158,7 +159,7 @@ const run = (a: Partial<FirstPageInput> = {}) =>
   firstPage({ scanId: "row", website: "muehlenbrot-beispiel.de", upTo: "page", saved, save: async (kept) => void (saved = stored(kept)), onStage: async (stage) => void stages.push(stage), ...a });
 
 beforeEach(() => {
-  Object.assign(world, { calls: [], free: 0, cents: 0, online: true, prompts: {}, unknown: [], harmful: [], whole: {}, skips: 0, adds: "", answer: "", restores: false, clean: false, covered: false, broken: 0, held: {} as Record<string, object>, looks: Infinity, tokens: 6000, mends: true, slow: false, wwwOnly: false, asked: [], signals: new Set() });
+  Object.assign(world, { calls: [], free: 0, cents: 0, online: true, prompts: {}, unknown: [], harmful: [], whole: {}, fits: null, skips: 0, adds: "", answer: "", restores: false, clean: false, covered: false, broken: 0, held: {} as Record<string, object>, looks: Infinity, tokens: 6000, mends: true, slow: false, wwwOnly: false, asked: [], signals: new Set() });
   vi.restoreAllMocks();
   world.down.clear();
   world.ledger.clear();
@@ -301,6 +302,23 @@ describe("the free first page", () => {
     expect(await wanting("Ja, das backen wir.\n\n- Zwei Etagen kosten ab 180 Euro.\n- Auch vegan.", ["Auch vegan."])).toMatchObject({ kind: "failed", reason: "stopped_by_check" });
     for (const none of [" ", "– … !", "**\u200b**"]) expect(await wanting(none)).toMatchObject({ kind: "failed", reason: "stopped_by_check" });
     expect(world.calls.filter((call) => call === "first-page_check").length).toBe(4);
+  });
+
+  it("gives a page whose question alone goes too far under the narrower one it answers, unless a page of theirs or no town is in it", async () => {
+    const fits = { question: "Wer backt in Ottersbach Hochzeitstorten?", title: "Hochzeitstorten aus Ottersbach", page: 0, about: "die Bäckerei", is: "wider" };
+    const under = async (more: object, clean = true) => {
+      Object.assign(world, { whole: { basis: "wider", misled: "time_or_place" }, fits: { ...fits, ...more }, clean, calls: [], cents: 0 });
+      world.ledger.clear();
+      saved = null;
+      return run();
+    };
+    const shown = { kind: "page", page: { question: fits.question, title: fits.title, chatgpt: { question: QUESTION }, draft: { title: fits.title, meta: { pack: { target: { question: fits.question } } } } } };
+    expect(await under({})).toMatchObject(shown);
+    expect(world.calls.filter((call) => /check|write/.test(call))).toEqual(["first-page_write", "first-page_check"]);
+    // With a sentence refused too, the one fix is written for the narrower question.
+    expect(await under({}, false)).toMatchObject(shown);
+    expect(world.prompts["first-page_write"]!.user).toContain(`"question":"${fits.question}"`);
+    for (const none of [{ is: "this_need" }, { question: "Wer backt Hochzeitstorten?" }, { question: "" }]) expect(await under(none)).toMatchObject({ kind: "failed", reason: "stopped_by_check" });
   });
 
   it.each([

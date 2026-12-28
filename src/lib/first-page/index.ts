@@ -10,7 +10,7 @@ import { parseDomain } from "@/lib/scan/domain";
 import { isTestCustomer } from "@/lib/test-customer/mark";
 import { askChatGpt } from "./chatgpt";
 import { briefOf, writeFirstPage, type Brief, type Written } from "./page";
-import { chooseQuestion, type Chosen } from "./question";
+import { chooseQuestion, fold, type Chosen } from "./question";
 import { otherScript, readSite, toldSite, type SiteRead } from "./read";
 import type { ChatGptAnswer, FirstPageFailure, FirstPageInput, FirstPageResult, FirstPageStage } from "./types";
 
@@ -22,7 +22,8 @@ interface Kept {
   chosen?: Chosen;
   brief?: Brief;
   chatgpt?: ChatGptAnswer;
-  page?: Written;
+  /** One kept before its question could change has none of its own. */
+  page?: Omit<Written, "question"> & Partial<Pick<Written, "question">>;
 }
 
 /** One website, its best open question and one finished page for it. Safe to call again with what it saved. */
@@ -109,5 +110,6 @@ async function run(c: CostContext, a: FirstPageInput, domain: string): Promise<F
   const [failed, chatgpt] = await Promise.all([writing(), asking]);
   if (failed !== null) return failed;
   await tell({ done: "checked" });
-  return { kind: "page", page: { question, nextQuestions, laterQuestions: chosen.laterQuestions, chatgpt, business, cents: c.spentCents(), ...kept.page! } };
+  const page = { question, ...kept.page! }, isOther = (next: string) => fold(next) !== fold(page.question);
+  return { kind: "page", page: { nextQuestions: nextQuestions.filter(isOther), laterQuestions: (chosen.laterQuestions ?? []).filter((later) => isOther(later.question)), chatgpt, business, cents: c.spentCents(), ...page } };
 }

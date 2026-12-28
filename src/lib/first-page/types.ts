@@ -61,6 +61,7 @@ export interface FirstPageFailure {
 }
 
 export interface FirstPage {
+  /** What the page answers: the question chosen, or the narrower one its check found it to answer. */
   question: string;
   /** The next pages, best first: two, or fewer where the site has no facts for two more that none of its pages is about. */
   nextQuestions: string[];
@@ -86,6 +87,7 @@ export interface FirstPage {
 export interface ChatGptAnswer {
   /** When it was asked, ISO. */
   askedAt: string;
+  /** As ChatGPT was asked it, which may be wider than the page's own. */
   question: string;
   /** Markdown, as returned. */
   text: string;

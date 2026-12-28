@@ -4,11 +4,11 @@
 import { z } from "zod";
 import { FIRST_PAGE } from "@/lib/config/constants";
 import type { CostContext } from "@/lib/costs";
-import { REACHES_NO_FURTHER } from "@/lib/generate/claims/fit";
+import { NEAREST_PAGE, REACHES_NO_FURTHER, type Asked, type Fits } from "@/lib/generate/claims/fit";
 import { llm } from "@/lib/llm";
 import { isCountry, resolveLocale, type Locale } from "@/lib/locale/locales";
 import { measured, type Measured } from "@/lib/measure/measured";
-import { aboutPages, fitted, type ReadPage, type SiteRead } from "./read";
+import { fitted, ownPages, type ReadPage, type SiteRead } from "./read";
 import type { FirstPage, FirstPageBusiness } from "./types";
 
 type Judgement = z.infer<typeof JUDGE_SCHEMA>["verdicts"][number];
@@ -26,7 +26,8 @@ export interface Chosen {
   /** What a stranger can check of the business, each where it stands; absent on a choice kept before it was read. */
   proof?: Passage[];
   nextQuestions: string[];
-  laterQuestions: NonNullable<FirstPage["laterQuestions"]>;
+  /** Absent on a choice an earlier version kept. */
+  laterQuestions?: FirstPage["laterQuestions"];
   business: FirstPageBusiness;
 }
 
@@ -68,7 +69,7 @@ const JUDGE_TASK = [
   "`questions` were written as what a customer asks ChatGPT when looking for a business, each with `facts`, the passages of the website of `business` that are to answer it. `pages` say what each page of that website is about. Judge every question by itself and strictly, and return one verdict each, with its `index`.",
   `\`met\`: whether those \`facts\` alone let this business say yes to exactly this question. \`fully\`, where they say so of the very thing asked for; \`partly\`, where they say it only of something wider, of some of it or of something else; \`no\`, where they do not. ${REACHES_NO_FURTHER} Be strictest where a wrong yes could harm the person or cost them money.`,
   "`best`: what the most useful answer to it would be. `one_to_choose`, where it has to name a business, a place, a person or a product and would be no answer without, also where it looks for a product or a firm that can do one particular thing; `advice`, where telling the person what to do, whether to or how would satisfy them; `explanation`, where it asks what something is, how it works or why; `about_this_business`, where only a customer who already knows `business` would ask it.",
-  "`page`, `about` and `is` say how near this website already comes to the need. `page`: the `index` of the page in `pages` whose own subject comes nearest to it, wherever the `facts` stand; null where none comes near. `about`: that page's subject, in at most six words. `is`, read off `about` and not off what the page also names: `this_need`, where the page is there for this very need, so that a customer who asked and landed on it would look no further; `wider`, where it is about the service or product in general and the question turns on a detail, a kind of customer or a combination; `passing`, where it is about something else or about many things at once, such as the business as a whole, all it offers, what customers say of it or where it works, however plainly it names the need. A page about a service or a product is `this_need` for a question that asks for just that, also in one of the places the business serves. The home page is so only for a question that asks for this kind of business and nothing more. A page that lists many things, such as a price list, a menu, the services or the towns and areas a business works in, is `passing` for a question about one of them, also for one kind of work in one of those towns: look past it for the page about that thing itself.",
+  NEAREST_PAGE,
   "`whose`: `business`, where `business` itself is what the person would be sent to; `other`, where it would be somebody its pages only show: one of its customers, partners or members, or an example. What a customer says of `business` is about `business`.",
   "`askFirst`: true where the question turns on an allergy, a diet, health or safety and the honest answer those `facts` allow is only that the person has to ask first; false where they state plainly that it is so.",
   "`lasts`: false where the question or its `title` is true only for a time, or names a day, a date, a season or an event that passes.",
@@ -124,7 +125,7 @@ function townIn(text: string, town: string, pages: string): string {
 
 /** The question and title in a customer's words, as the judgement put them; a wording that lost the town is not taken, or ChatGPT answers for another one.
  *  Where the facts meet the need only partly, no other title than the judgement's keeps to them. */
-function worded(q: Proposed, verdict: Judgement | undefined, town: string, pages: string): Proposed {
+function worded<Q extends Asked>(q: Q, verdict: Pick<Judgement, "ask" | "title" | "met"> | undefined, town: string, pages: string): Q {
   const taken = (put: string, was: string) => (says(put) && plain(put).includes(townIn(was, town, pages)) ? put.trim() : was);
   const question = taken(verdict?.ask ?? "", q.question), put = verdict?.title ?? "";
   const title = (verdict?.met === "partly" ? [put] : [taken(put, q.title), put, q.title]).find((each) => isTitle(each, question)) ?? q.title;
@@ -132,7 +133,15 @@ function worded(q: Proposed, verdict: Judgement | undefined, town: string, pages
 }
 
 /** Only a page there for the very need is repeated by another: one that names it beside other things leaves it open. */
-const repeatsPage = (verdict: Judgement): boolean => verdict.page !== null && verdict.is === "this_need";
+const repeatsPage = (verdict: Pick<Judgement, "page" | "is">): boolean => verdict.page !== null && verdict.is === "this_need";
+
+/** The narrower question the check says a finished page answers, held to what a chosen one is, or `null`. `was` is what the page was judged under. */
+export function narrower(chosen: Chosen, fits: Fits, was: Asked, pages: readonly ReadPage[]): Asked | null {
+  if (!says(fits.question) || repeatsPage(fits)) return null;
+  const { question, title } = worded({ question: was.question, title: was.title }, { ask: fits.question, title: fits.title, met: "fully" }, chosen.business.town ?? "", plain(pages.map((page) => page.text).join("\n")));
+  // Asked as before, it goes as far as before.
+  return [was, chosen].some((before) => fold(before.question) === fold(question)) || !isTitle(title, question) ? null : { question, title };
+}
 
 /** Why a question is not one to write, or `null`. */
 function refusal(q: Proposed, proposed: string, verdict: Judgement | undefined, passages: readonly Passage[]): Pick<Verdict, "refused"> {
@@ -177,7 +186,7 @@ const WHY: Readonly<Record<NonNullable<Verdict["refused"]>, string>> = {
 /** The site read and its questions judged, once more where nothing was left to write. `null` where no question is even partly met. A visitor's
  *  own words are read once and for fewer questions, and judged against the pages their website has. */
 export async function chooseQuestion(c: CostContext, site: SiteRead): Promise<Measured<{ chosen: Chosen | null; verdicts: Verdict[] }>> {
-  const about = site.told ? (site.has ?? []) : aboutPages(site);
+  const about = ownPages(site);
   const propose = (taken: readonly Verdict[]) =>
     llm(c, {
       site: "first-page.read", tier: "sonnet", schema: READ_SCHEMA, locale: site.locale,

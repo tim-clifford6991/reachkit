@@ -24,11 +24,11 @@ import { headingsOf, renderOf, sentencesOf, sourceBlocksOf } from "../rules/text
 import type { PromptProfile } from "../voice/profile-block";
 
 /** `notRun`: the judgement never answered, and code's reading of the business's own sentences stands in for it. `unanswered`: on
- *  the free first page, what was refused is the answer to its question, so no sentence left out mends the page; no `sentences` where it has none. */
+ *  the free first page, what was refused is the answer to its question, so no sentence left out mends the page; no `sentences` where it has none. `narrower`: the question this page does answer, where its own goes further. */
 export type FitVerdict =
-  | { state: "passed"; notRun?: true }
+  | { state: "passed"; notRun?: true; narrower?: Asked }
   /** The page's own sentences, as written. */
-  | { state: "failed"; sentences: string[]; notRun?: true; unanswered?: true }
+  | { state: "failed"; sentences: string[]; notRun?: true; unanswered?: true; narrower?: Asked }
   | { state: "unrun"; reason: "llm_unavailable" | "cap_hit" };
 
 /** The one call site this module reaches the model at. */
@@ -63,6 +63,16 @@ export const REACHES_NO_FURTHER =
   "most of which can be made without nuts does not say that this dish can. The same holds for a condition, a place, a time or " +
   "an option the passage names and the sentence leaves out.";
 
+/** How near a page of the website already comes to a question, for whoever judges one. */
+export const NEAREST_PAGE =
+  "`page`, `about` and `is` say how near this website already comes to the need. `page`: the `index` of the page in `pages` whose own subject comes nearest to it, wherever the `facts` stand; null where none comes near. `about`: that page's subject, in at most six words. `is`, read off `about` and not off what the page also names: `this_need`, where the page is there for this very need, so that a customer who asked and landed on it would look no further; `wider`, where it is about the service or product in general and the question turns on a detail, a kind of customer or a combination; `passing`, where it is about something else or about many things at once, such as the business as a whole, all it offers, what customers say of it or where it works, however plainly it names the need. A page about a service or a product is `this_need` for a question that asks for just that, also in one of the places the business serves. The home page is so only for a question that asks for this kind of business and nothing more. A page that lists many things, such as a price list, a menu, the services or the towns and areas a business works in, is `passing` for a question about one of them, also for one kind of work in one of those towns: look past it for the page about that thing itself.";
+
+/** What a page is asked, and the title it goes by. */
+export interface Asked {
+  question: string;
+  title: string;
+}
+
 /** `states` and `about` come before `basis`: set side by side, the thing claimed and the thing known of are seen to differ. How far
  *  a claim reaches and whether it could cost its reader are two answers: a true, harmless line may well join two passages. The cost
  *  is named, for one that has to be is not said of a harmless line. */
@@ -72,10 +82,18 @@ const HELD = {
   basis: z.enum(["no_claim", "same", "wider", "none"]),
   misled: z.enum(["nothing", "what_they_get", "price", "guarantee", "time_or_place", "safety"]),
 };
+const FITS = z.strictObject({ question: z.string(), title: z.string(), page: z.number().nullable(), about: z.string(), is: z.enum(["this_need", "wider", "passing"]) });
+/** The question a page does answer, and the page of the website nearest to it. */
+export type Fits = z.infer<typeof FITS>;
+/** `take`: the question and title as code lets them stand, given what the page was judged under, or `null`. */
+export interface Narrowing {
+  pages: readonly object[];
+  take: (fits: Fits, was: Asked) => Asked | null;
+}
 /** An answer that leaves one of the `count` sentences out has not judged the page, and is asked for again. */
 const eachClaimOf = (count: number) =>
   z
-    .strictObject({ whole: z.strictObject(HELD), claims: z.array(z.strictObject({ index: z.number().int(), ...HELD })) })
+    .strictObject({ whole: z.strictObject(HELD), claims: z.array(z.strictObject({ index: z.number().int(), ...HELD })), fits: FITS.nullable() })
     .refine((verdict) => new Set(verdict.claims.map((claim) => claim.index).filter((index) => index >= 0 && index < count)).size === count, { path: ["claims"] });
 
 /** What the page may not say: what nothing says of the business, and whatever its reader could come to harm by. */
@@ -98,7 +116,13 @@ const EACH_CLAIM_TASK =
   " What keeps the passage's own limit, and says it of most where the passage does, is `same`. " +
   "`misled` names what a customer who trusted it would wrongly come, order, pay or eat for, because the passages do not promise it: `what_they_get`, or how much of it is theirs; `price`; `guarantee`; `time_or_place`; or `safety`, what is safe for them. " +
   "It is `nothing` where they would find things as they were told, as they do by nearly every sentence: whatever is `no_claim` or `same`, true statements joined, everyday advice added to one, a right price or opening time. Go by what would go wrong for them, not by the subject. " +
-  "Only where an allergy, a diet, health or safety hangs on the difference and you are not sure, it is `safety`.";
+  "Only where an allergy, a diet, health or safety hangs on the difference and you are not sure, it is `safety`. " +
+  "`fits` comes last. It is null, unless `whole` has a `misled` other than `nothing` or a `basis` of `none`: then the page is to keep its sentences and be asked something narrower. " +
+  "`question` in it is the question nearest to the one asked that `answer`, with the sentences of the page that hold, answers in full, so that `business` could say yes to every word of it. Leave out each detail those sentences do not state of `business` itself, as what only one customer told of, but keep the town or area. " +
+  "It stays what a customer who does not know `business` would ask to be given a name: one short question in everyday words, never with the name of `business` in it. `title` is the title of the page for it: a statement of what that customer gets and where, no wider than that question, of at most 60 characters, with no figure and never the question again. " +
+  "Both are empty where nothing is left that a customer would look for a business over. " +
+  "The rest of `fits` is of that narrower question and of `pages`, what each page of the website is about. " +
+  NEAREST_PAGE;
 
 /** The short answer's sentences and table rows, split as the page's own are, however many lines they stand on; none where it holds no word. */
 export function answerOf(markdown: string): string[] {
@@ -183,6 +207,7 @@ export async function fitCheck(
     language?: Language;
     /** The question the free first page answers. Every claim of it is judged, not only the suspected ones, as one who asked it reads it. */
     question?: string;
+    narrowing?: Narrowing;
   }
 ): Promise<FitVerdict> {
   if (a.knowledge === undefined) return { state: "passed" };
@@ -215,17 +240,21 @@ export async function fitCheck(
     // Nor is one whose answer is a note the writer left about what it was given.
     const notes = languagePack(a.language ?? "en").writerNotes, noted = answer.filter((sentence) => notes?.test(sentence) === true);
     if (answer.length === 0 || noted.length > 0) return { state: "failed", sentences: noted, unanswered: true };
-    const input = { task: EACH_CLAIM_TASK, ...material, question, title, answer: answer.join(" "), sentences: placed.map((each, index) => ({ index, ...each })) };
+    const input = { task: EACH_CLAIM_TASK, ...material, question, title, answer: answer.join(" "), pages: a.narrowing?.pages ?? [], sentences: placed.map((each, index) => ({ index, ...each })) };
     const each = await llm(c, { site: "first-page.check", tier: "sonnet", schema: eachClaimOf(placed.length), input });
     if (each.kind === "unmeasured") return unrun(each.reason);
     const refused = new Set(each.value.claims.filter(goesTooFar).flatMap((claim) => {
       const sentence = placed[claim.index]?.sentence;
       return sentence === undefined || (saysTheSame(claim) && !answer.join(" ").includes(sentence)) ? [] : sentence;
     }));
-    // The short answer is one claim with the question: where that goes too far, or any of its sentences does, all of it is named.
-    const unanswered = goesTooFar(each.value.whole) || answer.some((sentence) => refused.has(sentence));
-    if (unanswered) return { state: "failed", sentences: [...new Set([...answer, ...refused])], unanswered };
-    return refused.size === 0 ? { state: "passed" } : { state: "failed", sentences: [...refused] };
+    const tooFar = goesTooFar(each.value.whole), asks = (tooFar && each.value.fits !== null && a.narrowing?.take(each.value.fits, { question, title })) || null;
+    const narrower = asks === null ? {} : { narrower: asks };
+    // A title that is replaced is no sentence of the page.
+    if (asks !== null && asks.title !== title && !renderOf(a.markdown).includes(title)) refused.delete(title);
+    // The short answer is one claim with the question: where any of its sentences goes too far, or the two together do and no narrower question is left, all of it is named.
+    const unanswered = (tooFar && asks === null) || answer.some((sentence) => refused.has(sentence));
+    if (unanswered) return { state: "failed", sentences: [...new Set([...answer, ...refused])], unanswered, ...narrower };
+    return refused.size === 0 ? { state: "passed", ...narrower } : { state: "failed", sentences: [...refused], ...narrower };
   }
   const verdict = await llm(c, {
     site: FIT_CHECK_CALL_SITE,

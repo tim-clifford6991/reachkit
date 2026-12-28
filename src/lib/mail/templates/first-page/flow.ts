@@ -160,10 +160,10 @@ export function weekTopics(page: FirstPage | null): WeekSay[] {
     topic: "chatgpt",
     subject: key("flow.mail.week.chatgpt.subject"),
     preheader: "flow.mail.week.chatgpt.asked",
-    preheaderVars: { question: page.question },
+    preheaderVars: { question: chatgpt.question },
     say: [
       head("flow.wait.chatgpt"),
-      say("flow.mail.week.chatgpt.asked", { question: page.question }),
+      say("flow.mail.week.chatgpt.asked", { question: chatgpt.question }),
       chatgpt.namesBusiness ? say("flow.wait.chatgpt.you") : chatgpt.names.length === 0 ? say("flow.wait.chatgpt.none") : say("flow.wait.chatgpt.names", { names: new Intl.ListFormat("en").format(chatgpt.names.slice(0, 3)) }),
       say("flow.wait.chatgpt.dated", { day: formatMailDay(chatgpt.askedAt.slice(0, 10)) }),
     ],

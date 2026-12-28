@@ -47,6 +47,9 @@ export interface AboutPage {
 
 export const aboutPages = (site: SiteRead): AboutPage[] => site.pages.map((page) => ({ url: page.url, title: page.title, h1: page.h1, opens: page.text.slice(0, 300) }));
 
+/** The pages their website has, also where the visitor's own words stand in for it. */
+export const ownPages = (site: SiteRead): AboutPage[] => (site.told ? (site.has ?? []) : aboutPages(site));
+
 /** `chars` shared over texts of these lengths: a short one is whole, and what it leaves goes to the longer ones. */
 export function sharesOf(lengths: readonly number[], chars: number): number[] {
   const out = lengths.map(() => 0);
