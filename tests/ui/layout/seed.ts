@@ -461,8 +461,8 @@ export function seedUnconnectedAccount(): void {
     publishing: WEEK_ZERO_PUBLISHING,
   });
   sql(
-    `insert into destinations (site_id, kind, config, health, health_reason, hostname, hostname_state, created_at) values ` +
-      `('${siteId}', 'hosted', null, 'expired', 'dns_unset', '${UNCONNECTED_HOST}', 'pending_dns', '${HOSTED_SITE_EDGE_FROM}');`
+    `insert into destinations (site_id, kind, health, health_reason, hostname, hostname_state, created_at) values ` +
+      `('${siteId}', 'hosted', 'expired', 'dns_unset', '${UNCONNECTED_HOST}', 'pending_dns', '${HOSTED_SITE_EDGE_FROM}');`
   );
 }
 
@@ -807,10 +807,10 @@ export function seedLedger(): void {
   }
   const yesterday = new Date(at - 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
   sql(
-    `insert into vendor_days (vendor, day, kind, domain, billed_cents, currency, estimated_cents, source) values ` +
-      `('dataforseo', '${yesterday}', 'usage', '', 21.4, 'usd', null, 'balance'), ` +
-      `('stripe', '2026-08-01', 'fixed', '', 99, 'eur', null, 'stripe_fees'), ` +
-      `('vercel', '2026-08-01', 'fixed', '', null, 'usd', null, 'not_reported');`
+    `insert into vendor_days (vendor, day, kind, billed_cents, currency, source) values ` +
+      `('dataforseo', '${yesterday}', 'usage', 21.4, 'usd', 'balance'), ` +
+      `('stripe', '2026-08-01', 'fixed', 99, 'eur', 'stripe_fees'), ` +
+      `('vercel', '2026-08-01', 'fixed', null, 'usd', 'not_reported');`
   );
 }
 
@@ -841,8 +841,8 @@ export function seedSetupAccount(): void {
   );
   // A hosted address waiting for its record, dated from the cutover so `/setup/connect` draws the site's own value.
   sql(
-    `insert into destinations (site_id, kind, config, health, health_reason, hostname, hostname_state, created_at) values ` +
-      `('${siteId}', 'hosted', null, 'expired', 'dns_unset', '${DEFAULT_HOSTED_LABEL}.${domain}', 'pending_dns', '${HOSTED_SITE_EDGE_FROM}');`
+    `insert into destinations (site_id, kind, health, health_reason, hostname, hostname_state, created_at) values ` +
+      `('${siteId}', 'hosted', 'expired', 'dns_unset', '${DEFAULT_HOSTED_LABEL}.${domain}', 'pending_dns', '${HOSTED_SITE_EDGE_FROM}');`
   );
 
   const measuredAt = new Date(SETUP_REPORT_AT);

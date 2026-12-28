@@ -3,7 +3,7 @@
 // no run at this derivation → the apply, guarded in memory; a finished run → settled; a held guard or a failed run → held, said on every run.
 // The guard (`RESCORE_GUARD`), before any write: no score moves past it, no scored scan loses its number, no new unreadable scans,
 // and no report with `rivalsLostFrom` measured rivals or more left with none.
-import { RESCORE_GUARD } from "@/lib/config/constants";
+import { RESCORE_GUARD, RESCORE_RUNS_KEPT_DAYS } from "@/lib/config/constants";
 import { isProduction } from "@/lib/config/now";
 
 /** The deployed derivation; `null` where the build carried none (a test, a
@@ -121,4 +121,26 @@ export async function readsDifferently(scanId: string, derivation = deployedDeri
   } catch {
     return false;
   }
+}
+
+/** `account/daily`'s obligation: answered runs past the window go. Kept past it: a run not finished, the newest, the one the
+ *  guard counts unreadable scans against, and every run at the deployed derivation, which says it is settled. */
+export async function rescoreRunsPrune(now: Date = new Date(), derivation = deployedDerivation(), byItself = asksByItself()): Promise<readonly string[]> {
+  // Dev reads the same rows with another derivation, and would take production's for old ones.
+  if (derivation === null || !byItself) return [];
+  const { dbAdmin } = await import("@/lib/db");
+  const newest = () => dbAdmin().from("rescore_runs").select("id").order("requested_at", { ascending: false }).order("id", { ascending: false }).limit(1);
+  const [last, counted] = await Promise.all([newest(), newest().not("finished_at", "is", null).is("error", null).not("scans_unreadable", "is", null)]);
+  if (last.error !== null || counted.error !== null) throw new Error(`rescore_runs: ${(last.error ?? counted.error)?.message}`);
+  const kept = [...last.data, ...counted.data].map((run) => run.id);
+  if (kept.length === 0) return [];
+  const { error } = await dbAdmin()
+    .from("rescore_runs")
+    .delete()
+    .lt("requested_at", new Date(now.getTime() - RESCORE_RUNS_KEPT_DAYS * 24 * 60 * 60 * 1000).toISOString())
+    .not("finished_at", "is", null)
+    .or(`derivation.is.null,derivation.neq.${derivation}`)
+    .not("id", "in", `(${kept.join(",")})`);
+  if (error !== null) throw new Error(`rescore_runs: ${error.message}`);
+  return [];
 }
