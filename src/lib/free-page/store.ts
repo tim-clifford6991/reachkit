@@ -92,9 +92,11 @@ export async function finishedPage(scanId: string): Promise<FirstPage | null> {
   return row?.state === "written" ? (row.record.page ?? null) : null;
 }
 
-/** Gives the website its page row, where it has none: the one left for it (`leavePage`), else this visit. */
+/** Gives the website its page row, where it has none: the one given where that was left for it (`leavePage`), else the newest left, else this visit. */
 export async function holdPage(visit: { id: string; domain: string }): Promise<void> {
-  const left = asked("holdPage", await dbAdmin().from("scans").select("id").eq("domain", visit.domain).eq("tier", TIER).is("free_page_state", null).not("first_page", "is", null).order("created_at", { ascending: false }).limit(1))[0];
+  const spare = asked("holdPage", await dbAdmin().from("scans").select("id").eq("domain", visit.domain).eq("tier", TIER).is("free_page_state", null).not("first_page", "is", null).order("created_at", { ascending: false }));
+  // Two answers at once each leave a copy, and the other's may be about to go.
+  const left = spare.find((row) => row.id === visit.id) ?? spare[0];
   const patch = { free_page_state: "writing", ...(left === undefined ? { first_page: json({}) } : {}) };
   const { error } = await dbAdmin().from("scans").update(patch).eq("id", left?.id ?? visit.id).is("free_page_state", null).select("id");
   if (error !== null && error.code !== UNIQUE_VIOLATION) throw new Error(`free-page.holdPage: ${error.message}`);
@@ -125,7 +127,7 @@ export async function holdWithWords(scanId: string, site: PageRow, told: { sente
   const patch = { free_page_state: "writing", first_page: json({ ...words, wanted: true, startedAt: new Date().toISOString(), rev: Date.now() }) };
   const held = asked("holdWithWords", await dbAdmin().from("scans").update(patch).eq("id", scanId).eq("tier", TIER).is("free_page_claimed_at", null).is("first_page->>sentence", null).or("free_page_state.is.null,free_page_state.eq.writing").select("id")).length > 0;
   if (left !== null && held) await holdPage({ id: left, domain: site.domain });
-  else if (left !== null) await dbAdmin().from("scans").delete().eq("id", left);
+  else if (left !== null) await dbAdmin().from("scans").delete().eq("id", left).is("free_page_state", null);
   return held;
 }
 
