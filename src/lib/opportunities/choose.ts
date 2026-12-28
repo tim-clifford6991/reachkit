@@ -40,7 +40,7 @@ export function choose(input: ChooseInput): Choice {
   // The carried row ranks first into the duplicate check, so it keeps its topic and a same-topic twin is absorbed into it.
   const lead = input.carry === undefined ? undefined : carriedRow([...new Set([...placed.map((e) => e.opportunityId), ...rows.keys()])].flatMap((id) => rows.get(id) ?? []).filter((o) => o.family !== "fix"), input.carry), at = placed.findIndex((e) => lead !== undefined && e.opportunityId === lead.id && lead.family !== "improve");
   // What its research holds never lifts a topic that ranks last over another.
-  const last = (entry: Joined) => { const o = rows.get(entry.opportunityId); return Number(o !== undefined && ranksLast(o, input.adoptedAt)); };
+  const last = (entry: Joined) => { const o = rows.get(entry.opportunityId); return o === undefined ? 0 : ranksLast(o, input); };
   const ranked = byResearch(oneTopicEach(at < 0 ? placed : [placed[at]!, ...placed.filter((_, i) => i !== at)], input, rejected), input).sort((a, b) => last(a) - last(b)), carried = ranked.find((e) => e.opportunityId === lead?.id);
   const why = lead === undefined ? "not_a_candidate" : lead.family === "improve" ? "improve" : carried?.reason.research?.state === "short" ? "short" : (rejected.find((r) => r.opportunityId === lead.id)?.reason ?? (carried === undefined ? "not_a_candidate" : null));
   // A row it cannot lift leaves the week exactly as without it: the duplicate stop and the standard win.
@@ -88,7 +88,7 @@ const TURNS: ReadonlySet<PointPart> = new Set<PointPart>(["works_here", "not_wor
 /** SPEC §7: rows equally ready take turns by page type and subject, the type published least lately first, each type in rank order.
  *  Fit 2 and 3 share the turns, so a 2 may pass a 3; fit 0 and 1 always wait behind them, and one that `ranksLast` behind those. An order and nothing more: a
  *  type with no row left passes its turn, and every row keeps a place. A row naming a kept row's product and an update of a live page take no turn from the rest. */
-function inTurn(ranked: readonly Joined[], rows: ReadonlyMap<string, Opportunity>, { published, adoptedAt }: Pick<ChooseInput, "published" | "adoptedAt">): Joined[] {
+function inTurn(ranked: readonly Joined[], rows: ReadonlyMap<string, Opportunity>, input: Pick<ChooseInput, "published" | "adoptedAt" | "keep">): Joined[] {
   const taken = new Map<string, number>();
   const placed = ranked.map((entry, at) => {
     const o = rows.get(entry.opportunityId), type = entry.writeAs ?? (o === undefined ? null : contentTypeOf(o)) ?? "update";
@@ -97,7 +97,7 @@ function inTurn(ranked: readonly Joined[], rows: ReadonlyMap<string, Opportunity
     const turn = waits.reduce((sum, key) => sum + (taken.get(key) ?? 0), 0);
     waits.forEach((key) => taken.set(key, (taken.get(key) ?? 0) + 1));
     const moved = entry.reason.parts.reduce((sum, part) => sum + (TURNS.has(part.part) ? part.n : 0), 0);
-    return { entry, key: [o === undefined ? 0 : ranksLast(o, adoptedAt) ? 2 : Number(fitOf(o) < 2), Number(entry.after === true), Number(type === "update"), turn - moved, type === "update" ? 0 : (published?.get(type) ?? 0), at] };
+    return { entry, key: [o === undefined ? 0 : ranksLast(o, input) ? 1 + ranksLast(o, input) : Number(fitOf(o) < 2), Number(entry.after === true), Number(type === "update"), turn - moved, type === "update" ? 0 : (input.published?.get(type) ?? 0), at] };
   });
   const byKey = (a: number[], b: number[], n = a.findIndex((value, i) => value !== b[i])): number => (n < 0 ? 0 : a[n]! - b[n]!);
   return placed.sort((a, b) => byKey(a.key, b.key)).map(({ entry }) => entry);
@@ -129,9 +129,12 @@ function oneTopicEach(ranked: readonly Ranked[], input: Parameters<typeof liveTw
     }
     const twin = kept.find((held) => joined(held.o, o));
     if (twin !== undefined) {
-      const own = queryKey(twin.o.targetQuery ?? "");
-      const searches = [...(twin.entry.set?.absorbed_queries ?? twin.o.absorbedQueries), ...[o.targetQuery ?? [], ...o.absorbedQueries].flat()];
-      twin.entry.set = { ...twin.entry.set, absorbed_queries: [...new Set(searches.filter((q) => queryKey(q) !== own))].sort() };
+      // A waiting topic's searches are not yet judged for the market, so only another waiting one takes them on.
+      if (ranksLast(o, input) < 2 || ranksLast(twin.o, input) === 2) {
+        const own = queryKey(twin.o.targetQuery ?? "");
+        const searches = [...(twin.entry.set?.absorbed_queries ?? twin.o.absorbedQueries), ...[o.targetQuery ?? [], ...o.absorbedQueries].flat()];
+        twin.entry.set = { ...twin.entry.set, absorbed_queries: [...new Set(searches.filter((q) => queryKey(q) !== own))].sort() };
+      }
       rejected.push({ opportunityId: o.id, reason: "same_topic" });
       continue;
     }
@@ -147,7 +150,7 @@ function oneTopicEach(ranked: readonly Ranked[], input: Parameters<typeof liveTw
 
 /** The rows a live page of ours already is, by the commit's own check over the rows unranked, each with those pages'
  *  searches; `asNew` adds what no day writes as new. */
-export function liveTwinsOf(input: Pick<ChooseInput, "rows" | "live" | "topTens" | "market" | "profile" | "at">, asNew = false): Map<string, string[]> {
+export function liveTwinsOf(input: Pick<ChooseInput, "rows" | "live" | "topTens" | "market" | "profile" | "at" | "adoptedAt" | "keep">, asNew = false): Map<string, string[]> {
   const rejected: Choice["rejected"] = [], pages = new Map<string, string[]>();
   oneTopicEach(input.rows.map((row) => ({ opportunityId: row.id }) as Ranked), input, rejected, pages);
   return new Map(rejected.flatMap((r) => (r.reason === "live_twin" || (asNew && r.reason === "same_topic") ? [[r.opportunityId, pages.get(r.opportunityId) ?? []] as const] : [])));

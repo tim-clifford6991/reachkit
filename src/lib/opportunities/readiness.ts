@@ -14,7 +14,7 @@ import { ownSizeOf, proofOf, type Proof } from "./winnability/bars";
 import type { KnownPage } from "@/lib/known-content/types";
 import type { MarketConclusion } from "@/lib/market/infer/types";
 import { queryKey } from "./cluster";
-import { freedUnscored, ranksLast } from "./rank/points";
+import { ranksLast } from "./rank/points";
 import { measuredVolume, neverSized } from "./intent";
 import { contentTypeOf, SHAPED } from "./content-type";
 import { freshRead, offeringTopTen, type KindOfBusiness, type TopTenRead } from "./derive/top-ten-kind";
@@ -191,7 +191,7 @@ export async function assessReadiness(
     canUpdate,
     covered: (o) => covered.has(o.id),
     // A freed topic takes no place from a scored one, so it needs no wait.
-    waits: (o) => a.scoredBut?.has(o.id) === false && !freedUnscored(o) && ranksLast(o, sited?.adoptedAt),
+    waits: (o) => a.scoredBut?.has(o.id) === false && ranksLast(o, { adoptedAt: sited?.adoptedAt }) === 2,
   };
   const business: KindOfBusiness | null =
     market === null ? null : { kind: market.kind ?? null, serves: market.serves ?? null, words: [market.category, ...market.synonyms].join(" ") };

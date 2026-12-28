@@ -27,15 +27,15 @@ export interface Scored {
   parts: PlanReason["parts"];
   /** The pages on its subject that come before it: the site's own, then the rows ranked above it. */
   before?: number;
-  /** It comes after every other row (`ranksLast`). */
-  last?: boolean;
+  /** How far behind the other rows it comes (`ranksLast`). */
+  last?: number;
 }
 
 /** Winnable before reach before outsized, so a tie in points goes to what the site can win now. */
 const bandOrder = (o: Opportunity): number => (o.fitBand === "winnable" ? 2 : o.fitBand === OUTSIZED ? 0 : 1);
 /** Highest first by fit, one that `ranksLast` last, fewest pages `before` on its subject, points, band and measured volume, then the older row, then id. */
 function byRank(a: Scored, b: Scored): number {
-  const key = (s: Scored) => [-Number(s.last === true), fitOf(s.opportunity), -(s.before ?? 0), s.points, bandOrder(s.opportunity), volumeOrder(s.opportunity), -s.opportunity.createdAt.getTime()];
+  const key = (s: Scored) => [-(s.last ?? 0), fitOf(s.opportunity), -(s.before ?? 0), s.points, bandOrder(s.opportunity), volumeOrder(s.opportunity), -s.opportunity.createdAt.getTime()];
   const [x, y] = [key(a), key(b)];
   const first = x.findIndex((value, n) => value !== y[n]);
   if (first >= 0) return y[first]! - x[first]!;
@@ -185,7 +185,7 @@ export function rankingOf(
   const mixed = load.rows.filter((row) => named(row, only) && keep(row)).map(readOpportunity);
   if (mixed.length === 0) return { scored: [], rotation: {}, rejected };
 
-  const scored: Scored[] = mixed.map((opportunity) => ({ opportunity, ...pointsOf(opportunity), last: ranksLast(opportunity, load.adoptedAt) }));
+  const scored: Scored[] = mixed.map((opportunity) => ({ opportunity, ...pointsOf(opportunity), last: ranksLast(opportunity, load) }));
   const add = (part: PointPart, n: number, entries: readonly (Scored | undefined)[]) => entries.forEach((entry) => entry !== undefined && ((entry.parts = [...entry.parts, { part, n }]), (entry.points += n)));
   // A cluster an AI answer linked earns one more page: its best new page.
   for (const cluster of new Set(load.linkedClusters ?? [])) add("linked_by_ai", POINTS.linkedByAi, [scored.filter((entry) => entry.opportunity.family === "write" && entry.opportunity.clusterKey === cluster).sort(byRank)[0]]);
