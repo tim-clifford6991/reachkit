@@ -9,6 +9,7 @@ import { dbAdmin } from "@/lib/db";
 import { countedBy } from "@/lib/measure/published";
 import { pageTitle } from "@/lib/presentation/page-title";
 import { tellingFor } from "@/lib/publish/verify";
+import type { CheckId } from "@/lib/publish/verify/checks";
 import { siteZone } from "@/lib/scan/weekly/week";
 import { firstLinesText } from "../templates/first-page";
 import { tellOwner } from "../ops/incident";
@@ -28,7 +29,7 @@ export async function sendPublishedMail(publicationId: string): Promise<Publishe
 
   const { data: sites, error: siteError } = await dbAdmin()
     .from("sites")
-    .select("id, user_id, timezone")
+    .select("id, user_id, timezone, domain")
     .eq("id", telling.siteId)
     .limit(1);
   if (siteError !== null) {
@@ -36,6 +37,10 @@ export async function sendPublishedMail(publicationId: string): Promise<Publishe
   }
   const site = sites?.[0];
   if (site === undefined) return { sent: false, reason: "no-account" };
+
+  // Before the customer's mail, so their own switch never hides a fault on an address we run. A page that did not open passed no check.
+  const failed: readonly CheckId[] = telling.result.outcome === "found" ? telling.failed : ["reachable"];
+  if (telling.opens !== undefined && failed.length > 0) await tellOwner("first-page-failed", failed.map((check) => `${check} ${site.domain ?? new URL(telling.liveUrl).hostname}`));
 
   const { data: users, error: userError } = await dbAdmin()
     .from("users")
