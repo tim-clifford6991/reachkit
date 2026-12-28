@@ -29,6 +29,9 @@ import type { PublicDns } from "@/lib/publish/destinations/hosted/dns-check";
  *  state. An internal route name, not a customer-visible string. */
 const SETTINGS_PATH = "/app/settings";
 
+/** The waiting first page once the address is connected, with the moment it goes live written in the site's zone. */
+export type FirstPageSaid = { title: string; at: string };
+
 /**
  * What a press answers. `HostnameCheck`'s three outcomes, plus the refusal
  * that stops a press before the vendor is asked.
@@ -45,7 +48,7 @@ const SETTINGS_PATH = "/app/settings";
  * No member can hold a sentence; the screen chooses the line.
  */
 export type ConnectionCheck =
-  | (Extract<HostnameCheck, { outcome: "asked" }> & { dns: PublicDns | null })
+  | (Extract<HostnameCheck, { outcome: "asked" }> & { dns: PublicDns | null; first?: FirstPageSaid })
   | (Extract<HostnameCheck, { outcome: "too_soon" }> & { dns: PublicDns })
   | { outcome: "could_not_ask"; because: "not_configured" | "no_answer"; dns: PublicDns | null }
   | { outcome: "refused"; because: "no_host" };
@@ -99,5 +102,25 @@ export async function checkConnection(a: {
   });
   // The press wrote the row's state: the card is redrawn from it.
   if (a.redraw === true && checked.outcome !== "too_soon") revalidatePath(SETTINGS_PATH);
-  return named(checked, dns, destination.ok);
+  const answer = named(checked, dns, destination.ok);
+  if (answer.outcome !== "asked" || answer.state !== "live") return answer;
+  const first = await firstPageOf(site.siteId);
+  return first === null ? answer : { ...answer, first };
+}
+
+/** What the press says of the waiting first page; unread, the press still says connected. */
+async function firstPageOf(siteId: string): Promise<FirstPageSaid | null> {
+  try {
+    const [{ firstWaiting }, { readPublishingSettings }, { formatMoment }, { siteZone }] = await Promise.all([
+      import("@/lib/publish/publishable/first"),
+      import("@/lib/publish/settings"),
+      import("../app/settings/next-page"),
+      import("@/lib/scan/weekly/week"),
+    ]);
+    const first = await firstWaiting(siteId, new Date());
+    if (first === null) return null;
+    return { title: first.title, at: formatMoment(first.at, siteZone((await readPublishingSettings(siteId)).timezone)) };
+  } catch {
+    return null;
+  }
 }

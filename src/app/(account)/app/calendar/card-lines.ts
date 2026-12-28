@@ -110,7 +110,7 @@ export function stateLineOf(cell: DayCell): string | null {
   const cause = cell.empty?.cause;
   if (cause === "page_cannot_go_live" && ended !== undefined) return copy(ended.kind === "stopped" ? "calendar.day.stopped.line" : "calendar.day.withdrawn.line", { day: named(ended.on) });
   if (cell.when === "past" && cause === "page_held") return copy("calendar.day.held.line");
-  if (cell.when === "past" && cell.ending !== undefined) return copy(`calendar.day.reason.${cell.ending}`);
+  if (cell.ending !== undefined) return copy(`calendar.day.reason.${cell.ending}`);
   if (cause === "page_cannot_go_live") return copy("calendar.empty.page-cannot-go-live");
   // A past day is never "Skipped" with nothing beside it.
   return cause === undefined && cell.when === "past" && cell.inMonth ? copy("calendar.day.reason.unread") : null;

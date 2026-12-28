@@ -22,6 +22,9 @@ export type DayOutcome = "drafted" | "no_page" | "failed";
 /** A day held until the customer's address is connected: not a fault, so no missing-draft mail. */
 const WAITING_FOR_ADDRESS = "waiting_for_address";
 
+/** A day the first page left too little time before for another page to have its whole window: it has none, and no record. */
+export const NO_WHOLE_WINDOW = "no_whole_window";
+
 /** One site's page for one date. */
 export interface DraftDay {
   readonly siteId: string;
@@ -60,6 +63,8 @@ interface DraftDayStore {
   goingOutFrom(siteId: string, publishDate: string): Promise<boolean>;
   /** Whether the site holds a draft dated before `publishDate`. */
   draftedBefore(siteId: string, publishDate: string): Promise<boolean>;
+  /** The first day the page after the first can have, or `null` where no page names one; absent, `null`. */
+  nextFrom?(siteId: string): Promise<string | null>;
   /** Each written page these ids name: its title, the first rule that stopped it with what it said, and its cost; absent, none. */
   attemptsIn?(draftIds: readonly string[]): Promise<readonly { topic: string; stopped: string; cents: number }[]>;
   /** The reason the date's due hour recorded, or `null`. */
@@ -117,11 +122,23 @@ export async function reopenDraftDay(siteId: string, publishDate: string): Promi
   if (error !== null) throw new Error(error.message);
 }
 
+/** Whether the site owed a page for the date: it had one before, and the date could have its whole window. */
+async function owesPage(store: DraftDayStore, siteId: string, date: string): Promise<boolean> {
+  return (await store.draftedBefore(siteId, date)) && ((await store.nextFrom?.(siteId)) ?? "") <= date;
+}
+
+/** A first page went to another day: its record goes with it, and the day it left was one held for the address. */
+export async function moveDraftDay(a: { siteId: string; from: string; to: string; at: Date }): Promise<void> {
+  await recordDraftDay({ siteId: a.siteId, publishDate: a.to, outcome: "drafted", reason: null, at: a.at });
+  await recordDraftDay({ siteId: a.siteId, publishDate: a.from, outcome: "no_page", reason: WAITING_FOR_ADDRESS, at: a.at });
+}
+
 /** Why the day's page is held, or `null`: until the address is connected only the first page is written. A day not held
  *  is stamped as started, once, so This Week can say since when it is being worked on. Never throws. */
 export async function startDay(siteId: string, publishDate: string): Promise<string | null> {
   try {
     const store = draftDays();
+    if (((await store.nextFrom?.(siteId)) ?? "") > publishDate) return NO_WHOLE_WINDOW;
     const held = (await destinationWaitingToConnect(siteId)) && (await store.draftedBefore(siteId, publishDate));
     if (held) return WAITING_FOR_ADDRESS;
   } catch {
@@ -159,7 +176,7 @@ export async function missedDays<T extends DraftDay & { readonly hour?: Date }>(
   for (const day of days) {
     const kept = decided.get(`${day.siteId}/${day.publishDate}`);
     if (kept === undefined) {
-      if (await store.draftedBefore(day.siteId, day.publishDate)) missed.push(day);
+      if (await owesPage(store, day.siteId, day.publishDate)) missed.push(day);
     } else if (kept.ended?.startsWith("no_page:generate:research_pending") === true) {
       // Research still on the queue measured nothing, so the open day is asked again and the next ask reads it at 0¢.
       missed.push({ ...day, pending: true });
@@ -212,7 +229,7 @@ async function heldBy(page: DayPage & { readonly id: string }): Promise<string |
  *  recorded as drafted is told by the guard holding its page, else by where the page stopped. */
 async function claimedMiss(days: DraftDayStore, siteId: string, date: string, at: Date): Promise<string | null> {
   const pages = await days.statesOn(siteId, date);
-  if (pages.some(accounts) || !(await days.draftedBefore(siteId, date))) return null;
+  if (pages.some(accounts) || !(await owesPage(days, siteId, date))) return null;
   const reason = await days.reasonOn(siteId, date);
   if (reason === `no_page:${WAITING_FOR_ADDRESS}` || !(await days.claimMissingAlert(siteId, date, at))) return null;
   const page = pages[0];
@@ -325,6 +342,11 @@ function databaseDraftDayStore(): DraftDayStore {
         .limit(1);
       if (error !== null) throw new Error(error.message);
       return (data ?? []).length > 0;
+    },
+    async nextFrom(siteId) {
+      const { data, error } = await dbAdmin().from("drafts").select("next_from:meta->>next_from").eq("site_id", siteId).not("meta->>next_from", "is", null).limit(1);
+      if (error !== null) throw new Error(error.message);
+      return data[0]?.next_from ?? null;
     },
     async attemptsIn(ids) {
       if (ids.length === 0) return [];

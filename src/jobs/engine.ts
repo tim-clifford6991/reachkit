@@ -65,7 +65,7 @@ const ENDS_ATTEMPT = /^generate:(?:no_site|no_scan|vendor_funds|research_pending
 export async function generateDraft(a: {
   readonly siteId: string;
   readonly publishDate: string;
-  readonly now: Date; readonly clock?: Date; // `now` is the date's due hour on every delivery; review is entered at `clock`, the run's own time
+  readonly now: Date; readonly clock?: Date | (() => Date); // `now` is the date's due hour on every delivery; review is entered at `clock`, the run's own time, or one read as review begins
   /** The per-site run's durable steps, a topic's named by its turn. */
   readonly step?: StepRunner;
   /** False for the first draft: a founder is waiting, so research still on the queue is left to the next tick. */
@@ -94,8 +94,10 @@ export async function generateDraft(a: {
     if (left > 0) return ended("generate:research_pending", `;topic:${topic.opportunityId}`);
     const outcome = await step(named("write"), () => generateDayPage(topic));
     if (!outcome.ok && outcome.because === "already_drafted") return written();
-    const reviewed = await step(named("review"), () => reviewWritten(outcome, { ...day, clock: a.clock }));
-    if (!("degraded" in reviewed)) return written();
+    // Read in a step of its own, so a retried review keeps the window it opened.
+    const { clock: read } = a, clock = typeof read === "function" ? new Date(await step(named("review-at"), async () => read().toISOString())) : read;
+    const reviewed = await step(named("review"), () => reviewWritten(outcome, { ...day, clock }));
+    if (!("degraded" in reviewed)) return { ...reviewed, ...written() };
     const draftId = "draftId" in outcome ? outcome.draftId : null, stop = (why: string) => step(named("stop"), () => stopPage(draftId!, why, a.now));
     // A passing page review refused is ended here, and the day with it: the next topic would meet the same.
     if (!reviewed.degraded.startsWith("generate:")) return (draftId !== null && (await stop(reviewed.degraded)), reviewed);
@@ -135,7 +137,7 @@ async function reviewWritten(outcome: DayPageOutcome, a: { now: Date; clock?: Da
   const entry = await enterReview({ draftId: outcome.draftId, at: a.clock ?? a.now });
   if (entry.kind === "not_entered") return { degraded: `review:${entry.reason}` };
   await schedulePublish({ draftId: outcome.draftId });
-  return { done: true };
+  return { done: true, ...(entry.day === undefined ? {} : { day: entry.day }) };
 }
 
 // ── Publishing

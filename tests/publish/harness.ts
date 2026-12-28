@@ -75,6 +75,9 @@ function matches(row: Row, filters: RecordedQuery["filters"]): boolean {
         return value !== null && value !== undefined && String(value) > String(f.value);
       case "lt":
         return value !== null && value !== undefined && String(value) < String(f.value);
+      // A `jsonb` list holding each asked object's own pairs.
+      case "contains":
+        return (JSON.parse(f.value as string) as Row[]).every((asked) => Array.isArray(value) && value.some((one: Row) => Object.entries(asked).every(([k, v]) => one?.[k] === v)));
       case "is-null":
         return value === null || value === undefined;
       case "not-is-null":
@@ -279,6 +282,10 @@ export function fakeDb(): FakeDb {
       /** Recorded, and like every operator `matches` does not model, passes every row. */
       or(value: string) {
         query.filters.push({ op: "or", column: "", value });
+        return self;
+      },
+      contains(column: string, value: unknown) {
+        query.filters.push({ op: "contains", column, value });
         return self;
       },
       like(column: string, value: unknown) {

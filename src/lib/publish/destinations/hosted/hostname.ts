@@ -259,6 +259,9 @@ export async function writeHostnameState(a: {
   const row = written.data?.[0];
   if (row === undefined || state === null || state === recorded?.hostname_state) return;
   invalidateHosted({ siteId: row.site_id, host: row.hostname });
+  if (state !== "live") return;
+  // Before the mail, which names the first page's day; a failure holds neither the mail nor the page.
+  await import("../../attempt/window").then((window) => window.connectWaitingFirst(row.site_id, a.at)).catch((error: unknown) => console.warn(JSON.stringify({ event: "first_page_not_moved", siteId: row.site_id, error: String(error) })));
   // Live is the "connected" mail's trigger; imported here so no edge-reachable file reaches the mail seam.
-  if (state === "live") await (await import("@/lib/mail/onboarding")).sendOnboardingMails(row.site_id);
+  await (await import("@/lib/mail/onboarding")).sendOnboardingMails(row.site_id);
 }
