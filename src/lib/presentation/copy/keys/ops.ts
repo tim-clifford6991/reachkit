@@ -131,7 +131,7 @@ export const OPS_COPY = Object.freeze({
   "ops.digest.needs.complained": "{domain}: they marked our mail as spam",
   "ops.digest.needs.sign-in-blocked": "{domain}: they asked for a sign-in link",
   "ops.digest.needs.first-page": "These customers’ first page failed its check on an address we run. Ask for a fix today.",
-  "ops.digest.needs.first-page.reachable": "{domain}: the page did not open",
+  "ops.digest.needs.first-page.reachable": "{domain}: our check did not find the page",
   "ops.digest.needs.first-page.indexable": "{domain}: Google is told not to show it",
   "ops.digest.needs.first-page.sitemap": "{domain}: it is not in the site map",
   "ops.digest.needs.first-page.ai-readable": "{domain}: AI apps can’t read all of it",
