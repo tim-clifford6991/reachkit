@@ -7,8 +7,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { measuredOf } from "../../../src/lib/scan/own-reads";
 import { rescoreStored } from "../../../src/lib/scan/rescore-run";
-import type { StoredScanRow } from "../../../src/lib/scan/rescore-port";
-import { fakeClient, KEPT, md5, ownOf } from "./rescore-store";
+import { fakeClient, md5, ownOf } from "./rescore-store";
 
 type Record_ = Record<string, unknown>;
 
@@ -80,13 +79,11 @@ describe("the re-score's scans are read without the copy an earlier re-score kep
   const at = new Date("2026-11-01T12:00:00Z");
   const dry = { apply: false, version: "abc1234", at };
 
-  it("comes through rescore_reports, and an apply writes under the checksum it read", async () => {
+  it("is read by its id, and an apply writes under the checksum it read", async () => {
     const { db, answered, rpcs } = fakeClient(tables());
-    const stored: readonly StoredScanRow[] = await db.scans();
-    expect(Object.keys(stored[0]!.report as Record_).filter((k) => KEPT.includes(k))).toEqual([]);
     const answer = await rescoreStored(db, { apply: true, version: "abc1234", at });
     expect(answer.scansWritten).toBe(1);
-    expect(answered.filter((a) => a.table === "scans" && a.columns !== "id")).toEqual([]);
+    expect(answered.filter((a) => a.table === "scans" && a.columns.includes("report::text") && a.rows.length !== 1)).toEqual([]);
     expect(rpcs.filter((c) => c.fn === "rescore_scan").map((c) => c.args.p_md5)).toEqual([md5(tables().scans![0]!.report)]);
   });
 

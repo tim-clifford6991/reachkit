@@ -1,10 +1,10 @@
 // One stored scan's row scored again: its report read as stored, and whether the row moves.
 import type { Measured } from "@/lib/measure/measured";
-import type { Drivers } from "@/lib/measure/score";
+import type { Drivers, ScoreEstimate, ScoreFactorName } from "@/lib/measure/score";
 import { homeOf, type StoredRead } from "./home-reads";
 import { readStoredReport } from "./report";
-import { rescoreScan, type Rescored, type RescoreReport, type RescoreScan } from "./rescore";
-import type { StoredScanRow } from "./rescore-port";
+import { rescoreScan, type Rescored, type RescoredMembers, type RescoreReport, type RescoreScan } from "./rescore";
+import type { ScanRef, StoredScanRow } from "./rescore-port";
 
 export interface Row {
   scan: StoredScanRow;
@@ -79,4 +79,76 @@ export function rescoreRow(
  *  score or status did. */
 export function moves(row: Row): boolean {
   return row.result.changes.length > 0 || row.scan.score !== row.result.score || row.scan.status !== row.result.status;
+}
+
+/** One side of a re-scored report as the guard and the summary read it. */
+export interface KeptMembers {
+  score: number | null;
+  band: string | null;
+  estimate?: ScoreEstimate;
+  factors: string;
+  limiting: string;
+  rivals: string[] | null;
+  /** Why Presence was not measured, where it was not. */
+  presenceUnread: string | null;
+}
+
+/** What a run keeps of a scored scan once its report is let go. Plain data: a job step's answer is stored between invocations. */
+export interface KeptRow extends ScanRef {
+  /** The domain its report names. */
+  shown: string;
+  tier: string;
+  status: readonly [before: string, after: string];
+  moves: boolean;
+  stale: boolean;
+  before: KeptMembers;
+  after: KeptMembers;
+  changed: string[];
+  /** Why its market is withdrawn, where it is. */
+  withdrawn: string | null;
+  kept: readonly string[];
+  gains: { offerings?: string[]; kind?: string; reach?: string };
+  /** Which parts of the business's reading its stored profile holds; `null` where it has no profile. */
+  profile: { kind: boolean; reach: boolean } | null;
+}
+
+const FACTORS: readonly ScoreFactorName[] = ["foundations", "answerability", "presence"];
+
+function membersOf({ verdict: v, rivals }: RescoredMembers): KeptMembers {
+  const [s, { presence }] = [v.scoreAndBand, v.factors];
+  return {
+    score: s.kind === "unmeasured" ? null : s.value.score,
+    band: s.kind === "unmeasured" ? null : s.value.band,
+    ...(v.estimate === undefined ? {} : { estimate: v.estimate }),
+    factors: FACTORS.map((f) => v.factors[f]).map((m) => (m.kind === "unmeasured" ? "—" : String(Math.round(m.value)))).join("/"),
+    limiting: v.limiting.kind === "factor" ? v.limiting.factor : v.limiting.because,
+    rivals: rivals.kind === "unmeasured" ? null : rivals.value.map((r) => r.domain),
+    presenceUnread: presence.kind === "unmeasured" ? (presence.because ?? null) : null,
+  };
+}
+
+export function keptOf(row: Row): KeptRow {
+  const { scan, report, result } = row;
+  const { offerings, kind, reach } = result.reading;
+  const market = result.changes.find((c) => c.path.length === 1 && c.path[0] === "market");
+  const profile = report.market.kind === "unmeasured" ? null : ((report.market.value.profile ?? null) as { kind?: unknown; reach?: unknown } | null);
+  return {
+    id: scan.id,
+    domain: scan.domain,
+    createdAt: scan.createdAt,
+    siteId: scan.siteId,
+    isCurrent: scan.isCurrent,
+    shown: report.domain,
+    tier: report.tier,
+    status: [scan.status, result.status],
+    moves: moves(row),
+    stale: result.stale,
+    before: membersOf(result.before),
+    after: membersOf(result.after),
+    changed: result.changes.map((c) => c.path.join(".")),
+    withdrawn: market === undefined ? null : String((market.value as { because?: unknown } | null)?.because),
+    kept: result.kept,
+    gains: { ...(offerings === undefined ? {} : { offerings: offerings.map((o) => o.category) }), ...(kind === undefined ? {} : { kind }), ...(reach === undefined ? {} : { reach }) },
+    profile: profile === null ? null : { kind: profile.kind !== undefined, reach: profile.reach !== undefined },
+  };
 }

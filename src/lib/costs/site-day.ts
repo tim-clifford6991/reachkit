@@ -10,6 +10,7 @@
 //
 // A billed figure is never read as zero where it is missing: a cell carries
 // how many of its calls the vendor priced, and `null` where none.
+import { planOf } from "@/lib/account/billing";
 import { priceCentsAt } from "@/lib/account/offer/launch";
 import { CARD_FEES, TEST_DAY_EUR, USD_PER_EUR, PRICE_TAX } from "@/lib/config/constants";
 import { dbAdmin } from "@/lib/db";
@@ -22,6 +23,8 @@ export const COST_DAYS = 7;
 export const MONTH_DAYS = 30;
 /** Days one read of the ledger's view asks for: each answer groups its days again for every page of rows. */
 const READ_DAYS = 5;
+/** How long the page waits for Stripe to name a price, asked beside the ledger's own reads. */
+const PRICE_WAIT_MS = 2000;
 
 export type Segment = "free" | "smoke" | "test" | "box";
 export type CostVendor = "dataforseo" | "anthropic" | "own";
@@ -73,6 +76,8 @@ export interface CustomerLine {
   domain: string;
   /** Whether anyone pays for the site; one nobody pays for is set against today's price. */
   paying: boolean;
+  /** Whether a paying site's price is the one Stripe charges; where Stripe gave none, it is the sign-up day's. */
+  priceRead: boolean;
   /** How many of the 30 days the site has existed. */
   days: number;
   cell: Cell;
@@ -112,7 +117,7 @@ export interface CostPage {
   /** The seven UTC days, newest first. */
   days: readonly string[];
   total: Cell;
-  /** Dearest first. */
+  /** A paying customer at a loss first, then dearest first. */
   customers: readonly CustomerLine[];
   siteDays: readonly { day: string; who: Who; cell: Cell }[];
   activities: readonly { activity: Activity; cell: Cell }[];
@@ -179,6 +184,15 @@ export function leftOf(priceEurCents: number, costEurCents: number): { netEurCen
   return { netEurCents, leftEurCents: netEurCents - priceEurCents * (CARD_FEES.card + CARD_FEES.billing) - CARD_FEES.fixedEurCents - costEurCents };
 }
 
+/** What a paying site's price is read from: the day its account was made, and what Stripe charges, `null` where it gave no price. */
+export interface Payer {
+  since: Date;
+  chargedCents: number | null;
+}
+
+/** A customer who costs more than they pay. */
+export const atLoss = (line: CustomerLine): boolean => line.paying && line.leftEurCents < 0;
+
 /** The page's figures, from the rows. Pure. */
 export function costPage(a: {
   now: Date;
@@ -187,8 +201,8 @@ export function costPage(a: {
   domains: ReadonlyMap<string, string>;
   /** The test sites, which alone share the capped day. */
   testSites?: ReadonlySet<string>;
-  /** When each paying site's checkout started; any other site is priced at `now`. */
-  started?: ReadonlyMap<string, Date>;
+  /** Each paying site's payer; any other site is priced at `now`. */
+  payers?: ReadonlyMap<string, Payer>;
   /** When each site was made. */
   created?: ReadonlyMap<string, Date>;
 }): CostPage {
@@ -232,14 +246,15 @@ export function costPage(a: {
 
   const customers: CustomerLine[] = [...bySite.entries()]
     .map(([siteId, cell]) => {
-      const started = a.started?.get(siteId);
+      const payer = a.payers?.get(siteId);
       const costEurCents = usdCentsToEur(cell.judgedCents) * 100;
-      const priceEurCents = priceCentsAt(started ?? a.now);
+      const charged = payer?.chargedCents ?? null;
+      const priceEurCents = charged ?? priceCentsAt(payer?.since ?? a.now);
       const created = a.created?.get(siteId);
       const days = created === undefined ? MONTH_DAYS : month.filter((day) => day >= utcDay(created)).length;
-      return { siteId, domain: a.domains.get(siteId) ?? siteId, paying: started !== undefined, days, cell, costEurCents, priceEurCents, ...leftOf(priceEurCents, costEurCents) };
+      return { siteId, domain: a.domains.get(siteId) ?? siteId, paying: payer !== undefined, priceRead: charged !== null, days, cell, costEurCents, priceEurCents, ...leftOf(priceEurCents, costEurCents) };
     })
-    .sort((x, y) => y.cell.judgedCents - x.cell.judgedCents);
+    .sort((x, y) => Number(atLoss(y)) - Number(atLoss(x)) || y.cell.judgedCents - x.cell.judgedCents);
 
   const usage = (vendor: string, day: string) =>
     num(a.vendorDays.find((row) => row.kind === "usage" && row.vendor === vendor && row.day === day)?.billed_cents ?? null);
@@ -302,22 +317,41 @@ async function monthRows(now: Date): Promise<SiteDayRow[]> {
   return reads.flatMap((read) => rowsOf(read, "the ledger") as SiteDayRow[]);
 }
 
+/** Every site, and who pays for each that is not a test one, at the price Stripe charges them. */
+async function sitesAndPayers() {
+  const [siteRead, userRead] = await Promise.all([
+    everyRow(() => dbAdmin().from("sites").select("id, domain, is_test, user_id, created_at, provisioned_from_scan_id").order("created_at").order("id")),
+    everyRow(() => dbAdmin().from("users").select("id, created_at, stripe_subscription_id").order("id")),
+  ]);
+  const sites = rowsOf(siteRead, "the sites");
+  const holders = new Set(sites.flatMap((site) => (site.is_test ? [] : [site.user_id])));
+  const paying = rowsOf(userRead, "the accounts").filter((user) => user.stripe_subscription_id !== null && holders.has(user.id));
+  const byUser = new Map(
+    await Promise.all(
+      paying.map(async (user): Promise<[string, Payer]> => [user.id, { since: new Date(user.created_at), chargedCents: (await planOf(user.stripe_subscription_id, "main", PRICE_WAIT_MS))?.cents ?? null }])
+    )
+  );
+  const payers = new Map(
+    sites.flatMap((site) => {
+      const payer = site.is_test ? undefined : byUser.get(site.user_id);
+      return payer === undefined ? [] : [[site.id, payer] as const];
+    })
+  );
+  return { sites, payers };
+}
+
 /** The page's figures for the UTC days ending `now`, and the free scan each site came from. Throws where a
  *  store cannot be read; the page then says so. */
 export async function readCostPage(now: Date = new Date()): Promise<{ page: CostPage; fromScan: ReadonlyMap<string, string> }> {
   const from = costDays(now).at(-1)!;
-  const [rows, vendorDays, siteRead, userRead] = await Promise.all([
+  const [rows, vendorDays, { sites, payers }] = await Promise.all([
     monthRows(now),
     dbAdmin()
       .from("vendor_days")
       .select("vendor, day, kind, billed_cents, currency")
       .or(`day.gte.${from},day.eq.${previousMonth(now)}`),
-    everyRow(() => dbAdmin().from("sites").select("id, domain, is_test, user_id, created_at, provisioned_from_scan_id").order("created_at").order("id")),
-    everyRow(() => dbAdmin().from("users").select("id, created_at, stripe_subscription_id").order("id")),
+    sitesAndPayers(),
   ]);
-  const sites = rowsOf(siteRead, "the sites");
-  // No stored column holds a site's price or its checkout's date; the account's start stands in, and the page says so.
-  const paidSince = new Map(rowsOf(userRead, "the accounts").flatMap((user) => (user.stripe_subscription_id === null ? [] : [[user.id, new Date(user.created_at)] as const])));
   // The view gives a free scan to the first site made from it, and to no other.
   const owner = new Map<string, string>();
   for (const site of sites) if (site.provisioned_from_scan_id !== null && !owner.has(site.provisioned_from_scan_id)) owner.set(site.provisioned_from_scan_id, site.id);
@@ -327,7 +361,7 @@ export async function readCostPage(now: Date = new Date()): Promise<{ page: Cost
     vendorDays: rowsOf(vendorDays, "what the vendors billed") as VendorDay[],
     domains: new Map(sites.flatMap((site) => (site.domain === null ? [] : [[site.id, site.domain] as const]))),
     testSites: new Set(sites.flatMap((site) => (site.is_test ? [site.id] : []))),
-    started: new Map(sites.flatMap((site) => (site.is_test || !paidSince.has(site.user_id) ? [] : [[site.id, paidSince.get(site.user_id) as Date] as const]))),
+    payers,
     created: new Map(sites.map((site) => [site.id, new Date(site.created_at)] as const)),
   });
   return { page, fromScan: new Map([...owner].map(([scanId, siteId]) => [siteId, scanId] as const)) };

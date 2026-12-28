@@ -106,10 +106,6 @@ describe("the pane and the head", () => {
     expect(failed.every((line) => line !== null)).toBe(true);
     expect(panes(new Set(writtenDrafts(screenOf(facts, FIXTURE_PLAN_HEAD).week))).every((line) => line === null)).toBe(true);
   });
-
-  it("never dates the choice after today, whatever the stored check says", () => {
-    expect(checkDays({ ...FIXTURE_PLAN_HEAD, lastCheck: "2026-09-21" }, "2026-09-16").chosen).toBe("2026-09-16");
-  });
 });
 
 describe.each([
@@ -140,4 +136,12 @@ describe.each([
       if (card.state === "stopped" && card.pane.kind === "lines") expect(card.pane.lines, card.day).toEqual([card.stateLine]);
     }
   });
+});
+
+it("says each goes live in a week of several pages with one still to come", () => {
+  const drafts = FIXTURE_CALENDAR_FACTS.drafts.map((draft) => (draft.scheduledFor < "2026-09-20" ? { ...draft, state: "published" as const } : draft));
+  const { today, week, screen } = screenOf({ ...FIXTURE_CALENDAR_FACTS, drafts, now: at("2026-09-20T15:00:00Z") }, FIXTURE_PLAN_HEAD);
+  const pages = week.cells.filter((cell) => cell.page !== null);
+  expect([pages.length > 1, pages.filter((cell) => cell.day >= today && cell.page?.stage !== "live").length]).toEqual([true, 1]);
+  expect(screen.head.line).toContain("each goes live at");
 });

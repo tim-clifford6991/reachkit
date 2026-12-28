@@ -94,6 +94,8 @@ export interface OpportunityStore {
   researchHeld?(siteId: string, rows: readonly OpportunityRow[], now: Date): Promise<ReadonlyMap<string, import("@/lib/generate/standard").ResearchRead | null>>;
   /** SPEC §5: the search the free page of the scan the site was bought from was written for; absent or `null`, none. */
   freePageSearch?(siteId: string): Promise<string | null>;
+  /** The free page its buyer put on their own website, as the live page of its question; absent or `null`, none. */
+  freePageLive?(siteId: string): Promise<OwnLivePage | null>;
   /** Writes a row's cluster and the searches it absorbed. */
   setCluster(opportunityId: string, clusterKey: string | null, absorbedQueries: readonly string[]): Promise<void>;
   /** The site's current stored report, or `null` where it has no readable one; a screen names the `only` parts it shows. */

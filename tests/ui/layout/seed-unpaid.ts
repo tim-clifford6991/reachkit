@@ -19,6 +19,7 @@ export function seedUnpaidAccount(): void {
     publish: true,
     publishing: WEEK_ZERO_PUBLISHING,
   });
-  // A window that runs past the sweep's clock, so a paid site states when the page goes live.
-  sql(`update drafts set veto_deadline = '2026-09-09T12:00:00.000Z' where id = '${UNPAID_DRAFT_ID}';`);
+  // A window that runs past the sweep's clock, so a paid site states when the page goes live; its recorded move into review
+  // puts the site past its first page, so This Week states the hour too.
+  sql(`update drafts set veto_deadline = '2026-09-09T12:00:00.000Z', transitions = '[{"from":"generating","to":"in_review","at":"2026-09-08T11:40:00.000Z","actor":{"kind":"system","job":"draft/generate"}}]'::jsonb where id = '${UNPAID_DRAFT_ID}';`);
 }

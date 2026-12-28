@@ -32,7 +32,7 @@ export interface WeekList {
   coming: number;
   /** The distinct pages live among them, by address. */
   live: number;
-  /** The day the week's pages were picked, and the last and next Monday check; `null` where unread. */
+  /** The day the week's pages were picked, and the last and next Monday check; `null` where not known. */
   chosen: DayKey | null;
   checked: DayKey | null;
   nextCheck: DayKey | null;
@@ -89,7 +89,7 @@ function Day(p: { day: WeekDay }): React.JSX.Element {
 export function ThisWeek(p: { week: WeekList }): React.JSX.Element | null {
   const { week } = p;
   if (week.pages === 0) return null;
-  const title = copy("overview.week.pages", { n: String(week.pages) });
+  const title = week.pages === 1 ? copy("calendar.title.one") : copy("calendar.title", { n: String(week.pages) });
   return (
     <section className="card card-border min-w-0 bg-base-100" aria-label={title} data-testid="overview-week">
       <Link className="card-body min-h-11 min-w-0 flex-row items-center gap-3 p-4 lg:hidden" href={CALENDAR_HREF}>

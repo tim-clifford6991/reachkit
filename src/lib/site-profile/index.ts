@@ -34,6 +34,7 @@ import type { CostContext } from "@/lib/costs";
 import type { Tier } from "@/lib/measure";
 import { SITE_PROFILE } from "@/lib/config/constants";
 import { crawlSite, type CrawlOutcome } from "./crawl";
+import { asItStands } from "./crawl-reader";
 import { derivePurpose } from "./purpose";
 import { brandName, imageAlts, publishedNames } from "./site-name";
 import { deriveVoice, voicePages } from "./summary";
@@ -111,7 +112,7 @@ export async function buildSiteProfileWithCrawl(
   // The hosts ReachKit serves pages at are ours, so the crawl records links to them and does not
   // spend the site's pages reading them.
   const ours = await oursOn(a.domain);
-  const crawl = await crawlSite(c, {
+  const crawl = await crawlSite(a.tier === "deep" ? asItStands(c, a.homeUrl) : c, {
     domain: a.domain,
     homeUrl: a.homeUrl,
     ...(a.openedAt === undefined ? {} : { openedAt: a.openedAt }),

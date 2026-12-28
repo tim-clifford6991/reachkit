@@ -79,13 +79,36 @@ async function draftsOf(opportunityId: string): Promise<{ state: string }[]> {
 /** A page the customer stopped is not brought back. */
 const drafted = async (opportunityId: string): Promise<boolean> => (await draftsOf(opportunityId)).length > 0;
 
+/** The question's topic: the done one first, since a later pass may open another beside it. */
 async function topicOf(siteId: string, question: string): Promise<{ id: string; status: string; stopped: boolean } | null> {
-  const { data, error } = await dbAdmin().from("opportunities").select("id, status, stopped").eq("site_id", siteId).eq("target_query", question).eq("family", "write").limit(1);
+  const { data, error } = await dbAdmin().from("opportunities").select("id, status, stopped").eq("site_id", siteId).eq("target_query", question).eq("family", "write");
   if (error !== null) throw new Error(`free-page.topicOf: ${error.message}`);
-  return data[0] ?? null;
+  return data.find((row) => row.status === "done") ?? data[0] ?? null;
 }
 
-/** The stored page still owed as the site's first, as the topic it answers; `null` once it was drafted, or where there is none.
+/** Whether the customer put the page on their own website themselves, as the newest check read it. A page it no longer found, or one of ours, is none. */
+async function onOwnSite(siteId: string, page: FirstPage): Promise<boolean> {
+  const [{ readSiteProfile }, { readMeasuredText }, { addressKey }, { carries }, { siteDomainOf }] = await Promise.all([import("@/lib/site-profile/store"), import("@/lib/measure/text"), import("@/lib/known-content/ours"), import("@/lib/known-content/match"), import("@/lib/known-content/store")]);
+  const domain = await siteDomainOf(siteId), served = new Set((domain === null ? null : await readSiteProfile(domain))?.inventory.map((row) => addressKey(row.url)));
+  if (served.size === 0) return false;
+  // Oldest first, so an address keeps its newest read, as served and as a browser draws it.
+  const newest = new Map((await readMeasuredText({ siteId, newest: true, customerOnly: true })).map((read) => [`${read.rendered === true} ${addressKey(read.url)}`, read]));
+  return [...newest.values()].some((read) => served.has(addressKey(read.url)) && carries(read.text, page.draft.body_md ?? ""));
+}
+
+/** The bought page where it is live on the customer's own website, so theirs here began with the next one; else `null`. */
+export async function pageOnOwnSite(siteId: string): Promise<{ topicId: string; page: FirstPage } | null> {
+  const bought = await boughtPage(siteId), topic = bought === null ? null : await topicOf(siteId, bought.page.question);
+  return bought !== null && topic?.status === "done" ? { topicId: topic.id, page: bought.page } : null;
+}
+
+/** Settled before the first week is planned. Where the page is not on their website nothing is written: its day decides. */
+export async function settleOnOwnSite(siteId: string, now: Date): Promise<void> {
+  const bought = await boughtPage(siteId);
+  if (bought !== null && (await onOwnSite(siteId, bought.page))) await owedTopic(siteId, now);
+}
+
+/** The stored page still owed as the site's first, as the topic it answers; `null` once it was drafted or is live on their website, or where there is none.
  *  One its buyer may never have read is laid aside for them, undated, and the day goes to the next topic. */
 export async function owedTopic(siteId: string, now: Date): Promise<string | null> {
   const bought = await boughtPage(siteId);
@@ -116,6 +139,10 @@ export async function owedTopic(siteId: string, now: Date): Promise<string | nul
     const { error } = await dbAdmin().from("opportunities").update({ status: "open" }).eq("id", topic.id).eq("stopped", false);
     if (error !== null) throw new Error(`free-page.owedTopic: ${error.message}`);
   } else if (topic.status !== "open") return null;
+  if (await onOwnSite(siteId, page)) {
+    await opportunityStore().markDone(topic.id);
+    return null;
+  }
   if (!unseen) return topic.id;
   const [{ transition }, { queueForDraft }] = await Promise.all([import("@/lib/publish/machine"), import("@/lib/opportunities")]);
   const draftId = await insertStored(siteId, topic.id, page, null);
@@ -139,7 +166,7 @@ export async function draftOwed(a: { siteId: string; opportunity: { id: string; 
 
 const WAITING: readonly string[] = ["generating", "in_review", "approved"];
 
-/** The bought page while it waits to go live, as its buyer's link says it: `at` once the website is connected. `null` where nothing certain can be said, or its customer stopped it. */
+/** The bought page while it waits to go live, as its buyer's link says it: `at` once the website is connected. `null` where nothing certain can be said, its customer stopped it or it is on their website. */
 export async function waitingPage(siteId: string, now: Date): Promise<{ title: string; at: Date | null } | null> {
   const bought = await boughtPage(siteId);
   if (bought === null || bought.unseen) return null;
@@ -147,6 +174,6 @@ export async function waitingPage(siteId: string, now: Date): Promise<{ title: s
   const first = await firstWaiting(siteId, now);
   if (first !== null) return { title: first.title, at: first.at };
   const [host, topic] = await Promise.all([hostedHostFor(siteId), topicOf(siteId, bought.page.question)]);
-  const stopped = topic !== null && (topic.stopped || (await draftsOf(topic.id)).some((draft) => !WAITING.includes(draft.state)));
+  const stopped = topic !== null && (topic.stopped || topic.status === "done" || (await draftsOf(topic.id)).some((draft) => !WAITING.includes(draft.state)));
   return host?.state === "live" || stopped ? null : { title: bought.page.title, at: null };
 }
