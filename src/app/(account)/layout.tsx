@@ -44,7 +44,8 @@ import { redirect } from "next/navigation";
 import { copy } from "@/lib/presentation/copy";
 import { NuqsAdapter } from "nuqs/adapters/next/app";
 import { GATE_PATH_HEADER, setupRedirectFor } from "./setup/gate";
-import { readSetupGateState } from "./setup/gate-state";
+import { readOpenedFor, readSetupGateState } from "./setup/gate-state";
+import { OpenedFor } from "./OpenedFor";
 import ReachKitDocument from "../_root/document";
 
 export const metadata: Metadata = { title: copy("chrome.wordmark") };
@@ -76,6 +77,8 @@ export default async function AccountLayout({
     if (destination !== null && destination !== path) redirect(destination);
   }
 
+  const opened = await readOpenedFor();
+
   // **`NuqsAdapter` is mounted here and not on the document**. Every `useQueryState` in this
   // product is under this group — the calendar's month and day, the Rivals and Search tables'
   // filters, setup's step — and none is outside it. On the root layout the adapter shipped to every
@@ -84,6 +87,7 @@ export default async function AccountLayout({
   // what the adapter is for. A root layout, so it renders ReachKit's document.
   return (
     <ReachKitDocument>
+      {opened === null ? null : <OpenedFor account={opened.account} line={copy("settings.answer.other-account", { email: opened.email })} />}
       <NuqsAdapter>
         {children}
       </NuqsAdapter>
