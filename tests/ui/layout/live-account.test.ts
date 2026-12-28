@@ -164,6 +164,18 @@ const STATES: readonly {
     draws: { [`dialog[open] ${byTestId("dns-record")}`]: 1, [byTestId("dns-wait")]: 0 },
   },
   {
+    name: "settings with a long address waiting",
+    path: "/app/settings/pages",
+    cookie: getUnconnectedAccountCookie,
+    before: () => sql(`update destinations set hostname = 'guides.harborplumbing-heating-and-drainage-services.test', hostname_state = 'pending_dns', health_reason = 'dns_unset' where site_id = '${UNCONNECTED_ACCOUNT.siteId}';`),
+    // Squeezed by its badges the address would stand one letter a line.
+    open: async (page) => {
+      const lines = await page.locator(`[data-testid^="destination-"] .font-mono`).first().evaluate((el) => Math.round(el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight)));
+      expect(lines, "lines the address takes").toBeLessThanOrEqual(4);
+    },
+    draws: { '[data-testid^="destination-"] .badge': 2 },
+  },
+  {
     name: "test customer waiting for its website",
     ...WALK_PAGE,
     before: () => sql(`insert into scans (domain, tier, status, created_at) values ('${WALK}', 'first_page', 'done', '${SWEEP_NOW}');`),
