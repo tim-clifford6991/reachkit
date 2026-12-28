@@ -23,7 +23,7 @@ import type { Language, Locale } from "@/lib/locale/locales";
 import { figuresIn } from "@/lib/market/prompts/misstated";
 import type { Actor } from "@/lib/publish/types";
 import type { FactChange } from "./detect";
-import { TABLE_ROW, freshOf, mentionsOn, namesEnd, namesOld, withSums, type LiveWords, type Mention, type Whose } from "./match";
+import { TABLE_ROW, freshOf, mentionsOn, namesEnd, namesOld, nextOf, paidPrices, withSums, type LiveWords, type Mention, type Whose } from "./match";
 
 const BY: Actor = { kind: "system", job: "weekly/facts" };
 
@@ -99,13 +99,22 @@ function resourced<T>(value: T, changes: readonly FactChange[], language: Langua
 export async function rewritten(a: { scanId: string; draftId: string; priorCents: number; spans: readonly string[]; rows?: ReadonlyMap<string, string>; beside?: ReadonlySet<string>; worked?: ReadonlyMap<string, readonly string[]>; changes: readonly FactChange[]; language: Language; locale: Locale }): Promise<{ texts: Map<string, string>; cents: number }> {
   if (a.spans.length === 0 || a.priorCents >= FACT_CORRECTION_CALL_C) return { texts: new Map(), cents: 0 };
   // The call is told what holds after a price ends, never the ending price beside it.
-  const nowOf = (change: FactChange) => (change.until === undefined ? change.now : freshOf(change, a.language).map((figure) => figure.raw).join(" / "));
+  const nextsOf = (change: FactChange) => {
+    const told = change.old.flatMap((old) => nextOf(change, [old], a.language) ?? []);
+    return [...new Map((told.length > 0 ? told : freshOf(change, a.language).filter((price) => price.per !== "?")).map((price) => [`${price.raw}|${price.per}`, price])).values()];
+  };
+  const nowOf = (change: FactChange) => (change.until === undefined ? change.now : nextsOf(change).map((price, _, all) => (all.length > 1 && price.per !== "" ? `${price.raw} (${price.per})` : price.raw)).join(" / "));
   const allowed = new Set(a.changes.flatMap((change) => figuresIn(nowOf(change), a.language, true).flatMap((figure) => figure.values.map((value) => `${figure.kind}|${figure.key}|${value}`))));
   const changed = new Set(a.changes.map((change) => `${change.kind}|${change.unit}`));
   const offerings = a.changes.filter((change) => change.kind === "offering");
   const valuesOf = (text: string, change: FactChange) => figuresIn(text, a.language, true).filter((figure) => figure.kind === change.kind && figure.key === change.unit).flatMap((figure) => figure.values);
   // Another price the span already gave, a competitor's or an agency's, is no figure this change brings.
   const kept = (from: string) => new Set(a.changes.flatMap((change) => valuesOf(from, change).filter((value) => !change.old.includes(value)).map((value) => `${change.kind}|${change.unit}|${value}`)));
+  // A price the site gives by the year is never told by the month.
+  const paidAs = (text: string, from: string) => a.changes.filter((change) => change.kind === "price").every((change) => paidPrices(text, change.unit, a.language).every((price) => {
+    const given = freshOf(change, a.language).filter((fresh) => fresh.values.some((value) => price.values.includes(value)));
+    return ["", "?"].includes(price.per) || given.length === 0 || given.some((fresh) => ["", price.per].includes(fresh.per)) || price.values.some((value) => kept(from).has(`price|${change.unit}|${value}`));
+  }));
   const over = a.changes.filter((change) => change.until !== undefined);
   const priced = (text: string) => over.some((change) => valuesOf(text, change).some((value) => change.old.includes(value)));
   const ended = (text: string, from: string) => priced(text) || over.some((change) => namesEnd(text, change.until!) || valuesOf(text, change).some((value) => a.worked?.get(from)?.includes(value) === true));
@@ -113,7 +122,7 @@ export async function rewritten(a: { scanId: string; draftId: string; priorCents
   const others = (text: string) => a.changes.some((change) => change.until === undefined && (change.kind === "offering" ? namesOld(text, change) : valuesOf(text, change).some((value) => change.old.includes(value))));
   const stays = (text: string, from: string, why?: "holders" | "other") => text.trim() === from.trim() && !others(from) && (why === "holders" || (why === "other" && !priced(from)) || (a.beside?.has(from) === true));
   const still = [...new Set(a.changes.flatMap((change) => change.still ?? []))];
-  const fits = (text: string, from: string): boolean => !ended(text, from) && (still.length > 0 && text.trim() === from.trim() || (text.trim() !== "" || over.length > 0) && !offerings.some((change) => namesOld(text, change)) && figuresIn(text, a.language, true).every((figure) => !changed.has(`${figure.kind}|${figure.key}`) || figure.values.some((value) => allowed.has(`${figure.kind}|${figure.key}|${value}`) || kept(from).has(`${figure.kind}|${figure.key}|${value}`))));
+  const fits = (text: string, from: string): boolean => !ended(text, from) && paidAs(text, from) && (still.length > 0 && text.trim() === from.trim() || (text.trim() !== "" || over.length > 0) && !offerings.some((change) => namesOld(text, change)) && figuresIn(text, a.language, true).every((figure) => !changed.has(`${figure.kind}|${figure.key}`) || figure.values.some((value) => allowed.has(`${figure.kind}|${figure.key}|${value}`) || kept(from).has(`${figure.kind}|${figure.key}|${value}`))));
   return withCostContext({ scanId: a.scanId, cap: "DRAFT", policyVersion: DRAFT_POLICY_VERSION, rollUp: "none", draftId: a.draftId, priorCents: a.priorCents, holdBackCents: CAPS.DRAFT_C - FACT_CORRECTION_CALL_C }, async (cost) => {
     const { llm } = await import("@/lib/llm");
     const written = await llm(cost, {

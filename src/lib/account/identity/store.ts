@@ -104,7 +104,7 @@ export interface IdentityStore {
    *  embedded, `site` `null` before setup names a domain. */
   sessionAccount(
     userId: string
-  ): Promise<{ ok: true; account: { deleted_at: string | null; site: SessionSite | null } | null } | { ok: false }>;
+  ): Promise<{ ok: true; account: { deleted_at: string | null; email: string; site: SessionSite | null } | null } | { ok: false }>;
 
   /** The live sign-in link, sealed, and when it was minted; `null` once spent
    *  or never stored. A database without `signin_links` fails this read alone
@@ -225,7 +225,7 @@ export function supabaseIdentityStore(): IdentityStore {
     async sessionAccount(userId) {
       const { data, error } = await dbAdmin()
         .from("users")
-        .select("deleted_at, sites(id, user_id, domain, timezone, created_at, setup_completed_at)")
+        .select("deleted_at, email, sites(id, user_id, domain, timezone, created_at, setup_completed_at)")
         .eq("id", userId)
         .limit(1);
       if (error) return { ok: false };
@@ -233,7 +233,7 @@ export function supabaseIdentityStore(): IdentityStore {
       if (row === undefined) return { ok: true, account: null };
       // PostgREST embeds an array unless it reads `sites_one_per_user` as one-to-one.
       const site = Array.isArray(row.sites) ? (row.sites[0] ?? null) : row.sites;
-      return { ok: true, account: { deleted_at: row.deleted_at, site } };
+      return { ok: true, account: { deleted_at: row.deleted_at, email: row.email, site } };
     },
 
     async signInLink(userId) {

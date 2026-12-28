@@ -146,7 +146,7 @@ export function memoryIdentityStore(state: MemoryIdentity): IdentityStore {
 
     async sessionAccount(userId) {
       const user = state.users.find((u) => u.id === userId), site = state.sites.find((s) => s.user_id === userId);
-      return state.failAccountRead ? { ok: false } : { ok: true, account: user ? { deleted_at: user.deleted_at, site: (site ?? null) as SessionSite | null } : null };
+      return state.failAccountRead ? { ok: false } : { ok: true, account: user ? { deleted_at: user.deleted_at, email: user.email, site: (site ?? null) as SessionSite | null } : null };
     },
 
     async signInLink(userId) {

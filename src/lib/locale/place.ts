@@ -96,6 +96,11 @@ export function shownPlace(place: Place | null | undefined): string {
   return other === undefined ? place.name : `${place.name}, ${other}`;
 }
 
+/** Whether the place was looked up and the search vendor's list could not say which it is, so results are the whole country's. */
+export function isUnplaced(area: ServingArea | undefined): boolean {
+  return area?.located === true && area.place !== null && area.place.location === undefined;
+}
+
 /** Whether two answers are one place, as given or as the field reads them back, so a stored place saved untouched is no change. */
 export function samePlace(a: Place | null, b: Place | null): boolean {
   const read = (place: Place | null): string[] => [placeText(place), shownPlace(place)].map((said) => placeText(placeOf(said)).toLowerCase());
