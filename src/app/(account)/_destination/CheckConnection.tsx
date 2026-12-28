@@ -97,6 +97,8 @@ export function pressLines(answer: ConnectionCheck, w: DestinationWords, live: K
   const lines = answer.dns === null ? [] : [dnsLine(answer.dns, w)];
   if (answer.outcome === "too_soon" || hold?.why === "challenge") return lines;
   if (answer.outcome !== "could_not_ask") return [...lines, { text: w["settings.destination.check.wait"], tone: QUIET, id: "pending_dns" }];
+  // A wrong line is the one thing to change, whatever we could not finish.
+  if (answer.dns?.state === "points_elsewhere" || answer.dns?.state === "proxied") return lines;
   // Not set up on our side: the founder's part may already be done, and pressing again changes nothing.
   if (answer.because === "no_answer") return [...lines, { text: w["settings.destination.check.could-not-ask"], tone: NOT_ASKED, id: "could_not_ask" }];
   return answer.dns?.state === "points_here"
@@ -109,7 +111,7 @@ export function PressAnswer(p: { lines: readonly PressLine[]; words: Destination
   const w = p.words;
   if (p.lines.length === 0) return null;
   return (
-    <div className="flex min-w-0 flex-col gap-2" data-testid="check-connection-answer">
+    <div className="flex min-w-0 flex-col gap-2" data-testid="check-connection-answer" data-answered>
       {p.lines.map((line) => (
         <div key={line.id} role="status" className={`min-w-0 ${line.tone}`} data-line={line.id}>
           <span className="flex min-w-0 flex-col gap-2">

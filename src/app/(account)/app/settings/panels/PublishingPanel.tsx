@@ -9,7 +9,7 @@ import { useOptimistic, useState } from "react";
 import { Check, Clock4, Globe, Minus, PenLine, Plus } from "lucide-react";
 import { fill } from "@/lib/presentation/copy/fill";
 import { VETO } from "@/lib/config/constants";
-import { addressSecuring, recordAdded } from "@/lib/publish/destinations/view";
+import { addressSecuring, asksForPress, recordAdded } from "@/lib/publish/destinations/view";
 import { vetoHoursFromDays } from "@/lib/publish/settings/veto";
 import { CheckConnection } from "../../../_destination/CheckConnection";
 import { CnameRecord, SendSteps } from "../../../_destination/CnameRecord";
@@ -101,7 +101,7 @@ function Where(p: { destination: SettingsDestination; words: PublishingWords }):
   const w = p.words;
   const label = w["settings.publishing.destinations"];
   const live = d.hostnameState === "live";
-  // Once live and broken now is neither "Live" nor "Waiting": its health and its one sentence say it.
+  // One badge: an address never live has not run out, and one broken now is neither "Live" nor "Not connected yet": its health and its one sentence say it.
   const broken = live && d.health !== "ok";
   // Only we are still at it, so no record is asked for.
   const securing = addressSecuring(d.hostnameState, d.reason);
@@ -120,14 +120,15 @@ function Where(p: { destination: SettingsDestination; words: PublishingWords }):
                 {w[live ? "settings.destination.hostname.live" : "settings.destination.hostname.waiting"]}
               </span>
             )}
-            {d.health === "ok" ? null : <span className={HEALTH_BADGE[d.health]}>{w[d.copy.state]}</span>}
+            {broken ? <span className={HEALTH_BADGE[d.health]}>{w[d.copy.state]}</span> : null}
           </span>
         ),
       }}
       testId={`destination-${d.id}`}
       action={
         <EditDialog label={label} lead={w["settings.publishing.where.same"]} testId="setting-destinations" words={w}>
-          {d.copy.line === null ? null : <p className={NOTE}>{fill(w[d.copy.line], { host: d.hostname ?? "" })}</p>}
+          <div className="group/connect flex min-w-0 flex-col gap-4">
+          {d.copy.line === null ? null : <p className={`${NOTE} ${asksForPress(d.hostnameState, d.reason) ? "group-has-[[data-answered]]/connect:hidden" : ""}`}>{fill(w[d.copy.line], { host: d.hostname ?? "" })}</p>}
           {d.dns === null ? null : (
             <>
               {securing ? null : <CnameRecord record={d.dns} added={recordAdded(d.hostnameState, d.reason)} {...(live ? { state: broken ? null : ("live" as const) } : {})} words={w} />}
@@ -136,6 +137,7 @@ function Where(p: { destination: SettingsDestination; words: PublishingWords }):
               <CheckConnection pressClass={CHECK_PRESS} words={w} />
             </>
           )}
+          </div>
         </EditDialog>
       }
     />
