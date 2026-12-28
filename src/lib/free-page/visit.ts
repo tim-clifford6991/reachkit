@@ -4,6 +4,7 @@ import { signToken, readToken } from "@/lib/crypto/keys";
 import { takeLimits } from "@/lib/limits";
 import { ADDRESS_FORM } from "@/lib/mail/leads/capture";
 import { leadStore, type LeadRow } from "@/lib/mail/leads/store";
+import { tellOwner } from "@/lib/mail/ops/incident";
 import { normaliseAddress } from "@/lib/mail/leads/suppress";
 import type { RefTag } from "@/lib/analytics/ref";
 import type { NetworkKey } from "@/lib/scan/admission";
@@ -80,6 +81,7 @@ export async function giveEmail(a: { visitId: string; typed: string; network: Ne
   const visitId = taken.leads.length === 0 ? visit.id : await insertVisit({ ...visit, network: a.network });
   await want(visitId, visit.domain, test ? null : a.network);
   const lead = await store.insertLead({ scanId: visitId, email, domain: visit.domain });
+  if (lead.ok && lead.known !== true && !test) await tellOwner("free-page-asked", []);
   return lead.ok ? { kind: "page", leadId: lead.id, fresh: lead.known !== true } : { kind: "refused", because: "unavailable" };
 }
 

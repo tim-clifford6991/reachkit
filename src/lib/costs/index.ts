@@ -17,6 +17,7 @@ import { pendingTask, readCache } from "./cache";
 import { openDayLedger, openSiteDayLedger, readFreeDaySpendCents, type SiteDayLedger } from "./daily";
 import { nameDraftOnRows, storeCollected, writeFetchRow } from "./ledger";
 import { isFetchRefusal, isVendorFailure } from "./refusal";
+import { publishVendorCredit } from "./sinks";
 export {
   isFetchRefusal,
   isVendorFailure,
@@ -334,6 +335,8 @@ export async function withCostContext<T>(
             refusedForFunds = true;
             // One line a run, so an empty account reads as the cause and not as a blank week.
             console.warn(JSON.stringify({ event: "vendor_funds_refused", scanId: ctx.scanId, source: call.source, failure: payload.vendorFailure }));
+            // Two vendors are paid through here, and only the model seam's own word for it is `funds`.
+            publishVendorCredit(payload.vendorFailure === "funds" ? "Anthropic" : "DataForSEO");
           }
         } else if (call.settleCents) {
           const proposedCents = call.settleCents(payload);

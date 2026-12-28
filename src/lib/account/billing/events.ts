@@ -15,7 +15,7 @@
 // (`docs/SPEC.md §3 Nothing refunded by itself`). So
 // `invoice.payment_failed` records `plan_status = past_due` and returns:
 // no retry, no dunning, no downgrade, no revocation, and no
-// mail from anywhere: Stripe's own retries and mails recover the payment.
+// mail to the customer: Stripe's own retries and mails recover the payment.
 // `tests/account/billing/events.test.ts` fails if any behaviour is added
 // to that arm.
 //
@@ -37,6 +37,7 @@ import { stripe, type Stripe, type StripeMode } from "../stripe/client";
 import { accountMode, crossesMode } from "../stripe/mode";
 import { isTransient, redeliver } from "../stripe/transient";
 import { isOwnerEmail } from "@/lib/account/owner";
+import { reportCustomer } from "@/lib/mail/ops/paid";
 import { ownerOf } from "./hosting-end";
 import { endsAt, invoicePaidThrough, paidThroughOf } from "./period";
 import { accessEndedAt, hasEnded, recordedStatus, renews } from "./status";
@@ -139,15 +140,17 @@ async function applyFacts(
   // Never backwards, and an ended subscription never extends access: one ended at once stays ended until the owner restores it.
   const advances = paidTo !== null && paidTo > new Date(account.paid_through) && subscription.status !== "canceled";
 
+  // A snapshot may be older than the stored status, so only a current read moves it.
+  const status = (current ? recordedStatus(subscription.status) : null) ?? account.plan_status;
   const written = await billingStore().writeSubscriptionFacts(account.id, {
     stripe_subscription_id: subscription.id,
     // Left out unless it moves: the payment's two events arrive together, and a status write must not put the old date back.
     paid_through: advances ? paidTo : null,
-    // A snapshot may be older than the stored status, so only a current read moves it.
-    plan_status: (current ? recordedStatus(subscription.status) : null) ?? account.plan_status,
+    plan_status: status,
     eventId,
   });
   if (!written.ok) redeliver("subscription_facts");
+  if (status === "past_due" && account.plan_status !== "past_due") await tellOf(account, "card-failed");
 
   await mirrorCancellation(account, subscription);
   return advances;
@@ -191,6 +194,12 @@ async function mirrorCancellation(account: BillingRow, subscription: Stripe.Subs
   if (cancelledNow === cancelledHere) return;
   const stamped = await billingStore().stampCancelled(account.id, cancelledNow ? new Date() : null);
   if (!stamped.ok) redeliver("cancelled_at");
+  if (cancelledNow) await tellOf(account, "cancelled");
+}
+
+/** A line in the owner's digest; the test customer's is never one. */
+async function tellOf(account: BillingRow, what: Parameters<typeof reportCustomer>[0]): Promise<void> {
+  if (account.stripe_customer_id !== null && accountMode(account) === "main") await reportCustomer(what, account.stripe_customer_id);
 }
 
 /** §13 — the first period end, stamped by provisioning.

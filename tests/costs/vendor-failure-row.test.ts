@@ -27,6 +27,7 @@ vi.mock("@/lib/costs/daily", async (importOriginal) => ({
 
 setEnvFixture();
 const { withCostContext, isVendorFailure } = await import("../../src/lib/costs");
+const { registerVendorCreditSink } = await import("../../src/lib/costs/sinks");
 const { isEmptyPayload, readCache } = await import("../../src/lib/costs/cache");
 const { rankedKeywords } = await import("../../src/lib/vendors/dataforseo/labs");
 const { serpOrganic } = await import("../../src/lib/vendors/dataforseo/serp");
@@ -243,6 +244,8 @@ describe("a refusal for lack of credit is named and never billed", () => {
   it("a refused `task_post` is 0¢ too, and the run logs vendor_funds_refused once however many calls it refused", async () => {
     const warned: string[] = [];
     vi.spyOn(console, "warn").mockImplementation((line: unknown) => void warned.push(String(line)));
+    const told: string[] = [];
+    registerVendorCreditSink((vendor) => void told.push(vendor));
     stubVendorFetch(() => fundsFixture("funds-refused-top-level"));
     const serp = (query: string) => (c: Parameters<typeof serpOrganic>[0]) =>
       serpOrganic(c, { locale: { country: "US", language: "en" }, query, mode: "std", loadAsyncAiOverview: false, scope: { site: "site-1" }, freshnessDays: 30 });
@@ -252,6 +255,8 @@ describe("a refusal for lack of credit is named and never billed", () => {
     expect(results[2]).toBe(true);
     expect(fetchInserts().map((row) => row.cost_cents)).toEqual([0, 0]);
     expect(warned.filter((line) => line.includes('"vendor_funds_refused"'))).toHaveLength(1);
+    registerVendorCreditSink(null);
+    expect(told).toEqual(["DataForSEO"]);
   });
 
   it("a top-level 50001 is the vendor's own fault, not funds: it stays an ordinary unparseable answer", async () => {

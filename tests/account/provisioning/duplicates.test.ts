@@ -21,7 +21,8 @@ applyEnvFixture();
 vi.mock("@/lib/mail/send", () => sendMock());
 const db = fakeDb();
 vi.mock("@/lib/db", () => ({ dbAdmin: () => db.client, db: () => db.client }));
-const ownerCodes = () => db.queries.filter((q) => q.table === "ops_events" && q.verb === "insert").flatMap((q) => [q.values].flat()).filter((row) => row?.read === "second-purchase").map((row) => row?.code);
+/** What each owner mail names. */
+const ownerFacts = () => sendCalls.filter((mail) => mail.kind === "ops").map((mail) => (mail.blocks[2] as { items: { value: string }[] }).items.map((item) => item.value).join(" "));
 
 const { provisionFromPayment } = await import("@/lib/account/provisioning/provision");
 const { issuingLinks, resetLinks } = await import("../identity/issuing");
@@ -114,6 +115,8 @@ describe("replay — the same session delivered twice", () => {
 });
 
 describe("second purchase — a different session from an address that already has an account", () => {
+  beforeEach(() => void (db.answer = (query) => (query.table === "job_error_mails" ? [{}] : null)));
+
   it("leaves exactly one running subscription: the second is cancelled", async () => {
     await provisionFromPayment("cs_one");
     const second = await provisionFromPayment("cs_two");
@@ -121,13 +124,13 @@ describe("second purchase — a different session from an address that already h
     // The mutation this catches: deleting the cancel call leaves the
     // customer billed twice every month from here on.
     expect(vendor.cancelled).toEqual(["sub_cs_two"]);
-    expect(ownerCodes()).toEqual(["cancelled cus_cs_two"]);
+    expect(ownerFacts()).toEqual(["cus_cs_two cancelled"]);
   });
 
   it("a subscription already ended, or none at all, is told to the owner and not retried", async () => {
     await provisionFromPayment("cs_one");
     for (const [id, subscription] of [["cs_two", { id: "sub_cs_two", status: "canceled" }], ["cs_three", null]] as const) vendor.sessions.set(id, session(id, { subscription }));
-    expect({ retry: [(await provisionFromPayment("cs_two")).retry, (await provisionFromPayment("cs_three")).retry], cancelled: vendor.cancelled, owner: ownerCodes() }).toEqual({ retry: [false, false], cancelled: [], owner: ["cancelled cus_cs_two", "no subscription cus_cs_three"] });
+    expect({ retry: [(await provisionFromPayment("cs_two")).retry, (await provisionFromPayment("cs_three")).retry], cancelled: vendor.cancelled, owner: ownerFacts() }).toEqual({ retry: [false, false], cancelled: [], owner: ["cus_cs_two cancelled", "cus_cs_three no subscription"] });
   });
 
   it("a test-mode payment at a live account's address cancels, mails and writes nothing", async () => {
@@ -150,8 +153,7 @@ describe("second purchase — a different session from an address that already h
     sendCalls.length = 0;
     const linksBefore = links;
     await provisionFromPayment("cs_two");
-    expect(sendCalls).toHaveLength(1);
-    expect(sendCalls[0]).toMatchObject({ kind: "account", to: "founder@acme.example" });
+    expect(sendCalls.map((mail) => [mail.kind, mail.to])).toEqual([["account", "founder@acme.example"], ["ops", "owner@example.com"]]);
     expect(links).toBe(linksBefore);
   });
 
@@ -189,7 +191,7 @@ describe("second purchase — a different session from an address that already h
     }) as typeof sendCalls.push;
     await provisionFromPayment("cs_two");
     sendCalls.push = originalPush;
-    expect(order).toEqual(["cancel", "mail"]);
+    expect(order).toEqual(["cancel", "mail", "mail"]);
   });
 
   it("a cancel the vendor refuses still tells them, and the mail still goes", async () => {
@@ -206,8 +208,8 @@ describe("second purchase — a different session from an address that already h
     } as unknown as typeof inner);
     sendCalls.length = 0;
     expect(await provisionFromPayment("cs_two")).toMatchObject({ retry: true });
-    expect(sendCalls).toHaveLength(1);
-    expect(ownerCodes()).toEqual(["not cancelled cus_cs_two"]);
+    expect(sendCalls.map((mail) => mail.kind)).toEqual(["account", "ops"]);
+    expect(ownerFacts()).toEqual(["cus_cs_two not cancelled"]);
   });
 });
 

@@ -26,7 +26,7 @@
 // "this bought you nothing" while a second subscription quietly renews is
 // the one outcome worse than saying nothing.
 import { sendEmail } from "@/lib/mail/send";
-import { tellOwner } from "@/lib/mail/ops/incident";
+import { reportIncident, tellOnce } from "@/lib/mail/ops/incident";
 import { buildSecondPurchase } from "@/lib/mail/templates/account";
 import { stripe, type StripeMode } from "../stripe/client";
 
@@ -65,7 +65,7 @@ export async function handleSecondPurchase(a: {
   const mail = buildSecondPurchase();
   const sent = await sendEmail({ kind: "account", to: a.email, event: `second-purchase/${a.sessionId}`, subject: mail.subject, preheader: mail.preheader, blocks: mail.blocks });
 
-  // The owner refunds by hand, so each second payment reaches the digest with the id Stripe finds it by.
-  if (a.mode === "main") await tellOwner("second-purchase", [`${cancelled} ${a.customerId}`]);
+  // The owner refunds by hand, so each second payment is told at once with the id Stripe finds it by.
+  if (a.mode === "main") await tellOnce("refund-by-hand", a.sessionId, () => reportIncident({ occasion: "refund-by-hand", because: "second-payment", customerId: a.customerId, subscription: cancelled }));
   return { cancelled, told: sent.sent };
 }

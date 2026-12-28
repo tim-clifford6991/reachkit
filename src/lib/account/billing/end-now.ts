@@ -16,6 +16,8 @@
 // **The vendor first.** A store write that landed before the vendor call
 // failed would leave a customer with no access and a live subscription
 // still charging them.
+import { reportIncident, tellOnce } from "@/lib/mail/ops/incident";
+import { reportCustomer } from "@/lib/mail/ops/paid";
 import { stripe, type Stripe, type StripeMode } from "../stripe/client";
 import { accountMode, crossesMode } from "../stripe/mode";
 import { isTransient, redeliver } from "../stripe/transient";
@@ -66,6 +68,7 @@ export async function endSubscriptionNow(
 
   const stamped = await store.stampCancelled(userId, at);
   if (!stamped.ok) return { ok: false, reason: "store" };
+  if (held.length > 0 && account.cancelled_at === null && account.stripe_customer_id !== null && mode === "main") await reportCustomer("cancelled", account.stripe_customer_id);
 
   return { ok: true, endedAt: at };
 }
@@ -95,7 +98,12 @@ export async function onRefundOrDispute(event: Stripe.Event, mode: StripeMode = 
     charge = event.data.object as Stripe.Charge;
     if (!charge.refunded) return { ended: false };
   } else {
-    const named = (event.data.object as Stripe.Dispute).charge;
+    const dispute = event.data.object as Stripe.Dispute, named = dispute.charge;
+    // Before anything that can fail: the deadline runs whether or not the account is found.
+    if (mode === "main" && event.livemode !== false) {
+      const due = dispute.evidence_details?.due_by ?? null;
+      await tellOnce("payment-dispute", dispute.id, () => reportIncident({ occasion: "payment-dispute", disputeId: dispute.id, dueBy: due === null ? null : new Date(due * 1000).toISOString() }));
+    }
     try {
       charge = typeof named === "string" ? await stripe(mode).charges.retrieve(named) : named;
     } catch (error) {
@@ -121,6 +129,8 @@ export async function onRefundOrDispute(event: Stripe.Event, mode: StripeMode = 
   if (paidFor === null || paidFor !== account.stripe_subscription_id) {
     // Unresolved is never taken for the held subscription: a person decides, and access stays on meanwhile.
     console.warn(JSON.stringify({ event: "billing_refund_not_held", resolved: paidFor !== null, needsPerson: paidFor === null }));
+    const customerId = account.stripe_customer_id;
+    if (paidFor === null && mode === "main" && customerId !== null) await tellOnce("refund-by-hand", charge.id, () => reportIncident({ occasion: "refund-by-hand", because: "unmatched", customerId }));
     return { ended: false };
   }
   const ended = await endSubscriptionNow(account.id);
