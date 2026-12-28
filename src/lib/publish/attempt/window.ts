@@ -217,14 +217,14 @@ export async function dueApprovals(now: Date): Promise<readonly DueApproval[]> {
 
   const due: DueApproval[] = [];
   const rows = waiting.data ?? [];
-  // A page approved earlier and still able to go out is the day's; one that cannot never blocks the pages behind it.
-  const approvedToday = new Set<string>();
+  // The day is the earliest-dated page's that can go out or is not due yet; one that cannot never blocks the pages behind it.
+  const dayTaken = new Set<string>();
   for (const row of rows as WaitingRow[]) {
     const daysPage = outsideOf(row) === undefined;
-    const page = await approveIfDue(row, now, daysPage && approvedToday.has(row.site_id));
-    if (page === null) continue;
-    due.push(page);
-    if (daysPage && page.held === undefined) approvedToday.add(row.site_id);
+    const page = await approveIfDue(row, now, daysPage && dayTaken.has(row.site_id));
+    if (page !== null) due.push(page);
+    const goes = page === null ? row.state === "in_review" && row.veto_deadline !== null : page.held === undefined;
+    if (daysPage && goes) dayTaken.add(row.site_id);
   }
 
   console.log(JSON.stringify({ event: "publish_window_sweep", waiting: rows.length, due: due.length }));
