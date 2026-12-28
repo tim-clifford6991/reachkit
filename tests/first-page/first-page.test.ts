@@ -352,6 +352,24 @@ describe("the free first page", () => {
     expect(judged([asked(QUESTION, "24 Torten aus Ottersbach")], [put], site, "Ottersbach")).toMatchObject([{ question: QUESTION, title: put.title, refused: null }]);
   });
 
+  it.each([
+    ["Frankfurt am Main", "Wer backt in Frankfurt am Samstag Torten?", "Wer backt samstags Torten?", "Wer backt samstags in Frankfurt Torten?"],
+    ["Bad Homburg vor der Höhe", "Wer saniert ein Bad in Bad Homburg?", "Wer saniert ein Bad in Homburg?", "Wer macht in Bad Homburg das Badezimmer neu?"],
+    ["Newcastle upon Tyne", "Who fits radiators in Newcastle?", "Who fits radiators near me?", "Which Newcastle plumber fits radiators?"],
+    ["Stratford-upon-Avon", "Which Stratford cafe opens early?", "Which cafe opens early?", "Where in Stratford is a cafe open early?"],
+    ["Royal Tunbridge Wells", "Who mends boilers in Tunbridge Wells?", "Who mends boilers in Tunbridge?", "Who repairs boilers in Tunbridge Wells?"],
+    // A short part alone is no town, so nothing is lost.
+    ["Bad Homburg", "Wer saniert mein Bad?", null, "Wer macht die Dusche neu?"],
+    ["New Romney", "New radiators: who fits them?", null, "Who fits radiators?"],
+    ["St Albans", "Who near St Mary's church mends boilers?", null, "Who mends boilers?"],
+  ])("keeps %s as the first wording names it", async (town, was, lost, kept) => {
+    const { judged } = await import("@/lib/first-page/question");
+    const site = [{ url: HOME, title: "", h1: "", text: LAST, readAt: "" }], verdict = (ANSWERS["first-page_judge"] as { verdicts: Parameters<typeof judged>[1] }).verdicts[3]!;
+    const as = (ask: string) => judged([asked(was, TITLE)], [{ ...verdict, index: 0, ask, title: "" }], site, town);
+    if (lost !== null) expect(as(lost)).toMatchObject([{ question: was, refused: null }]);
+    expect(as(kept)).toMatchObject([{ question: kept, refused: null }]);
+  });
+
   it("asks for the visitor's own words where every question has its page, and repeats none of theirs", async () => {
     world.covered = true;
     expect(await run()).toMatchObject({ kind: "failed", reason: "no_question" });
