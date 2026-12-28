@@ -1,6 +1,7 @@
 // SPEC §5 — the hosted address of a website: the first free name, at setup and where a website is corrected before its address was ever live.
 import { dbAdmin } from "@/lib/db";
 import { checkLabel, DEFAULT_HOSTED_LABEL, HostnameTakenError } from "../destinations/hosted/label";
+import { STILL_NOT_LIVE } from "../destinations/store";
 
 /** How many numbered names are tried beside a taken one. */
 const NAMES_TRIED = 20;
@@ -56,7 +57,7 @@ export async function moveWaitingHost(a: { siteId: string; domain: string }): Pr
         .from("destinations")
         .update({ hostname, hostname_state: "pending_dns", hostname_checked_at: null, health: "expired" })
         .eq("id", held.id)
-        .or("hostname_state.is.null,hostname_state.neq.live")
+        .or(STILL_NOT_LIVE)
         .select("id");
       if (error?.message.includes(HOSTNAME_INDEX)) throw new HostnameTakenError(hostname);
       if (error) throw new Error(`moveWaitingHost: ${error.message}`);

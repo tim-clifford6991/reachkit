@@ -12,7 +12,7 @@ import {
 import { env } from "@/lib/config/env";
 import { dbAdmin } from "@/lib/db";
 import type { DestinationHealth } from "../../types";
-import { dateOrNull, hostedHostFor, writeHealth } from "../store";
+import { dateOrNull, hostedHostFor, STILL_NOT_LIVE, writeHealth } from "../store";
 import { isTestCustomer } from "@/lib/test-customer/mark";
 import { invalidateHosted } from "./cache";
 import { isOwnHost } from "./label";
@@ -238,11 +238,11 @@ export async function writeHostnameState(a: {
 }): Promise<void> {
   const recorded = a.state === null ? null : await readHostnameCheck(a.destinationId);
   const state = a.state === "pending_dns" && (recorded === null || recorded.hostname_state === "live") ? null : a.state;
-  const written = await dbAdmin()
+  const update = dbAdmin()
     .from("destinations")
     .update({ ...(state === null ? {} : { hostname_state: state }), hostname_checked_at: a.at.toISOString() })
-    .eq("id", a.destinationId)
-    .select("site_id, hostname");
+    .eq("id", a.destinationId);
+  const written = await (state === "pending_dns" ? update.or(STILL_NOT_LIVE) : update).select("site_id, hostname");
   if (state === "live") await writeHealth({ destinationId: a.destinationId, health: "ok", reason: null, checkedAt: a.at, changed: recorded?.health !== "ok" });
   const row = written.data?.[0];
   if (row === undefined || state === null || state === recorded?.hostname_state) return;
