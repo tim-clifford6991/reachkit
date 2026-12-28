@@ -146,9 +146,9 @@ export async function correctChangedFacts(step: Step): Promise<{ left: number }>
           if (done.outcome === "corrected") continue;
         }
       }
-      // An offer's end the customer stopped is stopped here too, and a page corrected for it already keeps only what stays true.
+      // An offer's end the customer stopped is stopped here too, and listed once whatever pages gave it, and a page corrected for it already keeps only what stays true.
       const correctedFor = (meta.correction as { sets?: unknown } | undefined)?.sets, stoppedOffer = (change: FactChange) => change.offer !== undefined && held.stopped.has(change.offer);
-      for (const change of changes) if (stoppedOffer(change) && tried(change) === undefined && mentionsOn(words, [change], whose, language).length > 0) pages.get(change.key)!.set(url, row({ draftId: null, outcome: "left:stopped", cents: 0, live: live.draft.id }, undefined, change.key));
+      for (const change of changes) if (stoppedOffer(change) && !changes.some((each) => each.offer === change.offer && tried(each) !== undefined) && mentionsOn(words, [change], whose, language).length > 0) pages.get(change.key)!.set(url, row({ draftId: null, outcome: "left:stopped", cents: 0, live: live.draft.id }, undefined, change.key));
       const due = changes.filter((change) => !held.keys.has(change.key) && !stoppedOffer(change) && !(change.offer !== undefined && Array.isArray(correctedFor) && correctedFor.includes(change.offer)) && !spent(tried(change)));
       const mentions = mentionsOn(words, due, whose, language);
       const named = due.filter((change) => mentions.some((mention) => mention.set === change.key));

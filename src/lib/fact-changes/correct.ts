@@ -212,7 +212,7 @@ export async function correctPage(a: {
   // A price's own last day: its correction goes live when that has passed, never before. One already over keeps the customer's window.
   const ends = a.changes.find((change) => change.until !== undefined && change.offer === undefined)?.until;
   // An offer's end stands under the offer's own set too, so one stop holds for both.
-  const marker = { sets: a.changes.flatMap((change) => (change.offer === undefined ? [change.key] : [change.key, change.offer])), at: a.url, from: a.live.draft.id, changes: a.changes.map(({ old, was, now, url, readAt, until, offer }) => ({ old, was, now, url, readAt, ...(until === undefined || offer !== undefined ? {} : { until }) })), ...(ends === undefined ? {} : { until: ends }) };
+  const marker = { sets: [...new Set(a.changes.flatMap((change) => (change.offer === undefined ? [change.key] : [change.key, change.offer])))], at: a.url, from: a.live.draft.id, changes: a.changes.map(({ old, was, now, url, readAt, until, offer }) => ({ old, was, now, url, readAt, ...(until === undefined || offer !== undefined ? {} : { until }) })), ...(ends === undefined ? {} : { until: ends }) };
   const factsUsed = Array.isArray(meta.factsUsed) ? meta.factsUsed.map((fact) => resourced(fact, a.changes, a.language)).filter((fact) => !isOld(fact, a.world.facts, a.language)) : meta.factsUsed;
   // The new sentence joins what the page was written from, so the figure check can trace the price it brings.
   const pack = packToday(meta.pack, a.world, a.language, first.spans), read = a.changes.filter((change) => change.now !== "" && !change.url.startsWith("/")).map(({ now, url, readAt }) => ({ passage: now, url, readAt }));
