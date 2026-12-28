@@ -146,7 +146,7 @@ export async function provisionFromPayment(sessionId: string): Promise<Provision
   await convertLead({ email: facts.email, scanId: facts.origin.kind === "report" ? facts.origin.scanId : null }, new Date());
 
   // 5. The sign-in link, inside the minute.
-  const signIn = await sendSignInLink({ userId, email: facts.email, afterPayment: { place, subscriptionId: facts.subscriptionId, mode } });
+  const signIn = await sendSignInLink({ userId, email: facts.email, afterPayment: { siteId: site.siteId, place, subscriptionId: facts.subscriptionId, mode } });
 
   logProvision({ sessionId, outcome: "created" });
   // The second of the three product events. Awaited — this runs inside the webhook's own work and

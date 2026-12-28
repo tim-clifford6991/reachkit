@@ -8,7 +8,7 @@
 // statement the caller is least able to see. It lives here, not in the veto leaf, so publishing
 // does not import the mail seam for one occasion.
 import { dbAdmin } from "@/lib/db";
-import { sendOnboardingMails } from "../onboarding";
+import { newsToJoin, sendOnboardingMails } from "../onboarding";
 import { env } from "@/lib/config/env";
 import { MAIL_PAGE_LINES } from "@/lib/config/constants";
 import { readRecordedFact } from "@/lib/generate/fact";
@@ -99,9 +99,12 @@ export async function sendDraftReadyMail(a: {
   const stored = telling.destination === null ? null : await hostedHostFor(draft.siteId).catch(() => null);
   const securing = stored !== null && addressSecuring(stored.state, stored.reason);
   const record = telling.destination === null || securing ? null : await recordGuide({ siteId: draft.siteId, host: telling.destination.site });
+  // Unread, the news goes by itself: the Stop link never waits for it.
+  const news = await newsToJoin(draft.siteId, at).catch(() => null);
   const mail = buildDraftReady({
     telling: telling as TellableTelling,
     first: draft.first,
+    ...(news === null ? {} : { connected: news.connected, found: news.found }),
     ...(page.page === null ? {} : { page: page.page }),
     ...(page.why === null ? {} : { why: page.why }),
     // SPEC §8: *Read the full page* deep-links to the page's address in the app, the one the calendar opens.
@@ -116,8 +119,6 @@ export async function sendDraftReadyMail(a: {
     securing,
   });
 
-  // Setup done and connected, where due, go first, so the sequence reads in order.
-  await sendOnboardingMails(draft.siteId, at);
   const result = await sendEmail({
     kind: "draft-ready",
     to: account.email,
@@ -127,6 +128,7 @@ export async function sendDraftReadyMail(a: {
     firstPage: draft.first,
     subject: mail.subject,
     preheader: mail.preheader,
+    preheaderVars: mail.preheaderVars,
     blocks: mail.blocks,
     reason: mail.reason,
   });
@@ -134,11 +136,14 @@ export async function sendDraftReadyMail(a: {
   // A switched-off mail must never hold the page it would have announced.
   if (!result.sent && result.reason === "preference-off") {
     await recordTold(a.draftId, telling, draft.governing, at, false);
+    // The news it would have brought goes by itself.
+    await sendOnboardingMails(draft.siteId, at);
     return { sent: false, reason: "preference-off" };
   }
   if (!result.sent) return { sent: false, reason: result.reason };
 
-  // Recorded only after the send; see the module header.
+  // Recorded only after the send; see the module header. The news first: once the page is told, it would go by itself.
+  await news?.told();
   await recordTold(a.draftId, telling, draft.governing, at, true);
   return { sent: true, id: result.id };
 }
