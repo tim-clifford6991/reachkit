@@ -7,23 +7,25 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AUTOSAVE_DEBOUNCE_MS } from "@/lib/config/constants";
 import { NO_CHECKS, type RecordedChecks } from "@/lib/generate/rules/types";
+import { sameFaq } from "@/lib/publish/render/faq";
 import { fill } from "@/lib/presentation/copy/fill";
 import { say } from "../../../../_toast/say";
 import { formatTime } from "../../_shell/format";
 import { claimAfterSave } from "./claim";
 import type { ClaimState, DraftView } from "./model";
-import { draftStore, REFUSED_COPY_KEY, type SaveBody, type SaveRefusal } from "./save";
+import { draftStore, REFUSED_COPY_KEY, type SaveBody, type SavedCheck, type SaveRefusal } from "./save";
 import { useDebounced } from "./useDebounced";
 import type { DraftWords } from "./words";
 
-/** The three fields the customer edits, as one value. */
+/** The fields the customer edits, as one value. */
 type DraftText = Omit<SaveBody, "draftId">;
 
 function sameText(a: DraftText, b: DraftText): boolean {
   return (
     a.title === b.title &&
     a.bodyMd === b.bodyMd &&
-    a.description === b.description
+    a.description === b.description &&
+    sameFaq(a.faq, b.faq)
   );
 }
 
@@ -33,12 +35,8 @@ function titled(text: DraftText, saved: DraftText): DraftText {
 }
 
 /** What the last check found, and the text it found it on. */
-interface Checked {
+interface Checked extends SavedCheck {
   text: DraftText;
-  claim: ClaimState;
-  recordedChecks: RecordedChecks;
-  rulesFailed: boolean;
-  passed: boolean;
 }
 
 /** Text that left the screen before a save of it landed, with the stored text it was typed over. */
@@ -77,6 +75,7 @@ export function useDraftText(view: DraftView, words: DraftWords): DraftBuffer {
     title: view.title,
     bodyMd: view.bodyMd,
     description: view.description,
+    faq: view.faq,
   };
   const [text, setText] = useState<DraftText>(() => {
     const kept = left.get(view.draftId);
@@ -149,6 +148,8 @@ export function useDraftText(view: DraftView, words: DraftWords): DraftBuffer {
               enteredRef.current = result.state === "in_review";
               setNewVersion(result.draftId);
               setSavedAt(new Date());
+              // A first save that is held says so at once, as every later one does.
+              if (result.check !== null) setChecked({ text: next, ...result.check });
             }
             confirmed(next);
             if (answerSaveRef.current) {
