@@ -27,6 +27,9 @@ export interface SetPage {
 /** The pages left because they are the customer's, as `holdOf` names them: each listed as still stating the old fact. */
 export const LEFT_THEIRS = ["left:edited", "left:stopped", "left:taken_down"];
 
+/** A page left because the site does not say which price follows its old one, once the owner has been told. */
+export const LEFT_UNCLEAR = "left:unclear";
+
 /** Claims each set once; a set already stored is left as it is. */
 export async function claimSets(siteId: string, scanId: string, changes: readonly FactChange[]): Promise<void> {
   const rows = changes.map((change) => ({ site_id: siteId, set_key: change.key, kind: change.kind, unit: change.unit, old: change.old, was: change.was, now: change.now, source_url: change.url, read_at: change.readAt, scan_id: scanId }));
@@ -49,6 +52,16 @@ export async function datedPrices(siteId: string, since = new Date(0)): Promise<
     // Its words give the last day or the day after, and its key says which.
     const until = daysNear(row.now, new Date(row.read_at)).flatMap((day) => [day, addDays(day, -1)]).find((day) => row.set_key === endingKey(siteId, { url: row.source_url, unit: row.unit, old: row.old as string[], until: day }));
     return until === undefined ? [] : [{ key: row.set_key, kind: "price", unit: row.unit, old: row.old as string[], was: row.was, now: row.now, url: row.source_url, readAt: row.read_at, until, scan: row.scan_id }];
+  });
+}
+
+/** The price changes the owner was told are unclear, each with the pages named. */
+export async function toldUnclear(siteId: string): Promise<{ change: FactChange; urls: string[] }[]> {
+  const { data, error } = await dbAdmin().from("fact_changes").select("set_key, unit, old, was, now, source_url, read_at, pages").eq("site_id", siteId).eq("kind", "price");
+  if (error) throw new Error(`fact-changes: could not read the unclear prices: ${error.message}`);
+  return (data ?? []).flatMap((row) => {
+    const urls = (Array.isArray(row.pages) ? (row.pages as unknown as SetPage[]) : []).filter((page) => page.outcome === LEFT_UNCLEAR).map((page) => page.url);
+    return urls.length === 0 ? [] : [{ change: { key: row.set_key, kind: "price" as const, unit: row.unit, old: row.old as string[], was: row.was, now: row.now, url: row.source_url, readAt: row.read_at }, urls }];
   });
 }
 

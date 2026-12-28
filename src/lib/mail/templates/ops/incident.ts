@@ -35,8 +35,9 @@ export type OpsIncident =
   | { occasion: "autopilot-stalled"; domain: string; lastDelivered: string; days: number }
   // No error: a customer's record is right, and its secure connection has not finished in a day. Owner-only, so the host is named.
   | { occasion: "address-securing"; host: string }
-  // No error: a price on a site ends and its pages are not ready (`day`, its last), or the pages giving it could not be read (`day`, that pass's). Owner-only, so the site is named.
-  | { occasion: "price-ending"; domain: string; cause: "not-ready" | "unread"; day: string; urls: readonly string[] }
+  // No error: a price on a site ends and its pages are not ready (`day`, its last), or the pages giving it could not be read or do not say which price follows (`day`, that pass's).
+  // `unclear`: the site's sentence that leaves a page's new price open. Owner-only, so the site is named.
+  | { occasion: "price-ending"; domain: string; cause: "not-ready" | "unread" | "unclear"; day: string; urls: readonly string[]; unclear?: readonly { url: string; sentence: string }[] }
   // No error: a planner deploy re-committed each site's week. Owner-only, so each site is named with its old and new week.
   | {
       occasion: "replan-committed";
@@ -215,7 +216,10 @@ function factsOf(incident: AtOnce): FactRow[] {
       return [
         { label: "mail.ops.incident.fact.site", value: closedDomain(incident.domain) },
         ...(incident.cause === "not-ready" ? [{ label: "mail.ops.incident.fact.price-ends", value: closedDate(incident.day) } as const] : []),
-        ...incident.urls.map((url): FactRow => ({ label: "ops.uncrawled.fact.page", value: closedUrl(url) })),
+        ...incident.urls.flatMap((url): FactRow[] => [
+          { label: "ops.uncrawled.fact.page", value: closedUrl(url) },
+          ...[...new Set((incident.unclear ?? []).filter((one) => one.url === url).map((one) => sentenceValue(one.sentence)))].map((value): FactRow => ({ label: "mail.ops.incident.fact.unclear", value })),
+        ]),
       ];
     case "job-stale":
       return [

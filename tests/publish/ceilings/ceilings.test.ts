@@ -72,7 +72,12 @@ describe("the day boundary is the customer's midnight, not UTC's", () => {
 describe("the day ceiling", () => {
   const MONDAY = new Date("2026-09-14T14:00:00.000Z");
 
-  it("neither blocked: there is room", async () => {
+  it.each<[string, () => Row[]]>([
+    ["nothing went out", () => []],
+    ["only another site published today", () => [publishedAt("2026-09-14T13:00:00.000Z", "s2")]],
+    ["a claimed row never published", () => [{ id: "p-claimed", site_id: "s1", published_at: null, destination: "hosted" }]],
+  ])("there is room where %s", async (_, rows) => {
+    db.seed("publications", rows());
     expect(await ceilingRoom("s1", MONDAY)).toEqual({ room: true });
   });
 
@@ -80,22 +85,11 @@ describe("the day ceiling", () => {
     db.seed("publications", ["14", "08", "09", "10", "11", "12"].map((d) => publishedAt(`2026-09-${d}T13:00:00.000Z`)));
     expect(await ceilingRoom("s1", MONDAY)).toMatchObject({ room: false, blockedBy: "day" });
   });
-
-  it("another site's publications do not count against this one", async () => {
-    db.seed("publications", [publishedAt("2026-09-14T13:00:00.000Z", "s2")]);
-    expect(await ceilingRoom("s1", MONDAY)).toEqual({ room: true });
-  });
-
-  it("a claimed row that never published counts against neither ceiling", async () => {
-    db.seed("publications", [{ id: "p-claimed", site_id: "s1", published_at: null, destination: "hosted" }]);
-    expect(await ceilingRoom("s1", MONDAY)).toEqual({ room: true });
-  });
 });
 
 it("a due approved page is its site's one for the pass, unless it cannot go out itself", async () => {
   const at = new Date("2026-09-15T14:00:00.000Z"), claim_check = { state: "passed", listHash: listHash([]), at: at.toISOString() };
-  setBillingStore(payingStore());
-  installTransitionRpc(db);
+  setBillingStore(payingStore()); installTransitionRpc(db);
   db.seed("sites", [site({ user_id: "u1", domain: "a.com", publish_time: "09:00", do_not_claim: [] })]);
   db.seed("destinations", [{ id: "dest", site_id: "s1", kind: "hosted", health: "ok", deleted_at: null }]);
   for (const [passed, held, left] of [[true, [undefined, "ceiling_day"], "in_review"], [false, ["hard_rules_not_passed", undefined], "approved"]] as const) {
@@ -110,8 +104,7 @@ describe("a customer's first page, dated the day it goes live", () => {
   const waiting = (over: Row = {}) => page({ state: "in_review", scheduled_for: "2026-09-14", veto_deadline: "2026-09-14T19:00:00.000Z", meta: { free_page: true, first_page: true }, ...over });
   const dates = () => db.rows("drafts").map((row) => row.scheduled_for);
   beforeEach(() => {
-    setBillingStore(payingStore());
-    installTransitionRpc(db);
+    setBillingStore(payingStore()); installTransitionRpc(db);
     db.seed("users", [{ id: "u1", email: "customer@a.com" }]);
     db.seed("sites", [site({ user_id: "u1", domain: "a.com", publish_time: "09:00", do_not_claim: [] })]);
     db.seed("destinations", [{ id: "dest", site_id: "s1", kind: "hosted", health: "ok", deleted_at: null }]);
@@ -123,8 +116,7 @@ describe("a customer's first page, dated the day it goes live", () => {
     for (const [meta, ends] of [[{}, "2026-09-15T18:10:00.000Z"], [{ free_page: true }, "2026-09-14T19:00:00.000Z"]] as const) {
       db.seed("drafts", [page({ meta: { kept: 1, ...meta } }), page({ id: "d2", scheduled_for: "2026-09-16", meta: { kept: 1 } })]);
       const row = (n: number) => db.rows("drafts")[n]!;
-      await enterReview({ draftId: "d1", at });
-      await enterReview({ draftId: "d2", at });
+      for (const draftId of ["d1", "d2"]) await enterReview({ draftId, at });
       // Dated the day it goes live, and names the first day the next page can have its whole window.
       expect(row(0).scheduled_for).toBe(ends.slice(0, 10));
       expect([(await publishDueAt("d1"))?.at.toISOString(), row(0).meta, row(1).meta, (await publishDueAt("d2"))?.at.toISOString()]).toEqual([ends, { kept: 1, ...meta, first_page: true, next_from: "2026-09-16" }, { kept: 1 }, "2026-09-16T13:00:00.000Z"]);
@@ -155,8 +147,7 @@ describe("a customer's first page, dated the day it goes live", () => {
     db.seed("drafts", [waiting({ meta })]);
     expect((await dueApprovals(later)).every((due) => due.held !== undefined)).toBe(true);
     db.seed("destinations", [{ id: "dest", site_id: "s1", kind: "hosted", health: "ok", deleted_at: null }]);
-    await connectWaitingFirst("s1", later);
-    await connectWaitingFirst("s1", new Date(later.getTime() + 1000));
+    for (const ms of [0, 1000]) await connectWaitingFirst("s1", new Date(later.getTime() + ms));
     expect([dates(), await dueApprovals(new Date(live.getTime() - 1))]).toEqual([["2026-09-17"], []]);
     expect(db.rows("draft_days").map((row) => [row.publish_date, row.outcome, row.reason]).sort()).toEqual([["2026-09-14", "no_page", "waiting_for_address"], ["2026-09-17", "drafted", null]]);
     expect((await dueApprovals(live)).map((due) => [due.draftId, due.held])).toEqual([["d1", undefined]]);
@@ -487,6 +478,15 @@ describe.each(["owner@example.com", "customer@example.com"])("a changed fact's c
     versions().forEach((row) => void (row.state = "needs_attention")); set.pages = (set.pages as Row[]).map((one) => ({ ...one, outcome: "left:spans" }));
     for (const at of ["2026-12-30T14:00:00.000Z", "2026-12-30T15:00:00.000Z"]) await correctChangedFacts({ siteId: "s1", now: new Date(at), untilMs: Date.now() + 60_000 });
     expect(told.mock.calls).toEqual([[{ occasion: "price-ending", domain: "reachkit.app", cause: "not-ready", day: "2026-12-31", urls: [LIVE] }]]);
+  });
+
+  it.each(["on the day before its price ends", "in the pass that reads the next price"])("a page whose new price the site leaves unclear is named to the owner once, %s", async (when) => {
+    await endingPass(); const eve = when.startsWith("on"), set = db.rows("fact_changes")[0]!, now = "€49 a month or €490 a year until 31 Dec 2026, then €79 or €790 a year.", next = "It is €790 a year.", day = (at: string) => correctChangedFacts({ siteId: "s1", now: new Date(at), untilMs: Date.now() + 60_000 });
+    db.seed("drafts", db.rows("drafts").filter((row) => row.id === page.id)); Object.assign(set, { pages: [], now });
+    if (eve) for (const at of ["2026-12-29T14:00:00.000Z", "2026-12-30T14:00:00.000Z", "2026-12-31T14:00:00.000Z"]) await day(at);
+    createMock.mockReset().mockResolvedValue(toolUseMessage({ changes: [{ page: 0, kind: "price", unit: "€", old: ["49"], now: next }] }, 300, 60, "generate_fact_change")); put("f-8", "scan-1", "2026-12-21", "pricing", stated);
+    for (const [n, date] of ["2027-01-04", "2027-01-11"].entries()) { vi.setSystemTime(new Date(`${date}T05:00:00.000Z`)); db.seed("scans", [...db.rows("scans"), { id: `after-${n}`, site_id: "s1", domain: "reachkit.app", created_at: `${date}T04:00:00.000Z` }]); put(`a-${n}`, `after-${n}`, date, "pricing", `${next}${" Pay by card.".repeat(n)}`); await pass(`${date}T05:00:00.000Z`, `after-${n}`); }
+    expect([versions(), db.rows("fact_changes").length > 1, told.mock.calls]).toEqual([[], true, [[{ occasion: "price-ending", domain: "reachkit.app", ...(eve ? { cause: "not-ready", day: "2026-12-31" } : { cause: "unclear", day: "2027-01-04" }), urls: [LIVE], unclear: [{ url: LIVE, sentence: eve ? now : next }] }]]]);
   });
 
   it.each(["the call that reads a price about to end fails", "its page could not be fetched"])("the owner is told once where %s, and never where a version waits", async (why) => {
