@@ -432,10 +432,14 @@ from job_runs order by last_run_at;
 | a job with no row at all | it has never run against this database — an event job nobody has sent yet, or a cron that never fired |
 
 **The owner's operations mail.** `OWNER_EMAILS` gets one digest a day, sent by `account/daily`
-at 07:10 UTC (`job_error_mails` key `owner-digest`/`daily`/day): one line per occasion stored as an
-`ops_events` row of kind `owner-digest` since the last digest (`owner-digest-sent` holds the last row
-it listed, and when it was sent), with its count and short codes (`paid`, `cancelled` and `card-failed` name customers; `free-page-asked`, `-delivered`, `-failed` and `-kept` count free pages, the test customer never), each founder place whose report video or day-14 or day-30 check-in came due since then, and the week's section once that Monday has ended
-everywhere. A day with nothing stored and nothing due sends nothing. Only these come at once: a page that failed to
+at 07:10 UTC (`job_error_mails` key `owner-digest`/`daily`/day), also when nothing happened. It gives the UTC day
+before beside the average of the seven days before it (`src/lib/mail/ops/day.ts`, stored rows only), then what needs the owner,
+then each other occasion stored as an `ops_events` row of kind `owner-digest` since the last digest, in plain words
+(`owner-digest-sent` holds the last row it listed; the short codes, such as a job's error class, stay in the rows), and the week's
+section once that Monday has ended everywhere. A figure that cannot be read says so, and its cause is logged as
+`owner_digest_unread`. Spend is the ledger's `cost_cents`, which the day's limit counts: the vendor's charge where it gave one, else
+our estimate. `leads` keeps no creation time, so a report lead counts on the day of the first thing stored after it. Mails sent
+counts only the kinds that store a send time. Only these come at once: a page that failed to
 publish (`no-draft-at-publish`, `autopilot-stalled`, a `publish/*` job failing or stale, a stale
 `account/*` job, whose mails would never go), a payment or
 sign-in path that is down (`boot-refused`, a job whose claim found the database down, a sign-in link

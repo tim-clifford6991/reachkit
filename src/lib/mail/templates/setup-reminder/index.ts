@@ -14,6 +14,7 @@ const SUBJECT = "mail.setupReminder.subject" satisfies CopyKey;
 const HEADING = "mail.setupReminder.heading" satisfies CopyKey;
 const STEP = "mail.setupReminder.step" satisfies CopyKey;
 const PREHEADER = "mail.setupReminder.preheader" satisfies CopyKey;
+const PAGE_FIRST = "flow.paid.line" satisfies CopyKey;
 const ACTION = "mail.setupReminder.action" satisfies CopyKey;
 const REASON = "mail.reason.setupReminder" satisfies CopyKey;
 const WRITTEN = "mail.setupReminder.written" satisfies CopyKey;
@@ -65,8 +66,8 @@ function connectBlocks({ written, record }: ConnectPending): MailBlock[] {
   ];
 }
 
-/** `place` is whether the account holds a founding place; unread is `false`, so no call is offered. */
-export function buildSetupReminder(a: { signInHref: string; connect?: ConnectPending; at: Date; place?: boolean }): SetupReminderMail {
+/** `place` is whether the account holds a founding place; unread is `false`, so no call is offered. `pageFirst`: bought from their free page, already written. */
+export function buildSetupReminder(a: { signInHref: string; connect?: ConnectPending; at: Date; place?: boolean; pageFirst?: boolean }): SetupReminderMail {
   const line = a.connect !== undefined && a.connect.record !== null;
   // A line already there is wrong, so the mail says that and never asks for one.
   const check = a.connect?.record != null && a.connect.record.view.edit !== null;
@@ -74,7 +75,7 @@ export function buildSetupReminder(a: { signInHref: string; connect?: ConnectPen
   return {
     subject: check ? CHECK_SUBJECT : line ? LINE_SUBJECT : SUBJECT,
     // Setup is done on the connect arm, so its inbox line is the step left.
-    preheader: a.connect === undefined ? PREHEADER : CONNECT,
+    preheader: a.connect !== undefined ? CONNECT : a.pageFirst === true ? PAGE_FIRST : PREHEADER,
     reason: REASON,
     blocks: [
       ...(a.connect === undefined ? [{ block: "pill", text: STEP, vars: { step: 2, steps: STEPS.length } } as const] : []),

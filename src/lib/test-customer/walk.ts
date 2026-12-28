@@ -241,7 +241,7 @@ async function openAccount(s: State, now: Date): Promise<void> {
   const site = await store.insertSite({ userId, domain: s.scan.domain, provisionedFromScanId: s.lead!.scan_id, isTest: true });
   if (!site.ok) throw new Error("test customer: could not add the site");
   await convertLead({ email, scanId: s.lead!.scan_id }, now);
-  await sendSignInLink({ userId, email, afterPayment: { place: null, subscriptionId: null, mode: "main" } });
+  await sendSignInLink({ userId, email, afterPayment: { siteId: site.id, place: null, subscriptionId: null, mode: "main" } });
 }
 
 /** Runs the step the owner was shown, once its time has come for the test customer; `false` where it is no longer the next one. */

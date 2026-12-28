@@ -75,7 +75,7 @@ export const MAIL_COPY = Object.freeze({
   // The three touches. One subject each; the touch is carried by the key, never by a conditional
   // inside a template.
   "mail.nurture.subject.1": "Your other missing pages",
-  "mail.nurture.subject.2": "Who AI mentions instead of you",
+  "mail.nurture.subject.2": "{competitor}: linked in {n} AI answers",
   "mail.nurture.subject.3": "Last note: pages done for you",
 
   // BUILD §4.3's setup reminder; the last three ask a stamped founder who is not live to connect.
@@ -129,7 +129,7 @@ export const MAIL_COPY = Object.freeze({
   "mail.magicLink.action": "Sign In",
   // Under the button of every mail that carries a sign-in link.
   "mail.signsIn": "This button can sign you in, so please don’t forward this mail.",
-  "mail.magicLink.paid.subject": "You’re in: first page is next",
+  "mail.magicLink.paid.subject": "Payment received: finish your setup",
   "mail.magicLink.paid.heading": "You’re In",
   "mail.magicLink.paid.line": "One quick check and one line to paste. Then we do the rest.",
   // The return from Stripe may have used the link already, so it promises setup and never one click.
@@ -168,10 +168,10 @@ export const MAIL_COPY = Object.freeze({
   // The one way to reach a person. One key, so the address is written once.
   "mail.account.reach_a_person": "To reach a person, reply to this mail.",
 
-  // SPEC §8, Onboarding mails: once per site, setup done with what the first check found, then connected.
-  "mail.account.setup_done.subject": "Your setup is done",
+  // SPEC §8, Onboarding mails: once per site, each only where the page-ready mail does not bring its news.
+  "mail.account.setup_done.subject": "We finished your first check",
   "mail.account.setup_done.preheader": "What our first check found, and the pages planned for this week.",
-  "mail.account.setup_done.found": "Your setup is done and our first check of {domain} is finished. Here is what we found.",
+  "mail.account.setup_done.found": "We checked {domain}. Here is what we found.",
   "mail.account.setup_done.partial": "This first check could not measure everything. We check again every Monday, and that mail says what we found.",
   "mail.account.setup_done.market": "Market",
   "mail.account.setup_done.rivals": "Competitors",
@@ -181,7 +181,7 @@ export const MAIL_COPY = Object.freeze({
   "mail.account.setup_done.action": "Open Your Plan",
   "mail.account.connected.subject": "Your website is connected",
   "mail.account.connected.preheader": "Your pages now have a place to go live.",
-  "mail.account.connected.body": "Your website is connected. Your pages go live at {host}, starting {day}.",
+  "mail.account.connected.body": "Your website is connected. Your first page goes live at {host} on {day}.",
   "mail.account.connected.body_no_day": "Your website is connected. Your pages go live at {host}.",
 
   // The one `account` mail that goes to the address an account has just stopped signing in with.
@@ -306,7 +306,6 @@ export const MAIL_COPY = Object.freeze({
   "mail.draftReady.fact.nobody": "nobody",
   "mail.draftReady.subject": "Your next page is ready",
   "mail.draftReady.first.subject": "Your first page is ready",
-  "mail.draftReady.preheader": "Read it now, before it goes live.",
   "mail.draftReady.stopAction": "Stop This Page",
 
   // BUILD §12's `published` mail.

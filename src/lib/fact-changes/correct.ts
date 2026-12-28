@@ -22,7 +22,7 @@ import { generateStore, type DraftRow } from "@/lib/generate/store";
 import type { Language, Locale } from "@/lib/locale/locales";
 import { figuresIn } from "@/lib/market/prompts/misstated";
 import type { Actor } from "@/lib/publish/types";
-import type { FactChange } from "./detect";
+import { samePeriod, type FactChange } from "./detect";
 import { TABLE_ROW, freshOf, mentionsOn, namesEnd, namesOld, nextOf, paidPrices, withSums, type LiveWords, type Mention, type Whose } from "./match";
 
 const BY: Actor = { kind: "system", job: "weekly/facts" };
@@ -88,7 +88,7 @@ function resourced<T>(value: T, changes: readonly FactChange[], language: Langua
   const named = changes.find((each) => each.kind === "offering" && each.now !== "" && namesOld(passage, each));
   // Settings is no page a reader can open, so the passage keeps its own.
   if (named !== undefined) return { ...value, passage: named.now, ...(named.url.startsWith("/") ? {} : { url: named.url }), readAt: named.readAt };
-  const change = changes.find((each) => figuresIn(passage, language, true).some((figure) => figure.kind === each.kind && figure.key === each.unit && figure.values.some((v) => each.old.includes(v))));
+  const change = changes.find((each) => figuresIn(passage, language, true).some((figure) => figure.kind === each.kind && figure.key === each.unit && figure.values.some((v) => each.old.includes(v))) && samePeriod([passage], each, language));
   return change === undefined ? value : { ...value, passage: change.now, url: change.url, readAt: change.readAt };
 }
 

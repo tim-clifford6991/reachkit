@@ -61,9 +61,19 @@ export type OwedMail =
 
 /** Counts a failed first try and keeps the mail for the tick; `siteId` lets the account's purge take the row. */
 export async function oweMail(owed: OwedMail, reason: string, siteId: string | null = null): Promise<void> {
-  if (await noteUnsent(`${owed.mail}/${owed.id}`, reason)) return;
-  await writeOpsEvents("mail_owed", { read: owed, code: owed.id.slice(0, 40), siteId })
+  if (!(await noteUnsent(`${owed.mail}/${owed.id}`, reason))) await holdMail(owed, siteId, new Date());
+}
+
+/** Keeps a mail for the tick with no try counted. */
+export async function holdMail(owed: OwedMail, siteId: string | null, now: Date): Promise<void> {
+  await writeOpsEvents("mail_owed", { read: owed, code: owed.id.slice(0, 40), siteId, at: now.toISOString() })
     .catch((error: unknown) => console.error(JSON.stringify({ event: "mail_owed_unwritten", mail: owed.mail, id: owed.id, detail: String(error) })));
+}
+
+/** When the mail was first kept, or `null` where it is not. */
+export async function owedSince(owed: OwedMail): Promise<Date | null> {
+  const [first] = await opsEvents("mail_owed", { read: owed }, { limit: 1 });
+  return first === undefined ? null : new Date(first.at);
 }
 
 export async function owedMails(): Promise<readonly string[]> {
@@ -71,7 +81,7 @@ export async function owedMails(): Promise<readonly string[]> {
   return [...new Set((await opsEvents("mail_owed", {})).map((row) => JSON.stringify(row.read)))];
 }
 
-/** `null` once sent or no longer due, `taken` while another run holds it, otherwise why it did not go. */
+/** `null` once sent or no longer due, `taken` while another run holds it, `waits` while another mail is to bring its news, otherwise why it did not go. */
 async function tryOwed(owed: OwedMail): Promise<string | null> {
   switch (owed.mail) {
     case "report":
@@ -90,6 +100,7 @@ export async function sendOwedMail(read: string): Promise<{ readonly done: true 
   const owed = JSON.parse(read) as OwedMail;
   if ((await mailWaits(`${owed.mail}/${owed.id}`)) === "rests") return { done: true };
   const reason = await tryOwed(owed);
+  if (reason === "waits") return { done: true };
   if (reason !== null && reason !== "taken" && !(await noteUnsent(`${owed.mail}/${owed.id}`, reason))) return { degraded: `${owed.mail}:${reason}` };
   await dropOpsEvents("mail_owed", owed);
   // The connected mail waits for this one, and its own trigger may have passed.
