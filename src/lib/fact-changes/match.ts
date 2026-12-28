@@ -286,17 +286,31 @@ function besideOf(places: readonly PlaceOf[], out: readonly Mention[], ending: r
 export const withSums = (text: string, sums: readonly (readonly [string, string])[]): string =>
   sums.reduce((said, [from, to]) => said.split(new RegExp(`(?<![\\d.,])${from.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?!\\d|[.,]\\d)`, "u")).join(to), text);
 
-/** Every mention of every set on one live version, and each sentence of the business's own repeating a yearly sum its table ran again. */
-export function mentionsOn(words: LiveWords, all: readonly FactChange[], whose: Whose, language: Language): Mention[] {
-  const places: PlaceOf[] = [
+/** Every place of a live version a figure may stand. */
+function placesOf(words: LiveWords, whose: Whose, language: Language): PlaceOf[] {
+  return [
     { place: "title", text: words.title },
     ...(words.heading === null ? [] : [{ place: "heading" as const, text: words.heading }]),
     ...(words.description === null ? [] : [{ place: "description" as const, text: words.description }]),
     ...words.faq.flatMap((pair, n) => [{ place: "question" as const, text: pair.question, block: `a${n}` }, ...sentencesIn(pair.answer, language).flat().map((text) => ({ place: "answer" as const, text, block: `a${n}` }))]),
     ...bodyPlaces(words.body, whose, language),
   ];
+}
+
+/** The changes a live version states the old price of where the site does not say which price follows it. */
+export function unclearOn(words: LiveWords, changes: readonly FactChange[], whose: Whose, language: Language, places = placesOf(words, whose, language)): FactChange[] {
+  return changes.filter((change) => places.some(({ place, text }) => untold(text, change, language) && mentionIn(text, place, change, whose, language) !== null));
+}
+
+/** Whether a live version states one of these values of a change as the business's own. */
+export const statesOn = (words: LiveWords, change: FactChange, values: readonly string[], whose: Whose, language: Language): boolean =>
+  placesOf(words, whose, language).some(({ text }) => !rivalOnly(text, whose) && states(text, change, values, language));
+
+/** Every mention of every set on one live version, and each sentence of the business's own repeating a yearly sum its table ran again. */
+export function mentionsOn(words: LiveWords, all: readonly FactChange[], whose: Whose, language: Language): Mention[] {
+  const places = placesOf(words, whose, language), unclear = unclearOn(words, all, whose, language, places);
   // A page is corrected whole or left as it is.
-  const changes = all.filter((change) => !places.some(({ place, text }) => untold(text, change, language) && mentionIn(text, place, change, whose, language) !== null));
+  const changes = all.filter((change) => !unclear.includes(change));
   const out: Mention[] = [], ending = changes.filter((change) => change.until !== undefined);
   // The day a source was read or published is its own, whatever ended on it.
   const said = ending.length === 0 ? words.body : withoutReferenceLists(words.body);
