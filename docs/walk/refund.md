@@ -7,17 +7,20 @@ on a first payment (`docs/SPEC.md` §1 *30-day money back and founder places*). 
 them, because each one is an act in a vendor dashboard. Do them after the walk has ended, including
 step 7 (the stopped page), so the refund does not cut the walk short.
 
-**A full refund ends access by itself.** Stripe's `charge.refunded` reaches ReachKit's webhook, which
+**A full refund of the last paid month ends access by itself.** Stripe's `charge.refunded` reaches ReachKit's webhook, which
 cancels the subscription at once and sets `users.paid_through` to that moment (`docs/SPEC.md` §3,
-`src/lib/account/billing/end-now.ts`). An opened dispute does the same. A partial refund changes
-nothing. No step here needs SQL that writes.
+`src/lib/account/billing/end-now.ts`). An opened dispute on any month does the same. A
+partial refund changes nothing, and a full refund of an earlier month leaves access on while a later
+month is paid. So for the 30-day money back with a second month already paid, refund **both** payments
+by hand: that ends access. No step here needs SQL that writes.
 
 ## The steps
 
 1. **Find the tester's customer** in the Stripe dashboard, in **live** mode: Customers → search their
    address → the first payment.
 2. If the tester wants the published page off their site, do that first (below).
-3. **Refund it**, the full amount. Write down the refund id (`re_…`).
+3. **Refund it**, the full amount, and a second month's payment too if there is one. Write down each
+   refund id (`re_…`).
 4. **Check it.** Within a few minutes the subscription reads *Canceled* in Stripe. In a private
    window, sign in as the tester would: `/app` must no longer serve the dashboard.
 5. **If the subscription is still active**, read the webhook delivery in Stripe (Developers →

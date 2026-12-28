@@ -132,7 +132,7 @@ export interface BillingStore {
   /** Stamps or clears the cancellation. `at` of `null` clears it — resume
    *  and cancellation are one column written two ways, never two columns
    *  that could disagree about whether a plan is running. `holding` as above. */
-  stampCancelled(userId: string, at: Date | null, holding?: string): Promise<{ ok: true } | { ok: false }>;
+  stampCancelled(userId: string, at: Date | null, holding?: string | null): Promise<{ ok: true } | { ok: false }>;
 
   /** One site's hosting row. `null` where there is no such site. */
   hosting(siteId: string): Promise<{ ok: true; site: HostingRow | null } | { ok: false }>;
@@ -283,7 +283,7 @@ export function supabaseBillingStore(): BillingStore {
         .from("users")
         .update({ cancelled_at: at === null ? null : at.toISOString() })
         .eq("id", userId);
-      const { data, error } = await (holding === undefined ? write : write.eq(HELD, holding)).select("id");
+      const { data, error } = await (holding === undefined ? write : write.filter(HELD, holding === null ? "is" : "eq", holding)).select("id");
       return error || (holding !== undefined && data.length === 0) ? { ok: false } : { ok: true };
     },
 

@@ -136,6 +136,16 @@ describe("REQ-079 c6 — the vendor first, so no customer is left paying with no
     expect([vendor.cancelled, storedUser(state).plan_status, await hasActiveAccess("site-1")]).toEqual([[], "active", true]);
   });
 
+  it("a restart that lands before, or during, the end keeps its access", async () => {
+    given();
+    const restart = () => (state.users[0] = { ...storedUser(state), stripe_subscription_id: "sub_new" });
+    const store = memoryBillingStore(state);
+    setBillingStore({ ...store, writeSubscriptionFacts: async (...write) => (restart(), store.writeSubscriptionFacts(...write)) });
+    expect(await endSubscriptionNow("u-1", NOW)).toEqual({ ok: false, reason: "store" });
+    expect(await endSubscriptionNow("u-1", NOW, { subscription: "sub_1" })).toEqual({ ok: false, reason: "store" });
+    expect([vendor.cancelled, storedUser(state).cancelled_at, await hasActiveAccess("site-1")]).toEqual([["sub_1"], null, true]);
+  });
+
   it("an account that cannot be read is refused rather than half-ended", async () => {
     expect(await endSubscriptionNow("u-1", NOW)).toEqual({ ok: false, reason: "store" });
     expect(vendor.cancelled).toEqual([]);

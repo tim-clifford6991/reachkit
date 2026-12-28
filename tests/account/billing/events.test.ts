@@ -23,7 +23,7 @@ const { hostingEndNoticesDue, onRefundOrDispute, onSubscriptionEvent, openSubscr
 const { STRIPE_EVENTS } = await import("@/lib/account/provisioning/events");
 const { POST } = await import("@/app/api/stripe/webhook/route");
 const { memoryBillingStore, newMemoryBilling, account, site, storedUser } = await import("./memory-store");
-const { newStripeDouble, stripeDouble, stripeErrors, subscriptionDouble } = await import("../stripe-double");
+const { invoiceLines, newStripeDouble, stripeDouble, stripeErrors, subscriptionDouble } = await import("../stripe-double");
 const { placesTaken } = await import("@/lib/account/offer/places");
 
 let state = newMemoryBilling();
@@ -481,6 +481,65 @@ describe("SPEC §3 — a full refund or an opened dispute ends access at once", 
     for (const e of [event, event, subscriptionEvent({ type: "customer.subscription.deleted", periodEnd: later, status: "canceled" })]) expect(await deliver(e)).toBe(200);
     expect({ cancelled: vendor.cancelled, refunds: vendor.refundsCreated.length, access: await hasActiveAccess("s1") }).toEqual({ cancelled: ["sub_1"], refunds: 0, access: false });
     expect(storedUser(state)).toMatchObject({ paid_through: NOW.toISOString(), plan_status: "canceled" });
+  });
+
+  const [month1, month2] = [new Date(NOW.getTime() - 10 * DAY), later];
+  const refundOf = (intent: string) => charge("charge.refunded", { id: `ch_${intent}`, customer: "cus_u1", payment_intent: intent, refunded: true });
+  /** sub_1's paid invoices, oldest first, each by its payment intent. */
+  const paidMonths = (...months: [string, Date][]) => {
+    for (const [intent, end] of months) {
+      vendor.paidFor.set(intent, "sub_1");
+      vendor.paidTo.set(intent, end);
+    }
+    vendor.paidInvoices.set("sub_1", months.map(([, end]) => ({ lines: invoiceLines(end) })).reverse());
+  };
+
+  it("an earlier month's refund, repeated, leaves a paid month running; the paid month's own ends it, in either order", async () => {
+    for (const [order, after] of [[["pi_1", "pi_1", "pi_2"], [0, 0, 1]], [["pi_2", "pi_1"], [1, 1]]] as const) {
+      [state.users.length, state.sites.length, vendor.cancelled.length] = [0, 0, 0];
+      paying({ paidThrough: month2 });
+      paidMonths(["pi_1", month1], ["pi_2", month2]);
+      const seen: number[] = [];
+      for (const intent of order) {
+        expect(await deliver(refundOf(intent))).toBe(200);
+        seen.push(vendor.cancelled.length);
+      }
+      expect({ seen, access: await hasActiveAccess("s1") }).toEqual({ seen: after, access: false });
+    }
+  });
+
+  it("an open or failed renewal is no paid month: the last paid month's refund ends the plan, one before it does not", async () => {
+    for (const status of ["active", "past_due"]) {
+      [state.users.length, state.sites.length, vendor.cancelled.length] = [0, 0, 0];
+      paying({ paidThrough: month1, planStatus: status });
+      vendorHolds(month2, status);
+      paidMonths(["pi_0", new Date(month1.getTime() - 30 * DAY)], ["pi_1", month1]);
+      await deliver(refundOf("pi_0"));
+      expect([vendor.cancelled, storedUser(state).plan_status]).toEqual([[], status]);
+      await deliver(refundOf("pi_1"));
+      expect([vendor.cancelled, storedUser(state).plan_status]).toEqual([["sub_1"], "canceled"]);
+    }
+  });
+
+  it("a second invoice in the paid month does not make the month's own payment an earlier one; an earlier month's dispute still ends access", async () => {
+    paying({ paidThrough: month2 });
+    paidMonths(["pi_2", month2], ["pi_extra", month2], ["pi_once", NOW]);
+    await deliver(refundOf("pi_once"));
+    expect(vendor.cancelled).toEqual([]);
+    await deliver(refundOf("pi_2"));
+    expect(vendor.cancelled).toEqual(["sub_1"]);
+    [state.users.length, state.sites.length, vendor.cancelled.length] = [0, 0, 0];
+    paying({ paidThrough: month2 });
+    paidMonths(["pi_ch_1", month1], ["pi_2", month2]);
+    await deliver(charge("charge.dispute.created", { id: "dp_1", charge: "ch_1" }));
+    expect(vendor.cancelled).toEqual(["sub_1"]);
+  });
+
+  it("paid months Stripe cannot give answer 500 and change nothing", async () => {
+    paying({ paidThrough: month2 });
+    vendor.invoiceListError = stripeErrors.connection();
+    expect(await deliver(FULL)).toBe(500);
+    expect([vendor.cancelled, storedUser(state).plan_status]).toEqual([[], "active"]);
   });
 
   it("a partial refund and a dispute on a charge Stripe cannot find change nothing; a vendor that cannot cancel for now answers 500", async () => {
