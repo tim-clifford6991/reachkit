@@ -253,17 +253,6 @@ it("one person's two answers at the same moment leave the website its page row, 
 
 const takeDown = (domain: string) => psql(["-v", "ON_ERROR_STOP=1", "-c", `insert into domain_blocks (domain, note) values ('${domain}', 'asked in writing');`]);
 
-it("a website that was removed has its page's link mailed to no one again", async () => {
-  const [{ mailAgain }, { leadStore }] = await Promise.all([import("@/lib/free-page/deliver"), import("@/lib/mail/leads/store")]);
-  const id = await lead("down-mail.com", "h1@example.com", "net-k");
-  await deliver(id);
-  const got = await leadStore().readLead(id);
-  const again = async () => (await mailAgain((got.ok ? got.lead : null)!, new Date()), sendCalls.filter((mail) => (mail as unknown as { event: string }).event.startsWith(`${id}/again`)).length);
-  expect(await again()).toBe(1);
-  takeDown("down-mail.com");
-  expect(await again()).toBe(1);
-});
-
 it("an address that asks again gets its page's link: the whole mail once a day, or after an opt-out the page alone once a week", async () => {
   const [{ mailAgain }, { leadStore }, { giveEmail }] = await Promise.all([import("@/lib/free-page/deliver"), import("@/lib/mail/leads/store"), import("@/lib/free-page/visit")]);
   const id = await lead("opted-mail.com", "h2@example.com", "net-k2");
@@ -293,14 +282,26 @@ it("an address that asks again gets its page's link: the whole mail once a day, 
   expect(await leadStore().isSuppressed("h2@example.com")).toEqual({ ok: true, suppressed: true });
 });
 
-it("a website that was removed starts no checkout from its page", async () => {
-  const { resolveOrigin } = await import("@/lib/account/checkout/origin");
-  const scanId = await visit("down-pay.com", "net-l");
+it("a removed website gets no page, no link again and no checkout, and costs nothing; another one does, and once allowed again it does", async () => {
+  const [{ mailAgain }, { leadStore }, { resolveOrigin }] = await Promise.all([import("@/lib/free-page/deliver"), import("@/lib/mail/leads/store"), import("@/lib/account/checkout/origin")]);
+  const had = await lead("down-mail.com", "h1@example.com", "net-k"), scanId = await visit("down-pay.com", "net-l");
+  await deliver(had);
+  const got = await leadStore().readLead(had);
+  const again = async () => (await mailAgain((got.ok ? got.lead : null)!, new Date()), sendCalls.filter((mail) => (mail as unknown as { event: string }).event.startsWith(`${had}/again`)).length);
   const checkout = async () => (await resolveOrigin({ kind: "first-page", scanId, email: null, title: "Cakes" })).ok;
-  expect(await checkout()).toBe(true);
-  takeDown("down-pay.com");
-  expect(await checkout()).toBe(false);
-});
+  expect([await again(), await checkout()]).toEqual([1, true]);
+  const waiting = await visit("down-ask.com", "net-q"), id = await lead("down-ask.com", "h3@example.com", "net-q");
+  for (const domain of ["down-mail.com", "down-pay.com", "down-ask.com"]) takeDown(domain);
+  expect([await again(), await checkout()]).toEqual([1, false]);
+  await expect(visit("www.down-ask.com", "net-q")).rejects.toThrow("none");
+  expect(await give(waiting, "h4@example.com", "net-q")).toEqual({ kind: "refused", because: "none" });
+  await deliver(id);
+  await deliver(await lead("not-down.com", "h5@example.com", "net-q"));
+  expect(written.filter((website) => ["down-ask.com", "not-down.com"].includes(website))).toEqual(["not-down.com"]);
+  psql(["-v", "ON_ERROR_STOP=1", "-c", "delete from domain_blocks where domain = 'down-ask.com';"]);
+  await deliver(await lead("down-ask.com", "h3@example.com", "net-q"));
+  expect(written).toContain("down-ask.com");
+}, 30_000);
 
 /** One payment, from the Start its `scanId` names or from Pricing, by the address typed at Stripe. */
 const pay = async (email: string, scanId?: string) => {
