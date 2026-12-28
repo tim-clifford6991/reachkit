@@ -13,7 +13,7 @@ import { blockRuleFindings, blockRules, budgetFindings, byteFindings, testFileFi
 import { duplicateKeys, ENTRY_RE, keyFileCounts } from "./lib/plain-words.mjs";
 import { mainCheckoutFinding } from "./lib/main-checkout.mjs";
 import { fetchesPayloadFilters } from "./lib/fetches-payload-filter.mjs";
-import { missingDemoTwins, unguardedSegments } from "./lib/guarded-segments.mjs";
+import { missingDemoTwins, unansweredAddresses, unguardedSegments } from "./lib/guarded-segments.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const REPO = "tim-clifford6991/reachkit";
@@ -274,7 +274,7 @@ function checkRepo() {
   checkBudgets(texts);
   checkLimiterSeam(texts);
   for (const finding of fetchesPayloadFilters(texts)) add("repo", finding);
-  for (const finding of [...unguardedSegments(ROOT), ...missingDemoTwins(ROOT)]) add("repo", finding);
+  for (const finding of [...unguardedSegments(ROOT), ...unansweredAddresses(ROOT), ...missingDemoTwins(ROOT)]) add("repo", finding);
 }
 
 // One module counts abuse limits, so every rule is shared across instances and none drifts into a local copy.
