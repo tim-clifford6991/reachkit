@@ -12,13 +12,16 @@ import {
   SEQUENCE_START_DEADLINE_DAYS,
 } from "@/lib/config/constants";
 import { buildNurture, type NurtureTouch } from "../templates/nurture";
+import { buildFlowNote } from "../templates/first-page/flow";
 import { sendEmail } from "../send";
 import { noteUnsent } from "../unsent";
 import { sendCheckoutMails } from "./checkout";
 import { hoursAfter } from "./clock";
 import { heldForLastDay, lastSellingAt, owesRetry, sendDeadlineMails, skipMark } from "./deadline";
 import { accountStore } from "@/lib/account/store";
+import { finishedPage } from "@/lib/free-page/store";
 import { DAY_MS } from "@/lib/scan/weekly/week";
+import { isOver, isPaused } from "./passed";
 import { noteFacts } from "./report";
 import { leadStore, type LeadRow } from "./store";
 import { normaliseAddress, suppressionState } from "./suppress";
@@ -212,7 +215,12 @@ async function sendDueTouches(now: Date, only?: string): Promise<number> {
     // One selling mail a day per address: a touch waits, still due, while another of the address's leads was mailed.
     const address = await store.leadsForAddress(lead.email);
     if (!address.ok || Math.max(...address.leads.map(lastSellingAt)) > now.getTime() - DAY_MS || owesRetry(address.leads, now)) continue;
-    const outcome = await advanceLead(lead, now);
+    if (only === undefined && isPaused(lead)) continue;
+    // One lead's trouble is its own, and its touch is still owed.
+    const outcome = await advanceLead(lead, now).catch((error: unknown) => {
+      console.error(JSON.stringify({ event: "lead_sequence", leadId: lead.id, outcome: "failed", detail: String(error) }));
+      return touchNotSent(lead, "failed");
+    });
     if (outcome.advanced) sent += 1;
   }
   return sent;
@@ -230,7 +238,7 @@ export type TouchOutcome =
         | "converted"
         /** They opted out. */
         | "suppressed"
-        /** The report was taken down. */
+        /** The report was taken down, or the website is a customer's. */
         | "removed"
         /** Three touches have gone; there is no fourth. */
         | "finished"
@@ -271,9 +279,9 @@ async function advanceLead(lead: LeadRow, now: Date): Promise<TouchOutcome> {
     return { advanced: false, reason: "suppressed" };
   }
 
-  const taken = await store.isRemoved(lead.domain);
-  if (!taken.ok) return touchNotSent(lead, "removal-unreadable");
-  if (taken.removed) {
+  const over = await isOver(lead);
+  if (over === null) return touchNotSent(lead, "removal-unreadable");
+  if (over) {
     await store.patchLead(lead.id, { sequence_state: "stopped", next_touch_at: null });
     log({ leadId: lead.id, domain: lead.domain, outcome: "stopped", cause: "removed" });
     return { advanced: false, reason: "removed" };
@@ -288,9 +296,9 @@ async function advanceLead(lead: LeadRow, now: Date): Promise<TouchOutcome> {
   if (suppression === "unreadable") return touchNotSent(lead, "suppression-unreadable");
 
   // Reads only: a failed one leaves its part out, and holds the touch only where the report or its page was not read and nothing else leads.
-  const facts = await noteFacts(lead);
-  const mail = buildNurture({ email: lead.email, domain: lead.domain, touch, at: now, facts });
-  if (mail === null && facts.unread) return touchNotSent(lead, "report-unreadable");
+  const facts = lead.flow ? null : await noteFacts(lead);
+  const mail = facts === null ? buildFlowNote({ lead, touch, at: now, page: await finishedPage(lead.scan_id) }) : buildNurture({ email: lead.email, domain: lead.domain, touch, at: now, facts });
+  if (mail === null && facts?.unread) return touchNotSent(lead, "report-unreadable");
   const result = mail === null ? null : await sendEmail({
     kind: "nurture",
     to: lead.email,
@@ -301,6 +309,7 @@ async function advanceLead(lead: LeadRow, now: Date): Promise<TouchOutcome> {
     preheaderVars: mail.preheaderVars,
     blocks: mail.blocks,
     reason: mail.reason,
+    reasonVars: mail.reasonVars,
     optOut: mail.optOut,
   });
 

@@ -10,10 +10,10 @@ import { JOB_SUBJECT_CONCURRENCY, LLM_RUN_THROTTLE } from "@/lib/config/constant
 import { requiredString } from "./payload";
 import type { JobDefinition, Outcome } from "./types";
 
-/** `leadId` is the idempotency key, so a second send for the same lead is dropped by the queue. */
-export async function sendFirstPage(leadId: string): Promise<void> {
+/** `leadId` is the idempotency key, so a second send for the same lead is dropped by the queue; `again` names a later run that is wanted. */
+export async function sendFirstPage(leadId: string, again?: string): Promise<void> {
   const { sendJobEvent } = await import("./client");
-  await sendJobEvent("lead/first-page", { leadId });
+  await sendJobEvent("lead/first-page", { leadId: again === undefined ? leadId : `${leadId}/${again}` });
 }
 
 export const leadFirstPage: JobDefinition = {
@@ -23,7 +23,7 @@ export const leadFirstPage: JobDefinition = {
   concurrency: [{ limit: JOB_SUBJECT_CONCURRENCY }],
   throttle: LLM_RUN_THROTTLE,
   async run(input): Promise<Outcome> {
-    const leadId = requiredString(input, "leadId");
+    const leadId = requiredString(input, "leadId").split("/")[0]!;
     const deliver = async () => {
       const { deliverFirstPage } = await import("@/lib/mail/leads");
       return (await deliverFirstPage(leadId, input.now)).delivered;

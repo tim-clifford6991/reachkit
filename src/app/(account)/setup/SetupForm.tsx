@@ -135,7 +135,7 @@ function statedCategory(state: SetupState): string | null {
   return state.market.state === "stated" ? state.market.category : null;
 }
 
-export function SetupForm(p: { model: SetupScreenModel & { launchPrice?: string | null; founderPlace?: number | null; late?: boolean; publishTime?: string | null }; words: SetupWords }): React.JSX.Element {
+export function SetupForm(p: { model: SetupScreenModel & { launchPrice?: string | null; founderPlace?: number | null; late?: boolean; publishTime?: string | null; freePage?: string | null }; words: SetupWords }): React.JSX.Element {
   const w = p.words;
   const router = useRouter();
 
@@ -379,9 +379,11 @@ export function SetupForm(p: { model: SetupScreenModel & { launchPrice?: string 
   const hasLogo = profile?.hasLogo === true && profile.domain === state.siteDomain;
   const connecting = step === "publishing";
   // Connect's line promises a first page only while a pass is writing it.
+  const freePage = p.model.freePage ?? null;
   const line = connecting && p.model.passStage === null ? "setup.connect.lead" : STEP_COPY[step].line;
   const head = (
     <div className={QUESTION_HEAD}>
+      {step === "site" && freePage !== null ? <p className="font-semibold">{w["flow.setup.site"]}</p> : null}
       {step === "site" ? (
         <p className="flex items-center gap-1.5 text-sm text-base-content/70" data-testid="setup-step-time">
           <Clock4 {...ICON} size={16} />
@@ -390,7 +392,7 @@ export function SetupForm(p: { model: SetupScreenModel & { launchPrice?: string 
       ) : null}
       <h1 className="text-(length:--h1) leading-tight tracking-[-0.03em] wrap-anywhere">{w[STEP_COPY[step].question]}</h1>
       <p className="text-base-content/80" data-testid="setup-step-line">
-        {w[line]}
+        {connecting && freePage !== null ? fill(w["flow.setup.connect"], { title: freePage }) : w[line]}
       </p>
     </div>
   );
@@ -415,7 +417,7 @@ export function SetupForm(p: { model: SetupScreenModel & { launchPrice?: string 
             {fill(w["setup.check.status"], { time: started })}
           </p>
         ) : null}
-        {step === "publishing" ? (
+        {step === "publishing" && freePage === null ? (
           <PassStatusLine stage={p.model.passStage} startedAt={p.model.passStartedAt} clock={clock} words={w} />
         ) : null}
       </SetupHeader>

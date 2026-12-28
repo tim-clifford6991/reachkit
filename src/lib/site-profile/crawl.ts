@@ -62,6 +62,8 @@ export interface CrawlOutcome {
 export interface CrawlArgs {
   domain: string;
   homeUrl: string;
+  /** The home address on the website's other name, where the pass found that alone answers. */
+  openedAt?: string;
   homeHtml: string | null;
   sitemaps: readonly string[];
   /** Hosts this crawl records links to and never reads: the hosts ReachKit serves pages at
@@ -117,7 +119,7 @@ async function crawl(c: CostContext, a: CrawlArgs, reader: BoundedReader): Promi
   // second one on top of it.
   const home =
     a.homeHtml !== null && a.homeHtml !== ""
-      ? { url: a.homeUrl, html: a.homeHtml, fetchMs: null, headers: undefined }
+      ? { url: a.openedAt ?? a.homeUrl, html: a.homeHtml, fetchMs: null, headers: undefined, openedAt: a.openedAt }
       : await readHome(c, a.homeUrl, reader);
   if (home === null) {
     return {
@@ -204,7 +206,7 @@ async function crawl(c: CostContext, a: CrawlArgs, reader: BoundedReader): Promi
   };
 
   for (const href of anchorHrefs(home.html)) enqueue(href, home.url);
-  const sitemap = await sitemapUrls(c, a, reader);
+  const sitemap = await sitemapUrls(c, { homeUrl: home.openedAt ?? a.homeUrl, sitemaps: a.sitemaps }, reader);
   // What the site itself asks to have indexed: the pages its sitemap lists.
   const listed = new Set<string>();
   for (const url of sitemap.urls) {

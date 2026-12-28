@@ -38,7 +38,7 @@ function bodyOf(mail: DeadlineMail, vars: CopyVars): MailBlock[] {
   }
 }
 
-export function buildDeadline(a: { email: string; domain: string; mail: DeadlineMail; at: Date }): DeadlineLetter {
+export function buildDeadline(a: { email: string; domain: string; mail: DeadlineMail; at: Date; href?: string }): DeadlineLetter {
   const vars = noteVars(a.domain, a.at, WEEK_PLAN.days);
   return {
     subject: `mail.deadline.${a.mail}.subject`,
@@ -48,9 +48,9 @@ export function buildDeadline(a: { email: string; domain: string; mail: Deadline
     blocks: [
       { block: "heading", level: 1, text: `mail.deadline.${a.mail}.heading`, vars },
       ...bodyOf(a.mail, vars),
-      ...sellingBlocks(a.domain, a.at),
+      ...sellingBlocks(a.domain, a.at, a.href),
     ],
-    reason: "mail.reason.deadline",
+    reason: a.href === undefined ? "mail.reason.deadline" : "flow.mail.reason.plain",
     reasonVars: { domain: a.domain, touches: NURTURE_MAX_TOUCHES },
     optOut: optOutControlFor(a.email),
   };

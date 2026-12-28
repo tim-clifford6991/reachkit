@@ -123,7 +123,7 @@ function PhoneMenu(): React.JSX.Element {
             <SignedIn
               out={
                 <>
-                  <ToField className={`${SCAN_LOOK} group-has-[[data-paid]]/shell:hidden md:hidden`}>{copy("landing.submit.label")}</ToField>
+                  <ToField className={`${SCAN_LOOK} group-has-[[data-paid],[data-no-sale]]/shell:hidden md:hidden`}>{copy("landing.submit.label")}</ToField>
                   <NavLink href="/signin" at={SIGNIN_AT} className="btn btn-ghost justify-start sm:hidden">
                     {copy("chrome.nav.signin")}
                   </NavLink>
@@ -174,7 +174,7 @@ export function Header(): React.JSX.Element {
                 </>
               }
               in={
-                <Link href="/app" className="btn btn-primary btn-sm" data-testid="public-header-app">
+                <Link href="/app" className="btn btn-primary btn-sm group-has-[[data-no-sale]]/shell:max-sm:hidden" data-testid="public-header-app">
                   {copy("chrome.cta.app")}
                   <ArrowRight aria-hidden size={16} strokeWidth={1.75} />
                 </Link>

@@ -6,6 +6,7 @@ import type { Page } from "playwright";
 import {
   getAccountCookie,
   getBaseURL,
+  getFreePageAccountCookie,
   getPayingURL,
   getThinMarketAccountCookie,
   getUnconnectedAccountCookie,
@@ -25,6 +26,7 @@ import {
   UNCONNECTED_HOST,
   WEEK_ZERO_ACCOUNT,
 } from "./seed";
+import { FREE_PAGE_ACCOUNT } from "./seed-free-page";
 import { SWEEP_NOW } from "./seed-rows";
 import { THIN_MARKET_ACCOUNT } from "./seed-thin-market";
 import { widths } from "./widths";
@@ -137,6 +139,19 @@ const STATES: readonly {
       [byTestId("dns-wait")]: 0,
       [byTestId("overview-progress-later")]: 0,
     },
+  },
+  {
+    name: "setup from a free page",
+    path: "/setup",
+    cookie: getFreePageAccountCookie,
+    draws: { [byTestId("setup-step-time")]: 1 },
+  },
+  {
+    name: "setup from a free page, at its last step",
+    path: "/setup",
+    cookie: getFreePageAccountCookie,
+    before: () => sql(`update sites set setup_step = 'publishing' where id = '${FREE_PAGE_ACCOUNT.siteId}';`),
+    draws: { [byTestId("setup-step-line")]: 1, [byTestId("setup-step-time")]: 0 },
   },
   {
     name: "settings with an address broken now",

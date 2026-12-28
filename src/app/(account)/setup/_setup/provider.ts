@@ -62,8 +62,9 @@ const currentFounder = cache(async function currentFounder(): Promise<{
 /** The offer lines on setup: the buyer's launch price, their founder place, and whether they started just after the last went. */
 export type SetupOffer = { launchPrice: string | null; founderPlace: number | null; late: boolean };
 
-export const readSetupScreen = cache(async function readSetupScreen(): Promise<SetupScreenModel & SetupOffer & { publishTime: string | null }> {
+export const readSetupScreen = cache(async function readSetupScreen(): Promise<SetupScreenModel & SetupOffer & { publishTime: string | null; freePage: string | null }> {
   const founder = await currentFounder();
+  const bought = await freePageFor(founder.domain);
   // Started first and never awaited alone, so the price read adds no wait; a failed read draws no launch line.
   const holding = import("@/lib/account/billing").then(({ planOfUser }) => planOfUser(founder.userId)).catch(() => null);
   // The site row's own address is held even where no report is: it came from provisioning, never
@@ -113,6 +114,7 @@ export const readSetupScreen = cache(async function readSetupScreen(): Promise<S
     launchPrice: launched === null ? null : euros(launched.cents),
     founderPlace: held?.place?.place ?? null,
     late: held?.late === true,
+    freePage: bought?.page.title ?? null,
     publishTime: await publishTimeOf(founder.siteId),
   };
 });
@@ -224,7 +226,7 @@ export async function readLocaleFor(domain: string): Promise<string> {
   const fromAddress = readLocale({ domain, html: null }).locale;
   if (domain === "") return localeKey(fromAddress);
   const report = await storedReportFor(domain).catch(() => null);
-  if (report === null || report.locale === undefined) return localeKey(fromAddress);
+  if (report === null || report.locale === undefined) return localeKey((await freePageFor(domain))?.page.business ?? fromAddress);
   const { localeOfReport } = await import("@/lib/scan/report");
   return localeKey(localeOfReport(report));
 }
@@ -249,7 +251,7 @@ export async function readPlaceFor(domain: string): Promise<string> {
   if (domain === "") return "";
   const report = await storedReportFor(domain).catch(() => null);
   const stated = report?.statedPlace;
-  return stated === undefined ? "" : stated.region === undefined ? stated.name : `${stated.name}, ${stated.region}`;
+  return stated === undefined ? ((report === null ? await freePageFor(domain) : null)?.page.business.town ?? "") : stated.region === undefined ? stated.name : `${stated.name}, ${stated.region}`;
 }
 
 /** The place the founder's site already holds — their own answer, or what
@@ -265,7 +267,10 @@ async function placeFor(founder: { siteId: string; domain: string }): Promise<st
 
 export async function readReportFor(domain: string): Promise<ReportFacts | null> {
   const report = await storedReportFor(domain);
-  if (report === null) return null;
+  if (report === null) {
+    const bought = await freePageFor(domain);
+    return bought === null ? null : { scanId: bought.scanId, category: bought.page.business.category, rivals: [], namedRivals: bought.page.business.competitors };
+  }
   // The category has one home — the market the profile inferred — and `categoryOf` is its one
   // derivation.
   const { categoryOf } = await import("@/lib/scan/sections");
@@ -304,6 +309,17 @@ async function readQuestionsFor(domain: string): Promise<SetupQuestions | null> 
           }),
   };
 }
+
+/** The free page the signed-in account was bought from, while `domain` is still its website; once a request.
+ *  Fails soft: setup then asks what it would have filled in. */
+const freePageFor = cache(async (domain: string) => {
+  try {
+    const { siteId, domain: own } = await currentFounder();
+    return domain === "" || domain !== own ? null : await (await import("@/lib/free-page/live")).boughtPage(siteId);
+  } catch {
+    return null;
+  }
+});
 
 /** One read of the stored report per request, shared by the market card
  *  and its questions. A read that fails is `null`, never a thrown screen. */

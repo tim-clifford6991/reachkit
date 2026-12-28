@@ -15,10 +15,12 @@ export const MAIL_COPY = Object.freeze({
   // were sent, where the report stays, and the by-hand way when a link fails.
   "optout.changes.title": "What This Changes",
   "optout.changes.followups": "Follow-up emails about your free report",
+  "optout.changes.followups.page": "Follow-up emails about your free page",
   "optout.changes.signin": "Sign-in links, if you have an account",
   "optout.changes.account": "Receipts and account emails, if you have an account",
   "optout.changes.stopped": "Stopped",
   "optout.changes.still": "Still sent",
+  "optout.page": "The page we wrote stays at its link.",
   "optout.report": "The page you asked for stays yours, and your free report stays at its address. To take the report down, write to {address}.",
 
   // The shell's keys: the product's own name, transcribed, and the whole-mail lines.

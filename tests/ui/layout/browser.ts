@@ -46,6 +46,7 @@ import {
   waitForSchemaCache,
 } from "./seed";
 import { seedThinMarketAccount, THIN_MARKET_ACCOUNT } from "./seed-thin-market";
+import { FREE_PAGE_ACCOUNT, seedFreePageAccount } from "./seed-free-page";
 import { UNPAID_ACCOUNT, seedUnpaidAccount } from "./seed-unpaid";
 import { SWEEP_NOW } from "./seed-rows";
 
@@ -86,6 +87,7 @@ interface BrowserState {
   /** The same, for a first-week customer whose market was too small. */
   thinMarketAccountCookie: string;
   unpaidAccountCookie: string;
+  freePageAccountCookie: string;
 }
 
 /** ADR-093 decision 6, amended 2026-09-03: "the viewport carries a height …
@@ -207,6 +209,7 @@ export default async function setup(): Promise<() => Promise<void>> {
   seedUnconnectedAccount();
   seedThinMarketAccount();
   seedUnpaidAccount();
+  seedFreePageAccount();
   seedFreeScans();
   seedLedger();
   seedLongReadAs();
@@ -221,6 +224,7 @@ export default async function setup(): Promise<() => Promise<void>> {
   const unconnectedAccountCookie = seededSessionCookie(authStub, UNCONNECTED_ACCOUNT);
   const thinMarketAccountCookie = seededSessionCookie(authStub, THIN_MARKET_ACCOUNT);
   const unpaidAccountCookie = seededSessionCookie(authStub, UNPAID_ACCOUNT);
+  const freePageAccountCookie = seededSessionCookie(authStub, FREE_PAGE_ACCOUNT);
 
   const routes = enumerateRoutes(path.join(ROOT, "src/app"), { accountCookie });
   let baseURL: string | null = null, payingURL: string | null = null;
@@ -249,6 +253,7 @@ export default async function setup(): Promise<() => Promise<void>> {
     unconnectedAccountCookie,
     thinMarketAccountCookie,
     unpaidAccountCookie,
+    freePageAccountCookie,
   };
   const stateDir = mkdtempSync(path.join(os.tmpdir(), STATE_DIR_PREFIX));
   const stateFile = path.join(stateDir, "browser-state.json");
@@ -330,6 +335,11 @@ export function getUnconnectedAccountCookie(): string {
 /** The seeded session for the first-week customer whose market was too small. */
 export function getThinMarketAccountCookie(): string {
   return readState().thinMarketAccountCookie;
+}
+
+/** The seeded session for the founder in setup who bought from a free first page. */
+export function getFreePageAccountCookie(): string {
+  return readState().freePageAccountCookie;
 }
 
 /** The seeded session for the customer whose billing the unpaid-times case moves. */

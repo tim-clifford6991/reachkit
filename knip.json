@@ -11,8 +11,7 @@
     "scripts/page/measured-text.ts",
     "scripts/panel/{font,score}.ts",
     "src/lib/account/checkout/build-check.ts",
-    "src/lib/brand/mark.ts",
-    "src/lib/first-page/index.ts"
+    "src/lib/brand/mark.ts"
   ],
   "project": ["**/*.{js,mjs,cjs,jsx,ts,tsx,mts,cts,css}", "!tests/**"],
   "vitest": false,

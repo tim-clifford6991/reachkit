@@ -42,7 +42,7 @@ export function OfferBannerLeaf(p: { builtAt: number; words: BannerWords }): Rea
   const sale = w.sales.find((s) => s.phase === phase);
   return (
     // `data-banner` sets the height the page clears (`surface.css`). A paid first page and the sign-in after a payment (`data-paid`) draw none.
-    <aside aria-label={w.label} data-nosnippet data-banner className="group-has-[[data-paid]]/shell:hidden">
+    <aside aria-label={w.label} data-nosnippet data-banner className="group-has-[[data-paid],[data-no-sale]]/shell:hidden">
       {sale === undefined ? (
         <ToField className={BAR}>
           <Line says={w.standing} act={w.scan} />

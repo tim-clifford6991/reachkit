@@ -51,6 +51,8 @@ export const CHECKOUT_SESSION_QUERY_KEY = "session_id";
 export const CHECKOUT_QUERY_KEY = "checkout";
 export const REFUSED_MARKER = "refused";
 export const LIMITED_MARKER = "limited";
+/** Stripe's own way back, from a checkout that was left. */
+export const BACK_MARKER = "back";
 
 /** The two verification types a link of ours is ever issued as. */
 export type ConfirmType = "magiclink" | "email_change";

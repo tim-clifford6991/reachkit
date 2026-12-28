@@ -13,7 +13,7 @@ import { chooseQuestion, type Chosen } from "./question";
 import { otherScript, readSite, toldSite, type SiteRead } from "./read";
 import type { ChatGptAnswer, FirstPageFailure, FirstPageInput, FirstPageResult, FirstPageStage } from "./types";
 
-export type { ChatGptAnswer, FirstPage, FirstPageBusiness, FirstPageFailure, FirstPageInput, FirstPageResult, FirstPageSaved, FirstPageStage } from "./types";
+export type { ChatGptAnswer, FirstPage, FirstPageFailure, FirstPageInput, FirstPageResult, FirstPageSaved, FirstPageStage } from "./types";
 
 /** What a run keeps. Each model answer is also served again from the ledger for the same input, so this need not hold them all. */
 interface Kept {

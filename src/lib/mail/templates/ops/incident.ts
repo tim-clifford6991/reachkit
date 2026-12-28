@@ -27,6 +27,8 @@ export type OpsIncident =
   | { occasion: "no-draft-at-publish"; domain: string; date: string; reason: string; attempts?: readonly DayAttempt[]; stalled?: { lastDelivered: string; days: number } }
   // No error: an autopilot site has gone twice its cadence with no page. Owner-only, so the site is named.
   | { occasion: "autopilot-stalled"; domain: string; lastDelivered: string; days: number }
+  // No error: a customer's record is right, and its secure connection has not finished in a day. Owner-only, so the host is named.
+  | { occasion: "address-securing"; host: string }
   // No error: a planner deploy re-committed each site's week. Owner-only, so each site is named with its old and new week.
   | {
       occasion: "replan-committed";
@@ -48,8 +50,8 @@ export type OpsIncident =
   // No error: a pass's hot step, the stories its news read held (`null`: none read), the events judged, the titles offered, or why none was.
   | { occasion: "hot"; stories: number | null; events: number; offered: readonly string[]; because: string | null };
 
-/** The occasions told at once: a page failed to publish, a payment or sign-in path is down. */
-export type AtOnce = Extract<OpsIncident, { occasion: "job-failed" | "dead-lettered" | "boot-refused" | "sign-in-unsent" | "payment-unprovisioned" | "no-draft-at-publish" | "autopilot-stalled" | "job-stale" }>;
+/** The occasions told at once: a page failed to publish, a payment or sign-in path is down, an address is stuck on us. */
+export type AtOnce = Extract<OpsIncident, { occasion: "job-failed" | "dead-lettered" | "boot-refused" | "sign-in-unsent" | "payment-unprovisioned" | "no-draft-at-publish" | "autopilot-stalled" | "job-stale" | "address-securing" }>;
 
 /** One weekly read of the market, the promise, visits, changes and cost, a section of the first digest after the week has ended.
  *  Each paying site's daily promise: last week's days kept, missed with their reason, the standard met, and the coming week's
@@ -138,6 +140,7 @@ const BODY: Readonly<Record<Exclude<AtOnce["occasion"], "payment-unprovisioned">
   "no-draft-at-publish": "mail.ops.incident.no-draft-at-publish",
   "autopilot-stalled": "mail.ops.incident.autopilot-stalled",
   "job-stale": "mail.ops.incident.job-stale",
+  "address-securing": "mail.ops.incident.address-securing",
 });
 
 /** A stopped page's sentence on one line, cut where a mail row stops being readable. */
@@ -191,6 +194,8 @@ function factsOf(incident: AtOnce): FactRow[] {
       ];
     case "autopilot-stalled":
       return [{ label: "mail.ops.incident.fact.site", value: closedDomain(incident.domain) }, ...stallFacts(incident)];
+    case "address-securing":
+      return [{ label: "mail.ops.incident.fact.site", value: closedDomain(incident.host) }];
     case "job-stale":
       return [
         { label: "mail.ops.incident.fact.job", value: closedName(incident.jobId) },
