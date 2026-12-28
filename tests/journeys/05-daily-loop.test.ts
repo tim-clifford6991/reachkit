@@ -151,10 +151,7 @@ vi.mock("@/lib/egress", () => ({
 const modelCalls: { task: string; tokens: number }[] = [];
 const asText: Record<string, (list: unknown[]) => unknown>[] = [];
 
-/** A page that passes every one of §8's deterministic rules: the brand is
- *  not named in the opening, the grounded passage is stated word for word
- *  and its source linked, and there is no quotation, rival figure, embedded
- *  markup or ranking numeral. */
+/** A page that passes every deterministic rule: its one fact stated word for word with its source linked. */
 const CLEAN_MARKDOWN = [
   "## Which project management software should a small team pick?",
   "",
@@ -251,9 +248,7 @@ const EMAIL = "founder@acme.example";
 /** What the site's due hour is decided from: the column default publish
  *  time and the default window. */
 const SITE_CLOCK = { timeZone: TIME_ZONE, publishTime: "09:00", vetoHours: VETO.defaultHours };
-/** The hour the tick writes the page (issue 1337): 09:00 in New York, which
- *  in September is 13:00 UTC, a full window before the next day's publish
- *  time. */
+/** The hour the tick writes the page, 09:00 in New York: a full window before the next day's publish time. */
 const EVENING = new Date("2026-09-01T13:00:00.000Z");
 /** The moment the page enters review, and the window opens: the tick's own
  *  hour. */
@@ -273,11 +268,7 @@ interface SentMail {
 }
 const inbox: SentMail[] = [];
 
-/** §8's store and §9's are two views of one `drafts` table. Here they are
- *  two doubles, so the generation store is wrapped and its writes are
- *  mirrored into the row the machine, the claim and the veto all read.
- *  It is the join Postgres would have made, and it is the only thing this
- *  file arranges that production would not. */
+/** Two doubles of one `drafts` table: the generation store's writes are mirrored into the row the machine and the veto read. */
 function joinedGenerateStore(): ReturnType<typeof generateFixtures.memoryStore> {
   const inner = generateFixtures.memoryStore({
     site: { id: SITE_ID, domain: SITE_DOMAIN, category: "project management software", voiceText: null, doNotClaim: [], rivals: [], timeZone: "UTC" },
@@ -434,10 +425,7 @@ async function enterReviewAndTell(draftId: string): Promise<{ token: string }> {
   return { token: tokenFromInbox() };
 }
 
-/** The window running out, as the hourly publish tick sees it (issue 709):
- *  the page is approved by the system and offered for its attempt. This
- *  replaces the `transition(…, "approved")` the journey used to make by
- *  hand at the due moment. */
+/** The window running out, as the hourly publish tick sees it: approved by the system and offered for its attempt. */
 async function closeTheWindow(draftId: string, at: Date): Promise<void> {
   expect(await dueApprovals(at)).toEqual([{ draftId, destinationId: DEST_ID }]);
   expect(theDraftRow().state).toBe("approved");
@@ -453,9 +441,7 @@ function tokenFromInbox(): string {
   return decodeURIComponent(href.slice(href.lastIndexOf("/") + 1));
 }
 
-/** The first publish time at or after the window runs out — the moment
- *  §9's `publishable_and_due` guard opens, read from the predicate rather
- *  than guessed at, so this journey and the engine agree on one clock. */
+/** The first publish time at or after the window runs out, read from the predicate so journey and engine share a clock. */
 function whenItIsDue(): Date {
   const answer = becomesPublishable(machineDraft());
   if (!answer.publishable) throw new Error("the page never became publishable");
@@ -483,9 +469,7 @@ describe("the daily loop: pick → generate → tell → publish → +24h check 
     expect(selection).toEqual({ sites: [{ siteId: SITE_ID, ...SITE_CLOCK }] });
     expect(selection.sites.filter((site) => isDraftDue(EVENING, site))).toHaveLength(1);
 
-    // And a site the customer has stopped is not prepared a page at all —
-    // the discriminating half, because a list that returned every row would
-    // pass the assertion above.
+    // A stopped site is prepared no page: a list that returned every row would pass the assertion above.
     await setPublishing(SITE_ID, false);
     expect((await engine.activeSites()).sites).toEqual([]);
     await setPublishing(SITE_ID, true);
@@ -592,10 +576,7 @@ describe("the daily loop: pick → generate → tell → publish → +24h check 
       expect(mails[0]!.to).toEqual([EMAIL]);
       expect(mails[0]!.html).toContain("mail.draftReady.autopilotWindow");
 
-      // §12's "title, why-data" (#183). The page the mail is about is
-      // named, and it is named **through the GeneratedText label** — the
-      // one carrier model text reaches a customer by. The title never
-      // appears in the subject, which is a registry key.
+      // The page is named through the GeneratedText label, the one carrier model text reaches a customer by.
       const written = theDraftRow().title as string;
       expect(mails[0]!.html).toContain("generated.page.written");
       expect(mails[0]!.html).toContain(written);
@@ -603,19 +584,14 @@ describe("the daily loop: pick → generate → tell → publish → +24h check 
       // The subject names no title: a model-written title is said only in the heading, under its label.
       expect(mails[0]!.subject).not.toContain(written);
 
-      // And why §7 chose it: the search it targets and how often it is
-      // searched, read from the evidence stored at creation. This journey
-      // measured that volume once, in the deep pass — the mail states that
-      // number and does not go and ask again.
+      // Why it was chosen: its search and volume, read from the evidence stored at creation and never asked again.
       expect(mails[0]!.html).toContain("mail.draftReady.fact.search");
       expect(mails[0]!.html).toContain("mail.draftReady.why.volume");
       // The one veto link, which the database accepts: the sender mints the token it sends, so the row's hash is
       // the hash of what reached the inbox, and the link minted by hand above is superseded.
       expect(hashToken(tokenFromInbox())).toBe(theDraftRow().veto_token_hash);
 
-      // The window is the site's own — `VETO.defaultHours` from the moment
-      // the page entered review — and the moment named in the telling is
-      // the first publish time at or after it, never earlier.
+      // The window is the site's own, and the moment named is the first publish time at or after it, never earlier.
       expect(link.expiresAt!.getTime() - TOLD_AT.getTime()).toBe(VETO.defaultHours * 3_600_000);
       const inside = becomesPublishable(machineDraft());
       expect(inside.publishable).toBe(true);
@@ -673,9 +649,7 @@ describe("the daily loop: pick → generate → tell → publish → +24h check 
       if (!result.ok) throw new Error("unreachable");
       expect(theDraftRow().state).toBe("published");
 
-      // The outcome is recorded as it happened, and the 24-hour check is
-      // due because the delivery came back with an address — never because
-      // of the destination's kind.
+      // The check is due because the delivery came back with an address, never because of the destination's kind.
       const publication = db.rows("publications")[0];
       expect(publication?.delivery_state).toBe("delivered");
       expect(String(publication?.live_url)).toBe(`${LIVE_BASE}${LIVE_PATH}`);
@@ -781,18 +755,14 @@ describe("the daily loop: pick → generate → tell → publish → +24h check 
       // Nothing is queued for a page that did not go out.
       expect(jobEvents).toEqual([]);
 
-      // The moment the retry falls due is the schedule's own, read off the
-      // row the claim wrote — there is no `retry_due_at` column, and that
-      // is what keeps one home for the backoff (#200).
+      // The moment is the schedule's own, read off the row the claim wrote: the backoff has one home.
       const claimedAt = new Date(String(publication.claimed_at));
       const dueAt = retryDueAt(claimedAt, publication.attempt_no as number);
       expect(dueAt).toEqual(
         new Date(claimedAt.getTime() + (PUBLISH_RETRY_BACKOFF_MIN[0] ?? 5) * 60_000)
       );
 
-      // The tick offers nothing a minute early, and offers this page on
-      // the moment — which is the whole of what #200 adds: before it, a
-      // page that failed once never tried again unless a person acted.
+      // Nothing a minute early, and this page on the moment: a page that failed once tries again by itself.
       expect(await dueRetries(new Date((dueAt as Date).getTime() - 60_000))).toEqual([]);
       expect(await dueRetries(dueAt as Date)).toEqual([
         { draftId, destinationId: DEST_ID },
@@ -838,9 +808,7 @@ describe("the daily loop: pick → generate → tell → publish → +24h check 
       await closeTheWindow(draftId, at);
 
       outage.on = true;
-      // §9's "retry x3": the first attempt plus three retries, and the
-      // fourth failure is the one that comes to rest. Each is entered
-      // through the same seam, because the tick has no other.
+      // The first attempt plus three retries: the fourth failure comes to rest.
       for (let attempt = 1; attempt <= MAX_RETRIES + 1; attempt += 1) {
         const outcome = await engine.publishApproved({ draftId, destinationId: DEST_ID });
         expect(outcome, `attempt ${attempt}`).toEqual({
@@ -1099,6 +1067,7 @@ describe("the daily loop: pick → generate → tell → publish → +24h check 
     queued.clear();
     expect(ended).toEqual([{ degraded: `generate:research_pending;topic:${own}` }, { done: true, instead: `next:tried:${own}=research_pending` }, { done: true }]);
     expect([db.rows("drafts").slice(1).map((d) => [d.opportunity_id, d.scheduled_for, d.state]), ledger().filter((r) => r.source === "generate.write").length, row(own!).status]).toEqual([[[ready, date, "in_review"]], 1, "open"]);
+    opportunities.drafted = [{ date, state: "in_review", title: null, writtenAs: null, nextFrom: null, row: row(ready!) }] as never;
     expect((await (await import("../../src/lib/opportunities/plan")).plannedTopic(SITE_ID, "2026-09-03", EVENING)).topic?.id).toBe(own);
   }, JOURNEY_TIMEOUT_MS);
   it("a day with nothing left to write says so with each topic it tried; one past its cap says no room, and its re-send writes one topic more", async () => {

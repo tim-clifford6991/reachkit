@@ -48,7 +48,9 @@ export async function liveTwinIds(siteId: string, now: Date, asNew = false, rows
 /** A date's page as its day reads it, never planned: its row (a fix an earlier plan dated is none), else the first spare or, before the spares, a row whose own day went to another page, less a live page's twin, whose date the next spare or the recommit takes, and less what the attempt already `tried`. */
 export async function plannedTopic(siteId: string, date: string, now: Date = new Date(), tried: readonly string[] = []): Promise<{ open: OpportunityRow[]; topic: Opportunity | null }> {
   const held = await opportunityStore().plannedRows(siteId), twins = await liveTwinIds(siteId, now, true, held);
-  const open = held.filter((row) => row.status === "open" && row.ready && row.family !== "fix" && !twins.has(row.id)), left = open.filter((each) => !tried.includes(each.id)), row = left.find((r) => r.planned_for === date) ?? left.find((r) => r.planned_for == null || r.planned_for < date);
+  const open = held.filter((row) => row.status === "open" && row.ready && row.family !== "fix" && !twins.has(row.id)), left = open.filter((each) => !tried.includes(each.id)), own = left.find((r) => r.planned_for === date);
+  const passed = own === undefined && left.some((r) => r.planned_for != null && r.planned_for < date) ? await opportunityStore().draftedPages(siteId, WEEK_PLAN.days).catch(() => []) : [];
+  const row = own ?? left.find((r) => r.planned_for == null || passed.some((page) => page.date === r.planned_for && page.row.id !== r.id));
   return { open, topic: row === undefined ? null : readOpportunity(row) };
 }
 
