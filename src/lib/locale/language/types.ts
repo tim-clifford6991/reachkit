@@ -219,6 +219,8 @@ export interface LanguagePack {
   backReferences: readonly string[];
   /** How else a sentence opens whose subject is in the one before it: "Its plans…", „Sie kostet…“ (the polite „Sie erhalten…“ is not one). */
   subjectBefore: RegExp;
+  /** Where a sentence points to a day named before it: "start by then", „wer bis dahin bucht“. */
+  pointsToDay: RegExp;
   /** Where a sentence makes the product it names first the better pick for a need ("Otterly is the better pick if…"). */
   prefersRival: RegExp;
   /** The words a page speaks in as its business (the first person plural): a sentence in them is the business's claim. */
