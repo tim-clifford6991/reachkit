@@ -6,21 +6,25 @@ import type { OwnReads } from "./own-reads";
 import type { ReportChange, StoredAnswer } from "./rescore";
 import type { ScanStatus } from "./store";
 
-/** A `scans` row as stored, with its report's checksum. */
-export interface StoredScanRow {
+/** A stored scan before its report is read. */
+export interface ScanRef {
   id: string;
   domain: string;
   createdAt: string;
+  siteId: string | null;
+  /** The public report of its domain, or its site's newest finished pass. */
+  isCurrent: boolean;
+  freePageState?: string | null;
+}
+
+/** A `scans` row as stored, with its report's checksum. */
+export interface StoredScanRow extends ScanRef {
   status: ScanStatus;
   score: number | null;
   drivers: unknown;
   /** `md5(report::text)`, the guard an apply writes under. */
   md5: string;
   report: unknown;
-  siteId: string | null;
-  /** The public report of its domain, or its site's newest finished pass. */
-  isCurrent: boolean;
-  freePageState?: string | null;
 }
 
 export interface StoredSiteRow {
@@ -69,7 +73,10 @@ export interface SiteWrite {
 }
 
 export interface RescoreStore {
-  scans(): Promise<readonly StoredScanRow[]>;
+  /** Every stored scan that has a report, oldest first. */
+  scans(): Promise<readonly ScanRef[]>;
+  /** One of them with its report; `null` where it is gone. */
+  report(scan: ScanRef): Promise<StoredScanRow | null>;
   /** The home page reads stored for `https://<domain>/`: the ones reports
    *  measured at `onPageAt` are scored with, or every one where it is absent. */
   homeReads(domain: string, onPageAt?: readonly number[]): Promise<readonly StoredRead[]>;
@@ -138,5 +145,6 @@ export interface RescoreQueue {
   /** A request the tick asks for itself (`auto`). */
   ask(mode: RescoreRequest["mode"], at: Date): Promise<void>;
   answer(id: string, answer: RescoreAnswer, o: RescoreOptions): Promise<void>;
-  failed(id: string, error: string, o: Pick<RescoreOptions, "at" | "derivation">): Promise<void>;
+  /** Closes every request started and not finished: its run is over. One still running writes its own answer over this. */
+  failed(error: string, derivation: string | null): Promise<void>;
 }

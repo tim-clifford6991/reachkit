@@ -48,9 +48,7 @@ describe("issue 1481: a deploy that changes how a scan is read is followed by on
           stale: a.stale,
         });
       },
-      async failed(id, error, o) {
-        Object.assign(runs.find((r) => r.id === id)!, { finishedAt: o.at.toISOString(), error, derivation: o.derivation ?? null });
-      },
+      failed: async (error, derivation) => runs.filter((r) => r.started && r.finishedAt === null).forEach((r) => Object.assign(r, { finishedAt: at.toISOString(), error, derivation })),
     };
     /** One tick of `scan/rescore` in production at the deployed derivation. */
     async function tick(derivation = DERIVATION) {
@@ -127,7 +125,8 @@ describe("issue 1481: a deploy that changes how a scan is read is followed by on
     const { queue, runs, tick } = queueOf(db);
     const unreadable: RescoreQueue & RescoreStore = {
       ...queue,
-      scans: async () => [...(await queue.scans()), { ...(await queue.scans())[0]!, id: "00000000-0000-0000-0000-000000000001", report: "not a report" }],
+      scans: async () => [...(await queue.scans()), { ...(await queue.scans())[0]!, id: "00000000-0000-0000-0000-000000000001" }],
+      report: async (ref) => (await queue.report(ref)) ?? { ...(await queue.report({ ...ref, id: near.id }))!, ...ref, report: "not a report" },
     };
     for (let i = 0; i < 2; i += 1) await tick("0a1b2c3d4e5f");
     expect(runs.at(-1)).toMatchObject({ unreadable: 0, held: null });

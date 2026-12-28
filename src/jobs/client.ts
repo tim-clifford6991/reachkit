@@ -114,7 +114,10 @@ export function boundsOf(definition: JobDefinition) {
 export function defineJobs(definition: JobDefinition): PlatformFunction[] {
   // Every retry failed — the platform's dead-letter. The owner is told the job and the error's
   // class, never the event.
-  const onFailure = async ({ error }: { error: unknown }) => {
+  const gaveUp = definition.gaveUp;
+  const onFailure = async ({ error, step }: { error: unknown; step: { run(name: string, body: () => Promise<void>): Promise<unknown> } }) => {
+    // First and in a step, so it is retried and the mail still goes out once, whether or not it closed.
+    if (gaveUp !== undefined) await step.run("gave-up", () => gaveUp(error)).catch(() => console.warn(JSON.stringify({ event: "job_gave_up_failed", job: definition.id })));
     await reportDeadLettered(definition.id, error);
   };
   const perSubject = definition.perSubject;
