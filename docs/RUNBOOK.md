@@ -222,7 +222,7 @@ not in it is unreachable over HTTP. `src/jobs/client.ts` is the only file that n
 | `lead/nurture` | cron `26 * * * *` | retries the free first pages still owed, then advances sequences over `next_touch_at` | |
 | `account/maintenance` | cron `*/15 * * * *` | what falls due at any minute: sign-in chase, payment with no account, hosting-end notice, purge, setup reminder, stuck free scan, cancellation mail, owed mails, destination health, and a cached report at its age or price boundary. Step `due` asks for all of them; each with something due then runs in its own step (`purge`, `owed-mails`, …), retried alone. One step of the job at a time, across ticks | |
 | `account/daily` | cron `10 0 * * *` | what falls due once a day, each in its own step, retried alone: `vendor-days`, `hashes`, `job-days`, `rescore-runs`, `page-html` (up to 96 batches, §8), then from 07:10 UTC `win-back` and `owner-digest`. The run waits between the two groups, so its `job_runs` row is written after 07:10 | |
-| `scan/rescore` | event `scan/rescore` | sent by the deployer once a production build is live, or by hand ("Re-scoring every stored scan" below): re-commits each paying site's week once per planner deploy, then answers the oldest `rescore_runs` request: every stored scan and rival set scored again, dry or applied (issue 1433, "Re-scoring every stored scan" below). Steps: `claim`, then `answer-<id>`; `skipped` / `no-subject`, with no step entered, when a read-only check finds nothing asked or due | |
+| `scan/rescore` | event `scan/rescore` | sent by the deployer once a production build is live, or by hand ("Re-scoring every stored scan" below): re-commits each paying site's week once per planner deploy, then answers the oldest `rescore_runs` request: every stored scan and rival set scored again, dry or applied (issue 1433, "Re-scoring every stored scan" below). Steps: `claim`, then `score-<n>`, on an apply `write-<round>-<n>`, `sites-<n>` and `answer`, each with the request's id, ending itself after 100 s and retried alone; `skipped` / `no-subject`, with no step entered, when a read-only check finds nothing asked or due | |
 | `scan/finish-reads` | event `scan/finish-reads` | sent by a free pass that stored a report with searches it chose and did not read (issue 1440): reads only those, once, inside the free cap the pass already spent from, and rewrites the report through `rescore_scan`. Step: `finish`; `degraded` where a search failed again, `skipped` / `no-subject` where the report has nothing left to finish. Log line `finish_reads` | ● |
 | `lead/first-page` | event `lead/first-page` | sent by `captureLead` after the insert: writes and mails that lead's free page in step `deliver`; `degraded` where nothing arrived yet, and the `lead/nurture` tick retries it. Five at once, ten starts a minute | ● |
 
@@ -710,7 +710,7 @@ the re-score executes to score a scan, followed name by name through imports and
 comments or layout. Types and a lazy `import()` are not followed, so the vendor transport, the copy
 registry and the constants it never reads are not among them; `node scripts/derivation.mjs --files`
 lists the files it reads from). Each run reads every stored report
-once, and per domain only the home reads those reports are scored with. It scores each stored read
+once, one a statement and by its id, and one it moves once more to write it; per domain it reads only the home reads those reports are scored with. It scores each stored read
 from its facts in `fetch_facts` (`src/lib/scan/page-facts.ts`: on-page facts, the pricing link, the
 markets it declares, whether it was a protection's or error page or a render that drew the site),
 kept at the deployed `RK_FACTS_VERSION`, the same fingerprint over the extractor files alone
@@ -723,12 +723,13 @@ from those, never counted as unreadable (owner ruling 50, 2026-11-20); `fetch_te
 text the same way. Old public reports keep working and stop following extractor changes. The account purge deletes a scan's facts by `scan_id` before its `fetches` rows (no cascade, ADR-051), and dropping every row costs one refresh. The run the
 deployer starts finds no run at the deployed derivation and asks one apply itself
 (`auto = true`; `docs/SPEC.md` §2 *Re-score every stored scan*). That run scores every stored
-scan in memory and decides the guard before it writes anything (`RESCORE_GUARD` in
+scan, a domain at a time, and decides the guard before it writes anything (`RESCORE_GUARD` in
 `src/lib/config/constants.ts`: no score moves more than 15 points, no scored scan loses its
 number, no more unreadable scans than the run before, no report with 3 or more measured rivals left with none). Where the guard stops it, it writes
 nothing. Where the guard passes, it writes, and `rescore_scan` raises on a change that did not
 land, so no check run follows. Only when a scan was written by someone else between the read and
-the write does the run read the stored scans again. Any finished run settles the derivation: one
+the write does the run read that scan again. A release with another derivation that goes live meanwhile
+closes the request with an `error` that says so, and the same run asks its own. Any finished run settles the derivation: one
 `rescore_runs` row per scoring deploy. A deploy whose fingerprint did not change asks nothing.
 Dev's runs never ask: it reads the same database with newer code. Answered runs are kept 30 days
 (`RESCORE_RUNS_KEPT_DAYS`, pruned by `account/daily`); the newest, those at the deployed derivation and any not finished stay.
@@ -743,7 +744,8 @@ from rescore_runs order by requested_at desc limit 6;
 
 **A held run.** `held` says why the guard stopped the apply before it wrote anything, or that a
 scan written after the read still moves; `error` says a run failed, or how many reports could not be
-written: the others were, and the job's retry tries only those again. Nothing more is asked at that
+written: the others were, and those were tried three times. A run whose step is cut off at 300 s on every retry is
+closed the same way, so it blocks no later release. Nothing more is asked at that
 derivation, and every run records `scan/rescore` as `degraded` at `rescore-held` in `job_runs`
 until it moves on. Each public report in `stale_scans` says when it was read and that the reading
 has changed since. Read the summary (step 2 below). If the moves are the change you meant, ask the

@@ -40,6 +40,9 @@ export const KNOWN_CONTENT = Object.freeze({
   COVERED_MIN: 0.6,
   /** A live page of ours answers a row's question at the commit from here, by its title or answer-box question. */
   LIVE_TWIN_MIN: 0.55,
+  /** A page of the site carries a finished page from here: this share of its five-word runs stands in the page's own text.
+   *  Half allows for an edited copy; two pages of one site on near subjects share at most 14 in a hundred. */
+  CARRIED_MIN: 0.5,
   HEADINGS_COMPARED: 12,
   INVENTORY_MAX: 100,
   /** How many rows the database's own narrowing hands back for one topic.

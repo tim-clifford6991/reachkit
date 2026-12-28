@@ -1,4 +1,5 @@
 // The re-score's store and queue in the database.
+import { createHash } from "node:crypto";
 import { AI_OVERVIEW_TEXT_MAX_CHARS } from "@/lib/config/constants";
 import { everyRow } from "@/lib/db/rows";
 import { OWN_FETCH_SOURCE } from "@/lib/measure/own-fetch";
@@ -7,29 +8,9 @@ import { deployedFactsVersion, type RunRecord } from "./derivation";
 import { checked, factsLoader } from "./fetch-facts";
 import { homeReadsFor, type HomeReadRow, type StoredRead } from "./home-reads";
 import { livePagesAt, oursPicked, type OwnReadRow, type OwnReads } from "./own-reads";
-import type { RescoreQueue, RescoreRequest, RescoreStore, StoredScanRow, StoredSiteRow } from "./rescore-port";
+import type { RescoreQueue, RescoreRequest, RescoreStore, StoredSiteRow } from "./rescore-port";
 import type { ScanStatus } from "./store";
 import type { Json } from "@/lib/db";
-
-// Each report is copied and checksummed whole, so a page's cost is its bytes: few enough that a page of heavy ones is quick on a busy database.
-const PAGE = 5;
-const TIMED_OUT = "canceling statement due to statement timeout";
-// For the whole read, not each page: a database that stays too busy fails the run inside its job step.
-const REPEATS = 5;
-const REPEAT_AFTER_MS = 3000;
-
-interface ScanRecord {
-  id: string;
-  domain: string;
-  created_at: string;
-  status: ScanStatus;
-  score: number | null;
-  drivers: unknown;
-  report: unknown;
-  report_md5: string;
-  site_id: string | null;
-  is_current: boolean | null;
-}
 
 async function adminClient() {
   const { dbAdmin } = await import("@/lib/db");
@@ -56,47 +37,26 @@ export function databaseRescore(client: typeof adminClient = adminClient, facts:
     readBytes: () => ({ ...bytes }),
     async scans() {
       const db = await client();
-      const out: StoredScanRow[] = [];
-      let after: ScanRecord | undefined;
-      let limit = PAGE;
-      for (let repeats = 0; ; ) {
-        // The first page asks from null; the generated argument types leave null out.
-        const from = { p_after_created_at: after?.created_at ?? null, p_after_id: after?.id ?? null } as { p_after_created_at?: string; p_after_id?: string };
-        const read = await db.rpc("rescore_reports", { ...from, p_limit: limit });
-        if (read.error?.message === TIMED_OUT) {
-          if (repeats === REPEATS) throw new Error(`the stored reports could not be read, ${REPEATS + 1} requests timed out: ${TIMED_OUT}`);
-          repeats += 1;
-          console.warn(JSON.stringify({ event: "rescore_page_timeout", limit, repeats }));
-          limit = Math.ceil(limit / 2);
-          await new Promise((go) => setTimeout(go, REPEAT_AFTER_MS));
-          continue;
-        }
-        const page = (got(read) ?? []) as unknown as ScanRecord[];
-        for (const s of page) {
-          out.push({
-            id: s.id,
-            domain: s.domain,
-            createdAt: s.created_at,
-            status: s.status,
-            score: s.score,
-            drivers: s.drivers,
-            md5: s.report_md5,
-            report: s.report,
-            siteId: s.site_id,
-            isCurrent: s.site_id === null && s.is_current === true,
-            freePageState: null,
-          });
-        }
-        if (page.length < limit) break;
-        after = page.at(-1);
-        limit = PAGE;
-      }
-      // `rescore_reports` returns no `free_page_state`: the written scans are read beside it, by key.
-      const states = await everyRow((part) => db.from("scans").select("id").in("id", part).eq("free_page_state", "written").order("id"), out.map((s) => s.id));
-      const written = new Set(got(states)?.map((row) => row.id));
+      const rows = got(
+        await everyRow(() => db.from("scans").select("id, domain, created_at, status, site_id, is_current, free_page_state").not("report", "is", null).order("created_at").order("id"))
+      );
       // Oldest first, so the last finished pass kept for each site is its newest.
-      const newest = new Map(out.flatMap((s) => (s.siteId === null || s.status === "failed" ? [] : [[s.siteId, s.id] as const])));
-      return out.map((s) => ({ ...s, isCurrent: s.siteId === null ? s.isCurrent : newest.get(s.siteId) === s.id, freePageState: written.has(s.id) ? "written" : null }));
+      const newest = new Map(rows.flatMap((s) => (s.site_id === null || s.status === "failed" ? [] : [[s.site_id, s.id] as const])));
+      return rows.map((s) => ({
+        id: s.id,
+        domain: s.domain,
+        createdAt: s.created_at,
+        siteId: s.site_id,
+        isCurrent: s.site_id === null ? s.is_current === true : newest.get(s.site_id) === s.id,
+        freePageState: s.free_page_state === "written" ? "written" : null,
+      }));
+    },
+    async report(scan) {
+      const db = await client();
+      // One report a statement, by key and as text: a heavy one is unpacked once, and its checksum is taken here.
+      const row = got(await db.from("scans").select("status, score, drivers, report::text").eq("id", scan.id))[0];
+      if (row === undefined || row.report === null) return null;
+      return { ...scan, status: row.status as ScanStatus, score: row.score, drivers: row.drivers, md5: createHash("md5").update(row.report).digest("hex"), report: JSON.parse(row.report) as unknown };
     },
     async homeReads(domain, onPageAt) {
       const db = await client();
@@ -234,12 +194,9 @@ export function databaseRescore(client: typeof adminClient = adminClient, facts:
           .eq("id", id)
       );
     },
-    async failed(id, error, o) {
+    async failed(error, derivation) {
       checked(
-        await (await client())
-          .from("rescore_runs")
-          .update({ finished_at: o.at.toISOString(), error, derivation: o.derivation ?? null })
-          .eq("id", id)
+        await (await client()).from("rescore_runs").update({ finished_at: new Date().toISOString(), error, derivation }).not("started_at", "is", null).is("finished_at", null)
       );
     },
   };

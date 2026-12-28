@@ -141,3 +141,11 @@ describe.each([
     }
   });
 });
+
+it("says each goes live in a week of several pages with one still to come", () => {
+  const drafts = FIXTURE_CALENDAR_FACTS.drafts.map((draft) => (draft.scheduledFor < "2026-09-20" ? { ...draft, state: "published" as const } : draft));
+  const { today, week, screen } = screenOf({ ...FIXTURE_CALENDAR_FACTS, drafts, now: at("2026-09-20T15:00:00Z") }, FIXTURE_PLAN_HEAD);
+  const pages = week.cells.filter((cell) => cell.page !== null);
+  expect([pages.length > 1, pages.filter((cell) => cell.day >= today && cell.page?.stage !== "live").length]).toEqual([true, 1]);
+  expect(screen.head.line).toContain("each goes live at");
+});

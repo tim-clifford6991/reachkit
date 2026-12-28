@@ -146,6 +146,8 @@ export interface JobDefinition {
    *  rather than running them in its own invocation. Keyed by the event's
    *  `key`; `concurrency` and `throttle` bound it. */
   readonly perSubject?: (input: JobInput) => Promise<Outcome>;
+  /** Settles what a run left open once every retry of it failed, a step cut off among them. */
+  readonly gaveUp?: (error: unknown) => Promise<void>;
   /** On the function that carries event data: `perSubject` where there is
    *  one, the job itself otherwise. */
   readonly concurrency?: readonly JobConcurrency[];

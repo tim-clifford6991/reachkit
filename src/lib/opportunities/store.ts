@@ -266,6 +266,13 @@ export function supabaseOpportunityStore(): OpportunityStore {
     footprintOpened: async (siteId) => (await import("@/lib/ops/events")).opsEventHeld("market_footprint", siteId, "open"),
     researchHeld: async (siteId, rows, now) => (await import("@/lib/generate/research-queue")).researchHeld(siteId, rows, now),
     freePageSearch: async (siteId) => (await import("@/lib/mail/leads/store")).freePageSearch(siteId),
+    async freePageLive(siteId) {
+      const held = await (await import("@/lib/free-page/live")).pageOnOwnSite(siteId);
+      if (held === null) return null;
+      const [row] = await rowsById([held.topicId]);
+      // Under the title it was written with: the customer may have given theirs another.
+      return row === undefined ? null : { url: "", publishedAt: new Date(row.created_at), row: readOpportunity(row), title: held.page.title, markdown: held.page.draft.body_md ?? "" };
+    },
     openFootprint: async (siteId, row) => void (await (await import("@/lib/ops/events")).claimOpsEvent("market_footprint", siteId, "open", row)),
 
     setReadiness: (opportunityId, reason) => updateRow("setReadiness", opportunityId, { ready: reason === null, unready_reason: reason }),

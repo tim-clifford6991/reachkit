@@ -76,7 +76,10 @@ async function isGone(lead: LeadRow, now: Date): Promise<boolean> {
 /** The job's body: writes the page where it is owed, then tells every address that waits for the same one. */
 export async function deliverFlowPage(lead: LeadRow, now: Date): Promise<DeliveryOutcome> {
   if (await isGone(lead, now)) return NONE;
-  const outcome = await tell(lead, await writePage(visitOfLead(lead), now), now);
+  const standing = await writePage(visitOfLead(lead), now);
+  // Asked again: the writing takes a minute, and a removal in it stops the mail to everyone waiting.
+  if (await isGone(lead, now)) return NONE;
+  const outcome = await tell(lead, standing, now);
   if (outcome.delivered !== "none") {
     for (const other of await waitingLeads()) {
       if (other.id === lead.id || other.domain !== lead.domain) continue;
