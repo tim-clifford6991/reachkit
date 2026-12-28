@@ -27,7 +27,6 @@ import { gscClient, gscPool } from "@/lib/vendors/gsc";
 import { isTestCustomer } from "@/lib/test-customer/mark";
 import { isOwnHost } from "@/lib/publish/destinations/hosted/label";
 import { removeProjectDomain } from "@/lib/vendors/vercel/domains";
-import { NO_PLAN_RUNNING } from "../billing";
 import { identityAuth } from "../identity/auth";
 import { everyRow } from "@/lib/db/rows";
 
@@ -188,6 +187,8 @@ export function supabaseLifecycleStore(): LifecycleStore {
     },
 
     async stampTombstone(userId, a) {
+      // Imported at the call: the purge reads this store and needs nothing of billing.
+      const { NO_PLAN_RUNNING } = await import("../billing");
       const { data, error } = await dbAdmin()
         .from("users")
         .update({
