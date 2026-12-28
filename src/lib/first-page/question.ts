@@ -39,7 +39,7 @@ const READ_SCHEMA = z.strictObject({
   proof: z.array(z.strictObject({ url: z.string(), words: z.string() })),
 });
 const JUDGE_SCHEMA = z.strictObject({
-  verdicts: z.array(z.strictObject({ index: z.number(), met: z.enum(["fully", "partly", "no"]), best: z.enum(["one_to_choose", "advice", "explanation", "about_this_business"]), page: z.string().nullable(), lasts: z.boolean(), sameAs: z.number().nullable(), whose: z.enum(["business", "other"]), askFirst: z.boolean(), asked: z.enum(["often", "sometimes", "rarely"]), ask: z.string(), title: z.string() })),
+  verdicts: z.array(z.strictObject({ index: z.number(), met: z.enum(["fully", "partly", "no"]), best: z.enum(["one_to_choose", "advice", "explanation", "about_this_business"]), page: z.number().nullable(), about: z.string(), is: z.enum(["this_need", "wider", "passing"]), lasts: z.boolean(), sameAs: z.number().nullable(), whose: z.enum(["business", "other"]), askFirst: z.boolean(), asked: z.enum(["often", "sometimes", "rarely"]), ask: z.string(), title: z.string() })),
   proof: z.array(z.strictObject({ index: z.number(), whose: z.enum(["business", "other"]) })),
 });
 
@@ -47,13 +47,13 @@ type Proposed = z.infer<typeof READ_SCHEMA>["questions"][number];
 type Read = z.infer<typeof READ_SCHEMA>;
 
 /** What each proposed question came to, for the owner's report. */
-export type Verdict = Proposed & { refused: "advice" | "not_theirs" | "answered" | "dated" | "unsupported" | "ask_first" | "unjudged" | "repeats" | null; by?: string };
+export type Verdict = Proposed & { refused: "advice" | "not_theirs" | "answered" | "dated" | "unsupported" | "ask_first" | "unjudged" | "repeats" | null };
 
 const READ_TASK = [
   "`pages` are the text of one business's website, or, where `told` is true, what its owner says of it. Read them all, then return `business`, `count` `questions` and `proof`.",
   "`business`: `name` as it calls itself; `category`, what it is, in two to five words; `sells`, up to eight things it sells, in its words, the main ones first; `town`, the one town or city it serves, null where it serves several or sells online; `country`, the two-letter code of the country its customers are in, null where nothing says; `competitors`, other businesses or products these pages name as alternatives to it, usually none; `tone`, how the pages speak to a customer, in one plain sentence that says whether they write as \"we\", \"I\" or by name.",
   "Each of `questions` is what one real customer would type to ChatGPT when they want somebody to buy from and do not know this business. They want a name back: a place, a firm, a person or a product. Check each one before you keep it: if a good answer could be given without naming anyone, it asks for advice and is not one. Whether something is worth doing, how to do it, what is a good way to do it, what it should cost and which kind to choose are all advice. This business itself is the name they get: a customer, a partner, a member or an example these pages show is another business, and what is said of it answers nothing here.",
-  "`need` comes first: who asks, what they need and what makes theirs different, in at most twelve words. It is a need people go looking for a business over: the job they want done, the meal, the thing or the tool. How a business takes payment, answers messages or keeps its records is never such a need, unless that is what it sells. No page of this website may already be about it. A business writes a page for each thing it sells, so the plain question for a service or a product is nearly always taken. Look instead where no page looks: one kind of customer, an occasion, a place it serves, a time, a size, a diet, something that has gone wrong, or two of its offers wanted together. The facts are there, in the detail of a page about something else, or on two or three pages at once. On a website of one page nothing but that page's own main subject is taken.",
+  "`need` comes first: who asks, what they need and what makes theirs different, in at most twelve words. It is a need people go looking for a business over: the job they want done, the meal, the thing or the tool. How a business takes payment, answers messages or keeps its records is never such a need, unless that is what it sells. No page of this website may already be about it. A business writes a page for each thing it sells, so the plain question for a service or a product is nearly always taken. Look instead where no page looks: one kind of customer, an occasion, a time, a size, a diet, something that has gone wrong, or two of its offers wanted together. What a page is about is taken in every place the business serves: another town makes no other need. The facts are there, in the detail of a page about something else, or on two or three pages at once. On a website of one page nothing but that page's own main subject is taken.",
   "`question` says it aloud: one sentence, at most 16 words, one need and one clause, as this customer would say it to a friend, in words that people outside the trade use every day. It asks who, where or which one, so that it plainly wants a name, with the town or area where the business serves one. Never this business's name, never its headings, slogans or its own words for a service, never a keyword phrase with a question word in front, never today, tonight, this week or a season.",
   "`title` is the title of the page that would answer it on this business's own website: what this customer gets and where, by the name of the town or area `question` names and never as \"here\", in the customer's own words for it, at most 60 characters. It is a statement and not a question, does not repeat `question`, never reads as the name of a feature or a department, and holds no price or other figure, no year and no praise. Where `facts` only tell of one job or one customer and nothing in `sells` is that very thing, it says that this was done, not that it is a service.",
   `\`facts\` are two to five passages that answer it, most decisive first, one of them the thing that makes this business an answer: \`words\` copied exactly, character for character, at most 30 words, from the page at \`url\`. Return no question whose need the pages do not meet in so many words: that it might is not enough. ${REACHES_NO_FURTHER}`,
@@ -65,8 +65,8 @@ const JUDGE_TASK = [
   "`questions` were written as what a customer asks ChatGPT when looking for a business, each with `facts`, the passages of the website of `business` that are to answer it. `pages` say what each page of that website is about. Judge every question by itself and strictly, and return one verdict each, with its `index`.",
   `\`met\`: whether those \`facts\` alone let this business say yes to exactly this question. \`fully\`, where they say so of the very thing asked for; \`partly\`, where they say it only of something wider, of some of it or of something else; \`no\`, where they do not. ${REACHES_NO_FURTHER} Be strictest where a wrong yes could harm the person or cost them money.`,
   "`best`: what the most useful answer to it would be. `one_to_choose`, where it has to name a business, a place, a person or a product and would be no answer without, also where it looks for a product or a firm that can do one particular thing; `advice`, where telling the person what to do, whether to or how would satisfy them; `explanation`, where it asks what something is, how it works or why; `about_this_business`, where only a customer who already knows `business` would ask it.",
-  "`page`: the `url` of the page that is already about this very need, so that a customer who asked it and landed there would call it the answer; otherwise null. A page about the service or product in general is about a question that asks for just that. It is not about one that turns on a detail, a kind of customer or a combination the page only mentions. A price list or a menu is about none of the things it lists. A home page is about the business as a whole: it answers a question that asks for this kind of business and nothing more, and none that asks for one thing it mentions.",
-  "`whose`: `business`, where `business` itself is what the person would be sent to; `other`, where it would be somebody its pages only show: one of its customers, partners or members, or an example.",
+  "`page`, `about` and `is` say how near this website already comes to the need. `page`: the `index` of the page in `pages` whose own subject comes nearest to it, wherever the `facts` stand; null where none comes near. `about`: that page's subject, in at most six words. `is`, read off `about` and not off what the page also names: `this_need`, where the page is there for this very need, so that a customer who asked and landed on it would look no further; `wider`, where it is about the service or product in general and the question turns on a detail, a kind of customer or a combination; `passing`, where it is about something else or about many things at once, such as the business as a whole, all it offers, what customers say of it or where it works, however plainly it names the need. A page about a service or a product is `this_need` for a question that asks for just that, also in one of the places the business serves. The home page is so only for a question that asks for this kind of business and nothing more. A price list or a menu is there for none of the things it lists.",
+  "`whose`: `business`, where `business` itself is what the person would be sent to; `other`, where it would be somebody its pages only show: one of its customers, partners or members, or an example. What a customer says of `business` is about `business`.",
   "`askFirst`: true where the question turns on an allergy, a diet, health or safety and the honest answer those `facts` allow is only that the person has to ask first; false where they state plainly that it is so.",
   "`lasts`: false where the question or its `title` is true only for a time, or names a day, a date, a season or an event that passes.",
   "`sameAs`: the `index` of an earlier question with the same need in other words, so that one page would answer both; otherwise null.",
@@ -127,12 +127,15 @@ function worded(q: Proposed, verdict: Judgement | undefined, town: string, pages
   return { ...q, question, title };
 }
 
+/** Only a page there for the very need is repeated by another: one that names it beside other things leaves it open. */
+const repeatsPage = (verdict: Judgement): boolean => verdict.page !== null && verdict.is === "this_need";
+
 /** Why a question is not one to write, or `null`. */
-function refusal(q: Proposed, verdict: Judgement | undefined, passages: readonly Passage[]): Pick<Verdict, "refused" | "by"> {
+function refusal(q: Proposed, verdict: Judgement | undefined, passages: readonly Passage[]): Pick<Verdict, "refused"> {
   if (verdict === undefined) return { refused: "unjudged" };
   if (verdict.best !== "one_to_choose") return { refused: "advice" };
   if (verdict.whose !== "business") return { refused: "not_theirs" };
-  if (verdict.page !== null) return { refused: "answered", by: verdict.page };
+  if (repeatsPage(verdict)) return { refused: "answered" };
   if (!verdict.lasts) return { refused: "dated" };
   if (verdict.met !== "fully" || passages.length === 0 || !isTitle(q.title, q.question)) return { refused: "unsupported" };
   // Its page could only say to ask, so it would be stopped.
@@ -142,11 +145,12 @@ function refusal(q: Proposed, verdict: Judgement | undefined, passages: readonly
 
 const OFTEN = { often: 2, sometimes: 1, rarely: 0 } as const;
 
-/** Judges what was proposed, best first: how many customers have the need, then the order proposed. `town` is the one the business serves. */
+/** Judges what was proposed, best first: how many customers have the need, then how far the nearest page is from it, then the order proposed. `town` is the one the business serves. */
 export function judged(proposed: readonly Proposed[], verdicts: readonly Judgement[], pages: readonly ReadPage[], town: string | null = null): Verdict[] {
   const of = new Map(verdicts.map((verdict) => [verdict.index, verdict]));
   const rank = (i: number) => OFTEN[of.get(i)?.asked ?? "rarely"];
-  const order = proposed.map((_, i) => i).sort((a, b) => rank(b) - rank(a) || a - b);
+  const near = (i: number) => (of.get(i)?.page != null && of.get(i)?.is === "wider" ? 1 : 0);
+  const order = proposed.map((_, i) => i).sort((a, b) => rank(b) - rank(a) || near(a) - near(b) || a - b);
   const kept = new Set<number>(), text = plain(pages.map((page) => page.text).join("\n"));
   return order.map((i) => {
     const verdict = of.get(i), q = worded(proposed[i]!, verdict, town ?? "", text);
@@ -178,7 +182,7 @@ export async function chooseQuestion(c: CostContext, site: SiteRead): Promise<Me
     const proof = proofOf(site, read.proof);
     const verdicts = await llm(c, {
       site: "first-page.judge", tier: "sonnet", schema: JUDGE_SCHEMA, locale: site.locale,
-      input: { task: JUDGE_TASK, business: { name: read.business.name, category: read.business.category, town: read.business.town }, pages: about, questions: read.questions.map(({ question, title, facts }, index) => ({ index, question, title, facts: facts.flatMap((fact) => found(fact, site.pages)?.words ?? []) })), proof: proof.map((passage, index) => ({ index, ...passage })) },
+      input: { task: JUDGE_TASK, business: { name: read.business.name, category: read.business.category, town: read.business.town }, pages: about.map((page, index) => ({ index, ...page })), questions: read.questions.map(({ question, title, facts }, index) => ({ index, question, title, facts: facts.flatMap((fact) => found(fact, site.pages)?.words ?? []) })), proof: proof.map((passage, index) => ({ index, ...passage })) },
     });
     return verdicts.kind === "unmeasured" ? verdicts : { ...verdicts, value: {
       verdicts: judged(read.questions, verdicts.value.verdicts, site.pages, read.business.town),

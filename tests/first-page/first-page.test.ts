@@ -45,7 +45,7 @@ const ANSWERS: Record<string, unknown> = {
   },
   "first-page_judge": {
     verdicts: ["advice", ...Array(7).fill("one_to_choose")].map((best, index) => ({
-      index, best, met: index === 4 ? "partly" : "fully", page: index === 1 ? HOME : null, lasts: true, sameAs: null, whose: index === 6 ? "other" : "business", askFirst: index === 7, asked: index === 3 ? "sometimes" : index === 5 ? "rarely" : "often",
+      index, best, met: index === 4 ? "partly" : "fully", page: index === 1 ? 0 : null, about: "", is: index === 1 ? "this_need" : "passing", lasts: true, sameAs: null, whose: index === 6 ? "other" : "business", askFirst: index === 7, asked: index === 3 ? "sometimes" : index === 5 ? "rarely" : "often",
       ask: index === 3 ? QUESTION : "", title: index === 3 ? TITLE : "",
     })),
     proof: [{ index: 0, whose: "business" }],
@@ -92,7 +92,7 @@ vi.mock("@anthropic-ai/sdk", () => ({
         if (world.down.has(name) || (name === "first-page_check" && --world.looks < 0) || (fixing && world.down.has("fix"))) throw new Error("unavailable");
         const writing = JSON.stringify(ANSWERS["first-page_write"]).replace(MOST, `${MOST}${world.adds}`);
         const written = { ...JSON.parse(world.clean || (fixing && world.mends) ? writing.replace(` ${LEAP}`, "") : writing), ...(world.answer === "" || (fixing && world.restores) ? {} : { answer: world.answer }), ...(name === "first-page_write" && --world.broken >= 0 ? { takeaways: `["Sie finden uns "hier"."]` } : {}) };
-        const verdicts = (ANSWERS["first-page_judge"] as { verdicts: object[] }).verdicts.map((verdict) => ({ ...verdict, ...(world.covered ? { page: CAKES } : {}) }));
+        const verdicts = (ANSWERS["first-page_judge"] as { verdicts: object[] }).verdicts.map((verdict) => ({ ...verdict, ...(world.covered ? { page: 1, is: "this_need" } : {}) }));
         return { content: [{ type: "tool_use", input: name === "first-page_check" ? checked(sent) : name === "first-page_write" ? written : name === "first-page_judge" ? { ...(ANSWERS[name] as object), verdicts } : ANSWERS[name] }], stop_reason: "tool_use", usage: { input_tokens: world.tokens, output_tokens: 1500 } };
       },
     };
@@ -422,6 +422,14 @@ describe("the free first page", () => {
     expect([on("unregistered, now registered.", "registered"), on("当店は東京都の認定店です。", "東京都")]).toEqual(["registered", "東京都"]);
     const keys = (pack: typeof none) => templateOf(pack).sections.map((section) => section.key);
     expect([keys(none), keys(some)]).toEqual([["what", "price", "visit", "next"], ["what", "price", "visit", "proof", "next"]]);
+  });
+
+  it("counts a question as answered only by a page there for that need, and takes the one no page comes near first", async () => {
+    const { judged } = await import("@/lib/first-page/question");
+    const site = [{ url: HOME, title: "", h1: "", text: LAST, readAt: "" }], verdict = (ANSWERS["first-page_judge"] as { verdicts: Parameters<typeof judged>[1] }).verdicts[3]!;
+    const near = [["this_need", 0], ["wider", 0], ["passing", 0], ["this_need", null]] as const;
+    const told = judged(near.map((_, i) => asked(`Wer backt Torte ${"ABCD"[i]}?`, TITLE)), near.map(([is, page], index) => ({ ...verdict, index, is, page, ask: "", title: "", asked: "often" })), site);
+    expect(told.map(({ question, refused }) => [question.at(-2), refused])).toEqual([["A", "answered"], ["C", null], ["D", null], ["B", null]]);
   });
 
   it("asks for the visitor's own words where every question has its page, and repeats none of theirs", async () => {
