@@ -4,7 +4,6 @@ import type { DeliveryOutcome } from "@/lib/mail/leads/giveaway";
 import { hoursAfter } from "@/lib/mail/leads/clock";
 import { leadStore, type LeadRow } from "@/lib/mail/leads/store";
 import { tellOnce, tellOwner } from "@/lib/mail/ops/incident";
-import { suppressionState } from "@/lib/mail/leads/suppress";
 import { sendEmail } from "@/lib/mail/send";
 import { buildFlowAsk, buildFlowFailed, buildFlowPage } from "@/lib/mail/templates/first-page/flow";
 import type { LeadMail } from "@/lib/mail/templates/first-page";
@@ -124,12 +123,12 @@ export async function dueFlowPages(now: Date): Promise<readonly string[]> {
   return due;
 }
 
-/** The link once more, at most once a day, to an address that asked for a second page and stopped no mail. */
+/** The link once more, at most once a day, to an address that asked for a second page. It is the mail they ask for, so an opt-out does not stop it, and it promises no notes. */
 export async function mailAgain(lead: LeadRow, now: Date): Promise<void> {
   const row = await pageRowFor(visitOfLead(lead));
   const standing = row === null ? null : standingOf(row);
-  if (standing?.kind !== "page" || (await suppressionState(lead.email)) !== "send") return;
+  if (standing?.kind !== "page") return;
   const taken = await leadStore().isRemoved(lead.domain);
   if (!taken.ok || taken.removed) return;
-  await sendEmail({ kind: "first-page", to: lead.email, event: `${lead.id}/again/${now.toISOString().slice(0, 10)}`, ...buildFlowPage(lead, standing.page, now, standing.words) });
+  await sendEmail({ kind: "first-page", to: lead.email, event: `${lead.id}/again/${now.toISOString().slice(0, 10)}`, ...buildFlowPage(lead, standing.page, now, standing.words), reason: "flow.mail.reason.plain" });
 }

@@ -118,6 +118,7 @@ export const FREE_PAGE_COPY = Object.freeze({
   "flow.kept.title": "We’ll Mail Your Page on {day}",
   "flow.kept.title.undated": "We’ll Mail Your Page",
   "flow.kept.line": "We write a limited number of free pages each day. Yours is saved, with nothing more to do.",
+  "flow.kept.button": "See What We Do Each Week",
   "flow.mailbox.title": "Check Your Mailbox",
   "flow.mailbox.line": "We write one free page for each email address. If you’ve had yours, the link is on its way again.",
   "flow.none.title": "No Free Page for This Website",
