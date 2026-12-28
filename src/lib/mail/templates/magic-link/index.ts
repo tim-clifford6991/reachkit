@@ -24,7 +24,8 @@ const PAID_REASON = "mail.reason.paid" satisfies CopyKey;
 const PAID_LINE = "mail.magicLink.paid.line" satisfies CopyKey;
 const PAID_BODY = "mail.magicLink.paid.body" satisfies CopyKey;
 const PAID_ACTION = "mail.magicLink.paid.action" satisfies CopyKey;
-const PAID_PREHEADER = "mail.account.chase.preheader" satisfies CopyKey;
+const PAID_PREHEADER = "mail.magicLink.paid.preheader" satisfies CopyKey;
+const BACK_PREHEADER = "mail.account.chase.preheader" satisfies CopyKey;
 const BACK_SUBJECT = "mail.cameBack.subject" satisfies CopyKey;
 const BACK_HEADING = "signin.heading" satisfies CopyKey;
 const BACK_LINE = "mail.cameBack.line" satisfies CopyKey;
@@ -82,7 +83,7 @@ export function buildCameBack(a: { href: string; address: string } & CameBack): 
   const say = (text: CopyKey): MailBlock => ({ block: "paragraph", text });
   return {
     subject: BACK_SUBJECT,
-    preheader: PAID_PREHEADER,
+    preheader: BACK_PREHEADER,
     reason: BACK_REASON,
     blocks: [
       { block: "heading", text: BACK_HEADING },

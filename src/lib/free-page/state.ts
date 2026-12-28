@@ -46,7 +46,7 @@ export async function soldAs(lead: Pick<LeadRow, "scan_id" | "domain">): Promise
 export async function flowStateOf(lead: LeadRow, now: Date): Promise<FlowState | { kind: "site"; siteId: string }> {
   const siteId = await soldAs(lead);
   if (siteId === "taken") return { kind: "taken", domain: lead.domain };
-  if (siteId !== null) return (await setUp(siteId)) ? { kind: "site", siteId } : { kind: "setup", domain: lead.domain, first: await pageGoesFirst(siteId) };
+  if (siteId !== null) return (await setUp(siteId)) ? { kind: "site", siteId } : { kind: "setup", domain: lead.domain, first: await pageGoesFirst(siteId).catch(() => false) };
   const row = await pageRowFor({ id: lead.scan_id, domain: lead.domain });
   // The job makes the row where the form could not.
   const standing: Standing = row === null ? { kind: "writing", stages: [], startedAt: now.toISOString() } : standingOf(row);

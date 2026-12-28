@@ -104,6 +104,8 @@ export async function sendDraftReadyMail(a: {
   const mail = buildDraftReady({
     telling: telling as TellableTelling,
     first: draft.first,
+    // Unread, it is told as any first page.
+    readBefore: draft.first && page.free && (await import("@/lib/free-page/live").then((live) => live.readBeforeBuying(draft.siteId)).catch(() => false)),
     ...(news === null ? {} : { connected: news.connected, found: news.found }),
     ...(page.page === null ? {} : { page: page.page }),
     ...(page.why === null ? {} : { why: page.why }),
@@ -152,29 +154,29 @@ export async function sendDraftReadyMail(a: {
  *  No title means not in review, so `null`; a `fix` opportunity cannot reach this mail (§9), so its why-data is `null`. */
 async function readPage(
   draftId: string
-): Promise<{ page: DraftReadyPage | null; why: DraftReadyWhy | null }> {
+): Promise<{ page: DraftReadyPage | null; why: DraftReadyWhy | null; free: boolean }> {
   const { data, error } = await dbAdmin()
     .from("drafts")
-    .select("title, body_md, opportunity_id, grounded_fact, sites(language)")
+    .select("title, body_md, opportunity_id, grounded_fact, free:meta->free_page, sites(language)")
     .eq("id", draftId)
     .limit(1);
   if (error !== null) throw new Error(`sendDraftReadyMail(${draftId}): ${error.message}`);
 
   const row = data?.[0];
-  const title = row?.title ?? null;
+  const title = row?.title ?? null, free = row?.free === true;
   // The page's first lines (SPEC §8), cut as every page mail cuts them: the mail is where a reader decides to open the page.
   const page: DraftReadyPage | null =
     title === null || title === "" ? null : { title: pageTitle(title, row?.sites?.language), markdown: firstLinesText(row?.body_md ?? "") };
 
   const opportunityId = row?.opportunity_id ?? null;
-  if (opportunityId === null) return { page, why: null };
+  if (opportunityId === null) return { page, why: null, free };
 
   const choice = await explainChoice(opportunityId);
-  if (choice === null) return { page, why: null };
+  if (choice === null) return { page, why: null, free };
 
   const evidence = choice.evidence;
   // Two of §7's three families carry a search and volume; `fix` carries a barrier and says nothing here.
-  if (evidence.family === "fix") return { page, why: null };
+  if (evidence.family === "fix") return { page, why: null, free };
 
   // The other fact rows, read off what was stored at choice: who answers today, the site's band, and the grounding page.
   const answered = answeredBy(evidence.target?.engines ?? []);
@@ -189,7 +191,7 @@ async function readPage(
     ...(source === undefined ? {} : { writtenFrom: source }),
   };
 
-  return { page, why };
+  return { page, why, free };
 }
 
 /** The page's address in the app, off the deployment's binding as the stop link is. */

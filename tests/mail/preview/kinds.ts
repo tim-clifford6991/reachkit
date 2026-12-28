@@ -273,7 +273,7 @@ export async function composePaidAgain(sample: "ended" | "paused" | "second" | "
 }
 
 /** The first day's mails, each state a send can take (SPEC §8, Onboarding mails). */
-export async function composeDayOne(sample: "paid" | "paid-page" | "found" | "found-waiting" | "connected" | "first" | "first-connected" | "first-waiting" | "remind-page"): Promise<PreviewMail> {
+export async function composeDayOne(sample: "paid" | "paid-page" | "found" | "found-waiting" | "connected" | "first" | "first-read" | "first-connected" | "first-waiting" | "remind-page"): Promise<PreviewMail> {
   const composeMail = await composer();
   if (sample === "paid" || sample === "paid-page") {
     const { buildPaidMagicLink } = await import("../../../src/lib/mail/templates/magic-link");
@@ -290,7 +290,7 @@ export async function composeDayOne(sample: "paid" | "paid-page" | "found" | "fo
   }
   const { buildDraftReady } = await import("../../../src/lib/mail/templates/draft-ready");
   const waiting = { ...PREVIEW_TELLING, destination: { site: "blog.example.com", copy: "mail.draftReady.dest.addressNotConnected" } } as TellableTelling;
-  const mail = buildDraftReady({ telling: sample === "first-waiting" ? waiting : PREVIEW_TELLING, first: true, connected: sample === "first-connected", found: { domain: "example.com", n: 14 }, publishesAt: "Sep 9, 2026, 10:00 AM EDT", stopHref: `${APP}/veto/preview`, readHref: `${APP}/app/draft/preview`, page: PREVIEW_PAGE, why: PREVIEW_WHY });
+  const mail = buildDraftReady({ telling: sample === "first-waiting" ? waiting : PREVIEW_TELLING, first: true, readBefore: sample === "first-read", connected: sample === "first-connected", found: { domain: "example.com", n: 14 }, publishesAt: "Sep 9, 2026, 10:00 AM EDT", stopHref: `${APP}/veto/preview`, readHref: `${APP}/app/draft/preview`, page: PREVIEW_PAGE, why: PREVIEW_WHY });
   return composeMail({ kind: "draft-ready", ...mail });
 }
 
