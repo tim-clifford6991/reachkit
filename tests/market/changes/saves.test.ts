@@ -30,7 +30,7 @@ const { saveCategory, saveDomain, saveLocale, saveRivals } = await import("@/lib
 const { afterSave } = await import("@/app/(account)/app/_shell/written");
 const { copy } = await import("@/lib/presentation/copy");
 const { concludeMarketForPass, recheckRivals } = await import("@/lib/scan/market-conclusion");
-const { readSiteMarket, writeSiteMarket } = await import("@/lib/market/infer/stored");
+const { confirmMarket, readSiteMarket, writeSiteMarket } = await import("@/lib/market/infer/stored");
 
 beforeEach(() => {
   db.reset();
@@ -132,6 +132,24 @@ describe("an edit saved while a check runs", () => {
     expect(pass?.category ?? null).toBe(concluded);
     expect(await readSiteMarket("site-1")).toMatchObject({ ...locale, stored: { current: concluded === null ? null : { category: concluded } } });
   });
+});
+
+it("the customer's answer stands for the market it was given for, overrides nothing, and a changed market has none", async () => {
+  const site1 = async () => (await readSiteMarket("site-1"))!.stored;
+  const check = (at: string) => concludeMarketForPass({ siteId: "site-1", domain: "acme.test", scanId: at, cost: {} as never, pages: [{ url: "https://acme.test/", title: "Acme", text: "Acme" }], at: new Date(at), measuredIn: { country: "US", language: "en" } });
+  db.seed("sites", [site({ category: null, country: "US", language: "en" })]);
+  await check("2026-09-07T06:00:00.000Z");
+  const { adoptedAt } = await site1();
+  expect(await confirmMarket("site-1", "2026-09-01T06:00:00.000Z")).toBe(false);
+  expect(await confirmMarket("site-1", adoptedAt!)).toBe(true);
+  await check("2026-09-14T06:00:00.000Z");
+  expect(await site1()).toMatchObject({ adoptedAt, confirmedAt: expect.any(String), categoryOverridden: false, rivalsOverridden: false });
+
+  await saveCategory({ siteId: "site-1", category: "bookkeeping software" });
+  await saveRivals({ siteId: "site-1", rivals: [{ domain: "theirs.com", origin: "typed" }] });
+  await check("2026-09-15T06:00:00.000Z");
+  expect(await site1()).toMatchObject({ adoptedAt: "2026-09-15T06:00:00.000Z", current: { category: "bookkeeping software" } });
+  expect((await site1()).confirmedAt).toBeUndefined();
 });
 
 it("the country a check read is stored only where none is saved, and only at the address it read", async () => {

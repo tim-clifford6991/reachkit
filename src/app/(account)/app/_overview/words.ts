@@ -7,3 +7,5 @@ export const checkWords = () =>
 export type CheckWords = ReturnType<typeof checkWords>;
 export const stopWords = () => wordsOf(["overview.waiting.stop", "overview.waiting.stopped", "overview.waiting.stop-refused"]);
 export type StopWords = ReturnType<typeof stopWords>;
+export const confirmWords = () => wordsOf(["overview.business.confirm", "overview.business.confirmed", "settings.answer.could-not-ask"]);
+export type ConfirmWords = ReturnType<typeof confirmWords>;

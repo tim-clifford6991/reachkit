@@ -23,6 +23,7 @@ export const SETTINGS_TAB_COPY_KEY = Object.freeze({
 /** The anchor each moved card stands under, so a link or a redirect lands on the card, not the tab's top. */
 export const SETTINGS_ANCHOR = Object.freeze({
   market: "market",
+  competitors: "competitors",
   voice: "voice",
   publishing: "publishing",
   mail: "mail",

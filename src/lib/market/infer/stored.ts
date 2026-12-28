@@ -155,6 +155,7 @@ export function parseStoredMarket(value: unknown, named?: string | null): Stored
     ...(Array.isArray(value.rivalsWaiting) ? { rivalsWaiting: strings(value.rivalsWaiting) } : {}),
     ...(areaOf(value.area) === null ? {} : { area: areaOf(value.area)! }),
     ...(str(value.rivalsCheckedAt) === null ? {} : { rivalsCheckedAt: str(value.rivalsCheckedAt)! }),
+    ...(str(value.confirmedAt) === null ? {} : { confirmedAt: str(value.confirmedAt)! }),
     lastChange: changeOf(value.lastChange),
     ...(isRecord(value.withdrawn) ? { withdrawn: value.withdrawn } : {}),
   };
@@ -236,8 +237,10 @@ export async function writeSiteMarket(
   if (measuredAlike(now, read) && !(a.competitors !== undefined && rivalsMoved)) {
     const { categoryOverridden, rivalsOverridden } = now.stored;
     const area = same(now.stored.area, read.stored.area) ? a.stored.area : now.stored.area;
+    // The customer's answer stands for the market it was given for, and for no other.
+    const confirmedAt = a.stored.adoptedAt === now.stored.adoptedAt ? (now.stored.confirmedAt ?? a.stored.confirmedAt) : undefined;
     // An undefined member is left out of the stored value.
-    values.market = { ...a.stored, categoryOverridden, rivalsOverridden, area } as unknown as Json;
+    values.market = { ...a.stored, categoryOverridden, rivalsOverridden, area, confirmedAt } as unknown as Json;
     // Matched on the columns just read, so a save landing between the two calls stands as well.
     let update = dbAdmin().from("sites").update(values).eq("id", siteId).eq("competitors", JSON.stringify(row.competitors));
     for (const column of ["domain", "category", "country", "language"] as const) {
@@ -259,7 +262,8 @@ export async function markRivalsOverridden(siteId: string): Promise<void> {
   try {
     const site = await readSiteMarket(siteId);
     if (site === null) return;
-    await writeSiteMarket(siteId, { stored: { ...site.stored, rivalsOverridden: true } });
+    // A market not yet concluded under the customer's own name is still to be shown, so only one that stands is answered.
+    await writeSiteMarket(siteId, { stored: { ...site.stored, rivalsOverridden: true, ...(site.stored.current === null ? {} : { confirmedAt: new Date().toISOString() }) } });
   } catch (error) {
     console.log(
       JSON.stringify({
@@ -269,6 +273,14 @@ export async function markRivalsOverridden(siteId: string): Promise<void> {
       })
     );
   }
+}
+
+/** The customer's answer that we read their business right, or the correction of a part of it that no pass follows. `adoptedAt`
+ * is the market they were shown; false, with nothing written, where another stands by now. */
+export async function confirmMarket(siteId: string, adoptedAt?: string): Promise<boolean> {
+  const site = await readSiteMarket(siteId);
+  if (site === null || site.stored.current === null || (adoptedAt !== undefined && adoptedAt !== site.stored.adoptedAt)) return false;
+  return writeSiteMarket(siteId, { stored: { ...site.stored, confirmedAt: new Date().toISOString() } }, site);
 }
 
 /** The founder's or the owner's answer about where the business serves (SPEC §6). It wins over

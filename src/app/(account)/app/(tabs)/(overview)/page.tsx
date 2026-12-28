@@ -1,5 +1,5 @@
 // SPEC §4 *Overview, top to bottom* — `/app`, in order: the head, today's page
-// (or the line or card in its place), a changed fact's card, the four tiles and what they count, this
+// (or the line or card in its place), what we read of the business until it is answered, a changed fact's card, the four tiles and what they count, this
 // week's pages, and the one optional line about the customer's own site.
 //
 // **Every read is a stored one.** No module fetches for itself, so the render
@@ -28,6 +28,8 @@ import { dayKeyOf } from "../../calendar/dates";
 import { readBlog } from "../../issues/provider";
 import { ISSUES_HREF } from "../../_overview/alerts";
 import { OverviewHead } from "../../_overview/OverviewHead";
+import { BusinessCheck } from "../../_overview/BusinessCheck";
+import { readBusinessCheck } from "../../_overview/business-check";
 import { FactsCard } from "../../_overview/FactsCard";
 import { WaitingPageCard } from "../../_overview/WaitingPageCard";
 import { WeekWaiting } from "../../_overview/WeekWaiting";
@@ -61,8 +63,11 @@ export default async function OverviewPage(): Promise<React.JSX.Element> {
   const noticeRead = readReleaseNotice();
   const factsRead = readFacts();
   const tilesRead = readTiles();
+  const businessRead = readBusinessCheck();
   for (const read of [noticeRead, factsRead, tilesRead]) read.catch(() => null);
   const [timeZone, weeks, nextDueOn, publishing, overview, onboarding, blog] = await Promise.all([readZone(), readWeeks(), readNextDueOn(), publishingRead, readOverview(), onboardingRead, readBlog()]);
+  const business = await businessRead;
+  const businessCheck = business === null ? null : <BusinessCheck check={business} page={overview.waitingPage} />;
   // Until the address is connected no page can go live: the screen is the
   // connect arm alone, and no part of it names a go-live time or a total.
   if (overview.connect !== null) {
@@ -74,7 +79,9 @@ export default async function OverviewPage(): Promise<React.JSX.Element> {
           page={overview.waitingPage}
           timeZone={timeZone}
           today={overview.today}
-        />
+        >
+          {businessCheck}
+        </ConnectAddress>
       </div>
     );
   }
@@ -170,6 +177,8 @@ export default async function OverviewPage(): Promise<React.JSX.Element> {
           {quiet}
         </p>
       )}
+
+      {businessCheck}
 
       {facts === null ? null : <FactsCard {...facts} held={publishing.next === null} />}
 

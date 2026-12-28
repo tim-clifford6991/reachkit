@@ -241,6 +241,9 @@ export const JUDGED_SEARCHES_MAX = 24;
  *  "clearly better on evidence" and replace the standing one at once. */
 export const MARKET_CLEARLY_BETTER = 0.5;
 
+/** How long Overview asks whether the business was read right: unanswered, the question goes and nothing changes. */
+export const BUSINESS_CHECK_DAYS = 14;
+
 /** How many judgements a market keeps: the newest. */
 export const SEARCH_JUDGEMENTS_KEPT = 200;
 

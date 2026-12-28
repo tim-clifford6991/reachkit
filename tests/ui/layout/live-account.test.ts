@@ -85,6 +85,16 @@ const followWrongWebsite = async (page: Page): Promise<void> => {
 /** The country question where nothing was read yet. */
 const READ_LATER = `${byTestId("setup-locale")} option[value=""]`;
 
+/** What the first check read, on a site's row; its competitors are longer than a phone is wide. */
+const FIVE = ["harbor-plumbing-heating-and-drainage-services", "emergency-plumbers-and-gas-engineers-near-me", "north-side-boiler-repair-and-installation", "rapid-response-drain-clearance-company", "river-street-plumbing-supplies-and-repairs"].map((name) => `${name}.test`);
+const READ_AT = "2026-09-08T10:00:00.000Z";
+const readBusiness = (siteId: string, a: { competitors: readonly string[]; looked: boolean; confirmed?: true }): void => {
+  const market = { current: { category: "coffee shop" }, adoptedAt: READ_AT, ...(a.looked ? { rivalsCheckedAt: READ_AT } : {}), ...(a.confirmed ? { confirmedAt: SWEEP_NOW } : {}) };
+  sql(`update sites set category = 'coffee shop', competitors = '${JSON.stringify(a.competitors)}'::jsonb, market = '${JSON.stringify(market)}'::jsonb where id = '${siteId}';`);
+};
+const BUSINESS = byTestId("overview-business"), CONFIRM = byTestId("business-check-confirm");
+const LINE = { market: byTestId("business-check-market"), sells: byTestId("business-check-sells"), competitors: byTestId("business-check-competitors") };
+
 /** The `/app` states the signed-in account never shows, each with what it must draw, so a sweep of the wrong screen fails. */
 const STATES: readonly {
   name: string;
@@ -389,6 +399,59 @@ const STATES: readonly {
       sql(`with opened as (insert into users (email, plan_status, paid_through) values ('owner+test-' || left(encode(sha256('${WALK}'::bytea), 'hex'), 8) || '@example.com', 'active', '2026-10-08T12:00:00.000Z') returning id)
         insert into sites (user_id, domain, timezone, is_test, created_at) select id, '${WALK}', 'Europe/Berlin', true, '${SWEEP_NOW}' from opened;`),
     draws: { [WALK_PRESS]: 1, [TEST_CARD]: 0, [NO_CHECKOUT]: 0 },
+  },
+  {
+    name: "business read, five competitors, first page waiting",
+    cookie: getFirstPageAccountCookie,
+    before: () => {
+      readBusiness(FIRST_PAGE_ACCOUNT.siteId, { competitors: FIVE, looked: true });
+      sql(`insert into site_profiles (domain, products) values ('${FIRST_PAGE_ACCOUNT.domain}', '["Coffee","Cakes","Breakfast","Office catering"]'::jsonb) on conflict (domain) do update set products = excluded.products;
+        update drafts set meta = meta - 'free_page' where id = '${FIRST_PAGE_DRAFT_ID}';`);
+    },
+    draws: { [BUSINESS]: 1, [`${LINE.competitors} li`]: 5, [`${LINE.sells}:has-text("+2")`]: 1, [`${byTestId("business-check-page")} a`]: 1 },
+  },
+  {
+    name: "business not confirmed, as the press could not be saved",
+    cookie: getFirstPageAccountCookie,
+    open: async (page) => {
+      await page.route("**/app", (route) => (route.request().method() === "POST" ? route.abort() : route.fallback()));
+      await page.locator(CONFIRM).click();
+      await page.locator(byTestId("business-check-refused")).waitFor();
+    },
+    draws: { [BUSINESS]: 1, [byTestId("business-check-refused")]: 1 },
+  },
+  {
+    name: "business read, nothing sold and no competitor found",
+    cookie: getFirstPageAccountCookie,
+    before: () => {
+      readBusiness(FIRST_PAGE_ACCOUNT.siteId, { competitors: [], looked: true });
+      sql(`update site_profiles set products = '[]'::jsonb where domain = '${FIRST_PAGE_ACCOUNT.domain}'; update drafts set meta = meta || '{"free_page":true}' where id = '${FIRST_PAGE_DRAFT_ID}';`);
+    },
+    draws: { [`${LINE.sells}:has-text("We couldn’t tell from your website.")`]: 1, [`${LINE.competitors}:has-text("We found none.")`]: 1, [byTestId("business-check-page")]: 0 },
+  },
+  {
+    name: "business read, competitors not checked yet",
+    cookie: getFirstPageAccountCookie,
+    before: () => readBusiness(FIRST_PAGE_ACCOUNT.siteId, { competitors: [], looked: false }),
+    draws: { [`${LINE.competitors}:has-text("We look again on Mon 14 Sep.")`]: 1 },
+  },
+  {
+    name: "business confirmed",
+    cookie: getFirstPageAccountCookie,
+    before: () => readBusiness(FIRST_PAGE_ACCOUNT.siteId, { competitors: FIVE, looked: true, confirmed: true }),
+    draws: { [BUSINESS]: 0, [byTestId("overview-head")]: 1 },
+  },
+  {
+    name: "business read, address not connected",
+    cookie: getUnconnectedAccountCookie,
+    before: () => readBusiness(UNCONNECTED_ACCOUNT.siteId, { competitors: FIVE.slice(0, 2), looked: true }),
+    draws: { [`${byTestId("overview-connect")} ~ ${BUSINESS} ~ ${byTestId("overview-waiting")}`]: 1 },
+  },
+  {
+    name: "business read, market too small",
+    cookie: getThinMarketAccountCookie,
+    before: () => readBusiness(THIN_MARKET_ACCOUNT.siteId, { competitors: [], looked: true }),
+    draws: { [BUSINESS]: 0, [byTestId("category-choice")]: 1 },
   },
 ];
 

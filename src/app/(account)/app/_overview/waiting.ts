@@ -19,6 +19,10 @@ export interface WaitingPageFacts {
   lead: string;
   /** The address readers reach it at, where the destination has one of its own; never an empty string. */
   readerHost: string | null;
+  /** When the site's first page entered review; absent on every later page. */
+  arrived?: Date;
+  /** Whether it is the free page, which the customer read before they paid. */
+  free: boolean;
 }
 
 export interface WaitingPage extends WaitingPageFacts {

@@ -66,7 +66,9 @@ export default function SettingsBusinessTab(): React.JSX.Element {
             fallback={
               <>
                 <CardSkeleton testId="settings-market-skeleton" />
-                <CardSkeleton testId="settings-competitors-skeleton" />
+                <div id={SETTINGS_ANCHOR.competitors} className={ANCHORED}>
+                  <CardSkeleton testId="settings-competitors-skeleton" />
+                </div>
               </>
             }
           >
@@ -151,7 +153,9 @@ async function Market(): Promise<React.JSX.Element> {
         overridden={measured.concluded?.categoryOverridden === true}
         words={marketWords()}
       />
-      <CompetitorsPanel competitors={screen.competitors} words={competitorsWords()} />
+      <div id={SETTINGS_ANCHOR.competitors} className={ANCHORED}>
+        <CompetitorsPanel competitors={screen.competitors} words={competitorsWords()} />
+      </div>
     </>
   );
 }
