@@ -19,17 +19,17 @@
 // stronger: every command answers, the screen states which answer it got, and the machine's own
 // word for why is carried on the refusal for the developer who has to read it.
 import type { State } from "@/lib/publish/types";
-import { skipDraft, vetoDraft } from "./publishing-actions";
+import { putLiveDraft, skipDraft, vetoDraft } from "./publishing-actions";
 
 /** The two writes §4.6's day panel offers that end a page's run at its date. Named for what the
  * customer does, not for the transition underneath — `veto` is the customer's stop and `skip` is
  * BUILD §9's `skipped`, and they reach the same state by two different promises. */
 export type StopCommand = "skip" | "veto";
 
-/** `edit` is not here and never will be: editing is a text write against the draft's own store
+/** `putLive` takes a page that waits for its customer into review. `edit` is not here and never will be: editing is a text write against the draft's own store
  * (`draft/[draftId]/save.ts`), not a transition of §9's state machine. `approve` is not here
  * either: `in_review → approved` is the system's edge alone. */
-export type PublishingCommand = StopCommand;
+export type PublishingCommand = StopCommand | "putLive";
 
 /**
  * The §9 state each command asks the machine to move the page to.
@@ -47,6 +47,7 @@ export type PublishingCommand = StopCommand;
 export const COMMAND_TARGET: Readonly<Record<PublishingCommand, State>> = Object.freeze({
   skip: "skipped",
   veto: "skipped",
+  putLive: "in_review",
 });
 
 /**
@@ -66,6 +67,8 @@ export interface PublishingMachine {
   skip(a: { draftId: string }): Promise<PublishingOutcome>;
   /** Stop a page in review before its veto window closes (§9). */
   veto(a: { draftId: string }): Promise<PublishingOutcome>;
+  /** Let a page that waits for its customer go live. */
+  putLive(a: { draftId: string }): Promise<PublishingOutcome>;
 }
 
 /**
@@ -95,5 +98,8 @@ export const publishing: PublishingMachine = Object.freeze({
   },
   veto(a: { draftId: string }): Promise<PublishingOutcome> {
     return run(vetoDraft(a.draftId));
+  },
+  putLive(a: { draftId: string }): Promise<PublishingOutcome> {
+    return run(putLiveDraft(a.draftId));
   },
 });

@@ -20,6 +20,8 @@ export interface FlowRecord {
   /** When the visitor's wait began. */
   startedAt?: string;
   sentence?: string;
+  /** Paid from this page's own Start, so its buyer has read it. */
+  boughtHere?: true;
   /** An email address was given and a network's allowance taken for it, which is taken once a page. */
   wanted?: true;
   /** Not written before this instant: kept for a later day or, once given up, closed to the next visitor until then. */

@@ -267,8 +267,12 @@ interface Bought {
 async function boughtBy(facts: CheckoutFacts): Promise<Bought> {
   const domain = await domainOfPurchase(facts.origin), scanId = facts.origin.kind === "report" ? facts.origin.scanId : null;
   try {
-    if (scanId !== null && (await (await import("@/lib/free-page/store")).finishedPage(scanId)) !== null) return { domain, scanId };
-    return (await (await import("@/lib/free-page/live")).pageOfBuyer({ email: facts.email, domain })) ?? { domain, scanId };
+    const { markBoughtHere, pageOfBuyer } = await import("@/lib/free-page/live");
+    if (scanId !== null && (await (await import("@/lib/free-page/store")).finishedPage(scanId)) !== null) {
+      await markBoughtHere(scanId);
+      return { domain, scanId };
+    }
+    return (await pageOfBuyer({ email: facts.email, domain })) ?? { domain, scanId };
   } catch (error) {
     console.error(JSON.stringify({ event: "free_page_not_brought", detail: String(error) }));
     return { domain, scanId };

@@ -1,8 +1,7 @@
 // What `/first-page/{leadId}` shows a lead of the free first page's own flow, from stored rows alone.
 import { dbAdmin } from "@/lib/db";
 import { accessCause } from "@/lib/account/billing";
-import { siteBoughtBy, type LeadRow } from "@/lib/mail/leads/store";
-import { siteHolds } from "@/lib/scan/removal";
+import type { LeadRow } from "@/lib/mail/leads/store";
 import { keptDay } from "./day";
 import { standingOf, type Standing } from "./standing";
 import { askedAt, pageRowFor } from "./store";
@@ -23,7 +22,7 @@ export type FlowState =
     }
   /** Paid, and setup not finished. */
   | { kind: "setup"; domain: string }
-  /** The website has a customer, and this link is not theirs, or their plan has ended: signing in is the way on. */
+  /** The website has a customer, and whoever opened this is not signed in as them, or their plan has ended: signing in is the way on. */
   | { kind: "taken"; domain: string };
 
 async function setUp(siteId: string): Promise<boolean> {
@@ -32,11 +31,14 @@ async function setUp(siteId: string): Promise<boolean> {
   return data[0]?.setup_completed_at != null;
 }
 
-/** The site this lead bought, `"taken"` where its plan has ended or its website is another customer's, or `null` while it is for sale. */
-export async function soldAs(lead: LeadRow): Promise<string | null> {
-  const siteId = await siteBoughtBy(lead);
-  if (siteId !== null) return (await accessCause(siteId)) === "ended" ? "taken" : siteId;
-  return (await siteHolds(lead.domain)) ? "taken" : null;
+/** The signed-in customer's own site where it is this lead's website, `"taken"` for anyone else or once its plan has ended, or `null` while the website is for sale. */
+export async function soldAs(lead: Pick<LeadRow, "scan_id" | "domain">): Promise<string | null> {
+  const { data, error } = await dbAdmin().from("sites").select("id").or(`provisioned_from_scan_id.eq.${lead.scan_id},domain.eq."${lead.domain}"`);
+  if (error !== null) throw new Error(`free-page.soldAs: ${error.message}`);
+  if (data.length === 0) return null;
+  const { pageSession } = await import("@/lib/account/identity");
+  const own = (await pageSession())?.siteId;
+  return own == null || !data.some((site) => site.id === own) || (await accessCause(own)) === "ended" ? "taken" : own;
 }
 
 /** The state, or the site it was bought as once that is set up. */

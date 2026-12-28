@@ -12,12 +12,14 @@ export const DRAFT_COPY = Object.freeze({
   // column and the route are all `veto`. In full here: this control stands on
   // the page it acts on.
   "draft.action.veto": "Stop This Page",
+  "draft.action.put-live": "Put This Page Live",
 
   // SPEC §7, "every action answers": the two writes this screen offers say
   // what became of the page. Approve has two sentences and not one with an
   // optional slot: a page whose moment the screen does not hold is told the
   // truth about that rather than a blank where a time should be.
   "draft.answer.veto": "Stopped. This page won’t go live.",
+  "draft.answer.put-live": "Done. This page now goes live on its own.",
   "draft.answer.refused": "That didn’t work, so the page is unchanged. Try again.",
 
   // §9's copy-out, "always shown": its two controls and the chip that says

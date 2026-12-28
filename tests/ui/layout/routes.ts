@@ -9,7 +9,7 @@
 // route, rather than being silently skipped (rule 5.5).
 import { readdirSync } from "node:fs";
 import path from "node:path";
-import { LIVE_DRAFTS } from "./seed-rows";
+import { LIVE_DRAFTS, UNSEEN_DRAFT_ID } from "./seed-rows";
 
 export interface EnumeratedRoute {
   /** The URL path, route groups stripped and every dynamic segment filled. */
@@ -89,6 +89,8 @@ export const SEGMENT_FIXTURES: Readonly<Record<string, string>> = {
 export const EXTRA_SEGMENT_VALUES: Readonly<Record<string, readonly string[]>> = {
   /** The longest tool name in `_library/compare/suites.ts`. */
   "[tool]": ["seobility-competitor-analysis"],
+  /** A page that waits for its customer's press. */
+  "[draftId]": [UNSEEN_DRAFT_ID],
   /** An unspent link's line in place of the lead, and a known payment's heading and line. */
   "[arrival]": ["open", "paid"],
   /** The report that measured nothing, with its date line and with its one offered button; the report whose free page was refused; and a removed one. */

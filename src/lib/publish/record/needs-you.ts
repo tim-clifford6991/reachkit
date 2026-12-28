@@ -8,6 +8,7 @@
 //   `step_failed:pack:<need,need>`  the context pack was short of what the template asks, so nothing was written
 //   `reason_needs_customer`         §9, a publish failure no retry could clear (`decideRetry`)
 //   `retries_exhausted`             §9, the publish was tried ×3 and did not go
+//   `unseen`                        a page brought by a purchase that does not show its buyer read it
 //   `live_edit`                     the customer's own edit of a live page, held until it passes
 // Anything else is `unknown`, which claims nothing about why. Pure, so every surface reads one derivation without a db client.
 import { DELIVERY_REATTEMPT_DAYS } from "@/lib/config/constants";
@@ -20,7 +21,11 @@ export type StopReason =
   | `step_failed:${string}`
   | "reason_needs_customer"
   | "retries_exhausted"
-  | "live_edit";
+  | "live_edit"
+  | typeof UNSEEN;
+
+/** Why a page made from typed words waits: its customer has not put it live. */
+export const UNSEEN = "unseen";
 
 /** Why a page rests in `needs_attention`; closed, each member carrying what its sentence and action need. */
 export type NeedsYouCause =
@@ -43,12 +48,14 @@ export type NeedsYouCause =
   | { kind: "delivery"; since?: string }
   /** The customer's own words break a rule: an edit of a live page, or of a page the writing stopped. They wait on them. */
   | { kind: "live_edit" }
+  /** It goes live on its customer's press alone. */
+  | { kind: "unseen" }
   /** The row records no reason this build can read. */
   | { kind: "unknown" };
 
 export type NeedsYouKind = NeedsYouCause["kind"];
 /** The causes that can be critical, and so the only ones with a sentence. */
-export type CriticalKind = Extract<NeedsYouKind, "destination" | "delivery" | "live_edit" | "unknown">;
+export type CriticalKind = Extract<NeedsYouKind, "destination" | "delivery" | "live_edit" | "unseen" | "unknown">;
 
 interface TransitionLike {
   to?: unknown;
@@ -101,7 +108,7 @@ export function needsYouCauseOf(reason: string | null): NeedsYouCause {
   }
   if (reason === "reason_needs_customer") return { kind: "destination" };
   if (reason === "retries_exhausted") return { kind: "delivery" };
-  if (reason === "live_edit") return { kind: "live_edit" };
+  if (reason === "live_edit" || reason === UNSEEN) return { kind: reason };
   return { kind: "unknown" };
 }
 
@@ -163,6 +170,7 @@ export function critical(cause: NeedsYouCause | null, now: Date): boolean {
       return false;
     case "destination":
     case "live_edit":
+    case "unseen":
     case "unknown":
       return true;
     case "delivery":

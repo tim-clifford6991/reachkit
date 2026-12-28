@@ -155,13 +155,6 @@ export async function freePageSearch(siteId: string): Promise<string | null> {
   return scan?.free_page_state === "written" ? ((scan.target as { keyword?: string } | null)?.keyword ?? null) : null;
 }
 
-/** The site this lead bought: from its own free page, or, from a report, its address's site on that website whichever Start it was. `null` for none. A failed read throws, because it is not "not bought". */
-export async function siteBoughtBy(lead: Pick<LeadRow, "scan_id" | "email" | "domain" | "flow">): Promise<string | null> {
-  const { data, error } = await dbAdmin().from("sites").select("id, users!sites_user_id_fkey(email)").or(`provisioned_from_scan_id.eq.${lead.scan_id}${lead.flow ? "" : `,domain.eq."${lead.domain}"`}`);
-  if (error) throw new Error(`leads.siteBoughtBy: ${error.message}`);
-  return data?.find((site) => lead.flow || site.users?.email?.toLowerCase() === lead.email.toLowerCase())?.id ?? null;
-}
-
 const LEAD_COLUMNS =
   "id, scan_id, email, domain, converted_at, sequence_state, sequence_started_at, next_touch_at, touch_count, dropped_at, page_delivered_at, first_page_state, first_page_first_attempt_at, first_page_attempts, first_page_failure, deadline_mails, scans(tier)";
 

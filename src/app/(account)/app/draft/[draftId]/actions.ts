@@ -6,7 +6,8 @@
 // for one state. So this file reads §9's own transition table (`src/lib/publish/machine/table.ts`)
 // and the calendar's own words for its edges (`STOP_COMMAND`) rather than restating them.
 //
-//   (no Approve: autopilot only. The page
+//   Put live   — on the one page that waits for its customer's press.
+//   (no other Approve: autopilot only. The page
 //                goes live on its own; the customer can edit or stop it.
 //                `in_review → approved` is the system's edge.)
 //   Edit       — `isEditableDraft`: text that can still be approved, or a
@@ -32,7 +33,7 @@ export type DraftAction =
   | { key: DraftActionKey; kind: "edit" };
 
 /** Every key an action can carry, so the screen's server parent reads exactly these. */
-export const DRAFT_ACTION_KEYS = ["draft.action.edit", "draft.action.veto", "calendar.action.skip"] as const satisfies readonly CopyKey[];
+export const DRAFT_ACTION_KEYS = ["draft.action.edit", "draft.action.veto", "draft.action.put-live", "calendar.action.skip"] as const satisfies readonly CopyKey[];
 type DraftActionKey = (typeof DRAFT_ACTION_KEYS)[number];
 
 /** The page as the projection reads it: its state, and whether it ever
@@ -41,9 +42,11 @@ type DraftActionKey = (typeof DRAFT_ACTION_KEYS)[number];
 export interface DraftStanding {
   state: State;
   enteredReview: boolean;
+  /** It goes live on its customer's press alone. */
+  unseen: boolean;
 }
 
-export function isEditable(page: DraftStanding): boolean {
+export function isEditable(page: Omit<DraftStanding, "unseen">): boolean {
   return isEditableDraft(page.state, page.enteredReview);
 }
 
@@ -51,6 +54,9 @@ export function draftActionsFor(page: DraftStanding): readonly DraftAction[] {
   const actions: DraftAction[] = [];
   const { state } = page;
 
+  if (state === "needs_attention" && page.unseen) {
+    actions.push({ key: "draft.action.put-live", kind: "command", command: "putLive" });
+  }
   if (isEditable(page)) {
     actions.push({ key: "draft.action.edit", kind: "edit" });
   }

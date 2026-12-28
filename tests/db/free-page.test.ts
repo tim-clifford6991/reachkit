@@ -317,15 +317,22 @@ const pay = async (email: string, scanId?: string) => {
 const saveSetup = async (siteId: string, domain: string) => (await import("@/app/(account)/setup/_setup/store")).liveSetupStore().commitSetup({ siteId, submission: { domain, timezone: null }, hostname: `blog.${domain}` });
 const bought = async (siteId: string) => (await (await import("@/lib/free-page/live")).boughtPage(siteId))?.page.question ?? null;
 const link = async (leadId: string) => (await import("@/app/(public)/first-page/[leadId]/state")).resolveFirstPage(leadId);
+const signedOut = async <T>(read: () => Promise<T>): Promise<T> => {
+  const held = [...jar];
+  jar.clear();
+  return read().finally(() => held.forEach(([name, value]) => jar.set(name, value)));
+};
 
-it("paid from Pricing with the address the page was mailed to, the site brings that page and its link says what happens next", async () => {
+it("paid from Pricing with the address the page was mailed to, the site brings that page and its link tells its signed-in customer what happens next", async () => {
   const id = await lead("brought.com", "k1@example.com", "net-m");
   await deliver(id);
   const site = await pay("K1@example.com");
   expect([one(`select domain from sites where id = '${site}';`), await bought(site), (await link(id))?.kind]).toEqual(["brought.com", "Who bakes for brought.com?", "setup"]);
+  expect(await signedOut(() => link(id))).toEqual({ kind: "taken", domain: "brought.com" });
   await saveSetup(site, "brought.com");
   psql(["-v", "ON_ERROR_STOP=1", "-c", `update sites set setup_completed_at = now() where id = '${site}';`]);
   expect(await link(id)).toEqual({ kind: "waits", domain: "brought.com", title: "Cakes from brought.com", at: null });
+  expect(await signedOut(() => link(id))).toEqual({ kind: "taken", domain: "brought.com" });
   // Stopped by its customer, it is promised no more; with the plan ended, the link leads to sign-in.
   await (await import("@/lib/free-page/live")).owedTopic(site, new Date());
   psql(["-v", "ON_ERROR_STOP=1", "-c", `update opportunities set stopped = true where site_id = '${site}';`]);
@@ -348,13 +355,13 @@ it("paid with another address, the website named at setup brings its page, and n
   await saveSetup(site, "named.com");
   expect([await bought(site), one(`select country || ' ' || category from sites where id = '${site}';`)]).toEqual(["Who bakes for named.com?", "GB bakery"]);
   // Whoever asked for the page first learns no more than a stranger does, and a second customer is brought nothing of it.
-  expect([await link(id), await starts()]).toEqual([{ kind: "taken", domain: "named.com" }, ["sold", "sold"]]);
+  expect([await signedOut(() => link(id)), await starts()]).toEqual([{ kind: "taken", domain: "named.com" }, ["sold", "sold"]]);
   // A page still owed there is neither bought nor mailed.
   const late = one(`insert into leads (scan_id, email, domain, first_page_state) values ((select id from scans where domain = 'named.com' and id <> '${scanId}' and tier = 'first_page' limit 1), 'l3@example.com', 'named.com', 'pending') returning id;`), mails = sendCalls.length;
   await deliver(late);
   expect([sendCalls.length - mails, one(`select first_page_state from leads where id = '${late}';`)]).toEqual([0, "abandoned"]);
   const second = await pay("l1@example.com");
-  expect([one(`select domain is null from sites where id = '${second}';`), await bought(second)]).toEqual(["t", null]);
+  expect([one(`select domain is null from sites where id = '${second}';`), await bought(second), await link(id)]).toEqual(["t", null, { kind: "taken", domain: "named.com" }]);
 }, 30_000);
 
 it("a page from a person's own words is brought by that person alone", async () => {
@@ -366,6 +373,25 @@ it("a page from a person's own words is brought by that person alone", async () 
   expect(await bought(stranger)).toBeNull();
   psql(["-v", "ON_ERROR_STOP=1", "-c", `update sites set domain = 'elsewhere.com' where id = '${stranger}';`]);
   expect(await bought(await pay(`1@${domain}`))).toBe("Who sells: Cakes.");
+}, 30_000);
+
+it.each([["from Pricing", false], ["from its own Start", true]] as const)("a page made from typed words and paid %s goes live by itself only where it was bought", async (_from, own) => {
+  const domain = `covered-press-${own}.com`, p = await asked(domain);
+  await p.tell(p.early, "Cakes.");
+  await deliver(p.early);
+  const site = await pay(`1@${domain}`, own ? (await p.row(p.early)).scan_id : undefined);
+  await saveSetup(site, domain);
+  const [{ owedTopic }, { enterReview, dueApprovals }, { firstPageToCome }] = await Promise.all([import("@/lib/free-page/live"), import("@/lib/publish/attempt/window"), import("@/lib/publish/publishable/first")]);
+  const drafts = () => psqlRows(`select state, scheduled_for is null, title from drafts where site_id = '${site}';`), title = `Cakes from ${domain}`;
+  expect((await owedTopic(site, new Date())) !== null).toBe(own);
+  if (own) return expect(drafts()).toEqual([]);
+  // It waits on no day, however often the day's topic is asked for, so the site's first day is still the next page's.
+  expect([await owedTopic(site, new Date()), drafts(), await firstPageToCome(site)]).toEqual([null, [["needs_attention", "t", title]], true]);
+  const draftId = one(`select id from drafts where site_id = '${site}';`), later = new Date(Date.now() + 90 * 86_400_000);
+  expect((await dueApprovals(later)).map((due) => due.draftId)).not.toContain(draftId);
+  expect(await enterReview({ draftId, at: new Date() })).toMatchObject({ kind: "not_entered" });
+  expect(await enterReview({ draftId, at: new Date(), by: { kind: "customer", userId: one(`select user_id from sites where id = '${site}';`) } })).toMatchObject({ kind: "entered" });
+  expect(drafts()).toEqual([["in_review", "f", title]]);
 }, 30_000);
 
 it("the page a buyer read is their site's first draft once, as stored", async () => {
