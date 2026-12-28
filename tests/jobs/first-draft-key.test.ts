@@ -54,7 +54,7 @@ it("a day whose page is written stays drafted, linked and alerted when the steps
   const clock = { timeZone: "UTC", publishTime: "09:00", vetoHours: 24 };
   db.unwritable.add("sites");
   const outcome = await draftGenerate.perSubject!({ data: { siteId: "site-u", publishDate: "2026-11-29", hour: "2026-11-28T08:00:00Z", ...clock }, now: new Date("2026-11-28T08:03:00Z"), step }).finally(() => db.unwritable.delete("sites"));
-  expect([outcome.outcome, steps.slice(-4), db.rows("draft_days").filter((row) => row.site_id === "site-u").map((row) => row.outcome)]).toEqual(["ran", ["day", "links", "alert", "first-page-steps"], ["drafted"]]);
+  expect([outcome.outcome, steps.slice(-5), db.rows("draft_days").filter((row) => row.site_id === "site-u").map((row) => row.outcome)]).toEqual(["ran", ["day", "prices", "links", "alert", "first-page-steps"], ["drafted"]]);
 });
 
 it("a released week is sent again on the next hour's tick, and once within an hour", () => {
