@@ -51,6 +51,21 @@ export const MARKET_SCHEMA = z.strictObject({
 
 export type MarketAnswer = z.infer<typeof MARKET_SCHEMA>;
 
+/** The same answer where the profile already named no category: one that names none either is whole
+ * without the rest, and one that names a category is held to every rule above. */
+const MAYBE_MARKET_SCHEMA = MARKET_SCHEMA.extend({
+  buyer: z.string(),
+  job: z.string(),
+  category: z.string(),
+  synonyms: bounded(0, 4),
+  differentiators: bounded(0, 5),
+  notOurMarket: bounded(0, 6),
+  categoryReason: z.string(),
+}).refine((answer) => isPlaceholder(answer.category) || MARKET_SCHEMA.safeParse(answer).success);
+
+const MAYBE_TASK =
+  "Where the site's own words do not say what the business sells, answer `category` with \"<UNKNOWN>\", leave every other string and list empty, and do not guess.";
+
 export const MARKET_TASK = [
   "You decide which market a business is in.",
   "The site's own words decide it: its headline (the home page's title and first heading) says what it leads with, then its other pages, products and claims. The rest of the evidence — the AI answers measured (each question and the domains its answers cited), the domains in the measured Google top tens, and the searches the site ranks for — was bought for the category named in measuredUnder, which was an earlier guess and may be wrong. Use those measurements to confirm a market, never to override what the site says it does.",
@@ -253,17 +268,20 @@ export async function inferMarketFields(
   e: MarketEvidence,
   /** The site's country and language: the market is named in the words its buyers search. Absent is
    * the United States in English. */
-  locale?: Locale
+  locale?: Locale,
+  /** The profile named no category, so the answer may be that the site names none. */
+  mayNameNone = false
 ): Promise<Measured<Omit<MarketConclusion, "rivals">>> {
   const evidence = boundEvidence(e);
   const answer = await llm(c, {
     site: "market-inference",
-    input: { task: MARKET_TASK, fields: MARKET_FIELDS, kinds: KINDS_FOR_MODEL, evidence },
-    schema: MARKET_SCHEMA,
+    input: { task: mayNameNone ? `${MARKET_TASK} ${MAYBE_TASK}` : MARKET_TASK, fields: MARKET_FIELDS, kinds: KINDS_FOR_MODEL, evidence },
+    schema: mayNameNone ? MAYBE_MARKET_SCHEMA : MARKET_SCHEMA,
     tier: "sonnet",
     ...(locale === undefined ? {} : { locale }),
   });
   if (answer.kind === "unmeasured") return unmeasured(answer.reason, answer.at, answer.because);
+  if (isPlaceholder(answer.value.category)) return unmeasured("undeterminable", answer.at, "market_not_named");
   // Held against every page the pass read, not the prompt's share of them.
   return measured(heldToEvidence(concludeMarket(answer.value), e), answer.at);
 }
