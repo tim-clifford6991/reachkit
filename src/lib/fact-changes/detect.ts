@@ -81,18 +81,21 @@ const perOf = (text: string, figure: Figure): string => {
   return found === undefined ? "" : String(found % 4);
 };
 
-/** What each count of a change's thing with one of `values` is given per in a text: up to an "and", which may lead to another
- *  thing ("40 seats and open every day"), or as its first words say ("Each week we write 7 pages"). */
+/** What each count of a change's thing with one of `values` is given per in a text: up to a comma or an "and", which may lead to
+ *  another thing ("40 seats, open every day"), or as its first words say ("Each week we write 7 pages"). */
 const persIn = (text: string, change: Pick<FactChange, "kind" | "unit">, language: Language, values?: readonly string[]): string[] =>
   figuresIn(text, language, true).filter((figure) => figure.kind === change.kind && figure.key === change.unit && (values === undefined || figure.values.some((value) => values.includes(value)))).map((figure) => {
-    const lead = /^\W*(\D*)$/u.exec(text.slice(0, figure.at))?.[1] ?? "", first = RATE_RE.exec(lead), and = text.slice(figure.at).search(/\s(?:and|und)\s/iu);
-    return perOf(and < 0 ? text : text.slice(0, figure.at + and), figure) || (first?.index === 0 ? perOf(`${figure.raw} ${first[0]}`, { ...figure, at: 0 }) : "");
+    const lead = /^\W*(\D*)$/u.exec(text.slice(0, figure.at))?.[1] ?? "", first = RATE_RE.exec(lead), end = text.slice(figure.at).search(/,\s|\s(?:and|und)\s/iu);
+    return perOf(end < 0 ? text : text.slice(0, figure.at + end), figure) || (first?.index === 0 ? perOf(`${figure.raw} ${first[0]}`, { ...figure, at: 0 }) : "");
   });
+
+/** A price in words ("49 euros a month") is read as a count of its currency, by the noun's stem: "frank" is "Franken". */
+const CURRENCY_WORD_RE = /^(?:euros?|dollars?|pounds?|pfund|frank(?:en)?)$/u;
 
 /** Whether texts that state a change's old value may count what it counts: `false` where it is a count they give only per another
  *  period than the new sentence does. Where none names a period, nothing says it is another. */
 export function samePeriod(texts: readonly string[], change: FactChange, language: Language): boolean {
-  if (change.kind !== "count") return true;
+  if (change.kind !== "count" || CURRENCY_WORD_RE.test(change.unit)) return true;
   const named = texts.flatMap((text) => persIn(text, change, language, change.old)).filter((per) => per !== ""), now = persIn(change.now, change, language);
   return named.length === 0 || now.length === 0 || named.some((per) => now.includes(per));
 }
