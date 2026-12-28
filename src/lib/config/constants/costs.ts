@@ -5,7 +5,7 @@ export const PRICE_BOOK = Object.freeze({
   RANKED_FREE_ROWS: 50, RANKED_FREE_COST_C: 1.8,
   RANKED_PAID_ROWS: 300, RANKED_PAID_COST_C: 4.8,
   RANKED_RIVAL_ROWS: 100, RANKED_RIVAL_COST_C: 2.4,
-  COMPETITORS_DOMAIN_COST_C: 1.5, SUGGESTIONS_COST_C: 1.8,
+  SUGGESTIONS_COST_C: 1.8,
   SERP_LIVE_C: 0.2, SERP_STD_C: 0.06,
   /** The queue at the vendor's high priority (SPEC §6): twice the normal
    *  queue's price, charged on each task posted. A free scan's and a first
@@ -384,8 +384,7 @@ export const MAINTENANCE_TICK_MINUTES = 15 as const;
 export const ASYNC_AIO_SURCHARGE_MULTIPLIER = 2 as const;
 
 /** Vendor-side request shape the price book prices but does not name as a
- *  row of its own. `competitorsDomainRows` is the row count the 1.5¢ pin is
- *  derived from (task 1.2¢ + 25 × 0.012¢). The standard-queue figures are the
+ *  row of its own. The standard-queue figures are the
  *  vendor's published turnaround ("5 minutes on average · The target
  *  turnaround time is 45 minutes"): a `mode: "std"` call polls `task_get`
  *  every `stdQueuePollIntervalS` seconds and gives up — `unmeasured`, never a
@@ -394,7 +393,6 @@ export const VENDOR = Object.freeze({
   suggestionsRows: 50,          // BUILD §6.1: "SUGGESTIONS_COST | 1.8¢ / call @ 50 rows"
   /** The difficulty ceiling is bought rounded up to one of these, so a site growing week by week stays a cache hit. */
   suggestionsDifficultyBands: Object.freeze([50, 70, 90, 100] as const),
-  competitorsDomainRows: 25,
   /** How deep an organic or news SERP is bought. A page past it is read
    *  from the site's ranked rows. */
   serpDepth: 10,

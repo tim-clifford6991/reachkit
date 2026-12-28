@@ -39,6 +39,8 @@ export interface DraftedPage {
   state: string;
   title: string | null;
   row: OpportunityRow;
+  /** The first date the next page can be for, where the draft names one, as a site's first page does. */
+  nextFrom?: string | null;
   /** The type the page was written as (`drafts.meta.contentType`), where the draft records one. */
   writtenAs?: string | null;
 }

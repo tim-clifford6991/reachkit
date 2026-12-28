@@ -7,7 +7,9 @@ import {
   getAccountCookie,
   getBaseURL,
   getFreePageAccountCookie,
+  getFirstPageAccountCookie,
   getPayingURL,
+  getSetupAccountCookie,
   getThinMarketAccountCookie,
   getUnconnectedAccountCookie,
   getWeekZeroAccountCookie,
@@ -28,6 +30,7 @@ import {
 } from "./seed";
 import { FREE_PAGE_ACCOUNT } from "./seed-free-page";
 import { SWEEP_NOW } from "./seed-rows";
+import { FIRST_PAGE_ACCOUNT, FIRST_PAGE_DRAFT_ID } from "./seed-first-page";
 import { THIN_MARKET_ACCOUNT } from "./seed-thin-market";
 import { widths } from "./widths";
 
@@ -41,11 +44,29 @@ const routes = enumerateRoutes(APP_ROOT, {
 
 const byTestId = (id: string): string => `[data-testid="${id}"]`;
 
-/** The owner's walk with a test customer: its free scan is what the page finds it by. */
+/** The owner's walk with a test customer: its first row is what the page finds it by. */
 const WALK = "rk-0123456789abcdef.test", WALK_PAGE = { path: "/app/test-customer", cookie: getAccountCookie };
+const WALK_WAITS = `${byTestId("test-customer")} p[role=status]`, WALK_PRESS = `${byTestId("test-customer")} button[type=submit]:visible`;
+/** What its free page's button does: the test checkout, or nothing yet. */
+const TEST_CARD = `${byTestId("test-customer")} p:has-text("4242")`, NO_CHECKOUT = `${byTestId("test-customer")} p:has-text("opens nothing yet")`;
 
 /** The dialog that holds the record to paste. */
 const openRecord = (page: Page) => page.locator(byTestId("setting-destinations-change")).click();
+
+/** Connect's press answered as one that found the website live: no address here can be. The answer is a Server Function's
+ *  own reply (`response.a`), and nothing is written, so every width draws it. */
+const connect = async (page: Page): Promise<void> => {
+  const first = { title: "Where to have breakfast near the station", at: "Tue 8 Sep · 3:00 PM" };
+  const answer = { outcome: "asked", state: "live", dns: { state: "points_here" }, first };
+  await page.route("**/setup/connect", (route) =>
+    route.request().method() === "POST" ? route.fulfill({ contentType: "text/x-component", body: `0:${JSON.stringify({ a: answer })}\n` }) : route.fallback()
+  );
+  await page.locator(`${byTestId("check-connection")} button`).click();
+  await page.locator('[data-line="live"]').waitFor();
+};
+
+/** The country question where nothing was read yet. */
+const READ_LATER = `${byTestId("setup-locale")} option[value=""]`;
 
 /** The `/app` states the signed-in account never shows, each with what it must draw, so a sweep of the wrong screen fails. */
 const STATES: readonly {
@@ -69,6 +90,12 @@ const STATES: readonly {
     cookie: getThinMarketAccountCookie,
     draws: { [byTestId("shell-onboarding-notice")]: 1, [byTestId("category-choice")]: 1 },
   },
+  // The free page goes live at 3:00 PM today, on today's card.
+  { name: "first page waiting", cookie: getFirstPageAccountCookie, draws: { [byTestId("overview-connect")]: 0, [byTestId("shell-waiting-when")]: 1 } },
+  { name: "first page waiting", path: "/app/calendar", cookie: getFirstPageAccountCookie, draws: { [`${byTestId("calendar-cell-2026-09-08")}:has-text("today, 3:00 PM")`]: 1, [`${byTestId("calendar-cell-2026-09-07")}:has-text("Your setup day."):not(:has(${byTestId("day-state")}))`]: 1, [`${byTestId("calendar-cell-2026-09-09")}:has-text("No page this day, as planned."):not(:has(${byTestId("day-state")}))`]: 1 } },
+  { name: "first page waiting", path: `/app/draft/${FIRST_PAGE_DRAFT_ID}`, cookie: getFirstPageAccountCookie, draws: { [byTestId("shell-waiting-when")]: 1 } },
+  { name: "first page waiting", path: "/app/settings/pages", cookie: getFirstPageAccountCookie, draws: { [`${byTestId("publishing-timeline")} > li`]: 2 } },
+  { name: "connected with a first page waiting", path: "/setup/connect", cookie: getSetupAccountCookie, open: connect, draws: { '[data-line="live"]': 1, [`${byTestId("setup-connect")}[data-live="true"]`]: 1 } },
   {
     name: "address not connected",
     cookie: getUnconnectedAccountCookie,
@@ -144,14 +171,62 @@ const STATES: readonly {
     name: "setup from a free page",
     path: "/setup",
     cookie: getFreePageAccountCookie,
-    draws: { [byTestId("setup-step-time")]: 1 },
+    draws: { [byTestId("setup-address-value")]: 1, [READ_LATER]: 0 },
   },
   {
-    name: "setup from a free page, at its last step",
+    name: "setup half done in the old steps",
     path: "/setup",
     cookie: getFreePageAccountCookie,
-    before: () => sql(`update sites set setup_step = 'publishing' where id = '${FREE_PAGE_ACCOUNT.siteId}';`),
-    draws: { [byTestId("setup-step-line")]: 1, [byTestId("setup-step-time")]: 0 },
+    before: () => sql(`update sites set setup_step = 'publishing', country = 'DE', language = 'de' where id = '${FREE_PAGE_ACCOUNT.siteId}';`),
+    draws: { [byTestId("setup-address-value")]: 1, [`${byTestId("setup-locale")} option[value*="DE"]:checked`]: 1 },
+  },
+  {
+    name: "connect from a free page, at the second name",
+    path: "/setup/connect",
+    cookie: getFreePageAccountCookie,
+    before: () =>
+      sql(`insert into destinations (site_id, kind, health, health_reason, hostname, hostname_state) values ('${FREE_PAGE_ACCOUNT.siteId}', 'hosted', 'expired', 'dns_unset', 'content-2.${FREE_PAGE_ACCOUNT.domain}', 'pending_dns');
+        update sites set setup_completed_at = '${SWEEP_NOW}' where id = '${FREE_PAGE_ACCOUNT.siteId}';`),
+    draws: { [byTestId("setup-connect-wrong-site")]: 1, [byTestId("setup-pass-status")]: 0 },
+  },
+  {
+    name: "setup from pricing",
+    path: "/setup",
+    cookie: getFreePageAccountCookie,
+    before: () =>
+      sql(`delete from destinations where site_id = '${FREE_PAGE_ACCOUNT.siteId}';
+        update sites set domain = null, country = null, language = null, provisioned_from_scan_id = null, setup_completed_at = null where id = '${FREE_PAGE_ACCOUNT.siteId}';`),
+    draws: { [`${byTestId("setup-address")} input[name=domain]`]: 1, [READ_LATER]: 1, [byTestId("setup-locale-note")]: 0 },
+  },
+  {
+    name: "setup with no website given",
+    path: "/setup",
+    cookie: getFreePageAccountCookie,
+    open: (page) => page.locator(byTestId("setup-onwards")).click(),
+    draws: { [byTestId("setup-address-refusal")]: 1 },
+  },
+  {
+    name: "setup with a website that does not answer",
+    path: "/setup",
+    cookie: getFreePageAccountCookie,
+    open: async (page) => {
+      await page.route("**/api/setup", (route) => route.fulfill({ status: 422, contentType: "application/json", body: JSON.stringify({ ok: false, refused: "invalid_domain" }) }));
+      await page.locator("input[name=domain]").fill("cafe-linde.com");
+      await page.locator(byTestId("setup-onwards")).click();
+      await page.locator(byTestId("setup-address-refusal")).waitFor();
+    },
+    draws: { [byTestId("setup-address-refusal")]: 1 },
+  },
+  {
+    name: "setup with an address that is none",
+    path: "/setup",
+    cookie: getFreePageAccountCookie,
+    open: async (page) => {
+      await page.locator("input[name=domain]").fill("my bakery");
+      await page.locator(byTestId("setup-onwards")).click();
+      await page.locator(byTestId("setup-address-refusal")).waitFor();
+    },
+    draws: { [byTestId("setup-address-refusal")]: 1, [byTestId("setup-submit-refusal")]: 0 },
   },
   {
     name: "settings with an address broken now",
@@ -173,16 +248,35 @@ const STATES: readonly {
     draws: { '[data-testid^="destination-"] .badge': 2 },
   },
   {
-    name: "test customer waiting for its scan",
+    name: "test customer waiting for its website",
     ...WALK_PAGE,
-    before: () => sql(`insert into scans (domain, tier, status, created_at) values ('${WALK}', 'free', 'running', '${SWEEP_NOW}');`),
-    draws: { [`${byTestId("test-customer")} p[role=status]`]: 1, [`${byTestId("test-customer")} button[aria-haspopup=dialog]`]: 0 },
+    before: () => sql(`insert into scans (domain, tier, status, created_at) values ('${WALK}', 'first_page', 'done', '${SWEEP_NOW}');`),
+    draws: { [WALK_WAITS]: 1, [NO_CHECKOUT]: 1, [TEST_CARD]: 0 },
+  },
+  {
+    name: "test customer whose free page is being written",
+    ...WALK_PAGE,
+    before: () => sql(`update scans set free_page_state = 'writing', first_page = '{"startedAt":"${SWEEP_NOW}"}' where domain = '${WALK}'; insert into leads (scan_id, email, domain) select id, 'owner+test@example.com', '${WALK}' from scans where domain = '${WALK}';`),
+    draws: { [WALK_WAITS]: 1, [`${byTestId("test-customer")} button[aria-haspopup=dialog]`]: 0 },
+  },
+  {
+    name: "test customer with no page to copy",
+    ...WALK_PAGE,
+    before: () => sql(`update leads set first_page_state = 'abandoned' where domain = '${WALK}';`),
+    draws: { [WALK_WAITS]: 1, [`${byTestId("test-customer")} button[aria-haspopup=dialog]`]: 1 },
+  },
+  {
+    name: "test customer at a follow-up mail, able to pay",
+    ...WALK_PAGE,
+    paying: true,
+    before: () => sql(`update leads set first_page_state = 'sent', sequence_state = 'waiting', next_touch_at = '2026-09-10T08:00:00.000Z' where domain = '${WALK}';`),
+    draws: { [WALK_PRESS]: 1, [TEST_CARD]: 1, [NO_CHECKOUT]: 0 },
   },
   {
     name: "test customer at its next step",
     ...WALK_PAGE,
-    before: () => sql(`update scans set status = 'done' where domain = '${WALK}'; insert into ops_events (kind, code, read, at) values ('test_customer_unstored', 'free_page', '${WALK}', '${SWEEP_NOW}');`),
-    draws: { [`${byTestId("test-customer")} button[type=submit]:visible`]: 1, [`${byTestId("test-customer")} dialog[open]`]: 0 },
+    before: () => sql(`update leads set sequence_state = 'finished' where domain = '${WALK}'; insert into ops_events (kind, code, read, at) values ('test_customer_unstored', 'free_page', '${WALK}', '${SWEEP_NOW}');`),
+    draws: { [WALK_PRESS]: 1, [NO_CHECKOUT]: 1, [`${byTestId("test-customer")} dialog[open]`]: 0 },
   },
   {
     name: "test customer about to be deleted",
@@ -194,14 +288,30 @@ const STATES: readonly {
     name: "test customer ready to pay",
     ...WALK_PAGE,
     paying: true,
-    draws: { [`${byTestId("test-customer")} button[type=submit]:visible`]: 1, [`${byTestId("test-customer")} ${byTestId("dns-copy")}`]: 2 },
+    draws: { [WALK_PRESS]: 0, [TEST_CARD]: 1, [`${byTestId("test-customer")} ${byTestId("dns-copy")}`]: 2 },
   },
   {
     name: "test customer with its checkout open",
     ...WALK_PAGE,
     paying: true,
-    before: () => sql(`insert into ops_events (kind, code, read, at) values ('test_checkout', '${WALK}', 'cs_test_sweep', '${SWEEP_NOW}');`),
-    draws: { [`${byTestId("test-customer")} button[type=submit]:visible`]: 0, [`${byTestId("test-customer")} ${byTestId("dns-copy")}`]: 3 },
+    before: () => sql(`insert into ops_events (kind, code, read, at) values ('test_checkout', '${WALK}', 'cs_test_open', '${SWEEP_NOW}');`),
+    draws: { [`${WALK_WAITS}:has-text("The checkout is open")`]: 1, [TEST_CARD]: 1 },
+  },
+  {
+    name: "test customer whose payment is in",
+    ...WALK_PAGE,
+    paying: true,
+    before: () => sql(`update ops_events set read = 'cs_test_paid' where kind = 'test_checkout' and code = '${WALK}';`),
+    draws: { [`${WALK_WAITS}:has-text("The test payment is in")`]: 1, [TEST_CARD]: 0 },
+  },
+  {
+    name: "test customer whose account is open",
+    ...WALK_PAGE,
+    paying: true,
+    before: () =>
+      sql(`with opened as (insert into users (email, plan_status, paid_through) values ('owner+test-' || left(encode(sha256('${WALK}'::bytea), 'hex'), 8) || '@example.com', 'active', '2026-10-08T12:00:00.000Z') returning id)
+        insert into sites (user_id, domain, timezone, is_test, created_at) select id, '${WALK}', 'Europe/Berlin', true, '${SWEEP_NOW}' from opened;`),
+    draws: { [WALK_PRESS]: 1, [TEST_CARD]: 0, [NO_CHECKOUT]: 0 },
   },
 ];
 
@@ -303,7 +413,7 @@ describe(`the signed-in account — ${routes.length} route(s)`, () => {
 
 describe("a customer's first week, and a market too small", () => {
   it("the seeded accounts are distinct users, sites and domains", () => {
-    const accounts = [LIVE_ACCOUNT, SETUP_ACCOUNT, WEEK_ZERO_ACCOUNT, UNCONNECTED_ACCOUNT, THIN_MARKET_ACCOUNT];
+    const accounts = [LIVE_ACCOUNT, SETUP_ACCOUNT, WEEK_ZERO_ACCOUNT, UNCONNECTED_ACCOUNT, THIN_MARKET_ACCOUNT, FIRST_PAGE_ACCOUNT];
     expect(new Set(accounts.map((a) => a.userId)).size).toBe(accounts.length);
     expect(new Set(accounts.map((a) => a.siteId)).size).toBe(accounts.length);
     expect(new Set(accounts.map((a) => a.domain)).size).toBe(accounts.length);

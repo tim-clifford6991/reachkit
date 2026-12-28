@@ -31,13 +31,15 @@ export interface ReDeadlineInput {
   date: string | null;
   /** A fact's correction: its set shares the one window it was told. */
   correction: boolean;
+  /** The customer's first page: it goes live when it was told. */
+  first?: boolean;
   next: PublishingSettings;
   changedAt: Date;
 }
 
 /** The deadline one draft holds after the change. Total: out of scope, "untouched" is the same value, never a null. */
 export function newVetoDeadline(a: ReDeadlineInput): Date {
-  if (a.state !== "in_review" || a.correction) return a.currentDeadline;
+  if (a.state !== "in_review" || a.correction || a.first === true) return a.currentDeadline;
 
   const fresh = reviewDeadline(a.enteredReviewAt, a.next.vetoHours, a.date, a.next);
   const later = fresh > a.currentDeadline ? fresh : a.currentDeadline;

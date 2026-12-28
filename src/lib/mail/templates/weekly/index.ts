@@ -103,6 +103,8 @@ export interface WeeklyCalendar {
   readonly today: string;
   readonly time: string;
   readonly planHref: string;
+  /** The first page still to go live: the day its row stands on, and its own day and time. */
+  readonly first?: { readonly day: string; readonly date: string; readonly time: string };
 }
 
 export interface WeeklyMail {
@@ -230,9 +232,9 @@ export function buildWeekly(a: {
       g.name === null || g.name.trim() === ""
         ? { block: "heading", level: 1, text: HI_UNNAMED, vars: { week: String(g.week), business: g.business } }
         : { block: "heading", level: 1, text: HI, vars: { name: g.name.trim(), week: String(g.week), business: g.business } },
-      // A critical week leads with why nothing goes live; otherwise the calm line.
+      // A critical week leads with why nothing goes live; otherwise the calm line, which a first page still to come would belie.
       ...(said === null ? [] : [{ block: "notice", text: HELD_COPY_KEY[said] } as const]),
-      ...(blocked || held || a.calendar === undefined ? [] : [{ block: "paragraph", text: CALM, vars: { time: a.calendar.time } } as const]),
+      ...(blocked || held || a.calendar === undefined || a.calendar.first !== undefined ? [] : [{ block: "paragraph", text: CALM, vars: { time: a.calendar.time } } as const]),
       ...(a.connect === undefined
         ? []
         : ([
@@ -354,11 +356,12 @@ function nextRows(next: readonly WeeklyNext[], calendar: WeeklyCalendar | undefi
   const shown = calendar === undefined ? next : next.slice(0, WRITTEN_OUT);
   const rows = shown.map((page): ListRow => {
     if (page.day === undefined || calendar === undefined) return { label: NEXT_ITEM, vars: { search: page.targetQuery } };
-    const today = page.day === calendar.today;
+    const goes = calendar.first?.day === page.day ? calendar.first : { date: page.day, time: calendar.time };
+    const today = goes.date === calendar.today;
     return {
       lead: held ? { text: DID_KIND.new } : {
         text: today ? DAY_LINE.today : DAY_LINE.later,
-        vars: { day: formatMailWeekday(page.day), time: calendar.time, ...(today ? {} : { date: formatMailDayMonth(page.day) }) },
+        vars: { day: formatMailWeekday(goes.date), time: goes.time, ...(today ? {} : { date: formatMailDayMonth(goes.date) }) },
       },
       label: NEXT_ITEM,
       vars: { search: page.targetQuery },

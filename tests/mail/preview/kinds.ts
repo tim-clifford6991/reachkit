@@ -348,15 +348,18 @@ export async function composeDeadline(mail: "three" | "last"): Promise<PreviewMa
   return composeMail({ kind: "nurture", ...letter });
 }
 
+const LATER = { question: "Which cafe in Leeds takes dogs at breakfast?", words: "Dogs are welcome at every table outside, all day.", url: "https://harbourlanecafe.example/visit" };
+
 /** The free first page's own mails (`src/lib/free-page`), as a visitor gets them, and the page a visitor's own words made. */
-export type FlowSample = "page" | "words" | "ask" | "failed" | "note-1" | "note-2" | "note-3" | "checkout" | "deadline";
+export type FlowSample = "page" | "words" | "ask" | "failed" | "note-1" | "note-2" | "note-3" | "checkout" | "deadline" | "week-chatgpt" | "week-question" | "week-facts";
 export async function composeFlow(sample: FlowSample): Promise<PreviewMail> {
   const composeMail = await composer();
   const flow = await import("../../../src/lib/mail/templates/first-page/flow");
   const state = (await import("../../../src/lib/free-page/example")).exampleState("example-flow-page");
   if (state?.kind !== "flow" || state.standing.kind !== "page") throw new Error("the example page is gone");
   const { page } = state.standing, lead = { id: "preview", email: state.email, domain: state.domain };
-  const href = flow.ownHref(lead.id, "#offer"), note = (touch: 1 | 2 | 3) => composeMail({ kind: "nurture", ...flow.buildFlowNote({ lead, touch, at: SELLING_AT, page })! });
+  const href = flow.ownHref(lead.id, "#offer"), week = (topic: string) => composeMail({ kind: "nurture", ...flow.buildFlowWeek(lead, flow.weekTopics({ ...page, laterQuestions: [LATER] }).find((each) => each.topic === topic)!, SELLING_AT) });
+  const note = (touch: 1 | 2 | 3) => composeMail({ kind: "nurture", ...flow.buildFlowNote({ lead, touch, at: SELLING_AT, page })! });
   switch (sample) {
     case "page":
       return composeMail({ kind: "first-page", ...flow.buildFlowPage(lead, page, SELLING_AT) });
@@ -372,6 +375,12 @@ export async function composeFlow(sample: FlowSample): Promise<PreviewMail> {
       return note(2);
     case "note-3":
       return note(3);
+    case "week-chatgpt":
+      return week("chatgpt");
+    case "week-question":
+      return week("question0");
+    case "week-facts":
+      return week("facts");
     case "checkout":
       return composeMail({ kind: "nurture", ...(await import("../../../src/lib/mail/templates/nurture/checkout")).buildCheckout({ email: lead.email, domain: lead.domain, at: SELLING_AT, search: page.question, href }) });
     case "deadline":

@@ -4,8 +4,6 @@
 // written in the job. The one vendor call is the stored report's mail (SPEC §8). A suppressed
 // address still gets a new domain's page, via `stoppable: false`, so no suppression check belongs
 // here.
-import { ownerAlias } from "@/lib/account/owner";
-import { isTestCustomer } from "@/lib/test-customer/mark";
 import { flowOpen } from "@/lib/free-page/turn";
 import { takeLimits } from "@/lib/limits";
 import type { NetworkKey } from "@/lib/scan/admission";
@@ -55,10 +53,8 @@ export async function captureLead(a: {
     return { captured: false, reason: "unavailable" };
   }
 
-  if (isTestCustomer(scan.domain) && email !== normaliseAddress(ownerAlias(scan.domain))) return { captured: false, reason: "invalid-address" };
-
-  // Once the free page is open a report asks for none of its own; the owner's walk still does.
-  if (flowOpen() && !isTestCustomer(scan.domain)) return { captured: false, reason: "unavailable" };
+  // Once the free page is open a report asks for none of its own.
+  if (flowOpen()) return { captured: false, reason: "unavailable" };
 
   const scanId = free.scanId;
 

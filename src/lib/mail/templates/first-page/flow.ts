@@ -1,4 +1,4 @@
-// The mails of the free first page's own flow (SPEC §8): the page, what keeps it from being written, and the three notes.
+// The mails of the free first page's own flow (SPEC §8): the page, what keeps it from being written, the three notes, and the weekly mails after them.
 // Every link is the reader's own page with their own key, so the address they gave is known there and nowhere else.
 import { WEEK_PLAN } from "@/lib/config/constants";
 import { env } from "@/lib/config/env";
@@ -6,6 +6,7 @@ import type { FirstPage } from "@/lib/first-page";
 import type { Refusal } from "@/lib/free-page/standing";
 import { ownPath } from "@/lib/free-page/visit";
 import type { CopyKey } from "@/lib/presentation/copy";
+import { formatMailDay } from "../../blocks/format";
 import type { CopyVars, MailBlock } from "../../blocks/types";
 import { sellingBlocks } from "../nurture/selling";
 import { firstLinesText, guaranteeBlocks, offerLine, optOutControlFor, type LeadMail } from "./index";
@@ -126,3 +127,54 @@ export function buildFlowNote(a: { lead: FlowLead; touch: 1 | 2 | 3; at: Date; p
   }
 }
 
+/** What a weekly mail can be about, by the name its mark on the lead keeps. A question is known by its place, which never moves. */
+export type WeekTopic = "chatgpt" | "facts" | `question${number}`;
+export type WeekSay = { topic: WeekTopic } & Pick<LeadMail, "subject" | "subjectVars" | "preheader" | "preheaderVars"> & { say: MailBlock[] };
+
+/** Everything the stored page has left to tell after the three notes, in the order it is told: a question first. */
+export function weekTopics(page: FirstPage | null): WeekSay[] {
+  if (page === null) return [];
+  const { chatgpt } = page;
+  const answer: WeekSay[] = chatgpt === null ? [] : [{
+    topic: "chatgpt",
+    subject: key("flow.mail.week.chatgpt.subject"),
+    preheader: "flow.mail.week.chatgpt.asked",
+    preheaderVars: { question: page.question },
+    say: [
+      head("flow.wait.chatgpt"),
+      say("flow.mail.week.chatgpt.asked", { question: page.question }),
+      chatgpt.namesBusiness ? say("flow.wait.chatgpt.you") : chatgpt.names.length === 0 ? say("flow.wait.chatgpt.none") : say("flow.wait.chatgpt.names", { names: new Intl.ListFormat("en").format(chatgpt.names.slice(0, 3)) }),
+      say("flow.wait.chatgpt.dated", { day: formatMailDay(chatgpt.askedAt.slice(0, 10)) }),
+    ],
+  }];
+  const stated = page.facts.filter((fact) => fact.url !== null);
+  const facts: WeekSay[] = stated.length < 2 ? [] : [{
+    topic: "facts",
+    subject: key("flow.mail.week.facts.subject"),
+    preheader: "flow.mail.week.facts.line",
+    say: [head("flow.mail.week.facts.heading"), say("flow.mail.week.facts.line"), ...stated.map((fact) => say("mail.weekly.next.item", { search: fact.text })), say("flow.mail.week.facts.wrong")],
+  }];
+  const questions = (page.laterQuestions ?? []).map(({ question, words, url }, at): WeekSay => {
+    const [preheader, preheaderVars] = url === null
+      ? [key("flow.mail.week.question.told"), { words }]
+      : [key("flow.mail.week.question.words"), { words: words.replace(/\.$/, ""), page: url.replace(/^https?:\/\//, "").replace(/\/$/, "") }];
+    return {
+      topic: `question${at}`,
+      subject: key("flow.mail.week.question.subject"),
+      subjectVars: { question },
+      preheader,
+      preheaderVars,
+      say: [head("flow.mail.week.question.heading"), say("flow.quoted", { text: question }), say(preheader, preheaderVars), say("flow.mail.note2.offer", { weekPages: WEEK_PLAN.days })],
+    };
+  });
+  return [...questions.slice(0, 1), ...answer, ...facts, ...questions.slice(1)];
+}
+
+export function buildFlowWeek(lead: FlowLead, week: WeekSay, at: Date): LeadMail {
+  const { subject, subjectVars, preheader, preheaderVars } = week;
+  return framed(lead, { subject, ...(subjectVars === undefined ? {} : { subjectVars }), preheader, ...(preheaderVars === undefined ? {} : { preheaderVars }), blocks: [
+    ...week.say,
+    { block: "action", label: OPEN, href: ownHref(lead.id), variant: "secondary" },
+    ...sellingBlocks(lead.domain, at, ownHref(lead.id, "#offer")),
+  ] }, "flow.mail.week.reason");
+}

@@ -59,6 +59,8 @@ export interface DraftOnDay {
   vetoDeadline: Date | null;
   /** When it goes live, or what holds it, as `goesLive` answers. */
   publishAt: Date | null;
+  /** The customer's first page: its moment is its own, not the week's hour. */
+  first?: boolean;
   held?: PageHold | null;
   /** Why this page needs the customer, from its own record, or `null` where it does not. The panel
    * states it and `actions.ts` reads it to decide which control the page earns — never its stage,
@@ -264,8 +266,10 @@ export function assembleMonth(facts: CalendarFacts, month: MonthKey, planEnd?: D
     }
     const dayFacts = emptyFactsFor(day, facts, draft);
     const empty = when === "past" ? pastAccount(dayFacts) : when === "plan" ? accountFor(dayFacts) : null;
-    const ending = when === "past" ? facts.endings?.get(day) : undefined;
-    return { ...base, page: null, empty, ...(draft?.ended === undefined ? {} : { ended: draft.ended }), ...(ending === undefined ? {} : { ending }) };
+    const stored = facts.endings?.get(day), free = isFree(stored) && draft === undefined;
+    // An empty day around the first page says so before, on and after it; any other ending is a past day's.
+    const ending = when === "past" || free ? stored : undefined;
+    return { ...base, page: null, empty: free ? null : empty, ...(draft?.ended === undefined ? {} : { ended: draft.ended }), ...(ending === undefined ? {} : { ending }) };
   });
 
   // Each site-wide statement once: supply at the calendar's top and in no cell; a law cause, or a
@@ -311,7 +315,7 @@ export interface WeekModel extends Pick<MonthModel, "timeZone" | "stopped" | "de
 
 /** A day to come that holds no page and no stored account, which the screen does not draw at the week's end. */
 const bare = (cell: DayCell, today: DayKey): boolean =>
-  cell.day > today && cell.page === null && (cell.empty === null || cell.empty.cause === "unattributed");
+  cell.day > today && cell.page === null && cell.ending === undefined && (cell.empty === null || cell.empty.cause === "unattributed");
 
 /**
  * This week's days, taken from the months that hold them: the site's own week that holds today
@@ -340,7 +344,7 @@ export function weekOf(months: readonly MonthModel[], a: { today: DayKey; weekSt
   const monday = addDays(weekStart, 7);
   const after = months
     .flatMap((model) => model.cells.filter((cell) => cell.inMonth && cell.day >= monday && (cell.page !== null || cell.day === monday)))
-    .map((cell) => (cell.page === null ? { ...cell, empty: null, statesLine: false, horizonMarker: true } : cell))
+    .map((cell) => (cell.page === null && cell.ending === undefined ? { ...cell, empty: null, statesLine: false, horizonMarker: true } : cell))
     .sort((x, y) => x.day.localeCompare(y.day));
   // The month today falls in carries the site's facts; the first week of a month starts in the month before it.
   const home = months.find((model) => cellFor(model, today) !== undefined) ?? months[0]!;
@@ -364,6 +368,9 @@ export function cellFor(model: MonthModel, day: DayKey): DayCell | undefined {
   return model.cells.find((cell) => cell.day === day && cell.inMonth);
 }
 
+/** Whether a day is empty as planned around the site's first page, which is no skipped day. */
+export const isFree = (ending: DayEnding | undefined): boolean => ending === "after-first" || ending === "setup-day";
+
 /** A day's state, or `null` where its own line says more (a page held, a
  *  day waiting on the customer's fix, a day no commit covers yet). Only a page the customer stopped or took down is
  *  `stopped`; a day ReachKit left empty is `skipped`, and so is every other past day. */
@@ -378,6 +385,7 @@ export function dayStateOf(cell: DayCell): DayState | null {
   const past = cell.when === "past" && cell.inMonth;
   if (cause === "page_cannot_go_live") return cell.ended?.kind === "stopped" ? "stopped" : "skipped";
   if (cell.ending === "stopped") return "stopped";
+  if (isFree(cell.ending)) return null;
   if (cause === "supply_exhausted" || cause === "supply_unmeasured" || past) return "skipped";
   return null;
 }

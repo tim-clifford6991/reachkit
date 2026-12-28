@@ -1,13 +1,7 @@
-// tests/app/setup/submit.test.ts — BUILD §4.3, REQ-025 criteria 1, 2, 4;
-// REQ-021 criteria 8, 9; REQ-026 c11; REQ-028 c4
-//
-// The submission contract and the one write path. The archived test plan is
-// WO-146's. Every store below is built in the test, so nothing here needs a
-// database, a queue or a resolver.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { applyEnvFixture } from "../../mail/env-fixture";
-import type { SetupProgressState, SetupStepSave, SetupStore, SetupSubmission } from "@/app/(account)/setup/submit";
-import type { SetupStepId } from "@/app/(account)/setup/steps";
+import type { SetupProgressState, SetupStore, SetupSubmission } from "@/app/(account)/setup/submit";
+import { HostnameTakenError } from "@/lib/publish/destinations/hosted/label";
 import { setBillingStore } from "../../stores";
 
 const PAID_AT = new Date(Date.UTC(2026, 8, 5, 9, 30, 0));
@@ -22,30 +16,21 @@ const { payingStore } = await import("../../account/billing/memory-store");
 beforeEach(() => setBillingStore(payingStore()));
 afterEach(() => setBillingStore(null));
 
-const SUBMISSION: SetupSubmission = {
-  domain: "example.com",
-  category: "agency CRM",
-  competitors: ["asana.com"],
-  // SPEC §5 (2026-09-12): the hosted arm carries the subdomain label the
-  // founder chose. `content` is the default they are shown.
-  destination: { kind: "hosted", label: "content" },
-  voiceText: "Plain and direct, second person.",
-  timezone: "Europe/Lisbon",
-};
+const SUBMISSION: SetupSubmission = { domain: "example.com", timezone: "Europe/Lisbon" };
 
 interface Recorder {
-  committed: { siteId: string; submission: SetupSubmission }[];
+  committed: { siteId: string; submission: SetupSubmission; hostname: string }[];
   enqueued: string[];
-  steps: { siteId: string; save: SetupStepSave; resumeAt: SetupStepId | null }[];
 }
 
 function storeOf(
   over: Partial<SetupStore> = {}
 ): { store: SetupStore; recorder: Recorder } {
-  const recorder: Recorder = { committed: [], enqueued: [], steps: [] };
+  const recorder: Recorder = { committed: [], enqueued: [] };
   const store: SetupStore = {
     resolvesInDns: async () => true,
     hostnameTaken: async () => false,
+    heldHost: async () => null,
     readProgress: async (): Promise<SetupProgressState> => ({
       complete: false,
       siteId: SITE,
@@ -53,9 +38,6 @@ function storeOf(
     }),
     commitSetup: async (a) => {
       recorder.committed.push(a);
-    },
-    saveStep: async (a) => {
-      recorder.steps.push(a);
     },
     enqueueDeepPass: async (siteId) => {
       recorder.enqueued.push(siteId);
@@ -75,46 +57,31 @@ describe("SPEC §5 (2026-09-20) — the finish commits everything and the pass i
   });
 });
 
-describe('REQ-025 c1 — "it asks for exactly three decisions ... and for nothing else, save the site address"', () => {
-  it("the submission shape has exactly six members, and none of them can carry a duration", () => {
-    // A field absent from the type cannot be sent. The literal list here
-    // is the assertion: adding a decision means editing this line, which
-    // is the review the requirement asks for.
-    //
-    // No `mode` since #476 (SPEC §7: Autopilot is the only mode).
-    // `voiceText` joined on 2026-09-12 (SPEC.md §5, "The site
-    // profile is confirmed here"): the brand-voice summary the founder
-    // confirmed or edited. It is not an engine parameter — the row below
-    // is what holds it to that — and §5 allows this screen one submit, so
-    // the voice travels on it rather than on a second save control.
-    // `timezone` joined with issue #783: the browser's own zone, which the
-    // founder is not asked for — it is what the first draft is dated in.
-    expect(Object.keys(SUBMISSION).sort()).toEqual([
-      "category",
-      "competitors",
-      "destination",
-      "domain",
-      "timezone",
-      "voiceText",
-    ]);
-  });
-
-  it("no member's name or value mentions a duration, a cadence, a cap, a depth or a model", () => {
-    const forbidden =
-      /(minute|hour|day|week|second|duration|estimate|eta|cadence|cap|budget|spend|depth|model|questions?count|limit)/i;
-    for (const key of Object.keys(SUBMISSION)) {
-      expect(key).not.toMatch(forbidden);
-    }
-  });
-
-  it("what is committed is exactly what was submitted, with the domain canonicalised", async () => {
-    const { store, recorder } = storeOf();
-    await completeSetup(store, {
-      userId: USER,
-      submission: { ...SUBMISSION, domain: "https://WWW.Example.com/pricing" },
+describe("a taken name never stops a founder", () => {
+  it("the next free name is taken, also where another site claims one between the check and the commit", async () => {
+    const claimed: string[] = [];
+    const { store } = storeOf({
+      hostnameTaken: async ({ hostname }) => hostname === "content.example.com",
+      commitSetup: async ({ hostname }) => {
+        claimed.push(hostname);
+        if (hostname === "content-2.example.com") throw new HostnameTakenError(hostname);
+      },
     });
-    expect(recorder.committed[0]?.submission).toEqual({ ...SUBMISSION, domain: "example.com" });
+    expect(await completeSetup(store, { userId: USER, submission: SUBMISSION })).toEqual({ ok: true, siteId: SITE });
+    expect(claimed).toEqual(["content-2.example.com", "content-3.example.com"]);
   });
+
+  it("the name an open tab still sends is kept, and one that is no name is the default", async () => {
+    const { store, recorder } = storeOf();
+    for (const label of ["Blog", "not a name"]) await completeSetup(store, { userId: USER, submission: { ...SUBMISSION, label } });
+    expect(recorder.committed.map((a) => a.hostname)).toEqual(["blog.example.com", "content.example.com"]);
+  });
+});
+
+it("a name chosen in an earlier setup stands for the same website, and not for another", async () => {
+  const { store, recorder } = storeOf({ heldHost: async () => "blog.example.com" });
+  for (const domain of ["example.com", "example.org"]) await completeSetup(store, { userId: USER, submission: { ...SUBMISSION, domain } });
+  expect(recorder.committed.map((a) => a.hostname)).toEqual(["blog.example.com", "content.example.org"]);
 });
 
 describe('REQ-025 c4 — "when they return to it, then they are not asked the three decisions again"', () => {
@@ -143,13 +110,13 @@ describe("refusal order, and what each refusal leaves behind", () => {
     expect(recorder.committed).toEqual([]);
   });
 
-  it("an unparseable domain refuses with invalid_domain and writes nothing", async () => {
+  it("an unparseable domain refuses with not_a_domain and writes nothing", async () => {
     const { store, recorder } = storeOf();
     const result = await completeSetup(store, {
       userId: USER,
       submission: { ...SUBMISSION, domain: "not a domain" },
     });
-    expect(result).toEqual({ ok: false, refused: "invalid_domain" });
+    expect(result).toEqual({ ok: false, refused: "not_a_domain" });
     expect(recorder.committed).toEqual([]);
     expect(recorder.enqueued).toEqual([]);
   });
@@ -159,41 +126,6 @@ describe("refusal order, and what each refusal leaves behind", () => {
     const result = await completeSetup(store, { userId: USER, submission: SUBMISSION });
     expect(result).toEqual({ ok: false, refused: "invalid_domain" });
     expect(recorder.committed).toEqual([]);
-  });
-
-  it("an empty market refuses with market_missing and writes nothing", async () => {
-    const { store, recorder } = storeOf();
-    const result = await completeSetup(store, {
-      userId: USER,
-      submission: { ...SUBMISSION, category: "   " },
-    });
-    expect(result).toEqual({ ok: false, refused: "market_missing" });
-    expect(recorder.committed).toEqual([]);
-  });
-
-  it("more than five competitors refuses rather than silently truncating", async () => {
-    const { store, recorder } = storeOf();
-    const result = await completeSetup(store, {
-      userId: USER,
-      submission: {
-        ...SUBMISSION,
-        competitors: ["a.com", "b.com", "c.com", "d.com", "e.com", "f.com"],
-      },
-    });
-    expect(result).toEqual({ ok: false, refused: "too_many_competitors" });
-    expect(recorder.committed).toEqual([]);
-  });
-});
-
-describe('REQ-026 c11 and REQ-028 c4 — "with no competitors selected ... then setup completes"', () => {
-  it("an empty competitor set completes and still enqueues the pass", async () => {
-    const { store, recorder } = storeOf();
-    const result = await completeSetup(store, {
-      userId: USER,
-      submission: { ...SUBMISSION, competitors: [] },
-    });
-    expect(result.ok).toBe(true);
-    expect(recorder.enqueued).toEqual([SITE]);
   });
 });
 

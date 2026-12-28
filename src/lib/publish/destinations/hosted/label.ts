@@ -48,7 +48,7 @@ export function isOwnHost(host: string): boolean {
 }
 
 /** Another site claimed the host between check and commit, and `destinations_one_live_hostname` refused the write.
- *  `applySetupChoice` throws it so the submit answers `label_taken`, not a 500; declared here so `submit.ts` reads no row. */
+ *  `applySetupChoice` throws it so the next name is tried; declared here, where no row is read. */
 export class HostnameTakenError extends Error {
   constructor(readonly hostname: string) {
     super(`hostname taken: ${hostname}`);

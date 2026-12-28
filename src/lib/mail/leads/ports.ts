@@ -1,6 +1,5 @@
 // BUILD §4.2 — the two things this feature reads and does not own, as narrow ports: what to offer (§7) and the page itself (§8).
 // The defaults are real: the offer is `offeredPage`, which the report's card and `./writer.ts` read too.
-import { isTestCustomer } from "@/lib/test-customer/mark";
 import { measured, measuredZero, unmeasured, type Measured } from "@/lib/measure/measured";
 import { beatsOf } from "@/lib/opportunities/free-page";
 import { readStoredReport, type FreePageSection, type StoredReport } from "@/lib/scan/report";
@@ -45,7 +44,7 @@ export const readOffer: OfferReader = async (scanId) => {
     // A written page keeps the card it was written for; otherwise the offer is the one the writer would write now.
     const first = await leadStore().scanFirstPage(scanId);
     if (!first.ok) return { read: false };
-    page = first.page?.state === "written" || isTestCustomer(report.domain) ? report.freePage : ((await (await import("./writer")).offeredPage(report))?.card ?? null);
+    page = first.page?.state === "written" ? report.freePage : ((await (await import("./writer")).offeredPage(report))?.card ?? null);
   } catch {
     return { read: false };
   }

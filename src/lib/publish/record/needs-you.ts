@@ -62,6 +62,9 @@ export const isWritingStop = (move: { from?: unknown; to?: unknown } | null | un
 /** Why a draft was ended whose run died before review. */
 export const INTERRUPTED = "step_failed:interrupted";
 
+/** Why a waiting page was ended whose website the customer corrected. */
+export const WEBSITE_LEFT = "website_left";
+
 /** The reason on the last move that stopped the page, or `null`; a malformed blob has no cause, never a throw. */
 export function stopReasonOf(transitions: unknown): string | null {
   if (!Array.isArray(transitions)) return null;

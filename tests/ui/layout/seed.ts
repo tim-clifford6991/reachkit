@@ -130,8 +130,7 @@ export const PUBLISHER_ACCOUNT: AppAccount = Object.freeze({
   timeZone: "America/New_York",
 });
 
-/** A local business whose hosted address still waits for its DNS record,
- *  with its first page in review: `/app`'s connect state. */
+/** A local business whose hosted address still waits for its DNS record, with its first page in review: `/app`'s connect state. */
 export const UNCONNECTED_ACCOUNT: AppAccount = Object.freeze({
   userId: "00000000-0000-0000-0000-0000000000a6",
   siteId: "00000000-0000-0000-0000-0000000000b6",
@@ -190,6 +189,7 @@ const EMAIL_OF: Readonly<Record<string, string>> = {
   "00000000-0000-0000-0000-0000000000a8": "layout-sweep-thin-market@example.com", // seed-thin-market.ts
   "00000000-0000-0000-0000-0000000000aa": "layout-sweep-unpaid@example.com", // seed-unpaid.ts
   "00000000-0000-0000-0000-0000000000ab": "layout-sweep-free-page@example.com", // seed-free-page.ts
+  "00000000-0000-0000-0000-0000000000ac": "layout-sweep-first-page@example.com", // seed-first-page.ts
 };
 
 /**
@@ -812,8 +812,7 @@ export function seedLedger(): void {
 /**
  * The founder who is still in setup (issue #272): paid, no answers, a deep
  * pass under way, and no `setup_completed_at`, so `seedSite` (which stamps
- * one) is the wrong writer. The completed report is REQ-021 c6's denser arm:
- * with it the market card renders its inferred arm and the address is filled.
+ * one) is the wrong writer. With its completed report the address is filled.
  */
 export function seedSetupAccount(): void {
   const { userId, siteId, domain, timeZone } = SETUP_ACCOUNT;
@@ -839,14 +838,6 @@ export function seedSetupAccount(): void {
   sql(
     `insert into destinations (site_id, kind, config, health, health_reason, hostname, hostname_state, created_at) values ` +
       `('${siteId}', 'hosted', null, 'expired', 'dns_unset', '${DEFAULT_HOSTED_LABEL}.${domain}', 'pending_dns', '${HOSTED_SITE_EDGE_FROM}');`
-  );
-
-  // What the crawl read of the site, so Check draws its pages-read figure and each section's reading.
-  sql(
-    `insert into site_profiles (domain, site_name, products, claims, voice, pages_read) values ` +
-      `('${domain}', 'Newco Books', '["Monthly bookkeeping", "Payroll for small teams"]'::jsonb, ` +
-      `'["Books closed in five working days"]'::jsonb, ` +
-      `'{"text": "Plain and direct. Short sentences, no jargon.", "tone": "plain", "person": "second", "claimsToAvoid": ["Cheapest in town"]}'::jsonb, 12);`
   );
 
   const measuredAt = new Date(SETUP_REPORT_AT);

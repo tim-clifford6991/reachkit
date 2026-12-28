@@ -8,7 +8,7 @@ import { llm } from "@/lib/llm";
 import { isCountry, resolveLocale, type Locale } from "@/lib/locale/locales";
 import { measured, type Measured } from "@/lib/measure/measured";
 import type { ReadPage, SiteRead } from "./read";
-import type { FirstPageBusiness } from "./types";
+import type { FirstPage, FirstPageBusiness } from "./types";
 
 type Judgement = z.infer<typeof JUDGE_SCHEMA>["verdicts"][number];
 
@@ -23,6 +23,7 @@ export interface Chosen {
   title: string;
   passages: Passage[];
   nextQuestions: string[];
+  laterQuestions: NonNullable<FirstPage["laterQuestions"]>;
   business: FirstPageBusiness;
 }
 
@@ -156,7 +157,7 @@ export async function chooseQuestion(c: CostContext, site: SiteRead): Promise<Me
   const best = open[0];
   return measured({
     verdicts,
-    chosen: best === undefined ? null : { question: best.question.trim(), title: best.title.trim(), passages: best.facts, nextQuestions: open.slice(1, 3).map((each) => each.question.trim()), business: businessOf(site, first.value.business) },
+    chosen: best === undefined ? null : { question: best.question.trim(), title: best.title.trim(), passages: best.facts, nextQuestions: open.slice(1, 3).map((each) => each.question.trim()), laterQuestions: open.slice(3).map((each) => ({ question: each.question.trim(), words: each.facts[0]!.words, url: site.told ? null : each.facts[0]!.url })), business: businessOf(site, first.value.business) },
   }, new Date());
 }
 

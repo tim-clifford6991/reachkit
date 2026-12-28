@@ -119,7 +119,7 @@ Each setting is the owner's, in live and in test mode separately unless it says 
   active configuration whose `metadata.reachkit` matches; do not edit it in the dashboard. The
   untagged ones are left over and can be deactivated.
 - **The test customer’s card.** Beside the live four, production may hold three values from Stripe's test mode, which only
-  `/app/test-customer` uses: `STRIPE_TEST_SECRET_KEY`, `STRIPE_TEST_LIST_PRICE_ID` (€79, the fields above) and
+  the test customer uses: `STRIPE_TEST_SECRET_KEY`, `STRIPE_TEST_LIST_PRICE_ID` (€79, the fields above) and
   `STRIPE_TEST_WEBHOOK_SECRET`, from a test-mode endpoint at `{app origin}/api/stripe/test-webhook` on the same API version with
   the events of `src/lib/account/provisioning/events.ts`. The coupon `launch-offer` must exist there too: €30 off, `eur`, forever.
   The page names whatever is missing or wrong and opens no checkout until it is right. Delete the test customer before removing
@@ -217,7 +217,7 @@ not in it is unreachable over HTTP. `src/jobs/client.ts` is the only file that n
 |---|---|---|---|
 | `draft/generate` | cron `3 * * * *` | next opportunity → pipeline → `in_review`, veto clock starts, daily mail. The tick is hourly; a site's page for a date is written in the hour whose start plus its veto window is at, or less than an hour before, that date's publish time in the site's zone (#1337). The tick sends each due site as `draft/generate/subject`, keyed `draft:{site}:{date}` (a day asked again while its research is queued adds `:pending:{hour}`), to its own run (`draft-generate-subject`): one per site, five at once, ten starts a minute; steps `notice`, `select`, `write`, `review`. A day owed with nothing recorded in `draft_days` is sent on the next tick while its window is open | ● |
 | `publish/execute` | event `publish/execute` | state machine → destination | ● |
-| `publish/retry` | cron `0 * * * *` | claims failed pages whose retry moment has come round, then runs the live check of every page published at least 24 hours ago with none recorded; under the switch a due check waits for the first tick after the release | ● |
+| `publish/retry` | cron `0 * * * *` | approves and sends the pages whose window has ended, a customer's first page at any hour (a site connected in the 07:30–08:30 UTC deploy pause too: the pause stops deploys, not this tick), then claims failed pages whose retry moment has come round, then runs the live check of every page published at least 24 hours ago with none recorded; under the switch a due check waits for the first tick after the release | ● |
 | `weekly/refresh` | cron `41 * * * *` | weekly scan per active site, gated on that site's local Monday. The tick's step is `due`; each due site is sent as `weekly/refresh/subject`, keyed `weekly:{site}:{week}:{hour}` (the tick's UTC hour, so a released week is taken again on the next tick), to its own run; an hour with no site due enters no step, (`weekly-refresh-subject`, bounded as the draft one), whose steps include up to three `late-answers-…` (free reads of queued answers, #1160), `search-…` and, last, `mail-owed-…`. The same tick sends each measured week with no Monday mail as its own run, keyed `monday-mail:{scan}:{hour}`, step `tell-…`; its `monday_mail` row in `ops_events` says where it stands | (stopped inside the run, not by the runner) |
 | `lead/nurture` | cron `26 * * * *` | retries the free first pages still owed, then advances sequences over `next_touch_at` | |
 | `account/maintenance` | cron `*/15 * * * *` | what falls due at any minute: sign-in chase, payment with no account, hosting-end notice, purge, setup reminder, stuck free scan, cancellation mail, owed mails, destination health, and a cached report at its age or price boundary. Step `due` asks for all of them; each with something due then runs in its own step (`purge`, `owed-mails`, …), retried alone. One step of the job at a time, across ticks | |
@@ -302,11 +302,11 @@ curl -sS -X POST https://reachkit.app/api/ops/trigger \
 ```
 
 **The test customer** is another thing: one pretend customer, not a business, for walking the whole app at 0¢. Signed in at one of
-`OWNER_EMAILS`, open `/app/test-customer` and press Start. Follow the report address it shows in a private window, and give the mail
-address it shows wherever one is asked for. Next runs the next timed step by moving the test customer's own dates. Delete purges it, once no scan runs.
+`OWNER_EMAILS`, open `/app/test-customer` and press Start. Follow the first address it shows in a private window, and give the mail
+address it shows wherever one is asked for: it walks the free first page as any visitor will, also while `FREE_PAGE.open` is off. Next runs the next timed step by moving the test customer's own dates. Delete purges it, once no page or scan is being made.
 Its scans, topics and pages are copied when needed from reachkit.app's two newest finished weekly scans and its published pages, so
 it needs both to exist. A step with no stored result is named on the page and buys nothing. With Stripe's test values set (§2), its
-account is paid for with a test card on that page; without them it opens as if paid. It proves neither a live payment nor how well
+account is paid for with a test card from the free page; without them it opens as if paid. It proves neither a live payment nor how well
 a new page is written.
 
 **Forgetting a test site.** `{"kind":"forget","domain":"<domain>"}` marks the test site's account due for purge now and
@@ -551,13 +551,11 @@ its reason (`step_failed:pack:…` names what its pack lacked).
 This is the one walk that runs a first pass on a real domain (`docs/SPEC.md` §6's supply, §7's calendar), and where to read each thing it did. It needs a paid account whose setup is
 finished and the Inngest app registered (above).
 
-**What starts it: leaving setup's Details step (`PASS_STARTS_AFTER`, `submit.ts`), and the finish
-sends it again.** `enqueueDeepPass` (`src/app/(account)/setup/_setup/store.ts`) sends `weekly/refresh/subject` with
+**What starts it: saving setup's Site step (`completeSetup`, `submit.ts`).** `enqueueDeepPass` (`src/app/(account)/setup/_setup/store.ts`) sends `weekly/refresh/subject` with
 `first: true`, keyed `first:{site}:{address}:{newest pass}`. Payment provisioning queues no pass.
 
-**It runs once per site and address.** The key is the event's id, so the finish's send, or any
-second send for the same address, is deduplicated, and one after the window finds the pass ended; the pass adopts the site's onboarding row (`onboardingPassId`), whichever of setup's rivals
-route or the pass claimed it first. A second pass
+**It runs once per site and address.** The key is the event's id, so any
+second send for the same address, is deduplicated, and one after the window finds the pass ended; the pass adopts the site's onboarding row (`onboardingPassId`). A second pass
 against a site that has had one is *Measure again*: the same event with `again: true`, keyed
 `again:{site}:{scan}` on the row its request claimed, at most `REMEASURE.perDay` a day. A pass for an address the
 site has since left stops between steps. When the site's newest pass was for another address, the pass for the address now given
@@ -577,7 +575,7 @@ they store a report — so a stage's cost is read back through `fetches.source`:
 | `reading_your_site` | the home and pricing documents | `egress.safeFetch` |
 | `reading_access_rules` | nothing | — |
 | `reading_your_market` | the profile, the twelve's wording, seed suggestions | `profile`, `question-phrasing`, `dataforseo_labs/google/keyword_suggestions` |
-| `checking_your_presence` | the customer at 300 rows, then each tracked rival at 100 | `dataforseo_labs/google/ranked_keywords`, `dataforseo_labs/google/competitors_domain` |
+| `checking_your_presence` | the customer at 300 rows, then each tracked rival at 100 | `dataforseo_labs/google/ranked_keywords` |
 | `asking_the_twelve` | twelve queued SERPs (high priority on a free scan and a first pass, #1352) and the paid battery | `serp/google/organic`, `serp/google/ai_mode`, `ai_optimization/chat_gpt/llm_scraper` |
 | `scoring` | nothing | — |
 

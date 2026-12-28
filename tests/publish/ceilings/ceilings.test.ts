@@ -6,7 +6,7 @@
 // The archived plan is WO-211.
 import "../../generate/env";
 import { readdirSync, readFileSync } from "node:fs";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fakeDb, installSiteSpendRpc, installTransitionRpc, type Row } from "../harness";
 import { toolUseMessage } from "../../llm/fixtures";
 import { report } from "../../generate/fixtures";
@@ -23,7 +23,7 @@ import { editWins, stopFactChange, weekNotices } from "@/lib/fact-changes/stop";
 import { corrected } from "@/lib/fact-changes/correct";
 import { changedPages, factChanges, lastTwoReads, type Answer } from "@/lib/fact-changes/detect";
 import { mentionsOn } from "@/lib/fact-changes/match";
-import { dueApprovals, enterReview, publishDueAt } from "@/lib/publish/attempt/window";
+import { connectWaitingFirst, dueApprovals, enterReview, publishDueAt } from "@/lib/publish/attempt/window";
 import { textRowOf } from "@/lib/measure/text-store";
 import { listHash } from "@/lib/generate/claims/hash";
 import { payingStore } from "../../account/billing/memory-store";
@@ -124,6 +124,84 @@ it("a due approved page is its site's one for the pass, unless it cannot go out 
     expect([(await dueApprovals(at)).map((page) => page.held), db.rows("drafts")[1]!.state]).toEqual([held, left]);
   }
   setBillingStore(null);
+});
+
+describe("a customer's first page, dated the day it goes live", () => {
+  const page = (over: Row = {}): Row => ({ id: "d1", site_id: "s1", state: "generating", scheduled_for: "2026-09-15", told: { pair: {} }, transitions: [], meta: {}, claim_check: { state: "passed", listHash: listHash([]), at: "2026-09-14T14:00:00.000Z" }, hard_rules_passed: true, ...over });
+  const waiting = (over: Row = {}) => page({ state: "in_review", scheduled_for: "2026-09-14", veto_deadline: "2026-09-14T19:00:00.000Z", meta: { free_page: true, first_page: true }, ...over });
+  const dates = () => db.rows("drafts").map((row) => row.scheduled_for);
+  beforeEach(() => {
+    setBillingStore(payingStore());
+    installTransitionRpc(db);
+    db.seed("users", [{ id: "u1", email: "customer@a.com" }]);
+    db.seed("sites", [site({ user_id: "u1", domain: "a.com", publish_time: "09:00", do_not_claim: [] })]);
+    db.seed("destinations", [{ id: "dest", site_id: "s1", kind: "hosted", health: "ok", deleted_at: null }]);
+  });
+  afterEach(() => setBillingStore(null));
+
+  it("a customer's first page goes out once at its window's end, never after a Stop, and the next page keeps its hour", async () => {
+    const at = new Date("2026-09-14T18:10:00.000Z");
+    for (const [meta, ends] of [[{}, "2026-09-15T18:10:00.000Z"], [{ free_page: true }, "2026-09-14T19:00:00.000Z"]] as const) {
+      db.seed("drafts", [page({ meta: { kept: 1, ...meta } }), page({ id: "d2", scheduled_for: "2026-09-16", meta: { kept: 1 } })]);
+      const row = (n: number) => db.rows("drafts")[n]!;
+      await enterReview({ draftId: "d1", at });
+      await enterReview({ draftId: "d2", at });
+      // Dated the day it goes live, and names the first day the next page can have its whole window.
+      expect(row(0).scheduled_for).toBe(ends.slice(0, 10));
+      expect([(await publishDueAt("d1"))?.at.toISOString(), row(0).meta, row(1).meta, (await publishDueAt("d2"))?.at.toISOString()]).toEqual([ends, { kept: 1, ...meta, first_page: true, next_from: "2026-09-16" }, { kept: 1 }, "2026-09-16T13:00:00.000Z"]);
+      expect(await dueApprovals(new Date(Date.parse(ends) - 1))).toEqual([]);
+      const stopped = { ...row(0), state: "skipped" };
+      expect((await Promise.all([dueApprovals(new Date(ends)), dueApprovals(new Date(ends))])).flat().map((due) => due.draftId)).toEqual(["d1"]);
+      db.seed("drafts", [stopped]);
+      expect(await dueApprovals(new Date(ends))).toEqual([]);
+    }
+  });
+
+  it.each([
+    ["its 24 hours end after midnight", {}, "2026-09-15T04:10:00.000Z", "2026-09-16", "2026-09-16T04:10:00.000Z"],
+    ["the free page leaves 15 minutes to stop it", { free_page: true }, "2026-09-14T18:46:00.000Z", "2026-09-14", "2026-09-14T20:00:00.000Z"],
+    ["the free page read just before midnight", { free_page: true }, "2026-09-15T03:20:00.000Z", "2026-09-15", "2026-09-15T04:00:00.000Z"],
+  ])("%s", async (_name, meta, at, day, live) => {
+    db.seed("drafts", [page({ meta })]);
+    expect(await enterReview({ draftId: "d1", at: new Date(at) })).toEqual({ kind: "entered", told: false, ...(day === "2026-09-15" ? {} : { day }) });
+    expect([dates(), (await publishDueAt("d1"))?.at.toISOString()]).toEqual([[day], live]);
+  });
+
+  it("connected days later it takes that day, goes out once, and leaves no second page that day", async () => {
+    const later = new Date("2026-09-17T18:20:00.000Z"), live = new Date("2026-09-17T19:00:00.000Z");
+    db.seed("destinations", [{ id: "dest", site_id: "s1", kind: "hosted", health: "expired", deleted_at: null }]);
+    db.seed("drafts", [waiting()]);
+    expect((await dueApprovals(later)).every((due) => due.held !== undefined)).toBe(true);
+    db.seed("destinations", [{ id: "dest", site_id: "s1", kind: "hosted", health: "ok", deleted_at: null }]);
+    await connectWaitingFirst("s1", later);
+    await connectWaitingFirst("s1", new Date(later.getTime() + 1000));
+    expect([dates(), await dueApprovals(new Date(live.getTime() - 1))]).toEqual([["2026-09-17"], []]);
+    expect(db.rows("draft_days").map((row) => [row.publish_date, row.outcome, row.reason]).sort()).toEqual([["2026-09-14", "no_page", "waiting_for_address"], ["2026-09-17", "drafted", null]]);
+    expect((await dueApprovals(live)).map((due) => [due.draftId, due.held])).toEqual([["d1", undefined]]);
+    db.seed("drafts", [{ ...db.rows("drafts")[0]!, state: "published" }, page({ id: "d2", state: "in_review", scheduled_for: "2026-09-18", veto_deadline: live.toISOString() })]);
+    db.seed("publications", [publishedAt(live.toISOString())]);
+    expect(await dueApprovals(new Date("2026-09-17T20:00:00.000Z"))).toEqual([]);
+  });
+
+  it("a later version of the live first page is no first page", async () => {
+    const copied = { kept: 1, free_page: true, first_page: true, next_from: "2026-09-16" };
+    vi.doMock("@/lib/opportunities", () => ({ claimForDraft: async () => ({ save: true, claimed: false }), giveBackClaim: async () => undefined }));
+    const { supabaseGenerateStore } = await import("@/lib/generate/store");
+    const row = { site_id: "s1", opportunity_id: "o1", state: "generating", title: "", body_md: "", grounded_fact: null, attribution: null, meta: copied } as const;
+    for (const day of [null, "2026-09-14"]) await supabaseGenerateStore().insertDraft({ ...row, scheduled_for: day });
+    vi.doUnmock("@/lib/opportunities");
+    expect(db.rows("drafts").map((draft) => draft.meta)).toEqual([{ kept: 1 }, copied]);
+  });
+
+  it("keeps its day behind a later page already waiting, and is held where the access has ended", async () => {
+    db.seed("drafts", [waiting(), page({ id: "d2", state: "in_review", scheduled_for: "2026-09-16" })]);
+    await connectWaitingFirst("s1", new Date("2026-09-17T18:20:00.000Z"));
+    expect(dates()).toEqual(["2026-09-14", "2026-09-16"]);
+    setBillingStore(payingStore(() => false));
+    db.seed("drafts", [waiting()]);
+    expect((await dueApprovals(new Date("2026-09-14T19:00:00.000Z"))).filter((due) => due.held === undefined)).toEqual([]);
+    expect(db.rows("drafts")[0]!.state).toBe("in_review");
+  });
 });
 
 describe("no settings value raises either ceiling", () => {

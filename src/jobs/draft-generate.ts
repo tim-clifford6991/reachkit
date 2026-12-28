@@ -46,7 +46,7 @@ import {
 } from "@/jobs/engine";
 import { JOB_SUBJECT_CONCURRENCY, LLM_RUN_THROTTLE } from "@/lib/config/constants";
 import { fanOut, sendSubjects, settle } from "./fan-out";
-import { isDraftDue, nextPublishDate, openDraftDays, tickHour } from "./site-clock";
+import { firstDate, isDraftDue, nextPublishDate, openDraftDays, tickHour } from "./site-clock";
 import { CRONS } from "./schedule";
 import type { JobDefinition, JobInput, Outcome } from "./types";
 
@@ -110,12 +110,14 @@ async function draftSite(input: JobInput): Promise<Outcome> {
     await step("titles", async () => (await import("@/lib/scan/weekly/titles")).titleWeek(siteId));
     // Every delivery of a date, a rewrite's too, spends what is left of the date's one cap, counted from its due hour.
     const result = await generateDraft({ siteId, publishDate, now: hour, clock: input.now, ...(input.step === undefined ? {} : { step: input.step }) });
+    // The first page is just out: no page is owed, and nothing is recorded or alerted.
+    if ("degraded" in result && result.degraded === (await import("@/lib/publish/daily")).NO_WHOLE_WINDOW) return { outcome: "skipped", subjectId: siteId, reason: "not-due" };
     // Its own step, so a failed write is retried without running the paid steps again.
     await step("day", () =>
       recordDraftDay(
         "degraded" in result
           ? { siteId, publishDate, outcome: "no_page", reason: result.degraded, at }
-          : { siteId, publishDate, outcome: "drafted", reason: result.instead ?? null, at }
+          : { siteId, publishDate: result.day ?? publishDate, outcome: "drafted", reason: result.instead ?? null, at }
       )
     );
     await step("links", () => addLinks({ siteId, now: input.now }));
@@ -154,10 +156,11 @@ export const draftGenerate: JobDefinition = {
     ).catch(() => null);
     const sending = new Set([...dueNow, ...(missed ?? [])].map((day) => day.siteId));
     const { firstDays } = await import("@/lib/publish/daily");
-    const first = await firstDays(
+    const owed = await firstDays(
       selection.sites.filter((site) => !sending.has(site.siteId)).map((site) => ({ site, siteId: site.siteId, publishDate: nextPublishDate(hour, site), hour, first: true as const })),
       input.now
     ).catch(() => null);
+    const first = owed === null ? null : await Promise.all(owed.map(async (day) => ({ ...day, publishDate: await firstDate(hour, day.site) }))).catch(() => null);
     const unreadable = missed === null || first === null;
     const due = [...dueNow, ...(missed ?? []), ...(first ?? [])];
     // A quiet hour and one that could not read its days must not look alike in the run record.
@@ -172,7 +175,7 @@ export const draftGenerate: JobDefinition = {
 };
 
 /** The site's first page as the draft tick's own per-site event, for the
- *  date `nextPublishDate` gives now. A site the tick would not select is
+ *  date `firstDate` gives now. A site the tick would not select is
  *  sent nothing here; the tick sends its first page once it is selected. */
 export async function sendFirstDraft(a: { siteId: string; now?: Date }): Promise<void> {
   const selection = await activeSites();
@@ -183,5 +186,5 @@ export async function sendFirstDraft(a: { siteId: string; now?: Date }): Promise
   }
   const now = a.now ?? new Date();
   const { sendSubjectEvents } = await import("./client");
-  await sendSubjectEvents("draft/generate", [dayEvent(site, { publishDate: nextPublishDate(now, site), hour: now })]);
+  await sendSubjectEvents("draft/generate", [dayEvent(site, { publishDate: await firstDate(now, site), hour: now })]);
 }

@@ -20,7 +20,7 @@ import { briefOf, type Brief, type ReasonRow } from "./brief";
 import { cardLineFor, chipOf, LED_TO, named, stateLineOf, typeOf } from "./card-lines";
 import { addDays, dayKeyOf, dayNumber, fullDate, weekdayShort, type DayKey } from "./dates";
 import { EMPTY_ACCOUNT_COPY_KEY, isLawCause, isSupplyCause, stopForEmptyDay, type OneLineCause } from "./empty";
-import { dayStateOf, pagesThisWeek, type DayCell, type DayEnd, type PageOnDay, type WeekModel } from "./month";
+import { dayStateOf, isFree, pagesThisWeek, type DayCell, type DayEnd, type PageOnDay, type WeekModel } from "./month";
 import type { PlanHeadFacts } from "./provider";
 import { type DayState } from "./stages";
 import { weekGoesLive } from "./WeekCard";
@@ -167,7 +167,9 @@ function mixOf(week: WeekModel): string | null {
 
 export function headOf(facts: PlanHeadFacts, week: WeekModel): ScreenHead {
   const pages = pagesThisWeek(week);
-  const time = weekGoesLive(week, facts.publishTime);
+  // A first page still to go live has its own moment, which its card says.
+  const own = [...week.cells, ...week.after].some(({ page }) => page?.first === true && page.publishAt !== null);
+  const time = own ? null : weekGoesLive(week, facts.publishTime);
   const check = checkDays(facts, week.today);
   const next = shortDay(check.next);
   const chosen = check.chosen === null ? null : shortDay(check.chosen);
@@ -347,7 +349,7 @@ function cardOf(
     const lines =
       state === "stopped" && stateLine !== null
         ? [stateLine, ...(cell.day < week.today ? [] : [copy("calendar.pane.stopped.next", { weekday: weekdayLong(cell.day) })])]
-        : state === "skipped" && stateLine !== null
+        : (state === "skipped" || isFree(cell.ending)) && stateLine !== null
           ? [stateLine]
           : emptyAccount(cell, week);
     return { ...base, kind: null, title: null, lines: [], pane: { kind: "lines", date, lines } };
