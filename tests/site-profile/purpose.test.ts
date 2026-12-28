@@ -12,6 +12,7 @@ import { isOurPage } from "@/lib/known-content/ours";
 import type { BoundedReader } from "@/lib/site-profile/crawl-reader";
 import { sitemapUrls } from "@/lib/site-profile/crawl-sitemaps";
 import { derivePurpose } from "@/lib/site-profile/purpose";
+import { dedupeKey } from "@/lib/site-profile/crawl-address";
 import { PAGE_PURPOSES, type PagePurpose } from "@/lib/site-profile/types";
 
 const purposeOf = (url: string, title = "", h1 = ""): PagePurpose =>
@@ -100,5 +101,19 @@ describe("what a site's documents say", () => {
     const ours = { addresses: new Set(["example.com/?p=12", "example.com/guide"]), hosts: new Set<string>() };
     expect(["https://www.example.com/?p=12&utm_source=a", "https://example.com/guide/?ref=nav"].map((url) => isOurPage(ours, url))).toEqual([true, true]);
     expect(["https://example.com/", "https://example.com/?p=13"].map((url) => isOurPage(ours, url))).toEqual([false, false]);
+  });
+});
+
+describe("dedupeKey", () => {
+  it("gives one address one key, whatever its slashes and tracking", () => {
+    expect(dedupeKey("https://Example.com/menu//?b=2&utm_source=x&a=1&gclid=3#top")).toBe("https://example.com/menu?a=1&b=2");
+    expect(dedupeKey("https://example.com//?utm_source=x")).toBe("https://example.com/");
+    expect(dedupeKey(`https://example.com/${"/".repeat(1_900)}x/`)).toBe(`https://example.com/${"/".repeat(1_900)}x`);
+  });
+
+  it("gives an address longer than any page's no key, in no time", () => {
+    const from = performance.now();
+    expect(dedupeKey(`https://example.com/${"/".repeat(400_000)}x`)).toBeNull();
+    expect(performance.now() - from).toBeLessThan(3_000);
   });
 });

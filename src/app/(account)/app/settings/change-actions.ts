@@ -195,7 +195,7 @@ export async function addRivalAction(form: FormData): Promise<MarketChangeState>
   const { declaredAnswers, saveRivals } = await import("@/lib/market/changes");
   const { registrableDomain } = await import("@/lib/market/rivals/domains");
   const { addRival } = await import("@/lib/market/setup/rivals");
-  const { resolvesInDns } = await import("@/lib/egress/dns");
+  const { websiteResolves } = await import("@/lib/site-address");
 
   const answers = await declaredAnswers(site);
   const domain = registrableDomain(value);
@@ -203,7 +203,7 @@ export async function addRivalAction(form: FormData): Promise<MarketChangeState>
     domain,
     origin: "typed",
     ownDomain: registrableDomain(answers.domain),
-    resolves: domain === null ? false : await resolvesInDns(domain),
+    resolves: domain === null ? false : await websiteResolves(domain),
   });
   if (!added.ok) return { answer: "refused", lineKey: RIVAL_REFUSAL_KEY[added.because], value };
 
