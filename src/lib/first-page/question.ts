@@ -40,8 +40,11 @@ const READ_SCHEMA = z.strictObject({
 });
 const JUDGE_SCHEMA = z.strictObject({
   verdicts: z.array(z.strictObject({ index: z.number(), met: z.enum(["fully", "partly", "no"]), best: z.enum(["one_to_choose", "advice", "explanation", "about_this_business"]), page: z.number().nullable(), about: z.string(), is: z.enum(["this_need", "wider", "passing"]), lasts: z.boolean(), sameAs: z.number().nullable(), whose: z.enum(["business", "other"]), askFirst: z.boolean(), asked: z.enum(["often", "sometimes", "rarely"]), ask: z.string(), title: z.string() })),
-  proof: z.array(z.strictObject({ index: z.number(), whose: z.enum(["business", "other"]) })),
 });
+const nameOf = (index: number): string => `passage_${index + 1}`;
+/** A field of its own for each passage of proof, so none is counted wrong; one left out is nobody's. */
+const judgeSchema = (proof: number) =>
+  proof === 0 ? JUDGE_SCHEMA : JUDGE_SCHEMA.extend({ proof: z.strictObject(Object.fromEntries(Array.from({ length: proof }, (_, i) => [nameOf(i), z.preprocess((whose) => (whose === "business" ? whose : "other"), z.enum(["business", "other"]))]))) });
 
 type Proposed = z.infer<typeof READ_SCHEMA>["questions"][number];
 type Read = z.infer<typeof READ_SCHEMA>;
@@ -55,7 +58,7 @@ const READ_TASK = [
   "Each of `questions` is what one real customer would type to ChatGPT when they want somebody to buy from and do not know this business. They want a name back: a place, a firm, a person or a product. Check each one before you keep it: if a good answer could be given without naming anyone, it asks for advice and is not one. Whether something is worth doing, how to do it, what is a good way to do it, what it should cost and which kind to choose are all advice. This business itself is the name they get: a customer, a partner, a member or an example these pages show is another business, and what is said of it answers nothing here.",
   "`need` comes first: who asks, what they need and what makes theirs different, in at most twelve words. It is a need people go looking for a business over: the job they want done, the meal, the thing or the tool. How a business takes payment, answers messages or keeps its records is never such a need, unless that is what it sells. No page of this website may already be about it. A business writes a page for each thing it sells, so the plain question for a service or a product is nearly always taken. Look instead where no page looks: one kind of customer, an occasion, a time, a size, a diet, something that has gone wrong, or two of its offers wanted together. What a page is about is taken in every place the business serves: another town makes no other need. The facts are there, in the detail of a page about something else, or on two or three pages at once. On a website of one page nothing but that page's own main subject is taken.",
   "`question` says it aloud: one sentence, at most 16 words, one need and one clause, as this customer would say it to a friend, in words that people outside the trade use every day. It asks who, where or which one, so that it plainly wants a name, with the town or area where the business serves one. Never this business's name, never its headings, slogans or its own words for a service, never a keyword phrase with a question word in front, never today, tonight, this week or a season.",
-  "`title` is the title of the page that would answer it on this business's own website: what this customer gets and where, by the name of the town or area `question` names and never as \"here\", in the customer's own words for it, at most 60 characters. It is a statement and not a question, does not repeat `question`, never reads as the name of a feature or a department, and holds no price or other figure, no year and no praise. Where `facts` only tell of one job or one customer and nothing in `sells` is that very thing, it says that this was done, not that it is a service.",
+  "`title` is the title of the page that would answer it on this business's own website: what this customer gets and where, by the name of the town or area `question` names and never as \"here\", in the customer's own words for it, at most 60 characters. It is a statement and not a question, does not repeat `question`, never reads as the name of a feature or a department, and holds no price or other figure, no year and no praise. It names the thing or the help itself, as wide as `facts` hold it and no wider, never as work already done and never for whom it was done: \"Wheelchair ramps in Leeds\", not \"Ramps fitted for Leeds customers\".",
   `\`facts\` are two to five passages that answer it, most decisive first, one of them the thing that makes this business an answer: \`words\` copied exactly, character for character, at most 30 words, from the page at \`url\`. Return no question whose need the pages do not meet in so many words: that it might is not enough. ${REACHES_NO_FURTHER}`,
   "`proof` comes last: up to four passages that name something a stranger could check of this business before buying, the strongest first. They are a body, a scheme or a register that has checked it, a certificate or an award, by its name; its reviews, with where they stand or their score; and a customer it names or a job it finished, where that fits one of your `questions`. `url` and `words` are as in `facts`. Its own praise of itself, an award it does not name, a demo and what is said of another business are none. Return it empty where the pages hold none.",
   "Write in the language the pages are in unless `locale` names one. They are all different needs, the one customers most often have first. `taken`, where given, are questions already turned down, each with why: return none of them, nor the same need in other words.",
@@ -71,8 +74,8 @@ const JUDGE_TASK = [
   "`lasts`: false where the question or its `title` is true only for a time, or names a day, a date, a season or an event that passes.",
   "`sameAs`: the `index` of an earlier question with the same need in other words, so that one page would answer both; otherwise null.",
   "`asked`: how many of this kind of business's customers have that need.",
-  "`ask` and `title`: each empty where a person who knows nothing of the trade would say the question or its title just so, as most are; else that one again in the words they would use, with nothing added to the need or promised beyond `facts`. `ask` stays one short question that wants a name; `title` stays a statement of what that person gets, of at most 60 characters, with no figure, never the question again and never the name of a feature.",
-  "`proof` are passages of the same website, each with the `url` of its page in `pages`. Return one entry each, with its `index` and `whose`: `business`, where it says that `business` itself was checked, certified, given an award, reviewed or hired; `other`, where it says so of anybody or anything else, such as a customer, a partner or a member that has a page there, or where that is not plain.",
+  "`ask` and `title`: each empty where a person who knows nothing of the trade would say the question or its title just so, as most are; else that one again in the words they would use, with nothing added to the need or promised beyond `facts`. `ask` stays one short question that wants a name; `title` stays a statement of what that person gets, never of work already done, of at most 60 characters, with no figure, never the question again and never the name of a feature.",
+  "`proof`, where given, are passages of the same website by name, each with the `url` of its page in `pages`. Give each name its own word in `proof`: `business`, where any part of the passage says that `business`, or a person who works for it, was itself checked, certified, given an award, reviewed or hired, also beside what it says of the one who checked; `other`, where it says so only of somebody else, such as a customer, a partner or a member that has a page there, or where that is not plain.",
 ].join(" ");
 
 export const fold = (text: string): string => text.replace(/[‘’]/g, "'").replace(/[“”„]/g, '"').replace(/[–—]/g, "-").replace(/\s+/g, " ").trim().toLowerCase();
@@ -83,13 +86,13 @@ const isEdge = (text: string, at: number): boolean =>
   (at === 0 || at === text.length || WORDS.segment(text).containing(at)!.index === at) && ![at - 2, at - 1].some((from) => from >= 0 && /^[\p{L}\p{N}][-\u2011][\p{L}\p{N}]/u.test(text.slice(from, from + 3)));
 
 /** The passage as its page writes it, on the page named or, where the address is wrong, the first that has it; `whole`: never as a part of a longer word. */
-export function found(passage: Passage, pages: readonly ReadPage[], whole = false): Passage | null {
+export function found(passage: Passage, pages: readonly Pick<ReadPage, "url" | "text">[], whole = false): Passage | null {
   const wanted = fold(passage.words);
   if (wanted.length < 3) return null;
   // The page's own characters, so every later check finds the passage as it stands.
   const words = passage.words.trim().split(/\s+/).map((word) => word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/[‘’']/g, "[‘’']").replace(/[“”„"]/g, '[“”„"]').replace(/[–—-]/g, "[–—-]"));
-  const exactOn = ({ text }: ReadPage) => (whole ? [...text.matchAll(new RegExp(words.join("\\s+"), "giu"))].find((match) => isEdge(text, match.index) && isEdge(text, match.index + match[0].length)) : new RegExp(words.join("\\s+"), "iu").exec(text))?.[0];
-  const has = (page: ReadPage) => fold(page.text).includes(wanted) && (!whole || exactOn(page) !== undefined);
+  const exactOn = ({ text }: { text: string }) => (whole ? [...text.matchAll(new RegExp(words.join("\\s+"), "giu"))].find((match) => isEdge(text, match.index) && isEdge(text, match.index + match[0].length)) : new RegExp(words.join("\\s+"), "iu").exec(text))?.[0];
+  const has = (page: { text: string }) => fold(page.text).includes(wanted) && (!whole || exactOn(page) !== undefined);
   const page = pages.find((each) => each.url === passage.url && has(each)) ?? pages.find(has);
   if (page === undefined) return null;
   const exact = exactOn(page);
@@ -181,13 +184,13 @@ export async function chooseQuestion(c: CostContext, site: SiteRead): Promise<Me
   const judge = async (read: Read): Promise<Measured<{ verdicts: Verdict[]; proof: Passage[] }>> => {
     const proof = proofOf(site, read.proof);
     const verdicts = await llm(c, {
-      site: "first-page.judge", tier: "sonnet", schema: JUDGE_SCHEMA, locale: site.locale,
-      input: { task: JUDGE_TASK, business: { name: read.business.name, category: read.business.category, town: read.business.town }, pages: about.map((page, index) => ({ index, ...page })), questions: read.questions.map(({ question, title, facts }, index) => ({ index, question, title, facts: facts.flatMap((fact) => found(fact, site.pages)?.words ?? []) })), proof: proof.map((passage, index) => ({ index, ...passage })) },
+      site: "first-page.judge", tier: "sonnet", schema: judgeSchema(proof.length) as z.ZodType<z.infer<typeof JUDGE_SCHEMA> & { proof?: Record<string, string> }>, locale: site.locale,
+      input: { task: JUDGE_TASK, business: { name: read.business.name, category: read.business.category, town: read.business.town }, pages: about.map((page, index) => ({ index, ...page })), questions: read.questions.map(({ question, title, facts }, index) => ({ index, question, title, facts: facts.flatMap((fact) => found(fact, site.pages)?.words ?? []) })), ...(proof.length === 0 ? {} : { proof: Object.fromEntries(proof.map((passage, i) => [nameOf(i), passage])) }) },
     });
     return verdicts.kind === "unmeasured" ? verdicts : { ...verdicts, value: {
       verdicts: judged(read.questions, verdicts.value.verdicts, site.pages, read.business.town),
       // What is said of another business proves nothing of this one, nor does what was not judged.
-      proof: proof.filter((_, i) => { const said = verdicts.value.proof.filter((each) => each.index === i); return said.length > 0 && said.every((each) => each.whose === "business"); }),
+      proof: proof.filter((_, i) => verdicts.value.proof?.[nameOf(i)] === "business"),
     } };
   };
 

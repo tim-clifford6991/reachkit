@@ -119,7 +119,7 @@ function slugWords(url: string): string {
   return /\p{L}{3,}/u.test(words) ? words : "";
 }
 
-function titleSegments(title: string): string[] {
+export function titleSegments(title: string): string[] {
   return title
     .split(/\s+[|·•–—-]\s+|\s*[|·•]\s*|:\s+/u)
     .map((segment) => segment.replace(/\s+/g, " ").trim())

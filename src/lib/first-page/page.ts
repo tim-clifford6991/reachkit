@@ -4,7 +4,7 @@ import { FIRST_PAGE, KNOWLEDGE_BASE } from "@/lib/config/constants";
 import type { CostContext } from "@/lib/costs";
 import { modelInstruction } from "@/lib/locale/language";
 import { siteLinkTargets, urlKey, type LinkTarget } from "@/lib/generate/links/select";
-import { pageName } from "@/lib/generate/links/text";
+import { pageName, titleSegments } from "@/lib/generate/links/text";
 import { generateDraft, type GenerateOutcome } from "@/lib/generate/pipeline";
 import type { ContextPack } from "@/lib/generate/pipeline/pack";
 import type { PageParts } from "@/lib/generate/pipeline/write";
@@ -43,6 +43,9 @@ export interface Brief {
   links: LinkTarget[];
 }
 
+/** What a page goes by: its heading and each part of its title. */
+const namesOf = (row: { title: string; h1: string }): string[] => [row.h1, ...titleSegments(row.title)].filter((name) => name.trim() !== "");
+
 export function briefOf(site: SiteRead, chosen: Chosen, at: Date): Brief {
   const { business, question } = chosen;
   const locale = { country: business.country, language: business.language };
@@ -53,9 +56,11 @@ export function briefOf(site: SiteRead, chosen: Chosen, at: Date): Brief {
   const pages = pagesFor(site, chosen);
   const near = siteLinkTargets({ domain: site.domain, inventory, query: `${question} ${chosen.title}`, selfUrl: null });
   const linked = new Set(near.map((link) => urlKey(link.url)));
-  // Every page the writer reads is one it may link a fact to.
-  const read = inventory.filter((row) => pages.some((page) => page.url === row.url) && !linked.has(urlKey(row.url)) && pageName(row) !== "");
-  const links: LinkTarget[] = [...near, ...read.map((row) => ({ source: "site" as const, purpose: row.purpose, url: row.url, label: pageName(row), said: [row.h1, row.title].filter((text) => text !== "") }))];
+  // Every page the writer reads is one it may link a fact to, and so is every page those name: else what they name is linked to them.
+  const owns = (name: string) => inventory.filter((row) => namesOf(row).some((other) => fold(other) === fold(name))).length === 1;
+  const isNamed = (row: (typeof inventory)[number]) => row.purpose !== "legal" && namesOf(row).some((name) => owns(name) && found({ url: "", words: name }, pages, true) !== null);
+  const read = inventory.filter((row) => (pages.some((page) => page.url === row.url) || isNamed(row)) && !linked.has(urlKey(row.url)) && pageName(row) !== "");
+  const links: LinkTarget[] = [...near, ...read.map((row) => ({ source: "site" as const, purpose: row.purpose, url: row.url, label: pageName(row), ...(pages.some((page) => page.url === row.url) ? {} : { why: { kind: "main" as const } }), said: [row.h1, row.title].filter((text) => text !== "") }))];
   const readAt = new Map(site.pages.map((page) => [page.url, page.readAt]));
   return {
     links,
