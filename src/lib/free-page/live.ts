@@ -63,6 +63,9 @@ export async function boughtPage(siteId: string): Promise<{ scanId: string; page
   return row?.state !== "written" || page === undefined ? null : { scanId: scan.id, page, unseen: sentence !== undefined && boughtHere !== true };
 }
 
+/** Whether the site was bought from a free page its buyer read, which then goes live first. */
+export const pageGoesFirst = async (siteId: string): Promise<boolean> => (await boughtPage(siteId))?.unseen === false;
+
 /** Keeps that a page was paid from its own Start. */
 export async function markBoughtHere(scanId: string): Promise<void> {
   const visit = await visitOf(scanId), row = visit === null ? null : await pageRowFor(visit);

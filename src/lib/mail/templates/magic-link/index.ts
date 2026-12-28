@@ -18,6 +18,9 @@ const FACT_FOR = "mail.magicLink.fact.for" satisfies CopyKey;
 const REASON = "mail.reason.magicLink" satisfies CopyKey;
 const PAID_SUBJECT = "mail.magicLink.paid.subject" satisfies CopyKey;
 const PAID_HEADING = "mail.magicLink.paid.heading" satisfies CopyKey;
+const PAID_RECEIVED = "mail.magicLink.paid.received" satisfies CopyKey;
+const PAID_PAGE_FIRST = "flow.paid.line" satisfies CopyKey;
+const PAID_REASON = "mail.reason.paid" satisfies CopyKey;
 const PAID_LINE = "mail.magicLink.paid.line" satisfies CopyKey;
 const PAID_BODY = "mail.magicLink.paid.body" satisfies CopyKey;
 const PAID_ACTION = "mail.magicLink.paid.action" satisfies CopyKey;
@@ -39,6 +42,7 @@ export interface AccountMail {
   readonly subjectVars?: CopyVars;
   /** The inbox line after the subject; absent only where its sentence waits on review. */
   readonly preheader?: CopyKey;
+  readonly preheaderVars?: CopyVars;
   readonly blocks: readonly MailBlock[];
   /** S20's footer line; absent only on the kinds `tests/mail/shell/footer.test.ts` names. */
   readonly reason?: CopyKey;
@@ -110,15 +114,17 @@ function planRows(plan: PlanPrice | null): FactRow[] {
   return [...rows, { label: "mail.paid.fact.price", value }];
 }
 
-/** The same mail after a payment: it leads with the payment, since that is what the buyer is waiting to hear. */
-export function buildPaidMagicLink(a: { href: string; address: string; place: number | null; plan: PlanPrice | null }): AccountMail {
+/** The same mail after a payment: it leads with the payment, since that is what the buyer is waiting to hear. `pageFirst`: bought from their free page. */
+export function buildPaidMagicLink(a: { href: string; address: string; place: number | null; plan: PlanPrice | null; pageFirst: boolean }): AccountMail {
   return {
     subject: PAID_SUBJECT,
     preheader: PAID_PREHEADER,
-    reason: REASON,
+    reason: PAID_REASON,
     blocks: [
       ...paidOpening(a.place),
+      { block: "paragraph", text: PAID_RECEIVED },
       { block: "paragraph", text: PAID_LINE },
+      ...(a.pageFirst ? [{ block: "paragraph", text: PAID_PAGE_FIRST } as const] : []),
       { block: "facts", items: planRows(a.plan), face: "body" },
       { block: "paragraph", text: PAID_BODY },
       ...signInAction(PAID_ACTION, a.href),

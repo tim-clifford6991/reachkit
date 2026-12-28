@@ -7,7 +7,7 @@
 // spend nobody could read is never written as one.
 import { measured } from "@/lib/measure/measured";
 import type { CopyKey } from "@/lib/presentation/copy";
-import type { FactRow, MailBlock } from "../../blocks/types";
+import type { CopyVars, FactRow, MailBlock } from "../../blocks/types";
 
 const OWNER_ALERT = "mail.ops.pill" satisfies CopyKey;
 const PILL = { block: "pill", text: OWNER_ALERT } as const satisfies MailBlock;
@@ -49,6 +49,9 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 
 export interface OpsAlertMail {
   readonly subject: CopyKey;
+  readonly subjectVars?: CopyVars;
+  readonly preheader?: CopyKey;
+  readonly preheaderVars?: CopyVars;
   readonly blocks: readonly MailBlock[];
 }
 
@@ -90,4 +93,5 @@ export function buildSpendCeilingAlert(a: SpendAlertInput): OpsAlertMail | null 
   };
 }
 
-export { buildIncidentAlert, buildOwnerDigest, type DigestLine, type MarketWeek, type OpsIncident } from "./incident";
+export { buildIncidentAlert, type MarketWeek, type OpsIncident } from "./incident";
+export { buildLinesNow, buildOwnerDigest, countedAbove, type DigestLine } from "./digest";

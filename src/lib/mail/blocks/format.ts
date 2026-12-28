@@ -6,12 +6,15 @@ import type { StatFormat } from "./types";
 /** §4.1's search-volume unit ("{vol}/mo"): a dimension like a currency symbol, not a sentence. */
 const PER_MONTH_SUFFIX = "/mo";
 
+/** A count as both bodies write it: `1,240`. */
+export const formatCount = (n: number): string => n.toLocaleString(MAIL_LOCALE);
+
 function plain(value: number, format: StatFormat): string {
   switch (format) {
     case "integer":
-      return String(value);
+      return formatCount(value);
     case "perMonth":
-      return `${value.toLocaleString(MAIL_LOCALE)}${PER_MONTH_SUFFIX}`;
+      return `${formatCount(value)}${PER_MONTH_SUFFIX}`;
   }
 }
 

@@ -146,6 +146,7 @@ export function buildNurture(a: {
   if (reason === null) return null;
   return {
     subject: SUBJECTS[index] as CopyKey,
+    ...(reason.reason === "rival" && a.facts.rival !== null ? { subjectVars: { competitor: a.facts.rival.domain, n: formatted(a.facts.rival.links) } } : {}),
     preheader: preheaderOf(a.touch, at),
     preheaderVars: vars,
     reason: REASON,

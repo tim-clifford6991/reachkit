@@ -3,7 +3,7 @@
 import { servingStateOf, type AccessAccount } from "@/lib/account/billing";
 import { dbAdmin, type TablesUpdate } from "@/lib/db";
 import { pageTitle } from "@/lib/presentation/page-title";
-import { firstLines } from "../draft-ready";
+import { firstLinesText } from "../templates/first-page";
 import type { WinbackPage } from "../templates/win-back";
 import type { RetentionAccount } from "./rules";
 
@@ -113,7 +113,7 @@ export function supabaseRetentionStore(): RetentionStore {
       return {
         draftId: live.draft_id,
         title: pageTitle(draft.title, site.language),
-        markdown: firstLines(draft.body_md ?? ""),
+        markdown: firstLinesText(draft.body_md ?? ""),
         liveUrl: live.live_url!,
         offline,
       };

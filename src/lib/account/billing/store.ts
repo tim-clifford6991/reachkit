@@ -21,7 +21,7 @@ import { pagesLive } from "@/lib/measure/publications";
 import { SITE_PASS_TIERS } from "@/lib/scan/report";
 import { siteZone } from "@/lib/scan/weekly/week";
 import { isTestCustomer } from "@/lib/test-customer/mark";
-import { accessEndedAt, hasEnded, type AccessAccount } from "./status";
+import { accessEndedAt, hasEnded, renews, type AccessAccount } from "./status";
 
 /** The `users` row, as billing reads it. Narrow on purpose: a column not
  *  named here cannot be read by accident. `plan_status` is on the list
@@ -222,6 +222,13 @@ export async function accountsHolding(domain: string): Promise<string[]> {
   if (error) throw new Error(`accountsHolding: ${error.message}`);
   const now = new Date();
   return data.filter(({ users }) => users.deleted_at === null && !hasEnded(users, now)).map((site) => site.user_id);
+}
+
+/** The accounts whose plan runs and renews at `at`. Throws where the read fails. */
+export async function accountsRenewing(at: Date): Promise<ReadonlySet<string>> {
+  const { data, error } = await everyRow(() => dbAdmin().from("users").select("id, email, plan_status, paid_through, cancelled_at, stripe_subscription_id, deleted_at").order("id"));
+  if (error !== null) throw new Error(`accountsRenewing: ${error.message}`);
+  return new Set(data.filter((account) => renews(account) && accessEndedAt(account, at) === null).map((account) => account.id));
 }
 
 export function supabaseBillingStore(): BillingStore {

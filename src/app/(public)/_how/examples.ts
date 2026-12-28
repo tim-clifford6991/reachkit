@@ -12,24 +12,24 @@
 // page, or a database that does not answer draws neither line.
 import { PREVIEW_HOST_SUFFIX } from "@/lib/config/constants";
 import { ownNewestPage, type OwnNewestPage } from "@/lib/brand/founder";
-import { isListed } from "@/lib/scan/gallery";
+import { hasPublicReport } from "@/lib/scan/removal";
 
 /** ReachKit's own domain. */
 const OWN_DOMAIN = PREVIEW_HOST_SUFFIX;
 
 /** The only reports the site may feature: our own, and later customers who
  *  consented. A third-party brand without consent is a legal risk. Each is
- *  linked only while it is listed, so a removed report is never the example. */
+ *  linked only while its address shows a report, so the link never opens a refusal. */
 const EXAMPLE_REPORT_DOMAINS: readonly string[] = [OWN_DOMAIN];
 
-/** The first approved domain that is listed, or `null`. */
+/** The first approved domain with a public report, or `null`. */
 async function exampleReport(): Promise<string | null> {
-  for (const domain of EXAMPLE_REPORT_DOMAINS) if (await isListed(domain)) return domain;
+  for (const domain of EXAMPLE_REPORT_DOMAINS) if (await hasPublicReport(domain)) return domain;
   return null;
 }
 
 export interface LiveExamples extends OwnNewestPage {
-  /** A listed free report's domain, or `null`. */
+  /** The domain of a report anyone can open, or `null`. */
   report: string | null;
 }
 
