@@ -47,6 +47,8 @@ export interface BusinessScreen {
   voice: { lines: Line[] } | null;
   market: {
     lines: Line[];
+    /** Said under the city and in its dialog where the city was looked up and not found. */
+    unplaced: string | null;
     checked: string | null;
     next: string;
     nextAt: Date;
@@ -192,6 +194,7 @@ function marketCards(input: BusinessScreenInput, nextAt: Date, nextDay: string):
   return {
     market: {
       lines,
+      unplaced: settings.market.unplaced ? copy("settings.market.place.unplaced") : null,
       checked:
         market.searches === null || market.questions === null
           ? null

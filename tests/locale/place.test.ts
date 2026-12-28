@@ -2,7 +2,7 @@
 // one area is measured where it serves: how a search says a place, and what
 // a home page states of its own.
 import { describe, expect, it } from "vitest";
-import { areaOf, isLocalSearch, localSearch, namesPlace, placeCandidates, placeOf, placeText, readPlaceSignals, statedPlace, townOfAddress, withoutPlace } from "../../src/lib/locale/place.ts";
+import { areaOf, isLocalSearch, isUnplaced, localSearch, namesPlace, placeCandidates, placeOf, placeText, readPlaceSignals, statedPlace, townOfAddress, withoutPlace } from "../../src/lib/locale/place.ts";
 import { modelInstruction } from "../../src/lib/locale/language/index.ts";
 
 const AUSTIN = { name: "Austin", region: "Texas" };
@@ -105,4 +105,10 @@ describe("owner ruling 2026-10-15 (issue 1441) — the towns a free pass may mea
     expect(candidates(ld('"@type":"Organization","address":"1 Main St, Leeds"'))).toEqual([]);
     expect(candidates(ld('"@type":"LocalBusiness","address":""'))).toEqual([]);
   });
+});
+
+it("a town is unplaced only where the stored row says it was looked up and not found", () => {
+  const place = { name: "Austin", region: "Round Rock" }, by = "founder";
+  const rows = { found: { place: { ...place, location: "Austin,Texas,United States" }, by, located: true }, notFound: { place, by, located: true }, notLookedUp: { place, by }, nationwide: { place: null, by } };
+  expect(Object.entries(rows).filter(([, row]) => isUnplaced(areaOf(row)!)).map(([name]) => name)).toEqual(["notFound"]);
 });

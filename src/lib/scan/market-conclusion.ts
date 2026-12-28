@@ -5,7 +5,7 @@
 import { ownOf, type Own } from "@/lib/host";
 import { RIVAL_CANDIDATES } from "@/lib/config/constants";
 import { localeOf, type Locale, type Place } from "@/lib/locale/locales";
-import { placeOf, type PlaceSignals, type ServingArea, type ServingEvidence } from "@/lib/locale/place";
+import type { PlaceSignals, ServingArea, ServingEvidence } from "@/lib/locale/place";
 import { siteLocale } from "@/lib/locale/site";
 import type { CostContext } from "@/lib/costs";
 import { evidenceDomains, type EvidencePage } from "@/lib/market/infer/evidence";
@@ -98,9 +98,7 @@ export async function settleArea(a: {
       : area.place;
   try {
     const { placeLocation } = await import("@/lib/vendors/dataforseo");
-    // "Austin, Round Rock and Pflugerville": the towns after the first say which Austin it is.
-    const near = (place.region ?? "").split(/[,&/+]|\s(?:and|und)\s/i).flatMap((town) => placeOf(town) ?? []);
-    const found = await placeLocation({ place, country: a.locale.country, near });
+    const found = await placeLocation({ place, country: a.locale.country });
     if (found !== null) {
       area = {
         ...area,
