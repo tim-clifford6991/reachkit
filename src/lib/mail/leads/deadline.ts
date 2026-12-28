@@ -3,7 +3,7 @@
 import { accountStore } from "@/lib/account/store";
 import { SALES } from "@/lib/account/offer/launch";
 import { isOwnerEmail } from "@/lib/account/owner";
-import { LAST_HOURS_MS, NURTURE_H, NURTURE_MAX_TOUCHES } from "@/lib/config/constants";
+import { FREE_PAGE_MAIL_EVERY_DAYS, LAST_HOURS_MS, NURTURE_H, NURTURE_MAX_TOUCHES } from "@/lib/config/constants";
 import { isProduction } from "@/lib/config/now";
 import { DAY_MS } from "@/lib/scan/weekly/week";
 import { buildDeadline, type DeadlineMail } from "../templates/nurture/deadline";
@@ -13,7 +13,7 @@ import { sendEmail } from "../send";
 import { isCheckoutMark } from "./checkout";
 import { hoursAfter } from "./clock";
 import { isOver, isPaused } from "./passed";
-import { leadStore, type DeadlineLead, type LeadRow } from "./store";
+import { leadStore, type DeadlineLead, type LeadPatch, type LeadRow } from "./store";
 
 const HOUR_MS = 3_600_000;
 /** A mail that names the time left is first tried in its first hour; a failed try gets one more later that day. */
@@ -53,6 +53,16 @@ export const skipMark = (touch: number): string => `skip${touch}`;
 /** The touches of this lead that were skipped unsent, as their marks. */
 const skipsOf = (lead: Pick<LeadRow, "deadline_mails">): string[] => NURTURE_H.map((_, at) => skipMark(at + 1)).filter((mark) => lead.deadline_mails[mark] !== undefined);
 
+export const inAWeek = (from: Date): string => new Date(from.getTime() + FREE_PAGE_MAIL_EVERY_DAYS * DAY_MS).toISOString();
+
+/** Where a running sequence stands once `count` notes are done: the offsets from its start, and after a late note at least a day on.
+ *  After the last, a free first page's reader is mailed weekly; anyone else's sequence is finished. */
+export function afterNote(lead: Pick<LeadRow, "sequence_started_at" | "flow">, count: number, now: Date): LeadPatch {
+  if (count >= NURTURE_MAX_TOUCHES) return lead.flow ? { sequence_state: "running", next_touch_at: inAWeek(now) } : { sequence_state: "finished", next_touch_at: null };
+  const offset = hoursAfter(new Date(lead.sequence_started_at ?? now.toISOString()), NURTURE_H[count] as number).getTime();
+  return { sequence_state: "running", next_touch_at: new Date(Math.max(offset, now.getTime() + DAY_MS)).toISOString() };
+}
+
 /** The newest selling mail this lead was sent, nurture or deadline, read from its stored clock. */
 export function lastSellingAt(lead: Pick<LeadRow, "deadline_mails" | "touch_count" | "sequence_started_at">): number {
   // The checkout mail is no note: it is not in `touch_count` and holds no note back.
@@ -68,17 +78,31 @@ export function lastSellingAt(lead: Pick<LeadRow, "deadline_mails" | "touch_coun
   return Math.max(touch, ...marks);
 }
 
+/** An address's newest request whose page went: its sequence is the one that counts. */
+export const newestOf = <T extends Pick<LeadRow, "page_delivered_at">>(leads: readonly T[]): T | undefined =>
+  [...leads].sort((left, right) => (right.page_delivered_at ?? "").localeCompare(left.page_delivered_at ?? ""))[0];
+
+/** Whether an address may get a selling mail at `now`, whichever lead it is about: a day after its last, and seven days after it
+ *  where it has a free first page and its newest request is past the three notes. */
+export function paceAllows(leads: readonly Omit<DeadlineLead, "scanned_at">[], now: Date): boolean {
+  const weekly = leads.some((lead) => lead.flow) && (newestOf(leads)?.touch_count ?? 0) >= NURTURE_MAX_TOUCHES;
+  const last = Math.max(...leads.map(lastSellingAt));
+  if (last > now.getTime() - (weekly ? FREE_PAGE_MAIL_EVERY_DAYS : 1) * DAY_MS) return false;
+  // A note that went late is dated by its place in the sequence, so the week it began is read from the lead's own clock.
+  return !weekly || leads.every((lead) => !lead.flow || lead.touch_count < NURTURE_MAX_TOUCHES || Date.parse(lead.next_touch_at ?? "1970") <= now.getTime());
+}
+
 /** Follow-ups wait through the day before the last-day mail: one sent then would block it, and it is never sent late. */
 export function heldForLastDay(now: Date): boolean {
   const last = SALES[0].ends - DAY_MS;
   return isProduction() && now.getTime() >= last - DAY_MS && now.getTime() < last;
 }
 
-/** The lead an address's mail is about: its newest finished report with a note left, a skipped one being no note, never a test site's, nor a free page's before its mail went.
+/** The lead an address's mail is about: its newest finished report with a note left, a skipped one being no note, never a test site's, nor a free page's before its mail went or once a newer request took over.
  *  The 3-days mail never takes the third place, which is the last day's. */
-function target(leads: readonly DeadlineLead[], testDomains: ReadonlySet<string>, mail: DeadlineMail): DeadlineLead | null {
+function target(leads: readonly DeadlineLead[], newest: DeadlineLead | undefined, testDomains: ReadonlySet<string>, mail: DeadlineMail): DeadlineLead | null {
   const most = mail === "three" ? NURTURE_MAX_TOUCHES - 1 : NURTURE_MAX_TOUCHES;
-  const open = leads.filter((lead) => lead.touch_count - skipsOf(lead).length < most && !isPaused(lead) && (lead.flow !== true || lead.first_page_state === "sent") && !testDomains.has(lead.domain.toLowerCase()));
+  const open = leads.filter((lead) => lead.touch_count - skipsOf(lead).length < most && !isPaused(lead) && (lead.flow !== true || (lead.first_page_state === "sent" && lead.id === newest?.id)) && !testDomains.has(lead.domain.toLowerCase()));
   return open.sort((left, right) => right.scanned_at.localeCompare(left.scanned_at))[0] ?? null;
 }
 
@@ -115,10 +139,10 @@ export async function sendDeadlineMails(now: Date): Promise<number> {
     const missed = today === undefined ? undefined : leads.find((lead) => lead.deadline_mails[missedMark(due)] !== undefined);
     if (retry !== (missed !== undefined)) continue;
     // The retry keeps the first try's limits: a lead past its notes is sent nothing.
-    const lead = target(missed === undefined ? leads : [missed], testDomains, due);
+    const lead = target(missed === undefined ? leads : [missed], newestOf(leads), testDomains, due);
     if (lead === null) continue;
-    // One selling mail a day: a lead mailed in the last 24 hours waits, inside the window, or misses this one.
-    if (Math.max(...leads.map(lastSellingAt)) > at - DAY_MS) continue;
+    // An address mailed too lately waits, inside the window, or misses this one.
+    if (!paceAllows(leads, now)) continue;
     if ((await isOver(lead)) !== false) continue;
     const account = await accountStore().accountByEmail(address);
     if (!account.ok || account.account !== null) continue;
@@ -148,13 +172,10 @@ export async function sendDeadlineMails(now: Date): Promise<number> {
 
     const count = lead.touch_count + 1;
     const running = lead.sequence_state === "running" && lead.sequence_started_at !== null;
-    const next = running && count < NURTURE_MAX_TOUCHES
-      ? Math.max(hoursAfter(new Date(lead.sequence_started_at as string), NURTURE_H[count] as number).getTime(), at + DAY_MS)
-      : null;
     const counted = await store.patchLead(lead.id, {
       touch_count: count,
-      // This mail is one of the three notes: a running sequence moves its next touch a day on, or finishes.
-      ...(running ? { sequence_state: next === null ? "finished" : "running", next_touch_at: next === null ? null : new Date(next).toISOString() } : {}),
+      // This mail is one of the three notes.
+      ...(running ? afterNote(lead, count, now) : {}),
     });
     sent += 1;
     // Sent and marked, but not counted as one of the three notes, so it is said.

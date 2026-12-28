@@ -63,6 +63,8 @@ export interface FirstPage {
   question: string;
   /** The next pages, best first: two, or fewer where the site has no facts for two more that none of its pages is about. */
   nextQuestions: string[];
+  /** The other questions that held, each with the words of the site that answer it best, for the later mails; absent on an older page. */
+  laterQuestions?: { question: string; words: string; url: string | null }[];
   chatgpt: ChatGptAnswer | null;
   /** The title and H1, written for the page and never the question word for word. */
   title: string;
