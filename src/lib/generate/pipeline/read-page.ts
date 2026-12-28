@@ -8,6 +8,7 @@ import { hostOf } from "@/lib/host";
 import { isPlatformDomain, nameLetters, registrableDomain } from "@/lib/market/rivals/domains";
 import { brandOf } from "@/lib/market/questions/select";
 import { elementsOf, visibleText, withoutElements } from "@/lib/measure/parse";
+import { openSite } from "@/lib/site-address";
 import { datedOf, datesOf, type PageDates } from "./dated";
 import { reportedPages, sourcedBlocks, type ReportedPage, type SourcedBlock } from "./original";
 
@@ -38,12 +39,13 @@ interface ProductLink {
   name: string;
 }
 
-/** What an address answered with, or `null` where it did not answer.
+/** What an address answered with, or `null` where it did not answer. A home page is asked for as `openSite` does.
  *  Nothing is thrown: a page that cannot be read is not a fact. */
-export async function fetchBody(url: string): Promise<{ url: string; html: string; readAt: Date; type: string } | null> {
+export async function fetchBody(url: string, home = false): Promise<{ url: string; html: string; readAt: Date; type: string; openedAt?: string } | null> {
   try {
-    const outcome = await safeFetch(url, { userAgent: "reachkit-measure", timeoutMs: RESEARCH.readTimeoutMs });
-    return outcome.ok ? { url: outcome.url, html: outcome.html, readAt: outcome.readAt, type: outcome.headers["content-type"] ?? "" } : null;
+    const ask = (at: string) => safeFetch(at, { userAgent: "reachkit-measure", timeoutMs: RESEARCH.readTimeoutMs });
+    const { outcome, openedAt } = home ? await openSite(url, ask) : { outcome: await ask(url), openedAt: undefined };
+    return outcome.ok ? { ...(openedAt === undefined ? {} : { openedAt }), url: outcome.url, html: outcome.html, readAt: outcome.readAt, type: outcome.headers["content-type"] ?? "" } : null;
   } catch {
     return null;
   }

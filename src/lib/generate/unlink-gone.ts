@@ -9,6 +9,7 @@ import { opportunityById } from "@/lib/opportunities";
 import { checkLinks, withoutGoneLinks, type AskAddress } from "@/lib/publish/links/live";
 import { holdsOf } from "@/lib/publish/take-down/standing";
 import type { Actor, State } from "@/lib/publish/types";
+import { openedHome } from "@/lib/site-address";
 import { readSiteProfile } from "@/lib/site-profile";
 import { DAY_MS } from "@/lib/scan/weekly/week";
 import { waitingVersion } from "./edit-live";
@@ -54,7 +55,7 @@ export async function unlinkGonePages(a: { siteId: string; domain: string; since
 async function goneAddresses(a: { siteId: string; domain: string; now: Date; urls: string[]; listed: ReadonlySet<string | null>; ask?: AskAddress }): Promise<Set<string>> {
   const [{ dbAdmin }, { hostedHostFor }] = await Promise.all([import("@/lib/db"), import("@/lib/publish/destinations/store")]);
   const host = (await hostedHostFor(a.siteId))?.hostname ?? null;
-  const roots = [`https://${a.domain}/`, ...(host === null ? [] : [`https://${host}/`])], answers = await checkLinks([...roots, ...a.urls], a.ask);
+  const roots = [await openedHome(a.domain), ...(host === null ? [] : [`https://${host}/`])], answers = await checkLinks([...roots, ...a.urls], a.ask);
   const up = roots.map((root) => answers.find((link) => urlKey(link.url) === urlKey(root))?.http ?? 0).map((http) => http >= 200 && http < 300);
   if (!up[0]) return new Set();
   const { data, error } = await dbAdmin().from("publications").select("live_url, unpublished_at").eq("site_id", a.siteId);

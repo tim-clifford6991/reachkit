@@ -94,18 +94,31 @@ describe("the live check at publish", () => {
 
 // The weekly link step's duplicate-run case (PROCESS rule 6): run twice for one site and pass, it writes one version.
 describe("a live page's gone link, unwrapped by the weekly pass", () => {
-  it("run twice for one pass, it writes one version, and the second run finds it waiting", async () => {
-    const [since, now, gone] = [new Date("2026-12-21T06:00:00.000Z"), new Date("2026-12-21T07:00:00.000Z"), `https://${SITE.domain}/old-prices`];
+  it.each(["", "www."])("run twice for one pass, it writes one version, and the second run finds it waiting: opens on '%s'", async (name) => {
+    const [since, now, gone] = [new Date("2026-12-21T06:00:00.000Z"), new Date("2026-12-21T07:00:00.000Z"), `https://${name}${SITE.domain}/old-prices`], opened = `https://${name}${SITE.domain}/`;
     seedWorld(db, SITE);
     const live = db.rows("drafts").find((row) => row.id === LIVE_DRAFT)!;
     Object.assign(live, { body_md: `${liveBody(SITE)}\n\nOur [old price list](${gone}) has the rest.`, meta: { ...(live.meta as Row), pack: pack() } });
     const home = { url: `https://${SITE.domain}/`, title: "Riverside Plumbing", h1: "Riverside Plumbing", purpose: "home" };
     db.seed("site_profiles", [{ domain: SITE.domain, site_name: null, products: [], claims: [], voice: null, inventory: [home], pages_read: 1, refreshed_at: now.toISOString(), logo_type: null }]);
+    db.seed("fetches", [{ source: "egress.safeFetch", cache_key: `https://${SITE.domain}/`, created_at: now.toISOString(), payload: { url: opened, ...(name === "" ? {} : { openedAt: opened }) } }]);
     const { unlinkGonePages } = await import("@/lib/generate/unlink-gone");
-    const run = () => unlinkGonePages({ siteId: SITE.siteId, domain: SITE.domain, since, now, ask: async (url) => ({ status: url === gone ? 404 : 200 }) });
+    const run = () => unlinkGonePages({ siteId: SITE.siteId, domain: SITE.domain, since, now, ask: async (url) => ({ status: url === gone ? 404 : url.startsWith(opened) ? 200 : null }) });
     const [first, second] = [await run(), await run()], versions = db.rows("drafts").filter((row) => row.id !== LIVE_DRAFT);
     expect([first.length, second, versions.map((row) => [row.state, String(row.body_md).endsWith("Our old price list has the rest.")])]).toEqual([1, [], [["in_review", true]]]);
   }, 60_000);
+});
+
+it("a home page link follows the newest read that opened, in whatever order the reads come back, and is the bare address where they can't be read", async () => {
+  const { openedHome } = await import("@/lib/site-address");
+  const read = (id: string, day: number, payload: Row) => ({ id, source: "egress.safeFetch", cache_key: "https://example.com/", created_at: `2026-12-0${day}T00:00:00.000Z`, payload });
+  db.seed("fetches", [read("old", 1, { url: "http://example.com/", openedAt: "http://example.com/" }), read("down", 3, { refusal: "timeout" }), read("new", 2, { url: "https://www.example.com/", openedAt: "https://www.example.com/" })]);
+  expect(await openedHome("example.com")).toBe("https://www.example.com/");
+  const client = db.client as { from: (table: string) => unknown }, from = client.from.bind(client), log = vi.spyOn(console, "log").mockImplementation(() => {});
+  const failing = { select: () => ({ in: () => ({ limit: async () => ({ data: null, error: { message: "down" } }) }) }) };
+  const reads = vi.spyOn(client, "from").mockImplementationOnce(from).mockImplementationOnce(() => failing);
+  expect([await openedHome("example.com"), reads.mock.calls.length, log.mock.calls.flat()]).toEqual(["https://example.com/", 2, [JSON.stringify({ event: "opened_home_unread", because: "down" })]]);
+  vi.restoreAllMocks();
 });
 
 describe("an emptied title in the editor", () => {
