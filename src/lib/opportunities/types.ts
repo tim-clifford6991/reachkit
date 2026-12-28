@@ -198,8 +198,9 @@ export type StoppedInputs = { topResults: string[]; rivals: string[]; searches: 
  *  `unscored` is why the row's `business_fit` is null, until a pass scores it; `titledFor` the pass its title was last asked
  *  for; `subject` what its searcher is sorting out, as the fit call named it, absent until a pass names it;
  *  `apart` the searches that share its top ten and were judged another question, none a live page's at the time;
- *  `uncovered` the searches of live pages near its words, judged not to answer it; `judged` the other pairs a pass asked,
- *  by the other's search: whether one page answers both or the answer left it out, and both as they then stood (`as`). */
+ *  `uncovered` the searches of live pages near its words, judged not to answer it; `judged` the other pairs a pass read,
+ *  by the other's search: whether one page answers both or the answer left it out, and both as they then stood (`as`);
+ *  the row waits on each that is a live page. */
 export type Evidence = { unscored?: string; titledFor?: string; subject?: string; apart?: string[]; uncovered?: string[]; judged?: Record<string, { same: boolean; as: string }> } & (
   | {
       family: "write";

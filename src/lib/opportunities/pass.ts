@@ -42,7 +42,7 @@ export const cachedRivalRows = (siteId: string) => async (domains: readonly stri
 /** The pages the site already has near a topic's words. `undefined` where the index cannot be read, so nothing is hinted. */
 async function knownGateFor(a: { siteId: string; report: StoredReport; market: DeriveInput["market"] }): Promise<DeriveInput["known"]> {
   const { alreadyCovered, productsOf } = await import("@/lib/known-content/match");
-  const store = opportunityStore(), names = productsOf(a.report.domain, a.market ?? null), searchAt = await liveSearches(a.siteId);
+  const store = opportunityStore(), names = productsOf(a.report.domain, a.market ?? null), searchAt = (await liveSearches(a.siteId)) ?? new Map<string, string>();
   const nearTo = async (row: Pick<Candidate, "targetQuery" | "title"> & { absorbedQueries?: readonly string[] }, untitledYet = false) => {
     const query = row.targetQuery ?? "", pages = query.trim() === "" ? [] : await store.knownContentNear({ siteId: a.siteId, query });
     return pages.filter((page) => alreadyCovered({ query, title: row.title, untitledYet, absorbed: row.absorbedQueries, names }, [page], a.market) !== null);

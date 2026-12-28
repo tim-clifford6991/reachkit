@@ -64,7 +64,7 @@ export type TopicOf = Pick<Opportunity, "targetQuery" | "clusterKey" | "absorbed
 type Judged = Pick<Opportunity, "targetQuery"> & { evidence?: Pick<Evidence, "apart" | "uncovered"> | null };
 
 /** The searches a row was judged another question than: open topics' and live pages'. */
-const apartOf = (x: Judged): string[] => [...(x.evidence?.apart ?? []), ...(x.evidence?.uncovered ?? [])];
+export const apartOf = (x: Judged): string[] => [...(x.evidence?.apart ?? []), ...(x.evidence?.uncovered ?? [])];
 
 /** Whether a pass judged that no one page answers both, though their words or top tens are alike. */
 function judgedApart(a: Judged, b: Judged): boolean {
