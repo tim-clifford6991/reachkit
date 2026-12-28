@@ -37,7 +37,7 @@ const SITE_COLUMNS =
 
 const JOIN_MS = MAIL_JOIN_H * 3_600_000;
 
-/** Due now, or held for the page-ready mail that will bring its news. */
+/** Due now, or held: a check of the site is running, or the page-ready mail will bring its news. */
 type Due = (() => Promise<AccountMail>) | "waits" | null;
 
 const STAMPS = { "setup-done": "setup_done_mail_sent_at", connected: "connected_mail_sent_at" } as const satisfies Record<string, Stamp>;
@@ -54,7 +54,7 @@ export async function sendOnboardingMails(siteId: string, now: Date = new Date()
   }
 }
 
-/** One try of one mail: `null` once sent, not due or stopped; `taken` while another run sends it, `waits` while the page-ready mail is to bring it; otherwise why it did not go. */
+/** One try of one mail: `null` once sent, not due or stopped; `taken` while another run sends it, `waits` while it is held (`Due`); otherwise why it did not go. */
 export async function tryOnboardingMail(mail: keyof typeof STAMPS, siteId: string, now: Date = new Date()): Promise<string | null> {
   try {
     const site = await readSite(siteId);
@@ -96,9 +96,13 @@ async function pageMailToCome(site: SiteRow, setupAt: string, now: Date): Promis
   return now.getTime() - Date.parse(setupAt) < JOIN_MS || (await passProgressFor(site.id, now)).running;
 }
 
-/** Setup finished, the first pass's row has ended, and no page-ready mail is coming to bring it. */
+/** Setup finished, the newest pass has ended, and no page-ready mail is coming to bring it. */
 async function setupDoneDue(site: SiteRow, now: Date): Promise<Due> {
-  if (site.setup_completed_at === null || (await lastPass(site.id))?.kind !== "ended") return null;
+  if (site.setup_completed_at === null) return null;
+  const pass = await lastPass(site.id);
+  if (pass === null) return null;
+  // A pass that dies half way asks for no mail, so the tick keeps asking.
+  if (pass.kind === "running") return "waits";
   return (await pageMailToCome(site, site.setup_completed_at, now)) ? "waits" : () => setupDoneMail(site, now);
 }
 
