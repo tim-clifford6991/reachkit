@@ -6,7 +6,7 @@ import type React from "react";
 import { useSyncExternalStore } from "react";
 import { fill } from "@/lib/presentation/copy/fill";
 import type { PassWords } from "../app/_shell/words";
-import { ROW_COPY_KEY, rowOf } from "./_setup/stages";
+import { ROW_COPY_KEY, rowUnderWay } from "./_setup/stages";
 import { usePassStage } from "./_setup/usePassStage";
 import type { OnboardingStage } from "@/lib/scan/deep/progress";
 
@@ -24,9 +24,9 @@ export function PassStatusLine(p: {
 }): React.JSX.Element | null {
   // The reader's clock is known once the browser runs; until then the line names the step alone.
   const inBrowser = useSyncExternalStore(subscribeNever, () => true, () => false);
-  const { stage, ended, began } = usePassStage(p.stage, null);
-  const row = stage === null || ended ? null : rowOf(stage);
-  if (row === null) return null;
+  const { done, ended, began } = usePassStage(p.stage, null);
+  if (p.stage === null || ended) return null;
+  const row = rowUnderWay(done);
   const at = began ?? p.startedAt;
   const started = inBrowser && at !== null ? new Intl.DateTimeFormat(TIME_LOCALE, { hour: "numeric", minute: "2-digit" }).format(Date.parse(at)) : null;
 
@@ -34,7 +34,7 @@ export function PassStatusLine(p: {
     <p
       className="flex min-w-0 items-center gap-2 text-sm text-base-content/70"
       data-testid="setup-pass-status"
-      data-stage={stage}
+      data-step={row}
       // A line that changes under the reader without being announced is a
       // line a screen reader never hears change.
       aria-live="polite"

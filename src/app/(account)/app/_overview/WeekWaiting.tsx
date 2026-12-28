@@ -23,7 +23,6 @@ export function WeekWaiting(): React.JSX.Element {
       className="card card-border bg-base-100 min-w-0"
       role="status"
       aria-busy="true"
-      data-waiting=""
       data-testid="week-waiting"
     >
       <div className="card-body min-w-0 gap-3">

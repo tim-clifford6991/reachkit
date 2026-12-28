@@ -122,7 +122,7 @@ Pinned numbers live in `src/lib/config/constants/`. Each section states the outc
 
 ## §5 Onboarding
 
-**User gets** Two steps after payment, Site · Connect: the website, with country and place read of it, then one DNS record for the hosted address. Saving Site finishes setup and starts the first weekly pass; the first page arrives in the background. Market, rivals and voice are read, never asked in setup. Overview shows the market, what is sold and rivals once, to confirm or correct.
+**User gets** Two steps after payment, Site · Connect: the website, with country and place read of it, then one DNS record for the hosted address. Saving Site finishes setup and starts the first weekly pass; then the first page, ticked on Overview. Market, rivals and voice are read, never asked in setup. Overview shows the market, what is sold and rivals once, to confirm or correct.
 
 | name | block/warn | outcome protected | ruling |
 |---|---|---|---|

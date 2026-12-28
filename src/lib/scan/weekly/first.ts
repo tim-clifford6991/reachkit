@@ -2,7 +2,7 @@
 // It adds what onboarding needs: the founder's stage on `sites.setup_stage`, because the job and the progress route run in different processes, and the release latch.
 // A failed stage write is swallowed: the paid pass matters more than a briefly stale step.
 // The pass's measurements become supply here (`deriveForPass`), not in the tier-blind pipeline, under the same `DEEP` cap and row cost. Zero proposals is legal, never faked.
-import { FIRST_DRAFT_STAGE, type OnboardingStage } from "../deep/progress";
+import { FIRST_DRAFT_STAGE, firstPageWritten, markSteps, type OnboardingStage } from "../deep/progress";
 import { WEEK_RESEARCH } from "@/lib/config/constants";
 import { dbAdmin } from "@/lib/db";
 import { sendOnboardingMails } from "@/lib/mail/onboarding";
@@ -21,6 +21,16 @@ export function reasonFor(status: ScanStatus): ReleaseReason {
   if (status === "done") return "completed";
   if (status === "degraded") return "degraded";
   return "failed";
+}
+
+/** Endings the next hourly run tries again: research still out, a vendor's refusal, a run that broke. */
+const LATER = /^first-draft:(?:generate:(?:research_pending|vendor_funds)\b|error:)/;
+
+/** What the first draft's ending says of its page: written, waiting for an hourly run, or neither. */
+export function pageLeft(first: unknown): "finished" | "waiting" | null {
+  if (typeof first !== "object" || first === null) return null;
+  if ("done" in first) return "finished";
+  return "degraded" in first && LATER.test(String(first.degraded)) ? "waiting" : null;
 }
 
 /** The stage a founder is shown and the instant it began (`sites.setup_stage_times`), stamped as it happens so the screen never composes a duration from its own clock.
@@ -147,6 +157,15 @@ export async function runFirstPass(a: {
     }
 
     const released = reasonFor(result.status);
+    // Before the release, so a screen that hears the pass ended hears how. A pass that fell short, or wrote no page for good, leaves no steps.
+    try {
+      const page = pageLeft(first);
+      if (released === "completed" && page !== null) await markSteps({ siteId: a.siteId, as: page, remeasure: a.remeasure === true });
+      // A re-check that wrote the page an earlier pass was still waiting for.
+      if (page === "finished") await firstPageWritten(a.siteId);
+    } catch (error) {
+      console.warn(JSON.stringify({ event: "setup_steps_not_marked", siteId: a.siteId, detail: String(error) }));
+    }
     await releaseToApp({ siteId: a.siteId, reason: released });
     // The pass is over, so no step is under way. Cleared rather than left
     // pointing at `scoring`, which would read as "still scoring" to anyone

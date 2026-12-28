@@ -86,6 +86,11 @@ export const LAWS_COPY = Object.freeze({
   // One heading, then the answer: the card it heads says how far along the
   // pass is, and `overview.first-day.mail` says what happens when it ends.
   "shell.onboarding.first-page": "Your first page is being written.",
+  "shell.onboarding.completed": "Completed",
+  "shell.onboarding.completed-line": "Your first page is written and checked.",
+  "shell.onboarding.unwritten": "Your first page isn’t written yet.",
+  "shell.onboarding.unwritten-line": "It’s taking longer than a day. We keep trying, and it shows here when it’s written.",
+  "shell.onboarding.close": "Close these steps for good",
   /** SPEC §4 — the first day after setup, and the three states a named pass
    *  step can be in. */
   "shell.pass-step.done": "done",

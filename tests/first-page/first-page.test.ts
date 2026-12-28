@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { CAPS, FREE_DAY_C } from "@/lib/config/constants";
 import type { CostContext } from "@/lib/costs";
 import type { FirstPageInput, FirstPageSaved, FirstPageStage } from "@/lib/first-page";
+import { stepsAt } from "@/app/_poll/paced";
 
 const HOME = "https://muehlenbrot-beispiel.de/";
 const CAKES = `${HOME}torten`;
@@ -416,4 +417,15 @@ describe("the free first page", () => {
     const result = await run({ sentence: `Mühlenbrot ist eine Bäckerei in Ottersbach, Mühlgasse 4, und wir backen seit 1987 mit der Hand. ${LAST}` });
     expect(result).toMatchObject({ kind: "page", page: { question: QUESTION, facts: [{ text: LAST, url: null }] } });
   });
+});
+
+it("ticks the waiting screen's stages one at a time, though several finished between two reads", () => {
+  // The page may be written before ChatGPT answered: the third stage is still under way.
+  const read = ["done", "done", "now", "done", "now"] as const;
+  expect([0, 1, 2, 3].map((ticked) => stepsAt(read, ticked))).toEqual([
+    ["now", "next", "next", "next", "next"],
+    ["done", "now", "next", "next", "next"],
+    ["done", "done", "now", "now", "next"],
+    read,
+  ]);
 });

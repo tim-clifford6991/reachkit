@@ -39,8 +39,8 @@ async function read(): Promise<BusinessCheckModel | null> {
   const adoptedAt = site === null ? null : unanswered(site.stored, now());
   if (site === null || adoptedAt === null) return null;
   const [onboarding, notice] = await Promise.all([readOnboarding(), readReleaseNotice()]);
-  // A check under way may change it, and a market too small has its own question.
-  if (onboarding.kind === "running" || notice?.key === MARKET_TOO_SMALL) return null;
+  // A check under way may change it; one over with its first page unwritten may not. A market too small has its own question.
+  if ((onboarding.kind === "running" && !onboarding.waiting) || notice?.key === MARKET_TOO_SMALL) return null;
   const [{ profile }, due] = await Promise.all([import("../settings/business-provider").then((m) => m.readBusiness()), readNextDueOn()]);
   const { current, rivalsCheckedAt } = site.stored;
   return {

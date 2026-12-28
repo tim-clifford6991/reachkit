@@ -16,6 +16,7 @@ import {
   withPage,
 } from "./browser";
 import { COPY } from "@/lib/presentation/copy";
+import { FIRST_PAGE_STEPS } from "./first-page-steps";
 import { noOverflowCasesFor } from "./no-overflow";
 import { reportOn } from "./report";
 import { enumerateRoutes, headersFor, urlFor as routeUrl } from "./routes";
@@ -453,6 +454,7 @@ const STATES: readonly {
     before: () => readBusiness(THIN_MARKET_ACCOUNT.siteId, { competitors: [], looked: true }),
     draws: { [BUSINESS]: 0, [byTestId("category-choice")]: 1 },
   },
+  ...FIRST_PAGE_STEPS,
 ];
 
 /** Past this a live `/app` screen is a hang: generous against a cold server, short against a read that never answers. */

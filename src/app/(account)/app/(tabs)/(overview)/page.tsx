@@ -16,7 +16,7 @@ import { readNextDueOn, readPublishNext, readWeeks, readZone } from "../../_shel
 import { readFacts, readOverview } from "../../_overview/provider";
 import { readTiles } from "../../_overview/tiles-provider";
 import { Tiles } from "../../_overview/Tiles";
-import { overviewNotice, readOnboarding, readReleaseNotice } from "../../_shell/onboarding";
+import { firstPassOf, overviewNotice, readOnboarding, readReleaseNotice, readStepsEnded } from "../../_shell/onboarding";
 import { FirstPageNotice, ReleaseNoticeLine } from "../../_shell/OnboardingStatus";
 import { MARKET_TOO_SMALL } from "../../_shell/remeasure";
 import { Failed, Part } from "../../_shell/Part";
@@ -65,15 +65,18 @@ export default async function OverviewPage(): Promise<React.JSX.Element> {
   const tilesRead = readTiles();
   const businessRead = readBusinessCheck();
   for (const read of [noticeRead, factsRead, tilesRead]) read.catch(() => null);
-  const [timeZone, weeks, nextDueOn, publishing, overview, onboarding, blog] = await Promise.all([readZone(), readWeeks(), readNextDueOn(), publishingRead, readOverview(), onboardingRead, readBlog()]);
+  const [timeZone, weeks, nextDueOn, publishing, overview, onboarding, stepsEnded, blog] = await Promise.all([readZone(), readWeeks(), readNextDueOn(), publishingRead, readOverview(), onboardingRead, readStepsEnded(), readBlog()]);
   const business = await businessRead;
   const businessCheck = business === null ? null : <BusinessCheck check={business} page={overview.waitingPage} />;
+  const steps = <FirstPageNotice state={onboarding} ended={stepsEnded} />;
   // Until the address is connected no page can go live: the screen is the
   // connect arm alone, and no part of it names a go-live time or a total.
   if (overview.connect !== null) {
     const { ConnectAddress } = await import("../../_overview/ConnectAddress");
     return (
       <div className={OVERVIEW} data-testid="overview">
+        {/* An address broken now comes first; one not connected yet waits under the steps. */}
+        {overview.connect.broken ? null : steps}
         <ConnectAddress
           connect={overview.connect}
           page={overview.waitingPage}
@@ -82,11 +85,14 @@ export default async function OverviewPage(): Promise<React.JSX.Element> {
         >
           {businessCheck}
         </ConnectAddress>
+        {overview.connect.broken ? steps : null}
       </div>
     );
   }
 
-  const running = onboarding.kind === "running";
+  // Only the first pass plans the week: a later re-check leaves the one there is.
+  const first = firstPassOf(onboarding);
+  const running = first !== null && first.waiting !== true;
   const thisWeek = running ? null : await thisWeekRead;
   const notice =
     onboarding.kind === "none" || onboarding.kind === "ended"
@@ -142,7 +148,7 @@ export default async function OverviewPage(): Promise<React.JSX.Element> {
   return (
     <div className={OVERVIEW} data-testid="overview">
       <div className={HEAD}>
-        <FirstPageNotice state={onboarding} />
+        {steps}
         <ReleaseNoticeLine noticeKey={notice} due={formatDate(nextDueOn, timeZone)} />
         <OverviewHead
           eyebrow={needs === null && asks ? null : eyebrow}
