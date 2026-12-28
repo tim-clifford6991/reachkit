@@ -52,6 +52,7 @@ import {
   MARKET_CATEGORY_FIELD,
   MARKET_DOMAIN_FIELD,
   MARKET_LOCALE_FIELD,
+  MARKET_PLACE_FIELD,
   RIVAL_FIELD,
   RIVAL_REFUSAL_KEY,
   type MarketChangeState,
@@ -114,6 +115,16 @@ export async function saveMarketAction(form: FormData): Promise<MarketChangeStat
   const renamed = await saveCategory({ siteId: account.siteId, category });
   if (!moved.changed && !renamed.changed) return { answer: "saved", note: category.trim() === "" ? "cleared" : "unchanged" };
   return measureNow(account);
+}
+
+/** The city or area the business serves, measured there at once; words that name no place write nothing. */
+export async function savePlaceAction(form: FormData): Promise<MarketChangeState> {
+  const value = typed(form, MARKET_PLACE_FIELD);
+  const { savePlace } = await import("@/lib/market/changes");
+  const account = await site();
+  const saved = await savePlace({ siteId: account.siteId, place: value });
+  if (!saved.ok) return { answer: "refused", lineKey: "settings.market.place.refused", value };
+  return saved.changed ? measureNow(account) : { answer: "saved", note: "unchanged" };
 }
 
 /**

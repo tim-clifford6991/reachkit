@@ -32,9 +32,9 @@ const REFUSAL_COPY = {
   no_active_access: "setup.refused.no-access",
   could_not_ask: "setup.refused.could-not-ask",
   signed_out: "setup.refused.signed-out",
-} as const satisfies Record<Exclude<SetupRefusal, "already_complete" | keyof typeof ADDRESS_REFUSAL> | "could_not_ask" | "signed_out", keyof SetupWords>;
+} as const satisfies Record<Exclude<SetupRefusal, "already_complete" | "not_a_place" | keyof typeof ADDRESS_REFUSAL> | "could_not_ask" | "signed_out", keyof SetupWords>;
 
-type Refusal = keyof typeof ADDRESS_REFUSAL | keyof typeof REFUSAL_COPY;
+type Refusal = "not_a_place" | keyof typeof ADDRESS_REFUSAL | keyof typeof REFUSAL_COPY;
 const isAddress = (refusal: Refusal): refusal is keyof typeof ADDRESS_REFUSAL => refusal in ADDRESS_REFUSAL;
 
 /** The next step. An internal route name. */
@@ -72,6 +72,8 @@ export function SetupForm(p: { model: SetupScreenModel; words: SetupWords }): Re
   const typed = address.trim();
   const read = typed === model.domain ? model : { locale: "", place: "" };
   const shown = { locale: locale ?? read.locale, place: place ?? read.place };
+  // Sent as no answer, so the first pass reads it.
+  const placeUnread = place === null && shown.place === "";
 
   function refuse(because: Refusal): void {
     setRefusal(because);
@@ -85,7 +87,7 @@ export function SetupForm(p: { model: SetupScreenModel; words: SetupWords }): Re
         domain: typed,
         timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
         ...(shown.locale === "" ? {} : { locale: shown.locale }),
-        ...(place === null && shown.place === "" ? {} : { place: shown.place }),
+        ...(placeUnread ? {} : { place: shown.place }),
       });
       if (!answer.ok && answer.refused !== "already_complete") return refuse(answer.refused);
     } catch {
@@ -140,12 +142,17 @@ export function SetupForm(p: { model: SetupScreenModel; words: SetupWords }): Re
               locale={shown.locale}
               setLocale={setLocale}
               place={shown.place}
-              setPlace={setPlace}
+              setPlace={(value) => {
+                setPlace(value);
+                setRefusal(null);
+              }}
+              placeRefusal={refusal === "not_a_place" ? w["settings.market.place.refused"] : null}
+              placeUnread={placeUnread}
               words={w}
             />
           </form>
 
-          {refusal === null || isAddress(refusal) ? null : (
+          {refusal === null || refusal === "not_a_place" || isAddress(refusal) ? null : (
             <div role="alert" className="alert alert-error alert-soft text-sm" data-testid="setup-submit-refusal">
               <Refused line={REFUSAL_COPY[refusal]} words={w} />
             </div>
