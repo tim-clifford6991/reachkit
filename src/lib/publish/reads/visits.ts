@@ -52,7 +52,7 @@ interface ReadRow {
   hits: number;
 }
 
-const isVisit = (engine: string): boolean => engine === "google" || engine === "other" || AI.has(engine);
+export const isVisit = (engine: string): boolean => engine === "google" || engine === "other" || AI.has(engine);
 
 /** The window's counts from the daily rows and the weekly rows; `start` is the first day this site could be counted, and
  *  `addresses` what each publication is counted by, so a page and its older versions are one. */

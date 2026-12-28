@@ -95,7 +95,7 @@ export function firstPageHref(leadId: string): string {
 /** The card's first lines as one string, a cited address in the card's own words. */
 export function firstLinesText(markdown: string): string {
   return firstLinesOf(markdown)
-    .map((line) => (line.kind === "text" ? line.text : ` ${copy("free-page.source", { source: line.source })} `))
+    .map((line) => (line.kind === "text" ? line.text : ` ${copy("free-page.source", { source: line.source })}`))
     .join("")
     .replace(/ {2,}/g, " ")
     .trim();
