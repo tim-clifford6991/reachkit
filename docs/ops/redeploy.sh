@@ -3,10 +3,11 @@
 # Refreshes the CLI token first (a stale one answers 403 to everything). Prints only ids and codes.
 # --retry: keep trying every 2 h, 30 times, until ACCEPTED (Hobby: 100 deployments / rolling day; "retry in 24 hours").
 # It refuses (exit 3) while deploy-prod.inflight is under 30 min old, so a hand build never lands on the deployer's, (exit 5)
-# 07:30-08:30 UTC, and (exit 6) a commit already built twice without a Ready, unless --urgent.
+# 07:30-08:30 UTC, and (exit 6) a commit already built twice without a Ready, unless --urgent; and (exit 7) commits that add a migration
+# $S/migrations-applied.txt does not name (`<file> applied`, or `<file> later`).
 # It builds the head it read by SHA and records that SHA once Ready. REDEPLOY_DRY=1 stubs Vercel, GitHub and Inngest.
 set -u
-S=${S:-/root/ops/reachkit/state}; L=$S/prod-redeploy.log; DRY=${REDEPLOY_DRY:-}; POLL_S=${REDEPLOY_POLL_S:-20}
+S=${S:-/root/ops/reachkit/state}; L=$S/prod-redeploy.log; DRY=${REDEPLOY_DRY:-}; POLL_S=${REDEPLOY_POLL_S:-20}; MAIN=${REDEPLOY_MAIN:-/root/projects/reachkit}
 # 2026-10-22 (#1802, owner-approved): every line says why and who triggered it
 RETRY=""; URGENT=""; REASON="unspecified"; while [ $# -gt 0 ]; do case "$1" in --retry) RETRY=1;; --urgent) URGENT=1;; --reason) shift; REASON="${1:-unspecified}";; esac; shift; done
 # 2026-12-05 (#3686, #3689): refuse (exit 4) when the team's on-demand budget pauses production and under $1.50 of it is left,
@@ -44,8 +45,16 @@ if [ -n "$DRY" ]; then
   sync_jobs(){ echo "inngest PUT" >> $S/dry.calls; echo 200; }
   ask_rescore(){ echo "rescore $1" >> $S/dry.calls; echo 202; }
 fi
+unlisted(){ # $1 = the commit to ship: each migration it adds to production's that $S/migrations-applied.txt does not call applied or later.
+  # Commits that cannot be read are logged and ship as before; a list that cannot be read names nothing, so it holds only a new migration.
+  local f added
+  git -C "$MAIN" cat-file -e "$1^{commit}" 2>/dev/null || timeout 60 git -C "$MAIN" fetch -q origin main 2>/dev/null
+  added=$(git -C "$MAIN" diff --no-renames --diff-filter=A --name-only "$(cat $S/deploy-prod.sha 2>/dev/null)" "$1" -- 'supabase/migrations/*.sql' 2>/dev/null) \
+    || { echo "$(date -u +%F' '%H:%M) migrations not checked for $1: the commits since production cannot be read" >> "$L"; return; }
+  for f in $added; do f=${f##*/}
+    awk -v f="$f" '$1==f && ($2=="applied" || $2=="later"){ok=1} END{exit !ok}' "$S/migrations-applied.txt" 2>/dev/null || echo "$f"; done | paste -sd' '; }
 try() {
-  local age head r id st c e tries hm; hm=$(hm)
+  local waits age head r id st c e tries hm; hm=$(hm)
   # The publish and the daily write run then (PROCESS rule 4).
   if [ "$hm" -ge 0730 ] && [ "$hm" -lt 0830 ]; then
     echo "$(date -u +%F' '%H:%M) redeploy refused: no production deploy starts 07:30-08:30 UTC trigger=hand reason=\"$REASON\"" | tee -a "$L"; return 5
@@ -57,6 +66,10 @@ try() {
   head=$(main_head); tries=$(cat "$S/deploy-prod.tries.$head" 2>/dev/null || echo 0)
   if [ "$tries" -ge 2 ] && [ -z "$URGENT" ]; then
     echo "$(date -u +%F' '%H:%M) redeploy refused: $head was built $tries times without a Ready (--urgent builds it again) trigger=hand reason=\"$REASON\"" | tee -a "$L"; return 6
+  fi
+  waits=""; [ -n "$head" ] && waits=$(unlisted "$head")
+  if [ -n "$waits" ]; then
+    echo "$(date -u +%F' '%H:%M) redeploy refused: not in migrations-applied.txt: $waits trigger=hand reason=\"$REASON\"" | tee -a "$L"; return 7
   fi
   r='{"error":{"code":"no_head"}}'
   if [ -n "$head" ]; then r=$(post "$head") || { echo "no token"; return 2; }; fi
