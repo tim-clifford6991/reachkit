@@ -19,7 +19,7 @@ import { opportunityById } from "@/lib/opportunities";
 import { holdOf, stoppedRefreshes } from "@/lib/publish/take-down/standing";
 import { addDays } from "@/lib/scan/weekly/week";
 import { correctPage, type PageOutcome } from "./correct";
-import { asEndedOffer, askedChanges, changedPages, hash, lastTwoReads, oneAnOffer, stillOffered, stillStated, unreadEnds, type FactChange } from "./detect";
+import { asEndedOffer, askedChanges, changedPages, hash, lastTwoReads, oneAnOffer, sameOffer, stillOffered, stillStated, unreadEnds, type FactChange } from "./detect";
 import { mentionsOn, type LiveWords, type Mention, type Whose } from "./match";
 import { standingSettings } from "./settings";
 import { setAsideUnconfirmed } from "./stop";
@@ -90,7 +90,9 @@ export async function correctChangedFacts(step: Step): Promise<{ left: number }>
     if (site === null || report === null) return { left: 0 };
     const whose: Whose = { name: siteRulesOf(site, report).businessName, domain: site.domain, rivals: rivalNames(site.rivals) };
     const day = step.now.toISOString().slice(0, 10), eve = ending.filter((change) => day >= addDays(change.until, -1)), unready = new Set<string>();
-    const [stopped, linking, stored] = await Promise.all([stoppedRefreshes(a.siteId), waitingFrom(a.siteId), setPages(a.siteId, changes.map((change) => change.key))]);
+    const [stopped, linking, stored, dated] = await Promise.all([stoppedRefreshes(a.siteId), waitingFrom(a.siteId), setPages(a.siteId, changes.map((change) => change.key)), changes.some((change) => change.until !== undefined) ? datedPrices(a.siteId) : []]);
+    // One reading gives an offer's prices together and another apart, so each change answers to every stored set of its offer.
+    const sameEnd = new Map(changes.map((change) => [change.key, dated.filter((one) => one.until === change.until && sameOffer(one, change, language)).map((one) => one.key)]));
     let world: Awaited<ReturnType<typeof siteSets>> | undefined;
     const pages = new Map(changes.map((change) => [change.key, new Map((stored.get(change.key) ?? []).map((page) => [page.url, page]))]));
     // The window opens at this step's own clock, never the pass's earlier one, so it runs from the mail's moment.
@@ -112,7 +114,8 @@ export async function correctChangedFacts(step: Step): Promise<{ left: number }>
       if (claims === null) console.warn(JSON.stringify({ event: "fact_not_corrected", siteId: a.siteId, url, why: "rival_not_found" }));
       if ((claims ?? []).length === 0 && mentionsOn(words, changes, whose, language).length === 0) continue;
       const held = await setsHeld(a.siteId, live.draft.opportunity_id);
-      const owed = why === null && mentionsOn(words, eve.filter((change) => !held.keys.has(change.key)), whose, language).length > 0;
+      const stoppedOffer = (change: FactChange) => sameEnd.get(change.key)!.some((key) => held.stopped.has(key));
+      const owed = why === null && mentionsOn(words, eve.filter((change) => !held.keys.has(change.key) && !stoppedOffer(change)), whose, language).length > 0;
       if (owed) unready.add(url);
       if (held.open) continue;
       // One page that cannot be corrected leaves the rest to be.
@@ -147,9 +150,9 @@ export async function correctChangedFacts(step: Step): Promise<{ left: number }>
         }
       }
       // An offer's end the customer stopped is stopped here too, and listed once whatever pages gave it, and a page corrected for it already keeps only what stays true.
-      const correctedFor = (meta.correction as { sets?: unknown } | undefined)?.sets, stoppedOffer = (change: FactChange) => change.offer !== undefined && held.stopped.has(change.offer);
-      for (const change of changes) if (stoppedOffer(change) && !changes.some((each) => each.offer === change.offer && tried(each) !== undefined) && mentionsOn(words, [change], whose, language).length > 0) pages.get(change.key)!.set(url, row({ draftId: null, outcome: "left:stopped", cents: 0, live: live.draft.id }, undefined, change.key));
-      const due = changes.filter((change) => !held.keys.has(change.key) && !stoppedOffer(change) && !(change.offer !== undefined && Array.isArray(correctedFor) && correctedFor.includes(change.offer)) && !spent(tried(change)));
+      const correctedFor = (meta.correction as { sets?: unknown } | undefined)?.sets;
+      for (const change of changes) if (stoppedOffer(change) && !changes.some((each) => sameEnd.get(each.key)!.some((key) => sameEnd.get(change.key)!.includes(key)) && tried(each) !== undefined) && mentionsOn(words, [change], whose, language).length > 0) pages.get(change.key)!.set(url, row({ draftId: null, outcome: "left:stopped", cents: 0, live: live.draft.id }, undefined, change.key));
+      const due = changes.filter((change) => !held.keys.has(change.key) && !stoppedOffer(change) && !(change.offer !== undefined && Array.isArray(correctedFor) && sameEnd.get(change.key)!.some((key) => correctedFor.includes(key))) && !spent(tried(change)));
       const mentions = mentionsOn(words, due, whose, language);
       const named = due.filter((change) => mentions.some((mention) => mention.set === change.key));
       // One version goes live at one moment: what is wrong today first, a price about to end by a later day's step.
