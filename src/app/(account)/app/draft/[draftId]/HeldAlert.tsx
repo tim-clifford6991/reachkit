@@ -6,9 +6,10 @@ import type { RecordedChecks } from "@/lib/generate/rules/types";
 import type { Grounded } from "./model";
 import type { DraftWords } from "./words";
 
-/** The sentence the last check no longer found on the customer's site, while the text still says it. */
-export const goneFact = (checks: RecordedChecks, fact: Pick<Grounded, "passage">, stands: boolean): string | null =>
-  stands && checks.failed.includes("grounding") && checks.kinds?.grounding === undefined ? fact.passage : null;
+/** The sentence the last check did not find on the customer's site. That check asks for it only while the page says it
+ *  somewhere: its text, an answer, or its description. */
+export const goneFact = (checks: RecordedChecks, fact: Pick<Grounded, "passage">): string | null =>
+  fact.passage !== "" && checks.failed.includes("grounding") && checks.kinds?.grounding === undefined ? fact.passage : null;
 
 export function HeldAlert(p: { gone: string | null; words: DraftWords }): React.JSX.Element {
   return (

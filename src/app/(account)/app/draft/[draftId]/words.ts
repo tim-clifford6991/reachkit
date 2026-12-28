@@ -45,7 +45,7 @@ export const draftWords = () =>
     "draft.editor.format.link", "draft.editor.format.list", "draft.editor.format.placeholder.heading", "draft.editor.format.placeholder.label",
     "draft.editor.format.placeholder.text", "draft.editor.format.quote", "draft.editor.format.table", "draft.editor.format.title",
     "draft.editor.frame.desktop", "draft.editor.frame.phone", "draft.editor.preview.lead", "draft.editor.rules-ok", "draft.editor.tab.markdown",
-    "draft.editor.tab.preview", "draft.editor.tab.search", "draft.grounded.title", "draft.ladder.ai", "draft.ladder.found", "draft.ladder.google",
+    "draft.editor.tab.preview", "draft.editor.tab.search", "draft.ladder.ai", "draft.ladder.found", "draft.ladder.google",
     "draft.ladder.linked", "draft.ladder.live", "draft.ladder.not-yet", "draft.ladder.places", "draft.ladder.read", "draft.ladder.unmeasured",
     "draft.links.articles", "draft.links.lead", "draft.links.live", "draft.links.pending", "draft.links.removed", "draft.links.removed.site",
     "draft.links.removed.source", "draft.links.site", "draft.links.sources", "draft.links.unchecked", "draft.links.why.topic", "draft.live.band",

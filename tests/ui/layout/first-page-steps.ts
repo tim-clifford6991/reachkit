@@ -3,10 +3,13 @@ import { expect } from "vitest";
 import type { Page } from "playwright";
 import { getFirstPageAccountCookie, getUnconnectedAccountCookie } from "./browser";
 import { seedDeepReport, sql, UNCONNECTED_ACCOUNT } from "./seed";
-import { FIRST_PAGE_ACCOUNT } from "./seed-first-page";
+import { FIRST_PAGE_ACCOUNT, FIRST_PAGE_DRAFT_ID } from "./seed-first-page";
 
 const byTestId = (id: string): string => `[data-testid="${id}"]`;
 const STEPS = byTestId("first-page-notice"), NOTICE = byTestId("shell-onboarding-notice");
+const DRAFT = `/app/draft/${FIRST_PAGE_DRAFT_ID}`, OLD_PRICE = "Breakfast with coffee costs €9 every day until eleven.";
+const ASKED = [{ question: "What does breakfast cost?", answer: OLD_PRICE }, { question: "Can we book a table for six people before the first train leaves?", answer: "Yes, call us the day before." }];
+const HELD = `${byTestId("draft-rules-held")}:has-text("${OLD_PRICE}")`;
 const stepsOf = (siteId: string, set: string): unknown => sql(`update sites set ${set} where id = '${siteId}';`);
 
 /** A pass that completed, as it leaves the site: its report, and its steps at `step`. */
@@ -32,7 +35,7 @@ const tickedInTurn = async (page: Page): Promise<void> => {
   expect(await page.evaluate(() => (window as unknown as { seen: number[] }).seen), "steps ticked").toEqual([2, 3, 4, 5]);
 };
 
-export const FIRST_PAGE_STEPS: readonly { name: string; cookie: () => string; draws: Readonly<Record<string, number>>; before?: () => void; open?: (page: Page) => Promise<void> }[] = [
+export const FIRST_PAGE_STEPS: readonly { name: string; path?: string; cookie: () => string; draws: Readonly<Record<string, number>>; before?: () => void; open?: (page: Page) => Promise<void> }[] = [
   {
     // The deadline is read on the real clock, so an earlier visit released this site; here setup finished just now.
     name: "first page's steps under way",
@@ -91,6 +94,24 @@ export const FIRST_PAGE_STEPS: readonly { name: string; cookie: () => string; dr
     cookie: getUnconnectedAccountCookie,
     before: () => completed(UNCONNECTED_ACCOUNT, "first_page_waiting"),
     draws: { [`${STEPS}[data-completed=false] ~ ${byTestId("overview-connect")} ~ ${byTestId("overview-business")} ~ ${byTestId("overview-waiting")}`]: 1, [`${STEPS} [data-state=now]`]: 1 },
+  },
+  {
+    // The old price is corrected in the text and left in an answer: the notice still names the sentence.
+    name: "page held for a sentence left in an answer",
+    path: DRAFT,
+    cookie: getFirstPageAccountCookie,
+    before: () => sql(`update drafts set hard_rules_passed = false, rule_failures = '[{"rule":"grounding"}]'::jsonb, grounded_fact = '${JSON.stringify({ passage: OLD_PRICE, url: `https://${FIRST_PAGE_ACCOUNT.domain}/menu`, readAt: "2026-09-07T20:05:00.000Z" })}'::jsonb, meta = meta || '${JSON.stringify({ faq: ASKED })}'::jsonb where id = '${FIRST_PAGE_DRAFT_ID}';`),
+    draws: { [HELD]: 1, [`${byTestId("draft-body")}:has-text("${ASKED[1]!.question}")`]: 1 },
+  },
+  {
+    name: "editor with questions, held",
+    path: DRAFT,
+    cookie: getFirstPageAccountCookie,
+    open: async (page) => {
+      await page.locator(byTestId("draft-action-edit")).click();
+      await page.locator(".cm-content").waitFor();
+    },
+    draws: { [HELD]: 1, [`${byTestId("draft-editor-questions")} textarea`]: 4 },
   },
   {
     name: "first page's steps completed with an address not connected",

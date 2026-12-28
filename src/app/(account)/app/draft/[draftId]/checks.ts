@@ -20,8 +20,8 @@
 //   `grounding`    — the recorded passage still occurs in the body as it
 //                    now stands. The same question the highlight asks
 //                    (`grounded.ts`), so a marked fact and this row cannot
-//                    disagree. Where it does not, the grounded block says so
-//                    and no row is drawn.
+//                    disagree. Where it does not, no row is drawn, unless the
+//                    last check failed it.
 //   `do_not_claim` — the claim check's own state, which the badge at the
 //                    head of the card already carries. It is re-run after
 //                    generation, so the battery's record of it is stale.

@@ -19,9 +19,8 @@
 //
 //   `grounding`          reads the *source page's* text as the measurement
 //                        fetched it — a document this screen does not hold
-//                        and would have to fetch to hold. Its break is
-//                        already on the screen in its own words: the
-//                        grounded block prints the fact the edit removed.
+//                        and would have to fetch to hold. The held
+//                        notice names its sentence (`HeldAlert.tsx`).
 //                        Its quoted-testimonial half runs here.
 //   `fit_claim`          is a model's judgement against the knowledge base
 //                        (`claims/fit.ts`), made when ReachKit writes the

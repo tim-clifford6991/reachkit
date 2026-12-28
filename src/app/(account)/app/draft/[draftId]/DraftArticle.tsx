@@ -1,5 +1,5 @@
 // SPEC §7 *This week and a page's screen* — the page as it publishes, with the recorded fact and its source line. The body is never
-// truncated, and the highlight follows the text: a fact an edit removed is printed below instead.
+// truncated, and the highlight follows the text: a fact an edit removed is no longer shown.
 "use client";
 
 import type React from "react";
@@ -8,12 +8,8 @@ import type { DraftView } from "./model";
 import { PublishedPageView } from "./PublishedPageView";
 import type { DraftWords } from "./words";
 
-export function DraftArticle(p: { view: DraftView; bodyMd: string; faq: DraftView["faq"]; grounded: boolean; words: DraftWords }): React.JSX.Element {
-  const { view, bodyMd, grounded } = p;
-  const hasGrounding =
-    view.grounded.passage !== "" ||
-    view.grounded.url !== "" ||
-    view.grounded.readAt !== null;
+export function DraftArticle(p: { view: DraftView; bodyMd: string; faq: DraftView["faq"]; words: DraftWords }): React.JSX.Element {
+  const { view, bodyMd } = p;
 
   /** Where and when the fact was read; no part is drawn without its value. */
   const sourceLine =
@@ -55,18 +51,6 @@ export function DraftArticle(p: { view: DraftView; bodyMd: string; faq: DraftVie
         {...(view.takeDown === null ? { caption: p.words["draft.preview.caption"] } : {})}
         words={p.words}
       />
-      {hasGrounding && !grounded ? (
-        <section
-          className="flex flex-col gap-1"
-          data-testid="draft-grounded-dropped"
-        >
-          <h2 className="eyebrow">{p.words["draft.grounded.title"]}</h2>
-          <p className="min-w-0 break-words" data-testid="draft-grounded-fact">
-            {view.grounded.passage}
-          </p>
-          {sourceLine}
-        </section>
-      ) : null}
     </>
   );
 }

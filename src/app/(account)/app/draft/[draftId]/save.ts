@@ -45,23 +45,31 @@ export interface SaveBody {
  * the rules the rail may draw as passed, and whether a rule held the page.
  */
 export type SaveResult =
-  | {
+  | ({
       ok: true;
       savedAt: Date;
-      claim: ClaimState;
-      recordedChecks: RecordedChecks;
-      rulesFailed: boolean;
-      /** Its rules and its claims both passed. */
-      passed: boolean;
       /** The save took a stopped page into review. */
       entered: boolean;
-    }
+    } & SavedCheck)
   | { ok: false; refused: "not_editable" | "too_large" | "store_unavailable" };
+
+/** What a save's check found. */
+export interface SavedCheck {
+  claim: ClaimState;
+  recordedChecks: RecordedChecks;
+  rulesFailed: boolean;
+  /** Its rules and its claims both passed. */
+  passed: boolean;
+}
+
+type LiveSave = Extract<LiveEditOutcome, { changed: true }>;
+/** A live page's save, its check as every other save answers it. */
+export type LiveSaveResult = Exclude<LiveEditOutcome, LiveSave> | (Omit<LiveSave, "saved"> & { check: SavedCheck | null });
 
 export interface DraftStore {
   save(body: SaveBody): Promise<SaveResult>;
   /** A live page's edit (R19): `draftId` is the live version. */
-  saveLive(body: SaveBody): Promise<LiveEditOutcome | { ok: false; refused: "store_unavailable" }>;
+  saveLive(body: SaveBody): Promise<LiveSaveResult | { ok: false; refused: "store_unavailable" }>;
 }
 
 /** Why a save did not land; each says its own sentence, and none discards the text. */

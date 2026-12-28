@@ -74,7 +74,7 @@ export function DraftEditor(p: {
   /** A live break or a recorded one holds the page alike; a warning holds nothing, and unchecked text says neither. */
   const rulesLive =
     breaks.some((each) => !WARNING_RULES.has(each.rule)) || draft.rulesFailed ? (
-      <HeldAlert gone={goneFact(draft.recordedChecks, view.grounded, p.grounded)} words={p.words} />
+      <HeldAlert gone={goneFact(draft.recordedChecks, view.grounded)} words={p.words} />
     ) : !draft.passed ? null : (
       // Nothing broken is a zero state, so it is quiet (`docs/DESIGN.md`).
       <p

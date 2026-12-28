@@ -14,7 +14,7 @@
 import { DRAFT_EDIT_MAX_CHARS } from "@/lib/config/constants";
 import type { Actor, State } from "@/lib/publish/types";
 import { sameFaq, storedFaq, type FaqEntry } from "@/lib/publish/render/faq";
-import { editChars, keptTitle, saveDraftEdit } from "./edit";
+import { editChars, keptTitle, saveDraftEdit, type DraftEditOutcome } from "./edit";
 import { generateStore } from "./store";
 
 export interface LiveEdit {
@@ -33,7 +33,7 @@ export interface LiveEdit {
 export type LiveEditOutcome =
   /** The words are the live version's: nothing was written. */
   | { ok: true; changed: false }
-  | { ok: true; changed: true; draftId: string; state: "in_review" | "needs_attention"; passed: boolean; told: boolean }
+  | { ok: true; changed: true; draftId: string; state: "in_review" | "needs_attention"; passed: boolean; told: boolean; saved: Extract<DraftEditOutcome, { ok: true }> | null }
   | { ok: false; refused: "not_editable" | "not_live" | "too_large" }
   /** A version of this address is already written; `draftId` is null when
    *  another save created it a moment ago. */
@@ -107,9 +107,9 @@ export async function startLiveEdit(a: LiveEdit): Promise<LiveEditOutcome> {
   });
   await transition(draftId, "needs_attention", by, { at, reason: "live_edit" });
 
-  const saved = await saveDraftEdit({ siteId: a.siteId, draftId, title, bodyMd: a.bodyMd, description: a.description, ...(a.faq === undefined ? {} : { faq: a.faq }), at });
-  const passed = saved.ok && saved.passed;
-  if (!passed) return { ok: true, changed: true, draftId, state: "needs_attention", passed, told: false };
+  const done = await saveDraftEdit({ siteId: a.siteId, draftId, title, bodyMd: a.bodyMd, description: a.description, ...(a.faq === undefined ? {} : { faq: a.faq }), at });
+  const saved = done.ok ? done : null, passed = saved?.passed === true;
+  if (!passed) return { ok: true, changed: true, draftId, state: "needs_attention", passed, told: false, saved };
   const { enterReview } = await import("@/lib/publish/attempt/window");
   const entry = await enterReview({ draftId, at, by });
   return {
@@ -119,6 +119,7 @@ export async function startLiveEdit(a: LiveEdit): Promise<LiveEditOutcome> {
     state: entry.kind === "not_entered" ? "needs_attention" : "in_review",
     passed,
     told: entry.kind === "entered" && entry.told,
+    saved,
   };
 }
 

@@ -120,9 +120,9 @@ export function DraftScreen(p: {
     />
   ) : (
     <>
-      {draft.rulesFailed ? <HeldAlert gone={goneFact(draft.recordedChecks, view.grounded, grounded)} words={p.words} /> : null}
+      {draft.rulesFailed ? <HeldAlert gone={goneFact(draft.recordedChecks, view.grounded)} words={p.words} /> : null}
       {live === null || stopped ? null : <LiveAddress url={live.url} words={p.words} />}
-      <DraftArticle view={view} bodyMd={bodyMd} faq={draft.text.faq} grounded={grounded} words={p.words} />
+      <DraftArticle view={view} bodyMd={bodyMd} faq={draft.text.faq} words={p.words} />
       {/* Where the customer has edited, the note that keeps the generated-content label from speaking for their words. */}
       {editedNote === null ? null : (
         <p className="text-xs text-base-content/70" data-testid="draft-edited-note">
