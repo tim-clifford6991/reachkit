@@ -1,5 +1,7 @@
 // SPEC §3: a website has one customer, decided without a lock. Each side writes its claim before it looks, so of two claims
 // at the same moment at least one sees the other, and only an account that sees no other keeps the website.
+import { isDeepStrictEqual } from "node:util";
+import { dbAdmin, type TablesUpdate } from "@/lib/db";
 import { reportIncident } from "@/lib/mail/ops/incident";
 import { recordCheckoutFacts, type CheckoutFacts } from "./checkout/record";
 import { oncePerCheckout } from "./provisioning/once";
@@ -45,7 +47,27 @@ async function websitePaidFor(userId: string): Promise<string | null> {
   return paid.ok ? domainOfPurchase(paid.facts.origin) : null;
 }
 
-/** Tells the owner, once per Stripe customer, of a payment for a website that has a customer. Nothing is refunded or ended. */
+/** Puts a refused website's site back: only what the refused save wrote and nothing has saved over since. False where it could not. */
+export async function putWebsiteBack(siteId: string, wrote: TablesUpdate<"sites"> & { domain: string }, was: TablesUpdate<"sites">): Promise<boolean> {
+  const read = await dbAdmin().from("sites").select("domain, category, country, language, competitors, market").eq("id", siteId).limit(1);
+  const now = read.data?.[0];
+  let error = read.error;
+  if (now?.domain === wrote.domain) {
+    const back = (Object.keys(wrote) as (keyof typeof now)[]).filter((column) => isDeepStrictEqual(now[column], wrote[column]));
+    // Matched on the website too, so a newer one landing between the two calls stands.
+    ({ error } = await dbAdmin().from("sites").update(Object.fromEntries(back.map((column) => [column, was[column]])) as TablesUpdate<"sites">).eq("id", siteId).eq("domain", wrote.domain));
+  }
+  if (error !== null) console.error(JSON.stringify({ event: "website_not_put_back", siteId, detail: error.message }));
+  return error === null;
+}
+
+/** Tells the owner of an account whose website has another customer; the test customer paid nothing. */
+export async function tellHeld(userId: string, website: string): Promise<void> {
+  const read = await (await import("./billing")).billingStore().account(userId);
+  if (read.ok && read.account !== null && read.account.stripe_customer_id !== null && accountMode(read.account) === "main") await tellSharedWebsite(read.account.stripe_customer_id, website);
+}
+
+/** Tells the owner, once per Stripe customer, of a website that has another customer. Nothing is refunded or ended. */
 export async function tellSharedWebsite(customerId: string, website: string): Promise<void> {
   await oncePerCheckout("payment/shared-website", customerId, () => reportIncident({ occasion: "refund-by-hand", because: "shared-website", customerId, website }));
 }

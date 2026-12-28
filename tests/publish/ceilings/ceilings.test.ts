@@ -175,14 +175,18 @@ describe("a customer's first page, dated the day it goes live", () => {
     expect(db.rows("drafts").map((draft) => draft.meta)).toEqual([{ kept: 1 }, copied]);
   });
 
-  it("keeps its day behind a later page already waiting, and is held where the access has ended", async () => {
-    db.seed("drafts", [waiting(), page({ id: "d2", state: "in_review", scheduled_for: "2026-09-16" })]);
-    await connectWaitingFirst("s1", new Date("2026-09-17T18:20:00.000Z"));
-    expect(dates()).toEqual(["2026-09-14", "2026-09-16"]);
+  it("keeps its day ahead of a later page already waiting, and is held where the access has ended", async () => {
+    // Too late for the next tick, or put live after an article was the first and so due at the next publish time: the later page waits behind it.
+    for (const [ahead, date, meta, connected, ticks] of [[[], "2026-09-14", { free_page: true, first_page: true }, "17T18:50", ["17T19", "17T20"]], ...["18T18:20", "18T18:50"].map((at) => [[waiting({ id: "d0", scheduled_for: "2026-09-15", meta: { first_page: true } })], "2026-09-16", { free_page: true }, at, ["19T04", "19T13"]] as const)] as const) {
+      db.seed("drafts", [...ahead, waiting({ scheduled_for: date, meta }), page({ id: "d2", state: "in_review", scheduled_for: "2026-09-17", veto_deadline: "2026-09-17T13:00:00.000Z" })]);
+      await connectWaitingFirst("s1", new Date(`2026-09-${connected}:00.000Z`));
+      db.seed("drafts", db.rows("drafts").slice(-2)); // The first article has gone out.
+      expect(dates()).toEqual([date, "2026-09-17"]);
+      for (const [i, sent] of [[["d2", "ceiling_day"]], [["d1", undefined], ["d2", "ceiling_day"]]].entries()) expect((await dueApprovals(new Date(`2026-09-${ticks[i]}:00:00.000Z`))).map((due) => [due.draftId, due.held])).toEqual(sent);
+    }
     setBillingStore(payingStore(() => false));
     db.seed("drafts", [waiting()]);
-    expect((await dueApprovals(new Date("2026-09-14T19:00:00.000Z"))).filter((due) => due.held === undefined)).toEqual([]);
-    expect(db.rows("drafts")[0]!.state).toBe("in_review");
+    expect([(await dueApprovals(new Date("2026-09-14T19:00:00.000Z"))).filter((due) => due.held === undefined), db.rows("drafts")[0]!.state]).toEqual([[], "in_review"]);
   });
 });
 
@@ -453,7 +457,7 @@ describe.each(["owner@example.com", "customer@example.com"])("a changed fact's c
   });
 
   const yearly = "Standard price €79 a month or €790 a year, now €49 a month or €490 a year. Ends 31 Dec, 23:59 UTC", one = [["49", "490"]], two = [["49"], ["490"]];
-  it.each<[string, string, string | undefined, string[][], string[][], string?]>([["on two pages, one giving both prices as one", stated, yearly, one, one], ["on two pages, both prices as two and then as one", stated, yearly, two, one], ["on one page, as two and then as one", yearly.replace("€79 a month", "€79"), undefined, two, one], ["on one page, as one and then the monthly alone", yearly, undefined, one, [["49"]]], ["on a page a later round read", stated, undefined, one, one, "2026-12-28"], ["on a page the pass of its last day read", stated, undefined, one, one, "2026-12-31"]])("a price the customer stopped stays stopped, read again %s", async (_, main, team, first, then, late) => {
+  it.each<[string, string, string | undefined, string[][], string[][], string?]>([["on two pages, one giving both prices as one", stated, yearly, one, one], ["on two pages, both prices as two and then as one", stated, yearly, two, one], ["on one page, as two and then as one", yearly, undefined, two, one], ["on one page, as one and then the monthly alone", yearly, undefined, one, [["49"]]], ["on a page a later round read", stated, undefined, one, one, "2026-12-28"], ["on a page the pass of its last day read", stated, undefined, one, one, "2026-12-31"]])("a price the customer stopped stays stopped, read again %s", async (_, main, team, first, then, late) => {
     let olds = first; const version = await endingPass(team, main, (now) => (now.includes("€490") ? olds : [["49"]])), again = createMock.getMockImplementation()!, sets = () => db.rows("fact_changes").length;
     const read = async (id: string, day: string, pages: object) => { vi.setSystemTime(new Date(`${day}T05:00:00.000Z`)); if (id !== "scan-2") db.seed("scans", [...db.rows("scans"), { id, site_id: "s1", domain: "reachkit.app", created_at: `${day}T04:00:00.000Z` }]); for (const [path, text] of Object.entries(pages)) if (text !== undefined) put(`${path}-${id}`, id, day, path, text); await pass(`${day}T05:00:00.000Z`, id); };
     if (late === "2026-12-28") { await read("scan-2", late, { about: stated }); expect(sets()).toBe(2); }

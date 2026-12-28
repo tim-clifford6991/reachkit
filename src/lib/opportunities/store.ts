@@ -165,12 +165,12 @@ export function supabaseOpportunityStore(): OpportunityStore {
     async dismissedSearches(siteId) {
       const { opsEvents } = await import("@/lib/ops/events");
       const [{ data, error }, passes] = await Promise.all([
-        everyRow(() => dbAdmin().from("opportunities").select("id, target_query, volume, stopped, absorbed_queries, business_fit").eq("site_id", siteId).eq("status", "dismissed").neq("family", "fix").order("id")),
+        everyRow(() => dbAdmin().from("opportunities").select("id, target_query, volume, stopped, absorbed_queries, business_fit, family, title, subject:evidence->subject, apart:evidence->apart, uncovered:evidence->uncovered").eq("site_id", siteId).eq("status", "dismissed").neq("family", "fix").order("id")),
         // Each pass's ledger names what it merged and into what; one that cannot be read leaves every topic dismissed.
         opsEvents("supply_pass", { siteId }).catch(() => []),
       ]);
       if (error) throw new Error(`opportunities.dismissedSearches: ${error.message}`);
-      return dismissedSearchesOf(data ?? [], passes.flatMap((pass) => pass.read ?? []));
+      return dismissedSearchesOf((data ?? []).map(({ subject, apart, uncovered, ...row }) => ({ ...row, evidence: { subject: subject ?? undefined, apart: apart ?? undefined, uncovered: uncovered ?? undefined } })), passes.flatMap((pass) => pass.read ?? []));
     },
 
     setCluster: (opportunityId, clusterKey, absorbedQueries) => updateRow("setCluster", opportunityId, { cluster_key: clusterKey, absorbed_queries: [...absorbedQueries] }),
@@ -304,7 +304,7 @@ export function supabaseOpportunityStore(): OpportunityStore {
     markDismissed: (opportunityId, a) =>
       updateRow("markDismissed", opportunityId, { status: "dismissed", ...(a?.stopped ? { stopped: true } : {}) }, ["open", "queued"]),
 
-    dismissIfOpen: (opportunityId) => moveRow("dismissIfOpen", opportunityId, { status: "dismissed", stopped: true }, ["open"]),
+    stopUnwritten: (opportunityId) => moveRow("stopUnwritten", opportunityId, { status: "dismissed", stopped: true }, ["open", "dismissed"]),
 
     rest: (opportunityId, until) =>
       updateRow("rest", opportunityId, { status: "open", rest_until: until.toISOString(), ready: false, unready_reason: "resting" }, ["open", "queued"]),

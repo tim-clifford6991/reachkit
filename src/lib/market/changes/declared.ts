@@ -210,7 +210,7 @@ function unconcluded(site: SiteMarket, area: ServingArea | undefined): SiteMarke
 
 /** Puts the website on the site and takes a waiting address along. One that has another customer, or no free address, leaves the site as it was. */
 async function claimWebsite(siteId: string, site: SiteMarket, domain: string): Promise<"held" | "moved" | "stands" | "none_free"> {
-  const [{ accountStore }, { keepsWebsite }, { heldHost, moveWaitingHost }] = await Promise.all([import("@/lib/account/store"), import("@/lib/account/website"), import("@/lib/publish/setup/free-host")]);
+  const [{ accountStore }, { keepsWebsite, putWebsiteBack, tellHeld }, { heldHost, moveWaitingHost }] = await Promise.all([import("@/lib/account/store"), import("@/lib/account/website"), import("@/lib/publish/setup/free-host")]);
   const { data, error } = await dbAdmin().from("sites").select("user_id, domain, category, country, language, competitors, market").eq("id", siteId).limit(1);
   if (error !== null || data[0] === undefined) throw new Error(`claimWebsite: could not read ${siteId}`);
   const { user_id: userId, ...was } = data[0];
@@ -220,24 +220,21 @@ async function claimWebsite(siteId: string, site: SiteMarket, domain: string): P
   const host = await heldHost(siteId);
   const waits = host !== null && host.hostname !== null && !host.live;
   const { area, categoryOverridden, rivalsOverridden } = site.stored;
+  const stored = unconcluded(site, area?.by === "founder" ? area : undefined);
+  const cleared = { ...(waits && !categoryOverridden ? { category: null } : {}), ...(waits && !rivalsOverridden ? { competitors: [] } : {}) };
   let address: Awaited<ReturnType<typeof claimWebsite>> | null = null;
   try {
     // One write, so no save is left half done; and before the second look, so two customers saving one website at once see each other.
-    await writeSiteMarket(siteId, {
-      stored: unconcluded(site, area?.by === "founder" ? area : undefined),
-      domain,
-      ...(waits ? { locale: null } : {}),
-      ...(waits && !categoryOverridden ? { category: null } : {}),
-      ...(waits && !rivalsOverridden ? { competitors: [] } : {}),
-    });
+    await writeSiteMarket(siteId, { stored, domain, ...(waits ? { locale: null } : {}), ...cleared });
     const kept = await keepsWebsite({ userId, domain });
     if (kept === null) throw new Error(`claimWebsite: could not read who holds the website of ${siteId}`);
     address = kept ? await moveWaitingHost({ siteId, domain }) : "held";
     return address;
   } finally {
     if (address !== "moved" && address !== "stands") {
-      const undone = await dbAdmin().from("sites").update(was).eq("id", siteId);
-      if (undone.error !== null) console.error(JSON.stringify({ event: "website_not_put_back", siteId, detail: undone.error.message }));
+      // The market as the column holds it, where an undefined member is absent.
+      const wrote = { domain, market: JSON.parse(JSON.stringify(stored)), ...(waits ? { country: null, language: null } : {}), ...cleared };
+      if (!(await putWebsiteBack(siteId, wrote, was)) && address === "held") await tellHeld(userId, domain);
     }
   }
 }
@@ -286,13 +283,14 @@ export async function saveLocale(a: { siteId: string; locale: Locale }): Promise
 }
 
 /** The city or area the site is measured in; empty is nationwide or online. The market, terms and rivals concluded for the old one go.
- *  `unread` says an empty field was saved where nothing was read yet: no answer, so the next pass reads it. */
-export async function savePlace(a: { siteId: string; place: string }): Promise<(Saved & { unread?: boolean }) | { ok: false; because: "not_a_place" }> {
+ *  An empty field where nothing was read yet is refused as `unread`: no answer, so the next pass reads it. */
+export async function savePlace(a: { siteId: string; place: string }): Promise<Saved | { ok: false; because: "not_a_place" | "unread" }> {
   if (namesNoPlace(a.place)) return { ok: false, because: "not_a_place" };
   const site = await siteMarketOf(a.siteId);
   const place = placeOf(a.place);
   const held = site.stored.area;
-  if (samePlace(held?.place ?? null, place)) return { ok: true, changed: false, ...(held === undefined ? { unread: true } : {}) };
+  if (held === undefined && place === null) return { ok: false, because: "unread" };
+  if (samePlace(held?.place ?? null, place)) return { ok: true, changed: false };
   await writeSiteMarket(a.siteId, { stored: unconcluded(site, { place, by: "founder" }) });
   return { ok: true, changed: true };
 }
