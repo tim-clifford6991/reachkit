@@ -115,7 +115,7 @@ it("a home page link follows the newest read that opened, in whatever order the 
   db.seed("fetches", [read("old", 1, { url: "http://example.com/", openedAt: "http://example.com/" }), read("down", 3, { refusal: "timeout" }), read("new", 2, { url: "https://www.example.com/", openedAt: "https://www.example.com/" })]);
   expect(await openedHome("example.com")).toBe("https://www.example.com/");
   const client = db.client as { from: (table: string) => unknown }, from = client.from.bind(client), log = vi.spyOn(console, "log").mockImplementation(() => {});
-  const failing = { select: () => ({ in: async () => ({ data: null, error: { message: "down" } }) }) };
+  const failing = { select: () => ({ in: () => ({ limit: async () => ({ data: null, error: { message: "down" } }) }) }) };
   const reads = vi.spyOn(client, "from").mockImplementationOnce(from).mockImplementationOnce(() => failing);
   expect([await openedHome("example.com"), reads.mock.calls.length, log.mock.calls.flat()]).toEqual(["https://example.com/", 2, [JSON.stringify({ event: "opened_home_unread", because: "down" })]]);
   vi.restoreAllMocks();

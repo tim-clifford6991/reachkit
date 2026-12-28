@@ -114,7 +114,8 @@ export async function openedHome(domain: string): Promise<string> {
     if (newest.error !== null) throw new Error(newest.error.message);
     const ids = newest.data.map((row) => row.id);
     if (ids.length === 0) return home;
-    const { data, error } = await dbAdmin().from("fetches").select("id, url:payload->>url, openedAt:payload->>openedAt").in("id", ids);
+    // Without a limit PostgREST opens each payload twice.
+    const { data, error } = await dbAdmin().from("fetches").select("id, url:payload->>url, openedAt:payload->>openedAt").in("id", ids).limit(5);
     if (error !== null) throw new Error(error.message);
     // A refusal holds no `url`: a website down for a day keeps the address it had.
     return ids.map((id) => data.find((row) => row.id === id)).find((row) => row !== undefined && row.url !== null)?.openedAt ?? home;
