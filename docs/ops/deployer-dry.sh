@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# deployer-dry.sh: dry ticks S1–S9 of the box deployer against a throwaway git repo it builds and deletes.
+# deployer-dry.sh: dry ticks S1–S11 of the box deployer against a throwaway git repo it builds and deletes.
 # Every tick runs DEPLOYER_DRY=1 DEPLOYER_ONCE=1, so Vercel, Inngest, the box's trigger and GitHub writes are lines in
 # $S/dry.calls, and the check runs a stub smoke.sh inside the throwaway repo. Nothing reads the main checkout or spends.
-# usage: bash docs/ops/deployer-dry.sh <deployer.sh> [S1 … S9]   (default: every case; exit 1 if one fails)
+# usage: bash docs/ops/deployer-dry.sh <deployer.sh> [S1 … S11]   (default: every case; exit 1 if one fails)
 set -u
 DEP=$(readlink -f "${1:?usage: deployer-dry.sh <deployer.sh> [case …]}"); shift
-cases=${*:-S1 S2 S3 S4 S5 S6 S7 S8 S9}
+cases=${*:-S1 S2 S3 S4 S5 S6 S7 S8 S9 S10 S11}
 W=$(mktemp -d); trap 'rm -rf "$W"' EXIT
 G=(git -C "$W/main" -c user.name=dry -c user.email=dry@example.invalid)
 git init -q --bare "$W/origin.git"; git init -q -b main "$W/main"; "${G[@]}" remote add origin "$W/origin.git"
@@ -54,6 +54,12 @@ S8) fresh S8 "the list calls D's migration later"; echo "$M later, after the dep
 S9) fresh S9 "no migration in the range, and the list is a directory"; mkdir "$S/migrations-applied.txt"; tick; expect "production sha" "$(prod_sha)" "<B>"
   fresh S9b "the last production commit is unknown"; echo gone > "$S/deploy-prod.sha"; HEAD=$D tick; show; expect "production sha" "$(prod_sha)" "<D>"
   expect "said so" "$(n 'migrations not checked' prod-redeploy.log)" 1 ;;
+S10) fresh S10 "D waits, and the mark of it cannot be written (three ticks)"; mkdir "$S/deploy-prod.waits"; for _ in 1 2 3; do HEAD=$D tick; done; show
+  expect "production calls" "$(n '^deploy production')" 0; expect "GitHub asked" "$(n '^gh issue')" 0; expect "waiting lines" "$(n "waits: .*$M" prod-redeploy.log)" 3 ;;
+S11) fresh S11 "D waits, and GitHub refuses the issue twice, then takes it"; later(){ touch -d '-61 minutes' "$S/deploy-prod.waits"; }
+  export DEPLOYER_DRY_GH_FAIL=1; HEAD=$D tick; HEAD=$D tick; expect "asked inside the hour" "$(n '^gh issue')" 1; later; HEAD=$D tick; expect "asked an hour later" "$(n '^gh issue')" 2
+  unset DEPLOYER_DRY_GH_FAIL; later; HEAD=$D tick; later; HEAD=$D tick; show; expect "asked until it exists, then no more" "$(n '^gh issue')" 3
+  expect "waiting lines" "$(n "waits: .*$M" prod-redeploy.log)" 1; expect "production calls" "$(n '^deploy production')" 0 ;;
 *) echo "unknown case $k"; bad=1 ;;
 esac; done
 exit $bad
