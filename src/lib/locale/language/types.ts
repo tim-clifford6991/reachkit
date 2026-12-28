@@ -221,6 +221,9 @@ export interface LanguagePack {
   subjectBefore: RegExp;
   /** Where a sentence makes the product it names first the better pick for a need ("Otterly is the better pick if…"). */
   prefersRival: RegExp;
+  /** Where a sentence makes one option the only one with a price, or the cheapest (`claim`), not one plan the cheapest of
+   *  its product's or another's ranking; `here` where it says so of the options on the page. */
+  onlyPrice: { claim: RegExp; here: RegExp };
   /** The words a page speaks in as its business (the first person plural): a sentence in them is the business's claim. */
   ownVoice?: RegExp;
   /** A sentence about the writer's own inputs, or one that corrects itself mid-line, rather than to the reader; a language without one drops none. */

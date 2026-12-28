@@ -22,7 +22,7 @@ import { namesBrand } from "../rules/brand";
 import { checkUnsourcedTestimonial, quotable, quotationsIn } from "../rules/people";
 import type { ProseRuleInputs } from "../rules/prose";
 import { leansBack } from "../rules/standalone";
-import { checkRivalSource, factPageKeys, hostToken, labelOf, unsourcedRivalFigure } from "../rules/rivals";
+import { checkRivalSource, factPageKeys, hostToken, labelOf, rivalsNamedIn, unsourcedRivalFigure, type NamedRival } from "../rules/rivals";
 import { blocksOf, hasLink, laidWords, linksOf, pageText, renderOf, sentencesOf, sourceBlocksOf, splitSentences, type PageWords } from "../rules/text";
 import type { HardRule, RuleFailure } from "../rules/types";
 import { languagePack, speaksAsWe } from "@/lib/locale/language";
@@ -346,17 +346,25 @@ export function withoutClaimed(markdown: string, list: readonly string[], tabled
   return withoutSentences(markdown, (words) => list.length > 0 && literalClaimMatch(words, list) !== null, tabled, false, products);
 }
 
-/** The page and its FAQ without each sentence the writer wrote about its own inputs (`writerNotes`); a FAQ answer left
- *  empty goes with its question. Only the count is logged. */
-export function withoutWriterNotes<Q extends { answer: string }>(markdown: string, faq: readonly Q[], notes: RegExp | undefined, tabled?: string): { markdown: string; faq: Q[]; dropped: number } {
+/** A sentence that makes an option of the page the only one with a price, or the cheapest, while the page names one whose
+ *  price was not found: that it has none, or a higher one, is not known. `undefined` where the page names no such option. */
+export function claimsOnlyPrice(page: string, unpriced: readonly NamedRival[], options: readonly NamedRival[], site: SiteNames, language: Language): Pick<RegExp, "test"> | undefined {
+  if (rivalsNamedIn(page, unpriced).length === 0) return undefined;
+  const { claim, here } = languagePack(language).onlyPrice;
+  return { test: (words) => claim.test(words) && !words.endsWith("?") && (here.test(words) || namesBrand(words, site) || rivalsNamedIn(words, options).length > 0) };
+}
+
+/** The page and its FAQ without each sentence `notes` finds: one the writer wrote about its own inputs (`writerNotes`), or
+ *  `claimsOnlyPrice`; a FAQ answer left empty goes with its question. Only the count is logged. `leans` as `mapSentences`. */
+export function withoutWriterNotes<Q extends { answer: string }>(markdown: string, faq: readonly Q[], notes: Pick<RegExp, "test"> | undefined, tabled?: string, event = "writer_note_dropped", leans?: (piece: string) => boolean): { markdown: string; faq: Q[]; dropped: number } {
   if (notes === undefined) return { markdown, faq: [...faq], dropped: 0 };
   let dropped = 0;
   const drop = (text: string): string => {
-    const out = mapSentences(text, (piece, heading) => (heading || !notes.test(wordsOf(piece)) ? piece : (dropped++, null)), tabled, true);
+    const out = mapSentences(text, (piece, heading) => (heading || !notes.test(wordsOf(piece)) ? piece : (dropped++, null)), tabled, true, leans && ((piece) => leans(wordsOf(piece))));
     return out === text ? text : renumberSteps(out);
   };
   const out = { markdown: drop(markdown), faq: faq.map((entry) => ({ ...entry, answer: drop(entry.answer) })).filter((entry) => entry.answer.trim() !== ""), dropped };
-  if (dropped > 0) console.log(JSON.stringify({ event: "writer_note_dropped", count: dropped }));
+  if (dropped > 0) console.log(JSON.stringify({ event, count: dropped }));
   return out;
 }
 

@@ -250,6 +250,17 @@ export const DE: LanguagePack = {
     answersSource: (date) => `Unsere eigenen Messungen von KI-Antworten, ${date}`,
     rankedSource: (date) => `Unsere eigenen Messungen der Google-Ergebnisse, ${date}`,
   },
+  onlyPrice: {
+    claim: new RegExp(
+      [
+        String.raw`(?<!\p{L})(?:[Dd](?:er|ie|as|en|em)|[Aa]ls) einzige[nrs]?(?! (?:Tarif|Paket|Plan))(?: [\p{L}\d.-]+){0,4}?,?(?: mit| de(?:r|ssen|ren)| die| das|(?= eine))(?: [\p{L}-]+){0,4} \p{L}*[Pp]reis(?:e|en|es)?(?!\p{L})`,
+        String.raw`(?<!\p{L})[Nn]ur \p{Lu}[\p{L}.]*(?: \p{Lu}[\p{L}.]*)? (?:nennt|veröffentlicht|zeigt|hat|gibt|listet|weist)(?: [\p{L}-]+){0,3} \p{L}*[Pp]reise?(?!\p{L})`,
+        String.raw`(?<!\p{L})(?:(?<!zu )[Dd](?:er|ie|as|en|em) (?:(?:preis)?günstigste|billigste|preiswerteste)[nrs]?|[Aa]m (?:(?:preis)?günstigsten|billigsten|preiswertesten)(?! \p{Lu})|[Dd](?:er|en|em) niedrigsten?(?: [\p{L}-]+){0,2} \p{L}*[Pp]reis)(?!\p{L})(?! (?:[\p{L}-]+ ){0,2}(?:Tarif|Paket|Plan|Weg)(?:e|s)?(?!\p{L})(?! (?:hier|in diese|auf diese|unter diese)))(?! (?:seiner|ihrer|unserer) )`,
+      ].join("|"),
+      "u"
+    ),
+    here: /(?<!\p{L})(?:hier|(?:in|auf|unter) diese[rmn]?|der verglichenen)(?!\p{L})/iu,
+  },
   ownVoice: /\b(?:[Ww]ir|[Uu]ns(?:er|ere|erem|eren|erer|eres)?)\b/,
   backReferences: ["dies", "diese", "dieser", "dieses", "das ist", "das heißt", "das bedeutet", "das macht", "damit", "dadurch", "es", "wie erwähnt", "auch", "derselbe", "dieselbe", "dasselbe"],
   subjectBefore: /^(?:er|seine?[mnrs]?|sie (?:\p{L}+t|wird|kann|muss|soll|darf|will))(?!\p{L})/iu,

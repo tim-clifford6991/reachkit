@@ -16,7 +16,7 @@ import { closingWithoutNote, type PageParts } from "../../../src/lib/generate/pi
 import { languagePack } from "../../../src/lib/locale/language";
 import { CLEAN_MARKDOWN, GROUNDED, pageParts, prose } from "../fixtures";
 import { rateOf, workedSum } from "@/lib/generate/pipeline/sums";
-import { withNamedSourcesLinked } from "@/lib/generate/pipeline/repair";
+import { claimsOnlyPrice, withNamedSourcesLinked, withoutWriterNotes } from "@/lib/generate/pipeline/repair";
 
 const TIDY = { title: "A title", facts: [GROUNDED.passage], promises: [], names: ["Acme"] };
 
@@ -255,4 +255,13 @@ it.each([
 ] as const)("links a named source in the sentence that gives its words, or drops the sentence (%s: %s)", (language, written, laid) => {
   const claim = { url: "https://www.brotlab.example/study", title: "Loaves counted - BrotLab" };
   expect(withNamedSourcesLinked(written, [{ ...claim, passage: "58% of loaves are sliced." }, { ...claim, passage: "A long rest makes the crust hold." }, { ...claim, passage: "Brote werden geschnitten verkauft." }], language)).toBe(laid);
+});
+
+it.each([
+  ["en", "Otterly tracks 7 engines.", "Of the trackers compared here, Otterly is the one with a published starting price, so you can sign up without a demo."],
+  ["de", "Otterly beobachtet 7 Suchen.", "Von den Anbietern hier ist Otterly der einzige mit einem veröffentlichten Einstiegspreis."],
+] as const)("drops a sentence that makes one option the only one priced beside an unpriced one, and no other (%s)", (language, kept, claimed) => {
+  const [otterly, peec] = [{ domain: "otterly.ai", name: "Otterly" }, { domain: "peec.ai", name: "Peec AI" }];
+  const left = (page: string) => withoutWriterNotes(page, [], claimsOnlyPrice(page, [peec], [otterly, peec], { businessName: "Mooch", domain: "mooch.example" }, language), undefined, "only_price_dropped", () => false).markdown.trim();
+  expect([left(`Peec AI.\n\n${kept} ${claimed}`), left(`${kept} ${claimed}`)]).toEqual([`Peec AI.\n\n${kept}`, `${kept} ${claimed}`]);
 });

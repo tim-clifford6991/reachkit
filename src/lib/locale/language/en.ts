@@ -176,6 +176,17 @@ export const EN: LanguagePack = {
   backReferences: ["this", "these", "that", "those", "they", "it", "as mentioned", "also", "the same"],
   subjectBefore: /^(?:its|their|he|she|his|her)(?!\p{L})/iu,
   prefersRival: /\b(?:is|are|would be|remains?) (?:the |a )?(?:better|best|right|stronger|cheaper|simpler) (?:pick|choice|fit|option|bet)\b/i,
+  onlyPrice: {
+    claim: new RegExp(
+      [
+        String.raw`\b[Tt]he (?:only|one|sole)\b(?! (?:[\w-]+ )?(?:plan|tier))(?: [\w-]+){0,6}? (?:with|whose|(?:that|which|to) (?:publish|state|list|show|give|post|name|ha)\w*)(?: [\w-]+){0,4} (?:pric(?:e|es|ing)|(?:published|stated|listed) (?:figure|cost))\b`,
+        String.raw`\b[Oo]nly (?:one|[A-Z][\w.]*)(?:(?:['’]s)? (?!plan|tier)[\w.-]+){0,3}? (?:publish|state|list|show|give|post|name|ha)(?:e?s)(?: [\w-]+){0,3} pric(?:e|es|ing)\b`,
+        String.raw`(?<!\b(?:among|as|them) )\b[Tt]he (?:cheapest|least expensive|most affordable|lowest[- ]priced|lowest (?:[\w-]+ ){0,3}pric(?:e|es|ing))\b(?! of (?:its|their|our|your|\S+['’]s)\b)(?! (?:[\w-]+ ){0,2}(?:plans?|tiers?|ways?)\b(?! (?:here|on this|in this|of these|among)))(?!(?: [\w-]+){0,4} in \S+['’]s )`,
+      ].join("|"),
+      "u"
+    ),
+    here: /\b(?:here|(?:on|in|of) (?:this|these) [\w-]+|among (?:these|them)|compared)\b/i,
+  },
   ownVoice: /\b(?:[Ww]e|[Oo]urs?|us)\b/,
   writerNotes:
     /\bthe (?:pack|brief)\b|\bthe sources (?:held|given|provided)\b|\bthe facts (?:held|available|given)\b|\bthis page (?:cannot|can[’']t|does not|doesn[’']t|will not|won[’']t) (?:state|say|show|list)\b|\b(?:not|no) (?:in|among) the (?:facts|sources|pack)\b|(?:\s[—–-]|,)\s*(?:wait|actually|scratch that|i mean|correction)\s*[,:—–]/i,

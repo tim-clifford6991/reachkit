@@ -26,6 +26,7 @@ import { unmeasured, type Measured } from "@/lib/measure/measured";
 import type { Opportunity, PageType } from "@/lib/opportunities/types";
 import { briefLines } from "../rules/brief-lines";
 import { HONESTY_INSTRUCTION } from "../rules/honest";
+import { namedRivals, type NamedRival } from "../rules/rivals";
 import type { LengthRange } from "../length";
 import { LINK_TEXT_RULE } from "../links/text";
 import { languageRules, sectionBounds, type Template } from "../templates";
@@ -259,15 +260,11 @@ const UNPRICED_RULE =
   "`unpriced` are products named in `pack.products` whose price `pack.claims` does not hold. Say nothing about the price of any of them, in the body or in `faq`: no figure, no comparison of cost that includes them, and never how they charge or that their price is missing, unstated, unpublished or not among the facts.";
 
 /** The researched products with no `rival_pricing` claim in the pack, by name where the market names them. */
-export function unpricedProducts(pack: Pick<ContextPack, "products" | "claims" | "business">): string[] {
-  const rivals = (pack.business.market as { rivals?: unknown } | null)?.rivals;
-  const named = Array.isArray(rivals) ? (rivals as { name?: unknown; domain?: unknown }[]) : [];
+export function unpricedProducts(pack: Pick<ContextPack, "products" | "claims" | "business">): NamedRival[] {
+  const named = namedRivals([], pack.business.market);
   return pack.products
     .filter((product) => !pack.claims.some((claim) => claim.product === product.domain && claim.kind === "rival_pricing"))
-    .map((product) => {
-      const name = named.find((rival) => rival.domain === product.domain)?.name;
-      return typeof name === "string" && name.trim() !== "" ? name.trim() : (product.name ?? product.domain);
-    });
+    .map((product) => ({ domain: product.domain, name: named.find((rival) => rival.domain === product.domain)?.name ?? product.name ?? null }));
 }
 
 /** SPEC §7: code picks the questions by their words, so the writer, who reads their meaning, leaves out one about something else. */
@@ -399,7 +396,7 @@ function packForPrompt(pack: ContextPack): object {
 
 function inputFor(a: WriteInputs, extra: Record<string, unknown> = {}): Record<string, unknown> {
   const table = tableOf(a);
-  const unpriced = unpricedProducts(a.pack);
+  const unpriced = unpricedProducts(a.pack).map((product) => product.name ?? product.domain);
   return {
     task: taskFor(a),
     // A pack that names no country is the United States'.

@@ -51,28 +51,30 @@ import { deployedStandard, meetsStandard } from "../standard";
 import { batteryCleared, type BatteryOutcome } from "../rules";
 import { renumberSteps, withoutBrokenLinks, withoutOwnSteps } from "../rules/blocks";
 import { proseNotes } from "../rules/prose";
-import { linksOf } from "../rules/text";
+import { linksOf, renderOf, splitSentences } from "../rules/text";
+import { namedRivals } from "../rules/rivals";
+import { leansBack } from "../rules/standalone";
 import { titleFigures } from "../rules/title";
 import { namesBrand } from "../rules/brand";
 import { RIVAL_SCOPE_VERSION } from "../live-recheck";
 import type { GroundedFact, HardRule, RuleFailure, SiteRuleInputs } from "../rules/types";
 import { generateStore, type DraftRow } from "../store";
 import { profileItemsUsed } from "../voice/profile-block";
-import { layoutPage, withClosing, type LaidPage } from "./compose";
+import { fitDescription, layoutPage, withClosing, type LaidPage } from "./compose";
 import { recordedRead, type SourcedFact } from "./grounding";
 import type { AddsRecord } from "./adds";
 import { packStatements, type ContextPack } from "./pack";
 import type { FitVerdict } from "../claims/fit";
 import { batteryBasis, checkPage, storedClaim, tabledHeading } from "./battery";
 import { FIX_OWED, owedParts, tryFix, type FixStop } from "./fix-call";
-import { fixNotes, offPage, onTopicFacts, withFitFact, withNamedSourcesLinked, withoutBusiness, withoutWriterNotes, type FixNote, type RepairRecord } from "./repair";
+import { claimsOnlyPrice, fixNotes, offPage, onTopicFacts, withFitFact, withNamedSourcesLinked, withoutBusiness, withoutWriterNotes, type FixNote, type RepairRecord } from "./repair";
 import { languagePack } from "@/lib/locale/language";
 import { openedHome } from "@/lib/site-address";
 import { copyIn } from "@/lib/presentation/copy/translated";
 import { completeTables } from "./sources";
 import { comparisonTable, withTable, withTableSums } from "./table";
 import { titleOf, titleRuleFor, unclaimedSuperlatives } from "./title";
-import { competitorOf, fixPage, writePage, type PageParts } from "./write";
+import { competitorOf, fixPage, unpricedProducts, writePage, type PageParts } from "./write";
 
 /** The stages a page can stop at without a rule failing. */
 export type PipelineStep = "write" | "fix";
@@ -293,7 +295,11 @@ export async function generateDraft(c: CostContext, a: GenerateInputs): Promise<
     // In the free first page's short answer one is refused, never cut out.
     const box = pack.first === undefined ? "" : `${shaped.body.bodyMarkdown.split("\n:::", 1)[0]!}\n:::`;
     const notes = withoutWriterNotes(shaped.body.bodyMarkdown.slice(box.length), shaped.faq, languagePack(pack.locale?.language ?? "en").writerNotes, glance);
-    const laid = { ...shaped, body: { ...shaped.body, bodyMarkdown: withNamedSourcesLinked(box === "" ? notes.markdown : `${box}\n\n${notes.markdown.trimStart()}`, pack.claims, pack.locale?.language ?? "en", glance) }, faq: notes.faq.filter((entry) => quiet(`${entry.question} ${entry.answer}`)), closing: quiet(shaped.closing) ? shaped.closing : "" };
+    const language = pack.locale?.language ?? "en", onlyPrice = claimsOnlyPrice([notes.markdown, ...notes.faq.map((entry) => entry.answer)].join("\n"), unpricedProducts(pack), namedRivals(pack.products.map((product) => product.domain), pack.business.market), a.site, language);
+    const fair = withoutWriterNotes(notes.markdown, notes.faq, onlyPrice, glance, "only_price_dropped", (piece) => leansBack("", piece, language));
+    const described = onlyPrice === undefined ? shaped.body.description : splitSentences(shaped.body.description).filter((sentence) => !onlyPrice.test(sentence)).join(" ");
+    const description = described === "" && onlyPrice !== undefined ? fitDescription(renderOf(answerBoxOf(fair.markdown) ?? "").trim(), "") : described;
+    const laid = { ...shaped, body: { ...shaped.body, description, bodyMarkdown: withNamedSourcesLinked(box === "" ? fair.markdown : `${box}\n\n${fair.markdown.trimStart()}`, pack.claims, language, glance) }, faq: fair.faq.filter((entry) => quiet(`${entry.question} ${entry.answer}`)), closing: quiet(shaped.closing) ? shaped.closing : "" };
     const own = laid.sections.find((section) => ["business", "next_step"].includes(section.key))?.heading;
     // A stray bracket goes and a numbered list counts from 1, in code, before stage 4 reads the page.
     const tidied = renumberSteps(withoutBrokenLinks(laid.body.bodyMarkdown));
