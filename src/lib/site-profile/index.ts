@@ -111,7 +111,9 @@ export async function buildSiteProfileWithCrawl(
   // The hosts ReachKit serves pages at are ours, so the crawl records links to them and does not
   // spend the site's pages reading them.
   const ours = await oursOn(a.domain);
-  const crawl = await crawlSite(c, {
+  // A first check reads the website as it stands now, not as the free page's visit days before left it in the cache: every read here costs nothing.
+  const reads: CostContext = a.tier === "deep" ? { ...c, recordFetch: (call) => c.recordFetch({ ...call, sameScan: true, freshnessDays: 0 }) } : c;
+  const crawl = await crawlSite(reads, {
     domain: a.domain,
     homeUrl: a.homeUrl,
     ...(a.openedAt === undefined ? {} : { openedAt: a.openedAt }),

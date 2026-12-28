@@ -10,6 +10,7 @@ import { DRAWN_ROWS, ROW_COPY_KEY } from "@/app/(account)/setup/_setup/stages";
 import { usePassStage } from "@/app/(account)/setup/_setup/usePassStage";
 import { closeFirstPageSteps } from "./first-page-actions";
 import { useWritable } from "./writable";
+import type { StepsEnded } from "./onboarding";
 import type { FirstPageWords } from "./words";
 
 /** Three shapes, so the state is not colour alone, and each carries its own word for a screen reader. */
@@ -31,7 +32,7 @@ export function FirstPageSteps(p: Parameters<typeof Steps>[0]): React.JSX.Elemen
 function Steps(p: {
   /** The running pass's stage; `null` once the steps ended. */
   stage: OnboardingStage | null;
-  ended: "finished" | "unwritten" | null;
+  ended: StepsEnded | null;
   since: string | null;
   words: FirstPageWords;
 }): React.JSX.Element | null {
@@ -81,7 +82,7 @@ function Steps(p: {
           })}
         </ul>
         <p className="min-w-0 text-sm text-base-content/70 wrap-anywhere">
-          {p.words[LINE[said]]}
+          {p.words[p.ended === "next" ? "shell.onboarding.next-line" : LINE[said]]}
         </p>
         <p role="status" className="text-error text-sm empty:hidden">{answer === "refused" ? p.words["settings.answer.refused"] : null}</p>
       </div>
