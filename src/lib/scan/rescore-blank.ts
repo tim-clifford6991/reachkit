@@ -79,11 +79,11 @@ export function withdrawnSitesOf(sites: readonly StoredSiteRow[], rows: readonly
 }
 
 /** The scan whose pass adopted the site's market: the one its last change of
- *  category names, else its own newest, or the domain's public one. */
+ *  category names, else its own newest. */
 export function adoptingScan<S extends ScanRef>(site: StoredSiteRow, scans: readonly S[]): S | undefined {
   const change = site.market?.lastChange as { scanId?: unknown; category?: unknown } | null | undefined;
   if (typeof change?.scanId === "string" && change.category != null) return scans.find((s) => s.id === change.scanId);
-  return scans.find((s) => s.siteId === site.id && s.isCurrent) ?? scans.find((s) => s.siteId === null && s.domain === site.domain && s.isCurrent);
+  return scans.find((s) => s.siteId === site.id && s.isCurrent);
 }
 
 /** Why the home read the market came from held none of the site's words. */

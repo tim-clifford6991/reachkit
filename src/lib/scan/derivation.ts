@@ -101,28 +101,6 @@ export function heldBecause(a: {
   return reasons.length === 0 ? null : reasons.join("; ");
 }
 
-/** Whether the deployed code reads this stored scan differently from its report: the last answered run at this derivation lists it.
- *  A failed run lists nothing, so it is skipped. `false` where nothing says so or nothing can be read; the report still renders. */
-export async function readsDifferently(scanId: string, derivation = deployedDerivation()): Promise<boolean> {
-  if (derivation === null) return false;
-  try {
-    const { dbAdmin } = await import("@/lib/db");
-    const client = dbAdmin();
-    const { data, error } = await client
-      .from("rescore_runs")
-      .select("stale_scans")
-      .eq("derivation", derivation)
-      .is("error", null)
-      .not("finished_at", "is", null)
-      .order("requested_at", { ascending: false })
-      .limit(1);
-    if (error !== null) return false;
-    return data?.[0]?.stale_scans?.includes(scanId) ?? false;
-  } catch {
-    return false;
-  }
-}
-
 /** `account/daily`'s obligation: answered runs past the window go. Kept past it: a run not finished, the newest, the one the
  *  guard counts unreadable scans against, and every run at the deployed derivation, which says it is settled. */
 export async function rescoreRunsPrune(now: Date = new Date(), derivation = deployedDerivation(), byItself = asksByItself()): Promise<readonly string[]> {

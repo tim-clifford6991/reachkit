@@ -4,6 +4,7 @@
 // says it was (404,884 bytes); another own page is production's mean (19.74 MB
 // over 170). The first run at a facts version downloads each payload once; a
 // run at the same version downloads facts and reports alone.
+import "../../generate/env";
 import { describe, expect, it } from "vitest";
 import { rescoreStored } from "../../../src/lib/scan/rescore-run";
 import { fakeClient, fixture } from "./rescore-store";
@@ -25,13 +26,12 @@ function seeded(): Record<string, Record<string, unknown>[]> {
     const [domain, site] = [`shop-${d}.com`, d < 34 ? `shop-${d}.com-0` : null];
     const report = { ...zapier.report, domain, tier: site === null ? "free" : "weekly" };
     for (let n = 0; n < (d < 12 ? 3 : 2); n += 1) {
-      scans.push({ status: zapier.status, score: zapier.score, drivers: zapier.drivers, id: `${domain}-${n}`, domain, created_at: `2026-10-0${n + 1}T00:00:00Z`, report, site_id: n === 0 && site !== null ? `site-${d}` : null, is_current: false });
+      scans.push({ status: zapier.status, score: zapier.score, drivers: zapier.drivers, id: `${domain}-${n}`, domain, created_at: `2026-10-0${n + 1}T00:00:00Z`, report, site_id: `site-${d}` });
     }
     fetches.push(read(`${domain}/home`, `https://${domain}/`, HOME, home.payload.readAt, site), read(`${domain}/rendered`, `https://${domain}/`, HOME, home.payload.readAt, null, "on_page/instant_pages"));
     if (site !== null) for (let p = 0; p < 4; p += 1) fetches.push(read(`${domain}/${p}`, `https://${domain}/guide-${p}`, OWN, `2026-10-06T03:44:0${p}Z`, site));
   }
-  // `rescore_reports` pages in `(created_at, id)` order.
-  return { scans: scans.sort((a, b) => `${a.created_at}${a.id}`.localeCompare(`${b.created_at}${b.id}`)), fetches, publications: [], sites: [], site_profiles: [] };
+  return { scans: scans.sort((a, b) => `${a.created_at}${a.id}`.localeCompare(`${b.created_at}${b.id}`)), fetches, publications: [], sites: Array.from({ length: 115 }, (_, d) => ({ id: `site-${d}`, domain: `shop-${d}.com`, is_test: true, market: null })), site_profiles: [] };
 }
 
 describe("a scoring deploy at an unchanged facts version downloads no page", () => {

@@ -223,7 +223,7 @@ not in it is unreachable over HTTP. `src/jobs/client.ts` is the only file that n
 | `lead/nurture` | cron `26 * * * *` | retries the free first pages still owed, then advances sequences over `next_touch_at` | |
 | `account/maintenance` | cron `*/15 * * * *` | what falls due at any minute: sign-in chase, payment with no account, hosting-end notice, purge, setup reminder, stuck free scan, cancellation mail, owed mails, destination health, and a cached report at its age or price boundary. Step `due` asks for all of them; each with something due then runs in its own step (`purge`, `owed-mails`, …), retried alone. One step of the job at a time, across ticks | |
 | `account/daily` | cron `10 0 * * *` | what falls due once a day, each in its own step, retried alone: `vendor-days`, `hashes`, `job-days`, `rescore-runs`, `page-html` (up to 96 batches, §8), then from 07:10 UTC `win-back` and `owner-digest`. The run waits between the two groups, so its `job_runs` row is written after 07:10 | |
-| `scan/rescore` | event `scan/rescore` | sent by the deployer once a production build is live, or by hand ("Re-scoring every stored scan" below): re-commits each paying site's week once per planner deploy, then answers the oldest `rescore_runs` request: every stored scan and rival set scored again, dry or applied (issue 1433, "Re-scoring every stored scan" below). Steps: `claim`, then `score-<n>`, on an apply `write-<round>-<n>`, `sites-<n>` and `answer`, each with the request's id, ending itself after 100 s and retried alone; `skipped` / `no-subject`, with no step entered, when a read-only check finds nothing asked or due | |
+| `scan/rescore` | event `scan/rescore` | sent by the deployer once a production build is live, or by hand ("Re-scoring paying sites" below): re-commits each paying site's week once per planner deploy, then answers the oldest `rescore_runs` request: every scan and rival set of the paying and test sites scored again, dry or applied (issue 1433, "Re-scoring paying sites" below). Steps: `claim`, then `score-<n>`, on an apply `write-<round>-<n>`, `sites-<n>` and `answer`, each with the request's id, ending itself after 100 s and retried alone; `skipped` / `no-subject`, with no step entered, when a read-only check finds nothing asked or due | |
 | `scan/finish-reads` | event `scan/finish-reads` | sent by a free pass that stored a report with searches it chose and did not read (issue 1440): reads only those, once, inside the free cap the pass already spent from, and rewrites the report through `rescore_scan`. Step: `finish`; `degraded` where a search failed again, `skipped` / `no-subject` where the report has nothing left to finish. Log line `finish_reads` | ● |
 | `lead/first-page` | event `lead/first-page` | sent by `captureLead` after the insert: writes and mails that lead's free page in step `deliver`; `degraded` where nothing arrived yet, and the `lead/nurture` tick retries it. Five at once, ten starts a minute | ● |
 
@@ -243,7 +243,7 @@ events: `weekly/refresh/subject` with `first: true` when a setup completes (`src
 
 #### The box's trigger: adding or forgetting a test site, its test write, clearing a report, and deleting one person's data
 
-`POST /api/ops/trigger` (`src/lib/ops/trigger.ts`) sends `scan/rescore` ("Re-scoring every stored scan" below) and the test write below, this only
+`POST /api/ops/trigger` (`src/lib/ops/trigger.ts`) sends `scan/rescore` ("Re-scoring paying sites" below) and the test write below, this only
 for the one `sites` row whose domain is the body's `"domain"` and which is a test site or the owner's own (its account is an
 `OWNER_EMAILS` address, as reachkit.app's is; `is_test` is false there), and builds the payload and key itself. A test site is a `sites` row with `is_test` true, set only by the
 service role (never a customer). The body is `{"kind":"test","domain":"<domain>"}`, optionally with `"date":"YYYY-MM-DD"` (site-local today to
@@ -701,10 +701,10 @@ It rebuilds this worktree's local database (`scripts/db-substrate/`), so do not 
 `vitest --project db` or the layout sweep in the same worktree. `RK_PASS_VERBOSE=1` prints the
 pass's own log lines.
 
-### Re-scoring every stored scan
+### Re-scoring paying sites
 
-After **every deploy that changes scoring, rivals or markets**, every stored scan is re-scored
-(owner, 2026-10-14, issue 1426; SPEC §2) by one guarded apply. It costs 0¢. It runs in
+After **every deploy that changes scoring, rivals or markets**, the scans of every site whose account has access,
+and of every test site, are re-scored (SPEC §2) by one guarded apply. A public report keeps the score it was given. It costs 0¢. It runs in
 production as the `scan/rescore` job (issue 1433), with the deployed code, reading the rows
 themselves. It asks no model, and the network is refused while each scan is scored. Nothing is
 exported, and no change is typed back through the connector.
@@ -714,7 +714,7 @@ exported, and no change is typed back through the connector.
 the re-score executes to score a scan, followed name by name through imports and barrels, without
 comments or layout. Types and a lazy `import()` are not followed, so the vendor transport, the copy
 registry and the constants it never reads are not among them; `node scripts/derivation.mjs --files`
-lists the files it reads from). Each run reads every stored report
+lists the files it reads from). Each run reads each of those sites' reports
 once, one a statement and by its id, and one it moves once more to write it; per domain it reads only the home reads those reports are scored with. It scores each stored read
 from its facts in `fetch_facts` (`src/lib/scan/page-facts.ts`: on-page facts, the pricing link, the
 markets it declares, whether it was a protection's or error page or a render that drew the site),
@@ -727,8 +727,8 @@ except for a read whose html was pruned after 30 days (§8), which keeps the fac
 from those, never counted as unreadable (owner ruling 50, 2026-11-20); `fetch_text` keeps such a read's
 text the same way. Old public reports keep working and stop following extractor changes. The account purge deletes a scan's facts by `scan_id` before its `fetches` rows (no cascade, ADR-051), and dropping every row costs one refresh. The run the
 deployer starts finds no run at the deployed derivation and asks one apply itself
-(`auto = true`; `docs/SPEC.md` §2 *Re-score every stored scan*). That run scores every stored
-scan, a domain at a time, and decides the guard before it writes anything (`RESCORE_GUARD` in
+(`auto = true`; `docs/SPEC.md` §2 *Re-score paying sites*). That run scores those
+scans, a domain at a time, and decides the guard before it writes anything (`RESCORE_GUARD` in
 `src/lib/config/constants.ts`: no score moves more than 15 points, no scored scan loses its
 number, no more unreadable scans than the run before, no report with 3 or more measured rivals left with none). Where the guard stops it, it writes
 nothing. Where the guard passes, it writes, and `rescore_scan` raises on a change that did not
@@ -752,8 +752,7 @@ scan written after the read still moves; `error` says a run failed, or how many 
 written: the others were, and those were tried three times. A run whose step is cut off at 300 s on every retry is
 closed the same way, so it blocks no later release. Nothing more is asked at that
 derivation, and every run records `scan/rescore` as `degraded` at `rescore-held` in `job_runs`
-until it moves on. Each public report in `stale_scans` says when it was read and that the reading
-has changed since. Read the summary (step 2 below). If the moves are the change you meant, ask the
+until it moves on. Read the summary (step 2 below). If the moves are the change you meant, ask the
 apply by hand (step 3). A person's apply is not guarded, and it settles the derivation. If they
 are not, the fix is a code change, and its deploy is a new derivation that starts over.
 

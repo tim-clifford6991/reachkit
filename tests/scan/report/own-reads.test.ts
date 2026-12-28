@@ -10,6 +10,7 @@ import { rescoreStored } from "../../../src/lib/scan/rescore-run";
 import { fakeClient, md5, ownOf } from "./rescore-store";
 
 type Record_ = Record<string, unknown>;
+const TEST_SITE = { id: "site", domain: "zapier.com", user_id: "us", is_test: true, market: null };
 
 const page = (url: string, created_at: string, scan_id: string | null = null, html = "<html><body><h2>Do you cover Leeds?</h2><p>Yes.</p></body></html>", source = "egress.safeFetch") => ({
   id: `${url}@${created_at}`,
@@ -62,8 +63,10 @@ describe("the re-score's scans are read without the copy an earlier re-score kep
     scans: [
       {
         id: scan.id, domain: "zapier.com", created_at: scan.createdAt, status: scan.status, score: scan.score, drivers: scan.drivers,
-        report: { ...report, previous: structuredClone(report), rescoredBy: "old1234" }, site_id: "site", is_current: false,
+        report: { ...report, previous: structuredClone(report), rescoredBy: "old1234" }, site_id: "site",
       },
+      // A public report, which no run reads: it holds no report this build could score.
+      { id: "public", domain: "zapier.com", created_at: scan.createdAt, status: "done", report: "never read", site_id: null },
     ],
     fetches: [
       homeRow,
@@ -73,7 +76,7 @@ describe("the re-score's scans are read without the copy an earlier re-score kep
       ...extra,
     ] as Record_[],
     publications: [{ site_id: "site", live_url: live, published_at: "2026-10-01T00:00:00+00:00", unpublished_at: null }],
-    sites: [],
+    sites: [TEST_SITE],
     site_profiles: [],
   });
   const at = new Date("2026-11-01T12:00:00Z");
@@ -133,8 +136,8 @@ describe("a site's rendered reads are picked from their facts in one request", (
   const home = gusto.home as { created_at: string; payload: Record_ };
   const drawn = [{ url: "https://gusto.com/", status: 200, bytes: 120, readAt: "2026-10-08T13:58:00Z", html: "<html><head><title>Gusto</title></head><body><h1>Payroll and HR</h1></body></html>" }];
   const rendered = [0, 1, 2, 3, 4].map((i) => ({ ...page("https://gusto.com/", `2026-10-08T13:5${3 + i}:00+00:00`, null, "", "on_page/instant_pages"), payload: i < 2 ? [] : drawn }));
-  const scans = [{ id: gusto.id, domain: "gusto.com", created_at: gusto.createdAt, status: gusto.status, score: gusto.score, drivers: gusto.drivers, report: gusto.report, site_id: null, is_current: false }];
-  const tables = () => ({ scans, fetches: [{ ...page("https://gusto.com/", home.created_at), payload: home.payload }, ...rendered] as Record_[], sites: [], site_profiles: [] });
+  const scans = [{ id: gusto.id, domain: "gusto.com", created_at: gusto.createdAt, status: gusto.status, score: gusto.score, drivers: gusto.drivers, report: gusto.report, site_id: "site" }];
+  const tables = () => ({ scans, fetches: [{ ...page("https://gusto.com/", home.created_at), payload: home.payload }, ...rendered] as Record_[], sites: [{ ...TEST_SITE, domain: "gusto.com" }], site_profiles: [] });
   const dry = { apply: false, version: "abc1234", at: new Date("2026-11-01T12:00:00Z") };
 
   it("with five candidates: one facts request, one payload request for the misses, and none once they are kept", async () => {

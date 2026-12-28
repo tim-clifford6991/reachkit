@@ -23,7 +23,7 @@ describe("scoring from a read's facts gives what scoring from its payload gave",
     const report = { ...structuredClone(scan.report), ...(input.tier === undefined ? {} : { tier: input.tier }) };
     const row = rescoreRow({ ...scan, domain: input.fixture, md5: "m", report, siteId: measured ? "site" : null, isCurrent: false }, reads, { siteName: null, answers: [], ...(measured ? { measured } : {}) });
     if (!("result" in row)) throw new Error(row.because);
-    const { changes, score, status, drivers, kept, stale } = row.result;
-    expect(JSON.parse(JSON.stringify({ changes, score, status, drivers, kept, stale }))).toEqual(expected);
+    const { changes, score, status, drivers, kept } = row.result;
+    expect(JSON.parse(JSON.stringify({ changes, score, status, drivers, kept }))).toEqual(expected);
   });
 });

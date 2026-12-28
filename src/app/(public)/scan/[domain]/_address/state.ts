@@ -116,8 +116,7 @@ export type AddressState =
       /** Whether the header's "Not your market?" correction is on offer for this report, decided
        * once against the visit's clock. */
       correction: ShownCorrection;
-      /** SPEC §2: the deployed code reads this scan differently and it has not been re-scored yet.
-       * Absent is false. */
+      /** SPEC §2: the report was measured in a town it would no longer be measured in. Absent is false. */
       readsDifferently?: boolean;
       /** R26: the scan's free page once a lead caused it to be written. Absent before. */
       writtenPage?: WrittenPage;
