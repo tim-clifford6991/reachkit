@@ -29,8 +29,8 @@ export const SETTINGS_ANCHOR = Object.freeze({
   billing: "billing",
 } as const);
 
-/** An anchored card's box; its scroll margin clears the sticky top bar and tab bar a landing scrolls under. */
-export const ANCHORED = "flex min-w-0 scroll-mt-48 flex-col gap-6 lg:scroll-mt-16";
+/** An anchored card's box; its scroll margin clears the tab bar from `lg`, and below it the page's own scroll padding clears both sticky bars. */
+export const ANCHORED = "flex min-w-0 flex-col gap-6 lg:scroll-mt-16";
 
 /** Which tab a pathname is on. Business is matched exactly, never by prefix: its address prefixes the others. */
 export function settingsTabOf(pathname: string): SettingsTab | undefined {

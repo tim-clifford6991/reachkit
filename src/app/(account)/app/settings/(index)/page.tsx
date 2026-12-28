@@ -59,7 +59,7 @@ export default function SettingsBusinessTab(): React.JSX.Element {
           </Part>
         </div>
       </div>
-      <div id={SETTINGS_ANCHOR.market} className={`${CARD_COLUMN} scroll-mt-48 lg:scroll-mt-16`}>
+      <div id={SETTINGS_ANCHOR.market} className={`${CARD_COLUMN} lg:scroll-mt-16`}>
         {/* Both market cards state the measured sets from one read, so they arrive, or fail, together. */}
         <Part testId="settings-market-failed" words={partWords()}>
           <Suspense
