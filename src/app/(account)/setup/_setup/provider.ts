@@ -1,27 +1,14 @@
-// BUILD §4.3 — the reads the setup screens make.
+// BUILD §4.3 — the reads the setup screens make, of the signed-in founder's own rows.
 //
-// The typed seam every `/setup` surface calls, and nothing else. What it reads behind the type is
-// the signed-in founder's own rows.
-//
-// **Which account, and why not `requireAppAccount()`.** The session's own
-// user id, through `currentSession()` directly. The `/app` surfaces use
-// `_session/account.ts`, which redirects a session with no site to
-// `/setup` — on the setup screen itself that is a loop, and setup is
-// precisely where a founder who has no finished site belongs. So this
-// file asks for the account and nothing more, and answers §4.3's refusal
-// only for the one case that is really a refusal: no session at all.
-//
-// `React.cache` is what makes it one read per request even though the page
-// and the form each ask.
+// `currentSession()` directly, not `requireAppAccount()`: that redirects a session with no finished site to `/setup`,
+// which here is a loop. `React.cache` makes each one read per request.
 import { cache } from "react";
 import { redirect } from "next/navigation";
 import { euros } from "@/lib/account/offer/launch";
-import { assembleSetup, type SetupFacts, type SetupQuestions, type SetupScreenModel } from "./facts";
 import type { StoredReport } from "@/lib/scan/report";
-import { liveSetupStore, savedSetupFor, siteAddressFor } from "./store";
+import { liveSetupStore, siteAddressFor } from "./store";
 import type { PassProgress } from "./progress";
 import type { SetupStore } from "../submit";
-import type { ReportFacts } from "@/lib/market/setup/state";
 import type { OnboardingStage } from "@/lib/scan/deep/progress";
 
 /** The signed-in founder, or §4.3's refusal. `src/middleware.ts` has already refused a request
@@ -48,74 +35,54 @@ const currentFounder = cache(async function currentFounder(): Promise<{
   };
 });
 
-/**
- * §4.3's screen, for the founder who is signed in.
- *
- * `measured`: the completed report for the address this account will use, or `null` for a purchase
- * with no report behind it — in which case the address field is empty and nothing is pre-filled.
- *
- * **`concluded` is what ReachKit already concluded for the site**, read from `sites.market` — no
- * vendor call, no model call, nothing written while a page renders. Where nothing is concluded yet
- * the rivals card opens seeking and `POST /api/setup/rivals` answers with the free report's own,
- * once the founder has given an address.
- */
-/** The offer lines on setup: the buyer's launch price, their founder place, and whether they started just after the last went. */
-export type SetupOffer = { launchPrice: string | null; founderPlace: number | null; late: boolean };
+/** What Site opens on, and the offer lines beside it. */
+export interface SetupScreenModel {
+  /** The website the account holds; empty for a purchase that named none. */
+  domain: string;
+  /** Whether the profile read for it kept the site's own logo. */
+  hasLogo: boolean;
+  /** The country and language, as `localeKey` spells it: the site's stored pair, else the reading; empty where nothing says. */
+  locale: string;
+  /** The city or area it serves, as stored or read; empty for none. */
+  place: string;
+  /** The title of the page the account was bought from; `null` for none. */
+  freePage: string | null;
+  /** The buyer's launch price, their founder place, and whether they started just after the last went. */
+  launchPrice: string | null;
+  founderPlace: number | null;
+  late: boolean;
+}
 
-export const readSetupScreen = cache(async function readSetupScreen(): Promise<SetupScreenModel & SetupOffer & { publishTime: string | null }> {
+export const readSetupScreen = cache(async function readSetupScreen(): Promise<SetupScreenModel> {
   const founder = await currentFounder();
-  // Started first and never awaited alone, so the price read adds no wait; a failed read draws no launch line.
-  const holding = import("@/lib/account/billing").then(({ planOfUser }) => planOfUser(founder.userId)).catch(() => null);
-  // The site row's own address is held even where no report is: it came from provisioning, never
-  // from the payment.
-  const measured = founder.domain === "" ? null : { domain: founder.domain, report: await readReportFor(founder.domain) };
-  const questions = measured === null ? null : await readQuestionsFor(founder.domain);
-  // What ReachKit already concluded for this site, with its reasons — read, never bought on a
-  // reload. Where it has concluded nothing yet the card opens seeking, and the route answers.
-  const concluded = await concludedFor(founder.siteId);
-
-  // SPEC §5 and §7: the three readings step two's lists are made of, through the one reader
-  // Settings › Your business goes through. What the scan read is keyed by the domain — the free
-  // scan that built it had no account behind it — and the customer's own decisions are keyed by the
-  // site, which is what keeps one account's corrections out of a stranger's report. A read that
-  // fails throws: a screen drawn without one would save its blanks as the customer's answers.
-  const { readConfirmedBusiness, strict } = await import("@/lib/site-profile/business/confirmed");
-  const business = await readConfirmedBusiness(founder, strict);
-
-  const model = assembleSetup({
-    measured,
-    concluded,
-    questions,
-    profile: business.profile,
-    market: business.market,
-    edits: business.edits,
-    // The record's value: this site's own under the deployment's edge, never a fixture value in production.
-    cnameTarget: await (await import("@/lib/publish/destinations/hosted/hostname")).siteEdgeOf(founder.siteId),
-    // SPEC §5: the answers this founder already gave and the step they left, so `/setup` reopens
-    // where they stopped.
-    saved: await savedSetupFor(founder.userId),
-    locale: await localeFor(founder),
-    place: await placeFor(founder),
-    // The pass's step as the server knows it. Reading it
-    // here is what makes the status line open on a fact rather than on a
-    // spinner. `readPassProgress` is request-cached, and its read is what
-    // latches the release deadline — asking here and asking again for the
-    // waiting screen latches once, which is the property that cache exists
-    // for.
-    ...(await passFor(founder.siteId)),
-  });
-  const plan = await holding;
+  // A failed read draws no launch line, and no logo.
+  const [plan, profile, locale, place, freePage] = await Promise.all([
+    import("@/lib/account/billing").then(({ planOfUser }) => planOfUser(founder.userId)).catch(() => null),
+    founder.domain === "" ? null : import("@/lib/site-profile").then(({ readSiteProfile }) => readSiteProfile(founder.domain)).catch(() => null),
+    localeFor(founder),
+    placeFor(founder),
+    readFreePageTitle(),
+  ]);
   const launched = plan?.launch === true ? plan : null;
   // Keyed by the place, never the clock; until the webhook has written it, no place line is drawn.
   const held = await import("@/lib/account/offer/places").then(({ founderPlaceOf }) => founderPlaceOf(founder.userId, launched?.startedAt ?? null)).catch(() => null);
   return {
-    ...model,
+    domain: founder.domain,
+    hasLogo: profile?.hasLogo === true,
+    locale,
+    place,
+    freePage,
     launchPrice: launched === null ? null : euros(launched.cents),
     founderPlace: held?.place?.place ?? null,
     late: held?.late === true,
-    publishTime: await publishTimeOf(founder.siteId),
   };
 });
+
+/** The title of the free page that goes live first for the signed-in account, or `null`; one that waits for their press does not. */
+export async function readFreePageTitle(): Promise<string | null> {
+  const bought = await freePageFor((await currentFounder()).domain);
+  return bought === null || bought.unseen ? null : bought.page.title;
+}
 
 /** The site's publish time as "4:00 PM", for the week Connect promises; an unread row is `null`, never a guess. */
 export async function publishTimeOf(siteId: string): Promise<string | null> {
@@ -129,16 +96,14 @@ export async function publishTimeOf(siteId: string): Promise<string | null> {
     .catch(() => null);
 }
 
-/** The pass's step, for the status line. With no site row there is no pass, and the line is not drawn. */
-async function passFor(
-  siteId: string
-): Promise<{ passStage: OnboardingStage | null; passStartedAt: string | null }> {
-  if (siteId === "") return { passStage: null, passStartedAt: null };
+/** The pass's step, for the status line. */
+export async function passFor(siteId: string): Promise<{ stage: OnboardingStage | null; startedAt: string | null }> {
+  if (siteId === "") return { stage: null, startedAt: null };
   const progress = await readPassProgress();
   return {
-    passStage: progress.running ? progress.stage : null,
+    stage: progress.running ? progress.stage : null,
     // ISO instants sort as text, so the first is when the pass began.
-    passStartedAt: progress.running ? (Object.values(progress.enteredAt ?? {}).sort()[0] ?? null) : null,
+    startedAt: progress.running ? (Object.values(progress.enteredAt ?? {}).sort()[0] ?? null) : null,
   };
 }
 
@@ -179,54 +144,24 @@ export const readPassProgress = cache(async function readPassProgress(): Promise
   return passProgressFor(founder.siteId);
 });
 
-/**
- * The writes completing setup makes. The route handler holds no knowledge
- * of which implementation it got.
- *
- * **This is the live store.** `liveSetupStore()` writes the rows: the three answers,
- * `applySetupChoice()`'s destination transaction, the `setup_completed_at` stamp and the `scan/run`
- * event at tier `deep`. It reads and writes **one account's** rows: `POST /api/setup` hands it the
- * session's own user id. The two halves are one switch: a live store behind a fixture account would
- * read rows for an account that does not exist and throw on the first submit, and a session behind
- * a fixture store would record a real founder's three answers nowhere. Nothing in `submit.ts`
- * changed for either.
- */
+/** The writes completing setup makes; the route holds no knowledge of which implementation it got. */
 export function setupStore(): SetupStore {
   return liveSetupStore();
 }
 
 /**
- * The completed report the product holds for one address, projected to the facts the market and
- * rivals cards need.
- *
- * **Live.** `StoredReport` carries `scanId` and `category` directly; the rival names come off the
- * presence card, which is where `deriveRivals` put them in score order.
- *
- * The projection is deliberate and stays one — `ReportFacts` is not `StoredReport`, for the cycle
- * reason `src/lib/market/setup/state.ts`'s header gives. The rivals the site's own pages name ride
- * along from the market's profile, as free suggestions.
- *
- * **A report with no category is still the report**, with `category: null`: the address it measured
- * is shown as measured, and the market card opens empty for the founder to fill.
- *
- * It reads on every render of the address the founder is typing against: change the address away
- * from a measured one and the market card goes empty, change it back and the inferred card returns.
- * A read that fails is `null` — the empty card — never a screen the founder cannot get past.
- */
-/**
- * The country and language setup's one question opens on for `domain` (SPEC §6), as the key the
- * form carries: what the site's own scan measured it in, else what its address alone says. No fetch
- * and no vendor call; a read that fails is the address's own reading.
+ * The country and language read for `domain` (SPEC §6), as `localeKey` spells it: what the site's own scan or free page
+ * was read in, else the country its address names. Empty where nothing says: a guess is never shown as read, nor saved.
  */
 export async function readLocaleFor(domain: string): Promise<string> {
-  const { localeKey } = await import("@/lib/locale/locales");
-  const { readLocale } = await import("@/lib/locale/read");
-  const fromAddress = readLocale({ domain, html: null }).locale;
-  if (domain === "") return localeKey(fromAddress);
-  const report = await storedReportFor(domain).catch(() => null);
-  if (report === null || report.locale === undefined) return localeKey(fromAddress);
-  const { localeOfReport } = await import("@/lib/scan/report");
-  return localeKey(localeOfReport(report));
+  if (domain === "") return "";
+  const [{ localeKey }, { readLocale }] = await Promise.all([import("@/lib/locale/locales"), import("@/lib/locale/read")]);
+  const report = await storedReportFor(domain);
+  if (report?.locale !== undefined) return localeKey((await import("@/lib/scan/report")).localeOfReport(report));
+  const page = await freePageFor(domain);
+  if (page !== null) return localeKey(page.page.business);
+  const fromAddress = readLocale({ domain, html: null });
+  return fromAddress.basis === "default" ? "" : localeKey(fromAddress.locale);
 }
 
 /** The locale the founder's site already holds, else the reading. */
@@ -249,7 +184,7 @@ export async function readPlaceFor(domain: string): Promise<string> {
   if (domain === "") return "";
   const report = await storedReportFor(domain).catch(() => null);
   const stated = report?.statedPlace;
-  return stated === undefined ? "" : stated.region === undefined ? stated.name : `${stated.name}, ${stated.region}`;
+  return stated === undefined ? ((report === null ? await freePageFor(domain) : null)?.page.business.town ?? "") : stated.region === undefined ? stated.name : `${stated.name}, ${stated.region}`;
 }
 
 /** The place the founder's site already holds — their own answer, or what
@@ -263,50 +198,35 @@ async function placeFor(founder: { siteId: string; domain: string }): Promise<st
   return readPlaceFor(founder.domain);
 }
 
-export async function readReportFor(domain: string): Promise<ReportFacts | null> {
+/** What the site's own report, else its free page, says of its market. */
+export async function readReportFor(domain: string): Promise<{ category: string | null; corrected: boolean; rivals: readonly string[] } | null> {
   const report = await storedReportFor(domain);
-  if (report === null) return null;
-  // The category has one home — the market the profile inferred — and `categoryOf` is its one
-  // derivation.
+  if (report === null) {
+    const bought = await freePageFor(domain);
+    return bought === null ? null : { category: bought.page.business.category, corrected: false, rivals: [] };
+  }
   const { categoryOf } = await import("@/lib/scan/sections");
+  // A correction's pass measures under the founder's words and stores them here; the profile's own reading may differ.
+  const corrected = report.correctionState === "used" ? report.measuredCategory : null;
   return {
-    scanId: report.scanId,
-    category: categoryOf(report.market),
+    category: corrected ?? categoryOf(report.market),
+    corrected: corrected !== null,
     rivals: (report.presence?.rivals ?? []).map((rival) => rival.domain),
-    namedRivals: report.market.kind === "unmeasured" ? [] : report.market.value.profile.namedRivals,
-    // A correction's pass measures under the founder's words and stores them here; the profile's own reading may differ.
-    ...(report.correctionState === "used" && report.measuredCategory !== null ? { corrected: report.measuredCategory } : {}),
   };
 }
 
-/**
- * SPEC §5's twelve questions, read-only beside the market they were
- * phrased for: the stored report's own projection of them, and the scan
- * they came from, so the screen shows them only while the market card is
- * still that scan's. `null` where the report phrased none.
- */
-async function readQuestionsFor(domain: string): Promise<SetupQuestions | null> {
-  const report = await storedReportFor(domain);
-  const rows = report?.aiAnswers?.rows ?? [];
-  if (report === null || rows.length === 0) return null;
-  const [{ derivableMarket }, { ownSizeOf, proofOf }] = await Promise.all([import("@/lib/market/questions/rederive"), import("@/lib/opportunities/winnability/bars")]);
-  return {
-    scanId: report.scanId,
-    items: rows.map((row) => row.question),
-    derivable:
-      report.market.kind === "unmeasured"
-        ? null
-        : derivableMarket({
-            ...report.market.value,
-            // The readings the pass selected under.
-            ownRanked: ownSizeOf(report.ownRanked, proofOf(report)),
-            proven: proofOf(report),
-          }),
-  };
-}
+/** The free page the signed-in account was bought from, while `domain` is still its website; once a request.
+ *  Fails soft: setup then asks what it would have filled in. */
+const freePageFor = cache(async (domain: string) => {
+  try {
+    const { siteId, domain: own } = await currentFounder();
+    return domain === "" || domain !== own ? null : await (await import("@/lib/free-page/live")).boughtPage(siteId);
+  } catch {
+    return null;
+  }
+});
 
-/** One read of the stored report per request, shared by the market card
- *  and its questions. A read that fails is `null`, never a thrown screen. */
+/** One read of the stored report per request. A read that fails is `null`, never a thrown screen. */
 const storedReportFor = cache(async function storedReportFor(
   domain: string,
 ): Promise<StoredReport | null> {
@@ -317,21 +237,3 @@ const storedReportFor = cache(async function storedReportFor(
     return null;
   }
 });
-
-/** The market and rivals stored for this site, as setup shows them. Fails
- *  soft: a read that raised opens the card seeking, as no conclusion does. */
-async function concludedFor(siteId: string): Promise<SetupFacts["concluded"]> {
-  if (siteId === "") return null;
-  try {
-    const { readSiteMarket } = await import("@/lib/market/infer/stored");
-    const current = (await readSiteMarket(siteId))?.stored.current ?? null;
-    if (current === null || current.rivals.length === 0) return null;
-    return {
-      category: current.category,
-      reason: current.categoryReason,
-      rivals: current.rivals.map((rival) => ({ domain: rival.domain, reason: rival.reason })),
-    };
-  } catch {
-    return null;
-  }
-}

@@ -9,12 +9,14 @@ import { VETO } from "@/lib/config/constants";
 import { isOwnerSite } from "@/lib/account/owner";
 import { addDays, DAY_MS } from "@/lib/scan/weekly/week";
 import { outsideOf } from "../ceilings";
-import { dbAdmin } from "@/lib/db";
+import { dbAdmin, type Json } from "@/lib/db";
 import { everyRow } from "@/lib/db/rows";
-import { dayOver, keepsDate, publishDateAtOrAfter, reviewDeadline } from "../settings/clock";
+import { dayOver, keepsDate, localDateOf, publishDateAtOrAfter, reviewDeadline } from "../settings/clock";
 import { settingsOf } from "../settings/pair";
+import { readPublishingSettings } from "../settings";
 import { failedGuard, machineDraftFor, transition } from "../machine";
-import { becomesPublishable } from "../publishable/predicate";
+import { firstDeadline, firstPageToCome, STOP_MS } from "../publishable/first";
+import { becomesPublishable, publishMoment } from "../publishable/predicate";
 import { publishableAndDue } from "../publishable/rule";
 import { HELD_STATES } from "../switch";
 import type { Actor, DestinationKind } from "../types";
@@ -29,24 +31,26 @@ export interface DueApproval {
 }
 
 export type ReviewEntry =
-  /** In review with its window open; `told` is whether the draft-ready mail left, which holds nothing. */
-  | { readonly kind: "entered"; readonly told: boolean }
+  /** In review with its window open; `told` is whether the draft-ready mail left, which holds nothing. `day` is a first page's date, where it moved. */
+  | { readonly kind: "entered"; readonly told: boolean; readonly day?: string }
   | { readonly kind: "not_entered"; readonly reason: "no_draft" | "not_generating" | "hard_rules" | "no_destination" | "moved" };
 
 const OPENED_BY: Actor = { kind: "system", job: "draft/generate" };
+const MS_PER_HOUR = 3_600_000;
 const CLOSED_BY: Actor = { kind: "system", job: "publish/execute" };
 
 interface DestinationRow {
   id: string;
   site_id: string;
   kind: DestinationKind;
+  sites?: { domain: string | null } | null;
 }
 
 /** The site's live destination — at most one, by the partial unique index. */
 async function liveDestination(siteId: string): Promise<DestinationRow | null> {
   const { data, error } = await dbAdmin()
     .from("destinations")
-    .select("id, site_id, kind")
+    .select("id, site_id, kind, sites(domain)")
     .eq("site_id", siteId)
     .is("deleted_at", null)
     .limit(1);
@@ -72,26 +76,76 @@ export async function enterReview(a: { draftId: string; at: Date; by?: Actor; wi
   const hours = (await isOwnerSite(draft.siteId)) ? 0 : draft.governing.vetoHours > 0 ? draft.governing.vetoHours : VETO.defaultHours;
   // A fact's correction is no day's page: it takes no date, and at 0 h or windowless goes at the next publish time.
   const correction = draft.outside === "correction";
-  // A price's correction waits for the price to end, on the site's clock and UTC's, however long the window.
-  const deadline = correction && a.until !== undefined ? new Date(Math.max(a.at.getTime(), dayOver(a.until, draft.governing.timezone).getTime())) : correction && (hours === 0 || a.windowless === true) ? a.at : reviewDeadline(a.at, hours, draft.scheduledFor ?? null, settingsOf(draft.governing));
+  const settings = settingsOf(draft.governing);
+  const first = draft.outside === undefined && hours > 0 && (draft.first === true || (await firstPageToCome(draft.siteId))) ? await metaOf(a.draftId) : null;
+  const deadline =
+    first !== null
+      ? firstDeadline(a.at, hours, first.free_page === true)
+      : correction && a.until !== undefined
+        ? // A price's correction waits for the price to end, on the site's clock and UTC's, however long the window.
+          new Date(Math.max(a.at.getTime(), dayOver(a.until, draft.governing.timezone).getTime()))
+        : correction && (hours === 0 || a.windowless === true)
+          ? a.at
+          : reviewDeadline(a.at, hours, draft.scheduledFor ?? null, settings);
+  // The next page takes a later day than the first, and one that leaves it its whole window: the days until then are kept free.
+  const next_from = [addDays(localDateOf(deadline, settings), 1), publishDateAtOrAfter(new Date(a.at.getTime() + hours * MS_PER_HOUR), settings)].sort()[1]!;
   const stamped = await dbAdmin()
     .from("drafts")
-    .update({ veto_deadline: deadline.toISOString() })
+    .update({ veto_deadline: deadline.toISOString(), ...(first === null ? {} : { meta: { ...first, first_page: true, next_from } }) })
     .eq("id", a.draftId)
     .eq("state", from);
   if (stamped.error !== null) {
     throw new Error(`publish/window: could not stamp the veto deadline: ${stamped.error.message}`);
   }
 
-  // Only a page with no date still to come takes one; a dated page keeps its own.
-  if (draft.outside === undefined && !keepsDate(a.at, draft.scheduledFor ?? null, settingsOf(draft.governing))) {
-    await takeDate(a.draftId, publishDateAtOrAfter(deadline, settingsOf(draft.governing)));
-  }
+  // The first page is dated the day its window ends; any other keeps a date still to come, and takes one where it has none.
+  const day = first === null ? null : await dateFirst(a.draftId, localDateOf(deadline, settings));
+  if (first === null && draft.outside === undefined && !keepsDate(a.at, draft.scheduledFor ?? null, settings)) await takeDate(a.draftId, publishDateAtOrAfter(deadline, settings));
 
   const moved = await transition(a.draftId, "in_review", by, { at: a.at });
   if (!moved.ok) return { kind: "not_entered", reason: "moved" };
 
-  return { kind: "entered", told: !isMailed(draft.outside) || (await tell(a.draftId, a.at)) };
+  return { kind: "entered", told: !isMailed(draft.outside) || (await tell(a.draftId, a.at)), ...(day === null || day === draft.scheduledFor ? {} : { day }) };
+}
+
+/** A first page that waited for the website goes live at the next hour that leaves time to stop it, and is dated that
+ *  day, once connected; so does the free page its customer put live after another was the first, as the first to go out.
+ *  With other pages waiting all keep their dates, since pages go out by date; the free page still gets its time to stop it. */
+export async function connectWaitingFirst(siteId: string, now: Date): Promise<void> {
+  const { data, error } = await dbAdmin().from("drafts").select("id, state, scheduled_for, veto_deadline, first:meta->first_page, free:meta->free_page").eq("site_id", siteId).in("state", ["in_review", "approved"]).not("scheduled_for", "is", null);
+  if (error !== null) throw new Error(`publish/window: could not read the waiting first page: ${error.message}`);
+  const page = data.find((row) => row.free === true) ?? data[0], alone = data.length === 1, at = firstDeadline(now, 0, true);
+  if (page === undefined || page.state !== "in_review" || page.veto_deadline === null || !(page.free === true || (alone && page.first === true))) return;
+  const settings = await readPublishingSettings(siteId);
+  // A page with a later time keeps it, unless the free page's leaves too little time to stop it.
+  const left = publishMoment(new Date(page.veto_deadline), page.scheduled_for, settings, page.first === true).getTime() - now.getTime();
+  if (left >= STOP_MS || (left > 0 && page.free !== true)) return;
+  // As a first page it goes at that hour and not at the next publish time; one behind an earlier page waits its turn.
+  const leads = page.first !== true && data.every((row) => row.scheduled_for! >= page.scheduled_for!);
+  const stamp = { veto_deadline: at.toISOString(), ...(leads ? { meta: { ...(await metaOf(page.id)), first_page: true } } : {}) };
+  const moved = await dbAdmin().from("drafts").update(stamp).eq("id", page.id).eq("state", "in_review");
+  if (moved.error !== null) throw new Error(`publish/window: could not stamp the veto deadline: ${moved.error.message}`);
+  await keepStopLink(page.id, now);
+  if (!alone) return;
+  const day = await dateFirst(page.id, localDateOf(at, settings));
+  if (day !== page.scheduled_for) await (await import("../daily")).moveDraftDay({ siteId, from: page.scheduled_for!, to: day, at: now });
+}
+
+/** Dates a first page by the local day it goes live, sooner or later than the day it was written for, and returns its date. */
+async function dateFirst(draftId: string, day: string): Promise<string> {
+  const { error } = await dbAdmin().from("drafts").update({ scheduled_for: day }).eq("id", draftId);
+  if (error === null) return day;
+  if (error.code !== UNIQUE_VIOLATION) throw new Error(`publish/window: could not date the page: ${error.message}`);
+  await takeDate(draftId, day);
+  const { data } = await dbAdmin().from("drafts").select("scheduled_for").eq("id", draftId).single();
+  return data?.scheduled_for ?? day;
+}
+
+/** The page's own record, which its stamp as the first page is added to. */
+async function metaOf(draftId: string): Promise<Record<string, Json | undefined>> {
+  const { data, error } = await dbAdmin().from("drafts").select("meta").eq("id", draftId).single();
+  if (error !== null) throw new Error(`publish/window: could not read the page's record: ${error.message}`);
+  return (data.meta ?? {}) as Record<string, Json | undefined>;
 }
 
 /** Whether a page is told by the draft-ready mail: a day's page or the customer's own edit, never a version ReachKit made. */
@@ -262,6 +316,7 @@ export interface PublishDue {
   readonly draftId: string;
   readonly destinationId: string;
   readonly at: Date;
+  readonly domain: string | null;
 }
 
 /** When a page first becomes publishable and due, or `null` with no such moment or nowhere to go; reads only. */
@@ -272,5 +327,5 @@ export async function publishDueAt(draftId: string): Promise<PublishDue | null> 
   if (!answer.publishable) return null;
   const destination = await liveDestination(draft.siteId);
   if (destination === null) return null;
-  return { draftId, destinationId: destination.id, at: answer.at };
+  return { draftId, destinationId: destination.id, at: answer.at, domain: destination.sites?.domain ?? null };
 }

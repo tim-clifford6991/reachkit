@@ -45,14 +45,16 @@ export interface LeadRow {
   readonly first_page_first_attempt_at: string | null;
   readonly first_page_attempts: number;
   readonly first_page_failure: string | null;
-  /** Each deadline mail sent to this lead, with when: `{ open: "<iso>" }`; each touch skipped unsent, as `skip2`; and each checkout mail, as `checkout<opened ms>`. */
+  /** Each deadline mail sent to this lead, with when: `{ open: "<iso>" }`; each touch skipped unsent, as `skip2`; each weekly mail, as `weekchatgpt`; and each checkout mail, as `checkout<opened ms>`. */
   readonly deadline_mails: Readonly<Record<string, string>>;
+  /** Captured by the free first page's own flow (`src/lib/free-page`): its page and its mails are that flow's. */
+  readonly flow?: true;
 }
 
 /** What the deadline mails read of a lead: its notes, its marks, and when its report was scanned. */
 export type DeadlineLead = Pick<
   LeadRow,
-  "id" | "email" | "domain" | "converted_at" | "sequence_state" | "sequence_started_at" | "touch_count" | "deadline_mails"
+  "id" | "email" | "domain" | "converted_at" | "sequence_state" | "sequence_started_at" | "next_touch_at" | "touch_count" | "page_delivered_at" | "first_page_state" | "deadline_mails" | "flow"
 > & { readonly scanned_at: string };
 
 /** Every column a caller writes. `email` and `domain` are written once at capture; `scan_id` is the row's identity. */
@@ -72,11 +74,12 @@ export interface LeadPatch {
 
 /** Nothing throws: an unreadable store is a different fact from an empty one, and collapsing them mails someone who opted out. */
 export interface LeadStore {
+  /** `known` where the address already has its lead on the scan, as a second press at the same moment finds. */
   insertLead(a: {
     scanId: string;
     email: string;
     domain: string;
-  }): Promise<{ ok: true; id: string } | { ok: false }>;
+  }): Promise<{ ok: true; id: string; known?: true } | { ok: false }>;
 
   /** A lead whose own scan is not a free one is answered on its domain's public scan, where it has one. */
   readLead(id: string): Promise<{ ok: true; lead: LeadRow | null } | { ok: false }>;
@@ -146,20 +149,19 @@ export interface LeadStore {
 /** SPEC §5: the search the free page of the scan a site was bought from was written for, or `null`. A failed read is no
  *  page, because the search only orders the first week and never holds it up. */
 export async function freePageSearch(siteId: string): Promise<string | null> {
-  const { data, error } = await dbAdmin().from("sites").select("scans!sites_provisioned_from_scan_id_fkey(free_page_state, target:report->freePage->target)").eq("id", siteId).limit(1);
+  const { data, error } = await dbAdmin().from("sites").select("scans!sites_provisioned_from_scan_id_fkey(id, tier, free_page_state, target:report->freePage->target)").eq("id", siteId).limit(1);
   const scan = error ? null : data?.[0]?.scans;
+  if (scan?.tier === "first_page") return (await import("@/lib/free-page/store")).finishedPage(scan.id).then((page) => page?.question ?? null, () => null);
   return scan?.free_page_state === "written" ? ((scan.target as { keyword?: string } | null)?.keyword ?? null) : null;
 }
 
-/** The site this lead bought from its scan's report, or `null`; another lead of the scan bought nothing. A failed read throws, because it is not "not bought". */
-export async function siteBoughtBy(lead: Pick<LeadRow, "scan_id" | "email">): Promise<string | null> {
-  const { data, error } = await dbAdmin().from("sites").select("id, users!sites_user_id_fkey(email)").eq("provisioned_from_scan_id", lead.scan_id);
-  if (error) throw new Error(`leads.siteBoughtBy: ${error.message}`);
-  return data?.find((site) => site.users?.email?.toLowerCase() === lead.email.toLowerCase())?.id ?? null;
-}
-
 const LEAD_COLUMNS =
-  "id, scan_id, email, domain, converted_at, sequence_state, sequence_started_at, next_touch_at, touch_count, dropped_at, page_delivered_at, first_page_state, first_page_first_attempt_at, first_page_attempts, first_page_failure, deadline_mails";
+  "id, scan_id, email, domain, converted_at, sequence_state, sequence_started_at, next_touch_at, touch_count, dropped_at, page_delivered_at, first_page_state, first_page_first_attempt_at, first_page_attempts, first_page_failure, deadline_mails, scans(tier)";
+
+/** A stored lead as the flows read it. */
+function leadOf<T extends { scans: { tier: string } | null }>({ scans, ...lead }: T): Omit<T, "scans"> & { flow?: true } {
+  return { ...lead, ...(scans?.tier === "first_page" ? { flow: true as const } : {}) };
+}
 
 /** A report exists to buy from (`src/lib/account/checkout/origin.ts`). */
 const FINISHED_SCANS = ["done", "degraded"] as const;
@@ -205,6 +207,10 @@ export function supabaseLeadStore(): LeadStore {
           first_page_state: "pending",
         })
         .select("id");
+      if (error?.code === UNIQUE_VIOLATION) {
+        const held = await dbAdmin().from("leads").select("id").eq("scan_id", a.scanId).eq("email", a.email).limit(1);
+        return held.data?.[0] === undefined ? { ok: false } : { ok: true, id: held.data[0].id, known: true };
+      }
       if (error) return { ok: false };
       const row = data?.[0];
       return row === undefined ? { ok: false } : { ok: true, id: row.id };
@@ -213,13 +219,13 @@ export function supabaseLeadStore(): LeadStore {
     async readLead(id) {
       const { data, error } = await dbAdmin()
         .from("leads")
-        .select(`${LEAD_COLUMNS}, scans(tier)`)
+        .select(LEAD_COLUMNS)
         .eq("id", id)
         .limit(1);
       if (error) return { ok: false };
       if (data[0] === undefined) return { ok: true, lead: null };
-      const { scans, ...lead } = data[0];
-      const free = scans.tier === "free" ? { ok: true as const, scanId: null } : await publicScan(lead.domain);
+      const tier = data[0].scans.tier, lead = leadOf(data[0]);
+      const free = tier === "free" || lead.flow ? { ok: true as const, scanId: null } : await publicScan(lead.domain);
       return free.ok ? { ok: true, lead: { ...lead, scan_id: free.scanId ?? lead.scan_id } as LeadRow } : { ok: false };
     },
 
@@ -251,17 +257,17 @@ export function supabaseLeadStore(): LeadStore {
         const query = dbAdmin().from("leads").select(LEAD_COLUMNS);
         return (wantsNull && named.length === 0 ? query.is("sequence_state", null) : query.in("sequence_state", named)).order("id");
       });
-      return leads === null ? { ok: false } : { ok: true, leads: leads as LeadRow[] };
+      return leads === null ? { ok: false } : { ok: true, leads: leads.map(leadOf) as LeadRow[] };
     },
 
     async leadsInFirstPageState(states) {
       const { data: leads } = await everyRow(() => dbAdmin().from("leads").select(LEAD_COLUMNS).in("first_page_state", states).order("id"));
-      return leads === null ? { ok: false } : { ok: true, leads: leads as LeadRow[] };
+      return leads === null ? { ok: false } : { ok: true, leads: leads.map(leadOf) as LeadRow[] };
     },
 
     async leadsOfScans(scanIds) {
       const { data, error } = await dbAdmin().from("leads").select(LEAD_COLUMNS).in("scan_id", scanIds);
-      return error ? { ok: false } : { ok: true, leads: (data ?? []) as LeadRow[] };
+      return error ? { ok: false } : { ok: true, leads: (data ?? []).map(leadOf) as LeadRow[] };
     },
 
     async leadsForAddress(email) {
@@ -270,7 +276,7 @@ export function supabaseLeadStore(): LeadStore {
         .select(LEAD_COLUMNS)
         .eq("email", email);
       if (error) return { ok: false };
-      return { ok: true, leads: (data ?? []) as LeadRow[] };
+      return { ok: true, leads: (data ?? []).map(leadOf) as LeadRow[] };
     },
 
     async deadlineAudience() {
@@ -278,7 +284,7 @@ export function supabaseLeadStore(): LeadStore {
       const { data: rows } = await everyRow(() =>
         dbAdmin()
           .from("leads")
-          .select("id, email, domain, converted_at, sequence_state, sequence_started_at, touch_count, deadline_mails, scans!inner(created_at)")
+          .select("id, email, domain, converted_at, sequence_state, sequence_started_at, next_touch_at, touch_count, page_delivered_at, first_page_state, deadline_mails, scans!inner(created_at, tier)")
           .in("scans.status", FINISHED_SCANS)
           .order("id")
       );
@@ -287,7 +293,7 @@ export function supabaseLeadStore(): LeadStore {
       if (sites.error) return { ok: false };
       return {
         ok: true,
-        leads: rows.map(({ scans, ...lead }) => ({ ...lead, scanned_at: scans.created_at }) as DeadlineLead),
+        leads: rows.map((row) => ({ ...leadOf(row), scanned_at: row.scans.created_at }) as DeadlineLead),
         testDomains: (sites.data ?? []).flatMap((site) => site.domain?.toLowerCase() ?? []),
       };
     },

@@ -39,6 +39,8 @@ export interface DraftedPage {
   state: string;
   title: string | null;
   row: OpportunityRow;
+  /** The first date the next page can be for, where the draft names one, as a site's first page does. */
+  nextFrom?: string | null;
   /** The type the page was written as (`drafts.meta.contentType`), where the draft records one. */
   writtenAs?: string | null;
 }
@@ -127,12 +129,12 @@ export interface OpportunityStore {
   marketFor(siteId: string, a?: { quoted: true }): Promise<{
     market: MarketConclusion | null;
     competitors: readonly string[];
-    /** The site's tracked buyer prompts, the branded ones left out. Absent reads as none. */
-    prompts?: readonly string[];
     /** The site's knowledge base as fit is shown it. Absent or `null` reads as none. */
     knowledge?: KnowledgeDigest | null;
     /** Where the business serves (`sites.market.area`). Absent or `null` reads as nowhere named. */
     area?: MarketConclusion["serves"];
+    /** When the market in force was concluded. Absent or `null` reads as never changed. */
+    adoptedAt?: string | null;
   }>;
   /** SPEC §6: each live version of the site's pages, oldest first, with its row and its own latest Monday verdict. */
   judgedVersions(siteId: string): Promise<readonly JudgedVersion[]>;

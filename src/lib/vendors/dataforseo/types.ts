@@ -54,17 +54,6 @@ export interface VolumeWindow {
   maxDifficulty: number;
 }
 
-/** `competitorsDomain` — one domain DataForSEO names as a search competitor. */
-export interface CompetitorRow {
-  domain: string;
-  overlapKeywords: number;
-  /** `full_domain_metrics.organic.count`: how many organic SERPs hold the domain, its footprint, where the vendor gave it. */
-  rankedCount?: number;
-  /** The same count for the target itself, which the vendor lists as its
-   *  own first competitor — the footprint the competitor is banded against. */
-  ownRankedCount?: number;
-}
-
 /** One organic result inside a `SerpResult`'s top 10 (depth 10, fixed by
  *  `transport.ts`, never a caller argument). */
 export interface SerpOrganicRow {
@@ -186,4 +175,3 @@ export const AI_ANSWER_SOURCES = Object.freeze({
   ai_mode: "serp/google/ai_mode",
   chatgpt: "ai_optimization/chat_gpt/llm_scraper",
 } as const);
-

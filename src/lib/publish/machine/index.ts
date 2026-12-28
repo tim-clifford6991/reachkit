@@ -197,6 +197,7 @@ type DraftRow = Parameters<typeof outsideOf>[0] & {
   transitions: unknown;
   hard_rules_passed: boolean | null;
   publishable_since: string | null;
+  first?: unknown;
   sites?: {
     veto_hours?: number | null;
     publish_time?: string | null;
@@ -210,7 +211,7 @@ export async function machineDraftFor(draftId: string): Promise<MachineDraft | n
   const { data, error } = await dbAdmin()
     .from("drafts")
     .select(
-      "id, site_id, state, veto_deadline, told, transitions, hard_rules_passed, publishable_since, scheduled_for, correction:meta->correction, sites(veto_hours, publish_time, timezone)"
+      "id, site_id, state, veto_deadline, told, transitions, hard_rules_passed, publishable_since, scheduled_for, correction:meta->correction, first:meta->first_page, sites(veto_hours, publish_time, timezone)"
     )
     .eq("id", draftId)
     .single();
@@ -236,6 +237,7 @@ export function toMachineDraft(row: DraftRow): MachineDraft {
     claimRecheckOutstanding: false,
     told: toldOf(row.told),
     scheduledFor: row.scheduled_for ?? null,
+    first: row.first === true,
     ...((row.correction as { until?: unknown } | null)?.until === undefined ? {} : { atOnce: true as const }),
     governing: {
       vetoHours: governingVetoHours(row.sites?.veto_hours),

@@ -12,7 +12,8 @@ import {
 import { env } from "@/lib/config/env";
 import { dbAdmin } from "@/lib/db";
 import type { DestinationHealth } from "../../types";
-import { dateOrNull, hostedHostFor, writeHealth } from "../store";
+import { dateOrNull, hostedHostFor, STILL_NOT_LIVE, writeHealth } from "../store";
+import { isTestCustomer } from "@/lib/test-customer/mark";
 import { invalidateHosted } from "./cache";
 import { isOwnHost } from "./label";
 import { addProjectDomain, type TxtChallenge } from "@/lib/vendors/vercel/domains";
@@ -43,20 +44,8 @@ interface HostnameCheckRow {
 
 /** Whether another site serves at this host: §5's "already-taken label", asked before the press;
  *  `destinations_one_live_hostname` is the guarantee. `exceptSiteId` keeps a founder's own host from reading as taken.
- *  While typing, a read that errors is "not taken", since the index decides; the submit asks `hostnameTakenStrict`. */
+ *  A read that errors throws, so a collision is met before any row is written. */
 export async function hostnameTaken(a: {
-  hostname: string;
-  exceptSiteId?: string;
-}): Promise<boolean> {
-  try {
-    return await hostnameTakenStrict(a);
-  } catch {
-    return false;
-  }
-}
-
-/** `hostnameTaken` that throws on a read error, for the submit, so a collision is `label_taken` before any row is written. */
-export async function hostnameTakenStrict(a: {
   hostname: string;
   exceptSiteId?: string;
 }): Promise<boolean> {
@@ -111,6 +100,8 @@ type VendorAnswer = { asked: true; state: HostnameState; hold?: HostHold; dns?: 
 /** Attaches the host (idempotent, per `addProjectDomain`) and judges every host one way: attached and verified, public
  *  DNS names `edgeForSite(...)`, then its page answers over HTTPS. `verified` is ownership only, never the record. */
 async function askVendor(hostname: string, proof: { siteId: string; since: Date | null }, onceLive: boolean): Promise<VendorAnswer> {
+  // Its pages answer on the app's own host, so there is no domain to attach and no record to read.
+  if (isTestCustomer(hostname)) return { asked: true, state: "live" };
   const vendor = await addProjectDomain(hostname);
   if (!vendor.ok) return vendor.because === "elsewhere" ? { asked: true, state: "pending_dns", hold: { why: "in_use", host: hostname } } : { asked: false };
   // Only a challenge the customer can answer is a refusal; with no record to show, the record decides as before.
@@ -247,15 +238,18 @@ export async function writeHostnameState(a: {
 }): Promise<void> {
   const recorded = a.state === null ? null : await readHostnameCheck(a.destinationId);
   const state = a.state === "pending_dns" && (recorded === null || recorded.hostname_state === "live") ? null : a.state;
-  const written = await dbAdmin()
+  const update = dbAdmin()
     .from("destinations")
     .update({ ...(state === null ? {} : { hostname_state: state }), hostname_checked_at: a.at.toISOString() })
-    .eq("id", a.destinationId)
-    .select("site_id, hostname");
+    .eq("id", a.destinationId);
+  const written = await (state === "pending_dns" ? update.or(STILL_NOT_LIVE) : update).select("site_id, hostname");
   if (state === "live") await writeHealth({ destinationId: a.destinationId, health: "ok", reason: null, checkedAt: a.at, changed: recorded?.health !== "ok" });
   const row = written.data?.[0];
   if (row === undefined || state === null || state === recorded?.hostname_state) return;
   invalidateHosted({ siteId: row.site_id, host: row.hostname });
+  if (state !== "live") return;
+  // Before the mail, which names the first page's day; a failure holds neither the mail nor the page.
+  await import("../../attempt/window").then((window) => window.connectWaitingFirst(row.site_id, a.at)).catch((error: unknown) => console.warn(JSON.stringify({ event: "first_page_not_moved", siteId: row.site_id, error: String(error) })));
   // Live is the "connected" mail's trigger; imported here so no edge-reachable file reaches the mail seam.
-  if (state === "live") await (await import("@/lib/mail/onboarding")).sendOnboardingMails(row.site_id);
+  await (await import("@/lib/mail/onboarding")).sendOnboardingMails(row.site_id);
 }

@@ -4,8 +4,10 @@
 import { copy } from "@/lib/presentation/copy";
 import { priceAt } from "@/lib/account/offer/launch";
 import { now } from "@/lib/config/now";
+import { turned, turnedTo } from "@/lib/free-page/turn";
 import { ANSWERS, COMPARISONS, TEARDOWNS } from ".";
 import { HOW_FACTS } from "../_how/facts";
+import { TOOLS } from "../tools/_check/tools";
 
 function xmlEscape(value: string): string {
   return value
@@ -53,10 +55,12 @@ export function teardownsFeed(origin: string): string {
 export function llmsText(origin: string): string {
   const at = (path: string): string => new URL(path, origin).toString();
   const line = (name: string, path: string, about: string): string => `- [${name}](${at(path)}): ${about}`;
+  // The landing's Google description offers the free scan, which a reader sent here could no longer start.
+  const start = turnedTo(copy("meta.landing.description", { weekPages: HOW_FACTS.weekPages }), `${copy("flow.site.lead")} ${copy("flow.site.under")}`);
   return [
     `# ${copy("chrome.wordmark")}`,
     "",
-    `> ${copy("meta.landing.description", { weekPages: HOW_FACTS.weekPages })}`,
+    `> ${start}`,
     "",
     copy("about.lead"),
     "",
@@ -64,7 +68,7 @@ export function llmsText(origin: string): string {
     "",
     `## ${copy("chrome.footer.product")}`,
     "",
-    line(copy("chrome.cta.scan"), "/", copy("meta.landing.description", { weekPages: HOW_FACTS.weekPages })),
+    line(turned("landing.submit.label"), "/", start),
     line(copy("chrome.nav.works"), "/how-it-works", copy("meta.how.description")),
     line(copy("chrome.nav.pricing"), "/pricing", copy("meta.pricing.description", { weekPages: HOW_FACTS.weekPages, price: priceAt(now()) })),
     line(copy("chrome.nav.scans"), "/scans", copy("meta.scans.description")),
@@ -72,8 +76,7 @@ export function llmsText(origin: string): string {
     "",
     `## ${copy("chrome.nav.tools")}`,
     "",
-    line(copy("tools.meta.name"), "/tools/meta-preview", copy("tools.meta.line")),
-    line(copy("tools.onpage.name"), "/tools/on-page-check", copy("tools.onpage.line")),
+    ...TOOLS.map((t) => line(copy(t.name), t.path, copy(t.line))),
     "",
     `## ${copy("chrome.nav.compare")}`,
     "",

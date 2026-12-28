@@ -4,11 +4,11 @@ import type { Dismissal, Fold } from "../cluster";
 import type { Opportunity, TopicSource } from "../types";
 import type { TopUpRecord } from "./top-up";
 
-export const LEDGER_SOURCES = ["product", "problem", "category", "best_x", "ai_gap", "asked", "cited", "written", "offering", "earned"] as const;
+export const LEDGER_SOURCES = ["product", "problem", "category", "best_x", "ai_gap", "asked", "cited", "written", "earned"] as const;
 export type LedgerSource = (typeof LEDGER_SOURCES)[number];
 
-/** The stages a topic passes, in order: offered, "would a buyer search this?", fit 3, candidate, kept by the collapse. */
-export const LEDGER_STAGES = ["offered", "searched", "fit", "candidates", "added"] as const;
+/** The stages a topic passes, in order: offered, fit 3, candidate, kept by the collapse. */
+export const LEDGER_STAGES = ["offered", "fit", "candidates", "added"] as const;
 export type LedgerStage = (typeof LEDGER_STAGES)[number];
 
 /** `fit` is `unmeasured` where the pass's fit judgement gave no answer: not judged is never a count of 0. */
@@ -29,19 +29,17 @@ export interface SupplyLedger {
   unscored?: Record<string, number>;
 }
 
-/** The ledger's class of a topic: an answer that gave a rival and not the site, where buyers were seen asking it, the rival page an answer cited, the buyer's searches the model wrote, a further line the business sells, else its own source. */
+/** The ledger's class of a topic: an answer that gave a rival and not the site, where buyers were seen asking it, the rival page an answer cited, the buyer's searches the model wrote, else its own source. */
 export function ledgerSourceOf(topic: {
   source?: TopicSource | null;
   asked?: unknown;
   cited?: unknown;
   written?: boolean;
-  offering?: true;
 }): LedgerSource {
   if (topic.source === "ai_gap") return "ai_gap";
   if (topic.cited !== undefined) return "cited";
   if (topic.asked !== undefined) return "asked";
   if (topic.written === true) return "written";
-  if (topic.offering === true) return "offering";
   return topic.source ?? "category";
 }
 
@@ -71,7 +69,7 @@ export function supplyLedger(a: {
 }
 
 /** Pure. A short week's sources for the digest: per source, what was offered, then its rows placed and held by each reason. */
-export function shortfallOf(sources: SupplyLedger["sources"], rows: readonly Opportunity[], twins: ReadonlySet<string>): string {
+export function shortfallOf(sources: SupplyLedger["sources"], rows: readonly Opportunity[], twins: Pick<ReadonlySet<string>, "has">): string {
   const counts = new Map<LedgerSource, Record<string, number>>();
   for (const row of rows.filter((one) => one.family === "write" || one.family === "earn")) {
     const reason = twins.has(row.id) ? "live_twin" : writable(row) ? "placed" : (row.unreadyReason ?? "not_assessed");

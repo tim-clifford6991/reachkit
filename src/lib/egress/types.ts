@@ -16,7 +16,10 @@ export type FetchOutcome =
        * asked for it (`keepRaw`, the free scan's logo read). */
       raw?: Buffer }
   | { ok: false; reason: 'dns' | 'refused' | 'timeout' | 'too_large' | 'blocked_by_policy'
-              | 'robots_disallowed' | 'status'; status?: number; url: string; readAt: Date }
+              | 'robots_disallowed' | 'status'; status?: number; url: string; readAt: Date;
+      /** With `refused`: the server took the connection, and then its certificate is not one for this address, or it broke
+       * off. Absent where nothing took it, so only then may a caller say that nothing answers here. */
+      connected?: true }
 
 /** Declared here because `readRobots` produces it and this is the one module that reads a
  * `robots.txt`. The measured robots shape is declared here for `measureDomain`, `verdictOf` and
@@ -43,10 +46,10 @@ export interface RobotsPolicy {
   disallowedAgents: Readonly<Record<string, boolean>>
   /** Sitemap declarations found in the document, in the order they appeared. */
   sitemaps: readonly string[]
-  /** Per product token, lowercased, the `Allow`/`Disallow` lines of the group(s) naming it, merged
-   * (RFC 9309 §2.2.1) — so a path other than the root can be decided. Absent on a policy built
+  /** Per product token, lowercased, the `Allow`/`Disallow` lines of each group naming it, which are
+   * read as one (RFC 9309 §2.2.1) — so a path other than the root can be decided. Absent on a policy built
    * without them, where `disallowedAgents` and `disallowsAll` decide every path. */
-  rules?: Readonly<Record<string, readonly RobotsRule[]>>
+  rules?: Readonly<Record<string, readonly (readonly RobotsRule[])[]>>
   /** Per product token, lowercased, the `Crawl-delay` its group declared, in seconds as written.
    * Not RFC 9309; honoured by the site-profile crawl, capped. */
   crawlDelaySeconds?: Readonly<Record<string, number>>

@@ -15,6 +15,7 @@
 // each, on the same footing `leads/store.ts` reads `scans.domain`: the read is a fact this path
 // needs and no index can reach through a foreign key to supply.
 import { dbAdmin } from "@/lib/db";
+import { siteHolds } from "@/lib/scan/removal";
 import { identityAuth } from "./identity/auth";
 
 /** The four statuses a scan row can carry. `running` is the row's own
@@ -45,6 +46,9 @@ export interface AccountStore {
     scanId: string
   ): Promise<{ ok: true; scan: { status: ScanStatus; domain: string } | null } | { ok: false }>;
 
+  /** Whether a customer's site holds the domain. */
+  domainHeld(domain: string): Promise<{ ok: true; held: boolean } | { ok: false }>;
+
   accountByCheckoutSession(
     sessionId: string
   ): Promise<{ ok: true; account: AccountRow | null } | { ok: false }>;
@@ -69,6 +73,8 @@ export interface AccountStore {
     userId: string;
     domain: string | null;
     provisionedFromScanId: string | null;
+    /** The test customer's: left out of what counts paying sites. */
+    isTest?: boolean;
   }): Promise<{ ok: true; id: string } | { ok: false; conflict?: boolean }>;
 
   siteForAccount(userId: string): Promise<{ ok: true; siteId: string | null } | { ok: false }>;
@@ -124,6 +130,8 @@ export function supabaseAccountStore(): AccountStore {
       if (error) return { ok: false };
       return { ok: true, scan: (data?.[0] ?? null) as { status: ScanStatus; domain: string } | null };
     },
+
+    domainHeld: (domain) => siteHolds(domain).then((held) => ({ ok: true as const, held }), () => ({ ok: false as const })),
 
     async accountByCheckoutSession(sessionId) {
       const { data, error } = await dbAdmin()
@@ -186,6 +194,7 @@ export function supabaseAccountStore(): AccountStore {
           user_id: a.userId,
           domain: a.domain,
           provisioned_from_scan_id: a.provisionedFromScanId,
+          ...(a.isTest === true && { is_test: true }),
         })
         .select("id");
       if (error) {

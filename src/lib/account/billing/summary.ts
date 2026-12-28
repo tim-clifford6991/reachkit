@@ -41,8 +41,6 @@ export interface BillingSummary {
   /** What Stripe last said about the subscription. Displayed here; the
    *  gate reads its `past_due` through the store. */
   readonly planStatus: string;
-  /** The subscription the customer's own price is read from (`plan-price.ts`). */
-  readonly subscriptionId: string | null;
 }
 
 export type BillingSummaryResult =
@@ -66,7 +64,6 @@ export async function billingSummary(userId: string): Promise<BillingSummaryResu
       cancelledAt: account.cancelled_at === null ? null : new Date(account.cancelled_at),
       pagesOfflineOn: offline ?? null,
       planStatus: account.plan_status,
-      subscriptionId: account.stripe_subscription_id,
     },
   };
 }

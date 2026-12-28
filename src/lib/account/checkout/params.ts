@@ -15,8 +15,8 @@
 // until somebody says what it asks the buyer for.
 import { LAUNCH_COUPON_ID, PRICE_CURRENCY } from "@/lib/config/constants";
 import { offerSlots, phaseAt } from "@/lib/account/offer/launch";
-import { env } from "@/lib/config/env";
 import { copy } from "@/lib/presentation/copy";
+import { stripeValues, type StripeMode } from "../stripe/client";
 
 export interface CheckoutParams {
   readonly mode: "subscription";
@@ -38,20 +38,21 @@ export interface CheckoutParams {
   readonly custom_text: { readonly submit: { readonly message: string } };
 }
 
-/** The launch's price, lock and deadline first, which Stripe's page cannot show; a restart carries no guarantee, which covers a first payment only. Stripe renders `**` as bold. */
-function submitMessage(at: Date, restart: boolean): string {
+/** The buyer's own page where one is written, then the launch's price, lock and deadline first, which Stripe's page cannot show; a restart carries no guarantee, which covers a first payment only. Stripe renders `**` as bold. */
+function submitMessage(at: Date, restart: boolean, page: string | null): string {
   const s = offerSlots(at);
+  const first = page === null ? "" : `${copy("flow.stripe", { title: page })} `;
   const close = restart ? copy("offer.restart.note") : `**${copy("offer.guarantee.title", s)}.** ${copy("offer.guarantee.how")}`;
-  return phaseAt(at).phase === "launch" ? `**${copy("offer.banner.price", s)}** ${copy("offer.locked.ends", s)} ${close}` : close;
+  return phaseAt(at).phase === "launch" ? `${first}**${copy("offer.banner.price", s)}** ${copy("offer.locked.ends", s)} ${close}` : `${first}${close}`;
 }
 
 /** Built once per call rather than at module load: the Price binding is read
  *  when checkout runs, and the discount chosen by `at`, the moment checkout starts. */
-export function checkoutParams(at: Date, restart = false): CheckoutParams {
+export function checkoutParams(at: Date, restart = false, stripeMode: StripeMode = "main", page: string | null = null): CheckoutParams {
   return Object.freeze({
     mode: "subscription",
     line_items: Object.freeze([
-      Object.freeze({ price: env.STRIPE_LIST_PRICE_ID, quantity: 1 as const }),
+      Object.freeze({ price: stripeValues(stripeMode).listPrice, quantity: 1 as const }),
     ] as const),
     ...(phaseAt(at).phase === "launch" && { discounts: Object.freeze([Object.freeze({ coupon: LAUNCH_COUPON_ID })] as const) }),
     billing_address_collection: "auto",
@@ -60,6 +61,6 @@ export function checkoutParams(at: Date, restart = false): CheckoutParams {
     phone_number_collection: Object.freeze({ enabled: false as const }),
     custom_fields: Object.freeze([] as const),
     currency: PRICE_CURRENCY,
-    custom_text: Object.freeze({ submit: Object.freeze({ message: submitMessage(at, restart) }) }),
+    custom_text: Object.freeze({ submit: Object.freeze({ message: submitMessage(at, restart, page) }) }),
   } as const);
 }

@@ -19,7 +19,7 @@ import type { MarketConclusion } from "../../src/lib/market/infer/types";
 import type { Profile } from "../../src/lib/market/questions/profile";
 import type { HostedOwnPages } from "../../src/lib/publish/destinations/hosted/own-page";
 import { dismissedSearchesOf } from "../../src/lib/opportunities/row";
-import { topTensOf } from "../../src/lib/opportunities/cluster";
+import { topTensOf, type Dismissal, type Fold } from "../../src/lib/opportunities/cluster";
 import type { AskedBeside } from "../../src/lib/opportunities/derive/topics";
 import type { OwnLivePage } from "../../src/lib/opportunities/refresh";
 import type { JudgedVersion } from "../../src/lib/opportunities/rank/kinds";
@@ -27,6 +27,10 @@ import type { StoredReport } from "../../src/lib/scan/report";
 import type { InventoryRow } from "../../src/lib/site-profile/types";
 
 export interface MemoryState {
+  /** The passes' ledger of the rows they merged away. */
+  merged?: ReadonlyMap<string, Dismissal>;
+  /** The candidates they folded into a row. */
+  folded?: readonly Fold[];
   /** What buyers were seen asking beside the site's searches (D62's store,
    *  issue 1519); absent reads as none. */
   asked?: AskedBeside[];
@@ -53,6 +57,8 @@ export interface MemoryState {
   hostedOwnPages: HostedOwnPages | null;
   now: Date;
   nextId: number;
+  /** When the market in force was concluded. */
+  adoptedAt?: string;
   /** The site's live versions with their latest verdicts. */
   judged: JudgedVersion[];
   /** The site's current stored report, where a suite gives one. */
@@ -197,9 +203,8 @@ export function memoryStore(state: MemoryState): OpportunityStore {
     },
 
     async dismissedSearches(siteId) {
-      return state.rows
-        .filter((row) => row.site_id === siteId && row.status === "dismissed" && row.family !== "fix")
-        .flatMap(dismissedSearchesOf);
+      const rows = state.rows.filter((row) => row.site_id === siteId && row.status === "dismissed" && row.family !== "fix");
+      return dismissedSearchesOf(rows, [{ dismissed: [...(state.merged?.values() ?? [])], folded: state.folded ?? [] }]);
     },
 
     async setCluster(opportunityId, clusterKey, absorbedQueries) {
@@ -266,7 +271,7 @@ export function memoryStore(state: MemoryState): OpportunityStore {
     },
 
     async marketFor() {
-      return { market: state.market ?? null, competitors: [], knowledge: KNOWN };
+      return { market: state.market ?? null, competitors: [], knowledge: KNOWN, adoptedAt: state.adoptedAt ?? null };
     },
 
     async commitPlan(siteId, entries, keepAfter) {

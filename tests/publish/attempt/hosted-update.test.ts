@@ -52,7 +52,7 @@ function seed(targetRef: string): void {
     { id: "s1", domain: "example.com", veto_hours: 24, publishing_enabled: true, timezone: "UTC" },
   ]);
   db.seed("destinations", [
-    { id: "dest-1", site_id: "s1", kind: "hosted", hostname: "blog.example.com", health: "ok", config: null, deleted_at: null },
+    { id: "dest-1", site_id: "s1", kind: "hosted", hostname: "blog.example.com", health: "ok", deleted_at: null },
   ]);
   db.seed("scans", [{ id: "scan-1", created_at: "2026-09-10T00:00:00.000Z" }]);
   db.seed("opportunities", [

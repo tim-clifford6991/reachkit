@@ -316,7 +316,7 @@ export function missingBlock(a: { markdown: string; title: string; blocks: Block
 
   const takeaways = containers.find((container) => container.name === "takeaways");
   const items = takeaways?.lines.filter((line) => LIST_ITEM_RE.test(line)).length ?? 0;
-  if (items < PAGE_BLOCKS.takeaways.min || items > PAGE_BLOCKS.takeaways.max) return "takeaways";
+  if (items < (blocks.template.blocks.takeaways?.min ?? PAGE_BLOCKS.takeaways.min) || items > PAGE_BLOCKS.takeaways.max) return "takeaways";
 
   const levels = lines.flatMap((line) => {
     const heading = HEADING_RE.exec(line);

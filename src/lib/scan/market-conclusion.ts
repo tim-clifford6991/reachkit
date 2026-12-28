@@ -10,11 +10,20 @@ import { siteLocale } from "@/lib/locale/site";
 import type { CostContext } from "@/lib/costs";
 import { evidenceDomains, type EvidencePage } from "@/lib/market/infer/evidence";
 import type { BrandDemand, MarketConclusion, RivalConclusion } from "@/lib/market/infer/types";
+import type { Measured } from "@/lib/measure/measured";
+import type { Bounds } from "./ceilings";
 import { marketEvidence } from "./market-evidence";
 import type { StoredReport } from "./report";
 
 function log(event: string, fields: Record<string, unknown>): void {
   console.log(JSON.stringify({ event, ...fields }));
+}
+
+/** A site that holds none yet is not left without until its Monday by one call that did not come back: that call is asked once more
+ *  while there is time for it (`inTime`, told why the first was lost). A call the cap refused, and an answer that the site names none, stand. */
+async function askedFor<T>(holdsNone: boolean, inTime: (because?: string) => boolean, ask: () => Promise<Measured<T>>): Promise<Measured<T>> {
+  const answer = await ask();
+  return holdsNone && answer.kind === "unmeasured" && answer.reason !== "not_attempted" && answer.because !== "market_not_named" && inTime(answer.because) ? ask() : answer;
 }
 
 async function siteText(domain: string): Promise<{ products: readonly string[]; claims: readonly string[]; siteName: string | null }> {
@@ -133,6 +142,10 @@ export async function concludeMarketForPass(a: {
   stated?: PlaceSignals;
   /** The country and language the pass measures in. */
   measuredIn: Locale;
+  /** The pass's own ceilings, read before a lost call is asked again. */
+  stopNow: Bounds["stopNow"];
+  /** The home page's profile named no category, so the market may be that the site names none. */
+  unnamed?: boolean;
 }): Promise<PassMarket | null> {
   const [{ readSiteMarket, writeSiteMarket }, { inferMarketFields }, { settleMarket }, { readSiteReport }] = await Promise.all([
     import("@/lib/market/infer/stored"), import("@/lib/market/infer/infer"), import("@/lib/market/infer/stability"), import("./report"),
@@ -177,7 +190,7 @@ export async function concludeMarketForPass(a: {
     report: before,
     ...(a.stated === undefined ? {} : { stated: a.stated }),
   });
-  const fresh = await inferMarketFields(a.cost, evidence, stored);
+  const fresh = await askedFor(site.stored.current === null, () => a.stopNow() === null, () => inferMarketFields(a.cost, evidence, stored, a.unnamed));
   if (fresh.kind === "unmeasured") {
     log("market_conclusion_unmeasured", { siteId: a.siteId, reason: fresh.reason });
     return passMarket(site.stored.current, site.stored.rivalsOverridden, await founderBuyer(a.siteId), site.stored.area?.place ?? null);
@@ -394,7 +407,8 @@ export async function recheckRivals(a: {
     claims: text.claims,
     report: a.report,
   });
-  const fresh = await inferRivals(a.cost, evidence, market, RIVAL_CANDIDATES, locale);
+  // No ceiling is read after the stored report, so a call that spent its whole time is not asked again.
+  const fresh = await askedFor(site.competitors.length === 0, (because) => because !== "timeout", () => inferRivals(a.cost, evidence, market, RIVAL_CANDIDATES, locale));
   if (fresh.kind === "unmeasured") {
     log("rival_conclusion_unmeasured", { siteId: a.siteId, reason: fresh.reason });
     return none;
@@ -423,8 +437,7 @@ export async function recheckRivals(a: {
     stored: {
       ...settled.next,
       ...(first ? { lastChange: stored.lastChange ?? null } : {}),
-      // With no rival stored the re-check stays due, so the writer is not left without any for a month.
-      ...((settled.next.current?.rivals.length ?? 0) > 0 ? { rivalsCheckedAt: checkedAt } : {}),
+      rivalsCheckedAt: checkedAt,
     },
     ...(settled.changed ? { competitors: settled.rivals } : {}),
   }, site);

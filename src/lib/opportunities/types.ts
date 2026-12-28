@@ -45,10 +45,6 @@ export const FAMILY_OF: Readonly<Record<OpportunityType, Family>> = Object.freez
   listed_page: "earn",
 });
 
-export const OPPORTUNITY_TYPES: readonly OpportunityType[] = Object.freeze(
-  Object.keys(FAMILY_OF) as OpportunityType[]
-);
-
 /** §7's three asset kinds: "a new post, a new page, or an update to an existing page". Declared here beside
  *  `FAMILY_OF` because it is the same sort of fact — a closed vocabulary the database mirrors and never owns. */
 export type AssetKind = "post" | "page" | "update";
@@ -199,8 +195,13 @@ export type WriteRival = { domain: string; url: Measured<string>; position: Meas
 export type StoppedInputs = { topResults: string[]; rivals: string[]; searches: string[] };
 
 /** §7's evidence, by family; every value is copied at creation, so an explanation still reads right after the next pass.
- *  `unscored` is why the row's `business_fit` is null, until a pass scores it; `titledFor` the pass its title was last asked for. */
-export type Evidence = { unscored?: string; titledFor?: string } & (
+ *  `unscored` is why the row's `business_fit` is null, until a pass scores it; `titledFor` the pass its title was last asked
+ *  for; `subject` what its searcher is sorting out, as the fit call named it, absent until a pass names it;
+ *  `apart` the searches that share its top ten and were judged another question, none a live page's at the time;
+ *  `uncovered` the searches of live pages near its words, judged not to answer it; `judged` the other pairs a pass read,
+ *  by the other's search: whether one page answers both or the answer left it out, and both as they then stood (`as`);
+ *  the row waits on each that is a live page. */
+export type Evidence = { unscored?: string; titledFor?: string; subject?: string; apart?: string[]; uncovered?: string[]; judged?: Record<string, { same: boolean; as: string }> } & (
   | {
       family: "write";
       query: string;
@@ -212,9 +213,6 @@ export type Evidence = { unscored?: string; titledFor?: string } & (
        *  demand observed, not measured. `newSince` is the earlier week's read of `term` that did not show it. */
       askedBeside?: { term: string; serpAt: Date; newSince?: Date };
       trend?: ReadTrend;
-      /** A search ReachKit composed from the market's own words, which needs a buyer seen asking
-       * it. Absent on every other topic, and on a composed one derived before. */
-      composed?: true;
       /** The search comparing rivals that this comparison with the business stands in for. */
       inPlaceOf?: string;
       topUp?: true; // the week's top-up added it, which the commit's record counts
@@ -316,7 +314,7 @@ export type UnreadyReason =
   /** The site's destination cannot publish this page: an update of a page it does not write to, or
    * a topic one of the site's own pages already covers. Absorbs `already_covered`. */
   | "destination_cannot_address"
-  /** The business is not the answer: a stored fit below the gate. */
+  /** The business is not the answer: a stored fit below the gate, or none yet for a market that changed. */
   | "low_fit";
 
 export interface Opportunity {
@@ -390,6 +388,7 @@ export type PlaceRule =
   | "linked by AI: one more in its cluster";
 
 /** One part of a row's points, as the plan stores it. */
+/** `ai_gap` scores no row now; a stored reason may still hold it. */
 export type PointPart = "fit" | "demand" | "ai_gap" | "rising" | "timely" | "linked_by_ai" | "new_site" | "outsized" | "no_demand" | "no_footprint" | "works_here" | "not_working_here";
 
 /** `opportunities.plan_reason`: the points a committed row ranked by, the parts they sum from, and the rule that placed it. */
@@ -434,7 +433,7 @@ export function isRetarget(o: { evidence?: Evidence | null }): boolean {
   return evidence?.family === "improve" && evidence.shortfall?.kind === "retarget";
 }
 
-/** The newer live page a planned `link` refresh adds a sentence for, as its row records it; `null` on every other row. */
+/** The newer live page a planned `link` refresh adds a link to, as its row records it; `null` on every other row. */
 export function linkBackOf(o: { evidence?: unknown }): { url: string; title: string } | null {
   const shortfall = (o.evidence as { shortfall?: { cause?: unknown; link?: { url?: unknown; title?: unknown; replaces?: unknown } | null } } | null | undefined)?.shortfall;
   const link = shortfall?.cause === "link" ? shortfall.link : undefined;

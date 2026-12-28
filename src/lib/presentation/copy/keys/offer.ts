@@ -19,6 +19,9 @@ export const OFFER_COPY = Object.freeze({
   "offer.checkout.refused": "We couldn’t start checkout. Try again in a moment.",
   // The visitor's network is past the checkout limit, which is counted per clock hour.
   "offer.checkout.refused.limit": "Your network has started too many checkouts this hour. Checkout works again within the hour, or now on another connection, like mobile data.",
+  "offer.checkout.refused.sold": "We can’t start checkout for this website. If it’s yours and you already use ReachKit, sign in.",
+  // The words of the line above that lead to the sign-in page.
+  "offer.checkout.refused.sold.link": "sign in",
 
   // The launch offer: every figure and date is a slot from `constants/offer.ts` and `account/offer/launch.ts`.
   "offer.name.launch": "Founding {places} Launch",
@@ -32,6 +35,7 @@ export const OFFER_COPY = Object.freeze({
   "offer.banner.price": "{price} a month.",
   "offer.banner.timer": "Ends {endsOn}, 23:59 UTC",
   "offer.banner.standing": "Scan Free. See What Buyers See.",
+  "offer.banner.act": "Enter Your Website",
   "offer.banner.see": "See the Offer",
   "offer.banner.label": "Offer",
   "offer.clock.days": "d",

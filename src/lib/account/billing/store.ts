@@ -14,11 +14,13 @@
 // It reads through `dbAdmin()` throughout. A tombstoned row is hidden from `db()` by the policy,
 // and the one question this module must still answer about a deleted account is whether to keep
 // serving its pages — a question a policy that hid the row would answer wrong by hiding it.
+import { isOwnerEmail } from "@/lib/account/owner";
 import { dbAdmin, type TablesUpdate } from "@/lib/db";
 import { everyRow } from "@/lib/db/rows";
 import { pagesLive } from "@/lib/measure/publications";
 import { SITE_PASS_TIERS } from "@/lib/scan/report";
 import { siteZone } from "@/lib/scan/weekly/week";
+import { isTestCustomer } from "@/lib/test-customer/mark";
 import { accessEndedAt, type AccessAccount } from "./status";
 
 /** The `users` row, as billing reads it. Narrow on purpose: a column not
@@ -51,6 +53,19 @@ export interface SubscriptionFacts {
    *  column records the last *event* applied, so a write with no event id
    *  leaves whatever is there alone. */
   readonly eventId: string | null;
+}
+
+/** A subscription put in the place of the one the account held. */
+export interface TakenSubscription {
+  /** The subscription the account held when it was read. */
+  readonly from: string | null;
+  readonly subscriptionId: string;
+  /** The Stripe customer that paid, so the portal, a refund and Start Again find this subscription. */
+  readonly customerId: string;
+  readonly paidThrough: Date;
+  readonly planStatus: string;
+  /** Stripe already has it set to end, so a stored cancellation stands. */
+  readonly ends: boolean;
 }
 
 /** One site, as the hosted-retention clock reads it, with the one column of
@@ -87,8 +102,8 @@ export interface PeriodPageRow {
 export type HostingNotice = "access_ended" | "seven_days";
 
 export interface BillingStore {
-  /** How many sites' accounts have access at `at` (`accessEndedAt`), of `siteId` alone where given: for one site or for
-   *  the day's spend ceiling. */
+  /** How many sites' accounts have access at `at` (`accessEndedAt`), of `siteId` alone where given: for one site or, less
+   *  every test site but the owner's own, for the day's spend ceiling. */
   payingSiteCount(at: Date, siteId?: string): Promise<{ ok: true; count: number } | { ok: false }>;
 
   account(userId: string): Promise<{ ok: true; account: BillingRow | null } | { ok: false }>;
@@ -102,16 +117,22 @@ export interface BillingStore {
   ): Promise<{ ok: true; account: BillingRow | null } | { ok: false }>;
 
   /** The subscription facts onto one account. Writes exactly the four
-   *  columns `SubscriptionFacts` names and no other. */
+   *  columns `SubscriptionFacts` names and no other. `holding`: only while the account still holds
+   *  that subscription, so a late event never undoes a newer one. */
   writeSubscriptionFacts(
     userId: string,
-    facts: SubscriptionFacts
+    facts: SubscriptionFacts,
+    holding?: string | null
   ): Promise<{ ok: true } | { ok: false }>;
+
+  /** Puts a paid subscription and its customer on the account, in one write. `taken` is false where
+   *  another payment or a deletion got there first. */
+  takeSubscription(userId: string, a: TakenSubscription): Promise<{ ok: true; taken: boolean } | { ok: false }>;
 
   /** Stamps or clears the cancellation. `at` of `null` clears it — resume
    *  and cancellation are one column written two ways, never two columns
-   *  that could disagree about whether a plan is running. */
-  stampCancelled(userId: string, at: Date | null): Promise<{ ok: true } | { ok: false }>;
+   *  that could disagree about whether a plan is running. `holding` as above. */
+  stampCancelled(userId: string, at: Date | null, holding?: string): Promise<{ ok: true } | { ok: false }>;
 
   /** One site's hosting row. `null` where there is no such site. */
   hosting(siteId: string): Promise<{ ok: true; site: HostingRow | null } | { ok: false }>;
@@ -149,6 +170,8 @@ export interface BillingStore {
     | { ok: false }
   >;
 }
+
+const HELD = "stripe_subscription_id";
 
 const BILLING_COLUMNS =
   "id, email, checkout_session_id, plan_status, stripe_customer_id, stripe_subscription_id, paid_through, cancelled_at, last_subscription_event_id, deleted_at";
@@ -211,19 +234,21 @@ export function supabaseBillingStore(): BillingStore {
     async payingSiteCount(at, siteId) {
       // A site with no account is excluded by the inner join, so the gate fails closed.
       const { data, error } = await everyRow(() => {
-        const sites = dbAdmin().from("sites").select("id, users!inner(email, plan_status, paid_through, cancelled_at, stripe_subscription_id, deleted_at)");
+        const sites = dbAdmin().from("sites").select("id, domain, is_test, users!inner(email, plan_status, paid_through, cancelled_at, stripe_subscription_id, deleted_at)");
         return (siteId === undefined ? sites : sites.eq("id", siteId)).order("id");
       });
       if (error) return { ok: false };
-      return { ok: true, count: data.filter((site) => accessEndedAt(site.users, at) === null).length };
+      // The owner's own site is marked as a test site too, and counts as one.
+      const test = (site: (typeof data)[number]) => isTestCustomer(site.domain) || (site.is_test && !isOwnerEmail(site.users.email));
+      return { ok: true, count: data.filter((site) => (siteId !== undefined || !test(site)) && accessEndedAt(site.users, at) === null).length };
     },
 
     account: (userId) => oneAccount("id", userId),
     accountBySubscription: (subscriptionId) => oneAccount("stripe_subscription_id", subscriptionId),
     accountByStripeCustomer: (customerId) => oneAccount("stripe_customer_id", customerId),
 
-    async writeSubscriptionFacts(userId, facts) {
-      const { error } = await dbAdmin()
+    async writeSubscriptionFacts(userId, facts, holding) {
+      const write = dbAdmin()
         .from("users")
         .update({
           ...(facts.stripe_subscription_id === null ? {} : { stripe_subscription_id: facts.stripe_subscription_id }),
@@ -232,15 +257,34 @@ export function supabaseBillingStore(): BillingStore {
           ...(facts.eventId === null ? {} : { last_subscription_event_id: facts.eventId }),
         })
         .eq("id", userId);
-      return error ? { ok: false } : { ok: true };
+      const { data, error } = await (holding === undefined ? write : write.filter(HELD, holding === null ? "is" : "eq", holding)).select("id");
+      return error || (holding !== undefined && data.length === 0) ? { ok: false } : { ok: true };
     },
 
-    async stampCancelled(userId, at) {
-      const { error } = await dbAdmin()
+    async takeSubscription(userId, a) {
+      const { data, error } = await dbAdmin()
+        .from("users")
+        .update({
+          stripe_subscription_id: a.subscriptionId,
+          stripe_customer_id: a.customerId,
+          paid_through: a.paidThrough.toISOString(),
+          plan_status: a.planStatus,
+          ...(a.ends ? {} : { cancelled_at: null }),
+        })
+        .eq("id", userId)
+        .filter(HELD, a.from === null ? "is" : "eq", a.from)
+        .is("deleted_at", null)
+        .select("id");
+      return error ? { ok: false } : { ok: true, taken: data.length > 0 };
+    },
+
+    async stampCancelled(userId, at, holding) {
+      const write = dbAdmin()
         .from("users")
         .update({ cancelled_at: at === null ? null : at.toISOString() })
         .eq("id", userId);
-      return error ? { ok: false } : { ok: true };
+      const { data, error } = await (holding === undefined ? write : write.eq(HELD, holding)).select("id");
+      return error || (holding !== undefined && data.length === 0) ? { ok: false } : { ok: true };
     },
 
     async hosting(siteId) {

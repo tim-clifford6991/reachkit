@@ -14,8 +14,7 @@
 // stays the second step, where it is bound. A press inside the floor still asks public DNS, which
 // is free; only the vendor waits. A refused press carries no DNS answer.
 //
-// **The engine is imported at the call, not at the top**, for the reason
-// `label-actions.ts` gives: this module is imported statically by client
+// **The engine is imported at the call, not at the top**, since this module is imported statically by client
 // components, and the publishing seam reaches `@/lib/db`.
 "use server";
 
@@ -25,9 +24,12 @@ import { SIGNIN_PATH } from "@/lib/account/identity/addresses";
 import type { HostnameCheck } from "@/lib/publish/destinations/hosted/hostname";
 import type { PublicDns } from "@/lib/publish/destinations/hosted/dns-check";
 
-/** The Settings route, redrawn when a press has written a destination's
+/** The app's root, redrawn when a press has written a destination's
  *  state. An internal route name, not a customer-visible string. */
-const SETTINGS_PATH = "/app/settings";
+const APP_PATH = "/app";
+
+/** The waiting first page once the address is connected, with the moment it goes live written in the site's zone. */
+export type FirstPageSaid = { title: string; at: string };
 
 /**
  * What a press answers. `HostnameCheck`'s three outcomes, plus the refusal
@@ -45,7 +47,7 @@ const SETTINGS_PATH = "/app/settings";
  * No member can hold a sentence; the screen chooses the line.
  */
 export type ConnectionCheck =
-  | (Extract<HostnameCheck, { outcome: "asked" }> & { dns: PublicDns | null })
+  | (Extract<HostnameCheck, { outcome: "asked" }> & { dns: PublicDns | null; first?: FirstPageSaid })
   | (Extract<HostnameCheck, { outcome: "too_soon" }> & { dns: PublicDns })
   | { outcome: "could_not_ask"; because: "not_configured" | "no_answer"; dns: PublicDns | null }
   | { outcome: "refused"; because: "no_host" };
@@ -73,7 +75,7 @@ async function publicDnsOf(hostname: string, siteId: string): Promise<PublicDns>
 }
 
 export async function checkConnection(a: {
-  /** Settings' card alone: a setup screen redrawn mid-action is redirected away under its press. */
+  /** Settings and Overview: a setup screen redrawn mid-action is redirected away under its press. */
   redraw?: boolean;
 }): Promise<ConnectionCheck> {
   const { currentSession } = await import("@/lib/account/identity");
@@ -89,15 +91,46 @@ export async function checkConnection(a: {
 
   if (destination === null) return { outcome: "refused", because: "no_host" };
   const dns = await publicDnsOf(destination.hostname, site.siteId);
-  // A deployment that cannot verify any host asks the vendor nothing, writes nothing and spends no
-  // floor: the founder is told what DNS confirmed, and that the second step is not set up.
-  if (!domainsConfigured()) return { outcome: "could_not_ask", because: "not_configured", dns };
+  const { storePress } = await import("@/lib/publish/destinations/health");
+  const redraw = (): void => {
+    if (a.redraw === true) revalidatePath(APP_PATH, "layout");
+  };
+  // A deployment that cannot verify any host asks the vendor nothing and spends no floor: the
+  // founder is told what DNS confirmed, and that the second step is not set up.
+  if (!domainsConfigured()) {
+    await storePress(destination.id, { asked: false, dns });
+    redraw();
+    return { outcome: "could_not_ask", because: "not_configured", dns };
+  }
   const checked = await checkHostnameNow({
     siteId: site.siteId,
     hostname: destination.hostname,
     destinationId: destination.id,
   });
-  // The press wrote the row's state: the card is redrawn from it.
-  if (a.redraw === true && checked.outcome !== "too_soon") revalidatePath(SETTINGS_PATH);
-  return named(checked, dns, destination.ok);
+  const answer = named(checked, dns, destination.ok);
+  const live = "state" in answer && answer.state === "live";
+  // Inside the floor the last answer, stored under half a minute ago, stands.
+  if (checked.outcome !== "too_soon" && !live) await storePress(destination.id, { ...checked, asked: checked.outcome === "asked", dns });
+  // The card is redrawn from the row, so it says what the answer says.
+  if (checked.outcome !== "too_soon" || live) redraw();
+  if (answer.outcome !== "asked" || answer.state !== "live") return answer;
+  const first = await firstPageOf(site.siteId);
+  return first === null ? answer : { ...answer, first };
+}
+
+/** What the press says of the waiting first page; unread, the press still says connected. */
+async function firstPageOf(siteId: string): Promise<FirstPageSaid | null> {
+  try {
+    const [{ firstWaiting }, { readPublishingSettings }, { formatMoment }, { siteZone }] = await Promise.all([
+      import("@/lib/publish/publishable/first"),
+      import("@/lib/publish/settings"),
+      import("../app/settings/next-page"),
+      import("@/lib/scan/weekly/week"),
+    ]);
+    const first = await firstWaiting(siteId, new Date());
+    if (first === null) return null;
+    return { title: first.title, at: formatMoment(first.at, siteZone((await readPublishingSettings(siteId)).timezone)) };
+  } catch {
+    return null;
+  }
 }

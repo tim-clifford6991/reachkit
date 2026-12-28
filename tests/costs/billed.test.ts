@@ -56,6 +56,7 @@ async function buy(answer: Stored): Promise<Record<string, unknown>[]> {
 
 beforeEach(() => {
   db.reset();
+  db.rows.set("scans", [{ cost_cents: 0 }]);
   columnMissing = false;
   vi.spyOn(console, "log").mockImplementation(() => {});
   vi.spyOn(console, "warn").mockImplementation(() => {});
@@ -72,6 +73,7 @@ describe("issue 1408 — the row keeps what the vendor billed beside what we est
     // columns are not one number written twice.
     expect(await buy(STORED)).toMatchObject([{ cost_cents: PRICE_BOOK.SERP_LIVE_C, reserved_cents: PRICE_BOOK.SERP_LIVE_C, billed_cents: 0.2 }]);
     db.reset();
+    db.rows.set("scans", [{ cost_cents: 0 }]);
     const [row] = await buy(withCost(0.0012));
     expect(row!.cost_cents).toBeCloseTo(0.12);
     expect(row!.billed_cents).toBeCloseTo(0.12);

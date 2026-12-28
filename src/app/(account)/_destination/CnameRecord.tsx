@@ -1,28 +1,16 @@
-// SPEC §5 — the one CNAME a founder creates for the hosted blog, and the steps to create it, as
-// both screens that show it render it: `/setup`, under the label the founder chooses, and Settings,
-// where a destination still waiting for DNS shows it again.
+// SPEC §5 — the one CNAME a founder creates for the hosted blog, as setup, Overview and Settings draw it: where to add
+// it, that nothing else changes, the values to copy, how long it takes, and the steps behind one press.
 //
-// One block, so the two screens cannot drift: the record is `dnsRecordFor()`'s
-// and the words are the registry's.
+// One block, so the screens cannot drift: the record is `dnsRecordFor()`'s and the words are the registry's.
 //
-// **A guide the founder can follow**. Where the record is added is looked up from the domain's
-// nameservers, and that answer chooses the steps: numbered steps in that provider's words, the
-// record as rows in that provider's field labels with a copy button per value, a link to the
-// provider's DNS page where it has one, and — on Cloudflare only — the one proxy instruction. The
-// Name row says exactly what goes in the name field: the host less its zone.
-//
-// **The record never waits for the lookup.** The block renders with the
-// generic steps and the static line, and the answer replaces them when it
-// arrives; a lookup that throws or hangs leaves them on screen.
-//
-// daisyUI in place — `steps`, `list`, `badge`, `btn`, `alert`, `link` —
-// and lucide glyphs; no wrapper. It holds buttons and a link, so it is
-// never drawn inside a button.
+// **The company is looked up** from the domain's nameservers, and that answer names it, links to it and chooses the
+// field labels and the steps. **The record never waits for the lookup**: until it answers, and where it names no company
+// we know, the block says "where you manage {domain}" with the generic steps.
 "use client";
 
 import type React from "react";
 import { useEffect, useId, useState, useTransition } from "react";
-import { Check, Copy, ExternalLink } from "lucide-react";
+import { Check, ChevronDown, Copy, ExternalLink } from "lucide-react";
 import { fill } from "@/lib/presentation/copy/fill";
 import type { DnsRecord } from "@/lib/publish/setup/cards";
 import type { HostnameState } from "@/lib/publish/destinations/hosted/hostname";
@@ -33,6 +21,9 @@ import { sendToWebPerson, type WebPersonSend } from "./web-person-actions";
 import type { CopyValueWords, DestinationWords } from "./words";
 
 const QUIET = "text-sm text-base-content/70";
+const ROW = "grid min-h-14 min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 border-t border-base-300 py-1.5 sm:grid-cols-[6rem_minmax(0,1fr)_auto]";
+const COPY_BUTTON = "btn btn-ghost btn-sm min-h-11 shrink-0 text-primary";
+const ICON = { size: 16, strokeWidth: 1.75, "aria-hidden": true } as const;
 const UNKNOWN: DnsWhere = { kind: "unknown" };
 
 /** The site address a record sits under: its name less the label.
@@ -44,18 +35,22 @@ function addressOf(name: string): string {
 
 export function CnameRecord(p: {
   record: DnsRecord;
-  /** The domain list's word for the host, where a "check connection" press on `/setup` has just
-   * asked it. Absent is "waiting for DNS" — the word a record nobody has checked is shown under;
-   * `null` draws no word, for a host once live that is broken now. */
+  /** The domain list's word for the host. Absent is "waiting for DNS"; `null` is a host once live that is broken now. */
   state?: HostnameState | null;
+  /** The record is already there (`recordAdded`), so the block says to check it. */
+  added?: boolean;
+  /** The heading's level under the screen's own. */
+  level?: 2 | 3;
   words: DestinationWords;
 }): React.JSX.Element {
   const w = p.words;
+  const Heading = `h${p.level ?? 3}` as const;
   const live = p.state === "live";
+  const waiting = !live && p.state !== null;
   const address = addressOf(p.record.name);
   const [answer, setAnswer] = useState<{ address: string; found: DnsWhereAnswer } | null>(null);
 
-  // Asked once per address, not once per label typed.
+  // Asked once per address.
   useEffect(() => {
     let current = true;
     void whereDnsIs({ domain: address })
@@ -72,76 +67,82 @@ export function CnameRecord(p: {
   const found = answer !== null && answer.address === address ? answer.found : null;
   // Until the zone is known, the address is the zone: a site address is
   // almost always a registrable domain.
-  const view = guideView({ record: p.record, where: found?.where ?? UNKNOWN, zone: found?.zone ?? address });
-  const provider = found?.where.kind === "provider" ? found.where.provider : "";
+  const view = guideView({ record: p.record, where: found?.where ?? UNKNOWN, zone: found?.zone ?? address, added: p.added === true });
 
   return (
     <div className="flex min-w-0 flex-col gap-3" data-testid="dns-guide" data-guide={view.id}>
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className={`${QUIET} min-w-0`} data-testid="dns-where" data-where={found?.where.kind ?? "unknown"}>
-          {fill(w[view.where.key], view.where.vars)}
-        </span>
-        {p.state === null ? null : <span
-          className={live ? "badge badge-success badge-soft" : "badge badge-warning badge-soft"}
-          data-testid="dns-state"
-        >
-          {w[live ? "settings.destination.hostname.live" : "settings.destination.hostname.waiting"]}
-        </span>}
-      </div>
-
-      <ol className="steps steps-vertical text-sm" data-testid="dns-steps">
-        {view.steps.map((step) => (
-          <li key={step.key} className="step step-primary text-left" data-testid="dns-step">
-            {fill(w[step.key], step.vars)}
-          </li>
-        ))}
-      </ol>
+      {live ? null : (
+        <div className="grid min-w-0 gap-1">
+          <Heading className="text-(length:--t-body) font-bold wrap-anywhere" data-testid="dns-where">
+            {fill(w[view.title.key], view.title.vars)}
+          </Heading>
+          {view.link === null ? null : (
+            <a className="link link-primary inline-flex min-h-11 items-center gap-1 self-start text-sm" href={view.link} target="_blank" rel="noopener noreferrer" data-testid="dns-link">
+              {fill(w["setup.destination.guide.open"], view.title.vars)}
+              <ExternalLink {...ICON} />
+            </a>
+          )}
+          {waiting && view.edit === null ? <p className={`${QUIET} wrap-anywhere`} data-testid="dns-safe">{fill(w["setup.connect.safe"], { host: p.record.name })}</p> : null}
+          {view.edit === null ? null : <p className="text-sm wrap-anywhere" data-testid="dns-edit">{fill(w[view.edit.key], view.edit.vars)}</p>}
+        </div>
+      )}
 
       {/* Rows, never a table: the per-site value wraps and never scrolls sideways. */}
-      <ul className="list rounded-box bg-base-200 min-w-0" data-testid="dns-record" data-host={p.record.name}>
+      <div data-testid="dns-record" data-host={p.record.name}>
         {view.rows.map((row) => {
-          const text = "word" in row ? w[row.word] : row.text;
+          const label = w[row.label];
+          if ("word" in row) {
+            return (
+              <div key={row.label} className={ROW} data-testid="dns-field">
+                <span className={`max-sm:col-span-2 ${QUIET}`}>{label}</span>
+                <span className="min-w-0 text-sm wrap-anywhere">{w[row.word]}</span>
+              </div>
+            );
+          }
           return (
-            <li key={row.label} className="list-row min-w-0 max-sm:flex flex-col items-stretch gap-1 sm:flex-row sm:items-center" data-testid="dns-field">
-              <span className="text-sm font-semibold sm:w-20 sm:shrink-0" data-testid="dns-field-label">
-                {w[row.label]}
+            <div key={row.label} className={ROW} data-testid="dns-field">
+              <span className={`max-sm:col-span-2 ${QUIET}`}>{label}</span>
+              <span className="min-w-0 font-mono text-sm break-all" data-testid={`dns-${row.from === "target" ? "value" : row.from}`}>
+                {row.text}
               </span>
-              <span className="flex min-w-0 grow items-center justify-between gap-2">
-                <span
-                  className={"word" in row ? "min-w-0 text-sm wrap-anywhere" : "min-w-0 font-mono text-sm break-all"}
-                  {...("word" in row ? {} : { "data-testid": `dns-${row.from === "target" ? "value" : row.from}` })}
-                >
-                  {text}
-                </span>
-                <CopyValue text={text} field={w[row.label]} className="btn btn-ghost btn-square size-11 shrink-0 lg:size-8" words={w} />
-              </span>
-            </li>
+              <CopyValue text={row.text} field={label} name={fill(w["setup.connect.record.copy"], { field: label })} className={COPY_BUTTON} words={w} />
+            </div>
           );
         })}
-      </ul>
+      </div>
 
-      <span className={QUIET} data-testid="dns-full-name">
-        {fill(w["setup.destination.guide.full-name"], { host: p.record.name })}
-      </span>
-
-      {view.proxy ? (
+      {view.proxy && !live ? (
         <div role="note" className="alert alert-warning alert-soft text-sm" data-testid="dns-proxy">
           {w["setup.destination.dnsProxy"]}
         </div>
       ) : null}
 
-      {view.link === null ? null : (
-        <a
-          className="link link-primary inline-flex items-center gap-1 self-start text-sm"
-          href={view.link}
-          target="_blank"
-          rel="noopener noreferrer"
-          data-testid="dns-link"
-        >
-          {fill(w["setup.destination.guide.open"], { provider })}
-          <ExternalLink aria-hidden size={16} strokeWidth={1.75} />
-        </a>
-      )}
+      {/* daisyUI `collapse`, so a closed section lays out nothing that could escape it. */}
+      <details className="group collapse min-w-0 rounded-none border-t border-base-300" data-testid="dns-steps">
+        <summary className="collapse-title flex min-h-11 items-center gap-2 p-0 text-sm font-semibold text-primary">
+          <ChevronDown {...ICON} className="transition-transform group-open:rotate-180" />
+          {w["setup.connect.steps"]}
+        </summary>
+        <div className="collapse-content grid min-w-0 gap-2 p-0 pb-2 text-sm">
+          <ol className="steps steps-vertical">
+            {view.steps.map((step) => (
+              <li key={step.key} className="step step-primary text-left" data-testid="dns-step">
+                {fill(w[step.key], step.vars)}
+              </li>
+            ))}
+          </ol>
+          <span className={`${QUIET} wrap-anywhere`} data-testid="dns-full-name">
+            {fill(w["setup.destination.guide.full-name"], { host: p.record.name })}
+          </span>
+        </div>
+      </details>
+
+      {waiting ? (
+        <div className="grid gap-1 text-sm" data-testid="dns-wait">
+          <p>{w["setup.connect.wait"]}</p>
+          <p>{w["setup.connect.wait.close"]}</p>
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -158,8 +159,8 @@ const SEND_ANSWER = {
 /** One address and one press: the steps above go to whoever runs the address, and their reply comes to the buyer. */
 export function SendSteps(p: {
   host: string;
-  /** Runs before the send; `false` sends nothing. Setup saves its last step here, so no mail names an unsaved address. */
-  prepare?: () => Promise<boolean>;
+  /** The address was live before, so no connected mail follows. */
+  again?: boolean;
   words: DestinationWords;
 }): React.JSX.Element {
   const w = p.words;
@@ -167,7 +168,8 @@ export function SendSteps(p: {
   const [to, setTo] = useState("");
   const [busy, startSending] = useTransition();
   const [answer, setAnswer] = useState<WebPersonSend | null>(null);
-  const key = answer === null ? null : SEND_ANSWER[answer.outcome === "refused" ? answer.because : answer.outcome];
+  const said = answer === null ? null : SEND_ANSWER[answer.outcome === "refused" ? answer.because : answer.outcome];
+  const key = said === "setup.connect.send.sent" && p.again === true ? "setup.connect.send.sent.again" : said;
   return (
     <form
       className="grid w-full max-w-md min-w-0 gap-2"
@@ -176,7 +178,6 @@ export function SendSteps(p: {
         event.preventDefault();
         setAnswer(null);
         startSending(async () => {
-          if (p.prepare !== undefined && !(await p.prepare())) return;
           const sent = await sendToWebPerson({ host: p.host, to }).catch((): WebPersonSend => ({ outcome: "failed" }));
           setAnswer(sent);
           if (sent.outcome === "sent") setTo("");

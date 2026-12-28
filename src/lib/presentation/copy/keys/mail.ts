@@ -15,10 +15,12 @@ export const MAIL_COPY = Object.freeze({
   // were sent, where the report stays, and the by-hand way when a link fails.
   "optout.changes.title": "What This Changes",
   "optout.changes.followups": "Follow-up emails about your free report",
+  "optout.changes.followups.page": "Follow-up emails about your free page",
   "optout.changes.signin": "Sign-in links, if you have an account",
   "optout.changes.account": "Receipts and account emails, if you have an account",
   "optout.changes.stopped": "Stopped",
   "optout.changes.still": "Still sent",
+  "optout.page": "The page we wrote stays at its link.",
   "optout.report": "The page you asked for stays yours, and your free report stays at its address. To take the report down, write to {address}.",
 
   // The shell's keys: the product's own name, transcribed, and the whole-mail lines.
@@ -83,13 +85,25 @@ export const MAIL_COPY = Object.freeze({
   "mail.setupReminder.heading": "Finish Setup for Your First Page",
   "mail.setupReminder.action": "Finish Setup",
   "mail.setupReminder.written": "Your first page is written and waiting.",
-  "mail.setupReminder.connect": "One setting at {provider} puts it live.",
+  // Setup is done and only the record is missing: the mail then carries it.
+  "mail.setupReminder.line.subject": "Your first page needs one line",
+  "mail.setupReminder.line.heading": "One Line Puts Your Page Live",
+  // A line already there and wrong: elsewhere, or behind the proxy.
+  "mail.setupReminder.check.subject": "Check the line you added",
+  "mail.setupReminder.check.heading": "Check the Line You Added",
+  "mail.setupReminder.check.body": "Your line points elsewhere, or Cloudflare’s proxy is on. Change it to match this.",
   "mail.setupReminder.connectAny": "Connecting your website puts it live.",
   // SPEC §5: the connect steps a buyer sends to their web person, who never asked for mail from us.
   "mail.webPerson.subject": "Add one DNS record for {domain}",
   "mail.webPerson.heading": "Add One DNS Record for {domain}",
+  // A record already there is checked, not added.
+  "mail.webPerson.check.subject": "Check one DNS record for {domain}",
+  "mail.webPerson.check.heading": "Check One DNS Record for {domain}",
+  "mail.webPerson.check.safe": "Only this record needs a look. The website and email stay as they are.",
   "mail.webPerson.preheader": "One record, about 5 minutes. Reply to reach the person who asked.",
-  "mail.webPerson.intro": "Someone at {domain} asked us to send you these steps. Replying reaches them, not us.",
+  "mail.webPerson.intro": "{email} uses ReachKit to publish pages at {host}, and asked us to send you this.",
+  "mail.webPerson.safe": "It adds one record. The website and email stay as they are.",
+  "mail.webPerson.done": "Once it’s saved, you’re done. We tell them when it works.",
   "mail.reason.webPerson": "Someone at {domain} typed your address to send you this. We use it for nothing else.",
 
   // What `POST /api/lead` answers with. The adapter maps each arm of `captureLead()` to one of
@@ -113,9 +127,14 @@ export const MAIL_COPY = Object.freeze({
   // The lifetime is SPEC §3's 24 h, the OTP expiry Supabase is set to.
   "mail.magicLink.body": "One click signs you in on this device. The link works once and expires in 24 hours.",
   "mail.magicLink.action": "Sign In",
+  // Under the button of every mail that carries a sign-in link.
+  "mail.signsIn": "This button can sign you in, so please don’t forward this mail.",
   "mail.magicLink.paid.subject": "You’re in: first page is next",
   "mail.magicLink.paid.heading": "You’re In",
-  "mail.magicLink.paid.line": "Two quick checks and one line to paste. Then we do the rest.",
+  "mail.magicLink.paid.line": "One quick check and one line to paste. Then we do the rest.",
+  // The return from Stripe may have used the link already, so it promises setup and never one click.
+  "mail.magicLink.paid.body": "Set up on your phone or your computer. If you’re asked to sign in, enter the email below for a fresh link.",
+  "mail.magicLink.paid.action": "Open Setup",
 
   // The 15-minute chase: the payment succeeded, and here is a working link.
   "mail.account.chase.subject": "Payment received",
@@ -126,6 +145,25 @@ export const MAIL_COPY = Object.freeze({
   "mail.account.second_purchase.subject": "We took a second payment",
   "mail.account.second_purchase.preheader": "You still have one subscription.",
   "mail.account.no_second_subscription": "A second payment from this address went through, but it bought no second subscription. You still have one account, one site and one running subscription; nothing else was created.",
+
+  // Their running subscription is one they had cancelled, so a second purchase likely meant to keep it.
+  "mail.account.second_purchase.ends_on": "Your running subscription ends on {date}. To keep it, press Resume My Subscription in Settings.",
+  // Says where to ask, and promises nothing: a refund is made by hand.
+  "mail.account.second_purchase.ask": "About the second payment, reply to this mail.",
+
+  // The same payment where the account was deleted: nothing runs, so nothing may be said to.
+  "mail.account.closed_payment.subject": "Your payment reached a closed account",
+  "mail.account.closed_payment.heading": "Your Account Is Closed",
+  "mail.account.closed_payment.preheader": "No subscription is running.",
+  "mail.account.closed_payment.line": "A payment from this address went through, but your ReachKit account is closed. No subscription is running.",
+  "mail.account.closed_payment.ask": "About this payment, reply to this mail.",
+
+  // A customer whose account had ended or whose card had failed, and whose new payment brought it back.
+  "mail.cameBack.subject": "Your account is running again",
+  "mail.cameBack.line": "Your payment went through. Your account is back, with your settings as you left them.",
+  "mail.cameBack.one": "Your new subscription is the only one running. Any earlier one has ended.",
+  "mail.cameBack.pages": "Your pages are live, at the same addresses as before.",
+  "mail.cameBack.paused": "Publishing is off, so no new pages go live. Turn it on in Settings › Pages.",
 
   // The one way to reach a person. One key, so the address is written once.
   "mail.account.reach_a_person": "To reach a person, reply to this mail.",
@@ -184,7 +222,7 @@ export const MAIL_COPY = Object.freeze({
   "mail.weekly.standing": "Your Overview shows where each page stands this week.",
   // The first row while the hosted address waits for its record, every Monday until it is
   // connected.
-  "mail.weekly.connect": "Your pages are written but can't go live at {host} yet. Add one line at the company you bought your address from.",
+  "mail.weekly.connect": "Your pages are written but can't go live at {host} yet. Add one line where you manage your address.",
   "mail.weekly.connect.action": "Connect Your Website",
   "mail.weekly.next": "This Week’s Pages",
   // An empty week says the week's supply, as This week's supply line does.
@@ -204,6 +242,8 @@ export const MAIL_COPY = Object.freeze({
   "mail.weekly.next.edit": "Edit",
   "mail.weekly.next.all": "See All {n} in This Week",
   "mail.weekly.calm": "Nothing needs you this week. Each page goes live at {time} on its day.",
+  // The first Monday mail after the address connects, while the main site has no known link to it.
+  "mail.weekly.menu-link": "Optional: a “Blog” link to {host} in your website’s menu helps Google find your pages. Paste this code, or send it to whoever runs your website.",
   "mail.weekly.hi": "Hi {name}, here’s week {week} for {business}.",
   "mail.weekly.hi.unnamed": "Here’s week {week} for {business}.",
   "mail.weekly.pace": "Google finds a new page in a few days to a few weeks. Reaching Google's first page can take months.",
@@ -229,11 +269,8 @@ export const MAIL_COPY = Object.freeze({
 
   // A hosted address still waiting for its record: no page goes live there until it is connected,
   // so this mail names no moment.
-  "mail.draftReady.dest.addressNotConnected": "This page can't go live at {site} until your website is connected. Add the line below at the company you bought your address from.",
+  "mail.draftReady.dest.addressNotConnected": "This page can't go live at {site} until your website is connected.",
   "mail.draftReady.dest.addressNotConnected.noRecord": "This page can't go live at {site} until your website is connected. Your Overview shows the one line to add.",
-  "mail.draftReady.record.type": "Type",
-  "mail.draftReady.record.name": "Name",
-  "mail.draftReady.record.value": "Value",
   "mail.draftReady.waiting.subject": "Your page waits for your website",
   "mail.draftReady.waiting.preheader": "Connect your website and it goes live.",
 
@@ -338,7 +375,7 @@ export const MAIL_COPY = Object.freeze({
   "mail.account.destinationBroken.subject": "Visitors can’t open {host}",
   "mail.account.destinationBroken.preheader": "New pages wait, and nothing is lost.",
   "mail.account.destinationBroken.held": "New pages waiting",
-  "mail.account.destinationBroken.action": "Check Your Setting",
+  "mail.account.destinationBroken.action": "Check Your Connection",
 
   // ── The mail shell ──
 
@@ -348,6 +385,7 @@ export const MAIL_COPY = Object.freeze({
   // The footer line, why this mail arrived, one per kind. `mail.reason.report` takes the removal
   // address as a slot: `removal.address` is its one home in the product.
   "mail.reason.magicLink": "If you didn't ask for this, ignore it. Nothing changes.",
+  "mail.reason.cameBack": "Sent once, because this email address was used to pay for ReachKit.",
   "mail.reason.report": "Own this site and want the report taken down? Write to {address}.",
   "mail.reason.firstPage": "Sent once, because you asked for it.",
   "mail.reason.draftReady": "Sent for each new page until your first Monday mail, unless you keep it on. Turn it off in Settings › Pages.",
@@ -375,7 +413,7 @@ export const MAIL_COPY = Object.freeze({
 
   // The headings S20 gives these kinds; a page's own title travels in its frame.
   "mail.magicLink.heading": "Sign In to ReachKit",
-  "mail.magicLink.fact.for": "for",
+  "mail.magicLink.fact.for": "Your email",
   "mail.draftReady.heading": "Your Next Page Is Ready",
   "mail.draftReady.fact.search": "search",
   "mail.draftReady.fact.answeredBy": "buyers find instead",

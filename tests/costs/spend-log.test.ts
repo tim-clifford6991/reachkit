@@ -86,7 +86,7 @@ describe("npm run costs — billed beside recorded, against the test sites' day"
     expect(at([row(cap - 1)]).today.state).toBe("warn");
     expect(at([row(cap + 1)]).today.state).toBe("over");
     expect(at([row(1, cap + 1)]).today.state).toBe("over");
-    expect(render(at([row(cap + 1)]))).toContain("OVER: today's spend has reached €8.92. Stop and ask the owner");
+    expect(render(at([row(cap + 1)]))).toContain("OVER: today's spend has reached €9.35. Stop and ask the owner");
   });
 
   it("falls back to the vendor's own day total where no reading stands at the day's opening", () => {

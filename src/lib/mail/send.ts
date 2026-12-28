@@ -5,6 +5,8 @@
 // leaves twice: as a link in both bodies and as RFC 8058's headers, since an inbox does not read
 // the body. It never throws and retries nothing; the caller's `event` makes a retry of the same
 // occasion one mail.
+import { isOwnerAlias } from "@/lib/account/owner";
+import { recordOpsEvent } from "@/lib/ops/events";
 import type { CopyKey } from "@/lib/presentation/copy";
 import type { CopyVars, MailBlock } from "./blocks/types";
 import { MAIL_KINDS, type MailKind } from "./kinds";
@@ -32,6 +34,8 @@ interface SendCommon {
   footerLinks?: readonly { label: CopyKey; href: string }[];
   /** The occasion this mail tells (a draft, a touch, a request), never its text: a retry names the same one, another occasion another. */
   event: string;
+  /** Only the page-ready mail says so: its page is the customer's first. */
+  firstPage?: boolean;
   /** Where a reply goes, where it is a person and not our mailbox. */
   replyTo?: string;
 }
@@ -74,7 +78,7 @@ async function consultOneStore(m: SendInput): Promise<Stopped | "send"> {
   if (stoppable === "toggle") {
     // `userId` is required by the type for every `'toggle'` kind.
     const userId = (m as { userId: string }).userId;
-    const answer = await stoppedByPreference({ userId, kind: m.kind });
+    const answer = await stoppedByPreference({ userId, kind: m.kind, firstPage: m.firstPage });
     if (answer === "stopped") return { sent: false, reason: "preference-off" };
     if (answer === "unreadable") return { sent: false, reason: "preference-unreadable" };
     return "send";
@@ -149,6 +153,8 @@ export async function sendEmail(input: SendInput): Promise<SendResult> {
 
   if (result.ok) {
     log({ kind: m.kind, recipient, outcome: "sent", omitted, vendorId: result.id });
+    // The owner's page lists what the test customer was sent.
+    if (isOwnerAlias(m.to)) await recordOpsEvent("test_customer_mail", m.to.toLowerCase(), m.kind);
     return { sent: true, id: result.id };
   }
 

@@ -42,8 +42,6 @@ const PURGE_ORDER: readonly {
   readonly column: string;
   readonly from: "scanIds" | "siteIds" | "userIds" | "hostedHosts" | "ownDomains" | "freeReadIds";
 }[] = Object.freeze([
-  // Tickets an earlier version of the danger zone wrote.
-  { table: "danger_tickets", column: "site_id", from: "siteIds" },
   // The customer's corrections to what we read off their site — what they removed, added, reworded
   // and switched off. It carries no cascade, so this row is what removes it, and it must stand
   // before `sites` for the same reason every row here does.

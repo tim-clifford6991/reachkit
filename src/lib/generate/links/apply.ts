@@ -82,14 +82,16 @@ export function applyLinks(
   });
   linkMentions(lines, [...chosen.values(), ...live.values()], linked);
 
-  // The site's own pages the body reached, and how many more it is owed.
-  const reached = a.targets.filter((target) => {
+  // The site's own pages the body reached, and how many more it is owed. The contact page is where a line leads, never a
+  // page to read next.
+  const related = a.targets.filter((target) => target.source !== "site" || target.purpose !== "contact");
+  const reached = related.filter((target) => {
     const key = urlKey(target.url);
     return target.source === "site" && key !== null && linked.has(key);
   }).length;
   let owed = Math.max(0, CROSS_LINKS.SITE_MIN - reached);
   let listed = 0;
-  const missing = a.targets.filter((target) => {
+  const missing = related.filter((target) => {
     const key = urlKey(target.url);
     if (key === null || linked.has(key) || listed === CROSS_LINKS.LISTED_MAX) return false;
     if (target.source === "site") {
@@ -103,7 +105,7 @@ export function applyLinks(
   if (missing.length === 0 || a.appendMissing === false) return dedupeLinks(lines.join("\n"));
 
   const lead = a.appendLead === undefined ? [] : [`${a.appendLead}:`, "", ...liftLead(lines, a.appendLead)];
-  const list = [...lead, ...missing.map((target) => `- [${safeLabel(target.label)}](${safeHref(target.url)})`)];
+  const list = [...lead, ...missing.map(listItem)];
   const under = a.appendUnder === undefined ? -1 : lines.findIndex((line) => line.trim() === `## ${a.appendUnder}`);
   // The end of that section: the next H2, or the end of the body.
   const next = under < 0 ? -1 : lines.findIndex((line, index) => index > under && /^##[ \t]/.test(line));
@@ -123,18 +125,39 @@ function withLead(markdown: string, lead: string | undefined): string {
   return lines.join("\n");
 }
 
+/** The lines that stand as a body's lead block, its lead line included, and the block's links as list items; `null` where
+ *  the body has none. */
+function leadBlock(lines: readonly string[], lead: string): { at: number; count: number; items: string[] } | null {
+  for (const [at, line] of lines.entries()) {
+    const one = `- ${line.slice(lead.length + 2)}`;
+    if (line.startsWith(`${lead}: `) && LINK_ITEM_RE.test(one)) return { at, count: 1, items: [one] };
+    if (line !== `${lead}:`) continue;
+    const rest = lines.slice(at + 2), end = rest.findIndex((each) => !LINK_ITEM_RE.test(each)), items = end < 0 ? rest : rest.slice(0, end);
+    return { at, count: 2 + items.length, items };
+  }
+  return null;
+}
+
 /** The lead blocks a body already holds (an update keeps the live page's), taken out of `lines` as their list items. */
 function liftLead(lines: string[], lead: string): string[] {
   const items: string[] = [];
-  for (let at = 0; at < lines.length; at++) {
-    const one = `- ${lines[at]!.slice(lead.length + 2)}`;
-    if (lines[at]!.startsWith(`${lead}: `) && LINK_ITEM_RE.test(one)) items.push(...lines.splice(at--, 1).map(() => one));
-    if (lines[at] !== `${lead}:`) continue;
-    const count = lines.slice(at + 2).findIndex((line) => !LINK_ITEM_RE.test(line));
-    items.push(...lines.splice(at, 2 + (count < 0 ? lines.length - at - 2 : count)).slice(2));
-    at--;
+  for (let block = leadBlock(lines, lead); block !== null; block = leadBlock(lines, lead)) {
+    items.push(...block.items);
+    lines.splice(block.at, block.count);
   }
   return items;
+}
+
+const listItem = (page: { url: string; label: string }): string => `- [${safeLabel(page.label)}](${safeHref(page.url)})`;
+
+/** A body with one more page at the end of the list it has under `lead`, every other line as it was, and the line added;
+ *  `null` where it has no list or the list is full. */
+export function withListed(markdown: string, lead: string, page: { url: string; label: string }): { markdown: string; added: string } | null {
+  const lines = markdown.split("\n"), block = leadBlock(lines, lead), added = listItem(page);
+  if (block === null || block.items.length === 0 || block.items.length >= CROSS_LINKS.LISTED_MAX) return null;
+  if (block.count === 1) lines.splice(block.at, 1, `${lead}:`, "", ...block.items, added);
+  else lines.splice(block.at + block.count, 0, added);
+  return { markdown: lines.join("\n"), added };
 }
 
 /** "our Acme alternatives page": a mention of one of the site's own pages, outside a code span or a link. */

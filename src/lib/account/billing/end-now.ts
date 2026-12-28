@@ -16,9 +16,12 @@
 // **The vendor first.** A store write that landed before the vendor call
 // failed would leave a customer with no access and a live subscription
 // still charging them.
-import { stripe, type Stripe } from "../stripe/client";
+import { reportIncident, tellOnce } from "@/lib/mail/ops/incident";
+import { reportCustomer } from "@/lib/mail/ops/paid";
+import { stripe, type Stripe, type StripeMode } from "../stripe/client";
+import { accountMode, crossesMode } from "../stripe/mode";
 import { isTransient, redeliver } from "../stripe/transient";
-import { hasEnded, testOnLiveAccount } from "./status";
+import { hasEnded } from "./status";
 import { billingStore } from "./store";
 
 export type EndSubscriptionNow =
@@ -38,14 +41,15 @@ export async function endSubscriptionNow(
   const read = await store.account(userId);
   if (!read.ok || read.account === null) return { ok: false, reason: "store" };
   const account = read.account;
+  const mode = accountMode(account);
 
   // A subscription the vendor already reports cancelled has nothing left to stop.
   const held = account.stripe_subscription_id !== null && account.plan_status !== "canceled" ? [account.stripe_subscription_id] : [];
   try {
     // Listed before anything ends, and the held one last, so a failure on the way leaves the account as it was.
-    const others = which === "every" && account.stripe_customer_id !== null ? await liveOn(account.stripe_customer_id) : [];
+    const others = which === "every" && account.stripe_customer_id !== null ? await liveOn(account.stripe_customer_id, mode) : [];
     for (const id of [...others.filter((other) => !held.includes(other)), ...held]) {
-      await stripe().subscriptions.cancel(id).catch(unlessMissing);
+      await stripe(mode).subscriptions.cancel(id).catch(unlessMissing);
     }
   } catch (error) {
     console.warn(JSON.stringify({ event: "billing_end_now", outcome: "vendor" }));
@@ -64,20 +68,21 @@ export async function endSubscriptionNow(
 
   const stamped = await store.stampCancelled(userId, at);
   if (!stamped.ok) return { ok: false, reason: "store" };
+  if (held.length > 0 && account.cancelled_at === null && account.stripe_customer_id !== null && mode === "main") await reportCustomer("cancelled", account.stripe_customer_id);
 
   return { ok: true, endedAt: at };
 }
 
 /** Stripe answers what has already ended, or a customer it no longer holds, as missing: there is nothing left to stop. */
-function unlessMissing(error: unknown): void {
+export function unlessMissing(error: unknown): void {
   if ((error as { code?: unknown }).code !== "resource_missing") throw error;
 }
 
 /** Every subscription on this customer that has not ended; with no status asked, Stripe leaves out the cancelled ones alone. */
-async function liveOn(customer: string): Promise<string[]> {
+async function liveOn(customer: string, mode: StripeMode): Promise<string[]> {
   const live: string[] = [];
   try {
-    for await (const each of stripe().subscriptions.list({ customer, limit: 100 }, { timeout: 10_000 })) {
+    for await (const each of stripe(mode).subscriptions.list({ customer, limit: 100 }, { timeout: 10_000 })) {
       if (each.status !== "incomplete_expired") live.push(each.id);
     }
   } catch (error) {
@@ -87,15 +92,20 @@ async function liveOn(customer: string): Promise<string[]> {
 }
 
 /** SPEC §3: a full refund or an opened dispute ends access and paid generation at once; a partial refund changes nothing. */
-export async function onRefundOrDispute(event: Stripe.Event): Promise<{ ended: boolean }> {
+export async function onRefundOrDispute(event: Stripe.Event, mode: StripeMode = "main"): Promise<{ ended: boolean }> {
   let charge: Stripe.Charge;
   if (event.type === "charge.refunded") {
     charge = event.data.object as Stripe.Charge;
     if (!charge.refunded) return { ended: false };
   } else {
-    const named = (event.data.object as Stripe.Dispute).charge;
+    const dispute = event.data.object as Stripe.Dispute, named = dispute.charge;
+    // Before anything that can fail: the deadline runs whether or not the account is found.
+    if (mode === "main" && event.livemode !== false) {
+      const due = dispute.evidence_details?.due_by ?? null;
+      await tellOnce("payment-dispute", dispute.id, () => reportIncident({ occasion: "payment-dispute", disputeId: dispute.id, dueBy: due === null ? null : new Date(due * 1000).toISOString() }));
+    }
     try {
-      charge = typeof named === "string" ? await stripe().charges.retrieve(named) : named;
+      charge = typeof named === "string" ? await stripe(mode).charges.retrieve(named) : named;
     } catch (error) {
       // Only a passing failure is worth Stripe's redelivery; a charge Stripe cannot find is logged and answered 200.
       if (isTransient(error)) redeliver("dispute_charge");
@@ -108,17 +118,19 @@ export async function onRefundOrDispute(event: Stripe.Event): Promise<{ ended: b
   const read = await billingStore().accountByStripeCustomer(typeof charge.customer === "string" ? charge.customer : charge.customer.id);
   if (!read.ok) redeliver("account");
   const account = read.account;
-  if (testOnLiveAccount(event.livemode, account)) {
+  if (await crossesMode(mode, event.livemode, account)) {
     console.warn(JSON.stringify({ event: "billing_test_mode_refused", type: event.type }));
     return { ended: false };
   }
   // Already ended, so a redelivery calls Stripe for nothing and moves no date.
   if (account === null || hasEnded(account, new Date())) return { ended: false };
   // A restart shares the customer with its old charges and any cancelled duplicate: only the held subscription's charge ends it.
-  const paidFor = await subscriptionOfCharge(charge);
+  const paidFor = await subscriptionOfCharge(charge, mode);
   if (paidFor === null || paidFor !== account.stripe_subscription_id) {
     // Unresolved is never taken for the held subscription: a person decides, and access stays on meanwhile.
     console.warn(JSON.stringify({ event: "billing_refund_not_held", resolved: paidFor !== null, needsPerson: paidFor === null }));
+    const customerId = account.stripe_customer_id;
+    if (paidFor === null && mode === "main" && customerId !== null) await tellOnce("refund-by-hand", charge.id, () => reportIncident({ occasion: "refund-by-hand", because: "unmatched", customerId }));
     return { ended: false };
   }
   const ended = await endSubscriptionNow(account.id);
@@ -127,12 +139,12 @@ export async function onRefundOrDispute(event: Stripe.Event): Promise<{ ended: b
 }
 
 /** The subscription a charge paid for, through its invoice payment; `null` where Stripe names none. A passing failure redelivers. */
-async function subscriptionOfCharge(charge: Stripe.Charge): Promise<string | null> {
+async function subscriptionOfCharge(charge: Stripe.Charge, mode: StripeMode): Promise<string | null> {
   const intent = charge.payment_intent;
   if (intent === null) return null;
   try {
     const payment = { type: "payment_intent", payment_intent: typeof intent === "string" ? intent : intent.id };
-    const paid = await stripe().invoicePayments.list({ payment, expand: ["data.invoice"], limit: 1 }, { timeout: 10_000 });
+    const paid = await stripe(mode).invoicePayments.list({ payment, expand: ["data.invoice"], limit: 1 }, { timeout: 10_000 });
     const invoice = paid.data[0]?.invoice;
     const parent = typeof invoice === "object" && invoice !== null && "parent" in invoice ? invoice.parent : null;
     const subscription = parent?.type === "subscription_details" ? (parent.subscription_details?.subscription ?? null) : null;

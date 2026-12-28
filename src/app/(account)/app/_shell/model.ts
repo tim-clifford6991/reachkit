@@ -56,6 +56,8 @@ export interface WaitingPage {
   goesLiveAt: Date | null;
   /** What holds it, stated where its time would be. */
   held: PageHold | null;
+  /** When the first page entered review; absent on every later page. */
+  arrived?: Date;
 }
 
 export interface ShellModel {

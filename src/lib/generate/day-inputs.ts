@@ -1,14 +1,16 @@
 // SPEC §7 *Every day has a new page* — what a day's write reads once for the day, before any topic's pack is built.
 import { undatedPrice } from "@/lib/fact-changes/match";
 import { endingPrices } from "@/lib/fact-changes/store";
+import { withoutPlace } from "@/lib/locale/place";
 import { writingLocale } from "@/lib/locale/site";
 import { sitePagesFor, type Opportunity } from "@/lib/opportunities";
 import type { StoredReport } from "@/lib/scan/report";
 import { newSite } from "./day-refresh";
+import { withBefore } from "./fact";
 import { clusterLinkTargets, knownLinkTargets as knownContentTargets, siteLinkTargets, type LinkTarget } from "./links/select";
 import { targetSearches } from "./pipeline";
 import { siteRulesOf } from "./pipeline/battery";
-import { allowedFacts, readAllFacts, readDemoPhrases } from "./pipeline/grounding";
+import { allowedFacts, readAllFacts, readDemoPhrases, withoutMovedDays } from "./pipeline/grounding";
 import { confirmedForWriting } from "./voice/confirmed";
 import { siteWritingMarket } from "./voice/market";
 import { generateStore, type SiteFacts } from "./store";
@@ -48,13 +50,16 @@ export async function dayInputs(a: { siteId: string; site: SiteFacts; report: St
   const known = await store.knownPages(a.siteId);
   const linksFor = (o: Opportunity): LinkTarget[] => {
     const selfUrl = o.family === "improve" ? o.targetRef : null;
+    // The town a local business serves is on most of its pages: sharing it brings no page near the topic.
+    const serves = site.market?.current?.serves;
+    const query = serves == null ? (o.targetQuery ?? "") : withoutPlace(o.targetQuery ?? "", serves);
     const chosen: LinkTarget[] = [
-      ...siteLinkTargets({ domain: site.domain, inventory, query: o.targetQuery ?? "", selfUrl }),
+      ...siteLinkTargets({ domain: site.domain, inventory, query, selfUrl }),
       ...clusterLinkTargets(earlier),
     ];
     return [
       ...chosen,
-      ...knownContentTargets(known, { domain: site.domain, query: o.targetQuery ?? "", selfUrl, already: chosen }),
+      ...knownContentTargets(known, { domain: site.domain, query, selfUrl, already: chosen }),
     ];
   };
   // SPEC §7: every page the site has published or planned, each with its address where the index
@@ -66,10 +71,10 @@ export async function dayInputs(a: { siteId: string; site: SiteFacts; report: St
 
   // The customer's own passages, the pages that speak to the target first, minus the ones they
   // switched off.
-  const facts = allowedFacts(
+  const facts = withoutMovedDays(withBefore(allowedFacts(
     await readAllFacts({ siteId: a.siteId, target: targetSearches(opportunity)[0] }),
     confirmed.factsOff
-  ).filter((sourced) => lasting(sourced.fact.passage));
+  ).filter((sourced) => lasting(sourced.fact.passage)), lasting), new Date());
   // What no page may repeat whole: the site's demo phrases — the ones kept with its knowledge base
   // ride in `factsOff`.
   const demoPhrases = [

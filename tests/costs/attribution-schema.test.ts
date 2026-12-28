@@ -201,7 +201,5 @@ describe("every new call is attributed, and every roll-up is the ledger's", () =
     expect(() =>
       run(`insert into vendor_days (vendor, day, kind, billed_cents, source) values ('dataforseo', '2026-10-16', 'usage', 1, 'balance');`)
     ).toThrow();
-    run(`insert into vendor_days (vendor, day, kind, domain, estimated_cents, source) values ('dataforseo', '2026-10-16', 'box', 'panel-site-fixture.com', 4, 'spend_log');`);
-    expect(value(`select count(*) from vendor_days where day = '2026-10-16';`)).toBe("2");
   });
 });

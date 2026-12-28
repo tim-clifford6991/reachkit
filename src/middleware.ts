@@ -33,6 +33,7 @@ import { env } from "@/lib/config/env";
 import { isProduction } from "@/lib/config/now";
 import { countHostedRequest } from "@/lib/publish/reads/count";
 import { ceilingHour } from "@/lib/scan/report-cache";
+import { testPageTarget } from "@/lib/test-customer/mark";
 import { GATE_PATH_HEADER } from "@/app/(account)/setup/gate";
 import { movedAnswer } from "@/app/(public)/_seo/moved";
 import { contentSecurityPolicy, nonceRoute, type ScriptRule } from "@/app/_root/csp";
@@ -95,13 +96,14 @@ function mintNonce(): string {
 const GONE_PATH = "/gone";
 
 /** The public rows under a guarded segment; a path under no guarded segment is answered without a session anyway.
- *  A leading `:` matches exactly one non-empty segment. */
+ *  A leading `:` matches exactly one non-empty segment. `scripts/hygiene.mjs` fails `audit` when a public screen asks an address missing here. */
 export const PUBLIC_PATHS: readonly string[] = [
   "/api/scan",
   "/api/scan/:scanId/progress",
   "/api/scan/:scanId/reads",
   "/api/report/:domain/correct",
   "/api/report/:domain/retry",
+  "/api/first-page/:leadId",
   "/api/lead",
   // The outside uptime monitor has no session; the route reads job_runs only.
   "/api/health",
@@ -246,7 +248,7 @@ function hostedRewrite(
  * this product's, so an adapter denying them would be denying their own caller. `/api/jobs`
  * matches its own `[[...slug]]` catch-all — the segment is optional. */
 function isAdapterPath(pathname: string): boolean {
-  if (pathname === "/api/stripe/webhook" || pathname === "/api/mail/webhook" || pathname === "/api/ops/trigger") return true;
+  if (pathname === "/api/stripe/webhook" || pathname === "/api/stripe/test-webhook" || pathname === "/api/mail/webhook" || pathname === "/api/ops/trigger") return true;
   return pathname === "/api/jobs" || pathname.startsWith("/api/jobs/");
 }
 
@@ -437,6 +439,14 @@ export async function middleware(
   // destination and never an address: it names its host, so no other host may read it.
   if (pathname.split("/")[1] === HOSTED_LIVE_SEGMENT) {
     return sealed(new NextResponse(null, { status: 404 }));
+  }
+
+  // The test customer's pages, on the app's own host and never for a search engine.
+  const testPage = testPageTarget(pathname, String(ceilingHour()));
+  if (testPage !== null) {
+    const res = NextResponse.rewrite(new URL(testPage, req.url), { request: { headers: forwarded } });
+    res.headers.set("X-Robots-Tag", "noindex, nofollow");
+    return sealed(res);
   }
 
   // An address an earlier ReachKit published. Decided here, after the hosted edge, so a customer's

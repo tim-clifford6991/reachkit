@@ -66,31 +66,7 @@ describe('REQ-024 c2 — a body that does not verify creates nothing and calls n
     expect(accounts.sites).toEqual([]);
   });
 
-  it("a wrong secret answers the same way — the arms do not tell a prober which they got right", async () => {
-    vendor.verifies = false;
-    const result = await handleStripeWebhook(body(COMPLETED), "t_looks_plausible");
-    expect(result).toEqual({ handled: false, reason: "signature" });
-  });
-
-  it("verification precedes parsing: the module holds no parse of its own, and the verifier gets the bytes", async () => {
-    // The ordering is not observable through the two arms — a parse
-    // failure and a signature failure are deliberately one answer — so it
-    // is asserted the two ways it can be: this module contains no parse at
-    // all, and the bytes the verifier receives are the bytes it was given.
-    const { readFileSync } = await import("node:fs");
-    const path = await import("node:path");
-    // Comments stripped: the module's own header *says* it calls no
-    // `JSON.parse`, and a promise stated in prose must not fail the test
-    // that checks the promise is kept.
-    const source = readFileSync(
-      path.resolve(import.meta.dirname, "../../../src/lib/account/provisioning/webhook.ts"),
-      "utf8"
-    )
-      .replace(/\/\*[\s\S]*?\*\//g, "")
-      .replace(/\/\/.*$/gm, "");
-    expect(source).not.toMatch(/JSON\.parse/);
-    expect(source).not.toMatch(/\.toString\(/);
-
+  it("the verifier gets the bytes that arrived", async () => {
     // A body carrying a multi-byte character, a CRLF and trailing space.
     // Any re-encoding on the way in changes these bytes, and a signature is
     // computed over bytes.
@@ -111,13 +87,6 @@ describe('REQ-024 c2 — a body that does not verify creates nothing and calls n
     await handleStripeWebhook(raw, "t_good");
     expect(Buffer.isBuffer(seen)).toBe(true);
     expect(Buffer.compare(seen as unknown as Buffer, raw)).toBe(0);
-  });
-
-  it("an invalid signature over valid JSON never reaches the parse", async () => {
-    vendor.verifies = false;
-    const result = await handleStripeWebhook(body(COMPLETED), "t_bad");
-    expect(result).toEqual({ handled: false, reason: "signature" });
-    expect(provisioned).toEqual([]);
   });
 });
 

@@ -33,6 +33,7 @@ import { serviceWeek } from "@/lib/opportunities/days";
 import { outsideOf } from "@/lib/publish/ceilings";
 import { goesLive, waitsItsTurn, withChecks, type GoesLive } from "@/lib/publish/publishable/goes-live";
 import { readPublishingSettings } from "@/lib/publish/settings";
+import { enteredReviewAt } from "@/lib/publish/settings/save";
 import { readHold, readNeverClaim, readOverdue, readStop } from "./stop";
 import { nextDueOn } from "@/lib/scan/weekly";
 import { lastPass } from "@/lib/scan/deep/pass-end";
@@ -73,6 +74,7 @@ interface ScheduledDraftRow extends DraftStateRow {
   sites?: { language: string | null } | null;
   veto_deadline: string | null;
   passed: boolean | null;
+  first?: unknown;
 }
 
 interface WaitingDraftRow extends ScheduledDraftRow {
@@ -96,7 +98,7 @@ type When = (row: ScheduledDraftRow) => GoesLive;
 async function waiting(siteId: string, when: When): Promise<{ count: number; review: WaitingPage | null }> {
   const { data, error } = await dbAdmin()
     .from("drafts")
-    .select("id, state, scheduled_for, title, veto_deadline, hard_rules_passed, claim_check, transitions, meta, sites(language)")
+    .select("id, state, scheduled_for, title, veto_deadline, hard_rules_passed, claim_check, transitions, meta, first:meta->first_page, sites(language)")
     .eq("site_id", siteId)
     .in("state", WAITING_STATES);
   // Unread throws: an empty answer would say nothing needs the customer. The frame alone reads on without it.
@@ -111,7 +113,9 @@ async function waiting(siteId: string, when: When): Promise<{ count: number; rev
   const rows = (await withChecks(data, await readNeverClaim(siteId))) as WaitingDraftRow[];
   const pages = rows.filter(inReview).map((row): WaitingPage => {
     const { at, held } = when(row);
-    return { draftId: row.id, title: pageTitle(row.title, row.sites?.language), goesLiveAt: at, held };
+    // A first page does not go live one window after its writing, so its own arrival is kept.
+    const arrived = row.first === true ? enteredReviewAt(row.transitions, null) : undefined;
+    return { draftId: row.id, title: pageTitle(row.title, row.sites?.language), goesLiveAt: at, held, ...(arrived === undefined ? {} : { arrived }) };
   });
   // A page with no time yet sorts last: a time the customer can act before
   // is more urgent than one nobody has set.
@@ -145,7 +149,7 @@ async function blogAddress(siteId: string): Promise<string | null> {
 async function pagesOnTheirWay(siteId: string): Promise<ScheduledDraftRow[]> {
   const { data, error } = await dbAdmin()
     .from("drafts")
-    .select("id, state, scheduled_for, veto_deadline, hard_rules_passed, claim_check, title, transitions, correction:meta->correction, sites(language)")
+    .select("id, state, scheduled_for, veto_deadline, hard_rules_passed, claim_check, title, transitions, correction:meta->correction, first:meta->first_page, sites(language)")
     .eq("site_id", siteId)
     .in("state", COMING_STATES);
   if (error !== null) throw new Error(`shell: pages on their way — ${error.message}`);
@@ -234,7 +238,7 @@ const readSite = cache(async function readSite(site: ShellSite) {
   const [stopped, hold, settings, overdue] = await Promise.all([readStop(), readHold(site.siteId), readPublishingSettings(site.siteId), readOverdue(site.siteId)]);
   const now = clock();
   const when: When = (row) =>
-    goesLive({ state: row.state, vetoDeadline: row.veto_deadline === null ? null : new Date(row.veto_deadline), scheduledFor: row.scheduled_for, passed: row.passed }, settings, hold, now, overdue);
+    goesLive({ state: row.state, vetoDeadline: row.veto_deadline === null ? null : new Date(row.veto_deadline), scheduledFor: row.scheduled_for, passed: row.passed, first: row.first === true }, settings, hold, now, overdue);
   return { when, stopped, hold, overdue };
 });
 

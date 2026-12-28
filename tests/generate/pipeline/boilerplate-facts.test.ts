@@ -4,7 +4,7 @@
 import "../env";
 import { describe, expect, it } from "vitest";
 import TATTLY from "./fixtures/tattly-facts-2026-11-05.json";
-import { sitePassages } from "../../../src/lib/generate/pipeline/grounding";
+import { allowedFacts, sitePassages, withoutMovedDays, wordsBefore } from "../../../src/lib/generate/pipeline/grounding";
 import { isNeverRead, isReadForFacts } from "../../../src/lib/site-profile/knowledge/priority";
 
 const tattly = TATTLY.pages.map((page) => ({ ...page, measuredAt: new Date(page.measuredAt) }));
@@ -71,4 +71,23 @@ describe("a fact keeps its subject", () => {
     ["en", "/pricing", "It costs €49 a month, with everything included and no contract.", 1],
   ] as const)("%s %s", (language, path, text, kept) =>
     expect(sitePassages([{ url: `https://example.com${path}`, text }], language)[0]?.passages).toEqual(kept === 1 ? [text] : []));
+});
+
+describe("the words before a fact", () => {
+  const factsOf = (text: string, language: "en" | "de" = "en") =>
+    sitePassages([{ url: "https://example.com/pricing", text }], language)[0]!.passages.map((passage) => ({ fact: { url: "https://example.com/pricing", readAt: new Date("2026-12-21"), passage }, sourceText: text, before: wordsBefore(text, passage) }));
+
+  it.each([
+    ["en", "Does the offer come back?\nNo. After 31 Dec, never again.\nStart by then and keep the lower price while you stay.", []],
+    ["de", "Bis zum 31. Januar.\nWer bis dahin bucht, zahlt für die Grundreinigung nur 99 Euro.", []],
+    ["en", "Written 1 June 2026\nWe bake every loaf by hand in our own shop in Leeds.", [undefined]],
+    ["en", "Fresh every morning.\nWe bake every loaf by hand in our own shop in Leeds.", ["Fresh every morning."]],
+  ] as const)("a stored day is never handed on, nor a fact said after one still to come: %s %s", (language, text, left) =>
+    expect(withoutMovedDays(factsOf(text, language), new Date("2026-12-27T08:03:00Z")).map((each) => each.before)).toEqual(left));
+
+  it("no sentence of a switched-off passage comes back before the next fact", () => {
+    const facts = factsOf("Our baker Paul trained in Lyon for ten years. He still shapes every loaf himself.\nThe shop opens at seven and closes when the bread is gone.");
+    const kept = allowedFacts(facts, [facts.find((each) => each.fact.passage.includes("Paul"))!.fact.passage]);
+    expect(kept.map((each) => [each.before, each.fact.passage])).toEqual([[undefined, "The shop opens at seven and closes when the bread is gone."]]);
+  });
 });

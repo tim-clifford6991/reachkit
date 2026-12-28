@@ -72,7 +72,9 @@ export async function dueFirstPageDeliveries(now: Date): Promise<readonly string
   const read = await leadStore().leadsInFirstPageState(["pending", "written"]);
   if (!read.ok) throw new Error("leads unreadable: first pages");
   return read.leads
+    // The free first page's own flow has its own tick.
     .filter((lead) => {
+      if (lead.flow) return false;
       const due = nextAttemptAt(lead);
       return due !== null && due.getTime() <= now.getTime();
     })
@@ -95,6 +97,8 @@ export async function deliverFirstPage(leadId: string, now = new Date()): Promis
   if (lead.first_page_state === "abandoned") {
     return { delivered: "none", cause: asFailure(lead.first_page_failure) };
   }
+
+  if (lead.flow) return (await import("@/lib/free-page/deliver")).deliverFlowPage(lead, now);
 
   // The 24-hour window runs from the stored first attempt; once closed, nothing is attempted or recorded as delivered.
   const firstAttemptAt =

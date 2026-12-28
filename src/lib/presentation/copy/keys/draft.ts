@@ -12,12 +12,14 @@ export const DRAFT_COPY = Object.freeze({
   // column and the route are all `veto`. In full here: this control stands on
   // the page it acts on.
   "draft.action.veto": "Stop This Page",
+  "draft.action.put-live": "Put This Page Live",
 
   // SPEC §7, "every action answers": the two writes this screen offers say
   // what became of the page. Approve has two sentences and not one with an
   // optional slot: a page whose moment the screen does not hold is told the
   // truth about that rather than a blank where a time should be.
   "draft.answer.veto": "Stopped. This page won’t go live.",
+  "draft.answer.put-live": "Done. This page now goes live on its own.",
   "draft.answer.refused": "That didn’t work, so the page is unchanged. Try again.",
 
   // §9's copy-out, "always shown": its two controls and the chip that says
@@ -265,9 +267,9 @@ export const DRAFT_COPY = Object.freeze({
   // SPEC §7: what the site's own scan's AI answers named or linked, closing the section of the table above.
   "body.answers.lead":
     "On {date} we put {questions} questions that buyers in our market ask to {engines}, and read {answers} answers. None of these questions names our business or a company compared on this page.",
-  "body.answers.named.heading": "Which options does AI name?",
+  "body.answers.named.heading": "Which options did AI name?",
   "body.answers.named": "The table counts the answers that named each option or linked to its website.",
-  "body.answers.linked.heading": "Which options does AI link to?",
+  "body.answers.linked.heading": "Which options did AI link to?",
   "body.answers.linked": "The table counts the answers that linked to each option's website.",
   "body.answers.header": "AI answers",
   "body.answers.count": "{count} of {answers}",
@@ -320,7 +322,7 @@ export const DRAFT_COPY = Object.freeze({
   "draft.next.working": "it’s working, and that shapes next week’s topics.",
   "draft.next.climbing": "it’s still climbing. We check it again every Monday.",
   "draft.next.not_moving": "it has stopped gaining, and that steers what we write next.",
-  "draft.next.too_early": "it’s too early to tell. We check it again every Monday.",
+  "draft.next.too_early": "our last check didn’t find it on Google’s first two pages for its own search. It’s too early to tell, so we check again every Monday.",
   "draft.next.unmeasured": "we check it on Google every Monday. We ask AI about your pages in turn.",
   "draft.live.stop-note.hosted": "Stop takes this page off your site and drops its topic. You can put it back for {putBackDays} days.",
   "draft.live.pause-lead": "To pause every page:",

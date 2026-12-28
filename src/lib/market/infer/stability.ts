@@ -25,8 +25,6 @@ export interface MarketChange {
 /** `sites.market` with the change the latest pass made. */
 export interface StoredMarketWithChange extends StoredMarket {
   lastChange?: MarketChange | null;
-  /** ReachKit's market and rivals, each where the founder left it as shown at setup before any was concluded. */
-  accepted?: { category?: string; rivals?: readonly string[] };
   /** A market the re-score withdrew as read off no words of the site's,
    *  kept as it was; no pass reads it. */
   withdrawn?: Readonly<Record<string, unknown>>;
@@ -234,22 +232,4 @@ export function settleRivals(a: {
     rivals: domains,
     changed,
   };
-}
-
-/**
- * Whether setup's saved rivals are the founder's own: only adding or removing one is their choice.
- * `shown` is what the step showed — ReachKit's own rivals as the site held them, which may be fewer
- * than it concluded. Saving those as they are changes nothing, and a set put back to the concluded
- * one hands the rivals back to ReachKit.
- */
-export function setupRivalsOverridden(a: {
-  marked: boolean;
-  shown: readonly string[];
-  concluded: readonly string[];
-  answer: readonly string[];
-}): boolean {
-  const same = (one: readonly string[], other: readonly string[]): boolean =>
-    new Set(one).size === new Set(other).size && one.every((domain) => other.includes(domain));
-  if (same(a.answer, a.shown)) return a.marked;
-  return !same(a.answer, a.concluded);
 }

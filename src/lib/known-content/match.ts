@@ -1,4 +1,5 @@
-// SPEC §7 — "Known content": is this topic already covered, and by which page?
+// SPEC §7 — "Known content": which page of the site may already cover this topic? A hint: the topic waits until the
+// pass's same-question judgement has answered, and the callers leave out a page it judged apart (`evidence.uncovered`).
 //
 // Pure. The shortlist is read out of Postgres (`store.ts`), the score is
 // `topicSimilarity`'s, and the decision is here — which is what lets the
@@ -32,24 +33,11 @@ export interface PlannedTopic {
   absorbed?: readonly string[];
   /** The business and its tracked rivals, whatever the topic's type: the alternatives to one of them are one question. */
   names?: readonly string[];
-  /** A list or comparison topic only: the business and its tracked rivals, which such a page compares, and the pages naming them. */
-  products?: { names: readonly string[]; pages: readonly KnownPage[] };
 }
 
 /** The business and its tracked rivals, by name. */
 export function productsOf(domain: string, market: Pick<MarketConclusion, "rivals"> | null): string[] {
   return [brandOf(domain), ...(market?.rivals ?? []).map((rival) => rival.name)];
-}
-
-/** A live page whose headings name the products this topic's page would compare, all but at most one and at most one
- *  other: the same products in the same shape are the same question, however the search is worded. */
-function sameProducts(topic: PlannedTopic, page: KnownPage): boolean {
-  const all = topic.products?.names ?? [];
-  if (!page.live || page.url === null || all.length === 0) return false;
-  const asked = all.filter((product) => namesBrand(topic.query ?? "", product));
-  const mine = asked.length >= 2 ? asked : all;
-  const named = all.filter((product) => page.headings.some((heading) => namesBrand(heading, product)));
-  return mine.length >= 3 && mine.filter((p) => !named.includes(p)).length <= 1 && named.filter((p) => !mine.includes(p)).length <= 1;
 }
 
 /** The one product a text asks the alternatives to, or `null`. */
@@ -176,7 +164,7 @@ function better(page: KnownPage, than: KnownPage): boolean {
 
 /**
  * Whether the site already covers this topic: a page close enough in words (the market's list, price or definition question
- * in any wording among them), or else a live page on the same products, or a page asking for the same one product's alternatives.
+ * in any wording among them), or else a page asking for the same one product's alternatives.
  *
  * One threshold, `KNOWN_CONTENT.COVERED_MIN`, read here and nowhere else:
  * the rule is "never write the same page twice", not a per-customer
@@ -185,6 +173,6 @@ function better(page: KnownPage, than: KnownPage): boolean {
 export function alreadyCovered(topic: PlannedTopic, pages: readonly KnownPage[], market?: MarketWords | null): KnownMatch | null {
   const closest = closestKnown(topic, pages, market);
   if (closest !== null && closest.score >= KNOWN_CONTENT.COVERED_MIN) return closest;
-  const [same] = [...pages, ...(topic.products?.pages ?? [])].filter((page) => sameProducts(topic, page) || sameAlternatives(topic, page)).sort((a, b) => (better(a, b) ? -1 : better(b, a) ? 1 : 0));
+  const [same] = pages.filter((page) => sameAlternatives(topic, page)).sort((a, b) => (better(a, b) ? -1 : better(b, a) ? 1 : 0));
   return same === undefined ? null : { page: same, score: pageScore(topic, same, market) };
 }

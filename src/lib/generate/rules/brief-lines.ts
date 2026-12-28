@@ -7,7 +7,7 @@
 import { DISTINCT_HEADINGS, PAGE_BLOCKS, PROSE, REGISTER_FLOOR } from "@/lib/config/constants";
 import { languagePack } from "@/lib/locale/language";
 import type { PageType } from "@/lib/opportunities/types";
-import { UNSUPPORTED_CLAIM } from "../claims/fit";
+import { REACHES_NO_FURTHER, UNSUPPORTED_CLAIM } from "../claims/fit";
 import type { ContextPack } from "../pipeline/pack";
 import { sourcesNeed } from "../templates";
 import { rulesAsked } from "./index";
@@ -26,8 +26,8 @@ const DEMO_PHRASES_TOLD = 25;
 
 const quoted = (phrases: readonly string[]): string => phrases.map((phrase) => `"${phrase}"`).join(", ");
 
-/** How every sentence on a page reads, as `./prose.ts` counts it: a page's writer and a link's sentence are told the same lines. */
-export const PLAIN_PROSE: readonly string[] = [
+/** How every sentence on a page reads, as `./prose.ts` counts it. */
+const PLAIN_PROSE: readonly string[] = [
   "Write plain statements: say what a thing is or does (\"X is Y\", \"X does Y\"), and never define it by what it is not. Mix sentence lengths: a sentence of a few words beside a longer one, and never three sentences of one shape in a row.",
   `Join two clauses with a full stop, a comma or "and", never a dash: at most two dashes on the whole page. Say no sentence, and no run of ${PROSE.repeatedSentence.minWords} words or more, more than ${PAGE_BLOCKS.taglineRepeats} times on the page. Each item of a list is its own sentence, with no label repeated down the list.`,
   `Say a promise or tagline of the business at most ${PAGE_BLOCKS.taglineRepeats} times on the whole page.`,
@@ -44,6 +44,7 @@ export const RULE_BRIEF: Readonly<Record<HardRule, (a: BriefLineInputs) => strin
   grounding: (a) => [
     "Write from `pack` only. `pack.facts` are read off this business's own pages, `pack.claims` off public ones; `pack.profile` is what the business sells and how. State nothing about the business, the market, a competitor, a price, people, places or the trade that none of them carries: no anecdote, custom, habit or background detail, and no \"only\", \"always\", \"never\", \"every\" or \"the main reason\" that goes further than the words of the passage it stands on. Only a plain explanation of how something works needs no source, and that something is safe or good for health always needs one.",
     "Say a business fact as the business telling its own customer, in your own sentence, with every figure, price, name and condition exactly as the fact states it, and link its `url`. It backs a statement about this business only: an absolute about others that no claim of `pack.claims` states (\"nothing else shows this\", \"the only one\", \"no other tool\") is left out, whoever's page says it. Never quote the business's own pages: no blockquote of them, and no \"our site says\".",
+    "A fact's `before` is what its page says just before it, there to read the fact by and no point of its own. Where a fact or a claim points to a date, a price, an offer, a plan or a condition it does not name, as \"by then\" or \"this offer\" does, name it as `before` states it, in the same sentence. Where `before` does not state it, or the fact has none, leave the fact out: never write of a \"stated\" or \"given\" date, price or condition the page does not give.",
     "Never invent a byline, an author biography, a persona or a quotation. The page prints its own byline and dates: write neither.",
     "Never invent a testimonial or a review.",
     "Never say the page's claims were tested, trialled or benchmarked.",
@@ -67,7 +68,7 @@ export const RULE_BRIEF: Readonly<Record<HardRule, (a: BriefLineInputs) => strin
     (a.pack.pair !== undefined ? " It says which reader should choose the competitor and which should choose this business, each by name with its price where a fact holds one, linked, and that this business is ours." : a.pack.type === "listicle" ? " It is a pick for each need: for two to four needs a buyer of this has, the one of the options that fits it, by name, with its price where a fact holds one, linked." : "") +
     (a.pack.type === "offering" ? "" : ownPlace(a.pack)),
   required_blocks: (a) =>
-    `\`takeaways\`: ${PAGE_BLOCKS.takeaways.min} to ${PAGE_BLOCKS.takeaways.max} key takeaways, one sentence each, each a point a section makes with its source linked there.${a.pack.type === "offering" ? "" : " Unless the target names this business, no item names it, or says what it does, where \`answer\` already names it: give that item to another point the reader needs."} \`closing\`: one line that points the reader to the one action this page's reader should take, linking the page in \`pack.links\` where they take it and offering only what \`pack\` says is there: one plan is never "plans" to compare.`,
+    `\`takeaways\`: ${a.pack.first !== undefined ? "one to three" : `${PAGE_BLOCKS.takeaways.min} to ${PAGE_BLOCKS.takeaways.max}`} key takeaways, one sentence each, ${a.pack.first !== undefined ? "each a fact that helps decide this one question and that `answer` and the sections leave to it, with a few of its words linked to its source. A price, a supplier or a detail of something the question does not ask about is none: return one takeaway rather than fill the list." : "each a point a section makes with its source linked there."}${a.pack.type === "offering" ? "" : " Unless the target names this business, no item names it, or says what it does, where \`answer\` already names it: give that item to another point the reader needs."} \`closing\`: one line that points the reader to the one action this page's reader should take, linking the page in \`pack.links\` where they take it — the one whose \`purpose\` is \`contact\` where the line asks them to call, write, visit or book — and offering only what \`pack\` says is there: one plan is never "plans" to compare.`,
   distinct_headings: () =>
     `No two section headings ask the same thing: none shares ${Math.round(DISTINCT_HEADINGS.overlap * 100)}% of another's words or opens with the same ${DISTINCT_HEADINGS.opening} words.`,
   // The title is the row's: the writer is told it, never its rules.
@@ -83,8 +84,8 @@ export const RULE_BRIEF: Readonly<Record<HardRule, (a: BriefLineInputs) => strin
   standalone_lead: (a) =>
     `Open each section's \`body\` with a sentence that answers its heading on its own, in the heading's words: never open on ${quoted(languagePack(a.pack.locale?.language ?? "en").backReferences)} or any other word that leans on an earlier sentence, and never on a bare yes or no.`,
   // The fit check's own definition, so the page is written to what it is checked against.
-  fit_claim: () =>
-    `${UNSUPPORTED_CLAIM} What is known is \`pack.profile\`, \`pack.facts\` and \`pack.claims\`. Never make an unsupported claim, and never call the business "#1" or the best of a category.`,
+  fit_claim: (a) =>
+    `${UNSUPPORTED_CLAIM} What is known is \`pack.profile\`, \`pack.facts\` and \`pack.claims\`${a.pack.first === undefined ? "" : `, and \`pack.first.pages\`. ${REACHES_NO_FURTHER} Where the reader's question turns on one thing and the pages speak only wider, say what they do say, of what they say it, and ask the reader to check that thing with us before they come, order or pay; never build a sentence, a heading or the description on its being so, least of all where an allergy, a diet, health, safety or money hangs on it`}. Never make an unsupported claim, and never call the business "#1" or the best of a category.`,
   do_not_claim: (a) => {
     const phrases = (a.demoPhrases ?? []).slice(0, DEMO_PHRASES_TOLD);
     return [
@@ -101,7 +102,7 @@ function briefLinesOf(rule: HardRule, a: BriefLineInputs): string[] {
 }
 
 /** The rules the battery will ask of a page written from these inputs: the battery's own switch, handed what the
- *  pipeline hands it (`../pipeline/battery.ts` › `batteryInputs`). The fit check is asked of a listicle. */
+ *  pipeline hands it (`../pipeline/battery.ts` › `batteryInputs`). The fit check is asked of a listicle and of the free first page. */
 export function writerAsked(a: BriefLineInputs): HardRule[] {
   const { pack } = a;
   return rulesAsked(
@@ -115,7 +116,7 @@ export function writerAsked(a: BriefLineInputs): HardRule[] {
       prose: true,
       ...(sourcesNeed(pack.type, pack.own) > 0 ? { cites: true } : {}),
     },
-    pack.type === "listicle"
+    pack.type === "listicle" || pack.first !== undefined
   );
 }
 

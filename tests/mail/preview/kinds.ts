@@ -270,6 +270,15 @@ export async function composeCheckout(): Promise<PreviewMail> {
   return composeMail({ kind: "nurture", ...buildCheckout({ email: "you@example.com", domain: "example.com", at: SELLING_AT, search: NOTE_FACTS.page.search }) });
 }
 
+/** A payment on an address that already had an account: what it brought back, a second one beside a cancelled plan, or one for a deleted account. */
+export async function composePaidAgain(sample: "ended" | "paused" | "second" | "closed"): Promise<PreviewMail> {
+  const composeMail = await composer();
+  const { buildClosedPayment, buildSecondPurchase } = await import("../../../src/lib/mail/templates/account");
+  if (sample === "second" || sample === "closed") return composeMail({ kind: "account", ...(sample === "second" ? buildSecondPurchase("Jan 14, 2027") : buildClosedPayment()) });
+  const { buildCameBack } = await import("../../../src/lib/mail/templates/magic-link");
+  return composeMail({ kind: "magic-link", ...buildCameBack({ href: `${APP}/signin?t=preview`, address: "you@example.com", hosting: true, paused: sample === "paused" }) });
+}
+
 /** What last week did, by search, at its live address. */
 const DID_PAGES = ["water heater repair austin", "drain cleaning cost austin", "toilet repair austin", "slab leak repair austin"].map((search, i) => ({
   search,
@@ -319,6 +328,7 @@ export async function composeWeekly(
     ...(sample.blocked
       ? { connect, needsYou: { line: "mail.weekly.needsYou", vars: { page: "emergency plumber austin" }, href: `${APP}/app/draft/preview` } }
       : {}),
+    ...(week === "page" ? { menuLink: "blog.harborplumbing.example" } : {}),
     did: sample.did,
     results: { tiles: sample.tiles, at: AT, due: DUE, goLive: null, firstPage: false },
     next: measured(WEEKLY_NEXT.slice(0, sample.days ?? WEEKLY_NEXT.length), AT),
@@ -345,6 +355,50 @@ export async function composeDeadline(mail: "three" | "last"): Promise<PreviewMa
   const at = { three: new Date(SALES[0].ends - LAST_HOURS_MS), last: new Date(SALES[0].ends - 86_400_000) }[mail];
   const letter = buildDeadline({ email: "you@example.com", domain: "example.com", mail, at });
   return composeMail({ kind: "nurture", ...letter });
+}
+
+const LATER = { question: "Which cafe in Leeds takes dogs at breakfast?", words: "Dogs are welcome at every table outside, all day.", url: "https://harbourlanecafe.example/visit" };
+
+/** The free first page's own mails (`src/lib/free-page`), as a visitor gets them, and the page a visitor's own words made. */
+export type FlowSample = "page" | "again" | "words" | "ask" | "ask-more" | "failed" | "note-1" | "note-2" | "note-3" | "checkout" | "deadline" | "week-chatgpt" | "week-question" | "week-facts";
+export async function composeFlow(sample: FlowSample): Promise<PreviewMail> {
+  const composeMail = await composer();
+  const flow = await import("../../../src/lib/mail/templates/first-page/flow");
+  const state = (await import("../../../src/lib/free-page/example")).exampleState("example-flow-page");
+  if (state?.kind !== "flow" || state.standing.kind !== "page") throw new Error("the example page is gone");
+  const { page } = state.standing, lead = { id: "preview", email: state.email, domain: state.domain };
+  const href = flow.ownHref(lead.id, "#offer"), week = (topic: string) => composeMail({ kind: "nurture", ...flow.buildFlowWeek(lead, flow.weekTopics({ ...page, laterQuestions: [LATER] }).find((each) => each.topic === topic)!, SELLING_AT) });
+  const note = (touch: 1 | 2 | 3) => composeMail({ kind: "nurture", ...flow.buildFlowNote({ lead, touch, at: SELLING_AT, page })! });
+  switch (sample) {
+    case "page":
+      return composeMail({ kind: "first-page", ...flow.buildFlowPage(lead, page, SELLING_AT) });
+    case "again":
+      return composeMail({ kind: "first-page", ...flow.buildFlowLink(lead, page) });
+    case "words":
+      return composeMail({ kind: "first-page", ...flow.buildFlowPage(lead, { ...page, facts: page.facts.map((fact) => ({ ...fact, url: null })) }, SELLING_AT, true) });
+    case "ask":
+      return composeMail({ kind: "first-page-unavailable", ...flow.buildFlowAsk(lead, "site_unreadable") });
+    case "ask-more":
+      return composeMail({ kind: "first-page-unavailable", ...flow.buildFlowAsk(lead, "no_question") });
+    case "failed":
+      return composeMail({ kind: "first-page-unavailable", ...flow.buildFlowFailed(lead, "no_question") });
+    case "note-1":
+      return note(1);
+    case "note-2":
+      return note(2);
+    case "note-3":
+      return note(3);
+    case "week-chatgpt":
+      return week("chatgpt");
+    case "week-question":
+      return week("question0");
+    case "week-facts":
+      return week("facts");
+    case "checkout":
+      return composeMail({ kind: "nurture", ...(await import("../../../src/lib/mail/templates/nurture/checkout")).buildCheckout({ email: lead.email, domain: lead.domain, at: SELLING_AT, search: page.question, href }) });
+    case "deadline":
+      return composeMail({ kind: "nurture", ...(await import("../../../src/lib/mail/templates/nurture/deadline")).buildDeadline({ email: lead.email, domain: lead.domain, mail: "last", at: new Date((await import("../../../src/lib/account/offer/launch")).SALES[0].ends - 86_400_000), href }) });
+  }
 }
 
 /** SPEC §8's retention mails (issue 641). Their lines are owner-owed, so a
@@ -450,7 +504,7 @@ export async function composeRemainingPreview(
       const { guideView } = await import("../../../src/lib/publish/destinations/hosted/dns-guide");
       const record = { type: "CNAME", name: "help.example.com", value: "hosted.example.net" };
       const view = guideView({ record, where: { kind: "provider", provider: "Cloudflare", guide: "cloudflare" }, zone: "example.com" });
-      return composeMail({ kind, ...buildWebPersonMail({ domain: "example.com", host: record.name, view }) });
+      return composeMail({ kind, ...buildWebPersonMail({ domain: "example.com", host: record.name, email: "dana@example.com", view }) });
     }
   }
 }

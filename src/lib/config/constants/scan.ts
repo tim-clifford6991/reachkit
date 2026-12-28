@@ -253,12 +253,36 @@ export const ABUSE_LIMITS = Object.freeze({
   tool_check: [{ key: "network", windowS: 3600, max: 30 }],
   checkout: [{ key: "network", windowS: 3600, max: 10 }],
   web_person: [{ key: "site", windowS: 86_400, max: 3 }],
+  /** Websites entered for a free first page: each is read at no cost. */
+  first_page_site: [
+    { key: "network", windowS: 3600, max: 10 },
+    { key: "network", windowS: 86_400, max: 20 },
+  ],
+  /** New free first pages written the same day; one more is written the next. */
+  first_page: [{ key: "network", windowS: 86_400, max: 2 }],
   free_scan: [
     { key: "product", windowS: 86_400, max: FREE_BOUNDS.scansPerDay },
     { key: "network", windowS: 3600, max: FREE_BOUNDS.scansPerIpPerHour },
     { key: "network", windowS: 86_400, max: FREE_BOUNDS.scansPerIpPerDay },
     { key: "domain", windowS: 86_400, max: FREE_BOUNDS.scansPerDomainPerDay },
   ],
+} as const);
+
+/** The free first page around its writing (SPEC §2). `open` is the switch: until it is on, only the owner reaches the flow. */
+export const FREE_PAGE = Object.freeze({
+  open: false as boolean,
+  /** Pages kept for a later day start only while the day's free spend is under this share, so the rest stays for that day's visitors. */
+  keptShare: 0.5,
+  /** Kept pages that surely fit one day's share: only these are told a day. */
+  keptDated: 5,
+  /** A request older than this is written no more. */
+  keptDays: 7,
+  /** Longer than one job may run, so a claim this old is a dead run's. */
+  claimStaleMinutes: 10,
+  /** Runs of one page that ended with no answer before it is given up. */
+  tries: 4,
+  /** When the wait says it is taking longer than usual. */
+  slowAfterS: 180,
 } as const);
 
 export const TIMING = Object.freeze({
@@ -343,9 +367,6 @@ export const TIMING = Object.freeze({
    *  (`MAINTENANCE_TICK_MINUTES`), so a wider margin never delays a row by
    *  more than the tick it would have waited for anyway. */
   sweepMarginS: 30,
-  // A rival suggestion call is bounded so setup is never held on suggestions:
-  // on timeout `SuggestionState` stays `none_found`. Seconds, like its neighbours.
-  suggestCeilingS: 3,
 } as const);
 
 /** BUILD §5's four score bands, as lower bounds on a 0–100 score:
@@ -377,6 +398,9 @@ export const RESCORE_GUARD = Object.freeze({
   /** A report with at least this many measured rivals that a re-score leaves with none. */
   rivalsLostFrom: 3,
 } as const);
+
+/** How long an answered re-score run is kept; the runs the next one reads are kept past it. */
+export const RESCORE_RUNS_KEPT_DAYS = 30;
 
 /** SPEC §0 and §2: how a score says how sure it is, and how Presence weighs its two halves. `z` is
  * the Wilson interval's (95%) over the AI answers each rate is read from; a score whose range is

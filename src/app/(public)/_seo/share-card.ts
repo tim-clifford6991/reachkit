@@ -1,6 +1,7 @@
 // Which headline each public address's share picture carries, and the picture's own address.
 import { copy } from "@/lib/presentation/copy";
 import { ANSWERS, COMPARISONS, TEARDOWNS } from "../_library";
+import { TOOLS } from "../tools/_check/tools";
 import { pictureVersion } from "./picture";
 
 const SHARE_CARD_PATH = "/share-card";
@@ -14,8 +15,7 @@ const HEADLINES: ReadonlyMap<string, string> = new Map([
   ["/how-it-works", copy("how.headline")],
   ["/scans", copy("gallery.heading")],
   ["/tools", copy("tools.title")],
-  ["/tools/meta-preview", copy("tools.meta.name")],
-  ["/tools/on-page-check", copy("tools.onpage.name")],
+  ...TOOLS.map((t) => [t.path, copy(t.name)] as const),
   ["/compare", copy("compare.title", { count: COMPARISONS.length })],
   ["/teardowns", copy("teardowns.title")],
   ...COMPARISONS.map((c) => [`/compare/${c.slug}`, c.heading ?? c.title] as const),

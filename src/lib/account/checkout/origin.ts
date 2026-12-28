@@ -12,17 +12,24 @@
 // was still running would otherwise start checkout against a report that
 // does not exist. A `degraded` pass still produced a report, so it resolves
 // like `done`.
+import { isTestCustomer } from "@/lib/test-customer/mark";
+import { isDomainRemoved } from "@/lib/scan/removal";
+import { isRunningTest } from "@/lib/test-customer/running";
 import { accountStore, type ScanStatus } from "../store";
 
 /** Where the buyer came from; `restart` is an ended account starting again on its own Stripe customer. */
 export type CheckoutOrigin =
   | { kind: "report"; scanId: string }
   | { kind: "pricing" }
-  | { kind: "restart"; userId: string; customerId: string };
+  /** A written free first page: `email` only where this buyer proved it theirs, since Stripe's page shows it. */
+  | { kind: "first-page"; scanId: string; email: string | null; title: string }
+  | { kind: "restart"; userId: string; customerId: string }
+  /** The owner's running test customer (`src/lib/test-customer/checkout.ts`): the one origin in Stripe's test mode. */
+  | { kind: "test"; scanId: string; email: string; title: string };
 
 export type ResolvedOrigin =
   | { ok: true; scanId: string | null; domain: string | null }
-  | { ok: false; reason: "origin_scan_incomplete" };
+  | { ok: false; reason: "origin_scan_incomplete" | "sold" };
 
 /** The statuses that mean a report exists to buy from. Written as a set
  *  over the whole union so a fifth status is a decision, never a default
@@ -34,7 +41,19 @@ const HAS_REPORT: Readonly<Record<ScanStatus, boolean>> = Object.freeze({
   failed: false,
 });
 
+/** A website is sold once: its customer signs in, whatever page of ours is still open. `null` while it is for sale; unread, a later press may find it so. */
+async function soldOr(domain: string): Promise<Extract<ResolvedOrigin, { ok: false }> | null> {
+  const read = await accountStore().domainHeld(domain);
+  return !read.ok ? { ok: false, reason: "origin_scan_incomplete" } : read.held ? { ok: false, reason: "sold" } : null;
+}
+
 export async function resolveOrigin(origin: CheckoutOrigin): Promise<ResolvedOrigin> {
+  if (origin.kind === "test" || origin.kind === "first-page") {
+    const read = await accountStore().scan(origin.scanId), domain = read.ok ? read.scan?.domain : undefined;
+    // Test mode is the running test customer's alone, and no live checkout is ever for one, nor for a website that was taken down.
+    const allowed = domain !== undefined && (origin.kind === "test" ? await isRunningTest(domain) : !isTestCustomer(domain) && !(await isDomainRemoved(domain).catch(() => true)));
+    return allowed ? ((await soldOr(domain)) ?? { ok: true, scanId: origin.scanId, domain: null }) : { ok: false, reason: "origin_scan_incomplete" };
+  }
   // A price surface resolves with no read at all: there is nothing to check
   // and nothing a read could supply.
   if (origin.kind !== "report") return { ok: true, scanId: null, domain: null };
@@ -43,7 +62,8 @@ export async function resolveOrigin(origin: CheckoutOrigin): Promise<ResolvedOri
   // An unreadable store and a missing scan are both "no report we can see",
   // and neither may start a checkout that claims one.
   if (!read.ok || read.scan === null) return { ok: false, reason: "origin_scan_incomplete" };
-  if (!HAS_REPORT[read.scan.status]) return { ok: false, reason: "origin_scan_incomplete" };
+  // No live card is ever taken for the test customer.
+  if (!HAS_REPORT[read.scan.status] || isTestCustomer(read.scan.domain)) return { ok: false, reason: "origin_scan_incomplete" };
 
-  return { ok: true, scanId: origin.scanId, domain: read.scan.domain };
+  return (await soldOr(read.scan.domain)) ?? { ok: true, scanId: origin.scanId, domain: read.scan.domain };
 }

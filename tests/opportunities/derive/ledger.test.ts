@@ -11,20 +11,19 @@ describe("supplyLedger", () => {
     const ledger = supplyLedger({
       stages: {
         offered: ["product", "product", "problem", "asked", "written", "written"],
-        searched: ["product", "product", "asked", "written"],
         fit: ["product", "asked"],
         candidates: ["product", "asked"],
         added: ["product"],
       },
       rows: [...open(3), ...open(2, { family: "earn", businessFit: TOPIC_FIT.top })],
     });
-    expect(ledger.sources.product).toEqual({ offered: 2, searched: 2, fit: 1, candidates: 1, added: 1 });
-    expect(ledger.sources.written).toEqual({ offered: 2, searched: 1, fit: 0, candidates: 0, added: 0 });
-    expect(ledger.sources.asked).toEqual({ offered: 1, searched: 1, fit: 1, candidates: 1, added: 0 });
-    expect(ledger.sources.problem).toEqual({ offered: 1, searched: 0, fit: 0, candidates: 0, added: 0 });
+    expect(ledger.sources.product).toEqual({ offered: 2, fit: 1, candidates: 1, added: 1 });
+    expect(ledger.sources.written).toEqual({ offered: 2, fit: 0, candidates: 0, added: 0 });
+    expect(ledger.sources.asked).toEqual({ offered: 1, fit: 1, candidates: 1, added: 0 });
+    expect(ledger.sources.problem).toEqual({ offered: 1, fit: 0, candidates: 0, added: 0 });
     expect(ledger.have).toBe(5);
     expect(ledger.short).toBe(PLAN_DEPTH - 5);
-    expect(ledger.dry).toEqual(["problem", "category", "best_x", "ai_gap", "asked", "cited", "written", "offering", "earned"]);
+    expect(ledger.dry).toEqual(["problem", "category", "best_x", "ai_gap", "asked", "cited", "written", "earned"]);
   });
 
   it("holds only open new-page rows, whatever fit ranks them at", () => {
@@ -43,7 +42,7 @@ describe("supplyLedger", () => {
   it("a site holding a week and its spares is short of nothing, and its dry sources are still named", () => {
     const ledger = supplyLedger({ stages: { added: ["category"] }, rows: open(PLAN_DEPTH + 2) });
     expect(ledger.short).toBe(0);
-    expect(ledger.dry).toEqual(["product", "problem", "best_x", "ai_gap", "asked", "cited", "written", "offering", "earned"]);
+    expect(ledger.dry).toEqual(["product", "problem", "best_x", "ai_gap", "asked", "cited", "written", "earned"]);
   });
 });
 
@@ -52,7 +51,6 @@ describe("ledgerSourceOf", () => {
     expect(ledgerSourceOf({ source: "product", cited: "https://rival.example/page" })).toBe("cited");
     expect(ledgerSourceOf({ source: "problem", asked: { term: "x", serpAt: new Date(0) } })).toBe("asked");
     expect(ledgerSourceOf({ source: "best_x", written: true })).toBe("written");
-    expect(ledgerSourceOf({ source: "product", offering: true })).toBe("offering");
     expect(ledgerSourceOf({ source: "ai_gap" })).toBe("ai_gap");
     expect(ledgerSourceOf({ source: null })).toBe("category");
   });

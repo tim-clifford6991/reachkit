@@ -6,7 +6,7 @@ import "../../opportunities/env";
 import { readdirSync } from "node:fs";
 import { afterEach, describe, expect, it } from "vitest";
 import { PLAN_DEPTH, TOPIC_FIT, WEEK_PLAN } from "@/lib/config/constants";
-import { unmeasured } from "@/lib/measure/measured";
+import { measured, unmeasured } from "@/lib/measure/measured";
 import { choose, type Choice } from "@/lib/opportunities/choose";
 import { brandTokensOf, clusterKey, collapse } from "@/lib/opportunities/cluster";
 import { contentTypeOf } from "@/lib/opportunities/content-type";
@@ -18,6 +18,8 @@ import { assessReadiness } from "@/lib/opportunities/readiness";
 import { readOpportunity, type OpportunityRow } from "@/lib/opportunities/row";
 import type { OwnLivePage } from "@/lib/opportunities/refresh";
 import { canonicalUrl } from "@/lib/measure/page-reading";
+import { orderRanked } from "@/lib/opportunities/rank/open";
+import { opportunity } from "../../generate/fixtures";
 import { memoryStore, newMemoryState, type MemoryState } from "../../opportunities/memory-store";
 import type { StoredReport } from "@/lib/scan/report";
 import { AT, panelDomains, panelSite, SITE_ID, storedEvidence, storedSerps, type PanelSite } from "./panel";
@@ -268,15 +270,14 @@ describe("two stored market changes join the ranked week and take its earliest d
   });
 });
 
-describe("a reworded roundup of the products a live roundup names is that page's, and a comparison of two is not", () => {
+describe("a topic near the words of a live page waits for the judgement, and a comparison of two products does not", () => {
   afterEach(() => setOpportunityStore(null));
 
   it("savvycal.com", async () => {
     const site = panelSite("savvycal.com"), base = site.rows.find((row) => row.family === "write")!;
     const row = (id: string, type: string, search: string): OpportunityRow => ({ ...base, id, type, target_query: search, title: null, ready: false, unready_reason: "not_assessed", evidence: { ...(base.evidence as object), query: search } } as OpportunityRow);
-    const roundup = { source: "reachkit", ref: "roundup", url: "https://savvycal.com/blog/roundup", title: "Six tools side by side", headings: ["How we chose", "SavvyCal", "Calendly", "Acuity Scheduling", "Koalendar", "LunaCal", "YouCanBook.me", "Which to pick"], live: true, publishedAt: new Date(AT.getTime() - 40 * 86_400_000) };
-    const list = { ...roundup, ref: "list", url: "https://savvycal.com/blog/best", title: "Best meeting scheduling software for consultants", headings: [] };
-    const state = newMemoryState({ profile: site.profile, market: site.market, now: AT, rows: [row("reworded", "listed_page", "top booking tools for consultants"), row("pair", "comparison_page", "savvycal vs calendly"), row("relisted", "keyword_page", "meeting scheduler apps compared: which one to pick"), row("priced", "keyword_page", "meeting scheduling software pricing")], report: { domain: "savvycal.com" } as never, knownContent: [roundup as never, list as never] });
+    const list = { source: "reachkit", ref: "list", url: "https://savvycal.com/blog/best", title: "Best meeting scheduling software for consultants", headings: [], live: true, publishedAt: new Date(AT.getTime() - 40 * 86_400_000) };
+    const state = newMemoryState({ profile: site.profile, market: site.market, now: AT, rows: [row("pair", "comparison_page", "savvycal vs calendly"), row("relisted", "keyword_page", "meeting scheduler apps compared: which one to pick"), row("priced", "keyword_page", "meeting scheduling software pricing")], report: { domain: "savvycal.com" } as never, knownContent: [list as never] });
     setOpportunityStore(memoryStore(state));
     await assessReadiness(SITE_ID, { at: AT, now: AT });
     // Production, 29 Nov: a list search naming the market in another order, split by prepositions, against a live list naming it in order.
@@ -323,7 +324,7 @@ describe("a short week's top-up offers distinct topics first, and keeps what the
     const topTens = new Map([...storedSerps(site.domain)].map(([query, read]) => [query, read.rows.slice(0, 10).flatMap((row) => (row.url === undefined ? [] : [canonicalUrl(row.url)]))]));
     const record = topUpRecord(held.filter(writable).length);
     // Re-run 14's offer: 15 searches into the pass's one fit call.
-    const offers = topUpTopics({ record, report, market: site.market, ownRanked: 0, language: "en", own: site.profile.brandTokens, rivals: site.market.rivals.map((rival) => rival.name), written: [], asked: [], taken: [], held, topTens, area: null, max: 15 });
+    const offers = topUpTopics({ record, report, market: site.market, ownRanked: 0, own: site.profile.brandTokens, rivals: site.market.rivals.map((rival) => rival.name), written: [], asked: [], taken: [], held, topTens, max: 15 });
     // The fit is stubbed at the gate: every offer is written, so only the collapse decides what the week gains.
     const candidates = offers.map((topic) => ({ ...candidateFor(topic, { siteId: SITE_ID, scanId: "scan", report, market: site.market, ownRanked: 0 }), businessFit: TOPIC_FIT.gate }));
     const plan = collapse({ existing: held, candidates, brandTokens: brandTokensOf(report), topTens, market: site.market });
@@ -341,4 +342,24 @@ describe("a short week's top-up offers distinct topics first, and keeps what the
     ];
     await expect(lines.join("\n") + "\n").toMatchFileSnapshot("./results/top-up.md");
   });
+});
+
+describe("page types take turns", () => {
+  it("one subject of the second type does not fill every other day", () => {
+    const site = panelSite("savvycal.com"), base = site.rows.find((row) => row.family === "write")!;
+    const row = (id: string, type: string, search: string, subject: string) => ({ ...base, id, type, target_query: search, title: null, target_ref: id, ready: true, unready_reason: null, business_fit: 3, volume: null, absorbed_queries: [], evidence: { ...(base.evidence as object), query: search, subject } }) as OpportunityRow;
+    const others = ["why do clients miss calls", "is a shared calendar safe", "who should own a team diary", "what is a buffer between calls"].map((search, i) => row(`q${i}`, "answer_page", search, `subject ${i}`));
+    const { committed } = choose({ rows: [...others, ...["calendly", "acuity", "koalendar"].map((rival) => row(rival, "comparison_page", `savvycal vs ${rival}`, "comparisons"))], profile: site.profile, topTens: new Map(), at: AT, from: FROM });
+    expect(committed.slice(0, 4).filter((entry) => !entry.opportunityId.startsWith("q"))).toHaveLength(1);
+  });
+});
+
+it("on a tie in points a winnable topic ranks ahead of a bigger reach topic", () => {
+  const reach = opportunity({ id: "reach", fitBand: "reach", volume: measured(1900, AT) }), winnable = opportunity({ id: "winnable", fitBand: "winnable", volume: measured(200, AT) });
+  expect(orderRanked([reach, winnable].map((o) => ({ opportunity: o, points: 3, parts: [] }))).map((ranked) => ranked.opportunityId)).toEqual(["winnable", "reach"]);
+});
+
+it("a pass that measured no market still plans the ready rows", () => {
+  const rows = panelSite("savvycal.com").rows;
+  expect(choose({ rows, profile: null, topTens: new Map(), at: AT, from: FROM }).committed.length).toBeGreaterThan(0);
 });

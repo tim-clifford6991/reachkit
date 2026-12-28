@@ -95,6 +95,18 @@ export async function vetoDraft(draftId: string): Promise<string | null> {
   return move(draftId, "skipped");
 }
 
+/** The customer's press on a page that waits for them (`UNSEEN`): it enters review with its window, and its time to go live. */
+export async function putLiveDraft(draftId: string): Promise<string | null> {
+  const refused = await pageWrite(draftId, async (a) => {
+    const { enterReview } = await import("@/lib/publish/attempt/window");
+    const entry = await enterReview({ draftId: a.draftId, at: new Date(), by: { kind: "customer", userId: a.userId } });
+    if (entry.kind === "not_entered") return { ok: false, refused: entry.reason };
+    await (await import("@/jobs/engine")).schedulePublish({ draftId: a.draftId });
+    return { ok: true };
+  });
+  return refused?.refused ?? null;
+}
+
 /**
  * SPEC §7: **Take down** a live page — `unpublish()` with this customer as actor, the one live
  * version at its address — and **Put back** one inside its window, through §9's `unpublished →

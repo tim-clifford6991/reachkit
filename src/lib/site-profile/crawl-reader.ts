@@ -7,6 +7,7 @@ import { crawlDelayMs, readRobots, robotsAllows } from "@/lib/egress/robots";
 import { robotsTokensFor, safeFetch, type SafeFetchOpts } from "@/lib/egress/safe-fetch";
 import type { FetchOutcome, RobotsPolicy } from "@/lib/egress/types";
 import { siteDocumentOf, OWN_FETCH_OPTS, OWN_FETCH_SOURCE, toStoredDocument, type StoredDocument } from "@/lib/measure/own-fetch";
+import { openSite } from "@/lib/site-address";
 
 /** The two seams this module crosses. Doubled in tests; wired to the
  *  product's SSRF-safe fetcher and its robots reader everywhere else.
@@ -74,6 +75,11 @@ export class BoundedReader {
     const policy = await this.policyFor(url);
     if (policy === null) return;
     this.delayMs = Math.min(crawlDelayMs(policy, ROBOTS_TOKENS), SITE_PROFILE.CRAWL_DELAY_MAX_MS);
+  }
+
+  /** The sitemaps the document at this address's origin names. */
+  async sitemapsOf(url: string): Promise<readonly string[]> {
+    return (await this.policyFor(url))?.sitemaps ?? [];
   }
 
   /** Whether the site's robots.txt lets this reader fetch the address. A
@@ -209,7 +215,7 @@ export async function readHome(
   c: CostContext,
   homeUrl: string,
   reader: BoundedReader
-): Promise<{ url: string; html: string; fetchMs: number | null; headers: StoredDocument["headers"] | undefined } | null> {
+): Promise<{ url: string; html: string; fetchMs: number | null; headers: StoredDocument["headers"] | undefined; openedAt?: string } | null> {
   let fetchMs: number | null = null;
   let read: StoredDocument | FetchRefusal | null = null;
   let payload: StoredDocument | FetchRefusal | null;
@@ -220,8 +226,11 @@ export async function readHome(
       freshnessDays: CACHE_WINDOWS_D.own,
       costCents: 0,
       run: async () => {
-        const home = await reader.read(homeUrl);
-        fetchMs = home.fetchMs;
+        const home = await openSite(homeUrl, async (at) => {
+          const read = await reader.read(at);
+          fetchMs = read.fetchMs;
+          return read.outcome;
+        });
         // A read the deadline ended is not a fact about the home page; the
         // refusal row is still the one shape the cache never serves back.
         const outcome: FetchOutcome =
@@ -230,7 +239,7 @@ export async function readHome(
             : home.outcome;
         // A refusal here is the measurement pass's home key: `refusalOf`'s
         // row is the shape the cache never serves back (BUILD §6.4).
-        return (read = outcome.ok ? toStoredDocument(outcome) : refusalOf(outcome));
+        return (read = outcome.ok ? toStoredDocument(outcome, home.openedAt) : refusalOf(outcome));
       },
     });
     if ("skipped" in result) return null;
@@ -242,5 +251,5 @@ export async function readHome(
     payload = read;
   }
   const document = siteDocumentOf(payload);
-  return document === null ? null : { url: document.url, html: document.html, fetchMs, headers: document.headers };
+  return document === null ? null : { url: document.url, html: document.html, fetchMs, headers: document.headers, ...(document.openedAt === undefined ? {} : { openedAt: document.openedAt }) };
 }

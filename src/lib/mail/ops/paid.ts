@@ -1,7 +1,7 @@
-// The owner's paid notice: who paid and their founder place, else whether they are a launch customer, a line in the next daily digest.
+// The owner's lines about customers in the next daily digest. New: who paid and their founder place, else whether they are a launch customer. Cancelled and card failed: which.
 // Never throws: provisioning has finished before this runs, and a notice that fails must not undo or retry it.
 import { planOf } from "@/lib/account/billing";
-import { tellOwner } from "./incident";
+import { tellOnce, tellOwner } from "./incident";
 
 /** One digest row; the caller tells it once, from the payment's first provisioning only. */
 export async function reportPaid(a: { place: number | null; subscriptionId: string | null; domain: string | null }): Promise<void> {
@@ -13,3 +13,6 @@ export async function reportPaid(a: { place: number | null; subscriptionId: stri
     console.warn(JSON.stringify({ event: "ops_paid_mail", outcome: "threw", detail: String(error) }));
   }
 }
+
+/** Named by the id Stripe finds them by. Once a customer and day: Stripe sends one change as several events, at the same moment. */
+export const reportCustomer = (what: "cancelled" | "card-failed", customerId: string): Promise<void> => tellOnce(what, customerId, () => tellOwner(what, [customerId]));

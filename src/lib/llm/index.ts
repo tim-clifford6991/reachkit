@@ -7,7 +7,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { transformJSONSchema } from "@anthropic-ai/sdk/lib/transform-json-schema";
 import { createHash } from "node:crypto";
 import { z, type ZodType } from "zod";
-import { INFERENCE_ATTEMPTS, INFERENCE_DEFAULT_ATTEMPTS, INFERENCE_INPUT_RESERVE, INFERENCE_MAX_OUTPUT_TOKENS, INFERENCE_MAX_RETRIES, INFERENCE_REUSE_D, INFERENCE_TEMPERATURE } from "@/lib/config/constants";
+import { FIRST_PAGE_INPUT_RESERVE, INFERENCE_ATTEMPTS, INFERENCE_DEFAULT_ATTEMPTS, INFERENCE_INPUT_RESERVE, INFERENCE_MAX_OUTPUT_TOKENS, INFERENCE_MAX_RETRIES, INFERENCE_REUSE_D, INFERENCE_TEMPERATURE } from "@/lib/config/constants";
 import type { CostContext } from "@/lib/costs";
 import { measured, unmeasured, type Measured } from "@/lib/measure/measured";
 import { failureClassOf, mayHaveReached, type FailureClass } from "./failure";
@@ -74,6 +74,20 @@ interface AttemptOutcome {
  *  reported `usage.input_tokens`. */
 function estimateTokens(text: string): number {
   return Math.max(1, Math.ceil(text.length / 4));
+}
+
+/** What a free first page's call may bill as input, at the most: its reservation holds each website to its cents, so it is never
+ *  under the bill. No token is less than a byte, which is what a letter outside the Latin script is counted as. */
+function firstPageTokens(text: string): number {
+  const other = text.match(/[^\u0000-\u024F\u2000-\u20CF]+/gu)?.join("") ?? "";
+  return Math.ceil(FIRST_PAGE_INPUT_RESERVE.schema + (text.length - other.length) * FIRST_PAGE_INPUT_RESERVE.perChar + Buffer.byteLength(other));
+}
+
+/** The same value with every object's keys in one order: what a database handed back asks, and finds, what was first asked. */
+function inOneOrder(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(inOneOrder);
+  if (typeof value !== "object" || value === null) return value;
+  return Object.fromEntries(Object.entries(value).sort(([a], [b]) => (a < b ? -1 : 1)).map(([key, each]) => [key, inOneOrder(each)]));
 }
 
 /** A tool name the vendor accepts is `[a-zA-Z0-9_-]{1,128}`; a call site such as `generate.brief` carries a dot. */
@@ -473,13 +487,15 @@ export async function llm<T>(
 ): Promise<Measured<T>> {
   const at = new Date();
   const binding = tierBinding(call.tier, call.site);
-  const prompt = promptOf(call.input, call.locale);
+  const firstPage = call.site.startsWith("first-page.");
+  const prompt = promptOf(firstPage ? inOneOrder(JSON.parse(JSON.stringify(call.input))) : call.input, call.locale);
   const inputText = `${prompt.system}\n${prompt.user}`;
   const maxOutputTokens = INFERENCE_MAX_OUTPUT_TOKENS[call.site];
   const tool = answerToolFor(call.site, call.schema);
   const cacheKey = createHash("sha256").update(`${call.site}:${binding.modelId}:${inputText}`).digest("hex");
   const attempts = INFERENCE_ATTEMPTS[call.site] ?? INFERENCE_DEFAULT_ATTEMPTS;
-  const attemptCents = costCentsFor(call.tier, estimateTokens(inputText) * (INFERENCE_INPUT_RESERVE[call.site] ?? 1), maxOutputTokens);
+  const attemptCents = costCentsFor(call.tier, firstPage ? firstPageTokens(inputText) : estimateTokens(inputText) * (INFERENCE_INPUT_RESERVE[call.site] ?? 1), maxOutputTokens);
+  let billed: number | undefined;
 
   const result = await c.recordFetch<AttemptOutcome>({
     source: call.site,
@@ -487,12 +503,15 @@ export async function llm<T>(
     // No stale model answer is ever served back, but for a site whose answer depends on its input alone (`INFERENCE_REUSE_D`).
     freshnessDays: INFERENCE_REUSE_D[call.site] ?? 0,
     // A weekly pass's retried step is served the answers its dead attempt settled; anywhere else a model call is always asked.
-    ...(c.cap === "WEEK" || INFERENCE_REUSE_D[call.site] !== undefined ? { ...(INFERENCE_REUSE_D[call.site] === undefined ? { sameScan: true as const } : {}), unusable: (outcome: unknown) => (outcome as AttemptOutcome).parseOutcome !== "success" } : {}),
+    ...(c.cap === "WEEK" || INFERENCE_REUSE_D[call.site] !== undefined ? { ...(INFERENCE_REUSE_D[call.site] === undefined ? { sameScan: true as const } : {}), unusable: (outcome: unknown) => (outcome as AttemptOutcome).parseOutcome !== "success" || (firstPage && !call.schema.safeParse((outcome as AttemptOutcome).value).success) } : {}),
     costCents: attemptCents,
     // The vendor bills a sent request its client gave up on or lost, and says no figure, so that attempt settles at its reservation.
     settleCents: (outcome) => costCentsFor(call.tier, outcome.tokensIn, outcome.tokensOut) + (outcome.lost === true ? attemptCents : 0),
+    // Recorded as billed even past its reservation, so the website's cents and the day's are the true ones.
+    ...(firstPage ? { billedCents: () => billed } : {}),
     run: async (more) => {
       const outcome = await runAttempts(binding, call.schema, prompt, maxOutputTokens, tool, INFERENCE_TEMPERATURE[call.site], attempts, async () => more === undefined || (await more(attemptCents)), call.signal);
+      if (outcome.lost !== true && outcome.tokensIn > 0) billed = costCentsFor(call.tier, outcome.tokensIn, outcome.tokensOut);
       // Unbilled and marked funds, so the cost context names the day's cause as credit.
       return outcome.failure === "funds" ? Object.assign(outcome, { vendorFailure: "funds", endpoint: call.site, billed: false, funds: true as const }) : outcome;
     },

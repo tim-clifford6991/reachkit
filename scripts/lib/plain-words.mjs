@@ -4,8 +4,9 @@
 
 export const LIMITS = { sentence: 15, heading: 6, paragraph: 2 };
 // Owner ruling 2026-12-05 (#3695): the compare index title, and its title tag, may run to seven words.
+// The free first page asks for the address in its field's own question, which is that screen's heading.
 /** @type {Readonly<Record<string, number>>} */
-export const LONG_TITLES = Object.freeze({ "compare.title": 7, "meta.compare.title": 7 });
+export const LONG_TITLES = Object.freeze({ "compare.title": 7, "meta.compare.title": 7, "flow.email.title": 10 });
 
 // One entry per match: the key, its value, and where the value's literal sits in the file.
 export const ENTRY_RE = /"([\w$.-]+)"\s*:\s*"((?:[^"\\]|\\.)*)"/g;
@@ -94,7 +95,7 @@ export const SOFT = [
   { name: "index", pattern: /\bindex(?:ed|ing|es)?\b/i },
   { name: "crawl", pattern: /\bcrawl/i },
   // The DNS steps of setup name the record they ask for.
-  { name: "CNAME", pattern: /\bCNAME\b/, allow: /^setup\.(?:zone|dns|destination\.guide|connect\.steps)\./ },
+  { name: "CNAME", pattern: /\bCNAME\b/, allow: /^setup\.(?:zone|dns|destination\.guide)\./ },
   { name: "pass", pattern: /\b(?:deep |weekly |the |a )pass(?:es)?\b/i },
   { name: "re-score", pattern: /\bre-?scor/i },
   { name: "supply", pattern: /\bsupply\b/i },
@@ -108,8 +109,8 @@ export const SOFT = [
 export const PRESS_KEY = /(?:\.(?:action|submit|cta|button)|\.(?:action|cta)\.(?!lead$)[\w$-]+)$/;
 // The verbs a press may open with. A button with a new verb adds it here, so a reviewer sees it.
 export const PRESS_VERBS = new Set([
-  "add", "check", "connect", "continue", "edit", "email", "finish", "get", "open", "pause", "preview", "put", "read",
-  "reconnect", "resume", "save", "scan", "see", "send", "show", "sign", "start", "stop", "turn", "update", "view", "write",
+  "add", "check", "connect", "continue", "edit", "email", "finish", "get", "look", "open", "pause", "preview", "put", "read",
+  "reconnect", "resume", "save", "scan", "see", "send", "show", "sign", "start", "stop", "tell", "turn", "update", "view", "write",
 ]);
 
 // A press the owner named themself, counted by no verb rule (owner 2026-11-14, issue 2685).

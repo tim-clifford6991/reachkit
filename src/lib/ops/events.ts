@@ -4,8 +4,10 @@ import { unstable_rethrow } from "next/navigation";
 import { cache } from "react";
 import { dbAdmin } from "@/lib/db";
 import { everyRow } from "@/lib/db/rows";
+import type { ToolTag } from "@/lib/analytics/ref";
 import type { HotOutcome } from "@/lib/hot/offer";
 import type { OwedMail } from "@/lib/mail/unsent";
+import type { Judged } from "@/lib/fact-changes/detect";
 import type { FootprintRow } from "@/lib/market/footprint";
 import type { SupplyLedger } from "@/lib/opportunities/derive/ledger";
 import type { StoryOutcome } from "@/lib/scan/weekly/market-changes";
@@ -32,6 +34,17 @@ interface OpsEvents {
   draft_test: { code: Day; read: { key: string; publishDate: Day; outcome: string; draftId: DraftId | null; step?: string; cents: number } };
   /** `code` is the guard holding the page, or `released`. */
   publish_held: { code: string; read: DraftId };
+  /** One answered check of a free tool: `code` is the day, `read` the tool, `at` that day's midnight; nothing of the visitor. */
+  tool_used: { code: Day; read: ToolTag };
+  /** `code` is the step or source the test customer had no stored result for; `read` its domain. `test_customer_mail` keeps each mail's kind by its address. */
+  test_customer_mail: { code: string; read: string };
+  /** Monday's scan was asked for: `code` is its week, `read` the domain. */
+  test_customer_monday: { code: Day; read: string };
+  test_customer_unstored: { code: string; read: string };
+  /** A checkout the owner started in Stripe's test mode: `code` is the test customer's domain, `read` the session's id. */
+  test_checkout: { code: string; read: string };
+  /** An address waits only on its secure connection, since `at`: `code` is its destination, `read` the host. */
+  address_securing: { code: string; read: string };
   // Claims: one row per site and `code`, held by the unique index.
   /** `code` is the news event's key; no `outcome` until its topic landed or was refused. */
   hot_topic: { code: string; read: { day: Day; signal: string; at: string; outcome?: string } };
@@ -45,6 +58,8 @@ interface OpsEvents {
   box_trigger: { code: string; read: { key: string } | { domains: string[] } };
   // Where a pass or a mail stands.
   market_changes_pass: { code: ScanId; read: { stories?: readonly StoryOutcome[]; events?: readonly HotOutcome[] } };
+  /** The changed-fact check: reads up to `at` are judged; a page in `left` only up to its `to`, last asked, and failed, at `asked`. */
+  facts_judged: { code: ScanId; read: Judged };
   /** `read` is the planner's fingerprint. */
   week_replan_told: { code: Day; read: string };
   /** `read` is `owed`, or why it was not sent. */
@@ -67,7 +82,7 @@ export interface WeekResearch {
   queued: number;
   /** The rows short, and how many lacked each part. */
   short: { rows: number; [part: string]: number };
-  top_up: { offered: number; bought: number; kept: number } | null;
+  top_up: { offered: number; kept: number } | null;
   spares_met: number;
   spares_unchecked: number;
   spares_of: number;
@@ -83,7 +98,7 @@ type Held<K extends OpsKind> = K extends JsonKind ? Partial<Read<K>> | null : Re
 
 const JSON_KINDS: Record<JsonKind, true> = {
   research_claims_dropped: true, supply_pass: true, draft_test: true, hot_topic: true, hot_topic_failed: true,
-  market_footprint: true, week_research: true, box_trigger: true, market_changes_pass: true, mail_owed: true,
+  market_footprint: true, week_research: true, box_trigger: true, market_changes_pass: true, mail_owed: true, facts_judged: true,
 };
 
 const encoded = (read: unknown): string => (typeof read === "string" ? read : JSON.stringify(read));
@@ -166,6 +181,7 @@ type Answer<T> = PromiseLike<{ data: T | null; error: { message: string; code?: 
 interface Query extends Answer<Stored[]> {
   select(columns: string): Query;
   eq(column: string, value: unknown): Query;
+  neq(column: string, value: unknown): Query;
   in(column: string, values: readonly unknown[]): Query;
   like(column: string, pattern: string): Query;
   gte(column: string, value: unknown): Query;
@@ -182,6 +198,7 @@ const events = () => dbAdmin().from("ops_events");
 interface Where<K extends OpsKind> {
   siteId?: string | readonly string[];
   code?: Code<K> | readonly Code<K>[];
+  notCode?: Code<K>;
   codePrefix?: string;
   read?: Read<K>;
   /** An instant, inclusive. */
@@ -193,6 +210,7 @@ function matching(query: Query, kind: OpsKind, where: Where<OpsKind>): Query {
   let q = query.eq("kind", kind);
   if (where.siteId !== undefined) q = typeof where.siteId === "string" ? q.eq("site_id", where.siteId) : q.in("site_id", where.siteId);
   if (where.code !== undefined) q = typeof where.code === "string" ? q.eq("code", where.code) : q.in("code", where.code);
+  if (where.notCode !== undefined) q = q.neq("code", where.notCode);
   if (where.codePrefix !== undefined) q = q.like("code", `${where.codePrefix}%`);
   if (where.read !== undefined) q = q.eq("read", encoded(where.read));
   if (where.since !== undefined) q = q.gte("at", where.since);

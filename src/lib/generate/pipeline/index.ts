@@ -34,17 +34,18 @@
 //
 // **The hard rules bind what ReachKit generates, never what the customer
 // writes.** An edit the customer saves does not come through here.
-import { MAX_AUTOMATIC_ATTEMPTS } from "@/lib/config/constants";
+import { FIRST_PAGE, MAX_AUTOMATIC_ATTEMPTS, PAGE_BLOCKS } from "@/lib/config/constants";
 import type { CostContext } from "@/lib/costs";
 import type { Tier } from "@/lib/llm/tiers";
 import type { Opportunity } from "@/lib/opportunities";
 import type { PageIntent } from "@/lib/opportunities/intent";
 import { readRecordedFact, recordedFactValue } from "../fact";
 import { bodyWords } from "../length";
+import { answerBoxOf } from "../rules/blocks";
 import { applyLinks } from "../links/apply";
 import { neverASource } from "./original";
 import type { LinkTarget } from "../links/select";
-import { urlKey } from "../links/select";
+import { actionUrl, urlKey } from "../links/select";
 import { recordedRulesValue, recordedRunValue, recordedVerdictValue } from "../record";
 import { deployedStandard, meetsStandard } from "../standard";
 import { batteryCleared, type BatteryOutcome } from "../rules";
@@ -61,6 +62,7 @@ import { layoutPage, withClosing, type LaidPage } from "./compose";
 import { recordedRead, type SourcedFact } from "./grounding";
 import type { AddsRecord } from "./adds";
 import { packStatements, type ContextPack } from "./pack";
+import type { FitVerdict } from "../claims/fit";
 import { batteryBasis, checkPage, storedClaim, tabledHeading } from "./battery";
 import { FIX_OWED, owedParts, tryFix, type FixStop } from "./fix-call";
 import { fixNotes, offPage, onTopicFacts, withFitFact, withNamedSourcesLinked, withoutBusiness, withoutWriterNotes, type FixNote, type RepairRecord } from "./repair";
@@ -163,6 +165,8 @@ interface Finished {
   notes: number;
   /** The pack with the sums its table states. */
   summed: ContextPack;
+  /** What the free first page's writer listed beside it. */
+  first?: PageParts["first"];
 }
 
 export async function generateDraft(c: CostContext, a: GenerateInputs): Promise<GenerateOutcome> {
@@ -260,6 +264,7 @@ export async function generateDraft(c: CostContext, a: GenerateInputs): Promise<
     language: pack.locale?.language ?? "en",
     names: [...names, ...pack.products.map((product) => product.domain.split(".")[0] ?? "")],
     unclaimed: unclaimedSuperlatives(pack),
+    wholeAnswer: pack.first !== undefined,
   };
   const live = pack.pages.flatMap((page) => (page.status === "published" && page.url != null && page.title !== null ? [{ url: page.url, label: page.title }] : []));
   // A fact of the knowledge base links the page it was read from, as a passage does.
@@ -276,16 +281,19 @@ export async function generateDraft(c: CostContext, a: GenerateInputs): Promise<
     const parts = grounding === undefined ? asWritten : withFitFact(asWritten, { pack, template, businessName: a.site.businessName });
     const doing = parts.sections.map((section) => (section.key === "steps" ? { ...section, body: withoutOwnSteps(section.body, tidy.title, { template, businessName: a.site.businessName, domain: a.site.domain }) } : section));
     const shaped = layoutPage({ ...parts, sections: doing }, template, tidy);
-    // With no passage of its own, the page names the business nowhere: not in its body, its FAQ or its closing line.
-    const quiet = (text: string): boolean => grounding !== undefined || !namesBrand(text, a.site);
+    // With no passage of its own, the page names the business nowhere: not in its body, its FAQ or its closing line. The free first page is the business's own.
+    const saysName = grounding !== undefined || pack.first !== undefined;
+    const quiet = (text: string): boolean => saysName || !namesBrand(text, a.site);
     const glance = tabledHeading(template, shaped.sections);
     // The writer's notes about its pack or brief go before any check reads the page.
-    const notes = withoutWriterNotes(shaped.body.bodyMarkdown, shaped.faq, languagePack(pack.locale?.language ?? "en").writerNotes, glance);
-    const laid = { ...shaped, body: { ...shaped.body, bodyMarkdown: withNamedSourcesLinked(notes.markdown, pack.claims, pack.locale?.language ?? "en", glance) }, faq: notes.faq.filter((entry) => quiet(`${entry.question} ${entry.answer}`)), closing: quiet(shaped.closing) ? shaped.closing : "" };
+    // In the free first page's short answer one is refused, never cut out.
+    const box = pack.first === undefined ? "" : `${shaped.body.bodyMarkdown.split("\n:::", 1)[0]!}\n:::`;
+    const notes = withoutWriterNotes(shaped.body.bodyMarkdown.slice(box.length), shaped.faq, languagePack(pack.locale?.language ?? "en").writerNotes, glance);
+    const laid = { ...shaped, body: { ...shaped.body, bodyMarkdown: withNamedSourcesLinked(box === "" ? notes.markdown : `${box}\n\n${notes.markdown.trimStart()}`, pack.claims, pack.locale?.language ?? "en", glance) }, faq: notes.faq.filter((entry) => quiet(`${entry.question} ${entry.answer}`)), closing: quiet(shaped.closing) ? shaped.closing : "" };
     const own = laid.sections.find((section) => ["business", "next_step"].includes(section.key))?.heading;
     // A stray bracket goes and a numbered list counts from 1, in code, before stage 4 reads the page.
     const tidied = renumberSteps(withoutBrokenLinks(laid.body.bodyMarkdown));
-    const written = completeTables(applyLinks(grounding !== undefined ? tidied : withoutBusiness(tidied, a.site, glance).markdown, { ...linking, appendMissing: false }));
+    const written = completeTables(applyLinks(saysName ? tidied : withoutBusiness(tidied, a.site, glance).markdown, { ...linking, appendMissing: false }));
     const closing = applyLinks(laid.closing, { ...linking, appendMissing: false }).trim();
     const writer = [written.trimEnd(), closing].filter(Boolean).join("\n\n");
     const criteria = asWritten.criteria ?? [];
@@ -295,9 +303,9 @@ export async function generateDraft(c: CostContext, a: GenerateInputs): Promise<
       const closed = closing !== "" && words.trimEnd().endsWith(closing);
       const body = closed ? words.trimEnd().slice(0, -closing.length) : words;
       const tabled = compared === null ? body : withTable(body, glance, [compared.markdown, compared.currencies, compared.checked].filter((line) => line !== null).join("\n\n"), pack.answerCounts);
-      return withList(withClosing(applyLinks(tabled, { ...linking, appendUnder: own, appendLead: copyIn(pack.locale?.language ?? "en", "body.related.lead") }), closed ? closing : "", a.links[0]?.url ?? `https://${a.site.domain}/`));
+      return withList(withClosing(applyLinks(tabled, { ...linking, appendUnder: own, appendLead: copyIn(pack.locale?.language ?? "en", "body.related.lead"), appendMissing: pack.first === undefined }), closed ? closing : "", actionUrl(laid.closing, a.links, a.site.domain)));
     };
-    return { laid, writer, markdown: lay(writer), lay, notes: notes.dropped, summed: withTableSums(pack, compared) };
+    return { laid, writer, markdown: lay(writer), lay, notes: notes.dropped, summed: withTableSums(pack, compared), first: asWritten.first };
   };
 
   const metaOf = (page: Finished, repairs: readonly RepairRecord[], outcome?: BatteryOutcome): Record<string, unknown> => {
@@ -306,6 +314,7 @@ export async function generateDraft(c: CostContext, a: GenerateInputs): Promise<
     return {
       ...baseMeta,
       pack: page.summed,
+      ...(page.first === undefined ? {} : { first: page.first }),
       description: page.laid.body.description,
       // "Three to six questions buyers ask, stored as `drafts.meta.faq`" —
       // beside the page, never in its body.
@@ -343,11 +352,11 @@ export async function generateDraft(c: CostContext, a: GenerateInputs): Promise<
   const draftId = await writeRow({ title: page.laid.body.title, body_md: page.markdown, meta: metaOf(page, []) });
 
   // 4. Check: code only.
-  const check = async (candidate: Finished) => {
+  const check = async (candidate: Finished, mayRewrite = false, fit?: FitVerdict) => {
     const { laid } = candidate;
     const page = { title: laid.body.title, heading: laid.body.heading, description: laid.body.description, sections: laid.sections, faq: laid.faq };
-    const checked = await checkPage(c, basis, page, candidate.writer, { siteId: a.siteId, draftId, broken, lay: candidate.lay });
-    return { ...checked, page: { ...candidate, writer: checked.writer, markdown: checked.markdown } };
+    const checked = await checkPage(c, basis, page, candidate.writer, { siteId: a.siteId, draftId, broken, mayRewrite, ...(fit === undefined ? {} : { fit }), lay: candidate.lay });
+    return { ...checked, page: { ...candidate, laid: { ...laid, body: { ...laid.body, description: checked.description } }, writer: checked.writer, markdown: checked.markdown } };
   };
 
   const record = async (checked: Awaited<ReturnType<typeof check>>, repairs: readonly RepairRecord[], attempts: number | null): Promise<AddsRecord | null> => {
@@ -380,6 +389,7 @@ export async function generateDraft(c: CostContext, a: GenerateInputs): Promise<
       if (note.rule === "distinct_headings") {
         return { ...note, sentences: [`headings: ${note.sentences.map((heading) => `"${heading}"`).join(" and ")} ask almost the same thing; each section must ask a different question, in different words`] };
       }
+      if (note.rule === "fit_claim" && note.sentences.length === 0) return { ...note, sentences: ["`answer` is missing: write the short answer to `pack.target.question`"] };
       const prose = stopped.outcome.failed.find((failure) => failure.rule === "plain_prose")?.detail;
       if (note.rule === "plain_prose" && prose !== undefined && prose.rule === "plain_prose") {
         return { ...note, sentences: proseNotes(prose.faults) };
@@ -389,24 +399,34 @@ export async function generateDraft(c: CostContext, a: GenerateInputs): Promise<
   };
 
   const attemptsBefore = existing?.hard_rule_attempts ?? 0;
-  let checked = await check(page);
+  let checked = await check(page, pack.first !== undefined);
   let repairs = checked.repairs;
   let fixed = false;
 
   // The one fix call, only for a stop code's repairs left: each check the page failed, and the sentences that failed it.
   // A page short on sections, sources or words is a warning and buys none. Not started without the money or the time.
-  if (!checked.outcome.passed) {
+  // The free first page's short answer far over its words buys it too, and is never the reason a page is lost.
+  const long = pack.first !== undefined && bodyWords(answerBoxOf(checked.page.writer) ?? "") > FIRST_PAGE.answerWords;
+  if (!checked.outcome.passed || long) {
     await record(checked, repairs, attemptsBefore + 1);
-    const notes = notesFor(checked);
+    // The free first page is judged before its fix is bought: a check that never answered names nothing to put right.
+    if (pack.first !== undefined && "notRun" in checked.outcome.fit) return stepFailed(a.siteId, "fix", draftId);
+    const { min, max } = PAGE_BLOCKS.answerWords;
+    const notes = [...notesFor(checked).filter((note) => !long || note.rule !== "first_block_answers"), ...(long ? [{ rule: "first_block_answers" as const, sentences: [`\`answer\` is far too long: say it in ${min} to ${max} words, with every condition it states kept`] }] : [])];
     const { again, stop, owed: later } = await tryFix(c, { startedAt, writtenAt, owe: a.fixStep === "owe", call: () => fixPage(c, { ...writing, parts: written.value, fix: notes }) });
     // The `fix` step reads the row as this run found it, with the write's parts beside it.
     if (later) return (await store.patchDraft(draftId, { meta: { ...baseMeta, [FIX_OWED]: written.value }, hard_rule_attempts: attemptsBefore }), logRun({ siteId: a.siteId, draftId, step: "fix", outcome: "owed" }), { ok: false, reason: "step_failed", draftId, step: "fix", owed: true });
-    if (again === null || again.kind === "unmeasured") {
+    const answered = again !== null && again.kind !== "unmeasured";
+    // The free first page whose fix never came is still given without what goes too far: the verdict is in hand, so nothing is bought.
+    const mended = answered ? await check(finish(again.value)) : pack.first === undefined ? null : await check(checked.page, false, checked.outcome.fit);
+    if (checked.outcome.passed && mended?.outcome.passed !== true) {
+      // The page was good before its answer was shortened.
+    } else if (mended === null || (!answered && !mended.outcome.passed)) {
+      if (pack.first !== undefined && stop === null) return stepFailed(a.siteId, "fix", draftId);
       logRun({ siteId: a.siteId, draftId, step: "fix", outcome: stop ?? (again === null ? "not_started" : "step_failed") });
       return { ok: false, reason: "rules", draftId, failed: checked.outcome.failed, attempt: attemptsBefore + 1, ...(stop === null ? {} : { stop }) };
     } else {
-      const mended = await check(finish(again.value));
-      [checked, repairs, fixed] = [mended, [...repairs, ...mended.repairs], true];
+      [checked, repairs, fixed] = [mended, [...repairs, ...mended.repairs], answered];
     }
   }
 

@@ -48,6 +48,8 @@ const SUBSCRIPTION_MIGRATION = path.join(MIGRATIONS, "20260906120000_users_subsc
 const RLS_MIGRATION = path.join(MIGRATIONS, "00000000000002_rls.sql");
 const MARKET_MIGRATION = path.join(MIGRATIONS, "20261122200000_scans_market_changes.sql");
 const OPS_MIGRATION = path.join(MIGRATIONS, "20261103150000_jobs_ops_events.sql");
+// The paying-site count reads the test-site mark.
+const TEST_SITE_MIGRATION = path.join(MIGRATIONS, "20261205120000_sites_is_test.sql");
 
 /** One tuple-only row per line, `|`-separated columns — easy to split. */
 /** Runs `sql` and returns whether it raised (never throws itself). */
@@ -87,6 +89,7 @@ beforeAll(() => {
     WEEKLY_MIGRATION,
     MARKET_MIGRATION,
     OPS_MIGRATION,
+    TEST_SITE_MIGRATION,
   ]) {
     psql(["-v", "ON_ERROR_STOP=1", "-f", file]);
   }

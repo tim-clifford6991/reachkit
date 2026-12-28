@@ -18,7 +18,7 @@ vi.mock("@/lib/mail/send", () => sendMock());
 const db = fakeDb();
 vi.mock("@/lib/db", () => ({ dbAdmin: () => db.client }));
 
-const { hostingEndNoticesDue, onSubscriptionEvent, openSubscription, hasActiveAccess, renewalsAwaited, renewFromStripe, sendHostingEndNotice } =
+const { hostingEndNoticesDue, onRefundOrDispute, onSubscriptionEvent, openSubscription, hasActiveAccess, renewalsAwaited, renewFromStripe, sendHostingEndNotice } =
   await import("@/lib/account/billing");
 const { STRIPE_EVENTS } = await import("@/lib/account/provisioning/events");
 const { POST } = await import("@/app/api/stripe/webhook/route");
@@ -442,7 +442,7 @@ describe("openSubscription — provisioning's own stamp", () => {
       subscriptionDouble({ id: "sub_1", customer: "cus_u1", periodEnd })
     );
 
-    expect(await openSubscription({ userId: "u1", subscriptionId: "sub_1" })).toEqual({ ok: true, transient: false });
+    expect(await openSubscription({ userId: "u1", subscriptionId: "sub_1", mode: "main" })).toEqual({ ok: true, transient: false });
     expect(storedUser(state).paid_through).toBe(periodEnd.toISOString());
     expect(storedUser(state).stripe_subscription_id).toBe("sub_1");
   });
@@ -456,14 +456,14 @@ describe("openSubscription — provisioning's own stamp", () => {
       "sub_1",
       subscriptionDouble({ id: "sub_1", customer: "cus_u1", periodEnd })
     );
-    await openSubscription({ userId: "u1", subscriptionId: "sub_1" });
+    await openSubscription({ userId: "u1", subscriptionId: "sub_1", mode: "main" });
     expect(storedUser(state).last_subscription_event_id).toBeNull();
   });
 
   it("a vendor that cannot be read leaves the account open on the column's default", async () => {
     state.users.push(account({ id: "u1", paid_through: NOW.toISOString() }));
     vendor.subscriptionRetrieveError = new Error("stripe is down");
-    expect(await openSubscription({ userId: "u1", subscriptionId: "sub_1" })).toEqual({
+    expect(await openSubscription({ userId: "u1", subscriptionId: "sub_1", mode: "main" })).toEqual({
       ok: false,
       transient: false,
     });
@@ -489,6 +489,18 @@ describe("SPEC §3 — a full refund or an opened dispute ends access at once", 
     const missing = charge("charge.dispute.created", { id: "dp_2", charge: "ch_missing" });
     expect([await deliver(charge("charge.refunded", { id: "ch_1", customer: "cus_u1", refunded: false })), await deliver(missing), await deliver(FULL)]).toEqual([200, 200, 500]);
     expect(storedUser(state)).toMatchObject({ paid_through: later.toISOString(), plan_status: "active", cancelled_at: null });
+  });
+
+  it("the owner is mailed a dispute and a refund no subscription is found for once a day; a failed card and a cancel are one digest line each; the test customer is none", async () => {
+    paying({ paidThrough: later });
+    vendorHolds(later, "past_due");
+    const dispute = charge("charge.dispute.created", { id: "dp_1", charge: "ch_other", evidence_details: { due_by: later.getTime() / 1000 } });
+    const unmatched = charge("charge.refunded", { id: "ch_2", customer: "cus_u1", payment_intent: null, refunded: true });
+    for (const e of [dispute, dispute, unmatched, invoiceEvent({ type: "invoice.payment_failed" }), FULL]) await deliver(e);
+    await onRefundOrDispute(dispute, "test");
+    expect(sendCalls.map((mail) => mail.subject)).toEqual(["mail.ops.incident.subject.payment-dispute", "mail.ops.incident.subject.refund-by-hand"]);
+    expect(JSON.stringify(sendCalls[0]!.blocks)).toContain("2026-09-26 12:00 UTC");
+    expect(db.rows("ops_events").map((row) => [row.read, row.code])).toEqual([["card-failed", "cus_u1"], ["cancelled", "cus_u1"]]);
   });
 
   it("a full refund, a dispute and a cancel never free a founder place", async () => {

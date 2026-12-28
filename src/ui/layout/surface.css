@@ -210,7 +210,7 @@
 }
 
 /* The public pages' sticky block, the offer banner over the navbar: one height that the banner is drawn at and that
- * every anchor jump and sticky part clears. A paid first page draws none. */
+ * every anchor jump and sticky part clears. A paid first page and the sign-in after a payment draw none, nor do the free page's own steps. */
 html:has([data-public-shell]) {
   --banner-h: 0rem;
   --head-top: 0rem;
@@ -221,7 +221,7 @@ html:has([data-public-shell]) {
 html:has([data-banner]) {
   --banner-h: 3.5rem;
 }
-html:has([data-paid]) {
+html:has([data-paid], [data-no-sale]) {
   --banner-h: 0rem;
 }
 /* A phone on its side: the banner scrolls away and the navbar alone stays. */

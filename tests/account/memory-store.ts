@@ -54,6 +54,8 @@ export function memoryAccountStore(state: MemoryAccounts): AccountStore {
       return { ok: true, scan: state.scans.get(scanId) ?? null };
     },
 
+    domainHeld: async (domain) => ({ ok: true, held: state.sites.some((site) => site.domain === domain) }),
+
     async accountByCheckoutSession(sessionId) {
       if (state.failAccountRead) return { ok: false };
       return {

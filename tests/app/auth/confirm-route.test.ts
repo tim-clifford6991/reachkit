@@ -16,7 +16,7 @@ type Type = "magiclink" | "email_change";
 const ORIGIN = "https://reachkit.example";
 const NAVIGATE = { "sec-fetch-mode": "navigate", "sec-fetch-dest": "document" };
 const PERSON = { ...NAVIGATE, "sec-fetch-user": "?1" };
-const [OPEN, DEAD] = ["/signin/open", "/signin/expired"];
+const [OPEN, DEAD, PAID] = ["/signin/open", "/signin/expired", "/signin/paid"];
 
 let [state, auth, accounts] = [newMemoryIdentity(), newFakeAuth(), 0];
 
@@ -92,13 +92,13 @@ describe("/auth/confirm", () => {
     }
   });
 
-  it("spent link with a live session: a sign-in link opens its landing, an email-change link and a sessionless browser stay dead", async () => {
+  it("spent link with a live session: a sign-in link opens its landing, an email-change link and a sessionless browser stay dead, and a mail to a customer asks for a fresh link", async () => {
     const hash = await liveLink("magiclink");
     const session = { ...PERSON, cookie: `${FAKE_AUTH_COOKIE}=${(await open(hash, PERSON)).cookies.get(FAKE_AUTH_COOKIE)?.value}` };
     const change = await liveLink("email_change", true);
     await open(change, PERSON, { type: "email_change" });
-    const answers = [await open(hash, session, { next: "/setup" }), await open(hash, session), await open(hash, PERSON), await open(change, session, { type: "email_change" })];
-    expect(answers.map(landed)).toEqual([[303, "/setup"], [303, "/app"], [303, DEAD], [303, DEAD]]);
+    const answers = [await open(hash, session, { next: "/setup" }), await open(hash, session), await open(hash, PERSON), await open(hash, PERSON, { next: "/setup" }), await open(hash, PERSON, { next: "/setup/connect" }), await open(hash, PERSON, { next: "/app/settings/pages" }), await open(change, session, { type: "email_change" })];
+    expect(answers.map(landed)).toEqual([[303, "/setup"], [303, "/app"], [303, DEAD], [303, PAID], [303, "/signin"], [303, "/signin"], [303, DEAD]]);
   });
 
   it.each(["https://evil.example", "//evil.example", "/setup/connect"])("foreign next: %s lands only on an allowed landing", async (next) => {

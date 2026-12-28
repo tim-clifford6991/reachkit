@@ -6,18 +6,15 @@ import { siteLocale } from "@/lib/locale/site";
 import { tellOwner } from "@/lib/mail/ops/incident";
 import { recordOpsEvent } from "@/lib/ops/events";
 import { FREE_SCAN_POLICY_VERSION } from "@/lib/scan/ceilings";
-import type { TopUpSpend } from "@/lib/market/questions/top-up-buy";
 import { storedRivalRows } from "@/lib/vendors/dataforseo/labs";
 import type { StoredReport } from "@/lib/scan/report";
 import type { InventoryRow } from "@/lib/site-profile/types";
 import { assessFixPages } from "./fix-page";
-import type { KnownPage } from "@/lib/known-content/types";
-import { contentTypeOf } from "./content-type";
 import type { Candidate } from "./derive/candidate";
 import { deriveOpportunities, type DeriveInput } from "./derive";
 import { afterReadiness, shortfallOf } from "./derive/ledger";
 import { liveTwinIds } from "./plan";
-import { assessReadiness, canUpdateOf } from "./readiness";
+import { askedAs, assessReadiness, liveSearches } from "./readiness";
 import { readOpportunity } from "./row";
 import { opportunityStore } from "./store";
 import { rankedCountsFromSizes, type RankedCounts } from "./winnability/counts";
@@ -30,9 +27,9 @@ export type PassOutcome = { tier: PassTier; added: number };
 /** Rival sizing as winnability reads it; unsized is an empty lookup, so every domain reads `undeterminable`, never 0. */
 export const rankedCountsOf = (report: StoredReport): RankedCounts => rankedCountsFromSizes(report.rivalSizes.kind === "unmeasured" ? [] : report.rivalSizes.value, report.verdict.measuredAt);
 
-function inputFor(a: { siteId: string; report: StoredReport; hostedHost: string | null; inventory: readonly InventoryRow[]; known: DeriveInput["known"]; market: DeriveInput["market"]; knowledge: DeriveInput["knowledge"]; competitors: readonly string[]; prompts: readonly string[] }): DeriveInput {
-  const { siteId, report, hostedHost, inventory, competitors, prompts } = a;
-  return { siteId, scanId: report.scanId, report, ownRanked: report.ownRanked, rankedCounts: rankedCountsOf(report), hostedHost, inventory, market: a.market ?? null, knowledge: a.knowledge ?? null, competitors, prompts, ...(a.known === undefined ? {} : { known: a.known }) };
+function inputFor(a: { siteId: string; report: StoredReport; hostedHost: string | null; inventory: readonly InventoryRow[]; known: DeriveInput["known"]; market: DeriveInput["market"]; knowledge: DeriveInput["knowledge"]; competitors: readonly string[] }): DeriveInput {
+  const { siteId, report, hostedHost, inventory, competitors } = a;
+  return { siteId, scanId: report.scanId, report, ownRanked: report.ownRanked, rankedCounts: rankedCountsOf(report), hostedHost, inventory, market: a.market ?? null, knowledge: a.knowledge ?? null, competitors, ...(a.known === undefined ? {} : { known: a.known }) };
 }
 
 /** SPEC §6 *Where topics come from*: each competitor's ranked rows its sizing cached, 0¢; a miss reads as nothing read. */
@@ -42,28 +39,17 @@ export const cachedRivalRows = (siteId: string) => async (domains: readonly stri
   return new Map(read.flatMap(([domain, rows]) => (rows === null ? [] : [[domain, rows] as const])));
 };
 
-/** The net-new gate: the page the site already has on a topic, and whether its destination can update it.
- *  `undefined` where the index cannot be read, so nothing is converted or refused. */
+/** The pages the site already has near a topic's words. `undefined` where the index cannot be read, so nothing is hinted. */
 async function knownGateFor(a: { siteId: string; report: StoredReport; market: DeriveInput["market"] }): Promise<DeriveInput["known"]> {
   const { alreadyCovered, productsOf } = await import("@/lib/known-content/match");
-  const store = opportunityStore();
-  const canUpdate = await canUpdateOf(a.siteId);
-  // One read per search, resolved first so the gate the candidates pass through is pure.
-  const near = new Map<string, readonly KnownPage[]>();
-  const queries = a.report.questions.kind === "unmeasured" ? [] : a.report.questions.value.map((question) => question.search.keyword);
-  for (const query of new Set(queries)) if (query.trim() !== "") near.set(query.trim().toLowerCase(), await store.knownContentNear({ siteId: a.siteId, query }));
-  const names = productsOf(a.report.domain, a.market ?? null);
-  // A list or comparison is also matched on the products its page compares, which its search's words may not share.
-  const products = { names, pages: await store.knownContentNear({ siteId: a.siteId, query: names.join(" or ") }) };
-  const match = (c: Candidate, pages: readonly KnownPage[] | undefined, title?: string | null, untitledYet = false) => (pages === undefined ? null : alreadyCovered({ query: c.targetQuery ?? "", title, untitledYet, names, ...(contentTypeOf(c) === "listicle" ? { products } : {}) }, pages, a.market));
-  const nearOf = (candidate: Candidate) => near.get((candidate.targetQuery ?? "").trim().toLowerCase());
-  const read = async (query: string) => store.knownContentNear({ siteId: a.siteId, query });
+  const store = opportunityStore(), names = productsOf(a.report.domain, a.market ?? null), searchAt = (await liveSearches(a.siteId)) ?? new Map<string, string>();
+  const nearTo = async (row: Pick<Candidate, "targetQuery" | "title"> & { absorbedQueries?: readonly string[] }, untitledYet = false) => {
+    const query = row.targetQuery ?? "", pages = query.trim() === "" ? [] : await store.knownContentNear({ siteId: a.siteId, query });
+    return pages.filter((page) => alreadyCovered({ query, title: row.title, untitledYet, absorbed: row.absorbedQueries, names }, [page], a.market) !== null);
+  };
   return {
-    covered: (candidate) => match(candidate, nearOf(candidate)),
-    read: async (candidate) => (candidate.targetQuery === null ? null : match(candidate, await read(candidate.targetQuery), candidate.title)),
-    held: async (candidate) => candidate.targetQuery !== null && match(candidate, nearOf(candidate) ?? (await read(candidate.targetQuery)), null, true) !== null,
-    canUpdate,
-    at: a.report.verdict.measuredAt,
+    held: async (candidate) => (await nearTo({ ...candidate, title: null }, true)).length > 0,
+    near: async (row) => [...new Set((await nearTo(row)).flatMap((page) => askedAs(page, searchAt) ?? []))],
   };
 }
 
@@ -76,8 +62,6 @@ export async function deriveForPass(
     report: StoredReport;
     /** Read by the weekly arm alone: the deep pass runs on a payment that has just cleared. */
     hasActiveAccess: boolean;
-    /** The weekly job's top-up spend (`topUpSpend`); absent, a short week tops up from stored rows at 0¢. */
-    topUp?: TopUpSpend;
     /** The competitors' cached ranked rows (`cachedRivalRows`); absent, none are read. */
     rivalRows?: ReturnType<typeof cachedRivalRows>;
   }
@@ -89,13 +73,13 @@ export async function deriveForPass(
   await store.refreshKnownContent({ siteId: a.siteId, inventory });
 
   // A market that cannot be read leaves fit judged against the profile, never a pass that derives nothing.
-  const { market, competitors, prompts, knowledge, area } = await store
+  const { market, competitors, knowledge } = await store
     .marketFor(a.siteId, { quoted: true })
-    .catch(() => ({ market: null, competitors: [] as readonly string[], prompts: [] as readonly string[], knowledge: null, area: null }));
+    .catch(() => ({ market: null, competitors: [] as readonly string[], knowledge: null }));
   const known = await knownGateFor({ siteId: a.siteId, report: a.report, market });
   const searchRivals = a.report.rivals.kind === "measured" ? a.report.rivals.value.map((rival) => rival.domain) : [];
   const rivalRows = await a.rivalRows?.([...(market?.rivals.map((rival) => rival.domain) ?? []), ...competitors, ...searchRivals]).catch(() => undefined);
-  const input = { ...inputFor({ siteId: a.siteId, report: a.report, hostedHost, inventory, known, market, knowledge, competitors, prompts: prompts ?? [] }), area: area ?? null, ...(a.tier === "weekly" ? { topUp: a.topUp === undefined ? {} : { spend: a.topUp }, liveTwins: await liveTwinIds(a.siteId, a.report.verdict.measuredAt) } : {}), ...(rivalRows === undefined ? {} : { rivalRows }) };
+  const input = { ...inputFor({ siteId: a.siteId, report: a.report, hostedHost, inventory, known, market, knowledge, competitors }), ...(a.tier === "weekly" ? { topUp: true, liveTwins: await liveTwinIds(a.siteId, a.report.verdict.measuredAt) } : {}), ...(rivalRows === undefined ? {} : { rivalRows }) };
 
   // Fixes this scan shows cleared retire first, so a fixed page is not re-derived beside its closed row.
   await assessFixPages(a.siteId, { report: a.report });
@@ -109,7 +93,7 @@ export async function deriveForPass(
   if (a.tier === "deep") await store.commitPlan(a.siteId, []);
   const added = derived?.created.length ?? 0;
   // Supply is what can fill a day: readiness decides it before it is counted, so a row a live page covers is not supply.
-  if (derived !== null) await assessReadiness(a.siteId, { at: a.report.verdict.measuredAt });
+  if (derived !== null) await assessReadiness(a.siteId, { at: a.report.verdict.measuredAt, scoredBut: new Set() });
   // Supply counts what the commit can place: a live page's twin it refuses is no place.
   const open = derived === null ? [] : await store.openRankable(a.siteId), twins = derived === null ? new Set<string>() : await liveTwinIds(a.siteId, a.report.verdict.measuredAt, false, open), rows = open.map(readOpportunity);
   const supply = derived === null ? null : afterReadiness(derived.supply, rows.filter((row) => !twins.has(row.id)));

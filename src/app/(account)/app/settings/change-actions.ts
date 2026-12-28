@@ -46,7 +46,7 @@ import { SIGNIN_PATH } from "@/lib/account/identity/addresses";
 import type { RivalSet } from "@/lib/market/setup/rivals";
 import { DESTINATION_HREF } from "../_shell/destinations";
 import { VOICE_FIELD, WRITING_VOICE_FIELD } from "./voice-state";
-import { remeasureRefusal } from "../_shell/written";
+import { afterSave, remeasureRefusal } from "../_shell/written";
 import {
   DOMAIN_REFUSAL_KEY,
   MARKET_CATEGORY_FIELD,
@@ -81,13 +81,13 @@ function typed(form: FormData, field: string): string {
 }
 
 /** A changed answer is measured at once, under the daily bound; a refused start says the change is saved and what to do next. The screen re-reads the stored answers either way. */
-async function measureNow(account: { siteId: string; domain: string; timeZone: string | null }): Promise<MarketChangeState> {
+async function measureNow(account: { siteId: string; domain: string; timeZone: string | null }, moved = false): Promise<MarketChangeState> {
   revalidatePath(DESTINATION_HREF.settings);
   const { startRemeasure } = await import("@/lib/scan/deep/remeasure");
   const started = await startRemeasure({ siteId: account.siteId, domain: account.domain });
   // The whole app re-reads on a start: the shell's panel names the pass's step.
   if (started.started) revalidatePath("/app", "layout");
-  return { answer: "saved", remeasure: started.started ? { started: true } : { started: false, line: remeasureRefusal(started, account.timeZone, "save") } };
+  return { answer: "saved", said: afterSave(started, account.timeZone, moved) };
 }
 
 /** The website the site is measured and published under. Refused where the product cannot reach it, and then nothing is written. */
@@ -98,7 +98,7 @@ export async function saveDomainAction(form: FormData): Promise<MarketChangeStat
   const result = await saveDomain({ siteId: account.siteId, domain: value });
   if (!result.ok) return { answer: "refused", lineKey: DOMAIN_REFUSAL_KEY[result.because], value };
   if (!result.changed) return { answer: "saved", note: "unchanged" };
-  return measureNow({ ...account, domain: (await declaredAnswers(account.siteId)).domain });
+  return measureNow({ ...account, domain: (await declaredAnswers(account.siteId)).domain }, result.moved);
 }
 
 /** The market, the country and the language, saved together and measured once, so the pass never starts between two of them.
@@ -195,7 +195,7 @@ export async function addRivalAction(form: FormData): Promise<MarketChangeState>
   const { declaredAnswers, saveRivals } = await import("@/lib/market/changes");
   const { registrableDomain } = await import("@/lib/market/rivals/domains");
   const { addRival } = await import("@/lib/market/setup/rivals");
-  const { resolvesInDns } = await import("@/lib/egress/dns");
+  const { websiteResolves } = await import("@/lib/site-address");
 
   const answers = await declaredAnswers(site);
   const domain = registrableDomain(value);
@@ -203,7 +203,7 @@ export async function addRivalAction(form: FormData): Promise<MarketChangeState>
     domain,
     origin: "typed",
     ownDomain: registrableDomain(answers.domain),
-    resolves: domain === null ? false : await resolvesInDns(domain),
+    resolves: domain === null ? false : await websiteResolves(domain),
   });
   if (!added.ok) return { answer: "refused", lineKey: RIVAL_REFUSAL_KEY[added.because], value };
 

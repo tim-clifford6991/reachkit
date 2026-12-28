@@ -10,6 +10,7 @@
 import { dbAdmin } from "@/lib/db";
 import { capture } from "@/lib/analytics";
 import { readDestination } from "../destinations/store";
+import { isTestCustomer } from "@/lib/test-customer/mark";
 import type { GuardDeps } from "../machine";
 import type { Actor, FailureReason } from "../types";
 import { publish } from "./index";
@@ -25,15 +26,16 @@ export type ApprovedDelivery =
 /** The job makes every move on this edge; whatever sent the event is already in the page's history. */
 const BY: Actor = { kind: "system", job: "publish/execute" };
 
-/** The page's site, for the switch the retry policy reads. */
-async function siteOf(draftId: string): Promise<string | null> {
+/** The page's site, for the switch the retry policy reads and the count of published pages. */
+async function siteOf(draftId: string): Promise<{ id: string; domain: string | null } | null> {
   const { data, error } = await dbAdmin()
     .from("drafts")
-    .select("site_id")
+    .select("site_id, sites(domain)")
     .eq("id", draftId)
     .limit(1);
   if (error !== null || data === null) return null;
-  return data[0]?.site_id ?? null;
+  const row = data[0];
+  return row === undefined ? null : { id: row.site_id, domain: row.sites?.domain ?? null };
 }
 
 export async function deliverApproved(a: {
@@ -66,8 +68,8 @@ export async function deliverApproved(a: {
   if (result.ok) {
     // The product event, only on the delivery that made the page live; the subject is the site, hashed in the seam.
     if (!result.alreadyPublished) {
-      const siteId = await siteOf(a.draftId);
-      await capture("draft_published", { subject: siteId ?? a.draftId });
+      const site = await siteOf(a.draftId);
+      if (!isTestCustomer(site?.domain)) await capture("draft_published", { subject: site?.id ?? a.draftId });
     }
     return {
       kind: "delivered",
@@ -81,7 +83,7 @@ export async function deliverApproved(a: {
 
   const decision = await scheduleRetry({
     draftId: a.draftId,
-    siteId: (await siteOf(a.draftId)) ?? "",
+    siteId: (await siteOf(a.draftId))?.id ?? "",
     reason: result.reason,
     attemptNo: result.attemptNo,
     by,

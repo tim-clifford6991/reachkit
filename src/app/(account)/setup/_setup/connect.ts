@@ -17,15 +17,23 @@
 import { cache } from "react";
 import { env } from "@/lib/config/env";
 import type { DnsRecord } from "@/lib/publish/setup/cards";
-import { publishTimeOf, readSetupSiteId } from "./provider";
+import { addressSecuring, recordAdded } from "@/lib/publish/destinations/view";
+import type { OnboardingStage } from "@/lib/scan/deep/progress";
+import { passFor, publishTimeOf, readFreePageTitle, readSetupSiteId } from "./provider";
 
 export interface ConnectModel {
   /** The host the record points at — the customer's own address. */
   hostname: string;
   /** The record itself, as both other screens state it. */
   record: DnsRecord;
+  /** The record is already there (`recordAdded`). */
+  added: boolean;
   /** The site's publish time as the shell's clock writes it; `null` where unread. */
   publishTime: string | null;
+  /** The running pass's step and start, for the status line. */
+  pass: { stage: OnboardingStage | null; startedAt: string | null };
+  /** The title of the page the account was bought from, which goes live first; `null` for none. */
+  freePage: string | null;
 }
 
 export const readConnect = cache(async function readConnect(): Promise<ConnectModel | null> {
@@ -37,9 +45,12 @@ export const readConnect = cache(async function readConnect(): Promise<ConnectMo
   // A host that is live needs no record from anybody. The step is skipped
   // rather than drawn as already done: `/setup/connect` is a thing to do,
   // and Settings is where a connected blog is read about.
-  if (host === null || host.state === "live") return null;
+  // While only we are still at it, Overview says so and asks for nothing.
+  if (host === null || host.state === "live" || addressSecuring(host.state, host.reason)) return null;
 
   const { edgeForSite, recordForHost } = await import("@/lib/publish/setup/cards");
   const record = recordForHost({ hostname: host.hostname, siteEdge: edgeForSite({ edge: env.HOSTED_EDGE_CNAME_TARGET, siteId, since: host.since }) });
-  return record === null ? null : { hostname: host.hostname, record, publishTime: await publishTimeOf(siteId) };
+  if (record === null) return null;
+  const [publishTime, pass, freePage] = await Promise.all([publishTimeOf(siteId), passFor(siteId), readFreePageTitle()]);
+  return { hostname: host.hostname, record, added: recordAdded(host.state, host.reason), publishTime, pass, freePage };
 });

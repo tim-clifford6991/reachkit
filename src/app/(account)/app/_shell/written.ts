@@ -54,3 +54,9 @@ export function remeasureRefusal(refused: Exclude<RemeasureStart, { started: tru
   if (refused.because === "running") return writtenLine(after === "save" ? "settings.market.saved.running" : "setup.remeasure.refused.running") ?? "";
   return writtenLine(after === "save" ? "settings.market.saved.daily-limit" : "setup.remeasure.refused.daily-limit", { time: timeZone === null ? "" : formatDateTime(refused.nextAt, timeZone) }) ?? "";
 }
+
+/** What a stored change says of the check it starts. Where the waiting address moved with the website, the line to paste is new, and a check under way is followed by one for the new website. */
+export function afterSave(start: RemeasureStart, timeZone: string | null, moved = false): string {
+  if (moved && (start.started || start.because === "running")) return writtenLine("settings.market.saved.moved") ?? "";
+  return start.started ? (writtenLine("settings.market.remeasuring") ?? "") : remeasureRefusal(start, timeZone, "save");
+}

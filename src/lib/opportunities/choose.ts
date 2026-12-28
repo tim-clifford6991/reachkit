@@ -4,7 +4,7 @@ import { meetsStandard, mustShowDemand, typeTheResearchFills, type ResearchRead 
 import { liveQuestion, oneHead, oneQuestion, queryKey, shownFor } from "./cluster";
 import { contentTypeOf } from "./content-type";
 import { fitOf } from "./rank/points";
-import { orderRanked, rankingOf, type RankLoad, type Rejection } from "./rank/open";
+import { orderRanked, rankingOf, subjectOf, type RankLoad, type Rejection } from "./rank/open";
 import { hotResearch, timelyFirst } from "@/lib/hot/timely";
 import { addDays } from "@/lib/scan/weekly/week";
 import type { PlanEntry } from "./port";
@@ -83,17 +83,19 @@ type Joined = Ranked & Pick<PlanEntry, "set"> & { after?: true };
 /** The parts that move a row's turn, a turn a point: what works here or is news sooner, what the site is not ready for later. */
 const TURNS: ReadonlySet<PointPart> = new Set<PointPart>(["works_here", "not_working_here", "outsized", "no_footprint", "timely"]);
 
-/** SPEC §7: rows equally ready take turns by page type, the type published least lately first, each type in rank order.
- *  An order and nothing more: a type with no row left passes its turn, and every row keeps a place. A row naming a kept
- *  row's product, one the business is only a mention for, and an update of a live page take no turn from the rest. */
+/** SPEC §7: rows equally ready take turns by page type and subject, the type published least lately first, each type in rank order.
+ *  Fit 2 and 3 share the turns, so a 2 may pass a 3; fit 0 and 1 always wait behind them. An order and nothing more: a
+ *  type with no row left passes its turn, and every row keeps a place. A row naming a kept row's product and an update of a live page take no turn from the rest. */
 function inTurn(ranked: readonly Joined[], rows: ReadonlyMap<string, Opportunity>, published: ChooseInput["published"]): Joined[] {
   const taken = new Map<string, number>();
   const placed = ranked.map((entry, at) => {
     const o = rows.get(entry.opportunityId), type = entry.writeAs ?? (o === undefined ? null : contentTypeOf(o)) ?? "update";
-    const turn = taken.get(type) ?? 0;
-    taken.set(type, turn + 1);
+    // Its subject takes the turn too, or two types alone would alternate one subject through the week.
+    const subject = subjectOf(o), waits = [type, ...(subject === "" ? [] : [`subject:${subject}`])];
+    const turn = waits.reduce((sum, key) => sum + (taken.get(key) ?? 0), 0);
+    waits.forEach((key) => taken.set(key, (taken.get(key) ?? 0) + 1));
     const moved = entry.reason.parts.reduce((sum, part) => sum + (TURNS.has(part.part) ? part.n : 0), 0);
-    return { entry, key: [Number(entry.after === true), Number(o !== undefined && fitOf(o) < 2), Number(type === "update"), turn - moved, type === "update" ? 0 : (published?.get(type) ?? 0), at] };
+    return { entry, key: [Number(o !== undefined && fitOf(o) < 2), Number(entry.after === true), Number(type === "update"), turn - moved, type === "update" ? 0 : (published?.get(type) ?? 0), at] };
   });
   const byKey = (a: number[], b: number[], n = a.findIndex((value, i) => value !== b[i])): number => (n < 0 ? 0 : a[n]! - b[n]!);
   return placed.sort((a, b) => byKey(a.key, b.key)).map(({ entry }) => entry);
@@ -102,7 +104,7 @@ function inTurn(ranked: readonly Joined[], rows: ReadonlyMap<string, Opportunity
 /** SPEC §6 *One URL per question*, from stored rows: of two open rows of one topic the higher-ranked is the new page and
  *  absorbs the other's search, and one naming a kept row's product ranks after the rest; a twin of a live page of ours is
  *  not written. Given no market nor live pages, the ranking's order. */
-function oneTopicEach(ranked: readonly Ranked[], input: Parameters<typeof liveTwinsOf>[0], rejected: Choice["rejected"]): Joined[] {
+function oneTopicEach(ranked: readonly Ranked[], input: Parameters<typeof liveTwinsOf>[0], rejected: Choice["rejected"], pages?: Map<string, string[]>): Joined[] {
   if (input.market === undefined && input.live === undefined) return [...ranked];
   const market = input.market ?? null;
   const join = { topTens: input.topTens, shown: shownFor((input.live ?? []).map((page) => ({ search: page.row.targetQuery, reading: page.reading }))), market, brandTokens: input.profile?.brandTokens ?? [] }, joined = oneQuestion(join), twinOf = liveQuestion(join);
@@ -115,17 +117,20 @@ function oneTopicEach(ranked: readonly Ranked[], input: Parameters<typeof liveTw
       out.push(entry);
       continue;
     }
+    // A live page is never written over (SPEC §7), so its twin is neither its update nor a new page,
+    // and no other topic takes on its searches.
+    const twins = (input.live ?? []).filter((page) => twinOf(page, o));
+    if (twins.length > 0) {
+      rejected.push({ opportunityId: o.id, reason: "live_twin" });
+      pages?.set(o.id, twins.flatMap((page) => queryKey(page.row.targetQuery ?? "") || []));
+      continue;
+    }
     const twin = kept.find((held) => joined(held.o, o));
     if (twin !== undefined) {
       const own = queryKey(twin.o.targetQuery ?? "");
       const searches = [...(twin.entry.set?.absorbed_queries ?? twin.o.absorbedQueries), ...[o.targetQuery ?? [], ...o.absorbedQueries].flat()];
       twin.entry.set = { ...twin.entry.set, absorbed_queries: [...new Set(searches.filter((q) => queryKey(q) !== own))].sort() };
       rejected.push({ opportunityId: o.id, reason: "same_topic" });
-      continue;
-    }
-    // A live page is never written over (SPEC §7), so its twin is neither its update nor a new page.
-    if ((input.live ?? []).some((page) => twinOf(page, o))) {
-      rejected.push({ opportunityId: o.id, reason: "live_twin" });
       continue;
     }
     // Only a row placed in `out` ranks another down, so a ranked-down row never chains a third.
@@ -138,11 +143,12 @@ function oneTopicEach(ranked: readonly Ranked[], input: Parameters<typeof liveTw
   return [...out, ...later];
 }
 
-/** The rows a live page of ours already is, by the commit's own check over the rows unranked; `asNew` adds what no day writes as new. */
-export function liveTwinsOf(input: Pick<ChooseInput, "rows" | "live" | "topTens" | "market" | "profile" | "at">, asNew = false): Set<string> {
-  const rejected: Choice["rejected"] = [];
-  oneTopicEach(input.rows.map((row) => ({ opportunityId: row.id }) as Ranked), input, rejected);
-  return new Set(rejected.filter((r) => r.reason === "live_twin" || (asNew && r.reason === "same_topic")).map((r) => r.opportunityId));
+/** The rows a live page of ours already is, by the commit's own check over the rows unranked, each with those pages'
+ *  searches; `asNew` adds what no day writes as new. */
+export function liveTwinsOf(input: Pick<ChooseInput, "rows" | "live" | "topTens" | "market" | "profile" | "at">, asNew = false): Map<string, string[]> {
+  const rejected: Choice["rejected"] = [], pages = new Map<string, string[]>();
+  oneTopicEach(input.rows.map((row) => ({ opportunityId: row.id }) as Ranked), input, rejected, pages);
+  return new Map(rejected.flatMap((r) => (r.reason === "live_twin" || (asNew && r.reason === "same_topic") ? [[r.opportunityId, pages.get(r.opportunityId) ?? []] as const] : [])));
 }
 
 /** SPEC §5: the row a free page's search names, its own target first, else the first that absorbed it. */

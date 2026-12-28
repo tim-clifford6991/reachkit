@@ -10,12 +10,13 @@ import { KNOWLEDGE_BASE } from "@/lib/config/constants";
 import { fill } from "@/lib/presentation/copy/fill";
 import type { BusinessList, BusinessProfile } from "@/lib/site-profile/business/types";
 import { FOUNDER_QUESTIONS, type FounderAnswers, type KnowledgeBase } from "@/lib/site-profile/knowledge/types";
-import { QUESTION_COPY } from "../../../setup/_setup/business";
+import { QUESTION_COPY } from "../questions";
 import { rewordBusinessJobAction, saveBusinessListAction, saveFounderAnswersAction } from "../business-actions";
 import type { BusinessScreen, Line } from "../business-screen";
 import { remeasureNowAction } from "../change-actions";
 import { EditDialog, fromSetting, listChange, StagedList, TextField } from "../EditDialog";
 import { CARD, CARD_BODY, CARD_FOOT, CARD_LEAD, CARD_TITLE, SOFT } from "../frame";
+import { useLanding } from "../landing";
 import { MARKET_REMEASURE_INITIAL, type MarketRemeasureState } from "../market-state";
 import {
   BUSINESS_ANSWER_FIELD,
@@ -151,6 +152,7 @@ export function BusinessPanel(p: {
   words: BusinessWords;
 }): React.JSX.Element {
   const w = p.words;
+  useLanding();
   const job = p.profile.job?.text ?? "";
   function action(line: Line): React.ReactNode {
     if (!line.change) return null;

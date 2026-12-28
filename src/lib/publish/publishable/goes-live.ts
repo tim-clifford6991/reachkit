@@ -11,7 +11,7 @@ import { addressWaiting, readLiveDestinations } from "../destinations/store";
 import type { PublishingSettings } from "../settings/settings";
 import { publishingSwitch } from "../switch";
 import type { State } from "../types";
-import { publishMoment } from "./predicate";
+import { nextHour, publishMoment } from "./predicate";
 
 /** The states of a page that goes live on its own. */
 const ON_ITS_WAY: readonly State[] = ["in_review", "approved", "publishing", "failed"];
@@ -23,7 +23,16 @@ export interface GoingPage {
   scheduledFor: string | null;
   /** `checksPassed` of its row; `null` where that could not be read. */
   passed: boolean | null;
+  /** Whether it is the customer's first page, as its row was stamped entering review. */
+  first: boolean;
 }
+
+/** Whether a draft's own record has it go out as its window ends, not at the publish time: the customer's first page, or
+ *  the correction of a price that ends. */
+export const firstPage = (meta: unknown): boolean => {
+  const held = meta as { first_page?: unknown; correction?: { until?: unknown } | null } | null;
+  return held?.first_page === true || held?.correction?.until !== undefined;
+};
 
 /** A moment still ahead, or what holds the page; neither for a page not on its way or with no moment to name. */
 export type GoesLive = { at: Date; held: null } | { at: null; held: PageHold | null };
@@ -31,9 +40,11 @@ export type GoesLive = { at: Date; held: null } | { at: null; held: PageHold | n
 export function goesLive(page: GoingPage, settings: PublishingSettings, hold: SiteHold | null, now: Date, overdue: string | null): GoesLive {
   if (!ON_ITS_WAY.includes(page.state as State)) return { at: null, held: null };
   const held = hold !== "reachkit_stopped" && page.passed === false ? "checks" : (hold ?? (page.passed === null ? "unread" : null));
-  if (held !== null || page.vetoDeadline === null || waitsItsTurn(page.scheduledFor, overdue)) return { at: null, held };
-  const at = publishMoment(page.vetoDeadline, page.scheduledFor, settings);
-  return at > now ? { at, held: null } : { at: null, held: null };
+  if (held !== null || page.vetoDeadline === null || (waitsItsTurn(page.scheduledFor, overdue) && !(page.first && page.scheduledFor === overdue))) return { at: null, held };
+  const at = publishMoment(page.vetoDeadline, page.scheduledFor, settings, page.first);
+  if (at > now) return { at, held: null };
+  // Nothing is ahead of a first page, so once it may go live the next tick sends it.
+  return { at: page.first && (page.state === "in_review" || page.state === "approved") ? nextHour(now) : null, held: null };
 }
 
 /** Pages go out one a day, oldest first, so an overdue page and every one dated after it have no time to state. */
@@ -46,13 +57,13 @@ export async function overdueDay(siteId: string, settings: PublishingSettings, n
   const until = !room.room && room.blockedBy === "day" ? new Date(room.nextFreeAt.getTime() - 1) : now;
   const { data, error } = await dbAdmin()
     .from("drafts")
-    .select("id, state, scheduled_for, veto_deadline, hard_rules_passed, claim_check")
+    .select("id, state, scheduled_for, veto_deadline, hard_rules_passed, claim_check, first:meta->first_page")
     .eq("site_id", siteId)
     .in("state", [...ON_ITS_WAY])
     .not("scheduled_for", "is", null)
     .lte("veto_deadline", until.toISOString());
   if (error !== null) return "";
-  const late = (await withChecks(data, neverClaim)).filter((row) => row.passed !== false && row.veto_deadline !== null && publishMoment(new Date(row.veto_deadline), row.scheduled_for, settings) <= until);
+  const late = (await withChecks(data, neverClaim)).filter((row) => row.passed !== false && row.veto_deadline !== null && publishMoment(new Date(row.veto_deadline), row.scheduled_for, settings, row.first === true) <= until);
   return late.map((row) => row.scheduled_for ?? "").sort()[0] ?? null;
 }
 

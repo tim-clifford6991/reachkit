@@ -71,10 +71,8 @@ export function renews(account: AccessAccount): boolean {
   return account.plan_status === "active" && account.cancelled_at === null && account.stripe_subscription_id !== null;
 }
 
-/** Test mode writes to the same database, and only the id of the checkout session that opened an account says which mode that was. */
-export function testOnLiveAccount(livemode: boolean, account: { readonly checkout_session_id: string | null } | null): boolean {
-  return !livemode && account?.checkout_session_id?.startsWith("cs_live_") === true;
-}
+/** The row of an account with no plan running, for a write elsewhere that may happen only then. */
+export const NO_PLAN_RUNNING = { plan_status: "canceled" } as const satisfies Partial<AccessAccount>;
 
 /** Access has ended and Stripe holds nothing live, so a new subscription may take this one's place. A `past_due` one
  *  is still being charged: replacing it would bill the customer twice. */

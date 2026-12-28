@@ -12,6 +12,8 @@ const db = fakeDb();
 vi.mock("@/lib/db", () => ({ dbAdmin: () => db.client, db: () => db.client }));
 
 const { sendEmail } = await import("../../../src/lib/mail/send");
+const { sendDraftReadyMail } = await import("../../../src/lib/mail/draft-ready");
+const { savePublishingSettings } = await import("../../../src/lib/publish/settings");
 const { readNotifyPrefs } = await import("../../../src/lib/mail/notifications");
 const { startWeeklyScan, weeklyRefresh } = await import("../../../src/jobs/weekly-refresh");
 const { mailOwed } = await import("../../../src/lib/mail/weekly/owed");
@@ -61,6 +63,31 @@ describe("D3 — the page-ready mail by default", () => {
     await expect(pageReady()).resolves.toEqual({ sent: false, reason: "preference-off" });
     expect(vendorCalls).toBe(0);
     await expect(readNotifyPrefs(USER)).resolves.toEqual({ "draft-ready": false, published: true, weekly: true });
+  });
+
+  it("is sent once for a first page written after the first Monday mail, unless the customer switched it off, and for no later page", async () => {
+    db.rpcs.set("save_publishing_settings", (args) => {
+      Object.assign(db.rows("sites")[0]!, { publish_time: args.p_publish_time });
+      for (const entry of args.p_drafts as Row[]) if (entry.clear_told === true) db.rows("drafts").find((row) => row.id === entry.draft_id)!.told = null;
+      return 1;
+    });
+    setOpportunityStore(memoryStore(newMemoryState({ now: new Date() })));
+    const day = (n: number) => new Date(Date.now() + n * 86_400_000).toISOString();
+    const page = (id: string, meta: Row): Row => ({ id, site_id: "s1", state: "in_review", title: "Sourdough", body_md: "Bread.", meta, told: null, transitions: [{ to: "in_review", at: day(0) }], hard_rules_passed: true, veto_deadline: day(1), scheduled_for: day(1).slice(0, 10), created_at: day(0) });
+    const tell = async (id: string) => { const told = await sendDraftReadyMail({ draftId: id }); return told.sent || told.reason; };
+
+    account({ notify: {}, digestSentAt: "2026-10-19T08:00:00Z" });
+    db.rows("sites")[0]!.publish_time = "09:00";
+    db.seed("drafts", [page("d1", { first_page: true }), page("d2", {})]);
+    expect([await tell("d1"), await tell("d1"), await tell("d2")]).toEqual([true, "already-told", "preference-off"]);
+    // A rewrite keeps the row, and a new publish time would tell any other page again.
+    db.rows("drafts")[0]!.body_md = "Rye bread.";
+    await savePublishingSettings("s1", { publishTime: "11:00" }, { kind: "customer", userId: USER });
+    expect([await tell("d1"), vendorCalls]).toEqual(["already-told", 1]);
+
+    account({ notify: { "draft-ready": false }, digestSentAt: null });
+    db.seed("drafts", [page("d1", { first_page: true })]);
+    expect([await tell("d1"), vendorCalls]).toEqual(["preference-off", 1]);
   });
 
   it("stays on after the first Monday mail for a customer who switched it on", async () => {

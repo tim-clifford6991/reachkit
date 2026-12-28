@@ -23,7 +23,7 @@ worktree.
 **Deploys.** `rk-deployer` (`/root/ops/reachkit/bin/deployer.sh`) takes main's head to production
 once per UTC day when `main` moved since the last production deploy, never starting 07:30–08:30 UTC. A commit whose build
 ends without a Ready twice, by the deployer or by hand (`state/deploy-prod.tries.<sha>`), is held until `main` moves, and the
-owner's digest has one line for it (`{"kind":"build_failed","sha":"<sha>"}` on the box's trigger, §4). There is no standing dev build and no dev check in front of production (owner 2026-11-25).
+owner's digest has one line for it (`{"kind":"build_failed","sha":"<sha>"}` on the box's trigger, §4). Both scripts refuse, naming the file, while the commits since production add a migration that `state/migrations-applied.txt` does not list as `<file> applied`, written there when it is applied (§9), or `<file> later`. There is no standing dev build and no dev check in front of production (owner 2026-11-25).
 Once production is Ready it `PUT`s `https://reachkit.app/api/jobs` to sync Inngest, starts `scan/rescore` with
 `{"kind":"rescore","sha":"<shipped sha>"}` on the box's trigger (§4; retried for a minute, and a check that would pass
 is red at `rescore` without a 202), and runs `scripts/smoke.sh --free` against production (`state/prod-check.last`).
@@ -35,7 +35,6 @@ recreate one, copy it there with mode 755; a change to one on the box is committ
 
 | Command | Does |
 |---|---|
-| `bash /root/ops/reachkit/bin/deploy-dev-once.sh` | deploys the tip of `main` to dev, when dev has not moved after a merge |
 | `bash /root/ops/reachkit/bin/redeploy.sh --reason "<why>"` | deploys main's head to production by hand, after a reviewed merge; a night's merges go in one deploy. Refuses (exit 3) while `state/deploy-prod.inflight` is under 30 min old, and (exit 4) while the Vercel budget pauses at the cap and under $1.50 of it is left (`state/vercel-budget-next.json`); also (exit 5) 07:30–08:30 UTC, and (exit 6) a commit built twice without a Ready; `--urgent` overrides the budget and the two-build refusal, never the hour |
 
 Every production deploy is one line in `/root/ops/reachkit/state/prod-redeploy.log`: UTC time,
@@ -82,14 +81,13 @@ Never register a self-hosted runner on this repository while it is public.
 |---|---|
 | Rule | one Vercel project, one Supabase project, one set of bindings (owner, 2026-09-08) — no duplicate projects, environments or databases |
 | Vercel | team `timclifford` (`team_lFEcKlyuKD5risdEnak7iRIm`), **Pro plan** since 2026-11-07 (#2477); project **`reachkit`** (`prj_QJUivDYYshplvV0enuc2oZNIjcnd`), production branch `main`, Node 24, Next.js preset, no root directory. Spend Management (team, Settings, Billing) is the owner's: an $80 on-demand budget with pause on (owner, 2026-12-05). A pause is an outage: every request answers 503 [`DEPLOYMENT_PAUSED`](https://vercel.com/docs/errors/DEPLOYMENT_PAUSED) (#3686). The hourly `rk-vercel-budget` read (`/root/ops/reachkit/bin/vercel-budget-next.mjs`) opens one `[ops] Vercel on-demand budget at 90%` issue per billing cycle at 90% of the budget and changes no Vercel setting. Hobby's soft-block of 2026-11-07 answered 402 |
-| Production | `reachkit.app` (and `www.`) |
-| Development host | `dev.reachkit.app` — the same project, bound to `main`, and the same database. It is where the owner steers; it is not a separate environment |
-| Demo host | `demo.` before the app host: `demo.reachkit.app`, `demo.dev.reachkit.app` (bound as `dev.`), `demo.localhost` locally. Every `/app` address there is the live demo from the CDN, a copy rendered once a day, by each production deploy and after one of our own pages goes live, framed only by the app host; `scripts/warm-demo.sh` renders the addresses one after another, from the deploy's `scripts/smoke.sh --free` and from `rk-demo-warm.timer` every 15 minutes, which reads the copy and renders only what has expired; every other path 308s to the app host |
+| Production | `reachkit.app` (and `www.`); `dev.reachkit.app` is retired and redirects here |
+| Demo host | `demo.` before the app host: `demo.reachkit.app`, `demo.localhost` locally. Every `/app` address there is the live demo from the CDN, a copy rendered once a day, by each production deploy and after one of our own pages goes live, framed only by the app host; `scripts/warm-demo.sh` renders the addresses one after another, from the deploy's `scripts/smoke.sh --free` and from `rk-demo-warm.timer` every 15 minutes, which reads the copy and renders only what has expired; every other path 308s to the app host |
 | Preview | none; Git deployments are off |
 | Database | one Supabase project, `reachkit` (`kleepxxddbcnfsfwudoe`), Postgres 17, us-east-1, **Pro plan** since 2026-11-29 (ruling 108, #2722): 8 GB disk included, 250 GB uncached egress a month, 7 daily backups. The Spend Cap is on by default; whether it stays on is the owner's open choice. The org is Vercel-Marketplace-managed: uninstalling that integration would delete the org and the database; the exit path is a transfer to a Supabase-managed org |
 | Jobs | Inngest app `reachkit`, registered at `https://reachkit.app/api/jobs` |
 | Mail | Resend, sending domain `reachkit.app`; `MAIL_FROM` is `hello@reachkit.app` (§6) |
-| Payments | Stripe: one product `ReachKit`, two monthly tax-inclusive prices, the €79 list price bound as `STRIPE_LIST_PRICE_ID`, which every checkout sells, and the €49 launch price bound as `STRIPE_PRICE_ID`, kept only for its existing subscribers; before `FOUNDING_ENDS_AT` checkout adds the coupon `launch-offer` (€30 off, forever), which must exist in live and test mode, and accepts no promotion code; Stripe Tax off; webhook `/api/stripe/webhook`; customer portal on. Production's four Stripe bindings are live-mode values; the preview target, which `dev.reachkit.app` answers on, carries the test-mode four and its own test webhook |
+| Payments | Stripe: one product `ReachKit`, two monthly tax-inclusive prices, the €79 list price bound as `STRIPE_LIST_PRICE_ID`, which every checkout sells, and the €49 launch price bound as `STRIPE_PRICE_ID`, kept only for its existing subscribers; before `FOUNDING_ENDS_AT` checkout adds the coupon `launch-offer` (€30 off, forever), which must exist in live and test mode, and accepts no promotion code; Stripe Tax off; webhook `/api/stripe/webhook`; customer portal on. Production's four Stripe bindings are live-mode values; the preview target carries the test-mode four |
 | Hosted CMS | customers point `content.{their-domain}` at `HOSTED_EDGE_CNAME_TARGET` (`edge.reachkit.app`); per-customer domains are added through the Vercel Domains API. The dogfood's hosted host is `content.reachkit.app` (owner, #1045), attached only through the product's own Check, never by hand |
 | Local | `npm run dev` on `http://localhost:3000`, bindings from `.env.local` (names in `.env.example`) |
 
@@ -120,6 +118,12 @@ Each setting is the owner's, in live and in test mode separately unless it says 
 - **The customer portal** configures itself from `PORTAL_FEATURES` on first use and reuses the one
   active configuration whose `metadata.reachkit` matches; do not edit it in the dashboard. The
   untagged ones are left over and can be deactivated.
+- **The test customer’s card.** Beside the live four, production may hold three values from Stripe's test mode, which only
+  the test customer uses: `STRIPE_TEST_SECRET_KEY`, `STRIPE_TEST_LIST_PRICE_ID` (€79, the fields above) and
+  `STRIPE_TEST_WEBHOOK_SECRET`, from a test-mode endpoint at `{app origin}/api/stripe/test-webhook` on the same API version with
+  the events of `src/lib/account/provisioning/events.ts`. The coupon `launch-offer` must exist there too: €30 off, `eur`, forever.
+  The page names whatever is missing or wrong and opens no checkout until it is right. Delete the test customer before removing
+  the values: deleting ends its test subscription with them.
 - Two v2 prices are still `active` on archived products ("Solo Monthly €59", "Growth Monthly €129").
   Nothing binds them; deactivating them is a dashboard act.
 
@@ -160,8 +164,8 @@ Sensitive rows are write-only. Agents never see a value.
 
 | Where it lives | Names |
 |---|---|
-| Vercel, both targets | `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_PRICE_ID`, `STRIPE_LIST_PRICE_ID`, `RESEND_API_KEY`, `MAIL_FROM`, `DATAFORSEO_LOGIN`, `DATAFORSEO_PASSWORD`, `ANTHROPIC_API_KEY`, `INNGEST_SIGNING_KEY`, `INNGEST_EVENT_KEY`, `IP_HASH_SALT`, `KILL_SWITCH`, `OWNER_EMAILS`, `NEXT_PUBLIC_APP_URL`, `HOSTED_EDGE_CNAME_TARGET`, `VERCEL_API_TOKEN`, `VERCEL_PROJECT_ID`, `VERCEL_TEAM_ID`, `POSTHOG_API_KEY`, `POSTHOG_HOST`, `ANTHROPIC_ADMIN_KEY` (optional), `RESEND_WEBHOOK_SECRET` (optional; unset refuses every mail webhook), `GOOGLE_SEARCH_CONSOLE_KEYS` (optional; unset reads no engine), `IP_HASH_SALT_PREVIOUS` (only while the salt is rotated, below), `BOX_TRIGGER_SECRET` (optional; unset refuses every `/api/ops/trigger` call; set it or leave it absent, never blank, which fails the boot) |
-| Vercel, dev and preview only | `HOSTED_TEST_HOST` (ignored on production) |
+| Vercel, both targets | `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_PRICE_ID`, `STRIPE_LIST_PRICE_ID`, `STRIPE_TEST_SECRET_KEY`, `STRIPE_TEST_LIST_PRICE_ID` and `STRIPE_TEST_WEBHOOK_SECRET` (optional; production only; §2 *The test customer’s card*), `RESEND_API_KEY`, `MAIL_FROM`, `DATAFORSEO_LOGIN`, `DATAFORSEO_PASSWORD`, `ANTHROPIC_API_KEY`, `INNGEST_SIGNING_KEY`, `INNGEST_EVENT_KEY`, `IP_HASH_SALT`, `KILL_SWITCH`, `OWNER_EMAILS`, `NEXT_PUBLIC_APP_URL`, `HOSTED_EDGE_CNAME_TARGET`, `VERCEL_API_TOKEN`, `VERCEL_PROJECT_ID`, `VERCEL_TEAM_ID`, `POSTHOG_API_KEY`, `POSTHOG_HOST`, `ANTHROPIC_ADMIN_KEY` (optional), `RESEND_WEBHOOK_SECRET` (optional; unset refuses every mail webhook), `GOOGLE_SEARCH_CONSOLE_KEYS` (optional; unset reads no engine), `IP_HASH_SALT_PREVIOUS` (only while the salt is rotated, below), `BOX_TRIGGER_SECRET` (optional; unset refuses every `/api/ops/trigger` call; set it or leave it absent, never blank, which fails the boot) |
+| Vercel, preview only | `HOSTED_TEST_HOST` (ignored on production) |
 | Vercel, both targets | `DEMO_DOMAIN` (ReachKit's own domain, the site the live demo draws; unset or naming no site, every demo address answers an error page; never blank, which fails the boot) |
 | The owner's shell only, never Vercel | `DATABASE_URL` (Supabase → Project Settings → Database) |
 | Nowhere | `RK_FIXED_NOW`, a test fixture; a real deployment refuses to boot with it |
@@ -191,7 +195,7 @@ even with `VERCEL_TEAM_ID` set. `IP_HASH_SALT` is a fresh random value per envir
 `IP_HASH_SALT` is the root every server key is derived from (`src/lib/crypto/keys.ts`). It seals a
 stored sign-in link and signs every mailed link. `IP_HASH_SALT_PREVIOUS`
 only opens and verifies; nothing new is sealed or signed under it. The owner does every step.
-Production and preview (dev) each have their own root. Rotate **one target at a time**.
+Production and preview each have their own root. Rotate **one target at a time**.
 
 1. **On the target you rotate, set `IP_HASH_SALT_PREVIOUS` to that target's current root, and
    `IP_HASH_SALT` to a fresh random value for that target**, then redeploy that target. Links in mail
@@ -213,11 +217,11 @@ not in it is unreachable over HTTP. `src/jobs/client.ts` is the only file that n
 |---|---|---|---|
 | `draft/generate` | cron `3 * * * *` | next opportunity → pipeline → `in_review`, veto clock starts, daily mail. The tick is hourly; a site's page for a date is written in the hour whose start plus its veto window is at, or less than an hour before, that date's publish time in the site's zone (#1337). The tick sends each due site as `draft/generate/subject`, keyed `draft:{site}:{date}` (a day asked again while its research is queued adds `:pending:{hour}`), to its own run (`draft-generate-subject`): one per site, five at once, ten starts a minute; steps `notice`, `select`, `write`, `review`. A day owed with nothing recorded in `draft_days` is sent on the next tick while its window is open | ● |
 | `publish/execute` | event `publish/execute` | state machine → destination | ● |
-| `publish/retry` | cron `0 * * * *` | claims failed pages whose retry moment has come round, then runs the live check of every page published at least 24 hours ago with none recorded; under the switch a due check waits for the first tick after the release | ● |
+| `publish/retry` | cron `0 * * * *` | approves and sends the pages whose window has ended, a customer's first page at any hour (a site connected in the 07:30–08:30 UTC deploy pause too: the pause stops deploys, not this tick), then claims failed pages whose retry moment has come round, then runs the live check of every page published at least 24 hours ago with none recorded; under the switch a due check waits for the first tick after the release | ● |
 | `weekly/refresh` | cron `41 * * * *` | weekly scan per active site, gated on that site's local Monday. The tick's step is `due`; each due site is sent as `weekly/refresh/subject`, keyed `weekly:{site}:{week}:{hour}` (the tick's UTC hour, so a released week is taken again on the next tick), to its own run; an hour with no site due enters no step, (`weekly-refresh-subject`, bounded as the draft one), whose steps include up to three `late-answers-…` (free reads of queued answers, #1160), `search-…` and, last, `mail-owed-…`. The same tick sends each measured week with no Monday mail as its own run, keyed `monday-mail:{scan}:{hour}`, step `tell-…`; its `monday_mail` row in `ops_events` says where it stands | (stopped inside the run, not by the runner) |
 | `lead/nurture` | cron `26 * * * *` | retries the free first pages still owed, then advances sequences over `next_touch_at` | |
 | `account/maintenance` | cron `*/15 * * * *` | what falls due at any minute: sign-in chase, payment with no account, hosting-end notice, purge, setup reminder, stuck free scan, cancellation mail, owed mails, destination health, and a cached report at its age or price boundary. Step `due` asks for all of them; each with something due then runs in its own step (`purge`, `owed-mails`, …), retried alone. One step of the job at a time, across ticks | |
-| `account/daily` | cron `10 0 * * *` | what falls due once a day, each in its own step, retried alone: `vendor-days`, `hashes`, `job-days`, `page-html` (up to 96 batches, §8), then from 07:10 UTC `win-back` and `owner-digest`. The run waits between the two groups, so its `job_runs` row is written after 07:10 | |
+| `account/daily` | cron `10 0 * * *` | what falls due once a day, each in its own step, retried alone: `vendor-days`, `hashes`, `job-days`, `rescore-runs`, `page-html` (up to 96 batches, §8), then from 07:10 UTC `win-back` and `owner-digest`. The run waits between the two groups, so its `job_runs` row is written after 07:10 | |
 | `scan/rescore` | event `scan/rescore` | sent by the deployer once a production build is live, or by hand ("Re-scoring every stored scan" below): re-commits each paying site's week once per planner deploy, then answers the oldest `rescore_runs` request: every stored scan and rival set scored again, dry or applied (issue 1433, "Re-scoring every stored scan" below). Steps: `claim`, then `answer-<id>`; `skipped` / `no-subject`, with no step entered, when a read-only check finds nothing asked or due | |
 | `scan/finish-reads` | event `scan/finish-reads` | sent by a free pass that stored a report with searches it chose and did not read (issue 1440): reads only those, once, inside the free cap the pass already spent from, and rewrites the report through `rescore_scan`. Step: `finish`; `degraded` where a search failed again, `skipped` / `no-subject` where the report has nothing left to finish. Log line `finish_reads` | ● |
 | `lead/first-page` | event `lead/first-page` | sent by `captureLead` after the insert: writes and mails that lead's free page in step `deliver`; `degraded` where nothing arrived yet, and the `lead/nurture` tick retries it. Five at once, ten starts a minute | ● |
@@ -273,9 +277,8 @@ curl -sS -X POST https://reachkit.app/api/ops/trigger \
   -H 'content-type: application/json' -d '{"kind":"revalidate","domains":["<domain>"]}'
 ```
 
-**Removing a report**: insert the `domain_blocks` row, then send `revalidate` for that domain to **both**
-`https://reachkit.app` and `https://dev.reachkit.app` (dev is its own environment on the same database). The tag clear
-reaches every deployment of the environment, older ones included. Backup, all environments at once: `vercel cache
+**Removing a report**: insert the `domain_blocks` row, then send `revalidate` for that domain to
+`https://reachkit.app`. The tag clear reaches every deployment of the environment, older ones included. Backup, all environments at once: `vercel cache
 dangerously-delete --tag report:<domain> --yes`. Never `vercel cache invalidate`: it serves the removed copy once more. The
 page then shows the removal line; the address answers 410 from the next production deploy, which reads the list at build
 (hand-deploy if the requester is waiting). Putting a report back is the same in reverse: delete the row, clear, deploy.
@@ -297,6 +300,14 @@ curl -sS -X POST https://reachkit.app/api/ops/trigger \
   -H "Authorization: Bearer $(cat /root/ops/reachkit/secrets/box-trigger.secret)" \
   -H 'content-type: application/json' -d '{"kind":"site","domain":"example.com","country":"GB","zone":"Europe/London","place":"Leeds"}'
 ```
+
+**The test customer** is another thing: one pretend customer, not a business, for walking the whole app at 0¢. Signed in at one of
+`OWNER_EMAILS`, open `/app/test-customer` and press Start. Follow the first address it shows in a private window, and give the mail
+address it shows wherever one is asked for: it walks the free first page as any visitor will, also while `FREE_PAGE.open` is off. Next runs the next timed step by moving the test customer's own dates. Delete purges it, once no page or scan is being made.
+Its scans, topics and pages are copied when needed from reachkit.app's two newest finished weekly scans and its published pages, so
+it needs both to exist. A step with no stored result is named on the page and buys nothing. With Stripe's test values set (§2), its
+account is paid for with a test card from the free page; without them it opens as if paid. It proves neither a live payment nor how well
+a new page is written.
 
 **Forgetting a test site.** `{"kind":"forget","domain":"<domain>"}` marks the test site's account due for purge now and
 runs the account purge (`purgeAccount`, the one deleter) at once: its `users` and `auth.users` rows, its site and every row the purge names,
@@ -398,12 +409,14 @@ from job_runs order by last_run_at;
 **The owner's operations mail.** `OWNER_EMAILS` gets one digest a day, sent by `account/daily`
 at 07:10 UTC (`job_error_mails` key `owner-digest`/`daily`/day): one line per occasion stored as an
 `ops_events` row of kind `owner-digest` since the last digest (`owner-digest-sent` holds the last row
-it listed, and when it was sent), with its count and short codes, each founder place whose report video or day-14 or day-30 check-in came due since then, and the week's section once that Monday has ended
+it listed, and when it was sent), with its count and short codes (`paid`, `cancelled` and `card-failed` name customers; `free-page-asked`, `-delivered`, `-failed` and `-kept` count free pages, the test customer never), each founder place whose report video or day-14 or day-30 check-in came due since then, and the week's section once that Monday has ended
 everywhere. A day with nothing stored and nothing due sends nothing. Only these come at once: a page that failed to
 publish (`no-draft-at-publish`, `autopilot-stalled`, a `publish/*` job failing or stale, a stale
 `account/*` job, whose mails would never go), a payment or
 sign-in path that is down (`boot-refused`, a job whose claim found the database down, a sign-in link
-not sent, once a day per cause, a payment with no account 30 minutes on, `payment-unprovisioned`, once per checkout), and a refused spend (`reached`, `site-reached`,
+not sent, once a day per cause, a payment with no account 30 minutes on, `payment-unprovisioned`, once per checkout), a customer's address whose record is right and whose secure
+connection has not finished in 24 hours (`address-securing`, once per case, never for an owner's or test site), money that needs a person (`payment-dispute` with Stripe's deadline, once
+per dispute; `refund-by-hand`, a second payment or a refund no subscription was found for, once per payment), `vendor-credit`, once per vendor, each once a UTC day at most, and a refused spend (`reached`, `site-reached`,
 `kill-switch-engaged`, `ledger-unreadable`). A row that cannot be written is mailed at once instead.
 `mail-unsent` names a mail that stopped: its tries are its `mail_try` rows in `ops_events`. Delete them to have it tried again; `mail_owed` holds a mail with no tick of its own, still waiting for this one.
 
@@ -432,8 +445,8 @@ of a Spend Management pause and the 503 of stale jobs (2026-11-09) or a failed `
 not watched.
 
 `scripts/deadman.mjs` is a second clock from the box. It is **not installed** and is kept as an
-unused option (owner 2026-11-09). It probes `reachkit.app/`, `reachkit.app/api/health` and
-`dev.reachkit.app/api/health` and mails `OWNER_EMAILS` through Resend after two failed probes in a
+unused option (owner 2026-11-09). It probes `reachkit.app/` and `reachkit.app/api/health`
+and mails `OWNER_EMAILS` through Resend after two failed probes in a
 row; `--test-mail` sends one test mail. To install it, as root, write these two units, then run
 `systemctl daemon-reload && systemctl enable --now rk-deadman.timer`:
 
@@ -539,13 +552,11 @@ its reason (`step_failed:pack:…` names what its pack lacked).
 This is the one walk that runs a first pass on a real domain (`docs/SPEC.md` §6's supply, §7's calendar), and where to read each thing it did. It needs a paid account whose setup is
 finished and the Inngest app registered (above).
 
-**What starts it: leaving setup's Details step (`PASS_STARTS_AFTER`, `submit.ts`), and the finish
-sends it again.** `enqueueDeepPass` (`src/app/(account)/setup/_setup/store.ts`) sends `weekly/refresh/subject` with
+**What starts it: saving setup's Site step (`completeSetup`, `submit.ts`).** `enqueueDeepPass` (`src/app/(account)/setup/_setup/store.ts`) sends `weekly/refresh/subject` with
 `first: true`, keyed `first:{site}:{address}:{newest pass}`. Payment provisioning queues no pass.
 
-**It runs once per site and address.** The key is the event's id, so the finish's send, or any
-second send for the same address, is deduplicated, and one after the window finds the pass ended; the pass adopts the site's onboarding row (`onboardingPassId`), whichever of setup's rivals
-route or the pass claimed it first. A second pass
+**It runs once per site and address.** The key is the event's id, so any
+second send for the same address, is deduplicated, and one after the window finds the pass ended; the pass adopts the site's onboarding row (`onboardingPassId`). A second pass
 against a site that has had one is *Measure again*: the same event with `again: true`, keyed
 `again:{site}:{scan}` on the row its request claimed, at most `REMEASURE.perDay` a day. A pass for an address the
 site has since left stops between steps. When the site's newest pass was for another address, the pass for the address now given
@@ -565,10 +576,9 @@ they store a report — so a stage's cost is read back through `fetches.source`:
 | `reading_your_site` | the home and pricing documents | `egress.safeFetch` |
 | `reading_access_rules` | nothing | — |
 | `reading_your_market` | the profile, the twelve's wording, seed suggestions | `profile`, `question-phrasing`, `dataforseo_labs/google/keyword_suggestions` |
-| `checking_your_presence` | the customer at 300 rows, then each tracked rival at 100 | `dataforseo_labs/google/ranked_keywords`, `dataforseo_labs/google/competitors_domain` |
+| `checking_your_presence` | the customer at 300 rows, then each tracked rival at 100 | `dataforseo_labs/google/ranked_keywords` |
 | `asking_the_twelve` | twelve queued SERPs (high priority on a free scan and a first pass, #1352) and the paid battery | `serp/google/organic`, `serp/google/ai_mode`, `ai_optimization/chat_gpt/llm_scraper` |
 | `scoring` | nothing | — |
-| *after the report* | one typing call per candidate | `opportunity-typing` |
 
 Per-stage *timing* is `sites.setup_stage_times`, one instant per stage, written by
 `src/lib/scan/weekly/first.ts`. One pass's own spend is
@@ -696,7 +706,8 @@ nothing. Where the guard passes, it writes, and `rescore_scan` raises on a chang
 land, so no check run follows. Only when a scan was written by someone else between the read and
 the write does the run read the stored scans again. Any finished run settles the derivation: one
 `rescore_runs` row per scoring deploy. A deploy whose fingerprint did not change asks nothing.
-Dev's runs never ask: it reads the same database with newer code.
+Dev's runs never ask: it reads the same database with newer code. Answered runs are kept 30 days
+(`RESCORE_RUNS_KEPT_DAYS`, pruned by `account/daily`); the newest, those at the deployed derivation and any not finished stay.
 
 Where it stands at the deployed derivation:
 
@@ -1092,8 +1103,7 @@ migration reaches the live project by hand, through the Supabase SQL editor or t
 `execute_sql`; its `apply_migration` records a version of its own that matches no file:
 
 1. An expand-only migration is applied before the deploy whose code reads it; any other after the
-   target deploy is READY. Dev shares this database, so an unapplied migration breaks
-   `dev.reachkit.app` as soon as code reads it.
+   target deploy is READY.
 2. Paste the file into the SQL editor on the `reachkit` project, one migration per run, oldest first.
 3. Once it has succeeded, record it in a run of its own (`concurrently` fails in a shared one):
    `insert into supabase_migrations.schema_migrations (version, name, statements, created_by)
@@ -1196,8 +1206,7 @@ mkdir -p /root/tmp/reachkit-pgmeta && ln -sfn /root/tmp/reachkit-pgmeta /tmp/rea
 ### Backups and restore
 
 **The project is on Supabase Pro: 7 daily backups, no point-in-time recovery** (ruling 108,
-2026-11-29). Dev and production are one database, so a row deleted while steering on dev is a
-customer's row. Treat every statement typed against `kleepxxddbcnfsfwudoe` as unrecoverable past the
+2026-11-29). Treat every statement typed against `kleepxxddbcnfsfwudoe` as unrecoverable past the
 last daily backup.
 
 **Restoring** is the owner's: **Database → Backups → Scheduled**, pick a day; it replaces the whole

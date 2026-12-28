@@ -36,6 +36,7 @@ import { pageHeadingPhrases, pagePathWords } from "@/lib/locale/language";
 import { escapeRegExp } from "@/lib/regexp";
 import { declaredType, phoneOf, type BookKind, type MainSite, type MainSiteAction, type MainSiteLink } from "./main-site-row";
 import { httpUrl, profilesOn } from "./profiles";
+import { BOOK_PATHS, QUOTE_PATHS } from "./purpose";
 import { SITE_PROFILE } from "@/lib/config/constants";
 import { identityOf } from "@/lib/business/identity";
 import { hostOf } from "@/lib/host";
@@ -156,13 +157,12 @@ const ACTION_WORDS: readonly { kind: MainSiteAction["kind"]; paths: ReadonlySet<
   [
     {
       kind: "book",
-      paths: ["book", "booking", "bookings", "book-now", "book-online", "appointment", "appointments", "book-an-appointment",
-        "book-a-demo", "book-a-call", "book-a-meeting", "book-a-consultation"],
+      paths: BOOK_PATHS,
       phrases: ["book", "booking", "appointment", "appointments"],
     },
     {
       kind: "quote",
-      paths: ["quote", "get-a-quote", "request-a-quote", "free-quote", "estimate", "free-estimate", "request-an-estimate"],
+      paths: QUOTE_PATHS,
       phrases: ["quote", "estimate"],
     },
   ] as const

@@ -63,10 +63,14 @@ export const META_COPY = Object.freeze({
   "meta.teardowns.description": "How real products present themselves to buyers on Google and in AI answers, read from the outside, dated and revised.",
   "meta.tools.title": "Free SEO Tools · ReachKit",
   "meta.tools.description": "Free SEO tools with no account: preview how a page looks in Google and when shared, and check the tags search engines read on any page.",
-  "meta.tools.meta.title": "Meta Tag Preview · ReachKit",
+  "meta.tools.meta.title": "Google Search Preview · ReachKit",
   "meta.tools.meta.description": "Free, no account: see how a page looks in a Google result and when shared on X, LinkedIn or Slack, and which title, description and share tags are missing.",
   "meta.tools.onpage.title": "Free On-Page SEO Check · ReachKit",
   "meta.tools.onpage.description": "Free, no account: check one page’s title, meta description, main heading, canonical, indexing, structured data, share tags, phone layout and image text.",
+  "meta.tools.listed.title": "Website Not Showing on Google? · ReachKit",
+  "meta.tools.listed.description": "Enter your website and see if something stops Google from reading or listing it. Steps for WordPress, Wix, Squarespace and Shopify.",
+  "meta.tools.readable.title": "Can ChatGPT Read My Website? · ReachKit",
+  "meta.tools.readable.description": "See what a text reader finds: what you sell, where, prices, hours and contact. Free, no account: see if your rules let ChatGPT in.",
   "meta.article.title": "{title} · ReachKit",
   "meta.article.description": "{description}",
   "meta.report.title": "{domain} · Visibility Score · ReachKit",
@@ -129,6 +133,8 @@ export const META_COPY = Object.freeze({
   "meta.app.settings.account.title": "Account · Settings · ReachKit",
   // The owner's cost page.
   "meta.app.costs.title": "Costs · ReachKit",
+  // The owner's walk with one test customer.
+  "meta.app.walk.title": "Test customer · ReachKit",
   // The account's view of the checks it fixes.
   "meta.app.issues.title": "Site Fixes · ReachKit",
 }) satisfies CopyPartition;

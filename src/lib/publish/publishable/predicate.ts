@@ -25,11 +25,18 @@ export function becomesPublishable(d: DraftView): PublishableAnswer {
 
   if (d.claimRecheckOutstanding) return { publishable: false, because: "claim_recheck" };
 
-  return { publishable: true, at: d.atOnce === true ? d.vetoDeadline : publishMoment(d.vetoDeadline, d.scheduledFor ?? null, settingsOf(d.governing)) };
+  return { publishable: true, at: publishMoment(d.vetoDeadline, d.scheduledFor ?? null, settingsOf(d.governing), d.first === true || d.atOnce === true) };
 }
 
-/** The first publish time at or after `became`; a page that missed its own day's publish time goes out that day at once. */
-export function publishMoment(became: Date, date: string | null, s: PublishingSettings): Date {
+/** The first publish time at or after `became`; a page that missed its own day's publish time goes out that day at once,
+ *  and a customer's first page the moment its window ends. */
+export function publishMoment(became: Date, date: string | null, s: PublishingSettings, first = false): Date {
+  if (first) return became;
   const at = nextPublishTimeAtOrAfter(became, s);
   return date !== null && localDateOf(became, s) === date && publishDateAtOrAfter(at, s) > date ? became : at;
 }
+
+const MS_PER_HOUR = 3_600_000;
+
+/** The next hourly tick after `at`, which sends what is due. */
+export const nextHour = (at: Date): Date => new Date((Math.floor(at.getTime() / MS_PER_HOUR) + 1) * MS_PER_HOUR);

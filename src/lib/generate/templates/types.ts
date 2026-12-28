@@ -74,6 +74,8 @@ export interface Template {
     /** Buyer questions stored beside the page, each one of `pack.questions`. `null`: the page's own
      *  questions are its FAQ data and it stores no others. */
     faq: { max: number } | null;
+    /** The fewest takeaways, where the type asks fewer than `PAGE_BLOCKS.takeaways.min`. */
+    takeaways?: { min: number };
     /** The section that carries a date and a link to its source. */
     dated?: string;
   };

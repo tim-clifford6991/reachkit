@@ -97,7 +97,7 @@ export function voiceLength(voice: PageVoice | undefined): { floor: number; targ
 }
 
 /** Who speaks on the page, and how it names the business and its reader. */
-export const personRule = (voice: Pick<PageVoice, "person">): string =>
+const personRule = (voice: Pick<PageVoice, "person">): string =>
   voice.person === "we"
     ? 'Write as the business itself: "we" and "our" for the business, "you" for the reader. Name the business where a reader needs the name — its own section, a comparison — and say "we" after that.'
     : 'Write as a neutral guide in the third person: name the business as any other company is named, never "we" or "our" for it, and address the reader as "you" only where an instruction needs it.';

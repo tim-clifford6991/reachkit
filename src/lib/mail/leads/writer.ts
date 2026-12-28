@@ -5,9 +5,10 @@ import { PACK } from "@/lib/config/constants";
 import { withCostContext } from "@/lib/costs";
 import { DRAFT_POLICY_VERSION } from "@/lib/generate/cost";
 import { bodyWords, lengthRangeFor } from "@/lib/generate/length";
+import { inPlace } from "@/lib/generate/fact";
 import { packStatements, targetSearches } from "@/lib/generate/pipeline";
 import { layoutPage, withClosing } from "@/lib/generate/pipeline/compose";
-import { sitePassages, type SourcedFact } from "@/lib/generate/pipeline/grounding";
+import { sitePassages, wordsBefore, type SourcedFact } from "@/lib/generate/pipeline/grounding";
 import { buildPack } from "@/lib/generate/pipeline/pack";
 import { fittedTemplate } from "@/lib/generate/standard";
 import { storedAsk } from "@/lib/generate/pipeline/research";
@@ -58,7 +59,7 @@ function factsOf(pages: readonly MeasuredText[], inventory: readonly { url: stri
     for (const passage of passages) {
       if (seen.has(passage)) continue;
       seen.add(passage);
-      out.push({ fact: { url: page.url, readAt: page.measuredAt, passage }, sourceText: page.text });
+      out.push({ fact: { url: page.url, readAt: page.measuredAt, passage }, sourceText: page.text, before: wordsBefore(page.text, passage) });
       if (out.length >= PACK.facts) return out;
     }
   }
@@ -134,7 +135,7 @@ export const writeLeadPage: DraftWriter = async (a) => {
       });
       if (written.kind === "unmeasured") return stepFailed(a.leadId, "write");
 
-      const passages = [...pack.facts.map((fact) => fact.passage), ...packStatements(pack)];
+      const stated = packStatements(pack), passages = [...pack.facts.map((fact) => fact.passage), ...stated];
       const laid = layoutPage(written.value, template, {
         facts: passages,
         promises: [],
@@ -155,7 +156,7 @@ export const writeLeadPage: DraftWriter = async (a) => {
         site,
         grounded: grounding.fact,
         sourceText: grounding.sourceText,
-        brief: { facts: passages, queries: targetSearches(opportunity) },
+        brief: { facts: [...pack.facts.map(inPlace), ...stated], queries: targetSearches(opportunity) },
         blocks: { template, sections: laid.sections, length, faq: laid.faq, domain: report.domain },
         demoPhrases: pages.flatMap((page) => [...(page.examples ?? [])]),
       });

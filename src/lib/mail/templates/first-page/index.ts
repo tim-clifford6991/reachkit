@@ -38,6 +38,7 @@ export interface LeadMail {
   readonly blocks: readonly MailBlock[];
   /** UI-SPEC S20's footer line: why this mail arrived. */
   readonly reason?: CopyKey;
+  readonly reasonVars?: CopyVars;
   readonly optOut: OptOutControl;
 }
 
@@ -68,11 +69,13 @@ export function reportHref(domain: string, hash = ""): string {
 /** The day's price as its own line: the sale's price and its end while one runs, the list price after. */
 export function offerLine(at: Date): { block: "paragraph"; text: CopyKey; vars: CopyVars } {
   if (launchState(at).arm === "after") return { block: "paragraph", text: PRICE_PLAIN, vars: { price: priceAt(at) } };
-  return { block: "paragraph", text: PRICE, vars: offerSlots(at) };
+  const slots = offerSlots(at);
+  // The end carries its hour: by the date alone a reader west of UTC would start after the price has gone.
+  return { block: "paragraph", text: PRICE, vars: { ...slots, endsOn: copy("mail.deadline.endsAt", slots) } };
 }
 
 /** The guarantee under a Start, by the offer card's one name and one line. */
-function guaranteeBlocks(at: Date): MailBlock[] {
+export function guaranteeBlocks(at: Date): MailBlock[] {
   return [
     { block: "paragraph", text: GUARANTEE, vars: offerSlots(at) },
     { block: "paragraph", text: GUARANTEE_LINE },

@@ -27,6 +27,7 @@ import { offeredCard } from "@/lib/mail/leads/writer";
 import { composeReport, score } from "./pass/compose";
 import { proofStore, provenForPass } from "@/lib/market/footprint";
 import { DAY_MS } from "./weekly/week";
+import { isTestCustomer } from "@/lib/test-customer/mark";
 export { claimOnboardingPass } from "./pass/row";
 
 // ── runScan ─────────────────────────────────────────────────────────────
@@ -109,6 +110,9 @@ export async function runScan(a: RunScanArgs): Promise<{ scanId: string; status:
     });
     if (!claimed) throw new Error(`runScan: the scan row ${scanId} already exists`);
   }
+
+  // The test customer is measured by nobody: its scan is one our own site already has.
+  if (isTestCustomer(domain)) return (await import("@/lib/test-customer/stored")).storedScan({ scanId, domain, tier, ...(a.siteId === undefined ? {} : { siteId: a.siteId }), ...(a.onStage === undefined ? {} : { onStage: a.onStage }) });
 
   // One of the product events, as the pass begins: not awaited, since no analytics vendor gets a second of the free ceiling. The subject is hashed in the seam.
   captureInBackground("scan_started", { subject: domain, tier });
@@ -303,7 +307,8 @@ export async function spendOnStoredReport(
   body: (a: { report: StoredReport; cost: CostContext }) => Promise<void>
 ): Promise<void> {
   const report = await readScanReport(a.scanId);
-  if (report === null) return;
+  // What the test customer's scan would lead to came with it.
+  if (report === null || isTestCustomer(report.domain)) return;
   const { cap, afterC, typingReserveC } = passParameters(a.tier, a.first === true);
   await withStoredPassSpend({ scanId: a.scanId, cap, holdBackCents: afterC + (a.beforeSupply === true ? typingReserveC : 0) }, (cost) =>
     body({ report, cost })

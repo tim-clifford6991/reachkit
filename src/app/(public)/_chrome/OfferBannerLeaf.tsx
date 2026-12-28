@@ -17,7 +17,8 @@ export type BannerWords = {
   lead: string;
   claim: string;
   standing: string;
-  scan: string;
+  /** Never the header button's words, which stand right below. */
+  act: string;
 };
 
 /** Pages a person opens to stop something carry no ask. */
@@ -41,11 +42,11 @@ export function OfferBannerLeaf(p: { builtAt: number; words: BannerWords }): Rea
   const w = p.words;
   const sale = w.sales.find((s) => s.phase === phase);
   return (
-    // `data-banner` sets the height the page clears (`surface.css`). A paid first page (`data-paid`) draws none.
-    <aside aria-label={w.label} data-nosnippet data-banner className="group-has-[[data-paid]]/shell:hidden">
+    // `data-banner` sets the height the page clears (`surface.css`). A paid first page and the sign-in after a payment (`data-paid`) draw none.
+    <aside aria-label={w.label} data-nosnippet data-banner className="group-has-[[data-paid],[data-no-sale]]/shell:hidden">
       {sale === undefined ? (
         <ToField className={BAR}>
-          <Line says={w.standing} act={w.scan} />
+          <Line says={w.standing} act={w.act} />
         </ToField>
       ) : (
         <Link href={path === "/" ? "#offer" : "/pricing#offer"} prefetch={false} className={BAR}>

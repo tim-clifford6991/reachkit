@@ -97,6 +97,8 @@ export interface RepairInputs {
   prose?: ProseRuleInputs;
   /** The sentences the fit check named (`fit_claim`'s `detail.sentences`). */
   fit?: readonly string[];
+  /** The free first page, whose judgement reads again what a drop leaves: a named sentence goes alone, and a named heading with its section. */
+  judgedAgain?: true;
   /** The customer's do-not-claim list. */
   doNotClaim?: readonly string[];
   /** The heading code lays the page's table under, once the words are settled. */
@@ -288,7 +290,8 @@ export function repairRecorded(markdown: string, rules: readonly HardRule[], inp
     } else if (rule === "rival_claim") {
       out = withoutUnsourcedRivals(repairRivalFigures(out, inputs), inputs);
     } else if (rule === "fit_claim") {
-      const unfit = withoutUnfit(out, inputs.fit ?? [], inputs.tabled, inputs.products);
+      const named = inputs.fit ?? [];
+      const unfit = inputs.judgedAgain === true ? withoutUnfit(out, withSections(out, named), inputs.tabled, inputs.products, () => false) : withoutUnfit(out, named, inputs.tabled, inputs.products);
       out = unfit.markdown;
       if (unfit.dropped.length > 0) dropped.fit_claim = unfit.dropped;
     } else {
@@ -379,6 +382,14 @@ export function withoutUnfit(markdown: string, sentences: readonly string[], tab
   const rows = withoutRows(markdown, (row) => named.has(row));
   const prose = withoutSentences(rows.markdown, (words) => named.has(words), tabled, false, products, leans);
   return { markdown: prose.markdown, dropped: [...rows.dropped, ...prose.dropped] };
+}
+
+/** The sentences named, and those of each section whose heading is named: they answer a question the page may not ask. */
+function withSections(markdown: string, named: readonly string[]): string[] {
+  const blocks = sourceBlocksOf(markdown).map((block) => ({ heading: /^#{1,6}\s/.test(block.raw), pieces: splitSentences(block.raw.replace(MARKER_RE, "")).map(wordsOf) }));
+  let under = false;
+  // The last block is the page's closing line, which no section holds.
+  return [...named, ...blocks.slice(0, -1).flatMap(({ heading, pieces }) => ((under = heading ? named.includes(pieces.join(" ")) : under), under && !heading ? pieces : []))];
 }
 
 /** The page without each table row, never its header, whose rendered words `drops` takes, and those rows. */

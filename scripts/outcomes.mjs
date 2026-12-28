@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// The weekly review's six outcomes, each from one fixed SELECT over [SINCE, DAY).
+// The weekly review's outcomes, each from one fixed SELECT over [SINCE, DAY).
 //
 //   node scripts/outcomes.mjs --since 2026-11-02 --day 2026-11-09
 //
@@ -26,25 +26,30 @@ if (args.length !== 4 || !DATE.test(since ?? "") || !DATE.test(day ?? "") || sin
 
 const inWindow = (column) => `${column} >= date '${since}' and ${column} < date '${day}'`;
 
+// The owner's test customer is no customer (`src/lib/test-customer/mark.ts`).
+const REAL = (column) => `coalesce(${column}, '') not like 'rk-%.test'`;
+
 // Paid: the account had access during the window (access is paid_through alone).
 const PAID_SITES = `select s.id, s.setup_completed_at, u.paid_through from sites s join users u on u.id = s.user_id
-  where u.deleted_at is null and u.paid_through > date '${since}' and s.setup_completed_at < date '${day}'`;
+  where u.deleted_at is null and ${REAL("s.domain")} and u.paid_through > date '${since}' and s.setup_completed_at < date '${day}'`;
 
-// Each query returns one row: numerator n and denominator d, or a count n alone.
+// Each query returns one row: numerator n and denominator d, or a count n, alone or with what `each` part gave.
 const OUTCOMES = [
-  { name: "free scans finished", section: "§2", sql: `select count(*) as n from scans where tier = 'free' and status in ('done', 'degraded') and not smoke and ${inWindow("finished_at")}` },
+  { name: "free scans finished", section: "§2", sql: `select count(*) as n from scans where tier = 'free' and status in ('done', 'degraded') and not smoke and ${REAL("domain")} and ${inWindow("finished_at")}` },
+  { name: "free tool answers", section: "§1", sql: `select coalesce(sum(c), 0) as n, string_agg(read || ' ' || c, ', ' order by c desc) as each from (select read, count(*) as c from ops_events where kind = 'tool_used' and ${inWindow("at")} group by read) u` },
+  { name: "free scans from a tool", section: "§1", sql: `select coalesce(sum(c), 0) as n, string_agg(ref || ' ' || c, ', ' order by c desc) as each from (select s.ref, count(*) as c from scans s where s.ref in (select distinct read from ops_events where kind = 'tool_used') and ${inWindow("s.created_at")} group by s.ref) u` },
   { name: "report mails sent", section: "§2", missing: "no stored row records a sent report mail" },
   {
     name: "checkout → setup",
     section: "§5",
     sql: `select count(distinct s.id) filter (where s.setup_completed_at is not null) as n, count(distinct u.id) as d
-      from users u left join sites s on s.user_id = u.id where u.checkout_session_id is not null and ${inWindow("u.created_at")}`,
+      from users u left join sites s on s.user_id = u.id where u.checkout_session_id is not null and ${REAL("s.domain")} and ${inWindow("u.created_at")}`,
   },
   {
     name: "setup → first page in 24 h",
     section: "§5",
     sql: `select count(*) filter (where exists (select 1 from drafts r where r.site_id = s.id and r.created_at <= s.setup_completed_at + interval '24 hours')) as n, count(*) as d
-      from sites s where ${inWindow("s.setup_completed_at")}`,
+      from sites s where ${REAL("s.domain")} and ${inWindow("s.setup_completed_at")}`,
   },
   {
     name: "days delivered per paid site",
@@ -63,7 +68,7 @@ const OUTCOMES = [
     name: "CPU ms per site per day",
     section: "§6",
     sql: `select round(sum(cpu_ms)::numeric / nullif(count(distinct (site_id, day)), 0)) as n, count(distinct (site_id, day)) as sitedays
-      from job_days where site_id is not null and ${inWindow("day")}`,
+      from job_days where site_id is not null and not exists (select 1 from sites s where s.id = site_id and not ${REAL("s.domain")}) and ${inWindow("day")}`,
   },
 ];
 
@@ -99,7 +104,7 @@ function measure(env) {
     const n = Number(row.n);
     if (row.d !== undefined) return Number(row.d) === 0 ? { ...o, value: null, reason: "nothing to measure in the window" } : { ...o, value: `${n} of ${row.d}${row.sites ? ` (${row.sites} sites)` : ""}`, rate: n / Number(row.d) };
     if (row.sitedays !== undefined && Number(row.sitedays) === 0) return { ...o, value: null, reason: "no site-day in job_days in the window" };
-    return { ...o, value: String(n) };
+    return { ...o, value: row.each ? `${n} (${row.each})` : String(n) };
   });
 }
 

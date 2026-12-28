@@ -21,6 +21,8 @@
 // Rename any value here together with the page that reads it.
 import { parseDomain, type DomainProblem } from "@/lib/scan/domain";
 import { networkKeyOf, claimFreeScanSlot, type Admission } from "@/lib/scan/admission";
+import { isTestCustomer } from "@/lib/test-customer/mark";
+import { flowOpen } from "@/lib/free-page/turn";
 import { recordRequest } from "../_log";
 import { startPipeline } from "../_start-pipeline";
 import { refOf, type RefTag } from "@/lib/analytics/ref";
@@ -156,7 +158,7 @@ function landingRedirect(request: Request, problem: DomainProblem, value: string
 export const maxDuration = 60;
 
 /** `admit` and the refusals are the admission line's own words; `joined` is a running scan of the same domain. */
-type Outcome = "malformed" | DomainProblem | "admit" | "joined" | Extract<Admission, { refuse: string }>["refuse"] | "failed";
+type Outcome = "malformed" | "free_page" | DomainProblem | "admit" | "joined" | Extract<Admission, { refuse: string }>["refuse"] | "failed";
 
 function outcomeOf(decision: Admission): Outcome {
   if ("admit" in decision) return "admit";
@@ -182,8 +184,17 @@ async function answer(request: Request, requestStartedAt: number): Promise<{ res
     return { response: Response.json({ error: "malformed request body" }, { status: 400 }), outcome: "malformed" };
   }
   const isForm = body.transport === "form";
+  // Once the free page is open no visitor starts a scan: every press, a tab opened before included, leads to the page's first step.
+  if (flowOpen()) {
+    // `URLSearchParams` also takes half an emoji, which the cut can leave and `encodeURIComponent` throws on.
+    const to = `/first-page?${new URLSearchParams({ website: body.value.slice(0, 300) })}`;
+    const response = isForm ? Response.redirect(new URL(to, request.url).toString(), 303) : Response.json({ ok: true, location: to } satisfies StartScanResponse);
+    return { response, outcome: "free_page" };
+  }
 
-  const parsed = parseDomain(body.value);
+  const read = parseDomain(body.value);
+  // Only the owner's Start scans the test customer.
+  const parsed = read.ok && isTestCustomer(read.domain) ? { ok: false as const, problem: "no_public_suffix" as const } : read;
   if (!parsed.ok) {
     const response = isForm
       ? landingRedirect(request, parsed.problem, body.value)

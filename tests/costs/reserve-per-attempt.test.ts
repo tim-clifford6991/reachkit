@@ -16,6 +16,7 @@ vi.mock("../../src/lib/costs/ledger", () => ({ writeFetchRow: writeFetchRowMock,
 vi.mock("@anthropic-ai/sdk", () => ({ default: class { messages = { create: createMock }; } }));
 
 const { withCostContext } = await import("../../src/lib/costs/index");
+const { registerVendorCreditSink } = await import("../../src/lib/costs/sinks");
 const { llm } = await import("../../src/lib/llm/index");
 const { tryFix } = await import("../../src/lib/generate/pipeline/fix-call");
 const { CAPS, FACT_CORRECTION_CALL_C, INFERENCE_MAX_OUTPUT_TOKENS } = await import("../../src/lib/config/constants");
@@ -158,9 +159,12 @@ describe("a model call reserves one attempt at a time", () => {
   it("a call refused for lack of credit is ledgered at 0¢ and marks the day refused for funds", async () => {
     const low = '400 {"type":"error","error":{"type":"invalid_request_error","message":"Your credit balance is too low to access the Anthropic API."}}';
     createMock.mockRejectedValueOnce(Object.assign(new Error(low), { status: 400 }));
+    const told = vi.fn();
+    registerVendorCreditSink(told);
     const [result, refused] = await draftDay(0, async (cost) => [await fix(cost), cost.fundsRefused?.()] as const);
     expect(result).toMatchObject({ kind: "unmeasured", reason: "undeterminable" });
-    expect([refused, rows()[0]?.costCents]).toEqual([true, 0]);
+    expect([refused, rows()[0]?.costCents, told.mock.calls]).toEqual([true, 0, [["Anthropic"]]]);
+    registerVendorCreditSink(null);
   });
 });
 

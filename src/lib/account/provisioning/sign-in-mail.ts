@@ -10,9 +10,10 @@
 //
 // So: no link, no mail, and the outcome says which. The 15-minute chase
 // (`chase.ts`) is what covers the gap.
+import type { StripeMode } from "../stripe/client";
 import { planOf } from "@/lib/account/billing";
 import { sendEmail } from "@/lib/mail/send";
-import { buildMagicLink, buildPaidMagicLink } from "@/lib/mail/templates/magic-link";
+import { buildCameBack, buildMagicLink, buildPaidMagicLink, type CameBack } from "@/lib/mail/templates/magic-link";
 import { SETUP_LANDING_PATH, landingOn } from "../identity/addresses";
 import { issueLink } from "../identity/links";
 
@@ -24,7 +25,9 @@ export async function sendSignInLink(a: {
   userId: string;
   email: string;
   /** Sent by a completed payment: it says so with the founding place and the plan, and opens setup. */
-  afterPayment?: { place: number | null; subscriptionId: string | null };
+  /** Sent to a customer whose account a new payment brought back. */
+  cameBack?: CameBack;
+  afterPayment?: { place: number | null; subscriptionId: string | null; mode: StripeMode };
 }): Promise<SignInMailOutcome> {
   const link = await issueLink({ userId: a.userId, to: a.email, purpose: "sign_in" });
   if (!link.issued) {
@@ -38,9 +41,11 @@ export async function sendSignInLink(a: {
         href: landingOn(link.url, SETUP_LANDING_PATH),
         address: a.email,
         place: a.afterPayment.place,
-        plan: await planOf(a.afterPayment.subscriptionId),
+        plan: await planOf(a.afterPayment.subscriptionId, a.afterPayment.mode),
       })
-    : buildMagicLink({ href: link.url, address: a.email });
+    : a.cameBack
+      ? buildCameBack({ href: link.url, address: a.email, ...a.cameBack })
+      : buildMagicLink({ href: link.url, address: a.email });
   const result = await sendEmail({
     kind: "magic-link",
     to: a.email,

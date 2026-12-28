@@ -6,7 +6,9 @@
 //
 // The assembly is pure (facts in, model out), so every arm below is decided
 // with no database and no clock.
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { toast } from "sonner";
+import { say } from "@/app/_toast/say";
 import { assembleShell, type ShellFacts } from "@/app/(account)/app/_shell/model";
 
 const MONDAY = (day: number): Date => new Date(Date.UTC(2026, 8, day, 6, 0, 0));
@@ -126,4 +128,11 @@ describe("REQ-092 — a stop is carried, and no publish is scheduled while it st
     const shell = assembleShell(facts({ hold: "reachkit_stopped" }));
     expect(shell.publishing).toEqual({ next: null, because: "reachkit_stopped" });
   });
+});
+
+it("an answer stands as long as its line takes to read, and never less than its tone's floor", () => {
+  const drawn = vi.spyOn(toast, "custom").mockReturnValue("");
+  const long = Array(18).fill("word").join(" ");
+  for (const [line, tone] of [["Saved.", "ok"], ["Refused.", "bad"], [long, "ok"], [long, "bad"]] as const) say(line, tone);
+  expect(drawn.mock.calls.map(([, options]) => options?.duration)).toEqual([5_000, 8_000, 12_000, 12_000]);
 });

@@ -14,10 +14,11 @@ import "../generate/env";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { CAPS, DAILY_PRODUCT_CEILING, SPEND_ALERT_AT } from "@/lib/config/constants";
 
-const { rpcMock, readCacheMock, writeFetchRowMock, updates } = vi.hoisted(() => {
+const { rpcMock, readCacheMock, writeFetchRowMock, updates, scan } = vi.hoisted(() => {
+  const scan: { rows: { cost_cents: number; site_id: null; domain?: string }[]; error: { message: string } | null } = { rows: [], error: null };
   const updates: Array<{ table: string; values: Record<string, unknown> }> = [];
   const rpcMock = vi.fn();
-  return { rpcMock, readCacheMock: vi.fn(), writeFetchRowMock: vi.fn(), updates };
+  return { rpcMock, readCacheMock: vi.fn(), writeFetchRowMock: vi.fn(), updates, scan };
 });
 
 vi.mock("@/lib/db", () => ({
@@ -32,7 +33,7 @@ vi.mock("@/lib/db", () => ({
         select() {
           return {
             eq: () => ({
-              limit: async () => ({ data: [{ cost_cents: 0, site_id: null }], error: null }),
+              limit: async () => ({ data: scan.error === null ? scan.rows : null, error: scan.error }),
             }),
           };
         },
@@ -69,6 +70,7 @@ function ledgerHolds(cents: number | null): void {
 }
 
 beforeEach(async () => {
+  Object.assign(scan, { rows: [{ cost_cents: 0, site_id: null }], error: null });
   updates.length = 0;
   readCacheMock.mockReset();
   readCacheMock.mockResolvedValue(null);
@@ -101,6 +103,25 @@ function call(cost: import("../../src/lib/costs/index").CostContext, costCents: 
  *  — what is asserted is that the seam hands it back rather than dropping
  *  it, and that a call it actually made says `null` instead. */
 const CACHED_AT = new Date("2026-09-18T08:30:00.000Z");
+
+describe("the test customer buys nothing, and neither does a scan nobody can say is not its", () => {
+  it.each([
+    ["its scan", { rows: [{ cost_cents: 0, site_id: null, domain: "rk-0123456789abcdef.test" }] }],
+    ["a scan that cannot be read", { error: { message: "down" } }],
+    ["a scan that is gone, as after its delete", { rows: [] }],
+  ])("%s: every kind of pass is refused every call, however often it is tried", async (_name, held) => {
+    Object.assign(scan, held);
+    const ran: string[] = [], got: unknown[] = [];
+    for (const cap of ["FREE", "DEEP", "DRAFT"] as const) {
+      await withCostContext({ ...CTX, cap, rollUp: "none" }, async (cost) => {
+        for (const cents of [0, 1, 1]) got.push(await call(cost, cents, ran));
+      });
+    }
+    expect(ran).toEqual([]);
+    expect(got).toEqual(Array.from({ length: 9 }, () => ({ skipped: "cap" })));
+    expect(writeFetchRowMock).not.toHaveBeenCalled();
+  });
+});
 
 describe("a day that has reached its ceiling refuses new work, and holds the pass", () => {
   it("a paid pass with all of its own budget still spends nothing", async () => {

@@ -9,7 +9,7 @@
 // route, rather than being silently skipped (rule 5.5).
 import { readdirSync } from "node:fs";
 import path from "node:path";
-import { LIVE_DRAFTS } from "./seed-rows";
+import { LIVE_DRAFTS, UNSEEN_DRAFT_ID } from "./seed-rows";
 
 export interface EnumeratedRoute {
   /** The URL path, route groups stripped and every dynamic segment filled. */
@@ -89,17 +89,24 @@ export const SEGMENT_FIXTURES: Readonly<Record<string, string>> = {
 export const EXTRA_SEGMENT_VALUES: Readonly<Record<string, readonly string[]>> = {
   /** The longest tool name in `_library/compare/suites.ts`. */
   "[tool]": ["seobility-competitor-analysis"],
-  /** An unspent link's line in place of the lead. */
-  "[arrival]": ["open"],
-  /** The report that measured nothing, with its date line and with its one offered button; and the report whose free page was refused. */
-  "[domain]": ["unread.example.com", "unread-offered.example.com", "page-refused.example.com"],
+  /** A page that waits for its customer's press. */
+  "[draftId]": [UNSEEN_DRAFT_ID],
+  /** An unspent link's line in place of the lead, and a known payment's heading and line. */
+  "[arrival]": ["open", "paid"],
+  /** The report that measured nothing, with its date line and with its one offered button; the report whose free page was refused; and a removed one. */
+  "[domain]": ["unread.example.com", "unread-offered.example.com", "page-refused.example.com", "removed.example.com"],
   /** The free page with its notes, being written, not written, taken down (a redirect to its report's removed answer), and both paid states. */
-  "[leadId]": ["example-notes", "example-writing", "example-failed", "example-removed", "example-yours", "example-live"],
+  "[leadId]": ["example-notes", "example-writing", "example-failed", "example-removed", "example-yours", "example-waits", "example-dated", "example-live", "example-flow-reading", "example-flow-writing", "example-flow-writing-words", "example-flow-page", "example-flow-ask", "example-flow-ask-more", "example-flow-kept", "example-flow-failed", "example-flow-stopped", "example-flow-setup", "example-flow-setup-press", "example-flow-taken"],
 };
 
 /** The query a page is swept with, where its bare address only redirects or a query changes its lines. */
 export const QUERY_FIXTURES: Readonly<Record<string, readonly string[]>> = {
   /** A refused press without JavaScript: the landing, a refusal's card and the cooldown's card. */
+  /** The free page's two questions, and what each says instead. */
+  "/first-page": ["?example=1", "?example=1&said=none"],
+  "/first-page/email": ["?example=1", "?example=full", "?example=1&said=mailbox"],
+  /** Start on the report of a website that has a customer. */
+  "/scan/page-refused.example.com": ["", "?checkout=sold"],
   "/scan/refused": ["", "?domain=refused.example.com", "?domain=cooldown.example.com"],
 };
 

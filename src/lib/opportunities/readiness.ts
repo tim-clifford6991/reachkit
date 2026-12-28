@@ -11,12 +11,13 @@ import { isResting, isRetarget, OUTSIZED, type Winnability } from "./types";
 import { rightSizedBand } from "./winnability/band";
 import { outcomeOf } from "@/lib/measure/partition";
 import { ownSizeOf, proofOf, type Proof } from "./winnability/bars";
-import type { KnownMatch } from "@/lib/known-content/types";
+import type { KnownPage } from "@/lib/known-content/types";
 import type { MarketConclusion } from "@/lib/market/infer/types";
 import { queryKey } from "./cluster";
 import { measuredVolume, neverSized } from "./intent";
 import { contentTypeOf, SHAPED } from "./content-type";
 import { freshRead, offeringTopTen, type KindOfBusiness, type TopTenRead } from "./derive/top-ten-kind";
+import type { OwnLivePage } from "./refresh";
 import type { Evidence, Opportunity, UnreadyReason } from "./types";
 
 export interface ReadinessContext {
@@ -24,8 +25,10 @@ export interface ReadinessContext {
   now: Date;
   /** Whether the site's destination can deliver an update of the page at this address. */
   canUpdate: (url: string) => boolean;
-  /** The page this site already has on the row's topic, resolved before the loop so `eligible` stays pure. */
-  coveredBy: (o: Opportunity) => KnownMatch | null;
+  /** Whether this site already has a page on the row's topic, resolved before the loop so `eligible` stays pure. */
+  covered: (o: Opportunity) => boolean;
+  /** Whether the row was found for a market since changed and waits for its fit; absent, none waits. */
+  waits?: (o: Opportunity) => boolean;
 }
 
 /** Why this row may not fill a day, or `null` where it may. Pure. */
@@ -33,9 +36,9 @@ export function eligible(o: Opportunity, ctx: ReadinessContext): UnreadyReason |
   if (isResting(o, ctx.now)) return "resting";
   if (o.family === "improve" && !ctx.canUpdate(o.targetRef)) return "destination_cannot_address";
   // A topic a page of the site covers is not written again.
-  if (o.family !== "improve" && ctx.coveredBy(o) !== null) return "destination_cannot_address";
-  // Fit ranks a row; only a search the business does not sell is held, and an unscored one ranks as a 2.
-  if (o.family !== "fix" && (o.businessFit ?? TOPIC_FIT.gate) < TOPIC_FIT.gate) return "low_fit";
+  if (o.family !== "improve" && ctx.covered(o)) return "destination_cannot_address";
+  // Fit ranks a row; only a search the business does not sell is held, or one not yet judged for a changed market. Any other unscored one ranks as a 2.
+  if (o.family !== "fix" && ((o.businessFit ?? TOPIC_FIT.gate) < TOPIC_FIT.gate || ctx.waits?.(o) === true)) return "low_fit";
   return null;
 }
 
@@ -90,21 +93,51 @@ function ownRankedOf(report: StoredReport | null): number | null {
   return own === undefined || !outcomeOf(own).read ? null : ownSizeOf(own, proofOf(report));
 }
 
-/** The page the site already has on each row's topic, fetched by every search the row answers and its title; an unreadable index refuses no topic. */
-async function coveredTopics(siteId: string, rows: readonly Opportunity[], market: MarketConclusion | null, domain: string | null): Promise<Map<string, KnownMatch>> {
-  const out = new Map<string, KnownMatch>();
+/** The site's live pages of ours, or `null` where they cannot be read, which is logged. */
+export async function livePagesOf(siteId: string): Promise<readonly OwnLivePage[] | null> {
+  return opportunityStore().refreshPages(siteId).catch((error: unknown) => {
+    console.warn(JSON.stringify({ event: "live_pages_unread", siteId, because: error instanceof Error ? error.message : String(error) }));
+    return null;
+  });
+}
+
+/** The search each live page of ours was written for, by its address; `null` where the pages cannot be read. */
+export async function liveSearches(siteId: string): Promise<Map<string, string> | null> {
+  const pages = await livePagesOf(siteId);
+  return pages && new Map(pages.flatMap((page) => (page.row.targetQuery === null ? [] : [[addressKey(page.url), queryKey(page.row.targetQuery)] as const])));
+}
+
+/** What the same-question judgement is asked of a page near a topic, and `evidence.uncovered` holds: the search a live
+ *  page of ours was written for, a page of the customer's own by its title, and nothing of one not live yet. */
+export const askedAs = (page: KnownPage, searchAt: ReadonlyMap<string, string>): string | null =>
+  page.url === null ? null : (searchAt.get(addressKey(page.url)) ?? (page.source === "site" ? queryKey(page.title) || null : null));
+
+/** The rows a page the site already has may answer: one near the topic, fetched by every search the row answers and its
+ *  title, less a live page judged not to answer it, or a live page a pass judged one question with it (`judged`),
+ *  however its words differ. An unreadable index refuses no topic. Where our live pages
+ *  cannot be read, an assessed row keeps the hold it has and gets no new one, so a failed read never empties a day. */
+async function coveredTopics(siteId: string, rows: readonly Opportunity[], market: MarketConclusion | null, domain: string | null): Promise<Set<string>> {
+  const out = new Set<string>();
   const { alreadyCovered, productsOf } = await import("@/lib/known-content/match");
   const store = opportunityStore();
   const names = domain === null ? [] : productsOf(domain, market);
-  // A list or comparison is also matched on the products its page compares, which its search's words may not share.
-  const products = { names, pages: names.length > 0 && rows.some((o) => contentTypeOf(o) === "listicle") ? await store.knownContentNear({ siteId, query: names.join(" or ") }) : [] };
+  const needed = rows.some((o) => o.evidence.uncovered !== undefined || o.evidence.judged !== undefined), read = needed ? await liveSearches(siteId) : null;
+  const searchAt = read ?? new Map<string, string>(), live = new Set(searchAt.values());
   for (const row of rows) {
     if (row.family === "improve" || row.family === "fix") continue;
+    if (needed && read === null && row.unreadyReason !== "not_assessed") {
+      if (row.unreadyReason === "destination_cannot_address") out.add(row.id);
+      continue;
+    }
+    if (Object.entries(row.evidence.judged ?? {}).some(([search, one]) => (read === null ? one.same : live.has(search)))) {
+      out.add(row.id);
+      continue;
+    }
+    const mayAnswer = (page: KnownPage) => row.evidence.uncovered?.includes(askedAs(page, searchAt) ?? "") !== true;
     const query = row.targetQuery ?? "";
     if (query.trim() === "") continue;
-    const near = [...new Map((await Promise.all([query, row.title ?? "", ...row.absorbedQueries].filter((q) => q.trim() !== "").map((q) => store.knownContentNear({ siteId, query: q })))).flat().map((page) => [`${page.source}:${page.ref}`, page])).values()];
-    const match = alreadyCovered({ query, title: row.title, absorbed: row.absorbedQueries, names, ...(contentTypeOf(row) === "listicle" ? { products } : {}) }, near, market);
-    if (match !== null) out.set(row.id, match);
+    const near = [...new Map((await Promise.all([query, row.title ?? "", ...row.absorbedQueries].filter((q) => q.trim() !== "").map((q) => store.knownContentNear({ siteId, query: q })))).flat().map((page) => [`${page.source}:${page.ref}`, page])).values()].filter(mayAnswer);
+    if (alreadyCovered({ query, title: row.title, absorbed: row.absorbedQueries, names }, near, market) !== null) out.add(row.id);
   }
   return out;
 }
@@ -118,13 +151,15 @@ export async function assessReadiness(
     now?: Date;
     /** Only these rows — a pass's new ones, or the evening's committed week. Absent: every open row. */
     only?: ReadonlySet<string>;
+    /** An unscored row older than the market in force waits for its fit, less these, which keep their day. Absent, none waits. */
+    scoredBut?: ReadonlySet<string>;
   }
-): Promise<{ ready: number; unready: number }> {
+): Promise<{ ready: number; unready: number; waiting: number }> {
   const now = a.now ?? new Date();
   const store = opportunityStore();
   const open = await store.openRankable(siteId);
   const rows = a.only === undefined ? open : open.filter((row) => a.only!.has(row.id));
-  if (rows.length === 0) return { ready: 0, unready: 0 };
+  if (rows.length === 0) return { ready: 0, unready: 0, waiting: 0 };
 
   const [report, sited, topTens, drafts] = await Promise.all([
     store.currentReport(siteId),
@@ -142,7 +177,8 @@ export async function assessReadiness(
     const stop = newestStop(o, drafts);
     return stop !== null && readsAsBefore(stop.read, stopTens, sited?.competitors ?? null);
   };
-  const measured = measuredMarketOf(market);
+  // What belongs to another market is the fit judgement's to say, never a word list's.
+  const inForce = measuredMarketOf(market), measured = inForce && { ...inForce, notOurMarket: [] };
   const offMarket = (o: Opportunity) => (o.family === "write" || o.family === "earn") && measured !== undefined && o.targetQuery !== null && neverMeasured(o.targetQuery, measured) !== null;
   // One narrowed read per row whose topic could be covered, before the loop, so `eligible` stays pure and synchronous.
   const covered = await coveredTopics(siteId, rows.map(readOpportunity), market, report?.domain ?? null);
@@ -151,7 +187,8 @@ export async function assessReadiness(
   const ctx: ReadinessContext = {
     now,
     canUpdate,
-    coveredBy: (o) => covered.get(o.id) ?? null,
+    covered: (o) => covered.has(o.id),
+    waits: (o) => a.scoredBut?.has(o.id) === false && (o.businessFit ?? null) === null && sited?.adoptedAt != null && o.createdAt < new Date(sited.adoptedAt),
   };
   const business: KindOfBusiness | null =
     market === null ? null : { kind: market.kind ?? null, serves: market.serves ?? null, words: [market.category, ...market.synonyms].join(" ") };
@@ -163,7 +200,7 @@ export async function assessReadiness(
   // qualified.
   const ownRanked = ownRankedOf(report);
 
-  let ready = 0;
+  let ready = 0, waiting = 0;
   for (const row of rows) {
     const read = readOpportunity(row);
     if (offMarket(read)) {
@@ -180,9 +217,10 @@ export async function assessReadiness(
     const opportunity: Opportunity = band === null ? stored : { ...stored, fitBand: band };
     const reason = stillStopped(opportunity) ? "resting" : eligible(opportunity, ctx);
     if (reason === null) ready += 1;
+    if (reason === "low_fit" && ctx.waits!(opportunity)) waiting += 1;
     if (stored.ready !== (reason === null) || stored.unreadyReason !== reason) {
       await store.setReadiness(opportunity.id, reason);
     }
   }
-  return { ready, unready: rows.length - ready };
+  return { ready, unready: rows.length - ready, waiting };
 }

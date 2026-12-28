@@ -9,6 +9,7 @@
 # 2026-11-25 (owner): no standing dev build, and no dev check in front of production. The production
 # smoke check still runs once Ready, and a red check files one [deploy] issue.
 # A commit is built at most twice without a Ready, then the owner's digest says so; nothing starts 07:30-08:30 UTC.
+# It waits while the commits since production add a migration $S/migrations-applied.txt does not name (`<file> applied`, or `<file> later`).
 # Roll forward only (RUNBOOK §1): nothing here points production at an earlier build.
 # DEPLOYER_DRY=1 stubs Vercel, Inngest and GitHub writes to lines in $S/dry.calls; DEPLOYER_ONCE=1 runs one tick.
 set -u
@@ -53,9 +54,25 @@ if [ -n "$DRY" ]; then
   ask_rescore(){ echo "rescore $1" >> $S/dry.calls; echo "${DEPLOYER_DRY_RESCORE:-202}"; }
   tell_failed(){ echo "tell $1" >> $S/dry.calls; echo 200; }
   hm(){ echo "${DEPLOYER_HM:-0000}"; }
-  gh(){ case "$1 $2" in "issue list") echo "${DEPLOYER_DRY_OPEN:-}" ;; "issue "*) echo "gh issue $2 | ${*: -1}" | tr '\n' ' ' >> $S/dry.calls; echo >> $S/dry.calls ;;
+  gh(){ case "$1 $2" in "issue list") echo "${DEPLOYER_DRY_OPEN:-}" ;; "issue "*) echo "gh issue $2 | ${*: -1}" | tr '\n' ' ' >> $S/dry.calls; echo >> $S/dry.calls; [ -z "${DEPLOYER_DRY_GH_FAIL:-}" ] ;;
         "api "*) echo "${DEPLOYER_HEAD:-$(command gh "$@")}" ;; *) command gh "$@" ;; esac; }
 fi
+unlisted(){ # $1 = the commit to ship: each migration it adds to production's that $S/migrations-applied.txt does not call applied or later.
+  # Commits that cannot be read are logged and ship as before; a list that cannot be read names nothing, so it holds only a new migration.
+  local f added
+  git -C "$MAIN" cat-file -e "$1^{commit}" 2>/dev/null || timeout 60 git -C "$MAIN" fetch -q origin main 2>/dev/null
+  added=$(git -C "$MAIN" diff --no-renames --diff-filter=A --name-only "$(cat $S/deploy-prod.sha 2>/dev/null)" "$1" -- 'supabase/migrations/*.sql' 2>/dev/null) \
+    || { echo "$(date -u +%F' '%H:%M) migrations not checked for $1: the commits since production cannot be read" >> "$L"; return; }
+  for f in $added; do f=${f##*/}
+    awk -v f="$f" '$1==f && ($2=="applied" || $2=="later"){ok=1} END{exit !ok}' "$S/migrations-applied.txt" 2>/dev/null || echo "$f"; done | paste -sd' '; }
+schema_ready(){ # $1 = the commit to ship; false while it waits for a migration, told once for each set of files
+  # The mark is stored before GitHub is asked, so a disk that keeps nothing asks nothing; a refused ask is tried again after an hour.
+  local m held w=$S/deploy-prod.waits; m=$(unlisted "$1"); [ -z "$m" ] && { rm -f "$w"; return 0; }
+  held=$(cat "$w" 2>/dev/null); [ "$held" = "$m"$'\ntold' ] && return 1
+  if [ "$held" = "$m" ]; then [ -n "$(find "$w" -mmin -60 2>/dev/null)" ] && return 1; else echo "$(stamp) production deploy of $1 waits: not in migrations-applied.txt: $m" >> $L; fi
+  { echo "$m" > "$w"; } 2>/dev/null || return 1
+  TITLE="[deploy] production waits for a migration" file_issue "Production waits at \`$1\` until these are applied and listed in \`state/migrations-applied.txt\`: \`$m\`" && echo told >> "$w"
+  return 1; }
 poll(){ local st _i; for _i in $(seq 1 60); do st=$(inspect "$1" | grep -m1 -oE "Ready|Error|Canceled"); [ -n "$st" ] && break; sleep 20; done; echo "${st:-timeout}"; }
 check(){ # $1 base url, $2 sha, $3 tree name; prints "pass", or "red <step>" and the failed line
   local t=$WT/$3-$2 out rc=1 line step
@@ -151,7 +168,7 @@ while true; do
       today=$(date -u +%F)
       last_day=$(date -u -d "@${last:-0}" +%F 2>/dev/null || echo never)
       due=0; [ "$today" != "$last_day" ] && due=1
-      if [ "$due" = 1 ] && [ "$(cat $f 2>/dev/null)" != "$head" ] && [ -z "$inflight" ] && [ "$(cat $S/deploy-prod.tries.$head 2>/dev/null || echo 0)" -lt 2 ]; then
+      if [ "$due" = 1 ] && [ "$(cat $f 2>/dev/null)" != "$head" ] && [ -z "$inflight" ] && [ "$(cat $S/deploy-prod.tries.$head 2>/dev/null || echo 0)" -lt 2 ] && schema_ready "$head"; then
         sha=$head
         id=$(deploy "$sha")
         case "$id" in

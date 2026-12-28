@@ -37,6 +37,7 @@ interface DraftSettingsRow {
   told: unknown;
   scheduled_for: string | null;
   correction?: unknown;
+  first?: unknown;
   created_at: string | null;
 }
 
@@ -95,12 +96,13 @@ export async function savePublishingSettings(
         currentDeadline,
         date: row.scheduled_for,
         correction: outsideOf(row) === "correction",
+        first: row.first === true,
         next,
         changedAt: at,
       });
       const toldPair = toldPairOf(row.told);
-      // Never told: the telling is already owed.
-      const clearTold = toldPair !== null && !samePair(toldPair, nextPair);
+      // Never told: the telling is already owed. A first page keeps its deadline, so what it was told stands.
+      const clearTold = row.first !== true && toldPair !== null && !samePair(toldPair, nextPair);
       return { draft_id: row.id, veto_deadline: deadline.toISOString(), clear_told: clearTold };
     });
 
@@ -131,7 +133,7 @@ export async function savePublishingSettings(
 async function readDrafts(siteId: string): Promise<DraftSettingsRow[]> {
   const { data, error } = await dbAdmin()
     .from("drafts")
-    .select("id, state, veto_deadline, transitions, told, created_at, scheduled_for, correction:meta->correction")
+    .select("id, state, veto_deadline, transitions, told, created_at, scheduled_for, correction:meta->correction, first:meta->first_page")
     .eq("site_id", siteId);
   // Unread is not "no pages": the save would then answer done with no waiting page moved.
   if (error !== null) throw new Error(`src/lib/publish/settings: could not read the waiting pages: ${error.message}`);

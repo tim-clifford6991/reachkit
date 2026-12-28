@@ -19,11 +19,18 @@ vi.mock("@/lib/mail/send", () => ({
   },
 }));
 
+const dns = vi.hoisted(() => ({ right: true }));
+vi.mock("@/lib/publish/destinations/hosted/hostname", () => ({
+  siteEdgeOf: async () => "edge.example.net",
+  syncHostname: async () => ({ state: "pending_dns", asked: true, ...(dns.right ? { hold: { why: "securing" } } : { dns: { state: "points_elsewhere" } }) }),
+}));
+
+import { env } from "@/lib/config/env";
 import { DESTINATION_BREAKAGE_MAIL_DELAY_H, MAIL_TRY_DAYS } from "@/lib/config/constants";
 import { owedMails, sendOwedMail } from "@/lib/mail/unsent";
 import { issuingLinks, resetLinks } from "../../../account/identity/issuing";
 import { addAuthUser, fakeIdentityAuth, newFakeAuth } from "../../../account/identity/fake-auth";
-import { sendBreakageMail } from "@/lib/publish/destinations/health";
+import { checkHealth, sendBreakageMail, storePress } from "@/lib/publish/destinations/health";
 import { setIdentityAuth } from "../../../stores";
 
 const HOUR_MS = 3_600_000;
@@ -161,5 +168,68 @@ describe("the mail's action signs in and lands on Settings › Pages", () => {
     expect(await sendBreakageMail("site-1", NOW)).toMatchObject({ sent: false, reason: "no-link" });
     expect(mail.sent).toHaveLength(0);
     expect(db.rows("destinations")[0]!.broken_mail_sent_at).toBeNull();
+  });
+});
+
+describe("a right record whose secure connection never finishes is told to the owner", () => {
+  beforeEach(() => {
+    dns.right = true;
+    vi.useFakeTimers({ toFake: ["Date"] });
+    seed({ hostname: "guides.example.com", hostname_state: "pending_dns", health_reason: "dns_unset" });
+  });
+  afterEach(() => void vi.useRealTimers());
+
+  /** The hourly check, from hour `from` to `to`. */
+  async function hourly(from: number, to: number): Promise<void> {
+    for (let hour = from; hour <= to; hour += 1) {
+      vi.setSystemTime(NOW.getTime() + hour * HOUR_MS);
+      await checkHealth("dest-1");
+    }
+  }
+
+  it("once, a day after the record was right, and never to the customer", async () => {
+    await hourly(0, 23);
+    expect(mail.sent).toEqual([]);
+    await hourly(24, 72);
+    expect(mail.sent.map((m) => [m.kind, m.to])).toEqual(env.OWNER_EMAILS.map((to) => ["ops", to]));
+  });
+
+  it("a record that turned wrong in between starts a new day", async () => {
+    await hourly(0, 20);
+    dns.right = false;
+    await hourly(21, 21);
+    dns.right = true;
+    await hourly(22, 45);
+    expect(mail.sent).toEqual([]);
+    await hourly(46, 60);
+    expect(mail.sent).toHaveLength(env.OWNER_EMAILS.length);
+  });
+
+  it("a customer's press that finds it wrong, then right again, starts a new day", async () => {
+    await hourly(0, 20);
+    await storePress("dest-1", { asked: true, dns: { state: "points_elsewhere", target: "old-host.example.net" } });
+    await storePress("dest-1", { asked: true, hold: { why: "securing" }, dns: { state: "points_here" } });
+    await hourly(21, 43);
+    expect(mail.sent).toEqual([]);
+    await hourly(44, 60);
+    expect(mail.sent).toHaveLength(env.OWNER_EMAILS.length);
+  });
+
+  it("an alert no owner address took is tried at the next check", async () => {
+    mail.result = { sent: false, id: "" };
+    await hourly(0, 24);
+    mail.result = { sent: true, id: "mail-1" };
+    mail.sent.length = 0;
+    await hourly(25, 30);
+    expect(mail.sent).toHaveLength(env.OWNER_EMAILS.length);
+  });
+
+  it.each([
+    ["the owner's own site", () => (db.rows("users")[0]!.email = env.OWNER_EMAILS[0])],
+    ["a test site", () => (db.rows("sites")[0]!.is_test = true)],
+  ])("%s raises none", async (_name, owned) => {
+    owned();
+    await hourly(0, 30);
+    expect(mail.sent).toEqual([]);
   });
 });

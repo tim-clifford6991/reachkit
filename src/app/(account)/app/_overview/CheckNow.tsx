@@ -7,6 +7,7 @@
 import type React from "react";
 import { useState, useTransition } from "react";
 import { Clock, RefreshCw } from "lucide-react";
+import { say } from "@/app/_toast/say";
 import { fill } from "@/lib/presentation/copy/fill";
 import { checkConnection } from "../../_destination/check-actions";
 import { NO_ANSWER, PressAnswer, pressLines, type PressLine } from "../../_destination/CheckConnection";
@@ -17,8 +18,6 @@ import type { CheckWords } from "./words";
 export function CheckNow(p: {
   /** When the domain list was last asked, as the row stores it. */
   checkedAt: string | null;
-  /** What the last check stored, said until a press answers; `null` where the head already says it. */
-  standing: string | null;
   timeZone: string;
   words: CheckWords;
 }): React.JSX.Element {
@@ -32,7 +31,7 @@ export function CheckNow(p: {
   async function press(): Promise<void> {
     let answer = NO_ANSWER;
     try {
-      answer = await checkConnection({});
+      answer = await checkConnection({ redraw: true });
     } catch {
       // Told as "could not ask" below.
     }
@@ -43,7 +42,10 @@ export function CheckNow(p: {
         ? fill(w["settings.destination.check.too-soon"], { time: formatTime(new Date(answer.checkedAt), p.timeZone), seconds: answer.askAgainInS })
         : null
     );
-    setLines((shown) => pressLines(answer, w, "settings.destination.check.live", shown ?? []));
+    const said = pressLines(answer, w, "settings.destination.check.live", lines ?? []);
+    setLines(said);
+    // Once live the redrawn Overview holds no connect card, so the answer outlives it.
+    if (said[0]?.id === "live") say(said[0].text, "ok");
   }
 
   const checked = checkedAt === null ? w["overview.connect.unchecked"] : fill(w["overview.connect.checked"], { time: formatTime(new Date(checkedAt), p.timeZone) });
@@ -68,7 +70,6 @@ export function CheckNow(p: {
           <strong className="me-1" data-testid="connect-checked">
             {checked}
           </strong>
-          {lines !== null || p.standing === null ? null : <span className="text-base-content/70">{p.standing}</span>}
         </span>
       </p>
       {lines === null ? null : <PressAnswer lines={lines} words={w} />}

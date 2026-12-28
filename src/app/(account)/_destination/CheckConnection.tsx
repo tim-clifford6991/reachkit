@@ -72,13 +72,19 @@ function dnsLine(dns: PublicDns, w: DestinationWords): PressLine {
   }
 }
 
+/** The live line: what the waiting first page does next where one waits, else the screen's own. */
+function liveLine(answer: Extract<ConnectionCheck, { outcome: "asked" | "too_soon" }>, w: DestinationWords, live: Key): string {
+  const first = answer.outcome === "asked" ? answer.first : undefined;
+  return first === undefined ? w[live] : fill(w["setup.connect.connected.first"], first);
+}
+
 /** Every line a press answers, in order, for setup, Settings and Overview alike, so one state reads one way everywhere:
  *  live alone; a vendor refusal alone; else what DNS said, then the second step's word or the one wait line. `shown` is
  *  what is on screen: an unasked press keeps it, and with none says only what DNS did, never that all is done. */
 export function pressLines(answer: ConnectionCheck, w: DestinationWords, live: Key, shown: readonly PressLine[]): readonly PressLine[] {
   if (answer.outcome === "too_soon" && shown.length > 0) return shown;
   if (answer.outcome === "refused") return [];
-  if (answer.outcome !== "could_not_ask" && answer.state === "live") return [{ text: w[live], tone: GOOD, id: "live" }];
+  if (answer.outcome !== "could_not_ask" && answer.state === "live") return [{ text: liveLine(answer, w, live), tone: GOOD, id: "live" }];
   const hold = answer.outcome === "asked" ? answer.hold : undefined;
   if (hold?.why === "in_use") {
     const support = w["chrome.footer.contact.address"];
@@ -91,6 +97,8 @@ export function pressLines(answer: ConnectionCheck, w: DestinationWords, live: K
   const lines = answer.dns === null ? [] : [dnsLine(answer.dns, w)];
   if (answer.outcome === "too_soon" || hold?.why === "challenge") return lines;
   if (answer.outcome !== "could_not_ask") return [...lines, { text: w["settings.destination.check.wait"], tone: QUIET, id: "pending_dns" }];
+  // A wrong line is the one thing to change, whatever we could not finish.
+  if (answer.dns?.state === "points_elsewhere" || answer.dns?.state === "proxied") return lines;
   // Not set up on our side: the founder's part may already be done, and pressing again changes nothing.
   if (answer.because === "no_answer") return [...lines, { text: w["settings.destination.check.could-not-ask"], tone: NOT_ASKED, id: "could_not_ask" }];
   return answer.dns?.state === "points_here"
@@ -103,7 +111,7 @@ export function PressAnswer(p: { lines: readonly PressLine[]; words: Destination
   const w = p.words;
   if (p.lines.length === 0) return null;
   return (
-    <div className="flex min-w-0 flex-col gap-2" data-testid="check-connection-answer">
+    <div className="flex min-w-0 flex-col gap-2" data-testid="check-connection-answer" data-answered>
       {p.lines.map((line) => (
         <div key={line.id} role="status" className={`min-w-0 ${line.tone}`} data-line={line.id}>
           <span className="flex min-w-0 flex-col gap-2">
@@ -144,10 +152,6 @@ export function CheckConnection(p: {
   words: DestinationWords;
   /** The press's classes where the screen draws it as its primary; Settings' soft button where absent. */
   pressClass?: string;
-  /** Runs before the press asks; `false` asks nothing. Setup saves its last step here. */
-  prepare?: () => Promise<boolean>;
-  /** The press's test hook where the screen names it as its own primary. */
-  pressTestId?: string;
 }): React.JSX.Element {
   const keys = p.keys ?? SETTINGS_KEYS;
   const w = p.words;
@@ -178,7 +182,6 @@ export function CheckConnection(p: {
   async function press(): Promise<void> {
     setRunning(true);
     try {
-      if (p.prepare !== undefined && !(await p.prepare())) return;
       const next = await checkConnection({ redraw: p.onAnswer === undefined });
       if (next.outcome === "too_soon") {
         const at = Date.now();
@@ -210,7 +213,7 @@ export function CheckConnection(p: {
         onClick={() => {
           void press();
         }}
-        data-testid={p.pressTestId ?? PRESS_TEST_ID}
+        data-testid={PRESS_TEST_ID}
       >
         {running ? (
           <span className="loading loading-spinner loading-xs" aria-hidden />
@@ -232,5 +235,5 @@ export function CheckConnection(p: {
   );
 }
 
-/** The press's default test hook. Not a sentence. */
+/** The press's test hook. Not a sentence. */
 const PRESS_TEST_ID = "check-connection-press";

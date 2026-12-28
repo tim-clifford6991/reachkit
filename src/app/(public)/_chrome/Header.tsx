@@ -4,8 +4,9 @@
 // Board `PubLanding`:
 //
 //   · **The header** — sticky in one block with the offer banner above it, a 78% surface ground under a 12px blur. The
-//     mark and *How it works · Pricing · About · Scan library* on the left; on the
-//     right the one theme button, *Sign in* as a ghost, *Scan My Site* outlined and *Start Now* solid.
+//     mark and *How it works · Pricing · About · Free tools* on the left; on the right the one theme
+//     button, *Sign in* as a ghost, *Scan My Site* outlined (the free page's button once it is open,
+//     so no link beside it names that page again) and *Start Now* solid.
 //     The link to the page the reader is on is in the primary ink, with
 //     `aria-current` (`NavLink`). The `/app` shell keeps its three-way dropdown.
 //   · **Below `lg`** the links move into a daisyUI `drawer` from the right;
@@ -31,6 +32,7 @@
 import type React from "react";
 import { ArrowRight, Menu } from "lucide-react";
 import Link from "next/link";
+import { turned } from "@/lib/free-page/turn";
 import { copy, type CopyKey } from "@/lib/presentation/copy";
 import { Brand } from "@/app/_brand/Brand";
 import { ThemeSwitch } from "@/app/_theme/ThemeSwitch";
@@ -51,7 +53,7 @@ const LINKS: readonly { href: string; key: CopyKey }[] = [
   { href: "/how-it-works", key: "chrome.nav.works" },
   { href: "/pricing", key: "chrome.nav.pricing" },
   { href: "/about", key: "chrome.nav.about" },
-  { href: "/scans", key: "chrome.nav.scans" },
+  { href: "/tools", key: "chrome.nav.tools" },
 ];
 
 /** The switch's two names, resolved here so the client leaf holds no key. */
@@ -64,7 +66,7 @@ function ctaWords(): CtaWords {
   // Each phase's price is read at its own last moment; the standing price from the last sale's end on.
   const start = (at: number): string => copy("offer.start.priced", { price: priceAt(new Date(at)) });
   return {
-    scan: copy("landing.submit.label"),
+    scan: turned("landing.submit.label"),
     start: { ...Object.fromEntries(SALES.map((sale) => [sale.phase, start(sale.ends - 1)])), standing: start(Math.max(...SALES.map((sale) => sale.ends))) },
     builtAt: now().getTime(),
     overview: copy("first-page.overview"),
@@ -123,7 +125,7 @@ function PhoneMenu(): React.JSX.Element {
             <SignedIn
               out={
                 <>
-                  <ToField className={`${SCAN_LOOK} group-has-[[data-paid]]/shell:hidden md:hidden`}>{copy("landing.submit.label")}</ToField>
+                  <ToField className={`${SCAN_LOOK} group-has-[[data-paid],[data-no-sale]]/shell:hidden md:hidden`}>{turned("landing.submit.label")}</ToField>
                   <NavLink href="/signin" at={SIGNIN_AT} className="btn btn-ghost justify-start sm:hidden">
                     {copy("chrome.nav.signin")}
                   </NavLink>
@@ -174,7 +176,7 @@ export function Header(): React.JSX.Element {
                 </>
               }
               in={
-                <Link href="/app" className="btn btn-primary btn-sm" data-testid="public-header-app">
+                <Link href="/app" className="btn btn-primary btn-sm group-has-[[data-no-sale]]/shell:max-sm:hidden" data-testid="public-header-app">
                   {copy("chrome.cta.app")}
                   <ArrowRight aria-hidden size={16} strokeWidth={1.75} />
                 </Link>

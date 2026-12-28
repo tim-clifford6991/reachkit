@@ -23,6 +23,7 @@
 //     (`src/jobs/engine.ts`) writes the next topic (`pageForDay`), each call here being one
 //     topic's;
 //   * a short pack writes the planned page with what it holds.
+import { isTestCustomer } from "@/lib/test-customer/mark";
 import { plannedTopic } from "@/lib/opportunities/plan";
 import {
   opportunityById,
@@ -116,9 +117,12 @@ async function dayReady(siteId: string, publishDate: string): Promise<NoPage | {
 
 /** The decide stage alone, at 0¢: the topic the day's page is written on, or why the day has none.
  * `tried` is what this attempt already ended. */
-export async function decideDayPage(a: { siteId: string; publishDate: string; now: Date; tried?: readonly string[] }): Promise<NoPage | { ok: true; opportunityId: string }> {
+export async function decideDayPage(a: { siteId: string; publishDate: string; now: Date; tried?: readonly string[] }): Promise<NoPage | { ok: true; opportunityId: string; stored?: true }> {
   const ready = await dayReady(a.siteId, a.publishDate);
   if (!ready.ok) return ready;
+  // The free page a buyer has read goes first, as it stands.
+  const owed = inTest() ? null : await (await import("@/lib/free-page/live")).owedTopic(a.siteId, a.now);
+  if (owed !== null && a.tried?.includes(owed) !== true) return { ok: true, opportunityId: owed, stored: true };
   const first = inTest() ? (await plannedTopic(a.siteId, a.publishDate, a.now)).topic : await pageForDay(a.siteId, a.publishDate, a.now, a.tried);
   return first === null ? { ok: false, because: "no_opportunity" } : { ok: true, opportunityId: first.id };
 }
@@ -151,7 +155,8 @@ export async function generateDayPage(a: {
       const own = sinceNow(cost);
       let outcome: DayPageOutcome;
       try {
-        outcome = await writePage({ ...page, attempts: MAX_AUTOMATIC_ATTEMPTS, startedAt, fixStep: "owe" }, own);
+        const stored = inTest() ? null : await (await import("@/lib/free-page/live")).draftOwed(page);
+        outcome = stored !== null ? { ok: true, draftId: stored } : isTestCustomer(site.domain) ? await (await import("@/lib/test-customer/stored")).storedPage(page) : await writePage({ ...page, attempts: MAX_AUTOMATIC_ATTEMPTS, startedAt, fixStep: "owe" }, own);
       } catch (error) {
         if (!(error instanceof PageStopped)) throw error;
         outcome = { ok: false, because: "customer_stop" };

@@ -32,6 +32,7 @@ import { createHash } from "node:crypto";
 import { after } from "next/server";
 import { env } from "@/lib/config/env";
 import { safeFetch } from "@/lib/egress";
+import { isTestCustomer } from "@/lib/test-customer/mark";
 
 /** The owner's five, and nothing else. */
 export const ANALYTICS_EVENTS = ["scan_started", "start_pressed", "paid", "draft_published", "web_vitals"] as const;
@@ -93,6 +94,7 @@ export async function capture(
   event: AnalyticsEvent,
   a: Properties
 ): Promise<boolean> {
+  if (isTestCustomer(a.subject)) return false;
   const key = env.POSTHOG_API_KEY;
   // A deployment that was given no key records nothing, and says so once.
   if (key === undefined) {

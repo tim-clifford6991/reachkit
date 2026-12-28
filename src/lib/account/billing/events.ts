@@ -15,7 +15,7 @@
 // (`docs/SPEC.md §3 Nothing refunded by itself`). So
 // `invoice.payment_failed` records `plan_status = past_due` and returns:
 // no retry, no dunning, no downgrade, no revocation, and no
-// mail from anywhere: Stripe's own retries and mails recover the payment.
+// mail to the customer: Stripe's own retries and mails recover the payment.
 // `tests/account/billing/events.test.ts` fails if any behaviour is added
 // to that arm.
 //
@@ -33,18 +33,20 @@
 // changes nothing and says so. The other half is the shape of the write —
 // every column here is set to a value, never incremented — so even an
 // event that slipped past the id check would leave the same row.
-import { stripe, type Stripe } from "../stripe/client";
+import { stripe, type Stripe, type StripeMode } from "../stripe/client";
+import { accountMode, crossesMode } from "../stripe/mode";
 import { isTransient, redeliver } from "../stripe/transient";
 import { isOwnerEmail } from "@/lib/account/owner";
+import { reportCustomer } from "@/lib/mail/ops/paid";
 import { ownerOf } from "./hosting-end";
 import { endsAt, invoicePaidThrough, paidThroughOf } from "./period";
-import { accessEndedAt, hasEnded, recordedStatus, renews, testOnLiveAccount } from "./status";
+import { accessEndedAt, hasEnded, recordedStatus, renews } from "./status";
 import { billingStore, type BillingRow } from "./store";
 
 export type SubscriptionEventOutcome =
   | { applied: true }
   /** Received, understood, and correctly nothing: a replay, an event about a
-   *  subscription no account here owns, or a test-mode event for a live account. None is a failure. */
+   *  subscription no account here owns, or one from the mode the account is not in. None is a failure. */
   | { applied: false; because: "replay" | "no_account" | "test_mode" };
 
 /** The subscription an event is about, as the vendor holds it now.
@@ -53,7 +55,7 @@ export type SubscriptionEventOutcome =
  *  read, because a snapshot delivered late or out of order would otherwise
  *  write an old status over a newer one. `current` is false where only the
  *  snapshot could be had. */
-async function subscriptionOf(event: Stripe.Event): Promise<{ subscription: Stripe.Subscription; current: boolean } | null> {
+async function subscriptionOf(event: Stripe.Event, mode: StripeMode): Promise<{ subscription: Stripe.Subscription; current: boolean } | null> {
   let named: string | Stripe.Subscription | null;
   if (event.type.startsWith("customer.subscription.")) {
     named = event.data.object as Stripe.Subscription;
@@ -64,7 +66,7 @@ async function subscriptionOf(event: Stripe.Event): Promise<{ subscription: Stri
   if (named === null) return null;
 
   try {
-    return { subscription: await stripe().subscriptions.retrieve(typeof named === "string" ? named : named.id), current: true };
+    return { subscription: await stripe(mode).subscriptions.retrieve(typeof named === "string" ? named : named.id), current: true };
   } catch (error) {
     if (isTransient(error)) redeliver("subscription");
     return typeof named === "string" ? null : { subscription: named, current: false };
@@ -93,8 +95,8 @@ async function accountOf(subscription: Stripe.Subscription, paid: boolean): Prom
   return account === null || account.stripe_subscription_id === null || hasEnded(account, new Date()) ? account : null;
 }
 
-export async function onSubscriptionEvent(event: Stripe.Event): Promise<SubscriptionEventOutcome> {
-  const read = await subscriptionOf(event);
+export async function onSubscriptionEvent(event: Stripe.Event, mode: StripeMode = "main"): Promise<SubscriptionEventOutcome> {
+  const read = await subscriptionOf(event, mode);
   // Every invoice here is a subscription's, so one naming none is a payload shape or read gone wrong, not an answer.
   if (read === null) redeliver("invoice_subscription");
   const { subscription, current } = read;
@@ -109,7 +111,7 @@ export async function onSubscriptionEvent(event: Stripe.Event): Promise<Subscrip
     return { applied: false, because: "no_account" };
   }
 
-  if (testOnLiveAccount(event.livemode, account)) {
+  if (await crossesMode(mode, event.livemode, account)) {
     console.warn(JSON.stringify({ event: "billing_test_mode_refused", type: event.type }));
     return { applied: false, because: "test_mode" };
   }
@@ -138,15 +140,17 @@ async function applyFacts(
   // Never backwards, and an ended subscription never extends access: one ended at once stays ended until the owner restores it.
   const advances = paidTo !== null && paidTo > new Date(account.paid_through) && subscription.status !== "canceled";
 
+  // A snapshot may be older than the stored status, so only a current read moves it.
+  const status = (current ? recordedStatus(subscription.status) : null) ?? account.plan_status;
   const written = await billingStore().writeSubscriptionFacts(account.id, {
     stripe_subscription_id: subscription.id,
     // Left out unless it moves: the payment's two events arrive together, and a status write must not put the old date back.
     paid_through: advances ? paidTo : null,
-    // A snapshot may be older than the stored status, so only a current read moves it.
-    plan_status: (current ? recordedStatus(subscription.status) : null) ?? account.plan_status,
+    plan_status: status,
     eventId,
-  });
+  }, account.stripe_subscription_id);
   if (!written.ok) redeliver("subscription_facts");
+  if (status === "past_due" && account.plan_status !== "past_due") await tellOf(account, "card-failed");
 
   await mirrorCancellation(account, subscription);
   return advances;
@@ -167,16 +171,18 @@ export async function renewFromStripe(userId: string): Promise<boolean> {
   if (!read.ok) redeliver("account");
   const account = read.account;
   if (account?.stripe_subscription_id == null || !renews(account)) return false;
+  const mode = accountMode(account);
   let subscription: Stripe.Subscription;
   try {
-    subscription = await stripe().subscriptions.retrieve(account.stripe_subscription_id);
+    subscription = await stripe(mode).subscriptions.retrieve(account.stripe_subscription_id);
   } catch (error) {
     // A test-mode subscription asked for with the live key is not there, and nothing was charged for it.
-    if ((error as { code?: unknown }).code === "resource_missing") return false;
+    // The test customer never holds up the job that asks this for every account.
+    if (mode === "test" || (error as { code?: unknown }).code === "resource_missing") return false;
     throw error;
   }
-  if (testOnLiveAccount(subscription.livemode, account)) return false;
-  const paid = await stripe().invoices.list({ subscription: subscription.id, status: "paid", limit: 1 });
+  if (await crossesMode(mode, subscription.livemode, account)) return false;
+  const paid = await stripe(mode).invoices.list({ subscription: subscription.id, status: "paid", limit: 1 });
   return applyFacts(account, subscription, true, paid.data[0] ?? null, null);
 }
 
@@ -186,8 +192,14 @@ async function mirrorCancellation(account: BillingRow, subscription: Stripe.Subs
   const cancelledNow = endsAt(subscription) !== null || subscription.status === "canceled";
   const cancelledHere = account.cancelled_at !== null;
   if (cancelledNow === cancelledHere) return;
-  const stamped = await billingStore().stampCancelled(account.id, cancelledNow ? new Date() : null);
+  const stamped = await billingStore().stampCancelled(account.id, cancelledNow ? new Date() : null, subscription.id);
   if (!stamped.ok) redeliver("cancelled_at");
+  if (cancelledNow) await tellOf(account, "cancelled");
+}
+
+/** A line in the owner's digest; the test customer's is never one. */
+async function tellOf(account: BillingRow, what: Parameters<typeof reportCustomer>[0]): Promise<void> {
+  if (account.stripe_customer_id !== null && accountMode(account) === "main") await reportCustomer(what, account.stripe_customer_id);
 }
 
 /** §13 — the first period end, stamped by provisioning.
@@ -205,10 +217,11 @@ async function mirrorCancellation(account: BillingRow, subscription: Stripe.Subs
 export async function openSubscription(a: {
   userId: string;
   subscriptionId: string;
+  mode: StripeMode;
 }): Promise<{ ok: boolean; transient: boolean }> {
   let subscription: Stripe.Subscription;
   try {
-    subscription = await stripe().subscriptions.retrieve(a.subscriptionId);
+    subscription = await stripe(a.mode).subscriptions.retrieve(a.subscriptionId);
   } catch (error) {
     console.warn(JSON.stringify({ event: "billing_open_subscription", outcome: "vendor" }));
     return { ok: false, transient: isTransient(error) };

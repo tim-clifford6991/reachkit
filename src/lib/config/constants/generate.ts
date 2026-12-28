@@ -84,7 +84,8 @@ export const PROFILE_PROMPT_CAPS = Object.freeze({
  *  customer's own site. Up to `SITE_MAX` pages are offered to the writer,
  *  ranked by how much they share with the page's topic across the whole
  *  crawled inventory; a page the writer linked fewer than `SITE_MIN` of
- *  has the best of the rest listed until it holds that many.
+ *  has the best of the rest listed until it holds that many. Its contact and
+ *  booking pages are offered beside them and never listed.
  *
  *  `LISTED_MAX` — the most pages the *See also* list names, of those no sentence reached.
  *
@@ -94,8 +95,8 @@ export const PROFILE_PROMPT_CAPS = Object.freeze({
  *  into an index of the old ones.
  *
  *  `BACK_PAGES_MAX` — links in: a live page linked by fewer of the site's
- *  other live pages than this is owed a new sentence on a near one
- *  (`generate/link-plan.ts`). Words that already name it are linked past it.
+ *  other live pages than this is owed a line in a near one's
+ *  *See also* list (`generate/link-plan.ts`). Words that already name it are linked past it.
  *
  *  The live check at publish: each address is asked once, `HEAD` then
  *  `GET`, for at most `CHECK_TIMEOUT_MS`, `CHECK_CONCURRENCY` at a time, and
@@ -323,6 +324,13 @@ export const ADDS = Object.freeze({ min: 3, max: 12 } as const);
  *  that links none. */
 export const CITES_MARKET = Object.freeze({ min: 2 } as const);
 
+/** The changed-fact calls one pass may buy, its rounds and retries together: at most 90 s and ~12¢, ~2.5¢ on reachkit.app's
+ *  fullest pass. What is not asked waits for the next. */
+export const FACT_CHANGE_CALLS = 6;
+/** What one call judges: pages of up to `chars` characters and `lost` sentences together, or up to `part` sentences of one page, so an
+ *  answer ends inside its limit. A page over `longest` characters is never asked, and stays on the waiting list. */
+export const FACT_CHANGE_CALL = Object.freeze({ chars: 4_000, lost: 30, part: 15, longest: 40_000 } as const);
+
 /** The newer read's new sentences the fact-change call may judge a lost cited one against. */
 export const FACT_CHANGE_FRESH_SENTENCES = 40;
 
@@ -371,7 +379,7 @@ export const SHARE_MIN_ANSWERS = 5;
 
 /** A list page states what the scan's AI answers named or linked only where it read this many `answers` to this many
  *  `questions`. */
-export const MEASURED_PAGE = Object.freeze({ questions: 10, answers: 20 } as const);
+export const MEASURED_PAGE = Object.freeze({ questions: 6, answers: 12 } as const);
 
 /** The most rivals the report's facts name, one sentence each — the ones cited most. */
 export const MAX_RIVAL_FACTS = 3;
@@ -397,3 +405,10 @@ export const ASKED_DEMAND_RESULTS = 3;
 
 /** When a draft's row is taken back from a dead run: longer than a run's `write` → `review` gap, its step retries and its queue included, so a live run's row is not taken. */
 export const DRAFT_RUN_FLOOR_MS = 2 * 60 * 60_000;
+
+/** The free first page (SPEC §2). `pages`: the most of a site read. `chars`: the text of them read for its question, and kept
+ *  for a retry; a site with more is read in a part of each page. `sentenceChars`: what is read of a visitor's own words. `writeChars`: the text the
+ *  writer is handed, `answeringShare` of it for the pages the answer was found on. `chatGptMs`: how long ChatGPT is waited for.
+ *  `questions` are asked for of a website and `toldQuestions` of a visitor's own words; `againChars`: the text read when none of the first was open, so that a page
+ *  from their words and its fix still fit the page's cents. `answerWords`: a short answer over this many is sent to the page's fix. */
+export const FIRST_PAGE = Object.freeze({ pages: 20, chars: 70_000, sentenceChars: 1000, writeChars: 24_000, answeringShare: 0.75, chatGptMs: 60_000, questions: 10, toldQuestions: 3, againChars: 35_000, answerWords: 90 } as const);

@@ -25,6 +25,17 @@ import { setAccountStore, setLeadStore, setOfferStore, setStripe } from "../stor
 stubEnv(false);
 
 vi.mock("@/lib/mail/send", () => sendMock());
+/** The free first page the lead's scan holds; each test that needs one sets it. */
+const { free } = vi.hoisted(() => ({ free: { page: null as unknown } }));
+/** The switch is on; the websites a customer holds, as the real check reads them. */
+const { held } = vi.hoisted(() => ({ held: new Set<string>() }));
+vi.mock("@/lib/mail/leads/passed", async (original) => ({ ...(await original<object>()), isPaused: () => false }));
+vi.mock("@/lib/db", async (original) => {
+  const real = await original<typeof import("@/lib/db")>();
+  const sites = { select: () => ({ eq: (_column: string, domain: string) => ({ limit: async () => ({ data: held.has(domain) ? [{ id: "site-1" }] : [], error: null }) }) }) };
+  return { ...real, dbAdmin: () => ({ from: (table: string) => (table === "sites" ? sites : real.dbAdmin().from(table as never)) }) };
+});
+vi.mock("@/lib/free-page/store", async (original) => ({ ...(await original<object>()), finishedPage: async () => free.page }));
 
 const { jobs } = await import("@/jobs");
 type JobDefinition = (typeof jobs)[number];
@@ -135,6 +146,68 @@ describe("a re-run sends nothing — the property that made the clock the safer 
     expect(lead().sequence_state).toBe("finished");
   });
 
+  /** A free first page with four weekly mails in it. */
+  const FREE = {
+    title: "Cakes", question: "Who bakes?", nextQuestions: ["Who delivers?"], bodyMarkdown: "We bake.", writtenAt: STARTED.toISOString(),
+    chatgpt: { askedAt: STARTED.toISOString(), names: ["Tann"], namesBusiness: false },
+    facts: [{ text: "Cakes from £180", url: "https://acme.com/" }, { text: "Open daily", url: "https://acme.com/" }],
+    laterQuestions: [{ question: "Who bakes vegan?", words: "vegan cakes", url: "https://acme.com/" }, { question: "Who opens early?", words: "open at 6", url: null }],
+  };
+  const LAST = NURTURE_H[NURTURE_H.length - 1]!, WEEK = 7 * 24;
+
+  it("a free page's reader is mailed once a week after the three notes, never the same twice, and no more once all is told", async () => {
+    free.page = FREE;
+    running({ flow: true });
+    const sentAt: number[] = [];
+    for (let hour = 0; hour <= LAST + 8 * WEEK; hour += 1) {
+      const before = sendCalls.length;
+      await Promise.all([tick(at(hour)), tick(at(hour))]);
+      sentAt.push(...sendCalls.slice(before).map(() => hour));
+    }
+    // Two ticks at once may each hand a note to the vendor, whose key makes it one; a weekly mail is claimed first.
+    const events = sendCalls.map((call) => (call as unknown as { event: string }).event);
+    const weekly = events.filter((event) => event.includes("/week"));
+    expect(weekly).toEqual(["lead-1/weekquestion0", "lead-1/weekchatgpt", "lead-1/weekfacts", "lead-1/weekquestion1"]);
+    expect([...new Set(sentAt)].slice(-4)).toEqual([1, 2, 3, 4].map((week) => LAST + week * WEEK));
+    expect(lead().sequence_state).toBe("finished");
+  });
+
+  it("a weekly run that broke off after its send sends no other mail that week, and an opt-out ends the weeks", async () => {
+    free.page = FREE;
+    const due = at(LAST + WEEK);
+    running({ flow: true, touch_count: 3, next_touch_at: due.toISOString(), deadline_mails: { weekquestion0: due.toISOString() } });
+    for (let hour = 0; hour < WEEK; hour += 1) await tick(new Date(due.getTime() + hour * MS_PER_HOUR));
+    expect(sendCalls).toHaveLength(0);
+    state.suppressions.set("anna@example.com", "opt_out");
+    await tick(new Date(due.getTime() + WEEK * MS_PER_HOUR));
+    expect(sendCalls).toHaveLength(0);
+    expect(lead().sequence_state).toBe("stopped");
+  });
+
+  it("a website a customer holds by now ends the weeks", async () => {
+    free.page = FREE;
+    running({ flow: true, touch_count: 3, next_touch_at: at(LAST + WEEK).toISOString() });
+    held.add("acme.com");
+    await tick(at(LAST + WEEK)).finally(() => held.clear());
+    expect(sendCalls).toHaveLength(0);
+    expect(lead().sequence_state).toBe("stopped");
+  });
+
+  it("a newer request takes over: the older page's weeks end, and the new one gets its three notes, then its weeks", async () => {
+    const { memoryAccountStore, newMemoryAccounts } = await import("../account/memory-store");
+    setAccountStore(memoryAccountStore(newMemoryAccounts()));
+    free.page = FREE;
+    running({ flow: true, touch_count: 3, next_touch_at: at(LAST + WEEK).toISOString() });
+    const asked = LAST + WEEK + 1;
+    for (let hour = LAST + WEEK; hour <= asked + LAST + WEEK + 1; hour += 1) {
+      if (hour === asked) state.leads.push(blankLead({ id: "lead-2", email: "anna@example.com", domain: "other.com", flow: true, first_page_state: "sent", page_delivered_at: at(hour).toISOString() }));
+      await tick(at(hour));
+    }
+    const events = sendCalls.map((call) => (call as unknown as { event: string }).event);
+    expect(events).toEqual(["lead-1/weekquestion0", "lead-2/1", "lead-2/2", "lead-2/3", "lead-2/weekquestion0"]);
+    expect(state.leads.map((each) => each.sequence_state)).toEqual(["stopped", "running"]);
+  });
+
   /** The moment the 3-days mail is due, on production, with one lead owed it. */
   async function threeDaysLeft(): Promise<number> {
     const [{ memoryAccountStore, newMemoryAccounts }, { SALES }] = await Promise.all([import("../account/memory-store"), import("@/lib/account/offer/launch")]);
@@ -174,6 +247,15 @@ describe("a re-run sends nothing — the property that made the clock the safer 
     expect(lead().sequence_started_at).toBe(started);
     expect(lead().sequence_state).toBe(existing === "running" ? "finished" : existing);
     expect(state.leads[1]?.sequence_state).toBeNull();
+  });
+
+  it.each([[6, []], [7, ["mail.deadline.three.subject"]]] as const)("past the third note, %i days after a weekly mail, an older report's deadline mail and the next weekly one keep seven days between them", async (days, expected) => {
+    const due = await threeDaysLeft();
+    free.page = { ...FREE, laterQuestions: [] };
+    const told = new Date(due - days * DAY_MS).toISOString();
+    state.leads.push(blankLead({ id: "lead-2", email: "anna@example.com", domain: "other.com", flow: true, first_page_state: "sent", page_delivered_at: new Date(due - 30 * DAY_MS).toISOString(), sequence_state: "running", sequence_started_at: new Date(due - 30 * DAY_MS).toISOString(), touch_count: 4, next_touch_at: new Date(due - days * DAY_MS + 7 * DAY_MS).toISOString(), deadline_mails: { weekchatgpt: told } }));
+    for (let hour = 0; hour < 24; hour += 1) await tick(new Date(due + hour * MS_PER_HOUR));
+    expect(sendCalls.map((call) => call.subject)).toEqual(expected);
   });
 
   it("a deadline mail that failed is tried once more later that day, and never a third time", async () => {
@@ -221,6 +303,9 @@ describe("a re-run sends nothing — the property that made the clock the safer 
     expect(lead().touch_count).toBe(2);
     // The checkout mail is not taken off the notes' count, so the second note still holds the day's place.
     expect(lastSellingAt(state.leads[0]!)).toBe(at(NURTURE_H[1]!).getTime());
+    // A link asked for again sells nothing, so it holds no note back.
+    const row = state.leads[0]!;
+    expect(lastSellingAt({ ...row, deadline_mails: { ...row.deadline_mails, again20800: at(NURTURE_H[1]! + 1).toISOString() } })).toBe(at(NURTURE_H[1]!).getTime());
     setAccountStore(null);
     setStripe(null);
   });

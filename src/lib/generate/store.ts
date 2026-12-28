@@ -24,7 +24,7 @@ import type { StoredMarket } from "@/lib/market/infer/types";
 import { readSiteProfile } from "@/lib/site-profile/store";
 import type { InventoryRow } from "@/lib/site-profile/types";
 import type { ClusterPage } from "./links/select";
-import { stoppedByWriting, stopReasonOf } from "@/lib/publish/record/needs-you";
+import { INTERRUPTED, stoppedByWriting, stopReasonOf } from "@/lib/publish/record/needs-you";
 import type { State } from "@/lib/publish/types";
 import { withCitations } from "./citations";
 import { inTest } from "./test-draft";
@@ -67,6 +67,10 @@ export interface DraftInsert {
    * description }`), which the hosted template reads; a `fix_page` draft stores the metadata the
    * update carries. */
   meta?: unknown;
+  /** What its checks found, where they ran before the row was made. */
+  hard_rules_passed?: boolean;
+  claim_check?: unknown;
+  rule_failures?: unknown;
 }
 
 /** The columns one run may change. `grounded_fact`'s passage is frozen by a trigger the moment the row exists, so a
@@ -208,6 +212,12 @@ function pathOf(address: string): string | null {
   }
 }
 
+/** A page's record without what made it the site's first: a version of a live page never was, and a page left with its website no longer is. */
+export function ofItsOwn(meta: DraftInsert["meta"]): DraftInsert["meta"] {
+  if (typeof meta !== "object" || meta === null) return meta;
+  return Object.fromEntries(Object.entries(meta).filter(([key]) => !["first_page", "free_page", "next_from"].includes(key)));
+}
+
 export function supabaseGenerateStore(): GenerateStore {
   return {
     // Read apart from `siteFacts`, and a failed read is "not chosen": a
@@ -265,7 +275,7 @@ export function supabaseGenerateStore(): GenerateStore {
       try {
         const result = await dbAdmin()
           .from("drafts")
-          .insert(row as TablesInsert<"drafts">)
+          .insert((row.scheduled_for === null ? { ...row, meta: ofItsOwn(row.meta) } : row) as TablesInsert<"drafts">)
           .select("id");
         // Only `drafts_one_per_site_per_date` can refuse it, raised as itself so the caller answers `already_drafted`.
         if (result.error?.code === UNIQUE_VIOLATION) {
@@ -381,7 +391,7 @@ export function supabaseGenerateStore(): GenerateStore {
         const interrupted = row.state === "generating";
         // A stopped version of a live page is its correction's to try again, and an edited page is the customer's: the row carries that mark of `meta`.
         const left = interrupted ? now.getTime() - Date.parse(row.created_at) > DRAFT_RUN_FLOOR_MS : row.correction == null && stoppedByWriting({ state: row.state as State, transitions: row.transitions, meta: row });
-        return left ? [{ draftId: row.id, siteId: row.site_id, scheduledFor: row.scheduled_for, interrupted, why: interrupted ? "step_failed:interrupted" : stopReasonOf(row.transitions)! }] : [];
+        return left ? [{ draftId: row.id, siteId: row.site_id, scheduledFor: row.scheduled_for, interrupted, why: interrupted ? INTERRUPTED : stopReasonOf(row.transitions)! }] : [];
       });
     },
 

@@ -10,8 +10,9 @@
 // constraint is what noticed, and the right response to it is to do
 // nothing at all.
 //
-// **Second purchase** — a *different* session from an address that already has an account. Money
-// left somebody's bank for a subscription they already have. The order is fixed:
+// **Second purchase** — a *different* session from an address whose account has a subscription running. One whose
+// account has nothing running gets it back instead (`../billing/restart.ts`). Money left somebody's bank for a
+// subscription they already have. The order is fixed:
 //
 //   1. Cancel the subscription the second payment just created. Not
 //      optional. Leaving it running means the customer is billed twice
@@ -26,28 +27,26 @@
 // "this bought you nothing" while a second subscription quietly renews is
 // the one outcome worse than saying nothing.
 import { sendEmail } from "@/lib/mail/send";
-import { tellOwner } from "@/lib/mail/ops/incident";
-import { buildSecondPurchase } from "@/lib/mail/templates/account";
-import { stripe } from "../stripe/client";
+import { reportIncident, tellOnce } from "@/lib/mail/ops/incident";
+import { formatMailDate } from "@/lib/mail/blocks/format";
+import { buildClosedPayment, buildSecondPurchase } from "@/lib/mail/templates/account";
+import { siteZone } from "@/lib/scan/weekly/week";
+import { stripe, type StripeMode } from "../stripe/client";
+import { oncePerCheckout } from "./once";
 
 /** Only "not cancelled" is worth a redelivery; the other two are final. */
 export type SecondCancel = "cancelled" | "not cancelled" | "no subscription";
-
-export interface SecondPurchaseOutcome {
-  readonly cancelled: SecondCancel;
-  readonly told: boolean;
-}
 
 /** Cancels the subscription the second payment created. Immediately, not at
  *  period end: a subscription that runs to period end is a second month of
  *  access nobody asked for and a second invoice to refund. One already ended,
  *  by an earlier delivery or by hand, counts as cancelled so it stops retrying. */
-async function cancelSecondSubscription(sessionId: string): Promise<SecondCancel> {
+async function cancelSecondSubscription(sessionId: string, mode: StripeMode): Promise<SecondCancel> {
   try {
-    const { subscription } = await stripe().checkout.sessions.retrieve(sessionId, { expand: ["subscription"] });
+    const { subscription } = await stripe(mode).checkout.sessions.retrieve(sessionId, { expand: ["subscription"] });
     if (subscription === null || subscription === undefined) return "no subscription";
     if (typeof subscription !== "string" && subscription.status === "canceled") return "cancelled";
-    await stripe().subscriptions.cancel(typeof subscription === "string" ? subscription : subscription.id);
+    await stripe(mode).subscriptions.cancel(typeof subscription === "string" ? subscription : subscription.id);
     return "cancelled";
   } catch {
     return "not cancelled";
@@ -58,13 +57,28 @@ export async function handleSecondPurchase(a: {
   sessionId: string;
   email: string;
   customerId: string;
-}): Promise<SecondPurchaseOutcome> {
-  const cancelled = await cancelSecondSubscription(a.sessionId);
+  /** The account that already has a subscription, where there is one. */
+  userId: string | null;
+  /** That account is deleted, so nothing is running beside this payment. */
+  closed: boolean;
+  mode: StripeMode;
+}): Promise<SecondCancel> {
+  const cancelled = await cancelSecondSubscription(a.sessionId, a.mode);
 
-  const mail = buildSecondPurchase();
-  const sent = await sendEmail({ kind: "account", to: a.email, event: `second-purchase/${a.sessionId}`, subject: mail.subject, preheader: mail.preheader, blocks: mail.blocks });
+  await oncePerCheckout("payment/second-purchase", a.sessionId, async () => {
+    const mail = a.closed ? buildClosedPayment() : buildSecondPurchase(a.userId === null ? null : await endsOn(a.userId));
+    return (await sendEmail({ kind: "account", to: a.email, event: `second-purchase/${a.sessionId}`, subject: mail.subject, preheader: mail.preheader, blocks: mail.blocks })).sent;
+  });
 
-  // The owner refunds by hand, so each second payment reaches the digest with the id Stripe finds it by.
-  await tellOwner("second-purchase", [`${cancelled} ${a.customerId}`]);
-  return { cancelled, told: sent.sent };
+  // The owner refunds by hand, so each second payment is told at once with the id Stripe finds it by.
+  if (a.mode === "main") await tellOnce("refund-by-hand", a.sessionId, () => reportIncident({ occasion: "refund-by-hand", because: "second-payment", customerId: a.customerId, subscription: cancelled }));
+  return cancelled;
+}
+
+/** The day the running subscription ends, in the customer's zone, or `null` while it renews. */
+async function endsOn(userId: string): Promise<string | null> {
+  const { billingStore, billingSummary } = await import("@/lib/account/billing");
+  const [read, sites] = await Promise.all([billingSummary(userId), billingStore().hostingForAccount(userId)]);
+  if (!read.ok || read.summary.state !== "cancelled") return null;
+  return formatMailDate(read.summary.paidThrough, siteZone(sites.ok ? sites.sites[0]?.timezone : null));
 }

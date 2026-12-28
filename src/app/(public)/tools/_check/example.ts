@@ -1,7 +1,9 @@
 // What each tool draws before anyone types an address: the example's service page,
 // read as the tools read a page. Nothing here is fetched or measured.
 import { EXAMPLES } from "../../_how/specimen";
-import type { PageTags } from "./read";
+import type { Readable } from "./facts";
+import type { Listed } from "./stops";
+import type { PageTags } from "./tags";
 
 const { business: BUSINESS, site: SITE, place: EXAMPLE_CITY } = EXAMPLES.plumber;
 
@@ -34,4 +36,22 @@ export const EXAMPLE_ON_PAGE: PageTags = {
   ...EXAMPLE_META,
   description: "",
   share: { ...EXAMPLE_META.share, "og:image": `https://${SITE}/card.png` },
+};
+
+/** A home page nothing keeps off Google, which is what most visitors will see of their own. */
+export const EXAMPLE_LISTED: Listed = { url: `https://${SITE}/`, closed: false, stops: [], words: 412, rulesUnread: false, noSitemap: false };
+
+const SOFTWARE_URL = "https://yourdomain.com/";
+/** An invented booking tool: it names its prices, and has no opening hours to name. */
+export const EXAMPLE_READABLE: Readable = {
+  url: SOFTWARE_URL,
+  state: "open",
+  found: [
+    { fact: "sells", words: "Booking software for small clinics: patients pick a time, you get the calendar.", url: SOFTWARE_URL },
+    { fact: "where", words: "500 Congress Ave, Austin, TX 78701", url: `${SOFTWARE_URL}contact` },
+    { fact: "contact", words: "hello@yourdomain.com", url: `${SOFTWARE_URL}contact` },
+    { fact: "prices", words: "Starter: $29 per month", url: `${SOFTWARE_URL}pricing` },
+  ],
+  pages: 3,
+  text: "Booking software for small clinics\nPatients pick a time, you get the calendar.\nWorks with the calendar you already use.\nStart a free trial",
 };

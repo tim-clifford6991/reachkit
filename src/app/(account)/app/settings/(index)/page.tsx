@@ -59,14 +59,16 @@ export default function SettingsBusinessTab(): React.JSX.Element {
           </Part>
         </div>
       </div>
-      <div id={SETTINGS_ANCHOR.market} className={`${CARD_COLUMN} scroll-mt-48 lg:scroll-mt-16`}>
+      <div id={SETTINGS_ANCHOR.market} className={`${CARD_COLUMN} lg:scroll-mt-16`}>
         {/* Both market cards state the measured sets from one read, so they arrive, or fail, together. */}
         <Part testId="settings-market-failed" words={partWords()}>
           <Suspense
             fallback={
               <>
                 <CardSkeleton testId="settings-market-skeleton" />
-                <CardSkeleton testId="settings-competitors-skeleton" />
+                <div id={SETTINGS_ANCHOR.competitors} className={ANCHORED}>
+                  <CardSkeleton testId="settings-competitors-skeleton" />
+                </div>
               </>
             }
           >
@@ -151,7 +153,9 @@ async function Market(): Promise<React.JSX.Element> {
         overridden={measured.concluded?.categoryOverridden === true}
         words={marketWords()}
       />
-      <CompetitorsPanel competitors={screen.competitors} words={competitorsWords()} />
+      <div id={SETTINGS_ANCHOR.competitors} className={ANCHORED}>
+        <CompetitorsPanel competitors={screen.competitors} words={competitorsWords()} />
+      </div>
     </>
   );
 }

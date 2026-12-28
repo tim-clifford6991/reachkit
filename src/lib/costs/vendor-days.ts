@@ -21,6 +21,7 @@
 //
 // Every reading is free. A vendor that does not answer leaves its row
 // unwritten; the step is retried, then asked again the next day.
+import { randomUUID } from "node:crypto";
 import { VENDOR_LOW } from "@/lib/config/constants";
 import { env } from "@/lib/config/env";
 import { berlinDay } from "@/lib/config/now";
@@ -102,9 +103,13 @@ export function billedBetween(
 
 async function upsert(rows: readonly VendorDayRow[]): Promise<void> {
   if (rows.length === 0) return;
+  const stored = await dbAdmin().from("vendor_days").select("id, vendor, day, kind").in("day", rows.map((row) => row.day));
+  if (stored.error) throw new Error(`vendor_days: ${stored.error.message}`);
+  // By id, so the write holds whichever columns the day's unique key has; a second writer is refused by that key and retried.
+  const idOf = (row: VendorDayRow) => stored.data.find((held) => held.vendor === row.vendor && held.day === row.day && held.kind === row.kind)?.id ?? randomUUID();
   const { error } = await dbAdmin()
     .from("vendor_days")
-    .upsert(rows.map((row) => ({ domain: "", currency: "usd", ...row })), { onConflict: "vendor,day,kind,domain" });
+    .upsert(rows.map((row) => ({ currency: "usd", ...row, id: idOf(row) })));
   if (error) throw new Error(`vendor_days: ${error.message}`);
 }
 

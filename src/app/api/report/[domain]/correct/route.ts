@@ -30,6 +30,7 @@
 import { adapter } from "../../../_adapter";
 import { startPipeline } from "../../../_start-pipeline";
 import { killSwitchEngaged } from "@/jobs/kill-switch";
+import { flowOpen } from "@/lib/free-page/turn";
 import type { PressRefusal } from "@/app/(public)/scan/[domain]/_address/refusal";
 import { rerunRefusalOf } from "@/app/(public)/scan/refused/no-report";
 import { correctionOffer } from "@/lib/market/coherence/offer";
@@ -136,11 +137,11 @@ async function handle(
   const advanced = nextCorrectionState({ current: report.correctionState, event: "submitted" });
   if ("refused" in advanced) return refuse(advanced.refused);
 
-  // Free scanning switched off, or no pipeline to run the re-measurement:
+  // Free scanning closed for the free page or switched off, or no pipeline to run the re-measurement:
   // refused before it ran, so neither attempt is used and the control
   // still stands.
   const runner = correctionRunner();
-  if (killSwitchEngaged() || runner === null) {
+  if (flowOpen() || killSwitchEngaged() || runner === null) {
     return refuse("scanning_unavailable");
   }
   const network = networkKeyOf(request.headers);

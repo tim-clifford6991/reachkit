@@ -5,7 +5,7 @@ export const PRICE_BOOK = Object.freeze({
   RANKED_FREE_ROWS: 50, RANKED_FREE_COST_C: 1.8,
   RANKED_PAID_ROWS: 300, RANKED_PAID_COST_C: 4.8,
   RANKED_RIVAL_ROWS: 100, RANKED_RIVAL_COST_C: 2.4,
-  COMPETITORS_DOMAIN_COST_C: 1.5, SUGGESTIONS_COST_C: 1.8,
+  SUGGESTIONS_COST_C: 1.8,
   SERP_LIVE_C: 0.2, SERP_STD_C: 0.06,
   /** The queue at the vendor's high priority (SPEC §6): twice the normal
    *  queue's price, charged on each task posted. A free scan's and a first
@@ -55,21 +55,24 @@ export const CAPS = Object.freeze({
    *  expensive failed attempts (~164¢ on one day) plus one more full write and its fix. It paces a day's
    *  pages and is never why a day has none: past it, each attempt of a date with no page opens with one page's room. */
   DRAFT_C: 250,
+  /** One website's free first page (SPEC §2), summed over every retry on its scan row. Reserved: the read ~10¢, its judgement
+   *  ~2.5¢, ChatGPT 0.12¢, a write or its fix ~15¢ each and each check ~5¢; billed, about 20¢, 13¢ more with a fix and 4¢ more with a last look. */
+  FIRST_PAGE_C: 45,
   DAILY_SITE_C: 150,
   /** The test sites' one shared day, summed across them, while the owner proves sources on them. */
   TEST_DAY_C: 1000,
 } as const);
 
-/** Cents of `CAPS.WEEK_C` the weekly pass, its typing and its top-up leave unspent, so the steps that must run after
- *  them always find room: the week's titles (~3¢ reserved), the Monday commit's target SERPs (2¢) and the changed-fact
- *  call (~1.3¢ reserved). */
+/** Cents of `CAPS.WEEK_C` the weekly pass, its typing and its top-up leave unspent for the steps that must run
+ *  after them: the week's titles (~3¢ reserved) and the Monday commit's target SERPs (2¢) always find room, and the changed-fact
+ *  calls, last of the three, the ~2¢ left: reachkit.app's fullest pass is ~2.5¢, and a page whose call is refused waits for the next. */
 export const WEEK_AFTER_C = 7;
 
 /** The product-wide ceiling for one UTC day, in cents: `baseC` plus
- *  `perPayingSiteC` for each site with active access at the day's start, so
+ *  `perPayingSiteC` for each site with active access now, counted hourly, so
  *  the guard against a runaway grows with the customers it serves instead of
- *  being reached on an ordinary Monday. An unreadable count is `baseC`,
- *  never unlimited. */
+ *  being reached on an ordinary Monday. An unreadable count never
+ *  raises it. */
 export const DAILY_PRODUCT_CEILING = Object.freeze({ baseC: 1000, perPayingSiteC: 100 } as const);
 
 /** What free work (calls on a scan with no site) may spend in one UTC day: half the fixed day, so paying customers
@@ -92,7 +95,7 @@ export const VENDOR_LOW = Object.freeze({ runwayDays: 14, floorC: 1000 } as cons
  * US dollars for one euro.
  *
  * Every figure the product records is a US cent, the currency both vendors
- * bill in. `npm run costs` judges the test sites' day in euros with this rate.
+ * bill in. `npm run costs` judges the test sites' day in euros with this rate; no paid call is stopped by it.
  *
  * `rate` is the European Central Bank's euro foreign exchange reference
  * rate for `asOf`: https://www.ecb.europa.eu/stats/eurofxref/eurofxref-daily.xml.
@@ -100,10 +103,17 @@ export const VENDOR_LOW = Object.freeze({ runwayDays: 14, floorC: 1000 } as cons
  * than a few per cent, with the new date.
  */
 export const USD_PER_EUR = Object.freeze({
-  rate: 1.1206,
-  asOf: "2026-10-09",
+  rate: 1.0695,
+  asOf: "2026-12-24",
   source: "ECB euro foreign exchange reference rate",
 } as const);
+
+/** The sales tax inside a price, the German standard rate (§ 12 (1) UStG): https://www.gesetze-im-internet.de/ustg_1980/__12.html */
+export const PRICE_TAX = Object.freeze({ rate: 0.19, asOf: "2026-12-27" } as const);
+
+/** What Stripe keeps of one monthly charge: a standard EEA card's share and fixed fee, and Billing's share. Other cards
+ *  cost more. https://stripe.com/de/pricing */
+export const CARD_FEES = Object.freeze({ card: 0.015, fixedEurCents: 25, billing: 0.007, asOf: "2026-12-27" } as const);
 
 /** The test sites' day, `CAPS.TEST_DAY_C`, in euros: judged on what the vendors billed where it is known, with a
  *  warning at three quarters. Read by `npm run costs` and the owner's cost page. */
@@ -179,7 +189,6 @@ export const INFERENCE_MAX_RETRIES = 0 as const;
  *   offerings, kind and reach: ~120 more.
  * - `question-phrasing` — at most `BATTERY.QUESTIONS` `{ id, text }`
  *   pairs of one question each: ~30 a pair, ~360 needed.
- * - `opportunity-typing` — `{ type, slug, title }`: ~60 needed.
  * - `generate.write`, `generate.fix` — a whole page in parts (SPEC §7).
  * - `generate.fit_check` — `{ suspected: { index, claims, of, nearest, supported }[] }`, at most 15 of ~80 each: a
  *   cut-off answer is no answer, and every sentence of the business would then be dropped. */
@@ -194,30 +203,40 @@ export const WRITE_AIM_MAX_WORDS = 2400;
  * bill let the ledger settle 56.10¢ for 63.55¢ billed. */
 export const INFERENCE_INPUT_RESERVE: Readonly<Partial<Record<string, number>>> = Object.freeze({ "generate.write": 1.6, "generate.research": 1.5 });
 
+/** The same for each call of the free first page, whose small inputs the tool's schema outweighs: `schema` tokens for it, and
+ *  `perChar` for the text. Its measured calls billed at most 0.4 a character beside about 1,500. */
+export const FIRST_PAGE_INPUT_RESERVE = Object.freeze({ schema: 1500, perChar: 0.45 } as const);
+
 export const INFERENCE_MAX_OUTPUT_TOKENS = Object.freeze({
   /** Up to four offerings (a name, a category, a weight), a kind and a reach
    *  beside the seven fields: ~120 more. */
   profile: 900,
+  /** The free first page's one read of a site: the business (~300) and ten questions with their passages (~200 each). */
+  "first-page.read": 3000,
+  /** One verdict of ~110 for each of those questions: a question that reads well is not written out again. */
+  "first-page.judge": 1400,
+  /** The names in one ChatGPT answer. */
+  "first-page.names": 300,
+  /** A page of at most 750 words, its passages and what is missing: ~1,900 billed for 530 words in English, more in German. */
+  "first-page.write": 4608,
+  /** Each claim of that page, ~70 each, at most about fifty: cut off, the page would have no check. */
+  "first-page.check": 3600,
   "question-phrasing": 800,
-  "opportunity-typing": 256,
   /** `{ pairs: { search, sameAs }[] }` over at most the pass's candidates:
    *  ~25 a pair. Sized to a whole batch pairing: 2,397 tokens in is about 70 topics, ~1,750 out, cut off at 512.
    *  About 1¢ reserved at the Haiku price, under the fit call's peak in `TYPING_RESERVE_C`. */
   "topic-same-question": 2048,
-  /** `{ scores: { i, fit, fact, angles }[], strongest: number[] }` over at
+  /** `{ scores: { i, fit, fact, angles }[], subjects }` over at
    *  most `TOPIC_FIT.maxCandidates` searches: ~21 a score as the model writes
-   *  it, and ~60 an angle, two on each 3 (at most `TOPIC_FIT.topShare`), so
-   *  about 4,300 at 80. Bounded by `TYPING_RESERVE_C`. */
-  "topic-fit": 4608,
+   *  it, and ~60 an angle, two on at most `TOPIC_FIT.titled` 3s, so
+   *  about 4,300 at 80, and ~3 an index in `subjects`, ~500 with its names. Bounded by `TYPING_RESERVE_C`. */
+  "topic-fit": 5120,
   /** `{ titles: { i, angles }[] }` over a committed week's untitled new pages, at most `PLAN_DEPTH` (10): ~60 an
    *  angle, two each, ~1,300 at 10. About 3¢ reserved at the Sonnet price, under `CAPS.WEEK_C`. */
   "topic-title": 2048,
   /** `{ problems: string[], decisions: string[] }`, at most
-   *  `BUYER_SEARCHES.max` searches of at most twelve words: ~18 each. */
+   *  `BUYER_SEARCHES.max` searches: ~15 each, ~30 for a long one. */
   "topic-buyer-searches": 700,
-  /** `{ typed: number[] }` over at most `BUYER_SEARCHES.maxChecked`
-   *  indexes: ~4 each. */
-  "topic-typed": 400,
   /** SPEC §7 (stage 3): the whole page in one call — its title, short answer, takeaways, every
    * section, closing line and buyer questions. A list page's body word costs up to 3.25 output
    * tokens with its links, FAQ and parts' framing (7,520 tokens for 2,311 words), and the same
@@ -256,11 +275,9 @@ export const INFERENCE_MAX_OUTPUT_TOKENS = Object.freeze({
   /** The places a changed fact stands on one live page, each rewritten to the new sentence: up to ~12 titles, cells or
    *  sentences of ~60 tokens on reachkit.app's pages; 1,024 out is 0.5¢, inside the page's 2¢. */
   "generate.fact_correct": 1024,
-  /** `{ heading, sentence }`: a heading of the page and one sentence with its link, ~120 needed. */
-  "generate.link_back": 300,
-  /** `{ changes }` for a site's changed pages, at most 12,000 characters read: a few figures with a sentence each,
-   *  ~300 needed; two attempts reserve ~1.3¢ at the Haiku price. */
-  "generate.fact_change": 600,
+  /** `{ changes }` for one `FACT_CHANGE_CALL`: ~45 tokens for each lost price or count with its new sentence, ~80 for a long one.
+   *  ~580 on the fullest call of reachkit.app's pages; a call reserves ~1¢ at the Haiku price. */
+  "generate.fact_change": 1500,
   /** The market ReachKit concludes for a site: every list at its schema's most (4 synonyms, 5 differentiators, 6 not
    *  our market, 4 watch) and buyer, job and reason a long sentence each is ~3,700 characters, ~1,250 tokens at a
    *  German word's 3 a token; 900 cut answers off. 1 800 reserves 1.8¢ an attempt at the Sonnet price, 0.9¢ more. */
@@ -288,17 +305,14 @@ export const INFERENCE_MAX_OUTPUT_TOKENS = Object.freeze({
 export const INFERENCE_TEMPERATURE: Readonly<Partial<Record<keyof typeof INFERENCE_MAX_OUTPUT_TOKENS, number>>> =
   Object.freeze({
     "topic-buyer-searches": 0,
-    "topic-typed": 0,
     // The same page read twice says the same thing about the business.
     "site-knowledge": 0,
   });
 
 /** A call site whose whole call may outlast its tier's `INFERENCE_TIMEOUT_MS`, in milliseconds; none is on the free path. */
 export const INFERENCE_SITE_TIMEOUT_MS: Readonly<Partial<Record<keyof typeof INFERENCE_MAX_OUTPUT_TOKENS, number>>> = Object.freeze({
-  "opportunity-typing": 20_000,
   "topic-same-question": 20_000,
   "topic-buyer-searches": 20_000,
-  "topic-typed": 20_000,
   "generate.news_fit": 20_000,
 });
 
@@ -308,6 +322,8 @@ export const INFERENCE_ATTEMPTS: Readonly<Partial<Record<keyof typeof INFERENCE_
   "topic-fit": 1,
   // Missed titles are asked again at the site's next daily run.
   "topic-title": 1,
+  // A page whose answer was missed waits for the next pass.
+  "generate.fact_change": 1,
   // A missed pick reads the results in their order.
   "generate.source_pick": 1,
   "rival-inference": 1,
@@ -317,11 +333,16 @@ export const INFERENCE_ATTEMPTS: Readonly<Partial<Record<keyof typeof INFERENCE_
  *  a changed fact is judged once per change, however often the site is read. */
 export const INFERENCE_REUSE_D: Readonly<Partial<Record<keyof typeof INFERENCE_MAX_OUTPUT_TOKENS, number>>> = Object.freeze({
   "generate.fact_change": 90,
+  // One website's first page is read and judged once, whoever asks next and however often a run is retried.
+  "first-page.read": 7,
+  "first-page.judge": 7,
+  "first-page.names": 7,
+  "first-page.write": 7,
+  "first-page.check": 7,
   profile: 30,
   "site-profile": 30,
   "question-phrasing": 30,
   "topic-buyer-searches": 30,
-  "opportunity-typing": 30,
 });
 
 export const CACHE_WINDOWS_D = Object.freeze({
@@ -365,8 +386,7 @@ export const MAINTENANCE_TICK_MINUTES = 15 as const;
 export const ASYNC_AIO_SURCHARGE_MULTIPLIER = 2 as const;
 
 /** Vendor-side request shape the price book prices but does not name as a
- *  row of its own. `competitorsDomainRows` is the row count the 1.5¢ pin is
- *  derived from (task 1.2¢ + 25 × 0.012¢). The standard-queue figures are the
+ *  row of its own. The standard-queue figures are the
  *  vendor's published turnaround ("5 minutes on average · The target
  *  turnaround time is 45 minutes"): a `mode: "std"` call polls `task_get`
  *  every `stdQueuePollIntervalS` seconds and gives up — `unmeasured`, never a
@@ -375,7 +395,6 @@ export const VENDOR = Object.freeze({
   suggestionsRows: 50,          // BUILD §6.1: "SUGGESTIONS_COST | 1.8¢ / call @ 50 rows"
   /** The difficulty ceiling is bought rounded up to one of these, so a site growing week by week stays a cache hit. */
   suggestionsDifficultyBands: Object.freeze([50, 70, 90, 100] as const),
-  competitorsDomainRows: 25,
   /** How deep an organic or news SERP is bought. A page past it is read
    *  from the site's ranked rows. */
   serpDepth: 10,
@@ -467,9 +486,6 @@ export const CHECKOUT_RETURN_WINDOW_MS = 60 * 60 * 1000;
 
 /** The most one page's correction call may spend, in cents, inside the site's day. */
 export const FACT_CORRECTION_CALL_C = 2;
-
-/** The most the call that links one live page from another may spend, in cents. */
-export const LINK_BACK_CALL_C = 1;
 
 /** A model call's attempts unless `INFERENCE_ATTEMPTS` names its site: one retry, both inside the same `binding.timeoutMs`, so a retry never doubles the call's bound. */
 export const INFERENCE_DEFAULT_ATTEMPTS = 2;

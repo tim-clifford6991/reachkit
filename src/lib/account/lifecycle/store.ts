@@ -24,6 +24,7 @@ import type { SearchVerification } from "@/lib/publish/destinations/hosted/searc
 import { hasPublicReport } from "@/lib/scan/removal";
 import { siteZone } from "@/lib/scan/weekly/week";
 import { gscClient, gscPool } from "@/lib/vendors/gsc";
+import { isTestCustomer } from "@/lib/test-customer/mark";
 import { isOwnHost } from "@/lib/publish/destinations/hosted/label";
 import { removeProjectDomain } from "@/lib/vendors/vercel/domains";
 import { identityAuth } from "../identity/auth";
@@ -100,7 +101,7 @@ export interface LifecycleStore {
   freeReportStays(siteId: string): Promise<boolean>;
 
   /** The tombstone and the promised date, written together. This writes two columns and issues no
-   * `DELETE` of any kind. `stamped` is false where the account was already deleted. */
+   * `DELETE` of any kind. `stamped` is false where the account was already deleted, or a payment put a running plan on it. */
   stampTombstone(userId: string, a: { deletedAt: Date; purgeDueAt: Date }): Promise<{ ok: true; stamped: boolean } | { ok: false }>;
 
   /** Ends every session the account holds — Supabase Auth's `admin.signOut(token, "global")` with
@@ -186,6 +187,8 @@ export function supabaseLifecycleStore(): LifecycleStore {
     },
 
     async stampTombstone(userId, a) {
+      // Imported at the call: the purge reads this store and needs nothing of billing.
+      const { NO_PLAN_RUNNING } = await import("../billing");
       const { data, error } = await dbAdmin()
         .from("users")
         .update({
@@ -196,6 +199,7 @@ export function supabaseLifecycleStore(): LifecycleStore {
         // Stamped once. A second deletion of the same account does not move
         // a date already promised.
         .is("deleted_at", null)
+        .match(NO_PLAN_RUNNING)
         .select("id");
       return error === null ? { ok: true, stamped: (data?.length ?? 0) > 0 } : { ok: false };
     },
@@ -341,7 +345,7 @@ async function hostedHostsOf(siteIds: readonly string[]): Promise<readonly strin
     .eq("kind", "hosted")
     .not("hostname", "is", null);
   if (own.error !== null || own.data === null) return null;
-  const hosts = [...new Set(own.data.map((row) => row.hostname))].filter((host) => !isOwnHost(host));
+  const hosts = [...new Set(own.data.map((row) => row.hostname))].filter((host) => !isOwnHost(host) && !isTestCustomer(host));
   if (hosts.length === 0) return [];
   const live = await dbAdmin()
     .from("destinations")

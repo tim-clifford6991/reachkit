@@ -40,4 +40,16 @@ describe("the panel rebuild, run twice", () => {
     expect(cut).not.toHaveProperty("rebuiltAt");
     expect(nextPromptSet(cut, panel, new Date("2026-12-28T04:30:00Z"), same)).toBe(cut);
   });
+
+  it("the first wider questions on a set today's list mostly left: the second run buys no new question", () => {
+    const search = (text: string) => ({ kind: "search" as const, text });
+    const today = [...Array.from({ length: 7 }, (_, i) => search(`search ${i}`)), ...Array.from({ length: 5 }, (_, i) => ({ ...search(`need ${i}`), wider: true as const }))];
+    const alone = (a: string, b: string) => a === b;
+    for (const [size, shared] of [[12, 7], [12, 3], [12, 0], [8, 4], [5, 2], [5, 0]] as const) {
+      const stored = { prompts: Array.from({ length: size }, (_, i) => ({ ...search(i < shared ? `search ${i}` : `old ${i}`), id: promptId(i < shared ? `search ${i}` : `old ${i}`), addedAt: "2026-12-21T04:00:00.000Z" })), rotations: [] };
+      const first = nextPromptSet(stored, today, new Date("2026-12-28T04:00:00Z"), alone);
+      expect(first.prompts).toHaveLength(12);
+      expect(nextPromptSet(first, today, new Date("2026-12-28T04:30:00Z"), alone)).toBe(first);
+    }
+  });
 });

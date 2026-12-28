@@ -26,8 +26,8 @@ export type MarketChangeState =
   /** Written, or already the stored answer. */
   | {
       answer: "saved";
-      /** A changed website, market or country is measured again at once: what became of that start. */
-      remeasure?: RemeasureAnswer;
+      /** What a changed website, market or country starts, as the card says it. Written on the server: the daily bound names a time in the site's own zone. */
+      said?: string;
       /** Why nothing had to be measured: it is the answer already in force, or the field was cleared where the market is ReachKit's own. */
       note?: "unchanged" | "cleared";
     }
@@ -36,11 +36,6 @@ export type MarketChangeState =
    *  customer told a domain is already in the set must not also have to
    *  retype it. */
   | { answer: "refused"; lineKey: MarketRefusalKey; value: string };
-
-/** What `startRemeasure` answered, as the card states it. A refusal carries the written line rather
- * than its key: the daily bound's sentence names a time, and the moment is formatted in the site's
- * own zone on the server that read it. */
-export type RemeasureAnswer = { started: true } | { started: false; line: string };
 
 /** The standalone control: the plain way to measure again, with no answer to change first. Its
  * refusals are the same two the thin-market choice is refused with, because the bound is the same

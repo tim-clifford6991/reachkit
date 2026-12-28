@@ -10,8 +10,9 @@ import { marketSetOf } from "../../../src/lib/market/questions/market-set";
 import type { Profile } from "../../../src/lib/market/questions/profile";
 import { measured } from "../../../src/lib/measure/measured";
 import { deriveForPass } from "../../../src/lib/opportunities/pass";
+import { pageForDay } from "../../../src/lib/opportunities/plan";
 import { readOpportunity, type OpportunityRow } from "../../../src/lib/opportunities/row";
-import { collapse } from "../../../src/lib/opportunities/cluster";
+import { collapse, type Dismissal } from "../../../src/lib/opportunities/cluster";
 import { fakeCost } from "../cost";
 import { toolUseMessage } from "../../llm/fixtures";
 import { memoryStore, newMemoryState, type MemoryState } from "../memory-store";
@@ -26,8 +27,7 @@ vi.mock("@anthropic-ai/sdk", () => ({
   },
 }));
 
-const { FIT_CALL_SITE } = await import("../../../src/lib/opportunities/derive/fit");
-const { TYPED_CALL_SITE } = await import("../../../src/lib/opportunities/derive/buyer-searches");
+const { FIT_CALL_SITE, judgeFit } = await import("../../../src/lib/opportunities/derive/fit");
 
 const PROFILE: Profile = {
   category: "plumbing services",
@@ -83,7 +83,7 @@ beforeEach(() => {
     const input = JSON.parse(request.messages[0]!.content) as { searches?: { i: number; search: string }[] };
     if (request.tools?.[0]?.name !== FIT_CALL_SITE || input.searches === undefined) throw new Error("no model for this call");
     const scores = input.searches.map(({ i }) => ({ i, fit: 2, fact: 0, angles: [] }));
-    return toolUseMessage({ scores, strongest: [] }, 900, 300, FIT_CALL_SITE);
+    return toolUseMessage({ scores }, 900, 300, FIT_CALL_SITE);
   });
   state = newMemoryState({ profile: PROFILE, market: MARKET, now: AT });
   const { peopleAlsoAsk, relatedSearches } = storedSerp();
@@ -110,6 +110,18 @@ describe("a setup pass whose fit call is cut off", () => {
     await pass();
     expect(whys().every(([fit, why]) => fit !== null && why === undefined)).toBe(true);
   });
+
+  it("asks no later batch once one ran out of time twice, and names why on every search", async () => {
+    createMock.mockReset().mockRejectedValue(Object.assign(new Error("Request timed out."), { name: "APIConnectionTimeoutError" }));
+    const calls = async (count: number) => {
+      createMock.mockClear();
+      const searches = Array.from({ length: count }, (_, i) => ({ query: `topic ${i}`, source: "problem" as const }));
+      const read = await judgeFit(fakeCost().ctx, { searches, market: MARKET, profile: PROFILE, domain: "austinplumbery.com", max: count });
+      expect([...read.unscored.values()]).toEqual(searches.map(() => "timeout"));
+      return createMock.mock.calls.length;
+    };
+    expect(await calls(200)).toBe(await calls(80));
+  });
 });
 
 describe("a topic a page of the site covers", () => {
@@ -133,29 +145,88 @@ describe("a topic a page of the site covers", () => {
   });
 });
 
-describe("one page per distinct results page", () => {
-  it("the questions one stored SERP showed are one row that absorbs the others", async () => {
-    await deriveForPass(fakeCost().ctx, { tier: "weekly", siteId: SITE_ID, report: report(), hasActiveAccess: true });
+const stored = (id: string, target: string, over: object = {}, evidence: object = {}) => ({ id, site_id: SITE_ID, scan_id: "earlier", type: "keyword_page", family: "write", target_query: target, target_ref: id, proposed_slug: null, title: null, volume: null, evidence: { family: "write", query: target, volume: { kind: "unmeasured", reason: "no_data", at: AT.toISOString() }, fitFact: null, ...evidence }, acceptance: { form: "top20", query: target }, fit_band: "reach", status: "open", business_fit: 3, cluster_key: null, absorbed_queries: [], ready: true, unready_reason: null, created_at: AT.toISOString(), ...over }) as unknown as OpportunityRow;
 
-    const rows = state.rows.filter(fromTerm);
-    // Twelve questions on one results page are one row, never twelve.
-    expect(rows.map((row) => row.target_query)).toEqual(["what is the average cost to repair a water heater"]);
-    expect([...rows[0]!.absorbed_queries].sort()).toEqual([
-      "electric water heater repair",
-      "gas water heater repair",
-      "how much does it cost to service a water heater",
-      "is it worth it to repair a hot water heater",
-      "water heater repair cost",
-      "water heater repair kit",
-      "water heater repair near california",
-      "water heater repair near me",
-      "water heater repair near texas",
-      "water heater repair reddit",
-      "what is the most common problem with a hot water heater",
-    ]);
+describe("topics near a live page, more real repeats than one pass may ask about", () => {
+  it("asks each pair once, frees the different ones, holds the repeats, and asks again once a page changes", async () => {
+    // No two of the names share a trigram, so each topic is near its own page only.
+    const name = (n: number) => String.fromCharCode(97 + (n % 25), 98 + Math.floor(n / 25)).repeat(6), other = (query: string) => Number(query.split(" ")[1]) >= 145;
+    const page = (n: number) => ({ source: "reachkit" as const, ref: `p${n}`, url: `https://austinplumbery.com/p${n}`, title: `${name(n)} ${n + 100}`, headings: [], live: true, publishedAt: AT });
+    const row = (id: string, n: number, over: object) => stored(id, `${name(n)} ${n + 100}${id.startsWith("t") ? " x" : ""}`, over);
+    const fifty = Array.from({ length: 50 }, (_, n) => n);
+    state.asked = [];
+    state.knownContent = fifty.map(page);
+    state.rows.push(...fifty.map((n) => row(`l${n}`, n, { status: "done" })), ...fifty.map((n) => row(`t${n}`, n, {})));
+    state.livePages = fifty.map((n) => ({ url: page(n).url, title: page(n).title, publishedAt: AT, row: readOpportunity(row(`l${n}`, n, { status: "done" })) }));
+    let asked: string[] = [];
+    const fit = createMock.getMockImplementation()!;
+    createMock.mockImplementation(async (request: { messages: { content: string }[]; tools?: { name: string }[] }) => {
+      if (request.tools?.[0]?.name !== "topic-same-question") return fit(request);
+      const { topics } = JSON.parse(request.messages[0]!.content) as { topics: { i: number; search: string; alike?: number[] }[] };
+      const pairs = topics.flatMap(({ i, search, alike = [] }) => alike.map((to) => ({ i, to, search })));
+      asked = pairs.map(({ search }) => search);
+      return toolUseMessage({ pairs: pairs.filter(({ search }) => !other(search)).map(({ i, to }) => ({ i, sameAs: to })), apart: pairs.filter(({ search }) => other(search)).map(({ i, to }) => ({ i, from: to })) }, 900, 30, "topic-same-question");
+    });
+    const pass = async () => ((asked = []), await deriveForPass(fakeCost().ctx, { tier: "weekly", siteId: SITE_ID, report: report(), hasActiveAccess: true }), asked.length);
+    expect([await pass(), await pass(), await pass()]).toEqual([40, 10, 0]);
+    const ready = () => state.rows.filter((one) => one.id.startsWith("t") && one.status === "open" && one.ready).map((one) => one.id);
+    expect(ready()).toEqual(["t45", "t46", "t47", "t48", "t49"]);
+    // One page is retitled, and one retired and written again at a new address.
+    state.livePages[3]!.title = "A new title";
+    state.livePages[4]!.url = state.knownContent[4]!.url = "https://austinplumbery.com/again";
+    expect([await pass(), asked.sort()]).toEqual([2, [`${name(3)} 103 x`, `${name(4)} 104 x`]]);
+    expect(ready()).toHaveLength(5);
+  });
+});
+
+describe("a topic judged one question with a live page in other words", () => {
+  it.each([["fix a dripping tap", "faucet leak repair"], ["putzfrau gesucht", "haushaltshilfe finden"]])("%s waits, is asked again once the page changes, and is free once judged apart or the page is gone", async (query, search) => {
+    const live = { url: "https://austinplumbery.com/live", title: search, publishedAt: AT, row: readOpportunity(stored("live", search, { status: "done" })) }, fit = createMock.getMockImplementation()!;
+    Object.assign(state, { asked: [], rows: [stored("live", search, { status: "done" }), stored("topic", query)], livePages: [live] });
+    /** Whether the pair was asked about, and why the topic then waits. */
+    const pass = async (says?: "pairs" | "apart", hinted = false) => {
+      createMock.mockImplementation(async (request: { messages: { content: string }[]; tools?: { name: string }[] }) => {
+        if (request.tools?.[0]?.name !== "topic-same-question") return fit(request);
+        const { topics } = JSON.parse(request.messages[0]!.content) as { topics: { i: number; search: string; alike?: number[] }[] };
+        const [topic, page] = [query, search].map((one) => topics.find((each) => each.search === one)!) as [(typeof topics)[0], (typeof topics)[0]];
+        hinted = topic.alike?.includes(page.i) === true;
+        return toolUseMessage({ pairs: says === "pairs" ? [{ i: topic.i, sameAs: page.i }] : [], apart: says === "apart" ? [{ i: topic.i, from: page.i }] : [] }, 900, 30, "topic-same-question");
+      });
+      await deriveForPass(fakeCost().ctx, { tier: "weekly", siteId: SITE_ID, report: report(), hasActiveAccess: true });
+      return [hinted, state.rows.find((one) => one.id === "topic")!.unready_reason];
+    };
+    const waits = "destination_cannot_address";
+    expect([await pass("pairs"), await pass()]).toEqual([[false, waits], [false, waits]]);
+    live.title = "A new title";
+    // An answer nobody asked for does not undo "apart".
+    expect([await pass(), await pass("apart"), await pass("pairs")]).toEqual([[true, waits], [true, null], [false, null]]);
+    state.rows[1] = stored("topic", query);
+    await pass("pairs");
+    state.livePages = [];
+    expect(await pass()).toEqual([false, null]);
+    // Judged apart while both were open, and one is live since.
+    Object.assign(state, { livePages: [live], rows: [stored("live", search, { status: "done" }, { apart: [query] }), stored("topic", query)] });
+    expect(await pass("pairs")).toEqual([false, null]);
   });
 
-  it("a live page on that results page is untouched, and its topic is kept once, as the page's update", async () => {
+  it("a failed read of the live pages takes no page from a day, and keeps each hold and each stored answer", async () => {
+    const page = "unclog a kitchen sink", twin = "plumber austin", held = { ready: false, unready_reason: "destination_cannot_address" }, judged = { [page]: { same: true, as: "as it stood" } }, fit = createMock.getMockImplementation()!;
+    const topic = stored("topic", "drain cleaning austin", held, { judged }), planned = stored("planned", "fix a dripping tap", { planned_for: "2026-10-20", plan_place: 0, cluster_key: "k" }, { judged });
+    Object.assign(state, { asked: [], rows: [stored("live", page, { status: "done" }), topic, stored("twin", twin), planned] });
+    setOpportunityStore({ ...memoryStore(state), refreshPages: () => Promise.reject(new Error("timeout")) });
+    expect((await pageForDay(SITE_ID, "2026-10-20", new Date("2026-10-19T18:00:00Z")))?.targetQuery).toBe("fix a dripping tap");
+    createMock.mockImplementation(async (request: { messages: { content: string }[]; tools?: { name: string }[] }) => {
+      if (request.tools?.[0]?.name !== "topic-same-question") return fit(request);
+      const { topics } = JSON.parse(request.messages[0]!.content) as { topics: { i: number; alike?: number[] }[] };
+      return toolUseMessage({ pairs: [], apart: topics.flatMap(({ i, alike = [] }) => alike.map((from) => ({ i, from }))) }, 900, 30, "topic-same-question");
+    });
+    await deriveForPass(fakeCost().ctx, { tier: "weekly", siteId: SITE_ID, report: report(), hasActiveAccess: true });
+    expect(state.rows.find((one) => one.id === "topic")).toMatchObject({ ...held, evidence: { judged, apart: expect.arrayContaining([twin]) } });
+  });
+});
+
+describe("one page per distinct results page", () => {
+  it("a live page on that results page is untouched, and a question shown beside its search is a topic of its own", async () => {
     const live = {
       id: "live",
       site_id: SITE_ID,
@@ -182,7 +253,7 @@ describe("one page per distinct results page", () => {
 
     await deriveForPass(fakeCost().ctx, { tier: "weekly", siteId: SITE_ID, report: report(), hasActiveAccess: true });
 
-    expect(state.rows.filter(fromTerm)).toHaveLength(1);
+    expect(state.rows.filter(fromTerm).map((row) => row.target_query)).toContain("what is the most common problem with a hot water heater");
     const after = state.rows.find((row) => row.id === "live")!;
     expect({ status: after.status, cluster_key: after.cluster_key, absorbed_queries: after.absorbed_queries }).toEqual({
       status: "done",
@@ -191,22 +262,71 @@ describe("one page per distinct results page", () => {
     });
   });
 
-  it("a held row whose stored research shows buyers ask it is not judged 'would a buyer search this?' again; one with none still is", async () => {
-    const held = (id: string, query: string, planReason: object | null) => ({ id, site_id: SITE_ID, scan_id: "earlier", type: "keyword_page", family: "write", target_query: query, target_ref: query, volume: null, evidence: { family: "write", volume: null }, fit_band: "winnable", status: "open", business_fit: 3, cluster_key: null, absorbed_queries: [], ready: true, plan_reason: planReason, created_at: AT.toISOString() }) as unknown as OpportunityRow;
-    state.rows.push(held("researched", "how to unclog a shower drain", { points: 1, parts: [], rule: null, research: { state: "met", R: 3, Q: 0, F: 0, estWords: null, urls: [] } }), held("unread", "do plumbers fix garbage disposals", null));
-    const fit = createMock.getMockImplementation()!;
-    createMock.mockImplementation(async (request: { tools?: { name: string }[] }) => (request.tools?.[0]?.name === TYPED_CALL_SITE ? toolUseMessage({ typed: [] }, 100, 10, TYPED_CALL_SITE) : fit(request)));
-
-    await deriveForPass(fakeCost().ctx, { tier: "weekly", siteId: SITE_ID, report: report(), hasActiveAccess: true });
-
-    expect(["researched", "unread"].map((id) => state.rows.find((row) => row.id === id)!.status)).toEqual(["open", "dismissed"]);
-  });
-
   it("a held row the committed week dated with its research met keeps its topic, and the twin it outranks is recorded with why and into what", () => {
     const row = (id: string, query: string, type: string, planReason?: object) => readOpportunity({ id, site_id: SITE_ID, scan_id: "earlier", type, family: "write", target_query: query, target_ref: query, volume: 100, evidence: { family: "write" }, fit_band: "winnable", status: "open", business_fit: 3, cluster_key: null, absorbed_queries: [], ready: true, plan_reason: planReason ?? null, created_at: AT.toISOString() } as unknown as OpportunityRow);
     const dated = row("dated", "water heater repair cost", "keyword_page", { research: { state: "met" } }), twin = row("twin", "water heater repair price", "answer_page");
     const candidate = { ...row("-", "water heater repair costs", "answer_page"), scanId: "now" };
     const plan = collapse({ existing: [dated, twin], candidates: [candidate], brandTokens: [] });
     expect([plan.dismiss, plan.folded.map(({ into }) => into), plan.update.map(({ id, absorbedQueries }) => [id, absorbedQueries])]).toEqual([[{ id: "twin", query: "water heater repair price", into: "dated", by: "key" }], ["dated"], [["dated", ["water heater repair costs", "water heater repair price"]]]]);
+  });
+
+  it("four shared results join two topics into the higher fit unless they were judged apart", () => {
+    const topTens = new Map(["why is my water heater leaking", "water heater repair company"].map((query) => [query, ["a", "b", "c", "d"]]));
+    const row = (id: string, query: string, fit: number, status: string, apart?: string[]) => readOpportunity({ id, site_id: SITE_ID, scan_id: "earlier", type: "keyword_page", family: "write", target_query: query, target_ref: query, volume: fit === 3 ? null : 900, evidence: { family: "write", ...(apart && { apart }) }, fit_band: "winnable", status, business_fit: fit, cluster_key: null, absorbed_queries: [], ready: true, created_at: AT.toISOString() } as unknown as OpportunityRow);
+    const gone = (apart?: string[]) => collapse({ existing: [row("why", "why is my water heater leaking", 3, "open", apart), row("company", "water heater repair company", 2, "open")], candidates: [], brandTokens: [], topTens }).dismiss.map(({ id, into }) => [id, into]);
+    expect([gone(), gone(["water heater repair company"])]).toEqual([[["company", "why"]], []]);
+  });
+});
+
+describe("a topic merged into another", () => {
+  const [X, Y, OTHER] = ["why does my tap keep dripping", "how to fix a leaking tap", "leaking tap repair steps"];
+  const row = (id: string, query: string, over: Partial<OpportunityRow>) =>
+    ({ id, site_id: SITE_ID, scan_id: "earlier", type: "answer_page", family: "write", target_query: query, target_ref: id, proposed_slug: null, title: null, volume: null, evidence: { family: "write", query, volume: { kind: "unmeasured", reason: "no_data", at: AT.toISOString() }, fitFact: null }, acceptance: { form: "top20", query }, fit_band: "winnable", status: "open", business_fit: 3, source: "problem", page_type: "answer", cluster_key: id, absorbed_queries: [], ready: true, unready_reason: null, created_at: AT.toISOString(), ...over }) as OpportunityRow;
+  const gone = { status: "dismissed" as const }, stopped = { ...gone, stopped: true };
+  const merged = (id: string, query: string, into: string | null, by: Dismissal["by"] = "same_question") => [id, { id, query, into, by }] as const;
+  const wasX = () => row("x", X, gone);
+  /** The statuses of `query`'s rows after a pass whose fit call scores every search 3 and whose merge call finds no pair, or fails. */
+  const after = async (query: string, rows: OpportunityRow[], ledger: ReturnType<typeof merged>[], a: { folded?: MemoryState["folded"]; unread?: true } = {}) => {
+    createMock.mockImplementation(async (request: { messages: { content: string }[]; tools?: { name: string }[] }) => {
+      const site = request.tools?.[0]?.name;
+      if (site === "topic-same-question" && a.unread !== true) return toolUseMessage({ pairs: [], apart: [] }, 900, 30, site);
+      if (site !== FIT_CALL_SITE) throw new Error("no model for this call");
+      const { searches } = JSON.parse(request.messages[0]!.content) as { searches: { i: number }[] };
+      return toolUseMessage({ scores: searches.map(({ i }) => ({ i, fit: 3, fact: 0, angles: [] })) }, 900, 300, FIT_CALL_SITE);
+    });
+    Object.assign(state, { asked: [{ term: "tap repair", peopleAlsoAsk: [query], related: [], at: AT }], merged: new Map(ledger), folded: a.folded });
+    state.rows.push(...rows);
+    await deriveForPass(fakeCost().ctx, { tier: "weekly", siteId: SITE_ID, report: report(), hasActiveAccess: true });
+    return state.rows.filter((one) => one.target_query === query).map((one) => one.status);
+  };
+
+  it.each<[string, () => OpportunityRow[], ReturnType<typeof merged>[]]>([
+    ["the customer stopped or took down", () => [row("y", Y, stopped), wasX()], [merged("x", X, "y")]],
+    ["a page took in when it was drafted", () => [row("z", OTHER, { status: "done", absorbed_queries: [Y] }), row("y", Y, gone), wasX()], [merged("x", X, "y")]],
+    ["came back as a row the customer then stopped", () => [row("y", Y, gone), row("y2", Y, stopped), wasX()], [merged("x", X, "y"), merged("y", Y, null, "not_a_search")]],
+  ])("stays dismissed where the other is one %s", async (_, rows, ledger) => {
+    expect(await after(X, rows(), ledger)).toEqual(["dismissed"]);
+  });
+
+  it("returns where a pass dismissed the other for its words", async () => {
+    expect(await after(X, [row("y", Y, gone), wasX()], [merged("x", X, "y"), merged("y", Y, null, "not_a_search")])).toEqual(["dismissed", "open"]);
+  });
+
+  it("is stopped with the other though it never had a row, and so are the other's words in another order", async () => {
+    expect(await after(X, [row("y", Y, stopped)], [], { folded: [{ query: X, into: "y", by: "same_question" }] })).toEqual([]);
+    expect(await after("leaking tap how to fix", [], [])).toEqual([]);
+  });
+
+  it.each(["top_ten", "key"] as const)("is not stopped with one it was only folded into by %s", async (by) => {
+    expect(await after(X, [row("y", Y, stopped)], [], { folded: [{ query: X, into: "y", by }] })).toEqual(["open"]);
+  });
+
+  it("a stopped service leaves another the market calls by the same name", async () => {
+    expect(await after("emergency plumber austin", [row("y", "drain cleaning austin", stopped)], [])).toEqual(["open"]);
+  });
+
+  it("stays dismissed for a pass whose merge judgement gave no answer", async () => {
+    const rows = () => [row("p", OTHER, { status: "done" }), row("y", Y, {}), wasX()];
+    expect(await after(X, rows(), [merged("x", X, "y")], { unread: true })).toEqual(["dismissed"]);
   });
 });

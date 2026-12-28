@@ -7,6 +7,8 @@ import { applyLinks } from "../../../src/lib/generate/links/apply";
 import type { LinkTarget } from "../../../src/lib/generate/links/select";
 import { copy } from "../../../src/lib/presentation/copy";
 import { renderMarkdownHtml } from "../../../src/lib/publish/render/markdown";
+import { linkPlan } from "@/lib/generate/link-plan";
+import type { OwnLivePage } from "@/lib/opportunities/refresh";
 
 const PRICING: LinkTarget = { source: "site", purpose: "pricing", url: "https://example.com/pricing", label: "Plans" };
 const ABOUT: LinkTarget = { source: "site", purpose: "about", url: "https://example.com/about", label: "Who we are" };
@@ -114,5 +116,18 @@ describe("a link inside a word is that word, not a link", () => {
     expect(apply("See [their plans](https://rival.example/pricing), then decide.", [])).toBe(
       "See [their plans](https://rival.example/pricing), then decide."
     );
+  });
+});
+
+describe("a page gains a listed link only where its own See also list has room", () => {
+  const at = (slug: string) => `https://content.example.com/${slug}`;
+  const list = (count: number) => (count === 0 ? "" : `\n\nSee also:\n\n${Array.from({ length: count }, (_, i) => `- [Elsewhere ${i}](https://example.com/${i})`).join("\n")}`);
+  const page = (slug: string, listed: number, held: OwnLivePage["held"] = null) =>
+    ({ url: at(slug), publishedAt: new Date("2026-12-01"), title: `Boiler ${slug}`, markdown: `## Boilers\n\nA boiler heats radiators and water.${list(listed)}`, held, row: { targetQuery: `boiler ${slug}`, evidence: {} } }) as unknown as OwnLivePage;
+  const sources = (pages: OwnLivePage[]) => linkPlan(pages, { at: new Date("2026-12-27"), language: "en", busy: new Map(), tried: new Set() }).map((each) => each.targetRef);
+
+  it("a page with a full list or none is never chosen, and its place in the run goes to no one", () => {
+    expect(sources([page("costs", 5), page("repairs", 0)])).toEqual([]);
+    expect(sources([page("costs", 5), page("repairs", 0), page("service", 4)])).toEqual([at("service")]);
   });
 });

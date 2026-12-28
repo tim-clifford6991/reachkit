@@ -32,6 +32,7 @@
 // build if one appeared.
 import { z } from "zod";
 import { EMAIL_CHANGE_TTL_H } from "@/lib/config/constants";
+import { isOwnerAlias } from "@/lib/account/owner";
 import { takeLimits } from "@/lib/limits";
 import { sendEmail } from "@/lib/mail/send";
 import { buildMagicLink } from "@/lib/mail/templates/magic-link";
@@ -107,7 +108,10 @@ export async function beginEmailChange(
   now: Date = new Date()
 ): Promise<BeginEmailChange> {
   const candidate = next.trim().toLowerCase();
-  if (!address.safeParse(candidate).success) {
+  const held = await identityStore().account(userId);
+  if (!held.ok) return { ok: false, reason: "unavailable", lineKey: "settings.account.email-change-unavailable" };
+  // The test customer's mail reaches the owner's mailbox and no other.
+  if (!address.safeParse(candidate).success || (held.account !== null && isOwnerAlias(held.account.email))) {
     return { ok: false, reason: "invalid", lineKey: "settings.account.email-invalid" };
   }
 

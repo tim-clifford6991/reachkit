@@ -18,6 +18,12 @@ export type OpsIncident =
   | { occasion: "sign-in-unsent"; cause: "no_link" | "mail" }
   // A completed payment had no account until the backstop ran. `cause` is `webhook` where only the webhook failed; `open`, whether it has one now, finished or not.
   | { occasion: "payment-unprovisioned"; checkoutId: string; cause: string; open: boolean }
+  // A customer's bank took a payment back. `dueBy`, an instant, is Stripe's deadline for an answer, or `null` where it gives none.
+  | { occasion: "payment-dispute"; disputeId: string; dueBy: string | null }
+  // Money a person must look at: a second payment for a running plan, or a refund or dispute no subscription was found for.
+  | { occasion: "refund-by-hand"; customerId: string; because: "second-payment" | "unmatched"; subscription?: string }
+  // A model or data vendor refused a paid call for lack of credit.
+  | { occasion: "vendor-credit"; vendor: string }
   // No error: the market was read and was too small. The scan's id and tier, never the domain.
   | { occasion: "market-too-small"; scanId: string; tier: string }
   // No error: a scheduled job has not run for twice its interval. Job id, last run and interval in minutes.
@@ -27,6 +33,8 @@ export type OpsIncident =
   | { occasion: "no-draft-at-publish"; domain: string; date: string; reason: string; attempts?: readonly DayAttempt[]; stalled?: { lastDelivered: string; days: number } }
   // No error: an autopilot site has gone twice its cadence with no page. Owner-only, so the site is named.
   | { occasion: "autopilot-stalled"; domain: string; lastDelivered: string; days: number }
+  // No error: a customer's record is right, and its secure connection has not finished in a day. Owner-only, so the host is named.
+  | { occasion: "address-securing"; host: string }
   // No error: a planner deploy re-committed each site's week. Owner-only, so each site is named with its old and new week.
   | {
       occasion: "replan-committed";
@@ -48,8 +56,8 @@ export type OpsIncident =
   // No error: a pass's hot step, the stories its news read held (`null`: none read), the events judged, the titles offered, or why none was.
   | { occasion: "hot"; stories: number | null; events: number; offered: readonly string[]; because: string | null };
 
-/** The occasions told at once: a page failed to publish, a payment or sign-in path is down. */
-export type AtOnce = Extract<OpsIncident, { occasion: "job-failed" | "dead-lettered" | "boot-refused" | "sign-in-unsent" | "payment-unprovisioned" | "no-draft-at-publish" | "autopilot-stalled" | "job-stale" }>;
+/** The occasions told at once: a page failed to publish, a payment or sign-in path is down, an address is stuck on us, money or credit needs a person. */
+export type AtOnce = Extract<OpsIncident, { occasion: "job-failed" | "dead-lettered" | "boot-refused" | "sign-in-unsent" | "payment-unprovisioned" | "no-draft-at-publish" | "autopilot-stalled" | "job-stale" | "address-securing" | "payment-dispute" | "refund-by-hand" | "vendor-credit" }>;
 
 /** One weekly read of the market, the promise, visits, changes and cost, a section of the first digest after the week has ended.
  *  Each paying site's daily promise: last week's days kept, missed with their reason, the standard met, and the coming week's
@@ -130,7 +138,7 @@ const DIGEST_LINE = "ops.digest.line" satisfies CopyKey;
 const DUE_VIDEO = "ops.digest.due.video" satisfies CopyKey;
 const DUE_CHECK_IN = "ops.digest.due.check-in" satisfies CopyKey;
 
-const BODY: Readonly<Record<Exclude<AtOnce["occasion"], "payment-unprovisioned">, CopyKey>> = Object.freeze({
+const BODY: Readonly<Record<Exclude<AtOnce["occasion"], "payment-unprovisioned" | "refund-by-hand">, CopyKey>> = Object.freeze({
   "job-failed": "mail.ops.incident.job-failed",
   "dead-lettered": "mail.ops.incident.dead-lettered",
   "boot-refused": "mail.ops.incident.boot-refused",
@@ -138,6 +146,9 @@ const BODY: Readonly<Record<Exclude<AtOnce["occasion"], "payment-unprovisioned">
   "no-draft-at-publish": "mail.ops.incident.no-draft-at-publish",
   "autopilot-stalled": "mail.ops.incident.autopilot-stalled",
   "job-stale": "mail.ops.incident.job-stale",
+  "address-securing": "mail.ops.incident.address-securing",
+  "payment-dispute": "mail.ops.incident.payment-dispute",
+  "vendor-credit": "mail.ops.incident.vendor-credit",
 });
 
 /** A stopped page's sentence on one line, cut where a mail row stops being readable. */
@@ -172,6 +183,11 @@ function closedUrl(value: string): string {
   return /^https?:\/\/[^\s]{1,2000}$/.test(value) ? value : "unknown";
 }
 
+/** An id as Stripe writes one, or `unknown`. */
+function closedStripeId(value: string): string {
+  return /^[a-z]{2,4}_\w{1,250}$/.test(value) ? value : "unknown";
+}
+
 /** An instant to the minute in UTC, or `unknown`. */
 function closedInstant(value: string): string {
   const at = new Date(value);
@@ -191,6 +207,8 @@ function factsOf(incident: AtOnce): FactRow[] {
       ];
     case "autopilot-stalled":
       return [{ label: "mail.ops.incident.fact.site", value: closedDomain(incident.domain) }, ...stallFacts(incident)];
+    case "address-securing":
+      return [{ label: "mail.ops.incident.fact.site", value: closedDomain(incident.host) }];
     case "job-stale":
       return [
         { label: "mail.ops.incident.fact.job", value: closedName(incident.jobId) },
@@ -201,9 +219,21 @@ function factsOf(incident: AtOnce): FactRow[] {
       return [{ label: "mail.ops.incident.fact.cause", value: closedName(incident.cause) }];
     case "payment-unprovisioned":
       return [
-        { label: "mail.ops.incident.fact.checkout", value: /^cs_\w{1,250}$/.test(incident.checkoutId) ? incident.checkoutId : "unknown" },
+        { label: "mail.ops.incident.fact.checkout", value: closedStripeId(incident.checkoutId) },
         { label: "mail.ops.incident.fact.cause", value: closedName(incident.cause) },
       ];
+    case "payment-dispute":
+      return [
+        { label: "mail.ops.incident.fact.dispute", value: closedStripeId(incident.disputeId) },
+        { label: "mail.ops.incident.fact.answer-by", value: closedInstant(incident.dueBy ?? "") },
+      ];
+    case "refund-by-hand":
+      return [
+        { label: "mail.ops.incident.fact.customer", value: closedStripeId(incident.customerId) },
+        ...(incident.subscription === undefined ? [] : [{ label: "mail.ops.incident.fact.second-subscription", value: incident.subscription } as const]),
+      ];
+    case "vendor-credit":
+      return [{ label: "mail.ops.incident.fact.vendor", value: closedName(incident.vendor) }];
     case "job-failed":
       return [
         { label: "mail.ops.incident.fact.job", value: closedName(incident.jobId) },
@@ -402,6 +432,7 @@ function weekBlocks(incident: MarketWeek): MailBlock[] {
 }
 
 function bodyOf(incident: AtOnce): CopyKey {
+  if (incident.occasion === "refund-by-hand") return `mail.ops.incident.refund-by-hand.${incident.because}`;
   if (incident.occasion !== "payment-unprovisioned") return BODY[incident.occasion];
   if (!incident.open) return "mail.ops.incident.payment-unprovisioned.closed";
   return incident.cause === "unfinished" ? "mail.ops.incident.payment-unprovisioned.unfinished" : "mail.ops.incident.payment-unprovisioned.opened";
@@ -409,6 +440,7 @@ function bodyOf(incident: AtOnce): CopyKey {
 
 function subjectOf(incident: AtOnce): CopyKey {
   if (incident.occasion === "payment-unprovisioned") return "mail.ops.incident.subject.payment";
+  if (incident.occasion === "payment-dispute" || incident.occasion === "refund-by-hand" || incident.occasion === "vendor-credit") return `mail.ops.incident.subject.${incident.occasion}`;
   return "down" in incident && incident.down ? "mail.ops.incident.subject.down" : SUBJECT;
 }
 

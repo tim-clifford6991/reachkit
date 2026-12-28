@@ -21,9 +21,11 @@ const ACCOUNT_MAIL_KEYS = [
   "mail.account.chase.link_ready",
   "mail.account.second_purchase.subject",
   "mail.account.no_second_subscription",
+  "mail.account.second_purchase.ask",
   "mail.account.reach_a_person",
   "mail.account.address_moved.subject",
   "mail.account.address_moved",
+  "mail.signsIn",
 ] as const;
 
 describe('REQ-024 c5 — the chase carries a working link', () => {
@@ -31,7 +33,8 @@ describe('REQ-024 c5 — the chase carries a working link', () => {
     expect(buildChaseWithLink({ href: HREF }).blocks.slice(1)).toEqual([
       { block: "paragraph", text: "mail.account.chase.link_ready" },
       { block: "action", label: "mail.magicLink.action", href: HREF },
-      { block: "notice", text: "mail.account.reach_a_person" },
+      { block: "paragraph", text: "mail.signsIn", tone: "quiet" },
+      { block: "paragraph", text: "mail.account.reach_a_person" },
     ]);
   });
 
@@ -48,7 +51,7 @@ describe('REQ-024 c3 — a founder whose second purchase was charged is told it 
   it("says so, and names a way to reach a person", () => {
     expect(buildSecondPurchase().blocks.slice(1)).toEqual([
       { block: "paragraph", text: "mail.account.no_second_subscription" },
-      { block: "notice", text: "mail.account.reach_a_person" },
+      { block: "notice", text: "mail.account.second_purchase.ask" },
     ]);
   });
 
@@ -87,7 +90,6 @@ describe('REQ-077 c3 (issue #35) — the address has moved, and the old one is t
 describe('REQ-024 c3/c5, REQ-077 c3 — every account mail names one way to reach a person', () => {
   it.each([
     ["chase, open", buildChaseWithLink({ href: HREF })],
-    ["second purchase", buildSecondPurchase()],
     ["address moved", buildAddressMoved()],
   ])("%s", (_name, mail) => {
     const blocks = mail.blocks as readonly { text?: string }[];
@@ -105,8 +107,8 @@ describe("the register row, and the sentences it speaks", () => {
     for (const key of ACCOUNT_MAIL_KEYS) expect(Object.keys(COPY)).toContain(key);
   });
 
-  it("all seven are written (issue #458, the owner's 2026-09-10 approval), so every account mail composes and speaks them", async () => {
-    expect(ACCOUNT_MAIL_KEYS).toHaveLength(7);
+  it("all are written (issue #458, the owner's 2026-09-10 approval), so every account mail composes and speaks them", async () => {
+    expect(ACCOUNT_MAIL_KEYS).toHaveLength(9);
     for (const key of ACCOUNT_MAIL_KEYS) {
       expect(COPY[key], key).not.toBe("");
     }

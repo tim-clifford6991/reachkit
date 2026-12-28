@@ -65,6 +65,7 @@ import {
   seededVolume,
   SETUP_COMPLETED_ON,
   sweepNow,
+  UNSEEN_DRAFT_ID,
   writeEvidence,
 } from "./seed-rows";
 
@@ -130,8 +131,7 @@ export const PUBLISHER_ACCOUNT: AppAccount = Object.freeze({
   timeZone: "America/New_York",
 });
 
-/** A local business whose hosted address still waits for its DNS record,
- *  with its first page in review: `/app`'s connect state. */
+/** A local business whose hosted address still waits for its DNS record, with its first page in review: `/app`'s connect state. */
 export const UNCONNECTED_ACCOUNT: AppAccount = Object.freeze({
   userId: "00000000-0000-0000-0000-0000000000a6",
   siteId: "00000000-0000-0000-0000-0000000000b6",
@@ -181,15 +181,16 @@ const SETUP_STAGE_TIMES = {
 const SETUP_REPORT_AT = "2026-09-05T09:00:00.000Z";
 const SETUP_REPORT_SCORE = 44;
 
-/** Each account's own address, never mailed: the session is minted onto the stub (`seededSessionCookie`). */
 const EMAIL_OF: Readonly<Record<string, string>> = {
-  [LIVE_ACCOUNT.userId]: "layout-sweep@example.com", // an owner in CI, so the owner's own screens are measured
+  [LIVE_ACCOUNT.userId]: "layout-sweep@example.com", // an owner in CI, so the owner's own screens are measured; none is ever mailed
   [SETUP_ACCOUNT.userId]: "layout-sweep-setup@example.com",
   [WEEK_ZERO_ACCOUNT.userId]: "layout-sweep-week0@example.com",
   [PUBLISHER_ACCOUNT.userId]: "layout-sweep-publisher@example.com",
   [UNCONNECTED_ACCOUNT.userId]: "layout-sweep-unconnected@example.com",
   "00000000-0000-0000-0000-0000000000a8": "layout-sweep-thin-market@example.com", // seed-thin-market.ts
   "00000000-0000-0000-0000-0000000000aa": "layout-sweep-unpaid@example.com", // seed-unpaid.ts
+  "00000000-0000-0000-0000-0000000000ab": "layout-sweep-free-page@example.com", // seed-free-page.ts
+  "00000000-0000-0000-0000-0000000000ac": "layout-sweep-first-page@example.com", // seed-first-page.ts
 };
 
 /**
@@ -407,6 +408,11 @@ export function seedLiveAccount(): void {
     rivals: LIVE_RIVALS,
     publishing: LIVE_PUBLISHING,
   });
+  // A page that waits for its customer's press, on no day.
+  sql(
+    `insert into drafts (id, opportunity_id, site_id, state, title, body_md, hard_rules_passed, claim_check, transitions) select '${UNSEEN_DRAFT_ID}', d.opportunity_id, d.site_id, 'needs_attention', 'Which onboarding tool fits a team of ten?', d.body_md, true, ` +
+      `(select claim_check from drafts where id = '${LIVE_DRAFT_ID}'), '[{"from":"generating","to":"needs_attention","at":"2026-09-07T06:00:00.000Z","reason":"unseen"}]'::jsonb from drafts d where d.id = '${LIVE_DRAFTS[2]!.id}';`
+  );
   // Its week opens on Monday, not on the day the row was inserted.
   sql(`update sites set created_at = '${LIVE_ACCOUNT.createdAt.toISOString()}' where id = '${LIVE_ACCOUNT.siteId}';`);
   seedMeasuredWeeks(LIVE_ACCOUNT);
@@ -455,24 +461,23 @@ export function seedUnconnectedAccount(): void {
     publishing: WEEK_ZERO_PUBLISHING,
   });
   sql(
-    `insert into destinations (site_id, kind, config, health, health_reason, hostname, hostname_state, created_at) values ` +
-      `('${siteId}', 'hosted', null, 'expired', 'dns_unset', '${UNCONNECTED_HOST}', 'pending_dns', '${HOSTED_SITE_EDGE_FROM}');`
+    `insert into destinations (site_id, kind, health, health_reason, hostname, hostname_state, created_at) values ` +
+      `('${siteId}', 'hosted', 'expired', 'dns_unset', '${UNCONNECTED_HOST}', 'pending_dns', '${HOSTED_SITE_EDGE_FROM}');`
   );
 }
 
 export function seedWeekZeroAccount(): void {
-  const { siteId, domain } = WEEK_ZERO_ACCOUNT;
   seedSite(WEEK_ZERO_ACCOUNT, {
     drafts: [{ id: WEEK_ZERO_DRAFT_ID, state: "in_review", title: "How teams pick an onboarding tool" }],
     publishing: WEEK_ZERO_PUBLISHING,
   });
 
-  // The deep pass's own reading, on the deep scan `seedSite` wrote. Its
-  // `scoreAndBand` is unmeasured: a deep pass reads the market, and the
-  // weekly score is the weekly pass's — which is the whole reason S13's
-  // score tile shows a dash with its first-due date under it. The
-  // `scans_verdict_score_consistency` constraint is satisfied by leaving
-  // the `score` column null beside it.
+  seedDeepReport(WEEK_ZERO_ACCOUNT);
+}
+
+/** The complete report a finished deep pass leaves on the scan `seedSite` wrote. */
+export function seedDeepReport({ siteId, domain }: AppAccount): void {
+  // Its `scoreAndBand` is unmeasured, as the weekly score is the weekly pass's; `scans_verdict_score_consistency` then needs `score` left null.
   const measuredAt = new Date(`${DEEP_PASS_ON}T09:00:00.000Z`);
   const base = fullSections();
   const report = assembleReport({
@@ -778,8 +783,8 @@ export function seedLongReadAs(): void {
 export function seedLedger(): void {
   const [ownScan] = rows(`select id from scans where site_id = '${LIVE_ACCOUNT.siteId}' order by created_at limit 1;`);
   const [freeScan] = rows(`select id from scans where tier = 'free' order by created_at limit 1;`);
+  const [ownDraft] = rows(`select id from drafts where site_id = '${LIVE_ACCOUNT.siteId}' and state = 'published' order by created_at limit 1;`);
   const at = sweepNow().getTime();
-  // US cents for the day's draft: 280 is past €2 and 190 past €1.50 at any rate near today's.
   const draftCents = (day: number) => (day === 5 ? 280 : day === 3 ? 190 : 4.1);
   const calls: string[] = [];
   for (let day = 0; day < 7; day++) {
@@ -793,27 +798,26 @@ export function seedLedger(): void {
     ] as const) {
       if (scan === undefined) continue;
       calls.push(
-        `('${scan}', '${source}', 'sweep-${day}-${source}', 1, ${cents}, ${cents}, ${billed ?? "null"}, '${payload}'::jsonb, timestamptz '${when}')`
+        `('${scan}', '${source}', 'sweep-${day}-${source}', 1, ${cents}, ${cents}, ${billed ?? "null"}, '${payload}'::jsonb, timestamptz '${when}', ${source === "generate.write" && ownDraft !== undefined ? `'draft', '${ownDraft}'` : "null, null"})`
       );
     }
   }
   if (calls.length > 0) {
-    sql(`insert into fetches (scan_id, source, cache_key, policy_version, reserved_cents, cost_cents, billed_cents, payload, created_at) values ${calls.join(", ")};`);
+    sql(`insert into fetches (scan_id, source, cache_key, policy_version, reserved_cents, cost_cents, billed_cents, payload, created_at, activity, draft_id) values ${calls.join(", ")};`);
   }
   const yesterday = new Date(at - 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
   sql(
-    `insert into vendor_days (vendor, day, kind, domain, billed_cents, currency, estimated_cents, source) values ` +
-      `('dataforseo', '${yesterday}', 'usage', '', 21.4, 'usd', null, 'balance'), ` +
-      `('stripe', '2026-08-01', 'fixed', '', 99, 'eur', null, 'stripe_fees'), ` +
-      `('vercel', '2026-08-01', 'fixed', '', null, 'usd', null, 'not_reported');`
+    `insert into vendor_days (vendor, day, kind, billed_cents, currency, source) values ` +
+      `('dataforseo', '${yesterday}', 'usage', 21.4, 'usd', 'balance'), ` +
+      `('stripe', '2026-08-01', 'fixed', 99, 'eur', 'stripe_fees'), ` +
+      `('vercel', '2026-08-01', 'fixed', null, 'usd', 'not_reported');`
   );
 }
 
 /**
  * The founder who is still in setup (issue #272): paid, no answers, a deep
  * pass under way, and no `setup_completed_at`, so `seedSite` (which stamps
- * one) is the wrong writer. The completed report is REQ-021 c6's denser arm:
- * with it the market card renders its inferred arm and the address is filled.
+ * one) is the wrong writer. With its completed report the address is filled.
  */
 export function seedSetupAccount(): void {
   const { userId, siteId, domain, timeZone } = SETUP_ACCOUNT;
@@ -837,16 +841,8 @@ export function seedSetupAccount(): void {
   );
   // A hosted address waiting for its record, dated from the cutover so `/setup/connect` draws the site's own value.
   sql(
-    `insert into destinations (site_id, kind, config, health, health_reason, hostname, hostname_state, created_at) values ` +
-      `('${siteId}', 'hosted', null, 'expired', 'dns_unset', '${DEFAULT_HOSTED_LABEL}.${domain}', 'pending_dns', '${HOSTED_SITE_EDGE_FROM}');`
-  );
-
-  // What the crawl read of the site, so Check draws its pages-read figure and each section's reading.
-  sql(
-    `insert into site_profiles (domain, site_name, products, claims, voice, pages_read) values ` +
-      `('${domain}', 'Newco Books', '["Monthly bookkeeping", "Payroll for small teams"]'::jsonb, ` +
-      `'["Books closed in five working days"]'::jsonb, ` +
-      `'{"text": "Plain and direct. Short sentences, no jargon.", "tone": "plain", "person": "second", "claimsToAvoid": ["Cheapest in town"]}'::jsonb, 12);`
+    `insert into destinations (site_id, kind, health, health_reason, hostname, hostname_state, created_at) values ` +
+      `('${siteId}', 'hosted', 'expired', 'dns_unset', '${DEFAULT_HOSTED_LABEL}.${domain}', 'pending_dns', '${HOSTED_SITE_EDGE_FROM}');`
   );
 
   const measuredAt = new Date(SETUP_REPORT_AT);
@@ -1105,13 +1101,7 @@ export function seedSite(
     // deliberately so the live sweep photographs the omitted arm rather
     // than only the fixture route's grounded one — the arm the finding was
     // raised against is the arm the baselines hold.
-    //
-    // The *other* half of #268 — a record with no scan behind it — cannot
-    // be seeded at all: `opportunities.scan_id` is `not null references
-    // scans (id)`, so no row here can point at a scan that is not there.
-    // It is reachable in production through a deleted or unreadable
-    // opportunity, and `tests/publish/record/record.test.ts` holds it
-    // against the database double instead.
+    // A record with no scan behind it cannot be seeded; `tests/publish/record/record.test.ts` holds it.
     const bodyMd =
       draft.bodyMd ??
       "A paragraph of body copy, so the draft view renders a page rather than an empty one";

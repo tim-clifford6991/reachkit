@@ -20,7 +20,7 @@ import { briefOf, type Brief, type ReasonRow } from "./brief";
 import { cardLineFor, chipOf, LED_TO, named, stateLineOf, typeOf } from "./card-lines";
 import { addDays, dayKeyOf, dayNumber, fullDate, weekdayShort, type DayKey } from "./dates";
 import { EMPTY_ACCOUNT_COPY_KEY, isLawCause, isSupplyCause, stopForEmptyDay, type OneLineCause } from "./empty";
-import { dayStateOf, pagesThisWeek, type DayCell, type DayEnd, type PageOnDay, type WeekModel } from "./month";
+import { dayStateOf, isFree, pagesThisWeek, type DayCell, type DayEnd, type PageOnDay, type WeekModel } from "./month";
 import type { PlanHeadFacts } from "./provider";
 import { type DayState } from "./stages";
 import { weekGoesLive } from "./WeekCard";
@@ -34,6 +34,8 @@ export interface ScreenHead {
   line: string | null;
   /** What holds the pages, stated in place of the go-live clause. */
   held: string | null;
+  /** What holds the week is fixed on Overview, so its line links there. */
+  heldOnOverview: boolean;
   /** The week's pages counted by the type each chip says; `null` with no page. */
   mix: string | null;
   /** The line names the time the week's pages go live. */
@@ -165,7 +167,9 @@ function mixOf(week: WeekModel): string | null {
 
 export function headOf(facts: PlanHeadFacts, week: WeekModel): ScreenHead {
   const pages = pagesThisWeek(week);
-  const time = weekGoesLive(week, facts.publishTime);
+  // A first page still to go live has its own moment, which its card says.
+  const own = [...week.cells, ...week.after].some(({ page }) => page?.first === true && page.publishAt !== null);
+  const time = own ? null : weekGoesLive(week, facts.publishTime);
   const check = checkDays(facts, week.today);
   const next = shortDay(check.next);
   const chosen = check.chosen === null ? null : shortDay(check.chosen);
@@ -182,6 +186,7 @@ export function headOf(facts: PlanHeadFacts, week: WeekModel): ScreenHead {
           ? copy("calendar.head.line.held", { date: chosen, next })
           : copy("calendar.head.line", { date: chosen, time, next }),
     held: week.held === null ? null : copy(HELD_COPY_KEY[week.held]),
+    heldOnOverview: week.held === "address_waiting" || week.held === "destination_broken",
     mix: mixOf(week),
     timed: chosen !== null && time !== null,
     foot: {
@@ -344,7 +349,7 @@ function cardOf(
     const lines =
       state === "stopped" && stateLine !== null
         ? [stateLine, ...(cell.day < week.today ? [] : [copy("calendar.pane.stopped.next", { weekday: weekdayLong(cell.day) })])]
-        : state === "skipped" && stateLine !== null
+        : (state === "skipped" || isFree(cell.ending)) && stateLine !== null
           ? [stateLine]
           : emptyAccount(cell, week);
     return { ...base, kind: null, title: null, lines: [], pane: { kind: "lines", date, lines } };

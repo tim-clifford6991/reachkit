@@ -58,7 +58,6 @@ function seed(destination: { kind: "hosted"; hostname: string; state: "pending_d
       hostname_state: destination.state,
       hostname_checked_at: CHECKED_AT,
       created_at: SET_UP_AT,
-      config: null,
       health: "ok",
       health_reason: null,
       deleted_at: null,
@@ -84,25 +83,19 @@ function boardOrder(customer: { label: string; domain: string }): string[] {
     copy("overview.connect.lead.ready"),
     copy("overview.connect.eyebrow"),
     copy("overview.connect.title"),
-    copy("overview.connect.step.open"),
-    copy("overview.connect.step.open.line", { domain: customer.domain }),
-    copy("overview.connect.step.paste"),
-    copy("overview.connect.step.rest"),
-    copy("overview.connect.step.rest.line", { host: `${customer.label}.${customer.domain}` }),
-    "Type",
+    copy("setup.connect.record.title.unknown", { domain: customer.domain }),
+    copy("setup.connect.safe", { host: `${customer.label}.${customer.domain}` }),
     "CNAME",
-    "Name",
     customer.label,
-    "Value",
     EDGE,
+    copy("setup.connect.wait"),
+    copy("setup.connect.wait.close"),
     copy("overview.connect.check"),
     copy("overview.connect.checked", { time: "9:00 AM" }),
-    copy("settings.destination.check.wait"),
-    copy("overview.connect.other"),
-    copy("setup.connect.steps.guide"),
-    copy("overview.connect.later"),
+    copy("setup.connect.send.label"),
     copy("overview.connect.page.eyebrow"),
     TITLE,
+    copy("overview.connect.waiting"),
     copy("overview.connect.page.read"),
     copy("overview.connect.progress"),
   ];
@@ -153,7 +146,7 @@ beforeAll(async () => {
 }, 60_000);
 
 describe("Overview for an address not connected yet", () => {
-  it.each([PLUMBER, SAAS])("$domain: the board's head, steps, values, check, other ways and first page, in order", async (customer) => {
+  it.each([PLUMBER, SAAS])("$domain: the board's head, steps, one record, check, send and first page, in order", async (customer) => {
     seed({ kind: "hosted", hostname: `${customer.label}.${customer.domain}`, state: "pending_dns" });
     const { h1, html, text } = await screen();
 
@@ -163,9 +156,6 @@ describe("Overview for an address not connected yet", () => {
       const next = text.indexOf(line, at + 1);
       expect(next, `"${line}" after position ${at}`).toBeGreaterThan(at);
       at = next;
-    }
-    for (const key of ["overview.connect.copy.type", "overview.connect.copy.name", "overview.connect.copy.value"] as const) {
-      expect(html).toContain(`aria-label="${copy(key)}"`);
     }
     expect(html).toContain(`data-host="${customer.label}.${customer.domain}"`);
   });

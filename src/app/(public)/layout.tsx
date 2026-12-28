@@ -47,6 +47,8 @@ import { Motion } from "./_chrome/Motion";
 import { ENTER_PUBLIC } from "@/ui/motion";
 import ReachKitDocument from "../_root/document";
 
+const CHROME = "contents group-has-[[data-own-frame]]/shell:hidden";
+
 export default function PublicLayout({ children }: { children: React.ReactNode }): React.JSX.Element {
   return (
     // A column at least the viewport tall, so the footer sits at the bottom of a short page.
@@ -54,9 +56,10 @@ export default function PublicLayout({ children }: { children: React.ReactNode }
     // what the chrome leaves. A root layout, so it renders ReachKit's document.
     <ReachKitDocument>
       <div data-public-shell className={`group/shell flex min-h-svh flex-col ${ENTER_PUBLIC}`}>
-        <Header />
+        {/* A page that draws its own frame stands alone, as the app does. */}
+        <div className={CHROME}><Header /></div>
         {children}
-        <Footer />
+        <div className={CHROME}><Footer /></div>
         <Motion />
       </div>
     </ReachKitDocument>

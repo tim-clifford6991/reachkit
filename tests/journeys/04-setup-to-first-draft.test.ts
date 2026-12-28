@@ -1,6 +1,6 @@
 // tests/journeys/04-setup-to-first-draft.test.ts — BUILD §3, §4.3
 //
-// Journey: the three setup decisions → the deep pass → the release latch →
+// Journey: saving the website → the deep pass → the release latch →
 // `/app` with the first page already on the calendar (JN-002 steps 3–9).
 //
 // End to end, at the seams: everything the product owns is real, from the setup screen and `POST /api/setup` through
@@ -23,7 +23,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { withNuqsTestingAdapter } from "nuqs/adapters/testing";
 import { fakeDb, type DbQuery } from "../scan/run/harness";
 import {
   memoryStore as opportunityMemoryStore,
@@ -31,7 +30,7 @@ import {
   type MemoryState as OpportunityState,
 } from "../opportunities/memory-store";
 import type { FetchOutcome } from "../../src/lib/egress/types";
-import { setBillingStore, setIdentityAuth, setOpportunityStore } from "../stores";
+import { setBillingStore, setIdentityAuth, setOpportunityStore, setSiteLocaleStore } from "../stores";
 
 // ── Postgres ────────────────────────────────────────────────────────────
 
@@ -255,8 +254,10 @@ const PAID_AT = new Date("2026-09-06T08:00:00.000Z");
 interface SiteRow {
   id: string;
   user_id: string;
-  domain: string;
+  domain: string | null;
   category: string | null;
+  country: string | null;
+  language: string | null;
   competitors: string[] | null;
   created_at: string;
   setup_completed_at: string | null;
@@ -280,6 +281,8 @@ function freshSite(): SiteRow {
     user_id: USER_ID,
     domain: DOMAIN,
     category: null,
+    country: null,
+    language: null,
     competitors: null,
     created_at: PAID_AT.toISOString(),
     setup_completed_at: null,
@@ -334,7 +337,7 @@ function answerQuery(query: DbQuery): unknown[] | null {
     (!filters.has("user_id") || filters.get("user_id") === site.user_id);
   if (!mine) return [];
 
-  if (query.verb === "select") return [{ ...site }];
+  if (query.verb === "select") return [{ ...site, users: ACCOUNT_ROW }];
   if (query.verb !== "update") return [];
 
   // `set … where setup_released_at is null` — the latch's one conditional
@@ -366,17 +369,9 @@ const { passProgressFor } = await import("../../src/lib/scan/deep/progress");
 const { lastPass } = await import("../../src/lib/scan/deep/pass-end");
 const { isReleased, deadlineFrom } = await import("../../src/lib/scan/deep/release");
 const { committedWeek, opportunityById, planFirstWeek, supplyDepth } = await import("../../src/lib/opportunities");
-const [{ SetupForm }, { setupWords }] = await Promise.all([import("../../src/app/(account)/setup/SetupForm"), import("../../src/app/(account)/setup/words")]);
-const { assembleSetup } = await import("../../src/app/(account)/setup/_setup/facts");
-const { FIXTURE_SETUP_FACTS } = await import("../app/setup/facts");
 
-/** The three decisions, as the one submit carries them. */
-const THE_THREE_DECISIONS = {
-  domain: DOMAIN,
-  category: "project management software for agencies",
-  competitors: [...RIVALS],
-  destination: { kind: "hosted" as const, label: "content" },
-};
+/** What saving Site sends. */
+const THE_SITE = { step: "finish", domain: DOMAIN, timezone: TIME_ZONE };
 
 let realSetTimeout: typeof setTimeout;
 
@@ -395,6 +390,8 @@ beforeEach(() => {
   modelCalls.length = 0;
   vendorRequests.length = 0;
   site = freshSite();
+  // The site row holds the country and language, as in production.
+  setSiteLocaleStore(null);
   // The one site, for the reads that ask for a single row — §9's own
   // publishing settings among them (#175).
   db.singles.set("sites", site as unknown as Record<string, unknown>);
@@ -451,12 +448,10 @@ afterEach(() => {
 // ── The journey, in the steps a founder takes ───────────────────────────
 
 /** Step 3 — the one submit. */
-async function submitTheThree(
-  over: Partial<typeof THE_THREE_DECISIONS> | Record<string, unknown> = {}
+async function saveTheSite(
+  over: Record<string, unknown> = {}
 ): Promise<{ status: number; body: Record<string, unknown> }> {
-  const body = { ...THE_THREE_DECISIONS, ...over };
-  // Leaving Check already wrote the market and the rivals; the finish writes neither.
-  Object.assign(site, { category: body.category, competitors: body.competitors });
+  const body = { ...THE_SITE, ...over };
   const response = await setupRoute(
     new Request("https://app.example.com/api/setup", {
       method: "POST",
@@ -501,110 +496,43 @@ async function readTheCalendar(now = new Date("2026-09-06T12:00:00.000Z")) {
   return { month, facts, model: assembleMonth(facts, month) };
 }
 
-/** A whole onboarding: the three decisions, and the pass they start. */
+/** A whole onboarding: the website saved, and the pass it starts. */
 async function untilTheFounderIsReleased(): Promise<void> {
-  const submitted = await submitTheThree();
+  const submitted = await saveTheSite();
   expect(submitted.status).toBe(200);
   await runTheQueuedPass();
 }
 
 const JOURNEY_TIMEOUT_MS = 60_000;
 
-describe("three decisions → deep pass → the first page already on the calendar (JN-002 steps 3–9)", () => {
-  it("step 3 — the three steps (docs/SPEC.md §5 Three saved steps) each ask their own, and the finish carries those and nothing else", async () => {
-    const model = assembleSetup({ ...FIXTURE_SETUP_FACTS, cnameTarget: "content.example.com" });
-    // The step on screen is the URL's, so each render names it.
-    const onStep = (step: string): string =>
-      renderToStaticMarkup(
-        createElement(
-          withNuqsTestingAdapter({ searchParams: { step } }),
-          null,
-          createElement(SetupForm, { model, words: setupWords() })
-        )
-      );
-
-    // Each step's own, and only that step's.
-    expect(onStep("site")).toContain("setup.address.label");
-    expect(onStep("site")).not.toContain("setup.competitors.title");
-    expect(onStep("check")).toContain("setup.competitors.title");
-    const publishing = onStep("publishing");
-    expect(publishing).toContain("setup.connect.check");
-    // Nothing that tunes the engine is on any of them (REQ-025 c1).
-    for (const step of ["site", "check", "publishing"]) {
-      const html = onStep(step).toLowerCase();
-      for (const forbidden of ["cadence", "cap", "model", "questions per"]) {
-        expect(html, `${step}/${forbidden}`).not.toContain(`setup.${forbidden}`);
-      }
+describe("the website → deep pass → the first page already on the calendar (JN-002 steps 3–9)", () => {
+  it("step 3 — an empty address filled in and saved once keeps the country the address names, and one that names none is left to the pass", async () => {
+    for (const [domain, country, language] of [["acme.de", "DE", "de"], ["acme-shop.com", null, null]] as const) {
+      Object.assign(site, { domain: null, country: null, language: null, setup_completed_at: null });
+      resolving.add(domain);
+      const opens = await (await import("../../src/app/(account)/setup/_setup/provider")).readLocaleFor("");
+      expect((await saveTheSite({ domain, ...(opens === "" ? {} : { locale: opens }) })).status).toBe(200);
+      expect(site).toMatchObject({ domain, country, language, timezone: TIME_ZONE });
     }
-
-    // A field absent from `SetupSubmission` is dropped.
-    const withExtra = await submitTheThree({ veto_hours: 0 } as Record<string, unknown>);
-    expect(withExtra.status).toBe(200);
-    expect(jobEvents.filter((e) => e.name === "weekly/refresh/subject")).toHaveLength(1);
   });
 
-  it("step 3 — a free scan that named no market still opens setup on its address, the market card asking", async () => {
-    const [{ readReportFor }, { FIXTURE_REPORT }] = await Promise.all([import("../../src/app/(account)/setup/_setup/provider"), import("../../src/app/(public)/scan/[domain]/_fixture/states")]);
-    scanRows.push({ domain: DOMAIN, tier: "free", is_current: true, report: { ...FIXTURE_REPORT, domain: DOMAIN, market: { kind: "unmeasured", reason: "not_attempted", at: "2026-11-13T15:47:00.000Z" } } });
-    const { state } = assembleSetup({ ...FIXTURE_SETUP_FACTS, concluded: null, saved: null, measured: { domain: DOMAIN, report: await readReportFor(DOMAIN) } });
-    expect([state.address.state, state.siteDomain, state.market.state]).toEqual(["measured", DOMAIN, "empty"]);
-  });
+  it("step 3 — a setup half done before keeps every answer it stored, and a changed address clears the old site's", async () => {
+    const held = { voice_text: "Blunt and short.", voice_edited_at: "2026-09-06T12:00:00.000Z", category: "old market", competitors: ["old-rival.com"], country: "GB", language: "en", market: { current: { category: "old market" }, rivalsOverridden: true }, setup_step: "publishing" };
+    Object.assign(site, held);
+    const edited = () => db.queries.filter((q) => q.table === "site_profile_edits" && q.verb === "upsert").map((q) => [Object.values(q.values?.added as object).flat(), q.values?.job, q.values?.answers]);
+    expect((await saveTheSite()).status).toBe(200);
+    expect(site).toMatchObject({ voice_text: held.voice_text, category: held.category, competitors: held.competitors, country: "GB", market: { rivalsOverridden: true } });
+    expect(edited()).toEqual([]);
 
-  it("step 3 — Check changes one field in each section, and each lands on the row its old step wrote", async () => {
-    site.timezone = null;
-    const response = await setupRoute(
-      new Request("https://app.example.com/api/setup", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({
-          step: "check",
-          // Your market and competitors: the market and one rival changed.
-          category: "client portals for agencies",
-          competitors: ["asana.com", "basecamp.com"],
-          // Your business: one item added, *What you do* reworded.
-          lists: { products: ["retainer billing"] },
-          job: "We run agencies' projects",
-          // Five things only you know: one answered.
-          answers: { buyers: "Agencies, because they bill by the hour." },
-          // Your voice: the founder's own words.
-          voiceText: "Blunt and short.",
-          timezone: "Europe/Lisbon",
-        }),
-      }),
-      undefined
-    );
-    expect(response.status).toBe(200);
-
-    expect(site.category).toBe("client portals for agencies");
-    expect(site.competitors).toEqual(["asana.com", "basecamp.com"]);
-    const row = site as unknown as Record<string, unknown>;
-    expect(row.voice_text).toBe("Blunt and short.");
-    expect(site.timezone).toBe("Europe/Lisbon");
-    const edits = db.queries.filter((q) => q.table === "site_profile_edits" && q.verb === "upsert").at(-1)?.values as
-      | { added: Record<string, string[]>; job: string; answers: Record<string, string> }
-      | undefined;
-    expect(edits?.added.products).toContain("retainer billing");
-    expect(edits?.job).toBe("We run agencies' projects");
-    expect(edits?.answers.buyers).toBe("Agencies, because they bill by the hour.");
-    // Check confirms the rivals, so it starts the pass, and the founder resumes on Connect.
-    expect(jobEvents.filter((event) => event.name === "weekly/refresh/subject")).toHaveLength(1);
-    expect(row.setup_step).toBe("publishing");
-  });
-
-  it("step 3 — a changed address saved on Site clears the old site's corrections, answers and voice", async () => {
-    Object.assign(site, { voice_text: "Blunt and short.", voice_edited_at: "2026-09-06T12:00:00.000Z", category: "old market", competitors: ["old-rival.com"], market: { current: { category: "old market" }, rivalsOverridden: true } });
+    Object.assign(site, { setup_completed_at: null });
     resolving.add("acme-corrected.com");
-    const save = (domain: string) => setupRoute(new Request("https://app.example.com/api/setup", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ step: "site", domain }) }), undefined);
-    expect((await save(DOMAIN)).status).toBe(200);
-    expect(db.queries.filter((q) => q.table === "site_profile_edits" && q.verb === "upsert")).toEqual([]);
-    expect((await save("acme-corrected.com")).status).toBe(200);
-    const cleared = db.queries.filter((q) => q.table === "site_profile_edits" && q.verb === "upsert").map((q) => [Object.values(q.values?.added as object).flat(), q.values?.job, q.values?.answers]);
-    expect(cleared).toEqual([[[], null, {}]]);
-    expect(site).toMatchObject({ domain: "acme-corrected.com", voice_text: null, category: null, competitors: [], market: { current: null, rivalsOverridden: false } });
+    expect((await saveTheSite({ domain: "acme-corrected.com" })).status).toBe(200);
+    expect(edited()).toEqual([[[], null, {}]]);
+    expect(site).toMatchObject({ domain: "acme-corrected.com", voice_text: null, category: null, competitors: [], country: null, market: { current: null, rivalsOverridden: false } });
   });
 
   it("step 3 — the finish writes the mode-and-destination transaction and the stamp, and queues the pass", async () => {
-    const submitted = await submitTheThree();
+    const submitted = await saveTheSite();
     expect(submitted).toEqual({ status: 200, body: { ok: true, siteId: SITE_ID } });
     expect(site.domain).toBe(DOMAIN);
 
@@ -627,37 +555,19 @@ describe("three decisions → deep pass → the first page already on the calend
     ]);
 
     // A second submit starts no second pass (REQ-025 c4).
-    const again = await submitTheThree();
+    const again = await saveTheSite();
     expect(again).toEqual({ status: 422, body: { ok: false, refused: "already_complete" } });
     expect(jobEvents.filter((event) => event.name === "weekly/refresh/subject")).toHaveLength(1);
   });
 
-  it("step 3 — a read that fails while Details is saved stores nothing over the corrections, and the next press saves it all", async () => {
-    const press = () => setupRoute(new Request("https://app.example.com/api/setup", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ step: "check", category: THE_THREE_DECISIONS.category, competitors: [...RIVALS], lists: { products: ["retainer billing"] }, voiceText: "", timezone: null }) }), undefined);
-    const written = () => db.queries.filter((q) => q.table === "site_profile_edits" && q.verb === "upsert").map((q) => q.values?.facts_off);
-    const row = { site_id: SITE_ID, removed: {}, added: {}, job: null, seen: {}, facts_off: ["an old price"], answers: {} };
-    for (const unread of ["site_profile_edits", "site_profiles"]) {
-      db.answer = (query) => { if (query.table === unread && query.verb === "select") throw new Error("read failed"); return query.table === "site_profile_edits" ? [row] : answerQuery(query); };
-      expect([(await press()).status, written(), jobEvents]).toEqual([500, [], []]);
-    }
-    db.answer = (query) => (query.table === "site_profile_edits" ? [row] : answerQuery(query));
-    expect([(await press()).status, written(), jobEvents.length]).toEqual([200, [["an old price"]], 1]);
-  });
-
   // `kickOffFirstDraft` skips a site with no zone, so the submit carries the browser's.
-  it("step 3 — a site with no zone takes the browser's when Check is left, before the pass is queued, and the first-draft selection picks it", async () => {
+  it("step 3 — a site with no zone takes the browser's as Site is saved, before the pass is queued, and the first-draft selection picks it", async () => {
     site.timezone = null;
     db.rows.set("destinations", [{ site_id: SITE_ID }]);
     // Without it, the selection the kickoff makes skips this site.
     expect((await activeSites()).sites).toEqual([]);
 
-    const check = { step: "check", category: THE_THREE_DECISIONS.category, competitors: [...RIVALS], voiceText: "", timezone: "Europe/Lisbon" };
-    const saved = await setupRoute(
-      new Request("https://app.example.com/api/setup", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(check) }),
-      undefined
-    );
-    expect(saved.status).toBe(200);
-    const submitted = await submitTheThree();
+    const submitted = await saveTheSite({ timezone: "Europe/Lisbon" });
     expect(submitted).toEqual({ status: 200, body: { ok: true, siteId: SITE_ID } });
 
     expect(site.timezone).toBe("Europe/Lisbon");
@@ -670,7 +580,7 @@ describe("three decisions → deep pass → the first page already on the calend
     // Access first: a founder without it is told that, not that their
     // domain is wrong.
     setBillingStore(payingStore(() => false, supabaseBillingStore()));
-    expect((await submitTheThree({ domain: "not a domain" })).body).toEqual({
+    expect((await saveTheSite({ domain: "not a domain" })).body).toEqual({
       ok: false,
       refused: "no_active_access",
     });
@@ -678,11 +588,11 @@ describe("three decisions → deep pass → the first page already on the calend
     setBillingStore(payingStore(() => true, supabaseBillingStore()));
 
     // Then the payload, then DNS.
-    expect((await submitTheThree({ category: "  " })).body).toEqual({
+    expect((await saveTheSite({ domain: "not a domain" })).body).toEqual({
       ok: false,
-      refused: "market_missing",
+      refused: "not_a_domain",
     });
-    expect((await submitTheThree({ domain: "nowhere.example.net" })).body).toEqual({
+    expect((await saveTheSite({ domain: "nowhere.example.net" })).body).toEqual({
       ok: false,
       refused: "invalid_domain",
     });
@@ -691,7 +601,7 @@ describe("three decisions → deep pass → the first page already on the calend
       new Request("https://app.example.com/api/setup", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ domain: DOMAIN }),
+        body: JSON.stringify({ step: "check", category: "crm" }),
       }),
       undefined
     );
@@ -702,6 +612,8 @@ describe("three decisions → deep pass → the first page already on the calend
   it(
     "steps 4–8 — the deep pass runs the six stages, spends inside CAP_DEEP, and every cent of it is ledgered",
     async () => {
+      // The rivals the free report left on the site, which the pass sizes.
+      site.competitors = [...RIVALS];
       await untilTheFounderIsReleased();
 
       // One onboarding pass, in the one row it claimed, and every cent
@@ -777,23 +689,8 @@ describe("three decisions → deep pass → the first page already on the calend
         expect(row.target_query === null || typeof row.target_query === "string").toBe(true);
       }
 
-      // §7's first sentence: no model decides what an opportunity is. Every
-      // typing call was shown the type the evidence already derived and
-      // answered with that same type.
-      const typing = modelCalls.filter((call) => call.includes("Label an already-derived"));
-      expect(typing.length).toBeGreaterThan(0);
-      for (const call of typing) {
-        const asked = JSON.parse(call) as { derivedType: string; allowedTypes: string[] };
-        expect(asked.allowedTypes).toContain(asked.derivedType);
-      }
-
-      // Issue 798: the derivation is a step of its own, after the pass's,
-      // and the typing it paid for is ledgered against the pass's row, which
-      // is what the database sums into the row's cost.
+      // The derivation is a step of its own, after the pass's.
       expect(steps.filter((name) => !/^first-(?:week|draft)-/.test(name))).toEqual(["site-before", "deep-pass", "address-moved", "knowledge-base", "opportunities", "voice", "address-moved-before-draft", "release", "onboarding-mail", "re-measure"]);
-      const typed = db.queries.filter((q) => q.table === "fetches" && q.verb === "insert" && q.values?.source === "opportunity-typing");
-      expect(typed.reduce((total, q) => total + Number(q.values?.cost_cents), 0)).toBeGreaterThan(0);
-      expect(new Set(typed.map((q) => q.values?.scan_id))).toEqual(new Set([scanRows[0]!.id]));
     },
     JOURNEY_TIMEOUT_MS
   );
@@ -843,7 +740,7 @@ describe("three decisions → deep pass → the first page already on the calend
   it(
     "step 9 — the latch releases the founder once, and the waiting screen lets go",
     async () => {
-      const submitted = await submitTheThree();
+      const submitted = await saveTheSite();
       expect(submitted.status).toBe(200);
 
       // Before the pass ends: still running, a named step, no time of any

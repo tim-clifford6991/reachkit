@@ -5,7 +5,8 @@
 // It holds each question once: a stored item that rewords one before it is dropped. It grows freely to as many distinct questions as
 // the searches yield, at most `TRACKED_PROMPTS.PANEL`; after that at most `TRACKED_PROMPTS.ROTATION_SHARE` of it is replaced in any
 // `TRACKED_PROMPTS.ROTATION_WEEKS`, an item the searches no longer yield giving its place to one they now yield. A set of templates is
-// rebuilt whole as the panel once, under the restart mark.
+// rebuilt whole as the panel once, under the restart mark. The first wider questions take their places at once under the same mark, so no
+// count mixes the answers of the two sets; a search that gives way keeps its answers in the passes that asked it.
 //
 // Pure: no I/O and no clock of its own.
 import { TRACKED_PROMPTS } from "@/lib/config/constants";
@@ -19,6 +20,8 @@ export interface TrackedPrompt {
   text: string;
   /** The question ChatGPT is asked in the search's place; absent, it is asked the search. */
   question?: string;
+  /** A wider question (`GeneratedPrompt`). */
+  wider?: true;
   addedAt: string;
 }
 
@@ -60,6 +63,7 @@ export function parsePromptSet(value: unknown): PromptSet {
       kind: p.kind,
       text: p.text,
       ...(typeof p.question === "string" && p.question.trim() !== "" ? { question: p.question } : {}),
+      ...(p.wider === true ? { wider: true as const } : {}),
       addedAt: typeof p.addedAt === "string" ? p.addedAt : "",
     });
   }
@@ -75,15 +79,23 @@ export function parsePromptSet(value: unknown): PromptSet {
 /** The set this pass asks, from the stored one and the panel the searches yield today. The same object where nothing changed. */
 export function nextPromptSet(before: PromptSet, generated: readonly GeneratedPrompt[], now: Date, same: SameQuestion): PromptSet {
   const at = now.toISOString();
-  const entry = (p: GeneratedPrompt): TrackedPrompt => ({ id: promptId(p.text), kind: p.kind, text: p.text, ...(p.question === undefined ? {} : { question: p.question }), addedAt: at });
+  const entry = (p: GeneratedPrompt): TrackedPrompt => ({ id: promptId(p.text), kind: p.kind, text: p.text, ...(p.question === undefined ? {} : { question: p.question }), ...(p.wider === true ? { wider: true as const } : {}), addedAt: at });
   if (before.prompts.length === 0) return { ...before, prompts: generated.map(entry), rotations: [] };
   if (before.prompts.some((p) => p.kind !== "search")) return generated.length === 0 ? before : { prompts: generated.map(entry), rotations: [], rebuiltAt: at };
 
-  const asks = (held: TrackedPrompt, p: GeneratedPrompt): boolean => held.id === promptId(p.text) || same(held.text, p.text);
+  const asks = (held: TrackedPrompt, p: GeneratedPrompt): boolean => held.id === promptId(p.text) || held.question === p.text || same(held.text, p.text);
   const distinct = distinctOf(before.prompts, same);
   // A stored set over the cap keeps the items today's searches still yield, then the others in stored order.
   const rank = (held: TrackedPrompt): number => (generated.some((p) => asks(held, p)) ? 0 : 1);
   const prompts = distinct.length <= TRACKED_PROMPTS.PANEL ? distinct : [...distinct].sort((x, y) => rank(x) - rank(y)).slice(0, TRACKED_PROMPTS.PANEL);
+  const first = prompts.some((held) => held.wider) ? [] : generated.filter((p) => p.wider && !prompts.some((held) => asks(held, p)));
+  if (first.length > 0) {
+    const places = Math.max(prompts.length, generated.length) - first.length;
+    const more = generated.filter((p) => !p.wider && !prompts.some((held) => asks(held, p))).map(entry);
+    // Today's searches before the older stored ones, so a second run the same day finds none left to swap in.
+    const kept = [...prompts.filter((held) => rank(held) === 0), ...more, ...prompts.filter((held) => rank(held) === 1)].slice(0, places);
+    return { ...before, prompts: [...kept, ...first.map(entry)], rebuiltAt: at };
+  }
   const dropped = before.prompts.length - prompts.length;
   const fresh = generated.filter((p) => !prompts.some((held) => asks(held, p)));
   if (fresh.length === 0 && dropped === 0) return before;

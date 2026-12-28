@@ -2,7 +2,7 @@
 import { wordsOf } from "@/lib/presentation/copy";
 import type { Words } from "@/lib/presentation/copy/fill";
 import { BROKEN_LINE_KEY, LINE_KEY, STATE_KEY } from "@/lib/publish/destinations/view";
-import { QUESTION_COPY } from "../../setup/_setup/business";
+import { QUESTION_COPY } from "./questions";
 import { DESTINATION_KEYS } from "../../_destination/words";
 import { ACCOUNT_NOTE_KEYS } from "@/lib/account/identity/notes";
 import { UNREACHABLE_BILLING_KEYS } from "./billing";
@@ -89,7 +89,7 @@ export const marketWords = () =>
     ...DIALOG, ...MARKET_REFUSALS,
     "settings.answer.could-not-ask", "settings.locale.note", "settings.market.category.starts-now", "settings.market.domain.starts-now", "settings.market.domain.unchanged",
     "settings.market.category.unchanged", "settings.market.category.cleared", "settings.market.overridden", "settings.market.consequence.market",
-    "settings.market.remeasure.action", "settings.market.remeasure.started", "settings.market.remeasuring",
+    "settings.market.remeasure.action", "settings.market.remeasure.started",
     "settings.market.title", "setup.locale.label", "setup.locale.option", "app.locale.also-serves.one", "app.locale.also-serves",
   ]);
 export type MarketWords = ReturnType<typeof marketWords>;

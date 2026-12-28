@@ -20,8 +20,8 @@ interface Read { search: string; engine: (typeof BATTERY_ENGINES)[number]; own: 
 type Counted = Omit<StoredReport, "freePage">;
 
 function answersRead(report: Counted): { by: "named" | "linked"; at: Date | string; reads: Read[] } {
-  // A comparison or branded prompt names its companies, some no longer tracked.
-  const asked = new Map((report.prompts?.asked ?? []).filter(({ kind }) => kind !== "comparison" && kind !== "branded").map((prompt) => [prompt.id, prompt.text]));
+  // A comparison or branded prompt names its companies, some no longer tracked; a wider question is not about the options a page compares.
+  const asked = new Map((report.prompts?.asked ?? []).filter(({ kind, wider }) => kind !== "comparison" && kind !== "branded" && !wider).map((prompt) => [prompt.id, prompt.text]));
   const named = (report.prompts?.answers ?? []).flatMap(({ promptId, engine, ...answer }): Read[] => {
     const search = asked.get(promptId);
     return search === undefined ? [] : [{ search, engine, own: answer.named || answer.linked, others: answer.rivals }];

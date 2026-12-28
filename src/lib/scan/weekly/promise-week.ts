@@ -6,6 +6,7 @@ import { opsEvents, type WeekResearch } from "@/lib/ops/events";
 import { dbAdmin } from "@/lib/db";
 import { everyRow } from "@/lib/db/rows";
 import { becameUpdate } from "@/lib/publish/record/needs-you";
+import { isTestCustomer } from "@/lib/test-customer/mark";
 import { addDays } from "./week";
 
 export type PromiseWeek = NonNullable<MarketWeek["promise"]>;
@@ -100,7 +101,7 @@ export async function readPromiseWeek(from: string, weekStart: string): Promise<
   ]);
   const [draftRows, dayRows] = [rowsOf(drafts, "the week's pages"), rowsOf(days, "the week's days")];
   const lines = rowsOf(sites, "the sites").flatMap((site) =>
-    site.domain === null || !ids.has(site.id) ? [] : promiseSite({
+    site.domain === null || isTestCustomer(site.domain) || !ids.has(site.id) ? [] : promiseSite({
       domain: site.domain,
       dates,
       drafts: (draftRows as PromiseDraft[]).filter((row) => row.site_id === site.id),

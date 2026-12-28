@@ -4,7 +4,8 @@ import { isWritingStop } from "@/lib/publish/record/needs-you";
 import type { Span } from "./correct";
 import { daysNear } from "@/lib/generate/pipeline/dated";
 import { addDays, DAY_MS } from "@/lib/scan/weekly/week";
-import type { CitedFact, FactChange } from "./detect";
+import { opsEvents, replaceOpsEvent } from "@/lib/ops/events";
+import type { CitedFact, Compared, FactChange, Judged } from "./detect";
 
 /** One page that states a set's old figure: the version that corrects it, or why it was left, and how often it was tried. */
 export interface SetPage {
@@ -62,6 +63,32 @@ export async function citedFacts(siteId: string): Promise<CitedFact[]> {
   const kept = (sets.data ?? []).filter((row) => Array.isArray(row.pages) && (row.pages as unknown as SetPage[]).some((page) => LEFT_THEIRS.includes(page.outcome))).map((row) => row.was);
   const facts = ((data ?? []) as unknown as { drafts: { factsUsed?: unknown } | null }[]).flatMap((row) => (Array.isArray(row.drafts?.factsUsed) ? (row.drafts.factsUsed as { passage?: unknown; url?: unknown }[]) : []));
   return facts.flatMap((fact) => (typeof fact?.passage === "string" && typeof fact.url === "string" && !kept.some((was) => was.includes(fact.passage as string)) ? [{ passage: fact.passage, url: fact.url }] : []));
+}
+
+/** The changed-fact calls this pass has bought, in every round and retry of its step. */
+export async function callsBought(scanId: string): Promise<number> {
+  const { data, error } = await dbAdmin().from("fetches").select("id").eq("scan_id", scanId).eq("source", "generate.fact_change");
+  if (error) throw new Error(`fact-changes: could not count the pass's calls: ${error.message}`);
+  return (data ?? []).length;
+}
+
+/** How far the site's last pass before this one judged; `null` where none has said. */
+export async function lastJudged(siteId: string, scanId: string): Promise<Judged | null> {
+  const read = (await opsEvents("facts_judged", { siteId, notCode: scanId }, { newest: true, limit: 1 }))[0]?.read;
+  return read?.at === undefined ? null : { at: read.at, left: read.left ?? {} };
+}
+
+/** Records how far this pass judged. A page not judged stays where the last pass left it, or at the read it was compared from where none
+ *  has said; one that failed also keeps when it was asked, so it waits behind the pages not asked since. */
+export async function storeJudged(siteId: string, scanId: string, a: { last: readonly Compared[]; stands: Judged | null; unjudged: readonly string[]; failed: readonly string[] }): Promise<void> {
+  if (a.last.length === 0) return;
+  const at = new Date(Math.max(...a.last.map((page) => page.after.at.getTime()))).toISOString();
+  const left = Object.fromEntries(a.unjudged.map((url) => {
+    const held = a.stands?.left[url], from = Math.min(...a.last.filter((page) => page.after.url === url).map((page) => page.before.at.getTime()));
+    const asked = a.failed.includes(url) ? at : held?.asked;
+    return [url, { to: held?.to ?? a.stands?.at ?? new Date(from).toISOString(), ...(asked === undefined ? {} : { asked }) }];
+  }));
+  await replaceOpsEvent("facts_judged", siteId, scanId, { at, left });
 }
 
 /** `scanId` moves a Settings set, stored between passes, to the pass that first tries it. */

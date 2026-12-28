@@ -142,7 +142,7 @@ export function packToday(pack: unknown, world: Pick<RecheckWorld, "facts" | "pr
   const { fitFact, worked, ...held } = pack as { facts: unknown[]; fitFact?: unknown; worked?: string[]; business?: { market?: Record<string, unknown> | null } };
   const profile = world.profile == null ? null : forItsBuyers({ facts: world.facts, profile: world.profile }, pageBuyers({ site: world.site, opportunity: world.opportunity, market: (held.business?.market ?? null) as PackInputs["market"], profile: world.profile })).profile;
   const sums = (side: "from" | "to") => spans.flatMap((span) => summedIn(span[side])?.is ?? []), gone = sums("from");
-  return { ...held, ...(worked === undefined ? {} : { worked: [...new Set([...worked.filter((is) => !gone.includes(is)), ...sums("to")])] }), ...(fitFact === undefined || isOld(fitFact, world.facts, language) ? {} : { fitFact }), ...(profile === null ? {} : { profile }), facts: held.facts.filter((fact) => !isOld(fact, world.facts, language)) };
+  return { ...held, ...(worked === undefined ? {} : { worked: [...new Set([...worked.filter((is) => !gone.includes(is)), ...sums("to")])] }), ...(fitFact === undefined || isOld(fitFact, world.facts, language) ? {} : { fitFact }), ...(profile === null ? {} : { profile }), facts: held.facts.filter((fact) => !isOld(fact, world.facts, language)).map((fact) => (isOld({ ...(fact as object), passage: (fact as { before?: unknown }).before }, world.facts, language) ? { ...(fact as object), before: undefined } : fact)) };
 }
 
 /** The figures and quotes of the whole article only a passage its site no longer states carried, for the record: a correction

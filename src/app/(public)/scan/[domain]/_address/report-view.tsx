@@ -7,6 +7,7 @@
 import type React from "react";
 import { CircleAlert } from "lucide-react";
 import { Surface } from "@/ui/layout";
+import { flowOpen, turned } from "@/lib/free-page/turn";
 import { copy, type CopyKey } from "@/lib/presentation/copy";
 import type { ScoreFactorName } from "@/lib/measure/score";
 import { COUNTRIES, isCountry, isLanguage, measuredLocale } from "@/lib/locale/locales";
@@ -178,7 +179,7 @@ function ReadsDifferentlyLine(p: { report: StoredReport; shown: boolean }): Reac
   const readOn = writePageDate(new Date(p.report.rescoredAt ?? p.report.verdict.measuredAt), "UTC");
   return (
     <p className="col-span-full text-sm text-base-content/70" data-testid="report-reads-differently">
-      {copy("report.reads-differently", { date: readOn })}
+      {turned("report.reads-differently", { date: readOn })}
     </p>
   );
 }
@@ -221,7 +222,7 @@ function MeasuredInLine(p: { report: StoredReport }): React.JSX.Element | null {
   if (fellBack === undefined) return null;
   if (isCountry(fellBack.country)) {
     return line(
-      copy("report.locale.country-read-as", {
+      turned("report.locale.country-read-as", {
         ...where,
         readLanguage: named(fellBack.language ?? measured.language, languages),
         readCountry: named(fellBack.country, countries),
@@ -382,12 +383,16 @@ export function ReportView(p: {
   };
   offer?: Pick<NonNullable<Parameters<typeof PricingCard>[0]>, "refused" | "taken">;
 }): React.JSX.Element {
-  const { report, notice, control, correction } = p.state;
+  const { report, notice } = p.state;
+  // Once the free page is open no visitor has a report measured again: nothing offers it, and no date is promised for it.
+  const closed = flowOpen();
+  const control: AddressControl = closed ? { kind: "none" } : p.state.control;
+  const correction: ShownCorrection = closed ? { offered: false, because: "used" } : p.state.correction;
   const measuredOn = writePageDate(report.verdict.measuredAt, "UTC");
   const stands = marketStands(report);
   const rescored = rescoredOf(report);
   const cards = cardsOf(report, unblockLines(report.blockedAgents));
-  const retry = (part: RetryPart): CanonicalDomain | undefined => (p.state.retryParts?.includes(part) === true ? report.domain : undefined);
+  const retry = (part: RetryPart): CanonicalDomain | undefined => (!closed && p.state.retryParts?.includes(part) === true ? report.domain : undefined);
   const aiAnswers = stands ? report.aiAnswers : null;
   const presence = stands ? report.presence : null;
   const missingPages = missingPagesOf(report);
@@ -395,7 +400,7 @@ export function ReportView(p: {
   // A page we write is a row of the first screen's list, so it is not a fix here.
   const fixes = fixesOf(cards.filter((card) => card.fix.kind !== "we_write"), reportChecksOf(report));
   // No free scan opens for a site's domain, so no date is promised.
-  const opensOn = p.state.site === true ? null : writePageDate(nextFreeScanAt(report), "UTC");
+  const opensOn = p.state.site === true || closed ? null : writePageDate(nextFreeScanAt(report), "UTC");
   const profile = profileOfReport(report);
   const understanding =
     profile === null ? null : understandBusiness({ domain: report.domain, profile, locale: measuredLocale(report) });
@@ -453,6 +458,7 @@ export function ReportView(p: {
           retryFreePage={retry("free_page")}
           control={control}
           opensOn={opensOn}
+          site={p.state.site === true}
           startAction={start}
           offer={p.offer}
           rescan={ageInHeader ? <RescanControl domain={report.domain} label={copy("control.rescan-age")} incomplete={false} variant="ghost" testId="report-rescan" words={rescanWords()} /> : null}
@@ -517,7 +523,7 @@ export function ReportView(p: {
         {/* The offer card at the close, `/pricing`'s own; the phone bar is the first screen's. None where nothing was measured. */}
         {unread ? null : (
           <div className="col-span-full">
-            <PricingCard startAction={start} {...p.offer} firstPage={report.freePage !== null} tiles={false} />
+            <PricingCard startAction={start} {...p.offer} firstPage={closed || report.freePage !== null} tiles={false} />
           </div>
         )}
       </main>

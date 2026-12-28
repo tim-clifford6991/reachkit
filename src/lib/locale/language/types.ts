@@ -75,19 +75,12 @@ export interface PromptWording {
     bestReviewed(category: string): string;
     shortlist(category: string): string;
   };
-  /** What a buyer is constrained by, each asked of the market by name. */
-  useCases: readonly ((name: string) => string)[];
   persona: readonly ((buyer: string, category: string) => string)[];
   comparison: {
     compare(first: string, second: string, category: string): string;
     alternatives(first: string, buyer: string): string;
     better(second: string, third: string, category: string): string;
     value(category: string, first: string, second: string, third: string): string;
-  };
-  problem: readonly ((category: string) => string)[];
-  branded: {
-    what(name: string, category: string): string;
-    alternative(name: string, first: string, category: string): string;
   };
   /** The buyer without its qualifying clause, as it sits inside a prompt. */
   buyerHead(buyer: string): string;
@@ -201,8 +194,6 @@ export interface LanguagePack {
   versusSearch(first: string, second: string): string;
   priceSearch(name: string): string;
   forBuyerSearch(name: string, buyer: string): string;
-  /** The search for the job a product is hired for. */
-  jobSearch(job: string): string;
   /** How a page's visible line says when it was updated and when published, as regex alternations (SPEC §7). */
   datedLines: { updated: string; published: string };
   /** How a followed original's sentence, which no model call reads, reports another party's finding ("according to X", "X reported that"), never in the first person. */
@@ -241,6 +232,13 @@ export interface LanguagePack {
   /** One wording for each kind of business (SPEC §6): the same split, asked as that kind's buyer
    * asks. */
   prompts: Readonly<Record<BusinessKind, PromptWording>>;
+  /** The wider tracked questions (SPEC §6) no stored question words: a problem the site's pages state, a price, and what the buyers of a kind
+   *  that serves one place need there. `name` is the market's, with its place where it has one, and opens the sentence, so any noun reads right. */
+  wider: {
+    problem(problem: string): string;
+    price(name: string): string;
+    local: Readonly<Partial<Record<BusinessKind, readonly ((name: string) => string)[]>>>;
+  };
   /** The few prompts a deep pass asks beside the twelve. */
   buyerPrompts: {
     best(name: string): string;

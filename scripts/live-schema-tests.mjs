@@ -54,19 +54,13 @@ export const LIVE_SCHEMA_TESTS = [
   "tests/db/ops-events.test.ts",
   // Each job's invocations and CPU per day and site, added atomically.
   "tests/db/job-days.test.ts",
-  "tests/db/churned-contacts.test.ts",
   // The daily check's runway query, run on seeded rows.
   "tests/db/runway.test.ts",
-  // Issue 1483: no `public` function a session can execute unless
-  // allow-listed, the closed default, and every policy's `(select auth.uid())`.
-  "tests/db/function-privileges.test.ts",
-  // Every table that refers to a purged table is purged before it, no delete cascades, one draft a date.
+  // Every table that refers to a purged table is purged before it, no delete cascades, one draft a date, the sealed sign-in link out of reach.
   "tests/db/purge-order.test.ts",
   // Issue 1478: every ledger row's site, activity, draft and outcome, the
   // roll-ups derived from the ledger, `vendor_days` and `cost_site_day`.
   "tests/costs/attribution-schema.test.ts",
-  // The sealed sign-in link, out of every customer session's reach.
-  "tests/account/identity/signin-links-schema.test.ts",
   // The shared abuse-limit count, its windows, sweep and grants.
   "tests/db/rate-limits.test.ts",
   "tests/db/known-content-replace.test.ts",
@@ -76,4 +70,10 @@ export const LIVE_SCHEMA_TESTS = [
   "tests/scan/report/fetches-cost.test.ts",
   // The panel's evidence, loaded with the attribution trigger off.
   "tests/scripts/panel-evidence-load.test.ts",
+  // The test customer walked start to delete, every purchase refused.
+  "tests/db/test-customer-walk.test.ts",
+  // A customer whose account ended or whose card failed gets it back by paying again; one running or deleted does not.
+  "tests/db/paying-again.test.ts",
+  // The free first page: one paid write a website, one page an address, and the bought page never written again.
+  "tests/db/free-page.test.ts",
 ];

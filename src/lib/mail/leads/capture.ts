@@ -4,6 +4,7 @@
 // written in the job. The one vendor call is the stored report's mail (SPEC §8). A suppressed
 // address still gets a new domain's page, via `stoppable: false`, so no suppression check belongs
 // here.
+import { flowOpen } from "@/lib/free-page/turn";
 import { takeLimits } from "@/lib/limits";
 import type { NetworkKey } from "@/lib/scan/admission";
 import { oweMail } from "../unsent";
@@ -52,6 +53,9 @@ export async function captureLead(a: {
     return { captured: false, reason: "unavailable" };
   }
 
+  // Once the free page is open a report asks for none of its own.
+  if (flowOpen()) return { captured: false, reason: "unavailable" };
+
   const scanId = free.scanId;
 
   // Read before this lead's row exists: an address asking again on one scan keeps its one lead, page and mail.
@@ -68,6 +72,8 @@ export async function captureLead(a: {
     console.warn(JSON.stringify({ event: "lead_capture_refused", cause: "insert-failed" }));
     return { captured: false, reason: "unavailable" };
   }
+
+  if (inserted.known) return { captured: true, leadId: inserted.id, fresh: false };
 
   // A report mail that does not go is stored for the maintenance tick and never refuses the lead.
   const unsent = earlier.ok ? await mailReport({ scanId, email }) : "store";

@@ -9,6 +9,7 @@ import { redirect } from "next/navigation";
 import { networkKeyOf } from "@/lib/scan/admission";
 import { parseDomain } from "@/lib/scan/domain";
 import { readCurrentReport } from "@/lib/scan/report";
+import { flowOpen } from "@/lib/free-page/turn";
 import LandingPage, { metadata as landing } from "../../page";
 import { noReportArm } from "./no-report";
 import { fixtureStateFor } from "../[domain]/_fixture/states";
@@ -24,6 +25,7 @@ const one = (v: string | string[] | undefined): string | undefined => (Array.isA
 
 export default async function RefusedScan(p: { searchParams: Promise<Query> }): Promise<React.JSX.Element> {
   const query = await p.searchParams;
+  if (flowOpen()) redirect("/first-page");
   const parsed = parseDomain(one(query.domain) ?? "");
   if (!parsed.ok) return <LandingPage searchParams={{ problem: one(query.problem), value: one(query.value) }} />;
   // Asks admission only (it claims nothing); a domain that may scan, is scanning or has a report goes to its address.

@@ -34,6 +34,8 @@ it("keeps a pair only between two different searches it was shown, in one ledger
           { i: at("acme pricing"), sameAs: at("acme pricing") },
           { i: at("acme for small business"), sameAs: 99 },
         ],
+        // Only a pair it was asked about is judged apart.
+        apart: [{ i: at("acme for small business"), from: at("best acme") }, { i: at("acme cost"), from: at("best acme") }],
       },
       100,
       20,
@@ -44,14 +46,15 @@ it("keeps a pair only between two different searches it was shown, in one ledger
   const judged = await judgeSameQuestion(ctx, {
     searches: ["Acme cost", "acme pricing", "acme for small business"],
     topics: ["best acme"],
+    alike: new Map([["acme for small business", ["best acme"]]]),
   });
-  expect([...judged]).toEqual([["acme cost", "acme pricing"]]);
+  expect(judged).toEqual({ same: new Map([["acme cost", "acme pricing"]]), apart: new Map([["acme for small business", ["best acme"]]]), both: new Map(), answered: true });
   expect(sources).toEqual([SAME_QUESTION_CALL_SITE]);
 });
 
 it("asks nothing where there is nothing to compare", async () => {
   const { ctx, sources } = fakeCost();
-  expect((await judgeSameQuestion(ctx, { searches: ["best seo software"], topics: [] })).size).toBe(0);
+  expect((await judgeSameQuestion(ctx, { searches: ["best seo software"], topics: [] })).same.size).toBe(0);
   expect(sources).toEqual([]);
 });
 

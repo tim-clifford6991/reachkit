@@ -100,6 +100,9 @@ export function addressWaiting(row: Pick<DestinationRecord, "hostname" | "hostna
   return row.hostname === null || row.hostname_state !== "live";
 }
 
+/** A row whose address is not live, asked in the update itself: an older check's miss never lands on one that went live meanwhile. */
+export const STILL_NOT_LIVE = "hostname_state.is.null,hostname_state.neq.live";
+
 /** Records a check. `health_changed_at` moves only on a change, since the breakage mail's 24 hours count from it;
  *  `last_checked_at` always moves. Reaching `ok` clears `broken_mail_sent_at`, so the next breakage mails again. */
 export async function writeHealth(a: {
@@ -108,6 +111,8 @@ export async function writeHealth(a: {
   reason: HealthReason | null;
   checkedAt: Date;
   changed: boolean;
+  /** The check began on an address that was not live, so its miss is kept only while that holds. */
+  beganNotLive?: boolean;
 }): Promise<void> {
   const values: TablesUpdate<"destinations"> = {
     health: a.health,
@@ -116,10 +121,8 @@ export async function writeHealth(a: {
   };
   if (a.changed) values.health_changed_at = a.checkedAt.toISOString();
   if (a.health === "ok") values.broken_mail_sent_at = null;
-  await dbAdmin()
-    .from("destinations")
-    .update(values)
-    .eq("id", a.destinationId);
+  const update = dbAdmin().from("destinations").update(values).eq("id", a.destinationId);
+  await (a.beganNotLive === true && a.health !== "ok" ? update.or(STILL_NOT_LIVE) : update);
 }
 
 /** Stamps the once-per-breakage guard after the mail seam has the mail, never before, or a failed send is never told. */

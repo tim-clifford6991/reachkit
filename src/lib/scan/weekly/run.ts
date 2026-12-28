@@ -11,8 +11,6 @@
 // the week then reads `not_measured` with its next due date.
 import { killSwitchEngaged } from "@/jobs/kill-switch";
 import { cachedRivalRows, deriveForPass } from "@/lib/opportunities";
-import { topUpSpend } from "@/lib/market/questions/top-up-buy";
-import { FREE_SCAN_POLICY_VERSION } from "../ceilings";
 import { accountForWeek, type UnmeasuredPart } from "./account";
 import { hasActiveAccess } from "@/lib/account/billing";
 import { claimWeek, readSiteZone, releaseWeek } from "./store";
@@ -120,13 +118,13 @@ export async function finishWeekly(a: WeeklyPass, claim: WeeklyClaim, measured: 
             siteId: a.siteId,
             report,
             hasActiveAccess: true,
-            topUp: topUpSpend(claim.scanId, FREE_SCAN_POLICY_VERSION),
             rivalRows: cachedRivalRows(a.siteId),
           });
         } finally {
           // A monthly re-check the cap refused stays due on every pass until one concludes.
           const { readSiteMarket } = await import("@/lib/market/infer/stored");
-          const checkedAt = await readSiteMarket(a.siteId).then((site) => site?.stored.rivalsCheckedAt, () => undefined);
+          // With no rival stored it stays due, so the writer is not left without any for a month.
+          const checkedAt = await readSiteMarket(a.siteId).then((site) => ((site?.stored.current?.rivals.length ?? 0) > 0 ? site?.stored.rivalsCheckedAt : undefined), () => undefined);
           if (rivalsDue(checkedAt, weekStart, zone)) {
             const { recheckRivalsOf } = await import("../market-conclusion");
             await recheckRivalsOf({ siteId: a.siteId, domain: a.domain, cost, report, at: a.now });

@@ -3,9 +3,8 @@
 # "Production smoke check · the real chain works on production · **Yes** —
 # the gate that matters").
 #
-#   scripts/smoke.sh [domain]
-#   SMOKE_BASE_URL=https://reachkit.app scripts/smoke.sh example.com
-#   scripts/smoke.sh --free
+#   SMOKE_BASE_URL=https://reachkit.app scripts/smoke.sh [domain]
+#   SMOKE_BASE_URL=https://reachkit.app scripts/smoke.sh --free
 #
 # **`--free` spends nothing**: it sends GETs only, so the deployer can run it
 # on every deploy. It times the first byte of five routes, cold then warm,
@@ -25,8 +24,8 @@
 # public visitor can see — the landing document, `POST /api/scan`, the
 # progress stream, and `GET /scan/{domain}`. It reads no database, holds no
 # vendor key and sends no header a browser would not send, so it runs
-# against production exactly as it runs against dev. That is deliberate: a
-# check that needs a secret is a check nobody runs.
+# against any deployment. That is deliberate: a check that needs a secret is
+# a check nobody runs.
 #
 # **It says it is a smoke test** (SPEC §6, D57, issue 1286): its scan start
 # carries `"smoke": true`, which the route stores on the scan row
@@ -34,8 +33,8 @@
 # from customers' free scans. The field is no secret and buys nothing —
 # admission does not read it.
 #
-#   SMOKE_BASE_URL   the deployment to walk. Default `https://dev.reachkit.app`
-#                    (docs/RUNBOOK.md §1). Production is `https://reachkit.app`.
+#   SMOKE_BASE_URL   the deployment to walk. Required, with no default, because
+#                    a run without `--free` starts a paid scan there.
 #   SMOKE_HOSTED_URL the content host to time (issue 1514). Default
 #                    `https://content.reachkit.app` when the deployment is
 #                    `https://reachkit.app`, the dogfood blog; with none,
@@ -63,7 +62,8 @@ set -u
 set -o pipefail
 
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-BASE_URL="${SMOKE_BASE_URL:-https://dev.reachkit.app}"
+BASE_URL="${SMOKE_BASE_URL:-}"
+[ -n "$BASE_URL" ] || { echo "smoke: set SMOKE_BASE_URL to the deployment to walk" >&2; exit 2; }
 BASE_URL="${BASE_URL%/}"
 FREE=""
 if [ "${1:-}" = --free ]; then
@@ -160,7 +160,7 @@ fi
 # The first request of the run, right after a deploy, meets every function
 # cold, so it is timed before anything else is fetched; then the fastest of
 # three more holds the warm budget. Past half again its budget is red, on production only: a
-# timing blip on dev would otherwise hold every production deploy. A route's
+# timing blip elsewhere would otherwise hold every production deploy. A route's
 # own content is asserted by its later step; here only the code is.
 step=cold
 first_byte() { # <path> → "<code> <ms>"; its body and headers stay in $WORK/{body,head}<path with / as _>
@@ -235,9 +235,11 @@ body="$WORK/landing.html"
 code=$(curl -sS -o "$body" -w '%{http_code}' --max-time 30 "$BASE_URL/" 2>"$WORK/landing.err") \
   || fail "$step" "GET / did not answer ($(tr -d '\n' < "$WORK/landing.err"))"
 [ "$code" = 200 ] || fail "$step" "GET / answered $code"
-grep -q 'action="/api/scan"' "$body" || fail "$step" "GET / carries no form posting to /api/scan"
-fields=$(grep -o 'name="value"' "$body" | wc -l)
-[ "$fields" -ge 1 ] || fail "$step" "GET / carries no domain field (name=\"value\")"
+# The free page's field, or until its switch is on the free scan's.
+if ! grep -q 'name="website"' "$body"; then
+  grep -q 'action="/api/scan"' "$body" || fail "$step" "GET / carries no form posting to /api/scan"
+  grep -q 'name="value"' "$body" || fail "$step" "GET / carries no domain field (name=\"value\")"
+fi
 grep -q 'type="submit"' "$body" || fail "$step" "GET / carries no submit control"
 ok "$step" "200 · the one field and its CTA"
 
@@ -349,6 +351,13 @@ code=$(curl -sS -o "$start" -w '%{http_code}' --max-time 30 \
   "$BASE_URL/api/scan" 2>"$WORK/start.err") \
   || fail "$step" "POST /api/scan did not answer ($(tr -d '\n' < "$WORK/start.err"))"
 [ "$code" = 200 ] || fail "$step" "POST /api/scan answered $code: $(head -c 200 "$start")"
+# Once the free page's switch is on the press leads to that page's first step and claims nothing: there is no report to walk to.
+if grep -qF "\"location\":\"/first-page?website=$DOMAIN\"" "$start"; then
+  ok "$step" "no scan started, /first-page asks for the page"
+  [ -z "$missed" ] || { echo "smoke: RED at $missed · $BASE_URL walked landing → free page for $DOMAIN"; exit 1; }
+  echo "smoke: PASS · $BASE_URL walked landing → free page for $DOMAIN"
+  exit 0
+fi
 SCAN_ID=$(sed -n 's/.*"scanId":"\([^"]*\)".*/\1/p' "$start")
 [ -n "$SCAN_ID" ] || fail "$step" "POST /api/scan claimed no scan: refused, or $DOMAIN has a report under ${RESCAN_WINDOW_D} days old, so give a domain not scanned in the last ${RESCAN_WINDOW_D} days: $(head -c 200 "$start")"
 ok "$step" "scanId $SCAN_ID"

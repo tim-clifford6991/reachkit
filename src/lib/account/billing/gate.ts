@@ -71,8 +71,8 @@ export async function accountsWithAccess(userIds: readonly string[], at: Date): 
 }
 
 /** How many sites had active access at `at`, by the same comparison. Throws
- *  where the store cannot answer: the spend ceiling's reader falls back to
- *  its smallest day, and a count of 0 would be a guess. */
+ *  where the store cannot answer: the spend ceiling's reader never raises
+ *  the day on it, and a count of 0 would be a guess. */
 export async function payingSitesAt(at: Date): Promise<number> {
   const read = await billingStore().payingSiteCount(at);
   if (!read.ok) throw new Error("paying sites unreadable");

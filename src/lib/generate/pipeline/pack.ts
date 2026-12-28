@@ -51,9 +51,8 @@ import { packSums, withSums, type PackSum } from "./sums";
 import { missingFrom } from "../standard";
 
 export interface PackFact {
-  passage: string;
-  url: string;
-  readAt: string;
+  passage: string; url: string; readAt: string;
+  /** What its page says just before it. */ before?: string;
   /** A measurement of the report's own, not a page of theirs. */
   report?: true;
 }
@@ -83,7 +82,7 @@ export interface PackGap {
 
 export interface ContextPack {
   version: 1;
-  type: WrittenType;
+  type: WrittenType; /** The free first page (SPEC §2): the business's own pages that answer its question, whole or in part, as text to write from. */ first?: { pages: { url: string; text: string }[] };
   /** A live page an earlier rule refreshed: its title was its live one, so it is not judged as a new page's. */ refreshed?: true;
   /** The query's own type, where the ladder fell from it to `type`: the needs the page keeps of it (`packNeeds`). */ own?: WrittenType;
   builtAt: string;
@@ -179,7 +178,7 @@ export function packStatements(pack: ContextPack): string[] {
             `${measured.questions.filter((q) => q.namesBusiness).length} ${measured.engines.length} ` +
             measured.questions.map((q) => `${q.search} ${q.citedSites}`).join(" "),
         ]),
-    ...(pack.ownData === undefined ? [] : [pack.ownData.passage]),
+    ...(pack.first?.pages.map((page) => page.text) ?? []), ...(pack.ownData === undefined ? [] : [pack.ownData.passage]),
     // Another's sum is backed by its claim alone, beside its page's link.
     ...(pack.sums ?? []).flatMap((sum) => sum.steps.map((step) => `${step.times}${sum.of === pack.business.domain ? ` ${step.is}` : ""}`)),
     ...(pack.worked ?? []),
@@ -502,7 +501,7 @@ export function buildPack(given: PackInputs): ContextPack {
     livePages.map((page) => page.markdown)
   );
   const packFacts = (from: readonly SourcedFact[]): PackFact[] =>
-    from.slice(0, PACK.facts).map(({ fact, report }) => ({ passage: fact.passage, url: fact.url, readAt: fact.readAt.toISOString(), ...(report === true ? { report: true as const } : {}) }));
+    from.slice(0, PACK.facts).map(({ fact, report, before }) => ({ ...(before === undefined ? {} : { before }), passage: fact.passage, url: fact.url, readAt: fact.readAt.toISOString(), ...(report === true ? { report: true as const } : {}) }));
   // SPEC §7: a rival's price read more than 30 days ago is not handed to the writer. A product left
   // with no claim of its own is no longer one the page may name; one whose own pages state amounts
   // carries them.

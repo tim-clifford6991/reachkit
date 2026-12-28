@@ -54,7 +54,7 @@ async function waitingPageFacts(siteId: string, review: ShellWaitingPage): Promi
   const [{ data }, readerHost] = await Promise.all([
     dbAdmin()
       .from("drafts")
-      .select("body_md, opportunities(family)")
+      .select("body_md, free:meta->free_page, opportunities(family)")
       .eq("id", review.draftId)
       .eq("site_id", siteId)
       .limit(1),
@@ -68,6 +68,7 @@ async function waitingPageFacts(siteId: string, review: ShellWaitingPage): Promi
     update: family === "improve" || family === "fix",
     lead: leadOf(row?.body_md),
     readerHost,
+    free: row?.free === true,
   };
 }
 

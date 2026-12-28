@@ -7,6 +7,7 @@
 import { BILLED_DRIFT } from "@/lib/config/constants";
 import { dbAdmin } from "@/lib/db";
 import { everyRow } from "@/lib/db/rows";
+import { isTestCustomer } from "@/lib/test-customer/mark";
 import { SERP_SOURCES } from "../health-record";
 import { addDays, DAY_MS } from "./week";
 
@@ -126,7 +127,7 @@ export function costWeek(a: {
 
   for (const scan of a.scans) {
     const cents = centsOf(scan.cost_cents);
-    if (scan.tier !== "free") {
+    if (scan.tier !== "free" && scan.tier !== "first_page") {
       const site = siteOf(scan.domain);
       sites.set(scan.domain, { ...site, measurements: add(site.measurements, cents) });
     } else if (scan.smoke === true) {
@@ -220,14 +221,14 @@ export async function readCostWeek(from: string): Promise<CostWeek | null> {
     serpWeek(start, end),
     billedRows(start, end),
   ]);
-  const draftRows = rowsOf(drafts, "the week's pages");
   const sites = rowsOf(await everyRow(() => dbAdmin().from("sites").select("id, domain").order("id")), "the sites");
+  const domains = new Map(sites.flatMap((site) => (site.domain === null ? [] : [[site.id, site.domain] as const])));
 
   return costWeek({
     weekStart: from,
-    scans: rowsOf(scans, "the week's scans"),
-    drafts: draftRows,
-    domains: new Map(sites.flatMap((site) => (site.domain === null ? [] : [[site.id, site.domain] as const]))),
+    scans: rowsOf(scans, "the week's scans").filter((scan) => !isTestCustomer(scan.domain)),
+    drafts: rowsOf(drafts, "the week's pages").filter((draft) => !isTestCustomer(domains.get(draft.site_id))),
+    domains,
     totalCents: sinceStart === null || sinceEnd === null ? null : Math.max(0, sinceStart - sinceEnd),
     serp,
     billed,

@@ -4,10 +4,9 @@ import "../env";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AI_READER_AGENTS, PLAN_DEPTH } from "../../../src/lib/config/constants";
 import type { MarketConclusion } from "../../../src/lib/market/infer/types";
-import { BUYER_SEARCHES_CALL_SITE, TYPED_CALL_SITE } from "../../../src/lib/opportunities/derive/buyer-searches";
+import { BUYER_SEARCHES_CALL_SITE } from "../../../src/lib/opportunities/derive/buyer-searches";
 import { FIT_CALL_SITE } from "../../../src/lib/opportunities/derive/fit";
 import { SAME_QUESTION_CALL_SITE } from "../../../src/lib/opportunities/derive/same-question";
-import { TYPING_CALL_SITE } from "../../../src/lib/opportunities/derive/typing";
 import { rawTextMessage, toolUseMessage } from "../../llm/fixtures";
 import { measured, unmeasured } from "../../../src/lib/measure/measured";
 import { marketSetOf } from "../../../src/lib/market/questions/market-set";
@@ -170,7 +169,7 @@ describe("§7: the derivation buys nothing beyond what the pass already measured
   it("no vendor call is made other than the fit and typing call sites", async () => {
     const { ctx, sources } = fakeCost();
     await deriveOpportunities(ctx, input());
-    expect(new Set(sources)).toEqual(new Set(["topic-fit", "opportunity-typing"]));
+    expect(new Set(sources)).toEqual(new Set(["topic-fit"]));
   });
 });
 
@@ -251,10 +250,8 @@ describe("the pass says how much new-page supply each source gave, at no added c
   it("counts each source at the stages the pass already has, with one call per judgement", async () => {
     const answers: Record<string, (input: { searches?: { i: number; search: string }[] }) => unknown> = {
       [BUYER_SEARCHES_CALL_SITE]: () => ({ problems: ["how to cut onboarding churn", "why users drop off after signup"], decisions: [] }),
-      [TYPED_CALL_SITE]: (input) => ({ typed: input.searches!.filter(({ search }) => search.startsWith("how")).map(({ i }) => i) }),
       [FIT_CALL_SITE]: (input) => {
-        const scores = input.searches!.map(({ i }) => ({ i, fit: 3, fact: 0, angles: [] }));
-        return { scores, strongest: scores.map(({ i }) => i) };
+        return { scores: input.searches!.map(({ i }) => ({ i, fit: 3, fact: 0, angles: [] })) };
       },
       [SAME_QUESTION_CALL_SITE]: () => ({ pairs: [] }),
     };
@@ -267,60 +264,15 @@ describe("the pass says how much new-page supply each source gave, at no added c
     const { ctx, sources } = fakeCost();
     const { supply, created } = await deriveOpportunities(ctx, { ...input(), market });
 
-    expect(sources).toEqual([BUYER_SEARCHES_CALL_SITE, TYPED_CALL_SITE, FIT_CALL_SITE, TYPING_CALL_SITE, SAME_QUESTION_CALL_SITE]);
+    expect(sources).toEqual([BUYER_SEARCHES_CALL_SITE, FIT_CALL_SITE, SAME_QUESTION_CALL_SITE]);
     expect(createMock).toHaveBeenCalledTimes(sources.length);
-    expect(supply.sources.best_x).toEqual({ offered: 1, searched: 1, fit: 1, candidates: 1, added: 1 });
-    expect(supply.sources.written).toEqual({ offered: 2, searched: 1, fit: 1, candidates: 1, added: 1 });
+    expect(supply.sources.best_x).toEqual({ offered: 1, fit: 1, candidates: 1, added: 1 });
+    expect(supply.sources.written).toEqual({ offered: 2, fit: 2, candidates: 2, added: 2 });
     expect(supply.have).toBe(created.filter((row) => row.family === "write").length);
     expect(supply.short).toBe(PLAN_DEPTH - supply.have);
     expect(supply.dry).not.toContain("written");
     expect(supply.dry).toContain("cited");
   });
-
-  it("a short site's further line is judged by the same calls, fit ranks it, and the ledger names it", async () => {
-    const judged: Record<string, string[]> = {};
-    createMock.mockImplementation(async (request: { messages: { content: string }[]; tools?: { name: string }[] }) => {
-      const site = request.tools?.[0]?.name ?? "";
-      const searches = (JSON.parse(request.messages[0]!.content) as { searches?: { i: number; search: string }[] }).searches ?? [];
-      judged[site] = searches.map(({ search }) => search);
-      const scores = searches.map(({ i, search }) => ({ i, fit: search === "product analytics pricing" ? 2 : 3, fact: 0, angles: [] }));
-      const answer = { [BUYER_SEARCHES_CALL_SITE]: { problems: [], decisions: [] }, [TYPED_CALL_SITE]: { typed: searches.map(({ i }) => i) }, [FIT_CALL_SITE]: { scores, strongest: [] }, [SAME_QUESTION_CALL_SITE]: { pairs: [] } }[site];
-      if (answer === undefined) throw new Error(`no model for ${site}`);
-      return toolUseMessage(answer, 100, 50, site);
-    });
-    const report = defaultReport();
-    if (report.market.kind === "unmeasured") throw new Error("the fixture report holds a market");
-    const offerings = [{ name: "Onboarding", category: "user onboarding software", weight: 0.6 }, { name: "Analytics", category: "product analytics Leeds", weight: 0.4 }];
-    const selling = { ...report, market: { ...report.market, value: { ...report.market.value, profile: { ...report.market.value.profile, offerings } } } };
-    const { ctx, sources } = fakeCost();
-    const { supply } = await deriveOpportunities(ctx, { ...input(), report: selling, market, area: { name: "Leeds" } });
-    expect(state.rows.filter((one) => one.target_query?.includes("leeds"))).toEqual([]);
-
-    expect(sources).toEqual([BUYER_SEARCHES_CALL_SITE, TYPED_CALL_SITE, FIT_CALL_SITE, TYPING_CALL_SITE, SAME_QUESTION_CALL_SITE]);
-    for (const site of [TYPED_CALL_SITE, FIT_CALL_SITE]) expect(judged[site]).toEqual(expect.arrayContaining(["product analytics for saas product teams", "product analytics pricing"]));
-    const row = state.rows.find((one) => one.target_query === "product analytics for saas product teams");
-    expect([row?.source, row?.business_fit, (row?.evidence as { composed?: true }).composed]).toEqual(["product", 3, true]);
-    expect(state.rows.find((one) => one.target_query === "product analytics pricing")?.business_fit).toBe(2);
-    expect(supply.sources.offering).toEqual({ offered: 2, searched: 2, fit: 1, candidates: 2, added: 2 });
-  });
-
-  it("a held row the typed re-check refuses is dismissed only by a pass whose inserts landed, and a dated one keeps its day", async () => {
-    const answers: Record<string, unknown> = { [BUYER_SEARCHES_CALL_SITE]: { problems: [], decisions: [] }, [TYPED_CALL_SITE]: { typed: [] }, [FIT_CALL_SITE]: { scores: [], strongest: [] }, [SAME_QUESTION_CALL_SITE]: { pairs: [] } };
-    const held = (await deriveOpportunities(fakeCost().ctx, input())).created[0]!;
-    const query = "why users drop off after signup";
-    Object.assign(state.rows.find((row) => row.id === held.id)!, { target_query: query, target_ref: query, volume: null, evidence: { ...held.evidence, query, volume: unmeasured("undeterminable", AT) } });
-    createMock.mockImplementation(async (request: { tools?: { name: string }[] }) => toolUseMessage(answers[request.tools?.[0]?.name ?? ""] ?? {}, 100, 50, request.tools?.[0]?.name ?? ""));
-    const statusAfter = async (over: object, insert?: () => Promise<never>) => {
-      const rows = structuredClone(state.rows).map((row) => (row.id === held.id ? { ...row, ...over } : row));
-      const store = memoryStore(newMemoryState({ rows, nextId: state.nextId }));
-      setOpportunityStore(insert === undefined ? store : { ...store, insert });
-      await deriveOpportunities(fakeCost().ctx, { ...input(), market }).catch(() => null);
-      return rows.find((row) => row.id === held.id)!.status;
-    };
-    expect(await statusAfter({})).toBe("dismissed");
-    expect(await statusAfter({}, async () => { throw new Error("insert failed"); })).toBe("open");
-    expect(await statusAfter({ planned_for: "2026-11-30", plan_place: 0 })).toBe("open");
-  }, 60_000);
 });
 
 describe("a held search that sets two rivals against each other gives way to the business against one of them", () => {
@@ -375,7 +327,7 @@ describe("a short site's top-up fills the week and its spares (re-run 9 committe
       const site = request.tools?.[0]?.name ?? "";
       const searches = (JSON.parse(request.messages[0]!.content) as { searches?: { i: number }[] }).searches ?? [];
       const scores = searches.map(({ i }) => ({ i, fit: 3, fact: 0, angles: [] }));
-      const answer = { [BUYER_SEARCHES_CALL_SITE]: { problems: [], decisions: [] }, [TYPED_CALL_SITE]: { typed: [] }, [FIT_CALL_SITE]: { scores, strongest: [] }, [SAME_QUESTION_CALL_SITE]: { pairs: [] } }[site];
+      const answer = { [BUYER_SEARCHES_CALL_SITE]: { problems: [], decisions: [] }, [FIT_CALL_SITE]: { scores }, [SAME_QUESTION_CALL_SITE]: { pairs: [] } }[site];
       if (answer === undefined) throw new Error(`no model for ${site}`);
       return toolUseMessage(answer, 100, 50, site);
     });
@@ -383,7 +335,7 @@ describe("a short site's top-up fills the week and its spares (re-run 9 committe
     const terms = volumes.map((volume, n) => ({ term: `onboarding ${["checklist", "email", "survey", "flow", "metric", "video", "quiz", "portal", "kpi", "template"][n]}`, volume }));
     const market: MarketConclusion = { buyer: "SaaS product teams", job: "Get new users to their first success", category: "user onboarding software", synonyms: [], differentiators: [], notOurMarket: [], categoryReason: "", rivals: [], terms };
     state.now = AT;
-    await deriveOpportunities(fakeCost().ctx, { ...input(), market, topUp: {} });
+    await deriveOpportunities(fakeCost().ctx, { ...input(), market, topUp: true });
     const { planWeek, weekCandidates } = await import("../../../src/lib/opportunities/plan");
     expect((await weekCandidates(SITE_ID, AT)).length).toBeGreaterThanOrEqual(10);
     const week = await planWeek(SITE_ID, { now: AT, days: 7 });
@@ -395,23 +347,74 @@ describe("a short site's top-up fills the week and its spares (re-run 9 committe
     createMock.mockImplementation(async (request: { tools?: { name: string }[]; tool_choice?: unknown }) => {
       const site = request.tools?.[0]?.name ?? "";
       if (site === FIT_CALL_SITE) return fit.push(request), rawTextMessage("Here are the scores for each search.");
-      return toolUseMessage({ [BUYER_SEARCHES_CALL_SITE]: { problems: [], decisions: [] }, [TYPED_CALL_SITE]: { typed: [] }, [SAME_QUESTION_CALL_SITE]: { pairs: [] } }[site] ?? {}, 100, 50, site);
+      return toolUseMessage({ [BUYER_SEARCHES_CALL_SITE]: { problems: [], decisions: [] }, [SAME_QUESTION_CALL_SITE]: { pairs: [] } }[site] ?? {}, 100, 50, site);
     });
     const terms = ["checklist", "email", "survey"].map((word, n) => ({ term: `onboarding ${word}`, volume: 40 + n }));
-    const { supply, created } = await deriveOpportunities(fakeCost().ctx, { ...input(), market: { buyer: "SaaS product teams", job: "Get new users to their first success", category: "user onboarding software", synonyms: [], differentiators: [], notOurMarket: [], categoryReason: "", rivals: [], terms }, topUp: {} });
+    const { supply, created } = await deriveOpportunities(fakeCost().ctx, { ...input(), market: { buyer: "SaaS product teams", job: "Get new users to their first success", category: "user onboarding software", synonyms: [], differentiators: [], notOurMarket: [], categoryReason: "", rivals: [], terms }, topUp: true });
     expect(fit.map((request) => request.tool_choice)).toEqual([{ type: "tool", name: FIT_CALL_SITE }, { type: "tool", name: FIT_CALL_SITE }]);
     expect(created.filter((row) => row.targetQuery?.startsWith("onboarding ")).map((row) => row.businessFit)).toEqual([null, null, null]);
     expect(Object.values(supply.sources).map((counts) => counts.fit)).toEqual(Object.values(supply.sources).map(() => "unmeasured"));
   }, 60_000);
 
+  it("after a changed market a topic found before it is planned only once scored, and never leaves a new week empty", async () => {
+    let scores = false;
+    createMock.mockImplementation(async (request: { messages: { content: string }[]; tools?: { name: string }[] }) => {
+      const site = request.tools?.[0]?.name ?? "", searches = (JSON.parse(request.messages[0]!.content) as { searches?: { i: number }[] }).searches ?? [];
+      if (site === FIT_CALL_SITE) return scores ? toolUseMessage({ scores: searches.map(({ i }) => ({ i, fit: 3, fact: 0, angles: [] })), strongest: [] }, 100, 50, site) : rawTextMessage("Here are the scores for each search.");
+      return toolUseMessage({ [BUYER_SEARCHES_CALL_SITE]: { problems: [], decisions: [] }, [SAME_QUESTION_CALL_SITE]: { pairs: [] } }[site] ?? {}, 100, 50, site);
+    });
+    const { pageForDay, planWeek, rankWeek } = await import("../../../src/lib/opportunities/plan");
+    const market: MarketConclusion = { buyer: "SaaS product teams", job: "Get new users to their first success", category: "user onboarding software", synonyms: [], differentiators: [], notOurMarket: [], categoryReason: "", rivals: [] };
+    // Day 0 is a Monday.
+    const day = (n: number) => new Date(Date.parse("2026-09-07T10:00:00.000Z") + n * 86_400_000), date = (n: number) => day(n).toISOString().slice(0, 10);
+    const derive = (terms: string[]) => deriveOpportunities(fakeCost().ctx, { ...input(), market: { ...market, terms: terms.map((word, n) => ({ term: word, volume: 40 + n })) }, topUp: true });
+    const searches = (rows: readonly { opportunityId: string }[]) => rows.map((entry) => state.rows.find((row) => row.id === entry.opportunityId)!.target_query!);
+    const monday = async () => searches(await planWeek(SITE_ID, { now: day(0), ranking: (await rankWeek(SITE_ID, day(0))).ranking }));
+
+    // Found and left unscored in a market that never changed: planned, as ever.
+    state.now = day(-7);
+    await derive(["payroll checklist", "payroll survey"]);
+    const old = await monday();
+    expect(old).toContain("payroll checklist");
+
+    // The market changes and nothing new is found: the week still holds its pages, on the day as well.
+    state.adoptedAt = day(-1).toISOString();
+    expect((await monday()).sort()).toEqual([...old].sort());
+    const page = (n: number) => pageForDay(SITE_ID, date(n), day(n));
+    expect(await page(0)).not.toBeNull();
+
+    // No Monday check commits the next week: its days take them too, after a full week and after a new customer's short first one.
+    const committed = state.rows;
+    for (const [weeklyCommit, first] of [[date(0), 0], [null, 4]] as const) {
+      state.weeklyCommit = weeklyCommit;
+      state.rows = committed.map((row, n) => ({ ...row, plan_place: n + 1, planned_for: n === 0 ? date(first) : null }));
+      expect([await page(6), (await page(7)) === null, (await page(8)) === null], `first date ${date(first)}`).toEqual([null, false, false]);
+    }
+    state.weeklyCommit = undefined;
+    state.rows = committed;
+
+    // The new market's topics, as unscored, take the week without them, and once they are written the days wait.
+    state.now = day(0);
+    await derive(["onboarding email"]);
+    const week = await monday();
+    expect([week.includes("onboarding email"), week.filter((search) => old.includes(search))]).toEqual([true, []]);
+    for (const row of state.rows) if (week.includes(row.target_query!)) row.status = "queued";
+    for (const n of [1, 2, 3]) expect(await page(n)).toBeNull();
+
+    // The next check scores them, and they are planned again.
+    scores = true;
+    await derive([]);
+    expect(await monday()).toContain("payroll checklist");
+  }, 60_000);
+
   it("a dismissed search takes no top-up offer, and every offer is added or lost for a counted reason (re-run 11 offered 33 dead)", async () => {
-    const answers: Record<string, unknown> = { [BUYER_SEARCHES_CALL_SITE]: { problems: [], decisions: [] }, [TYPED_CALL_SITE]: { typed: [] }, [SAME_QUESTION_CALL_SITE]: { pairs: [] } };
+    const answers: Record<string, unknown> = { [BUYER_SEARCHES_CALL_SITE]: { problems: [], decisions: [] }, [SAME_QUESTION_CALL_SITE]: { pairs: [] } };
     createMock.mockImplementation(async (request: { messages: { content: string }[]; tools?: { name: string }[] }) => {
       const site = request.tools?.[0]?.name ?? "", searches = (JSON.parse(request.messages[0]!.content) as { searches?: { i: number }[] }).searches ?? [];
       return toolUseMessage(site === FIT_CALL_SITE ? { scores: searches.map(({ i }) => ({ i, fit: 3, fact: 0, angles: [] })), strongest: [] } : (answers[site] ?? {}), 100, 50, site);
     });
     const terms = ["checklist", "email", "survey"].map((word, n) => ({ term: `onboarding ${word}`, volume: 40 + n }));
-    const run = () => deriveOpportunities(fakeCost().ctx, { ...input(), market: { buyer: "SaaS product teams", job: "Get new users to their first success", category: "user onboarding software", synonyms: [], differentiators: [], notOurMarket: [], categoryReason: "", rivals: [], terms }, topUp: {} });
+    const run = () => deriveOpportunities(fakeCost().ctx, { ...input(), market: { buyer: "SaaS product teams", job: "Get new users to their first success", category: "user onboarding software", synonyms: [], differentiators: [], notOurMarket: [], categoryReason: "", rivals: [], terms }, topUp: true });
     await run();
     for (const row of state.rows) row.status = "dismissed";
     const { supply, created } = await run();
@@ -423,7 +426,7 @@ describe("a short site's top-up fills the week and its spares (re-run 9 committe
   it("dismissed stored suggestions take no fit room, so the top-up still writes the live market terms (re-run 11)", async () => {
     createMock.mockImplementation(async (request: { messages: { content: string }[]; tools?: { name: string }[] }) => {
       const site = request.tools?.[0]?.name ?? "", searches = (JSON.parse(request.messages[0]!.content) as { searches?: { i: number }[] }).searches ?? [];
-      return toolUseMessage(site === FIT_CALL_SITE ? { scores: searches.map(({ i }) => ({ i, fit: 3, fact: 0, angles: [] })), strongest: [] } : ({ [BUYER_SEARCHES_CALL_SITE]: { problems: [], decisions: [] }, [TYPED_CALL_SITE]: { typed: [] }, [SAME_QUESTION_CALL_SITE]: { pairs: [] } }[site] ?? {}), 100, 50, site);
+      return toolUseMessage(site === FIT_CALL_SITE ? { scores: searches.map(({ i }) => ({ i, fit: 3, fact: 0, angles: [] })), strongest: [] } : ({ [BUYER_SEARCHES_CALL_SITE]: { problems: [], decisions: [] }, [SAME_QUESTION_CALL_SITE]: { pairs: [] } }[site] ?? {}), 100, 50, site);
     });
     const base = defaultReport(), set = base.market.kind === "measured" ? base.market.value : null;
     const dead = Array.from({ length: 100 }, (_, n) => ({ keyword: `onboarding tip ${n + 1}`, volume: 50 }));
@@ -433,7 +436,7 @@ describe("a short site's top-up fills the week and its spares (re-run 9 committe
     state.rows.push(...dead.map((one, n) => ({ ...row, id: `dead-${n}`, target_query: one.keyword, target_ref: one.keyword, volume: one.volume, status: "dismissed" as const })));
     const live = ["user activation software", "user adoption platform", "product tour software", "in-app guidance tool", "customer onboarding platform"];
     const market: MarketConclusion = { buyer: "SaaS product teams", job: "Get new users to their first success", category: "user onboarding software", synonyms: [], differentiators: [], notOurMarket: [], categoryReason: "", rivals: [], terms: live.map((term, n) => ({ term, volume: 70 + n })) };
-    const { created } = await deriveOpportunities(fakeCost().ctx, { ...input(), report, market, topUp: {} });
+    const { created } = await deriveOpportunities(fakeCost().ctx, { ...input(), report, market, topUp: true });
     expect(live.filter((term) => created.some((one) => one.targetQuery === term))).toEqual(live);
   }, 60_000);
 });

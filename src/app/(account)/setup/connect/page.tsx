@@ -31,5 +31,5 @@ export default async function ConnectPage(): Promise<React.JSX.Element> {
   const model = await readConnect();
   if (model === null) redirect("/app");
 
-  return <ConnectScreen hostname={model.hostname} record={model.record} publishTime={model.publishTime} words={connectWords()} />;
+  return <ConnectScreen hostname={model.hostname} record={model.record} added={model.added} publishTime={model.publishTime} pass={model.pass} freePage={model.freePage} words={connectWords()} />;
 }

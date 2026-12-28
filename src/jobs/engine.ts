@@ -1,5 +1,6 @@
 // src/jobs/engine.ts — BUILD §11. The day's page: its sites, and the page written, reviewed, published and checked.
 // This module reaches no database and no vendor of its own: every rule is the called module's.
+import { isTestCustomer } from "@/lib/test-customer/mark";
 import { RESEARCH_COLLECT } from "@/lib/config/constants";
 import { fanOut, type FanOutResult } from "./fan-out";
 import type { DailySelection } from "@/lib/publish/daily";
@@ -64,7 +65,7 @@ const ENDS_ATTEMPT = /^generate:(?:no_site|no_scan|vendor_funds|research_pending
 export async function generateDraft(a: {
   readonly siteId: string;
   readonly publishDate: string;
-  readonly now: Date; readonly clock?: Date; // `now` is the date's due hour on every delivery; review is entered at `clock`, the run's own time
+  readonly now: Date; readonly clock?: Date | (() => Date); // `now` is the date's due hour on every delivery; review is entered at `clock`, the run's own time, or one read as review begins
   /** The per-site run's durable steps, a topic's named by its turn. */
   readonly step?: StepRunner;
   /** False for the first draft: a founder is waiting, so research still on the queue is left to the next tick. */
@@ -85,16 +86,18 @@ export async function generateDraft(a: {
     const day = { siteId: a.siteId, publishDate: a.publishDate, now: a.now, further: turn > 1 ? rowless : undefined };
     const decided = await step(named("select"), () => decideDayPage({ ...day, tried }));
     if (!decided.ok) return decided.because === "already_drafted" ? written() : ended(`generate:${decided.because}`);
-    // Research SERPs are queued before the write, which reads them at 0¢.
+    // Research SERPs are queued before the write, which reads them at 0¢; a page already written needs none.
     const topic = { ...day, opportunityId: decided.opportunityId };
-    let left = await step(named("research-post"), () => askDayResearch({ ...topic, waitMs: RESEARCH_COLLECT.askMs }));
+    let left = decided.stored === true ? 0 : await step(named("research-post"), () => askDayResearch({ ...topic, waitMs: RESEARCH_COLLECT.askMs }));
     for (let round = 1; a.waits !== false && left > 0 && round <= RESEARCH_COLLECT.rounds; round++) left = await step(named(`research-collect-${round}`), () => askDayResearch({ ...topic, waitMs: RESEARCH_COLLECT.stepMs }));
     // The write never waits on the queue: research still out is no page today and no rest, and the next tick asks again.
     if (left > 0) return ended("generate:research_pending", `;topic:${topic.opportunityId}`);
     const outcome = await step(named("write"), () => generateDayPage(topic));
     if (!outcome.ok && outcome.because === "already_drafted") return written();
-    const reviewed = await step(named("review"), () => reviewWritten(outcome, { ...day, clock: a.clock }));
-    if (!("degraded" in reviewed)) return written();
+    // Read in a step of its own, so a retried review keeps the window it opened.
+    const { clock: read } = a, clock = typeof read === "function" ? new Date(await step(named("review-at"), async () => read().toISOString())) : read;
+    const reviewed = await step(named("review"), () => reviewWritten(outcome, { ...day, clock }));
+    if (!("degraded" in reviewed)) return { ...reviewed, ...written() };
     const draftId = "draftId" in outcome ? outcome.draftId : null, stop = (why: string) => step(named("stop"), () => stopPage(draftId!, why, a.now));
     // A passing page review refused is ended here, and the day with it: the next topic would meet the same.
     if (!reviewed.degraded.startsWith("generate:")) return (draftId !== null && (await stop(reviewed.degraded)), reviewed);
@@ -134,7 +137,7 @@ async function reviewWritten(outcome: DayPageOutcome, a: { now: Date; clock?: Da
   const entry = await enterReview({ draftId: outcome.draftId, at: a.clock ?? a.now });
   if (entry.kind === "not_entered") return { degraded: `review:${entry.reason}` };
   await schedulePublish({ draftId: outcome.draftId });
-  return { done: true };
+  return { done: true, ...(entry.day === undefined ? {} : { day: entry.day }) };
 }
 
 // ── Publishing
@@ -180,7 +183,8 @@ export async function schedulePublish(a: { readonly draftId: string }): Promise<
   try {
     const { publishDueAt } = await import("@/lib/publish/attempt/window");
     const due = await publishDueAt(a.draftId);
-    if (due === null) return { scheduled: false };
+    // The hourly tick or the owner's next step delivers the test customer's page, so deleting it leaves no event waiting.
+    if (due === null || isTestCustomer(due.domain)) return { scheduled: false };
     const { sendJobEvent } = await import("./client");
     await sendJobEvent(
       "publish/execute",

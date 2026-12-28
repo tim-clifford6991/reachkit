@@ -16,6 +16,13 @@
 // never epoch zero.
 import type { GroundedFact } from "./rules/types";
 
+/** A passage with what its page says just before it (`./pipeline/grounding.ts` › `wordsBefore`), as one text. */
+export const inPlace = ({ before, passage }: { before?: string | undefined; passage: string }): string => (before === undefined ? passage : `${before} ${passage}`);
+
+/** The facts whose words before them `may` be said, the rest without those words. */
+export const withBefore = <T extends { fact: { url: string }; before?: string | undefined }>(facts: readonly T[], may: (before: string, url: string) => boolean): T[] =>
+  facts.map((each) => (each.before === undefined || may(each.before, each.fact.url) ? each : { ...each, before: undefined }));
+
 /**
  * The recorded fact as anything reading `drafts.grounded_fact` gets it.
  *

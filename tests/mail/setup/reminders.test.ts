@@ -70,7 +70,7 @@ beforeEach(() => {
 /** Setup stamped with a hosted destination still waiting on DNS: the founder who chose "Do this later" (R15). */
 function stampedNotLive(): void {
   db.tables.sites![0]!.setup_completed_at = at(1).toISOString();
-  db.tables.destinations = [{ id: "dest-1", site_id: SITE, kind: "hosted", health: "expired", deleted_at: null }];
+  db.tables.destinations = [{ id: "dest-1", site_id: SITE, kind: "hosted", hostname: "content.acme.example", hostname_state: "pending_dns", health: "expired", deleted_at: null }];
   db.tables.publications = [];
   db.tables.drafts = [];
 }
@@ -171,6 +171,7 @@ describe("R15 — a stamped setup is reminded until the first page is live", () 
   it.each([
     ["a published page", () => db.tables.publications!.push({ id: "p-1", site_id: SITE, published_at: at(10).toISOString() })],
     ["a destination with health ok", () => (db.tables.destinations![0]!.health = "ok")],
+    ["its line is right and the secure connection is being made", () => (db.tables.destinations![0]!.health_reason = "unreachable")],
   ])("live before 24h → none: %s", async (_name, goLive) => {
     stampedNotLive();
     goLive();
@@ -191,7 +192,7 @@ describe("R15 — a stamped setup is reminded until the first page is live", () 
     expect(db.tables.sites![0]!.setup_reminders_sent).toBe(0);
   });
 
-  it("connect-pending body + landsOn /setup/connect, naming the DNS provider", async () => {
+  it("connect-pending body + landsOn /setup/connect, carrying the record at the DNS provider", async () => {
     stampedNotLive();
     db.tables.drafts!.push({ id: "d-1", site_id: SITE, body_md: "# Page" });
     vi.mocked(dns.promises.resolveNs).mockResolvedValue(["ada.ns.cloudflare.com", "bob.ns.cloudflare.com"]);
@@ -201,19 +202,35 @@ describe("R15 — a stamped setup is reminded until the first page is live", () 
     expect(await sendSetupReminder(SITE, at(24))).toEqual({ sent: true, index: 0 });
     expect(landsOn).toEqual(["/setup/connect"]);
     expect(mailAt(0).blocks).toEqual([
-      { block: "heading", text: "mail.setupReminder.heading" },
+      { block: "heading", text: "mail.setupReminder.line.heading" },
       { block: "paragraph", text: "mail.setupReminder.written" },
-      { block: "paragraph", text: "mail.setupReminder.connect", vars: { provider: "Cloudflare" } },
+      { block: "heading", level: 2, text: "setup.connect.record.title", vars: { provider: "Cloudflare" } },
+      { block: "facts", items: expect.arrayContaining([expect.objectContaining({ value: "content" }), expect.objectContaining({ value: "DNS only" })]) },
+      { block: "paragraph", text: "setup.destination.dnsProxy", tone: "quiet" },
+      { block: "paragraph", text: "setup.connect.safe", vars: { host: "content.acme.example" } },
       { block: "action", label: "setup.connect.title", href: "https://reachkit.example/auth/confirm?t=1" },
+      { block: "paragraph", text: "mail.signsIn", tone: "quiet" },
       { block: "founder", text: "mail.founder.setup" },
     ]);
   });
 
-  it("with no page written and no provider known, only the connect step is asked", async () => {
+  it("a line that turns out wrong after the reminders it was spared sends one mail, not the missed ones", async () => {
     stampedNotLive();
+    const host = db.tables.destinations![0]!;
+    host.health_reason = "unreachable";
+    for (const hours of [25, 73, 169.9]) expect(await sendSetupReminder(SITE, at(hours))).toEqual({ sent: false, reason: "live" });
+    host.health_reason = "dns_elsewhere";
+    for (const hours of [170, 170.25, 170.5]) await sendSetupReminder(SITE, at(hours));
+    expect([sent.mock.calls.length, await sitesDueSetupReminder(at(171))]).toEqual([1, []]);
+  });
+
+  it("once its address was live, no record is asked for again", async () => {
+    stampedNotLive();
+    db.tables.destinations![0]!.hostname_state = "live";
     expect(await sendSetupReminder(SITE, at(24))).toEqual({ sent: true, index: 0 });
     expect(mailAt(0).blocks.filter((b) => b.block === "paragraph")).toEqual([
       { block: "paragraph", text: "mail.setupReminder.connectAny" },
+      { block: "paragraph", text: "mail.signsIn", tone: "quiet" },
     ]);
   });
 

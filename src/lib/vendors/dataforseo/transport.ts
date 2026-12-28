@@ -19,7 +19,6 @@ const POST_PATHS: ReadonlySet<string> = new Set([
   "/v3/dataforseo_labs/google/ranked_keywords/live",
   "/v3/dataforseo_labs/google/keyword_suggestions/live",
   "/v3/dataforseo_labs/google/keyword_overview/live",
-  "/v3/dataforseo_labs/google/competitors_domain/live",
   "/v3/serp/google/organic/live/advanced",
   "/v3/serp/google/organic/task_post",
   "/v3/serp/google/ai_mode/live/advanced",

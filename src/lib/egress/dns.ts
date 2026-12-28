@@ -16,6 +16,7 @@
 //
 // Never throws; never opens a socket.
 import { DNS_TIMEOUT_MS } from "@/lib/config/constants";
+import { isTestCustomer } from "@/lib/test-customer/mark";
 import { checkAddress } from "./policy";
 import { resolveAddress } from "./safe-fetch";
 
@@ -23,6 +24,8 @@ import { resolveAddress } from "./safe-fetch";
 export async function resolvesInDns(host: string): Promise<boolean> {
   const name = host.trim();
   if (name === "") return false;
+  // Its address is in no DNS, and setup asks before it saves.
+  if (isTestCustomer(name)) return true;
 
   const resolved = await resolveAddress(name, DNS_TIMEOUT_MS);
   if (resolved.kind !== "resolved") return false;

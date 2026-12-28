@@ -46,6 +46,8 @@ import {
   waitForSchemaCache,
 } from "./seed";
 import { seedThinMarketAccount, THIN_MARKET_ACCOUNT } from "./seed-thin-market";
+import { FREE_PAGE_ACCOUNT, seedFreePageAccount } from "./seed-free-page";
+import { FIRST_PAGE_ACCOUNT, seedFirstPageAccount } from "./seed-first-page";
 import { UNPAID_ACCOUNT, seedUnpaidAccount } from "./seed-unpaid";
 import { SWEEP_NOW } from "./seed-rows";
 
@@ -57,18 +59,13 @@ const ROOT = path.resolve(__dirname, "../../..");
  *  worker inherits it; nothing else ever writes it. */
 export const STATE_FILE_ENV = "REACHKIT_LAYOUT_STATE_FILE";
 
-/** #105: this state used to live at one fixed machine-global path, so two
- *  worktrees running `npm run test:layout` at once clobbered each other —
- *  the second run overwrote the first's `baseURL` (whose tests then probed
- *  the *other* branch's app and reported innocent routes as broken), and
- *  whichever run finished first deleted the file out from under the other.
- *  One `mkdtemp` directory per run makes both impossible: no two runs can
- *  name the same file, and a teardown only ever removes the directory its
- *  own setup created. */
+/** One `mkdtemp` directory per run, so two worktrees' runs never read or remove each other's state. */
 const STATE_DIR_PREFIX = "reachkit-layout-";
 
 interface BrowserState {
   baseURL: string | null;
+  /** The app that has every Stripe test value. */
+  payingURL: string | null;
   /** The `Cookie` header every `(account)` route is swept with — a
    *  Supabase Auth session for the seeded account, verified by
    *  `./auth-stub.ts` (#193, #468). Read
@@ -91,6 +88,8 @@ interface BrowserState {
   /** The same, for a first-week customer whose market was too small. */
   thinMarketAccountCookie: string;
   unpaidAccountCookie: string;
+  freePageAccountCookie: string;
+  firstPageAccountCookie: string;
 }
 
 /** ADR-093 decision 6, amended 2026-09-03: "the viewport carries a height …
@@ -162,20 +161,12 @@ function chromiumMissingError(err: unknown): Error | undefined {
 }
 
 let appProcess: ChildProcess | undefined;
+let payingProcess: ChildProcess | undefined;
 let authStub: AuthStub | undefined;
 
 export default async function setup(): Promise<() => Promise<void>> {
-  // The sweep's frozen clock, before anything is seeded or built (issue
-  // #305). `next build` and `next start` are spawned below without an `env`
-  // of their own, so they inherit this — and `src/lib/config/now.ts` is what
-  // reads it back, on the one clock read each surface makes. Set here rather
-  // than in the CI workflow because the seed in this same function writes its
-  // measured weeks against the same instant: one value, one file, and no way
-  // for the rows and the render to be given different days.
-  //
-  // A real deployment that carried this binding would refuse to boot
-  // (`src/instrumentation.ts`), which is what keeps a frozen clock a test
-  // fixture rather than a switch.
+  // The sweep's frozen clock, before anything is seeded or built: the spawned `next` inherits it and `src/lib/config/now.ts` reads it,
+  // so the rows and the render are given one day. A real deployment carrying it refuses to boot (`src/instrumentation.ts`).
   process.env.RK_FIXED_NOW = SWEEP_NOW;
 
   // Preflight: launch-and-close once so a missing Chromium binary fails the
@@ -205,6 +196,9 @@ export default async function setup(): Promise<() => Promise<void>> {
   process.env.SUPABASE_URL = authStub.url;
   // The live demo draws the same account's rows.
   process.env.DEMO_DOMAIN = LIVE_ACCOUNT.domain;
+  // Two of the three test values, so the owner's walk names the one missing; the paying app has all three.
+  process.env.STRIPE_TEST_LIST_PRICE_ID = "price_list_fixture";
+  process.env.STRIPE_TEST_WEBHOOK_SECRET = "whsec_fixture";
 
   // The substrate, the account and the session, before anything is built:
   // `next build` collects page data, and an account route that redirected
@@ -217,6 +211,8 @@ export default async function setup(): Promise<() => Promise<void>> {
   seedUnconnectedAccount();
   seedThinMarketAccount();
   seedUnpaidAccount();
+  seedFreePageAccount();
+  seedFirstPageAccount();
   seedFreeScans();
   seedLedger();
   seedLongReadAs();
@@ -231,9 +227,11 @@ export default async function setup(): Promise<() => Promise<void>> {
   const unconnectedAccountCookie = seededSessionCookie(authStub, UNCONNECTED_ACCOUNT);
   const thinMarketAccountCookie = seededSessionCookie(authStub, THIN_MARKET_ACCOUNT);
   const unpaidAccountCookie = seededSessionCookie(authStub, UNPAID_ACCOUNT);
+  const freePageAccountCookie = seededSessionCookie(authStub, FREE_PAGE_ACCOUNT);
+  const firstPageAccountCookie = seededSessionCookie(authStub, FIRST_PAGE_ACCOUNT);
 
   const routes = enumerateRoutes(path.join(ROOT, "src/app"), { accountCookie });
-  let baseURL: string | null = null;
+  let baseURL: string | null = null, payingURL: string | null = null;
 
   if (routes.length > 0) {
     const port = await getFreePort();
@@ -242,16 +240,25 @@ export default async function setup(): Promise<() => Promise<void>> {
     appProcess = spawn(nextBin, ["start", "-p", String(port)], { cwd: ROOT, stdio: "inherit" });
     baseURL = `http://localhost:${port}`;
     await waitForServer(baseURL, 30_000);
+    // The same build with every Stripe test value set, where `stripe-stub.mjs` answers for Stripe: nothing leaves the machine.
+    const payingPort = await getFreePort();
+    const env = { ...process.env, STRIPE_TEST_SECRET_KEY: "sk_test_fixture", NODE_OPTIONS: `--import ${path.join(__dirname, "stripe-stub.mjs")}` };
+    payingProcess = spawn(nextBin, ["start", "-p", String(payingPort)], { cwd: ROOT, stdio: "inherit", env });
+    payingURL = `http://localhost:${payingPort}`;
+    await waitForServer(payingURL, 30_000);
   }
 
   const state: BrowserState = {
     baseURL,
+    payingURL,
     accountCookie,
     setupAccountCookie,
     weekZeroAccountCookie,
     unconnectedAccountCookie,
     thinMarketAccountCookie,
     unpaidAccountCookie,
+    freePageAccountCookie,
+    firstPageAccountCookie,
   };
   const stateDir = mkdtempSync(path.join(os.tmpdir(), STATE_DIR_PREFIX));
   const stateFile = path.join(stateDir, "browser-state.json");
@@ -260,6 +267,7 @@ export default async function setup(): Promise<() => Promise<void>> {
 
   return async function teardown(): Promise<void> {
     if (appProcess) appProcess.kill();
+    payingProcess?.kill();
     if (authStub) await authStub.close();
     if (upstream !== undefined) process.env.SUPABASE_URL = upstream;
     delete process.env[STATE_FILE_ENV];
@@ -289,6 +297,8 @@ function readState(): BrowserState {
   }
   return JSON.parse(raw) as BrowserState;
 }
+
+export const getPayingURL = (): string | null => readState().payingURL;
 
 /** The base URL of the built app, or `null` when the route sweep found
  *  nothing to render (today: `src/app/` holds no route — WO-269 rests-on
@@ -332,10 +342,18 @@ export function getThinMarketAccountCookie(): string {
   return readState().thinMarketAccountCookie;
 }
 
+/** The seeded session for the founder in setup who bought from a free first page. */
+export function getFreePageAccountCookie(): string {
+  return readState().freePageAccountCookie;
+}
+
 /** The seeded session for the customer whose billing the unpaid-times case moves. */
 export function getUnpaidAccountCookie(): string {
   return readState().unpaidAccountCookie;
 }
+
+/** The seeded session for the connected customer whose first page goes live today. */
+export const getFirstPageAccountCookie = (): string => readState().firstPageAccountCookie;
 
 /**
  * The one attribute every waiting state carries

@@ -117,6 +117,7 @@ export const SETTINGS_COPY = Object.freeze({
   "settings.market.domain.unchanged": "Saved. That’s your current website, so nothing changed.",
   "settings.market.not-measured-yet": "Saved. The results you see are from before this change.",
   "settings.market.saved.running": "Saved, but a check already running may miss this change. When it’s done, press Check My Market Now.",
+  "settings.market.saved.moved": "Saved, and we check your new website next. Your line to paste has changed: find it on Overview.",
   "settings.market.saved.daily-limit": "Saved. You can check it after {time}, or wait for the next check.",
   // The standalone control: the only plain way to start a pass early. What it does is said before
   // it spends; a refused press reads the same two sentences the thin-market choice is refused with
@@ -215,7 +216,7 @@ export const SETTINGS_COPY = Object.freeze({
   // be seen to be; these say whether the customer's own record has resolved yet, and a destination
   // can be perfectly healthy with a record nobody has pointed.
   "settings.destination.hostname.live": "Live",
-  "settings.destination.hostname.waiting": "Waiting for DNS",
+  "settings.destination.hostname.waiting": "Not connected yet",
 
   // ── Check connection ────────────
   // The founder's own press, beside the CNAME record on `/setup` and in Settings. Three answers the
@@ -230,17 +231,17 @@ export const SETTINGS_COPY = Object.freeze({
   // line only, under the public DNS answer, and says what that answer confirmed: `not-configured`
   // where the record points here, `not-configured.unconfirmed` where it does not, or could not be
   // read.
-  "settings.destination.check.not-configured": "Your setting is in place. We finish the secure connection, with nothing more for you to do.",
-  "settings.destination.check.not-configured.unconfirmed": "Once your setting points to the right place, we finish the rest.",
+  "settings.destination.check.not-configured": "Your line is in place. We finish the secure connection, with nothing more for you to do.",
+  "settings.destination.check.not-configured.unconfirmed": "Once your line points to the right place, we finish the rest.",
   // The press's first step: what public DNS says about the record, before any vendor is asked.
   // `{target}` is where the record points instead — a host name, or an address where a proxy
   // answers.
-  "settings.destination.check.dns.points-here": "Setting found, pointing to the right place.",
-  "settings.destination.check.dns.proxied": "Cloudflare’s proxy hides your setting from us. Set Proxy status to DNS only, the grey cloud.",
-  "settings.destination.check.dns.points-elsewhere": "Your setting points to {target}. Change it to the value shown above.",
-  "settings.destination.check.dns.not-yet": "No setting found yet.",
-  "settings.destination.check.dns.unknown": "We couldn’t look up your setting just now. Try again in a minute.",
-  "settings.destination.check.refused.challenge": "Your setting is right. Add this second record too; it proves the address is yours.",
+  "settings.destination.check.dns.points-here": "Line found, pointing to the right place.",
+  "settings.destination.check.dns.proxied": "Cloudflare’s proxy hides your line from us. Set Proxy status to DNS only, the grey cloud.",
+  "settings.destination.check.dns.points-elsewhere": "Your line points to {target}. Change it to the value shown above.",
+  "settings.destination.check.dns.not-yet": "No line found yet.",
+  "settings.destination.check.dns.unknown": "We couldn’t look up your line just now. Try again in a minute.",
+  "settings.destination.check.refused.challenge": "Your line is right. Add this second one too; it proves the address is yours.",
   "settings.destination.check.refused.in-use": "Another site already uses {host}, so we can’t connect it. Write to {support} and we’ll help.",
   "settings.destination.check.wait": "Once it’s saved, you’re done. We check for it every hour.",
   /** `seconds` is how long until the press may ask again, as a whole number, counting down on

@@ -3,6 +3,7 @@
 // It never throws and never changes the pass: unrecorded health stays null, which no reader calls unhealthy.
 import { dbAdmin, type Json } from "@/lib/db";
 import { everyRow } from "@/lib/db/rows";
+import { isTestCustomer } from "@/lib/test-customer/mark";
 import { checkHealth, failingChecks, parseHealth, type ScanHealth, type SerpReads } from "./health";
 import type { PromptsSection, StoredReport } from "./report";
 
@@ -74,7 +75,7 @@ export async function recordPassHealth(a: {
 }
 
 /** The tracked prompts' answers of the site's newest pass that asked them and whose health was recorded and passed,
- *  so a pass still running, or one a check failed on, is never read. `null` where there is none or the read fails. */
+ *  so a pass still running, or one a check failed on, is never read. Its wider questions are left out: one worded here is no search to write for. `null` where there is none or the read fails. */
 export async function healthyPrompts(siteId: string): Promise<PromptsSection | null> {
   try {
     const { data } = await dbAdmin().from("scans")
@@ -85,7 +86,8 @@ export async function healthyPrompts(siteId: string): Promise<PromptsSection | n
       .limit(8);
     const passed = (row: { health: unknown }) => parseHealth(row.health) !== null && failingChecks(parseHealth(row.health)).length === 0;
     const asked = (row: { prompts: PromptsSection | null }) => Array.isArray(row.prompts?.asked) && Array.isArray(row.prompts.answers);
-    return ((data ?? []) as { health: unknown; prompts: PromptsSection | null }[]).find((row) => passed(row) && asked(row))?.prompts ?? null;
+    const section = ((data ?? []) as { health: unknown; prompts: PromptsSection | null }[]).find((row) => passed(row) && asked(row))?.prompts ?? null;
+    return section === null ? null : { ...section, asked: section.asked.filter((prompt) => prompt.wider !== true) };
   } catch {
     return null;
   }
@@ -123,7 +125,8 @@ export async function unhealthyPassesBetween(a: { from: string; to: string }): P
     dbAdmin().from("scans").select("id, domain, created_at, health").gte("created_at", a.from).lt("created_at", a.to).not("health", "is", null).order("id")
   );
   if (error !== null) throw new Error(`unhealthyPassesBetween: ${error.message}`);
-  return [...(data ?? [])]
+  return (data ?? [])
+    .filter((row) => !isTestCustomer(row.domain))
     .sort((x, y) => String(x.created_at).localeCompare(String(y.created_at)))
     .flatMap((row) => {
       const failing = failingChecks(parseHealth(row.health));

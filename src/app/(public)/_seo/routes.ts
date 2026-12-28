@@ -174,6 +174,18 @@ export const PUBLIC_ROUTE_SEO = Object.freeze({
     description: "meta.tools.onpage.description",
     indexable: true,
   },
+  notOnGoogle: {
+    route: "/tools/website-not-showing-on-google",
+    title: "meta.tools.listed.title",
+    description: "meta.tools.listed.description",
+    indexable: true,
+  },
+  chatgptReads: {
+    route: "/tools/can-chatgpt-read-my-website",
+    title: "meta.tools.readable.title",
+    description: "meta.tools.readable.description",
+    indexable: true,
+  },
   signin: {
     route: "/signin",
     title: "meta.signin.title",
@@ -191,6 +203,19 @@ export const PUBLIC_ROUTE_SEO = Object.freeze({
     route: "/first-page/{leadId}",
     title: "first-page.meta.title",
     description: "first-page.lead",
+    indexable: false,
+  },
+  // The free first page's two questions, unlinked until its switch is on.
+  firstPageSite: {
+    route: "/first-page",
+    title: "flow.site.meta",
+    description: "flow.site.lead",
+    indexable: false,
+  },
+  firstPageEmail: {
+    route: "/first-page/email",
+    title: "flow.site.meta",
+    description: "flow.site.lead",
     indexable: false,
   },
   veto: {

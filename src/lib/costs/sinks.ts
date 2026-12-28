@@ -1,4 +1,4 @@
-// The cost seam's two alert ports. It imports nothing, so a boot registers them without loading the ledgers' database client.
+// The cost seam's three alert ports. It imports nothing, so a boot registers them without loading the ledgers' database client.
 
 /** Which of the two crossings happened. `warn` is `SPEND_ALERT_AT.warn` of
  *  the day's ceiling; `ceiling` is the ceiling itself — the point at which
@@ -36,11 +36,15 @@ export interface LedgerUnreadable {
 
 export type LedgerUnreadableSink = (unreadable: LedgerUnreadable) => void;
 
+/** Told which vendor refused a paid call for lack of credit. */
+export type VendorCreditSink = (vendor: "Anthropic" | "DataForSEO") => void;
+
 /** On `globalThis`, not a module variable: Next bundles `src/instrumentation.ts`
  *  apart from the routes, and each bundle has its own copy of this module. */
 const SINK = Symbol.for("reachkit.costs.spendAlertSink");
 const UNREADABLE_SINK = Symbol.for("reachkit.costs.ledgerUnreadableSink");
-const slot = globalThis as { [SINK]?: SpendAlertSink | null; [UNREADABLE_SINK]?: LedgerUnreadableSink | null };
+const CREDIT_SINK = Symbol.for("reachkit.costs.vendorCreditSink");
+const slot = globalThis as { [SINK]?: SpendAlertSink | null; [UNREADABLE_SINK]?: LedgerUnreadableSink | null; [CREDIT_SINK]?: VendorCreditSink | null };
 
 /** Registered once, at boot, by the side that can send mail. `null`
  *  unregisters — the shape every other port in this codebase uses, and
@@ -53,6 +57,14 @@ export function registerSpendAlertSink(next: SpendAlertSink | null): void {
 export function registerLedgerUnreadableSink(next: LedgerUnreadableSink | null): void {
   slot[UNREADABLE_SINK] = next;
 }
+
+/** Registered at boot beside them; `null` unregisters. */
+export function registerVendorCreditSink(next: VendorCreditSink | null): void {
+  slot[CREDIT_SINK] = next;
+}
+
+/** Told once a run; the sink decides once a day. */
+export const publishVendorCredit: VendorCreditSink = (vendor) => slot[CREDIT_SINK]?.(vendor);
 
 /** Told on every unreadable read; the sink decides once a day. Never throws into the read. */
 export function publishLedgerUnreadable(unreadable: LedgerUnreadable): void {

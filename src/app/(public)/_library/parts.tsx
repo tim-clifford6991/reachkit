@@ -16,7 +16,9 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { Surface } from "@/ui/layout";
+import { CARD_LIFT } from "@/ui/lift";
 import { SITE_PROFILE } from "@/lib/config/constants";
+import { turned, turnedKey } from "@/lib/free-page/turn";
 import { copy, type CopyKey } from "@/lib/presentation/copy";
 import { parseDomain } from "@/lib/scan/domain";
 import { HOW_FACTS } from "../_how/facts";
@@ -125,7 +127,7 @@ export function Trail(p: { label: string; href: string; index: string; here?: st
             {p.index}
           </Link>
         </li>
-        {p.here === undefined ? null : <li>{p.here}</li>}
+        {p.here === undefined ? null : <li className="min-w-0 whitespace-normal">{p.here}</li>}
       </ul>
     </nav>
   );
@@ -164,10 +166,10 @@ export function ScanJump(): React.JSX.Element {
   return (
     <div className="flex min-w-0 flex-col items-start gap-2">
       <Link href={`#${START_ID}`} className={SCAN_LOOK}>
-        {copy("landing.start.cta")}
+        {turned("landing.submit.label")}
         <ArrowRight size={16} strokeWidth={1.75} aria-hidden />
       </Link>
-      <p className="text-base-content/70 font-mono text-xs">{copy("landing.hero.assurance")}</p>
+      <p className="text-base-content/70 font-mono text-xs">{turned("landing.hero.assurance")}</p>
     </div>
   );
 }
@@ -280,9 +282,9 @@ const COMPARES = {
     them: "library.close.scans.them",
     us: "library.close.weekly",
     rows: [
-      ["library.close.scans.1.them", "library.close.scans.1.us"],
+      [turnedKey("library.close.scans.1.them"), "library.close.scans.1.us"],
       ["library.close.scans.2.them", "library.close.scans.2.us"],
-      ["library.close.scans.3.them", "library.close.scans.3.us"],
+      [turnedKey("library.close.scans.3.them"), "library.close.scans.3.us"],
     ],
   },
   teardown: {
@@ -307,13 +309,34 @@ export function Trademarks(): React.JSX.Element {
   return <p className="text-base-content/70 text-sm">{copy("library.trademarks")}</p>;
 }
 
-/** Back to the index the page belongs to. */
-export function BackLink(p: { href: string; label: CopyKey }): React.JSX.Element {
+const NEXT_ID = "read-next";
+
+/** The way on from an article: the pages nearest it, then the index it belongs to. */
+export function BackLink(p: {
+  href: string;
+  label: CopyKey;
+  next: readonly { slug: string; title: string; line: string }[];
+}): React.JSX.Element {
   return (
-    <p>
-      <Link href={p.href} className="link link-primary">
+    <nav aria-labelledby={NEXT_ID} className="flex min-w-0 flex-col gap-4 pt-6" data-testid="read-next">
+      <p id={NEXT_ID} className="text-base-content/70 text-xs font-semibold tracking-wide uppercase">
+        {copy("library.next")}
+      </p>
+      <ul className="grid min-w-0 gap-4 sm:grid-cols-2">
+        {p.next.map((page) => (
+          <li key={page.slug} className="flex min-w-0">
+            <Link href={`${p.href}/${page.slug}`} className={`${CARD} ${CARD_LIFT} w-full min-w-0`}>
+              <span className="card-body gap-1 p-4">
+                <span className="text-primary font-semibold break-words">{page.title}</span>
+                <span className="text-base-content/70 text-sm">{page.line}</span>
+              </span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+      <Link href={p.href} className="link link-primary self-start">
         {copy(p.label)}
       </Link>
-    </p>
+    </nav>
   );
 }

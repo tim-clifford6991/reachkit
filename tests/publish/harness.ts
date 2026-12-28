@@ -75,6 +75,9 @@ function matches(row: Row, filters: RecordedQuery["filters"]): boolean {
         return value !== null && value !== undefined && String(value) > String(f.value);
       case "lt":
         return value !== null && value !== undefined && String(value) < String(f.value);
+      // A `jsonb` list holding each asked object's own pairs.
+      case "contains":
+        return (JSON.parse(f.value as string) as Row[]).every((asked) => Array.isArray(value) && value.some((one: Row) => Object.entries(asked).every(([k, v]) => one?.[k] === v)));
       case "is-null":
         return value === null || value === undefined;
       case "not-is-null":
@@ -203,7 +206,8 @@ export function fakeDb(): FakeDb {
         out = [...out].sort((a, b) => {
           const av = String(a[order.column] ?? "");
           const bv = String(b[order.column] ?? "");
-          return (av < bv ? -1 : av > bv ? 1 : 0) * (order.ascending ? 1 : -1);
+          // A made-up id ends in a counter, which orders as the database's number does.
+          return (order.column === "id" ? av.localeCompare(bv, "en", { numeric: true }) : av < bv ? -1 : av > bv ? 1 : 0) * (order.ascending ? 1 : -1);
         });
       }
       // PostgREST answers at most 1,000 rows a request.
@@ -281,6 +285,10 @@ export function fakeDb(): FakeDb {
         query.filters.push({ op: "or", column: "", value });
         return self;
       },
+      contains(column: string, value: unknown) {
+        query.filters.push({ op: "contains", column, value });
+        return self;
+      },
       like(column: string, value: unknown) {
         query.filters.push({ op: "like", column, value });
         return self;
@@ -329,7 +337,7 @@ export function fakeDb(): FakeDb {
         return self;
       },
       /** PostgREST's upsert on its conflict columns (`id` by default): a row equal on all of them is merged, or left
-       *  as it is with `ignoreDuplicates`, else inserted. */
+       *  as it is and not returned with `ignoreDuplicates`, else inserted. */
       upsert(values: Row | Row[], opts?: { onConflict?: string; ignoreDuplicates?: boolean }) {
         const keys = (opts?.onConflict ?? "id").split(",").map((k) => k.trim());
         for (const one of [values].flat()) {
@@ -339,7 +347,7 @@ export function fakeDb(): FakeDb {
             query.verb = "insert";
             query.values = one;
             inserted = [Object.assign(hit, one)];
-          }
+          } else inserted ??= [];
         }
         return self;
       },

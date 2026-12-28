@@ -3,7 +3,6 @@
 // an address is typed it draws the example page's result, in the same shape.
 import type React from "react";
 import type { Metadata } from "next";
-import { headers } from "next/headers";
 import {
   Building2,
   Eye,
@@ -18,38 +17,32 @@ import {
   Type,
   type LucideIcon,
 } from "lucide-react";
-import { copy, type CopyKey } from "@/lib/presentation/copy";
+import { copy } from "@/lib/presentation/copy";
 import { PUBLIC_ROUTE_SEO } from "../../_seo/routes";
 import { staticMetadata } from "../../_seo/metadata";
-import { BAND, BODY, CARD, checkedDomain, LibraryPage, Tile, Compare, Trail } from "../../_library/parts";
-import { ScoreTeaser } from "../../_offer/asks";
+import { BAND, BODY, CARD, Compare, Tile } from "../../_library/parts";
 import { CHECK_GROUPS, onPageChecks, type CheckResult } from "../_check/checks";
 import { EXAMPLE_ON_PAGE } from "../_check/example";
-import { Callout, pagePlace, ResultHead, RESULT_ID, Status } from "../_check/parts";
-import { readPage, type PageTags } from "../_check/read";
-import { ReadProblem, ToolForm } from "../_check/ToolForm";
+import { Callout, pagePlace, ResultHead, ResultList, RESULT_ID } from "../_check/parts";
+import { tagsOf, type PageTags } from "../_check/tags";
+import { ToolPage, type ToolQuery } from "../_check/ToolPage";
 
 export const metadata: Metadata = staticMetadata(PUBLIC_ROUTE_SEO.onPageCheck);
 
 // Rendered per request, so its scripts carry the nonce the middleware's policy names.
 export const dynamic = "force-dynamic";
 
-const INDEX_NAME: CopyKey = "tools.eyebrow";
-const PAGE_TEST_ID = "on-page-check";
-const INDEX = "/tools";
-const TRAIL: CopyKey = "compare.item.trail";
+const SLUG = "on-page-check";
 const SMALL = "text-base-content/70 text-sm";
 const SLASH = "/";
 /** The sketch draws at most this many images. */
 const STRIP_MAX = 9;
 const LABEL = "text-base-content/70 text-xs font-semibold tracking-wide uppercase";
 /** The three checks the sketch of the page points at. */
-const MARKED: readonly CopyKey[] = ["tools.check.h1", "tools.check.description", "tools.check.images"];
-
-type Props = { searchParams: Promise<{ url?: string | string[] }> };
+const MARKED: readonly CheckResult["name"][] = ["tools.check.h1", "tools.check.description", "tools.check.images"];
 
 /** Each check's icon, as the board draws it beside the check's name. */
-const CHECK_ICON: Partial<Record<CopyKey, LucideIcon>> = {
+const CHECK_ICON = {
   "tools.check.title": Type,
   "tools.check.description": MessageSquare,
   "tools.check.share": Share2,
@@ -60,25 +53,7 @@ const CHECK_ICON: Partial<Record<CopyKey, LucideIcon>> = {
   "tools.check.lang": Languages,
   "tools.check.viewport": Smartphone,
   "tools.check.images": Image,
-};
-
-function CheckTile(p: { c: CheckResult }): React.JSX.Element | null {
-  const Icon = CHECK_ICON[p.c.name];
-  return Icon === undefined ? null : <Tile Icon={Icon} tone={p.c.fine ? "success" : "warning"} />;
-}
-
-function Row(p: { c: CheckResult }): React.JSX.Element {
-  return (
-    <li className="list-row min-w-0 items-start">
-      <CheckTile c={p.c} />
-      <span className="flex min-w-0 flex-col gap-1">
-        <span className="font-semibold">{copy(p.c.name)}</span>
-        <span className={`${SMALL} break-words`} data-example>{p.c.line}</span>
-      </span>
-      <Status fine={p.c.fine} />
-    </li>
-  );
-}
+} satisfies Record<CheckResult["name"], LucideIcon>;
 
 /** One line under the sketch: what the numbered part of the page holds. */
 function mark(c: CheckResult, t: PageTags): string {
@@ -140,13 +115,13 @@ function Sketch(p: { checks: readonly CheckResult[]; tags: PageTags }): React.JS
   );
 }
 
-function OnPageResult(p: { tags: PageTags }): React.JSX.Element {
-  const checks = onPageChecks(p.tags);
+function OnPageResult(p: { found: PageTags; example: boolean }): React.JSX.Element {
+  const checks = onPageChecks(p.found);
   const toFix = checks.filter((c) => !c.fine);
   const fine = checks.length - toFix.length;
   return (
     <section aria-labelledby={RESULT_ID} className={`flex min-w-0 flex-col gap-4 ${BAND}`} data-testid="on-page-result">
-      <ResultHead heading={copy("tools.result", { fine, total: checks.length, url: pagePlace(p.tags.url) })} place={pagePlace(p.tags.url)} example={p.tags === EXAMPLE_ON_PAGE} />
+      <ResultHead heading={copy("tools.result", { fine, total: checks.length, url: pagePlace(p.found.url) })} place={pagePlace(p.found.url)} example={p.example} />
       <div className="grid min-w-0 gap-4 md:grid-cols-2">
         <div className={CARD}>
           <div className={BODY}>
@@ -173,7 +148,7 @@ function OnPageResult(p: { tags: PageTags }): React.JSX.Element {
             <ul className="flex min-w-0 flex-col gap-2">
               {toFix.map((c) => (
                 <li key={c.name} className="rounded-box bg-warning/10 flex min-w-0 items-start gap-3 p-3">
-                  <CheckTile c={c} />
+                  <Tile Icon={CHECK_ICON[c.name]} tone="warning" />
                   <div className="flex min-w-0 flex-col gap-1">
                     <strong>{copy(c.name)}</strong>
                     <span className={`${SMALL} break-words`} data-example>{c.line}</span>
@@ -183,7 +158,7 @@ function OnPageResult(p: { tags: PageTags }): React.JSX.Element {
             </ul>
           </div>
         </div>
-        <Sketch checks={checks} tags={p.tags} />
+        <Sketch checks={checks} tags={p.found} />
       </div>
       <div className={CARD}>
         <div className={BODY}>
@@ -191,11 +166,9 @@ function OnPageResult(p: { tags: PageTags }): React.JSX.Element {
           {CHECK_GROUPS.map((group) => (
             <div key={group.name} className="flex min-w-0 flex-col gap-1">
               <h4 className={LABEL}>{copy(group.name)}</h4>
-              <ul className="list min-w-0">
-                {group.checks.map((name) => (
-                  <Row key={name} c={checks.find((c) => c.name === name)!} />
-                ))}
-              </ul>
+              <ResultList
+                lines={checks.filter((c) => group.checks.includes(c.name)).map((c) => ({ name: copy(c.name), line: c.line, fine: c.fine, Icon: CHECK_ICON[c.name] }))}
+              />
             </div>
           ))}
         </div>
@@ -204,28 +177,8 @@ function OnPageResult(p: { tags: PageTags }): React.JSX.Element {
   );
 }
 
-async function Result(p: { raw: string }): Promise<React.JSX.Element> {
-  const read = await readPage(p.raw, await headers());
-  if (!read.ok) return <ReadProblem read={read} />;
-  return <OnPageResult tags={read.tags} />;
-}
-
-export default async function OnPageCheckPage({ searchParams }: Props): Promise<React.JSX.Element> {
-  const raw = (await searchParams).url;
-  const value = typeof raw === "string" ? raw : "";
+export default function OnPageCheckPage(p: { searchParams: ToolQuery }): React.JSX.Element {
   return (
-    <LibraryPage
-      testId={PAGE_TEST_ID}
-      trail={<Trail label={copy(TRAIL)} href={INDEX} index={copy(INDEX_NAME)} here={copy("tools.onpage.name")} />}
-      title={copy("tools.onpage.name")}
-      lead={<p className="text-lg">{copy("tools.onpage.intro")}</p>}
-      aside={<ToolForm value={value} />}
-    >
-      {value === "" ? <OnPageResult tags={EXAMPLE_ON_PAGE} /> : <Result raw={value} />}
-      <div className="flex min-w-0 flex-col gap-10 pt-6">
-        <Compare variant="onpage" />
-        <ScoreTeaser domain={checkedDomain(value)} />
-      </div>
-    </LibraryPage>
+    <ToolPage slug={SLUG} query={p.searchParams} example={EXAMPLE_ON_PAGE} check={tagsOf} Result={OnPageResult} before={<Compare variant="onpage" />} />
   );
 }

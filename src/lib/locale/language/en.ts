@@ -158,7 +158,6 @@ export const EN: LanguagePack = {
   versusSearch: (first, second) => `${first} vs ${second}`,
   priceSearch: (name) => `${name} pricing`,
   forBuyerSearch: (name, buyer) => `${name} for ${buyer}`,
-  jobSearch: (job) => `how to ${job.length === 0 ? job : job[0]!.toLowerCase() + job.slice(1)}`,
   datedLines: { updated: "last updated|last modified|updated|revised", published: "first published|published|posted" },
   reported: /^(?!.*\b(?:we|our)\b).*(?:\baccording to\b|\b(?:reported|reports|found|finds|said|says|revealed|estimated|estimates|concluded)\s+that\b)/is,
   credits: new RegExp(CREDITS, "iu"),
@@ -200,16 +199,6 @@ export const EN: LanguagePack = {
       bestReviewed: (category) => `Which ${category} products get the best reviews from the people who use them?`,
       shortlist: (category) => `What ${category} software should a first-time buyer shortlist?`,
     },
-    // The market's job is never quoted: it is the conclusion's own sentence, which no buyer types.
-    useCases: [
-      (name) => `Which ${name} tools work on a small budget?`,
-      (name) => `Which ${name} tools can I use without hiring an agency?`,
-      (name) => `Which ${name} tools suit a team of one?`,
-      (name) => `Which ${name} tools can I set up in a single day?`,
-      (name) => `Which ${name} tools need no engineering team?`,
-      (name) => `Which ${name} tools work for a brand new website?`,
-      (name) => `Which ${name} tools have a free trial?`,
-    ],
     persona: [
       (buyer, category) => `We are ${buyer}. Which ${category} tool fits us best?`,
       (buyer, category) => `Which ${category} software is built for ${buyer}?`,
@@ -222,18 +211,19 @@ export const EN: LanguagePack = {
       better: (second, third, category) => `${second} or ${third}: which is the better choice for ${category}?`,
       value: (category, first, second, third) => `Which is better value for ${category}: ${first}, ${second} or ${third}?`,
     },
-    problem: [
-      (category) => `I am getting nowhere with ${category}. Which tools can fix that?`,
-      (category) => `Nothing I have tried for ${category} is working. What software should I try next?`,
-      (category) => `What is the fastest way to get results from ${category}, and which products do it for me?`,
-    ],
-    branded: {
-      what: (name, category) => `What is ${name}, and is it any good for ${category}?`,
-      alternative: (name, first, category) => `Is ${name} a good alternative to ${first} for ${category}?`,
-    },
     // "B2B SaaS founders and marketing leaders", not the sentence the
     // conclusion stores.
     buyerHead: (buyer) => lowerFirst(clean(buyer).split(/\s+(?:whose|who|seeking|that|looking)\s+/)[0] ?? ""),
+    },
+  },
+  wider: {
+    problem: (problem) => `${problem}: where do I start, and who can help?`,
+    price: (name) => `${name}: what should I expect to pay, and who is good value?`,
+    local: {
+      "local-service": [(name) => `${name}: who can come the same day?`, (name) => `${name}: who gives a fixed price before starting?`],
+      shop: [(name) => `${name}: where can I order a larger amount for an event?`, (name) => `${name}: who is open early or on Sundays?`],
+      hospitality: [(name) => `${name}: where is there room for a larger group?`, (name) => `${name}: what suits a special occasion?`],
+      "professional-services": [(name) => `${name}: who takes on small local clients?`, (name) => `${name}: who can I meet in person this week?`],
     },
   },
   buyerPrompts: {

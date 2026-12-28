@@ -22,6 +22,7 @@
 //
 // A site's first pass is a subject event too, sent once by setup with `first: true` under `first:{site}`: it measures as onboarding needs,
 // plans the first week and releases the founder, and sends no Monday mail. *Measure again* sends it once more with `again: true`.
+import { isTestCustomer } from "@/lib/test-customer/mark";
 import { JOB_SUBJECT_CONCURRENCY, LLM_RUN_THROTTLE, RESEARCH_COLLECT, TIMING, WEEK_RESEARCH } from "@/lib/config/constants";
 import { withDbLane } from "@/lib/db/rest";
 import type { OwedMail } from "@/lib/mail/weekly/owed";
@@ -32,7 +33,7 @@ import { activeSites, generateDraft } from "./engine";
 import { killSwitchEngaged } from "./kill-switch";
 import { sendSubjects, settle } from "./fan-out";
 import { requiredString } from "./payload";
-import { nextPublishDate, tickHour } from "./site-clock";
+import { firstDate, tickHour } from "./site-clock";
 import { CRONS } from "./schedule";
 import type { EngineResult, JobDefinition, JobInput, Outcome, StepRunner } from "./types";
 
@@ -161,7 +162,8 @@ export async function startWeeklyScan(
     if (outcome.ran && outcome.status !== "failed") {
       const [{ askWeekResearch, checkWeekResearch }, { commitWeek, judgeWeekRows }] = await Promise.all([import("@/lib/generate/research-queue"), import("@/lib/scan/weekly/commit")]);
       const week = { siteId: a.siteId, scanId: outcome.scanId, weekStart: a.weekStart, now: a.now };
-      const { rows, ranking } = await step(`rank-${a.siteId}`, () => judgeWeekRows(week)), at = (n: number) => rows.slice(n * WEEK_RESEARCH.batch, (n + 1) * WEEK_RESEARCH.batch);
+      // With no scan named it is offered no news, whose outcome would reach the owner's digest as a customer's.
+      const { rows, ranking } = await step(`rank-${a.siteId}`, () => judgeWeekRows(isTestCustomer(domain) ? { siteId, weekStart, now } : week)), at = (n: number) => rows.slice(n * WEEK_RESEARCH.batch, (n + 1) * WEEK_RESEARCH.batch);
       let left = await step(`research-post-${a.siteId}`, () => askWeekResearch({ ...week, rows, waitMs: RESEARCH_COLLECT.askMs }));
       for (let n = 1; left > 0 && n <= TIMING.weeklyCollectRounds; n++) left = await step(`research-collect-${a.siteId}-${n}`, () => askWeekResearch({ ...week, rows, waitMs: RESEARCH_COLLECT.stepMs }));
       const checks: Awaited<ReturnType<typeof checkWeekResearch>> = [];
@@ -218,8 +220,7 @@ async function startFirstPass(a: {
  * The draft tick's own selection, for one site, without waiting for the
  * site's due hour: a site the tick would not draft for (no zone, not
  * paying, no destination a page could reach) is not drafted for here
- * either. The draft is for the first date whose publish time is at least
- * the veto window away, and `generateDayPage` refuses a date
+ * either. The draft is for `firstDate`, and `generateDayPage` refuses a date
  * that already has one, so this and a later tick never write two.
  *
  * Each topic takes the pass's own durable steps, as the daily run's do, so
@@ -234,13 +235,15 @@ async function kickOffFirstDraft(a: { readonly siteId: string; readonly step: St
     // Held in a step: every step after it is an invocation with a clock of its own.
     const day = await a.step("first-draft-day", async () => {
       const now = new Date(), site = (await activeSites()).sites.find((row) => row.siteId === a.siteId);
-      return site === undefined ? null : { publishDate: nextPublishDate(now, site), now: now.toISOString() };
+      return site === undefined ? null : { publishDate: await firstDate(now, site), now: now.toISOString() };
     });
     if (day === null) return { degraded: "first-draft:not-selected" };
     const outcome = await generateDraft({
       siteId: a.siteId,
       publishDate: day.publishDate,
       now: new Date(day.now),
+      // The write takes minutes, and the page's window is counted from its end.
+      clock: () => new Date(),
       waits: false,
       step: (name, body) => a.step(`first-draft-${name}`, body),
     });

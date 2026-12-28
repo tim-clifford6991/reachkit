@@ -4,11 +4,14 @@ import type { CopyPartition } from "../registry.ts";
 
 export const SIGNIN_COPY = Object.freeze({
   "signin.heading": "Welcome Back",
+  // After a payment: the first where it is known to have gone through, the second where it is not.
+  "signin.heading.paid": "Payment Received",
+  "signin.heading.checkout": "Check Your Email",
   "signin.body": "Enter the email you paid with. We’ll send you a sign-in link.",
-  // A return from Checkout that could not sign the buyer in: true whether or not the payment went through.
-  "signin.checkout_return": "If you paid, your sign-in link is on its way to your email. Please don’t pay again; ask for a new link below.",
+  // A return from Checkout that could not sign the buyer in: true whether or not the payment went through, and on a reload days later.
+  "signin.checkout_return": "If you paid, we email you a sign-in link after the payment. Please don’t pay again.",
   // A return whose account is open but could not be signed in: the payment is known to have gone through.
-  "signin.checkout_paid": "Your payment went through and your account is ready. Ask for a sign-in link below.",
+  "signin.checkout_paid": "Your payment went through and your account is ready.",
   "signin.field.label": "Your email",
   "signin.field.placeholder": "you@example.com",
   "signin.submit.label": "Send My Sign-In Link",

@@ -13,12 +13,23 @@ const HEADING = "mail.magicLink.heading" satisfies CopyKey;
 const BODY = "mail.magicLink.body" satisfies CopyKey;
 const PREHEADER = "mail.magicLink.preheader" satisfies CopyKey;
 const ACTION = "mail.magicLink.action" satisfies CopyKey;
+const SIGNS_IN = "mail.signsIn" satisfies CopyKey;
 const FACT_FOR = "mail.magicLink.fact.for" satisfies CopyKey;
 const REASON = "mail.reason.magicLink" satisfies CopyKey;
 const PAID_SUBJECT = "mail.magicLink.paid.subject" satisfies CopyKey;
 const PAID_HEADING = "mail.magicLink.paid.heading" satisfies CopyKey;
 const PAID_LINE = "mail.magicLink.paid.line" satisfies CopyKey;
+const PAID_BODY = "mail.magicLink.paid.body" satisfies CopyKey;
+const PAID_ACTION = "mail.magicLink.paid.action" satisfies CopyKey;
 const PAID_PREHEADER = "mail.account.chase.preheader" satisfies CopyKey;
+const BACK_SUBJECT = "mail.cameBack.subject" satisfies CopyKey;
+const BACK_HEADING = "signin.heading" satisfies CopyKey;
+const BACK_LINE = "mail.cameBack.line" satisfies CopyKey;
+const BACK_ONE = "mail.cameBack.one" satisfies CopyKey;
+const BACK_PAGES = "mail.cameBack.pages" satisfies CopyKey;
+const BACK_PAUSED = "mail.cameBack.paused" satisfies CopyKey;
+const BACK_REASON = "mail.reason.cameBack" satisfies CopyKey;
+const REACH_A_PERSON = "mail.account.reach_a_person" satisfies CopyKey;
 const PLACE = "offer.billing.place" satisfies CopyKey;
 const FOUNDER = "mail.founder.paid" satisfies CopyKey;
 const FOUNDER_PLACE = "mail.founder.paid.place" satisfies CopyKey;
@@ -33,7 +44,12 @@ export interface AccountMail {
   readonly reason?: CopyKey;
 }
 
-/** SPEC §8's sign-in mail: heading, line, the action straight after, then the address as a fact row,
+/** The button of every mail that carries a sign-in link, and the line that says so. */
+export function signInAction(label: CopyKey, href: string): MailBlock[] {
+  return [{ block: "action", label, href }, { block: "paragraph", text: SIGNS_IN, tone: "quiet" }];
+}
+
+/** SPEC §8's sign-in mail: heading, line, the action straight after with its line, then the address as a fact row,
  *  so someone sent it at an unfamiliar address sees that beside the button. */
 export function buildMagicLink(a: { href: string; address: string }): AccountMail {
   return {
@@ -43,8 +59,36 @@ export function buildMagicLink(a: { href: string; address: string }): AccountMai
     blocks: [
       { block: "heading", text: HEADING },
       { block: "paragraph", text: BODY },
-      { block: "action", label: ACTION, href: a.href },
+      ...signInAction(ACTION, a.href),
       { block: "facts", items: [{ label: FACT_FOR, value: a.address }] },
+    ],
+  };
+}
+
+/** How a customer's pages stand once their account is back. */
+export interface CameBack {
+  /** A page of theirs is live on an address we host. */
+  readonly hosting: boolean;
+  /** Publishing is off, as they left it. */
+  readonly paused: boolean;
+}
+
+/** A customer whose account a new payment brought back: what is running, how their pages stand, and the way in. */
+export function buildCameBack(a: { href: string; address: string } & CameBack): AccountMail {
+  const say = (text: CopyKey): MailBlock => ({ block: "paragraph", text });
+  return {
+    subject: BACK_SUBJECT,
+    preheader: PAID_PREHEADER,
+    reason: BACK_REASON,
+    blocks: [
+      { block: "heading", text: BACK_HEADING },
+      say(BACK_LINE),
+      say(BACK_ONE),
+      ...(a.hosting ? [say(BACK_PAGES)] : []),
+      ...(a.paused ? [say(BACK_PAUSED)] : []),
+      ...signInAction(ACTION, a.href),
+      { block: "facts", items: [{ label: FACT_FOR, value: a.address }] },
+      { block: "notice", text: REACH_A_PERSON },
     ],
   };
 }
@@ -68,7 +112,6 @@ function planRows(plan: PlanPrice | null): FactRow[] {
 
 /** The same mail after a payment: it leads with the payment, since that is what the buyer is waiting to hear. */
 export function buildPaidMagicLink(a: { href: string; address: string; place: number | null; plan: PlanPrice | null }): AccountMail {
-  const [, ...rest] = buildMagicLink(a).blocks;
   return {
     subject: PAID_SUBJECT,
     preheader: PAID_PREHEADER,
@@ -77,7 +120,9 @@ export function buildPaidMagicLink(a: { href: string; address: string; place: nu
       ...paidOpening(a.place),
       { block: "paragraph", text: PAID_LINE },
       { block: "facts", items: planRows(a.plan), face: "body" },
-      ...rest,
+      { block: "paragraph", text: PAID_BODY },
+      ...signInAction(PAID_ACTION, a.href),
+      { block: "facts", items: [{ label: FACT_FOR, value: a.address }] },
       // The setup call is a founding place's alone; no place, or an unread one, gets the reply line.
       { block: "founder", text: a.place === null ? FOUNDER : FOUNDER_PLACE },
     ],

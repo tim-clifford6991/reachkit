@@ -24,7 +24,7 @@
 // the one read it needs comes from `@/lib/scan/report` by file.
 import { dbAdmin } from "@/lib/db";
 import { siteScan } from "@/lib/scan/report";
-import { resolvesInDns } from "@/lib/egress";
+import { websiteResolves } from "@/lib/site-address";
 import type { RivalSet } from "../setup/rivals";
 import { registrableDomain } from "../rivals/domains";
 import { DEFAULT_LOCALE, localeKey, type Locale } from "@/lib/locale/locales";
@@ -175,7 +175,7 @@ export type Saved = { ok: true; changed: boolean };
 
 /** The one refusal a save can carry: a new address is not accepted unless
  *  the product can reach it, the same check setup applies. */
-export type SaveDomainResult = Saved | { ok: false; because: "unreachable" };
+export type SaveDomainResult = (Saved & { moved?: boolean }) | { ok: false; because: "unreachable" };
 
 async function siteMarketOf(siteId: string): Promise<SiteMarket> {
   const site = await readSiteMarket(siteId);
@@ -190,16 +190,29 @@ function unconcluded(site: SiteMarket, area: ServingArea | undefined): SiteMarke
   return area === undefined ? stored : { ...stored, area };
 }
 
-/** The website the site is measured and published under. A refused address changes nothing; the market was read off the old one. */
+/** The website the site is measured and published under. A refused address changes nothing; the market was read off the old one.
+ *  `moved` says the waiting address went along. Until the hosted address has been live once, a new website is a correction: the address moves to it, and what was read or written for the wrong one goes. */
 export async function saveDomain(a: { siteId: string; domain: string }): Promise<SaveDomainResult> {
   const domain = registrableDomain(a.domain);
   if (domain === null) return { ok: false, because: "unreachable" };
   const site = await siteMarketOf(a.siteId);
   if (domain === registrableDomain(site.domain)) return { ok: true, changed: false };
-  if (!(await resolvesInDns(domain))) return { ok: false, because: "unreachable" };
+  if (!(await websiteResolves(domain))) return { ok: false, because: "unreachable" };
   const { area } = site.stored;
-  await writeSiteMarket(a.siteId, { stored: unconcluded(site, area?.by === "founder" ? area : undefined), domain });
-  return { ok: true, changed: true };
+  // The address first: one that cannot move refuses the save with nothing else written.
+  const address = await (await import("@/lib/publish/setup/free-host")).moveWaitingHost({ siteId: a.siteId, domain });
+  if (address === "none_free") return { ok: false, because: "unreachable" };
+  const moved = address === "moved", { categoryOverridden, rivalsOverridden } = site.stored;
+  await writeSiteMarket(a.siteId, {
+    stored: unconcluded(site, area?.by === "founder" ? area : undefined),
+    domain,
+    ...(moved ? { locale: null } : {}),
+    ...(moved && !categoryOverridden ? { category: null } : {}),
+    ...(moved && !rivalsOverridden ? { competitors: [] } : {}),
+  });
+  // Swallowed: the new website's pass ends them again before it plans anything.
+  if (moved) await (await import("@/lib/opportunities/leave-website")).leaveWebsite(a.siteId).catch((error: unknown) => console.warn(JSON.stringify({ event: "website_not_left", siteId: a.siteId, detail: String(error) })));
+  return { ok: true, changed: true, moved };
 }
 
 /** The market the site is measured in. The customer's name for it stands until they change it; clearing theirs hands the market back to ReachKit,

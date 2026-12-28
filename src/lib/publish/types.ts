@@ -206,6 +206,8 @@ export interface DraftView {
   told: ToldRecord | null;
   /** The site-local date the page publishes on; a window never moves it. */
   scheduledFor?: string | null;
+  /** The customer's first page: it goes live when its window ends, not at the publish time. */
+  first?: boolean;
   /** It goes out as its window ends, not at the publish time: the correction of a price that has just ended. */
   atOnce?: true;
   governing: GoverningPair;

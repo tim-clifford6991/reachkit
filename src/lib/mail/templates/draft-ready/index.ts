@@ -9,17 +9,17 @@
 import type { CopyKey } from "@/lib/presentation/copy";
 import { HELD_COPY_KEY, type SiteHold } from "@/lib/presentation/stopped";
 import type { Measured } from "@/lib/measure/measured";
+import type { GuideView } from "@/lib/publish/destinations/hosted/dns-guide";
 import type { Telling } from "@/lib/publish/publishable";
 import type { FactRow, MailBlock } from "../../blocks/types";
+import { recordBlocks } from "../record";
 
 const SUBJECT = "mail.draftReady.subject" satisfies CopyKey;
 const WAITING_SUBJECT = "mail.draftReady.waiting.subject" satisfies CopyKey;
 const PREHEADER = "mail.draftReady.preheader" satisfies CopyKey;
 const WAITING_PREHEADER = "mail.draftReady.waiting.preheader" satisfies CopyKey;
 const ADDRESS_NOT_CONNECTED_NO_RECORD = "mail.draftReady.dest.addressNotConnected.noRecord" satisfies CopyKey;
-const RECORD_TYPE = "mail.draftReady.record.type" satisfies CopyKey;
-const RECORD_NAME = "mail.draftReady.record.name" satisfies CopyKey;
-const RECORD_VALUE = "mail.draftReady.record.value" satisfies CopyKey;
+const SECURING = "publish.destination.line.hosted-securing" satisfies CopyKey;
 const HEADING = "mail.draftReady.heading" satisfies CopyKey;
 const WAITING_HEADING = "mail.draftReady.waiting.heading" satisfies CopyKey;
 const NEEDS_YOU = "calendar.stage.needs-you" satisfies CopyKey;
@@ -53,14 +53,6 @@ export interface DraftReadyWhy {
   readonly writtenFrom?: string;
 }
 
-/** The one setting an unconnected hosted address needs, each field as the
- *  customer types it where their domain is managed. */
-export interface DraftReadyRecord {
-  readonly type: string;
-  readonly name: string;
-  readonly value: string;
-}
-
 export interface DraftReadyMail {
   /** UI-SPEC S20's footer line: why this mail arrived. */
   readonly reason?: CopyKey;
@@ -89,8 +81,10 @@ export function buildDraftReady(a: {
   why?: DraftReadyWhy;
   /** SPEC §8: the page's address in the app, so *Read or Edit This Page* is a deep link; absent leaves the button off. */
   readHref?: string;
+  /** On the not-connected arm: the record is right and we are making the address secure, so nothing is asked. */
+  securing?: boolean;
   /** Only on the not-connected arm, and only where the host has a record. */
-  record?: DraftReadyRecord;
+  record?: GuideView;
 }): DraftReadyMail {
   const blocks: MailBlock[] = [];
   // No page goes live before the site is connected, so no moment is named.
@@ -99,7 +93,7 @@ export function buildDraftReady(a: {
   const held = a.held == null || (waitsForAddress && a.held === "address_waiting") ? null : HELD_COPY_KEY[a.held];
 
   // A page waiting on the site is the customer's turn; otherwise the headline says the page is ready.
-  if (waitsForAddress) blocks.push({ block: "pill", text: NEEDS_YOU });
+  if (waitsForAddress && a.securing !== true) blocks.push({ block: "pill", text: NEEDS_YOU });
   blocks.push({ block: "heading", text: waitsForAddress ? WAITING_HEADING : HEADING });
 
   // §12's "publishes tomorrow 09:00 unless you say no", either form; no arm asks for an approval. The moment is said here once.
@@ -122,24 +116,16 @@ export function buildDraftReady(a: {
   }
 
   // The destination clause, as a `notice` beside the telling: a condition of their own site, which changes nothing the telling says.
-  if (a.telling.destination !== null) {
-    // The sentence says the setting is below only when it is.
+  if (a.securing === true) blocks.push({ block: "notice", text: SECURING });
+  else if (a.telling.destination !== null) {
+    // With no record to show, the sentence says where it is.
     const { record } = a;
     blocks.push({
       block: "notice",
       text: record === undefined ? ADDRESS_NOT_CONNECTED_NO_RECORD : a.telling.destination.copy,
       vars: { site: a.telling.destination.site },
     });
-    if (record !== undefined) {
-      blocks.push({
-        block: "facts",
-        items: [
-          { label: RECORD_TYPE, value: record.type },
-          { label: RECORD_NAME, value: record.name },
-          { label: RECORD_VALUE, value: record.value },
-        ],
-      });
-    }
+    if (record !== undefined) blocks.push(...recordBlocks(record));
   }
 
   // The searches a month, then §7's stored evidence, never re-measured; each row only where the evidence has it.
@@ -174,7 +160,7 @@ export function buildDraftReady(a: {
 
   return {
     subject: waitsForAddress ? WAITING_SUBJECT : SUBJECT,
-    preheader: held !== null ? held : waitsForAddress ? WAITING_PREHEADER : PREHEADER,
+    preheader: held !== null ? held : a.securing === true ? SECURING : waitsForAddress ? WAITING_PREHEADER : PREHEADER,
     reason: REASON,
     blocks,
   };

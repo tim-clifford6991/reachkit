@@ -8,6 +8,9 @@ import { priceAt } from "@/lib/account/offer/launch";
 import { now } from "@/lib/config/now";
 import { HOW_FACTS } from "../_how/facts";
 
+/** What a comparison says of the free page, once it is what a visitor gets. */
+export const FREE_FIRST = " To start, ReachKit writes one page for you free and asks for your email address.";
+
 export const PRODUCT = Object.freeze({
   /** The price a checkout started now is sold: "€49"; read on each access, so no warm instance keeps the sale's price. */
   get price(): string {

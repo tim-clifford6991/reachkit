@@ -40,15 +40,12 @@ export function pageFrame(page: NotePage): MailBlock {
   return { block: "pageBody", pageTitle: page.title, written: true, markdown: firstLinesText(page.markdown), badge: NOT_LIVE, pageHref: firstPageHref(page.leadId) };
 }
 
-/** The price line, the Start and the guarantee, each once. */
-export function sellingBlocks(domain: string, at: Date): MailBlock[] {
-  const slots = offerSlots(at);
-  const price = offerLine(at);
+/** The price line, the Start and the guarantee, each once; `href` is where Start leads, the lead's report or its own free page. */
+export function sellingBlocks(domain: string, at: Date, href = reportHref(domain, "#start")): MailBlock[] {
   return [
-    // The end carries its hour: by the date alone a reader west of UTC would start after the price has gone.
-    { ...price, vars: { ...price.vars, endsOn: copy("mail.deadline.endsAt", slots) } },
+    offerLine(at),
     // The report's own Start opens checkout with its scan: a link that started one would be opened by every link scanner.
-    { block: "action", label: START, labelVars: { price: priceAt(at) }, href: reportHref(domain, "#start") },
-    { block: "paragraph", text: GUARANTEE, vars: slots },
+    { block: "action", label: START, labelVars: { price: priceAt(at) }, href },
+    { block: "paragraph", text: GUARANTEE, vars: offerSlots(at) },
   ];
 }

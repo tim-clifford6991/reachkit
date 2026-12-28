@@ -139,6 +139,7 @@ async function stagesOf(a: StageArgs, crawl: SiteCrawl): Promise<void> {
         domain,
         // The home address `measureDomain` read, row one of the inventory and already in the `fetches` cache, so the crawl re-reads nothing.
         homeUrl: `https://${domain}/`,
+        ...(measurement.openedAt === undefined ? {} : { openedAt: measurement.openedAt }),
         // Where bot protection answered the plain read and the vendor's browser returned the site, that document is the home page.
         homeHtml: measurement.renderedHome ?? null,
         sitemaps: measurement.robots.kind === "unmeasured" ? [] : measurement.robots.value.sitemaps,

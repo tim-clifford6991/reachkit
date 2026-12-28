@@ -13,6 +13,7 @@ import { Gift, ShieldCheck } from "lucide-react";
 import { FOUNDING_ENDS_AT, OFFER_CHECKIN_DAYS, OFFER_VIDEO_DAYS } from "@/lib/config/constants";
 import { LEFT_SLOT, SALES, offerSlots, type Phase } from "@/lib/account/offer/launch";
 import { now } from "@/lib/config/now";
+import { turned, turnedKey } from "@/lib/free-page/turn";
 import { copy, type CopyKey } from "@/lib/presentation/copy";
 import { FLOAT } from "@/ui/lift";
 import { HOW_FACTS } from "@/app/(public)/_how/facts";
@@ -26,8 +27,9 @@ export const REFUSED_IN_QUERY = "query" as const;
 
 type Refused = CheckoutRefusal | null | typeof REFUSED_IN_QUERY;
 
-/** Each refusal's line: the vendor's, or the visitor's network past the checkout limit. */
-const REFUSAL_LINE = { refused: "offer.checkout.refused", limited: "offer.checkout.refused.limit" } as const satisfies Record<CheckoutRefusal, CopyKey>;
+/** Each refusal's line: the vendor's, the visitor's network past the checkout limit, or a website that has a customer. */
+const REFUSAL_LINE = { refused: "offer.checkout.refused", limited: "offer.checkout.refused.limit", sold: "offer.checkout.refused.sold" } as const satisfies Record<CheckoutRefusal, CopyKey>;
+const refusalLine = (refusal: CheckoutRefusal): React.ReactNode => (refusal === "sold" ? linked(copy(REFUSAL_LINE.sold), copy("offer.checkout.refused.sold.link"), "/signin") : copy(REFUSAL_LINE[refusal]));
 
 /** Each phase's slots, read at its last moment; the standing price reads the moment the sale ends. */
 const ARMS = [
@@ -49,7 +51,7 @@ export const phased = (draw: (arm: (typeof ARMS)[number]) => React.ReactNode): R
 
 const TILES = ["offer.tile.write", "offer.tile.publish", "offer.tile.track", "offer.tile.report"] as const satisfies readonly CopyKey[];
 
-const BONUSES = ["offer.bonus.call", "offer.bonus.video", "offer.bonus.checkins", "offer.bonus.direct"] as const satisfies readonly CopyKey[];
+const BONUSES: readonly CopyKey[] = ["offer.bonus.call", turnedKey("offer.bonus.video"), "offer.bonus.checkins", "offer.bonus.direct"];
 
 /** What we do every week, in four tiles; one column on a phone. */
 export function Work(p: { className?: string }): React.JSX.Element {
@@ -120,12 +122,12 @@ function SalePrice(p: { s: ReturnType<typeof slotsOf> }): React.JSX.Element {
 const FIRST_PAGE = "#first-page";
 
 /** `text` with its words `link` linking to the report's first page. */
-function linked(text: string, link: string): React.ReactNode {
+function linked(text: string, link: string, href: string = FIRST_PAGE): React.ReactNode {
   const [before, after] = text.split(link);
   return (
     <>
       {before}
-      <a href={FIRST_PAGE} className="link">
+      <a href={href} className="link">
         {link}
       </a>
       {after}
@@ -178,7 +180,7 @@ function Guarantee(): React.JSX.Element {
 const ScanFirst = (p: { href?: string }): React.ReactNode =>
   p.href === undefined ? null : (
     <a href={p.href} className="link link-primary inline-flex min-h-6 items-center self-start text-sm">
-      {copy("pricing.scan.first")}
+      {turned("pricing.scan.first")}
     </a>
   );
 
@@ -209,7 +211,7 @@ function Panel(p: { arm: (typeof ARMS)[number]; start: React.ReactNode; refused?
   const s = slotsOf(p.arm);
   const refusedLine = (refusal: CheckoutRefusal): React.JSX.Element => (
     <div role="alert" className="alert alert-error">
-      <span>{copy(REFUSAL_LINE[refusal])}</span>
+      <span>{refusalLine(refusal)}</span>
     </div>
   );
   return (
@@ -225,7 +227,7 @@ function Panel(p: { arm: (typeof ARMS)[number]; start: React.ReactNode; refused?
       )}
       {p.refused === REFUSED_IN_QUERY ? (
         <Suspense fallback={null}>
-          <WhenRefused lines={{ refused: refusedLine("refused"), limited: refusedLine("limited") }} />
+          <WhenRefused lines={{ refused: refusedLine("refused"), limited: refusedLine("limited"), sold: refusedLine("sold") }} />
         </Suspense>
       ) : p.refused ? (
         refusedLine(p.refused)
@@ -233,7 +235,7 @@ function Panel(p: { arm: (typeof ARMS)[number]; start: React.ReactNode; refused?
       {p.start}
       <Guarantee />
       <ScanFirst href={p.scanFirst} />
-      {p.firstPage !== false && <p className="text-base-content/70 text-center text-sm">{p.firstPage ? linked(copy("offer.free"), copy("offer.free.link")) : copy("offer.free")}</p>}
+      {p.firstPage !== false && <p className="text-base-content/70 text-center text-sm">{p.firstPage ? linked(turned("offer.free"), copy("offer.free.link")) : turned("offer.free")}</p>}
     </div>
   );
 }
@@ -244,7 +246,7 @@ const DARK_PLACES = "w-full text-center font-bold";
 
 const darkRefused = (refusal: CheckoutRefusal): React.JSX.Element => (
   <p role="alert" className="font-semibold">
-    {copy(REFUSAL_LINE[refusal])}
+    {refusalLine(refusal)}
   </p>
 );
 
@@ -275,7 +277,7 @@ export function PriceCard(p: { startAction: () => Promise<void>; refused?: Refus
               )}
               {p.refused === REFUSED_IN_QUERY ? (
                 <Suspense fallback={null}>
-                  <WhenRefused lines={{ refused: darkRefused("refused"), limited: darkRefused("limited") }} />
+                  <WhenRefused lines={{ refused: darkRefused("refused"), limited: darkRefused("limited"), sold: darkRefused("sold") }} />
                 </Suspense>
               ) : p.refused ? (
                 darkRefused(p.refused)

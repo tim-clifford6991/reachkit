@@ -54,11 +54,11 @@ export type ToldAnswer =
   | { told: false; because: "never_told" | "pair_changed" };
 
 /** Whether the mail already went out on this pair, so it is sent once per pair: the three pair members and no fourth.
- *  The stored destination clause is not compared, so a health change never re-opens the telling. */
+ *  The stored destination clause is not compared, so a health change never re-opens the telling. No setting moves a first page, so it is told once. */
 export function toldCurrentPair(d: DraftView): ToldAnswer {
   const record = d.told;
   if (record === null) return { told: false, because: "never_told" };
-  return samePair(record.pair, d.governing)
+  return d.first === true || samePair(record.pair, d.governing)
     ? { told: true }
     : { told: false, because: "pair_changed" };
 }
