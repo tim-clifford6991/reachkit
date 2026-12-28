@@ -62,5 +62,9 @@ export function formatMailDayMonth(date: string): string {
 /** A stored `HH:mm` publish time as the app's clock writes it: `4:00 PM`. */
 export function formatMailClock(hhmm: string): string {
   const [h = 0, m = 0] = hhmm.split(":").map(Number);
-  return new Intl.DateTimeFormat(MAIL_LOCALE, { timeZone: "UTC", hour: "numeric", minute: "2-digit" }).format(new Date(Date.UTC(2026, 0, 1, h, m)));
+  return formatMailTime(new Date(Date.UTC(2026, 0, 1, h, m)), "UTC");
 }
+
+/** A moment's time on the site's own clock: `4:00 PM`. */
+export const formatMailTime = (at: Date, timeZone: string): string =>
+  new Intl.DateTimeFormat(MAIL_LOCALE, { timeZone, hour: "numeric", minute: "2-digit" }).format(at);

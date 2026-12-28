@@ -7,7 +7,9 @@ import {
   getAccountCookie,
   getBaseURL,
   getFreePageAccountCookie,
+  getFirstPageAccountCookie,
   getPayingURL,
+  getSetupAccountCookie,
   getThinMarketAccountCookie,
   getUnconnectedAccountCookie,
   getWeekZeroAccountCookie,
@@ -28,6 +30,7 @@ import {
 } from "./seed";
 import { FREE_PAGE_ACCOUNT } from "./seed-free-page";
 import { SWEEP_NOW } from "./seed-rows";
+import { FIRST_PAGE_ACCOUNT, FIRST_PAGE_DRAFT_ID } from "./seed-first-page";
 import { THIN_MARKET_ACCOUNT } from "./seed-thin-market";
 import { widths } from "./widths";
 
@@ -46,6 +49,18 @@ const WALK = "rk-0123456789abcdef.test", WALK_PAGE = { path: "/app/test-customer
 
 /** The dialog that holds the record to paste. */
 const openRecord = (page: Page) => page.locator(byTestId("setting-destinations-change")).click();
+
+/** Connect's press answered as one that found the website live: no address here can be. The answer is a Server Function's
+ *  own reply (`response.a`), and nothing is written, so every width draws it. */
+const connect = async (page: Page): Promise<void> => {
+  const first = { title: "Where to have breakfast near the station", at: "Tue 8 Sep · 3:00 PM" };
+  const answer = { outcome: "asked", state: "live", dns: { state: "points_here" }, first };
+  await page.route("**/setup/connect", (route) =>
+    route.request().method() === "POST" ? route.fulfill({ contentType: "text/x-component", body: `0:${JSON.stringify({ a: answer })}\n` }) : route.fallback()
+  );
+  await page.locator(`${byTestId("check-connection")} button`).click();
+  await page.locator('[data-line="live"]').waitFor();
+};
 
 /** The `/app` states the signed-in account never shows, each with what it must draw, so a sweep of the wrong screen fails. */
 const STATES: readonly {
@@ -69,6 +84,12 @@ const STATES: readonly {
     cookie: getThinMarketAccountCookie,
     draws: { [byTestId("shell-onboarding-notice")]: 1, [byTestId("category-choice")]: 1 },
   },
+  // The free page goes live at 3:00 PM today, on today's card.
+  { name: "first page waiting", cookie: getFirstPageAccountCookie, draws: { [byTestId("overview-connect")]: 0, [byTestId("shell-waiting-when")]: 1 } },
+  { name: "first page waiting", path: "/app/calendar", cookie: getFirstPageAccountCookie, draws: { [`${byTestId("calendar-cell-2026-09-08")}:has-text("today, 3:00 PM")`]: 1, [`${byTestId("calendar-cell-2026-09-07")}:has-text("Your setup day."):not(:has(${byTestId("day-state")}))`]: 1, [`${byTestId("calendar-cell-2026-09-09")}:has-text("No page this day, as planned."):not(:has(${byTestId("day-state")}))`]: 1 } },
+  { name: "first page waiting", path: `/app/draft/${FIRST_PAGE_DRAFT_ID}`, cookie: getFirstPageAccountCookie, draws: { [byTestId("shell-waiting-when")]: 1 } },
+  { name: "first page waiting", path: "/app/settings/pages", cookie: getFirstPageAccountCookie, draws: { [`${byTestId("publishing-timeline")} > li`]: 2 } },
+  { name: "connected with a first page waiting", path: "/setup/connect", cookie: getSetupAccountCookie, open: connect, draws: { '[data-line="live"]': 1, [`${byTestId("setup-connect")}[data-live="true"]`]: 1 } },
   {
     name: "address not connected",
     cookie: getUnconnectedAccountCookie,
@@ -291,7 +312,7 @@ describe(`the signed-in account — ${routes.length} route(s)`, () => {
 
 describe("a customer's first week, and a market too small", () => {
   it("the seeded accounts are distinct users, sites and domains", () => {
-    const accounts = [LIVE_ACCOUNT, SETUP_ACCOUNT, WEEK_ZERO_ACCOUNT, UNCONNECTED_ACCOUNT, THIN_MARKET_ACCOUNT];
+    const accounts = [LIVE_ACCOUNT, SETUP_ACCOUNT, WEEK_ZERO_ACCOUNT, UNCONNECTED_ACCOUNT, THIN_MARKET_ACCOUNT, FIRST_PAGE_ACCOUNT];
     expect(new Set(accounts.map((a) => a.userId)).size).toBe(accounts.length);
     expect(new Set(accounts.map((a) => a.siteId)).size).toBe(accounts.length);
     expect(new Set(accounts.map((a) => a.domain)).size).toBe(accounts.length);

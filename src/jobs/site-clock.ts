@@ -22,7 +22,7 @@
 // (`openDraftDays`), and is written in the window that hour opened.
 // The leaf, not the module's index: the index reaches the database, and
 // the gate needs none of that to read a clock.
-import { nextPublishTimeAtOrAfter, publishDateAtOrAfter } from "@/lib/publish/settings/clock";
+import { localDateOf, nextPublishTimeAtOrAfter, publishDateAtOrAfter } from "@/lib/publish/settings/clock";
 
 const MS_PER_HOUR = 3_600_000;
 
@@ -63,6 +63,15 @@ export function isDraftDue(tick: Date, site: DraftClock): boolean {
  *  is at least the window away. */
 export function nextPublishDate(instant: Date, site: DraftClock): string {
   return publishDateAtOrAfter(windowEnd(instant, site), settingsOf(site));
+}
+
+/** The date a page written out of the due hour is for: a customer's first page takes the day its window ends, the free
+ *  page's at the next hour, since it does not wait for the publish time; any other the next one a window away. */
+export async function firstDate(instant: Date, site: DraftClock & { readonly siteId: string }): Promise<string> {
+  const { firstDeadline, firstPageToCome } = await import("@/lib/publish/publishable/first");
+  if (!(await firstPageToCome(site.siteId))) return nextPublishDate(instant, site);
+  const free = (await (await import("@/lib/free-page/live")).owedTopic(site.siteId, instant)) !== null;
+  return localDateOf(firstDeadline(instant, site.vetoHours, free), settingsOf(site));
 }
 
 /** Every date whose due hour came before this tick's hour while its publish

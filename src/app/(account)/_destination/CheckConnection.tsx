@@ -72,13 +72,19 @@ function dnsLine(dns: PublicDns, w: DestinationWords): PressLine {
   }
 }
 
+/** The live line: what the waiting first page does next where one waits, else the screen's own. */
+function liveLine(answer: Extract<ConnectionCheck, { outcome: "asked" | "too_soon" }>, w: DestinationWords, live: Key): string {
+  const first = answer.outcome === "asked" ? answer.first : undefined;
+  return first === undefined ? w[live] : fill(w["setup.connect.connected.first"], first);
+}
+
 /** Every line a press answers, in order, for setup, Settings and Overview alike, so one state reads one way everywhere:
  *  live alone; a vendor refusal alone; else what DNS said, then the second step's word or the one wait line. `shown` is
  *  what is on screen: an unasked press keeps it, and with none says only what DNS did, never that all is done. */
 export function pressLines(answer: ConnectionCheck, w: DestinationWords, live: Key, shown: readonly PressLine[]): readonly PressLine[] {
   if (answer.outcome === "too_soon" && shown.length > 0) return shown;
   if (answer.outcome === "refused") return [];
-  if (answer.outcome !== "could_not_ask" && answer.state === "live") return [{ text: w[live], tone: GOOD, id: "live" }];
+  if (answer.outcome !== "could_not_ask" && answer.state === "live") return [{ text: liveLine(answer, w, live), tone: GOOD, id: "live" }];
   const hold = answer.outcome === "asked" ? answer.hold : undefined;
   if (hold?.why === "in_use") {
     const support = w["chrome.footer.contact.address"];

@@ -334,7 +334,7 @@ function answerQuery(query: DbQuery): unknown[] | null {
     (!filters.has("user_id") || filters.get("user_id") === site.user_id);
   if (!mine) return [];
 
-  if (query.verb === "select") return [{ ...site }];
+  if (query.verb === "select") return [{ ...site, users: ACCOUNT_ROW }];
   if (query.verb !== "update") return [];
 
   // `set … where setup_released_at is null` — the latch's one conditional

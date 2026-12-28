@@ -10,7 +10,8 @@ vi.mock("@/lib/db", () => ({ dbAdmin: () => db.client, db: () => db.client }));
 applyEnvFixture();
 const { client, sendSubjectEvents, subjectEvents } = await import("../../src/jobs/client");
 const { dayEvent, draftGenerate } = await import("../../src/jobs/draft-generate");
-const { missedDays, recordDraftDay, reopenDraftDay } = await import("../../src/lib/publish/daily");
+const { missedDays, recordDraftDay, reopenDraftDay, startDay } = await import("../../src/lib/publish/daily");
+const { dayEndingsBetween } = await import("../../src/lib/publish/daily/day-reason");
 const { weekEvent } = await import("../../src/jobs/weekly-refresh");
 
 it("a repeated first-draft delivery is one event, the tick's own", async () => {
@@ -58,4 +59,47 @@ it("a day whose run failed, or whose write was cut off, is sent once more and ne
   expect(await missedDays([day])).toEqual([]);
   await reopenDraftDay(day.siteId, day.publishDate);
   expect(await missedDays([day])).toEqual([]);
+});
+
+it("the day the free page leaves no whole window for is no missed day, and the next one is", async () => {
+  db.seed("drafts", [{ id: "d1", site_id: "site-8", scheduled_for: "2026-12-14", state: "in_review", meta: { free_page: true, next_from: "2026-12-16" } }]);
+  const day = (publishDate: string) => ({ siteId: "site-8", publishDate, hour: new Date("2026-12-14T08:00:00Z") });
+  expect((await missedDays([day("2026-12-15"), day("2026-12-16")])).map((missed) => missed.publishDate)).toEqual(["2026-12-16"]);
+  expect([await startDay("site-8", "2026-12-15"), await startDay("site-8", "2026-12-16")]).toEqual(["no_whole_window", null]);
+  // The day it leaves free is told from that date alone; a day a due hour recorded keeps its own ending.
+  await recordDraftDay({ siteId: "site-8", publishDate: "2026-12-17", outcome: "failed", reason: "Error", at: new Date("2026-12-16T08:00:00Z") });
+  expect([...(await dayEndingsBetween("site-8", "2026-12-01", "2026-12-31"))]).toEqual([["2026-12-15", "after-first"], ["2026-12-17", "fault"]]);
+});
+
+it("a first draft's window opens when its review does, not when its job began, and a retried review keeps it", async () => {
+  const opened: Date[] = [], done = new Map<string, unknown>();
+  vi.doMock("@/lib/generate", () => ({ decideDayPage: async () => ({ ok: true, opportunityId: "o1", stored: true }), generateDayPage: async () => ({ ok: true, draftId: "d1" }), stopPage: async () => undefined }));
+  vi.doMock("@/lib/publish/attempt/window", () => ({ enterReview: async (a: { at: Date }) => (opened.push(a.at), { kind: "entered", told: true }), publishDueAt: async () => null }));
+  let read = new Date("2026-12-14T08:14:00Z"), cut = true;
+  const step = (async (name: string, body: () => Promise<unknown>) => {
+    if (name === "review" && cut) throw new Error((cut = false, read = new Date("2026-12-14T09:14:00Z"), "cut off"));
+    if (!done.has(name)) done.set(name, await body());
+    return done.get(name);
+  }) as never;
+  const { generateDraft } = await import("../../src/jobs/engine");
+  const run = () => generateDraft({ siteId: "site-7", publishDate: "2026-12-15", now: new Date("2026-12-14T08:00:00Z"), clock: () => read, waits: false, step });
+  await expect(run()).rejects.toThrow("cut off");
+  expect(await run()).toEqual({ done: true });
+  expect(opened).toEqual([new Date("2026-12-14T08:14:00Z")]);
+  vi.doUnmock("@/lib/generate");
+  vi.doUnmock("@/lib/publish/attempt/window");
+});
+
+it.each([
+  ["joined the day before", "2026-12-13T10:00:00Z", "2026-12-13T10:20:00Z", "2026-12-14", ["2026-12-13"]],
+  ["whose page was written across midnight", "2026-12-13T23:30:00Z", "2026-12-13T23:50:00Z", "2026-12-15", ["2026-12-13", "2026-12-14"]],
+  ["finished setup days after joining", "2026-12-11T10:00:00Z", "2026-12-13T10:20:00Z", "2026-12-14", ["2026-12-11", "2026-12-12", "2026-12-13"]],
+  ["connected days later", "2026-12-10T10:00:00Z", "2026-12-10T10:20:00Z", "2026-12-14", ["2026-12-10"]],
+])("the setup days of a customer who %s", async (name, created_at, setup_completed_at, scheduled_for, days) => {
+  const site_id = `site ${name}`, next_from = `2026-12-${Number(scheduled_for.slice(-2)) + 1}`;
+  db.seed("sites", [{ id: site_id, created_at, setup_completed_at, timezone: "UTC" }]);
+  db.seed("drafts", [{ id: `draft ${name}`, site_id, scheduled_for, state: "in_review", meta: { next_from } }]);
+  // The joining day's own record of a website not connected is setup; a later day's record keeps its words.
+  for (const publishDate of name === "connected days later" ? ["2026-12-10", "2026-12-11"] : []) await recordDraftDay({ siteId: site_id, publishDate, outcome: "no_page", reason: "waiting_for_address", at: new Date(created_at) });
+  expect([...(await dayEndingsBetween(site_id, "2026-12-01", "2026-12-31"))]).toEqual([...days.map((day) => [day, "setup-day"]), ...(name === "connected days later" ? [["2026-12-11", "not-connected"]] : [])]);
 });

@@ -53,7 +53,7 @@ import {
 import { claimNow } from "@/lib/generate/claims/outstanding";
 import { SHORT_OF_HAND_OFF } from "@/lib/generate/store";
 import type { State } from "../../calendar/stages";
-import { checksPassed, goesLive } from "@/lib/publish/publishable/goes-live";
+import { checksPassed, firstPage, goesLive } from "@/lib/publish/publishable/goes-live";
 import { pageRecordFor } from "@/lib/publish/record";
 import { needsYouLine } from "@/lib/publish/record/lines";
 import { needsYouOf } from "@/lib/publish/record/needs-you";
@@ -371,7 +371,7 @@ export async function readDraftRow(a: {
   const neverClaim = ruleFacts === NO_RULE_FACTS ? null : ruleFacts.doNotClaim;
   const passed = checksPassed(row, neverClaim);
   const vetoDeadline = row.veto_deadline === null ? null : new Date(row.veto_deadline);
-  const goes = goesLive({ state: row.state, vetoDeadline, scheduledFor: row.scheduled_for, passed }, settings, hold, at, overdue);
+  const goes = goesLive({ state: row.state, vetoDeadline, scheduledFor: row.scheduled_for, passed, first: firstPage(row.meta) }, settings, hold, at, overdue);
   // A page still to go out answers against the list as it stands, as publishing will; with the list unread, the check on record.
   const claimed = neverClaim === null || !(SHORT_OF_HAND_OFF as readonly string[]).includes(row.state) ? null : claimNow(row, neverClaim);
 

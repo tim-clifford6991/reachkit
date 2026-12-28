@@ -120,6 +120,10 @@ export function fakeDb(): FakeDb {
         query.filters.push([column, value]);
         return self;
       },
+      contains(column: string, value: unknown) {
+        query.filters.push([column, value]);
+        return self;
+      },
       gte(column: string, value: unknown) {
         query.filters.push([column, value]);
         return self;

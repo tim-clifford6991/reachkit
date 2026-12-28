@@ -212,6 +212,12 @@ function pathOf(address: string): string | null {
   }
 }
 
+/** A version starts from its live page's record; what made that page the site's first is not the version's. */
+function ofItsOwn(meta: DraftInsert["meta"]): DraftInsert["meta"] {
+  if (typeof meta !== "object" || meta === null) return meta;
+  return Object.fromEntries(Object.entries(meta).filter(([key]) => !["first_page", "free_page", "next_from"].includes(key)));
+}
+
 export function supabaseGenerateStore(): GenerateStore {
   return {
     // Read apart from `siteFacts`, and a failed read is "not chosen": a
@@ -269,7 +275,7 @@ export function supabaseGenerateStore(): GenerateStore {
       try {
         const result = await dbAdmin()
           .from("drafts")
-          .insert(row as TablesInsert<"drafts">)
+          .insert((row.scheduled_for === null ? { ...row, meta: ofItsOwn(row.meta) } : row) as TablesInsert<"drafts">)
           .select("id");
         // Only `drafts_one_per_site_per_date` can refuse it, raised as itself so the caller answers `already_drafted`.
         if (result.error?.code === UNIQUE_VIOLATION) {

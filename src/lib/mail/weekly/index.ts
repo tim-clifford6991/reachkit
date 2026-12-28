@@ -28,6 +28,7 @@ import { scheduledPagesFor } from "@/lib/publish/record";
 import { becameUpdate, critical, needsYouOf, setAsideOf } from "@/lib/publish/record/needs-you";
 import { fromMail } from "@/lib/publish/reads/count";
 import { firstsIn, readVisits } from "@/lib/publish/reads/visits";
+import { firstWaiting } from "@/lib/publish/publishable/first";
 import { neverClaimOf, overdueDay, siteHold } from "@/lib/publish/publishable/goes-live";
 import { addressSecuring, lineFor } from "@/lib/publish/destinations/view";
 import { heldPages } from "@/lib/publish/switch";
@@ -35,7 +36,7 @@ import { pauseTokenFor } from "@/lib/publish/switch/pause-link";
 import { readPublishingSettings } from "@/lib/publish/settings/settings";
 import { accountForWeek, weekStartFor, type UnmeasuredPart } from "@/lib/scan/weekly";
 import { addDays, DAY_MS, localDay, mailedInWeek } from "@/lib/scan/weekly/week";
-import { formatMailClock, formatMailDayMonth } from "../blocks/format";
+import { formatMailClock, formatMailDayMonth, formatMailTime } from "../blocks/format";
 import { unsubscribeTokenFor } from "../notifications/unsubscribe";
 import type { MeasurementState } from "../shell/compose";
 import { sendOnce } from "../once";
@@ -109,6 +110,7 @@ export async function sendWeeklyDigest(a: {
   const settings = await readPublishingSettings(a.siteId).catch(() => null);
   const { zone } = a;
   const untimed = settings !== null && (await overdueDay(a.siteId, settings, await neverClaimOf(a.siteId), now)) !== null;
+  const first = await firstWaiting(a.siteId, now).catch(() => null);
   // `created_at` is not null in the schema; a row read without one counts this as its first week.
   const since = recipient.createdAt === null ? a.weekStart : localDay(recipient.createdAt, zone);
   const greeting = { name: recipient.name, week: serviceWeek(since, a.weekStart), business: recipient.domain };
@@ -119,6 +121,7 @@ export async function sendWeeklyDigest(a: {
           today: localDay(now, zone),
           time: formatMailClock(settings.publishTime),
           planHref: appHref("/app/calendar"),
+          ...(first === null || first.day === null ? {} : { first: { day: first.day, date: localDay(first.at, zone), time: formatMailTime(first.at, zone) } }),
         };
   const head = { greeting, held, untimed, menuLink, ...(connect === undefined ? {} : { connect }), ...(needsYou === undefined ? {} : { needsYou }) };
   const mail = buildWeekly({ ...head, ...(calendar === undefined ? {} : { calendar }), ...(await measuredWeek({ siteId: a.siteId, domain: recipient.domain, weekStart: a.weekStart, scanId: week.id, held, zone, now })) });

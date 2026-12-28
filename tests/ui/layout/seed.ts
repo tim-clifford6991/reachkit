@@ -130,8 +130,7 @@ export const PUBLISHER_ACCOUNT: AppAccount = Object.freeze({
   timeZone: "America/New_York",
 });
 
-/** A local business whose hosted address still waits for its DNS record,
- *  with its first page in review: `/app`'s connect state. */
+/** A local business whose hosted address still waits for its DNS record, with its first page in review: `/app`'s connect state. */
 export const UNCONNECTED_ACCOUNT: AppAccount = Object.freeze({
   userId: "00000000-0000-0000-0000-0000000000a6",
   siteId: "00000000-0000-0000-0000-0000000000b6",
@@ -190,6 +189,7 @@ const EMAIL_OF: Readonly<Record<string, string>> = {
   "00000000-0000-0000-0000-0000000000a8": "layout-sweep-thin-market@example.com", // seed-thin-market.ts
   "00000000-0000-0000-0000-0000000000aa": "layout-sweep-unpaid@example.com", // seed-unpaid.ts
   "00000000-0000-0000-0000-0000000000ab": "layout-sweep-free-page@example.com", // seed-free-page.ts
+  "00000000-0000-0000-0000-0000000000ac": "layout-sweep-first-page@example.com", // seed-first-page.ts
 };
 
 /**

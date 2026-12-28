@@ -46,3 +46,14 @@ it("a week with only today dated, on its first day, draws one card", () => {
   const facts = { ...FIXTURE_CALENDAR_FACTS, now, instructions: {}, drafts: FIXTURE_CALENDAR_FACTS.drafts.filter((draft) => draft.scheduledFor === "2026-09-14") };
   expect(screenOf(facts, null).screen.cards.map((card) => card.day)).toEqual(["2026-09-14"]);
 });
+
+const FREE_DAYS = { "after-first": "No page this day, as planned. That leaves you time to edit or stop the next one.", "setup-day": "Your setup day. Your first page comes next." } as const;
+it.each(["2026-09-14", "2026-09-15", "2026-09-16", "2026-09-17"].flatMap((day) => [[day, "after-first"], [day, "setup-day"]] as const))("on %s an empty %s day says why with no badge, and a missed one keeps its words", (day, ending) => {
+  const FREE = FREE_DAYS[ending];
+  const facts = { ...FIXTURE_CALENDAR_FACTS, timeZone: "UTC", now: new Date(`${day}T15:00:00Z`), instructions: {}, stoppedDays: [], heldDays: [], drafts: [], endings: new Map([["2026-09-15", ending]] as const) };
+  const { screen, week } = screenOf(facts, "2026-09-14");
+  const said = (on: string) => screen.cards.filter((card) => card.day === on).map((card) => [card.state, card.emptyLine, card.stateLine, card.pane.kind === "lines" ? card.pane.lines : null]);
+  expect(said("2026-09-15")).toEqual([[null, null, FREE, [FREE]]]);
+  expect(weekListOf(week)!.days.some((each) => each.cell.day === "2026-09-15")).toBe(true);
+  if (day > "2026-09-16") expect(said("2026-09-16")[0]!.slice(0, 1)).toEqual(["skipped"]);
+});

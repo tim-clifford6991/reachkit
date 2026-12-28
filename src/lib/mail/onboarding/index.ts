@@ -7,6 +7,7 @@ import { dbAdmin, type TablesUpdate } from "@/lib/db";
 import { trackedRivals } from "@/lib/market/rivals/tracked";
 import { committedWeek } from "@/lib/opportunities";
 import { opportunityStore } from "@/lib/opportunities/store";
+import { firstWaiting } from "@/lib/publish/publishable/first";
 import { liveDestinations } from "@/lib/publish/destinations/store";
 import { lastPass } from "@/lib/scan/deep/pass-end";
 import { localDay, siteZone } from "@/lib/scan/weekly/week";
@@ -138,7 +139,9 @@ async function connectedHost(site: SiteRow): Promise<string | null> {
 }
 
 async function connectedMail(site: SiteRow, host: string, now: Date): Promise<AccountMail> {
-  const today = localDay(now, siteZone(site.timezone));
+  const zone = siteZone(site.timezone), today = localDay(now, zone);
+  // The first page's own day, which the week's open days no longer hold once it is written.
+  const first = await firstWaiting(site.id, now).catch(() => null);
   const days = (await committedWeek(site.id)).days.map((day) => day.date).filter((date) => date >= today).sort();
-  return buildConnected({ host, firstDay: days[0] ?? null });
+  return buildConnected({ host, firstDay: first === null ? (days[0] ?? null) : localDay(first.at, zone) });
 }

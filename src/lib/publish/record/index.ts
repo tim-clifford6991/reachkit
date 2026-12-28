@@ -12,7 +12,7 @@ import type { CopyKey } from "@/lib/presentation/copy";
 import { dbAdmin } from "@/lib/db";
 import { REPLACED } from "../destinations/hosted/moved";
 import type { State, UnpublishOutcome, VerifyDisposition } from "../types";
-import { withChecks } from "../publishable/goes-live";
+import { firstPage, withChecks } from "../publishable/goes-live";
 import { dispositionOf, DISPOSITION_COLUMNS, type DispositionRow } from "../verify/due";
 import { endsOf, type PageEnd } from "./ended";
 import { needsYouOf, type NeedsYouCause } from "./needs-you";
@@ -173,6 +173,8 @@ export interface ScheduledPage {
   readonly liveUrl: string | null;
   /** Whether its text may publish, as `goesLive` asks it; `null` where the never-claim list was not read. */
   readonly passed: boolean | null;
+  /** Whether it is the customer's first page, which goes live when its window ends. */
+  readonly first: boolean;
   /** The page's publication row, where it has one; the weekly verdicts are keyed by it. */
   readonly publicationId: string | null;
   /** The same rule on the month read, from the same `dispositionOf` as the page record. */
@@ -253,6 +255,7 @@ export async function scheduledPagesFor(a: {
       opportunityId: row.opportunity_id,
       vetoDeadline: asDate(row.veto_deadline),
       passed: row.passed,
+      first: firstPage(row.meta),
       // From its own record, never its stage.
       needsYou: needsYouOf({ state, transitions: row.transitions, meta: row.meta }),
       edited: typeof (row.meta as { first_edited_at?: unknown } | null)?.first_edited_at === "string",

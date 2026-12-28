@@ -195,6 +195,8 @@ export const CALENDAR_COPY = Object.freeze({
   "calendar.day.reason.none-left": "No page this day: nothing worth publishing was left. The Monday check looks for more.",
   "calendar.day.reason.fault": "No page this day: a fault on our side stopped it, not anything you did.",
   "calendar.day.reason.unread": "No page went live this day. We have no record of why.",
+  "calendar.day.reason.after-first": "No page this day, as planned. That leaves you time to edit or stop the next one.",
+  "calendar.day.reason.setup-day": "Your setup day. Your first page comes next.",
   "calendar.day.reason.stopped": "You stopped this day’s page. Other days are not affected.",
   "calendar.day.written.past.line": "Written, but did not go live on its day.",
   "calendar.card.day.today": "Today, {day}",

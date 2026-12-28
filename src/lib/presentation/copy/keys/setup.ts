@@ -325,11 +325,12 @@ export const SETUP_COPY = Object.freeze({
 
   // The press and its answer on this screen.
   "setup.connect.check": "Check Connection Now",
-  "setup.connect.connected": "Connected. Your first page goes live on its day, with nothing more to do.",
+  "setup.connect.connected": "Connected. Your first page goes live by itself, with nothing more to do.",
+  "setup.connect.connected.first": "Connected: “{title}” goes live {at}. Edit or stop it until then.",
 
   // The week after setup, with the site's own publish time, as plate F7 draws it.
   "setup.connect.week.1": "Every Monday we plan your week: up to {weekPages} new pages.",
-  "setup.connect.week.2": "Each page goes live at {time} on its day, by itself.",
+  "setup.connect.week.2": "After your first page, each goes live at {time} on its day, by itself.",
   "setup.connect.week.3": "You can edit or stop any page first. You never have to.",
 
   // SPEC §6: the site step's one question — where the site's buyers are and the language they

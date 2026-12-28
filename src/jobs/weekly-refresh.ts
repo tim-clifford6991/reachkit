@@ -33,7 +33,7 @@ import { activeSites, generateDraft } from "./engine";
 import { killSwitchEngaged } from "./kill-switch";
 import { sendSubjects, settle } from "./fan-out";
 import { requiredString } from "./payload";
-import { nextPublishDate, tickHour } from "./site-clock";
+import { firstDate, tickHour } from "./site-clock";
 import { CRONS } from "./schedule";
 import type { EngineResult, JobDefinition, JobInput, Outcome, StepRunner } from "./types";
 
@@ -220,8 +220,7 @@ async function startFirstPass(a: {
  * The draft tick's own selection, for one site, without waiting for the
  * site's due hour: a site the tick would not draft for (no zone, not
  * paying, no destination a page could reach) is not drafted for here
- * either. The draft is for the first date whose publish time is at least
- * the veto window away, and `generateDayPage` refuses a date
+ * either. The draft is for `firstDate`, and `generateDayPage` refuses a date
  * that already has one, so this and a later tick never write two.
  *
  * Each topic takes the pass's own durable steps, as the daily run's do, so
@@ -236,13 +235,15 @@ async function kickOffFirstDraft(a: { readonly siteId: string; readonly step: St
     // Held in a step: every step after it is an invocation with a clock of its own.
     const day = await a.step("first-draft-day", async () => {
       const now = new Date(), site = (await activeSites()).sites.find((row) => row.siteId === a.siteId);
-      return site === undefined ? null : { publishDate: nextPublishDate(now, site), now: now.toISOString() };
+      return site === undefined ? null : { publishDate: await firstDate(now, site), now: now.toISOString() };
     });
     if (day === null) return { degraded: "first-draft:not-selected" };
     const outcome = await generateDraft({
       siteId: a.siteId,
       publishDate: day.publishDate,
       now: new Date(day.now),
+      // The write takes minutes, and the page's window is counted from its end.
+      clock: () => new Date(),
       waits: false,
       step: (name, body) => a.step(`first-draft-${name}`, body),
     });

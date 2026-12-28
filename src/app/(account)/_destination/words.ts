@@ -26,6 +26,6 @@ export const DESTINATION_KEYS = [
   "settings.destination.check.dns.points-here", "settings.destination.check.dns.points-elsewhere", "settings.destination.check.dns.not-yet",
   "settings.destination.check.dns.unknown", "settings.destination.check.too-soon", "settings.destination.check.dns.proxied",
   "settings.destination.check.refused.challenge", "settings.destination.check.refused.in-use", "chrome.footer.contact.address",
-  "setup.connect.check", "setup.connect.connected",
+  "setup.connect.check", "setup.connect.connected", "setup.connect.connected.first",
 ] as const;
 export type DestinationWords = Words<(typeof DESTINATION_KEYS)[number]>;

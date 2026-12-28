@@ -64,5 +64,5 @@ export async function draftOwed(a: { siteId: string; opportunity: { id: string; 
   if (bought === null || bought.page.question !== a.opportunity.targetQuery || (await drafted(a.opportunity.id))) return null;
   const { title, body_md, meta, grounded_fact, claim_check, rule_failures, hard_rules_passed } = bought.page.draft;
   const store = (await import("@/lib/generate/store")).supabaseGenerateStore();
-  return store.insertDraft({ site_id: a.siteId, opportunity_id: a.opportunity.id, state: "generating", title, body_md, grounded_fact, attribution: null, scheduled_for: a.publishDate, meta, hard_rules_passed, claim_check, rule_failures });
+  return store.insertDraft({ site_id: a.siteId, opportunity_id: a.opportunity.id, state: "generating", title, body_md, grounded_fact, attribution: null, scheduled_for: a.publishDate, meta: { ...(meta as object | null), free_page: true }, hard_rules_passed, claim_check, rule_failures });
 }

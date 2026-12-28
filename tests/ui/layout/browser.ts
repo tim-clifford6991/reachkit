@@ -47,6 +47,7 @@ import {
 } from "./seed";
 import { seedThinMarketAccount, THIN_MARKET_ACCOUNT } from "./seed-thin-market";
 import { FREE_PAGE_ACCOUNT, seedFreePageAccount } from "./seed-free-page";
+import { FIRST_PAGE_ACCOUNT, seedFirstPageAccount } from "./seed-first-page";
 import { UNPAID_ACCOUNT, seedUnpaidAccount } from "./seed-unpaid";
 import { SWEEP_NOW } from "./seed-rows";
 
@@ -88,6 +89,7 @@ interface BrowserState {
   thinMarketAccountCookie: string;
   unpaidAccountCookie: string;
   freePageAccountCookie: string;
+  firstPageAccountCookie: string;
 }
 
 /** ADR-093 decision 6, amended 2026-09-03: "the viewport carries a height …
@@ -210,6 +212,7 @@ export default async function setup(): Promise<() => Promise<void>> {
   seedThinMarketAccount();
   seedUnpaidAccount();
   seedFreePageAccount();
+  seedFirstPageAccount();
   seedFreeScans();
   seedLedger();
   seedLongReadAs();
@@ -225,6 +228,7 @@ export default async function setup(): Promise<() => Promise<void>> {
   const thinMarketAccountCookie = seededSessionCookie(authStub, THIN_MARKET_ACCOUNT);
   const unpaidAccountCookie = seededSessionCookie(authStub, UNPAID_ACCOUNT);
   const freePageAccountCookie = seededSessionCookie(authStub, FREE_PAGE_ACCOUNT);
+  const firstPageAccountCookie = seededSessionCookie(authStub, FIRST_PAGE_ACCOUNT);
 
   const routes = enumerateRoutes(path.join(ROOT, "src/app"), { accountCookie });
   let baseURL: string | null = null, payingURL: string | null = null;
@@ -254,6 +258,7 @@ export default async function setup(): Promise<() => Promise<void>> {
     thinMarketAccountCookie,
     unpaidAccountCookie,
     freePageAccountCookie,
+    firstPageAccountCookie,
   };
   const stateDir = mkdtempSync(path.join(os.tmpdir(), STATE_DIR_PREFIX));
   const stateFile = path.join(stateDir, "browser-state.json");
@@ -346,6 +351,9 @@ export function getFreePageAccountCookie(): string {
 export function getUnpaidAccountCookie(): string {
   return readState().unpaidAccountCookie;
 }
+
+/** The seeded session for the connected customer whose first page goes live today. */
+export const getFirstPageAccountCookie = (): string => readState().firstPageAccountCookie;
 
 /**
  * The one attribute every waiting state carries

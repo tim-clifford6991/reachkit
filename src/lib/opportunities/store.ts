@@ -83,7 +83,7 @@ export function supabaseOpportunityStore(): OpportunityStore {
     async draftedPages(siteId, limit) {
       const { data, error } = await dbAdmin()
         .from("drafts")
-        .select(`scheduled_for, state, title, written_as:meta->>contentType, opportunities(${COLUMNS})`)
+        .select(`scheduled_for, state, title, written_as:meta->>contentType, next_from:meta->>next_from, opportunities(${COLUMNS})`)
         .eq("site_id", siteId)
         // A descending order puts a row with no date first.
         .not("scheduled_for", "is", null)
@@ -93,7 +93,7 @@ export function supabaseOpportunityStore(): OpportunityStore {
       return (data ?? []).flatMap((draft) =>
         draft.scheduled_for === null || draft.opportunities === null
           ? []
-          : [{ date: draft.scheduled_for, state: draft.state, title: draft.title, writtenAs: draft.written_as ?? null, row: storedRow(draft.opportunities) }]
+          : [{ date: draft.scheduled_for, state: draft.state, title: draft.title, writtenAs: draft.written_as ?? null, nextFrom: draft.next_from ?? null, row: storedRow(draft.opportunities) }]
       );
     },
 
