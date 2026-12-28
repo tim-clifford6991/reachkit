@@ -20,7 +20,7 @@ function bannerWords(): BannerWords {
     lead: copy("offer.banner.lead"),
     claim: copy("offer.banner.claim"),
     standing: turned("offer.banner.standing"),
-    scan: turned("landing.submit.label"),
+    act: copy("offer.banner.act"),
   };
 }
 
