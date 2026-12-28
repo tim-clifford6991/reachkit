@@ -44,8 +44,11 @@ const routes = enumerateRoutes(APP_ROOT, {
 
 const byTestId = (id: string): string => `[data-testid="${id}"]`;
 
-/** The owner's walk with a test customer: its free scan is what the page finds it by. */
+/** The owner's walk with a test customer: its first row is what the page finds it by. */
 const WALK = "rk-0123456789abcdef.test", WALK_PAGE = { path: "/app/test-customer", cookie: getAccountCookie };
+const WALK_WAITS = `${byTestId("test-customer")} p[role=status]`, WALK_PRESS = `${byTestId("test-customer")} button[type=submit]:visible`;
+/** What its free page's button does: the test checkout, or nothing yet. */
+const TEST_CARD = `${byTestId("test-customer")} p:has-text("4242")`, NO_CHECKOUT = `${byTestId("test-customer")} p:has-text("opens nothing yet")`;
 
 /** The dialog that holds the record to paste. */
 const openRecord = (page: Page) => page.locator(byTestId("setting-destinations-change")).click();
@@ -194,16 +197,35 @@ const STATES: readonly {
     draws: { '[data-testid^="destination-"] .badge': 2 },
   },
   {
-    name: "test customer waiting for its scan",
+    name: "test customer waiting for its website",
     ...WALK_PAGE,
-    before: () => sql(`insert into scans (domain, tier, status, created_at) values ('${WALK}', 'free', 'running', '${SWEEP_NOW}');`),
-    draws: { [`${byTestId("test-customer")} p[role=status]`]: 1, [`${byTestId("test-customer")} button[aria-haspopup=dialog]`]: 0 },
+    before: () => sql(`insert into scans (domain, tier, status, created_at) values ('${WALK}', 'first_page', 'done', '${SWEEP_NOW}');`),
+    draws: { [WALK_WAITS]: 1, [NO_CHECKOUT]: 1, [TEST_CARD]: 0 },
+  },
+  {
+    name: "test customer whose free page is being written",
+    ...WALK_PAGE,
+    before: () => sql(`update scans set free_page_state = 'writing', first_page = '{"startedAt":"${SWEEP_NOW}"}' where domain = '${WALK}'; insert into leads (scan_id, email, domain) select id, 'owner+test@example.com', '${WALK}' from scans where domain = '${WALK}';`),
+    draws: { [WALK_WAITS]: 1, [`${byTestId("test-customer")} button[aria-haspopup=dialog]`]: 0 },
+  },
+  {
+    name: "test customer with no page to copy",
+    ...WALK_PAGE,
+    before: () => sql(`update leads set first_page_state = 'abandoned' where domain = '${WALK}';`),
+    draws: { [WALK_WAITS]: 1, [`${byTestId("test-customer")} button[aria-haspopup=dialog]`]: 1 },
+  },
+  {
+    name: "test customer at a follow-up mail, able to pay",
+    ...WALK_PAGE,
+    paying: true,
+    before: () => sql(`update leads set first_page_state = 'sent', sequence_state = 'waiting', next_touch_at = '2026-09-10T08:00:00.000Z' where domain = '${WALK}';`),
+    draws: { [WALK_PRESS]: 1, [TEST_CARD]: 1, [NO_CHECKOUT]: 0 },
   },
   {
     name: "test customer at its next step",
     ...WALK_PAGE,
-    before: () => sql(`update scans set status = 'done' where domain = '${WALK}'; insert into ops_events (kind, code, read, at) values ('test_customer_unstored', 'free_page', '${WALK}', '${SWEEP_NOW}');`),
-    draws: { [`${byTestId("test-customer")} button[type=submit]:visible`]: 1, [`${byTestId("test-customer")} dialog[open]`]: 0 },
+    before: () => sql(`update leads set sequence_state = 'finished' where domain = '${WALK}'; insert into ops_events (kind, code, read, at) values ('test_customer_unstored', 'free_page', '${WALK}', '${SWEEP_NOW}');`),
+    draws: { [WALK_PRESS]: 1, [NO_CHECKOUT]: 1, [`${byTestId("test-customer")} dialog[open]`]: 0 },
   },
   {
     name: "test customer about to be deleted",
@@ -215,14 +237,30 @@ const STATES: readonly {
     name: "test customer ready to pay",
     ...WALK_PAGE,
     paying: true,
-    draws: { [`${byTestId("test-customer")} button[type=submit]:visible`]: 1, [`${byTestId("test-customer")} ${byTestId("dns-copy")}`]: 2 },
+    draws: { [WALK_PRESS]: 0, [TEST_CARD]: 1, [`${byTestId("test-customer")} ${byTestId("dns-copy")}`]: 2 },
   },
   {
     name: "test customer with its checkout open",
     ...WALK_PAGE,
     paying: true,
-    before: () => sql(`insert into ops_events (kind, code, read, at) values ('test_checkout', '${WALK}', 'cs_test_sweep', '${SWEEP_NOW}');`),
-    draws: { [`${byTestId("test-customer")} button[type=submit]:visible`]: 0, [`${byTestId("test-customer")} ${byTestId("dns-copy")}`]: 3 },
+    before: () => sql(`insert into ops_events (kind, code, read, at) values ('test_checkout', '${WALK}', 'cs_test_open', '${SWEEP_NOW}');`),
+    draws: { [`${WALK_WAITS}:has-text("The checkout is open")`]: 1, [TEST_CARD]: 1 },
+  },
+  {
+    name: "test customer whose payment is in",
+    ...WALK_PAGE,
+    paying: true,
+    before: () => sql(`update ops_events set read = 'cs_test_paid' where kind = 'test_checkout' and code = '${WALK}';`),
+    draws: { [`${WALK_WAITS}:has-text("The test payment is in")`]: 1, [TEST_CARD]: 0 },
+  },
+  {
+    name: "test customer whose account is open",
+    ...WALK_PAGE,
+    paying: true,
+    before: () =>
+      sql(`with opened as (insert into users (email, plan_status, paid_through) values ('owner+test-' || left(encode(sha256('${WALK}'::bytea), 'hex'), 8) || '@example.com', 'active', '2026-10-08T12:00:00.000Z') returning id)
+        insert into sites (user_id, domain, timezone, is_test, created_at) select id, '${WALK}', 'Europe/Berlin', true, '${SWEEP_NOW}' from opened;`),
+    draws: { [WALK_PRESS]: 1, [TEST_CARD]: 0, [NO_CHECKOUT]: 0 },
   },
 ];
 

@@ -1,4 +1,5 @@
 // Whether a new free page is written today, and which day a kept one is promised for: only a day the queue surely fits.
+import { isRunningTest } from "@/lib/test-customer/running";
 import { isDated, nextDay, standingOf } from "./standing";
 import { keptBefore, pageRowFor } from "./store";
 import { dayIsFull } from "./write";
@@ -7,7 +8,7 @@ import { dayIsFull } from "./write";
 export async function fullDay(visit: { id: string; domain: string }, now: Date): Promise<{ day: string | null } | null> {
   const row = await pageRowFor(visit);
   if (row !== null && (row.claimedAt !== null || standingOf(row).kind === "page")) return null;
-  if (!(await dayIsFull(now))) return null;
+  if ((await isRunningTest(visit.domain)) || !(await dayIsFull(now))) return null;
   return { day: isDated(await keptBefore(now.toISOString(), now)) ? nextDay(now).slice(0, 10) : null };
 }
 
