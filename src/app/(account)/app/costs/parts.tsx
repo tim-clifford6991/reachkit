@@ -6,8 +6,7 @@ import { copy } from "@/lib/presentation/copy";
 const COL = "col";
 
 export const TWO_PLACES = new Intl.NumberFormat("en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-/** Never "-0", which a loss under half a per cent would read as. */
-export const WHOLE = new Intl.NumberFormat("en-GB", { maximumFractionDigits: 0, signDisplay: "negative" });
+export const WHOLE = new Intl.NumberFormat("en-GB", { maximumFractionDigits: 0 });
 export const LONG_DAY = new Intl.DateTimeFormat("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
 export const SHORT_DAY = new Intl.DateTimeFormat("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
 export const DATED = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });

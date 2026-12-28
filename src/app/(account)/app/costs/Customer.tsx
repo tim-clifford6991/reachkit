@@ -47,7 +47,8 @@ const KIND = {
 const daysOf = (line: CustomerLine): string[] => (line.days < MONTH_DAYS ? [copy("overview.costs.customers.days", { days: WHOLE.format(line.days) })] : []);
 const priceOf = (line: CustomerLine): string[] => (line.paying && !line.priceRead ? [copy("overview.costs.customers.price.unread")] : []);
 
-const share = (line: CustomerLine): string => WHOLE.format((line.leftEurCents / line.netEurCents) * 100);
+/** Adding 0 turns "-0", a loss under half a per cent, into "0". */
+const share = (line: CustomerLine): string => WHOLE.format(Math.round((line.leftEurCents / line.netEurCents) * 100) + 0);
 
 export function Customers(p: { lines: readonly CustomerLine[]; shown: string | undefined }): React.JSX.Element {
   const title = copy("overview.costs.customers.title");
