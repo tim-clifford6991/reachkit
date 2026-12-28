@@ -278,7 +278,7 @@ export async function composeDayOne(sample: "paid" | "paid-page" | "found" | "fo
   const composeMail = await composer();
   if (sample === "paid" || sample === "paid-page") {
     const { buildPaidMagicLink } = await import("../../../src/lib/mail/templates/magic-link");
-    return composeMail({ kind: "magic-link", ...buildPaidMagicLink({ href: `${APP}/signin?t=preview`, address: "you@example.com", place: 7, plan: { cents: 4900, launch: true }, pageFirst: sample === "paid-page" }) });
+    return composeMail({ kind: "magic-link", ...buildPaidMagicLink({ href: `${APP}/signin?t=preview`, address: "you@example.com", place: 7, plan: { cents: 4900, launch: true, startedAt: AT }, pageFirst: sample === "paid-page" }) });
   }
   if (sample === "remind-page") {
     const { buildSetupReminder } = await import("../../../src/lib/mail/templates/setup-reminder");
