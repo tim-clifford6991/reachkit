@@ -10,7 +10,7 @@ import { heldForLastDay } from "@/lib/mail/leads/deadline";
 import { opsEvents, writeOpsEvents } from "@/lib/ops/events";
 import type { SubjectEvent } from "@/jobs/types";
 import { pageRowFor, TIER } from "@/lib/free-page/store";
-import { DAY_MS, nextDueAfter, siteZone, weekHasBegun, weekStartFor } from "@/lib/scan/weekly/week";
+import { DAY_MS, localDay, nextDueAfter, siteZone, weekHasBegun, weekStartFor } from "@/lib/scan/weekly/week";
 import { testValuesMissing, type TestValue } from "@/lib/account/stripe/client";
 import type { TestPayment } from "./checkout";
 import { newTestDomain } from "./mark";
@@ -265,7 +265,9 @@ export async function nextStep(shown: string, now: Date, send: Send): Promise<bo
     await untilDue("sites", site!.id, next.dueAt, now);
     await (await import("@/lib/mail/setup/reminders")).sendSetupReminder(site!.id, now);
   } else if (step === "publish") {
-    await untilDue("drafts", subject!, next.dueAt, now);
+    // A first page goes live on its window alone, on the day it is dated: only a later page's whole row moves back.
+    const first = rowsOf(await db().from("drafts").update({ veto_deadline: now.toISOString(), scheduled_for: localDay(now, siteZone(site!.timezone)) }).eq("id", subject!).eq("meta->>first_page", "true").select("id"));
+    if (first.length === 0) await untilDue("drafts", subject!, next.dueAt, now);
     await (await import("@/jobs/engine")).publishDue({ draftId: subject!, now });
   } else if (step === "live_check") {
     await untilDue("publications", subject!, next.dueAt, now);
