@@ -125,7 +125,7 @@ export async function readMarket(a: StageArgs, abandoned: () => boolean): Promis
   // support. Where it named none, a paying site is measured under the
   // category it holds, read now since it may have been saved after the pass
   // was claimed; one holding none has its market read off its crawled pages
-  // below. With no page read either there is no market, and none is guessed.
+  // below. Where those name none either, or none was read, there is no market, and none is guessed.
   let measuredUnder = a.category;
   const notNamed = (): void => {
     sections.marketThin = "market_not_named";
@@ -167,6 +167,8 @@ export async function readMarket(a: StageArgs, abandoned: () => boolean): Promis
         ...("search" in reading ? { listing: reading.search } : {}),
         at: a.startedAt,
         measuredIn: measurement.locale,
+        stopNow: () => bounds.stopNow(),
+        unnamed,
         ...(measurement.stated === undefined ? {} : { stated: measurement.stated }),
       });
       if (abandoned()) return;
