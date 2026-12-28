@@ -20,8 +20,8 @@
 //   `grounding`    — the recorded passage still occurs in the body as it
 //                    now stands. The same question the highlight asks
 //                    (`grounded.ts`), so a marked fact and this row cannot
-//                    disagree. Where it does not, the grounded block says so
-//                    and no row is drawn.
+//                    disagree. Where it does not, no row is drawn, unless the
+//                    last check failed it.
 //   `do_not_claim` — the claim check's own state, which the badge at the
 //                    head of the card already carries. It is re-run after
 //                    generation, so the battery's record of it is stale.
@@ -104,8 +104,8 @@ function statusOf(
   rule: HardRule,
   a: { grounded: boolean; claim: ClaimState; recorded: RecordedChecks }
 ): CheckStatus | null {
-  // A quoted testimonial is the battery's to fail: the live answer reads only the grounded passage.
-  if (rule === "grounding" && a.recorded.failed.includes("grounding") && a.recorded.kinds?.grounding === "testimonial") return "failed";
+  // Only the battery reads the fact's own page, so its failure outranks the live answer.
+  if (rule === "grounding" && a.recorded.failed.includes("grounding")) return "failed";
   if (rule === "grounding") return a.grounded ? "passed" : null;
   if (rule === "do_not_claim") {
     // Demo text is recorded by the battery alone: the claim check reads only the customer's list.

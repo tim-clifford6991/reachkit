@@ -53,6 +53,19 @@ async function knownGateFor(a: { siteId: string; report: StoredReport; market: D
   };
 }
 
+/** The questions shown beside the free page the site was bought from; none where its buyer may never have read it. Unread, the pass plans without them. */
+async function shownBeside(siteId: string): Promise<readonly string[]> {
+  try {
+    const bought = await (await import("@/lib/free-page/live")).boughtPage(siteId);
+    if (bought === null || bought.unseen) return [];
+    const { page } = bought;
+    return [...page.nextQuestions, ...(page.laterQuestions ?? []).map((later) => later.question)];
+  } catch (error) {
+    console.warn(JSON.stringify({ event: "free_page_questions_unread", siteId, detail: String(error) }));
+    return [];
+  }
+}
+
 /** Derives and persists one pass's opportunities: a shorter week where supply runs out, never a padded one. */
 export async function deriveForPass(
   c: CostContext,
@@ -79,7 +92,7 @@ export async function deriveForPass(
   const known = await knownGateFor({ siteId: a.siteId, report: a.report, market });
   const searchRivals = a.report.rivals.kind === "measured" ? a.report.rivals.value.map((rival) => rival.domain) : [];
   const rivalRows = await a.rivalRows?.([...(market?.rivals.map((rival) => rival.domain) ?? []), ...competitors, ...searchRivals]).catch(() => undefined);
-  const input = { ...inputFor({ siteId: a.siteId, report: a.report, hostedHost, inventory, known, market, knowledge, competitors }), ...(a.tier === "weekly" ? { topUp: true, liveTwins: await liveTwinIds(a.siteId, a.report.verdict.measuredAt) } : {}), ...(rivalRows === undefined ? {} : { rivalRows }) };
+  const input = { ...inputFor({ siteId: a.siteId, report: a.report, hostedHost, inventory, known, market, knowledge, competitors }), ...(a.tier === "weekly" ? { topUp: true, liveTwins: await liveTwinIds(a.siteId, a.report.verdict.measuredAt) } : { shown: await shownBeside(a.siteId) }), ...(rivalRows === undefined ? {} : { rivalRows }) };
 
   // Fixes this scan shows cleared retire first, so a fixed page is not re-derived beside its closed row.
   await assessFixPages(a.siteId, { report: a.report });

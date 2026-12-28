@@ -2,9 +2,7 @@
 // destinations; the writer never writes them into the body.
 // The data restates only what is drawn: each pair is the text of the blocks `markdown.ts` renders, so `FAQPage` cannot
 // state a sentence the page does not show. A question already asked as a heading is that heading and its paragraph.
-import { copy } from "@/lib/presentation/copy";
-import { inlineText, parseInline, type Block, type Say } from "./markdown";
-import { isSourcesHeading } from "./made";
+import { inlineText, parseInline, type Block } from "./markdown";
 
 /** One question-and-answer pair, as `drafts.meta.faq` holds it. */
 export interface FaqEntry {
@@ -12,26 +10,32 @@ export interface FaqEntry {
   answer: string;
 }
 
-/** `drafts.meta.faq`, read defensively since jsonb has no shape: an entry missing a half is dropped, and none draws no
- *  section and no `FAQPage`, never an empty one. */
-export function readFaq(meta: Readonly<Record<string, unknown>> | null): readonly FaqEntry[] {
+/** `drafts.meta.faq` as stored, read defensively since jsonb has no shape: what the editor opens, a half the customer
+ *  emptied included. */
+export function storedFaq(meta: Readonly<Record<string, unknown>> | null): readonly FaqEntry[] {
   const raw = meta?.faq;
   if (!Array.isArray(raw)) return [];
-  const entries: FaqEntry[] = [];
-  for (const item of raw) {
-    if (typeof item !== "object" || item === null) continue;
-    const { question, answer } = item as { question?: unknown; answer?: unknown };
-    if (typeof question !== "string" || typeof answer !== "string") continue;
-    if (question.trim() === "" || answer.trim() === "") continue;
-    entries.push({ question, answer });
-  }
-  return Object.freeze(entries);
+  return raw.flatMap((item: { question?: unknown; answer?: unknown } | null) =>
+    typeof item?.question === "string" && typeof item.answer === "string" ? [{ question: item.question, answer: item.answer }] : []
+  );
 }
+
+/** The questions a page publishes: an entry missing a half is dropped, and none draws no section and no `FAQPage`, never
+ *  an empty one. */
+export const wholeFaq = (faq: readonly FaqEntry[]): readonly FaqEntry[] => faq.filter((entry) => entry.question.trim() !== "" && entry.answer.trim() !== "");
+export const readFaq = (meta: Readonly<Record<string, unknown>> | null): readonly FaqEntry[] => wholeFaq(storedFaq(meta));
+
+export const sameFaq = (a: readonly FaqEntry[], b: readonly FaqEntry[]): boolean =>
+  a.length === b.length && a.every((entry, i) => entry.question === b[i]!.question && entry.answer === b[i]!.answer);
 
 /** A question's words for matching headings; case, spacing and the closing mark do not count. */
 function questionKey(text: string): string {
   return text.replace(/\s+/g, " ").trim().replace(/[?!.:]+$/, "").toLowerCase();
 }
+
+/** Where the body asks this question itself, as a heading; -1 where it does not. */
+export const askedAt = (blocks: readonly Block[], question: string): number =>
+  blocks.findIndex((block) => block.kind === "heading" && questionKey(inlineText(block.children)) === questionKey(question));
 
 /** The visible text of a run of inlines, as `FAQPage` restates it. */
 function shown(children: Parameters<typeof inlineText>[0]): string {
@@ -39,18 +43,17 @@ function shown(children: Parameters<typeof inlineText>[0]): string {
 }
 
 /** The body with its questions drawn, and the pairs it shows. The rest form a section at the sources list's level (else
- *  the top level), each question one level under, above the sources list or else last. */
+ *  the top level), each question one level under, above the sources list or else last. The caller says the section's
+ *  heading and which heading is the sources list, so the editor's preview draws it without the copy registry. */
 export function withFaq(
   blocks: readonly Block[],
   faq: readonly FaqEntry[],
-  say: Say = copy
+  say: { heading: string; isSources: (heading: string) => boolean }
 ): { blocks: Block[]; faq: FaqEntry[] } {
   const pairs: FaqEntry[] = [];
   const section: Block[] = [];
   for (const entry of faq) {
-    const at = blocks.findIndex(
-      (block) => block.kind === "heading" && questionKey(inlineText(block.children)) === questionKey(entry.question)
-    );
+    const at = askedAt(blocks, entry.question);
     if (at >= 0) {
       const heading = blocks[at] as Extract<Block, { kind: "heading" }>;
       const next = blocks[at + 1];
@@ -64,7 +67,7 @@ export function withFaq(
   }
   if (section.length === 0) return { blocks: [...blocks], faq: pairs };
 
-  const sources = blocks.findIndex((block) => block.kind === "heading" && isSourcesHeading(inlineText(block.children), say));
+  const sources = blocks.findIndex((block) => block.kind === "heading" && say.isSources(inlineText(block.children)));
   // Beside the sources list at its level, else the body's top level.
   const beside = blocks[sources];
   const top =
@@ -73,7 +76,7 @@ export function withFaq(
       : blocks.reduce<number>((least, block) => (block.kind === "heading" ? Math.min(least, block.level) : least), 2);
   const level = Math.min(top, 5) as 1 | 2 | 3 | 4 | 5;
   const drawn: Block[] = [
-    { kind: "heading", level, children: [{ kind: "text", text: say("body.faq.heading") }] },
+    { kind: "heading", level, children: [{ kind: "text", text: say.heading }] },
     ...section.map((block) => (block.kind === "heading" ? { ...block, level: (level + 1) as 2 | 3 | 4 | 5 | 6 } : block)),
   ];
   const at = sources < 0 ? blocks.length : sources;

@@ -7,7 +7,7 @@
 // built by the same three calls the hosted route makes, with the same class
 // map and inside the same `prose`:
 //
-//     parseMarkdown(bodyMd) → markPassage(…) → toHtml(…, HOSTED_BODY_CLASSES)
+//     parseMarkdown(bodyMd) → withFaq(…) → markPassage(…) → toHtml(…, HOSTED_BODY_CLASSES)
 //
 // `HOSTED_BODY_CLASSES` is imported from the hosted page's own module rather
 // than copied, so there is no second table to keep in step; and the classes
@@ -51,7 +51,9 @@ import {
   markPassage,
   parseMarkdown,
   toHtml,
+  type Block,
 } from "@/lib/publish/render/markdown";
+import { wholeFaq, withFaq, type FaqEntry } from "@/lib/publish/render/faq";
 import type { Grounded, Publisher } from "./model";
 import type { DraftWords } from "./words";
 
@@ -103,9 +105,19 @@ export function AddressBar(p: { url: string }): React.JSX.Element {
   );
 }
 
+/** The body with its buyer questions where the hosted page draws them; the editor's preview draws the same. */
+export function pageBlocks(bodyMd: string, faq: readonly FaqEntry[], words: DraftWords): Block[] {
+  const sources = words["body.sources.heading"].toLowerCase();
+  return withFaq(labelledIn(parseMarkdown(bodyMd), (key) => words[key]), wholeFaq(faq), {
+    heading: words["body.faq.heading"],
+    isSources: (heading) => heading.trim().toLowerCase() === sources,
+  }).blocks;
+}
+
 export function PublishedPageView(p: {
   title: string;
   bodyMd: string;
+  faq: readonly FaqEntry[];
   /** Only the two members the mark is placed from. The address and the date
    *  the fact was read are the *source line*'s (below), which the caller
    *  passes as a node — so this component cannot draw a citation of its
@@ -128,7 +140,7 @@ export function PublishedPageView(p: {
   // The one Markdown renderer, which escapes every text node on the way out
   // — so this string is safe to set as HTML by construction rather than by a
   // sanitiser somebody has to remember to call.
-  const blocks = labelledIn(parseMarkdown(p.bodyMd), (key) => p.words[key]);
+  const blocks = pageBlocks(p.bodyMd, p.faq, p.words);
   // `markPassage` is the same call the hosted page makes, so the fact the
   // customer approved and the one a visitor reads are marked alike. A
   // passage no longer in the text marks nothing rather than the nearest

@@ -13,7 +13,8 @@
 // way to the customer's words.
 import { DRAFT_EDIT_MAX_CHARS } from "@/lib/config/constants";
 import type { Actor, State } from "@/lib/publish/types";
-import { keptTitle, saveDraftEdit } from "./edit";
+import { sameFaq, storedFaq, type FaqEntry } from "@/lib/publish/render/faq";
+import { editChars, keptTitle, saveDraftEdit, type DraftEditOutcome } from "./edit";
 import { generateStore } from "./store";
 
 export interface LiveEdit {
@@ -24,13 +25,15 @@ export interface LiveEdit {
   title: string;
   bodyMd: string;
   description: string;
+  /** Absent leaves the live version's questions. */
+  faq?: readonly FaqEntry[];
   at?: Date;
 }
 
 export type LiveEditOutcome =
   /** The words are the live version's: nothing was written. */
   | { ok: true; changed: false }
-  | { ok: true; changed: true; draftId: string; state: "in_review" | "needs_attention"; passed: boolean; told: boolean }
+  | { ok: true; changed: true; draftId: string; state: "in_review" | "needs_attention"; passed: boolean; told: boolean; saved: Extract<DraftEditOutcome, { ok: true }> | null }
   | { ok: false; refused: "not_editable" | "not_live" | "too_large" }
   /** A version of this address is already written; `draftId` is null when
    *  another save created it a moment ago. */
@@ -48,13 +51,14 @@ export async function startLiveEdit(a: LiveEdit): Promise<LiveEditOutcome> {
   const live = await store.draftById(a.liveDraftId);
   if (live === null || live.site_id !== a.siteId) return { ok: false, refused: "not_editable" };
   if (live.state !== "published") return { ok: false, refused: "not_live" };
-  if (a.bodyMd.length + a.title.length + a.description.length > DRAFT_EDIT_MAX_CHARS) return { ok: false, refused: "too_large" };
+  if (editChars(a) > DRAFT_EDIT_MAX_CHARS) return { ok: false, refused: "too_large" };
   const served = await servedAt(a.siteId, a.liveDraftId);
   if (served === null) return { ok: false, refused: "not_live" };
 
   const meta: Meta = typeof live.meta === "object" && live.meta !== null ? { ...(live.meta as Meta) } : {};
   const title = keptTitle(a.title, live.title);
   const unchanged =
+    (a.faq === undefined || sameFaq(a.faq, storedFaq(meta))) &&
     title === (live.title ?? "") &&
     a.bodyMd === (live.body_md ?? "") &&
     a.description === (typeof meta.description === "string" ? meta.description : "");
@@ -103,9 +107,9 @@ export async function startLiveEdit(a: LiveEdit): Promise<LiveEditOutcome> {
   });
   await transition(draftId, "needs_attention", by, { at, reason: "live_edit" });
 
-  const saved = await saveDraftEdit({ siteId: a.siteId, draftId, title, bodyMd: a.bodyMd, description: a.description, at });
-  const passed = saved.ok && saved.passed;
-  if (!passed) return { ok: true, changed: true, draftId, state: "needs_attention", passed, told: false };
+  const done = await saveDraftEdit({ siteId: a.siteId, draftId, title, bodyMd: a.bodyMd, description: a.description, ...(a.faq === undefined ? {} : { faq: a.faq }), at });
+  const saved = done.ok ? done : null, passed = saved?.passed === true;
+  if (!passed) return { ok: true, changed: true, draftId, state: "needs_attention", passed, told: false, saved };
   const { enterReview } = await import("@/lib/publish/attempt/window");
   const entry = await enterReview({ draftId, at, by });
   return {
@@ -115,6 +119,7 @@ export async function startLiveEdit(a: LiveEdit): Promise<LiveEditOutcome> {
     state: entry.kind === "not_entered" ? "needs_attention" : "in_review",
     passed,
     told: entry.kind === "entered" && entry.told,
+    saved,
   };
 }
 

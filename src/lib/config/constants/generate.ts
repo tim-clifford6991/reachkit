@@ -350,6 +350,10 @@ export const FACT_CHANGE_SPANS_KEPT = 3;
  *  the founder's words. Far above any page the pipeline writes. */
 export const DRAFT_EDIT_MAX_CHARS = 200_000;
 
+/** An edit the stored reads do not support reads its page's own sources again: how many, how long one may take, and how
+ *  long a read serves the saves after it. */
+export const EDIT_SOURCES = Object.freeze({ pages: 4, timeoutMs: 5_000, freshnessDays: 10 / (24 * 60) });
+
 /** The share of its maximum a new page aims at: below the stop line, as the old midpoint was. */
 export const WRITE_AIM_SHARE = 0.8;
 

@@ -1,11 +1,13 @@
-// SPEC §7 *This week and a page's screen* — *Edit This Page*: the three fields, the live rule banner and the save line. It draws the
+// SPEC §7 *This week and a page's screen* — *Edit This Page*: the page's fields and questions, the live rule banner and the save line. It draws the
 // buffer (`useDraftText`) and holds no state, so leaving it loses nothing.
 "use client";
 
 import type React from "react";
-import { useMemo } from "react";
+import { Fragment, useMemo } from "react";
 import dynamic from "next/dynamic";
 import { ArrowLeft, Check, LoaderCircle } from "lucide-react";
+import { askedAt, type FaqEntry } from "@/lib/publish/render/faq";
+import { parseMarkdown } from "@/lib/publish/render/markdown";
 import { fill } from "@/lib/presentation/copy/fill";
 import { formatCount, formatTime } from "../../_shell/format";
 import { PageSkeleton } from "../../_shell/skeletons";
@@ -13,7 +15,7 @@ import { TONE_BADGE } from "../../calendar/stages";
 import { CLAIM_COPY_KEY, CLAIM_TONE } from "./claim";
 import type { EditorPane, PreviewFrame } from "./Editor";
 import { WARNING_RULES } from "@/lib/generate/rules/types";
-import { HeldAlert } from "./HeldAlert";
+import { goneFact, HeldAlert } from "./HeldAlert";
 import { liveBreaks, type MarkInputs } from "./marks";
 import type { DraftView } from "./model";
 import { REFUSED_COPY_KEY } from "./save";
@@ -25,6 +27,7 @@ const Editor = dynamic(() => import("./Editor").then((m) => m.Editor), { loading
 const TITLE_FIELD_ID = "draft-edit-title";
 const DESCRIPTION_FIELD_ID = "draft-edit-description";
 const TITLE_NOTE_ID = "draft-edit-title-note";
+const QUESTIONS_ID = "draft-edit-questions";
 
 /** `fieldset-legend` for its row layout, at the page's own label weight. */
 const KEY_LABEL = "fieldset-legend text-sm font-normal text-base-content/70";
@@ -71,7 +74,7 @@ export function DraftEditor(p: {
   /** A live break or a recorded one holds the page alike; a warning holds nothing, and unchecked text says neither. */
   const rulesLive =
     breaks.some((each) => !WARNING_RULES.has(each.rule)) || draft.rulesFailed ? (
-      <HeldAlert words={p.words} />
+      <HeldAlert gone={goneFact(draft.recordedChecks, view.grounded)} words={p.words} />
     ) : !draft.passed ? null : (
       // Nothing broken is a zero state, so it is quiet (`docs/DESIGN.md`).
       <p
@@ -82,6 +85,17 @@ export function DraftEditor(p: {
         <span className="min-w-0">{p.words["draft.editor.rules-ok"]}</span>
       </p>
     );
+
+  /** A question the body asks as its own heading is answered there, so it has no field; judged on the saved text, so none
+   *  leaves while it is typed in. */
+  const fields = useMemo(() => {
+    const blocks = parseMarkdown(view.bodyMd);
+    return view.faq.flatMap((entry, i) => (askedAt(blocks, entry.question) >= 0 ? [] : [i]));
+  }, [view.bodyMd, view.faq]);
+  /** A question and its answer are one paragraph each, so a line break is a space. */
+  const editFaq = (at: number, change: Partial<FaqEntry>): void =>
+    edit({ faq: text.faq.map((entry, i) => (i === at ? { ...entry, ...change } : entry)) });
+  const oneLine = (typed: string): string => typed.replace(/\s*\n\s*/g, " ");
 
   /** Every state has its word: an empty do-not-claim list is never a silent pass. */
   const claimBadge = (
@@ -198,6 +212,7 @@ export function DraftEditor(p: {
       <div className="divider my-0" />
       <Editor
         bodyMd={bodyMd}
+        faq={text.faq}
         onChange={(next) => edit({ bodyMd: next })}
         onFlush={flush}
         markFact={p.grounded ? view.grounded.passage : null}
@@ -210,6 +225,34 @@ export function DraftEditor(p: {
         words={p.words}
         searchResult={searchResult}
       />
+      {fields.length === 0 ? null : (
+        <section className="flex min-w-0 flex-col gap-2" aria-labelledby={QUESTIONS_ID} data-testid="draft-editor-questions">
+          <h3 id={QUESTIONS_ID} className="text-lg font-semibold">
+            {p.words["body.faq.heading"]}
+          </h3>
+          <p className="text-sm text-base-content/70">{p.words["draft.edit.faq-note"]}</p>
+          {fields.map((at, i) => (
+            <fieldset key={at} className="fieldset gap-2">
+              {(["question", "answer"] as const).map((half) => (
+                <Fragment key={half}>
+                  <label className={KEY_LABEL} htmlFor={`draft-edit-${half}-${at}`}>
+                    {fill(p.words[`draft.edit.faq-${half}`], { n: formatCount(i + 1) })}
+                  </label>
+                  <textarea
+                    id={`draft-edit-${half}-${at}`}
+                    className="textarea field-sizing-content min-h-11 w-full"
+                    rows={half === "question" ? 1 : 3}
+                    value={text.faq[at]?.[half] ?? ""}
+                    onChange={(e) => editFaq(at, { [half]: oneLine(e.target.value) })}
+                    onBlur={flush}
+                    data-testid={`draft-editor-${half}-${i + 1}`}
+                  />
+                </Fragment>
+              ))}
+            </fieldset>
+          ))}
+        </section>
+      )}
       <p className="text-sm text-base-content/70" data-testid="draft-edit-footnote">
         {p.words["draft.edit.footnote"]}
       </p>

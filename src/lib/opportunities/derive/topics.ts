@@ -189,7 +189,7 @@ export interface ProposedTopic {
 
 /** A phrase from the market as a search would carry it: one line, no closing
  *  punctuation. */
-function phrase(text: string): string | null {
+export function phrase(text: string): string | null {
   const cleaned = text.replace(/\s+/g, " ").trim().replace(/[.?!]+$/, "");
   return cleaned === "" ? null : cleaned.toLowerCase();
 }
