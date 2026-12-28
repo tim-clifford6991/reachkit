@@ -32,7 +32,7 @@ import type { KnownContentGate } from "./known";
 import { writeCandidates } from "./write";
 import { judgeFit, type FitJudgement, type FitSearch } from "./fit";
 import { showsDemand } from "@/lib/generate/standard";
-import { askedOfReport, askedOnMarket, askedTopics, brandsOf, candidateFor, namesOwnOnly, productsNamed, proposedTopics, rivalBrandOnly, rivalNamesOf, rivalPriceOf, sourceOf, standInsFor, thingsOf } from "./topics";
+import { askedOfReport, askedOnMarket, askedTopics, brandsOf, candidateFor, namesOwnOnly, phrase, productsNamed, proposedTopics, rivalBrandOnly, rivalNamesOf, rivalPriceOf, sourceOf, standInsFor, thingsOf } from "./topics";
 import { writeBuyerSearches } from "./buyer-searches";
 import { ledgerSourceOf, supplyLedger, writable, type LedgerSource, type SupplyLedger } from "./ledger";
 import { keptAfterCollapse, topUpRecord, topUpTopics, type TopUpSource, type TopUpTopic } from "./top-up";
@@ -66,6 +66,8 @@ export interface DeriveInput {
   liveTwins?: ReadonlyMap<string, readonly string[]>;
   /** Each competitor's ranked rows as its sizing cached them; absent reads as none read. */
   rivalRows?: ReadonlyMap<string, readonly RankedRow[]>;
+  /** The customer questions shown beside the free page the site was bought from; absent, it has none. */
+  shown?: readonly string[];
 }
 
 export interface DeriveOutcome {
@@ -186,7 +188,7 @@ export async function deriveOpportunities(c: CostContext, a: DeriveInput): Promi
   const wrote = await writeBuyerSearches(c, { market, knowledge: a.knowledge ?? null, sells: a.report.market.kind === "unmeasured" ? [] : offeringsOf(a.report.market.value.profile).map((line) => line.name), covered: [...(a.inventory ?? []).map((page) => page.title), ...answered], brands, locale });
   // A top topic whose merge target is gone is proposed again: no page is coming that answers it.
   const returning = everDismissed.filter((row) => orphaned(row) && (row.fit ?? 0) >= TOPIC_FIT.top).map((row) => queryKey(row.query));
-  const written = [...new Set([...returning, ...wrote])];
+  const written = [...new Set([...returning, ...(a.shown ?? []).flatMap((question) => phrase(question) ?? []), ...wrote])];
   // SPEC §6: what buyers were seen asking beside the site's searches, from this report's SERPs and the store, at 0¢.
   const stored = await store.askedBeside(a.siteId, ASKED_TOPICS.maxAgeDays).catch(() => []);
   const seen = [...askedOfReport(a.report), ...stored];
