@@ -4,6 +4,7 @@
 // every number on screen carries the date it was measured.
 //
 // Pure over its arguments: no clock is read here and no row.
+import { DEFAULT_LOCALE } from "@/lib/locale/locales";
 import { placeText, samePlace } from "@/lib/locale/place";
 import type { ChangeKind, DeclaredAnswers, MeasuredAnswers } from "./declared";
 
@@ -55,6 +56,12 @@ export function pendingChanges(a: {
       declared: a.declared.category,
       measured: a.measured.category,
     });
+  }
+
+  // A country the pass itself read off the listing and stored is no change of the customer's.
+  const { country } = a.declared, measuredIn = a.measured.country ?? DEFAULT_LOCALE.country;
+  if (country !== undefined && country !== measuredIn && country !== a.measured.listingReads) {
+    changes.push({ kind: "country", declared: country, measured: measuredIn });
   }
 
   // Only the customer's own answer is a change; a place a pass read is that pass's.
