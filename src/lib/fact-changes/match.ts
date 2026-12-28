@@ -10,7 +10,7 @@ import { MONTH_RE, PER_RE, YEAR_RE } from "@/lib/generate/price";
 import { rateOf, resummed, summedIn } from "@/lib/generate/pipeline/sums";
 import { linksOf, renderOf, sourceBlocksOf, splitSentences, withoutReferenceLists } from "@/lib/generate/rules/text";
 import { addDays } from "@/lib/scan/weekly/week";
-import { fold, squash, type FactChange } from "./detect";
+import { fold, samePeriod, squash, type FactChange } from "./detect";
 
 /** A live version's words, each place a figure may stand. */
 export interface LiveWords {
@@ -203,7 +203,7 @@ export function mentionIn(text: string, place: Place, change: FactChange, whose:
   if (change.until !== undefined) return endingIn(text, place, { ...change, until: change.until }, whose, language);
   const mine = (figure: { kind: string; key: string }) => figure.kind === change.kind && figure.key === change.unit;
   const stated = figuresIn(text, language, true).filter(mine);
-  if (!stated.some((figure) => figure.values.some((value) => change.old.includes(value)))) return null;
+  if (!stated.some((figure) => figure.values.some((value) => change.old.includes(value))) || !samePeriod([text], change, language)) return null;
   const fresh = figuresIn(change.now, language).filter(mine);
   const own = new Set(stated.flatMap((figure) => figure.values));
   // A moved deadline: only a place stating the old bound (that day, or the day either side of it) is rewritten, never swapped.
@@ -309,8 +309,8 @@ export const statesOn = (words: LiveWords, change: FactChange, values: readonly 
 /** Every mention of every set on one live version, and each sentence of the business's own repeating a yearly sum its table ran again. */
 export function mentionsOn(words: LiveWords, all: readonly FactChange[], whose: Whose, language: Language): Mention[] {
   const places = placesOf(words, whose, language), unclear = unclearOn(words, all, whose, language, places);
-  // A page is corrected whole or left as it is.
-  const changes = all.filter((change) => !unclear.includes(change));
+  // A page is corrected whole or left as it is. A count with no period is the one the page gives a period elsewhere.
+  const own = places.flatMap(({ text }) => (rivalOnly(text, whose) ? [] : [text])), changes = all.filter((change) => !unclear.includes(change) && samePeriod(own, change, language));
   const out: Mention[] = [], ending = changes.filter((change) => change.until !== undefined);
   // The day a source was read or published is its own, whatever ended on it.
   const said = ending.length === 0 ? words.body : withoutReferenceLists(words.body);
