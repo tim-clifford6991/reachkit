@@ -232,7 +232,6 @@ function seedTheDatabase(): void {
       id: DEST_ID,
       site_id: SITE_ID,
       kind: "hosted",
-      config: null,
       health: "ok",
       health_reason: null,
       hostname: FIRST_HOST,

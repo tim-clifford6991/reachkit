@@ -132,7 +132,7 @@ function seedDraft(state: string, over: Row = {}): void {
       publishing_enabled,
     },
   ]);
-  db.seed("destinations", [{ id: "dest-1", site_id: "s1", kind: "hosted", health: "ok", config: {} }]);
+  db.seed("destinations", [{ id: "dest-1", site_id: "s1", kind: "hosted", health: "ok" }]);
   db.seed("publications", []);
   db.seed("drafts", [
     {

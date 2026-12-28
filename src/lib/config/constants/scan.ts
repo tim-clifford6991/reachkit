@@ -399,6 +399,9 @@ export const RESCORE_GUARD = Object.freeze({
   rivalsLostFrom: 3,
 } as const);
 
+/** How long an answered re-score run is kept; the runs the next one reads are kept past it. */
+export const RESCORE_RUNS_KEPT_DAYS = 30;
+
 /** SPEC §0 and §2: how a score says how sure it is, and how Presence weighs its two halves. `z` is
  * the Wilson interval's (95%) over the AI answers each rate is read from; a score whose range is
  * wider than `roughWidth` points, or read from fewer than `closeMinReads` Google results, is a

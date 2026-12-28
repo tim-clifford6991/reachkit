@@ -48,7 +48,7 @@ function seed(state = "approved", over: Row = {}): void {
   db.seed("sites", [
     { id: "s1", veto_hours: 24, publishing_enabled: true, timezone: "America/New_York" },
   ]);
-  db.seed("destinations", [{ id: "dest-1", site_id: "s1", kind: "hosted", health: "ok", config: {} }]);
+  db.seed("destinations", [{ id: "dest-1", site_id: "s1", kind: "hosted", health: "ok" }]);
   db.seed("drafts", [
     {
       id: "d1",
@@ -215,7 +215,7 @@ describe("ADR-080 case 3 — disconnect and reconnect does not restart the pair"
 
     // The customer disconnected and reconnected: a new destinations row.
     db.seed("destinations", [
-      { id: "dest-2", site_id: "s1", kind: "hosted", health: "ok", config: {} },
+      { id: "dest-2", site_id: "s1", kind: "hosted", health: "ok" },
     ]);
 
     const again = await claim({ draftId: "d1", destination: "hosted", by: SYSTEM, at: AT, deps: openDeps() });

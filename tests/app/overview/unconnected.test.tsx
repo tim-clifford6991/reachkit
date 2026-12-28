@@ -58,7 +58,6 @@ function seed(destination: { kind: "hosted"; hostname: string; state: "pending_d
       hostname_state: destination.state,
       hostname_checked_at: CHECKED_AT,
       created_at: SET_UP_AT,
-      config: null,
       health: "ok",
       health_reason: null,
       deleted_at: null,

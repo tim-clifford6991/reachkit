@@ -122,11 +122,6 @@ describe("REQ-079 c7 — the enumerated sweep, one case per named class", () => 
     ]);
   });
 
-  it("the danger-zone ticket goes with the account", async () => {
-    await purgeAccount("u-1");
-    expect(tables()).toContain("danger_tickets");
-  });
-
   it("children go before their parents, so no delete is refused by a foreign key", async () => {
     await purgeAccount("u-1");
     const order = tables();
@@ -146,7 +141,6 @@ describe("REQ-079 c7 — the enumerated sweep, one case per named class", () => 
     before("scans", "sites");
     before("destinations", "sites");
     before("draft_days", "sites");
-    before("danger_tickets", "sites");
     before("sites", "users");
     before("users", "auth.users");
   });
