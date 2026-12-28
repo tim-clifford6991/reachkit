@@ -360,7 +360,7 @@ export async function generateDraft(c: CostContext, a: GenerateInputs): Promise<
     const { laid } = candidate;
     const page = { title: laid.body.title, heading: laid.body.heading, description: laid.body.description, sections: laid.sections, faq: laid.faq };
     const checked = await checkPage(c, basis, page, candidate.writer, { siteId: a.siteId, draftId, broken, mayRewrite, ...(fit === undefined ? {} : { fit }), lay: candidate.lay });
-    return { ...checked, page: { ...candidate, laid: { ...laid, sections: checked.sections, faq: checked.faq, body: { ...laid.body, description: checked.description } }, writer: checked.writer, markdown: checked.markdown } };
+    return { ...checked, page: { ...candidate, laid: { ...laid, sections: [...checked.sections], faq: [...checked.faq], body: { ...laid.body, description: checked.description } }, writer: checked.writer, markdown: checked.markdown } };
   };
 
   const record = async (checked: Awaited<ReturnType<typeof check>>, repairs: readonly RepairRecord[], attempts: number | null): Promise<AddsRecord | null> => {

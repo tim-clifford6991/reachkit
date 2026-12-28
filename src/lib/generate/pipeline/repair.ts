@@ -299,10 +299,10 @@ export function repairRecorded(markdown: string, rules: readonly HardRule[], inp
       out = withoutUnsourcedRivals(repairRivalFigures(out, inputs), inputs);
     } else if (rule === "fit_claim") {
       const named = inputs.fit ?? [];
-      const unfit = inputs.instead !== undefined ? withInstead(out, inputs) : inputs.judgedAgain === true ? withoutUnfit(out, withSections(out, named), inputs.tabled, inputs.products, () => false) : withoutUnfit(out, named, inputs.tabled, inputs.products);
+      const unfit: { markdown: string; dropped: string[]; corrected?: Correction[] } = inputs.instead !== undefined ? withInstead(out, inputs) : inputs.judgedAgain === true ? withoutUnfit(out, withSections(out, named), inputs.tabled, inputs.products, () => false) : withoutUnfit(out, named, inputs.tabled, inputs.products);
       out = unfit.markdown;
       if (unfit.dropped.length > 0) dropped.fit_claim = unfit.dropped;
-      if ("corrected" in unfit) corrected = unfit.corrected;
+      corrected = unfit.corrected ?? [];
     } else {
       const claimed = withoutClaimed(out, inputs.doNotClaim ?? [], inputs.tabled, inputs.products);
       out = claimed.markdown;
