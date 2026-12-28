@@ -2,8 +2,8 @@
 // call was asked for it.
 //
 // The one profile call answers a business's lines, its kind and its reach. A scan stored before
-// that holds none of the three, and a free scan is never scanned again. The owner's standing rule
-// (SPEC §2) is that every new derivation reaches every stored scan at 0¢, so this reads them from
+// that holds none of the three. A new derivation reaches a paying site's stored scans at 0¢
+// (SPEC §2), so this reads them from
 // what the scan already holds: its profile (the category, the offering type, the town), the place
 // it measured in, the home page's structured data, its searches' maps, and on a paying site the
 // market the paid pass concluded. It asks no model and buys nothing.

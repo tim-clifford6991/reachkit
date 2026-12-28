@@ -81,6 +81,7 @@ describe("the home reads the re-score asks for", () => {
         report: async (ref) => ({ ...gusto, ...ref, md5: "m", report: structuredClone(gusto.report) }),
         homeReads,
         ownReads: async () => ({ own: [], ours: [], oursReads: [] }),
+        scoredSites: async () => new Set<string>(),
         sites: async () => [],
         profiles: async () => [],
         answers: async () => [],

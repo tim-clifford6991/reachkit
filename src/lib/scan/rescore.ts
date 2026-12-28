@@ -25,7 +25,7 @@ import { statementsOf } from "@/lib/market/prompts/misstated";
 import type { PresenceCard } from "@/lib/market/rivals/presence";
 import type { MarketSerp, QuestionView } from "@/lib/market/views";
 import { AI_ANSWER_SOURCES, type RankedRow } from "@/lib/vendors/dataforseo/types";
-import { cardsOf, placeStands, reachOfReport } from "./cards";
+import { cardsOf, reachOfReport } from "./cards";
 import { readAsProtection, unreadByProtection } from "./challenged";
 import { clearedProfileOf, withdrawnMarketOf, withdrawnPresenceOf } from "./rescore-blank";
 import { marketEvidence, type EvidenceReport } from "./market-evidence";
@@ -156,8 +156,6 @@ export interface Rescored {
   status: ScanStatus;
   /** What stands as stored on this scan, and why. */
   kept: readonly string[];
-  /** The current code reads this scan's market elsewhere than its stored searches were bought: it stands as stored, and the run lists it stale until rescanned. */
-  stale: boolean;
   /** What the stored profile gains of the business's reading; empty where it holds it all, or nothing stored decides the rest. */
   reading: Retrofit;
 }
@@ -268,8 +266,6 @@ function contentFrom(r: RescoreReport, scan: RescoreScan, at: Date, kept: string
  *  text, and of a battery answer whose text is no longer stored. */
 export const KEPT_NO_OVERVIEW_TEXT = "AI presence: its AI Overviews were stored without their text, so a brand they name only in words is not counted";
 export const KEPT_NO_ANSWER_TEXT = "AI answers: an AI Mode or ChatGPT answer's text is not stored under this scan, so whether it names the site stands as read";
-/** A free scan's town its profile no longer reads as its market. */
-export const KEPT_TOWN_BOUGHT = "town: its searches were bought in a town its profile no longer reads as its market, so its place and rivals stand until its next scan";
 
 /** A battery engine's answered cell, its `named` read again from the text
  *  `fetches` kept under this scan for that search; as stored where none is. */
@@ -316,13 +312,10 @@ export function rescoreScan(scan: RescoreScan): Rescored {
   // not stored, the stored value stands.
   const answerability = contentFrom(r, scan, at, kept) ?? dated(stored?.answerability ?? r.verdict.factors.answerability, at);
 
-  // The profile as this re-score completes it. A free scan's town its profile no longer reads as a market still stands: its searches were bought there,
-  // and the scan is stale until its next pass measures it nationally.
+  // The profile as this re-score completes it. A free scan's town its profile no longer reads as a market still stands: its searches were bought there.
   const profile = clearedProfileOf(r);
   const reading = readingOf(r, profile, scan.market ?? null);
   const read = withReading(r, profile, reading);
-  const stale = read.locale?.place !== undefined && !placeStands(read);
-  if (stale) kept.push(KEPT_TOWN_BOUGHT);
   const cards = cardsAfter(read, scan, kept);
   const withdrawn = withdrawnMarketOf(r, scan, at);
   // A home read that was a protection's page is no reading of the site: the report says what a new scan of it would say.
@@ -396,7 +389,7 @@ export function rescoreScan(scan: RescoreScan): Rescored {
   if (at.getTime() !== new Date(r.verdict.measuredAt).getTime() && !changes.some((c) => c.path.length === 1 && c.path[0] === "verdict")) {
     changes.unshift({ path: ["verdict"], value: after.verdict });
   }
-  return { before, after, changes, drivers, score: shownScore(after), status: statusAfter(scan.status, before.verdict, after.verdict), kept, stale, reading };
+  return { before, after, changes, drivers, score: shownScore(after), status: statusAfter(scan.status, before.verdict, after.verdict), kept, reading };
 }
 
 /** The other markets the stored home read declares (`marketsServed`),

@@ -170,9 +170,8 @@ function FinishingReadsLine(p: { report: StoredReport }): React.JSX.Element | nu
 }
 
 /**
- * SPEC §2: a report the deployed code would read differently, and that the re-score has not
- * rewritten yet, says when it was read and that the reading has changed since. Never silently
- * stale.
+ * SPEC §2: a report measured in a town it would no longer be measured in says when it was read
+ * and that the reading has changed since.
  */
 function ReadsDifferentlyLine(p: { report: StoredReport; shown: boolean }): React.JSX.Element | null {
   if (!p.shown) return null;

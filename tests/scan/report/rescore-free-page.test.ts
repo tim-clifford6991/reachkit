@@ -50,6 +50,7 @@ function storeFor(category: string) {
     report: async () => structuredClone(row),
     homeReads: async () => [],
     ownReads: async () => ({ own: [], ours: [], oursReads: [] }),
+    scoredSites: async () => new Set<string>(),
     sites: async () => [],
     profiles: async () => [],
     answers: async () => [],
