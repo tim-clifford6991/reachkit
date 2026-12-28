@@ -76,7 +76,7 @@ export function firstOpenDay(drafted: readonly DraftedPage[], at: Date, zone: st
 /** How many of the next `days` days the week's commit fills ("pages left", the low-supply finding), read from the
  *  rows, profile and top tens alone: an unready row is not counted, nor one a live page `covers` (`liveTwinIds`), and a
  *  topic another row covers (`sameTopic`) counts once. */
-export async function writableDays(siteId: string, covered: ReadonlySet<string>): Promise<number> {
+export async function writableDays(siteId: string, covered: Pick<ReadonlySet<string>, "has">): Promise<number> {
   const [open, profile] = await Promise.all([opportunityStore().openRankable(siteId), opportunityStore().profileForSite(siteId)]);
   const rows = open.filter((row) => !covered.has(row.id));
   const { scored, rotation } = rankingOf({ rows, profile, topTens: await topTensFor(rows) });

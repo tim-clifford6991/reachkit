@@ -69,7 +69,7 @@ export function supplyLedger(a: {
 }
 
 /** Pure. A short week's sources for the digest: per source, what was offered, then its rows placed and held by each reason. */
-export function shortfallOf(sources: SupplyLedger["sources"], rows: readonly Opportunity[], twins: ReadonlySet<string>): string {
+export function shortfallOf(sources: SupplyLedger["sources"], rows: readonly Opportunity[], twins: Pick<ReadonlySet<string>, "has">): string {
   const counts = new Map<LedgerSource, Record<string, number>>();
   for (const row of rows.filter((one) => one.family === "write" || one.family === "earn")) {
     const reason = twins.has(row.id) ? "live_twin" : writable(row) ? "placed" : (row.unreadyReason ?? "not_assessed");

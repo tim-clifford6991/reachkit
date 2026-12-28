@@ -33,3 +33,33 @@ describe("a planned page that is a live page's twin", () => {
     expect([week.committed, week.rejected]).toEqual([[], [{ opportunityId: "A", reason: "live_twin" }]]);
   });
 });
+
+describe("the stored judgement decides at the commit, over words, kinds and market names", () => {
+  it("places a topic judged apart from the live page it resembles, and refuses it unjudged, in English and German", () => {
+    const committed = (domain: string, query: string, page: string, uncovered?: string[]) => {
+      const site = panelSite(domain), open = { ...rowOf(domain, { query, status: "open", type: "keyword_page", fit: 3, volume: 300, ready: true }, 0), id: "A" };
+      const live = { url: `https://${domain}/live`, publishedAt: new Date(PANEL_AT.getTime() - 60 * 86_400_000), title: page, row: readOpportunity({ ...open, id: "live", target_query: page, title: page, status: "done" }) };
+      const row = { ...open, evidence: { ...(open.evidence as object), ...(uncovered === undefined ? {} : { uncovered }) } } as typeof open;
+      return choose({ rows: [row], profile: site.profile, market: site.market, topTens: new Map(), live: [live as unknown as OwnLivePage], at: PANEL_AT, from: "2026-10-20", days: 4 }).committed.length;
+    };
+    for (const [domain, query, page] of [["savvycal.com", "meeting scheduling software pricing", "meeting scheduling software"], ["baeckerei-hinkel.de", "bäckerei düsseldorf öffnungszeiten", "bäckerei düsseldorf"]] as const)
+      expect([committed(domain, query, page), committed(domain, query, page, [page])]).toEqual([0, 1]);
+  });
+});
+
+describe("a topic holding any search Google shows our page for", () => {
+  it("is that page's twin though it was judged apart by its own search, and no kept topic takes the search on", () => {
+    const [page, shown] = ["water heater repair", "why does my tank leak"], day = "2026-10-19T00:00:00.000Z";
+    const row = (id: string, query: string, over: object = {}) => ({ ...rowOf("x.com", { query, status: "open", type: "keyword_page", fit: 3, volume: 300, ready: true }, 0), id, ...over });
+    const google = { impressions: 40, clicks: 1, queries: [{ query: shown, impressions: 20, clicks: 1, position: 9 }] };
+    const live = { url: "https://x.com/w", publishedAt: new Date(PANEL_AT.getTime() - 60 * 86_400_000), title: page, reading: { at: day, google }, row: readOpportunity({ ...row("live", page), status: "done" }) } as unknown as OwnLivePage;
+    const week = (rows: ReturnType<typeof row>[], absorbs: string[]) => {
+      const open = rows.map((one, n) => (n === rows.length - 1 ? { ...one, absorbed_queries: absorbs, evidence: { ...(one.evidence as object), uncovered: [page] } } : one)) as typeof rows;
+      const { committed, rejected } = choose({ rows: open, profile: panelSite("savvycal.com").profile, topTens: new Map(), live: [live], at: PANEL_AT, from: "2026-10-20", days: 4 });
+      return [committed.map((one) => one.opportunityId), rejected.map((one) => [one.opportunityId, one.reason])];
+    };
+    expect(week([row("A", "tank flushing cost")], [])).toEqual([["A"], []]);
+    expect(week([row("A", "tank flushing cost")], [shown])).toEqual([[], [["A", "live_twin"]]]);
+    expect(week([row("B", "tank flushing cost"), row("A", "tank flushing cost")], [shown])).toEqual([["B"], [["A", "live_twin"]]]);
+  });
+});
