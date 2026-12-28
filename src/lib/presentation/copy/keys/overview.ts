@@ -368,7 +368,7 @@ export const OVERVIEW_COPY = Object.freeze({
 
   // ── What the first check read of the business, asked once; the rows' names are Settings' own.
   "overview.business.title": "Did We Get Your Business Right?",
-  "overview.business.lead": "Every page we write follows this.",
+  "overview.business.lead": "We write your next pages from this.",
   "overview.business.confirm": "Yes, That’s Right",
   "overview.business.confirmed": "Saved. Change it any time in Settings › Your Business.",
   "overview.business.sells.none": "We couldn’t tell from your website.",

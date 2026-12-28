@@ -248,6 +248,13 @@ it("walks from the website to the win-back mail and leaves nothing, with nothing
   // Setup asked for neither, and the check left both, as a first conclusion no mail announces.
   expect(await readSiteMarket(siteId)).toMatchObject({ category: "onboarding tools", competitors: ["example.com"], stored: { current: { category: "onboarding tools", rivals: [{ domain: "example.com" }] }, lastChange: null } });
 
+  // The customer answers for the market shown and no other account's, and is not asked again.
+  const [{ readBusinessCheck }, { confirmBusiness }] = await Promise.all([import("@/app/(account)/app/_overview/business-check"), import("@/app/(account)/app/_overview/business-actions")]);
+  const shown = (await readBusinessCheck())!;
+  expect(await confirmBusiness(one(`select market->>'adoptedAt' from sites where domain = '${OWN}';`))).toBe(false);
+  expect([await readBusinessCheck(), await confirmBusiness(shown.adoptedAt), await readBusinessCheck()]).toEqual([shown, true, null]);
+  expect(psqlRows("select domain from sites where market ? 'confirmedAt';")).toEqual([[made.domain]]);
+
   // An unlisted page is asked about twice, a day apart, as a customer's blocked page is.
   for (const step of ["publish", "live_check", "live_check"]) await go(step);
   // Its first page stands on the day it went live, as its week was planned from.

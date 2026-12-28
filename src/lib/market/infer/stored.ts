@@ -238,7 +238,7 @@ export async function writeSiteMarket(
     const { categoryOverridden, rivalsOverridden } = now.stored;
     const area = same(now.stored.area, read.stored.area) ? a.stored.area : now.stored.area;
     // The customer's answer stands for the market it was given for, and for no other.
-    const confirmedAt = a.stored.adoptedAt === now.stored.adoptedAt ? (now.stored.confirmedAt ?? a.stored.confirmedAt) : undefined;
+    const confirmedAt = a.stored.adoptedAt === now.stored.adoptedAt ? now.stored.confirmedAt : undefined;
     // An undefined member is left out of the stored value.
     values.market = { ...a.stored, categoryOverridden, rivalsOverridden, area, confirmedAt } as unknown as Json;
     // Matched on the columns just read, so a save landing between the two calls stands as well.
@@ -278,9 +278,23 @@ export async function markRivalsOverridden(siteId: string): Promise<void> {
 /** The customer's answer that we read their business right, or the correction of a part of it that no pass follows. `adoptedAt`
  * is the market they were shown; false, with nothing written, where another stands by now. */
 export async function confirmMarket(siteId: string, adoptedAt?: string): Promise<boolean> {
-  const site = await readSiteMarket(siteId);
-  if (site === null || site.stored.current === null || (adoptedAt !== undefined && adoptedAt !== site.stored.adoptedAt)) return false;
-  return writeSiteMarket(siteId, { stored: { ...site.stored, confirmedAt: new Date().toISOString() } }, site);
+  // Added to the row as it stands: a check that stored its own part between the two calls is read once more, never undone.
+  for (let tries = 0; tries < 2; tries += 1) {
+    const { data, error } = await dbAdmin().from("sites").select("category, market").eq("id", siteId).limit(1);
+    if (error !== null) throw new Error(`confirmMarket: ${error.message}`);
+    const row = data[0];
+    const held = parseStoredMarket(row?.market, row?.category);
+    if (row === undefined || held.current === null || (adoptedAt !== undefined && adoptedAt !== held.adoptedAt)) return false;
+    let update = dbAdmin().from("sites").update({ market: { ...(row.market as Record<string, Json>), confirmedAt: new Date().toISOString() } }).eq("id", siteId);
+    for (const key of ["adoptedAt", "rivalsCheckedAt"] as const) {
+      const at = held[key] ?? null;
+      update = at === null ? update.is(`market->>${key}`, null) : update.eq(`market->>${key}`, at);
+    }
+    const done = await update.select("id");
+    if (done.error !== null) throw new Error(`confirmMarket: ${done.error.message}`);
+    if (done.data.length > 0) return true;
+  }
+  return false;
 }
 
 /** The founder's or the owner's answer about where the business serves (SPEC §6). It wins over

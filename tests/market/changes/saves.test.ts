@@ -152,6 +152,28 @@ it("the customer's answer stands for the market it was given for, overrides noth
   expect((await site1()).confirmedAt).toBeUndefined();
 });
 
+it("an answer keeps what a check stores while it lands, and answers no market it was not shown", async () => {
+  const market = { current: { category: "bookkeeping software", rivals: [] as object[] }, adoptedAt: "2026-09-07T06:00:00.000Z" };
+  /** One press, with `meanwhile` stored after each of its first `times` reads. */
+  const press = async (meanwhile: (n: number) => object, times: number) => {
+    db.seed("sites", [site({ category: "bookkeeping software", market })]);
+    const client = db.client as { from(table: string): unknown }, from = client.from;
+    let calls = 0;
+    const spy = vi.spyOn(client, "from").mockImplementation((table) => {
+      calls += 1;
+      if (calls % 2 === 0 && calls / 2 <= times) db.rows("sites")[0]!.market = { ...market, ...meanwhile(calls / 2) };
+      return from(table);
+    });
+    const saved = await confirmMarket("site-1", market.adoptedAt).finally(() => spy.mockRestore());
+    return [saved, db.rows("sites")[0]!.market];
+  };
+  const checked = (n: number) => ({ current: { ...market.current, rivals: RIVALS }, rivalsCheckedAt: `2026-09-14T06:00:0${n}.000Z` });
+  expect(await press(checked, 1)).toEqual([true, { ...market, ...checked(1), confirmedAt: expect.any(String) }]);
+  expect(await press(checked, 2)).toEqual([false, { ...market, ...checked(2) }]);
+  const adopted = { adoptedAt: "2026-09-14T06:00:00.000Z" };
+  expect(await press(() => adopted, 1)).toEqual([false, { ...market, ...adopted }]);
+});
+
 it("the country a check read is stored only where none is saved, and only at the address it read", async () => {
   setSiteLocaleStore(null);
   const read = async (over: object) => (db.seed("sites", [site({ country: null, language: null, ...over })]), await writeSiteLocale("site-1", { country: "US", language: "en" }, "acme.test"), db.rows("sites")[0]!.country);
