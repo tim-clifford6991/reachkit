@@ -33,7 +33,7 @@ import type { MarketWords } from "../words";
 /** What a website or market save answered, as the dialog states it. */
 async function answered(save: Promise<MarketChangeState>, unchanged: string, w: MarketWords): Promise<DialogAnswer> {
   const state = await save.catch(() => null);
-  if (state?.answer === "refused") return { ok: false, line: state.lineKey === "setup.address.refused.held" ? <Held words={w} /> : w[state.lineKey] };
+  if (state?.answer === "refused") return { ok: false, line: state.lineKey === "setup.address.refused.held" ? <Held yours={w["settings.market.refused.held.yours"]} words={w} /> : w[state.lineKey] };
   if (state?.answer !== "saved") return { ok: false, line: w["settings.answer.refused"] };
   return { ok: true, said: state.said ?? (state.note === "cleared" ? w["settings.market.category.cleared"] : unchanged) };
 }

@@ -87,7 +87,7 @@ const MARKET_REFUSALS = ["settings.locale.refused" as const, "settings.market.pl
 
 export const marketWords = () =>
   wordsOf([
-    ...DIALOG, ...MARKET_REFUSALS, ...HELD_KEYS,
+    ...DIALOG, ...MARKET_REFUSALS, ...HELD_KEYS, "settings.market.refused.held.yours",
     "settings.answer.could-not-ask", "settings.locale.note", "settings.locale.place", "settings.locale.place.read", "settings.market.category.starts-now", "settings.market.domain.starts-now", "settings.market.domain.unchanged",
     "settings.market.category.unchanged", "settings.market.category.cleared", "settings.market.place.starts-now", "settings.market.place.unchanged", "settings.market.overridden", "settings.market.consequence.market",
     "settings.market.remeasure.action", "settings.market.remeasure.started",

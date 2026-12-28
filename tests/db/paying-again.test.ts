@@ -203,17 +203,18 @@ it("a website that has another customer is refused in Settings, also when two sa
   const { saveDomain } = await import("@/lib/market/changes");
   const [tiler, other] = [await customer("tilera"), await customer("tilerb")];
   const save = (site: { siteId: string }, domain: string) => saveDomain({ siteId: site.siteId, domain });
-  for (const [site, name] of [[tiler, "tiler-one.com"], [other, "tiler-two.com"]] as const) run(`update sites set domain = '${name}', market = '{"categoryOverridden": true}' where id = '${site.siteId}';`);
-  const stored = () => psqlRows(`select domain, category, market from sites where id = '${other.siteId}';`);
-  const before = stored();
+  for (const [site, name] of [[tiler, "tiler-one.com"], [other, "tiler-two.com"]] as const) run(`update sites set domain = '${name}', category = 'tiling', country = 'DE', language = 'de', competitors = '["rival.com"]', market = '{"categoryOverridden": false}' where id = '${site.siteId}'; insert into destinations (site_id, kind, health, hostname, hostname_state) values ('${site.siteId}', 'hosted', 'expired', 'content.${name}', 'pending_dns');`);
+  const stored = (site = other) => psqlRows(`select s.domain, coalesce(s.category, 'none'), coalesce(s.country, 'none'), s.competitors, s.market, d.hostname from sites s join destinations d on d.site_id = s.id where s.id = '${site.siteId}';`);
+  const [before, beforeTiler] = [stored(), stored(tiler)];
   expect(await save(other, "tiler-one.com")).toEqual({ ok: false, because: "held" });
   expect(stored()).toEqual(before);
 
   const both = await Promise.all([save(tiler, "tiler-three.com"), save(other, "tiler-three.com")]);
   expect(both.map((each) => (each.ok ? "saved" : each.because)).sort()).toEqual(["held", "saved"]);
-  expect(websites("tilera", "tilerb")).toEqual(both[0]!.ok ? ["tiler-three.com", "tiler-two.com"] : ["tiler-one.com", "tiler-three.com"]);
-
   const [first, second] = both[0]!.ok ? [tiler, other] : [other, tiler];
+  expect(stored(first)[0]!.slice(0, 4)).toEqual(["tiler-three.com", "none", "none", "[]"]);
+  expect(stored(second)).toEqual(second === other ? before : beforeTiler);
+
   run(`update users set plan_status = 'canceled', paid_through = now() - interval '1 day', cancelled_at = now() where id = '${first.userId}';`);
   expect(await save(second, "tiler-three.com")).toMatchObject({ ok: true });
 });
