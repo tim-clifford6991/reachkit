@@ -85,6 +85,21 @@ describe("every ask names the free page", () => {
     expect(pages[0]).toMatch(new RegExp(`data-testid="finished-page"[\\s\\S]*${copy("how.example")}`));
   });
 
+  it.each([true, false])("after the launch price the banner's link and the header button below it say different words, switch on: %s", async (open) => {
+    const [{ FREE_PAGE }, { turned }, { OfferBanner }, { Header }] = await Promise.all([import("@/lib/config/constants"), import("@/lib/free-page/turn"), import("@/app/(public)/_chrome/OfferBanner"), import("@/app/(public)/_chrome/Header")]);
+    vi.useFakeTimers({ now: new Date("2027-01-16T01:00:00Z"), toFake: ["Date"] });
+    Object.assign(FREE_PAGE, { open });
+    try {
+      const button = turned("landing.submit.label"), banner = drawn(<OfferBanner />);
+      expect(drawn(<Header />)).toContain(button);
+      expect(banner).toContain(copy("offer.banner.act"));
+      expect(banner).not.toContain(button);
+    } finally {
+      Object.assign(FREE_PAGE, { open: true });
+      vi.useRealTimers();
+    }
+  });
+
   it.each(["saas", "local"] as const)("the %s report asks with its own website in the field and offers no new scan", async (which) => {
     const report = panelReport(which);
     const { AddressView } = await import("@/app/(public)/scan/[domain]/_address/view");
