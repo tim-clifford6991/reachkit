@@ -4,18 +4,14 @@
 import { describe, expect, it } from "vitest";
 import {
   addRival,
-  clearSuggested,
-  isFull,
   removeRival,
   type RivalSet,
 } from "@/lib/market/setup/rivals";
 import { BATTERY } from "@/lib/config/constants";
 import { registrableDomain } from "@/lib/market/rivals/domains";
-import { initialSetupState, onMarketConcluded } from "@/lib/market/setup/state";
 
 // The canonicalisation the *caller* performs before `addRival` sees a
-// value — on the server, in `POST /api/setup/domain` and in
-// `completeSetup`, because the parser imports `node:net` and the setup
+// value — on the server, because the parser imports `node:net` and the setup
 // screen's client bundle cannot carry one. Calling it here is what keeps
 // these tests on the real path rather than on a tidier one: "already in
 // the set however it is typed" is a promise about what a person writes,
@@ -129,7 +125,6 @@ describe('c9 — "when they have five, then no sixth can be added and the limit 
   it("the sixth is refused with set_full, and five is BATTERY.COMPETITORS_MAX", () => {
     expect(BATTERY.COMPETITORS_MAX).toBe(5);
     const full = fill(BATTERY.COMPETITORS_MAX);
-    expect(isFull(full)).toBe(true);
     expect(
       addRival(full, {
         domain: canonical("asana.com"),
@@ -138,32 +133,6 @@ describe('c9 — "when they have five, then no sixth can be added and the limit 
         resolves: true,
       })
     ).toEqual({ ok: false, because: "set_full" });
-  });
-
-  it("four is not full — the predicate the screen states the limit from is not off by one", () => {
-    expect(isFull(fill(BATTERY.COMPETITORS_MAX - 1))).toBe(false);
-  });
-});
-
-describe('c12 — "every rival that came from suggestions for the replaced domain is cleared from the set, a rival they typed themselves is kept"', () => {
-  it("three suggested and two typed leave exactly the two typed, in order", () => {
-    const before = setOf(
-      ["a.com", "suggested"],
-      ["b.com", "typed"],
-      ["c.com", "suggested"],
-      ["d.com", "typed"],
-      ["e.com", "suggested"]
-    );
-    expect(clearSuggested(before)).toEqual([
-      { domain: "b.com", origin: "typed" },
-      { domain: "d.com", origin: "typed" },
-    ]);
-  });
-
-  it("clearing mutates nothing", () => {
-    const before = setOf(["a.com", "suggested"]);
-    clearSuggested(before);
-    expect(before).toHaveLength(1);
   });
 });
 
@@ -179,17 +148,4 @@ describe("removeRival — rejecting a suggestion", () => {
     const before = setOf(["a.com", "suggested"]);
     expect(removeRival(before, "z.com")).toEqual(before);
   });
-});
-
-describe('c11 — "Given a founder with no competitors selected ... then setup completes"', () => {
-  it("the empty set is a legal set: nothing here refuses it", () => {
-    expect(isFull([])).toBe(false);
-    expect(clearSuggested([])).toEqual([]);
-  });
-});
-
-it("opens a corrected report as the founder's stated market, which a conclusion does not replace", () => {
-  const opened = initialSetupState({ domain: "cakes.example", report: { scanId: "s", category: "bakery", rivals: [], namedRivals: [], corrected: "wedding cakes" } });
-  expect(opened.market).toEqual({ state: "stated", category: "wedding cakes" });
-  expect(onMarketConcluded(opened, { category: "bakery", reason: "r" }).market).toEqual(opened.market);
 });

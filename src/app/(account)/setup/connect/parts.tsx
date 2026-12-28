@@ -1,5 +1,4 @@
-// SPEC §5 — the parts setup's Connect step and `/setup/connect`
-// both draw, as plate F7 lays them out: the record to add, the send to a web person, the week that needs nothing more,
+// SPEC §5 — the parts `/setup/connect` draws, as plate F7 lays them out: the record to add, the send to a web person, the week that needs nothing more,
 // and the foot bar with doing it later beside the check. daisyUI and lucide only.
 "use client";
 
@@ -16,12 +15,14 @@ import { PRIMARY, QUIET, REGION } from "../frame";
 import type { ConnectWords } from "../words";
 
 /** Where doing it later leads. An internal route name, not a sentence. */
-export const APP_PATH = "/app";
+const APP_PATH = "/app";
+/** Settings › Your Business, where the website is changed. */
+const WEBSITE_PATH = "/app/settings";
 
 const ICON = { strokeWidth: 1.75, "aria-hidden": true } as const;
 const BOX = "card border border-base-300 bg-base-100 shadow-(--shadow-card)";
 const LATER = "btn btn-ghost h-11 shrink-0 text-(length:--t-body) text-primary";
-/** Two rows on a phone (doing it later over Back and the check), one row from `lg`, on the two columns' measure. */
+/** Two rows on a phone (doing it later over the check), one row from `lg`, on the two columns' measure. */
 const CONNECT_BAR = "mx-auto grid w-full max-w-[calc(var(--w-wide)+2rem)] min-w-0 grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-2 px-4 py-3 lg:flex";
 
 const WEEK_LINES = [
@@ -37,13 +38,20 @@ export const CHECK_KEYS: CheckKeys = {
   icon: RefreshCcw,
 };
 
-/** The record to add, and the send for whoever adds it. `name` stands in the Name row where the founder still chooses the label. */
-export function DnsCard(p: { record: DnsRecord; added?: boolean; state?: HostnameState; name?: React.ReactNode; prepare?: () => Promise<boolean>; words: ConnectWords }): React.JSX.Element {
+/** The record to add, and the send for whoever adds it. */
+export function DnsCard(p: { record: DnsRecord; added?: boolean; state?: HostnameState; words: ConnectWords }): React.JSX.Element {
   return (
     <section className={BOX} data-testid="setup-dns">
       <div className="card-body gap-4 p-5">
-        <CnameRecord level={2} record={p.record} added={p.added === true} name={p.name} {...(p.state === undefined ? {} : { state: p.state })} words={p.words} />
-        {p.state === "live" ? null : <SendSteps host={p.record.name} {...(p.prepare === undefined ? {} : { prepare: p.prepare })} words={p.words} />}
+        <CnameRecord level={2} record={p.record} added={p.added === true} {...(p.state === undefined ? {} : { state: p.state })} words={p.words} />
+        {p.state === "live" ? null : (
+          <>
+            <Link className="link link-primary inline-flex min-h-11 items-center justify-self-start text-sm" href={WEBSITE_PATH} data-testid="setup-connect-wrong-site">
+              {p.words["setup.connect.wrong-site"]}
+            </Link>
+            <SendSteps host={p.record.name} words={p.words} />
+          </>
+        )}
       </div>
     </section>
   );
@@ -52,44 +60,35 @@ export function DnsCard(p: { record: DnsRecord; added?: boolean; state?: Hostnam
 /** The bar's way out: later while waiting, onward once connected. */
 const ONWARD = { later: "setup.connect.later", live: "setup.connect.onward.live" } as const satisfies Record<string, keyof ConnectWords>;
 
-/** Doing it later, or going on once connected: setup's `onLater` saves the step first; without it this is a plain link to the app. */
-function Onward(p: { word: keyof ConnectWords; words: ConnectWords; className: string; onLater?: () => void; busy?: boolean }): React.JSX.Element {
-  return p.onLater === undefined ? (
+/** Doing it later, or going on once connected: a plain link to the app. */
+function Onward(p: { word: keyof ConnectWords; words: ConnectWords; className: string }): React.JSX.Element {
+  return (
     <Link className={p.className} href={APP_PATH} data-testid="setup-connect-later-action">
       {p.words[p.word]}
     </Link>
-  ) : (
-    <button type="button" className={p.className} disabled={p.busy} onClick={p.onLater} data-testid="setup-connect-later-action">
-      {p.words[p.word]}
-    </button>
   );
 }
 
-/** The foot bar: Back, doing it later with the line saying why that is fine, and the check as the one primary.
+/** The foot bar: doing it later with the line saying why that is fine, and the check as the one primary.
  *  Once connected, going on is the primary and the press steps aside; `children` is the check, its answers beneath it. */
 export function ConnectBar(p: {
-  back?: React.ReactNode;
   live: boolean;
-  onLater?: () => void;
-  busy?: boolean;
   words: ConnectWords;
   children: React.ReactNode;
 }): React.JSX.Element {
   const w = p.words;
-  const onward = { ...(p.onLater === undefined ? {} : { onLater: p.onLater }), ...(p.busy === undefined ? {} : { busy: p.busy }) };
   return (
     <div className={CONNECT_BAR} data-frame={REGION.bar}>
-      {p.back ?? null}
       {p.live ? null : (
         <div className="col-span-2 flex min-w-0 items-center justify-between gap-3 max-lg:order-first lg:ms-auto">
           <p className={QUIET} data-testid="setup-connect-later">
             {w["setup.connect.skipping"]}
           </p>
-          <Onward word={ONWARD.later} words={w} className={LATER} {...onward} />
+          <Onward word={ONWARD.later} words={w} className={LATER} />
         </div>
       )}
-      <div className={`grid min-w-0 justify-items-end gap-2 ${p.back === undefined ? "col-span-2" : ""} ${p.live ? "lg:ms-auto" : ""}`}>
-        {p.live ? <Onward word={ONWARD.live} words={w} className={PRIMARY} {...onward} /> : null}
+      <div className={`grid min-w-0 col-span-2 justify-items-end gap-2 ${p.live ? "lg:ms-auto" : ""}`}>
+        {p.live ? <Onward word={ONWARD.live} words={w} className={PRIMARY} /> : null}
         {p.children}
       </div>
     </div>

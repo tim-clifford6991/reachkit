@@ -10,7 +10,7 @@ import { KNOWLEDGE_BASE } from "@/lib/config/constants";
 import { fill } from "@/lib/presentation/copy/fill";
 import type { BusinessList, BusinessProfile } from "@/lib/site-profile/business/types";
 import { FOUNDER_QUESTIONS, type FounderAnswers, type KnowledgeBase } from "@/lib/site-profile/knowledge/types";
-import { QUESTION_COPY } from "../../../setup/_setup/business";
+import { QUESTION_COPY } from "../questions";
 import { rewordBusinessJobAction, saveBusinessListAction, saveFounderAnswersAction } from "../business-actions";
 import type { BusinessScreen, Line } from "../business-screen";
 import { remeasureNowAction } from "../change-actions";

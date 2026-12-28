@@ -3,15 +3,16 @@
 import { isOwnerSite } from "@/lib/account/owner";
 import { dbAdmin } from "@/lib/db";
 import { outsideOf } from "../ceilings";
+import { WEBSITE_LEFT } from "../record/needs-you";
 import { readPublishingSettings } from "../settings";
 import { goesLive, neverClaimOf, overdueDay, siteHold, withChecks } from "./goes-live";
 import { nextHour } from "./predicate";
 
 const MS_PER_HOUR = 3_600_000;
 
-/** Whether the site's next page to enter review is its first: none ever has, so a page the customer stopped used it up. The owner's own sites have none. */
+/** Whether the site's next page to enter review is its first: none ever has, so a page the customer stopped used it up, and one left with a wrong website did not. The owner's own sites have none. */
 export async function firstPageToCome(siteId: string): Promise<boolean> {
-  const { data, error } = await dbAdmin().from("drafts").select("id").eq("site_id", siteId).contains("transitions", JSON.stringify([{ to: "in_review" }])).limit(1);
+  const { data, error } = await dbAdmin().from("drafts").select("id").eq("site_id", siteId).contains("transitions", JSON.stringify([{ to: "in_review" }])).not("transitions", "cs", JSON.stringify([{ reason: WEBSITE_LEFT }])).limit(1);
   if (error !== null) throw new Error(`publish/first: could not read the site's pages: ${error.message}`);
   return data.length === 0 && !(await isOwnerSite(siteId));
 }

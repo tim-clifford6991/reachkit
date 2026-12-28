@@ -156,7 +156,6 @@ export function parseStoredMarket(value: unknown, named?: string | null): Stored
     ...(areaOf(value.area) === null ? {} : { area: areaOf(value.area)! }),
     ...(str(value.rivalsCheckedAt) === null ? {} : { rivalsCheckedAt: str(value.rivalsCheckedAt)! }),
     lastChange: changeOf(value.lastChange),
-    ...(isRecord(value.accepted) ? { accepted: { ...(Array.isArray(value.accepted.rivals) ? { rivals: strings(value.accepted.rivals) } : {}), ...(str(value.accepted.category) === null ? {} : { category: str(value.accepted.category)! }) } } : {}),
     ...(isRecord(value.withdrawn) ? { withdrawn: value.withdrawn } : {}),
   };
 }
@@ -210,7 +209,7 @@ export function measuredAlike(a: SiteMarket, b: SiteMarket): boolean {
  *  are always kept. */
 export async function writeSiteMarket(
   siteId: string,
-  a: { stored: StoredMarketWithChange; domain?: string; category?: string | null; locale?: Locale; competitors?: readonly string[] },
+  a: { stored: StoredMarketWithChange; domain?: string; category?: string | null; locale?: Locale | null; competitors?: readonly string[] },
   read?: SiteMarket
 ): Promise<boolean> {
   const values: TablesUpdate<"sites"> = { market: a.stored as unknown as Json };
@@ -220,7 +219,7 @@ export async function writeSiteMarket(
   }
   if (a.domain !== undefined) values.domain = a.domain;
   if (a.category !== undefined) values.category = a.category;
-  if (a.locale !== undefined) Object.assign(values, { country: a.locale.country, language: a.locale.language });
+  if (a.locale !== undefined) Object.assign(values, { country: a.locale?.country ?? null, language: a.locale?.language ?? null });
   if (a.competitors !== undefined) values.competitors = [...a.competitors];
   if (read === undefined) {
     const { error } = await dbAdmin().from("sites").update(values).eq("id", siteId);
@@ -235,10 +234,10 @@ export async function writeSiteMarket(
   const rivalsMoved = !same(now.competitors, read.competitors) || now.stored.rivalsOverridden !== read.stored.rivalsOverridden;
   let written = false;
   if (measuredAlike(now, read) && !(a.competitors !== undefined && rivalsMoved)) {
-    const { categoryOverridden, rivalsOverridden, accepted } = now.stored;
+    const { categoryOverridden, rivalsOverridden } = now.stored;
     const area = same(now.stored.area, read.stored.area) ? a.stored.area : now.stored.area;
     // An undefined member is left out of the stored value.
-    values.market = { ...a.stored, categoryOverridden, rivalsOverridden, accepted, area } as unknown as Json;
+    values.market = { ...a.stored, categoryOverridden, rivalsOverridden, area } as unknown as Json;
     // Matched on the columns just read, so a save landing between the two calls stands as well.
     let update = dbAdmin().from("sites").update(values).eq("id", siteId).eq("competitors", JSON.stringify(row.competitors));
     for (const column of ["domain", "category", "country", "language"] as const) {

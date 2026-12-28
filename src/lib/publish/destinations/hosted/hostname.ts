@@ -44,20 +44,8 @@ interface HostnameCheckRow {
 
 /** Whether another site serves at this host: §5's "already-taken label", asked before the press;
  *  `destinations_one_live_hostname` is the guarantee. `exceptSiteId` keeps a founder's own host from reading as taken.
- *  While typing, a read that errors is "not taken", since the index decides; the submit asks `hostnameTakenStrict`. */
+ *  A read that errors throws, so a collision is met before any row is written. */
 export async function hostnameTaken(a: {
-  hostname: string;
-  exceptSiteId?: string;
-}): Promise<boolean> {
-  try {
-    return await hostnameTakenStrict(a);
-  } catch {
-    return false;
-  }
-}
-
-/** `hostnameTaken` that throws on a read error, for the submit, so a collision is `label_taken` before any row is written. */
-export async function hostnameTakenStrict(a: {
   hostname: string;
   exceptSiteId?: string;
 }): Promise<boolean> {

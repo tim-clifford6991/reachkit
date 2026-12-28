@@ -14,8 +14,7 @@
 // stays the second step, where it is bound. A press inside the floor still asks public DNS, which
 // is free; only the vendor waits. A refused press carries no DNS answer.
 //
-// **The engine is imported at the call, not at the top**, for the reason
-// `label-actions.ts` gives: this module is imported statically by client
+// **The engine is imported at the call, not at the top**, since this module is imported statically by client
 // components, and the publishing seam reaches `@/lib/db`.
 "use server";
 

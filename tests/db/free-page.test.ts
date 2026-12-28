@@ -144,3 +144,45 @@ it("the page a buyer read is their site's first draft once, as stored", async ()
   expect(await owedTopic(site, new Date())).toBe(topic);
   expect(written.filter((website) => website === "bakery.com")).toHaveLength(1);
 });
+
+it("a website corrected before its address was live takes the address along and leaves nothing of the wrong one waiting", async () => {
+  const run = (sql: string) => psql(["-v", "ON_ERROR_STOP=1", "-c", sql]);
+  const { saveDomain } = await import("@/lib/market/changes");
+  const { liveSetupStore } = await import("@/app/(account)/setup/_setup/store");
+  const { owedTopic, draftOwed } = await import("@/lib/free-page/live");
+  const { firstPageToCome } = await import("@/lib/publish/publishable/first");
+  const site = one("select id from sites where domain = 'bakery.com';"), topic = (await owedTopic(site, new Date()))!;
+  const other = one("insert into users (email, plan_status) values ('other@example.com', 'active') returning id;");
+  run(`insert into sites (user_id, domain) values ('${other}', 'other.com'); insert into destinations (site_id, kind, health, hostname, hostname_state) select id, 'hosted', 'expired', 'content.bakery.de', 'pending_dns' from sites where domain = 'other.com';`);
+  await liveSetupStore().commitSetup({ siteId: site, submission: { domain: "bakery.com", timezone: null }, hostname: "blog.bakery.com" });
+  expect(await liveSetupStore().heldHost(site)).toBe("blog.bakery.com");
+  const draft = await draftOwed({ siteId: site, opportunity: { id: topic, targetQuery: "Who bakes for bakery.com?" }, publishDate: "2027-01-05" });
+  // Already in review as the site's first page, which holds back the days after it.
+  run(`update drafts set state = 'in_review', transitions = '[{"from": "generating", "to": "in_review"}]', meta = meta || '{"first_page": true, "next_from": "2027-01-09"}' where id = '${draft}';`);
+  expect(await firstPageToCome(site)).toBe(false);
+
+  expect(await saveDomain({ siteId: site, domain: "bakery.de" })).toEqual({ ok: true, changed: true });
+  const stands = `select s.domain, d.hostname, d.hostname_state, coalesce(s.country, 'none') from sites s join destinations d on d.site_id = s.id where s.id = '${site}';`;
+  expect(psqlRows(stands)).toEqual([["bakery.de", "content-2.bakery.de", "pending_dns", "none"]]);
+  expect(psqlRows(`select d.state, d.scheduled_for is null, o.status from drafts d join opportunities o on o.id = d.opportunity_id where d.id = '${draft}';`)).toEqual([["skipped", "t", "dismissed"]]);
+  expect([await firstPageToCome(site), one(`select meta ?| array['first_page', 'free_page', 'next_from'] from drafts where id = '${draft}';`)]).toEqual([true, "f"]);
+  expect(await owedTopic(site, new Date())).toBeNull();
+
+  // Back at the website they bought for, its page is owed again; once live, the address never moves.
+  await saveDomain({ siteId: site, domain: "bakery.com" });
+  expect(await owedTopic(site, new Date())).toBe(topic);
+  run(`update destinations set hostname_state = 'live' where site_id = '${site}';`);
+  await saveDomain({ siteId: site, domain: "bakery.de" });
+  expect(psqlRows(stands)[0]!.slice(0, 3)).toEqual(["bakery.de", "content.bakery.com", "live"]);
+
+  // Changed and changed back while live: a page published in between keeps its topic and its waiting edit, the rest is left.
+  const scan = one("insert into scans (domain, tier, status) values ('bakery.de', 'free', 'done') returning id;");
+  const topicOf = (question: string) => one(`insert into opportunities (site_id, scan_id, type, family, target_query, target_ref, proposed_slug, fit_band, effort, evidence, acceptance, status) values ('${site}', '${scan}', 'answer_page', 'write', '${question}', '${question}', 'bread', 'winnable', 0.5, '{"family":"write"}', '{}', 'queued') returning id;`);
+  const [out, idle] = [topicOf("Who delivers bread?"), topicOf("Who bakes rolls?")];
+  const draftOf = (of: string, state: string) => one(`insert into drafts (site_id, opportunity_id, state, title, body_md) values ('${site}', '${of}', '${state}', 'Bread', 'We bake.') returning id;`);
+  run(`insert into publications (draft_id, site_id, destination) values ('${draftOf(out, "published")}', '${site}', 'hosted');`);
+  const [edit, waiting] = [draftOf(out, "in_review"), draftOf(idle, "in_review")];
+  await saveDomain({ siteId: site, domain: "bakery.com" });
+  await (await import("@/lib/opportunities/leave-website")).leaveWebsite(site);
+  expect(psqlRows(`select o.status, d.state from drafts d join opportunities o on o.id = d.opportunity_id where d.id in ('${edit}', '${waiting}') order by d.state;`)).toEqual([["queued", "in_review"], ["dismissed", "skipped"]]);
+});

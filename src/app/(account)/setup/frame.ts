@@ -6,7 +6,7 @@
 // foot — are the same boxes before and after the step arrives.
 import type { Arm, Band } from "@/ui/layout";
 
-/** The screen root's arms: one reading column at every width, as boards Setup1, Setup2 and Setup draw it. */
+/** The screen root's arms: one reading column at every width, as board Setup1 draws it. */
 export const SETUP_ARMS: Record<Band, Arm> = {
   compact: { kind: "columns", count: 1 },
   medium: { kind: "same-as-below" },
@@ -32,8 +32,8 @@ export const HEADER_INNER = "mx-auto grid w-full max-w-[calc(var(--w-read)+2rem)
 /** The brand's row, with the way to Account at its end: 44px targets, as the boards draw the brand. */
 export const BRAND_ROW = "flex min-h-11 min-w-0 items-center justify-between gap-3";
 
-/** The three equal columns of the step bar. */
-export const STEPS = "grid grid-cols-3 gap-2";
+/** The two equal columns of the step bar. */
+export const STEPS = "grid grid-cols-2 gap-2";
 
 /** One step: its bar above its one-word label. */
 export const STEP = "grid min-w-0 justify-items-center gap-2";

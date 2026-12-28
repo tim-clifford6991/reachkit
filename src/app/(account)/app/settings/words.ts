@@ -2,7 +2,7 @@
 import { wordsOf } from "@/lib/presentation/copy";
 import type { Words } from "@/lib/presentation/copy/fill";
 import { BROKEN_LINE_KEY, LINE_KEY, STATE_KEY } from "@/lib/publish/destinations/view";
-import { QUESTION_COPY } from "../../setup/_setup/business";
+import { QUESTION_COPY } from "./questions";
 import { DESTINATION_KEYS } from "../../_destination/words";
 import { ACCOUNT_NOTE_KEYS } from "@/lib/account/identity/notes";
 import { UNREACHABLE_BILLING_KEYS } from "./billing";

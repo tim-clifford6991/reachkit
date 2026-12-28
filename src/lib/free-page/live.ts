@@ -4,7 +4,7 @@ import type { FirstPage } from "@/lib/first-page";
 import { unmeasured } from "@/lib/measure/measured";
 import { slugify } from "@/lib/opportunities/derive/candidate";
 import { opportunityStore } from "@/lib/opportunities/store";
-import { INTERRUPTED, stopReasonOf } from "@/lib/publish/record/needs-you";
+import { INTERRUPTED, stopReasonOf, WEBSITE_LEFT } from "@/lib/publish/record/needs-you";
 import { finishedPage, TIER } from "./store";
 
 /** The free page this site was bought from, or `null`; one whose website was changed at setup is no longer theirs. */
@@ -18,15 +18,15 @@ export async function boughtPage(siteId: string): Promise<{ scanId: string; page
   return page === null ? null : { scanId: scan.id, page };
 }
 
-/** Whether a draft was ever made on the topic: a page the customer stopped is not brought back. One a dead run left is no draft. */
+/** Whether a draft was ever made on the topic: a page the customer stopped is not brought back. One a dead run left, or a website since come back to, is no draft. */
 async function drafted(opportunityId: string): Promise<boolean> {
   const { data, error } = await dbAdmin().from("drafts").select("transitions").eq("opportunity_id", opportunityId);
   if (error !== null) throw new Error(`free-page.drafted: ${error.message}`);
-  return data.some((row) => stopReasonOf(row.transitions) !== INTERRUPTED);
+  return data.some((row) => stopReasonOf(row.transitions) !== INTERRUPTED && !JSON.stringify(row.transitions).includes(`"${WEBSITE_LEFT}"`));
 }
 
-async function topicOf(siteId: string, question: string): Promise<{ id: string; status: string } | null> {
-  const { data, error } = await dbAdmin().from("opportunities").select("id, status").eq("site_id", siteId).eq("target_query", question).eq("family", "write").limit(1);
+async function topicOf(siteId: string, question: string): Promise<{ id: string; status: string; stopped: boolean } | null> {
+  const { data, error } = await dbAdmin().from("opportunities").select("id, status, stopped").eq("site_id", siteId).eq("target_query", question).eq("family", "write").limit(1);
   if (error !== null) throw new Error(`free-page.topicOf: ${error.message}`);
   return data[0] ?? null;
 }
@@ -55,7 +55,14 @@ export async function owedTopic(siteId: string, now: Date): Promise<string | nul
     });
     topic = await topicOf(siteId, page.question);
   }
-  return topic === null || topic.status !== "open" || (await drafted(topic.id)) ? null : topic.id;
+  if (topic === null || topic.stopped || (await drafted(topic.id))) return null;
+  // Ended with a website the customer came back to, not by them.
+  if (topic.status === "dismissed") {
+    const { error } = await dbAdmin().from("opportunities").update({ status: "open" }).eq("id", topic.id).eq("stopped", false);
+    if (error !== null) throw new Error(`free-page.owedTopic: ${error.message}`);
+    return topic.id;
+  }
+  return topic.status === "open" ? topic.id : null;
 }
 
 /** The stored page as the date's draft, at no cost, or `null` where this topic is not it. */

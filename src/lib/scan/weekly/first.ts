@@ -101,6 +101,8 @@ export async function runFirstPass(a: {
   // under its own cap, from the report the first step stored. A derivation
   // that throws is logged: zero proposals is legal, never faked (§4.3).
   await step("opportunities", async () => {
+    // A pass of the website this site left may have planned after the customer corrected it.
+    await (await import("@/lib/opportunities/leave-website")).leaveWebsite(a.siteId).catch((error: unknown) => console.warn(JSON.stringify({ event: "website_not_left", siteId: a.siteId, detail: String(error) })));
     await afterFirstReport({ scanId: result.scanId, siteId: a.siteId, domain: a.domain, remeasure: a.remeasure === true });
     return null;
   });

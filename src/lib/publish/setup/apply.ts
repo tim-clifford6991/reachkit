@@ -7,9 +7,7 @@
 // `connected` is `false` by type.
 import { dbAdmin } from "@/lib/db";
 import { HostnameTakenError } from "@/lib/publish/destinations/hosted/label";
-
-/** The unique index a second claim on a host violates; Postgres names it in the message. */
-const HOSTNAME_INDEX = "destinations_one_live_hostname";
+import { HOSTNAME_INDEX } from "./free-host";
 
 export interface SetupChoice {
   siteId: string;

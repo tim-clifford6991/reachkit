@@ -39,8 +39,6 @@ export function CnameRecord(p: {
   state?: HostnameState | null;
   /** The record is already there (`recordAdded`), so the block says to check it. */
   added?: boolean;
-  /** The label's own field, where the founder still chooses it: the address is not saved yet, so nothing checks it. */
-  name?: React.ReactNode;
   /** The heading's level under the screen's own. */
   level?: 2 | 3;
   words: DestinationWords;
@@ -52,7 +50,7 @@ export function CnameRecord(p: {
   const address = addressOf(p.record.name);
   const [answer, setAnswer] = useState<{ address: string; found: DnsWhereAnswer } | null>(null);
 
-  // Asked once per address, not once per label typed.
+  // Asked once per address.
   useEffect(() => {
     let current = true;
     void whereDnsIs({ domain: address })
@@ -100,18 +98,11 @@ export function CnameRecord(p: {
               </div>
             );
           }
-          const own = row.from === "name" ? (p.name ?? null) : null;
           return (
             <div key={row.label} className={ROW} data-testid="dns-field">
               <span className={`max-sm:col-span-2 ${QUIET}`}>{label}</span>
-              <span className="grid min-w-0 gap-1">
-                {own}
-                {/* Beside its field only where the company's name field takes more than the label. */}
-                {own !== null && !row.text.includes(".") ? null : (
-                  <span className="min-w-0 font-mono text-sm break-all" data-testid={`dns-${row.from === "target" ? "value" : row.from}`}>
-                    {row.text}
-                  </span>
-                )}
+              <span className="min-w-0 font-mono text-sm break-all" data-testid={`dns-${row.from === "target" ? "value" : row.from}`}>
+                {row.text}
               </span>
               <CopyValue text={row.text} field={label} name={fill(w["setup.connect.record.copy"], { field: label })} className={COPY_BUTTON} words={w} />
             </div>
@@ -149,7 +140,7 @@ export function CnameRecord(p: {
       {waiting ? (
         <div className="grid gap-1 text-sm" data-testid="dns-wait">
           <p>{w["setup.connect.wait"]}</p>
-          {p.name == null ? <p>{w["setup.connect.wait.close"]}</p> : null}
+          <p>{w["setup.connect.wait.close"]}</p>
         </div>
       ) : null}
     </div>
@@ -170,8 +161,6 @@ export function SendSteps(p: {
   host: string;
   /** The address was live before, so no connected mail follows. */
   again?: boolean;
-  /** Runs before the send; `false` sends nothing. Setup saves its last step here, so no mail names an unsaved address. */
-  prepare?: () => Promise<boolean>;
   words: DestinationWords;
 }): React.JSX.Element {
   const w = p.words;
@@ -189,7 +178,6 @@ export function SendSteps(p: {
         event.preventDefault();
         setAnswer(null);
         startSending(async () => {
-          if (p.prepare !== undefined && !(await p.prepare())) return;
           const sent = await sendToWebPerson({ host: p.host, to }).catch((): WebPersonSend => ({ outcome: "failed" }));
           setAnswer(sent);
           if (sent.outcome === "sent") setTo("");

@@ -1,4 +1,4 @@
-// SPEC §5 — the DNS record, after setup, as plate F7 lays it out: the record to copy beside the
+// SPEC §5 — Connect, the DNS record, as plate F7 lays it out: the record to copy beside the
 // week that needs nothing more, and doing it later beside the press that checks it in the bar at
 // the foot.
 //
@@ -12,20 +12,23 @@
 import type React from "react";
 import { useState } from "react";
 import { Surface } from "@/ui/layout";
+import { fill } from "@/lib/presentation/copy/fill";
 import { ENTER_PUBLIC } from "@/ui/motion";
 import type { DnsRecord } from "@/lib/publish/setup/cards";
 import type { HostnameState } from "@/lib/publish/destinations/hosted/hostname";
 import { CheckConnection } from "../../_destination/CheckConnection";
 import { BAR, BODY, CONNECT_ARMS, FRAME, PRIMARY, QUESTION_HEAD } from "../frame";
 import { SetupHeader } from "../SetupHeader";
+import { PassStatusLine } from "../PassStatusLine";
+import type { ConnectModel } from "../_setup/connect";
 import { CHECK_KEYS, ConnectBar, DnsCard, WeekCard } from "./parts";
 import type { ConnectWords } from "../words";
 
 /** The step this screen belongs to: a step handle, not a sentence. */
 const STEP = "publishing" as const;
 
-/** Where a founder who chose the hosted address comes back to connect it, from Overview or Settings, until it is live. */
-export function ConnectScreen(p: { hostname: string; record: DnsRecord; added: boolean; publishTime: string | null; words: ConnectWords }): React.JSX.Element {
+/** Setup's second step, and where a founder comes back to from Overview or Settings until the address is live. */
+export function ConnectScreen(p: { hostname: string; record: DnsRecord; added: boolean; publishTime: string | null; pass: ConnectModel["pass"]; freePage: string | null; words: ConnectWords }): React.JSX.Element {
   const w = p.words;
   // What the founder's own press last said; `undefined` is "not asked".
   const [state, setState] = useState<HostnameState | undefined>(undefined);
@@ -33,13 +36,15 @@ export function ConnectScreen(p: { hostname: string; record: DnsRecord; added: b
 
   return (
     <div className={`${ENTER_PUBLIC} ${FRAME}`}>
-      <SetupHeader step={STEP} words={w} />
+      <SetupHeader step={STEP} words={w}>
+        {p.freePage === null ? <PassStatusLine {...p.pass} words={w} /> : null}
+      </SetupHeader>
       <Surface arms={CONNECT_ARMS}>
         <main className={`${BODY} lg:grid-cols-2 lg:items-start`} data-testid="setup-connect" data-live={live} data-host={p.hostname}>
           <div className="grid min-w-0 gap-6">
             <div className={QUESTION_HEAD}>
               <h1 className="text-(length:--h1) leading-tight tracking-[-0.03em]">{w["setup.connect.title"]}</h1>
-              <p className="text-base-content/80">{w["setup.step.publishing.line"]}</p>
+              <p className="text-base-content/80 wrap-anywhere">{p.freePage === null ? w["setup.step.publishing.line"] : fill(w["flow.setup.connect"], { title: p.freePage })}</p>
             </div>
             <DnsCard record={p.record} added={p.added} {...(state === undefined ? {} : { state })} words={w} />
           </div>
@@ -49,7 +54,6 @@ export function ConnectScreen(p: { hostname: string; record: DnsRecord; added: b
 
       {/* The press is the screen's one primary, pinned in the bar like every setup step's (SPEC §5). */}
       <footer className={BAR}>
-        {/* Setup is finished here, so there is no step to go back to. */}
         <ConnectBar live={live} words={w}>
           <CheckConnection
             keys={CHECK_KEYS}
