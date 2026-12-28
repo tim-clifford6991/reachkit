@@ -396,12 +396,18 @@ it.each([["from Pricing", false], ["from its own Start", true]] as const)("a pag
 }, 30_000);
 
 it("the page a buyer read is their site's first draft once, as stored", async () => {
-  const { owedTopic, draftOwed } = await import("@/lib/free-page/live");
+  const { boughtPage, owedTopic, draftOwed, pageToCome } = await import("@/lib/free-page/live");
   const user = one("insert into users (email, plan_status, paid_through) values ('anna@example.com', 'active', now() + interval '1 year') returning id;");
   const site = one(`insert into sites (user_id, domain, timezone, provisioned_from_scan_id) values ('${user}', 'bakery.com', 'Europe/London', (select scan_id from leads where email = 'anna@example.com')) returning id;`);
   const topic = (await owedTopic(site, new Date()))!;
   const asked = { siteId: site, opportunity: { id: topic, targetQuery: "Who bakes for bakery.com?" }, publishDate: "2027-01-04" };
+  const connect = async () => pageToCome(site, await boughtPage(site)), title = "Cakes from bakery.com";
+  expect(await connect()).toEqual({ title, first: false });
   const draft = await draftOwed(asked);
+  expect(await connect()).toEqual({ title, first: true });
+  const topicIs = (set: string) => psql(["-v", "ON_ERROR_STOP=1", "-c", `update opportunities set ${set} where id = '${topic}';`]);
+  for (const ended of ["status = 'done'", "status = 'open', stopped = true"]) expect([topicIs(ended), await connect()][1]).toBeNull();
+  topicIs("status = 'open', stopped = false");
   expect(one(`select title || ' / ' || body_md || ' / ' || state || ' / ' || hard_rules_passed from drafts where id = '${draft}';`)).toBe("Cakes from bakery.com / We bake. / generating / true");
   expect([await owedTopic(site, new Date()), await draftOwed(asked)]).toEqual([null, null]);
   // The run that made it died before review, and the hourly check ended the draft: the page is owed again.

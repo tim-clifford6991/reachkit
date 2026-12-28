@@ -12,7 +12,7 @@ const CONNECT = [
   "setup.connect.later", "setup.connect.onward.live",
   "setup.connect.skipping", "setup.connect.title", "setup.connect.week.1", "setup.connect.week.2", "setup.connect.week.3", "setup.connect.wrong-site",
   "setup.next.after",
-  "setup.step.publishing.line", "flow.setup.connect", "setup.pass.started", ...Object.values(ROW_COPY_KEY),
+  "setup.step.publishing.line", "flow.setup.connect", "flow.setup.connect.unsettled", "setup.pass.started", ...Object.values(ROW_COPY_KEY),
 ] as const;
 export const connectWords = () => wordsOf(CONNECT);
 export type ConnectWords = Words<(typeof CONNECT)[number]>;
