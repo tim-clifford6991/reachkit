@@ -412,7 +412,7 @@ describe('"Email me the full page" → lead → first page → a follow-up that 
     expect(touches).toHaveLength(NURTURE_MAX_TOUCHES);
     expect(touches.map((touch) => touch.subject)).toEqual([
       "mail.nurture.subject.1",
-      "mail.nurture.subject.2",
+      "mail.nurture.subject.2(rival-one.example.net,6)",
       "mail.nurture.subject.3",
     ]);
     // Every touch goes to the lead's address, and its one Start opens checkout from the lead's own report.
