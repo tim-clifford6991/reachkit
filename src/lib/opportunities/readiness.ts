@@ -125,7 +125,8 @@ async function coveredTopics(siteId: string, rows: readonly Opportunity[], marke
   const searchAt = read ?? new Map<string, string>(), live = new Set(searchAt.values());
   for (const row of rows) {
     if (row.family === "improve" || row.family === "fix") continue;
-    if (needed && read === null && row.unreadyReason !== "not_assessed") {
+    // A rest is read before a page is, so a resting row holds no answer to keep.
+    if (needed && read === null && row.unreadyReason !== "not_assessed" && row.unreadyReason !== "resting") {
       if (row.unreadyReason === "destination_cannot_address") out.add(row.id);
       continue;
     }
