@@ -9,6 +9,7 @@ import { contentTokens } from "@/lib/market/questions/select";
 import { contentTypeOf } from "@/lib/opportunities/content-type";
 import { ownCasings, pageTitle } from "@/lib/presentation/page-title";
 import { escapeRegExp } from "@/lib/regexp";
+import { z } from "zod";
 
 export const ANGLE_PATTERNS = ["P1", "P2", "P3", "P4", "P5"] as const;
 export type AnglePattern = (typeof ANGLE_PATTERNS)[number];
@@ -34,6 +35,10 @@ export interface TopicAngle {
   /** How many of the top results' titles carry its promise words; fewer is the gap the page fills. */
   gap: number;
 }
+
+/** An angle as a model's answer holds it. The model is told the patterns but not held to them, so one it made up is read
+ *  here and refused alone by its caller, never with the whole answer. */
+export const ANGLE_SCHEMA = z.strictObject({ pattern: z.string().meta({ enum: [...ANGLE_PATTERNS] }) as unknown as z.ZodType<AnglePattern>, title: z.string(), promise: z.string(), fact: z.number().int().nullable() });
 
 /** What the gates read: the search, the passages and research it may name things from, and the top results' titles. */
 export interface AngleContext {

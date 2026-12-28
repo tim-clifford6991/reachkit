@@ -13,7 +13,7 @@ import { llm } from "@/lib/llm";
 import { siteLocale } from "@/lib/locale/site";
 import { researchSerps } from "@/lib/generate/pipeline/research";
 import type { Language, Locale } from "@/lib/locale/locales";
-import { ANGLE_ASK, ANGLE_PATTERNS, angleGates, casedTitle, claimsNothing, pickAngle, repairedAngle, UNSUPPORTED, type AngleContext, type AnglePattern, type ProposedAngle } from "@/lib/market/questions/angle";
+import { ANGLE_ASK, ANGLE_SCHEMA, angleGates, casedTitle, claimsNothing, pickAngle, repairedAngle, UNSUPPORTED, type AngleContext, type ProposedAngle } from "@/lib/market/questions/angle";
 import { brandOf } from "@/lib/market/questions/select";
 import { queryKey, topTenRowsOf } from "@/lib/opportunities/cluster";
 import { readOpportunity, type OpportunityRow } from "@/lib/opportunities/row";
@@ -22,13 +22,11 @@ import type { Evidence } from "@/lib/opportunities/types";
 import { readScanReport, type StoredReport } from "@/lib/scan/report";
 import { cachedSerp } from "@/lib/vendors/dataforseo/serp";
 
-// The model is told the patterns but not held to them, so one it made up is `angleGates`' to refuse: that angle goes, never the answer.
-const PATTERN = z.string().meta({ enum: [...ANGLE_PATTERNS] }) as unknown as z.ZodType<AnglePattern>;
 const SCHEMA = z.strictObject({
   titles: z.array(
     z.strictObject({
       i: z.number().int(),
-      angles: z.array(z.strictObject({ pattern: PATTERN, title: z.string(), promise: z.string(), fact: z.number().int().nullable() })),
+      angles: z.array(ANGLE_SCHEMA),
       look: z.array(z.string()).default([]),
     })
   ),
