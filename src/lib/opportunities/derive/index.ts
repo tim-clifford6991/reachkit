@@ -430,7 +430,7 @@ export async function deriveOpportunities(c: CostContext, a: DeriveInput): Promi
   askNear(near.filter((one) => one.key[0] === 1));
   for (const pair of alikeTopics([...labelled, ...existing].filter(isNewPage), topTens, { max: left(), live: judging.live, wordsOf: (query) => (market === null ? null : clusterKey(query, brandTokens, market)), settled: (x, y) => settled.has(pairAs(x, y)) })) hint(...pair);
   askNear(near.filter((one) => one.key[0] === 0));
-  const { same: judgedSame, apart: judgedApart, both, answered: pairsRead } = await judgeSameQuestion(c, {
+  const { same: judgedSame, apart: judgedApart, both, stops: judgedStops, answered: pairsRead } = await judgeSameQuestion(c, {
     ...judging,
     topics: [...judging.topics, ...stops.keys()],
     angles: new Map([...[...stops].flatMap(([search, { title }]) => (title === null ? [] : [[search, title] as const])), ...judging.angles]),
@@ -454,7 +454,8 @@ export async function deriveOpportunities(c: CostContext, a: DeriveInput): Promi
   const products = (query: string): string => productsNamed(query, { market, rivals: named.rivals });
   // A pair already judged apart is never asked, so an answer that names it all the same is not one.
   const parted = new Set([...labelled, ...existing, ...stops.values()].flatMap((row) => apartOf(row).flatMap((q) => [`${queryKey(row.targetQuery ?? "")}\n${q}`, `${q}\n${queryKey(row.targetQuery ?? "")}`])));
-  const readSame = [...judgedSame, ...judgedLive].filter(([search, sameAs]) => !parted.has(`${search}\n${sameAs}`) && products(search) === products(sameAs));
+  const mayJoin = (search: string, sameAs: string) => !parted.has(`${search}\n${sameAs}`) && products(search) === products(sameAs);
+  const readSame = [...judgedSame, ...judgedLive].filter(([search, sameAs]) => mayJoin(search, sameAs));
   // A live page of ours judged one question with a topic counts whatever their words, named from either side.
   for (const pair of readSame) {
     const [topic, other] = pages.has(pair[0]) ? [pair[1], pair[0]] : pair;
@@ -481,7 +482,8 @@ export async function deriveOpportunities(c: CostContext, a: DeriveInput): Promi
   // A topic let back in only to be judged against the one it joined stays dismissed where that judgement gave no answer.
   const unread = new Set(pairsRead ? [] : everDismissed.flatMap((row) => (row.merged !== undefined && judgedAgain(row) ? [queryKey(row.query)] : [])));
   // One judged to ask what the customer stopped goes with that stop, recorded so no later pass asks again.
-  const stopOf = (row: Pick<Opportunity, "family" | "targetQuery">) => (isNewPage(row) && row.targetQuery !== null ? (stops.get(queryKey(row.targetQuery)) ?? stops.get(sameQuestion.get(queryKey(row.targetQuery)) ?? "")) : undefined);
+  const stopOf = (row: Pick<Opportunity, "family" | "targetQuery">, search = queryKey(row.targetQuery ?? "")) =>
+    isNewPage(row) ? (stops.get(search) ?? stops.get(judgedStops.get(search)?.find((stop) => mayJoin(search, stop) && oneSubject(search, stop)) ?? "")) : undefined;
   // So does the open topic a pass had judged one question with it and merged it into before the stop.
   const tookIn = new Map(everDismissed.flatMap((row) => (row.topic !== undefined && row.merged?.by === "same_question" && row.merged.into !== null ? [[row.merged.into, row] as const] : [])));
   const refusedOpen = new Map(existing.filter((row) => row.status === "open" && isNewPage(row) && !firstLive.has(row.id)).flatMap((row) => {

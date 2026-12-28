@@ -37,14 +37,15 @@ const STOPPED_TASK = "An entry marked `stopped` is a page the customer refused: 
 
 /** `same`: `search → sameAs`, by `queryKey`, for each of `searches` judged to ask another topic's question. `apart`: each
  *  hinted pair judged two questions, `both` each judged one, in either direction. Topics are shown by index and a search is never offered itself, as two lists of
- *  strings drew self-pairs. A `stopped` topic is named over any other, and never for a live page. */
+ *  strings drew self-pairs. `stops`: each `stopped` topic a search was judged to ask, never for
+ *  a live page and never in `same`, so a wrong one hides no other. */
 export async function judgeSameQuestion(
   c: CostContext,
   a: { searches: readonly string[]; topics: readonly string[]; buyer?: string | null; angles?: ReadonlyMap<string, string>; live?: Pick<ReadonlySet<string>, "has">; alike?: ReadonlyMap<string, readonly string[]>; stopped?: Pick<ReadonlySet<string>, "has" | "size"> }
-): Promise<{ same: Map<string, string>; apart: Map<string, string[]>; both: Map<string, string[]>; answered: boolean }> {
+): Promise<{ same: Map<string, string>; apart: Map<string, string[]>; both: Map<string, string[]>; stops: Map<string, string[]>; answered: boolean }> {
   const asked = new Set(a.searches.map(queryKey));
   const topics = [...new Set([...a.searches, ...a.topics].map(queryKey))];
-  const same = new Map<string, string>(), apart = new Map<string, string[]>(), both = new Map<string, string[]>(), judged = { same, apart, both, answered: false };
+  const same = new Map<string, string>(), apart = new Map<string, string[]>(), both = new Map<string, string[]>(), stops = new Map<string, string[]>(), judged = { same, apart, both, stops, answered: false };
   if (asked.size === 0 || topics.length < 2) return judged;
 
   const answer = await llm(c, {
@@ -66,7 +67,8 @@ export async function judgeSameQuestion(
     const [search, sameAs] = [topics[pair.i], topics[pair.sameAs]];
     if (search !== undefined && sameAs !== undefined && hinted(search, sameAs)) for (const [x, y] of [[search, sameAs], [sameAs, search]] as const) add(both, x, y);
     if (search === undefined || sameAs === undefined || search === sameAs || !asked.has(search)) continue;
-    if (a.stopped?.has(sameAs) ? a.live?.has(search) !== true : a.stopped?.has(same.get(search) ?? "") !== true) same.set(search, sameAs);
+    if (a.stopped?.has(sameAs) !== true) same.set(search, sameAs);
+    else if (a.live?.has(search) !== true) add(stops, search, sameAs);
   }
   for (const { i, from } of answer.value.apart) {
     const [x, y] = [topics[i], topics[from]].map((topic) => topic ?? "") as [string, string];
