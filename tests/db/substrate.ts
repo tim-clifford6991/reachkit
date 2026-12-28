@@ -24,7 +24,7 @@
 // Not a live-schema suite itself: this file is imported by them, runs no
 // test and touches no database at import.
 import { execFileSync } from "node:child_process";
-import { createHmac } from "node:crypto";
+import { createHmac, randomUUID } from "node:crypto";
 import { readdirSync } from "node:fs";
 import path from "node:path";
 
@@ -115,6 +115,16 @@ export const SERVICE_ROLE_KEY = signJwt({
   iss: "supabase",
   exp: anHourFromNow(),
 });
+
+/** Returns once PostgREST answers from the schema as it is now. The probe is new each time: a table an earlier suite
+ *  also had is answered from the old cache, and an insert moments later is refused for a column that cache lacks. */
+export function reloadRestSchema(): void {
+  const probe = `reloaded_${randomUUID().replaceAll("-", "")}`;
+  psql(["-v", "ON_ERROR_STOP=1", "-c", `create function public.${probe}() returns int language sql stable as 'select 1'; grant execute on function public.${probe}() to service_role; notify pgrst, 'reload schema';`]);
+  const status = () => execFileSync("curl", ["-s", "-o", "/dev/null", "-w", "%{http_code}", "-H", `Authorization: Bearer ${SERVICE_ROLE_KEY}`, `${REST_URL}/rest/v1/rpc/${probe}`], { encoding: "utf8" });
+  for (const deadline = Date.now() + 10_000; status() !== "200"; execFileSync("sleep", ["0.05"])) if (Date.now() > deadline) throw new Error("PostgREST never served the new schema");
+  psql(["-v", "ON_ERROR_STOP=1", "-c", `drop function public.${probe}();`]);
+}
 
 /** A signed-in customer's own key — RLS reads `sub`. */
 export function userJwt(userId: string): string {

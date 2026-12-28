@@ -3,7 +3,7 @@ import { afterAll, beforeAll, expect, it, vi } from "vitest";
 import type { FirstPageInput, FirstPageResult } from "@/lib/first-page";
 import { applyEnvFixture } from "../mail/env-fixture";
 import { sendCalls, sendMock } from "../mail/leads/send-mock";
-import { applyMigrations, loopbackFetch, psql, psqlRows, resetSchema, REST_URL, SERVICE_ROLE_KEY } from "./substrate";
+import { applyMigrations, loopbackFetch, psql, psqlRows, resetSchema, REST_URL, SERVICE_ROLE_KEY, reloadRestSchema } from "./substrate";
 
 applyEnvFixture();
 process.env.SUPABASE_URL = REST_URL;
@@ -47,10 +47,8 @@ beforeAll(async () => {
   // Supabase's own default, so a delete reaches every table as it does in production.
   psql(["-v", "ON_ERROR_STOP=1", "-c", "alter default privileges in schema public grant all on tables to service_role;"]);
   applyMigrations();
-  psql(["-v", "ON_ERROR_STOP=1", "-c", "notify pgrst, 'reload schema';"]);
+  reloadRestSchema();
   vi.stubGlobal("fetch", loopbackFetch);
-  const { dbAdmin } = await import("@/lib/db");
-  await vi.waitFor(async () => expect((await dbAdmin().from("sites").select("id")).error).toBeNull(), { timeout: 10_000, interval: 250 });
 }, 60_000);
 afterAll(() => vi.unstubAllGlobals());
 

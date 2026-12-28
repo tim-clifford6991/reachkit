@@ -50,6 +50,8 @@ export default defineConfig({
           environment: "node",
           include: LIVE_SCHEMA_TESTS,
           fileParallelism: false,
+          // Every query is a process of its own, so a slow runner stretches a sound case past the default 5 s.
+          testTimeout: 30_000,
         },
       },
     ],
