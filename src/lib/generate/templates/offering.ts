@@ -5,6 +5,9 @@ import type { Template } from "./types";
 
 const SEARCH_WORDS = "Each heading is one plain question with one main verb, in the search's words used as the search uses them: a search that is a noun phrase stays one noun phrase, never split around a verb.";
 
+/** What a reader can check before buying, on every page that sells: the offering page and the free first page. */
+export const PROOF_TASK = "Say what a reader can check before buying: each result, review or named customer in `profile.knowledge.proof` read from the business's own pages, as that page states it, with its date where given, and each in a sentence that links the page in its own `from`: a certificate, a count and a named person or customer each carry one, and one whose page this section has already linked shares that sentence. Never sum up, round or add to it, and never call it proof of what another buyer will get.";
+
 export const offering: Template = {
   type: "offering",
   // The business's own offer, so no outside source is required.
@@ -38,7 +41,7 @@ export const offering: Template = {
     },
     {
       key: "proof",
-      task: `Say what a reader can check before buying: each result, review or named customer in \`profile.knowledge.proof\` read from the business's own pages, as that page states it, with its date where given, and each in a sentence that links the page in its own \`from\`: a certificate, a count and a named person or customer each carry one, and one whose page this section has already linked shares that sentence. Never sum up, round or add to it, and never call it proof of what another buyer will get. ${SEARCH_WORDS}`,
+      task: `${PROOF_TASK} ${SEARCH_WORDS}`,
       onlyWith: { facts: "proof", min: 1 },
     },
     {
