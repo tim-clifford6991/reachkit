@@ -108,29 +108,35 @@ function Where(p: { destination: SettingsDestination; words: PublishingWords }):
   return (
     <SettingLine
       label={label}
-      value={d.hostname === null ? { kind: "text", text: w["settings.destination.hosted"], full: w["settings.destination.hosted"] } : { kind: "address", text: d.hostname }}
+      // The badges share the value's column and wrap below the address, so it keeps the row's width.
+      value={{
+        kind: "node",
+        text: (
+          <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+            <span className={d.hostname === null ? "" : "font-mono break-all"}>{d.hostname ?? w["settings.destination.hosted"]}</span>
+            {broken ? null : (
+              <span className={live ? "badge badge-success badge-soft badge-sm" : "badge badge-warning badge-soft badge-sm"}>
+                {live ? <Check size={14} strokeWidth={1.75} aria-hidden /> : null}
+                {w[live ? "settings.destination.hostname.live" : "settings.destination.hostname.waiting"]}
+              </span>
+            )}
+            {d.health === "ok" ? null : <span className={HEALTH_BADGE[d.health]}>{w[d.copy.state]}</span>}
+          </span>
+        ),
+      }}
       testId={`destination-${d.id}`}
       action={
-        <span className="flex min-w-0 flex-wrap items-center justify-end gap-2">
-          {broken ? null : (
-            <span className={live ? "badge badge-success badge-soft badge-sm" : "badge badge-warning badge-soft badge-sm"}>
-              {live ? <Check size={14} strokeWidth={1.75} aria-hidden /> : null}
-              {w[live ? "settings.destination.hostname.live" : "settings.destination.hostname.waiting"]}
-            </span>
+        <EditDialog label={label} lead={w["settings.publishing.where.same"]} testId="setting-destinations" words={w}>
+          {d.copy.line === null ? null : <p className={NOTE}>{fill(w[d.copy.line], { host: d.hostname ?? "" })}</p>}
+          {d.dns === null ? null : (
+            <>
+              {securing ? null : <CnameRecord record={d.dns} added={recordAdded(d.hostnameState, d.reason)} {...(live ? { state: broken ? null : ("live" as const) } : {})} words={w} />}
+              {securing || (live && !broken) ? null : <SendSteps host={d.dns.name} again={live} words={w} />}
+              {/* The destination names its own host: nothing is sent. */}
+              <CheckConnection pressClass={CHECK_PRESS} words={w} />
+            </>
           )}
-          {d.health === "ok" ? null : <span className={HEALTH_BADGE[d.health]}>{w[d.copy.state]}</span>}
-          <EditDialog label={label} lead={w["settings.publishing.where.same"]} testId="setting-destinations" words={w}>
-            {d.copy.line === null ? null : <p className={NOTE}>{fill(w[d.copy.line], { host: d.hostname ?? "" })}</p>}
-            {d.dns === null ? null : (
-              <>
-                {securing ? null : <CnameRecord record={d.dns} added={recordAdded(d.hostnameState, d.reason)} {...(live ? { state: broken ? null : ("live" as const) } : {})} words={w} />}
-                {securing || (live && !broken) ? null : <SendSteps host={d.dns.name} again={live} words={w} />}
-                {/* The destination names its own host: nothing is sent. */}
-                <CheckConnection pressClass={CHECK_PRESS} words={w} />
-              </>
-            )}
-          </EditDialog>
-        </span>
+        </EditDialog>
       }
     />
   );
