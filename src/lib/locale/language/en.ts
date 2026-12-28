@@ -175,6 +175,7 @@ export const EN: LanguagePack = {
   },
   backReferences: ["this", "these", "that", "those", "they", "it", "as mentioned", "also", "the same"],
   subjectBefore: /^(?:its|their|he|she|his|her)(?!\p{L})/iu,
+  pointsToDay: /\b(?:by|until|till|before|after|from) then\b|\b(?:by|until|till|before|after|from|on) (?:that|this) (?:day|date)\b/iu,
   prefersRival: /\b(?:is|are|would be|remains?) (?:the |a )?(?:better|best|right|stronger|cheaper|simpler) (?:pick|choice|fit|option|bet)\b/i,
   ownVoice: /\b(?:[Ww]e|[Oo]urs?|us)\b/,
   writerNotes:

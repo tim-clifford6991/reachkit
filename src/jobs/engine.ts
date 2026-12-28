@@ -225,18 +225,6 @@ export async function publishDue(a: {
 // `now` comes from the tick, which is what makes due-ness testable without
 // a scheduler.
 
-/** Ends every planned or written update of a live page that is no longer made (SPEC §7), before a due one can publish;
- *  a failure here never stops the hour's publishing, and the next tick reads again. */
-export async function retireUpdates(now: Date): Promise<{ readonly retired: number }> {
-  try {
-    const { retireUpdates: retire } = await import("@/lib/opportunities/retire-updates");
-    return await retire(now);
-  } catch (error) {
-    console.log(JSON.stringify({ event: "updates_retire_failed", error: error instanceof Error ? error.message : "unknown" }));
-    return { retired: 0 };
-  }
-}
-
 /** Runs every live check that is due; one that throws records nothing, so its row stays due for the next tick. */
 export async function runDueChecks(now: Date): Promise<readonly FanOutResult<EngineResult>[]> {
   const { dueNow } = await import("@/lib/publish/verify/due");

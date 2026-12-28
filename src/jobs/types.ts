@@ -18,7 +18,7 @@
 // `account/maintenance` is deliberately outside the kill switch, which a job that publishes may not
 // be.
 //
-// `scan/rescore` is the ninth: the re-score of every stored scan runs where the data is, on the
+// `scan/rescore` is the ninth: the re-score of paying sites runs where the data is, on the
 // event the deployer sends.
 //
 // `scan/finish-reads` is the tenth: a free pass that stored a report with searches it chose and did
