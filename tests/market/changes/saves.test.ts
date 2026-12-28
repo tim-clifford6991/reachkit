@@ -26,7 +26,7 @@ vi.mock("@/lib/market/questions/profile", async (original) => ({ ...(await origi
 vi.mock("@/lib/market/infer/read-terms", () => ({ readMarketTerms: async () => ({ kind: "unmeasured", reason: "undeterminable" }) }));
 vi.mock("@/lib/site-profile", () => ({ readSiteProfile: async () => null }));
 
-const { saveCategory, saveDomain, saveLocale, saveRivals } = await import("@/lib/market/changes/declared");
+const { saveCategory, saveDomain, saveLocale, savePlace, saveRivals } = await import("@/lib/market/changes/declared");
 const { afterSave } = await import("@/app/(account)/app/_shell/written");
 const { copy } = await import("@/lib/presentation/copy");
 const { concludeMarketForPass, recheckRivals } = await import("@/lib/scan/market-conclusion");
@@ -110,6 +110,7 @@ describe("an edit saved while a check runs", () => {
     market: { save: () => saveCategory({ siteId: "site-1", category: "bookkeeping software" }), stands: { category: "bookkeeping software", stored: { current: null, categoryOverridden: true } } },
     country: { save: () => saveLocale({ siteId: "site-1", locale: { country: "GB", language: "en" } }), stands: { country: "GB", stored: { current: null } } },
     language: { save: () => saveLocale({ siteId: "site-1", locale: { country: "US", language: "de" } }), stands: { language: "de", stored: { current: null } } },
+    city: { save: () => savePlace({ siteId: "site-1", place: "Leeds, West Yorkshire" }), stands: { stored: { current: null, area: { place: { name: "Leeds", region: "West Yorkshire" }, by: "founder" } } } },
     competitors: { save: () => saveRivals({ siteId: "site-1", rivals: [{ domain: "theirs.com", origin: "typed" }] }), stands: { competitors: ["theirs.com"], stored: { rivalsOverridden: true } } },
   };
 

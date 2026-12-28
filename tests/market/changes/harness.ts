@@ -56,11 +56,8 @@ export function fakeDb(): FakeDb {
     let update: Row | null = null;
     let paths: string[][] = [];
 
-    /** A column, or one member of a jsonb column. */
-    const held = (row: Row, name: string): unknown => {
-      const [column, key] = name.split("->>") as [string, string?];
-      return key === undefined ? row[column] : (row[column] as Row | null)?.[key];
-    };
+    /** A column, or a member at any depth of a jsonb column. */
+    const held = (row: Row, name: string): unknown => name.split(/->>?/).reduce<unknown>((at, key) => (at as Row | null | undefined)?.[key], row);
 
     function matched(): Row[] {
       return db.rows(table).filter((row) => {

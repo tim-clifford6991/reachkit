@@ -72,6 +72,8 @@ export function SetupForm(p: { model: SetupScreenModel; words: SetupWords }): Re
   const typed = address.trim();
   const read = typed === model.domain ? model : { locale: "", place: "" };
   const shown = { locale: locale ?? read.locale, place: place ?? read.place };
+  // Sent as no answer, so the first pass reads it.
+  const placeUnread = place === null && shown.place === "";
 
   function refuse(because: Refusal): void {
     setRefusal(because);
@@ -85,7 +87,7 @@ export function SetupForm(p: { model: SetupScreenModel; words: SetupWords }): Re
         domain: typed,
         timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
         ...(shown.locale === "" ? {} : { locale: shown.locale }),
-        ...(place === null && shown.place === "" ? {} : { place: shown.place }),
+        ...(placeUnread ? {} : { place: shown.place }),
       });
       if (!answer.ok && answer.refused !== "already_complete") return refuse(answer.refused);
     } catch {
@@ -141,6 +143,7 @@ export function SetupForm(p: { model: SetupScreenModel; words: SetupWords }): Re
               setLocale={setLocale}
               place={shown.place}
               setPlace={setPlace}
+              placeUnread={placeUnread}
               words={w}
             />
           </form>

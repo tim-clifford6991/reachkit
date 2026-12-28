@@ -19,6 +19,7 @@ import { NOTIFY_KIND_FIELD, NOTIFY_ON_FIELD, OFF, ON } from "../panel-state";
 import { useSetting } from "./useSetting";
 import { useWritable } from "../../_shell/writable";
 import { CARD, CARD_BODY, CARD_LEAD, CARD_TITLE } from "../frame";
+import { useLanding } from "../landing";
 import type { NotificationRow } from "../notifications";
 import { Linked } from "../Linked";
 import { CALENDAR_HREF } from "../../_overview/week";
@@ -49,6 +50,7 @@ function RowLine(p: { row: NotificationRow; words: NotificationsWords }): React.
 
 export function NotificationsPanel(p: { settings: SettingsModel; words: NotificationsWords }): React.JSX.Element {
   const w = p.words;
+  useLanding();
   const writer = useSetting(w);
   // Where nothing may be written only the rows that are on are drawn, without a switch, and no address is named.
   const writable = useWritable();

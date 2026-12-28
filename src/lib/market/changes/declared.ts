@@ -27,8 +27,8 @@ import { siteScan } from "@/lib/scan/report";
 import { websiteResolves } from "@/lib/site-address";
 import type { RivalSet } from "../setup/rivals";
 import { registrableDomain } from "../rivals/domains";
-import { DEFAULT_LOCALE, localeKey, type Locale } from "@/lib/locale/locales";
-import type { ServingArea } from "@/lib/locale/place";
+import { DEFAULT_LOCALE, localeKey, type Locale, type Place } from "@/lib/locale/locales";
+import { areaOf, placeOf, placeText, type ServingArea } from "@/lib/locale/place";
 import { readStoredLocale } from "@/lib/locale/site";
 import { markRivalsOverridden, readSiteMarket, sameName, writeSiteMarket, type SiteMarket } from "../infer/stored";
 
@@ -49,6 +49,8 @@ export interface DeclaredAnswers {
    * suggestion-clearing at setup), not the stored answer's. Inventing an origin on read would be a
    * fact this product does not have. */
   rivals: readonly string[];
+  /** The city or area it serves; `null` where it sells nationwide or online, absent where nothing has said. */
+  place?: Place | null;
 }
 
 export interface MeasuredAnswers {
@@ -94,17 +96,19 @@ export class NoSuchSiteError extends Error {
 export async function declaredAnswers(siteId: string): Promise<DeclaredAnswers> {
   const { data, error } = await dbAdmin()
     .from("sites")
-    .select("domain, category, competitors")
+    .select("domain, category, competitors, market")
     .eq("id", siteId)
     .limit(1);
   if (error !== null) throw new Error(`declaredAnswers: ${error.message}`);
   const row = data?.[0];
   if (row === undefined || row.domain === null) throw new NoSuchSiteError(siteId);
+  const area = areaOf((row.market as { area?: unknown } | null)?.area);
   return {
     domain: row.domain,
     // A cleared market is none, not a market with an empty name.
     category: sameName(row.category, "") ? null : row.category,
     rivals: storedDomains(row.competitors),
+    ...(area === null ? {} : { place: area.place }),
   };
 }
 
@@ -235,6 +239,17 @@ export async function saveLocale(a: { siteId: string; locale: Locale }): Promise
   if (localeKey((await readStoredLocale(a.siteId)) ?? DEFAULT_LOCALE) === localeKey(a.locale)) return { ok: true, changed: false };
   const site = await siteMarketOf(a.siteId);
   await writeSiteMarket(a.siteId, { stored: unconcluded(site, undefined), locale: a.locale });
+  return { ok: true, changed: true };
+}
+
+/** The city or area the site is measured in; empty is nationwide or online. The market, terms and rivals concluded for the old one go. */
+export async function savePlace(a: { siteId: string; place: string }): Promise<Saved | { ok: false; because: "not_a_place" }> {
+  const place = placeOf(a.place);
+  if (place === null && a.place.trim() !== "") return { ok: false, because: "not_a_place" };
+  const site = await siteMarketOf(a.siteId);
+  const held = site.stored.area;
+  if (held !== undefined && sameName(placeText(held.place), placeText(place))) return { ok: true, changed: false };
+  await writeSiteMarket(a.siteId, { stored: unconcluded(site, { place, by: "founder" }) });
   return { ok: true, changed: true };
 }
 

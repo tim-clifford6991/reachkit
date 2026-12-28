@@ -54,6 +54,11 @@ export function placeOf(name: unknown, region?: unknown): Place | null {
   return { name: named, ...(within === "" ? {} : { region: within }) };
 }
 
+/** A place as a founder writes it, "Austin, TX"; empty for none. */
+export function placeText(place: Place | null | undefined): string {
+  return place == null ? "" : place.region === undefined ? place.name : `${place.name}, ${place.region}`;
+}
+
 /** The stored value, read defensively: anything else is "not read yet". */
 export function areaOf(value: unknown): ServingArea | null {
   if (!isRecord(value) || (value.by !== "founder" && value.by !== "read")) return null;

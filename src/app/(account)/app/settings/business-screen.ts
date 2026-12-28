@@ -4,7 +4,8 @@ import { BATTERY } from "@/lib/config/constants";
 import { nextDueAfter } from "@/lib/scan/weekly/week";
 import { copy } from "@/lib/presentation/copy";
 import type { BusinessItem, BusinessList, BusinessProfile } from "@/lib/site-profile/business/types";
-import type { KnowledgeBase } from "@/lib/site-profile/knowledge/types";
+import { placeText } from "@/lib/locale/place";
+import { FOUNDER_QUESTIONS, type FounderAnswers, type KnowledgeBase } from "@/lib/site-profile/knowledge/types";
 import { formatDayDate, formatShortDay, SHELL_LOCALE } from "../_shell/format";
 import type { Half, MarketFigures } from "./market-figures";
 import type { SettingsModel } from "./model";
@@ -18,9 +19,9 @@ export type LineValue =
   | { kind: "empty"; text: string };
 
 export type LineId =
-  | "job" | "offering" | "products" | "audienceTerms" | "claims" | "asks"
+  | "job" | "offering" | "products" | "audienceTerms" | "claims" | "asks" | "things"
   | "writing" | "vocabulary" | "never"
-  | "domain" | "category";
+  | "domain" | "category" | "place";
 
 export interface Line {
   id: LineId;
@@ -68,7 +69,7 @@ export interface BusinessScreen {
 export interface BusinessScreenInput {
   now: Date;
   timeZone: string;
-  business: { profile: BusinessProfile; knowledge: KnowledgeBase; empty: boolean } | null;
+  business: { profile: BusinessProfile; knowledge: KnowledgeBase; answers?: FounderAnswers; empty: boolean } | null;
   /** The market conclusion's kind of business, in the report's word. */
   kind: string | null;
   market: {
@@ -131,8 +132,9 @@ function readCard(input: BusinessScreenInput): BusinessScreen["read"] {
       id: "asks",
       label: copy("settings.knowledge.questions"),
       value: asked === 0 ? EMPTY : { kind: "text" as const, text: copy(asked === 1 ? "settings.business.asks.one" : "settings.business.asks.value", { n: String(asked) }), full: knowledge.questions.map((q) => q.text).join(SEP) },
-      change: true,
+      change: asked > 0,
     },
+    { id: "things", label: copy("setup.business.questions"), value: listValue(FOUNDER_QUESTIONS.flatMap((question) => business.answers?.[question] ?? []), NONE_ADDED), change: true },
   ];
   const on = profile.readAt === null ? null : formatDayDate(profile.readAt, input.timeZone);
   const lastRead =
@@ -184,6 +186,7 @@ function marketCards(input: BusinessScreenInput, nextAt: Date, nextDay: string):
   const lines: Line[] = [
     { id: "domain", label: copy("settings.market.domain"), value: { kind: "address", text: settings.domain }, change: true },
     { id: "category", label: copy("settings.market.your-market"), value: textValue(settings.market.category), change: true },
+    { id: "place", label: copy("setup.place.label"), value: textValue(settings.market.place === null ? copy("settings.market.place.none") : placeText(settings.market.place)), change: true },
   ];
   const concluded = settings.concluded;
   return {

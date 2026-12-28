@@ -35,6 +35,8 @@ export function SiteCard(p: {
   setLocale: (locale: string) => void;
   place: string;
   setPlace: (place: string) => void;
+  /** Whether the place is still to be read from the website: none is known, and the founder has not answered. */
+  placeUnread: boolean;
   words: SetupWords;
 }): React.JSX.Element {
   const w = p.words;
@@ -134,6 +136,7 @@ export function SiteCard(p: {
             type="text"
             className="input h-11 w-full"
             maxLength={80}
+            placeholder={p.placeUnread ? w["setup.locale.unread"] : undefined}
             value={p.place}
             data-testid="setup-place"
             onChange={(event) => p.setPlace(event.target.value)}

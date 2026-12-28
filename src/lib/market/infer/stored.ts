@@ -3,7 +3,7 @@
 // overrides through it.
 import { dbAdmin, type Database, type Json, type TablesUpdate } from "@/lib/db";
 import type { Locale } from "@/lib/locale/locales";
-import { areaOf, placeOf } from "@/lib/locale/place";
+import { areaOf, placeOf, placeText } from "@/lib/locale/place";
 import { isBusinessKind } from "@/lib/market/kinds";
 import { mayMoveTo } from "@/lib/test-customer/mark";
 import { registrableDomain } from "../rivals/domains";
@@ -196,18 +196,17 @@ function domainsOf(competitors: unknown): string[] {
 
 const same = (a: unknown, b: unknown): boolean => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 
-/** Whether two reads of a site are measured as the same thing: its website, country, language and market. */
+/** Whether two reads of a site are measured as the same thing: its website, country, language, place and market. */
 export function measuredAlike(a: SiteMarket, b: SiteMarket): boolean {
-  const as = (one: SiteMarket) => [registrableDomain(one.domain), one.country, one.language, one.category, one.stored.categoryOverridden];
+  const as = (one: SiteMarket) => [registrableDomain(one.domain), one.country, one.language, one.category, one.stored.categoryOverridden, one.stored.area === undefined ? null : placeText(one.stored.area.place)];
   return same(as(a), as(b));
 }
 
 /** One write of the conclusion and, where they follow it, the columns every
  *  pass measures. `read` is what a pass read before it concluded: the
  *  customer's own changes saved since then stand. Where the website, country,
- *  language or market, or the competitors this would write, are no longer what
- *  it read, nothing is written and the answer is false; their marks and place
- *  are always kept. */
+ *  language, place or market, or the competitors this would write, are no longer what
+ *  it read, nothing is written and the answer is false; their marks are always kept. */
 export async function writeSiteMarket(
   siteId: string,
   a: { stored: StoredMarketWithChange; domain?: string; category?: string | null; locale?: Locale | null; competitors?: readonly string[] },
@@ -247,6 +246,8 @@ export async function writeSiteMarket(
       const held = row[column];
       update = held === null ? update.is(column, null) : update.eq(column, held);
     }
+    const town = now.stored.area?.place?.name;
+    update = town === undefined ? update.is("market->area->place->>name", null) : update.eq("market->area->place->>name", town);
     const done = await update.select("id");
     if (done.error !== null) throw new Error(`writeSiteMarket: ${done.error.message}`);
     written = done.data.length > 0;
