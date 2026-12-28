@@ -365,11 +365,11 @@ describe("a short site's top-up fills the week and its spares (re-run 9 committe
     expect(createMock.mock.calls.map(([request]) => (JSON.parse(request.messages[0].content) as { searches: { i: number }[] }).searches.map(({ i }) => i))).toEqual([[0, 1], [1]]);
   });
 
-  it("after a changed market a topic found before it is planned only once scored, and never leaves a new week empty", async () => {
+  it("after a changed market a topic found before it fills only what the others leave until it is scored, and no new week is short", async () => {
     let scores = false;
     createMock.mockImplementation(async (request: { messages: { content: string }[]; tools?: { name: string }[] }) => {
       const site = request.tools?.[0]?.name ?? "", searches = (JSON.parse(request.messages[0]!.content) as { searches?: { i: number }[] }).searches ?? [];
-      if (site === FIT_CALL_SITE) return scores ? toolUseMessage({ scores: searches.map(({ i }) => ({ i, fit: 3, fact: 0, angles: [] })), strongest: [] }, 100, 50, site) : rawTextMessage("Here are the scores for each search.");
+      if (site === FIT_CALL_SITE) return scores ? toolUseMessage({ scores: searches.map(({ i }) => ({ i, fit: 3, fact: 0, angles: [] })) }, 100, 50, site) : rawTextMessage("Here are the scores for each search.");
       return toolUseMessage({ [BUYER_SEARCHES_CALL_SITE]: { problems: [], decisions: [] }, [SAME_QUESTION_CALL_SITE]: { pairs: [] } }[site] ?? {}, 100, 50, site);
     });
     const { pageForDay, planWeek, rankWeek } = await import("../../../src/lib/opportunities/plan");
@@ -402,18 +402,17 @@ describe("a short site's top-up fills the week and its spares (re-run 9 committe
     state.weeklyCommit = undefined;
     state.rows = committed;
 
-    // The new market's topics, as unscored, take the week without them, and once they are written the days wait.
+    // The new market's topics, as unscored, come first, and the old ones fill what is left.
     state.now = day(0);
     await derive(["onboarding email"]);
     const week = await monday();
-    expect([week.includes("onboarding email"), week.filter((search) => old.includes(search))]).toEqual([true, []]);
-    for (const row of state.rows) if (week.includes(row.target_query!)) row.status = "queued";
-    for (const n of [1, 2, 3]) expect(await page(n)).toBeNull();
+    expect([week.includes("onboarding email"), week.slice(-old.length).sort()]).toEqual([true, [...old].sort()]);
 
-    // The next check scores them, and they are planned again.
+    // The next check scores them, and they are planned.
     scores = true;
     await derive([]);
     expect(await monday()).toContain("payroll checklist");
+    expect(state.rows.filter((row) => old.includes(row.target_query!)).map((row) => row.business_fit)).toEqual(old.map(() => 3));
   }, 60_000);
 
   it("a dismissed search takes no top-up offer, and every offer is added or lost for a counted reason (re-run 11 offered 33 dead)", async () => {

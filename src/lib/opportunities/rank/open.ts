@@ -16,7 +16,7 @@ import { waitsForFootprint } from "../readiness";
 import { kindPart, kindsOf, lastPublished, type JudgedVersion, type KindRecord } from "./kinds";
 import { footprintOpen } from "@/lib/market/footprint";
 import { OUTSIZED, type Opportunity, type PlaceRule, type PlanReason, type PointPart, type Ranked } from "../types";
-import { fitOf, freedUnscored, pointsOf, volumeOrder } from "./points";
+import { fitOf, pointsOf, ranksLast, volumeOrder } from "./points";
 import { addTimely, timelyReason } from "@/lib/hot/timely";
 import { addDays, localDay } from "@/lib/scan/weekly/week";
 
@@ -27,13 +27,15 @@ export interface Scored {
   parts: PlanReason["parts"];
   /** The pages on its subject that come before it: the site's own, then the rows ranked above it. */
   before?: number;
+  /** It comes after every other row (`ranksLast`). */
+  last?: boolean;
 }
 
 /** Winnable before reach before outsized, so a tie in points goes to what the site can win now. */
 const bandOrder = (o: Opportunity): number => (o.fitBand === "winnable" ? 2 : o.fitBand === OUTSIZED ? 0 : 1);
-/** Highest first by fit, one freed and unscored last, fewest pages `before` on its subject, points, band and measured volume, then the older row, then id. */
+/** Highest first by fit, one that `ranksLast` last, fewest pages `before` on its subject, points, band and measured volume, then the older row, then id. */
 function byRank(a: Scored, b: Scored): number {
-  const key = (s: Scored) => [-Number(freedUnscored(s.opportunity)), fitOf(s.opportunity), -(s.before ?? 0), s.points, bandOrder(s.opportunity), volumeOrder(s.opportunity), -s.opportunity.createdAt.getTime()];
+  const key = (s: Scored) => [-Number(s.last === true), fitOf(s.opportunity), -(s.before ?? 0), s.points, bandOrder(s.opportunity), volumeOrder(s.opportunity), -s.opportunity.createdAt.getTime()];
   const [x, y] = [key(a), key(b)];
   const first = x.findIndex((value, n) => value !== y[n]);
   if (first >= 0) return y[first]! - x[first]!;
@@ -103,6 +105,8 @@ export interface RankLoad {
   linkedClusters?: readonly string[];
   /** The site's concluded market and its live pages of ours, which the commit joins one topic by; absent joins nothing. */
   market?: MarketConclusion | null;
+  /** When that market was concluded; absent, no row was found before it. */
+  adoptedAt?: string | null;
   live?: readonly OwnLivePage[];
   /** `false` while the site's market footprint is closed; absent reads it open. */
   footprint?: boolean;
@@ -127,7 +131,7 @@ export function eligible(row: OpportunityRow): Rejection | null {
  * week's spares). */
 export async function loadRanking(siteId: string, at: Date, only?: ReadonlySet<string>, record = false): Promise<RankLoad> {
   const store = opportunityStore();
-  const [rows, profile, cited, report, market, live, judged, drafted] = await Promise.all([
+  const [rows, profile, cited, report, sited, live, judged, drafted] = await Promise.all([
     store.openRankable(siteId),
     store.profileForSite(siteId),
     // A window that cannot be read lifts no topic: the order is the one before it.
@@ -137,20 +141,21 @@ export async function loadRanking(siteId: string, at: Date, only?: ReadonlySet<s
       .then(() => store.currentReport(siteId))
       .catch(() => null),
     // An unreadable market or set of live pages joins no topic.
-    store.marketFor(siteId).then((read) => read.market, () => null),
+    store.marketFor(siteId).catch(() => null),
     Promise.resolve().then(() => store.refreshPages(siteId)).catch(() => [] as readonly OwnLivePage[]),
     // Verdicts that cannot be read move no row.
     Promise.resolve().then(() => store.judgedVersions(siteId)).catch(() => [] as readonly JudgedVersion[]),
     // Pages that cannot be read count for no subject.
     Promise.resolve().then(() => store.draftedPages(siteId, SUBJECT.recentPages)).catch(() => [] as readonly DraftedPage[]),
   ]);
+  const market = sited?.market ?? null;
   // A live page's own searches too, so a twin by its top ten is found at the commit.
   const topTens = await topTensFor(rows, only, live.map((page) => page.row.scanId));
   // A cluster that cannot be read earns no page.
   const linkedClusters = cited.length === 0 ? [] : await store.clustersAt(siteId, cited).catch(() => [] as readonly string[]);
   // Read only where a row could take the penalty; an unreadable footprint reads closed.
   const footprint = !rows.some((row) => waitsForFootprint(readOpportunity(row))) || (await footprintOpen(store, siteId, { report, market, record }).catch(() => false));
-  return { rows, profile, topTens, linkedClusters, market, live, footprint, kinds: kindsOf(judged), published: lastPublished(judged), subjects: subjectsHeld(drafted.filter((page) => page.date > addDays(localDay(at, "UTC"), -SUBJECT.recentPages) && !NOT_A_PAGE.has(page.state)).map((page) => page.row)) };
+  return { rows, profile, topTens, linkedClusters, market, adoptedAt: sited?.adoptedAt ?? null, live, footprint, kinds: kindsOf(judged), published: lastPublished(judged), subjects: subjectsHeld(drafted.filter((page) => page.date > addDays(localDay(at, "UTC"), -SUBJECT.recentPages) && !NOT_A_PAGE.has(page.state)).map((page) => page.row)) };
 }
 
 /** The stored top tens of the eligible rows' scans and of the `live` ones. */
@@ -180,7 +185,7 @@ export function rankingOf(
   const mixed = load.rows.filter((row) => named(row, only) && keep(row)).map(readOpportunity);
   if (mixed.length === 0) return { scored: [], rotation: {}, rejected };
 
-  const scored: Scored[] = mixed.map((opportunity) => ({ opportunity, ...pointsOf(opportunity) }));
+  const scored: Scored[] = mixed.map((opportunity) => ({ opportunity, ...pointsOf(opportunity), last: ranksLast(opportunity, load.adoptedAt) }));
   const add = (part: PointPart, n: number, entries: readonly (Scored | undefined)[]) => entries.forEach((entry) => entry !== undefined && ((entry.parts = [...entry.parts, { part, n }]), (entry.points += n)));
   // A cluster an AI answer linked earns one more page: its best new page.
   for (const cluster of new Set(load.linkedClusters ?? [])) add("linked_by_ai", POINTS.linkedByAi, [scored.filter((entry) => entry.opportunity.family === "write" && entry.opportunity.clusterKey === cluster).sort(byRank)[0]]);
