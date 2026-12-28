@@ -57,6 +57,7 @@ export function storeOf(scans: readonly FixtureScan[], sites: StoredSiteRow[] = 
   const namesWritten: ProfileNameWrite[] = [];
   const store: RescoreStore = {
     scans: async () => [...rows.values()].map((r) => structuredClone(r)),
+    report: async (ref) => structuredClone(rows.get(ref.id) ?? null),
     homeReads: async (domain) => reads.get(domain) ?? [],
     ownReads: async () => ({ own: [], ours: [], oursReads: [] }),
     sites: async () => sites,
@@ -97,8 +98,6 @@ export const dry = { apply: false, version: "abc1234", at };
 export const apply = { apply: true, version: "abc1234", at };
 
 type Record_ = Record<string, unknown>;
-/** The keys an earlier re-score kept beside a report, which `rescore_reports` leaves out. */
-export const KEPT = ["previous", "previousColumns", "rescoredAt", "rescoredBy"];
 
 /** Rows by table, answered as PostgREST would; every answer is logged, and
  *  `fetch_facts` upserts land in `tables`. */
@@ -106,6 +105,7 @@ export function fakeClient(tables: Record<string, Record_[]>, factsVersion: stri
   const answered: { table: string; columns: string; rows: Record_[] }[] = [];
   const rpcs: { fn: string; args: Record_; rows: unknown }[] = [];
   const pick = (row: Record_, expr: string) => {
+    if (expr === "report::text") return ["report", JSON.stringify(row.report)];
     const [name, path] = expr.includes(":") ? expr.split(":") : [expr, expr];
     const [head, ...keys] = path!.split(/->>?/);
     return [name, keys.reduce<unknown>((v, k) => (v as Record_ | null)?.[k], row[head!])];
@@ -133,14 +133,8 @@ export function fakeClient(tables: Record<string, Record_[]>, factsVersion: stri
     return q;
   };
   async function rpc(fn: string, args: Record_) {
-    if (fn === "rescore_scan") return (rpcs.push({ fn, args, rows: null }), { data: true, error: null });
-    const after = args.p_after_created_at === null ? "" : `${args.p_after_created_at}${args.p_after_id}`;
-    const data = (tables.scans ?? [])
-      .filter((s) => `${s.created_at}${s.id}` > after)
-      .slice(0, args.p_limit as number)
-      .map((s) => ({ ...s, report: Object.fromEntries(Object.entries(s.report as Record_).filter(([k]) => !KEPT.includes(k))), report_md5: md5(s.report) }));
-    rpcs.push({ fn, args, rows: data });
-    return { data, error: null };
+    rpcs.push({ fn, args, rows: null });
+    return { data: true, error: null };
   }
   const db = databaseRescore(async () => ({ from, rpc }) as never, factsVersion);
   /** The `fetches` rows handed back with their payload, by id. */

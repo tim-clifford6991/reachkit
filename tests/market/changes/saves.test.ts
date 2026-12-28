@@ -26,7 +26,7 @@ vi.mock("@/lib/market/questions/profile", async (original) => ({ ...(await origi
 vi.mock("@/lib/market/infer/read-terms", () => ({ readMarketTerms: async () => ({ kind: "unmeasured", reason: "undeterminable" }) }));
 vi.mock("@/lib/site-profile", () => ({ readSiteProfile: async () => null }));
 
-const { saveCategory, saveDomain, saveLocale, saveRivals } = await import("@/lib/market/changes/declared");
+const { saveCategory, saveDomain, saveLocale, savePlace, saveRivals } = await import("@/lib/market/changes/declared");
 const { afterSave } = await import("@/app/(account)/app/_shell/written");
 const { copy } = await import("@/lib/presentation/copy");
 const { concludeMarketForPass, recheckRivals } = await import("@/lib/scan/market-conclusion");
@@ -85,6 +85,8 @@ describe("a changed answer leaves the old market's conclusion behind", () => {
   it("the market already in force writes nothing, so it stays ReachKit's to keep current", async () => {
     for (const category of ["project management software ", ""]) expect(await saveCategory({ siteId: "site-1", category })).toEqual({ ok: true, changed: false });
     expect(await saveLocale({ siteId: "site-1", locale: { country: "US", language: "en" } })).toEqual({ ok: true, changed: false });
+    db.seed("sites", [site({ market: { ...MARKET, area: { place: { name: "London", region: "Greater London, England" }, by: "read" } } })]);
+    expect(await savePlace({ siteId: "site-1", place: "London, Greater London, England" })).toEqual({ ok: true, changed: false });
     expect(db.writes).toEqual([]);
   });
 
@@ -105,19 +107,31 @@ describe("a changed answer leaves the old market's conclusion behind", () => {
 });
 
 describe("an edit saved while a check runs", () => {
-  const EDITS = {
+  const EDITS: Record<string, { save: () => Promise<unknown>; stands: object; area?: object }> = {
     website: { save: () => saveDomain({ siteId: "site-1", domain: "newname.com" }), stands: { domain: "newname.com", stored: { current: null } } },
     market: { save: () => saveCategory({ siteId: "site-1", category: "bookkeeping software" }), stands: { category: "bookkeeping software", stored: { current: null, categoryOverridden: true } } },
     country: { save: () => saveLocale({ siteId: "site-1", locale: { country: "GB", language: "en" } }), stands: { country: "GB", stored: { current: null } } },
     language: { save: () => saveLocale({ siteId: "site-1", locale: { country: "US", language: "de" } }), stands: { language: "de", stored: { current: null } } },
+    "city of the same name": { area: { place: { name: "Springfield", region: "IL" }, by: "read" }, save: () => savePlace({ siteId: "site-1", place: "Springfield, MA" }), stands: { stored: { current: null, area: { place: { name: "Springfield", region: "MA" }, by: "founder" } } } },
+    "answer of no city": { save: () => savePlace({ siteId: "site-1", place: "" }), stands: { stored: { current: null, area: { place: null, by: "founder" } } } },
     competitors: { save: () => saveRivals({ siteId: "site-1", rivals: [{ domain: "theirs.com", origin: "typed" }] }), stands: { competitors: ["theirs.com"], stored: { rivalsOverridden: true } } },
   };
 
-  it.each(Object.entries(EDITS))("a new %s stands, and what the check read before it is not written", async (_what, { save, stands }) => {
-    db.seed("sites", [site({ market: { current: { category: "project management software" } }, country: "US", language: "en" })]);
+  it.each(Object.entries(EDITS))("a new %s stands, and what the check read before it is not written", async (_what, { save, stands, area }) => {
+    const found = () => db.seed("sites", [site({ market: { current: { category: "project management software" }, ...(area === undefined ? {} : { area }) }, country: "US", language: "en" })]);
+    found();
     const read = (await readSiteMarket("site-1"))!;
+    const write = () => writeSiteMarket("site-1", { stored: read.stored, category: "found by the check", competitors: ["found.com"] }, read);
     await save();
-    expect(await writeSiteMarket("site-1", { stored: read.stored, category: "found by the check", competitors: ["found.com"] }, read)).toBe(false);
+    expect(await write()).toBe(false);
+    expect(await readSiteMarket("site-1")).toMatchObject(stands);
+    // And where the save lands between the check's own read of the row and its write.
+    const saved = db.rows("sites")[0]!;
+    found();
+    const client = db.client as { from(table: string): unknown }, from = client.from;
+    let calls = 0;
+    const spy = vi.spyOn(client, "from").mockImplementation((table) => ((calls += 1) === 2 ? db.seed("sites", [saved]) : undefined, from(table)));
+    expect(await write().finally(() => spy.mockRestore())).toBe(false);
     expect(await readSiteMarket("site-1")).toMatchObject(stands);
   });
 

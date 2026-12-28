@@ -3,7 +3,7 @@ import { afterAll, beforeAll, expect, it, vi } from "vitest";
 import type { FirstPageInput, FirstPageResult } from "@/lib/first-page";
 import { applyEnvFixture } from "../mail/env-fixture";
 import { sendCalls, sendMock } from "../mail/leads/send-mock";
-import { applyMigrations, loopbackFetch, psql, psqlRows, resetSchema, REST_URL, SERVICE_ROLE_KEY } from "./substrate";
+import { applyMigrations, loopbackFetch, psql, psqlRows, resetSchema, REST_URL, SERVICE_ROLE_KEY, reloadRestSchema } from "./substrate";
 
 applyEnvFixture();
 process.env.SUPABASE_URL = REST_URL;
@@ -19,7 +19,7 @@ vi.mock("@/lib/first-page", () => ({
     if (a.sentence !== undefined) told.push([a.scanId, a.sentence]);
     else if (a.upTo === "page") read.push(a.website);
     if (a.sentence?.startsWith("Nothing")) return { kind: "failed", reason: "stopped_by_check", why: "", retry: "no", cents: 9 };
-    if (a.upTo === "read") await during.pop()?.();
+    await during.pop()?.();
     if (opens.has(a.website) && a.upTo === "read") return (await a.save({ version: 1 }), { kind: "read", pages: 3 });
     if (a.sentence === undefined && a.website.startsWith("covered")) return (await a.save({ version: 1, site: "read" }), { kind: "failed", reason: "no_question", why: "", retry: "no", cents: 19 });
     if (a.website.startsWith("covered")) expect(a.saved).toMatchObject({ site: "read" });
@@ -41,16 +41,15 @@ vi.mock("@/lib/first-page", () => ({
 }));
 
 const one = (sql: string): string => psqlRows(sql)[0]![0]!;
+const run = (sql: string) => psql(["-v", "ON_ERROR_STOP=1", "-c", sql]);
 
 beforeAll(async () => {
   resetSchema();
   // Supabase's own default, so a delete reaches every table as it does in production.
   psql(["-v", "ON_ERROR_STOP=1", "-c", "alter default privileges in schema public grant all on tables to service_role;"]);
   applyMigrations();
-  psql(["-v", "ON_ERROR_STOP=1", "-c", "notify pgrst, 'reload schema';"]);
+  reloadRestSchema();
   vi.stubGlobal("fetch", loopbackFetch);
-  const { dbAdmin } = await import("@/lib/db");
-  await vi.waitFor(async () => expect((await dbAdmin().from("sites").select("id")).error).toBeNull(), { timeout: 10_000, interval: 250 });
 }, 60_000);
 afterAll(() => vi.unstubAllGlobals());
 
@@ -71,8 +70,7 @@ const lead = async (typed: string, email: string, network: string): Promise<stri
 it("one website is written once, for two visitors and a job delivered twice, and each is mailed once", async () => {
   const first = await lead("bakery.com", "anna@example.com", "net-a"), second = await lead("https://bakery.com/cakes", "ben@example.com", "net-b");
   await Promise.all([deliver(first), deliver(first), deliver(second)]);
-  await deliver(first);
-  await deliver(second);
+  for (const id of [first, second]) await deliver(id);
   expect(written).toEqual(["bakery.com"]);
   expect(new Set(sendCalls.map((mail) => (mail as unknown as { event: string }).event))).toEqual(new Set([first, second]));
   expect(one("select string_agg(distinct first_page_state, ',') from leads;")).toBe("sent");
@@ -138,8 +136,7 @@ it("a page written from one visitor's words is shown to that visitor alone", asy
   const [{ tellBusiness }, { leadStore }, { pageRowFor }] = await Promise.all([import("@/lib/free-page/visit"), import("@/lib/mail/leads/store"), import("@/lib/free-page/store")]);
   const mine = await lead("unreadable-cafe.com", "d1@example.com", "net-e");
   await deliver(mine);
-  const read = await leadStore().readLead(mine);
-  const row = read.ok ? read.lead! : null;
+  const read = await leadStore().readLead(mine), row = read.ok ? read.lead! : null;
   expect(await tellBusiness(row!, "Cafe in Leeds.", { chars: 1000, network: "net-e" as never })).toBe(true);
   await deliver(mine);
   const stranger = await visit("unreadable-cafe.com", "net-f");
@@ -253,18 +250,7 @@ it("one person's two answers at the same moment leave the website its page row, 
   }
 }, 30_000);
 
-const takeDown = (domain: string) => psql(["-v", "ON_ERROR_STOP=1", "-c", `insert into domain_blocks (domain, note) values ('${domain}', 'asked in writing');`]);
-
-it("a website that was removed has its page's link mailed to no one again", async () => {
-  const [{ mailAgain }, { leadStore }] = await Promise.all([import("@/lib/free-page/deliver"), import("@/lib/mail/leads/store")]);
-  const id = await lead("down-mail.com", "h1@example.com", "net-k");
-  await deliver(id);
-  const got = await leadStore().readLead(id);
-  const again = async () => (await mailAgain((got.ok ? got.lead : null)!, new Date()), sendCalls.filter((mail) => (mail as unknown as { event: string }).event.startsWith(`${id}/again`)).length);
-  expect(await again()).toBe(1);
-  takeDown("down-mail.com");
-  expect(await again()).toBe(1);
-});
+const takeDown = (domain: string) => run(`insert into domain_blocks (domain, note) values ('${domain}', 'asked in writing');`);
 
 it("an address that asks again gets its page's link: the whole mail once a day, or after an opt-out the page alone once a week", async () => {
   const [{ mailAgain }, { leadStore }, { giveEmail }] = await Promise.all([import("@/lib/free-page/deliver"), import("@/lib/mail/leads/store"), import("@/lib/free-page/visit")]);
@@ -295,14 +281,31 @@ it("an address that asks again gets its page's link: the whole mail once a day, 
   expect(await leadStore().isSuppressed("h2@example.com")).toEqual({ ok: true, suppressed: true });
 });
 
-it("a website that was removed starts no checkout from its page", async () => {
-  const { resolveOrigin } = await import("@/lib/account/checkout/origin");
-  const scanId = await visit("down-pay.com", "net-l");
+it("a removed website gets no page, no link again and no checkout, and costs nothing; another one does, and once allowed again it does", async () => {
+  const [{ mailAgain }, { leadStore }, { resolveOrigin }] = await Promise.all([import("@/lib/free-page/deliver"), import("@/lib/mail/leads/store"), import("@/lib/account/checkout/origin")]);
+  const had = await lead("down-mail.com", "h1@example.com", "net-k"), scanId = await visit("down-pay.com", "net-l");
+  await deliver(had);
+  const got = await leadStore().readLead(had), again = async () => (await mailAgain((got.ok ? got.lead : null)!, new Date()), sendCalls.filter((mail) => (mail as unknown as { event: string }).event.startsWith(`${had}/again`)).length);
   const checkout = async () => (await resolveOrigin({ kind: "first-page", scanId, email: null, title: "Cakes" })).ok;
-  expect(await checkout()).toBe(true);
-  takeDown("down-pay.com");
-  expect(await checkout()).toBe(false);
-});
+  expect([await again(), await checkout()]).toEqual([1, true]);
+  const waiting = await visit("down-ask.com", "net-q"), id = await lead("down-ask.com", "h3@example.com", "net-q");
+  for (const domain of ["down-mail.com", "down-pay.com", "down-ask.com"]) takeDown(domain);
+  expect([await again(), await checkout()]).toEqual([1, false]);
+  await expect(visit("www.down-ask.com", "net-q")).rejects.toThrow("none");
+  expect(await give(waiting, "h4@example.com", "net-q")).toEqual({ kind: "refused", because: "none" });
+  for (const each of [id, await lead("not-down.com", "h5@example.com", "net-q")]) await deliver(each);
+  expect(written.filter((website) => ["down-ask.com", "not-down.com"].includes(website))).toEqual(["not-down.com"]);
+  const allow = () => run("delete from domain_blocks where domain = 'down-ask.com';");
+  allow();
+  const next = await lead("down-ask.com", "h3@example.com", "net-q"), other = await lead("down-ask.com", "h4@example.com", "net-q");
+  during.push(async () => takeDown("down-ask.com"));
+  await deliver(next);
+  allow();
+  const last = await lead("down-ask.com", "h3@example.com", "net-q"), mailed = () => sendCalls.map((mail) => (mail as unknown as { event: string }).event).filter((event) => [id, next, other, last].includes(event));
+  expect([written.filter((website) => website === "down-ask.com").length, mailed()]).toEqual([1, []]);
+  await deliver(last);
+  expect([written.filter((website) => website === "down-ask.com").length, mailed()]).toEqual([1, [last, other]]);
+}, 30_000);
 
 /** One payment, from the Start its `scanId` names or from Pricing, by the address typed at Stripe. */
 const pay = async (email: string, scanId?: string) => {
@@ -413,7 +416,6 @@ it("the page a buyer read is their site's first draft once, as stored", async ()
 });
 
 it("a website corrected before its address was live takes the address along and leaves nothing of the wrong one waiting", async () => {
-  const run = (sql: string) => psql(["-v", "ON_ERROR_STOP=1", "-c", sql]);
   const { saveDomain } = await import("@/lib/market/changes");
   const { liveSetupStore } = await import("@/app/(account)/setup/_setup/store");
   const { owedTopic, draftOwed } = await import("@/lib/free-page/live");
@@ -455,7 +457,6 @@ it("a website corrected before its address was live takes the address along and 
 });
 
 it("an address that goes live while an older check runs stays connected, and one live when a check began can still be stored as broken", async () => {
-  const run = (sql: string) => psql(["-v", "ON_ERROR_STOP=1", "-c", sql]);
   const { checkHealth, storePress } = await import("@/lib/publish/destinations/health");
   const { writeHostnameState } = await import("@/lib/publish/destinations/hosted/hostname");
   const user = one("insert into users (email, plan_status) values ('overlap@example.com', 'active') returning id;");
@@ -490,7 +491,6 @@ it("an address that goes live while an older check runs stays connected, and one
 });
 
 it("what a visitor gave goes when its time is over, with its account or on request, and nothing an account or someone else's request holds goes with it", async () => {
-  const run = (sql: string) => psql(["-v", "ON_ERROR_STOP=1", "-c", sql]);
   const [{ forgetExpired }, { boxTrigger }, { purgeAccount }, report, { setIdentityAuth }] = await Promise.all([import("@/lib/free-page/forget"), import("@/lib/ops/trigger"), import("@/lib/account/lifecycle"), import("@/lib/mail/leads/report"), import("../stores")]);
   // What a public report rests on is still there when it is stored.
   const stored: string[] = [], scans = await import("@/lib/scan/store");

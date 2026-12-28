@@ -15,12 +15,14 @@ import type { FactRow, MailBlock } from "../../blocks/types";
 import { recordBlocks } from "../record";
 
 const SUBJECT = "mail.draftReady.subject" satisfies CopyKey;
+const FIRST_SUBJECT = "mail.draftReady.first.subject" satisfies CopyKey;
 const WAITING_SUBJECT = "mail.draftReady.waiting.subject" satisfies CopyKey;
 const PREHEADER = "mail.draftReady.preheader" satisfies CopyKey;
 const WAITING_PREHEADER = "mail.draftReady.waiting.preheader" satisfies CopyKey;
 const ADDRESS_NOT_CONNECTED_NO_RECORD = "mail.draftReady.dest.addressNotConnected.noRecord" satisfies CopyKey;
 const SECURING = "publish.destination.line.hosted-securing" satisfies CopyKey;
 const HEADING = "mail.draftReady.heading" satisfies CopyKey;
+const FIRST_HEADING = "mail.draftReady.first.heading" satisfies CopyKey;
 const WAITING_HEADING = "mail.draftReady.waiting.heading" satisfies CopyKey;
 const NEEDS_YOU = "calendar.stage.needs-you" satisfies CopyKey;
 const SCHEDULED = "calendar.stage.scheduled" satisfies CopyKey;
@@ -69,6 +71,8 @@ export type TellableTelling = Exclude<Telling, { kind: "not_yet_tellable" }>;
  * is never offered that cannot be kept. */
 export function buildDraftReady(a: {
   telling: TellableTelling;
+  /** The customer's first page, which the mail calls by that name. */
+  first?: boolean;
   publishesAt?: string;
   /** What holds the site's pages, so no moment is named. */
   held?: SiteHold | null;
@@ -94,7 +98,7 @@ export function buildDraftReady(a: {
 
   // A page waiting on the site is the customer's turn; otherwise the headline says the page is ready.
   if (waitsForAddress && a.securing !== true) blocks.push({ block: "pill", text: NEEDS_YOU });
-  blocks.push({ block: "heading", text: waitsForAddress ? WAITING_HEADING : HEADING });
+  blocks.push({ block: "heading", text: waitsForAddress ? WAITING_HEADING : a.first === true ? FIRST_HEADING : HEADING });
 
   // §12's "publishes tomorrow 09:00 unless you say no", either form; no arm asks for an approval. The moment is said here once.
   if (held !== null) blocks.push({ block: "notice", text: held });
@@ -159,7 +163,7 @@ export function buildDraftReady(a: {
   }
 
   return {
-    subject: waitsForAddress ? WAITING_SUBJECT : SUBJECT,
+    subject: waitsForAddress ? WAITING_SUBJECT : a.first === true ? FIRST_SUBJECT : SUBJECT,
     preheader: held !== null ? held : a.securing === true ? SECURING : waitsForAddress ? WAITING_PREHEADER : PREHEADER,
     reason: REASON,
     blocks,

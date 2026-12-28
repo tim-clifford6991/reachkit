@@ -314,7 +314,7 @@ export function HostedArticle({ resolved }: { resolved: Resolved }): React.JSX.E
   const asked = withFaq(
     withoutRepeatedTitle(withoutRepeatedTitle(labelledIn(parseMarkdown(page.bodyMd), copy), page.title), page.heading ?? page.title),
     page.faq,
-    copy
+    { heading: copy("body.faq.heading"), isSources: (heading) => isSourcesHeading(heading, copy) }
   );
   // A link to a page of this host that was taken down, or a figure linked
   // into the site, is unwrapped, its words kept (`anchor-guard.ts`); one to a

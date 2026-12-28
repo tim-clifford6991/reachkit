@@ -1,9 +1,8 @@
 // `writeKnownSource` against a live database: a replace that fails half way loses no row, and one that succeeds drops only what it no longer saw.
-import { execFileSync } from "node:child_process";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { applyEnvFixture } from "../mail/env-fixture";
-import { REST_URL, SERVICE_ROLE_KEY, loopbackFetch, psql, psqlRows } from "./substrate";
+import { REST_URL, SERVICE_ROLE_KEY, loopbackFetch, psql, psqlRows, reloadRestSchema } from "./substrate";
 
 const MIGRATIONS = path.resolve(import.meta.dirname, "../../supabase/migrations");
 const APPLIED = ["00000000000001_baseline.sql", "00000000000002_rls.sql", "20260921150000_sites_content_known.sql"];
@@ -24,9 +23,8 @@ beforeAll(async () => {
   run("alter default privileges in schema public grant all on tables to anon, authenticated, service_role;");
   for (const file of APPLIED) psql(["-v", "ON_ERROR_STOP=1", "-f", path.join(MIGRATIONS, file)]);
   run(`insert into users (id, email, plan_status) values ('${SITE}', 'o@example.com', 'active');
-    insert into sites (id, user_id, domain) values ('${SITE}', '${SITE}', 'example.com');
-    NOTIFY pgrst, 'reload schema';`);
-  execFileSync("sleep", ["0.3"]); // PostgREST's schema-cache reload is async.
+    insert into sites (id, user_id, domain) values ('${SITE}', '${SITE}', 'example.com');`);
+  reloadRestSchema();
 });
 
 afterAll(() => {

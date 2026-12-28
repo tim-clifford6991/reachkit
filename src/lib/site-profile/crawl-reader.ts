@@ -198,6 +198,19 @@ export function isGone(outcome: FetchOutcome): boolean {
   return outcome.status === 404 || outcome.status === 410;
 }
 
+/** A first check reads the website as it stands now, not as the free page's visit left it in the cache days before. The stored
+ *  copy still answers for a page the site refuses today, and for its home page, but not for a page it says is gone. */
+export function asItStands(c: CostContext, homeUrl: string): CostContext {
+  return {
+    ...c,
+    recordFetch: async (call) => {
+      const read = await call.run(), status = (read as unknown as { status?: unknown } | null)?.status;
+      const now = siteDocumentOf(read) !== null || (call.cacheKey !== homeUrl && (status === 404 || status === 410));
+      return c.recordFetch({ ...call, ...(now ? { sameScan: true as const, freshnessDays: 0 } : {}), run: async () => read });
+    },
+  };
+}
+
 function notStored(url: string, error: unknown): void {
   console.log(
     JSON.stringify({ event: "site_page_not_stored", url, because: error instanceof Error ? error.message : String(error) })

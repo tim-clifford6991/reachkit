@@ -14,6 +14,8 @@
 // threshold was measured on: folding a page's headings into one string
 // would dilute every score by the length of the page.
 import { KNOWN_CONTENT } from "@/lib/config/constants";
+import { shareIn } from "@/lib/generate/rules/similarity";
+import { renderOf } from "@/lib/generate/rules/text";
 import { SHAPES } from "@/lib/locale/language";
 import { marketTokens, type MarketWords } from "@/lib/market/infer/terms";
 import type { MarketConclusion } from "@/lib/market/infer/types";
@@ -175,4 +177,9 @@ export function alreadyCovered(topic: PlannedTopic, pages: readonly KnownPage[],
   if (closest !== null && closest.score >= KNOWN_CONTENT.COVERED_MIN) return closest;
   const [same] = pages.filter((page) => sameAlternatives(topic, page)).sort((a, b) => (better(a, b) ? -1 : better(b, a) ? 1 : 0));
   return same === undefined ? null : { page: same, score: pageScore(topic, same, market) };
+}
+
+/** Whether a page of the site already is this finished page: its text has to be there, and a title alike is no evidence. */
+export function carries(text: string, markdown: string): boolean {
+  return shareIn(renderOf(markdown), text) >= KNOWN_CONTENT.CARRIED_MIN;
 }

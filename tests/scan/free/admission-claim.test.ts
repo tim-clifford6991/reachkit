@@ -20,6 +20,7 @@ import {
   DB_PASSWORD,
   DB_PORT,
   DB_USER,
+  reloadRestSchema,
   REST_URL,
   SERVICE_ROLE_KEY,
   } from "../../db/substrate";
@@ -339,8 +340,7 @@ describe("REQ-003 c7 — two simultaneous claims resolve to one scan (live subst
       "-c",
       "create table domain_blocks (domain text primary key); grant select, insert, update, delete on domain_blocks to anon, authenticated, service_role;",
     ]);
-    psql(["-c", "NOTIFY pgrst, 'reload schema';"]);
-    execFileSync("sleep", ["0.3"]); // PostgREST's schema-cache reload is async.
+    reloadRestSchema();
   }
 
   const execFileAsync = promisify(execFile);

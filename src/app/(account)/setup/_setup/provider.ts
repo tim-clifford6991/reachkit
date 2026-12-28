@@ -5,6 +5,7 @@
 import { cache } from "react";
 import { redirect } from "next/navigation";
 import { euros } from "@/lib/account/offer/launch";
+import { placeText } from "@/lib/locale/place";
 import type { StoredReport } from "@/lib/scan/report";
 import { liveSetupStore, siteAddressFor } from "./store";
 import type { PassProgress } from "./progress";
@@ -78,10 +79,13 @@ export const readSetupScreen = cache(async function readSetupScreen(): Promise<S
   };
 });
 
-/** The title of the free page that goes live first for the signed-in account, or `null`; one that waits for their press does not. */
+/** The title of the free page that goes live first for the signed-in account, or `null`; one that waits for their press, or that they put on their own website, does not. */
 export async function readFreePageTitle(): Promise<string | null> {
-  const bought = await freePageFor((await currentFounder()).domain);
-  return bought === null || bought.unseen ? null : bought.page.title;
+  const { siteId, domain } = await currentFounder(), bought = await freePageFor(domain);
+  if (bought === null || bought.unseen) return null;
+  // Unread, no order is promised.
+  const first = await import("@/lib/free-page/live").then(async (m) => (await m.pageOnOwnSite(siteId)) === null).catch(() => false);
+  return first ? bought.page.title : null;
 }
 
 /** The site's publish time as "4:00 PM", for the week Connect promises; an unread row is `null`, never a guess. */
@@ -184,7 +188,7 @@ export async function readPlaceFor(domain: string): Promise<string> {
   if (domain === "") return "";
   const report = await storedReportFor(domain).catch(() => null);
   const stated = report?.statedPlace;
-  return stated === undefined ? ((report === null ? await freePageFor(domain) : null)?.page.business.town ?? "") : stated.region === undefined ? stated.name : `${stated.name}, ${stated.region}`;
+  return stated === undefined ? ((report === null ? await freePageFor(domain) : null)?.page.business.town ?? "") : placeText(stated);
 }
 
 /** The place the founder's site already holds — their own answer, or what
@@ -193,7 +197,7 @@ async function placeFor(founder: { siteId: string; domain: string }): Promise<st
   if (founder.siteId !== "") {
     const { readSiteMarket } = await import("@/lib/market/infer/stored");
     const area = (await readSiteMarket(founder.siteId))?.stored.area;
-    if (area !== undefined) return area.place === null ? "" : area.place.region === undefined ? area.place.name : `${area.place.name}, ${area.place.region}`;
+    if (area !== undefined) return placeText(area.place);
   }
   return readPlaceFor(founder.domain);
 }
