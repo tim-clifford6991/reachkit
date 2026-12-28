@@ -97,6 +97,8 @@ export function pressLines(answer: ConnectionCheck, w: DestinationWords, live: K
   const lines = answer.dns === null ? [] : [dnsLine(answer.dns, w)];
   if (answer.outcome === "too_soon" || hold?.why === "challenge") return lines;
   if (answer.outcome !== "could_not_ask") return [...lines, { text: w["settings.destination.check.wait"], tone: QUIET, id: "pending_dns" }];
+  // A wrong line is the one thing to change, whatever we could not finish.
+  if (answer.dns?.state === "points_elsewhere" || answer.dns?.state === "proxied") return lines;
   // Not set up on our side: the founder's part may already be done, and pressing again changes nothing.
   if (answer.because === "no_answer") return [...lines, { text: w["settings.destination.check.could-not-ask"], tone: NOT_ASKED, id: "could_not_ask" }];
   return answer.dns?.state === "points_here"

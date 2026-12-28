@@ -13,5 +13,7 @@ export async function recordGuide(a: { siteId: string; host: string }): Promise<
   if (record === null) return null;
   const zone = dnsZoneOf(a.host) ?? a.host.slice(a.host.indexOf(".") + 1);
   const [nameservers, stored] = await Promise.all([nameserversOf(zone), hostedHostFor(a.siteId).catch(() => null)]);
-  return guideView({ record, where: dnsWhereFrom(nameservers), zone, added: stored !== null && recordAdded(stored.state, stored.reason) });
+  // A mail's words for a line already there say it is wrong; where a second one is asked for, it is not.
+  const added = stored !== null && stored.reason !== "destination_rejected" && recordAdded(stored.state, stored.reason);
+  return guideView({ record, where: dnsWhereFrom(nameservers), zone, added });
 }

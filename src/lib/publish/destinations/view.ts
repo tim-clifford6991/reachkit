@@ -35,8 +35,8 @@ export function lineFor(hostnameState: DestinationFacts["hostnameState"], reason
 /** The record is right and only our HTTPS is still being made: nothing is asked of the customer, so no record is drawn. */
 export const addressSecuring = (state: string | null | undefined, reason: string | null): boolean => state !== "live" && reason === "unreachable";
 
-/** Whether the customer's record is already there, so it is checked and not added: live once, pointing elsewhere, or right. */
-export const recordAdded = (state: DestinationFacts["hostnameState"], reason: HealthReason | null): boolean => state === "live" || reason === "dns_elsewhere" || addressSecuring(state, reason);
+/** Whether the customer's record is already there, so it is checked and not added: live once, pointing elsewhere, right, or right and asked for a second one. */
+export const recordAdded = (state: DestinationFacts["hostnameState"], reason: HealthReason | null): boolean => state === "live" || reason === "dns_elsewhere" || reason === "destination_rejected" || addressSecuring(state, reason);
 
 /** Whether the stored line asks for the press that says more, so it goes once that press has answered. */
 export const asksForPress = (state: string | null | undefined, reason: string | null): boolean => state !== "live" && (reason === "dns_elsewhere" || reason === "destination_rejected");

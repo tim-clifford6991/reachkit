@@ -19,15 +19,18 @@ interface Learned {
   asked: boolean;
   hold?: Extract<HostnameCheck, { outcome: "asked" }>["hold"];
   dns: PublicDns;
+  /** The reason stored before. */
+  stood: HealthReason | null;
 }
 
-/** Why a waiting host waits, `null` where the last answer stands. A challenge counts only once the first record is right,
- *  as the press says it; an hour's throttle or a silent resolver is not a fresh answer. */
-function waitingReason({ asked, hold, dns }: Learned): HealthReason | null {
+/** Why a waiting host waits. A challenge counts only once the first record is right, as the press says it. A right record
+ *  waits on us alone, unless the refusal that stood was not asked about again; a silent resolver changes nothing. */
+function waitingReason({ asked, hold, dns, stood }: Learned): HealthReason | null {
   if (hold?.why === "securing") return "unreachable";
   const missed = dns.state === "not_yet" ? "dns_unset" : dns.state === "points_elsewhere" || dns.state === "proxied" ? "dns_elsewhere" : null;
   if (hold?.why === "in_use" || (hold !== undefined && missed === null)) return "destination_rejected";
-  return missed ?? (asked ? "dns_unset" : null);
+  if (missed !== null) return missed;
+  return dns.state === "unknown" || (!asked && stood === "destination_rejected") ? stood : "unreachable";
 }
 
 /** A once-live host keeps serving (SPEC §5) and is `ok` while HTTPS answers; a record gone or elsewhere, or two missed
@@ -49,16 +52,17 @@ async function hostedHealth(row: DestinationRecord): Promise<{ health: Destinati
     const https = await httpsRead(host);
     return https === "unknown" ? stood : https === "pass" ? { health: "ok", reason: null } : reason("unreachable");
   }
-  const waits = waitingReason({ ...synced, dns });
+  const waits = waitingReason({ ...synced, dns, stood: stood.reason });
   return waits === null ? stood : reason(waits);
 }
 
 /** Stores what a customer's own press found, so every screen and mail says what its answer says. A host once live is left
  *  to the hourly check, since its miss holds pages. An unasked press moves no date, or pressing would put that check off. */
-export async function storePress(destinationId: string, found: Learned): Promise<void> {
+export async function storePress(destinationId: string, found: Omit<Learned, "stood">): Promise<void> {
   const row = await readDestination(destinationId);
-  const reason = waitingReason(found);
-  if (row === null || row.hostname_state === "live" || reason === null) return;
+  if (row === null || row.hostname_state === "live") return;
+  const reason = waitingReason({ ...found, stood: row.health_reason });
+  if (reason === null || (!found.asked && reason === row.health_reason)) return;
   const now = new Date();
   await writeHealth({ destinationId, health: "expired", reason, checkedAt: found.asked ? now : new Date(row.last_checked_at), changed: row.health !== "expired" });
   // The owner's alert never costs the customer their answer.

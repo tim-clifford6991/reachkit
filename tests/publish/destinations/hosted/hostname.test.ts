@@ -120,11 +120,19 @@ describe("a customer's press stores what it answered", () => {
     ["a right line being made secure", { asked: true, hold: { why: "securing" }, dns: { state: "points_here" } }, "unreachable"],
     ["a proof still asked for", { asked: true, hold: challenge, dns: { state: "points_here" } }, "destination_rejected"],
     ["a proof asked for while the line is wrong", { asked: true, hold: challenge, dns: elsewhere }, "dns_elsewhere"],
+    ["a right line not verified, with no second one to show", { asked: true, dns: { state: "points_here" } }, "unreachable"],
+    ["a right line the vendor was not asked about", { asked: false, dns: { state: "points_here" } }, "unreachable"],
     ["nothing learned", { asked: false, dns: { state: "unknown" } }, "never_connected"],
   ] as const)("%s", async (_name, found, reason) => {
     seedDestination({ health_reason: "never_connected", last_checked_at: AGES_AGO });
     await storePress("dest-1", found);
     expect(db.rows("destinations")[0]).toMatchObject({ health: "expired", health_reason: reason, ...(found.asked ? {} : { last_checked_at: AGES_AGO }) });
+  });
+
+  it("a refusal not asked about again stands", async () => {
+    seedDestination({ health_reason: "destination_rejected", last_checked_at: AGES_AGO });
+    await storePress("dest-1", { asked: false, dns: { state: "points_here" } });
+    expect(db.rows("destinations")[0]).toMatchObject({ health_reason: "destination_rejected" });
   });
 
   it("a host once live is left to the hourly check", async () => {

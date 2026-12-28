@@ -122,7 +122,7 @@ const STATES: readonly {
       await page.locator(byTestId("connect-check")).click();
       await page.locator('[data-line="points_elsewhere"]').waitFor();
     },
-    draws: { [`${byTestId("dns-edit")}:visible`]: 1, [`${byTestId("connect-standing")}:visible`]: 0 },
+    draws: { [`${byTestId("dns-edit")}:visible`]: 1, [`${byTestId("connect-standing")}:visible`]: 0, "[data-line]": 1 },
   },
   {
     name: "connect step with a line already there",
@@ -142,6 +142,24 @@ const STATES: readonly {
     cookie: getUnconnectedAccountCookie,
     open: openRecord,
     draws: { [`dialog[open] ${byTestId("dns-record")}`]: 1, [byTestId("dns-safe")]: 0 },
+  },
+  {
+    name: "settings with an address not connected",
+    path: "/app/settings/pages",
+    cookie: getUnconnectedAccountCookie,
+    draws: { '[data-testid^="destination-"] .badge': 1 },
+  },
+  {
+    name: "settings with an address checked just now",
+    path: "/app/settings/pages",
+    cookie: getUnconnectedAccountCookie,
+    paying: true,
+    open: async (page) => {
+      await openRecord(page);
+      await page.locator(byTestId("check-connection-press")).click();
+      await page.locator('[data-line="points_elsewhere"]').waitFor();
+    },
+    draws: { "[data-line]": 1, 'dialog[open] p:has-text("to see which"):visible': 0 },
   },
   {
     name: "address being made secure",

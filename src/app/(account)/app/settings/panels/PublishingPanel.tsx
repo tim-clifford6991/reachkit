@@ -101,7 +101,7 @@ function Where(p: { destination: SettingsDestination; words: PublishingWords }):
   const w = p.words;
   const label = w["settings.publishing.destinations"];
   const live = d.hostnameState === "live";
-  // Once live and broken now is neither "Live" nor "Waiting": its health and its one sentence say it.
+  // One badge: an address never live has not run out, and one broken now is neither "Live" nor "Not connected yet": its health and its one sentence say it.
   const broken = live && d.health !== "ok";
   // Only we are still at it, so no record is asked for.
   const securing = addressSecuring(d.hostnameState, d.reason);
@@ -120,7 +120,7 @@ function Where(p: { destination: SettingsDestination; words: PublishingWords }):
                 {w[live ? "settings.destination.hostname.live" : "settings.destination.hostname.waiting"]}
               </span>
             )}
-            {d.health === "ok" ? null : <span className={HEALTH_BADGE[d.health]}>{w[d.copy.state]}</span>}
+            {broken ? <span className={HEALTH_BADGE[d.health]}>{w[d.copy.state]}</span> : null}
           </span>
         ),
       }}
