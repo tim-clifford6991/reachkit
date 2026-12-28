@@ -3,9 +3,10 @@
 // passage word for word, and otherwise the words the one small call rewrites; nothing is ever removed. A place that names a rival and not the
 // business states the rival's figure and is never touched. Pure: no I/O, no clock, no model call.
 import type { Language } from "@/lib/locale/locales";
-import { figuresIn } from "@/lib/market/prompts/misstated";
+import { figuresIn, type Figure } from "@/lib/market/prompts/misstated";
 import { namesSite, says } from "@/lib/measure/drivers";
 import { daysIn, daysNear } from "@/lib/generate/pipeline/dated";
+import { MONTH_RE, PER_RE, YEAR_RE } from "@/lib/generate/price";
 import { rateOf, resummed, summedIn } from "@/lib/generate/pipeline/sums";
 import { linksOf, renderOf, sourceBlocksOf, splitSentences, withoutReferenceLists } from "@/lib/generate/rules/text";
 import { addDays } from "@/lib/scan/weekly/week";
@@ -82,17 +83,72 @@ export function undatedPrice(text: string, change: FactChange, language: Languag
   return change.until !== undefined && !datesEnd(text, change.until) && values(text).some((value) => [...change.old, ...values(change.now)].includes(value));
 }
 
-/** The figures a change brings: of a price that ends, those of its sentence that follow it. */
-export const freshOf = (change: FactChange, language: Language) =>
-  figuresIn(change.now, language).filter((figure) => figure.kind === change.kind && figure.key === change.unit && !(change.until !== undefined && figure.values.some((value) => change.old.includes(value))));
+/** A month or a year as words beside a price name it: "billed monthly", "per year", "Jahrespreis". */
+const PERIOD = String.raw`(?:(?:an?|per|each|every|pro|im|ein|jede[nrs]?)\s+(?:(month|monat)|(year|annum|jahr))|(monthly|monatlich\p{L}*|monats\p{L}+)|(yearly|annual(?:ly)?|jährlich\p{L}*|jahres\p{L}+|p\.\s?a\.|12[\s-](?:months?|monate)))(?!\p{L})`;
+const PERIOD_AFTER_RE = new RegExp(String.raw`^[\s,(]*(?:(?:if|when|for|billed|paid|charged|bei|für)\s+){0,2}${PERIOD}`, "iu");
+const PERIOD_BEFORE_RE = new RegExp(String.raw`(?<!\p{L})${PERIOD},?(?:\s+[\p{L}'’]+){0,3}\s*[:.|–-]?\s*$`, "iu");
+/** The words after a price's period where they lead to the next price, so the period may be that one's: "€79 yearly €790". */
+const LEADS_RE = /^(?:\s+(?!(?:or|and|then|oder|und|dann)\s)\p{L}+){0,2}[\s:|]*$/iu;
+const JOINED_RE = /^,?\s*(?:[-–—/|]|or|and|to|oder|und|bis)\s*$/iu;
+
+/** A price with what it is paid per: "month", "year" or another unit, "" where nothing says, "?" where it may be either of two. */
+type PaidPrice = Figure & { per: string };
+
+/** The prices of one currency a text states, each with what it is paid per. One with none of its own is paid per `base`,
+ *  unless it is joined to a price paid per something else: "€79 or €790 a year" does not say what €79 is for. */
+export function paidPrices(text: string, unit: string, language: Language, base = ""): PaidPrice[] {
+  const named = (found: RegExpExecArray | null) => (found === null ? "" : (found[1] ?? found[3]) !== undefined ? "month" : "year");
+  let read = 0;
+  const all = figuresIn(text, language, true).filter((figure) => figure.kind === "price").map((figure) => {
+    const start = figure.at - figure.raw.search(/\d/);
+    return { figure, start, end: start + figure.raw.length };
+  });
+  const own = all.map(({ figure, start, end }, n) => {
+    const rest = text.slice(end, all[n + 1]?.start), units = PER_RE.exec(rest)![0], before = named(PERIOD_BEFORE_RE.exec(text.slice(read, start))), loose = PERIOD_AFTER_RE.exec(rest);
+    const words = units.toLowerCase().match(/\p{L}+/gu) ?? [], period = words.find((word) => MONTH_RE.test(word) || YEAR_RE.test(word));
+    // "a month" can only be this price's; a bare "monthly" before another price may be the next one's.
+    const next = loose !== null && (loose[3] ?? loose[4]) !== undefined && all[n + 1] !== undefined && LEADS_RE.test(rest.slice(loose[0].length));
+    const taken = next ? 0 : Math.max(units.length, loose?.[0].length ?? 0);
+    read = end + taken;
+    const per = next ? before || "?" : period !== undefined ? (MONTH_RE.test(period) ? "month" : "year") : named(loose) || words.at(-1) || before;
+    return { ...figure, per, joined: all[n + 1] !== undefined && JOINED_RE.test(rest.slice(taken)) };
+  });
+  const beside = (n: number) => [own[n]!.joined ? own[n + 1]!.per : "", own[n - 1]?.joined === true ? own[n - 1]!.per : ""];
+  return own.map((price, n) => ({ ...price, per: price.per || (beside(n).some((per) => !["", base].includes(per)) ? "?" : base) })).filter((price) => price.key === unit);
+}
+
+/** What the site says a change's old price is paid per. */
+const sitePer = (change: FactChange, values: readonly string[], language: Language): string =>
+  [change.now, change.was].flatMap((text) => paidPrices(text, change.unit, language)).find((price) => price.per !== "" && price.values.some((value) => values.includes(value)))?.per ?? "";
+
+/** The prices a change brings, each with what the site says it is paid per: of a price that ends, those of its sentence that are not the ending ones. */
+export function freshOf(change: FactChange, language: Language): PaidPrice[] {
+  const pers = new Set(change.old.map((old) => sitePer(change, [old], language)));
+  return paidPrices(change.now, change.unit, language, pers.size === 1 ? [...pers][0] : "?").filter((price) => change.until === undefined || !price.values.some((value) => change.old.includes(value)));
+}
+
+/** The price that follows one of a change's old prices, paid per the same: `null` where the site states none that is. `per` is what a place says the old one is paid per. */
+export function nextOf(change: FactChange, old: readonly string[], language: Language, per = ""): PaidPrice | null {
+  const fresh = freshOf(change, language), site = sitePer(change, old, language), paid = per || site;
+  if (paid === "") return new Set(fresh.map((price) => price.per)).size === 1 ? fresh[0]! : null;
+  return per !== "" && !["", "?", per].includes(site) ? null : (fresh.find((price) => price.per === paid) ?? fresh.find((price) => price.per === "") ?? null);
+}
+
+/** Whether a place states an old price as paid per something the site gives no new price for, so no true price can be told. */
+function untold(text: string, change: FactChange, language: Language): boolean {
+  if (change.kind !== "price" || (change.still ?? []).length > 0) return false;
+  return paidPrices(text, change.unit, language).some((price) => price.values.some((value) => change.old.includes(value)) && !["", "?"].includes(price.per || sitePer(change, price.values, language)) && freshOf(change, language).length > 0 && nextOf(change, price.values, language, price.per) === null);
+}
 
 /** Whether a text names the last day of an ended offer or the day after, with its year or none. */
 export const namesEnd = (text: string, until: string): boolean => daysNear(text, new Date(until)).some((day) => day === until || day === addDays(until, 1));
 
 /** The amounts a text states that an ended offer's price comes to: a year of it, or what it saved, a month and a year. */
 function workedIn(text: string, change: FactChange, language: Language): string[] {
-  const next = Number(freshOf(change, language)[0]?.values[0]);
-  const sums = change.old.map(Number).flatMap((old) => [old * 12, old * 52, next - old, (next - old) * 12]).filter((sum) => sum > 0);
+  const sums = change.old.flatMap((value) => {
+    const old = Number(value), next = Number(nextOf(change, [value], language)?.values[0]);
+    return [old * 12, old * 52, next - old, (next - old) * 12];
+  }).filter((sum) => sum > 0);
   return figuresIn(text, language, true).filter((figure) => figure.kind === "price" && figure.key === change.unit).flatMap((figure) => figure.values.filter((value) => !change.old.includes(value) && sums.some((sum) => Math.abs(sum - Number(value)) < 0.005)));
 }
 
@@ -106,6 +162,12 @@ function swappedAlone(text: string, old: string, fresh: string, language: Langua
   return rateOf(plain)?.text === plain ? text.replace(old, fresh) : sum !== null && plain.startsWith(sum.is) && /^[^(]*\([^()]*\)$/.test(plain) ? resummed(text, fresh, language) : null;
 }
 
+/** The price that follows the one old price a place states. */
+const nextIn = (text: string, change: FactChange, language: Language): PaidPrice | null => {
+  const old = paidPrices(text, change.unit, language).find((price) => price.values.some((value) => change.old.includes(value)));
+  return old === undefined ? null : nextOf(change, old.values, language, old.per);
+};
+
 /** A place telling of an offer that ends: only a price or a sum standing alone is fixed in code, since any other word there
  *  may be the offer's own term. A place naming only a rival is left to `mentionsOn`. */
 function endingIn(text: string, place: Place, change: FactChange & { until: string }, whose: Whose, language: Language): Mention | null {
@@ -114,7 +176,7 @@ function endingIn(text: string, place: Place, change: FactChange & { until: stri
   // An amount beside a competitor's name is as likely theirs, or the gap between the two.
   const worked = whose.rivals.some((rival) => says(text, rival)) ? [] : workedIn(text, change, language);
   if (old.length === 0 && worked.length === 0 && !namesEnd(text, change.until)) return null;
-  const fresh = freshOf(change, language)[0], swap = fresh === undefined || old.length !== 1 || (change.still ?? []).length > 0 ? null : swappedAlone(text, old[0]!.raw, fresh.raw, language);
+  const fresh = old.length === 1 ? nextIn(text, change, language) : null, swap = fresh === null || old.length !== 1 || (change.still ?? []).length > 0 ? null : swappedAlone(text, old[0]!.raw, fresh.raw, language);
   return { place, text, set: change.key, fix: swap === null || swap === text ? "call" : { swap }, ...(worked.length === 0 ? {} : { worked }) };
 }
 
@@ -144,7 +206,7 @@ export function mentionIn(text: string, place: Place, change: FactChange, whose:
   const one = (change.still ?? []).length === 0 && new Set(fresh.flatMap((figure) => figure.values)).size === 1;
   // Words beside a price may be terms of the old one, so only a price standing alone is swapped.
   if (change.kind === "price") {
-    const old = stated.filter((figure) => figure.values.some((value) => change.old.includes(value))), swap = one && old.length === 1 ? swappedAlone(text, old[0]!.raw, fresh[0]!.raw, language) : null;
+    const old = stated.filter((figure) => figure.values.some((value) => change.old.includes(value))), next = one && old.length === 1 ? nextIn(text, change, language) : null, swap = next === null ? null : swappedAlone(text, old[0]!.raw, next.raw, language);
     return { place, text, set: change.key, fix: swap === null || swap === text ? "call" : { swap } };
   }
   // It computes or compares with the figure where it names a rival, gives a share, or states another count of the same thing.
@@ -202,7 +264,7 @@ function besideOf(places: readonly PlaceOf[], out: readonly Mention[], ending: r
   const offers = out.filter((mention) => ending.some((change) => change.key === mention.set)), told = new Set(offers.map((mention) => `${mention.place}|${mention.text}`)), set = offers.find((mention) => mention.fix === "call")?.set;
   if (set === undefined) return [];
   const near = places.filter((each) => told.has(`${each.place}|${each.text}`)), blocks = new Set(near.flatMap((each) => each.block ?? [])), columns = new Set(near.flatMap((each) => each.column ?? []));
-  const priced = (text: string) => ending.some((change) => states(text, change, rivalOnly(text, whose) ? change.old : freshOf(change, language).flatMap((figure) => figure.values), language));
+  const nexts = ending.map((change) => freshOf(change, language).flatMap((figure) => figure.values)), priced = (text: string) => ending.some((change, n) => states(text, change, rivalOnly(text, whose) ? change.old : nexts[n]!, language));
   const beside = places.filter((each) => /\p{L}/u.test(renderOf(each.text)) && ((each.block !== undefined && blocks.has(each.block)) || (each.place === "cell" && columns.has(each.text)) || priced(each.text)) && !out.some((mention) => mention.text === each.text));
   return [...new Map(beside.map((each) => [`${each.place}|${each.text}`, each])).values()].map(({ place, text }) => ({ place, text, set, fix: "call" as const, beside: true as const, ...whereOf(cellsOf(places, place, text)) }));
 }
@@ -212,7 +274,7 @@ export const withSums = (text: string, sums: readonly (readonly [string, string]
   sums.reduce((said, [from, to]) => said.split(new RegExp(`(?<![\\d.,])${from.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?!\\d|[.,]\\d)`, "u")).join(to), text);
 
 /** Every mention of every set on one live version, and each sentence of the business's own repeating a yearly sum its table ran again. */
-export function mentionsOn(words: LiveWords, changes: readonly FactChange[], whose: Whose, language: Language): Mention[] {
+export function mentionsOn(words: LiveWords, all: readonly FactChange[], whose: Whose, language: Language): Mention[] {
   const places: PlaceOf[] = [
     { place: "title", text: words.title },
     ...(words.heading === null ? [] : [{ place: "heading" as const, text: words.heading }]),
@@ -220,11 +282,13 @@ export function mentionsOn(words: LiveWords, changes: readonly FactChange[], who
     ...words.faq.flatMap((pair, n) => [{ place: "question" as const, text: pair.question, block: `a${n}` }, ...sentencesIn(pair.answer, language).flat().map((text) => ({ place: "answer" as const, text, block: `a${n}` }))]),
     ...bodyPlaces(words.body, whose, language),
   ];
+  // A page is corrected whole or left as it is.
+  const changes = all.filter((change) => !places.some(({ place, text }) => untold(text, change, language) && mentionIn(text, place, change, whose, language) !== null));
   const out: Mention[] = [], ending = changes.filter((change) => change.until !== undefined);
   // The day a source was read or published is its own, whatever ended on it.
   const said = ending.length === 0 ? words.body : withoutReferenceLists(words.body);
   // A table giving the next price or the last day as well tells old buyers from new, so its bare prices are no code's to swap.
-  const told = new Set(places.flatMap((each) => (each.table !== undefined && ending.some((change) => namesEnd(each.text, change.until!) || states(each.text, change, freshOf(change, language).flatMap((figure) => figure.values), language)) ? [each.table] : [])));
+  const nexts = ending.map((change) => freshOf(change, language).flatMap((figure) => figure.values)), told = new Set(places.flatMap((each) => (each.table !== undefined && ending.some((change, n) => namesEnd(each.text, change.until!) || states(each.text, change, nexts[n]!, language)) ? [each.table] : [])));
   for (const { place, text } of places) {
     const alikes = cellsOf(places, place, text), where = whereOf(alikes);
     // One place is corrected once: a swap fixes one set, so a place two sets name is rewritten whole.
