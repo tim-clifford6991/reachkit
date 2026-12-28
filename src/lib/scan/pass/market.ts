@@ -123,21 +123,25 @@ export async function readMarket(a: StageArgs, abandoned: () => boolean): Promis
   if (failed(profile)) return;
   // The model was told to name no category the pages or the listing do not
   // support. Where it named none, a paying site is measured under the
-  // category it holds, read now since Details may have saved it after the
-  // pass was claimed; a site holding none has no market, and none is guessed.
+  // category it holds, read now since it may have been saved after the pass
+  // was claimed; one holding none has its market read off its crawled pages
+  // below. Where those name none either, or none was read, there is no market, and none is guessed.
   let measuredUnder = a.category;
+  const notNamed = (): void => {
+    sections.marketThin = "market_not_named";
+    logMarketFromSearch({ read: false, because: "market_not_named" });
+  };
   if (profile.kind !== "unmeasured" && profile.value.category === "") {
     measuredUnder = !a.parameters.measuresStatedPlace && a.siteId !== undefined ? ((await readSiteCategory(a.siteId).catch(() => undefined)) ?? a.category) : undefined;
     if (abandoned()) return;
-    if (measuredUnder === undefined) {
-      sections.marketThin = "market_not_named";
-      logMarketFromSearch({ read: false, because: "market_not_named" });
-      return;
-    }
+    const crawled = !a.parameters.measuresStatedPlace && a.siteId !== undefined && (sections.pagesRead ?? []).some((page) => page.unread === undefined);
+    if (measuredUnder === undefined && !crawled) return notNamed();
     sections.concludedCategory = measuredUnder;
   }
-  if ("search" in reading && profile.kind !== "unmeasured") sections.marketFrom = "search";
-  sections.profile = profile;
+  // Not recorded until the crawled pages have named the market, so a pass cut off before then has read none.
+  const unnamed = profile.kind !== "unmeasured" && profile.value.category === "" && measuredUnder === undefined;
+  if ("search" in reading && profile.kind !== "unmeasured" && !unnamed) sections.marketFrom = "search";
+  if (!unnamed) sections.profile = profile;
   if (profile.kind === "unmeasured") return;
   // On a paying site the customer's corrections to who buys and what the business does choose its searches; the report keeps the profile as read.
   const selecting = a.siteId !== undefined && !a.parameters.measuresStatedPlace ? await withFounderEdits(a.siteId, profile.value) : profile.value;
@@ -163,6 +167,8 @@ export async function readMarket(a: StageArgs, abandoned: () => boolean): Promis
         ...("search" in reading ? { listing: reading.search } : {}),
         at: a.startedAt,
         measuredIn: measurement.locale,
+        stopNow: () => bounds.stopNow(),
+        unnamed,
         ...(measurement.stated === undefined ? {} : { stated: measurement.stated }),
       });
       if (abandoned()) return;
@@ -188,6 +194,11 @@ export async function readMarket(a: StageArgs, abandoned: () => boolean): Promis
         })
       );
     }
+  }
+
+  if (unnamed) {
+    if (sections.market === null) return notNamed();
+    sections.profile = profile;
   }
 
   // Where the structured data named no town, the town the profile call read off the page's own words, once the vendor's list holds it.
