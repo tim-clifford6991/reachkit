@@ -8,7 +8,7 @@ import "../../generate/env.ts";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import dns from "node:dns";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { saysNothing } from "@/lib/measure/blank-page";
 import { challengeOf, isProtectionName, notTheSiteOf } from "@/lib/measure/challenge";
 import type { CostContext } from "@/lib/costs";
@@ -157,9 +157,16 @@ describe("a café's pages", () => {
 
 // Invented servers, each answering as `safeFetch` reports it: the name without `www.`, the name with it, and what is asked of either.
 describe("a website that opens on one of its two names", () => {
+  // What DNS knows: every name, unless a test says otherwise. A name left waiting never answers.
+  let waiting: readonly string[] = [];
+  beforeEach(() => {
+    waiting = [];
+    vi.spyOn(dns.promises, "lookup").mockImplementation(((host: string) => (waiting.includes(host) ? new Promise(() => undefined) : Promise.resolve({ address: "93.184.216.34", family: 4 }))) as never);
+  });
+  afterEach(() => vi.restoreAllMocks());
   const AT = new Date("2026-12-24T08:00:00.000Z");
   const BARE = "https://example.com/", WWW = "https://www.example.com/";
-  type Answer = "dns" | "refused" | "timeout" | "robots_disallowed" | number | { movedTo: string; then?: "dns" | "refused" };
+  type Answer = "dns" | "refused" | "certificate" | "timeout" | "robots_disallowed" | number | { movedTo: string; then?: "dns" | "refused" };
   const scan = async (servers: Readonly<Record<string, Answer>>) => {
     const asked: string[] = [], robots: string[] = [], rows: { cacheKey: string; payload: unknown }[] = [];
     const cost = {
@@ -174,6 +181,7 @@ describe("a website that opens on one of its two names", () => {
       fetchDocument: async (url: string) => {
         asked.push(url);
         const answer = servers[url] ?? 200;
+        if (answer === "certificate") return { ok: false, reason: "refused", connected: true, url, readAt: AT };
         if (typeof answer === "string") return { ok: false, reason: answer, url, readAt: AT };
         if (typeof answer === "object" && answer.then !== undefined) return { ok: false, reason: answer.then, url: answer.movedTo, readAt: AT };
         const html = '<h1>Fresh bread</h1><p>We bake 12 loaves each morning, open since 2019.</p><a href="/prices">Prices</a>';
@@ -193,6 +201,34 @@ describe("a website that opens on one of its two names", () => {
     // One website, one key: the row every other reader looks for.
     expect(rows[0]).toMatchObject({ cacheKey: BARE, payload: { url: WWW, openedAt: WWW } });
     expect(read.answersAt).toBeUndefined();
+  });
+
+  const HTTP = "http://example.com/", HTTP_WWW = "http://www.example.com/";
+  it("is read on http where nothing takes a connection on https, everything beside it too", async () => {
+    const { read, asked, robots, rows } = await scan({ [BARE]: "refused", [WWW]: "refused" });
+    expect([asked, robots]).toEqual([[BARE, WWW, HTTP, `${HTTP}prices`], ["http://example.com"]]);
+    expect(read).toMatchObject({ homeRefusal: null, openedAt: HTTP });
+    expect(rows[0]).toMatchObject({ cacheKey: BARE, payload: { url: HTTP, openedAt: HTTP } });
+    // A name in no DNS is on http no more than on https.
+    expect((await scan({ [BARE]: "dns", [WWW]: "refused" })).asked).toEqual([BARE, WWW, HTTP_WWW, `${HTTP_WWW}prices`]);
+    expect((await scan({ [BARE]: "refused", [WWW]: "dns", [HTTP]: "refused" })).asked).toEqual([BARE, WWW, HTTP]);
+    expect((await scan({ [BARE]: "dns", [WWW]: "dns" })).asked).toEqual([BARE, WWW]);
+  });
+
+  it("never asks for http where a certificate is not the website's, or a name is slow", async () => {
+    const forms: Readonly<Record<string, Answer>>[] = [{ [BARE]: "certificate", [WWW]: "refused" }, { [BARE]: "refused", [WWW]: "certificate" }, { [BARE]: "certificate", [WWW]: "certificate" }, { [BARE]: "refused", [WWW]: "timeout" }];
+    for (const servers of forms) {
+      const { read, asked } = await scan(servers);
+      expect([asked, read.homeRefusal]).toEqual([[BARE, WWW], "refused"]);
+    }
+    expect((await scan({ [BARE]: "certificate" })).read.openedAt).toBe(WWW);
+  });
+
+  it("is read on www where the lookup of the bare name never comes back", async () => {
+    waiting = ["example.com"];
+    expect((await scan({ [BARE]: "timeout" })).read.openedAt).toBe(WWW);
+    waiting = ["example.com", "www.example.com"];
+    expect((await scan({ [BARE]: "timeout" })).asked).toEqual([BARE]);
   });
 
   it("asks once, and reads as before, where the first name opens or moves the reader on", async () => {
@@ -217,7 +253,7 @@ describe("a website that opens on one of its two names", () => {
 
   it("keeps the first name's failure where neither opens", async () => {
     for (const other of ["dns", "refused", "timeout"] as const) {
-      expect((await scan({ [BARE]: "refused", [WWW]: other })).read.homeRefusal).toBe("refused");
+      expect((await scan({ [BARE]: "refused", [WWW]: other, [HTTP]: "refused", [HTTP_WWW]: "refused" })).read.homeRefusal).toBe("refused");
     }
   });
 

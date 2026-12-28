@@ -190,6 +190,23 @@ describe("readRobots is unchanged when called outside a scope", () => {
   });
 });
 
+describe("a read that is refused says whether the server took the connection", () => {
+  const refusedAfter = async (steps: (socket: EventEmitter, req: EventEmitter) => void, connecting = true) => {
+    vi.spyOn(https, "request").mockImplementation((() => {
+      const req = Object.assign(new EventEmitter(), { end: () => undefined, destroy: vi.fn() }), socket = Object.assign(new EventEmitter(), { connecting });
+      queueMicrotask(() => (req.emit("socket", socket), steps(socket, req), req.emit("error", new Error("refused"))));
+      return req;
+    }) as unknown as typeof https.request);
+    return safeFetch(ORIGIN, { respectRobots: false });
+  };
+
+  it("says so for a certificate that is not the site's and a connection that breaks, and not where nothing takes one", async () => {
+    expect(await refusedAfter((socket) => socket.emit("connect"))).toMatchObject({ ok: false, reason: "refused", connected: true });
+    expect(await refusedAfter(() => undefined, false)).toMatchObject({ reason: "refused", connected: true });
+    expect(await refusedAfter(() => undefined)).not.toHaveProperty("connected");
+  });
+});
+
 describe("what is read of a robots.txt", () => {
   const policy = (text: string) => ({ ok: true as const, origin: ORIGIN, readAt: new Date(0), absent: false, ...parseRobotsTxt(text) });
   const filler = "# a line that says nothing to any reader\n".repeat(12_800); // just over Google's limit

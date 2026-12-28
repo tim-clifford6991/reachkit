@@ -1,7 +1,6 @@
 // SPEC §2 *The free first page*, its two forms: the website, stored at once, then the email address, stored as that website's lead.
 // An address is never confirmed: one that has had its page is answered in the same words whatever we hold, and its link goes by mail alone.
 import { signToken, readToken } from "@/lib/crypto/keys";
-import { resolvesInDns } from "@/lib/egress";
 import { takeLimits } from "@/lib/limits";
 import { ADDRESS_FORM } from "@/lib/mail/leads/capture";
 import { leadStore, type LeadRow } from "@/lib/mail/leads/store";
@@ -10,6 +9,7 @@ import type { RefTag } from "@/lib/analytics/ref";
 import type { NetworkKey } from "@/lib/scan/admission";
 import { parseDomain, type DomainProblem } from "@/lib/scan/domain";
 import { isDomainRemoved, siteHolds } from "@/lib/scan/removal";
+import { websiteResolves } from "@/lib/site-address";
 import { isTestCustomer } from "@/lib/test-customer/mark";
 import { nextDay, standingOf } from "./standing";
 import { changeIdle, holdPage, holdWithWords, insertVisit, pageRowFor, visitOf, type PageRow } from "./store";
@@ -30,7 +30,7 @@ export async function enterWebsite(a: { typed: string; network: NetworkKey; ref:
   const domain = parsed.domain;
   if (isTestCustomer(domain)) return { kind: "refused", because: "no_public_suffix" };
   if (!(await takeLimits("first_page_site", { network: a.network }))) return { kind: "refused", because: "limited" };
-  const found = await Promise.race([resolvesInDns(domain), new Promise<true>((resolve) => setTimeout(() => resolve(true), LOOKUP_MS))]);
+  const found = await Promise.race([websiteResolves(domain), new Promise<true>((resolve) => setTimeout(() => resolve(true), LOOKUP_MS))]);
   if (!found) return { kind: "refused", because: "not_found" };
   const visitId = await insertVisit({ domain, network: a.network, ref: a.ref, cameFrom: a.cameFrom });
   if (await hasNone(domain)) return { kind: "refused", because: "none" };

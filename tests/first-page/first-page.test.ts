@@ -72,7 +72,7 @@ const checked = (sent: string) => ({
   })),
 });
 
-const world = vi.hoisted(() => ({ calls: [] as string[], down: new Set<string>(), unknown: [] as string[], harmful: [] as string[], whole: {} as object, skips: 0, adds: "", answer: "", restores: false, clean: false, looks: Infinity, tokens: 6000, mends: true, slow: false, free: 0, cents: 0, ledger: new Map<string, unknown>(), online: true, prompts: {} as Record<string, { system: string; user: string }> }));
+const world = vi.hoisted(() => ({ calls: [] as string[], down: new Set<string>(), unknown: [] as string[], harmful: [] as string[], whole: {} as object, skips: 0, adds: "", answer: "", restores: false, clean: false, looks: Infinity, tokens: 6000, mends: true, slow: false, wwwOnly: false, asked: [] as string[], free: 0, cents: 0, ledger: new Map<string, unknown>(), online: true, prompts: {} as Record<string, { system: string; user: string }> }));
 
 vi.mock("@anthropic-ai/sdk", () => ({
   default: class {
@@ -105,10 +105,19 @@ vi.mock("@/lib/locale/language", async (original) => {
 vi.mock("@/lib/egress/safe-fetch", async (original) => ({
   ...(await original<object>()),
   safeFetch: async (url: string) => {
-    const html = world.online ? SITE[url] : undefined;
+    if (world.wwwOnly) {
+      world.asked.push(url);
+      if (!url.startsWith("https://www.")) return { ok: false, reason: "refused", url, readAt: new Date() };
+    }
+    const html = !world.online ? undefined : SITE[url.replace("//www.", "//")];
     return html === undefined ? { ok: false, reason: "timeout", url, readAt: new Date() } : { ok: true, status: 200, url, html, bytes: html.length, readAt: new Date(), headers: { "content-type": "text/html" } };
   },
 }));
+vi.mock("@/lib/egress/robots", async (original) => ({
+  ...(await original<object>()),
+  readRobots: async (origin: string) => ({ ok: true, origin, readAt: new Date(), absent: false, disallowsAll: false, disallowedAgents: {}, sitemaps: world.wwwOnly ? [`${origin}/karte.xml`] : [] }),
+}));
+vi.mock("@/lib/egress/dns", () => ({ resolvesInDns: async () => true }));
 vi.mock("@/lib/db", () => {
   const rows = { select: () => rows, eq: () => rows, limit: async () => ({ data: [{ cost_cents: world.cents, site_id: null }], error: null }) };
   return { dbAdmin: () => ({ rpc: async () => ({ data: world.free, error: null }), from: () => rows }) };
@@ -140,7 +149,7 @@ const run = (a: Partial<FirstPageInput> = {}) =>
   firstPage({ scanId: "row", website: "muehlenbrot-beispiel.de", upTo: "page", saved, save: async (kept) => void (saved = stored(kept)), onStage: async (stage) => void stages.push(stage), ...a });
 
 beforeEach(() => {
-  Object.assign(world, { calls: [], free: 0, cents: 0, online: true, prompts: {}, unknown: [], harmful: [], whole: {}, skips: 0, adds: "", answer: "", restores: false, clean: false, looks: Infinity, tokens: 6000, mends: true, slow: false });
+  Object.assign(world, { calls: [], free: 0, cents: 0, online: true, prompts: {}, unknown: [], harmful: [], whole: {}, skips: 0, adds: "", answer: "", restores: false, clean: false, looks: Infinity, tokens: 6000, mends: true, slow: false, wwwOnly: false, asked: [] });
   vi.restoreAllMocks();
   world.down.clear();
   world.ledger.clear();
@@ -288,6 +297,17 @@ describe("the free first page", () => {
     Object.assign(world, { cents: 0, free: FREE_DAY_C });
     expect(await run()).toMatchObject({ reason: "day_budget_used", retry: "tomorrow" });
     expect(world.calls).toEqual([]);
+  });
+
+  it("reads a website that opens on www alone from there, its own sitemap too, and records that address with the visitor's words", async () => {
+    world.wwwOnly = true;
+    const site = () => (saved as unknown as { site: { domain: string; pages: { url: string }[] } }).site;
+    expect((await run({ upTo: "read" })).kind).toBe("read");
+    expect(site().domain).toBe("muehlenbrot-beispiel.de");
+    expect(site().pages.every(({ url }) => url.startsWith("https://www."))).toBe(true);
+    expect(world.asked).toContain("https://www.muehlenbrot-beispiel.de/karte.xml");
+    expect((await run({ upTo: "read", sentence: `Mühlenbrot ist eine Bäckerei in Ottersbach. ${LAST}` })).kind).toBe("read");
+    expect(site().pages.map(({ url }) => url)).toEqual(["https://www.muehlenbrot-beispiel.de/"]);
   });
 
   it("writes from the visitor's own words where the website cannot be read", async () => {

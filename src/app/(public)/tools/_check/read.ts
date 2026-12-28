@@ -1,10 +1,11 @@
-// What every free tool reads: one public page, named by its visitor, fetched once through
+// What every free tool reads: one public page, named by its visitor, read where its website opens through
 // `safeFetch` (the scan's own guarded reader: public addresses only, robots.txt respected, a size
 // and time cap). No vendor is called and nothing is stored, so a check costs nothing.
 import { safeFetch } from "@/lib/egress";
 import { takeLimits } from "@/lib/limits";
 import { networkKeyOf } from "@/lib/scan/admission";
 import { parseDomain } from "@/lib/scan/domain";
+import { openSite } from "@/lib/site-address";
 
 /** One page as served. */
 export interface SitePage {
@@ -49,8 +50,8 @@ export async function readPage(raw: string, requestHeaders: Pick<Headers, "get">
   if (!(await takeLimits("tool_check", { network: networkKeyOf(requestHeaders) }))) {
     return { ok: false, problem: "limit" };
   }
-  const outcome = await safeFetch(url, { timeoutMs: 8000, userAgent: "reachkit-measure" });
-  if (!outcome.ok) return { ok: false, problem: outcome.reason === "robots_disallowed" ? "robots" : "read", url };
+  const { outcome, openedAt } = await openSite(url, (at) => safeFetch(at, { timeoutMs: 8000, userAgent: "reachkit-measure" }));
+  if (!outcome.ok) return { ok: false, problem: outcome.reason === "robots_disallowed" ? "robots" : "read", url: openedAt ?? url };
   if (outcome.html.trim() === "") return { ok: false, problem: "read", url };
   return { ok: true, url: outcome.url, status: outcome.status, html: outcome.html, headers: outcome.headers };
 }

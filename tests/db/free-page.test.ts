@@ -11,7 +11,7 @@ process.env.SUPABASE_SERVICE_ROLE_KEY = SERVICE_ROLE_KEY;
 
 const { written } = vi.hoisted(() => ({ written: [] as string[] }));
 vi.mock("@/lib/mail/send", () => sendMock());
-vi.mock("@/lib/egress", async (original) => ({ ...(await original<object>()), resolvesInDns: async () => true }));
+vi.mock("@/lib/egress", async (original) => ({ ...(await original<object>()), resolvesInDns: async (host: string) => !["only-www.com", "nowhere.com", "www.nowhere.com"].includes(host) }));
 vi.mock("@/lib/first-page", () => ({
   firstPage: async (a: FirstPageInput): Promise<FirstPageResult> => {
     if (a.sentence === undefined && a.website.startsWith("unreadable")) return { kind: "failed", reason: "site_unreadable", why: "", retry: "no", cents: 0 };
@@ -65,6 +65,11 @@ it("one website is written once, for two visitors and a job delivered twice, and
   expect(written).toEqual(["bakery.com"]);
   expect(new Set(sendCalls.map((mail) => (mail as unknown as { event: string }).event))).toEqual(new Set([first, second]));
   expect(one("select string_agg(distinct first_page_state, ',') from leads;")).toBe("sent");
+});
+
+it("a website that exists on www alone gets its page under its own name, and one that exists nowhere gets none", async () => {
+  expect(one(`select domain from scans where id = '${await visit("https://www.only-www.com/menu", "net-w")}';`)).toBe("only-www.com");
+  await expect(visit("nowhere.com", "net-w")).rejects.toThrow("not_found");
 });
 
 it("an address that had its page is answered the same for any website, and gets no second page", async () => {
