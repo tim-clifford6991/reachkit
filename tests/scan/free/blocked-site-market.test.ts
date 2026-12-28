@@ -77,6 +77,8 @@ vi.mock("@/lib/egress/safe-fetch", () => ({
     headers: served.headers,
   }),
 }));
+// A slow server is one whose name resolves.
+vi.mock("@/lib/egress/dns", () => ({ resolvesInDns: async () => true }));
 vi.mock("@/lib/egress/robots", () => ({
   readRobots: async (origin: string): Promise<RobotsPolicy> => ({
     ok: true,
