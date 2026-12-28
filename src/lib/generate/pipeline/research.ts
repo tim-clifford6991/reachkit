@@ -65,7 +65,7 @@ import type { Locale } from "@/lib/locale/locales";
 import type { NewsRow, SerpOrganicRow } from "@/lib/vendors/dataforseo/types";
 import { inTurn, newestCredible, ownPagesFirst } from "./claims";
 import { PRICE_RE } from "../price";
-import { byTier, cappedSites, compares, mixOf, namedIn, pressWire, rivalsInScope, sameSite, tiered, withRoom, type SourceMix, type SourceTier } from "./source-tier";
+import { byTier, cappedSites, compares, mixOf, namedIn, pressWire, rivalsInScope, sameSite, sharesName, tiered, withRoom, type SourceMix, type SourceTier } from "./source-tier";
 import { readClaims, type SourceLabel } from "./claims-read";
 import { pickSources } from "./source-pick";
 import { listingOnly, toOriginals } from "./original";
@@ -337,6 +337,8 @@ export async function researchMarket(
     /** The site's country and language: every search this step buys is made in it. */
     locale: Locale;
     domain: string;
+    /** The business's name: a site that goes by it is somebody else's. */
+    name?: string | null;
     /** The target search and every search the row absorbed. */
     searches: readonly string[];
     report: StoredReport;
@@ -371,7 +373,6 @@ export async function researchMarket(
   const own = hostOf(a.domain);
   const inForce = [...new Set(a.rivals.map((rival) => rival.trim().toLowerCase()).filter((rival) => /^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(rival)))]
     .filter((rival) => !sameSite(rival, own));
-  const notOurs = (url: string): boolean => hostOf(url) !== "" && !sameSite(hostOf(url), own);
   const readRival = async (domain: string) => {
     // The rival's own links and sitemap say where its pages are.
     const [home, sitemap] = await Promise.all([fetchBody(`https://${domain}/`), sitemapOf(domain)]);
@@ -386,27 +387,30 @@ export async function researchMarket(
     return { domain, home: home === null ? "" : visibleText(home.html), rows };
   };
   const same = (left: string, right: string): boolean => sameSite(left, right) || sameSite(right, left);
+  // Another business under this one's name is no option and no source, unless the business lists it as a competitor.
+  const namesake = (product: { domain: string; name?: string }): boolean => sharesName(product, { domain: own, name: a.name }) && !inForce.some((rival) => same(product.domain, rival));
+  const notOurs = (url: string): boolean => hostOf(url) !== "" && !sameSite(hostOf(url), own) && !namesake({ domain: registrableDomain(url) ?? hostOf(url) });
 
   // 1. The network, in parallel: the top results, each rival's two pages, then on a page that compares options the products
   //    its top results name. The target's SERP, bought once first, gives today's results and what buyers ask.
-  const stored = a.urls?.length ? [...a.urls] : storedTopTen(a.report, a.searches);
+  const stored = (a.urls?.length ? [...a.urls] : storedTopTen(a.report, a.searches)).filter(notOurs);
   // A stored list short of the page's sources is topped up from today's results.
   const short = stored.length < a.sources;
   let pending = false;
   const [targetRead, ...lookReads] = researchSerps({ ...a, target }, RESEARCH.queueWaitS * 1000).map((read) => ({ ...read, onFailure: (failed: { taskId?: string }) => void (pending ||= failed.taskId !== undefined) }));
   const beside = a.questions === true || short ? await askedBeside(c, targetRead!) : null;
-  const topTen = [...new Set([...stored, ...(short ? (beside?.organic ?? []) : [])])].filter(notOurs);
+  const topTen = [...new Set([...stored, ...(short ? (beside?.organic ?? []).filter(notOurs) : [])])];
   // The own pages read, only of the rivals the page is about: eight products on a listicle, four on any other page.
   const bound = a.options === true ? RESEARCH.options : RESEARCH.rivals;
   // On a page that compares, a product the search names is read from its own site, listed or not: the result spelling its name.
-  const sites = [...topTen, ...(beside?.organic ?? [])].map(registrableDomain).filter((domain): domain is string => domain !== null && !isPlatformDomain(domain) && !sameSite(domain, own));
+  const sites = [...topTen, ...(beside?.organic ?? []).filter(notOurs)].map(registrableDomain).filter((domain): domain is string => domain !== null && !isPlatformDomain(domain));
   const first = [...new Set([...rivalsInScope(inForce, a), ...(compares({ target, options: a.options }) ? namedIn(target, sites.filter((domain) => !inForce.some((rival) => same(domain, rival))).map((domain) => ({ domain }))) : [])])].slice(0, bound);
   // The week's other pages, read at 0¢: a site cited on enough of them ranks last here (`a.page` ends in its date).
   const capped = a.page === undefined ? new Set<string>() : await cappedSites(a.siteId, own, /\d{4}-\d{2}-\d{2}$/.exec(a.page)?.[0] ?? a.today.toISOString().slice(0, 10));
   const [topReads, firstReads] = await Promise.all([Promise.all(topTen.map((url) => readPage(c, url))), Promise.all(first.map(readRival))]);
   const readable = topReads.filter((read) => read !== null);
   // The products named on the top results already read, up to `namedFrom` of them; the claim calls still read `topResults`.
-  const named = a.options === true ? namedProducts(readable.slice(0, RESEARCH.namedFrom), own) : [];
+  const named = a.options === true ? namedProducts(readable.slice(0, RESEARCH.namedFrom), own).filter((product) => !namesake(product)) : [];
   const names = new Map<string, string>(named.map((product) => [product.domain, product.name]));
   // The product an alternatives search is about: a rival in force, a product the results name, or a site of the top ten.
   const baseline =
@@ -486,7 +490,7 @@ export async function researchMarket(
 
   // A repeated figure goes to its original at 0¢ or goes. Then best tier first, newest credible first and one claim a page in turn inside each, own pages leaving room.
   const tiers = { rivals: inForce, products: [...inForce, ...named.map((product) => product.domain)], pages, capped };
-  const sourced = await toOriginals(ownPagesFirst(facts), pages, languagePack(a.locale.language).reported, (url) => readPage(c, url));
+  const sourced = await toOriginals(ownPagesFirst(facts), pages, languagePack(a.locale.language).reported, async (url) => (namesake({ domain: registrableDomain(url) ?? hostOf(url) }) ? null : readPage(c, url)));
   const ordered = withRoom(byTier(newestCredible(tiered(sourced, tiers), a.today), (tier) => inTurn(tier, pages)), RESEARCH.briefFacts, RESEARCH.outsideRoom);
   for (const fact of ordered) if (fact.capped === true) skipped.add(registrableDomain(fact.url) ?? hostOf(fact.url));
   const minimum = compares({ target, options: a.options }) ? 1 : 2;
