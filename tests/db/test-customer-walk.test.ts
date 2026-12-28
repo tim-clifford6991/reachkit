@@ -4,7 +4,7 @@ import { afterAll, beforeAll, expect, it, vi } from "vitest";
 import type { SentMail } from "../journeys/harness";
 import { applyEnvFixture } from "../mail/env-fixture";
 import { acceptanceFor, writeEvidence } from "../ui/layout/seed-rows";
-import { applyMigrations, loopbackFetch, psql, psqlRows, resetSchema, REST_URL, SERVICE_ROLE_KEY } from "./substrate";
+import { applyMigrations, loopbackFetch, psql, psqlRows, resetSchema, REST_URL, SERVICE_ROLE_KEY, reloadRestSchema } from "./substrate";
 
 applyEnvFixture();
 process.env.SUPABASE_URL = REST_URL;
@@ -134,7 +134,7 @@ beforeAll(async () => {
   applyMigrations();
   // The hosted project's default privileges let the service role delete from every table; a plain Postgres states none.
   for (const [table] of psqlRows("select relname from pg_class where relnamespace = 'public'::regnamespace and relkind = 'r' and not has_table_privilege('service_role', oid, 'delete');")) run(`grant select, delete on ${table} to service_role;`);
-  run("notify pgrst, 'reload schema';");
+  reloadRestSchema();
   vi.stubGlobal("fetch", (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input instanceof Request ? input.url : input);
     if (!url.startsWith("http://127.0.0.1")) bought.push(url);
@@ -142,8 +142,6 @@ beforeAll(async () => {
   });
   await (await import("../journeys/harness")).captureMail(inbox);
   await seedOwnSite();
-  const { dbAdmin } = await import("@/lib/db");
-  await vi.waitFor(async () => expect((await dbAdmin().from("sites").select("id")).error).toBeNull(), { timeout: 10_000, interval: 250 });
   before = everything();
 }, 60_000);
 afterAll(() => vi.unstubAllGlobals());
