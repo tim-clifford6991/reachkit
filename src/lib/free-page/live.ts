@@ -79,10 +79,11 @@ async function draftsOf(opportunityId: string): Promise<{ state: string }[]> {
 /** A page the customer stopped is not brought back. */
 const drafted = async (opportunityId: string): Promise<boolean> => (await draftsOf(opportunityId)).length > 0;
 
+/** The question's topic: the done one first, since a later pass may open another beside it. */
 async function topicOf(siteId: string, question: string): Promise<{ id: string; status: string; stopped: boolean } | null> {
-  const { data, error } = await dbAdmin().from("opportunities").select("id, status, stopped").eq("site_id", siteId).eq("target_query", question).eq("family", "write").limit(1);
+  const { data, error } = await dbAdmin().from("opportunities").select("id, status, stopped").eq("site_id", siteId).eq("target_query", question).eq("family", "write");
   if (error !== null) throw new Error(`free-page.topicOf: ${error.message}`);
-  return data[0] ?? null;
+  return data.find((row) => row.status === "done") ?? data[0] ?? null;
 }
 
 /** Whether the customer put the page on their own website themselves, as the newest check read it. A page it no longer found, or one of ours, is none. */
