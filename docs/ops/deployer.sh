@@ -54,7 +54,7 @@ if [ -n "$DRY" ]; then
   ask_rescore(){ echo "rescore $1" >> $S/dry.calls; echo "${DEPLOYER_DRY_RESCORE:-202}"; }
   tell_failed(){ echo "tell $1" >> $S/dry.calls; echo 200; }
   hm(){ echo "${DEPLOYER_HM:-0000}"; }
-  gh(){ case "$1 $2" in "issue list") echo "${DEPLOYER_DRY_OPEN:-}" ;; "issue "*) echo "gh issue $2 | ${*: -1}" | tr '\n' ' ' >> $S/dry.calls; echo >> $S/dry.calls ;;
+  gh(){ case "$1 $2" in "issue list") echo "${DEPLOYER_DRY_OPEN:-}" ;; "issue "*) echo "gh issue $2 | ${*: -1}" | tr '\n' ' ' >> $S/dry.calls; echo >> $S/dry.calls; [ -z "${DEPLOYER_DRY_GH_FAIL:-}" ] ;;
         "api "*) echo "${DEPLOYER_HEAD:-$(command gh "$@")}" ;; *) command gh "$@" ;; esac; }
 fi
 unlisted(){ # $1 = the commit to ship: each migration it adds to production's that $S/migrations-applied.txt does not call applied or later.
@@ -66,10 +66,13 @@ unlisted(){ # $1 = the commit to ship: each migration it adds to production's th
   for f in $added; do f=${f##*/}
     awk -v f="$f" '$1==f && ($2=="applied" || $2=="later"){ok=1} END{exit !ok}' "$S/migrations-applied.txt" 2>/dev/null || echo "$f"; done | paste -sd' '; }
 schema_ready(){ # $1 = the commit to ship; false while it waits for a migration, told once for each set of files
-  local m; m=$(unlisted "$1"); [ -z "$m" ] && { rm -f $S/deploy-prod.waits; return 0; }
-  [ "$(cat $S/deploy-prod.waits 2>/dev/null)" = "$m" ] && return 1
-  echo "$m" > $S/deploy-prod.waits; echo "$(stamp) production deploy of $1 waits: not in migrations-applied.txt: $m" >> $L
-  TITLE="[deploy] production waits for a migration" file_issue "Production waits at \`$1\` until these are applied and listed in \`state/migrations-applied.txt\`: \`$m\`"; return 1; }
+  # The mark is stored before GitHub is asked, so a disk that keeps nothing asks nothing; a refused ask is tried again after an hour.
+  local m held w=$S/deploy-prod.waits; m=$(unlisted "$1"); [ -z "$m" ] && { rm -f "$w"; return 0; }
+  held=$(cat "$w" 2>/dev/null); [ "$held" = "$m"$'\ntold' ] && return 1
+  if [ "$held" = "$m" ]; then [ -n "$(find "$w" -mmin -60 2>/dev/null)" ] && return 1; else echo "$(stamp) production deploy of $1 waits: not in migrations-applied.txt: $m" >> $L; fi
+  { echo "$m" > "$w"; } 2>/dev/null || return 1
+  TITLE="[deploy] production waits for a migration" file_issue "Production waits at \`$1\` until these are applied and listed in \`state/migrations-applied.txt\`: \`$m\`" && echo told >> "$w"
+  return 1; }
 poll(){ local st _i; for _i in $(seq 1 60); do st=$(inspect "$1" | grep -m1 -oE "Ready|Error|Canceled"); [ -n "$st" ] && break; sleep 20; done; echo "${st:-timeout}"; }
 check(){ # $1 base url, $2 sha, $3 tree name; prints "pass", or "red <step>" and the failed line
   local t=$WT/$3-$2 out rc=1 line step
