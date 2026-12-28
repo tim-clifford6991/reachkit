@@ -26,6 +26,7 @@ const ADDRESS_MOVED_PREHEADER = "mail.account.address_moved.preheader" satisfies
 const ADDRESS_MOVED = "mail.account.address_moved" satisfies CopyKey;
 const NO_SECOND_SUBSCRIPTION = "mail.account.no_second_subscription" satisfies CopyKey;
 const SECOND_ENDS_ON = "mail.account.second_purchase.ends_on" satisfies CopyKey;
+const SECOND_ASK = "mail.account.second_purchase.ask" satisfies CopyKey;
 const REACH_A_PERSON = "mail.account.reach_a_person" satisfies CopyKey;
 const DELETED_SUBJECT = "mail.account.deleted.subject" satisfies CopyKey;
 const DELETED_STILL_LIVE = "mail.account.deleted.still_live" satisfies CopyKey;
@@ -88,7 +89,7 @@ export function buildChaseWithLink(a: { href: string; place?: number | null }): 
   };
 }
 
-/** A second charged purchase bought no second subscription, and the person who will refund it is named. `endsOn`: the day the
+/** A second charged purchase bought no second subscription, and where to ask about that payment. `endsOn`: the day the
  *  running one ends, where they had cancelled it. */
 export function buildSecondPurchase(endsOn: string | null = null): AccountMail {
   return {
@@ -98,7 +99,7 @@ export function buildSecondPurchase(endsOn: string | null = null): AccountMail {
       { block: "heading", text: SECOND_PURCHASE_HEADING },
       { block: "paragraph", text: NO_SECOND_SUBSCRIPTION },
       ...(endsOn === null ? [] : [{ block: "paragraph", text: SECOND_ENDS_ON, vars: { date: endsOn } } as const]),
-      { block: "notice", text: REACH_A_PERSON },
+      { block: "notice", text: SECOND_ASK },
     ],
   };
 }

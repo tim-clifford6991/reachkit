@@ -29,6 +29,7 @@ const BACK_ONE = "mail.cameBack.one" satisfies CopyKey;
 const BACK_PAGES = "mail.cameBack.pages" satisfies CopyKey;
 const BACK_PAUSED = "mail.cameBack.paused" satisfies CopyKey;
 const BACK_DNS = "mail.cameBack.dns" satisfies CopyKey;
+const BACK_REASON = "mail.reason.cameBack" satisfies CopyKey;
 const REACH_A_PERSON = "mail.account.reach_a_person" satisfies CopyKey;
 const PLACE = "offer.billing.place" satisfies CopyKey;
 const FOUNDER = "mail.founder.paid" satisfies CopyKey;
@@ -79,15 +80,15 @@ export function buildCameBack(a: { href: string; address: string } & CameBack): 
   return {
     subject: BACK_SUBJECT,
     preheader: PAID_PREHEADER,
-    reason: REASON,
+    reason: BACK_REASON,
     blocks: [
       { block: "heading", text: BACK_HEADING },
       say(BACK_LINE),
       say(BACK_ONE),
       ...(a.hosting ? [say(BACK_PAGES)] : []),
-      ...(a.paused ? [say(BACK_PAUSED)] : []),
       // The Goodbye mail told them the record could go.
       ...(a.hosting && a.paused ? [say(BACK_DNS)] : []),
+      ...(a.paused ? [say(BACK_PAUSED)] : []),
       ...signInAction(ACTION, a.href),
       { block: "facts", items: [{ label: FACT_FOR, value: a.address }] },
       { block: "notice", text: REACH_A_PERSON },
