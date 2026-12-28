@@ -195,7 +195,7 @@ beforeEach(() => {
     return {
       written: true,
       title: a.page.title, card: { ...reportState().report.freePage, counts: { pagesRead: 23 } },
-      markdown: `# ${a.page.title}\n\nThe finished page, written for ${a.page.targetQuery}.\n\n## Why it fits\n\nOne part.`,
+      markdown: `# ${a.page.title}\n\nThe finished page, written for ${a.page.targetQuery}. This sentence ${"runs on and ".repeat(20)}ends.\n\n## Why it fits\n\nOne part.`,
     };
   });
 
@@ -345,6 +345,7 @@ describe('"Email me the full page" → lead → first page → a follow-up that 
     // model text.
     expect(mail.html).toContain(THE_PAGE.title);
     expect(mail.html).toContain("The finished page, written for amplitude alternative.");
+    expect(mail.html).not.toContain("This sentence");
     expect(mail.html).toContain(`mail.firstPage.first_of_n(${THE_PAGE.pagesFound})`);
     // Both bodies, one request.
     expect(mail.text).toContain(THE_PAGE.title);
