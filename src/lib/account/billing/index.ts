@@ -15,7 +15,7 @@
 //
 // `billingStore` is exported for the suites alone: nothing in `src/` outside
 // this module imports it, which `tests/account/billing/single-gate.test.ts` holds.
-export { accessCause, accountsWithAccess, hasActiveAccess, sitesWithActiveAccess, type AccessCause } from "./gate";
+export { accessCause, accountsWithAccess, hasActiveAccess, payingSitesAt, sitesWithActiveAccess, type AccessCause } from "./gate";
 export { accessEndedAt, NO_PLAN_RUNNING, type AccessAccount } from "./status";
 export { servingStateOf } from "./hosted-serving";
 export {
@@ -45,6 +45,7 @@ export {
 } from "./hosting-end";
 export { sendHostingEndNotice, type HostingNoticeOutcome } from "./hosting-notices";
 export {
+  accountsRenewing,
   billingStore,
   supabaseBillingStore,
   type BillingStore,
