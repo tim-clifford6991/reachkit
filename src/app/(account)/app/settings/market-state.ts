@@ -11,6 +11,7 @@
 // remove-a-rival answer the same three things: nothing yet, saved, or
 // refused with a line and the value kept.
 import type { CopyKey } from "@/lib/presentation/copy";
+import type { SaveDomainResult } from "@/lib/market/changes";
 import type { RivalRefusal } from "@/lib/market/setup/rivals";
 
 /** The native `name` on each field. Internal, not sentences: they are wire names a browser puts in
@@ -48,12 +49,12 @@ export type MarketRemeasureState =
 
 export const MARKET_REMEASURE_INITIAL: MarketRemeasureState = { answer: "idle" };
 
-/** `saveDomain`'s one refusal. A single member and still a map, for the reason the five below are
- * one: the union is the engine's, so a second refusal there is a compile error here rather than a
- * refusal that says nothing. */
+/** `saveDomain`'s refusals, a map for the reason the five below are one: a new refusal in the engine
+ * is a compile error here rather than a refusal that says nothing. */
 export const DOMAIN_REFUSAL_KEY = {
   unreachable: "settings.market.refused.unreachable",
-} as const satisfies Record<"unreachable", CopyKey>;
+  held: "setup.address.refused.held",
+} as const satisfies Record<Extract<SaveDomainResult, { ok: false }>["because"], CopyKey>;
 
 /** `addRival`'s own five ("the same rules"), each with this screen's own sentence. Total over
  * `RivalRefusal`, so a sixth refusal in `setup/rivals.ts` does not reach a customer as silence. */
