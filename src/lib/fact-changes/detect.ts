@@ -57,6 +57,11 @@ const sentences = (text: string, language: Language): { text: string; figures: F
 /** Whether a day falls between a read and the next weekly one. */
 const before = (day: string, at: Date): boolean => day >= localDay(at, "UTC") && day <= addDays(localDay(at, "UTC"), 7);
 
+/** `reads` run oldest first. The pages this pass did not read whose last read gives a price and a day that was over a week off then and is not now: no pass has judged it. */
+export const unreadEnds = (reads: readonly PageRead[], now: Date, language: Language): string[] =>
+  [...new Map(reads.filter((read) => read.text.trim() !== "").map((read) => [read.url.replace(/\/+$/, ""), read])).values()]
+    .filter(({ text, at }) => at < now && daysNear(text, at).some((day) => before(day, now) && !before(day, at)) && figuresIn(text, language).some((figure) => figure.kind === "price")).map((read) => read.url);
+
 /** One passage a live page of ours states, with the page of the site it was read on. */
 export interface CitedFact {
   passage: string;

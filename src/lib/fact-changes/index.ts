@@ -19,7 +19,7 @@ import { opportunityById } from "@/lib/opportunities";
 import { holdOf, stoppedRefreshes } from "@/lib/publish/take-down/standing";
 import { addDays } from "@/lib/scan/weekly/week";
 import { correctPage, type PageOutcome } from "./correct";
-import { askedChanges, changedPages, endingKey, hash, lastTwoReads, stillOffered, stillStated, type FactChange } from "./detect";
+import { askedChanges, changedPages, endingKey, hash, lastTwoReads, stillOffered, stillStated, unreadEnds, type FactChange } from "./detect";
 import { mentionsOn, type LiveWords, type Mention, type Whose } from "./match";
 import { standingSettings } from "./settings";
 import { setAsideUnconfirmed } from "./stop";
@@ -48,7 +48,7 @@ interface Step {
 }
 
 /** What a pass's reads say the business changed, and what the customer changed in Settings, each stored as a set. */
-async function changesOf(a: { siteId: string; scanId: string; domain: string; untilMs: number }, locale: Locale) {
+async function changesOf(a: { siteId: string; scanId: string; domain: string; now: Date; untilMs: number }, locale: Locale) {
   const { language } = locale;
   const reads = (await readMeasuredText({ siteId: a.siteId, customerOnly: true, recent: FACT_CHANGE_RECENT_SCANS })).map((read) => ({ url: read.url, text: read.text, at: read.measuredAt, ...(read.rendered === true ? { rendered: true as const } : {}) }));
   const stands = await lastJudged(a.siteId, a.scanId), last = lastTwoReads(reads, stands), changed = changedPages(last, language, await citedFacts(a.siteId));
@@ -68,8 +68,8 @@ async function changesOf(a: { siteId: string; scanId: string; domain: string; un
   await setAsideUnconfirmed(a.siteId, found, judged);
   const settings = await standingSettings(a.siteId, a.domain), changes = [...found, ...settings];
   for (const change of changes) console.log(JSON.stringify({ event: "fact_change_set", siteId: a.siteId, set: change.key, kind: change.kind, old: change.old, was: change.was, now: change.now, url: change.url }));
-  // A page giving the end of a price that no call answered for: nothing can be made ready for that day.
-  const unread = changed.filter((page) => page.ends && !judged.includes(page.after.url)).map((page) => page.after.url);
+  // A page giving the end of a price that no call answered for, or that could not be fetched: nothing can be made ready for that day.
+  const unread = [...new Set([...changed.filter((page) => page.ends && !judged.includes(page.after.url)).map((page) => page.after.url), ...unreadEnds(reads, a.now, language)])];
   return { scanId: a.scanId, changes, settings, unread };
 }
 
@@ -82,7 +82,7 @@ export async function correctChangedFacts(step: Step): Promise<{ left: number }>
     const ending = pass === undefined ? await endingPrices(siteId, step.now) : [];
     if (pass === undefined && ending.length === 0) return { left: 0 };
     const locale = await siteLocale(siteId), { language } = locale;
-    const { changes, settings, scanId, unread } = pass === undefined ? { unread: [] as string[], changes: ending.filter((change) => change.key === endingKey(siteId, change)), settings: [] as FactChange[], scanId: ending[0]!.scan } : await changesOf({ siteId, untilMs: step.untilMs, ...pass }, locale);
+    const { changes, settings, scanId, unread } = pass === undefined ? { unread: [] as string[], changes: ending.filter((change) => change.key === endingKey(siteId, change)), settings: [] as FactChange[], scanId: ending[0]!.scan } : await changesOf({ siteId, now: step.now, untilMs: step.untilMs, ...pass }, locale);
     const a = { ...step, scanId };
     const store = generateStore();
     const [site, report] = await Promise.all([store.siteFacts(a.siteId), store.latestReport(a.siteId)]);

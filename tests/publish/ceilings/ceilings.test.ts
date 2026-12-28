@@ -274,8 +274,7 @@ describe.each(["owner@example.com", "customer@example.com"])("a changed fact's c
 
   beforeEach(() => {
     for (const level of ["log", "warn"] as const) vi.spyOn(console, level).mockImplementation(() => undefined);
-    installTransitionRpc(db); installSiteSpendRpc(db);
-    db.rpcs.set("fetches_spend_since", () => 0);
+    installTransitionRpc(db); installSiteSpendRpc(db); db.rpcs.set("fetches_spend_since", () => 0);
     dated = "ReachKit is €59 a month if you start by 15 Jan 2027, and €79 for new customers from 16 Jan.";
     createMock.mockReset().mockImplementation(async (request: { tools?: { name: string }[] }) => request.tools?.[0]?.name === "generate_fact_change" ? toolUseMessage({ changes: [{ page: 0, kind: "price", unit: "€", old: ["49"], now: dated }] }, 300, 60, "generate_fact_change") : toolUseMessage({ spans: Array.from({ length: 12 }, (_, id) => ({ id, text: dated })) }, 300, 60, "generate_fact_correct"));
     const [first, firstText] = read("f-0", "scan-1", "2026-11-23T04:00:00.000Z", "ReachKit is €49 a month.");
@@ -485,15 +484,16 @@ describe.each(["owner@example.com", "customer@example.com"])("a changed fact's c
     await correctChangedFacts({ siteId: "s1", now: new Date("2026-12-29T14:00:00.000Z"), untilMs: Date.now() + 60_000 });
     expect([versions().length, told.mock.calls]).toEqual([1 + more, []]);
     // The day before its price ends, a page with no version waiting is told to the owner, once.
-    versions().forEach((row) => void (row.state = "needs_attention"));
+    versions().forEach((row) => void (row.state = "needs_attention")); set.pages = (set.pages as Row[]).map((one) => ({ ...one, outcome: "left:spans" }));
     for (const at of ["2026-12-30T14:00:00.000Z", "2026-12-30T15:00:00.000Z"]) await correctChangedFacts({ siteId: "s1", now: new Date(at), untilMs: Date.now() + 60_000 });
     expect(told.mock.calls).toEqual([[{ occasion: "price-ending", domain: "reachkit.app", cause: "not-ready", day: "2026-12-31", urls: [LIVE] }]]);
   });
 
-  it("the owner is told once where the call that reads a price about to end fails, and never where a version waits", async () => {
-    const answers = (await endingPass(), createMock.getMockImplementation()!);
-    await correctChangedFacts({ siteId: "s1", now: new Date("2026-12-30T14:00:00.000Z"), untilMs: Date.now() + 60_000 });
+  it.each(["the call that reads a price about to end fails", "its page could not be fetched"])("the owner is told once where %s, and never where a version waits", async (why) => {
+    const answers = (await endingPass(), createMock.getMockImplementation()!); await correctChangedFacts({ siteId: "s1", now: new Date("2026-12-30T14:00:00.000Z"), untilMs: Date.now() + 60_000 });
     expect(told).not.toHaveBeenCalled();
+    // The answer already bought is served again, so it goes; a page not fetched has only its earlier read.
+    const [fetch, row] = why.startsWith("its") ? read("f-8", "scan-1", "2026-12-21T04:00:00.000Z", stated) : read("f-9", "scan-2", "2026-12-28T04:00:00.000Z", stated); db.seed("fetches", [fetch]); db.seed("fetch_text", [row]);
     db.seed("fact_changes", []); db.seed("drafts", db.rows("drafts").filter((row) => row.id === page.id)); createMock.mockReset().mockImplementation(async (request: { tools?: { name: string }[] }) => request.tools?.[0]?.name === "generate_fact_change" ? toolUseMessage({ changes: "none" }, 300, 60, "generate_fact_change") : answers(request));
     await pass("2026-12-28T05:00:00.000Z"); await pass("2026-12-28T05:00:00.000Z");
     expect([versions(), told.mock.calls]).toEqual([[], [[{ occasion: "price-ending", domain: "reachkit.app", cause: "unread", day: "2026-12-28", urls: ["https://reachkit.app/pricing"] }]]]);
