@@ -331,16 +331,16 @@ const signedOut = async <T>(read: () => Promise<T>): Promise<T> => {
 it("paid from Pricing with the address the page was mailed to, the site brings that page and its link tells its signed-in customer what happens next", async () => {
   const id = await lead("brought.com", "k1@example.com", "net-m");
   await deliver(id);
-  const site = await pay("K1@example.com");
+  const site = await pay("K1@example.com"), live = await import("@/lib/free-page/live"), connect = async () => live.pageToCome(site, await live.boughtPage(site));
   expect([one(`select domain from sites where id = '${site}';`), await bought(site), (await link(id))?.kind]).toEqual(["brought.com", "Who bakes for brought.com?", "setup"]);
   expect(await signedOut(() => link(id))).toEqual({ kind: "taken", domain: "brought.com" });
   await saveSetup(site, "brought.com");
   psql(["-v", "ON_ERROR_STOP=1", "-c", `update sites set setup_completed_at = now() where id = '${site}';`]);
-  expect(await link(id)).toEqual({ kind: "waits", domain: "brought.com", title: "Cakes from brought.com", at: null });
+  expect([await link(id), await connect()]).toEqual([{ kind: "waits", domain: "brought.com", title: "Cakes from brought.com", at: null }, { title: "Cakes from brought.com", first: false }]);
   expect(await signedOut(() => link(id))).toEqual({ kind: "taken", domain: "brought.com" });
   // Stopped by its customer, it is promised no more; with the plan ended, the link leads to sign-in.
   await (await import("@/lib/free-page/live")).owedTopic(site, new Date());
-  psql(["-v", "ON_ERROR_STOP=1", "-c", `update opportunities set stopped = true where site_id = '${site}';`]);
+  for (const ended of ["status = 'done'", "status = 'open', stopped = true"]) expect([run(`update opportunities set ${ended} where site_id = '${site}';`), await connect()][1]).toBeNull();
   expect((await link(id))?.kind).toBe("yours");
   psql(["-v", "ON_ERROR_STOP=1", "-c", "update users set plan_status = 'canceled', paid_through = now() - interval '1 day' where email = 'K1@example.com' or email = 'k1@example.com';"]);
   expect((await link(id))?.kind).toBe("taken");
@@ -401,14 +401,14 @@ it.each([["from Pricing", false], ["from its own Start", true]] as const)("a pag
 }, 30_000);
 
 it("the page a buyer read is their site's first draft once, as stored", async () => {
-  const { owedTopic, draftOwed } = await import("@/lib/free-page/live");
+  const { boughtPage, owedTopic, draftOwed, pageToCome } = await import("@/lib/free-page/live");
   const user = one("insert into users (email, plan_status, paid_through) values ('anna@example.com', 'active', now() + interval '1 year') returning id;");
   const site = one(`insert into sites (user_id, domain, timezone, provisioned_from_scan_id) values ('${user}', 'bakery.com', 'Europe/London', (select scan_id from leads where email = 'anna@example.com')) returning id;`);
   const topic = (await owedTopic(site, new Date()))!;
   const asked = { siteId: site, opportunity: { id: topic, targetQuery: "Who bakes for bakery.com?" }, publishDate: "2027-01-04" };
   const draft = await draftOwed(asked);
   expect(one(`select title || ' / ' || body_md || ' / ' || state || ' / ' || hard_rules_passed from drafts where id = '${draft}';`)).toBe("Cakes from bakery.com / We bake. / generating / true");
-  expect([await owedTopic(site, new Date()), await draftOwed(asked)]).toEqual([null, null]);
+  expect([await owedTopic(site, new Date()), await draftOwed(asked), await pageToCome(site, await boughtPage(site))]).toEqual([null, null, { title: "Cakes from bakery.com", first: true }]);
   // The run that made it died before review, and the hourly check ended the draft: the page is owed again.
   psql(["-v", "ON_ERROR_STOP=1", "-c", `update drafts set state = 'skipped', scheduled_for = null, transitions = '[{"from": "generating", "to": "skipped", "reason": "step_failed:interrupted"}]' where id = '${draft}'; update opportunities set status = 'open' where id = '${topic}';`]);
   expect(await owedTopic(site, new Date())).toBe(topic);
