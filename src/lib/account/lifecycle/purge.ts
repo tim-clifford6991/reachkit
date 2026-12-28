@@ -6,8 +6,8 @@
 // draft's grounding evidence … whose retention ends here — are no longer present in ReachKit's
 // stored data at all."
 //
-// **The purge is the only deleter.** Nothing else in this product issues a `DELETE` against a
-// customer's rows, and no foreign key in this schema carries a cascade that could do it by accident
+// **The purge is the only deleter of a customer's rows.** What a visitor gave the free page goes
+// through `src/lib/free-page/forget.ts`, which never takes what an account came from, and no foreign key in this schema carries a cascade that could do it by accident
 // — which is what makes this file's order the whole of the deletion sequence rather than one arm of
 // it.
 //
@@ -27,6 +27,7 @@
 // this module takes an explicit `now`, so no test needs a scheduler and no
 // cadence is stated twice.
 import { invalidateReport } from "@/lib/scan/report-cache";
+import { emptyAccountPages, forgetAccountPages } from "@/lib/free-page/forget";
 import { invalidateHosted } from "@/lib/publish/destinations/hosted/cache";
 import { AUTH_USERS_TABLE, HOSTED_HOSTS_TABLE, lifecycleStore, type PurgeTable } from "./store";
 
@@ -40,7 +41,7 @@ import { AUTH_USERS_TABLE, HOSTED_HOSTS_TABLE, lifecycleStore, type PurgeTable }
 const PURGE_ORDER: readonly {
   readonly table: PurgeTable;
   readonly column: string;
-  readonly from: "scanIds" | "siteIds" | "userIds" | "hostedHosts" | "ownDomains" | "freeReadIds";
+  readonly from: "scanIds" | "siteIds" | "userIds" | "hostedHosts" | "ownDomains" | "freeReadIds" | "pageLeadIds";
 }[] = Object.freeze([
   // The customer's corrections to what we read off their site — what they removed, added, reworded
   // and switched off. It carries no cascade, so this row is what removes it, and it must stand
@@ -81,6 +82,8 @@ const PURGE_ORDER: readonly {
   { table: "opportunities", column: "site_id", from: "siteIds" },
   // A lead captured against one of this site's own scans.
   { table: "leads", column: "scan_id", from: "scanIds" },
+  // What its owner gave for the free page. The visit itself follows its site, which names it.
+  { table: "leads", column: "id", from: "pageLeadIds" },
   { table: "scans", column: "site_id", from: "siteIds" },
   // How each draft day ended and why, and when the owner was told a day had no page. No cascade, so
   // it goes here, before `sites`.
@@ -140,14 +143,16 @@ export async function purgeAccount(userId: string): Promise<{ purged: true }> {
     hostedHosts: scope.scope.hostedHosts,
     ownDomains: scope.scope.ownDomains,
     freeReadIds: scope.scope.freeReadIds,
+    pageLeadIds: scope.scope.pages.leads.map((lead) => lead.id),
   };
 
   for (const step of PURGE_ORDER) {
     // A free correction or retry outside the account may name one of its scans, and would refuse the delete.
     const unlinked = step.table === "scans" ? await store.unlinkScans(scope.scope) : { ok: true as const };
-    const done = !unlinked.ok
-      ? unlinked
-      : await store.purgeStep({ table: step.table, column: step.column, values: ids[step.from] });
+    const pages = async (act: typeof forgetAccountPages) => act(scope.scope.pages).then(() => ({ ok: true as const }), (error: unknown) => ({ ok: false as const, message: String(error) }));
+    let done = step.from === "pageLeadIds" ? await pages(emptyAccountPages) : unlinked;
+    if (done.ok) done = await store.purgeStep({ table: step.table, column: step.column, values: ids[step.from] });
+    if (done.ok && step.table === "sites") done = await pages(forgetAccountPages);
     if (!done.ok) {
       console.error(
         JSON.stringify({
