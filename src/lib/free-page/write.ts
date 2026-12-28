@@ -126,7 +126,7 @@ async function run(row: PageRow, token: string, visit: { id: string; domain: str
     if (result.retry === "now" && !again && Date.now() - startedMs < AGAIN_WITHIN_MS) continue;
     const tries = (record.tries ?? 0) + 1;
     if (result.retry === "tomorrow") await keep({ failure: result, notBefore: nextDay(now) }, "released");
-    else if (result.reason === "site_unreadable") await keep({ failure: result }, record.sentence === undefined ? "released" : "refused");
+    else if (result.reason === "site_unreadable" || result.reason === "no_question") await keep({ failure: result }, record.sentence === undefined ? "released" : "refused");
     else if (result.retry === "now" && tries < FREE_PAGE.tries) await keep({ failure: result, tries }, "released");
     else await keep({ failure: result, tries, ...givenUp() }, "refused");
     break;

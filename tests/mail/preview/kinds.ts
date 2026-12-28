@@ -351,7 +351,7 @@ export async function composeDeadline(mail: "three" | "last"): Promise<PreviewMa
 const LATER = { question: "Which cafe in Leeds takes dogs at breakfast?", words: "Dogs are welcome at every table outside, all day.", url: "https://harbourlanecafe.example/visit" };
 
 /** The free first page's own mails (`src/lib/free-page`), as a visitor gets them, and the page a visitor's own words made. */
-export type FlowSample = "page" | "words" | "ask" | "failed" | "note-1" | "note-2" | "note-3" | "checkout" | "deadline" | "week-chatgpt" | "week-question" | "week-facts";
+export type FlowSample = "page" | "words" | "ask" | "ask-more" | "failed" | "note-1" | "note-2" | "note-3" | "checkout" | "deadline" | "week-chatgpt" | "week-question" | "week-facts";
 export async function composeFlow(sample: FlowSample): Promise<PreviewMail> {
   const composeMail = await composer();
   const flow = await import("../../../src/lib/mail/templates/first-page/flow");
@@ -366,7 +366,9 @@ export async function composeFlow(sample: FlowSample): Promise<PreviewMail> {
     case "words":
       return composeMail({ kind: "first-page", ...flow.buildFlowPage(lead, { ...page, facts: page.facts.map((fact) => ({ ...fact, url: null })) }, SELLING_AT, true) });
     case "ask":
-      return composeMail({ kind: "first-page-unavailable", ...flow.buildFlowAsk(lead) });
+      return composeMail({ kind: "first-page-unavailable", ...flow.buildFlowAsk(lead, "site_unreadable") });
+    case "ask-more":
+      return composeMail({ kind: "first-page-unavailable", ...flow.buildFlowAsk(lead, "no_question") });
     case "failed":
       return composeMail({ kind: "first-page-unavailable", ...flow.buildFlowFailed(lead, "no_question") });
     case "note-1":

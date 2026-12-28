@@ -111,8 +111,8 @@ export async function changeIdle(row: PageRow, record: FlowRecord, state: PageRo
   return asked("changeIdle", await (rev === undefined ? update.is("first_page->>rev", null) : update.eq("first_page->>rev", String(rev))).select("id")).length > 0;
 }
 
-/** Gives the visitor's own words a row of their own: this visit's, which then holds no website's place. */
-export async function holdWithWords(scanId: string, words: { sentence: string; notBefore?: string }): Promise<boolean> {
+/** Gives the visitor's own words a row of their own: this visit's, which then holds no website's place. `saved` is what was read of their website. */
+export async function holdWithWords(scanId: string, words: { saved?: FirstPageSaved; sentence: string; notBefore?: string }): Promise<boolean> {
   const patch = { free_page_state: "writing", first_page: json({ ...words, wanted: true, startedAt: new Date().toISOString(), rev: Date.now() }) };
   return asked("holdWithWords", await dbAdmin().from("scans").update(patch).eq("id", scanId).eq("tier", TIER).is("free_page_claimed_at", null).is("first_page->>sentence", null).or("free_page_state.is.null,free_page_state.eq.writing").select("id")).length > 0;
 }

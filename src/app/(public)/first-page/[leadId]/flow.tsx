@@ -13,7 +13,7 @@ import type { ChatGptAnswer, FirstPage, FirstPageStage } from "@/lib/first-page"
 import type { FlowState } from "@/lib/free-page/state";
 import { shortAddress } from "@/lib/free-page/visit";
 import { formatMailDay } from "@/lib/mail/blocks/format";
-import { FAILED } from "@/lib/mail/templates/first-page/flow";
+import { ASK, FAILED } from "@/lib/mail/templates/first-page/flow";
 import { copy, type CopyKey } from "@/lib/presentation/copy";
 import { copyInto } from "@/lib/presentation/copy/reader";
 import { hostFor } from "@/lib/publish/destinations/hosted/label";
@@ -106,7 +106,7 @@ function Wait(p: { state: Flow; stages: readonly FirstPageStage[]; startedAt: st
           <div className="card-body gap-4">
             <h1 className="text-3xl font-bold text-balance">{copy("flow.wait.title")}</h1>
             <p className="text-base-content/70">
-              <Waiting mine={p.mine} at={p.at} slowFrom={Date.parse(startedAt) + FREE_PAGE.slowAfterS * 1000} usual={<Timed text={copy("flow.wait.line", { time: "{time}" })} iso={startedAt} served={clock(startedAt)} />} slow={copy("flow.wait.slow")} />
+              <Waiting mine={p.mine} at={p.at} slowFrom={Date.parse(startedAt) + FREE_PAGE.slowAfterS * 1000} usual={<Timed text={copy(state.words ? "flow.wait.line.words" : "flow.wait.line", { time: "{time}" })} iso={startedAt} served={clock(startedAt)} />} slow={copy("flow.wait.slow")} />
             </p>
             <ol className="flex flex-col gap-3">
               {rows.map((row, i) => (
@@ -306,6 +306,12 @@ function Ready(p: { state: Flow; page: FirstPage; mine: Mine; checkout: unknown 
   );
 }
 
+/** The way on for someone with one website: the address stands inside the sentence, as a link. */
+function WriteToUs(): React.JSX.Element {
+  const address = copy("chrome.footer.contact.address"), [before = "", after = ""] = copy("flow.failed.contact", { address: "\u0000" }).split("\u0000");
+  return <p>{before}<a href={`mailto:${address}`} className="link link-primary">{address}</a>{after}</p>;
+}
+
 const anotherSite = <Link href="/first-page" className="btn btn-soft btn-primary">{copy("flow.another-site")}</Link>;
 
 export function FlowView(p: { state: Flow; own: string | null; checkout: unknown; at: string }): React.JSX.Element {
@@ -319,16 +325,16 @@ export function FlowView(p: { state: Flow; own: string | null; checkout: unknown
       return (
         <StepCard testId="flow-ask">
           <Kept mine={mine} />
-          <h1 className="text-3xl font-bold text-balance">{copy("flow.ask.title")}</h1>
-          <p>{copy("flow.ask.line")}</p>
-          <OneField action={sendWords.bind(null, state.leadId)} label={copy("flow.ask.label")} button={copy("flow.ask.button")} field={{ name: "sells", placeholder: copy("flow.ask.example"), maxLength: FIRST_PAGE.sentenceChars, rows: 4 }} />
+          <h1 className="text-3xl font-bold text-balance">{copy(ASK[standing.because].title)}</h1>
+          <p>{copy(ASK[standing.because].line)}</p>
+          <OneField action={sendWords.bind(null, state.leadId, standing.because)} label={copy(ASK[standing.because].label)} button={copy("flow.ask.button")} field={{ name: "sells", placeholder: copy(ASK[standing.because].example), maxLength: FIRST_PAGE.sentenceChars, rows: 4 }} />
           <Link href="/first-page" className="btn btn-ghost">{copy("flow.another-site")}</Link>
         </StepCard>
       );
     case "kept":
       return <><Kept mine={mine} /><QuietPage icon={CalendarClock} heading={state.day == null ? copy("flow.kept.title.undated") : copy("flow.kept.title", { day: formatMailDay(state.day) })} lines={[copy("flow.kept.line")]} actions={null} testId="flow-kept" /></>;
     case "failed":
-      return <><Kept mine={mine} /><QuietPage icon={CircleOff} heading={copy(FAILED[standing.reason].title)} lines={[copy(FAILED[standing.reason].line)]} actions={anotherSite} testId="flow-failed" /></>;
+      return <><Kept mine={mine} /><QuietPage icon={CircleOff} heading={copy(FAILED[standing.reason].title)} lines={[copy(FAILED[standing.reason].line), <WriteToUs key="contact" />]} actions={anotherSite} testId="flow-failed" /></>;
   }
 }
 

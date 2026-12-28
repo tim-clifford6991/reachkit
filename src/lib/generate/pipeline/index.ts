@@ -34,13 +34,14 @@
 //
 // **The hard rules bind what ReachKit generates, never what the customer
 // writes.** An edit the customer saves does not come through here.
-import { MAX_AUTOMATIC_ATTEMPTS } from "@/lib/config/constants";
+import { FIRST_PAGE, MAX_AUTOMATIC_ATTEMPTS, PAGE_BLOCKS } from "@/lib/config/constants";
 import type { CostContext } from "@/lib/costs";
 import type { Tier } from "@/lib/llm/tiers";
 import type { Opportunity } from "@/lib/opportunities";
 import type { PageIntent } from "@/lib/opportunities/intent";
 import { readRecordedFact, recordedFactValue } from "../fact";
 import { bodyWords } from "../length";
+import { answerBoxOf } from "../rules/blocks";
 import { applyLinks } from "../links/apply";
 import { neverASource } from "./original";
 import type { LinkTarget } from "../links/select";
@@ -404,18 +405,23 @@ export async function generateDraft(c: CostContext, a: GenerateInputs): Promise<
 
   // The one fix call, only for a stop code's repairs left: each check the page failed, and the sentences that failed it.
   // A page short on sections, sources or words is a warning and buys none. Not started without the money or the time.
-  if (!checked.outcome.passed) {
+  // The free first page's short answer far over its words buys it too, and is never the reason a page is lost.
+  const long = pack.first !== undefined && bodyWords(answerBoxOf(checked.page.writer) ?? "") > FIRST_PAGE.answerWords;
+  if (!checked.outcome.passed || long) {
     await record(checked, repairs, attemptsBefore + 1);
     // The free first page is judged before its fix is bought: a check that never answered names nothing to put right.
     if (pack.first !== undefined && "notRun" in checked.outcome.fit) return stepFailed(a.siteId, "fix", draftId);
-    const notes = notesFor(checked);
+    const { min, max } = PAGE_BLOCKS.answerWords;
+    const notes = [...notesFor(checked).filter((note) => !long || note.rule !== "first_block_answers"), ...(long ? [{ rule: "first_block_answers" as const, sentences: [`\`answer\` is far too long: say it in ${min} to ${max} words, with every condition it states kept`] }] : [])];
     const { again, stop, owed: later } = await tryFix(c, { startedAt, writtenAt, owe: a.fixStep === "owe", call: () => fixPage(c, { ...writing, parts: written.value, fix: notes }) });
     // The `fix` step reads the row as this run found it, with the write's parts beside it.
     if (later) return (await store.patchDraft(draftId, { meta: { ...baseMeta, [FIX_OWED]: written.value }, hard_rule_attempts: attemptsBefore }), logRun({ siteId: a.siteId, draftId, step: "fix", outcome: "owed" }), { ok: false, reason: "step_failed", draftId, step: "fix", owed: true });
     const answered = again !== null && again.kind !== "unmeasured";
     // The free first page whose fix never came is still given without what goes too far: the verdict is in hand, so nothing is bought.
     const mended = answered ? await check(finish(again.value)) : pack.first === undefined ? null : await check(checked.page, false, checked.outcome.fit);
-    if (mended === null || (!answered && !mended.outcome.passed)) {
+    if (checked.outcome.passed && mended?.outcome.passed !== true) {
+      // The page was good before its answer was shortened.
+    } else if (mended === null || (!answered && !mended.outcome.passed)) {
       if (pack.first !== undefined && stop === null) return stepFailed(a.siteId, "fix", draftId);
       logRun({ siteId: a.siteId, draftId, step: "fix", outcome: stop ?? (again === null ? "not_started" : "step_failed") });
       return { ok: false, reason: "rules", draftId, failed: checked.outcome.failed, attempt: attemptsBefore + 1, ...(stop === null ? {} : { stop }) };

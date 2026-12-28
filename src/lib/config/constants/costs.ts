@@ -213,7 +213,7 @@ export const INFERENCE_MAX_OUTPUT_TOKENS = Object.freeze({
   profile: 900,
   /** The free first page's one read of a site: the business (~300) and ten questions with their passages (~200 each). */
   "first-page.read": 3000,
-  /** One verdict of ~90 for each of those questions. */
+  /** One verdict of ~110 for each of those questions: a question that reads well is not written out again. */
   "first-page.judge": 1400,
   /** The names in one ChatGPT answer. */
   "first-page.names": 300,

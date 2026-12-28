@@ -88,7 +88,7 @@ async function isDue(lead: LeadRow, now: Date): Promise<boolean> {
       return standing.notBefore <= now.toISOString() && (old || isDated(await keptBefore(askedAt(row!), now)));
     }
     case "ask":
-      if (await send(lead, "first-page-unavailable", `${lead.id}/${ASKED}`, buildFlowAsk(lead), now)) await leadStore().patchLead(lead.id, { first_page_failure: ASKED });
+      if (await send(lead, "first-page-unavailable", `${lead.id}/${ASKED}`, buildFlowAsk(lead, standing.because), now)) await leadStore().patchLead(lead.id, { first_page_failure: ASKED });
       return false;
     default:
       await tell(lead, standing, now);

@@ -173,7 +173,8 @@ export async function storedFirstPage(a: FirstPageInput, domain: string): Promis
   const siteId = await ownSiteId(), [article, ...others] = await ownArticles();
   if (siteId === null || article === undefined) {
     await unstored("free_page", domain);
-    return { kind: "failed", reason: "no_question", why: "No finished page of our own to copy.", retry: "no", cents: 0 };
+    // Not `no_question`: that one asks its visitor, and no answer makes a page to copy.
+    return { kind: "failed", reason: "stopped_by_check", why: "No finished page of our own to copy.", retry: "no", cents: 0 };
   }
   const [market, [profile]] = await Promise.all([readSiteMarket(siteId), db().from("site_profiles").select("site_name, pages_read").eq("domain", PREVIEW_HOST_SUFFIX).limit(1).then(held)]);
   const pages = profile?.pages_read ?? 0, question = article.opportunities.target_query!, nextQuestions = others.slice(0, 2).map((one) => one.opportunities.target_query!);

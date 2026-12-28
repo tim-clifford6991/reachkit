@@ -55,6 +55,7 @@ const READ = { sections: z.array(z.object({ ...SECTION, heading: z.string().null
 const READ_FREE = z.array(z.object({ ...SECTION, heading: z.string().nullable(), from: FROM.optional() }));
 
 type ListName = "takeaways" | "sections" | "faq";
+const LISTS: readonly ListName[] = ["takeaways", "sections", "faq"];
 const isText = (list: ListName): boolean => list === "takeaways";
 const isObject = (value: unknown): value is object => value !== null && typeof value === "object" && !Array.isArray(value);
 
@@ -96,6 +97,10 @@ const FREE_SCHEMA = ANSWER_SCHEMA.extend({ sections: listOrText("sections", z.ar
 
 const FIRST_SCHEMA = ANSWER_SCHEMA.extend({
   first: z.strictObject({ facts: z.array(z.strictObject({ says: z.string(), words: z.string(), url: z.string() })), missing: z.array(z.string()) }),
+  // A list whose text cannot be read is asked for again: kept, the same broken answer would be served to every retry.
+}).superRefine((page, issue) => {
+  const lists = { takeaways: TAKEAWAYS, sections: READ.sections, faq: READ.faq };
+  for (const list of LISTS) if ("why" in listOf(list, lists[list], page[list]) || brokenText(list, page[list])) issue.addIssue({ code: "custom", path: [list], message: "unread" });
 });
 
 const CRITERION = z.object({ name: z.string(), per: z.string().nullable(), cells: z.array(z.object({ option: z.string(), value: z.string(), url: z.string().nullable() })) });
@@ -164,6 +169,9 @@ function listOf<T extends z.ZodType>(list: ListName, schema: T, value: unknown):
   const read = schema.safeParse(shaped(list, got));
   return read.success ? { list: read.data } : { why: "schema" };
 }
+
+/** A takeaways list sent as JSON that does not parse: its lines would show the page's reader brackets and quotes. */
+const brokenText = (list: ListName, value: unknown): boolean => isText(list) && typeof value === "string" && /^\s*\[\s*"/.test(value) && parsed(value) === undefined && parsed(escapeControls(value)) === undefined;
 
 /** The answer as the page's parts, or `undeterminable` (`list_unread`) where
  *  a list that came back as text is not that list: that answer is never

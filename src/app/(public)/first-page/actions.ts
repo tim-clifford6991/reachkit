@@ -10,6 +10,7 @@ import { refOf } from "@/lib/analytics/ref";
 import { flowOnly } from "@/lib/free-page/switch";
 import { enterWebsite, giveEmail, isOwn, OWN_KEY, ownPath, tellBusiness } from "@/lib/free-page/visit";
 import { leadStore, type LeadRow } from "@/lib/mail/leads/store";
+import { ASK } from "@/lib/mail/templates/first-page/flow";
 import { copy, type CopyKey } from "@/lib/presentation/copy";
 import { networkKeyOf } from "@/lib/scan/admission";
 import { parseDomain } from "@/lib/scan/domain";
@@ -88,9 +89,9 @@ async function flowLead(leadId: string): Promise<LeadRow> {
   return read.lead;
 }
 
-export async function sendWords(leadId: string, _: Asked, form: FormData): Promise<Asked> {
+export async function sendWords(leadId: string, because: string, _: Asked, form: FormData): Promise<Asked> {
   const typed = field(form, "sells");
-  if (typed.trim() === "") return { problem: copy("flow.ask.empty") };
+  if (typed.trim() === "") return { problem: copy(ASK[because === "no_question" ? because : "site_unreadable"].empty) };
   const lead = await flowLead(leadId);
   if (await tellBusiness(lead, typed, { chars: FIRST_PAGE.sentenceChars, network: networkKeyOf(await headers()) })) write(leadId, "words");
   redirect(`/first-page/${leadId}`, RedirectType.replace);

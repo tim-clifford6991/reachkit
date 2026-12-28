@@ -20,7 +20,7 @@ export interface FirstPageInput {
   /** The visitor's website as they typed it. */
   website: string;
   /** What they sell, where and what it costs, in the visitor's own words, where the site could not be read
-   *  (`site_unreadable`). The page is then written from this alone. At most `FIRST_PAGE.sentenceChars` of it are read. */
+   *  (`site_unreadable`) or left nothing to write (`no_question`; with what was `saved`, no page repeats one of theirs). The page is then written from this alone. At most `FIRST_PAGE.sentenceChars` of it are read. */
   sentence?: string;
   /** Where to stop. `read` costs nothing, so it may run before the email address is known; the other two spend. */
   upTo: "read" | "question" | "page";
@@ -42,7 +42,8 @@ export interface FirstPageFailure {
   reason:
     /** Ask what they sell, where and what it costs, then call again with it as `sentence`. */
     | "site_unreadable"
-    /** Every question the site has facts for is answered by a page of theirs, or it holds no facts to answer one. */
+    /** Every question the site has facts for is answered by a page of theirs, or it holds no facts to answer one. Ask as for
+     *  `site_unreadable`, once. */
     | "no_question"
     /** The page was written and a check stopped it. It is never returned. */
     | "stopped_by_check"

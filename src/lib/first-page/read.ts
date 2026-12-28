@@ -32,7 +32,18 @@ export interface SiteRead {
   examples: string[];
   /** The visitor's own words stand in for the site. */
   told?: true;
+  /** What each page of their website is about, where it was read and left no question open. */
+  has?: AboutPage[];
 }
+
+export interface AboutPage {
+  url: string;
+  title: string;
+  h1: string;
+  opens: string;
+}
+
+export const aboutPages = (site: SiteRead): AboutPage[] => site.pages.map((page) => ({ url: page.url, title: page.title, h1: page.h1, opens: page.text.slice(0, 300) }));
 
 /** `chars` shared over texts of these lengths: a short one is whole, and what it leaves goes to the longer ones. */
 export function sharesOf(lengths: readonly number[], chars: number): number[] {
@@ -87,9 +98,9 @@ function withoutRepeats(pages: readonly ReadPage[]): ReadPage[] {
 const ADDRESS_MS = 3_000;
 
 /** The pages as one call can read them and a retry can keep them. */
-export function fitted(pages: readonly ReadPage[]): ReadPage[] {
+export function fitted(pages: readonly ReadPage[], chars: number = FIRST_PAGE.chars): ReadPage[] {
   const said = withoutRepeats(pages).filter((page) => page.text.trim() !== "");
-  const shares = sharesOf(said.map((page) => page.text.length), FIRST_PAGE.chars);
+  const shares = sharesOf(said.map((page) => page.text.length), chars);
   return said.map((page, i) => ({ ...page, text: partOf(page.text, shares[i]!) }));
 }
 
@@ -99,14 +110,18 @@ export function otherScript(pages: readonly { text: string }[]): boolean {
   return letters(/\p{Script=Latin}/gu) < letters(/\p{L}/gu) / 2;
 }
 
-/** What the visitor says of their own business, in place of a site that could not be read. Its address is where it opens, if it does. */
-export async function toldSite(domain: string, sentence: string, at: Date): Promise<SiteRead> {
+/** What the visitor says of their own business, in place of a site that could not be read, or that `read` left no question open on. Its
+ *  address is where it opens, if it does. */
+export async function toldSite(domain: string, sentence: string, at: Date, read?: SiteRead): Promise<SiteRead> {
+  const text = sentence.replace(/\s+/g, " ").trim().slice(0, FIRST_PAGE.sentenceChars);
+  const pagesAt = (url: string) => [{ url, title: "", h1: "", text, readAt: at.toISOString() }];
   const home = `https://${domain}/`;
+  // Where a read website opens is known from its pages.
+  if (read !== undefined) return { domain, name: read.name, locale: read.locale, countryRead: read.countryRead, pages: pagesAt(new URL("/", read.pages[0]?.url ?? home).href), examples: [], told: true, has: aboutPages(read) };
   const opts = { ...OWN_FETCH_OPTS, timeoutMs: ADDRESS_MS, signal: AbortSignal.timeout(ADDRESS_MS) };
   const { openedAt } = await openSite(home, (url) => safeFetch(url, opts));
-  const text = sentence.replace(/\s+/g, " ").trim().slice(0, FIRST_PAGE.sentenceChars);
   const { country } = readLocaleSignals({ domain, html: null });
-  return { domain, name: null, locale: resolveLocale({ country, language: languageOfText(text) }).locale, countryRead: country !== null, pages: [{ url: openedAt ?? home, title: "", h1: "", text, readAt: at.toISOString() }], examples: [], told: true };
+  return { domain, name: null, locale: resolveLocale({ country, language: languageOfText(text) }).locale, countryRead: country !== null, pages: pagesAt(openedAt ?? home), examples: [], told: true };
 }
 
 /** The site's pages, or `null` where none of them could be read. `onPages` hears the count as each page arrives.

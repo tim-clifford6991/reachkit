@@ -94,7 +94,7 @@ export const EXTRA_SEGMENT_VALUES: Readonly<Record<string, readonly string[]>> =
   /** The report that measured nothing, with its date line and with its one offered button; the report whose free page was refused; and a removed one. */
   "[domain]": ["unread.example.com", "unread-offered.example.com", "page-refused.example.com", "removed.example.com"],
   /** The free page with its notes, being written, not written, taken down (a redirect to its report's removed answer), and both paid states. */
-  "[leadId]": ["example-notes", "example-writing", "example-failed", "example-removed", "example-yours", "example-live", "example-flow-reading", "example-flow-writing", "example-flow-page", "example-flow-ask", "example-flow-kept", "example-flow-failed", "example-flow-setup"],
+  "[leadId]": ["example-notes", "example-writing", "example-failed", "example-removed", "example-yours", "example-live", "example-flow-reading", "example-flow-writing", "example-flow-writing-words", "example-flow-page", "example-flow-ask", "example-flow-ask-more", "example-flow-kept", "example-flow-failed", "example-flow-stopped", "example-flow-setup"],
 };
 
 /** The query a page is swept with, where its bare address only redirects or a query changes its lines. */

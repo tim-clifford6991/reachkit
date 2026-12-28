@@ -9,8 +9,8 @@ export type Standing =
   /** `words`: written from what the visitor told us, not from their website. */
   | { kind: "page"; page: FirstPage; words: boolean }
   | { kind: "writing"; stages: readonly FirstPageStage[]; startedAt: string }
-  /** The website could not be read, and the visitor has not said what they sell. */
-  | { kind: "ask" }
+  /** The website could not be read, or left nothing to write, and the visitor has not said what they sell. */
+  | { kind: "ask"; because: "site_unreadable" | "no_question" }
   | { kind: "kept"; notBefore: string }
   | { kind: "failed"; reason: Refusal };
 
@@ -21,7 +21,8 @@ export function standingOf(row: PageRow): Standing {
     const reason = record.failure?.reason;
     return { kind: "failed", reason: reason === "no_question" || reason === "stopped_by_check" || reason === "page_budget_used" ? reason : "gave_up" };
   }
-  if (record.failure?.reason === "site_unreadable" && row.claimedAt === null) return { kind: "ask" };
+  const because = record.failure?.reason;
+  if ((because === "site_unreadable" || because === "no_question") && row.claimedAt === null) return { kind: "ask", because };
   if (record.notBefore !== undefined && row.claimedAt === null) return { kind: "kept", notBefore: record.notBefore };
   return { kind: "writing", stages: record.stages ?? [], startedAt: record.startedAt ?? row.createdAt };
 }

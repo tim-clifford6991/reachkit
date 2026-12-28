@@ -278,6 +278,16 @@ const STATES: readonly {
     draws: { '[data-testid^="destination-"] .badge': 1 },
   },
   {
+    name: "one more thing asked, sent empty",
+    path: "/first-page/example-flow-ask-more",
+    cookie: getAccountCookie,
+    open: async (page) => {
+      await page.locator(`${byTestId("flow-ask")} button[type=submit]`).click();
+      await page.locator(`${byTestId("flow-ask")} [role=alert]`).waitFor();
+    },
+    draws: { [`${byTestId("flow-ask")} [role=alert]`]: 1, [`${byTestId("flow-ask")} textarea[aria-invalid]`]: 1 },
+  },
+  {
     name: "test customer waiting for its website",
     ...WALK_PAGE,
     before: () => sql(`insert into scans (domain, tier, status, created_at) values ('${WALK}', 'first_page', 'done', '${SWEEP_NOW}');`),
