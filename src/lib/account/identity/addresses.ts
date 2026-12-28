@@ -23,6 +23,10 @@ export function isAuthCookieName(name: string): boolean {
   return AUTH_COOKIE.test(name);
 }
 
+/** The account a tab was opened for, which its writes carry; and on a refused one, the address signed in now, URI-encoded. */
+export const OPENED_FOR_HEADER = "x-rk-opened-for";
+export const SIGNED_IN_AS_HEADER = "x-rk-signed-in-as";
+
 /** The screen anyone without a session meets. */
 export const SIGNIN_PATH = "/signin";
 

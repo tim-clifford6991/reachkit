@@ -199,8 +199,8 @@ describe("sessionUser — `getUser()`, never `getSession()` alone", () => {
 
 describe("sessionClaims — `getClaims()`, the signature checked here, never `getUser()`", () => {
   it("answers the subject of a token whose signature holds; a refused or throwing check is null", async () => {
-    mocks.session.getClaims.mockResolvedValueOnce({ data: { claims: { sub: USER.id } }, error: null });
-    expect(await auth.sessionClaims(io)).toEqual({ userId: USER.id });
+    mocks.session.getClaims.mockResolvedValueOnce({ data: { claims: { sub: USER.id, email: USER.email } }, error: null });
+    expect(await auth.sessionClaims(io)).toEqual({ userId: USER.id, email: USER.email });
     mocks.session.getClaims.mockResolvedValueOnce({ data: null, error: { code: "bad_jwt" } });
     expect(await auth.sessionClaims(io)).toBeNull();
     mocks.session.getClaims.mockRejectedValueOnce(new TypeError("fetch failed"));

@@ -17,10 +17,10 @@ import { identityAuth, type CookieToSet } from "./auth";
 
 export async function requestUser(
   req: NextRequest
-): Promise<{ userId: string | null; refreshed: CookieToSet[] }> {
+): Promise<{ user: { userId: string; email: string } | null; refreshed: CookieToSet[] }> {
   const refreshed: CookieToSet[] = [];
   if (!req.cookies.getAll().some((c) => isAuthCookieName(c.name))) {
-    return { userId: null, refreshed };
+    return { user: null, refreshed };
   }
   const user = await identityAuth().sessionClaims({
     getAll: () => req.cookies.getAll().map(({ name, value }) => ({ name, value })),
@@ -31,5 +31,5 @@ export async function requestUser(
       }
     },
   });
-  return { userId: user?.userId ?? null, refreshed };
+  return { user, refreshed };
 }

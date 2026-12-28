@@ -29,6 +29,8 @@ export const SETTINGS_COPY = Object.freeze({
   "settings.answer.saved-next-page": "Saved. Pages we write from now on go live at the new time.",
   "settings.answer.saved-facts": "Saved. New pages follow it, and our next Monday check looks for live pages to correct.",
   "settings.answer.refused": "That didn’t save, so nothing changed. Try again.",
+  /** A press in a tab opened under another account, said once the page has loaded again. */
+  "settings.answer.other-account": "Nothing was changed: you’re now signed in as {email}, and this page shows that account.",
   /** A press whose request never came back — the network or the server failed, not a refusal. */
   "settings.answer.could-not-ask": "This wasn’t saved. Check your connection and press again.",
   // The badge on the card where the last change was stored: a customer who looked away from the

@@ -18,7 +18,7 @@
 // redirect is `src/middleware.ts`'s and the verification is a server
 // component's, and neither is observable from a React render.
 import { describe, expect, it } from "vitest";
-import { getAccountCookie, getBaseURL, getSetupAccountCookie, withPage } from "./browser";
+import { getAccountCookie, getBaseURL, getSetupAccountCookie, getUnconnectedAccountCookie, withPage } from "./browser";
 import { SIGNIN_PATH } from "@/lib/account/identity";
 import { widths } from "./widths";
 
@@ -92,6 +92,23 @@ describe("§4.3 — signed in as a founder still in setup, the setup screens ans
     // here is that it is not the screen, so a baseline taken as this account
     // would not be a picture of setup.
     expect(await landsAt("/setup", getAccountCookie())).not.toBe("/setup");
+  }, 60_000);
+});
+
+describe("SPEC §3 — every tab shares one sign-in", () => {
+  it.each([
+    { path: "/app/settings", opened: getUnconnectedAccountCookie, press: ["setting-domain-dialog-change", "setting-domain-dialog"] },
+    { path: "/setup", opened: getSetupAccountCookie, press: ["setup-onwards"] },
+  ])("a save on $path from a tab opened under another account is refused, and the reloaded page names the one signed in", async ({ path, opened, press }) => {
+    const [status, said] = await withPage(WIDTH, async (page) => {
+      await page.goto(baseURL() + path);
+      await page.setExtraHTTPHeaders({ Cookie: getAccountCookie() });
+      const save = page.waitForResponse((r) => r.request().method() === "POST" && new URL(r.url()).pathname.endsWith(path));
+      for (const id of press) await page.locator(id.endsWith("dialog") ? `[data-testid="${id}"] button[type=submit]` : `[data-testid="${id}"]`).click();
+      return [(await save).status(), await page.locator('[data-testid="answer-bad"]').textContent()];
+    }, { extraHTTPHeaders: { Cookie: opened() } });
+    expect(status).toBe(409);
+    expect(said).toContain("layout-sweep@example.com");
   }, 60_000);
 });
 

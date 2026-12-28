@@ -40,7 +40,7 @@ import { contentSecurityPolicy, nonceRoute, type ScriptRule } from "@/app/_root/
 // Three names, one home. `src/lib/account/identity/addresses.ts` imports nothing at all — precisely
 // so this file can share the session cookie's name and the two routes with the module that issues
 // them, instead of holding a second copy of each.
-import { isAuthCookieName, SIGNIN_PATH } from "@/lib/account/identity/addresses";
+import { isAuthCookieName, OPENED_FOR_HEADER, SIGNED_IN_AS_HEADER, SIGNIN_PATH } from "@/lib/account/identity/addresses";
 import type { CookieToSet } from "@/lib/account/identity/auth";
 
 // ── The Content-Security-Policy, and the nonce it turns on ──
@@ -351,7 +351,7 @@ function withDeadline<T>(work: Promise<T>, ms: number): Promise<T> {
 }
 
 /**
- * Whether this request is signed in, its token's signature checked locally.
+ * Who is signed in on this request, or `null`, its token's signature checked locally.
  *
  * A request with no Supabase Auth cookie is answered with no network and
  * no import: most requests to a guarded segment from a stranger are exactly
@@ -362,16 +362,15 @@ function withDeadline<T>(work: Promise<T>, ms: number): Promise<T> {
  * `refreshed` is the session `@supabase/ssr` rotated on the way, which the
  * caller puts on both the forwarded request and the response.
  */
-async function sessionOf(req: NextRequest): Promise<{ signedIn: boolean; refreshed: CookieToSet[] }> {
+async function sessionOf(req: NextRequest): Promise<{ user: { userId: string; email: string } | null; refreshed: CookieToSet[] }> {
   if (!req.cookies.getAll().some((c) => isAuthCookieName(c.name))) {
-    return { signedIn: false, refreshed: [] };
+    return { user: null, refreshed: [] };
   }
   try {
     const { requestUser } = await import("@/lib/account/identity/request-session");
-    const answer = await withDeadline(requestUser(req), SESSION_READ_DEADLINE_MS);
-    return { signedIn: answer.userId !== null, refreshed: answer.refreshed };
+    return await withDeadline(requestUser(req), SESSION_READ_DEADLINE_MS);
   } catch {
-    return { signedIn: false, refreshed: [] };
+    return { user: null, refreshed: [] };
   }
 }
 
@@ -489,7 +488,7 @@ export async function middleware(
   }
 
   const session = await sessionOf(req);
-  if (session.signedIn) {
+  if (session.user !== null) {
     if (respelling !== null) return sealed(NextResponse.redirect(respelling, 308));
     // BUILD §4.3's incomplete-setup gate is **not decided here**. Deciding it means naming the
     // asking account, and `currentSession()` needs `next/headers` and a database read — neither of
@@ -507,7 +506,11 @@ export async function middleware(
     // A session rotated on the way in: the render reads the new one (a
     // Server Component cannot write it), and the browser keeps it.
     if (session.refreshed.length > 0) forwarded.set("cookie", req.cookies.toString());
-    const res = NextResponse.next({ request: { headers: forwarded } });
+    // A write from a tab opened under another account stops here, before any handler. A tab that names none passes.
+    const other = (req.headers.get(OPENED_FOR_HEADER) ?? session.user.userId) !== session.user.userId;
+    const res = other
+      ? new NextResponse(null, { status: 409, headers: { [SIGNED_IN_AS_HEADER]: encodeURIComponent(session.user.email) } })
+      : NextResponse.next({ request: { headers: forwarded } });
     for (const cookie of session.refreshed) res.cookies.set(cookie.name, cookie.value, cookie.options);
     return sealed(res);
   }

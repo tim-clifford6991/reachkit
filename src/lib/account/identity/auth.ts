@@ -79,7 +79,7 @@ export interface IdentityAuth {
    *  here against the project's published key (`getClaims()`). A revoked
    *  session still reads until its token expires, so a write asks
    *  `sessionUser` instead. Writes a refreshed session through `io`. */
-  sessionClaims(io: CookieIO): Promise<{ userId: string } | null>;
+  sessionClaims(io: CookieIO): Promise<{ userId: string; email: string } | null>;
 
   /** Ends every session the account holds (SPEC §3, "Sign-out is
    *  global") and clears this browser's cookies. */
@@ -207,9 +207,9 @@ export function supabaseIdentityAuth(): IdentityAuth {
     async sessionClaims(io) {
       try {
         const { data, error } = await sessionClient(io).auth.getClaims();
-        const userId = data?.claims.sub;
+        const { sub: userId, email } = data?.claims ?? {};
         if (error !== null || typeof userId !== "string" || userId.length === 0) return null;
-        return { userId };
+        return { userId, email: typeof email === "string" ? email : "" };
       } catch {
         return null;
       }

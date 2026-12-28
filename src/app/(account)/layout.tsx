@@ -41,10 +41,11 @@ import type React from "react";
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { copy } from "@/lib/presentation/copy";
+import { copy, wordsOf } from "@/lib/presentation/copy";
 import { NuqsAdapter } from "nuqs/adapters/next/app";
 import { GATE_PATH_HEADER, setupRedirectFor } from "./setup/gate";
-import { readSetupGateState } from "./setup/gate-state";
+import { readOpenedFor, readSetupGateState } from "./setup/gate-state";
+import { OpenedFor } from "./OpenedFor";
 import ReachKitDocument from "../_root/document";
 
 export const metadata: Metadata = { title: copy("chrome.wordmark") };
@@ -84,6 +85,7 @@ export default async function AccountLayout({
   // what the adapter is for. A root layout, so it renders ReachKit's document.
   return (
     <ReachKitDocument>
+      <OpenedFor account={await readOpenedFor()} line={wordsOf(["settings.answer.other-account"])["settings.answer.other-account"]} />
       <NuqsAdapter>
         {children}
       </NuqsAdapter>

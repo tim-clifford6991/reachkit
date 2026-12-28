@@ -43,3 +43,8 @@ export async function readSetupGateState(): Promise<SetupProgressState | null> {
     return null;
   }
 }
+
+/** The account this page is drawn for, which its writes carry; `null` where none can be named. The session's one cached read. */
+export async function readOpenedFor(): Promise<string | null> {
+  return (await pageAccount().catch(() => null))?.userId ?? null;
+}
