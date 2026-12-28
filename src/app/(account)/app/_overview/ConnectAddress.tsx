@@ -5,7 +5,7 @@
 import type React from "react";
 import Link from "next/link";
 import { copy } from "@/lib/presentation/copy";
-import { addressSecuring, lineFor, recordAdded } from "@/lib/publish/destinations/view";
+import { addressSecuring, asksForPress, lineFor, recordAdded } from "@/lib/publish/destinations/view";
 import { DAY_MS } from "@/lib/scan/weekly/week";
 import { CnameRecord, SendSteps } from "../../_destination/CnameRecord";
 import { dayKeyOf } from "../calendar/dates";
@@ -29,8 +29,8 @@ function connectDay(since: Date | null, today: Date, timeZone: string): number |
 /** What the last check stored, under the card's title: the line Settings says for it; `null` where no line was seen, as
  *  the record says how long that takes, and once broken, as the head says it. */
 function standingLine({ broken, reason }: AddressWaiting): string | null {
-  const held = reason === "destination_rejected" || reason === "dns_elsewhere" || reason === "unreachable";
-  return broken || !held ? null : copy(lineFor("pending_dns", reason));
+  const held = asksForPress("pending_dns", reason) || addressSecuring("pending_dns", reason);
+  return broken || !held || reason === null ? null : copy(lineFor("pending_dns", reason));
 }
 
 export function ConnectAddress(p: {
@@ -65,12 +65,12 @@ export function ConnectAddress(p: {
       </header>
 
       {/* While only we are still at it, the card asks for nothing and draws no record. */}
-      <section className={securing ? "card card-border min-w-0 bg-base-100" : NEEDS_YOU} data-testid="overview-connect">
+      <section className={securing ? "card card-border min-w-0 bg-base-100" : `group/connect ${NEEDS_YOU}`} data-testid="overview-connect">
         <div className={`card-body min-w-0 gap-4 p-4 sm:p-6 ${securing ? "" : "bg-warning/8"}`}>
           <div className="flex min-w-0 flex-col gap-1">
             {securing ? null : <p className="text-xs font-bold tracking-[0.1em] text-warning uppercase">{copy("overview.connect.eyebrow")}</p>}
             <h2 className="text-xl font-bold tracking-tight">{copy(broken ? "overview.connect.title.broken" : securing ? "overview.connect.title.securing" : "overview.connect.title")}</h2>
-            {standing === null ? null : <p className={QUIET} data-testid="connect-standing">{standing}</p>}
+            {standing === null ? null : <p className={`${QUIET} group-has-[[data-answered]]/connect:hidden`} data-testid="connect-standing">{standing}</p>}
           </div>
 
           {securing ? null : <div className="rounded-box border border-base-300 bg-base-100 p-3 sm:p-4">

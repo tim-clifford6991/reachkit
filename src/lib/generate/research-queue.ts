@@ -103,12 +103,13 @@ export async function researchFor(
 ): Promise<MarketResearch> {
   const { site, report, o, type, as, locale, writingFor } = a;
   const category = writingFor.category;
-  const paired = as === "listicle" ? pairedRival(targetSearches(o)[0] ?? "", { domain: site.domain, name: report.market.kind === "unmeasured" ? null : (report.market.value.profile.brandTokens[0] ?? null) }, namedRivals(site.rivals, writingFor.market)) : null;
+  const own = { domain: site.domain, name: report.market.kind === "unmeasured" ? null : (report.market.value.profile.brandTokens[0] ?? null) };
+  const paired = as === "listicle" ? pairedRival(targetSearches(o)[0] ?? "", own, namedRivals(site.rivals, writingFor.market)) : null;
   const line = { site: a.siteId, draft: a.draftId ?? null, opportunity: o.id, type };
   return heldResearch(cost, { key: `${a.siteId}:${o.id}:${type}:${a.publishDate}`, reuse: a.fixStep === "owed", researched: TEMPLATES[as].research, line }, () => storedAsk(report, targetSearches(o)), () => researchMarket(cost, {
           siteId: a.siteId, page: `${o.id}:${a.publishDate}`,
           locale,
-          domain: site.domain,
+          ...own,
           searches: targetSearches(o),
           urls: o.planReason?.research?.urls, sources: sourcesNeed(type, a.own),
           report,

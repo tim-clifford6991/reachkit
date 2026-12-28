@@ -5,7 +5,7 @@ import { heldPages } from "../../switch";
 import { destinationView } from "../view";
 import type { DestinationRecord } from "../store";
 
-export { checkHealth } from "./check";
+export { checkHealth, storePress } from "./check";
 export type { HealthCheck } from "./check";
 export { retryBreakageMail, sendBreakageMail } from "./breakage-mail";
 export { destinationsDueHealth } from "./due";

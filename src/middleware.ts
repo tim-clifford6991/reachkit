@@ -96,13 +96,14 @@ function mintNonce(): string {
 const GONE_PATH = "/gone";
 
 /** The public rows under a guarded segment; a path under no guarded segment is answered without a session anyway.
- *  A leading `:` matches exactly one non-empty segment. */
+ *  A leading `:` matches exactly one non-empty segment. `scripts/hygiene.mjs` fails `audit` when a public screen asks an address missing here. */
 export const PUBLIC_PATHS: readonly string[] = [
   "/api/scan",
   "/api/scan/:scanId/progress",
   "/api/scan/:scanId/reads",
   "/api/report/:domain/correct",
   "/api/report/:domain/retry",
+  "/api/first-page/:leadId",
   "/api/lead",
   // The outside uptime monitor has no session; the route reads job_runs only.
   "/api/health",

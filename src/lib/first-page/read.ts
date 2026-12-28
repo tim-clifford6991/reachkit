@@ -1,12 +1,13 @@
 // Reads the site at 0¢: the product's own crawl, each page's prose as the text store keeps it, and what the site says of itself.
 import { FIRST_PAGE, REPEATED_ON_PAGES, REPEATED_ON_SHARE } from "@/lib/config/constants";
 import type { CostContext } from "@/lib/costs";
-import { readRobots } from "@/lib/egress/robots";
+import { safeFetch } from "@/lib/egress/safe-fetch";
 import { urlKey } from "@/lib/generate/links/select";
 import { resolveLocale, type Locale } from "@/lib/locale/locales";
 import { languageOfText, readLocaleSignals } from "@/lib/locale/read";
-import { OWN_FETCH_SOURCE } from "@/lib/measure/own-fetch";
+import { OWN_FETCH_OPTS, OWN_FETCH_SOURCE } from "@/lib/measure/own-fetch";
 import { textRowOf } from "@/lib/measure/text-store";
+import { openSite } from "@/lib/site-address";
 import { crawlSite } from "@/lib/site-profile/crawl";
 import { isEmptyShell, readRenderedPages } from "@/lib/site-profile/knowledge/rendered";
 import { brandName, publishedNames } from "@/lib/site-profile/site-name";
@@ -82,6 +83,9 @@ function withoutRepeats(pages: readonly ReadPage[]): ReadPage[] {
   }));
 }
 
+/** The visitor waits, and the page is written from their own words whether or not the site opens: the whole of that look, robots.txt too. */
+const ADDRESS_MS = 3_000;
+
 /** The pages as one call can read them and a retry can keep them. */
 export function fitted(pages: readonly ReadPage[]): ReadPage[] {
   const said = withoutRepeats(pages).filter((page) => page.text.trim() !== "");
@@ -95,11 +99,14 @@ export function otherScript(pages: readonly { text: string }[]): boolean {
   return letters(/\p{Script=Latin}/gu) < letters(/\p{L}/gu) / 2;
 }
 
-/** What the visitor says of their own business, in place of a site that could not be read. */
-export function toldSite(domain: string, sentence: string, at: Date): SiteRead {
+/** What the visitor says of their own business, in place of a site that could not be read. Its address is where it opens, if it does. */
+export async function toldSite(domain: string, sentence: string, at: Date): Promise<SiteRead> {
+  const home = `https://${domain}/`;
+  const opts = { ...OWN_FETCH_OPTS, timeoutMs: ADDRESS_MS, signal: AbortSignal.timeout(ADDRESS_MS) };
+  const { openedAt } = await openSite(home, (url) => safeFetch(url, opts));
   const text = sentence.replace(/\s+/g, " ").trim().slice(0, FIRST_PAGE.sentenceChars);
   const { country } = readLocaleSignals({ domain, html: null });
-  return { domain, name: null, locale: resolveLocale({ country, language: languageOfText(text) }).locale, countryRead: country !== null, pages: [{ url: `https://${domain}/`, title: "", h1: "", text, readAt: at.toISOString() }], examples: [], told: true };
+  return { domain, name: null, locale: resolveLocale({ country, language: languageOfText(text) }).locale, countryRead: country !== null, pages: [{ url: openedAt ?? home, title: "", h1: "", text, readAt: at.toISOString() }], examples: [], told: true };
 }
 
 /** The site's pages, or `null` where none of them could be read. `onPages` hears the count as each page arrives.
@@ -117,8 +124,7 @@ export async function readSite(c: CostContext, domain: string, a: { onPages: (re
       return got;
     },
   };
-  const robots = await readRobots(home).catch(() => null);
-  const crawl = await crawlSite(listening, { domain, homeUrl: home, homeHtml: null, sitemaps: robots !== null && "sitemaps" in robots ? robots.sitemaps : [], maxPages: FIRST_PAGE.pages });
+  const crawl = await crawlSite(listening, { domain, homeUrl: home, homeHtml: null, maxPages: FIRST_PAGE.pages });
   if (crawl.pages.length === 0 || crawl.pages[0]!.unread === "bot_protection") return null;
 
   let pages = crawl.pages.flatMap((page) => {

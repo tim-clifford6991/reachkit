@@ -83,6 +83,7 @@ export function CnameRecord(p: {
             </a>
           )}
           {waiting && view.edit === null ? <p className={`${QUIET} wrap-anywhere`} data-testid="dns-safe">{fill(w["setup.connect.safe"], { host: p.record.name })}</p> : null}
+          {view.edit === null ? null : <p className="text-sm wrap-anywhere" data-testid="dns-edit">{fill(w[view.edit.key], view.edit.vars)}</p>}
         </div>
       )}
 
@@ -123,7 +124,6 @@ export function CnameRecord(p: {
           {w["setup.connect.steps"]}
         </summary>
         <div className="collapse-content grid min-w-0 gap-2 p-0 pb-2 text-sm">
-          {view.edit === null ? null : <p className="wrap-anywhere" data-testid="dns-edit">{fill(w[view.edit.key], view.edit.vars)}</p>}
           <ol className="steps steps-vertical">
             {view.steps.map((step) => (
               <li key={step.key} className="step step-primary text-left" data-testid="dns-step">

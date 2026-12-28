@@ -137,13 +137,13 @@ const STATES: readonly {
       await page.locator(byTestId("connect-check")).click();
       await page.locator('[data-line="points_elsewhere"]').waitFor();
     },
-    draws: { [byTestId("dns-edit")]: 1, [byTestId("connect-standing")]: 1 },
+    draws: { [`${byTestId("dns-edit")}:visible`]: 1, [`${byTestId("connect-standing")}:visible`]: 0, "[data-line]": 1 },
   },
   {
     name: "connect step with a line already there",
     path: "/setup/connect",
     cookie: getUnconnectedAccountCookie,
-    draws: { [byTestId("setup-connect")]: 1, [byTestId("dns-safe")]: 0 },
+    draws: { [byTestId("setup-connect")]: 1, [byTestId("dns-safe")]: 0, [`${byTestId("dns-edit")}:visible`]: 1 },
   },
   {
     name: "the website card a wrong website leads to",
@@ -179,6 +179,24 @@ const STATES: readonly {
     draws: { [`dialog[open] ${byTestId("dns-record")}`]: 1, [byTestId("dns-safe")]: 0 },
   },
   {
+    name: "settings with an address not connected",
+    path: "/app/settings/pages",
+    cookie: getUnconnectedAccountCookie,
+    draws: { '[data-testid^="destination-"] .badge': 1 },
+  },
+  {
+    name: "settings with an address checked just now",
+    path: "/app/settings/pages",
+    cookie: getUnconnectedAccountCookie,
+    paying: true,
+    open: async (page) => {
+      await openRecord(page);
+      await page.locator(byTestId("check-connection-press")).click();
+      await page.locator('[data-line="points_elsewhere"]').waitFor();
+    },
+    draws: { "[data-line]": 1, 'dialog[open] p:has-text("to see which"):visible': 0 },
+  },
+  {
     name: "address being made secure",
     cookie: getUnconnectedAccountCookie,
     before: () => sql(`update destinations set health_reason = 'unreachable' where site_id = '${UNCONNECTED_ACCOUNT.siteId}';`),
@@ -190,6 +208,18 @@ const STATES: readonly {
     cookie: getUnconnectedAccountCookie,
     open: openRecord,
     draws: { [`dialog[open] ${byTestId("check-connection")}`]: 1, [byTestId("dns-record")]: 0 },
+  },
+  {
+    // The press stores what it found, so the card that drew no record draws it again.
+    name: "address being made secure, then found pointing elsewhere",
+    cookie: getUnconnectedAccountCookie,
+    paying: true,
+    open: async (page) => {
+      await page.locator(byTestId("connect-check")).click();
+      await page.locator('[data-line="points_elsewhere"]').waitFor();
+      await page.locator(`${byTestId("dns-guide")}[data-guide="godaddy"]`).waitFor();
+    },
+    draws: { [byTestId("dns-record")]: 1, [byTestId("web-person")]: 1, [`${byTestId("connect-standing")}:visible`]: 0 },
   },
   {
     name: "address once live and broken now",
@@ -280,7 +310,7 @@ const STATES: readonly {
       const lines = await page.locator(`[data-testid^="destination-"] .font-mono`).first().evaluate((el) => Math.round(el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight)));
       expect(lines, "lines the address takes").toBeLessThanOrEqual(4);
     },
-    draws: { '[data-testid^="destination-"] .badge': 2 },
+    draws: { '[data-testid^="destination-"] .badge': 1 },
   },
   {
     name: "test customer waiting for its website",

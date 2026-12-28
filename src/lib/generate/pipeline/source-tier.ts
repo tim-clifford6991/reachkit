@@ -34,11 +34,22 @@ export function namedIn(search: string, products: readonly { domain: string; nam
   return products.filter((product) => spellingsOf(product).some((spelled) => runs.has(spelled))).map((product) => product.domain);
 }
 
-/** The one competitor a search sets this business against ("acme vs rival"), by domain; else `null`. */
-export function pairedRival(search: string, own: { domain: string; name: string | null }, products: readonly { domain: string; name?: string | null }[]): string | null {
-  if (!SHAPES.versus.test(said(search)) || namedIn(search, [own]).length === 0) return null;
-  const named = [...new Set(namedIn(search, products.filter((product) => !sameSite(product.domain, own.domain))))];
-  return named.length === 1 ? named[0]! : null;
+type Product = { domain: string; name?: string | null };
+
+/** Whether a site is somebody else's under the business's own name: a bakery of the same name in another town. */
+export function sharesName(product: Product, own: Product): boolean {
+  const ours = spellingsOf(own);
+  return !sameSite(product.domain, own.domain) && spellingsOf(product).some((spelled) => ours.includes(spelled));
+}
+
+/** The one competitor a search sets this business against ("acme vs rival"), by domain; else `null`. The words that name the
+ *  business name nobody else, so each time it is named the competitor is read from the rest of the search. */
+export function pairedRival(search: string, own: Product, products: readonly Product[]): string | null {
+  if (!SHAPES.versus.test(said(search))) return null;
+  const words = said(search).split(" "), ours = spellingsOf(own), others = products.filter((product) => !sameSite(product.domain, own.domain));
+  const rests = words.flatMap((_, from) => [1, 2, 3, 4].flatMap((size) => (from + size <= words.length && ours.includes(nameLetters(words.slice(from, from + size).join(" "))) ? [[...words.slice(0, from), "vs", ...words.slice(from + size)].join(" ")] : [])));
+  const named = new Set(rests.flatMap((rest) => namedIn(rest, others)));
+  return named.size === 1 ? [...named][0]! : null;
 }
 
 const spellingsOf = (product: { domain: string; name?: string | null }): string[] =>

@@ -216,7 +216,7 @@ export const SETTINGS_COPY = Object.freeze({
   // be seen to be; these say whether the customer's own record has resolved yet, and a destination
   // can be perfectly healthy with a record nobody has pointed.
   "settings.destination.hostname.live": "Live",
-  "settings.destination.hostname.waiting": "Waiting for DNS",
+  "settings.destination.hostname.waiting": "Not connected yet",
 
   // ── Check connection ────────────
   // The founder's own press, beside the CNAME record on `/setup` and in Settings. Three answers the

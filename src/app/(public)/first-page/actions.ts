@@ -60,7 +60,7 @@ export async function sendWebsite(_: Asked, form: FormData): Promise<Asked> {
   redirect(`/first-page/email?visit=${answer.visitId}`);
 }
 
-const EMAIL_PROBLEM = { invalid: "lead.invalid_address", limited: "flow.email.limited", unavailable: "lead.unavailable" } as const satisfies Record<string, CopyKey>;
+const EMAIL_PROBLEM = { invalid: "lead.invalid_address", not_test_address: "flow.email.test-address", limited: "flow.email.limited", unavailable: "lead.unavailable" } as const satisfies Record<string, CopyKey>;
 
 export async function sendEmailAddress(visitId: string, _: Asked, form: FormData): Promise<Asked> {
   await flowOnly((await visitOf(visitId))?.domain);

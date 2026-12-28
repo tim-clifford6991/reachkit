@@ -61,7 +61,7 @@ const READABLE: Served = {
 };
 
 let served: Served = READABLE;
-/** The site's server did not answer in time (issue 1449). */
+/** The site's server did not answer in time, though its name resolves (issue 1449). */
 let timesOut = false;
 vi.mock("@/lib/egress/safe-fetch", () => ({
   safeFetch: async (url: string): Promise<FetchOutcome> => timesOut ? { ok: false, reason: "timeout", url, readAt: READ_AT } : ({
@@ -74,6 +74,7 @@ vi.mock("@/lib/egress/safe-fetch", () => ({
     headers: served.headers,
   }),
 }));
+vi.mock("@/lib/egress/dns", () => ({ resolvesInDns: async () => true }));
 vi.mock("@/lib/egress/robots", () => ({
   readRobots: async (origin: string): Promise<RobotsPolicy> => ({
     ok: true,
@@ -81,8 +82,7 @@ vi.mock("@/lib/egress/robots", () => ({
     readAt: READ_AT,
     disallowsAll: false,
     disallowedAgents: {},
-    sitemaps: [],
-    absent: true,
+    sitemaps: [], absent: true,
   }),
 }));
 

@@ -39,6 +39,7 @@ function answers(answer: Answer): void {
 const { hostnameTaken, syncHostname } = await import(
   "@/lib/publish/destinations/hosted/hostname"
 );
+const { storePress } = await import("@/lib/publish/destinations/health");
 const { supabaseLifecycleStore } = await import("@/lib/account/lifecycle/store");
 const { env } = await import("@/lib/config/env");
 
@@ -105,6 +106,39 @@ describe('§5 — "refusing an … already-taken label in one written line"', ()
     db.seed("destinations", [{ ...row, id: "d-1", hostname: "blog.example.com" }, { ...row, id: "d-2", hostname: "demo.reachkit.app" }]);
     expect(await hostnameTaken({ hostname: "www.reachkit.app", exceptSiteId: "site-2" })).toBe(true);
     expect(await supabaseLifecycleStore().purgeScope("u-1")).toMatchObject({ ok: true, scope: { hostedHosts: ["blog.example.com"] } });
+  });
+});
+
+describe("a customer's press stores what it answered", () => {
+  const elsewhere = { state: "points_elsewhere", target: "old-host.example.net" } as const;
+  const challenge = { why: "challenge", record: { type: "TXT", name: "_vercel.example.com", value: "x" }, zone: "example.com" } as const;
+
+  it.each([
+    ["a wrong line", { asked: true, dns: elsewhere }, "dns_elsewhere"],
+    ["a wrong line the vendor was not asked about", { asked: false, dns: elsewhere }, "dns_elsewhere"],
+    ["no line", { asked: true, dns: { state: "not_yet" } }, "dns_unset"],
+    ["a right line being made secure", { asked: true, hold: { why: "securing" }, dns: { state: "points_here" } }, "unreachable"],
+    ["a proof still asked for", { asked: true, hold: challenge, dns: { state: "points_here" } }, "destination_rejected"],
+    ["a proof asked for while the line is wrong", { asked: true, hold: challenge, dns: elsewhere }, "dns_elsewhere"],
+    ["a right line not verified, with no second one to show", { asked: true, dns: { state: "points_here" } }, "unreachable"],
+    ["a right line the vendor was not asked about", { asked: false, dns: { state: "points_here" } }, "unreachable"],
+    ["nothing learned", { asked: false, dns: { state: "unknown" } }, "never_connected"],
+  ] as const)("%s", async (_name, found, reason) => {
+    seedDestination({ health_reason: "never_connected", last_checked_at: AGES_AGO });
+    await storePress("dest-1", found);
+    expect(db.rows("destinations")[0]).toMatchObject({ health: "expired", health_reason: reason, ...(found.asked ? {} : { last_checked_at: AGES_AGO }) });
+  });
+
+  it("a refusal not asked about again stands", async () => {
+    seedDestination({ health_reason: "destination_rejected", last_checked_at: AGES_AGO });
+    await storePress("dest-1", { asked: false, dns: { state: "points_here" } });
+    expect(db.rows("destinations")[0]).toMatchObject({ health_reason: "destination_rejected" });
+  });
+
+  it("a host once live is left to the hourly check", async () => {
+    seedDestination({ health: "ok", health_reason: null, hostname_state: "live" });
+    await storePress("dest-1", { asked: true, dns: elsewhere });
+    expect(db.rows("destinations")[0]).toMatchObject({ health: "ok", health_reason: null });
   });
 });
 

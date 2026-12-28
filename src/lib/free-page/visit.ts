@@ -1,7 +1,6 @@
 // SPEC §2 *The free first page*, its two forms: the website, stored at once, then the email address, stored as that website's lead.
 // An address is never confirmed: one that has had its page is answered in the same words whatever we hold, and its link goes by mail alone.
 import { signToken, readToken } from "@/lib/crypto/keys";
-import { resolvesInDns } from "@/lib/egress";
 import { takeLimits } from "@/lib/limits";
 import { ADDRESS_FORM } from "@/lib/mail/leads/capture";
 import { leadStore, type LeadRow } from "@/lib/mail/leads/store";
@@ -11,6 +10,7 @@ import type { NetworkKey } from "@/lib/scan/admission";
 import { parseDomain, type DomainProblem } from "@/lib/scan/domain";
 import { isDomainRemoved, siteHolds } from "@/lib/scan/removal";
 import { ownerAlias } from "@/lib/account/owner";
+import { websiteResolves } from "@/lib/site-address";
 import { isTestCustomer } from "@/lib/test-customer/mark";
 import { isRunningTest } from "@/lib/test-customer/running";
 import { nextDay, standingOf } from "./standing";
@@ -33,7 +33,7 @@ export async function enterWebsite(a: { typed: string; network: NetworkKey; ref:
   const test = await isRunningTest(domain);
   if (isTestCustomer(domain) && !test) return { kind: "refused", because: "no_public_suffix" };
   if (!test && !(await takeLimits("first_page_site", { network: a.network }))) return { kind: "refused", because: "limited" };
-  const found = await Promise.race([resolvesInDns(domain), new Promise<true>((resolve) => setTimeout(() => resolve(true), LOOKUP_MS))]);
+  const found = await Promise.race([websiteResolves(domain), new Promise<true>((resolve) => setTimeout(() => resolve(true), LOOKUP_MS))]);
   if (!found) return { kind: "refused", because: "not_found" };
   const visitId = await insertVisit({ domain, network: a.network, ref: a.ref, cameFrom: a.cameFrom });
   if (await hasNone(domain)) return { kind: "refused", because: "none" };
@@ -45,7 +45,7 @@ export type EmailAnswer =
   | { kind: "page"; leadId: string; fresh: boolean }
   /** `again` is the lead whose link is mailed once more, where it has one. */
   | { kind: "mailbox"; again: LeadRow | null }
-  | { kind: "refused"; because: "invalid" | "limited" | "unavailable" | "none" | "no_website" };
+  | { kind: "refused"; because: "invalid" | "not_test_address" | "limited" | "unavailable" | "none" | "no_website" };
 
 /** Whether this lead has used its address's one page: written, or still coming. */
 async function used(lead: LeadRow): Promise<boolean> {
@@ -59,8 +59,9 @@ export async function giveEmail(a: { visitId: string; typed: string; network: Ne
   const visit = await visitOf(a.visitId);
   if (visit === null) return { kind: "refused", because: "no_website" };
   const email = normaliseAddress(a.typed), test = await isRunningTest(visit.domain);
+  if (!ADDRESS_FORM.test(email)) return { kind: "refused", because: "invalid" };
   // Its mails reach the owner and nobody else.
-  if (!ADDRESS_FORM.test(email) || (test && email !== normaliseAddress(ownerAlias(visit.domain)))) return { kind: "refused", because: "invalid" };
+  if (test && email !== normaliseAddress(ownerAlias(visit.domain))) return { kind: "refused", because: "not_test_address" };
   if (!test && !(await takeLimits("lead", { network: a.network, email }))) return { kind: "refused", because: "limited" };
   if (await hasNone(visit.domain)) return { kind: "refused", because: "none" };
 
