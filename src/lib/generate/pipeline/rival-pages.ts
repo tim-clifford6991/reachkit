@@ -77,11 +77,11 @@ export function beforePaying(domain: string, home: { html: string; url: string }
 /** The addresses a rival's sitemap lists: `/sitemap.xml`, else the one its
  *  `robots.txt` names; an index is followed into its first few sitemaps on
  *  the rival's own host. Empty where it publishes none. */
-export async function sitemapOf(domain: string): Promise<string[]> {
+async function sitemapOf(home: string): Promise<string[]> {
   const locs = (xml: string): string[] => [...xml.matchAll(LOC_RE)].map((match) => match[1]!.replace(/&amp;/g, "&"));
-  let first = await fetchBody(`https://${domain}/sitemap.xml`);
+  let first = await fetchBody(new URL("/sitemap.xml", home).href);
   if (first === null || !/<(?:urlset|sitemapindex)\b/i.test(first.html)) {
-    const robots = await fetchBody(`https://${domain}/robots.txt`);
+    const robots = await fetchBody(new URL("/robots.txt", home).href);
     const named = robots === null ? undefined : /^[ \t]*sitemap:[ \t]*(\S+)/im.exec(robots.html)?.[1];
     first = named === undefined ? null : await fetchBody(named);
   }
@@ -89,6 +89,12 @@ export async function sitemapOf(domain: string): Promise<string[]> {
   if (!/<sitemapindex\b/i.test(first.html)) return locs(first.html).slice(0, RESEARCH.sitemapUrls);
   const host = hostOf(first.url);
   const children = locs(first.html).filter((url) => hostOf(url) === host).slice(0, RESEARCH.sitemaps);
-  const read = await Promise.all(children.map(fetchBody));
+  const read = await Promise.all(children.map((url) => fetchBody(url)));
   return read.flatMap((child) => (child === null ? [] : locs(child.html))).slice(0, RESEARCH.sitemapUrls);
+}
+
+/** A rival's home page and its sitemap's addresses, the sitemap asked for where the home page opened. */
+export async function rivalSite(domain: string): Promise<[home: Awaited<ReturnType<typeof fetchBody>>, sitemap: string[]]> {
+  const asked = `https://${domain}/`, home = await fetchBody(asked, true);
+  return [home, await sitemapOf(home?.openedAt ?? asked)];
 }
