@@ -194,23 +194,18 @@ export const MAIL_COPY = Object.freeze({
 
   // The `weekly` mail: what we did, Overview's tiles in their own words, this week's pages. A page
   // is named by its search, never by a model-written title (§8). The subject is the fixed phrase
-  // and the first of blocked, a first-ever event, pages went live, else the week; at most six
-  // words, so the event takes three.
-  "mail.weekly.blocked.subject": "Your Monday check: pages need you",
+  // and the first of what waits on the customer, a first-ever event, pages went live, searches
+  // checked, else the week. Its other subjects and its first line are in `mail-status.ts`.
+  "mail.weekly.blocked.subject": "Your Monday check: one page waits",
   "mail.weekly.pages.subject": "Your Monday check: {n} pages published",
   "mail.weekly.pages.one.subject": "Your Monday check: one page published",
   "mail.weekly.first-page.subject": "Your Monday check: Google's first page",
-  "mail.weekly.first-page.preheader": "Your page reached Google's first page. Here is your week.",
   "mail.weekly.first-visit.subject": "Your Monday check: your first visit",
-  "mail.weekly.first-visit.preheader": "Your pages had their first visit. Here is your week.",
   "mail.weekly.first-click.subject": "Your Monday check: first click through",
-  "mail.weekly.first-click.preheader": "A visit went on to your business. Here is your week.",
   "mail.weekly.week.subject": "Your Monday check: week {week}, {business}",
-  "mail.weekly.preheader": "What we did, how your pages are doing, and this week's pages.",
-  "mail.weekly.preheader.blocked": "One thing needs you before your pages can go live.",
   "mail.weekly.needsYou": "One page needs you: {page}.",
   "mail.weekly.needsYou.action": "Open the Page",
-  // What we did: last week's live pages by their search, the set-aside line, or what the week's pass checked.
+  // What we did: last week's live pages by their search, the set-aside line, and what the week's pass checked.
   "mail.weekly.did": "What We Did",
   "mail.weekly.did.checked": "We checked {searches} Google searches and asked AI {questions} questions your buyers search.",
   // The week's stored days pick the arm: replaced only where new pages left no gap.
@@ -219,10 +214,9 @@ export const MAIL_COPY = Object.freeze({
   "mail.weekly.setAside.one.unreplaced": "One page didn’t pass our checks, so we held it back.",
   "mail.weekly.setAside.many.unreplaced": "{n} pages didn’t pass our checks, so we held them back.",
   "mail.weekly.results": "How Your Pages Are Doing",
-  "mail.weekly.standing": "Your Overview shows where each page stands this week.",
   // The first row while the hosted address waits for its record, every Monday until it is
   // connected.
-  "mail.weekly.connect": "Your pages are written but can't go live at {host} yet. Add one line where you manage your address.",
+  "mail.weekly.connect": "Your first page is written. Add one line and it goes live at {host}.",
   "mail.weekly.connect.action": "Connect Your Website",
   "mail.weekly.next": "This Week’s Pages",
   // An empty week says the week's supply, as This week's supply line does.
@@ -241,7 +235,7 @@ export const MAIL_COPY = Object.freeze({
   "mail.weekly.next.stop": "Stop This Page",
   "mail.weekly.next.edit": "Edit",
   "mail.weekly.next.all": "See All {n} in This Week",
-  "mail.weekly.calm": "Nothing needs you this week. Each page goes live at {time} on its day.",
+  "mail.weekly.calm": "Nothing needs you this week.",
   // The first Monday mail after the address connects, while the main site has no known link to it.
   "mail.weekly.menu-link": "Optional: a “Blog” link to {host} in your website’s menu helps Google find your pages. Paste this code, or send it to whoever runs your website.",
   "mail.weekly.hi": "Hi {name}, here’s week {week} for {business}.",

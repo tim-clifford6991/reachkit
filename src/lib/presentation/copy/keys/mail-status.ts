@@ -1,4 +1,4 @@
-// The paying-customer mails' status words, headlines and row labels, and the founder block's lines, apart from `mail.ts`, which may only shrink.
+// The paying-customer mails' status words, headlines and row labels, the founder block's lines and the Monday mail's first line, apart from `mail.ts`, which may only shrink.
 // Pills and row labels are sentence case; headlines are Title Case (DESIGN › Screen rules, *Title Case*).
 import type { CopyPartition } from "../registry.ts";
 
@@ -37,4 +37,16 @@ export const MAIL_STATUS_COPY = Object.freeze({
   "mail.founder.setup": "Stuck on a step? Reply to this mail, and it reaches me.",
   "mail.founder.cancelled": "What was missing? Reply, and I read it myself.",
   "mail.founder.winback": "What made you leave? Reply and tell me.",
+  "mail.weekly.connect.subject": "Your Monday check: connect your website",
+  "mail.weekly.broken.subject": "Your Monday check: pages won’t open",
+  "mail.weekly.checked.subject": "Your Monday check: {n} searches checked",
+  // The Monday mail's first line, which is also its inbox line.
+  "mail.weekly.lead.first-page": "Your page reached Google’s first page.",
+  "mail.weekly.lead.pages": "Last week we published {n} new pages.",
+  "mail.weekly.lead.pages.one": "Last week we published one new page.",
+  "mail.weekly.lead.none": "No new page went live last week.",
+  "mail.weekly.lead.visits": "Your pages had {v} visits in 28 days, {g} from Google.",
+  "mail.weekly.lead.visits.plain": "Your pages had {v} visits in 28 days.",
+  "mail.weekly.lead.visits.one": "Your pages had one visit in 28 days.",
+  "mail.weekly.lead.both": "{before} {next}",
 }) satisfies CopyPartition;

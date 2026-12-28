@@ -142,7 +142,7 @@ export async function sendWeeklyDigest(a: {
       userId: recipient.userId,
       subject: mail.subject,
       ...(mail.subjectVars === undefined ? {} : { subjectVars: mail.subjectVars }),
-      preheader: mail.preheader,
+      ...(mail.preheader === undefined ? {} : { preheader: mail.preheader, preheaderVars: mail.preheaderVars }),
       blocks: mail.blocks,
       reason: mail.reason,
       measurement: measurementStateOf(account),
@@ -160,7 +160,7 @@ export async function sendWeeklyDigest(a: {
   return { sent: false, reason: result.reason === "not-composable" ? "not-composable" : "mail-failed" };
 }
 
-type Connect = { host: string; href: string; text?: CopyKey; action?: CopyKey };
+type Connect = { host: string; href: string; broken?: true; text?: CopyKey };
 
 function appHref(path: string): string {
   return new URL(path, env.NEXT_PUBLIC_APP_URL).toString();
@@ -171,18 +171,23 @@ function weekDates(weekStart: string): string[] {
   return Array.from({ length: 7 }, (_, i) => addDays(weekStart, i));
 }
 
-const BROKEN_LINE = "publish.destination.line.broken" satisfies CopyKey;
-const BROKEN_ACTION = "mail.account.destinationBroken.action" satisfies CopyKey;
+const NOT_CONNECTED = "next-publish.address-waiting" satisfies CopyKey;
 
-/** The address waiting to be connected, with the step that connects it, or a live one visitors cannot open, with the
- *  breakage's one sentence; `undefined` once working, while only we are still at it, with none, on a failed read, or with no address to name. */
+/** Whether the site's first page is written and goes live once its address is connected; a failed read claims none. */
+async function firstPageWritten(siteId: string): Promise<boolean> {
+  const { data } = await dbAdmin().from("drafts").select("id").eq("site_id", siteId).in("state", ["in_review", "approved"]).eq("hard_rules_passed", true).contains("meta", { first_page: true }).limit(1);
+  return (data ?? []).length > 0;
+}
+
+/** The address waiting to be connected, with the step that connects it, or a live one visitors cannot open; `undefined` once working, while only we are still at it, with none, on a failed read, or with no address to name. */
 async function addressToConnect(siteId: string): Promise<Connect | undefined> {
   try {
     const { hostedHostFor } = await import("@/lib/publish/destinations/hosted/hostname");
     const host = await hostedHostFor(siteId);
     if (host === null || (host.state === "live" && host.ok) || host.hostname === "" || addressSecuring(host.state, host.reason)) return undefined;
-    if (host.state === "live") return { host: host.hostname, href: appHref(PAGES_LANDING_PATH), text: BROKEN_LINE, action: BROKEN_ACTION };
-    return { host: host.hostname, href: new URL("/setup/connect", env.NEXT_PUBLIC_APP_URL).toString(), ...(host.reason === "dns_elsewhere" ? { text: lineFor(host.state, host.reason) } : {}) };
+    if (host.state === "live") return { host: host.hostname, href: appHref(PAGES_LANDING_PATH), broken: true };
+    const text = host.reason === "dns_elsewhere" ? lineFor(host.state, host.reason) : (await firstPageWritten(siteId)) ? undefined : NOT_CONNECTED;
+    return { host: host.hostname, href: new URL("/setup/connect", env.NEXT_PUBLIC_APP_URL).toString(), ...(text === undefined ? {} : { text }) };
   } catch {
     return undefined;
   }
@@ -223,7 +228,7 @@ async function measuredWeek(a: {
   const [rows, published, pages, setAside, market, next, firsts, facts, rival] = await Promise.all([
     readTileRows({ siteId, domain: a.domain, week }).catch(() => null),
     readPublishedPages(siteId, now).catch(() => null),
-    pagesLiveLastWeek(siteId, weekStart, zone).catch(() => []),
+    pagesLiveLastWeek(siteId, weekStart, zone).catch(() => null),
     setAsideLastWeek(siteId, weekStart).catch(() => undefined),
     marketChangesSince(siteId, weekStart, zone),
     theWeek(siteId, weekStart, now),
@@ -238,7 +243,7 @@ async function measuredWeek(a: {
     pages,
     ...(setAside === undefined ? {} : { setAside }),
     market,
-    ...(asked === null || asked.searches === 0 ? {} : { checked: asked }),
+    ...(asked === null || asked.searches === 0 || asked.questions === 0 ? {} : { checked: asked }),
     ...(facts.length === 0 ? {} : { facts }),
     ...rival,
   };
@@ -274,8 +279,9 @@ function askedOf(pass: TilePass): { searches: number; questions: number } | null
   return asked === null ? null : { searches: searches.kind === "unmeasured" ? 0 : searches.value.length, questions: asked };
 }
 
-/** The pages that went live in the site-local week before `weekStart` and are still up, newest last, each by its search. */
-async function pagesLiveLastWeek(siteId: string, weekStart: string, zone: string): Promise<readonly WeeklyDidPage[]> {
+/** The pages that went live in the site-local week before `weekStart` and are still up, newest last, each by its search;
+ *  `null` where they could not be read, or where one that went live is down again, so none is no answer. */
+async function pagesLiveLastWeek(siteId: string, weekStart: string, zone: string): Promise<readonly WeeklyDidPage[] | null> {
   const lastWeek = addDays(weekStart, -7);
   const { data, error } = await dbAdmin()
     .from("publications")
@@ -283,9 +289,11 @@ async function pagesLiveLastWeek(siteId: string, weekStart: string, zone: string
     .eq("site_id", siteId)
     .not("published_at", "is", null)
     .gte("published_at", `${addDays(lastWeek, -1)}T00:00:00Z`);
-  if (error !== null) return [];
-  return pagesLive(data)
-    .filter(({ page, standing }) => standing.live_url !== null && weekStartFor({ at: new Date(page.published_at), zone }) === lastWeek)
+  if (error !== null) return null;
+  const wentLive = (row: { published_at: string }) => weekStartFor({ at: new Date(row.published_at), zone }) === lastWeek;
+  const pages = pagesLive(data).filter(({ page, standing }) => standing.live_url !== null && wentLive(page));
+  if (pages.length === 0 && data.some((row) => row.unpublished_at !== null && wentLive(row))) return null;
+  return pages
     .reverse()
     .map(({ page, standing: row }) => {
       const opportunity = page.drafts?.opportunities ?? null;

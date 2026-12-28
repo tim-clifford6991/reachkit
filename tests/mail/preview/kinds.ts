@@ -25,7 +25,7 @@ import type {
   TellableTelling,
 } from "../../../src/lib/mail/templates/draft-ready";
 import type { Tile } from "../../../src/lib/measure/results";
-import type { WeeklyDid } from "../../../src/lib/mail/templates/weekly";
+import type { WeeklyDid, WeeklyNeedsYou } from "../../../src/lib/mail/templates/weekly";
 import type { NoteFacts } from "../../../src/lib/mail/templates/nurture";
 import { COPY, type CopyKey } from "../../../src/lib/presentation/copy";
 import type { PublishedTelling } from "../../../src/lib/publish/verify/telling";
@@ -286,21 +286,23 @@ const DID_PAGES = ["water heater repair austin", "drain cleaning cost austin", "
   update: i === 2,
 }));
 const DUE = "2026-10-26";
+const CHECKED = { searches: 1240, questions: 36 };
+type SampleWeek = { did: WeeklyDid; tiles: readonly Tile[]; days?: number; week?: number; needsYou?: WeeklyNeedsYou; connect?: { host: string; href: string; broken?: true } };
 /** Visits over its 28-day window, as a hosted site's real send carries it beside the other three. */
 const visits = (n: number | null): Tile => (n === null ? { key: "visits", n, of: { kind: "unread" }, change: null, series: [] } : { key: "visits", n, of: { kind: "window", since: null }, fromGoogle: Math.round(n / 2), clicks: 3, change: null, series: [] });
 const tile = (key: Tile["key"], n: number | null, m: number | null, more: Partial<Tile> = {}): Tile => ({ key, n, of: m === null ? { kind: "due" } : key === "pages" ? { kind: "all" } : { kind: "count", m }, change: null, series: [], ...more });
 const shown = (n: number, change: Tile["change"]): Partial<Tile> => ({ shown: { kind: "shown", n }, change });
 
-/** The four weeks `mail:samples` renders (SPEC §8): every tile rose; only a page did; a hard week with a fall and a
- *  short plan; and a site's first week, waiting on its address, before anything was counted. */
+/** The weeks `mail:samples` renders (SPEC §8): every tile rose; only a page did, with one visit; a hard week with no page, a fall
+ *  and a short plan; the first week; a page that needs the customer; not connected; and an address visitors cannot open. */
 export const SAMPLE_WEEKS = {
   gains: {
-    did: { at: AT, pages: DID_PAGES, setAside: { n: 2, arm: "replaced" } },
+    did: { at: AT, pages: DID_PAGES, setAside: { n: 2, arm: "replaced" }, checked: CHECKED },
     tiles: [tile("pages", 12, 12, { fresh: 4 }), tile("google", 8, 12, shown(1240, { kind: "up", n: 310 })), tile("ai", 6, 12, { mentioned: { k: 6, n: 40 } }), visits(48)],
   },
   page: {
-    did: { at: AT, pages: DID_PAGES.slice(0, 1) },
-    tiles: [tile("pages", 13, 13, { fresh: 1 }), tile("google", 8, 13, shown(1240, { kind: "same" })), tile("ai", 5, 13, { mentioned: { k: 1, n: 40 } }), visits(31)],
+    did: { at: AT, pages: DID_PAGES.slice(0, 1), checked: CHECKED },
+    tiles: [tile("pages", 13, 13, { fresh: 1 }), tile("google", 8, 13, shown(1240, { kind: "same" })), tile("ai", 5, 13, { mentioned: { k: 1, n: 40 } }), visits(1)],
   },
   hard: {
     did: { at: AT, pages: [], setAside: { n: 1, arm: "unreplaced" }, checked: { searches: 12, questions: 12 } },
@@ -308,26 +310,38 @@ export const SAMPLE_WEEKS = {
     days: 4,
   },
   first: {
-    did: { at: AT, pages: DID_PAGES.slice(0, 1), setAside: { n: 1, arm: "unreplaced" } },
+    did: { at: AT, pages: DID_PAGES.slice(0, 1), setAside: { n: 1, arm: "unreplaced" }, checked: CHECKED },
     tiles: [tile("pages", 1, 1, { fresh: 1 }), tile("google", null, null), tile("ai", 0, 1), visits(null)],
-    blocked: true,
+    week: 1,
   },
-} as const satisfies Record<string, { did: WeeklyDid; tiles: readonly Tile[]; days?: number; blocked?: boolean }>;
+  waits: {
+    did: { at: AT, pages: DID_PAGES.slice(0, 1), checked: CHECKED },
+    tiles: [tile("pages", 6, 6, { fresh: 1 }), tile("google", 3, 6, shown(90, { kind: "same" })), tile("ai", 1, 6), visits(12)],
+    needsYou: { line: "mail.weekly.needsYou", vars: { page: "emergency plumber austin" }, href: `${APP}/app/draft/preview` },
+  },
+  connect: {
+    did: { at: AT, pages: [], checked: CHECKED },
+    tiles: (["pages", "google", "ai", "visits"] as const).map((key) => ({ key, n: key === "pages" ? 0 : null, of: { kind: "none" }, change: null, series: [] })),
+    week: 1,
+    connect: { host: "blog.harborplumbing.example", href: `${APP}/setup/connect` },
+  },
+  broken: {
+    did: { at: AT, pages: null, checked: CHECKED },
+    tiles: [tile("pages", 5, 5), tile("google", 3, 5, shown(90, { kind: "same" })), tile("ai", 1, 5), visits(12)],
+    connect: { host: "blog.harborplumbing.example", href: `${APP}/app/settings/pages`, broken: true },
+  },
+} as const satisfies Record<string, SampleWeek>;
 
-/** Board MondayMail's sample week, or another of the four. */
-export async function composeWeekly(
-  week: keyof typeof SAMPLE_WEEKS = "gains",
-  connect: { host: string; href: string; text?: CopyKey } = { host: "blog.harborplumbing.example", href: `${APP}/setup/connect` }
-): Promise<PreviewMail> {
+/** Board MondayMail's sample week, or another of them. */
+export async function composeWeekly(week: keyof typeof SAMPLE_WEEKS = "gains"): Promise<PreviewMail> {
   const composeMail = await composer();
   const { buildWeekly } = await import("../../../src/lib/mail/templates/weekly");
-  const sample: { did: WeeklyDid; tiles: readonly Tile[]; days?: number; blocked?: boolean } = SAMPLE_WEEKS[week];
+  const sample: SampleWeek = SAMPLE_WEEKS[week];
   const mail = buildWeekly({
-    greeting: { name: "Dana", week: sample.blocked ? 1 : 3, business: "harborplumbing.example" },
+    greeting: { name: "Dana", week: sample.week ?? 3, business: "harborplumbing.example" },
     calendar: WEEKLY_CALENDAR,
-    ...(sample.blocked
-      ? { connect, needsYou: { line: "mail.weekly.needsYou", vars: { page: "emergency plumber austin" }, href: `${APP}/app/draft/preview` } }
-      : {}),
+    ...(sample.connect === undefined ? {} : { connect: sample.connect }),
+    ...(sample.needsYou === undefined ? {} : { needsYou: sample.needsYou }),
     ...(week === "page" ? { menuLink: "blog.harborplumbing.example" } : {}),
     did: sample.did,
     results: { tiles: sample.tiles, at: AT, due: DUE, goLive: null, firstPage: false },
@@ -338,6 +352,7 @@ export async function composeWeekly(
     subject: mail.subject,
     subjectVars: mail.subjectVars,
     preheader: mail.preheader,
+    preheaderVars: mail.preheaderVars,
     blocks: mail.blocks,
     reason: mail.reason,
     measurement: { state: "complete" },

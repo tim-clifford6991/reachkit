@@ -1,7 +1,7 @@
-// SPEC §8 — the Monday mail tells one story in a fixed shape: the greeting, then the calm line or
-// the critical needs-you and connect notices, what we did, the results, this week's pages, the pace
-// line and one button. A block list only. The results are Overview's own tiles in their own words,
-// a fall in words and muted ink like any change; the standing line sends the reader to Overview.
+// SPEC §8 — the Monday mail tells one story in a fixed shape: the greeting, last week's pages and
+// visits, then the calm line or the critical needs-you and connect notices, what we did, the results,
+// this week's pages, the pace line and one button. A block list only. The results are Overview's own
+// tiles in their own words, a fall in words and muted ink like any change.
 // Footer links are the caller's: each carries a token only it can sign. A page and an opportunity
 // are named by their search: titles are model text, which mails keep out (§8).
 import { MAIL_PACE_WEEKS } from "@/lib/config/constants";
@@ -13,7 +13,7 @@ import { copy, type CopyKey } from "@/lib/presentation/copy";
 import { HELD_COPY_KEY, type SiteHold } from "@/lib/presentation/stopped";
 import { pasteLink } from "@/lib/site-profile/blog-link";
 import type { weekSupply } from "@/lib/opportunities";
-import { formatMailDayMonth, formatMailWeekday } from "../../blocks/format";
+import { formatCount, formatMailDayMonth, formatMailWeekday } from "../../blocks/format";
 import type { CopyVars, ListRow, MailBlock, StatRow } from "../../blocks/types";
 
 const ACTION = "mail.weekly.action" satisfies CopyKey;
@@ -27,6 +27,8 @@ const LINK_FIELD = "check.blog-link.field" satisfies CopyKey;
 const LINK_ANCHOR = "check.blog-link.anchor" satisfies CopyKey;
 const CONNECT = "mail.weekly.connect" satisfies CopyKey;
 const CONNECT_ACTION = "mail.weekly.connect.action" satisfies CopyKey;
+const BROKEN = "publish.destination.line.broken" satisfies CopyKey;
+const BROKEN_ACTION = "mail.account.destinationBroken.action" satisfies CopyKey;
 const DID = "mail.weekly.did" satisfies CopyKey;
 const DID_KIND = { new: "calendar.card.new-page", update: "calendar.card.update" } as const satisfies Record<string, CopyKey>;
 const DID_CHECKED = "mail.weekly.did.checked" satisfies CopyKey;
@@ -45,7 +47,6 @@ const SET_ASIDE = {
   unreplaced: { one: "mail.weekly.setAside.one.unreplaced", many: "mail.weekly.setAside.many.unreplaced" },
 } as const satisfies Record<string, Record<string, CopyKey>>;
 const RESULTS = "mail.weekly.results" satisfies CopyKey;
-const STANDING = "mail.weekly.standing" satisfies CopyKey;
 const NEXT = "mail.weekly.next" satisfies CopyKey;
 // An empty week says the week's supply as This week's supply line does; a supply that cannot leave a week empty says nothing.
 type WeekSupply = NonNullable<Awaited<ReturnType<typeof weekSupply>>>;
@@ -60,20 +61,23 @@ const PACE = "mail.weekly.pace" satisfies CopyKey;
 
 /** The subject is the first of these that applies. */
 const SUBJECT = {
-  blocked: "mail.weekly.blocked.subject",
+  connect: "mail.weekly.connect.subject",
+  broken: "mail.weekly.broken.subject",
+  needsYou: "mail.weekly.blocked.subject",
   firstPage: "mail.weekly.first-page.subject",
   firstVisit: "mail.weekly.first-visit.subject",
   firstClick: "mail.weekly.first-click.subject",
   pages: { one: "mail.weekly.pages.one.subject", many: "mail.weekly.pages.subject" },
+  checked: "mail.weekly.checked.subject",
   week: "mail.weekly.week.subject",
 } as const;
-const PREHEADER = {
-  blocked: "mail.weekly.preheader.blocked",
-  firstPage: "mail.weekly.first-page.preheader",
-  firstVisit: "mail.weekly.first-visit.preheader",
-  firstClick: "mail.weekly.first-click.preheader",
-  week: "mail.weekly.preheader",
-} as const satisfies Record<string, CopyKey>;
+/** The first line and the inbox line; `both` joins two of its sentences. */
+const LEAD = {
+  firstPage: "mail.weekly.lead.first-page",
+  pages: { none: "mail.weekly.lead.none", one: "mail.weekly.lead.pages.one", many: "mail.weekly.lead.pages" },
+  visits: { one: "mail.weekly.lead.visits.one", plain: "mail.weekly.lead.visits.plain", google: "mail.weekly.lead.visits" },
+  both: "mail.weekly.lead.both",
+} as const satisfies Record<string, CopyKey | Record<string, CopyKey>>;
 /** The first-ever events, in the order a subject takes them. */
 const FIRSTS = ["firstPage", "firstVisit", "firstClick"] as const;
 
@@ -112,7 +116,9 @@ export interface WeeklyMail {
   readonly reason?: CopyKey;
   readonly subject: CopyKey;
   readonly subjectVars?: CopyVars;
-  readonly preheader: CopyKey;
+  /** Absent where no figure of the week could be read. */
+  readonly preheader?: CopyKey;
+  readonly preheaderVars?: CopyVars;
   readonly blocks: readonly MailBlock[];
 }
 
@@ -134,12 +140,13 @@ export interface WeeklyDidPage {
 export interface WeeklyDid {
   /** When the rows were read. */
   readonly at: Date;
-  readonly pages: readonly WeeklyDidPage[];
+  /** `null` where they could not be read, or one that went live is down again: nothing is said of them, never that none did. */
+  readonly pages: readonly WeeklyDidPage[] | null;
   /** Pages our checks set aside, and what the week's stored days say filled them; absent or 0, no line. */
   readonly setAside?: { readonly n: number; readonly arm: "replaced" | "unreplaced" };
   /** A competitor or category ReachKit itself changed, each with its reason. */
   readonly market?: readonly { readonly line: CopyKey; readonly vars: CopyVars }[];
-  /** This week's pass: Google searches read and AI questions asked; said only when no page went live. */
+  /** This week's pass: Google searches read and AI questions asked. */
   readonly checked?: { readonly searches: number; readonly questions: number };
   /** Each fact the business changed that this week's pass set our pages to match (SPEC §7). */
   readonly facts?: readonly WeeklyFact[];
@@ -192,8 +199,8 @@ export interface WeeklyResults {
 export function buildWeekly(a: {
   /** Who the mail greets and which week of service it is. */
   greeting: { readonly name: string | null; readonly week: number; readonly business: string };
-  /** The address waiting to be connected, or a live one visitors cannot open, with its own line and action; absent once working. */
-  connect?: { readonly host: string; readonly href: string; readonly text?: CopyKey; readonly action?: CopyKey };
+  /** The address waiting to be connected, with its own line, or a live one visitors cannot open; absent once working. */
+  connect?: { readonly host: string; readonly href: string; readonly broken?: boolean; readonly text?: CopyKey };
   /** The connected host to link from the main site's menu, asked for in one mail. */
   menuLink?: string | null;
   /** What holds the site's pages. */
@@ -209,7 +216,7 @@ export function buildWeekly(a: {
   supply?: WeekSupply | null;
   /** An earlier page is overdue, so no later one has a time. */
   untimed?: boolean;
-  /** The week's dates and publish time; absent, no calm line. */
+  /** The week's dates and publish time. */
   calendar?: WeeklyCalendar;
 }): WeeklyMail {
   const g = a.greeting;
@@ -221,25 +228,27 @@ export function buildWeekly(a: {
   // The connect notice below says its own hold.
   const said = hold !== null && a.connect !== undefined && (hold === "address_waiting" || hold === "destination_broken") ? null : hold;
   const first = FIRSTS.find((event) => a.results?.[event] === true);
-  const subject = subjectOf(blocked, first, a.did, g);
+  const subject = subjectOf(a.connect, a.needsYou, first, a.did, g);
+  const lead = leadOf(a.did, a.results);
   // A week that needs the customer makes their action the one solid button: Connect first, else the needs-you action.
   const solid = a.connect !== undefined ? "connect" : a.needsYou !== undefined ? "needsYou" : "overview";
   return {
     ...subject,
-    preheader: blocked && said === null ? PREHEADER.blocked : first !== undefined ? PREHEADER[first] : PREHEADER.week,
+    ...(lead === null ? {} : { preheader: lead.text, preheaderVars: lead.vars }),
     reason: REASON,
     blocks: [
       g.name === null || g.name.trim() === ""
         ? { block: "heading", level: 1, text: HI_UNNAMED, vars: { week: String(g.week), business: g.business } }
         : { block: "heading", level: 1, text: HI, vars: { name: g.name.trim(), week: String(g.week), business: g.business } },
-      // A critical week leads with why nothing goes live; otherwise the calm line, which a first page still to come would belie.
+      ...(lead === null ? [] : [{ block: "paragraph", ...lead } as const]),
+      // A critical week says why nothing goes live; any other, that nothing is asked.
       ...(said === null ? [] : [{ block: "notice", text: HELD_COPY_KEY[said] } as const]),
-      ...(blocked || held || a.calendar === undefined || a.calendar.first !== undefined ? [] : [{ block: "paragraph", text: CALM, vars: { time: a.calendar.time } } as const]),
+      ...(blocked || hold !== null ? [] : [{ block: "paragraph", text: CALM } as const]),
       ...(a.connect === undefined
         ? []
         : ([
-            { block: "notice", text: a.connect.text ?? CONNECT, vars: { host: a.connect.host } },
-            { block: "action", label: a.connect.action ?? CONNECT_ACTION, href: a.connect.href, variant: solid === "connect" ? "primary" : "secondary" },
+            { block: "notice", text: a.connect.broken === true ? BROKEN : a.connect.text ?? CONNECT, vars: { host: a.connect.host } },
+            { block: "action", label: a.connect.broken === true ? BROKEN_ACTION : CONNECT_ACTION, href: a.connect.href, variant: solid === "connect" ? "primary" : "secondary" },
           ] as const)),
       ...(a.needsYou === undefined
         ? []
@@ -255,7 +264,6 @@ export function buildWeekly(a: {
             { block: "facts", items: [{ label: LINK_FIELD, value: pasteLink(menuLink, copy(LINK_ANCHOR)) }] },
           ] as const)),
       ...(a.results === undefined ? [] : resultBlocks(held ? { ...a.results, goLive: null } : a.results)),
-      { block: "paragraph", text: STANDING, tone: "quiet" },
       ...weekBlocks(a.next, a.calendar, a.supply, held),
       ...(g.week <= MAIL_PACE_WEEKS ? [{ block: "paragraph", text: PACE, tone: "quiet" } as const] : []),
       // S20's one solid button unless the week needs the customer, absolute: an inbox resolves no relative path.
@@ -264,25 +272,46 @@ export function buildWeekly(a: {
   };
 }
 
-/** Blocked, then a first-ever event, then pages that went live last week, else the week. */
-function subjectOf(blocked: boolean, first: (typeof FIRSTS)[number] | undefined, did: WeeklyDid, g: { week: number; business: string }): { subject: CopyKey; subjectVars?: CopyVars } {
-  if (blocked) return { subject: SUBJECT.blocked };
+/** The pages that went live last week, updates aside. */
+const newPages = (did: WeeklyDid): number => (did.pages ?? []).filter((page) => !page.update).length;
+
+/** What waits on the customer, then a first-ever event, then the pages that went live last week, then what was checked, else the week. */
+function subjectOf(connect: { readonly broken?: boolean } | undefined, needsYou: WeeklyNeedsYou | undefined, first: (typeof FIRSTS)[number] | undefined, did: WeeklyDid, g: { week: number; business: string }): { subject: CopyKey; subjectVars?: CopyVars } {
+  if (connect !== undefined) return { subject: connect.broken === true ? SUBJECT.broken : SUBJECT.connect };
+  if (needsYou !== undefined) return { subject: SUBJECT.needsYou };
   if (first !== undefined) return { subject: SUBJECT[first] };
-  const live = did.pages.filter((page) => !page.update).length;
+  const live = newPages(did);
   if (live > 0) return live === 1 ? { subject: SUBJECT.pages.one } : { subject: SUBJECT.pages.many, subjectVars: { n: String(live) } };
+  // The sentence is a plural.
+  if (did.checked !== undefined && did.checked.searches > 1) return { subject: SUBJECT.checked, subjectVars: { n: formatCount(did.checked.searches) } };
   return { subject: SUBJECT.week, subjectVars: { week: String(g.week), business: g.business } };
 }
 
-/** What we did: up to three live pages and a link to the rest, the set-aside line, ReachKit's own market change, or what was checked. */
+/** The week in one line: the first page to reach Google's first page, the pages published, the visits. What was not read is left out;
+ *  `null` where nothing was. */
+function leadOf(did: WeeklyDid, results: WeeklyResults | undefined): { text: CopyKey; vars: CopyVars } | null {
+  const live = newPages(did);
+  const tile = results?.tiles.find((each) => each.key === "visits");
+  const v = tile?.n ?? 0, g = tile?.fromGoogle ?? 0;
+  const said: { text: CopyKey; vars: CopyVars }[] = [
+    ...(results?.firstPage === true ? [{ text: LEAD.firstPage, vars: {} }] : []),
+    ...(did.pages === null ? [] : [{ text: live === 0 ? LEAD.pages.none : live === 1 ? LEAD.pages.one : LEAD.pages.many, vars: live > 1 ? { n: String(live) } : {} }]),
+    ...(v === 0 ? [] : [v === 1 ? { text: LEAD.visits.one, vars: {} } : g === 0 ? { text: LEAD.visits.plain, vars: { v: formatCount(v) } } : { text: LEAD.visits.google, vars: { v: formatCount(v), g: formatCount(g) } }]),
+  ];
+  return said.length === 0 ? null : said.reduce((before, next) => ({ text: LEAD.both, vars: { before: copy(before.text, before.vars), next: copy(next.text, next.vars) } }));
+}
+
+/** What we did: up to three live pages and a link to the rest, the set-aside line, ReachKit's own market change, and what was checked. */
 function didBlocks(did: WeeklyDid, calendar: WeeklyCalendar | undefined): readonly MailBlock[] {
-  const rows: ListRow[] = did.pages.slice(0, WRITTEN_OUT).map((page) => ({
+  const pages = did.pages ?? [];
+  const rows: ListRow[] = pages.slice(0, WRITTEN_OUT).map((page) => ({
     label: NEXT_ITEM,
     vars: { search: page.search },
     href: page.liveUrl,
     pill: { text: DID_KIND[page.update ? "update" : "new"] },
   }));
-  if (did.pages.length > WRITTEN_OUT && calendar !== undefined) {
-    rows.push({ links: [{ label: NEXT_ALL, vars: { n: String(did.pages.length) }, href: calendar.planHref }] });
+  if (pages.length > WRITTEN_OUT && calendar !== undefined) {
+    rows.push({ links: [{ label: NEXT_ALL, vars: { n: String(pages.length) }, href: calendar.planHref }] });
   }
   const lines: MailBlock[] = [];
   // Told once, with nothing asked: no link and no button follow it.
@@ -292,8 +321,8 @@ function didBlocks(did: WeeklyDid, calendar: WeeklyCalendar | undefined): readon
   for (const change of did.market ?? []) lines.push({ block: "paragraph", text: change.line, vars: change.vars });
   for (const fact of did.facts ?? []) lines.push({ block: "list", items: measured(factRows(fact), did.at), emptyLine: DID });
   if (did.rival !== undefined) lines.push({ block: "list", items: measured(rivalRows(did.rival), did.at), emptyLine: DID });
-  if (rows.length === 0 && did.checked !== undefined) {
-    lines.push({ block: "paragraph", text: DID_CHECKED, vars: { searches: String(did.checked.searches), questions: String(did.checked.questions) } });
+  if (did.checked !== undefined) {
+    lines.push({ block: "paragraph", text: DID_CHECKED, vars: { searches: formatCount(did.checked.searches), questions: formatCount(did.checked.questions) } });
   }
   if (rows.length === 0 && lines.length === 0) return [];
   return [
@@ -325,7 +354,7 @@ const rivalRows = (r: NonNullable<WeeklyDid["rival"]>): ListRow[] => [
 
 /** Overview's four tiles, each with its figure, what it is read against and its lines, in the tile's own words. */
 function resultBlocks(r: WeeklyResults): readonly MailBlock[] {
-  const f: TileFormat = { count: String, day: (at) => formatMailDayMonth(at.toISOString().slice(0, 10)) };
+  const f: TileFormat = { count: formatCount, day: (at) => formatMailDayMonth(at.toISOString().slice(0, 10)) };
   const dates = { due: new Date(`${r.due}T12:00:00Z`), goLive: r.goLive === null ? null : new Date(`${r.goLive}T12:00:00Z`) };
   const row = (tile: Tile): StatRow => {
     const beside = besideWords(tile, f);
