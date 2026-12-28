@@ -146,6 +146,25 @@ export const MAIL_COPY = Object.freeze({
   "mail.account.second_purchase.preheader": "You still have one subscription.",
   "mail.account.no_second_subscription": "A second payment from this address went through, but it bought no second subscription. You still have one account, one site and one running subscription; nothing else was created.",
 
+  // Their running subscription is one they had cancelled, so a second purchase likely meant to keep it.
+  "mail.account.second_purchase.ends_on": "Your running subscription ends on {date}. To keep it, press Resume My Subscription in Settings.",
+  // Says where to ask, and promises nothing: a refund is made by hand.
+  "mail.account.second_purchase.ask": "About the second payment, reply to this mail.",
+
+  // The same payment where the account was deleted: nothing runs, so nothing may be said to.
+  "mail.account.closed_payment.subject": "Your payment reached a closed account",
+  "mail.account.closed_payment.heading": "Your Account Is Closed",
+  "mail.account.closed_payment.preheader": "No subscription is running.",
+  "mail.account.closed_payment.line": "A payment from this address went through, but your ReachKit account is closed. No subscription is running.",
+  "mail.account.closed_payment.ask": "About this payment, reply to this mail.",
+
+  // A customer whose account had ended or whose card had failed, and whose new payment brought it back.
+  "mail.cameBack.subject": "Your account is running again",
+  "mail.cameBack.line": "Your payment went through. Your account is back, with your settings as you left them.",
+  "mail.cameBack.one": "Your new subscription is the only one running. Any earlier one has ended.",
+  "mail.cameBack.pages": "Your pages are live, at the same addresses as before.",
+  "mail.cameBack.paused": "Publishing is off, so no new pages go live. Turn it on in Settings › Pages.",
+
   // The one way to reach a person. One key, so the address is written once.
   "mail.account.reach_a_person": "To reach a person, reply to this mail.",
 
@@ -366,6 +385,7 @@ export const MAIL_COPY = Object.freeze({
   // The footer line, why this mail arrived, one per kind. `mail.reason.report` takes the removal
   // address as a slot: `removal.address` is its one home in the product.
   "mail.reason.magicLink": "If you didn't ask for this, ignore it. Nothing changes.",
+  "mail.reason.cameBack": "Sent once, because this email address was used to pay for ReachKit.",
   "mail.reason.report": "Own this site and want the report taken down? Write to {address}.",
   "mail.reason.firstPage": "Sent once, because you asked for it.",
   "mail.reason.draftReady": "Sent for each new page until your first Monday mail, unless you keep it on. Turn it off in Settings › Pages.",

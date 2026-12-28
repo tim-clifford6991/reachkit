@@ -47,6 +47,8 @@ export interface StripeDoubleState {
   invoicePaymentsError: Error | null;
   /** Each subscription's paid invoices, newest first, as `invoices.list` reads them. */
   paidInvoices: Map<string, Record<string, unknown>[]>;
+  /** Each subscription's open invoice ids; voiding one takes it out. */
+  openInvoices: Map<string, string[]>;
 }
 
 export function newStripeDouble(): StripeDoubleState {
@@ -83,6 +85,7 @@ export function newStripeDouble(): StripeDoubleState {
     paidFor: new Map([["pi_ch_1", "sub_1"]]),
     invoicePaymentsError: null,
     paidInvoices: new Map(),
+    openInvoices: new Map(),
   };
 }
 
@@ -225,6 +228,8 @@ export function stripeDouble(state: StripeDoubleState): Stripe {
       cancel: async (id: string) => {
         raise(state.cancelError);
         state.cancelled.push(id);
+        const ended = state.subscriptions.get(id);
+        if (ended !== undefined) state.subscriptions.set(id, { ...ended, status: "canceled" });
         return { id, status: "canceled" };
       },
       retrieve: async (id: string, params?: { expand?: string[] }) => {
@@ -256,7 +261,8 @@ export function stripeDouble(state: StripeDoubleState): Stripe {
       },
     },
     invoices: {
-      list: async (params: { subscription: string; limit: number }) => ({ data: (state.paidInvoices.get(params.subscription) ?? []).slice(0, params.limit) }),
+      list: async (params: { subscription: string; status?: string; limit: number }) => ({ data: (params.status === "open" ? (state.openInvoices.get(params.subscription) ?? []).map((id) => ({ id })) : (state.paidInvoices.get(params.subscription) ?? [])).slice(0, params.limit) }),
+      voidInvoice: async (id: string) => state.openInvoices.forEach((ids, subscription) => state.openInvoices.set(subscription, ids.filter((each) => each !== id))),
     },
     invoicePayments: {
       list: async (params: { payment: { payment_intent: string } }) => {

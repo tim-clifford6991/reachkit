@@ -22,6 +22,14 @@ const PAID_LINE = "mail.magicLink.paid.line" satisfies CopyKey;
 const PAID_BODY = "mail.magicLink.paid.body" satisfies CopyKey;
 const PAID_ACTION = "mail.magicLink.paid.action" satisfies CopyKey;
 const PAID_PREHEADER = "mail.account.chase.preheader" satisfies CopyKey;
+const BACK_SUBJECT = "mail.cameBack.subject" satisfies CopyKey;
+const BACK_HEADING = "signin.heading" satisfies CopyKey;
+const BACK_LINE = "mail.cameBack.line" satisfies CopyKey;
+const BACK_ONE = "mail.cameBack.one" satisfies CopyKey;
+const BACK_PAGES = "mail.cameBack.pages" satisfies CopyKey;
+const BACK_PAUSED = "mail.cameBack.paused" satisfies CopyKey;
+const BACK_REASON = "mail.reason.cameBack" satisfies CopyKey;
+const REACH_A_PERSON = "mail.account.reach_a_person" satisfies CopyKey;
 const PLACE = "offer.billing.place" satisfies CopyKey;
 const FOUNDER = "mail.founder.paid" satisfies CopyKey;
 const FOUNDER_PLACE = "mail.founder.paid.place" satisfies CopyKey;
@@ -53,6 +61,34 @@ export function buildMagicLink(a: { href: string; address: string }): AccountMai
       { block: "paragraph", text: BODY },
       ...signInAction(ACTION, a.href),
       { block: "facts", items: [{ label: FACT_FOR, value: a.address }] },
+    ],
+  };
+}
+
+/** How a customer's pages stand once their account is back. */
+export interface CameBack {
+  /** A page of theirs is live on an address we host. */
+  readonly hosting: boolean;
+  /** Publishing is off, as they left it. */
+  readonly paused: boolean;
+}
+
+/** A customer whose account a new payment brought back: what is running, how their pages stand, and the way in. */
+export function buildCameBack(a: { href: string; address: string } & CameBack): AccountMail {
+  const say = (text: CopyKey): MailBlock => ({ block: "paragraph", text });
+  return {
+    subject: BACK_SUBJECT,
+    preheader: PAID_PREHEADER,
+    reason: BACK_REASON,
+    blocks: [
+      { block: "heading", text: BACK_HEADING },
+      say(BACK_LINE),
+      say(BACK_ONE),
+      ...(a.hosting ? [say(BACK_PAGES)] : []),
+      ...(a.paused ? [say(BACK_PAUSED)] : []),
+      ...signInAction(ACTION, a.href),
+      { block: "facts", items: [{ label: FACT_FOR, value: a.address }] },
+      { block: "notice", text: REACH_A_PERSON },
     ],
   };
 }

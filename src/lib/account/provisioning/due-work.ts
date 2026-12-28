@@ -73,7 +73,7 @@ export async function paymentsWithoutAccounts(now: Date): Promise<readonly strin
     if (!existing.ok) continue;
     if (existing.account !== null) continue;
     if (await secondPurchaseSettled(session)) continue;
-    if (await restartApplied(session)) continue;
+    if (await heldByAccount(session)) continue;
     due.push(session.id);
   }
   return due;
@@ -110,10 +110,10 @@ async function secondPurchaseSettled(session: Stripe.Checkout.Session): Promise<
   return holder.ok && holder.account !== null;
 }
 
-/** A restart opens no account of its own: it is done once the account holds its subscription. */
-async function restartApplied(session: Stripe.Checkout.Session): Promise<boolean> {
+/** A payment that brought an account back opens none of its own: it is done once the account holds its subscription. */
+async function heldByAccount(session: Stripe.Checkout.Session): Promise<boolean> {
   const subscription = session.subscription;
-  if (session.metadata?.originKind !== "restart" || subscription === null) return false;
+  if (subscription == null) return false;
   const { billingStore } = await import("@/lib/account/billing");
   const held = await billingStore().accountBySubscription(typeof subscription === "string" ? subscription : subscription.id);
   return held.ok && held.account !== null;

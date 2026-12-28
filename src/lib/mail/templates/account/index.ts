@@ -25,6 +25,13 @@ const ADDRESS_MOVED_SUBJECT = "mail.account.address_moved.subject" satisfies Cop
 const ADDRESS_MOVED_PREHEADER = "mail.account.address_moved.preheader" satisfies CopyKey;
 const ADDRESS_MOVED = "mail.account.address_moved" satisfies CopyKey;
 const NO_SECOND_SUBSCRIPTION = "mail.account.no_second_subscription" satisfies CopyKey;
+const SECOND_ENDS_ON = "mail.account.second_purchase.ends_on" satisfies CopyKey;
+const SECOND_ASK = "mail.account.second_purchase.ask" satisfies CopyKey;
+const CLOSED_SUBJECT = "mail.account.closed_payment.subject" satisfies CopyKey;
+const CLOSED_PREHEADER = "mail.account.closed_payment.preheader" satisfies CopyKey;
+const CLOSED_HEADING = "mail.account.closed_payment.heading" satisfies CopyKey;
+const CLOSED_LINE = "mail.account.closed_payment.line" satisfies CopyKey;
+const CLOSED_ASK = "mail.account.closed_payment.ask" satisfies CopyKey;
 const REACH_A_PERSON = "mail.account.reach_a_person" satisfies CopyKey;
 const DELETED_SUBJECT = "mail.account.deleted.subject" satisfies CopyKey;
 const DELETED_STILL_LIVE = "mail.account.deleted.still_live" satisfies CopyKey;
@@ -87,15 +94,30 @@ export function buildChaseWithLink(a: { href: string; place?: number | null }): 
   };
 }
 
-/** A second charged purchase bought no second subscription, and the person who will refund it is named. */
-export function buildSecondPurchase(): AccountMail {
+/** A second charged purchase bought no second subscription, and where to ask about that payment. `endsOn`: the day the
+ *  running one ends, where they had cancelled it. */
+export function buildSecondPurchase(endsOn: string | null = null): AccountMail {
   return {
     subject: SECOND_PURCHASE_SUBJECT,
     preheader: SECOND_PURCHASE_PREHEADER,
     blocks: [
       { block: "heading", text: SECOND_PURCHASE_HEADING },
       { block: "paragraph", text: NO_SECOND_SUBSCRIPTION },
-      { block: "notice", text: REACH_A_PERSON },
+      ...(endsOn === null ? [] : [{ block: "paragraph", text: SECOND_ENDS_ON, vars: { date: endsOn } } as const]),
+      { block: "notice", text: SECOND_ASK },
+    ],
+  };
+}
+
+/** A payment for a deleted account, which opened nothing. */
+export function buildClosedPayment(): AccountMail {
+  return {
+    subject: CLOSED_SUBJECT,
+    preheader: CLOSED_PREHEADER,
+    blocks: [
+      { block: "heading", text: CLOSED_HEADING },
+      { block: "paragraph", text: CLOSED_LINE },
+      { block: "notice", text: CLOSED_ASK },
     ],
   };
 }

@@ -4,12 +4,14 @@
 // deliveries land in, and anything that is not that restart stays a second purchase, cancelled and told.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { applyEnvFixture } from "../../mail/env-fixture";
+import { claimsOnce, fakeDb } from "../../scan/run/harness";
 import { sendCalls, sendMock } from "../send-mock";
 import { setAccountStore, setBillingStore, setOfferStore, setStripe } from "../../stores";
 
 applyEnvFixture();
 vi.mock("@/lib/mail/send", () => sendMock());
-vi.mock("@/lib/db", async () => { const db = (await import("../../scan/run/harness")).fakeDb(); return { dbAdmin: () => db.client, db: () => db.client }; });
+const db = fakeDb();
+vi.mock("@/lib/db", () => ({ dbAdmin: () => db.client, db: () => db.client }));
 
 const { applyPaidRestart, onRefundOrDispute, onSubscriptionEvent, startAgain } = await import("@/lib/account/billing");
 const { provisionFromPayment } = await import("@/lib/account/provisioning/provision");
@@ -39,6 +41,8 @@ beforeEach(() => {
   vi.setSystemTime(NOW);
   vi.spyOn(console, "log").mockImplementation(() => undefined);
   vi.spyOn(console, "warn").mockImplementation(() => undefined);
+  db.reset();
+  db.answer = claimsOnce();
   sendCalls.length = 0;
   placesTaken = 0;
   billing = newMemoryBilling();
@@ -80,13 +84,22 @@ describe("a paid restart goes onto the ended account that opened it", () => {
     paid("cs_twice", "sub_twice");
     await onSubscriptionEvent(created("sub_twice"));
     expect(await provisionFromPayment("cs_twice")).toMatchObject({ duplicate: "second_purchase" });
-    expect({ held: storedUser(billing).stripe_subscription_id, cancelled: vendor.cancelled, mails: sendCalls.length }).toEqual({ held: "sub_new", cancelled: ["sub_twice"], mails: 1 });
+    expect({ held: storedUser(billing).stripe_subscription_id, cancelled: vendor.cancelled, mails: sendCalls.length }).toEqual({ held: "sub_new", cancelled: ["sub_twice"], mails: 2 });
   });
 
-  it("a restart on another customer is a second purchase, never a new account", async () => {
+  it("a restart paid on a customer the account has since left still brings it back, on that customer", async () => {
     paid("cs_other", "sub_other", "cus_other");
-    expect(await provisionFromPayment("cs_other")).toMatchObject({ duplicate: "second_purchase" });
-    expect({ held: storedUser(billing).stripe_subscription_id, cancelled: vendor.cancelled, mails: sendCalls.length, accounts: accounts.users.length }).toEqual({ held: "sub_old", cancelled: ["sub_other"], mails: 1, accounts: 0 });
+    expect(await provisionFromPayment("cs_other")).toMatchObject({ userId: "u1", created: false, retry: false });
+    expect({ held: storedUser(billing).stripe_subscription_id, customer: storedUser(billing).stripe_customer_id, cancelled: vendor.cancelled, mails: sendCalls.length, accounts: accounts.users.length }).toEqual({ held: "sub_other", customer: "cus_other", cancelled: [], mails: 0, accounts: 0 });
+  });
+
+  it("the old subscription's own event, read before the new one was applied, never puts the old one back", async () => {
+    paid("cs_restart", "sub_new");
+    vendor.subscriptions.set("sub_old", subscriptionDouble({ id: "sub_old", customer: "cus_u1", periodEnd: NOW, status: "canceled" }));
+    const store = memoryBillingStore(billing);
+    setBillingStore({ ...store, accountBySubscription: async (id) => { const read = await store.accountBySubscription(id); setBillingStore(store); await provisionFromPayment("cs_restart"); return read; } });
+    await expect(onSubscriptionEvent(created("sub_old"))).rejects.toThrow();
+    expect(storedUser(billing)).toMatchObject({ stripe_subscription_id: "sub_new", plan_status: "active", cancelled_at: null });
   });
 });
 
@@ -105,7 +118,8 @@ describe("after a restart, only the live subscription's own charge ends it", () 
     for (const intent of ["pi_old", "pi_twice", "pi_unknown"]) expect(await refund(intent)).toEqual({ ended: false });
     vendor.invoicePaymentsError = stripeErrors.connection();
     await expect(refund("pi_new")).rejects.toThrow();
-    expect({ user: storedUser(billing), cancelled: vendor.cancelled, mails: sendCalls.length }).toEqual({ user: expect.objectContaining({ stripe_subscription_id: "sub_new", plan_status: "active", cancelled_at: null, paid_through: NEXT_MONTH.toISOString() }), cancelled: ["sub_twice"], mails: 1 });
+    // The second payment told the customer and the owner, and the refund without a subscription the owner.
+    expect({ user: storedUser(billing), cancelled: vendor.cancelled, mails: sendCalls.length }).toEqual({ user: expect.objectContaining({ stripe_subscription_id: "sub_new", plan_status: "active", cancelled_at: null, paid_through: NEXT_MONTH.toISOString() }), cancelled: ["sub_twice"], mails: 3 });
   });
 
   it("refunding sub_new's own charge still ends it at once", async () => {
