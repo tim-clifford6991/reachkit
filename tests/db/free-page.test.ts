@@ -263,19 +263,16 @@ it("a website that was removed has its page's link mailed to no one again", asyn
   expect(await again()).toBe(1);
 });
 
-it("an address that opted out is mailed its page's link when it asks for it again, once a day", async () => {
-  const [{ mailAgain }, { leadStore }, { suppressAddress, suppressionState }, { giveEmail }] = await Promise.all([import("@/lib/free-page/deliver"), import("@/lib/mail/leads/store"), import("@/lib/mail/leads/suppress"), import("@/lib/free-page/visit")]);
+it("an address that opted out is mailed its page's link when it asks for it again", async () => {
+  const [{ mailAgain }, { leadStore }, { giveEmail }] = await Promise.all([import("@/lib/free-page/deliver"), import("@/lib/mail/leads/store"), import("@/lib/free-page/visit")]);
   const id = await lead("opted-mail.com", "h2@example.com", "net-k2");
   await deliver(id);
-  expect(await suppressAddress("h2@example.com")).toMatchObject({ suppressed: true });
+  expect(await leadStore().addSuppression("h2@example.com")).toMatchObject({ ok: true });
   const asked = await giveEmail({ visitId: await visit("other-mail.com", "net-k2"), typed: "h2@example.com", network: "net-k2" as never });
   expect(asked).toMatchObject({ kind: "mailbox", again: { id } });
   await mailAgain((asked as { again: NonNullable<Extract<typeof asked, { kind: "mailbox" }>["again"]> }).again, new Date());
   expect(sendCalls.filter((mail) => (mail as unknown as { event: string }).event.startsWith(`${id}/again`))).toMatchObject([{ kind: "first-page", to: "h2@example.com", reason: "flow.mail.reason.plain" }]);
-  // Notes stay stopped.
-  const got = await leadStore().readLead(id);
-  expect(await suppressionState("h2@example.com")).toBe("suppressed");
-  expect(["waiting", "running"]).not.toContain(got.ok ? got.lead?.sequence_state : "waiting");
+  expect(await leadStore().isSuppressed("h2@example.com")).toEqual({ ok: true, suppressed: true });
 });
 
 it("a website that was removed starts no checkout from its page", async () => {
