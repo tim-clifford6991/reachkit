@@ -12,7 +12,7 @@ import { readOpportunity, type OpportunityRow } from "./row";
 import { opportunityStore } from "./store";
 import type { Opportunity } from "./types";
 import type { ResearchRead } from "@/lib/generate/standard";
-import { addDays, daysToNextMonday } from "@/lib/scan/weekly/week";
+import { addDays, daysToNextMonday, mondayOf } from "@/lib/scan/weekly/week";
 
 interface RankAsk { now: Date; from?: string; record?: boolean; keepLater?: boolean; keepDates?: boolean; days?: number }
 
@@ -37,13 +37,15 @@ async function rankedOnce(siteId: string, a: RankAsk & { unscored?: true }) {
   const monday = await store.weeklyCommit(siteId), first = monday === null && planned.length === 0, carry = first ? ((await store.freePageSearch?.(siteId)) ?? undefined) : undefined;
   // Before the first weekly pass, the dated days stop where that Monday's pass opens the next week: a Wednesday 5, a Monday 7.
   const days = a.days ?? (a.keepLater ? 1 : monday === null ? daysToNextMonday(from) : WEEK_PLAN.days);
+  // A week is over from the Monday after its first date, whether or not that Monday's pass committed the next one.
+  const start = planned.flatMap((r) => r.planned_for ?? []).sort()[0], over = start === undefined || mondayOf(from) > start;
   const top = Math.max(0, ...kept.map((r) => r.plan_place ?? 0));
   const load = await loadRanking(siteId, a.now, undefined, a.record === true), free = (r: OpportunityRow) => !later.has(r.id);
   const keep = a.keepDates ? new Map(committed.flatMap((r) => (r.planned_for != null && r.planned_for >= from ? [[r.id, r.planned_for] as const] : []))) : undefined;
   const verdicts = new Map(committed.flatMap((r) => (r.plan_reason?.research == null ? [] : [[r.id, { writeAs: r.plan_write_as ?? null, reason: r.plan_reason }] as const])));
   const input = { ...load, rows: load.rows.filter(free), subjects: subjectsHeld(kept, load.subjects), at: a.now, from, days, ...(keep === undefined ? {} : { keep }), ...(verdicts.size === 0 ? {} : { verdicts }), ...(carry === undefined ? {} : { carry }) };
   const order = choose(input), best = new Set([...order.committed, ...order.rejected.filter((r) => r.reason === "after_the_week")].slice(0, WEEK_RESEARCH.rowsMax).map((r) => r.opportunityId));
-  return { input, order, best: [...best].flatMap((id) => input.rows.filter((r) => r.id === id)), later, top, from, days, first, waiting, opens: a.record === true || planned.length === 0 };
+  return { input, order, best: [...best].flatMap((id) => input.rows.filter((r) => r.id === id)), later, top, from, days, first, waiting, opens: a.record === true || over };
 }
 
 /** The open ready rows, or those of `rows`, a live page of ours already is (`liveTwinsOf`), read from stored rows and never ranked. */

@@ -365,7 +365,8 @@ describe("a short site's top-up fills the week and its spares (re-run 9 committe
     });
     const { pageForDay, planWeek, rankWeek } = await import("../../../src/lib/opportunities/plan");
     const market: MarketConclusion = { buyer: "SaaS product teams", job: "Get new users to their first success", category: "user onboarding software", synonyms: [], differentiators: [], notOurMarket: [], categoryReason: "", rivals: [] };
-    const day = (n: number) => new Date(AT.getTime() + n * 86_400_000);
+    // Day 0 is a Monday.
+    const day = (n: number) => new Date(Date.parse("2026-09-07T10:00:00.000Z") + n * 86_400_000), date = (n: number) => day(n).toISOString().slice(0, 10);
     const derive = (terms: string[]) => deriveOpportunities(fakeCost().ctx, { ...input(), market: { ...market, terms: terms.map((word, n) => ({ term: word, volume: 40 + n })) }, topUp: true });
     const searches = (rows: readonly { opportunityId: string }[]) => rows.map((entry) => state.rows.find((row) => row.id === entry.opportunityId)!.target_query!);
     const monday = async () => searches(await planWeek(SITE_ID, { now: day(0), ranking: (await rankWeek(SITE_ID, day(0))).ranking }));
@@ -379,7 +380,18 @@ describe("a short site's top-up fills the week and its spares (re-run 9 committe
     // The market changes and nothing new is found: the week still holds its pages, on the day as well.
     state.adoptedAt = day(-1).toISOString();
     expect((await monday()).sort()).toEqual([...old].sort());
-    expect(await pageForDay(SITE_ID, day(0).toISOString().slice(0, 10), day(0))).not.toBeNull();
+    const page = (n: number) => pageForDay(SITE_ID, date(n), day(n));
+    expect(await page(0)).not.toBeNull();
+
+    // No Monday check commits the next week: its days take them too, after a full week and after a new customer's short first one.
+    const committed = state.rows;
+    for (const [weeklyCommit, first] of [[date(0), 0], [null, 4]] as const) {
+      state.weeklyCommit = weeklyCommit;
+      state.rows = committed.map((row, n) => ({ ...row, plan_place: n + 1, planned_for: n === 0 ? date(first) : null }));
+      expect([await page(6), (await page(7)) === null, (await page(8)) === null], `first date ${date(first)}`).toEqual([null, false, false]);
+    }
+    state.weeklyCommit = undefined;
+    state.rows = committed;
 
     // The new market's topics, as unscored, take the week without them, and once they are written the days wait.
     state.now = day(0);
@@ -387,7 +399,7 @@ describe("a short site's top-up fills the week and its spares (re-run 9 committe
     const week = await monday();
     expect([week.includes("onboarding email"), week.filter((search) => old.includes(search))]).toEqual([true, []]);
     for (const row of state.rows) if (week.includes(row.target_query!)) row.status = "queued";
-    for (const n of [1, 2, 3]) expect(await pageForDay(SITE_ID, day(n).toISOString().slice(0, 10), day(n))).toBeNull();
+    for (const n of [1, 2, 3]) expect(await page(n)).toBeNull();
 
     // The next check scores them, and they are planned again.
     scores = true;
