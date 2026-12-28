@@ -34,3 +34,19 @@ it("the largest schema-valid market answer fits its budget at three characters a
   expect(await inferMarketFields(fakeCostContext("WEEK").ctx, evidence)).toMatchObject({ kind: "unmeasured" });
   expect(createMock).toHaveBeenCalledTimes(1);
 });
+
+it("a market answer may say the site names none only where its profile named none, and is then bought once", async () => {
+  vi.spyOn(console, "log").mockImplementation(() => {});
+  const evidence = { domain: "example.com", siteName: null, headline: null, measuredUnder: null, pages: [], products: [], claims: [], answers: [], ownSearches: [], topTens: [] };
+  const none = { buyer: "", job: "", category: "<UNKNOWN>", synonyms: [], differentiators: [], notOurMarket: [], watch: [], categoryReason: "", kind: "local-service", servesCity: "" };
+  const ask = async (said: object, mayNameNone: boolean) => {
+    createMock.mockReset().mockResolvedValue(toolUseMessage(said, 100, 100, "market_inference"));
+    const got = await inferMarketFields(fakeCostContext("WEEK").ctx, evidence, undefined, mayNameNone);
+    return [got.kind, got.kind === "unmeasured" ? got.because : got.value.category, createMock.mock.calls.length];
+  };
+  expect(await ask(none, true)).toEqual(["unmeasured", "market_not_named", 1]);
+  expect(await ask(LARGEST, true)).toEqual(["measured", LARGEST.category, 1]);
+  // A category with nothing beside it is no answer, on either path.
+  expect((await ask({ ...none, category: "bakery" }, true))[2]).toBe(2);
+  expect((await ask(none, false))[2]).toBe(2);
+});

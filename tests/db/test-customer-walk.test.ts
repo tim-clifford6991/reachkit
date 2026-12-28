@@ -88,6 +88,10 @@ async function seedOwnSite(): Promise<void> {
   const [{ assembleReport }, { fullSections, VERDICT }, { measured }] = await Promise.all([import("@/lib/scan/store"), import("../scan/report/fixtures"), import("@/lib/measure/measured")]);
   const user = one("insert into users (email, plan_status, paid_through) values ('owner@example.com', 'active', now() + interval '1 year') returning id;");
   const site = one(`insert into sites (user_id, domain, timezone, setup_completed_at, setup_released_at, setup_released_reason) values ('${user}', '${OWN}', 'Europe/Berlin', now(), now(), 'completed') returning id;`);
+  // Its market changed since the older week, so moved by that week's age each date falls after today.
+  const at = new Date(Date.now() - 86_400_000).toISOString(), rival = { domain: "example.com", name: "Rival", basis: "ranks", reason: "" };
+  const market = { current: { category: "onboarding tools", buyer: "teams", job: "", synonyms: [], rivals: [rival] }, adoptedAt: at, rivalsCheckedAt: at, lastChange: { scanId: "s", at, category: null, added: [rival], dropped: [] } };
+  run(`update sites set category = 'onboarding tools', competitors = '["example.com"]'::jsonb, market = '${JSON.stringify(market)}'::jsonb, tracked_prompts = '${JSON.stringify({ prompts: [{ kind: "search", text: "onboarding tools", addedAt: at }], rotations: [], rebuiltAt: at })}'::jsonb where id = '${site}';`);
   run(`insert into site_profiles (domain, site_name, pages_read) values ('${OWN}', 'Fixture', 12);`);
   let scan = "";
   for (const [weeksAgo, score] of [[2, 40], [1, 49]] as const) {
@@ -232,7 +236,7 @@ it("walks from the website to the win-back mail and leaves nothing, with nothing
   // In a Monday's first hours a zone's week has not begun, and another's has.
   const timezone = (await import("@/lib/scan/weekly/week")).weekHasBegun({ at: new Date(), zone: "Europe/Berlin" }) ? "Europe/Berlin" : "Pacific/Auckland";
   // It cannot be turned into a real business, nor a real customer's site into it.
-  const { writeSiteMarket } = await import("@/lib/market/infer/stored");
+  const { readSiteMarket, writeSiteMarket } = await import("@/lib/market/infer/stored");
   await expect(writeSiteMarket(siteId, { domain: "bakery.example" } as never)).rejects.toThrow();
   await expect(writeSiteMarket(one(`select id from sites where domain = '${OWN}';`), { domain: made.domain } as never)).rejects.toThrow();
   expect(await (await import("@/lib/account/identity")).beginEmailChange(userId, "stranger@bakery.example")).toMatchObject({ ok: false });
@@ -241,6 +245,8 @@ it("walks from the website to the win-back mail and leaves nothing, with nothing
   await held("first_scan");
   const open = await openDuring();
   expect(open.slice(0, open.indexOf("release"))).toEqual([]);
+  // Setup asked for neither, and the check left both, as a first conclusion no mail announces.
+  expect(await readSiteMarket(siteId)).toMatchObject({ category: "onboarding tools", competitors: ["example.com"], stored: { current: { category: "onboarding tools", rivals: [{ domain: "example.com" }] }, lastChange: null } });
 
   // An unlisted page is asked about twice, a day apart, as a customer's blocked page is.
   for (const step of ["publish", "live_check", "live_check"]) await go(step);

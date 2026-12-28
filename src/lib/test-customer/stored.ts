@@ -5,7 +5,7 @@ import { PREVIEW_HOST_SUFFIX } from "@/lib/config/constants";
 import { dbAdmin, type Json, type Tables, type TablesInsert } from "@/lib/db";
 import type { FirstPageBusiness, FirstPageInput, FirstPageResult, FirstPageStage } from "@/lib/first-page";
 import { DEFAULT_LOCALE, localeOf } from "@/lib/locale/locales";
-import { readSiteMarket } from "@/lib/market/infer/stored";
+import { readSiteMarket, writeSiteMarket } from "@/lib/market/infer/stored";
 import type { Drivers } from "@/lib/measure/score";
 import { recordOpsEvent } from "@/lib/ops/events";
 import { freePageOf } from "@/lib/opportunities/free-page";
@@ -132,11 +132,15 @@ async function copyProfile(domain: string, move: ReturnType<typeof movedTo>): Pr
   held(await db().from("site_profiles").upsert({ ...move(read), domain, logo_image, logo_full_image }, { onConflict: "domain" }).select("domain"));
 }
 
-/** What a paid scan leaves beside its report: the market and tracked questions the site has none of, and a week's topics, each with its article. */
+/** What a paid scan leaves beside its report: the market, competitors and tracked questions the site has none of, and a week's topics, each with its article. */
 async function copySite(a: { siteId: string; scanId: string; domain: string; from: string; first: boolean }, move: ReturnType<typeof movedTo>): Promise<void> {
-  const [own, site] = await Promise.all([a.from, a.siteId].map(async (id) => held(await db().from("sites").select("market, tracked_prompts").eq("id", id).limit(1))[0]!));
-  const missing = { ...(site!.market === null ? { market: move(own!.market) } : {}), ...(site!.tracked_prompts === null ? { tracked_prompts: move(own!.tracked_prompts) } : {}) };
-  if (Object.keys(missing).length > 0) held(await db().from("sites").update(missing).eq("id", a.siteId).select("id"));
+  const [own, site] = await Promise.all([a.from, a.siteId].map(readSiteMarket));
+  // Setup stores a market with nothing concluded in it. A first conclusion is no change for a mail to tell, and what the owner chose in the walk stands.
+  if (own?.stored.current && site?.stored.current === null && !site.stored.categoryOverridden) {
+    await writeSiteMarket(a.siteId, { stored: { ...move(own.stored), area: site.stored.area, lastChange: null }, category: own.category, ...(site.stored.rivalsOverridden ? {} : { competitors: own.competitors }) }, site);
+  }
+  const [from] = held(await db().from("sites").select("tracked_prompts").eq("id", a.from).limit(1));
+  held(await db().from("sites").update({ tracked_prompts: move(from!.tracked_prompts) }).eq("id", a.siteId).is("tracked_prompts", null).select("id"));
 
   const has = new Set(held(await db().from("opportunities").select("target_query").eq("site_id", a.siteId)).map((topic) => topic.target_query));
   const topics = (await ownArticles()).map((article) => article.opportunities).filter((topic) => !has.has(topic.target_query)).slice(0, WEEK);
