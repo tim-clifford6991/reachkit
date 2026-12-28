@@ -304,7 +304,7 @@ describe("the free first page", () => {
     expect(world.calls.filter((call) => call === "first-page_check").length).toBe(4);
   });
 
-  it("gives a page whose question alone goes too far under the narrower one it answers, unless a page of theirs or no town is in it", async () => {
+  it("gives a page whose question alone goes too far under the narrower one it answers, never one that promises more, lost its town or has its page", async () => {
     const fits = { question: "Wer backt in Ottersbach Hochzeitstorten?", title: "Hochzeitstorten aus Ottersbach", page: 0, about: "die Bäckerei", is: "wider" };
     const under = async (more: object, clean = true) => {
       Object.assign(world, { whole: { basis: "wider", misled: "time_or_place" }, fits: { ...fits, ...more }, clean, calls: [], cents: 0 });
@@ -315,10 +315,11 @@ describe("the free first page", () => {
     const shown = { kind: "page", page: { question: fits.question, title: fits.title, chatgpt: { question: QUESTION }, draft: { title: fits.title, meta: { pack: { target: { question: fits.question } } } } } };
     expect(await under({})).toMatchObject(shown);
     expect(world.calls.filter((call) => /check|write/.test(call))).toEqual(["first-page_write", "first-page_check"]);
+    expect(await under({ question: "Wo bekomme ich in Ottersbach eine Torte zur Hochzeit?" })).toMatchObject({ kind: "page" });
     // With a sentence refused too, the one fix is written for the narrower question.
     expect(await under({}, false)).toMatchObject(shown);
     expect(world.prompts["first-page_write"]!.user).toContain(`"question":"${fits.question}"`);
-    for (const none of [{ is: "this_need" }, { question: "Wer backt Hochzeitstorten?" }, { question: "" }]) expect(await under(none)).toMatchObject({ kind: "failed", reason: "stopped_by_check" });
+    for (const none of [{ is: "this_need" }, { question: "Wer backt Hochzeitstorten?" }, { question: "" }, { title: "" }, { title: "Hochzeitstorten noch heute aus Ottersbach" }, { question: "Wer backt in Ottersbach und Tannbach Hochzeitstorten?" }]) expect(await under(none)).toMatchObject({ kind: "failed", reason: "stopped_by_check" });
   });
 
   it.each([

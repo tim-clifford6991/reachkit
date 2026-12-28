@@ -85,10 +85,10 @@ const HELD = {
 const FITS = z.strictObject({ question: z.string(), title: z.string(), page: z.number().nullable(), about: z.string(), is: z.enum(["this_need", "wider", "passing"]) });
 /** The question a page does answer, and the page of the website nearest to it. */
 export type Fits = z.infer<typeof FITS>;
-/** `take`: the question and title as code lets them stand, given what the page was judged under, or `null`. */
+/** `take`: the question and title as code lets them stand, given what the page was judged under and its sentences that hold, or `null`. */
 export interface Narrowing {
   pages: readonly object[];
-  take: (fits: Fits, was: Asked) => Asked | null;
+  take: (fits: Fits, was: Asked, held: string) => Asked | null;
 }
 /** An answer that leaves one of the `count` sentences out has not judged the page, and is asked for again. */
 const eachClaimOf = (count: number) =>
@@ -247,7 +247,7 @@ export async function fitCheck(
       const sentence = placed[claim.index]?.sentence;
       return sentence === undefined || (saysTheSame(claim) && !answer.join(" ").includes(sentence)) ? [] : sentence;
     }));
-    const tooFar = goesTooFar(each.value.whole), asks = (tooFar && each.value.fits !== null && a.narrowing?.take(each.value.fits, { question, title })) || null;
+    const tooFar = goesTooFar(each.value.whole), asks = (tooFar && each.value.fits !== null && a.narrowing?.take(each.value.fits, { question, title }, placed.flatMap(({ sentence }) => (refused.has(sentence) ? [] : sentence)).join("\n"))) || null;
     const narrower = asks === null ? {} : { narrower: asks };
     // A title that is replaced is no sentence of the page.
     if (asks !== null && asks.title !== title && !renderOf(a.markdown).includes(title)) refused.delete(title);
