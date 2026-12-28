@@ -311,6 +311,7 @@ export const MAIL_COPY = Object.freeze({
   "mail.draftReady.fact.others": "other sites",
   "mail.draftReady.fact.nobody": "nobody",
   "mail.draftReady.subject": "Your next page is ready",
+  "mail.draftReady.first.subject": "Your first page is ready",
   "mail.draftReady.preheader": "Read it now, before it goes live.",
   "mail.draftReady.stopAction": "Stop This Page",
 
@@ -415,6 +416,7 @@ export const MAIL_COPY = Object.freeze({
   "mail.magicLink.heading": "Sign In to ReachKit",
   "mail.magicLink.fact.for": "Your email",
   "mail.draftReady.heading": "Your Next Page Is Ready",
+  "mail.draftReady.first.heading": "Your First Page Is Ready",
   "mail.draftReady.fact.search": "search",
   "mail.draftReady.fact.answeredBy": "buyers find instead",
   "mail.draftReady.fact.you": "you",
