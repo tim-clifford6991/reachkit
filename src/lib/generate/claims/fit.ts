@@ -79,7 +79,7 @@ const HELD = {
   misled: z.enum(["nothing", "what_they_get", "price", "guarantee", "time_or_place", "safety"]),
 };
 /** The most sentences a page's judgement names, the costliest first: what its answer has room for (`generate.fit_check`). */
-const FURTHER_MAX = 10;
+const FURTHER_MAX = 8;
 const FURTHER_SCHEMA = z.strictObject({ further: z.array(z.strictObject({ index: z.number().int(), ...HELD, of: z.enum(CLAIM_OF), instead: z.string() })) });
 /** An answer that leaves one of the `count` sentences out has not judged the page, and is asked for again. */
 const eachClaimOf = (count: number) =>

@@ -138,6 +138,9 @@ function applyEdits(markdown: string, edits: readonly Edit[]): string {
   return out.replace(/\n{3,}/g, "\n\n").replace(/^\n+/, "");
 }
 
+/** A sentence of one word, in any language: "Yes.", "Nein." */
+const ONE_WORD_RE = /^\p{L}+[.!]?$/u;
+
 /** Each sentence of each block outside a table through `fn`: a string replaces it, `null` drops it. A table's rows are
  *  never sentences, and a heading's own words are never dropped. What a drop leaves is judged by position, so it holds in
  *  any language: a block that loses any sentence but its last goes whole, and a section that loses its first paragraph
@@ -145,19 +148,27 @@ function applyEdits(markdown: string, edits: readonly Edit[]): string {
  *  none is read as being about another; where its first is lost the answer as it stands, for the check to stop, or
  *  without it (`unchecked`: no check reads the page for that sentence again);
  *  a section whose table answers its heading, `tabled` naming the one code lays later; and the page's closing line.
- *  With `leans` a lost sentence takes only the ones after it that lean on it, and its section stands on what is left. */
+ *  With `leans` a lost sentence takes only the ones after it that lean on it, and the one word before it ("Yes.") that is an
+ *  answer only with it, and its section stands on what is left. */
 function mapSentences(markdown: string, fn: (piece: string, heading: boolean) => string | null, tabled?: string, unchecked = false, leans?: (piece: string) => boolean, products: RepairInputs["products"] = []): string {
   const blocks = sourceBlocksOf(markdown).map((block) => {
     const marker = MARKER_RE.exec(block.raw)?.[0] ?? "", level = marker.trim().startsWith("#") ? marker.trim().length : 0;
     const table = TABLE_ROW_RE.test(block.raw.split("\n")[0]!);
     const pieces = table ? [] : splitSentences(block.raw.slice(marker.length));
     const mapped = pieces.map((piece) => fn(piece, level > 0) ?? (level > 0 ? piece : null));
-    if (leans !== undefined) for (let n = 1; n < mapped.length; n++) if (mapped[n - 1] === null && leans(pieces[n]!)) mapped[n] = null;
+    if (leans !== undefined) {
+      for (let n = 1; n < mapped.length; n++) if (mapped[n - 1] === null && leans(pieces[n]!)) mapped[n] = null;
+      for (let n = 1; n < mapped.length; n++) if (mapped[n] === null && ONE_WORD_RE.test(wordsOf(pieces[n - 1]!))) mapped[n - 1] = null;
+    }
     const lost = mapped.indexOf(null), answer = markdown.slice(0, block.from).trim() === ":::answer";
     if (answer && lost > 0) for (let n = lost + 1; n < mapped.length; n++) if (mapped[n - 1] === null && !opensOnProduct(wordsOf(pieces[n]!), products)) mapped[n] = null;
     const kept = lost === -1 ? mapped : answer && lost === 0 && !unchecked ? pieces : lost === pieces.length - 1 ? mapped.slice(0, lost) : answer || leans !== undefined ? mapped.filter((piece) => piece !== null) : [];
     const text = kept.length === 0 ? "" : marker + kept.join(" ");
     return { ...block, level, table, paragraph: marker === "" && !table, text: kept.every((piece, n) => piece === pieces[n]) && kept.length === pieces.length ? block.raw : text };
+  });
+  if (leans !== undefined) blocks.forEach((block, at) => {
+    const next = blocks[at + 1], boxed = markdown.slice(0, block.from).trim() === ":::answer";
+    if (block.paragraph && !boxed && next?.paragraph === true && next.text === "" && ONE_WORD_RE.test(wordsOf(block.raw))) block.text = "";
   });
   const closing = blocks.map((block) => block.paragraph).lastIndexOf(true);
   const edits: Edit[] = [];
@@ -313,12 +324,14 @@ export function repairRecorded(markdown: string, rules: readonly HardRule[], inp
   return { markdown: out === markdown ? out : renumberSteps(out), dropped, ...(corrected.length === 0 ? {} : { corrected }) };
 }
 
-/** `to` with each link of `piece` on the longest run of its label's words that `to` still says; a link whose words went is not carried. */
-function relinked(piece: string, to: string): string {
+/** `to` with each link of `piece` on the longest run of its label's words that `to` still says and that says something; a link with none is not
+ *  carried. */
+function relinked(piece: string, to: string, language: Language): string {
+  const { stopWords } = languagePack(language), says = (run: string): boolean => (run.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []).some((word) => !stopWords.has(word));
   let out = to;
   for (const [, label = "", url = ""] of piece.matchAll(/\[([^\]\n]*)\]\(([^)\s]+)\)/g)) {
     const words = wordsOf(label).split(" "), least = Math.min(2, words.length);
-    const runs = words.flatMap((_, less) => (words.length - less < least ? [] : Array.from({ length: less + 1 }, (_, at) => words.slice(at, at + words.length - less).join(" "))));
+    const runs = words.flatMap((_, less) => (words.length - less < least ? [] : Array.from({ length: less + 1 }, (_, at) => words.slice(at, at + words.length - less).join(" "))).filter(says));
     const bare = out.replace(/\[[^\]\n]*\]\([^)\s]+\)/g, (link) => " ".repeat(link.length));
     const run = runs.map((said) => ({ said, at: new RegExp(`(?<![\\p{L}\\p{N}])${escapeRegExp(said)}(?![\\p{L}\\p{N}])`, "u").exec(bare)?.index })).find(({ at }) => at !== undefined);
     if (run?.at !== undefined) out = `${out.slice(0, run.at)}[${run.said}](${url})${out.slice(run.at + run.said.length)}`;
@@ -334,7 +347,7 @@ export function withInstead(markdown: string, inputs: RepairInputs): { markdown:
   const traceable = pageTraceableNumerals(markdown, inputs.brief), factPages = [...inputs.sources.map((source) => source.url), ...(inputs.brief.marketFacts ?? []).map((fact) => fact.url)];
   const sound = (piece: string): boolean => untraceable(piece, traceable, inputs.brief).length === 0 && checkRivalSource({ markdown: piece, rivals: [...(inputs.rivals ?? [])], factPages }) === null && literalClaimMatch(wordsOf(piece), inputs.doNotClaim ?? []) === null;
   const put = mapSentences(markdown, (piece) => {
-    const from = wordsOf(piece), to = relinked(piece, wordsOf(instead.get(from) ?? ""));
+    const from = wordsOf(piece), to = relinked(piece, wordsOf(instead.get(from) ?? ""), language);
     if (to === "" || from === inputs.tabled || !sound(to)) return piece;
     corrected.push({ from, to: wordsOf(to) });
     return to;

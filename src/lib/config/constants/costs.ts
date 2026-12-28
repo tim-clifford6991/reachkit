@@ -50,7 +50,7 @@ export const CAPS = Object.freeze({
   WEEK_C: 75,
   /** A day's pages on Opus 5.5, reserved at the vendor's own input count (`INFERENCE_INPUT_RESERVE`): research on
    *  Sonnet 5.5 (two calls of ~7.3¢ reserved, ~13¢ billed), a write reserved at its 12 288-token cap (~36¢, ~23¢
-   *  billed), its one retry (~36¢), a list page's fit check (~1.3¢) and the fix (~29¢ reserved) come to ~116¢, so a retried
+   *  billed), its one retry (~36¢), its claims check (~6¢) and the fix (~29¢ reserved) come to ~121¢, so a retried
    *  write is never refused its fix. A day with no retry bills about 37¢ before any fix. The owner set 250¢: two
    *  expensive failed attempts (~164¢ on one day) plus one more full write and its fix. It paces a day's
    *  pages and is never why a day has none: past it, each attempt of a date with no page opens with one page's room. */
@@ -190,7 +190,7 @@ export const INFERENCE_MAX_RETRIES = 0 as const;
  * - `question-phrasing` — at most `BATTERY.QUESTIONS` `{ id, text }`
  *   pairs of one question each: ~30 a pair, ~360 needed.
  * - `generate.write`, `generate.fix` — a whole page in parts (SPEC §7).
- * - `generate.fit_check` — `{ further: { index, states, about, basis, misled, of, instead }[] }`, at most 10 of ~130 each: a
+ * - `generate.fit_check` — `{ further: { index, states, about, basis, misled, of, instead }[] }`, at most 8 of ~165 each: a
  *   cut-off answer is no answer, and a list page would then lose every sentence of the business. */
 /** The most words a page's one write call is asked for: 2,400 at 3.25 tokens a word is about 7,800 of
  *  `generate.write`'s 12 288, room for the ~16% a writer runs over its aim. Only the aim; the ceiling still holds. */
@@ -200,8 +200,9 @@ export const WRITE_AIM_MAX_WORDS = 2400;
  * own count was measured above it: the tool's schema is billed too, and JSON with links splits
  * finer. Measured writes billed 22,089 and 22,131 tokens against ~14,150 estimated (1.56), its
  * research calls 21,656 and 24,831 against 15,750 and 16,750 (1.48 at most). Reserving under the
- * bill let the ledger settle 56.10¢ for 63.55¢ billed. */
-export const INFERENCE_INPUT_RESERVE: Readonly<Partial<Record<string, number>>> = Object.freeze({ "generate.write": 1.6, "generate.research": 1.5 });
+ * bill let the ledger settle 56.10¢ for 63.55¢ billed. The claims check is set over what the free first page's, on the same
+ * tier, billed: at most 0.48 a character. */
+export const INFERENCE_INPUT_RESERVE: Readonly<Partial<Record<string, number>>> = Object.freeze({ "generate.write": 1.6, "generate.research": 1.5, "generate.fit_check": 2 });
 
 /** The same for each call of the free first page, whose small inputs the tool's schema outweighs: `schema` tokens for it, and
  *  `perChar` for the text. Its measured calls billed at most 0.4 a character beside about 1,500. */
