@@ -124,6 +124,7 @@ const STATES: readonly {
   { name: "first page waiting", cookie: getFirstPageAccountCookie, draws: { [byTestId("overview-connect")]: 0, [byTestId("shell-waiting-when")]: 1 } },
   { name: "first page waiting", path: "/app/calendar", cookie: getFirstPageAccountCookie, draws: { [`${byTestId("calendar-cell-2026-09-08")}:has-text("today, 3:00 PM")`]: 1, [`${byTestId("calendar-cell-2026-09-07")}:has-text("Your setup day."):not(:has(${byTestId("day-state")}))`]: 1, [`${byTestId("calendar-cell-2026-09-09")}:has-text("No page this day, as planned."):not(:has(${byTestId("day-state")}))`]: 1 } },
   { name: "first page waiting", path: `/app/draft/${FIRST_PAGE_DRAFT_ID}`, cookie: getFirstPageAccountCookie, draws: { [byTestId("shell-waiting-when")]: 1 } },
+  { name: "a customer at a loss", path: "/app/costs", cookie: getAccountCookie, draws: { [`${byTestId("costs-customers")}:has(.badge-error) ~ ${byTestId("costs-customer")} ~ ${byTestId("costs-figures")}`]: 1 } },
   { name: "first page waiting", path: "/app/settings/pages", cookie: getFirstPageAccountCookie, draws: { [`${byTestId("publishing-timeline")} > li`]: 2 } },
   { name: "connected with a first page waiting", path: "/setup/connect", cookie: getSetupAccountCookie, open: connect, draws: { '[data-line="live"]': 1, [`${byTestId("setup-connect")}[data-live="true"]`]: 1 } },
   {
