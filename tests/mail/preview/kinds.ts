@@ -289,7 +289,7 @@ const DUE = "2026-10-26";
 const CHECKED = { searches: 1240, questions: 36 };
 type SampleWeek = { did: WeeklyDid; tiles: readonly Tile[]; days?: number; week?: number; needsYou?: WeeklyNeedsYou; connect?: { host: string; href: string; broken?: true } };
 /** Visits over its 28-day window, as a hosted site's real send carries it beside the other three. */
-const visits = (n: number | null): Tile => (n === null ? { key: "visits", n, of: { kind: "unread" }, change: null, series: [] } : { key: "visits", n, of: { kind: "window", since: null }, fromGoogle: Math.round(n / 2), clicks: 3, change: null, series: [] });
+const visits = (n: number | null, since: Date | null = null): Tile => (n === null ? { key: "visits", n, of: { kind: "unread" }, change: null, series: [] } : { key: "visits", n, of: { kind: "window", since }, fromGoogle: Math.round(n / 2), clicks: 3, change: null, series: [] });
 const tile = (key: Tile["key"], n: number | null, m: number | null, more: Partial<Tile> = {}): Tile => ({ key, n, of: m === null ? { kind: "due" } : key === "pages" ? { kind: "all" } : { kind: "count", m }, change: null, series: [], ...more });
 const shown = (n: number, change: Tile["change"]): Partial<Tile> => ({ shown: { kind: "shown", n }, change });
 
@@ -316,7 +316,7 @@ export const SAMPLE_WEEKS = {
   },
   waits: {
     did: { at: AT, pages: DID_PAGES.slice(0, 1), checked: CHECKED },
-    tiles: [tile("pages", 6, 6, { fresh: 1 }), tile("google", 3, 6, shown(90, { kind: "same" })), tile("ai", 1, 6), visits(12)],
+    tiles: [tile("pages", 6, 6, { fresh: 1 }), tile("google", 3, 6, shown(90, { kind: "same" })), tile("ai", 1, 6), visits(12, new Date("2026-10-06T12:00:00Z"))],
     needsYou: { line: "mail.weekly.needsYou", vars: { page: "emergency plumber austin" }, href: `${APP}/app/draft/preview` },
   },
   connect: {

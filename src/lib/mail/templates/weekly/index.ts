@@ -71,6 +71,8 @@ const SUBJECT = {
   checked: "mail.weekly.checked.subject",
   week: "mail.weekly.week.subject",
 } as const;
+/** The tiles' numbers and days as this mail writes them. */
+const TILE_FORMAT: TileFormat = { count: formatCount, day: (at) => formatMailDayMonth(at.toISOString().slice(0, 10)) };
 /** The first line and the inbox line; `both` joins two of its sentences. */
 const LEAD = {
   firstPage: "mail.weekly.lead.first-page",
@@ -205,6 +207,8 @@ export function buildWeekly(a: {
   menuLink?: string | null;
   /** What holds the site's pages. */
   held?: SiteHold | null;
+  /** The customer paused publishing, which an address still waiting outranks in `held`. */
+  paused?: boolean;
   /** The one critical thing waiting on the customer, where there is one. */
   needsYou?: WeeklyNeedsYou;
   did: WeeklyDid;
@@ -222,7 +226,7 @@ export function buildWeekly(a: {
   const g = a.greeting;
   const menuLink = a.menuLink ?? null;
   const blocked = a.needsYou !== undefined || a.connect !== undefined;
-  const hold = a.held ?? null;
+  const hold = a.paused === true && a.held === "address_waiting" ? "publishing_paused" : a.held ?? null;
   // No page goes live, so none is given a day it does.
   const held = hold !== null || a.connect !== undefined || a.untimed === true;
   // The connect notice below says its own hold.
@@ -247,7 +251,7 @@ export function buildWeekly(a: {
       ...(a.connect === undefined
         ? []
         : ([
-            { block: "notice", text: a.connect.broken === true ? BROKEN : a.connect.text ?? CONNECT, vars: { host: a.connect.host } },
+            { block: "notice", text: a.connect.broken === true ? BROKEN : a.connect.text ?? (hold === "publishing_paused" ? HELD_COPY_KEY.address_waiting : CONNECT), vars: { host: a.connect.host } },
             { block: "action", label: a.connect.broken === true ? BROKEN_ACTION : CONNECT_ACTION, href: a.connect.href, variant: solid === "connect" ? "primary" : "secondary" },
           ] as const)),
       ...(a.needsYou === undefined
@@ -293,10 +297,13 @@ function leadOf(did: WeeklyDid, results: WeeklyResults | undefined): { text: Cop
   const live = newPages(did);
   const tile = results?.tiles.find((each) => each.key === "visits");
   const v = tile?.n ?? 0, g = tile?.fromGoogle ?? 0;
+  // The tile's own words, so the line and the tile name one period; with none, no visits are said.
+  const beside = tile === undefined ? null : besideWords(tile, TILE_FORMAT);
+  const window = beside === null ? null : copy(beside.text, beside.vars);
   const said: { text: CopyKey; vars: CopyVars }[] = [
     ...(results?.firstPage === true ? [{ text: LEAD.firstPage, vars: {} }] : []),
     ...(did.pages === null ? [] : [{ text: live === 0 ? LEAD.pages.none : live === 1 ? LEAD.pages.one : LEAD.pages.many, vars: live > 1 ? { n: String(live) } : {} }]),
-    ...(v === 0 ? [] : [v === 1 ? { text: LEAD.visits.one, vars: {} } : g === 0 ? { text: LEAD.visits.plain, vars: { v: formatCount(v) } } : { text: LEAD.visits.google, vars: { v: formatCount(v), g: formatCount(g) } }]),
+    ...(v === 0 || window === null ? [] : [v === 1 ? { text: LEAD.visits.one, vars: { window } } : g === 0 ? { text: LEAD.visits.plain, vars: { v: formatCount(v), window } } : { text: LEAD.visits.google, vars: { v: formatCount(v), g: formatCount(g), window } }]),
   ];
   return said.length === 0 ? null : said.reduce((before, next) => ({ text: LEAD.both, vars: { before: copy(before.text, before.vars), next: copy(next.text, next.vars) } }));
 }
@@ -354,7 +361,7 @@ const rivalRows = (r: NonNullable<WeeklyDid["rival"]>): ListRow[] => [
 
 /** Overview's four tiles, each with its figure, what it is read against and its lines, in the tile's own words. */
 function resultBlocks(r: WeeklyResults): readonly MailBlock[] {
-  const f: TileFormat = { count: formatCount, day: (at) => formatMailDayMonth(at.toISOString().slice(0, 10)) };
+  const f = TILE_FORMAT;
   const dates = { due: new Date(`${r.due}T12:00:00Z`), goLive: r.goLive === null ? null : new Date(`${r.goLive}T12:00:00Z`) };
   const row = (tile: Tile): StatRow => {
     const beside = besideWords(tile, f);

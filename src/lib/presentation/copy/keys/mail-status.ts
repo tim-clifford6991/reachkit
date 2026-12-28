@@ -45,8 +45,8 @@ export const MAIL_STATUS_COPY = Object.freeze({
   "mail.weekly.lead.pages": "Last week we published {n} new pages.",
   "mail.weekly.lead.pages.one": "Last week we published one new page.",
   "mail.weekly.lead.none": "No new page went live last week.",
-  "mail.weekly.lead.visits": "Your pages had {v} visits in 28 days, {g} from Google.",
-  "mail.weekly.lead.visits.plain": "Your pages had {v} visits in 28 days.",
-  "mail.weekly.lead.visits.one": "Your pages had one visit in 28 days.",
+  "mail.weekly.lead.visits": "Your pages had {v} visits {window}, {g} from Google.",
+  "mail.weekly.lead.visits.plain": "Your pages had {v} visits {window}.",
+  "mail.weekly.lead.visits.one": "Your pages had one visit {window}.",
   "mail.weekly.lead.both": "{before} {next}",
 }) satisfies CopyPartition;

@@ -123,7 +123,7 @@ export async function sendWeeklyDigest(a: {
           planHref: appHref("/app/calendar"),
           ...(first === null || first.day === null ? {} : { first: { day: first.day, date: localDay(first.at, zone), time: formatMailTime(first.at, zone) } }),
         };
-  const head = { greeting, held, untimed, menuLink, ...(connect === undefined ? {} : { connect }), ...(needsYou === undefined ? {} : { needsYou }) };
+  const head = { greeting, held, paused: recipient.paused, untimed, menuLink, ...(connect === undefined ? {} : { connect }), ...(needsYou === undefined ? {} : { needsYou }) };
   const mail = buildWeekly({ ...head, ...(calendar === undefined ? {} : { calendar }), ...(await measuredWeek({ siteId: a.siteId, domain: recipient.domain, weekStart: a.weekStart, scanId: week.id, held, zone, now })) });
 
   // The footer's ways out: pause every page, the mail settings, and this mail's unsubscribe, which an inbox can press too.
