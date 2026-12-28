@@ -95,10 +95,16 @@ async function onOwnSite(siteId: string, page: FirstPage): Promise<boolean> {
   return [...newest.values()].some((read) => served.has(addressKey(read.url)) && carries(read.text, page.draft.body_md ?? ""));
 }
 
-/** Whether the bought page is live on the customer's own website, so theirs here began with the next one. */
-export async function isOnOwnSite(siteId: string): Promise<boolean> {
+/** The bought page where it is live on the customer's own website, so theirs here began with the next one; else `null`. */
+export async function pageOnOwnSite(siteId: string): Promise<{ topicId: string; page: FirstPage } | null> {
+  const bought = await boughtPage(siteId), topic = bought === null ? null : await topicOf(siteId, bought.page.question);
+  return bought !== null && topic?.status === "done" ? { topicId: topic.id, page: bought.page } : null;
+}
+
+/** Settled before the first week is planned. Where the page is not on their website nothing is written: its day decides. */
+export async function settleOnOwnSite(siteId: string, now: Date): Promise<void> {
   const bought = await boughtPage(siteId);
-  return bought !== null && (await topicOf(siteId, bought.page.question))?.status === "done";
+  if (bought !== null && (await onOwnSite(siteId, bought.page))) await owedTopic(siteId, now);
 }
 
 /** The stored page still owed as the site's first, as the topic it answers; `null` once it was drafted or is live on their website, or where there is none.

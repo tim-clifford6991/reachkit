@@ -89,6 +89,7 @@ export const LAWS_COPY = Object.freeze({
   "shell.onboarding.completed": "Completed",
   "shell.onboarding.completed-line": "Your first page is written and checked.",
   "shell.onboarding.next-line": "Your free page is already on your website, so it stays there. We wrote and checked the next one.",
+  "shell.onboarding.next-unwritten-line": "Your free page is already on your website. We’re still writing the next one.",
   "shell.onboarding.unwritten": "Your first page isn’t written yet.",
   "shell.onboarding.unwritten-line": "It’s taking longer than a day. We keep trying, and it shows here when it’s written.",
   "shell.onboarding.close": "Close these steps for good",

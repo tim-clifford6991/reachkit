@@ -210,7 +210,7 @@ export async function afterFirstReport(a: {
       const { recheckRivalsOf } = await import("../market-conclusion");
       await recheckRivalsOf({ siteId: a.siteId, domain: a.domain, cost, report, at: new Date() });
       // A free page already on the customer's website is live before the week is planned, so no topic is planned over it.
-      await (await import("@/lib/free-page/live")).owedTopic(a.siteId, new Date()).catch((error: unknown) => console.warn(JSON.stringify({ event: "free_page_not_looked_for", siteId: a.siteId, detail: String(error) })));
+      await (await import("@/lib/free-page/live")).settleOnOwnSite(a.siteId, new Date()).catch((error: unknown) => console.warn(JSON.stringify({ event: "free_page_not_looked_for", siteId: a.siteId, detail: String(error) })));
       let supplyFailed = false;
       try {
         await deriveForPass(cost, {
