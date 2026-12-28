@@ -46,6 +46,7 @@ import { opensOnBackReference } from "../rules/standalone";
 import { saysAny, splitSentences } from "../rules/text";
 import { withBefore } from "../fact";
 import { urlKey } from "../links/select";
+import { withoutWhen } from "./dated";
 import { namedIn } from "./source-tier";
 
 /** A sentence carrying a numeral says something a reader can check against
@@ -199,6 +200,21 @@ export function wordsBefore(text: string, passage: string): string | undefined {
   const last = said.at(-1) ?? "", both = [said.at(-2) ?? "", last].join(" ").trim();
   const before = last.length < PASSAGE_MIN_CHARS && both.length <= PASSAGE_MAX_CHARS ? both : last;
   return before === "" || before.length > PASSAGE_MAX_CHARS || CHROME_RE.test(before) ? undefined : before;
+}
+
+/** The facts without any day the words before them name, and without a fact that itself points to that day ("start by then"):
+ *  a page can live longer than the offer it repeats. A fact that states its own day first points to that one, and stays. */
+export function withoutMovedDays(facts: readonly SourcedFact[], language: Language): SourcedFact[] {
+  const pointsBack = ({ before, fact: { passage } }: SourcedFact): boolean => {
+    const pointer = withoutWhen(before) === before ? null : languagePack(language).pointsToDay.exec(passage);
+    const upTo = pointer === null ? "" : passage.slice(0, pointer.index + pointer[0].length);
+    return upTo !== "" && withoutWhen(upTo) === upTo;
+  };
+  const gone = facts.filter(pointsBack);
+  return withBefore(facts.filter((sourced) => !gone.includes(sourced)), (before) => !gone.some(({ fact }) => before.includes(fact.passage))).map(({ before: said, ...alone }) => {
+    const before = withoutWhen(said);
+    return before === undefined ? alone : { ...alone, before };
+  });
 }
 
 /** A row's fit fact, which a page quotes word for word linked to its page, kept only where that page's stored read says

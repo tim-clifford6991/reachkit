@@ -38,8 +38,7 @@ import type { WritingMarket } from "../voice/market";
 import type { PromptKnowledge, PromptProfile } from "../voice/profile-block";
 import { chooseVoice, type PageVoice, type WritingVoice } from "../voice/register";
 import { forItsBuyers, pageBuyers } from "./buyers";
-import type { SourcedFact } from "./grounding";
-import { withoutWhen } from "./dated";
+import { withoutMovedDays, type SourcedFact } from "./grounding";
 import { agesOf, buyingFacts, newestCredible, type SourceAges } from "./claims";
 import { belongs, byTier, pairedRival, subjectStems, type SourceMix } from "./source-tier";
 import { neverASource, staleRivalPrice } from "./original";
@@ -498,11 +497,11 @@ export function buildPack(given: PackInputs): ContextPack {
   const livePages = a.livePages ?? [], language = a.locale?.language ?? "en";
   // The site's own measurements only on a research page.
   const allowed = freshFirst(
-    a.facts.filter((sourced) => !neverASource(sourced.fact.url) && (sourced.report !== true || reportFactsAllowed(a.type))),
+    withoutMovedDays(a.facts, language).filter((sourced) => !neverASource(sourced.fact.url) && (sourced.report !== true || reportFactsAllowed(a.type))),
     livePages.map((page) => page.markdown)
   );
   const packFacts = (from: readonly SourcedFact[]): PackFact[] =>
-    from.slice(0, PACK.facts).map(({ fact, report, before: said }) => ({ ...((before) => (before === undefined ? {} : { before }))(withoutWhen(said)), passage: fact.passage, url: fact.url, readAt: fact.readAt.toISOString(), ...(report === true ? { report: true as const } : {}) }));
+    from.slice(0, PACK.facts).map(({ fact, report, before }) => ({ ...(before === undefined ? {} : { before }), passage: fact.passage, url: fact.url, readAt: fact.readAt.toISOString(), ...(report === true ? { report: true as const } : {}) }));
   // SPEC §7: a rival's price read more than 30 days ago is not handed to the writer. A product left
   // with no claim of its own is no longer one the page may name; one whose own pages state amounts
   // carries them.

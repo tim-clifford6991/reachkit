@@ -4,8 +4,7 @@
 import "../env";
 import { describe, expect, it } from "vitest";
 import TATTLY from "./fixtures/tattly-facts-2026-11-05.json";
-import { withoutWhen } from "../../../src/lib/generate/pipeline/dated";
-import { allowedFacts, sitePassages, wordsBefore } from "../../../src/lib/generate/pipeline/grounding";
+import { allowedFacts, sitePassages, withoutMovedDays, wordsBefore } from "../../../src/lib/generate/pipeline/grounding";
 import { isNeverRead, isReadForFacts } from "../../../src/lib/site-profile/knowledge/priority";
 
 const tattly = TATTLY.pages.map((page) => ({ ...page, measuredAt: new Date(page.measuredAt) }));
@@ -79,12 +78,13 @@ describe("the words before a fact", () => {
     sitePassages([{ url: "https://example.com/pricing", text }], language)[0]!.passages.map((passage) => ({ fact: { url: "https://example.com/pricing", readAt: new Date("2026-12-21"), passage }, sourceText: text, before: wordsBefore(text, passage) }));
 
   it.each([
-    ["en", "Does the offer come back?\nNo. After 31st Dec, never again.\nStart by then and keep the lower price while you stay.", ["No. After …, never again."]],
-    ["de", "Bis Ende Dezember.\nWer bis dahin bucht, zahlt für die Grundreinigung nur 99 Euro.", ["Bis Ende …."]],
+    ["en", "Does the offer come back?\nNo. After 31st Dec, never again.\nStart by then and keep the lower price while you stay.", []],
+    ["de", "Bis Ende Dezember.\nWer bis dahin bucht, zahlt für die Grundreinigung nur 99 Euro.", []],
+    ["en", "Prices valid from 1 January 2027.\nWe bake every loaf by hand in our own shop in Leeds.", ["Prices valid from …."]],
     ["en", "31/12/2026\nWe bake every loaf by hand in our own shop in Leeds.", [undefined]],
     ["en", "Fresh every morning.\nWe bake every loaf by hand in our own shop in Leeds.", ["Fresh every morning."]],
-  ] as const)("a stored day is never handed on, and its fact stays: %s %s", (language, text, left) =>
-    expect(factsOf(text, language).map((each) => withoutWhen(each.before))).toEqual(left));
+  ] as const)("a stored day is never handed on, and its fact goes only where it points back to it: %s %s", (language, text, left) =>
+    expect(withoutMovedDays(factsOf(text, language), language).map((each) => each.before)).toEqual(left));
 
   it("no sentence of a switched-off passage comes back before the next fact", () => {
     const facts = factsOf("Our baker Paul trained in Lyon for ten years. He still shapes every loaf himself.\nThe shop opens at seven and closes when the bread is gone.");
