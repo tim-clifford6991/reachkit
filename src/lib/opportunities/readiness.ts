@@ -26,6 +26,8 @@ export interface ReadinessContext {
   canUpdate: (url: string) => boolean;
   /** The page this site already has on the row's topic, resolved before the loop so `eligible` stays pure. */
   coveredBy: (o: Opportunity) => KnownMatch | null;
+  /** Whether the row was found for a market since changed and waits for its fit; absent, none waits. */
+  waits?: (o: Opportunity) => boolean;
 }
 
 /** Why this row may not fill a day, or `null` where it may. Pure. */
@@ -34,8 +36,8 @@ export function eligible(o: Opportunity, ctx: ReadinessContext): UnreadyReason |
   if (o.family === "improve" && !ctx.canUpdate(o.targetRef)) return "destination_cannot_address";
   // A topic a page of the site covers is not written again.
   if (o.family !== "improve" && ctx.coveredBy(o) !== null) return "destination_cannot_address";
-  // Fit ranks a row; only a search the business does not sell is held, and an unscored one ranks as a 2.
-  if (o.family !== "fix" && (o.businessFit ?? TOPIC_FIT.gate) < TOPIC_FIT.gate) return "low_fit";
+  // Fit ranks a row; only a search the business does not sell is held, or one not yet judged for a changed market. Any other unscored one ranks as a 2.
+  if (o.family !== "fix" && ((o.businessFit ?? TOPIC_FIT.gate) < TOPIC_FIT.gate || ctx.waits?.(o) === true)) return "low_fit";
   return null;
 }
 
@@ -127,13 +129,15 @@ export async function assessReadiness(
     now?: Date;
     /** Only these rows — a pass's new ones, or the evening's committed week. Absent: every open row. */
     only?: ReadonlySet<string>;
+    /** An unscored row older than the market in force waits for its fit, less these, which keep their day. Absent, none waits. */
+    scoredBut?: ReadonlySet<string>;
   }
-): Promise<{ ready: number; unready: number }> {
+): Promise<{ ready: number; unready: number; waiting: number }> {
   const now = a.now ?? new Date();
   const store = opportunityStore();
   const open = await store.openRankable(siteId);
   const rows = a.only === undefined ? open : open.filter((row) => a.only!.has(row.id));
-  if (rows.length === 0) return { ready: 0, unready: 0 };
+  if (rows.length === 0) return { ready: 0, unready: 0, waiting: 0 };
 
   const [report, sited, topTens, drafts] = await Promise.all([
     store.currentReport(siteId),
@@ -162,6 +166,7 @@ export async function assessReadiness(
     now,
     canUpdate,
     coveredBy: (o) => covered.get(o.id) ?? null,
+    waits: (o) => a.scoredBut?.has(o.id) === false && (o.businessFit ?? null) === null && sited?.adoptedAt != null && o.createdAt < new Date(sited.adoptedAt),
   };
   const business: KindOfBusiness | null =
     market === null ? null : { kind: market.kind ?? null, serves: market.serves ?? null, words: [market.category, ...market.synonyms].join(" ") };
@@ -173,7 +178,7 @@ export async function assessReadiness(
   // qualified.
   const ownRanked = ownRankedOf(report);
 
-  let ready = 0;
+  let ready = 0, waiting = 0;
   for (const row of rows) {
     const read = readOpportunity(row);
     if (offMarket(read)) {
@@ -190,9 +195,10 @@ export async function assessReadiness(
     const opportunity: Opportunity = band === null ? stored : { ...stored, fitBand: band };
     const reason = stillStopped(opportunity) ? "resting" : eligible(opportunity, ctx);
     if (reason === null) ready += 1;
+    if (reason === "low_fit" && ctx.waits!(opportunity)) waiting += 1;
     if (stored.ready !== (reason === null) || stored.unreadyReason !== reason) {
       await store.setReadiness(opportunity.id, reason);
     }
   }
-  return { ready, unready: rows.length - ready };
+  return { ready, unready: rows.length - ready, waiting };
 }

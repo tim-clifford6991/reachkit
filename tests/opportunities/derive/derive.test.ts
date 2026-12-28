@@ -356,6 +356,45 @@ describe("a short site's top-up fills the week and its spares (re-run 9 committe
     expect(Object.values(supply.sources).map((counts) => counts.fit)).toEqual(Object.values(supply.sources).map(() => "unmeasured"));
   }, 60_000);
 
+  it("after a changed market a topic found before it is planned only once scored, and never leaves a new week empty", async () => {
+    let scores = false;
+    createMock.mockImplementation(async (request: { messages: { content: string }[]; tools?: { name: string }[] }) => {
+      const site = request.tools?.[0]?.name ?? "", searches = (JSON.parse(request.messages[0]!.content) as { searches?: { i: number }[] }).searches ?? [];
+      if (site === FIT_CALL_SITE) return scores ? toolUseMessage({ scores: searches.map(({ i }) => ({ i, fit: 3, fact: 0, angles: [] })), strongest: [] }, 100, 50, site) : rawTextMessage("Here are the scores for each search.");
+      return toolUseMessage({ [BUYER_SEARCHES_CALL_SITE]: { problems: [], decisions: [] }, [SAME_QUESTION_CALL_SITE]: { pairs: [] } }[site] ?? {}, 100, 50, site);
+    });
+    const { pageForDay, planWeek, rankWeek } = await import("../../../src/lib/opportunities/plan");
+    const market: MarketConclusion = { buyer: "SaaS product teams", job: "Get new users to their first success", category: "user onboarding software", synonyms: [], differentiators: [], notOurMarket: [], categoryReason: "", rivals: [] };
+    const day = (n: number) => new Date(AT.getTime() + n * 86_400_000);
+    const derive = (terms: string[]) => deriveOpportunities(fakeCost().ctx, { ...input(), market: { ...market, terms: terms.map((word, n) => ({ term: word, volume: 40 + n })) }, topUp: true });
+    const searches = (rows: readonly { opportunityId: string }[]) => rows.map((entry) => state.rows.find((row) => row.id === entry.opportunityId)!.target_query!);
+    const monday = async () => searches(await planWeek(SITE_ID, { now: day(0), ranking: (await rankWeek(SITE_ID, day(0))).ranking }));
+
+    // Found and left unscored in a market that never changed: planned, as ever.
+    state.now = day(-7);
+    await derive(["payroll checklist", "payroll survey"]);
+    const old = await monday();
+    expect(old).toContain("payroll checklist");
+
+    // The market changes and nothing new is found: the week still holds its pages, on the day as well.
+    state.adoptedAt = day(-1).toISOString();
+    expect((await monday()).sort()).toEqual([...old].sort());
+    expect(await pageForDay(SITE_ID, day(0).toISOString().slice(0, 10), day(0))).not.toBeNull();
+
+    // The new market's topics, as unscored, take the week without them, and once they are written the days wait.
+    state.now = day(0);
+    await derive(["onboarding email"]);
+    const week = await monday();
+    expect([week.includes("onboarding email"), week.filter((search) => old.includes(search))]).toEqual([true, []]);
+    for (const row of state.rows) if (week.includes(row.target_query!)) row.status = "queued";
+    for (const n of [1, 2, 3]) expect(await pageForDay(SITE_ID, day(n).toISOString().slice(0, 10), day(n))).toBeNull();
+
+    // The next check scores them, and they are planned again.
+    scores = true;
+    await derive([]);
+    expect(await monday()).toContain("payroll checklist");
+  }, 60_000);
+
   it("a dismissed search takes no top-up offer, and every offer is added or lost for a counted reason (re-run 11 offered 33 dead)", async () => {
     const answers: Record<string, unknown> = { [BUYER_SEARCHES_CALL_SITE]: { problems: [], decisions: [] }, [SAME_QUESTION_CALL_SITE]: { pairs: [] } };
     createMock.mockImplementation(async (request: { messages: { content: string }[]; tools?: { name: string }[] }) => {

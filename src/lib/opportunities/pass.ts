@@ -109,7 +109,7 @@ export async function deriveForPass(
   if (a.tier === "deep") await store.commitPlan(a.siteId, []);
   const added = derived?.created.length ?? 0;
   // Supply is what can fill a day: readiness decides it before it is counted, so a row a live page covers is not supply.
-  if (derived !== null) await assessReadiness(a.siteId, { at: a.report.verdict.measuredAt });
+  if (derived !== null) await assessReadiness(a.siteId, { at: a.report.verdict.measuredAt, scoredBut: new Set() });
   // Supply counts what the commit can place: a live page's twin it refuses is no place.
   const open = derived === null ? [] : await store.openRankable(a.siteId), twins = derived === null ? new Set<string>() : await liveTwinIds(a.siteId, a.report.verdict.measuredAt, false, open), rows = open.map(readOpportunity);
   const supply = derived === null ? null : afterReadiness(derived.supply, rows.filter((row) => !twins.has(row.id)));

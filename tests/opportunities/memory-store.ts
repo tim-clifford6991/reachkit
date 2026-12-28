@@ -57,6 +57,8 @@ export interface MemoryState {
   hostedOwnPages: HostedOwnPages | null;
   now: Date;
   nextId: number;
+  /** When the market in force was concluded. */
+  adoptedAt?: string;
   /** The site's live versions with their latest verdicts. */
   judged: JudgedVersion[];
   /** The site's current stored report, where a suite gives one. */
@@ -269,7 +271,7 @@ export function memoryStore(state: MemoryState): OpportunityStore {
     },
 
     async marketFor() {
-      return { market: state.market ?? null, competitors: [], knowledge: KNOWN };
+      return { market: state.market ?? null, competitors: [], knowledge: KNOWN, adoptedAt: state.adoptedAt ?? null };
     },
 
     async commitPlan(siteId, entries, keepAfter) {

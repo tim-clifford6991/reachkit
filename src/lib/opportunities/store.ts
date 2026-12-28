@@ -229,7 +229,7 @@ export function supabaseOpportunityStore(): OpportunityStore {
       const { readBusinessEdits } = await import("@/lib/site-profile/business/edits");
       const buyers = current === null ? null : await readBusinessEdits(siteId).then((edits) => edits.answers.buyers ?? null).catch(() => null);
       const market = current === null ? null : spokenMarket(current, buyers);
-      return { market, competitors: site?.competitors ?? [], knowledge, area: site?.stored.area?.place ?? null };
+      return { market, competitors: site?.competitors ?? [], knowledge, area: site?.stored.area?.place ?? null, adoptedAt: site?.stored.adoptedAt ?? null };
     },
 
     async commitPlan(siteId, entries, keepAfter) {

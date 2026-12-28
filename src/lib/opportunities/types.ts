@@ -312,7 +312,7 @@ export type UnreadyReason =
   /** The site's destination cannot publish this page: an update of a page it does not write to, or
    * a topic one of the site's own pages already covers. Absorbs `already_covered`. */
   | "destination_cannot_address"
-  /** The business is not the answer: a stored fit below the gate. */
+  /** The business is not the answer: a stored fit below the gate, or none yet for a market that changed. */
   | "low_fit";
 
 export interface Opportunity {
