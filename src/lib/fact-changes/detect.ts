@@ -74,12 +74,28 @@ export interface CitedFact {
 const stillCounts = (text: string, unit: string, value: string, language: Language): boolean =>
   figuresIn(text, language).some((figure) => figure.kind === "count" && figure.values.includes(value) && (/^\S+((?:\s+\p{L}[\p{L}'’-]*){1,3})/u.exec(text.slice(figure.at))?.[1] ?? "").trim().split(/\s+/).some((word) => figuresIn(`2 ${word}`, language)[0]?.key === unit));
 
-const RATE_RE = /(?<!\p{L})(?:(?:an?|per|each|every|pro|je|jede[nrs]?|im|am|in der)\s+|\/\s*)(?:(day|tag)|(week|woche)|(month|monat)|(year|jahr))(?!\p{L})|(?<!\p{L})(?:(daily|täglich)|(weekly|wöchentlich)|(monthly|monatlich)|(yearly|annually|jährlich))(?!\p{L})/iu;
+const RATE_RE = /(?<!\p{L})(?:(?:an?|per|each|every|pro|je|jede[nrs]?|im|am|in der|(?:for|in) the|für (?:die|den|das))\s+|\/\s*)(?:(day|tag)|(week|woche)|(month|monat)|(year|jahr))(?!\p{L})|(?<!\p{L})(?:(daily|täglich)|(weekly|wöchentlich)|(monthly|monatlich)|(yearly|annually|jährlich))(?!\p{L})/iu;
 /** What a count is given per, up to the next figure: "7 pages a week" is no "100 pages". Empty where it names no period. */
 const perOf = (text: string, figure: Figure): string => {
   const found = RATE_RE.exec(/^\D*/.exec(text.slice(figure.at + figure.raw.length))![0])?.slice(1).findIndex((part) => part !== undefined);
   return found === undefined ? "" : String(found % 4);
 };
+
+/** What each count of a change's thing with one of `values` is given per in a text: up to an "and", which may lead to another
+ *  thing ("40 seats and open every day"), or as its first words say ("Each week we write 7 pages"). */
+const persIn = (text: string, change: Pick<FactChange, "kind" | "unit">, language: Language, values?: readonly string[]): string[] =>
+  figuresIn(text, language, true).filter((figure) => figure.kind === change.kind && figure.key === change.unit && (values === undefined || figure.values.some((value) => values.includes(value)))).map((figure) => {
+    const lead = /^\W*(\D*)$/u.exec(text.slice(0, figure.at))?.[1] ?? "", first = RATE_RE.exec(lead), and = text.slice(figure.at).search(/\s(?:and|und)\s/iu);
+    return perOf(and < 0 ? text : text.slice(0, figure.at + and), figure) || (first?.index === 0 ? perOf(`${figure.raw} ${first[0]}`, { ...figure, at: 0 }) : "");
+  });
+
+/** Whether texts that state a change's old value may count what it counts: `false` where it is a count they give only per another
+ *  period than the new sentence does. Where none names a period, nothing says it is another. */
+export function samePeriod(texts: readonly string[], change: FactChange, language: Language): boolean {
+  if (change.kind !== "count") return true;
+  const named = texts.flatMap((text) => persIn(text, change, language, change.old)).filter((per) => per !== ""), now = persIn(change.now, change, language);
+  return named.length === 0 || now.length === 0 || named.some((per) => now.includes(per));
+}
 
 const address = (url: string): string => url.replace(/\/+$/, "");
 const stated = (figures: readonly Figure[]): string[] => figures.flatMap((figure) => figure.values.map((value) => `${figure.kind}|${figure.key}|${value}`));
