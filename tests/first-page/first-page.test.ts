@@ -455,7 +455,8 @@ describe("the free first page", () => {
       judge.verdicts = as.slice(0, 6) as typeof before;
       expect(await chooseQuestion(c, site)).toMatchObject({ value: { chosen: null } });
       // A wording of its own that lost the town gets it back, as the other questions say it.
-      judge.verdicts = [{ ...as[4]!, ask: "Wer backt Torten?" }] as typeof before;
+      const lost = { ...cut, index: 4, ask: "Wer backt Torten?" };
+      judge.verdicts = [{ ...before[3], ...lost }];
       expect(await chooseQuestion(c, site)).toMatchObject({ value: { chosen: { question: "Wer backt Torten in Ottersbach?", title: TITLE } } });
     } finally {
       judge.verdicts = before;
