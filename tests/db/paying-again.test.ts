@@ -11,6 +11,8 @@ process.env.SUPABASE_URL = REST_URL;
 process.env.SUPABASE_SERVICE_ROLE_KEY = SERVICE_ROLE_KEY;
 
 vi.mock("@/lib/mail/send", () => sendMock());
+// Every name a case saves has an address.
+vi.mock("@/lib/egress", async (original) => ({ ...(await original<object>()), resolvesInDns: async () => true }));
 vi.mock("next/headers", async () => (await import("../journeys/harness")).nextHeaders(new Map()));
 vi.mock("next/cache", async () => (await import("../journeys/harness")).nextCache());
 
@@ -170,6 +172,14 @@ it("two payments at once for one website leave it one customer; the other accoun
   await Promise.all(["salon", "salonb"].map((name) => provisionFromPayment(`cs_live_${name}`)));
   for (const name of ["salon", "salonb"]) await delivered(name);
   expect({ websites: websites("salon", "salonb").sort(), running: running("salon", "salonb"), told: toldShared() }).toEqual({ websites: [null, "salon.example"].sort(), running: ["sub_salon", "sub_salonb"], told: 1 });
+
+  // Setup opens on the refusal for the one left without it, and for nobody else.
+  const { websiteHeldByAnother } = await import("@/lib/account/website");
+  pays("barber", "owner@barber.example");
+  await provisionFromPayment("cs_live_barber");
+  const opensOn = (name: string) => websiteHeldByAnother({ userId: one(`select id from users where email = 'owner@${name}.example';`), domain: websites(name)[0] ?? "" });
+  const [kept, left] = websites("salon")[0] === null ? ["salonb", "salon"] : ["salon", "salonb"];
+  expect([await opensOn(left!), await opensOn(kept!), await opensOn("barber")]).toEqual(["salon.example", null, null]);
 });
 
 it("two buyers naming one website at setup at once leave it one customer; a later one is refused, and an ended account blocks no one", async () => {
@@ -195,6 +205,26 @@ it("two buyers naming one website at setup at once leave it one customer; a late
 
   run(`update users set plan_status = 'canceled', paid_through = now() - interval '1 day', cancelled_at = now() where id = '${buyers[first!]}';`);
   expect(await names("garagec", "garage-one.com")).toMatchObject({ ok: true });
+});
+
+it("a website that has another customer is refused in Settings, also when two save it at once, and an ended account blocks no one", async () => {
+  const { saveDomain } = await import("@/lib/market/changes");
+  const [tiler, other] = [await customer("tilera"), await customer("tilerb")];
+  const save = (site: { siteId: string }, domain: string) => saveDomain({ siteId: site.siteId, domain });
+  for (const [site, name] of [[tiler, "tiler-one.com"], [other, "tiler-two.com"]] as const) run(`update sites set domain = '${name}', category = 'tiling', country = 'DE', language = 'de', competitors = '["rival.com"]', market = '{"categoryOverridden": false}' where id = '${site.siteId}'; insert into destinations (site_id, kind, health, hostname, hostname_state) values ('${site.siteId}', 'hosted', 'expired', 'content.${name}', 'pending_dns');`);
+  const stored = (site = other) => psqlRows(`select s.domain, coalesce(s.category, 'none'), coalesce(s.country, 'none'), s.competitors, s.market, d.hostname from sites s join destinations d on d.site_id = s.id where s.id = '${site.siteId}';`);
+  const [before, beforeTiler] = [stored(), stored(tiler)];
+  expect(await save(other, "tiler-one.com")).toEqual({ ok: false, because: "held" });
+  expect(stored()).toEqual(before);
+
+  const both = await Promise.all([save(tiler, "tiler-three.com"), save(other, "tiler-three.com")]);
+  expect(both.map((each) => (each.ok ? "saved" : each.because)).sort()).toEqual(["held", "saved"]);
+  const [first, second] = both[0]!.ok ? [tiler, other] : [other, tiler];
+  expect(stored(first)[0]!.slice(0, 4)).toEqual(["tiler-three.com", "none", "none", "[]"]);
+  expect(stored(second)).toEqual(second === other ? before : beforeTiler);
+
+  run(`update users set plan_status = 'canceled', paid_through = now() - interval '1 day', cancelled_at = now() where id = '${first.userId}';`);
+  expect(await save(second, "tiler-three.com")).toMatchObject({ ok: true });
 });
 
 async function vendorEnds(id: string): Promise<void> {

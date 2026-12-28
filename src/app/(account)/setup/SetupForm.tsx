@@ -59,12 +59,12 @@ async function save(submission: SetupSubmission): Promise<SetupResult | { ok: fa
 export function SetupForm(p: { model: SetupScreenModel; words: SetupWords }): React.JSX.Element {
   const { model, words: w } = p;
   const router = useRouter();
-  const [address, setAddress] = useState(model.domain);
-  const [editing, setEditing] = useState(model.domain === "");
+  const [address, setAddress] = useState(model.held ?? model.domain);
+  const [editing, setEditing] = useState(model.held !== null || model.domain === "");
   // `null` until the founder answers; what was read of one address is never shown beside another.
   const [locale, setLocale] = useState<string | null>(null);
   const [place, setPlace] = useState<string | null>(null);
-  const [refusal, setRefusal] = useState<Refusal | null>(null);
+  const [refusal, setRefusal] = useState<Refusal | null>(model.held === null ? null : "website_held");
   const none = model.domain === "";
   const [saving, startSaving] = useTransition();
   const [leaving, setLeaving] = useState(false);

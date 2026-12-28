@@ -249,7 +249,7 @@ export const CALENDAR_COPY = Object.freeze({
   "calendar.pane.yours": "Your page",
   "calendar.pane.planned.next": "Goes live on its own at {time} on {day}. We write it before then, and you can read and edit it once written.",
   "calendar.pane.planned.next.first": "Goes live on its own on {day}. We write it before then, and you can read and edit it once written.",
-  "calendar.pane.planned.next.first.undated": "Goes live on its own once it’s written and you’ve had time to read it. You can edit or stop it until then.",
+  "calendar.pane.planned.next.first.undated": "Goes live on its own once it’s written and you’ve had time to read it. You can stop it now, or edit it once it’s written.",
   "calendar.pane.why.heading": "Why We Chose It",
   "calendar.pane.search.heading": "The Search",
   "calendar.pane.ai": "AI answers",

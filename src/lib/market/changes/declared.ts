@@ -27,14 +27,14 @@ import { siteScan } from "@/lib/scan/report";
 import { websiteResolves } from "@/lib/site-address";
 import type { RivalSet } from "../setup/rivals";
 import { registrableDomain } from "../rivals/domains";
-import { DEFAULT_LOCALE, localeKey, type Locale, type Place } from "@/lib/locale/locales";
+import { DEFAULT_LOCALE, isCountry, localeKey, type Country, type Locale, type Place } from "@/lib/locale/locales";
 import { areaOf, namesNoPlace, placeOf, samePlace, type ServingArea } from "@/lib/locale/place";
 import { readStoredLocale } from "@/lib/locale/site";
 import { markRivalsOverridden, readSiteMarket, sameName, writeSiteMarket, type SiteMarket } from "../infer/stored";
 
 /** The answers every number is a measurement *of*; the publishing settings are not — they decide when a
  *  page goes out, not what the numbers mean. */
-export type ChangeKind = "domain" | "category" | "rivals" | "place";
+export type ChangeKind = "domain" | "category" | "rivals" | "country" | "place";
 
 export interface DeclaredAnswers {
   domain: string;
@@ -48,6 +48,8 @@ export interface DeclaredAnswers {
    * suggestion-clearing at setup), not the stored answer's. Inventing an origin on read would be a
    * fact this product does not have. */
   rivals: readonly string[];
+  /** Where its buyers are; absent where nothing is stored. Each country has one language. */
+  country?: Country;
   /** Where it serves and whose answer that is; absent where nothing has said. */
   area?: ServingArea;
 }
@@ -56,6 +58,10 @@ export interface MeasuredAnswers {
   domain: string;
   category: string | null;
   rivals: readonly string[];
+  /** The country it was measured in; absent for the default. */
+  country?: Country;
+  /** The country a guessed pass read off the site's listing and stored for the next one. */
+  listingReads?: Country;
   /** The city or area it was measured in; absent for the whole country. */
   place?: Place;
   /** The date the measurement carries, the one every surface states for it. */
@@ -97,7 +103,7 @@ export class NoSuchSiteError extends Error {
 export async function declaredAnswers(siteId: string): Promise<DeclaredAnswers> {
   const { data, error } = await dbAdmin()
     .from("sites")
-    .select("domain, category, competitors, market")
+    .select("domain, category, competitors, country, market")
     .eq("id", siteId)
     .limit(1);
   if (error !== null) throw new Error(`declaredAnswers: ${error.message}`);
@@ -109,6 +115,7 @@ export async function declaredAnswers(siteId: string): Promise<DeclaredAnswers> 
     // A cleared market is none, not a market with an empty name.
     category: sameName(row.category, "") ? null : row.category,
     rivals: storedDomains(row.competitors),
+    ...(isCountry(row.country) ? { country: row.country } : {}),
     ...(area === null ? {} : { area }),
   };
 }
@@ -119,6 +126,8 @@ interface CurrentScanRow {
   domain: string;
   category: unknown;
   rivals: unknown;
+  country: unknown;
+  listing: unknown;
   place: { name?: unknown; region?: unknown } | null;
   measuredAt: unknown;
   created_at: string;
@@ -156,7 +165,7 @@ function measuredAtOf(at: unknown, createdAt: string): Date {
  */
 export async function measuredAnswers(siteId: string): Promise<MeasuredAnswers | null> {
   const row = await siteScan<CurrentScanRow>(
-    "id, domain, created_at, category:report->measuredCategory, rivals:report->presence->rivals, place:report->locale->place, measuredAt:report->verdict->measuredAt",
+    "id, domain, created_at, category:report->measuredCategory, rivals:report->presence->rivals, country:report->locale->country, listing:report->locale->listingReads, place:report->locale->place, measuredAt:report->verdict->measuredAt",
     siteId
   );
   if (row === undefined) return null;
@@ -170,6 +179,8 @@ export async function measuredAnswers(siteId: string): Promise<MeasuredAnswers |
     domain: row.domain,
     category: typeof row.category === "string" ? row.category : null,
     rivals: reportRivals(row.rivals),
+    ...(isCountry(row.country) ? { country: row.country } : {}),
+    ...(isCountry(row.listing) ? { listingReads: row.listing } : {}),
     ...(place === null ? {} : { place }),
     at: measuredAtOf(row.measuredAt, row.created_at),
     scanId: row.id,
@@ -181,9 +192,8 @@ export async function measuredAnswers(siteId: string): Promise<MeasuredAnswers |
 /** Whether a save changed what the site is measured as: an unchanged answer writes nothing and marks nothing. */
 export type Saved = { ok: true; changed: boolean };
 
-/** The one refusal a save can carry: a new address is not accepted unless
- *  the product can reach it, the same check setup applies. */
-export type SaveDomainResult = (Saved & { moved?: boolean }) | { ok: false; because: "unreachable" };
+/** A new address is not accepted unless the product can reach it and no other customer has it, the checks setup applies. */
+export type SaveDomainResult = (Saved & { moved?: boolean }) | { ok: false; because: "unreachable" | "held" };
 
 async function siteMarketOf(siteId: string): Promise<SiteMarket> {
   const site = await readSiteMarket(siteId);
@@ -198,6 +208,40 @@ function unconcluded(site: SiteMarket, area: ServingArea | undefined): SiteMarke
   return area === undefined ? stored : { ...stored, area };
 }
 
+/** Puts the website on the site and takes a waiting address along. One that has another customer, or no free address, leaves the site as it was. */
+async function claimWebsite(siteId: string, site: SiteMarket, domain: string): Promise<"held" | "moved" | "stands" | "none_free"> {
+  const [{ accountStore }, { keepsWebsite }, { heldHost, moveWaitingHost }] = await Promise.all([import("@/lib/account/store"), import("@/lib/account/website"), import("@/lib/publish/setup/free-host")]);
+  const { data, error } = await dbAdmin().from("sites").select("user_id, domain, category, country, language, competitors, market").eq("id", siteId).limit(1);
+  if (error !== null || data[0] === undefined) throw new Error(`claimWebsite: could not read ${siteId}`);
+  const { user_id: userId, ...was } = data[0];
+  const held = await accountStore().domainHeld(domain, userId);
+  if (!held.ok) throw new Error(`claimWebsite: could not read who holds the website of ${siteId}`);
+  if (held.by.length > 0) return "held";
+  const host = await heldHost(siteId);
+  const waits = host !== null && host.hostname !== null && !host.live;
+  const { area, categoryOverridden, rivalsOverridden } = site.stored;
+  let address: Awaited<ReturnType<typeof claimWebsite>> | null = null;
+  try {
+    // One write, so no save is left half done; and before the second look, so two customers saving one website at once see each other.
+    await writeSiteMarket(siteId, {
+      stored: unconcluded(site, area?.by === "founder" ? area : undefined),
+      domain,
+      ...(waits ? { locale: null } : {}),
+      ...(waits && !categoryOverridden ? { category: null } : {}),
+      ...(waits && !rivalsOverridden ? { competitors: [] } : {}),
+    });
+    const kept = await keepsWebsite({ userId, domain });
+    if (kept === null) throw new Error(`claimWebsite: could not read who holds the website of ${siteId}`);
+    address = kept ? await moveWaitingHost({ siteId, domain }) : "held";
+    return address;
+  } finally {
+    if (address !== "moved" && address !== "stands") {
+      const undone = await dbAdmin().from("sites").update(was).eq("id", siteId);
+      if (undone.error !== null) console.error(JSON.stringify({ event: "website_not_put_back", siteId, detail: undone.error.message }));
+    }
+  }
+}
+
 /** The website the site is measured and published under. A refused address changes nothing; the market was read off the old one.
  *  `moved` says the waiting address went along. Until the hosted address has been live once, a new website is a correction: the address moves to it, and what was read or written for the wrong one goes. */
 export async function saveDomain(a: { siteId: string; domain: string }): Promise<SaveDomainResult> {
@@ -206,18 +250,10 @@ export async function saveDomain(a: { siteId: string; domain: string }): Promise
   const site = await siteMarketOf(a.siteId);
   if (domain === registrableDomain(site.domain)) return { ok: true, changed: false };
   if (!(await websiteResolves(domain))) return { ok: false, because: "unreachable" };
-  const { area } = site.stored;
-  // The address first: one that cannot move refuses the save with nothing else written.
-  const address = await (await import("@/lib/publish/setup/free-host")).moveWaitingHost({ siteId: a.siteId, domain });
+  const address = await claimWebsite(a.siteId, site, domain);
+  if (address === "held") return { ok: false, because: "held" };
   if (address === "none_free") return { ok: false, because: "unreachable" };
-  const moved = address === "moved", { categoryOverridden, rivalsOverridden } = site.stored;
-  await writeSiteMarket(a.siteId, {
-    stored: unconcluded(site, area?.by === "founder" ? area : undefined),
-    domain,
-    ...(moved ? { locale: null } : {}),
-    ...(moved && !categoryOverridden ? { category: null } : {}),
-    ...(moved && !rivalsOverridden ? { competitors: [] } : {}),
-  });
+  const moved = address === "moved";
   // Swallowed: the new website's pass ends them again before it plans anything.
   if (moved) await (await import("@/lib/opportunities/leave-website")).leaveWebsite(a.siteId).catch((error: unknown) => console.warn(JSON.stringify({ event: "website_not_left", siteId: a.siteId, detail: String(error) })));
   return { ok: true, changed: true, moved };
@@ -244,7 +280,7 @@ export async function saveLocale(a: { siteId: string; locale: Locale }): Promise
   if (localeKey((await readStoredLocale(a.siteId)) ?? DEFAULT_LOCALE) === localeKey(a.locale)) return { ok: true, changed: false };
   const site = await siteMarketOf(a.siteId);
   const { area } = site.stored;
-  const place = area?.place ? { name: area.place.name, ...(area.place.region === undefined ? {} : { region: area.place.region }) } : null;
+  const place = placeOf(area?.place?.name, area?.place?.region);
   await writeSiteMarket(a.siteId, { stored: unconcluded(site, area?.by === "founder" ? { place, by: "founder" } : undefined), locale: a.locale });
   return { ok: true, changed: true };
 }

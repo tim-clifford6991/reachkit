@@ -209,7 +209,7 @@ export const OVERVIEW_COPY = Object.freeze({
   "overview.costs.customers.margin": "{margin}% at €{price}",
   "overview.costs.customers.lost": "€{lost} lost",
   "overview.costs.customers.lost.at": "at €{price}",
-  "overview.costs.customers.price.unread": "Stripe gave no price, so this is the sign-up day's",
+  "overview.costs.customers.price.unread": "Stripe gave no price. €{price} is the price on the sign-up day.",
   "overview.costs.customers.unpaid": "Nobody pays for it",
   "overview.costs.customers.days": "{days} of 30 days of cost so far",
   "overview.costs.customers.sub": "{ai} AI, our estimate · {search} search data",
