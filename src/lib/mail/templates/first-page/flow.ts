@@ -104,8 +104,11 @@ export function buildFlowFailed(lead: FlowLead, reason: Refusal): LeadMail {
   });
 }
 
+/** A note, and the weekly topic it told, which no weekly mail then repeats. */
+export type FlowNote = LeadMail & { readonly told?: WeekTopic };
+
 /** One of the three notes, each about something new; `null` where the page gives it nothing to say. */
-export function buildFlowNote(a: { lead: FlowLead; touch: 1 | 2 | 3; at: Date; page: FirstPage | null }): LeadMail | null {
+export function buildFlowNote(a: { lead: FlowLead; touch: 1 | 2 | 3; at: Date; page: FirstPage | null }): FlowNote | null {
   const { lead, touch, at, page } = a;
   if (page === null) return null;
   const vars = { domain: lead.domain, weekPages: WEEK_PLAN.days };
@@ -126,7 +129,10 @@ export function buildFlowNote(a: { lead: FlowLead; touch: 1 | 2 | 3; at: Date; p
           ...sell,
         ],
       });
-    case 2:
+    case 2: {
+      // The page's own screen lists `nextQuestions`, so a stored later question goes first.
+      const later = weekTopics(page).find(({ topic }) => topic === "question0");
+      if (later !== undefined) return { ...buildFlowWeek(lead, later, at, REASON), told: later.topic };
       if (page.nextQuestions.length === 0) return null;
       return framed(lead, {
         subject: key("flow.mail.note2.subject"),
@@ -139,6 +145,7 @@ export function buildFlowNote(a: { lead: FlowLead; touch: 1 | 2 | 3; at: Date; p
           ...sell,
         ],
       });
+    }
     case 3:
       return framed(lead, {
         subject: key("flow.mail.note3.subject"),
@@ -152,7 +159,7 @@ export function buildFlowNote(a: { lead: FlowLead; touch: 1 | 2 | 3; at: Date; p
 export type WeekTopic = "chatgpt" | "facts" | `question${number}`;
 export type WeekSay = { topic: WeekTopic } & Pick<LeadMail, "subject" | "subjectVars" | "preheader" | "preheaderVars"> & { say: MailBlock[] };
 
-/** Everything the stored page has left to tell after the three notes, in the order it is told: a question first. */
+/** Everything the stored page has to tell beyond its own screen, in the order it is told: a question first. */
 export function weekTopics(page: FirstPage | null): WeekSay[] {
   if (page === null) return [];
   const { chatgpt } = page;
@@ -191,11 +198,11 @@ export function weekTopics(page: FirstPage | null): WeekSay[] {
   return [...questions.slice(0, 1), ...answer, ...facts, ...questions.slice(1)];
 }
 
-export function buildFlowWeek(lead: FlowLead, week: WeekSay, at: Date): LeadMail {
+export function buildFlowWeek(lead: FlowLead, week: WeekSay, at: Date, reason: CopyKey = "flow.mail.week.reason"): LeadMail {
   const { subject, subjectVars, preheader, preheaderVars } = week;
   return framed(lead, { subject, ...(subjectVars === undefined ? {} : { subjectVars }), preheader, ...(preheaderVars === undefined ? {} : { preheaderVars }), blocks: [
     ...week.say,
     { block: "action", label: OPEN, href: ownHref(lead.id), variant: "secondary" },
     ...sellingBlocks(lead.domain, at, ownHref(lead.id, "#offer")),
-  ] }, "flow.mail.week.reason");
+  ] }, reason);
 }

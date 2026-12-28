@@ -376,7 +376,7 @@ export async function composeDeadline(mail: "three" | "last"): Promise<PreviewMa
 const LATER = { question: "Which cafe in Leeds takes dogs at breakfast?", words: "Dogs are welcome at every table outside, all day.", url: "https://harbourlanecafe.example/visit" };
 
 /** The free first page's own mails (`src/lib/free-page`), as a visitor gets them, and the page a visitor's own words made. */
-export type FlowSample = "page" | "again" | "words" | "ask" | "ask-more" | "failed" | "note-1" | "note-2" | "note-3" | "checkout" | "deadline" | "week-chatgpt" | "week-question" | "week-facts";
+export type FlowSample = "page" | "again" | "words" | "ask" | "ask-more" | "failed" | "note-1" | "note-2" | "note-2-later" | "note-3" | "checkout" | "deadline" | "week-chatgpt" | "week-question" | "week-facts";
 export async function composeFlow(sample: FlowSample): Promise<PreviewMail> {
   const composeMail = await composer();
   const flow = await import("../../../src/lib/mail/templates/first-page/flow");
@@ -384,7 +384,7 @@ export async function composeFlow(sample: FlowSample): Promise<PreviewMail> {
   if (state?.kind !== "flow" || state.standing.kind !== "page") throw new Error("the example page is gone");
   const { page } = state.standing, lead = { id: "preview", email: state.email, domain: state.domain };
   const href = flow.ownHref(lead.id, "#offer"), week = (topic: string) => composeMail({ kind: "nurture", ...flow.buildFlowWeek(lead, flow.weekTopics({ ...page, laterQuestions: [LATER] }).find((each) => each.topic === topic)!, SELLING_AT) });
-  const note = (touch: 1 | 2 | 3) => composeMail({ kind: "nurture", ...flow.buildFlowNote({ lead, touch, at: SELLING_AT, page })! });
+  const note = (touch: 1 | 2 | 3, laterQuestions = page.laterQuestions ?? []) => composeMail({ kind: "nurture", ...flow.buildFlowNote({ lead, touch, at: SELLING_AT, page: { ...page, laterQuestions } })! });
   switch (sample) {
     case "page":
       return composeMail({ kind: "first-page", ...flow.buildFlowPage(lead, page, SELLING_AT) });
@@ -402,6 +402,8 @@ export async function composeFlow(sample: FlowSample): Promise<PreviewMail> {
       return note(1);
     case "note-2":
       return note(2);
+    case "note-2-later":
+      return note(2, [LATER]);
     case "note-3":
       return note(3);
     case "week-chatgpt":
