@@ -8,7 +8,7 @@ import { describe, expect, it, vi } from "vitest";
 const { emails, signedIn, walk } = vi.hoisted(() => ({
   emails: new Map<string, string>(),
   signedIn: { id: null as string | null },
-  walk: { readWalk: vi.fn(async () => null), startTestCustomer: vi.fn(async () => null), nextStep: vi.fn(async () => true), openPayment: vi.fn(async () => undefined), deleteTestCustomer: vi.fn(async () => true) },
+  walk: { readWalk: vi.fn(async () => null), startTestCustomer: vi.fn(async () => null), nextStep: vi.fn(async () => true), deleteTestCustomer: vi.fn(async () => true) },
 }));
 
 vi.mock("@/lib/test-customer/walk", () => walk);
@@ -33,7 +33,7 @@ vi.mock("@/lib/db", () => ({
 const { env } = await import("@/lib/config/env");
 const { isOwner, isOwnerAlias, isOwnerEmail, ownerAlias } = await import("@/lib/account/owner");
 const { default: TestCustomerPage } = await import("@/app/(account)/app/test-customer/page");
-const { deleteWalk, goToNextStep, openTestCheckout, startWalk } = await import("@/app/(account)/app/test-customer/actions");
+const { deleteWalk, goToNextStep, startWalk } = await import("@/app/(account)/app/test-customer/actions");
 
 describe("who opens /app/costs", () => {
   it("an owner's address does, a customer's does not", async () => {
@@ -47,10 +47,10 @@ describe("who opens /app/costs", () => {
   });
 });
 
-describe("who opens /app/test-customer and presses its four buttons", () => {
+describe("who opens /app/test-customer and presses its three buttons", () => {
   const step = new FormData();
   step.set("step", "monday");
-  const doors = { page: () => TestCustomerPage(), start: () => startWalk(), next: () => goToNextStep(step), pay: () => openTestCheckout(), delete: () => deleteWalk() };
+  const doors = { page: () => TestCustomerPage(), start: () => startWalk(), next: () => goToNextStep(step), delete: () => deleteWalk() };
   const address = ownerAlias("rk-0123456789abcdef.test");
   emails.set("walk-owner", env.OWNER_EMAILS[0]!);
   emails.set("walk-customer", "founder@bakery-fixture.example");
@@ -70,9 +70,8 @@ describe("who opens /app/test-customer and presses its four buttons", () => {
   });
 
   it("a press that fails at Stripe says so and shows no error screen", async () => {
-    walk.openPayment.mockRejectedValueOnce(new Error("down"));
     walk.deleteTestCustomer.mockRejectedValueOnce(new Error("down"));
-    expect([await openTestCheckout(), await deleteWalk(), await deleteWalk()]).toEqual([false, false, true]);
+    expect([await deleteWalk(), await deleteWalk()]).toEqual([false, true]);
   });
 
   it("the test customer's address is the owner's mailbox and no owner's address", () => {

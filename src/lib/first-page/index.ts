@@ -7,13 +7,14 @@ import { readDayCeilingCents, readDaySpendCents, readFreeDaySpendCents } from "@
 import { killSwitchEngaged } from "@/jobs/kill-switch";
 import { DRAFT_POLICY_VERSION } from "@/lib/generate/cost";
 import { parseDomain } from "@/lib/scan/domain";
+import { isTestCustomer } from "@/lib/test-customer/mark";
 import { askChatGpt } from "./chatgpt";
 import { briefOf, writeFirstPage, type Brief, type Written } from "./page";
 import { chooseQuestion, type Chosen } from "./question";
 import { otherScript, readSite, toldSite, type SiteRead } from "./read";
 import type { ChatGptAnswer, FirstPageFailure, FirstPageInput, FirstPageResult, FirstPageStage } from "./types";
 
-export type { ChatGptAnswer, FirstPage, FirstPageFailure, FirstPageInput, FirstPageResult, FirstPageSaved, FirstPageStage } from "./types";
+export type { ChatGptAnswer, FirstPage, FirstPageBusiness, FirstPageFailure, FirstPageInput, FirstPageResult, FirstPageSaved, FirstPageStage } from "./types";
 
 /** What a run keeps. Each model answer is also served again from the ledger for the same input, so this need not hold them all. */
 interface Kept {
@@ -28,6 +29,7 @@ interface Kept {
 export async function firstPage(a: FirstPageInput): Promise<FirstPageResult> {
   const parsed = parseDomain(a.website);
   if (!parsed.ok) return failure("site_unreadable", "That is not a website's address.", "no", 0);
+  if (isTestCustomer(parsed.domain)) return (await import("@/lib/test-customer/stored")).storedFirstPage(a, parsed.domain);
   return withCostContext({ scanId: a.scanId, cap: "FIRST_PAGE", policyVersion: DRAFT_POLICY_VERSION, rollUp: "add" }, (c) => run(c, a, parsed.domain));
 }
 

@@ -25,7 +25,6 @@ import { freePageOf, freePageOpportunity, freePagePicks } from "@/lib/opportunit
 import { localeOfReport, readStoredReport, type StoredReport } from "@/lib/scan/report";
 import { readSiteProfile } from "@/lib/site-profile/store";
 import type { DraftWriter } from "./ports";
-import { isTestCustomer } from "@/lib/test-customer/mark";
 import { leadStore } from "./store";
 
 type WriteResult = Awaited<ReturnType<DraftWriter>>;
@@ -106,7 +105,6 @@ export async function offeredCard(report: StoredReport): Promise<StoredReport["f
 
 export const writeLeadPage: DraftWriter = async (a) => {
   const report = await reportOf(a.scanId);
-  if (report !== null && isTestCustomer(report.domain)) return (await import("@/lib/test-customer/stored")).storedLeadPage(report);
   const offered = report === null ? null : await offeredPage(report);
   if (report === null || offered === null) {
     log({ leadId: a.leadId, outcome: "no_pick" });

@@ -13,6 +13,7 @@
 // does not exist. A `degraded` pass still produced a report, so it resolves
 // like `done`.
 import { isTestCustomer } from "@/lib/test-customer/mark";
+import { isRunningTest } from "@/lib/test-customer/running";
 import { accountStore, type ScanStatus } from "../store";
 
 /** Where the buyer came from; `restart` is an ended account starting again on its own Stripe customer. */
@@ -22,8 +23,8 @@ export type CheckoutOrigin =
   /** A written free first page: `email` only where this buyer proved it theirs, since Stripe's page shows it. */
   | { kind: "first-page"; scanId: string; email: string | null; title: string }
   | { kind: "restart"; userId: string; customerId: string }
-  /** The owner's test customer, from the owner's page alone (`src/lib/test-customer/checkout.ts`): the one origin in Stripe's test mode. */
-  | { kind: "test"; scanId: string; email: string };
+  /** The owner's running test customer (`src/lib/test-customer/checkout.ts`): the one origin in Stripe's test mode. */
+  | { kind: "test"; scanId: string; email: string; title: string };
 
 export type ResolvedOrigin =
   | { ok: true; scanId: string | null; domain: string | null }
@@ -40,7 +41,12 @@ const HAS_REPORT: Readonly<Record<ScanStatus, boolean>> = Object.freeze({
 });
 
 export async function resolveOrigin(origin: CheckoutOrigin): Promise<ResolvedOrigin> {
-  if (origin.kind === "test" || origin.kind === "first-page") return { ok: true, scanId: origin.scanId, domain: null };
+  if (origin.kind === "test" || origin.kind === "first-page") {
+    const read = await accountStore().scan(origin.scanId), domain = read.ok ? read.scan?.domain : undefined;
+    // Test mode is the running test customer's alone, and no live checkout is ever for one.
+    const allowed = domain !== undefined && (origin.kind === "test" ? await isRunningTest(domain) : !isTestCustomer(domain));
+    return allowed ? { ok: true, scanId: origin.scanId, domain: null } : { ok: false, reason: "origin_scan_incomplete" };
+  }
   // A price surface resolves with no read at all: there is nothing to check
   // and nothing a read could supply.
   if (origin.kind !== "report") return { ok: true, scanId: null, domain: null };
