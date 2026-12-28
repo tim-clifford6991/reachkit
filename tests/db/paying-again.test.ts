@@ -159,8 +159,8 @@ it("a customer whose subscription is running is told so, once, and the owner at 
   expect(running("florist", "florist2", "florist3", "florist4", "florist5")).toEqual([held]);
 });
 
-/** The website each account holds, the accounts named by their address. */
-const websites = (...names: string[]): (string | null)[] => names.map((name) => one(`select coalesce(s.domain, '') from sites s join users u on u.id = s.user_id where u.email = 'owner@${name}.example';`) || null);
+/** The website each account's site holds, the accounts named by their address: spelled out where it holds none, since an empty line reads as no row. */
+const websites = (...names: string[]): (string | null)[] => names.map((name) => one(`select coalesce(s.domain, 'none') from sites s join users u on u.id = s.user_id where u.email = 'owner@${name}.example';`)).map((held) => (held === "none" ? null : held));
 const toldShared = (): number => sendCalls.filter((mail) => JSON.stringify(mail.blocks).includes("refund-by-hand.shared-website")).length;
 
 it("two payments at once for one website leave it one customer; the other account runs without it, and the owner is told once", async () => {
