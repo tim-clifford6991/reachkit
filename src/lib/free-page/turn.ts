@@ -16,6 +16,8 @@ const TURNS = {
   "offer.banner.standing": "turn.banner",
   "offer.free": "turn.free",
   "pricing.scan.first": "turn.first",
+  "offer.bonus.video": "turn.bonus.video",
+  "offer.bonus.video.line": "turn.bonus.video.line",
   "landing.faq.trial.a": "turn.trial",
   "removal.line.removed": "turn.removed",
   "control.scan-another": "flow.site.button",
