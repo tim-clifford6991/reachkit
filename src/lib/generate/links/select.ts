@@ -86,7 +86,7 @@ export interface ClusterPage {
 
 /** A page that is a door and not a destination — sign-in, search, the
  *  basket — read off its address. An article links none of them. */
-const UTILITY_RE = /(?:^|\/)(?:log-?in|sign-?in|sign-?up|register|search|cart|basket|checkout|account)(?:\.[a-z]+)?\/?$/i;
+export const UTILITY_RE = /(?:^|\/)(?:log-?in|sign-?in|sign-?up|register|search|cart|basket|checkout|account)(?:\.[a-z]+)?\/?$/i;
 
 interface Ranked {
   row: InventoryRow;
