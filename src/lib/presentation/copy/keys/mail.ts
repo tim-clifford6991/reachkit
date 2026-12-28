@@ -152,7 +152,7 @@ export const MAIL_COPY = Object.freeze({
   "mail.account.second_purchase.ask": "About the second payment, reply to this mail.",
 
   // The same payment where the account was deleted: nothing runs, so nothing may be said to.
-  "mail.account.closed_payment.subject": "We took a payment, but your account is closed",
+  "mail.account.closed_payment.subject": "Your payment reached a closed account",
   "mail.account.closed_payment.heading": "Your Account Is Closed",
   "mail.account.closed_payment.preheader": "No subscription is running.",
   "mail.account.closed_payment.line": "A payment from this address went through, but your ReachKit account is closed. No subscription is running.",
