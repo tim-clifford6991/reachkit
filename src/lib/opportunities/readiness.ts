@@ -85,8 +85,9 @@ export function rebandFor(o: Opportunity, ownRanked: number, proven: Proof): Win
   if (o.family === "fix" || o.fitBand === null) return null;
   const target = "target" in o.evidence ? o.evidence.target : undefined;
   const today = measuredBand(o, ownRanked, proven);
-  // A target with neither a top ten's size nor a difficulty may hide a strong top ten, so only "too big" is decided again.
-  const unread = target !== undefined && target.topTen === undefined && target.difficulty.kind === "unmeasured" && !neverSized({ volume: o.volume, target });
+  // With no top ten size stored, an update may have been banded by its place in Google, and a target with no difficulty may
+  // hide a strong top ten, so only "too big" is decided again.
+  const unread = target !== undefined && target.topTen === undefined && (o.family === "improve" || target.difficulty.kind === "unmeasured") && !neverSized({ volume: o.volume, target });
   return unread && (today === OUTSIZED) === (o.fitBand === OUTSIZED) ? o.fitBand : today;
 }
 
