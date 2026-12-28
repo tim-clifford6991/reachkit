@@ -82,7 +82,7 @@ const DB = [
   /^src\/lib\/(opportunities\/(client|row|store)|hot\/(offer|detect|timely))\.ts$/,
   /^src\/lib\/scan\/(derivation|store)\.ts$/,
   /^src\/lib\/ops\/(events|trigger|test-site)\.ts$/,
-  /^src\/lib\/account\/(identity\/)?store\.ts$/,
+  /^src\/lib\/account\/((identity\/)?store|website)\.ts$/,
   /^scripts\/lib\/budgets\.mjs$/,
   /^src\/lib\/costs\/(index|daily|ledger)\.ts$/,
   /^src\/lib\/measure\/text-store\.ts$/,
