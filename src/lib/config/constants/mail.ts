@@ -15,6 +15,8 @@ export const RETENTION_MAIL = Object.freeze({
   winbackAfterAccessDays: 30,
 } as const);
 export const NURTURE_MAX_TOUCHES = 3 as const;
+/** After those, someone with a free first page hears at most once in this many days. */
+export const FREE_PAGE_MAIL_EVERY_DAYS = 7 as const;
 export const SEQUENCE_START_DEADLINE_DAYS = 7 as const;
 export const FIRST_PAGE_RETRY_WINDOW_H = 24 as const;
 export const FIRST_PAGE_RETRY_MINUTES = Object.freeze([5, 30, 120, 360, 720, 1440] as const);

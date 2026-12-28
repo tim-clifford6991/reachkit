@@ -1,5 +1,5 @@
 // BUILD §4.2 — start, then sweep, then release, then send: one sequence per address at a time, in
-// delivery order, at most three touches a domain, and none for an address that opted out or bought.
+// delivery order, at most three touches a domain (a free first page goes on weekly, `weekly.ts`), and none for an address that opted out or bought.
 // Why a lead may rightly get no follow-ups:
 // 1. A waiting sequence past its deadline is dropped forever, swept first on every run. Releasing
 //    it breaks the bound that no follow-up reaches an address more than 14 days after its page was
@@ -17,7 +17,7 @@ import { sendEmail } from "../send";
 import { noteUnsent } from "../unsent";
 import { sendCheckoutMails } from "./checkout";
 import { hoursAfter } from "./clock";
-import { heldForLastDay, lastSellingAt, owesRetry, sendDeadlineMails, skipMark } from "./deadline";
+import { afterNote, heldForLastDay, newestOf, owesRetry, paceAllows, sendDeadlineMails, skipMark } from "./deadline";
 import { accountStore } from "@/lib/account/store";
 import { finishedPage } from "@/lib/free-page/store";
 import { DAY_MS } from "@/lib/scan/weekly/week";
@@ -25,6 +25,7 @@ import { isOver, isPaused } from "./passed";
 import { noteFacts } from "./report";
 import { leadStore, type LeadRow } from "./store";
 import { normaliseAddress, suppressionState } from "./suppress";
+import { sendWeekly } from "./weekly";
 
 function log(a: Record<string, unknown>): void {
   // Ids, transition, touch index and outcomes; never an address or a page body.
@@ -152,7 +153,7 @@ async function sweep(now: Date, only?: string): Promise<number> {
   return dropped;
 }
 
-/** Step 2: for each address with nothing running, its oldest `waiting` row by delivery, never for a suppressed address. */
+/** Step 2: ends the free pages a newer request took over; then, for each address with nothing running, its oldest `waiting` row by delivery, never for a suppressed address. */
 async function release(now: Date, only?: string): Promise<number> {
   const store = leadStore();
   const read = await leadsIn(["waiting", "running"], only);
@@ -168,9 +169,15 @@ async function release(now: Date, only?: string): Promise<number> {
 
   let released = 0;
   for (const [address, leads] of byAddress) {
-    if (leads.some((lead) => lead.sequence_state === "running")) continue;
+    // The newest request takes over: an older free page's mails end with it, and today's report keeps its own notes.
+    const newest = newestOf(leads);
+    const passed = leads.filter((lead) => lead.flow && lead.id !== newest?.id);
+    const ended = await Promise.all(passed.map((lead) => store.patchLead(lead.id, { sequence_state: "stopped", next_touch_at: null })));
+    if (ended.some((patched) => !patched.ok)) continue;
+    const open = leads.filter((lead) => !passed.includes(lead));
+    if (open.some((lead) => lead.sequence_state === "running")) continue;
 
-    const waiting = leads
+    const waiting = open
       .filter((lead) => lead.sequence_state === "waiting" && lead.page_delivered_at !== null)
       .sort((left, right) => (left.page_delivered_at ?? "").localeCompare(right.page_delivered_at ?? ""));
 
@@ -212,9 +219,9 @@ async function sendDueTouches(now: Date, only?: string): Promise<number> {
     // The sweep asks the stored clock; the job is told by its event's arrival.
     if (lead.next_touch_at === null) continue;
     if (new Date(lead.next_touch_at).getTime() > now.getTime()) continue;
-    // One selling mail a day per address: a touch waits, still due, while another of the address's leads was mailed.
+    // A touch waits, still due, while the address was mailed too lately about any of its leads.
     const address = await store.leadsForAddress(lead.email);
-    if (!address.ok || Math.max(...address.leads.map(lastSellingAt)) > now.getTime() - DAY_MS || owesRetry(address.leads, now)) continue;
+    if (!address.ok || !paceAllows(address.leads, now) || owesRetry(address.leads, now)) continue;
     if (only === undefined && isPaused(lead)) continue;
     // One lead's trouble is its own, and its touch is still owed.
     const outcome = await advanceLead(lead, now).catch((error: unknown) => {
@@ -240,7 +247,7 @@ export type TouchOutcome =
         | "suppressed"
         /** The report was taken down, or the website is a customer's. */
         | "removed"
-        /** Three touches have gone; there is no fourth. */
+        /** Three touches have gone, and only a free first page goes on. */
         | "finished"
         /** The lead's report gives this touch no fact: counted as done, nothing sent. */
         | "nothing-to-say"
@@ -288,12 +295,21 @@ async function advanceLead(lead: LeadRow, now: Date): Promise<TouchOutcome> {
   }
 
   const touch = (lead.touch_count + 1) as NurtureTouch;
-  if (touch > NURTURE_MAX_TOUCHES) {
+  if (touch > NURTURE_MAX_TOUCHES && !lead.flow) {
     await store.patchLead(lead.id, { sequence_state: "finished", next_touch_at: null });
     return { advanced: false, reason: "finished" };
   }
 
   if (suppression === "unreadable") return touchNotSent(lead, "suppression-unreadable");
+
+  if (touch > NURTURE_MAX_TOUCHES) {
+    const week = await sendWeekly(lead, now);
+    if (week.did === "failed") return touchNotSent(lead, week.reason);
+    if (week.did === "taken") return { advanced: false, reason: "nothing-to-say" };
+    await store.patchLead(lead.id, week.patch);
+    log({ leadId: lead.id, domain: lead.domain, outcome: week.did === "told" ? "week-sent" : "week-rests", touch });
+    return week.did === "told" ? { advanced: true, touch, nextTouchAt: new Date(week.patch.next_touch_at as string) } : { advanced: false, reason: "nothing-to-say" };
+  }
 
   // Reads only: a failed one leaves its part out, and holds the touch only where the report or its page was not read and nothing else leads.
   const facts = lead.flow ? null : await noteFacts(lead);
@@ -316,17 +332,13 @@ async function advanceLead(lead: LeadRow, now: Date): Promise<TouchOutcome> {
   if (result?.sent === false) return touchNotSent(lead, result.reason);
 
   const count = lead.touch_count + 1;
-  const done = count >= NURTURE_MAX_TOUCHES;
-  const started = new Date(lead.sequence_started_at ?? now.toISOString());
-  // The offsets from the start, from `NURTURE_H`; after a late touch, at least a day on.
-  const nextTouchAt = done ? null : new Date(Math.max(hoursAfter(started, NURTURE_H[count] as number).getTime(), now.getTime() + DAY_MS));
+  const next = afterNote(lead, count, now);
   await store.patchLead(lead.id, {
     touch_count: count,
-    sequence_state: done ? "finished" : "running",
-    next_touch_at: nextTouchAt === null ? null : nextTouchAt.toISOString(),
+    ...next,
     ...(mail === null ? { deadline_mails: { ...lead.deadline_mails, [skipMark(touch)]: now.toISOString() } } : {}),
   });
   log({ leadId: lead.id, domain: lead.domain, outcome: mail === null ? "touch-skipped" : "touch-sent", touch: count });
   if (mail === null) return { advanced: false, reason: "nothing-to-say" };
-  return { advanced: true, touch: count, nextTouchAt };
+  return { advanced: true, touch: count, nextTouchAt: next.next_touch_at == null ? null : new Date(next.next_touch_at) };
 }

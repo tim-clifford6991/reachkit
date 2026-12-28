@@ -43,7 +43,7 @@ Pinned numbers live in `src/lib/config/constants/`. Each section states the outc
 
 ## §1 Landing and marketing
 
-**User gets** Start on every page, or one free ask: the free scan until `FREE_PAGE.open`, then the free first page, with no new visitor scan. Reports stay. One plan on `/pricing` at the day's price, kept while the subscription runs. The founder's extras for the first 20 customers. Cancel in one click. Privacy, terms and imprint one click from every public page.
+**User gets** Start on every page, or one free ask: the free scan until `FREE_PAGE.open`, then the free first page, with no new visitor scan. Reports stay. One plan on `/pricing` at the day's price, kept while the subscription runs. Cancel in one click. Privacy, terms and imprint one click from every public page.
 
 | name | block/warn | outcome protected | ruling |
 |---|---|---|---|
@@ -55,7 +55,7 @@ Pinned numbers live in `src/lib/config/constants/`. Each section states the outc
 | Only what it does today | warn | Public pages state only what the product does today, and describe autopilot: a page goes live on its own, and the customer may edit or stop it first. | owner, 2026-10-10 |
 | Every old address answers | warn | Every address an earlier ReachKit published answers again: 301 to today's page, or 410. A customer's hosted page is never moved by it. | owner, 2026-10-15 |
 
-**Done when** `Example.com`, `https://www.example.com/pricing` and `EXAMPLE.COM` hit the same report. `/pricing` states the price of a checkout started now and has one checkout control (owner, 2026-12-24).
+**Done when** `Example.com`, `https://www.example.com/pricing` and `EXAMPLE.COM` hit the same report. `/pricing` states the price of a checkout started now and has one checkout control (owner, 2026-12-24). The landing footer has `/privacy`, `/terms` and `/imprint`.
 
 ## §2 Free scan
 
@@ -122,7 +122,7 @@ Pinned numbers live in `src/lib/config/constants/`. Each section states the outc
 
 ## §5 Onboarding
 
-**User gets** Three saved steps after payment, Site · Details · Connect: where the buyers are, the free report's market category and rivals, with the twelve questions read-only, and the one DNS record for the hosted address on a subdomain label they choose. Brand voice shown and editable. Then straight into the app; the first weekly pass and first page arrive in the background.
+**User gets** Three saved steps after payment, Site · Details · Connect: where the buyers are, the free report's market category and rivals, with the twelve questions read-only, and the one DNS record for the hosted address on a subdomain label they choose. The first weekly pass and first page arrive in the background.
 
 | name | block/warn | outcome protected | ruling |
 |---|---|---|---|
@@ -141,7 +141,7 @@ Pinned numbers live in `src/lib/config/constants/`. Each section states the outc
 | What the knowledge base never holds | warn | Never facts: legal or gallery pages, navigation, buttons, footers, marked examples or demos, a sentence cut from its subject. No heading or call to action is a buyer question. | owner D65, 2026-10-07; #4902 |
 | Never a fact off our own page | warn | Facts come only from the customer's pages and edits. A page ReachKit published is never one. Where ours cannot be told apart, nothing is read and what was stored stands. | owner, 2026-10-15 |
 
-**Done when** Finishing setup, or a retry after a failed finish, reaches `/app` at once; the first draft follows, or the founder hears the market was too small. The chosen label's CNAME is shown. A voice edit persists in Settings.
+**Done when** Finishing setup, or a retry after a failed finish, reaches `/app` at once; the first draft follows, or the founder hears the market was too small. The chosen label's CNAME is shown; the destination reads waiting, then live. A voice edit persists in Settings.
 
 ## §6 Weekly scan
 
