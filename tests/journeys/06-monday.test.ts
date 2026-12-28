@@ -130,14 +130,14 @@ const HOME_HTML = `<!doctype html><html><head><title>Acme</title></head><body>
 </body></html>`;
 
 vi.mock("@/lib/egress/safe-fetch", () => ({
+  resolveAddress: async () => ({ kind: "resolved", address: "93.184.216.34", family: 4 }),
   safeFetch: async (url: string): Promise<FetchOutcome> => ({
     ok: true,
     status: 200,
     url,
     html: HOME_HTML,
     bytes: HOME_HTML.length,
-    readAt: READ_AT,
-    headers: {},
+    readAt: READ_AT, headers: {},
   }),
 }));
 
