@@ -100,15 +100,20 @@ describe("SPEC §3 — every tab shares one sign-in", () => {
     { path: "/app/settings", opened: getUnconnectedAccountCookie, press: ["setting-domain-dialog-change", "setting-domain-dialog"] },
     { path: "/setup", opened: getSetupAccountCookie, press: ["setup-onwards"] },
   ])("a save on $path from a tab opened under another account is refused, and the reloaded page names the one signed in", async ({ path, opened, press }) => {
-    const [status, said] = await withPage(WIDTH, async (page) => {
+    await withPage(WIDTH, async (page) => {
+      // Stored cookies, as a browser holds them: an injected header is dropped where setup sends a finished account on.
+      const signIn = async (header: string): Promise<void> => {
+        await page.context().clearCookies();
+        await page.context().addCookies(header.split("; ").map((pair) => ({ name: pair.slice(0, pair.indexOf("=")), value: pair.slice(pair.indexOf("=") + 1), url: baseURL() })));
+      };
+      await signIn(opened());
       await page.goto(baseURL() + path);
-      await page.setExtraHTTPHeaders({ Cookie: getAccountCookie() });
+      await signIn(getAccountCookie());
       const save = page.waitForResponse((r) => r.request().method() === "POST" && new URL(r.url()).pathname.endsWith(path));
       for (const id of press) await page.locator(id.endsWith("dialog") ? `[data-testid="${id}"] button[type=submit]` : `[data-testid="${id}"]`).click();
-      return [(await save).status(), await page.locator('[data-testid="answer-bad"]').textContent()];
-    }, { extraHTTPHeaders: { Cookie: opened() } });
-    expect(status).toBe(409);
-    expect(said).toContain("layout-sweep@example.com");
+      expect((await save).status()).toBe(409);
+      expect(await page.locator('[data-testid="answer-bad"]').textContent()).toContain("layout-sweep@example.com");
+    });
   }, 60_000);
 });
 
