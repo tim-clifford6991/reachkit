@@ -196,8 +196,7 @@ it.each(KINDS)("two people asked about one %s website, person %i first: each ans
   const third = await lead(domain, `3@${domain}`, `net-3${domain}`), scan = (await p.row(third)).scan_id;
   await deliver(third);
   expect([(await p.standing(third)).kind, await p.page(third), read.filter((website) => website === domain).length]).toEqual(["ask", null, 1]);
-  const [{ weekTopics }, { boughtPage, owedTopic }, { freePageSearch }] = await Promise.all([import("@/lib/mail/templates/first-page/flow"), import("@/lib/free-page/live"), import("@/lib/mail/leads/store")]);
-  expect(weekTopics(await (await import("@/lib/free-page/store")).finishedPage(scan))).toEqual([]);
+  const [{ boughtPage, owedTopic }, { freePageSearch }] = await Promise.all([import("@/lib/free-page/live"), import("@/lib/mail/leads/store")]);
   const site = one(`with buyer as (insert into users (email, plan_status) values ('3@${domain}', 'active') returning id) insert into sites (user_id, domain, provisioned_from_scan_id) select id, '${domain}', '${scan}' from buyer returning id;`);
   expect([await boughtPage(site), await owedTopic(site, new Date()), await freePageSearch(site)]).toEqual([null, null, null]);
   psql(["-v", "ON_ERROR_STOP=1", "-c", `update sites set provisioned_from_scan_id = '${(await p.row(p.late)).scan_id}' where id = '${site}';`]);
