@@ -408,7 +408,7 @@ export const OVERVIEW_COPY = Object.freeze({
   "overview.walk.step.end_access": "End the plan and send its mail",
   "overview.walk.step.winback": "Send the win-back mail",
   "overview.walk.do.lead_page": "The page did not come. This writes it again and sends its mail.",
-  "overview.walk.do.lead_mail": "Open the last mail’s link in the private window first, to see where it leads.",
+  "overview.walk.do.lead_mail": "Open the last mail’s link in the private window first. If no new mail comes, all follow-ups are sent.",
   "overview.walk.do.open_account": "The sign-in link comes by mail after this step.",
   "overview.walk.do.setup_reminder": "Finish setup in the private window at any time.",
   "overview.walk.do.setup_reminder.unopened": "Copy the link from the sign-in mail into the private window, then finish setup there.",

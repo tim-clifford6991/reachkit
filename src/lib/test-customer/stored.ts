@@ -183,6 +183,8 @@ export async function storedFirstPage(a: FirstPageInput, domain: string): Promis
   if (a.upTo === "read") return { kind: "read", pages };
 
   const move = movedTo(domain);
+  // One later question with its article's own fact, so the walk sends one weekly mail.
+  const later = others.slice(2).map((one) => ({ question: one.opportunities.target_query!, fact: move(one.grounded_fact) as { passage?: string; url?: string } | null })).find((one) => one.fact?.passage !== undefined);
   const business: FirstPageBusiness = {
     name: (profile === undefined ? null : storedSiteName({ ...profile, domain })) ?? domain, domain, ...(localeOf(market?.country, market?.language) ?? DEFAULT_LOCALE), town: null, category: market?.category ?? "", sells: [], competitors: [...(market?.competitors ?? [])], tone: null,
   };
@@ -197,7 +199,7 @@ export async function storedFirstPage(a: FirstPageInput, domain: string): Promis
   return {
     kind: "page",
     page: {
-      question, nextQuestions, chatgpt: null, title, description: typeof meta.description === "string" ? meta.description : "", bodyMarkdown: body, business, cents: 0, writtenAt: new Date().toISOString(),
+      question, nextQuestions, laterQuestions: later === undefined ? [] : [{ question: later.question, words: later.fact!.passage!, url: later.fact!.url ?? null }], chatgpt: null, title, description: typeof meta.description === "string" ? meta.description : "", bodyMarkdown: body, business, cents: 0, writtenAt: new Date().toISOString(),
       facts: fact?.passage === undefined ? [] : [{ text: fact.passage, url: fact.url ?? null }],
       missing: { show: false, texts: [] },
       draft: { title, body_md: body, meta, grounded_fact: fact, claim_check: move(article.claim_check), rule_failures: move(article.rule_failures), hard_rules_passed: true },

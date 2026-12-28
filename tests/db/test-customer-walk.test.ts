@@ -100,7 +100,7 @@ async function seedOwnSite(): Promise<void> {
       `insert into opportunities (site_id, scan_id, type, family, target_query, target_ref, proposed_slug, title, volume, fit_band, effort, evidence, acceptance, status, ready, unready_reason) values ('${site}', '${scan}', 'answer_page', 'write', 'onboarding tools ${i}', 'target-${i}', 'slug-${i}', 'Onboarding tools ${i}', ${100 + i}, 'winnable', 0.2, '${writeEvidence(i)}'::jsonb, '${acceptanceFor(i)}'::jsonb, 'done', true, null) returning id;`
     );
     const draft = one(
-      `insert into drafts (opportunity_id, site_id, state, title, body_md, meta, hard_rules_passed, claim_check, scheduled_for) values ('${topic}', '${site}', 'published', 'Onboarding tools ${i}', 'A checklist gives each step an owner.\n\n## What to ask\n\nRead [our other guide](https://content.${OWN}/slug-1) first.', '{"metaDescription":"What to ask."}'::jsonb, true, '{"state":"passed","at":"2026-12-01T00:00:00.000Z","listHash":"our-own-list"}'::jsonb, current_date - ${i + 1}) returning id;`
+      `insert into drafts (opportunity_id, site_id, state, title, body_md, meta, hard_rules_passed, claim_check, grounded_fact, scheduled_for) values ('${topic}', '${site}', 'published', 'Onboarding tools ${i}', 'A checklist gives each step an owner.\n\n## What to ask\n\nRead [our other guide](https://content.${OWN}/slug-1) first.', '{"metaDescription":"What to ask."}'::jsonb, true, '{"state":"passed","at":"2026-12-01T00:00:00.000Z","listHash":"our-own-list"}'::jsonb, ${i === 4 ? `'{"passage":"One plan covers every page.","url":"https://${OWN}/pricing"}'::jsonb` : "null"}, current_date - ${i + 1}) returning id;`
     );
     run(`insert into publications (draft_id, site_id, destination, live_url, published_at, delivery_state) values ('${draft}', '${site}', 'hosted', 'https://content.${OWN}/slug-${i}', now() - interval '${i + 1} days', 'delivered');`);
   }
@@ -209,7 +209,10 @@ it("walks from the website to the win-back mail and leaves nothing, with nothing
   await runJobs();
   const free = one(`select free_page_title from scans where domain = '${made.domain}' and free_page_state = 'written';`);
   expect(one(`select cost_cents || ' ' || (first_page->'page'->>'bodyMarkdown' like '%A checklist gives each step an owner.%') from scans where domain = '${made.domain}' and free_page_state = 'written';`)).toBe("0.0000 true");
-  while ((await walk()).next?.step === "lead_mail") await go("lead_mail");
+  let presses = 0;
+  for (; (await walk()).next?.step === "lead_mail"; presses += 1) await go("lead_mail");
+  // The three notes and one weekly mail; the press after them sends nothing and ends them.
+  expect([presses, (await walk()).mails.filter(({ kind }) => kind === "nurture").length]).toEqual([5, 4]);
 
   // The account, and setup through its own door.
   addAuthUser(auth, { id: crypto.randomUUID(), email: address });
