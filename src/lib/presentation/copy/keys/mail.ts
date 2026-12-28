@@ -75,7 +75,7 @@ export const MAIL_COPY = Object.freeze({
   // The three touches. One subject each; the touch is carried by the key, never by a conditional
   // inside a template.
   "mail.nurture.subject.1": "Your other missing pages",
-  "mail.nurture.subject.2": "Who AI mentions instead of you",
+  "mail.nurture.subject.2": "{competitor}: linked in {n} AI answers",
   "mail.nurture.subject.3": "Last note: pages done for you",
 
   // BUILD §4.3's setup reminder; the last three ask a stamped founder who is not live to connect.
