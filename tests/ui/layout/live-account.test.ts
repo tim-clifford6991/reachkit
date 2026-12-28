@@ -72,12 +72,12 @@ const landsOn = (card: string, cards: readonly string[], follow: (page: Page) =>
   const { width } = page.viewportSize()!;
   await page.setViewportSize({ width, height: 844 });
   await follow(page);
-  for (const each of cards) await page.locator(byTestId(each)).waitFor();
+  for (const each of [card, ...cards]) await page.locator(byTestId(each)).waitFor();
   // The tab bar measures itself again once the web font is in.
   await page.evaluate(() => document.fonts.ready.then(() => undefined));
   await page.waitForFunction((named) => {
-    const top = document.querySelector(named)!.getBoundingClientRect().top;
-    return top >= 0 && top < (window.innerWidth < 640 ? 160 : window.innerHeight / 2);
+    const top = document.querySelector(named)?.getBoundingClientRect().top;
+    return top !== undefined && top >= 0 && top < (window.innerWidth < 640 ? 160 : window.innerHeight / 2);
   }, byTestId(card), { timeout: 5_000 });
   // As the window shows it: the sweep's own picture is of the whole page.
   await page.screenshot({ path: `zz-shots/${card}-lands-${width}px.jpg`, type: "jpeg", quality: 70 });
@@ -164,7 +164,7 @@ const STATES: readonly {
     name: "the website card a wrong website leads to",
     path: "/setup/connect",
     cookie: getUnconnectedAccountCookie,
-    open: landsOn("settings-market", ["settings-business", "settings-voice", "settings-market"], (page) => page.locator(byTestId("setup-connect-wrong-site")).click()),
+    open: landsOn("settings-market", ["settings-business", "settings-voice"], (page) => page.locator(byTestId("setup-connect-wrong-site")).click()),
     draws: { [byTestId("settings-market")]: 1 },
   },
   // The address Overview's own link follows: that link needs a page whose publish failed, which no account here has.
