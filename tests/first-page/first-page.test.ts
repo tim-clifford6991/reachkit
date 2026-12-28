@@ -41,13 +41,14 @@ const ANSWERS: Record<string, unknown> = {
       asked("Wer pflegt Hunde in Ottersbach?", "Hundepflege in Ottersbach"),
       asked("Wo bekomme ich Kuchen ohne Nüsse?", "Kuchen ohne Nüsse"),
     ],
-    proof: [{ url: CAKES, words: "Sieger im Brottest." }, { url: CAKES, words: CHECKED }],
+    proof: [{ url: CAKES, words: "Sieger im Brottest." }, { url: CAKES, words: CHECKED.slice(2) }, { url: CAKES, words: CHECKED }],
   },
   "first-page_judge": {
     verdicts: ["advice", ...Array(7).fill("one_to_choose")].map((best, index) => ({
       index, best, met: index === 4 ? "partly" : "fully", page: index === 1 ? HOME : null, lasts: true, sameAs: null, whose: index === 6 ? "other" : "business", askFirst: index === 7, asked: index === 3 ? "sometimes" : index === 5 ? "rarely" : "often",
       ask: index === 3 ? QUESTION : "", title: index === 3 ? TITLE : "",
     })),
+    proof: [{ index: 0, whose: "business" }],
   },
   "first-page_names": { names: ["Konditorei Tann", "Erfunden"] },
   "first-page_write": {
@@ -92,7 +93,7 @@ vi.mock("@anthropic-ai/sdk", () => ({
         const writing = JSON.stringify(ANSWERS["first-page_write"]).replace(MOST, `${MOST}${world.adds}`);
         const written = { ...JSON.parse(world.clean || (fixing && world.mends) ? writing.replace(` ${LEAP}`, "") : writing), ...(world.answer === "" || (fixing && world.restores) ? {} : { answer: world.answer }), ...(name === "first-page_write" && --world.broken >= 0 ? { takeaways: `["Sie finden uns "hier"."]` } : {}) };
         const verdicts = (ANSWERS["first-page_judge"] as { verdicts: object[] }).verdicts.map((verdict) => ({ ...verdict, ...(world.covered ? { page: CAKES } : {}) }));
-        return { content: [{ type: "tool_use", input: name === "first-page_check" ? checked(sent) : name === "first-page_write" ? written : name === "first-page_judge" ? { verdicts } : ANSWERS[name] }], stop_reason: "tool_use", usage: { input_tokens: world.tokens, output_tokens: 1500 } };
+        return { content: [{ type: "tool_use", input: name === "first-page_check" ? checked(sent) : name === "first-page_write" ? written : name === "first-page_judge" ? { ...(ANSWERS[name] as object), verdicts } : ANSWERS[name] }], stop_reason: "tool_use", usage: { input_tokens: world.tokens, output_tokens: 1500 } };
       },
     };
   },
@@ -387,17 +388,38 @@ describe("the free first page", () => {
     expect(as(`${long} dazu`, `${long} dazu`)).toBe(put);
   });
 
+  it("keeps no proof that is another business's, or that was not judged", async () => {
+    const { chooseQuestion } = await import("@/lib/first-page/question");
+    const rating = "Salon Tann hat 4,9 Sterne auf Google.", unjudged = "Mitglied im Bund der Bäcker.";
+    const c = { capHit: () => false, recordFetch: async (call: { run: () => Promise<unknown> }) => ({ payload: await call.run() }) } as unknown as CostContext;
+    const site = { domain: "muehlenbrot-beispiel.de", name: "Mühlenbrot", locale: { country: "DE", language: "de" }, countryRead: true, examples: [], pages: [{ url: HOME, title: "", h1: "", text: [LAST, rating, CHECKED, unjudged].join("\n"), readAt: "" }] } as unknown as Parameters<typeof chooseQuestion>[1];
+    const read = ANSWERS["first-page_read"] as { proof: object[] }, judge = ANSWERS["first-page_judge"] as { proof: object[] }, before = [read.proof, judge.proof] as const;
+    try {
+      read.proof = [rating, CHECKED, unjudged].map((words) => ({ url: HOME, words }));
+      judge.proof = [{ index: 0, whose: "other" }, { index: 1, whose: "business" }];
+      expect(await chooseQuestion(c, site)).toMatchObject({ value: { chosen: { proof: [{ url: HOME, words: CHECKED }] } } });
+      expect(world.prompts["first-page_judge"]!.user).toContain(rating);
+    } finally {
+      [read.proof, judge.proof] = before;
+    }
+  });
+
   it("hands the writer the site's proof, and links no page with next to nothing on it", async () => {
     const { briefOf } = await import("@/lib/first-page/page"), { templateOf } = await import("@/lib/generate/templates");
     const page = (path: string, text: string) => ({ url: `${HOME}${path}`, title: path || "Mühlenbrot", h1: "", text, readAt: "2026-12-28T00:00:00Z" });
-    const site = { domain: "muehlenbrot-beispiel.de", name: "Mühlenbrot", locale: { country: "DE", language: "de" }, countryRead: true, examples: [], pages: [page("", LAST), page("products", "Produkte\nSuche"), page("services", LAST.repeat(4)), page("kontakt", "Rufen Sie an."), page("booking", "Buchen"), page("pruefung", CHECKED)] } as unknown as Parameters<typeof briefOf>[0];
+    const site = { domain: "muehlenbrot-beispiel.de", name: "Mühlenbrot", locale: { country: "DE", language: "de" }, countryRead: true, examples: [], pages: [page("", LAST), page("products", "Produkte\nSuche"), page("services", LAST.repeat(4)), page("kontakt", "Rufen Sie an."), page("preise", "Torte 180 Euro"), page("booking", "Buchen"), page("pruefung", CHECKED)] } as unknown as Parameters<typeof briefOf>[0];
     const chosen = { question: QUESTION, title: TITLE, passages: [{ url: HOME, words: LAST }], nextQuestions: [], laterQuestions: [], business: { name: "Mühlenbrot", domain: site.domain, country: "DE", language: "de", town: null, category: "Bäckerei", sells: ["Torten"], competitors: [], tone: null } } as unknown as Parameters<typeof briefOf>[1];
     const made = (proof?: { url: string; words: string }[]) => briefOf(site, { ...chosen, ...(proof === undefined ? {} : { proof }) }, new Date()).pack;
     const none = made(), some = made([{ url: `${HOME}pruefung`, words: CHECKED }]);
-    expect(none.links.map((link) => link.url.slice(HOME.length)).sort()).toEqual(["", "booking", "kontakt", "services"]);
+    expect(none.links.map((link) => link.url.slice(HOME.length)).sort()).toEqual(["", "booking", "kontakt", "preise", "services"]);
     // With no proof the page has no place for any; with some, the offering page's own section.
     expect(none.profile!.knowledge).toBeUndefined();
     expect(some.profile!.knowledge!.proof).toEqual([{ text: CHECKED, from: `${HOME}pruefung` }]);
+    // Proof is whole words and numbers, also where a script sets no spaces; a fact is found as before.
+    const { found } = await import("@/lib/first-page/question");
+    const on = (text: string, words: string, whole = true) => found({ url: HOME, words }, [{ url: HOME, title: "", h1: "", text, readAt: "" }], whole)?.words ?? null;
+    for (const [text, words] of [["We are unregistered.", "registered"], ["We are non-registered.", "registered"], ["Rated 4.5 stars", "5 stars"], ["Rated 4.8", "Rated 4"]] as const) expect([on(text, words), on(text, words, false)]).toEqual([null, words]);
+    expect([on("unregistered, now registered.", "registered"), on("当店は東京都の認定店です。", "東京都")]).toEqual(["registered", "東京都"]);
     const keys = (pack: typeof none) => templateOf(pack).sections.map((section) => section.key);
     expect([keys(none), keys(some)]).toEqual([["what", "price", "visit", "next"], ["what", "price", "visit", "proof", "next"]]);
   });

@@ -47,8 +47,8 @@ export function briefOf(site: SiteRead, chosen: Chosen, at: Date): Brief {
   const { business, question } = chosen;
   const locale = { country: business.country, language: business.language };
   const { passages, proof = [] } = chosen;
-  // A page with next to nothing on it is linked only for a fact it holds, or where a customer gets in touch.
-  const worthOpening = (page: SiteRead["pages"][number]) => page.text.length >= KNOWLEDGE_BASE.PAGE_MIN_CHARS || derivePurpose(page) === "contact" || reachRank(page.url, "book") >= 0 || [...passages, ...proof].some((passage) => passage.url === page.url);
+  // A page with next to nothing on it is linked only for a fact it holds, or where a customer finds the price or gets in touch.
+  const worthOpening = (page: SiteRead["pages"][number]) => page.text.length >= KNOWLEDGE_BASE.PAGE_MIN_CHARS || ["contact", "pricing"].includes(derivePurpose(page)) || reachRank(page.url, "book") >= 0 || [...passages, ...proof].some((passage) => passage.url === page.url);
   const inventory = site.pages.filter(worthOpening).map((page) => ({ url: page.url, title: page.title, h1: page.h1, purpose: derivePurpose(page) }));
   const pages = pagesFor(site, chosen);
   const near = siteLinkTargets({ domain: site.domain, inventory, query: `${question} ${chosen.title}`, selfUrl: null });
