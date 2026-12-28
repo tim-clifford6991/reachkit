@@ -86,7 +86,7 @@ const followWrongWebsite = async (page: Page): Promise<void> => {
 const READ_LATER = `${byTestId("setup-locale")} option[value=""]`;
 
 /** What the first check read, on a site's row; its competitors are longer than a phone is wide. */
-const FIVE = ["harbor-plumbing-heating-and-drainage-services", "emergency-plumbers-and-gas-engineers-near-me", "north-side-boiler-repair-and-installation", "rapid-response-drain-clearance-company", "river-street-plumbing-supplies-and-repairs"].map((name) => `${name}.test`);
+const FIVE = ["harbor-plumbing-heating-and-drainage-services", "emergency-plumbers-and-gas-engineers-near-me", "north-side-boiler-repair-and-installation", "rapid-response-drain-clearance-company", "river-street-plumbing-supplies-and-repairs"].map((name) => `${name}.com`);
 const READ_AT = "2026-09-08T10:00:00.000Z";
 const readBusiness = (siteId: string, a: { competitors: readonly string[]; looked: boolean; confirmed?: true }): void => {
   const market = { current: { category: "coffee shop" }, adoptedAt: READ_AT, ...(a.looked ? { rivalsCheckedAt: READ_AT } : {}), ...(a.confirmed ? { confirmedAt: SWEEP_NOW } : {}) };
@@ -445,7 +445,7 @@ const STATES: readonly {
     name: "business read, address not connected",
     cookie: getUnconnectedAccountCookie,
     before: () => readBusiness(UNCONNECTED_ACCOUNT.siteId, { competitors: FIVE.slice(0, 2), looked: true }),
-    draws: { [`${byTestId("overview-connect")} ~ ${BUSINESS} ~ ${byTestId("overview-waiting")}`]: 1 },
+    draws: { [`${byTestId("overview-connect")} ~ ${BUSINESS} ~ ${byTestId("overview-waiting")}`]: 1, [`${LINE.competitors} li`]: 2 },
   },
   {
     name: "business read, market too small",
