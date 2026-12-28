@@ -29,7 +29,7 @@ export type CheckoutOrigin =
 
 export type ResolvedOrigin =
   | { ok: true; scanId: string | null; domain: string | null }
-  | { ok: false; reason: "origin_scan_incomplete" };
+  | { ok: false; reason: "origin_scan_incomplete" | "sold" };
 
 /** The statuses that mean a report exists to buy from. Written as a set
  *  over the whole union so a fifth status is a decision, never a default
@@ -41,12 +41,18 @@ const HAS_REPORT: Readonly<Record<ScanStatus, boolean>> = Object.freeze({
   failed: false,
 });
 
+/** A website is sold once: its customer signs in, whatever page of ours is still open. `null` while it is for sale; unread, a later press may find it so. */
+async function soldOr(domain: string): Promise<Extract<ResolvedOrigin, { ok: false }> | null> {
+  const read = await accountStore().domainHeld(domain);
+  return !read.ok ? { ok: false, reason: "origin_scan_incomplete" } : read.held ? { ok: false, reason: "sold" } : null;
+}
+
 export async function resolveOrigin(origin: CheckoutOrigin): Promise<ResolvedOrigin> {
   if (origin.kind === "test" || origin.kind === "first-page") {
     const read = await accountStore().scan(origin.scanId), domain = read.ok ? read.scan?.domain : undefined;
     // Test mode is the running test customer's alone, and no live checkout is ever for one, nor for a website that was taken down.
     const allowed = domain !== undefined && (origin.kind === "test" ? await isRunningTest(domain) : !isTestCustomer(domain) && !(await isDomainRemoved(domain).catch(() => true)));
-    return allowed ? { ok: true, scanId: origin.scanId, domain: null } : { ok: false, reason: "origin_scan_incomplete" };
+    return allowed ? ((await soldOr(domain)) ?? { ok: true, scanId: origin.scanId, domain: null }) : { ok: false, reason: "origin_scan_incomplete" };
   }
   // A price surface resolves with no read at all: there is nothing to check
   // and nothing a read could supply.
@@ -59,5 +65,5 @@ export async function resolveOrigin(origin: CheckoutOrigin): Promise<ResolvedOri
   // No live card is ever taken for the test customer.
   if (!HAS_REPORT[read.scan.status] || isTestCustomer(read.scan.domain)) return { ok: false, reason: "origin_scan_incomplete" };
 
-  return { ok: true, scanId: origin.scanId, domain: read.scan.domain };
+  return (await soldOr(read.scan.domain)) ?? { ok: true, scanId: origin.scanId, domain: read.scan.domain };
 }

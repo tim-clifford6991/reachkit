@@ -45,6 +45,9 @@ export const LIVE_DRAFTS: readonly {
   { id: "00000000-0000-0000-0000-0000000000e3", state: "planned", title: "What to measure after a rollout", scheduledIn: 3 },
 ]);
 
+/** The live account's page that waits for its customer's press. */
+export const UNSEEN_DRAFT_ID = "00000000-0000-0000-0000-0000000000e4";
+
 /** Where and when the live account's published page went live: the sweep's Monday, before its today. */
 export const LIVE_PUBLISHED = Object.freeze({ slug: "onboarding-checklists", at: "2026-09-07T11:30:00.000Z" });
 

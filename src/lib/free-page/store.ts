@@ -20,6 +20,8 @@ export interface FlowRecord {
   /** When the visitor's wait began. */
   startedAt?: string;
   sentence?: string;
+  /** Paid from this page's own Start, so its buyer has read it. */
+  boughtHere?: true;
   /** An email address was given and a network's allowance taken for it, which is taken once a page. */
   wanted?: true;
   /** Not written before this instant: kept for a later day or, once given up, closed to the next visitor until then. */
@@ -66,7 +68,7 @@ function asked<T>(what: string, read: { data: T | null; error: { message: string
 }
 
 /** Stores the website the moment it is entered. */
-export async function insertVisit(a: { domain: string; network: NetworkKey; ref: RefTag | null; cameFrom: string | null }): Promise<string> {
+export async function insertVisit(a: { domain: string; network: NetworkKey | null; ref: RefTag | null; cameFrom: string | null }): Promise<string> {
   const rows = asked("insertVisit", await dbAdmin().from("scans").insert({ domain: a.domain, tier: TIER, status: "done", network_hash: a.network, ref: a.ref, came_from: a.cameFrom }).select("id"));
   return rows[0]!.id;
 }

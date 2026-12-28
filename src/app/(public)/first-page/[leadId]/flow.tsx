@@ -137,7 +137,7 @@ function ShortOffer(p: { mine: Mine }): React.JSX.Element {
 }
 
 const START = "/first-page";
-const SAID = { [BACK_MARKER]: "flow.offer.back", refused: "offer.checkout.refused", limited: "offer.checkout.refused.limit" } as const satisfies Record<string, CopyKey>;
+const SAID = { [BACK_MARKER]: "flow.offer.back", refused: "offer.checkout.refused", limited: "offer.checkout.refused.limit", sold: "offer.checkout.refused.sold" } as const satisfies Record<string, CopyKey>;
 
 function Offer(p: { state: Flow; mine: Mine; checkout: unknown }): React.JSX.Element {
   const { state, mine } = p;
@@ -336,6 +336,6 @@ export function FlowView(p: { state: Flow; own: string | null; checkout: unknown
 }
 
 /** Paid, setup not finished: the old link leads on to it. */
-export function SetupWaits(): React.JSX.Element {
-  return <QuietPage icon={CircleCheck} tone="ok" heading={copy("flow.paid.title")} lines={[copy("flow.paid.line")]} actions={<Link href="/setup" className="btn btn-primary">{copy("flow.paid.button")}</Link>} testId="flow-setup" />;
+export function SetupWaits(p: { first: boolean }): React.JSX.Element {
+  return <QuietPage icon={CircleCheck} tone="ok" heading={copy("flow.paid.title")} lines={p.first ? [copy("flow.paid.line")] : []} actions={<Link href="/setup" className="btn btn-primary">{copy("flow.paid.button")}</Link>} testId="flow-setup" />;
 }

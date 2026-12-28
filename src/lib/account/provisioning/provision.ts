@@ -135,10 +135,9 @@ export async function provisionFromPayment(sessionId: string): Promise<Provision
   // 2c. The founder place.
   const place = await holdPlace(sessionId, userId, facts);
 
-  // 3. The site. Its domain is the report's, or null where there was no
-  //    report — never anything derived from how the buyer paid.
-  const domain = await domainOfPurchase(facts.origin);
-  const site = await insertSiteOf(userId, facts, domain, mode);
+  // 3. The site. Its domain is the report's, else that of the free page mailed to the payer's address, or null where there was neither.
+  const bought = await boughtBy(facts), { domain } = bought;
+  const site = await insertSiteOf(userId, bought, mode);
 
   // 4. The lead converted, so the nurture sequence stops at its next touch; the report's own leads too, whatever address paid.
   await convertLead({ email: facts.email, scanId: facts.origin.kind === "report" ? facts.origin.scanId : null }, new Date());
@@ -192,7 +191,7 @@ async function replayOf(
   const opened = account === null || facts.subscriptionId === null || (await openIfMissing(account.id, facts.subscriptionId, mode));
   const read = account === null ? null : await accountStore().siteForAccount(account.id);
   // A delivery that stopped or failed before the site was written writes it here.
-  const site = account !== null && read?.ok === true && read.siteId === null ? await insertSiteOf(account.id, facts, await domainOfPurchase(facts.origin), mode) : { siteId: read?.ok === true ? read.siteId : null, retry: false };
+  const site = account !== null && read?.ok === true && read.siteId === null ? await insertSiteOf(account.id, await boughtBy(facts), mode) : { siteId: read?.ok === true ? read.siteId : null, retry: false };
   logProvision({ sessionId, outcome: "replay" });
   return {
     userId: account?.id ?? null,
@@ -204,10 +203,10 @@ async function replayOf(
   };
 }
 
-/** The account's one site, on the report's domain; a conflict is a racing delivery's site, so only another failure asks for a redelivery. */
-async function insertSiteOf(userId: string, facts: CheckoutFacts, domain: string | null, mode: StripeMode): Promise<{ siteId: string | null; retry: boolean }> {
+/** The account's one site, on the purchase's domain; a conflict is a racing delivery's site, so only another failure asks for a redelivery. */
+async function insertSiteOf(userId: string, bought: Bought, mode: StripeMode): Promise<{ siteId: string | null; retry: boolean }> {
   const store = accountStore();
-  const site = await store.insertSite({ userId, domain, provisionedFromScanId: facts.origin.kind === "report" ? facts.origin.scanId : null, isTest: mode === "test" });
+  const site = await store.insertSite({ userId, domain: bought.domain, provisionedFromScanId: bought.scanId, isTest: mode === "test" });
   if (site.ok) return { siteId: site.id, retry: false };
   if (site.conflict !== true) return { siteId: null, retry: true };
   const read = await store.siteForAccount(userId);
@@ -252,12 +251,32 @@ async function openIfMissing(userId: string, subscriptionId: string, mode: Strip
   return opening.ok || !opening.transient;
 }
 
-/** The domain the purchase carries in. Reads the scan the checkout metadata named, and nothing else
- * — no Stripe email, address or customer field is reachable from here. */
+/** The domain of the scan the checkout metadata named; the payer's email domain is never read as one. */
 async function domainOfPurchase(origin: CheckoutFacts["origin"]): Promise<string | null> {
   if (origin.kind !== "report") return null;
   const read = await accountStore().scan(origin.scanId);
   return read.ok ? (read.scan?.domain ?? null) : null;
+}
+
+interface Bought {
+  readonly domain: string | null;
+  readonly scanId: string | null;
+}
+
+/** What the purchase brings: the page or report behind its Start, and the finished free page of that website or that address, whichever Start it was. */
+async function boughtBy(facts: CheckoutFacts): Promise<Bought> {
+  const domain = await domainOfPurchase(facts.origin), scanId = facts.origin.kind === "report" ? facts.origin.scanId : null;
+  try {
+    const { markBoughtHere, pageOfBuyer } = await import("@/lib/free-page/live");
+    if (scanId !== null && (await (await import("@/lib/free-page/store")).finishedPage(scanId)) !== null) {
+      await markBoughtHere(scanId);
+      return { domain, scanId };
+    }
+    return (await pageOfBuyer({ email: facts.email, domain })) ?? { domain, scanId };
+  } catch (error) {
+    console.error(JSON.stringify({ event: "free_page_not_brought", detail: String(error) }));
+    return { domain, scanId };
+  }
 }
 
 function logProvision(fields: { sessionId: string; outcome: string }): void {

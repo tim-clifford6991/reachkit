@@ -1,5 +1,9 @@
 // The one card a step of the free first page stands on, before the page is there.
 import type React from "react";
+import Link from "next/link";
+import { CircleOff } from "lucide-react";
+import { QuietPage } from "@/app/_quiet/QuietCard";
+import { copy } from "@/lib/presentation/copy";
 import { Surface } from "@/ui/layout";
 
 /** The steps before the page and after the payment ask one thing: the header sells nothing beside them. */
@@ -15,4 +19,15 @@ export function StepCard(p: { children: React.ReactNode; testId: string }): Reac
       </main>
     </Surface></NoSale>
   );
+}
+
+/** A website with no free page to give or to sell: removed, or a customer's already. One set of words, so a stranger learns neither. */
+export function NoneHere(): React.JSX.Element {
+  const actions = (
+    <>
+      <Link href="/signin" className="btn btn-primary">{copy("flow.none.sign-in")}</Link>
+      <Link href="/first-page" className="btn btn-ghost">{copy("flow.another-site")}</Link>
+    </>
+  );
+  return <NoSale><QuietPage icon={CircleOff} heading={copy("flow.none.title")} lines={[copy("flow.none.line")]} actions={actions} testId="flow-none" /></NoSale>;
 }

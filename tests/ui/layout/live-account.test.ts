@@ -31,7 +31,7 @@ import {
   WEEK_ZERO_ACCOUNT,
 } from "./seed";
 import { FREE_PAGE_ACCOUNT } from "./seed-free-page";
-import { SWEEP_NOW } from "./seed-rows";
+import { SWEEP_NOW, UNSEEN_DRAFT_ID } from "./seed-rows";
 import { FIRST_PAGE_ACCOUNT, FIRST_PAGE_DRAFT_ID } from "./seed-first-page";
 import { THIN_MARKET_ACCOUNT } from "./seed-thin-market";
 import { widths } from "./widths";
@@ -481,6 +481,7 @@ describe(`the signed-in account — ${routes.length} route(s)`, () => {
       "/app/calendar",
       "/app/costs",
       `/app/draft/${LIVE_DRAFT_ID}`,
+      `/app/draft/${UNSEEN_DRAFT_ID}`,
       "/app/issues",
       "/app/pages",
       "/app/review",

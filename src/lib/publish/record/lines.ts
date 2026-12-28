@@ -73,6 +73,7 @@ export const NEEDS_YOU_COPY = Object.freeze({
   destination: "publish.needs-you.destination",
   delivery: "publish.needs-you.delivery",
   live_edit: "publish.needs-you.live-edit",
+  unseen: "publish.needs-you.unseen",
   unknown: "publish.needs-you.unknown",
 } as const satisfies Record<CriticalKind, CopyKey>);
 

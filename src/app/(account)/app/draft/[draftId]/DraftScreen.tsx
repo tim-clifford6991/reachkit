@@ -84,7 +84,7 @@ export function DraftScreen(p: {
       expect(COMMAND_TARGET[command]);
       const outcome = await ask(command, view.draftId);
       say(
-        outcome.ok ? p.words["draft.answer.veto"] : p.words["draft.answer.refused"],
+        outcome.ok ? p.words[command === "putLive" ? "draft.answer.put-live" : "draft.answer.veto"] : p.words["draft.answer.refused"],
         outcome.ok ? "ok" : "bad",
       );
     });

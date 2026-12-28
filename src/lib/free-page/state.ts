@@ -1,7 +1,9 @@
 // What `/first-page/{leadId}` shows a lead of the free first page's own flow, from stored rows alone.
 import { dbAdmin } from "@/lib/db";
-import { siteBoughtBy, type LeadRow } from "@/lib/mail/leads/store";
+import { accessCause } from "@/lib/account/billing";
+import type { LeadRow } from "@/lib/mail/leads/store";
 import { keptDay } from "./day";
+import { boughtPage } from "./live";
 import { standingOf, type Standing } from "./standing";
 import { askedAt, pageRowFor } from "./store";
 
@@ -19,8 +21,10 @@ export type FlowState =
       /** On a kept page alone: the day it is surely written, or `null` where none can be promised. */
       day?: string | null;
     }
-  /** Paid, and setup not finished. */
-  | { kind: "setup"; domain: string };
+  /** Paid, and setup not finished. `first`: its page goes live first, by itself. */
+  | { kind: "setup"; domain: string; first: boolean }
+  /** The website has a customer, and whoever opened this is not signed in as them, or their plan has ended: signing in is the way on. */
+  | { kind: "taken"; domain: string };
 
 async function setUp(siteId: string): Promise<boolean> {
   const { data, error } = await dbAdmin().from("sites").select("setup_completed_at").eq("id", siteId).limit(1);
@@ -28,10 +32,21 @@ async function setUp(siteId: string): Promise<boolean> {
   return data[0]?.setup_completed_at != null;
 }
 
+/** The signed-in customer's own site where it is this lead's website, `"taken"` for anyone else or once its plan has ended, or `null` while the website is for sale. */
+export async function soldAs(lead: Pick<LeadRow, "scan_id" | "domain">): Promise<string | null> {
+  const { data, error } = await dbAdmin().from("sites").select("id").or(`provisioned_from_scan_id.eq.${lead.scan_id},domain.eq."${lead.domain}"`);
+  if (error !== null) throw new Error(`free-page.soldAs: ${error.message}`);
+  if (data.length === 0) return null;
+  const { pageSession } = await import("@/lib/account/identity");
+  const own = (await pageSession())?.siteId;
+  return own == null || !data.some((site) => site.id === own) || (await accessCause(own)) === "ended" ? "taken" : own;
+}
+
 /** The state, or the site it was bought as once that is set up. */
 export async function flowStateOf(lead: LeadRow, now: Date): Promise<FlowState | { kind: "site"; siteId: string }> {
-  const siteId = await siteBoughtBy(lead);
-  if (siteId !== null) return (await setUp(siteId)) ? { kind: "site", siteId } : { kind: "setup", domain: lead.domain };
+  const siteId = await soldAs(lead);
+  if (siteId === "taken") return { kind: "taken", domain: lead.domain };
+  if (siteId !== null) return (await setUp(siteId)) ? { kind: "site", siteId } : { kind: "setup", domain: lead.domain, first: (await boughtPage(siteId))?.unseen === false };
   const row = await pageRowFor({ id: lead.scan_id, domain: lead.domain });
   // The job makes the row where the form could not.
   const standing: Standing = row === null ? { kind: "writing", stages: [], startedAt: now.toISOString() } : standingOf(row);

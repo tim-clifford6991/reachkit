@@ -59,7 +59,9 @@ const STATES: Readonly<Record<string, FlowState>> = {
   "example-flow-kept": { ...base, standing: { kind: "kept", notBefore: AT }, day: "2027-01-05" },
   "example-flow-failed": { ...base, words: true, standing: { kind: "failed", reason: "no_question" } },
   "example-flow-stopped": { ...base, standing: { kind: "failed", reason: "stopped_by_check" } },
-  "example-flow-setup": { kind: "setup", domain: EXAMPLE_DOMAIN },
+  "example-flow-setup": { kind: "setup", domain: EXAMPLE_DOMAIN, first: true },
+  "example-flow-setup-press": { kind: "setup", domain: EXAMPLE_DOMAIN, first: false },
+  "example-flow-taken": { kind: "taken", domain: EXAMPLE_DOMAIN },
 };
 
 export const exampleState = (id: string): FlowState | null => (isExample(id) ? (STATES[id] ?? null) : null);

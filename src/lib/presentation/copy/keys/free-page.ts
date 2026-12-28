@@ -134,6 +134,7 @@ export const FREE_PAGE_COPY = Object.freeze({
   "flow.paid.title": "You’re In. Finish Setup",
   "flow.paid.line": "Your page goes live first, once your website is connected.",
   "flow.paid.button": "Finish Setup",
+  "flow.paid.written": "Your Page Is Written",
 
   "flow.stripe": "Your page goes live first, once your website is connected: {title}.",
   "flow.setup.site": "Payment received. Your page goes live first, once your website is connected.",

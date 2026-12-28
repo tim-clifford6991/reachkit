@@ -167,7 +167,7 @@ function WrittenPage(p: { state: Written }): React.JSX.Element {
   );
 }
 
-export function FirstPageView(p: { state: Exclude<FirstPageState, { kind: "removed" | "flow" | "setup" }> }): React.JSX.Element {
+export function FirstPageView(p: { state: Exclude<FirstPageState, { kind: "removed" | "flow" | "setup" | "taken" }> }): React.JSX.Element {
   const { state } = p;
   switch (state.kind) {
     case "written":
@@ -183,6 +183,12 @@ export function FirstPageView(p: { state: Exclude<FirstPageState, { kind: "remov
     case "yours": {
       const dated = state.day !== null && state.search !== null ? copy("first-page.paid.yours.dated", { day: formatMailDay(state.day), search: state.search }) : copy("first-page.paid.yours.line");
       return <QuietPage icon={CircleCheck} tone="ok" heading={copy("first-page.paid.yours.title")} lines={[dated, copy("offer.week")]} actions={<OverviewLink />} testId="first-page-yours" />;
+    }
+    case "waits": {
+      const { title, at } = state;
+      const line = at === null ? copy("flow.setup.connect", { title }) : copy("setup.connect.connected.first", { title, at });
+      const connect = <Link href="/setup/connect" className="btn btn-primary">{copy("setup.connect.title")}</Link>;
+      return <QuietPage icon={CircleCheck} tone="ok" heading={copy("flow.paid.written")} lines={[line]} actions={at === null ? connect : <OverviewLink />} testId="first-page-waits" />;
     }
     case "live": {
       const address = (
