@@ -170,6 +170,14 @@ it("two payments at once for one website leave it one customer; the other accoun
   await Promise.all(["salon", "salonb"].map((name) => provisionFromPayment(`cs_live_${name}`)));
   for (const name of ["salon", "salonb"]) await delivered(name);
   expect({ websites: websites("salon", "salonb").sort(), running: running("salon", "salonb"), told: toldShared() }).toEqual({ websites: [null, "salon.example"].sort(), running: ["sub_salon", "sub_salonb"], told: 1 });
+
+  // Setup opens on the refusal for the one left without it, and for nobody else.
+  const { websiteHeldByAnother } = await import("@/lib/account/website");
+  pays("barber", "owner@barber.example");
+  await provisionFromPayment("cs_live_barber");
+  const opensOn = (name: string) => websiteHeldByAnother({ userId: one(`select id from users where email = 'owner@${name}.example';`), domain: websites(name)[0] ?? "" });
+  const [kept, left] = websites("salon")[0] === null ? ["salonb", "salon"] : ["salon", "salonb"];
+  expect([await opensOn(left!), await opensOn(kept!), await opensOn("barber")]).toEqual(["salon.example", null, null]);
 });
 
 it("two buyers naming one website at setup at once leave it one customer; a later one is refused, and an ended account blocks no one", async () => {

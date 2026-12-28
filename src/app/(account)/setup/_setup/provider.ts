@@ -40,6 +40,8 @@ const currentFounder = cache(async function currentFounder(): Promise<{
 export interface SetupScreenModel {
   /** The website the account holds; empty for a purchase that named none. */
   domain: string;
+  /** The website they paid for, where another account holds it; `null` for none, and where that is unread. */
+  held: string | null;
   /** Whether the profile read for it kept the site's own logo. */
   hasLogo: boolean;
   /** The country and language, as `localeKey` spells it: the site's stored pair, else the reading; empty where nothing says. */
@@ -57,18 +59,20 @@ export interface SetupScreenModel {
 export const readSetupScreen = cache(async function readSetupScreen(): Promise<SetupScreenModel> {
   const founder = await currentFounder();
   // A failed read draws no launch line, and no logo.
-  const [plan, profile, locale, place, freePage] = await Promise.all([
+  const [plan, profile, locale, place, freePage, websiteHeld] = await Promise.all([
     import("@/lib/account/billing").then(({ planOfUser }) => planOfUser(founder.userId)).catch(() => null),
     founder.domain === "" ? null : import("@/lib/site-profile").then(({ readSiteProfile }) => readSiteProfile(founder.domain)).catch(() => null),
     localeFor(founder),
     placeFor(founder),
     readFreePage(),
+    import("@/lib/account/website").then(({ websiteHeldByAnother }) => websiteHeldByAnother(founder)).catch(() => null),
   ]);
   const launched = plan?.launch === true ? plan : null;
   // Keyed by the place, never the clock; until the webhook has written it, no place line is drawn.
   const held = await import("@/lib/account/offer/places").then(({ founderPlaceOf }) => founderPlaceOf(founder.userId, launched?.startedAt ?? null)).catch(() => null);
   return {
     domain: founder.domain,
+    held: websiteHeld,
     hasLogo: profile?.hasLogo === true,
     locale,
     place,
