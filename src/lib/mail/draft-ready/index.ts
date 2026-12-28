@@ -10,7 +10,6 @@
 import { dbAdmin } from "@/lib/db";
 import { sendOnboardingMails } from "../onboarding";
 import { env } from "@/lib/config/env";
-import { MAIL_PAGE_LINES } from "@/lib/config/constants";
 import { readRecordedFact } from "@/lib/generate/fact";
 import { neverSized } from "@/lib/opportunities/intent";
 import type { TargetEngine } from "@/lib/opportunities/types";
@@ -39,6 +38,7 @@ import {
   type DraftReadyWhy,
   type TellableTelling,
 } from "../templates/draft-ready";
+import { firstLinesText } from "../templates/first-page";
 
 /** Why a telling did not go out: every arm reported, so a failure is logged. */
 export type DraftReadyOutcome =
@@ -157,9 +157,9 @@ async function readPage(
 
   const row = data?.[0];
   const title = row?.title ?? null;
-  // The page's first lines (SPEC §8), cut by `firstLines` under a pin: the mail is where a reader decides to open the page.
+  // The page's first lines (SPEC §8), cut as every page mail cuts them: the mail is where a reader decides to open the page.
   const page: DraftReadyPage | null =
-    title === null || title === "" ? null : { title: pageTitle(title, row?.sites?.language), markdown: firstLines(row?.body_md ?? "") };
+    title === null || title === "" ? null : { title: pageTitle(title, row?.sites?.language), markdown: firstLinesText(row?.body_md ?? "") };
 
   const opportunityId = row?.opportunity_id ?? null;
   if (opportunityId === null) return { page, why: null };
@@ -241,10 +241,4 @@ async function recipient(
   if (email === undefined) return null;
 
   return { email, userId: site.user_id, timeZone: siteZone(site.timezone) };
-}
-
-/** SPEC §8's "page's first lines": cut at a paragraph boundary within `MAIL_PAGE_LINES`, since a mid-clause cut reads as broken. */
-export function firstLines(markdown: string): string {
-  const paragraphs = markdown.split(/\n\s*\n/).filter((part) => part.trim() !== "");
-  return paragraphs.slice(0, MAIL_PAGE_LINES).join("\n\n");
 }

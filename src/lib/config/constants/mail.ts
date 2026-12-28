@@ -25,13 +25,6 @@ export const FIRST_PAGE_RETRY_MINUTES = Object.freeze([5, 30, 120, 360, 720, 144
  *  any one job invocation can live. SPEC §2. */
 export const FIRST_PAGE_CLAIM_STALE_MINUTES = 30 as const;
 
-/** SPEC §8: the page-ready mail carries the page's first paragraphs and no
- *  more, because the mail is where a reader decides to open the page, and a
- *  whole draft in an inbox is a page nobody then reads. Three: the
- *  answer-first opening and the two blocks that say whether the page keeps
- *  its promise. */
-export const MAIL_PAGE_LINES = 3 as const;
-
 /** How long a failing mail is tried from its first try before it stops and the owner is told, so two days without mail lose nothing. */
 export const MAIL_TRY_DAYS = 3 as const;
 
