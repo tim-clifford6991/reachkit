@@ -87,8 +87,8 @@ export function SiteCard(p: {
                 <Refused line={p.refusal} words={w} />
               </div>
             )}
-            {/* The address they paid with is not assumed to be the site, said where the field is. */}
-            {p.known ? (
+            {/* The address they paid with is not assumed to be the site, said where the field is; a refused one gets no pages. */}
+            {p.known && p.refusal === null ? (
               <p className={NOTE} data-testid="setup-address-assurance">
                 {w["setup.address.assurance"]}
               </p>
