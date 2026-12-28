@@ -4,7 +4,7 @@
 // removed alone in the same step. Every version enters review in this step, so the set takes one
 // window from this step's clock, and the Monday mail that follows it is the set's one notice, with
 // its one stop (`./stop.ts`).
-import { FACT_CHANGE_RECENT_SCANS, FACT_CHANGE_SPANS_KEPT, FACT_CHANGE_TRIES } from "@/lib/config/constants";
+import { FACT_CHANGE_CALLS, FACT_CHANGE_RECENT_SCANS, FACT_CHANGE_SPANS_KEPT, FACT_CHANGE_TRIES } from "@/lib/config/constants";
 import { siteRulesOf } from "@/lib/generate/pipeline/battery";
 import { withCostContext } from "@/lib/costs";
 import { DRAFT_POLICY_VERSION } from "@/lib/generate/cost";
@@ -20,7 +20,7 @@ import { askedChanges, changedPages, hash, lastTwoReads, stillOffered, stillStat
 import { mentionsOn, type LiveWords, type Mention, type Whose } from "./match";
 import { standingSettings } from "./settings";
 import { setAsideUnconfirmed } from "./stop";
-import { citedFacts, claimSets, setPages, setsHeld, storePages, type SetPage } from "./store";
+import { callsBought, citedFacts, claimSets, lastJudged, setPages, setsHeld, storeJudged, storePages, type SetPage } from "./store";
 
 const text = (value: unknown): string | null => (typeof value === "string" && value.trim() !== "" ? value : null);
 
@@ -41,15 +41,21 @@ export async function correctChangedFacts(a: { siteId: string; domain: string; s
   try {
     const locale = await siteLocale(a.siteId), { language } = locale;
     const reads = (await readMeasuredText({ siteId: a.siteId, customerOnly: true, recent: FACT_CHANGE_RECENT_SCANS })).map((read) => ({ url: read.url, text: read.text, at: read.measuredAt, ...(read.rendered === true ? { rendered: true as const } : {}) }));
-    const last = lastTwoReads(reads), judged = changedPages(last, language, await citedFacts(a.siteId));
-    const asked = await withCostContext({ scanId: a.scanId, cap: "WEEK", policyVersion: DRAFT_POLICY_VERSION, rollUp: "none", activity: "weekly" }, (cost) => askedChanges(cost, { siteId: a.siteId, pages: judged, locale }));
-    const found = (asked ?? []).filter((change) => !stillOffered(change, reads)).map((change): FactChange => {
+    const stands = await lastJudged(a.siteId, a.scanId), last = lastTwoReads(reads, stands), changed = changedPages(last, language, await citedFacts(a.siteId));
+    // A price about to end is news of its day, not of the page's words, so its page is never settled.
+    const moved = new Set([...last.filter((page) => !page.settled).map((page) => page.after.url), ...changed.filter((page) => page.ends).map((page) => page.after.url)]);
+    const settled = new Set(changed.map((page) => page.after.url).filter((url) => !moved.has(url)));
+    let bought = await callsBought(a.scanId);
+    const mayBuy = () => Date.now() <= a.untilMs && ++bought <= FACT_CHANGE_CALLS;
+    const { changes: raised, judged, failed } = await withCostContext({ scanId: a.scanId, cap: "WEEK", policyVersion: DRAFT_POLICY_VERSION, rollUp: "none", activity: "weekly" }, (cost) => askedChanges(cost, { siteId: a.siteId, pages: changed, last: stands, settled, locale, mayBuy }));
+    const found = raised.filter((change) => !stillOffered(change, reads)).map((change): FactChange => {
       const still = stillStated(change, last.map((read) => read.after), language);
       // A price about to end is wrong undated wherever it stands, so no place of it is told it may stay.
       return still.length === 0 || change.until !== undefined ? change : { ...change, still };
     });
     if (found.length > 0) await claimSets(a.siteId, a.scanId, found);
-    if (asked !== null) await setAsideUnconfirmed(a.siteId, found, judged.map((page) => page.after.url));
+    await storeJudged(a.siteId, a.scanId, { last, stands, failed, unjudged: changed.map((page) => page.after.url).filter((url) => !settled.has(url) && !judged.includes(url)) });
+    await setAsideUnconfirmed(a.siteId, found, judged);
     const settings = await standingSettings(a.siteId, a.domain), changes = [...found, ...settings];
     for (const change of changes) console.log(JSON.stringify({ event: "fact_change_set", siteId: a.siteId, set: change.key, kind: change.kind, old: change.old, was: change.was, now: change.now, url: change.url }));
     const store = generateStore();

@@ -7,6 +7,7 @@ import { everyRow } from "@/lib/db/rows";
 import type { ToolTag } from "@/lib/analytics/ref";
 import type { HotOutcome } from "@/lib/hot/offer";
 import type { OwedMail } from "@/lib/mail/unsent";
+import type { Judged } from "@/lib/fact-changes/detect";
 import type { FootprintRow } from "@/lib/market/footprint";
 import type { SupplyLedger } from "@/lib/opportunities/derive/ledger";
 import type { StoryOutcome } from "@/lib/scan/weekly/market-changes";
@@ -57,6 +58,8 @@ interface OpsEvents {
   box_trigger: { code: string; read: { key: string } | { domains: string[] } };
   // Where a pass or a mail stands.
   market_changes_pass: { code: ScanId; read: { stories?: readonly StoryOutcome[]; events?: readonly HotOutcome[] } };
+  /** The changed-fact check: reads up to `at` are judged; a page in `left` only up to its `to`, last asked, and failed, at `asked`. */
+  facts_judged: { code: ScanId; read: Judged };
   /** `read` is the planner's fingerprint. */
   week_replan_told: { code: Day; read: string };
   /** `read` is `owed`, or why it was not sent. */
@@ -95,7 +98,7 @@ type Held<K extends OpsKind> = K extends JsonKind ? Partial<Read<K>> | null : Re
 
 const JSON_KINDS: Record<JsonKind, true> = {
   research_claims_dropped: true, supply_pass: true, draft_test: true, hot_topic: true, hot_topic_failed: true,
-  market_footprint: true, week_research: true, box_trigger: true, market_changes_pass: true, mail_owed: true,
+  market_footprint: true, week_research: true, box_trigger: true, market_changes_pass: true, mail_owed: true, facts_judged: true,
 };
 
 const encoded = (read: unknown): string => (typeof read === "string" ? read : JSON.stringify(read));
@@ -178,6 +181,7 @@ type Answer<T> = PromiseLike<{ data: T | null; error: { message: string; code?: 
 interface Query extends Answer<Stored[]> {
   select(columns: string): Query;
   eq(column: string, value: unknown): Query;
+  neq(column: string, value: unknown): Query;
   in(column: string, values: readonly unknown[]): Query;
   like(column: string, pattern: string): Query;
   gte(column: string, value: unknown): Query;
@@ -194,6 +198,7 @@ const events = () => dbAdmin().from("ops_events");
 interface Where<K extends OpsKind> {
   siteId?: string | readonly string[];
   code?: Code<K> | readonly Code<K>[];
+  notCode?: Code<K>;
   codePrefix?: string;
   read?: Read<K>;
   /** An instant, inclusive. */
@@ -205,6 +210,7 @@ function matching(query: Query, kind: OpsKind, where: Where<OpsKind>): Query {
   let q = query.eq("kind", kind);
   if (where.siteId !== undefined) q = typeof where.siteId === "string" ? q.eq("site_id", where.siteId) : q.in("site_id", where.siteId);
   if (where.code !== undefined) q = typeof where.code === "string" ? q.eq("code", where.code) : q.in("code", where.code);
+  if (where.notCode !== undefined) q = q.neq("code", where.notCode);
   if (where.codePrefix !== undefined) q = q.like("code", `${where.codePrefix}%`);
   if (where.read !== undefined) q = q.eq("read", encoded(where.read));
   if (where.since !== undefined) q = q.gte("at", where.since);

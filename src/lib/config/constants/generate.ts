@@ -324,6 +324,13 @@ export const ADDS = Object.freeze({ min: 3, max: 12 } as const);
  *  that links none. */
 export const CITES_MARKET = Object.freeze({ min: 2 } as const);
 
+/** The changed-fact calls one pass may buy, its rounds and retries together: at most 90 s and ~12¢, ~2.5¢ on reachkit.app's
+ *  fullest pass. What is not asked waits for the next. */
+export const FACT_CHANGE_CALLS = 6;
+/** What one call judges: pages of up to `chars` characters and `lost` sentences together, or up to `part` sentences of one page, so an
+ *  answer ends inside its limit. A page over `longest` characters is never asked, and stays on the waiting list. */
+export const FACT_CHANGE_CALL = Object.freeze({ chars: 4_000, lost: 30, part: 15, longest: 40_000 } as const);
+
 /** The newer read's new sentences the fact-change call may judge a lost cited one against. */
 export const FACT_CHANGE_FRESH_SENTENCES = 40;
 

@@ -308,6 +308,70 @@ describe.each(["owner@example.com", "customer@example.com"])("a changed fact's c
     expect([await pass("2026-12-07T05:00:00.000Z"), db.rows("fact_changes").length, versions().length]).toEqual([{ left: 0 }, 0, 0]);
   });
 
+  it.runIf(email !== "owner@example.com")("a check cut off at its limit is recorded as not finished, and the next pass judges its page from the last judged read, though the page changed again", async () => {
+    const answers = createMock.getMockImplementation()!, held = () => db.rows("ops_events").filter((row) => row.kind === "facts_judged").map((row) => JSON.parse(String(row.read)).left);
+    createMock.mockResolvedValue({ ...toolUseMessage({ changes: [] }, 300, 1200, "generate_fact_change"), stop_reason: "max_tokens" });
+    await pass("2026-12-07T05:00:00.000Z");
+    expect([db.rows("fact_changes").length, held()]).toEqual([0, [{ "https://reachkit.app/pricing": { to: "2026-11-30T04:00:00.000Z", asked: "2026-12-07T04:00:00.000Z" } }]]);
+    createMock.mockReset().mockImplementation(answers); readLater(`${dated} Pay by card.`, "f-4"); await pass("2026-12-14T05:00:00.000Z", "scan-3");
+    expect([db.rows("fact_changes").map((row) => row.old), held()[1]]).toEqual([[["49"]], {}]);
+  });
+
+  // Weekly passes over a site of `texts` pages, each changed once before the first pass; `fails` says which calls get no whole answer.
+  const weeks = async (texts: ((price: number) => string)[], passes: number, fails: (sent: string, pass: number) => boolean) => {
+    for (const table of ["scans", "fetches", "fetch_text", "drafts", "publications"]) db.seed(table, []);
+    let now = 0;
+    createMock.mockReset().mockImplementation(async (request: { messages: { content: string }[] }) => {
+      const sent = request.messages[0]!.content, { pages } = JSON.parse(sent) as { pages: { page: number; gone: { figures: { unit: string; values: string[] }[] }[]; now: string[] }[] };
+      if (fails(sent, now)) return { ...toolUseMessage({ changes: [] }, 1000, 1200, "generate_fact_change"), stop_reason: "max_tokens" };
+      return toolUseMessage({ changes: pages.flatMap((one) => one.gone.map((lost) => ({ page: one.page, kind: "price", unit: "€", old: [lost.figures.find((figure) => figure.unit === "€")!.values[0]!], now: one.now[0]! }))) }, 1000, 300, "generate_fact_change");
+    });
+    const seen: { raised: string[]; left: string[]; calls: number }[] = [];
+    for (let week = 0; week < passes + 2; week++) {
+      const at = new Date(Date.UTC(2026, 10, 2 + 7 * week, 4)).toISOString(), scan = `week-${week}`;
+      db.seed("scans", [...db.rows("scans"), { id: scan, site_id: "s1", domain: "reachkit.app", created_at: at, report: report() }]);
+      for (const [n, text] of texts.entries()) {
+        const url = `https://reachkit.app/p${String(n).padStart(2, "0")}`, html = `<html><head><title>P</title></head><body><main><h1>P</h1>${text(week < 2 ? 0 : 1000)}</main></body></html>`;
+        const fetch = { id: `w-${week}-${n}`, scan_id: scan, source: "egress.safeFetch", cache_key: url, created_at: at, cost_cents: 0, payload: { url, status: 200, html, bytes: html.length, readAt: at } };
+        db.rows("fetches").push(fetch); db.rows("fetch_text").push({ fetch_id: fetch.id, scan_id: scan, text_version: "t1", ...textRowOf(fetch.source, fetch.payload) });
+      }
+      if (week < 2) continue;
+      now = week - 1; createMock.mockClear(); await pass(at, scan);
+      const { left } = JSON.parse(String(db.rows("ops_events").filter((row) => row.kind === "facts_judged").at(-1)!.read)) as { left: object };
+      seen.push({ raised: db.rows("fact_changes").map((row) => String(row.source_url).slice(-2)).sort(), left: Object.keys(left).map((url) => url.slice(-2)), calls: createMock.mock.calls.length });
+    }
+    return seen;
+  };
+  const named = (from: number, to: number) => Array.from({ length: to - from }, (_, n) => String(from + n).padStart(2, "0"));
+  const plan = (n: number, words: number) => (price: number) => `<p>Plan ${n} costs €${49 + price} a month ${"word ".repeat(words)}.</p>`;
+
+  it.runIf(email !== "owner@example.com")("fifty-five changed pages, twenty-four a pass: each is judged by the third, and none is bought again after", async () => {
+    const seen = await weeks(Array.from({ length: 55 }, (_, n) => plan(n, 85)), 4, () => false);
+    expect(seen.map(({ raised, left }) => [raised, left])).toEqual([[named(0, 24), named(24, 55)], [named(0, 48), named(48, 55)], [named(0, 55), []], [named(0, 55), []]]);
+    expect(seen.map(({ calls }) => calls)).toEqual([6, 6, 2, 0]);
+  });
+
+  it.runIf(email !== "owner@example.com")("a page that always fails takes neither its call's other pages with it nor the pass", async () => {
+    const seen = await weeks(Array.from({ length: 30 }, (_, n) => plan(n, 20)), 4, (sent) => sent.includes("Plan 0 "));
+    expect(seen.map(({ raised, left }) => [raised.length, left.includes("00")])).toEqual([[11, true], [28, true], [29, true], [29, true]]);
+    expect(Math.max(...seen.map(({ calls }) => calls))).toBe(6);
+  });
+
+  it.runIf(email !== "owner@example.com")("a menu of more parts than a pass buys waits behind the pages not yet asked, and is then asked only for the parts it lacks", async () => {
+    const menu = (price: number) => Array.from({ length: 200 }, (_, n) => `<p>Dish${n} of the house €${4000 + n + price}.</p>`).join("");
+    const seen = await weeks([menu, plan(1, 85), plan(2, 85)], 3, () => false);
+    expect(seen.map(({ raised, left, calls }) => [raised.length, left, calls])).toEqual([[90, named(0, 3), 6], [167, ["00"], 6], [202, [], 3]]);
+  });
+
+  it.runIf(email !== "owner@example.com")("past the step's time no call is asked, its page waits, and the pass's calls are counted over its rounds", async () => {
+    const round = (untilMs: number) => correctChangedFacts({ siteId: "s1", domain: "reachkit.app", scanId: "scan-2", now: new Date("2026-12-07T05:00:00.000Z"), untilMs });
+    await round(Date.now() - 1);
+    expect([createMock.mock.calls.length, Object.keys(JSON.parse(String(db.rows("ops_events").at(-1)!.read)).left)]).toEqual([0, ["https://reachkit.app/pricing"]]);
+    createMock.mockReset().mockRejectedValue(new Error("down"));
+    for (let n = 0; n < 9; n++) await round(Date.now() + 60_000);
+    expect(createMock.mock.calls.length).toBe(6);
+  });
+
   it("stores one set, one undated version of the page, one detection call and one correction call; a later run after it publishes adds nothing", async () => {
     await pass("2026-12-07T05:00:00.000Z");
     const deadline = versions()[0]?.veto_deadline;
