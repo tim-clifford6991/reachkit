@@ -59,3 +59,9 @@ export function similarity(a: string, b: string): number {
   }
   return intersection / (left.size + right.size - intersection);
 }
+
+/** How much of `part` stands word for word in `whole`, 0 to 1, whatever else `whole` says. An empty `part` stands nowhere. */
+export function shareIn(part: string, whole: string): number {
+  const own = [...shingles(part)], held = shingles(whole);
+  return own.length === 0 ? 0 : own.filter((shingle) => held.has(shingle)).length / own.length;
+}

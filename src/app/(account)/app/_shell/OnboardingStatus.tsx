@@ -10,7 +10,7 @@ import { CategoryChoice } from "./CategoryChoice";
 import { FirstPageSteps } from "./FirstPageSteps";
 import { OnboardingPanel } from "./OnboardingPanel";
 import { firstPageWords, passWords } from "./words";
-import { firstPassOf, type OnboardingState } from "./onboarding";
+import { firstPassOf, type OnboardingState, type StepsEnded } from "./onboarding";
 import type { CategoryChoiceModel } from "./remeasure";
 import { formatTime } from "./format";
 import type { PassEnd } from "@/lib/scan/deep/pass-end";
@@ -92,7 +92,7 @@ export function PassEndLine(p: { end: PassEnd; timeZone: string; due: string }):
 
 /** SPEC §5 — the first page's steps: ticked until the page is written, then Completed until the customer closes them.
  * A later re-check writes no first page, so it draws none. */
-export function FirstPageNotice(p: { state: OnboardingState; ended?: "finished" | "unwritten" | null }): React.JSX.Element | null {
+export function FirstPageNotice(p: { state: OnboardingState; ended?: StepsEnded | null }): React.JSX.Element | null {
   const first = firstPassOf(p.state);
   const ended = p.ended ?? null;
   if (first === null && ended === null) return null;

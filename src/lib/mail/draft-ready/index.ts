@@ -101,6 +101,7 @@ export async function sendDraftReadyMail(a: {
   const record = telling.destination === null || securing ? null : await recordGuide({ siteId: draft.siteId, host: telling.destination.site });
   const mail = buildDraftReady({
     telling: telling as TellableTelling,
+    first: draft.first,
     ...(page.page === null ? {} : { page: page.page }),
     ...(page.why === null ? {} : { why: page.why }),
     // SPEC §8: *Read the full page* deep-links to the page's address in the app, the one the calendar opens.

@@ -14,6 +14,7 @@ import type { CopyKey } from "@/lib/presentation/copy";
 import type { DeepPassProgress, OnboardingStage } from "@/lib/scan/deep/progress";
 import type { PassEnd } from "@/lib/scan/deep/pass-end";
 import { requireSetUpAccount } from "../_session/account";
+import { spare } from "../_session/demo";
 import { readWeeks } from "./provider";
 
 export type OnboardingState =
@@ -112,10 +113,15 @@ const readPass = cache(async function readPass(): Promise<DeepPassProgress> {
   return (await import("@/lib/scan/deep/progress")).passProgressFor(account.siteId);
 });
 
-/** How the first page's steps ended, or `null` while they run, and once the customer has closed them. */
-export async function readStepsEnded(): Promise<"finished" | "unwritten" | null> {
+/** How the first page's steps ended: `next` where their free page is on their own website, so the first one here is the next. */
+export type StepsEnded = "finished" | "next" | "unwritten" | "next-unwritten";
+
+/** `null` while the steps run, and once the customer has closed them. */
+export async function readStepsEnded(): Promise<StepsEnded | null> {
   const { steps } = await readPass();
-  return steps === undefined || steps === "closed" ? null : steps;
+  if (steps === undefined || steps === "closed") return null;
+  const { siteId } = await requireSetUpAccount();
+  return (await import("@/lib/free-page/live").then((m) => m.pageOnOwnSite(siteId)).catch(spare(null))) === null ? steps : steps === "finished" ? "next" : "next-unwritten";
 }
 
 export const readOnboarding = cache(async function readOnboarding(): Promise<OnboardingState> {

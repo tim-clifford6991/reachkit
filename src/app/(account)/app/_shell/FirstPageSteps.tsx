@@ -10,6 +10,7 @@ import { DRAWN_ROWS, ROW_COPY_KEY } from "@/app/(account)/setup/_setup/stages";
 import { usePassStage } from "@/app/(account)/setup/_setup/usePassStage";
 import { closeFirstPageSteps } from "./first-page-actions";
 import { useWritable } from "./writable";
+import type { StepsEnded } from "./onboarding";
 import type { FirstPageWords } from "./words";
 
 /** Three shapes, so the state is not colour alone, and each carries its own word for a screen reader. */
@@ -21,6 +22,9 @@ const MARK = {
 
 const LINE = { "first-page": "overview.first-day.mail", completed: "shell.onboarding.completed-line", unwritten: "shell.onboarding.unwritten-line" } as const;
 
+/** The line where the first page here is the one after a free page on their own website. */
+const NEXT = { next: "shell.onboarding.next-line", "next-unwritten": "shell.onboarding.next-unwritten-line" } as const;
+
 const stateAt = (row: number, done: number): keyof typeof MARK => (row < done ? "done" : row === done ? "now" : "next");
 
 // Not mounted where nothing may be written: neither the poll nor the close is answered there.
@@ -31,7 +35,7 @@ export function FirstPageSteps(p: Parameters<typeof Steps>[0]): React.JSX.Elemen
 function Steps(p: {
   /** The running pass's stage; `null` once the steps ended. */
   stage: OnboardingStage | null;
-  ended: "finished" | "unwritten" | null;
+  ended: StepsEnded | null;
   since: string | null;
   words: FirstPageWords;
 }): React.JSX.Element | null {
@@ -39,7 +43,7 @@ function Steps(p: {
   const done = p.stage === null ? DRAWN_ROWS.length : pass.done;
   // What was drawn first stands still; only a step that moves since fades in.
   const [opened] = useState(done);
-  const unwritten = p.stage === null && p.ended === "unwritten", completed = !unwritten && done === DRAWN_ROWS.length;
+  const unwritten = p.stage === null && (p.ended === "unwritten" || p.ended === "next-unwritten"), completed = !unwritten && done === DRAWN_ROWS.length;
   const said = unwritten ? "unwritten" : completed ? "completed" : "first-page";
   const [answer, setAnswer] = useState<"closed" | "refused" | null>(null);
   const [pending, startTransition] = useTransition();
@@ -81,7 +85,7 @@ function Steps(p: {
           })}
         </ul>
         <p className="min-w-0 text-sm text-base-content/70 wrap-anywhere">
-          {p.words[LINE[said]]}
+          {p.words[p.ended === "next" || p.ended === "next-unwritten" ? NEXT[p.ended] : LINE[said]]}
         </p>
         <p role="status" className="text-error text-sm empty:hidden">{answer === "refused" ? p.words["settings.answer.refused"] : null}</p>
       </div>
