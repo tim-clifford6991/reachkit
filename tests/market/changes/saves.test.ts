@@ -27,6 +27,8 @@ vi.mock("@/lib/market/infer/read-terms", () => ({ readMarketTerms: async () => (
 vi.mock("@/lib/site-profile", () => ({ readSiteProfile: async () => null }));
 
 const { saveCategory, saveDomain, saveLocale, saveRivals } = await import("@/lib/market/changes/declared");
+const { afterSave } = await import("@/app/(account)/app/_shell/written");
+const { copy } = await import("@/lib/presentation/copy");
 const { concludeMarketForPass, recheckRivals } = await import("@/lib/scan/market-conclusion");
 const { readSiteMarket, writeSiteMarket } = await import("@/lib/market/infer/stored");
 
@@ -60,6 +62,13 @@ describe("REQ-071 c6 — a new domain is not accepted unless the product can rea
   it("the address is canonicalised on the way in, so one site has one spelling", async () => {
     await saveDomain({ siteId: "site-1", domain: "HTTPS://WWW.NewName.com/pricing" });
     expect(db.rows("sites")[0]!.domain).toBe("newname.com");
+  });
+
+  it("a moved address says its line is new whether the check starts now or after the one running, never over the day's limit", () => {
+    const next = copy("settings.market.saved.moved"), running = { started: false, because: "running" } as const, limit = { started: false, because: "daily_limit", nextAt: new Date(0) } as const;
+    expect([{ started: true, scanId: "s" } as const, running].map((start) => afterSave(start, "UTC", true))).toEqual([next, next]);
+    expect(afterSave(limit, "UTC", true)).toBe(afterSave(limit, "UTC"));
+    expect(afterSave(running, "UTC")).toBe(copy("settings.market.saved.running"));
   });
 });
 

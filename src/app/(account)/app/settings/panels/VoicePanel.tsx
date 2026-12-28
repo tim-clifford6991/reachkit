@@ -9,6 +9,7 @@ import type { BusinessScreen, Line } from "../business-screen";
 import { saveVoiceAction, saveWritingVoiceAction } from "../change-actions";
 import { EditDialog, fromSetting, listChange, StagedList, TextField, type DialogAnswer } from "../EditDialog";
 import { CARD, CARD_BODY, CARD_LEAD, CARD_TITLE } from "../frame";
+import { useLanding } from "../landing";
 import { saveClaimsAction } from "../panel-actions";
 import { CLAIM_FIELD, CLAIM_REMOVED_FIELD } from "../panel-state";
 import { VOICE_FIELD, WRITING_VOICE_FIELD, WRITING_VOICE_OPTIONS } from "../voice-state";
@@ -79,6 +80,7 @@ export function VoicePanel(p: {
   words: VoiceWords;
 }): React.JSX.Element {
   const w = p.words;
+  useLanding();
   function action(line: Line): React.ReactNode {
     if (!line.change) return null;
     switch (line.id) {

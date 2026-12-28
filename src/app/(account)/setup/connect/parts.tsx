@@ -11,13 +11,14 @@ import type { DnsRecord } from "@/lib/publish/setup/cards";
 import type { HostnameState } from "@/lib/publish/destinations/hosted/hostname";
 import type { CheckKeys } from "../../_destination/CheckConnection";
 import { CnameRecord, SendSteps } from "../../_destination/CnameRecord";
+import { SETTINGS_ANCHOR, SETTINGS_TAB_HREF } from "../../app/settings/tabs";
 import { PRIMARY, QUIET, REGION } from "../frame";
 import type { ConnectWords } from "../words";
 
 /** Where doing it later leads. An internal route name, not a sentence. */
 const APP_PATH = "/app";
-/** Settings › Your Business, where the website is changed. */
-const WEBSITE_PATH = "/app/settings";
+/** The card in Settings where the website is changed. */
+const WEBSITE_PATH = `${SETTINGS_TAB_HREF.business}#${SETTINGS_ANCHOR.market}`;
 
 const ICON = { strokeWidth: 1.75, "aria-hidden": true } as const;
 const BOX = "card border border-base-300 bg-base-100 shadow-(--shadow-card)";

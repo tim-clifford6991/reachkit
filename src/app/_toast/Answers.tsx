@@ -7,9 +7,9 @@
 //
 // It is a mount and not a wrapper: it adds no markup and no styling of its
 // own. What an answer looks like is decided entirely by the daisyUI
-// `alert` classes `./say.tsx` draws inside it — a custom toast is
-// `data-styled="false"` by `sonner`'s own rule, so nothing of the
-// library's appearance reaches it. The two props below place the stack,
+// `alert` classes `./say.tsx` draws inside it, with the app's own font:
+// of `sonner`'s look only the stack's system font would reach a custom
+// toast. The two props below place the stack,
 // and each of them is a layout fact rather than a taste.
 import type React from "react";
 import { Toaster } from "sonner";

@@ -117,6 +117,7 @@ export const SETTINGS_COPY = Object.freeze({
   "settings.market.domain.unchanged": "Saved. That’s your current website, so nothing changed.",
   "settings.market.not-measured-yet": "Saved. The results you see are from before this change.",
   "settings.market.saved.running": "Saved, but a check already running may miss this change. When it’s done, press Check My Market Now.",
+  "settings.market.saved.moved": "Saved, and we check your new website next. Your line to paste has changed: find it on Overview.",
   "settings.market.saved.daily-limit": "Saved. You can check it after {time}, or wait for the next check.",
   // The standalone control: the only plain way to start a pass early. What it does is said before
   // it spends; a refused press reads the same two sentences the thin-market choice is refused with

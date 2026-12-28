@@ -14,6 +14,7 @@ import type { BusinessScreen, Line } from "../business-screen";
 import { remeasureNowAction, saveDomainAction, saveMarketAction } from "../change-actions";
 import { EditDialog, TextField, type DialogAnswer } from "../EditDialog";
 import { CARD, CARD_BODY, CARD_FOOT, CARD_LEAD, CARD_TITLE, SOFT } from "../frame";
+import { useLanding } from "../landing";
 import {
   MARKET_CATEGORY_FIELD,
   MARKET_DOMAIN_FIELD,
@@ -32,8 +33,7 @@ async function answered(save: Promise<MarketChangeState>, unchanged: string, w: 
   const state = await save.catch(() => null);
   if (state?.answer === "refused") return { ok: false, line: w[state.lineKey] };
   if (state?.answer !== "saved") return { ok: false, line: w["settings.answer.refused"] };
-  if (state.remeasure !== undefined) return { ok: true, said: state.remeasure.started ? w["settings.market.remeasuring"] : state.remeasure.line };
-  return { ok: true, said: state.note === "cleared" ? w["settings.market.category.cleared"] : unchanged };
+  return { ok: true, said: state.said ?? (state.note === "cleared" ? w["settings.market.category.cleared"] : unchanged) };
 }
 
 /** *Check My Market Now*: the same pass and bound as a changed market; a refusal says why beside the button. */
@@ -83,6 +83,7 @@ export function MarketPanel(p: {
   words: MarketWords;
 }): React.JSX.Element {
   const w = p.words;
+  useLanding();
   function action(line: Line): React.ReactNode {
     switch (line.id) {
       case "domain":

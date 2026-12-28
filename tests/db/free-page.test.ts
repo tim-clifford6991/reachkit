@@ -180,7 +180,7 @@ it("a website corrected before its address was live takes the address along and 
   run(`update drafts set state = 'in_review', transitions = '[{"from": "generating", "to": "in_review"}]', meta = meta || '{"first_page": true, "next_from": "2027-01-09"}' where id = '${draft}';`);
   expect(await firstPageToCome(site)).toBe(false);
 
-  expect(await saveDomain({ siteId: site, domain: "bakery.de" })).toEqual({ ok: true, changed: true });
+  expect(await saveDomain({ siteId: site, domain: "bakery.de" })).toEqual({ ok: true, changed: true, moved: true });
   const stands = `select s.domain, d.hostname, d.hostname_state, coalesce(s.country, 'none') from sites s join destinations d on d.site_id = s.id where s.id = '${site}';`;
   expect(psqlRows(stands)).toEqual([["bakery.de", "content-2.bakery.de", "pending_dns", "none"]]);
   expect(psqlRows(`select d.state, d.scheduled_for is null, o.status from drafts d join opportunities o on o.id = d.opportunity_id where d.id = '${draft}';`)).toEqual([["skipped", "t", "dismissed"]]);
