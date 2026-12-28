@@ -98,23 +98,26 @@ export async function liveSearches(siteId: string): Promise<Map<string, string>>
   return new Map(pages.flatMap((page) => (page.row.targetQuery === null ? [] : [[addressKey(page.url), queryKey(page.row.targetQuery)] as const])));
 }
 
-/** The page the site already has on each row's topic, fetched by every search the row answers and its title, less a live
- *  page judged not to answer it; an unreadable index refuses no topic. */
+/** What the same-question judgement is asked of a page near a topic, and `evidence.uncovered` holds: the search a live
+ *  page of ours was written for, a page of the customer's own by its title, and nothing of one not live yet. */
+export const askedAs = (page: KnownPage, searchAt: ReadonlyMap<string, string>): string | null =>
+  page.url === null ? null : (searchAt.get(addressKey(page.url)) ?? (page.source === "site" ? queryKey(page.title) || null : null));
+
+/** The page the site already has near each row's topic, fetched by every search the row answers and its title, less a
+ *  live page judged not to answer it; an unreadable index refuses no topic. */
 async function coveredTopics(siteId: string, rows: readonly Opportunity[], market: MarketConclusion | null, domain: string | null): Promise<Map<string, KnownMatch>> {
   const out = new Map<string, KnownMatch>();
   const { alreadyCovered, productsOf } = await import("@/lib/known-content/match");
   const store = opportunityStore();
   const names = domain === null ? [] : productsOf(domain, market);
-  // A list or comparison is also matched on the products its page compares, which its search's words may not share.
-  const products = { names, pages: names.length > 0 && rows.some((o) => contentTypeOf(o) === "listicle") ? await store.knownContentNear({ siteId, query: names.join(" or ") }) : [] };
   const searchAt = rows.some((o) => o.evidence.uncovered !== undefined) ? await liveSearches(siteId) : new Map<string, string>();
   for (const row of rows) {
     if (row.family === "improve" || row.family === "fix") continue;
-    const mayAnswer = (page: KnownPage) => page.url === null || row.evidence.uncovered?.includes(searchAt.get(addressKey(page.url)) ?? "") !== true;
+    const mayAnswer = (page: KnownPage) => row.evidence.uncovered?.includes(askedAs(page, searchAt) ?? "") !== true;
     const query = row.targetQuery ?? "";
     if (query.trim() === "") continue;
     const near = [...new Map((await Promise.all([query, row.title ?? "", ...row.absorbedQueries].filter((q) => q.trim() !== "").map((q) => store.knownContentNear({ siteId, query: q })))).flat().map((page) => [`${page.source}:${page.ref}`, page])).values()].filter(mayAnswer);
-    const match = alreadyCovered({ query, title: row.title, absorbed: row.absorbedQueries, names, ...(contentTypeOf(row) === "listicle" ? { products: { ...products, pages: products.pages.filter(mayAnswer) } } : {}) }, near, market);
+    const match = alreadyCovered({ query, title: row.title, absorbed: row.absorbedQueries, names }, near, market);
     if (match !== null) out.set(row.id, match);
   }
   return out;

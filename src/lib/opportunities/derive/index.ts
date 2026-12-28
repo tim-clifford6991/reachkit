@@ -21,14 +21,14 @@ import type { Candidate } from "./candidate";
 import { fixCandidates } from "./fix";
 import { improveCandidates } from "./improve";
 import { brandOf } from "@/lib/market/questions/select";
-import { alikeResults, brandTokensOf, clusterKey, collapse, queryKey, topTenRowsOf, topTensOf, type Dismissal } from "../cluster";
+import { alikeTopics, brandTokensOf, clusterKey, collapse, queryKey, topTenRowsOf, topTensOf, type Dismissal } from "../cluster";
 import { measuredBand, rebandFor } from "../readiness";
 import { ownSizeOf, proofOf } from "../winnability/bars";
 import { readOpportunity, type DismissedSearch } from "../row";
 import { opportunityStore } from "../store";
 import { persist } from "./persist";
 import { judgeSameQuestion, LIVE_ASK_BATCH, liveAsk } from "./same-question";
-import { applyKnownContent, type KnownContentGate } from "./known";
+import type { KnownContentGate } from "./known";
 import { writeCandidates } from "./write";
 import { judgeFit, type FitJudgement, type FitSearch } from "./fit";
 import { showsDemand } from "@/lib/generate/standard";
@@ -62,8 +62,8 @@ export interface DeriveInput {
   competitors?: readonly string[];
   /** The weekly pass tops a short site up from what is stored (SPEC §7 *Pages left*); the deep pass and the evening never do. */
   topUp?: boolean;
-  /** The held rows the commit refuses as a live page's twin, which supply does not count. */
-  liveTwins?: ReadonlySet<string>;
+  /** The held rows the commit refuses as a live page's twin, which supply does not count, with those pages' searches. */
+  liveTwins?: ReadonlyMap<string, readonly string[]>;
   /** Each competitor's ranked rows as its sizing cached them; absent reads as none read. */
   rivalRows?: ReadonlyMap<string, readonly RankedRow[]>;
 }
@@ -176,9 +176,8 @@ export async function deriveOpportunities(c: CostContext, a: DeriveInput): Promi
   };
   const ownNewPage = (candidate: Candidate): boolean => isNewPage(candidate) && namesOwnOnly(candidate.targetQuery ?? "", named);
   const mine = planned.filter((candidate) => !aRivalsPrice(candidate) && !aRivalsBrand(candidate) && !notASearch(candidate) && !ownNewPage(candidate) && notDismissed(candidate));
-  const covered = a.known === undefined ? mine : applyKnownContent(mine, a.known);
-  // A search a page of the site already answers is taken, and no update of that page is planned (SPEC §7).
-  const derived: Candidate[] = [...covered.filter((candidate) => candidate.family !== "improve"), ...fix.candidates];
+  // A search a page of the site ranks for is taken, and no update of that page is planned (SPEC §7).
+  const derived: Candidate[] = [...mine.filter((candidate) => candidate.family !== "improve"), ...fix.candidates];
 
   // One fit judgement a pass, over derived, proposed and unjudged open rows; stored on the row.
   const judgedHere = derived.filter((candidate) => candidate.family !== "fix" && candidate.targetQuery !== null);
@@ -194,7 +193,7 @@ export async function deriveOpportunities(c: CostContext, a: DeriveInput): Promi
   const everyAsked = askedTopics(seen, a.report.verdict.measuredAt, Infinity);
   const ownSearches = [...planned.filter(ownNewPage).flatMap((row) => row.targetQuery ?? []), ...written, ...everyAsked.map((topic) => topic.query)];
   const ownBrand = new Set(ownSearches.filter((query) => namesOwnOnly(query, named)).map(queryKey)).size;
-  const taken = [...covered, ...derived, ...held].flatMap((row) => row.targetQuery ?? []);
+  const taken = [...mine, ...held].flatMap((row) => row.targetQuery ?? []);
   // A question already held, absorbed or dismissed for good takes no place among the ones proposed.
   const known = new Set([...taken, ...held.flatMap((row) => row.absorbedQueries), ...dismissed.map((row) => row.query)].map(queryKey));
   const asked = everyAsked.filter((topic) => !known.has(queryKey(topic.query)) && askedOnMarket(topic.query, named)).slice(0, ASKED_TOPICS.max);
@@ -279,7 +278,7 @@ export async function deriveOpportunities(c: CostContext, a: DeriveInput): Promi
   // What already ranks for each search, from its stored top ten at 0¢: an angle promises what these titles do not.
   const ranks = (query: string): string[] => (ranked.get(queryKey(query))?.rows ?? []).slice(0, 5).map((row) => row.title);
   // A topic a page of the site covers is held by readiness whatever its fit, so neither its fit nor its title is bought.
-  const covers = async (candidate: Candidate): Promise<boolean> => isNewPage(candidate) && (await a.known?.held?.(candidate)) === true;
+  const covers = async (candidate: Candidate): Promise<boolean> => isNewPage(candidate) && (await a.known?.held(candidate)) === true;
   const coveredHere = new Set<unknown>();
   for (const candidate of judgedHere) if (await covers(candidate)) coveredHere.add(candidate);
   for (const topic of proposals) {
@@ -359,8 +358,8 @@ export async function deriveOpportunities(c: CostContext, a: DeriveInput): Promi
         if (candidate === null) { topUp.lost.no_candidate += 1; continue; }
         proposed.push(judged === undefined ? { ...candidate, businessFit: null } : withFact({ ...candidate, businessFit: judged.fit, title: judged.title }, judged));
         addedUp.set(queryKey(candidate.targetQuery ?? ""), source);
-        // A topic a live page covers waits as that page's update, so it fills none of the rows the week lacks.
-        if ((a.known?.covered(candidate) ?? (await a.known?.read?.(candidate)) ?? null) === null) lacking -= 1;
+        // A topic near a live page waits for the judgement, so it fills none of the rows the week lacks.
+        if ((await a.known?.held(candidate)) !== true) lacking -= 1;
       }
       continue;
     }
@@ -388,14 +387,21 @@ export async function deriveOpportunities(c: CostContext, a: DeriveInput): Promi
     buyer: market?.buyer,
     angles: new Map([...existing, ...labelled].flatMap((row) => (row.targetQuery === null || row.title == null ? [] : [[queryKey(row.targetQuery), row.title] as const]))),
   };
-  // A topic held because its words are near a live page's is asked whether that page would answer it.
+  // A topic held or refused for a page near it is asked whether that page would answer it, up to the cap: our own pages
+  // first, as a customer's page that does answer is asked of again, then the best fit. The rest wait for the next pass.
+  const near: { search: string; page: string; key: number[] }[] = [];
+  for (const row of existing.filter((one) => one.status === "open" && isNewPage(one) && (one.unreadyReason === "destination_cannot_address" || a.liveTwins?.has(one.id) === true) && (one.businessFit ?? TOPIC_FIT.gate) >= TOPIC_FIT.gate)) {
+    const pages = new Set([...(a.liveTwins?.get(row.id) ?? []), ...((await a.known?.near(row)) ?? [])]);
+    for (const page of pages) if (row.evidence.uncovered?.includes(page) !== true) near.push({ search: queryKey(row.targetQuery ?? ""), page, key: [Number(judging.live.has(page)), row.businessFit ?? 2] });
+  }
   const alike = new Map<string, string[]>();
-  for (const row of existing.filter((one) => one.status === "open" && isNewPage(one) && one.unreadyReason === "destination_cannot_address" && (one.businessFit ?? TOPIC_FIT.gate) >= TOPIC_FIT.gate)) {
-    const pages = ((await a.known?.coveredBy?.(row)) ?? []).filter((search) => judging.live.has(search) && row.evidence.uncovered?.includes(search) !== true);
-    if (pages.length > 0) alike.set(queryKey(row.targetQuery ?? ""), pages);
+  for (const { search, page } of near.sort((x, y) => y.key[0]! - x.key[0]! || y.key[1]! - x.key[1]!).slice(0, SAME_TOPIC_HINTS)) {
+    alike.set(search, [...(alike.get(search) ?? []), page]);
+    if (!judging.live.has(page)) judging.topics.push(page);
+    judging.live.add(page);
   }
   // A live page's shared results stay a merge by themselves, so only topics with no live page are asked about them.
-  for (const [search, others] of alikeResults([...labelled, ...existing.filter((row) => !isLive(row))].filter(isNewPage), topTens, SAME_TOPIC_HINTS - [...alike.values()].flat().length)) alike.set(search, [...(alike.get(search) ?? []), ...others]);
+  for (const [search, others] of alikeTopics([...labelled, ...existing].filter(isNewPage), topTens, SAME_TOPIC_HINTS - [...alike.values()].flat().length, judging.live, (query) => (market === null ? null : clusterKey(query, brandTokens, market)))) alike.set(search, [...new Set([...(alike.get(search) ?? []), ...others])]);
   const { same: judgedSame, apart: judgedApart, answered: pairsRead } = await judgeSameQuestion(c, {
     ...judging,
     alike,
@@ -445,7 +451,7 @@ export async function deriveOpportunities(c: CostContext, a: DeriveInput): Promi
   for (const row of plan.update) await store.setCluster(row.id, row.clusterKey, row.absorbedQueries);
   // Two live pages judged one question share a cluster key, unless `opportunities_open_cluster_uniq` (one open or queued non-Fix row a key) refuses it.
   const keys = new Map(plan.update.map((row) => [row.id, row] as const)), pairs: { page: string; into: string }[] = [];
-  const keyOf = (row: Opportunity) => keys.get(row.id)?.clusterKey ?? row.clusterKey ?? clusterKey(row.targetQuery, brandTokens, market);
+  const keyOf = (row: Opportunity) => keys.get(row.id)?.clusterKey ?? row.clusterKey ?? clusterKey(row.targetQuery, brandTokens);
   for (const [search, sameAs] of sameQuestion) {
     const [page, into] = [liveOf.get(search), liveOf.get(queryKey(sameAs))], key = into === undefined ? null : keyOf(into);
     if (page === undefined || key === null || keyOf(page) === key || held.some((other) => other.id !== page.id && (keys.get(other.id)?.clusterKey ?? other.clusterKey) === key && ![page, other].some((row) => row.status === "done" || row.family === "fix"))) continue;

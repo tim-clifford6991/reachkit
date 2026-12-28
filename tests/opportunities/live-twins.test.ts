@@ -33,3 +33,16 @@ describe("a planned page that is a live page's twin", () => {
     expect([week.committed, week.rejected]).toEqual([[], [{ opportunityId: "A", reason: "live_twin" }]]);
   });
 });
+
+describe("the stored judgement decides at the commit, over words, kinds and market names", () => {
+  it("places a topic judged apart from the live page it resembles, and refuses it unjudged, in English and German", () => {
+    const committed = (domain: string, query: string, page: string, uncovered?: string[]) => {
+      const site = panelSite(domain), open = { ...rowOf(domain, { query, status: "open", type: "keyword_page", fit: 3, volume: 300, ready: true }, 0), id: "A" };
+      const live = { url: `https://${domain}/live`, publishedAt: new Date(PANEL_AT.getTime() - 60 * 86_400_000), title: page, row: readOpportunity({ ...open, id: "live", target_query: page, title: page, status: "done" }) };
+      const row = { ...open, evidence: { ...(open.evidence as object), ...(uncovered === undefined ? {} : { uncovered }) } } as typeof open;
+      return choose({ rows: [row], profile: site.profile, market: site.market, topTens: new Map(), live: [live as unknown as OwnLivePage], at: PANEL_AT, from: "2026-10-20", days: 4 }).committed.length;
+    };
+    for (const [domain, query, page] of [["savvycal.com", "meeting scheduling software pricing", "meeting scheduling software"], ["baeckerei-hinkel.de", "bäckerei düsseldorf öffnungszeiten", "bäckerei düsseldorf"]] as const)
+      expect([committed(domain, query, page), committed(domain, query, page, [page])]).toEqual([0, 1]);
+  });
+});

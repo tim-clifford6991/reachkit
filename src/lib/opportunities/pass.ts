@@ -10,14 +10,11 @@ import { storedRivalRows } from "@/lib/vendors/dataforseo/labs";
 import type { StoredReport } from "@/lib/scan/report";
 import type { InventoryRow } from "@/lib/site-profile/types";
 import { assessFixPages } from "./fix-page";
-import type { KnownPage } from "@/lib/known-content/types";
-import { contentTypeOf } from "./content-type";
 import type { Candidate } from "./derive/candidate";
 import { deriveOpportunities, type DeriveInput } from "./derive";
 import { afterReadiness, shortfallOf } from "./derive/ledger";
 import { liveTwinIds } from "./plan";
-import { assessReadiness, canUpdateOf, liveSearches } from "./readiness";
-import { addressKey } from "@/lib/publish/take-down/standing";
+import { askedAs, assessReadiness, liveSearches } from "./readiness";
 import { readOpportunity } from "./row";
 import { opportunityStore } from "./store";
 import { rankedCountsFromSizes, type RankedCounts } from "./winnability/counts";
@@ -42,30 +39,17 @@ export const cachedRivalRows = (siteId: string) => async (domains: readonly stri
   return new Map(read.flatMap(([domain, rows]) => (rows === null ? [] : [[domain, rows] as const])));
 };
 
-/** The net-new gate: the page the site already has on a topic, and whether its destination can update it.
- *  `undefined` where the index cannot be read, so nothing is converted or refused. */
+/** The pages the site already has near a topic's words. `undefined` where the index cannot be read, so nothing is hinted. */
 async function knownGateFor(a: { siteId: string; report: StoredReport; market: DeriveInput["market"] }): Promise<DeriveInput["known"]> {
   const { alreadyCovered, productsOf } = await import("@/lib/known-content/match");
-  const store = opportunityStore();
-  const canUpdate = await canUpdateOf(a.siteId);
-  // One read per search, resolved first so the gate the candidates pass through is pure.
-  const near = new Map<string, readonly KnownPage[]>();
-  const queries = a.report.questions.kind === "unmeasured" ? [] : a.report.questions.value.map((question) => question.search.keyword);
-  for (const query of new Set(queries)) if (query.trim() !== "") near.set(query.trim().toLowerCase(), await store.knownContentNear({ siteId: a.siteId, query }));
-  const names = productsOf(a.report.domain, a.market ?? null);
-  // A list or comparison is also matched on the products its page compares, which its search's words may not share.
-  const products = { names, pages: await store.knownContentNear({ siteId: a.siteId, query: names.join(" or ") }) };
-  const match = (c: Pick<Candidate, "targetQuery" | "title" | "type" | "family" | "evidence">, pages: readonly KnownPage[] | undefined, title?: string | null, untitledYet = false) => (pages === undefined ? null : alreadyCovered({ query: c.targetQuery ?? "", title, untitledYet, names, ...(contentTypeOf(c) === "listicle" ? { products } : {}) }, pages, a.market));
-  const nearOf = (candidate: Candidate) => near.get((candidate.targetQuery ?? "").trim().toLowerCase());
-  const searchAt = await liveSearches(a.siteId);
-  const read = async (query: string) => store.knownContentNear({ siteId: a.siteId, query });
+  const store = opportunityStore(), names = productsOf(a.report.domain, a.market ?? null), searchAt = await liveSearches(a.siteId);
+  const nearTo = async (row: Pick<Candidate, "targetQuery" | "title"> & { absorbedQueries?: readonly string[] }, untitledYet = false) => {
+    const query = row.targetQuery ?? "", pages = query.trim() === "" ? [] : await store.knownContentNear({ siteId: a.siteId, query });
+    return pages.filter((page) => alreadyCovered({ query, title: row.title, untitledYet, absorbed: row.absorbedQueries, names }, [page], a.market) !== null);
+  };
   return {
-    covered: (candidate) => match(candidate, nearOf(candidate)),
-    read: async (candidate) => (candidate.targetQuery === null ? null : match(candidate, await read(candidate.targetQuery), candidate.title)),
-    held: async (candidate) => candidate.targetQuery !== null && match(candidate, nearOf(candidate) ?? (await read(candidate.targetQuery)), null, true) !== null,
-    coveredBy: async (row) => (row.targetQuery === null ? [] : [...new Set((await read(row.targetQuery)).flatMap((page) => (page.url !== null && match(row, [page], row.title) !== null ? (searchAt.get(addressKey(page.url)) ?? []) : [])))]),
-    canUpdate,
-    at: a.report.verdict.measuredAt,
+    held: async (candidate) => (await nearTo({ ...candidate, title: null }, true)).length > 0,
+    near: async (row) => [...new Set((await nearTo(row)).flatMap((page) => askedAs(page, searchAt) ?? []))],
   };
 }
 
