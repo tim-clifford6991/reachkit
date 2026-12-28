@@ -27,7 +27,7 @@ export const TEMPLATES: Readonly<Record<WrittenType, Template>> = Object.freeze(
 });
 
 /** The template a pack is written to: its type's, a Q&A's on ideas or a method, a comparison's with one competitor, or the free first page's. */
-export const templateOf = (pack: { type: WrittenType; ideas?: true; pair?: string; first?: ContextPack["first"] }): Template => (pack.first !== undefined ? firstPage(pack.first.pages) : pack.ideas === true ? ideas : pack.pair !== undefined ? pair : TEMPLATES[pack.type]);
+export const templateOf = (pack: { type: WrittenType; ideas?: true; pair?: string; first?: ContextPack["first"]; profile?: ContextPack["profile"] }): Template => (pack.first !== undefined ? firstPage(pack.first.pages, (pack.profile?.knowledge?.proof.length ?? 0) > 0) : pack.ideas === true ? ideas : pack.pair !== undefined ? pair : TEMPLATES[pack.type]);
 
 /** Each language's own template words. English has none: the templates are
  *  written in it. Adding a language is one file like `./de.ts` and one row
