@@ -67,6 +67,7 @@ import { batteryBasis, checkPage, storedClaim, tabledHeading } from "./battery";
 import { FIX_OWED, owedParts, tryFix, type FixStop } from "./fix-call";
 import { fixNotes, offPage, onTopicFacts, withFitFact, withNamedSourcesLinked, withoutBusiness, withoutWriterNotes, type FixNote, type RepairRecord } from "./repair";
 import { languagePack } from "@/lib/locale/language";
+import { openedHome } from "@/lib/site-address";
 import { copyIn } from "@/lib/presentation/copy/translated";
 import { completeTables } from "./sources";
 import { comparisonTable, withTable, withTableSums } from "./table";
@@ -269,6 +270,7 @@ export async function generateDraft(c: CostContext, a: GenerateInputs): Promise<
   const live = pack.pages.flatMap((page) => (page.status === "published" && page.url != null && page.title !== null ? [{ url: page.url, label: page.title }] : []));
   // A fact of the knowledge base links the page it was read from, as a passage does.
   const knowledge = pack.profile?.knowledge, readFrom = knowledge === undefined ? [] : [...knowledge.offerings, ...knowledge.differentiators, ...knowledge.proof].map((item) => item.from).filter((from) => from !== "founder" && !neverASource(from));
+  const home = await openedHome(a.site.domain);
   const linking = { domain: a.site.domain, targets: a.links, live, groundedUrl: grounding?.fact.url, factUrls: [...pack.facts.map((fact) => fact.url), ...readFrom, ...(pack.fitFact?.url == null ? [] : [pack.fitFact.url])], dated: { dated: basis.dated, language: pack.locale?.language ?? "en" } };
 
   /** The parts as the writer's words, tidied in code: the links held to the chosen pages, no table
@@ -303,7 +305,7 @@ export async function generateDraft(c: CostContext, a: GenerateInputs): Promise<
       const closed = closing !== "" && words.trimEnd().endsWith(closing);
       const body = closed ? words.trimEnd().slice(0, -closing.length) : words;
       const tabled = compared === null ? body : withTable(body, glance, [compared.markdown, compared.currencies, compared.checked].filter((line) => line !== null).join("\n\n"), pack.answerCounts);
-      return withList(withClosing(applyLinks(tabled, { ...linking, appendUnder: own, appendLead: copyIn(pack.locale?.language ?? "en", "body.related.lead"), appendMissing: pack.first === undefined }), closed ? closing : "", actionUrl(laid.closing, a.links, a.site.domain)));
+      return withList(withClosing(applyLinks(tabled, { ...linking, appendUnder: own, appendLead: copyIn(pack.locale?.language ?? "en", "body.related.lead"), appendMissing: pack.first === undefined }), closed ? closing : "", actionUrl(laid.closing, a.links, a.site.domain, home)));
     };
     return { laid, writer, markdown: lay(writer), lay, notes: notes.dropped, summed: withTableSums(pack, compared), first: asWritten.first };
   };

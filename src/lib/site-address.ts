@@ -103,6 +103,22 @@ export async function openSite<A = never>(url: string, read: (url: string) => Pr
 
 const isOutcome = (read: unknown): read is FetchOutcome => typeof read === "object" && read !== null && "ok" in read;
 
+/** The home address a link to a website is written with: where its newest stored read opened, `https` on the name stored
+ *  where that answered or nothing is stored. It asks the website nothing, and a store that can't be read changes no link. */
+export async function openedHome(domain: string): Promise<string> {
+  const home = `https://${domain}/`;
+  try {
+    const [{ dbAdmin }, { OWN_FETCH_SOURCE }] = await Promise.all([import("@/lib/db"), import("@/lib/measure/own-fetch")]);
+    // A refusal holds no `url`: a website down for a day keeps the address it had.
+    const { data, error } = await dbAdmin().from("fetches").select("openedAt:payload->>openedAt").eq("source", OWN_FETCH_SOURCE).eq("cache_key", home).not("payload->>url", "is", null).order("created_at", { ascending: false }).limit(1);
+    if (error !== null) throw new Error(error.message);
+    return data[0]?.openedAt ?? home;
+  } catch (error) {
+    console.log(JSON.stringify({ event: "opened_home_unread", because: error instanceof Error ? error.message : String(error) }));
+    return home;
+  }
+}
+
 /** Whether a website exists at either of its names. */
 export async function websiteResolves(domain: string): Promise<boolean> {
   if (await resolvesInDns(domain)) return true;

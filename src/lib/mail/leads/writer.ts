@@ -23,6 +23,7 @@ import { pageTypeOf } from "@/lib/opportunities/page-type";
 import { readDomainText, type MeasuredText } from "@/lib/measure/text";
 import { freePageOf, freePageOpportunity, freePagePicks } from "@/lib/opportunities/free-page";
 import { localeOfReport, readStoredReport, type StoredReport } from "@/lib/scan/report";
+import { openedHome } from "@/lib/site-address";
 import { readSiteProfile } from "@/lib/site-profile/store";
 import type { DraftWriter } from "./ports";
 import { leadStore } from "./store";
@@ -143,7 +144,7 @@ export const writeLeadPage: DraftWriter = async (a) => {
         names: [site.businessName ?? "", report.domain.split(".")[0] ?? "", ...site.rivals],
         title: titleOf(pack),
       });
-      const markdown = withClosing(completeTables(laid.body.bodyMarkdown), laid.closing, `https://${report.domain}/`);
+      const markdown = withClosing(completeTables(laid.body.bodyMarkdown), laid.closing, await openedHome(report.domain));
 
       // Stage 4: the checks, no fix call. The type's honesty rule applies as on a paid site (SPEC §7); with no knowledge base, fit decides nothing.
       const outcome = await runHardRules(cost, {

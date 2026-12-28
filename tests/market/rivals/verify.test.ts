@@ -28,12 +28,12 @@ function web(sites: Record<string, Site>) {
 }
 
 describe("a rival is kept only at a domain that is its own", () => {
-  it("puts a rival at another company's domain right where its own names it", async () => {
+  it("puts a rival at another company's domain right where its own names it, and keeps one that opens on www alone", async () => {
     const checked = await verifyRivalDomains({
       rivals: [rival("calendly.com", "Calendly"), rival("piper.com", "Chili Piper")],
       own: "savvycal.com",
       read: web({
-        "calendly.com": html("Calendly", "Easy scheduling ahead."),
+        "www.calendly.com": html("Calendly", "Easy scheduling ahead."),
         "piper.com": html("Piper Aircraft", "Freedom of flight."),
         "chilipiper.com": html("Chili Piper | Demand conversion", "Chili Piper turns inbound leads into meetings."),
       }),

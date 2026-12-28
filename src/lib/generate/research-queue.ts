@@ -29,9 +29,9 @@ import { DRAFT_POLICY_VERSION, openDayCost } from "./cost";
 import { competitorOf, targetSearches } from "./pipeline";
 import { fellTo, ownTypeOf, researchedAs, typeTheResearchFills, type ResearchRead } from "./standard";
 import { compares, holds as holdsIn, namedIn, pairedRival, topicStems } from "./pipeline/source-tier";
-import { RESEARCH_READ_SOURCE, fetchBody, readPage, type ReadPage } from "./pipeline/read-page";
+import { RESEARCH_READ_SOURCE, readPage, type ReadPage } from "./pipeline/read-page";
 import { NO_RESEARCH, newsReads, researchMarket, researchSerps, storedAsk, type MarketResearch } from "./pipeline/research";
-import { rivalPage, sitemapOf } from "./pipeline/rival-pages";
+import { rivalPage, rivalSite } from "./pipeline/rival-pages";
 import { knowledgeTexts, shares, topicWords } from "./pipeline/pack";
 import { alikeHeadings } from "./rules/headings";
 import { namedRivals } from "./rules/rivals";
@@ -154,7 +154,7 @@ export async function researchHeld(siteId: string, rows: readonly WeekRow[], now
   const cached = async (url: string) => (cost === undefined ? ((await readCache({ source: RESEARCH_READ_SOURCE, cacheKey: url, policyVersion: DRAFT_POLICY_VERSION, freshnessDays: RESEARCH.freshnessDays }))?.payload as ReadPage | undefined) : readPage(cost, url));
   // A rival's own pages that read, found as research finds it: its home page's links, then its sitemap.
   const ownPagesRead = async (domain: string): Promise<ReadPage[]> => {
-    const [home, sitemap] = await Promise.all([fetchBody(`https://${domain}/`), sitemapOf(domain)]);
+    const [home, sitemap] = await rivalSite(domain);
     const urls = new Set((["rival_pricing", "rival_features"] as const).flatMap((kind) => rivalPage(kind, domain, home, sitemap) ?? []));
     return (await Promise.all([...urls].map(cached))).flatMap((page) => (page == null ? [] : [page]));
   };

@@ -94,15 +94,16 @@ describe("the live check at publish", () => {
 
 // The weekly link step's duplicate-run case (PROCESS rule 6): run twice for one site and pass, it writes one version.
 describe("a live page's gone link, unwrapped by the weekly pass", () => {
-  it("run twice for one pass, it writes one version, and the second run finds it waiting", async () => {
-    const [since, now, gone] = [new Date("2026-12-21T06:00:00.000Z"), new Date("2026-12-21T07:00:00.000Z"), `https://${SITE.domain}/old-prices`];
+  it.each(["", "www."])("run twice for one pass, it writes one version, and the second run finds it waiting: opens on '%s'", async (name) => {
+    const [since, now, gone] = [new Date("2026-12-21T06:00:00.000Z"), new Date("2026-12-21T07:00:00.000Z"), `https://${name}${SITE.domain}/old-prices`], opened = `https://${name}${SITE.domain}/`;
     seedWorld(db, SITE);
     const live = db.rows("drafts").find((row) => row.id === LIVE_DRAFT)!;
     Object.assign(live, { body_md: `${liveBody(SITE)}\n\nOur [old price list](${gone}) has the rest.`, meta: { ...(live.meta as Row), pack: pack() } });
     const home = { url: `https://${SITE.domain}/`, title: "Riverside Plumbing", h1: "Riverside Plumbing", purpose: "home" };
     db.seed("site_profiles", [{ domain: SITE.domain, site_name: null, products: [], claims: [], voice: null, inventory: [home], pages_read: 1, refreshed_at: now.toISOString(), logo_type: null }]);
+    db.seed("fetches", [{ source: "egress.safeFetch", cache_key: `https://${SITE.domain}/`, created_at: now.toISOString(), payload: { url: opened, ...(name === "" ? {} : { openedAt: opened }) } }]);
     const { unlinkGonePages } = await import("@/lib/generate/unlink-gone");
-    const run = () => unlinkGonePages({ siteId: SITE.siteId, domain: SITE.domain, since, now, ask: async (url) => ({ status: url === gone ? 404 : 200 }) });
+    const run = () => unlinkGonePages({ siteId: SITE.siteId, domain: SITE.domain, since, now, ask: async (url) => ({ status: url === gone ? 404 : url.startsWith(opened) ? 200 : null }) });
     const [first, second] = [await run(), await run()], versions = db.rows("drafts").filter((row) => row.id !== LIVE_DRAFT);
     expect([first.length, second, versions.map((row) => [row.state, String(row.body_md).endsWith("Our old price list has the rest.")])]).toEqual([1, [], [["in_review", true]]]);
   }, 60_000);
