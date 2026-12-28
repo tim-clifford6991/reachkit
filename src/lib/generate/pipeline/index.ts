@@ -421,6 +421,8 @@ export async function generateDraft(c: CostContext, a: GenerateInputs): Promise<
     await record(checked, repairs, attemptsBefore + 1);
     // The free first page is judged before its fix is bought: a check that never answered names nothing to put right.
     if (pack.first !== undefined && "notRun" in checked.outcome.fit) return stepFailed(a.siteId, "fix", draftId);
+    // The fix can change neither the question nor the title, so where the narrower ones are refused none is bought.
+    if ("wording" in checked.outcome.fit) return (logRun({ siteId: a.siteId, draftId, step: "fix", outcome: "wording" }), { ok: false, reason: "rules", draftId, failed: checked.outcome.failed, attempt: attemptsBefore + 1 });
     const { min, max } = PAGE_BLOCKS.answerWords;
     const notes = [...notesFor(checked).filter((note) => !long || note.rule !== "first_block_answers"), ...(long ? [{ rule: "first_block_answers" as const, sentences: [`\`answer\` is far too long: say it in ${min} to ${max} words, with every condition it states kept`] }] : [])];
     const { again, stop, owed: later } = await tryFix(c, { startedAt, writtenAt, owe: a.fixStep === "owe", call: () => fixPage(c, { ...writing, pack: askedOf(pack, checked.page.asked), parts: written.value, fix: notes }) });

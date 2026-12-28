@@ -24,11 +24,11 @@ import { headingsOf, renderOf, sentencesOf, sourceBlocksOf } from "../rules/text
 import type { PromptProfile } from "../voice/profile-block";
 
 /** `notRun`: the judgement never answered, and code's reading of the business's own sentences stands in for it. `unanswered`: on
- *  the free first page, what was refused is the answer to its question, so no sentence left out mends the page; no `sentences` where it has none. `narrower`: the question this page does answer, where its own goes further. */
+ *  the free first page, what was refused is the answer to its question, so no sentence left out mends the page; no `sentences` where it has none. `narrower`: the question this page does answer, where its own goes further. `wording`: on a page already narrowed, that question or title alone was refused. */
 export type FitVerdict =
   | { state: "passed"; notRun?: true; narrower?: Asked }
   /** The page's own sentences, as written. */
-  | { state: "failed"; sentences: string[]; notRun?: true; unanswered?: true; narrower?: Asked }
+  | { state: "failed"; sentences: string[]; notRun?: true; unanswered?: true; narrower?: Asked; wording?: true }
   | { state: "unrun"; reason: "llm_unavailable" | "cap_hit" };
 
 /** The one call site this module reaches the model at. */
@@ -207,7 +207,8 @@ export async function fitCheck(
     language?: Language;
     /** The question the free first page answers. Every claim of it is judged, not only the suspected ones, as one who asked it reads it. */
     question?: string;
-    narrowing?: Narrowing;
+    /** `done`: the question is a narrower one already. */
+    narrowing?: Narrowing | "done";
   }
 ): Promise<FitVerdict> {
   if (a.knowledge === undefined) return { state: "passed" };
@@ -235,26 +236,28 @@ export async function fitCheck(
   const unrun = (reason: string): FitVerdict => ({ state: "unrun", reason: reason === "not_attempted" ? "cap_hit" : "llm_unavailable" });
 
   if (a.question !== undefined) {
-    const { question, title } = a, answer = answerOf(a.markdown), placed = placedSentences(a, question);
+    const { question, title } = a, narrowing = a.narrowing === "done" ? undefined : a.narrowing, answer = answerOf(a.markdown), placed = placedSentences(a, question);
     // A page with no answer to its question is no page, and nothing is asked of it.
     // Nor is one whose answer is a note the writer left about what it was given.
     const notes = languagePack(a.language ?? "en").writerNotes, noted = answer.filter((sentence) => notes?.test(sentence) === true);
     if (answer.length === 0 || noted.length > 0) return { state: "failed", sentences: noted, unanswered: true };
-    const input = { task: EACH_CLAIM_TASK, ...material, question, title, answer: answer.join(" "), pages: a.narrowing?.pages ?? [], sentences: placed.map((each, index) => ({ index, ...each })) };
+    const input = { task: EACH_CLAIM_TASK, ...material, question, title, answer: answer.join(" "), pages: narrowing?.pages ?? [], sentences: placed.map((each, index) => ({ index, ...each })) };
     const each = await llm(c, { site: "first-page.check", tier: "sonnet", schema: eachClaimOf(placed.length), input });
     if (each.kind === "unmeasured") return unrun(each.reason);
     const refused = new Set(each.value.claims.filter(goesTooFar).flatMap((claim) => {
       const sentence = placed[claim.index]?.sentence;
       return sentence === undefined || (saysTheSame(claim) && !answer.join(" ").includes(sentence)) ? [] : sentence;
     }));
-    const tooFar = goesTooFar(each.value.whole), asks = (tooFar && each.value.fits !== null && a.narrowing?.take(each.value.fits)) || null;
+    const tooFar = goesTooFar(each.value.whole), asks = (tooFar && each.value.fits !== null && narrowing?.take(each.value.fits)) || null;
     const narrower = asks === null ? {} : { narrower: asks };
     // A title that is replaced is no sentence of the page.
-    if (asks !== null && asks.title !== title && !renderOf(a.markdown).includes(title)) refused.delete(title);
+    const isApart = !renderOf(a.markdown).includes(title);
+    if (asks !== null && asks.title !== title && isApart) refused.delete(title);
+    const wording = a.narrowing === "done" && [...refused].every((sentence) => isApart && sentence === title) ? { wording: true as const } : {};
     // The short answer is one claim with the question: where any of its sentences goes too far, or the two together do and no narrower question is left, all of it is named.
     const unanswered = (tooFar && asks === null) || answer.some((sentence) => refused.has(sentence));
-    if (unanswered) return { state: "failed", sentences: [...new Set([...answer, ...refused])], unanswered, ...narrower };
-    return refused.size === 0 ? { state: "passed", ...narrower } : { state: "failed", sentences: [...refused], ...narrower };
+    if (unanswered) return { state: "failed", sentences: [...new Set([...answer, ...refused])], unanswered, ...narrower, ...wording };
+    return refused.size === 0 ? { state: "passed", ...narrower } : { state: "failed", sentences: [...refused], ...narrower, ...wording };
   }
   const verdict = await llm(c, {
     site: FIT_CHECK_CALL_SITE,

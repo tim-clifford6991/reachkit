@@ -319,7 +319,10 @@ describe("the free first page", () => {
     // With a sentence refused too, the one fix is written for the narrower question.
     expect(await under({}, false)).toMatchObject(shown);
     expect(world.prompts["first-page_write"]!.user).toContain(`"question":"${fits.question}"`);
-    for (const none of [{ is: "this_need" }, { question: "Wer backt Hochzeitstorten?" }, { question: "" }, { title: "" }, { title: "Hochzeitstorten noch heute aus Ottersbach" }, { question: "Wer backt in Ottersbach und Tannbach Hochzeitstorten?" }]) expect(await under(none)).toMatchObject({ kind: "failed", reason: "stopped_by_check" });
+    for (const none of [{ is: "this_need" }, { question: "Wer backt Hochzeitstorten?" }, { question: "" }, { title: "" }, { question: "Wer backt in Ottersbach und Tannbach Hochzeitstorten?" }]) expect(await under(none)).toMatchObject({ kind: "failed", reason: "stopped_by_check" });
+    // The look refuses the new title: no fix is bought, which could not change it.
+    expect(await under({ title: "Hochzeitstorten noch heute aus Ottersbach" })).toMatchObject({ kind: "failed", reason: "stopped_by_check" });
+    expect(world.calls.filter((call) => /check|write/.test(call))).toEqual(["first-page_write", "first-page_check", "first-page_check"]);
     // No money for the look under the new question: no page.
     world.tokens = 12_000;
     expect(await under({}, true, 19)).toMatchObject({ kind: "failed", reason: "page_budget_used" });

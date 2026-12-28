@@ -230,7 +230,7 @@ export async function runHardRules(
     market?: unknown;
     /** The question the free first page answers: the fit check judges every claim against it, the description's too. */
     question?: string;
-    narrowing?: Narrowing;
+    narrowing?: Narrowing | "done";
   }
 ): Promise<BatteryOutcome> {
   const read = withoutSources(given);

@@ -180,7 +180,7 @@ export function batteryInputs(b: BatteryBasis, page: CheckedPage, markdown: stri
     pageType: b.pageType,
     // SPEC §0 *Stop: unsupported*: the one model judgement, on a list page and the free first page.
     ...(b.ownWords !== true && (pack.first !== undefined || (pack.type === "listicle" && pack.profile?.knowledge !== undefined)) && pack.profile !== null
-      ? { knowledge: pack.profile, market: pack.business.market, ...(pack.first === undefined ? {} : { question: pack.target.question, ...(b.narrowing === undefined || page.asked !== undefined ? {} : { narrowing: b.narrowing }) }) }
+      ? { knowledge: pack.profile, market: pack.business.market, ...(pack.first === undefined ? {} : { question: pack.target.question, ...(b.narrowing === undefined ? {} : { narrowing: page.asked === undefined ? b.narrowing : ("done" as const) }) }) }
       : {}),
     site,
     grounded: b.grounding?.fact ?? null,
