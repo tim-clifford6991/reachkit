@@ -92,7 +92,7 @@ beforeEach(() => {
 it("an ended account is back on the new subscription, its pages served again after day 30, told once", async () => {
   const bakery = await customer("bakery");
   await vendorEnds("sub_bakery");
-  run(`update users set plan_status = 'canceled', paid_through = now() - interval '40 days', cancelled_at = now() - interval '70 days' where id = '${bakery.userId}'; update sites set hosted_serving_ends_at = now() - interval '10 days', hosting_end_notice_at = now() where id = '${bakery.siteId}'; insert into destinations (site_id, kind, health, hostname, hostname_state) values ('${bakery.siteId}', 'hosted', 'ok', 'content.bakery.example', 'live');`);
+  run(`update users set plan_status = 'canceled', paid_through = now() - interval '40 days', cancelled_at = now() - interval '70 days' where id = '${bakery.userId}'; update sites set domain = 'bakery.example', hosted_serving_ends_at = now() - interval '10 days', hosting_end_notice_at = now() where id = '${bakery.siteId}'; insert into destinations (site_id, kind, health, hostname, hostname_state) values ('${bakery.siteId}', 'hosted', 'ok', 'content.bakery.example', 'live');`);
   /** What a visitor's request for the old page is answered from. */
   const asked = async () => ((row) => [servingStateOf(row!.serving, new Date()).serve, row!.addressAt("slug").state])(await hostedAnswerRow("content.bakery.example"));
   expect(await asked()).toEqual([false, "live"]);
