@@ -56,6 +56,8 @@ export const FIXTURE_PLAN_HEAD: PlanHeadFacts = Object.freeze({
   publishTime: "09:00",
   weekStart: "2026-09-14",
   lastCheck: "2026-09-14",
+  chosen: "2026-09-14",
   setupDay: "2026-09-01",
   commitStart: "2026-09-15",
+  firstFrom: null,
 });

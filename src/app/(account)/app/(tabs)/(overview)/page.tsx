@@ -114,15 +114,19 @@ export default async function OverviewPage(): Promise<React.JSX.Element> {
   const n = String(weekPages);
   const one = weekPages === 1;
   const lead =
-    week === null || weekPages === 0 || week.chosen === null
+    week === null || weekPages === 0
       ? null
       : week.checked === null
         ? week.nextCheck === null
           ? null
-          : copy(one ? "overview.head.lead.week1.one" : "overview.head.lead.week1", { n, weekday: weekdayOf(week.chosen), date: shortDay(week.nextCheck) })
-        : week.chosen === week.today
-          ? copy(one ? "overview.head.lead.chosen.one" : "overview.head.lead.chosen", { n })
-          : copy(one ? "overview.head.lead.chosen-on.one" : "overview.head.lead.chosen-on", { n, weekday: weekdayOf(week.chosen), date: shortDay(week.checked) });
+          : one || week.chosen === null
+            ? copy("overview.head.lead.first-check", { date: shortDay(week.nextCheck) })
+            : copy("overview.head.lead.week1", { n, weekday: weekdayOf(week.chosen), date: shortDay(week.nextCheck) })
+        : week.chosen === null
+          ? copy("overview.head.lead.last-check", { date: shortDay(week.checked) })
+          : week.chosen === week.today
+            ? copy(one ? "overview.head.lead.chosen.one" : "overview.head.lead.chosen", { n })
+            : copy(one ? "overview.head.lead.chosen-on.one" : "overview.head.lead.chosen-on", { n, weekday: weekdayOf(week.chosen), date: shortDay(week.checked) });
   const firstLive = week?.checked === null ? ((await tilesRead)?.firstLive ?? null) : null;
 
   // The week's supply line: under an empty week, or as today's line when supply left today empty.
