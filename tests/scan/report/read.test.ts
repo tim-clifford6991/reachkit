@@ -52,6 +52,8 @@ vi.mock("@/lib/db", () => ({
 }));
 
 const { readCurrentReport, readSiteReport, readStoredReport, REPORT_VERSION } = await import("../../../src/lib/scan/report");
+const { readLiveExamples } = await import("../../../src/app/(public)/_how/examples");
+const { PREVIEW_HOST_SUFFIX } = await import("../../../src/lib/config/constants");
 const { assembleReport } = await import("../../../src/lib/scan/store");
 const { fullSections, AT } = await import("./fixtures");
 
@@ -85,6 +87,18 @@ describe("the read", () => {
     const read = [await readCurrentReport("example.com"), await site("A"), await site("B")];
     seeded = false;
     expect(read.map((report) => report?.scanId ?? null)).toEqual([visitor, a, b]);
+  });
+
+  it("the About page links to our own report only while its address shows one", async () => {
+    const own = { domain: PREVIEW_HOST_SUFFIX, status: "done", report: {} };
+    const linked = async (pointer: boolean) => {
+      table.seed("scans", [{ ...own, ...free, is_current: pointer }, { ...own, ...paidA, is_current: !pointer }]);
+      return (await readLiveExamples()).report;
+    };
+    seeded = true;
+    const read = [await linked(false), await linked(true)];
+    seeded = false;
+    expect(read).toEqual([null, PREVIEW_HOST_SUFFIX]);
   });
 
   it.each([
