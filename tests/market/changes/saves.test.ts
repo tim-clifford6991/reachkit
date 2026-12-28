@@ -136,7 +136,7 @@ describe("an edit saved while a check runs", () => {
 
 it("the customer's answer stands for the market it was given for, overrides nothing, and a changed market has none", async () => {
   const site1 = async () => (await readSiteMarket("site-1"))!.stored;
-  const check = (at: string) => concludeMarketForPass({ siteId: "site-1", domain: "acme.test", scanId: at, cost: {} as never, pages: [{ url: "https://acme.test/", title: "Acme", text: "Acme" }], at: new Date(at), measuredIn: { country: "US", language: "en" } });
+  const check = (at: string) => concludeMarketForPass({ siteId: "site-1", domain: "acme.test", scanId: at, cost: {} as never, pages: [{ url: "https://acme.test/", title: "Acme", text: "Acme" }], stopNow: () => null, at: new Date(at), measuredIn: { country: "US", language: "en" } });
   db.seed("sites", [site({ category: null, country: "US", language: "en" })]);
   await check("2026-09-07T06:00:00.000Z");
   const { adoptedAt } = await site1();
