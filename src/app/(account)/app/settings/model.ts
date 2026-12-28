@@ -110,7 +110,7 @@ export interface SettingsModel {
     place?: Place | null;
     /** The place is the customer's own answer, which a changed country keeps. */
     ownPlace: boolean;
-    /** A changed website, market or city the current scan has not measured. */
+    /** A changed website, market, country or city the current scan has not measured. */
     unmeasured: boolean;
   };
   competitors: readonly string[];
@@ -175,7 +175,7 @@ export interface SettingsFacts {
   now: Date;
   /** `sites` (§10). */
   domain: string;
-  /** `pendingChanges()` names the website, the market or the city. */
+  /** `pendingChanges()` names the website, the market, the country or the city. */
   pendingChange: boolean;
   category: string;
   place?: Place | null;
