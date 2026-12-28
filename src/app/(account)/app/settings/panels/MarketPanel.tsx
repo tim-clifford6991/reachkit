@@ -146,6 +146,7 @@ export function MarketPanel(p: {
             words={w}
           >
             <TextField name={MARKET_PLACE_FIELD} label={line.label} value={p.place} />
+            {p.market.unplaced === null ? null : <p className={CARD_LEAD}>{p.market.unplaced}</p>}
             <p className={CARD_LEAD}>{w["setup.place.note"]}</p>
           </EditDialog>
         );
@@ -163,6 +164,11 @@ export function MarketPanel(p: {
             <SettingLine key={line.id} label={line.label} value={line.value} testId={`setting-${line.id}`} action={action(line)} />
           ))}
         </div>
+        {p.market.unplaced === null ? null : (
+          <p className="text-sm wrap-anywhere" data-testid="market-unplaced">
+            {p.market.unplaced}
+          </p>
+        )}
         {p.market.checked === null ? null : (
           <p className="text-xs text-base-content/70 wrap-anywhere" data-testid="market-sets">
             {p.market.checked}
