@@ -27,8 +27,12 @@ export interface GoingPage {
   first: boolean;
 }
 
-/** Whether a draft's own record names it the customer's first page. */
-export const firstPage = (meta: unknown): boolean => (meta as { first_page?: unknown } | null)?.first_page === true;
+/** Whether a draft's own record has it go out as its window ends, not at the publish time: the customer's first page, or
+ *  the correction of a price that ends. */
+export const firstPage = (meta: unknown): boolean => {
+  const held = meta as { first_page?: unknown; correction?: { until?: unknown } | null } | null;
+  return held?.first_page === true || held?.correction?.until !== undefined;
+};
 
 /** A moment still ahead, or what holds the page; neither for a page not on its way or with no moment to name. */
 export type GoesLive = { at: Date; held: null } | { at: null; held: PageHold | null };
