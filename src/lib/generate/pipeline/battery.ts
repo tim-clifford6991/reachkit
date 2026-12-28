@@ -210,8 +210,8 @@ export function batteryInputs(b: BatteryBasis, page: CheckedPage, markdown: stri
  * check failed is added to `broken`. `mayRewrite`: the free first page has its fix call left, so a claim that goes too far is put
  * right there. Its short answer is never mended here, whichever check refused a sentence of it: that is the fix call's, and after it the page stops. After it, what still goes too far is left out, and a description that does is the short answer or none. What is
  * left is judged once more, for words read otherwise where others are gone, and stands only if nothing in it is refused. A stored page has no parts: it is read as it stands, and a
- * repair lays its sources list again. Where the repairs are not kept, each line that goes too far is put right alone, and stands
- * where the page then fails no stop it did not fail before. */
+ * repair lays its sources list again. Where the repairs are not kept together, the page starts from the others where those
+ * hold alone, and each line that goes too far is put right by itself, and stands where the page then fails no stop it did not fail before. */
 export async function checkPage(
   c: CostContext,
   b: BatteryBasis,
@@ -260,10 +260,11 @@ export async function checkPage(
       return put.markdown.trim();
     });
     if (instead !== undefined) page = beside(mended, mending, corrected);
-    /** The page as given with these lines put right and no other repair. */
-    const rightWith = (some: Instead) => {
-      const using = { ...mending, instead: some }, body = repairRecorded(written, ["fit_claim"], using), made = [...(body.corrected ?? [])];
-      return { writer: body.markdown, page: beside(body, using, made), corrected: made };
+    /** The page as given with these lines put right and these rules repaired, and what the rules say of it. */
+    const rightWith = async (some: Instead, rules: readonly HardRule[]) => {
+      const using = { ...mending, instead: some }, body = repairRecorded(written, rules, using), made = [...(body.corrected ?? [])], put = beside(body, using, made);
+      const now = await runHardRules(c, batteryInputs(b, put, body.markdown, settled, stillAsked(outcome.fit, reading(body.markdown, put)), lay(body.markdown)));
+      return { writer: body.markdown, page: put, corrected: made, dropped: body.dropped, outcome: now };
     };
     const answer = answerOf(writer), said = answerOf(mended.markdown);
     const untouched = !first || (said.join(" ") === answer.join(" ") && !outcome.failed.some((failure) => tried.includes(failure.rule) && sentencesFor(mended.markdown, failure, b.brief, "", []).some((sentence) => said.includes(sentence))));
@@ -279,22 +280,30 @@ export async function checkPage(
     const headingsKept = outcome.fit.state === "failed" ? outcome.fit.sentences.filter((sentence) => headingsOf(writer).includes(sentence)) : [];
     const narrower = (before: Set<HardRule>, now: Set<HardRule>): boolean => now.size < before.size && [...now].every((rule) => before.has(rule));
     const all = (o: BatteryOutcome): Set<HardRule> => new Set(o.failed.map((failure) => failure.rule));
+    const better = (now: BatteryOutcome): boolean => narrower(all(outcome), all(now)) || narrower(stopping(outcome), stopping(now));
     // A line that went too far is put right on a good page though the page is then short of a block, which only warns.
-    const fewer = again !== null && (narrower(all(outcome), all(again)) || narrower(stopping(outcome), stopping(again)) || (instead !== undefined && outcome.passed && again.passed));
-    let made = corrected;
-    if (again !== null && fewer && (again.passed || !outcome.passed)) {
+    const fewer = again !== null && (better(again) || (instead !== undefined && outcome.passed && again.passed));
+    const others = tried.filter((rule) => rule !== "fit_claim"), alone = instead === undefined || others.length === 0 ? null : await rightWith({}, others);
+    let made = corrected, stands = alone !== null && better(alone.outcome) && (alone.outcome.passed || !outcome.passed) ? alone : null;
+    /** No stop that the page has not without a line put right. */
+    const addsNone = (now: BatteryOutcome): boolean => [...stopping(now)].every((rule) => stopping(stands?.outcome ?? outcome).has(rule));
+    if (again !== null && fewer && (again.passed || !outcome.passed) && (instead === undefined || addsNone(again))) {
       writer = repaired;
       markdown = lay(repaired);
       outcome = again;
     } else {
       page = given;
       made = [];
-      let kept: Instead = {};
-      for (const [from, to] of Object.entries(instead ?? {})) {
-        const one = { ...kept, [from]: to }, put = rightWith(one);
-        const now = await runHardRules(c, batteryInputs(b, put.page, put.writer, settled, stillAsked(outcome.fit, reading(put.writer, put.page)), lay(put.writer)));
-        if (![...stopping(now)].every((rule) => stopping(outcome).has(rule))) continue;
-        [kept, made, page, writer, markdown, outcome] = [one, put.corrected, put.page, put.writer, lay(put.writer), now];
+      if (instead !== undefined) {
+        let kept: Instead = {};
+        const rules: HardRule[] = ["fit_claim", ...(stands === null ? [] : others)];
+        for (const [from, to] of Object.entries(instead)) {
+          const one = { ...kept, [from]: to }, put = await rightWith(one, rules);
+          if (addsNone(put.outcome)) [kept, stands] = [one, put];
+        }
+        if (stands !== null) ({ writer, page, outcome, corrected: made } = stands);
+        markdown = lay(writer);
+        repairs.splice(0, repairs.length, ...tried.map((rule) => repairRecordOf(rule, stands?.dropped[rule], writer, outcome.failed, b.site.rivals)));
       }
       // A last look that never came is no verdict on the page, and is asked again.
       if (first && again !== null && "notRun" in again.fit) outcome = again;
