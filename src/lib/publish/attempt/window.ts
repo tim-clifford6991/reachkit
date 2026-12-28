@@ -16,7 +16,7 @@ import { settingsOf } from "../settings/pair";
 import { readPublishingSettings } from "../settings";
 import { failedGuard, machineDraftFor, transition } from "../machine";
 import { firstDeadline, firstPageToCome, STOP_MS } from "../publishable/first";
-import { becomesPublishable } from "../publishable/predicate";
+import { becomesPublishable, publishMoment } from "../publishable/predicate";
 import { publishableAndDue } from "../publishable/rule";
 import { HELD_STATES } from "../switch";
 import type { Actor, DestinationKind } from "../types";
@@ -106,19 +106,25 @@ export async function enterReview(a: { draftId: string; at: Date; by?: Actor; wi
 }
 
 /** A first page that waited for the website goes live at the next hour that leaves time to stop it, and is dated that
- *  day, once connected. A later page already waiting keeps it as it is, since pages go out by date. */
+ *  day, once connected; so does the free page its customer put live after another was the first, as the first to go out.
+ *  With other pages waiting all keep their dates, since pages go out by date; the free page still gets its time to stop it. */
 export async function connectWaitingFirst(siteId: string, now: Date): Promise<void> {
   const { data, error } = await dbAdmin().from("drafts").select("id, state, scheduled_for, veto_deadline, first:meta->first_page, free:meta->free_page").eq("site_id", siteId).in("state", ["in_review", "approved"]).not("scheduled_for", "is", null);
   if (error !== null) throw new Error(`publish/window: could not read the waiting first page: ${error.message}`);
-  const page = data[0], at = firstDeadline(now, 0, true);
-  if (data.length !== 1 || page?.first !== true || page.state !== "in_review" || page.veto_deadline === null) return;
-  // A window still running stands, unless the free page's leaves too little time to stop it.
-  const left = new Date(page.veto_deadline).getTime() - now.getTime();
+  const page = data.find((row) => row.free === true) ?? data[0], alone = data.length === 1, at = firstDeadline(now, 0, true);
+  if (page === undefined || page.state !== "in_review" || page.veto_deadline === null || !(page.free === true || (alone && page.first === true))) return;
+  const settings = await readPublishingSettings(siteId);
+  // A page with a later time keeps it, unless the free page's leaves too little time to stop it.
+  const left = publishMoment(new Date(page.veto_deadline), page.scheduled_for, settings, page.first === true).getTime() - now.getTime();
   if (left >= STOP_MS || (left > 0 && page.free !== true)) return;
-  const moved = await dbAdmin().from("drafts").update({ veto_deadline: at.toISOString() }).eq("id", page.id).eq("state", "in_review");
+  // As a first page it goes at that hour and not at the next publish time; one behind an earlier page waits its turn.
+  const leads = page.first !== true && data.every((row) => row.scheduled_for! >= page.scheduled_for!);
+  const stamp = { veto_deadline: at.toISOString(), ...(leads ? { meta: { ...(await metaOf(page.id)), first_page: true } } : {}) };
+  const moved = await dbAdmin().from("drafts").update(stamp).eq("id", page.id).eq("state", "in_review");
   if (moved.error !== null) throw new Error(`publish/window: could not stamp the veto deadline: ${moved.error.message}`);
   await keepStopLink(page.id, now);
-  const day = await dateFirst(page.id, localDateOf(at, await readPublishingSettings(siteId)));
+  if (!alone) return;
+  const day = await dateFirst(page.id, localDateOf(at, settings));
   if (day !== page.scheduled_for) await (await import("../daily")).moveDraftDay({ siteId, from: page.scheduled_for!, to: day, at: now });
 }
 
