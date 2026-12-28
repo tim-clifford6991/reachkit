@@ -17,7 +17,7 @@
 // would hide the very state [the] validator exists to prevent from ever being stored", so this
 // module validates nothing and the screen renders what is there.
 import type { WritingVoice } from "@/lib/generate/voice/register";
-import { DEFAULT_LOCALE, SUPPORTED_LOCALES, localeKey, localeOf, type Locale } from "@/lib/locale/locales";
+import { DEFAULT_LOCALE, SUPPORTED_LOCALES, localeKey, localeOf, type Locale, type Place } from "@/lib/locale/locales";
 import type { DestinationView } from "@/lib/publish/types";
 import { recordForHost, type DnsRecord } from "@/lib/publish/setup/cards";
 import type { ACCOUNT_NOTE_KEYS } from "@/lib/account/identity/notes";
@@ -106,6 +106,8 @@ export interface MarketConcluded {
 export interface SettingsModel {
   market: {
     category: string;
+    /** The city or area served; `null` for nationwide or online, absent where nothing has said. */
+    place?: Place | null;
     /** A changed website or market the current scan has not measured. */
     unmeasured: boolean;
   };
@@ -174,6 +176,7 @@ export interface SettingsFacts {
   /** `pendingChanges()` names the website or the market. */
   pendingChange: boolean;
   category: string;
+  place?: Place | null;
   competitors: readonly string[];
   /** `pendingChanges()`'s measured side: who the current scan compared. */
   measuredRivals: readonly string[] | null;
@@ -284,7 +287,7 @@ export function accountCardOf(facts: AccountFacts, timeZone: string): AccountCar
 
 export function assembleSettings(facts: SettingsFacts): SettingsModel {
   return {
-    market: { category: facts.category, unmeasured: facts.pendingChange },
+    market: { category: facts.category, place: facts.place, unmeasured: facts.pendingChange },
     competitors: facts.competitors,
     measuredRivals: facts.measuredRivals,
     concluded: facts.concluded,

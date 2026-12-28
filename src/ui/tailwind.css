@@ -348,9 +348,3 @@ body {
     scroll-padding-top: 8rem;
   }
 }
-/* On a phone the seven tabs are four rows. */
-@media (width < 40rem) {
-  html:has([data-testid="settings-tabs"]) {
-    scroll-padding-top: 17.5rem;
-  }
-}

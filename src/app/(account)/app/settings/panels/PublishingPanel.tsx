@@ -18,6 +18,7 @@ import { useSetting } from "./useSetting";
 import { useWritable } from "../../_shell/writable";
 import { EditDialog, fromSetting } from "../EditDialog";
 import { CARD, CARD_BODY, CARD_LEAD, CARD_TITLE } from "../frame";
+import { useLanding } from "../landing";
 import { savePublishTimeAction, saveTimeZoneAction, saveVetoHoursAction, setPublishingAction } from "../panel-actions";
 import { OFF, ON, PUBLISHING_ENABLED_FIELD, PUBLISH_TIME_FIELD, TIME_ZONE_FIELD, VETO_HOURS_FIELD } from "../panel-state";
 import { formatVetoWindow, vetoIsWholeDays, vetoWindowDays, zoneLabel } from "../format";
@@ -161,6 +162,7 @@ function Moment(p: { icon: React.ReactNode; title: string; first?: boolean; last
 
 export function PublishingPanel(p: { settings: SettingsModel; next?: NextPage; words: PublishingWords }): React.JSX.Element {
   const w = p.words;
+  useLanding();
   const next = p.next ?? NO_NEXT_PAGE;
   const { publishing, destinations } = p.settings;
   const writer = useSetting(w);

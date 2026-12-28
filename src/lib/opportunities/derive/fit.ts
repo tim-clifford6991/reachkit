@@ -14,7 +14,7 @@ import { llm } from "@/lib/llm";
 import type { MarketConclusion } from "@/lib/market/infer/types";
 import type { Profile } from "@/lib/market/questions/profile";
 import type { BusinessFit, TopicSource } from "../types";
-import { ANGLE_ASK, ANGLE_PATTERNS, pickAngle, type ProposedAngle, type TopicAngle } from "@/lib/market/questions/angle";
+import { ANGLE_ASK, ANGLE_PATTERNS, ANGLE_SCHEMA, pickAngle, type ProposedAngle, type TopicAngle } from "@/lib/market/questions/angle";
 
 export const FIT_CALL_SITE = "topic-fit";
 
@@ -24,9 +24,7 @@ const FIT_SCHEMA = z.strictObject({
       i: z.number().int(),
       fit: z.number().int().min(0).max(3),
       fact: z.number().int().nullable(),
-      angles: z.array(
-        z.strictObject({ pattern: z.enum(ANGLE_PATTERNS), title: z.string(), promise: z.string(), fact: z.number().int().nullable() })
-      ),
+      angles: z.array(ANGLE_SCHEMA),
     })
   ),
   // Required of the model; an answer without it still scores.
@@ -188,7 +186,9 @@ async function judgeBatch(c: CostContext, a: FitAsk): Promise<FitRead> {
       if (answer.reason === "not_attempted" || titled === 0) return read(fits, answer.because ?? (answer.reason === "not_attempted" ? "spend_limit" : "no_answer"), subjects);
       continue;
     }
-    for (const [i, judged] of fitsOf(answer.value.scores, searches, a.knowledge ?? null, names)) if (missing.includes(i)) fits.set(i, judged);
+    // A topic with a pattern the model made up is read as left out, so it is asked again beside the others left out.
+    const scores = answer.value.scores.filter(({ angles }) => angles.every(({ pattern }) => ANGLE_PATTERNS.includes(pattern)));
+    for (const [i, judged] of fitsOf(scores, searches, a.knowledge ?? null, names)) if (missing.includes(i)) fits.set(i, judged);
     for (const [i, name] of subjectsOf(answer.value.subjects)) if (!subjects.has(i)) subjects.set(i, name);
   }
   return read(fits, "left_out", subjects);

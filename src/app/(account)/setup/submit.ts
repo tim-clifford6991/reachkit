@@ -2,6 +2,7 @@
 // The writes are a declared interface, so the refusal order is decided here and testable without a database:
 // `_setup/store.ts`'s `liveSetupStore()` is the implementation every founder gets.
 import { hasActiveAccess } from "@/lib/account/billing";
+import { namesNoPlace } from "@/lib/locale/place";
 import { registrableDomain } from "@/lib/market/rivals/domains";
 import { claimFreeHost } from "@/lib/publish/setup/free-host";
 
@@ -18,7 +19,7 @@ export interface SetupSubmission {
   label?: string;
 }
 
-export type SetupRefusal = "no_active_access" | "already_complete" | "not_a_domain" | "invalid_domain";
+export type SetupRefusal = "no_active_access" | "already_complete" | "not_a_domain" | "invalid_domain" | "not_a_place";
 
 export type SetupResult = { ok: true; siteId: string } | { ok: false; refused: SetupRefusal };
 
@@ -55,7 +56,7 @@ async function paidProgress(store: SetupStore, userId: string): Promise<SetupPro
 
 /**
  * Access first (a founder without it is told that, not that their address is wrong), then
- * completion (a second submit starts no second pass), then the address. The completion is
+ * completion (a second submit starts no second pass), then the address and the place. The completion is
  * committed before the pass is enqueued, and a failed enqueue leaves the founder complete.
  */
 export async function completeSetup(
@@ -68,6 +69,7 @@ export async function completeSetup(
 
   const domain = registrableDomain(a.submission.domain);
   if (domain === null) return { ok: false, refused: "not_a_domain" };
+  if (namesNoPlace(a.submission.place ?? "")) return { ok: false, refused: "not_a_place" };
   if (!(await store.resolvesInDns(domain))) return { ok: false, refused: "invalid_domain" };
 
   const { siteId } = progress;

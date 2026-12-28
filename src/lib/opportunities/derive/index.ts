@@ -26,6 +26,7 @@ import { livePagesOf, measuredBand, rebandFor } from "../readiness";
 import { ownSizeOf, proofOf } from "../winnability/bars";
 import { readOpportunity, type DismissedSearch } from "../row";
 import { opportunityStore } from "../store";
+import { freedUnscored } from "../rank/points";
 import { persist } from "./persist";
 import { judgeSameQuestion, LIVE_ASK_BATCH, liveAsk } from "./same-question";
 import type { KnownContentGate } from "./known";
@@ -182,11 +183,11 @@ export async function deriveOpportunities(c: CostContext, a: DeriveInput): Promi
   const derived: Candidate[] = [...mine.filter((candidate) => candidate.family !== "improve"), ...fix.candidates];
 
   const openOf = (rows: typeof held) => rows.filter((row) => row.status === "open" && row.family !== "fix" && row.targetQuery !== null && row.unreadyReason !== "destination_cannot_address");
-  // Every unscored row is judged, as it is held until it is; a new page judged without a passage is judged again, up to the cap.
+  // Every unscored row is judged, as it is held until it is; up to the cap, one a judgement freed is, then a new page judged without a passage again.
   // One readiness holds as covered is judged only once it no longer is.
   const unjudgedOf = (open: typeof held) => [
-    ...open.filter((row) => (row.businessFit ?? null) === null),
-    ...open.filter((row) => isNewPage(row) && (row.businessFit ?? 0) >= TOPIC_FIT.gate && !("fitFact" in row.evidence)).slice(0, HELD_ROWS_JUDGED),
+    ...open.filter((row) => (row.businessFit ?? null) === null && !freedUnscored(row)),
+    ...[...open.filter(freedUnscored), ...open.filter((row) => isNewPage(row) && (row.businessFit ?? 0) >= TOPIC_FIT.gate && !("fitFact" in row.evidence))].slice(0, HELD_ROWS_JUDGED),
   ];
   // One fit judgement a pass, over derived, proposed and unjudged open rows; stored on the row.
   const judgedHere = derived.filter((candidate) => candidate.family !== "fix" && candidate.targetQuery !== null);
