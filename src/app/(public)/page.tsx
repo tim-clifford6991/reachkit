@@ -10,8 +10,9 @@ import type { Metadata } from "next";
 import { Check, Sparkles } from "lucide-react";
 import { Surface } from "@/ui/layout";
 import { copy } from "@/lib/presentation/copy";
-import { ScanForm, ScanFormFromQuery, type LandingSearchParams } from "./_landing/ScanForm";
-import { scanFormWords } from "./_landing/scan-form-words";
+import type { LandingSearchParams } from "./_landing/ScanForm";
+import { WebsiteField } from "./_landing/WebsiteField";
+import { turned } from "@/lib/free-page/turn";
 import { HeroDemo } from "./_landing/HeroDemo";
 import { demoOrigins } from "@/app/_root/csp";
 import { HeroProof, ProofBand } from "./_landing/HeroProof";
@@ -31,7 +32,7 @@ import { startCheckout } from "./pricing/actions";
 import { PriceHeading, PricingCard } from "./scan/[domain]/_modules/pricing";
 
 /** The two lines under the field, one tick each. */
-const offer = (): readonly string[] => [copy("landing.hero.offer.free"), copy("landing.hero.offer.quick")];
+const offer = (): readonly string[] => [turned("landing.hero.offer.free"), turned("landing.hero.offer.quick")];
 
 /** Bound to names: the copy sweep reads a bare JSX attribute string as voice. */
 const PAGE_NAME = "landing";
@@ -99,7 +100,6 @@ export default function LandingPage(props: {
 }): React.JSX.Element {
   // A plain object is a refusal a per-request page hands in; Next's own promise is never read.
   const prefill = props.searchParams instanceof Promise ? undefined : props.searchParams;
-  const words = scanFormWords();
   return (
     <Surface
       arms={{
@@ -128,13 +128,7 @@ export default function LandingPage(props: {
               <HeroTitle title={marked(copy("landing.headline"), copy("landing.headline.mark"))} />
               <p className="text-lg text-base-content/70">{copy("landing.subline")}</p>
               <div className="w-full">
-                {prefill === undefined ? (
-                  <Suspense fallback={<ScanForm hero words={words} />}>
-                    <ScanFormFromQuery hero words={words} />
-                  </Suspense>
-                ) : (
-                  <ScanForm hero initial={prefill} words={words} />
-                )}
+                <WebsiteField hero initial={prefill} />
               </div>
               {/* Centred as a block, left-aligned inside, each check on its line's first row when it wraps. */}
               <ul className="flex flex-col gap-1.5 text-left">

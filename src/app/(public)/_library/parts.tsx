@@ -18,6 +18,7 @@ import {
 import { Surface } from "@/ui/layout";
 import { CARD_LIFT } from "@/ui/lift";
 import { SITE_PROFILE } from "@/lib/config/constants";
+import { turned } from "@/lib/free-page/turn";
 import { copy, type CopyKey } from "@/lib/presentation/copy";
 import { parseDomain } from "@/lib/scan/domain";
 import { HOW_FACTS } from "../_how/facts";
@@ -165,10 +166,10 @@ export function ScanJump(): React.JSX.Element {
   return (
     <div className="flex min-w-0 flex-col items-start gap-2">
       <Link href={`#${START_ID}`} className={SCAN_LOOK}>
-        {copy("landing.start.cta")}
+        {turned("landing.submit.label")}
         <ArrowRight size={16} strokeWidth={1.75} aria-hidden />
       </Link>
-      <p className="text-base-content/70 font-mono text-xs">{copy("landing.hero.assurance")}</p>
+      <p className="text-base-content/70 font-mono text-xs">{turned("landing.hero.assurance")}</p>
     </div>
   );
 }

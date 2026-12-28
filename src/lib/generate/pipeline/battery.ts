@@ -7,7 +7,7 @@ import type { Opportunity } from "@/lib/opportunities";
 import { contentTypeOf } from "@/lib/opportunities/content-type";
 import { registrableDomain } from "@/lib/market/rivals/domains";
 import { pageTypeOf } from "@/lib/opportunities/page-type";
-import { stillAsked, type FitVerdict } from "../claims/fit";
+import { answerOf, stillAsked, type FitVerdict } from "../claims/fit";
 import { lengthRangeFor, typeLength } from "../length";
 import { sourcesNeed } from "../templates";
 import { runHardRules, type BatteryOutcome } from "../rules";
@@ -29,7 +29,7 @@ import { ageDays } from "./claims";
 import { sourcingUrls } from "./original";
 import { packStatements, type ContextPack, type PackClaim } from "./pack";
 import { fittedTemplate } from "../standard";
-import { repairable, repairRecorded, repairRecordOf, type RepairRecord } from "./repair";
+import { repairable, repairRecorded, repairRecordOf, sentencesFor, type RepairRecord } from "./repair";
 import { stops } from "../record";
 import { reportFactsAllowed } from "./report-scope";
 import { withSources } from "./sources";
@@ -206,7 +206,7 @@ export function batteryInputs(b: BatteryBasis, page: CheckedPage, markdown: stri
  * page then passes or fails fewer checks, or fewer that stop it, and no new one. A fit check that
  * could not run fails every business sentence, which its drop then removes. Each rule the first
  * check failed is added to `broken`. `mayRewrite`: the free first page has its fix call left, so a claim that goes too far is put
- * right there. After it, what still goes too far is left out, and a description that does is the short answer or none. What is
+ * right there. Its short answer is never mended here, whichever check refused a sentence of it: that is the fix call's, and after it the page stops. After it, what still goes too far is left out, and a description that does is the short answer or none. What is
  * left is judged once more, for words read otherwise where others are gone, and stands only if nothing in it is refused. A stored page has no parts: it is read as it stands, and a
  * repair lays its sources list again. */
 export async function checkPage(
@@ -247,15 +247,17 @@ export async function checkPage(
         ...(named.state === "failed" ? { fit: named.sentences } : {}),
         ...(b.pack.first === undefined ? {} : { judgedAgain: true as const }),
       });
-    const repaired = mended.markdown;
-    if (first && named.state === "failed" && sentencesOf(page.description).some((sentence) => named.sentences.includes(sentence.text))) {
+    const answer = answerOf(writer), said = answerOf(mended.markdown);
+    const untouched = !first || (said.join(" ") === answer.join(" ") && !outcome.failed.some((failure) => tried.includes(failure.rule) && sentencesFor(mended.markdown, failure, b.brief, "", []).some((sentence) => said.includes(sentence))));
+    const repaired = untouched ? mended.markdown : writer;
+    if (first && untouched && named.state === "failed" && sentencesOf(page.description).some((sentence) => named.sentences.includes(sentence.text))) {
       const answer = renderOf(answerBoxOf(repaired) ?? "").trim();
       page = { ...page, description: [...answer].length <= TITLE.description.max ? answer : "" };
     }
     // The verdict stands for the sentences the repaired page still asks about; no fit call is bought again, but for the free first page.
     const fit = first ? undefined : stillAsked(outcome.fit, reading(repaired));
     const again = (repaired === writer && page === given) || (first && headingsOf(repaired).length === 0) ? null : await read(repaired, lay(repaired), fit);
-    for (const rule of tried) repairs.push(repairRecordOf(rule, mended.dropped[rule], repaired, again?.failed ?? null, b.site.rivals));
+    for (const rule of tried) repairs.push(repairRecordOf(rule, untouched ? mended.dropped[rule] : undefined, repaired, again?.failed ?? null, b.site.rivals));
     const headingsKept = outcome.fit.state === "failed" ? outcome.fit.sentences.filter((sentence) => headingsOf(writer).includes(sentence)) : [];
     console.log(JSON.stringify({ event: "draft_repaired", siteId: at.siteId, draftId: at.draftId, repairs, ...(headingsKept.length === 0 ? {} : { headingsKept }) }));
     const narrower = (before: Set<HardRule>, now: Set<HardRule>): boolean => now.size < before.size && [...now].every((rule) => before.has(rule));

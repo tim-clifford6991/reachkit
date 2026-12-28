@@ -43,7 +43,7 @@ Pinned numbers live in `src/lib/config/constants/`. Each section states the outc
 
 ## §1 Landing and marketing
 
-**User gets** Start on every page, or a free scan: one field, no account. Why AI answers matter, what ReachKit does, how to start. One plan on `/pricing` at the day's price, kept while the subscription runs. The founder's extras for the first 20 customers. Cancel in one click. Privacy, terms and imprint one click from every public page.
+**User gets** Start on every page, or one free ask: the free scan until `FREE_PAGE.open`, then the free first page, with no new visitor scan. Reports stay. One plan on `/pricing` at the day's price, kept while the subscription runs. The founder's extras for the first 20 customers. Cancel in one click. Privacy, terms and imprint one click from every public page.
 
 | name | block/warn | outcome protected | ruling |
 |---|---|---|---|

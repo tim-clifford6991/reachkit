@@ -75,10 +75,10 @@ const Tag = (p: { tone: string; children: React.ReactNode }): React.JSX.Element 
   <span className={`badge badge-soft h-auto shrink-0 py-0.5 ${p.tone}`}>{p.children}</span>
 );
 
-const From = (p: { path: string }): React.JSX.Element => (
+const From = (p: { path: string; site?: string }): React.JSX.Element => (
   <span className="text-primary flex min-w-0 items-start gap-1 font-mono text-xs break-all">
     <Link {...SMALL_ICON} className="mt-0.5 shrink-0" />
-    {copy("how.read.from", { source: `${E.site}${p.path}` })}
+    {copy("how.read.from", { source: `${p.site ?? E.site}${p.path}` })}
   </span>
 );
 
@@ -217,6 +217,28 @@ export function PageWithSources(): React.JSX.Element {
         {copy("how.true.passed")}
       </span>
     </Card>
+  );
+}
+
+/** The free page's closing: an invented cafe's finished page, in the frame a free page opens in. */
+export function FinishedPage(): React.JSX.Element {
+  const page = EXAMPLES.cafe;
+  return (
+    <div className={`mockup-browser border-base-300 bg-base-100 w-full min-w-0 border ${FLOAT}`} data-testid="finished-page">
+      <div className="mockup-browser-toolbar">
+        <div className="input h-auto w-full min-w-0 py-1">
+          <span className="min-w-0 font-mono text-xs break-all whitespace-normal" data-example>{page.site}</span>
+        </div>
+      </div>
+      <div className="border-base-300 flex flex-col items-start gap-3 border-t p-5 text-left">
+        <ExampleTag />
+        <p className="text-xl font-bold text-balance" data-example>{page.title}</p>
+        <p data-example>{page.lead}</p>
+        <p className="font-bold" data-example>{page.heading}</p>
+        <p data-example>{page.text}</p>
+        <From site={page.site} path={page.path} />
+      </div>
+    </div>
   );
 }
 

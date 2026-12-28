@@ -31,6 +31,8 @@ type Faults = {
   slow?: { path: string; cold?: number; warm?: number };
   /** The landing answers 500 from this request of `/` on. */
   landingFailsFrom?: number;
+  /** The free page's switch is on: the scan's address leads there. */
+  freePage?: true;
 };
 
 const methods: string[] = [];
@@ -50,6 +52,7 @@ function handler(faults: Faults, paths: string[]) {
 }
 
 function answer(req: IncomingMessage, res: ServerResponse, pathname: string, nth: number, faults: Faults): void {
+  if (faults.freePage && pathname === "/api/scan") return void res.writeHead(200).end('{"ok":true,"location":"/first-page?website=bakery.example"}');
   if (req.method !== "GET") return void res.writeHead(405).end();
   if (pathname === "/api/health") return void res.writeHead(faults.health ?? 200).end("{}");
   if (pathname === "/signin") return void res.writeHead(200).end("<h1>Sign in</h1>");
@@ -238,5 +241,11 @@ describe("smoke.sh --free walks the visitor's chain without spending", () => {
   it("sends only GETs, so it starts no scan", () => {
     expect(methods.length).toBeGreaterThan(0);
     expect(methods.filter((m) => m !== "GET")).toEqual([]);
+  });
+
+  it("the full walk ends at the free page once its switch is on", async () => {
+    const env = { ...process.env, SMOKE_BASE_URL: await stub({ freePage: true }), SMOKE_HOSTED_URL: await hosted() };
+    const { stdout } = await run("bash", ["scripts/smoke.sh", "bakery.example"], { cwd: ROOT, env });
+    expect(stdout).toMatch(/^smoke: PASS .* walked landing → free page for bakery\.example$/m);
   });
 });

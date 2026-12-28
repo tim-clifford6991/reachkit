@@ -44,6 +44,7 @@ let scanId = "";
 let journey = 0;
 
 const db = fakeDb();
+vi.mock("@/lib/free-page/turn", async (original) => ({ ...(await original<object>()), flowOpen: () => false })); // The free page is closed.
 vi.mock("@/lib/db", () => ({ dbAdmin: () => db.client, db: () => db.client }));
 
 // The platform, at the fifth seam (issue #438). The route no longer drops
