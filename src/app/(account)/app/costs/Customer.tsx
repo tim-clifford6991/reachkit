@@ -45,7 +45,7 @@ const KIND = {
 
 /** What a row says about its own figures, under its name and again under the chosen customer's. */
 const daysOf = (line: CustomerLine): string[] => (line.days < MONTH_DAYS ? [copy("overview.costs.customers.days", { days: WHOLE.format(line.days) })] : []);
-const priceOf = (line: CustomerLine): string[] => (line.paying && !line.priceRead ? [copy("overview.costs.customers.price.unread")] : []);
+const priceOf = (line: CustomerLine): string[] => (line.paying && !line.priceRead ? [copy("overview.costs.customers.price.unread", { price: euros(line.priceEurCents / 100) })] : []);
 
 /** Adding 0 turns "-0", a loss under half a per cent, into "0". */
 const share = (line: CustomerLine): string => WHOLE.format(Math.round((line.leftEurCents / line.netEurCents) * 100) + 0);

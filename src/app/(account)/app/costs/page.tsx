@@ -220,10 +220,6 @@ export default async function CostsPage(p: { searchParams: Promise<{ site?: stri
         <p className="min-w-0 text-base-content/70">{copy("overview.costs.lead", { today: page.days[0] === undefined ? "" : dayIn(LONG_DAY, page.days[0]) })}</p>
       </header>
 
-      <Figures page={page} />
-
-      <Cap page={page} />
-
       <Section title={copy("overview.costs.customers.title")} testId="costs-customers">
         <Customers lines={page.customers} shown={shown?.siteId} />
       </Section>
@@ -233,6 +229,10 @@ export default async function CostsPage(p: { searchParams: Promise<{ site?: stri
           <CustomerDetail line={shown} customer={customer} />
         </Section>
       )}
+
+      <Figures page={page} />
+
+      <Cap page={page} />
 
       <Closed title={copy("overview.costs.days.title")} sub={copy("overview.costs.days.sub")} testId="costs-days">
         <Scroll label={copy("overview.costs.days.title")} long>
