@@ -118,15 +118,18 @@ export interface PlanHeadFacts {
   setupDay: DayKey | null;
   /** The commit's first date; `null` before any commit. */
   commitStart: DayKey | null;
+  /** None of the site's pages has reached review, so the next one goes live at its window's end, not the publish time. */
+  firstToCome?: boolean;
 }
 
 export const readPlanHead = cache(async function readPlanHead(): Promise<PlanHeadFacts> {
   const site = await currentCalendarSite();
   const now = clock();
-  const [commitStart, settings, lastCheck, head] = await Promise.all([
+  const [commitStart, settings, lastCheck, firstToCome, head] = await Promise.all([
     import("@/lib/opportunities").then(({ weekChosenOn }) => weekChosenOn(site.siteId)).catch(spare(null)),
     import("@/lib/publish/settings/settings").then(({ readPublishingSettings }) => readPublishingSettings(site.siteId)).catch(spare(null)),
     import("@/lib/opportunities/store").then(({ opportunityStore }) => opportunityStore().weeklyCommit(site.siteId)).catch(spare(null)),
+    import("@/lib/publish/publishable/first").then(({ firstPageToCome }) => firstPageToCome(site.siteId)).catch(spare(false)),
     weekHead(site, now),
   ]);
   return {
@@ -136,6 +139,7 @@ export const readPlanHead = cache(async function readPlanHead(): Promise<PlanHea
     lastCheck,
     setupDay: head.setupDay,
     commitStart,
+    firstToCome,
   };
 });
 
