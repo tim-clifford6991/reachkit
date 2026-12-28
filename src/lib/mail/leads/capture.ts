@@ -6,6 +6,7 @@
 // here.
 import { ownerAlias } from "@/lib/account/owner";
 import { isTestCustomer } from "@/lib/test-customer/mark";
+import { flowOpen } from "@/lib/free-page/turn";
 import { takeLimits } from "@/lib/limits";
 import type { NetworkKey } from "@/lib/scan/admission";
 import { oweMail } from "../unsent";
@@ -55,6 +56,9 @@ export async function captureLead(a: {
   }
 
   if (isTestCustomer(scan.domain) && email !== normaliseAddress(ownerAlias(scan.domain))) return { captured: false, reason: "invalid-address" };
+
+  // Once the free page is open a report asks for none of its own; the owner's walk still does.
+  if (flowOpen() && !isTestCustomer(scan.domain)) return { captured: false, reason: "unavailable" };
 
   const scanId = free.scanId;
 

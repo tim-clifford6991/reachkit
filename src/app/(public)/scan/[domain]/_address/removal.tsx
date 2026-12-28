@@ -46,6 +46,7 @@ import { CircleSlash } from "lucide-react";
 import { SCAN_LOOK } from "@/app/(public)/_landing/sections";
 import { QuietPage } from "@/app/_quiet/QuietCard";
 import { REPORT_REMOVED_STATUS } from "@/lib/config/constants";
+import { turned } from "@/lib/free-page/turn";
 import { copy } from "@/lib/presentation/copy";
 import { plainDocument } from "@/lib/publish/render/plain-document";
 import type { CanonicalDomain } from "@/lib/scan/domain";
@@ -66,10 +67,10 @@ export function RemovedView(p: { domain: CanonicalDomain }): React.JSX.Element {
       icon={CircleSlash}
       testId="report-removed"
       heading={copy("quiet.removed.head")}
-      lines={[copy("removal.line.removed", { domain: p.domain, address: removalAddress() })]}
+      lines={[turned("removal.line.removed", { domain: p.domain, address: removalAddress() })]}
       actions={
         <Link href="/" className={`${SCAN_LOOK} btn-sm`} data-testid="report-removed-scan-another">
-          {copy("control.scan-another")}
+          {turned("control.scan-another")}
         </Link>
       }
     />
@@ -101,8 +102,8 @@ export function RemovedView(p: { domain: CanonicalDomain }): React.JSX.Element {
 export function removedDocument(domain: CanonicalDomain): string {
   return plainDocument({
     head: copy("quiet.removed.head"),
-    line: copy("removal.line.removed", { domain, address: removalAddress() }),
-    onward: copy("control.scan-another"),
+    line: turned("removal.line.removed", { domain, address: removalAddress() }),
+    onward: turned("control.scan-another"),
   });
 }
 

@@ -27,6 +27,7 @@ import { startPipeline } from "../../../_start-pipeline";
 import type { PressRefusal } from "@/app/(public)/scan/[domain]/_address/refusal";
 import { rerunRefusalOf } from "@/app/(public)/scan/refused/no-report";
 import { killSwitchEngaged } from "@/jobs/kill-switch";
+import { flowOpen } from "@/lib/free-page/turn";
 import { networkKeyOf } from "@/lib/scan/admission";
 import { runningFreeScanOf } from "@/lib/scan/stuck";
 import { parseDomain, type DomainProblem } from "@/lib/scan/domain";
@@ -117,11 +118,11 @@ async function handle(
   const offer = retryOffer({ facts, part });
   if (!offer.offered) return refuse(offer.because);
 
-  // Free scanning switched off, or no pipeline to run the re-measurement:
+  // Free scanning closed for the free page or switched off, or no pipeline to run the re-measurement:
   // refused before it ran, so nothing was claimed and the control still
   // stands.
   const runner = retryRunner();
-  if (killSwitchEngaged() || runner === null || facts === null) return refuse("scanning_unavailable");
+  if (flowOpen() || killSwitchEngaged() || runner === null || facts === null) return refuse("scanning_unavailable");
 
   const network = networkKeyOf(request.headers);
   const limit = await rerunRefusalOf(network);
