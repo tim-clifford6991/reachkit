@@ -238,6 +238,16 @@ it("a run that broke off while an answer took the website's row leaves the other
   expect([(await p.standing(p.late)).kind, read.filter((website) => website === domain).length]).toEqual(["ask", 1]);
 }, 30_000);
 
+it("one person's two answers at the same moment leave the website its page row, and one of them is used", async () => {
+  for (const round of [0, 1, 2, 3]) {
+    const domain = `covered-twice-${round}.com`, p = await asked(domain);
+    expect((await Promise.all([p.tell(p.early, "Cakes."), p.tell(p.early, "Cakes.")])).sort()).toEqual([false, true]);
+    // Both visits, and the one copy in place for everyone else.
+    expect(one(`select count(*) || ' / ' || count(*) filter (where free_page_state = 'writing' and first_page->>'sentence' is null) from scans where domain = '${domain}';`)).toBe("3 / 1");
+    expect((await p.standing(p.late)).kind).toBe("ask");
+  }
+}, 30_000);
+
 const takeDown = (domain: string) => psql(["-v", "ON_ERROR_STOP=1", "-c", `insert into domain_blocks (domain, note) values ('${domain}', 'asked in writing');`]);
 
 it("a website that was removed has its page's link mailed to no one again", async () => {
