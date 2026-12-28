@@ -71,6 +71,9 @@ export function renews(account: AccessAccount): boolean {
   return account.plan_status === "active" && account.cancelled_at === null && account.stripe_subscription_id !== null;
 }
 
+/** The row of an account with no plan running, for a write elsewhere that may happen only then. */
+export const NO_PLAN_RUNNING = { plan_status: "canceled" } as const satisfies Partial<AccessAccount>;
+
 /** Access has ended and Stripe holds nothing live, so a new subscription may take this one's place. A `past_due` one
  *  is still being charged: replacing it would bill the customer twice. */
 export function hasEnded(account: AccessAccount, at: Date): boolean {

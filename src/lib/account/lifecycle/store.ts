@@ -27,6 +27,7 @@ import { gscClient, gscPool } from "@/lib/vendors/gsc";
 import { isTestCustomer } from "@/lib/test-customer/mark";
 import { isOwnHost } from "@/lib/publish/destinations/hosted/label";
 import { removeProjectDomain } from "@/lib/vendors/vercel/domains";
+import { NO_PLAN_RUNNING } from "../billing";
 import { identityAuth } from "../identity/auth";
 import { everyRow } from "@/lib/db/rows";
 
@@ -197,7 +198,7 @@ export function supabaseLifecycleStore(): LifecycleStore {
         // Stamped once. A second deletion of the same account does not move
         // a date already promised.
         .is("deleted_at", null)
-        .eq("plan_status", "canceled")
+        .match(NO_PLAN_RUNNING)
         .select("id");
       return error === null ? { ok: true, stamped: (data?.length ?? 0) > 0 } : { ok: false };
     },
