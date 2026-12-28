@@ -21,7 +21,8 @@ import { ceilingRoom, startOfLocalDay, startOfNextLocalDay } from "@/lib/publish
 import { correctChangedFacts } from "@/lib/fact-changes";
 import { editWins, stopFactChange, weekNotices } from "@/lib/fact-changes/stop";
 import { corrected } from "@/lib/fact-changes/correct";
-import { changedPages, factChanges, lastTwoReads, type Answer } from "@/lib/fact-changes/detect";
+import { withCostContext } from "@/lib/costs";
+import { askedChanges, changedPages, factChanges, lastTwoReads, type Answer } from "@/lib/fact-changes/detect";
 import { mentionsOn } from "@/lib/fact-changes/match";
 import { connectWaitingFirst, dueApprovals, enterReview, publishDueAt } from "@/lib/publish/attempt/window";
 import { textRowOf } from "@/lib/measure/text-store";
@@ -306,6 +307,23 @@ describe.each(["owner@example.com", "customer@example.com"])("a changed fact's c
   it.each([["a malformed answer", { changes: "none" }], ["an answer code drops", { changes: [{ page: 0, kind: "price", unit: "€", old: ["49"], now: "€59 a month." }] }]])("%s raises no set and the pass completes", async (_, answer) => {
     createMock.mockReset().mockResolvedValue(toolUseMessage(answer, 300, 60, "generate_fact_change"));
     expect([await pass("2026-12-07T05:00:00.000Z"), db.rows("fact_changes").length, versions().length]).toEqual([{ left: 0 }, 0, 0]);
+  });
+
+  it.runIf(email !== "owner@example.com")("a check cut off at its limit is recorded as not finished, and the next pass judges its page from the last judged read, though the page changed again", async () => {
+    const answers = createMock.getMockImplementation()!, held = () => db.rows("ops_events").filter((row) => row.kind === "facts_judged").map((row) => JSON.parse(String(row.read)).left);
+    createMock.mockResolvedValue({ ...toolUseMessage({ changes: [] }, 300, 1200, "generate_fact_change"), stop_reason: "max_tokens" });
+    await pass("2026-12-07T05:00:00.000Z");
+    expect([db.rows("fact_changes").length, held()]).toEqual([0, [{ "https://reachkit.app/pricing": "2026-11-30T04:00:00.000Z" }]]);
+    createMock.mockReset().mockImplementation(answers); readLater(`${dated} Pay by card.`, "f-4"); await pass("2026-12-14T05:00:00.000Z", "scan-3");
+    expect([db.rows("fact_changes").map((row) => row.old), held()[1]]).toEqual([[["49"]], {}]);
+  });
+
+  it.runIf(email !== "owner@example.com")("thirty changed pages are judged in small calls: one cut off is asked again as halves, one page past the pass's room is left and goes first next time", async () => {
+    const pages = Array.from({ length: 30 }, (_, n) => ({ after: { url: `https://example.com/${n}`, text: "Now €59.", at: new Date("2026-12-28T05:00:00Z") }, gone: [{ text: `Was €49. ${"x".repeat(n === 29 ? 12_001 : 900)}`, figures: [] }], now: ["Now €59."], said: [] }));
+    createMock.mockReset().mockResolvedValueOnce({ ...toolUseMessage({ changes: [] }), stop_reason: "max_tokens" }).mockResolvedValue(toolUseMessage({ changes: [] }, 300, 60, "generate_fact_change"));
+    const asked = (first: string[]) => withCostContext({ scanId: "scan-2", cap: "WEEK", policyVersion: 1, rollUp: "none" }, (cost) => askedChanges(cost, { siteId: "s1", pages, first: new Set(first), locale: { country: "US", language: "en" } as never }));
+    const once = await asked([]), calls = createMock.mock.calls.length, again = await asked(["https://example.com/28", "https://example.com/29"]);
+    expect([once.judged.length, calls, again.judged[0], again.judged.includes("https://example.com/29")]).toEqual([12, 5, "https://example.com/28", false]);
   });
 
   it("stores one set, one undated version of the page, one detection call and one correction call; a later run after it publishes adds nothing", async () => {

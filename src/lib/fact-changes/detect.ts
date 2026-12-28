@@ -1,10 +1,10 @@
 // A fact the business changed on its own site: code finds each page whose newer read lost a sentence an earlier read also
-// held (one no two reads stated is a counter, no fact) that states a figure or that a live page of ours cites, and one
-// small call per site and pass judges what a new buyer is no longer offered as it was: gone, former, or bounded by a date.
+// held (one no two reads stated is a counter, no fact) that states a figure or that a live page of ours cites, and a
+// few small calls per site and pass judge what a new buyer is no longer offered as it was: gone, former, or bounded by a date.
 // Code keeps an answer only where the newer read states its sentence word for word and a lost sentence its old values.
 import { createHash } from "node:crypto";
 import { z } from "zod";
-import { FACT_CHANGE_FRESH_SENTENCES, FACT_CHANGE_STILL_SENTENCES } from "@/lib/config/constants";
+import { FACT_CHANGE_CALL_CHARS, FACT_CHANGE_FRESH_SENTENCES, FACT_CHANGE_PASS_CHARS, FACT_CHANGE_STILL_SENTENCES } from "@/lib/config/constants";
 import type { CostContext } from "@/lib/costs";
 import type { Language, Locale } from "@/lib/locale/locales";
 import { figuresIn, type Figure } from "@/lib/market/prompts/misstated";
@@ -77,9 +77,8 @@ const perOf = (text: string, figure: Figure): string => {
 const address = (url: string): string => url.replace(/\/+$/, "");
 const stated = (figures: readonly Figure[]): string[] => figures.flatMap((figure) => figure.values.map((value) => `${figure.kind}|${figure.key}|${value}`));
 
-/** The pages the call reads, one an address (its newest read), those that lost a figure first, within 12,000 characters: each that lost
- *  a sentence, or states a price and a day before the next pass. `cited` holds the business's passages our live pages were
- *  written from: one whose page no longer states its figure is lost whenever that happened. */
+/** The pages to judge, one an address (its newest read), those that lost a figure first: each that lost a sentence, or states a
+ *  price and a day before the next pass. `cited` holds the business's passages our live pages were written from: one whose page no longer states its figure is lost whenever that happened. */
 export function changedPages(reads: readonly { before: PageRead; after: PageRead; seen: readonly string[] }[], language: Language, cited: readonly CitedFact[] = []): ChangedPage[] {
   const passages = cited.map((fact) => fold(fact.passage)).filter((passage) => passage !== ""), parts = new Set(cited.flatMap(({ passage }) => sentences(passage, language).map((sentence) => fold(sentence.text))));
   const isCited = (text: string) => parts.has(fold(text)) || passages.some((passage) => fold(text).includes(passage));
@@ -96,9 +95,8 @@ export function changedPages(reads: readonly { before: PageRead; after: PageRead
     const ends: boolean = daysNear(after.text, after.at).some((day) => before(day, after.at)) && newer.some((sentence) => sentence.figures.some((figure) => figure.kind === "price"));
     if (gone.length > 0 || ends) pages.set(after.url, { after, gone, now: [...newer.filter((sentence) => sentence.figures.length > 0), ...fresh].map((sentence) => sentence.text), said, ...(ends ? { ends } : {}) });
   }
-  let room = 12_000;
   const priced = (page: ChangedPage) => Number(page.gone.some((sentence) => sentence.figures.length > 0));
-  return [...pages.values()].sort((x, y) => priced(y) - priced(x) || Number(late.has(x.after.url)) - Number(late.has(y.after.url)) || (x.after.url < y.after.url ? -1 : 1)).filter((page) => (room -= JSON.stringify([page.gone.map((s) => s.text), page.now]).length) >= 0);
+  return [...pages.values()].sort((x, y) => priced(y) - priced(x) || Number(late.has(x.after.url)) - Number(late.has(y.after.url)) || (x.after.url < y.after.url ? -1 : 1));
 }
 
 /** The sets the call's answers make: each kept where the newer read states its sentence, a lost sentence its values, and
@@ -160,26 +158,57 @@ const TASK =
   "Give also each price of `now` a new buyer is offered only up to a day in the week after the page's `read` date, with the price that follows it: kind `price`, `unit` its currency sign, `old` the ending price's number, `until` the last day it is offered as YYYY-MM-DD, and `now` the sentences of `now` that state that day and the price after it, copied word for word. `until` is left out of every other change. " +
   "A figure added beside unchanged ones, the same figures reworded, and a sentence only reworded, shortened or moved are no change. Give none where none changed.";
 
-/** The pages' changes, by one Haiku call that a retried round of the same pass is served at 0¢; `null` where it failed. */
-export async function askedChanges(c: CostContext, a: { siteId: string; pages: readonly ChangedPage[]; locale: Locale }): Promise<FactChange[] | null> {
-  if (a.pages.length === 0) return [];
-  const { llm } = await import("@/lib/llm");
-  const pages = a.pages.map((page, n) => ({ page: n, ...(page.ends ? { read: localDay(page.after.at, "UTC") } : {}), gone: page.gone.map((s) => ({ sentence: s.text, figures: s.figures.map((f) => ({ kind: f.kind, unit: f.key, values: f.values })) })), now: page.now }));
-  const answer = await llm(c, { site: "generate.fact_change", tier: "haiku", schema: SCHEMA, locale: a.locale, input: { task: TASK, pages } });
-  return answer.kind === "unmeasured" ? null : factChanges(a.siteId, a.pages, answer.value.changes, a.locale.language);
+const sizeOf = (page: ChangedPage): number => JSON.stringify([page.gone.map((s) => s.text), page.now]).length;
+
+/** The pages' changes, and the addresses judged: `first` go first, within `FACT_CHANGE_PASS_CHARS` a pass, in small Haiku calls that a
+ *  retried round of the same pass is served at 0¢. A page of a call that failed, or past the room, is not judged. */
+export async function askedChanges(c: CostContext, a: { siteId: string; pages: readonly ChangedPage[]; first: ReadonlySet<string>; locale: Locale }): Promise<{ changes: FactChange[]; judged: string[] }> {
+  const { llm } = await import("@/lib/llm"), changes: FactChange[] = [], judged: string[] = [], calls: ChangedPage[][] = [];
+  let room = FACT_CHANGE_PASS_CHARS, space = 0;
+  for (const page of [...a.pages].sort((x, y) => Number(a.first.has(y.after.url)) - Number(a.first.has(x.after.url)))) {
+    const size = sizeOf(page);
+    if (size > room) continue;
+    room -= size;
+    if (size > space) {
+      calls.push([]);
+      space = FACT_CHANGE_CALL_CHARS;
+    }
+    space -= size;
+    calls.at(-1)!.push(page);
+  }
+  const ask = async (batch: readonly ChangedPage[], halves: boolean): Promise<void> => {
+    const pages = batch.map((page, n) => ({ page: n, ...(page.ends ? { read: localDay(page.after.at, "UTC") } : {}), gone: page.gone.map((s) => ({ sentence: s.text, figures: s.figures.map((f) => ({ kind: f.kind, unit: f.key, values: f.values })) })), now: page.now }));
+    const answer = await llm(c, { site: "generate.fact_change", tier: "haiku", schema: SCHEMA, locale: a.locale, input: { task: TASK, pages } }), half = Math.ceil(batch.length / 2);
+    if (answer.kind !== "unmeasured") {
+      changes.push(...factChanges(a.siteId, batch, answer.value.changes, a.locale.language));
+      judged.push(...batch.map((page) => page.after.url));
+    } else if (halves && answer.because === "cut_off" && batch.length > 1) {
+      await ask(batch.slice(0, half), false);
+      await ask(batch.slice(half), false);
+    }
+  };
+  // In turn, so each call's reservation is settled before the next is made.
+  for (const batch of calls) await ask(batch, true);
+  return { changes, judged };
 }
 
-/** Each page's newest read beside its last read whose words differ, with the words of the reads before that; a page whose words
+/** Where the last finished judgement stands: every read up to `at` was judged, but a page in `left` only up to its own instant. */
+export interface Judged {
+  at: string;
+  left: Record<string, string>;
+}
+
+/** Each page's newest read beside its last judged read whose words differ, with the words of the reads before that; a page whose words
  *  never differed is its own earlier read, and an empty one shows nothing. */
-export function lastTwoReads(reads: readonly (PageRead & { rendered?: true })[]): { before: PageRead; after: PageRead; seen: string[] }[] {
+export function lastTwoReads(reads: readonly (PageRead & { rendered?: true })[], last: Judged | null = null): { before: PageRead; after: PageRead; seen: string[] }[] {
   const byPage = new Map<string, PageRead[]>();
   const of = (read: PageRead & { rendered?: true }) => `${read.rendered === true ? "r" : "o"}|${read.url}`;
   for (const read of reads.filter((one) => one.text.trim() !== "")) byPage.set(of(read), [...(byPage.get(of(read)) ?? []), read]);
   const out: { before: PageRead; after: PageRead; seen: string[] }[] = [];
   for (const held of byPage.values()) {
-    const sorted = [...held].sort((x, y) => x.at.getTime() - y.at.getTime()), after = sorted.at(-1)!;
+    const sorted = [...held].sort((x, y) => x.at.getTime() - y.at.getTime()), after = sorted.at(-1)!, until = last === null ? Infinity : Date.parse(last.left[after.url] ?? last.at);
     let at = sorted.length - 2;
-    while (at >= 0 && fold(sorted[at]!.text) === fold(after.text)) at--;
+    while (at >= 0 && (sorted[at]!.at.getTime() > until || fold(sorted[at]!.text) === fold(after.text))) at--;
     out.push({ before: sorted[Math.max(at, 0)]!, after, seen: sorted.slice(0, Math.max(at, 0)).map((read) => fold(read.text)) });
   }
   return out;

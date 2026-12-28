@@ -20,7 +20,7 @@ import { askedChanges, changedPages, hash, lastTwoReads, stillOffered, stillStat
 import { mentionsOn, type LiveWords, type Mention, type Whose } from "./match";
 import { standingSettings } from "./settings";
 import { setAsideUnconfirmed } from "./stop";
-import { citedFacts, claimSets, setPages, setsHeld, storePages, type SetPage } from "./store";
+import { citedFacts, claimSets, lastJudged, setPages, setsHeld, storeJudged, storePages, type SetPage } from "./store";
 
 const text = (value: unknown): string | null => (typeof value === "string" && value.trim() !== "" ? value : null);
 
@@ -41,15 +41,16 @@ export async function correctChangedFacts(a: { siteId: string; domain: string; s
   try {
     const locale = await siteLocale(a.siteId), { language } = locale;
     const reads = (await readMeasuredText({ siteId: a.siteId, customerOnly: true, recent: FACT_CHANGE_RECENT_SCANS })).map((read) => ({ url: read.url, text: read.text, at: read.measuredAt, ...(read.rendered === true ? { rendered: true as const } : {}) }));
-    const last = lastTwoReads(reads), judged = changedPages(last, language, await citedFacts(a.siteId));
-    const asked = await withCostContext({ scanId: a.scanId, cap: "WEEK", policyVersion: DRAFT_POLICY_VERSION, rollUp: "none", activity: "weekly" }, (cost) => askedChanges(cost, { siteId: a.siteId, pages: judged, locale }));
-    const found = (asked ?? []).filter((change) => !stillOffered(change, reads)).map((change): FactChange => {
+    const stands = await lastJudged(a.siteId, a.scanId), last = lastTwoReads(reads, stands), changed = changedPages(last, language, await citedFacts(a.siteId));
+    const { changes: raised, judged } = await withCostContext({ scanId: a.scanId, cap: "WEEK", policyVersion: DRAFT_POLICY_VERSION, rollUp: "none", activity: "weekly" }, (cost) => askedChanges(cost, { siteId: a.siteId, pages: changed, first: new Set(Object.keys(stands?.left ?? {})), locale }));
+    const found = raised.filter((change) => !stillOffered(change, reads)).map((change): FactChange => {
       const still = stillStated(change, last.map((read) => read.after), language);
       // A price about to end is wrong undated wherever it stands, so no place of it is told it may stay.
       return still.length === 0 || change.until !== undefined ? change : { ...change, still };
     });
     if (found.length > 0) await claimSets(a.siteId, a.scanId, found);
-    if (asked !== null) await setAsideUnconfirmed(a.siteId, found, judged.map((page) => page.after.url));
+    await storeJudged(a.siteId, a.scanId, last, new Set(changed.map((page) => page.after.url).filter((url) => !judged.includes(url))));
+    await setAsideUnconfirmed(a.siteId, found, judged);
     const settings = await standingSettings(a.siteId, a.domain), changes = [...found, ...settings];
     for (const change of changes) console.log(JSON.stringify({ event: "fact_change_set", siteId: a.siteId, set: change.key, kind: change.kind, old: change.old, was: change.was, now: change.now, url: change.url }));
     const store = generateStore();

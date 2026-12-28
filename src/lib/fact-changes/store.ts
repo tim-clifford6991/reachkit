@@ -4,7 +4,8 @@ import { isWritingStop } from "@/lib/publish/record/needs-you";
 import type { Span } from "./correct";
 import { daysNear } from "@/lib/generate/pipeline/dated";
 import { addDays, DAY_MS } from "@/lib/scan/weekly/week";
-import type { CitedFact, FactChange } from "./detect";
+import { opsEvents, replaceOpsEvent } from "@/lib/ops/events";
+import type { CitedFact, FactChange, Judged, PageRead } from "./detect";
 
 /** One page that states a set's old figure: the version that corrects it, or why it was left, and how often it was tried. */
 export interface SetPage {
@@ -62,6 +63,20 @@ export async function citedFacts(siteId: string): Promise<CitedFact[]> {
   const kept = (sets.data ?? []).filter((row) => Array.isArray(row.pages) && (row.pages as unknown as SetPage[]).some((page) => LEFT_THEIRS.includes(page.outcome))).map((row) => row.was);
   const facts = ((data ?? []) as unknown as { drafts: { factsUsed?: unknown } | null }[]).flatMap((row) => (Array.isArray(row.drafts?.factsUsed) ? (row.drafts.factsUsed as { passage?: unknown; url?: unknown }[]) : []));
   return facts.flatMap((fact) => (typeof fact?.passage === "string" && typeof fact.url === "string" && !kept.some((was) => was.includes(fact.passage as string)) ? [{ passage: fact.passage, url: fact.url }] : []));
+}
+
+/** What the site's last pass before this one judged; `null` where none has said. */
+export async function lastJudged(siteId: string, scanId: string): Promise<Judged | null> {
+  const read = (await opsEvents("facts_judged", { siteId }, { newest: true, limit: 2 })).find((row) => row.code !== scanId)?.read;
+  return read?.at === undefined ? null : { at: read.at, left: read.left ?? {} };
+}
+
+/** Records how far this pass judged: each page in `unjudged` stands at the read it was compared from, so the next pass compares from it again. */
+export async function storeJudged(siteId: string, scanId: string, last: readonly { before: PageRead; after: PageRead }[], unjudged: ReadonlySet<string>): Promise<void> {
+  if (last.length === 0) return;
+  const at = new Date(Math.max(...last.map((page) => page.after.at.getTime()))).toISOString(), left: Record<string, string> = {};
+  for (const { before, after } of last) if (unjudged.has(after.url)) left[after.url] = [before.at.toISOString(), left[after.url] ?? at].sort()[0]!;
+  await replaceOpsEvent("facts_judged", siteId, scanId, { at, left });
 }
 
 /** `scanId` moves a Settings set, stored between passes, to the pass that first tries it. */
