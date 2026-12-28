@@ -37,16 +37,20 @@ const framed = (lead: FlowLead, mail: Pick<LeadMail, "subject" | "subjectVars" |
   optOut: { ...optOutControlFor(lead.email), mechanism: "stop" },
 });
 
+/** What an inbox shows of the page's mail before it is opened. */
+const pageLines = (lead: FlowLead, page: FirstPage, words: boolean) => ({
+  subject: key("flow.mail.page.subject"),
+  subjectVars: { title: page.title },
+  preheader: key(words ? "flow.mail.page.preheader.words" : "flow.mail.page.preheader"),
+  preheaderVars: { domain: lead.domain, question: page.question },
+});
+
 export function buildFlowPage(lead: FlowLead, page: FirstPage, at: Date, words = false): LeadMail {
-  const vars = { domain: lead.domain, question: page.question };
   return framed(lead, {
-    subject: key("flow.mail.page.subject"),
-    subjectVars: { title: page.title },
-    preheader: words ? "flow.mail.page.preheader.words" : "flow.mail.page.preheader",
-    preheaderVars: vars,
+    ...pageLines(lead, page, words),
     blocks: [
       head("flow.page.title"),
-      say("flow.mail.page.line", vars),
+      say("flow.mail.page.line", { domain: lead.domain, question: page.question }),
       frame(lead, page),
       { block: "action", label: OPEN, href: ownHref(lead.id) },
       say("flow.mail.page.offer", { weekPages: WEEK_PLAN.days }),
@@ -54,6 +58,16 @@ export function buildFlowPage(lead: FlowLead, page: FirstPage, at: Date, words =
       ...guaranteeBlocks(at),
     ],
   }, FIRST_REASON);
+}
+
+/** The link asked for again by an address that opted out: the page alone, with nothing sold, and no stop control, since none would stop it. */
+export function buildFlowLink(lead: FlowLead, page: FirstPage, words = false): Omit<LeadMail, "optOut"> {
+  return {
+    ...pageLines(lead, page, words),
+    reason: REASON,
+    reasonVars: { domain: lead.domain },
+    blocks: [head("flow.page.title"), frame(lead, page), { block: "action", label: OPEN, href: ownHref(lead.id) }],
+  };
 }
 
 /** What the visitor is asked, on the screen and in the mail, by why. */
