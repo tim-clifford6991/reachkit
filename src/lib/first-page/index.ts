@@ -107,5 +107,5 @@ async function run(c: CostContext, a: FirstPageInput, domain: string): Promise<F
   const [failed, chatgpt] = await Promise.all([writing(), asking]);
   if (failed !== null) return failed;
   await tell({ done: "checked" });
-  return { kind: "page", page: { question, nextQuestions, chatgpt, business, cents: c.spentCents(), ...kept.page! } };
+  return { kind: "page", page: { question, nextQuestions, laterQuestions: chosen.laterQuestions, chatgpt, business, cents: c.spentCents(), ...kept.page! } };
 }
