@@ -6,6 +6,7 @@ import type React from "react";
 import { cache } from "react";
 import { ScanSearch } from "lucide-react";
 import { SCANNED_SHOWN_FROM } from "@/lib/config/constants";
+import { turned } from "@/lib/free-page/turn";
 import { copy } from "@/lib/presentation/copy";
 import { LogoBand } from "./LogoBand";
 import { LOGO_BAND } from "./sections";
@@ -29,7 +30,7 @@ export async function HeroProof(): Promise<React.JSX.Element | null> {
       </span>
       <span className="flex min-w-0 flex-col gap-0.5">
         <span className="text-lg font-bold">{copy("landing.hero.proof.scanned", { count })}</span>
-        <span className="text-base-content/70 text-sm">{copy("landing.hero.proof.scanned.line")}</span>
+        <span className="text-base-content/70 text-sm">{turned("landing.hero.proof.scanned.line")}</span>
       </span>
     </div>
   );
