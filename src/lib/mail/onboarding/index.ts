@@ -2,6 +2,7 @@
 // connected. The first page's own mail brings both (`newsToJoin`); each is a mail of its own only where that one is not
 // coming, and the connected one also once it has waited `MAIL_JOIN_H`. Each trigger only asks; each mail is claimed on its `sites` stamp before the send, so a second delivery
 // of any trigger sends nothing, and one that waits or failed is the maintenance tick's (*Sent, or stores why*).
+import { hasEnded } from "@/lib/account/billing";
 import { MAIL_JOIN_H } from "@/lib/config/constants";
 import { env } from "@/lib/config/env";
 import { dbAdmin, type TablesUpdate } from "@/lib/db";
@@ -60,10 +61,12 @@ export async function tryOnboardingMail(mail: keyof typeof STAMPS, siteId: strin
     const site = await readSite(siteId);
     if (site === null || site[STAMPS[mail]] !== null) return null;
     if ((await mailWaits(`${mail}/${siteId}`)) === "stopped") return null;
+    // Asked before what is due, so a mail held for somebody who has left is dropped, not kept waiting.
+    const to = await emailOf(site.user_id, now);
+    if (to === null) return null;
     const build = mail === "setup-done" ? await setupDoneDue(site, now) : await connectedDue(site, now);
     if (build === "waits") return "waits";
-    const to = build === null ? null : await emailOf(site.user_id);
-    if (build === null || to === null) return null;
+    if (build === null) return null;
     const result = await sendOnce(onSite(site, STAMPS[mail], to, now, build));
     return result.sent ? null : result.reason;
   } catch {
@@ -79,10 +82,12 @@ async function readSite(siteId: string): Promise<SiteRow | null> {
   return row === undefined || row.domain === null ? null : { ...row, domain: row.domain };
 }
 
-async function emailOf(userId: string): Promise<string | null> {
-  const { data, error } = await dbAdmin().from("users").select("email").eq("id", userId).limit(1);
+/** Where the mail goes; `null` once the customer has left, by deletion or because access ended with no plan running. */
+async function emailOf(userId: string, now: Date): Promise<string | null> {
+  const { data, error } = await dbAdmin().from("users").select("email, plan_status, paid_through, cancelled_at, stripe_subscription_id, deleted_at").eq("id", userId).limit(1);
   if (error !== null) throw new Error(`sendOnboardingMails: ${error.message}`);
-  return data?.[0]?.email ?? null;
+  const user = data[0];
+  return !user || user.deleted_at || hasEnded(user, now) ? null : user.email;
 }
 
 /** Whether the site's first page-ready mail is still to come: its page is being researched or written, or waits to be told. */
