@@ -23,6 +23,8 @@ export interface Chosen {
   question: string;
   title: string;
   passages: Passage[];
+  /** What a stranger can check of the business, each where it stands; absent on a choice kept before it was read. */
+  proof?: Passage[];
   nextQuestions: string[];
   laterQuestions: NonNullable<FirstPage["laterQuestions"]>;
   business: FirstPageBusiness;
@@ -34,6 +36,7 @@ const READ_SCHEMA = z.strictObject({
     competitors: z.array(z.string()), tone: z.string(),
   }),
   questions: z.array(z.strictObject({ need: z.string(), question: z.string(), title: z.string(), facts: z.array(z.strictObject({ url: z.string(), words: z.string() })) })),
+  proof: z.array(z.strictObject({ url: z.string(), words: z.string() })),
 });
 const JUDGE_SCHEMA = z.strictObject({
   verdicts: z.array(z.strictObject({ index: z.number(), met: z.enum(["fully", "partly", "no"]), best: z.enum(["one_to_choose", "advice", "explanation", "about_this_business"]), page: z.string().nullable(), lasts: z.boolean(), sameAs: z.number().nullable(), whose: z.enum(["business", "other"]), askFirst: z.boolean(), asked: z.enum(["often", "sometimes", "rarely"]), ask: z.string(), title: z.string() })),
@@ -46,13 +49,14 @@ type Read = z.infer<typeof READ_SCHEMA>;
 export type Verdict = Proposed & { refused: "advice" | "not_theirs" | "answered" | "dated" | "unsupported" | "ask_first" | "unjudged" | "repeats" | null; by?: string };
 
 const READ_TASK = [
-  "`pages` are the text of one business's website, or, where `told` is true, what its owner says of it. Read them all, then return `business` and `count` `questions`.",
+  "`pages` are the text of one business's website, or, where `told` is true, what its owner says of it. Read them all, then return `business`, `count` `questions` and `proof`.",
   "`business`: `name` as it calls itself; `category`, what it is, in two to five words; `sells`, up to eight things it sells, in its words, the main ones first; `town`, the one town or city it serves, null where it serves several or sells online; `country`, the two-letter code of the country its customers are in, null where nothing says; `competitors`, other businesses or products these pages name as alternatives to it, usually none; `tone`, how the pages speak to a customer, in one plain sentence that says whether they write as \"we\", \"I\" or by name.",
   "Each of `questions` is what one real customer would type to ChatGPT when they want somebody to buy from and do not know this business. They want a name back: a place, a firm, a person or a product. Check each one before you keep it: if a good answer could be given without naming anyone, it asks for advice and is not one. Whether something is worth doing, how to do it, what is a good way to do it, what it should cost and which kind to choose are all advice. This business itself is the name they get: a customer, a partner, a member or an example these pages show is another business, and what is said of it answers nothing here.",
   "`need` comes first: who asks, what they need and what makes theirs different, in at most twelve words. It is a need people go looking for a business over: the job they want done, the meal, the thing or the tool. How a business takes payment, answers messages or keeps its records is never such a need, unless that is what it sells. No page of this website may already be about it. A business writes a page for each thing it sells, so the plain question for a service or a product is nearly always taken. Look instead where no page looks: one kind of customer, an occasion, a place it serves, a time, a size, a diet, something that has gone wrong, or two of its offers wanted together. The facts are there, in the detail of a page about something else, or on two or three pages at once. On a website of one page nothing but that page's own main subject is taken.",
   "`question` says it aloud: one sentence, at most 16 words, one need and one clause, as this customer would say it to a friend, in words that people outside the trade use every day. It asks who, where or which one, so that it plainly wants a name, with the town or area where the business serves one. Never this business's name, never its headings, slogans or its own words for a service, never a keyword phrase with a question word in front, never today, tonight, this week or a season.",
-  "`title` is the title of the page that would answer it on this business's own website: what this customer gets and where, by the name of the town or area `question` names and never as \"here\", in the customer's own words for it, at most 60 characters. It is a statement and not a question, does not repeat `question`, never reads as the name of a feature or a department, and holds no price or other figure, no year and no praise.",
+  "`title` is the title of the page that would answer it on this business's own website: what this customer gets and where, by the name of the town or area `question` names and never as \"here\", in the customer's own words for it, at most 60 characters. It is a statement and not a question, does not repeat `question`, never reads as the name of a feature or a department, and holds no price or other figure, no year and no praise. Where `facts` only tell of one job or one customer, it says that this was done, not that it is a service.",
   `\`facts\` are two to five passages that answer it, most decisive first, one of them the thing that makes this business an answer: \`words\` copied exactly, character for character, at most 30 words, from the page at \`url\`. Return no question whose need the pages do not meet in so many words: that it might is not enough. ${REACHES_NO_FURTHER}`,
+  "`proof` comes last: up to four passages that name something a stranger could check of this business before buying, the strongest first. They are a body, a scheme or a register that has checked it, a certificate or an award, by its name; its reviews, with where they stand or their score; and a customer it names or a job it finished, where that fits one of your `questions`. `url` and `words` are as in `facts`. Its own praise of itself, an award it does not name, a demo and what is said of another business are none. Return it empty where the pages hold none.",
   "Write in the language the pages are in unless `locale` names one. They are all different needs, the one customers most often have first. `taken`, where given, are questions already turned down, each with why: return none of them, nor the same need in other words.",
 ].join(" ");
 
@@ -174,23 +178,30 @@ export async function chooseQuestion(c: CostContext, site: SiteRead): Promise<Me
   if (first.kind === "unmeasured") return first;
   const one = await judge(first.value);
   if (one.kind === "unmeasured") return one;
-  let verdicts = one.value;
+  let verdicts = one.value, proof = first.value.proof;
   // Nothing open: asked again, told what was turned down and why.
   if (site.told !== true && !verdicts.some((each) => each.refused === null)) {
     const again = await propose(verdicts);
     const two = again.kind === "unmeasured" ? again : await judge(again.value);
     if (two.kind === "unmeasured") return two;
     verdicts = [...two.value, ...verdicts];
+    if (again.kind !== "unmeasured") proof = [...again.value.proof, ...proof];
   }
   const open = verdicts.filter((each) => each.refused === null);
   const best = open[0];
   return measured({
     verdicts,
-    chosen: best === undefined ? null : { question: best.question.trim(), title: best.title.trim(), passages: best.facts, nextQuestions: open.slice(1, 3).map((each) => each.question.trim()), laterQuestions: open.slice(3).map((each) => ({ question: each.question.trim(), words: each.facts[0]!.words, url: site.told ? null : each.facts[0]!.url })), business: businessOf(site, first.value.business) },
+    chosen: best === undefined ? null : { question: best.question.trim(), title: best.title.trim(), passages: best.facts, proof: proofOf(site, proof), nextQuestions: open.slice(1, 3).map((each) => each.question.trim()), laterQuestions: open.slice(3).map((each) => ({ question: each.question.trim(), words: each.facts[0]!.words, url: site.told ? null : each.facts[0]!.url })), business: businessOf(site, first.value.business) },
   }, new Date());
 }
 
 const said = (items: readonly string[], most: number): string[] => [...new Set(items.map((item) => item.trim()).filter((item) => item !== ""))].slice(0, most);
+
+/** Each as its page writes it. The visitor's own words stand on no page a reader could check. */
+function proofOf(site: SiteRead, read: Read["proof"]): Passage[] {
+  const held = site.told ? [] : read.flatMap((passage) => found(passage, site.pages) ?? []);
+  return held.filter((passage, i) => held.findIndex((other) => fold(other.words) === fold(passage.words)) === i).slice(0, 4);
+}
 
 function businessOf(site: SiteRead, read: Read["business"]): FirstPageBusiness {
   const code = read.country?.trim().toUpperCase() ?? null;

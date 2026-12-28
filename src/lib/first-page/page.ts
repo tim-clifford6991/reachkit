@@ -1,6 +1,6 @@
 // Writes the page with the paid pipeline's own writer, checks and one fix call, from the site's own words alone. Nothing here
 // reaches the drafts table: the row lives in memory and is handed back for whoever keeps it.
-import { FIRST_PAGE } from "@/lib/config/constants";
+import { FIRST_PAGE, KNOWLEDGE_BASE } from "@/lib/config/constants";
 import type { CostContext } from "@/lib/costs";
 import { modelInstruction } from "@/lib/locale/language";
 import { siteLinkTargets, urlKey, type LinkTarget } from "@/lib/generate/links/select";
@@ -13,7 +13,7 @@ import { storeScope, type DraftRow, type GenerateStore } from "@/lib/generate/st
 import { chooseVoice } from "@/lib/generate/voice/register";
 import { measured } from "@/lib/measure/measured";
 import type { Opportunity } from "@/lib/opportunities/types";
-import { derivePurpose } from "@/lib/site-profile/purpose";
+import { derivePurpose, reachRank } from "@/lib/site-profile/purpose";
 import { fold, found, type Chosen } from "./question";
 import { partOf, sharesOf, type SiteRead } from "./read";
 import type { FirstPage } from "./types";
@@ -46,7 +46,10 @@ export interface Brief {
 export function briefOf(site: SiteRead, chosen: Chosen, at: Date): Brief {
   const { business, question } = chosen;
   const locale = { country: business.country, language: business.language };
-  const inventory = site.pages.map((page) => ({ url: page.url, title: page.title, h1: page.h1, purpose: derivePurpose(page) }));
+  const { passages, proof = [] } = chosen;
+  // A page with next to nothing on it is linked only for a fact it holds, or where a customer gets in touch.
+  const worthOpening = (page: SiteRead["pages"][number]) => page.text.length >= KNOWLEDGE_BASE.PAGE_MIN_CHARS || derivePurpose(page) === "contact" || reachRank(page.url, "book") >= 0 || [...passages, ...proof].some((passage) => passage.url === page.url);
+  const inventory = site.pages.filter(worthOpening).map((page) => ({ url: page.url, title: page.title, h1: page.h1, purpose: derivePurpose(page) }));
   const pages = pagesFor(site, chosen);
   const near = siteLinkTargets({ domain: site.domain, inventory, query: `${question} ${chosen.title}`, selfUrl: null });
   const linked = new Set(near.map((link) => urlKey(link.url)));
@@ -64,7 +67,7 @@ export function briefOf(site: SiteRead, chosen: Chosen, at: Date): Brief {
       ...(modelInstruction(locale) === null ? {} : { locale }),
       target: { question, searches: [question], title: chosen.title },
       business: { name: business.name, domain: site.domain, category: business.category, byline: business.name, voice: business.tone, market: null, rivals: [...business.competitors] },
-      profile: { job: business.category, products: business.sells, audience: [], promises: [], vocabulary: [] },
+      profile: { job: business.category, products: business.sells, audience: [], promises: [], vocabulary: [], ...(proof.length === 0 ? {} : { knowledge: { offerings: [], differentiators: [], audience: [], problems: [], proof: proof.map(({ url, words }) => ({ text: words, from: url })), questions: [], integrations: [], places: [], byline: null } }) },
       neverClaim: [],
       facts: chosen.passages.map(({ url, words }) => ({ passage: words, url, readAt: readAt.get(url)! })),
       claims: [],
