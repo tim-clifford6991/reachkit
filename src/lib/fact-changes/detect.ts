@@ -250,19 +250,22 @@ export function movedOn(change: Pick<FactChange, "old" | "now"> & { until: strin
   return sentences(change.now, language).some((sentence) => sentence.figures.some((figure) => figure.kind === "price" && (withoutDays(sentence.text) !== sentence.text || figure.values.some((value) => change.old.includes(value)))) && page.includes(fold(withoutDays(sentence.text))));
 }
 
-/** The prices of a change's own unit that its new sentence gives beside the old ones: what follows. */
-const following = (change: Pick<FactChange, "now" | "unit">, old: readonly string[], language: Language): string[] =>
-  figuresIn(change.now, language).filter((figure) => figure.kind === "price" && figure.key === change.unit).flatMap((figure) => figure.values).filter((value) => !old.includes(value));
+/** The prices of a change's own unit that its new sentence gives beside the old ones, "€79 or €790" too: what follows. */
+const following = (change: FactChange, language: Language): string[] =>
+  figuresIn(change.now, language, true).filter((figure) => figure.kind === "price" && figure.key === change.unit).flatMap((figure) => figure.values).filter((value) => !change.old.includes(value));
 
-/** The changes with each offer once, however many pages give its last day: same unit, old price and day, and no other price after it.
+/** Whether two changes tell of one offer, however many of its prices each was read with: same unit, an old price in common, and a next one, where `one` names any. */
+export function sameOffer(one: FactChange, change: FactChange, language: Language): boolean {
+  const next = following(one, language);
+  return one.unit === change.unit && one.old.some((value) => change.old.includes(value)) && (next.length === 0 || following(change, language).some((value) => next.includes(value)));
+}
+
+/** The changes with each offer once, however many pages give its last day: the same offer, old prices and day.
  *  One naming the next price is kept before one naming none, then the first address, so every round keeps the same set. */
 export function oneAnOffer(changes: readonly FactChange[], language: Language): FactChange[] {
-  const nextOf = (change: FactChange) => following(change, change.old, language), kept: FactChange[] = [];
-  const dated = changes.filter((change) => change.until !== undefined).sort((x, y) => Number(nextOf(x).length === 0) - Number(nextOf(y).length === 0) || (x.url < y.url ? -1 : 1));
-  for (const change of dated) {
-    const next = nextOf(change);
-    if (!kept.some((one) => one.unit === change.unit && one.until === change.until && one.old.join("/") === change.old.join("/") && (next.length === 0 || nextOf(one).some((value) => next.includes(value))))) kept.push(change);
-  }
+  const unnamed = (change: FactChange) => Number(following(change, language).length === 0), kept: FactChange[] = [];
+  const dated = changes.filter((change) => change.until !== undefined).sort((x, y) => unnamed(x) - unnamed(y) || (x.url < y.url ? -1 : 1));
+  for (const change of dated) if (!kept.some((one) => one.until === change.until && one.old.join("/") === change.old.join("/") && sameOffer(change, one, language))) kept.push(change);
   return changes.filter((change) => change.until === undefined || kept.includes(change));
 }
 
@@ -270,8 +273,7 @@ export function oneAnOffer(changes: readonly FactChange[], language: Language): 
  *  follows is the same. One its own page sold since under another end, or none, is a new change. */
 export function asEndedOffer(change: FactChange, dated: readonly (FactChange & { until: string })[], reads: readonly PageRead[], now: Date, language: Language): FactChange {
   if (change.kind !== "price" || change.until !== undefined) return change;
-  const follows = (one: FactChange) => ((named) => named.length === 0 || following(change, one.old, language).some((value) => named.includes(value)))(following(one, one.old, language));
-  const offer = dated.filter((one) => one.until < localDay(now, "UTC") && one.unit === change.unit && one.old.every((value) => change.old.includes(value)) && follows(one)).sort((x, y) => (x.until < y.until ? 1 : -1))[0];
+  const offer = dated.filter((one) => one.until < localDay(now, "UTC") && sameOffer(one, change, language)).sort((x, y) => (x.until < y.until ? 1 : -1))[0];
   if (offer === undefined) return change;
   const extended = figuresIn(change.now, language).some((figure) => figure.values.some((value) => offer.old.includes(value))) && daysNear(change.now, now).some((day) => day > addDays(offer.until, 1));
   return extended || reads.some((read) => address(read.url) === address(offer.url) && localDay(read.at, "UTC") > offer.until && movedOn(offer, read.text, read.at, language)) ? change : { ...change, until: offer.until, offer: offer.key };
