@@ -345,21 +345,31 @@ describe.each(["owner@example.com", "customer@example.com"])("a changed fact's c
   const named = (from: number, to: number) => Array.from({ length: to - from }, (_, n) => String(from + n).padStart(2, "0"));
   const plan = (n: number, words: number) => (price: number) => `<p>Plan ${n} costs €${49 + price} a month ${"word ".repeat(words)}.</p>`;
 
-  it.runIf(email !== "owner@example.com")("thirty changed pages, room for thirteen a pass: each is judged by the third, and none is bought again after", async () => {
-    const seen = await weeks(Array.from({ length: 30 }, (_, n) => plan(n, 85)), 5, () => false);
-    expect(seen.map(({ raised, left }) => [raised, left])).toEqual([[named(0, 13), named(13, 30)], [named(0, 26), named(26, 30)], [named(0, 30), []], [named(0, 30), []], [named(0, 30), []]]);
-    expect(seen.slice(3).map(({ calls }) => calls)).toEqual([0, 0]);
+  it.runIf(email !== "owner@example.com")("fifty-five changed pages, twenty-four a pass: each is judged by the third, and none is bought again after", async () => {
+    const seen = await weeks(Array.from({ length: 55 }, (_, n) => plan(n, 85)), 4, () => false);
+    expect(seen.map(({ raised, left }) => [raised, left])).toEqual([[named(0, 24), named(24, 55)], [named(0, 48), named(48, 55)], [named(0, 55), []], [named(0, 55), []]]);
+    expect(seen.map(({ calls }) => calls)).toEqual([6, 6, 2, 0]);
   });
 
-  it.runIf(email !== "owner@example.com")("a page that always fails, larger than most of a pass's room, waits behind the pages not yet asked", async () => {
-    const seen = await weeks([plan(0, 1160), ...Array.from({ length: 5 }, (_, n) => plan(n + 1, 85))], 3, (sent) => sent.includes("Plan 0 "));
-    expect(seen.map(({ raised, left }) => [raised, left])).toEqual([[[], named(0, 6)], [named(1, 6), ["00"]], [named(1, 6), ["00"]]]);
+  it.runIf(email !== "owner@example.com")("a page that always fails takes neither its call's other pages with it nor the pass", async () => {
+    const seen = await weeks(Array.from({ length: 30 }, (_, n) => plan(n, 20)), 4, (sent) => sent.includes("Plan 0 "));
+    expect(seen.map(({ raised, left }) => [raised.length, left.includes("00")])).toEqual([[11, true], [28, true], [29, true], [29, true]]);
+    expect(Math.max(...seen.map(({ calls }) => calls))).toBe(6);
   });
 
-  it.runIf(email !== "owner@example.com")("a menu too long for one answer, and for a pass's room, is judged in parts; only a part that failed is asked again", async () => {
-    const menu = (price: number) => Array.from({ length: 60 }, (_, n) => `<p>Dish ${"of the house ".repeat(8)}${n}: €${100 + n + price}.</p>`).join("");
-    const seen = await weeks([menu], 2, (sent, now) => (sent.match(/"sentence"/g) ?? []).length > 25 || (now === 1 && /"values":\["159"\]/.test(sent)));
-    expect(seen.map(({ raised, left, calls }) => [raised.length, left, calls])).toEqual([[55, ["00"], 5], [60, [], 1]]);
+  it.runIf(email !== "owner@example.com")("a menu of more parts than a pass buys waits behind the pages not yet asked, and is then asked only for the parts it lacks", async () => {
+    const menu = (price: number) => Array.from({ length: 200 }, (_, n) => `<p>Dish${n} of the house €${4000 + n + price}.</p>`).join("");
+    const seen = await weeks([menu, plan(1, 85), plan(2, 85)], 3, () => false);
+    expect(seen.map(({ raised, left, calls }) => [raised.length, left, calls])).toEqual([[90, named(0, 3), 6], [167, ["00"], 6], [202, [], 3]]);
+  });
+
+  it.runIf(email !== "owner@example.com")("past the step's time no call is asked, its page waits, and the pass's calls are counted over its rounds", async () => {
+    const round = (untilMs: number) => correctChangedFacts({ siteId: "s1", domain: "reachkit.app", scanId: "scan-2", now: new Date("2026-12-07T05:00:00.000Z"), untilMs });
+    await round(Date.now() - 1);
+    expect([createMock.mock.calls.length, Object.keys(JSON.parse(String(db.rows("ops_events").at(-1)!.read)).left)]).toEqual([0, ["https://reachkit.app/pricing"]]);
+    createMock.mockReset().mockRejectedValue(new Error("down"));
+    for (let n = 0; n < 9; n++) await round(Date.now() + 60_000);
+    expect(createMock.mock.calls.length).toBe(6);
   });
 
   it("stores one set, one undated version of the page, one detection call and one correction call; a later run after it publishes adds nothing", async () => {

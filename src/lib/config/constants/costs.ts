@@ -65,7 +65,7 @@ export const CAPS = Object.freeze({
 
 /** Cents of `CAPS.WEEK_C` the weekly pass, its typing and its top-up leave unspent for the steps that must run
  *  after them: the week's titles (~3¢ reserved) and the Monday commit's target SERPs (2¢) always find room, and the changed-fact
- *  calls, last of the three, the ~2¢ left: their fullest pass is ~2.5¢, and a page whose call is refused waits for the next. */
+ *  calls, last of the three, the ~2¢ left: reachkit.app's fullest pass is ~2.5¢, and a page whose call is refused waits for the next. */
 export const WEEK_AFTER_C = 7;
 
 /** The product-wide ceiling for one UTC day, in cents: `baseC` plus
@@ -275,9 +275,9 @@ export const INFERENCE_MAX_OUTPUT_TOKENS = Object.freeze({
   /** The places a changed fact stands on one live page, each rewritten to the new sentence: up to ~12 titles, cells or
    *  sentences of ~60 tokens on reachkit.app's pages; 1,024 out is 0.5¢, inside the page's 2¢. */
   "generate.fact_correct": 1024,
-  /** `{ changes }` for at most `FACT_CHANGE_CALL_CHARS` of a site's changed pages: a change of every figure a page lost, each
-   *  with its new sentence, is ~800 on the fullest call of reachkit.app's pages. An attempt reserves ~0.9¢ at the Haiku price. */
-  "generate.fact_change": 1200,
+  /** `{ changes }` for one `FACT_CHANGE_CALL`: ~45 tokens for each lost price or count with its new sentence, ~80 for a long one.
+   *  ~580 on the fullest call of reachkit.app's pages; a call reserves ~1¢ at the Haiku price. */
+  "generate.fact_change": 1500,
   /** The market ReachKit concludes for a site: every list at its schema's most (4 synonyms, 5 differentiators, 6 not
    *  our market, 4 watch) and buyer, job and reason a long sentence each is ~3,700 characters, ~1,250 tokens at a
    *  German word's 3 a token; 900 cut answers off. 1 800 reserves 1.8¢ an attempt at the Sonnet price, 0.9¢ more. */
@@ -322,6 +322,8 @@ export const INFERENCE_ATTEMPTS: Readonly<Partial<Record<keyof typeof INFERENCE_
   "topic-fit": 1,
   // Missed titles are asked again at the site's next daily run.
   "topic-title": 1,
+  // A page whose answer was missed waits for the next pass.
+  "generate.fact_change": 1,
   // A missed pick reads the results in their order.
   "generate.source_pick": 1,
   "rival-inference": 1,

@@ -65,6 +65,13 @@ export async function citedFacts(siteId: string): Promise<CitedFact[]> {
   return facts.flatMap((fact) => (typeof fact?.passage === "string" && typeof fact.url === "string" && !kept.some((was) => was.includes(fact.passage as string)) ? [{ passage: fact.passage, url: fact.url }] : []));
 }
 
+/** The changed-fact calls this pass has bought, in every round and retry of its step. */
+export async function callsBought(scanId: string): Promise<number> {
+  const { data, error } = await dbAdmin().from("fetches").select("id").eq("scan_id", scanId).eq("source", "generate.fact_change");
+  if (error) throw new Error(`fact-changes: could not count the pass's calls: ${error.message}`);
+  return (data ?? []).length;
+}
+
 /** How far the site's last pass before this one judged; `null` where none has said. */
 export async function lastJudged(siteId: string, scanId: string): Promise<Judged | null> {
   const read = (await opsEvents("facts_judged", { siteId, notCode: scanId }, { newest: true, limit: 1 }))[0]?.read;
