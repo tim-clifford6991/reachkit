@@ -418,7 +418,7 @@ describe("the free first page", () => {
     expect(some.profile!.knowledge!.proof).toEqual([{ text: CHECKED, from: `${HOME}pruefung` }]);
     // Proof is whole words and numbers, also where a script sets no spaces; a fact is found as before.
     const { found } = await import("@/lib/first-page/question");
-    const on = (text: string, words: string, whole = true) => found({ url: HOME, words }, [{ url: HOME, title: "", h1: "", text, readAt: "" }], whole)?.words ?? null;
+    const on = (text: string, words: string, whole = true) => found({ url: HOME, words }, [{ url: HOME, text }], whole)?.words ?? null;
     for (const [text, words] of [["We are unregistered.", "registered"], ["We are non-registered.", "registered"], ["Rated 4.5 stars", "5 stars"], ["Rated 4.8", "Rated 4"]] as const) expect([on(text, words), on(text, words, false)]).toEqual([null, words]);
     expect([on("unregistered, now registered.", "registered"), on("当店は東京都の認定店です。", "東京都")]).toEqual(["registered", "東京都"]);
     const keys = (pack: typeof none) => templateOf(pack).sections.map((section) => section.key);
