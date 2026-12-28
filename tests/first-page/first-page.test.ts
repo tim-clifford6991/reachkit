@@ -344,12 +344,43 @@ describe("the free first page", () => {
 
   it("takes no wording that lost the town the business serves, and any other as put", async () => {
     const { judged } = await import("@/lib/first-page/question");
-    const site = [{ url: HOME, title: "", h1: "", text: LAST, readAt: "" }], verdict = (ANSWERS["first-page_judge"] as { verdicts: Parameters<typeof judged>[1] }).verdicts[3]!;
+    const site = [{ url: HOME, title: "", h1: "", text: `${LAST} Ottersbach`, readAt: "" }], verdict = (ANSWERS["first-page_judge"] as { verdicts: Parameters<typeof judged>[1] }).verdicts[3]!;
     const put = { ...verdict, index: 0, ask: "Wer backt eine Torte ohne Gluten?", title: "Torten ohne Gluten" }, own = asked(QUESTION, TITLE);
     expect(judged([own], [put], site, "Ottersbach")).toMatchObject([{ question: QUESTION, title: TITLE, refused: null }]);
     // Several towns or none; and a title that is none is not kept for its town.
     expect(judged([own], [put], site, null)).toMatchObject([{ question: put.ask, title: put.title, refused: null }]);
     expect(judged([asked(QUESTION, "24 Torten aus Ottersbach")], [put], site, "Ottersbach")).toMatchObject([{ question: QUESTION, title: put.title, refused: null }]);
+  });
+
+  it.each([
+    ["Frankfurt am Main", "Wer backt in Frankfurt am Samstag Torten?", "Wer backt samstags Torten?", "Wer backt samstags in Frankfurt Torten?"],
+    ["Bad Homburg vor der Höhe", "Wer saniert ein Bad in Bad Homburg?", "Wer saniert ein Bad in Homburg?", "Wer macht in Bad Homburg das Badezimmer neu?"],
+    ["Newcastle upon Tyne", "Who fits radiators in Newcastle?", "Who fits radiators near me?", "Which Newcastle plumber fits radiators?"],
+    ["Stratford-upon-Avon", "Which Stratford cafe opens early?", "Which cafe opens early?", "Where in Stratford is a cafe open early?"],
+    ["Royal Tunbridge Wells", "Who mends boilers in Tunbridge Wells?", "Who mends boilers in Tunbridge?", "Who repairs boilers in Tunbridge Wells?"],
+    // A short part alone is no town, so nothing is lost.
+    ["Bad Homburg", "Wer saniert mein Bad?", null, "Wer macht die Dusche neu?"],
+    ["New Romney", "New radiators: who fits them?", null, "Who fits radiators?"],
+    ["St Albans", "Who near St Mary's church mends boilers?", null, "Who mends boilers?"],
+  ])("keeps %s as the first wording names it", async (town, was, lost, kept) => {
+    const { judged } = await import("@/lib/first-page/question");
+    const site = [{ url: HOME, title: "", h1: "", text: `${LAST} ${town}`, readAt: "" }], verdict = (ANSWERS["first-page_judge"] as { verdicts: Parameters<typeof judged>[1] }).verdicts[3]!;
+    const as = (ask: string) => judged([asked(was, TITLE)], [{ ...verdict, index: 0, ask, title: "" }], site, town);
+    if (lost !== null) expect(as(lost)).toMatchObject([{ question: was, refused: null }]);
+    expect(as(kept)).toMatchObject([{ question: kept, refused: null }]);
+  });
+
+  it("holds on to no town the pages do not say, and to no part of a name too long for a town", async () => {
+    const { judged } = await import("@/lib/first-page/question");
+    const verdict = (ANSWERS["first-page_judge"] as { verdicts: Parameters<typeof judged>[1] }).verdicts[3]!, was = "Wer backt in Frankfurt Torten?", put = "Wer backt Torten?";
+    const as = (town: string, text: string) => judged([asked(was, TITLE)], [{ ...verdict, index: 0, ask: put, title: "" }], [{ url: HOME, title: "", h1: "", text: `${LAST} ${text}`, readAt: "" }], town)[0]!.question;
+    expect(as("Frankfurt", "")).toBe(put);
+    expect(as("Frankfurt am Main", "")).toBe(put);
+    // The pages may write only the short form.
+    expect(as("Frankfurt am Main", "Backstube in Frankfurt")).toBe(was);
+    const long = "Frankfurt und viele andere Orte im ganzen Land";
+    expect(as(long, long)).toBe(was);
+    expect(as(`${long} dazu`, `${long} dazu`)).toBe(put);
   });
 
   it("asks for the visitor's own words where every question has its page, and repeats none of theirs", async () => {
