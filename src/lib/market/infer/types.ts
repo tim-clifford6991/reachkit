@@ -138,6 +138,9 @@ export interface StoredMarket {
   /** When a pass last reached a conclusion on the rivals, ISO: a re-check the cap refused or that
    * failed leaves it as it was. */
   rivalsCheckedAt?: string;
+  /** When the customer said the market adopted at `adoptedAt` is right, or corrected what stands beside it, ISO.
+   * A mark, never an override: every check goes on, and a newly adopted market has none. */
+  confirmedAt?: string;
 }
 
 export const EMPTY_STORED_MARKET: StoredMarket = Object.freeze({

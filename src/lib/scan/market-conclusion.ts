@@ -437,8 +437,7 @@ export async function recheckRivals(a: {
     stored: {
       ...settled.next,
       ...(first ? { lastChange: stored.lastChange ?? null } : {}),
-      // With no rival stored the re-check stays due, so the writer is not left without any for a month.
-      ...((settled.next.current?.rivals.length ?? 0) > 0 ? { rivalsCheckedAt: checkedAt } : {}),
+      rivalsCheckedAt: checkedAt,
     },
     ...(settled.changed ? { competitors: settled.rivals } : {}),
   }, site);

@@ -68,7 +68,7 @@ function listOf(form: FormData): BusinessList | undefined {
  * rather than from the form. A request with no session is sent to sign-in,
  * the same road every other `(account)` write takes.
  */
-async function write(change: (stored: BusinessEdits) => BusinessEdits): Promise<SettingAnswer> {
+async function write(change: (stored: BusinessEdits) => BusinessEdits, answersOverview = false): Promise<SettingAnswer> {
   const { appAccountForWrite } = await import("../_session/account");
   const resolved = await appAccountForWrite();
   if (!resolved.ok) redirect(SIGNIN_PATH);
@@ -90,6 +90,8 @@ async function write(change: (stored: BusinessEdits) => BusinessEdits): Promise<
       edits,
       seen: seenNow({ profile: facts.profile, market: facts.market }),
     });
+    // Corrected here, so Overview does not ask again. The change is stored whatever becomes of the mark.
+    if (answersOverview) await (await import("@/lib/market/infer/stored")).confirmMarket(account.siteId).catch(() => false);
     const { recordSettingsChanges } = await import("@/lib/fact-changes/settings");
     recorded = await recordSettingsChanges(account.siteId, stored, edits);
   } catch {
@@ -150,7 +152,7 @@ export async function saveBusinessListAction(form: FormData): Promise<SettingAns
       next = { ...next, added: withEntry(next.added, list, entry), removed: withoutEntry(next.removed, list, entry) };
     }
     return next;
-  });
+  }, list === "products");
 }
 
 /**

@@ -366,6 +366,17 @@ export const OVERVIEW_COPY = Object.freeze({
   "overview.tile.short.visits": "Visits",
   "overview.detail.checked": "Checked {date}",
 
+  // ── What the first check read of the business, asked once; the rows' names are Settings' own.
+  "overview.business.title": "Did We Get Your Business Right?",
+  "overview.business.lead": "We write your next pages from this.",
+  "overview.business.confirm": "Yes, That’s Right",
+  "overview.business.confirmed": "Saved. Change it any time in Settings › Your Business.",
+  "overview.business.sells.none": "We couldn’t tell from your website.",
+  "overview.business.competitors.none": "We found none. Add one if you know its website.",
+  "overview.business.competitors.unchecked": "Not checked yet. We look again on {due}.",
+  "overview.business.first-page": "Your first page already uses this.",
+  "overview.business.first-page.open": "Read or Stop It",
+
   // ── A changed business fact, beside the Monday mail's own words for it.
   "overview.facts.going": "This change is going live now, so it can’t be stopped. Once it’s done, you can edit any page yourself.",
   "overview.facts.refused": "That didn’t work, so this change is still planned. Press Stop This Change again.",

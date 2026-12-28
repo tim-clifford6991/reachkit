@@ -96,11 +96,11 @@ const EMPTY: LineValue = { kind: "empty", text: copy("settings.line.empty") };
 /** For a list the customer types: nothing was ever going to be read. */
 const NONE_ADDED: LineValue = { kind: "empty", text: copy("settings.line.empty.added") };
 
-function textValue(text: string | null | undefined): LineValue {
+export function textValue(text: string | null | undefined): LineValue {
   return text == null || text.trim() === "" ? EMPTY : { kind: "text", text: clipped(text), full: text };
 }
 
-function listValue(items: readonly { text: string }[] | readonly string[], empty = EMPTY): LineValue {
+export function listValue(items: readonly { text: string }[] | readonly string[], empty = EMPTY): LineValue {
   const texts = items.map((item) => (typeof item === "string" ? item : item.text));
   if (texts.length === 0) return empty;
   const first = texts.slice(0, 2).join(SEP);

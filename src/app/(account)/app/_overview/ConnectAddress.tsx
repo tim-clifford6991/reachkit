@@ -39,6 +39,8 @@ export function ConnectAddress(p: {
   page: WaitingPage | null;
   timeZone: string;
   today: Date;
+  /** What stands between the connect card and the page it holds up. */
+  children?: React.ReactNode;
 }): React.JSX.Element {
   const { record } = p.connect;
   const { broken } = p.connect;
@@ -82,6 +84,8 @@ export function ConnectAddress(p: {
           {securing ? null : <SendSteps host={record.name} again={broken} words={words} />}
         </div>
       </section>
+
+      {p.children}
 
       <ConnectWaiting page={p.page} broken={broken} />
     </>

@@ -30,7 +30,7 @@ const { saveCategory, saveDomain, saveLocale, saveRivals } = await import("@/lib
 const { afterSave } = await import("@/app/(account)/app/_shell/written");
 const { copy } = await import("@/lib/presentation/copy");
 const { concludeMarketForPass, recheckRivals } = await import("@/lib/scan/market-conclusion");
-const { readSiteMarket, writeSiteMarket } = await import("@/lib/market/infer/stored");
+const { confirmMarket, readSiteMarket, writeSiteMarket } = await import("@/lib/market/infer/stored");
 
 beforeEach(() => {
   db.reset();
@@ -132,6 +132,46 @@ describe("an edit saved while a check runs", () => {
     expect(pass?.category ?? null).toBe(concluded);
     expect(await readSiteMarket("site-1")).toMatchObject({ ...locale, stored: { current: concluded === null ? null : { category: concluded } } });
   });
+});
+
+it("the customer's answer stands for the market it was given for, overrides nothing, and a changed market has none", async () => {
+  const site1 = async () => (await readSiteMarket("site-1"))!.stored;
+  const check = (at: string) => concludeMarketForPass({ siteId: "site-1", domain: "acme.test", scanId: at, cost: {} as never, pages: [{ url: "https://acme.test/", title: "Acme", text: "Acme" }], stopNow: () => null, at: new Date(at), measuredIn: { country: "US", language: "en" } });
+  db.seed("sites", [site({ category: null, country: "US", language: "en" })]);
+  await check("2026-09-07T06:00:00.000Z");
+  const { adoptedAt } = await site1();
+  expect(await confirmMarket("site-1", "2026-09-01T06:00:00.000Z")).toBe(false);
+  expect(await confirmMarket("site-1", adoptedAt!)).toBe(true);
+  await check("2026-09-14T06:00:00.000Z");
+  expect(await site1()).toMatchObject({ adoptedAt, confirmedAt: expect.any(String), categoryOverridden: false, rivalsOverridden: false });
+
+  await saveCategory({ siteId: "site-1", category: "bookkeeping software" });
+  await saveRivals({ siteId: "site-1", rivals: [{ domain: "theirs.com", origin: "typed" }] });
+  await check("2026-09-15T06:00:00.000Z");
+  expect(await site1()).toMatchObject({ adoptedAt: "2026-09-15T06:00:00.000Z", current: { category: "bookkeeping software" } });
+  expect((await site1()).confirmedAt).toBeUndefined();
+});
+
+it("an answer keeps what a check stores while it lands, and answers no market it was not shown", async () => {
+  const market = { current: { category: "bookkeeping software", rivals: [] as object[] }, adoptedAt: "2026-09-07T06:00:00.000Z" };
+  /** One press, with `meanwhile` stored after each of its first `times` reads. */
+  const press = async (meanwhile: (n: number) => object, times: number) => {
+    db.seed("sites", [site({ category: "bookkeeping software", market })]);
+    const client = db.client as { from(table: string): unknown }, from = client.from;
+    let calls = 0;
+    const spy = vi.spyOn(client, "from").mockImplementation((table) => {
+      calls += 1;
+      if (calls % 2 === 0 && calls / 2 <= times) db.rows("sites")[0]!.market = { ...market, ...meanwhile(calls / 2) };
+      return from(table);
+    });
+    const saved = await confirmMarket("site-1", market.adoptedAt).finally(() => spy.mockRestore());
+    return [saved, db.rows("sites")[0]!.market];
+  };
+  const checked = (n: number) => ({ current: { ...market.current, rivals: RIVALS }, rivalsCheckedAt: `2026-09-14T06:00:0${n}.000Z` });
+  expect(await press(checked, 1)).toEqual([true, { ...market, ...checked(1), confirmedAt: expect.any(String) }]);
+  expect(await press(checked, 2)).toEqual([false, { ...market, ...checked(2) }]);
+  const adopted = { adoptedAt: "2026-09-14T06:00:00.000Z" };
+  expect(await press(() => adopted, 1)).toEqual([false, { ...market, ...adopted }]);
 });
 
 it("the country a check read is stored only where none is saved, and only at the address it read", async () => {
