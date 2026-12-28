@@ -263,6 +263,7 @@ export async function generateDraft(c: CostContext, a: GenerateInputs): Promise<
     language: pack.locale?.language ?? "en",
     names: [...names, ...pack.products.map((product) => product.domain.split(".")[0] ?? "")],
     unclaimed: unclaimedSuperlatives(pack),
+    wholeAnswer: pack.first !== undefined,
   };
   const live = pack.pages.flatMap((page) => (page.status === "published" && page.url != null && page.title !== null ? [{ url: page.url, label: page.title }] : []));
   // A fact of the knowledge base links the page it was read from, as a passage does.
@@ -279,16 +280,19 @@ export async function generateDraft(c: CostContext, a: GenerateInputs): Promise<
     const parts = grounding === undefined ? asWritten : withFitFact(asWritten, { pack, template, businessName: a.site.businessName });
     const doing = parts.sections.map((section) => (section.key === "steps" ? { ...section, body: withoutOwnSteps(section.body, tidy.title, { template, businessName: a.site.businessName, domain: a.site.domain }) } : section));
     const shaped = layoutPage({ ...parts, sections: doing }, template, tidy);
-    // With no passage of its own, the page names the business nowhere: not in its body, its FAQ or its closing line.
-    const quiet = (text: string): boolean => grounding !== undefined || !namesBrand(text, a.site);
+    // With no passage of its own, the page names the business nowhere: not in its body, its FAQ or its closing line. The free first page is the business's own.
+    const saysName = grounding !== undefined || pack.first !== undefined;
+    const quiet = (text: string): boolean => saysName || !namesBrand(text, a.site);
     const glance = tabledHeading(template, shaped.sections);
     // The writer's notes about its pack or brief go before any check reads the page.
-    const notes = withoutWriterNotes(shaped.body.bodyMarkdown, shaped.faq, languagePack(pack.locale?.language ?? "en").writerNotes, glance);
-    const laid = { ...shaped, body: { ...shaped.body, bodyMarkdown: withNamedSourcesLinked(notes.markdown, pack.claims, pack.locale?.language ?? "en", glance) }, faq: notes.faq.filter((entry) => quiet(`${entry.question} ${entry.answer}`)), closing: quiet(shaped.closing) ? shaped.closing : "" };
+    // In the free first page's short answer one is refused, never cut out.
+    const box = pack.first === undefined ? "" : `${shaped.body.bodyMarkdown.split("\n:::", 1)[0]!}\n:::`;
+    const notes = withoutWriterNotes(shaped.body.bodyMarkdown.slice(box.length), shaped.faq, languagePack(pack.locale?.language ?? "en").writerNotes, glance);
+    const laid = { ...shaped, body: { ...shaped.body, bodyMarkdown: withNamedSourcesLinked(box === "" ? notes.markdown : `${box}\n\n${notes.markdown.trimStart()}`, pack.claims, pack.locale?.language ?? "en", glance) }, faq: notes.faq.filter((entry) => quiet(`${entry.question} ${entry.answer}`)), closing: quiet(shaped.closing) ? shaped.closing : "" };
     const own = laid.sections.find((section) => ["business", "next_step"].includes(section.key))?.heading;
     // A stray bracket goes and a numbered list counts from 1, in code, before stage 4 reads the page.
     const tidied = renumberSteps(withoutBrokenLinks(laid.body.bodyMarkdown));
-    const written = completeTables(applyLinks(grounding !== undefined ? tidied : withoutBusiness(tidied, a.site, glance).markdown, { ...linking, appendMissing: false }));
+    const written = completeTables(applyLinks(saysName ? tidied : withoutBusiness(tidied, a.site, glance).markdown, { ...linking, appendMissing: false }));
     const closing = applyLinks(laid.closing, { ...linking, appendMissing: false }).trim();
     const writer = [written.trimEnd(), closing].filter(Boolean).join("\n\n");
     const criteria = asWritten.criteria ?? [];
@@ -384,6 +388,7 @@ export async function generateDraft(c: CostContext, a: GenerateInputs): Promise<
       if (note.rule === "distinct_headings") {
         return { ...note, sentences: [`headings: ${note.sentences.map((heading) => `"${heading}"`).join(" and ")} ask almost the same thing; each section must ask a different question, in different words`] };
       }
+      if (note.rule === "fit_claim" && note.sentences.length === 0) return { ...note, sentences: ["`answer` is missing: write the short answer to `pack.target.question`"] };
       const prose = stopped.outcome.failed.find((failure) => failure.rule === "plain_prose")?.detail;
       if (note.rule === "plain_prose" && prose !== undefined && prose.rule === "plain_prose") {
         return { ...note, sentences: proseNotes(prose.faults) };

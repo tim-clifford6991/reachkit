@@ -24,7 +24,7 @@ import { headingsOf, renderOf, sentencesOf, sourceBlocksOf } from "../rules/text
 import type { PromptProfile } from "../voice/profile-block";
 
 /** `notRun`: the judgement never answered, and code's reading of the business's own sentences stands in for it. `unanswered`: on
- *  the free first page, what was refused is the answer to its question, so no sentence left out mends the page. */
+ *  the free first page, what was refused is the answer to its question, so no sentence left out mends the page; no `sentences` where it has none. */
 export type FitVerdict =
   | { state: "passed"; notRun?: true }
   /** The page's own sentences, as written. */
@@ -98,10 +98,11 @@ const EACH_CLAIM_TASK =
   "It is `nothing` where they would find things as they were told, as they do by nearly every sentence: whatever is `no_claim` or `same`, true statements joined, everyday advice added to one, a right price or opening time. Go by what would go wrong for them, not by the subject. " +
   "Only where an allergy, a diet, health or safety hangs on the difference and you are not sure, it is `safety`.";
 
-/** The short answer's sentences, split as the page's own are, however many lines they stand on. */
-function answerOf(markdown: string): string[] {
+/** The short answer's sentences, split as the page's own are, however many lines they stand on; none where it holds no word. */
+export function answerOf(markdown: string): string[] {
   const [, from = ""] = markdown.split(/^:::answer[ \t]*$/m, 2);
-  return sourceBlocksOf(from.split(/^:::[ \t]*$/m, 1)[0]!).flatMap((block) => sentencesOf(block.raw).map(({ text }) => text)).filter((text) => text !== "");
+  const said = sourceBlocksOf(from.split(/^:::[ \t]*$/m, 1)[0]!).flatMap((block) => sentencesOf(block.raw).map(({ text }) => text)).filter((text) => text !== "");
+  return said.some((text) => /\p{L}/u.test(text)) ? said : [];
 }
 
 /** The page as its reader meets it: each sentence with the heading it stands under, or before any the question the page answers. */
@@ -177,6 +178,7 @@ export async function fitCheck(
     knowledge: PromptProfile | undefined;
     /** `sites.market`: a sentence that places the business in its own market is supported by it. */
     market?: unknown;
+    language?: Language;
     /** The question the free first page answers. Every claim of it is judged, not only the suspected ones, as one who asked it reads it. */
     question?: string;
   }
@@ -208,7 +210,9 @@ export async function fitCheck(
   if (a.question !== undefined) {
     const { question, title } = a, answer = answerOf(a.markdown), placed = placedSentences(a, question);
     // A page with no answer to its question is no page, and nothing is asked of it.
-    if (answer.length === 0) return { state: "failed", sentences: [title], unanswered: true };
+    // Nor is one whose answer is a note the writer left about what it was given.
+    const notes = languagePack(a.language ?? "en").writerNotes, noted = answer.filter((sentence) => notes?.test(sentence) === true);
+    if (answer.length === 0 || noted.length > 0) return { state: "failed", sentences: noted, unanswered: true };
     const input = { task: EACH_CLAIM_TASK, ...material, question, title, answer: answer.join(" "), sentences: placed.map((each, index) => ({ index, ...each })) };
     const each = await llm(c, { site: "first-page.check", tier: "sonnet", schema: eachClaimOf(placed.length), input });
     if (each.kind === "unmeasured") return unrun(each.reason);
