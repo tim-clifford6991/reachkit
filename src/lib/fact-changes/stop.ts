@@ -18,7 +18,7 @@ import { siteHold } from "@/lib/publish/publishable/goes-live";
 import type { Actor } from "@/lib/publish/types";
 import { siteZone } from "@/lib/scan/weekly/week";
 import { movedOn, squash, type FactChange } from "./detect";
-import { LEFT_THEIRS, setPages, storePages, type SetPage } from "./store";
+import { LEFT_THEIRS, setAsideBy, setPages, storePages, type SetPage } from "./store";
 
 const HKDF_INFO = "reachkit/fact-change-stop-token/v1";
 /** Neither a veto token (bare base64url) nor a planned stop (`.`) ever holds it. */
@@ -249,11 +249,10 @@ export interface FactRow {
   fresh: boolean;
 }
 
-const movesOf = (version: Version | undefined) => (Array.isArray(version?.transitions) ? (version.transitions as { to?: unknown; at?: unknown; actor?: { kind?: unknown } }[]) : []);
+const movesOf = (version: Version | undefined) => (Array.isArray(version?.transitions) ? (version.transitions as { to?: unknown; at?: unknown }[]) : []);
 const wentLive = (version: Version) => Math.max(0, ...movesOf(version).filter((move) => move.to === "published").map((move) => Date.parse(String(move.at))));
-const stoppedByCustomer = (version: Version | undefined) => version?.state === "skipped" && movesOf(version).at(-1)?.actor?.kind === "customer";
 /** When ReachKit itself last set a waiting version of the set aside, or 0: the customer's stop is kept under the same outcome. */
-const droppedAt = (set: FactSet) => Math.max(0, ...set.pages.filter((page) => page.outcome === "left:stopped").flatMap((page) => set.versions.filter((version) => version.id === page.draftId && version.state === "skipped")).map((version) => movesOf(version).at(-1)).filter((move) => move?.actor?.kind === "system").map((move) => Date.parse(String(move?.at))));
+const droppedAt = (set: FactSet) => Math.max(0, ...set.pages.filter((page) => page.outcome === "left:stopped").flatMap((page) => set.versions.filter((version) => version.id === page.draftId && setAsideBy(version) === "system")).map((version) => Date.parse(String(movesOf(version).at(-1)?.at))));
 
 /** Each changed fact the pass `scanId`, begun at `since`, has to tell, and any still waiting from an earlier one. */
 async function rowsOf(sets: readonly FactSet[], scanId: string, since: number): Promise<FactRow[]> {
@@ -266,7 +265,7 @@ async function rowsOf(sets: readonly FactSet[], scanId: string, since: number): 
     const stopped = n === 0 && set.pages.some((page) => page.pressed !== undefined && (page.scan === scanId || Date.parse(page.pressed) >= since));
     const dropped = n === 0 && !stopped && droppedAt(set) >= since;
     // What the site says has moved on since a dropped change, so no page of it is said to have the old wording.
-    const left = dropped ? [] : set.pages.filter((page) => (page.pressed === undefined || n > 0) && (page.scan === scanId || waiting.length > 0) && LEFT_THEIRS.includes(page.outcome) && page.live !== undefined && (page.draftId === null || stoppedByCustomer(version(page))));
+    const left = dropped ? [] : set.pages.filter((page) => (page.pressed === undefined || n > 0) && (page.scan === scanId || waiting.length > 0) && LEFT_THEIRS.includes(page.outcome) && page.live !== undefined && (page.draftId === null || setAsideBy(version(page)) === "customer"));
     // Pages left alone are told with the set's first line only; a set whose every page went with another's stop is not told.
     if (n === 0 && !stopped && !dropped && (set.scan !== scanId || !left.some((page) => page.draftId === null || page.outcome === "left:edited"))) return [];
     const open = waiting.some((page) => version(page)?.state === "in_review"), over = set.at !== null && set.at.getTime() <= Date.now();
