@@ -13,6 +13,7 @@ vi.mock("@anthropic-ai/sdk", () => ({ default: class { messages = { create: crea
 vi.mock("../../src/lib/generate/pipeline/read-page", async (actual) => ({ ...(await actual<object>()), fetchBody: async (url: string) => (/\.(?:xml|txt)$/.test(url) ? null : { url, html: '<a href="/pricing">Pricing</a>', readAt: new Date() }) }));
 const { researchFor } = await import("../../src/lib/generate/research-queue");
 const { readClaims } = await import("../../src/lib/generate/pipeline/claims-read");
+const { pairedRival } = await import("../../src/lib/generate/pipeline/source-tier");
 const { researchMarket } = await import("../../src/lib/generate/pipeline/research");
 
 const cost = { recordFetch: async (call: { run: () => Promise<unknown> }) => ({ payload: await call.run(), fresh: true, costCents: 0, storedAt: null }), capHit: () => false, spentCents: () => 0, degraded: () => false } as unknown as CostContext;
@@ -78,4 +79,20 @@ it("a list reads the pages of the competitor its question was found won by, in a
   expect([without.rivals.length, won.rivals.length]).toEqual([RESEARCH.options, RESEARCH.options]);
   expect([without.rivals.includes(winner), won.rivals[0]]).toEqual([false, winner]);
   expect([won.paid, won.calls - calls]).toEqual([without.paid, calls]);
+});
+
+it.each([["acme.app", "Acme", "acme.ai", "acme vs globex", "globex.com"], ["rosas-leeds.co.uk", "Rosa's Bakery", "rosasbakery.com", "rosa's bakery vs hearth bakery", "hearthbakery.co.uk"]])("a comparison by %s reads no other business named %s, unless it lists it (production, 28 Dec: a third option)", async (domain, name, namesake, targetQuery, rival) => {
+  createMock.mockReset().mockImplementation(async () => toolUseMessage({ claims: [], pages: [] }));
+  const planReason = { research: { urls: [`https://${namesake}/vs/other`, "https://reviews.example/a"] } } as never;
+  const hosts = async (rivals: string[]) => {
+    const read = new Set<string>(), stored = report();
+    const page = (url: string) => (read.add(new URL(url).hostname), { ...pages[0]!, url, links: [] });
+    const ledger = { ...cost, recordFetch: async (call: { source: string; cacheKey: string; run: () => Promise<unknown> }) => ({ payload: call.source === "generate.research.read" ? page(call.cacheKey) : /serp|dataforseo/.test(call.source) ? { organic: [], peopleAlsoAsk: [], relatedSearches: [] } : await call.run(), fresh: true, costCents: 0, storedAt: null }) } as unknown as CostContext;
+    if (stored.market.kind !== "unmeasured") stored.market.value.profile = { ...stored.market.value.profile, brandTokens: [name] };
+    await researchFor(ledger, { siteId: SITE_ID, site: { domain, category: "", rivals } as never, report: stored, publishDate: "2026-12-28", o: opportunity({ targetQuery, planReason }), type: "listicle", as: "listicle", locale: { country: "GB", language: "en" }, writingFor: { category: "", synonyms: [], market: null } as never });
+    return [...read].sort();
+  };
+  expect([await hosts([rival]), await hosts([rival, namesake])]).toEqual([[rival, "reviews.example"].sort(), [rival, "reviews.example", namesake].sort()]);
+  const own = { domain, name }, listed = [{ domain: namesake, name }, { domain: rival }];
+  expect([pairedRival(targetQuery, own, listed), pairedRival(`${name} vs ${namesake}`, own, listed), pairedRival(`${name} vs ${name}`, own, listed), pairedRival(`${name} vs unheard`, own, listed)]).toEqual([rival, namesake, namesake, null]);
 });
