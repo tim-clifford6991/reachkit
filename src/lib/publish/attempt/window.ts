@@ -11,7 +11,7 @@ import { addDays, DAY_MS } from "@/lib/scan/weekly/week";
 import { outsideOf } from "../ceilings";
 import { dbAdmin, type Json } from "@/lib/db";
 import { everyRow } from "@/lib/db/rows";
-import { keepsDate, localDateOf, publishDateAtOrAfter, reviewDeadline } from "../settings/clock";
+import { dayOver, keepsDate, localDateOf, publishDateAtOrAfter, reviewDeadline } from "../settings/clock";
 import { settingsOf } from "../settings/pair";
 import { readPublishingSettings } from "../settings";
 import { failedGuard, machineDraftFor, transition } from "../machine";
@@ -60,7 +60,7 @@ async function liveDestination(siteId: string): Promise<DestinationRow | null> {
 
 /** `generating → in_review`, with its window and its telling; any other state is left. With a customer
  *  as `by`, it opens from `needs_attention` (SPEC §7): the stopped page now passes every hard rule. */
-export async function enterReview(a: { draftId: string; at: Date; by?: Actor; windowless?: boolean }): Promise<ReviewEntry> {
+export async function enterReview(a: { draftId: string; at: Date; by?: Actor; windowless?: boolean; until?: string }): Promise<ReviewEntry> {
   const by = a.by ?? OPENED_BY;
   const from = by.kind === "customer" ? "needs_attention" : "generating";
   const draft = await machineDraftFor(a.draftId);
@@ -81,9 +81,12 @@ export async function enterReview(a: { draftId: string; at: Date; by?: Actor; wi
   const deadline =
     first !== null
       ? firstDeadline(a.at, hours, first.free_page === true)
-      : correction && (hours === 0 || a.windowless === true)
-        ? a.at
-        : reviewDeadline(a.at, hours, draft.scheduledFor ?? null, settings);
+      : correction && a.until !== undefined
+        ? // A price's correction waits for the price to end, on the site's clock and UTC's, however long the window.
+          new Date(Math.max(a.at.getTime(), dayOver(a.until, draft.governing.timezone).getTime()))
+        : correction && (hours === 0 || a.windowless === true)
+          ? a.at
+          : reviewDeadline(a.at, hours, draft.scheduledFor ?? null, settings);
   // The next page takes a later day than the first, and one that leaves it its whole window: the days until then are kept free.
   const next_from = [addDays(localDateOf(deadline, settings), 1), publishDateAtOrAfter(new Date(a.at.getTime() + hours * MS_PER_HOUR), settings)].sort()[1]!;
   const stamped = await dbAdmin()
@@ -249,6 +252,7 @@ async function approveIfDue(row: WaitingRow, now: Date, dayTaken = false): Promi
   if (!publishableAndDue(draft, now)) return null;
 
   if (draft.state === "in_review") {
+    if (draft.atOnce === true && (await (await import("@/lib/fact-changes/stop")).setAsideMoved({ siteId: row.site_id, correction: row.correction, now }))) return null;
     const approved = dayTaken ? null : await transition(row.id, "approved", CLOSED_BY, { at: now });
     if (approved === null || !approved.ok) {
       if (approved !== null && approved.failedGuard === undefined) return null;
