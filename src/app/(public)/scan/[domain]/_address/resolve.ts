@@ -29,7 +29,7 @@ import { parseDomain, type CanonicalDomain } from "@/lib/scan/domain";
 import { readCurrentReport, type StoredReport } from "@/lib/scan/report";
 import { hasSiteLogo } from "@/lib/site-profile/store";
 import { retryPartsOf } from "@/lib/scan/retry";
-import { readsDifferently } from "@/lib/scan/derivation";
+import { townOutgrown } from "@/lib/scan/cards";
 import { correctionOffer, type CorrectionOffer } from "@/lib/market/coherence/offer";
 import type { AddressControl, AddressNotice, AddressState, WrittenPage } from "./state";
 import { categoryOf } from "@/lib/scan/sections";
@@ -131,8 +131,7 @@ export async function resolveAddress(a: { rawSegment: string; now?: Date }): Pro
   if (report !== null) {
     const correction = correctionStateOf(report);
     // A logo read that fails draws the letter tile, never an error; a site read that fails offers nothing that would measure.
-    const [differently, hasLogo, written, site, retryParts] = await Promise.all([
-      readsDifferently(report.scanId),
+    const [hasLogo, written, site, retryParts] = await Promise.all([
       hasSiteLogo(domain).catch(() => false),
       writtenPageOf(report),
       siteHolds(domain).catch(() => true),
@@ -151,7 +150,7 @@ export async function resolveAddress(a: { rawSegment: string; now?: Date }): Pro
       correction: rerun === null ? offer : { ...offer, scanId: rerun.id },
       site,
       retryParts: site ? [] : retryParts,
-      readsDifferently: differently,
+      readsDifferently: townOutgrown(report),
       hasLogo,
       ...written,
     };

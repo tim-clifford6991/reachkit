@@ -35,20 +35,26 @@ export function databaseRescore(client: typeof adminClient = adminClient, facts:
   const factsById = factsLoader(client, facts, got);
   return {
     readBytes: () => ({ ...bytes }),
-    async scans() {
+    async scoredSites() {
+      const db = await client();
+      const rows = got(await everyRow(() => db.from("sites").select("id, user_id, is_test").order("id")));
+      const { accountsWithAccess } = await import("@/lib/account/billing");
+      const paying = await accountsWithAccess([...new Set(rows.flatMap((s) => (s.is_test ? [] : [s.user_id])))], new Date());
+      return new Set(rows.flatMap((s) => (s.is_test || paying.has(s.user_id) ? [s.id] : [])));
+    },
+    async scans(siteIds) {
       const db = await client();
       const rows = got(
-        await everyRow(() => db.from("scans").select("id, domain, created_at, status, site_id, is_current, free_page_state").not("report", "is", null).order("created_at").order("id"))
+        await everyRow((part) => db.from("scans").select("id, domain, created_at, status, site_id").in("site_id", part).not("report", "is", null).order("created_at").order("id"), siteIds)
       );
-      // Oldest first, so the last finished pass kept for each site is its newest.
-      const newest = new Map(rows.flatMap((s) => (s.site_id === null || s.status === "failed" ? [] : [[s.site_id, s.id] as const])));
+      // A site's scans come back together and oldest first, so the last finished pass kept for each site is its newest.
+      const newest = new Map(rows.flatMap((s) => (s.status === "failed" ? [] : [[s.site_id, s.id] as const])));
       return rows.map((s) => ({
         id: s.id,
         domain: s.domain,
         createdAt: s.created_at,
         siteId: s.site_id,
-        isCurrent: s.site_id === null ? s.is_current === true : newest.get(s.site_id) === s.id,
-        freePageState: s.free_page_state === "written" ? "written" : null,
+        isCurrent: newest.get(s.site_id) === s.id,
       }));
     },
     async report(scan) {
@@ -77,9 +83,9 @@ export function databaseRescore(client: typeof adminClient = adminClient, facts:
       const rows = got(await everyRow(() => db.from("sites").select("id, domain, category, competitors, market").order("id")));
       return rows.flatMap((s) => (s.domain === null ? [] : [{ ...s, competitors: s.competitors ?? [] } as StoredSiteRow]));
     },
-    async profiles() {
+    async profiles(domains) {
       const db = await client();
-      return got(await everyRow(() => db.from("site_profiles").select("domain, site_name, home_title:inventory->0->>title").order("domain")));
+      return got(await everyRow((part) => db.from("site_profiles").select("domain, site_name, home_title:inventory->0->>title").in("domain", part).order("domain"), domains));
     },
     async ownReads(scan) {
       const db = await client();

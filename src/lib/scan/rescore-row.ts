@@ -100,7 +100,6 @@ export interface KeptRow extends ScanRef {
   tier: string;
   status: readonly [before: string, after: string];
   moves: boolean;
-  stale: boolean;
   before: KeptMembers;
   after: KeptMembers;
   changed: string[];
@@ -142,7 +141,6 @@ export function keptOf(row: Row): KeptRow {
     tier: report.tier,
     status: [scan.status, result.status],
     moves: moves(row),
-    stale: result.stale,
     before: membersOf(result.before),
     after: membersOf(result.after),
     changed: result.changes.map((c) => c.path.join(".")),

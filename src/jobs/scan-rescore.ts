@@ -1,6 +1,6 @@
 // src/jobs/scan-rescore.ts
 //
-// Every stored scan and site rival set scored again by the deployed code, where the data is (SPEC §2). The box's
+// The stored scans and rival sets of paying and test sites scored again by the deployed code, where the data is (SPEC §2). The box's
 // deployer sends the event once a production build is live, and a person sends it after inserting a `rescore_runs` row
 // (`src/lib/ops/trigger.ts`). The run answers the oldest waiting row, or asks one apply itself where the deployed
 // fingerprint has none, its guard decided in memory before any write (`src/lib/scan/derivation.ts`). One settled run a

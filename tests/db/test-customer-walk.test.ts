@@ -212,8 +212,8 @@ it("walks from the website to the win-back mail and leaves nothing, with nothing
   expect(one(`select cost_cents || ' ' || (first_page->'page'->>'bodyMarkdown' like '%A checklist gives each step an owner.%') from scans where domain = '${made.domain}' and free_page_state = 'written';`)).toBe("0.0000 true");
   let presses = 0;
   for (; (await walk()).next?.step === "lead_mail"; presses += 1) await go("lead_mail");
-  // The three notes and one weekly mail; the press after them sends nothing and ends them.
-  expect([presses, (await walk()).mails.filter(({ kind }) => kind === "nurture").length]).toEqual([5, 4]);
+  // The three notes, the second telling the page's one later question, so no weekly mail is left; the press after them ends them.
+  expect([presses, (await walk()).mails.filter(({ kind }) => kind === "nurture").length]).toEqual([4, 3]);
 
   // The account, and setup through its own door.
   addAuthUser(auth, { id: crypto.randomUUID(), email: address });
