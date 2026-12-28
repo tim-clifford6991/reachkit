@@ -10,11 +10,18 @@ import { siteLocale } from "@/lib/locale/site";
 import type { CostContext } from "@/lib/costs";
 import { evidenceDomains, type EvidencePage } from "@/lib/market/infer/evidence";
 import type { BrandDemand, MarketConclusion, RivalConclusion } from "@/lib/market/infer/types";
+import type { Measured } from "@/lib/measure/measured";
 import { marketEvidence } from "./market-evidence";
 import type { StoredReport } from "./report";
 
 function log(event: string, fields: Record<string, unknown>): void {
   console.log(JSON.stringify({ event, ...fields }));
+}
+
+/** A site that holds none yet is not left without until its Monday by one call that did not come back: that call is asked once more. */
+async function askedFor<T>(holdsNone: boolean, ask: () => Promise<Measured<T>>): Promise<Measured<T>> {
+  const answer = await ask();
+  return holdsNone && answer.kind === "unmeasured" && answer.reason !== "not_attempted" ? ask() : answer;
 }
 
 async function siteText(domain: string): Promise<{ products: readonly string[]; claims: readonly string[]; siteName: string | null }> {
@@ -177,7 +184,7 @@ export async function concludeMarketForPass(a: {
     report: before,
     ...(a.stated === undefined ? {} : { stated: a.stated }),
   });
-  const fresh = await inferMarketFields(a.cost, evidence, stored);
+  const fresh = await askedFor(site.stored.current === null, () => inferMarketFields(a.cost, evidence, stored));
   if (fresh.kind === "unmeasured") {
     log("market_conclusion_unmeasured", { siteId: a.siteId, reason: fresh.reason });
     return passMarket(site.stored.current, site.stored.rivalsOverridden, await founderBuyer(a.siteId), site.stored.area?.place ?? null);
@@ -394,7 +401,7 @@ export async function recheckRivals(a: {
     claims: text.claims,
     report: a.report,
   });
-  const fresh = await inferRivals(a.cost, evidence, market, RIVAL_CANDIDATES, locale);
+  const fresh = await askedFor(site.competitors.length === 0, () => inferRivals(a.cost, evidence, market, RIVAL_CANDIDATES, locale));
   if (fresh.kind === "unmeasured") {
     log("rival_conclusion_unmeasured", { siteId: a.siteId, reason: fresh.reason });
     return none;
