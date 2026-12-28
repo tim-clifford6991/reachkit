@@ -1,7 +1,7 @@
 // BUILD §4.3 — the writes and reads completing setup actually makes: `submit.ts` declares `SetupStore`, and this is it.
 // Which account a request belongs to is `currentSession()`'s; this store reads and writes that founder's own rows.
 import { accountStore } from "@/lib/account/store";
-import { keepsWebsite, tellSharedWebsite } from "@/lib/account/website";
+import { keepsWebsite, putWebsiteBack, tellHeld } from "@/lib/account/website";
 import { dbAdmin, type TablesUpdate } from "@/lib/db";
 import { sendOnboardingMails } from "@/lib/mail/onboarding";
 import { websiteResolves } from "@/lib/site-address";
@@ -111,13 +111,6 @@ async function moveTo(siteId: string, domain: string): Promise<void> {
   await forgetDescription(siteId);
 }
 
-/** Tells the owner of a payment whose website has a customer; the test customer paid nothing. */
-async function tellHeld(userId: string, domain: string): Promise<void> {
-  const [{ billingStore }, { accountMode }] = await Promise.all([import("@/lib/account/billing"), import("@/lib/account/stripe/mode")]);
-  const read = await billingStore().account(userId);
-  if (read.ok && read.account !== null && read.account.stripe_customer_id !== null && accountMode(read.account) === "main") await tellSharedWebsite(read.account.stripe_customer_id, domain);
-}
-
 /** The website, its country and place, and what its report already says of its market. */
 async function writeSite(siteId: string, a: SetupSubmission): Promise<void> {
   await moveTo(siteId, a.domain);
@@ -188,7 +181,7 @@ export function liveSetupStore(): SetupStore {
       if (kept && was !== domain) {
         await moveTo(siteId, domain);
         kept = await keepsWebsite({ userId, domain });
-        if (kept !== true) await updateSite(siteId, { domain: was });
+        if (kept !== true) await putWebsiteBack(siteId, { domain }, { domain: was });
         if (kept === null) throw new Error(`setup store: could not read who holds the website of ${siteId}`);
       }
       if (!kept) await tellHeld(userId, domain);
