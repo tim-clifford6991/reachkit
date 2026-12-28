@@ -75,7 +75,12 @@ it("the access gate: the owner's account has access with its term over, a custom
     const { accessCause, hasActiveAccess, payingSitesAt } = await import("@/lib/account/billing/gate");
     await vi.waitFor(async () => expect(await accessCause(cases[0]![0])).not.toBe("unreadable"), { timeout: 10_000, interval: 250 });
     for (const [index, [site, access]] of cases.entries()) expect(await hasActiveAccess(site), `case ${index}`).toBe(access);
-    expect(await payingSitesAt(new Date())).toBe(cases.filter(([, access]) => access).length);
+    const counted = cases.filter(([, access]) => access).length;
+    expect(await payingSitesAt(new Date())).toBe(counted);
+    // A test site has access and is never counted; the owner's own site, marked the same way, still is.
+    const [[owner], [paying]] = [cases[0]!, cases.at(-1)!];
+    psql(["-v", "ON_ERROR_STOP=1", "-c", `update sites set is_test = true where id in ('${owner}', '${paying}');`]);
+    expect([await hasActiveAccess(paying), await payingSitesAt(new Date())]).toEqual([true, counted - 1]);
   } finally {
     vi.unstubAllGlobals();
     vi.unstubAllEnvs();

@@ -39,71 +39,67 @@ export function dayCeilingCents(payingSites: number): number {
 export type PayingSiteCounter = (at: Date) => Promise<number>;
 
 /** On `globalThis` for the reason the alert sink is: one process, one slot,
- *  whichever bundle registered it. The day's count is cached beside it. */
+ *  whichever bundle registered it. The hour's count is cached beside it. */
 const CEILING = Symbol.for("reachkit.costs.dayCeiling");
-const ceilingSlot = globalThis as {
-  [CEILING]?: {
-    counter: PayingSiteCounter | null;
-    cached: { day: number; cents: Promise<number | null> } | null;
-  };
-};
+interface CeilingState {
+  counter: PayingSiteCounter | null;
+  cached: { hour: number; cents: Promise<number | null> } | null;
+  /** The last count that could be read, and its UTC day. */
+  known: { day: number; cents: number } | null;
+}
+const ceilingSlot = globalThis as { [CEILING]?: CeilingState };
+const HOUR_MS = 3_600_000;
 
-function ceilingState() {
-  return (ceilingSlot[CEILING] ??= { counter: null, cached: null });
+function ceilingState(): CeilingState {
+  return (ceilingSlot[CEILING] ??= { counter: null, cached: null, known: null });
 }
 
 export function registerPayingSiteCounter(next: PayingSiteCounter | null): void {
-  ceilingSlot[CEILING] = { counter: next, cached: null };
+  ceilingSlot[CEILING] = { counter: next, cached: null, known: null };
 }
 
-async function countDayCeiling(dayStart: Date): Promise<number | null> {
+async function countDayCeiling(at: Date): Promise<number | null> {
   const counter = ceilingState().counter;
   // A process without billing has no paying sites to count: the base day, decided rather than failed.
   if (counter === null) {
     const ceilingCents: number = DAILY_PRODUCT_CEILING.baseC;
-    console.info(
-      JSON.stringify({ event: "daily_ceiling", day: dayStart.toISOString(), payingSites: null, ceilingCents })
-    );
+    console.info(JSON.stringify({ event: "daily_ceiling", at: at.toISOString(), payingSites: null, ceilingCents }));
     return ceilingCents;
   }
   try {
-    const payingSites = await counter(dayStart);
+    const payingSites = await counter(at);
     if (!Number.isInteger(payingSites) || payingSites < 0) {
       throw new Error(`paying-site count was ${String(payingSites)}`);
     }
     const ceilingCents = dayCeilingCents(payingSites);
-    console.info(
-      JSON.stringify({ event: "daily_ceiling", day: dayStart.toISOString(), payingSites, ceilingCents })
-    );
+    console.info(JSON.stringify({ event: "daily_ceiling", at: at.toISOString(), payingSites, ceilingCents }));
     return ceilingCents;
   } catch (error) {
-    console.warn(
-      JSON.stringify({
-        event: "daily_ceiling_unreadable",
-        reason: String(error),
-        ceilingCents: DAILY_PRODUCT_CEILING.baseC,
-      })
-    );
+    console.warn(JSON.stringify({ event: "daily_ceiling_unreadable", reason: String(error), ceilingCents: unreadCeilingCents(at) }));
     return null;
   }
 }
 
-/**
- * The product's ceiling for the UTC day `now` falls in, in cents: read once
- * a day and cached. A count that cannot be read is the base figure — a
- * smaller day, never an unlimited one — and is asked again on the next call.
- */
+/** The ceiling while the count cannot be read: the day's last one that could, else the base figure, so a failed read never raises it. */
+function unreadCeilingCents(at: Date): number {
+  const { known } = ceilingState();
+  return known?.day === dayStartedAt(at).getTime() ? known.cents : DAILY_PRODUCT_CEILING.baseC;
+}
+
+/** The product's ceiling for the UTC day `now` falls in, in cents: the sites paying now, counted once an hour and cached.
+ *  A count that cannot be read is asked again on the next call. */
 export async function readDayCeilingCents(now: Date): Promise<number> {
   const state = ceilingState();
-  const dayStart = dayStartedAt(now);
-  if (state.cached?.day !== dayStart.getTime()) {
-    state.cached = { day: dayStart.getTime(), cents: countDayCeiling(dayStart) };
-  }
+  const hour = Math.floor(now.getTime() / HOUR_MS);
+  if (state.cached?.hour !== hour) state.cached = { hour, cents: countDayCeiling(now) };
   const entry = state.cached;
   const cents = await entry.cents;
-  if (cents !== null) return cents;
+  if (cents !== null) {
+    if (state.cached === entry) state.known = { day: dayStartedAt(now).getTime(), cents };
+    return cents;
+  }
   if (state.cached === entry) state.cached = null;
-  return DAILY_PRODUCT_CEILING.baseC;
+  return unreadCeilingCents(now);
 }
 
 /** Midnight UTC of the day `now` falls in — the instant the day's ledger

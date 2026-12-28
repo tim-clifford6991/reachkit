@@ -69,10 +69,10 @@ export const CAPS = Object.freeze({
 export const WEEK_AFTER_C = 7;
 
 /** The product-wide ceiling for one UTC day, in cents: `baseC` plus
- *  `perPayingSiteC` for each site with active access at the day's start, so
+ *  `perPayingSiteC` for each site with active access now, counted hourly, so
  *  the guard against a runaway grows with the customers it serves instead of
- *  being reached on an ordinary Monday. An unreadable count is `baseC`,
- *  never unlimited. */
+ *  being reached on an ordinary Monday. An unreadable count never
+ *  raises it. */
 export const DAILY_PRODUCT_CEILING = Object.freeze({ baseC: 1000, perPayingSiteC: 100 } as const);
 
 /** What free work (calls on a scan with no site) may spend in one UTC day: half the fixed day, so paying customers

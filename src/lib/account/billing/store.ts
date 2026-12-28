@@ -14,6 +14,7 @@
 // It reads through `dbAdmin()` throughout. A tombstoned row is hidden from `db()` by the policy,
 // and the one question this module must still answer about a deleted account is whether to keep
 // serving its pages — a question a policy that hid the row would answer wrong by hiding it.
+import { isOwnerEmail } from "@/lib/account/owner";
 import { dbAdmin, type TablesUpdate } from "@/lib/db";
 import { everyRow } from "@/lib/db/rows";
 import { pagesLive } from "@/lib/measure/publications";
@@ -88,8 +89,8 @@ export interface PeriodPageRow {
 export type HostingNotice = "access_ended" | "seven_days";
 
 export interface BillingStore {
-  /** How many sites' accounts have access at `at` (`accessEndedAt`), of `siteId` alone where given: for one site or for
-   *  the day's spend ceiling. */
+  /** How many sites' accounts have access at `at` (`accessEndedAt`), of `siteId` alone where given: for one site or, less
+   *  every test site but the owner's own, for the day's spend ceiling. */
   payingSiteCount(at: Date, siteId?: string): Promise<{ ok: true; count: number } | { ok: false }>;
 
   account(userId: string): Promise<{ ok: true; account: BillingRow | null } | { ok: false }>;
@@ -212,11 +213,13 @@ export function supabaseBillingStore(): BillingStore {
     async payingSiteCount(at, siteId) {
       // A site with no account is excluded by the inner join, so the gate fails closed.
       const { data, error } = await everyRow(() => {
-        const sites = dbAdmin().from("sites").select("id, domain, users!inner(email, plan_status, paid_through, cancelled_at, stripe_subscription_id, deleted_at)");
+        const sites = dbAdmin().from("sites").select("id, domain, is_test, users!inner(email, plan_status, paid_through, cancelled_at, stripe_subscription_id, deleted_at)");
         return (siteId === undefined ? sites : sites.eq("id", siteId)).order("id");
       });
       if (error) return { ok: false };
-      return { ok: true, count: data.filter((site) => (siteId !== undefined || !isTestCustomer(site.domain)) && accessEndedAt(site.users, at) === null).length };
+      // The owner's own site is marked as a test site too, and counts as one.
+      const test = (site: (typeof data)[number]) => isTestCustomer(site.domain) || (site.is_test && !isOwnerEmail(site.users.email));
+      return { ok: true, count: data.filter((site) => (siteId !== undefined || !test(site)) && accessEndedAt(site.users, at) === null).length };
     },
 
     account: (userId) => oneAccount("id", userId),

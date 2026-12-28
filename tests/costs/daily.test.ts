@@ -202,16 +202,36 @@ describe("the day's ceiling grows with paying sites: 1,000¢ plus 100¢ each", (
     expect(day.ceilingReached(1)).toBe(true);
   });
 
-  it("counts the sites paying at the day's own midnight, once a day", async () => {
+  it("sites that join or leave during the day move it within the hour, on one count an hour", async () => {
+    const at = (time: string) => new Date(`2026-10-20T${time}:00.000Z`);
     const asked: string[] = [];
-    daily.registerPayingSiteCounter(async (at) => {
-      asked.push(at.toISOString());
-      return 40;
-    });
-    await daily.readDayCeilingCents(MIDDAY);
-    await daily.openDayLedger(new Date("2026-10-20T23:59:00.000Z"));
-    await daily.readDayCeilingCents(new Date("2026-10-21T00:01:00.000Z"));
-    expect(asked).toEqual(["2026-10-20T00:00:00.000Z", "2026-10-21T00:00:00.000Z"]);
+    let paying = 2;
+    daily.registerPayingSiteCounter(async (when) => (asked.push(when.toISOString().slice(11, 16)), paying));
+    ledgerHolds(1250);
+    const day = await daily.openDayLedger(at("09:05"));
+    expect(day.ceilingReached()).toBe(true);
+    paying = 5;
+    for (let call = 0; call < 20; call += 1) await day.refresh(at("09:59"));
+    expect([day.ceilingCents(), day.ceilingReached()]).toEqual([1200, true]);
+    await Promise.all([day.refresh(at("10:01")), daily.readDayCeilingCents(at("10:01"))]);
+    expect([day.ceilingCents(), day.ceilingReached()]).toEqual([1500, false]);
+    paying = 1;
+    await day.refresh(at("11:00"));
+    expect([day.ceilingCents(), day.ceilingReached()]).toEqual([1100, true]);
+    expect(asked).toEqual(["09:05", "10:01", "11:00"]);
+  });
+
+  it("a count that cannot be read keeps the day's last one, never more, and the next day starts at the base", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    let paying: number | null = 5;
+    daily.registerPayingSiteCounter(async () => paying ?? Promise.reject(new Error("stubbed count failure")));
+    const cents = (when: string) => daily.readDayCeilingCents(new Date(when));
+    expect(await cents("2026-10-20T13:00:00.000Z")).toBe(1500);
+    paying = null;
+    expect([await cents("2026-10-20T14:00:00.000Z"), await cents("2026-10-20T23:00:00.000Z"), await cents("2026-10-21T00:01:00.000Z")]).toEqual([1500, 1500, 1000]);
+    paying = Number.NaN;
+    expect(await cents("2026-10-21T00:02:00.000Z")).toBe(1000);
+    warn.mockRestore();
   });
 
   it("a count that throws is the 1,000¢ day, is logged, and is asked again on the next call", async () => {
