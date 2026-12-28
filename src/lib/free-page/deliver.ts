@@ -118,5 +118,7 @@ export async function mailAgain(lead: LeadRow, now: Date): Promise<void> {
   const row = await pageRowFor(visitOfLead(lead));
   const standing = row === null ? null : standingOf(row);
   if (standing?.kind !== "page" || (await suppressionState(lead.email)) !== "send") return;
+  const taken = await leadStore().isRemoved(lead.domain);
+  if (!taken.ok || taken.removed) return;
   await sendEmail({ kind: "first-page", to: lead.email, event: `${lead.id}/again/${now.toISOString().slice(0, 10)}`, ...buildFlowPage(lead, standing.page, now, standing.words) });
 }

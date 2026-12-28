@@ -13,6 +13,7 @@
 // does not exist. A `degraded` pass still produced a report, so it resolves
 // like `done`.
 import { isTestCustomer } from "@/lib/test-customer/mark";
+import { isDomainRemoved } from "@/lib/scan/removal";
 import { isRunningTest } from "@/lib/test-customer/running";
 import { accountStore, type ScanStatus } from "../store";
 
@@ -43,8 +44,8 @@ const HAS_REPORT: Readonly<Record<ScanStatus, boolean>> = Object.freeze({
 export async function resolveOrigin(origin: CheckoutOrigin): Promise<ResolvedOrigin> {
   if (origin.kind === "test" || origin.kind === "first-page") {
     const read = await accountStore().scan(origin.scanId), domain = read.ok ? read.scan?.domain : undefined;
-    // Test mode is the running test customer's alone, and no live checkout is ever for one.
-    const allowed = domain !== undefined && (origin.kind === "test" ? await isRunningTest(domain) : !isTestCustomer(domain));
+    // Test mode is the running test customer's alone, and no live checkout is ever for one, nor for a website that was taken down.
+    const allowed = domain !== undefined && (origin.kind === "test" ? await isRunningTest(domain) : !isTestCustomer(domain) && !(await isDomainRemoved(domain).catch(() => true)));
     return allowed ? { ok: true, scanId: origin.scanId, domain: null } : { ok: false, reason: "origin_scan_incomplete" };
   }
   // A price surface resolves with no read at all: there is nothing to check

@@ -239,6 +239,28 @@ it("a run that broke off while an answer took the website's row leaves the other
   expect([(await p.standing(p.late)).kind, read.filter((website) => website === domain).length]).toEqual(["ask", 1]);
 }, 30_000);
 
+const takeDown = (domain: string) => psql(["-v", "ON_ERROR_STOP=1", "-c", `insert into domain_blocks (domain, note) values ('${domain}', 'asked in writing');`]);
+
+it("a website that was removed has its page's link mailed to no one again", async () => {
+  const [{ mailAgain }, { leadStore }] = await Promise.all([import("@/lib/free-page/deliver"), import("@/lib/mail/leads/store")]);
+  const id = await lead("down-mail.com", "h1@example.com", "net-k");
+  await deliver(id);
+  const got = await leadStore().readLead(id);
+  const again = async () => (await mailAgain((got.ok ? got.lead : null)!, new Date()), sendCalls.filter((mail) => (mail as unknown as { event: string }).event.startsWith(`${id}/again`)).length);
+  expect(await again()).toBe(1);
+  takeDown("down-mail.com");
+  expect(await again()).toBe(1);
+});
+
+it("a website that was removed starts no checkout from its page", async () => {
+  const { resolveOrigin } = await import("@/lib/account/checkout/origin");
+  const scanId = await visit("down-pay.com", "net-l");
+  const checkout = async () => (await resolveOrigin({ kind: "first-page", scanId, email: null, title: "Cakes" })).ok;
+  expect(await checkout()).toBe(true);
+  takeDown("down-pay.com");
+  expect(await checkout()).toBe(false);
+});
+
 it("the page a buyer read is their site's first draft once, as stored", async () => {
   const { owedTopic, draftOwed } = await import("@/lib/free-page/live");
   const user = one("insert into users (email, plan_status, paid_through) values ('anna@example.com', 'active', now() + interval '1 year') returning id;");
