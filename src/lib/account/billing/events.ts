@@ -148,7 +148,7 @@ async function applyFacts(
     paid_through: advances ? paidTo : null,
     plan_status: status,
     eventId,
-  });
+  }, account.stripe_subscription_id);
   if (!written.ok) redeliver("subscription_facts");
   if (status === "past_due" && account.plan_status !== "past_due") await tellOf(account, "card-failed");
 
@@ -192,7 +192,7 @@ async function mirrorCancellation(account: BillingRow, subscription: Stripe.Subs
   const cancelledNow = endsAt(subscription) !== null || subscription.status === "canceled";
   const cancelledHere = account.cancelled_at !== null;
   if (cancelledNow === cancelledHere) return;
-  const stamped = await billingStore().stampCancelled(account.id, cancelledNow ? new Date() : null);
+  const stamped = await billingStore().stampCancelled(account.id, cancelledNow ? new Date() : null, subscription.id);
   if (!stamped.ok) redeliver("cancelled_at");
   if (cancelledNow) await tellOf(account, "cancelled");
 }

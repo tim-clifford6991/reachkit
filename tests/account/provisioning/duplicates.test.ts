@@ -13,8 +13,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { applyEnvFixture } from "../../mail/env-fixture";
 import { sendCalls, sendMock, sendOutcome } from "../send-mock";
-import { fakeDb } from "../../scan/run/harness";
-import { setAccountStore, setLeadStore, setOfferStore, setStripe } from "../../stores";
+import { claimsOnce, fakeDb } from "../../scan/run/harness";
+import { setAccountStore, setBillingStore, setLeadStore, setOfferStore, setStripe } from "../../stores";
 
 applyEnvFixture();
 
@@ -28,12 +28,20 @@ const { provisionFromPayment } = await import("@/lib/account/provisioning/provis
 const { issuingLinks, resetLinks } = await import("../identity/issuing");
 const { memoryAccountStore, newMemoryAccounts } = await import("../memory-store");
 const { memoryStore, newMemoryState } = await import("../../mail/leads/memory-store");
-const { newStripeDouble, stripeDouble } = await import("../stripe-double");
+const { newStripeDouble, stripeDouble, subscriptionDouble } = await import("../stripe-double");
+const { account, memoryBillingStore, newMemoryBilling } = await import("../billing/memory-store");
 type OfferStore = import("@/lib/account/offer/store").OfferStore;
 
 let accounts = newMemoryAccounts();
 let vendor = newStripeDouble();
 let links = 0;
+
+/** One `users` table behind the account store and the billing store. */
+function users(): ReturnType<typeof memoryAccountStore> {
+  const [store, billing] = [memoryAccountStore(accounts), newMemoryBilling()];
+  setBillingStore(memoryBillingStore(billing));
+  return { ...store, insertAccount: async (a) => { const made = await store.insertAccount(a); if (made.ok) billing.users.push(account({ id: made.id, email: a.email, checkout_session_id: a.checkoutSessionId, stripe_customer_id: a.stripeCustomerId, stripe_subscription_id: null })); return made; } };
+}
 
 function session(id: string, patch: Record<string, unknown> = {}) {
   return {
@@ -53,10 +61,11 @@ function session(id: string, patch: Record<string, unknown> = {}) {
 
 beforeEach(() => {
   db.reset();
+  db.answer = claimsOnce();
   links = 0;
   accounts = newMemoryAccounts();
   accounts.scans.set("scan-done", { status: "done", domain: "acme.example" });
-  setAccountStore(memoryAccountStore(accounts));
+  setAccountStore(users());
   setLeadStore(memoryStore(newMemoryState()));
   sendCalls.length = 0;
   sendOutcome.next = { sent: true, id: "vendor-1" };
@@ -64,6 +73,7 @@ beforeEach(() => {
   vendor = newStripeDouble();
   vendor.sessions.set("cs_one", session("cs_one"));
   vendor.sessions.set("cs_two", session("cs_two"));
+  for (const id of ["cs_one", "cs_two", "cs_live_1", "cs_three", "cs_a", "cs_again"]) vendor.subscriptions.set(`sub_${id}`, subscriptionDouble({ id: `sub_${id}`, customer: `cus_${id}`, periodEnd: new Date("2099-01-01") }));
   setStripe(stripeDouble(vendor));
 
   issuingLinks((email) => accounts.users.find((u) => u.email === email)?.id ?? null, () => (links += 1));
@@ -71,6 +81,7 @@ beforeEach(() => {
 
 afterEach(() => {
   resetLinks();
+  setBillingStore(null);
   setLeadStore(null);
 });
 
@@ -105,7 +116,7 @@ describe("replay — the same session delivered twice", () => {
   });
 
   it("a failed site insert asks for redelivery, which writes it on the report's domain; a racing delivery's site is not retried", async () => {
-    const store = memoryAccountStore(accounts);
+    const store = users();
     setAccountStore({ ...store, insertSite: async () => ({ ok: false }) });
     const first = await provisionFromPayment("cs_one");
     setAccountStore({ ...store, insertSite: async (a) => (await store.insertSite(a), { ok: false, conflict: true }) });
@@ -115,8 +126,6 @@ describe("replay — the same session delivered twice", () => {
 });
 
 describe("second purchase — a different session from an address that already has an account", () => {
-  beforeEach(() => void (db.answer = (query) => (query.table === "job_error_mails" ? [{}] : null)));
-
   it("leaves exactly one running subscription: the second is cancelled", async () => {
     await provisionFromPayment("cs_one");
     const second = await provisionFromPayment("cs_two");
@@ -177,6 +186,7 @@ describe("second purchase — a different session from an address that already h
     setStripe({
       ...inner,
       subscriptions: {
+        ...inner.subscriptions,
         cancel: async (id: string) => {
           order.push("cancel");
           return inner.subscriptions.cancel(id);
@@ -201,6 +211,7 @@ describe("second purchase — a different session from an address that already h
     setStripe({
       ...inner,
       subscriptions: {
+        ...inner.subscriptions,
         cancel: async () => {
           throw new Error("vendor is down");
         },
@@ -210,6 +221,10 @@ describe("second purchase — a different session from an address that already h
     expect(await provisionFromPayment("cs_two")).toMatchObject({ retry: true });
     expect(sendCalls.map((mail) => mail.kind)).toEqual(["account", "ops"]);
     expect(ownerFacts()).toEqual(["cus_cs_two not cancelled"]);
+    // The redelivery that cancels it does not mail the customer again.
+    setStripe(inner);
+    expect(await provisionFromPayment("cs_two")).toMatchObject({ retry: false });
+    expect(sendCalls.map((mail) => mail.kind)).toEqual(["account", "ops"]);
   });
 });
 

@@ -211,10 +211,10 @@ export const INFERENCE_MAX_OUTPUT_TOKENS = Object.freeze({
   /** Up to four offerings (a name, a category, a weight), a kind and a reach
    *  beside the seven fields: ~120 more. */
   profile: 900,
-  /** The free first page's one read of a site: the business (~300) and ten questions with their passages (~200 each). */
-  "first-page.read": 3000,
-  /** One verdict of ~110 for each of those questions: a question that reads well is not written out again. */
-  "first-page.judge": 1400,
+  /** The free first page's one read of a site: the business (~300), what proves it (~350) and ten questions with their passages (~200 each). */
+  "first-page.read": 3400,
+  /** One verdict of ~110 for each of those questions: a question that reads well is not written out again; and whose each of four passages of proof is, ~20 each. */
+  "first-page.judge": 1600,
   /** The names in one ChatGPT answer. */
   "first-page.names": 300,
   /** A page of at most 750 words, its passages and what is missing: ~1,900 billed for 530 words in English, more in German. */

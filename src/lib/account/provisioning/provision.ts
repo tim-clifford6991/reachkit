@@ -11,9 +11,9 @@
 // **Two idempotency keys, and they mean different things.**
 //   · `users.checkout_session_id` — this payment, seen before. A replay.
 //     Nothing was bought twice, so nothing happens.
-//   · `lower(users.email)` — this person, seen before. A second purchase.
-//     Money left their bank, so the second subscription is cancelled and
-//     they are told. `duplicates.ts` holds that branch.
+//   · `lower(users.email)` — this person, seen before. With nothing running,
+//     their account comes back on this subscription; with one running, it is a
+//     second purchase, cancelled and told, which `duplicates.ts` holds.
 // Both are database constraints, so a race between two deliveries is
 // decided by the database rather than by whichever handler read first.
 //
@@ -33,6 +33,7 @@ import { recordCheckoutFacts, type CheckoutFacts } from "../checkout/record";
 import { capture } from "@/lib/analytics";
 import { takePlace } from "@/lib/account/offer/places";
 import { reportPaid } from "@/lib/mail/ops/paid";
+import type { CameBack } from "@/lib/mail/templates/magic-link";
 import { recordOpsEvent } from "@/lib/ops/events";
 import { invalidateOffer } from "@/lib/scan/report-cache";
 import { accountStore } from "../store";
@@ -40,6 +41,7 @@ import type { StripeMode } from "../stripe/client";
 import { crossesMode, isTestAddress, sessionMode } from "../stripe/mode";
 import { handleSecondPurchase } from "./duplicates";
 import { convertLead } from "./lead-conversion";
+import { oncePerCheckout } from "./once";
 import { sendSignInLink, type SignInMailOutcome } from "./sign-in-mail";
 
 export interface ProvisionResult {
@@ -74,7 +76,7 @@ export async function provisionFromPayment(sessionId: string): Promise<Provision
     logProvision({ sessionId, outcome: "test_mode" });
     return { userId: null, siteId: null, created: false, refused: "test_mode" };
   }
-  if (mode === "main" && forTest) return secondPurchase(sessionId, facts, mode);
+  if (mode === "main" && forTest) return secondPurchase(sessionId, facts, null, mode);
   // Before anything is written, cancelled or mailed: even `ensureUser` below ends the customer's last sign-in link.
   if (!facts.livemode) {
     const held = facts.origin.kind === "restart" ? await (await import("@/lib/account/billing")).billingStore().account(facts.origin.userId) : await accountStore().accountByEmail(facts.email);
@@ -84,7 +86,7 @@ export async function provisionFromPayment(sessionId: string): Promise<Provision
       return { userId: null, siteId: null, created: false, refused, retry: refused === "store" };
     }
   }
-  if (facts.origin.kind === "restart") return restartOf(sessionId, facts, facts.origin, mode);
+  if (facts.origin.kind === "restart") return comeBack(sessionId, facts, facts.origin.userId, mode);
 
   // 2. The account. The insert is the idempotency check: two deliveries
   //    racing each other both attempt it and the database decides. A replay
@@ -93,11 +95,11 @@ export async function provisionFromPayment(sessionId: string): Promise<Provision
   const store = accountStore();
   const seen = await store.accountByCheckoutSession(sessionId);
   // An unread row may be a replay, whose sent link the insert would end.
-  if (!seen.ok) {
-    logProvision({ sessionId, outcome: "store" });
-    return { userId: null, siteId: null, created: false, refused: "store", retry: true };
-  }
+  if (!seen.ok) return storeFailed(sessionId);
   if (seen.account !== null) return replayOf(sessionId, seen.account, facts, mode);
+  const known = await store.accountByEmail(facts.email);
+  if (!known.ok) return storeFailed(sessionId);
+  if (known.account !== null) return comeBack(sessionId, facts, known.account.id, mode);
   const inserted = await store.insertAccount({
     email: facts.email,
     checkoutSessionId: sessionId,
@@ -109,14 +111,14 @@ export async function provisionFromPayment(sessionId: string): Promise<Provision
     return replayOf(sessionId, existing.ok ? existing.account : null, facts, mode);
   }
 
+  // Another payment from the address opened its account since the read above.
   if (!inserted.ok && inserted.conflict === "email") {
-    return secondPurchase(sessionId, facts, mode);
+    const since = await store.accountByEmail(facts.email);
+    if (!since.ok) return storeFailed(sessionId);
+    return since.account === null ? secondPurchase(sessionId, facts, null, mode) : comeBack(sessionId, facts, since.account.id, mode);
   }
 
-  if (!inserted.ok) {
-    logProvision({ sessionId, outcome: "store" });
-    return { userId: null, siteId: null, created: false, refused: "store", retry: true };
-  }
+  if (!inserted.ok) return storeFailed(sessionId);
 
   const userId = inserted.id;
 
@@ -159,23 +161,29 @@ export async function provisionFromPayment(sessionId: string): Promise<Provision
   return { userId, siteId: site.siteId, created: true, signIn, openedAt: facts.openedAt, retry: !opened || site.retry };
 }
 
-/** This person, again, on a different payment: `duplicates.ts` cancels the second subscription and tells them. */
-async function secondPurchase(sessionId: string, facts: CheckoutFacts, mode: StripeMode): Promise<ProvisionResult> {
-  const store = accountStore();
-  const second = await handleSecondPurchase({ sessionId, email: facts.email, customerId: facts.stripeCustomerId, mode });
-  const existing = await store.accountByEmail(facts.email);
-  const account = existing.ok ? existing.account : null;
-  const site = account === null ? null : await store.siteForAccount(account.id);
+function storeFailed(sessionId: string): ProvisionResult {
+  logProvision({ sessionId, outcome: "store" });
+  return { userId: null, siteId: null, created: false, refused: "store", retry: true };
+}
+
+/** A second subscription beside a running one: `duplicates.ts` cancels it and tells them. */
+async function secondPurchase(sessionId: string, facts: CheckoutFacts, userId: string | null, mode: StripeMode, closed = false): Promise<ProvisionResult> {
+  const cancelled = await handleSecondPurchase({ sessionId, email: facts.email, customerId: facts.stripeCustomerId, userId, closed, mode });
   logProvision({ sessionId, outcome: "second_purchase" });
   return {
-    userId: account?.id ?? null,
-    siteId: site?.ok === true ? site.siteId : null,
+    userId,
+    siteId: await siteOf(userId),
     created: false,
     duplicate: "second_purchase",
     openedAt: facts.openedAt,
     // A refused cancel bills again every month; a redelivery tries it again.
-    retry: second.cancelled === "not cancelled",
+    retry: cancelled === "not cancelled",
   };
+}
+
+async function siteOf(userId: string | null): Promise<string | null> {
+  const read = userId === null ? null : await accountStore().siteForAccount(userId);
+  return read?.ok === true ? read.siteId : null;
 }
 
 /** This payment, again. Nothing was bought twice: no mail and no link; the
@@ -213,21 +221,33 @@ async function insertSiteOf(userId: string, bought: Bought, mode: StripeMode): P
   return { siteId: read.ok ? read.siteId : null, retry: false };
 }
 
-/** An ended account starting again: the subscription goes onto it, with no new account, place, link or owner mail.
- *  Any restart `restartFromCheckout` refuses is a second purchase, cancelled and told, never a new account. */
-async function restartOf(sessionId: string, facts: CheckoutFacts, origin: { userId: string; customerId: string }, mode: StripeMode): Promise<ProvisionResult> {
+/** A customer who has an account pays again, on Settings or on a public page. With nothing running the subscription goes
+ *  onto that account, with no new account, place or owner mail; beside a running one it is a second purchase. */
+async function comeBack(sessionId: string, facts: CheckoutFacts, userId: string, mode: StripeMode): Promise<ProvisionResult> {
   const { restartFromCheckout } = await import("@/lib/account/billing");
-  const outcome = facts.subscriptionId === null ? "refused" : await restartFromCheckout({ userId: origin.userId, customerId: origin.customerId, subscriptionId: facts.subscriptionId });
-  const second = outcome === "refused" ? await handleSecondPurchase({ sessionId, email: facts.email, customerId: facts.stripeCustomerId, mode }) : null;
-  logProvision({ sessionId, outcome: outcome === "refused" ? "second_purchase" : `restart_${outcome}` });
-  return {
-    userId: origin.userId,
-    siteId: null,
-    created: false,
-    ...(outcome === "refused" ? { duplicate: "second_purchase" as const } : {}),
-    openedAt: facts.openedAt,
-    retry: outcome === "retry" || second?.cancelled === "not cancelled",
-  };
+  const outcome = facts.subscriptionId === null ? "refused" : await restartFromCheckout({ userId, customerId: facts.stripeCustomerId, subscriptionId: facts.subscriptionId, mode });
+  if (outcome === "refused" || outcome === "closed") return secondPurchase(sessionId, facts, userId, mode, outcome === "closed");
+  logProvision({ sessionId, outcome: `restart_${outcome}` });
+  const read = await accountStore().siteForAccount(userId);
+  const siteId = read.ok ? read.siteId : null;
+  const back = { userId, siteId, created: false, openedAt: facts.openedAt };
+  if (outcome !== "applied" || !read.ok) return { ...back, retry: outcome !== "over" };
+
+  await convertLead({ email: facts.email, scanId: facts.origin.kind === "report" ? facts.origin.scanId : null }, new Date());
+  // Start Again returns to Settings signed in; a public page leaves them signed out, so the mail is their way in. The
+  // address typed at checkout proves no mailbox, so the return itself never signs them in.
+  if (facts.origin.kind !== "restart") {
+    await oncePerCheckout("payment/came-back", sessionId, async () => (await sendSignInLink({ userId, email: facts.email, cameBack: await standingOf(siteId) })).sent);
+  }
+  return { ...back, retry: false };
+}
+
+/** What the coming-back mail may say of their pages: whether any is live on an address we host, and whether publishing is on. */
+async function standingOf(siteId: string | null): Promise<CameBack> {
+  if (siteId === null) return { hosting: false, paused: false };
+  const [{ lifecycleStore }, { publishingSwitch }] = await Promise.all([import("../lifecycle/store"), import("@/lib/publish/switch")]);
+  const [live, on] = await Promise.all([lifecycleStore().livePublications(siteId), publishingSwitch(siteId)]);
+  return { hosting: live.ok && live.publications.some((page) => page.destination === "hosted"), paused: on === false };
 }
 
 /** The founder place, judged at when the checkout opened, the instant its price was set by. A failed write is the owner's to see, never the buyer's. */
@@ -241,12 +261,13 @@ async function holdPlace(sessionId: string, userId: string, facts: CheckoutFacts
   return null;
 }
 
-/** Opens the subscription unless an account already holds it; false only where a redelivery could succeed. */
+/** Opens the subscription unless the account already holds one; false only where a redelivery could succeed. */
 async function openIfMissing(userId: string, subscriptionId: string, mode: StripeMode): Promise<boolean> {
   const { billingStore, openSubscription } = await import("@/lib/account/billing");
-  const held = await billingStore().accountBySubscription(subscriptionId);
+  const held = await billingStore().account(userId);
   if (!held.ok) return false;
-  if (held.account !== null) return true;
+  // Any subscription, not this one alone: a customer who came back holds a newer one.
+  if (held.account?.stripe_subscription_id != null) return true;
   const opening = await openSubscription({ userId, subscriptionId, mode });
   return opening.ok || !opening.transient;
 }

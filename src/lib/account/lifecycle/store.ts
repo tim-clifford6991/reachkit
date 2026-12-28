@@ -101,7 +101,7 @@ export interface LifecycleStore {
   freeReportStays(siteId: string): Promise<boolean>;
 
   /** The tombstone and the promised date, written together. This writes two columns and issues no
-   * `DELETE` of any kind. `stamped` is false where the account was already deleted. */
+   * `DELETE` of any kind. `stamped` is false where the account was already deleted, or a payment put a running plan on it. */
   stampTombstone(userId: string, a: { deletedAt: Date; purgeDueAt: Date }): Promise<{ ok: true; stamped: boolean } | { ok: false }>;
 
   /** Ends every session the account holds — Supabase Auth's `admin.signOut(token, "global")` with
@@ -187,6 +187,8 @@ export function supabaseLifecycleStore(): LifecycleStore {
     },
 
     async stampTombstone(userId, a) {
+      // Imported at the call: the purge reads this store and needs nothing of billing.
+      const { NO_PLAN_RUNNING } = await import("../billing");
       const { data, error } = await dbAdmin()
         .from("users")
         .update({
@@ -197,6 +199,7 @@ export function supabaseLifecycleStore(): LifecycleStore {
         // Stamped once. A second deletion of the same account does not move
         // a date already promised.
         .is("deleted_at", null)
+        .match(NO_PLAN_RUNNING)
         .select("id");
       return error === null ? { ok: true, stamped: (data?.length ?? 0) > 0 } : { ok: false };
     },
