@@ -163,7 +163,7 @@ export const OFFER_COPY = Object.freeze({
   "mail.nurture.preheader.checkout": "Nothing was charged. Reply with any question, and we answer it ourselves.",
   // The nurture notes' inbox lines and the cancellation mail's loss lines, here because `mail.ts` is over its line cap.
   "mail.nurture.preheader.1": "Each answers a search your buyers make today. We write them and put them live.",
-  "mail.nurture.preheader.2": "Your report for {domain} shows them. Each page we write answers a search they win.",
+  "mail.nurture.preheader.2": "Your report for {domain} shows them. Each page we write answers a search your buyers make.",
   "mail.nurture.preheader.3.launch": "One line in your domain settings; we do the rest. {price} ends {endsOn}.",
   "mail.nurture.preheader.3": "One line in your domain settings. We do the rest, every week.",
   "mail.cancellation.launchPrice": "Your {price} launch price ends with this subscription on {accessEndsOn}.",
