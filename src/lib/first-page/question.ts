@@ -38,8 +38,10 @@ const READ_SCHEMA = z.strictObject({
   questions: z.array(z.strictObject({ need: z.string(), question: z.string(), title: z.string(), facts: z.array(z.strictObject({ url: z.string(), words: z.string() })) })),
   proof: z.array(z.strictObject({ url: z.string(), words: z.string() })),
 });
+/** A word, as a yes or no was given for all of them at once; one left out lasts. */
+const LASTS = z.preprocess((lasts) => (lasts === "for_a_time" ? lasts : "always"), z.enum(["always", "for_a_time"]));
 const JUDGE_SCHEMA = z.strictObject({
-  verdicts: z.array(z.strictObject({ index: z.number(), met: z.enum(["fully", "partly", "no"]), best: z.enum(["one_to_choose", "advice", "explanation", "about_this_business"]), page: z.number().nullable(), about: z.string(), is: z.enum(["this_need", "wider", "passing"]), lasts: z.boolean(), sameAs: z.number().nullable(), whose: z.enum(["business", "other"]), askFirst: z.boolean(), asked: z.enum(["often", "sometimes", "rarely"]), ask: z.string(), title: z.string() })),
+  verdicts: z.array(z.strictObject({ index: z.number(), met: z.enum(["fully", "partly", "no"]), best: z.enum(["one_to_choose", "advice", "explanation", "about_this_business"]), page: z.number().nullable(), about: z.string(), is: z.enum(["this_need", "wider", "passing"]), lasts: LASTS, sameAs: z.number().nullable(), whose: z.enum(["business", "other"]), askFirst: z.boolean(), asked: z.enum(["often", "sometimes", "rarely"]), ask: z.string(), title: z.string() })),
 });
 const nameOf = (index: number): string => `passage_${index + 1}`;
 const factOf = (question: number, fact: number): string => `fact_${question + 1}_${fact + 1}`;
@@ -74,7 +76,7 @@ const JUDGE_TASK = [
   "`page`, `about` and `is` say how near this website already comes to the need. `page`: the `index` of the page in `pages` whose own subject comes nearest to it, wherever the `facts` stand; null where none comes near. `about`: that page's subject, in at most six words. `is`, read off `about` and not off what the page also names: `this_need`, where the page is there for this very need, so that a customer who asked and landed on it would look no further; `wider`, where it is about the service or product in general and the question turns on a detail, a kind of customer or a combination; `passing`, where it is about something else or about many things at once, such as the business as a whole, all it offers, what customers say of it or where it works, however plainly it names the need. A page about a service or a product is `this_need` for a question that asks for just that, also in one of the places the business serves. The home page is so only for a question that asks for this kind of business and nothing more. A page that lists many things, such as a price list, a menu, the services or the towns and areas a business works in, is `passing` for a question about one of them, also for one kind of work in one of those towns: look past it for the page about that thing itself.",
   "`whose`: `business`, where `business` itself is what the person would be sent to; `other`, where it would be somebody its pages only show: one of its customers, partners or members, or an example. What a customer says of `business` is about `business`.",
   "`askFirst`: true where the question turns on an allergy, a diet, health or safety and the honest answer those `facts` allow is only that the person has to ask first; false where they state plainly that it is so.",
-  "`lasts`: false where the question or its `title` is true only for a time, or names a day, a date, a season or an event that passes.",
+  "`lasts`: `for_a_time`, where the question or its `title` is true only for a time, or names a day, a date, a season or an event that passes; `always`, where neither does, as most do not.",
   "`sameAs`: the `index` of an earlier question with the same need in other words, so that one page would answer both; otherwise null.",
   "`asked`: how many of this kind of business's customers have that need.",
   "`ask` and `title`: each empty where a person who knows nothing of the trade would say the question or its title just so, as most are; else that one again in the words they would use, with nothing added to the need or promised beyond `facts`. `ask` stays one short question that wants a name; `title` stays a statement of what that person gets, never of work already done, of at most 60 characters, with no figure, never the question again and never the name of a feature. Where `met` is `partly`, neither is left empty: write the question and the title that those `facts` do answer in full, nearest to the need, so that `business` could say yes to every word. Where they say a part, ask for that part; where they say something wider, ask for that; leave out each detail they do not state, but keep the town or area the question names. Only where nothing is left that a customer would look for a business over, or one of `pages` is there for the one that is, are both empty.",
@@ -126,12 +128,33 @@ function townIn(text: string, town: string, pages: string): string {
   return parts.flatMap((_, from) => parts.slice(from).map((_, more) => parts.slice(from, from + more + 1))).filter(names).map((part) => part.join(" ")).filter((part) => pages.includes(part)).sort((a, b) => b.length - a.length)[0] ?? "";
 }
 
+/** A wording with the town `lost` put back at its end, after the word that `beside`, what else was proposed, most often writes before it ("in Leeds"); a comma where none is usual. */
+function withTown(put: string, lost: string, town: string, beside: readonly string[]): string {
+  if (plain(put).includes(lost)) return put.trim();
+  const length = lost.split(" ").length, times = new Map<string, number>();
+  for (const said of beside.map(wordsOf)) said.forEach((word, at) => {
+    if (/^\p{Ll}/u.test(word) && said.slice(at + 1, at + 1 + length).join(" ").toLowerCase() === lost) times.set(word, (times.get(word) ?? 0) + 1);
+  });
+  // One alone may be a verb: "covers Leeds".
+  const usual = [...times].filter(([, count]) => count > 1).sort(([, a], [, b]) => b - a)[0]?.[0];
+  const [, text, end] = /^(.*?)\s*([?!.]*)$/su.exec(put.trim())!, name = new RegExp(lost.split(" ").join("[^\\p{L}\\p{N}]+"), "iu").exec(town)?.[0] ?? town;
+  return `${text}${usual === undefined ? "," : ` ${usual}`} ${name}${end}`;
+}
+
+/** Whether a wording is the question as proposed, or that with no more gone from it than its town and the word before. */
+const isAgain = (ask: string, proposed: string, lost: string): boolean =>
+  [plain(proposed), ...(lost === "" ? [] : ["", "\\S+ "].map((before) => plain(proposed).replace(new RegExp(`(?:^| )${before}${lost}(?= |$)`, "u"), "").trim()))].includes(plain(ask));
+
 /** The question and title in a customer's words, as the judgement put them; a wording that lost the town is not taken, or ChatGPT answers for another one.
- *  Where the facts meet the need only partly, no other title than the judgement's keeps to them. */
-function worded(q: Proposed, verdict: Judgement | undefined, town: string, pages: string): Proposed {
+ *  Where the facts meet the need only partly, nothing but the judgement's words keeps to them: the town goes back into those. */
+function worded(q: Proposed, verdict: Judgement | undefined, town: string, pages: string, beside: readonly string[]): Proposed {
+  if (verdict?.met === "partly") {
+    const lost = townIn(q.question, town, pages), question = withTown(verdict.ask, lost, town, beside);
+    return !says(verdict.ask) || isAgain(verdict.ask, q.question, lost) || !isTitle(verdict.title, question) ? q : { ...q, question, title: withTown(verdict.title, townIn(q.title, town, pages), town, beside) };
+  }
   const taken = (put: string, was: string) => (says(put) && plain(put).includes(townIn(was, town, pages)) ? put.trim() : was);
   const question = taken(verdict?.ask ?? "", q.question), put = verdict?.title ?? "";
-  const title = (verdict?.met === "partly" ? [put] : [taken(put, q.title), put, q.title]).find((each) => isTitle(each, question)) ?? q.title;
+  const title = [taken(put, q.title), put, q.title].find((each) => isTitle(each, question)) ?? q.title;
   return { ...q, question, title };
 }
 
@@ -144,12 +167,12 @@ function refusal(q: Proposed, proposed: string, verdict: Judgement | undefined, 
   if (verdict.best !== "one_to_choose") return { refused: "advice" };
   if (verdict.whose !== "business") return { refused: "not_theirs" };
   if (repeatsPage(verdict)) return { refused: "answered" };
-  if (!verdict.lasts) return { refused: "dated" };
+  if (verdict.lasts === "for_a_time") return { refused: "dated" };
   if (verdict.met === "no" || passages.length === 0 || !isTitle(q.title, q.question)) return { refused: "unsupported" };
   // Its page could only say to ask, so it would be stopped.
   if (verdict.askFirst) return { refused: "ask_first" };
   // As first asked it promises more than the facts say: only a wording of the judgement's own keeps to them.
-  if (verdict.met === "partly") return { refused: fold(verdict.ask) !== fold(proposed) && fold(q.question) === fold(verdict.ask) && fold(q.title) === fold(verdict.title) ? "partly" : "unsupported" };
+  if (verdict.met === "partly") return { refused: fold(q.question) !== fold(proposed) ? "partly" : "unsupported" };
   return { refused: null };
 }
 
@@ -160,9 +183,9 @@ export function judged(proposed: readonly Proposed[], verdicts: readonly Judgeme
   const of = new Map(verdicts.map((verdict) => [verdict.index, verdict]));
   const rank = (i: number) => 2 * OFTEN[of.get(i)?.asked ?? "rarely"] - (of.get(i)?.page != null && of.get(i)?.is === "wider" ? 1 : 0);
   const order = proposed.map((_, i) => i).sort((a, b) => rank(b) - rank(a) || a - b);
-  const kept = new Set<number>(), text = plain(pages.map((page) => page.text).join("\n"));
+  const kept = new Set<number>(), text = plain(pages.map((page) => page.text).join("\n")), beside = proposed.flatMap((each) => [each.question, each.title]);
   return order.map((i) => {
-    const verdict = of.get(i), q = worded(proposed[i]!, verdict, town ?? "", text);
+    const verdict = of.get(i), q = worded(proposed[i]!, verdict, town ?? "", text, beside);
     const facts = q.facts.flatMap((fact) => found(fact, pages) ?? []);
     // A question never asked is none, whatever its judgement made of it.
     const why = says(proposed[i]!.question) ? refusal(q, proposed[i]!.question, verdict, customers.has(i) ? [] : facts) : { refused: "unsupported" as const };
