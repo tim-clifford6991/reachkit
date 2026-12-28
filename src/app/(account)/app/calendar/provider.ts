@@ -25,6 +25,8 @@
 // no supply left to fill it is not an error — every one of its dates
 // resolves through `accountFor`.
 import { cache } from "react";
+import { addHours } from "date-fns";
+import { VETO } from "@/lib/config/constants";
 import { now as clock } from "@/lib/config/now";
 import type { CalendarSupplyNotice } from "./supply";
 import { requireAppAccount, storedZoneOf } from "../_session/account";
@@ -114,21 +116,24 @@ export interface PlanHeadFacts {
   weekStart: DayKey;
   /** The Monday of the last weekly check that ran; `null` before the first. */
   lastCheck: DayKey | null;
-  /** The day the account was set up, whose pass chose the first week. */
+  /** The day the newest week was chosen, from its own record; `null` where none is held or it could not be read. */
+  chosen: DayKey | null;
+  /** The day the account was set up. */
   setupDay: DayKey | null;
   /** The commit's first date; `null` before any commit. */
   commitStart: DayKey | null;
-  /** None of the site's pages has reached review, so the next one goes live at its window's end, not the publish time. */
-  firstToCome?: boolean;
+  /** The first day a page written now could go live, while none has reached review: the first goes live at its window's end, not the publish time. `null` after it. */
+  firstFrom: DayKey | null;
 }
 
 export const readPlanHead = cache(async function readPlanHead(): Promise<PlanHeadFacts> {
   const site = await currentCalendarSite();
   const now = clock();
-  const [commitStart, settings, lastCheck, firstToCome, head] = await Promise.all([
+  const [commitStart, settings, lastCheck, chosenAt, firstToCome, head] = await Promise.all([
     import("@/lib/opportunities").then(({ weekChosenOn }) => weekChosenOn(site.siteId)).catch(spare(null)),
     import("@/lib/publish/settings/settings").then(({ readPublishingSettings }) => readPublishingSettings(site.siteId)).catch(spare(null)),
     import("@/lib/opportunities/store").then(({ opportunityStore }) => opportunityStore().weeklyCommit(site.siteId)).catch(spare(null)),
+    import("@/lib/ops/events").then(({ opsEvents }) => opsEvents("week_research", { siteId: site.siteId }, { newest: true, limit: 1 })).then(([row]) => row?.at ?? null).catch(spare(null)),
     import("@/lib/publish/publishable/first").then(({ firstPageToCome }) => firstPageToCome(site.siteId)).catch(spare(false)),
     weekHead(site, now),
   ]);
@@ -137,9 +142,10 @@ export const readPlanHead = cache(async function readPlanHead(): Promise<PlanHea
     publishTime: settings?.publishTime ?? null,
     weekStart: head.weekStart,
     lastCheck,
+    chosen: chosenAt === null ? null : dayKeyOf(new Date(chosenAt), site.timeZone),
     setupDay: head.setupDay,
     commitStart,
-    firstToCome,
+    firstFrom: firstToCome ? dayKeyOf(addHours(now, settings?.vetoHours ?? VETO.defaultHours), site.timeZone) : null,
   };
 });
 
