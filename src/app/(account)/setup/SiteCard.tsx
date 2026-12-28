@@ -14,6 +14,8 @@ const CARD = "card border border-base-300 bg-base-100 shadow-(--shadow-card)";
 const LABEL = "text-sm font-semibold";
 const NOTE = "text-(length:--t-sm) text-base-content/70";
 const FIELD = "flex flex-col gap-1.5";
+/** Words inside an empty field, dark enough to read. */
+const SAMPLE = "placeholder:text-base-content/70 placeholder:opacity-100";
 /** The country where nothing is read yet. */
 const UNREAD = "";
 /** A phone neither capitalises nor corrects an address. */
@@ -72,7 +74,7 @@ export function SiteCard(p: {
                 type="text"
                 name="domain"
                 {...TYPED_ADDRESS}
-                className={`input num h-11 w-full ${p.refusal === null ? "" : "input-error"}`}
+                className={`input num h-11 w-full ${SAMPLE} ${p.refusal === null ? "" : "input-error"}`}
                 placeholder={w["setup.address.placeholder"]}
                 value={p.address}
                 aria-invalid={p.refusal !== null}
@@ -141,7 +143,7 @@ export function SiteCard(p: {
             id={placeId}
             name="place"
             type="text"
-            className={`input h-11 w-full placeholder:text-base-content/70 placeholder:opacity-100 ${p.placeRefusal === null ? "" : "input-error"}`}
+            className={`input h-11 w-full ${SAMPLE} ${p.placeRefusal === null ? "" : "input-error"}`}
             aria-invalid={p.placeRefusal !== null}
             aria-describedby={p.placeRefusal === null ? undefined : placeRefusalId}
             maxLength={80}

@@ -106,10 +106,6 @@ describe("the pane and the head", () => {
     expect(failed.every((line) => line !== null)).toBe(true);
     expect(panes(new Set(writtenDrafts(screenOf(facts, FIXTURE_PLAN_HEAD).week))).every((line) => line === null)).toBe(true);
   });
-
-  it("never dates the choice after today, whatever the stored check says", () => {
-    expect(checkDays({ ...FIXTURE_PLAN_HEAD, lastCheck: "2026-09-21" }, "2026-09-16").chosen).toBe("2026-09-16");
-  });
 });
 
 describe.each([

@@ -7,15 +7,17 @@ import { isOwnerSite } from "@/lib/account/owner";
 import { readToken, signToken } from "@/lib/crypto/keys";
 import { dbAdmin } from "@/lib/db";
 import { renderOf } from "@/lib/generate/rules/text";
+import { safeFetch } from "@/lib/egress";
 import { siteLocale } from "@/lib/locale/site";
 import { figuresIn, type Figure } from "@/lib/market/prompts/misstated";
+import { prose } from "@/lib/measure/prose";
 import { copy } from "@/lib/presentation/copy";
 import { pageTitle } from "@/lib/presentation/page-title";
 import { vetoLinkPath } from "@/lib/publish/publishable/veto";
 import { siteHold } from "@/lib/publish/publishable/goes-live";
 import type { Actor } from "@/lib/publish/types";
 import { siteZone } from "@/lib/scan/weekly/week";
-import { squash, type FactChange } from "./detect";
+import { movedOn, squash, type FactChange } from "./detect";
 import { LEFT_THEIRS, setPages, storePages, type SetPage } from "./store";
 
 const HKDF_INFO = "reachkit/fact-change-stop-token/v1";
@@ -175,6 +177,24 @@ export async function setAsideUnconfirmed(siteId: string, changes: readonly Fact
   await stopVersions(siteId, versions, { kind: "system", job: "weekly/refresh" }, "left:stopped");
 }
 
+/** A price's correction asked for its moment: the business may have moved the price's end since the pass read it. Each version
+ *  of that set still waiting is then set aside. A page that cannot be read leaves the day it gave standing. */
+export async function setAsideMoved(a: { siteId: string; correction: unknown; now: Date }): Promise<boolean> {
+  const changes = (a.correction as { changes?: (Pick<FactChange, "old" | "now" | "url"> & { until?: string })[] }).changes ?? [], { language } = await siteLocale(a.siteId);
+  for (const { until, ...change } of changes) {
+    if (until === undefined) continue;
+    const answer = await safeFetch(change.url, { userAgent: "reachkit-measure" });
+    const text = answer.ok ? (prose(answer.html)?.text ?? "") : "";
+    if (!movedOn({ ...change, until }, text, a.now, language)) continue;
+    const sets = (a.correction as { sets?: unknown }).sets as string[];
+    const { data, error } = await dbAdmin().from("drafts").select("id, state, veto_deadline, correctedAt:meta->>correctedAt, correction:meta->correction").eq("site_id", a.siteId).eq("state", "in_review");
+    if (error) throw new Error(`fact-changes: could not read what waits: ${error.message}`);
+    await stopVersions(a.siteId, ((data ?? []) as unknown as Version[]).filter((version) => Array.isArray(version.correction?.sets) && version.correction.sets.some((key) => sets.includes(key as string))), { kind: "system", job: "publish/execute" }, "left:stopped", a.now);
+    return true;
+  }
+  return false;
+}
+
 /** The customer's edit of a live page wins: any change of that page still in review is stopped, and the page is left. */
 export async function editWins(siteId: string, liveDraftId: string, by: Actor, at: Date): Promise<void> {
   const { data, error } = await dbAdmin().from("drafts").select("id, state, veto_deadline, correctedAt:meta->>correctedAt, correction:meta->correction").eq("site_id", siteId).eq("state", "in_review");
@@ -270,7 +290,11 @@ export async function weekNotices(siteId: string, scanId: string): Promise<FactN
   try {
     const [sets, done] = await Promise.all([setsOf(siteId), isOwnerSite(siteId)]);
     const rows = await rowsOf(sets, scanId, Infinity);
-    return rows.filter((row) => row.fresh && row.stands !== "stopped").map((row) => ({ ...row, done, stopPath: done || row.n === 0 ? null : factStopPath({ siteId, setKey: row.key }) }));
+    return rows.filter((row) => row.fresh && row.stands !== "stopped").map((row) => {
+      // At 0 h a change is out as it is told, but for a price's, which waits for its last day.
+      const out = done && !(row.at !== null && row.at.getTime() > Date.now());
+      return { ...row, done: out, stopPath: out || row.n === 0 ? null : factStopPath({ siteId, setKey: row.key }) };
+    });
   } catch (error) {
     console.warn(JSON.stringify({ event: "fact_notice_unread", siteId, error: error instanceof Error ? error.message : String(error) }));
     return [];

@@ -232,6 +232,6 @@ export const SETUP_COPY = Object.freeze({
   /** The question where nothing is read yet: the first pass reads the home page. */
   "setup.locale.unread": "We’ll read this from your website",
   "setup.place.label": "City or area you serve",
-  "setup.place.note": "Leave it empty if you sell nationwide or online.",
+  "setup.place.note": "One city or area, like Austin, TX. Leave it empty if you sell nationwide or online.",
   "setup.locale.note": "Your pages are written in this language.",
 }) satisfies CopyPartition;

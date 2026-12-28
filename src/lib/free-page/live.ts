@@ -79,10 +79,11 @@ async function draftsOf(opportunityId: string): Promise<{ state: string }[]> {
 /** A page the customer stopped is not brought back. */
 const drafted = async (opportunityId: string): Promise<boolean> => (await draftsOf(opportunityId)).length > 0;
 
+/** The question's topic: the done one first, since a later pass may open another beside it. */
 async function topicOf(siteId: string, question: string): Promise<{ id: string; status: string; stopped: boolean } | null> {
-  const { data, error } = await dbAdmin().from("opportunities").select("id, status, stopped").eq("site_id", siteId).eq("target_query", question).eq("family", "write").limit(1);
+  const { data, error } = await dbAdmin().from("opportunities").select("id, status, stopped").eq("site_id", siteId).eq("target_query", question).eq("family", "write");
   if (error !== null) throw new Error(`free-page.topicOf: ${error.message}`);
-  return data[0] ?? null;
+  return data.find((row) => row.status === "done") ?? data[0] ?? null;
 }
 
 /** Whether the customer put the page on their own website themselves, as the newest check read it. A page it no longer found, or one of ours, is none. */
@@ -165,6 +166,15 @@ export async function draftOwed(a: { siteId: string; opportunity: { id: string; 
 
 const WAITING: readonly string[] = ["generating", "in_review", "approved"];
 
+/** The bought page before the website is connected, or `null` where its customer stopped it or it is on their website.
+ *  `first` once it has its draft, which it gets only after their website was checked for it: until then nobody knows that it goes live first. */
+export async function pageToCome(siteId: string, bought: { page: FirstPage; unseen: boolean } | null): Promise<{ title: string; first: boolean } | null> {
+  if (bought === null || bought.unseen) return null;
+  const topic = await topicOf(siteId, bought.page.question), drafts = topic === null ? [] : await draftsOf(topic.id);
+  const ended = topic !== null && (topic.stopped || topic.status === "done" || drafts.some((draft) => !WAITING.includes(draft.state)));
+  return ended ? null : { title: bought.page.title, first: drafts.length > 0 };
+}
+
 /** The bought page while it waits to go live, as its buyer's link says it: `at` once the website is connected. `null` where nothing certain can be said, its customer stopped it or it is on their website. */
 export async function waitingPage(siteId: string, now: Date): Promise<{ title: string; at: Date | null } | null> {
   const bought = await boughtPage(siteId);
@@ -172,7 +182,6 @@ export async function waitingPage(siteId: string, now: Date): Promise<{ title: s
   const [{ firstWaiting }, { hostedHostFor }] = await Promise.all([import("@/lib/publish/publishable/first"), import("@/lib/publish/destinations/hosted/hostname")]);
   const first = await firstWaiting(siteId, now);
   if (first !== null) return { title: first.title, at: first.at };
-  const [host, topic] = await Promise.all([hostedHostFor(siteId), topicOf(siteId, bought.page.question)]);
-  const stopped = topic !== null && (topic.stopped || topic.status === "done" || (await draftsOf(topic.id)).some((draft) => !WAITING.includes(draft.state)));
-  return host?.state === "live" || stopped ? null : { title: bought.page.title, at: null };
+  const [host, page] = await Promise.all([hostedHostFor(siteId), pageToCome(siteId, bought)]);
+  return host?.state === "live" || page === null ? null : { title: page.title, at: null };
 }

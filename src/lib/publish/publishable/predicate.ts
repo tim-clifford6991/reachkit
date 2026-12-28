@@ -25,7 +25,7 @@ export function becomesPublishable(d: DraftView): PublishableAnswer {
 
   if (d.claimRecheckOutstanding) return { publishable: false, because: "claim_recheck" };
 
-  return { publishable: true, at: publishMoment(d.vetoDeadline, d.scheduledFor ?? null, settingsOf(d.governing), d.first === true) };
+  return { publishable: true, at: publishMoment(d.vetoDeadline, d.scheduledFor ?? null, settingsOf(d.governing), d.first === true || d.atOnce === true) };
 }
 
 /** The first publish time at or after `became`; a page that missed its own day's publish time goes out that day at once,

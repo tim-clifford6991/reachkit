@@ -150,6 +150,7 @@ async function Market(): Promise<React.JSX.Element> {
         domain={measured.domain}
         category={measured.market.category}
         place={placeText(measured.market.place)}
+        ownPlace={measured.market.ownPlace}
         locale={measured.locale}
         alsoServes={understanding?.where.alsoServes}
         overridden={measured.concluded?.categoryOverridden === true}

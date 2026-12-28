@@ -205,6 +205,7 @@ function pageOn(a: {
     vetoDeadline: a.page.vetoDeadline,
     publishAt: a.goes?.at ?? null,
     first: a.page.first,
+    freePage: a.page.freePage,
     held: a.goes?.held ?? null,
     // Why the page needs them, as §9's record derived it.
     needsYou: a.page.needsYou,

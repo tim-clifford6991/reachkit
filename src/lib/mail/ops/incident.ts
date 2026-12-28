@@ -1,5 +1,5 @@
 // The owner's operations mail: no error-tracking vendor, so this seam tells `OWNER_EMAILS`. Only a page that failed to publish,
-// a payment or sign-in path that is down, an address not secure after a day, a refused spend, and money or vendor credit that needs a person are sent at once; every other occasion is an `ops_events` row that
+// a payment or sign-in path that is down, an address not secure after a day, a price about to end on pages not ready for it, a refused spend, and money or vendor credit that needs a person are sent at once; every other occasion is an `ops_events` row that
 // one daily digest lists. Nothing here throws: a report about a failure must not become a second one. Every arm ends in one log line.
 import { DIGEST_HOUR_UTC } from "@/lib/config/constants";
 import { env } from "@/lib/config/env";
@@ -136,6 +136,7 @@ const ROUTE: Route = {
   "no-draft-at-publish": buildIncidentAlert,
   "autopilot-stalled": buildIncidentAlert,
   "address-securing": buildIncidentAlert,
+  "price-ending": buildIncidentAlert,
   "payment-dispute": buildIncidentAlert,
   "refund-by-hand": buildIncidentAlert,
   "vendor-credit": buildIncidentAlert,

@@ -147,14 +147,13 @@ function weekdayLong(day: DayKey): string {
   return new Intl.DateTimeFormat("en-US", { timeZone: "UTC", weekday: "long" }).format(new Date(`${day}T12:00:00.000Z`));
 }
 
-/** When the week was chosen and when it is checked next, in the site's own week: chosen is the last weekly check (the
- *  setup pass's day before the first), never after today; the next check is today on a Monday whose check has not run. */
-export function checkDays(facts: PlanHeadFacts, today: DayKey): { chosen: DayKey | null; next: DayKey } {
-  const ran = facts.lastCheck ?? facts.setupDay;
-  return {
-    chosen: ran === null ? null : ran > today ? today : ran,
-    next: today === facts.weekStart && facts.lastCheck !== facts.weekStart ? today : addDays(facts.weekStart, 7),
-  };
+/** When the week was chosen and when it is checked next, in the site's own week: the next check is today on a Monday
+ *  whose check has not run, and until it does the week before still stands. Chosen is `null` where no record of this
+ *  week is held, and where one of its pages is the free page, chosen before the customer paid. */
+export function checkDays(facts: PlanHeadFacts, today: DayKey, cells: WeekModel["cells"] = []): { chosen: DayKey | null; next: DayKey } {
+  const due = today === facts.weekStart && facts.lastCheck !== facts.weekStart;
+  const known = facts.chosen !== null && facts.chosen >= (due ? addDays(facts.weekStart, -7) : facts.weekStart) && !cells.some(({ page }) => page?.freePage === true);
+  return { chosen: known ? facts.chosen : null, next: due ? today : addDays(facts.weekStart, 7) };
 }
 
 /** "3 how-tos, 2 comparisons": the very pages the cards' chips name, the largest count first. */
@@ -168,28 +167,25 @@ function mixOf(week: WeekModel): string | null {
 export function headOf(facts: PlanHeadFacts, week: WeekModel): ScreenHead {
   const pages = pagesThisWeek(week);
   // A first page still to go live has its own moment, which its card says once it is written.
-  const own = facts.firstToCome === true || [...week.cells, ...week.after].some(({ page }) => page?.first === true && page.publishAt !== null);
+  const own = facts.firstFrom !== null || [...week.cells, ...week.after].some(({ page }) => page?.first === true && page.publishAt !== null);
   // With no page left to go live this week there is no hour to promise and nothing to stop.
   const time = own || pagesToComeThisWeek(week) === 0 ? null : weekGoesLive(week, facts.publishTime);
-  const check = checkDays(facts, week.today);
+  const check = checkDays(facts, week.today, week.cells);
   const next = shortDay(check.next);
-  const chosen = check.chosen === null ? null : shortDay(check.chosen);
+  const undated = check.chosen === null ? ".undated" : "";
+  const said = { date: check.chosen === null ? "" : shortDay(check.chosen), next };
   return {
     eyebrow: facts.week === null ? copy("shell.nav.week") : copy("calendar.eyebrow", { n: formatCount(facts.week) }),
     title: pages === 0 ? copy("calendar.title.none") : pages === 1 ? copy("calendar.title.one") : copy("calendar.title", { n: formatCount(pages) }),
     pages,
     line:
-      chosen === null
-        ? pages === 0
-          ? copy("calendar.first-week")
-          : copy("calendar.head.undated")
-        : time === null
-          ? copy("calendar.head.line.held", { date: chosen, next })
-          : copy(pages === 1 ? "calendar.head.line.one" : "calendar.head.line", { date: chosen, time, next }),
+      time === null
+        ? copy(`calendar.head.line.held${undated}`, said)
+        : copy(pages === 1 ? `calendar.head.line.one${undated}` : `calendar.head.line${undated}`, { ...said, time }),
     held: week.held === null ? null : copy(HELD_COPY_KEY[week.held]),
     heldOnOverview: week.held === "address_waiting" || week.held === "destination_broken",
     mix: mixOf(week),
-    timed: chosen !== null && time !== null,
+    timed: time !== null,
     foot: {
       title: copy("calendar.chosen.title"),
       body: `${copy("calendar.chosen.body", { n: formatCount(WEEK_PLAN.days) })} ${copy("calendar.chosen.stored")}`,
@@ -312,8 +308,8 @@ function cardOf(
   a: {
     week: WeekModel;
     time: string | null;
-    /** The day of a first page not written yet, whose hour is not known. */
-    first: DayKey | null;
+    /** The day of a first page not written yet, whose hour is not known, and whether it can still go live that day. */
+    first: { day: DayKey; dated: boolean } | null;
     next: string;
     /** The next weekly check's day. */
     check: DayKey;
@@ -403,7 +399,7 @@ function cardOf(
         // The title already says the search where no proposed title is stored.
         facts: proposed === undefined ? facts.slice(1) : facts,
         // A past day promises nothing, whatever its state.
-        next: time === null || cell.day < week.today ? null : cell.day === a.first ? copy("calendar.pane.planned.next.first", { day: goesOn }) : copy("calendar.pane.planned.next", { time, day: goesOn }),
+        next: time === null || cell.day < week.today ? null : cell.day === a.first?.day ? (a.first.dated ? copy("calendar.pane.planned.next.first", { day: goesOn }) : copy("calendar.pane.planned.next.first.undated")) : copy("calendar.pane.planned.next", { time, day: goesOn }),
         brief: briefOf(page.plan, search),
       },
     };
@@ -499,12 +495,13 @@ export function weekScreen(a: {
 }): WeekScreen {
   const { week } = a;
   const time = weekGoesLive(week, a.head.publishTime);
-  const toCome = a.head.firstToCome === true ? [...week.cells, ...week.after].find(({ day, page }) => day >= week.today && (page?.state === "planned" || page?.state === "generating")) : undefined;
+  const from = a.head.firstFrom;
+  const toCome = from !== null ? [...week.cells, ...week.after].find(({ day, page }) => day >= week.today && (page?.state === "planned" || page?.state === "generating")) : undefined;
   const check = checkDays(a.head, week.today).next;
   const next = shortDay(check);
   const published = new Map((a.published?.pages ?? []).flatMap((page) => (page.draftId === undefined ? [] : [[page.draftId, page] as const])));
   const bodies = a.bodies === undefined ? new Set(writtenDrafts(week)) : a.bodies;
-  const card = (cell: DayCell): CardModel => cardOf(cell, { week, time, first: toCome?.day ?? null, next, check, published, bodies, sources: a.sources ?? new Map(), adds: a.adds ?? new Map() });
+  const card = (cell: DayCell): CardModel => cardOf(cell, { week, time, first: from === null || toCome === undefined ? null : { day: toCome.day, dated: toCome.day >= from }, next, check, published, bodies, sources: a.sources ?? new Map(), adds: a.adds ?? new Map() });
   const cards = [...week.cells].sort((x, y) => x.day.localeCompare(y.day)).map(card);
   const today = cards.find((card) => card.day === week.today);
   const written = cards.find((card) => card.day >= week.today && card.pane.kind === "page");
