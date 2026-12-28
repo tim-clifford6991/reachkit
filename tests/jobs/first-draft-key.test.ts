@@ -40,6 +40,23 @@ it("asks the week's titles before the day's page is written", async () => {
   expect(steps).toEqual(["notice", "titles", "hold", "day-failed"]);
 });
 
+it("the run that writes a first page still waited for finishes its steps, and no other site's", async () => {
+  db.seed("sites", [{ id: "site-w", setup_step: "first_page_waiting" }, { id: "site-c", setup_step: "first_page_closed" }]);
+  const answers: Record<string, unknown> = { select: { ok: false, because: "already_drafted" } };
+  const step = (async (name: string, body: () => Promise<unknown>) => (name === "day" || name === "first-page-steps" ? body() : (answers[name] ?? null))) as never;
+  for (const siteId of ["site-w", "site-c"]) await draftGenerate.perSubject!({ data: { siteId, publishDate: "2026-11-29", hour: "2026-11-28T08:00:00Z" }, now: new Date("2026-11-28T08:03:00Z"), step });
+  expect(db.rows("sites").map((row) => row.setup_step)).toEqual(["first_page_finished", "first_page_closed"]);
+});
+
+it("a day whose page is written stays drafted, linked and alerted when the steps cannot be marked", async () => {
+  const steps: string[] = [], answers: Record<string, unknown> = { select: { ok: false, because: "already_drafted" } };
+  const step = (async (name: string, body: () => Promise<unknown>) => { steps.push(name); return name === "day" || name === "first-page-steps" ? body() : (answers[name] ?? null); }) as never;
+  const clock = { timeZone: "UTC", publishTime: "09:00", vetoHours: 24 };
+  db.unwritable.add("sites");
+  const outcome = await draftGenerate.perSubject!({ data: { siteId: "site-u", publishDate: "2026-11-29", hour: "2026-11-28T08:00:00Z", ...clock }, now: new Date("2026-11-28T08:03:00Z"), step }).finally(() => db.unwritable.delete("sites"));
+  expect([outcome.outcome, steps.slice(-4), db.rows("draft_days").filter((row) => row.site_id === "site-u").map((row) => row.outcome)]).toEqual(["ran", ["day", "links", "alert", "first-page-steps"], ["drafted"]]);
+});
+
 it("a released week is sent again on the next hour's tick, and once within an hour", () => {
   const site = { siteId: "site-1", domain: "example.com", zone: "UTC", weekStart: "2026-12-14" };
   const ids = ["05:41", "05:58", "06:41"].map((at) => subjectEvents("weekly/refresh", [weekEvent(site, new Date(`2026-12-14T${at}:00Z`))])[0]!.id);

@@ -165,7 +165,6 @@ export const OVERVIEW_COPY = Object.freeze({
   // skeletons for the week, and fills in when the pass ends.
   // "First measured Monday {date}" is not here: `overview.tile.score.first-due` already says it,
   // and one fact has one wording.
-  "overview.first-day.choosing": "We’re choosing a first page you can win.",
   "overview.first-day.mail": "We’ll email you when it’s written. You can edit or stop it before it goes live.",
   "overview.first-day.week": "Your week is planned when the first check finishes.",
 

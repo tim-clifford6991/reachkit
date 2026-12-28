@@ -2,17 +2,15 @@
 // once a thin or failed pass has released them, or nothing. The state is `readOnboarding`'s; this
 // writes the words.
 //
-// `FirstPageNotice` is the same state on Overview and Calendar: while the
-// pass and the first draft run, the screen says the first page is being
-// written rather than drawing an empty app with no reason.
+// `FirstPageNotice` is the first pass on Overview and Calendar, step by step.
 import type React from "react";
-import { CircleAlert, CircleCheck, CirclePause, PenLine } from "lucide-react";
+import { CircleAlert, CircleCheck, CirclePause } from "lucide-react";
 import { copy, type CopyKey } from "@/lib/presentation/copy";
 import { CategoryChoice } from "./CategoryChoice";
-import { PassSteps, stepsFor } from "./PassSteps";
+import { FirstPageSteps } from "./FirstPageSteps";
 import { OnboardingPanel } from "./OnboardingPanel";
-import { passWords } from "./words";
-import type { OnboardingState } from "./onboarding";
+import { firstPageWords, passWords } from "./words";
+import { firstPassOf, type OnboardingState } from "./onboarding";
 import type { CategoryChoiceModel } from "./remeasure";
 import { formatTime } from "./format";
 import type { PassEnd } from "@/lib/scan/deep/pass-end";
@@ -92,44 +90,13 @@ export function PassEndLine(p: { end: PassEnd; timeZone: string; due: string }):
   );
 }
 
-/**
- * SPEC §4 — the first day after setup, in the hero.
- *
- * "First day after setup: Overview shows the pass's named steps (done / now
- * / next) in the hero and skeletons for the week; it fills in when the pass
- * ends."
- *
- * Three things, in the order a founder needs them: what is happening, how
- * far along it is, and what they have to do about it (nothing). The steps
- * are `PassSteps`, the shell panel's own, so the card and the panel beside
- * it cannot name two different steps for one pass.
- */
-export function FirstPageNotice(p: { state: OnboardingState }): React.JSX.Element | null {
-  if (p.state.kind !== "running") return null;
-  return (
-    <section
-      role="status"
-      className="card card-border bg-base-100 min-w-0"
-      data-testid="first-page-notice"
-    >
-      <div className="card-body min-w-0 gap-3">
-        <h2 className="flex min-w-0 items-center gap-2 card-title text-base">
-          <PenLine size={20} strokeWidth={1.75} aria-hidden />
-          <span className="min-w-0 wrap-anywhere">{copy("shell.onboarding.first-page")}</span>
-        </h2>
-        <p className="min-w-0 text-sm wrap-anywhere" data-testid="first-page-choosing">
-          {copy("overview.first-day.choosing")}
-        </p>
-        <PassSteps steps={stepsFor(p.state.stage)} />
-        {/* What happens next, and that nothing goes live without them —
-            the sentence that makes the wait bearable rather than a screen
-            to sit and watch. */}
-        <p className="min-w-0 text-sm text-base-content/70 wrap-anywhere" data-testid="first-page-mail">
-          {copy("overview.first-day.mail")}
-        </p>
-      </div>
-    </section>
-  );
+/** SPEC §5 — the first page's steps: ticked until the page is written, then Completed until the customer closes them.
+ * A later re-check writes no first page, so it draws none. */
+export function FirstPageNotice(p: { state: OnboardingState; ended?: "finished" | "unwritten" | null }): React.JSX.Element | null {
+  const first = firstPassOf(p.state);
+  const ended = p.ended ?? null;
+  if (first === null && ended === null) return null;
+  return <FirstPageSteps ended={first === null ? ended : null} stage={first?.stage ?? null} since={first?.since ?? null} words={firstPageWords()} />;
 }
 
 /** The choice a market too small offers — broader categories and the founder's own words, each

@@ -4,7 +4,8 @@
 import type React from "react";
 import Link from "next/link";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { Calendar, FileText, House, Lock, Settings, type LucideIcon } from "lucide-react";
+import { Calendar, Circle, CircleCheck, FileText, House, Lock, Settings, type LucideIcon } from "lucide-react";
+import { stepsAt, usePaced, type StepAt } from "@/app/_poll/paced";
 import { useRefreshWhenMoved } from "@/app/_poll/useRefreshWhenMoved";
 import { fill } from "@/lib/presentation/copy/fill";
 import { StartButton } from "../../scan/[domain]/_modules/offer-bar";
@@ -65,6 +66,39 @@ export function Waiting(p: { mine: Mine; at: string; slowFrom: number; usual: Re
     return () => clearTimeout(timer);
   }, [leadId, p.slowFrom]);
   return <>{slow ? p.slow : p.usual}</>;
+}
+
+/** One stage: what it says while it runs, and once it is done. */
+export interface Row {
+  readonly now: string;
+  readonly then: string;
+  readonly at: StepAt;
+}
+
+function StageIcon(p: { at: Row["at"] }): React.JSX.Element {
+  if (p.at === "now") return <span className="loading loading-spinner loading-sm text-primary mt-0.5 shrink-0" aria-hidden />;
+  const Icon = p.at === "done" ? CircleCheck : Circle;
+  return <Icon size={20} strokeWidth={1.75} aria-hidden className={`mt-0.5 shrink-0 ${p.at === "done" ? "text-success" : "text-base-content/70"}`} />;
+}
+
+/** The stages, ticked one at a time in their order. */
+export function Stages(p: { rows: readonly Row[]; words: Readonly<Record<Row["at"], string>> }): React.JSX.Element {
+  const steps = p.rows.map((row) => row.at);
+  const shown = stepsAt(steps, usePaced(steps.filter((at) => at === "done").length));
+  return (
+    <>
+      {p.rows.map((row, i) => {
+        const at = shown[i]!;
+        return (
+          <li key={i} className="flex min-w-0 items-start gap-3">
+            <StageIcon at={at} />
+            <span className={`min-w-0 flex-1 ${at === "now" ? "font-semibold" : ""}`}>{at === "done" ? row.then : row.now}</span>
+            <span className="text-base-content/70 shrink-0 text-sm">{p.words[at]}</span>
+          </li>
+        );
+      })}
+    </>
+  );
 }
 
 /** After a wait the page's heading takes the focus, so it is read out. */

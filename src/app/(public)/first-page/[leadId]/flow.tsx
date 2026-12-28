@@ -1,7 +1,7 @@
 // SPEC §2 *The free first page*, steps 3 to 5 at one address: the wait, the page beside its offer in the app's own frame, or what kept it.
 import type React from "react";
 import Link from "next/link";
-import { CalendarClock, Circle, CircleCheck, CircleOff } from "lucide-react";
+import { CalendarClock, CircleCheck, CircleOff } from "lucide-react";
 import { Brand } from "@/app/_brand/Brand";
 import { QuietPage } from "@/app/_quiet/QuietCard";
 import { ThemeToggle } from "@/app/_theme/ThemeToggle";
@@ -27,10 +27,9 @@ import { sendWords } from "../actions";
 import { StepCard } from "../Card";
 import { OneField } from "../OneField";
 import { CopyPage } from "./copy-page";
-import { Account, AnotherEmail, Kept, LockedMenu, Opened, Start, Timed, Waiting, type LockedItem, type Mine } from "./flow-leaves";
+import { Account, AnotherEmail, Kept, LockedMenu, Opened, Stages, Start, Timed, Waiting, type LockedItem, type Mine, type Row } from "./flow-leaves";
 
 type Flow = Extract<FlowState, { kind: "flow" }>;
-type Row = { text: string; at: "done" | "now" | "next" };
 
 /** Filled in the browser, where the address is known to be the reader's. */
 const EMAIL_SLOT = "{email}";
@@ -44,21 +43,15 @@ function rowsOf(stages: readonly FirstPageStage[], words: boolean): Row[] {
   const read = done("read"), question = done("question"), asked = done("asked"), written = done("written"), checked = done("checked");
   const reading = stages.find((stage) => "at" in stage);
   const pagesRead = read === undefined ? "" : words ? copy("flow.wait.read.words") : read.pages === 1 ? copy("flow.wait.read.one") : copy("flow.wait.read.done", { n: read.pages });
-  const row = (isDone: boolean, isNow: boolean, now: CopyKey, then: string): Row => ({ text: isDone ? then : copy(now), at: isDone ? "done" : isNow ? "now" : "next" });
+  const row = (isDone: boolean, isNow: boolean, now: CopyKey, then: string): Row => ({ now: copy(now), then, at: isDone ? "done" : isNow ? "now" : "next" });
   const first = row(read !== undefined, true, "flow.wait.read.now", pagesRead);
   return [
-    read === undefined && reading !== undefined && reading.pages > 1 ? { ...first, text: copy("flow.wait.read.pages", { n: reading.pages }) } : first,
+    read === undefined && reading !== undefined && reading.pages > 1 ? { ...first, now: copy("flow.wait.read.pages", { n: reading.pages }) } : first,
     row(question !== undefined, read !== undefined, "flow.wait.question.now", copy("flow.wait.question.done")),
     row(asked !== undefined, question !== undefined, "flow.wait.asked.now", copy(asked?.chatgpt === null ? "flow.wait.asked.none" : "flow.wait.asked.done")),
     row(written !== undefined, question !== undefined, "flow.wait.written.now", copy("flow.wait.written.done")),
     row(checked !== undefined, written !== undefined, words ? "flow.wait.checked.words" : "flow.wait.checked.now", copy("flow.wait.checked.done")),
   ];
-}
-
-function StageIcon(p: { at: Row["at"] }): React.JSX.Element {
-  if (p.at === "now") return <span className="loading loading-spinner loading-sm text-primary mt-0.5 shrink-0" aria-hidden />;
-  const Icon = p.at === "done" ? CircleCheck : Circle;
-  return <Icon size={20} strokeWidth={1.75} aria-hidden className={`mt-0.5 shrink-0 ${p.at === "done" ? "text-success" : "text-base-content/70"}`} />;
 }
 
 const NAMES_SHOWN = 3;
@@ -101,7 +94,7 @@ function Wait(p: { state: Flow; stages: readonly FirstPageStage[]; startedAt: st
       <main className="mx-auto flex w-full max-w-xl min-w-0 flex-col gap-4 px-4 py-8 sm:py-12" data-testid="flow-wait">
         {/* Without script nothing asks, so the page loads itself again. */}
         <noscript><meta {...RELOAD} /></noscript>
-        <p role="status" className="sr-only">{latest?.text}</p>
+        <p role="status" className="sr-only">{latest?.then}</p>
         <section className="card bg-base-100 shadow-(--shadow-card)">
           <div className="card-body gap-4">
             <h1 className="text-3xl font-bold text-balance">{copy("flow.wait.title")}</h1>
@@ -109,13 +102,7 @@ function Wait(p: { state: Flow; stages: readonly FirstPageStage[]; startedAt: st
               <Waiting mine={p.mine} at={p.at} slowFrom={Date.parse(startedAt) + FREE_PAGE.slowAfterS * 1000} usual={<Timed text={copy(state.words ? "flow.wait.line.words" : "flow.wait.line", { time: "{time}" })} iso={startedAt} served={clock(startedAt)} />} slow={copy("flow.wait.slow")} />
             </p>
             <ol className="flex flex-col gap-3">
-              {rows.map((row, i) => (
-                <li key={i} className="flex min-w-0 items-start gap-3">
-                  <StageIcon at={row.at} />
-                  <span className={`min-w-0 flex-1 ${row.at === "now" ? "font-semibold" : ""}`}>{row.text}</span>
-                  <span className="text-base-content/70 shrink-0 text-sm">{copy(`flow.wait.${row.at}`)}</span>
-                </li>
-              ))}
+              <Stages rows={rows} words={{ done: copy("flow.wait.done"), now: copy("flow.wait.now"), next: copy("flow.wait.next") }} />
             </ol>
           </div>
         </section>

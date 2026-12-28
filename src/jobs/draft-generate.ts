@@ -123,6 +123,7 @@ async function draftSite(input: JobInput): Promise<Outcome> {
     await step("links", () => addLinks({ siteId, now: input.now }));
     // Last, so a page the review let through is seen and nothing it covered is mailed.
     if (site !== null) await step("alert", () => alertSiteDay({ site, hour }));
+    if (!("degraded" in result)) await step("first-page-steps", async () => (await import("@/lib/scan/deep/progress")).firstPageWritten(siteId)).catch((error: unknown) => console.warn(JSON.stringify({ event: "setup_steps_not_marked", siteId, detail: String(error) })));
     return "degraded" in result ? { outcome: "degraded", subjectId: siteId, step: result.degraded } : { outcome: "ran", subjectId: siteId };
   } catch (error) {
     const reason = error instanceof Error ? error.name : "unknown";

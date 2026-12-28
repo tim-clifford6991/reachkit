@@ -255,6 +255,29 @@ it("walks from the website to the win-back mail and leaves nothing, with nothing
   expect([await readBusinessCheck(), await confirmBusiness(shown.adoptedAt), await readBusinessCheck()]).toEqual([shown, true, null]);
   expect(psqlRows("select domain from sites where market ? 'confirmedAt';")).toEqual([[made.domain]]);
 
+  // The first page's steps stand as completed until its own customer closes them; no later check opens them again.
+  const { firstPageWritten, markSteps, passProgressFor } = await import("@/lib/scan/deep/progress"), { closeFirstPageSteps } = await import("@/app/(account)/app/_shell/first-page-actions");
+  const steps = async () => (await passProgressFor(siteId)).steps, own = one("select id from users where email = 'owner@example.com';");
+  expect(await steps()).toBe("finished");
+  // As left by a pass whose research came late: the hourly run that writes the page finishes them.
+  run(`update sites set setup_step = 'first_page_waiting' where id = '${siteId}';`);
+  expect(await passProgressFor(siteId)).toMatchObject({ running: true, waiting: true });
+  await firstPageWritten(siteId);
+  expect(await steps()).toBe("finished");
+  addAuthUser(auth, { id: own, email: "owner@example.com" });
+  jar.set(name, signedInCookie(auth, own).split("=")[1]!);
+  expect([await closeFirstPageSteps(), await steps()]).toEqual([true, "finished"]);
+  jar.set(name, value);
+  expect([await closeFirstPageSteps(), await steps()]).toEqual([true, "closed"]);
+  for (const remeasure of [true, false]) await markSteps({ siteId, as: "finished", remeasure });
+  expect([await steps(), one(`select setup_step from sites where id = '${siteId}';`)]).toEqual(["closed", "first_page_closed"]);
+  // A later check a ceiling stopped is not told as the first one, which completed.
+  const { readReleaseNotice } = await import("@/app/(account)/app/_shell/onboarding"), { releaseNotice } = await import("@/lib/scan/deep/notice");
+  const ended = (reason: string) => run(`update scans set report = jsonb_set(report, '{stoppedReason}', '"${reason}"') where site_id = '${siteId}' and report is not null;`);
+  ended("time_ceiling");
+  expect([(await releaseNotice({ siteId, domain: made.domain }))?.key, await readReleaseNotice()]).toEqual(["setup.release.incomplete", null]);
+  ended("complete");
+
   // An unlisted page is asked about twice, a day apart, as a customer's blocked page is.
   for (const step of ["publish", "live_check", "live_check"]) await go(step);
   // Its first page stands on the day it went live, as its week was planned from.

@@ -23,6 +23,8 @@ export type OnboardingState =
       /** When the current step began, where the pass recorded it (the panel says when the step
        * started). */
       since: string | null;
+      /** The pass is over, its week planned; only the first page is still to come. */
+      waiting?: true;
       /** A pass measured again after release, not the onboarding pass. */
       remeasure: boolean;
     }
@@ -31,6 +33,11 @@ export type OnboardingState =
   | { kind: "ended"; end: PassEnd }
   | { kind: "notice"; key: CopyKey }
   | { kind: "none" };
+
+/** The first pass, where it is the one running: a re-check after release is not. */
+export function firstPassOf(state: OnboardingState): Extract<OnboardingState, { kind: "running" }> | null {
+  return state.kind === "running" && !state.remeasure ? state : null;
+}
 
 /** The release notices the panel states in place of the stage: the founder
  *  is owed a reason their app is empty. A pass that fell short in places is
@@ -55,7 +62,7 @@ export function onboardingPanel(a: {
     // `enteredAt` holds the scan's six handles only; the first draft's own
     // stage has no recorded instant, so it states no time.
     const since = (a.progress.enteredAt as Readonly<Record<string, string | undefined>>)[a.progress.stage] ?? null;
-    return { kind: "running", stage: a.progress.stage, since, remeasure: a.progress.remeasure === true };
+    return { kind: "running", stage: a.progress.stage, since, remeasure: a.progress.remeasure === true, ...(a.progress.waiting ? { waiting: true } : {}) };
   }
   if (a.weekZero && a.notice !== null && PANEL_NOTICES.includes(a.notice.key)) {
     return { kind: "notice", key: a.notice.key };
@@ -85,21 +92,35 @@ export function overviewNotice(a: {
   return null;
 }
 
+const OF_THE_FIRST: readonly CopyKey[] = ["setup.release.incomplete", "setup.release.unmeasured"];
+
 /** `releaseNotice()` for the signed-in account, once per request — the panel
  *  and Overview read the same answer. */
 export const readReleaseNotice = cache(async function readReleaseNotice(): Promise<{ readonly key: CopyKey } | null> {
   const account = await requireSetUpAccount();
   // Imported at the call: the report reader reaches `@/lib/db`.
   const { releaseNotice } = await import("@/lib/scan/deep/notice");
-  return releaseNotice({ siteId: account.siteId, domain: account.domain });
+  const notice = await releaseNotice({ siteId: account.siteId, domain: account.domain });
+  // The first check completed, so a later one that fell short is never told as the first.
+  return notice !== null && OF_THE_FIRST.includes(notice.key) && (await readPass()).steps !== undefined ? null : notice;
 });
+
+/** One read of the pass a request: reading it latches the release deadline. */
+const readPass = cache(async function readPass(): Promise<DeepPassProgress> {
+  const account = await requireSetUpAccount();
+  // Imported at the call: it reaches `@/lib/db` (`provider.ts`'s reason).
+  return (await import("@/lib/scan/deep/progress")).passProgressFor(account.siteId);
+});
+
+/** How the first page's steps ended, or `null` while they run, and once the customer has closed them. */
+export async function readStepsEnded(): Promise<"finished" | "unwritten" | null> {
+  const { steps } = await readPass();
+  return steps === undefined || steps === "closed" ? null : steps;
+}
 
 export const readOnboarding = cache(async function readOnboarding(): Promise<OnboardingState> {
   const account = await requireSetUpAccount();
-
-  // Imported at the call: both reach `@/lib/db` (`provider.ts`'s reason).
-  const { passProgressFor } = await import("@/lib/scan/deep/progress");
-  const progress = await passProgressFor(account.siteId);
+  const progress = await readPass();
   if (progress.running) return onboardingPanel({ progress, notice: null, weekZero: true });
 
   const weekZero = (await readWeeks()).kind !== "counted";

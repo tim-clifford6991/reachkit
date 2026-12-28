@@ -12,7 +12,7 @@ import { useWritable } from "./writable";
 import { fill } from "@/lib/presentation/copy/fill";
 import type { PassWords } from "./words";
 import type { OnboardingStage } from "@/lib/scan/deep/progress";
-import { ROW_COPY_KEY, rowOf } from "@/app/(account)/setup/_setup/stages";
+import { ROW_COPY_KEY, rowUnderWay } from "@/app/(account)/setup/_setup/stages";
 import { usePassStage } from "@/app/(account)/setup/_setup/usePassStage";
 
 // Not mounted where nothing may be written: there it would poll endpoints that refuse and show a pass long ended.
@@ -35,15 +35,15 @@ function Progress(p: {
     if (pass.ended) router.refresh();
   }, [pass, router]);
 
-  const row = pass.stage === null ? null : rowOf(pass.stage);
-  const step = row === null ? "" : p.words[ROW_COPY_KEY[row]];
+  const row = rowUnderWay(pass.done);
+  const step = p.words[ROW_COPY_KEY[row]];
   return (
     <div
       role="status"
       aria-live="polite"
       className="alert items-start mt-4 text-sm lg:mt-0"
       data-testid="shell-onboarding"
-      data-stage={pass.stage}
+      data-step={row}
     >
       {/* Two children, as the end line has, so the alert's grid gives the words the width. */}
       <span className="status status-primary mt-1.5 shrink-0" aria-hidden />

@@ -461,18 +461,17 @@ export function seedUnconnectedAccount(): void {
 }
 
 export function seedWeekZeroAccount(): void {
-  const { siteId, domain } = WEEK_ZERO_ACCOUNT;
   seedSite(WEEK_ZERO_ACCOUNT, {
     drafts: [{ id: WEEK_ZERO_DRAFT_ID, state: "in_review", title: "How teams pick an onboarding tool" }],
     publishing: WEEK_ZERO_PUBLISHING,
   });
 
-  // The deep pass's own reading, on the deep scan `seedSite` wrote. Its
-  // `scoreAndBand` is unmeasured: a deep pass reads the market, and the
-  // weekly score is the weekly pass's — which is the whole reason S13's
-  // score tile shows a dash with its first-due date under it. The
-  // `scans_verdict_score_consistency` constraint is satisfied by leaving
-  // the `score` column null beside it.
+  seedDeepReport(WEEK_ZERO_ACCOUNT);
+}
+
+/** The complete report a finished deep pass leaves on the scan `seedSite` wrote. */
+export function seedDeepReport({ siteId, domain }: AppAccount): void {
+  // Its `scoreAndBand` is unmeasured, as the weekly score is the weekly pass's; `scans_verdict_score_consistency` then needs `score` left null.
   const measuredAt = new Date(`${DEEP_PASS_ON}T09:00:00.000Z`);
   const base = fullSections();
   const report = assembleReport({
