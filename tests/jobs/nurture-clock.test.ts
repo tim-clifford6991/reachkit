@@ -304,8 +304,8 @@ describe("a re-run sends nothing — the property that made the clock the safer 
     // The checkout mail is not taken off the notes' count, so the second note still holds the day's place.
     expect(lastSellingAt(state.leads[0]!)).toBe(at(NURTURE_H[1]!).getTime());
     // A link asked for again sells nothing, so it holds no note back.
-    const { deadline_mails: marks, ...lead } = state.leads[0]!;
-    expect(lastSellingAt({ ...lead, deadline_mails: { ...marks, again20800: at(NURTURE_H[1]! + 1).toISOString() } })).toBe(at(NURTURE_H[1]!).getTime());
+    const row = state.leads[0]!;
+    expect(lastSellingAt({ ...row, deadline_mails: { ...row.deadline_mails, again20800: at(NURTURE_H[1]! + 1).toISOString() } })).toBe(at(NURTURE_H[1]!).getTime());
     setAccountStore(null);
     setStripe(null);
   });
