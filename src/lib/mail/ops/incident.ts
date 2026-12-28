@@ -6,7 +6,7 @@ import { env } from "@/lib/config/env";
 import { opsEvents, writeOpsEvents } from "@/lib/ops/events";
 import { addDays, DAY_MS } from "@/lib/scan/weekly/week";
 import { sendEmail } from "../send";
-import { buildIncidentAlert, buildLinesNow, buildOwnerDigest, type DigestLine, type MarketWeek, type OpsAlertMail, type OpsIncident } from "../templates/ops";
+import { buildIncidentAlert, buildLinesNow, buildOwnerDigest, countedAbove, type DigestLine, type MarketWeek, type OpsAlertMail, type OpsIncident } from "../templates/ops";
 
 function log(occasion: string, outcome: string): void {
   console.warn(JSON.stringify({ event: "ops_incident_alert", occasion, outcome }));
@@ -66,7 +66,7 @@ export async function mailOwners(mail: OpsAlertMail, event: string, logOutcome: 
   let accepted = false;
   for (const to of owners) {
     try {
-      const result = await sendEmail({ kind: "ops", to, subject: mail.subject, subjectVars: mail.subjectVars, blocks: mail.blocks, event });
+      const result = await sendEmail({ kind: "ops", to, subject: mail.subject, subjectVars: mail.subjectVars, preheader: mail.preheader, preheaderVars: mail.preheaderVars, blocks: mail.blocks, event });
       logOutcome(result.sent ? "sent" : result.reason);
       if (result.sent) accepted = true;
     } catch {
@@ -196,7 +196,10 @@ export async function sendOwnerDigest(day: string, now: Date, weekSection: () =>
     const stored = last === null ? null : held(await orUnread("events", () => opsEvents(DIGEST, { afterId: Number(last.read) }, { limit: ROWS_PER_DIGEST })));
     const due = last === null ? null : held(await orUnread("founders' extras", () => founderDues(new Date(last.code), now)));
     const section = await orUnread("week", weekSection);
-    const mail = buildOwnerDigest({ figures: await readDay(addDays(day, -1)), lines: stored === null ? null : linesOf(stored), due, week: section === "unread" ? section : (section?.week ?? null) });
+    const figures = await readDay(addDays(day, -1)), above = countedAbove(figures), start = Date.parse(`${figures.day}T00:00:00.000Z`);
+    // A row from before the figures' day, whose own digest never went out, is counted in no figure, so it is listed.
+    const listed = stored?.filter((row) => !above.has(row.read) || Date.parse(row.at) < start) ?? null;
+    const mail = buildOwnerDigest({ figures, lines: listed === null ? null : linesOf(listed), due, week: section === "unread" ? section : (section?.week ?? null) });
     accepted = await mailOwners(mail, `digest/${day}`, (outcome) => log(DIGEST, outcome));
     if (!accepted) return false;
     if (last !== null) await writeOpsEvents("owner-digest-sent", { read: String(stored?.at(-1)?.id ?? last.read), code: due === null ? last.code : now.toISOString() });

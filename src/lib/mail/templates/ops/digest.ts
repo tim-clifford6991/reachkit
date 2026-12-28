@@ -37,6 +37,11 @@ const NOTES = "ops.digest.notes" satisfies CopyKey;
 const SUBJECT_NOW = "ops.digest.subject.now" satisfies CopyKey;
 const SUBJECT = "ops.digest.subject" satisfies CopyKey;
 const HEADING = "ops.digest.heading" satisfies CopyKey;
+const PREHEADER = "ops.digest.preheader" satisfies CopyKey;
+const PREHEADER_UNREAD = "ops.digest.preheader.unread" satisfies CopyKey;
+const NEEDS_NONE = "ops.digest.needs.none" satisfies CopyKey;
+const BY_VENDOR = "ops.digest.spend.by-vendor" satisfies CopyKey;
+const BY_WORK = "ops.digest.spend.by-work" satisfies CopyKey;
 const LEAD = "ops.digest.lead" satisfies CopyKey;
 const NEEDS_DUE_UNREAD = "ops.digest.needs.due-unread" satisfies CopyKey;
 const REST_UNREAD = "ops.digest.rest.unread" satisfies CopyKey;
@@ -85,7 +90,7 @@ const EVENTS: Readonly<Record<string, (code: string) => Line[]>> = Object.freeze
   "free-page-failed": nothing,
   "free-page-kept": nothing,
   paid: (code: string) => [said(code)],
-  // Told only where the figures above could not name them, so by the id Stripe finds them by.
+  // Listed only where the figures above do not name them, so by the id Stripe finds them by.
   cancelled: (code: string) => [said(code)],
   "card-failed": (code: string) => [said(code)],
   warn: nothing,
@@ -165,7 +170,7 @@ function costName(of: "vendor" | "activity" | "segment", name: string): CopyKey 
 function spendBlocks(f: DayFigures): MailBlock[] {
   const { spend, limitCents } = f;
   const limit = spend === null || limitCents === null ? copy(UNREAD) : copy("ops.digest.spend.limit.of", { percent: Math.round((spend.total.day / limitCents) * 100), limit: dollars(limitCents) });
-  const each = (of: "vendor" | "activity", rows: readonly (readonly [string, Figure])[]): MailBlock[] => (rows.length === 0 ? [] : [facts(rows.map(([name, figure]) => fact(costName(of, name), figure, dollars)))]);
+  const each = (of: "vendor" | "activity", rows: readonly (readonly [string, Figure])[]): MailBlock[] => (rows.length === 0 ? [] : [{ block: "paragraph", text: of === "vendor" ? BY_VENDOR : BY_WORK }, facts(rows.map(([name, figure]) => fact(costName(of, name), figure, dollars)))]);
   const ours = (spend?.ours ?? []).map(([name, cents]) => `${`overview.costs.segment.${name}` in COPY ? copy(costName("segment", name)) : name} ${dollars(cents)}`);
   return [
     section("ops.digest.spend"),
@@ -238,14 +243,17 @@ export function buildLinesNow(lines: readonly DigestLine[]): OpsAlertMail {
   return { subject: SUBJECT_NOW, blocks: [list(lines.map((line) => (isNeed(line) ? needRow(line) : eventRow(line))), "ops.digest.rest.none")] };
 }
 
+/** The occasions the day's figures count and name themselves, where they were read. */
+export const countedAbove = (f: DayFigures): ReadonlySet<string> =>
+  new Set([...(f.leads === null ? [] : ["free-page-asked"]), ...(f.customers === null ? [] : ["paid"]), ...(f.cancelled === null ? [] : ["cancelled"]), ...(f.cardFailed === null ? [] : ["card-failed"])]);
+
 /** The day's one mail, sent on a quiet day too. */
 export function buildOwnerDigest({ figures: f, lines, due, week }: DigestInput): OpsAlertMail {
-  // Counted and named above by their own day, so said again only where that could not be read.
-  const above = new Set([...(f.leads === null ? [] : ["free-page-asked"]), ...(f.customers === null ? [] : ["paid"]), ...(f.cancelled === null ? [] : ["cancelled"]), ...(f.cardFailed === null ? [] : ["card-failed"])]);
   const needs = [...(due ?? []).map(dueRow), ...(lines ?? []).filter(isNeed).map(needRow)];
   const day = dayMonth(f.day), or = (value: string | undefined) => value ?? copy(UNREAD);
   return {
     subject: SUBJECT,
+    ...(due === null || lines === null ? { preheader: PREHEADER_UNREAD, preheaderVars: { n: needs.length } } : needs.length === 0 ? { preheader: NEEDS_NONE } : { preheader: PREHEADER, preheaderVars: { n: needs.length } }),
     subjectVars: { leads: or(f.leads?.figure.day.toString()), customers: or(f.customers?.figure.day.toString()), spend: or(f.spend === null ? undefined : dollars(f.spend.total.day)) },
     blocks: [
       { block: "heading", level: 1, text: HEADING, vars: { day } },
@@ -257,7 +265,7 @@ export function buildOwnerDigest({ figures: f, lines, due, week }: DigestInput):
       ...(due === null ? [{ block: "paragraph", text: NEEDS_DUE_UNREAD } as const] : []),
       ...(due === null && needs.length === 0 ? [] : [list(needs, "ops.digest.needs.none")]),
       section("ops.digest.rest"),
-      lines === null ? { block: "paragraph", text: REST_UNREAD } : list(lines.filter((line) => !isNeed(line) && !above.has(line.occasion)).map(eventRow), "ops.digest.rest.none"),
+      lines === null ? { block: "paragraph", text: REST_UNREAD } : list(lines.filter((line) => !isNeed(line)).map(eventRow), "ops.digest.rest.none"),
       ...(week === null ? [] : [section("ops.digest.week"), ...(week === "unread" ? [{ block: "paragraph", text: WEEK_UNREAD } as const] : weekBlocks(week))]),
       { block: "paragraph", tone: "quiet", text: NOTES },
     ],

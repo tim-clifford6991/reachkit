@@ -119,5 +119,9 @@ it("the owner's day counts one UTC day of stored rows, is sent when quiet, and s
   database(SEEDED, "cost_site_day");
   expect(await readDay(DAY)).toMatchObject({ spend: null, leads: { figure: { day: 1 } } });
   await expect(send()).resolves.toBe(true);
-  expect(requests).toHaveLength(2);
+  // A row from a day whose digest never went out is still listed; the day's own is named by its figure.
+  database({ ...SEEDED, ops_events: [event(1, "cancelled", "cus_plumber"), event(2, "cancelled", "cus_older", "2026-12-26T10:00:00+00:00")] });
+  await expect(send()).resolves.toBe(true);
+  expect(requests).toHaveLength(3);
+  expect(["cus_older", "cus_plumber"].map((id) => String(requests[2]!.text).includes(id))).toEqual([true, false]);
 });

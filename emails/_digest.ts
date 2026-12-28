@@ -53,8 +53,6 @@ const DAYS: Readonly<Record<"full" | "quiet", DigestInput>> = {
       { occasion: "job-failed", count: 3, codes: ["weekly/refresh TimeoutError", "lead/nurture TypeError"] },
       { occasion: "weekly-failed", count: 1, codes: ["2026-12-21 failed → next pass"] },
       { occasion: "free-page-delivered", count: 2, codes: ["-"] },
-      { occasion: "warn", count: 1, codes: ["1441 of 1800 cents"] },
-      { occasion: "paid", count: 2, codes: ["florist.example launch customer", "garage.example"] },
     ],
     due: [
       { place: 3, domain: "florist.example", days: null, by: new Date("2026-12-28T15:00:00Z") },

@@ -175,6 +175,12 @@ function closedDate(value: string): string {
   return /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : "unknown";
 }
 
+/** A stored date in words, `21 December`, or `unknown`. */
+function spokenDate(value: string): string {
+  const at = new Date(`${value}T00:00:00Z`);
+  return closedDate(value) === "unknown" || Number.isNaN(at.getTime()) ? "unknown" : new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", day: "numeric", month: "long" }).format(at);
+}
+
 /** A page address on one line, or `unknown`. */
 function closedUrl(value: string): string {
   return /^https?:\/\/[^\s]{1,2000}$/.test(value) ? value : "unknown";
@@ -316,7 +322,7 @@ type WeekCosts = NonNullable<MarketWeek["costs"]>;
 
 function costFacts(costs: WeekCosts): FactRow[] {
   return [
-    { label: "mail.ops.incident.fact.week", value: closedDate(costs.weekStart) },
+    { label: "mail.ops.incident.fact.week", value: spokenDate(costs.weekStart) },
     ...costs.sites.flatMap((site): FactRow[] => [
       { label: "mail.ops.incident.fact.site", value: closedDomain(site.domain) },
       ...(site.measurements.count > 0 ? [{ label: "mail.ops.incident.fact.cost-measurement", value: each(site.measurements) } as const] : []),
@@ -367,7 +373,7 @@ function promiseRow(site: PromiseSite): ListRow {
           : copy("ops.promise.supply", { researched: count(supply.researched), rows: count(WEEK_PLAN.days + WEEK_PLAN.spares), spares: count(supply.spares), sparesOf: count(WEEK_PLAN.spares), uncovered: count(supply.uncovered) }),
     },
     detail: [
-      ...site.missed.map((day) => ({ text: MISSED, vars: { date: closedDate(day.date), reason: endedAs(day.reason) } }) as const),
+      ...site.missed.map((day) => ({ text: MISSED, vars: { date: spokenDate(day.date), reason: endedAs(day.reason) } }) as const),
       ...(supply !== null && supply.queued + supply.short > 0 ? [{ text: UNRESEARCHED, vars: { queued: count(supply.queued), short: count(supply.short) } } as const] : []),
     ],
   };
@@ -394,28 +400,28 @@ export function weekBlocks(incident: MarketWeek): MailBlock[] {
     blocks.push({ block: "paragraph", text: TOO_SMALL_WEEK }, {
       block: "facts",
       items: [
-        { label: "mail.ops.incident.fact.week", value: closedDate(incident.weekStart) },
+        { label: "mail.ops.incident.fact.week", value: spokenDate(incident.weekStart) },
         ...incident.scanIds.map((id) => ({ label: "mail.ops.incident.fact.scan", value: closedId(id) }) as const),
       ],
     });
   }
   if (incident.promise !== undefined) {
     const { sites, weekStart } = incident.promise;
-    blocks.push({ block: "paragraph", text: PROMISE_WEEK, vars: { week: closedDate(weekStart), spares: WEEK_PLAN.spares } });
+    blocks.push({ block: "paragraph", text: PROMISE_WEEK, vars: { week: spokenDate(weekStart), spares: WEEK_PLAN.spares } });
     for (const [label, group] of [["ops.promise.low", sites.filter((site) => site.low)], ["ops.promise.held", sites.filter((site) => !site.low)]] as const) {
       if (group.length > 0) blocks.push({ block: "list", label, items: measured(group.map(promiseRow), new Date(`${closedDate(weekStart)}T00:00:00Z`)), emptyLine: "ops.promise.not-measured" });
     }
   }
   if (incident.unmailed !== undefined) {
     const rows = incident.unmailed.map((site): ListRow => ({ label: "ops.unmailed.line", vars: { domain: closedDomain(site.domain), reason: copy(UNMAILED[site.reason] ?? UNMAILED["mail-failed"]!) } }));
-    blocks.push({ block: "paragraph", text: UNMAILED_WEEK, vars: { week: closedDate(incident.weekStart) } }, { block: "list", items: measured(rows, new Date(`${closedDate(incident.weekStart)}T00:00:00Z`)), emptyLine: "ops.promise.not-measured" });
+    blocks.push({ block: "paragraph", text: UNMAILED_WEEK, vars: { week: spokenDate(incident.weekStart) } }, { block: "list", items: measured(rows, new Date(`${closedDate(incident.weekStart)}T00:00:00Z`)), emptyLine: "ops.promise.not-measured" });
   }
   if (incident.visits !== undefined) {
-    blocks.push({ block: "paragraph", text: VISITS_WEEK, vars: { week: closedDate(incident.visits.weekStart) } }, { block: "list", items: measured(incident.visits.sites.map(visitsRow), new Date(`${closedDate(incident.visits.weekStart)}T00:00:00Z`)), emptyLine: "ops.promise.not-measured" });
+    blocks.push({ block: "paragraph", text: VISITS_WEEK, vars: { week: spokenDate(incident.visits.weekStart) } }, { block: "list", items: measured(incident.visits.sites.map(visitsRow), new Date(`${closedDate(incident.visits.weekStart)}T00:00:00Z`)), emptyLine: "ops.promise.not-measured" });
   }
   if (incident.changes !== undefined) {
     const rows = incident.changes.sites.map((site): ListRow => ({ label: "ops.changes.line", vars: { domain: closedDomain(site.domain), recorded: count(site.recorded), used: count(site.used) } }));
-    blocks.push({ block: "paragraph", text: CHANGES_WEEK, vars: { week: closedDate(incident.changes.weekStart) } }, { block: "list", items: measured(rows, new Date(`${closedDate(incident.changes.weekStart)}T00:00:00Z`)), emptyLine: "ops.promise.not-measured" });
+    blocks.push({ block: "paragraph", text: CHANGES_WEEK, vars: { week: spokenDate(incident.changes.weekStart) } }, { block: "list", items: measured(rows, new Date(`${closedDate(incident.changes.weekStart)}T00:00:00Z`)), emptyLine: "ops.promise.not-measured" });
   }
   if (incident.untold !== undefined) {
     blocks.push(
@@ -424,7 +430,7 @@ export function weekBlocks(incident: MarketWeek): MailBlock[] {
         block: "facts",
         items: incident.untold.flatMap((day): FactRow[] => [
           { label: "mail.ops.incident.fact.site", value: closedDomain(day.domain) },
-          { label: "mail.ops.incident.fact.date", value: closedDate(day.date) },
+          { label: "mail.ops.incident.fact.date", value: spokenDate(day.date) },
           { label: "mail.ops.incident.fact.cause", value: endedAs(day.reason) },
         ]),
       }
@@ -454,7 +460,7 @@ export function weekBlocks(incident: MarketWeek): MailBlock[] {
           { label: "mail.ops.incident.fact.site", value: closedDomain(page.domain) },
           { label: "ops.uncrawled.fact.page", value: closedUrl(page.url) },
           { label: "ops.uncrawled.fact.state", value: sentenceValue(page.state) },
-          { label: "ops.uncrawled.fact.published", value: closedDate(page.published) },
+          { label: "ops.uncrawled.fact.published", value: spokenDate(page.published) },
         ]),
       }
     );

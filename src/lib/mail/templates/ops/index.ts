@@ -50,6 +50,8 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 export interface OpsAlertMail {
   readonly subject: CopyKey;
   readonly subjectVars?: CopyVars;
+  readonly preheader?: CopyKey;
+  readonly preheaderVars?: CopyVars;
   readonly blocks: readonly MailBlock[];
 }
 
@@ -92,4 +94,4 @@ export function buildSpendCeilingAlert(a: SpendAlertInput): OpsAlertMail | null 
 }
 
 export { buildIncidentAlert, type MarketWeek, type OpsIncident } from "./incident";
-export { buildLinesNow, buildOwnerDigest, type DigestLine } from "./digest";
+export { buildLinesNow, buildOwnerDigest, countedAbove, type DigestLine } from "./digest";
