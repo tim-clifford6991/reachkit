@@ -129,6 +129,8 @@ export interface GenerateInputs {
    * date, which is rewritten and never inserted. */
   scheduledFor: string | null;
   site: SiteRuleInputs;
+  /** Where the website opened, where the caller knows it and no stored read does. */
+  home?: string;
   /** Stage 2's context pack: everything the page is written from. */
   pack: ContextPack;
   /** The customer's own passages the pack's facts were taken from, each with
@@ -270,7 +272,7 @@ export async function generateDraft(c: CostContext, a: GenerateInputs): Promise<
   const live = pack.pages.flatMap((page) => (page.status === "published" && page.url != null && page.title !== null ? [{ url: page.url, label: page.title }] : []));
   // A fact of the knowledge base links the page it was read from, as a passage does.
   const knowledge = pack.profile?.knowledge, readFrom = knowledge === undefined ? [] : [...knowledge.offerings, ...knowledge.differentiators, ...knowledge.proof].map((item) => item.from).filter((from) => from !== "founder" && !neverASource(from));
-  const home = await openedHome(a.site.domain);
+  const home = a.home ?? (await openedHome(a.site.domain));
   const linking = { domain: a.site.domain, targets: a.links, live, groundedUrl: grounding?.fact.url, factUrls: [...pack.facts.map((fact) => fact.url), ...readFrom, ...(pack.fitFact?.url == null ? [] : [pack.fitFact.url])], dated: { dated: basis.dated, language: pack.locale?.language ?? "en" } };
 
   /** The parts as the writer's words, tidied in code: the links held to the chosen pages, no table

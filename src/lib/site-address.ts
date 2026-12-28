@@ -110,9 +110,9 @@ export async function openedHome(domain: string): Promise<string> {
   try {
     const [{ dbAdmin }, { OWN_FETCH_SOURCE }] = await Promise.all([import("@/lib/db"), import("@/lib/measure/own-fetch")]);
     // A refusal holds no `url`: a website down for a day keeps the address it had.
-    const { data, error } = await dbAdmin().from("fetches").select("openedAt:payload->>openedAt").eq("source", OWN_FETCH_SOURCE).eq("cache_key", home).not("payload->>url", "is", null).order("created_at", { ascending: false }).limit(1);
+    const { data, error } = await dbAdmin().from("fetches").select("url:payload->>url, openedAt:payload->>openedAt").eq("source", OWN_FETCH_SOURCE).eq("cache_key", home).order("created_at", { ascending: false }).limit(5);
     if (error !== null) throw new Error(error.message);
-    return data[0]?.openedAt ?? home;
+    return data.find((row) => row.url !== null)?.openedAt ?? home;
   } catch (error) {
     console.log(JSON.stringify({ event: "opened_home_unread", because: error instanceof Error ? error.message : String(error) }));
     return home;

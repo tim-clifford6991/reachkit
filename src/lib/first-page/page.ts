@@ -121,6 +121,7 @@ export async function writeFirstPage(c: CostContext, a: { scanId: string; site: 
       opportunity,
       scheduledFor: null,
       site: { businessName: pack.business.name, domain: site.domain, doNotClaim: [], rivals: pack.business.rivals },
+      ...(site.openedAt === undefined ? {} : { home: site.openedAt }),
       pack,
       facts: pack.facts.map((fact) => ({ fact: { passage: fact.passage, url: fact.url, readAt: new Date(fact.readAt) }, sourceText: textOf.get(fact.url)! })),
       adds: async () => null,

@@ -32,6 +32,8 @@ export interface SiteRead {
   examples: string[];
   /** The visitor's own words stand in for the site. */
   told?: true;
+  /** Where the website opened, where that is not the address asked and no page of it is stored. */
+  openedAt?: string;
   /** What each page of their website is about, where it was read and left no question open. */
   has?: AboutPage[];
 }
@@ -121,7 +123,7 @@ export async function toldSite(domain: string, sentence: string, at: Date, read?
   const opts = { ...OWN_FETCH_OPTS, timeoutMs: ADDRESS_MS, signal: AbortSignal.timeout(ADDRESS_MS) };
   const { openedAt } = await openSite(home, (url) => safeFetch(url, opts));
   const { country } = readLocaleSignals({ domain, html: null });
-  return { domain, name: null, locale: resolveLocale({ country, language: languageOfText(text) }).locale, countryRead: country !== null, pages: pagesAt(openedAt ?? home), examples: [], told: true };
+  return { domain, name: null, locale: resolveLocale({ country, language: languageOfText(text) }).locale, countryRead: country !== null, pages: pagesAt(openedAt ?? home), examples: [], told: true, ...(openedAt === undefined ? {} : { openedAt }) };
 }
 
 /** The site's pages, or `null` where none of them could be read. `onPages` hears the count as each page arrives.
