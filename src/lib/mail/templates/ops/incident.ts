@@ -1,7 +1,6 @@
-// The owner's incident alert and daily digest. An alert told at once has one shape: the occasion picks the line, and fact rows carry
+// The owner's incident alert and the digest's week. An alert told at once has one shape: the occasion picks the line, and fact rows carry
 // closed names only (a registry job id, an attempt, an error class, a boot check, a site), and a day's stopped pages with their
-// rule's sentence, for the owner alone. No payload, error message or subject id reaches it, save the checkout id the owner looks a payment up by. Every other occasion is one digest line: its name, its count and its short codes.
-import type { FounderDue } from "@/lib/account/offer/due";
+// rule's sentence, for the owner alone. No payload, error message or subject id reaches it, save the checkout id the owner looks a payment up by. Every other occasion is one line of `./digest`.
 import { CAPS, SEARCH_READING_WINDOW_D, WEEK_PLAN } from "@/lib/config/constants";
 import { copy, type CopyKey } from "@/lib/presentation/copy";
 import type { FactRow, ListRow, MailBlock } from "../../blocks/types";
@@ -133,12 +132,6 @@ const VISITS_WEEK = "ops.visits.week" satisfies CopyKey;
 const VISITS_SOURCE = "ops.visits.source" satisfies CopyKey;
 const CHANGES_WEEK = "ops.changes.week" satisfies CopyKey;
 const TOO_SMALL_WEEK = "mail.ops.incident.market-too-small-week" satisfies CopyKey;
-const DIGEST_SUBJECT = "ops.digest.subject" satisfies CopyKey;
-const DIGEST_HEADING = "ops.digest.heading" satisfies CopyKey;
-const DIGEST_LEAD = "ops.digest.lead" satisfies CopyKey;
-const DIGEST_LINE = "ops.digest.line" satisfies CopyKey;
-const DUE_VIDEO = "ops.digest.due.video" satisfies CopyKey;
-const DUE_CHECK_IN = "ops.digest.due.check-in" satisfies CopyKey;
 
 const BODY: Readonly<Record<Exclude<AtOnce["occasion"], "payment-unprovisioned" | "price-ending" | "refund-by-hand">, CopyKey>> = Object.freeze({
   "job-failed": "mail.ops.incident.job-failed",
@@ -161,7 +154,7 @@ function sentenceValue(sentence: string): string {
 }
 
 /** A recorded domain, or `unknown`: a host name and nothing else. */
-function closedDomain(value: string): string {
+export function closedDomain(value: string): string {
   return /^[a-z0-9](?:[a-z0-9.-]{0,251}[a-z0-9])?$/i.test(value) ? value : "unknown";
 }
 
@@ -269,7 +262,7 @@ function stallFacts(stalled: { lastDelivered: string; days: number }): FactRow[]
   ];
 }
 
-function count(value: number): string {
+export function count(value: number): string {
   return String(Math.max(0, Math.trunc(value)));
 }
 
@@ -359,7 +352,7 @@ function visitsRow(site: VisitsSite): ListRow {
 }
 
 /** The week's section: each part drawn only where it has something to say. */
-function weekBlocks(incident: MarketWeek): MailBlock[] {
+export function weekBlocks(incident: MarketWeek): MailBlock[] {
   const blocks: MailBlock[] = [];
   if (incident.scanIds.length > 0) {
     blocks.push({ block: "paragraph", text: TOO_SMALL_WEEK }, {
@@ -461,44 +454,6 @@ export function buildIncidentAlert(incident: AtOnce): { subject: CopyKey; blocks
       { block: "heading", text: HEADING },
       { block: "paragraph", text: bodyOf(incident) },
       { block: "facts", items: factsOf(incident) },
-    ],
-  };
-}
-
-/** One digest line: an occasion, how many times it was stored, and its distinct short codes. */
-export interface DigestLine {
-  readonly occasion: string;
-  readonly count: number;
-  readonly codes: readonly string[];
-}
-
-/** One founder's extra the owner owes, and who to: the founder place where no site is held yet. */
-function dueRow({ place, domain, days, by }: FounderDue): FactRow {
-  const value = domain === null ? `founder place ${count(place)}` : closedDomain(domain);
-  // Short, so an ordinary domain keeps to one line on a phone.
-  const on = new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", day: "numeric", month: "short" }).format(by);
-  return days === null
-    ? { label: DUE_VIDEO, labelVars: { on, time: by.toISOString().slice(11, 16) }, value }
-    : { label: DUE_CHECK_IN, labelVars: { day: count(days), on }, value };
-}
-
-/** The owner's digest: each founder's extra due, above the lead that says nothing below was urgent, then each stored occasion, oldest first, then the week's section where one is due. */
-export function buildOwnerDigest(lines: readonly DigestLine[], due: readonly FounderDue[], week: MarketWeek | null): { subject: CopyKey; blocks: readonly MailBlock[] } {
-  return {
-    subject: DIGEST_SUBJECT,
-    blocks: [
-      { block: "heading", text: DIGEST_HEADING },
-      ...(due.length === 0 ? [] : ([{ block: "facts", items: due.map(dueRow) }] satisfies MailBlock[])),
-      ...(lines.length === 0
-        ? []
-        : ([
-            { block: "paragraph", text: DIGEST_LEAD },
-            {
-              block: "facts",
-              items: lines.map((line): FactRow => ({ label: DIGEST_LINE, labelVars: { occasion: closedName(line.occasion), n: count(line.count) }, value: line.codes.join(", ") || "—" })),
-            },
-          ] satisfies MailBlock[])),
-      ...(week === null ? [] : weekBlocks(week)),
     ],
   };
 }
