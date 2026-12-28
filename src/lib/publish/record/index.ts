@@ -175,6 +175,8 @@ export interface ScheduledPage {
   readonly passed: boolean | null;
   /** Whether it is the customer's first page, which goes live when its window ends. */
   readonly first: boolean;
+  /** Whether it is the free page its buyer read before paying. */
+  readonly freePage?: boolean;
   /** The page's publication row, where it has one; the weekly verdicts are keyed by it. */
   readonly publicationId: string | null;
   /** The same rule on the month read, from the same `dispositionOf` as the page record. */
@@ -256,6 +258,7 @@ export async function scheduledPagesFor(a: {
       vetoDeadline: asDate(row.veto_deadline),
       passed: row.passed,
       first: firstPage(row.meta),
+      freePage: (row.meta as { free_page?: unknown } | null)?.free_page === true,
       // From its own record, never its stage.
       needsYou: needsYouOf({ state, transitions: row.transitions, meta: row.meta }),
       edited: typeof (row.meta as { first_edited_at?: unknown } | null)?.first_edited_at === "string",
