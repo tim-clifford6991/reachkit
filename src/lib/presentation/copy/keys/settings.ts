@@ -118,6 +118,7 @@ export const SETTINGS_COPY = Object.freeze({
   "settings.market.place.none": "Nationwide or online",
   "settings.market.place.starts-now": "Saving a new city or area checks your market and competitors there again right away. Any you set yourself stay.",
   "settings.market.place.unchanged": "Saved. That’s your current answer, so nothing changed.",
+  "settings.market.place.unread": "Nothing saved yet. We’ll read this from your website first.",
   "settings.market.place.refused": "That isn’t the name of a city or area, so it wasn’t saved. Type a name, like Austin, TX, not a ZIP code or postcode.",
   "settings.market.not-measured-yet": "Saved. The results you see are from before this change.",
   "settings.market.saved.running": "Saved, but a check already running may miss this change. When it’s done, press Check My Market Now.",

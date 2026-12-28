@@ -3,6 +3,7 @@
 // What each save writes, and what it leaves concluded.
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { setSiteLocaleStore } from "../../stores";
+import { shownPlace } from "@/lib/locale/place";
 import { writeSiteLocale } from "@/lib/locale/site";
 import { fakeDb, site } from "./harness";
 
@@ -87,6 +88,10 @@ describe("a changed answer leaves the old market's conclusion behind", () => {
     expect(await saveLocale({ siteId: "site-1", locale: { country: "US", language: "en" } })).toEqual({ ok: true, changed: false });
     db.seed("sites", [site({ market: { ...MARKET, area: { place: { name: "London", region: "Greater London, England" }, by: "read" } } })]);
     expect(await savePlace({ siteId: "site-1", place: "London, Greater London, England" })).toEqual({ ok: true, changed: false });
+    const several = { name: "Austin", region: "Round Rock and Pflugerville", location: "Austin,Texas,United States" };
+    db.seed("sites", [site({ market: { ...MARKET, area: { place: several, by: "founder", located: true } } })]);
+    expect(shownPlace(several)).toBe("Austin, Texas");
+    for (const place of ["Austin, Texas", "Austin, Round Rock and Pflugerville"]) expect(await savePlace({ siteId: "site-1", place })).toEqual({ ok: true, changed: false });
     db.seed("sites", [site({ market: { current: null } })]);
     expect(await savePlace({ siteId: "site-1", place: "" })).toEqual({ ok: true, changed: false, unread: true });
     expect(db.writes).toEqual([]);

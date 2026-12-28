@@ -9,7 +9,7 @@
 // Pure: it reads the text it is handed. No fetch, no model call, no clock.
 import { parseMarkup } from "@/lib/markup";
 import { escapeRegExp } from "@/lib/regexp";
-import { COUNTRIES, type Place } from "./locales";
+import { COUNTRIES, listedRegion, type Place } from "./locales";
 
 /** What on a site said it serves a place, strongest first (read by `servingEvidence` in
  * `./serving`). */
@@ -84,10 +84,20 @@ export function placeText(place: Place | null | undefined): string {
   return place == null ? "" : place.region === undefined ? place.name : `${place.name}, ${place.region}`;
 }
 
-/** Whether two answers are one place, both as the field reads them back, so a stored place saved untouched is no change. */
+/** A place as the customer reads it back: where it is measured, once the search vendor's list holds it. A region that list does not know
+ *  gives way to the list's own, so "Austin, Round Rock and Pflugerville" reads "Austin, Texas"; a short code ("TX") stands. */
+export function shownPlace(place: Place | null | undefined): string {
+  if (place?.location === undefined || place.region === undefined || /^\p{L}{2,3}$/u.test(place.region)) return placeText(place);
+  const region = folded(place.region);
+  if (place.location.split(",").slice(1).some((part) => folded(part) === region)) return placeText(place);
+  return [place.name, listedRegion(place) ?? []].flat().join(", ");
+}
+
+/** Whether two answers are one place, as given or as the field reads them back, so a stored place saved untouched is no change. */
 export function samePlace(a: Place | null, b: Place | null): boolean {
-  const read = (place: Place | null): string => placeText(placeOf(placeText(place))).toLowerCase();
-  return read(a) === read(b);
+  const read = (place: Place | null): string[] => [placeText(place), shownPlace(place)].map((said) => placeText(placeOf(said)).toLowerCase());
+  const other = read(b);
+  return read(a).some((said) => other.includes(said));
 }
 
 /** The stored value, read defensively: anything else is "not read yet". */
