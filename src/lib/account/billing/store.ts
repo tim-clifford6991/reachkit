@@ -88,8 +88,8 @@ export interface PeriodPageRow {
 export type HostingNotice = "access_ended" | "seven_days";
 
 export interface BillingStore {
-  /** How many sites' accounts have access at `at` (`accessEndedAt`), of `siteId` alone where given: for one site or for
-   *  the day's spend ceiling. */
+  /** How many sites' accounts have access at `at` (`accessEndedAt`), of `siteId` alone where given: for one site or, less
+   *  every test site, for the day's spend ceiling. */
   payingSiteCount(at: Date, siteId?: string): Promise<{ ok: true; count: number } | { ok: false }>;
 
   account(userId: string): Promise<{ ok: true; account: BillingRow | null } | { ok: false }>;
@@ -212,11 +212,11 @@ export function supabaseBillingStore(): BillingStore {
     async payingSiteCount(at, siteId) {
       // A site with no account is excluded by the inner join, so the gate fails closed.
       const { data, error } = await everyRow(() => {
-        const sites = dbAdmin().from("sites").select("id, domain, users!inner(email, plan_status, paid_through, cancelled_at, stripe_subscription_id, deleted_at)");
+        const sites = dbAdmin().from("sites").select("id, domain, is_test, users!inner(email, plan_status, paid_through, cancelled_at, stripe_subscription_id, deleted_at)");
         return (siteId === undefined ? sites : sites.eq("id", siteId)).order("id");
       });
       if (error) return { ok: false };
-      return { ok: true, count: data.filter((site) => (siteId !== undefined || !isTestCustomer(site.domain)) && accessEndedAt(site.users, at) === null).length };
+      return { ok: true, count: data.filter((site) => (siteId !== undefined || !(site.is_test || isTestCustomer(site.domain))) && accessEndedAt(site.users, at) === null).length };
     },
 
     account: (userId) => oneAccount("id", userId),
