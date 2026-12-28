@@ -29,7 +29,7 @@
 import { sendEmail } from "@/lib/mail/send";
 import { reportIncident, tellOnce } from "@/lib/mail/ops/incident";
 import { formatMailDate } from "@/lib/mail/blocks/format";
-import { buildSecondPurchase } from "@/lib/mail/templates/account";
+import { buildClosedPayment, buildSecondPurchase } from "@/lib/mail/templates/account";
 import { siteZone } from "@/lib/scan/weekly/week";
 import { stripe, type StripeMode } from "../stripe/client";
 import { oncePerCheckout } from "./once";
@@ -59,12 +59,14 @@ export async function handleSecondPurchase(a: {
   customerId: string;
   /** The account that already has a subscription, where there is one. */
   userId: string | null;
+  /** That account is deleted, so nothing is running beside this payment. */
+  closed: boolean;
   mode: StripeMode;
 }): Promise<SecondCancel> {
   const cancelled = await cancelSecondSubscription(a.sessionId, a.mode);
 
   await oncePerCheckout("payment/second-purchase", a.sessionId, async () => {
-    const mail = buildSecondPurchase(a.userId === null ? null : await endsOn(a.userId));
+    const mail = a.closed ? buildClosedPayment() : buildSecondPurchase(a.userId === null ? null : await endsOn(a.userId));
     return (await sendEmail({ kind: "account", to: a.email, event: `second-purchase/${a.sessionId}`, subject: mail.subject, preheader: mail.preheader, blocks: mail.blocks })).sent;
   });
 

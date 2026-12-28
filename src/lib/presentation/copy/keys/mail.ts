@@ -151,6 +151,13 @@ export const MAIL_COPY = Object.freeze({
   // Says where to ask, and promises nothing: a refund is made by hand.
   "mail.account.second_purchase.ask": "About the second payment, reply to this mail.",
 
+  // The same payment where the account was deleted: nothing runs, so nothing may be said to.
+  "mail.account.closed_payment.subject": "We took a payment, but your account is closed",
+  "mail.account.closed_payment.heading": "Your Account Is Closed",
+  "mail.account.closed_payment.preheader": "No subscription is running.",
+  "mail.account.closed_payment.line": "A payment from this address went through, but your ReachKit account is closed. No subscription is running.",
+  "mail.account.closed_payment.ask": "About this payment, reply to this mail.",
+
   // A customer whose account had ended or whose card had failed, and whose new payment brought it back.
   "mail.cameBack.subject": "Your account is running again",
   "mail.cameBack.line": "Your payment went through. Your account is back, with your settings as you left them.",

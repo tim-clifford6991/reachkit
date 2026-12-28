@@ -270,10 +270,11 @@ export async function composeCheckout(): Promise<PreviewMail> {
   return composeMail({ kind: "nurture", ...buildCheckout({ email: "you@example.com", domain: "example.com", at: SELLING_AT, search: NOTE_FACTS.page.search }) });
 }
 
-/** A payment on an address that already had an account: what it brought back, or a second one beside a cancelled plan. */
-export async function composePaidAgain(sample: "ended" | "paused" | "second"): Promise<PreviewMail> {
+/** A payment on an address that already had an account: what it brought back, a second one beside a cancelled plan, or one for a deleted account. */
+export async function composePaidAgain(sample: "ended" | "paused" | "second" | "closed"): Promise<PreviewMail> {
   const composeMail = await composer();
-  if (sample === "second") return composeMail({ kind: "account", ...(await import("../../../src/lib/mail/templates/account")).buildSecondPurchase("Jan 14, 2027") });
+  const { buildClosedPayment, buildSecondPurchase } = await import("../../../src/lib/mail/templates/account");
+  if (sample === "second" || sample === "closed") return composeMail({ kind: "account", ...(sample === "second" ? buildSecondPurchase("Jan 14, 2027") : buildClosedPayment()) });
   const { buildCameBack } = await import("../../../src/lib/mail/templates/magic-link");
   return composeMail({ kind: "magic-link", ...buildCameBack({ href: `${APP}/signin?t=preview`, address: "you@example.com", hosting: true, paused: sample === "paused" }) });
 }

@@ -19,9 +19,9 @@ import { endsAt, paidThroughOf } from "./period";
 import { hasEnded, recordedStatus } from "./status";
 import { billingStore, type BillingRow } from "./store";
 
-/** `refused` is a second purchase to cancel; `retry` asks Stripe to deliver again; `over` is a payment whose own
+/** `refused` is a second purchase to cancel, and `closed` one on a deleted account; `retry` asks Stripe to deliver again; `over` is a payment whose own
  *  subscription has since ended, so it brings nothing back and owes nothing here. */
-export type RestartOutcome = "applied" | "refused" | "retry" | "over";
+export type RestartOutcome = "applied" | "refused" | "closed" | "retry" | "over";
 
 interface Restart {
   userId: string;
@@ -46,7 +46,7 @@ async function applyRestart(a: Restart): Promise<RestartOutcome | "raced"> {
   const account = read.account;
   const from = account.stripe_subscription_id;
   const held = from === a.subscriptionId;
-  if (account.deleted_at !== null) return held ? "over" : "refused";
+  if (account.deleted_at !== null) return held ? "over" : "closed";
 
   let subscription: Stripe.Subscription;
   try {

@@ -167,8 +167,8 @@ function storeFailed(sessionId: string): ProvisionResult {
 }
 
 /** A second subscription beside a running one: `duplicates.ts` cancels it and tells them. */
-async function secondPurchase(sessionId: string, facts: CheckoutFacts, userId: string | null, mode: StripeMode): Promise<ProvisionResult> {
-  const cancelled = await handleSecondPurchase({ sessionId, email: facts.email, customerId: facts.stripeCustomerId, userId, mode });
+async function secondPurchase(sessionId: string, facts: CheckoutFacts, userId: string | null, mode: StripeMode, closed = false): Promise<ProvisionResult> {
+  const cancelled = await handleSecondPurchase({ sessionId, email: facts.email, customerId: facts.stripeCustomerId, userId, closed, mode });
   logProvision({ sessionId, outcome: "second_purchase" });
   return {
     userId,
@@ -226,7 +226,7 @@ async function insertSiteOf(userId: string, bought: Bought, mode: StripeMode): P
 async function comeBack(sessionId: string, facts: CheckoutFacts, userId: string, mode: StripeMode): Promise<ProvisionResult> {
   const { restartFromCheckout } = await import("@/lib/account/billing");
   const outcome = facts.subscriptionId === null ? "refused" : await restartFromCheckout({ userId, customerId: facts.stripeCustomerId, subscriptionId: facts.subscriptionId, mode });
-  if (outcome === "refused") return secondPurchase(sessionId, facts, userId, mode);
+  if (outcome === "refused" || outcome === "closed") return secondPurchase(sessionId, facts, userId, mode, outcome === "closed");
   logProvision({ sessionId, outcome: `restart_${outcome}` });
   const read = await accountStore().siteForAccount(userId);
   const siteId = read.ok ? read.siteId : null;

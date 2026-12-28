@@ -134,7 +134,7 @@ it("a payment never undoes a deletion; one landing while the account is deleted 
   sendCalls.length = 0;
   pays("cafe3", cafe.email);
   await delivered("cafe3");
-  expect({ running: running("cafe", "cafe2", "cafe3"), deleted: account(cafe.userId)[4], page: live(cafe.page), mails: mails() }).toEqual({ running: [], deleted: "f", page: ["unpublished", "f"], mails: [["account", "mail.account.second_purchase.subject"], ["ops", "mail.ops.incident.subject.refund-by-hand"]] });
+  expect({ running: running("cafe", "cafe2", "cafe3"), deleted: account(cafe.userId)[4], page: live(cafe.page), mails: mails() }).toEqual({ running: [], deleted: "f", page: ["unpublished", "f"], mails: [["account", "mail.account.closed_payment.subject"], ["ops", "mail.ops.incident.subject.refund-by-hand"]] });
 });
 
 it("a customer whose subscription is running is told so, once, and the owner at once, each once; two payments at once leave one", async () => {

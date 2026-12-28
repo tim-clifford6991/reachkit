@@ -104,6 +104,19 @@ export function buildSecondPurchase(endsOn: string | null = null): AccountMail {
   };
 }
 
+/** A payment for a deleted account, which opened nothing. */
+export function buildClosedPayment(): AccountMail {
+  return {
+    subject: "mail.account.closed_payment.subject",
+    preheader: "mail.account.closed_payment.preheader",
+    blocks: [
+      { block: "heading", text: "mail.account.closed_payment.heading" },
+      { block: "paragraph", text: "mail.account.closed_payment.line" },
+      { block: "notice", text: "mail.account.closed_payment.ask" },
+    ],
+  };
+}
+
 /** Sent to the old address saying the account now signs in elsewhere. It names neither address: the
  * old is where it lands, and the new would put a live sign-in address in a mailbox being left. No
  * action, since its reader may not be who made the change. */
