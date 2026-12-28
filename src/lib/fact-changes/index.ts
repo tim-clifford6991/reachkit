@@ -14,13 +14,16 @@ import { generateStore } from "@/lib/generate/store";
 import type { Locale } from "@/lib/locale/locales";
 import { siteLocale } from "@/lib/locale/site";
 import { readMeasuredText } from "@/lib/measure/text";
+import { waitingFrom } from "@/lib/generate/unlink-gone";
 import { opportunityById } from "@/lib/opportunities";
 import { holdOf, stoppedRefreshes } from "@/lib/publish/take-down/standing";
+import { addDays } from "@/lib/scan/weekly/week";
 import { correctPage, type PageOutcome } from "./correct";
 import { askedChanges, changedPages, endingKey, hash, lastTwoReads, stillOffered, stillStated, type FactChange } from "./detect";
 import { mentionsOn, type LiveWords, type Mention, type Whose } from "./match";
 import { standingSettings } from "./settings";
 import { setAsideUnconfirmed } from "./stop";
+import { tellEnding } from "./tell";
 import { callsBought, citedFacts, claimSets, endingPrices, lastJudged, setPages, setsHeld, storeJudged, storePages, type SetPage } from "./store";
 
 const text = (value: unknown): string | null => (typeof value === "string" && value.trim() !== "" ? value : null);
@@ -65,7 +68,9 @@ async function changesOf(a: { siteId: string; scanId: string; domain: string; un
   await setAsideUnconfirmed(a.siteId, found, judged);
   const settings = await standingSettings(a.siteId, a.domain), changes = [...found, ...settings];
   for (const change of changes) console.log(JSON.stringify({ event: "fact_change_set", siteId: a.siteId, set: change.key, kind: change.kind, old: change.old, was: change.was, now: change.now, url: change.url }));
-  return { scanId: a.scanId, changes, settings };
+  // A page giving the end of a price that no call answered for: nothing can be made ready for that day.
+  const unread = changed.filter((page) => page.ends && !judged.includes(page.after.url)).map((page) => page.after.url);
+  return { scanId: a.scanId, changes, settings, unread };
 }
 
 /** The fact step, of a pass or of a day after it: what changed, and each page that states it corrected or listed. A day's
@@ -77,13 +82,14 @@ export async function correctChangedFacts(step: Step): Promise<{ left: number }>
     const ending = pass === undefined ? await endingPrices(siteId, step.now) : [];
     if (pass === undefined && ending.length === 0) return { left: 0 };
     const locale = await siteLocale(siteId), { language } = locale;
-    const { changes, settings, scanId } = pass === undefined ? { changes: ending.filter((change) => change.key === endingKey(siteId, change)), settings: [] as FactChange[], scanId: ending[0]!.scan } : await changesOf({ siteId, untilMs: step.untilMs, ...pass }, locale);
+    const { changes, settings, scanId, unread } = pass === undefined ? { unread: [] as string[], changes: ending.filter((change) => change.key === endingKey(siteId, change)), settings: [] as FactChange[], scanId: ending[0]!.scan } : await changesOf({ siteId, untilMs: step.untilMs, ...pass }, locale);
     const a = { ...step, scanId };
     const store = generateStore();
     const [site, report] = await Promise.all([store.siteFacts(a.siteId), store.latestReport(a.siteId)]);
     if (site === null || report === null) return { left: 0 };
     const whose: Whose = { name: siteRulesOf(site, report).businessName, domain: site.domain, rivals: rivalNames(site.rivals) };
-    const [stopped, stored] = await Promise.all([stoppedRefreshes(a.siteId), setPages(a.siteId, changes.map((change) => change.key))]);
+    const day = step.now.toISOString().slice(0, 10), eve = ending.filter((change) => day >= addDays(change.until!, -1)), unready = new Set<string>();
+    const [stopped, linking, stored] = await Promise.all([stoppedRefreshes(a.siteId), waitingFrom(a.siteId), setPages(a.siteId, changes.map((change) => change.key))]);
     let world: Awaited<ReturnType<typeof siteSets>> | undefined;
     const pages = new Map(changes.map((change) => [change.key, new Map((stored.get(change.key) ?? []).map((page) => [page.url, page]))]));
     // The window opens at this step's own clock, never the pass's earlier one, so it runs from the mail's moment.
@@ -92,6 +98,7 @@ export async function correctChangedFacts(step: Step): Promise<{ left: number }>
     for (const url of [...new Set((await store.livePages(a.siteId)).map((page) => page.url))]) {
       if (Date.now() > a.untilMs) {
         left++;
+        if (eve.length > 0) unready.add(url);
         continue;
       }
       const live = await store.liveVersionAt(a.siteId, url);
@@ -104,6 +111,8 @@ export async function correctChangedFacts(step: Step): Promise<{ left: number }>
       if (claims === null) console.warn(JSON.stringify({ event: "fact_not_corrected", siteId: a.siteId, url, why: "rival_not_found" }));
       if ((claims ?? []).length === 0 && mentionsOn(words, changes, whose, language).length === 0) continue;
       const held = await setsHeld(a.siteId, live.draft.opportunity_id);
+      const owed = why === null && mentionsOn(words, eve.filter((change) => !held.keys.has(change.key)), whose, language).length > 0;
+      if (owed) unready.add(url);
       if (held.open) continue;
       // One page that cannot be corrected leaves the rest to be.
       const corrected = async (sets: readonly FactChange[], mentions: readonly Mention[], priorCents: number, windowless: boolean): Promise<PageOutcome> => {
@@ -111,7 +120,7 @@ export async function correctChangedFacts(step: Step): Promise<{ left: number }>
           const opportunity = await opportunityById(live.draft.opportunity_id);
           if (opportunity === null) return { draftId: null, outcome: "left:no_topic", cents: 0 };
           world ??= await siteSets(a.siteId, site, report);
-          return await correctPage({ siteId: a.siteId, scanId: a.scanId, url, live, words, mentions, changes: sets, world: { ...world, opportunity, now: a.now }, language, locale, now: opened, priorCents, windowless });
+          return await correctPage({ siteId: a.siteId, scanId: a.scanId, url, live, words, mentions, changes: sets, world: { ...world, opportunity, now: a.now }, language, locale, now: opened, priorCents, whose, windowless });
         } catch (error) {
           console.warn(JSON.stringify({ event: "fact_not_corrected", siteId: a.siteId, url, why: error instanceof Error ? error.message : "error" }));
           return { draftId: null, outcome: "left:error", cents: 0 };
@@ -143,18 +152,24 @@ export async function correctChangedFacts(step: Step): Promise<{ left: number }>
       const until = named.some((change) => change.until === undefined) ? undefined : named.map((change) => change.until!).sort()[0];
       const touched = named.filter((change) => change.until === until);
       if (touched.length === 0) continue;
+      // A version with a new link goes live first, and the price's is made from it a day later; on the last day the price goes first.
+      if (until !== undefined && linking.has(live.draft.id) && day < addDays(until, -1)) continue;
       const record = (outcome: PageOutcome & { live?: string }) => touched.forEach((change) => pages.get(change.key)!.set(url, row(outcome, tried(change), change.key)));
       // A page the customer edited, stopped or took down is theirs: listed, never corrected.
       if (why !== null) {
         record({ draftId: null, outcome: `left:${why}`, cents: 0, live: live.draft.id });
         continue;
       }
-      record(await corrected(touched, mentions.filter((mention) => touched.some((change) => change.key === mention.set)), Math.max(0, ...touched.map((change) => tried(change)?.cents ?? 0)), false));
+      const done = await corrected(touched, mentionsOn(words, touched, whose, language), Math.max(0, ...touched.map((change) => tried(change)?.cents ?? 0)), false);
+      record(done);
+      if (done.outcome === "corrected" || done.outcome === "left:unchanged") unready.delete(url);
     }
     for (const change of changes) {
       const kept: SetPage[] = [...pages.get(change.key)!.values()];
       await storePages(a.siteId, change.key, kept, kept.some((page) => page.outcome === "corrected") ? opened : null, settings.includes(change) && (stored.get(change.key) ?? []).length === 0 ? a.scanId : undefined);
     }
+    if (left === 0 && unread.length > 0) await tellEnding({ siteId, domain: site.domain, cause: "unread", day, urls: unread }, step.now);
+    if (unready.size > 0) await tellEnding({ siteId, domain: site.domain, cause: "not-ready", day: eve.map((change) => change.until!).sort()[0]!, urls: [...unready] }, step.now);
     return { left };
   } catch (error) {
     console.warn(JSON.stringify({ event: "fact_change_failed", siteId, error: error instanceof Error ? error.message : String(error) }));

@@ -23,7 +23,7 @@ import type { Language, Locale } from "@/lib/locale/locales";
 import { figuresIn } from "@/lib/market/prompts/misstated";
 import type { Actor } from "@/lib/publish/types";
 import type { FactChange } from "./detect";
-import { TABLE_ROW, freshOf, namesOld, withSums, type LiveWords, type Mention } from "./match";
+import { TABLE_ROW, freshOf, mentionsOn, namesEnd, namesOld, withSums, type LiveWords, type Mention, type Whose } from "./match";
 
 const BY: Actor = { kind: "system", job: "weekly/facts" };
 
@@ -45,22 +45,25 @@ export function corrected(words: LiveWords, mentions: readonly Mention[], rewrit
   let { title, heading, description, body } = words;
   let faq = words.faq.map((pair) => ({ ...pair }));
   const left: Mention[] = [], spans: Span[] = [];
-  for (const mention of mentions) {
+  // Cells first: they are found by line, and a sentence over two lines becomes one mark.
+  for (const mention of [...mentions.filter((each) => each.place === "cell"), ...mentions.filter((each) => each.place !== "cell")]) {
     const written = rewritten.get(mention.text), to = typeof mention.fix === "object" ? mention.fix.swap : written === undefined ? undefined : withSums(written, mention.sums ?? []);
     if (to === undefined) {
       left.push(mention);
       continue;
     }
+    // Marked, a place that stays would hide a longer one that holds its words.
+    if (to === mention.text) continue;
     const mark = `\u0000${spans.push({ set: mention.set, place: mention.place, from: mention.text, to }) - 1}\u0000`;
     if (mention.place === "title") title = mark;
     else if (mention.place === "heading") heading = mark;
     else if (mention.place === "description") description = mark;
     else if (mention.place === "question" || mention.place === "answer") faq = faq.map((pair) => ({ question: swapAll(pair.question, mention.text, mark), answer: swapAll(pair.answer, mention.text, mark) }));
-    else if (mention.place === "cell") body = body.split("\n").map((line) => (TABLE_ROW.test(line) ? swapAll(line, mention.text, mark) : line)).join("\n");
+    else if (mention.place === "cell") body = body.split("\n").map((line, n) => (!TABLE_ROW.test(line) ? line : mention.at === undefined ? swapAll(line, mention.text, mark) : line.split("|").map((cell, at) => (mention.at!.some(([row, column]) => row === n && column === at - 1) ? swapAll(cell, mention.text, mark) : cell)).join("|"))).join("\n");
     else body = swapAll(body, mention.text, mark);
   }
   const marked = { title, heading, description, faq, body }, put = (side: "from" | "to") => mapped(marked, (text) => text.replace(/\u0000(\d+)\u0000/g, (_, n: string) => spans[Number(n)]![side]));
-  return { words: put("to"), left, spans, whole: JSON.stringify(put("from")) === JSON.stringify(mapped(words, (text) => text)) };
+  return { words: put("to"), left, spans: [...spans.filter((span) => span.place !== "cell"), ...spans.filter((span) => span.place === "cell")], whole: JSON.stringify(put("from")) === JSON.stringify(mapped(words, (text) => text)) };
 }
 
 /** A page's structure: its headings, list items, table rows with their cells, and FAQ pairs. A removed false claim may take
@@ -70,6 +73,13 @@ const structureOf = (words: LiveWords, items: boolean): string =>
     const mark = /^\s*(#{1,6}(?=\s)|\||[-*+](?=\s)|\d+[.)](?=\s))/.exec(line)?.[1];
     return mark === undefined ? [] : mark.startsWith("#") ? [mark] : mark === "|" ? [`|${line.split("|").length}`] : items ? ["-"] : [];
   })]);
+
+/** Whether a correction left a title, an answer, a heading, a list item or a table cell with no words. */
+function emptied(before: LiveWords, after: LiveWords): boolean {
+  const own = (words: LiveWords) => [words.title, words.heading, words.description, ...words.faq.flatMap((pair) => [pair.question, pair.answer])], was = own(before);
+  const bare = (body: string) => body.split("\n").reduce((sum, line) => sum + (TABLE_ROW.test(line) ? line.split("|").filter((cell) => cell.trim() === "").length : /^\s*(?:#{1,6}|[-*+]|\d+[.)]|>)\s*$/.test(line) ? 1 : 0), 0);
+  return own(after).some((text, at) => (text ?? "").trim() === "" && (was[at] ?? "").trim() !== "") || bare(after.body) > bare(before.body);
+}
 
 /** A recorded source that states an old figure or item, read again as the new sentence and the page it was read on. */
 function resourced<T>(value: T, changes: readonly FactChange[], language: Language): T {
@@ -83,8 +93,10 @@ function resourced<T>(value: T, changes: readonly FactChange[], language: Langua
 }
 
 /** The places no swap fixed, rewritten to the new sentences by one Haiku call inside the page's `FACT_CORRECTION_CALL_C`; a
- *  rewrite stating a figure of the changed kind that no new sentence states, or still naming a changed item, is not used. */
-export async function rewritten(a: { scanId: string; draftId: string; priorCents: number; spans: readonly string[]; rows?: ReadonlyMap<string, string>; changes: readonly FactChange[]; language: Language; locale: Locale }): Promise<{ texts: Map<string, string>; cents: number }> {
+ *  rewrite stating a figure of the changed kind that no new sentence states, or still naming a changed item, is not used.
+ *  Of an ended offer, one still giving its price, its last day or an amount worked out from it is not used either, and a
+ *  place comes back word for word only where the call says why it stays true, or where it only stands `beside` one. */
+export async function rewritten(a: { scanId: string; draftId: string; priorCents: number; spans: readonly string[]; rows?: ReadonlyMap<string, string>; beside?: ReadonlySet<string>; worked?: ReadonlyMap<string, readonly string[]>; changes: readonly FactChange[]; language: Language; locale: Locale }): Promise<{ texts: Map<string, string>; cents: number }> {
   if (a.spans.length === 0 || a.priorCents >= FACT_CORRECTION_CALL_C) return { texts: new Map(), cents: 0 };
   // The call is told what holds after a price ends, never the ending price beside it.
   const nowOf = (change: FactChange) => (change.until === undefined ? change.now : freshOf(change, a.language).map((figure) => figure.raw).join(" / "));
@@ -94,31 +106,41 @@ export async function rewritten(a: { scanId: string; draftId: string; priorCents
   const valuesOf = (text: string, change: FactChange) => figuresIn(text, a.language, true).filter((figure) => figure.kind === change.kind && figure.key === change.unit).flatMap((figure) => figure.values);
   // Another price the span already gave, a competitor's or an agency's, is no figure this change brings.
   const kept = (from: string) => new Set(a.changes.flatMap((change) => valuesOf(from, change).filter((value) => !change.old.includes(value)).map((value) => `${change.kind}|${change.unit}|${value}`)));
-  // A price that ends is no other plan's, so no place keeps it past its last day.
-  const ended = (text: string) => a.changes.some((change) => change.until !== undefined && valuesOf(text, change).some((value) => change.old.includes(value)));
+  const over = a.changes.filter((change) => change.until !== undefined);
+  const priced = (text: string) => over.some((change) => valuesOf(text, change).some((value) => change.old.includes(value)));
+  const ended = (text: string, from: string) => priced(text) || over.some((change) => namesEnd(text, change.until!) || valuesOf(text, change).some((value) => a.worked?.get(from)?.includes(value) === true));
+  const stays = (text: string, from: string, why?: "holders" | "other") => text.trim() === from.trim() && (why === "holders" || (why === "other" && !priced(from)) || (a.beside?.has(from) === true));
   const still = [...new Set(a.changes.flatMap((change) => change.still ?? []))];
-  const fits = (text: string, from: string): boolean => !ended(text) && (still.length > 0 && text.trim() === from.trim() || text.trim() !== "" && !offerings.some((change) => namesOld(text, change)) && figuresIn(text, a.language, true).every((figure) => !changed.has(`${figure.kind}|${figure.key}`) || figure.values.some((value) => allowed.has(`${figure.kind}|${figure.key}|${value}`) || kept(from).has(`${figure.kind}|${figure.key}|${value}`))));
+  const fits = (text: string, from: string): boolean => !ended(text, from) && (still.length > 0 && text.trim() === from.trim() || (text.trim() !== "" || over.length > 0) && !offerings.some((change) => namesOld(text, change)) && figuresIn(text, a.language, true).every((figure) => !changed.has(`${figure.kind}|${figure.key}`) || figure.values.some((value) => allowed.has(`${figure.kind}|${figure.key}|${value}`) || kept(from).has(`${figure.kind}|${figure.key}|${value}`))));
   return withCostContext({ scanId: a.scanId, cap: "DRAFT", policyVersion: DRAFT_POLICY_VERSION, rollUp: "none", draftId: a.draftId, priorCents: a.priorCents, holdBackCents: CAPS.DRAFT_C - FACT_CORRECTION_CALL_C }, async (cost) => {
     const { llm } = await import("@/lib/llm");
     const written = await llm(cost, {
       site: "generate.fact_correct",
       tier: "haiku",
-      schema: z.strictObject({ spans: z.array(z.strictObject({ id: z.number().int(), text: z.string() })) }),
+      schema: z.strictObject({ spans: z.array(z.strictObject({ id: z.number().int(), text: z.string(), stays: z.enum(["holders", "other"]).optional() })) }),
       locale: a.locale,
       input: {
         task: "Each span is from a live page of this business and states a figure the business has since changed on its own site. Rewrite each span so it states what `now` says instead: change only the figures and the words that qualify them, keep every other word, the Markdown and the links as they are, and state no figure `now` does not state. Where a span compares with or computes from the figure, state the comparison with the new figure, or state the new figure without the computed words. Return every span by its id." +
           (offerings.length === 0 ? "" : " `dropped` lists what the business no longer offers or says: rewrite a span naming one so it no longer does, with what `now` says in its place or with nothing invented, and return an empty text where nothing true is left to say.") +
-          (still.length === 0 ? "" : " `still` are sentences other pages of the site state today with the old figure: where a span speaks of that other plan, product or tier and not of what `now` speaks of, return it unchanged. `row` is the table row a span stands in, which says what its figure is of."),
+          (still.length === 0 ? "" : " `still` are sentences other pages of the site state today with the old figure: where a span speaks of that other plan, product or tier and not of what `now` speaks of, return it unchanged. `row` is the table row a span stands in, which says what its figure is of.") +
+          (over.length === 0 ? "" : " Each of `over` is an offer that has ended: its `price` was open to new buyers up to and including `until`, and a new buyer now pays `now`. Rewrite a span so all of it is true after that day: give the new price, and take out whatever belonged to the offer alone, never moving it to the new price: its last day and any call to start by it, a promise to keep, lock or hold its price, what it saved, and any amount worked out from it. Name neither day. Give an empty text where nothing is left to say. Return a span word for word only with `stays`: `holders` where the old price or day is said only of customers who already have that price and the sentence is still true of them, `other` where its day or amount is not this offer's. A span marked `beside` stands next to one that tells of the offer: return it only where it leans on the offer, as in 'that price', and must change; leave it out otherwise. `row` is every table row a span stands in, each under its heading row: leave the span out where no one answer is right in all of them."),
         now: a.changes.filter((change) => change.now !== "").map((change) => ({ sentence: nowOf(change), page: change.url })),
         ...(offerings.length === 0 ? {} : { dropped: offerings.flatMap((change) => change.old) }),
         ...(still.length === 0 ? {} : { still }),
-        spans: a.spans.map((text, id) => ({ id, text, ...(still.length > 0 && a.rows?.has(text) ? { row: a.rows.get(text) } : {}) })),
+        ...(over.length === 0 ? {} : { over: [...new Map(over.map((change) => { const offer = { price: change.old.map((value) => `${change.unit}${value}`).join(" / "), until: change.until, now: nowOf(change) }; return [JSON.stringify(offer), offer]; })).values()] }),
+        spans: a.spans.map((text, id) => ({ id, text, ...(still.length + over.length > 0 && a.rows?.has(text) ? { row: a.rows.get(text) } : {}), ...(a.beside?.has(text) ? { beside: true } : {}) })),
       },
     });
     const cents = cost.spentCents() - a.priorCents;
     if (written.kind === "unmeasured") return { texts: new Map(), cents };
     const texts = new Map<string, string>();
-    for (const span of written.value.spans) if (a.spans[span.id] !== undefined && fits(span.text, a.spans[span.id]!)) texts.set(a.spans[span.id]!, span.text.trim());
+    for (const { id, text, stays: why } of written.value.spans) {
+      const from = a.spans[id];
+      if (from !== undefined && stays(text, from, why)) texts.set(from, from);
+      else if (from !== undefined && fits(text, from)) texts.set(from, text.trim());
+    }
+    const answered = new Set(written.value.spans.map((span) => a.spans[span.id]));
+    for (const text of a.beside ?? []) if (!answered.has(text)) texts.set(text, text);
     return { texts, cents };
   });
 }
@@ -178,6 +200,7 @@ export async function correctPage(a: {
   now: Date;
   /** What this page's earlier tries spent, so its calls never pass `FACT_CORRECTION_CALL_C` in all. */
   priorCents: number;
+  whose: Whose;
   /** A false claim goes at the next publish time, not after the customer's window. */
   windowless?: boolean;
 }): Promise<PageOutcome> {
@@ -204,10 +227,14 @@ export async function correctPage(a: {
   // A version that throws before review is set aside, so it never holds its page as `generating`.
   return corrects().catch((error: unknown) => (entered ? Promise.reject(error) : aside("error")));
   async function corrects(): Promise<PageOutcome> {
-    const call = await rewritten({ scanId: a.scanId, draftId, priorCents: a.priorCents, spans: [...new Set(first.left.map((mention) => mention.text))], rows: new Map(first.left.flatMap((mention) => (mention.row === undefined ? [] : [[mention.text, mention.row]]))), changes: a.changes, language: a.language, locale: a.locale });
+    const call = await rewritten({ scanId: a.scanId, draftId, priorCents: a.priorCents, spans: [...new Set(first.left.map((mention) => mention.text))], rows: new Map(first.left.flatMap((mention) => (mention.row === undefined ? [] : [[mention.text, mention.row]]))), beside: new Set(first.left.flatMap((mention) => (mention.beside === true ? [mention.text] : []))), worked: new Map(first.left.flatMap((mention) => (mention.worked === undefined ? [] : [[mention.text, mention.worked]]))), changes: a.changes, language: a.language, locale: a.locale });
     cents = call.cents;
     const done = corrected(a.words, a.mentions, call.texts);
     if (done.left.length > 0 || !done.whole) return aside(done.whole ? [...new Set(done.left.map((mention) => mention.place))].join(",") : "spans");
+    // An offer that has ended is told nowhere on the page but where the call said why it stays true.
+    const over = a.changes.filter((change) => change.until !== undefined);
+    if (over.length > 0 && emptied(a.words, done.words)) return aside("emptied");
+    if (over.length > 0 && mentionsOn(done.words, over, a.whose, a.language).some((mention) => mention.beside !== true && call.texts.get(mention.text) !== mention.text)) return aside("offer");
     if (structureOf(done.words, a.windowless !== true) !== structureOf(a.words, a.windowless !== true)) return aside("structure");
     const spans = done.spans.filter((span) => span.from !== span.to);
     // Each place speaks of what the site still states elsewhere: the live page is right as it is.

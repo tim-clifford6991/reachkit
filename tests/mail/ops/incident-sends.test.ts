@@ -39,6 +39,8 @@ describe("#759 — the incident alert leaves, on every occasion", () => {
     { occasion: "job-stale", jobId: "account/maintenance", lastRunAt: "2026-09-16T11:00:00.000Z", intervalMinutes: 15 },
     { occasion: "no-draft-at-publish", domain: "reachkit.app", date: "2026-10-15", reason: "no_page:no_opportunity" },
     { occasion: "address-securing", host: "guides.example.com" },
+    { occasion: "price-ending", domain: "example.com", cause: "not-ready", day: "2027-01-15", urls: ["https://example.com/a"] },
+    { occasion: "price-ending", domain: "example.com", cause: "unread", day: "2027-01-11", urls: ["https://example.com/pricing"] },
     { occasion: "payment-dispute", disputeId: "dp_1", dueBy: "2027-01-04T23:59:59.000Z" },
     { occasion: "refund-by-hand", because: "second-payment", customerId: "cus_1", subscription: "cancelled" },
     { occasion: "refund-by-hand", because: "unmatched", customerId: "cus_1" },

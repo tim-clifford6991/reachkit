@@ -5,9 +5,9 @@
 import type { Language } from "@/lib/locale/locales";
 import { figuresIn } from "@/lib/market/prompts/misstated";
 import { namesSite, says } from "@/lib/measure/drivers";
-import { daysIn } from "@/lib/generate/pipeline/dated";
-import { resummed, summedIn } from "@/lib/generate/pipeline/sums";
-import { renderOf, sentencesOf, splitSentences } from "@/lib/generate/rules/text";
+import { daysIn, daysNear } from "@/lib/generate/pipeline/dated";
+import { rateOf, resummed, summedIn } from "@/lib/generate/pipeline/sums";
+import { linksOf, renderOf, sourceBlocksOf, splitSentences, withoutReferenceLists } from "@/lib/generate/rules/text";
 import { addDays } from "@/lib/scan/weekly/week";
 import { fold, squash, type FactChange } from "./detect";
 
@@ -30,8 +30,25 @@ export interface Mention {
   fix: { swap: string } | "call";
   /** The yearly sums the page's table ran again, old to new, which the call's words may still hold. */
   sums?: readonly (readonly [string, string])[];
-  /** The table row a cell stands in, which says what its figure is of. */
+  /** Every table row a cell with these words stands in, each under its heading row: what its figure is of. */
   row?: string;
+  /** Each table cell with these words that is the business's own, as its line and its place in it: a rival's may read the same. */
+  at?: readonly (readonly [number, number])[];
+  /** Of an ended offer: the amounts here worked out from its price, a year's or a saving. */
+  worked?: string[];
+  /** It states nothing of an ended offer, yet stands beside a place that does and may lean on it: "you keep that price". */
+  beside?: true;
+}
+
+/** A place as it stands; `block` is the section, answer or table row it shares, `table` its table and `column` that column's own heading. */
+interface PlaceOf {
+  place: Place;
+  text: string;
+  row?: string;
+  block?: string;
+  table?: number;
+  at?: readonly [number, number];
+  column?: string;
 }
 
 export interface Whose {
@@ -69,6 +86,35 @@ export function undatedPrice(text: string, change: FactChange, language: Languag
 export const freshOf = (change: FactChange, language: Language) =>
   figuresIn(change.now, language).filter((figure) => figure.kind === change.kind && figure.key === change.unit && !(change.until !== undefined && figure.values.some((value) => change.old.includes(value))));
 
+/** Whether a text names the last day of an ended offer or the day after, with its year or none. */
+export const namesEnd = (text: string, until: string): boolean => daysNear(text, new Date(until)).some((day) => day === until || day === addDays(until, 1));
+
+/** The amounts a text states that an ended offer's price comes to: a year of it, or what it saved, a month and a year. */
+function workedIn(text: string, change: FactChange, language: Language): string[] {
+  const next = Number(freshOf(change, language)[0]?.values[0]);
+  const sums = change.old.map(Number).flatMap((old) => [old * 12, old * 52, next - old, (next - old) * 12]).filter((sum) => sum > 0);
+  return figuresIn(text, language, true).filter((figure) => figure.kind === "price" && figure.key === change.unit).flatMap((figure) => figure.values.filter((value) => !change.old.includes(value) && sums.some((sum) => Math.abs(sum - Number(value)) < 0.005)));
+}
+
+/** Whether a text states one of these values of a change's own kind and unit. */
+const states = (text: string, change: FactChange, values: readonly string[], language: Language): boolean =>
+  figuresIn(text, language, true).some((figure) => figure.kind === change.kind && figure.key === change.unit && figure.values.some((value) => values.includes(value)));
+
+/** A place telling of an offer that ends: only a price or a sum standing alone is fixed in code, since any other word there
+ *  may be the offer's own term. A place naming only a rival is left to `mentionsOn`. */
+function endingIn(text: string, place: Place, change: FactChange & { until: string }, whose: Whose, language: Language): Mention | null {
+  if (rivalOnly(text, whose)) return null;
+  const old = figuresIn(text, language, true).filter((figure) => figure.kind === "price" && figure.key === change.unit && figure.values.some((value) => change.old.includes(value)));
+  // An amount beside a competitor's name is as likely theirs, or the gap between the two.
+  const worked = whose.rivals.some((rival) => says(text, rival)) ? [] : workedIn(text, change, language);
+  if (old.length === 0 && worked.length === 0 && !namesEnd(text, change.until)) return null;
+  const plain = renderOf(text).replace(/\s+/g, " ").trim(), fresh = freshOf(change, language)[0], sum = summedIn(plain);
+  const swap = fresh === undefined || old.length !== 1 ? null
+    : rateOf(plain)?.text === plain ? text.replace(old[0]!.raw, fresh.raw)
+    : sum !== null && plain.startsWith(sum.is) && /^[^(]*\([^()]*\)$/.test(plain) ? resummed(text, fresh.raw, language) : null;
+  return { place, text, set: change.key, fix: swap === null || swap === text ? "call" : { swap }, ...(worked.length === 0 ? {} : { worked }) };
+}
+
 /** How one place stating `change`'s old figure or item is corrected, or `null` where it is not a mention. */
 export function mentionIn(text: string, place: Place, change: FactChange, whose: Whose, language: Language): Mention | null {
   if (change.kind === "offering") {
@@ -76,11 +122,11 @@ export function mentionIn(text: string, place: Place, change: FactChange, whose:
     const whole = change.now !== "" && change.old.some((old) => squash(text) === squash(old));
     return { place, text, set: change.key, fix: whole ? { swap: squash(change.now) } : "call" };
   }
+  if (change.until !== undefined) return endingIn(text, place, { ...change, until: change.until }, whose, language);
   const mine = (figure: { kind: string; key: string }) => figure.kind === change.kind && figure.key === change.unit;
   const stated = figuresIn(text, language, true).filter(mine);
   if (!stated.some((figure) => figure.values.some((value) => change.old.includes(value)))) return null;
-  if (change.until !== undefined && datesEnd(text, change.until)) return null;
-  const fresh = freshOf(change, language);
+  const fresh = figuresIn(change.now, language).filter(mine);
   const own = new Set(stated.flatMap((figure) => figure.values));
   // A moved deadline: only a place stating the old bound (that day, or the day either side of it) is rewritten, never swapped.
   const ended = daysIn(change.was).filter((day) => !daysIn(change.now).includes(day));
@@ -90,7 +136,7 @@ export function mentionIn(text: string, place: Place, change: FactChange, whose:
   }
   // A place that told of the change before it came still gives the old price beside a day now past.
   const told = daysIn(text).some((day) => day < change.readAt.slice(0, 10));
-  if (!told && change.until === undefined && fresh.length > 0 && fresh.every((figure) => figure.values.some((value) => own.has(value)))) return null;
+  if (!told && fresh.length > 0 && fresh.every((figure) => figure.values.some((value) => own.has(value)))) return null;
   if (rivalOnly(text, whose)) return null;
   // A sum the page's table states over the old price is run again over the new one in code; the call may state no sum.
   const over = place === "cell" && (change.still ?? []).length === 0 && fresh.length === 1 ? summedIn(text)?.over : undefined;
@@ -104,23 +150,58 @@ export function mentionIn(text: string, place: Place, change: FactChange, whose:
   return { place, text, set: change.key, fix };
 }
 
-/** The body's sentences and its table cells, each with its place. A table row or column naming only a rival is the rival's. */
-function bodyPlaces(markdown: string, whose: Whose): { place: Place; text: string; row?: string }[] {
+/** A text's sentences by block, in Markdown. A German day ends in a full stop ("bis 15. Januar"), which ends no sentence. */
+const sentencesIn = (markdown: string, language: Language): string[][] =>
+  sourceBlocksOf(markdown).map(({ raw }) => {
+    let to = 0;
+    const out: { text: string; from: number }[] = [];
+    for (const piece of splitSentences(raw)) {
+      const from = raw.indexOf(piece, to), last = out.at(-1);
+      to = from + piece.length;
+      if (last !== undefined && language === "de" && /\d\.$/.test(last.text)) last.text = raw.slice(last.from, to);
+      else out.push({ text: piece, from });
+    }
+    return out.map((each) => each.text).filter((text) => renderOf(text).trim() !== "" || linksOf(text).length > 0);
+  });
+
+/** The body's sentences and its table's cells and column headings, each with its place. A table row or column naming only a rival is the rival's. */
+function bodyPlaces(markdown: string, whose: Whose, language: Language): PlaceOf[] {
   const lines = markdown.split("\n");
   const prose = lines.map((line) => (TABLE_ROW.test(line) ? "" : line)).join("\n");
-  const out: { place: Place; text: string; row?: string }[] = sentencesOf(prose).map((sentence) => ({ place: "body", text: sentence.raw.replace(ITEM_MARK, "") }));
-  let header: string[] | null = null;
+  let section = 0, table = 0;
+  const out: PlaceOf[] = sentencesIn(prose, language).flatMap((block) => {
+    if (/^\s*#/.test(block[0] ?? "")) section++;
+    return block.map((raw) => ({ place: "body" as const, text: raw.replace(ITEM_MARK, ""), block: `s${section}` }));
+  });
+  let header: string[] | null = null, top = "";
   lines.forEach((line, n) => {
     if (!TABLE_ROW.test(line)) return void (header = null);
     const cells = line.trim().replace(/^\||\|$/g, "").split("|").map((cell) => cell.trim());
     if (TABLE_RULE.test(line)) return;
-    if (header === null && TABLE_RULE.test(lines[n + 1] ?? "")) return void (header = cells);
+    const heads = header === null && TABLE_RULE.test(lines[n + 1] ?? "");
+    if (heads) [header, top, table] = [cells, `${line.trim()}\n`, table + 1];
     cells.forEach((cell, at) => {
       const column = header?.[at] ?? "";
-      if (!(rivalOnly(cells[0] ?? "", whose) || rivalOnly(column, whose))) out.push({ place: "cell", text: cell, row: line.trim() });
+      if (!((!heads && rivalOnly(cells[0] ?? "", whose)) || rivalOnly(column, whose))) out.push({ place: "cell", text: cell, row: heads ? line.trim() : `${header === null ? "" : top}${line.trim()}`, block: `r${n}`, at: [n, at], ...(header === null ? {} : { table }), ...(heads ? {} : { column }) });
     });
   });
   return out;
+}
+
+/** The business's own cells with the same words, corrected as one, and where they stand. */
+const cellsOf = (places: readonly PlaceOf[], place: Place, text: string): PlaceOf[] => (place === "cell" ? places.filter((each) => each.place === place && each.text === text) : []);
+const whereOf = (cells: readonly PlaceOf[]): Pick<Mention, "row" | "at"> => (cells.length === 0 ? {} : { row: [...new Set(cells.map((each) => each.row!))].join("\n"), at: cells.map((each) => each.at!) });
+
+/** What stands beside the places that tell of an ended offer, on a page the call reads: the rest of their section, answer or
+ *  table row, their column's heading, any place giving the price that follows, and a sentence naming only a rival that states
+ *  the ended one, since it may be ours it states. */
+function besideOf(places: readonly PlaceOf[], out: readonly Mention[], ending: readonly FactChange[], whose: Whose, language: Language): Mention[] {
+  const offers = out.filter((mention) => ending.some((change) => change.key === mention.set)), told = new Set(offers.map((mention) => `${mention.place}|${mention.text}`)), set = offers.find((mention) => mention.fix === "call")?.set;
+  if (set === undefined) return [];
+  const near = places.filter((each) => told.has(`${each.place}|${each.text}`)), blocks = new Set(near.flatMap((each) => each.block ?? [])), columns = new Set(near.flatMap((each) => each.column ?? []));
+  const priced = (text: string) => ending.some((change) => states(text, change, rivalOnly(text, whose) ? change.old : freshOf(change, language).flatMap((figure) => figure.values), language));
+  const beside = places.filter((each) => /\p{L}/u.test(renderOf(each.text)) && ((each.block !== undefined && blocks.has(each.block)) || (each.place === "cell" && columns.has(each.text)) || priced(each.text)) && !out.some((mention) => mention.text === each.text));
+  return [...new Map(beside.map((each) => [`${each.place}|${each.text}`, each])).values()].map(({ place, text }) => ({ place, text, set, fix: "call" as const, beside: true as const, ...whereOf(cellsOf(places, place, text)) }));
 }
 
 /** A text with each sum run again in place of the old one. */
@@ -129,27 +210,34 @@ export const withSums = (text: string, sums: readonly (readonly [string, string]
 
 /** Every mention of every set on one live version, and each sentence of the business's own repeating a yearly sum its table ran again. */
 export function mentionsOn(words: LiveWords, changes: readonly FactChange[], whose: Whose, language: Language): Mention[] {
-  const places: { place: Place; text: string; row?: string }[] = [
+  const places: PlaceOf[] = [
     { place: "title", text: words.title },
     ...(words.heading === null ? [] : [{ place: "heading" as const, text: words.heading }]),
     ...(words.description === null ? [] : [{ place: "description" as const, text: words.description }]),
-    ...words.faq.flatMap((pair) => [{ place: "question" as const, text: pair.question }, ...sentencesOf(pair.answer).map((sentence) => ({ place: "answer" as const, text: sentence.raw }))]),
-    ...bodyPlaces(words.body, whose),
+    ...words.faq.flatMap((pair, n) => [{ place: "question" as const, text: pair.question, block: `a${n}` }, ...sentencesIn(pair.answer, language).flat().map((text) => ({ place: "answer" as const, text, block: `a${n}` }))]),
+    ...bodyPlaces(words.body, whose, language),
   ];
-  const out: Mention[] = [];
-  for (const { place, text, row } of places) {
+  const out: Mention[] = [], ending = changes.filter((change) => change.until !== undefined);
+  // The day a source was read or published is its own, whatever ended on it.
+  const said = ending.length === 0 ? words.body : withoutReferenceLists(words.body);
+  // A table giving the next price or the last day as well tells old buyers from new, so its bare prices are no code's to swap.
+  const told = new Set(places.flatMap((each) => (each.table !== undefined && ending.some((change) => namesEnd(each.text, change.until!) || states(each.text, change, freshOf(change, language).flatMap((figure) => figure.values), language)) ? [each.table] : [])));
+  for (const { place, text } of places) {
+    const alikes = cellsOf(places, place, text), where = whereOf(alikes);
     // One place is corrected once: a swap fixes one set, so a place two sets name is rewritten whole.
-    const found = changes.map((change) => mentionIn(text, place, change, whose, language)).filter((mention) => mention !== null);
-    const mention = found.length < 2 ? found[0] : { ...found[0]!, fix: "call" as const };
-    if (mention !== undefined && !out.some((held) => held.place === place && held.text === text)) out.push({ ...mention, ...(row === undefined ? {} : { row }) });
+    const found = changes.map((change) => mentionIn(text, place, change, whose, language)).filter((mention) => mention !== null).filter((mention) => place !== "body" || said.includes(text) || !ending.some((change) => change.key === mention.set && !states(text, change, change.old, language)));
+    const [first, ...others] = found, alike = others.every((other) => typeof other.fix === "object" && typeof first?.fix === "object" && other.fix.swap === first.fix.swap && ending.some((change) => change.key === other.set));
+    const mention = first === undefined || (alike && !(ending.some((change) => change.key === first.set) && alikes.some((each) => each.table !== undefined && told.has(each.table)))) ? first : { ...first, fix: "call" as const };
+    if (mention !== undefined && !out.some((held) => held.place === place && held.text === text)) out.push({ ...mention, ...where });
   }
   const sums = out.flatMap(({ text, fix }) => (typeof fix === "object" && / × /.test(text) ? [[summedIn(text)?.is, summedIn(fix.swap)?.is] as const] : [])).filter((pair): pair is readonly [string, string] => pair[0] !== undefined && pair[1] !== undefined);
   for (const { place, text } of sums.length === 0 ? [] : places) {
     const swap = withSums(text, sums), held = out.find((mention) => mention.place === place && mention.text === text);
     if (swap === text || rivalOnly(text, whose) || (typeof held?.fix === "object" && summedIn(text) !== null)) continue;
-    if (held === undefined) out.push({ place, text, set: out.find((mention) => summedIn(mention.text) !== null)!.set, fix: { swap } });
+    const set = out.find((mention) => summedIn(mention.text) !== null)!.set;
+    if (held === undefined) out.push({ place, text, set, ...whereOf(cellsOf(places, place, text)), ...(ending.some((change) => change.key === set) ? { fix: "call" as const, sums } : { fix: { swap } }) });
     else if (typeof held.fix === "object") held.fix = { swap: withSums(held.fix.swap, sums) };
     else held.sums = sums;
   }
-  return out;
+  return [...out, ...besideOf(places, out, ending, whose, language)];
 }

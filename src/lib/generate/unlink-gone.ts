@@ -72,7 +72,7 @@ async function goneAddresses(a: { siteId: string; domain: string; now: Date; url
 }
 
 /** The live versions a version still waiting was copied from. */
-async function waitingFrom(siteId: string): Promise<Set<string>> {
+export async function waitingFrom(siteId: string): Promise<Set<string>> {
   const { dbAdmin } = await import("@/lib/db");
   const { data, error } = await dbAdmin().from("drafts").select("correction:meta->correction").eq("site_id", siteId).in("state", [...WAITING]);
   if (error !== null) throw new Error(`unlink-gone: reading drafts: ${error.message}`);
