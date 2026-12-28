@@ -226,11 +226,18 @@ describe("a fact's correction call", () => {
     // Nothing on the site says what €79 is paid per, so the page is left as it is.
     ["€49 a month or €490 a year until 15 Jan 2027, then €79 or €790 a year.", "€49 a month", "It is €49 a month, VAT included."],
     ["€490 a year or €49 a month until 15 Jan 2027, then €790 a year or €79.", "€49 a month", "It is €49 a month, VAT included."],
+    ["€490 a year until 15 Jan 2027, then €790. €49 a month until 15 Jan 2027, then €79.", "€79 a month", "It is €79 a month, VAT included."],
   ])("a monthly price never takes a yearly amount: %s", async (now, cell, said) => {
     const body = (price: string) => `| Tool | Price |\n|---|---|\n| ReachKit | ${price} |`, sentence = "It is €49 a month, VAT included.";
     expect(await after(body("€49 a month"), {}, { now })).toBe(body(cell));
     expect(await after(sentence, { [sentence]: { text: said } }, { now })).toBe(said);
     for (const wrong of ["€490", "€790"]) expect(await after(sentence, { [sentence]: { text: `It is ${wrong} a month, VAT included.` } }, { now })).toBe(cell === "€49 a month" ? sentence : null);
+  });
+
+  it("a yearly price never takes a monthly amount, where the site does not say what that is paid per", async () => {
+    const over = { old: ["490"], was: "€490", now: "€49 a month or €490 a year until 15 Jan 2027, then €79 or €790 a year." }, said = "It is €490 a year, VAT included.", table = "| Tool | Price |\n|---|---|\n| ReachKit | €490 a year |";
+    expect(await after(table, {}, over)).toBe(table.replace("€490", "€790"));
+    expect([await after(said, { [said]: { text: said.replace("€490", "€790") } }, over), await after(said, { [said]: { text: said.replace("€490", "€79") } }, over)]).toEqual([said.replace("€490", "€790"), null]);
   });
 
   it("of an offer that ended, in German: the deadline and the promise go with the price", async () => {

@@ -91,8 +91,11 @@ const PERIOD_BEFORE_RE = new RegExp(String.raw`(?<!\p{L})${PERIOD},?(?:\s+[\p{L}
 const LEADS_RE = /^(?:\s+(?!(?:or|and|then|oder|und|dann)\s)\p{L}+){0,2}[\s:|]*$/iu;
 const JOINED_RE = /^,?\s*(?:[-–—/|]|or|and|to|oder|und|bis)\s*$/iu;
 
-/** A price with what it is paid per: "month", "year" or another unit, "" where nothing says, "?" where it may be either of two. */
-type PaidPrice = Figure & { per: string };
+const THEN_RE = /(?<!\p{L})(?:then|afterwards|danach|dann)\s*$/iu, STOP_RE = /(?<!\d)[.!?]\s/u;
+
+/** A price with what it is paid per: "month", "year" or another unit, "" where nothing says, "?" where it may be either of two.
+ *  `assumed`: only the price it replaces says so. */
+type PaidPrice = Figure & { per: string; assumed: boolean };
 
 /** The prices of one currency a text states, each with what it is paid per. One with none of its own is paid per `base`,
  *  unless it is joined to a price paid per something else: "€79 or €790 a year" does not say what €79 is for. */
@@ -114,7 +117,10 @@ export function paidPrices(text: string, unit: string, language: Language, base 
     return { ...figure, per, joined: all[n + 1] !== undefined && JOINED_RE.test(rest.slice(taken)) };
   });
   const beside = (n: number) => [own[n]!.joined ? own[n + 1]!.per : "", own[n - 1]?.joined === true ? own[n - 1]!.per : ""];
-  return own.map((price, n) => ({ ...price, per: price.per || (beside(n).some((per) => !["", base].includes(per)) ? "?" : base) })).filter((price) => price.key === unit);
+  // "€490 a year until 15 January, then €790": a sentence of just the two says it of both.
+  const between = (n: number) => (all[n - 1] === undefined || all[n] === undefined ? ". " : text.slice(all[n - 1]!.end, all[n]!.start));
+  const follows = (n: number) => (n > 0 && THEN_RE.test(between(n)) && STOP_RE.test(between(n - 1)) && STOP_RE.test(between(n + 1)) ? own[n - 1]!.per : "");
+  return own.map((price, n) => ({ ...price, per: price.per || follows(n), assumed: false })).map((price, n) => ({ ...price, assumed: price.per === "", per: price.per || (beside(n).some((per) => !["", base].includes(per)) ? "?" : base) })).filter((price) => price.key === unit);
 }
 
 /** What the site says a change's old price is paid per. */
@@ -124,13 +130,20 @@ const sitePer = (change: FactChange, values: readonly string[], language: Langua
 /** The prices a change brings, each with what the site says it is paid per: of a price that ends, those of its sentence that are not the ending ones. */
 export function freshOf(change: FactChange, language: Language): PaidPrice[] {
   const pers = new Set(change.old.map((old) => sitePer(change, [old], language)));
-  return paidPrices(change.now, change.unit, language, pers.size === 1 ? [...pers][0] : "?").filter((price) => change.until === undefined || !price.values.some((value) => change.old.includes(value)));
+  const base = pers.size === 1 ? [...pers][0]! : "?", ending = (price: PaidPrice) => price.values.some((value) => change.old.includes(value));
+  const prices = paidPrices(change.now, change.unit, language, base).filter((price) => change.until === undefined || !ending(price));
+  // Beside a second new price, nothing says what an unlabelled one is paid per.
+  const several = new Set(prices.filter((price) => !ending(price)).map((price) => price.values[0])).size > 1;
+  return several ? prices.map((price) => (price.assumed && !ending(price) ? { ...price, per: "?" } : price)) : prices;
 }
 
 /** The price that follows one of a change's old prices, paid per the same: `null` where the site states none that is. `per` is what a place says the old one is paid per. */
 export function nextOf(change: FactChange, old: readonly string[], language: Language, per = ""): PaidPrice | null {
   const fresh = freshOf(change, language), site = sitePer(change, old, language), paid = per || site;
-  if (paid === "") return new Set(fresh.map((price) => price.per)).size === 1 ? fresh[0]! : null;
+  if (paid === "" || paid === "?") {
+    const alike = paid === "" ? fresh : fresh.filter((price) => price.per === "?");
+    return new Set(alike.map((price) => price.per)).size === 1 && (alike[0]!.per !== "?" || new Set(alike.map((price) => price.values[0])).size === 1) ? alike[0]! : null;
+  }
   return per !== "" && !["", "?", per].includes(site) ? null : (fresh.find((price) => price.per === paid) ?? fresh.find((price) => price.per === "") ?? null);
 }
 
