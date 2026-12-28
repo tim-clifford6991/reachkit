@@ -65,6 +65,9 @@ const connect = async (page: Page): Promise<void> => {
   await page.locator('[data-line="live"]').waitFor();
 };
 
+/** The country question where nothing was read yet. */
+const READ_LATER = `${byTestId("setup-locale")} option[value=""]`;
+
 /** The `/app` states the signed-in account never shows, each with what it must draw, so a sweep of the wrong screen fails. */
 const STATES: readonly {
   name: string;
@@ -168,14 +171,62 @@ const STATES: readonly {
     name: "setup from a free page",
     path: "/setup",
     cookie: getFreePageAccountCookie,
-    draws: { [byTestId("setup-step-time")]: 1 },
+    draws: { [byTestId("setup-address-value")]: 1, [READ_LATER]: 0 },
   },
   {
-    name: "setup from a free page, at its last step",
+    name: "setup half done in the old steps",
     path: "/setup",
     cookie: getFreePageAccountCookie,
-    before: () => sql(`update sites set setup_step = 'publishing' where id = '${FREE_PAGE_ACCOUNT.siteId}';`),
-    draws: { [byTestId("setup-step-line")]: 1, [byTestId("setup-step-time")]: 0 },
+    before: () => sql(`update sites set setup_step = 'publishing', country = 'DE', language = 'de' where id = '${FREE_PAGE_ACCOUNT.siteId}';`),
+    draws: { [byTestId("setup-address-value")]: 1, [`${byTestId("setup-locale")} option[value*="DE"]:checked`]: 1 },
+  },
+  {
+    name: "connect from a free page, at the second name",
+    path: "/setup/connect",
+    cookie: getFreePageAccountCookie,
+    before: () =>
+      sql(`insert into destinations (site_id, kind, health, health_reason, hostname, hostname_state) values ('${FREE_PAGE_ACCOUNT.siteId}', 'hosted', 'expired', 'dns_unset', 'content-2.${FREE_PAGE_ACCOUNT.domain}', 'pending_dns');
+        update sites set setup_completed_at = '${SWEEP_NOW}' where id = '${FREE_PAGE_ACCOUNT.siteId}';`),
+    draws: { [byTestId("setup-connect-wrong-site")]: 1, [byTestId("setup-pass-status")]: 0 },
+  },
+  {
+    name: "setup from pricing",
+    path: "/setup",
+    cookie: getFreePageAccountCookie,
+    before: () =>
+      sql(`delete from destinations where site_id = '${FREE_PAGE_ACCOUNT.siteId}';
+        update sites set domain = null, country = null, language = null, provisioned_from_scan_id = null, setup_completed_at = null where id = '${FREE_PAGE_ACCOUNT.siteId}';`),
+    draws: { [`${byTestId("setup-address")} input[name=domain]`]: 1, [READ_LATER]: 1, [byTestId("setup-locale-note")]: 0 },
+  },
+  {
+    name: "setup with no website given",
+    path: "/setup",
+    cookie: getFreePageAccountCookie,
+    open: (page) => page.locator(byTestId("setup-onwards")).click(),
+    draws: { [byTestId("setup-address-refusal")]: 1 },
+  },
+  {
+    name: "setup with a website that does not answer",
+    path: "/setup",
+    cookie: getFreePageAccountCookie,
+    open: async (page) => {
+      await page.route("**/api/setup", (route) => route.fulfill({ status: 422, contentType: "application/json", body: JSON.stringify({ ok: false, refused: "invalid_domain" }) }));
+      await page.locator("input[name=domain]").fill("cafe-linde.com");
+      await page.locator(byTestId("setup-onwards")).click();
+      await page.locator(byTestId("setup-address-refusal")).waitFor();
+    },
+    draws: { [byTestId("setup-address-refusal")]: 1 },
+  },
+  {
+    name: "setup with an address that is none",
+    path: "/setup",
+    cookie: getFreePageAccountCookie,
+    open: async (page) => {
+      await page.locator("input[name=domain]").fill("my bakery");
+      await page.locator(byTestId("setup-onwards")).click();
+      await page.locator(byTestId("setup-address-refusal")).waitFor();
+    },
+    draws: { [byTestId("setup-address-refusal")]: 1, [byTestId("setup-submit-refusal")]: 0 },
   },
   {
     name: "settings with an address broken now",

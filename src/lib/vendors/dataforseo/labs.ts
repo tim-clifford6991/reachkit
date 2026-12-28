@@ -1,6 +1,6 @@
-// BUILD §6.3 — DataForSEO Labs: rankedKeywords, keywordSuggestions, competitorsDomain, keywordOverview
+// BUILD §6.3 — DataForSEO Labs: rankedKeywords, keywordSuggestions, keywordOverview
 // Labs is live-only at the vendor, so none takes a `mode`. The row count sets both the price (§6.1) and the §6.4 window:
-// 50 and 300 are the customer's own domain (7d), 100 a rival's (30d). Suggestions and `competitors_domain` take 30d.
+// 50 and 300 are the customer's own domain (7d), 100 a rival's (30d). Suggestions take 30d.
 // Per-rival `ranked_keywords` on the free path is on the never-list (§6.4); that is the caller's tier logic.
 import type { CostContext } from "@/lib/costs";
 import { readCache } from "@/lib/costs/cache";
@@ -9,7 +9,7 @@ import type { Locale } from "@/lib/locale/locales";
 import { measuredZero, type Measured } from "@/lib/measure/measured";
 import { asArray, asNumber, asString, callEndpoint, isRecord, ledgered, ledgeredWithTotal, type OnVendorFailure } from "./envelope";
 import { localeCacheKey } from "./transport";
-import type { CompetitorRow, KeywordVolumeRow, RankedResult, RankedRow, SearchTrend, SuggestionRow, VolumeWindow } from "./types";
+import type { KeywordVolumeRow, RankedResult, RankedRow, SearchTrend, SuggestionRow, VolumeWindow } from "./types";
 
 const LABS = "/v3/dataforseo_labs/google";
 const RANKED_SOURCE = "dataforseo_labs/google/ranked_keywords";
@@ -121,40 +121,6 @@ function parseSuggestions(result: unknown): SuggestionRow[] | undefined {
     });
   }
   return rows;
-}
-
-/** `full_domain_metrics.organic.count` on a competitor item. */
-function organicCountOf(item: Record<string, unknown>): number | undefined {
-  const full = isRecord(item.full_domain_metrics) ? item.full_domain_metrics : undefined;
-  const organic = full && isRecord(full.organic) ? full.organic : undefined;
-  const count = organic ? asNumber(organic.count) : undefined;
-  return count === undefined || count < 0 ? undefined : count;
-}
-
-function parseCompetitors(target: string, result: unknown): CompetitorRow[] | undefined {
-  if (!isRecord(result)) return undefined;
-  if (result.items === null || result.items === undefined) return [];
-  if (!Array.isArray(result.items)) return undefined;
-  const rows: CompetitorRow[] = [];
-  let own: number | undefined;
-  for (const item of asArray(result.items)) {
-    if (!isRecord(item)) continue;
-    const domain = asString(item.domain)?.toLowerCase();
-    if (!domain) continue;
-    const rankedCount = organicCountOf(item);
-    // The vendor lists the target itself as its own first "competitor":
-    // not a rival, but its count is the target's own footprint.
-    if (domain === target.toLowerCase()) {
-      own = rankedCount;
-      continue;
-    }
-    rows.push({
-      domain,
-      overlapKeywords: asNumber(item.intersections) ?? 0,
-      ...(rankedCount === undefined ? {} : { rankedCount }),
-    });
-  }
-  return own === undefined ? rows : rows.map((row) => ({ ...row, ownRankedCount: own }));
 }
 
 export async function rankedKeywords(
@@ -288,20 +254,5 @@ export async function keywordOverview(
     costCents: PRICE_BOOK.KEYWORD_OVERVIEW_REQUEST_C + keywords.length * PRICE_BOOK.KEYWORD_OVERVIEW_KEYWORD_C,
     fetch: () => callEndpoint({ live: `${LABS}/keyword_overview/live` }, "live", a.locale, { keywords }),
     parse: parseOverview,
-  });
-}
-
-export async function competitorsDomain(c: CostContext, a: { domain: string; locale: Locale }): Promise<Measured<CompetitorRow[]>> {
-  return ledgered<CompetitorRow>(c, {
-    source: "dataforseo_labs/google/competitors_domain",
-    cacheKey: `${a.domain}|${localeCacheKey(a.locale)}`,
-    freshnessDays: CACHE_WINDOWS_D.rival,
-    costCents: PRICE_BOOK.COMPETITORS_DOMAIN_COST_C,
-    fetch: () =>
-      callEndpoint({ live: `${LABS}/competitors_domain/live` }, "live", a.locale, {
-        target: a.domain,
-        limit: VENDOR.competitorsDomainRows,
-      }),
-    parse: (result) => parseCompetitors(a.domain, result),
   });
 }

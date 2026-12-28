@@ -551,13 +551,11 @@ its reason (`step_failed:pack:…` names what its pack lacked).
 This is the one walk that runs a first pass on a real domain (`docs/SPEC.md` §6's supply, §7's calendar), and where to read each thing it did. It needs a paid account whose setup is
 finished and the Inngest app registered (above).
 
-**What starts it: leaving setup's Details step (`PASS_STARTS_AFTER`, `submit.ts`), and the finish
-sends it again.** `enqueueDeepPass` (`src/app/(account)/setup/_setup/store.ts`) sends `weekly/refresh/subject` with
+**What starts it: saving setup's Site step (`completeSetup`, `submit.ts`).** `enqueueDeepPass` (`src/app/(account)/setup/_setup/store.ts`) sends `weekly/refresh/subject` with
 `first: true`, keyed `first:{site}:{address}:{newest pass}`. Payment provisioning queues no pass.
 
-**It runs once per site and address.** The key is the event's id, so the finish's send, or any
-second send for the same address, is deduplicated, and one after the window finds the pass ended; the pass adopts the site's onboarding row (`onboardingPassId`), whichever of setup's rivals
-route or the pass claimed it first. A second pass
+**It runs once per site and address.** The key is the event's id, so any
+second send for the same address, is deduplicated, and one after the window finds the pass ended; the pass adopts the site's onboarding row (`onboardingPassId`). A second pass
 against a site that has had one is *Measure again*: the same event with `again: true`, keyed
 `again:{site}:{scan}` on the row its request claimed, at most `REMEASURE.perDay` a day. A pass for an address the
 site has since left stops between steps. When the site's newest pass was for another address, the pass for the address now given
@@ -577,7 +575,7 @@ they store a report — so a stage's cost is read back through `fetches.source`:
 | `reading_your_site` | the home and pricing documents | `egress.safeFetch` |
 | `reading_access_rules` | nothing | — |
 | `reading_your_market` | the profile, the twelve's wording, seed suggestions | `profile`, `question-phrasing`, `dataforseo_labs/google/keyword_suggestions` |
-| `checking_your_presence` | the customer at 300 rows, then each tracked rival at 100 | `dataforseo_labs/google/ranked_keywords`, `dataforseo_labs/google/competitors_domain` |
+| `checking_your_presence` | the customer at 300 rows, then each tracked rival at 100 | `dataforseo_labs/google/ranked_keywords` |
 | `asking_the_twelve` | twelve queued SERPs (high priority on a free scan and a first pass, #1352) and the paid battery | `serp/google/organic`, `serp/google/ai_mode`, `ai_optimization/chat_gpt/llm_scraper` |
 | `scoring` | nothing | — |
 

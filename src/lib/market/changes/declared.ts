@@ -190,7 +190,8 @@ function unconcluded(site: SiteMarket, area: ServingArea | undefined): SiteMarke
   return area === undefined ? stored : { ...stored, area };
 }
 
-/** The website the site is measured and published under. A refused address changes nothing; the market was read off the old one. */
+/** The website the site is measured and published under. A refused address changes nothing; the market was read off the old one.
+ *  Until the hosted address has been live once, a new website is a correction: the address moves to it, and what was read or written for the wrong one goes. */
 export async function saveDomain(a: { siteId: string; domain: string }): Promise<SaveDomainResult> {
   const domain = registrableDomain(a.domain);
   if (domain === null) return { ok: false, because: "unreachable" };
@@ -198,7 +199,19 @@ export async function saveDomain(a: { siteId: string; domain: string }): Promise
   if (domain === registrableDomain(site.domain)) return { ok: true, changed: false };
   if (!(await websiteResolves(domain))) return { ok: false, because: "unreachable" };
   const { area } = site.stored;
-  await writeSiteMarket(a.siteId, { stored: unconcluded(site, area?.by === "founder" ? area : undefined), domain });
+  // The address first: one that cannot move refuses the save with nothing else written.
+  const address = await (await import("@/lib/publish/setup/free-host")).moveWaitingHost({ siteId: a.siteId, domain });
+  if (address === "none_free") return { ok: false, because: "unreachable" };
+  const moved = address === "moved", { categoryOverridden, rivalsOverridden } = site.stored;
+  await writeSiteMarket(a.siteId, {
+    stored: unconcluded(site, area?.by === "founder" ? area : undefined),
+    domain,
+    ...(moved ? { locale: null } : {}),
+    ...(moved && !categoryOverridden ? { category: null } : {}),
+    ...(moved && !rivalsOverridden ? { competitors: [] } : {}),
+  });
+  // Swallowed: the new website's pass ends them again before it plans anything.
+  if (moved) await (await import("@/lib/opportunities/leave-website")).leaveWebsite(a.siteId).catch((error: unknown) => console.warn(JSON.stringify({ event: "website_not_left", siteId: a.siteId, detail: String(error) })));
   return { ok: true, changed: true };
 }
 

@@ -26,8 +26,8 @@ export interface TierParameters {
   ceilingS: number;
   /** How many of the twelve are bought at once: one wave at every tier, since a queued read costs its wait whether one task is posted or twelve. */
   serpFanout: number;
-  /** A free scan is never started outside admission control: it adopts the claimed row and never inserts a second. A first pass adopts the row setup
-   *  claimed on accepting the address (`claimOnboardingPass`), so the rival suggestion it spends has a row to ledger against. */
+  /** A free scan is never started outside admission control: it adopts the claimed row and never inserts a second. A first pass adopts the row
+   *  `claimOnboardingPass` holds for the site. */
   adoptsClaim: boolean;
   /** §6.4 never pulls per-rival `ranked_keywords` on the free path; §6.3's paid list buys `ranked_keywords`@100 ×rivals monthly.
    *  The monthly cadence is the cache window's (`CACHE_WINDOWS_D.rival`), not a second schedule: a weekly pass inside it spends nothing. */

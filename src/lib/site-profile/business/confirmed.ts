@@ -1,21 +1,12 @@
-// SPEC §5 and §7 — the confirmed business profile, read and written in one place.
-//
-// **Why this file exists.** Two screens edit the same facts about a business: setup's step two,
-// *what we learned about your business*, and Settings › Your business. Two readings of one fact is
-// two answers to "what does this business sell", and a correction made on one screen would be
-// invisible on the other. So the three reads behind that profile, and the one write that records a
-// screen's final lists, live here and both screens go through them.
+// SPEC §5 and §7 — the readings behind the confirmed business profile Settings › Your business draws and the writer uses.
 //
 // **It decides nothing.** `./confirm.ts` applies the customer's decisions
-// and is pure; `./edits.ts` moves the row. This file fetches the three
-// readings those two need and composes them.
-//
-// **Each read fails soft, alone, for a screen**: a query that fails must not
-// blank the others, and the screen states which parts have not been read.
-// Setup and a save read strictly: what they hold replaces the stored row.
+// and is pure; `./edits.ts` moves the row. This file fetches the readings
+// those two need and composes them. Each read fails soft, alone: a query that
+// fails must not blank the others, and the screen states which parts have not been read.
 import type { SiteProfile } from "../types";
-import type { FounderAnswers, StoredKnowledge } from "../knowledge/types";
-import type { BusinessEdits, BusinessList } from "./types";
+import type { StoredKnowledge } from "../knowledge/types";
+import type { BusinessEdits } from "./types";
 import type { MarketReading } from "./confirm";
 
 /** The three readings the confirmed profile is made of. */
@@ -39,19 +30,14 @@ export interface ConfirmedReadings {
   readonly editsRead: boolean;
 }
 
-type Read = <T>(read: () => Promise<T>) => Promise<T | null>;
-
 /** A screen's read: `null` where it could not be made, as where nothing was read yet. */
-const soft: Read = async (read) => {
+const soft = async <T>(read: () => Promise<T>): Promise<T | null> => {
   try {
     return await read();
   } catch {
     return null;
   }
 };
-
-/** Setup's read and a save's: a failure stops both. */
-export const strict: Read = (read) => read();
 
 /** A string off the stored report blob, or `""`. Every field is read
  *  defensively: a blob written by an older pass may not carry one. */
@@ -116,14 +102,14 @@ async function currentMarketProfile(domain: string): Promise<unknown> {
  * whole reason the customer's decisions are a table of their own: one
  * account's corrections can never reach a stranger's report.
  */
-export async function readConfirmedBusiness(a: { siteId: string; domain: string }, read: Read = soft): Promise<ConfirmedReadings> {
+export async function readConfirmedBusiness(a: { siteId: string; domain: string }): Promise<ConfirmedReadings> {
   const [profile, market, edits, knowledge] = await Promise.all([
-    read(async () => {
+    soft(async () => {
       const { readSiteProfile } = await import("../store");
       return a.domain === "" ? null : readSiteProfile(a.domain);
     }),
-    read(async () => (a.siteId === "" ? null : await newestMarketProfile(a.siteId)) ?? (await currentMarketProfile(a.domain))),
-    read(async () => {
+    soft(async () => (a.siteId === "" ? null : await newestMarketProfile(a.siteId)) ?? (await currentMarketProfile(a.domain))),
+    soft(async () => {
       const { readBusinessEdits } = await import("./edits");
       return a.siteId === "" ? null : readBusinessEdits(a.siteId);
     }),
@@ -142,50 +128,4 @@ export async function readConfirmedBusiness(a: { siteId: string; domain: string 
     knowledge: knowledge ?? NO_KNOWLEDGE,
     editsRead: edits !== null,
   };
-}
-
-/**
- * Records a screen's final lists as decisions over the derived reading.
- *
- * **Setup's step two hands over whole lists, and Settings hands over one
- * press at a time** — but the stored shape is the same either way, because
- * what is stored is never a list: it is what the customer took out and what
- * they put in. So the lists that arrive here are turned back into those two
- * decisions against the reading the screen was drawn from
- * (`editsForLists`), and every list this screen does not edit is carried
- * through untouched.
- *
- * Only the lists named are touched. A screen that shows five of the six
- * fields cannot silently clear the sixth. `job` is the same: absent, the
- * stored wording stands; present, it is *What you do* as the screen left
- * it (`editsForJob`).
- *
- * **Throws where a reading could not be read**, and writes nothing: the
- * decisions are worked out against the readings and replace the whole row.
- */
-export async function saveChosenLists(a: {
-  siteId: string;
-  domain: string;
-  chosen: Readonly<Partial<Record<BusinessList, readonly string[]>>>;
-  job?: string;
-  /** The five questions as the screen left them. Absent, the stored answers stand; present, an
-   * emptied field clears its answer. */
-  answers?: FounderAnswers;
-}): Promise<void> {
-  const readings = await readConfirmedBusiness({ siteId: a.siteId, domain: a.domain }, strict);
-  const { editsForJob, editsForLists, seenNow } = await import("./confirm");
-  const { writeBusinessEdits } = await import("./edits");
-  const lists = editsForLists({
-    stored: readings.edits,
-    profile: readings.profile,
-    market: readings.market,
-    chosen: a.chosen,
-  });
-  const worded =
-    a.job === undefined ? lists : editsForJob({ stored: lists, market: readings.market, chosen: a.job });
-  await writeBusinessEdits({
-    siteId: a.siteId,
-    edits: a.answers === undefined ? worded : { ...worded, answers: a.answers },
-    seen: seenNow({ profile: readings.profile, market: readings.market }),
-  });
 }

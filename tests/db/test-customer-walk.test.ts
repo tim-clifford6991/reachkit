@@ -168,7 +168,7 @@ it("walks from the website to the win-back mail and leaves nothing, with nothing
     expect(dead.runsUntil).toBeNull();
   };
   /** Runs the queued scan and answers the steps after which Delete is open: for the account as it stands, its plan ended, and deleted in Settings. */
-  const openDuring = async (midway?: (step: string) => Promise<void>): Promise<string[]> => {
+  const openDuring = async (): Promise<string[]> => {
     const open: string[] = [], stamp = (columns: string) => run(`update users set (cancelled_at, deleted_at) = (${columns}) where email = '${address}';`);
     await runJobs(async (step) => {
       for (const [state, columns] of [["", "null, null"], [" ended", "now(), null"], [" deleted", "null, now()"]] as const) {
@@ -177,7 +177,6 @@ it("walks from the website to the win-back mail and leaves nothing, with nothing
         else expect(await deleteTestCustomer(new Date())).toBe(false);
       }
       stamp("null, null");
-      await midway?.(step);
     });
     return open;
   };
@@ -232,23 +231,16 @@ it("walks from the website to the win-back mail and leaves nothing, with nothing
   };
   // In a Monday's first hours a zone's week has not begun, and another's has.
   const timezone = (await import("@/lib/scan/weekly/week")).weekHasBegun({ at: new Date(), zone: "Europe/Berlin" }) ? "Europe/Berlin" : "Pacific/Auckland";
-  const market = { category: "onboarding software", competitors: ["appcues.com"], voiceText: "Plain.", timezone };
   // It cannot be turned into a real business, nor a real customer's site into it.
   const { writeSiteMarket } = await import("@/lib/market/infer/stored");
   await expect(writeSiteMarket(siteId, { domain: "bakery.example" } as never)).rejects.toThrow();
   await expect(writeSiteMarket(one(`select id from sites where domain = '${OWN}';`), { domain: made.domain } as never)).rejects.toThrow();
   expect(await (await import("@/lib/account/identity")).beginEmailChange(userId, "stranger@bakery.example")).toMatchObject({ ok: false });
-  await setup({ step: "site", domain: made.domain });
-  await setup({ step: "check", ...market, lists: {} });
-  // The first scan starts here, and setup is finished while it runs.
-  const open = await openDuring(async (step) => {
-    if (step !== "first-week-research") return;
-    expect(await walk()).toMatchObject({ next: { step: "setup_reminder" }, runsUntil: expect.any(Date) });
-    await setup({ domain: made.domain, ...market, destination: { kind: "hosted", label: "content" } });
-    await held("first_scan");
-  });
-  // Before the scan has a row and once it has released the customer, never between.
-  expect(open.slice(0, open.indexOf("release"))).toEqual(["site-before", "site-before ended", "site-before deleted"]);
+  // Saving the website finishes setup and starts the first scan, and nothing can be deleted until it releases the customer.
+  await setup({ step: "finish", domain: made.domain, timezone });
+  await held("first_scan");
+  const open = await openDuring();
+  expect(open.slice(0, open.indexOf("release"))).toEqual([]);
 
   // An unlisted page is asked about twice, a day apart, as a customer's blocked page is.
   for (const step of ["publish", "live_check", "live_check"]) await go(step);

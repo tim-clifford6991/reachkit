@@ -23,7 +23,6 @@ vi.mock("@/jobs/client", async (original) => ({ ...(await original<object>()), s
 const { claimOnboardingPass } = await import("../../../src/lib/scan/run");
 const { weeklyRefresh } = await import("@/jobs/weekly-refresh");
 const { passesOwed, pickUpPass, remeasureChanged, startRemeasure } = await import("@/lib/scan/deep/remeasure");
-const { seekRivals } = await import("@/app/(account)/setup/_setup/rivals");
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-5[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
@@ -151,19 +150,15 @@ describe("claimOnboardingPass — one onboarding row per site", () => {
   it.each([
     ["ended", { plan_status: "canceled", paid_through: "2026-01-01T00:00:00Z" }],
     ["past_due", { plan_status: "past_due" }],
-  ] as const)("an account whose access is %s measures nothing, and its setup seeks no rivals", async (cause, over) => {
+  ] as const)("an account whose access is %s measures nothing", async (cause, over) => {
     const owner = account({ id: "u-1", ...over }), billing = newMemoryBilling();
     billing.users.push(owner);
     billing.sites.push(billed({ id: "site-1", user_id: "u-1", owner_paid_through: owner.paid_through }));
     db = fakeDb({ scans: [], sites: [{ id: "site-1", user_id: "u-1", domain: "founder.com", setup_completed_at: null, category: "plumbing" }] });
-    const seek = () => seekRivals({ userId: "u-1", domain: "founder.com", category: "plumbing", at: new Date() });
     setBillingStore(memoryBillingStore(billing));
     expect(await startRemeasure({ siteId: "site-1", domain: "founder.com", category: "roofing" })).toEqual({ started: false, because: "no_access", cause });
-    await seek();
     expect([db.tables.scans, db.tables.sites![0]!.category]).toEqual([[], "plumbing"]);
-    setBillingStore(payingStore());
-    await seek();
-    expect(db.tables.scans).toHaveLength(1);
+    await claimOnboardingPass({ siteId: "site-1", domain: "founder.com" });
     // Queued while it had access, started after: the claimed row and the stage are closed, and nothing is measured or sent.
     setBillingStore(memoryBillingStore(billing));
     db.tables.fetches = [];
