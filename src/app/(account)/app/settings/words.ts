@@ -69,7 +69,7 @@ export const businessWords = () =>
   wordsOf([
     ...LIST, ...Object.values(QUESTION_COPY),
     "settings.answer.could-not-ask", "settings.business.read-again", "settings.business.title", "settings.knowledge.from-you",
-    "settings.knowledge.lead", "settings.knowledge.things.lead", "settings.market.remeasuring", "setup.business.questions",
+    "settings.knowledge.lead", "settings.knowledge.things.lead", "settings.market.remeasuring",
   ]);
 export type BusinessWords = ReturnType<typeof businessWords>;
 
@@ -82,15 +82,15 @@ export const voiceWords = () =>
 export type VoiceWords = ReturnType<typeof voiceWords>;
 
 /** A market or a rival save answers in one state, so either card can be handed either refusal. */
-const MARKET_REFUSALS = ["settings.locale.refused" as const, ...Object.values(DOMAIN_REFUSAL_KEY), ...Object.values(RIVAL_REFUSAL_KEY)];
+const MARKET_REFUSALS = ["settings.locale.refused" as const, "settings.market.place.refused" as const, ...Object.values(DOMAIN_REFUSAL_KEY), ...Object.values(RIVAL_REFUSAL_KEY)];
 
 export const marketWords = () =>
   wordsOf([
     ...DIALOG, ...MARKET_REFUSALS,
     "settings.answer.could-not-ask", "settings.locale.note", "settings.market.category.starts-now", "settings.market.domain.starts-now", "settings.market.domain.unchanged",
-    "settings.market.category.unchanged", "settings.market.category.cleared", "settings.market.overridden", "settings.market.consequence.market",
+    "settings.market.category.unchanged", "settings.market.category.cleared", "settings.market.place.starts-now", "settings.market.place.unchanged", "settings.market.overridden", "settings.market.consequence.market",
     "settings.market.remeasure.action", "settings.market.remeasure.started",
-    "settings.market.title", "setup.locale.label", "setup.locale.option", "app.locale.also-serves.one", "app.locale.also-serves",
+    "settings.market.title", "setup.locale.label", "setup.locale.option", "setup.place.note", "app.locale.also-serves.one", "app.locale.also-serves",
   ]);
 export type MarketWords = ReturnType<typeof marketWords>;
 
