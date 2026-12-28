@@ -17,6 +17,7 @@ import { queryKey } from "./cluster";
 import { measuredVolume, neverSized } from "./intent";
 import { contentTypeOf, SHAPED } from "./content-type";
 import { freshRead, offeringTopTen, type KindOfBusiness, type TopTenRead } from "./derive/top-ten-kind";
+import type { OwnLivePage } from "./refresh";
 import type { Evidence, Opportunity, UnreadyReason } from "./types";
 
 export interface ReadinessContext {
@@ -92,9 +93,17 @@ function ownRankedOf(report: StoredReport | null): number | null {
   return own === undefined || !outcomeOf(own).read ? null : ownSizeOf(own, proofOf(report));
 }
 
+/** The site's live pages of ours, or `null` where they cannot be read, which is logged. */
+export async function livePagesOf(siteId: string): Promise<readonly OwnLivePage[] | null> {
+  return opportunityStore().refreshPages(siteId).catch((error: unknown) => {
+    console.warn(JSON.stringify({ event: "live_pages_unread", siteId, because: error instanceof Error ? error.message : String(error) }));
+    return null;
+  });
+}
+
 /** The search each live page of ours was written for, by its address; `null` where the pages cannot be read. */
 export async function liveSearches(siteId: string): Promise<Map<string, string> | null> {
-  const pages = await opportunityStore().refreshPages(siteId).catch(() => null);
+  const pages = await livePagesOf(siteId);
   return pages && new Map(pages.flatMap((page) => (page.row.targetQuery === null ? [] : [[addressKey(page.url), queryKey(page.row.targetQuery)] as const])));
 }
 
@@ -105,17 +114,22 @@ export const askedAs = (page: KnownPage, searchAt: ReadonlyMap<string, string>):
 
 /** The rows a page the site already has may answer: one near the topic, fetched by every search the row answers and its
  *  title, less a live page judged not to answer it, or a live page a pass judged one question with it (`judged`),
- *  however its words differ. An unreadable index refuses no topic; unreadable live pages free none judged so. */
+ *  however its words differ. An unreadable index refuses no topic. Where our live pages
+ *  cannot be read, an assessed row keeps the hold it has and gets no new one, so a failed read never empties a day. */
 async function coveredTopics(siteId: string, rows: readonly Opportunity[], market: MarketConclusion | null, domain: string | null): Promise<Set<string>> {
   const out = new Set<string>();
   const { alreadyCovered, productsOf } = await import("@/lib/known-content/match");
   const store = opportunityStore();
   const names = domain === null ? [] : productsOf(domain, market);
-  const read = rows.some((o) => o.evidence.uncovered !== undefined || o.evidence.judged !== undefined) ? await liveSearches(siteId) : null;
+  const needed = rows.some((o) => o.evidence.uncovered !== undefined || o.evidence.judged !== undefined), read = needed ? await liveSearches(siteId) : null;
   const searchAt = read ?? new Map<string, string>(), live = new Set(searchAt.values());
   for (const row of rows) {
     if (row.family === "improve" || row.family === "fix") continue;
-    if (Object.keys(row.evidence.judged ?? {}).some((search) => read === null || live.has(search))) {
+    if (needed && read === null && row.unreadyReason !== "not_assessed") {
+      if (row.unreadyReason === "destination_cannot_address") out.add(row.id);
+      continue;
+    }
+    if (Object.entries(row.evidence.judged ?? {}).some(([search, one]) => (read === null ? one.same : live.has(search)))) {
       out.add(row.id);
       continue;
     }

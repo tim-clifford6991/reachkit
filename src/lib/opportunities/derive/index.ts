@@ -21,8 +21,8 @@ import type { Candidate } from "./candidate";
 import { fixCandidates } from "./fix";
 import { improveCandidates } from "./improve";
 import { brandOf } from "@/lib/market/questions/select";
-import { alikeTopics, brandTokensOf, clusterKey, collapse, queryKey, topTenRowsOf, topTensOf, type Dismissal } from "../cluster";
-import { measuredBand, rebandFor } from "../readiness";
+import { alikeTopics, apartOf, brandTokensOf, clusterKey, collapse, queryKey, topTenRowsOf, topTensOf, type Dismissal } from "../cluster";
+import { livePagesOf, measuredBand, rebandFor } from "../readiness";
 import { ownSizeOf, proofOf } from "../winnability/bars";
 import { readOpportunity, type DismissedSearch } from "../row";
 import { opportunityStore } from "../store";
@@ -381,7 +381,7 @@ export async function deriveOpportunities(c: CostContext, a: DeriveInput): Promi
   const ask = liveAsk(new Map([...liveOf].map(([search, row]) => [search, firstLive.get(row.id)!])), await store.latestCompletedScanAt(a.siteId, a.scanId).catch(() => undefined), a.report.verdict.measuredAt);
   // Held open rows are judged too, against each other and every topic with a page behind it, published ones included.
   const isLive = (row: Opportunity) => row.status === "done" || firstLive.has(row.id);
-  const pages = new Map((await store.refreshPages(a.siteId).catch(() => [])).map((page) => [queryKey(page.row.targetQuery ?? ""), page] as const));
+  const livePages = await livePagesOf(a.siteId), pages = new Map((livePages ?? []).map((page) => [queryKey(page.row.targetQuery ?? ""), page] as const));
   const judging = {
     live: new Set(existing.filter(isLive).map((row) => queryKey(row.targetQuery ?? ""))),
     topics: existing.flatMap((row) => row.targetQuery ?? []),
@@ -397,7 +397,8 @@ export async function deriveOpportunities(c: CostContext, a: DeriveInput): Promi
   const settled = new Map<string, boolean>();
   for (const row of [...labelled, ...existing]) for (const [other, one] of Object.entries(row.evidence.judged ?? {})) {
     const as = pairAs(queryKey(row.targetQuery ?? ""), other);
-    if (one.as === as) settled.set(as, one.same);
+    // Where the live pages cannot be read, what changed is unknown and the stored answer stands.
+    if (livePages === null || one.as === as) settled.set(as, one.same);
   }
   // A topic held or refused for a page near it, or once judged one question with a live page, is asked whether that page
   // would answer it, up to the cap: our own pages first, then the best fit. One answered by such a page waits on it and
@@ -439,18 +440,20 @@ export async function deriveOpportunities(c: CostContext, a: DeriveInput): Promi
   }));
   // Two searches that name different products are never one question, whatever the judgement says.
   const products = (query: string): string => productsNamed(query, { market, rivals: named.rivals });
-  // A live page of ours judged one question with a topic counts whatever their words, named from either side; an earlier
-  // "apart" stands.
-  for (const pair of judgedSame) {
+  // A pair already judged apart is never asked, so an answer that names it all the same is not one.
+  const parted = new Set([...labelled, ...existing].flatMap((row) => apartOf(row).flatMap((q) => [`${queryKey(row.targetQuery ?? "")}\n${q}`, `${q}\n${queryKey(row.targetQuery ?? "")}`])));
+  const readSame = [...judgedSame, ...judgedLive].filter(([search, sameAs]) => !parted.has(`${search}\n${sameAs}`) && products(search) === products(sameAs));
+  // A live page of ours judged one question with a topic counts whatever their words, named from either side.
+  for (const pair of readSame) {
     const [topic, other] = pages.has(pair[0]) ? [pair[1], pair[0]] : pair;
-    if (pages.has(other) && !pages.has(topic) && products(topic) === products(other) && !replies.some((one) => one.topic === topic && one.other === other)) replies.push({ topic, other, apart: false, same: true });
+    if (pages.has(other) && !pages.has(topic) && !replies.some((one) => one.topic === topic && one.other === other)) replies.push({ topic, other, apart: false, same: true });
   }
   const withApart = <T extends Pick<Opportunity, "targetQuery" | "evidence">>(row: T): T => {
-    const search = queryKey(row.targetQuery ?? ""), mine = replies.filter((one) => one.topic === search && (one.apart || row.evidence.uncovered?.includes(one.other) !== true));
+    const search = queryKey(row.targetQuery ?? ""), mine = replies.filter((one) => one.topic === search && (livePages !== null || row.evidence.judged?.[one.other] === undefined));
     if (mine.length === 0) return row;
     const { apart = [], uncovered = [], judged = {}, ...evidence } = row.evidence, of = (live: boolean, had: readonly string[]) => [...new Set([...had, ...mine.filter((one) => one.apart && judging.live.has(one.other) === live).map((one) => one.other)])];
     // What the pair's change outdated goes once its page is gone; a live page's holds the topic until it is asked again.
-    const rest = { ...Object.fromEntries(Object.entries(judged).filter(([other, one]) => (pages.has(other) || one.as === pairAs(search, other)) && !mine.some((asked) => asked.other === other))), ...Object.fromEntries(mine.filter((one) => !one.apart).map((one) => [one.other, { same: one.same, as: pairAs(search, one.other) }])) };
+    const rest = { ...Object.fromEntries(Object.entries(judged).filter(([other, one]) => (livePages === null || pages.has(other) || one.as === pairAs(search, other)) && !mine.some((asked) => asked.other === other))), ...Object.fromEntries(mine.filter((one) => !one.apart).map((one) => [one.other, { same: one.same, as: pairAs(search, one.other) }])) };
     const stored = { apart: of(false, apart), uncovered: of(true, uncovered) };
     return { ...row, evidence: { ...evidence, ...(stored.apart.length > 0 ? { apart: stored.apart } : {}), ...(stored.uncovered.length > 0 ? { uncovered: stored.uncovered } : {}), ...(Object.keys(rest).length > 0 ? { judged: rest } : {}) } as Evidence };
   };
@@ -461,7 +464,7 @@ export async function deriveOpportunities(c: CostContext, a: DeriveInput): Promi
   // Nor are two topics the fit call read as different subjects, as a list that long pairs a problem with a service; a live page's pair stands.
   const subjects = new Map([...labelled, ...existing].flatMap((row) => (row.targetQuery === null || row.evidence.subject === undefined ? [] : [[queryKey(row.targetQuery), row.evidence.subject] as const])));
   const oneSubject = (x: string, y: string, [a, b] = [subjects.get(x), subjects.get(y)]) => a === undefined || b === undefined || a === b || judging.live.has(x) || judging.live.has(y);
-  const sameQuestion = new Map([...judgedSame, ...judgedLive].filter(([search, sameAs]) => products(search) === products(sameAs) && oneSubject(search, sameAs)));
+  const sameQuestion = new Map(readSame.filter(([search, sameAs]) => oneSubject(search, sameAs)));
 
   // A topic let back in only to be judged against the one it joined stays dismissed where that judgement gave no answer.
   const unread = new Set(pairsRead ? [] : everDismissed.flatMap((row) => (row.merged !== undefined && judgedAgain(row) ? [queryKey(row.query)] : [])));
