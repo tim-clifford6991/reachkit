@@ -21,5 +21,6 @@ export const MONTH_RE = /^(?:mo|mon|month|monthly|monat|monatlich)$/i, YEAR_RE =
 
 /** A price a page says is gone is not one the product charges. */
 export const RETIRED_RE = /\b(?:retired|discontinued|no longer|sunset|withdrawn|eingestellt|nicht mehr)\b/i;
-/** What a page says of tax beside a price: "excluding tax", "VAT included", "zzgl. MwSt". */
-export const TAX_RE = /(?<!\p{L})(?<!(?:not|n[’']t|nicht)\s+)(?:(?:incl|excl|inkl|exkl|zzgl|plus|before|without|ohne|\+)\p{L}*\.?\s*(?:VAT|GST|(?:sales )?tax(?:es)?|MwSt|USt|Mehrwertsteuer|Umsatzsteuer)|(?:VAT|GST|tax(?:es)?|MwSt|USt|Mehrwertsteuer|Umsatzsteuer)\.?\s+(?:not )?(?:incl|excl|inkl|exkl)\p{L}*)(?!\p{L})/iu;
+const TAX = String.raw`(?:VAT|GST|(?:sales )?tax(?:es)?|MwSt|USt|Mehrwertsteuer|Umsatzsteuer)`, NOT = String.raw`(?:\p{L}+\s+not|\p{L}+n[’']t|not|never|nicht|nie)`;
+/** What a page says of tax beside a price, with its "not": "excluding tax", "do not yet include VAT", "VAT is not included", "inkl. 19 % MwSt", "keine MwSt". */
+export const TAX_RE = new RegExp(String.raw`(?<!\p{L})(?:(?:${NOT}\s+(?:\p{L}+\s+)?)?(?:incl|excl|inkl|exkl|zzgl|plus|before|without|ohne|keine|\+)\p{L}*\.?\s*(?:\d[\d.,]*\s?%\s*)?${TAX}|${TAX}\.?(?:\s+(?:is|are|ist|sind)(?:\s+\p{L}+)?|\s+(?:not|nicht))?\s+(?:incl|excl|inkl|exkl)\p{L}*)(?![\p{L}-])`, "iu");
