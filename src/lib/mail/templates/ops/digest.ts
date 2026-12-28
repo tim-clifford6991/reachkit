@@ -4,6 +4,7 @@ import type { JobId } from "@/jobs/types";
 import type { FounderDue } from "@/lib/account/offer/due";
 import { measured } from "@/lib/measure/measured";
 import { COPY, copy, type CopyKey } from "@/lib/presentation/copy";
+import type { CheckId } from "@/lib/publish/verify/checks";
 import type { CopyVars, FactRow, ListRow, MailBlock } from "../../blocks/types";
 import type { DayFigures, Figure, Work } from "../../ops/day";
 import type { OpsAlertMail } from ".";
@@ -100,6 +101,13 @@ const EVENTS: Readonly<Record<string, (code: string) => Line[]>> = Object.freeze
 
 const STOPPED: Readonly<Record<string, CopyKey>> = { bounced: "ops.digest.needs.bounced", complained: "ops.digest.needs.complained", "sign-in-blocked": "ops.digest.needs.sign-in-blocked" };
 
+const FIRST_PAGE: Readonly<Record<CheckId, CopyKey>> = {
+  reachable: "ops.digest.needs.first-page.reachable",
+  indexable: "ops.digest.needs.first-page.indexable",
+  sitemap: "ops.digest.needs.first-page.sitemap",
+  aiReadable: "ops.digest.needs.first-page.ai-readable",
+};
+
 /** The occasions that wait for the owner: what to do, and what each code names. */
 const NEEDS: Readonly<Record<string, { readonly does: CopyKey; readonly names: (code: string) => Line[] }>> = Object.freeze({
   "vendor-low": { does: "ops.digest.needs.vendor-low", names: (code: string) => [{ text: NEEDS_VENDOR_LOW_LEFT, vars: { left: code } } as const] },
@@ -110,6 +118,13 @@ const NEEDS: Readonly<Record<string, { readonly does: CopyKey; readonly names: (
       const [domain = "", cause = ""] = code.split(" ");
       // A long website's cause is cut from its code.
       return STOPPED[cause] === undefined ? [said(closedDomain(domain))] : [{ text: STOPPED[cause], vars: { domain: closedDomain(domain) } }];
+    },
+  },
+  "first-page-failed": {
+    does: "ops.digest.needs.first-page",
+    names: (code: string) => {
+      const [check, domain = ""] = code.split(" ");
+      return [{ text: FIRST_PAGE[check as CheckId], vars: { domain: closedDomain(domain) } }];
     },
   },
   "payment-unprovisioned": { does: "ops.digest.needs.payment", names: (code: string) => [{ text: NEEDS_PAYMENT_CHECKOUT, vars: { end: code.split("…").at(-1)! } } as const] },

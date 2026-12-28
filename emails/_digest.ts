@@ -50,6 +50,7 @@ const DAYS: Readonly<Record<"full" | "quiet", DigestInput>> = {
     lines: [
       { occasion: "vendor-low", count: 1, codes: ["$4.20, 3 days"] },
       { occasion: "mail-stopped", count: 1, codes: ["studio.example bounced"] },
+      { occasion: "first-page-failed", count: 2, codes: ["reachable bakery.example", "sitemap plumber.example"] },
       { occasion: "job-failed", count: 3, codes: ["weekly/refresh TimeoutError", "lead/nurture TypeError"] },
       { occasion: "weekly-failed", count: 1, codes: ["2026-12-21 failed → next pass"] },
       { occasion: "free-page-delivered", count: 2, codes: ["-"] },
