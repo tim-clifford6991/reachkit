@@ -16,7 +16,7 @@ vi.mock("@anthropic-ai/sdk", () => ({ default: class { messages = { create: crea
 
 import { ceilingRoom, startOfLocalDay, startOfNextLocalDay } from "@/lib/publish/ceilings";
 import { correctChangedFacts } from "@/lib/fact-changes";
-import { editWins, stopFactChange, weekNotices } from "@/lib/fact-changes/stop";
+import { editWins, stopFactChange, stopFactSet, weekNotices } from "@/lib/fact-changes/stop";
 import { corrected } from "@/lib/fact-changes/correct";
 import { changedPages, factChanges, lastTwoReads, type Answer } from "@/lib/fact-changes/detect";
 import { mentionsOn } from "@/lib/fact-changes/match";
@@ -202,20 +202,9 @@ describe("a customer's first page, dated the day it goes live", () => {
 
 describe("no settings value raises either ceiling", () => {
   it("every publishing column on the site is written, and the refusal is unchanged", async () => {
-    db.seed("sites", [
-      site({
-        veto_hours: 0,
-        publishing_enabled: true,
-        publishes_per_day: 99,
-        publishes_per_week: 99,
-        plan: "unlimited",
-      }),
-    ]);
+    db.seed("sites", [site({ veto_hours: 0, publishing_enabled: true, publishes_per_day: 99, publishes_per_week: 99, plan: "unlimited" })]);
     db.seed("publications", [publishedAt("2026-09-14T13:00:00.000Z")]);
-    expect(await ceilingRoom("s1", new Date("2026-09-14T14:00:00.000Z"))).toMatchObject({
-      room: false,
-      blockedBy: "day",
-    });
+    expect(await ceilingRoom("s1", new Date("2026-09-14T14:00:00.000Z"))).toMatchObject({ room: false, blockedBy: "day" });
   });
 
   it("the module reads no per-site column that could hold a rate", async () => {
@@ -248,10 +237,7 @@ describe("issue #792 — a ceiling that cannot be counted holds, never counts no
   it("a site read that errors is unreadable, not a site with no zone", async () => {
     db.unreadable.add("sites");
     vi.spyOn(console, "warn").mockImplementation(() => undefined);
-    expect(await ceilingRoom("s1", new Date("2026-09-14T14:00:00.000Z"))).toEqual({
-      room: false,
-      blockedBy: "unreadable",
-    });
+    expect(await ceilingRoom("s1", new Date("2026-09-14T14:00:00.000Z"))).toEqual({ room: false, blockedBy: "unreadable" });
   });
 });
 
@@ -466,6 +452,19 @@ describe.each(["owner@example.com", "customer@example.com"])("a changed fact's c
     db.seed("drafts", db.rows("drafts").filter((row) => row.id === page.id)); Object.assign(db.rows("fact_changes")[0]!, { pages: [] });
     await correctChangedFacts({ siteId: "s1", now: new Date("2026-12-29T14:00:00.000Z"), untilMs: Date.now() + 60_000 });
     expect([versions().length, (versions()[0]!.meta as { correction: { until: string } }).correction.until, calls()]).toEqual([1, "2026-12-31", before]);
+  });
+
+  it.each([["the customer stopped", 1], ["no version corrected", 2]])("the Monday after a price ended, a page %s is that offer's: its stop holds, and any other gets one version with the usual window", async (why, made) => {
+    const version = await endingPass(), set = db.rows("fact_changes")[0]!, key = String(set.set_key), gone = "ReachKit is €79 a month.";
+    if (made === 1) await stopFactSet("s1", key); else { version.state = "needs_attention"; set.pages = (set.pages as Row[]).map((one) => ({ ...one, outcome: "left:spans", tries: 2 })); }
+    const [fetch, row] = read("f-10", "scan-3", "2027-01-04T04:00:00.000Z", gone), answers = createMock.getMockImplementation()!; vi.setSystemTime(new Date("2027-01-04T05:00:00.000Z"));
+    db.seed("scans", [...db.rows("scans"), { id: "scan-3", site_id: "s1", domain: "reachkit.app", created_at: "2027-01-04T04:00:00.000Z" }]); const [early, earlyRow] = read("f-8", "scan-1", "2026-12-21T04:00:00.000Z", stated);
+    db.seed("fetches", [...db.rows("fetches"), early, fetch]); db.seed("fetch_text", [...db.rows("fetch_text"), earlyRow, row]);
+    createMock.mockImplementation(async (request: { tools?: { name: string }[] }) => request.tools?.[0]?.name === "generate_fact_change" ? toolUseMessage({ changes: [{ page: 0, kind: "price", unit: "€", old: ["49"], now: gone }] }, 300, 60, "generate_fact_change") : answers(request));
+    await pass("2027-01-04T05:00:00.000Z", "scan-3"); const next = db.rows("fact_changes").find((one) => one.set_key !== key)!;
+    expect([versions().length, (next.pages as Row[]).map((one) => one.outcome)]).toEqual([made, [made === 1 ? "left:stopped" : "corrected"]]);
+    if (made === 2) expect((versions()[1]!.meta as { correction: object }).correction).toEqual(expect.not.objectContaining({ until: expect.anything() }));
+    if (made === 2) expect((versions()[1]!.meta as { correction: object }).correction).toMatchObject({ sets: [next.set_key, key] });
   });
 
   it("a wrong count answer makes no set and no version where the site still states the count in other words", async () => {

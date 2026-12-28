@@ -19,12 +19,12 @@ import { opportunityById } from "@/lib/opportunities";
 import { holdOf, stoppedRefreshes } from "@/lib/publish/take-down/standing";
 import { addDays } from "@/lib/scan/weekly/week";
 import { correctPage, type PageOutcome } from "./correct";
-import { askedChanges, changedPages, endingKey, hash, lastTwoReads, stillOffered, stillStated, unreadEnds, type FactChange } from "./detect";
+import { asEndedOffer, askedChanges, changedPages, hash, lastTwoReads, stillOffered, stillStated, unreadEnds, type FactChange } from "./detect";
 import { mentionsOn, type LiveWords, type Mention, type Whose } from "./match";
 import { standingSettings } from "./settings";
 import { setAsideUnconfirmed } from "./stop";
 import { tellEnding } from "./tell";
-import { callsBought, citedFacts, claimSets, endingPrices, lastJudged, setPages, setsHeld, storeJudged, storePages, type SetPage } from "./store";
+import { callsBought, citedFacts, claimSets, datedPrices, endingPrices, lastJudged, setPages, setsHeld, storeJudged, storePages, type SetPage } from "./store";
 
 const text = (value: unknown): string | null => (typeof value === "string" && value.trim() !== "" ? value : null);
 
@@ -58,11 +58,12 @@ async function changesOf(a: { siteId: string; scanId: string; domain: string; no
   let bought = await callsBought(a.scanId);
   const mayBuy = () => Date.now() <= a.untilMs && ++bought <= FACT_CHANGE_CALLS;
   const { changes: raised, judged, failed } = await withCostContext({ scanId: a.scanId, cap: "WEEK", policyVersion: DRAFT_POLICY_VERSION, rollUp: "none", activity: "weekly" }, (cost) => askedChanges(cost, { siteId: a.siteId, pages: changed, last: stands, settled, locale, mayBuy }));
+  const dated = raised.some((change) => change.kind === "price" && change.until === undefined) ? await datedPrices(a.siteId) : [];
   const found = raised.filter((change) => !stillOffered(change, reads)).map((change): FactChange => {
     const still = stillStated(change, last.map((read) => read.after), language);
     // The whole site states a price until it ends, which shows no other plan's.
     return still.length === 0 || change.until !== undefined ? change : { ...change, still };
-  });
+  }).map((change) => asEndedOffer(change, dated, reads, a.now, language));
   if (found.length > 0) await claimSets(a.siteId, a.scanId, found);
   await storeJudged(a.siteId, a.scanId, { last, stands, failed, unjudged: changed.map((page) => page.after.url).filter((url) => !settled.has(url) && !judged.includes(url)) });
   await setAsideUnconfirmed(a.siteId, found, judged);
@@ -82,13 +83,13 @@ export async function correctChangedFacts(step: Step): Promise<{ left: number }>
     const ending = pass === undefined ? await endingPrices(siteId, step.now) : [];
     if (pass === undefined && ending.length === 0) return { left: 0 };
     const locale = await siteLocale(siteId), { language } = locale;
-    const { changes, settings, scanId, unread } = pass === undefined ? { unread: [] as string[], changes: ending.filter((change) => change.key === endingKey(siteId, change)), settings: [] as FactChange[], scanId: ending[0]!.scan } : await changesOf({ siteId, now: step.now, untilMs: step.untilMs, ...pass }, locale);
+    const { changes, settings, scanId, unread } = pass === undefined ? { unread: [] as string[], changes: ending as FactChange[], settings: [] as FactChange[], scanId: ending[0]!.scan } : await changesOf({ siteId, now: step.now, untilMs: step.untilMs, ...pass }, locale);
     const a = { ...step, scanId };
     const store = generateStore();
     const [site, report] = await Promise.all([store.siteFacts(a.siteId), store.latestReport(a.siteId)]);
     if (site === null || report === null) return { left: 0 };
     const whose: Whose = { name: siteRulesOf(site, report).businessName, domain: site.domain, rivals: rivalNames(site.rivals) };
-    const day = step.now.toISOString().slice(0, 10), eve = ending.filter((change) => day >= addDays(change.until!, -1)), unready = new Set<string>();
+    const day = step.now.toISOString().slice(0, 10), eve = ending.filter((change) => day >= addDays(change.until, -1)), unready = new Set<string>();
     const [stopped, linking, stored] = await Promise.all([stoppedRefreshes(a.siteId), waitingFrom(a.siteId), setPages(a.siteId, changes.map((change) => change.key))]);
     let world: Awaited<ReturnType<typeof siteSets>> | undefined;
     const pages = new Map(changes.map((change) => [change.key, new Map((stored.get(change.key) ?? []).map((page) => [page.url, page]))]));
@@ -145,12 +146,16 @@ export async function correctChangedFacts(step: Step): Promise<{ left: number }>
           if (done.outcome === "corrected") continue;
         }
       }
-      const due = changes.filter((change) => !held.keys.has(change.key) && !spent(tried(change)));
+      // An offer's end the customer stopped is stopped here too, and a page corrected for it already keeps only what stays true.
+      const correctedFor = (meta.correction as { sets?: unknown } | undefined)?.sets, stoppedOffer = (change: FactChange) => change.offer !== undefined && held.stopped.has(change.offer);
+      for (const change of changes) if (stoppedOffer(change) && tried(change) === undefined && mentionsOn(words, [change], whose, language).length > 0) pages.get(change.key)!.set(url, row({ draftId: null, outcome: "left:stopped", cents: 0, live: live.draft.id }, undefined, change.key));
+      const due = changes.filter((change) => !held.keys.has(change.key) && !stoppedOffer(change) && !(change.offer !== undefined && Array.isArray(correctedFor) && correctedFor.includes(change.offer)) && !spent(tried(change)));
       const mentions = mentionsOn(words, due, whose, language);
       const named = due.filter((change) => mentions.some((mention) => mention.set === change.key));
       // One version goes live at one moment: what is wrong today first, a price about to end by a later day's step.
-      const until = named.some((change) => change.until === undefined) ? undefined : named.map((change) => change.until!).sort()[0];
-      const touched = named.filter((change) => change.until === until);
+      const waits = (change: FactChange) => (change.offer === undefined ? change.until : undefined);
+      const until = named.some((change) => waits(change) === undefined) ? undefined : named.map((change) => waits(change)!).sort()[0];
+      const touched = named.filter((change) => waits(change) === until);
       if (touched.length === 0) continue;
       // A version with a new link goes live first, and the price's is made from it a day later; on the last day the price goes first.
       if (until !== undefined && linking.has(live.draft.id) && day < addDays(until, -1)) continue;

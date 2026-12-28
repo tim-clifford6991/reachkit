@@ -109,7 +109,9 @@ export async function rewritten(a: { scanId: string; draftId: string; priorCents
   const over = a.changes.filter((change) => change.until !== undefined);
   const priced = (text: string) => over.some((change) => valuesOf(text, change).some((value) => change.old.includes(value)));
   const ended = (text: string, from: string) => priced(text) || over.some((change) => namesEnd(text, change.until!) || valuesOf(text, change).some((value) => a.worked?.get(from)?.includes(value) === true));
-  const stays = (text: string, from: string, why?: "holders" | "other") => text.trim() === from.trim() && (why === "holders" || (why === "other" && !priced(from)) || (a.beside?.has(from) === true));
+  // A place that states another change too is never true as it stands.
+  const others = (text: string) => a.changes.some((change) => change.until === undefined && (change.kind === "offering" ? namesOld(text, change) : valuesOf(text, change).some((value) => change.old.includes(value))));
+  const stays = (text: string, from: string, why?: "holders" | "other") => text.trim() === from.trim() && !others(from) && (why === "holders" || (why === "other" && !priced(from)) || (a.beside?.has(from) === true));
   const still = [...new Set(a.changes.flatMap((change) => change.still ?? []))];
   const fits = (text: string, from: string): boolean => !ended(text, from) && (still.length > 0 && text.trim() === from.trim() || (text.trim() !== "" || over.length > 0) && !offerings.some((change) => namesOld(text, change)) && figuresIn(text, a.language, true).every((figure) => !changed.has(`${figure.kind}|${figure.key}`) || figure.values.some((value) => allowed.has(`${figure.kind}|${figure.key}|${value}`) || kept(from).has(`${figure.kind}|${figure.key}|${value}`))));
   return withCostContext({ scanId: a.scanId, cap: "DRAFT", policyVersion: DRAFT_POLICY_VERSION, rollUp: "none", draftId: a.draftId, priorCents: a.priorCents, holdBackCents: CAPS.DRAFT_C - FACT_CORRECTION_CALL_C }, async (cost) => {
@@ -207,9 +209,10 @@ export async function correctPage(a: {
   const store = generateStore();
   const meta = (typeof a.live.draft.meta === "object" && a.live.draft.meta !== null ? a.live.draft.meta : {}) as Record<string, unknown>;
   const first = corrected(a.words, a.mentions, new Map());
-  // A price's own last day: its correction goes live when that has passed, never before.
-  const ends = a.changes.find((change) => change.until !== undefined)?.until;
-  const marker = { sets: a.changes.map((change) => change.key), at: a.url, from: a.live.draft.id, changes: a.changes.map(({ old, was, now, url, readAt, until }) => ({ old, was, now, url, readAt, ...(until === undefined ? {} : { until }) })), ...(ends === undefined ? {} : { until: ends }) };
+  // A price's own last day: its correction goes live when that has passed, never before. One already over keeps the customer's window.
+  const ends = a.changes.find((change) => change.until !== undefined && change.offer === undefined)?.until;
+  // An offer's end stands under the offer's own set too, so one stop holds for both.
+  const marker = { sets: a.changes.flatMap((change) => (change.offer === undefined ? [change.key] : [change.key, change.offer])), at: a.url, from: a.live.draft.id, changes: a.changes.map(({ old, was, now, url, readAt, until, offer }) => ({ old, was, now, url, readAt, ...(until === undefined || offer !== undefined ? {} : { until }) })), ...(ends === undefined ? {} : { until: ends }) };
   const factsUsed = Array.isArray(meta.factsUsed) ? meta.factsUsed.map((fact) => resourced(fact, a.changes, a.language)).filter((fact) => !isOld(fact, a.world.facts, a.language)) : meta.factsUsed;
   // The new sentence joins what the page was written from, so the figure check can trace the price it brings.
   const pack = packToday(meta.pack, a.world, a.language, first.spans), read = a.changes.filter((change) => change.now !== "" && !change.url.startsWith("/")).map(({ now, url, readAt }) => ({ passage: now, url, readAt }));

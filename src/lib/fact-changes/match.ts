@@ -1,5 +1,5 @@
 // Where a live page states a changed figure or names a changed offering as the business's own, and how each place is
-// corrected: a swap where the place gives that one figure and the new sentence one of the same kind and unit, or is the old
+// corrected: a swap where the place is that price alone, or gives that one count and the new sentence one of the same unit, or is the old
 // passage word for word, and otherwise the words the one small call rewrites; nothing is ever removed. A place that names a rival and not the
 // business states the rival's figure and is never touched. Pure: no I/O, no clock, no model call.
 import type { Language } from "@/lib/locale/locales";
@@ -100,6 +100,12 @@ function workedIn(text: string, change: FactChange, language: Language): string[
 const states = (text: string, change: FactChange, values: readonly string[], language: Language): boolean =>
   figuresIn(text, language, true).some((figure) => figure.kind === change.kind && figure.key === change.unit && figure.values.some((value) => values.includes(value)));
 
+/** A price or a sum standing alone, with the next price in its place; `null` where any other word stands beside it. */
+function swappedAlone(text: string, old: string, fresh: string, language: Language): string | null {
+  const plain = renderOf(text).replace(/\s+/g, " ").trim(), sum = summedIn(plain);
+  return rateOf(plain)?.text === plain ? text.replace(old, fresh) : sum !== null && plain.startsWith(sum.is) && /^[^(]*\([^()]*\)$/.test(plain) ? resummed(text, fresh, language) : null;
+}
+
 /** A place telling of an offer that ends: only a price or a sum standing alone is fixed in code, since any other word there
  *  may be the offer's own term. A place naming only a rival is left to `mentionsOn`. */
 function endingIn(text: string, place: Place, change: FactChange & { until: string }, whose: Whose, language: Language): Mention | null {
@@ -108,10 +114,7 @@ function endingIn(text: string, place: Place, change: FactChange & { until: stri
   // An amount beside a competitor's name is as likely theirs, or the gap between the two.
   const worked = whose.rivals.some((rival) => says(text, rival)) ? [] : workedIn(text, change, language);
   if (old.length === 0 && worked.length === 0 && !namesEnd(text, change.until)) return null;
-  const plain = renderOf(text).replace(/\s+/g, " ").trim(), fresh = freshOf(change, language)[0], sum = summedIn(plain);
-  const swap = fresh === undefined || old.length !== 1 ? null
-    : rateOf(plain)?.text === plain ? text.replace(old[0]!.raw, fresh.raw)
-    : sum !== null && plain.startsWith(sum.is) && /^[^(]*\([^()]*\)$/.test(plain) ? resummed(text, fresh.raw, language) : null;
+  const fresh = freshOf(change, language)[0], swap = fresh === undefined || old.length !== 1 || (change.still ?? []).length > 0 ? null : swappedAlone(text, old[0]!.raw, fresh.raw, language);
   return { place, text, set: change.key, fix: swap === null || swap === text ? "call" : { swap }, ...(worked.length === 0 ? {} : { worked }) };
 }
 
@@ -138,15 +141,15 @@ export function mentionIn(text: string, place: Place, change: FactChange, whose:
   const told = daysIn(text).some((day) => day < change.readAt.slice(0, 10));
   if (!told && fresh.length > 0 && fresh.every((figure) => figure.values.some((value) => own.has(value)))) return null;
   if (rivalOnly(text, whose)) return null;
-  // A sum the page's table states over the old price is run again over the new one in code; the call may state no sum.
-  const over = place === "cell" && (change.still ?? []).length === 0 && fresh.length === 1 ? summedIn(text)?.over : undefined;
-  const again = over !== undefined && figuresIn(over, language, true).some((figure) => mine(figure) && figure.values.some((value) => change.old.includes(value))) ? resummed(text, fresh[0]!.raw, language) : null;
-  if (again !== null) return { place, text, set: change.key, fix: { swap: again } };
-  // It computes or compares with the figure where it names a rival, gives a share, or states another price, or another
-  // count of the same thing.
-  const compares = whose.rivals.some((rival) => says(text, rival)) || /%/.test(text) || figuresIn(text, language, true).filter((figure) => figure.kind === change.kind && (change.kind === "price" || figure.key === change.unit)).length > 1;
-  const swap = !compares && (change.still ?? []).length === 0 && stated.length === 1 && new Set(fresh.flatMap((figure) => figure.values)).size === 1;
-  const fix = swap ? { swap: text.replace(stated[0]!.raw, fresh[0]!.raw) } : ("call" as const);
+  const one = (change.still ?? []).length === 0 && new Set(fresh.flatMap((figure) => figure.values)).size === 1;
+  // Words beside a price may be terms of the old one, so only a price standing alone is swapped.
+  if (change.kind === "price") {
+    const old = stated.filter((figure) => figure.values.some((value) => change.old.includes(value))), swap = one && old.length === 1 ? swappedAlone(text, old[0]!.raw, fresh[0]!.raw, language) : null;
+    return { place, text, set: change.key, fix: swap === null || swap === text ? "call" : { swap } };
+  }
+  // It computes or compares with the figure where it names a rival, gives a share, or states another count of the same thing.
+  const compares = whose.rivals.some((rival) => says(text, rival)) || /%/.test(text) || stated.length > 1;
+  const fix = one && !compares ? { swap: text.replace(stated[0]!.raw, fresh[0]!.raw) } : ("call" as const);
   return { place, text, set: change.key, fix };
 }
 

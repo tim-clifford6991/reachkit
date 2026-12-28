@@ -96,8 +96,8 @@ $1,597 a month
 
 ## boiler-repair
 
-- body swap: Our call-out fee is £60, and prices were checked on 15 October 2026.
-- Lines changed (swaps only): 1 of 1
+- body call: Our call-out fee is £60, and prices were checked on 15 October 2026.
+- Lines changed (swaps only): 0 of 1
 
 # a cafe
 
@@ -105,8 +105,8 @@ $1,597 a month
 
 ## lunch-in-galway
 
-- body swap: Our set lunch is €14.
-- Lines changed (swaps only): 1 of 7
+- body call: Our set lunch is €14.
+- Lines changed (swaps only): 0 of 7
 
 # a bakery that drops a loaf
 

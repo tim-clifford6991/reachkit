@@ -32,6 +32,8 @@ export interface FactChange {
   readAt: string;
   /** The last day a price that ends before the next pass is offered; `now` states it and the price after it. */
   until?: string;
+  /** The set that gave the last day of this price, where that day is over: the change is that offer's end, and goes out as any other. */
+  offer?: string;
   /** What other pages of the site still state with the old figure, another plan's or an older page's: the call tells which a place means. */
   still?: readonly string[];
   /** Products still offered whose names hold the old one. */
@@ -246,6 +248,17 @@ export function movedOn(change: Pick<FactChange, "old" | "now"> & { until: strin
   if (daysNear(text, at).some((day) => day === change.until || day === addDays(change.until, 1))) return false;
   const page = fold(withoutDays(text));
   return sentences(change.now, language).some((sentence) => sentence.figures.some((figure) => figure.kind === "price" && (withoutDays(sentence.text) !== sentence.text || figure.values.some((value) => change.old.includes(value)))) && page.includes(fold(withoutDays(sentence.text))));
+}
+
+/** An undated change of a price whose last day an earlier read of its page gave, once that day is over, is that offer's end. One sold
+ *  since under another end, or none, is a new change. */
+export function asEndedOffer(change: FactChange, dated: readonly (FactChange & { until: string })[], reads: readonly PageRead[], now: Date, language: Language): FactChange {
+  if (change.kind !== "price" || change.until !== undefined) return change;
+  const here = (url: string) => address(url) === address(change.url);
+  const offer = dated.filter((one) => one.until < localDay(now, "UTC") && here(one.url) && one.unit === change.unit && one.old.every((value) => change.old.includes(value))).sort((x, y) => (x.until < y.until ? 1 : -1))[0];
+  if (offer === undefined) return change;
+  const extended = figuresIn(change.now, language).some((figure) => figure.values.some((value) => offer.old.includes(value))) && daysNear(change.now, now).some((day) => day > addDays(offer.until, 1));
+  return extended || reads.some((read) => here(read.url) && localDay(read.at, "UTC") > offer.until && movedOn(offer, read.text, read.at, language)) ? change : { ...change, until: offer.until, offer: offer.key };
 }
 
 /** Whether another page of the site, read in the same pass, still states an offering one page dropped. */
