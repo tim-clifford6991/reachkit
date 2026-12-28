@@ -6,7 +6,7 @@
 // A payment made on a public page while the account has nothing running lands here too: provisioning finds the
 // account by the address that paid. The subscription goes onto the account unless one Stripe still runs is there,
 // and that one is asked of Stripe, since the stored status may be behind. One whose card failed is ended first, so
-// two never run. A deletion is undone in the same write, while its purge is still ahead.
+// two never run. A deleted account takes no payment: anyone can type its address at checkout.
 //
 // **`sites` keeps every setting.** The one write there clears the hosted countdown and its two notice stamps: it
 // started because they left, and it stops because they came back.
@@ -46,6 +46,7 @@ async function applyRestart(a: Restart): Promise<RestartOutcome | "raced"> {
   const account = read.account;
   const from = account.stripe_subscription_id;
   const held = from === a.subscriptionId;
+  if (account.deleted_at !== null) return held ? "over" : "refused";
 
   let subscription: Stripe.Subscription;
   try {
@@ -66,7 +67,7 @@ async function applyRestart(a: Restart): Promise<RestartOutcome | "raced"> {
 
   // A cancel made since in the portal stays recorded.
   const taken = { from, subscriptionId: subscription.id, customerId: a.customerId, paidThrough, planStatus: recordedStatus(subscription.status) ?? "active", ends: endsAt(subscription) !== null };
-  const written = await store.takeSubscription(a.userId, taken, new Date());
+  const written = await store.takeSubscription(a.userId, taken);
   if (!written.ok) return "retry";
   if (!written.taken) return "raced";
   const sites = await store.hostingForAccount(a.userId);

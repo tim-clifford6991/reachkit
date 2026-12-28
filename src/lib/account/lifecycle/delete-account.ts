@@ -32,7 +32,6 @@ import { ERASURE_DAYS } from "@/lib/config/constants";
 import { formatMailDate } from "@/lib/mail/blocks/format";
 import { oweMail } from "@/lib/mail/unsent";
 import { invalidateHosted } from "@/lib/publish/destinations/hosted/cache";
-import { ACCOUNT_DELETED_REASON } from "@/lib/publish/take-down/standing";
 import { DAY_MS } from "@/lib/scan/weekly/week";
 import { endSubscriptionNow } from "../billing";
 import { sendGoodbye } from "./goodbye";
@@ -72,7 +71,7 @@ export async function deleteAccount(a: {
   if (!ended.ok) return { ok: false, reason: "subscription" };
 
   // 2 — the take-down.
-  const takenDown = await unpublishEverything({ siteId: a.siteId, userId, now, reason: ACCOUNT_DELETED_REASON });
+  const takenDown = await unpublishEverything({ siteId: a.siteId, userId, now });
   if (!takenDown.ok) return { ok: false, reason: "unpublish" };
 
   // 3 — the tombstone and the promised date, stored rather than computed.
@@ -80,7 +79,11 @@ export async function deleteAccount(a: {
   const stamped = await store.stampTombstone(userId, { deletedAt: now, purgeDueAt });
   if (!stamped.ok) return { ok: false, reason: "store" };
   // Another confirmation finished first: its date and its Goodbye stand.
-  if (!stamped.stamped) return { ok: false, reason: "already_deleted" };
+  if (!stamped.stamped) {
+    // A payment that landed meanwhile runs a new plan: pressing again ends it.
+    const since = await store.account(userId);
+    return { ok: false, reason: since.ok && since.account?.deleted_at !== null ? "already_deleted" : "subscription" };
+  }
   // Every cached address on the site answers 410 from the next request.
   invalidateHosted({ siteId: a.siteId });
 

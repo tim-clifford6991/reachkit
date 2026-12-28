@@ -72,7 +72,7 @@ export const LIVE_SCHEMA_TESTS = [
   "tests/scripts/panel-evidence-load.test.ts",
   // The test customer walked start to delete, every purchase refused.
   "tests/db/test-customer-walk.test.ts",
-  // A customer whose account ended, whose card failed or who deleted gets it back by paying again; one still running is refunded.
+  // A customer whose account ended or whose card failed gets it back by paying again; one running or deleted does not.
   "tests/db/paying-again.test.ts",
   // The free first page: one paid write a website, one page an address, and the bought page never written again.
   "tests/db/free-page.test.ts",

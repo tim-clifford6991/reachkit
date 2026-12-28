@@ -199,8 +199,8 @@ export function memoryBillingStore(state: MemoryBilling): BillingStore {
 
     async takeSubscription(userId, a) {
       if (state.failWrite) return { ok: false };
-      if (find(userId)?.stripe_subscription_id !== a.from) return { ok: true, taken: false };
-      patchUser(userId, { stripe_subscription_id: a.subscriptionId, stripe_customer_id: a.customerId, paid_through: a.paidThrough.toISOString(), plan_status: a.planStatus, deleted_at: null, ...(a.ends ? {} : { cancelled_at: null }) });
+      if (find(userId)?.stripe_subscription_id !== a.from || find(userId)?.deleted_at !== null) return { ok: true, taken: false };
+      patchUser(userId, { stripe_subscription_id: a.subscriptionId, stripe_customer_id: a.customerId, paid_through: a.paidThrough.toISOString(), plan_status: a.planStatus, ...(a.ends ? {} : { cancelled_at: null }) });
       return { ok: true, taken: true };
     },
 

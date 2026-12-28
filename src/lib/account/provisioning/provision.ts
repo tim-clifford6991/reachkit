@@ -233,16 +233,13 @@ async function comeBack(sessionId: string, facts: CheckoutFacts, userId: string,
   const back = { userId, siteId, created: false, openedAt: facts.openedAt };
   if (outcome !== "applied" || !read.ok) return { ...back, retry: outcome !== "over" };
 
-  // A deletion took the pages down, so they come back with the account.
-  const { putBackWithAccount } = await import("@/lib/publish/attempt/take-down");
-  const pagesBack = siteId === null || (await putBackWithAccount({ siteId, userId }));
   await convertLead({ email: facts.email, scanId: facts.origin.kind === "report" ? facts.origin.scanId : null }, new Date());
   // Start Again returns to Settings signed in; a public page leaves them signed out, so the mail is their way in. The
   // address typed at checkout proves no mailbox, so the return itself never signs them in.
-  if (facts.origin.kind !== "restart" && pagesBack) {
+  if (facts.origin.kind !== "restart") {
     await oncePerCheckout("payment/came-back", sessionId, async () => (await sendSignInLink({ userId, email: facts.email, cameBack: await standingOf(siteId) })).sent);
   }
-  return { ...back, retry: !pagesBack };
+  return { ...back, retry: false };
 }
 
 /** What the coming-back mail may say of their pages: whether any is live on an address we host, and whether publishing is on. */
@@ -264,12 +261,13 @@ async function holdPlace(sessionId: string, userId: string, facts: CheckoutFacts
   return null;
 }
 
-/** Opens the subscription unless an account already holds it; false only where a redelivery could succeed. */
+/** Opens the subscription unless the account already holds one; false only where a redelivery could succeed. */
 async function openIfMissing(userId: string, subscriptionId: string, mode: StripeMode): Promise<boolean> {
   const { billingStore, openSubscription } = await import("@/lib/account/billing");
-  const held = await billingStore().accountBySubscription(subscriptionId);
+  const held = await billingStore().account(userId);
   if (!held.ok) return false;
-  if (held.account !== null) return true;
+  // Any subscription, not this one alone: a customer who came back holds a newer one.
+  if (held.account?.stripe_subscription_id != null) return true;
   const opening = await openSubscription({ userId, subscriptionId, mode });
   return opening.ok || !opening.transient;
 }

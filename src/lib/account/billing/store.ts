@@ -125,9 +125,9 @@ export interface BillingStore {
     holding?: string | null
   ): Promise<{ ok: true } | { ok: false }>;
 
-  /** Puts a paid subscription and its customer on the account, and undoes a deletion whose purge is still ahead, in one
-   *  write. `taken` is false where another payment got there first or the purge is due. */
-  takeSubscription(userId: string, a: TakenSubscription, now: Date): Promise<{ ok: true; taken: boolean } | { ok: false }>;
+  /** Puts a paid subscription and its customer on the account, in one write. `taken` is false where
+   *  another payment or a deletion got there first. */
+  takeSubscription(userId: string, a: TakenSubscription): Promise<{ ok: true; taken: boolean } | { ok: false }>;
 
   /** Stamps or clears the cancellation. `at` of `null` clears it — resume
    *  and cancellation are one column written two ways, never two columns
@@ -261,7 +261,7 @@ export function supabaseBillingStore(): BillingStore {
       return error || (holding !== undefined && data.length === 0) ? { ok: false } : { ok: true };
     },
 
-    async takeSubscription(userId, a, now) {
+    async takeSubscription(userId, a) {
       const { data, error } = await dbAdmin()
         .from("users")
         .update({
@@ -270,12 +270,10 @@ export function supabaseBillingStore(): BillingStore {
           paid_through: a.paidThrough.toISOString(),
           plan_status: a.planStatus,
           ...(a.ends ? {} : { cancelled_at: null }),
-          deleted_at: null,
-          purge_due_at: null,
         })
         .eq("id", userId)
         .filter(HELD, a.from === null ? "is" : "eq", a.from)
-        .or(`purge_due_at.is.null,purge_due_at.gt."${now.toISOString()}"`)
+        .is("deleted_at", null)
         .select("id");
       return error ? { ok: false } : { ok: true, taken: data.length > 0 };
     },

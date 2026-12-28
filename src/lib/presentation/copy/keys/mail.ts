@@ -151,13 +151,12 @@ export const MAIL_COPY = Object.freeze({
   // Says where to ask, and promises nothing: a refund is made by hand.
   "mail.account.second_purchase.ask": "About the second payment, reply to this mail.",
 
-  // A customer whose account had ended, whose card had failed or who had deleted, and whose new payment brought it back.
+  // A customer whose account had ended or whose card had failed, and whose new payment brought it back.
   "mail.cameBack.subject": "Your account is running again",
   "mail.cameBack.line": "Your payment went through. Your account is back, with your settings as you left them.",
   "mail.cameBack.one": "Your new subscription is the only one running. Any earlier one has ended.",
   "mail.cameBack.pages": "Your pages are live, at the same addresses as before.",
   "mail.cameBack.paused": "Publishing is off, so no new pages go live. Turn it on in Settings › Pages.",
-  "mail.cameBack.dns": "If you deleted our DNS record, add it again so your pages open.",
 
   // The one way to reach a person. One key, so the address is written once.
   "mail.account.reach_a_person": "To reach a person, reply to this mail.",

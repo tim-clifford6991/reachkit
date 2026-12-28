@@ -20,10 +20,10 @@ const { provisionFromPayment } = await import("@/lib/account/provisioning/provis
 const { paymentsWithoutAccounts } = await import("@/lib/account/provisioning/due-work");
 const { onSubscriptionEvent } = await import("@/lib/account/billing");
 const { deleteAccount } = await import("@/lib/account/lifecycle");
-const { sendGoodbye } = await import("@/lib/account/lifecycle/goodbye");
+const { lifecycleStore } = await import("@/lib/account/lifecycle/store");
 const { newStripeDouble, stripeDouble, subscriptionDouble } = await import("../account/stripe-double");
 const { addAuthUser, fakeIdentityAuth, newFakeAuth } = await import("../account/identity/fake-auth");
-const { setIdentityAuth, setStripe } = await import("../stores");
+const { setIdentityAuth, setLifecycleStore, setStripe } = await import("../stores");
 
 const DAY = 86_400_000;
 const inDays = (days: number): Date => new Date(Date.now() + days * DAY);
@@ -39,22 +39,17 @@ function pays(id: string, email: string): void {
   vendor.subscriptions.set(subscription, subscriptionDouble({ id: subscription, customer, periodEnd: inDays(30) }));
 }
 
-/** A paying customer with one live page, and one they took down themselves. */
-async function customer(name: string): Promise<{ email: string; userId: string; siteId: string; page: string; stopped: string }> {
+/** A paying customer with one live page. */
+async function customer(name: string): Promise<{ email: string; userId: string; siteId: string; page: string }> {
   const email = `owner@${name}.example`;
   pays(name, email);
   const { userId, siteId } = await provisionFromPayment(`cs_live_${name}`);
   const scan = one(`insert into scans (site_id, domain, tier, status) values ('${siteId}', '${name}.example', 'deep', 'done') returning id;`);
-  const page = (i: number, down: boolean): string => {
-    const topic = one(`insert into opportunities (site_id, scan_id, type, family, target_query, target_ref, proposed_slug, fit_band, effort, evidence, acceptance, status) values ('${siteId}', '${scan}', 'answer_page', 'write', 'search ${i}', 'ref-${i}', 'slug-${i}', 'winnable', 0.2, '${writeEvidence(i)}'::jsonb, '${acceptanceFor(i)}'::jsonb, 'done') returning id;`);
-    const moves = down ? `[{"from":"published","to":"unpublished","actor":{"kind":"customer","userId":"${userId}"},"reason":"take_down","at":"${new Date().toISOString()}"}]` : "[]";
-    const draft = one(`insert into drafts (opportunity_id, site_id, state, title, body_md, hard_rules_passed, claim_check, transitions, scheduled_for) values ('${topic}', '${siteId}', '${down ? "unpublished" : "published"}', 'Page ${i}', 'Text.', true, '{"state":"passed","at":"2026-12-01T00:00:00.000Z","listHash":"checked"}'::jsonb, '${moves}'::jsonb, current_date - ${i}) returning id;`);
-    run(`insert into publications (draft_id, site_id, destination, live_url, published_at, unpublished_at, unpublish_outcome, delivery_state) values ('${draft}', '${siteId}', 'hosted', 'https://content.${name}.example/slug-${i}', now() - interval '3 days', ${down ? "now(), 'removed'" : "null, null"}, 'delivered');`);
-    return draft;
-  };
-  const made = { email, userId: userId!, siteId: siteId!, page: page(1, false), stopped: page(2, true) };
+  const topic = one(`insert into opportunities (site_id, scan_id, type, family, target_query, target_ref, proposed_slug, fit_band, effort, evidence, acceptance, status) values ('${siteId}', '${scan}', 'answer_page', 'write', 'a search', 'ref', 'slug', 'winnable', 0.2, '${writeEvidence(1)}'::jsonb, '${acceptanceFor(1)}'::jsonb, 'done') returning id;`);
+  const page = one(`insert into drafts (opportunity_id, site_id, state, title, body_md, hard_rules_passed, claim_check, scheduled_for) values ('${topic}', '${siteId}', 'published', 'A page', 'Text.', true, '{"state":"passed","at":"2026-12-01T00:00:00.000Z","listHash":"checked"}'::jsonb, current_date) returning id;`);
+  run(`insert into publications (draft_id, site_id, destination, live_url, published_at, delivery_state) values ('${page}', '${siteId}', 'hosted', 'https://content.${name}.example/slug', now() - interval '3 days', 'delivered');`);
   sendCalls.length = 0;
-  return made;
+  return { email, userId: userId!, siteId: siteId!, page };
 }
 
 const account = (userId: string): string[] => psqlRows(`select stripe_subscription_id, stripe_customer_id, plan_status, cancelled_at is null, deleted_at is null and purge_due_at is null, paid_through > now() + interval '29 days' from users where id = '${userId}';`)[0]!;
@@ -62,7 +57,8 @@ const back = (id: string): string[] => [`sub_${id}`, `cus_${id}`, "active", "t",
 const live = (draftId: string): string[] => psqlRows(`select d.state, p.unpublished_at is null from drafts d join publications p on p.draft_id = d.id where d.id = '${draftId}';`)[0]!;
 /** Every subscription Stripe would charge for again. */
 const running = (...ids: string[]): string[] => ids.map((id) => `sub_${id}`).filter((id) => vendor.subscriptions.get(id)!.status !== "canceled");
-const mails = () => sendCalls.map((mail) => [mail.kind, mail.subject]);
+// Sorted: deliveries at once may send in either order.
+const mails = () => sendCalls.map((mail) => [mail.kind, mail.subject]).sort((a, b) => a.join().localeCompare(b.join()));
 const says = (key: string): boolean => JSON.stringify(sendCalls).includes(`"${key}"`);
 /** The webhook, the page Stripe returns to, and a redelivery: all of one payment. */
 async function delivered(id: string): Promise<void> {
@@ -115,22 +111,30 @@ it("an account whose card failed ends on one running, paid subscription, and the
   expect({ account: account(plumber.userId), running: running("plumber", "plumber2"), open: vendor.openInvoices.get("sub_plumber"), mails: mails() }).toEqual({ account: back("plumber2"), running: ["sub_plumber2"], open: [], mails: [["magic-link", "mail.cameBack.subject"]] });
 });
 
-it("an account deleted less than 30 days ago is back with the pages the deletion took down; one due to be erased is not", async () => {
+it("the first checkout, delivered again after a customer came back, changes nothing", async () => {
   const software = await customer("software");
-  await deleteAccount({ siteId: software.siteId, now: inDays(-20) });
-  expect([account(software.userId)[4], live(software.page)]).toEqual(["f", ["unpublished", "f"]]);
-  sendCalls.length = 0;
+  await vendorEnds("sub_software");
+  run(`update users set plan_status = 'canceled', paid_through = now() - interval '2 days', cancelled_at = now() where id = '${software.userId}';`);
   pays("software2", software.email);
   await delivered("software2");
-  expect({ account: account(software.userId), running: running("software", "software2"), page: live(software.page), stopped: live(software.stopped), publishing: one(`select publishing_enabled from sites where id = '${software.siteId}';`) }).toEqual({ account: back("software2"), running: ["sub_software2"], page: ["published", "t"], stopped: ["unpublished", "f"], publishing: "f" });
-  // A Goodbye still waiting to be sent is no longer true.
-  expect([await sendGoodbye(software.userId, { stillLive: 0, erasedBy: "" }), mails(), says("mail.cameBack.paused"), says("mail.cameBack.dns")]).toEqual([null, [["magic-link", "mail.cameBack.subject"]], true, true]);
+  await delivered("software");
+  expect({ account: account(software.userId), running: running("software", "software2"), mails: mails().length }).toEqual({ account: back("software2"), running: ["sub_software2"], mails: 1 });
+});
 
+it("a payment never undoes a deletion; one landing while the account is deleted leaves it for the next press", async () => {
   const cafe = await customer("cafe");
-  await deleteAccount({ siteId: cafe.siteId, now: inDays(-31) });
   pays("cafe2", cafe.email);
+  const store = lifecycleStore();
+  // Paid once the plan is ended and the pages are down, just before the account is marked deleted.
+  setLifecycleStore({ ...store, stampTombstone: async (...a) => (await provisionFromPayment("cs_live_cafe2"), store.stampTombstone(...a)) });
+  expect([await deleteAccount({ siteId: cafe.siteId }), account(cafe.userId)]).toEqual([{ ok: false, reason: "subscription" }, back("cafe2")]);
+  setLifecycleStore(null);
+  expect([(await deleteAccount({ siteId: cafe.siteId })).ok, running("cafe", "cafe2"), account(cafe.userId)[4]]).toEqual([true, [], "f"]);
+
   sendCalls.length = 0;
-  expect([(await provisionFromPayment("cs_live_cafe2")).retry, account(cafe.userId)[4], running("cafe2"), sendCalls.length]).toEqual([true, "f", ["sub_cafe2"], 0]);
+  pays("cafe3", cafe.email);
+  await delivered("cafe3");
+  expect({ running: running("cafe", "cafe2", "cafe3"), deleted: account(cafe.userId)[4], page: live(cafe.page), mails: mails() }).toEqual({ running: [], deleted: "f", page: ["unpublished", "f"], mails: [["account", "mail.account.second_purchase.subject"], ["ops", "mail.ops.incident.subject.refund-by-hand"]] });
 });
 
 it("a customer whose subscription is running is told so, once, and the owner at once, each once; two payments at once leave one", async () => {

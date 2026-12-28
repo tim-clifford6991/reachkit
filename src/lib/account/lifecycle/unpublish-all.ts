@@ -55,8 +55,6 @@ export async function unpublishEverything(a: {
   siteId: string;
   userId: string;
   now?: Date;
-  /** Why, where the account itself is going. */
-  reason?: string;
 }): Promise<UnpublishAll> {
   const store = lifecycleStore();
   const by = { kind: "customer", userId: a.userId } as const;
@@ -78,7 +76,6 @@ export async function unpublishEverything(a: {
       draftId: row.draft_id,
       by,
       ...(a.now === undefined ? {} : { at: a.now }),
-      ...(a.reason === undefined ? {} : { reason: a.reason }),
     });
     if (result.ok) takenDown += 1;
     else stillLiveRows.push(row);
