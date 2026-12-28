@@ -27,7 +27,7 @@
 // this module takes an explicit `now`, so no test needs a scheduler and no
 // cadence is stated twice.
 import { invalidateReport } from "@/lib/scan/report-cache";
-import { forgetAccountPages } from "@/lib/free-page/forget";
+import { emptyAccountPages, forgetAccountPages } from "@/lib/free-page/forget";
 import { invalidateHosted } from "@/lib/publish/destinations/hosted/cache";
 import { AUTH_USERS_TABLE, HOSTED_HOSTS_TABLE, lifecycleStore, type PurgeTable } from "./store";
 
@@ -151,12 +151,10 @@ export async function purgeAccount(userId: string): Promise<{ purged: true }> {
   for (const step of PURGE_ORDER) {
     // A free correction or retry outside the account may name one of its scans, and would refuse the delete.
     const unlinked = step.table === "scans" ? await store.unlinkScans(scope.scope) : { ok: true as const };
-    let done = !unlinked.ok
-      ? unlinked
-      : await store.purgeStep({ table: step.table, column: step.column, values: ids[step.from] });
-    if (done.ok && step.table === "sites") {
-      done = await forgetAccountPages(scope.scope.pages).then(() => ({ ok: true as const }), (error: unknown) => ({ ok: false as const, message: String(error) }));
-    }
+    const pages = async (act: typeof forgetAccountPages) => act(scope.scope.pages).then(() => ({ ok: true as const }), (error: unknown) => ({ ok: false as const, message: String(error) }));
+    let done = step.from === "pageLeadIds" ? await pages(emptyAccountPages) : unlinked;
+    if (done.ok) done = await store.purgeStep({ table: step.table, column: step.column, values: ids[step.from] });
+    if (done.ok && step.table === "sites") done = await pages(forgetAccountPages);
     if (!done.ok) {
       console.error(
         JSON.stringify({

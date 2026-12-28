@@ -66,7 +66,7 @@ async function accepted(body: z.infer<typeof Body>, now: Date, send: Send): Prom
   // Before the switch and the window: it only adds the owner's digest line, and a held deploy must not go unsaid.
   if (body.kind === "build_failed") return (await tellOwner("production-build-failed-twice", [body.sha])) ? { status: 200, body: { kind: body.kind } } : { status: 503, body: { error: "untold" } };
   // Before the switch and the window: a person's request spends and sends nothing. Counts only, so no address reaches the digest.
-  if (body.kind === "forget_person") return forgetOnRequest(body);
+  if (body.kind === "forget_person") return forgetOnRequest(body, now);
   if (killSwitchEngaged()) return { status: 423, body: { error: "kill_switch" } };
   const minute = now.getUTCHours() * 60 + now.getUTCMinutes();
   if (minute >= BOX_TRIGGER_QUIET.from && minute < BOX_TRIGGER_QUIET.until) return { status: 409, body: { error: "quiet_window" } };
@@ -108,11 +108,12 @@ async function rescore(shipped: string | undefined): Promise<Answer> {
   return { status: 202, body: { kind: "rescore" } };
 }
 
-/** Counts what one person gave the free page; deletes it only with `confirm`. An account's own goes with the account. */
-async function forgetOnRequest(body: { email: string; confirm?: boolean | undefined }): Promise<Answer> {
-  const deleted = body.confirm === true;
-  const { forgetPerson } = await import("@/lib/free-page/forget");
-  return { status: 200, body: { kind: "forget_person", deleted, ...(await forgetPerson({ email: body.email, confirm: deleted })) } };
+/** Counts what one person gave the free page; deletes it only with `confirm`, and not while a checkout may still become an account. An account's own goes with the account. */
+async function forgetOnRequest(body: { email: string; confirm?: boolean | undefined }, now: Date): Promise<Answer> {
+  const confirm = body.confirm === true;
+  const found = await (await import("@/lib/free-page/forget")).forgetPerson({ email: body.email, confirm, now });
+  const refused = confirm && found.checkoutUntil !== null;
+  return { status: refused ? 409 : 200, body: { kind: "forget_person", ...(refused ? { error: "checkout_open" } : {}), ...found } };
 }
 
 /** Clears each named report and the listing after an edit made outside the app; one claimed row, no cap, no send. */

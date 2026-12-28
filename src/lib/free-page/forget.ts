@@ -4,6 +4,7 @@
 import { FREE_PAGE } from "@/lib/config/constants";
 import { dbAdmin } from "@/lib/db";
 import { everyRow } from "@/lib/db/rows";
+import type { Checkout } from "@/lib/mail/leads/report";
 import { normaliseAddress } from "@/lib/mail/leads/suppress";
 import { DAY_MS } from "@/lib/scan/weekly/week";
 import { TIER } from "./store";
@@ -23,7 +24,7 @@ function read<T>(what: string, { data, error }: Read<T>): T[] {
   return data;
 }
 
-const LEAD = "id, email, domain, scan_id, page_delivered_at, sequence_started_at, first_page_first_attempt_at, scans!inner(tier, created_at)";
+const LEAD = "id, email, domain, scan_id, first_page_state, page_delivered_at, sequence_started_at, first_page_first_attempt_at, dropped_at, scans!inner(tier, created_at)";
 
 /** The sites that came from these visits, by visit: bought from it, or with a topic taken from its page. */
 async function boughtFrom(scanIds: readonly string[]): Promise<Map<string, string>> {
@@ -42,15 +43,21 @@ async function withoutAccount<T extends { email: string; scan_id: string; scans:
 
 const going = (lead: { id: string; scan_id: string; domain: string }): GoingLead => ({ id: lead.id, scanId: lead.scan_id, domain: lead.domain });
 
-const VISIT = "id, domain, created_at, free_page_state, words:first_page->>sentence, leads(id), sites!sites_provisioned_from_scan_id_fkey(id), opportunities(id)";
-type Visit = { id: string; domain: string; created_at: string; free_page_state: string | null; words: unknown; leads: { id: string }[]; sites: { id: string }[]; opportunities: { id: string }[] };
+const VISIT = "id, domain, created_at, free_page_state, words:first_page->>sentence, leads(id), sites!sites_provisioned_from_scan_id_fkey(id), opportunities(id, site_id)";
+type Visit = { id: string; domain: string; created_at: string; free_page_state: string | null; words: unknown; leads: { id: string }[]; sites: { id: string }[]; opportunities: { id: string; site_id: string }[] };
 
 const visitsOf = async (domains: readonly string[]): Promise<Visit[]> =>
   read("visitsOf", await everyRow((part) => dbAdmin().from("scans").select(VISIT).eq("tier", TIER).in("domain", part).order("id"), domains));
 
-/** Of these visits, those nothing names once `leads` are gone, less each website's shared page that a request still standing in `around` reads. */
-function unheld(visits: readonly Visit[], around: readonly Visit[], leads: ReadonlySet<string>): { go: string[]; stay: string[] } {
-  const named = (visit: Visit): boolean => visit.leads.some((lead) => !leads.has(lead.id)) || visit.sites.length > 0 || visit.opportunities.length > 0;
+/** Visits to delete, and shared pages that stay for someone else. */
+interface Going {
+  readonly go: readonly string[];
+  readonly stay: readonly string[];
+}
+
+/** Of these visits, those nothing names once `leads` and `sites` are gone, less each website's shared page that a request still standing in `around` reads. */
+function unheld(visits: readonly Visit[], around: readonly Visit[], leads: ReadonlySet<string>, sites: readonly string[] = []): Going {
+  const named = (visit: Visit): boolean => visit.leads.some((lead) => !leads.has(lead.id)) || visit.sites.some((site) => !sites.includes(site.id)) || visit.opportunities.some((topic) => !sites.includes(topic.site_id));
   // Whoever gave their own words reads the page made from those.
   const reading = new Set(around.filter((visit) => named(visit) && visit.words === null).map((visit) => visit.domain));
   const loose = visits.filter((visit) => !named(visit));
@@ -67,12 +74,26 @@ async function each(ids: readonly string[], act: (part: string[]) => PromiseLike
 
 const dropLeads = (leads: readonly GoingLead[]) => each(leads.map((lead) => lead.id), (part) => dbAdmin().from("leads").delete().in("id", part));
 
-/** The visits with what was read and paid for on them. A lead or a site that came meanwhile refuses its delete, and the next run decides again. */
-async function dropVisits({ go, stay }: { go: readonly string[]; stay: readonly string[] }): Promise<void> {
+/** Everything a visit holds of its visitor but the website, before the lead that leads to it goes: a run that breaks off then leaves no words behind.
+ *  Dated as past its time, so the night takes what this run did not. No claim is left, so a run still writing cannot store its page. */
+async function emptyVisits({ go, stay }: Going): Promise<void> {
   for (const table of ["fetch_facts", "fetch_text", "fetches"] as const) await each(go, (part) => dbAdmin().from(table).delete().in("scan_id", part));
-  await each(go, (part) => dbAdmin().from("scans").delete().eq("tier", TIER).in("id", part));
+  const empty = { first_page: null, free_page_state: null, free_page_title: null, free_page_markdown: null, free_page_claimed_at: null, network_hash: null, ref: null, came_from: null, created_at: new Date(0).toISOString() };
+  await each(go, (part) => dbAdmin().from("scans").update(empty).eq("tier", TIER).in("id", part));
   // The page is the website's; how its first reader came is not.
   await each(stay, (part) => dbAdmin().from("scans").update({ ref: null, came_from: null }).or("ref.not.is.null,came_from.not.is.null").in("id", part));
+}
+
+/** A lead or a site that came meanwhile refuses its visit's delete, and the next run decides again. */
+const dropVisits = ({ go }: Going) => each(go, (part) => dbAdmin().from("scans").delete().eq("tier", TIER).in("id", part));
+
+/** Throws where Stripe could not be read to its end: nothing is deleted while someone may be paying for it. */
+async function checkoutsOf(leads: readonly { email: string; scan_id: string }[], email: string | null, now: Date): Promise<(lead: { email: string; scan_id: string } | null) => Checkout[]> {
+  if (leads.length === 0 && email === null) return () => [];
+  const read = await (await import("@/lib/mail/leads/report")).readCheckouts(now);
+  if (read?.whole !== true) throw new Error("free-page.forget: checkouts unreadable");
+  const at = (address: string | null, each: Checkout) => address !== null && each.email !== null && normaliseAddress(each.email) === normaliseAddress(address);
+  return (lead) => read.list.filter((each) => (lead === null ? at(email, each) : each.scanId === lead.scan_id || at(lead.email, each)));
 }
 
 /** One batch of what is past its time; true while more is left. */
@@ -80,47 +101,68 @@ export async function forgetExpired(now: Date): Promise<boolean> {
   const year = new Date(now), month = new Date(now.getTime() - FREE_PAGE.visitDays * DAY_MS).toISOString();
   year.setUTCMonth(year.getUTCMonth() - FREE_PAGE.leadMonths);
   const old = read("forgetExpired", await everyRow(() => dbAdmin().from("leads").select(LEAD).lt("scans.created_at", year.toISOString()).order("id")));
-  // A lead keeps no date of its own: it was asked for no later than the last of these.
-  const due = (await withoutAccount(old)).filter((lead) => [lead.page_delivered_at, lead.sequence_started_at, lead.first_page_first_attempt_at].every((at) => at === null || Date.parse(at) < year.getTime()));
-  // Someone may be paying at this moment. Asked of Stripe only where a lead is due.
-  const opened = due.length === 0 ? new Map<string, unknown>() : await (await import("@/lib/mail/leads/report")).openedCheckouts(now);
-  if (opened === null) throw new Error("free-page.forgetExpired: checkouts unreadable");
-  const leads = due.filter((lead) => !opened.has(lead.scan_id));
+  // A lead keeps no date of its own: one with none of these may be of today, on an old report, and is left.
+  const due = (await withoutAccount(old)).filter((lead) => {
+    const known = [lead.page_delivered_at, lead.sequence_started_at, lead.first_page_first_attempt_at, lead.dropped_at].filter((at) => at !== null);
+    return known.length === 0 ? lead.scans.tier === TIER && lead.first_page_state !== "pending" : known.every((at) => Date.parse(at) < year.getTime());
+  });
+  // Asked of Stripe only where a lead is due. A paid checkout counts as an unpaid one: its account may be a moment away.
+  const checkouts = await checkoutsOf(due, null, now);
+  const leads = due.filter((lead) => checkouts(lead).length === 0);
 
   const loose = read("forgetExpired", await everyRow(() => dbAdmin().from("scans").select(VISIT).eq("tier", TIER).lt("created_at", month).is("leads", null).is("sites", null).is("opportunities", null).order("id"))) as Visit[];
   const visits = unheld(loose, await visitsOf(loose.filter((visit) => visit.free_page_state !== null).map((visit) => visit.domain)), new Set());
   if (leads.length + visits.go.length > 0) console.log(JSON.stringify({ event: "free_page_expired", leads: leads.length, visits: visits.go.length, batch: BATCH }));
   await dropLeads(leads.slice(0, BATCH).map(going));
-  await dropVisits({ go: visits.go.slice(0, BATCH), stay: visits.stay });
+  const batch = { go: visits.go.slice(0, BATCH), stay: visits.stay };
+  await emptyVisits(batch);
+  await dropVisits(batch);
   // A lead's visit is due as soon as the lead is gone.
   return leads.length > 0 || visits.go.length > BATCH;
 }
 
 /** What goes with these leads and visits: their own visits at once, and each website's page row nobody reads any more. */
-async function visitsWith(leads: readonly GoingLead[], own: readonly string[]): Promise<{ go: string[]; stay: string[] }> {
+async function visitsWith(leads: readonly GoingLead[], own: readonly string[], sites: readonly string[] = []): Promise<Going> {
   const mine = new Set([...own, ...leads.map((lead) => lead.scanId)]);
   const domains = [...new Set([...leads.map((lead) => lead.domain), ...read("visitsWith", await everyRow((part) => dbAdmin().from("scans").select("id, domain").in("id", part).order("id"), own)).map((scan) => scan.domain)])];
   const around = await visitsOf(domains), lately = Date.now() - DAY_MS;
   // Another visitor's website of today may still be waiting for its address.
-  return unheld(around.filter((visit) => mine.has(visit.id) || Date.parse(visit.created_at) < lately), around, new Set(leads.map((lead) => lead.id)));
+  return unheld(around.filter((visit) => mine.has(visit.id) || Date.parse(visit.created_at) < lately), around, new Set(leads.map((lead) => lead.id)), sites);
 }
 
-/** One person's data on their request. Counts alone unless `confirm`; `held` are the leads an account came from, which go with the account. */
-export async function forgetPerson(a: { email: string; confirm: boolean }): Promise<{ leads: number; visits: number; held: number }> {
+export interface Forgotten {
+  /** Something was found and is gone: false for a count, a refusal, and where nothing was left to delete. */
+  readonly deleted: boolean;
+  readonly leads: number;
+  readonly visits: number;
+  /** The leads an account came from, which go with the account. */
+  readonly held: number;
+  /** While a checkout may still become an account nothing is deleted: when to ask again. */
+  readonly checkoutUntil: string | null;
+}
+
+/** One person's data on their request. Counts alone unless `confirm`. */
+export async function forgetPerson(a: { email: string; confirm: boolean; now: Date }): Promise<Forgotten> {
   const email = normaliseAddress(a.email);
   const all = read("forgetPerson", await dbAdmin().from("leads").select(LEAD).eq("email", email));
+  const checkouts = await checkoutsOf(all, email, a.now);
+  const ends = [null, ...all].flatMap(checkouts).filter((each) => each.status !== "expired").map((each) => (each.status === "complete" ? each.createdAt + DAY_MS : each.endsAt)).filter((at) => at > a.now.getTime());
+  const checkoutUntil = ends.length === 0 ? null : new Date(Math.max(...ends)).toISOString();
   const leads = (await withoutAccount(all)).map(going), visits = await visitsWith(leads, []);
-  if (a.confirm) {
+  const goes = a.confirm && checkoutUntil === null;
+  let kept = 0;
+  if (goes) {
+    await emptyVisits(visits);
     await dropLeads(leads);
     await dropVisits(visits);
     // The address of a deleted account, kept to invite it back.
-    const { error } = await dbAdmin().from("churned_contacts").delete().eq("email", email);
-    if (error !== null) throw new Error(`free-page.forgetPerson: ${error.message}`);
+    kept = read("forgetPerson", await dbAdmin().from("churned_contacts").delete().eq("email", email).select("email")).length;
   }
-  return { leads: leads.length, visits: visits.go.length, held: all.length - leads.length };
+  return { deleted: goes && leads.length + visits.go.length + kept > 0, leads: leads.length, visits: visits.go.length, held: all.length - leads.length, checkoutUntil };
 }
 
 export interface AccountPages {
+  readonly siteIds: readonly string[];
   readonly leads: readonly GoingLead[];
   /** The visits its sites came from. */
   readonly visits: readonly string[];
@@ -141,10 +183,13 @@ export async function pagesOfAccount(a: { userId: string; siteIds: readonly stri
     const site = bought.get(lead.scan_id);
     return site === undefined || a.siteIds.includes(site);
   });
-  return { leads: [...new Map(own.map((lead) => [lead.id, going(lead)])).values()], visits };
+  return { leads: [...new Map(own.map((lead) => [lead.id, going(lead)])).values()], visits, siteIds: a.siteIds };
 }
 
+const goingWith = (pages: AccountPages) => visitsWith(pages.leads, pages.visits, pages.siteIds);
+
+/** Before its leads and its site go, which lead to the visits: a purge that breaks off after that leaves no words behind. */
+export const emptyAccountPages = async (pages: AccountPages): Promise<void> => emptyVisits(await goingWith(pages));
+
 /** Once its site is gone. */
-export async function forgetAccountPages(pages: AccountPages): Promise<void> {
-  await dropVisits(await visitsWith(pages.leads, pages.visits));
-}
+export const forgetAccountPages = async (pages: AccountPages): Promise<void> => dropVisits(await goingWith(pages));

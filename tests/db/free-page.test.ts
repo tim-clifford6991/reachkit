@@ -391,6 +391,8 @@ it("what a visitor gave goes when its time is over, with its account or on reque
     bought: entered("t-bought.com", "2 years", { email: "t-bought@example.com" }),
     account: entered("t-account.com", "2 years", { email: "t-account@example.com" }),
     paying: entered("t-paying.com", "2 years", { email: "t-paying@example.com" }),
+    paid: entered("t-paid.com", "2 years", { email: "t-paid@example.com" }),
+    today: entered("t-today.com", "2 years", { email: "t-today@example.com", tier: "free" }),
     shared: entered("t-shared.com", "2 years", { email: "t-first@example.com" }),
     reader: entered("t-shared.com", "2 months", { email: "t-reader@example.com", state: null }),
     topic: entered("t-topic.com", "2 years", { email: "t-topic@example.com" }),
@@ -402,37 +404,64 @@ it("what a visitor gave goes when its time is over, with its account or on reque
     // Their own words were shared with nobody, so another request for the website keeps nothing of them.
     words: entered("t-shared.com", "13 months", { email: "t-words@example.com", words: "Bakery in Leeds." }),
   };
+  run("update leads set first_page_state = 'sent', page_delivered_at = now() - interval '13 months' where email like 't-%' and email not in ('t-young@example.com', 't-today@example.com', 't-reader@example.com');");
   account("t-buyer@example.com", "t-bought.com", kept.bought);
   // The account's address as it was typed at checkout, on another website.
   account("T-Account@example.com", "t-elsewhere.com", null);
   run(`insert into opportunities (site_id, scan_id, type, family, target_query, target_ref, proposed_slug, fit_band, effort, evidence, acceptance, status) select id, '${kept.topic}', 'answer_page', 'write', 'q', 't-q', 't-q', 'winnable', 0.5, '{"family":"write"}', '{}', 'open' from sites where domain = 't-bought.com';
     insert into email_suppressions (email, cause) values ('t-old@example.com', 'opt_out');`);
 
-  const checkouts = vi.spyOn(report, "openedCheckouts").mockResolvedValue(null);
+  const checkouts = vi.spyOn(report, "readCheckouts").mockResolvedValue(null);
+  const checkout = (scanId: string | null, status: "open" | "complete", email: string | null = null) => ({ scanId, email, status, createdAt: Date.now() - 60_000, endsAt: Date.now() + 23 * 3_600_000 });
   await expect(forgetExpired(new Date())).rejects.toThrow(/checkouts/);
   expect(left(gone)).toEqual(Object.keys(gone));
-  checkouts.mockResolvedValue(new Map([[kept.paying, [Date.now()]]]));
+  checkouts.mockResolvedValue({ whole: true, list: [checkout(kept.paying, "open"), checkout(kept.paid, "complete")] });
   while (await forgetExpired(new Date()));
   expect([left(kept), left(gone)]).toEqual([Object.keys(kept), []]);
-  expect(leads("t-%")).toEqual(["t-account@example.com", "t-bought@example.com", "t-paying@example.com", "t-reader@example.com", "t-topic@example.com", "t-young@example.com"]);
+  expect(leads("t-%")).toEqual(["t-account@example.com", "t-bought@example.com", "t-paid@example.com", "t-paying@example.com", "t-reader@example.com", "t-today@example.com", "t-topic@example.com", "t-young@example.com"]);
   // How a page's first reader came is theirs, not the website's.
   expect(one(`select ref is null from scans where id = '${kept.shared}';`)).toBe("t");
   expect(one("select count(*) from email_suppressions where email = 't-old@example.com';")).toBe("1");
 
   const ask = async (email: string, confirm?: boolean) => (await boxTrigger({ authorization: "Bearer s", secret: "s", read: async () => JSON.stringify({ kind: "forget_person", email, confirm }), now: new Date(), send: async () => {} })).body;
-  expect(await ask("T-Young@example.com")).toEqual({ kind: "forget_person", deleted: false, leads: 1, visits: 1, held: 0 });
+  expect(await ask("T-Young@example.com")).toEqual({ kind: "forget_person", deleted: false, leads: 1, visits: 1, held: 0, checkoutUntil: null });
   expect(left(kept)).toEqual(Object.keys(kept));
   expect(await ask("t-bought@example.com", true)).toMatchObject({ leads: 0, visits: 0, held: 1 });
   expect(await ask("t-young@example.com", true)).toMatchObject({ deleted: true, leads: 1, visits: 1 });
   // The last reader's request goes, and the website's page with it.
   expect(await ask("t-reader@example.com", true)).toMatchObject({ leads: 1, visits: 2 });
-  expect(left(kept)).toEqual(["recent", "bought", "account", "paying", "topic", "report"]);
+  expect(left(kept)).toEqual(["recent", "bought", "account", "paying", "paid", "today", "topic", "report"]);
   expect(one("select count(*) from ops_events where read::text like '%t-%@example.com%' or code like '%@%';")).toBe("0");
+
+  // While they may be paying a count says until when, and a confirmed call takes nothing.
+  for (const list of [[checkout(kept.paying, "open")], [checkout(null, "complete", "T-Paying@example.com")]]) {
+    checkouts.mockResolvedValue({ whole: true, list });
+    expect(await ask("t-paying@example.com")).toMatchObject({ deleted: false, leads: 1, checkoutUntil: expect.any(String) });
+    expect(await ask("t-paying@example.com", true)).toMatchObject({ error: "checkout_open", deleted: false });
+  }
+  expect(leads("t-paying%")).toHaveLength(1);
+  checkouts.mockResolvedValue({ whole: true, list: [] });
+
+  // A run that breaks off once the request is gone left no words, says no more than it did, and the night takes the rest.
+  const broken = async (act: () => Promise<unknown>) => {
+    vi.stubGlobal("fetch", (input: RequestInfo | URL, init?: RequestInit) => (init?.method === "DELETE" && /\/scans\?/.test(String(input)) ? Promise.resolve(new Response('{"message":"down"}', { status: 500 })) : loopbackFetch(input, init)));
+    await act().finally(() => vi.stubGlobal("fetch", loopbackFetch));
+  };
+  const cut = entered("t-cut.com", "3 days", { email: "t-cut@example.com", words: "Plumber in Leeds." });
+  await broken(async () => expect(await ask("t-cut@example.com", true)).toEqual({ error: "unavailable" }));
+  expect([leads("t-cut%"), one(`select first_page is null and free_page_state is null from scans where id = '${cut}';`)]).toEqual([[], "t"]);
+  expect(await ask("t-cut@example.com", true)).toMatchObject({ deleted: false, leads: 0, visits: 0 });
+  const half = entered("t-half.com", "3 days", { email: "t-half@example.com", words: "Cafe in Leeds." }), holder = account("t-half@example.com", "t-half.com", half);
+  await broken(() => expect(purgeAccount(holder)).rejects.toThrow());
+  expect(one(`select first_page is null from scans where id = '${half}';`)).toBe("t");
+  await purgeAccount(holder);
+  while (await forgetExpired(new Date()));
+  expect(left({ cut, half })).toEqual([]);
 
   // The account takes the visit it was bought from, whoever's address that was, and its own address's; another's request keeps its page.
   const mine = entered("t-mine.com", "3 days", { email: "t-before@example.com" }), other = entered("t-mine.com", "2 days", { email: "t-other@example.com", state: null });
   const also = entered("t-also.com", "3 days", { email: "t-mine@example.com" });
   await purgeAccount(account("t-mine@example.com", "t-mine.com", mine));
   expect(left({ mine, other, also })).toEqual(["mine", "other"]);
-  expect(leads("t-%")).toEqual(["t-account@example.com", "t-bought@example.com", "t-other@example.com", "t-paying@example.com", "t-topic@example.com"]);
+  expect(leads("t-%")).toEqual(["t-account@example.com", "t-bought@example.com", "t-other@example.com", "t-paid@example.com", "t-paying@example.com", "t-today@example.com", "t-topic@example.com"]);
 }, 30_000);

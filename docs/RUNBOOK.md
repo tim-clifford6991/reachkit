@@ -317,16 +317,20 @@ with no mail to anyone and 0¢. After the shared refusals, before any write: no 
 account-maintenance tick finishes it.
 
 **Deleting one person's data on request.** `{"kind":"forget_person","email":"<address>"}` counts what the person gave the free
-page (`src/lib/free-page/forget.ts`) and deletes nothing: 200 `{leads, visits, held, deleted: false}`. The same call with
-`"confirm":true` deletes it for good: their requests, the websites and words entered, the pages nobody else's request reads, and the
-address kept from a deleted account. `held` requests belong to an account and go when it is deleted. It answers before the switch and
-the window and costs 0¢; the digest line carries no address. First check that the request came from that address, then
-count, then confirm. A public free report stays (see "Removing a report"), and so does an opt-out in `email_suppressions`.
-Every night `account/daily` deletes the same for what is past its time (`FREE_PAGE.leadMonths`, `visitDays`), logged as counts under
-`free_page_expired`.
+page (`src/lib/free-page/forget.ts`) and deletes nothing: 200 `{leads, visits, held, checkoutUntil, deleted: false}`. The same call
+with `"confirm":true` deletes it for good: their requests, the websites and words entered, the pages nobody else's request reads, and
+the address kept from a deleted account. `held` requests belong to an account and go when it is deleted. While a checkout of theirs
+is open, or was paid in the last day, `checkoutUntil` says when it is over, and a confirmed call deletes nothing: 409 `checkout_open`;
+repeat it after that time. `deleted` is true only where something was found and is gone. 503 is a run that broke off, or Stripe
+unread: repeat it. If it then finds nothing, what was left is a website with no address or words, which the night deletes. It answers
+before the switch and the window and costs 0¢; the digest line carries no address. First check that the request came from that
+address, then count, then confirm. A public free report stays (see "Removing a report"), and so does an opt-out in
+`email_suppressions`. Every night `account/daily` deletes the same for what is past its time (`FREE_PAGE.leadMonths`, `visitDays`),
+logged as counts under `free_page_expired`. Type the address at the prompt, so it stays out of the shell's history; add
+`"confirm": True` after `"email"` to delete.
 
 ```bash
-read -r EMAIL && jq -n --arg email "$EMAIL" '{kind:"forget_person",email:$email}' | curl -sS -X POST https://reachkit.app/api/ops/trigger \
+python3 -c 'import json; print(json.dumps({"kind": "forget_person", "email": input()}))' | curl -sS -X POST https://reachkit.app/api/ops/trigger \
   -H "Authorization: Bearer $(cat /root/ops/reachkit/secrets/box-trigger.secret)" \
   -H 'content-type: application/json' -d @-
 ```
