@@ -189,10 +189,8 @@ describe("no settings value raises either ceiling", () => {
   });
 
   it("the module reads no per-site column that could hold a rate", async () => {
-    db.queries.length = 0;
-    await ceilingRoom("s1", new Date("2026-09-14T14:00:00.000Z"));
-    const siteReads = db.queries.filter((q) => q.table === "sites");
-    expect(siteReads.map((q) => q.columns)).toEqual(["timezone"]);
+    db.queries.length = 0; await ceilingRoom("s1", new Date("2026-09-14T14:00:00.000Z"));
+    expect(db.queries.filter((q) => q.table === "sites").map((q) => q.columns)).toEqual(["timezone"]);
   });
 });
 
@@ -480,13 +478,15 @@ describe.each(["owner@example.com", "customer@example.com"])("a changed fact's c
     expect(told.mock.calls).toEqual([[{ occasion: "price-ending", domain: "reachkit.app", cause: "not-ready", day: "2026-12-31", urls: [LIVE] }]]);
   });
 
-  it.each(["on the day before its price ends", "in the pass that reads the next price"])("a page whose new price the site leaves unclear is named to the owner once, %s", async (when) => {
-    await endingPass(); const eve = when.startsWith("on"), set = db.rows("fact_changes")[0]!, now = "€49 a month or €490 a year until 31 Dec 2026, then €79 or €790 a year.", next = "It is €790 a year.", day = (at: string) => correctChangedFacts({ siteId: "s1", now: new Date(at), untilMs: Date.now() + 60_000 });
-    db.seed("drafts", db.rows("drafts").filter((row) => row.id === page.id)); Object.assign(set, { pages: [], now });
+  it.each(["on the day before its price ends", "in the pass that reads the next price", "but never on the day before, where another page's clear price has a version waiting", "but never in the pass, where another page's clear price makes a version"])("a page whose new price the site leaves unclear is named to the owner once, %s", async (when) => {
+    const clear = when.startsWith("but"), eve = when.includes("day before"), team = "€49 a month or €490 a year until 31 Dec 2026, then €790 a year."; await endingPass(clear && eve ? team : undefined); const set = db.rows("fact_changes")[0]!, now = "€49 a month or €490 a year until 31 Dec 2026, then €79 or €790 a year.", next = "It is €790 a year.", day = (at: string) => correctChangedFacts({ siteId: "s1", now: new Date(at), untilMs: Date.now() + 60_000 });
+    if (!clear || !eve) { db.seed("drafts", db.rows("drafts").filter((row) => row.id === page.id)); Object.assign(set, { pages: [], now }); }
     if (eve) for (const at of ["2026-12-29T14:00:00.000Z", "2026-12-30T14:00:00.000Z", "2026-12-31T14:00:00.000Z"]) await day(at);
     createMock.mockReset().mockResolvedValue(toolUseMessage({ changes: [{ page: 0, kind: "price", unit: "€", old: ["49"], now: next }] }, 300, 60, "generate_fact_change")); put("f-8", "scan-1", "2026-12-21", "pricing", stated);
+    if (clear && !eve) { vi.setSystemTime(new Date("2027-01-04T05:00:00.000Z")); db.seed("scans", [...db.rows("scans"), { id: "scan-3", site_id: "s1", domain: "reachkit.app", created_at: "2027-01-04T04:00:00.000Z" }]); for (const [id, scan, date, path, text] of [["t-1", "scan-1", "2026-12-21", "team", stated], ["t-2", "scan-2", "2026-12-28", "team", stated], ["t-3", "scan-3", "2027-01-04", "team", next], ["f-10", "scan-3", "2027-01-04", "pricing", "ReachKit is €79 a month."]] as const) put(id, scan, date, path, text); createMock.mockImplementation(async (request: { tools?: { name: string }[]; messages: { content: string }[] }) => { const { pages, spans } = JSON.parse(request.messages[0]!.content) as { pages: { page: number; now: string[] }[]; spans: { id: number; text: string }[] }; return request.tools?.[0]?.name === "generate_fact_change" ? toolUseMessage({ changes: pages.map((one) => ({ page: one.page, kind: "price", unit: "€", old: ["49"], now: one.now[0]! })) }, 300, 60, "generate_fact_change") : toolUseMessage({ spans: spans.map(({ id, text }) => ({ id, text: text.replaceAll("€49", "€79") })) }, 300, 60, "generate_fact_correct"); }); await pass("2027-01-04T05:00:00.000Z", "scan-3"); }
+    if (clear) return expect([versions().map((row) => row.state), db.rows("fact_changes").map((row) => row.now).includes(eve ? team : next), told.mock.calls]).toEqual([["in_review"], true, []]);
     for (const [n, date] of ["2027-01-04", "2027-01-11"].entries()) { vi.setSystemTime(new Date(`${date}T05:00:00.000Z`)); db.seed("scans", [...db.rows("scans"), { id: `after-${n}`, site_id: "s1", domain: "reachkit.app", created_at: `${date}T04:00:00.000Z` }]); put(`a-${n}`, `after-${n}`, date, "pricing", `${next}${" Pay by card.".repeat(n)}`); await pass(`${date}T05:00:00.000Z`, `after-${n}`); }
-    expect([versions(), db.rows("fact_changes").length > 1, told.mock.calls]).toEqual([[], true, [[{ occasion: "price-ending", domain: "reachkit.app", ...(eve ? { cause: "not-ready", day: "2026-12-31" } : { cause: "unclear", day: "2027-01-04" }), urls: [LIVE], unclear: [{ url: LIVE, sentence: eve ? now : next }] }]]]);
+    expect([versions(), db.rows("fact_changes").length > 1, told.mock.calls]).toEqual([[], true, [[{ occasion: "price-ending", domain: "reachkit.app", ...(eve ? { cause: "not-ready", day: "2026-12-31" } : { cause: "unclear", day: "2027-01-04" }), urls: [], unclear: [{ sentence: eve ? now : next, at: "https://reachkit.app/pricing", was: [eve ? "€49" : "Standard price €79, now €49 a month."], urls: [LIVE] }] }]]]);
   });
 
   it.each(["the call that reads a price about to end fails", "its page could not be fetched"])("the owner is told once where %s, and never where a version waits", async (why) => {

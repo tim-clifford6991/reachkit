@@ -20,11 +20,11 @@ import { holdOf, stoppedRefreshes } from "@/lib/publish/take-down/standing";
 import { addDays } from "@/lib/scan/weekly/week";
 import { correctPage, type PageOutcome } from "./correct";
 import { asEndedOffer, askedChanges, changedPages, hash, lastTwoReads, oneAnOffer, sameOffer, stillOffered, stillStated, unreadEnds, type FactChange } from "./detect";
-import { mentionsOn, unclearOn, type LiveWords, type Mention, type Whose } from "./match";
+import { mentionsOn, statesOn, unclearOn, type LiveWords, type Mention, type Whose } from "./match";
 import { standingSettings } from "./settings";
 import { setAsideUnconfirmed } from "./stop";
 import { tellEnding } from "./tell";
-import { callsBought, citedFacts, claimSets, datedPrices, endingPrices, lastJudged, LEFT_UNCLEAR, setPages, setsHeld, storeJudged, storePages, toldUnclear, type SetPage } from "./store";
+import { callsBought, citedFacts, claimSets, datedPrices, endingPrices, lastJudged, LEFT_UNCLEAR, priceSets, setPages, setsHeld, storeJudged, storePages, type SetPage } from "./store";
 
 const text = (value: unknown): string | null => (typeof value === "string" && value.trim() !== "" ? value : null);
 
@@ -91,8 +91,9 @@ export async function correctChangedFacts(step: Step): Promise<{ left: number }>
     const whose: Whose = { name: siteRulesOf(site, report).businessName, domain: site.domain, rivals: rivalNames(site.rivals) };
     const day = step.now.toISOString().slice(0, 10), eve = ending.filter((change) => day >= addDays(change.until, -1)), unready = new Set<string>();
     // An unclear price that ends is told on its eve, any other in the pass that reads it.
-    const tellable = pass === undefined ? eve : changes.filter((change) => change.until === undefined || change.offer !== undefined), unclear: { change: FactChange; page: SetPage }[] = [];
-    const [stopped, linking, stored, told, dated] = await Promise.all([stoppedRefreshes(a.siteId), waitingFrom(a.siteId), setPages(a.siteId, changes.map((change) => change.key)), tellable.length === 0 ? [] : toldUnclear(a.siteId), changes.some((change) => change.until !== undefined) ? datedPrices(a.siteId) : []]);
+    const tellable = pass === undefined ? eve : changes.filter((change) => change.until === undefined || change.offer !== undefined);
+    let unclear: { change: FactChange; page: SetPage }[] = [];
+    const [stopped, linking, stored, prices, dated] = await Promise.all([stoppedRefreshes(a.siteId), waitingFrom(a.siteId), setPages(a.siteId, changes.map((change) => change.key)), tellable.length === 0 ? [] : priceSets(a.siteId), changes.some((change) => change.until !== undefined) ? datedPrices(a.siteId) : []]);
     // One reading gives an offer's prices together and another apart, so each change answers to every stored set of its offer.
     const sameEnd = new Map(changes.map((change) => [change.key, dated.filter((one) => one.until === change.until && sameOffer(one, change, language)).map((one) => one.key)]));
     let world: Awaited<ReturnType<typeof siteSets>> | undefined;
@@ -114,16 +115,21 @@ export async function correctChangedFacts(step: Step): Promise<{ left: number }>
       const page = why !== null ? null : storedLivePage({ draftId: live.draft.id, liveUrl: url, markdown: words.body, meta, competitors: site.rivals });
       const claims = page === null ? [] : failingClaims(page);
       if (claims === null) console.warn(JSON.stringify({ event: "fact_not_corrected", siteId: a.siteId, url, why: "rival_not_found" }));
-      const unsaid = why !== null ? [] : unclearOn(words, tellable, whose, language).filter((change) => !told.some((one) => one.urls.includes(url) && sameOffer(one.change, change, language)));
+      const unsaid = why !== null ? [] : unclearOn(words, tellable, whose, language).filter((change) => !prices.some((one) => one.pages.some((each) => each.url === url && each.outcome === LEFT_UNCLEAR) && sameOffer(one, change, language)));
       if ((claims ?? []).length === 0 && unsaid.length === 0 && mentionsOn(words, changes, whose, language).length === 0) continue;
       const held = await setsHeld(a.siteId, live.draft.opportunity_id);
       const stoppedOffer = (change: FactChange) => sameEnd.get(change.key)!.some((key) => held.stopped.has(key));
-      const owed = why === null && mentionsOn(words, eve.filter((change) => !held.keys.has(change.key) && !stoppedOffer(change)), whose, language).length > 0;
+      // A version made for one page of the site replaces the price another page gives too, so only an old price it leaves is told.
+      const replaced = (change: FactChange, by: ReadonlySet<string>) => {
+        const gone = prices.filter((one) => by.has(one.key) && one.unit === change.unit).flatMap((one) => one.old), rest = change.old.filter((value) => !gone.includes(value));
+        return rest.length < change.old.length && !statesOn(words, change, rest, whose, language);
+      };
+      const owed = why === null && mentionsOn(words, eve.filter((change) => !held.keys.has(change.key) && !stoppedOffer(change) && !replaced(change, held.waiting)), whose, language).length > 0;
       if (owed) unready.add(url);
       // An offer's end the page was already corrected for keeps only what stays true.
       const correctedFor = (meta.correction as { sets?: unknown } | undefined)?.sets;
       const answered = (change: FactChange) => held.keys.has(change.key) || stoppedOffer(change) || (change.offer !== undefined && Array.isArray(correctedFor) && sameEnd.get(change.key)!.some((key) => correctedFor.includes(key)));
-      for (const change of unsaid) if (!answered(change)) unclear.push({ change, page: { cents: 0, tries: 0, ...pages.get(change.key)!.get(url), url, draftId: null, outcome: LEFT_UNCLEAR, scan: a.scanId } });
+      for (const change of unsaid) if (!answered(change) && !replaced(change, held.waiting)) unclear.push({ change, page: { cents: 0, tries: 0, ...pages.get(change.key)!.get(url), url, draftId: null, outcome: LEFT_UNCLEAR, scan: a.scanId } });
       if (held.open) continue;
       // One page that cannot be corrected leaves the rest to be.
       const corrected = async (sets: readonly FactChange[], mentions: readonly Mention[], priorCents: number, windowless: boolean): Promise<PageOutcome> => {
@@ -177,11 +183,17 @@ export async function correctChangedFacts(step: Step): Promise<{ left: number }>
       const done = await corrected(touched, mentionsOn(words, touched, whose, language), Math.max(0, ...touched.map((change) => tried(change)?.cents ?? 0)), false);
       record(done);
       if (done.outcome === "corrected" || done.outcome === "left:unchanged") unready.delete(url);
+      if (done.outcome === "corrected") unclear = unclear.filter((one) => one.page.url !== url || !replaced(one.change, new Set(touched.map((change) => change.key))));
     }
-    const named = new Set(unclear.map(({ page }) => page.url)), sentences = named.size === 0 ? {} : { unclear: unclear.map(({ change, page }) => ({ url: page.url, sentence: change.now })) };
+    const named = new Set(unclear.map(({ page }) => page.url)), told = new Map<string, { sentence: string; at: string; was: string[]; urls: string[] }>();
+    for (const { change, page } of unclear) {
+      const key = `${change.url}|${change.now}`, one = told.get(key);
+      told.set(key, { sentence: change.now, at: change.url, was: [...new Set([...(one?.was ?? []), change.was])], urls: [...new Set([...(one?.urls ?? []), page.url])] });
+    }
+    const sentences = named.size === 0 ? {} : { unclear: [...told.values()] };
     const mailed = pass === undefined
-      ? unready.size + named.size > 0 && (await tellEnding({ siteId, domain: site.domain, cause: "not-ready", day: eve.map((change) => change.until!).sort()[0]!, urls: [...new Set([...unready, ...named])], ...sentences }, step.now))
-      : left === 0 && named.size > 0 && (await tellEnding({ siteId, domain: site.domain, cause: "unclear", day, urls: [...named], ...sentences }, step.now));
+      ? unready.size + named.size > 0 && (await tellEnding({ siteId, domain: site.domain, cause: "not-ready", day: eve.map((change) => change.until!).sort()[0]!, urls: [...unready].filter((url) => !named.has(url)), ...sentences }, step.now))
+      : left === 0 && named.size > 0 && (await tellEnding({ siteId, domain: site.domain, cause: "unclear", day, urls: [], ...sentences }, step.now));
     // Kept only once told, so a mail that did not leave is tried again.
     if (mailed) for (const { change, page } of unclear) pages.get(change.key)!.set(page.url, page);
     for (const change of changes) {

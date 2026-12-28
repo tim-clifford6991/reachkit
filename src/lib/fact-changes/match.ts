@@ -302,6 +302,10 @@ export function unclearOn(words: LiveWords, changes: readonly FactChange[], whos
   return changes.filter((change) => places.some(({ place, text }) => untold(text, change, language) && mentionIn(text, place, change, whose, language) !== null));
 }
 
+/** Whether a live version states one of these values of a change as the business's own. */
+export const statesOn = (words: LiveWords, change: FactChange, values: readonly string[], whose: Whose, language: Language): boolean =>
+  placesOf(words, whose, language).some(({ text }) => !rivalOnly(text, whose) && states(text, change, values, language));
+
 /** Every mention of every set on one live version, and each sentence of the business's own repeating a yearly sum its table ran again. */
 export function mentionsOn(words: LiveWords, all: readonly FactChange[], whose: Whose, language: Language): Mention[] {
   const places = placesOf(words, whose, language), unclear = unclearOn(words, all, whose, language, places);
