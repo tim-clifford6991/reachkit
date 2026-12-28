@@ -170,8 +170,7 @@ export function headOf(facts: PlanHeadFacts, week: WeekModel): ScreenHead {
   // A first page still to go live has its own moment, which its card says once it is written.
   const own = facts.firstToCome === true || [...week.cells, ...week.after].some(({ page }) => page?.first === true && page.publishAt !== null);
   // With no page left to go live this week there is no hour to promise and nothing to stop.
-  const coming = pagesToComeThisWeek(week);
-  const time = own || coming === 0 ? null : weekGoesLive(week, facts.publishTime);
+  const time = own || pagesToComeThisWeek(week) === 0 ? null : weekGoesLive(week, facts.publishTime);
   const check = checkDays(facts, week.today);
   const next = shortDay(check.next);
   const chosen = check.chosen === null ? null : shortDay(check.chosen);
@@ -186,7 +185,7 @@ export function headOf(facts: PlanHeadFacts, week: WeekModel): ScreenHead {
           : copy("calendar.head.undated")
         : time === null
           ? copy("calendar.head.line.held", { date: chosen, next })
-          : copy(coming === 1 ? "calendar.head.line.one" : "calendar.head.line", { date: chosen, time, next }),
+          : copy(pages === 1 ? "calendar.head.line.one" : "calendar.head.line", { date: chosen, time, next }),
     held: week.held === null ? null : copy(HELD_COPY_KEY[week.held]),
     heldOnOverview: week.held === "address_waiting" || week.held === "destination_broken",
     mix: mixOf(week),
