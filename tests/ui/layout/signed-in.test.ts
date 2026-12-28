@@ -96,25 +96,42 @@ describe("§4.3 — signed in as a founder still in setup, the setup screens ans
 });
 
 describe("SPEC §3 — every tab shares one sign-in", () => {
-  it.each([
-    { path: "/app/settings", opened: getUnconnectedAccountCookie, press: ["setting-domain-dialog-change", "setting-domain-dialog"] },
-    { path: "/setup", opened: getSetupAccountCookie, press: ["setup-onwards"] },
-  ])("a save on $path from a tab opened under another account is refused, and the reloaded page names the one signed in", async ({ path, opened, press }) => {
-    await withPage(WIDTH, async (page) => {
+  it("a Settings tab and a setup tab opened under one account load again once another signs in, save nothing typed, and settle", async () => {
+    await withPage(WIDTH, async (first) => {
+      const context = first.context();
       // Stored cookies, as a browser holds them: an injected header is dropped where setup sends a finished account on.
       const signIn = async (header: string): Promise<void> => {
-        await page.context().clearCookies();
-        await page.context().addCookies(header.split("; ").map((pair) => ({ name: pair.slice(0, pair.indexOf("=")), value: pair.slice(pair.indexOf("=") + 1), url: baseURL() })));
+        await context.clearCookies();
+        await context.addCookies(header.split("; ").map((pair) => ({ name: pair.slice(0, pair.indexOf("=")), value: pair.slice(pair.indexOf("=") + 1), url: baseURL() })));
       };
-      await signIn(opened());
-      await page.goto(baseURL() + path);
-      await signIn(getAccountCookie());
-      const save = page.waitForResponse((r) => r.request().method() === "POST" && new URL(r.url()).pathname.endsWith(path));
-      for (const id of press) await page.locator(id.endsWith("dialog") ? `[data-testid="${id}"] button[type=submit]` : `[data-testid="${id}"]`).click();
-      expect((await save).status()).toBe(409);
-      expect(await page.locator('[data-testid="answer-bad"]').textContent()).toContain("layout-sweep@example.com");
+      const tab = async (path: string): Promise<{ page: typeof first; loads: () => number }> => {
+        const page = await context.newPage();
+        let loads = 0;
+        page.on("load", () => (loads += 1));
+        await page.goto(baseURL() + path, { waitUntil: "networkidle" });
+        return { page, loads: () => loads };
+      };
+      const saves: string[] = [];
+      context.on("request", (r) => void (r.method() === "POST" && /\/(app\/settings|api\/setup)$/.test(r.url()) && saves.push(r.url())));
+      for (const [path, opened, press, field] of [
+        ["/app/settings", getUnconnectedAccountCookie(), "setting-domain-dialog-change", '[data-testid="setting-domain-dialog"] input:not([type=hidden])'],
+        ["/setup", getSetupAccountCookie(), null, '[data-testid="setup-place"]'],
+      ] as const) {
+        await signIn(opened);
+        const old = await tab(path);
+        if (press !== null) await old.page.locator(`[data-testid="${press}"]`).click();
+        await old.page.locator(field).fill("typed-elsewhere.test");
+        await signIn(getAccountCookie());
+        const now = await tab("/app/settings");
+        expect(await old.page.locator('[data-testid="answer-bad"]').textContent()).toContain("layout-sweep@example.com");
+        const same = await tab("/app/settings");
+        await same.page.waitForTimeout(2_000);
+        expect([old.loads(), now.loads(), same.loads()]).toEqual([2, 1, 1]);
+        for (const each of [old, now, same]) await each.page.close();
+      }
+      expect(saves).toEqual([]);
     });
-  }, 60_000);
+  }, 120_000);
 });
 
 describe("SPEC §4 — the live demo shows at /app until a session wins, and on its own host to anyone", () => {

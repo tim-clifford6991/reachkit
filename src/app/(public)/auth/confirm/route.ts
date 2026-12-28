@@ -86,8 +86,8 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
 
 /** The checkout return spends the paid mail's link, so a browser already signed in goes in rather than to a sign-in screen. */
 async function alreadyIn(request: NextRequest, landing: string | null, dead: string): Promise<NextResponse> {
-  const { user, refreshed } = await requestUser(request);
-  if (user === null) return seeOther(dead, request);
+  const { userId, refreshed } = await requestUser(request);
+  if (userId === null) return seeOther(dead, request);
   const response = seeOther(landing ?? APP_PATH, request);
   for (const cookie of refreshed) response.cookies.set(cookie.name, cookie.value, cookie.options);
   return response;

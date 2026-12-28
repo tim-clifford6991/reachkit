@@ -1,47 +1,36 @@
-// SPEC §3 *Who is signed in*: every tab shares one sign-in, so each write carries the account its tab was opened for.
-// `src/middleware.ts` refuses one from another account before anything runs; this reloads the page and says so.
+// Every tab shares one sign-in. A page tells the browser's other tabs which account it was opened for, and a tab opened
+// for another one loads again, so nothing typed there is saved to the account signed in now.
 "use client";
 
 import { useEffect, useState } from "react";
 import { say } from "@/app/_toast/say";
-import { OPENED_FOR_HEADER, SIGNED_IN_AS_HEADER } from "@/lib/account/identity/addresses";
-import { fill } from "@/lib/presentation/copy/fill";
 
-/** The refusal's sentence, kept across the reload in this tab alone. */
-const REFUSED = "rk-other-account";
+const CHANNEL = "rk-opened-for";
+/** The account a tab was opened for before it loaded again, kept in that tab alone. */
+const BEFORE = "rk-opened-before";
 
-export function OpenedFor(p: { account: string | null; line: string }): null {
+export function OpenedFor(p: { account: string; line: string }): null {
   // Kept from the page load: a later redraw may be another account's, under what was typed for this one.
-  const [account] = useState(p.account);
-  const { line } = p;
+  const [{ account, line }] = useState(p);
 
   useEffect(() => {
-    const refused = sessionStorage.getItem(REFUSED);
-    if (refused === null) return;
-    sessionStorage.removeItem(REFUSED);
-    say(refused, "bad");
-  }, []);
-
-  useEffect(() => {
-    if (account === null) return;
-    // On `fetch` itself, the one call every Server Function and form here makes, so no control can leave it out.
-    const plain = window.fetch;
-    window.fetch = async (input, init) => {
-      if (init?.method !== "POST" || typeof input !== "string" || !input.startsWith("/")) return plain(input, init);
-      const headers = new Headers(init.headers);
-      headers.set(OPENED_FOR_HEADER, account);
-      const response = await plain(input, { ...init, headers });
-      const signedInAs = response.headers.get(SIGNED_IN_AS_HEADER);
-      if (signedInAs === null) return response;
-      sessionStorage.setItem(REFUSED, fill(line, { email: decodeURIComponent(signedInAs) }));
-      window.location.reload();
-      // The press stays pending until the page unloads, so no second answer is drawn.
-      return new Promise<never>(() => {});
-    };
-    return () => {
-      window.fetch = plain;
-    };
+    const before = sessionStorage.getItem(BEFORE);
+    sessionStorage.removeItem(BEFORE);
+    if (before !== null && before !== account) say(line, "bad");
   }, [account, line]);
+
+  useEffect(() => {
+    if (typeof BroadcastChannel === "undefined") return;
+    const tabs = new BroadcastChannel(CHANNEL);
+    tabs.onmessage = (event: MessageEvent<unknown>) => {
+      if (event.data === account) return;
+      // Only a page load is told to the others, and it is the signed-in account's, so reloading ends once all agree.
+      sessionStorage.setItem(BEFORE, account);
+      window.location.reload();
+    };
+    tabs.postMessage(account);
+    return () => tabs.close();
+  }, [account]);
 
   return null;
 }

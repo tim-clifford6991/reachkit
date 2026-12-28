@@ -14,7 +14,6 @@ import {
 } from "@/app/(account)/setup/gate";
 import type { SetupProgressState } from "@/app/(account)/setup/submit";
 import { middleware } from "@/middleware";
-import { OPENED_FOR_HEADER, SIGNED_IN_AS_HEADER } from "@/lib/account/identity/addresses";
 import { addAuthUser, fakeIdentityAuth, newFakeAuth, signedInCookie } from "../../account/identity/fake-auth";
 import { setIdentityAuth } from "../../stores";
 
@@ -148,12 +147,6 @@ describe("src/middleware.ts forwards the path the layout cannot ask for", () => 
     // allow-list would wave it through.
     const res = await middleware(requestTo("/app", { [GATE_PATH_HEADER]: "/app/settings/account" }));
     expect(forwardedPath(res)).toBe("/app");
-  });
-
-  it.each(["/app/settings", "/api/setup"])("a save to %s from a tab opened under another account never reaches its handler, and names the one signed in", async (path) => {
-    const res = await middleware(requestTo(path, { [OPENED_FOR_HEADER]: "user-2" }));
-    expect([res.status, res.headers.get("x-middleware-next"), res.headers.get(SIGNED_IN_AS_HEADER)]).toEqual([409, null, encodeURIComponent("founder@example.com")]);
-    expect((await middleware(requestTo(path, { [OPENED_FOR_HEADER]: "user-1" }))).headers.get("x-middleware-next")).toBe("1");
   });
 
   it("a signed-out request is still refused, and carries no forwarded path", async () => {

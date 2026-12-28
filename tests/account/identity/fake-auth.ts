@@ -188,7 +188,7 @@ export function fakeIdentityAuth(state: FakeAuthState): IdentityAuth {
       // A signature check sees no revocation: an issued token reads until it expires.
       const token = io.getAll().find((c) => c.name === FAKE_AUTH_COOKIE)?.value;
       const session = state.sessions.find((s) => s.accessToken === token);
-      return session === undefined ? null : { userId: session.userId, email: state.users.find((u) => u.id === session.userId)?.email ?? "" };
+      return session === undefined ? null : { userId: session.userId };
     },
 
     async endSession(io) {
