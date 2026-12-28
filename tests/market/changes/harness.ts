@@ -152,6 +152,8 @@ export function fakeDb(): FakeDb {
 export function site(over: Row = {}): Row {
   return {
     id: "site-1",
+    user_id: "user-1",
+    users: { plan_status: "active", deleted_at: null },
     domain: "acme.test",
     category: "project management software",
     competitors: ["asana.com", "monday.com"],

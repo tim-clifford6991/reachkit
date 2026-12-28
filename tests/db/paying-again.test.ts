@@ -11,6 +11,8 @@ process.env.SUPABASE_URL = REST_URL;
 process.env.SUPABASE_SERVICE_ROLE_KEY = SERVICE_ROLE_KEY;
 
 vi.mock("@/lib/mail/send", () => sendMock());
+// Every name a case saves has an address.
+vi.mock("@/lib/egress", async (original) => ({ ...(await original<object>()), resolvesInDns: async () => true }));
 vi.mock("next/headers", async () => (await import("../journeys/harness")).nextHeaders(new Map()));
 vi.mock("next/cache", async () => (await import("../journeys/harness")).nextCache());
 
@@ -195,6 +197,25 @@ it("two buyers naming one website at setup at once leave it one customer; a late
 
   run(`update users set plan_status = 'canceled', paid_through = now() - interval '1 day', cancelled_at = now() where id = '${buyers[first!]}';`);
   expect(await names("garagec", "garage-one.com")).toMatchObject({ ok: true });
+});
+
+it("a website that has another customer is refused in Settings, also when two save it at once, and an ended account blocks no one", async () => {
+  const { saveDomain } = await import("@/lib/market/changes");
+  const [tiler, other] = [await customer("tilera"), await customer("tilerb")];
+  const save = (site: { siteId: string }, domain: string) => saveDomain({ siteId: site.siteId, domain });
+  for (const [site, name] of [[tiler, "tiler-one.com"], [other, "tiler-two.com"]] as const) run(`update sites set domain = '${name}', market = '{"categoryOverridden": true}' where id = '${site.siteId}';`);
+  const stored = () => psqlRows(`select domain, category, market from sites where id = '${other.siteId}';`);
+  const before = stored();
+  expect(await save(other, "tiler-one.com")).toEqual({ ok: false, because: "held" });
+  expect(stored()).toEqual(before);
+
+  const both = await Promise.all([save(tiler, "tiler-three.com"), save(other, "tiler-three.com")]);
+  expect(both.map((each) => (each.ok ? "saved" : each.because)).sort()).toEqual(["held", "saved"]);
+  expect(websites("tilera", "tilerb")).toEqual(both[0]!.ok ? ["tiler-three.com", "tiler-two.com"] : ["tiler-one.com", "tiler-three.com"]);
+
+  const [first, second] = both[0]!.ok ? [tiler, other] : [other, tiler];
+  run(`update users set plan_status = 'canceled', paid_through = now() - interval '1 day', cancelled_at = now() where id = '${first.userId}';`);
+  expect(await save(second, "tiler-three.com")).toMatchObject({ ok: true });
 });
 
 async function vendorEnds(id: string): Promise<void> {

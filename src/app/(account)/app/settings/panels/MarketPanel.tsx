@@ -10,6 +10,7 @@ import { say } from "@/app/_toast/say";
 import { AlsoServesNote } from "@/app/_business/WhatWeRead";
 import { COUNTRIES, LANGUAGES, localeFromKey } from "@/lib/locale/locales";
 import { fill } from "@/lib/presentation/copy/fill";
+import { Held } from "../../../setup/Refused";
 import type { BusinessScreen, Line } from "../business-screen";
 import { remeasureNowAction, saveDomainAction, saveMarketAction, savePlaceAction } from "../change-actions";
 import { EditDialog, TextField, type DialogAnswer } from "../EditDialog";
@@ -32,7 +33,7 @@ import type { MarketWords } from "../words";
 /** What a website or market save answered, as the dialog states it. */
 async function answered(save: Promise<MarketChangeState>, unchanged: string, w: MarketWords): Promise<DialogAnswer> {
   const state = await save.catch(() => null);
-  if (state?.answer === "refused") return { ok: false, line: w[state.lineKey] };
+  if (state?.answer === "refused") return { ok: false, line: state.lineKey === "setup.address.refused.held" ? <Held words={w} /> : w[state.lineKey] };
   if (state?.answer !== "saved") return { ok: false, line: w["settings.answer.refused"] };
   return { ok: true, said: state.said ?? (state.note === "cleared" ? w["settings.market.category.cleared"] : unchanged) };
 }

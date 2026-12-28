@@ -181,9 +181,8 @@ export async function measuredAnswers(siteId: string): Promise<MeasuredAnswers |
 /** Whether a save changed what the site is measured as: an unchanged answer writes nothing and marks nothing. */
 export type Saved = { ok: true; changed: boolean };
 
-/** The one refusal a save can carry: a new address is not accepted unless
- *  the product can reach it, the same check setup applies. */
-export type SaveDomainResult = (Saved & { moved?: boolean }) | { ok: false; because: "unreachable" };
+/** A new address is not accepted unless the product can reach it and no other customer has it, the checks setup applies. */
+export type SaveDomainResult = (Saved & { moved?: boolean }) | { ok: false; because: "unreachable" | "held" };
 
 async function siteMarketOf(siteId: string): Promise<SiteMarket> {
   const site = await readSiteMarket(siteId);
@@ -198,6 +197,28 @@ function unconcluded(site: SiteMarket, area: ServingArea | undefined): SiteMarke
   return area === undefined ? stored : { ...stored, area };
 }
 
+/** Puts the website on the site and takes a waiting address along. One that has another customer, or no free address, leaves the site as it was. */
+async function claimWebsite(siteId: string, site: SiteMarket, to: { stored: SiteMarket["stored"]; domain: string }): Promise<"held" | "moved" | "stands" | "none_free"> {
+  const [{ accountStore }, { keepsWebsite }, { moveWaitingHost }] = await Promise.all([import("@/lib/account/store"), import("@/lib/account/website"), import("@/lib/publish/setup/free-host")]);
+  const { data, error } = await dbAdmin().from("sites").select("user_id").eq("id", siteId).limit(1);
+  const userId = data?.[0]?.user_id;
+  if (error !== null || userId === undefined) throw new Error(`claimWebsite: could not read the account of ${siteId}`);
+  const held = await accountStore().domainHeld(to.domain, userId);
+  if (!held.ok) throw new Error(`claimWebsite: could not read who holds the website of ${siteId}`);
+  if (held.by.length > 0) return "held";
+  let address: Awaited<ReturnType<typeof claimWebsite>> | null = null;
+  try {
+    // Written before the second look, so two customers saving one website at once see each other.
+    await writeSiteMarket(siteId, to);
+    const kept = await keepsWebsite({ userId, domain: to.domain });
+    if (kept === null) throw new Error(`claimWebsite: could not read who holds the website of ${siteId}`);
+    address = kept ? await moveWaitingHost({ siteId, domain: to.domain }) : "held";
+    return address;
+  } finally {
+    if (address !== "moved" && address !== "stands") await writeSiteMarket(siteId, { stored: site.stored, domain: site.domain });
+  }
+}
+
 /** The website the site is measured and published under. A refused address changes nothing; the market was read off the old one.
  *  `moved` says the waiting address went along. Until the hosted address has been live once, a new website is a correction: the address moves to it, and what was read or written for the wrong one goes. */
 export async function saveDomain(a: { siteId: string; domain: string }): Promise<SaveDomainResult> {
@@ -206,17 +227,18 @@ export async function saveDomain(a: { siteId: string; domain: string }): Promise
   const site = await siteMarketOf(a.siteId);
   if (domain === registrableDomain(site.domain)) return { ok: true, changed: false };
   if (!(await websiteResolves(domain))) return { ok: false, because: "unreachable" };
-  const { area } = site.stored;
-  // The address first: one that cannot move refuses the save with nothing else written.
-  const address = await (await import("@/lib/publish/setup/free-host")).moveWaitingHost({ siteId: a.siteId, domain });
+  const { area, categoryOverridden, rivalsOverridden } = site.stored;
+  const stored = unconcluded(site, area?.by === "founder" ? area : undefined);
+  const address = await claimWebsite(a.siteId, site, { stored, domain });
+  if (address === "held") return { ok: false, because: "held" };
   if (address === "none_free") return { ok: false, because: "unreachable" };
-  const moved = address === "moved", { categoryOverridden, rivalsOverridden } = site.stored;
-  await writeSiteMarket(a.siteId, {
-    stored: unconcluded(site, area?.by === "founder" ? area : undefined),
-    domain,
-    ...(moved ? { locale: null } : {}),
-    ...(moved && !categoryOverridden ? { category: null } : {}),
-    ...(moved && !rivalsOverridden ? { competitors: [] } : {}),
+  const moved = address === "moved";
+  // What was read off a wrong website goes with it.
+  if (moved) await writeSiteMarket(a.siteId, {
+    stored,
+    locale: null,
+    ...(categoryOverridden ? {} : { category: null }),
+    ...(rivalsOverridden ? {} : { competitors: [] }),
   });
   // Swallowed: the new website's pass ends them again before it plans anything.
   if (moved) await (await import("@/lib/opportunities/leave-website")).leaveWebsite(a.siteId).catch((error: unknown) => console.warn(JSON.stringify({ event: "website_not_left", siteId: a.siteId, detail: String(error) })));
