@@ -33,7 +33,7 @@ import { safeFetch } from "./safe-fetch";
 import type { RobotsPolicy, RobotsRule } from "./types";
 
 type Rule = RobotsRule;
-type Group = { agents: string[]; rules: Rule[]; crawlDelay?: number };
+type Group = { agents: Set<string>; rules: Rule[]; crawlDelay?: number };
 
 /** The parsed verdicts of one document — everything in `RobotsPolicy` that
  *  comes from the text rather than from the fetch. Exported for direct
@@ -44,6 +44,18 @@ export type RobotsVerdicts = Pick<
 >;
 
 const ROOT_PATH = "/";
+
+/** Google reads this much of a robots.txt and ignores the rest: https://developers.google.com/crawling/docs/robots-txt/robots-txt-spec */
+const READ_BYTES = 500 * 1024;
+
+/** The part of the document that is read. A line cut in two is left out: half a rule may shut out far more than the whole one. */
+function readPart(text: string): string {
+  if (text.length * 3 <= READ_BYTES) return text;
+  const bytes = Buffer.from(text);
+  if (bytes.length <= READ_BYTES) return text;
+  const read = bytes.subarray(0, READ_BYTES);
+  return read.subarray(0, read.lastIndexOf("\n") + 1).toString();
+}
 
 const PINNED_BY_LOWER: ReadonlyMap<string, string> = new Map(
   [...AI_READER_AGENTS, ...AI_TRAINING_CRAWLERS].map((token) => [token.toLowerCase(), token] as const)
@@ -68,11 +80,11 @@ function patternMatches(pattern: string, path: string): boolean {
   return anchored ? path.length - last.length >= at && path.endsWith(last) : path.indexOf(last, at) >= 0;
 }
 
-/** Longest matching rule decides; an `Allow` wins a tie; no match allows. */
-function pathDisallowed(rules: readonly Rule[], path: string): boolean {
+/** Longest matching rule decides; an `Allow` wins a tie; no match is `undefined`, which allows. */
+function deciding(rules: Iterable<Rule | undefined>, path: string): Rule | undefined {
   let best: Rule | undefined;
   for (const rule of rules) {
-    if (rule.pattern === "") continue; // `Disallow:` with no value disallows nothing
+    if (rule === undefined || rule.pattern === "") continue; // `Disallow:` with no value disallows nothing
     if (!patternMatches(rule.pattern, path)) continue;
     if (
       best === undefined ||
@@ -82,12 +94,10 @@ function pathDisallowed(rules: readonly Rule[], path: string): boolean {
       best = rule;
     }
   }
-  return best !== undefined && !best.allow;
+  return best;
 }
 
-function rootDisallowed(rules: readonly Rule[]): boolean {
-  return pathDisallowed(rules, ROOT_PATH);
-}
+const disallows = (rule: Rule | undefined): boolean => rule !== undefined && !rule.allow;
 
 /** Product token of a `User-agent:` value — the part before any `/`,
  *  lowercased (RFC 9309 §2.2.1: tokens compare case-insensitively). The one
@@ -104,8 +114,9 @@ export function parseRobotsTxt(text: string): RobotsVerdicts {
   let current: Group | null = null;
   let lastWasAgent = false;
 
-  for (const rawLine of text.replace(/^\uFEFF/, "").split(/\r?\n/)) {
-    const line = rawLine.replace(/#.*$/, "").trim();
+  for (const rawLine of readPart(text).replace(/^\uFEFF/, "").split(/\r?\n/)) {
+    const comment = rawLine.indexOf("#");
+    const line = (comment < 0 ? rawLine : rawLine.slice(0, comment)).trim();
     if (line === "") continue;
     const colon = line.indexOf(":");
     if (colon < 0) continue;
@@ -120,10 +131,10 @@ export function parseRobotsTxt(text: string): RobotsVerdicts {
       const token = productToken(value);
       if (token === "") continue;
       if (current === null || !lastWasAgent) {
-        current = { agents: [], rules: [] };
+        current = { agents: new Set(), rules: [] };
         groups.push(current);
       }
-      current.agents.push(token);
+      current.agents.add(token);
       lastWasAgent = true;
       continue;
     }
@@ -138,14 +149,15 @@ export function parseRobotsTxt(text: string): RobotsVerdicts {
     // any other key: unknown directive, ignored
   }
 
-  // RFC 9309 §2.2.1: groups naming the same token are merged.
-  const rulesByToken = new Map<string, Rule[]>();
+  // RFC 9309 §2.2.1: groups naming the same token are merged. A token keeps its groups and never a copy of their
+  // rules, and each group is decided once, so the work and the memory stay in step with the document's length.
+  const groupsByToken = new Map<string, Group[]>();
   const crawlDelaySeconds: Record<string, number> = {};
   for (const group of groups) {
     for (const agent of group.agents) {
-      const existing = rulesByToken.get(agent);
-      if (existing) existing.push(...group.rules);
-      else rulesByToken.set(agent, [...group.rules]);
+      const existing = groupsByToken.get(agent);
+      if (existing) existing.push(group);
+      else groupsByToken.set(agent, [group]);
       // Merged groups keep the longest delay any of them asked for.
       if (group.crawlDelay !== undefined) {
         crawlDelaySeconds[agent] = Math.max(crawlDelaySeconds[agent] ?? 0, group.crawlDelay);
@@ -153,17 +165,19 @@ export function parseRobotsTxt(text: string): RobotsVerdicts {
     }
   }
 
+  const atRoot = new Map(groups.map((group) => [group, deciding(group.rules, ROOT_PATH)]));
   const disallowedAgents: Record<string, boolean> = {};
-  for (const [token, rules] of rulesByToken) {
-    disallowedAgents[PINNED_BY_LOWER.get(token) ?? token] = rootDisallowed(rules);
+  const rules: [string, readonly (readonly Rule[])[]][] = [];
+  for (const [token, named] of groupsByToken) {
+    disallowedAgents[PINNED_BY_LOWER.get(token) ?? token] = disallows(deciding(named.map((group) => atRoot.get(group)), ROOT_PATH));
+    rules.push([token, named.map((group) => group.rules)]);
   }
-  const wildcard = rulesByToken.get("*");
 
   return {
-    disallowsAll: wildcard !== undefined && rootDisallowed(wildcard),
+    disallowsAll: disallowedAgents["*"] === true,
     disallowedAgents: Object.freeze(disallowedAgents),
     sitemaps: Object.freeze(sitemaps),
-    rules: Object.freeze(Object.fromEntries(rulesByToken)),
+    rules: Object.freeze(Object.fromEntries(rules)),
     crawlDelaySeconds: Object.freeze(crawlDelaySeconds),
   };
 }
@@ -209,7 +223,8 @@ export function robotsAllows(policy: RobotsPolicy, tokens: readonly string[], pa
   }
   const key = groupKey(policy.rules, tokens);
   if (key === undefined) return true;
-  return !pathDisallowed(policy.rules[key] ?? [], path === "" ? ROOT_PATH : path);
+  const at = path === "" ? ROOT_PATH : path;
+  return !disallows(deciding((policy.rules[key] ?? []).map((group) => deciding(group, at)), at));
 }
 
 /** The `Crawl-delay` the group speaking to this reader declared, in

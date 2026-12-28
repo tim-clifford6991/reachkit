@@ -414,7 +414,8 @@ everywhere. A day with nothing stored and nothing due sends nothing. Only these 
 publish (`no-draft-at-publish`, `autopilot-stalled`, a `publish/*` job failing or stale, a stale
 `account/*` job, whose mails would never go), a payment or
 sign-in path that is down (`boot-refused`, a job whose claim found the database down, a sign-in link
-not sent, once a day per cause, a payment with no account 30 minutes on, `payment-unprovisioned`, once per checkout), and a refused spend (`reached`, `site-reached`,
+not sent, once a day per cause, a payment with no account 30 minutes on, `payment-unprovisioned`, once per checkout), a customer's address whose record is right and whose secure
+connection has not finished in 24 hours (`address-securing`, once per case, never for an owner's or test site), and a refused spend (`reached`, `site-reached`,
 `kill-switch-engaged`, `ledger-unreadable`). A row that cannot be written is mailed at once instead.
 `mail-unsent` names a mail that stopped: its tries are its `mail_try` rows in `ops_events`. Delete them to have it tried again; `mail_owed` holds a mail with no tick of its own, still waiting for this one.
 

@@ -54,6 +54,8 @@ export { type SiteProfile } from "./types";
 interface ProfileArgs {
   domain: string;
   homeUrl: string;
+  /** The home address on the website's other name, where the pass found that alone answers. */
+  openedAt?: string;
   homeHtml: string | null;
   sitemaps: readonly string[];
   tier: Tier;
@@ -112,6 +114,7 @@ export async function buildSiteProfileWithCrawl(
   const crawl = await crawlSite(c, {
     domain: a.domain,
     homeUrl: a.homeUrl,
+    ...(a.openedAt === undefined ? {} : { openedAt: a.openedAt }),
     homeHtml: a.homeHtml ?? "",
     sitemaps: a.sitemaps,
     maxPages: a.tier === "free" ? SITE_PROFILE.FREE_MAX_PAGES : SITE_PROFILE.MAX_PAGES,
@@ -196,8 +199,8 @@ export async function buildSiteProfileWithCrawl(
     const unstored = (error: unknown): void =>
       console.log(JSON.stringify({ event: "site_logo_unstored", because: error instanceof Error ? error.message : String(error) }));
     const [logo, full] = await Promise.all([
-      captureLogo({ html: homeHtml, homeUrl: a.homeUrl }),
-      captureFullLogo({ html: homeHtml, homeUrl: a.homeUrl, company: profile.siteName ?? a.domain, domain: a.domain }),
+      captureLogo({ html: homeHtml, homeUrl: a.openedAt ?? a.homeUrl }),
+      captureFullLogo({ html: homeHtml, homeUrl: a.openedAt ?? a.homeUrl, company: profile.siteName ?? a.domain, domain: a.domain }),
     ]);
     if (logo !== null) await writeSiteLogo(a.domain, logo).catch(unstored);
     if (full !== null) await writeFullLogo(a.domain, full.kept).catch(unstored);

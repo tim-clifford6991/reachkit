@@ -43,10 +43,10 @@ export interface RobotsPolicy {
   disallowedAgents: Readonly<Record<string, boolean>>
   /** Sitemap declarations found in the document, in the order they appeared. */
   sitemaps: readonly string[]
-  /** Per product token, lowercased, the `Allow`/`Disallow` lines of the group(s) naming it, merged
-   * (RFC 9309 §2.2.1) — so a path other than the root can be decided. Absent on a policy built
+  /** Per product token, lowercased, the `Allow`/`Disallow` lines of each group naming it, which are
+   * read as one (RFC 9309 §2.2.1) — so a path other than the root can be decided. Absent on a policy built
    * without them, where `disallowedAgents` and `disallowsAll` decide every path. */
-  rules?: Readonly<Record<string, readonly RobotsRule[]>>
+  rules?: Readonly<Record<string, readonly (readonly RobotsRule[])[]>>
   /** Per product token, lowercased, the `Crawl-delay` its group declared, in seconds as written.
    * Not RFC 9309; honoured by the site-profile crawl, capped. */
   crawlDelaySeconds?: Readonly<Record<string, number>>

@@ -14,7 +14,7 @@ import http from "node:http";
 import https from "node:https";
 import dns from "node:dns";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { readRobots } from "../../src/lib/egress/robots";
+import { parseRobotsTxt, readRobots, robotsAllows } from "../../src/lib/egress/robots";
 import { safeFetch } from "../../src/lib/egress/safe-fetch";
 import { withRobotsMemo } from "../../src/lib/egress/robots-memo";
 
@@ -187,5 +187,31 @@ describe("readRobots is unchanged when called outside a scope", () => {
     });
     expect(inside).toEqual(outside);
     expect(outside).toMatchObject({ ok: false });
+  });
+});
+
+describe("what is read of a robots.txt", () => {
+  const policy = (text: string) => ({ ok: true as const, origin: ORIGIN, readAt: new Date(0), absent: false, ...parseRobotsTxt(text) });
+  const filler = "# a line that says nothing to any reader\n".repeat(12_800); // just over Google's limit
+
+  it("reads the groups naming one reader as one, the longest rule deciding", () => {
+    const rules = policy("User-agent: GPTBot\nUser-agent: a\nDisallow: /\n\nUser-agent: gptbot\nAllow: /shop # ours\nCrawl-delay: 3\n\nUser-agent: *\nDisallow: /cart\n");
+    expect(rules).toMatchObject({ disallowsAll: false, disallowedAgents: { GPTBot: true, a: true, "*": false }, crawlDelaySeconds: { gptbot: 3 } });
+    expect(["/shop/bread", "/about"].map((path) => robotsAllows(rules, ["GPTBot"], path))).toEqual([true, false]);
+    expect(["/cart", "/about"].map((path) => robotsAllows(rules, ["another"], path))).toEqual([false, true]);
+  });
+
+  it("stops at Google's limit, and leaves out the line the limit cuts", () => {
+    expect(policy(`User-agent: *\nDisallow: /a\n${filler}Disallow: /b\n`).rules).toEqual({ "*": [[{ allow: false, pattern: "/a" }]] });
+    const head = "User-agent: *\n", cut = `${head}#${"x".repeat(500 * 1024 - head.length - 13)}\nDisallow: /private\n`;
+    expect(policy(cut)).toMatchObject({ disallowsAll: false, rules: { "*": [[]] } });
+  });
+
+  it("keeps in step with the length of the file, however many readers share a group", () => {
+    const agents = Array.from({ length: 12_000 }, (_, each) => `User-agent: r${each}`).join("\n");
+    const from = performance.now();
+    const rules = policy(`${agents}\n${"Disallow: /a\n".repeat(18_000)}`);
+    expect(robotsAllows(rules, ["r11999"], "/a")).toBe(false);
+    expect(performance.now() - from).toBeLessThan(3_000);
   });
 });
