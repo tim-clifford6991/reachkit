@@ -4,7 +4,7 @@ import { finishedPage } from "@/lib/free-page/store";
 import { buildFlowWeek, weekTopics, type WeekTopic } from "../templates/first-page/flow";
 import { sendOnce } from "../once";
 import { sendEmail, type SendResult } from "../send";
-import { inAWeek } from "./deadline";
+import { inAWeek, toldMark } from "./deadline";
 import { leadStore, type LeadPatch, type LeadRow } from "./store";
 
 const markOf = (topic: WeekTopic): string => `week${topic}`;
@@ -15,7 +15,7 @@ export type WeeklyOutcome = { did: "told"; patch: LeadPatch } | { did: "rest"; p
 /** Sends this week's mail, if there is one; `paceAllows` was asked first. */
 export async function sendWeekly(lead: LeadRow, now: Date): Promise<WeeklyOutcome> {
   const topics = weekTopics(await finishedPage(lead.scan_id));
-  const due = topics.find(({ topic }) => lead.deadline_mails[markOf(topic)] === undefined);
+  const due = topics.find(({ topic }) => [markOf(topic), toldMark(topic)].every((mark) => lead.deadline_mails[mark] === undefined));
   if (due === undefined) return { did: "rest", patch: { sequence_state: "finished", next_touch_at: null } };
 
   const store = leadStore(), mark = markOf(due.topic), at = now.toISOString();

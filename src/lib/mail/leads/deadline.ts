@@ -7,7 +7,7 @@ import { FREE_PAGE_MAIL_EVERY_DAYS, LAST_HOURS_MS, NURTURE_H, NURTURE_MAX_TOUCHE
 import { isProduction } from "@/lib/config/now";
 import { DAY_MS } from "@/lib/scan/weekly/week";
 import { buildDeadline, type DeadlineMail } from "../templates/nurture/deadline";
-import { ownHref } from "../templates/first-page/flow";
+import { ownHref, type WeekTopic } from "../templates/first-page/flow";
 import { sendOnce } from "../once";
 import { sendEmail } from "../send";
 import { isCheckoutMark } from "./checkout";
@@ -51,6 +51,10 @@ export function owesRetry(leads: readonly Pick<LeadRow, "deadline_mails">[], now
   return today !== undefined && leads.some((lead) => lead.deadline_mails[missedMark(today.mail)] !== undefined) && leads.every((lead) => lead.deadline_mails[today.mail] === undefined);
 }
 
+/** The mark of a weekly topic one of the three notes told, which is dated by the note's place. */
+export const toldMark = (topic: WeekTopic): string => `told${topic}`;
+const isToldMark = (mail: string): boolean => mail.startsWith("told");
+
 /** The mark of a touch counted as done with no mail sent, so it is never read as a selling mail. */
 export const skipMark = (touch: number): string => `skip${touch}`;
 
@@ -69,8 +73,8 @@ export function afterNote(lead: Pick<LeadRow, "sequence_started_at" | "flow">, c
 
 /** The newest selling mail this lead was sent, nurture or deadline, read from its stored clock. */
 export function lastSellingAt(lead: Pick<LeadRow, "deadline_mails" | "touch_count" | "sequence_started_at">): number {
-  // The checkout mail and a link asked for again are no notes: neither is in `touch_count` or holds a note back.
-  const notes = Object.entries(lead.deadline_mails).filter(([mail]) => !isCheckoutMark(mail) && !isMissedMark(mail) && !isAgainMark(mail));
+  // A told topic's note is in `touch_count` already. The checkout mail and a link asked for again are no notes: neither is in `touch_count` or holds a note back.
+  const notes = Object.entries(lead.deadline_mails).filter(([mail]) => !isCheckoutMark(mail) && !isMissedMark(mail) && !isAgainMark(mail) && !isToldMark(mail));
   const skips = skipsOf(lead);
   const marks = notes.flatMap(([mail, at]) => (skips.includes(mail) ? [] : [Date.parse(at)]));
   const sentAt = NURTURE_H.filter((_, at) => !skips.includes(skipMark(at + 1)));

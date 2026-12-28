@@ -146,7 +146,7 @@ describe("a re-run sends nothing — the property that made the clock the safer 
     expect(lead().sequence_state).toBe("finished");
   });
 
-  /** A free first page with four weekly mails in it. */
+  /** A free first page with a later question for its second note, and three weekly mails after it. */
   const FREE = {
     title: "Cakes", question: "Who bakes?", nextQuestions: ["Who delivers?"], bodyMarkdown: "We bake.", writtenAt: STARTED.toISOString(),
     chatgpt: { askedAt: STARTED.toISOString(), names: ["Tann"], namesBusiness: false },
@@ -167,8 +167,9 @@ describe("a re-run sends nothing — the property that made the clock the safer 
     // Two ticks at once may each hand a note to the vendor, whose key makes it one; a weekly mail is claimed first.
     const events = sendCalls.map((call) => (call as unknown as { event: string }).event);
     const weekly = events.filter((event) => event.includes("/week"));
-    expect(weekly).toEqual(["lead-1/weekquestion0", "lead-1/weekchatgpt", "lead-1/weekfacts", "lead-1/weekquestion1"]);
-    expect([...new Set(sentAt)].slice(-4)).toEqual([1, 2, 3, 4].map((week) => LAST + week * WEEK));
+    expect(sendCalls.filter((call) => call.subject === "flow.mail.week.question.subject").map((call) => (call as unknown as { event: string }).event)).toEqual(expect.arrayContaining(["lead-1/2", "lead-1/weekquestion1"]));
+    expect(weekly).toEqual(["lead-1/weekchatgpt", "lead-1/weekfacts", "lead-1/weekquestion1"]);
+    expect([...new Set(sentAt)].slice(-3)).toEqual([1, 2, 3].map((week) => LAST + week * WEEK));
     expect(lead().sequence_state).toBe("finished");
   });
 
@@ -204,7 +205,7 @@ describe("a re-run sends nothing — the property that made the clock the safer 
       await tick(at(hour));
     }
     const events = sendCalls.map((call) => (call as unknown as { event: string }).event);
-    expect(events).toEqual(["lead-1/weekquestion0", "lead-2/1", "lead-2/2", "lead-2/3", "lead-2/weekquestion0"]);
+    expect(events).toEqual(["lead-1/weekquestion0", "lead-2/1", "lead-2/2", "lead-2/3", "lead-2/weekchatgpt"]);
     expect(state.leads.map((each) => each.sequence_state)).toEqual(["stopped", "running"]);
   });
 
