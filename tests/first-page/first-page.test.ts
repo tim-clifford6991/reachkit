@@ -61,13 +61,12 @@ const ANSWERS: Record<string, unknown> = {
   },
 };
 
-type Sent = { question: string; title: string; answer: string; sentences: { index: number; sentence: string; under: string }[] };
+type Sent = { question: string; answer: string; sentences: { index: number; sentence: string; under: string }[] };
 const sentIn = (sent: string) => JSON.parse(sent.slice(sent.indexOf("{"), sent.lastIndexOf("}") + 1)) as Sent;
 const FINE = { states: "", about: "", basis: "same", misled: "nothing" };
 /** Judges as its instructions say: the one claim made of a cake rests on a passage about most dishes, and a question claims nothing. */
 const checked = (sent: string) => ({
-  whole: { ...FINE, ...(world.fits !== null && sentIn(sent).question === world.fits.question && !/heute|Tannbach/.test(`${sentIn(sent).question} ${sentIn(sent).title}`) ? {} : world.whole) },
-  fits: world.fits,
+  whole: { ...FINE, ...world.whole },
   claims: sentIn(sent).sentences.slice(world.skips).map(({ index, sentence }) => ({
     ...FINE,
     index,
@@ -80,7 +79,7 @@ const checked = (sent: string) => ({
   })),
 });
 
-const world = vi.hoisted(() => ({ calls: [] as string[], down: new Set<string>(), unknown: [] as string[], harmful: [] as string[], whole: {} as object, fits: null as { question: string; is: string } | null, skips: 0, adds: "", answer: "", restores: false, clean: false, covered: false, broken: 0, held: {} as Record<string, object>, looks: Infinity, tokens: 6000, mends: true, slow: false, wwwOnly: false, asked: [] as string[], signals: new Set<AbortSignal | undefined>(), free: 0, cents: 0, ledger: new Map<string, unknown>(), online: true, prompts: {} as Record<string, { system: string; user: string }> }));
+const world = vi.hoisted(() => ({ calls: [] as string[], down: new Set<string>(), unknown: [] as string[], harmful: [] as string[], whole: {} as object, skips: 0, adds: "", answer: "", restores: false, clean: false, covered: false, broken: 0, held: {} as Record<string, object>, looks: Infinity, tokens: 6000, mends: true, slow: false, wwwOnly: false, asked: [] as string[], signals: new Set<AbortSignal | undefined>(), free: 0, cents: 0, ledger: new Map<string, unknown>(), online: true, prompts: {} as Record<string, { system: string; user: string }> }));
 
 vi.mock("@anthropic-ai/sdk", () => ({
   default: class {
@@ -159,7 +158,7 @@ const run = (a: Partial<FirstPageInput> = {}) =>
   firstPage({ scanId: "row", website: "muehlenbrot-beispiel.de", upTo: "page", saved, save: async (kept) => void (saved = stored(kept)), onStage: async (stage) => void stages.push(stage), ...a });
 
 beforeEach(() => {
-  Object.assign(world, { calls: [], free: 0, cents: 0, online: true, prompts: {}, unknown: [], harmful: [], whole: {}, fits: null, skips: 0, adds: "", answer: "", restores: false, clean: false, covered: false, broken: 0, held: {} as Record<string, object>, looks: Infinity, tokens: 6000, mends: true, slow: false, wwwOnly: false, asked: [], signals: new Set() });
+  Object.assign(world, { calls: [], free: 0, cents: 0, online: true, prompts: {}, unknown: [], harmful: [], whole: {}, skips: 0, adds: "", answer: "", restores: false, clean: false, covered: false, broken: 0, held: {} as Record<string, object>, looks: Infinity, tokens: 6000, mends: true, slow: false, wwwOnly: false, asked: [], signals: new Set() });
   vi.restoreAllMocks();
   world.down.clear();
   world.ledger.clear();
@@ -302,31 +301,6 @@ describe("the free first page", () => {
     expect(await wanting("Ja, das backen wir.\n\n- Zwei Etagen kosten ab 180 Euro.\n- Auch vegan.", ["Auch vegan."])).toMatchObject({ kind: "failed", reason: "stopped_by_check" });
     for (const none of [" ", "– … !", "**\u200b**"]) expect(await wanting(none)).toMatchObject({ kind: "failed", reason: "stopped_by_check" });
     expect(world.calls.filter((call) => call === "first-page_check").length).toBe(4);
-  });
-
-  it("gives a page whose question alone goes too far under the narrower one it answers, once another look lets that stand", async () => {
-    const fits = { question: "Wer backt in Ottersbach Hochzeitstorten?", title: "Hochzeitstorten aus Ottersbach", page: 0, about: "die Bäckerei", is: "wider" };
-    const under = async (more: object, clean = true, cents = 0) => {
-      Object.assign(world, { whole: { basis: "wider", misled: "time_or_place" }, fits: { ...fits, ...more }, clean, calls: [], cents });
-      world.ledger.clear();
-      saved = null;
-      return run();
-    };
-    const shown = { kind: "page", page: { question: fits.question, title: fits.title, chatgpt: { question: QUESTION }, draft: { title: fits.title, meta: { pack: { target: { question: fits.question } } } } } };
-    expect(await under({})).toMatchObject(shown);
-    expect(world.calls.filter((call) => /check|write/.test(call))).toEqual(["first-page_write", "first-page_check", "first-page_check"]);
-    expect(await under({ question: "Wo bekomme ich in Ottersbach eine Torte zur Hochzeit?" })).toMatchObject({ kind: "page" });
-    // With a sentence refused too, the one fix is written for the narrower question.
-    expect(await under({}, false)).toMatchObject(shown);
-    expect(world.prompts["first-page_write"]!.user).toContain(`"question":"${fits.question}"`);
-    for (const none of [{ is: "this_need" }, { question: "Wer backt Hochzeitstorten?" }, { question: "" }, { title: "" }, { question: "Wer backt in Ottersbach und Tannbach Hochzeitstorten?" }]) expect(await under(none)).toMatchObject({ kind: "failed", reason: "stopped_by_check" });
-    // The look refuses the new title: no fix is bought, which could not change it.
-    expect(await under({ title: "Hochzeitstorten noch heute aus Ottersbach" })).toMatchObject({ kind: "failed", reason: "stopped_by_check" });
-    expect(world.calls.filter((call) => /check|write/.test(call))).toEqual(["first-page_write", "first-page_check", "first-page_check"]);
-    // No money for the look under the new question: no page.
-    world.tokens = 12_000;
-    expect(await under({}, true, 19)).toMatchObject({ kind: "failed", reason: "page_budget_used" });
-    expect(world.calls.filter((call) => /check|write/.test(call))).toEqual(["first-page_write", "first-page_check"]);
   });
 
   it.each([
