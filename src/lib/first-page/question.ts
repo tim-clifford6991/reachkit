@@ -135,7 +135,7 @@ function worded(q: Proposed, verdict: Judgement | undefined, town: string, pages
 const repeatsPage = (verdict: Judgement): boolean => verdict.page !== null && verdict.is === "this_need";
 
 /** Why a question is not one to write, or `null`. */
-function refusal(q: Proposed, verdict: Judgement | undefined, passages: readonly Passage[]): Pick<Verdict, "refused"> {
+function refusal(q: Proposed, proposed: string, verdict: Judgement | undefined, passages: readonly Passage[]): Pick<Verdict, "refused"> {
   if (verdict === undefined) return { refused: "unjudged" };
   if (verdict.best !== "one_to_choose") return { refused: "advice" };
   if (verdict.whose !== "business") return { refused: "not_theirs" };
@@ -144,8 +144,8 @@ function refusal(q: Proposed, verdict: Judgement | undefined, passages: readonly
   if (verdict.met === "no" || passages.length === 0 || !isTitle(q.title, q.question)) return { refused: "unsupported" };
   // Its page could only say to ask, so it would be stopped.
   if (verdict.askFirst) return { refused: "ask_first" };
-  // As first asked it promises more than the facts say: only the judgement's own wording keeps to them.
-  if (verdict.met === "partly") return { refused: fold(q.question) === fold(verdict.ask) && fold(q.title) === fold(verdict.title) ? "partly" : "unsupported" };
+  // As first asked it promises more than the facts say: only a wording of the judgement's own keeps to them.
+  if (verdict.met === "partly") return { refused: fold(verdict.ask) !== fold(proposed) && fold(q.question) === fold(verdict.ask) && fold(q.title) === fold(verdict.title) ? "partly" : "unsupported" };
   return { refused: null };
 }
 
@@ -161,7 +161,7 @@ export function judged(proposed: readonly Proposed[], verdicts: readonly Judgeme
     const verdict = of.get(i), q = worded(proposed[i]!, verdict, town ?? "", text);
     const facts = q.facts.flatMap((fact) => found(fact, pages) ?? []);
     // A question never asked is none, whatever its judgement made of it.
-    const why = says(proposed[i]!.question) ? refusal(q, verdict, facts) : { refused: "unsupported" as const };
+    const why = says(proposed[i]!.question) ? refusal(q, proposed[i]!.question, verdict, facts) : { refused: "unsupported" as const };
     // Two questions one page would answer are one, whichever of them was kept first.
     const twin = [...kept].some((other) => verdict?.sameAs === other || of.get(other)?.sameAs === i);
     if (why.refused === null && !twin) kept.add(i);
