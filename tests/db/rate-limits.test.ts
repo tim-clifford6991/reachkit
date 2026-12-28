@@ -1,10 +1,9 @@
 // `rate_limits` and `take_rate_limits`, against a live database: the count every instance shares, its windows,
 // its sweep, and that no session reaches either. A `db`-project suite (`LIVE_SCHEMA_TESTS`).
-import { execFileSync } from "node:child_process";
 import path from "node:path";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { applyEnvFixture } from "../mail/env-fixture";
-import { REST_URL, SERVICE_ROLE_KEY, loopbackFetch, psql, psqlRows } from "./substrate";
+import { REST_URL, SERVICE_ROLE_KEY, loopbackFetch, psql, psqlRows, reloadRestSchema } from "./substrate";
 
 const MIGRATIONS = path.resolve(import.meta.dirname, "../../supabase/migrations");
 const APPLIED = ["00000000000001_baseline.sql", "00000000000002_rls.sql", "00000000000005_scans_freepath.sql", "20261031170000_rate_limits.sql"];
@@ -41,8 +40,7 @@ beforeAll(async () => {
   // Production's default privileges grant every new table to these roles, so the migration's revoke is what is proven.
   run("alter default privileges in schema public grant all on tables to anon, authenticated, service_role;");
   for (const file of APPLIED) psql(["-v", "ON_ERROR_STOP=1", "-f", path.join(MIGRATIONS, file)]);
-  run("NOTIFY pgrst, 'reload schema';");
-  execFileSync("sleep", ["0.3"]); // PostgREST's schema-cache reload is async.
+  reloadRestSchema();
 });
 
 beforeEach(() => run("truncate rate_limits;"));

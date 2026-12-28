@@ -74,7 +74,7 @@ const DB = [
   /^src\/app\/(\(public\)|api)\/first-page\//,
   // A corrected website: the save, the address it moves and what it leaves behind.
   /^src\/(app\/\(account\)\/setup\/_setup\/store|lib\/(market\/changes\/(index|declared)|publish\/(setup\/free-host|publishable\/first)|opportunities\/leave-website))\.ts$/,
-  /^src\/lib\/(test-customer\/|free-page\/|publish\/destinations\/|account\/(checkout\/(origin|session)|identity\/index|provisioning\/(provision|webhook|due-work)|stripe\/(client|mode))\.ts$|mail\/leads\/(capture|giveaway|store)\.ts$|market\/infer\/stored\.ts$)/,
+  /^src\/lib\/(test-customer\/|free-page\/|publish\/destinations\/|account\/(checkout\/(origin|session)|(identity|lifecycle)\/index|provisioning\/(provision|webhook|due-work)|stripe\/(client|mode))\.ts$|mail\/leads\/(capture|giveaway|report|store)\.ts$|market\/infer\/stored\.ts$)/,
   /^src\/lib\/(measure\/measured|scan\/(run|weekly\/(week|(cost|promise|visits)-week)))\.ts$/,
   /^tests\/(stores|mail\/leads\/send-mock|account\/(stripe-double|send-mock|identity\/fake-auth)|journeys\/harness|scan\/report\/fixtures)\.ts$/,
   /^src\/lib\/config\/((env|now|constants)\.ts$|constants\/)/,

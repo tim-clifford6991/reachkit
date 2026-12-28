@@ -3,7 +3,7 @@
 // A `db`-project suite (`LIVE_SCHEMA_TESTS`).
 import { readFileSync } from "node:fs";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
-import { REST_URL, SERVICE_ROLE_KEY, applyMigrations, loopbackFetch, psql, psqlRows, resetSchema } from "../../db/substrate";
+import { REST_URL, SERVICE_ROLE_KEY, applyMigrations, loopbackFetch, psql, psqlRows, resetSchema, reloadRestSchema } from "../../db/substrate";
 import "../../opportunities/env";
 
 const BLOCK_PAGE = readFileSync(new URL("../../measure/domain/fixtures/challenge/cloudflare-block.sage.com.html", import.meta.url), "utf8");
@@ -78,8 +78,7 @@ beforeAll(async () => {
   await seed();
   current("crossed.example.org", 7 * 24 * 60 + 5);
   current("young.example.org", 6 * 24 * 60 + 23 * 60);
-  run("NOTIFY pgrst, 'reload schema';");
-  await new Promise((resolve) => setTimeout(resolve, 500));
+  reloadRestSchema();
   ({ challengedHomes } = await import("../../../src/lib/scan/challenged"));
 });
 

@@ -277,6 +277,9 @@ export const FREE_PAGE = Object.freeze({
   keptDated: 5,
   /** A request older than this is written no more. */
   keptDays: 7,
+  /** What a visitor gave is deleted this long after the request, and a website without an address after these days. */
+  leadMonths: 12,
+  visitDays: 30,
   /** Longer than one job may run, so a claim this old is a dead run's. */
   claimStaleMinutes: 10,
   /** Runs of one page that ended with no answer before it is given up. */

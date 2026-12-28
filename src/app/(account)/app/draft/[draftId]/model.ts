@@ -16,6 +16,7 @@ import type { CriticalKind } from "@/lib/publish/record/needs-you";
 import type { NEEDS_YOU_COPY } from "@/lib/publish/record/lines";
 import type { PageHold } from "@/lib/presentation/stopped";
 import type { RecordedFact } from "@/lib/generate/fact";
+import type { FaqEntry } from "@/lib/publish/render/faq";
 import type { PageRecord } from "@/lib/publish/record";
 import type { PageReading } from "@/lib/measure/page-reading";
 import type { Visits } from "@/lib/publish/reads/visits";
@@ -175,6 +176,8 @@ export interface DraftView extends Required<Standing> {
   shownTitle: string;
   /** The meta description (`drafts.meta.description`), which the founder edits beside the title and the body. */
   description: string;
+  /** The page's buyer questions as stored (`drafts.meta.faq`), edited beside the text. */
+  faq: readonly FaqEntry[];
   /** UI-SPEC S16's provenance line: the day and time the page was written. It is the `drafts` row's own `created_at`
    *  — the moment §8 wrote the page — and never the last save, which is a different fact and is stated in its own
    *  place (S17's save line). `null` only where the facts carry none. */
@@ -288,6 +291,7 @@ export interface DraftFacts extends Standing {
   title: string;
   shownTitle?: string;
   description: string;
+  faq?: readonly FaqEntry[];
   /** The `drafts` row's `created_at` — when the page was written. */
   writtenAt: Date | null;
   /** When the page-ready mail left for this page; `null` where none did. */
@@ -364,6 +368,7 @@ export function assembleDraft(facts: DraftFacts): DraftView {
     title: facts.title,
     shownTitle: facts.shownTitle ?? facts.title,
     description: facts.description,
+    faq: facts.faq ?? [],
     writtenAt: facts.writtenAt,
     emailedAt: facts.emailedAt ?? null,
     bodyMd: facts.bodyMd,

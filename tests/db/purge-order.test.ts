@@ -2,7 +2,7 @@
 import { beforeAll, expect, it, vi } from "vitest";
 import { stubEnv } from "../jobs/env-fixture";
 import { applyEnvFixture } from "../mail/env-fixture";
-import { applyMigrations, loopbackFetch, psql, psqlRows, resetSchema, REST_URL, SERVICE_ROLE_KEY } from "./substrate";
+import { applyMigrations, loopbackFetch, psql, psqlRows, resetSchema, REST_URL, SERVICE_ROLE_KEY, reloadRestSchema } from "./substrate";
 applyEnvFixture();
 const { PURGE_ORDER } = await import("@/lib/account/lifecycle/purge");
 beforeAll(() => {
@@ -59,7 +59,7 @@ it("a date holds one draft whatever its state, dateless drafts are no duplicates
   expect(() => psql(["-v", "ON_ERROR_STOP=1", "-c", `update drafts set grounded_fact = '{"passage":"Two.","url":"https://a.example"}' where id = '${first}';`])).toThrow();
 });
 it("the access gate: the owner's account has access with its term over, a customer's in the same state has none, and the day's count agrees", async () => {
-  psql(["-v", "ON_ERROR_STOP=1", "-c", "notify pgrst, 'reload schema';"]);
+  reloadRestSchema();
   const seed = (email: string, status: string, through: string, deleted = "null"): string => {
     const sql = `insert into users (email, plan_status, paid_through, deleted_at) values ('${email}', '${status}', now() + interval '${through}', ${deleted}) returning id;`;
     return psqlRows(`insert into sites (user_id, domain) values ('${psqlRows(sql)[0]![0]!}', 'example.com') returning id;`)[0]![0]!;
@@ -98,7 +98,8 @@ it("the access gate: the owner's account has access with its term over, a custom
 it("the daily prune of re-score runs keeps the newest, one not finished, the guard's count and the deployed derivation's, however old", async () => {
   psql(["-v", "ON_ERROR_STOP=1", "-c", `insert into rescore_runs (summary, requested_at, finished_at, derivation, scans_unreadable) values ${[
     ["deployed", 90, "here", 0], ["gone", 80, "old", 0], ["unfinished", 70, "old", null], ["counted", 60, "old", 0], ["gone too", 50, "old", null], ["newest", 40, "old", null],
-  ].map(([name, days, derivation, unreadable]) => `('${name}', now() - interval '${days} days', ${name === "unfinished" ? "null" : "now()"}, '${derivation}', ${unreadable})`).join(", ")};`, "-c", "notify pgrst, 'reload schema';"]);
+  ].map(([name, days, derivation, unreadable]) => `('${name}', now() - interval '${days} days', ${name === "unfinished" ? "null" : "now()"}, '${derivation}', ${unreadable})`).join(", ")};`]);
+  reloadRestSchema();
   const left = () => psqlRows("select summary from rescore_runs order by summary;").flat();
   stubEnv(false);
   vi.stubEnv("SUPABASE_URL", REST_URL);

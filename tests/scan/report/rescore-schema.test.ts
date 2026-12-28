@@ -15,7 +15,7 @@ import path from "node:path";
 import { createClient } from "@supabase/supabase-js";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { stubEnv } from "../../jobs/env-fixture";
-import { loopbackFetch, psql, psqlRows, REST_URL, SERVICE_ROLE_KEY } from "../../db/substrate";
+import { loopbackFetch, psql, psqlRows, REST_URL, SERVICE_ROLE_KEY, reloadRestSchema } from "../../db/substrate";
 
 const MIGRATIONS = path.resolve(import.meta.dirname, "../../../supabase/migrations");
 const APPLIED = [
@@ -406,10 +406,7 @@ describe("prunePageHtml — one payload at a time, derived rows kept before its 
     run(`insert into fetch_facts (fetch_id, scan_id, facts_version, facts) values ('${older}', '${scanId}', 'v0', '{"kept":true}'::jsonb);`);
     const payload = (id: string) => value(`select payload::text from fetches where id = '${id}';`)!;
     const bareBefore = payload(bare);
-    // PostgREST reloads its schema cache asynchronously; the tick's first call must find the function.
-    run("notify pgrst, 'reload schema';");
-    const listed = () => loopbackFetch(`${REST_URL}/rest/v1/rpc/fetches_html_due`, { method: "POST", headers: { apikey: SERVICE_ROLE_KEY, Authorization: `Bearer ${SERVICE_ROLE_KEY}`, "Content-Type": "application/json" }, body: JSON.stringify({ p_before: new Date(0).toISOString(), p_limit: 1 }) });
-    for (let i = 0; i < 50 && !(await listed()).ok; i += 1) await new Promise((r) => setTimeout(r, 100));
+    reloadRestSchema();
     const [{ pageFactsOf }, { textRowOf }] = await Promise.all([import("@/lib/scan/page-facts"), import("@/lib/measure/text-store")]);
     const json = (x: unknown) => JSON.parse(JSON.stringify(x)) as unknown;
     const tick = async () => {
@@ -447,7 +444,7 @@ describe("prunePageHtml — one payload at a time, derived rows kept before its 
     const rules = "(select jsonb_object_agg(a, (select jsonb_agg(jsonb_build_object('allow', false, 'pattern', '/' || md5(i::text))) from generate_series(1, 300) i)) from generate_series(1, 150) a)";
     run(`update scans set report = r || jsonb_build_object('previous', r) from (select report || jsonb_build_object('robots', jsonb_build_object('kind', 'measured', 'value', jsonb_build_object('disallowsAll', false, 'rules', ${rules}))) r from scans where id = '${id}') s where id = '${id}';`);
     expect(Number(value(`select length(report::text) from scans where id = '${id}';`))).toBeGreaterThan(5_000_000);
-    run("notify pgrst, 'reload schema';");
+    reloadRestSchema();
     stubEnv(false);
     try {
       const { writeRescored } = await import("../../../src/lib/scan/store");

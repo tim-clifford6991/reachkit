@@ -240,7 +240,7 @@ or the same ops alert from a later tick that day, is one mail.
 events: `weekly/refresh/subject` with `first: true` when a setup completes (`src/app/(account)/setup/_setup/store.ts`) and on each *Measure again* (`src/lib/scan/deep/remeasure.ts`),
 `scan/finish-reads` after a free pass that left searches unread (`src/lib/scan/run.ts`), and `lead/first-page` for each new lead (`src/lib/mail/leads/capture.ts`).
 
-#### The box's trigger: adding or forgetting a test site, its test write, and clearing a report
+#### The box's trigger: adding or forgetting a test site, its test write, clearing a report, and deleting one person's data
 
 `POST /api/ops/trigger` (`src/lib/ops/trigger.ts`) sends `scan/rescore` ("Re-scoring every stored scan" below) and the test write below, this only
 for the one `sites` row whose domain is the body's `"domain"` and which is a test site or the owner's own (its account is an
@@ -315,6 +315,30 @@ with no mail to anyone and 0¢. After the shared refusals, before any write: no 
 `not_a_test_site`, the owner's own site (its account is an `OWNER_EMAILS` address) 409 `owner_site`. Done is 200
 `{kind, domain}`, and the site no longer counts against the four test sites. A purge that stops part way answers 503, and the
 account-maintenance tick finishes it.
+
+**Deleting one person's data on request.** `{"kind":"forget_person","email":"<address>"}` counts what the person gave the free
+page (`src/lib/free-page/forget.ts`) and deletes nothing: 200 `{leads, visits, held, checkoutUntil, deleted: false}`. The same call
+with `"confirm":true` deletes it for good: their requests, the websites and words entered, the pages nobody else's request reads, and
+the address kept from a deleted account. `held` requests belong to an account and go when it is deleted. While a checkout of theirs
+is open, or was paid in the last day, `checkoutUntil` says when it is over, and a confirmed call deletes nothing: 409 `checkout_open`;
+repeat it after that time. `deleted` is true only where something was found and is gone. 503 is a run that broke off, or Stripe
+unread: repeat it. If it then finds nothing, what was left is a website with no address or words, which the night deletes. It answers
+before the switch and the window and costs 0¢; the digest line carries no address. First check that the request came from that
+address, then count, then confirm. A public free report stays (see "Removing a report"), and so does an opt-out in
+`email_suppressions`. Every night `account/daily` deletes the same for what is past its time (`FREE_PAGE.leadMonths`, `visitDays`),
+logged as counts under `free_page_expired`. Type the address at the prompt, so it stays out of the shell's history; add
+`"confirm": True` after `"email"` to delete.
+
+```bash
+python3 -c 'import json; print(json.dumps({"kind": "forget_person", "email": input()}))' | curl -sS -X POST https://reachkit.app/api/ops/trigger \
+  -H "Authorization: Bearer $(cat /root/ops/reachkit/secrets/box-trigger.secret)" \
+  -H 'content-type: application/json' -d @-
+```
+
+What the vendors keep is not reached by this. Resend deletes a sent mail and its log 30 days after sending; sooner only for a
+legal erasure request to its support, with the mail's id (https://resend.com/security/gdpr). Stripe keeps the address on a
+Checkout that was opened, paid or not, until a redaction job removes it: a public preview to ask Stripe for, most payments only after
+90 days, and Stripe may keep what the law requires (https://docs.stripe.com/privacy/redaction).
 
 Never `-v`, never `echo` the secret, never put it in a command logged to an issue. To rotate it, write a
 new value to the box file (`umask 077; openssl rand -hex 32 > …`), then follow "Rotating a secret"
@@ -1171,7 +1195,7 @@ statement on the table, and a time outside 07:30–08:30 UTC and Sunday 20:00 to
 | `rls_enabled_no_policy` on the tables in `public` | **By design.** Every table is the service client's alone (`dbAdmin()`); none carries a policy or a grant for a session |
 | `extension_in_public` — `pg_trgm` | **Accepted.** Its functions read no table; the one reader through it, `known_content_near`, is `service_role`'s alone |
 | `auth_leaked_password_protection` | **Not applicable.** There are no passwords; this WARN is expected on every run |
-| `unindexed_foreign_keys` on columns referencing `scans` | **Accepted.** Nothing deletes a `scans` row and no query filters by them. Revisit when one does |
+| `unindexed_foreign_keys` on columns referencing `scans` | **Accepted.** The account purge and `src/lib/free-page/forget.ts` delete `scans` rows, and each row reads `scans` once through `supersedes_scan_id`: about 1 MB at 8,000 scans. Revisit when that is felt |
 | `unindexed_foreign_keys` on `publications_merged_into_fkey` | **Accepted.** No `publications` row is deleted and no query filters by `merged_into`. Revisit when one does: a partial index `where merged_into is not null` |
 | `no_primary_key` on `job_days` | **By design.** A primary key cannot hold the nullable `site_id`; the unique index `job_days_key (job_id, day, site_id) nulls not distinct` is the row's identity |
 | `unused_index` | **Kept.** Traffic is small; each index backs a uniqueness rule or a query that needs it at volume |

@@ -24,7 +24,7 @@ import { DraftHead } from "./DraftHead";
 import { DraftTabs } from "./DraftTabs";
 import type { EditorPane, PreviewFrame } from "./Editor";
 import { factPresentIn } from "./grounded";
-import { HeldAlert } from "./HeldAlert";
+import { goneFact, HeldAlert } from "./HeldAlert";
 import { LiveAddress, LiveRail } from "./LivePage";
 import type { DraftView } from "./model";
 import { REFUSED_COPY_KEY } from "./save";
@@ -120,9 +120,9 @@ export function DraftScreen(p: {
     />
   ) : (
     <>
-      {draft.rulesFailed ? <HeldAlert words={p.words} /> : null}
+      {draft.rulesFailed ? <HeldAlert gone={goneFact(draft.recordedChecks, view.grounded)} words={p.words} /> : null}
       {live === null || stopped ? null : <LiveAddress url={live.url} words={p.words} />}
-      <DraftArticle view={view} bodyMd={bodyMd} grounded={grounded} words={p.words} />
+      <DraftArticle view={view} bodyMd={bodyMd} faq={draft.text.faq} words={p.words} />
       {/* Where the customer has edited, the note that keeps the generated-content label from speaking for their words. */}
       {editedNote === null ? null : (
         <p className="text-xs text-base-content/70" data-testid="draft-edited-note">
