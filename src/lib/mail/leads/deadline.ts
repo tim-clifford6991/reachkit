@@ -41,6 +41,10 @@ function datedToday(at: number): { mail: DeadlineMail; at: number } | undefined 
 const missedMark = (mail: DeadlineMail): string => `missed-${mail}`;
 const isMissedMark = (mail: string): boolean => mail.startsWith("missed-");
 
+/** The mark of a page's link mailed again after an opt-out, which sells nothing. */
+export const againMark = (day: number): string => `again${day}`;
+export const isAgainMark = (mail: string): boolean => mail.startsWith("again");
+
 /** Whether an address still owes today's one more try of a dated mail: until it goes, no note takes the day's one selling mail. */
 export function owesRetry(leads: readonly Pick<LeadRow, "deadline_mails">[], now: Date): boolean {
   const today = datedToday(now.getTime());
@@ -65,8 +69,8 @@ export function afterNote(lead: Pick<LeadRow, "sequence_started_at" | "flow">, c
 
 /** The newest selling mail this lead was sent, nurture or deadline, read from its stored clock. */
 export function lastSellingAt(lead: Pick<LeadRow, "deadline_mails" | "touch_count" | "sequence_started_at">): number {
-  // The checkout mail is no note: it is not in `touch_count` and holds no note back.
-  const notes = Object.entries(lead.deadline_mails).filter(([mail]) => !isCheckoutMark(mail) && !isMissedMark(mail));
+  // The checkout mail and a link asked for again are no notes: neither is in `touch_count` or holds a note back.
+  const notes = Object.entries(lead.deadline_mails).filter(([mail]) => !isCheckoutMark(mail) && !isMissedMark(mail) && !isAgainMark(mail));
   const skips = skipsOf(lead);
   const marks = notes.flatMap(([mail, at]) => (skips.includes(mail) ? [] : [Date.parse(at)]));
   const sentAt = NURTURE_H.filter((_, at) => !skips.includes(skipMark(at + 1)));

@@ -30,7 +30,7 @@ export default async function EmailPage(p: { searchParams: Promise<Record<string
   if (visit === null) redirect("/first-page");
   if (query.said === "mailbox") {
     const again = <Link href={`/first-page/email?visit=${visit.id}`} className="btn btn-soft btn-primary">{copy("flow.another-email")}</Link>;
-    return <NoSale><QuietPage icon={Mail} heading={copy("flow.mailbox.title")} lines={[copy("flow.mailbox.line")]} actions={again} testId="flow-mailbox" /></NoSale>;
+    return <NoSale><QuietPage icon={Mail} heading={copy("flow.mailbox.title")} lines={[copy("flow.mailbox.line"), copy("flow.mailbox.look")]} actions={again} testId="flow-mailbox" /></NoSale>;
   }
   const full = example ? (query.example === "full" ? { day: "2027-01-05" } : null) : await fullDay(visit, new Date());
   return (

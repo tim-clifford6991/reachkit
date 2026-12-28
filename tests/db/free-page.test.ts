@@ -263,6 +263,35 @@ it("a website that was removed has its page's link mailed to no one again", asyn
   expect(await again()).toBe(1);
 });
 
+it("an address that asks again gets its page's link: the whole mail once a day, or after an opt-out the page alone once a week", async () => {
+  const [{ mailAgain }, { leadStore }, { giveEmail }] = await Promise.all([import("@/lib/free-page/deliver"), import("@/lib/mail/leads/store"), import("@/lib/free-page/visit")]);
+  const id = await lead("opted-mail.com", "h2@example.com", "net-k2");
+  await deliver(id);
+  const asks = async () => giveEmail({ visitId: await visit("other-mail.com", "net-k2"), typed: "h2@example.com", network: "net-k2" as never });
+  expect(await asks()).toMatchObject({ kind: "mailbox", again: { id } });
+  const askAgain = async (inDays: number) => {
+    const held = await leadStore().readLead(id);
+    await mailAgain((held.ok ? held.lead : null)!, new Date(Date.now() + inDays * 86_400_000));
+    return sendCalls.filter((mail) => (mail as unknown as { event: string }).event.startsWith(`${id}/again`)) as unknown as { to: string; reason: string; optOut?: { oneClickHref: string }; blocks: { block: string; text?: string }[] }[];
+  };
+  const blocks = (mail: { blocks: { block: string; text?: string }[] }) => mail.blocks.map((each) => each.text ?? each.block);
+
+  const [whole] = await askAgain(0);
+  expect(whole).toMatchObject({ to: "h2@example.com", reason: "flow.mail.reason.plain", optOut: { oneClickHref: expect.any(String) } });
+  expect(blocks(whole!)).toEqual(expect.arrayContaining(["flow.mail.page.offer", "offer.guarantee.title"]));
+
+  expect(await leadStore().addSuppression("h2@example.com")).toMatchObject({ ok: true });
+  expect(await asks()).toMatchObject({ kind: "mailbox", again: { id } });
+  const [, alone] = await askAgain(1);
+  expect(alone).toMatchObject({ to: "h2@example.com", reason: "flow.mail.reason.plain" });
+  expect(alone).not.toHaveProperty("optOut");
+  expect(blocks(alone!)).toEqual(["flow.page.title", "pageBody", "action"]);
+  expect(await askAgain(2)).toHaveLength(2);
+  expect(await askAgain(7.9)).toHaveLength(2);
+  expect(await askAgain(8.1)).toHaveLength(3);
+  expect(await leadStore().isSuppressed("h2@example.com")).toEqual({ ok: true, suppressed: true });
+});
+
 it("a website that was removed starts no checkout from its page", async () => {
   const { resolveOrigin } = await import("@/lib/account/checkout/origin");
   const scanId = await visit("down-pay.com", "net-l");

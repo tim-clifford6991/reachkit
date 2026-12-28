@@ -235,10 +235,20 @@ function OwnFrame(p: { state: Flow; mine: Mine; children: React.ReactNode }): Re
         }}
       >
         {p.children}
+        <WhoWeAre />
       </Surface>
     </div>
   );
 }
+
+const ABOUT = [["/how-it-works", "chrome.nav.works"], ["/terms", "legal.terms.title"], ["/privacy", "legal.privacy.title"], ["/imprint", "legal.imprint.title"]] as const satisfies readonly (readonly [string, CopyKey])[];
+
+/** The frame stands without the site's footer, so it carries that one's links in one line, clear of the phone's bar. */
+const WhoWeAre = (): React.JSX.Element => (
+  <footer className="flex flex-wrap justify-center gap-x-5 px-4 pb-24 text-sm lg:pb-6" data-testid="flow-about">
+    {ABOUT.map(([href, name]) => <Link key={href} href={href} className="link link-hover text-base-content/70 inline-flex min-h-11 items-center">{copy(name)}</Link>)}
+  </footer>
+);
 
 const HEADING = "page";
 
@@ -249,7 +259,7 @@ function Ready(p: { state: Flow; page: FirstPage; mine: Mine; checkout: unknown 
   const html = framedSections({ bodyMd: page.bodyMarkdown, title: page.title, say }).map((part) => part.html).join("\n");
   return (
     <OwnFrame state={state} mine={mine}>
-      <main className="mx-auto grid w-full max-w-7xl min-w-0 gap-6 px-4 pt-5 pb-28 lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)] lg:gap-8 lg:px-10 lg:py-8" data-testid="flow-page">
+      <main className="mx-auto grid w-full max-w-7xl min-w-0 gap-6 px-4 pt-5 pb-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)] lg:gap-8 lg:px-10 lg:py-8" data-testid="flow-page">
         <Opened mine={mine} heading={HEADING} />
         <div className="flex min-w-0 flex-col gap-5">
           <header className="flex min-w-0 flex-col gap-2">
@@ -319,7 +329,7 @@ export function FlowView(p: { state: Flow; own: string | null; checkout: unknown
         </StepCard>
       );
     case "kept":
-      return <><Kept mine={mine} /><QuietPage icon={CalendarClock} heading={state.day == null ? copy("flow.kept.title.undated") : copy("flow.kept.title", { day: formatMailDay(state.day) })} lines={[copy("flow.kept.line")]} actions={null} testId="flow-kept" /></>;
+      return <><Kept mine={mine} /><QuietPage icon={CalendarClock} heading={state.day == null ? copy("flow.kept.title.undated") : copy("flow.kept.title", { day: formatMailDay(state.day) })} lines={[copy("flow.kept.line")]} actions={<Link href="/how-it-works" className="btn btn-soft btn-primary">{copy("flow.kept.button")}</Link>} testId="flow-kept" /></>;
     case "failed":
       return <><Kept mine={mine} /><QuietPage icon={CircleOff} heading={copy(FAILED[standing.reason].title)} lines={[copy(FAILED[standing.reason].line), <WriteToUs key="contact" />]} actions={anotherSite} testId="flow-failed" /></>;
   }
