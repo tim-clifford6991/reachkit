@@ -4,8 +4,9 @@
 // Board `PubLanding`:
 //
 //   · **The header** — sticky in one block with the offer banner above it, a 78% surface ground under a 12px blur. The
-//     mark and *How it works · Pricing · About · Scan library* on the left; on the
-//     right the one theme button, *Sign in* as a ghost, *Scan My Site* outlined and *Start Now* solid.
+//     mark and *How it works · Pricing · About · Free tools* on the left; on the right the one theme
+//     button, *Sign in* as a ghost, *Scan My Site* outlined (the free page's button once it is open,
+//     so no link beside it names that page again) and *Start Now* solid.
 //     The link to the page the reader is on is in the primary ink, with
 //     `aria-current` (`NavLink`). The `/app` shell keeps its three-way dropdown.
 //   · **Below `lg`** the links move into a daisyUI `drawer` from the right;
@@ -52,7 +53,7 @@ const LINKS: readonly { href: string; key: CopyKey }[] = [
   { href: "/how-it-works", key: "chrome.nav.works" },
   { href: "/pricing", key: "chrome.nav.pricing" },
   { href: "/about", key: "chrome.nav.about" },
-  { href: "/scans", key: "chrome.nav.scans" },
+  { href: "/tools", key: "chrome.nav.tools" },
 ];
 
 /** The switch's two names, resolved here so the client leaf holds no key. */

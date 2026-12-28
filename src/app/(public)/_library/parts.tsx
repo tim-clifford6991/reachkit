@@ -18,7 +18,7 @@ import {
 import { Surface } from "@/ui/layout";
 import { CARD_LIFT } from "@/ui/lift";
 import { SITE_PROFILE } from "@/lib/config/constants";
-import { turned } from "@/lib/free-page/turn";
+import { turned, turnedKey } from "@/lib/free-page/turn";
 import { copy, type CopyKey } from "@/lib/presentation/copy";
 import { parseDomain } from "@/lib/scan/domain";
 import { HOW_FACTS } from "../_how/facts";
@@ -282,9 +282,9 @@ const COMPARES = {
     them: "library.close.scans.them",
     us: "library.close.weekly",
     rows: [
-      ["library.close.scans.1.them", "library.close.scans.1.us"],
+      [turnedKey("library.close.scans.1.them"), "library.close.scans.1.us"],
       ["library.close.scans.2.them", "library.close.scans.2.us"],
-      ["library.close.scans.3.them", "library.close.scans.3.us"],
+      [turnedKey("library.close.scans.3.them"), "library.close.scans.3.us"],
     ],
   },
   teardown: {

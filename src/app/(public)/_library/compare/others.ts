@@ -1,7 +1,7 @@
 // The comparisons with audience, AI and data tools, ported from ReachKit v2 and corrected to what
 // ReachKit does today. Facts about the other products were read on their own pages on 2026-10-15.
 import { turnedTo } from "@/lib/free-page/turn";
-import type { Comparison } from "../types";
+import type { Comparison, ComparisonRow } from "../types";
 import { PRODUCT as P } from "../product";
 
 const CHECKED = "2026-10-15";
@@ -30,7 +30,7 @@ export const OTHERS: readonly Comparison[] = [
       { label: "Words your audience searches", reachkit: "partly: the searches in your market", them: true },
       { label: "Who is on Google's first page", reachkit: true, them: false },
       { label: "Whether AI answers mention you", reachkit: true, them: false },
-      { label: "Visibility Score from 0 to 100", reachkit: true, them: false },
+      ...turnedTo<ComparisonRow[]>([{ label: "Visibility Score from 0 to 100", reachkit: true, them: false }], []),
       { label: "Technical issues on your site", reachkit: true, them: false },
       { label: "Puts pages live on your own web address", reachkit: true, them: false },
       { label: "Free to start", reachkit: true, them: true },

@@ -8,6 +8,7 @@
 //
 // A Server Component: it reads no session, no cookie and no store.
 import type React from "react";
+import { flowOpen } from "@/lib/free-page/turn";
 import { copy, type CopyKey } from "@/lib/presentation/copy";
 import { AddressLine } from "@/app/_fallback/AddressLine";
 import { NotFoundScreen } from "@/app/_fallback/Fallback";
@@ -38,7 +39,8 @@ export default function PublicNotFound(): React.JSX.Element {
                 allows, and the second is the one S8 wrote — a visitor who mistyped a report address
                 is still being told the shape of a right one. */}
             <p>{copy(WHY)}</p>
-            <AddressLine copyKey={LINE} address={copy(ADDRESS)} />
+            {/* Once no address makes a report, its shape is no way on. */}
+            {flowOpen() ? null : <AddressLine copyKey={LINE} address={copy(ADDRESS)} />}
           </>
         }
         wide
