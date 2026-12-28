@@ -96,8 +96,8 @@ $1,597 a month
 
 ## boiler-repair
 
-- body swap: Our call-out fee is £60, and prices were checked on 15 October 2026.
-- Lines changed (swaps only): 1 of 1
+- body call: Our call-out fee is £60, and prices were checked on 15 October 2026.
+- Lines changed (swaps only): 0 of 1
 
 # a cafe
 
@@ -105,8 +105,8 @@ $1,597 a month
 
 ## lunch-in-galway
 
-- body swap: Our set lunch is €14.
-- Lines changed (swaps only): 1 of 7
+- body call: Our set lunch is €14.
+- Lines changed (swaps only): 0 of 7
 
 # a bakery that drops a loaf
 
@@ -147,12 +147,25 @@ $1,597 a month
 ## one-plan
 
 - body call: ReachKit costs €49 a month.
+- body call: It costs €49 a month until 31 Dec 2026, then €79 for new customers.
+- body call: An agency charges €501 a month.
 - Lines changed (swaps only): 0 of 5
 
 ## old-date
 
-- body call: New customers after 15 Jan 2027 pay €79.
 - Lines changed (swaps only): 0 of 3
+
+## terms
+
+- body call: If you start at €49, you keep that price while you stay.
+- body call: Start by 31 Dec: €49 a month while you stay.
+- body call: Customers who joined at €49 keep it.
+- body call: A year comes to €588.
+- cell swap: €49 a month
+- body call: Otterly costs €588 a year.
+- cell call: Price
+- cell call: ReachKit
+- Lines changed (swaps only): 1 of 14
 
 # a cafe whose lunch price rises on New Year's Day
 

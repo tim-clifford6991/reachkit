@@ -56,6 +56,9 @@ async function used(lead: LeadRow): Promise<boolean> {
   return kind !== "failed" && kind !== "ask";
 }
 
+/** Dropped unmailed while its website had no free page to give: no request any more, so the address may ask for that website again. */
+const isDropped = (lead: LeadRow): boolean => lead.first_page_state === "abandoned" && lead.first_page_failure !== "delivery-failed";
+
 export async function giveEmail(a: { visitId: string; typed: string; network: NetworkKey }): Promise<EmailAnswer> {
   const visit = await visitOf(a.visitId);
   if (visit === null) return { kind: "refused", because: "no_website" };
@@ -71,9 +74,9 @@ export async function giveEmail(a: { visitId: string; typed: string; network: Ne
   const held = await store.leadsForAddress(email), taken = await store.leadsOfScans([visit.id]);
   if (!held.ok || !taken.ok) return { kind: "refused", because: "unavailable" };
   // The visit's own id is known to the browser that entered the website alone, so this is the same person pressing twice.
-  const same = taken.leads.find((lead) => lead.email === email);
+  const same = taken.leads.find((lead) => lead.email === email && !isDropped(lead));
   if (same !== undefined) return { kind: "page", leadId: same.id, fresh: false };
-  for (const lead of held.leads.filter((each) => each.flow)) {
+  for (const lead of held.leads.filter((each) => each.flow && !(each.domain === visit.domain && isDropped(each)))) {
     if (await used(lead)) return { kind: "mailbox", again: lead.first_page_state === "sent" ? lead : null };
   }
 
