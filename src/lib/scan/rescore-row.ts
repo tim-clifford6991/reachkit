@@ -95,8 +95,6 @@ export interface KeptMembers {
 
 /** What a run keeps of a scored scan once its report is let go. Plain data: a job step's answer is stored between invocations. */
 export interface KeptRow extends ScanRef {
-  /** The checksum it was read under. */
-  md5: string;
   /** The domain its report names. */
   shown: string;
   tier: string;
@@ -140,7 +138,6 @@ export function keptOf(row: Row): KeptRow {
     createdAt: scan.createdAt,
     siteId: scan.siteId,
     isCurrent: scan.isCurrent,
-    md5: scan.md5,
     shown: report.domain,
     tier: report.tier,
     status: [scan.status, result.status],

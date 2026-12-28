@@ -216,6 +216,7 @@ export async function rescoreStored(store: RescoreStore, o: RescoreOptions, run:
         for (const row of scored.rows) {
           try {
             // One that no longer moves was written by this step before it was cut off; one that moves otherwise is not what the guard judged.
+            // Its checksum is not compared: a refused write may already have dropped the raw rules.
             if (!moves(row)) did.scans += 1;
             else if (JSON.stringify(keptOf(row)) === judged.get(row.scan.id) && (await store.writeScan(scanWriteOf(row, o.at.toISOString(), o.version)))) did.scans += 1;
             else did.left.push(row.scan.id);

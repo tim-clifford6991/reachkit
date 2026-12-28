@@ -14,6 +14,14 @@ describe("one report the database refuses", () => {
     await expect(rescoreStored(store, apply)).rejects.toThrow("1 stored report was not written: ee251330");
     expect(db.written.map((w) => w.id)).toEqual(["second"]);
   });
+
+  it("one whose raw rules were dropped before its write was refused is written on the retry, and the run settles", async () => {
+    const db = storeOf([fixture("gusto.com")]);
+    const [row] = db.rows.values();
+    const refused = async () => (db.rows.set(row!.id, { ...row!, md5: "without its raw rules" }), Promise.reject(new Error("statement timeout")));
+    const store: RescoreStore = { ...db.store, writeScan: (w) => (w.md5 === row!.md5 ? refused() : db.store.writeScan(w)) };
+    expect(await rescoreStored(store, apply)).toMatchObject({ scansWritten: 1, scansLeft: 0, held: null });
+  });
 });
 
 describe("issue 1481: a deploy that changes how a scan is read is followed by one guarded apply, with nobody asking", () => {
