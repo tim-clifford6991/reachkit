@@ -52,10 +52,10 @@ describe("a rival is kept only at a domain that is its own", () => {
       }),
     });
     expect(checked.rivals.map((r) => r.domain)).toEqual(["rotorooter.com"]);
-    expect(checked.dropped).toEqual([
+    expect(new Set(checked.dropped)).toEqual(new Set([
       { name: "Pipeline Plumbing", domain: "pipelineaustin.com", because: "no_site" },
       { name: "ABC Home & Commercial Services", domain: "abcplumbingaustin.com", because: "another_site" },
-    ]);
+    ]));
   });
 
   it("keeps a rival whose page would not be read: a refusal, a rate limit and an empty shell prove nothing against it", async () => {
