@@ -16,7 +16,7 @@ vi.mock("@anthropic-ai/sdk", () => ({ default: class { messages = { create: crea
 
 import { ceilingRoom, startOfLocalDay, startOfNextLocalDay } from "@/lib/publish/ceilings";
 import { correctChangedFacts } from "@/lib/fact-changes";
-import { editWins, stopFactChange, stopFactSet, weekNotices } from "@/lib/fact-changes/stop";
+import { editWins, factsNow, factStopPath, previewFactStop, stopFactChange, stopFactSet, weekNotices } from "@/lib/fact-changes/stop";
 import { corrected } from "@/lib/fact-changes/correct";
 import { changedPages, factChanges, lastTwoReads, type Answer } from "@/lib/fact-changes/detect";
 import { mentionsOn } from "@/lib/fact-changes/match";
@@ -363,17 +363,17 @@ describe.each(["owner@example.com", "customer@example.com"])("a changed fact's c
     const version = await entered(), live = structuredClone(db.rows("drafts").find((row) => row.id === page.id)!);
     db.seed("fetches", db.rows("fetches").filter((row) => row.source !== "generate.fact_change")); createMock.mockResolvedValue(toolUseMessage({ changes: [] }, 300, 60, "generate_fact_change")); await pass("2026-12-08T05:00:00.000Z");
     expect([version.state, db.rows("drafts").find((row) => row.id === page.id), db.rows("publications").map((row) => [row.id, row.unpublished_at])]).toEqual(["skipped", live, [["p-live", null]]]);
+    db.rows("scans").forEach((row) => void (row.tier = "weekly")); const setKey = String(db.rows("fact_changes")[0]!.set_key), told = async () => [await previewFactStop(decodeURIComponent(factStopPath({ siteId: "s1", setKey }).slice("/veto/".length))), (await factsNow("s1")).facts.map((fact) => fact.stands)];
+    const ours = await told(); version.state = "in_review"; await stopFactSet("s1", setKey); expect([ours, await told()]).toMatchObject([[{ reason: "dropped" }, ["dropped"]], [{ reason: "used" }, ["stopped"]]]);
   });
 
   it.runIf(email !== "owner@example.com")("waits out one window with no page-ready mail, and its one link stops the whole set and keeps the topic", async () => {
     const version = await entered(), goes = (await publishDueAt(String(version.id)))!.at.getTime();
     expect([version.state, goes >= Date.parse("2026-12-08T05:00:00.000Z")]).toEqual(["in_review", true]);
-    expect(await dueApprovals(new Date(goes - 60_000))).toEqual([]);
-    expect(version.told ?? null).toBeNull();
+    expect([await dueApprovals(new Date(goes - 60_000)), version.told ?? null]).toEqual([[], null]);
     expect((await dueApprovals(new Date(goes))).map((due) => due.draftId)).toEqual([version.id]);
     // Read back inside its window for the Monday line and the stop.
-    Object.assign(version, { state: "in_review" });
-    const [notice] = await weekNotices("s1", "scan-2");
+    Object.assign(version, { state: "in_review" }); const [notice] = await weekNotices("s1", "scan-2");
     expect([notice?.n, notice?.done]).toEqual([1, false]);
     const token = decodeURIComponent(notice!.stopPath!.slice("/veto/".length)), topic = { ...db.rows("opportunities")[0] };
     expect(await stopFactChange(token)).toMatchObject({ ok: false, reason: "used" });
