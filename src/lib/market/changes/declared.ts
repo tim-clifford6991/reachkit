@@ -28,7 +28,7 @@ import { websiteResolves } from "@/lib/site-address";
 import type { RivalSet } from "../setup/rivals";
 import { registrableDomain } from "../rivals/domains";
 import { DEFAULT_LOCALE, isCountry, localeKey, type Country, type Locale, type Place } from "@/lib/locale/locales";
-import { areaOf, namesNoPlace, placeOf, samePlace, shownPlace, type ServingArea } from "@/lib/locale/place";
+import { areaOf, namesNoPlace, placeOf, samePlace, type ServingArea } from "@/lib/locale/place";
 import { readStoredLocale } from "@/lib/locale/site";
 import { markRivalsOverridden, readSiteMarket, sameName, writeSiteMarket, type SiteMarket } from "../infer/stored";
 
@@ -255,7 +255,7 @@ export async function saveLocale(a: { siteId: string; locale: Locale }): Promise
   if (localeKey((await readStoredLocale(a.siteId)) ?? DEFAULT_LOCALE) === localeKey(a.locale)) return { ok: true, changed: false };
   const site = await siteMarketOf(a.siteId);
   const { area } = site.stored;
-  const place = placeOf(shownPlace(area?.place));
+  const place = placeOf(area?.place?.name, area?.place?.region);
   await writeSiteMarket(a.siteId, { stored: unconcluded(site, area?.by === "founder" ? { place, by: "founder" } : undefined), locale: a.locale });
   return { ok: true, changed: true };
 }

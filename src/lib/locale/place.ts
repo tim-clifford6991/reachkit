@@ -9,7 +9,7 @@
 // Pure: it reads the text it is handed. No fetch, no model call, no clock.
 import { parseMarkup } from "@/lib/markup";
 import { escapeRegExp } from "@/lib/regexp";
-import { COUNTRIES, listedRegion, type Place } from "./locales";
+import { COUNTRIES, type Place } from "./locales";
 
 /** What on a site said it serves a place, strongest first (read by `servingEvidence` in
  * `./serving`). */
@@ -84,13 +84,16 @@ export function placeText(place: Place | null | undefined): string {
   return place == null ? "" : place.region === undefined ? place.name : `${place.name}, ${place.region}`;
 }
 
-/** A place as the customer reads it back: where it is measured, once the search vendor's list holds it. A region that list does not know
- *  gives way to the list's own, so "Austin, Round Rock and Pflugerville" reads "Austin, Texas"; a short code ("TX") stands. */
+/** A place as the customer reads it back. Once the search vendor's list holds it, a region that list does not know gives way to the first
+ *  listed part that is not the city's own name: "Manchester, Greater Manchester" reads "Manchester, England"; a short code ("TX") stands. */
 export function shownPlace(place: Place | null | undefined): string {
   if (place?.location === undefined || place.region === undefined || /^\p{L}{2,3}$/u.test(place.region)) return placeText(place);
   const region = folded(place.region);
-  if (place.location.split(",").slice(1).some((part) => folded(part) === region)) return placeText(place);
-  return [place.name, listedRegion(place) ?? []].flat().join(", ");
+  const [listed = "", ...within] = place.location.split(",");
+  if (within.some((part) => folded(part) === region)) return placeText(place);
+  const own = [listed, place.name].map(folded);
+  const other = within.slice(0, -1).find((part) => !own.includes(folded(part)));
+  return other === undefined ? place.name : `${place.name}, ${other}`;
 }
 
 /** Whether two answers are one place, as given or as the field reads them back, so a stored place saved untouched is no change. */
