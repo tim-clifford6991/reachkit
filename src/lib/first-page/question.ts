@@ -51,7 +51,7 @@ const READ_TASK = [
   "Each of `questions` is what one real customer would type to ChatGPT when they want somebody to buy from and do not know this business. They want a name back: a place, a firm, a person or a product. Check each one before you keep it: if a good answer could be given without naming anyone, it asks for advice and is not one. Whether something is worth doing, how to do it, what is a good way to do it, what it should cost and which kind to choose are all advice. This business itself is the name they get: a customer, a partner, a member or an example these pages show is another business, and what is said of it answers nothing here.",
   "`need` comes first: who asks, what they need and what makes theirs different, in at most twelve words. It is a need people go looking for a business over: the job they want done, the meal, the thing or the tool. How a business takes payment, answers messages or keeps its records is never such a need, unless that is what it sells. No page of this website may already be about it. A business writes a page for each thing it sells, so the plain question for a service or a product is nearly always taken. Look instead where no page looks: one kind of customer, an occasion, a place it serves, a time, a size, a diet, something that has gone wrong, or two of its offers wanted together. The facts are there, in the detail of a page about something else, or on two or three pages at once. On a website of one page nothing but that page's own main subject is taken.",
   "`question` says it aloud: one sentence, at most 16 words, one need and one clause, as this customer would say it to a friend, in words that people outside the trade use every day. It asks who, where or which one, so that it plainly wants a name, with the town or area where the business serves one. Never this business's name, never its headings, slogans or its own words for a service, never a keyword phrase with a question word in front, never today, tonight, this week or a season.",
-  "`title` is the title of the page that would answer it on this business's own website: what this customer gets and where, in the customer's own words for it, at most 60 characters. It is a statement and not a question, does not repeat `question`, never reads as the name of a feature or a department, and holds no price or other figure, no year and no praise.",
+  "`title` is the title of the page that would answer it on this business's own website: what this customer gets and where, by the name of the town or area `question` names and never as \"here\", in the customer's own words for it, at most 60 characters. It is a statement and not a question, does not repeat `question`, never reads as the name of a feature or a department, and holds no price or other figure, no year and no praise.",
   `\`facts\` are two to five passages that answer it, most decisive first, one of them the thing that makes this business an answer: \`words\` copied exactly, character for character, at most 30 words, from the page at \`url\`. Return no question whose need the pages do not meet in so many words: that it might is not enough. ${REACHES_NO_FURTHER}`,
   "Write in the language the pages are in unless `locale` names one. They are all different needs, the one customers most often have first. `taken`, where given, are questions already turned down, each with why: return none of them, nor the same need in other words.",
 ].join(" ");
@@ -90,10 +90,12 @@ const says = (text: string): boolean => /\p{L}/u.test(text);
 /** The title is the page's own: one that is the question again, or states a figure, is no title. */
 const isTitle = (title: string, question: string): boolean => says(title) && !/\?\s*$|\d/.test(title) && fold(title) !== fold(question);
 
-/** The question and title in a customer's words, as the judgement put them. */
-function worded(q: Proposed, verdict: Judgement | undefined): Proposed {
-  const question = says(verdict?.ask ?? "") ? verdict!.ask.trim() : q.question;
-  const title = [verdict?.title ?? "", q.title].find((each) => isTitle(each, question)) ?? q.title;
+/** The question and title in a customer's words, as the judgement put them; a wording that lost the town is not taken, or ChatGPT answers for another one. */
+function worded(q: Proposed, verdict: Judgement | undefined, town: string | null): Proposed {
+  const place = fold(town ?? "");
+  const taken = (put: string, was: string) => (says(put) && (fold(put).includes(place) || !fold(was).includes(place)) ? put.trim() : was);
+  const question = taken(verdict?.ask ?? "", q.question), put = verdict?.title ?? "";
+  const title = [taken(put, q.title), put, q.title].find((each) => isTitle(each, question)) ?? q.title;
   return { ...q, question, title };
 }
 
@@ -112,14 +114,14 @@ function refusal(q: Proposed, verdict: Judgement | undefined, passages: readonly
 
 const OFTEN = { often: 2, sometimes: 1, rarely: 0 } as const;
 
-/** Judges what was proposed, best first: how many customers have the need, then the order proposed. */
-export function judged(proposed: readonly Proposed[], verdicts: readonly Judgement[], pages: readonly ReadPage[]): Verdict[] {
+/** Judges what was proposed, best first: how many customers have the need, then the order proposed. `town` is the one the business serves. */
+export function judged(proposed: readonly Proposed[], verdicts: readonly Judgement[], pages: readonly ReadPage[], town: string | null = null): Verdict[] {
   const of = new Map(verdicts.map((verdict) => [verdict.index, verdict]));
   const rank = (i: number) => OFTEN[of.get(i)?.asked ?? "rarely"];
   const order = proposed.map((_, i) => i).sort((a, b) => rank(b) - rank(a) || a - b);
   const kept = new Set<number>();
   return order.map((i) => {
-    const verdict = of.get(i), q = worded(proposed[i]!, verdict);
+    const verdict = of.get(i), q = worded(proposed[i]!, verdict, town);
     const facts = q.facts.flatMap((fact) => found(fact, pages) ?? []);
     // A question never asked is none, whatever its judgement made of it.
     const why = says(proposed[i]!.question) ? refusal(q, verdict, facts) : { refused: "unsupported" as const };
@@ -149,7 +151,7 @@ export async function chooseQuestion(c: CostContext, site: SiteRead): Promise<Me
       site: "first-page.judge", tier: "sonnet", schema: JUDGE_SCHEMA, locale: site.locale,
       input: { task: JUDGE_TASK, business: { name: read.business.name, category: read.business.category, town: read.business.town }, pages: about, questions: read.questions.map(({ question, title, facts }, index) => ({ index, question, title, facts: facts.flatMap((fact) => found(fact, site.pages)?.words ?? []) })) },
     });
-    return verdicts.kind === "unmeasured" ? verdicts : { ...verdicts, value: judged(read.questions, verdicts.value.verdicts, site.pages) };
+    return verdicts.kind === "unmeasured" ? verdicts : { ...verdicts, value: judged(read.questions, verdicts.value.verdicts, site.pages, businessOf(site, read.business).town) };
   };
 
   const first = await propose([]);
