@@ -184,14 +184,11 @@ describe("a customer's first page, dated the day it goes live", () => {
   });
 
   it("keeps its day behind a later page already waiting, and is held where the access has ended", async () => {
-    db.seed("drafts", [waiting(), page({ id: "d2", state: "in_review", scheduled_for: "2026-09-16" })]);
-    await connectWaitingFirst("s1", new Date("2026-09-17T18:20:00.000Z"));
-    expect(dates()).toEqual(["2026-09-14", "2026-09-16"]);
-    // Connected in the last quarter of an hour, the free page misses the next tick, and the later page waits behind it.
     db.seed("drafts", [waiting(), page({ id: "d2", state: "in_review", scheduled_for: "2026-09-16", veto_deadline: "2026-09-16T13:00:00.000Z" })]);
     await connectWaitingFirst("s1", new Date("2026-09-17T18:50:00.000Z"));
-    const sent = async (at: string) => (await dueApprovals(new Date(at))).map((due) => [due.draftId, due.held]);
-    expect([await sent("2026-09-17T19:00:00.000Z"), await sent("2026-09-17T20:00:00.000Z")]).toEqual([[["d2", "ceiling_day"]], [["d1", undefined], ["d2", "ceiling_day"]]]);
+    expect(dates()).toEqual(["2026-09-14", "2026-09-16"]);
+    // Connected in the last quarter of an hour, the free page misses the next tick, and the later page waits behind it.
+    for (const [hour, sent] of [["19", [["d2", "ceiling_day"]]], ["20", [["d1", undefined], ["d2", "ceiling_day"]]]] as const) expect((await dueApprovals(new Date(`2026-09-17T${hour}:00:00.000Z`))).map((due) => [due.draftId, due.held])).toEqual(sent);
     setBillingStore(payingStore(() => false));
     db.seed("drafts", [waiting()]);
     expect((await dueApprovals(new Date("2026-09-14T19:00:00.000Z"))).filter((due) => due.held === undefined)).toEqual([]);
