@@ -4,17 +4,24 @@ import { unstable_cache } from "next/cache";
 import { SUPPLY_SHORT_BELOW, WEEK_PLAN, WEEK_RESEARCH } from "@/lib/config/constants";
 import { stoppedOnCeiling } from "@/lib/scan/market-floor";
 import { choose, liveTwinsOf } from "./choose";
-import { firstOpenDay, loadRanking, subjectsHeld, topTensFor, writableDays } from "./rank/open";
+import { firstOpenDay, loadRanking, subjectsHeld, topTensFor, writableDays, type RankLoad } from "./rank/open";
 import { assessReadiness } from "./readiness";
 import { supplyTag } from "./client";
 import type { PlanEntry } from "./port";
 import { readOpportunity, type OpportunityRow } from "./row";
+import type { OwnLivePage } from "./refresh";
 import { opportunityStore } from "./store";
 import type { Opportunity } from "./types";
 import type { ResearchRead } from "@/lib/generate/standard";
 import { addDays, daysToNextMonday, mondayOf } from "@/lib/scan/weekly/week";
 
 interface RankAsk { now: Date; from?: string; record?: boolean; keepLater?: boolean; keepDates?: boolean; days?: number }
+
+/** What holds a question against a second page: our live pages, and the free page its buyer put on their own website. */
+async function holdingPages(siteId: string, read?: RankLoad["live"]): Promise<readonly OwnLivePage[]> {
+  const store = opportunityStore(), [ours, theirs] = await Promise.all([read ?? store.refreshPages(siteId), store.freePageLive?.(siteId)]);
+  return theirs == null ? ours : [...ours, theirs];
+}
 
 /** The week's one readiness check, after its verdicts and refreshes, then its ranking: a day is planned only from a
  *  ready row, and `best` is the `WEEK_RESEARCH.rowsMax` rows whose research the commit reads. */
@@ -35,17 +42,17 @@ async function ranked(siteId: string, a: RankAsk) {
   // Before the first weekly pass, the dated days stop where that Monday's pass opens the next week: a Wednesday 5, a Monday 7.
   const days = a.days ?? (a.keepLater ? 1 : monday === null ? daysToNextMonday(from) : WEEK_PLAN.days);
   const top = Math.max(0, ...kept.map((r) => r.plan_place ?? 0));
-  const load = await loadRanking(siteId, a.now, undefined, a.record === true), free = (r: OpportunityRow) => !later.has(r.id);
+  const load = await loadRanking(siteId, a.now, undefined, a.record === true), live = await holdingPages(siteId, load.live).catch(() => load.live ?? []), free = (r: OpportunityRow) => !later.has(r.id);
   const keep = a.keepDates ? new Map(committed.flatMap((r) => (r.planned_for != null && r.planned_for >= from ? [[r.id, r.planned_for] as const] : []))) : undefined;
   const verdicts = new Map(committed.flatMap((r) => (r.plan_reason?.research == null ? [] : [[r.id, { writeAs: r.plan_write_as ?? null, reason: r.plan_reason }] as const])));
-  const input = { ...load, rows: load.rows.filter(free), subjects: subjectsHeld(kept, load.subjects), at: a.now, from, days, ...(keep === undefined ? {} : { keep }), ...(verdicts.size === 0 ? {} : { verdicts }), ...(carry === undefined ? {} : { carry }) };
+  const input = { ...load, live, rows: load.rows.filter(free), subjects: subjectsHeld(kept, load.subjects), at: a.now, from, days, ...(keep === undefined ? {} : { keep }), ...(verdicts.size === 0 ? {} : { verdicts }), ...(carry === undefined ? {} : { carry }) };
   const order = choose(input), best = new Set([...order.committed, ...order.rejected.filter((r) => r.reason === "after_the_week")].slice(0, WEEK_RESEARCH.rowsMax).map((r) => r.opportunityId));
   return { input, order, best: [...best].flatMap((id) => input.rows.filter((r) => r.id === id)), later, top, from, days, first, waiting };
 }
 
 /** The open ready rows, or those of `rows`, a live page of ours already is, with its search (`liveTwinsOf`), read from stored rows and never ranked. */
 export async function liveTwinIds(siteId: string, now: Date, asNew = false, rows?: readonly OpportunityRow[]): Promise<Map<string, string[]>> {
-  const store = opportunityStore(), [held, live, market, profile] = await Promise.all([rows ?? store.openRankable(siteId), store.refreshPages(siteId).catch(() => []), store.marketFor(siteId).then((read) => read.market, () => null), store.profileForSite(siteId)]);
+  const store = opportunityStore(), [held, live, market, profile] = await Promise.all([rows ?? store.openRankable(siteId), holdingPages(siteId).catch(() => []), store.marketFor(siteId).then((read) => read.market, () => null), store.profileForSite(siteId)]);
   const ready = held.filter((row) => row.status === "open" && row.ready), topTens = await store.topTens([...new Set([...ready.map((row) => row.scan_id), ...live.map((page) => page.row.scanId)])]);
   return liveTwinsOf({ rows: ready, live, market, profile, topTens, at: now }, asNew);
 }
@@ -76,7 +83,7 @@ export async function rankWeek(siteId: string, now: Date): Promise<{ rows: Oppor
 /** `rankWeek`'s ranking once the research is read, minutes later: a row stopped or drafted since is left out, and a date drafted since is not planned again.
  *  Live pages that cannot be read fail the step, which is retried, so no live page's twin is planned. */
 async function rankedEarlier(siteId: string, ranking: string, now: Date): Promise<RankedWeek> {
-  const store = opportunityStore(), week = unpacked(ranking), [rows, drafted, live, zone] = await Promise.all([store.openRankable(siteId), store.draftedPages(siteId, 1), store.refreshPages(siteId), store.siteZone(siteId)]);
+  const store = opportunityStore(), week = unpacked(ranking), [rows, drafted, live, zone] = await Promise.all([store.openRankable(siteId), store.draftedPages(siteId, 1), holdingPages(siteId), store.siteZone(siteId)]);
   const topTens = await topTensFor(week.input.rows, undefined, live.map((page) => page.row.scanId));
   const ids = new Set(rows.map((r) => r.id)), open = (r: OpportunityRow) => ids.has(r.id), from = firstOpenDay(drafted, now, zone);
   return { ...week, from, best: week.best.filter(open), input: { ...week.input, live, topTens, from, rows: week.input.rows.filter(open) } };

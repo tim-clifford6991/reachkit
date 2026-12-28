@@ -79,10 +79,13 @@ export const readSetupScreen = cache(async function readSetupScreen(): Promise<S
   };
 });
 
-/** The title of the free page that goes live first for the signed-in account, or `null`; one that waits for their press does not. */
+/** The title of the free page that goes live first for the signed-in account, or `null`; one that waits for their press, or that they put on their own website, does not. */
 export async function readFreePageTitle(): Promise<string | null> {
-  const bought = await freePageFor((await currentFounder()).domain);
-  return bought === null || bought.unseen ? null : bought.page.title;
+  const { siteId, domain } = await currentFounder(), bought = await freePageFor(domain);
+  if (bought === null || bought.unseen) return null;
+  // Unread, no order is promised.
+  const first = await import("@/lib/free-page/live").then(async (m) => (await m.pageOnOwnSite(siteId)) === null).catch(() => false);
+  return first ? bought.page.title : null;
 }
 
 /** The site's publish time as "4:00 PM", for the week Connect promises; an unread row is `null`, never a guess. */

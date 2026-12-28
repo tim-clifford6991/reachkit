@@ -12,6 +12,7 @@ import { measured, unmeasured } from "../../../src/lib/measure/measured";
 import { marketSetOf } from "../../../src/lib/market/questions/market-set";
 import { deriveOpportunities } from "../../../src/lib/opportunities/derive";
 import { explainChoice } from "../../../src/lib/opportunities/derive/explain";
+import { readOpportunity } from "../../../src/lib/opportunities/row";
 import { fakeCost } from "../cost";
 import { KNOWN, memoryStore, newMemoryState, setStatus, type MemoryState } from "../memory-store";
 import {
@@ -407,6 +408,12 @@ describe("a short site's top-up fills the week and its spares (re-run 9 committe
     await derive(["onboarding email"]);
     const week = await monday();
     expect([week.includes("onboarding email"), week.slice(-old.length).sort()]).toEqual([true, [...old].sort()]);
+
+    // One whose question the free page on the customer's own website answers fills no place; the others still do.
+    const answered = readOpportunity({ ...state.rows.find((row) => row.target_query === "payroll checklist")!, id: "free-page" });
+    setOpportunityStore({ ...memoryStore(state), freePageLive: async () => ({ url: "", publishedAt: day(-3), row: answered, title: "Payroll Checklist", markdown: "" }) });
+    expect((await monday()).sort()).toEqual(week.filter((search) => search !== "payroll checklist").sort());
+    setOpportunityStore(memoryStore(state));
 
     // The next check scores them, and they are planned.
     scores = true;
