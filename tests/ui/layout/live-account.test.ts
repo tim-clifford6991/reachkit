@@ -275,7 +275,7 @@ const STATES: readonly {
       const lines = await page.locator(`[data-testid^="destination-"] .font-mono`).first().evaluate((el) => Math.round(el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight)));
       expect(lines, "lines the address takes").toBeLessThanOrEqual(4);
     },
-    draws: { '[data-testid^="destination-"] .badge': 2 },
+    draws: { '[data-testid^="destination-"] .badge': 1 },
   },
   {
     name: "test customer waiting for its website",
