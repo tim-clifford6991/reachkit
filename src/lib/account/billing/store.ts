@@ -14,6 +14,7 @@
 // It reads through `dbAdmin()` throughout. A tombstoned row is hidden from `db()` by the policy,
 // and the one question this module must still answer about a deleted account is whether to keep
 // serving its pages — a question a policy that hid the row would answer wrong by hiding it.
+import { isOwnerEmail } from "@/lib/account/owner";
 import { dbAdmin, type TablesUpdate } from "@/lib/db";
 import { everyRow } from "@/lib/db/rows";
 import { pagesLive } from "@/lib/measure/publications";
@@ -89,7 +90,7 @@ export type HostingNotice = "access_ended" | "seven_days";
 
 export interface BillingStore {
   /** How many sites' accounts have access at `at` (`accessEndedAt`), of `siteId` alone where given: for one site or, less
-   *  every test site, for the day's spend ceiling. */
+   *  every test site but the owner's own, for the day's spend ceiling. */
   payingSiteCount(at: Date, siteId?: string): Promise<{ ok: true; count: number } | { ok: false }>;
 
   account(userId: string): Promise<{ ok: true; account: BillingRow | null } | { ok: false }>;
@@ -216,7 +217,9 @@ export function supabaseBillingStore(): BillingStore {
         return (siteId === undefined ? sites : sites.eq("id", siteId)).order("id");
       });
       if (error) return { ok: false };
-      return { ok: true, count: data.filter((site) => (siteId !== undefined || !(site.is_test || isTestCustomer(site.domain))) && accessEndedAt(site.users, at) === null).length };
+      // The owner's own site is marked as a test site too, and counts as one.
+      const test = (site: (typeof data)[number]) => isTestCustomer(site.domain) || (site.is_test && !isOwnerEmail(site.users.email));
+      return { ok: true, count: data.filter((site) => (siteId !== undefined || !test(site)) && accessEndedAt(site.users, at) === null).length };
     },
 
     account: (userId) => oneAccount("id", userId),
