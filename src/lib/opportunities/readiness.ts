@@ -80,12 +80,14 @@ export function measuredBand(o: Pick<Opportunity, "volume" | "evidence">, ownRan
   return rightSizedBand({ topTen: target?.topTen, ownRanked, proven, volume: measuredVolume(o.volume), difficulty });
 }
 
-/** Today's band from stored numbers, both ways: a search is too big, or no longer is, as the site's footprint stands now. */
+/** Today's band from stored numbers, as the site's footprint stands now: the one a new topic with them gets. */
 export function rebandFor(o: Opportunity, ownRanked: number, proven: Proof): Winnability | null {
   if (o.family === "fix" || o.fitBand === null) return null;
   const target = "target" in o.evidence ? o.evidence.target : undefined;
   const today = measuredBand(o, ownRanked, proven);
-  return !neverSized({ volume: o.volume, target }) && (today === OUTSIZED) === (o.fitBand === OUTSIZED) ? o.fitBand : today;
+  // A target with neither a top ten's size nor a difficulty may hide a strong top ten, so only "too big" is decided again.
+  const unread = target !== undefined && target.topTen === undefined && target.difficulty.kind === "unmeasured" && !neverSized({ volume: o.volume, target });
+  return unread && (today === OUTSIZED) === (o.fitBand === OUTSIZED) ? o.fitBand : today;
 }
 
 /** The site's own size, or `null` where the read failed, which leaves every stored band alone. */
