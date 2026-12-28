@@ -13,6 +13,7 @@ import { Gift, ShieldCheck } from "lucide-react";
 import { FOUNDING_ENDS_AT, OFFER_CHECKIN_DAYS, OFFER_VIDEO_DAYS } from "@/lib/config/constants";
 import { LEFT_SLOT, SALES, offerSlots, type Phase } from "@/lib/account/offer/launch";
 import { now } from "@/lib/config/now";
+import { turned } from "@/lib/free-page/turn";
 import { copy, type CopyKey } from "@/lib/presentation/copy";
 import { FLOAT } from "@/ui/lift";
 import { HOW_FACTS } from "@/app/(public)/_how/facts";
@@ -178,7 +179,7 @@ function Guarantee(): React.JSX.Element {
 const ScanFirst = (p: { href?: string }): React.ReactNode =>
   p.href === undefined ? null : (
     <a href={p.href} className="link link-primary inline-flex min-h-6 items-center self-start text-sm">
-      {copy("pricing.scan.first")}
+      {turned("pricing.scan.first")}
     </a>
   );
 
@@ -233,7 +234,7 @@ function Panel(p: { arm: (typeof ARMS)[number]; start: React.ReactNode; refused?
       {p.start}
       <Guarantee />
       <ScanFirst href={p.scanFirst} />
-      {p.firstPage !== false && <p className="text-base-content/70 text-center text-sm">{p.firstPage ? linked(copy("offer.free"), copy("offer.free.link")) : copy("offer.free")}</p>}
+      {p.firstPage !== false && <p className="text-base-content/70 text-center text-sm">{p.firstPage ? linked(turned("offer.free"), copy("offer.free.link")) : turned("offer.free")}</p>}
     </div>
   );
 }

@@ -17,6 +17,7 @@ import type { Metadata } from "next";
 import { BadgeCheck, CalendarClock, CircleStop, Clock4, Gift, Globe, Pen, ShieldCheck, Store, TrendingUp, type LucideIcon } from "lucide-react";
 import { Surface } from "@/ui/layout";
 import { WEEK_PLAN } from "@/lib/config/constants";
+import { turnedKey } from "@/lib/free-page/turn";
 import { copy, type CopyKey } from "@/lib/presentation/copy";
 import { PricingCard, REFUSED_IN_QUERY } from "../scan/[domain]/_modules/pricing";
 import { ThreeWays } from "../_how/compare";
@@ -86,7 +87,7 @@ function questions(): readonly Question[] {
     vars,
   });
   return [
-    landing("trial", Gift),
+    { ...landing("trial", Gift), a: turnedKey("landing.faq.trial.a") },
     landing("approve", Pen),
     landing("true", BadgeCheck),
     landing("results", Clock4),

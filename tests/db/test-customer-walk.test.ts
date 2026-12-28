@@ -161,7 +161,7 @@ it("walks from the free scan to the win-back mail and leaves nothing, with nothi
   // No visitor can ask for its scan again, and no card is taken for it.
   const [{ POST: scanDoor }, { SiteBody }, { resolveOrigin }] = await Promise.all([import("@/app/api/scan/route"), import("@/lib/ops/test-site"), import("@/lib/account/checkout/origin")]);
   const asked = await scanDoor(new Request("https://reachkit.example/api/scan", { method: "POST", headers: { "content-type": "application/json", "x-forwarded-for": "203.0.113.9" }, body: JSON.stringify({ value: made.domain }) }));
-  expect(await asked.text()).toContain("no_public_suffix");
+  expect(await asked.text()).toMatch(/no_public_suffix|first-page/);
   const site = (domain: string) => SiteBody.safeParse({ kind: "site", domain, country: "DE", zone: "Europe/Berlin" }).success;
   expect([site("bakery-fixture.com"), site(made.domain)]).toEqual([true, false]);
   expect(await resolveOrigin({ kind: "report", scanId: made.scanId })).toMatchObject({ ok: false });

@@ -45,6 +45,7 @@ import type React from "react";
 import Link from "next/link";
 import { Surface } from "@/ui/layout";
 import type { LucideIcon } from "lucide-react";
+import { turned } from "@/lib/free-page/turn";
 import { copy, type CopyKey } from "@/lib/presentation/copy";
 import { NURTURE_H } from "@/lib/config/constants";
 import {
@@ -140,7 +141,7 @@ function FollowUps(): React.JSX.Element {
           </li>
         ))}
       </ul>
-      <figcaption className="text-base-content/70 text-xs">{copy("legal.follow-ups.note")}</figcaption>
+      <figcaption className="text-base-content/70 text-xs">{turned("legal.follow-ups.note")}</figcaption>
     </figure>
   );
 }

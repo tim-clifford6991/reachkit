@@ -31,6 +31,7 @@
 import type React from "react";
 import { ArrowRight, Menu } from "lucide-react";
 import Link from "next/link";
+import { turned } from "@/lib/free-page/turn";
 import { copy, type CopyKey } from "@/lib/presentation/copy";
 import { Brand } from "@/app/_brand/Brand";
 import { ThemeSwitch } from "@/app/_theme/ThemeSwitch";
@@ -64,7 +65,7 @@ function ctaWords(): CtaWords {
   // Each phase's price is read at its own last moment; the standing price from the last sale's end on.
   const start = (at: number): string => copy("offer.start.priced", { price: priceAt(new Date(at)) });
   return {
-    scan: copy("landing.submit.label"),
+    scan: turned("landing.submit.label"),
     start: { ...Object.fromEntries(SALES.map((sale) => [sale.phase, start(sale.ends - 1)])), standing: start(Math.max(...SALES.map((sale) => sale.ends))) },
     builtAt: now().getTime(),
     overview: copy("first-page.overview"),
@@ -123,7 +124,7 @@ function PhoneMenu(): React.JSX.Element {
             <SignedIn
               out={
                 <>
-                  <ToField className={`${SCAN_LOOK} group-has-[[data-paid],[data-no-sale]]/shell:hidden md:hidden`}>{copy("landing.submit.label")}</ToField>
+                  <ToField className={`${SCAN_LOOK} group-has-[[data-paid],[data-no-sale]]/shell:hidden md:hidden`}>{turned("landing.submit.label")}</ToField>
                   <NavLink href="/signin" at={SIGNIN_AT} className="btn btn-ghost justify-start sm:hidden">
                     {copy("chrome.nav.signin")}
                   </NavLink>

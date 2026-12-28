@@ -11,6 +11,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { fakeDb, type DbQuery } from "./harness";
 
 const db = fakeDb();
+vi.mock("@/lib/free-page/turn", async (original) => ({ ...(await original<object>()), flowOpen: () => false })); // The free page is closed.
 vi.mock("@/lib/db", () => ({ dbAdmin: () => db.client, db: () => db.client }));
 const pending: Promise<void>[] = [];
 vi.mock("next/server", () => ({ after: (task: () => Promise<void>) => void pending.push(task()) }));

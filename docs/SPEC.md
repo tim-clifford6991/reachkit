@@ -43,7 +43,7 @@ Pinned numbers live in `src/lib/config/constants/`. Each section states the outc
 
 ## §1 Landing and marketing
 
-**User gets** Start on every page, or a free scan: one field, no account. Why AI answers matter, what ReachKit does, how to start. One plan on `/pricing` at the day's price, kept while the subscription runs. Cancel in one click. Privacy, terms and imprint one click from every public page.
+**User gets** Start on every page, or one free ask: the free scan until `FREE_PAGE.open`, then the free first page, with no new visitor scan. Reports stay. One plan on `/pricing` at the day's price, kept while the subscription runs. Cancel in one click. Privacy, terms and imprint one click from every public page.
 
 | name | block/warn | outcome protected | ruling |
 |---|---|---|---|
@@ -122,7 +122,7 @@ Pinned numbers live in `src/lib/config/constants/`. Each section states the outc
 
 ## §5 Onboarding
 
-**User gets** Three saved steps after payment, Site · Details · Connect: where the buyers are, the free report's market category and rivals, with the twelve questions read-only, and the one DNS record for the hosted address on a subdomain label they choose. Brand voice shown and editable. The first weekly pass and first page arrive in the background.
+**User gets** Three saved steps after payment, Site · Details · Connect: where the buyers are, the free report's market category and rivals, with the twelve questions read-only, and the one DNS record for the hosted address on a subdomain label they choose. The first weekly pass and first page arrive in the background.
 
 | name | block/warn | outcome protected | ruling |
 |---|---|---|---|

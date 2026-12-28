@@ -91,8 +91,8 @@ export const EXTRA_SEGMENT_VALUES: Readonly<Record<string, readonly string[]>> =
   "[tool]": ["seobility-competitor-analysis"],
   /** An unspent link's line in place of the lead, and a known payment's heading and line. */
   "[arrival]": ["open", "paid"],
-  /** The report that measured nothing, with its date line and with its one offered button; and the report whose free page was refused. */
-  "[domain]": ["unread.example.com", "unread-offered.example.com", "page-refused.example.com"],
+  /** The report that measured nothing, with its date line and with its one offered button; the report whose free page was refused; and a removed one. */
+  "[domain]": ["unread.example.com", "unread-offered.example.com", "page-refused.example.com", "removed.example.com"],
   /** The free page with its notes, being written, not written, taken down (a redirect to its report's removed answer), and both paid states. */
   "[leadId]": ["example-notes", "example-writing", "example-failed", "example-removed", "example-yours", "example-live", "example-flow-reading", "example-flow-writing", "example-flow-page", "example-flow-ask", "example-flow-kept", "example-flow-failed", "example-flow-setup"],
 };

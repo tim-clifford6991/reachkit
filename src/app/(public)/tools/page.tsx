@@ -6,14 +6,14 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowRight, Eye, Globe, ListChecks, Search, Sparkles } from "lucide-react";
 import { bandOf } from "@/lib/measure/bands";
+import { flowOpen, turned, turnedKey } from "@/lib/free-page/turn";
 import type { ToolSlug } from "@/lib/analytics/ref";
 import { copy, type CopyKey } from "@/lib/presentation/copy";
 import { PUBLIC_ROUTE_SEO } from "../_seo/routes";
 import { staticMetadata } from "../_seo/metadata";
-import { ScanForm } from "../_landing/ScanForm";
-import { scanFormWords } from "../_landing/scan-form-words";
+import { WebsiteField } from "../_landing/WebsiteField";
 import { EXAMPLES } from "../_how/specimen";
-import { ExampleTag } from "../_how/visuals";
+import { ExampleTag, FinishedPage } from "../_how/visuals";
 import { BAND, LibraryPage, Tile, Compare } from "../_library/parts";
 import { onPageChecks } from "./_check/checks";
 import { EXAMPLE_META, EXAMPLE_ON_PAGE, EXAMPLE_READABLE } from "./_check/example";
@@ -152,11 +152,11 @@ export default function ToolsPage(): React.JSX.Element {
       aside={
         <div className={`${CARD} border-primary/30 bg-primary/5 border-[1.5px]`}>
           <div className="card-body gap-3">
-            <CardHead icon={Search} name="tools.scan.name" solid />
-            <ScanExample />
-            <p>{copy("tools.scan.line")}</p>
-            <ScanForm words={scanFormWords()} />
-            <p className={SMALL}>{copy("landing.hero.assurance")}</p>
+            <CardHead icon={Search} name={turnedKey("tools.scan.name")} solid />
+            {flowOpen() ? <FinishedPage /> : <ScanExample />}
+            <p>{turned("tools.scan.line")}</p>
+            <WebsiteField />
+            <p className={SMALL}>{turned("landing.hero.assurance")}</p>
           </div>
         </div>
       }

@@ -13,6 +13,7 @@
 import type React from "react";
 import { Suspense } from "react";
 import Link from "next/link";
+import { turned } from "@/lib/free-page/turn";
 import { copy } from "@/lib/presentation/copy";
 import { Brand } from "@/app/_brand/Brand";
 import { readOwnArticles } from "./own-articles";
@@ -81,7 +82,7 @@ export function Footer(): React.JSX.Element {
               a stranger came for, and the only column entry that was missing. Its word is the header
               CTA's own key, not a second spelling of it. */}
           <Link href="/" className={LINK}>
-            {copy("chrome.cta.scan")}
+            {turned("landing.submit.label")}
           </Link>
           <Link href="/how-it-works" className={LINK}>
             {copy("chrome.nav.works")}
