@@ -58,7 +58,8 @@ it("a date holds one draft whatever its state, dateless drafts are no duplicates
   draft("d", "generating", "null");
   expect(() => psql(["-v", "ON_ERROR_STOP=1", "-c", `update drafts set grounded_fact = '{"passage":"Two.","url":"https://a.example"}' where id = '${first}';`])).toThrow();
 });
-it("the access gate: the owner's account has access with its term over, a customer's in the same state has none, and the day's count agrees", async () => {
+// Longer than its own wait for PostgREST to read the new schema.
+it("the access gate: the owner's account has access with its term over, a customer's in the same state has none, and the day's count agrees", { timeout: 20_000 }, async () => {
   psql(["-v", "ON_ERROR_STOP=1", "-c", "notify pgrst, 'reload schema';"]);
   const seed = (email: string, status: string, through: string, deleted = "null"): string => {
     const sql = `insert into users (email, plan_status, paid_through, deleted_at) values ('${email}', '${status}', now() + interval '${through}', ${deleted}) returning id;`;
