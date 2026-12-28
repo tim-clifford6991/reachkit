@@ -71,6 +71,18 @@ describe("a customer's 30 days", () => {
     expect([netEurCents, leftEurCents].map((value) => Number(value.toFixed(4)))).toEqual([10000, 8713.2]);
   });
 
+  it("are set against the price Stripe charges, else the sign-up day's, a customer at a loss first", () => {
+    const made = (day: string) => new Date(`${day}T12:00:00.000Z`);
+    const payers = new Map([
+      ["late", { since: made("2027-01-16"), chargedCents: 4900 }], // checkout before the price change, account after it
+      ["back", { since: made("2026-11-01"), chargedCents: 7900 }], // cancelled, and back at the new price
+      ["mute", { since: made("2026-11-01"), chargedCents: null }],
+    ]);
+    const rows = [["back", "900"], ["late", "5500"], ["mute", "800"], ["free", "9000"]].map(([site_id, estimated_cents]) => line({ day: "2027-01-20", site_id, segment: null, estimated_cents: estimated_cents! }));
+    const read = costPage({ now: made("2027-01-20"), rows, vendorDays: [], domains: new Map(), payers });
+    expect(read.customers.map((c) => [c.siteId, c.priceEurCents, c.priceRead, c.leftEurCents < 0])).toEqual([["late", 4900, true, true], ["free", 7900, false, true], ["back", 7900, true, false], ["mute", 4900, false, false]]);
+  });
+
   it("split into articles, scans, edits and calls tied to no article, each call once", () => {
     const call = (a: Partial<CallRow>): CallRow => ({ scan_id: "week", draft_id: null, activity: "weekly", source: "serp/google/organic", cost_cents: "1.0000", billed_cents: null, ...a });
     const draft = { title: "A page", state: "published", scheduled_for: "2026-10-16", created_at: "2026-10-16T08:00:00Z", carried_cents: 0, test: null, correction: null };
