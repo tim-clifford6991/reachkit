@@ -19,11 +19,12 @@ vi.mock("next/cache", async () => (await import("../journeys/harness")).nextCach
 const { provisionFromPayment } = await import("@/lib/account/provisioning/provision");
 const { paymentsWithoutAccounts } = await import("@/lib/account/provisioning/due-work");
 const { onSubscriptionEvent } = await import("@/lib/account/billing");
+const { accountStore } = await import("@/lib/account/store");
 const { deleteAccount } = await import("@/lib/account/lifecycle");
 const { lifecycleStore } = await import("@/lib/account/lifecycle/store");
 const { newStripeDouble, stripeDouble, subscriptionDouble } = await import("../account/stripe-double");
 const { addAuthUser, fakeIdentityAuth, newFakeAuth } = await import("../account/identity/fake-auth");
-const { setIdentityAuth, setLifecycleStore, setStripe } = await import("../stores");
+const { setAccountStore, setIdentityAuth, setLifecycleStore, setStripe } = await import("../stores");
 
 const DAY = 86_400_000;
 const inDays = (days: number): Date => new Date(Date.now() + days * DAY);
@@ -225,6 +226,26 @@ it("a website that has another customer is refused in Settings, also when two sa
 
   run(`update users set plan_status = 'canceled', paid_through = now() - interval '1 day', cancelled_at = now() where id = '${first.userId}';`);
   expect(await save(second, "tiler-three.com")).toMatchObject({ ok: true });
+});
+
+it("a refused website goes back without undoing a newer save, and one that can't go back is told to the owner", async () => {
+  const { saveCategory, saveDomain } = await import("@/lib/market/changes");
+  const { siteId } = await customer("roofer");
+  run(`update sites set domain = 'roofer.example', category = 'roofing' where id = '${siteId}';`);
+  const store = accountStore();
+  /** Free at the first look, another's at the second, with `meanwhile` landing between the two. */
+  const refused = async (meanwhile: () => unknown) => {
+    let looks = 0;
+    setAccountStore({ ...store, domainHeld: async () => ((looks += 1) === 1 ? { ok: true, by: [] } : (await meanwhile(), { ok: true, by: ["0"] })) });
+    expect(await saveDomain({ siteId, domain: "roofer-new.com" }).finally(() => setAccountStore(null))).toEqual({ ok: false, because: "held" });
+    return psqlRows(`select domain, category from sites where id = '${siteId}';`)[0];
+  };
+  expect(await refused(() => saveCategory({ siteId, category: "guttering" }))).toEqual(["roofer.example", "guttering"]);
+  expect(await refused(() => run(`update sites set domain = 'roofer-newer.com' where id = '${siteId}';`))).toEqual(["roofer-newer.com", "guttering"]);
+  expect(toldShared()).toBe(0);
+  const down = (input: RequestInfo | URL, init?: RequestInit) => (init?.method === "PATCH" ? Promise.resolve(new Response('{"message":"down"}', { status: 500 })) : loopbackFetch(input, init));
+  await refused(() => vi.stubGlobal("fetch", down)).finally(() => vi.stubGlobal("fetch", loopbackFetch));
+  expect(toldShared()).toBe(1);
 });
 
 async function vendorEnds(id: string): Promise<void> {
