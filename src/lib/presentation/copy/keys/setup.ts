@@ -29,7 +29,9 @@ export const SETUP_COPY = Object.freeze({
   /** It says the address cannot be reached, names one way to reach a person, and tells the founder
    * they can cancel without finishing setup. */
   "setup.address.refused.unreachable": "We can’t reach that website. Check the spelling, or write to hello@reachkit.app for help.",
-  "setup.address.refused.held": "This website already has a ReachKit account. For another website, change the address above. If you paid twice or can’t get in, write to hello@reachkit.app and we’ll help. If the account is yours, sign in with its email, not the one you just paid with.",
+  "setup.address.refused.held": "This website already has a ReachKit account. For another website, change the address above.",
+  "setup.address.refused.held.yours": "If it’s yours, sign in with its email, not the one you just paid with.",
+  "setup.address.refused.held.help": "Paid twice, or can’t get in? Write to hello@reachkit.app and we’ll help.",
   "setup.address.missing": "Enter your website to start.",
 
   // ── Destination ──────────────────────────────────────────
