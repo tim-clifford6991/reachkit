@@ -16,7 +16,10 @@ export type FetchOutcome =
        * asked for it (`keepRaw`, the free scan's logo read). */
       raw?: Buffer }
   | { ok: false; reason: 'dns' | 'refused' | 'timeout' | 'too_large' | 'blocked_by_policy'
-              | 'robots_disallowed' | 'status'; status?: number; url: string; readAt: Date }
+              | 'robots_disallowed' | 'status'; status?: number; url: string; readAt: Date;
+      /** With `refused`: the server took the connection, and then its certificate is not one for this address, or it broke
+       * off. Absent where nothing took it, so only then may a caller say that nothing answers here. */
+      connected?: true }
 
 /** Declared here because `readRobots` produces it and this is the one module that reads a
  * `robots.txt`. The measured robots shape is declared here for `measureDomain`, `verdictOf` and

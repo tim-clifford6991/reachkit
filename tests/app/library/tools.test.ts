@@ -100,6 +100,31 @@ describe("the hourly brake", () => {
     expect(read).toEqual({ ok: false, problem: "limit" });
     expect(asked).toEqual(["https://fixture.supabase.co/rest/v1/rpc/take_rate_limits"]);
   });
+
+  it("reads a website however its address was typed, under one check, and shows the address that opened", async () => {
+    vi.stubGlobal("fetch", () => Promise.resolve(new Response("true", { status: 200, headers: { "content-type": "application/json" } })));
+    const read = async (typed: string, opens: string, shut = false, home = false) => {
+      const asked = vi.spyOn(fetcher, "safeFetch").mockImplementation(async (url) =>
+        url.startsWith(opens)
+          ? shut ? { ok: false, reason: "robots_disallowed", url, readAt: new Date(0) } : { ok: true, status: 200, url, html: PAGE, bytes: 1, readAt: new Date(0), headers: {} }
+          : { ok: false, reason: "refused", url, readAt: new Date(0) }
+      );
+      const page = await readPage(typed, new Headers({ "x-forwarded-for": "203.0.113.9" }), home);
+      const urls = asked.mock.calls.map(([url]) => url);
+      // One limit for every form, or a slow website would hold the visitor once for each.
+      expect(new Set(asked.mock.calls.map(([, opts]) => opts?.signal)).size).toBe(1);
+      expect(asked.mock.calls[0]![1]?.signal).toBeInstanceOf(AbortSignal);
+      asked.mockRestore();
+      return [page.ok || page.problem === "read" || page.problem === "robots" ? page.url : null, page.ok, urls.length];
+    };
+    expect(await read("example.com/menu", "https://example.com")).toEqual(["https://example.com/menu", true, 1]);
+    expect(await read("example.com/menu", "https://www.")).toEqual(["https://www.example.com/menu", true, 2]);
+    expect(await read("www.example.com/menu", "https://example.com", false, true)).toEqual(["https://example.com/", true, 2]);
+    expect(await read("www.example.com", "http://example.com")).toEqual(["http://example.com/", true, 4]);
+    expect(await read("http://example.com", "https://example.com")).toEqual(["https://example.com/", true, 3]);
+    expect(await read("example.com", "https://www.", true)).toEqual(["https://www.example.com/", false, 2]);
+    expect(await read("example.com", "nothing")).toEqual(["https://example.com/", false, 4]);
+  });
 });
 
 describe("a tool's tag on the scan it leads to", () => {

@@ -131,7 +131,7 @@ type HopResult =
   | { kind: "redirect"; status: number; location: string }
   | { kind: "too_large" }
   | { kind: "timeout" }
-  | { kind: "refused" }
+  | { kind: "refused"; connected: boolean }
   | { kind: "status" };
 
 type ResolveResult =
@@ -212,6 +212,7 @@ function performRequest(
     const hostHeader = targetUrl.port !== "" ? `${hostname}:${targetUrl.port}` : hostname;
 
     let settled = false;
+    let connected = false;
     const settle = (result: HopResult) => {
       if (settled) return;
       settled = true;
@@ -277,10 +278,15 @@ function performRequest(
         }
         settle({ kind: "final", status, headers: res.headers, body: Buffer.concat(chunks) });
       });
-      res.on("error", () => settle({ kind: "refused" }));
+      res.on("error", () => settle({ kind: "refused", connected: true }));
     });
 
-    req.on("error", () => settle({ kind: "refused" }));
+    // A socket kept from an earlier request is connected already.
+    req.on("socket", (socket) => {
+      if (socket.connecting) socket.once("connect", () => void (connected = true));
+      else connected = true;
+    });
+    req.on("error", () => settle({ kind: "refused", connected }));
 
     const timer = setTimeout(() => {
       req.destroy();
@@ -393,7 +399,7 @@ export async function safeFetch(url: string, opts?: SafeFetchOpts): Promise<Fetc
     }
     if (result.kind === "refused") {
       logFetch(currentUrl.hostname, "refused", null, 0, Date.now() - start);
-      return fail("refused", hopUrlString, readAt);
+      return { ...fail("refused", hopUrlString, readAt), ...(result.connected ? { connected: true as const } : {}) };
     }
     if (result.kind === "status") {
       logFetch(currentUrl.hostname, "status", null, 0, Date.now() - start);

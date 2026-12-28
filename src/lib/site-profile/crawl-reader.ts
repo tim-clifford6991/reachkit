@@ -77,6 +77,11 @@ export class BoundedReader {
     this.delayMs = Math.min(crawlDelayMs(policy, ROBOTS_TOKENS), SITE_PROFILE.CRAWL_DELAY_MAX_MS);
   }
 
+  /** The sitemaps the document at this address's origin names. */
+  async sitemapsOf(url: string): Promise<readonly string[]> {
+    return (await this.policyFor(url))?.sitemaps ?? [];
+  }
+
   /** Whether the site's robots.txt lets this reader fetch the address. A
    *  document that could not be read decides nothing — `safeFetch`'s own
    *  rule — so the address is allowed. */
