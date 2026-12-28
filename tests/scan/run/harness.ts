@@ -172,6 +172,19 @@ export function fakeDb(): FakeDb {
   return db;
 }
 
+/** Answers `job_error_mails` as its primary key does: the first claim of a key gets its row back, a released one is free again. */
+export function claimsOnce(): NonNullable<FakeDb["answer"]> {
+  const held = new Set<string>();
+  return ({ table, verb, values, filters }) => {
+    if (table !== "job_error_mails") return null;
+    const { job_id, error_name, day } = values ?? Object.fromEntries(filters);
+    const key = JSON.stringify([job_id, error_name, day]);
+    if (verb === "delete") return held.delete(key), [];
+    if (held.has(key)) return [];
+    return held.add(key), [{ job_id }];
+  };
+}
+
 /** Every `stage_transition` line the run wrote, in order, as
  *  `"<stage>:<enter|done>"`. `stages.ts` is the only writer of that event. */
 export function captureStages(): { lines: string[]; restore: () => void } {

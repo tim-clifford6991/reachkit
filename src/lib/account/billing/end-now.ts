@@ -74,7 +74,7 @@ export async function endSubscriptionNow(
 }
 
 /** Stripe answers what has already ended, or a customer it no longer holds, as missing: there is nothing left to stop. */
-function unlessMissing(error: unknown): void {
+export function unlessMissing(error: unknown): void {
   if ((error as { code?: unknown }).code !== "resource_missing") throw error;
 }
 

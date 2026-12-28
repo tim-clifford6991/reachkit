@@ -146,6 +146,17 @@ export const MAIL_COPY = Object.freeze({
   "mail.account.second_purchase.preheader": "You still have one subscription.",
   "mail.account.no_second_subscription": "A second payment from this address went through, but it bought no second subscription. You still have one account, one site and one running subscription; nothing else was created.",
 
+  // Their running subscription is one they had cancelled, so a second purchase likely meant to keep it.
+  "mail.account.second_purchase.ends_on": "Your running subscription ends on {date}. To keep it, press Resume My Subscription in Settings.",
+
+  // A customer whose account had ended, whose card had failed or who had deleted, and whose new payment brought it back.
+  "mail.cameBack.subject": "Your account is running again",
+  "mail.cameBack.line": "Your payment went through. Your account and website are back, with your settings as you left them.",
+  "mail.cameBack.one": "Your new subscription is the only one running. Any earlier one has ended.",
+  "mail.cameBack.pages": "Your pages are live, at the same addresses as before.",
+  "mail.cameBack.paused": "Publishing is off, so no new pages go live. Turn it on in Settings.",
+  "mail.cameBack.dns": "If you deleted our DNS record, add it again so your pages open.",
+
   // The one way to reach a person. One key, so the address is written once.
   "mail.account.reach_a_person": "To reach a person, reply to this mail.",
 

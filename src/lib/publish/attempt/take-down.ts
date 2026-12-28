@@ -9,10 +9,11 @@
 // edge, from any of them. No row is deleted and no text edited.
 import { after } from "next/server";
 import { dbAdmin } from "@/lib/db";
+import { everyRow } from "@/lib/db/rows";
 import { adapterFor as defaultAdapterFor } from "../destinations";
 import type { AnnounceSend } from "../destinations/hosted/announce";
 import { transition } from "../machine";
-import { canPutBack, PUT_BACK_REASON, TAKE_DOWN_REASON } from "../take-down/standing";
+import { canPutBack, PUT_BACK_REASON, TAKE_DOWN_REASON, wentWithAccount } from "../take-down/standing";
 import type {
   Actor,
   DestinationAdapter,
@@ -61,7 +62,7 @@ export async function takeDown(a: { draftId: string; userId: string; at?: Date; 
     const result = await unpublish({ ...own, ...(a.deps?.adapterFor === undefined ? {} : { adapterFor: a.deps.adapterFor }) });
     if (!result.ok) return { ok: false, refused: "failed" };
   }
-  if (row.destination === "hosted") await announceAfterResponse(row.site_id, row.live_url, a.deps?.announce);
+  if (row.destination === "hosted") await announceAfterResponse(row.site_id, [row.live_url], a.deps?.announce);
 
   // A draft left behind is answered as failed, so the next press finishes it.
   const settled = await moveAll([down.draft_id, ...replaced], "unpublished", by, { at, reason: TAKE_DOWN_REASON });
@@ -132,14 +133,49 @@ export async function putBack(a: { draftId: string; userId: string; at?: Date; d
   if (destination === "hosted") invalidateHosted({ siteId: row.site_id, publicationId: row.id });
   const settled = await moveAll(open, "published", by, { at, reason: PUT_BACK_REASON });
 
-  if (destination === "hosted") await announceAfterResponse(row.site_id, row.live_url, a.deps?.announce);
+  if (destination === "hosted") await announceAfterResponse(row.site_id, [row.live_url], a.deps?.announce);
   return settled ? { ok: true } : { ok: false, refused: "failed" };
 }
 
+/** A deleted account paid for again: every page its deletion took down is live again at its address, each version as it
+ *  stood; one the never-claim list now forbids stays down. `false` where a later try still has a page to finish. */
+export async function putBackWithAccount(a: { siteId: string; userId: string; at?: Date; deps?: TakeDownDeps }): Promise<boolean> {
+  const at = a.at ?? new Date();
+  const by: Actor = { kind: "customer", userId: a.userId };
+  const drafts = await everyRow(() => dbAdmin().from("drafts").select("id, transitions").eq("site_id", a.siteId).eq("state", "unpublished").order("id"));
+  if (drafts.error !== null) return false;
+  const down = drafts.data.filter((each) => wentWithAccount(each.transitions) && canPutBack(each.transitions, at));
+  if (down.length === 0) return true;
+  const rows = await everyRow(() => dbAdmin().from("publications").select(PUBLICATION_COLUMNS).eq("site_id", a.siteId).not("live_url", "is", null).order("id"));
+  if (rows.error !== null) return false;
+
+  const { claimRecheckOutstanding } = await import("@/lib/generate");
+  const back: string[] = [];
+  let all = true;
+  for (const { id } of down) {
+    // A row already live is an earlier try that stopped before its draft moved.
+    const row = rows.data.find((each) => each.draft_id === id && (isLive(each) || each.unpublish_outcome === "removed"));
+    if (row === undefined || (await claimRecheckOutstanding(id))) continue;
+    if (!isLive(row)) {
+      const restored = await (a.deps?.adapterFor ?? defaultAdapterFor)(row.destination as DestinationKind)?.restore({ id: row.id, siteId: a.siteId });
+      const written = restored?.ok === true ? await dbAdmin().from("publications").update({ unpublished_at: null, unpublish_outcome: null }).eq("id", row.id) : null;
+      if (written === null || written.error !== null) {
+        all = false;
+        continue;
+      }
+    }
+    if (row.destination === "hosted") back.push(row.live_url!);
+    all = (await transition(id, "published", by, { at, reason: PUT_BACK_REASON })).ok && all;
+  }
+  invalidateHosted({ siteId: a.siteId });
+  if (back.length > 0) await announceAfterResponse(a.siteId, back, a.deps?.announce);
+  return all;
+}
+
 /** SPEC §7's one ping per change, sent once the press has its answer; outside a request scope it is awaited in place. */
-async function announceAfterResponse(siteId: string, liveUrl: string, send: AnnounceSend | undefined): Promise<void> {
+async function announceAfterResponse(siteId: string, urls: readonly string[], send: AnnounceSend | undefined): Promise<void> {
   const { announceHosted } = await import("../destinations/hosted/announce");
-  const ping = () => announceHosted({ siteId, urls: [liveUrl], ...(send === undefined ? {} : { send }) });
+  const ping = () => announceHosted({ siteId, urls, ...(send === undefined ? {} : { send }) });
   try {
     after(ping);
   } catch {

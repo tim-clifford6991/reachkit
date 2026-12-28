@@ -56,13 +56,11 @@ export const LIVE_SCHEMA_TESTS = [
   "tests/db/job-days.test.ts",
   // The daily check's runway query, run on seeded rows.
   "tests/db/runway.test.ts",
-  // Every table that refers to a purged table is purged before it, no delete cascades, one draft a date.
+  // Every table that refers to a purged table is purged before it, no delete cascades, one draft a date, the sealed sign-in link out of reach.
   "tests/db/purge-order.test.ts",
   // Issue 1478: every ledger row's site, activity, draft and outcome, the
   // roll-ups derived from the ledger, `vendor_days` and `cost_site_day`.
   "tests/costs/attribution-schema.test.ts",
-  // The sealed sign-in link, out of every customer session's reach.
-  "tests/account/identity/signin-links-schema.test.ts",
   // The shared abuse-limit count, its windows, sweep and grants.
   "tests/db/rate-limits.test.ts",
   "tests/db/known-content-replace.test.ts",
@@ -74,6 +72,8 @@ export const LIVE_SCHEMA_TESTS = [
   "tests/scripts/panel-evidence-load.test.ts",
   // The test customer walked start to delete, every purchase refused.
   "tests/db/test-customer-walk.test.ts",
+  // A customer whose account ended, whose card failed or who deleted gets it back by paying again; one still running is refunded.
+  "tests/db/paying-again.test.ts",
   // The free first page: one paid write a website, one page an address, and the bought page never written again.
   "tests/db/free-page.test.ts",
 ];

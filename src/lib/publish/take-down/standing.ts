@@ -1,13 +1,15 @@
 // SPEC §6, §7 — whose a live page is: the customer edited it, stopped a refresh of it, or took it down, read off the
 // draft's transitions (§9's `published → unpublished` with the customer as actor and reason `take_down`). Derived here
 // alone, so the put-back window, the machine's one guard, readiness and the planners cannot disagree.
-import { TAKE_DOWN } from "@/lib/config/constants";
+import { ERASURE_DAYS, TAKE_DOWN } from "@/lib/config/constants";
 import { DAY_MS } from "@/lib/scan/weekly/week";
 import type { State, TransitionRecord, UnpublishOutcome } from "../types";
 
 /** The reasons the customer's take-down and put-back are recorded under. */
 export const TAKE_DOWN_REASON = "take_down";
 export const PUT_BACK_REASON = "put_back";
+/** The reason a deleted account's pages are taken down under: they come back with the account, and only with it. */
+export const ACCOUNT_DELETED_REASON = "account_deleted";
 
 function asRecords(transitions: unknown): readonly Partial<TransitionRecord>[] {
   return Array.isArray(transitions) ? (transitions as Partial<TransitionRecord>[]) : [];
@@ -15,6 +17,12 @@ function asRecords(transitions: unknown): readonly Partial<TransitionRecord>[] {
 
 function isTakeDown(record: Partial<TransitionRecord> | undefined): boolean {
   return record?.to === "unpublished" && record.reason === TAKE_DOWN_REASON && record.actor?.kind === "customer";
+}
+
+/** Whether the page's last move is its account's deletion. */
+export function wentWithAccount(transitions: unknown): boolean {
+  const last = asRecords(transitions).at(-1);
+  return last?.to === "unpublished" && last.reason === ACCOUNT_DELETED_REASON && last.actor?.kind === "customer";
 }
 
 /** Whether the customer ever took this page down, put back since or not; such a page is never refreshed or re-checked. */
@@ -68,13 +76,14 @@ export async function holdFor(draftId: string): Promise<Hold | null> {
   }
 }
 
-/** `TAKE_DOWN.PUT_BACK_DAYS` after a last move that is the customer's take-down; otherwise `null`. */
+/** `TAKE_DOWN.PUT_BACK_DAYS` after a last move that is the customer's take-down, or the days a deleted account is kept; otherwise `null`. */
 export function putBackUntil(transitions: unknown): Date | null {
   const records = asRecords(transitions);
   const last = records[records.length - 1];
-  if (!isTakeDown(last) || typeof last?.at !== "string") return null;
+  const days = isTakeDown(last) ? TAKE_DOWN.PUT_BACK_DAYS : wentWithAccount(transitions) ? ERASURE_DAYS : null;
+  if (days === null || typeof last?.at !== "string") return null;
   const at = Date.parse(last.at);
-  return Number.isNaN(at) ? null : new Date(at + TAKE_DOWN.PUT_BACK_DAYS * DAY_MS);
+  return Number.isNaN(at) ? null : new Date(at + days * DAY_MS);
 }
 
 /** Whether a put-back is open at `now`. */

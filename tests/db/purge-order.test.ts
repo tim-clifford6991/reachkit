@@ -34,6 +34,15 @@ it("a deleted customer's kept contact: no customer session reaches it, and it ho
   }
   expect(value("select string_agg(column_name, ',' order by column_name) from information_schema.columns where table_name = 'churned_contacts';")).toBe("churned_at,email,name,reason");
 });
+it("a sealed sign-in link is out of every customer session's reach, its own account's too", () => {
+  const value = (sql: string): string | undefined => psqlRows(sql)[0]?.[0];
+  expect([value("select relrowsecurity from pg_class where oid = 'public.signin_links'::regclass;"), value("select count(*) from pg_policies where tablename = 'signin_links';")]).toEqual(["t", "0"]);
+  for (const role of ["anon", "authenticated"]) {
+    for (const privilege of ["select", "insert", "update", "delete", "truncate", "references", "trigger"]) expect(value(`select has_table_privilege('${role}', 'signin_links', '${privilege}');`)).toBe("f");
+  }
+  for (const privilege of ["select", "insert", "update", "delete"]) expect(value(`select has_table_privilege('service_role', 'signin_links', '${privilege}');`)).toBe("t");
+  expect(value("select count(*) from information_schema.columns where table_schema = 'public' and table_name = 'users' and column_name like 'signin_link%';")).toBe("0");
+});
 it("a date holds one draft whatever its state, dateless drafts are no duplicates, and a grounded passage is written once", () => {
   const add = (sql: string): string => psqlRows(`${sql} returning id;`)[0]![0]!;
   const user = add("insert into users (email, plan_status) values ('one-a-date@example.com', 'active')");

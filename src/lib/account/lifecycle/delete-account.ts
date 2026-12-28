@@ -32,6 +32,7 @@ import { ERASURE_DAYS } from "@/lib/config/constants";
 import { formatMailDate } from "@/lib/mail/blocks/format";
 import { oweMail } from "@/lib/mail/unsent";
 import { invalidateHosted } from "@/lib/publish/destinations/hosted/cache";
+import { ACCOUNT_DELETED_REASON } from "@/lib/publish/take-down/standing";
 import { DAY_MS } from "@/lib/scan/weekly/week";
 import { endSubscriptionNow } from "../billing";
 import { sendGoodbye } from "./goodbye";
@@ -71,7 +72,7 @@ export async function deleteAccount(a: {
   if (!ended.ok) return { ok: false, reason: "subscription" };
 
   // 2 — the take-down.
-  const takenDown = await unpublishEverything({ siteId: a.siteId, userId, now });
+  const takenDown = await unpublishEverything({ siteId: a.siteId, userId, now, reason: ACCOUNT_DELETED_REASON });
   if (!takenDown.ok) return { ok: false, reason: "unpublish" };
 
   // 3 — the tombstone and the promised date, stored rather than computed.

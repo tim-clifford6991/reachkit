@@ -34,7 +34,7 @@ export const STATES: readonly State[] = Object.freeze([
  *  - `needs_attention → publishing`: an expired credential is a state, and the held queue resumes into its publish;
  *  - `needs_attention → skipped`: no page is left in a state it has no way out of;
  *  - `needs_attention → in_review`: a stopped page that now passes every hard rule (SPEC §7 A stopped page re-checked at 0¢);
- *  - `unpublished → published`: the customer's put-back of their own take-down (`put_back_window`).
+ *  - `unpublished → published`: the customer's put-back of their own take-down or deletion (`put_back_window`).
  * Nothing leaves `skipped` and nothing enters `planned`, so a page the customer stopped never reaches a destination.
  */
 export const TRANSITIONS: readonly (readonly [State, State])[] = Object.freeze([
@@ -88,7 +88,8 @@ export type GuardId =
   | "within_ceilings"
   /** every edge whose target is `publishing`. */
   | "destination_working"
-  /** unpublished → published: the page's last move is its customer's own take-down, inside `TAKE_DOWN.PUT_BACK_DAYS`. */
+  /** unpublished → published: the page's last move is its customer's own take-down, inside `TAKE_DOWN.PUT_BACK_DAYS`,
+   *  or the deletion of an account since paid for again, inside `ERASURE_DAYS`. */
   | "put_back_window"
   /** A system update of a live page: the customer does not hold it (SPEC §6, §7). */
   | "page_not_customers";
