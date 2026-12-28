@@ -11,7 +11,7 @@ import { isResting, isRetarget, OUTSIZED, type Winnability } from "./types";
 import { rightSizedBand } from "./winnability/band";
 import { outcomeOf } from "@/lib/measure/partition";
 import { ownSizeOf, proofOf, type Proof } from "./winnability/bars";
-import type { KnownMatch, KnownPage } from "@/lib/known-content/types";
+import type { KnownPage } from "@/lib/known-content/types";
 import type { MarketConclusion } from "@/lib/market/infer/types";
 import { queryKey } from "./cluster";
 import { measuredVolume, neverSized } from "./intent";
@@ -24,8 +24,8 @@ export interface ReadinessContext {
   now: Date;
   /** Whether the site's destination can deliver an update of the page at this address. */
   canUpdate: (url: string) => boolean;
-  /** The page this site already has on the row's topic, resolved before the loop so `eligible` stays pure. */
-  coveredBy: (o: Opportunity) => KnownMatch | null;
+  /** Whether this site already has a page on the row's topic, resolved before the loop so `eligible` stays pure. */
+  covered: (o: Opportunity) => boolean;
   /** Whether the row was found for a market since changed and waits for its fit; absent, none waits. */
   waits?: (o: Opportunity) => boolean;
 }
@@ -35,7 +35,7 @@ export function eligible(o: Opportunity, ctx: ReadinessContext): UnreadyReason |
   if (isResting(o, ctx.now)) return "resting";
   if (o.family === "improve" && !ctx.canUpdate(o.targetRef)) return "destination_cannot_address";
   // A topic a page of the site covers is not written again.
-  if (o.family !== "improve" && ctx.coveredBy(o) !== null) return "destination_cannot_address";
+  if (o.family !== "improve" && ctx.covered(o)) return "destination_cannot_address";
   // Fit ranks a row; only a search the business does not sell is held, or one not yet judged for a changed market. Any other unscored one ranks as a 2.
   if (o.family !== "fix" && ((o.businessFit ?? TOPIC_FIT.gate) < TOPIC_FIT.gate || ctx.waits?.(o) === true)) return "low_fit";
   return null;
@@ -92,10 +92,10 @@ function ownRankedOf(report: StoredReport | null): number | null {
   return own === undefined || !outcomeOf(own).read ? null : ownSizeOf(own, proofOf(report));
 }
 
-/** The search each live page of ours was written for, by its address; none where the pages cannot be read. */
-export async function liveSearches(siteId: string): Promise<Map<string, string>> {
-  const pages = await opportunityStore().refreshPages(siteId).catch(() => []);
-  return new Map(pages.flatMap((page) => (page.row.targetQuery === null ? [] : [[addressKey(page.url), queryKey(page.row.targetQuery)] as const])));
+/** The search each live page of ours was written for, by its address; `null` where the pages cannot be read. */
+export async function liveSearches(siteId: string): Promise<Map<string, string> | null> {
+  const pages = await opportunityStore().refreshPages(siteId).catch(() => null);
+  return pages && new Map(pages.flatMap((page) => (page.row.targetQuery === null ? [] : [[addressKey(page.url), queryKey(page.row.targetQuery)] as const])));
 }
 
 /** What the same-question judgement is asked of a page near a topic, and `evidence.uncovered` holds: the search a live
@@ -103,22 +103,27 @@ export async function liveSearches(siteId: string): Promise<Map<string, string>>
 export const askedAs = (page: KnownPage, searchAt: ReadonlyMap<string, string>): string | null =>
   page.url === null ? null : (searchAt.get(addressKey(page.url)) ?? (page.source === "site" ? queryKey(page.title) || null : null));
 
-/** The page the site already has near each row's topic, fetched by every search the row answers and its title, less a
- *  live page judged not to answer it; an unreadable index refuses no topic. */
-async function coveredTopics(siteId: string, rows: readonly Opportunity[], market: MarketConclusion | null, domain: string | null): Promise<Map<string, KnownMatch>> {
-  const out = new Map<string, KnownMatch>();
+/** The rows a page the site already has may answer: one near the topic, fetched by every search the row answers and its
+ *  title, less a live page judged not to answer it, or a live page a pass judged one question with it (`judged`),
+ *  however its words differ. An unreadable index refuses no topic; unreadable live pages free none judged so. */
+async function coveredTopics(siteId: string, rows: readonly Opportunity[], market: MarketConclusion | null, domain: string | null): Promise<Set<string>> {
+  const out = new Set<string>();
   const { alreadyCovered, productsOf } = await import("@/lib/known-content/match");
   const store = opportunityStore();
   const names = domain === null ? [] : productsOf(domain, market);
-  const searchAt = rows.some((o) => o.evidence.uncovered !== undefined) ? await liveSearches(siteId) : new Map<string, string>();
+  const read = rows.some((o) => o.evidence.uncovered !== undefined || o.evidence.judged !== undefined) ? await liveSearches(siteId) : null;
+  const searchAt = read ?? new Map<string, string>(), live = new Set(searchAt.values());
   for (const row of rows) {
     if (row.family === "improve" || row.family === "fix") continue;
+    if (Object.keys(row.evidence.judged ?? {}).some((search) => read === null || live.has(search))) {
+      out.add(row.id);
+      continue;
+    }
     const mayAnswer = (page: KnownPage) => row.evidence.uncovered?.includes(askedAs(page, searchAt) ?? "") !== true;
     const query = row.targetQuery ?? "";
     if (query.trim() === "") continue;
     const near = [...new Map((await Promise.all([query, row.title ?? "", ...row.absorbedQueries].filter((q) => q.trim() !== "").map((q) => store.knownContentNear({ siteId, query: q })))).flat().map((page) => [`${page.source}:${page.ref}`, page])).values()].filter(mayAnswer);
-    const match = alreadyCovered({ query, title: row.title, absorbed: row.absorbedQueries, names }, near, market);
-    if (match !== null) out.set(row.id, match);
+    if (alreadyCovered({ query, title: row.title, absorbed: row.absorbedQueries, names }, near, market) !== null) out.add(row.id);
   }
   return out;
 }
@@ -168,7 +173,7 @@ export async function assessReadiness(
   const ctx: ReadinessContext = {
     now,
     canUpdate,
-    coveredBy: (o) => covered.get(o.id) ?? null,
+    covered: (o) => covered.has(o.id),
     waits: (o) => a.scoredBut?.has(o.id) === false && (o.businessFit ?? null) === null && sited?.adoptedAt != null && o.createdAt < new Date(sited.adoptedAt),
   };
   const business: KindOfBusiness | null =

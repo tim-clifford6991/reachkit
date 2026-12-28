@@ -176,6 +176,34 @@ describe("topics near a live page, more real repeats than one pass may ask about
   });
 });
 
+describe("a topic judged one question with a live page in other words", () => {
+  it.each([["fix a dripping tap", "faucet leak repair"], ["putzfrau gesucht", "haushaltshilfe finden"]])("%s waits, is asked again once the page changes, and is free once judged apart or the page is gone", async (query, search) => {
+    const row = (id: string, target: string, status: string) => ({ id, site_id: SITE_ID, scan_id: "earlier", type: "keyword_page", family: "write", target_query: target, target_ref: id, title: null, volume: null, evidence: { family: "write", query: target, volume: { kind: "unmeasured", reason: "no_data", at: AT.toISOString() }, fitFact: null }, acceptance: { form: "top20", query: target }, fit_band: "reach", status, business_fit: 3, cluster_key: null, absorbed_queries: [], ready: true, unready_reason: null, created_at: AT.toISOString() }) as unknown as OpportunityRow;
+    const live = { url: "https://austinplumbery.com/live", title: search, publishedAt: AT, row: readOpportunity(row("live", search, "done")) }, fit = createMock.getMockImplementation()!;
+    Object.assign(state, { asked: [], rows: [row("live", search, "done"), row("topic", query, "open")], livePages: [live] });
+    /** Whether the pair was asked about, and why the topic then waits. */
+    const pass = async (says?: "pairs" | "apart", hinted = false) => {
+      createMock.mockImplementation(async (request: { messages: { content: string }[]; tools?: { name: string }[] }) => {
+        if (request.tools?.[0]?.name !== "topic-same-question") return fit(request);
+        const { topics } = JSON.parse(request.messages[0]!.content) as { topics: { i: number; search: string; alike?: number[] }[] };
+        const [topic, page] = [query, search].map((one) => topics.find((each) => each.search === one)!) as [(typeof topics)[0], (typeof topics)[0]];
+        hinted = topic.alike?.includes(page.i) === true;
+        return toolUseMessage({ pairs: says === "pairs" ? [{ i: topic.i, sameAs: page.i }] : [], apart: says === "apart" ? [{ i: topic.i, from: page.i }] : [] }, 900, 30, "topic-same-question");
+      });
+      await deriveForPass(fakeCost().ctx, { tier: "weekly", siteId: SITE_ID, report: report(), hasActiveAccess: true });
+      return [hinted, state.rows.find((one) => one.id === "topic")!.unready_reason];
+    };
+    const waits = "destination_cannot_address";
+    expect([await pass("pairs"), await pass()]).toEqual([[false, waits], [false, waits]]);
+    live.title = "A new title";
+    expect([await pass(), await pass("apart")]).toEqual([[true, waits], [true, null]]);
+    state.rows[1] = row("topic", query, "open");
+    await pass("pairs");
+    state.livePages = [];
+    expect(await pass()).toEqual([false, null]);
+  });
+});
+
 describe("one page per distinct results page", () => {
   it("a live page on that results page is untouched, and a question shown beside its search is a topic of its own", async () => {
     const live = {
