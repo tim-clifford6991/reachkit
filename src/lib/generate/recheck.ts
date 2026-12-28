@@ -63,7 +63,9 @@ export async function storedBasis(row: DraftRow, pack: ContextPack, world: Omit<
   const recorded = readRecordedFact(row.grounded_fact);
   const grounding = recorded === null ? undefined : ((await recordedRead(row.site_id, recorded, world.facts)) ?? { fact: { passage: recorded.passage, url: recorded.url, readAt: recorded.readAt ?? new Date(0) }, sourceText: "" });
   const { opportunity, site, facts, demoPhrases } = world;
-  return batteryBasis({ pack, opportunity, site, facts, ...(grounding === undefined ? {} : { grounding }), ...(demoPhrases === undefined ? {} : { demoPhrases }), ...(ownWords === undefined ? {} : { ownWords }) });
+  // A page written before its claims were judged is not asked at 0¢ what no call can answer.
+  const run = readRecordedRun(row.meta), judged = pack.type === "listicle" || run?.asked.includes("fit_claim") === true || run?.notRun?.includes("fit_claim") === true;
+  return batteryBasis({ pack, opportunity, site, facts, ...(judged ? {} : { unjudged: true as const }), ...(grounding === undefined ? {} : { grounding }), ...(demoPhrases === undefined ? {} : { demoPhrases }), ...(ownWords === undefined ? {} : { ownWords }) });
 }
 
 /** A stored page's words as `body` under today's whole battery, every model call refused: what code mends of them,

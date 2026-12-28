@@ -11,13 +11,14 @@
 //
 // Deterministic, no I/O. The rules' own text model (`../rules/text.ts`) is the only notion of a block and a sentence
 // used here, so a repair and the check that reads it cannot disagree about where a sentence ends.
+import type { Instead } from "../claims/fit";
 import { literalClaimMatch } from "../claims/literal";
 import { widenNumberLinks } from "../links/text";
 import { isYear, pageTraceableNumerals, poolPassages, untraceableIn, withheldMeasurements, type BriefRuleInputs } from "../rules/brief";
 import { figuresOf, isStatedFigure, ownMeasurementIn } from "../rules/figures";
 import { urlKey } from "../links/select";
 import { hostOf } from "@/lib/host";
-import { renumberSteps } from "../rules/blocks";
+import { answerBoxOf, renumberSteps } from "../rules/blocks";
 import { namesBrand } from "../rules/brand";
 import { checkUnsourcedTestimonial, quotable, quotationsIn } from "../rules/people";
 import type { ProseRuleInputs } from "../rules/prose";
@@ -42,8 +43,8 @@ export const MECHANICAL_RULES: readonly HardRule[] = Object.freeze([
   // A rival's figure left without its page is linked to the fact's page that states it; a sentence still unsourced is
   // dropped. The FAQ is the fix call's.
   "rival_claim",
-  // A sentence the fit check named, or every business sentence where it could not run, is dropped unless it is the
-  // whole short answer. No word is written.
+  // A sentence the fit check named is put in the words it gave, or dropped where it gave none code can keep; every
+  // business sentence of a list page it could not read is dropped. The whole short answer is never dropped.
   "fit_claim",
   // A sentence stating a do-not-claim entry word for word is dropped, so the customer's no costs no fix call.
   "do_not_claim",
@@ -68,6 +69,8 @@ export interface RepairRecord {
   cleared: boolean;
   /** The sentences the repair dropped, where it records them. */
   dropped?: string[];
+  /** The sentences that said more than is known, each with what stands in its place. */
+  corrected?: Correction[];
   /** Why a repair did not clear its rule, so a stop is read off its row: it edited nothing, or the rule's failures it left;
    *  for a rival figure, the sentences stating it and the rivals the check read. */
   unchanged?: true;
@@ -75,6 +78,8 @@ export interface RepairRecord {
   sentences?: string[];
   rivals?: string[];
 }
+
+export interface Correction { from: string; to: string }
 
 /** One rule's record, from the failures the repaired text `again` still has (`null`: the repair edited nothing). */
 export function repairRecordOf(rule: HardRule, dropped: string[] | undefined, repaired: string, again: readonly RuleFailure[] | null, rivals: readonly string[]): RepairRecord {
@@ -97,6 +102,8 @@ export interface RepairInputs {
   prose?: ProseRuleInputs;
   /** The sentences the fit check named (`fit_claim`'s `detail.sentences`). */
   fit?: readonly string[];
+  /** What the fit check gave to stand for each sentence that says more than is known. */
+  instead?: Instead;
   /** The free first page, whose judgement reads again what a drop leaves: a named sentence goes alone, and a named heading with its section. */
   judgedAgain?: true;
   /** The customer's do-not-claim list. */
@@ -272,16 +279,17 @@ function withoutUnsourcedRivals(markdown: string, inputs: RepairInputs): string 
   return mapSentences(withoutRows(markdown, (_, raw) => fails(raw)).markdown, (piece) => (fails(piece) ? null : piece), inputs.tabled, false, undefined, inputs.products);
 }
 
-/** The repairable rules among a battery's failures, in repair order. */
-export function repairable(failed: readonly RuleFailure[]): HardRule[] {
-  const rules = new Set(failed.map((failure) => failure.rule));
+/** The repairable rules among a battery's failures, in repair order; `further`: a claim that goes too far fails nothing and is put right all the same. */
+export function repairable(failed: readonly RuleFailure[], further = false): HardRule[] {
+  const rules = new Set([...failed.map((failure) => failure.rule), ...(further ? ["fit_claim" as const] : [])]);
   return MECHANICAL_RULES.filter((rule) => rules.has(rule));
 }
 
 /** The page with each named rule repaired in code, with the sentences each repair dropped where it records them. Returns the
  *  input unchanged where no repair applied; the caller re-runs the battery. */
-export function repairRecorded(markdown: string, rules: readonly HardRule[], inputs: RepairInputs): { markdown: string; dropped: Partial<Record<HardRule, string[]>> } {
+export function repairRecorded(markdown: string, rules: readonly HardRule[], inputs: RepairInputs): { markdown: string; dropped: Partial<Record<HardRule, string[]>>; corrected?: Correction[] } {
   const dropped: Partial<Record<HardRule, string[]>> = {};
+  let corrected: Correction[] = [];
   let out = markdown;
   for (const rule of MECHANICAL_RULES) {
     if (!rules.includes(rule)) continue;
@@ -291,9 +299,10 @@ export function repairRecorded(markdown: string, rules: readonly HardRule[], inp
       out = withoutUnsourcedRivals(repairRivalFigures(out, inputs), inputs);
     } else if (rule === "fit_claim") {
       const named = inputs.fit ?? [];
-      const unfit = inputs.judgedAgain === true ? withoutUnfit(out, withSections(out, named), inputs.tabled, inputs.products, () => false) : withoutUnfit(out, named, inputs.tabled, inputs.products);
+      const unfit = inputs.instead !== undefined ? withInstead(out, inputs) : inputs.judgedAgain === true ? withoutUnfit(out, withSections(out, named), inputs.tabled, inputs.products, () => false) : withoutUnfit(out, named, inputs.tabled, inputs.products);
       out = unfit.markdown;
       if (unfit.dropped.length > 0) dropped.fit_claim = unfit.dropped;
+      if ("corrected" in unfit) corrected = unfit.corrected;
     } else {
       const claimed = withoutClaimed(out, inputs.doNotClaim ?? [], inputs.tabled, inputs.products);
       out = claimed.markdown;
@@ -301,7 +310,39 @@ export function repairRecorded(markdown: string, rules: readonly HardRule[], inp
     }
   }
   // A step dropped with its sentence leaves no gap in the count.
-  return { markdown: out === markdown ? out : renumberSteps(out), dropped };
+  return { markdown: out === markdown ? out : renumberSteps(out), dropped, ...(corrected.length === 0 ? {} : { corrected }) };
+}
+
+/** `to` with each link of `piece` on the longest run of its label's words that `to` still says; a link whose words went is not carried. */
+function relinked(piece: string, to: string): string {
+  let out = to;
+  for (const [, label = "", url = ""] of piece.matchAll(/\[([^\]\n]*)\]\(([^)\s]+)\)/g)) {
+    const words = wordsOf(label).split(" "), least = Math.min(2, words.length);
+    const runs = words.flatMap((_, less) => (words.length - less < least ? [] : Array.from({ length: less + 1 }, (_, at) => words.slice(at, at + words.length - less).join(" "))));
+    const bare = out.replace(/\[[^\]\n]*\]\([^)\s]+\)/g, (link) => " ".repeat(link.length));
+    const run = runs.map((said) => ({ said, at: new RegExp(`(?<![\\p{L}\\p{N}])${escapeRegExp(said)}(?![\\p{L}\\p{N}])`, "u").exec(bare)?.index })).find(({ at }) => at !== undefined);
+    if (run?.at !== undefined) out = `${out.slice(0, run.at)}[${run.said}](${url})${out.slice(run.at + run.said.length)}`;
+  }
+  return out;
+}
+
+/** A text with each sentence of `instead` put in the words given for it, its links kept; one with none, or whose words state a figure
+ *  no source holds, deny the customer's no or stand in a table, is dropped with what leans on it. The short answer gives up its first
+ *  sentence too, while another still answers. */
+export function withInstead(markdown: string, inputs: RepairInputs): { markdown: string; dropped: string[]; corrected: Correction[] } {
+  const instead = new Map(Object.entries(inputs.instead ?? {})), language = inputs.prose?.language ?? "en", corrected: Correction[] = [];
+  const traceable = pageTraceableNumerals(markdown, inputs.brief), factPages = [...inputs.sources.map((source) => source.url), ...(inputs.brief.marketFacts ?? []).map((fact) => fact.url)];
+  const sound = (piece: string): boolean => untraceable(piece, traceable, inputs.brief).length === 0 && checkRivalSource({ markdown: piece, rivals: [...(inputs.rivals ?? [])], factPages }) === null && literalClaimMatch(wordsOf(piece), inputs.doNotClaim ?? []) === null;
+  const put = mapSentences(markdown, (piece) => {
+    const from = wordsOf(piece), to = relinked(piece, wordsOf(instead.get(from) ?? ""));
+    if (to === "" || from === inputs.tabled || !sound(to)) return piece;
+    corrected.push({ from, to: wordsOf(to) });
+    return to;
+  }, inputs.tabled);
+  const left = [...instead.keys()].filter((from) => !corrected.some((each) => each.from === from));
+  const without = (unchecked: boolean) => withoutUnfit(put, left, inputs.tabled, inputs.products, (piece) => leansBack("", piece, language), unchecked);
+  const bare = without(true), answered = (answerBoxOf(bare.markdown) ?? "").trim() !== "" || (answerBoxOf(put) ?? "").trim() === "";
+  return { ...(answered ? bare : without(false)), corrected };
 }
 
 /** What a source is called on a page: its host's name, or its title's last part where its address spells that ("LogicStack"). */
@@ -377,10 +418,10 @@ function withoutSentences(markdown: string, drops: (words: string) => boolean, t
 /** The page without each sentence or table row the fit check named, and what was dropped. Where the
  * short answer opens on one it stays, and `fit_claim` with it; a block left short is a warning. With `leans` the rest
  * of its block stands (`mapSentences`). */
-export function withoutUnfit(markdown: string, sentences: readonly string[], tabled?: string, products?: RepairInputs["products"], leans?: (piece: string) => boolean): { markdown: string; dropped: string[] } {
+export function withoutUnfit(markdown: string, sentences: readonly string[], tabled?: string, products?: RepairInputs["products"], leans?: (piece: string) => boolean, unchecked = false): { markdown: string; dropped: string[] } {
   const named = new Set(sentences);
   const rows = withoutRows(markdown, (row) => named.has(row));
-  const prose = withoutSentences(rows.markdown, (words) => named.has(words), tabled, false, products, leans);
+  const prose = withoutSentences(rows.markdown, (words) => named.has(words), tabled, unchecked, products, leans);
   return { markdown: prose.markdown, dropped: [...rows.dropped, ...prose.dropped] };
 }
 

@@ -1,15 +1,16 @@
 // SPEC §0 *Stop: unsupported* — the one judgement of what a page states that nothing known supports, in any language.
 //
 // **What is asked, and of what.** The page's sentences — its title (unless the title rule makes it name the business),
-// body, short answer, table rows and FAQ answers, never the code-built Sources list — are sent, numbered, beside the
-// knowledge base, the pack's own passages and its market claims. The small tier answers with the indexes of those that
-// claim of the business, a rival, a test, a person, a rank or safety what none of them supports: the sentences named back are
-// the page's own, and no word the model wrote is kept.
+// description, body, short answer, table rows and FAQ answers, never the code-built Sources list — are sent, numbered,
+// beside the knowledge base, the pack's own passages and its market claims. The answer names those that claim of the
+// business, a rival, a test, a person, a rank or safety what none of them supports, or more than the passage they stand
+// on says, each with the sentence that keeps to it. Code puts that one in its place, or leaves the sentence out
+// (`../pipeline/repair.ts`); only an invented claim on a list page (`holds`) can stop a page.
 //
 // **A check that cannot decide does not fail a page.** No knowledge base, or no sentence, passes at no cost. A model
-// that did not answer and the spend ceiling both resolve to `unrun`, which the battery reads as failed on every
-// business sentence (`brandSentences`, `../rules/index.ts`), so the fit drop removes them and the page is never stopped
-// for it.
+// that did not answer and the spend ceiling both resolve to `unrun`, which the battery reads on a list page as failed on
+// every business sentence (`brandSentences`, `../rules/index.ts`), so the fit drop removes them, and on any other as a
+// check that did not run.
 import { z } from "zod";
 import { FIT_CHECK_MAX_SENTENCES } from "@/lib/config/constants";
 import type { CostContext } from "@/lib/costs";
@@ -26,10 +27,14 @@ import type { PromptProfile } from "../voice/profile-block";
 /** `notRun`: the judgement never answered, and code's reading of the business's own sentences stands in for it. `unanswered`: on
  *  the free first page, what was refused is the answer to its question, so no sentence left out mends the page; no `sentences` where it has none. */
 export type FitVerdict =
-  | { state: "passed"; notRun?: true }
+  | { state: "passed"; notRun?: true; instead?: Instead }
   /** The page's own sentences, as written. */
-  | { state: "failed"; sentences: string[]; notRun?: true; unanswered?: true }
+  | { state: "failed"; sentences: string[]; notRun?: true; unanswered?: true; instead?: Instead }
   | { state: "unrun"; reason: "llm_unavailable" | "cap_hit" };
+
+/** Each sentence of the page that says more than is known, by its words, with the one to stand in its place, or empty where
+ *  nothing true is left of it. */
+export type Instead = Readonly<Record<string, string>>;
 
 /** The one call site this module reaches the model at. */
 export const FIT_CHECK_CALL_SITE = "generate.fit_check";
@@ -50,18 +55,19 @@ export const UNSUPPORTED_CLAIM =
 /** What a suspected claim is of. `other` is where the model puts a sentence that is none of the judgement's business. */
 const CLAIM_OF = ["business", "competitor", "test", "person", "rank", "safety", "other"] as const;
 
-/** Asked in this order because a model that must first copy the nearest thing known stops naming what a source states;
- *  only `index`, `of` and `supported` are read. */
-const FIT_CHECK_SCHEMA = z.strictObject({
-  suspected: z.array(z.strictObject({ index: z.number().int(), claims: z.string(), of: z.enum(CLAIM_OF), nearest: z.string(), supported: z.boolean() })),
-});
-
-/** On the free first page, which the business's customers act on: every claim is held to what its passage speaks of. The writer is
- *  told the same words, so what is written and what is checked cannot drift. */
+/** Every claim is held to what its passage speaks of. The writer is told the same words, so what is written and what is
+ *  checked cannot drift. */
 export const REACHES_NO_FURTHER =
   "What is known of most things, of some, of a kind or of another thing is not known of one thing: that a dish is on a menu " +
   "most of which can be made without nuts does not say that this dish can. The same holds for a condition, a place, a time or " +
   "an option the passage names and the sentence leaves out.";
+
+/** The limits a sentence loses on its way from its passage, on every page but the free first one, whose words are its own. */
+export const KEEPS_ITS_LIMIT =
+  "So does a limit: \"from\" or \"up to\" a figure is not that figure, the most common price is not what everyone charges, a " +
+  "deposit given back is not all the money back, what comes on a condition or until a day does not simply come, and the " +
+  "cheapest of those compared is not the cheapest there is. What a business works on is not a result it promises, and a page " +
+  "that does not mention a thing does not say it is missing.";
 
 /** `states` and `about` come before `basis`: set side by side, the thing claimed and the thing known of are seen to differ. How far
  *  a claim reaches and whether it could cost its reader are two answers: a true, harmless line may well join two passages. The cost
@@ -72,6 +78,9 @@ const HELD = {
   basis: z.enum(["no_claim", "same", "wider", "none"]),
   misled: z.enum(["nothing", "what_they_get", "price", "guarantee", "time_or_place", "safety"]),
 };
+/** The most sentences a page's judgement names, the costliest first: what its answer has room for (`generate.fit_check`). */
+const FURTHER_MAX = 10;
+const FURTHER_SCHEMA = z.strictObject({ further: z.array(z.strictObject({ index: z.number().int(), ...HELD, of: z.enum(CLAIM_OF), instead: z.string() })) });
 /** An answer that leaves one of the `count` sentences out has not judged the page, and is asked for again. */
 const eachClaimOf = (count: number) =>
   z
@@ -138,6 +147,8 @@ export interface FitPage {
   faq?: readonly { answer: string }[];
   /** The free first page's meta description, which is judged with its headings and the lines that are only a link. */
   description?: string;
+  /** Any other page's meta description. */
+  meta?: string;
 }
 
 /** The sentences the judgement reads: the title, each sentence and table row of the body, and each FAQ answer's, once
@@ -147,7 +158,7 @@ export function pageSentences(a: FitPage): string[] {
   const prose = lines.filter((line) => !TABLE_LINE_RE.test(line) && (a.description !== undefined || !LINK_LINE_RE.test(line))).join("\n");
   const rows = rowsOf(a.markdown);
   const faq = (a.faq ?? []).flatMap((entry) => sentencesOf(entry.answer).map((sentence) => sentence.text));
-  const all = [...(a.titleOwed === true ? [] : [a.title]), ...sentencesOf(a.description ?? "").map((sentence) => sentence.text), ...sentencesOf(prose).map((sentence) => sentence.text), ...rows, ...faq];
+  const all = [...(a.titleOwed === true ? [] : [a.title]), ...sentencesOf(a.description ?? a.meta ?? "").map((sentence) => sentence.text), ...sentencesOf(prose).map((sentence) => sentence.text), ...rows, ...faq];
   const asks = new Set(a.description !== undefined ? [] : headingsOf(a.markdown).filter((heading) => /\?\s*$/.test(heading)));
   return [...new Set(all.filter((text) => text !== "" && !asks.has(text)))].slice(0, FIT_CHECK_MAX_SENTENCES);
 }
@@ -181,6 +192,8 @@ export async function fitCheck(
     /** `sites.market`: a sentence that places the business in its own market is supported by it. */
     market?: unknown;
     language?: Language;
+    /** A list page, which an invented claim no repair takes off it stops. On any other page a named sentence stops nothing. */
+    holds?: boolean;
     /** The question the free first page answers. Every claim of it is judged, not only the suspected ones, as one who asked it reads it. */
     question?: string;
   }
@@ -202,10 +215,6 @@ export async function fitCheck(
     sources: (a.claims ?? []).map((claim) => ({ passage: claim.passage, url: claim.url, ...(claim.product === undefined ? {} : { product: claim.product }), ...(claim.about === undefined ? {} : { about: claim.about }) })),
     market: a.market ?? null,
     sentences: sentences.map((sentence, index) => ({ index, sentence })),
-  };
-  const verdictOf = (indexes: readonly number[]): FitVerdict => {
-    const named = [...new Set(indexes)].map((index) => sentences[index]).filter((sentence): sentence is string => sentence !== undefined);
-    return named.length === 0 ? { state: "passed" } : { state: "failed", sentences: named };
   };
   const unrun = (reason: string): FitVerdict => ({ state: "unrun", reason: reason === "not_attempted" ? "cap_hit" : "llm_unavailable" });
 
@@ -229,11 +238,11 @@ export async function fitCheck(
   }
   const verdict = await llm(c, {
     site: FIT_CHECK_CALL_SITE,
-    tier: "haiku",
-    schema: FIT_CHECK_SCHEMA,
+    tier: "sonnet",
+    schema: FURTHER_SCHEMA,
     input: {
       task:
-        "`sentences` are taken from a page written for the business in `business`, in any language. What is known: " +
+        "`sentences` are taken from a page written for the business in `business`, in any language and in the page's order. What is known: " +
         "`knowledge`, everything known about that business — what it sells, who it serves, the problems it solves, " +
         "how it differs, its proof, and the words it uses of itself; `facts`, passages read off its own pages; `sources`, passages read off public " +
         "pages, each with its `url` and, where known, the `product` whose own page it is or the product it is `about`; " +
@@ -241,22 +250,32 @@ export async function fitCheck(
         "rivals is supported. " +
         UNSUPPORTED_CLAIM +
         " A sentence in the first person speaks as `business`. What it makes, an example of its goods and how it works " +
-        "inside are claims of it. Answer only with the JSON object {suspected}: the " +
-        "sentences, at most 15, that may make an unsupported claim, each one with a clause saying something is or stays " +
-        "safe, harmless or healthy among them, an empty list where there is none. For each, in " +
-        "this order: its 0-based `index`; `claims`, what it states, in a few words; `of`, what the claim is of: " +
-        "`business`, a `competitor` of it, a `test` said to have happened, a `person`, a `rank`, the `safety` or health effect of something, or `other` for " +
+        "inside are claims of it. A sentence may also say more than the passage it stands on. " +
+        REACHES_NO_FURTHER +
+        " " +
+        KEEPS_ITS_LIMIT +
+        " Hold every sentence, those with a price, an amount, a promise, a comparison or a word on safety or health above all, to what is known, and read " +
+        "it as a customer who acts on it. A limit the sentence keeps in other words, or that the one beside it states, is kept. Answer only with the JSON object {further}: the " +
+        `sentences, at most ${FURTHER_MAX} and the costliest for the reader first, that make an unsupported claim or say more than their passage, and an ` +
+        "empty list where there is none. For each, in this order: its 0-based `index`; `states`, the claim that goes too far, in a few words that name the thing it is made of; " +
+        "`about`, what the passage closest to it says and of what, searched for in `knowledge`, `facts`, `sources` and `market`, in at most ten of its own words, or empty; " +
+        "`basis`: `same` where that passage, or several read together, say it of that very thing, in other words, another language or more detail; `wider` where they say it only " +
+        "with a limit the sentence drops, or of something wider, of some of it or of something else; `none` where nothing known says it; `no_claim` where nothing is stated that could be true or false; " +
+        "`misled`, what a reader who trusted it would wrongly come, order, pay or choose for: `what_they_get`, or how much of it is theirs; `price`; `guarantee`, a result or money back; " +
+        "`time_or_place`; `safety`; or `nothing` where they would find things as they were told, as with a right price rounded in words, true statements joined or everyday advice. Where safety or health hangs on it and you are not sure, it is `safety`; " +
+        "`of`, what the claim is of: `business`, a `competitor` of it, a `test` said to have happened, a `person`, a `rank`, the `safety` or health effect of something, or `other` for " +
         "anything else, such as an opinion or a recommendation, whatever its reason, advice to the reader, how the " +
-        "page chose what it lists, the topic, a place, a tradition or another company; `nearest`, the first ten words of " +
-        "the passage of `knowledge`, `facts`, `sources` or `market` closest to it, searched for in all four, or an " +
-        "empty string; and `supported`, true where that passage, or several together, say it in other words, in " +
-        "another language or in more detail, or it follows from them, and false only where nothing known says it. " +
-        "Where you are not sure, `supported` is true.",
+        "page chose what it lists, the topic, a place, a tradition or another company; and `instead`, the sentence as it should stand: in its own language and voice, as few words changed as " +
+        "will do, saying no more than the passage does and nothing the sentence did not speak of, with every figure, name and condition as the passage gives it, or empty where nothing true is left of it.",
       ...material,
     },
   });
-
-  return verdict.kind === "unmeasured" ? unrun(verdict.reason) : verdictOf(verdict.value.suspected.filter((entry) => !entry.supported && entry.of !== "other").map((entry) => entry.index));
+  if (verdict.kind === "unmeasured") return unrun(verdict.reason);
+  const further = verdict.value.further.filter((claim) => sentences[claim.index] !== undefined && claim.of !== "other" && (claim.basis === "none" || (claim.basis === "wider" && claim.misled !== "nothing")));
+  if (further.length === 0) return { state: "passed" };
+  const instead = Object.fromEntries(further.map((claim) => [sentences[claim.index]!, claim.instead.replace(/\s+/g, " ").trim()]));
+  const invented = a.holds === true ? [...new Set(further.filter((claim) => claim.basis === "none").map((claim) => sentences[claim.index]!))] : [];
+  return invented.length === 0 ? { state: "passed", instead } : { state: "failed", sentences: invented, instead };
 }
 
 /** A verdict an earlier read reached, kept only for the sentences today's reading of the page still
@@ -264,6 +283,6 @@ export async function fitCheck(
 export function stillAsked(verdict: FitVerdict, page: FitPage): FitVerdict {
   if (verdict.state !== "failed") return verdict;
   const asked = new Set(pageSentences(page)), still = verdict.sentences.filter((s) => asked.has(s));
-  const notRun = verdict.notRun === true ? { notRun: true as const } : {};
-  return still.length === 0 ? { state: "passed", ...notRun } : { state: "failed", sentences: still, ...notRun };
+  const kept = { ...(verdict.notRun === true ? { notRun: true as const } : {}), ...(verdict.instead === undefined ? {} : { instead: verdict.instead }) };
+  return still.length === 0 ? { state: "passed", ...kept } : { state: "failed", sentences: still, ...kept };
 }

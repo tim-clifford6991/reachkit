@@ -84,8 +84,8 @@ describe("the fit check", () => {
 
   it("names back the page's own sentence, never the model's words", async () => {
     llmMock.mockReset();
-    llmMock.mockResolvedValue({ kind: "measured", value: { suspected: [{ index: 0, of: "business", supported: true }, { index: 1, of: "other", supported: false }, { index: 2, of: "business", supported: false }, { index: 7, of: "business", supported: false }] }, at: AT });
-    expect(await fitCheck(fakeCost(), { ...page, knowledge: KNOWLEDGE })).toEqual({
+    llmMock.mockResolvedValue({ kind: "measured", value: { further: [{ index: 0, of: "business", basis: "same", misled: "nothing", instead: "" }, { index: 1, of: "other", basis: "none", misled: "nothing", instead: "" }, { index: 2, of: "business", basis: "none", misled: "nothing", instead: "" }, { index: 7, of: "business", basis: "none", misled: "nothing", instead: "" }] }, at: AT });
+    expect(await fitCheck(fakeCost(), { ...page, knowledge: KNOWLEDGE, holds: true })).toMatchObject({
       state: "failed",
       sentences: ["ReachKit is the best local SEO software because it writes a page a day."],
     });

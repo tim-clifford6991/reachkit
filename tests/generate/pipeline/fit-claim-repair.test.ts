@@ -42,7 +42,7 @@ const check = (markdown: string, fit?: FitVerdict) => checkPage(fakeCost(), BASI
 function fitAnswers(named: readonly string[]): void {
   llmMock.mockImplementation(async (_c: unknown, call: { site: string; input: { sentences: { index: number; sentence: string }[] } }) => {
     if (call.site !== "generate.fit_check") throw new Error(`no ${call.site} call is made`);
-    return { kind: "measured", at: new Date(), value: { suspected: call.input.sentences.filter((each) => named.includes(each.sentence)).map((each) => ({ index: each.index, claims: "a use", of: "business", nearest: "", supported: false })) } };
+    return { kind: "measured", at: new Date(), value: { further: call.input.sentences.filter((each) => named.includes(each.sentence)).map((each) => ({ index: each.index, states: "a use", about: "", basis: "none", misled: "what_they_get", of: "business", instead: "" })) } };
   });
 }
 
@@ -111,4 +111,18 @@ describe("a dropped sentence takes its paragraph, and a first paragraph its sect
   it("no sentence is left without the one before it, and no section without its first paragraph", () => {
     expect(repair(PAGE_).trim()).toBe("## What does Otterly offer, and what do its plans cost?\n\nOtterly sells three plans.\n\nOtterly's pricing page lists Lite at €29 a month.");
   });
+});
+
+// Live pages turned "up to 48" into "48" and a first payment into a full refund: the limit fell away between passage and page.
+it("a sentence that goes further than its source is put right on any page type, in German too, and stops nothing", async () => {
+  const pack = { ...PACK, type: "qa", locale: { country: "DE", language: "de" }, claims: [], facts: [{ ...PACK.facts[0]!, passage: "Die meisten Kuchen backen wir ohne Nüsse. Torten ab 80 Euro." }] } as ContextPack;
+  const basis = batteryBasis({ pack, opportunity: opportunity({ pageType: "answer" }), site: { ...SITE, rivals: [] }, facts: FACTS, grounding: FACTS[0]! });
+  const cake = "Der Zitronenkuchen ist ohne Nüsse.", price = "Torten kosten 80 Euro.", good = "Bestellungen nehmen wir werktags an.", invented = "Wir liefern in ganz Europa.";
+  const instead: Record<string, string> = { [cake]: "Die meisten Kuchen sind ohne Nüsse.", [price]: "Torten kosten ab 80 Euro.", [invented]: "" };
+  llmMock.mockImplementation(async (_c: unknown, call: { input: { sentences: { index: number; sentence: string }[] } }) => ({ kind: "measured", at: new Date(), value: { further: call.input.sentences.filter((each) => each.sentence in instead).map((each) => ({ index: each.index, states: "", about: "", basis: each.sentence === invented ? "none" : "wider", misled: "price", of: "business", instead: instead[each.sentence]! })) } }));
+  const checked = await checkPage(fakeCost(), basis, { ...PAGE, sections: [], faq: [{ question: "Was kosten Torten?", answer: `${price} ${good}` }] }, `:::answer\n${cake} ${good}\n:::\n\n## Torten\n\n[Torten kosten 80 Euro](https://tann.example/torten). ${invented} ${good}`, { siteId: SITE_ID, draftId: "de" });
+  expect(texts(checked.markdown)).toEqual(["Die meisten Kuchen sind ohne Nüsse.", good, "Torten", "Torten kosten ab 80 Euro.", good]);
+  expect(checked.markdown).toContain("](https://tann.example/torten)");
+  expect(checked.faq[0]!.answer).toBe(`Torten kosten ab 80 Euro. ${good}`);
+  expect(failedRules(checked.outcome)).not.toContain("fit_claim");
 });

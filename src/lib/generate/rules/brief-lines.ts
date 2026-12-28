@@ -7,7 +7,7 @@
 import { DISTINCT_HEADINGS, PAGE_BLOCKS, PROSE, REGISTER_FLOOR } from "@/lib/config/constants";
 import { languagePack } from "@/lib/locale/language";
 import type { PageType } from "@/lib/opportunities/types";
-import { REACHES_NO_FURTHER, UNSUPPORTED_CLAIM } from "../claims/fit";
+import { KEEPS_ITS_LIMIT, REACHES_NO_FURTHER, UNSUPPORTED_CLAIM } from "../claims/fit";
 import type { ContextPack } from "../pipeline/pack";
 import { sourcesNeed } from "../templates";
 import { rulesAsked } from "./index";
@@ -85,7 +85,7 @@ export const RULE_BRIEF: Readonly<Record<HardRule, (a: BriefLineInputs) => strin
     `Open each section's \`body\` with a sentence that answers its heading on its own, in the heading's words: never open on ${quoted(languagePack(a.pack.locale?.language ?? "en").backReferences)} or any other word that leans on an earlier sentence, and never on a bare yes or no.`,
   // The fit check's own definition, so the page is written to what it is checked against.
   fit_claim: (a) =>
-    `${UNSUPPORTED_CLAIM} What is known is \`pack.profile\`, \`pack.facts\` and \`pack.claims\`${a.pack.first === undefined ? "" : `, and \`pack.first.pages\`. ${REACHES_NO_FURTHER} Where the reader's question turns on one thing and the pages speak only wider, say what they do say, of what they say it, and ask the reader to check that thing with us before they come, order or pay; never build a sentence, a heading or the description on its being so, least of all where an allergy, a diet, health, safety or money hangs on it`}. Never make an unsupported claim, and never call the business "#1" or the best of a category.`,
+    `${UNSUPPORTED_CLAIM} What is known is \`pack.profile\`, \`pack.facts\` and \`pack.claims\`${a.pack.first === undefined ? `. ${REACHES_NO_FURTHER} ${KEEPS_ITS_LIMIT}` : `, and \`pack.first.pages\`. ${REACHES_NO_FURTHER} Where the reader's question turns on one thing and the pages speak only wider, say what they do say, of what they say it, and ask the reader to check that thing with us before they come, order or pay; never build a sentence, a heading or the description on its being so, least of all where an allergy, a diet, health, safety or money hangs on it`}. Never make an unsupported claim, and never call the business "#1" or the best of a category.`,
   do_not_claim: (a) => {
     const phrases = (a.demoPhrases ?? []).slice(0, DEMO_PHRASES_TOLD);
     return [
@@ -102,7 +102,7 @@ function briefLinesOf(rule: HardRule, a: BriefLineInputs): string[] {
 }
 
 /** The rules the battery will ask of a page written from these inputs: the battery's own switch, handed what the
- *  pipeline hands it (`../pipeline/battery.ts` › `batteryInputs`). The fit check is asked of a listicle and of the free first page. */
+ *  pipeline hands it (`../pipeline/battery.ts` › `batteryInputs`). */
 export function writerAsked(a: BriefLineInputs): HardRule[] {
   const { pack } = a;
   return rulesAsked(
@@ -116,7 +116,7 @@ export function writerAsked(a: BriefLineInputs): HardRule[] {
       prose: true,
       ...(sourcesNeed(pack.type, pack.own) > 0 ? { cites: true } : {}),
     },
-    pack.type === "listicle" || pack.first !== undefined
+    true
   );
 }
 

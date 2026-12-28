@@ -190,8 +190,8 @@ export const INFERENCE_MAX_RETRIES = 0 as const;
  * - `question-phrasing` — at most `BATTERY.QUESTIONS` `{ id, text }`
  *   pairs of one question each: ~30 a pair, ~360 needed.
  * - `generate.write`, `generate.fix` — a whole page in parts (SPEC §7).
- * - `generate.fit_check` — `{ suspected: { index, claims, of, nearest, supported }[] }`, at most 15 of ~80 each: a
- *   cut-off answer is no answer, and every sentence of the business would then be dropped. */
+ * - `generate.fit_check` — `{ further: { index, states, about, basis, misled, of, instead }[] }`, at most 10 of ~130 each: a
+ *   cut-off answer is no answer, and a list page would then lose every sentence of the business. */
 /** The most words a page's one write call is asked for: 2,400 at 3.25 tokens a word is about 7,800 of
  *  `generate.write`'s 12 288, room for the ~16% a writer runs over its aim. Only the aim; the ceiling still holds. */
 export const WRITE_AIM_MAX_WORDS = 2400;
@@ -314,6 +314,8 @@ export const INFERENCE_SITE_TIMEOUT_MS: Readonly<Partial<Record<keyof typeof INF
   "topic-same-question": 20_000,
   "topic-buyer-searches": 20_000,
   "generate.news_fit": 20_000,
+  // The last call after a page's fix: write, fix and this one stay inside the job's step (`PIPELINE.fixBeforeMs`).
+  "generate.fit_check": 15_000,
 });
 
 /** A call site asked fewer times than the seam's two, where a retry buys

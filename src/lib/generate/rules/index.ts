@@ -217,9 +217,9 @@ function withoutSources(given: DeterministicInputs): DeterministicInputs {
 export async function runHardRules(
   c: CostContext,
   given: DeterministicInputs & {
-    /** The knowledge base the fit check judges against. Passed for a
-     *  list page that has one; a founder's own edit skips the check —
-     *  what a founder writes of their business is the founder's word. */
+    /** The knowledge base the fit check judges against, where the page has
+     *  one; a founder's own edit skips the check — what a founder writes of
+     *  their business is the founder's word. */
     knowledge?: PromptProfile;
     /** The fit verdict an earlier read of this page reached, where the text
      *  has only been repaired in code since: the one model check is not
@@ -228,6 +228,8 @@ export async function runHardRules(
     /** The site's market in force, which the fit check reads beside the
      *  knowledge base. */
     market?: unknown;
+    /** A list page, which an invented claim stops and an unanswered check costs its business sentences. */
+    holds?: boolean;
     /** The question the free first page answers: the fit check judges every claim against it, the description's too. */
     question?: string;
   }
@@ -255,11 +257,11 @@ export async function runHardRules(
     ...(a.prose === undefined ? {} : { language: a.prose.language }),
     ...(a.brief.marketFacts === undefined ? {} : { claims: a.brief.marketFacts }),
     faq: a.faq,
-    ...(given.question === undefined ? {} : { description: a.description }),
+    ...(given.question === undefined ? { meta: a.description } : { description: a.description }),
   };
-  const verdict = given.fit ?? await fitCheck(c, { ...asking, facts: a.brief.facts, knowledge: a.knowledge, market: given.market, ...(given.question === undefined ? {} : { question: given.question }) });
-  // A business sentence the check could not read is never kept as if it had passed.
-  const unread = verdict.state === "unrun" ? brandSentences(asking) : [];
+  const verdict = given.fit ?? await fitCheck(c, { ...asking, facts: a.brief.facts, knowledge: a.knowledge, market: given.market, ...(given.holds === true ? { holds: true } : {}), ...(given.question === undefined ? {} : { question: given.question }) });
+  // A business sentence of a list or first page the check could not read is never kept as if it had passed; a page about the business would lose every line.
+  const unread = verdict.state === "unrun" && (given.holds === true || given.question !== undefined) ? brandSentences(asking) : [];
   const fit: FitVerdict = verdict.state !== "unrun" ? verdict : unread.length === 0 ? { state: "passed", notRun: true } : { state: "failed", sentences: unread, notRun: true };
   const drawn = drawnText(a);
   // A literal match of the list's own words, anywhere on the page.

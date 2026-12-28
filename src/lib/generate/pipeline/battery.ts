@@ -22,14 +22,14 @@ import { siteZone } from "@/lib/scan/weekly/week";
 import { localeTag } from "@/lib/locale/locales";
 import { PAGE_LOCALE } from "@/lib/publish/render/byline";
 import { voiceLength } from "../voice/register";
-import type { LaidSection } from "./compose";
+import { fitDescription, type LaidSection } from "./compose";
 import { inPlace } from "../fact";
 import type { SourcedFact } from "./grounding";
 import { ageDays } from "./claims";
 import { sourcingUrls } from "./original";
 import { packStatements, type ContextPack, type PackClaim } from "./pack";
 import { fittedTemplate } from "../standard";
-import { repairable, repairRecorded, repairRecordOf, sentencesFor, type RepairRecord } from "./repair";
+import { repairable, repairRecorded, repairRecordOf, sentencesFor, withInstead, type Correction, type RepairRecord } from "./repair";
 import { stops } from "../record";
 import { reportFactsAllowed } from "./report-scope";
 import { withSources } from "./sources";
@@ -58,6 +58,8 @@ export function batteryBasis(a: {
   /** The customer's own edit: their word on their business needs no fit check, and any allowed passage of their site
    *  sources a figure, since they were never held to the ones the pack picked. */
   ownWords?: true;
+  /** A stored page whose claims were never judged. */
+  unjudged?: true;
 }) {
   const { site } = a;
   let { pack } = a;
@@ -171,9 +173,9 @@ export function batteryInputs(b: BatteryBasis, page: CheckedPage, markdown: stri
     description: page.description,
     faq: page.faq,
     pageType: b.pageType,
-    // SPEC §0 *Stop: unsupported*: the one model judgement, on a list page and the free first page.
-    ...(b.ownWords !== true && (pack.first !== undefined || (pack.type === "listicle" && pack.profile?.knowledge !== undefined)) && pack.profile !== null
-      ? { knowledge: pack.profile, market: pack.business.market, ...(pack.first === undefined ? {} : { question: pack.target.question }) }
+    // SPEC §0 *Stop: unsupported*: the one model judgement, on every page whose business is known.
+    ...(b.ownWords !== true && b.unjudged !== true && pack.profile !== null && (pack.first !== undefined || pack.profile.knowledge !== undefined)
+      ? { knowledge: pack.profile, market: pack.business.market, ...(pack.first !== undefined ? { question: pack.target.question } : { holds: pack.type === "listicle" }) }
       : {}),
     site,
     grounded: b.grounding?.fact ?? null,
@@ -226,15 +228,16 @@ export async function checkPage(
   for (const failure of outcome.failed) at.broken?.add(failure.rule);
   const repairs: RepairRecord[] = [];
   const inputs = batteryInputs(b, page, writer, settled);
-  const reading = (text: string) => ({ title: page.title, markdown: text, businessName: b.site.businessName, domain: b.site.domain, titleOwed: (inputs.titleRule.business?.length ?? 0) > 0, faq: page.faq, ...(b.pack.first === undefined ? {} : { description: page.description }) });
+  const reading = (text: string) => ({ title: page.title, markdown: text, businessName: b.site.businessName, domain: b.site.domain, titleOwed: (inputs.titleRule.business?.length ?? 0) > 0, faq: page.faq, ...(b.pack.first === undefined ? { meta: page.description } : { description: page.description }) });
   const stopping = (o: BatteryOutcome): Set<HardRule> => new Set(o.failed.filter((failure) => stops(failure)).map((failure) => failure.rule));
   const first = b.pack.first !== undefined;
   const refused = first && outcome.fit.state === "failed" ? outcome.fit : null;
   // The free first page is not mended by a judgement that never came, before the fix that is to rewrite it, or where its answer is what was refused.
-  const tried = refused !== null && (refused.notRun === true || at.mayRewrite === true || refused.unanswered === true) ? [] : repairable(outcome.failed);
+  const instead = outcome.fit.state === "unrun" ? undefined : outcome.fit.instead;
+  const tried = refused !== null && (refused.notRun === true || at.mayRewrite === true || refused.unanswered === true) ? [] : repairable(outcome.failed, instead !== undefined);
   if (tried.length > 0) {
     const named = stillAsked(outcome.fit, reading(writer));
-    const mended = repairRecorded(writer, tried, {
+    const mending = {
         brief: b.brief,
         sources: b.brief.sources,
         rivals: b.site.rivals,
@@ -246,7 +249,16 @@ export async function checkPage(
         // The sentences the fit check named.
         ...(named.state === "failed" ? { fit: named.sentences } : {}),
         ...(b.pack.first === undefined ? {} : { judgedAgain: true as const }),
-      });
+        ...(instead === undefined ? {} : { instead }),
+      };
+    const mended = repairRecorded(writer, tried, mending);
+    const beside: Correction[] = [];
+    if (instead !== undefined) page = besideBody(page, mended, (text) => {
+      const put = withInstead(text, mending);
+      beside.push(...put.corrected);
+      return put.markdown.trim();
+    });
+    const corrected = [...(mended.corrected ?? []), ...beside];
     const answer = answerOf(writer), said = answerOf(mended.markdown);
     const untouched = !first || (said.join(" ") === answer.join(" ") && !outcome.failed.some((failure) => tried.includes(failure.rule) && sentencesFor(mended.markdown, failure, b.brief, "", []).some((sentence) => said.includes(sentence))));
     const repaired = untouched ? mended.markdown : writer;
@@ -257,12 +269,13 @@ export async function checkPage(
     // The verdict stands for the sentences the repaired page still asks about; no fit call is bought again, but for the free first page.
     const fit = first ? undefined : stillAsked(outcome.fit, reading(repaired));
     const again = (repaired === writer && page === given) || (first && headingsOf(repaired).length === 0) ? null : await read(repaired, lay(repaired), fit);
-    for (const rule of tried) repairs.push(repairRecordOf(rule, untouched ? mended.dropped[rule] : undefined, repaired, again?.failed ?? null, b.site.rivals));
+    for (const rule of tried) repairs.push({ ...repairRecordOf(rule, untouched ? mended.dropped[rule] : undefined, repaired, again?.failed ?? null, b.site.rivals), ...(rule === "fit_claim" && corrected.length > 0 ? { corrected } : {}) });
     const headingsKept = outcome.fit.state === "failed" ? outcome.fit.sentences.filter((sentence) => headingsOf(writer).includes(sentence)) : [];
     console.log(JSON.stringify({ event: "draft_repaired", siteId: at.siteId, draftId: at.draftId, repairs, ...(headingsKept.length === 0 ? {} : { headingsKept }) }));
     const narrower = (before: Set<HardRule>, now: Set<HardRule>): boolean => now.size < before.size && [...now].every((rule) => before.has(rule));
     const all = (o: BatteryOutcome): Set<HardRule> => new Set(o.failed.map((failure) => failure.rule));
-    const fewer = again !== null && (narrower(all(outcome), all(again)) || narrower(stopping(outcome), stopping(again)));
+    // A line that went too far is put right on a good page though the page is then short of a block, which only warns.
+    const fewer = again !== null && (narrower(all(outcome), all(again)) || narrower(stopping(outcome), stopping(again)) || (instead !== undefined && outcome.passed && again.passed));
     if (again !== null && fewer && (again.passed || !outcome.passed)) {
       writer = repaired;
       markdown = lay(repaired);
@@ -273,7 +286,19 @@ export async function checkPage(
       if (first && again !== null && "notRun" in again.fit) outcome = again;
     }
   }
-  return { writer, markdown, description: page.description, outcome, repairs };
+  return { writer, markdown, description: page.description, sections: page.sections, faq: page.faq, outcome, repairs };
+}
+
+/** What stands beside the body, put right by the verdict that put the body right: the FAQ's answers, the description, which where
+ *  nothing is left of it is the short answer, and the sections' names. */
+function besideBody(page: CheckedPage, mended: { markdown: string; corrected?: readonly Correction[] }, right: (text: string) => string): CheckedPage {
+  const answer = renderOf(answerBoxOf(mended.markdown) ?? "").trim(), said = right(page.description);
+  return {
+    ...page,
+    description: said === page.description.trim() ? page.description : fitDescription(said === "" ? answer : said, answer),
+    sections: page.sections.map((section) => ({ ...section, heading: mended.corrected?.find((each) => each.from === section.heading)?.to ?? section.heading })),
+    faq: page.faq.map((entry) => ({ ...entry, answer: right(entry.answer) })).filter((entry) => entry.answer !== ""),
+  };
 }
 
 /** What a market fact says of a rival beyond its words: its kind, the rival it is from or about,
