@@ -38,10 +38,7 @@
 // was lost, arrived before a setting moved the moment later, or was held re-enters here: the same
 // work, through `publishApproved()`, inside the kill switch's scope. Which windows have run out is
 // `publish/attempt/window.ts`'s, not this file's.
-//
-// **Before the due pages are read it ends the updates of live pages that
-// are no longer made** (SPEC §7), so none of them publishes. 0¢.
-import { duePagesBySite, duePublishApprovals, duePublishRetries, publishApproved, retireUpdates, runDueChecks, settleStaleClaims } from "@/jobs/engine";
+import { duePagesBySite, duePublishApprovals, duePublishRetries, publishApproved, runDueChecks, settleStaleClaims } from "@/jobs/engine";
 import { fanOut, settle } from "./fan-out";
 import { CRONS } from "./schedule";
 import type { JobDefinition, Outcome } from "./types";
@@ -51,7 +48,6 @@ export const publishRetry: JobDefinition = {
   trigger: { kind: "cron", cron: CRONS["publish/retry"] },
   idempotencyKey: [],
   async run(input): Promise<Outcome> {
-    const { retired } = await retireUpdates(input.now);
     const settled = await settleStaleClaims(input.now);
     const retries = await duePublishRetries(input.now);
     const approvals = await duePublishApprovals(input.now);
@@ -72,7 +68,7 @@ export const publishRetry: JobDefinition = {
     // An hour with nothing due is the ordinary case and is recorded as
     // such — never as a run, which would make the observability line say
     // work happened on every hour of every day.
-    if (due.length + checks.length === 0) return retired + settled > 0 ? { outcome: "ran", subjectId: null } : { outcome: "skipped", subjectId: null, reason: "not-due" };
+    if (due.length + checks.length === 0) return settled > 0 ? { outcome: "ran", subjectId: null } : { outcome: "skipped", subjectId: null, reason: "not-due" };
     return settle([...results, ...checks], null);
   },
 };

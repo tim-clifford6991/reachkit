@@ -133,7 +133,7 @@ describe("issue 1481: a deploy that changes how a scan is read is followed by on
     const { queue, runs, tick } = queueOf(db);
     const unreadable: RescoreQueue & RescoreStore = {
       ...queue,
-      scans: async () => [...(await queue.scans()), { ...(await queue.scans())[0]!, id: "00000000-0000-0000-0000-000000000001" }],
+      scans: async (ids) => [...(await queue.scans(ids)), { ...(await queue.scans(ids))[0]!, id: "00000000-0000-0000-0000-000000000001" }],
       report: async (ref) => (await queue.report(ref)) ?? { ...(await queue.report({ ...ref, id: near.id }))!, ...ref, report: "not a report" },
     };
     for (let i = 0; i < 2; i += 1) await tick("0a1b2c3d4e5f");

@@ -12,16 +12,14 @@ import type { Measured } from "@/lib/measure/measured";
 
 type StoredReachProfile = { town?: string; offeringType?: string; category?: string | null; reach?: unknown; kind?: unknown };
 
-/** Whether a stored report's town is still its market: a free pass's stands while its profile reads a town it sells in; a paid pass's stands.
- *  Where it does not, the searches were bought there, so the report is read in that town until rescanned and the re-score lists it stale. */
-export function placeStands(r: {
+/** Whether a free report was measured in a town its profile no longer reads as its market. Its searches were bought there, so it is read in that town until it is scanned again. */
+export function townOutgrown(r: {
   locale?: { place?: unknown; placeFrom?: unknown } | null;
   market: Measured<{ profile: StoredReachProfile }>;
 }): boolean {
-  if (r.locale?.place === undefined) return false;
-  const profile = r.market.kind === "unmeasured" ? null : reachProfileOf(r.market.value.profile);
-  if (r.locale.placeFrom === undefined || profile === null) return true;
-  return profileTown(profile) !== "";
+  if (r.locale?.place === undefined || r.locale.placeFrom === undefined || r.market.kind === "unmeasured") return false;
+  const profile = reachProfileOf(r.market.value.profile);
+  return profile !== null && profileTown(profile) === "";
 }
 
 /** A stored report's reach: the town its searches were bought in, its profile read and its home page's structured data. */

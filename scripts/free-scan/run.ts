@@ -280,17 +280,19 @@ function shownOf(domain: string, scan: Row | null): Omit<SiteResult, "cents" | "
 /** The rows the production re-score reads for this scan, through its own store. */
 async function rescoreInputs(domain: string, scanId: string): Promise<SiteResult["stored"]> {
   const store = databaseRescore();
-  const ref = (await store.scans()).find((row) => row.id === scanId);
-  const scan = ref === undefined ? null : await store.report(ref);
+  const row = json<{ created_at: string; free_page_state: string | null } | null>(
+    `select jsonb_build_object('created_at', created_at, 'free_page_state', free_page_state) from public.scans where id = '${scanId}';`
+  );
+  if (row === null) return null;
+  const scan = await store.report({ id: scanId, domain, createdAt: row.created_at, siteId: null, isCurrent: true, freePageState: row.free_page_state });
   if (scan === null) return null;
-  const profile = (await store.profiles()).find((p) => p.domain === domain);
+  const profile = (await store.profiles([domain]))[0];
   return {
     scan,
     reads: [...(await store.homeReads(domain))],
     siteName: profile === undefined ? null : promptSiteName(storedSiteName(profile, profile.home_title), domain),
-    // As the re-score asks: a site's current scan alone carries the battery's
-    // answers, and a free scan belongs to no site.
-    answers: scan.siteId !== null && scan.isCurrent ? [...(await store.answers(scan.id))] : [],
+    // A free scan belongs to no site, so it carries no battery answers.
+    answers: [],
   };
 }
 

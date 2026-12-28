@@ -3,7 +3,7 @@
 // them: the rows whole, through a store that stands in for the database.
 import { describe, expect, it, vi } from "vitest";
 import { offline } from "../../../src/lib/egress/offline";
-import { KEPT_CONTENT_PAGES, KEPT_NO_OVERVIEW_TEXT, KEPT_TOWN_BOUGHT, rehomeSite } from "../../../src/lib/scan/rescore";
+import { KEPT_CONTENT_PAGES, KEPT_NO_OVERVIEW_TEXT, rehomeSite } from "../../../src/lib/scan/rescore";
 import { livePagesAt, measuredOf } from "../../../src/lib/scan/own-reads";
 import { rescoreRow } from "../../../src/lib/scan/rescore-row";
 import { rescoreStored } from "../../../src/lib/scan/rescore-run";
@@ -469,28 +469,17 @@ describe("issue 1504: a free scan's town its profile no longer reads stands wher
     return result.result;
   };
 
-  it("software sold internationally keeps its town and the rivals read there, and is stale", () => {
+  it("software sold internationally keeps its town and the rivals read there", () => {
     const result = rescored(close);
     expect(result.changes.find((change) => change.path[0] === "locale")).toBeUndefined();
     expect(result.after.rivals).toEqual(rescored(plumber).after.rivals);
-    expect(result.stale).toBe(true);
-    expect(result.kept).toContain(KEPT_TOWN_BOUGHT);
   });
 
-  it("a plumber whose profile reads Austin keeps it, and is not stale", () => {
+  it("a plumber whose profile reads Austin keeps it", () => {
     const result = rescored(plumber);
     expect(result.changes.find((change) => change.path[0] === "locale")).toBeUndefined();
-    expect(result.stale).toBe(false);
   });
 
-  it("the run lists it stale after the apply, though nothing is left to write", async () => {
-    const db = storeOf([close]);
-    expect((await rescoreStored(db.store, apply)).stale).toEqual([close.id]);
-    const check = await rescoreStored(db.store, dry);
-    expect(check.scansChanged).toBe(0);
-    expect(check.stale).toEqual([close.id]);
-    expect((db.rows.get(close.id)!.report as { locale: unknown }).locale).toEqual(close.report.locale);
-  });
 });
 
 describe("issue 1551: a paid scan's Content is read again over its measured pages, from their stored reads", () => {
