@@ -2,6 +2,7 @@
 // money that left a bank. Every one names a way to reach a person, appended by the builders here so
 // no mail can drop it. The chase never asks for payment again: no checkout URL, price key or
 // `src/lib/account/checkout/**` import.
+import { WEEK_PLAN } from "@/lib/config/constants";
 import { measured } from "@/lib/measure/measured";
 import type { CopyKey } from "@/lib/presentation/copy";
 import { appHref } from "../../retention/mail";
@@ -74,6 +75,8 @@ const HOSTING_END_HEADING: Readonly<Record<HostingEndOccasion, CopyKey>> = Objec
 });
 const HOSTING_END_PREHEADER = "mail.account.hosting_end.preheader" satisfies CopyKey;
 const HOSTING_END_STOPS_ON = "mail.account.hosting_end.stops_on" satisfies CopyKey;
+const HOSTING_END_KEEP = "settings.billing.ended.pages" satisfies CopyKey;
+const HOSTING_END_SAVED = "settings.billing.ended.line" satisfies CopyKey;
 const HOSTING_END_EXPORT_STAYS = "mail.account.hosting_end.export_stays" satisfies CopyKey;
 const HOSTING_END_UNPAID = "mail.account.hosting_end.unpaid" satisfies CopyKey;
 const NOTHING_CHARGED = "mail.cancellation.preheader" satisfies CopyKey;
@@ -142,7 +145,7 @@ export function buildAddressMoved(): AccountMail {
 }
 
 /** Access has ended, or the pages go offline within the week: the day they stop and that the export stays open, as two blocks
- * so neither can be dropped silently, then the way back. `stopsOn` is in the customer's zone, `null` with no pages hosted. */
+ * so neither can be dropped silently, then the way back. `stopsOn` is in the customer's zone, `null` with no page live. */
 export function buildHostingEnd(a: {
   occasion: HostingEndOccasion;
   stopsOn: string | null;
@@ -160,8 +163,8 @@ export function buildHostingEnd(a: {
         : [a.daysLeft === 1 ? ({ block: "pill", text: HOSTING_END_LEFT_ONE } as const) : ({ block: "pill", text: HOSTING_END_LEFT, vars: { days: a.daysLeft } } as const)]),
       { block: "heading", text: HOSTING_END_HEADING[a.occasion] },
       ...(a.unpaid === true ? [{ block: "paragraph", text: HOSTING_END_UNPAID } as const] : []),
-      ...(a.stopsOn === null ? [] : [
-        { block: "paragraph", text: HOSTING_END_STOPS_ON, vars: { date: a.stopsOn } } as const,
+      ...(a.stopsOn === null ? [{ block: "paragraph", text: HOSTING_END_SAVED, vars: { weekPages: String(WEEK_PLAN.days) } } as const] : [
+        { block: "paragraph", text: a.occasion === "seven_days" ? HOSTING_END_KEEP : HOSTING_END_STOPS_ON, vars: { date: a.stopsOn } } as const,
         { block: "paragraph", text: HOSTING_END_EXPORT_STAYS } as const,
       ]),
       { block: "action", label: START_AGAIN, href: appHref("/app/settings/account#billing"), variant: "primary" },
