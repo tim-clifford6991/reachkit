@@ -26,7 +26,7 @@ vi.mock("@/lib/market/questions/profile", async (original) => ({ ...(await origi
 vi.mock("@/lib/market/infer/read-terms", () => ({ readMarketTerms: async () => ({ kind: "unmeasured", reason: "undeterminable" }) }));
 vi.mock("@/lib/site-profile", () => ({ readSiteProfile: async () => null }));
 
-const { saveCategory, saveDomain, saveLocale, savePlace, saveRivals } = await import("@/lib/market/changes/declared");
+const { declaredAnswers, saveCategory, saveDomain, saveLocale, savePlace, saveRivals } = await import("@/lib/market/changes/declared");
 const { afterSave } = await import("@/app/(account)/app/_shell/written");
 const { copy } = await import("@/lib/presentation/copy");
 const { concludeMarketForPass, recheckRivals } = await import("@/lib/scan/market-conclusion");
@@ -99,10 +99,12 @@ describe("a changed answer leaves the old market's conclusion behind", () => {
   });
 
   it("a new country or website drops what was read in the old one", async () => {
+    expect((await declaredAnswers("site-1")).area?.by).toBe("read");
     await saveLocale({ siteId: "site-1", locale: { country: "GB", language: "en" } });
     expect((await stored()).stored).toMatchObject({ current: null });
     expect((await stored()).stored.area).toBeUndefined();
     db.seed("sites", [site({ market: { ...MARKET, area: { place: { name: "Cambridge", location: "Cambridge,Massachusetts,United States" }, by: "founder", located: true } } })]);
+    expect((await declaredAnswers("site-1")).area?.by).toBe("founder");
     await saveLocale({ siteId: "site-1", locale: { country: "GB", language: "en" } });
     expect((await stored()).stored.area).toEqual({ place: { name: "Cambridge" }, by: "founder" });
     db.seed("sites", [site({ market: MARKET })]);

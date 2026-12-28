@@ -138,7 +138,8 @@ export const SETTINGS_COPY = Object.freeze({
   "settings.market.refused.unreachable": "We can’t reach that website, so it wasn’t saved. Check the spelling.",
   // The locale, after setup.
   "settings.locale.note": "Changing it starts a new check. Older results stay, with their dates.",
-  "settings.locale.place": "A city or area you set yourself stays. If it’s different there, change it on its own line.",
+  "settings.locale.place": "{place} stays as your city or area. If that’s wrong there, change it on its own line.",
+  "settings.locale.place.read": "We’ll read your city or area again.",
   "settings.locale.refused": "We don’t cover that country in that language, so it wasn’t saved.",
 
   // ── Competitors ────────────────────────────────────────────────────────

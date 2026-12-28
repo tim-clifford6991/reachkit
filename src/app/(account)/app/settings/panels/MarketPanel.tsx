@@ -78,6 +78,8 @@ export function MarketPanel(p: {
   category: string;
   /** As the founder would write it; empty for nationwide, online or not read. */
   place: string;
+  /** Whether the place is the customer's own answer, which a changed country keeps. */
+  ownPlace: boolean;
   locale: SettingsModel["locale"];
   /** How many other markets the site declares, said in the Your market dialog. */
   alsoServes: number | undefined;
@@ -129,7 +131,7 @@ export function MarketPanel(p: {
               </select>
             </label>
             <p className={CARD_LEAD}>{w["settings.locale.note"]}</p>
-            {p.place === "" ? null : <p className={CARD_LEAD}>{w["settings.locale.place"]}</p>}
+            {p.place === "" ? null : <p className={CARD_LEAD}>{p.ownPlace ? fill(w["settings.locale.place"], { place: p.place }) : w["settings.locale.place.read"]}</p>}
             <AlsoServesNote n={p.alsoServes} words={w} />
           </EditDialog>
         );
