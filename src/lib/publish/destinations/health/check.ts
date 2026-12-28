@@ -64,7 +64,7 @@ export async function storePress(destinationId: string, found: Omit<Learned, "st
   const reason = waitingReason({ ...found, stood: row.health_reason });
   if (reason === null || (!found.asked && reason === row.health_reason)) return;
   const now = new Date();
-  await writeHealth({ destinationId, health: "expired", reason, checkedAt: found.asked ? now : new Date(row.last_checked_at), changed: row.health !== "expired" });
+  await writeHealth({ destinationId, health: "expired", reason, checkedAt: found.asked ? now : new Date(row.last_checked_at), changed: row.health !== "expired", beganNotLive: true });
   // The owner's alert never costs the customer their answer.
   await alertStillSecuring(row, reason, now).catch((error: unknown) => console.error(JSON.stringify({ event: "address_securing_unread", destinationId, detail: String(error) })));
 }
@@ -77,7 +77,7 @@ export async function checkHealth(destinationId: string): Promise<HealthCheck> {
     return { health: "error", reason: "destination_rejected", checkedAt };
   }
   const found = await hostedHealth(row);
-  await writeHealth({ destinationId, health: found.health, reason: found.reason, checkedAt, changed: found.health !== row.health });
+  await writeHealth({ destinationId, health: found.health, reason: found.reason, checkedAt, changed: found.health !== row.health, beganNotLive: row.hostname_state !== "live" });
   await alertStillSecuring(row, found.reason, checkedAt);
   return { health: found.health, reason: found.reason, checkedAt };
 }

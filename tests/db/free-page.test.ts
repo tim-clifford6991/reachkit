@@ -11,7 +11,7 @@ process.env.SUPABASE_SERVICE_ROLE_KEY = SERVICE_ROLE_KEY;
 
 const { written } = vi.hoisted(() => ({ written: [] as string[] }));
 vi.mock("@/lib/mail/send", () => sendMock());
-vi.mock("@/lib/egress", async (original) => ({ ...(await original<object>()), resolvesInDns: async (host: string) => !["only-www.com", "nowhere.com", "www.nowhere.com"].includes(host) }));
+vi.mock("@/lib/egress", async (original) => ({ ...(await original<object>()), resolvesInDns: async (host: string) => !["only-www.com", "nowhere.com", "www.nowhere.com"].includes(host), publicRecordOf: async () => ({ kind: "none" }) }));
 vi.mock("@/lib/first-page", () => ({
   firstPage: async (a: FirstPageInput): Promise<FirstPageResult> => {
     if (a.sentence === undefined && a.website.startsWith("unreadable")) return { kind: "failed", reason: "site_unreadable", why: "", retry: "no", cents: 0 };
@@ -190,4 +190,39 @@ it("a website corrected before its address was live takes the address along and 
   await saveDomain({ siteId: site, domain: "bakery.com" });
   await (await import("@/lib/opportunities/leave-website")).leaveWebsite(site);
   expect(psqlRows(`select o.status, d.state from drafts d join opportunities o on o.id = d.opportunity_id where d.id in ('${edit}', '${waiting}') order by d.state;`)).toEqual([["queued", "in_review"], ["dismissed", "skipped"]]);
+});
+
+it("an address that goes live while an older check runs stays connected, and one live when a check began can still be stored as broken", async () => {
+  const run = (sql: string) => psql(["-v", "ON_ERROR_STOP=1", "-c", sql]);
+  const { checkHealth, storePress } = await import("@/lib/publish/destinations/health");
+  const { writeHostnameState } = await import("@/lib/publish/destinations/hosted/hostname");
+  const user = one("insert into users (email, plan_status) values ('overlap@example.com', 'active') returning id;");
+  const site = one(`insert into sites (user_id, domain) values ('${user}', 'overlap.com') returning id;`);
+  const id = one(`insert into destinations (site_id, kind, health, hostname, hostname_state, hostname_checked_at) values ('${site}', 'hosted', 'expired', 'content.overlap.com', 'pending_dns', now()) returning id;`);
+  const stored = () => psqlRows(`select hostname_state, health from destinations where id = '${id}';`)[0];
+  // The other check's result lands between the older check's read and its write.
+  let overtaken = 0;
+  vi.stubGlobal("fetch", (input: RequestInfo | URL, init?: RequestInit) => {
+    if (init?.method === "PATCH" && /"(expired|pending_dns)"/.test(String(init.body))) {
+      overtaken += 1;
+      run(`update destinations set hostname_state = 'live', health = 'ok', health_reason = null where id = '${id}';`);
+    }
+    return loopbackFetch(input, init);
+  });
+  try {
+    for (const older of [
+      () => storePress(id, { asked: true, dns: { state: "not_yet" } }),
+      () => checkHealth(id),
+      () => writeHostnameState({ destinationId: id, state: "pending_dns", at: new Date() }),
+    ]) {
+      run(`update destinations set hostname_state = 'pending_dns', health = 'expired' where id = '${id}';`);
+      await older();
+      expect(stored()).toEqual(["live", "ok"]);
+    }
+    expect(overtaken).toBe(3);
+  } finally {
+    vi.stubGlobal("fetch", loopbackFetch);
+  }
+  await checkHealth(id);
+  expect(stored()).toEqual(["live", "expired"]);
 });
