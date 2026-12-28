@@ -45,7 +45,7 @@ export interface LeadRow {
   readonly first_page_first_attempt_at: string | null;
   readonly first_page_attempts: number;
   readonly first_page_failure: string | null;
-  /** Each deadline mail sent to this lead, with when: `{ open: "<iso>" }`; each touch skipped unsent, as `skip2`; and each checkout mail, as `checkout<opened ms>`. */
+  /** Each deadline mail sent to this lead, with when: `{ open: "<iso>" }`; each touch skipped unsent, as `skip2`; each weekly mail, as `weekchatgpt`; and each checkout mail, as `checkout<opened ms>`. */
   readonly deadline_mails: Readonly<Record<string, string>>;
   /** Captured by the free first page's own flow (`src/lib/free-page`): its page and its mails are that flow's. */
   readonly flow?: true;
@@ -54,7 +54,7 @@ export interface LeadRow {
 /** What the deadline mails read of a lead: its notes, its marks, and when its report was scanned. */
 export type DeadlineLead = Pick<
   LeadRow,
-  "id" | "email" | "domain" | "converted_at" | "sequence_state" | "sequence_started_at" | "touch_count" | "first_page_state" | "deadline_mails" | "flow"
+  "id" | "email" | "domain" | "converted_at" | "sequence_state" | "sequence_started_at" | "next_touch_at" | "touch_count" | "page_delivered_at" | "first_page_state" | "deadline_mails" | "flow"
 > & { readonly scanned_at: string };
 
 /** Every column a caller writes. `email` and `domain` are written once at capture; `scan_id` is the row's identity. */
@@ -291,7 +291,7 @@ export function supabaseLeadStore(): LeadStore {
       const { data: rows } = await everyRow(() =>
         dbAdmin()
           .from("leads")
-          .select("id, email, domain, converted_at, sequence_state, sequence_started_at, touch_count, first_page_state, deadline_mails, scans!inner(created_at, tier)")
+          .select("id, email, domain, converted_at, sequence_state, sequence_started_at, next_touch_at, touch_count, page_delivered_at, first_page_state, deadline_mails, scans!inner(created_at, tier)")
           .in("scans.status", FINISHED_SCANS)
           .order("id")
       );
