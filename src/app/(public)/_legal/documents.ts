@@ -46,6 +46,8 @@ export const PRIVACY: LegalDocument = Object.freeze({
     erasureDays: String(ERASURE_DAYS),
     scan: turned("legal.privacy.scan.body"),
     email: turned("legal.privacy.email.body"),
+    limited: turned("legal.privacy.limited.body"),
+    again: turned("legal.privacy.again.body"),
     marketing: turned("legal.privacy.marketing.body"),
     kept: turned("legal.privacy.kept.body"),
     browser: flowOpen() ? ` ${copy("legal.privacy.browser.body")}` : "",

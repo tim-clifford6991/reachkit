@@ -45,6 +45,8 @@ const TURNS = {
   "legal.terms.service.body": "turn.terms.service",
   "legal.terms.free.body": "turn.terms.free",
   "legal.privacy.scan.body": "legal.privacy.scan.turn.body",
+  "legal.privacy.limited.body": "turn.privacy.limited",
+  "legal.privacy.again.body": "turn.privacy.again",
   "legal.privacy.email.body": "turn.privacy.email",
   "legal.privacy.marketing.body": "turn.privacy.marketing",
   "legal.privacy.kept.body": "legal.privacy.kept.turn.body",
