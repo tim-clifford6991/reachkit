@@ -249,6 +249,7 @@ export const PUBLISH_COPY = Object.freeze({
   "publish.veto.fact.consequence.one": "Stop: this page stays as it is. Your other pages are not affected.",
   "publish.veto.fact.done": "Your pages stay as they are. We won’t make this change again.",
   "publish.veto.fact.used": "This link was already used. The change is stopped.",
+  "publish.veto.fact.dropped": "Your site changed again, so we left your pages as they are.",
   "publish.veto.fact.closed": "These pages changed on {date}. Sign in to edit any of them.",
   "publish.veto.fact.failed": "That didn’t go through. Press Stop This Change again.",
 }) satisfies CopyPartition;
