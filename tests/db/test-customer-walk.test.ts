@@ -252,6 +252,8 @@ it("walks from the website to the win-back mail and leaves nothing, with nothing
 
   // An unlisted page is asked about twice, a day apart, as a customer's blocked page is.
   for (const step of ["publish", "live_check", "live_check"]) await go(step);
+  // Its first page stands on the day it went live, as its week was planned from.
+  expect(one(`select scheduled_for = (now() at time zone '${timezone}')::date from drafts where site_id = '${siteId}' and state = 'published';`)).toBe("t");
 
   // In a Monday's first hours the press is refused with the hour. Two presses at once, and a third, move the dates by one week.
   const { nextDueAfter, WEEK_MS } = await import("@/lib/scan/weekly/week");
