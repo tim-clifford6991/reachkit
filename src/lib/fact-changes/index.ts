@@ -19,7 +19,7 @@ import { opportunityById } from "@/lib/opportunities";
 import { holdOf, stoppedRefreshes } from "@/lib/publish/take-down/standing";
 import { addDays } from "@/lib/scan/weekly/week";
 import { correctPage, type PageOutcome } from "./correct";
-import { asEndedOffer, askedChanges, changedPages, hash, lastTwoReads, stillOffered, stillStated, unreadEnds, type FactChange } from "./detect";
+import { asEndedOffer, askedChanges, changedPages, hash, lastTwoReads, oneAnOffer, stillOffered, stillStated, unreadEnds, type FactChange } from "./detect";
 import { mentionsOn, type LiveWords, type Mention, type Whose } from "./match";
 import { standingSettings } from "./settings";
 import { setAsideUnconfirmed } from "./stop";
@@ -59,7 +59,7 @@ async function changesOf(a: { siteId: string; scanId: string; domain: string; no
   const mayBuy = () => Date.now() <= a.untilMs && ++bought <= FACT_CHANGE_CALLS;
   const { changes: raised, judged, failed } = await withCostContext({ scanId: a.scanId, cap: "WEEK", policyVersion: DRAFT_POLICY_VERSION, rollUp: "none", activity: "weekly" }, (cost) => askedChanges(cost, { siteId: a.siteId, pages: changed, last: stands, settled, locale, mayBuy }));
   const dated = raised.some((change) => change.kind === "price" && change.until === undefined) ? await datedPrices(a.siteId) : [];
-  const found = raised.filter((change) => !stillOffered(change, reads)).map((change): FactChange => {
+  const found = oneAnOffer(raised, language).filter((change) => !stillOffered(change, reads)).map((change): FactChange => {
     const still = stillStated(change, last.map((read) => read.after), language);
     // The whole site states a price until it ends, which shows no other plan's.
     return still.length === 0 || change.until !== undefined ? change : { ...change, still };
