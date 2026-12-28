@@ -5,6 +5,7 @@ import { siteEdgeOf, syncHostname } from "../hosted/hostname";
 import { checkPublicDns } from "../hosted/dns-check";
 import { httpsRead } from "@/lib/egress";
 import type { DestinationHealth, HealthReason } from "../../types";
+import { alertStillSecuring } from "./securing";
 import { readDestination, writeHealth, type DestinationRecord } from "../store";
 
 export interface HealthCheck {
@@ -47,5 +48,6 @@ export async function checkHealth(destinationId: string): Promise<HealthCheck> {
   }
   const found = await hostedHealth(row);
   await writeHealth({ destinationId, health: found.health, reason: found.reason, checkedAt, changed: found.health !== row.health });
+  await alertStillSecuring(row, found.reason, checkedAt);
   return { health: found.health, reason: found.reason, checkedAt };
 }

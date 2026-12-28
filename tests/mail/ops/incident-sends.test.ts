@@ -38,6 +38,7 @@ describe("#759 — the incident alert leaves, on every occasion", () => {
     { occasion: "boot-refused", check: "jobs", errorName: "MissingJobsBindings" },
     { occasion: "job-stale", jobId: "account/maintenance", lastRunAt: "2026-09-16T11:00:00.000Z", intervalMinutes: 15 },
     { occasion: "no-draft-at-publish", domain: "reachkit.app", date: "2026-10-15", reason: "no_page:no_opportunity" },
+    { occasion: "address-securing", host: "guides.example.com" },
   ])("$occasion reaches the vendor, with no empty part", async (incident) => {
     await reportIncident(incident);
 

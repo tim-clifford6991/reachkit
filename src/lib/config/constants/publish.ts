@@ -188,6 +188,8 @@ export const DELIVERY_REATTEMPT_DAYS = 7 as const;
 /** How long a destination must have needed reconnecting before the one
  *  breakage mail is due (§9: "has needed reconnecting for 24 hours"). */
 export const DESTINATION_BREAKAGE_MAIL_DELAY_H = 24 as const;
+/** How long a right record may wait for its secure connection before the owner is told. */
+export const ADDRESS_SECURING_ALERT_H = 24 as const;
 /** How long the project's domain list stands before one hostname is asked
  *  about again (SPEC §5: the hostname is added "on save … and the certificate
  *  is automatic once the CNAME resolves"). The health pass reaches every

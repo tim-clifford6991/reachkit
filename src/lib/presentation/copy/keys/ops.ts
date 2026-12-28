@@ -9,6 +9,7 @@ export const OPS_COPY = Object.freeze({
   "mail.ops.incident.payment-unprovisioned.opened": "A customer paid, but Stripe's webhook did not open their account. ReachKit has opened it now. Check the webhook's deliveries in Stripe.",
   "mail.ops.incident.payment-unprovisioned.unfinished": "A customer paid, but their account is not finished. ReachKit may not finish it by itself, so check this customer today.",
   "mail.ops.incident.payment-unprovisioned.closed": "A customer paid, but their account is not open. ReachKit tries again every 15 minutes, for up to two days after the checkout started. This is the only alert for this checkout, so check it again tomorrow.",
+  "mail.ops.incident.address-securing": "A customer's DNS record is right, but their address has not opened securely for 24 hours, so their pages wait. Look at the address and its certificate under Domains in Vercel. The customer was not told, and this is the only alert for it.",
   "mail.ops.incident.fact.checkout": "Checkout",
   "ops.cost-drift.week": "These sources were billed more than {over} times what we estimated for the same calls last week. The caps still decide on the estimates, so the price book needs updating.",
   "ops.cost-drift.fact.source": "Source",
