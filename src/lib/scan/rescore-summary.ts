@@ -1,40 +1,23 @@
 // The re-score's summary: every stored scan before and after, the totals, and what was not recomputed.
-import type { ScoreFactorName } from "@/lib/measure/score";
-import type { SiteWithdrawal } from "./rescore-blank";
-import type { RehomedSite, RescoredMembers } from "./rescore";
-import type { ProfileNameWrite, RescoreOptions, StoredProfileName, StoredSiteRow } from "./rescore-port";
+import type { RehomedSite } from "./rescore";
+import type { ProfileNameWrite, RescoreOptions } from "./rescore-port";
 import { readingLines } from "./rescore-reading";
-import { moves, type Row } from "./rescore-row";
+import type { KeptMembers, KeptRow } from "./rescore-row";
 
-const FACTORS: readonly ScoreFactorName[] = ["foundations", "answerability", "presence"];
-
-function scoreText(m: RescoredMembers): string {
-  const s = m.verdict.scoreAndBand;
-  if (s.kind === "unmeasured") return "—";
-  const e = m.verdict.estimate;
-  return e === undefined ? String(s.value.score) : `${s.value.score} (${e.low}–${e.high}, ${e.confidence})`;
+/** What the sites' own part of a run read and moved. */
+export interface SitesRead {
+  read: number;
+  moved: readonly { domain: string; moved: RehomedSite["moved"] }[];
+  withdrawn: readonly { domain: string; because: string }[];
 }
 
-function bandText(m: RescoredMembers): string {
-  const s = m.verdict.scoreAndBand;
-  return s.kind === "unmeasured" ? "—" : s.value.band;
+function scoreText({ score, estimate: e }: KeptMembers): string {
+  if (score === null) return "—";
+  return e === undefined ? String(score) : `${score} (${e.low}–${e.high}, ${e.confidence})`;
 }
 
-function factorsText(m: RescoredMembers): string {
-  return FACTORS.map((f) => {
-    const v = m.verdict.factors[f];
-    return v.kind === "unmeasured" ? "—" : String(Math.round(v.value));
-  }).join("/");
-}
-
-function limitingText(m: RescoredMembers): string {
-  const l = m.verdict.limiting;
-  return l.kind === "factor" ? l.factor : l.because;
-}
-
-function rivalsText(m: RescoredMembers): string {
-  return m.rivals.kind === "unmeasured" ? "—" : m.rivals.value.map((r) => r.domain).join(", ") || "none";
-}
+const bandText = (m: KeptMembers): string => m.band ?? "—";
+const rivalsText = (m: KeptMembers): string => (m.rivals === null ? "—" : m.rivals.join(", ") || "none");
 
 function moved(before: string, after: string): string {
   return before === after ? before : `**${before} → ${after}**`;
@@ -44,52 +27,48 @@ function cell(text: string): string {
   return text.replace(/\|/g, "\\|");
 }
 
-function table(rows: readonly Row[]): string[] {
+function table(rows: readonly KeptRow[]): string[] {
   const lines = [
     "| Scan | Domain | Tier | Date | Score | Band | F/A/P | Limiting | Rivals | Status | Moves |",
     "|---|---|---|---|---|---|---|---|---|---|---|",
   ];
-  for (const { scan, report, result } of rows) {
-    const b = result.before;
-    const a = result.after;
+  for (const { before: b, after: a, ...row } of rows) {
     lines.push(
-      `| ${scan.id.slice(0, 8)} | ${report.domain} | ${report.tier} | ${scan.createdAt.slice(0, 10)} | ${moved(scoreText(b), scoreText(a))} | ${moved(bandText(b), bandText(a))} | ${moved(factorsText(b), factorsText(a))} | ${moved(limitingText(b), limitingText(a))} | ${cell(moved(rivalsText(b), rivalsText(a)))} | ${moved(scan.status, result.status)} | ${result.changes.map((c) => c.path.join(".")).join(", ") || "nothing"} |`
+      `| ${row.id.slice(0, 8)} | ${row.shown} | ${row.tier} | ${row.createdAt.slice(0, 10)} | ${moved(scoreText(b), scoreText(a))} | ${moved(bandText(b), bandText(a))} | ${moved(b.factors, a.factors)} | ${moved(b.limiting, a.limiting)} | ${cell(moved(rivalsText(b), rivalsText(a)))} | ${moved(...row.status)} | ${row.changed.join(", ") || "nothing"} |`
     );
   }
   return lines;
 }
 
-function totals(rows: readonly Row[], unreadable: readonly { id: string; because: string }[]): string[] {
+function totals(rows: readonly KeptRow[], unreadable: readonly { id: string; because: string }[]): string[] {
   const deltas: number[] = [];
   let unscored = 0;
   let scored = 0;
-  for (const { result } of rows) {
-    const b = result.before.verdict.scoreAndBand;
-    const a = result.after.verdict.scoreAndBand;
-    if (b.kind !== "unmeasured" && a.kind === "unmeasured") unscored += 1;
-    else if (b.kind === "unmeasured" && a.kind !== "unmeasured") scored += 1;
-    else if (b.kind !== "unmeasured" && a.kind !== "unmeasured" && b.value.score !== a.value.score) deltas.push(a.value.score - b.value.score);
+  for (const { before: b, after: a } of rows) {
+    if (b.score !== null && a.score === null) unscored += 1;
+    else if (b.score === null && a.score !== null) scored += 1;
+    else if (b.score !== null && a.score !== null && b.score !== a.score) deltas.push(a.score - b.score);
   }
-  const count = (pred: (row: Row) => boolean): number => rows.filter(pred).length;
-  const touched = (prefix: string) => (row: Row) => row.result.changes.some((c) => c.path[0] === prefix);
+  const count = (pred: (row: KeptRow) => boolean): number => rows.filter(pred).length;
+  const touched = (name: string) => (row: KeptRow) => row.changed.some((path) => path.split(".")[0] === name);
   const up = deltas.filter((d) => d > 0);
   const down = deltas.filter((d) => d < 0);
   return [
     `- Scans read: ${rows.length}; not readable by this build: ${unreadable.length}`,
-    `- Scans that change: ${count(moves)}`,
+    `- Scans that change: ${count((row) => row.moves)}`,
     `- Score moves on ${deltas.length}: ${up.length} up (${up.join(", ") || "none"}), ${down.length} down (${down.join(", ") || "none"})`,
     `- Score becomes unmeasured (no number): ${unscored}; becomes measured: ${scored}`,
-    `- Band changes: ${count((row) => bandText(row.result.before) !== bandText(row.result.after))}`,
+    `- Band changes: ${count((row) => row.before.band !== row.after.band)}`,
     `- Rivals change: ${count(touched("rivals"))}; presence card: ${count(touched("presence"))}; AI answers: ${count(touched("aiAnswers"))}; coherence: ${count(touched("coherence"))}; free page cleared: ${count(touched("freePage"))}`,
-    `- Verdict rewritten without a score move (factors, limiting factor or unread inputs): ${count((row) => touched("verdict")(row) && scoreText(row.result.before) === scoreText(row.result.after))}`,
-    `- Status changes: ${count((row) => row.scan.status !== row.result.status)}`,
+    `- Verdict rewritten without a score move (factors, limiting factor or unread inputs): ${count((row) => touched("verdict")(row) && scoreText(row.before) === scoreText(row.after))}`,
+    `- Status changes: ${count((row) => row.status[0] !== row.status[1])}`,
   ];
 }
 
-function keptLines(rows: readonly Row[], unreadable: readonly { id: string; because: string }[]): string[] {
+function keptLines(rows: readonly KeptRow[], unreadable: readonly { id: string; because: string }[]): string[] {
   const byReason = new Map<string, string[]>();
-  for (const { scan, report, result } of rows) {
-    for (const reason of result.kept) byReason.set(reason, [...(byReason.get(reason) ?? []), `${report.domain} (${scan.id.slice(0, 8)})`]);
+  for (const { id, shown, kept } of rows) {
+    for (const reason of kept) byReason.set(reason, [...(byReason.get(reason) ?? []), `${shown} (${id.slice(0, 8)})`]);
   }
   const lines = [
     "- Answerability on a free scan, and on a paid scan that ledgered no read of its own: its stored value stands.",
@@ -101,13 +80,11 @@ function keptLines(rows: readonly Row[], unreadable: readonly { id: string; beca
 
 export function summaryOf(a: {
   o: RescoreOptions;
-  rows: readonly Row[];
+  rows: readonly KeptRow[];
   unreadable: readonly { id: string; because: string }[];
-  sites: readonly StoredSiteRow[];
-  movedSites: readonly { site: StoredSiteRow; moved: RehomedSite }[];
-  profiles: readonly StoredProfileName[];
+  sites: SitesRead;
+  profiles: number;
   renamed: readonly ProfileNameWrite[];
-  withdrawn: readonly SiteWithdrawal[];
   written: { scans: number; left: readonly string[]; names: number } | null;
   read: { read: number; refresh: number } | undefined;
 }): string {
@@ -127,7 +104,7 @@ export function summaryOf(a: {
     ...(a.written === null
       ? ["- Written: nothing (a dry run)"]
       : [
-          `- Written: ${a.written.scans} scans and ${a.movedSites.length} site rival sets; left alone because the report changed after it was read: ${a.written.left.length}${a.written.left.length === 0 ? "" : ` — ${a.written.left.map((id) => id.slice(0, 8)).join(", ")}`}`,
+          `- Written: ${a.written.scans} scans and ${a.sites.moved.length} site rival sets; left alone because the report changed after it was read: ${a.written.left.length}${a.written.left.length === 0 ? "" : ` — ${a.written.left.map((id) => id.slice(0, 8)).join(", ")}`}`,
         ]),
     "",
     "## Not fully recomputed",
@@ -136,17 +113,17 @@ export function summaryOf(a: {
     "",
     "## The business's reading (issue 1470)",
     "",
-    ...readingLines(a.rows, a.withdrawn),
+    ...readingLines(a.rows, a.sites.withdrawn),
     "",
     "## Site rival sets",
     "",
-    ...(a.movedSites.length === 0
-      ? [`- ${a.sites.length} read; none moves.`]
-      : a.movedSites.map(({ site, moved }) => `- ${site.domain}: ${moved.moved.map((m) => `${m.name} ${m.from} → ${m.to ?? "dropped"}`).join("; ")}`)),
+    ...(a.sites.moved.length === 0
+      ? [`- ${a.sites.read} read; none moves.`]
+      : a.sites.moved.map(({ domain, moved }) => `- ${domain}: ${moved.map((m) => `${m.name} ${m.from} → ${m.to ?? "dropped"}`).join("; ")}`)),
     "",
     "## Site profiles",
     "",
-    `- ${a.profiles.length} read. Products, claims and voice are model answers over the pages read; none is asked again. A business's lines, kind and reach are its scan's profile's, above.`,
+    `- ${a.profiles} read. Products, claims and voice are model answers over the pages read; none is asked again. A business's lines, kind and reach are its scan's profile's, above.`,
     ...(a.renamed.length === 0
       ? ["- Every stored name already reads as itself."]
       : [

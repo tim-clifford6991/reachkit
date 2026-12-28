@@ -47,6 +47,7 @@ function storeFor(category: string) {
   const written: ScanWrite[] = [];
   const store: RescoreStore = {
     scans: async () => [structuredClone(row)],
+    report: async () => structuredClone(row),
     homeReads: async () => [],
     ownReads: async () => ({ own: [], ours: [], oursReads: [] }),
     sites: async () => [],

@@ -26,5 +26,6 @@ it("a non-current weekly report gains the rivals its stored AI Mode answer named
   const written = (db.rows.get(scan.id)!.report as typeof report).pageQuestions.rows[0]!.engines as { rivals?: string[] }[];
   expect(written.map((e) => e.rivals)).toEqual([undefined, ["make.com"], undefined]);
   expect(await rescoreStored(store, apply)).toMatchObject({ scansChanged: 0, scansWritten: 0 });
-  expect(asked).toEqual([scan.id]);
+  // Once to score it and once to write it; not again once it stands.
+  expect(asked).toEqual([scan.id, scan.id]);
 });

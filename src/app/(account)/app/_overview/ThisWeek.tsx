@@ -89,7 +89,7 @@ function Day(p: { day: WeekDay }): React.JSX.Element {
 export function ThisWeek(p: { week: WeekList }): React.JSX.Element | null {
   const { week } = p;
   if (week.pages === 0) return null;
-  const title = copy("overview.week.pages", { n: String(week.pages) });
+  const title = week.pages === 1 ? copy("calendar.title.one") : copy("calendar.title", { n: String(week.pages) });
   return (
     <section className="card card-border min-w-0 bg-base-100" aria-label={title} data-testid="overview-week">
       <Link className="card-body min-h-11 min-w-0 flex-row items-center gap-3 p-4 lg:hidden" href={CALENDAR_HREF}>

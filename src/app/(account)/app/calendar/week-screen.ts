@@ -20,7 +20,7 @@ import { briefOf, type Brief, type ReasonRow } from "./brief";
 import { cardLineFor, chipOf, LED_TO, named, stateLineOf, typeOf } from "./card-lines";
 import { addDays, dayKeyOf, dayNumber, fullDate, weekdayShort, type DayKey } from "./dates";
 import { EMPTY_ACCOUNT_COPY_KEY, isLawCause, isSupplyCause, stopForEmptyDay, type OneLineCause } from "./empty";
-import { dayStateOf, isFree, pagesThisWeek, type DayCell, type DayEnd, type PageOnDay, type WeekModel } from "./month";
+import { dayStateOf, isFree, pagesThisWeek, pagesToComeThisWeek, type DayCell, type DayEnd, type PageOnDay, type WeekModel } from "./month";
 import type { PlanHeadFacts } from "./provider";
 import { type DayState } from "./stages";
 import { weekGoesLive } from "./WeekCard";
@@ -167,9 +167,10 @@ function mixOf(week: WeekModel): string | null {
 
 export function headOf(facts: PlanHeadFacts, week: WeekModel): ScreenHead {
   const pages = pagesThisWeek(week);
-  // A first page still to go live has its own moment, which its card says.
-  const own = [...week.cells, ...week.after].some(({ page }) => page?.first === true && page.publishAt !== null);
-  const time = own ? null : weekGoesLive(week, facts.publishTime);
+  // A first page still to go live has its own moment, which its card says once it is written.
+  const own = facts.firstToCome === true || [...week.cells, ...week.after].some(({ page }) => page?.first === true && page.publishAt !== null);
+  // With no page left to go live this week there is no hour to promise and nothing to stop.
+  const time = own || pagesToComeThisWeek(week) === 0 ? null : weekGoesLive(week, facts.publishTime);
   const check = checkDays(facts, week.today);
   const next = shortDay(check.next);
   const chosen = check.chosen === null ? null : shortDay(check.chosen);
@@ -184,7 +185,7 @@ export function headOf(facts: PlanHeadFacts, week: WeekModel): ScreenHead {
           : copy("calendar.head.undated")
         : time === null
           ? copy("calendar.head.line.held", { date: chosen, next })
-          : copy("calendar.head.line", { date: chosen, time, next }),
+          : copy(pages === 1 ? "calendar.head.line.one" : "calendar.head.line", { date: chosen, time, next }),
     held: week.held === null ? null : copy(HELD_COPY_KEY[week.held]),
     heldOnOverview: week.held === "address_waiting" || week.held === "destination_broken",
     mix: mixOf(week),
@@ -311,6 +312,8 @@ function cardOf(
   a: {
     week: WeekModel;
     time: string | null;
+    /** The day of a first page not written yet, whose hour is not known. */
+    first: DayKey | null;
     next: string;
     /** The next weekly check's day. */
     check: DayKey;
@@ -400,7 +403,7 @@ function cardOf(
         // The title already says the search where no proposed title is stored.
         facts: proposed === undefined ? facts.slice(1) : facts,
         // A past day promises nothing, whatever its state.
-        next: time === null || cell.day < week.today ? null : copy("calendar.pane.planned.next", { time, day: goesOn }),
+        next: time === null || cell.day < week.today ? null : cell.day === a.first ? copy("calendar.pane.planned.next.first", { day: goesOn }) : copy("calendar.pane.planned.next", { time, day: goesOn }),
         brief: briefOf(page.plan, search),
       },
     };
@@ -496,11 +499,12 @@ export function weekScreen(a: {
 }): WeekScreen {
   const { week } = a;
   const time = weekGoesLive(week, a.head.publishTime);
+  const toCome = a.head.firstToCome === true ? [...week.cells, ...week.after].find(({ day, page }) => day >= week.today && (page?.state === "planned" || page?.state === "generating")) : undefined;
   const check = checkDays(a.head, week.today).next;
   const next = shortDay(check);
   const published = new Map((a.published?.pages ?? []).flatMap((page) => (page.draftId === undefined ? [] : [[page.draftId, page] as const])));
   const bodies = a.bodies === undefined ? new Set(writtenDrafts(week)) : a.bodies;
-  const card = (cell: DayCell): CardModel => cardOf(cell, { week, time, next, check, published, bodies, sources: a.sources ?? new Map(), adds: a.adds ?? new Map() });
+  const card = (cell: DayCell): CardModel => cardOf(cell, { week, time, first: toCome?.day ?? null, next, check, published, bodies, sources: a.sources ?? new Map(), adds: a.adds ?? new Map() });
   const cards = [...week.cells].sort((x, y) => x.day.localeCompare(y.day)).map(card);
   const today = cards.find((card) => card.day === week.today);
   const written = cards.find((card) => card.day >= week.today && card.pane.kind === "page");

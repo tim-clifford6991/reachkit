@@ -14,6 +14,14 @@ describe("one report the database refuses", () => {
     await expect(rescoreStored(store, apply)).rejects.toThrow("1 stored report was not written: ee251330");
     expect(db.written.map((w) => w.id)).toEqual(["second"]);
   });
+
+  it("one whose raw rules were dropped before its write was refused is written on the retry, and the run settles", async () => {
+    const db = storeOf([fixture("gusto.com")]);
+    const [row] = db.rows.values();
+    const refused = async () => (db.rows.set(row!.id, { ...row!, md5: "without its raw rules" }), Promise.reject(new Error("statement timeout")));
+    const store: RescoreStore = { ...db.store, writeScan: (w) => (w.md5 === row!.md5 ? refused() : db.store.writeScan(w)) };
+    expect(await rescoreStored(store, apply)).toMatchObject({ scansWritten: 1, scansLeft: 0, held: null });
+  });
 });
 
 describe("issue 1481: a deploy that changes how a scan is read is followed by one guarded apply, with nobody asking", () => {
@@ -48,9 +56,7 @@ describe("issue 1481: a deploy that changes how a scan is read is followed by on
           stale: a.stale,
         });
       },
-      async failed(id, error, o) {
-        Object.assign(runs.find((r) => r.id === id)!, { finishedAt: o.at.toISOString(), error, derivation: o.derivation ?? null });
-      },
+      failed: async (error, derivation) => runs.filter((r) => r.started && r.finishedAt === null).forEach((r) => Object.assign(r, { finishedAt: at.toISOString(), error, derivation })),
     };
     /** One tick of `scan/rescore` in production at the deployed derivation. */
     async function tick(derivation = DERIVATION) {
@@ -127,7 +133,8 @@ describe("issue 1481: a deploy that changes how a scan is read is followed by on
     const { queue, runs, tick } = queueOf(db);
     const unreadable: RescoreQueue & RescoreStore = {
       ...queue,
-      scans: async () => [...(await queue.scans()), { ...(await queue.scans())[0]!, id: "00000000-0000-0000-0000-000000000001", report: "not a report" }],
+      scans: async () => [...(await queue.scans()), { ...(await queue.scans())[0]!, id: "00000000-0000-0000-0000-000000000001" }],
+      report: async (ref) => (await queue.report(ref)) ?? { ...(await queue.report({ ...ref, id: near.id }))!, ...ref, report: "not a report" },
     };
     for (let i = 0; i < 2; i += 1) await tick("0a1b2c3d4e5f");
     expect(runs.at(-1)).toMatchObject({ unreadable: 0, held: null });
