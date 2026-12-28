@@ -22,7 +22,7 @@ import { MARKET_TOO_SMALL } from "../../_shell/remeasure";
 import { Failed, Part } from "../../_shell/Part";
 import { partWords } from "../../_shell/words";
 import { writtenLine } from "../../_shell/written";
-import { formatDate, formatDay, formatShortDay, formatTime, SHELL_LOCALE } from "../../_shell/format";
+import { formatDate, formatDay, formatShortDay, formatTime } from "../../_shell/format";
 import { copy } from "@/lib/presentation/copy";
 import { dayKeyOf } from "../../calendar/dates";
 import { readBlog } from "../../issues/provider";
@@ -41,11 +41,6 @@ export const metadata: Metadata = { title: copy("meta.app.overview.title") };
 
 /** Where publishing is turned back on. */
 const PUBLISHING_SETTINGS = "/app/settings/pages";
-
-/** "Monday": the day a week's pages are chosen on, as a value. */
-function weekdayOf(day: string): string {
-  return new Intl.DateTimeFormat(SHELL_LOCALE, { timeZone: "UTC", weekday: "long" }).format(new Date(`${day}T00:00:00Z`));
-}
 
 /** "Mon 16 Nov": a site-local day, as This Week dates its checks. */
 const shortDay = (day: string): string => formatShortDay(new Date(`${day}T12:00:00Z`), "UTC");
@@ -121,12 +116,15 @@ export default async function OverviewPage(): Promise<React.JSX.Element> {
           ? null
           : one || week.chosen === null
             ? copy("overview.head.lead.first-check", { date: shortDay(week.nextCheck) })
-            : copy("overview.head.lead.week1", { n, weekday: weekdayOf(week.chosen), date: shortDay(week.nextCheck) })
+            : copy("overview.head.lead.week1", { n, date: shortDay(week.chosen), next: shortDay(week.nextCheck) })
         : week.chosen === null
           ? copy("overview.head.lead.last-check", { date: shortDay(week.checked) })
           : week.chosen === week.today
             ? copy(one ? "overview.head.lead.chosen.one" : "overview.head.lead.chosen", { n })
-            : copy(one ? "overview.head.lead.chosen-on.one" : "overview.head.lead.chosen-on", { n, weekday: weekdayOf(week.chosen), date: shortDay(week.checked) });
+            : [
+                copy(one ? "overview.head.lead.chosen-on.one" : "overview.head.lead.chosen-on", { n, date: shortDay(week.chosen) }),
+                ...(week.chosen === week.checked ? [] : [copy("overview.head.lead.checked", { date: shortDay(week.checked) })]),
+              ].join(" ");
   const firstLive = week?.checked === null ? ((await tilesRead)?.firstLive ?? null) : null;
 
   // The week's supply line: under an empty week, or as today's line when supply left today empty.
