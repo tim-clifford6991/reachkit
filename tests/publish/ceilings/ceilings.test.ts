@@ -167,10 +167,13 @@ describe("a customer's first page, dated the day it goes live", () => {
     expect([dates(), (await publishDueAt("d1"))?.at.toISOString()]).toEqual([[day], live]);
   });
 
-  it("connected days later it takes that day, goes out once, and leaves no second page that day", async () => {
-    const later = new Date("2026-09-17T18:20:00.000Z"), live = new Date("2026-09-17T19:00:00.000Z");
+  it.each([
+    ["the first page", { free_page: true, first_page: true }],
+    ["the free page, put live by its customer after another was the first", { free_page: true }],
+  ])("connected days later %s takes that day, 15 minutes off at the least, goes out once, and leaves no second page that day", async (_name, meta) => {
+    const later = new Date("2026-09-17T17:50:00.000Z"), live = new Date("2026-09-17T19:00:00.000Z");
     db.seed("destinations", [{ id: "dest", site_id: "s1", kind: "hosted", health: "expired", deleted_at: null }]);
-    db.seed("drafts", [waiting()]);
+    db.seed("drafts", [waiting({ meta })]);
     expect((await dueApprovals(later)).every((due) => due.held !== undefined)).toBe(true);
     db.seed("destinations", [{ id: "dest", site_id: "s1", kind: "hosted", health: "ok", deleted_at: null }]);
     await connectWaitingFirst("s1", later);
