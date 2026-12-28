@@ -53,11 +53,13 @@ async function knownGateFor(a: { siteId: string; report: StoredReport; market: D
   };
 }
 
-/** The questions shown beside the free page the site was bought from. Unread, the pass plans without them. */
+/** The questions shown beside the free page the site was bought from; none where its buyer may never have read it. Unread, the pass plans without them. */
 async function shownBeside(siteId: string): Promise<readonly string[]> {
   try {
-    const page = (await (await import("@/lib/free-page/live")).boughtPage(siteId))?.page;
-    return page === undefined ? [] : [...page.nextQuestions, ...(page.laterQuestions ?? []).map((later) => later.question)];
+    const bought = await (await import("@/lib/free-page/live")).boughtPage(siteId);
+    if (bought === null || bought.unseen) return [];
+    const { page } = bought;
+    return [...page.nextQuestions, ...(page.laterQuestions ?? []).map((later) => later.question)];
   } catch (error) {
     console.warn(JSON.stringify({ event: "free_page_questions_unread", siteId, detail: String(error) }));
     return [];

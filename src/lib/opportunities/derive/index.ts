@@ -181,6 +181,13 @@ export async function deriveOpportunities(c: CostContext, a: DeriveInput): Promi
   // A search a page of the site ranks for is taken, and no update of that page is planned (SPEC §7).
   const derived: Candidate[] = [...mine.filter((candidate) => candidate.family !== "improve"), ...fix.candidates];
 
+  const openOf = (rows: typeof held) => rows.filter((row) => row.status === "open" && row.family !== "fix" && row.targetQuery !== null && row.unreadyReason !== "destination_cannot_address");
+  // Every unscored row is judged, as it is held until it is; a new page judged without a passage is judged again, up to the cap.
+  // One readiness holds as covered is judged only once it no longer is.
+  const unjudgedOf = (open: typeof held) => [
+    ...open.filter((row) => (row.businessFit ?? null) === null),
+    ...open.filter((row) => isNewPage(row) && (row.businessFit ?? 0) >= TOPIC_FIT.gate && !("fitFact" in row.evidence)).slice(0, HELD_ROWS_JUDGED),
+  ];
   // One fit judgement a pass, over derived, proposed and unjudged open rows; stored on the row.
   const judgedHere = derived.filter((candidate) => candidate.family !== "fix" && candidate.targetQuery !== null);
   // What the site's pages answer first, then what its open topics will.
@@ -188,7 +195,9 @@ export async function deriveOpportunities(c: CostContext, a: DeriveInput): Promi
   const wrote = await writeBuyerSearches(c, { market, knowledge: a.knowledge ?? null, sells: a.report.market.kind === "unmeasured" ? [] : offeringsOf(a.report.market.value.profile).map((line) => line.name), covered: [...(a.inventory ?? []).map((page) => page.title), ...answered], brands, locale });
   // A top topic whose merge target is gone is proposed again: no page is coming that answers it.
   const returning = everDismissed.filter((row) => orphaned(row) && (row.fit ?? 0) >= TOPIC_FIT.top).map((row) => queryKey(row.query));
-  const written = [...new Set([...returning, ...(a.shown ?? []).flatMap((question) => phrase(question) ?? []), ...wrote])];
+  // Past the room kept for held rows the fit limit grows, so a question more could buy a second call.
+  const shown = unjudgedOf(openOf(held.filter((row) => !gone.has(row.id)))).length > HELD_ROWS_JUDGED ? [] : (a.shown ?? []);
+  const written = [...new Set([...returning, ...wrote, ...shown.flatMap((question) => phrase(question) ?? [])])];
   // SPEC §6: what buyers were seen asking beside the site's searches, from this report's SERPs and the store, at 0¢.
   const stored = await store.askedBeside(a.siteId, ASKED_TOPICS.maxAgeDays).catch(() => []);
   const seen = [...askedOfReport(a.report), ...stored];
@@ -258,13 +267,8 @@ export async function deriveOpportunities(c: CostContext, a: DeriveInput): Promi
     existing.push({ ...row, volume, evidence, fitBand });
   }
 
-  const open = existing.filter((row) => row.status === "open" && row.family !== "fix" && row.targetQuery !== null && row.unreadyReason !== "destination_cannot_address");
-  // Every unscored row is judged, as it is held until it is; a new page judged without a passage is judged again, up to the cap.
-  // One readiness holds as covered is judged only once it no longer is.
-  const unjudged = [
-    ...open.filter((row) => (row.businessFit ?? null) === null),
-    ...open.filter((row) => isNewPage(row) && (row.businessFit ?? 0) >= TOPIC_FIT.gate && !("fitFact" in row.evidence)).slice(0, HELD_ROWS_JUDGED),
-  ];
+  const open = openOf(existing);
+  const unjudged = unjudgedOf(open);
   const sourceFor = (row: { targetQuery: string | null; source?: Candidate["source"] }) =>
     row.source ?? sourceOf(row.targetQuery ?? "", { brands, products: Object.keys(market?.demand?.brands ?? {}) });
   const writtenKeys = new Set(written.map(queryKey));
