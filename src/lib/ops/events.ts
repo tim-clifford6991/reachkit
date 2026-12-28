@@ -42,6 +42,8 @@ interface OpsEvents {
   test_customer_unstored: { code: string; read: string };
   /** A checkout the owner started in Stripe's test mode: `code` is the test customer's domain, `read` the session's id. */
   test_checkout: { code: string; read: string };
+  /** An address waits only on its secure connection, since `at`: `code` is its destination, `read` the host. */
+  address_securing: { code: string; read: string };
   // Claims: one row per site and `code`, held by the unique index.
   /** `code` is the news event's key; no `outcome` until its topic landed or was refused. */
   hot_topic: { code: string; read: { day: Day; signal: string; at: string; outcome?: string } };

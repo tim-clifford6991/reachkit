@@ -39,9 +39,11 @@ export interface StoredDocument {
   /** The response headers the challenge detector reads (`./challenge`), and `x-robots-tag`. Absent
    * on a row stored before it and on a rendered read. */
   headers?: Readonly<Record<string, string>>;
+  /** The address asked for where the site answered on its other name alone (`openSite`): its own links stand on it. */
+  openedAt?: string;
 }
 
-export function toStoredDocument(outcome: Extract<FetchOutcome, { ok: true }>): StoredDocument {
+export function toStoredDocument(outcome: Extract<FetchOutcome, { ok: true }>, openedAt?: string): StoredDocument {
   const headers: Record<string, string> = {};
   for (const name of [...CHALLENGE_HEADERS, "x-robots-tag"]) {
     const value = outcome.headers[name];
@@ -54,6 +56,7 @@ export function toStoredDocument(outcome: Extract<FetchOutcome, { ok: true }>): 
     bytes: outcome.bytes,
     readAt: outcome.readAt.toISOString(),
     headers,
+    ...(openedAt === undefined ? {} : { openedAt }),
   };
 }
 

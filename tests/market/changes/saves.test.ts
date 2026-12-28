@@ -9,7 +9,7 @@ import { fakeDb, site } from "./harness";
 const db = fakeDb();
 vi.mock("@/lib/db", () => ({ dbAdmin: () => db.client, db: () => db.client }));
 
-const resolves = vi.fn(async (host: string) => host !== "unreachable.com");
+const resolves = vi.fn(async (host: string) => !host.endsWith("unreachable.com"));
 vi.mock("@/lib/egress", () => ({ resolvesInDns: (host: string) => resolves(host) }));
 
 // What the check's model read of the site, at no cost.

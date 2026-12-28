@@ -28,8 +28,7 @@ import { labsAnswer, loadRecording, modelAnswer, RECORDING, type Recording } fro
 import { setSiteLocaleStore } from "../../stores";
 
 const db = fakeDb();
-// The free scan as it stands while the free page is closed.
-vi.mock("@/lib/free-page/turn", async (original) => ({ ...(await original<object>()), flowOpen: () => false }));
+vi.mock("@/lib/free-page/turn", async (original) => ({ ...(await original<object>()), flowOpen: () => false })); // The free page is closed.
 vi.mock("@/lib/db", () => ({ dbAdmin: () => db.client, db: () => db.client }));
 vi.mock("next/server", () => ({ after: (task: () => Promise<void>) => void task() }));
 
