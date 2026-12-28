@@ -1,12 +1,12 @@
 // tests/costs/ledger-unreadable-alert.test.ts — a spend ledger that cannot be read refuses every paid call, and the
-// owner hears about it once per reason and UTC day. Through the real ledger reads, the real boot sink, the real
+// owner hears about it once per reason and UTC day; so does a day's limit that stops paid work. Through the real ledger reads, the real boot sink, the real
 // `job_error_mails` claim and the real Resend request; only the database client and the vendor transport are doubles.
 // No job runtime is installed anywhere here: the request path (free-scan admission) never runs `installHeartbeat`.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { applyEnvFixture } from "../mail/env-fixture";
 import { __setVendorTransportForTesting } from "../mail/resend-stub";
 
-const db = vi.hoisted(() => ({ claims: new Set<string>(), ledgerReadable: false, claimTableDown: false }));
+const db = vi.hoisted(() => ({ claims: new Set<string>(), ledgerReadable: false, spent: 0, stored: [] as string[], claimTableDown: false }));
 
 type Answer = { data: unknown; error: { message: string } | null };
 
@@ -14,6 +14,7 @@ type Answer = { data: unknown; error: { message: string } | null };
 function query(table: string): unknown {
   const call: { op: string; row: Record<string, unknown>; eq: Record<string, unknown> } = { op: "select", row: {}, eq: {} };
   const answer = (): Answer => {
+    if (table === "ops_events" && call.op === "insert") db.stored.push(...[call.row].flat().map((row) => `${String(row.read)}: ${String(row.code)}`));
     if (table !== "job_error_mails") return { data: [], error: null };
     if (db.claimTableDown) return { data: null, error: { message: "stubbed claim failure" } };
     if (call.op === "delete") {
@@ -32,6 +33,7 @@ function query(table: string): unknown {
         if (prop === "then") return (resolve: (a: Answer) => unknown, reject: (e: unknown) => unknown) => Promise.resolve().then(answer).then(resolve, reject);
         return (...args: unknown[]) => {
           if (prop === "upsert") Object.assign(call, { op: "upsert", row: args[0] });
+          if (prop === "insert") Object.assign(call, { op: "insert", row: args[0] });
           if (prop === "delete") call.op = "delete";
           if (prop === "eq") call.eq[String(args[0])] = args[1];
           return q;
@@ -45,7 +47,7 @@ function query(table: string): unknown {
 vi.mock("@/lib/db", () => ({
   dbAdmin: () => ({
     from: (table: string) => query(table),
-    rpc: async () => (db.ledgerReadable ? { data: 0, error: null } : { data: null, error: { message: "stubbed read failure" } }),
+    rpc: async () => (db.ledgerReadable ? { data: db.spent, error: null } : { data: null, error: { message: "stubbed read failure" } }),
   }),
 }));
 
@@ -93,6 +95,8 @@ async function coldProcess(): Promise<typeof import("@/lib/mail/ops/spend-ceilin
 beforeEach(async () => {
   db.claims.clear();
   db.ledgerReadable = false;
+  db.spent = 0;
+  db.stored = [];
   db.claimTableDown = false;
   mails = [];
   refuseNext = 0;
@@ -135,6 +139,37 @@ describe("an unreadable product ledger mails the owner once per UTC day", () => 
     expect(ledgerLines()).toEqual([]);
     expect(mails).toEqual([]);
     expect(db.claims.size).toBe(0);
+  });
+});
+
+describe("the day's limit stopping paid work mails the owner once per UTC day, however the limit moved", () => {
+  /** A pass of its own opens at `at` with this many paying sites and `spent` on the day, and asks for a paid call. */
+  async function stopped(at: string, sites: number, spent: number): Promise<boolean> {
+    vi.setSystemTime(new Date(at));
+    db.spent = spent;
+    daily.registerPayingSiteCounter(async () => sites);
+    return (await daily.openDayLedger(new Date(at))).ceilingReached();
+  }
+
+  beforeEach(() => void (db.ledgerReadable = true));
+  afterEach(() => daily.registerPayingSiteCounter(null));
+
+  it("a limit that drops below the spend is mailed, once for every pass it stops", async () => {
+    expect(await stopped("2026-11-03T09:00:00Z", 5, 1250)).toBe(false);
+    for (let pass = 0; pass < 3; pass += 1) expect(await stopped("2026-11-03T10:00:00Z", 2, 1250)).toBe(true);
+    await vi.waitFor(() => expect(mails).toHaveLength(1));
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect([mails.length, db.stored]).toEqual([1, []]);
+  });
+
+  it("a day with a new site every hour is one mail and a digest line for each later limit; the next day mails again", async () => {
+    for (let hour = 0; hour < 24; hour += 1) {
+      expect(await stopped(`2026-11-03T${String(hour).padStart(2, "0")}:30:00Z`, hour, 1000 + 100 * hour)).toBe(true);
+      await vi.waitFor(() => expect([mails.length, db.stored.length]).toEqual([1, hour]));
+    }
+    expect(db.stored[22]).toBe("reached: 3300 of 3300 cents");
+    expect(await stopped("2026-11-04T00:30:00Z", 24, 3400)).toBe(true);
+    await vi.waitFor(() => expect(mails).toHaveLength(2));
   });
 });
 
