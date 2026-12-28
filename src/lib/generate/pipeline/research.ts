@@ -69,8 +69,8 @@ import { byTier, cappedSites, compares, mixOf, namedIn, pressWire, rivalsInScope
 import { readClaims, type SourceLabel } from "./claims-read";
 import { pickSources } from "./source-pick";
 import { listingOnly, toOriginals } from "./original";
-import { fetchBody, readPage, type ReadPage } from "./read-page";
-import { beforePaying, priceArticle, RIVAL_PAGE_KINDS, rivalPage, sitemapOf } from "./rival-pages";
+import { readPage, type ReadPage } from "./read-page";
+import { beforePaying, priceArticle, RIVAL_PAGE_KINDS, rivalPage, rivalSite } from "./rival-pages";
 import type { ClaimDates } from "./dated";
 import { keywordOverview, serpOrganic } from "@/lib/vendors/dataforseo";
 import { cachedNews } from "@/lib/vendors/dataforseo/news";
@@ -375,7 +375,7 @@ export async function researchMarket(
     .filter((rival) => !sameSite(rival, own));
   const readRival = async (domain: string) => {
     // The rival's own links and sitemap say where its pages are.
-    const [home, sitemap] = await Promise.all([fetchBody(`https://${domain}/`), sitemapOf(domain)]);
+    const [home, sitemap] = await rivalSite(domain);
     const named = RIVAL_PAGE_KINDS.map((kind) => ({ kind, url: rivalPage(kind, domain, home, sitemap) }));
     // One page that is both is read once.
     const wanted = named.filter((page, index) => page.url !== null && named.findIndex((other) => other.url === page.url) === index);

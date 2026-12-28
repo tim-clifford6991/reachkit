@@ -213,8 +213,7 @@ const REACHED_BY_RE = /(?:\d[ ()./-]{0,3}){9,}|\S@\S/;
  * what the line asks — the contact page where it gives a number or an address to reach, else the pricing page, else the
  * product page near the topic, else the offered page the line itself names, else the contact page. The home page where the site has none: never an address nobody read.
  */
-export function actionUrl(closing: string, links: readonly { url: string; label: string; purpose?: string | null; why?: LinkWhy }[], domain: string): string {
-  const home = `https://${domain}/`;
+export function actionUrl(closing: string, links: readonly { url: string; label: string; purpose?: string | null; why?: LinkWhy }[], domain: string, home = `https://${domain}/`): string {
   const written = /\]\(([^)\s]+)\)/.exec(closing)?.[1];
   const meant = written === undefined ? null : urlKey(written.startsWith("/") ? new URL(written, home).href : written);
   if (meant !== null && meant === urlKey(home)) return home;

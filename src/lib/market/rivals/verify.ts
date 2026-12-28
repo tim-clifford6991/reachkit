@@ -29,6 +29,7 @@ import type { FetchOutcome } from "@/lib/egress/types";
 import { hostOf } from "@/lib/host";
 import type { RivalConclusion } from "@/lib/market/infer/types";
 import type { Own } from "@/lib/host";
+import { openSite } from "@/lib/site-address";
 import { isOwnDomain, isPlatformDomain, nameSpellings, registrableDomain } from "./domains";
 
 /** How long one home page may take, and the whole check. A pass's rival
@@ -136,7 +137,7 @@ export async function verifyRivalDomains(a: {
   const home = async (domain: string, rival: RivalConclusion): Promise<{ verdict: DomainVerdict; at: string }> => {
     if (deadline.aborted) return { verdict: "unread", at: domain };
     try {
-      const outcome = await reader(`https://${domain}/`, { userAgent: "reachkit-measure", timeoutMs: READ_MS, signal: deadline });
+      const { outcome } = await openSite(`https://${domain}/`, (url) => reader(url, { userAgent: "reachkit-measure", timeoutMs: READ_MS, signal: deadline }));
       return { verdict: verdictOf(outcome, { ...rival, domain }), at: registrableDomain(outcome.url) ?? domain };
     } catch {
       return { verdict: "unread", at: domain };
