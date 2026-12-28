@@ -3,6 +3,7 @@ import { FIRST_PAGE_RETRY_WINDOW_H, FREE_PAGE } from "@/lib/config/constants";
 import type { DeliveryOutcome } from "@/lib/mail/leads/giveaway";
 import { hoursAfter } from "@/lib/mail/leads/clock";
 import { againMark, isAgainMark } from "@/lib/mail/leads/deadline";
+import { isOver } from "@/lib/mail/leads/passed";
 import { leadStore, type LeadRow } from "@/lib/mail/leads/store";
 import { suppressionState } from "@/lib/mail/leads/suppress";
 import { sendOnce } from "@/lib/mail/once";
@@ -64,11 +65,12 @@ async function waitingLeads(): Promise<readonly LeadRow[]> {
   return read.leads.filter((lead) => lead.flow);
 }
 
+/** Taken down, or sold meanwhile: no page is written for it and no link mailed. */
 async function isGone(lead: LeadRow, now: Date): Promise<boolean> {
-  const taken = await leadStore().isRemoved(lead.domain);
-  if (!taken.ok) throw new Error("removals unreadable: free pages");
-  if (taken.removed) await leadStore().patchLead(lead.id, { first_page_state: "abandoned", dropped_at: now.toISOString() });
-  return taken.removed;
+  const over = await isOver(lead);
+  if (over === null) throw new Error("removals and sites unreadable: free pages");
+  if (over) await leadStore().patchLead(lead.id, { first_page_state: "abandoned", dropped_at: now.toISOString() });
+  return over;
 }
 
 /** The job's body: writes the page where it is owed, then tells every address that waits for the same one. */

@@ -34,6 +34,7 @@ import {
   LIMITED_MARKER,
   REFUSED_MARKER,
   RESTARTED_QUERY_KEY,
+  SOLD_MARKER,
 } from "../identity/addresses";
 import { env } from "@/lib/config/env";
 import { now } from "@/lib/config/now";
@@ -48,7 +49,7 @@ export type { CheckoutOrigin } from "./origin";
 
 export type CheckoutResult =
   | { ok: true; url: string; sessionId: string }
-  | { ok: false; reason: "origin_scan_incomplete" | "return_to_not_ours" | "vendor" };
+  | { ok: false; reason: "origin_scan_incomplete" | "sold" | "return_to_not_ours" | "vendor" };
 
 /** `CHECKOUT_PARAMS` frozen, as the vendor SDK's mutable parameter type.
  *  A copy, never a mutation: the asserted object stays frozen, and the two
@@ -152,5 +153,5 @@ export async function startCheckoutFrom(origin: CheckoutOrigin, returnPath: stri
   // A free page says so when its buyer comes back unpaid.
   const returnTo = origin.kind === "first-page" ? marked(BACK_MARKER) : returnPath;
   const result = await createCheckoutSession({ origin, returnTo: new URL(returnTo, env.NEXT_PUBLIC_APP_URL).toString() });
-  redirect(result.ok ? result.url : marked(REFUSED_MARKER));
+  redirect(result.ok ? result.url : marked(result.reason === "sold" ? SOLD_MARKER : REFUSED_MARKER));
 }

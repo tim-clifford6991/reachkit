@@ -137,7 +137,7 @@ function ShortOffer(p: { mine: Mine }): React.JSX.Element {
 }
 
 const START = "/first-page";
-const SAID = { [BACK_MARKER]: "flow.offer.back", refused: "offer.checkout.refused", limited: "offer.checkout.refused.limit" } as const satisfies Record<string, CopyKey>;
+const SAID = { [BACK_MARKER]: "flow.offer.back", refused: "offer.checkout.refused", limited: "offer.checkout.refused.limit", sold: "offer.checkout.refused.sold" } as const satisfies Record<string, CopyKey>;
 
 function Offer(p: { state: Flow; mine: Mine; checkout: unknown }): React.JSX.Element {
   const { state, mine } = p;

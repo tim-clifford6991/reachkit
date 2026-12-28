@@ -4,20 +4,11 @@
 // site and a subscription → `/auth/checkout` signs them in → `/setup`.
 // The magic-link mail opens straight in (`/auth/confirm`).
 //
-// End to end, at the seams and no further in. Everything the product owns
-// is real: the offer card both price surfaces carry, `createCheckoutSession`
-// and the one parameter set behind it, the webhook route, the signature
-// boundary, `provisionFromPayment`, the subscription that opens the access
-// gate, the lead conversion, `issueLink`, the magic-link template through
-// the real compose shell and send seam, the redemption route, and the gate
-// that decides where a redeemed founder lands. Three things outside the
-// process are doubled, each at the last line of our own code:
+// Everything the product owns is real; three things outside the process are doubled, each at the last line of our own code:
 //
 //   · Stripe   → the SDK object `setStripe()` takes
 //   · Resend   → `__setVendorTransportForTesting`
 //   · Postgres → the four declared stores this path reaches
-//
-// Four of those need a word.
 //
 // **The webhook body is really signed** with Stripe's documented scheme,
 // `t=<unix>,v1=HMAC-SHA256(secret, "<t>.<body>")` over the raw bytes, so the
@@ -380,6 +371,14 @@ describe("Start → Checkout → webhook → magic link → /setup (JN-002 steps
     accounts.scans.set(SCAN_ID, { status: "running", domain: DOMAIN });
     const digest = await pressStart();
     expect(digest).toContain(`/scan/${DOMAIN}?checkout=refused`);
+    expect(vendor.created).toEqual([]);
+  });
+
+  it("a website that has a customer comes back with a marker of its own, and one that could not be asked about as any refusal does", async () => {
+    const held = vi.spyOn((await import("../../src/lib/account/store")).accountStore(), "domainHeld").mockResolvedValueOnce({ ok: true, held: true });
+    expect(await pressStart()).toContain(`/scan/${DOMAIN}?checkout=sold`);
+    held.mockResolvedValueOnce({ ok: false });
+    expect(await pressStart()).toContain(`/scan/${DOMAIN}?checkout=refused`);
     expect(vendor.created).toEqual([]);
   });
 

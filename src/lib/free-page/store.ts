@@ -66,7 +66,7 @@ function asked<T>(what: string, read: { data: T | null; error: { message: string
 }
 
 /** Stores the website the moment it is entered. */
-export async function insertVisit(a: { domain: string; network: NetworkKey; ref: RefTag | null; cameFrom: string | null }): Promise<string> {
+export async function insertVisit(a: { domain: string; network: NetworkKey | null; ref: RefTag | null; cameFrom: string | null }): Promise<string> {
   const rows = asked("insertVisit", await dbAdmin().from("scans").insert({ domain: a.domain, tier: TIER, status: "done", network_hash: a.network, ref: a.ref, came_from: a.cameFrom }).select("id"));
   return rows[0]!.id;
 }

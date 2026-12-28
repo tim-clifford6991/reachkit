@@ -10,8 +10,9 @@ process.env.SUPABASE_URL = REST_URL;
 process.env.SUPABASE_SERVICE_ROLE_KEY = SERVICE_ROLE_KEY;
 
 /** `told`: each answer a run was given, with the row it paid on. `read`: each run on a website alone. `opens`: websites that did not load before and do now. */
-const { written, told, read, opens, during } = vi.hoisted(() => ({ written: [] as string[], told: [] as string[][], read: [] as string[], opens: new Set<string>(), during: [] as (() => Promise<unknown>)[] }));
+const { written, told, read, opens, during, jar } = vi.hoisted(() => ({ jar: new Map<string, string>(), written: [] as string[], told: [] as string[][], read: [] as string[], opens: new Set<string>(), during: [] as (() => Promise<unknown>)[] }));
 vi.mock("@/lib/mail/send", () => sendMock());
+vi.mock("next/headers", async () => (await import("../journeys/harness")).nextHeaders(jar));
 vi.mock("@/lib/egress", async (original) => ({ ...(await original<object>()), resolvesInDns: async (host: string) => !["only-www.com", "nowhere.com", "www.nowhere.com"].includes(host), publicRecordOf: async () => ({ kind: "none" }) }));
 vi.mock("@/lib/first-page", () => ({
   firstPage: async (a: FirstPageInput): Promise<FirstPageResult> => {
@@ -300,6 +301,72 @@ it("a website that was removed starts no checkout from its page", async () => {
   takeDown("down-pay.com");
   expect(await checkout()).toBe(false);
 });
+
+/** One payment, from the Start its `scanId` names or from Pricing, by the address typed at Stripe. */
+const pay = async (email: string, scanId?: string) => {
+  const [{ newStripeDouble, stripeDouble }, { addAuthUser, fakeIdentityAuth, newFakeAuth, signedInCookie }, { setIdentityAuth, setStripe }, { provisionFromPayment }] = await Promise.all([import("../account/stripe-double"), import("../account/identity/fake-auth"), import("../stores"), import("@/lib/account/provisioning/provision")]);
+  const auth = newFakeAuth(), vendor = newStripeDouble(), id = `cs_live_${email}`;
+  setIdentityAuth({ ...fakeIdentityAuth(auth), ensureUser: async (to: string) => ({ ok: true, userId: addAuthUser(auth, { id: crypto.randomUUID(), email: to }).id }) } as never);
+  vendor.sessions.set(id, { id, status: "complete", livemode: true, created: Date.now() / 1000, customer: `cus_${email}`, subscription: null, customer_details: { email }, metadata: scanId === undefined ? { originKind: "pricing" } : { originKind: "first-page", scanId } } as never);
+  setStripe(stripeDouble(vendor));
+  const { siteId, userId } = await provisionFromPayment(id);
+  psql(["-v", "ON_ERROR_STOP=1", "-c", `update users set paid_through = now() + interval '1 month' where id = '${userId}';`]);
+  jar.set(...(signedInCookie(auth, userId!).split("=") as [string, string]));
+  return siteId!;
+};
+const saveSetup = async (siteId: string, domain: string) => (await import("@/app/(account)/setup/_setup/store")).liveSetupStore().commitSetup({ siteId, submission: { domain, timezone: null }, hostname: `blog.${domain}` });
+const bought = async (siteId: string) => (await (await import("@/lib/free-page/live")).boughtPage(siteId))?.page.question ?? null;
+const link = async (leadId: string) => (await import("@/app/(public)/first-page/[leadId]/state")).resolveFirstPage(leadId);
+
+it("paid from Pricing with the address the page was mailed to, the site brings that page and its link says what happens next", async () => {
+  const id = await lead("brought.com", "k1@example.com", "net-m");
+  await deliver(id);
+  const site = await pay("K1@example.com");
+  expect([one(`select domain from sites where id = '${site}';`), await bought(site), (await link(id))?.kind]).toEqual(["brought.com", "Who bakes for brought.com?", "setup"]);
+  await saveSetup(site, "brought.com");
+  psql(["-v", "ON_ERROR_STOP=1", "-c", `update sites set setup_completed_at = now() where id = '${site}';`]);
+  expect(await link(id)).toEqual({ kind: "waits", domain: "brought.com", title: "Cakes from brought.com", at: null });
+  // Stopped by its customer, it is promised no more; with the plan ended, the link leads to sign-in.
+  await (await import("@/lib/free-page/live")).owedTopic(site, new Date());
+  psql(["-v", "ON_ERROR_STOP=1", "-c", `update opportunities set stopped = true where site_id = '${site}';`]);
+  expect((await link(id))?.kind).toBe("yours");
+  psql(["-v", "ON_ERROR_STOP=1", "-c", "update users set plan_status = 'canceled', paid_through = now() - interval '1 day' where email = 'K1@example.com' or email = 'k1@example.com';"]);
+  expect((await link(id))?.kind).toBe("taken");
+}, 30_000);
+
+it("paid with another address, the website named at setup brings its page, and no one else's page of it is sold", async () => {
+  const id = await lead("named.com", "l1@example.com", "net-n");
+  await deliver(id);
+  const scanId = one(`select scan_id from leads where id = '${id}';`), report = one("insert into scans (domain, tier, status) values ('named.com', 'free', 'done') returning id;");
+  const { resolveOrigin } = await import("@/lib/account/checkout/origin");
+  const said = (start: Awaited<ReturnType<typeof resolveOrigin>>) => start.ok || start.reason;
+  const starts = async () => [said(await resolveOrigin({ kind: "first-page", scanId, email: null, title: "Cakes" })), said(await resolveOrigin({ kind: "report", scanId: report }))];
+  expect(await starts()).toEqual([true, true]);
+  const site = await pay("l2@example.com");
+  expect([one(`select domain is null from sites where id = '${site}';`), await bought(site)]).toEqual(["t", null]);
+  (await import("../stores")).setSiteLocaleStore(null);
+  await saveSetup(site, "named.com");
+  expect([await bought(site), one(`select country || ' ' || category from sites where id = '${site}';`)]).toEqual(["Who bakes for named.com?", "GB bakery"]);
+  // Whoever asked for the page first learns no more than a stranger does, and a second customer is brought nothing of it.
+  expect([await link(id), await starts()]).toEqual([{ kind: "taken", domain: "named.com" }, ["sold", "sold"]]);
+  // A page still owed there is neither bought nor mailed.
+  const late = one(`insert into leads (scan_id, email, domain, first_page_state) values ((select id from scans where domain = 'named.com' and id <> '${scanId}' and tier = 'first_page' limit 1), 'l3@example.com', 'named.com', 'pending') returning id;`), mails = sendCalls.length;
+  await deliver(late);
+  expect([sendCalls.length - mails, one(`select first_page_state from leads where id = '${late}';`)]).toEqual([0, "abandoned"]);
+  const second = await pay("l1@example.com");
+  expect([one(`select domain is null from sites where id = '${second}';`), await bought(second)]).toEqual(["t", null]);
+}, 30_000);
+
+it("a page from a person's own words is brought by that person alone", async () => {
+  const domain = "covered-brought.com", p = await asked(domain);
+  await p.tell(p.early, "Cakes.");
+  await deliver(p.early);
+  const stranger = await pay("m9@example.com");
+  await saveSetup(stranger, domain);
+  expect(await bought(stranger)).toBeNull();
+  psql(["-v", "ON_ERROR_STOP=1", "-c", `update sites set domain = 'elsewhere.com' where id = '${stranger}';`]);
+  expect(await bought(await pay(`1@${domain}`))).toBe("Who sells: Cakes.");
+}, 30_000);
 
 it("the page a buyer read is their site's first draft once, as stored", async () => {
   const { owedTopic, draftOwed } = await import("@/lib/free-page/live");
