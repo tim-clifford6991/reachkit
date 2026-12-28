@@ -54,6 +54,11 @@ export function placeOf(name: unknown, region?: unknown): Place | null {
   return { name: named, ...(within === "" ? {} : { region: within }) };
 }
 
+/** Whether an answer names no place though something was typed: a ZIP code, say. Empty is an answer of its own. */
+export function namesNoPlace(answer: string): boolean {
+  return answer.trim() !== "" && placeOf(answer) === null;
+}
+
 /** A place as a founder writes it, "Austin, TX"; empty for none. */
 export function placeText(place: Place | null | undefined): string {
   return place == null ? "" : place.region === undefined ? place.name : `${place.name}, ${place.region}`;

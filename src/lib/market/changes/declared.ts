@@ -28,7 +28,7 @@ import { websiteResolves } from "@/lib/site-address";
 import type { RivalSet } from "../setup/rivals";
 import { registrableDomain } from "../rivals/domains";
 import { DEFAULT_LOCALE, localeKey, type Locale, type Place } from "@/lib/locale/locales";
-import { areaOf, placeOf, placeText, type ServingArea } from "@/lib/locale/place";
+import { areaOf, namesNoPlace, placeOf, placeText, type ServingArea } from "@/lib/locale/place";
 import { readStoredLocale } from "@/lib/locale/site";
 import { markRivalsOverridden, readSiteMarket, sameName, writeSiteMarket, type SiteMarket } from "../infer/stored";
 
@@ -244,11 +244,12 @@ export async function saveLocale(a: { siteId: string; locale: Locale }): Promise
 
 /** The city or area the site is measured in; empty is nationwide or online. The market, terms and rivals concluded for the old one go. */
 export async function savePlace(a: { siteId: string; place: string }): Promise<Saved | { ok: false; because: "not_a_place" }> {
-  const place = placeOf(a.place);
-  if (place === null && a.place.trim() !== "") return { ok: false, because: "not_a_place" };
+  if (namesNoPlace(a.place)) return { ok: false, because: "not_a_place" };
   const site = await siteMarketOf(a.siteId);
+  const place = placeOf(a.place);
   const held = site.stored.area;
-  if (held !== undefined && sameName(placeText(held.place), placeText(place))) return { ok: true, changed: false };
+  // Both as the field reads them back, so a stored place saved untouched is no change.
+  if (held !== undefined && sameName(placeText(placeOf(placeText(held.place))), placeText(place))) return { ok: true, changed: false };
   await writeSiteMarket(a.siteId, { stored: unconcluded(site, { place, by: "founder" }) });
   return { ok: true, changed: true };
 }

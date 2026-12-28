@@ -246,8 +246,8 @@ export async function writeSiteMarket(
       const held = row[column];
       update = held === null ? update.is(column, null) : update.eq(column, held);
     }
-    const town = now.stored.area?.place?.name;
-    update = town === undefined ? update.is("market->area->place->>name", null) : update.eq("market->area->place->>name", town);
+    const heldArea = (row.market as Record<string, Json> | null)?.area;
+    update = heldArea === undefined ? update.is("market->area", null) : update.eq("market->area", JSON.stringify(heldArea));
     const done = await update.select("id");
     if (done.error !== null) throw new Error(`writeSiteMarket: ${done.error.message}`);
     written = done.data.length > 0;

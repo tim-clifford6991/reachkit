@@ -35,6 +35,8 @@ export function SiteCard(p: {
   setLocale: (locale: string) => void;
   place: string;
   setPlace: (place: string) => void;
+  /** Why the place was refused, said under its field; `null` for none. */
+  placeRefusal: string | null;
   /** Whether the place is still to be read from the website: none is known, and the founder has not answered. */
   placeUnread: boolean;
   words: SetupWords;
@@ -44,12 +46,15 @@ export function SiteCard(p: {
   const refusalId = useId();
   const localeId = useId();
   const placeId = useId();
+  const placeRefusalId = useId();
   const field = useRef<HTMLInputElement>(null);
+  const placeField = useRef<HTMLInputElement>(null);
 
   // On a phone the button is below the field, so a refusal brings the field back into view.
   useEffect(() => {
     if (p.refusal !== null) field.current?.focus();
-  }, [p.refusal]);
+    else if (p.placeRefusal !== null) placeField.current?.focus();
+  }, [p.refusal, p.placeRefusal]);
 
   return (
     <section className={CARD} data-testid="setup-address">
@@ -131,16 +136,24 @@ export function SiteCard(p: {
             {w["setup.place.label"]}
           </label>
           <input
+            ref={placeField}
             id={placeId}
             name="place"
             type="text"
-            className="input h-11 w-full"
+            className={`input h-11 w-full placeholder:text-base-content/70 placeholder:opacity-100 ${p.placeRefusal === null ? "" : "input-error"}`}
+            aria-invalid={p.placeRefusal !== null}
+            aria-describedby={p.placeRefusal === null ? undefined : placeRefusalId}
             maxLength={80}
             placeholder={p.placeUnread ? w["setup.locale.unread"] : undefined}
             value={p.place}
             data-testid="setup-place"
             onChange={(event) => p.setPlace(event.target.value)}
           />
+          {p.placeRefusal === null ? null : (
+            <div id={placeRefusalId} role="alert" className="alert alert-error alert-soft text-sm" data-testid="setup-place-refusal">
+              {p.placeRefusal}
+            </div>
+          )}
           <p className={NOTE}>{w["setup.place.note"]}</p>
         </div>
       </div>
