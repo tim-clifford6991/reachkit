@@ -42,7 +42,7 @@ type DraftActionKey = (typeof DRAFT_ACTION_KEYS)[number];
 export interface DraftStanding {
   state: State;
   enteredReview: boolean;
-  /** It goes live on its customer's press alone. */
+  /** It waits until its customer puts it live or edits it. */
   unseen: boolean;
 }
 

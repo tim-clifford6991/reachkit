@@ -48,7 +48,7 @@ export type NeedsYouCause =
   | { kind: "delivery"; since?: string }
   /** The customer's own words break a rule: an edit of a live page, or of a page the writing stopped. They wait on them. */
   | { kind: "live_edit" }
-  /** It goes live on its customer's press alone. */
+  /** It waits until its customer puts it live or edits it. */
   | { kind: "unseen" }
   /** The row records no reason this build can read. */
   | { kind: "unknown" };
