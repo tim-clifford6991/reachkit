@@ -163,7 +163,7 @@ describe("a customer's first page, dated the day it goes live", () => {
     ["the free page read just before midnight", { free_page: true }, "2026-09-15T03:20:00.000Z", "2026-09-15", "2026-09-15T04:00:00.000Z"],
   ])("%s", async (_name, meta, at, day, live) => {
     db.seed("drafts", [page({ meta })]);
-    expect(await enterReview({ draftId: "d1", at: new Date(at) })).toEqual({ kind: "entered", told: false, ...(day === "2026-09-15" ? {} : { day }) });
+    expect(await enterReview({ draftId: "d1", at: new Date(at) })).toEqual({ kind: "entered", told: true, ...(day === "2026-09-15" ? {} : { day }) });
     expect([dates(), (await publishDueAt("d1"))?.at.toISOString()]).toEqual([[day], live]);
   });
 

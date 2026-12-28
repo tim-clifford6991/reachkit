@@ -47,12 +47,14 @@ export async function setNotifyPref(a: {
 export async function stoppedByPreference(a: {
   userId: string;
   kind: MailKind;
+  /** The mail tells of the customer's first page, which only their own choice stops. */
+  firstPage?: boolean;
 }): Promise<"send" | "stopped" | "unreadable"> {
   if (!(TOGGLABLE_KINDS as readonly string[]).includes(a.kind)) return "send";
   const stored = await readStored(a.userId);
   if (!stored.readable) return "unreadable";
   const chosen = stored.stored[a.kind];
   if (typeof chosen === "boolean") return chosen ? "send" : "stopped";
-  if (a.kind !== "draft-ready") return "send";
+  if (a.kind !== "draft-ready" || a.firstPage === true) return "send";
   return (await firstMondayMailSent(a.userId)) ? "stopped" : "send";
 }

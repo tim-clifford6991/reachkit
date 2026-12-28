@@ -34,6 +34,8 @@ interface SendCommon {
   footerLinks?: readonly { label: CopyKey; href: string }[];
   /** The occasion this mail tells (a draft, a touch, a request), never its text: a retry names the same one, another occasion another. */
   event: string;
+  /** Only the page-ready mail says so: its page is the customer's first. */
+  firstPage?: boolean;
   /** Where a reply goes, where it is a person and not our mailbox. */
   replyTo?: string;
 }
@@ -76,7 +78,7 @@ async function consultOneStore(m: SendInput): Promise<Stopped | "send"> {
   if (stoppable === "toggle") {
     // `userId` is required by the type for every `'toggle'` kind.
     const userId = (m as { userId: string }).userId;
-    const answer = await stoppedByPreference({ userId, kind: m.kind });
+    const answer = await stoppedByPreference({ userId, kind: m.kind, firstPage: m.firstPage });
     if (answer === "stopped") return { sent: false, reason: "preference-off" };
     if (answer === "unreadable") return { sent: false, reason: "preference-unreadable" };
     return "send";
