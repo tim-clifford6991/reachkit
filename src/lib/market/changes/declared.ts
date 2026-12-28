@@ -286,13 +286,14 @@ export async function saveLocale(a: { siteId: string; locale: Locale }): Promise
 }
 
 /** The city or area the site is measured in; empty is nationwide or online. The market, terms and rivals concluded for the old one go.
- *  `unread` says an empty field was saved where nothing was read yet: no answer, so the next pass reads it. */
-export async function savePlace(a: { siteId: string; place: string }): Promise<(Saved & { unread?: boolean }) | { ok: false; because: "not_a_place" }> {
+ *  An empty field where nothing was read yet is refused as `unread`: no answer, so the next pass reads it. */
+export async function savePlace(a: { siteId: string; place: string }): Promise<Saved | { ok: false; because: "not_a_place" | "unread" }> {
   if (namesNoPlace(a.place)) return { ok: false, because: "not_a_place" };
   const site = await siteMarketOf(a.siteId);
   const place = placeOf(a.place);
   const held = site.stored.area;
-  if (samePlace(held?.place ?? null, place)) return { ok: true, changed: false, ...(held === undefined ? { unread: true } : {}) };
+  if (held === undefined && place === null) return { ok: false, because: "unread" };
+  if (samePlace(held?.place ?? null, place)) return { ok: true, changed: false };
   await writeSiteMarket(a.siteId, { stored: unconcluded(site, { place, by: "founder" }) });
   return { ok: true, changed: true };
 }
