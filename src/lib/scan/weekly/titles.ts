@@ -13,7 +13,7 @@ import { llm } from "@/lib/llm";
 import { siteLocale } from "@/lib/locale/site";
 import { researchSerps } from "@/lib/generate/pipeline/research";
 import type { Language, Locale } from "@/lib/locale/locales";
-import { ANGLE_ASK, ANGLE_PATTERNS, angleGates, casedTitle, claimsNothing, pickAngle, repairedAngle, UNSUPPORTED, type AngleContext, type ProposedAngle } from "@/lib/market/questions/angle";
+import { ANGLE_ASK, ANGLE_SCHEMA, angleGates, casedTitle, claimsNothing, pickAngle, repairedAngle, UNSUPPORTED, type AngleContext, type ProposedAngle } from "@/lib/market/questions/angle";
 import { brandOf } from "@/lib/market/questions/select";
 import { queryKey, topTenRowsOf } from "@/lib/opportunities/cluster";
 import { readOpportunity, type OpportunityRow } from "@/lib/opportunities/row";
@@ -26,7 +26,7 @@ const SCHEMA = z.strictObject({
   titles: z.array(
     z.strictObject({
       i: z.number().int(),
-      angles: z.array(z.strictObject({ pattern: z.enum(ANGLE_PATTERNS), title: z.string(), promise: z.string(), fact: z.number().int().nullable() })),
+      angles: z.array(ANGLE_SCHEMA),
       look: z.array(z.string()).default([]),
     })
   ),
@@ -51,8 +51,8 @@ export async function titleWeek(siteId: string, scanId?: string): Promise<number
     const report = at === null ? null : await readScanReport(at);
     if (at === null || report === null) return 0;
     const spend = { scanId: at, cap: "WEEK", policyVersion: DRAFT_POLICY_VERSION, rollUp: "none", activity: "weekly" } as const;
-    const { titled, unreached } = await withCostContext(spend, (c) => angleTitles(c, siteId, rows, report, at));
-    console.log(JSON.stringify({ event: "week_titled", siteId, untitled: rows.length, titled, unreached }));
+    const { titled, unreached, fallback } = await withCostContext(spend, (c) => angleTitles(c, siteId, rows, report, at));
+    console.log(JSON.stringify({ event: "week_titled", siteId, untitled: rows.length, titled, unreached, fallback }));
     return titled;
   } catch (error) {
     console.warn(JSON.stringify({ event: "week_titles_failed", siteId, detail: String(error).slice(0, 200) }));
@@ -63,11 +63,11 @@ export async function titleWeek(siteId: string, scanId?: string): Promise<number
 /** One call for the week's new pages untitled or titled by older rules (`staleTitle`), and one more for the searches it
  *  kept no angle for; each keeps the angle `pickAngle` keeps, stored as the fit call's is, else a repaired one, else its
  *  search in Title Case. */
-async function angleTitles(c: CostContext, siteId: string, rows: readonly OpportunityRow[], report: StoredReport, pass: string): Promise<{ titled: number; unreached: string[] }> {
+async function angleTitles(c: CostContext, siteId: string, rows: readonly OpportunityRow[], report: StoredReport, pass: string): Promise<{ titled: number; unreached: string[]; fallback: string[] }> {
   const store = opportunityStore();
   const [{ market, knowledge }, locale] = await Promise.all([store.marketFor(siteId), siteLocale(siteId)]);
   const profile = report.market.kind === "unmeasured" ? null : report.market.value.profile;
-  if (market === null && profile === null) return { titled: 0, unreached: [] };
+  if (market === null && profile === null) return { titled: 0, unreached: [], fallback: [] };
   const ranked = topTenRowsOf(report);
   const all = await Promise.all(
     rows.map(async (row) => {
@@ -92,7 +92,7 @@ async function angleTitles(c: CostContext, siteId: string, rows: readonly Opport
   // Asked already for this pass, a title that still fails waits for the next one.
   const askedFor = (row: OpportunityRow): boolean => (row.evidence as Evidence).titledFor === pass;
   const searches = all.filter((search) => !askedFor(search.row) && (staleTitle(search.row.title ?? "", context(search)) || unlooked(search.row)));
-  if (searches.length === 0) return { titled: 0, unreached: [] };
+  if (searches.length === 0) return { titled: 0, unreached: [], fallback: [] };
   const ask = (task: string, list: readonly Record<string, unknown>[]) =>
     llm(c, {
       site: "topic-title",
@@ -130,7 +130,7 @@ async function angleTitles(c: CostContext, siteId: string, rows: readonly Opport
     return rejected;
   };
   const first = await ask(taskIn(locale.language), searches.map(shown));
-  if (first.kind === "unmeasured") return { titled: 0, unreached: searches.map((search) => search.query) };
+  if (first.kind === "unmeasured") return { titled: 0, unreached: searches.map((search) => search.query), fallback: [] };
   take(first);
   const rejected = rejectedAfter("first");
   if (rejected.length > 0) {
@@ -139,6 +139,8 @@ async function angleTitles(c: CostContext, siteId: string, rows: readonly Opport
     rejectedAfter("again", asked);
   }
   let titled = 0;
+  // The searches no usable angle was given for: a stored title that still fails a check, or the search's own words.
+  const fallback: string[] = [];
   for (const [i, search] of searches.entries()) {
     const read = readOpportunity(search.row).evidence;
     if (search.query.trim() === "" || (read.family !== "write" && read.family !== "earn")) continue;
@@ -148,16 +150,17 @@ async function angleTitles(c: CostContext, siteId: string, rows: readonly Opport
     const unclaimed = storedFaults(stored, context(search)).includes("claim") ? repairedAngle((proposed.get(i) ?? []).filter((each) => claimsNothing(angleGates(each, context(search)))), context(search)) : null;
     const angle = unclaimed ?? kept.get(i) ?? repairedAngle(proposed.get(i) ?? [], context(search));
     if (keepsStored(stored, angle, context(search))) {
+      if (storedFaults(stored, context(search)).length > 0) fallback.push(search.query);
       await store.setEvidence(search.row.id, evidence, casedTitle(stored, context(search)));
       titled += 1;
       continue;
     }
-    if (angle === null) console.log(JSON.stringify({ event: "week_title_fallback", siteId, search: search.query, reason: (proposed.get(i) ?? []).length === 0 ? "none" : "unsupported" }));
+    if (angle === null) fallback.push(search.query);
     const title = angle?.title ?? casedTitle(search.query, context(search), (proposed.get(i) ?? []).map((each) => each.promise));
     await store.setEvidence(search.row.id, angle === null ? evidence : { ...evidence, angle: { pattern: angle.pattern, promise: angle.promise, gap: angle.gap } }, title);
     titled += 1;
   }
-  return { titled, unreached: searches.filter((_, i) => !proposed.has(i)).map((search) => search.query) };
+  return { titled, unreached: searches.filter((_, i) => !proposed.has(i)).map((search) => search.query), fallback };
 }
 
 /** What a stored title fails of the gates an angle is ranked by. */

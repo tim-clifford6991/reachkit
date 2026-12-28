@@ -56,17 +56,15 @@ export function fakeDb(): FakeDb {
     let update: Row | null = null;
     let paths: string[][] = [];
 
-    /** A column, or one member of a jsonb column. */
-    const held = (row: Row, name: string): unknown => {
-      const [column, key] = name.split("->>") as [string, string?];
-      return key === undefined ? row[column] : (row[column] as Row | null)?.[key];
-    };
+    /** A column, or a member at any depth of a jsonb column. */
+    const held = (row: Row, name: string): unknown => name.split(/->>?/).reduce<unknown>((at, key) => (at as Row | null | undefined)?.[key], row);
 
     function matched(): Row[] {
       return db.rows(table).filter((row) => {
         for (const [column, value] of Object.entries(eq)) {
           // A jsonb column is matched by its text, as PostgREST matches it.
-          if ((Array.isArray(row[column]) ? JSON.stringify(row[column]) : held(row, column)) !== value) return false;
+          const at = held(row, column);
+          if ((typeof at === "object" && at !== null ? JSON.stringify(at) : at) !== value) return false;
         }
         for (const [column, value] of Object.entries(is)) {
           if (value === null ? held(row, column) != null : held(row, column) !== value) return false;

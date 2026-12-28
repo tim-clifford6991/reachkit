@@ -19,6 +19,7 @@ export const MARKET_DOMAIN_FIELD = "market_domain";
 export const MARKET_CATEGORY_FIELD = "market_category";
 export const RIVAL_FIELD = "rival_domain";
 export const MARKET_LOCALE_FIELD = "market_locale";
+export const MARKET_PLACE_FIELD = "market_place";
 
 export type MarketChangeState =
   /** Nothing submitted yet in this render. */
@@ -63,4 +64,4 @@ export const RIVAL_REFUSAL_KEY = {
   already_present: "settings.competitors.refused.already-present",
   set_full: "settings.competitors.refused.set-full",
 } as const satisfies Record<RivalRefusal, CopyKey>;
-type MarketRefusalKey = "settings.locale.refused" | (typeof DOMAIN_REFUSAL_KEY)[keyof typeof DOMAIN_REFUSAL_KEY] | (typeof RIVAL_REFUSAL_KEY)[RivalRefusal];
+type MarketRefusalKey = "settings.locale.refused" | "settings.market.place.refused" | (typeof DOMAIN_REFUSAL_KEY)[keyof typeof DOMAIN_REFUSAL_KEY] | (typeof RIVAL_REFUSAL_KEY)[RivalRefusal];

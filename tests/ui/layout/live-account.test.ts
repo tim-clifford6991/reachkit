@@ -67,21 +67,23 @@ const connect = async (page: Page): Promise<void> => {
   await page.locator('[data-line="live"]').waitFor();
 };
 
-/** "Not your website? Change it", followed on a phone-high window: once every card has loaded, the website's card opens the screen. */
-const followWrongWebsite = async (page: Page): Promise<void> => {
+/** A link into Settings, followed on a phone-high window: once every card has loaded, the card it names opens the screen, on a phone right under the tabs. */
+const landsOn = (card: string, cards: readonly string[], follow: (page: Page) => Promise<unknown>) => async (page: Page): Promise<void> => {
   const { width } = page.viewportSize()!;
   await page.setViewportSize({ width, height: 844 });
-  await page.locator(byTestId("setup-connect-wrong-site")).click();
-  for (const card of ["settings-business", "settings-voice", "settings-market"]) await page.locator(byTestId(card)).waitFor();
+  await follow(page);
+  for (const each of [card, ...cards]) await page.locator(byTestId(each)).waitFor();
   // The tab bar measures itself again once the web font is in.
   await page.evaluate(() => document.fonts.ready.then(() => undefined));
-  await page.waitForFunction((card) => {
-    const top = document.querySelector(card)!.getBoundingClientRect().top;
-    return top >= 0 && top < window.innerHeight / 2;
-  }, byTestId("settings-market"), { timeout: 5_000 });
+  await page.waitForFunction((named) => {
+    const top = document.querySelector(named)?.getBoundingClientRect().top;
+    return top !== undefined && top >= 0 && top < (window.innerWidth < 640 ? 160 : window.innerHeight / 2);
+  }, byTestId(card), { timeout: 5_000 });
   // As the window shows it: the sweep's own picture is of the whole page.
-  await page.screenshot({ path: `zz-shots/wrong-website-lands-${width}px.jpg`, type: "jpeg", quality: 70 });
+  await page.screenshot({ path: `zz-shots/${card}-lands-${width}px.jpg`, type: "jpeg", quality: 70 });
 };
+
+const openPublishing = (page: Page) => page.evaluate(() => (window as unknown as { next: { router: { push(href: string): void } } }).next.router.push("/app/settings/pages#publishing"));
 
 /** The country question where nothing was read yet. */
 const READ_LATER = `${byTestId("setup-locale")} option[value=""]`;
@@ -162,9 +164,11 @@ const STATES: readonly {
     name: "the website card a wrong website leads to",
     path: "/setup/connect",
     cookie: getUnconnectedAccountCookie,
-    open: followWrongWebsite,
+    open: landsOn("settings-market", ["settings-business", "settings-voice"], (page) => page.locator(byTestId("setup-connect-wrong-site")).click()),
     draws: { [byTestId("settings-market")]: 1 },
   },
+  // The address Overview's own link follows: that link needs a page whose publish failed, which no account here has.
+  { name: "the publishing card a page that did not go out leads to", cookie: getUnconnectedAccountCookie, open: landsOn("publishing-flow", ["setting-notifications", "settings-link-map"], openPublishing), draws: { [byTestId("publishing-flow")]: 1 } },
   {
     name: "this week with an address not connected",
     path: "/app/calendar",

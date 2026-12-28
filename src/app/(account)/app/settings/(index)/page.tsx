@@ -5,6 +5,7 @@ import type React from "react";
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import { now } from "@/lib/config/now";
+import { placeText } from "@/lib/locale/place";
 import { copy } from "@/lib/presentation/copy";
 import { profileIsEmpty } from "@/lib/site-profile/business/confirm";
 import { requireSetUpAccount } from "../../_session/account";
@@ -83,7 +84,7 @@ export default function SettingsBusinessTab(): React.JSX.Element {
 async function Business(): Promise<React.JSX.Element> {
   const [business, understanding] = await Promise.all([recorded(readBusiness(), "business"), soft(readUnderstanding(), "understanding")]);
   const screen = await screenOf({
-    business: { profile: business.profile, knowledge: business.knowledge, empty: profileIsEmpty(business.profile) },
+    business: { profile: business.profile, knowledge: business.knowledge, answers: business.answers, empty: profileIsEmpty(business.profile) },
     kind: understanding?.kind == null ? null : copy(`report.read.as.kind.${understanding.kind}`),
     market: null,
     voice: null,
@@ -148,6 +149,7 @@ async function Market(): Promise<React.JSX.Element> {
         market={screen.market}
         domain={measured.domain}
         category={measured.market.category}
+        place={placeText(measured.market.place)}
         locale={measured.locale}
         alsoServes={understanding?.where.alsoServes}
         overridden={measured.concluded?.categoryOverridden === true}

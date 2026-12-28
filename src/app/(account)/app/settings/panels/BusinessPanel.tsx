@@ -56,18 +56,12 @@ function shortAddress(url: string): string {
   }
 }
 
-/** What buyers ask, as read from the pages, and the five things only the founder knows, which it saves. */
-function AsksDialog(p: { label: string; knowledge: KnowledgeBase; answers: FounderAnswers; words: BusinessWords }): React.JSX.Element {
+/** What buyers ask, as read from the pages: a list to read. */
+function AsksDialog(p: { label: string; knowledge: KnowledgeBase; words: BusinessWords }): React.JSX.Element {
   const w = p.words;
   return (
-    <EditDialog
-      label={p.label}
-      lead={w["settings.knowledge.lead"]}
-      testId="business-dialog-asks"
-      save={async (form) => fromSetting(await saveFounderAnswersAction(form), w)}
-      words={w}
-    >
-      <ul className="list min-w-0">
+    <EditDialog label={p.label} lead={w["settings.knowledge.lead"]} testId="business-dialog-asks" show words={w}>
+      <ul className="list min-w-0 overflow-y-auto">
         {p.knowledge.questions.map((item) => (
           <li key={item.text} className="list-row flex min-w-0 flex-col items-start gap-1 px-0">
             <span className="min-w-0 wrap-anywhere">{item.text}</span>
@@ -81,21 +75,32 @@ function AsksDialog(p: { label: string; knowledge: KnowledgeBase; answers: Found
           </li>
         ))}
       </ul>
-      <fieldset className="flex min-w-0 flex-col gap-3">
-        <legend className="mb-1 font-semibold">{w["setup.business.questions"]}</legend>
-        <p className="text-sm text-base-content/70 wrap-anywhere">{w["settings.knowledge.things.lead"]}</p>
-        {FOUNDER_QUESTIONS.map((question) => (
-          <label key={question} className="flex min-w-0 flex-col gap-1">
-            <span className="min-w-0 text-sm text-base-content/70 wrap-anywhere">{w[QUESTION_COPY[question]]}</span>
-            <input
-              name={`${BUSINESS_ANSWER_FIELD}${question}`}
-              className="input w-full min-w-0"
-              maxLength={KNOWLEDGE_BASE.ANSWER_CHARS}
-              defaultValue={p.answers[question] ?? ""}
-            />
-          </label>
-        ))}
-      </fieldset>
+    </EditDialog>
+  );
+}
+
+/** The five optional questions only the founder can answer. */
+function ThingsDialog(p: { label: string; answers: FounderAnswers; words: BusinessWords }): React.JSX.Element {
+  const w = p.words;
+  return (
+    <EditDialog
+      label={p.label}
+      lead={w["settings.knowledge.things.lead"]}
+      testId="business-dialog-things"
+      save={async (form) => fromSetting(await saveFounderAnswersAction(form), w)}
+      words={w}
+    >
+      {FOUNDER_QUESTIONS.map((question) => (
+        <label key={question} className="flex min-w-0 flex-col gap-1">
+          <span className="min-w-0 text-sm text-base-content/70 wrap-anywhere">{w[QUESTION_COPY[question]]}</span>
+          <input
+            name={`${BUSINESS_ANSWER_FIELD}${question}`}
+            className="input w-full min-w-0"
+            maxLength={KNOWLEDGE_BASE.ANSWER_CHARS}
+            defaultValue={p.answers[question] ?? ""}
+          />
+        </label>
+      ))}
     </EditDialog>
   );
 }
@@ -174,7 +179,9 @@ export function BusinessPanel(p: {
       case "claims":
         return <ListDialog list={line.id} label={line.label} items={p.profile.lists[line.id].map((item) => item.text)} words={w} />;
       case "asks":
-        return <AsksDialog label={line.label} knowledge={p.knowledge} answers={p.answers} words={w} />;
+        return <AsksDialog label={line.label} knowledge={p.knowledge} words={w} />;
+      case "things":
+        return <ThingsDialog label={line.label} answers={p.answers} words={w} />;
       default:
         return null;
     }

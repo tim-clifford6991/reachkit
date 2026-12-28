@@ -29,7 +29,7 @@ it("titles every untitled page in one call and one re-ask inside the weekly cap,
   const hyped = { pattern: "P2", title: "Can Chatgpt Do Seo? Here's What Actually Works", promise: "what ChatGPT can do for SEO", fact: 0 };
   const misfit = { pattern: "P1", title: "Can Chatgpt Do Seo Without Hours Of Your Time", promise: "SEO without the hours", fact: 0 };
   create.mockResolvedValueOnce(toolUseMessage({ titles: [{ i: 0, angles: [angle] }, { i: 1, angles: [hyped] }] }, 5000, 1300, "topic-title"));
-  create.mockResolvedValueOnce(toolUseMessage({ titles: [{ i: 1, angles: [misfit] }] }, 5000, 1300, "topic-title"));
+  create.mockResolvedValueOnce(toolUseMessage({ titles: [{ i: 1, angles: [{ ...misfit, pattern: "P6" }, misfit] }] }, 5000, 1300, "topic-title"));
   const logged = vi.spyOn(console, "log");
 
   expect(await titleWeek(SITE_ID)).toBe(2);
@@ -37,7 +37,7 @@ it("titles every untitled page in one call and one re-ask inside the weekly cap,
   expect(await titleWeek(SITE_ID)).toBe(0);
   expect(create).toHaveBeenCalledTimes(2);
   const lines = logged.mock.calls.flatMap(([line]) => (typeof line === "string" && line.startsWith("{") ? [JSON.parse(line)] : []));
-  expect(lines.filter((line) => line.event === "week_title_rejected").map((line) => [line.round, line.search, line.angles.map((each: { gates: string[] }) => each.gates)])).toEqual([["first", "can chatgpt do seo", [["banned"]]], ["again", "can chatgpt do seo", [["pattern"]]]]);
+  expect(lines.filter((line) => line.event === "week_title_rejected").map((line) => [line.round, line.search, line.angles.map((each: { gates: string[] }) => each.gates)])).toEqual([["first", "can chatgpt do seo", [["banned"]]], ["again", "can chatgpt do seo", [["empty"], ["pattern"]]]]);
   const spent = lines.flatMap((line) => (line.site === "topic-title" ? [line.costCents as number] : []));
   expect(spent.length === 2 && spent.every((cents) => cents > 0 && cents < CAPS.WEEK_C)).toBe(true);
 });

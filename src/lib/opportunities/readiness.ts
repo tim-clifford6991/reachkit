@@ -14,6 +14,7 @@ import { ownSizeOf, proofOf, type Proof } from "./winnability/bars";
 import type { KnownPage } from "@/lib/known-content/types";
 import type { MarketConclusion } from "@/lib/market/infer/types";
 import { queryKey } from "./cluster";
+import { freedUnscored } from "./rank/points";
 import { measuredVolume, neverSized } from "./intent";
 import { contentTypeOf, SHAPED } from "./content-type";
 import { freshRead, offeringTopTen, type KindOfBusiness, type TopTenRead } from "./derive/top-ten-kind";
@@ -125,7 +126,8 @@ async function coveredTopics(siteId: string, rows: readonly Opportunity[], marke
   const searchAt = read ?? new Map<string, string>(), live = new Set(searchAt.values());
   for (const row of rows) {
     if (row.family === "improve" || row.family === "fix") continue;
-    if (needed && read === null && row.unreadyReason !== "not_assessed") {
+    // A rest is read before a page is, so a resting row holds no answer to keep.
+    if (needed && read === null && row.unreadyReason !== "not_assessed" && row.unreadyReason !== "resting") {
       if (row.unreadyReason === "destination_cannot_address") out.add(row.id);
       continue;
     }
@@ -188,7 +190,8 @@ export async function assessReadiness(
     now,
     canUpdate,
     covered: (o) => covered.has(o.id),
-    waits: (o) => a.scoredBut?.has(o.id) === false && (o.businessFit ?? null) === null && sited?.adoptedAt != null && o.createdAt < new Date(sited.adoptedAt),
+    // A freed topic ranks last, so it takes no place from a scored one and needs no wait.
+    waits: (o) => a.scoredBut?.has(o.id) === false && (o.businessFit ?? null) === null && !freedUnscored(o) && sited?.adoptedAt != null && o.createdAt < new Date(sited.adoptedAt),
   };
   const business: KindOfBusiness | null =
     market === null ? null : { kind: market.kind ?? null, serves: market.serves ?? null, words: [market.category, ...market.synonyms].join(" ") };
