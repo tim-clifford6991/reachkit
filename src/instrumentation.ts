@@ -122,12 +122,15 @@ async function assertInvariants(current: { check: BootCheck }): Promise<void> {
   // Synchronous, as the seam expects: the mail module loads on the first
   // alert and the send is started, never awaited.
   current.check = "spend-alerts";
-  const { registerLedgerUnreadableSink, registerSpendAlertSink } = await import("@/lib/costs/sinks");
+  const { registerLedgerUnreadableSink, registerSpendAlertSink, registerVendorCreditSink } = await import("@/lib/costs/sinks");
   registerSpendAlertSink((alert) => {
     opsMail().then((ops) => ops.spendAlertSink(alert), (error: unknown) => alertNotLoaded(alert.crossed, error));
   });
   registerLedgerUnreadableSink((unreadable) => {
     opsMail().then((ops) => ops.ledgerUnreadableSink(unreadable), (error: unknown) => alertNotLoaded("unreadable", error));
+  });
+  registerVendorCreditSink((vendor) => {
+    opsMail().then((ops) => ops.vendorCreditSink(vendor), (error: unknown) => alertNotLoaded("vendor-credit", error));
   });
   log("spend-alerts", "checked");
 }

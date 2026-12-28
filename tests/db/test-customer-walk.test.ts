@@ -508,6 +508,8 @@ it("is paid for with Stripe's test card, and each Stripe mode reaches its own ac
   expect((await walk()).payment).toEqual({ state: "ready" });
   expect(await deleteTestCustomer(new Date())).toBe(true);
   expect(users("founder@bakery.example")).toBe(customer);
-  expect(everything()).toEqual({ ...standing, rate_limits: expect.any(String), ops_events: expect.any(String) });
+  expect(everything()).toEqual({ ...standing, rate_limits: expect.any(String), ops_events: expect.any(String), job_error_mails: expect.any(String) });
+  // Of all that, only the real card's payment was the owner's to hear of.
+  expect(psqlRows("select job_id, error_name from job_error_mails where job_id in ('payment-dispute', 'refund-by-hand', 'cancelled', 'card-failed');")).toEqual([["refund-by-hand", "cs_live_2"]]);
   expect([one("select count(*) from ops_events where kind = 'test_checkout';"), bought]).toEqual(["0", []]);
 }, 240_000);

@@ -409,13 +409,14 @@ from job_runs order by last_run_at;
 **The owner's operations mail.** `OWNER_EMAILS` gets one digest a day, sent by `account/daily`
 at 07:10 UTC (`job_error_mails` key `owner-digest`/`daily`/day): one line per occasion stored as an
 `ops_events` row of kind `owner-digest` since the last digest (`owner-digest-sent` holds the last row
-it listed, and when it was sent), with its count and short codes, each founder place whose report video or day-14 or day-30 check-in came due since then, and the week's section once that Monday has ended
+it listed, and when it was sent), with its count and short codes (`paid`, `cancelled` and `card-failed` name customers; `free-page-asked`, `-delivered`, `-failed` and `-kept` count free pages, the test customer never), each founder place whose report video or day-14 or day-30 check-in came due since then, and the week's section once that Monday has ended
 everywhere. A day with nothing stored and nothing due sends nothing. Only these come at once: a page that failed to
 publish (`no-draft-at-publish`, `autopilot-stalled`, a `publish/*` job failing or stale, a stale
 `account/*` job, whose mails would never go), a payment or
 sign-in path that is down (`boot-refused`, a job whose claim found the database down, a sign-in link
 not sent, once a day per cause, a payment with no account 30 minutes on, `payment-unprovisioned`, once per checkout), a customer's address whose record is right and whose secure
-connection has not finished in 24 hours (`address-securing`, once per case, never for an owner's or test site), and a refused spend (`reached`, `site-reached`,
+connection has not finished in 24 hours (`address-securing`, once per case, never for an owner's or test site), money that needs a person (`payment-dispute` with Stripe's deadline, once
+per dispute; `refund-by-hand`, a second payment or a refund no subscription was found for, once per payment), `vendor-credit`, once per vendor, each once a UTC day at most, and a refused spend (`reached`, `site-reached`,
 `kill-switch-engaged`, `ledger-unreadable`). A row that cannot be written is mailed at once instead.
 `mail-unsent` names a mail that stopped: its tries are its `mail_try` rows in `ops_events`. Delete them to have it tried again; `mail_owed` holds a mail with no tick of its own, still waiting for this one.
 

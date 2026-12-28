@@ -91,6 +91,7 @@ it("a network's third new page of the day is kept, and nothing is paid for it", 
   for (const id of [one_, two, three]) await deliver(id);
   expect(written).toEqual(["bakery.com", "one-shop.com", "two-shop.com"]);
   expect(one("select first_page->>'notBefore' is not null from scans where domain = 'three-shop.com';")).toBe("t");
+  expect(psqlRows("select read, count(*) from ops_events where kind = 'owner-digest' group by read order by read;")).toEqual([["free-page-asked", "5"], ["free-page-delivered", "4"], ["free-page-kept", "1"]]);
 });
 
 it("a run holds its page against a retry, a late job and the visitor's words, until ten minutes are over", async () => {
@@ -208,6 +209,7 @@ it.each(KINDS)("two people asked about one %s website, person %i first: an answe
   await Promise.all([p.tell(p.early, "Nothing much."), p.tell(p.late, "Bread.")]);
   await Promise.all([deliver(p.early), deliver(p.late)]);
   expect([(await p.standing(p.early)).kind, await p.page(p.late)]).toEqual(["failed", "Who sells: Bread."]);
+  expect(one(`select count(*) from job_error_mails where job_id = 'free-page-failed' and error_name in ('${p.early}', '${p.late}');`)).toBe("1");
   expect([p.mails(p.early), p.mails(p.late)]).toEqual([[`${p.early}/asked`, p.early], [`${p.late}/asked`, p.late]]);
 }, 30_000);
 

@@ -31,7 +31,9 @@ beforeEach(() => {
   vendor.verifies = true;
   mails = [];
   __setVendorTransportForTesting(async (payload) => {
-    mails.push((JSON.parse(payload) as { text: string }).text);
+    const mail = JSON.parse(payload) as { subject: string; text: string };
+    // The owner's own line about it is no mail to the customer.
+    if (mail.subject !== "ReachKit daily digest") mails.push(mail.text);
     return { status: 200, headers: {}, body: JSON.stringify({ id: `mail_${mails.length}` }) };
   });
   setBillingStore(memoryBillingStore(state));

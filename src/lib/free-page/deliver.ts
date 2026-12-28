@@ -3,10 +3,12 @@ import { FIRST_PAGE_RETRY_WINDOW_H, FREE_PAGE } from "@/lib/config/constants";
 import type { DeliveryOutcome } from "@/lib/mail/leads/giveaway";
 import { hoursAfter } from "@/lib/mail/leads/clock";
 import { leadStore, type LeadRow } from "@/lib/mail/leads/store";
+import { tellOnce, tellOwner } from "@/lib/mail/ops/incident";
 import { suppressionState } from "@/lib/mail/leads/suppress";
 import { sendEmail } from "@/lib/mail/send";
 import { buildFlowAsk, buildFlowFailed, buildFlowPage } from "@/lib/mail/templates/first-page/flow";
 import type { LeadMail } from "@/lib/mail/templates/first-page";
+import { isTestCustomer } from "@/lib/test-customer/mark";
 import { isDated, standingOf, type Standing } from "./standing";
 import { askedAt, keptBefore, pageRowFor } from "./store";
 import { writePage } from "./write";
@@ -17,6 +19,11 @@ const ASKED = "asked";
 /** Runs one tick starts, so a backlog never fills the queue at once. */
 const RUNS_A_TICK = 10;
 
+/** A line in the owner's digest, with no address or website, once a lead and day: two runs may tell one lead. The test customer's page is never counted. */
+const count = async (lead: LeadRow, what: "delivered" | "failed" | "kept", why?: string): Promise<void> => {
+  if (!isTestCustomer(lead.domain)) await tellOnce(`free-page-${what}`, lead.id, () => tellOwner(`free-page-${what}`, why === undefined ? [] : [why]));
+};
+
 const visitOfLead = (lead: LeadRow) => ({ id: lead.scan_id, domain: lead.domain });
 
 async function send(lead: LeadRow, kind: "first-page" | "first-page-unavailable", event: string, mail: LeadMail, now: Date): Promise<boolean> {
@@ -26,6 +33,7 @@ async function send(lead: LeadRow, kind: "first-page" | "first-page-unavailable"
   const over = (result.reason === "vendor" && !result.retriable) || now >= hoursAfter(new Date(first), FIRST_PAGE_RETRY_WINDOW_H);
   await leadStore().patchLead(lead.id, { first_page_first_attempt_at: first, ...(over ? { first_page_state: "abandoned", first_page_failure: "delivery-failed", dropped_at: now.toISOString() } : {}) });
   console.log(JSON.stringify({ event: "free_page_mail", leadId: lead.id, kind, outcome: over ? "abandoned" : "not-sent", reason: result.reason }));
+  if (over) await count(lead, "failed", "mail not delivered");
   return false;
 }
 
@@ -34,13 +42,16 @@ async function tell(lead: LeadRow, standing: Standing, now: Date): Promise<Deliv
   if (standing.kind === "page") {
     if (!(await send(lead, "first-page", lead.id, buildFlowPage(lead, standing.page, now, standing.words), now))) return NONE;
     await leadStore().patchLead(lead.id, { first_page_state: "sent", page_delivered_at: now.toISOString() });
+    await count(lead, "delivered");
     return { delivered: "page" };
   }
   if (standing.kind === "failed") {
     if (!(await send(lead, "first-page-unavailable", lead.id, buildFlowFailed(lead, standing.reason), now))) return NONE;
     await leadStore().patchLead(lead.id, { first_page_state: "notice_sent", first_page_failure: "writing-failed" });
+    await count(lead, "failed", standing.reason);
     return { delivered: "unavailable-notice", cause: "writing-failed" };
   }
+  if (standing.kind === "kept") await count(lead, "kept");
   return NONE;
 }
 
