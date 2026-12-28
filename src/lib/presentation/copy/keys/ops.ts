@@ -14,6 +14,7 @@ export const OPS_COPY = Object.freeze({
   "mail.ops.incident.payment-dispute": "A customer disputed a payment with their bank. Answer it in Stripe before the deadline, or the money is lost.",
   "mail.ops.incident.subject.refund-by-hand": "A customer's payment needs you",
   "mail.ops.incident.refund-by-hand.second-payment": "A customer paid again for a plan they already have. Refund that payment in Stripe.",
+  "mail.ops.incident.refund-by-hand.shared-website": "A customer paid for a website that already has a customer. Nothing was refunded or ended. If it is the same business, end one subscription in Stripe and refund it.",
   "mail.ops.incident.refund-by-hand.unmatched": "A payment was refunded or disputed, and ReachKit found no subscription for it. Check this customer in Stripe, because their access may still be on.",
   "mail.ops.incident.subject.vendor-credit": "Our credit ran out: top it up",
   "mail.ops.incident.vendor-credit": "This vendor refused a paid call because our credit ran out. Add credit in its dashboard, because pages and scans wait until then.",

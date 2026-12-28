@@ -21,7 +21,7 @@ import { pagesLive } from "@/lib/measure/publications";
 import { SITE_PASS_TIERS } from "@/lib/scan/report";
 import { siteZone } from "@/lib/scan/weekly/week";
 import { isTestCustomer } from "@/lib/test-customer/mark";
-import { accessEndedAt, type AccessAccount } from "./status";
+import { accessEndedAt, hasEnded, type AccessAccount } from "./status";
 
 /** The `users` row, as billing reads it. Narrow on purpose: a column not
  *  named here cannot be read by accident. `plan_status` is on the list
@@ -215,6 +215,14 @@ const NOTICE_COLUMN = {
   access_ended: "hosting_end_notice_at",
   seven_days: "hosting_end_reminder_at",
 } as const satisfies Record<HostingNotice, string>;
+
+/** The accounts whose site holds the domain. One that ended or was deleted holds nothing. Throws where the read fails. */
+export async function accountsHolding(domain: string): Promise<string[]> {
+  const { data, error } = await dbAdmin().from("sites").select("user_id, users!inner(email, plan_status, paid_through, cancelled_at, stripe_subscription_id, deleted_at)").eq("domain", domain);
+  if (error) throw new Error(`accountsHolding: ${error.message}`);
+  const now = new Date();
+  return data.filter(({ users }) => users.deleted_at === null && !hasEnded(users, now)).map((site) => site.user_id);
+}
 
 export function supabaseBillingStore(): BillingStore {
   async function oneAccount(

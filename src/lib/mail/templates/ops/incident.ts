@@ -21,7 +21,7 @@ export type OpsIncident =
   // A customer's bank took a payment back. `dueBy`, an instant, is Stripe's deadline for an answer, or `null` where it gives none.
   | { occasion: "payment-dispute"; disputeId: string; dueBy: string | null }
   // Money a person must look at: a second payment for a running plan, or a refund or dispute no subscription was found for.
-  | { occasion: "refund-by-hand"; customerId: string; because: "second-payment" | "unmatched"; subscription?: string }
+  | { occasion: "refund-by-hand"; customerId: string; because: "second-payment" | "shared-website" | "unmatched"; subscription?: string; website?: string }
   // A model or data vendor refused a paid call for lack of credit.
   | { occasion: "vendor-credit"; vendor: string }
   // No error: the market was read and was too small. The scan's id and tier, never the domain.
@@ -230,6 +230,7 @@ function factsOf(incident: AtOnce): FactRow[] {
     case "refund-by-hand":
       return [
         { label: "mail.ops.incident.fact.customer", value: closedStripeId(incident.customerId) },
+        ...(incident.website === undefined ? [] : [{ label: "mail.ops.incident.fact.site", value: closedDomain(incident.website) } as const]),
         ...(incident.subscription === undefined ? [] : [{ label: "mail.ops.incident.fact.second-subscription", value: incident.subscription } as const]),
       ];
     case "vendor-credit":

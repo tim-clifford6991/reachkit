@@ -11,7 +11,7 @@ export function Refused(p: { line: keyof SetupWords; words: SetupWords }): React
     <span>
       {w[p.line]}
       {/* Its own tab: what was typed is in this one. */}
-      {p.line !== "setup.refused.signed-out" ? null : (
+      {p.line !== "setup.refused.signed-out" && p.line !== "setup.address.refused.held" ? null : (
         <a className="link ms-1" href="/signin" target="_blank" rel="noopener">{w["chrome.nav.signin"]} <span className="sr-only">{w["draft.live.new-tab"]}</span></a>
       )}
     </span>

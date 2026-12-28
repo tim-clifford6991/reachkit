@@ -54,7 +54,11 @@ export function memoryAccountStore(state: MemoryAccounts): AccountStore {
       return { ok: true, scan: state.scans.get(scanId) ?? null };
     },
 
-    domainHeld: async (domain) => ({ ok: true, held: state.sites.some((site) => site.domain === domain) }),
+    domainHeld: async (domain, except) => ({ ok: true, by: state.sites.filter((site) => site.domain === domain && site.user_id !== except).map((site) => site.user_id) }),
+    clearWebsite: async (siteId) => {
+      state.sites = state.sites.map((site) => (site.id === siteId ? { ...site, domain: null, provisioned_from_scan_id: null } : site));
+      return { ok: true };
+    },
 
     async accountByCheckoutSession(sessionId) {
       if (state.failAccountRead) return { ok: false };
@@ -106,7 +110,8 @@ export function memoryAccountStore(state: MemoryAccounts): AccountStore {
     },
 
     async siteForAccount(userId) {
-      return { ok: true, siteId: state.sites.find((s) => s.user_id === userId)?.id ?? null };
+      const site = state.sites.find((s) => s.user_id === userId);
+      return { ok: true, siteId: site?.id ?? null, domain: site?.domain ?? null };
     },
 
     async accountsAwaitingSignIn(before) {

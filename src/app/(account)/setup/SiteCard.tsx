@@ -6,6 +6,7 @@ import { useEffect, useId, useRef } from "react";
 import { COUNTRIES, LANGUAGES, SUPPORTED_LOCALES, localeKey } from "@/lib/locale/locales";
 import { fill } from "@/lib/presentation/copy/fill";
 import { SiteMark } from "@/ui/SiteMark";
+import { Refused } from "./Refused";
 import type { SetupWords } from "./words";
 
 const CARD = "card border border-base-300 bg-base-100 shadow-(--shadow-card)";
@@ -27,7 +28,7 @@ export function SiteCard(p: {
   /** Whether the account holds a website already. */
   known: boolean;
   /** Why the address was refused, said under its field; `null` for none. */
-  refusal: string | null;
+  refusal: keyof SetupWords | null;
   /** Whether the profile read for this address kept the site's own logo. */
   hasLogo: boolean;
   /** The country and language, as `localeKey` spells it; empty where nothing is read yet. */
@@ -81,7 +82,7 @@ export function SiteCard(p: {
             </div>
             {p.refusal === null ? null : (
               <div id={refusalId} role="alert" className="alert alert-error alert-soft text-sm" data-testid="setup-address-refusal">
-                {p.refusal}
+                <Refused line={p.refusal} words={w} />
               </div>
             )}
             {/* The address they paid with is not assumed to be the site, said where the field is. */}

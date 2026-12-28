@@ -29,6 +29,7 @@ function storeOf(
   const recorder: Recorder = { committed: [], enqueued: [] };
   const store: SetupStore = {
     resolvesInDns: async () => true,
+    claimWebsite: async () => true,
     hostnameTaken: async () => false,
     heldHost: async () => null,
     readProgress: async (): Promise<SetupProgressState> => ({
