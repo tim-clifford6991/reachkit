@@ -133,6 +133,8 @@ export interface OpportunityStore {
     knowledge?: KnowledgeDigest | null;
     /** Where the business serves (`sites.market.area`). Absent or `null` reads as nowhere named. */
     area?: MarketConclusion["serves"];
+    /** When the market in force was concluded. Absent or `null` reads as never changed. */
+    adoptedAt?: string | null;
   }>;
   /** SPEC §6: each live version of the site's pages, oldest first, with its row and its own latest Monday verdict. */
   judgedVersions(siteId: string): Promise<readonly JudgedVersion[]>;
