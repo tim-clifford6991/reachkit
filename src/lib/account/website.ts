@@ -40,7 +40,8 @@ export async function websiteHeldByAnother(a: { userId: string; domain: string }
 async function websitePaidFor(userId: string): Promise<string | null> {
   const read = await (await import("./billing")).billingStore().account(userId);
   if (!read.ok || read.account === null || read.account.checkout_session_id === null) return null;
-  const paid = await recordCheckoutFacts(read.account.checkout_session_id, accountMode(read.account));
+  // Setup waits for this before it draws, so a slow Stripe may not hold it.
+  const paid = await recordCheckoutFacts(read.account.checkout_session_id, accountMode(read.account), { timeout: 5000, maxNetworkRetries: 0 });
   return paid.ok ? domainOfPurchase(paid.facts.origin) : null;
 }
 
