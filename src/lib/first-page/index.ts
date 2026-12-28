@@ -58,7 +58,7 @@ async function run(c: CostContext, a: FirstPageInput, domain: string): Promise<F
   if (kept.site === undefined) {
     let heard = 0;
     const site = told
-      ? await toldSite(domain, a.sentence!, now())
+      ? await toldSite(domain, a.sentence!, now(), before.site?.told === true ? undefined : before.site)
       : await readSite(c, domain, { mayRender: a.upTo !== "read", onPages: (pages) => void tell({ at: "reading", pages: (heard = pages) }).catch(() => undefined) });
     if (site !== null && site !== "needs_rendering" && otherScript(site.pages)) return failure("site_unreadable", "The text is in a script none of our languages is written in.", "no", c.spentCents());
     if (site === null) return failure("site_unreadable", "The website could not be read.", "no", c.spentCents());

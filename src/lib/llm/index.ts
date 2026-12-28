@@ -503,7 +503,7 @@ export async function llm<T>(
     // No stale model answer is ever served back, but for a site whose answer depends on its input alone (`INFERENCE_REUSE_D`).
     freshnessDays: INFERENCE_REUSE_D[call.site] ?? 0,
     // A weekly pass's retried step is served the answers its dead attempt settled; anywhere else a model call is always asked.
-    ...(c.cap === "WEEK" || INFERENCE_REUSE_D[call.site] !== undefined ? { ...(INFERENCE_REUSE_D[call.site] === undefined ? { sameScan: true as const } : {}), unusable: (outcome: unknown) => (outcome as AttemptOutcome).parseOutcome !== "success" } : {}),
+    ...(c.cap === "WEEK" || INFERENCE_REUSE_D[call.site] !== undefined ? { ...(INFERENCE_REUSE_D[call.site] === undefined ? { sameScan: true as const } : {}), unusable: (outcome: unknown) => (outcome as AttemptOutcome).parseOutcome !== "success" || (firstPage && !call.schema.safeParse((outcome as AttemptOutcome).value).success) } : {}),
     costCents: attemptCents,
     // The vendor bills a sent request its client gave up on or lost, and says no figure, so that attempt settles at its reservation.
     settleCents: (outcome) => costCentsFor(call.tier, outcome.tokensIn, outcome.tokensOut) + (outcome.lost === true ? attemptCents : 0),

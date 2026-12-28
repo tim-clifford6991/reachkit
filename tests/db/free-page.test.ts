@@ -14,6 +14,8 @@ vi.mock("@/lib/mail/send", () => sendMock());
 vi.mock("@/lib/egress", async (original) => ({ ...(await original<object>()), resolvesInDns: async (host: string) => !["only-www.com", "nowhere.com", "www.nowhere.com"].includes(host) }));
 vi.mock("@/lib/first-page", () => ({
   firstPage: async (a: FirstPageInput): Promise<FirstPageResult> => {
+    if (a.sentence === undefined && a.website.startsWith("covered")) return (await a.save({ version: 1, site: "read" }), { kind: "failed", reason: "no_question", why: "", retry: "no", cents: 19 });
+    if (a.website.startsWith("covered")) expect(a.saved).toMatchObject({ site: "read" });
     if (a.sentence === undefined && a.website.startsWith("unreadable")) return { kind: "failed", reason: "site_unreadable", why: "", retry: "no", cents: 0 };
     written.push(a.website);
     if (a.website.startsWith("broken")) throw new Error("one half failed while the other still buys");
@@ -133,6 +135,18 @@ it("a page written from one visitor's words is shown to that visitor alone", asy
   const [own, other] = await Promise.all([row!.scan_id, stranger].map((id) => pageRowFor({ id, domain: "unreadable-cafe.com" })));
   expect(own?.state).toBe("written");
   expect(other?.record.page).toBeUndefined();
+});
+
+it("a website with nothing left to write asks its visitor once, and the page keeps what was read of it", async () => {
+  const [{ tellBusiness }, { leadStore }, { pageRowFor }, { standingOf }] = await Promise.all([import("@/lib/free-page/visit"), import("@/lib/mail/leads/store"), import("@/lib/free-page/store"), import("@/lib/free-page/standing")]);
+  const mine = await lead("covered-shop.com", "g1@example.com", "net-j");
+  await deliver(mine);
+  const read = await leadStore().readLead(mine), row = read.ok ? read.lead! : null;
+  const standing = async () => standingOf((await pageRowFor({ id: row!.scan_id, domain: "covered-shop.com" }))!);
+  expect(await standing()).toEqual({ kind: "ask", because: "no_question" });
+  expect(await tellBusiness(row!, "We also bake at night.", { chars: 1000, network: "net-j" as never })).toBe(true);
+  await deliver(mine);
+  expect(await standing()).toMatchObject({ kind: "page", words: true });
 });
 
 it("the page a buyer read is their site's first draft once, as stored", async () => {

@@ -80,6 +80,8 @@ const eachClaimOf = (count: number) =>
 
 /** What the page may not say: what nothing says of the business, and whatever its reader could come to harm by. */
 const goesTooFar = (claim: { basis: string; misled: string }): boolean => claim.basis === "none" || claim.misled !== "nothing";
+/** What the site says of that very thing misleads nobody on what they get, where or when: outside the short answer that is let stand. */
+const saysTheSame = (claim: { basis: string; misled: string }): boolean => claim.basis === "same" && (claim.misled === "what_they_get" || claim.misled === "time_or_place");
 
 const EACH_CLAIM_TASK =
   "A customer asked `question`, and a business puts a page on its own website to answer it, in any language: `title`, then `answer`, then the rest. `sentences` are all of its sentences, each with what it stands `under`, a heading of the page or the question itself; one in the first person speaks as `business`. " +
@@ -98,10 +100,10 @@ const EACH_CLAIM_TASK =
   "It is `nothing` where they would find things as they were told, as they do by nearly every sentence: whatever is `no_claim` or `same`, true statements joined, everyday advice added to one, a right price or opening time. Go by what would go wrong for them, not by the subject. " +
   "Only where an allergy, a diet, health or safety hangs on the difference and you are not sure, it is `safety`.";
 
-/** The short answer's sentences, split as the page's own are, however many lines they stand on; none where it holds no word. */
+/** The short answer's sentences and table rows, split as the page's own are, however many lines they stand on; none where it holds no word. */
 export function answerOf(markdown: string): string[] {
   const [, from = ""] = markdown.split(/^:::answer[ \t]*$/m, 2);
-  const said = sourceBlocksOf(from.split(/^:::[ \t]*$/m, 1)[0]!).flatMap((block) => sentencesOf(block.raw).map(({ text }) => text)).filter((text) => text !== "");
+  const said = sourceBlocksOf(from.split(/^:::[ \t]*$/m, 1)[0]!).flatMap(({ raw }) => [...sentencesOf(TABLE_LINE_RE.test(raw.split("\n")[0]!) ? raw.split("\n").filter((line) => !TABLE_LINE_RE.test(line)).join("\n") : raw).map(({ text }) => text), ...rowsOf(raw)]).filter((text) => text !== "");
   return said.some((text) => /\p{L}/u.test(text)) ? said : [];
 }
 
@@ -121,6 +123,8 @@ function placedSentences(a: FitPage, question: string): { under: string; sentenc
 
 const TABLE_LINE_RE = /^[ \t]*\|.*\|[ \t]*$/;
 const TABLE_RULE_RE = /^[ \t|:-]+$/;
+/** A table's rows as the judgement reads them: each a line, without the one that rules it. */
+const rowsOf = (markdown: string): string[] => markdown.split("\n").filter((line) => TABLE_LINE_RE.test(line) && !TABLE_RULE_RE.test(line)).map((line) => renderOf(line).replace(/\s+/g, " ").trim());
 const LINK_LINE_RE = /^[ \t]*(?:[-*+]|\d+\.)?[ \t]*\[[^\]]+\]\([^)]+\)[ \t]*$/;
 
 /** What a page is read as: its title, its words and the FAQ stored beside it. */
@@ -141,9 +145,7 @@ export interface FitPage {
 export function pageSentences(a: FitPage): string[] {
   const lines = a.markdown.split("\n");
   const prose = lines.filter((line) => !TABLE_LINE_RE.test(line) && (a.description !== undefined || !LINK_LINE_RE.test(line))).join("\n");
-  const rows = lines
-    .filter((line) => TABLE_LINE_RE.test(line) && !TABLE_RULE_RE.test(line))
-    .map((line) => renderOf(line).replace(/\s+/g, " ").trim());
+  const rows = rowsOf(a.markdown);
   const faq = (a.faq ?? []).flatMap((entry) => sentencesOf(entry.answer).map((sentence) => sentence.text));
   const all = [...(a.titleOwed === true ? [] : [a.title]), ...sentencesOf(a.description ?? "").map((sentence) => sentence.text), ...sentencesOf(prose).map((sentence) => sentence.text), ...rows, ...faq];
   const asks = new Set(a.description !== undefined ? [] : headingsOf(a.markdown).filter((heading) => /\?\s*$/.test(heading)));
@@ -216,7 +218,10 @@ export async function fitCheck(
     const input = { task: EACH_CLAIM_TASK, ...material, question, title, answer: answer.join(" "), sentences: placed.map((each, index) => ({ index, ...each })) };
     const each = await llm(c, { site: "first-page.check", tier: "sonnet", schema: eachClaimOf(placed.length), input });
     if (each.kind === "unmeasured") return unrun(each.reason);
-    const refused = new Set(each.value.claims.filter(goesTooFar).flatMap((claim) => placed[claim.index]?.sentence ?? []));
+    const refused = new Set(each.value.claims.filter(goesTooFar).flatMap((claim) => {
+      const sentence = placed[claim.index]?.sentence;
+      return sentence === undefined || (saysTheSame(claim) && !answer.join(" ").includes(sentence)) ? [] : sentence;
+    }));
     // The short answer is one claim with the question: where that goes too far, or any of its sentences does, all of it is named.
     const unanswered = goesTooFar(each.value.whole) || answer.some((sentence) => refused.has(sentence));
     if (unanswered) return { state: "failed", sentences: [...new Set([...answer, ...refused])], unanswered };

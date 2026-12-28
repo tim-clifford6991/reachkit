@@ -107,12 +107,13 @@ async function want(visitId: string, domain: string, network: NetworkKey | null)
   }
 }
 
-/** The visitor's own words, where their website could not be read; false where it is not asked for. They are kept as data, cut at `chars`. */
+/** The visitor's own words, where their website could not be read or left nothing to write; false where it is not asked for. They are kept as data, cut at `chars`. */
 export async function tellBusiness(lead: LeadRow, words: string, a: { chars: number; network: NetworkKey }): Promise<boolean> {
   const row = await pageRowFor({ id: lead.scan_id, domain: lead.domain });
   if (row === null || standingOf(row).kind !== "ask") return false;
   const today = await takeLimits("first_page", { network: a.network }, false);
-  return holdWithWords(lead.scan_id, { sentence: words.replace(/\s+/g, " ").trim().slice(0, a.chars), ...(today ? {} : { notBefore: nextDay(new Date()) }) });
+  const { saved } = row.record;
+  return holdWithWords(lead.scan_id, { ...(saved === undefined ? {} : { saved }), sentence: words.replace(/\s+/g, " ").trim().slice(0, a.chars), ...(today ? {} : { notBefore: nextDay(new Date()) }) });
 }
 
 /** Signs the link of the person who gave the address: the first screen after the form, and the mail. Without it no screen or checkout shows the address. */

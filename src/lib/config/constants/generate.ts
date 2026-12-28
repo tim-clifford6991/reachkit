@@ -401,5 +401,7 @@ export const DRAFT_RUN_FLOOR_MS = 2 * 60 * 60_000;
 
 /** The free first page (SPEC §2). `pages`: the most of a site read. `chars`: the text of them read for its question, and kept
  *  for a retry; a site with more is read in a part of each page. `sentenceChars`: what is read of a visitor's own words. `writeChars`: the text the
- *  writer is handed, `answeringShare` of it for the pages the answer was found on. `chatGptMs`: how long ChatGPT is waited for. */
-export const FIRST_PAGE = Object.freeze({ pages: 20, chars: 70_000, sentenceChars: 1000, writeChars: 24_000, answeringShare: 0.75, chatGptMs: 60_000 } as const);
+ *  writer is handed, `answeringShare` of it for the pages the answer was found on. `chatGptMs`: how long ChatGPT is waited for.
+ *  `questions` are asked for of a website and `toldQuestions` of a visitor's own words; `againChars`: the text read when none of the first was open, so that a page
+ *  from their words and its fix still fit the page's cents. `answerWords`: a short answer over this many is sent to the page's fix. */
+export const FIRST_PAGE = Object.freeze({ pages: 20, chars: 70_000, sentenceChars: 1000, writeChars: 24_000, answeringShare: 0.75, chatGptMs: 60_000, questions: 10, toldQuestions: 3, againChars: 35_000, answerWords: 90 } as const);
