@@ -9,6 +9,9 @@ import type { AccountMail } from "../magic-link";
 const REACH_A_PERSON = "mail.account.reach_a_person" satisfies CopyKey;
 const SETUP_SUBJECT = "mail.account.setup_done.subject" satisfies CopyKey;
 const SETUP_PREHEADER = "mail.account.setup_done.preheader" satisfies CopyKey;
+const SETUP_PREHEADER_FOUND = "mail.account.setup_done.preheader.found" satisfies CopyKey;
+const SETUP_PREHEADER_FOUND_ONE = "mail.account.setup_done.preheader.found.one" satisfies CopyKey;
+const ADDRESS_WAITING = "next-publish.address-waiting" satisfies CopyKey;
 const SETUP_FOUND = "mail.account.setup_done.found" satisfies CopyKey;
 const SETUP_PARTIAL = "mail.account.setup_done.partial" satisfies CopyKey;
 const SETUP_MARKET = "mail.account.setup_done.market" satisfies CopyKey;
@@ -41,6 +44,8 @@ export interface SetupDoneInput {
   readonly searches: number | null;
   /** Whether the first check ended without measuring everything. */
   readonly partial: boolean;
+  /** Whether the website is connected; until then no page has a day. */
+  readonly connected: boolean;
   /** The committed week's dated pages, `YYYY-MM-DD`, and search. */
   readonly week: readonly { readonly date: string; readonly search: string }[];
   readonly planHref: string;
@@ -52,7 +57,7 @@ export function buildSetupDone(a: SetupDoneInput): AccountMail {
   if (a.market !== null) facts.push({ label: SETUP_MARKET, value: a.market });
   if (a.rivals !== null && a.rivals.length > 0) facts.push({ label: SETUP_RIVALS, value: a.rivals.join(", ") });
   const rows: ListRow[] = a.week.map((page) => ({
-    lead: { text: SETUP_DAY, vars: { day: formatMailDay(page.date) } },
+    ...(a.connected ? { lead: { text: SETUP_DAY, vars: { day: formatMailDay(page.date) } } } : {}),
     label: WEEK_ITEM,
     vars: { search: page.search },
     pill: { text: NEW_PAGE },
@@ -77,10 +82,12 @@ export function buildSetupDone(a: SetupDoneInput): AccountMail {
     rows.length === 0
       ? { block: "paragraph", text: SETUP_WEEK_NONE }
       : { block: "list", items: measured(rows, a.at), emptyLine: SETUP_WEEK_NONE },
+    ...(a.connected || rows.length === 0 ? [] : [{ block: "notice", text: ADDRESS_WAITING } satisfies MailBlock]),
     { block: "action", label: SETUP_ACTION, href: a.planHref },
     { block: "notice", text: REACH_A_PERSON },
   ];
-  return { subject: SETUP_SUBJECT, preheader: SETUP_PREHEADER, blocks };
+  const found = a.searches ?? 0;
+  return { subject: SETUP_SUBJECT, ...(found === 0 ? { preheader: SETUP_PREHEADER } : { preheader: found === 1 ? SETUP_PREHEADER_FOUND_ONE : SETUP_PREHEADER_FOUND, preheaderVars: { n: found } }), blocks };
 }
 
 /** The owner's line: where the pages go live, and from which day where the week holds one. */

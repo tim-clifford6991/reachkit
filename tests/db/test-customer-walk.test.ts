@@ -300,7 +300,7 @@ it("walks from the website to the win-back mail and leaves nothing, with nothing
   for (const step of ["monday_mail", "end_access", "winback"]) await go(step);
 
   const kinds = (await walk()).mails.map(({ kind }) => kind);
-  expect(kinds.filter((kind) => kind !== "nurture")).toEqual(["first-page", "magic-link", "setup-reminder", "setup-reminder", "account", "account", "draft-ready", "published", expect.any(String), expect.any(String), expect.any(String)]);
+  expect(kinds.filter((kind) => kind !== "nurture")).toEqual(["first-page", "magic-link", "setup-reminder", "setup-reminder", "draft-ready", "published", expect.any(String), expect.any(String), expect.any(String)]);
   expect(inbox).toHaveLength(kinds.length);
   expect(inbox.flatMap((mail) => mail.to).filter((to) => to !== address)).toEqual([]);
 

@@ -38,6 +38,9 @@ export const MAIL_TRY_DAYS = 3 as const;
 /** A failing mail's tries on every tick before it is tried once an hour: an hour of quarter-hour ticks. */
 export const MAIL_EAGER_TRIES = 4 as const;
 
+/** The longest the connected mail waits for the page-ready mail to bring its news, in hours. */
+export const MAIL_JOIN_H = 2 as const;
+
 /** The digest's hour: the owner reads one mail a day, after the night's work. */
 export const DIGEST_HOUR_UTC = 7;
 

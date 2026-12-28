@@ -222,13 +222,7 @@ export async function composePreview(kind: PreviewKind): Promise<PreviewMail> {
         page: PREVIEW_PAGE,
         why: PREVIEW_WHY,
       });
-      return composeMail({
-        kind,
-        subject: mail.subject,
-        preheader: mail.preheader,
-        blocks: mail.blocks,
-        reason: mail.reason,
-      });
+      return composeMail({ kind, ...mail });
     }
     case "published": {
       const { buildPublished } = await import("../../../src/lib/mail/templates/published");
@@ -277,6 +271,28 @@ export async function composePaidAgain(sample: "ended" | "paused" | "second" | "
   if (sample === "second" || sample === "closed") return composeMail({ kind: "account", ...(sample === "second" ? buildSecondPurchase("Jan 14, 2027") : buildClosedPayment()) });
   const { buildCameBack } = await import("../../../src/lib/mail/templates/magic-link");
   return composeMail({ kind: "magic-link", ...buildCameBack({ href: `${APP}/signin?t=preview`, address: "you@example.com", hosting: true, paused: sample === "paused" }) });
+}
+
+/** The first day's mails, each state a send can take (SPEC §8, Onboarding mails). */
+export async function composeDayOne(sample: "paid" | "paid-page" | "found" | "found-waiting" | "connected" | "first" | "first-connected" | "first-waiting" | "remind-page"): Promise<PreviewMail> {
+  const composeMail = await composer();
+  if (sample === "paid" || sample === "paid-page") {
+    const { buildPaidMagicLink } = await import("../../../src/lib/mail/templates/magic-link");
+    return composeMail({ kind: "magic-link", ...buildPaidMagicLink({ href: `${APP}/signin?t=preview`, address: "you@example.com", place: 7, plan: { cents: 4900, launch: true, startedAt: AT }, pageFirst: sample === "paid-page" }) });
+  }
+  if (sample === "remind-page") {
+    const { buildSetupReminder } = await import("../../../src/lib/mail/templates/setup-reminder");
+    return composeMail({ kind: "setup-reminder", ...buildSetupReminder({ signInHref: `${APP}/signin?t=preview`, at: AT, pageFirst: true }) });
+  }
+  if (sample === "found" || sample === "found-waiting" || sample === "connected") {
+    const { buildConnected, buildSetupDone } = await import("../../../src/lib/mail/templates/account/onboarding");
+    const week = [{ date: "2026-09-09", search: "water heater repair austin" }, { date: "2026-09-10", search: "drain cleaning cost austin" }];
+    return composeMail({ kind: "account", ...(sample === "connected" ? buildConnected({ host: "blog.example.com", firstDay: "2026-09-09" }) : buildSetupDone({ domain: "example.com", market: "Plumbers in Austin", rivals: ["rival.example"], searches: 14, partial: false, connected: sample === "found", week, planHref: `${APP}/app/calendar`, at: AT })) });
+  }
+  const { buildDraftReady } = await import("../../../src/lib/mail/templates/draft-ready");
+  const waiting = { ...PREVIEW_TELLING, destination: { site: "blog.example.com", copy: "mail.draftReady.dest.addressNotConnected" } } as TellableTelling;
+  const mail = buildDraftReady({ telling: sample === "first-waiting" ? waiting : PREVIEW_TELLING, first: true, connected: sample === "first-connected", found: { domain: "example.com", n: 14 }, publishesAt: "Sep 9, 2026, 10:00 AM EDT", stopHref: `${APP}/veto/preview`, readHref: `${APP}/app/draft/preview`, page: PREVIEW_PAGE, why: PREVIEW_WHY });
+  return composeMail({ kind: "draft-ready", ...mail });
 }
 
 /** What last week did, by search, at its live address. */
