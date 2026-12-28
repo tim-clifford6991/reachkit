@@ -93,7 +93,9 @@ export async function sendWords(leadId: string, because: string, _: Asked, form:
   const typed = field(form, "sells");
   if (typed.trim() === "") return { problem: copy(ASK[because === "no_question" ? because : "site_unreadable"].empty) };
   const lead = await flowLead(leadId);
-  if (await tellBusiness(lead, typed, { chars: FIRST_PAGE.sentenceChars, network: networkKeyOf(await headers()) })) write(leadId, "words");
+  await tellBusiness(lead, typed, { chars: FIRST_PAGE.sentenceChars, network: networkKeyOf(await headers()) });
+  // Asked for in either case: where the website was read meanwhile, its page is what is owed.
+  write(leadId, "words");
   redirect(`/first-page/${leadId}`, RedirectType.replace);
 }
 

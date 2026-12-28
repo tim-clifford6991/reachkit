@@ -92,9 +92,11 @@ export async function finishedPage(scanId: string): Promise<FirstPage | null> {
   return row?.state === "written" ? (row.record.page ?? null) : null;
 }
 
-/** Makes this visit the website's page row, where no other is. */
-export async function holdPage(scanId: string): Promise<void> {
-  const { error } = await dbAdmin().from("scans").update({ free_page_state: "writing", first_page: json({}) }).eq("id", scanId).is("free_page_state", null).select("id");
+/** Gives the website its page row, where it has none: the one left for it (`leavePage`), else this visit. */
+export async function holdPage(visit: { id: string; domain: string }): Promise<void> {
+  const left = asked("holdPage", await dbAdmin().from("scans").select("id").eq("domain", visit.domain).eq("tier", TIER).is("free_page_state", null).not("first_page", "is", null).order("created_at", { ascending: false }).limit(1))[0];
+  const patch = { free_page_state: "writing", ...(left === undefined ? { first_page: json({}) } : {}) };
+  const { error } = await dbAdmin().from("scans").update(patch).eq("id", left?.id ?? visit.id).is("free_page_state", null).select("id");
   if (error !== null && error.code !== UNIQUE_VIOLATION) throw new Error(`free-page.holdPage: ${error.message}`);
 }
 
@@ -111,10 +113,20 @@ export async function changeIdle(row: PageRow, record: FlowRecord, state: PageRo
   return asked("changeIdle", await (rev === undefined ? update.is("first_page->>rev", null) : update.eq("first_page->>rev", String(rev))).select("id")).length > 0;
 }
 
-/** Gives the visitor's own words a row of their own: this visit's, which then holds no website's place. `saved` is what was read of their website. */
-export async function holdWithWords(scanId: string, words: { saved?: FirstPageSaved; sentence: string; notBefore?: string }): Promise<boolean> {
+/** Copies what the website's row holds to a row of its own, for `holdPage` to put in place once this one is its visitor's. */
+async function leavePage(row: PageRow): Promise<string> {
+  return asked("leavePage", await dbAdmin().from("scans").insert({ domain: row.domain, tier: TIER, status: "done", first_page: json(row.record) }).select("id"))[0]!.id;
+}
+
+/** Gives the visitor's own words a row of their own: this visit's. What was read of their website goes with them, and `site`, the website's row, stays for everyone else. */
+export async function holdWithWords(scanId: string, site: PageRow, told: { sentence: string; notBefore?: string }): Promise<boolean> {
+  const { saved } = site.record, words = { ...(saved === undefined ? {} : { saved }), ...told };
+  const left = site.scanId === scanId ? await leavePage(site) : null;
   const patch = { free_page_state: "writing", first_page: json({ ...words, wanted: true, startedAt: new Date().toISOString(), rev: Date.now() }) };
-  return asked("holdWithWords", await dbAdmin().from("scans").update(patch).eq("id", scanId).eq("tier", TIER).is("free_page_claimed_at", null).is("first_page->>sentence", null).or("free_page_state.is.null,free_page_state.eq.writing").select("id")).length > 0;
+  const held = asked("holdWithWords", await dbAdmin().from("scans").update(patch).eq("id", scanId).eq("tier", TIER).is("free_page_claimed_at", null).is("first_page->>sentence", null).or("free_page_state.is.null,free_page_state.eq.writing").select("id")).length > 0;
+  if (left !== null && held) await holdPage({ id: left, domain: site.domain });
+  else if (left !== null) await dbAdmin().from("scans").delete().eq("id", left);
+  return held;
 }
 
 /** Takes the row as it was read for one run, or `null` where another run has it or it changed. The instant is the run's token on

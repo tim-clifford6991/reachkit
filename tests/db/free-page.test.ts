@@ -9,19 +9,25 @@ applyEnvFixture();
 process.env.SUPABASE_URL = REST_URL;
 process.env.SUPABASE_SERVICE_ROLE_KEY = SERVICE_ROLE_KEY;
 
-const { written } = vi.hoisted(() => ({ written: [] as string[] }));
+/** `told`: each answer a run was given, with the row it paid on. `read`: each run on a website alone. `opens`: websites that did not load before and do now. */
+const { written, told, read, opens, during } = vi.hoisted(() => ({ written: [] as string[], told: [] as string[][], read: [] as string[], opens: new Set<string>(), during: [] as (() => Promise<unknown>)[] }));
 vi.mock("@/lib/mail/send", () => sendMock());
 vi.mock("@/lib/egress", async (original) => ({ ...(await original<object>()), resolvesInDns: async (host: string) => !["only-www.com", "nowhere.com", "www.nowhere.com"].includes(host), publicRecordOf: async () => ({ kind: "none" }) }));
 vi.mock("@/lib/first-page", () => ({
   firstPage: async (a: FirstPageInput): Promise<FirstPageResult> => {
+    if (a.sentence !== undefined) told.push([a.scanId, a.sentence]);
+    else if (a.upTo === "page") read.push(a.website);
+    if (a.sentence?.startsWith("Nothing")) return { kind: "failed", reason: "stopped_by_check", why: "", retry: "no", cents: 9 };
+    if (a.upTo === "read") await during.pop()?.();
+    if (opens.has(a.website) && a.upTo === "read") return (await a.save({ version: 1 }), { kind: "read", pages: 3 });
     if (a.sentence === undefined && a.website.startsWith("covered")) return (await a.save({ version: 1, site: "read" }), { kind: "failed", reason: "no_question", why: "", retry: "no", cents: 19 });
     if (a.website.startsWith("covered")) expect(a.saved).toMatchObject({ site: "read" });
-    if (a.sentence === undefined && a.website.startsWith("unreadable")) return { kind: "failed", reason: "site_unreadable", why: "", retry: "no", cents: 0 };
+    if (a.sentence === undefined && a.website.startsWith("unreadable") && !opens.has(a.website)) return { kind: "failed", reason: "site_unreadable", why: "", retry: "no", cents: 0 };
     written.push(a.website);
     if (a.website.startsWith("broken")) throw new Error("one half failed while the other still buys");
     await a.save({ version: 1 });
     await a.onStage({ done: "written" });
-    const title = `Cakes from ${a.website}`, question = `Who bakes for ${a.website}?`;
+    const title = `Cakes from ${a.website}`, question = a.sentence === undefined ? `Who bakes for ${a.website}?` : `Who sells: ${a.sentence}`;
     return {
       kind: "page",
       page: {
@@ -89,7 +95,7 @@ it("a network's third new page of the day is kept, and nothing is paid for it", 
 
 it("a run holds its page against a retry, a late job and the visitor's words, until ten minutes are over", async () => {
   const bought = () => written.filter((website) => website === "broken.com").length;
-  const { holdWithWords } = await import("@/lib/free-page/store");
+  const { holdWithWords, pageRowFor } = await import("@/lib/free-page/store");
   const id = await lead("broken.com", "e1@example.com", "net-g");
   const scan = one(`select scan_id from leads where id = '${id}';`);
   await deliver(id);
@@ -97,7 +103,8 @@ it("a run holds its page against a retry, a late job and the visitor's words, un
   await deliver(id);
   await (await import("@/lib/mail/leads/giveaway")).deliverFirstPage(id, new Date(Date.now() + 3_600_000));
   await (await import("@/lib/mail/leads/giveaway")).deliverFirstPage(id, new Date(Date.now() - 3_600_000));
-  expect(await holdWithWords(scan, { sentence: "Cafe." })).toBe(false);
+  expect(await holdWithWords(scan, (await pageRowFor({ id: scan, domain: "broken.com" }))!, { sentence: "Cafe." })).toBe(false);
+  expect(one("select count(*) from scans where domain = 'broken.com';")).toBe("1");
   expect(bought()).toBe(1);
   psql(["-v", "ON_ERROR_STOP=1", "-c", `update scans set free_page_claimed_at = now() - interval '11 minutes' where id = '${scan}';`]);
   // Late by an hour in the queue, it still holds the page from now.
@@ -148,6 +155,89 @@ it("a website with nothing left to write asks its visitor once, and the page kee
   await deliver(mine);
   expect(await standing()).toMatchObject({ kind: "page", words: true });
 });
+
+const asked = async (domain: string, first: 0 | 1 = 0) => {
+  const [{ tellBusiness }, { leadStore }, { pageRowFor, finishedPage }, { standingOf }, { dueFlowPages }] = await Promise.all([import("@/lib/free-page/visit"), import("@/lib/mail/leads/store"), import("@/lib/free-page/store"), import("@/lib/free-page/standing"), import("@/lib/free-page/deliver")]);
+  const row = async (id: string) => leadStore().readLead(id).then((got) => (got.ok ? got.lead! : null)!);
+  const ids = [await lead(domain, `1@${domain}`, `net-1${domain}`), await lead(domain, `2@${domain}`, `net-2${domain}`)];
+  for (const id of ids) await deliver(id);
+  // Asked by mail once, however often the hourly job passes.
+  for (let hour = 0; hour < 2; hour++) expect((await dueFlowPages(new Date())).filter((id) => ids.includes(id))).toEqual([]);
+  told.length = 0;
+  return {
+    early: ids[first]!, late: ids[1 - first]!, row,
+    due: async () => (await dueFlowPages(new Date())).filter((id) => ids.includes(id)),
+    standing: async (id: string) => standingOf((await pageRowFor({ id: (await row(id)).scan_id, domain }))!),
+    page: async (id: string) => (await finishedPage((await row(id)).scan_id))?.question ?? null,
+    tell: async (id: string, words: string) => tellBusiness(await row(id), words, { chars: 1000, network: `net-${id}` as never }),
+    mails: (id: string) => [...new Set(sendCalls.map((mail) => (mail as unknown as { event: string }).event).filter((event) => event.startsWith(id)))],
+  };
+};
+const KINDS = [["covered", 0], ["covered", 1], ["unreadable", 0], ["unreadable", 1]] as const;
+
+it.each(KINDS)("two people asked about one %s website, person %i first: each answer makes its own page on its own budget, and no one else gets it", async (kind, first) => {
+  const domain = `${kind}-both-${first}.com`, p = await asked(domain, first);
+  expect(await p.tell(p.early, "Cakes.")).toBe(true);
+  expect([(await p.standing(p.early)).kind, (await p.standing(p.late)).kind]).toEqual(["writing", "ask"]);
+  // The press's own job was lost: the hourly one takes the answer up, and leaves whoever has not answered asked.
+  expect(await p.due()).toEqual([p.early]);
+  await deliver(p.early);
+  expect([(await p.standing(p.late)).kind, await p.page(p.late)]).toEqual(["ask", null]);
+  expect(await p.tell(p.late, "Bread.")).toBe(true);
+  expect(await p.tell(p.late, "Pressed again.")).toBe(false);
+  expect(await p.due()).toEqual([p.late]);
+  await deliver(p.late);
+  await p.due();
+  expect(told).toEqual([[(await p.row(p.early)).scan_id, "Cakes."], [(await p.row(p.late)).scan_id, "Bread."]]);
+  expect([await p.page(p.early), await p.page(p.late)]).toEqual(["Who sells: Cakes.", "Who sells: Bread."]);
+  expect([p.mails(p.early), p.mails(p.late)]).toEqual([[`${p.early}/asked`, p.early], [`${p.late}/asked`, p.late]]);
+
+  // A later visitor is asked at once: nothing of the website is bought again, and no way to a page leads to another's words.
+  const third = await lead(domain, `3@${domain}`, `net-3${domain}`), scan = (await p.row(third)).scan_id;
+  await deliver(third);
+  expect([(await p.standing(third)).kind, await p.page(third), read.filter((website) => website === domain).length]).toEqual(["ask", null, 1]);
+  const [{ weekTopics }, { boughtPage, owedTopic }, { freePageSearch }] = await Promise.all([import("@/lib/mail/templates/first-page/flow"), import("@/lib/free-page/live"), import("@/lib/mail/leads/store")]);
+  expect(weekTopics(await (await import("@/lib/free-page/store")).finishedPage(scan))).toEqual([]);
+  const site = one(`with buyer as (insert into users (email, plan_status) values ('3@${domain}', 'active') returning id) insert into sites (user_id, domain, provisioned_from_scan_id) select id, '${domain}', '${scan}' from buyer returning id;`);
+  expect([await boughtPage(site), await owedTopic(site, new Date()), await freePageSearch(site)]).toEqual([null, null, null]);
+  psql(["-v", "ON_ERROR_STOP=1", "-c", `update sites set provisioned_from_scan_id = '${(await p.row(p.late)).scan_id}' where id = '${site}';`]);
+  expect((await boughtPage(site))?.page.question).toBe("Who sells: Bread.");
+}, 30_000);
+
+it.each(KINDS)("two people asked about one %s website, person %i first: an answer that makes no page ends for its giver alone", async (kind, first) => {
+  const p = await asked(`${kind}-ends-${first}.com`, first);
+  await Promise.all([p.tell(p.early, "Nothing much."), p.tell(p.late, "Bread.")]);
+  await Promise.all([deliver(p.early), deliver(p.late)]);
+  expect([(await p.standing(p.early)).kind, await p.page(p.late)]).toEqual(["failed", "Who sells: Bread."]);
+  expect([p.mails(p.early), p.mails(p.late)]).toEqual([[`${p.early}/asked`, p.early], [`${p.late}/asked`, p.late]]);
+}, 30_000);
+
+it("a website read again for a new visitor keeps the others asked until it was read, and then owes them its page", async () => {
+  const domain = "unreadable-again.com", p = await asked(domain);
+  const { readAhead } = await import("@/lib/free-page/write");
+  const stillAsked = async () => expect((await p.standing(p.early)).kind).toBe("ask");
+  during.push(stillAsked);
+  await readAhead({ id: await visit(domain, "net-r"), domain });
+  await stillAsked();
+  opens.add(domain);
+  during.push(stillAsked);
+  await readAhead({ id: await visit(domain, "net-s"), domain });
+  expect((await p.standing(p.early)).kind).toBe("writing");
+  // The new visitor left without an address: the hourly job writes it for those who wait.
+  expect((await p.due()).sort()).toEqual([p.early, p.late].sort());
+  await deliver(p.early);
+  expect([await p.page(p.early), await p.page(p.late)]).toEqual([`Who bakes for ${domain}?`, `Who bakes for ${domain}?`]);
+  expect([p.mails(p.early).length, p.mails(p.late).length]).toEqual([2, 2]);
+}, 30_000);
+
+it("a run that broke off while an answer took the website's row leaves the others asked, with nothing bought again", async () => {
+  const domain = "covered-broke-off.com", p = await asked(domain);
+  await p.tell(p.early, "Cakes.");
+  psql(["-v", "ON_ERROR_STOP=1", "-c", `update scans set free_page_state = null where domain = '${domain}' and first_page->>'sentence' is null and first_page is not null;`]);
+  expect((await p.due()).sort()).toEqual([p.early, p.late].sort());
+  await deliver(p.late);
+  expect([(await p.standing(p.late)).kind, read.filter((website) => website === domain).length]).toEqual(["ask", 1]);
+}, 30_000);
 
 it("the page a buyer read is their site's first draft once, as stored", async () => {
   const { owedTopic, draftOwed } = await import("@/lib/free-page/live");
