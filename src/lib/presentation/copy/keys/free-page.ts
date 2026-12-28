@@ -20,6 +20,7 @@ export const FREE_PAGE_COPY = Object.freeze({
   "flow.email.full.undated": "Today’s free pages are taken. We’ll mail yours when it’s written.",
   "flow.email.small": "Up to three short notes and offers follow, then at most one a week. Stop them with one click.",
   "flow.email.limited": "Too many tries today. Try again tomorrow.",
+  "flow.email.test-address": "Use the mail address shown on the Test Customer page.",
 
   "flow.wait.meta": "Writing your page · ReachKit",
   "flow.wait.title": "We’re Writing Your Page",

@@ -200,7 +200,7 @@ it("walks from the website to the win-back mail and leaves nothing, with nothing
   expect(await opens("site", { website: made.domain })).toBe("");
   const visitId = (await send("website", made.domain)).split("visit=")[1]!;
   expect(await opens("email", { visit: visitId })).toBe("");
-  expect(await giveEmail({ visitId, typed: "stranger@bakery.example", network: "n" as never })).toEqual({ kind: "refused", because: "invalid" });
+  for (const [typed, because] of [["stranger@bakery.example", "not_test_address"], ["stranger", "invalid"]] as const) expect(await giveEmail({ visitId, typed, network: "n" as never })).toEqual({ kind: "refused", because });
   const link = await send("email", address, visitId), leadId = /first-page\/([0-9a-f-]{36})\?m=/.exec(link)![1]!;
   const asks = async () => (await (await import("@/app/api/first-page/[leadId]/route")).GET(new Request(`https://reachkit.example/api/first-page/${leadId}`), { params: Promise.resolve({ leadId }) } as never)).status;
   expect([await asks(), one("select count(*) from rate_limits;")]).toEqual([200, "0"]);

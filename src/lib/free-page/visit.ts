@@ -45,7 +45,7 @@ export type EmailAnswer =
   | { kind: "page"; leadId: string; fresh: boolean }
   /** `again` is the lead whose link is mailed once more, where it has one. */
   | { kind: "mailbox"; again: LeadRow | null }
-  | { kind: "refused"; because: "invalid" | "limited" | "unavailable" | "none" | "no_website" };
+  | { kind: "refused"; because: "invalid" | "not_test_address" | "limited" | "unavailable" | "none" | "no_website" };
 
 /** Whether this lead has used its address's one page: written, or still coming. */
 async function used(lead: LeadRow): Promise<boolean> {
@@ -59,8 +59,9 @@ export async function giveEmail(a: { visitId: string; typed: string; network: Ne
   const visit = await visitOf(a.visitId);
   if (visit === null) return { kind: "refused", because: "no_website" };
   const email = normaliseAddress(a.typed), test = await isRunningTest(visit.domain);
+  if (!ADDRESS_FORM.test(email)) return { kind: "refused", because: "invalid" };
   // Its mails reach the owner and nobody else.
-  if (!ADDRESS_FORM.test(email) || (test && email !== normaliseAddress(ownerAlias(visit.domain)))) return { kind: "refused", because: "invalid" };
+  if (test && email !== normaliseAddress(ownerAlias(visit.domain))) return { kind: "refused", because: "not_test_address" };
   if (!test && !(await takeLimits("lead", { network: a.network, email }))) return { kind: "refused", because: "limited" };
   if (await hasNone(visit.domain)) return { kind: "refused", because: "none" };
 
