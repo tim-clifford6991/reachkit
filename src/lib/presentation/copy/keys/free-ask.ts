@@ -28,7 +28,7 @@ export const FREE_ASK_COPY = Object.freeze({
   "turn.privacy.scan": "The website address you submit, which we store at once, also if you stop before giving an email address, and the page we write from it with the facts, the question and the AI answer it used. Your free page is only at its private link. We do not list it, and search engines are told not to index it. For a report made before we offered free pages, the website address and the report we built from it:",
   "turn.privacy.email": "We receive it when you ask for a free page. We store it with the website you gave us, the date, and the page or link you came from. We send you the page, then short notes and offers about it: usually after 1, 3 and 7 days, then at most once a week, until you subscribe or stop them. If you open a checkout and do not pay, we email you about that, at most once a day. Every one of those mails carries a working opt-out link.",
   "turn.privacy.marketing": "we send no marketing beyond the notes and offers described above and one mail",
-  "turn.privacy.kept": "The email address you give for a free page stays with that page until you ask us to remove it.",
+  "legal.privacy.kept.turn.body": "If you ask for a free page, we delete your email address, your website, what you told us and the page 12 months later. If you gave no email address, we delete the website after 30 days. If you subscribe, we keep them while your account exists.",
   "turn.privacy.note": "Then at most one a week, plus a mail if a checkout isn’t finished. They stop when you subscribe or opt out, by the link in each.",
   /** The day the terms and the privacy notice change. */
   "turn.legal.updated": "28 Dec 2026",

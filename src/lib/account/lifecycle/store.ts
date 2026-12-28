@@ -14,11 +14,12 @@
 // account, and that is precisely why unreachability is enforced by the row policy and never by a
 // caller remembering to filter.
 //
-// **The purge is the only deleter.** `purgeStep` below is the one place in
+// **The purge is the only deleter of an account's rows.** `purgeStep` below is the one place in
 // this product that issues a `DELETE` against a customer's rows; no foreign
 // key in this schema carries a cascade that could do it by accident, and
 // `tests/account/lifecycle/schema.test.ts` holds that true.
 import { dbAdmin, type Database, type TablesUpdate } from "@/lib/db";
+import { pagesOfAccount, type AccountPages } from "@/lib/free-page/forget";
 import { OWN_FETCH_SOURCE, RENDERED_FETCH_SOURCE } from "@/lib/measure/own-fetch";
 import type { SearchVerification } from "@/lib/publish/destinations/hosted/search-engines";
 import { hasPublicReport } from "@/lib/scan/removal";
@@ -79,6 +80,8 @@ export interface PurgeScope {
   readonly ownDomains: readonly string[];
   /** The page reads of the free scans of those domains; the free report itself stays public. */
   readonly freeReadIds: readonly string[];
+  /** What its owner gave for the free page, and the visits its sites were bought from. */
+  readonly pages: AccountPages;
 }
 
 export interface LifecycleStore {
@@ -317,9 +320,11 @@ export function supabaseLifecycleStore(): LifecycleStore {
         for (const row of page.data) domains.add(row.domain);
         if (page.data.length < PAGE) break;
       }
+      let pages: AccountPages;
       try {
         const { storePublicReportAsRead } = await import("@/lib/scan/store");
         for (const domain of domains) await storePublicReportAsRead(domain);
+        pages = await pagesOfAccount({ userId, siteIds });
       } catch {
         return { ok: false };
       }
@@ -327,7 +332,7 @@ export function supabaseLifecycleStore(): LifecycleStore {
       const ownDomains = await unsharedDomains([...domains], userId);
       const freeReadIds = ownDomains === null ? null : await freeReadsOf(ownDomains);
       if (hostedHosts === null || ownDomains === null || freeReadIds === null) return { ok: false };
-      return { ok: true, scope: { siteIds, scanIds, domains: [...domains], hostedHosts, ownDomains, freeReadIds } };
+      return { ok: true, scope: { siteIds, scanIds, domains: [...domains], hostedHosts, ownDomains, freeReadIds, pages } };
     },
   };
 }

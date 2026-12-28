@@ -43,7 +43,7 @@ const TURNS = {
   "legal.privacy.scan.body": "turn.privacy.scan",
   "legal.privacy.email.body": "turn.privacy.email",
   "legal.privacy.marketing.body": "turn.privacy.marketing",
-  "legal.privacy.kept.body": "turn.privacy.kept",
+  "legal.privacy.kept.body": "legal.privacy.kept.turn.body",
 } as const satisfies Partial<Record<CopyKey, CopyKey>>;
 
 export const turnedKey = (key: keyof typeof TURNS): CopyKey => (flowOpen() ? TURNS[key] : key);

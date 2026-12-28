@@ -12,6 +12,9 @@ import { vendorDayReading } from "./vendor-days";
 /** As many batches of old page html as a day of 15-minute ticks emptied. */
 const HTML_BATCHES = 96;
 
+/** Batches of expired free pages a night: more than a day of requests, so the list always shrinks. */
+const FREE_PAGE_BATCHES = 40;
+
 /** Nothing asks again until tomorrow, so work that did not get done throws, and the platform retries its step. */
 const orRetry = (handOff: (subject: string) => Promise<EngineResult>) => async (subject: string): Promise<EngineResult> => {
   const result = await handOff(subject);
@@ -29,6 +32,8 @@ const NIGHT: readonly Obligation[] = Object.freeze([
   { name: "job-days", due: jobDaysPrune, handOff: nothingLeft },
   // Raw page html is kept 30 days; the read's cost and its kept facts and text stay.
   { name: "page-html", due: async () => ((await (await import("@/lib/costs/ledger")).prunePageHtml()) ? ["more"] : []), handOff: nothingLeft, batches: HTML_BATCHES },
+  // What a visitor gave the free page is kept for the time the privacy page says.
+  { name: "free-pages", due: async () => ((await (await import("@/lib/free-page/forget")).forgetExpired(new Date())) ? ["more"] : []), handOff: nothingLeft, batches: FREE_PAGE_BATCHES },
 ]);
 
 async function accountsDueWinback(): Promise<readonly string[]> {

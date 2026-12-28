@@ -1,4 +1,4 @@
-// The box's one way to add or forget a test site, start a test write for a named test site or the owner's, start the re-score after a deploy, say a build failed twice, or clear reports after a hand edit: its own secret, the owner's daily caps, and a payload no caller composes.
+// The box's one way to add or forget a test site, start a test write for a named test site or the owner's, start the re-score after a deploy, say a build failed twice, clear reports after a hand edit, or delete what one person gave the free page: its own secret, the owner's daily caps, and a payload no caller composes.
 import { createHash, timingSafeEqual } from "node:crypto";
 import { z } from "zod";
 import { killSwitchEngaged } from "@/jobs/kill-switch";
@@ -19,6 +19,7 @@ const Body = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("revalidate"), domains: z.array(z.string().min(1)).min(1).max(50) }),
   z.strictObject({ kind: z.literal("rescore"), sha: z.string().min(1).optional() }),
   z.strictObject({ kind: z.literal("build_failed"), sha: z.string().regex(/^[0-9a-f]{40}$/) }),
+  z.strictObject({ kind: z.literal("forget_person"), email: z.email(), confirm: z.boolean().optional() }),
   SiteBody,
   ForgetBody,
 ]);
@@ -64,6 +65,8 @@ async function accepted(body: z.infer<typeof Body>, now: Date, send: Send): Prom
   if (body.kind === "rescore") return rescore(body.sha);
   // Before the switch and the window: it only adds the owner's digest line, and a held deploy must not go unsaid.
   if (body.kind === "build_failed") return (await tellOwner("production-build-failed-twice", [body.sha])) ? { status: 200, body: { kind: body.kind } } : { status: 503, body: { error: "untold" } };
+  // Before the switch and the window: a person's request spends and sends nothing. Counts only, so no address reaches the digest.
+  if (body.kind === "forget_person") return forgetOnRequest(body);
   if (killSwitchEngaged()) return { status: 423, body: { error: "kill_switch" } };
   const minute = now.getUTCHours() * 60 + now.getUTCMinutes();
   if (minute >= BOX_TRIGGER_QUIET.from && minute < BOX_TRIGGER_QUIET.until) return { status: 409, body: { error: "quiet_window" } };
@@ -103,6 +106,13 @@ async function rescore(shipped: string | undefined): Promise<Answer> {
   const { sendJobEvent } = await import("@/jobs/client");
   await sendJobEvent("scan/rescore", {});
   return { status: 202, body: { kind: "rescore" } };
+}
+
+/** Counts what one person gave the free page; deletes it only with `confirm`. An account's own goes with the account. */
+async function forgetOnRequest(body: { email: string; confirm?: boolean | undefined }): Promise<Answer> {
+  const deleted = body.confirm === true;
+  const { forgetPerson } = await import("@/lib/free-page/forget");
+  return { status: 200, body: { kind: "forget_person", deleted, ...(await forgetPerson({ email: body.email, confirm: deleted })) } };
 }
 
 /** Clears each named report and the listing after an edit made outside the app; one claimed row, no cap, no send. */

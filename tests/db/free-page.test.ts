@@ -12,6 +12,7 @@ process.env.SUPABASE_SERVICE_ROLE_KEY = SERVICE_ROLE_KEY;
 /** `told`: each answer a run was given, with the row it paid on. `read`: each run on a website alone. `opens`: websites that did not load before and do now. */
 const { written, told, read, opens, during } = vi.hoisted(() => ({ written: [] as string[], told: [] as string[][], read: [] as string[], opens: new Set<string>(), during: [] as (() => Promise<unknown>)[] }));
 vi.mock("@/lib/mail/send", () => sendMock());
+vi.mock(import("@/lib/account/identity/auth"), async (original) => ({ ...(await original()), identityAuth: () => ({ deleteUser: async () => ({ ok: true }) }) as never }));
 vi.mock("@/lib/egress", async (original) => ({ ...(await original<object>()), resolvesInDns: async (host: string) => !["only-www.com", "nowhere.com", "www.nowhere.com"].includes(host), publicRecordOf: async () => ({ kind: "none" }) }));
 vi.mock("@/lib/first-page", () => ({
   firstPage: async (a: FirstPageInput): Promise<FirstPageResult> => {
@@ -43,6 +44,8 @@ const one = (sql: string): string => psqlRows(sql)[0]![0]!;
 
 beforeAll(async () => {
   resetSchema();
+  // Supabase's own default, so a delete reaches every table as it does in production.
+  psql(["-v", "ON_ERROR_STOP=1", "-c", "alter default privileges in schema public grant all on tables to service_role;"]);
   applyMigrations();
   psql(["-v", "ON_ERROR_STOP=1", "-c", "notify pgrst, 'reload schema';"]);
   vi.stubGlobal("fetch", loopbackFetch);
@@ -363,3 +366,73 @@ it("an address that goes live while an older check runs stays connected, and one
   await checkHealth(id);
   expect(stored()).toEqual(["live", "expired"]);
 });
+
+it("what a visitor gave goes when its time is over, with its account or on request, and nothing an account or someone else's request holds goes with it", async () => {
+  const run = (sql: string) => psql(["-v", "ON_ERROR_STOP=1", "-c", sql]);
+  const [{ forgetExpired }, { boxTrigger }, { purgeAccount }, report] = await Promise.all([import("@/lib/free-page/forget"), import("@/lib/ops/trigger"), import("@/lib/account/lifecycle"), import("@/lib/mail/leads/report")]);
+  /** A website entered `age` ago, holding its page unless `state` is null, with what was read of it and the address given for it. */
+  const entered = (domain: string, age: string, a: { email?: string; words?: string; state?: null; tier?: string } = {}): string => {
+    const id = one(`insert into scans (domain, tier, status, ref, created_at, free_page_state, first_page) values ('${domain}', '${a.tier ?? "first_page"}', 'done', 'linkedin', now() - interval '${age}', ${a.state === null || a.tier !== undefined ? "null" : "'writing'"}, ${a.tier === undefined ? `'${JSON.stringify(a.words === undefined ? { rev: 1 } : { rev: 1, sentence: a.words })}'` : "null"}) returning id;`);
+    run(`insert into fetches (scan_id, source, cache_key, policy_version, cost_cents, reserved_cents, payload) values ('${id}', 'vendor', 'k', 1, 1, 1, '{}');`);
+    if (a.email !== undefined) run(`insert into leads (scan_id, email, domain) values ('${id}', '${a.email}', '${domain}');`);
+    return id;
+  };
+  const account = (email: string, domain: string, from: string | null): string => {
+    const user = one(`insert into users (email, plan_status) values ('${email}', 'active') returning id;`);
+    run(`insert into sites (user_id, domain, provisioned_from_scan_id) values ('${user}', '${domain}', ${from === null ? "null" : `'${from}'`});`);
+    return user;
+  };
+  const left = (ids: Record<string, string>): string[] => Object.keys(ids).filter((name) => one(`select count(*) from scans where id = '${ids[name]}';`) === "1");
+  const leads = (like: string): string[] => psqlRows(`select email from leads where email like '${like}' order by email;`).map(([email]) => email!);
+
+  const kept = {
+    young: entered("t-young.com", "11 months", { email: "t-young@example.com" }),
+    recent: entered("t-recent.com", "29 days"),
+    bought: entered("t-bought.com", "2 years", { email: "t-bought@example.com" }),
+    account: entered("t-account.com", "2 years", { email: "t-account@example.com" }),
+    paying: entered("t-paying.com", "2 years", { email: "t-paying@example.com" }),
+    shared: entered("t-shared.com", "2 years", { email: "t-first@example.com" }),
+    reader: entered("t-shared.com", "2 months", { email: "t-reader@example.com", state: null }),
+    topic: entered("t-topic.com", "2 years", { email: "t-topic@example.com" }),
+    report: entered("t-report.com", "2 years", { email: "t-report@example.com", tier: "free" }),
+  };
+  const gone = {
+    alone: entered("t-alone.com", "31 days"),
+    old: entered("t-old.com", "13 months", { email: "t-old@example.com" }),
+    // Their own words were shared with nobody, so another request for the website keeps nothing of them.
+    words: entered("t-shared.com", "13 months", { email: "t-words@example.com", words: "Bakery in Leeds." }),
+  };
+  account("t-buyer@example.com", "t-bought.com", kept.bought);
+  // The account's address as it was typed at checkout, on another website.
+  account("T-Account@example.com", "t-elsewhere.com", null);
+  run(`insert into opportunities (site_id, scan_id, type, family, target_query, target_ref, proposed_slug, fit_band, effort, evidence, acceptance, status) select id, '${kept.topic}', 'answer_page', 'write', 'q', 't-q', 't-q', 'winnable', 0.5, '{"family":"write"}', '{}', 'open' from sites where domain = 't-bought.com';
+    insert into email_suppressions (email, cause) values ('t-old@example.com', 'opt_out');`);
+
+  const checkouts = vi.spyOn(report, "openedCheckouts").mockResolvedValue(null);
+  await expect(forgetExpired(new Date())).rejects.toThrow(/checkouts/);
+  expect(left(gone)).toEqual(Object.keys(gone));
+  checkouts.mockResolvedValue(new Map([[kept.paying, [Date.now()]]]));
+  while (await forgetExpired(new Date()));
+  expect([left(kept), left(gone)]).toEqual([Object.keys(kept), []]);
+  expect(leads("t-%")).toEqual(["t-account@example.com", "t-bought@example.com", "t-paying@example.com", "t-reader@example.com", "t-topic@example.com", "t-young@example.com"]);
+  // How a page's first reader came is theirs, not the website's.
+  expect(one(`select ref is null from scans where id = '${kept.shared}';`)).toBe("t");
+  expect(one("select count(*) from email_suppressions where email = 't-old@example.com';")).toBe("1");
+
+  const ask = async (email: string, confirm?: boolean) => (await boxTrigger({ authorization: "Bearer s", secret: "s", read: async () => JSON.stringify({ kind: "forget_person", email, confirm }), now: new Date(), send: async () => {} })).body;
+  expect(await ask("T-Young@example.com")).toEqual({ kind: "forget_person", deleted: false, leads: 1, visits: 1, held: 0 });
+  expect(left(kept)).toEqual(Object.keys(kept));
+  expect(await ask("t-bought@example.com", true)).toMatchObject({ leads: 0, visits: 0, held: 1 });
+  expect(await ask("t-young@example.com", true)).toMatchObject({ deleted: true, leads: 1, visits: 1 });
+  // The last reader's request goes, and the website's page with it.
+  expect(await ask("t-reader@example.com", true)).toMatchObject({ leads: 1, visits: 2 });
+  expect(left(kept)).toEqual(["recent", "bought", "account", "paying", "topic", "report"]);
+  expect(one("select count(*) from ops_events where read::text like '%t-%@example.com%' or code like '%@%';")).toBe("0");
+
+  // The account takes the visit it was bought from, whoever's address that was, and its own address's; another's request keeps its page.
+  const mine = entered("t-mine.com", "3 days", { email: "t-before@example.com" }), other = entered("t-mine.com", "2 days", { email: "t-other@example.com", state: null });
+  const also = entered("t-also.com", "3 days", { email: "t-mine@example.com" });
+  await purgeAccount(account("t-mine@example.com", "t-mine.com", mine));
+  expect(left({ mine, other, also })).toEqual(["mine", "other"]);
+  expect(leads("t-%")).toEqual(["t-account@example.com", "t-bought@example.com", "t-other@example.com", "t-paying@example.com", "t-topic@example.com"]);
+}, 30_000);

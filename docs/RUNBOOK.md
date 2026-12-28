@@ -240,7 +240,7 @@ or the same ops alert from a later tick that day, is one mail.
 events: `weekly/refresh/subject` with `first: true` when a setup completes (`src/app/(account)/setup/_setup/store.ts`) and on each *Measure again* (`src/lib/scan/deep/remeasure.ts`),
 `scan/finish-reads` after a free pass that left searches unread (`src/lib/scan/run.ts`), and `lead/first-page` for each new lead (`src/lib/mail/leads/capture.ts`).
 
-#### The box's trigger: adding or forgetting a test site, its test write, and clearing a report
+#### The box's trigger: adding or forgetting a test site, its test write, clearing a report, and deleting one person's data
 
 `POST /api/ops/trigger` (`src/lib/ops/trigger.ts`) sends `scan/rescore` ("Re-scoring every stored scan" below) and the test write below, this only
 for the one `sites` row whose domain is the body's `"domain"` and which is a test site or the owner's own (its account is an
@@ -315,6 +315,26 @@ with no mail to anyone and 0¢. After the shared refusals, before any write: no 
 `not_a_test_site`, the owner's own site (its account is an `OWNER_EMAILS` address) 409 `owner_site`. Done is 200
 `{kind, domain}`, and the site no longer counts against the four test sites. A purge that stops part way answers 503, and the
 account-maintenance tick finishes it.
+
+**Deleting one person's data on request.** `{"kind":"forget_person","email":"<address>"}` counts what the person gave the free
+page (`src/lib/free-page/forget.ts`) and deletes nothing: 200 `{leads, visits, held, deleted: false}`. The same call with
+`"confirm":true` deletes it for good: their requests, the websites and words entered, the pages nobody else's request reads, and the
+address kept from a deleted account. `held` requests belong to an account and go when it is deleted. It answers before the switch and
+the window and costs 0¢; the digest line carries no address. First check that the request came from that address, then
+count, then confirm. A public free report stays (see "Removing a report"), and so does an opt-out in `email_suppressions`.
+Every night `account/daily` deletes the same for what is past its time (`FREE_PAGE.leadMonths`, `visitDays`), logged as counts under
+`free_page_expired`.
+
+```bash
+read -r EMAIL && jq -n --arg email "$EMAIL" '{kind:"forget_person",email:$email}' | curl -sS -X POST https://reachkit.app/api/ops/trigger \
+  -H "Authorization: Bearer $(cat /root/ops/reachkit/secrets/box-trigger.secret)" \
+  -H 'content-type: application/json' -d @-
+```
+
+What the vendors keep is not reached by this. Resend deletes a sent mail and its log 30 days after sending; sooner only for a
+legal erasure request to its support, with the mail's id (https://resend.com/security/gdpr). Stripe keeps the address on a
+Checkout that was opened, paid or not, until a redaction job removes it: a public preview to ask Stripe for, most payments only after
+90 days, and Stripe may keep what the law requires (https://docs.stripe.com/privacy/redaction).
 
 Never `-v`, never `echo` the secret, never put it in a command logged to an issue. To rotate it, write a
 new value to the box file (`umask 077; openssl rand -hex 32 > …`), then follow "Rotating a secret"
