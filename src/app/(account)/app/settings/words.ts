@@ -3,6 +3,7 @@ import { wordsOf } from "@/lib/presentation/copy";
 import type { Words } from "@/lib/presentation/copy/fill";
 import { BROKEN_LINE_KEY, LINE_KEY, STATE_KEY } from "@/lib/publish/destinations/view";
 import { QUESTION_COPY } from "./questions";
+import { HELD_KEYS } from "../../setup/words";
 import { DESTINATION_KEYS } from "../../_destination/words";
 import { ACCOUNT_NOTE_KEYS } from "@/lib/account/identity/notes";
 import { UNREACHABLE_BILLING_KEYS } from "./billing";
@@ -86,7 +87,7 @@ const MARKET_REFUSALS = ["settings.locale.refused" as const, "settings.market.pl
 
 export const marketWords = () =>
   wordsOf([
-    ...DIALOG, ...MARKET_REFUSALS,
+    ...DIALOG, ...MARKET_REFUSALS, ...HELD_KEYS, "settings.market.refused.held.yours",
     "settings.answer.could-not-ask", "settings.locale.note", "settings.locale.place", "settings.locale.place.read", "settings.market.category.starts-now", "settings.market.domain.starts-now", "settings.market.domain.unchanged",
     "settings.market.category.unchanged", "settings.market.category.cleared", "settings.market.place.starts-now", "settings.market.place.unchanged", "settings.market.overridden", "settings.market.consequence.market",
     "settings.market.remeasure.action", "settings.market.remeasure.started",

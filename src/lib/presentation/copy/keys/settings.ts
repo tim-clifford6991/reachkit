@@ -131,11 +131,13 @@ export const SETTINGS_COPY = Object.freeze({
   "settings.market.checked": "Checked every {day}: {searches} searches, {questions} questions to AI, {competitors} competitors",
   "settings.market.next": "Next check {date}",
   "settings.market.remeasure.started": "We’re checking your market again. Your pages follow when it’s done.",
-  // The one way a market save is refused. `saveDomain` answers `unreachable` for a value that is
+  // `saveDomain` answers `unreachable` for a value that is
   // not a registrable domain and for one that does not resolve — one refusal, because the
   // customer's remedy is the same either way. A category save has no refusal: any non-empty string
   // is a market somebody could be measured in.
   "settings.market.refused.unreachable": "We can’t reach that website, so it wasn’t saved. Check the spelling.",
+  // Setup says the other two sentences of this refusal.
+  "settings.market.refused.held.yours": "If it’s yours, sign in with its email, not the one you’re signed in with.",
   // The locale, after setup.
   "settings.locale.note": "Changing it starts a new check. Older results stay, with their dates.",
   "settings.locale.place": "{place} stays as your city or area. If that’s wrong there, change it on its own line.",
