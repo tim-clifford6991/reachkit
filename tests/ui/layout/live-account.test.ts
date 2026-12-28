@@ -15,6 +15,7 @@ import {
   getWeekZeroAccountCookie,
   withPage,
 } from "./browser";
+import { COPY } from "@/lib/presentation/copy";
 import { noOverflowCasesFor } from "./no-overflow";
 import { reportOn } from "./report";
 import { enumerateRoutes, headersFor, urlFor as routeUrl } from "./routes";
@@ -53,14 +54,14 @@ const TEST_CARD = `${byTestId("test-customer")} p:has-text("4242")`, NO_CHECKOUT
 /** The dialog that holds the record to paste. */
 const openRecord = (page: Page) => page.locator(byTestId("setting-destinations-change")).click();
 
-/** Connect's press answered as one that found the website live: no address here can be. The answer is a Server Function's
- *  own reply (`response.a`), and nothing is written, so every width draws it. */
+/** A press on `path` answered with `a`, as a Server Function's own reply (`response.a`): nothing is written, so every width draws it. */
+const answerWith = (page: Page, path: string, a: object): Promise<unknown> =>
+  page.route(`**${path}`, (route) => (route.request().method() === "POST" ? route.fulfill({ contentType: "text/x-component", body: `0:${JSON.stringify({ a })}\n` }) : route.fallback()));
+
+/** Connect's press answered as one that found the website live: no address here can be. */
 const connect = async (page: Page): Promise<void> => {
   const first = { title: "Where to have breakfast near the station", at: "Tue 8 Sep · 3:00 PM" };
-  const answer = { outcome: "asked", state: "live", dns: { state: "points_here" }, first };
-  await page.route("**/setup/connect", (route) =>
-    route.request().method() === "POST" ? route.fulfill({ contentType: "text/x-component", body: `0:${JSON.stringify({ a: answer })}\n` }) : route.fallback()
-  );
+  await answerWith(page, "/setup/connect", { outcome: "asked", state: "live", dns: { state: "points_here" }, first });
   await page.locator(`${byTestId("check-connection")} button`).click();
   await page.locator('[data-line="live"]').waitFor();
 };
@@ -135,6 +136,19 @@ const STATES: readonly {
     path: "/app/calendar",
     cookie: getUnconnectedAccountCookie,
     draws: { [`${byTestId("plan-head-held")} a`]: 1 },
+  },
+  {
+    name: "settings after the website was corrected",
+    path: "/app/settings",
+    cookie: getUnconnectedAccountCookie,
+    open: async (page) => {
+      await answerWith(page, "/app/settings", { answer: "saved", said: COPY["settings.market.saved.moved"] });
+      await page.locator(byTestId("setting-domain-dialog-change")).click();
+      await page.locator(`${byTestId("setting-domain-dialog")} button[type=submit]`).click();
+      // Held under the pointer, or it is gone before the picture.
+      await page.locator(byTestId("answer-ok")).hover();
+    },
+    draws: { [byTestId("settings-market")]: 1, "dialog[open]": 0 },
   },
   {
     name: "settings with an address pointing elsewhere",

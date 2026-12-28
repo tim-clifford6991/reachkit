@@ -32,8 +32,7 @@ async function answered(save: Promise<MarketChangeState>, unchanged: string, w: 
   const state = await save.catch(() => null);
   if (state?.answer === "refused") return { ok: false, line: w[state.lineKey] };
   if (state?.answer !== "saved") return { ok: false, line: w["settings.answer.refused"] };
-  if (state.remeasure !== undefined) return { ok: true, said: state.remeasure.started ? w["settings.market.remeasuring"] : state.remeasure.line };
-  return { ok: true, said: state.note === "cleared" ? w["settings.market.category.cleared"] : unchanged };
+  return { ok: true, said: state.said ?? (state.note === "cleared" ? w["settings.market.category.cleared"] : unchanged) };
 }
 
 /** *Check My Market Now*: the same pass and bound as a changed market; a refusal says why beside the button. */
