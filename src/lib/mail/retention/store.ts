@@ -20,7 +20,7 @@ export interface RetentionStore {
   cancelledAccounts(): Promise<readonly RetentionAccount[]>;
   account(userId: string): Promise<RetentionAccount | null>;
   siteOf(userId: string): Promise<RetentionSite | null>;
-  /** The latest page that went live, offline once taken down or once hosted serving stopped at `now`; `null` where none. */
+  /** The latest page nobody took down, offline once hosted serving stopped at `now`, so a restart brings it back; `null` where none. */
   lastPage(userId: string, now: Date): Promise<WinbackPage | null>;
   /** Sets `column` to `at` where it is unset, or older than `before`; true only for the run that set it. */
   claimAccount(userId: string, column: AccountStamp, at: Date, before?: Date): Promise<boolean>;
@@ -97,10 +97,11 @@ export function supabaseRetentionStore(): RetentionStore {
       const [live] = await rows(
         dbAdmin()
           .from("publications")
-          .select("draft_id, destination, live_url, unpublished_at")
+          .select("draft_id, destination, live_url")
           .eq("site_id", site.id)
           .not("published_at", "is", null)
           .not("live_url", "is", null)
+          .is("unpublished_at", null)
           .order("published_at", { ascending: false })
           .limit(1),
         "last page"
@@ -108,13 +109,13 @@ export function supabaseRetentionStore(): RetentionStore {
       if (live === undefined) return null;
       const [draft] = await rows(dbAdmin().from("drafts").select("title, body_md").eq("id", live.draft_id).limit(1), "page draft");
       if (draft?.title == null || draft.title === "") return null;
-      const stopped = live.destination === "hosted" && !servingStateOf({ owner_deleted_at: null, hosted_serving_ends_at: site.hosted_serving_ends_at }, now).serve;
+      const offline = live.destination === "hosted" && !servingStateOf({ owner_deleted_at: null, hosted_serving_ends_at: site.hosted_serving_ends_at }, now).serve;
       return {
         draftId: live.draft_id,
         title: pageTitle(draft.title, site.language),
         markdown: firstLines(draft.body_md ?? ""),
         liveUrl: live.live_url!,
-        offline: live.unpublished_at !== null || stopped,
+        offline,
       };
     },
 

@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { applyEnvFixture } from "../../mail/env-fixture";
 import { sendCalls, sendMock, sendOutcome } from "../send-mock";
 import { fakeDb } from "../../publish/harness";
-import { setBillingStore } from "../../stores";
+import { setBillingStore, setRetentionStore, setStripe } from "../../stores";
 
 applyEnvFixture();
 
@@ -15,11 +15,13 @@ vi.mock("@/lib/mail/send", () => sendMock());
 const db = fakeDb();
 vi.mock("@/lib/db", () => ({ dbAdmin: () => db.client }));
 
-const { sendHostingEndNotice } = await import(
+const { sendHostingEndNotice, sitesDueHostingEndNotice } = await import(
   "@/lib/account/billing"
 );
 const { MAIL_KINDS } = await import("@/lib/mail/kinds");
-const { memoryBillingStore, newMemoryBilling, site, storedSite } = await import("./memory-store");
+const { sendCancellation } = await import("@/lib/mail/retention");
+const { retentionStore } = await import("@/lib/mail/retention/store");
+const { account, memoryBillingStore, newMemoryBilling, site, storedSite } = await import("./memory-store");
 
 /** The nth recorded item, or a failure that names the index. An optional
  *  index access would let an assertion be quietly made about nothing. */
@@ -149,6 +151,36 @@ describe("the day serving stops is stored with the first notice, and only after 
     expect(await sendHostingEndNotice("s1")).toEqual({ sent: false, because: "mail" });
     expect(storedSite(state).hosting_end_notice_at).toBeNull();
     expect(storedSite(state).hosted_serving_ends_at).toBeNull();
+  });
+});
+
+describe("access ends at once: the hosting notice and the cancellation are one mail", () => {
+  it("says the payment failed, waits for a Stripe that cannot be read, and two runs of the job send it once", async () => {
+    const ended = account({ id: "u1", plan_status: "canceled", paid_through: days(-1).toISOString(), cancelled_at: NOW.toISOString() });
+    state.users.push(ended);
+    state.sites.push(site({ id: "s1", user_id: "u1" }));
+    let mailedAt: Date | null = null;
+    setRetentionStore({
+      ...retentionStore(),
+      account: async () => ({ id: "u1", email: ended.email, access: ended, paidThrough: new Date(ended.paid_through), cancelledAt: NOW, deletedAt: null, cancellationMailedAt: mailedAt, winbackSentAt: null }),
+      claimAccount: async (_id, _column, at) => mailedAt === null && ((mailedAt = at), true),
+    });
+    const retrieve = vi.fn().mockRejectedValueOnce({ statusCode: 503 }).mockResolvedValue({ cancellation_details: { reason: "payment_failed" } });
+    setStripe({ subscriptions: { retrieve } } as never);
+    try {
+      for (let run = 0; run < 3; run += 1) {
+        for (const id of await sitesDueHostingEndNotice(NOW)) await sendHostingEndNotice(id);
+        await sendCancellation("u1");
+        // The first run could not read why, so nothing was said and no page has an end date.
+        if (run === 0) expect([sendCalls.length, storedSite(state).hosted_serving_ends_at]).toEqual([0, null]);
+      }
+    } finally {
+      setStripe(null);
+      setRetentionStore(null);
+    }
+    expect(sendCalls.map((mail) => mail.subject)).toEqual(["mail.account.hosting_end.access_ended.subject"]);
+    expect(at(sendCalls).blocks[1]).toEqual({ block: "paragraph", text: "mail.account.hosting_end.unpaid" });
+    expect([storedSite(state).hosted_serving_ends_at, mailedAt]).toEqual([days(29).toISOString(), NOW]);
   });
 });
 

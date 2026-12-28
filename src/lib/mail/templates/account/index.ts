@@ -4,6 +4,7 @@
 // `src/lib/account/checkout/**` import.
 import { measured } from "@/lib/measure/measured";
 import type { CopyKey } from "@/lib/presentation/copy";
+import { appHref } from "../../retention/mail";
 import { paidOpening, signInAction, type AccountMail } from "../magic-link";
 
 /** Which of the two notices this is: two subjects, one body. */
@@ -74,6 +75,9 @@ const HOSTING_END_HEADING: Readonly<Record<HostingEndOccasion, CopyKey>> = Objec
 const HOSTING_END_PREHEADER = "mail.account.hosting_end.preheader" satisfies CopyKey;
 const HOSTING_END_STOPS_ON = "mail.account.hosting_end.stops_on" satisfies CopyKey;
 const HOSTING_END_EXPORT_STAYS = "mail.account.hosting_end.export_stays" satisfies CopyKey;
+const HOSTING_END_UNPAID = "mail.account.hosting_end.unpaid" satisfies CopyKey;
+const NOTHING_CHARGED = "mail.cancellation.preheader" satisfies CopyKey;
+const START_AGAIN = "mail.winback.action" satisfies CopyKey;
 const BROKEN_SUBJECT = "mail.account.destinationBroken.subject" satisfies CopyKey;
 const BROKEN_PREHEADER = "mail.account.destinationBroken.preheader" satisfies CopyKey;
 const BROKEN_LINE = "publish.destination.line.broken" satisfies CopyKey;
@@ -137,25 +141,30 @@ export function buildAddressMoved(): AccountMail {
   };
 }
 
-/** Which day hosted serving stops and that the export stays open, as two blocks so neither can be
- * dropped silently. `stopsOn` is written by the caller in the customer's zone; no action, as
- * nothing here is theirs to press. */
+/** Access has ended, or the pages go offline within the week: the day they stop and that the export stays open, as two blocks
+ * so neither can be dropped silently, then the way back. `stopsOn` is in the customer's zone, `null` with no pages hosted. */
 export function buildHostingEnd(a: {
   occasion: HostingEndOccasion;
-  stopsOn: string;
+  stopsOn: string | null;
   /** Whole days until serving stops, rounded up at send, so a late reminder never overstates them. */
-  daysLeft: number;
+  daysLeft?: number;
+  /** Stripe ended the plan because its payment failed. */
+  unpaid?: boolean;
 }): AccountMail {
   return {
     subject: HOSTING_END_SUBJECT[a.occasion],
-    preheader: HOSTING_END_PREHEADER,
+    preheader: a.stopsOn === null ? NOTHING_CHARGED : HOSTING_END_PREHEADER,
     blocks: [
-      ...(a.occasion !== "seven_days"
+      ...(a.daysLeft === undefined
         ? []
         : [a.daysLeft === 1 ? ({ block: "pill", text: HOSTING_END_LEFT_ONE } as const) : ({ block: "pill", text: HOSTING_END_LEFT, vars: { days: a.daysLeft } } as const)]),
       { block: "heading", text: HOSTING_END_HEADING[a.occasion] },
-      { block: "paragraph", text: HOSTING_END_STOPS_ON, vars: { date: a.stopsOn } },
-      { block: "paragraph", text: HOSTING_END_EXPORT_STAYS },
+      ...(a.unpaid === true ? [{ block: "paragraph", text: HOSTING_END_UNPAID } as const] : []),
+      ...(a.stopsOn === null ? [] : [
+        { block: "paragraph", text: HOSTING_END_STOPS_ON, vars: { date: a.stopsOn } } as const,
+        { block: "paragraph", text: HOSTING_END_EXPORT_STAYS } as const,
+      ]),
+      { block: "action", label: START_AGAIN, href: appHref("/app/settings/account#billing"), variant: "primary" },
       { block: "notice", text: REACH_A_PERSON },
     ],
   };
