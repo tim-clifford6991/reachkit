@@ -94,12 +94,15 @@ export const EXTRA_SEGMENT_VALUES: Readonly<Record<string, readonly string[]>> =
   /** The report that measured nothing, with its date line and with its one offered button; and the report whose free page was refused. */
   "[domain]": ["unread.example.com", "unread-offered.example.com", "page-refused.example.com"],
   /** The free page with its notes, being written, not written, taken down (a redirect to its report's removed answer), and both paid states. */
-  "[leadId]": ["example-notes", "example-writing", "example-failed", "example-removed", "example-yours", "example-live"],
+  "[leadId]": ["example-notes", "example-writing", "example-failed", "example-removed", "example-yours", "example-live", "example-flow-reading", "example-flow-writing", "example-flow-page", "example-flow-ask", "example-flow-kept", "example-flow-failed", "example-flow-setup"],
 };
 
 /** The query a page is swept with, where its bare address only redirects or a query changes its lines. */
 export const QUERY_FIXTURES: Readonly<Record<string, readonly string[]>> = {
   /** A refused press without JavaScript: the landing, a refusal's card and the cooldown's card. */
+  /** The free page's two questions, and what each says instead. */
+  "/first-page": ["?example=1", "?example=1&said=none"],
+  "/first-page/email": ["?example=1", "?example=full", "?example=1&said=mailbox"],
   "/scan/refused": ["", "?domain=refused.example.com", "?domain=cooldown.example.com"],
 };
 

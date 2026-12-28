@@ -26,6 +26,7 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { stripe, type Stripe } from "../stripe/client";
 import {
+  BACK_MARKER,
   CHECKOUT_RETURN_PATH,
   CHECKOUT_SESSION_PLACEHOLDER,
   CHECKOUT_SESSION_QUERY_KEY,
@@ -112,11 +113,12 @@ export async function createCheckoutSession(a: {
 
   try {
     const session = await stripe(mode).checkout.sessions.create({
-      ...toVendorParams(checkoutParams(now(), restart !== null, mode)),
+      ...toVendorParams(checkoutParams(now(), restart !== null, mode, a.origin.kind === "first-page" ? a.origin.title : null)),
       ...(restart === null ? returnUrls(returnTo.url) : { success_url: restartedUrl(returnTo.url), cancel_url: returnTo.url.href }),
       ...(restart === null ? { metadata } : { metadata: { ...metadata, userId: restart.userId }, customer: restart.customerId }),
       // Given here, Stripe lets nobody change it, so every mail reaches the owner.
       ...(a.origin.kind === "test" && { customer_email: a.origin.email }),
+      ...(a.origin.kind === "first-page" && a.origin.email !== null && { customer_email: a.origin.email }),
     });
     if (session.url === null || session.url === undefined) {
       // A session with no URL is a session nobody can pay through. It is
@@ -137,8 +139,15 @@ export async function createCheckoutSession(a: {
 
 /** Every surface's Start: the per-network limit, then the session, landing on the vendor or back on `returnPath`'s price card with a marker. */
 export async function startCheckoutFrom(origin: CheckoutOrigin, returnPath: string, card: string): Promise<never> {
+  const marked = (marker: string): string => {
+    const back = new URL(returnPath, env.NEXT_PUBLIC_APP_URL);
+    back.searchParams.set(CHECKOUT_QUERY_KEY, marker);
+    return `${back.pathname}${back.search}#${card}`;
+  };
   // Outside any `try`: `redirect` throws its own control-flow error, which a catch would swallow.
-  if (!(await takeLimits("checkout", { network: networkKeyOf(await headers()) }))) redirect(`${returnPath}?${CHECKOUT_QUERY_KEY}=${LIMITED_MARKER}#${card}`);
-  const result = await createCheckoutSession({ origin, returnTo: new URL(returnPath, env.NEXT_PUBLIC_APP_URL).toString() });
-  redirect(result.ok ? result.url : `${returnPath}?${CHECKOUT_QUERY_KEY}=${REFUSED_MARKER}#${card}`);
+  if (!(await takeLimits("checkout", { network: networkKeyOf(await headers()) }))) redirect(marked(LIMITED_MARKER));
+  // A free page says so when its buyer comes back unpaid.
+  const returnTo = origin.kind === "first-page" ? marked(BACK_MARKER) : returnPath;
+  const result = await createCheckoutSession({ origin, returnTo: new URL(returnTo, env.NEXT_PUBLIC_APP_URL).toString() });
+  redirect(result.ok ? result.url : marked(REFUSED_MARKER));
 }

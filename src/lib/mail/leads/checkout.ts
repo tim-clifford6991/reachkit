@@ -2,12 +2,15 @@
 // the three notes and their one-a-day pace, so it moves no note. The mark on the lead is claimed before the send, so a re-run sends nothing twice.
 import { accountStore } from "@/lib/account/store";
 import { CHECKOUT_MAIL_AFTER_H } from "@/lib/config/constants";
+import { finishedPage } from "@/lib/free-page/store";
 import { DAY_MS } from "@/lib/scan/weekly/week";
 import { buildCheckout } from "../templates/nurture/checkout";
+import { ownHref } from "../templates/first-page/flow";
 import { sendOnce } from "../once";
 import { sendEmail } from "../send";
 import { noteUnsent } from "../unsent";
 import { hoursAfter } from "./clock";
+import { isOver, isPaused } from "./passed";
 import { noteFacts, openedCheckouts } from "./report";
 import { leadStore, type LeadRow } from "./store";
 
@@ -42,8 +45,7 @@ export async function sendCheckoutMails(now: Date): Promise<number> {
     const opening = due.get(lead.scan_id);
     // A checkout names its report and no person, so with two leads it cannot be told whose it was.
     if (opening === undefined || read.leads.some((other) => other.id !== lead.id && other.scan_id === lead.scan_id)) continue;
-    const taken = await store.isRemoved(lead.domain);
-    if (!taken.ok || taken.removed) continue;
+    if (isPaused(lead) || (await isOver(lead)) !== false) continue;
     const address = await store.leadsForAddress(lead.email);
     if (!address.ok || address.leads.some((each) => each.converted_at !== null)) continue;
     // At most one of these a day per address, and a checkout opened within that day is not told later.
@@ -51,8 +53,8 @@ export async function sendCheckoutMails(now: Date): Promise<number> {
     const account = await accountStore().accountByEmail(lead.email);
     if (!account.ok || account.account !== null) continue;
 
-    const { page } = await noteFacts(lead);
-    const letter = buildCheckout({ email: lead.email, domain: lead.domain, at: now, search: page?.search ?? null });
+    const search = lead.flow ? await finishedPage(lead.scan_id).then((page) => page?.question ?? null, () => null) : ((await noteFacts(lead)).page?.search ?? null);
+    const letter = buildCheckout({ email: lead.email, domain: lead.domain, at: now, search, ...(lead.flow ? { href: ownHref(lead.id, "#offer") } : {}) });
     const mark = `${MARK}${opening}`;
     const markedAt = now.toISOString();
     const claim = async () => {

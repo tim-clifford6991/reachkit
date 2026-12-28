@@ -167,7 +167,7 @@ function WrittenPage(p: { state: Written }): React.JSX.Element {
   );
 }
 
-export function FirstPageView(p: { state: Exclude<FirstPageState, { kind: "removed" }> }): React.JSX.Element {
+export function FirstPageView(p: { state: Exclude<FirstPageState, { kind: "removed" | "flow" | "setup" }> }): React.JSX.Element {
   const { state } = p;
   switch (state.kind) {
     case "written":

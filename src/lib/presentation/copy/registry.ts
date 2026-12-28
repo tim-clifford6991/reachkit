@@ -28,6 +28,7 @@ import { FREE_TOOLS_COPY } from "./keys/free-tools.ts";
 import { LANDING_COPY } from "./keys/landing.ts";
 import { JOBS_COPY } from "./keys/jobs.ts";
 import { FIRST_PAGE_COPY } from "./keys/first-page.ts";
+import { FREE_PAGE_COPY } from "./keys/free-page.ts";
 import { MAIL_STATUS_COPY } from "./keys/mail-status.ts";
 
 export type CopyPartition = Readonly<Record<string, string>>;
@@ -56,6 +57,7 @@ const ENTRIES = {
   ...LANDING_COPY,
   ...JOBS_COPY,
   ...FIRST_PAGE_COPY,
+  ...FREE_PAGE_COPY,
   ...MAIL_STATUS_COPY,
 };
 

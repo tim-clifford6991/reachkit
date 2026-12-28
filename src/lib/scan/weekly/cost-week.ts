@@ -127,7 +127,7 @@ export function costWeek(a: {
 
   for (const scan of a.scans) {
     const cents = centsOf(scan.cost_cents);
-    if (scan.tier !== "free") {
+    if (scan.tier !== "free" && scan.tier !== "first_page") {
       const site = siteOf(scan.domain);
       sites.set(scan.domain, { ...site, measurements: add(site.measurements, cents) });
     } else if (scan.smoke === true) {

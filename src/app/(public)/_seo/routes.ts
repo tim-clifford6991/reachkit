@@ -205,6 +205,19 @@ export const PUBLIC_ROUTE_SEO = Object.freeze({
     description: "first-page.lead",
     indexable: false,
   },
+  // The free first page's two questions, unlinked until its switch is on.
+  firstPageSite: {
+    route: "/first-page",
+    title: "flow.site.meta",
+    description: "flow.site.lead",
+    indexable: false,
+  },
+  firstPageEmail: {
+    route: "/first-page/email",
+    title: "flow.site.meta",
+    description: "flow.site.lead",
+    indexable: false,
+  },
   veto: {
     route: "/veto/{token}",
     title: "meta.veto.title",

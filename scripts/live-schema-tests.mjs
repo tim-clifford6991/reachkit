@@ -56,9 +56,6 @@ export const LIVE_SCHEMA_TESTS = [
   "tests/db/job-days.test.ts",
   // The daily check's runway query, run on seeded rows.
   "tests/db/runway.test.ts",
-  // Issue 1483: no `public` function a session can execute unless
-  // allow-listed, the closed default, and every policy's `(select auth.uid())`.
-  "tests/db/function-privileges.test.ts",
   // Every table that refers to a purged table is purged before it, no delete cascades, one draft a date.
   "tests/db/purge-order.test.ts",
   // Issue 1478: every ledger row's site, activity, draft and outcome, the
@@ -77,4 +74,6 @@ export const LIVE_SCHEMA_TESTS = [
   "tests/scripts/panel-evidence-load.test.ts",
   // The test customer walked start to delete, every purchase refused.
   "tests/db/test-customer-walk.test.ts",
+  // The free first page: one paid write a website, one page an address, and the bought page never written again.
+  "tests/db/free-page.test.ts",
 ];

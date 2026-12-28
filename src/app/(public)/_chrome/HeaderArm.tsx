@@ -66,8 +66,8 @@ export type CtaWords = { scan: string; start: Partial<Record<Phase, string>>; bu
 /** The pages with their own price card at `#start`: the report and the free first page. */
 const STARTS = ["/scan/", "/first-page/"];
 const CTA = "btn btn-primary btn-sm px-3 sm:btn-md sm:px-4";
-/** Someone who has paid is asked to start nothing. */
-const UNPAID = "group-has-[[data-paid]]/shell:hidden";
+/** Someone who has paid, or is on a step of the free page, is asked to start nothing else. */
+const UNPAID = "group-has-[[data-paid],[data-no-sale]]/shell:hidden";
 
 /** Narrower from `lg` to `xl`, where a report's copy link and the nav share the bar. */
 const SCAN = `${SCAN_LOOK} lg:max-xl:px-2 max-md:hidden ${UNPAID}`;
