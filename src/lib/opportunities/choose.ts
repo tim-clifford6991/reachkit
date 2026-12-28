@@ -117,19 +117,20 @@ function oneTopicEach(ranked: readonly Ranked[], input: Parameters<typeof liveTw
       out.push(entry);
       continue;
     }
+    // A live page is never written over (SPEC §7), so its twin is neither its update nor a new page,
+    // and no other topic takes on its searches.
+    const twins = (input.live ?? []).filter((page) => twinOf(page, o));
+    if (twins.length > 0) {
+      rejected.push({ opportunityId: o.id, reason: "live_twin" });
+      pages?.set(o.id, twins.flatMap((page) => queryKey(page.row.targetQuery ?? "") || []));
+      continue;
+    }
     const twin = kept.find((held) => joined(held.o, o));
     if (twin !== undefined) {
       const own = queryKey(twin.o.targetQuery ?? "");
       const searches = [...(twin.entry.set?.absorbed_queries ?? twin.o.absorbedQueries), ...[o.targetQuery ?? [], ...o.absorbedQueries].flat()];
       twin.entry.set = { ...twin.entry.set, absorbed_queries: [...new Set(searches.filter((q) => queryKey(q) !== own))].sort() };
       rejected.push({ opportunityId: o.id, reason: "same_topic" });
-      continue;
-    }
-    // A live page is never written over (SPEC §7), so its twin is neither its update nor a new page.
-    const twins = (input.live ?? []).filter((page) => twinOf(page, o));
-    if (twins.length > 0) {
-      rejected.push({ opportunityId: o.id, reason: "live_twin" });
-      pages?.set(o.id, twins.flatMap((page) => queryKey(page.row.targetQuery ?? "") || []));
       continue;
     }
     // Only a row placed in `out` ranks another down, so a ranked-down row never chains a third.
