@@ -72,6 +72,8 @@ const followWrongWebsite = async (page: Page): Promise<void> => {
   await page.setViewportSize({ width, height: 844 });
   await page.locator(byTestId("setup-connect-wrong-site")).click();
   for (const card of ["settings-business", "settings-voice", "settings-market"]) await page.locator(byTestId(card)).waitFor();
+  // The tab bar measures itself again once the web font is in.
+  await page.evaluate(() => document.fonts.ready.then(() => undefined));
   await page.waitForFunction((card) => {
     const top = document.querySelector(card)!.getBoundingClientRect().top;
     return top >= 0 && top < window.innerHeight / 2;
