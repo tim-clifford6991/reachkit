@@ -70,7 +70,7 @@ interface OpsEvents {
   mail_owed: { code: string; read: OwedMail };
   /** `read` is the occasion, `code` its short detail. */
   "owner-digest": { code: string; read: string };
-  /** `code` is the instant it was sent for, or on older rows the day; `read` the id of the last digest row it listed. */
+  /** `code` is the instant the founders' extras were last read up to, or on older rows the day; `read` the id of the last digest row it listed. */
   "owner-digest-sent": { code: string; read: string };
 }
 
@@ -226,12 +226,12 @@ export interface OpsEvent<K extends OpsKind> {
   readonly read: Held<K>;
 }
 
-/** The `kind` rows matching `where`, oldest first unless `newest`; a list of codes is read whole, in that order within
- *  each code. Throws when they cannot be read. */
-export async function opsEvents<K extends OpsKind>(kind: K, where: Where<K>, take: { newest?: true; limit?: number } = {}): Promise<OpsEvent<K>[]> {
+/** The `kind` rows matching `where`, oldest first unless `newest`; `whole` reads past one request's rows, and so does a
+ *  list of codes, in that order within each code. Throws when they cannot be read. */
+export async function opsEvents<K extends OpsKind>(kind: K, where: Where<K>, take: { newest?: true; limit?: number; whole?: true } = {}): Promise<OpsEvent<K>[]> {
   const asked: Where<OpsKind> = where;
   const query = (code: Where<OpsKind>["code"]) => matching(events().select("id, at, site_id, code, read"), kind, { ...asked, code }).order("id", { ascending: take.newest !== true });
-  const { data, error } = await (take.limit !== undefined ? query(asked.code).limit(take.limit) : Array.isArray(asked.code) ? everyRow(query, asked.code) : query(asked.code));
+  const { data, error } = await (take.limit !== undefined ? query(asked.code).limit(take.limit) : Array.isArray(asked.code) ? everyRow(query, asked.code) : take.whole ? everyRow(() => query(asked.code)) : query(asked.code));
   if (error !== null) throw new Error(`ops_events read: ${error.message}`);
   return (data ?? []).map((row) => ({ id: row.id, at: row.at, siteId: row.site_id, code: row.code as Code<K>, read: held(kind, row.read) }));
 }
