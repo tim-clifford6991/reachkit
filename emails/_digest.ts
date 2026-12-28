@@ -5,24 +5,20 @@ import type { DigestInput } from "../src/lib/mail/templates/ops/digest";
 import type { PreviewMail } from "../tests/mail/preview/kinds";
 
 const at = (day: number, usual = 0): Figure => ({ day, usual });
-const none = { figure: at(0, 0.3), who: [] };
 
 const QUIET: DayFigures = {
   day: "2026-12-26",
   leads: { figure: at(0, 1.4), who: [] },
   users: at(0, 0.4),
   customers: { figure: at(0, 0.4), who: [] },
-  cancelled: none,
-  cardFailed: none,
+  cancelled: { figure: at(0), who: [] },
+  cardFailed: { figure: at(0), who: [] },
   paying: { count: 6, monthEurCents: 29400 },
   spend: { total: at(38, 412.5), vendors: [["anthropic", at(31, 290)], ["dataforseo", at(7, 122.5)]], work: [["draft", at(38, 260)], ["weekly", at(0, 152.5)]], ours: [] },
   limitCents: 1600,
-  written: at(1, 5.6),
-  published: at(6, 5.7),
-  corrected: at(0, 0.1),
-  failed: at(0, 0.3),
-  scansFinished: at(0, 0.9),
-  scansFailed: at(0),
+  work: { written: at(0), published: at(0), corrected: at(0), failed: at(0), scansFinished: at(0), scansFailed: at(0) },
+  own: [{ domain: "our-own-site.example", work: { written: at(1, 1), published: at(1, 0.9), corrected: at(0), failed: at(0), scansFinished: at(0, 0.1), scansFailed: at(0) } }],
+  visits: { all: at(3, 4.1), google: at(1, 1.4), ai: at(0) },
   mailsSent: at(0, 6.1),
   mailsUnsent: at(0, 0.1),
 };
@@ -46,12 +42,8 @@ const DAYS: Readonly<Record<"full" | "quiet", DigestInput>> = {
         ours: [["our-own-site.example", 61], ["test", 45]],
       },
       limitCents: 1800,
-      written: at(7, 5.6),
-      published: at(6, 5.7),
-      corrected: at(2, 0.1),
-      failed: null,
-      scansFinished: at(3, 0.9),
-      scansFailed: at(1),
+      work: { written: at(7, 5.6), published: at(6, 5.7), corrected: at(2, 0.1), failed: null, scansFinished: at(3, 0.9), scansFailed: at(1) },
+      visits: { all: at(64, 41.3), google: at(31, 18.9), ai: at(5, 2.4) },
       mailsSent: at(11, 6.1),
       mailsUnsent: at(1, 0.1),
     },
@@ -68,7 +60,7 @@ const DAYS: Readonly<Record<"full" | "quiet", DigestInput>> = {
       { place: 3, domain: "florist.example", days: null, by: new Date("2026-12-28T15:00:00Z") },
       { place: 1, domain: "garage.example", days: 14, by: new Date("2026-12-28T09:00:00Z") },
     ],
-    week: { weekStart: "2026-12-21", scanIds: [], unmailed: [{ domain: "garage.example", reason: "preference-off" }] },
+    week: { weekStart: "2026-12-21", scanIds: [], unmailed: [{ domain: "garage.example", reason: "switched-off" }] },
   },
 };
 

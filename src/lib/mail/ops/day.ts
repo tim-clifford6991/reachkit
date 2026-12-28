@@ -1,6 +1,6 @@
 // The owner's figures for one UTC day, each beside the average of the seven days before it. Stored rows only, 0¢.
-// A figure that cannot be read is `null`, never 0, and never stops another. The test customer, test sites and our own site count
-// in the spend alone, where they are named.
+// A figure that cannot be read is `null`, never 0, and never stops another. The test customer and test sites count in the spend
+// alone, where they are named; our own site counts there and in the visits, and its work stands apart.
 import { accountsRenewing, payingSitesAt } from "@/lib/account/billing";
 import { priceCentsAt } from "@/lib/account/offer/launch";
 import { isOwnerAlias, isOwnerEmail } from "@/lib/account/owner";
@@ -10,6 +10,7 @@ import { everyRow } from "@/lib/db/rows";
 import { opsEvents } from "@/lib/ops/events";
 import { outsideOf } from "@/lib/publish/ceilings";
 import { dayEndingOf } from "@/lib/publish/daily/day-reason";
+import { isVisit } from "@/lib/publish/reads/visits";
 import { addDays, DAY_MS } from "@/lib/scan/weekly/week";
 import { isTestCustomer } from "@/lib/test-customer/mark";
 
@@ -21,6 +22,8 @@ const WRITTEN_BEFORE_DAYS = 7;
 export interface Figure { readonly day: number; readonly usual: number }
 export interface Named { readonly figure: Figure; readonly who: readonly string[] }
 export type LeadGot = "scan" | "scan-page" | "page" | "page-coming" | "page-failed";
+
+export type Work = Readonly<Record<"written" | "published" | "corrected" | "failed" | "scansFinished" | "scansFailed", Figure | null>>;
 
 export interface DayFigures {
   readonly day: string;
@@ -34,12 +37,11 @@ export interface DayFigures {
   /** In US cents, as the ledger and the day's limit count it. */
   readonly spend: { readonly total: Figure; readonly vendors: readonly (readonly [string, Figure])[]; readonly work: readonly (readonly [string, Figure])[]; readonly ours: readonly (readonly [string, number])[] } | null;
   readonly limitCents: number | null;
-  readonly written: Figure | null;
-  readonly published: Figure | null;
-  readonly corrected: Figure | null;
-  readonly failed: Figure | null;
-  readonly scansFinished: Figure | null;
-  readonly scansFailed: Figure | null;
+  /** The customers' pages and weekly scans, then our own sites', each by its website; `null` where the sites were not read. */
+  readonly work: Work;
+  readonly own: readonly { readonly domain: string; readonly work: Work }[] | null;
+  /** Visits to live pages, as the customer's own screen counts them, by where they came from. */
+  readonly visits: { readonly all: Figure; readonly google: Figure; readonly ai: Figure } | null;
   readonly mailsSent: Figure | null;
   readonly mailsUnsent: Figure | null;
 }
@@ -74,6 +76,7 @@ async function readPeople() {
     rows(everyRow(() => dbAdmin().from("sites").select("id, user_id, domain, is_test, connected_mail_sent_at, setup_done_mail_sent_at, hosting_end_notice_at, hosting_end_reminder_at").order("id"))),
     rows(everyRow(() => dbAdmin().from("users").select("id, email, created_at, stripe_subscription_id, stripe_customer_id, cancellation_mailed_at, winback_sent_at").order("id"))),
   ]);
+  const ownerIds = new Set(users.filter((user) => isOwnerEmail(user.email)).map((user) => user.id));
   const ownUsers = new Set(users.filter((user) => isOwnerEmail(user.email) || isOwnerAlias(user.email)).map((user) => user.id));
   const isOurs = (site: (typeof sites)[number]) => site.is_test || isTestCustomer(site.domain) || ownUsers.has(site.user_id);
   const ours = new Map(sites.filter(isOurs).map((site) => [site.id, site.domain] as const));
@@ -82,6 +85,8 @@ async function readPeople() {
     sites: sites.filter((site) => !ours.has(site.id)),
     users: users.filter((user) => !ownUsers.has(user.id)),
     ours,
+    /** The owner's real sites, which are no test. */
+    own: sites.filter((site) => !site.is_test && !isTestCustomer(site.domain) && ownerIds.has(site.user_id)),
     /** An account by its website, or that it has none yet. */
     nameOf: (userId: string | undefined) => sites.find((site) => site.user_id === userId)?.domain ?? "no website yet",
   };
@@ -172,7 +177,7 @@ export async function readDay(day: string): Promise<DayFigures> {
       return { figure: figure(once), who: once.filter((row) => dayOf(row.at) === day).map((row) => nameOf(users.find((user) => user.stripe_customer_id === row.code)?.id)) };
     });
 
-  const [leads, drafts, publications, noPage, scans, mondays, tries, spend, paidSites, cancelled, cardFailed] = await Promise.all([
+  const [leads, drafts, publications, noPage, scans, mondays, tries, reads, spend, paidSites, cancelled, cardFailed] = await Promise.all([
     attempt("leads", () => readLeads(need(people))),
     attempt("drafts", () => rows(everyRow(() => dbAdmin().from("drafts").select("id, site_id, scheduled_for, transitions, told, correction:meta->correction").gte("created_at", `${addDays(day, -USUAL_DAYS - WRITTEN_BEFORE_DAYS)}T00:00:00.000Z`).order("id")))),
     attempt("publications", () => rows(everyRow(() => dbAdmin().from("publications").select("id, site_id, published_at, drafts(scheduled_for, transitions, correction:meta->correction)").eq("delivery_state", "delivered").gte("published_at", from).lt("published_at", to).order("id")))),
@@ -180,15 +185,33 @@ export async function readDay(day: string): Promise<DayFigures> {
     attempt("scans", () => rows(everyRow(() => dbAdmin().from("scans").select("id, site_id, status, created_at").eq("tier", "weekly").gte("created_at", from).lt("created_at", to).order("id")))),
     attempt("monday mails", () => rows(everyRow(() => dbAdmin().from("scans").select("id, site_id, digest_sent_at").gte("digest_sent_at", from).lt("digest_sent_at", to).order("id")))),
     attempt("mail tries", () => opsEvents("mail_try", { since: from }, { whole: true })),
+    attempt("visits", () => rows(everyRow(() => dbAdmin().from("publication_reads").select("publication_id, day, site_id, engine, kind, hits").eq("kind", "referral").gte("day", addDays(day, -USUAL_DAYS)).lte("day", day).order("publication_id").order("day").order("engine").order("kind")))),
     attempt("spend", () => readSpend(day, need(people))),
     attempt("limit", () => payingSitesAt(new Date(end.getTime() - 1))),
     told("cancelled"),
     told("card-failed"),
   ]);
 
-  const customerPages = () => need(drafts).filter((draft) => theirs(draft.site_id));
-  const live = (kind: ReturnType<typeof outsideOf>) => () => figure(need(publications).filter((row) => theirs(row.site_id) && outsideOf(row.drafts ?? {}) === kind).map((row) => ({ at: row.published_at })));
-  const weekly = (statuses: readonly string[]) => () => figure(need(scans).filter((scan) => theirs(scan.site_id) && statuses.includes(scan.status)).map((scan) => ({ at: scan.created_at })));
+  type Mine = (siteId: string | null) => boolean;
+  const workOf = async (mine: Mine): Promise<Work> => {
+    const pages = () => need(drafts).filter((draft) => mine(draft.site_id));
+    const live = (kind: ReturnType<typeof outsideOf>) => () => figure(need(publications).filter((row) => mine(row.site_id) && outsideOf(row.drafts ?? {}) === kind).map((row) => ({ at: row.published_at })));
+    const weekly = (statuses: readonly string[]) => () => figure(need(scans).filter((scan) => mine(scan.site_id) && statuses.includes(scan.status)).map((scan) => ({ at: scan.created_at })));
+    return {
+      written: await attempt("written", () => figure(pages().filter((draft) => outsideOf(draft) === undefined).map((draft) => ({ at: movedAt(draft.transitions, (move) => move.from === "generating" && (move.to === "in_review" || move.to === "approved")) })))),
+      published: await attempt("published", live(undefined)),
+      corrected: await attempt("corrected", live("correction")),
+      failed: await attempt("failed", () =>
+        figure([
+          ...need(noPage).filter((row) => mine(row.site_id) && !NOT_FAILED.has(dayEndingOf(row.outcome!, row.reason))).map((row) => ({ at: row.decided_at })),
+          // Written, and stopped on its way out: its day says it was drafted.
+          ...pages().map((draft) => ({ at: movedAt(draft.transitions, (move) => move.from !== "generating" && move.to === "needs_attention") })),
+        ])
+      ),
+      scansFinished: await attempt("scans finished", weekly(["done", "degraded"])),
+      scansFailed: await attempt("scans failed", weekly(["failed"])),
+    };
+  };
 
   return {
     day,
@@ -211,23 +234,19 @@ export async function readDay(day: string): Promise<DayFigures> {
     }),
     spend,
     limitCents: paidSites === null ? null : dayCeilingCents(paidSites),
-    written: await attempt("written", () => figure(customerPages().filter((draft) => outsideOf(draft) === undefined).map((draft) => ({ at: movedAt(draft.transitions, (move) => move.from === "generating" && (move.to === "in_review" || move.to === "approved")) })))),
-    published: await attempt("published", live(undefined)),
-    corrected: await attempt("corrected", live("correction")),
-    failed: await attempt("failed", () =>
-      figure([
-        ...need(noPage).filter((row) => theirs(row.site_id) && !NOT_FAILED.has(dayEndingOf(row.outcome!, row.reason))).map((row) => ({ at: row.decided_at })),
-        // Written, and stopped on its way out: its day says it was drafted.
-        ...customerPages().map((draft) => ({ at: movedAt(draft.transitions, (move) => move.from !== "generating" && move.to === "needs_attention") })),
-      ])
-    ),
-    scansFinished: await attempt("scans finished", weekly(["done", "degraded"])),
-    scansFailed: await attempt("scans failed", weekly(["failed"])),
+    work: await workOf(theirs),
+    own: people === null ? null : await Promise.all(people.own.map(async (site) => ({ domain: site.domain ?? "no website yet", work: await workOf((siteId) => siteId === site.id) }))),
+    visits: await attempt("visits by source", () => {
+      const { ours, own } = need(people), kept = new Set(own.map((site) => site.id));
+      const counted = need(reads).filter((row) => isVisit(row.engine) && (!ours.has(row.site_id) || kept.has(row.site_id)));
+      const from = (is: (engine: string) => boolean) => figure(counted.filter((row) => is(row.engine)).map((row) => ({ at: row.day, n: row.hits })));
+      return { all: from(() => true), google: from((engine) => engine === "google"), ai: from((engine) => engine !== "google" && engine !== "other") };
+    }),
     mailsSent: await attempt("mails sent", () => {
       const { sites, users } = need(people);
       return figure([
         ...need(mondays).filter((scan) => theirs(scan.site_id)).map((scan) => scan.digest_sent_at),
-        ...customerPages().map((draft) => { const last = draft.told as { mailed?: unknown; sentAt?: unknown } | null; return last?.mailed === true && typeof last.sentAt === "string" ? last.sentAt : null; }),
+        ...need(drafts).filter((draft) => theirs(draft.site_id)).map((draft) => { const last = draft.told as { mailed?: unknown; sentAt?: unknown } | null; return last?.mailed === true && typeof last.sentAt === "string" ? last.sentAt : null; }),
         ...sites.flatMap((site) => [site.connected_mail_sent_at, site.setup_done_mail_sent_at, site.hosting_end_notice_at, site.hosting_end_reminder_at]),
         ...users.flatMap((user) => [user.cancellation_mailed_at, user.winback_sent_at]),
         ...need(leads).map((lead) => lead.mailedAt),

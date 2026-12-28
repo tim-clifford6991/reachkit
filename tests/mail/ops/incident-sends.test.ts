@@ -68,6 +68,7 @@ const site = (id: string, domain: string, is_test = false) => ({ id, user_id: id
 const lead = (id: string, domain: string, created_at: string, email = "a@example.org") => ({ id, email, domain, first_page_state: "sent", page_delivered_at: created_at, scans: { created_at, tier: "first_page", smoke: false } });
 const cost = (day: string, site_id: string, vendor: string, estimated_cents: string) => ({ day, site_id, segment: null, vendor, activity: "draft", estimated_cents });
 const event = (id: number, read: string, code: string, at = ON) => ({ id, at, site_id: null, kind: "owner-digest", read, code });
+const visit = (site_id: string, engine: string, hits: number, day = DAY) => ({ publication_id: site_id, day, site_id, engine, kind: "referral", hits });
 const written = [{ from: "generating", to: "in_review", at: ON }];
 
 const SEEDED: Record<string, object[]> = {
@@ -77,6 +78,7 @@ const SEEDED: Record<string, object[]> = {
   cost_site_day: [cost(DAY, "bakery", "anthropic", "100.5"), cost(DAY, "own", "dataforseo", "20"), cost("2026-12-21", "plumber", "anthropic", "70")],
   ops_events: [event(1, "cancelled", "cus_plumber"), event(2, "cancelled", "cus_plumber"), event(3, "cancelled", "cus_bakery", AFTER)],
   drafts: [{ id: "d1", site_id: "bakery", scheduled_for: DAY, transitions: written, told: null, correction: null }, { id: "d2", site_id: "own", scheduled_for: DAY, transitions: written, told: null, correction: null }],
+  publication_reads: [visit("own", "google", 3), visit("bakery", "chatgpt", 2), visit("bakery", "chatgpt", 7, "2026-12-22"), visit("test", "google", 9)],
   draft_days: [{ site_id: "plumber", publish_date: DAY, outcome: "failed", reason: "cut_off", decided_at: ON }, { site_id: "bakery", publish_date: DAY, outcome: "no_page", reason: "waiting_for_address", decided_at: ON }],
 };
 
@@ -105,8 +107,10 @@ it("the owner's day counts one UTC day of stored rows, is sent when quiet, and s
     paying: { count: 2 },
     // Our own site's spend stays in the total, by name.
     spend: { total: { day: 120.5, usual: 10 }, vendors: [["anthropic", { day: 100.5, usual: 10 }], ["dataforseo", { day: 20, usual: 0 }]], ours: [["own.example", 20]] },
-    written: { day: 1 },
-    failed: { day: 1 },
+    // Our own site's work stands apart, by name; its visits count, a test site's do not.
+    work: { written: { day: 1 }, failed: { day: 1 } },
+    own: [{ domain: "own.example", work: { written: { day: 1 }, failed: { day: 0 } } }],
+    visits: { all: { day: 5 }, google: { day: 3 }, ai: { day: 2, usual: 1 } },
   });
 
   const send = () => sendOwnerDigest("2026-12-28", new Date("2026-12-28T07:10:00Z"), async () => null);

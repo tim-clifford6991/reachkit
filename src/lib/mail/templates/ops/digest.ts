@@ -5,7 +5,7 @@ import type { FounderDue } from "@/lib/account/offer/due";
 import { measured } from "@/lib/measure/measured";
 import { COPY, copy, type CopyKey } from "@/lib/presentation/copy";
 import type { CopyVars, FactRow, ListRow, MailBlock } from "../../blocks/types";
-import type { DayFigures, Figure } from "../../ops/day";
+import type { DayFigures, Figure, Work } from "../../ops/day";
 import type { OpsAlertMail } from ".";
 import { closedDomain, count, weekBlocks, type MarketWeek } from "./incident";
 
@@ -33,8 +33,7 @@ const DETAIL = "ops.digest.detail" satisfies CopyKey;
 const WEEK_OF = "ops.digest.week-of" satisfies CopyKey;
 const NEEDS_VENDOR_LOW_LEFT = "ops.digest.needs.vendor-low.left" satisfies CopyKey;
 const NEEDS_PAYMENT_CHECKOUT = "ops.digest.needs.payment.checkout" satisfies CopyKey;
-const SPEND_NOTE = "ops.digest.spend.note" satisfies CopyKey;
-const DONE_NOTE = "ops.digest.done.note" satisfies CopyKey;
+const NOTES = "ops.digest.notes" satisfies CopyKey;
 const SUBJECT_NOW = "ops.digest.subject.now" satisfies CopyKey;
 const SUBJECT = "ops.digest.subject" satisfies CopyKey;
 const HEADING = "ops.digest.heading" satisfies CopyKey;
@@ -119,7 +118,11 @@ function dayMonth(day: string): string {
 }
 
 const withUsual = (figure: Figure, as: (n: number) => string = plain): string => copy("ops.digest.figure", { n: as(figure.day), usual: as(figure.usual) });
+/** A figure at 0 whose average is 0 too says nothing, so its line is left out; one not read is kept and says so. */
+const spoken = (figure: Figure | null): boolean => figure === null || plain(figure.day) !== "0" || plain(figure.usual) !== "0";
 const fact = (label: CopyKey, figure: Figure | null, as?: (n: number) => string): FactRow => ({ label, value: figure === null ? copy(UNREAD) : withUsual(figure, as) });
+/** The rows whose figure has something to say; `always` ones stand at 0 too. */
+const figures = (rows: readonly { readonly label: CopyKey; readonly figure: Figure | null; readonly always?: true }[]): FactRow[] => rows.filter((row) => row.always || spoken(row.figure)).map((row) => fact(row.label, row.figure));
 const facts = (items: readonly FactRow[]): MailBlock => ({ block: "facts", face: "body", items });
 const section = (text: CopyKey): MailBlock => ({ block: "heading", level: 2, text });
 const list = (rows: readonly ListRow[], emptyLine: CopyKey, label?: CopyKey): MailBlock =>
@@ -139,13 +142,15 @@ function peopleBlocks(f: DayFigures): MailBlock[] {
   return [
     section("ops.digest.people"),
     facts([
-      fact("ops.digest.leads", f.leads?.figure ?? null),
-      fact("ops.digest.users", f.users),
-      fact("ops.digest.customers", f.customers?.figure ?? null),
-      fact("ops.digest.cancelled", f.cancelled?.figure ?? null),
-      fact("ops.digest.card-failed", f.cardFailed?.figure ?? null),
+      ...figures([
+        { label: "ops.digest.leads", figure: f.leads?.figure ?? null, always: true },
+        { label: "ops.digest.users", figure: f.users },
+        { label: "ops.digest.customers", figure: f.customers?.figure ?? null, always: true },
+        { label: "ops.digest.cancelled", figure: f.cancelled?.figure ?? null },
+        { label: "ops.digest.card-failed", figure: f.cardFailed?.figure ?? null },
+      ]),
       { label: "ops.digest.paying", value: f.paying === null ? copy(UNREAD) : count(f.paying.count) },
-      { label: "ops.digest.month", value: f.paying === null ? copy(UNREAD) : `€${f.paying.monthEurCents / 100}` },
+      ...(f.paying?.count === 0 ? [] : [{ label: "ops.digest.month", value: f.paying === null ? copy(UNREAD) : `€${f.paying.monthEurCents / 100}` } as const]),
     ]),
     ...(shown.length === 0 ? [] : [list(shown, "ops.digest.rest.none", "ops.digest.who")]),
   ];
@@ -171,23 +176,40 @@ function spendBlocks(f: DayFigures): MailBlock[] {
     ]),
     ...each("vendor", spend?.vendors ?? []),
     ...each("activity", spend?.work ?? []),
-    { block: "paragraph", text: SPEND_NOTE },
   ];
+}
+
+const WORK = [
+  ["written", "ops.digest.done.written"],
+  ["published", "ops.digest.done.published"],
+  ["corrected", "ops.digest.done.corrected"],
+  ["failed", "ops.digest.done.failed"],
+  ["scansFinished", "ops.digest.done.scans"],
+  ["scansFailed", "ops.digest.done.scans-failed"],
+] as const satisfies readonly (readonly [keyof Work, CopyKey])[];
+
+/** Our own site's pages and weekly scan, on one line under its name. */
+function ownRow({ domain, work }: NonNullable<DayFigures["own"]>[number]): ListRow {
+  const parts = WORK.flatMap(([key, label]) => {
+    const figure = work[key];
+    return key === "published" || spoken(figure) ? [`${copy(label)}: ${figure === null ? copy(UNREAD) : withUsual(figure)}`] : [];
+  });
+  return { label: "ops.digest.done.own", vars: { domain: closedDomain(domain) }, detail: [said(parts.join(" · "))] };
 }
 
 const doneBlocks = (f: DayFigures): MailBlock[] => [
   section("ops.digest.done"),
-  facts([
-    fact("ops.digest.done.written", f.written),
-    fact("ops.digest.done.published", f.published),
-    fact("ops.digest.done.corrected", f.corrected),
-    fact("ops.digest.done.failed", f.failed),
-    fact("ops.digest.done.scans", f.scansFinished),
-    fact("ops.digest.done.scans-failed", f.scansFailed),
-    fact("ops.digest.done.mails", f.mailsSent),
-    fact("ops.digest.done.mails-unsent", f.mailsUnsent),
-  ]),
-  { block: "paragraph", text: DONE_NOTE },
+  facts(
+    figures([
+      ...WORK.map(([key, label]) => ({ label, figure: f.work[key], ...(key === "written" || key === "published" ? { always: true as const } : {}) })),
+      { label: "ops.digest.done.visits", figure: f.visits?.all ?? null },
+      // Not read is said once, on the line above.
+      ...(f.visits === null ? [] : [{ label: "ops.digest.done.visits-google", figure: f.visits.google } as const, { label: "ops.digest.done.visits-ai", figure: f.visits.ai } as const]),
+      { label: "ops.digest.done.mails", figure: f.mailsSent },
+      { label: "ops.digest.done.mails-unsent", figure: f.mailsUnsent },
+    ])
+  ),
+  ...(f.own === null || f.own.length === 0 ? [] : [list(f.own.map(ownRow), "ops.digest.rest.none")]),
 ];
 
 /** One founder's extra the owner owes, and who to: the founder place where no site is held yet. */
@@ -237,6 +259,7 @@ export function buildOwnerDigest({ figures: f, lines, due, week }: DigestInput):
       section("ops.digest.rest"),
       lines === null ? { block: "paragraph", text: REST_UNREAD } : list(lines.filter((line) => !isNeed(line) && !above.has(line.occasion)).map(eventRow), "ops.digest.rest.none"),
       ...(week === null ? [] : [section("ops.digest.week"), ...(week === "unread" ? [{ block: "paragraph", text: WEEK_UNREAD } as const] : weekBlocks(week))]),
+      { block: "paragraph", tone: "quiet", text: NOTES },
     ],
   };
 }

@@ -5,6 +5,7 @@ import { CAPS, SEARCH_READING_WINDOW_D, WEEK_PLAN } from "@/lib/config/constants
 import { copy, type CopyKey } from "@/lib/presentation/copy";
 import type { FactRow, ListRow, MailBlock } from "../../blocks/types";
 import { measured } from "@/lib/measure/measured";
+import { dayEndingOf, type DayEnding } from "@/lib/publish/daily/day-reason";
 
 export interface DayAttempt { topic: string; stopped: string; cents: number }
 
@@ -262,6 +263,34 @@ function closedReason(reason: string): string {
   return closedName(reason.replace(/[^A-Za-z0-9_/-]/g, "/").slice(0, 64));
 }
 
+const ENDED: Readonly<Record<DayEnding, CopyKey>> = Object.freeze({
+  unsupported: "ops.ended.unsupported",
+  harm: "ops.ended.harm",
+  cap: "ops.ended.cap",
+  "not-connected": "ops.ended.not-connected",
+  "none-left": "ops.ended.none-left",
+  fault: "ops.ended.fault",
+  stopped: "ops.ended.stopped",
+  "after-first": "ops.ended.after-first",
+  "setup-day": "ops.ended.setup-day",
+});
+
+/** A day's stored `outcome:reason` in words. */
+function endedAs(stored: string): string {
+  const [outcome = "", ...reason] = stored.split(":");
+  return copy(outcome === "drafted" ? "ops.ended.drafted" : ENDED[dayEndingOf(outcome, reason.join(":"))]);
+}
+
+/** Why a site's Monday mail did not go out, by its stored reason. */
+const UNMAILED: Readonly<Record<string, CopyKey>> = Object.freeze({
+  "no-account": "ops.unmailed.no-account",
+  "access-ended": "ops.unmailed.access-ended",
+  "switched-off": "ops.unmailed.switched-off",
+  "not-sent-yet": "ops.unmailed.not-sent-yet",
+  "not-composable": "ops.unmailed.mail-failed",
+  "mail-failed": "ops.unmailed.mail-failed",
+});
+
 function stallFacts(stalled: { lastDelivered: string; days: number }): FactRow[] {
   return [
     { label: "mail.ops.incident.fact.last-delivered", value: closedDate(stalled.lastDelivered) },
@@ -338,7 +367,7 @@ function promiseRow(site: PromiseSite): ListRow {
           : copy("ops.promise.supply", { researched: count(supply.researched), rows: count(WEEK_PLAN.days + WEEK_PLAN.spares), spares: count(supply.spares), sparesOf: count(WEEK_PLAN.spares), uncovered: count(supply.uncovered) }),
     },
     detail: [
-      ...site.missed.map((day) => ({ text: MISSED, vars: { date: closedDate(day.date), reason: closedReason(day.reason) } }) as const),
+      ...site.missed.map((day) => ({ text: MISSED, vars: { date: closedDate(day.date), reason: endedAs(day.reason) } }) as const),
       ...(supply !== null && supply.queued + supply.short > 0 ? [{ text: UNRESEARCHED, vars: { queued: count(supply.queued), short: count(supply.short) } } as const] : []),
     ],
   };
@@ -378,7 +407,7 @@ export function weekBlocks(incident: MarketWeek): MailBlock[] {
     }
   }
   if (incident.unmailed !== undefined) {
-    const rows = incident.unmailed.map((site): ListRow => ({ label: "ops.unmailed.line", vars: { domain: closedDomain(site.domain), reason: closedReason(site.reason) } }));
+    const rows = incident.unmailed.map((site): ListRow => ({ label: "ops.unmailed.line", vars: { domain: closedDomain(site.domain), reason: copy(UNMAILED[site.reason] ?? UNMAILED["mail-failed"]!) } }));
     blocks.push({ block: "paragraph", text: UNMAILED_WEEK, vars: { week: closedDate(incident.weekStart) } }, { block: "list", items: measured(rows, new Date(`${closedDate(incident.weekStart)}T00:00:00Z`)), emptyLine: "ops.promise.not-measured" });
   }
   if (incident.visits !== undefined) {
@@ -396,7 +425,7 @@ export function weekBlocks(incident: MarketWeek): MailBlock[] {
         items: incident.untold.flatMap((day): FactRow[] => [
           { label: "mail.ops.incident.fact.site", value: closedDomain(day.domain) },
           { label: "mail.ops.incident.fact.date", value: closedDate(day.date) },
-          { label: "mail.ops.incident.fact.cause", value: closedReason(day.reason) },
+          { label: "mail.ops.incident.fact.cause", value: endedAs(day.reason) },
         ]),
       }
     );
