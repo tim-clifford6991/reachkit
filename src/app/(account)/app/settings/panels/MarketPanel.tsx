@@ -11,7 +11,7 @@ import { AlsoServesNote } from "@/app/_business/WhatWeRead";
 import { COUNTRIES, LANGUAGES, localeFromKey } from "@/lib/locale/locales";
 import { fill } from "@/lib/presentation/copy/fill";
 import type { BusinessScreen, Line } from "../business-screen";
-import { remeasureNowAction, saveDomainAction, saveMarketAction } from "../change-actions";
+import { remeasureNowAction, saveDomainAction, saveMarketAction, savePlaceAction } from "../change-actions";
 import { EditDialog, TextField, type DialogAnswer } from "../EditDialog";
 import { CARD, CARD_BODY, CARD_FOOT, CARD_LEAD, CARD_TITLE, SOFT } from "../frame";
 import { useLanding } from "../landing";
@@ -19,6 +19,7 @@ import {
   MARKET_CATEGORY_FIELD,
   MARKET_DOMAIN_FIELD,
   MARKET_LOCALE_FIELD,
+  MARKET_PLACE_FIELD,
   MARKET_REMEASURE_INITIAL,
   type MarketChangeState,
   type MarketRemeasureState,
@@ -75,6 +76,8 @@ export function MarketPanel(p: {
   market: NonNullable<BusinessScreen["market"]>;
   domain: string;
   category: string;
+  /** As the founder would write it; empty for nationwide, online or not read. */
+  place: string;
   locale: SettingsModel["locale"];
   /** How many other markets the site declares, said in the Your market dialog. */
   alsoServes: number | undefined;
@@ -127,6 +130,19 @@ export function MarketPanel(p: {
             </label>
             <p className={CARD_LEAD}>{w["settings.locale.note"]}</p>
             <AlsoServesNote n={p.alsoServes} words={w} />
+          </EditDialog>
+        );
+      case "place":
+        return (
+          <EditDialog
+            label={line.label}
+            lead={w["settings.market.place.starts-now"]}
+            testId="setting-place-dialog"
+            save={(form) => answered(savePlaceAction(form), w["settings.market.place.unchanged"], w)}
+            words={w}
+          >
+            <TextField name={MARKET_PLACE_FIELD} label={line.label} value={p.place} />
+            <p className={CARD_LEAD}>{w["setup.place.note"]}</p>
           </EditDialog>
         );
       default:

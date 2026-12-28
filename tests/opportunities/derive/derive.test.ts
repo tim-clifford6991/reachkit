@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AI_READER_AGENTS, PLAN_DEPTH } from "../../../src/lib/config/constants";
 import type { MarketConclusion } from "../../../src/lib/market/infer/types";
 import { BUYER_SEARCHES_CALL_SITE } from "../../../src/lib/opportunities/derive/buyer-searches";
-import { FIT_CALL_SITE } from "../../../src/lib/opportunities/derive/fit";
+import { FIT_CALL_SITE, judgeFit } from "../../../src/lib/opportunities/derive/fit";
 import { SAME_QUESTION_CALL_SITE } from "../../../src/lib/opportunities/derive/same-question";
 import { rawTextMessage, toolUseMessage } from "../../llm/fixtures";
 import { measured, unmeasured } from "../../../src/lib/measure/measured";
@@ -355,6 +355,15 @@ describe("a short site's top-up fills the week and its spares (re-run 9 committe
     expect(created.filter((row) => row.targetQuery?.startsWith("onboarding ")).map((row) => row.businessFit)).toEqual([null, null, null]);
     expect(Object.values(supply.sources).map((counts) => counts.fit)).toEqual(Object.values(supply.sources).map(() => "unmeasured"));
   }, 60_000);
+
+  it("a fit answer with one made-up pattern leaves out that topic alone, and asks again for it alone", async () => {
+    const angle = { pattern: "P2", title: "Onboarding Emails", promise: "what to send", fact: null };
+    createMock.mockResolvedValueOnce(toolUseMessage({ scores: [{ i: 0, fit: 1, fact: null, angles: [angle] }, { i: 1, fit: 1, fact: null, angles: [{ ...angle, pattern: "P6" }] }], subjects: [] }, 100, 50, FIT_CALL_SITE)).mockResolvedValueOnce(toolUseMessage({ scores: [], subjects: [] }, 100, 50, FIT_CALL_SITE));
+    const market: MarketConclusion = { buyer: "", job: "", category: "", synonyms: [], differentiators: [], notOurMarket: [], categoryReason: "", rivals: [] };
+    const read = await judgeFit(fakeCost().ctx, { searches: ["onboarding emails", "onboarding survey"].map((query) => ({ query, source: "problem" as const })), market, profile: null, domain: "example.com" });
+    expect([[...read.fits.keys()], [...read.unscored]]).toEqual([[0], [[1, "left_out"]]]);
+    expect(createMock.mock.calls.map(([request]) => (JSON.parse(request.messages[0].content) as { searches: { i: number }[] }).searches.map(({ i }) => i))).toEqual([[0, 1], [1]]);
+  });
 
   it("after a changed market a topic found before it is planned only once scored, and never leaves a new week empty", async () => {
     let scores = false;

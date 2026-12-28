@@ -17,6 +17,7 @@ export {
   saveCategory,
   saveDomain,
   saveLocale,
+  savePlace,
   saveRivals,
 } from "./declared";
 export type { PendingChange } from "./pending";

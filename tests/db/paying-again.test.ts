@@ -4,11 +4,9 @@ import { beforeAll, beforeEach, expect, it, vi } from "vitest";
 import { sendCalls, sendMock } from "../account/send-mock";
 import { applyEnvFixture } from "../mail/env-fixture";
 import { acceptanceFor, writeEvidence } from "../ui/layout/seed-rows";
-import { applyMigrations, loopbackFetch, psql, psqlRows, resetSchema, REST_URL, SERVICE_ROLE_KEY } from "./substrate";
+import { applyMigrations, loopbackFetch, psql, psqlRows, resetSchema, REST_URL, SERVICE_ROLE_KEY, reloadRestSchema } from "./substrate";
 
 applyEnvFixture();
-// A deletion walks every page and mail of the account.
-vi.setConfig({ testTimeout: 30_000 });
 process.env.SUPABASE_URL = REST_URL;
 process.env.SUPABASE_SERVICE_ROLE_KEY = SERVICE_ROLE_KEY;
 
@@ -43,7 +41,10 @@ function pays(id: string, email: string): void {
 async function customer(name: string): Promise<{ email: string; userId: string; siteId: string; page: string }> {
   const email = `owner@${name}.example`;
   pays(name, email);
-  const { userId, siteId } = await provisionFromPayment(`cs_live_${name}`);
+  let paid = await provisionFromPayment(`cs_live_${name}`);
+  // Stripe delivers again when asked to.
+  if (paid.retry === true) paid = await provisionFromPayment(`cs_live_${name}`);
+  const { userId, siteId } = paid;
   const scan = one(`insert into scans (site_id, domain, tier, status) values ('${siteId}', '${name}.example', 'deep', 'done') returning id;`);
   const topic = one(`insert into opportunities (site_id, scan_id, type, family, target_query, target_ref, proposed_slug, fit_band, effort, evidence, acceptance, status) values ('${siteId}', '${scan}', 'answer_page', 'write', 'a search', 'ref', 'slug', 'winnable', 0.2, '${writeEvidence(1)}'::jsonb, '${acceptanceFor(1)}'::jsonb, 'done') returning id;`);
   const page = one(`insert into drafts (opportunity_id, site_id, state, title, body_md, hard_rules_passed, claim_check, scheduled_for) values ('${topic}', '${siteId}', 'published', 'A page', 'Text.', true, '{"state":"passed","at":"2026-12-01T00:00:00.000Z","listHash":"checked"}'::jsonb, current_date) returning id;`);
@@ -74,10 +75,8 @@ beforeAll(async () => {
   resetSchema();
   applyMigrations();
   for (const [table] of psqlRows("select relname from pg_class where relnamespace = 'public'::regnamespace and relkind = 'r' and not has_table_privilege('service_role', oid, 'delete');")) run(`grant select, delete on ${table} to service_role;`);
-  run("notify pgrst, 'reload schema';");
+  reloadRestSchema();
   vi.stubGlobal("fetch", loopbackFetch);
-  const { dbAdmin } = await import("@/lib/db");
-  await vi.waitFor(async () => expect((await dbAdmin().from("sites").select("id")).error).toBeNull(), { timeout: 10_000, interval: 250 });
   setIdentityAuth({ ...fakeIdentityAuth(auth), ensureUser: async (email) => ({ ok: true, userId: (auth.users.find((user) => user.email === email.toLowerCase()) ?? addAuthUser(auth, { id: crypto.randomUUID(), email })).id }) });
 }, 60_000);
 
