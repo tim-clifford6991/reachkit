@@ -325,11 +325,7 @@ export const MAIL_COPY = Object.freeze({
   "mail.published.not_confirmed": "We couldn't check it on {checkedAt}.",
   "mail.published.address_label": "address",
 
-  // The four outcomes, as the four subjects of a `verdicts` block, and the three words one of them
-  // can carry, so the names and the verdicts are each written once.
-  // `check_not_measured` is its own word and is never `check_failed`: a check ReachKit could not
-  // observe is not a check this page failed, and saying so would blame the customer's page for a
-  // condition of the site it sits in.
+  // The four checks and the two words one of them can carry. A check that could not run has no row in the mail.
   "mail.published.counting": "We count its visits from today. Your Monday email shows them.",
   "mail.published.checks_label": "What we checked",
   "mail.published.checks_empty": "No results were saved for these checks.",
@@ -339,7 +335,6 @@ export const MAIL_COPY = Object.freeze({
   "mail.published.check.ai_readable": "AI apps can read it",
   "mail.published.check_passed": "Yes",
   "mail.published.check_failed": "No",
-  "mail.published.check_not_measured": "Couldn’t check",
 
   // The condition of the site, named separately from the page's own outcomes and stated as the
   // customer's own to act on. Two kinds, two lines, each carrying the date it was found — a
@@ -351,7 +346,7 @@ export const MAIL_COPY = Object.freeze({
   // ── The one `account` mail a deleted account leaves behind ──
   // Deletion leaves the customer no ReachKit surface to read, so what was taken down is named in
   // this mail instead, sent to the address being deleted. Same `account` kind.
-  "mail.account.deleted.subject": "Goodbye from ReachKit",
+  "mail.account.deleted.subject": "Your ReachKit account is closed",
   "mail.account.deleted.goodbye": "Your ReachKit account is closed, and your plan has ended with no more charges.",
   "mail.account.deleted.taken_down": "Every page we hosted for you is taken down.",
   "mail.account.deleted.dns_record": "If you added a DNS record for {host}, delete it at your domain provider. You no longer need it.",

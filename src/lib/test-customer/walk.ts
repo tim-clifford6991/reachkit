@@ -284,6 +284,8 @@ export async function nextStep(shown: string, now: Date, send: Send): Promise<bo
   } else if (step === "end_access") {
     const ended = await (await import("@/lib/account/billing/end-now")).endSubscriptionNow(user!.id, now);
     if (!ended.ok) throw new Error("test customer: could not end the access");
+    // As the maintenance job asks: with pages hosted the first is the one mail, and the second sends nothing.
+    await (await import("@/lib/account/billing")).sendHostingEndNotice(site!.id);
     await (await import("@/lib/mail/retention")).sendCancellation(user!.id, now);
   } else {
     await untilDue("users", user!.id, next.dueAt, now);

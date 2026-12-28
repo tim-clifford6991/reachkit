@@ -29,7 +29,7 @@ export { monthEnding, monthGot, periodEnding, type MonthGot } from "./month";
 export { PORTAL_FEATURES, portalLink, type PortalLinkResult } from "./portal";
 export { endSubscriptionNow, onRefundOrDispute, type EndSubscriptionNow } from "./end-now";
 export { applyPaidRestart, restartFromCheckout, startAgain, type RestartOutcome, type StartAgain } from "./restart";
-export { planOf, planOfUser, type PlanPrice } from "./plan-price";
+export { endedUnpaid, planOf, planOfUser, type PlanPrice } from "./plan-price";
 export {
   onSubscriptionEvent,
   openSubscription,

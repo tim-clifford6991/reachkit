@@ -18,7 +18,8 @@ vi.mock("next/cache", async () => (await import("../journeys/harness")).nextCach
 
 const { provisionFromPayment } = await import("@/lib/account/provisioning/provision");
 const { paymentsWithoutAccounts } = await import("@/lib/account/provisioning/due-work");
-const { onSubscriptionEvent } = await import("@/lib/account/billing");
+const { onSubscriptionEvent, servingStateOf } = await import("@/lib/account/billing");
+const { hostedAnswerRow } = await import("@/lib/publish/destinations/hosted");
 const { accountStore } = await import("@/lib/account/store");
 const { deleteAccount } = await import("@/lib/account/lifecycle");
 const { lifecycleStore } = await import("@/lib/account/lifecycle/store");
@@ -88,13 +89,17 @@ beforeEach(() => {
   setStripe(stripeDouble(vendor));
 });
 
-it("an ended account is back on the new subscription, with its pages staying up, told once", async () => {
+it("an ended account is back on the new subscription, its pages served again after day 30, told once", async () => {
   const bakery = await customer("bakery");
   await vendorEnds("sub_bakery");
-  run(`update users set plan_status = 'canceled', paid_through = now() - interval '10 days', cancelled_at = now() - interval '40 days' where id = '${bakery.userId}'; update sites set hosted_serving_ends_at = now() + interval '20 days', hosting_end_notice_at = now() where id = '${bakery.siteId}';`);
+  run(`update users set plan_status = 'canceled', paid_through = now() - interval '40 days', cancelled_at = now() - interval '70 days' where id = '${bakery.userId}'; update sites set domain = 'bakery.example', hosted_serving_ends_at = now() - interval '10 days', hosting_end_notice_at = now() where id = '${bakery.siteId}'; insert into destinations (site_id, kind, health, hostname, hostname_state) values ('${bakery.siteId}', 'hosted', 'ok', 'content.bakery.example', 'live');`);
+  /** What a visitor's request for the old page is answered from. */
+  const asked = async () => ((row) => [servingStateOf(row!.serving, new Date()).serve, row!.addressAt("slug").state])(await hostedAnswerRow("content.bakery.example"));
+  expect(await asked()).toEqual([false, "live"]);
   pays("bakery2", "Owner@Bakery.example");
   await delivered("bakery2");
   expect({ account: account(bakery.userId), running: running("bakery", "bakery2"), accounts: one("select count(*) from users where email ilike '%bakery%';"), countdown: psqlRows(`select hosted_serving_ends_at is null and hosting_end_notice_at is null from sites where id = '${bakery.siteId}';`), page: live(bakery.page) }).toEqual({ account: back("bakery2"), running: ["sub_bakery2"], accounts: "1", countdown: [["t"]], page: ["published", "t"] });
+  expect(await asked()).toEqual([true, "live"]);
   expect({ mails: mails(), pages: says("mail.cameBack.pages"), paused: says("mail.cameBack.paused") }).toEqual({ mails: [["magic-link", "mail.cameBack.subject"]], pages: true, paused: false });
 });
 

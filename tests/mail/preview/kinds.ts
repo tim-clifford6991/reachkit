@@ -89,8 +89,7 @@ const PREVIEW_WHY = {
  *  one the `published` suites use, so both read one time. */
 const PREVIEW_ZONE = "America/New_York";
 
-/** One picture carrying all three verdict words: a check that passed, one
- *  that failed, and one nobody could observe (REQ-062 c6). */
+/** One picture of all three: a check that passed, one that failed, and one that could not run, which has no row. */
 const PUBLISHED_TELLING: PublishedTelling = {
   publicationId: "preview",
   siteId: "preview-site",
@@ -226,7 +225,7 @@ export async function composePreview(kind: PreviewKind): Promise<PreviewMail> {
     }
     case "published": {
       const { buildPublished } = await import("../../../src/lib/mail/templates/published");
-      const mail = buildPublished({ telling: PUBLISHED_TELLING, timeZone: PREVIEW_ZONE, page: PREVIEW_PAGE });
+      const mail = buildPublished({ telling: PUBLISHED_TELLING, timeZone: PREVIEW_ZONE, page: PREVIEW_PAGE, counting: true });
       return composeMail({
         kind,
         subject: mail.subject,
@@ -440,6 +439,17 @@ export const RETENTION_PREVIEW_KINDS = [
   "cancellation",
   "win-back",
 ] as const;
+
+/** Leaving, each state a send can take (SPEC §8, Retention). */
+export async function composeLeaving(sample: "ended" | "ended-unpaid" | "ended-no-pages" | "offline-soon" | "saved" | "goodbye"): Promise<PreviewMail> {
+  const composeMail = await composer();
+  if (sample === "saved") return composeMail({ kind: "win-back", ...(await import("../../../src/lib/mail/templates/win-back")).buildWinback({ email: "you@example.com", at: new Date("2027-02-01T09:00:00Z") }) });
+  const { buildGoodbye, buildHostingEnd } = await import("../../../src/lib/mail/templates/account");
+  if (sample === "goodbye") return composeMail({ kind: "account", ...buildGoodbye({ host: "blog.example.com", freeReport: true, erasedBy: "Feb 7, 2027" }) });
+  if (sample === "ended-no-pages") return composeMail({ kind: "cancellation", ...buildHostingEnd({ occasion: "access_ended", stopsOn: null }) });
+  const stopsOn = "Feb 7, 2027";
+  return composeMail({ kind: "account", ...(sample === "offline-soon" ? buildHostingEnd({ occasion: "seven_days", stopsOn, daysLeft: 7 }) : buildHostingEnd({ occasion: "access_ended", stopsOn, unpaid: sample === "ended-unpaid" })) });
+}
 
 export async function composeRetentionPreview(
   kind: (typeof RETENTION_PREVIEW_KINDS)[number]
