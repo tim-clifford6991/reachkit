@@ -59,7 +59,10 @@ export async function storePress(destinationId: string, found: Learned): Promise
   const row = await readDestination(destinationId);
   const reason = waitingReason(found);
   if (row === null || row.hostname_state === "live" || reason === null) return;
-  await writeHealth({ destinationId, health: "expired", reason, checkedAt: found.asked ? new Date() : new Date(row.last_checked_at), changed: row.health !== "expired" });
+  const now = new Date();
+  await writeHealth({ destinationId, health: "expired", reason, checkedAt: found.asked ? now : new Date(row.last_checked_at), changed: row.health !== "expired" });
+  // The owner's alert never costs the customer their answer.
+  await alertStillSecuring(row, reason, now).catch((error: unknown) => console.error(JSON.stringify({ event: "address_securing_unread", destinationId, detail: String(error) })));
 }
 
 /** Checks one destination and records it. */

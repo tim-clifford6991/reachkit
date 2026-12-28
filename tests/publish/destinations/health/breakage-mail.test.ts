@@ -30,7 +30,7 @@ import { DESTINATION_BREAKAGE_MAIL_DELAY_H, MAIL_TRY_DAYS } from "@/lib/config/c
 import { owedMails, sendOwedMail } from "@/lib/mail/unsent";
 import { issuingLinks, resetLinks } from "../../../account/identity/issuing";
 import { addAuthUser, fakeIdentityAuth, newFakeAuth } from "../../../account/identity/fake-auth";
-import { checkHealth, sendBreakageMail } from "@/lib/publish/destinations/health";
+import { checkHealth, sendBreakageMail, storePress } from "@/lib/publish/destinations/health";
 import { setIdentityAuth } from "../../../stores";
 
 const HOUR_MS = 3_600_000;
@@ -202,6 +202,16 @@ describe("a right record whose secure connection never finishes is told to the o
     await hourly(22, 45);
     expect(mail.sent).toEqual([]);
     await hourly(46, 60);
+    expect(mail.sent).toHaveLength(env.OWNER_EMAILS.length);
+  });
+
+  it("a customer's press that finds it wrong, then right again, starts a new day", async () => {
+    await hourly(0, 20);
+    await storePress("dest-1", { asked: true, dns: { state: "points_elsewhere", target: "old-host.example.net" } });
+    await storePress("dest-1", { asked: true, hold: { why: "securing" }, dns: { state: "points_here" } });
+    await hourly(21, 43);
+    expect(mail.sent).toEqual([]);
+    await hourly(44, 60);
     expect(mail.sent).toHaveLength(env.OWNER_EMAILS.length);
   });
 
