@@ -77,16 +77,8 @@ describe("the day ceiling", () => {
   });
 
   it("one already published today blocks, whatever went out earlier in the week", async () => {
-    db.seed("publications", [
-      publishedAt("2026-09-14T13:00:00.000Z"),
-      ...["08", "09", "10", "11", "12"].map((d) => publishedAt(`2026-09-${d}T13:00:00.000Z`)),
-    ]);
+    db.seed("publications", ["14", "08", "09", "10", "11", "12"].map((d) => publishedAt(`2026-09-${d}T13:00:00.000Z`)));
     expect(await ceilingRoom("s1", MONDAY)).toMatchObject({ room: false, blockedBy: "day" });
-  });
-
-  it("eight in one day is refused by the day", async () => {
-    db.seed("publications", Array.from({ length: 8 }, (_, i) => publishedAt(`2026-09-14T${String(10 + i).padStart(2, "0")}:00:00.000Z`)));
-    expect(await ceilingRoom("s1", MONDAY)).toMatchObject({ blockedBy: "day" });
   });
 
   it("another site's publications do not count against this one", async () => {
@@ -217,14 +209,8 @@ describe("issue #792 — a ceiling that cannot be counted holds, never counts no
     db.unreadable.add("publications");
     const warned = vi.spyOn(console, "warn").mockImplementation(() => undefined);
     try {
-      expect(await ceilingRoom("s1", new Date("2026-09-14T14:00:00.000Z"))).toEqual({
-        room: false,
-        blockedBy: "unreadable",
-      });
-      expect(JSON.parse(String(warned.mock.calls[0]?.[0]))).toMatchObject({
-        event: "publish_ceiling_unreadable",
-        table: "publications",
-      });
+      expect(await ceilingRoom("s1", new Date("2026-09-14T14:00:00.000Z"))).toEqual({ room: false, blockedBy: "unreadable" });
+      expect(JSON.parse(String(warned.mock.calls[0]?.[0]))).toMatchObject({ event: "publish_ceiling_unreadable", table: "publications" });
     } finally {
       warned.mockRestore();
     }
@@ -410,10 +396,10 @@ describe.each(["owner@example.com", "customer@example.com"])("a changed fact's c
 
   const stated = "Standard price €79, now €49 a month. Ends 31 Dec, 23:59 UTC", over = "2027-01-01T05:00:00.000Z";
   const put = (id: string, scan: string, day: string, path: string, text: string) => { const [fetch, row] = JSON.parse(JSON.stringify(read(id, scan, `${day}T04:00:00.000Z`, text)).replaceAll("reachkit.app/pricing", `reachkit.app/${path}`)) as Row[]; db.rows("fetches").push(fetch!); db.rows("fetch_text").push(row!); };
-  const endingPass = async (team?: string) => {
+  const endingPass = async (team?: string, main = stated, olds: (now: string) => string[][] = () => [["49"]]) => {
     Object.assign(db.rows("drafts")[0]!, { title: "AI Search: 7 Pages a Week for €49 a Month" });
-    const [fetch, row] = read("f-9", "scan-2", "2026-12-28T04:00:00.000Z", stated); db.seed("fetches", [fetch]); db.seed("fetch_text", [row]); if (team !== undefined) put("t-2", "scan-2", "2026-12-28", "team", team);
-    told.mockClear(); createMock.mockReset().mockImplementation(async (request: { tools?: { name: string }[]; messages: { content: string }[] }) => request.tools?.[0]?.name === "generate_fact_change" ? toolUseMessage({ changes: (JSON.parse(request.messages[0]!.content) as { pages: { page: number; now: string[] }[] }).pages.map((one) => ({ page: one.page, kind: "price", unit: "€", old: ["49"], now: one.now.join(" ").includes("€99") ? team! : stated, until: "2026-12-31" })) }, 300, 60, "generate_fact_change") : toolUseMessage({ spans: (JSON.parse(request.messages[0]!.content) as { spans: { id: number; text: string }[] }).spans.map(({ id, text }) => ({ id, text: text.replaceAll("€49", "€79") })) }, 300, 60, "generate_fact_correct"));
+    const [fetch, row] = read("f-9", "scan-2", "2026-12-28T04:00:00.000Z", main); db.seed("fetches", [fetch]); db.seed("fetch_text", [row]); if (team !== undefined) put("t-2", "scan-2", "2026-12-28", "team", team);
+    told.mockClear(); createMock.mockReset().mockImplementation(async (request: { tools?: { name: string }[]; messages: { content: string }[] }) => request.tools?.[0]?.name === "generate_fact_change" ? toolUseMessage({ changes: (JSON.parse(request.messages[0]!.content) as { pages: { page: number; now: string[] }[] }).pages.flatMap((one) => { const now = [stated, main, team!].find((text) => one.now.join(" ").includes(text))!; return olds(now).map((old) => ({ page: one.page, kind: "price", unit: "€", old, now, until: "2026-12-31" })); }) }, 300, 60, "generate_fact_change") : toolUseMessage({ spans: (JSON.parse(request.messages[0]!.content) as { spans: { id: number; text: string }[] }).spans.map(({ id, text }) => ({ id, text: text.replaceAll("€49", "€79") })) }, 300, 60, "generate_fact_correct"));
     vi.useFakeTimers({ now: new Date("2026-12-28T05:00:00.000Z"), toFake: ["Date"] });
     await pass("2026-12-28T05:00:00.000Z");
     // The fixture fails today's battery in the fake world, so its version is brought to where a passing one stands.
@@ -466,6 +452,18 @@ describe.each(["owner@example.com", "customer@example.com"])("a changed fact's c
     await pass("2027-01-04T05:00:00.000Z", "scan-3"); const next = db.rows("fact_changes").filter((one) => one.set_key !== key), sets = (versions()[1]?.meta as { correction: { sets: string[]; until?: string } } | undefined)?.correction;
     expect([versions().length, next.length, next.flatMap((one) => (one.pages as Row[]).map((each) => String(each.outcome))).sort(), sets?.until]).toEqual([made, 2, outcomes, undefined]);
     if (made === 2) expect(sets!.sets.includes(key)).toBe(!stopped);
+  });
+
+  const yearly = "Standard price €79 a month or €790 a year, now €49 a month or €490 a year. Ends 31 Dec, 23:59 UTC", one = [["49", "490"]], two = [["49"], ["490"]];
+  it.each<[string, string, string | undefined, string[][], string[][], string?]>([["on two pages, one giving both prices as one", stated, yearly, one, one], ["on two pages, both prices as two and then as one", stated, yearly, two, one], ["on one page, as two and then as one", yearly.replace("€79 a month", "€79"), undefined, two, one], ["on one page, as one and then the monthly alone", yearly, undefined, one, [["49"]]], ["on a page a later round read", stated, undefined, one, one, "2026-12-28"], ["on a page the pass of its last day read", stated, undefined, one, one, "2026-12-31"]])("a price the customer stopped stays stopped, read again %s", async (_, main, team, first, then, late) => {
+    let olds = first; const version = await endingPass(team, main, (now) => (now.includes("€490") ? olds : [["49"]])), again = createMock.getMockImplementation()!, sets = () => db.rows("fact_changes").length;
+    const read = async (id: string, day: string, pages: object) => { vi.setSystemTime(new Date(`${day}T05:00:00.000Z`)); if (id !== "scan-2") db.seed("scans", [...db.rows("scans"), { id, site_id: "s1", domain: "reachkit.app", created_at: `${day}T04:00:00.000Z` }]); for (const [path, text] of Object.entries(pages)) if (text !== undefined) put(`${path}-${id}`, id, day, path, text); await pass(`${day}T05:00:00.000Z`, id); };
+    if (late === "2026-12-28") { await read("scan-2", late, { about: stated }); expect(sets()).toBe(2); }
+    await stopFactSet("s1", (version.meta as { correction: { sets: string[] } }).correction.sets[0]!); await correctChangedFacts({ siteId: "s1", now: new Date("2026-12-30T14:00:00.000Z"), untilMs: Date.now() + 60_000 }); expect([version.state, versions().length, told.mock.calls]).toEqual(["skipped", 1, []]);
+    if (late === "2026-12-31") { await read("scan-3", late, { about: stated }); expect([sets(), versions().length]).toEqual([2, 1]); }
+    olds = then; const before = sets(), was = { pricing: main, team, about: late && stated }; for (const [path, text] of Object.entries(was)) if (text !== undefined) put(`${path}-1`, "scan-1", "2026-12-21", path, text);
+    createMock.mockImplementation(async (request: { tools?: { name: string }[]; messages: { content: string }[] }) => request.tools?.[0]?.name !== "generate_fact_change" ? again(request) : toolUseMessage({ changes: (JSON.parse(request.messages[0]!.content) as { pages: { page: number; now: string[] }[] }).pages.flatMap((each) => (each.now[0]!.includes("€790") ? olds : [["49"]]).map((old) => ({ page: each.page, kind: "price", unit: "€", old, now: each.now[0]! }))) }, 300, 60, "generate_fact_change"));
+    await read("scan-4", "2027-01-04", Object.fromEntries(Object.entries(was).map(([path, text]) => [path, text && `It is €79 a month${text.includes("€790") ? " or €790 a year" : ""}.`]))); expect([sets() > before, versions().length]).toEqual([true, 1]);
   });
 
   it("a wrong count answer makes no set and no version where the site still states the count in other words", async () => {

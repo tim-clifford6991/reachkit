@@ -1,4 +1,4 @@
-// SPEC §4 *Your business*: "What We Read from Your Site" as one line per answer, each changed in its own dialog. The
+// SPEC §4 *Your business*: "What We Know About Your Business" as one line per answer, each changed in its own dialog. The
 // customer's corrections choose the next pass's searches and write the pages (`profileWithEdits`).
 "use client";
 

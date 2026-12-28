@@ -31,9 +31,9 @@ const auth = newFakeAuth();
 let vendor = newStripeDouble();
 
 /** A completed Checkout from a price page: Stripe makes a customer of its own for each. */
-function pays(id: string, email: string): void {
+function pays(id: string, email: string, scanId?: string): void {
   const [customer, subscription] = [`cus_${id}`, `sub_${id}`];
-  vendor.sessions.set(`cs_live_${id}`, { id: `cs_live_${id}`, status: "complete", customer, subscription, livemode: true, created: Math.floor(Date.now() / 1000) - 3600, customer_details: { email }, metadata: { originKind: "pricing" } });
+  vendor.sessions.set(`cs_live_${id}`, { id: `cs_live_${id}`, status: "complete", customer, subscription, livemode: true, created: Math.floor(Date.now() / 1000) - 3600, customer_details: { email }, metadata: scanId === undefined ? { originKind: "pricing" } : { originKind: "report", scanId } });
   vendor.subscriptions.set(subscription, subscriptionDouble({ id: subscription, customer, periodEnd: inDays(30) }));
 }
 
@@ -157,6 +157,44 @@ it("a customer whose subscription is running is told so, once, and the owner at 
   for (const id of ["florist4", "florist5"]) await provisionFromPayment(`cs_live_${id}`);
   const [held] = account(florist.userId);
   expect(running("florist", "florist2", "florist3", "florist4", "florist5")).toEqual([held]);
+});
+
+/** The website each account's site holds, the accounts named by their address: spelled out where it holds none, since an empty line reads as no row. */
+const websites = (...names: string[]): (string | null)[] => names.map((name) => one(`select coalesce(s.domain, 'none') from sites s join users u on u.id = s.user_id where u.email = 'owner@${name}.example';`)).map((held) => (held === "none" ? null : held));
+const toldShared = (): number => sendCalls.filter((mail) => JSON.stringify(mail.blocks).includes("refund-by-hand.shared-website")).length;
+
+it("two payments at once for one website leave it one customer; the other account runs without it, and the owner is told once", async () => {
+  sendCalls.length = 0;
+  const scan = one("insert into scans (domain, tier, status) values ('salon.example', 'free', 'done') returning id;");
+  for (const name of ["salon", "salonb"]) pays(name, `owner@${name}.example`, scan);
+  await Promise.all(["salon", "salonb"].map((name) => provisionFromPayment(`cs_live_${name}`)));
+  for (const name of ["salon", "salonb"]) await delivered(name);
+  expect({ websites: websites("salon", "salonb").sort(), running: running("salon", "salonb"), told: toldShared() }).toEqual({ websites: [null, "salon.example"].sort(), running: ["sub_salon", "sub_salonb"], told: 1 });
+});
+
+it("two buyers naming one website at setup at once leave it one customer; a later one is refused, and an ended account blocks no one", async () => {
+  const { completeSetup } = await import("@/app/(account)/setup/submit");
+  const { liveSetupStore } = await import("@/app/(account)/setup/_setup/store");
+  const buyers: Record<string, string> = {};
+  for (const name of ["garage", "garageb", "garagec"]) {
+    pays(name, `owner@${name}.example`);
+    buyers[name] = (await provisionFromPayment(`cs_live_${name}`)).userId!;
+  }
+  sendCalls.length = 0;
+  // The name server and the job queue alone are stood in for.
+  const store = { ...liveSetupStore(), resolvesInDns: async () => true, enqueueDeepPass: async () => undefined, enqueueFirstDraft: async () => undefined, sendOnboardingMails: async () => undefined };
+  const names = (name: string, domain: string) => completeSetup(store, { userId: buyers[name]!, submission: { domain, timezone: "Europe/Berlin" } });
+  const both = await Promise.all([names("garage", "garage-one.com"), names("garageb", "garage-one.com")]);
+  expect(both.map((each) => (each.ok ? "set up" : each.refused)).sort()).toEqual(["set up", "website_held"]);
+  expect([websites("garage", "garageb").filter((held) => held !== null).length, toldShared()]).toEqual([1, 1]);
+
+  const [first, second] = both[0]!.ok ? ["garage", "garageb"] : ["garageb", "garage"];
+  expect(await names("garagec", "garage-one.com")).toEqual({ ok: false, refused: "website_held" });
+  expect([websites(second!, "garagec"), toldShared(), running(...Object.keys(buyers)).length]).toEqual([[null, null], 2, 3]);
+  expect(await names(second!, "garage-two.com")).toMatchObject({ ok: true });
+
+  run(`update users set plan_status = 'canceled', paid_through = now() - interval '1 day', cancelled_at = now() where id = '${buyers[first!]}';`);
+  expect(await names("garagec", "garage-one.com")).toMatchObject({ ok: true });
 });
 
 async function vendorEnds(id: string): Promise<void> {

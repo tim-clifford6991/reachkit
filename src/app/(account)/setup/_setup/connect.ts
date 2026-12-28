@@ -19,7 +19,7 @@ import { env } from "@/lib/config/env";
 import type { DnsRecord } from "@/lib/publish/setup/cards";
 import { addressSecuring, recordAdded } from "@/lib/publish/destinations/view";
 import type { OnboardingStage } from "@/lib/scan/deep/progress";
-import { passFor, publishTimeOf, readFreePageTitle, readSetupSiteId } from "./provider";
+import { passFor, publishTimeOf, readFreePage, readSetupSiteId } from "./provider";
 
 export interface ConnectModel {
   /** The host the record points at — the customer's own address. */
@@ -32,8 +32,8 @@ export interface ConnectModel {
   publishTime: string | null;
   /** The running pass's step and start, for the status line. */
   pass: { stage: OnboardingStage | null; startedAt: string | null };
-  /** The title of the page the account was bought from, which goes live first; `null` for none. */
-  freePage: string | null;
+  /** The page the account was bought from, and whether it is settled that it goes live first; `null` for none. */
+  freePage: { title: string; first: boolean } | null;
 }
 
 export const readConnect = cache(async function readConnect(): Promise<ConnectModel | null> {
@@ -51,6 +51,6 @@ export const readConnect = cache(async function readConnect(): Promise<ConnectMo
   const { edgeForSite, recordForHost } = await import("@/lib/publish/setup/cards");
   const record = recordForHost({ hostname: host.hostname, siteEdge: edgeForSite({ edge: env.HOSTED_EDGE_CNAME_TARGET, siteId, since: host.since }) });
   if (record === null) return null;
-  const [publishTime, pass, freePage] = await Promise.all([publishTimeOf(siteId), passFor(siteId), readFreePageTitle()]);
+  const [publishTime, pass, freePage] = await Promise.all([publishTimeOf(siteId), passFor(siteId), readFreePage()]);
   return { hostname: host.hostname, record, added: recordAdded(host.state, host.reason), publishTime, pass, freePage };
 });

@@ -25,6 +25,7 @@ const ADDRESS_REFUSAL = {
   address_missing: "setup.address.missing",
   not_a_domain: "setup.address.refused.not-a-domain",
   invalid_domain: "setup.address.refused.unreachable",
+  website_held: "setup.address.refused.held",
 } as const satisfies Record<string, keyof SetupWords>;
 
 /** What is wrong with anything else, said under the card. A founder who has completed setup is taken onward, never refused. */
@@ -137,7 +138,7 @@ export function SetupForm(p: { model: SetupScreenModel; words: SetupWords }): Re
               editing={editing}
               known={!none}
               onEdit={() => setEditing(true)}
-              refusal={refusal !== null && isAddress(refusal) ? w[ADDRESS_REFUSAL[refusal]] : null}
+              refusal={refusal !== null && isAddress(refusal) ? ADDRESS_REFUSAL[refusal] : null}
               hasLogo={model.hasLogo}
               locale={shown.locale}
               setLocale={setLocale}

@@ -145,9 +145,10 @@ One payment on a real card, watching the production runtime log, in order:
 ReachKit refunds nothing by itself (owner, 2026-11-06, #2448). A refund made by hand is three
 dashboard acts, in `docs/walk/refund.md`.
 
-A full refund or an opened dispute ends access at once (SPEC §3): the webhook cancels the
-subscription, then sets `paid_through` to now. The endpoint must subscribe to `charge.refunded` and
-`charge.dispute.created`. A partial refund changes nothing. A dispute won later restores nothing by itself.
+A full refund of the last paid month, or an opened dispute on any month, ends access at once (SPEC §3): the
+webhook cancels the subscription, then sets `paid_through` to now. The endpoint must subscribe to `charge.refunded`
+and `charge.dispute.created`. A partial refund changes nothing, nor does one of a month before the last paid one: for
+the 30-day money back with a second month already paid, refund both. A dispute won later restores nothing by itself.
 To restore access by hand: in Stripe, open the customer and create a subscription on the Price the customer was on.
 Its `invoice.paid` finds the account by customer id and sets the plan to active. Then clear the
 hosted-retention clock so the pages stay up:
