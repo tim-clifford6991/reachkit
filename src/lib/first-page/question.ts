@@ -93,21 +93,23 @@ const isTitle = (title: string, question: string): boolean => says(title) && !/\
 const wordsOf = (text: string): string[] => text.replace(/[‘’]/g, "'").match(/[\p{L}\p{M}\p{N}']+/gu) ?? [];
 const plain = (text: string): string => wordsOf(text).join(" ").toLowerCase();
 
-/** The town as a text names it, "" where it does not: its whole name, or the longest part of it. "am", "Bad", "St" or "New" alone name no town. */
-function townIn(text: string, town: string): string {
-  const whole = plain(town);
-  if (plain(text).includes(whole)) return whole;
-  const said = wordsOf(text), parts = whole.split(" ");
+/** The town as a text names it, "" where it does not: its whole name, or the longest part of it, as far as the pages say it: the rest is a guess. "am", "Bad", "St" or "New" alone name no town. */
+function townIn(text: string, town: string, pages: string): string {
+  const whole = plain(town), parts = whole.split(" ");
+  if (plain(text).includes(whole) && pages.includes(whole)) return whole;
+  // A town is a short name: a longer one has no parts.
+  if (parts.length > 8) return "";
+  const said = wordsOf(text);
   const names = (part: string[]) => part.some((word) => word.length > 3) && said.some((_, at) => {
     const here = said.slice(at, at + part.length);
     return part.every((word, i) => here[i]?.toLowerCase().startsWith(word)) && [here[0]!, here.at(-1)!].every((word) => /^\p{Lu}/u.test(word));
   });
-  return parts.flatMap((_, from) => parts.slice(from).map((_, more) => parts.slice(from, from + more + 1))).filter(names).map((part) => part.join(" ")).sort((a, b) => b.length - a.length)[0] ?? "";
+  return parts.flatMap((_, from) => parts.slice(from).map((_, more) => parts.slice(from, from + more + 1))).filter(names).map((part) => part.join(" ")).filter((part) => pages.includes(part)).sort((a, b) => b.length - a.length)[0] ?? "";
 }
 
 /** The question and title in a customer's words, as the judgement put them; a wording that lost the town is not taken, or ChatGPT answers for another one. */
-function worded(q: Proposed, verdict: Judgement | undefined, town: string | null): Proposed {
-  const taken = (put: string, was: string) => (says(put) && plain(put).includes(townIn(was, town ?? "")) ? put.trim() : was);
+function worded(q: Proposed, verdict: Judgement | undefined, town: string, pages: string): Proposed {
+  const taken = (put: string, was: string) => (says(put) && plain(put).includes(townIn(was, town, pages)) ? put.trim() : was);
   const question = taken(verdict?.ask ?? "", q.question), put = verdict?.title ?? "";
   const title = [taken(put, q.title), put, q.title].find((each) => isTitle(each, question)) ?? q.title;
   return { ...q, question, title };
@@ -133,9 +135,9 @@ export function judged(proposed: readonly Proposed[], verdicts: readonly Judgeme
   const of = new Map(verdicts.map((verdict) => [verdict.index, verdict]));
   const rank = (i: number) => OFTEN[of.get(i)?.asked ?? "rarely"];
   const order = proposed.map((_, i) => i).sort((a, b) => rank(b) - rank(a) || a - b);
-  const kept = new Set<number>();
+  const kept = new Set<number>(), text = plain(pages.map((page) => page.text).join("\n"));
   return order.map((i) => {
-    const verdict = of.get(i), q = worded(proposed[i]!, verdict, town);
+    const verdict = of.get(i), q = worded(proposed[i]!, verdict, town ?? "", text);
     const facts = q.facts.flatMap((fact) => found(fact, pages) ?? []);
     // A question never asked is none, whatever its judgement made of it.
     const why = says(proposed[i]!.question) ? refusal(q, verdict, facts) : { refused: "unsupported" as const };
