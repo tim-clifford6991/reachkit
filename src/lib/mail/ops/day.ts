@@ -136,7 +136,7 @@ interface Move { from?: unknown; to?: unknown; at?: unknown }
 
 /** When a page made one of these moves, or `null`. */
 function movedAt(transitions: unknown, is: (move: Move) => boolean): string | null {
-  const at = Array.isArray(transitions) ? (transitions as Move[]).findLast(is)?.at : undefined;
+  const at = Array.isArray(transitions) ? (transitions as Move[]).filter(is).at(-1)?.at : undefined;
   return typeof at === "string" ? at : null;
 }
 
