@@ -42,9 +42,12 @@ const JUDGE_SCHEMA = z.strictObject({
   verdicts: z.array(z.strictObject({ index: z.number(), met: z.enum(["fully", "partly", "no"]), best: z.enum(["one_to_choose", "advice", "explanation", "about_this_business"]), page: z.number().nullable(), about: z.string(), is: z.enum(["this_need", "wider", "passing"]), lasts: z.boolean(), sameAs: z.number().nullable(), whose: z.enum(["business", "other"]), askFirst: z.boolean(), asked: z.enum(["often", "sometimes", "rarely"]), ask: z.string(), title: z.string() })),
 });
 const nameOf = (index: number): string => `passage_${index + 1}`;
-/** A field of its own for each passage of proof, so none is counted wrong; one left out is nobody's. */
-const judgeSchema = (proof: number) =>
-  proof === 0 ? JUDGE_SCHEMA : JUDGE_SCHEMA.extend({ proof: z.strictObject(Object.fromEntries(Array.from({ length: proof }, (_, i) => [nameOf(i), z.preprocess((whose) => (whose === "business" ? whose : "other"), z.enum(["business", "other"]))]))) });
+const factOf = (question: number, fact: number): string => `fact_${question + 1}_${fact + 1}`;
+/** A field of its own for each passage, so none is counted wrong; one left out is not the business's. */
+const whoseOf = (names: readonly string[], other: "other" | "customer") =>
+  z.strictObject(Object.fromEntries(names.map((name) => [name, z.preprocess((whose) => (whose === "business" ? whose : other), z.enum(["business", other]))])));
+const judgeSchema = (proof: readonly string[], facts: readonly string[]) =>
+  JUDGE_SCHEMA.extend({ ...(proof.length === 0 ? {} : { proof: whoseOf(proof, "other") }), ...(facts.length === 0 ? {} : { speaks: whoseOf(facts, "customer") }) });
 
 type Proposed = z.infer<typeof READ_SCHEMA>["questions"][number];
 type Read = z.infer<typeof READ_SCHEMA>;
@@ -66,7 +69,7 @@ const READ_TASK = [
 
 const JUDGE_TASK = [
   "`questions` were written as what a customer asks ChatGPT when looking for a business, each with `facts`, the passages of the website of `business` that are to answer it. `pages` say what each page of that website is about. Judge every question by itself and strictly, and return one verdict each, with its `index`.",
-  `\`met\`: whether those \`facts\` alone let this business say yes to exactly this question. \`fully\`, where they say so of the very thing asked for; \`partly\`, where they say it only of something wider, of some of it or of something else; \`no\`, where they do not. What only a customer tells, of one job or one visit, is not what this business says it does: a question that turns on it is met \`partly\` at most, however plainly the customer says it. Where the business says it too, a customer's words beside it take nothing away. ${REACHES_NO_FURTHER} Be strictest where a wrong yes could harm the person or cost them money.`,
+  `\`met\`: whether those \`facts\` alone let this business say yes to exactly this question. \`fully\`, where they say so of the very thing asked for; \`partly\`, where they say it only of something wider, of some of it or of something else; \`no\`, where they do not. ${REACHES_NO_FURTHER} Be strictest where a wrong yes could harm the person or cost them money.`,
   "`best`: what the most useful answer to it would be. `one_to_choose`, where it has to name a business, a place, a person or a product and would be no answer without, also where it looks for a product or a firm that can do one particular thing; `advice`, where telling the person what to do, whether to or how would satisfy them; `explanation`, where it asks what something is, how it works or why; `about_this_business`, where only a customer who already knows `business` would ask it.",
   "`page`, `about` and `is` say how near this website already comes to the need. `page`: the `index` of the page in `pages` whose own subject comes nearest to it, wherever the `facts` stand; null where none comes near. `about`: that page's subject, in at most six words. `is`, read off `about` and not off what the page also names: `this_need`, where the page is there for this very need, so that a customer who asked and landed on it would look no further; `wider`, where it is about the service or product in general and the question turns on a detail, a kind of customer or a combination; `passing`, where it is about something else or about many things at once, such as the business as a whole, all it offers, what customers say of it or where it works, however plainly it names the need. A page about a service or a product is `this_need` for a question that asks for just that, also in one of the places the business serves. The home page is so only for a question that asks for this kind of business and nothing more. A page that lists many things, such as a price list, a menu, the services or the towns and areas a business works in, is `passing` for a question about one of them, also for one kind of work in one of those towns: look past it for the page about that thing itself.",
   "`whose`: `business`, where `business` itself is what the person would be sent to; `other`, where it would be somebody its pages only show: one of its customers, partners or members, or an example. What a customer says of `business` is about `business`.",
@@ -74,8 +77,9 @@ const JUDGE_TASK = [
   "`lasts`: false where the question or its `title` is true only for a time, or names a day, a date, a season or an event that passes.",
   "`sameAs`: the `index` of an earlier question with the same need in other words, so that one page would answer both; otherwise null.",
   "`asked`: how many of this kind of business's customers have that need.",
-  "`ask` and `title`: each empty where a person who knows nothing of the trade would say the question or its title just so, as most are; else that one again in the words they would use, with nothing added to the need or promised beyond `facts`. `ask` stays one short question that wants a name; `title` stays a statement of what that person gets, never of work already done, of at most 60 characters, with no figure, never the question again and never the name of a feature. Where `met` is `partly`, neither is left empty: write the question and the title that those `facts` do answer in full, nearest to the need, so that `business` could say yes to every word. Where they say a part, ask for that part; where they say something wider, ask for that; leave out each detail they do not state or that only a customer tells, but keep the town or area the question names. Only where nothing is left that a customer would look for a business over, or one of `pages` is there for the one that is, are both empty.",
+  "`ask` and `title`: each empty where a person who knows nothing of the trade would say the question or its title just so, as most are; else that one again in the words they would use, with nothing added to the need or promised beyond `facts`. `ask` stays one short question that wants a name; `title` stays a statement of what that person gets, never of work already done, of at most 60 characters, with no figure, never the question again and never the name of a feature. Where `met` is `partly`, neither is left empty: write the question and the title that those `facts` do answer in full, nearest to the need, so that `business` could say yes to every word. Where they say a part, ask for that part; where they say something wider, ask for that; leave out each detail they do not state, but keep the town or area the question names. Only where nothing is left that a customer would look for a business over, or one of `pages` is there for the one that is, are both empty.",
   "`proof`, where given, are passages of the same website by name, each with the `url` of its page in `pages`. Give each name its own word in `proof`: `business`, where any part of the passage says that `business`, or a person who works for it, was itself checked, certified, given an award, reviewed or hired, also beside what it says of the one who checked. A customer's own words about `business`, its product, its work or the person who did it are a review of `business`, also where the passage names the customer and not `business`; `other`, where it says so only of somebody else, such as a customer, a partner or a member that has a page there, or where that is not plain.",
+  "`speaks`, where asked for, says of each passage in `facts`, by its name, whose words they are, whatever else is judged of it. `customer`, where somebody who bought from `business` or used it tells of that, as a review does: they write as the one the work was done for, and often name the person who did it, also where the page sets it among words of the business's own. `business`, for every other passage: what it says of itself, the people who work for it, its terms or a job it shows, also a heading or an entry of a list.",
 ].join(" ");
 
 export const fold = (text: string): string => text.replace(/[‘’]/g, "'").replace(/[“”„]/g, '"').replace(/[–—]/g, "-").replace(/\s+/g, " ").trim().toLowerCase();
@@ -151,8 +155,8 @@ function refusal(q: Proposed, proposed: string, verdict: Judgement | undefined, 
 
 const OFTEN = { often: 2, sometimes: 1, rarely: 0 } as const;
 
-/** Judges what was proposed, best first: how many customers have the need, then how far the nearest page is from it, then the order proposed. `town` is the one the business serves. */
-export function judged(proposed: readonly Proposed[], verdicts: readonly Judgement[], pages: readonly ReadPage[], town: string | null = null): Verdict[] {
+/** Judges what was proposed; `customers`: the questions that rest on nothing but a customer's words, which tell of one job and not of what the business does. Best first: how many customers have the need, then how far the nearest page is from it, then the order proposed. `town` is the one the business serves. */
+export function judged(proposed: readonly Proposed[], verdicts: readonly Judgement[], pages: readonly ReadPage[], town: string | null = null, customers: ReadonlySet<number> = new Set()): Verdict[] {
   const of = new Map(verdicts.map((verdict) => [verdict.index, verdict]));
   const rank = (i: number) => 2 * OFTEN[of.get(i)?.asked ?? "rarely"] - (of.get(i)?.page != null && of.get(i)?.is === "wider" ? 1 : 0);
   const order = proposed.map((_, i) => i).sort((a, b) => rank(b) - rank(a) || a - b);
@@ -161,7 +165,7 @@ export function judged(proposed: readonly Proposed[], verdicts: readonly Judgeme
     const verdict = of.get(i), q = worded(proposed[i]!, verdict, town ?? "", text);
     const facts = q.facts.flatMap((fact) => found(fact, pages) ?? []);
     // A question never asked is none, whatever its judgement made of it.
-    const why = says(proposed[i]!.question) ? refusal(q, proposed[i]!.question, verdict, facts) : { refused: "unsupported" as const };
+    const why = says(proposed[i]!.question) ? refusal(q, proposed[i]!.question, verdict, customers.has(i) ? [] : facts) : { refused: "unsupported" as const };
     // Two questions one page would answer are one, whichever of them was kept first.
     const twin = [...kept].some((other) => verdict?.sameAs === other || of.get(other)?.sameAs === i);
     if (why.refused === null && !twin) kept.add(i);
@@ -184,13 +188,16 @@ export async function chooseQuestion(c: CostContext, site: SiteRead): Promise<Me
       input: { task: READ_TASK, count: site.told ? FIRST_PAGE.toldQuestions : FIRST_PAGE.questions, ...(site.told ? { told: true } : {}), domain: site.domain, pages: (taken.length === 0 ? site.pages : fitted(site.pages, FIRST_PAGE.againChars)).map(({ url, title, text }) => ({ url, title, text })), ...(taken.length === 0 ? {} : { taken: taken.map((each) => ({ question: each.question, why: WHY[each.refused!] })) }) },
     });
   const judge = async (read: Read): Promise<Measured<{ verdicts: Verdict[]; proof: Passage[] }>> => {
-    const proof = proofOf(site, read.proof);
+    const proof = proofOf(site, read.proof), facts = read.questions.map((question, q) => question.facts.flatMap((fact) => found(fact, site.pages)?.words ?? []).map((words, i) => [factOf(q, i), words] as const));
     const verdicts = await llm(c, {
-      site: "first-page.judge", tier: "sonnet", schema: judgeSchema(proof.length) as z.ZodType<z.infer<typeof JUDGE_SCHEMA> & { proof?: Record<string, string> }>, locale: site.locale,
-      input: { task: JUDGE_TASK, business: { name: read.business.name, category: read.business.category, town: read.business.town }, pages: about.map((page, index) => ({ index, ...page })), questions: read.questions.map(({ question, title, facts }, index) => ({ index, question, title, facts: facts.flatMap((fact) => found(fact, site.pages)?.words ?? []) })), ...(proof.length === 0 ? {} : { proof: Object.fromEntries(proof.map((passage, i) => [nameOf(i), passage])) }) },
+      site: "first-page.judge", tier: "sonnet", schema: judgeSchema(proof.map((_, i) => nameOf(i)), site.told ? [] : facts.flat().map(([name]) => name)) as z.ZodType<z.infer<typeof JUDGE_SCHEMA> & { proof?: Record<string, string>; speaks?: Record<string, string> }>, locale: site.locale,
+      input: { task: JUDGE_TASK, business: { name: read.business.name, category: read.business.category, town: read.business.town }, pages: about.map((page, index) => ({ index, ...page })), questions: read.questions.map(({ question, title }, index) => ({ index, question, title, facts: Object.fromEntries(facts[index]!) })), ...(proof.length === 0 ? {} : { proof: Object.fromEntries(proof.map((passage, i) => [nameOf(i), passage])) }) },
     });
-    return verdicts.kind === "unmeasured" ? verdicts : { ...verdicts, value: {
-      verdicts: judged(read.questions, verdicts.value.verdicts, site.pages, read.business.town),
+    if (verdicts.kind === "unmeasured") return verdicts;
+    // What its owner typed is the business's own.
+    const { speaks } = verdicts.value, customers = new Set(facts.flatMap((each, i) => (speaks !== undefined && each.every(([name]) => speaks[name] === "customer") ? [i] : [])));
+    return { ...verdicts, value: {
+      verdicts: judged(read.questions, verdicts.value.verdicts, site.pages, read.business.town, customers),
       // What is said of another business proves nothing of this one, nor does what was not judged.
       proof: proof.filter((_, i) => verdicts.value.proof?.[nameOf(i)] === "business"),
     } };
