@@ -166,8 +166,11 @@ describe("a website that opens on one of its two names", () => {
   afterEach(() => vi.restoreAllMocks());
   const AT = new Date("2026-12-24T08:00:00.000Z");
   const BARE = "https://example.com/", WWW = "https://www.example.com/";
-  type Answer = "dns" | "refused" | "certificate" | "timeout" | "robots_disallowed" | number | { movedTo: string; then?: "dns" | "refused" };
-  const scan = async (servers: Readonly<Record<string, Answer>>) => {
+  type Answer = "dns" | "refused" | "certificate" | "waits" | "timeout" | "robots_disallowed" | number | { movedTo: string; then?: "dns" | "refused" };
+  const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+  /** `buys` is a free scan with money to spend: what it buys, and when. */
+  const scan = async (servers: Readonly<Record<string, Answer>>, buys?: string[]) => {
+    const began = Date.now(), bought = (what: string) => buys?.push(`${what} at ${Date.now() - began}`);
     const asked: string[] = [], robots: string[] = [], rows: { cacheKey: string; payload: unknown }[] = [];
     const cost = {
       recordFetch: async (call: { cacheKey: string; run: () => Promise<unknown> }) => {
@@ -175,11 +178,17 @@ describe("a website that opens on one of its two names", () => {
         rows.push({ cacheKey: call.cacheKey, payload });
         return { payload, fresh: true, costCents: 0 };
       },
-      capHit: () => true,
+      capHit: () => buys === undefined,
     } as unknown as CostContext;
     const ports = {
-      fetchDocument: async (url: string) => {
+      rankedKeywords: async () => (bought("ranked"), await wait(1_000), { kind: "unmeasured", reason: "undeterminable", at: AT }),
+      renderedPage: async () => (bought("render"), new Promise(() => undefined)),
+      fetchDocument: async (url: string, opts?: { signal?: AbortSignal }) => {
         asked.push(url);
+        if (servers[url] === "waits") {
+          await Promise.race([wait(8_000), new Promise((resolve) => opts?.signal?.addEventListener("abort", resolve))]);
+          return { ok: false, reason: "timeout", url, readAt: AT };
+        }
         const answer = servers[url] ?? 200;
         if (answer === "certificate") return { ok: false, reason: "refused", connected: true, url, readAt: AT };
         if (typeof answer === "string") return { ok: false, reason: answer, url, readAt: AT };
@@ -190,8 +199,8 @@ describe("a website that opens on one of its two names", () => {
       },
       readRobots: async (origin: string) => (robots.push(origin), { ok: false, reason: "timeout" }),
     } as unknown as MeasurePorts;
-    const read = await measureDomain(cost, { domain: "example.com", at: AT, tier: "deep" }, ports);
-    return { read, asked, robots, rows };
+    const read = await measureDomain(cost, { domain: "example.com", at: AT, tier: buys === undefined ? "deep" : "free" }, ports);
+    return { read, asked, robots, rows, took: Date.now() - began };
   };
 
   it.each(["dns", "refused"] as const)("is read on www where the bare name answers %s, stored as the same website", async (answer) => {
@@ -224,11 +233,43 @@ describe("a website that opens on one of its two names", () => {
     expect((await scan({ [BARE]: "certificate" })).read.openedAt).toBe(WWW);
   });
 
-  it("is read on www where the lookup of the bare name never comes back", async () => {
-    waiting = ["example.com"];
-    expect((await scan({ [BARE]: "timeout" })).read.openedAt).toBe(WWW);
-    waiting = ["example.com", "www.example.com"];
-    expect((await scan({ [BARE]: "timeout" })).asked).toEqual([BARE]);
+  describe("whose lookup never comes back", () => {
+    beforeEach(() => {
+      vi.useFakeTimers();
+      vi.spyOn(AbortSignal, "timeout").mockImplementation((ms) => {
+        const ends = new AbortController();
+        setTimeout(() => ends.abort(), ms);
+        return ends.signal;
+      });
+    });
+    afterEach(() => vi.useRealTimers());
+    const timed = async (servers: Readonly<Record<string, Answer>>) => {
+      const buys: string[] = [], scanning = scan(servers, buys);
+      await vi.runAllTimersAsync();
+      return { ...(await scanning), buys };
+    };
+
+    it("is read on www in the free scan's own time, and everything is bought before the stage ends", async () => {
+      waiting = ["example.com"];
+      const opened = await timed({ [BARE]: "waits" });
+      expect([opened.read.openedAt, opened.buys, opened.took]).toEqual([WWW, ["ranked at 2500"], 3_500]);
+      // Slow on www as well: the listing's report, no later than for any slow website.
+      const slow = await timed({ [BARE]: "waits", [WWW]: "waits" });
+      expect([slow.read.homeTimedOut, slow.asked, slow.buys, slow.took]).toEqual([true, [BARE, WWW], ["render at 5000", "ranked at 5000"], 8_500]);
+    });
+
+    it("ends as a slow website does where neither name is found, or the bare name is", async () => {
+      for (const names of [["example.com", "www.example.com"], []]) {
+        waiting = names;
+        const { read, asked, buys, took } = await timed({ [BARE]: "waits" });
+        expect([read.homeTimedOut, asked, buys, took]).toEqual([true, [BARE], ["render at 5000", "ranked at 5000"], 8_500]);
+      }
+    });
+
+    it("looks no name up for a website that opens at once", async () => {
+      expect((await timed({})).took).toBe(1_000);
+      expect(dns.promises.lookup).not.toHaveBeenCalled();
+    });
   });
 
   it("asks once, and reads as before, where the first name opens or moves the reader on", async () => {

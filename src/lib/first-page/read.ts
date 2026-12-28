@@ -83,7 +83,7 @@ function withoutRepeats(pages: readonly ReadPage[]): ReadPage[] {
   }));
 }
 
-/** The visitor waits, and the page is written from their own words whether or not the site opens. */
+/** The visitor waits, and the page is written from their own words whether or not the site opens: the whole of that look, robots.txt too. */
 const ADDRESS_MS = 3_000;
 
 /** The pages as one call can read them and a retry can keep them. */
@@ -102,7 +102,8 @@ export function otherScript(pages: readonly { text: string }[]): boolean {
 /** What the visitor says of their own business, in place of a site that could not be read. Its address is where it opens, if it does. */
 export async function toldSite(domain: string, sentence: string, at: Date): Promise<SiteRead> {
   const home = `https://${domain}/`;
-  const { openedAt } = await openSite(home, (url) => safeFetch(url, { ...OWN_FETCH_OPTS, timeoutMs: ADDRESS_MS }));
+  const opts = { ...OWN_FETCH_OPTS, timeoutMs: ADDRESS_MS, signal: AbortSignal.timeout(ADDRESS_MS) };
+  const { openedAt } = await openSite(home, (url) => safeFetch(url, opts));
   const text = sentence.replace(/\s+/g, " ").trim().slice(0, FIRST_PAGE.sentenceChars);
   const { country } = readLocaleSignals({ domain, html: null });
   return { domain, name: null, locale: resolveLocale({ country, language: languageOfText(text) }).locale, countryRead: country !== null, pages: [{ url: openedAt ?? home, title: "", h1: "", text, readAt: at.toISOString() }], examples: [], told: true };

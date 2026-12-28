@@ -167,9 +167,9 @@ async function readDocument(
     freshnessDays: windowDays,
     costCents: 0,
     run: async () => {
-      // A caller's own time bounds each read whole: the robots check before the page waits on the signal alone.
-      const ask = (at: string) =>
-        ports.fetchDocument(at, timeoutMs === undefined ? OWN_FETCH_OPTS : { ...OWN_FETCH_OPTS, timeoutMs, signal: AbortSignal.timeout(timeoutMs) });
+      // A caller's own time bounds the whole read, every form of the address in it: the robots check before the page waits on the signal alone.
+      const opts = timeoutMs === undefined ? OWN_FETCH_OPTS : { ...OWN_FETCH_OPTS, timeoutMs, signal: AbortSignal.timeout(timeoutMs) };
+      const ask = (at: string) => ports.fetchDocument(at, opts);
       const { outcome, openedAt } = home ? await openSite(url, ask) : { outcome: await ask(url) };
       if (outcome.ok) return toStoredDocument(outcome, openedAt);
       stash.failure = outcome;

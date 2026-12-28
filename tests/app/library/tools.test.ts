@@ -111,6 +111,9 @@ describe("the hourly brake", () => {
       );
       const page = await readPage(typed, new Headers({ "x-forwarded-for": "203.0.113.9" }), home);
       const urls = asked.mock.calls.map(([url]) => url);
+      // One limit for every form, or a slow website would hold the visitor once for each.
+      expect(new Set(asked.mock.calls.map(([, opts]) => opts?.signal)).size).toBe(1);
+      expect(asked.mock.calls[0]![1]?.signal).toBeInstanceOf(AbortSignal);
       asked.mockRestore();
       return [page.ok || page.problem === "read" || page.problem === "robots" ? page.url : null, page.ok, urls.length];
     };

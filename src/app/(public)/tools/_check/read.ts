@@ -42,6 +42,9 @@ export function pageAddress(raw: string): string | null {
   return url.toString();
 }
 
+/** The visitor waits: one limit for every form of the address, its robots.txt in it. */
+const READ_MS = 8_000;
+
 /** Read the page a visitor named, or for a tool about a whole website its home page, once, under the one hourly limit every tool shares. Never throws. */
 export async function readPage(raw: string, requestHeaders: Pick<Headers, "get">, home = false): Promise<SiteRead | NotRead> {
   const named = pageAddress(raw);
@@ -50,7 +53,8 @@ export async function readPage(raw: string, requestHeaders: Pick<Headers, "get">
   if (!(await takeLimits("tool_check", { network: networkKeyOf(requestHeaders) }))) {
     return { ok: false, problem: "limit" };
   }
-  const { outcome, openedAt } = await openSite(url, (at) => safeFetch(at, { timeoutMs: 8000, userAgent: "reachkit-measure" }));
+  const opts = { timeoutMs: READ_MS, userAgent: "reachkit-measure", signal: AbortSignal.timeout(READ_MS) } as const;
+  const { outcome, openedAt } = await openSite(url, (at) => safeFetch(at, opts));
   if (!outcome.ok) return { ok: false, problem: outcome.reason === "robots_disallowed" ? "robots" : "read", url: openedAt ?? url };
   if (outcome.html.trim() === "") return { ok: false, problem: "read", url };
   return { ok: true, url: outcome.url, status: outcome.status, html: outcome.html, headers: outcome.headers };

@@ -24,23 +24,36 @@ function otherName(url: string): string | null {
   return other.toString();
 }
 
+/** A read that has not answered by then may be waiting on a lookup that never comes back, so both names are looked up. */
+const LOOK_AFTER_MS = 2_000;
 /** A name whose lookup takes longer than this is taken as one that has no address. */
-const LOOKUP_MS = 1_000;
+const LOOKUP_MS = 500;
 const found = (url: string): Promise<boolean> => Promise.race([resolvesInDns(new URL(url).hostname), sleep(LOOKUP_MS).then(() => false)]);
+
+const HUNG = Symbol("the name asked has no answer, and the other name has one");
+/** `reading`, or `HUNG` where it is still waiting and only the other name is found. The read itself goes on. */
+async function readOrHung<T>(reading: Promise<T>, url: string, other: string | null): Promise<T | typeof HUNG> {
+  if (other === null) return reading;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const hung = new Promise<typeof HUNG>((resolve) => {
+    timer = setTimeout(() => void Promise.all([found(url), found(other)]).then(([here, there]) => (!here && there ? resolve(HUNG) : undefined)), LOOK_AFTER_MS);
+  });
+  try {
+    return await Promise.race([reading, hung]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
 /** Why nothing of the website was seen at the address asked: no such name, nothing that takes a connection, or a server that
  *  took it and gave no page, as with a certificate that is not the site's. `null` for an answer: a page, a refusal, a slow
  *  site, and a redirect, whatever became of the address it led to. */
-async function silence(outcome: FetchOutcome, asked: string): Promise<"no_name" | "closed" | "broken" | null> {
+function silence(outcome: FetchOutcome, asked: string): "no_name" | "closed" | "broken" | null {
   if (outcome.ok || outcome.url !== new URL(asked).toString()) return null;
   if (outcome.reason === "dns") return "no_name";
   if (outcome.reason === "refused") return outcome.connected === true ? "broken" : "closed";
-  // A lookup that never came back and a slow site both end as a timeout.
-  return outcome.reason === "timeout" && !(await found(asked)) ? "no_name" : null;
+  return null;
 }
-
-/** Whether the name itself was asked for in time; where it was not, the other name is looked up before a read waits on it. */
-const lookedUp = (outcome: FetchOutcome): boolean => outcome.ok || outcome.reason !== "timeout";
 
 /** Failures that say nothing of the site, so the first address's stands. */
 const SAYS_NOTHING: ReadonlySet<string> = new Set(["dns", "refused", "timeout", "blocked_by_policy"]);
@@ -54,20 +67,24 @@ export interface Opened<T> {
 
 /** Reads a website's address, and only where nothing answered there, its other forms: the other name, then `http` for a name
  *  that takes no connection on `https`. A certificate that is not the site's never leads to `http`. Where no form opens, the
- *  first one's failure stands. */
+ *  first one's failure stands. How long it may take in all is the reader's: one signal for every form. */
 export async function openSite<A = never>(url: string, read: (url: string) => Promise<FetchOutcome | A>): Promise<Opened<FetchOutcome | A>> {
-  const first = await read(url);
+  const other = otherName(url), reading = read(url);
+  const first = await readOrHung(reading, url, other);
+  if (first === HUNG) {
+    const outcome = await read(other!);
+    return isOutcome(outcome) && saysSomething(outcome) ? { outcome, openedAt: other! } : { outcome: await reading };
+  }
   if (!isOutcome(first)) return { outcome: first };
-  const why = await silence(first, url);
+  const why = silence(first, url);
   if (why === null) return { outcome: first };
   const silent = new Map([[url, why]]);
 
-  const other = otherName(url);
-  if (other !== null && (lookedUp(first) || (await found(other)))) {
+  if (other !== null) {
     const outcome = await read(other);
     if (!isOutcome(outcome)) return { outcome: first };
     if (saysSomething(outcome)) return { outcome, openedAt: other };
-    const whyOther = await silence(outcome, other);
+    const whyOther = silence(outcome, other);
     if (whyOther === null) return { outcome: first };
     silent.set(other, whyOther);
   }
@@ -79,7 +96,7 @@ export async function openSite<A = never>(url: string, read: (url: string) => Pr
     const outcome = await read(plain);
     if (!isOutcome(outcome)) break;
     if (saysSomething(outcome)) return { outcome, openedAt: plain };
-    if ((await silence(outcome, plain)) === null) break;
+    if (silence(outcome, plain) === null) break;
   }
   return { outcome: first };
 }

@@ -72,7 +72,7 @@ const checked = (sent: string) => ({
   })),
 });
 
-const world = vi.hoisted(() => ({ calls: [] as string[], down: new Set<string>(), unknown: [] as string[], harmful: [] as string[], whole: {} as object, skips: 0, adds: "", answer: "", restores: false, clean: false, looks: Infinity, tokens: 6000, mends: true, slow: false, wwwOnly: false, asked: [] as string[], free: 0, cents: 0, ledger: new Map<string, unknown>(), online: true, prompts: {} as Record<string, { system: string; user: string }> }));
+const world = vi.hoisted(() => ({ calls: [] as string[], down: new Set<string>(), unknown: [] as string[], harmful: [] as string[], whole: {} as object, skips: 0, adds: "", answer: "", restores: false, clean: false, looks: Infinity, tokens: 6000, mends: true, slow: false, wwwOnly: false, asked: [] as string[], signals: new Set<AbortSignal | undefined>(), free: 0, cents: 0, ledger: new Map<string, unknown>(), online: true, prompts: {} as Record<string, { system: string; user: string }> }));
 
 vi.mock("@anthropic-ai/sdk", () => ({
   default: class {
@@ -104,9 +104,10 @@ vi.mock("@/lib/locale/language", async (original) => {
 });
 vi.mock("@/lib/egress/safe-fetch", async (original) => ({
   ...(await original<object>()),
-  safeFetch: async (url: string) => {
+  safeFetch: async (url: string, opts?: { signal?: AbortSignal }) => {
     if (world.wwwOnly) {
       world.asked.push(url);
+      world.signals.add(opts?.signal);
       if (!url.startsWith("https://www.")) return { ok: false, reason: "refused", url, readAt: new Date() };
     }
     const html = !world.online ? undefined : SITE[url.replace("//www.", "//")];
@@ -149,7 +150,7 @@ const run = (a: Partial<FirstPageInput> = {}) =>
   firstPage({ scanId: "row", website: "muehlenbrot-beispiel.de", upTo: "page", saved, save: async (kept) => void (saved = stored(kept)), onStage: async (stage) => void stages.push(stage), ...a });
 
 beforeEach(() => {
-  Object.assign(world, { calls: [], free: 0, cents: 0, online: true, prompts: {}, unknown: [], harmful: [], whole: {}, skips: 0, adds: "", answer: "", restores: false, clean: false, looks: Infinity, tokens: 6000, mends: true, slow: false, wwwOnly: false, asked: [] });
+  Object.assign(world, { calls: [], free: 0, cents: 0, online: true, prompts: {}, unknown: [], harmful: [], whole: {}, skips: 0, adds: "", answer: "", restores: false, clean: false, looks: Infinity, tokens: 6000, mends: true, slow: false, wwwOnly: false, asked: [], signals: new Set() });
   vi.restoreAllMocks();
   world.down.clear();
   world.ledger.clear();
@@ -306,8 +307,11 @@ describe("the free first page", () => {
     expect(site().domain).toBe("muehlenbrot-beispiel.de");
     expect(site().pages.every(({ url }) => url.startsWith("https://www."))).toBe(true);
     expect(world.asked).toContain("https://www.muehlenbrot-beispiel.de/karte.xml");
+    world.signals.clear();
     expect((await run({ upTo: "read", sentence: `Mühlenbrot ist eine Bäckerei in Ottersbach. ${LAST}` })).kind).toBe("read");
     expect(site().pages.map(({ url }) => url)).toEqual(["https://www.muehlenbrot-beispiel.de/"]);
+    // One limit for that look, which its robots.txt waits on too.
+    expect([...world.signals]).toEqual([expect.any(AbortSignal)]);
   });
 
   it("writes from the visitor's own words where the website cannot be read", async () => {
