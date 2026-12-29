@@ -242,7 +242,8 @@ export default async function ComparisonPage({ params }: Params): Promise<React.
         })}
       />
       <div className={READ}>
-        <WhoDoesEachJob c={c} yours={yours} />
+        {/* A service that does every job leaves the reader none, so there is nothing to divide. */}
+        {yours.length === 0 ? null : <WhoDoesEachJob c={c} yours={yours} />}
         <div className={BAND}>
           <DoesWell c={c} />
         </div>

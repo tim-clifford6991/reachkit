@@ -355,6 +355,8 @@ export const CHROME_COPY = Object.freeze({
   "compare.group.competitors.line": "Data on the businesses you compete with.",
   "compare.group.audience": "Audience Research",
   "compare.group.audience.line": "Where your buyers spend their time.",
+  "compare.group.service": "Services That Write for You",
+  "compare.group.service.line": "They choose, write and publish pages for you, as we do.",
   "compare.group.ai": "AI Writing Tools",
   "compare.group.ai.line": "Write text when you ask. You do the rest.",
   "compare.group.data": "Search and App Data",
