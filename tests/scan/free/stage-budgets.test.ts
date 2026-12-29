@@ -22,12 +22,15 @@ import { BATTERY, CAPS, PHRASING_RESERVE_C, PRICE_BOOK, SELECTION, STAGE_BUDGETS
 import type { CostContext } from "@/lib/costs";
 import {
   MARKET_PURSE_CENTS,
-  QUESTION_SERP_RESERVE_C,
+  questionSerpReserveC,
   affordsSeed,
   twelveCentsAfter,
   withStageBudget,
 } from "@/lib/scan/budgets";
 import type { Bounds } from "@/lib/scan/ceilings";
+
+const FREE = "high" as const;
+const FREE_SERP_C = questionSerpReserveC(FREE);
 
 /** The pass's own bounds, with nothing fired — the state a stage's budget
  *  has to be able to end a stage from. `stopNow` is the real implementation's
@@ -68,7 +71,7 @@ describe("the market and the twelve share one purse (issue 835)", () => {
       .filter(([stage]) => stage !== "reading_your_market" && stage !== "asking_the_twelve")
       .reduce((total, [, b]) => total + b.cents, 0);
     expect(others + MARKET_PURSE_CENTS).toBeLessThanOrEqual(CAPS.FREE_C);
-    expect(STAGE_BUDGETS.asking_the_twelve.cents).toBeGreaterThanOrEqual(BATTERY.QUESTIONS * QUESTION_SERP_RESERVE_C);
+    expect(STAGE_BUDGETS.asking_the_twelve.cents).toBeGreaterThanOrEqual(BATTERY.QUESTIONS * FREE_SERP_C);
   });
 
   it("the twelve get what the market left of the purse — their own row at most, never below nothing", () => {
@@ -80,18 +83,25 @@ describe("the market and the twelve share one purse (issue 835)", () => {
 
   it("a pass with no questions buys a seed while the purse holds it", () => {
     const seed = PRICE_BOOK.SUGGESTIONS_COST_C;
-    expect(affordsSeed({ remainingCents: seed + 0.01, selected: 0 })).toBe(true);
-    expect(affordsSeed({ remainingCents: seed, selected: 0 })).toBe(false);
+    expect(affordsSeed({ remainingCents: seed + 0.01, selected: 0, priority: FREE })).toBe(true);
+    expect(affordsSeed({ remainingCents: seed, selected: 0, priority: FREE })).toBe(false);
   });
 
   it("a pass short of the minimum buys a seed only while the phrasing and that many SERPs still fit after it (issue 1235)", () => {
     const min = SELECTION.freeLadderMinQuestions;
-    const floor = PRICE_BOOK.SUGGESTIONS_COST_C + PHRASING_RESERVE_C + min * QUESTION_SERP_RESERVE_C;
-    expect(affordsSeed({ remainingCents: floor + 0.01, selected: 1 })).toBe(true);
-    expect(affordsSeed({ remainingCents: floor, selected: 1 })).toBe(false);
+    const floor = PRICE_BOOK.SUGGESTIONS_COST_C + PHRASING_RESERVE_C + min * FREE_SERP_C;
+    expect(affordsSeed({ remainingCents: floor + 0.01, selected: 1, priority: FREE })).toBe(true);
+    expect(affordsSeed({ remainingCents: floor, selected: 1, priority: FREE })).toBe(false);
     // More questions than the minimum: every one of them keeps its SERP.
-    expect(affordsSeed({ remainingCents: floor + 0.01, selected: min + 1 })).toBe(false);
-    expect(affordsSeed({ remainingCents: floor + QUESTION_SERP_RESERVE_C + 0.01, selected: min + 1 })).toBe(true);
+    expect(affordsSeed({ remainingCents: floor + 0.01, selected: min + 1, priority: FREE })).toBe(false);
+    expect(affordsSeed({ remainingCents: floor + FREE_SERP_C + 0.01, selected: min + 1, priority: FREE })).toBe(true);
+  });
+
+  it("a pass on the normal queue holds back that queue's price, half the high-priority one", () => {
+    expect(questionSerpReserveC("normal")).toBeCloseTo(FREE_SERP_C / 2);
+    const between = PRICE_BOOK.SUGGESTIONS_COST_C + PHRASING_RESERVE_C + BATTERY.QUESTIONS * FREE_SERP_C;
+    expect(affordsSeed({ remainingCents: between, selected: BATTERY.QUESTIONS, priority: "normal" })).toBe(true);
+    expect(affordsSeed({ remainingCents: between, selected: BATTERY.QUESTIONS, priority: FREE })).toBe(false);
   });
 
   it("a stage handed the purse reads its remaining cents from the purse, never past the pass's own", async () => {
