@@ -20,9 +20,12 @@ import { writePage } from "./write";
 /** Longer than a run takes to start: past it, one that has not is asked for again by hand. */
 const STARTS_WITHIN_MS = 120_000;
 
+/** The day a contact's link stops working. */
+const endOf = (createdAt: string): Date => new Date(Date.parse(createdAt) + FREE_PAGE.visitDays * DAY_MS);
+
 export async function ownersLink(id: string): Promise<LinkOf | null> {
   const visit = await visitOf(id);
-  return visit?.cameFrom === OWNERS ? { id, scan_id: id, domain: visit.domain, email: null } : null;
+  return visit?.cameFrom === OWNERS ? { id, scan_id: id, domain: visit.domain, email: null, endsAt: endOf(visit.createdAt) } : null;
 }
 
 /** The run to send, `there` where the website's page needs none, or why there is none now. */
@@ -71,7 +74,6 @@ export interface OwnersPage {
   readonly id: string;
   readonly domain: string;
   readonly ref: RefTag | null;
-  /** The day its link stops working. */
   readonly endsAt: Date;
   readonly state: OwnersState;
   readonly choices: readonly string[];
@@ -102,7 +104,7 @@ export async function ownersPages(now: Date): Promise<OwnersPage[]> {
       id: visit.id,
       domain: visit.domain,
       ref: refOf(visit.ref),
-      endsAt: new Date(Date.parse(visit.created_at) + FREE_PAGE.visitDays * DAY_MS),
+      endsAt: endOf(visit.created_at),
       state: stateOf(row, now),
       choices: row?.record.choices ?? [],
       question: row?.record.page?.question ?? null,
