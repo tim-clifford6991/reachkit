@@ -16,13 +16,13 @@ export const COMPARISONS: readonly Comparison[] = [...SERVICES, ...SUITES, ...CH
 
 /** The index's sections, in the order it draws them: each one's name and its line. */
 export const COMPARISON_GROUPS: readonly { group: ComparisonGroup; name: CopyKey; line: CopyKey }[] = [
-  { group: "service", name: "compare.group.service", line: "compare.group.service.line" },
   { group: "ai", name: "compare.group.ai", line: "compare.group.ai.line" },
   { group: "suite", name: "compare.group.suite", line: "compare.group.suite.line" },
   { group: "checker", name: "compare.group.checker", line: "compare.group.checker.line" },
   { group: "competitors", name: "compare.group.competitors", line: "compare.group.competitors.line" },
   { group: "audience", name: "compare.group.audience", line: "compare.group.audience.line" },
   { group: "data", name: "compare.group.data", line: "compare.group.data.line" },
+  { group: "service", name: "compare.group.service", line: "compare.group.service.line" },
 ];
 
 /** The five jobs a page takes, in the order a tool page lists them. */

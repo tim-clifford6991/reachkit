@@ -381,6 +381,7 @@ export const CHROME_COPY = Object.freeze({
   "compare.item.jobs.none": "You do none of them.",
   "compare.item.jobs.none.line": "You can still edit or stop any page.",
   "compare.item.instead": "What ReachKit does instead",
+  "compare.item.ours": "What ReachKit Does",
   "compare.item.instead.lead": "Every Monday we check what your buyers search and ask AI. Then up to {weekPages} new pages a week go live on your own web address.",
   "compare.job.choose": "Pick the topic",
   "compare.job.facts": "Give it the facts, check each claim",
