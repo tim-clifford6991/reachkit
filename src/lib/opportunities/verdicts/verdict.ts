@@ -29,17 +29,17 @@ export function verdict(reading: PageReading, now: Date): Label {
   return first !== null && first.place - (place?.value ?? best.place) >= CLIMB_PLACES ? "climbing" : "too_early";
 }
 
-/** Whether Google showed the page under half as much in its last full week as in an average week of the days before it.
- *  Pure; the label does not read it. */
-export function fell(reading: Pick<PageReading, "at" | "google">): boolean {
+/** The page's impressions in an average week before and in its last full week, where the last is under half the average;
+ *  `null` where it did not fall. Pure; the label does not read it. */
+export function fell(reading: Pick<PageReading, "at" | "google">): { before: number; now: number } | null {
   const days = googleRead(reading.google)?.days;
-  if (days === undefined) return false;
+  if (days === undefined) return null;
   const at = Date.parse(reading.at), before = FELL.filling + 7;
   const shown = (from: number, to: number): number => {
     let sum = 0;
     for (let ago = from; ago <= to; ago += 1) sum += days[new Date(at - ago * DAY_MS).toISOString().slice(0, 10)] ?? 0;
     return sum;
   };
-  const average = (shown(before, SEARCH_READING_WINDOW_D) * 7) / (SEARCH_READING_WINDOW_D - before + 1);
-  return average >= FELL.weekly && shown(FELL.filling, before - 1) < average * FELL.share;
+  const average = (shown(before, SEARCH_READING_WINDOW_D) * 7) / (SEARCH_READING_WINDOW_D - before + 1), now = shown(FELL.filling, before - 1);
+  return average >= FELL.weekly && now < average * FELL.share ? { before: Math.round(average), now } : null;
 }
