@@ -122,6 +122,19 @@ async function readGoogle(a: {
   return readings;
 }
 
+/** Whether a search names the business, accents aside; `undefined` where its profile cannot be read. */
+async function ownNameTest(siteId: string): Promise<((query: string) => boolean) | undefined> {
+  try {
+    const [{ opportunityStore }, { namesBrand }, { classifyIntent, ownBrandTokens }] = await Promise.all([import("@/lib/opportunities/store"), import("@/lib/opportunities/derive/topics"), import("@/lib/market/questions/select")]);
+    const profile = await opportunityStore().profileForSite(siteId);
+    if (profile === null) return undefined;
+    const own = ownBrandTokens(profile);
+    return (query) => classifyIntent(query, profile) === "own_brand" || own.some((name) => namesBrand(query, name));
+  } catch {
+    return undefined;
+  }
+}
+
 /** The weekly step for one site. Never throws. */
 export async function readSearchEngines(a: { siteId: string; scanId?: string; now: Date; deps?: SearchEngineDeps }): Promise<void> {
   const deps = a.deps ?? {};
@@ -198,6 +211,7 @@ export async function readSearchEngines(a: { siteId: string; scanId?: string; no
     const reannounced = due.length > 0 && (await announceHosted({ siteId: a.siteId, urls: due, at: a.now, ...(deps.announce === undefined ? {} : { send: deps.announce }) }));
     if (reannounced) log("search_engine_reannounced", { host, siteId: a.siteId, pages: due.length });
 
+    const named = await ownNameTest(a.siteId);
     for (const page of pages) {
       // Reads are counted on the pages ReachKit serves; elsewhere they are not measured.
       const counted = page.destination === "hosted" && readsError === null;
@@ -213,6 +227,7 @@ export async function readSearchEngines(a: { siteId: string; scanId?: string; no
           // A Google search visit is a referral too, never one from AI.
           aiVisits: counted ? hitsOf(page.id, ["referral"], AI_BLOG_ENGINES) : null,
           google: googleOf(page),
+          ...(named === undefined ? {} : { named }),
         },
         now: a.now,
       });

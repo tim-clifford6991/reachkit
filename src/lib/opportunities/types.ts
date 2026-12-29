@@ -382,20 +382,17 @@ export function addRejections(a: RejectionCount, b: RejectionCount): RejectionCo
 }
 
 /** Which of the one list's rules placed a row, so a plan can say why. */
-export type PlaceRule =
-  | "best"
-  // What a page's own results planned, named in place of the tier.
-  | "linked by AI: one more in its cluster";
+export type PlaceRule = "best";
 
 /** One part of a row's points, as the plan stores it. */
-/** `ai_gap` scores no row now; a stored reason may still hold it. */
+/** `ai_gap` and `linked_by_ai` score no row now; a stored reason may still hold them. */
 export type PointPart = "fit" | "demand" | "ai_gap" | "rising" | "timely" | "linked_by_ai" | "new_site" | "outsized" | "no_demand" | "no_footprint" | "works_here" | "not_working_here";
 
 /** `opportunities.plan_reason`: the points a committed row ranked by, the parts they sum from, and the rule that placed it. */
 export interface PlanReason {
   points: number;
-  /** A `works_here` or `not_working_here` part stores its content type and the judged live pages it counted. */
-  parts: { part: PointPart; n: number; kind?: ContentType; working?: number; notMoving?: number }[];
+  /** A `works_here` or `not_working_here` part stores the subject or content type it was judged on and the live pages it counted. */
+  parts: { part: PointPart; n: number; kind?: ContentType; subject?: string; working?: number; notMoving?: number }[];
   rule: PlaceRule | null;
   /** What the commit read of its research: `queued` where none is cached, `short` under its type's pass mark, by part. */
   research?: { state: "met" | "at_margin" | "queued" | "short"; R: number | null; Q: number | null; F: number | null; estWords: number | null; urls: string[]; short?: string[] };

@@ -28,8 +28,8 @@ import { setOpportunityStore } from "../../stores";
 const FROM = AT.toISOString().slice(0, 10);
 const REJECTED_SHOWN = 20;
 
-function chosen(site: PanelSite, linkedClusters: readonly string[] = []): Choice {
-  return choose({ rows: site.rows, profile: site.profile, market: site.market, topTens: new Map(), linkedClusters, at: AT, from: FROM });
+function chosen(site: PanelSite): Choice {
+  return choose({ rows: site.rows, profile: site.profile, market: site.market, topTens: new Map(), at: AT, from: FROM });
 }
 
 function render(site: PanelSite, choice: Choice): string {
@@ -131,7 +131,7 @@ function liveWeek(domain: string, absorbed: readonly number[] = []) {
   const after: OpportunityRow[] = held.map((row) => ({ ...row, absorbed_queries: [...(plan.update.find((u) => u.id === row.id)?.absorbedQueries ?? row.absorbed_queries)] }));
   const open = after.filter((row) => row.status === "open" && !gone.has(row.id));
   const pages = after.filter((row) => live.has(row.id)).map((row) => ({ url: `https://${domain}/${row.id}`, publishedAt: new Date(AT.getTime() - 5 * 86_400_000), row: readOpportunity(row) }) as unknown as OwnLivePage);
-  const choice = choose({ rows: open, profile: site.profile, market: site.market, topTens, linkedClusters: [], live: pages, at: AT, from: FROM });
+  const choice = choose({ rows: open, profile: site.profile, market: site.market, topTens, live: pages, at: AT, from: FROM });
   return { site, live, held: keyed, plan, gone, open, choice };
 }
 
@@ -161,21 +161,6 @@ describe("the goldens are the customer panel's", () => {
     const goldens = readdirSync(new URL(".", import.meta.url)).filter((file) => file.endsWith(".md"));
     expect(goldens.sort()).toEqual(domains.map((domain) => `${domain}.md`).sort());
   });
-});
-
-/** The site with its last two ready topics in a cluster an AI answer linked. */
-function withResults(site: PanelSite): PanelSite {
-  const linked = new Set(site.rows.filter((row) => row.ready).slice(-2).map((row) => row.id));
-  return { ...site, rows: site.rows.map((row) => (linked.has(row.id) ? { ...row, cluster_key: "linked" } : row)) };
-}
-
-describe("each action a page's own results take is the stored rule", () => {
-  for (const domain of [KINDS.saas!, KINDS.local!]) {
-    it(domain, async () => {
-      const site = withResults(panelSite(domain));
-      await expect(render(site, chosen(site, ["linked"]))).toMatchFileSnapshot(`./results/${domain}.md`);
-    });
-  }
 });
 
 describe("the bakery and the electrician commit pages once readiness runs over their stored topics", () => {
