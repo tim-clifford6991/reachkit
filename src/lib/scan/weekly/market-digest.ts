@@ -5,7 +5,7 @@
 // next digest retries. `running` and `failed` rows are not read; one that later finishes too small is told in a later digest.
 // The same section carries, each left out where its read fails and never holding the digest back: each paying site's daily-promise line
 // (`./promise-week`), each measured week whose Monday mail did not go out, its visits and clicks (`./visits-week`) and its untold empty days; the week's cost (`./cost-week`); the passes a health check failed on;
-// live hosted pages Google has not crawled `UNCRAWLED_AFTER_D` days after going live; and each site's market changes and how many pages used.
+// live hosted pages that fell in Google, and those not in it `UNCRAWLED_AFTER_D` days after going live; and each site's market changes and how many pages used.
 import { UNCRAWLED_AFTER_D } from "@/lib/config/constants";
 import { dbAdmin } from "@/lib/db";
 import { everyRow } from "@/lib/db/rows";
@@ -149,30 +149,44 @@ async function unmailedOf(weekStart: string, rows: readonly DigestRow[]): Promis
   }
 }
 
-type UncrawledWeek = NonNullable<MarketWeek["uncrawled"]>;
+type GoogleWeek = Pick<MarketWeek, "fell" | "uncrawled">;
 
-/** The live hosted pages Google had not crawled `UNCRAWLED_AFTER_D` days after going live, or `null` where there are
- *  none or they could not be read. */
-async function uncrawledAt(now: Date): Promise<UncrawledWeek | null> {
+/** Each site's live hosted pages that fell in Google, and those still not in it `UNCRAWLED_AFTER_D` days after the page first
+ *  went live, whichever version stands. A part with no page is absent, and so are both where they could not be read. */
+async function googleAt(now: Date): Promise<GoogleWeek> {
   try {
-    const { readingOf, uncrawled } = await import("@/lib/measure/page-reading");
-    const live = await everyRow(() => dbAdmin().from("publications").select("id, site_id, live_url, published_at, search_reading").eq("destination", "hosted").is("unpublished_at", null).order("id"));
-    if (live.error) throw new Error(live.error.message);
-    const pages = (live.data ?? []).flatMap((row) => {
-      const google = readingOf(row.search_reading)?.google;
-      const due = Date.parse(row.published_at ?? "") <= now.getTime() - UNCRAWLED_AFTER_D * DAY_MS;
-      return row.live_url !== null && due && uncrawled(google) ? [{ siteId: row.site_id, url: row.live_url, state: google!.coverageState!, published: row.published_at!.slice(0, 10) }] : [];
-    });
-    if (pages.length === 0) return null;
-    const sites = await dbAdmin().from("sites").select("id, domain").in("id", [...new Set(pages.map((page) => page.siteId))]);
-    if (sites.error) throw new Error(sites.error.message);
+    const [{ addressOf, googleRead, keptOut, readingOf, uncrawled }, { fell }] = await Promise.all([import("@/lib/measure/page-reading"), import("@/lib/opportunities/verdicts/verdict")]);
+    const [stored, sites] = await Promise.all([
+      everyRow(() => dbAdmin().from("publications").select("id, site_id, live_url, published_at, unpublished_at, search_reading").eq("destination", "hosted").not("published_at", "is", null).order("published_at").order("id")),
+      everyRow(() => dbAdmin().from("sites").select("id, domain").order("id")),
+    ]);
+    if (stored.error || sites.error) throw new Error((stored.error ?? sites.error)!.message);
     const domains = new Map((sites.data ?? []).map((site) => [site.id, site.domain]));
-    return pages
-      .map(({ siteId, ...page }) => ({ domain: domains.get(siteId) ?? "unknown", ...page }))
+    // A link or a correction puts a new version at the address, so the oldest there dates the page.
+    const first = new Map<string, string>();
+    for (const row of stored.data ?? []) if (row.live_url !== null && !first.has(addressOf(row.live_url))) first.set(addressOf(row.live_url), row.published_at);
+    const pages = (stored.data ?? []).flatMap((row) => {
+      const reading = readingOf(row.search_reading);
+      return row.unpublished_at !== null || row.live_url === null || reading === null ? [] : [{ domain: domains.get(row.site_id) ?? "unknown", url: row.live_url, reading, published: first.get(addressOf(row.live_url))!, changed: row.published_at.slice(0, 10) }];
+    });
+    const out = pages
+      .filter(({ reading: { google }, published }) => Date.parse(published) <= now.getTime() - UNCRAWLED_AFTER_D * DAY_MS && (uncrawled(google) || keptOut(google) === true))
+      .map(({ domain, url, reading, published }) => ({ domain, url, state: reading.google!.coverageState!, published: published.slice(0, 10) }))
       .sort((a, b) => a.domain.localeCompare(b.domain) || a.published.localeCompare(b.published));
+    // A reading kept from an earlier week says nothing of last week.
+    const shown = pages.filter(({ reading }) => Date.parse(reading.at) > now.getTime() - 7 * DAY_MS && (googleRead(reading.google)?.impressions ?? 0) > 0);
+    const fallen = [...new Set(shown.map((page) => page.domain))].sort().flatMap((domain) => {
+      const own = shown.filter((page) => page.domain === domain);
+      const down = own.flatMap(({ url, reading, changed }) => {
+        const fall = fell(reading);
+        return fall === null ? [] : [{ url, ...fall, changed }];
+      });
+      return down.length === 0 ? [] : [{ domain, shown: own.length, pages: down.sort((a, b) => b.before - a.before) }];
+    });
+    return { ...(fallen.length === 0 ? {} : { fell: fallen }), ...(out.length === 0 ? {} : { uncrawled: out }) };
   } catch (error) {
-    console.warn(JSON.stringify({ event: "market_digest_uncrawled_unread", error: error instanceof Error ? error.name : "unknown" }));
-    return null;
+    console.warn(JSON.stringify({ event: "market_digest_google_unread", error: error instanceof Error ? error.name : "unknown" }));
+    return {};
   }
 }
 
@@ -228,9 +242,9 @@ export async function marketWeekSection(now: Date): Promise<WeekSection> {
   const untold = await untoldBefore(weekStart);
   const costs = await costBefore(weekStart);
   const unhealthy = await unhealthyBefore(weekStart);
-  const uncrawled = await uncrawledAt(now);
+  const google = await googleAt(now);
   const changes = await changesBefore(weekStart);
-  const told = tooSmall.length > 0 || promise !== null || unmailed !== null || visits !== null || untold !== null || costs !== null || unhealthy !== null || uncrawled !== null || changes !== null;
+  const told = tooSmall.length > 0 || promise !== null || unmailed !== null || visits !== null || untold !== null || costs !== null || unhealthy !== null || Object.keys(google).length > 0 || changes !== null;
   const week: MarketWeek = {
     weekStart,
     scanIds: tooSmall,
@@ -240,7 +254,7 @@ export async function marketWeekSection(now: Date): Promise<WeekSection> {
     ...(untold === null ? {} : { untold }),
     ...(costs === null ? {} : { costs }),
     ...(unhealthy === null ? {} : { unhealthy }),
-    ...(uncrawled === null ? {} : { uncrawled }),
+    ...google,
     ...(changes === null ? {} : { changes }),
   };
   const ids = rows.map((row) => row.id);
@@ -253,7 +267,7 @@ export async function marketWeekSection(now: Date): Promise<WeekSection> {
         .in("id", ids)
         .is("market_digest_at", null);
       if (stamped.error) throw new Error(`marketWeekSection: could not stamp the week: ${stamped.error.message}`);
-      console.log(JSON.stringify({ event: "market_digest", weekStart, read: ids.length, tooSmall: tooSmall.length, promiseSites: promise?.sites.length ?? 0, unmailed: unmailed?.length ?? 0, visitsSites: visits?.sites.length ?? 0, untold: untold?.length ?? 0, costs: costs !== null, drifting: costs?.drift?.sources.length ?? 0, unhealthy: unhealthy?.length ?? 0, uncrawled: uncrawled?.length ?? 0, changesSites: changes?.sites.length ?? 0 }));
+      console.log(JSON.stringify({ event: "market_digest", weekStart, read: ids.length, tooSmall: tooSmall.length, promiseSites: promise?.sites.length ?? 0, unmailed: unmailed?.length ?? 0, visitsSites: visits?.sites.length ?? 0, untold: untold?.length ?? 0, costs: costs !== null, drifting: costs?.drift?.sources.length ?? 0, unhealthy: unhealthy?.length ?? 0, fell: google.fell?.length ?? 0, uncrawled: google.uncrawled?.length ?? 0, changesSites: changes?.sites.length ?? 0 }));
     },
   };
 }

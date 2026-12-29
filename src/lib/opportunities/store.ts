@@ -264,7 +264,7 @@ export function supabaseOpportunityStore(): OpportunityStore {
       const served = new Set((live.data ?? []).flatMap((row) => (row.unpublished_at === null ? [row.live_url] : [])));
       return (live.data ?? []).flatMap(({ id, live_url: url, published_at: publishedAt, unpublished_at: downAt, search_reading, drafts }) => {
         const o = drafts?.opportunities, reading = readingOf(search_reading);
-        return o == null || !served.has(url) ? [] : [{ url: url!, opportunityId: o.id, row: { type: o.type as OpportunityType, targetQuery: o.target_query, evidence: o.evidence as Evidence | null }, latest: latest.get(id) ?? null, publishedAt, writtenAs: drafts?.written_as ?? null, ...(downAt === null ? {} : { replaced: true as const }), ...(reading === null ? {} : { fell: fell(reading) }) }];
+        return o == null || !served.has(url) ? [] : [{ url: url!, opportunityId: o.id, row: { type: o.type as OpportunityType, targetQuery: o.target_query, evidence: o.evidence as Evidence | null }, latest: latest.get(id) ?? null, publishedAt, writtenAs: drafts?.written_as ?? null, ...(downAt === null ? {} : { replaced: true as const }), ...(reading === null ? {} : { fell: fell(reading) !== null }) }];
       });
     },
 

@@ -113,7 +113,9 @@ export interface MarketWeek {
     domain: string;
     failing: readonly { check: string; detail: string }[];
   }[];
-  // Live hosted pages Google had still not crawled a week after going live, each with Google's coverage line.
+  // Each site's live hosted pages that fell in Google, of `shown` it shows: impressions in an average week before and last week, and the day the page last changed.
+  fell?: readonly { domain: string; shown: number; pages: readonly { url: string; before: number; now: number; changed: string }[] }[];
+  // Live hosted pages still not in Google a week after going live, each with Google's coverage line.
   uncrawled?: readonly { domain: string; url: string; state: string; published: string }[];
 }
 
@@ -128,6 +130,7 @@ const COSTS_WEEK = "mail.ops.incident.costs-week" satisfies CopyKey;
 const HEALTH_WEEK = "mail.ops.incident.health-week" satisfies CopyKey;
 const UNTOLD_WEEK = "mail.ops.incident.untold-days-week" satisfies CopyKey;
 const DRIFT_WEEK = "ops.cost-drift.week" satisfies CopyKey;
+const FELL_WEEK = "ops.fell.week" satisfies CopyKey;
 const UNCRAWLED_WEEK = "ops.uncrawled.week" satisfies CopyKey;
 const UNMAILED_WEEK = "ops.unmailed.week" satisfies CopyKey;
 const VISITS_WEEK = "ops.visits.week" satisfies CopyKey;
@@ -447,6 +450,24 @@ export function weekBlocks(incident: MarketWeek): MailBlock[] {
           ...pass.failing.map(
             (failed): FactRow => ({ label: "mail.ops.incident.fact.health-check", value: `${closedName(failed.check)}: ${sentenceValue(failed.detail)}` })
           ),
+        ]),
+      }
+    );
+  }
+  if (incident.fell !== undefined) {
+    blocks.push(
+      { block: "paragraph", text: FELL_WEEK },
+      {
+        block: "facts",
+        items: incident.fell.flatMap((site): FactRow[] => [
+          { label: "mail.ops.incident.fact.site", value: closedDomain(site.domain) },
+          { label: "ops.fell.fact.site", value: copy("ops.fell.of", { fell: count(site.pages.length), shown: count(site.shown) }) },
+          ...site.pages.flatMap((page): FactRow[] => [
+            { label: "ops.uncrawled.fact.page", value: closedUrl(page.url) },
+            { label: "ops.fell.fact.before", value: count(page.before) },
+            { label: "ops.fell.fact.now", value: count(page.now) },
+            { label: "ops.fell.fact.changed", value: spokenDate(page.changed) },
+          ]),
         ]),
       }
     );
