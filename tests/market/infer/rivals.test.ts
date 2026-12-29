@@ -5,6 +5,8 @@ import "../../generate/env";
 import { describe, expect, it } from "vitest";
 import { concludeRivals, type RivalsAnswer } from "@/lib/market/infer/infer";
 import type { MarketEvidence } from "@/lib/market/infer/evidence";
+import { settleRivals } from "@/lib/market/infer/stability";
+import { EMPTY_STORED_MARKET, type MarketConclusion } from "@/lib/market/infer/types";
 
 const EVIDENCE: MarketEvidence = {
   domain: "reachkit.app",
@@ -101,4 +103,20 @@ describe("concludeRivals", () => {
     );
     expect(newsletters.map((r) => r.domain)).toEqual(["substack.com"]);
   });
+});
+
+// reachkit.app, December 2026: an earlier pass had left four of five out, and the next marked them close but another market's.
+it("a rival left out twice keeps its place until one as close takes it, or it is plainly another market", () => {
+  const four = ["tryprofound.com", "peec.ai", "otterly.ai", "beomniscient.com"];
+  const standing = [...four, "omnius.so"];
+  const settle = (candidates: Candidate[], lost: string[] = []) => {
+    const fresh = concludeRivals({ candidates }, EVIDENCE, 10);
+    const current = { category: "AI visibility content service", rivals: [] } as unknown as MarketConclusion;
+    return settleRivals({ stored: { ...EMPTY_STORED_MARKET, current, rivalsLeftOut: four, rivalsWaiting: ["new.ai"] }, standing, fresh, lost, scanId: "s", at: new Date(0) }).rivals;
+  };
+  const near = ["x.ai", "y.ai", ...four].map((domain) => product(domain, { inMarket: false, closeness: "partial" }));
+  expect([...settle([product("omnius.so"), ...near])].sort()).toEqual([...standing].sort());
+  expect(settle([product("omnius.so")])).toHaveLength(5);
+  expect(settle([product("omnius.so"), product("new.ai")])).toEqual(expect.arrayContaining(["omnius.so", "new.ai"]));
+  expect(settle([product("omnius.so")], ["peec.ai"])).not.toContain("peec.ai");
 });

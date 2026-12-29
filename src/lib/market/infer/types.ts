@@ -25,9 +25,8 @@ export interface RivalConclusion {
    * where nothing a buyer types means this product. Absent on an older rival, which is read under
    * its name. */
   searchNames?: readonly string[];
-  /** How closely it does the business's own job (SPEC §6): `partial` where it does part of the job,
-   * serves another kind of buyer, or is a free or single-purpose tool this business's buyer would
-   * not choose instead. Absent reads as direct. */
+  /** How closely it does the business's own job (SPEC §6): `partial` where the same buyer would
+   * weigh it instead, though it does the job in another way or only part of it. Absent reads as direct. */
   closeness?: "direct" | "partial";
   /** Its brand's searches a month in the market's location, the most under any of `searchNames`
    * (SPEC §6). Absent until a pass has read it. */

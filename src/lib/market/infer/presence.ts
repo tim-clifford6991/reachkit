@@ -62,12 +62,12 @@ export function seenByDomain(evidence: MarketEvidence, rivals: readonly RivalCon
  * - First the products that hold the most first-page places on the measured searches, up to
  *   `RIVAL_PRESENCE.FIRST_PAGE_PLACES` of them: who wins those searches is a rival whatever its
  *   brand's volume. Only one that does the business's own job takes such a place.
- * - Then the demand order — searched and direct, searched and partial, the rest — with a candidate
- *   the pass saw (a first-page place, or an AI answer that names it) before one it saw nowhere, and
- *   a standing rival before a new one of the same standing.
+ * - Then closest first: those that do the same job before those the buyer would weigh instead. Of
+ *   two as close, one the pass saw (a first-page place, or an AI answer that names it) before one it
+ *   saw nowhere, a searched one before one nobody searches, and a standing rival before a new one.
  *
- * `fresh` is in demand order (`byDemand`). Without `seen` — a caller that read no evidence — the
- * order is demand's alone.
+ * `fresh` is in demand order (`byDemand`). Without `seen` — a caller that read no evidence — nobody
+ * counts as unseen.
  */
 export function chooseRivals(a: {
   fresh: readonly RivalConclusion[];
@@ -81,15 +81,15 @@ export function chooseRivals(a: {
     const seen = seenOf(r);
     return a.seen === undefined || (seen !== undefined && seen.firstPage + seen.named > 0);
   };
-  const demand = (r: RivalConclusion): number => (!searched(r.volume) ? 2 : direct(r) ? 0 : 1);
   const standing = (r: RivalConclusion): boolean => a.standing?.includes(r.domain) === true;
 
   const ranked = a.fresh
     .map((rival, order) => ({ rival, order }))
     .sort(
       (x, y) =>
+        Number(!direct(x.rival)) - Number(!direct(y.rival)) ||
         Number(!present(x.rival)) - Number(!present(y.rival)) ||
-        demand(x.rival) - demand(y.rival) ||
+        Number(!searched(x.rival.volume)) - Number(!searched(y.rival.volume)) ||
         Number(!standing(x.rival)) - Number(!standing(y.rival)) ||
         x.order - y.order
     )
