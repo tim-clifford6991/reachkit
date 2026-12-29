@@ -283,7 +283,7 @@ async function withSearchTerms(a: {
       log("market_terms_unmeasured", { siteId: a.siteId, reason: read.reason, because: read.because ?? null });
       return market;
     }
-    log("market_terms", { siteId: a.siteId, searchTerm: read.value.searchTerm, terms: read.value.terms });
+    log("market_terms", { siteId: a.siteId, searchTerm: read.value.searchTerm, terms: read.value.terms, needs: read.value.needs });
     return { ...market, ...read.value };
   } catch (error) {
     log("market_terms_failed", { siteId: a.siteId, because: error instanceof Error ? error.message : String(error) });

@@ -29,6 +29,8 @@ export const SETTINGS_COPY = Object.freeze({
   "settings.answer.saved-next-page": "Saved. Pages we write from now on go live at the new time.",
   "settings.answer.saved-facts": "Saved. New pages follow it, and our next Monday check looks for live pages to correct.",
   "settings.answer.refused": "That didn’t save, so nothing changed. Try again.",
+  /** A tab opened under another account, said once it has loaded again. */
+  "settings.answer.other-account": "You’re now signed in as {email}, so this page shows that account. Anything you hadn’t saved here is gone.",
   /** A press whose request never came back — the network or the server failed, not a refusal. */
   "settings.answer.could-not-ask": "This wasn’t saved. Check your connection and press again.",
   // The badge on the card where the last change was stored: a customer who looked away from the
@@ -118,6 +120,8 @@ export const SETTINGS_COPY = Object.freeze({
   "settings.market.place.none": "Nationwide or online",
   "settings.market.place.starts-now": "Saving a new city or area checks your market and competitors there again right away. Any you set yourself stay.",
   "settings.market.place.unchanged": "Saved. That’s your current answer, so nothing changed.",
+  "settings.market.place.unplaced": "We couldn’t place this town, so results are for the whole country. Change it to one town and its state or region.",
+  "settings.market.place.unread": "Nothing saved yet. We’ll read this from your website first.",
   "settings.market.place.refused": "That isn’t the name of a city or area, so it wasn’t saved. Type a name, like Austin, TX, not a ZIP code or postcode.",
   "settings.market.not-measured-yet": "Saved. The results you see are from before this change.",
   "settings.market.saved.running": "Saved, but a check already running may miss this change. When it’s done, press Check My Market Now.",
@@ -131,11 +135,13 @@ export const SETTINGS_COPY = Object.freeze({
   "settings.market.checked": "Checked every {day}: {searches} searches, {questions} questions to AI, {competitors} competitors",
   "settings.market.next": "Next check {date}",
   "settings.market.remeasure.started": "We’re checking your market again. Your pages follow when it’s done.",
-  // The one way a market save is refused. `saveDomain` answers `unreachable` for a value that is
+  // `saveDomain` answers `unreachable` for a value that is
   // not a registrable domain and for one that does not resolve — one refusal, because the
   // customer's remedy is the same either way. A category save has no refusal: any non-empty string
   // is a market somebody could be measured in.
   "settings.market.refused.unreachable": "We can’t reach that website, so it wasn’t saved. Check the spelling.",
+  // Setup says the other two sentences of this refusal.
+  "settings.market.refused.held.yours": "If it’s yours, sign in with its email, not the one you’re signed in with.",
   // The locale, after setup.
   "settings.locale.note": "Changing it starts a new check. Older results stay, with their dates.",
   "settings.locale.place": "{place} stays as your city or area. If that’s wrong there, change it on its own line.",

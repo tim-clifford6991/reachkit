@@ -51,7 +51,8 @@ export function ownPages(
  *  stored: an empty base written over a real one would delete a reading. */
 export async function buildKnowledge(
   c: CostContext,
-  a: { siteId: string; domain: string }
+  // `newest`: a day's refresh reads each page's newest text only, never the site's history.
+  a: { siteId: string; domain: string; newest?: true }
 ): Promise<KnowledgeRead> {
   // Every read of the site's pages the ledger holds, narrowed to the pages
   // the pass's crawl has just listed: a pass inside the own-document window
@@ -59,7 +60,7 @@ export async function buildKnowledge(
   // has since taken down must not stay in the base.
   // The pages as served: whether the site is a shell is asked of them on
   // every pass, never of an earlier pass's rendered reads.
-  const served = (await readMeasuredText({ siteId: a.siteId, customerOnly: true })).filter((page) => page.rendered !== true);
+  const served = (await readMeasuredText({ siteId: a.siteId, customerOnly: true, ...(a.newest === undefined ? {} : { newest: a.newest }) })).filter((page) => page.rendered !== true);
   const held = ownPages(served, a.domain);
   // A failed read stops here: without the crawl's list, a page the site took down would supply facts again.
   const profile = await readSiteProfile(a.domain);

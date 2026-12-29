@@ -448,7 +448,7 @@ describe("a topic the customer stopped is told apart from one a gate dismissed",
     psql(["-c", `update opportunities set absorbed_queries = '{"folded into vetoed"}' where id = '${vetoed}';`]);
     await store.markDismissed(gate);
     await store.markDismissed(vetoed, { stopped: true });
-    expect(await store.dismissIfOpen(planned)).toBe(true);
+    expect(await store.stopUnwritten(planned)).toBe(true);
     expect([gate, vetoed, planned].map(stoppedOf)).toEqual([
       ["dismissed", "f"],
       ["dismissed", "t"],

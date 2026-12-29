@@ -64,12 +64,12 @@ export async function previewPlannedStop(token: string, at: Date = new Date()): 
   return { ok: true, planned: { query: row.target_query, volume: row.volume, domain, day, waitsFor, movedFrom: row.plan_reason?.moved?.from ?? null, reason: row.plan_reason ?? null } };
 }
 
-/** Stops the planned page where the preview would still offer it. */
+/** Stops the planned page where the preview would still offer it, or where a pass dismissed it after the page was opened. */
 export async function stopPlannedPage(token: string, at: Date = new Date()): Promise<PlannedPreview> {
   const preview = await previewPlannedStop(token, at);
-  if (!preview.ok) return preview;
+  if (!preview.ok && preview.reason !== "used") return preview;
   // A draft saved since the read has taken the page out of `open`, so it is not stopped.
-  if (await opportunityStore().dismissIfOpen(readPlanned(token)!.opportunityId)) return preview;
+  if (await opportunityStore().stopUnwritten(readPlanned(token)!.opportunityId)) return preview;
   return previewPlannedStop(token, at);
 }
 

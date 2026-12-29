@@ -64,6 +64,15 @@ export interface MarketSet {
   /** Present where the suggestions purchase did not answer and the questions were chosen from
    * `pool` alone — why it did not. */
   suggestionsUnread?: UnmeasuredReason;
+  /** The rows read for each of the buyer's needs. Apart from `suggestions`: they give topics, and
+   * choose no measured search, tracked prompt or footprint. */
+  needs?: readonly NeedRows[];
+}
+
+/** One need of the buyer and the searches read around it, itself first where it is searched. */
+export interface NeedRows {
+  need: string;
+  rows: readonly SuggestionRow[];
 }
 
 /**
@@ -115,16 +124,13 @@ export async function deriveMarketSet(
 
 /**
  * The window every suggestions purchase asks the vendor for: from the lowest volume step a pass may
- * walk down to, up to the proven limit (SPEC §0 *Footprint*). A purchase returns its rows largest
- * first at one price, so the bound keeps the long tail in them; it decides only which rows a capped
- * call returns, and searches above it still arrive from other rows.
+ * walk down to, no harder than the site's difficulty ceiling, and up to the proven limit only where
+ * no difficulty is known (SPEC §0 *Footprint*).
  */
 export function suggestionsWindow(ownRanked: number, proven: Proof): VolumeWindow {
   return {
     min: SELECTION.volumeSteps[SELECTION.volumeSteps.length - 1]!,
     max: qualifyingDemand(proven.volume),
-    // No harder than the site's difficulty ceiling, so the rows bought are ones a site of this
-    // footprint can win.
     maxDifficulty: difficultyCeiling(difficultyFootprint(ownRanked, proven)),
   };
 }
@@ -179,6 +185,7 @@ export function marketSetOf(a: {
   profile: Profile;
   suggestions: readonly SuggestionRow[];
   pool?: readonly PoolRow[];
+  needs?: readonly NeedRows[];
 }): MarketSet {
   let totalVolume = 0;
   for (const row of a.suggestions) totalVolume += row.volume;
@@ -187,5 +194,6 @@ export function marketSetOf(a: {
     suggestions: a.suggestions,
     totalVolume,
     ...(a.pool === undefined ? {} : { pool: a.pool }),
+    ...(a.needs === undefined || a.needs.length === 0 ? {} : { needs: a.needs }),
   };
 }

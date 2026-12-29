@@ -3,6 +3,7 @@
 // What each save writes, and what it leaves concluded.
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { setSiteLocaleStore } from "../../stores";
+import { shownPlace } from "@/lib/locale/place";
 import { writeSiteLocale } from "@/lib/locale/site";
 import { fakeDb, site } from "./harness";
 
@@ -87,8 +88,12 @@ describe("a changed answer leaves the old market's conclusion behind", () => {
     expect(await saveLocale({ siteId: "site-1", locale: { country: "US", language: "en" } })).toEqual({ ok: true, changed: false });
     db.seed("sites", [site({ market: { ...MARKET, area: { place: { name: "London", region: "Greater London, England" }, by: "read" } } })]);
     expect(await savePlace({ siteId: "site-1", place: "London, Greater London, England" })).toEqual({ ok: true, changed: false });
+    const manchester = { name: "Manchester", region: "Greater Manchester", location: "Manchester,Manchester,England,United Kingdom" };
+    db.seed("sites", [site({ market: { ...MARKET, area: { place: manchester, by: "founder", located: true } } })]);
+    expect([manchester, { name: "Hamburg", region: "Altona", location: "Hamburg,Hamburg,Germany" }].map(shownPlace)).toEqual(["Manchester, England", "Hamburg"]);
+    for (const place of ["Manchester, England", "Manchester, Greater Manchester"]) expect(await savePlace({ siteId: "site-1", place })).toEqual({ ok: true, changed: false });
     db.seed("sites", [site({ market: { current: null } })]);
-    expect(await savePlace({ siteId: "site-1", place: "" })).toEqual({ ok: true, changed: false, unread: true });
+    expect(await savePlace({ siteId: "site-1", place: "" })).toEqual({ ok: false, because: "unread" });
     expect(db.writes).toEqual([]);
   });
 
@@ -103,10 +108,10 @@ describe("a changed answer leaves the old market's conclusion behind", () => {
     await saveLocale({ siteId: "site-1", locale: { country: "GB", language: "en" } });
     expect((await stored()).stored).toMatchObject({ current: null });
     expect((await stored()).stored.area).toBeUndefined();
-    db.seed("sites", [site({ market: { ...MARKET, area: { place: { name: "Cambridge", location: "Cambridge,Massachusetts,United States" }, by: "founder", located: true } } })]);
+    db.seed("sites", [site({ market: { ...MARKET, area: { place: { name: "Cambridge", region: "Greater Boston", location: "Cambridge,Massachusetts,United States" }, by: "founder", located: true } } })]);
     expect((await declaredAnswers("site-1")).area?.by).toBe("founder");
     await saveLocale({ siteId: "site-1", locale: { country: "GB", language: "en" } });
-    expect((await stored()).stored.area).toEqual({ place: { name: "Cambridge" }, by: "founder" });
+    expect((await stored()).stored.area).toEqual({ place: { name: "Cambridge", region: "Greater Boston" }, by: "founder" });
     db.seed("sites", [site({ market: MARKET })]);
     await saveDomain({ siteId: "site-1", domain: "newname.com" });
     expect(await stored()).toMatchObject({ domain: "newname.com", stored: { current: null } });

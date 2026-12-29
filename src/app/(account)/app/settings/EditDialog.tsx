@@ -13,7 +13,7 @@ import { SAVED_COPY_KEY, type SettingAnswer } from "./panel-state";
 import type { DialogWords } from "./words";
 
 /** What a dialog's save answered: saved, with the panel's own line where its save started work, or why not. */
-export type DialogAnswer = { ok: true; said?: string | null } | { ok: false; line: string };
+export type DialogAnswer = { ok: true; said?: string | null } | { ok: false; line: React.ReactNode };
 
 const FIELD = "input:not([type=hidden]), textarea, select";
 
@@ -25,7 +25,7 @@ function Body(p: {
   children: React.ReactNode;
 }): React.JSX.Element {
   const form = useRef<HTMLFormElement>(null);
-  const [refused, act, pending] = useActionState(async (_was: string | null, data: FormData): Promise<string | null> => {
+  const [refused, act, pending] = useActionState(async (_was: React.ReactNode, data: FormData): Promise<React.ReactNode> => {
     if (p.save === undefined) return null;
     const answer = await p.save(data).catch((): DialogAnswer => ({ ok: false, line: p.words["settings.answer.refused"] }));
     if (!answer.ok) return answer.line;
@@ -59,9 +59,9 @@ function Body(p: {
       {p.children}
       <div className="modal-action mt-0 flex-wrap items-center">
         {refused === null ? null : (
-          <p role="alert" className="min-w-0 grow text-sm text-error wrap-anywhere" data-testid="dialog-refused">
+          <div role="alert" className="min-w-0 grow text-sm text-error wrap-anywhere" data-testid="dialog-refused">
             {refused}
-          </p>
+          </div>
         )}
         <button type="submit" className="btn btn-primary min-h-11" disabled={pending}>
           {pending ? <span className="loading loading-spinner loading-xs" aria-hidden /> : null}

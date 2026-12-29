@@ -2,7 +2,7 @@
 // The offer card's live parts; it holds no copy key, so the registry stays out of the public bundle.
 import type React from "react";
 import { useFormStatus } from "react-dom";
-import { Clock4 } from "lucide-react";
+import { ArrowRight, Clock4 } from "lucide-react";
 import { LAST_HOURS_MS } from "@/lib/config/constants";
 import { Clock, useSecond, type ClockUnits } from "../../../_chrome/launch-leaf";
 
@@ -10,12 +10,13 @@ import { Clock, useSecond, type ClockUnits } from "../../../_chrome/launch-leaf"
 const CARD_CHIP = "bg-base-200 rounded-box py-2 text-center text-xl font-bold max-sm:text-lg";
 
 /** Start: busy while its checkout opens, at its label's width. */
-export function StartButton(p: { label: string; className: string; submit: boolean }): React.JSX.Element {
+export function StartButton(p: { label: string; className: string; submit: boolean; arrow?: boolean }): React.JSX.Element {
   const { pending } = useFormStatus();
   return (
     <button data-ask type={p.submit ? "submit" : "button"} className={`btn btn-primary btn-block relative ${p.className}`} disabled={pending} aria-busy={pending || undefined}>
       {/* Transparent, not invisible: the label stays the button's name while it is busy. */}
       <span className={pending ? "opacity-0" : undefined}>{p.label}</span>
+      {p.arrow && <ArrowRight aria-hidden size={20} strokeWidth={1.75} className={`shrink-0 ${pending ? "opacity-0" : ""}`} />}
       {pending && <span aria-hidden className="loading loading-spinner loading-xs absolute" />}
     </button>
   );

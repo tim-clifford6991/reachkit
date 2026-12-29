@@ -7,7 +7,7 @@ import type { CoherenceVerdict } from "@/lib/market/coherence/check";
 import { EMPTY_STORED_MARKET, type MarketConclusion } from "@/lib/market/infer/types";
 import type { BatteryAnswers } from "@/lib/market/questions/matrix";
 import type { PageQuestionCandidate } from "@/lib/market/questions/tracked";
-import { marketSetOf, type MarketSet, type SuggestionRow } from "@/lib/market/questions/market-set";
+import { marketSetOf, type MarketSet, type NeedRows, type SuggestionRow } from "@/lib/market/questions/market-set";
 import type { Question } from "@/lib/market/questions/phrase";
 import type { Profile } from "@/lib/market/questions/profile";
 import type { SelectedSearch } from "@/lib/market/questions/select";
@@ -48,6 +48,8 @@ export interface Sections {
   /** Which evidence named the town a free pass measured in; `null` where it measured in none, or a paid pass settled the place. */
   placeFrom: PlaceFrom | null;
   marketRows: Measured<readonly SuggestionRow[]>;
+  /** The rows of the buyer's needs, which no selection reads. */
+  needRows: readonly NeedRows[];
   selected: SelectedSearch[];
   questions: Measured<Question[]>;
   serps: Measured<SerpResult>[];
@@ -120,6 +122,7 @@ export function resumeMarket(sections: Sections, report: StoredReport): void {
     market.kind === "unmeasured"
       ? unmeasured(market.reason, market.at)
       : { kind: market.kind, value: market.value.suggestions, at: market.at };
+  sections.needRows = market.kind === "unmeasured" ? [] : (market.value.needs ?? []);
   sections.marketFrom = report.marketFrom ?? null;
   sections.questions = report.questions;
   sections.selected =
@@ -145,6 +148,7 @@ export function freshSections(at: Date): Sections {
     marketThin: null,
     placeFrom: null,
     marketRows: unmeasured("not_attempted", at),
+    needRows: [],
     selected: [],
     sealed: false,
     questions: unmeasured("not_attempted", at),
@@ -327,7 +331,7 @@ export function marketOf(s: Sections, at: Date): Measured<MarketSet> {
     return unmeasured(s.profile.reason, at, s.marketThin ?? undefined);
   }
   if (s.marketRows.kind === "unmeasured") return marketFromPool(s, at);
-  return { kind: s.marketRows.kind, value: marketSetOf({ profile: s.profile.value, suggestions: s.marketRows.value, pool: poolOf(s) }), at };
+  return { kind: s.marketRows.kind, value: marketSetOf({ profile: s.profile.value, suggestions: s.marketRows.value, pool: poolOf(s), needs: s.needRows }), at };
 }
 
 // Google's own reader heads the pinned list, so the name is never written twice.
@@ -381,5 +385,5 @@ function marketFromPool(s: Sections, at: Date): Measured<MarketSet> {
   if (s.profile.kind === "unmeasured" || rows.kind !== "unmeasured") throw new Error("marketFromPool: a profile and unread suggestions only");
   const pool = poolOf(s);
   if (pool.length === 0 || s.selected.length === 0) return unmeasured(rows.reason, at);
-  return measured({ ...marketSetOf({ profile: s.profile.value, suggestions: [], pool }), suggestionsUnread: rows.reason }, at);
+  return measured({ ...marketSetOf({ profile: s.profile.value, suggestions: [], pool, needs: s.needRows }), suggestionsUnread: rows.reason }, at);
 }

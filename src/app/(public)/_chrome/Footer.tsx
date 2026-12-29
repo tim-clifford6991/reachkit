@@ -28,15 +28,16 @@ const LEGAL: readonly { href: string; key: "legal.privacy.title" | "legal.terms.
   { href: "/imprint", key: "legal.imprint.title" },
 ];
 
-const LEARN: readonly { href: string; key: "chrome.nav.scans" | "chrome.nav.compare" | "chrome.nav.tools" | "chrome.nav.teardowns" }[] = [
+const LEARN: readonly { href: string; key: "chrome.nav.scans" | "chrome.nav.compare" | "chrome.nav.tools" | "chrome.nav.teardowns" | "chrome.nav.statistics" }[] = [
   { href: "/scans", key: "chrome.nav.scans" },
   { href: "/compare", key: "chrome.nav.compare" },
   { href: "/tools", key: "chrome.nav.tools" },
   { href: "/teardowns", key: "chrome.nav.teardowns" },
+  { href: "/ai-search-statistics", key: "chrome.nav.statistics" },
 ];
 
 /** How many articles the footer names: full rows at two and at three across. */
-const ARTICLES_SHOWN = 12;
+const ARTICLES_SHOWN = 18;
 
 /** The articles ReachKit publishes on its own content host, their index first,
  *  as plain links Google follows from every public page. Streamed, so no public page waits on the read. */

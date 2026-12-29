@@ -15,8 +15,8 @@
 //
 // `billingStore` is exported for the suites alone: nothing in `src/` outside
 // this module imports it, which `tests/account/billing/single-gate.test.ts` holds.
-export { accessCause, accountsWithAccess, hasActiveAccess, sitesWithActiveAccess, type AccessCause } from "./gate";
-export { accessEndedAt, NO_PLAN_RUNNING, type AccessAccount } from "./status";
+export { accessCause, accountsWithAccess, hasActiveAccess, payingSitesAt, sitesWithActiveAccess, type AccessCause } from "./gate";
+export { accessEndedAt, hasEnded, NO_PLAN_RUNNING, type AccessAccount } from "./status";
 export { servingStateOf } from "./hosted-serving";
 export {
   billingSummary,
@@ -29,7 +29,7 @@ export { monthEnding, monthGot, periodEnding, type MonthGot } from "./month";
 export { PORTAL_FEATURES, portalLink, type PortalLinkResult } from "./portal";
 export { endSubscriptionNow, onRefundOrDispute, type EndSubscriptionNow } from "./end-now";
 export { applyPaidRestart, restartFromCheckout, startAgain, type RestartOutcome, type StartAgain } from "./restart";
-export { planOf, planOfUser, type PlanPrice } from "./plan-price";
+export { endedUnpaid, planOf, planOfUser, type PlanPrice } from "./plan-price";
 export {
   onSubscriptionEvent,
   openSubscription,
@@ -45,6 +45,7 @@ export {
 } from "./hosting-end";
 export { sendHostingEndNotice, type HostingNoticeOutcome } from "./hosting-notices";
 export {
+  accountsRenewing,
   billingStore,
   supabaseBillingStore,
   type BillingStore,

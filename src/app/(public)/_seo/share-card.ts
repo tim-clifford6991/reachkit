@@ -1,13 +1,14 @@
 // Which headline each public address's share picture carries, and the picture's own address.
 import { copy } from "@/lib/presentation/copy";
 import { ANSWERS, COMPARISONS, TEARDOWNS } from "../_library";
+import { STATISTICS } from "../_library/statistics";
 import { TOOLS } from "../tools/_check/tools";
 import { pictureVersion } from "./picture";
 
 const SHARE_CARD_PATH = "/share-card";
 
-/** The landing's H1 as it is served: the engine it opens on. */
-const HOME = `${copy("landing.headline")} ChatGPT`;
+/** The landing's title: its headline, closed with AI in general. */
+const HOME = `${copy("landing.headline")} AI`;
 
 /** The pages with a subject of their own; every other one shows the home's. */
 const HEADLINES: ReadonlyMap<string, string> = new Map([
@@ -18,6 +19,7 @@ const HEADLINES: ReadonlyMap<string, string> = new Map([
   ...TOOLS.map((t) => [t.path, copy(t.name)] as const),
   ["/compare", copy("compare.title", { count: COMPARISONS.length })],
   ["/teardowns", copy("teardowns.title")],
+  [STATISTICS.path, STATISTICS.title],
   ...COMPARISONS.map((c) => [`/compare/${c.slug}`, c.heading ?? c.title] as const),
   ...TEARDOWNS.map((t) => [`/teardowns/${t.slug}`, t.title] as const),
   ...ANSWERS.map((a) => [`/answers/${a.slug}`, a.title] as const),
@@ -38,7 +40,7 @@ export function sharePicture(path: string): SharePicture {
   const headline = headlineAt(path);
   const own = HEADLINES.has(path) ? path : "";
   return {
-    url: `${SHARE_CARD_PATH}${own}?v=${pictureVersion(headline)}`,
+    url: `${SHARE_CARD_PATH}${own}?v=${pictureVersion(headline, copy("turn.banner"))}`,
     alt: copy("meta.og.alt", { headline }),
   };
 }

@@ -309,10 +309,13 @@ describe("a topic merged into another", () => {
   const merged = (id: string, query: string, into: string | null, by: Dismissal["by"] = "same_question") => [id, { id, query, into, by }] as const;
   const wasX = () => row("x", X, gone);
   /** The statuses of `query`'s rows after a pass whose fit call scores every search 3 and whose merge call finds no pair, or fails. */
-  const after = async (query: string, rows: OpportunityRow[], ledger: ReturnType<typeof merged>[], a: { folded?: MemoryState["folded"]; unread?: true } = {}) => {
+  const after = async (query: string, rows: OpportunityRow[], ledger: ReturnType<typeof merged>[], a: { folded?: MemoryState["folded"]; unread?: true; same?: [string, string][] } = {}) => {
     createMock.mockImplementation(async (request: { messages: { content: string }[]; tools?: { name: string }[] }) => {
       const site = request.tools?.[0]?.name;
-      if (site === "topic-same-question" && a.unread !== true) return toolUseMessage({ pairs: [], apart: [] }, 900, 30, site);
+      if (site === "topic-same-question" && a.unread !== true) {
+        const { topics } = JSON.parse(request.messages[0]!.content) as { topics: { i: number; search: string }[] }, at = (search: string) => topics.findIndex((topic) => topic.search === search);
+        return toolUseMessage({ pairs: (a.same ?? []).map(([search, sameAs]) => ({ i: at(search), sameAs: at(sameAs) })), apart: [] }, 900, 30, site);
+      }
       if (site !== FIT_CALL_SITE) throw new Error("no model for this call");
       const { searches } = JSON.parse(request.messages[0]!.content) as { searches: { i: number }[] };
       return toolUseMessage({ scores: searches.map(({ i }) => ({ i, fit: 3, fact: 0, angles: [] })) }, 900, 300, FIT_CALL_SITE);
@@ -342,6 +345,22 @@ describe("a topic merged into another", () => {
 
   it.each(["top_ten", "key"] as const)("is not stopped with one it was only folded into by %s", async (by) => {
     expect(await after(X, [row("y", Y, stopped)], [], { folded: [{ query: X, into: "y", by }] })).toEqual(["open"]);
+  });
+
+  it("is not proposed in other words once stopped, and an open topic asking the same goes with the stop", async () => {
+    expect(await after(X, [row("y", Y, stopped), row("z", OTHER, {})], [], { same: [[X, Y]] })).toEqual([]);
+    expect(state.rows.find((one) => one.id === "z")!.status).toBe("open");
+    expect(await after(OTHER, [], [], { same: [[OTHER, Y]] })).toEqual(["dismissed"]);
+  });
+
+  it("joins the open topic it was judged one with where a stopped one named beside it was judged apart", async () => {
+    const was = row("y", Y, stopped), apart = { ...was, evidence: { ...(was.evidence as object), apart: [X] } };
+    expect(await after(X, [apart, row("z", OTHER, {})], [], { same: [[X, OTHER], [X, Y]] })).toEqual([]);
+    expect(state.rows.find((one) => one.id === "z")).toMatchObject({ status: "open", absorbed_queries: [X] });
+  });
+
+  it("stopped just after a pass merged it away, takes the topic it was judged one with, with no new judgement", async () => {
+    expect(await after(X, [row("y", Y, stopped), row("x", X, {})], [merged("y", Y, "x")], { unread: true })).toEqual(["dismissed"]);
   });
 
   it("a stopped service leaves another the market calls by the same name", async () => {

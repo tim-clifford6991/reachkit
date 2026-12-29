@@ -66,10 +66,6 @@ export interface OpportunityStore {
   siteZone(siteId: string): Promise<string>;
   /** Q8: every draft of the site, newest first, with its row and what its pack's research read. Optional: absent reads none. */
   draftsOnTopics?(siteId: string): Promise<readonly DraftOnTopic[]>;
-  /** The site's pages a tracked prompt's answer cited in the four weeks ending at `at`, from stored passes; nothing is bought. */
-  citedPages(siteId: string, at: Date): Promise<readonly string[]>;
-  /** The clusters of the site's live pages at any of `urls`. */
-  clustersAt(siteId: string, urls: readonly string[]): Promise<readonly string[]>;
   /** The top tens the given scans bought, by `queryKey`, a later scan's over an earlier one's; never the whole report. */
   topTens(scanIds: readonly string[]): Promise<ReadonlyMap<string, readonly string[]>>;
   /** The same top tens with each result's domain, address and title, and when the scan bought them. */
@@ -138,7 +134,7 @@ export interface OpportunityStore {
     /** When the market in force was concluded. Absent or `null` reads as never changed. */
     adoptedAt?: string | null;
   }>;
-  /** SPEC §6: each live version of the site's pages, oldest first, with its row and its own latest Monday verdict. */
+  /** SPEC §6: each version of the site's live pages, oldest first, with its row, its own latest Monday verdict and whether it fell. */
   judgedVersions(siteId: string): Promise<readonly JudgedVersion[]>;
   /** A row whose acceptance test passed: its status moves to `done`. */
   markDone(opportunityId: string): Promise<void>;
@@ -150,9 +146,9 @@ export interface OpportunityStore {
   /** A row whose draft the customer stopped: `open` or `queued` moves to `dismissed`, and `done`
    * stays done (SPEC §7). */
   markDismissed(opportunityId: string, a?: { stopped: true }): Promise<void>;
-  /** A planned page the customer stopped: `open` moves to `dismissed` in one
-   *  conditional update, and `true` says it moved. */
-  dismissIfOpen(opportunityId: string): Promise<boolean>;
+  /** A planned page the customer stopped: in one conditional update `open` moves to `dismissed`, a row a pass dismissed
+   *  meanwhile keeps the stop too, and `true` says it was recorded. */
+  stopUnwritten(opportunityId: string): Promise<boolean>;
   /** A row whose draft the generator stopped for the last time, or whose stopped draft the founder
    * skipped (SPEC §7): it is `open` and not ready (`resting`) until `until`. `open` and `queued`
    * move; `done` and `dismissed` stay. */

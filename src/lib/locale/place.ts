@@ -84,10 +84,28 @@ export function placeText(place: Place | null | undefined): string {
   return place == null ? "" : place.region === undefined ? place.name : `${place.name}, ${place.region}`;
 }
 
-/** Whether two answers are one place, both as the field reads them back, so a stored place saved untouched is no change. */
+/** A place as the customer reads it back. Once the search vendor's list holds it, a region that list does not know gives way to the first
+ *  listed part that is not the city's own name: "Manchester, Greater Manchester" reads "Manchester, England"; a short code ("TX") stands. */
+export function shownPlace(place: Place | null | undefined): string {
+  if (place?.location === undefined || place.region === undefined || /^\p{L}{2,3}$/u.test(place.region)) return placeText(place);
+  const region = folded(place.region);
+  const [listed = "", ...within] = place.location.split(",");
+  if (within.some((part) => folded(part) === region)) return placeText(place);
+  const own = [listed, place.name].map(folded);
+  const other = within.slice(0, -1).find((part) => !own.includes(folded(part)));
+  return other === undefined ? place.name : `${place.name}, ${other}`;
+}
+
+/** Whether the place was looked up and the search vendor's list could not say which it is, so results are the whole country's. */
+export function isUnplaced(area: ServingArea | undefined): boolean {
+  return area?.located === true && area.place !== null && area.place.location === undefined;
+}
+
+/** Whether two answers are one place, as given or as the field reads them back, so a stored place saved untouched is no change. */
 export function samePlace(a: Place | null, b: Place | null): boolean {
-  const read = (place: Place | null): string => placeText(placeOf(placeText(place))).toLowerCase();
-  return read(a) === read(b);
+  const read = (place: Place | null): string[] => [placeText(place), shownPlace(place)].map((said) => placeText(placeOf(said)).toLowerCase());
+  const other = read(b);
+  return read(a).some((said) => other.includes(said));
 }
 
 /** The stored value, read defensively: anything else is "not read yet". */

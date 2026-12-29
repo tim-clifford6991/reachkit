@@ -56,6 +56,7 @@ export function storeOf(scans: readonly FixtureScan[], sites: StoredSiteRow[] = 
   const sitesWritten: SiteWrite[] = [];
   const namesWritten: ProfileNameWrite[] = [];
   const store: RescoreStore = {
+    scoredSites: async () => new Set(sites.map((site) => site.id)),
     scans: async () => [...rows.values()].map((r) => structuredClone(r)),
     report: async (ref) => structuredClone(rows.get(ref.id) ?? null),
     homeReads: async (domain) => reads.get(domain) ?? [],

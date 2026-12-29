@@ -14,6 +14,7 @@ const LONG = 3;
 function headOf(fact: FactRow, held: boolean): string {
   const { n, left } = fact, one = n === 1;
   if (fact.stands === "stopped") return copy("publish.veto.done.head");
+  if (fact.stands === "dropped") return copy("publish.veto.fact.dropped");
   if (fact.stands === "left") return leftLine(left.length);
   if (fact.stands === "changed") return copy(one ? "mail.weekly.fact.done.one" : "mail.weekly.fact.done", { n });
   if (held) return copy(one ? "mail.weekly.fact.paused.one" : "mail.weekly.fact.paused", { n });
@@ -60,7 +61,7 @@ function Fact(p: { fact: FactRow; held: boolean }): React.JSX.Element {
   const { fact } = p, { n, changed, left, stands, said } = fact, id = `fact-${fact.key}`, head = headOf(fact, p.held);
   return (
     <li className="list-row flex min-w-0 flex-col gap-3 p-4 sm:p-5" data-testid="overview-fact" data-stands={stands}>
-      <Row id={id} head={head} source={copy(`mail.weekly.fact.${said.arm}`, said.vars)} pages={changed.length + left.length}>
+      <Row id={id} head={head} source={stands === "dropped" ? copy("publish.veto.fact.about", { old: fact.old }) : copy(`mail.weekly.fact.${said.arm}`, said.vars)} pages={changed.length + left.length}>
         {changed.map((page) => (
           <Page key={page.draftId} page={page}>
             <FactSentences before={page.before} after={page.after} live={stands === "changed"} />

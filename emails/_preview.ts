@@ -21,7 +21,7 @@ export async function previewDocument(kind: MailKind): Promise<ReactNode> {
 }
 
 /** One of the Monday mail's sample weeks — a state of the `weekly` kind above, filed in `variants/`. */
-export async function previewWeek(week: "page" | "hard" | "first"): Promise<PreviewMail> {
+export async function previewWeek(week: "page" | "hard" | "first" | "waits" | "connect" | "broken"): Promise<PreviewMail> {
   const { composeWeekly } = await import("../tests/mail/preview/kinds");
   return composeWeekly(week);
 }

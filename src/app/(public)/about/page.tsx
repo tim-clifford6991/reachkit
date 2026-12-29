@@ -3,7 +3,7 @@
 //
 // Board `PubAbout`: the lead and who builds it, why it exists with the
 // before and now pictures, the rules, a real site and one score ask. The founder's name and place, the newest page of
-// ReachKit's own blog and the listed example report are read from stored
+// ReachKit's own blog and the public example report are read from stored
 // rows (`_how/examples.ts`); where none is stored, that line is not drawn
 // and the imprint still names the operator.
 import type React from "react";

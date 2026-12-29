@@ -774,11 +774,8 @@ export function seedLongReadAs(): void {
 }
 
 /**
- * The ledger the owner's cost page reads (issue 1478): a week of the
- * sweep account's own calls, a free scan's, and what the vendors billed,
- * so `/app/costs` is measured with every table holding rows — including a
- * week holding a day over the cap and a day past the warning, so every badge
- * the board draws is drawn.
+ * The ledger the owner's cost page reads: a week of the sweep account's calls, a free scan's, what the vendors billed,
+ * and the publisher as a paying customer at a loss whose price Stripe never gives, so every table and that badge are drawn.
  */
 export function seedLedger(): void {
   const [ownScan] = rows(`select id from scans where site_id = '${LIVE_ACCOUNT.siteId}' order by created_at limit 1;`);
@@ -812,6 +809,8 @@ export function seedLedger(): void {
       `('stripe', '2026-08-01', 'fixed', 99, 'eur', 'stripe_fees'), ` +
       `('vercel', '2026-08-01', 'fixed', null, 'usd', 'not_reported');`
   );
+  sql(`update users set stripe_subscription_id = 'sub_sweep_loss', created_at = '2026-08-01' where id = '${PUBLISHER_ACCOUNT.userId}'; update sites set created_at = '2026-08-01' where id = '${PUBLISHER_ACCOUNT.siteId}';
+    insert into fetches (scan_id, source, cache_key, policy_version, reserved_cents, cost_cents, payload, created_at, activity, draft_id) select id, 'generate.write', 'sweep-loss', 1, 6000, 6000, '{"parseOutcome":"success"}', '${new Date(at - 60 * 60 * 1000).toISOString()}', 'draft', '${PUBLISHER_PAGE.draftId}' from scans where site_id = '${PUBLISHER_ACCOUNT.siteId}';`);
 }
 
 /**

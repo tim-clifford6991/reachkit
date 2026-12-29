@@ -4,7 +4,7 @@ import type { CopyPartition } from "../registry.ts";
 
 export const LANDING_COPY = Object.freeze({
   /** The why badge over the hero's title, and the title's catch words: substrings of `landing.headline`, split by `|`. */
-  "landing.hero.why": "Your Buyers Ask ChatGPT. Does It Mention You?",
+  "landing.hero.why": "Your Buyers Ask AI. Does It Mention You?",
   "landing.headline.mark": "Found|Mentioned",
   /** Every other public head's catch words, each a substring of its title key (DESIGN *Catch words*). */
   "how.headline.mark": "We Write Your Pages",
@@ -13,7 +13,10 @@ export const LANDING_COPY = Object.freeze({
   "compare.title.mark": "ReachKit",
   "tools.title.mark": "Free",
   "gallery.heading.mark": "in the Open",
-  "landing.hero.or": "or",
+  "landing.hero.or": "or have it all done for you",
+  /** The hero's paid offer: what is bought, and the button that opens the checkout. */
+  "landing.hero.paid": "Up to {weekPages} new pages, live every week",
+  "landing.hero.paid.start": "Put My Pages Live",
   /** The two lines under Start, one tick each. */
   "landing.hero.offer.free": "Free report. Free first page.",
   "landing.hero.offer.quick": "No account. Under a minute.",

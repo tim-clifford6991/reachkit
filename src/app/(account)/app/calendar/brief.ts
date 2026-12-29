@@ -4,7 +4,7 @@ import { TOO_EARLY_WEEKS } from "@/lib/config/constants";
 import { hostOf } from "@/lib/host";
 import { copy } from "@/lib/presentation/copy";
 import type { Evidence, PlanReason, PointPart } from "@/lib/opportunities/types";
-import { judgedOf, WHY_LINE, whyOf, writtenDay } from "@/lib/opportunities/why";
+import { isSearched, isTopFit, judgedOf, WHY_LINE, whyOf, writtenDay } from "@/lib/opportunities/why";
 import { formatCount } from "../_shell/format";
 
 /** One sentence; `link` is a passage inside it that opens its source, with the words that follow it. */
@@ -46,12 +46,12 @@ function sentenceOf(part: PlanReason["parts"][number], evidence: Evidence): stri
   const trend = evidence.family === "write" || evidence.family === "earn" ? evidence.trend : undefined;
   switch (part.part) {
     case "fit":
-      return copy(part.n >= 3 ? "calendar.reason.fit" : "calendar.reason.fit.helps");
+      return copy(isTopFit(part) ? "calendar.reason.fit" : "calendar.reason.fit.helps");
     case "demand": {
-      const asked = part.n < 2 ? write?.askedBeside : undefined;
+      const asked = isSearched(part) ? undefined : write?.askedBeside;
       const seen = asked === undefined ? null : dayOf(asked.serpAt);
       if (asked !== undefined && seen !== null) return copy("calendar.reason.asked.where", { term: asked.term, date: seen });
-      return copy(part.n >= 2 ? "calendar.reason.searched" : "calendar.reason.asked");
+      return copy(isSearched(part) ? "calendar.reason.searched" : "calendar.reason.asked");
     }
     case "ai_gap":
       // A `ranked` win is a Google place, not an AI answer.

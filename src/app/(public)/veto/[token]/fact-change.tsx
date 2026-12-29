@@ -19,14 +19,14 @@ const SIGN_IN = (): string => copy("chrome.nav.signin");
 
 const day = (at: Date, zone: string): string => formatMailDayMonth(localDay(at, zone));
 
-/** The set's state as the page's own refusals read it: stopped is used, published is past its time. */
+/** The set's state as the page's own refusals read it: stopped is used, published or dropped is past its time. */
 function asRead(read: FactStopRead | null): Exclude<Read, { ok: true }>["reason"] | null {
   if (read === null) return "failed";
   if (!read.ok && (read.reason === "unknown" || (read.reason === "closed" && read.at === null))) return "unknown";
-  return read.ok ? null : read.reason === "closed" ? "expired" : "used";
+  return read.ok ? null : read.reason === "used" ? "used" : "expired";
 }
 
-/** The ask, Stopped, already used, closed, failed, or a link we can't use. */
+/** The ask, Stopped, already used, dropped by ReachKit, closed, failed, or a link we can't use. */
 export function FactChange(p: { token: string; read: FactStopRead | null; pressed: boolean }): React.JSX.Element {
   const token = p.token;
   async function stop(): Promise<void> {
@@ -39,7 +39,7 @@ export function FactChange(p: { token: string; read: FactStopRead | null; presse
   if (read === null || !read.ok || reason !== null) {
     const { head, line, icon } = refusal(reason ?? "unknown");
     if (read?.ok === false && read.reason === "used" && p.pressed) return <Told confirmed head={copy("publish.veto.done.head")} line={null} message={copy("publish.veto.fact.done")} page={null} signIn={SIGN_IN()} />;
-    const message = read?.ok === false && read.reason === "used" ? copy("publish.veto.fact.used") : read?.ok === false && read.reason === "closed" && read.at !== null ? copy("publish.veto.fact.closed", { date: day(read.at, read.zone) }) : line;
+    const message = read?.ok === false && read.reason === "used" ? copy("publish.veto.fact.used") : read?.ok === false && read.reason === "dropped" ? copy("publish.veto.fact.dropped") : read?.ok === false && read.reason === "closed" && read.at !== null ? copy("publish.veto.fact.closed", { date: day(read.at, read.zone) }) : line;
     return <Told head={head} message={message} icon={icon} page={null} signIn={SIGN_IN()} retry={read === null ? retryPath(token, p.pressed) : undefined} />;
   }
 

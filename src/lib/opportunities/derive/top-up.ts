@@ -1,5 +1,5 @@
 // SPEC §7 *Pages left*: a weekly pass short of WEEK_RESEARCH.rowsMax writable rows offers the site's stored, measured searches,
-// right-sized first, to the pass's one fit call, so a short week fills from evidence and a dry one says which sources it tried.
+// the most searched it can win first, to the pass's one fit call, so a short week fills from evidence and a dry one says which sources it tried.
 import { WEEK_RESEARCH } from "@/lib/config/constants";
 import type { MarketConclusion } from "@/lib/market/infer/types";
 import { classifyIntent } from "@/lib/market/questions/select";
@@ -9,7 +9,7 @@ import { brandTokensOf, clusterKey, queryKey, sameTopic, type TopicOf } from "..
 import { searchBand } from "../winnability/band";
 import { proofOf } from "../winnability/bars";
 import { OUTSIZED, type Winnability } from "../types";
-import { namesOwnOnly, rivalBrandOnly, sourceOf, thingsOf, type AskedTopic, type ProposedTopic } from "./topics";
+import { namesOwnOnly, rivalBrandOnly, sourceOf, storedSearches, thingsOf, type AskedTopic, type ProposedTopic } from "./topics";
 
 /** 1: a stored keyword row; 3: a question asked or written that a stored row prices. */
 export type TopUpSource = 1 | 3;
@@ -51,21 +51,17 @@ type TopUpArgs = {
 /** Three offers a missing row, as the fit call refuses some, inside the room the call has left. */
 const wanted = (a: Pick<TopUpArgs, "max" | "record">) => Math.max(0, Math.min(a.max, 3 * (WEEK_RESEARCH.rowsMax - a.record.have)));
 
-/** Pure. The searches a short site's top-up offers: written and asked questions first, then stored rows; in each,
- *  winnable before reach before outsized, then by volume. */
+/** Pure. The searches a short site's top-up offers: the most searched first, one too big for the site after the rest. */
 export function topUpTopics(a: TopUpArgs): TopUpTopic[] {
   if (!a.record.fired) return [];
   const brands = [...a.own, ...a.rivals];
   const profile = a.report.market.kind === "unmeasured" ? null : a.report.market.value.profile;
-  const stored = new Map<string, { volume: number; difficulty: number | null }>();
-  const keep = (query: string, volume: number, difficulty: number | null = null) => volume > 0 && !stored.has(queryKey(query)) && stored.set(queryKey(query), { volume, difficulty });
-  for (const row of a.report.market.kind === "unmeasured" ? [] : a.report.market.value.suggestions) keep(row.keyword, row.volume, row.difficulty ?? null);
-  for (const term of a.market?.terms ?? []) if (term.polluted !== true) keep(term.term, term.volume);
-  for (const [search, volume] of Object.entries(a.market?.demand?.searches ?? {})) keep(search, volume);
+  const stored = storedSearches(a);
   const offers: { query: string; topUp: TopUpSource; asked?: AskedTopic }[] = [
     ...a.written.map((query) => ({ query, topUp: 3 as const })),
     ...a.asked.map((topic) => ({ query: topic.query, topUp: 3 as const, asked: topic })),
-    ...[...stored.keys()].map((query) => ({ query, topUp: 1 as const })),
+    // A row only ranked for prices a topic and is never one: a big page off the market would take the fit call's room.
+    ...[...stored].flatMap(([query, row]) => (row.rankedOnly ? [] : [{ query, topUp: 1 as const }])),
   ];
 
   const seen = new Set(a.taken.map(queryKey));
@@ -88,8 +84,7 @@ export function topUpTopics(a: TopUpArgs): TopUpTopic[] {
     else if (a.dismissed?.(key, read!.volume) === true) a.record.rejected.dismissed += 1;
     else out.push({ query: key, source: sourceOf(key, { brands }), volume: read!.volume, difficulty: read!.difficulty, rival: null, topUp: offer.topUp, band, ...(offer.asked === undefined ? {} : { asked: { term: offer.asked.term, serpAt: offer.asked.serpAt } }) });
   }
-  const order = (topic: TopUpTopic) => Number(topic.topUp === 1) * 10 + ["winnable", "reach", OUTSIZED].indexOf(topic.band);
-  const ranked = out.sort((x, y) => order(x) - order(y) || (y.volume ?? 0) - (x.volume ?? 0));
+  const ranked = out.sort((x, y) => Number(x.band === OUTSIZED) - Number(y.band === OUTSIZED) || (y.volume ?? 0) - (x.volume ?? 0));
   // An offer the collapse would fold into a held, taken or better offer goes after every distinct one, so the fit call's room holds topics.
   const brandTokens = brandTokensOf(a.report), topicOf = (query: string | null): TopicOf => ({ targetQuery: query, clusterKey: clusterKey(query, brandTokens, a.market), absorbedQueries: [] });
   const joined = [...a.held.map((row) => ({ ...row, clusterKey: topicOf(row.targetQuery).clusterKey })), ...a.taken.map(topicOf)];

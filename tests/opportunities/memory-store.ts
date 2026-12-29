@@ -40,9 +40,6 @@ export interface MemoryState {
   /** The site's own drafted pages, newest first (issue 1209); absent reads
    *  as none. */
   drafted?: DraftedPage[];
-  /** The site's own pages a tracked AI answer cited in the last four weeks
-   *  (issue 1146); absent reads as none. */
-  cited?: string[];
   /** The on-demand recommits recorded, one per date; absent reads as none. */
   recommits?: { siteId: string; date: string }[];
   /** The `week_start` of the site's last measured weekly pass; absent reads as none. */
@@ -188,10 +185,6 @@ export function memoryStore(state: MemoryState): OpportunityStore {
 
     async draftedPages(_siteId, limit) {
       return (state.drafted ?? []).slice(0, limit);
-    },
-
-    async citedPages() {
-      return state.cited ?? [];
     },
 
     async topTens() {
@@ -350,9 +343,9 @@ export function memoryStore(state: MemoryState): OpportunityStore {
       state.statusChangedAt.set(row.id, state.now);
     },
 
-    async dismissIfOpen(opportunityId) {
+    async stopUnwritten(opportunityId) {
       const row = state.rows.find((r) => r.id === opportunityId);
-      if (row === undefined || row.status !== "open") return false;
+      if (row === undefined || (row.status !== "open" && row.status !== "dismissed")) return false;
       row.status = "dismissed";
       row.stopped = true;
       state.statusChangedAt.set(row.id, state.now);
@@ -392,10 +385,6 @@ export function memoryStore(state: MemoryState): OpportunityStore {
 
     async refreshPages() {
       return state.livePages ?? [];
-    },
-
-    async clustersAt() {
-      return [];
     },
 
     async topTenRows() {

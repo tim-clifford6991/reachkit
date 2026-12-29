@@ -62,6 +62,16 @@ describe("the planned stop", () => {
   });
 });
 
+describe("a pass that merges the topic away while the stop page is open", () => {
+  const merge = () => void (db.rows("opportunities")[0]!.status = "dismissed");
+  it.each([["before the press", merge, null], ["during it", () => {}, merge]])("%s, the stop is still recorded", async (_, before, during) => {
+    before();
+    onSiteRead = during;
+    await stopPlannedPage(token, NOW);
+    expect(db.rows("opportunities")[0]).toMatchObject({ status: "dismissed", stopped: true });
+  });
+});
+
 describe("saving the day's draft", () => {
   it("saves no draft for a page stopped while it was written", async () => {
     expect(await stopPlannedPage(token, NOW)).toMatchObject({ ok: true });

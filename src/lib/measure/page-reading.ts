@@ -210,6 +210,15 @@ interface Variant {
   weeks?: number;
 }
 
+/** The best search other than its own a page earns on. */
+export interface OtherSearch {
+  query: string;
+  place: number;
+  source: PlaceSource;
+  /** Its impressions over the window, where Search Console placed it. */
+  impressions?: number;
+}
+
 /** The date each step was first reached; a step not yet reached is absent. */
 export interface Reached {
   found?: string;
@@ -334,6 +343,8 @@ export interface PageReading {
   aiReads: number | null;
   /** Other searches the page was seen on, best first. */
   variants: Variant[];
+  /** The best other search it holds `TRACKED_DEPTH` or better on, never one naming the business; absent where none does. */
+  other?: OtherSearch;
   reached: Reached;
   google: GoogleReading | null;
   /** Weekly readings in a row whose coverage line kept the page out of the index; absent is none. */
@@ -354,8 +365,7 @@ function engineOf(value: unknown): GoogleReading | null {
   if (!isNumber(e.impressions)) {
     const unread = e.unread as unknown;
     if (!(GOOGLE_UNREAD as readonly unknown[]).includes(unread)) return null;
-    if (unread !== "property_new") return { unread: unread as GoogleUnread };
-    return { unread, indexed: typeof e.indexed === "boolean" ? e.indexed : null, lastCrawl: isText(e.lastCrawl) ? e.lastCrawl : null, ...statedOf({ ...e }) };
+    return { unread: unread as GoogleUnread, indexed: typeof e.indexed === "boolean" ? e.indexed : null, lastCrawl: isText(e.lastCrawl) ? e.lastCrawl : null, ...statedOf({ ...e }) };
   }
   return {
     ...(e.unread === "inspect_unread" ? { unread: e.unread } : {}),
@@ -367,6 +377,7 @@ function engineOf(value: unknown): GoogleReading | null {
     bestQuery: isText(e.bestQuery) ? e.bestQuery : null,
     ...(e.shownLately === true ? { shownLately: true as const } : {}),
     ...(Array.isArray(e.queries) ? { queries: e.queries.filter((q) => isText(q?.query) && isNumber(q.impressions) && isNumber(q.clicks) && isNumber(q.position)) } : {}),
+    ...(typeof e.days === "object" && e.days !== null ? { days: Object.fromEntries(Object.entries(e.days).filter(([, shown]) => isNumber(shown))) } : {}),
     ...statedOf({ ...e }),
   };
 }
@@ -378,6 +389,7 @@ export function readingOf(value: unknown): PageReading | null {
   const place = r.place as Partial<Place> | null | undefined;
   const first = r.first as { at?: unknown; place?: unknown } | null | undefined;
   const best = r.best as { at?: unknown; place?: unknown } | null | undefined;
+  const other = r.other as Partial<OtherSearch> | null | undefined;
   const reached: Reached = {};
   const storedReached = (typeof r.reached === "object" && r.reached !== null ? r.reached : {}) as Record<string, unknown>;
   for (const key of REACHED_KEYS) {
@@ -401,11 +413,32 @@ export function readingOf(value: unknown): PageReading | null {
           .filter((v): v is Variant => isText((v as { query?: unknown })?.query) && isNumber((v as { place?: unknown })?.place))
           .slice(0, VARIANTS_MAX)
       : [],
+    ...(other != null && isText(other.query) && isNumber(other.place) && PLACE_SOURCES.includes(other.source as PlaceSource)
+      ? { other: { query: other.query, place: other.place, source: other.source as PlaceSource, ...(isNumber(other.impressions) ? { impressions: other.impressions } : {}) } }
+      : {}),
     reached,
     google: engineOf(r.google),
     ...(isNumber(r.unindexedWeeks) && r.unindexedWeeks > 0 ? { unindexedWeeks: r.unindexedWeeks } : {}),
     ...(isText(r.reannounced) ? { reannounced: r.reannounced } : {}),
   };
+}
+
+/** Whether the stored JSON says Google has the page, in a whole reading or in one holding only the daily step's facts. */
+export const storedIndexed = (stored: unknown): boolean => (stored as { google?: { indexed?: unknown } | null } | null)?.google?.indexed === true;
+
+/** The day a page was first read as indexed, kept once; absent for a page on Google before any day was kept. */
+export function indexedOnOf(stored: unknown, indexed: boolean | null | undefined, now: Date): { indexedOn?: string } {
+  const kept = (stored as { indexedOn?: unknown } | null)?.indexedOn;
+  if (isText(kept)) return { indexedOn: kept };
+  const already = storedIndexed(stored) || onGoogleSince(readingOf(stored)) !== null;
+  return indexed === true && !already ? { indexedOn: now.toISOString().slice(0, 10) } : {};
+}
+
+/** The stored JSON with Google's index fields replaced and nothing else; with no `at`, a page never read stays not measured. */
+export function withInspection(stored: unknown, inspected: Inspection, now: Date): Record<string, unknown> {
+  const before = (stored ?? {}) as { google?: Record<string, unknown> | null };
+  const google = Object.fromEntries(Object.entries(before.google ?? {}).filter(([key]) => !(INSPECTION_FIELDS as readonly string[]).includes(key)));
+  return { ...before, google: { ...google, ...inspected }, ...indexedOnOf(stored, inspected.indexed, now) };
 }
 
 /** The answer engines whose answer to the page's own question linked its
@@ -444,7 +477,21 @@ function variantsIn(report: PlaceReport, search: string | null, addresses: reado
   });
   for (const row of report.pageQuestions?.rows ?? []) for (const hit of row.organic ?? []) add(row.question.search, hit.url, hit.position, "serp");
   for (const row of report.ownRankedRows ?? []) add(row.keyword, row.url, row.position, "labs");
-  return [...best.values()].sort((a, b) => a.place - b.place || a.query.localeCompare(b.query)).slice(0, VARIANTS_MAX);
+  return [...best.values()].sort((a, b) => a.place - b.place || a.query.localeCompare(b.query));
+}
+
+/** The best of the stored rows and Search Console's searches at `TRACKED_DEPTH` or better; one impression at a place is no earning. */
+function otherSearchOf(rows: readonly Variant[], page: PageFacts): OtherSearch | undefined {
+  const { named } = page;
+  if (named === undefined) return undefined;
+  const own = page.search === null ? null : normalised(page.search);
+  const shown = (googleRead(page.google)?.queries ?? []).filter((row) => row.position > 0 && row.impressions >= EARNING.offered.impressions);
+  return [
+    ...rows.map(({ query, place, source }): OtherSearch => ({ query, place, source: source ?? "serp" })),
+    ...shown.map(({ query, position, impressions }): OtherSearch => ({ query, place: Math.round(position), source: "gsc", impressions })),
+  ]
+    .filter((row) => row.place <= TRACKED_DEPTH && normalised(row.query) !== own && !named(row.query))
+    .sort((a, b) => a.place - b.place || (b.impressions ?? 0) - (a.impressions ?? 0) || a.query.localeCompare(b.query))[0];
 }
 
 /** A search's place beside the one the reading before held for that same search. */
@@ -468,6 +515,8 @@ export interface PageFacts {
   aiReads: number | null;
   aiVisits: number | null;
   google: GoogleReading | null;
+  /** Whether a search names the business; absent where its names are not known, and then no other search is counted. */
+  named?: (query: string) => boolean;
 }
 
 const SAME_WEEK_MS = 6 * DAY_MS;
@@ -499,7 +548,9 @@ export function assembleReading(a: { before: PageReading | null; report: PlaceRe
   const prev = !sameSource ? null : sameWeek ? before!.prev : before!.place!.value;
   const best = place !== null && (before?.best == null || place.value < before.best.place) ? { place: place.value, at: nowIso } : (before?.best ?? null);
   const linkedBy = report === null ? null : linkedByIn(report, page.id, page.liveUrl);
-  const variants = report === null ? [] : variantsIn(report, page.search, [page.liveUrl]).map((v) => comparedWith(before, v, sameWeek));
+  const seen = report === null ? [] : variantsIn(report, page.search, [page.liveUrl]);
+  const variants = seen.slice(0, VARIANTS_MAX).map((v) => comparedWith(before, v, sameWeek));
+  const other = otherSearchOf(seen, page);
   const googlebot = before?.googlebot === true || page.crawled;
   // A week with no coverage line read keeps the count: not measured is not a reset.
   const out = keptOut(page.google);
@@ -533,6 +584,7 @@ export function assembleReading(a: { before: PageReading | null; report: PlaceRe
     linkedBy,
     aiReads: page.aiReads,
     variants,
+    ...(other === undefined ? {} : { other }),
     reached,
     google: page.google,
     ...(unindexedWeeks > 0 ? { unindexedWeeks } : {}),

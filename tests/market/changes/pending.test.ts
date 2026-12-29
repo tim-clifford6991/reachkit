@@ -53,6 +53,11 @@ describe("a pending change is the difference between the two answers", () => {
     });
   });
 
+  it("a changed country is one, a report naming none being the default's; one the pass read off the listing is none", () => {
+    const kinds = (country: "GB" | "US", report: object) => pendingChanges({ declared: { ...declared, country }, measured: { ...measured, ...report } }).map((c) => c.kind);
+    expect([kinds("GB", {}), kinds("US", {}), kinds("GB", { country: "GB" }), kinds("GB", { listingReads: "GB" })]).toEqual([["country"], [], [], []]);
+  });
+
   it("a changed category is one, and a changed rival set is one", () => {
     expect(pending({ declared: { category: "agency work" } }).map((c) => c.kind)).toEqual([
       "category",

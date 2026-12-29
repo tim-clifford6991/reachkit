@@ -12,12 +12,12 @@ import {
   SEQUENCE_START_DEADLINE_DAYS,
 } from "@/lib/config/constants";
 import { buildNurture, type NurtureTouch } from "../templates/nurture";
-import { buildFlowNote } from "../templates/first-page/flow";
+import { buildFlowNote, type FlowNote } from "../templates/first-page/flow";
 import { sendEmail } from "../send";
 import { noteUnsent } from "../unsent";
 import { sendCheckoutMails } from "./checkout";
 import { hoursAfter } from "./clock";
-import { afterNote, heldForLastDay, newestOf, owesRetry, paceAllows, sendDeadlineMails, skipMark } from "./deadline";
+import { afterNote, heldForLastDay, newestOf, owesRetry, paceAllows, sendDeadlineMails, skipMark, toldMark } from "./deadline";
 import { accountStore } from "@/lib/account/store";
 import { finishedPage } from "@/lib/free-page/store";
 import { DAY_MS } from "@/lib/scan/weekly/week";
@@ -313,7 +313,7 @@ async function advanceLead(lead: LeadRow, now: Date): Promise<TouchOutcome> {
 
   // Reads only: a failed one leaves its part out, and holds the touch only where the report or its page was not read and nothing else leads.
   const facts = lead.flow ? null : await noteFacts(lead);
-  const mail = facts === null ? buildFlowNote({ lead, touch, at: now, page: await finishedPage(lead.scan_id) }) : buildNurture({ email: lead.email, domain: lead.domain, touch, at: now, facts });
+  const mail: FlowNote | null = facts === null ? buildFlowNote({ lead, touch, at: now, page: await finishedPage(lead.scan_id) }) : buildNurture({ email: lead.email, domain: lead.domain, touch, at: now, facts });
   if (mail === null && facts?.unread) return touchNotSent(lead, "report-unreadable");
   const result = mail === null ? null : await sendEmail({
     kind: "nurture",
@@ -333,10 +333,11 @@ async function advanceLead(lead: LeadRow, now: Date): Promise<TouchOutcome> {
 
   const count = lead.touch_count + 1;
   const next = afterNote(lead, count, now);
+  const mark = mail === null ? skipMark(touch) : mail.told === undefined ? null : toldMark(mail.told);
   await store.patchLead(lead.id, {
     touch_count: count,
     ...next,
-    ...(mail === null ? { deadline_mails: { ...lead.deadline_mails, [skipMark(touch)]: now.toISOString() } } : {}),
+    ...(mark !== null ? { deadline_mails: { ...lead.deadline_mails, [mark]: now.toISOString() } } : {}),
   });
   log({ leadId: lead.id, domain: lead.domain, outcome: mail === null ? "touch-skipped" : "touch-sent", touch: count });
   if (mail === null) return { advanced: false, reason: "nothing-to-say" };

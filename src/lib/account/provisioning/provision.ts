@@ -37,7 +37,7 @@ import type { CameBack } from "@/lib/mail/templates/magic-link";
 import { recordOpsEvent } from "@/lib/ops/events";
 import { invalidateOffer } from "@/lib/scan/report-cache";
 import { accountStore } from "../store";
-import { keepsWebsite, tellSharedWebsite } from "../website";
+import { domainOfPurchase, keepsWebsite, tellSharedWebsite } from "../website";
 import type { StripeMode } from "../stripe/client";
 import { crossesMode, isTestAddress, sessionMode } from "../stripe/mode";
 import { handleSecondPurchase } from "./duplicates";
@@ -146,7 +146,7 @@ export async function provisionFromPayment(sessionId: string): Promise<Provision
   await convertLead({ email: facts.email, scanId: facts.origin.kind === "report" ? facts.origin.scanId : null }, new Date());
 
   // 5. The sign-in link, inside the minute.
-  const signIn = await sendSignInLink({ userId, email: facts.email, afterPayment: { place, subscriptionId: facts.subscriptionId, mode } });
+  const signIn = await sendSignInLink({ userId, email: facts.email, afterPayment: { siteId: site.siteId, place, subscriptionId: facts.subscriptionId, mode } });
 
   logProvision({ sessionId, outcome: "created" });
   // The second of the three product events. Awaited — this runs inside the webhook's own work and
@@ -289,13 +289,6 @@ async function openIfMissing(userId: string, subscriptionId: string, mode: Strip
   if (held.account?.stripe_subscription_id != null) return true;
   const opening = await openSubscription({ userId, subscriptionId, mode });
   return opening.ok || !opening.transient;
-}
-
-/** The domain of the scan the checkout metadata named; the payer's email domain is never read as one. */
-async function domainOfPurchase(origin: CheckoutFacts["origin"]): Promise<string | null> {
-  if (origin.kind !== "report") return null;
-  const read = await accountStore().scan(origin.scanId);
-  return read.ok ? (read.scan?.domain ?? null) : null;
 }
 
 interface Bought {

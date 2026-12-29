@@ -143,6 +143,11 @@ export const AI_FETCHER_RANGES = Object.freeze({
  *  limits"). The pool hands a new host to the first account below it. */
 export const GSC_PROPERTIES_PER_ACCOUNT = 1000 as const;
 
+/** URL Inspection: pages of one property asked at once, and how long after its step began the last page is asked. At about 6 s an
+ *  answer that is some 50 a minute, inside Google's 600 a minute and 2,000 a day for one property, and it leaves the rest of the
+ *  platform's 300 s for the answers in flight (15 s at most) and the writes. */
+export const GSC_INSPECT = Object.freeze({ atOnce: 5, askMs: 200_000 } as const);
+
 /** The window impressions and the best place are read over, ending the
  *  day the pass runs: the four weeks every other measure on Overview uses
  *  (`ANSWER_RATE_WEEKS`). Search Console's newest days are still filling,

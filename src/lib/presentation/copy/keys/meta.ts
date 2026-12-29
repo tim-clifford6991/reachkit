@@ -10,11 +10,11 @@ import type { CopyPartition } from "../registry.ts";
 
 export const META_COPY = Object.freeze({
   /* ── The two screens a stranger arrives at ────────────────────────── */
-  "meta.landing.title": "Mentioned in ChatGPT, found on Google · ReachKit",
+  "meta.landing.title": "Get Found and Mentioned by AI · ReachKit",
   /** Spent twice: the landing's `<meta name="description">` and the web
    *  manifest's `description`, which describe the same product to two
     *  readers. Read from one key rather than written twice. */
-  "meta.landing.description": "Free scan, no account: does ChatGPT mention you? We write your pages and put them live, up to {weekPages} a week.",
+  "meta.landing.description": "Your first page is free, with no account. We write your pages and put them live, up to {weekPages} a week.",
   "meta.pricing.title": "Pricing · {price} a month · ReachKit",
   "meta.pricing.description": "Up to {weekPages} new pages a week, live on your own web address. Edit or stop any page, and cancel any time.",
 
@@ -27,9 +27,9 @@ export const META_COPY = Object.freeze({
      heading and the wordmark — composing one would be this file writing
      copy. */
   "meta.privacy.title": "Privacy · ReachKit",
-  "meta.privacy.description": "How ReachKit handles personal data: what a free scan stores, what your email is used for, who processes it, and how to ask for a report’s removal.",
+  "meta.privacy.description": "How ReachKit handles personal data: what we store for a free page, what your email is used for, who processes it, and how to ask for a report’s removal.",
   "meta.terms.title": "Terms · ReachKit",
-  "meta.terms.description": "The terms for using ReachKit: the free report, the monthly subscription, cancellation, and what ReachKit publishes for you.",
+  "meta.terms.description": "The terms for using ReachKit: the free page, the monthly subscription, cancellation, and what ReachKit publishes for you.",
   "meta.imprint.title": "Imprint · ReachKit",
   "meta.imprint.description": "Who operates ReachKit: the legal entity, its address, and how to reach it.",
   "meta.dpa.title": "Data processing agreement · ReachKit",
@@ -49,8 +49,8 @@ export const META_COPY = Object.freeze({
    *  would be the one place the product tells its reader nothing. The slot
    *  is declared so that the owner's sentence has to spend it. */
   /** `/scans` — indexed, unlike the reports it lists (SPEC §2 Gallery lists every report). */
-  "meta.scans.title": "Free Scans · ReachKit",
-  "meta.scans.description": "Every free scan, in the open. See each business’s Visibility Score, on Google and in AI answers.",
+  "meta.scans.title": "Visibility Reports · ReachKit",
+  "meta.scans.description": "See how easily buyers find each business, on Google and in AI answers. Compare their Visibility Scores.",
   // The two pages that say how the product works and who builds it.
   "meta.how.title": "How It Works · ReachKit",
   "meta.how.description": "We learn your business and see who buyers find. We write your pages and put them live every week.",
@@ -86,8 +86,7 @@ export const META_COPY = Object.freeze({
   // Next reads no `metadata` from a `not-found.tsx`, so the screen renders this one itself.
   "meta.notfound.title": "Page not found · ReachKit",
 
-  /* The share pictures: the line under every headline, and what a screen reader says of each picture. */
-  "meta.og.free": "Free scan. No account.",
+  /* The share pictures: what a screen reader says of each picture. */
   "meta.og.alt": "ReachKit: {headline}",
   "meta.report.og.alt": "ReachKit report for {domain}",
 

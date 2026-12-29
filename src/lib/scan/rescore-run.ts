@@ -1,5 +1,5 @@
-// The production re-score: every stored scan and site rival set read from the database, scored again by the deployed code (`rescoreScan`, `rehomeSite`),
-// and the before and after written back. Every scoring, rival or market change reaches every stored scan at 0¢: only stored rows are downloaded,
+// The production re-score: the stored scans and rival sets of the paying and test sites, read from the database, scored again by the deployed code (`rescoreScan`, `rehomeSite`),
+// and the before and after written back. A public report keeps the score it was given. It costs 0¢: only stored rows are downloaded,
 // and each computation runs inside `offline`, so no vendor, model or site is reachable; the database is the only network, outside it.
 // It runs in steps: each scores as many domains as fit well inside a job step's time and lets their reports go, keeping what the guard and the summary read.
 // Each stored read is scored from its facts (`fetch-facts.ts`), a cache outside these writes.
@@ -15,11 +15,11 @@ import { asksByItself, heldBecause, nextStep } from "./derivation";
 import { measuredOf } from "./own-reads";
 import { pageAnswerKeys } from "./page-rivals";
 import { invalidateReport } from "./report-cache";
-import { rehomeSite, type RehomedSite, type RescoreScan } from "./rescore";
+import { rehomeSite, same, type RehomedSite, type RescoreScan } from "./rescore";
 import { adoptingScan, withdrawnSitesOf } from "./rescore-blank";
 import { databaseRescore } from "./rescore-db";
 import type { RescoreAnswer, RescoreOptions, RescoreQueue, RescoreRequest, RescoreStore, ScanRef, SiteWrite, StoredSiteRow } from "./rescore-port";
-import { keptOf, moves, onPageAtOf, rescoreRow, type KeptRow, type Row } from "./rescore-row";
+import { keptOf, moves, onPageAtOf, rescoreRow, type Row } from "./rescore-row";
 import { summaryOf, type SitesRead } from "./rescore-summary";
 import { scanWriteOf } from "./rescore-write";
 
@@ -112,8 +112,8 @@ interface Unreadable {
 }
 
 /** What every scan is scored beside: the sites' markets, and the name an AI answer is read for, by the name rule and never the column as stored. */
-async function contextOf(store: RescoreStore) {
-  const [sites, profiles] = [await store.sites(), await store.profiles()];
+async function contextOf(store: RescoreStore, domains: readonly string[]) {
+  const [sites, profiles] = [await store.sites(), await store.profiles(domains)];
   return {
     sites,
     markets: new Map(sites.map((site) => [site.id, marketOfSite(site.market)] as const)),
@@ -145,7 +145,7 @@ async function scoreDomain(store: RescoreStore, { markets, names }: Awaited<Retu
   return { rows, unreadable };
 }
 
-/** Every stored scan and site rival set scored again; on apply, each one
+/** Every scan and rival set of the sites a release scores again; on apply, each one
  *  that moves written back unless the guard holds. */
 export async function rescoreStored(store: RescoreStore, o: RescoreOptions, run: StepRunner = (_name, body) => body()): Promise<RescoreAnswer> {
   const bytes = { read: 0, refresh: 0 };
@@ -167,7 +167,7 @@ export async function rescoreStored(store: RescoreStore, o: RescoreOptions, run:
     for (let from = 0, n = 1; from < items.length; n++) {
       const part = await step(`${name}-${n}`, async () => {
         const until = Date.now() + STEP_MS;
-        const context = await contextOf(store);
+        const context = await contextOf(store, domains);
         const did: D[] = [];
         do did.push(await each(context, items[from + did.length]!));
         while (from + did.length < items.length && Date.now() < until);
@@ -189,26 +189,30 @@ export async function rescoreStored(store: RescoreStore, o: RescoreOptions, run:
     const scoreMoves = rows
       .map(({ domain, before, after }) => ({ domain, before: before.score, after: after.score, rivalsBefore: before.rivals?.length ?? null, rivalsAfter: after.rivals?.length ?? null }))
       .filter((m) => m.before !== m.after || m.rivalsBefore !== m.rivalsAfter);
-    return { rows, scoreMoves, unreadable: parts.flatMap((part) => part.unreadable), moving: idsOf(rows, (row) => row.moves), standing: idsOf(rows, (row) => row.stale) };
+    return { rows, scoreMoves, unreadable: parts.flatMap((part) => part.unreadable), moving: rows.filter((row) => row.moves).map((row) => row.id) };
   };
 
-  const { refs, profiles, renamed, siteCount, marketed } = await step("list", async () => {
-    const stored = await store.profiles();
+  const { refs, domains, profiles, renamed, siteCount, marketed } = await step("list", async () => {
+    // Decided once, here: every later step works from this list, so a site whose access ends meanwhile is finished.
+    const scored = await store.scoredSites();
+    const all = (await store.sites()).filter((site) => scored.has(site.id));
+    const refs = (await store.scans([...scored])).map(({ id, domain, createdAt, siteId, isCurrent }) => ({ id, domain, createdAt, siteId, isCurrent }));
+    // A site that changed its address has scans under the old one.
+    const domains = [...new Set([...all, ...refs].map((row) => row.domain))];
+    const stored = await store.profiles(domains);
     const names = stored.flatMap((p) => {
       const name = rewrittenSiteName(p, p.home_title);
       return name === null ? [] : [{ domain: p.domain, ...name }];
     });
-    const all = await store.sites();
-    return { siteCount: all.length, marketed: all.filter((site) => site.market !== null).map((site) => site.id), refs: (await store.scans()).map(({ id, domain, createdAt, siteId, isCurrent, freePageState = null }) => ({ id, domain, createdAt, siteId, isCurrent, freePageState })), profiles: stored.length, renamed: names };
+    return { siteCount: all.length, marketed: all.filter((site) => site.market !== null).map((site) => site.id), refs, domains, profiles: stored.length, renamed: names };
   });
-  const { rows, scoreMoves, unreadable, moving, standing } = await score("score", refs);
+  const { rows, scoreMoves, unreadable, moving } = await score("score", refs);
   let held = o.guard === undefined ? null : heldBecause({ moves: scoreMoves, unreadable: unreadable.length, unreadableBefore: o.guard.unreadableBefore, afterApply: false, changed: 0 });
-  // A scan that stands as stored though the code reads it differently stays stale once written.
-  let stale = [...new Set([...moving, ...standing])];
+  let stale = moving;
   const written = o.apply && held === null ? { scans: 0, left: [] as string[], names: 0 } : null;
   let unwritten: Unreadable[] = [];
   if (written !== null) {
-    const judged = new Map(rows.filter((row) => row.moves).map((row) => [row.id, JSON.stringify(row)]));
+    const judged = new Map(rows.filter((row) => row.moves).map((row) => [row.id, row]));
     let todo = refs.filter((ref) => judged.has(ref.id));
     for (let round = 1; round <= WRITE_ROUNDS && todo.length > 0; round++) {
       const parts = await byDomain(`write-${round}`, todo, async (scored) => {
@@ -216,9 +220,9 @@ export async function rescoreStored(store: RescoreStore, o: RescoreOptions, run:
         for (const row of scored.rows) {
           try {
             // One that no longer moves was written by this step before it was cut off; one that moves otherwise is not what the guard judged.
-            // Its checksum is not compared: a refused write may already have dropped the raw rules.
+            // Its checksum is not compared: a refused write may already have dropped the raw rules. Nor is the order of its keys, which a step's stored answer need not keep.
             if (!moves(row)) did.scans += 1;
-            else if (JSON.stringify(keptOf(row)) === judged.get(row.scan.id) && (await store.writeScan(scanWriteOf(row, o.at.toISOString(), o.version)))) did.scans += 1;
+            else if (same(judged.get(row.scan.id), keptOf(row)) && (await store.writeScan(scanWriteOf(row, o.at.toISOString(), o.version)))) did.scans += 1;
             else did.left.push(row.scan.id);
           } catch (error) {
             did.unwritten.push({ id: row.scan.id, because: error instanceof Error ? error.message : String(error) });
@@ -266,17 +270,16 @@ export async function rescoreStored(store: RescoreStore, o: RescoreOptions, run:
       for (const name of renamed) if (await store.writeProfileName(name)) names += 1;
       return names;
     });
-    stale = standing;
+    stale = [];
     if (written.left.length > 0) {
       // A scan written since it was read may now read as the code does, or not.
       const left = new Set(written.left);
       const again = await score("check", refs.filter((ref) => left.has(ref.id)));
       held = heldBecause({ moves: again.scoreMoves, unreadable: unreadable.length + again.unreadable.length, unreadableBefore: unreadable.length, afterApply: true, changed: again.moving.length });
-      stale = [...new Set([...again.moving, ...standing.filter((id) => !left.has(id)), ...again.standing])];
+      stale = again.moving;
     }
   }
-  // Every run stores its stale list, which the report shows, so a dry run clears the stale reports too.
-  await step("cache", async () => invalidateReport([...rows.filter((row) => row.moves || row.stale).map((row) => row.domain), ...renamed.map((name) => name.domain)]));
+  await step("cache", async () => invalidateReport([...rows.filter((row) => row.moves).map((row) => row.domain), ...renamed.map((name) => name.domain)]));
   if (unwritten.length > 0) throw new Error(`${unwritten.length} stored ${unwritten.length === 1 ? "report was" : "reports were"} not written: ${unwritten.map((row) => `${row.id} (${row.because})`).join("; ")}`);
   return {
     scansRead: rows.length + unreadable.length,
@@ -291,8 +294,6 @@ export async function rescoreStored(store: RescoreStore, o: RescoreOptions, run:
     summary: `${held === null ? "" : `**Held:** ${held}. Nothing is asked after it.\n\n`}${summaryOf({ o, rows, unreadable, sites, profiles, renamed, written, read: store.readBytes === undefined ? undefined : bytes })}`,
   };
 }
-
-const idsOf = (rows: readonly KeptRow[], pick: (row: KeptRow) => boolean): string[] => rows.filter(pick).map((row) => row.id);
 
 // ── The request ─────────────────────────────────────────────────────────
 

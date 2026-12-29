@@ -7,7 +7,7 @@ import type { CopyKey } from "@/lib/presentation/copy";
 import type { PublishedTelling } from "@/lib/publish/verify/telling";
 import { CHECK_IDS, type CheckId } from "@/lib/publish/verify/checks";
 import type { SiteConditionKind, VerifyChecks, VerifyOutcome } from "@/lib/publish/types";
-import { measured, type Measured } from "@/lib/measure/measured";
+import { measured } from "@/lib/measure/measured";
 import type { ListRow, MailBlock } from "../../blocks/types";
 
 /** One subject per outcome, so a page nobody found is never announced as live. */
@@ -39,12 +39,9 @@ const CHECK_NAME: Readonly<Record<CheckId, CopyKey>> = Object.freeze({
   aiReadable: "mail.published.check.ai_readable",
 });
 
-/** `check_not_measured` is never `check_failed`: that would blame the page for a condition of its site. */
-const CHECK_VERDICT = Object.freeze({
-  passed: "mail.published.check_passed" satisfies CopyKey,
-  failed: "mail.published.check_failed" satisfies CopyKey,
-  notMeasured: "mail.published.check_not_measured" satisfies CopyKey,
-});
+const PASSED = "mail.published.check_passed" satisfies CopyKey;
+const FAILED = "mail.published.check_failed" satisfies CopyKey;
+const OURS = "mail.published.check.ours" satisfies CopyKey;
 
 const SITE_CONDITION_LINE: Readonly<Record<SiteConditionKind, CopyKey>> = Object.freeze({
   publishes_no_sitemap: "mail.published.site_condition.publishes_no_sitemap",
@@ -67,13 +64,12 @@ export function formatCheckedAt(at: Date, timeZone: string): string {
   }).format(at);
 }
 
-function verdictOf(check: Measured<boolean>): CopyKey {
-  if (check.kind === "unmeasured") return CHECK_VERDICT.notMeasured;
-  return check.value ? CHECK_VERDICT.passed : CHECK_VERDICT.failed;
-}
-
+/** A check that could not run has no row: there is nothing in it to tell the customer. */
 function checkRows(checks: VerifyChecks): ListRow[] {
-  return CHECK_IDS.map((id) => ({ label: CHECK_NAME[id], pill: { text: verdictOf(checks[id]) } }));
+  return CHECK_IDS.flatMap((id) => {
+    const check = checks[id];
+    return check.kind === "unmeasured" ? [] : [{ label: CHECK_NAME[id], pill: { text: check.value ? PASSED : FAILED } }];
+  });
 }
 
 /** The page's title and first lines, read by the sender; absent where its draft could not be read. */
@@ -90,7 +86,7 @@ export interface PublishedMail {
   readonly blocks: readonly MailBlock[];
 }
 
-/** The `published` mail for one telling, dated in the site's own zone; the four checks are rows under `found` only. */
+/** The `published` mail for one telling, dated in the site's own zone; the checks that ran are rows under `found` only. */
 export function buildPublished(a: {
   telling: PublishedTelling;
   timeZone: string;
@@ -102,6 +98,8 @@ export function buildPublished(a: {
   const checkedAt = formatCheckedAt(telling.result.checkedAt, a.timeZone);
   const found = telling.result.outcome === "found";
   const opens = telling.opens ?? telling.liveUrl;
+  // A "No" on an address we run is ours to fix, so no notice beside it asks the customer to.
+  const ours = a.counting === true && telling.failed.length > 0;
 
   const blocks: MailBlock[] = [
     { block: "heading", text: HEADING[telling.result.outcome] },
@@ -120,10 +118,11 @@ export function buildPublished(a: {
       items: measured(checkRows(telling.result.checks), telling.result.checkedAt),
       emptyLine: CHECKS_EMPTY,
     });
+    if (ours) blocks.push({ block: "paragraph", text: OURS });
     if (a.counting === true) blocks.push({ block: "paragraph", text: COUNTING });
   }
 
-  if (telling.siteCondition !== null) {
+  if (telling.siteCondition !== null && !ours) {
     blocks.push({
       block: "notice",
       text: SITE_CONDITION_LINE[telling.siteCondition.kind],

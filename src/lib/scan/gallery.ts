@@ -306,16 +306,3 @@ export async function scannedSites(): Promise<number> {
 // Cached apart from the uncached reads the landing makes at build: a tagged read there would make `/` regenerate.
 export const listedRecent = galleryCached("scan-gallery-recent", readRecent);
 export const listedSites = galleryCached("scan-gallery-sites", scannedSites);
-
-/** Whether a domain is listed today — the logo route's one question, so a
- *  removed or unreadable site's logo leaves with its card. */
-export async function isListed(domain: string): Promise<boolean> {
-  const { data, error } = await dbAdmin()
-    .from("free_scan_listing")
-    .select("domain")
-    .eq("domain", domain)
-    .limit(1);
-  if (error)
-    throw new Error(`gallery: could not read ${domain}: ${error.message}`);
-  return (data?.length ?? 0) > 0;
-}
