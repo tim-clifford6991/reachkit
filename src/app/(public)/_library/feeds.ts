@@ -4,7 +4,7 @@
 import { copy } from "@/lib/presentation/copy";
 import { priceAt } from "@/lib/account/offer/launch";
 import { now } from "@/lib/config/now";
-import { turned, turnedTo } from "@/lib/free-page/turn";
+import { turned } from "@/lib/free-page/turn";
 import { ANSWERS, COMPARISONS, TEARDOWNS } from ".";
 import { HOW_FACTS } from "../_how/facts";
 import { TOOLS } from "../tools/_check/tools";
@@ -55,8 +55,7 @@ export function teardownsFeed(origin: string): string {
 export function llmsText(origin: string): string {
   const at = (path: string): string => new URL(path, origin).toString();
   const line = (name: string, path: string, about: string): string => `- [${name}](${at(path)}): ${about}`;
-  // The landing's Google description offers the free scan, which a reader sent here could no longer start.
-  const start = turnedTo(copy("meta.landing.description", { weekPages: HOW_FACTS.weekPages }), `${copy("flow.site.lead")} ${copy("flow.site.under")}`);
+  const start = copy("meta.landing.description", { weekPages: HOW_FACTS.weekPages });
   return [
     `# ${copy("chrome.wordmark")}`,
     "",

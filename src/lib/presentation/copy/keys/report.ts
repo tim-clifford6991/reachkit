@@ -370,7 +370,7 @@ export const REPORT_COPY = Object.freeze({
 
   /* ── The free-scans gallery, `/scans`, and the landing's strip ── */
   "gallery.eyebrow": "Scan Library",
-  "gallery.heading": "Every Free Scan, in the Open",
+  "gallery.heading": "Visibility Reports, in the Open",
   "gallery.subline": "{count} free reports, each at a lasting public link. See how businesses like yours show up on Google and AI.",
   "gallery.list.heading": "Free reports",
   "gallery.search.label": "Search by company or domain",
