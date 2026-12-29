@@ -23,7 +23,7 @@ const TASK = [
   "Each entry of `topics` is a search with its index `i`. For each one marked `ask`, name the index of one **other** topic that asks the same question in different words: the one page written for it would fully answer this search too, and leave its reader nothing to look up.",
   "Being about the same thing is not enough. Why something fails, how to do it, what it is, what it costs, which tools there are and whom to hire are different questions.",
   "Where an entry has `alike`, its words or its results on Google are close to those of each index listed: a hint, never the answer. Judge each of those pairs: put it in `pairs` where the one page would fully answer both, else in `apart`.",
-  "An entry marked `live` is a page already published: name it also where that page answers most of what the search asks.",
+  "An entry marked `live` is a page already published, and its `angle` is that page's title: the same test holds for it.",
   "Never pair a search with itself. Leave a search out when no other topic asks its question.",
   "An audience that is the market's own buyer (`buyer`, where given) is the same question; a different audience or a different product is a different question, and so is a thing's price against the thing itself.",
   "An abbreviation and its full form are the same words: 'hvac repair' and 'heating, ventilation and air conditioning repair' are one search.",
