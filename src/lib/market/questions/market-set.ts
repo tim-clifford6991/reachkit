@@ -115,16 +115,13 @@ export async function deriveMarketSet(
 
 /**
  * The window every suggestions purchase asks the vendor for: from the lowest volume step a pass may
- * walk down to, up to the proven limit (SPEC §0 *Footprint*). A purchase returns its rows largest
- * first at one price, so the bound keeps the long tail in them; it decides only which rows a capped
- * call returns, and searches above it still arrive from other rows.
+ * walk down to, no harder than the site's difficulty ceiling, and up to the proven limit only where
+ * no difficulty is known (SPEC §0 *Footprint*).
  */
 export function suggestionsWindow(ownRanked: number, proven: Proof): VolumeWindow {
   return {
     min: SELECTION.volumeSteps[SELECTION.volumeSteps.length - 1]!,
     max: qualifyingDemand(proven.volume),
-    // No harder than the site's difficulty ceiling, so the rows bought are ones a site of this
-    // footprint can win.
     maxDifficulty: difficultyCeiling(difficultyFootprint(ownRanked, proven)),
   };
 }

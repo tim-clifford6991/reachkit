@@ -192,24 +192,28 @@ export async function keywordSuggestions(
   const bought = await ledgered<SuggestionRow>(c, {
     source: "dataforseo_labs/google/keyword_suggestions",
     // The band is in the key, so rows bought for one band never serve a pass in another.
-    cacheKey: `${a.seed}|${a.rows}|v${band.min}-${band.max}|d${band.maxDifficulty}|${localeCacheKey(a.locale)}`,
+    cacheKey: `${a.seed}|${a.rows}|v${band.min}|d${band.maxDifficulty}|u${band.max}|${localeCacheKey(a.locale)}`,
     freshnessDays: CACHE_WINDOWS_D.suggestions,
     costCents: PRICE_BOOK.SUGGESTIONS_COST_C,
     fetch: () =>
       callEndpoint({ live: `${LABS}/keyword_suggestions/live` }, "live", a.locale, {
         keyword: a.seed,
         limit: a.rows,
-        // Inside the band, largest first, so the limit keeps the best right-sized rows. A row with no difficulty is
-        // kept, since selection then reads it on volume alone.
+        // Largest first, so the limit keeps the best rows. A known difficulty alone sizes a row; one with none is sized on
+        // volume, so the last two groups together read "easy enough, or unknown and small enough".
         filters: [
           ["keyword_info.search_volume", ">=", band.min],
-          "and",
-          ["keyword_info.search_volume", "<=", band.max],
           "and",
           [
             ["keyword_properties.keyword_difficulty", "<=", band.maxDifficulty],
             "or",
             ["keyword_properties.keyword_difficulty", "=", null],
+          ],
+          "and",
+          [
+            ["keyword_properties.keyword_difficulty", "<=", band.maxDifficulty],
+            "or",
+            ["keyword_info.search_volume", "<=", band.max],
           ],
         ],
         order_by: ["keyword_info.search_volume,desc"],
@@ -218,7 +222,7 @@ export async function keywordSuggestions(
   });
   if (bought.kind !== "measured") return bought;
   // The stored rows are the band's; a pass reads only those inside its own window.
-  const value = bought.value.filter((row) => row.searchVolume <= a.volume.max && (row.difficulty ?? 0) <= a.volume.maxDifficulty);
+  const value = bought.value.filter((row) => (row.difficulty == null ? row.searchVolume <= a.volume.max : row.difficulty <= a.volume.maxDifficulty));
   return value.length === 0 ? measuredZero<SuggestionRow[]>([], bought.at) : { ...bought, value };
 }
 

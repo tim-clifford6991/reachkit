@@ -6,12 +6,15 @@
 // themselves — and a price nobody published never becomes one.
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { applyEnvFixture } from "../mail/env-fixture";
+import { fakeDb } from "../publish/harness";
 import type { PageReading } from "../../src/lib/site-profile/knowledge/types";
 
 applyEnvFixture();
 
 const { llmMock } = vi.hoisted(() => ({ llmMock: vi.fn() }));
 vi.mock("@/lib/llm", () => ({ llm: llmMock }));
+const db = fakeDb();
+vi.mock("@/lib/db", () => ({ dbAdmin: () => db.client, db: () => db.client }));
 
 const { KNOWLEDGE_BASE, PROFILE_PROMPT_CAPS } = await import("../../src/lib/config/constants");
 const { PAGE_READING_SCHEMA, readKnowledge, readablePages } = await import("../../src/lib/site-profile/knowledge/extract");
@@ -19,6 +22,11 @@ const { knowledgeBase } = await import("../../src/lib/site-profile/knowledge/mer
 const { isBuyerQuestion, isSpecificAudience } = await import("../../src/lib/site-profile/knowledge/clean");
 const { NO_KNOWLEDGE, founderAnswers } = await import("../../src/lib/site-profile/knowledge/types");
 const { promptProfile } = await import("../../src/lib/generate/voice/profile-block");
+const { textRowOf } = await import("../../src/lib/measure/text-store");
+const { buildKnowledge } = await import("../../src/lib/site-profile/knowledge/build");
+const { refreshKnowledge } = await import("../../src/lib/site-profile/knowledge/refresh");
+const { confirmedForWriting } = await import("../../src/lib/generate/voice/confirmed");
+const { allowedFacts, readAllFacts } = await import("../../src/lib/generate/pipeline/grounding");
 
 const AT = new Date("2026-10-03T09:00:00.000Z");
 const EMPTY: PageReading = {
@@ -266,5 +274,89 @@ describe("D65 — a heading is not a buyer's question, and \"businesses\" is not
     const base = knowledgeBase({ stored, answers: { buyers: "Companies", asked: "Whether we work weekends" } });
     expect(base.audience.map((item) => item.text)).toEqual(["Companies", "Independent plumbers"]);
     expect(base.questions.map((item) => item.text)).toEqual(["Whether we work weekends", "Do you charge a call-out fee?"]);
+  });
+});
+
+describe("before a day's page is written, the facts are the site's own today", () => {
+  const HOME = "https://example.com/", OFFER = "https://example.com/pricing", MONDAY = "2026-12-28T05:41:00.000Z";
+  const FREE_SCAN = "Every new customer starts with a free scan of 20 pages.", FREE_PAGE = "Every new customer starts with a free page of 600 words.";
+  const html = (offer: string) => `<html><head><title>${offer}</title></head><body><main><h1>Offer</h1><p>${offer}</p>${Array.from({ length: 6 }, (_, i) => `<p>The team writes page ${i} of the plan for each small business it serves.</p>`).join("")}</main></body></html>`;
+  const HOME_HTML = html("The company has answered its customers by phone since 1998.");
+  let live: Record<string, { status?: number; html: string } | null>;
+
+  const keep = (url: string, body: string, readAt: string) => {
+    const id = `fetch-${db.rows("fetches").length}`, payload = { url, status: 200, html: body, bytes: body.length, readAt };
+    db.rows("fetches").push({ id, scan_id: "scan-1", source: "egress.safeFetch", cache_key: url, created_at: readAt });
+    db.rows("fetch_text").push({ fetch_id: id, ...textRowOf("egress.safeFetch", payload) });
+  };
+  const cost = { capHit: () => false, recordFetch: async (call: { cacheKey: string; run: () => Promise<{ html: string; readAt: string }> }) => {
+    const payload = await call.run();
+    keep(call.cacheKey, payload.html, payload.readAt);
+    return { payload, fresh: true, costCents: 0, storedAt: null };
+  } } as never;
+  const ports = {
+    readRobots: async () => ({ ok: false as const, reason: "none" }),
+    fetchDocument: async (url: string) => {
+      const page = live[url], readAt = new Date();
+      return page == null ? { ok: false as const, reason: "timeout" as const, url, readAt } : { ok: true as const, status: page.status ?? 200, url, html: page.html, bytes: page.html.length, readAt, headers: {} };
+    },
+  };
+  const refresh = () => refreshKnowledge(cost, { siteId: "site-1", domain: "example.com" }, ports as never);
+  /** Everything the writer and the claim check are handed about the business. */
+  const handed = async () => {
+    const said = await confirmedForWriting({ siteId: "site-1", domain: "example.com" });
+    return JSON.stringify([said.profile, allowedFacts(await readAllFacts({ siteId: "site-1" }), said.factsOff)]);
+  };
+
+  beforeEach(async () => {
+    db.reset();
+    for (const table of ["fetches", "fetch_text"]) db.seed(table, []);
+    live = { [HOME]: { html: HOME_HTML }, [OFFER]: { html: html(FREE_SCAN) } };
+    // Both reads say back the offers of the text they were given.
+    llmMock.mockImplementation(async (_c: unknown, call: { site: string; input: { page?: { text: string }; pages?: { text: string }[] } }) => {
+      const text = call.input.page?.text ?? call.input.pages!.map((page) => page.text).join("\n"), offers = [FREE_SCAN, FREE_PAGE].filter((offer) => text.includes(offer));
+      const value = call.site === "site-knowledge" ? { ...EMPTY, proof: offers, differentiators: offers.map((offer) => ({ rival: null, text: offer })) } : { siteName: "Example", products: offers, claims: offers, voice: { text: "Plain.", tone: "plain", person: "you", vocabulary: [], claimsToKeep: [], claimsToAvoid: [] } };
+      return { kind: "measured", value, at: AT };
+    });
+    db.seed("sites", [{ id: "site-1", domain: "example.com", country: "US", language: "en" }]);
+    db.seed("scans", [{ id: "scan-1", site_id: "site-1", domain: "example.com", tier: "weekly", created_at: MONDAY }]);
+    const row = (url: string, title: string) => ({ url, title, h1: "Offer", purpose: "product" });
+    db.seed("site_profiles", [{ domain: "example.com", site_name: "Example", products: [FREE_SCAN], claims: [FREE_SCAN], voice: null, inventory: [row(HOME, "Home"), row(OFFER, FREE_SCAN)], pages_read: 2, refreshed_at: MONDAY }]);
+    keep(HOME, HOME_HTML, MONDAY);
+    keep(OFFER, html(FREE_SCAN), MONDAY);
+    await buildKnowledge(cost, { siteId: "site-1", domain: "example.com" });
+    llmMock.mockClear();
+  });
+
+  it("an unchanged site makes no model call and stores no read", async () => {
+    await refresh();
+    expect([llmMock.mock.calls.length, db.rows("fetches").length]).toEqual([0, 2]);
+  });
+
+  it("a changed offer replaces the stored one, that page alone read again", async () => {
+    expect(await handed()).toContain(FREE_SCAN);
+    live[OFFER] = { html: html(FREE_PAGE) };
+    await refresh();
+    const after = await handed();
+    expect([after.includes(FREE_PAGE), after.includes("free scan"), JSON.stringify(db.rows("site_profiles")).includes("free scan")]).toEqual([true, false, false]);
+    expect(llmMock.mock.calls.map(([, call]) => [call.site, call.input.page?.url])).toEqual([["site-profile", undefined], ["site-knowledge", OFFER]]);
+    await refresh();
+    expect(llmMock).toHaveBeenCalledTimes(2);
+  });
+
+  it.each([["does not answer", null], ["answers with an error", { status: 503, html: html("Back soon.") }], ["is gone", { status: 404, html: html("Not found.") }], ["is an empty shell", { html: "<html><body><div id=\"root\"></div></body></html>" }]])("a page that %s keeps its facts", async (_name, answer) => {
+    const before = await handed();
+    live[OFFER] = answer;
+    await refresh();
+    expect([await handed(), llmMock.mock.calls.length]).toEqual([before, 0]);
+  });
+
+  it("what the customer removed, switched off or wrote stays theirs", async () => {
+    db.seed("site_profile_edits", [{ site_id: "site-1", removed: { products: [FREE_PAGE], claims: [FREE_PAGE] }, added: { products: ["Site audits"] }, job: "Writes pages", seen: {}, facts_off: [FREE_PAGE], answers: { buyers: "Dental practices" } }]);
+    live[OFFER] = { html: html(FREE_PAGE) };
+    await refresh();
+    const { profile, factsOff } = await confirmedForWriting({ siteId: "site-1", domain: "example.com" });
+    expect([profile?.products, profile?.promises, profile?.job, profile?.knowledge?.audience[0]?.text]).toEqual([["Site audits"], [], "Writes pages", "Dental practices"]);
+    expect(allowedFacts(await readAllFacts({ siteId: "site-1" }), factsOff).some((sourced) => sourced.fact.passage.includes("free page"))).toBe(false);
   });
 });

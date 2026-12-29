@@ -277,13 +277,9 @@ describe("a cold-start site's free report asks right-sized questions (issue 858)
       expect(request.task.filters).toEqual([
         ["keyword_info.search_volume", ">=", 10],
         "and",
-        ["keyword_info.search_volume", "<=", qualifyingDemand(0)],
+        [["keyword_properties.keyword_difficulty", "<=", 40], "or", ["keyword_properties.keyword_difficulty", "=", null]],
         "and",
-        [
-          ["keyword_properties.keyword_difficulty", "<=", 50],
-          "or",
-          ["keyword_properties.keyword_difficulty", "=", null],
-        ],
+        [["keyword_properties.keyword_difficulty", "<=", 40], "or", ["keyword_info.search_volume", "<=", qualifyingDemand(0)]],
       ]);
     }
 
