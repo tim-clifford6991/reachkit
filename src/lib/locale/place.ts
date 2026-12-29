@@ -134,6 +134,29 @@ export function folded(value: string): string {
     .replace(/\s+/g, " ");
 }
 
+/** The United States' states and Canada's provinces by their postal code:
+ *  a founder writes "Portland, OR" and the list says "Oregon". */
+export const REGION_CODES: Readonly<Record<string, string>> = Object.freeze(
+  Object.fromEntries(
+    (
+      "AL Alabama|AK Alaska|AZ Arizona|AR Arkansas|CA California|CO Colorado|CT Connecticut|DE Delaware|FL Florida|GA Georgia|" +
+      "HI Hawaii|ID Idaho|IL Illinois|IN Indiana|IA Iowa|KS Kansas|KY Kentucky|LA Louisiana|ME Maine|MD Maryland|" +
+      "MA Massachusetts|MI Michigan|MN Minnesota|MS Mississippi|MO Missouri|MT Montana|NE Nebraska|NV Nevada|NH New Hampshire|" +
+      "NJ New Jersey|NM New Mexico|NY New York|NC North Carolina|ND North Dakota|OH Ohio|OK Oklahoma|OR Oregon|PA Pennsylvania|" +
+      "RI Rhode Island|SC South Carolina|SD South Dakota|TN Tennessee|TX Texas|UT Utah|VT Vermont|VA Virginia|WA Washington|" +
+      "WV West Virginia|WI Wisconsin|WY Wyoming|DC District of Columbia|" +
+      "AB Alberta|BC British Columbia|MB Manitoba|NB New Brunswick|NL Newfoundland and Labrador|NS Nova Scotia|ON Ontario|" +
+      "PE Prince Edward Island|QC Quebec|SK Saskatchewan|" +
+      "NSW New South Wales|VIC Victoria|QLD Queensland|TAS Tasmania|ACT Australian Capital Territory|NRW North Rhine-Westphalia"
+    )
+      .split("|")
+      .map((entry) => {
+        const [code, ...name] = entry.split(" ");
+        return [code!.toLowerCase(), folded(name.join(" "))] as const;
+      })
+  )
+);
+
 /** The spellings a search names the place by: its name, and a German name
  *  with its umlauts written out ("duesseldorf"). */
 function forms(place: Place): string[] {

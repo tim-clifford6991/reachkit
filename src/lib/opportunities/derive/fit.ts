@@ -6,7 +6,7 @@
 // 2 or 3 from none of the buyer's needs names the knowledge-base passage that ties it to the business, and one naming none it was shown is stored as 1. The model
 // cannot add, drop or change a search. A search left unscored always comes back with why.
 import { COUNTRIES, listedRegion, type Language, type Locale, type Place } from "@/lib/locale/locales";
-import { folded, namesPlace } from "@/lib/locale/place";
+import { folded, namesPlace, REGION_CODES } from "@/lib/locale/place";
 import type { FitFact, KnowledgeDigest } from "@/lib/site-profile/knowledge/read";
 import { z } from "zod";
 import { TOPIC_FIT } from "@/lib/config/constants";
@@ -40,7 +40,7 @@ const PLACED_SCHEMA = FIT_SCHEMA.extend({
     i: z.number().int(),
     where: z.string(),
     names: z.enum(["ours", "another", "none"]),
-    asker: z.enum(["buyer", "other"]),
+    asker: z.enum(["buyer", "student", "job_seeker", "trade", "unrelated"]),
     ...SCORE_SCHEMA.shape,
   })),
 });
@@ -60,7 +60,7 @@ const taskIn = (language: Language, titled: number, needs: boolean, placed: bool
   "Score each search on its own against this scale, never against the other searches. Between two scores, give the lower.",
   `For each search scored 2 or 3${needs ? " that is in none of `needs`" : ""}, give \`fact\`: the \`i\` of the \`product.knowledge\` passage that ties this need or this buyer to the business: what it sells, does or knows. ${needs ? "Such a search" : "A search"} no passage ties to it is 1 at most. For 0 and 1${needs ? ", and for every search in `needs`" : ""}, null.`,
   ...(needs ? ["`needs` holds what was already named as something this buyer has to solve, each with the `i` of its `searches`. Judge those as one group: each is at least a 2 and needs no passage, as the need was read from what the business sells. Only a search that itself belongs to somebody else, such as a student, a job seeker or another trade, or that is about another subject, is still 1 or 0. Searches of one need that ask the same thing get one score."] : []),
-  ...(needs && placed ? ["`place` is the one town the business serves, in its country. For every search give `where`, `names` and `asker` before its score. `where`: the place the search says, written out in full as town, state or region, country, reading each word beside the town's name, short forms too, as part of the place (\"portland me\" is Portland, Maine, United States). An entry's `after` is what follows the town's name in it: say what each of its words is before you say which town, as two letters there are a state's, region's or country's short form and never a slip; empty where it says none. `names`: `another` where `where` is any other town, area or country, a town of the same name elsewhere included; `ours` where it is `place` or a part of it; `none` where it is empty, or only the region or country `place` is in. `asker` is about the person, not the subject: `buyer` where somebody who is `market.buyer` could type it, a small, practical or early question about what the business works with included; `other` where only a student, a job seeker or another trade would, or where it has nothing to do with what the business works with. A search of `needs` that is `another` is 1 at most, whatever its need; any other search of `needs` whose `asker` is `buyer` is at least a 2, also where two scores seem possible."] : []),
+  ...(needs && placed ? ["`place` is the one town the business serves, in its country. For every search give `where`, `names` and `asker` before its score. `where`: the place the search says, written out in full as town, state or region, country, reading each word beside the town's name, short forms too, as part of the place (\"portland me\" is Portland, Maine, United States). An entry's `after` is what follows the town's name in it, a state's short form written out: where it is a state, region or country, it is the one the town is in; empty where it says none. `names`: `another` where `where` is any other town, area or country, a town of the same name elsewhere included; `ours` where it is `place` or a part of it; `none` where it is empty, or only the region or country `place` is in. `asker` is about the person, not the subject: `buyer` where somebody who is `market.buyer` could type it, a small, practical or early question about what the business works with included, and also where others type it too; `student`, `job_seeker` or `trade` where only they would; `unrelated` where it has nothing to do with what the business works with. A search of `needs` that is `another` is 1 at most, whatever its need; any other search of `needs` whose `asker` is `buyer` is at least a 2, also where two scores seem possible."] : []),
   ...(titled === 0 ? ["Give no angles."] : [`For each search scored 3, the first ${titled} of them, give \`angles\`: ${ANGLE_ASK.pages}`, `${ANGLE_ASK.title(language)} For every other search, no angles.`]),
   "Last, put the index of every search, and of every entry of `others`, in one group of `subjects`: what the searcher is trying to sort out, named in one to four plain words. Rewordings, lists, comparisons, prices and named products of one kind of thing are one subject. Another problem, task or kind of help is another subject, also where this product answers both. Use a name in `named` word for word where one fits. `others` get no score.",
 ].join(" ");
@@ -86,11 +86,13 @@ export interface FitJudgement {
   subject?: string; // The subject it was grouped under; absent where the answer grouped it under none.
 }
 
-/** What a search says after the place's name, which the model otherwise drops: "al" in "boiler repair sheffield al". */
-function afterPlace(search: string, place: Place): string {
+/** What a search says after the place's name, a state's short form written out, as the model drops one it takes for a slip: "alabama" in
+ *  "boiler repair sheffield al". A short form that is also the business's own country's ("berlin de") stands. */
+function afterPlace(search: string, place: Place, country: string): string {
   const words = folded(search).split(" ");
   const end = words.findIndex((_, i) => namesPlace(words.slice(0, i + 1).join(" "), place));
-  return end === -1 ? "" : words.slice(end + 1).join(" ");
+  const after = end === -1 ? "" : words.slice(end + 1).join(" ");
+  return after === country.toLowerCase() ? after : (REGION_CODES[after] ?? after);
 }
 
 /** The scores as stored: one per index shown, a new topic of 2 or 3 from no need, naming no passage shown, held at 1. Pure. */
@@ -207,6 +209,10 @@ async function judgeBatch(c: CostContext, a: FitAsk): Promise<FitRead> {
     const held = of.filter((i) => keys.has(queryKey(searches[i]!.query)));
     return held.length === 0 ? [] : [{ need, searches: held }];
   });
+  const afterOf = (search: string, asked: boolean) => {
+    const after = !asked || place === undefined ? "" : afterPlace(search, place, a.locale!.country);
+    return after === "" ? {} : { after };
+  };
   const ask = (of: readonly number[], titled: number, needs = needsIn(of)) => llm<FitAnswer>(c, {
     site: FIT_CALL_SITE,
     input: {
@@ -218,7 +224,7 @@ async function judgeBatch(c: CostContext, a: FitAsk): Promise<FitRead> {
         ...(a.knowledge == null ? {} : { knowledge: a.knowledge.map((passage, i) => ({ i, about: passage.about, text: passage.text })) }),
       },
       market,
-      searches: of.map((i) => [i, searches[i]!] as const).map(([i, search]) => ({ i, search: search.query, ...(needs.length === 0 || place === undefined || afterPlace(search.query, place) === "" ? {} : { after: afterPlace(search.query, place) }), source: search.source, ...(search.seen === true ? { seen: true } : {}), ...(search.ranks?.length ? { ranks: search.ranks } : {}) })),
+      searches: of.map((i) => [i, searches[i]!] as const).map(([i, search]) => ({ i, search: search.query, ...afterOf(search.query, needs.length > 0), source: search.source, ...(search.seen === true ? { seen: true } : {}), ...(search.ranks?.length ? { ranks: search.ranks } : {}) })),
       ...(needs.length === 0 ? {} : { needs }),
       ...(needs.length === 0 || place === undefined ? {} : { place: { name: place.name, ...(region === undefined ? {} : { region }), country: COUNTRIES[a.locale!.country].location } }),
       others: others.map((search, k) => ({ i: searches.length + k, search })),
