@@ -39,7 +39,7 @@ const ONE_SITE: FieldWords = {
     address: "tools.site.address",
     limit: "tools.problem.limit",
     read: "tools.site.unopened",
-    // The two tools that check a site have an answer to one that keeps our reader out.
+    // Each of these tools has an answer to a site that keeps our reader out.
     robots: "tools.site.unopened",
   },
 };
@@ -68,7 +68,7 @@ const WORDS: Readonly<Record<ToolSlug, ToolWords>> = {
     intro: "tools.faq.intro",
     line: "tools.faq.line",
     cta: "tools.faq.cta",
-    field: { ...ONE_SITE, submit: "tools.faq.submit", problem: { ...ONE_SITE.problem, robots: "tools.faq.closed" } },
+    field: { ...ONE_SITE, submit: "tools.faq.submit" },
   },
   "on-page-check": { name: "tools.onpage.name", intro: "tools.onpage.intro", line: "tools.onpage.line", cta: "tools.onpage.cta", field: ONE_PAGE },
   "meta-preview": { name: "tools.meta.name", intro: "tools.meta.intro", line: "tools.meta.line", cta: "tools.meta.cta", field: ONE_PAGE },

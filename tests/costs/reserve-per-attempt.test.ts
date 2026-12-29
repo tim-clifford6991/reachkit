@@ -280,9 +280,12 @@ describe("the FAQ tool", () => {
     vi.spyOn(removal, "isDomainRemoved").mockResolvedValue(false);
     vi.spyOn(site, "readMore").mockResolvedValue([page(PRICES, COST)]);
     const take = vi.spyOn(limits, "takeLimits").mockResolvedValue(false), free = vi.spyOn(daily, "readFreeDaySpendCents").mockResolvedValue(0);
-    const ask = (agent = "Mozilla/5.0 (Windows NT 10.0) Firefox/140.0") => faqOf(page(HOME, "Open on Monday."), new Headers({ "user-agent": agent }));
+    const ask = (agent = "Mozilla/5.0 (Windows NT 10.0) Firefox/140.0") => faqOf(page(HOME, "Closed on Sunday, open on Monday."), new Headers({ "user-agent": agent }));
     readCacheMock.mockResolvedValue(null);
-    createMock.mockResolvedValue(toolUseMessage({ questions: [{ question: "What is a service?", url: PRICES, words: COST }, { question: "Is it 60 pounds?", url: HOME, words: COST }, { question: "Do you deliver?", url: HOME, words: "We deliver." }] }));
+    createMock.mockResolvedValue(toolUseMessage({
+      answered: [{ question: "What is a service?", url: PRICES, words: COST }, { question: "Is it 60 pounds?", url: HOME, words: COST }, { question: "Do you deliver?", url: HOME, words: "We deliver." }, { question: "What do you do?", url: HOME, words: "We mend bikes and more. Open on Monday every week. We mend bikes." }, { question: "When are you open?", url: HOME, words: "We are open. Closed on Sunday, open on Monday." }],
+      open: [{ question: "Do you deliver?", near: "" }, { question: "How long does it take?", near: "" }, { question: "What does it cost?", near: COST }],
+    }));
 
     expect(await ask()).toMatchObject({ state: "full" });
     take.mockResolvedValue(true);
@@ -293,8 +296,8 @@ describe("the FAQ tool", () => {
 
     free.mockResolvedValue(0);
     const first = await ask();
-    // Words that stand on another page than the one named, or on none, are no answer.
-    expect(first.items.map(({ answer }) => answer)).toEqual([{ url: PRICES, words: COST }, null, null]);
+    // Words on another page than the one named, or on none, leave their question out; one whole sentence that stands is kept, and only what nothing answers is open.
+    expect(first.items).toEqual([{ question: "What is a service?", answer: { url: PRICES, words: COST } }, { question: "When are you open?", answer: { url: HOME, words: "Closed on Sunday, open on Monday." } }, { question: "How long does it take?", answer: null }]);
     readCacheMock.mockResolvedValue({ payload: first, storedAt: new Date() });
     expect(await ask()).toEqual(first);
     expect(createMock).toHaveBeenCalledTimes(1);

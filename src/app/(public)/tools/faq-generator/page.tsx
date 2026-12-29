@@ -25,6 +25,7 @@ export const dynamic = "force-dynamic";
 const SLUG = "faq-generator";
 
 async function check(site: SiteRead): Promise<Answer<Faq> | null> {
+  if (!site.ok && site.problem === "robots") return { found: { url: site.url, state: "closed", pages: 0, items: [] }, unused: true };
   if (!site.ok || notTheSite(site)) return null;
   const found = await faqOf(site, await headers());
   return found.state === "written" ? { found, next: "tools.faq.next" } : { found, unused: true };
@@ -41,7 +42,7 @@ function Result(p: { found: Faq; example: boolean }): React.JSX.Element {
     <section aria-labelledby={RESULT_ID} className={`flex min-w-0 flex-col gap-6 ${BAND}`} data-testid="faq-result">
       <div className="flex min-w-0 flex-col gap-2">
         <ResultHead heading={copy("tools.faq.result", { site })} place={site} example={p.example} />
-        <p>{copy(pages === 1 ? "tools.faq.read.one" : "tools.faq.read.many", { n: pages })}</p>
+        {answered.length === 0 ? null : <p>{copy(pages === 1 ? "tools.faq.read.one" : "tools.faq.read.many", { n: pages })}</p>}
       </div>
       <div className="grid min-w-0 items-start gap-4 md:grid-cols-2">
         {answered.length === 0 ? null : (

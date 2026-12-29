@@ -60,7 +60,7 @@ export const CAPS = Object.freeze({
   /** One website's free first page (SPEC §2), summed over every retry on its scan row. Reserved: the read ~10¢, its judgement
    *  ~2.5¢, ChatGPT 0.12¢, a write or its fix ~15¢ each and each check ~5¢; billed, about 20¢, 13¢ more with a fix and 4¢ more with a last look. */
   FIRST_PAGE_C: 45,
-  /** One use of the FAQ tool, reserved whole before its one call: about 1.9¢ at the most for 18 000 characters, about 1.3¢ billed.
+  /** One use of the FAQ tool, reserved whole before its one call: about 1.9¢ at the most for 18 000 characters, 0.7 to 0.9¢ billed in its first try.
    *  `ABUSE_LIMITS.tool_faq_day` of them are 25¢ of `FREE_DAY_C`, what the free pages kept for the day leave of their share
    *  (`FREE_PAGE`: 5 × 45¢ of 250¢), so the tool takes none of theirs. */
   TOOL_FAQ_C: 2.5,
@@ -227,7 +227,7 @@ export const INFERENCE_MAX_OUTPUT_TOKENS = Object.freeze({
   "first-page.write": 4608,
   /** Each claim of that page, ~70 each, at most about fifty: cut off, the page would have no check. */
   "first-page.check": 3600,
-  /** Eight questions of ~120 with their passages and pages, more in German. */
+  /** Five questions of ~120 with their passages and pages and three open ones, more in German. */
   "tool.faq": 1600,
   "question-phrasing": 700,
   /** `{ pairs: { search, sameAs }[] }` over at most the pass's candidates:
