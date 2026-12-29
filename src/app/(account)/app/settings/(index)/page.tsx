@@ -22,6 +22,7 @@ import { CARD_COLUMN, CARD_GRID } from "../frame";
 import { ANCHORED, SETTINGS_ANCHOR } from "../tabs";
 import { recorded } from "@/lib/ops/events";
 import { CardSkeleton } from "../../_shell/skeletons";
+import { readAgainRefusal } from "../../_shell/written";
 import { Part } from "../../_shell/Part";
 import { partWords } from "../../_shell/words";
 import { businessWords, competitorsWords, marketWords, voiceWords } from "../words";
@@ -82,7 +83,12 @@ export default function SettingsBusinessTab(): React.JSX.Element {
 }
 
 async function Business(): Promise<React.JSX.Element> {
-  const [business, understanding] = await Promise.all([recorded(readBusiness(), "business"), soft(readUnderstanding(), "understanding")]);
+  const { siteId, timeZone } = await requireSetUpAccount();
+  const [business, understanding, nextAt] = await Promise.all([
+    recorded(readBusiness(), "business"),
+    soft(readUnderstanding(), "understanding"),
+    soft(import("@/lib/site-profile/read-again").then((m) => m.nextReadAt(siteId)), "read-again"),
+  ]);
   const screen = await screenOf({
     business: { profile: business.profile, knowledge: business.knowledge, answers: business.answers, empty: profileIsEmpty(business.profile) },
     kind: understanding?.kind == null ? null : copy(`report.read.as.kind.${understanding.kind}`),
@@ -90,7 +96,7 @@ async function Business(): Promise<React.JSX.Element> {
     voice: null,
   });
   if (screen.read === null) throw new Error("settings: the business card has no read");
-  return <BusinessPanel read={screen.read} profile={business.profile} knowledge={business.knowledge} answers={business.answers} words={businessWords()} />;
+  return <BusinessPanel read={screen.read} readAgainNext={nextAt === null ? null : readAgainRefusal({ started: false, because: "read_today", nextAt }, timeZone)} profile={business.profile} knowledge={business.knowledge} answers={business.answers} words={businessWords()} />;
 }
 
 async function Voice(): Promise<React.JSX.Element> {

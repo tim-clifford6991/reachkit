@@ -70,7 +70,7 @@ export const businessWords = () =>
   wordsOf([
     ...LIST, ...Object.values(QUESTION_COPY),
     "settings.answer.could-not-ask", "settings.business.read-again", "settings.business.title", "settings.knowledge.from-you",
-    "settings.knowledge.lead", "settings.knowledge.things.lead", "settings.market.remeasuring",
+    "settings.knowledge.lead", "settings.knowledge.things.lead", "settings.business.reading-again",
   ]);
 export type BusinessWords = ReturnType<typeof businessWords>;
 
@@ -90,7 +90,6 @@ export const marketWords = () =>
     ...DIALOG, ...MARKET_REFUSALS, ...HELD_KEYS, "settings.market.refused.held.yours",
     "settings.answer.could-not-ask", "settings.locale.note", "settings.locale.place", "settings.locale.place.read", "settings.market.category.starts-now", "settings.market.domain.starts-now", "settings.market.domain.unchanged",
     "settings.market.category.unchanged", "settings.market.category.cleared", "settings.market.place.starts-now", "settings.market.place.unchanged", "settings.market.overridden", "settings.market.consequence.market",
-    "settings.market.remeasure.action", "settings.market.remeasure.started",
     "settings.market.title", "setup.locale.label", "setup.locale.option", "setup.place.note", "app.locale.also-serves.one", "app.locale.also-serves",
   ]);
 export type MarketWords = ReturnType<typeof marketWords>;

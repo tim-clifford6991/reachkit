@@ -60,8 +60,8 @@ export function CategoryChoice(p: {
           {p.words.submit}
         </button>
       </form>
-      {state.answer === "refused" ? (
-        <p role="alert" className="text-xs text-error wrap-anywhere" data-testid="category-choice-refused">
+      {state.answer === "refused" || state.answer === "saved" ? (
+        <p role={state.answer === "saved" ? "status" : "alert"} className={`text-xs wrap-anywhere ${state.answer === "saved" ? "" : "text-error"}`} data-testid={`category-choice-${state.answer}`}>
           {state.line}
         </p>
       ) : null}

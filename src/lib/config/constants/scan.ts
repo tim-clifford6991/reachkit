@@ -253,6 +253,8 @@ export const ABUSE_LIMITS = Object.freeze({
   tool_check: [{ key: "network", windowS: 3600, max: 30 }],
   checkout: [{ key: "network", windowS: 3600, max: 10 }],
   web_person: [{ key: "site", windowS: 86_400, max: 3 }],
+  /** *Read My Site Again Now*: once a UTC day. */
+  read_again: [{ key: "site", windowS: 86_400, max: 1 }],
   /** Websites entered for a free first page: each is read at no cost. */
   first_page_site: [
     { key: "network", windowS: 3600, max: 10 },
@@ -441,16 +443,13 @@ export const FREE_RESCAN_WINDOW_D = 7 as const;              // BUILD §6.4
 export const FAILURE_COOLDOWN_H = 24 as const;               // BUILD §6.4
 export const MARKET_REMEASURE_H = 24 as const;               // an unread market on a ranked site, measured again at most this often
 
-/** How often a founder may have their market measured again now (SPEC §6),
- *  so it cannot be spammed. `perDay` counts every paid deep pass the site
- *  started in the last 24 hours, the onboarding pass included — each is a
- *  `DEEP` cap of spend, so three a day is a founder trying two broader
- *  categories after a thin first read, and never a loop. `runningHoldMin` is
+/** A customer's change of website or market starts at most one paid check in
+ *  `changeDays` days (SPEC §4); a later one is measured on Monday. `runningHoldMin` is
  *  how long a started pass that has not ended is treated as still under way:
  *  one pass at a time, and a pass the platform lost stops blocking the next
  *  after it. */
 export const REMEASURE = Object.freeze({                      // SPEC §6
-  perDay: 3,
+  changeDays: 7,
   runningHoldMin: 30,
   /** How long the side panel states a finished pass's end — done, failed or
    *  stopped — before it says nothing. Long enough to be read by a founder

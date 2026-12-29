@@ -12,6 +12,8 @@ export type RemeasureState =
   | { answer: "idle" }
   /** The pass is queued; the revalidated shell shows its steps. */
   | { answer: "started" }
+  /** The market is saved, and the line names the day it is measured. */
+  | { answer: "saved"; line: string }
   /** Nothing was started, and the line says why. */
   | { answer: "refused"; line: string };
 

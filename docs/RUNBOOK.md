@@ -238,7 +238,7 @@ or the same ops alert from a later tick that day, is one mail.
 **Apart from the box's trigger below, there is no endpoint, script or npm task that triggers a job.** `/api/jobs` accepts
 `GET`, `POST` and `PUT`, but a `POST` is signature-verified by the SDK against
 `INNGEST_SIGNING_KEY`, so it cannot be called by hand. The product itself sends these
-events: `weekly/refresh/subject` with `first: true` when a setup completes (`src/app/(account)/setup/_setup/store.ts`) and on each *Measure again* (`src/lib/scan/deep/remeasure.ts`),
+events: `weekly/refresh/subject` with `first: true` when a setup completes (`src/app/(account)/setup/_setup/store.ts`) and on each checked change (`src/lib/scan/deep/remeasure.ts`), or `read: true` on *Read My Site Again Now*,
 `scan/finish-reads` after a free pass that left searches unread (`src/lib/scan/run.ts`), and `lead/first-page` for each new lead (`src/lib/mail/leads/capture.ts`).
 
 #### The box's trigger: adding or forgetting a test site, its test write, clearing a report, and deleting one person's data
@@ -586,8 +586,8 @@ finished and the Inngest app registered (above).
 
 **It runs once per site and address.** The key is the event's id, so any
 second send for the same address, is deduplicated, and one after the window finds the pass ended; the pass adopts the site's onboarding row (`onboardingPassId`). A second pass
-against a site that has had one is *Measure again*: the same event with `again: true`, keyed
-`again:{site}:{scan}` on the row its request claimed, at most `REMEASURE.perDay` a day. A pass for an address the
+against a site that has had one is a changed market's check: the same event with `again: true`, keyed
+`again:{site}:{scan}` on the row its request claimed, at most one change in `REMEASURE.changeDays` days. A pass for an address the
 site has since left stops between steps. When the site's newest pass was for another address, the pass for the address now given
 ends that pass's row if it is still claimed and starts a re-measure; when it was for this address, it starts nothing.
 

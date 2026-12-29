@@ -21,10 +21,11 @@ import { readStoredKnowledge } from "./store";
 type ChangedPage = CrawledPage & { whole: string };
 
 /** The held pages whose words are no longer the ones held, each stored as it now reads. One that does not answer, moved, or
- *  came back an empty shell is not among them, so what was read of it stands. Bounded as the crawl is. */
-async function changedPages(c: CostContext, a: { domain: string; pages: readonly KnowledgePage[] }, ports: CrawlPorts): Promise<Map<string, ChangedPage>> {
+ *  came back an empty shell is not among them, so what was read of it stands. `answered` counts the pages read. Bounded as the crawl is. */
+async function changedPages(c: CostContext, a: { domain: string; pages: readonly KnowledgePage[] }, ports: CrawlPorts): Promise<{ changed: Map<string, ChangedPage>; answered: number }> {
   const reader = new BoundedReader(ports, Date.now() + SITE_PROFILE.CRAWL_MS), site = registrableDomain(a.domain);
   const changed = new Map<string, ChangedPage>();
+  let answered = 0;
   try {
     await reader.paceBy(a.pages[0]!.url);
     const queue = [...a.pages];
@@ -37,7 +38,9 @@ async function changedPages(c: CostContext, a: { domain: string; pages: readonly
         // Stored under the address it is held by, so the new read replaces the old one.
         const outcome = { ...read.outcome, url: read.held.url }, document = siteDocumentOf(toStoredDocument(outcome));
         const text = document === null ? "" : textRowOf(OWN_FETCH_SOURCE, document).text;
-        if (document === null || text.length < KNOWLEDGE_BASE.PAGE_MIN_CHARS || text === read.held.text) continue;
+        if (document === null || text.length < KNOWLEDGE_BASE.PAGE_MIN_CHARS) continue;
+        answered += 1;
+        if (text === read.held.text) continue;
         const page = pageOf(document.url, document.html, site, null, document.headers);
         if (page === null || page.unread !== undefined || (await ledger(c, page.url, outcome, 0)) === null) continue;
         changed.set(page.url, { ...page, whole: text });
@@ -46,7 +49,7 @@ async function changedPages(c: CostContext, a: { domain: string; pages: readonly
   } finally {
     reader.close();
   }
-  return changed;
+  return { changed, answered };
 }
 
 /** The profile's rows for the changed pages, and its products, claims and voice off the site as it now reads. */
@@ -69,10 +72,12 @@ export async function refreshKnowledge(c: CostContext, a: { siteId: string; doma
   const served = texts.filter((page) => page.rendered !== true && page.text.length >= KNOWLEDGE_BASE.PAGE_MIN_CHARS);
   const pages = listedPages(ownPages(served, a.domain), profile?.inventory ?? []).filter((page) => isReadForFacts(page.url));
   if (profile === null || stored.readAt === null || pages.length === 0) return;
-  const changed = await changedPages(c, { domain: a.domain, pages }, ports);
-  if (changed.size > 0) await refreshProfile(c, a.siteId, profile, pages, changed);
+  const { changed, answered } = await changedPages(c, { domain: a.domain, pages }, ports);
+  const read = { ...profile, refreshedAt: new Date() };
+  if (changed.size > 0) await refreshProfile(c, a.siteId, read, pages, changed);
+  else if (answered > 0) await writeSiteProfile(read);
   // Read since the facts were, or left unread by a call that failed: a run cut off here is finished by the next one.
   const owed = served.some((page) => page.measuredAt > new Date(stored.readAt!)) || stored.pages.some((page) => page.hash === "");
   if (changed.size > 0 || owed) await buildKnowledge(c, { siteId: a.siteId, domain: a.domain, newest: true });
-  console.log(JSON.stringify({ event: "site_facts_refreshed", domain: a.domain, held: pages.length, changed: changed.size, owed }));
+  console.log(JSON.stringify({ event: "site_facts_refreshed", domain: a.domain, held: pages.length, answered, changed: changed.size, owed }));
 }

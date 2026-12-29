@@ -1,4 +1,4 @@
-// A thin market is measured again now, never "on Monday", bounded per site per day so it cannot be spammed.
+// A changed market is measured again now, one change a week; a later one waits for Monday.
 // No second pipeline: a re-measure is the site's first weekly pass again on a fresh claimed row; this file decides, claims and sends.
 // The rate is read from `scans` rows, not a counter that could drift from the passes it started.
 import type { AccessCause } from "@/lib/account/billing";
@@ -19,28 +19,22 @@ export type RemeasureStart =
   | { started: false; because: "no_access"; cause: Exclude<AccessCause, "active"> }
   /** A pass for this site is still under way; the founder's loader says so. */
   | { started: false; because: "running" }
-  /** `REMEASURE.perDay` passes started inside the last day. `nextAt` is when
-   *  the oldest of them leaves the window. */
-  | { started: false; because: "daily_limit"; nextAt: Date };
+  /** A change was already checked inside `REMEASURE.changeDays`; Monday's pass measures this one. */
+  | { started: false; because: "weekly_limit" };
 
-interface PassRow {
-  id: string;
-  status: string;
-  created_at: string;
-}
+type PassRow = Pick<Database["public"]["Tables"]["scans"]["Row"], "id" | "status" | "created_at" | "stopped_reason" | "remeasure_of">;
 
 /** Postgres's unique violation, as PostgREST hands it back. */
 const UNIQUE_VIOLATION = "23505";
 
-/** The site's deep passes claimed after `since`, newest window first. */
-async function passesSince(siteId: string, since: Date): Promise<PassRow[]> {
+/** The site's deep passes claimed after `since`, or all of them. */
+async function passesSince(siteId: string, since: Date = new Date(0)): Promise<PassRow[]> {
   const { data, error } = await dbAdmin()
     .from("scans")
-    .select("id, status, created_at")
+    .select("id, status, created_at, stopped_reason, remeasure_of")
     .eq("site_id", siteId)
     .eq("tier", "deep")
-    .gt("created_at", since.toISOString())
-    .limit(REMEASURE.perDay * 4);
+    .gt("created_at", since.toISOString());
   if (error) throw new Error(`remeasure: could not read the site's passes: ${error.message}`);
   return data ?? [];
 }
@@ -75,17 +69,21 @@ export async function remeasureUnderWay(siteId: string, after: Date, now: Date =
   return underWay(await passesSince(siteId, since), now);
 }
 
-/** Whether this site may start a pass now: its paid access first, then its last day of passes. */
-export async function remeasureAllowed(siteId: string, now: Date = new Date()): Promise<RemeasureStart | null> {
+/** Whether a change was already checked inside `REMEASURE.changeDays`. A failed pass, the site's first setup and the repeat of a pass cut short are no change's check. */
+function changeChecked(rows: readonly PassRow[], now: Date): boolean {
+  const stood = rows.filter((row) => row.status !== "failed").sort((x, y) => Date.parse(x.created_at) - Date.parse(y.created_at));
+  const since = now.getTime() - REMEASURE.changeDays * DAY_MS;
+  return stood.slice(1).some((row) => Date.parse(row.created_at) > since && !rows.some((of) => of.id === row.remeasure_of && cutShort(of)));
+}
+
+/** Whether this site may start a pass now: its paid access first, then the week's one change unless the pass is `owed`, then a pass under way. */
+async function remeasureAllowed(siteId: string, now: Date, owed: boolean): Promise<RemeasureStart | null> {
   const { accessCause } = await import("@/lib/account/billing");
   const cause = await accessCause(siteId);
   if (cause !== "active") return { started: false, because: "no_access", cause };
-  const rows = await passesSince(siteId, new Date(now.getTime() - DAY_MS));
+  const rows = await passesSince(siteId);
+  if (!owed && changeChecked(rows, now)) return { started: false, because: "weekly_limit" };
   if (underWay(rows, now)) return { started: false, because: "running" };
-  if (rows.length >= REMEASURE.perDay) {
-    const oldest = Math.min(...rows.map((row) => Date.parse(row.created_at)));
-    return { started: false, because: "daily_limit", nextAt: new Date(oldest + DAY_MS) };
-  }
   return null;
 }
 
@@ -129,10 +127,12 @@ export async function startRemeasure(a: {
   category?: string;
   /** The cut-short first pass this one measures again; absent for a founder's press. */
   remeasureOf?: string;
+  /** A setup or a first pass still owed its measurement, which is no change of the customer's. */
+  owed?: true;
   now?: Date;
 }): Promise<RemeasureStart> {
   const now = a.now ?? new Date();
-  const refused = await remeasureAllowed(a.siteId, now);
+  const refused = await remeasureAllowed(a.siteId, now, a.owed === true);
   if (refused !== null) return refused;
 
   if (a.category !== undefined) {
@@ -163,7 +163,7 @@ type EndedPass = Pick<Database["public"]["Tables"]["scans"]["Row"], "id" | "site
 
 const ENDED_COLUMNS = "id, site_id, domain, tier, status, stopped_reason, created_at, finished_at, remeasure_of";
 
-const cutShort = (row: EndedPass): boolean => row.status === "failed" || CEILINGS.has(row.stopped_reason ?? "");
+const cutShort = (row: Pick<EndedPass, "status" | "stopped_reason">): boolean => row.status === "failed" || CEILINGS.has(row.stopped_reason ?? "");
 
 /** The pass that measures a new site first: the onboarding one, or, where the address was corrected since, the first pass made for the address given now,
  *  a re-measure counted, since one that measured it leaves a later press nothing to be owed. */
@@ -189,7 +189,7 @@ export async function remeasureCutShort(a: { siteId: string; domain: string; sca
   const { onboardingPassId } = await import("../pass/row");
   const pass = firstPassOf(data ?? [], await onboardingPassId(a.siteId), a.domain);
   if (pass?.id !== a.scanId || !owed(pass, data ?? [], now)) return null;
-  return startRemeasure({ siteId: a.siteId, domain: a.domain, remeasureOf: a.scanId, now });
+  return startRemeasure({ siteId: a.siteId, domain: a.domain, remeasureOf: a.scanId, owed: true, now });
 }
 
 /** The deep passes of sites set up inside the last week (past it, their Monday measures them) that no run will finish or measure
@@ -233,7 +233,7 @@ export async function pickUpPass(scanId: string, now: Date = new Date()): Promis
 }
 
 /** A change the customer saved while this pass ran was refused a check of its own and left nothing concluded, so one starts now for the site
- *  as it stands: once a pass (`scans_one_remeasure_per_pass`), inside the day's bounds. One spend stopped starts none here:
+ *  as it stands: once a pass (`scans_one_remeasure_per_pass`), inside the week's one. One spend stopped starts none here:
  *  the maintenance tick (`passesOwed`) measures it on a later day. `before` is the site as the pass found it. */
 export async function remeasureChanged(a: { siteId: string; scanId: string; before: SiteMarket | null }): Promise<RemeasureStart | null> {
   const { measuredAlike, readSiteMarket } = await import("@/lib/market/infer/stored");

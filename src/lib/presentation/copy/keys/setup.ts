@@ -130,7 +130,7 @@ export const SETUP_COPY = Object.freeze({
   "setup.release.incomplete": "Your first check didn’t finish. The next check, on {due}, fills in the rest.",
   /** The pass read the market and found too few searches to plan a page from — a measurement, not a
    * failure. It points at the choice beside it, never at a week. */
-  "setup.release.market-too-small": "We couldn’t find enough searches for your market to plan pages yet. Pick a broader market and we’ll scan again right away.",
+  "setup.release.market-too-small": "We couldn’t find enough searches for your market to plan pages yet. Pick a broader market and we’ll check it.",
   /** The pass stopped on a ceiling before it finished reading the market. Not a market too small,
    * and nothing for the founder to change. */
   "setup.release.measuring": "We’re still checking your market. Your first pages follow on their own.",
@@ -142,8 +142,7 @@ export const SETUP_COPY = Object.freeze({
   "setup.remeasure.submit": "Check This Market",
   "setup.remeasure.refused.empty": "Type a market, or pick one of the suggestions.",
   "setup.remeasure.refused.running": "We’re already checking your market. Your pages follow when it’s done.",
-  "setup.remeasure.refused.daily-limit": "You can check again after {time}.",
-  "setup.remeasure.refused.ended": "Your access has ended, so we can’t check your market. Press Start Again in Settings › Account.",
+  "setup.remeasure.refused.ended": "Your access has ended, so we can’t check your site or market. Press Start Again in Settings › Account.",
   /** A refusal after a stored change: `{line}` is the refusal's own sentence. */
   "setup.remeasure.saved": "Saved. {line}",
 

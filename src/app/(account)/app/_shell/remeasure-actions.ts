@@ -30,5 +30,9 @@ export async function remeasureAction(_previous: RemeasureState, form: FormData)
     revalidatePath("/app", "layout");
     return { answer: "started" };
   }
-  return { answer: "refused", line: remeasureRefusal(started, account.timeZone) };
+  const line = remeasureRefusal(started, account.timeZone);
+  if (started.because !== "weekly_limit") return { answer: "refused", line };
+  const { saveCategory } = await import("@/lib/market/changes");
+  await saveCategory({ siteId: account.siteId, category });
+  return { answer: "saved", line };
 }
