@@ -1,8 +1,8 @@
 // What a text reader finds on a website: the five things customers ask first, quoted from its own pages, and whether its
-// rules let ChatGPT's search reader in. ChatGPT itself is never asked, so nothing here says what it would answer.
+// rules let the search readers of ChatGPT and the other AIs in. No AI is ever asked, so nothing here says what one would answer.
 import type React from "react";
 import type { Metadata } from "next";
-import { Building2, Clock, FileText, MapPin, Phone, Tag, TriangleAlert, type LucideIcon } from "lucide-react";
+import { Building2, Clock, FileText, MapPin, Phone, Search, Tag, TriangleAlert, type LucideIcon } from "lucide-react";
 import { copy, type CopyKey } from "@/lib/presentation/copy";
 import { parseMarkup } from "@/lib/markup";
 import { PUBLIC_ROUTE_SEO } from "../../_seo/routes";
@@ -11,9 +11,9 @@ import { BAND, BODY, CARD } from "../../_library/parts";
 import { EXAMPLE_READABLE } from "../_check/example";
 import { FACTS, factsFound, type Fact, type Readable } from "../_check/facts";
 import { linesOf, tooFewWords } from "../_check/lines";
-import { Explained, OtherTool, pagePlace, ResultHead, RESULT_ID, Said } from "../_check/parts";
+import { Explained, OtherTool, pagePlace, ResultHead, RESULT_ID, ResultList, Said } from "../_check/parts";
 import type { SiteRead } from "../_check/read";
-import { letsIn, notTheSite, pagesFor, readMore, rulesOf } from "../_check/site";
+import { notTheSite, otherReaders, pagesFor, readMore, rulesOf, shutBy } from "../_check/site";
 import { ReadProblem } from "../_check/ToolForm";
 import { ToolPage, type Answer, type ToolQuery } from "../_check/ToolPage";
 
@@ -33,22 +33,23 @@ const TEXT_SHOWN = 1500;
 async function check(site: SiteRead): Promise<Answer<Readable> | null> {
   if (!site.ok && site.problem === "read") return null;
   const rules = await rulesOf(site.url);
-  const shut = !letsIn(rules, SEARCH_READER, site.url);
-  const none = { url: site.url, found: [], pages: 0, text: "" };
+  const shut = shutBy(rules, SEARCH_READER, site.url);
+  const readers = otherReaders(rules, site.url);
+  const none = { url: site.url, shut, readers, found: [], pages: 0, text: "" };
   if (!site.ok && !rules.ok) return null;
-  if (!site.ok) return { found: { ...none, state: shut ? "shut" : "closed" }, next: null };
+  if (!site.ok) return { found: { ...none, state: shut === null ? "closed" : "shut" }, next: null };
   const root = notTheSite(site) ? null : parseMarkup(site.html);
   if (root === null) return null;
-  if (shut) return { found: { ...none, state: "shut" }, next: "tools.readable.next.fix" };
+  if (shut !== null) return { found: { ...none, state: "shut" }, next: "tools.readable.next.fix" };
   const text = linesOf(root).join("\n");
   if (tooFewWords(text)) return { found: { ...none, state: "empty" }, next: "tools.readable.next.fix" };
   const onHome = factsFound([site]);
   const more = await readMore(pagesFor(site, FACTS.filter((fact) => !onHome.some((each) => each.fact === fact))));
   const found = more.length === 0 ? onHome : factsFound([site, ...more]);
   return {
-    found: { url: site.url, state: rules.ok ? "open" : "unread", found, pages: 1 + more.length, text: text.slice(0, TEXT_SHOWN) },
+    found: { ...none, state: rules.ok ? "open" : "unread", found, pages: 1 + more.length, text: text.slice(0, TEXT_SHOWN) },
     // Rules nobody could read back no word that ChatGPT may read the site.
-    ...(rules.ok ? { next: "tools.readable.next" } : {}),
+    ...(rules.ok ? { next: readers.some((each) => each.shut !== null) ? "tools.readable.next.fix" : "tools.readable.next" } : {}),
   };
 }
 
@@ -61,15 +62,43 @@ function fromWhere(url: string): string {
   return path === "/" ? copy("tools.readable.from.home") : copy("tools.readable.from", { path });
 }
 
+/** The other AIs whose makers name their search reader, a line each, and what the same rules say to it. */
+function Readers(p: { readers: Readable["readers"]; host: string }): React.JSX.Element | null {
+  if (p.readers.length === 0) return null;
+  return (
+    <div className={CARD} data-testid="readable-readers">
+      <div className={BODY}>
+        <h2 className="text-base font-semibold">{copy("tools.readable.readers")}</h2>
+        {p.readers.some((each) => each.shut !== null) ? <p className="text-sm wrap-anywhere">{copy("tools.readable.readers.fix", { host: p.host })}</p> : null}
+        <ResultList
+          lines={p.readers.map(({ ai, shut }) => {
+            const reads = copy(`tools.readable.${ai}.reads`);
+            return {
+              name: copy(`tools.readable.${ai}`),
+              line: shut === null ? copy("tools.readable.readers.in", { reads }) : copy("tools.readable.readers.out", { reads, line: shut.line, group: shut.group }),
+              fine: shut === null,
+              Icon: Search,
+            };
+          })}
+        />
+      </div>
+    </div>
+  );
+}
+
+const Note = (): React.JSX.Element => <p className="text-base-content/70 text-sm">{copy("tools.readable.note")}</p>;
+
 /** The site gives a reader nothing to read: its rules shut ChatGPT out, or the page as served holds almost no words. */
-function Stopped(p: { kind: "shut" | "empty"; site: string; host: string }): React.JSX.Element {
+function Stopped(p: { kind: "shut" | "empty"; found: Readable; site: string; host: string }): React.JSX.Element {
   return (
     <section aria-labelledby={RESULT_ID} className={`flex min-w-0 flex-col gap-4 ${BAND}`} data-testid="readable-result">
       <ResultHead heading={copy(`tools.readable.${p.kind}`, { site: p.site })} place={p.site} example={false} />
       <p className="alert alert-warning break-words">
         <TriangleAlert size={20} strokeWidth={1.75} aria-hidden />
-        <span className="min-w-0 whitespace-pre-line wrap-anywhere">{copy(`tools.readable.${p.kind}.line`, { host: p.host })}</span>
+        <span className="min-w-0 whitespace-pre-line wrap-anywhere">{copy(`tools.readable.${p.kind}.line`, { host: p.host, ...p.found.shut })}</span>
       </p>
+      <Readers readers={p.found.readers} host={p.host} />
+      <Note />
     </section>
   );
 }
@@ -78,8 +107,16 @@ function Result(p: { found: Readable; example: boolean }): React.JSX.Element {
   const f = p.found;
   const site = pagePlace(f.url);
   const host = new URL(f.url).hostname;
-  if (f.state === "closed") return <ReadProblem line={copy("tools.readable.closed", { site })} />;
-  if (f.state === "shut" || f.state === "empty") return <Stopped kind={f.state} site={site} host={host} />;
+  if (f.state === "closed") {
+    return (
+      <div className="flex min-w-0 flex-col gap-4">
+        <ReadProblem line={copy("tools.readable.closed", { site })} />
+        <Readers readers={f.readers} host={host} />
+        <Note />
+      </div>
+    );
+  }
+  if (f.state === "shut" || f.state === "empty") return <Stopped kind={f.state} found={f} site={site} host={host} />;
   const missing = FACTS.filter((fact) => !f.found.some((each) => each.fact === fact));
   return (
     <section aria-labelledby={RESULT_ID} className={`flex min-w-0 flex-col gap-6 ${BAND}`} data-testid="readable-result">
@@ -118,6 +155,7 @@ function Result(p: { found: Readable; example: boolean }): React.JSX.Element {
           </div>
         )}
       </div>
+      <Readers readers={f.readers} host={host} />
       <details className="collapse-arrow card-border bg-base-100 collapse min-w-0">
         <summary className="collapse-title flex items-center gap-3 font-semibold">
           <FileText size={20} strokeWidth={1.75} aria-hidden className="flex-none" />
@@ -127,7 +165,7 @@ function Result(p: { found: Readable; example: boolean }): React.JSX.Element {
           {f.text}
         </div>
       </details>
-      <p className="text-base-content/70 text-sm">{copy("tools.readable.note")}</p>
+      <Note />
       <OtherTool href={OTHER} line={OTHER_LINE} />
     </section>
   );
