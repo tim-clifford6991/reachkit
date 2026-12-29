@@ -7,6 +7,7 @@
 // that key. A first page is told once: no setting moves it. It refuses a draft not `in_review`, since a mail at the wrong moment is a false
 // statement the caller is least able to see. It lives here, not in the veto leaf, so publishing
 // does not import the mail seam for one occasion.
+import { hasEnded } from "@/lib/account/billing";
 import { dbAdmin } from "@/lib/db";
 import { newsToJoin, sendOnboardingMails } from "../onboarding";
 import { env } from "@/lib/config/env";
@@ -220,7 +221,8 @@ function writtenFrom(groundedFact: unknown): string | undefined {
   return url === "" ? undefined : url;
 }
 
-/** The address to write to, and the zone to write the moment in: the site's, else UTC. */
+/** The address to write to, and the zone to write the moment in: the site's, else UTC.
+ *  `null` once the customer has left, by deletion or because access ended with no plan running. */
 async function recipient(
   siteId: string,
   draftId: string
@@ -238,14 +240,15 @@ async function recipient(
 
   const { data: users, error: userError } = await dbAdmin()
     .from("users")
-    .select("email")
+    .select("email, plan_status, paid_through, cancelled_at, stripe_subscription_id, deleted_at")
     .eq("id", site.user_id)
     .limit(1);
   if (userError !== null) {
     throw new Error(`sendDraftReadyMail(${draftId}): ${userError.message}`);
   }
-  const email = users?.[0]?.email;
-  if (email === undefined) return null;
+  const user = users[0];
+  // Asked of the time now: the caller's can be from before the page was written, and so before a refund.
+  if (!user || user.deleted_at || hasEnded(user, new Date())) return null;
 
-  return { email, userId: site.user_id, timeZone: siteZone(site.timezone) };
+  return { email: user.email, userId: site.user_id, timeZone: siteZone(site.timezone) };
 }
