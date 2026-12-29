@@ -2,9 +2,10 @@
 // A plain GET form: it works with no script, and the result is a page of its own the visitor can
 // share.
 import type React from "react";
-import { ArrowRight, Check } from "lucide-react";
+import { Check } from "lucide-react";
 import { copy } from "@/lib/presentation/copy";
 import { RESULT_ID } from "./parts";
+import { ToolSubmit } from "./ToolSubmit";
 import type { Tool } from "./tools";
 
 const FIELD_ID = "tool-url";
@@ -32,10 +33,7 @@ export function ToolForm(p: { value: string; words: Tool["field"] }): React.JSX.
         className="input w-full min-w-0 font-mono"
         required
       />
-      <button type="submit" className="btn btn-primary self-start active:scale-[.98]">
-        {copy(p.words.submit)}
-        <ArrowRight size={20} strokeWidth={1.75} aria-hidden />
-      </button>
+      <ToolSubmit label={copy(p.words.submit)} />
       <p className="text-base-content/70 flex flex-wrap gap-x-3.5 gap-y-1 text-sm">
         {copy(p.words.ticks)
           .split(COST_GAP)

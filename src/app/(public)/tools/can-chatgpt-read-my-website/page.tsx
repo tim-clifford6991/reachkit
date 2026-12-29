@@ -11,7 +11,7 @@ import { BAND, BODY, CARD } from "../../_library/parts";
 import { EXAMPLE_READABLE } from "../_check/example";
 import { FACTS, factsFound, type Fact, type Readable } from "../_check/facts";
 import { linesOf, tooFewWords } from "../_check/lines";
-import { Explained, OtherTool, pagePlace, ResultHead, RESULT_ID, ResultList, Said } from "../_check/parts";
+import { Explained, fromWhere, OtherTool, pagePlace, ResultHead, RESULT_ID, ResultList, Said } from "../_check/parts";
 import type { SiteRead } from "../_check/read";
 import { notTheSite, otherReaders, pagesFor, readMore, rulesOf, shutBy } from "../_check/site";
 import { ReadProblem } from "../_check/ToolForm";
@@ -58,11 +58,6 @@ async function check(site: SiteRead): Promise<Answer<Readable> | null> {
 const FACT_ICON: Readonly<Record<Fact, LucideIcon>> = { sells: Building2, where: MapPin, contact: Phone, prices: Tag, hours: Clock };
 
 const quoted = (words: string): string => `“${words}”`;
-
-function fromWhere(url: string): string {
-  const path = new URL(url).pathname;
-  return path === "/" ? copy("tools.readable.from.home") : copy("tools.readable.from", { path });
-}
 
 /** The other AIs whose makers name their search reader, a line each, and what the same rules say to it. */
 function Readers(p: { readers: Readable["readers"]; host: string }): React.JSX.Element | null {
