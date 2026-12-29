@@ -164,10 +164,10 @@ async function googleAt(now: Date): Promise<GoogleWeek> {
     const domains = new Map((sites.data ?? []).map((site) => [site.id, site.domain]));
     // A link or a correction puts a new version at the address, so the oldest there dates the page.
     const first = new Map<string, string>();
-    for (const row of stored.data ?? []) if (row.live_url !== null && !first.has(addressOf(row.live_url))) first.set(addressOf(row.live_url), row.published_at);
+    for (const row of stored.data ?? []) if (row.live_url !== null && !first.has(addressOf(row.live_url))) first.set(addressOf(row.live_url), row.published_at!);
     const pages = (stored.data ?? []).flatMap((row) => {
       const reading = readingOf(row.search_reading);
-      return row.unpublished_at !== null || row.live_url === null || reading === null ? [] : [{ domain: domains.get(row.site_id) ?? "unknown", url: row.live_url, reading, published: first.get(addressOf(row.live_url))!, changed: row.published_at.slice(0, 10) }];
+      return row.unpublished_at !== null || row.live_url === null || reading === null ? [] : [{ domain: domains.get(row.site_id) ?? "unknown", url: row.live_url, reading, published: first.get(addressOf(row.live_url))!, changed: row.published_at!.slice(0, 10) }];
     });
     const out = pages
       .filter(({ reading: { google }, published }) => Date.parse(published) <= now.getTime() - UNCRAWLED_AFTER_D * DAY_MS && (uncrawled(google) || keptOut(google) === true))
