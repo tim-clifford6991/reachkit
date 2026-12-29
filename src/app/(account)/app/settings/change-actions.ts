@@ -46,7 +46,7 @@ import { SIGNIN_PATH } from "@/lib/account/identity/addresses";
 import type { RivalSet } from "@/lib/market/setup/rivals";
 import { DESTINATION_HREF } from "../_shell/destinations";
 import { VOICE_FIELD, WRITING_VOICE_FIELD } from "./voice-state";
-import { afterSave, remeasureRefusal } from "../_shell/written";
+import { afterSave, readAgainRefusal, readingAgain } from "../_shell/written";
 import {
   DOMAIN_REFUSAL_KEY,
   MARKET_CATEGORY_FIELD,
@@ -57,7 +57,7 @@ import {
   RIVAL_FIELD,
   RIVAL_REFUSAL_KEY,
   type MarketChangeState,
-  type MarketRemeasureState,
+  type ReadAgainState,
 } from "./market-state";
 
 async function siteId(): Promise<string> {
@@ -82,7 +82,7 @@ function typed(form: FormData, field: string): string {
   return typeof raw === "string" ? raw : "";
 }
 
-/** A changed answer is measured at once, under the daily bound; a refused start says the change is saved and what to do next. The screen re-reads the stored answers either way. */
+/** A changed answer is measured at once, one change a week; a refused start says the change is saved and what to do next. The screen re-reads the stored answers either way. */
 async function measureNow(account: { siteId: string; domain: string; timeZone: string | null }, moved = false): Promise<MarketChangeState> {
   revalidatePath(DESTINATION_HREF.settings);
   const { startRemeasure } = await import("@/lib/scan/deep/remeasure");
@@ -128,22 +128,14 @@ export async function savePlaceAction(form: FormData): Promise<MarketChangeState
   return saved.changed ? measureNow(account) : { answer: "saved", note: "unchanged" };
 }
 
-/**
- * The plain way to measure again, with no answer to change first.
- *
- * The same `startRemeasure` the thin-market choice presses, under the same
- * daily bound, with the same refusals and the same side-panel loader. It
- * changes no stored answer: the market is measured again as it stands, so
- * there is nothing to save and nothing to undo.
- */
-export async function remeasureNowAction(): Promise<MarketRemeasureState> {
+/** *Read My Site Again Now*: the website read again, once a day. It buys no search and leaves the week and the competitors alone. */
+export async function readAgainAction(): Promise<ReadAgainState> {
   const account = await site();
-  const { startRemeasure } = await import("@/lib/scan/deep/remeasure");
-  const started = await startRemeasure({ siteId: account.siteId, domain: account.domain });
-  if (!started.started) return { answer: "refused", line: remeasureRefusal(started, account.timeZone) };
-  revalidatePath("/app", "layout");
+  const { readSiteAgain } = await import("@/lib/site-profile/read-again");
+  const read = await readSiteAgain(account);
+  if (!read.started) return { answer: "refused", line: readAgainRefusal(read, account.timeZone) };
   revalidatePath(DESTINATION_HREF.settings);
-  return { answer: "started" };
+  return { answer: "started", said: readingAgain(account.timeZone) };
 }
 
 /**

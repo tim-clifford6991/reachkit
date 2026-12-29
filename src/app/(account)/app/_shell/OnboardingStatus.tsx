@@ -19,6 +19,8 @@ export function OnboardingStatus(p: {
   state: OnboardingState;
   /** The broader categories a market too small is offered, where the notice is that one. */
   choice?: CategoryChoiceModel | null;
+  /** A change saved for Monday's check, said in place of the notice's request. */
+  saved?: string | null;
   /** The site's zone, for the times the panel states. */
   timeZone: string;
   /** The weekly clock's next date, already formatted, for a pass that ended early or released short. */
@@ -37,7 +39,7 @@ export function OnboardingStatus(p: {
         data-testid="shell-onboarding-notice"
       >
         {/* The live region is the sentence alone, so the form inside the notice is never announced as a status. */}
-        <span role={asks ? "status" : undefined}>{copy(p.state.key, { due: p.due })}</span>
+        <span role={asks ? "status" : undefined}>{p.saved ?? copy(p.state.key, { due: p.due })}</span>
         {p.choice === undefined || p.choice === null ? null : <MarketChoice choice={p.choice} />}
       </div>
     );
@@ -115,12 +117,12 @@ function MarketChoice(p: { choice: CategoryChoiceModel }): React.JSX.Element {
   );
 }
 
-/** Overview's release notice — `overviewNotice`'s key, or nothing. */
-export function ReleaseNoticeLine(p: { noticeKey: CopyKey | null; due: string }): React.JSX.Element | null {
+/** Overview's release notice — `overviewNotice`'s key, or nothing; `saved` is a change that waits for Monday. */
+export function ReleaseNoticeLine(p: { noticeKey: CopyKey | null; saved: string | null; due: string }): React.JSX.Element | null {
   if (p.noticeKey === null) return null;
   return (
     <div role="status" className="alert alert-warning items-start text-sm" data-testid="overview-release-notice">
-      {copy(p.noticeKey, { due: p.due })}
+      {p.saved ?? copy(p.noticeKey, { due: p.due })}
     </div>
   );
 }

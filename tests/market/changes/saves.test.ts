@@ -65,10 +65,10 @@ describe("REQ-071 c6 — a new domain is not accepted unless the product can rea
     expect(db.rows("sites")[0]!.domain).toBe("newname.com");
   });
 
-  it("a moved address says its line is new whether the check starts now or after the one running, never over the day's limit", () => {
-    const next = copy("settings.market.saved.moved"), running = { started: false, because: "running" } as const, limit = { started: false, because: "daily_limit", nextAt: new Date(0) } as const;
+  it("a moved address says its line is new whether the check starts now or after the one running, and names Monday's check past the week's one", () => {
+    const next = copy("settings.market.saved.moved"), running = { started: false, because: "running" } as const, limit = { started: false, because: "weekly_limit" } as const;
     expect([{ started: true, scanId: "s" } as const, running].map((start) => afterSave(start, "UTC", true))).toEqual([next, next]);
-    expect(afterSave(limit, "UTC", true)).toBe(afterSave(limit, "UTC"));
+    for (const moved of [true, false]) expect(afterSave(limit, "UTC", moved)).toMatch(/^Saved, and .* on Mon/);
     expect(afterSave(running, "UTC")).toBe(copy("settings.market.saved.running"));
   });
 });

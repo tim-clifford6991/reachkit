@@ -21,7 +21,7 @@
 // is stopped at its own door, inside `claimWeekly`, before any spend.
 //
 // A site's first pass is a subject event too, sent once by setup with `first: true` under `first:{site}`: it measures as onboarding needs,
-// plans the first week and releases the founder, and sends no Monday mail. *Measure again* sends it once more with `again: true`.
+// plans the first week and releases the founder, and sends no Monday mail. A changed market sends it once more with `again: true`.
 import { isTestCustomer } from "@/lib/test-customer/mark";
 import { JOB_SUBJECT_CONCURRENCY, LLM_RUN_THROTTLE, RESEARCH_COLLECT, TIMING, WEEK_RESEARCH } from "@/lib/config/constants";
 import { withDbLane } from "@/lib/db/rest";
@@ -52,6 +52,7 @@ async function sitePass(input: JobInput): Promise<Outcome> {
   const { siteId, domain, zone, weekStart, at } = input.data;
   if (input.data.first === true) return firstPass(input);
   if (input.data.tell === true) return tellWeek(input);
+  if (input.data.read === true) return readAgain(input);
   if ([siteId, domain, zone, weekStart, at].some((field) => typeof field !== "string")) {
     throw new TypeError("weekly/refresh: a site run needs siteId, domain, zone, weekStart and at");
   }
@@ -76,6 +77,15 @@ async function tellWeek(input: JobInput): Promise<Outcome> {
   return "degraded" in result ? { outcome: "degraded", subjectId: siteId, step: result.degraded } : { outcome: "ran", subjectId: siteId };
 }
 
+/** The customer's re-read of their website: the day's facts refresh, and nothing of the week. */
+async function readAgain(input: JobInput): Promise<Outcome> {
+  const siteId = requiredString(input, "siteId");
+  if (killSwitchEngaged()) return { outcome: "stopped", subjectId: siteId, by: "kill-switch" };
+  const read = async () => (await import("@/lib/generate/day-refresh")).refreshDayFacts(siteId);
+  await (input.step === undefined ? read() : input.step(`read-again-${siteId}`, read));
+  return { outcome: "ran", subjectId: siteId };
+}
+
 /** A site's first pass. This run is outside the kill switch's scope, so the switch is read here before any spend. */
 async function firstPass(input: JobInput): Promise<Outcome> {
   const { siteId, domain } = input.data;
@@ -95,10 +105,16 @@ export async function sendFirstPass(a: { siteId: string; domain: string }): Prom
   await sendSubjectEvents("weekly/refresh", [{ key: `first:${a.siteId}:${a.domain}:${after}`, data: { siteId: a.siteId, domain: a.domain, first: true } }]);
 }
 
-/** *Measure again*: the first pass once more, on the row its request claimed, under that row's key, so each allowed press starts exactly one pass. */
+/** A changed market's check: the first pass once more, on the row its request claimed, under that row's key, so each allowed press starts exactly one pass. */
 export async function sendAgain(a: { scanId: string; siteId: string; domain: string }): Promise<void> {
   const { sendSubjectEvents } = await import("./client");
   await sendSubjectEvents("weekly/refresh", [{ key: `again:${a.siteId}:${a.scanId}`, data: { siteId: a.siteId, domain: a.domain, first: true, again: true } }]);
+}
+
+/** *Read My Site Again Now*, keyed on the UTC day its limit counts. */
+export async function sendReadAgain(siteId: string, now: Date): Promise<void> {
+  const { sendSubjectEvents } = await import("./client");
+  await sendSubjectEvents("weekly/refresh", [{ key: `read-again:${siteId}:${now.toISOString().slice(0, 10)}`, data: { siteId, read: true } }]);
 }
 
 /** A due site's event: the tick's hour is in the key, so a week released by a failed pass is taken again on the next tick
@@ -198,7 +214,7 @@ async function sendWeeklyMail(a: OwedMail & { readonly now: Date }): Promise<Eng
   return unsent === "not-composable" || unsent === "mail-failed" ? { degraded: `digest:${unsent}` } : { done: true };
 }
 
-/** A site's first pass (`weekly/refresh` with `first: true`): setup's, and each *Measure again* on the row its request claimed. */
+/** A site's first pass (`weekly/refresh` with `first: true`): setup's, and each changed market's on the row its request claimed. */
 async function startFirstPass(a: {
   readonly siteId: string;
   readonly domain: string;
