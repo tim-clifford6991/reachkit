@@ -115,8 +115,8 @@ export interface MarketWeek {
   }[];
   // Each site's live hosted pages that fell in Google, of `shown` it shows: impressions in an average week before and last week, and the day the page last changed.
   fell?: readonly { domain: string; shown: number; pages: readonly { url: string; before: number; now: number; changed: string }[] }[];
-  // Live hosted pages still not in Google a week after going live, each with Google's coverage line.
-  uncrawled?: readonly { domain: string; url: string; state: string; published: string }[];
+  // Live hosted pages still not in Google a week after going live, those Google read and left out first.
+  uncrawled?: readonly { url: string; state: "left-out" | "found" | "unknown"; published: string }[];
 }
 
 type ReplanRow = { date: string | null; search: string | null; page: string; type: string; points: number | null };
@@ -132,6 +132,8 @@ const UNTOLD_WEEK = "mail.ops.incident.untold-days-week" satisfies CopyKey;
 const DRIFT_WEEK = "ops.cost-drift.week" satisfies CopyKey;
 const FELL_WEEK = "ops.fell.week" satisfies CopyKey;
 const UNCRAWLED_WEEK = "ops.uncrawled.week" satisfies CopyKey;
+const UNCRAWLED_LINE = "ops.uncrawled.line" satisfies CopyKey;
+const UNCRAWLED_DETAIL = "ops.uncrawled.detail" satisfies CopyKey;
 const UNMAILED_WEEK = "ops.unmailed.week" satisfies CopyKey;
 const VISITS_WEEK = "ops.visits.week" satisfies CopyKey;
 const VISITS_SOURCE = "ops.visits.source" satisfies CopyKey;
@@ -289,6 +291,9 @@ function endedAs(stored: string): string {
   const [outcome = "", ...reason] = stored.split(":");
   return copy(outcome === "drafted" ? "ops.ended.drafted" : ENDED[dayEndingOf(outcome, reason.join(":"))]);
 }
+
+/** What Google says of a page it does not show, in plain words. */
+const OUT_OF_GOOGLE = Object.freeze({ "left-out": "ops.uncrawled.left-out", found: "ops.uncrawled.found", unknown: "ops.uncrawled.unknown" } as const satisfies Record<string, CopyKey>);
 
 /** Why a site's Monday mail did not go out, by its stored reason. */
 const UNMAILED: Readonly<Record<string, CopyKey>> = Object.freeze({
@@ -464,8 +469,8 @@ export function weekBlocks(incident: MarketWeek): MailBlock[] {
           { label: "ops.fell.fact.site", value: copy("ops.fell.of", { fell: count(site.pages.length), shown: count(site.shown) }) },
           ...site.pages.flatMap((page): FactRow[] => [
             { label: "ops.uncrawled.fact.page", value: closedUrl(page.url) },
-            { label: "ops.fell.fact.before", value: count(page.before) },
-            { label: "ops.fell.fact.now", value: count(page.now) },
+            { label: "ops.fell.fact.before", value: page.before.toLocaleString("en-US") },
+            { label: "ops.fell.fact.now", value: page.now.toLocaleString("en-US") },
             { label: "ops.fell.fact.changed", value: spokenDate(page.changed) },
           ]),
         ]),
@@ -473,18 +478,8 @@ export function weekBlocks(incident: MarketWeek): MailBlock[] {
     );
   }
   if (incident.uncrawled !== undefined) {
-    blocks.push(
-      { block: "paragraph", text: UNCRAWLED_WEEK },
-      {
-        block: "facts",
-        items: incident.uncrawled.flatMap((page): FactRow[] => [
-          { label: "mail.ops.incident.fact.site", value: closedDomain(page.domain) },
-          { label: "ops.uncrawled.fact.page", value: closedUrl(page.url) },
-          { label: "ops.uncrawled.fact.state", value: sentenceValue(page.state) },
-          { label: "ops.uncrawled.fact.published", value: spokenDate(page.published) },
-        ]),
-      }
-    );
+    const rows = incident.uncrawled.map((page): ListRow => ({ label: UNCRAWLED_LINE, vars: { page: closedUrl(page.url) }, detail: [{ text: UNCRAWLED_DETAIL, vars: { state: copy(OUT_OF_GOOGLE[page.state]), published: spokenDate(page.published) } }] }));
+    blocks.push({ block: "paragraph", text: UNCRAWLED_WEEK }, { block: "list", items: measured(rows, new Date(`${closedDate(incident.weekStart)}T00:00:00Z`)), emptyLine: "ops.promise.not-measured" });
   }
   if (incident.costs !== undefined) {
     blocks.push({ block: "paragraph", text: COSTS_WEEK }, { block: "facts", items: costFacts(incident.costs) });

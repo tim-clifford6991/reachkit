@@ -171,8 +171,9 @@ async function googleAt(now: Date): Promise<GoogleWeek> {
     });
     const out = pages
       .filter(({ reading: { google }, published }) => Date.parse(published) <= now.getTime() - UNCRAWLED_AFTER_D * DAY_MS && (uncrawled(google) || keptOut(google) === true))
-      .map(({ domain, url, reading, published }) => ({ domain, url, state: reading.google!.coverageState!, published: published.slice(0, 10) }))
-      .sort((a, b) => a.domain.localeCompare(b.domain) || a.published.localeCompare(b.published));
+      .map(({ domain, url, reading: { google }, published }) => ({ domain, url, state: !uncrawled(google) ? ("left-out" as const) : keptOut(google) ? ("found" as const) : ("unknown" as const), published: published.slice(0, 10) }))
+      .sort((a, b) => Number(b.state === "left-out") - Number(a.state === "left-out") || a.domain.localeCompare(b.domain) || a.published.localeCompare(b.published))
+      .map(({ url, state, published }) => ({ url, state, published }));
     // A reading kept from an earlier week says nothing of last week.
     const shown = pages.filter(({ reading }) => Date.parse(reading.at) > now.getTime() - 7 * DAY_MS && (googleRead(reading.google)?.impressions ?? 0) > 0);
     const fallen = [...new Set(shown.map((page) => page.domain))].sort().flatMap((domain) => {
