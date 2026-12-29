@@ -134,6 +134,8 @@ export const META_COPY = Object.freeze({
   "meta.app.costs.title": "Costs · ReachKit",
   // The owner's walk with one test customer.
   "meta.app.walk.title": "Test customer · ReachKit",
+  // The owner's free pages for contacts.
+  "meta.app.free-pages.title": "Free pages to send · ReachKit",
   // The account's view of the checks it fixes.
   "meta.app.issues.title": "Site Fixes · ReachKit",
 }) satisfies CopyPartition;

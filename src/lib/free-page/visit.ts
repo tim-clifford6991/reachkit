@@ -25,15 +25,16 @@ export type WebsiteAnswer =
   | { kind: "refused"; because: DomainProblem | "not_found" | "limited" | "none" };
 
 /** Removed at its owner's request, or a customer's already: no free page, in one set of words for both. */
-const hasNone = async (domain: string): Promise<boolean> => (await isDomainRemoved(domain)) || (await siteHolds(domain));
+export const hasNone = async (domain: string): Promise<boolean> => (await isDomainRemoved(domain)) || (await siteHolds(domain));
 
-export async function enterWebsite(a: { typed: string; network: NetworkKey; ref: RefTag | null; cameFrom: string | null }): Promise<WebsiteAnswer> {
+/** `network` is `null` for the owner's own page for a contact, which counts against none. */
+export async function enterWebsite(a: { typed: string; network: NetworkKey | null; ref: RefTag | null; cameFrom: string | null }): Promise<WebsiteAnswer> {
   const parsed = parseDomain(a.typed);
   if (!parsed.ok) return { kind: "refused", because: parsed.problem };
   const domain = parsed.domain;
   const test = await isRunningTest(domain);
-  if (isTestCustomer(domain) && !test) return { kind: "refused", because: "no_public_suffix" };
-  if (!test && !(await takeLimits("first_page_site", { network: a.network }))) return { kind: "refused", because: "limited" };
+  if (isTestCustomer(domain) && (!test || a.network === null)) return { kind: "refused", because: "no_public_suffix" };
+  if (!test && a.network !== null && !(await takeLimits("first_page_site", { network: a.network }))) return { kind: "refused", because: "limited" };
   const found = await Promise.race([websiteResolves(domain), new Promise<true>((resolve) => setTimeout(() => resolve(true), LOOKUP_MS))]);
   if (!found) return { kind: "refused", because: "not_found" };
   const visitId = await insertVisit({ domain, network: a.network, ref: a.ref, cameFrom: a.cameFrom });
@@ -95,7 +96,7 @@ const isReopened = (row: PageRow): boolean => {
 };
 
 /** Counts a new page against the network before anything is paid for; one over the day's number is kept for the next day. `null` counts against none. */
-async function want(visitId: string, domain: string, network: NetworkKey | null): Promise<void> {
+export async function want(visitId: string, domain: string, network: NetworkKey | null): Promise<void> {
   await holdPage({ id: visitId, domain });
   const owed = async () => {
     const row = await pageRowFor({ id: visitId, domain });

@@ -194,7 +194,7 @@ export async function storedFirstPage(a: FirstPageInput, domain: string): Promis
     name: (profile === undefined ? null : storedSiteName({ ...profile, domain })) ?? domain, domain, ...(localeOf(market?.country, market?.language) ?? DEFAULT_LOCALE), town: null, category: market?.category ?? "", sells: [], competitors: [...(market?.competitors ?? [])], tone: null,
   };
   await told({ done: "question", question, pagesChecked: pages });
-  if (a.upTo === "question") return { kind: "question", question, nextQuestions, business, cents: 0 };
+  if (a.upTo === "question") return { kind: "question", question, nextQuestions, options: [question], business, cents: 0 };
   // No answer of ChatGPT's is stored as it was given, so the page stands beside none.
   await told({ done: "asked", chatgpt: null });
   await told({ done: "written" });

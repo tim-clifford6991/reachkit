@@ -22,6 +22,8 @@ export interface FirstPageInput {
   /** What they sell, where and what it costs, in the visitor's own words, where the site could not be read
    *  (`site_unreadable`) or left nothing to write (`no_question`; with what was `saved`, no page repeats one of theirs). The page is then written from this alone. At most `FIRST_PAGE.sentenceChars` of it are read. */
   sentence?: string;
+  /** One of the `options` a `question` run gave, written in place of the best. */
+  pick?: string;
   /** Where to stop. `read` costs nothing, so it may run before the email address is known; the other two spend. */
   upTo: "read" | "question" | "page";
   /** What the last run saved, or `null`: nothing in it is bought again. */
@@ -33,7 +35,7 @@ export interface FirstPageInput {
 
 export type FirstPageResult =
   | { kind: "read"; pages: number }
-  | { kind: "question"; question: string; nextQuestions: string[]; business: FirstPageBusiness; cents: number }
+  | { kind: "question"; question: string; nextQuestions: string[]; /** The questions `pick` may name, best first. */ options: string[]; business: FirstPageBusiness; cents: number }
   | { kind: "page"; page: FirstPage }
   | FirstPageFailure;
 
