@@ -76,7 +76,7 @@ function estimateTokens(text: string): number {
   return Math.max(1, Math.ceil(text.length / 4));
 }
 
-/** What a free first page's call may bill as input, at the most: its reservation holds each website to its cents, so it is never
+/** What a free first page's or the FAQ tool's call may bill as input, at the most: its reservation holds each website to its cents, so it is never
  *  under the bill. No token is less than a byte, which is what a letter outside the Latin script is counted as. */
 function firstPageTokens(text: string): number {
   const other = text.match(/[^\u0000-\u024F\u2000-\u20CF]+/gu)?.join("") ?? "";
@@ -487,7 +487,7 @@ export async function llm<T>(
 ): Promise<Measured<T>> {
   const at = new Date();
   const binding = tierBinding(call.tier, call.site);
-  const firstPage = call.site.startsWith("first-page.");
+  const firstPage = call.site.startsWith("first-page.") || call.site === "tool.faq";
   const prompt = promptOf(firstPage ? inOneOrder(JSON.parse(JSON.stringify(call.input))) : call.input, call.locale);
   const inputText = `${prompt.system}\n${prompt.user}`;
   const maxOutputTokens = INFERENCE_MAX_OUTPUT_TOKENS[call.site];

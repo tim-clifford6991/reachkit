@@ -194,6 +194,12 @@ export const PUBLIC_ROUTE_SEO = Object.freeze({
     description: "meta.tools.readable.description",
     indexable: true,
   },
+  faqGenerator: {
+    route: "/tools/faq-generator",
+    title: "meta.tools.faq.title",
+    description: "meta.tools.faq.description",
+    indexable: true,
+  },
   signin: {
     route: "/signin",
     title: "meta.signin.title",

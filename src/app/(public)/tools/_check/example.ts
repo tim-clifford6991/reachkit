@@ -2,6 +2,7 @@
 // read as the tools read a page. Nothing here is fetched or measured.
 import { EXAMPLES } from "../../_how/specimen";
 import type { Readable } from "./facts";
+import type { Faq } from "./faq";
 import type { Listed } from "./stops";
 import type { PageTags } from "./tags";
 
@@ -40,6 +41,20 @@ export const EXAMPLE_ON_PAGE: PageTags = {
 
 /** A home page nothing keeps off Google, which is what most visitors will see of their own. */
 export const EXAMPLE_LISTED: Listed = { url: `https://${SITE}/`, closed: false, stops: [], words: 412, rulesUnread: false, noSitemap: false };
+
+/** The example plumber's questions: three its pages answer, two they leave open. */
+export const EXAMPLE_FAQ: Faq = {
+  url: `https://${SITE}/`,
+  state: "written",
+  pages: 4,
+  items: [
+    { question: "Can you come the same day?", answer: { words: "Same-day visits Monday to Saturday.", url: PAGE_URL } },
+    { question: "Do you repair tankless water heaters?", answer: { words: SHARED, url: PAGE_URL } },
+    { question: "Will I know the price before you start?", answer: { words: "You get the full price in writing before any work starts.", url: `https://${SITE}/prices` } },
+    { question: "Do you charge for a visit if I don’t go ahead?", answer: null },
+    { question: "How long is your work guaranteed?", answer: null },
+  ],
+};
 
 const SOFTWARE_URL = "https://yourdomain.com/";
 /** An invented booking tool: it names its prices, and has no opening hours to name. */

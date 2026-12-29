@@ -1,5 +1,5 @@
-// The words of the two free tools about a whole website: whether something keeps it off Google, and what a text reader
-// finds on it. Every step for a website builder is from that builder's own help page.
+// The words of the free tools about a whole website: whether something keeps it off Google, what a text reader finds on
+// it, and what its buyers ask. Every step for a website builder is from that builder's own help page.
 import type { CopyPartition } from "../registry.ts";
 
 export const FREE_TOOLS_COPY = Object.freeze({
@@ -9,6 +9,37 @@ export const FREE_TOOLS_COPY = Object.freeze({
   "tools.site.ticks": "Free · no account · no email",
   "tools.site.address": "That isn’t a website address. Try one like example.com.",
   "tools.site.unopened": "{site} didn’t open for us. Open it yourself: if it works, try again in a minute.",
+
+  "tools.faq.name": "FAQ Generator for Your Website",
+  "tools.faq.intro": "Enter your website to get your buyers’ questions, answered in your own words. It can take up to a minute.",
+  "tools.faq.line": "Get the questions your buyers ask, and see which ones your website answers.",
+  "tools.faq.cta": "Write my FAQ",
+  "tools.faq.submit": "Write My FAQ",
+  "tools.faq.closed": "{site} asks our reader to stay out, so we didn’t read it. You can still get your free page: tell us what you sell.",
+  "tools.faq.full": "Today’s free FAQs are used up. Try again tomorrow, or get your free page now.",
+  "tools.faq.thin": "We found too little text on {site} to write questions from. Add what you sell and where, or get your free page now.",
+  "tools.faq.failed": "We couldn’t write questions for {site} this time. Try again tomorrow, or get your free page now.",
+  "tools.faq.result": "What Buyers Ask {site}",
+  "tools.faq.read.one": "We read your home page.",
+  "tools.faq.read.many": "We read {n} of your pages.",
+  "tools.faq.read.copied": "Every answer is copied from your website.",
+  "tools.faq.answered": "Answered on Your Website",
+  "tools.faq.open": "Still Open",
+  "tools.faq.open.line": "We didn’t find these answers on the pages we read.",
+  "tools.faq.badge.answered": "Answered",
+  "tools.faq.badge.open": "Open",
+  "tools.faq.copy": "Copy the FAQ",
+  "tools.faq.copied": "Copied",
+  "tools.faq.copy.done": "Paste it into your website.",
+  "tools.faq.copy.failed": "Your browser didn’t let us copy. Select the text instead.",
+  "tools.faq.note": "We read up to five pages, and no pictures or PDFs. AI picks the questions, so check them before you publish.",
+  "tools.faq.next": "An FAQ helps people who are on your website. A page of its own helps new ones find it.",
+  "tools.faq.where": "Where Should an FAQ Go?",
+  "tools.faq.where.line": "On the page where the question comes up. A question about price belongs next to your prices.",
+  "tools.faq.gaps": "What Do I Do With an Open Question?",
+  "tools.faq.gaps.line": "Answer it in one or two sentences, with a number if you can. Only you know the answer, so we don’t guess.",
+  "tools.faq.google": "Does an FAQ Help Me on Google?",
+  "tools.faq.google.line": "Google reads it like any other text on your page. It can help when it answers what people really ask.",
 
   "tools.listed.name": "Why Is My Website Not Showing Up on Google?",
   "tools.listed.intro": "Enter your website. We check what could stop Google, and what to do next.",

@@ -4,7 +4,7 @@
 import type React from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowRight, Eye, Globe, ListChecks, Search, Sparkles } from "lucide-react";
+import { ArrowRight, CircleQuestionMark, Eye, Globe, ListChecks, Search, Sparkles } from "lucide-react";
 import { bandOf } from "@/lib/measure/bands";
 import { flowOpen, turned, turnedKey } from "@/lib/free-page/turn";
 import type { ToolSlug } from "@/lib/analytics/ref";
@@ -16,7 +16,7 @@ import { EXAMPLES } from "../_how/specimen";
 import { ExampleTag, FinishedPage } from "../_how/visuals";
 import { BAND, LibraryPage, Tile, Compare } from "../_library/parts";
 import { onPageChecks } from "./_check/checks";
-import { EXAMPLE_META, EXAMPLE_ON_PAGE, EXAMPLE_READABLE } from "./_check/example";
+import { EXAMPLE_FAQ, EXAMPLE_META, EXAMPLE_ON_PAGE, EXAMPLE_READABLE } from "./_check/example";
 import { GoogleResult, Status } from "./_check/parts";
 import { ToolClose } from "./_check/ToolClose";
 import { TOOLS, type Tool } from "./_check/tools";
@@ -115,6 +115,17 @@ const CARDS: Readonly<Record<ToolSlug, { icon: typeof Search; Example: () => Rea
     Example: () => (
       <RowsExample
         rows={EXAMPLE_READABLE.found.slice(1).map((f) => ({ name: copy(`tools.readable.${f.fact}`), end: <span className="min-w-0 text-end font-semibold wrap-anywhere" data-example>{f.words}</span> }))}
+      />
+    ),
+  },
+  "faq-generator": {
+    icon: CircleQuestionMark,
+    Example: () => (
+      <RowsExample
+        rows={EXAMPLE_FAQ.items.slice(2).map(({ question, answer }) => ({
+          name: question,
+          end: <span className={`badge badge-soft badge-sm shrink-0 ${answer === null ? "" : "badge-success"}`}>{copy(answer === null ? "tools.faq.badge.open" : "tools.faq.badge.answered")}</span>,
+        }))}
       />
     ),
   },
