@@ -24,7 +24,7 @@ import { SCAN_LOOK, SECTION_HEADING } from "../_landing/sections";
 import { Head } from "../_library/head";
 import { START_ID } from "../_library/parts";
 import { ScoreTeaser, Start } from "../_offer/asks";
-import { PriceHeading, PricingCard } from "../scan/[domain]/_modules/pricing";
+import { PriceHeading, PricingCard, phased, slotsOf } from "../scan/[domain]/_modules/pricing";
 
 export const metadata: Metadata = staticMetadata(PUBLIC_ROUTE_SEO.how);
 
@@ -95,8 +95,11 @@ function Top(): React.JSX.Element {
           lead={
             <>
               <p className={`${BODY} max-w-2xl text-lg`}>{copy("how.lead")}</p>
-              <div className="flex flex-wrap items-center gap-2">
-                <Start action={START} />
+              <div className="flex flex-wrap items-start gap-2">
+                <div className="flex flex-col gap-2">
+                  <Start action={START} />
+                  <p className="text-sm font-semibold">{phased((arm) => `${slotsOf(arm).price} ${copy("price.interval")}`)}</p>
+                </div>
                 <ScanCta />
               </div>
               <p className={`${BODY} font-mono text-xs`}>{turned("landing.hero.assurance")}</p>
