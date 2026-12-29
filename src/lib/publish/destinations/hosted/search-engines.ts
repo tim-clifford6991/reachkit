@@ -14,13 +14,15 @@
 //      reads counted on the page, and Google's reading; each closed week not yet on file goes to `publication_weeks`.
 //
 // Between passes `readWaitingPages` asks URL Inspection once a day for the pages Google is not known to have.
+// A page not reached before its step's time ran out keeps its stored reading and is asked first the next time.
 //
 // Without credentials steps 1 and 5 still run, so the ladder shows what ReachKit can prove. 0¢: every call is free.
 // It never throws: a refusal or failed read stores its reason on each hosted page, logs it once per host, and the verdicts and mail still run.
-import { AI_BLOG_ENGINES, SEARCH_READING_WINDOW_D, SEARCH_SHOWN_LATELY_D, GSC_PROPERTIES_PER_ACCOUNT, HOSTED_SUBDOMAIN_LABEL, PREVIEW_HOST_SUFFIX, PROPERTY_NEW_D, UNCRAWLED_AFTER_D } from "@/lib/config/constants";
+import { AI_BLOG_ENGINES, SEARCH_READING_WINDOW_D, SEARCH_SHOWN_LATELY_D, GSC_INSPECT, GSC_PROPERTIES_PER_ACCOUNT, HOSTED_SUBDOMAIN_LABEL, PREVIEW_HOST_SUFFIX, PROPERTY_NEW_D, UNCRAWLED_AFTER_D } from "@/lib/config/constants";
+import { fanOut } from "@/jobs/fan-out";
 import { gscClient, gscPool, type GscAccount, type GscRefusal, type GscSend } from "@/lib/vendors/gsc";
 import { knownPlaces } from "@/lib/measure/known-places";
-import { assembleReading, engineReadingOf, indexedOnOf, pageSearchOf, readingOf, statedOf, storedIndexed, uncrawled, withInspection, type GoogleReading, type GoogleUnread } from "@/lib/measure/page-reading";
+import { assembleReading, engineReadingOf, indexedOnOf, pageSearchOf, readingOf, statedOf, storedIndexed, uncrawled, withInspection, type GoogleReading, type GoogleUnread, type Inspection } from "@/lib/measure/page-reading";
 import { readStoredReport, type StoredReport } from "@/lib/scan/report";
 import { DAY_MS } from "@/lib/scan/weekly/week";
 import { dbAdmin, type Json } from "@/lib/db";
@@ -33,7 +35,7 @@ import { invalidateHosted } from "./cache";
 
 /** `destinations.search_verification`. */
 export interface SearchVerification {
-  google?: { account: string; token: string; verifiedAt?: string; sitemapAt?: string };
+  google?: { account: string; token: string; verifiedAt?: string; sitemapAt?: string; /** The pages the last daily step ran out of time for. */ left?: string[] };
 }
 
 export interface SearchEngineDeps {
@@ -70,11 +72,25 @@ async function pickAccount(accounts: readonly GscAccount[]): Promise<GscAccount 
   return accounts.find((account) => (held.get(account.client_email) ?? 0) < GSC_PROPERTIES_PER_ACCOUNT) ?? null;
 }
 
-/** Each hosted page's Google reading, or the one reason the host was not read. */
+/** Asks URL Inspection about each page, `GSC_INSPECT.atOnce` at a time, and answers the pages not reached by `untilMs`. */
+async function inspectPages<P extends { live_url: string }>(
+  a: { client: ReturnType<typeof gscClient>; siteUrl: string; pages: readonly P[]; untilMs: number },
+  keep: (page: P, inspected: Inspection | null) => void | Promise<void>
+): Promise<P[]> {
+  const left: P[] = [];
+  await fanOut(a.pages, async (page) => {
+    if (Date.now() >= a.untilMs) return void left.push(page);
+    await keep(page, await a.client.inspect(a.siteUrl, page.live_url));
+  }, GSC_INSPECT.atOnce);
+  return left;
+}
+
+/** Each hosted page's Google reading, a page not reached by `untilMs` absent, or the one reason the host was not read. */
 async function readGoogle(a: {
   siteUrl: string;
-  pages: readonly { url: string; search: string | null }[];
+  pages: readonly { live_url: string; search: string | null }[];
   now: Date;
+  untilMs: number;
   pool: { entries: number; accounts: readonly GscAccount[] };
   send?: GscSend;
   onRefused: (refusal: GscRefusal) => void;
@@ -108,11 +124,11 @@ async function readGoogle(a: {
   }
 
   const readings = new Map<string, GoogleReading>();
+  const ask = { client, siteUrl: a.siteUrl, pages: a.pages, untilMs: a.untilMs };
   if (a.now.getTime() - Date.parse(held.sitemapAt) < PROPERTY_NEW_D * DAY_MS) {
-    for (const page of a.pages) {
-      const inspected = await client.inspect(a.siteUrl, page.url);
-      readings.set(page.url, { unread: "property_new", indexed: inspected?.indexed ?? null, lastCrawl: inspected?.lastCrawl ?? null, ...statedOf({ ...inspected }) });
-    }
+    await inspectPages(ask, (page, inspected) => {
+      readings.set(page.live_url, { unread: "property_new", indexed: inspected?.indexed ?? null, lastCrawl: inspected?.lastCrawl ?? null, ...statedOf({ ...inspected }) });
+    });
     return readings;
   }
   const start = day(new Date(a.now.getTime() - SEARCH_READING_WINDOW_D * DAY_MS));
@@ -121,7 +137,9 @@ async function readGoogle(a: {
   if (totals === null || rows === null) return "performance_unread";
   // Unread, no page is known to be shown lately, and each keeps its paid read.
   const lately = (await client.performance(a.siteUrl, day(new Date(a.now.getTime() - (SEARCH_SHOWN_LATELY_D - 1) * DAY_MS)), day(a.now))) ?? [];
-  for (const page of a.pages) readings.set(page.url, engineReadingOf(totals, rows, page.url, page.search, await client.inspect(a.siteUrl, page.url), lately));
+  await inspectPages(ask, (page, inspected) => {
+    readings.set(page.live_url, engineReadingOf(totals, rows, page.live_url, page.search, inspected, lately));
+  });
   return readings;
 }
 
@@ -153,44 +171,50 @@ async function propertyOf(siteId: string): Promise<{ id: string | null; host: st
   return { id: row?.id ?? null, host, siteUrl, verification: { ...((row?.search_verification ?? {}) as SearchVerification) } };
 }
 
-/** The sites whose live hosted host has been taken to Google. */
+/** The sites whose live hosted host has been taken to Google, those with pages left over from the last daily step first. */
 export async function sitesOnGoogle(): Promise<readonly string[]> {
-  const { data, error } = await everyRow(() => dbAdmin().from("destinations").select("id, site_id").eq("kind", "hosted").eq("hostname_state", "live").is("deleted_at", null).not("search_verification", "is", null).order("id"));
+  const { data, error } = await everyRow(() => dbAdmin().from("destinations").select("id, site_id, search_verification").eq("kind", "hosted").eq("hostname_state", "live").is("deleted_at", null).not("search_verification", "is", null).order("id"));
   if (error !== null) throw new Error(error.message);
-  return data.map((row) => row.site_id);
+  const owed = (row: (typeof data)[number]): number => Number((row.search_verification as SearchVerification | null)?.google?.left !== undefined);
+  return [...data].sort((x, y) => owed(y) - owed(x)).map((row) => row.site_id);
 }
 
 /** The daily step for one site: URL Inspection alone, for the live pages not known as indexed, on a host the weekly step
- *  has verified. A refused read writes nothing. Never throws. */
-export async function readWaitingPages(a: { siteId: string; now: Date; deps?: SearchEngineDeps }): Promise<void> {
+ *  has verified. A refused read writes nothing. The sites of one step share its time, counted from `startedMs`. Never throws. */
+export async function readWaitingPages(a: { siteId: string; now: Date; startedMs?: number; deps?: SearchEngineDeps }): Promise<void> {
   try {
-    const { host, siteUrl, verification } = await propertyOf(a.siteId);
-    const account = (a.deps?.accounts ?? gscPool().accounts).find((candidate) => candidate.client_email === verification.google?.account);
-    if (siteUrl === null || account === undefined || verification.google?.sitemapAt === undefined) return;
+    const untilMs = (a.startedMs ?? Date.now()) + GSC_INSPECT.askMs;
+    const { id: destinationId, host, siteUrl, verification } = await propertyOf(a.siteId);
+    const { left: owed = [], ...held } = verification.google ?? {};
+    const account = (a.deps?.accounts ?? gscPool().accounts).find((candidate) => candidate.client_email === held.account);
+    if (destinationId === null || siteUrl === null || account === undefined || held.sitemapAt === undefined) return;
     const db = dbAdmin();
     const { data, error } = await db.from("publications").select("id, live_url, search_reading").eq("site_id", a.siteId).eq("destination", "hosted").not("published_at", "is", null).is("unpublished_at", null);
     if (error !== null) throw new Error(error.message);
     const live = data.flatMap((row) => (row.live_url?.startsWith(siteUrl) ? [{ ...row, live_url: row.live_url }] : []));
-    const waiting = live.filter((page) => !storedIndexed(page.search_reading));
-    if (waiting.length === 0) return;
+    const waiting = live.filter((page) => !storedIndexed(page.search_reading)).sort((x, y) => Number(owed.includes(y.id)) - Number(owed.includes(x.id)));
+    if (waiting.length === 0 && owed.length === 0) return;
     let refusal: GscRefusal | undefined;
     const client = gscClient(account, a.deps?.gscSend, (last) => (refusal = last));
     let read = 0, indexed = 0;
-    for (const page of waiting) {
-      const inspected = await client.inspect(siteUrl, page.live_url);
-      if (inspected === null) continue;
+    const left = await inspectPages({ client, siteUrl, pages: waiting, untilMs }, async (page, inspected) => {
+      if (inspected === null) return;
       const at = readingOf(page.search_reading)?.at;
       const write = db.from("publications").update({ search_reading: withInspection(page.search_reading, inspected, a.now) as Json }).eq("id", page.id);
       // Only over the reading it was made from: a weekly pass may have stored a newer one meanwhile.
       const { error: unstored } = await (at === undefined ? write.is("search_reading->>at", null) : write.eq("search_reading->>at", at));
       if (unstored !== null) {
         log("search_reading_unwritten", { publicationId: page.id, message: unstored.message });
-        continue;
+        return;
       }
       read += 1;
       if (inspected.indexed) indexed += 1;
+    });
+    if (left.length + owed.length > 0) {
+      const google = { ...held, ...(left.length === 0 ? {} : { left: left.map((page) => page.id) }) };
+      await db.from("destinations").update({ search_verification: { ...verification, google } as Json }).eq("id", destinationId);
     }
-    log("waiting_pages_read", { host, siteId: a.siteId, live: live.length, waiting: waiting.length, read, indexed, ...refusal });
+    log("waiting_pages_read", { host, siteId: a.siteId, live: live.length, waiting: waiting.length, read, indexed, left: left.length, ...refusal });
     // The public footer gives an indexed article's place to one still waiting.
     if (indexed > 0 && host === `${HOSTED_SUBDOMAIN_LABEL}.${PREVIEW_HOST_SUFFIX}`) invalidateHosted({});
   } catch (error) {
@@ -200,7 +224,7 @@ export async function readWaitingPages(a: { siteId: string; now: Date; deps?: Se
 
 /** The weekly step for one site. Never throws. */
 export async function readSearchEngines(a: { siteId: string; scanId?: string; now: Date; deps?: SearchEngineDeps }): Promise<void> {
-  const deps = a.deps ?? {};
+  const deps = a.deps ?? {}, untilMs = Date.now() + GSC_INSPECT.askMs;
   try {
     await announceUnannounced({ siteId: a.siteId, at: a.now, ...(deps.announce === undefined ? {} : { send: deps.announce }) });
 
@@ -229,8 +253,13 @@ export async function readSearchEngines(a: { siteId: string; scanId?: string; no
       const save = async (): Promise<void> => void (await db.from("destinations").update({ search_verification: verification as Json }).eq("id", destinationId));
       google = await readGoogle({
         siteUrl,
-        pages: pages.filter((page) => page.live_url.startsWith(siteUrl)).map((page) => ({ url: page.live_url, search: searchOf(page) })),
+        // The oldest reading first, so a page the last pass did not reach leads this one.
+        pages: pages
+          .filter((page) => page.live_url.startsWith(siteUrl))
+          .map((page) => ({ live_url: page.live_url, search: searchOf(page), at: readingOf(page.search_reading)?.at ?? "" }))
+          .sort((x, y) => (x.at < y.at ? -1 : x.at > y.at ? 1 : 0)),
         now: a.now,
+        untilMs,
         pool: deps.accounts === undefined ? gscPool() : { entries: deps.accounts.length, accounts: deps.accounts },
         ...(deps.gscSend === undefined ? {} : { send: deps.gscSend }),
         onRefused: (last) => (refusal = last),
@@ -238,18 +267,20 @@ export async function readSearchEngines(a: { siteId: string; scanId?: string; no
         save,
       }).catch((): GoogleUnread => "performance_unread");
     }
+    const left = new Set(typeof google === "string" || siteUrl === null ? [] : pages.filter((page) => page.live_url.startsWith(siteUrl) && !(google as Map<string, GoogleReading>).has(page.live_url)));
+    const reached = pages.filter((page) => !left.has(page));
     const googleOf = (page: PageRow & { live_url: string }): GoogleReading | null => {
       if (page.destination !== "hosted") return null;
       if (typeof google === "string") return { unread: google };
       return google.get(page.live_url) ?? { unread: "not_in_property" };
     };
     const unread = new Map<string, number>();
-    for (const page of pages) {
+    for (const page of reached) {
       const reason = googleOf(page)?.unread;
       if (reason !== undefined) unread.set(reason, (unread.get(reason) ?? 0) + 1);
     }
     for (const [reason, count] of unread) log("search_engine_unread", { reason, host, siteId: a.siteId, pages: count, ...refusal });
-    if (typeof google !== "string") log("search_engine_read", { host, siteId: a.siteId, pages: google.size, ...refusal });
+    if (typeof google !== "string") log("search_engine_read", { host, siteId: a.siteId, pages: google.size, left: left.size, ...refusal });
 
     // This week's own report only, since the reading is dated today; with none, Search Console alone.
     const { data: scans } = a.scanId === undefined ? { data: null } : await db.from("scans").select("report").eq("id", a.scanId).eq("site_id", a.siteId).limit(1);
@@ -264,14 +295,16 @@ export async function readSearchEngines(a: { siteId: string; scanId?: string; no
       (reads ?? []).filter((row) => row.publication_id === id && kinds.includes(row.kind) && (engines === undefined || engines.includes(row.engine))).reduce((sum, row) => sum + row.hits, 0);
 
     const dueAt = a.now.getTime() - UNCRAWLED_AFTER_D * DAY_MS;
-    const due = pages
+    const due = reached
       .filter((page) => page.destination === "hosted" && uncrawled(googleOf(page)) && Date.parse(page.published_at ?? "") <= dueAt && readingOf(page.search_reading)?.reannounced === undefined)
       .map((page) => page.live_url);
     const reannounced = due.length > 0 && (await announceHosted({ siteId: a.siteId, urls: due, at: a.now, ...(deps.announce === undefined ? {} : { send: deps.announce }) }));
     if (reannounced) log("search_engine_reannounced", { host, siteId: a.siteId, pages: due.length });
 
     const named = await ownNameTest(a.siteId);
-    for (const page of pages) {
+    // Its visits are still folded; the week holds no reading for it.
+    if (readsError === null) for (const page of left) if (page.destination === "hosted") weeks.push(...pageWeeks({ siteId: a.siteId, page, reads: reads ?? [], reading: null, now: a.now }));
+    for (const page of reached) {
       // Reads are counted on the pages ReachKit serves; elsewhere they are not measured.
       const counted = page.destination === "hosted" && readsError === null;
       const reading = assembleReading({
