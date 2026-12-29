@@ -138,19 +138,20 @@ interface FitAsk {
 }
 
 /** Fit for each of `searches`, by its index; a search is in `fits` or in `unscored`, never in neither.
- *  One call holds `TOPIC_FIT.maxCandidates`, and only a larger `max` buys another. */
+ *  One call holds `TOPIC_FIT.maxCandidates`, or `placedCandidates` for a business of one place with needs; more searches than that, or a larger `max`, buy another. */
 export async function judgeFit(c: CostContext, a: FitAsk): Promise<FitRead> {
   const fits = new Map<number, FitJudgement>(), unscored = new Map<number, string>(), others = new Map<number, string>();
   const end = Math.min(a.searches.length, a.max ?? TOPIC_FIT.maxCandidates);
-  for (let at = 0; at < end; at += TOPIC_FIT.maxCandidates) {
+  const size = a.locale?.place !== undefined && (a.needs ?? []).length > 0 ? TOPIC_FIT.placedCandidates : TOPIC_FIT.maxCandidates;
+  for (let at = 0; at < end; at += size) {
     const named = [...new Set([...(a.named ?? []), ...others.values(), ...[...fits.values()].flatMap((judged) => judged.subject ?? [])])];
-    const read = await judgeBatch(c, { ...a, named, others: at === 0 ? (a.others ?? []) : [], searches: a.searches.slice(at, Math.min(end, at + TOPIC_FIT.maxCandidates)) });
+    const read = await judgeBatch(c, { ...a, named, others: at === 0 ? (a.others ?? []) : [], searches: a.searches.slice(at, Math.min(end, at + size)) });
     read.others.forEach((subject, i) => others.set(i, subject));
     read.fits.forEach((judged, i) => fits.set(at + i, judged));
     read.unscored.forEach((why, i) => unscored.set(at + i, why));
     // A batch that ran out of time twice leaves the rest for the next pass, as the step holding every batch has a clock too.
     if (read.fits.size === 0 && read.unscored.get(0) === "timeout") {
-      for (let i = at + TOPIC_FIT.maxCandidates; i < end; i += 1) unscored.set(i, "timeout");
+      for (let i = at + size; i < end; i += 1) unscored.set(i, "timeout");
       break;
     }
   }
