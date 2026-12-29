@@ -401,13 +401,11 @@ export function proposedTopics(a: {
     add(topic.query, sourceOf(topic.query, { brands }), null, { asked: { term: topic.term, serpAt: topic.serpAt, newSince: topic.newSince } });
   }
 
-  // What the pass read and did not ask: each need's rows and the market set's, one subject at a time in turn; never its own name.
+  // What the pass read and did not ask: each need's rows and the market set's, one subject at a time in turn, the most searched
+  // first and an outsized row last, so `max` cuts the smallest of each; never its own name.
   const set = a.report.market.kind === "unmeasured" ? null : a.report.market.value;
-  const needs = set?.needs ?? [];
-  // With no need read, the market set keeps its own order: only an outsized row goes last.
-  const order = needs.length === 0 ? [OUTSIZED] : ["winnable", "reach", OUTSIZED];
-  const size = (row: SuggestionRow) => order.indexOf(searchBand({ ...row, ownRanked: a.ownRanked, proven: proofOf(a.report) }));
-  const subjects = [...needs.map((need) => need.rows), set?.suggestions ?? []].map((rows) =>
+  const size = (row: SuggestionRow) => Number(searchBand({ ...row, ownRanked: a.ownRanked, proven: proofOf(a.report) }) === OUTSIZED);
+  const subjects = [...(set?.needs ?? []).map((need) => need.rows), set?.suggestions ?? []].map((rows) =>
     rows
       .filter((row) => profile === null || classifyIntent(row.keyword, profile) !== "own_brand")
       .sort((x, y) => size(x) - size(y) || y.volume - x.volume || (x.keyword < y.keyword ? -1 : 1))

@@ -1,9 +1,9 @@
 // SPEC §0 *Business fit*, §6 *Topics by business fit* — the pass's one judgement of fit: one call over every search the
 // pass would write, update or propose, stored on the row (`business_fit`) so nothing downstream judges it again.
 //
-// The scale is anchored (3: the searcher would buy this product instead of what the top results list), and no count bounds
-// the top: the ranking orders the topics that share a score. A new topic of
-// 2 or 3 names the knowledge-base passage that answers it, and one naming none it was shown is stored as 1. The model
+// The scale is anchored on the business's own buyer (3: they are buying what it sells; 2: they need this solved around it),
+// and no count bounds the top: the ranking orders the topics. A new topic of
+// 2 or 3 names the knowledge-base passage that ties it to the business, and one naming none it was shown is stored as 1. The model
 // cannot add, drop or change a search. A search left unscored always comes back with why.
 import type { Language, Locale } from "@/lib/locale/locales";
 import type { FitFact, KnowledgeDigest } from "@/lib/site-profile/knowledge/read";
@@ -32,17 +32,18 @@ const FIT_SCHEMA = z.strictObject({
 });
 
 const taskIn = (language: Language, titled: number): string => [
-  "Score each search's business fit for this product, 0 to 3: how much the product itself is the answer to the search.",
-  "3 — the searcher would buy this product instead of what the top results list. The product against a named rival, a rival's alternatives, the product's category for its own buyer, its price, a guide to a buying decision in the product's own category (its types, how they differ, what to look for, what it costs, mistakes to avoid, how to choose), or the exact problem the product exists to solve end to end.",
-  "2 — the product plainly helps with what is asked, but the searcher is not yet choosing a product like it.",
-  "1 — the product could only be mentioned in passing. A generic 'best' or 'free' list for a neighbouring or broader category is 1 at most.",
+  "Score each search's business fit for this product, 0 to 3: what a page answering it is worth to this business's own buyer, `market.buyer`.",
+  "3 — the searcher would buy this product instead of what the top results list. The product's category for its own buyer, its price, a guide to a buying decision in the product's own category (its types, how they differ, what to look for, what it costs, mistakes to avoid, how to choose), or the exact problem the product exists to solve end to end.",
+  "2 — this buyer needs it solved around what the business sells, and the business knows the answer from its work, but they are not yet choosing a product like it. The product need not be the answer.",
+  "1 — the searcher is mostly someone else, such as a student, a job seeker or another trade, or the link to the business is only in passing. A generic 'best' or 'free' list for a neighbouring or broader category is 1 at most.",
+  "The product against a named rival, or a rival's alternatives, is 3 only where this buyer chooses between providers by name; elsewhere score it by the lines above.",
   // A site's own category, such as "best AI visibility tools for small businesses", was scored 1 as a generic list.
   "`market.category` and `market.synonyms` are the names buyers search this one market under. A search for the tools, software or services of any of them, or of a plain rewording of one, is the product's own category and not a neighbouring one: a 'best' list for it is 3 where it also names the product's buyer, and 2 otherwise.",
   "0 — no relation, or the search belongs to one of the markets in `notOurMarket`.",
   "Judge against `market` and `product` only. Volume says nothing about fit.",
   "Then ask whether a real person would type these words into Google or ask them of an AI assistant. A vendor's own label or positioning phrase that buyers do not say, with or without a price or an audience attached, two things joined that nobody looks up together, or words no person would choose score 1 at most, and never 0 for the wording alone. An entry marked `seen` was searched or shown on Google, and a named product with 'alternatives', 'vs' or 'pricing' is how buyers write: take both as real wording.",
   "Score each search on its own against this scale, never against the other searches. Between two scores, give the lower.",
-  "For each search scored 2 or 3, give `fact`: the `i` of the `product.knowledge` passage that shows this business can answer it from what it sells, does or knows. A search no passage answers is 1 at most. For 0 and 1, null.",
+  "For each search scored 2 or 3, give `fact`: the `i` of the `product.knowledge` passage that ties this need or this buyer to the business: what it sells, does or knows. A search no passage ties to it is 1 at most. For 0 and 1, null.",
   ...(titled === 0 ? ["Give no angles."] : [`For each search scored 3, the first ${titled} of them, give \`angles\`: ${ANGLE_ASK.pages}`, `${ANGLE_ASK.title(language)} For every other search, no angles.`]),
   "Last, put the index of every search, and of every entry of `others`, in one group of `subjects`: what the searcher is trying to sort out, named in one to four plain words. Rewordings, lists, comparisons, prices and named products of one kind of thing are one subject. Another problem, task or kind of help is another subject, also where this product answers both. Use a name in `named` word for word where one fits. `others` get no score.",
 ].join(" ");
@@ -63,7 +64,7 @@ export interface FitJudgement {
   title: string | null;
   /** The angle kept; `null` where none passed. */
   angle: TopicAngle | null;
-  fact: FitFact | null; // The passage that answers a new topic of fit 2 or 3.
+  fact: FitFact | null; // The passage that ties a new topic of fit 2 or 3 to the business.
   subject?: string; // The subject it was grouped under; absent where the answer grouped it under none.
 }
 
