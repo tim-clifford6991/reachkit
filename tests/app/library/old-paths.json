@@ -10,6 +10,9 @@
     "/affiliates": {
       "status": 410
     },
+    "/ai-search-statistics": {
+      "status": 200
+    },
     "/answers/free-seo-competitor-analysis-tool": {
       "status": 200
     },
