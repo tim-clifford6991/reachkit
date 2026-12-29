@@ -16,7 +16,7 @@
 // `billingStore` is exported for the suites alone: nothing in `src/` outside
 // this module imports it, which `tests/account/billing/single-gate.test.ts` holds.
 export { accessCause, accountsWithAccess, hasActiveAccess, payingSitesAt, sitesWithActiveAccess, type AccessCause } from "./gate";
-export { accessEndedAt, NO_PLAN_RUNNING, type AccessAccount } from "./status";
+export { accessEndedAt, hasEnded, NO_PLAN_RUNNING, type AccessAccount } from "./status";
 export { servingStateOf } from "./hosted-serving";
 export {
   billingSummary,
