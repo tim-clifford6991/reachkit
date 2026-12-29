@@ -73,6 +73,6 @@ export async function refreshKnowledge(c: CostContext, a: { siteId: string; doma
   if (changed.size > 0) await refreshProfile(c, a.siteId, profile, pages, changed);
   // Read since the facts were, or left unread by a call that failed: a run cut off here is finished by the next one.
   const owed = served.some((page) => page.measuredAt > new Date(stored.readAt!)) || stored.pages.some((page) => page.hash === "");
-  if (changed.size > 0 || owed) await buildKnowledge(c, a);
+  if (changed.size > 0 || owed) await buildKnowledge(c, { siteId: a.siteId, domain: a.domain, newest: true });
   console.log(JSON.stringify({ event: "site_facts_refreshed", domain: a.domain, held: pages.length, changed: changed.size, owed }));
 }
