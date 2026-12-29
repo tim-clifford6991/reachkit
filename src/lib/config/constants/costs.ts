@@ -287,8 +287,8 @@ export const INFERENCE_MAX_OUTPUT_TOKENS = Object.freeze({
    *  is cut at the same place on the temperature-0 retry, so the pass would
    *  pay to conclude no rival at all. English sites answer in about 1,300. */
   "rival-inference": 2400,
-  /** SPEC §6: a market's candidate search terms — up to ten short phrases with a flag each: ~250
-   * needed. */
+  /** SPEC §6: a market's candidate search terms — up to ten short phrases with a flag each, and
+   * up to eight needs: ~330 needed. */
   "market-terms": 500,
   /** SPEC §6: one verdict for each search a pass is about to measure — up to 24 short objects: ~450
    * needed. */

@@ -6,6 +6,7 @@ import { measuredLocale, type Language } from "@/lib/locale/locales";
 import { ASKED_TOPICS } from "@/lib/config/constants";
 import { comparisonsOf, ownSearched } from "@/lib/market/infer/demand";
 import type { MarketConclusion } from "@/lib/market/infer/types";
+import type { SuggestionRow } from "@/lib/market/questions/market-set";
 import { brandOf, classifyIntent, ownBrandTokens } from "@/lib/market/questions/select";
 import { isCategoryName } from "@/lib/market/rivals/category-name";
 import { registrableDomain } from "@/lib/market/rivals/domains";
@@ -16,7 +17,7 @@ import { DAY_MS } from "@/lib/scan/weekly/week";
 import type { SearchTrend } from "@/lib/vendors/dataforseo/types";
 import { queryKey } from "../cluster";
 import { letters, spelledAlike } from "@/lib/spelling";
-import { FAMILY_OF, type Evidence, type ReadTrend, type TopicSource } from "../types";
+import { FAMILY_OF, OUTSIZED, type Evidence, type ReadTrend, type TopicSource } from "../types";
 import { searchBand } from "../winnability/band";
 import { difficultyFootprint, proofOf } from "../winnability/bars";
 import { slugify, trendRead, type Candidate } from "./candidate";
@@ -315,13 +316,14 @@ export function namesAnyBrand(query: string, brands: readonly string[]): boolean
 interface StoredSearch { volume: number; difficulty: number | null; trend?: SearchTrend; rankedOnly: boolean }
 
 /** Every volume the pass already holds, by `queryKey`: the suggestions, the comparisons read, the market's unpolluted
- *  terms, then the ranked rows of the site and its rivals. The first volume stands; a later row adds only what it lacks. */
+ *  terms, the needs' rows, then the ranked rows of the site and its rivals. The first volume stands; a later row adds only what it lacks. */
 export function storedSearches(a: { report: Pick<StoredReport, "market">; market: MarketConclusion | null }): Map<string, StoredSearch> {
   const set = a.report.market.kind === "unmeasured" ? null : a.report.market.value;
   const rows: { keyword: string; volume: number; difficulty?: number | null; trend?: SearchTrend; rival?: string | null }[] = [
     ...(set?.suggestions ?? []),
     ...Object.entries(a.market?.demand?.searches ?? {}).map(([keyword, volume]) => ({ keyword, volume })),
     ...(a.market?.terms ?? []).filter((term) => term.polluted !== true).map(({ term, volume }) => ({ keyword: term, volume })),
+    ...(set?.needs ?? []).flatMap((need) => need.rows),
     ...(set?.pool ?? []),
   ];
   const stored = new Map<string, StoredSearch>();
@@ -335,7 +337,8 @@ export function storedSearches(a: { report: Pick<StoredReport, "market">; market
 
 /**
  * The pass's proposals, in the order SPEC §6 offers the sources: searches
- * anchored on the product, then problems, then the market set the pass read;
+ * anchored on the product, then problems, then what the pass read for the
+ * buyer's needs, one need at a time in turn, then its market set;
  * a short site's written searches before them all.
  * Distinct by `queryKey`, never one of `taken` (the searches the pass
  * already derived a candidate for), never one naming only the site itself,
@@ -363,7 +366,6 @@ export function proposedTopics(a: {
   const seen = new Set(a.taken.map(queryKey));
   const out: ProposedTopic[] = [];
   const stored = storedSearches(a);
-  const suggestions = a.report.market.kind === "unmeasured" ? [] : a.report.market.value.suggestions;
   const things = thingsOf(a);
   const add = (query: string, source: ProposedTopic["source"], rival: string | null, more: Pick<ProposedTopic, "asked" | "cited" | "inPlaceOf"> = {}): void => {
     const key = queryKey(query);
@@ -399,12 +401,16 @@ export function proposedTopics(a: {
     add(topic.query, sourceOf(topic.query, { brands }), null, { asked: { term: topic.term, serpAt: topic.serpAt, newSince: topic.newSince } });
   }
 
-  // What the pass read and did not ask: its market set, right-sized first, then largest first; never its own name.
-  const outsized = (row: (typeof suggestions)[number]) => Number(searchBand({ ...row, ownRanked: a.ownRanked, proven: proofOf(a.report) }) === "not-yet");
-  const read = [...suggestions]
-    .filter((row) => profile === null || classifyIntent(row.keyword, profile) !== "own_brand")
-    .sort((x, y) => outsized(x) - outsized(y) || y.volume - x.volume || (x.keyword < y.keyword ? -1 : 1));
-  for (const row of read) add(row.keyword, sourceOf(row.keyword, { brands }), null);
+  // What the pass read and did not ask, right-sized first, then largest first; never its own name.
+  const set = a.report.market.kind === "unmeasured" ? null : a.report.market.value;
+  const bandOf = (row: SuggestionRow) => searchBand({ ...row, ownRanked: a.ownRanked, proven: proofOf(a.report) });
+  const read = (rows: readonly SuggestionRow[], worse: (row: SuggestionRow) => number) =>
+    rows
+      .filter((row) => profile === null || classifyIntent(row.keyword, profile) !== "own_brand")
+      .sort((x, y) => worse(x) - worse(y) || y.volume - x.volume || (x.keyword < y.keyword ? -1 : 1));
+  const needs = (set?.needs ?? []).map((need) => read(need.rows, (row) => ["winnable", "reach", OUTSIZED].indexOf(bandOf(row))));
+  const inTurn = Array.from({ length: Math.max(0, ...needs.map((rows) => rows.length)) }, (_, rank) => needs.flatMap((rows) => rows[rank] ?? [])).flat();
+  for (const row of [...inTurn, ...read(set?.suggestions ?? [], (row) => Number(bandOf(row) === OUTSIZED))]) add(row.keyword, sourceOf(row.keyword, { brands }), null);
 
   return out;
 }

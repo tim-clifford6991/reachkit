@@ -91,7 +91,10 @@ export interface MarketConclusion {
   /** The most-searched term that is on the market and not polluted by another meaning; `null` where
    * none of `terms` is searched. */
   searchTerm?: string | null;
-  /** When `terms` were read, ISO. */
+  /** What the buyer has to solve around what the business sells, as they search it, most searched
+   * first (SPEC §6). Never a name of the market: only topics start from them. Absent until read. */
+  needs?: readonly MarketTerm[];
+  /** When `terms` and `needs` were read, ISO. */
   termsAt?: string;
   /** Brand search volume for the business and its rival candidates. Absent until a pass has read
    * it. */

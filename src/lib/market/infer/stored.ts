@@ -100,7 +100,7 @@ function conclusionOf(value: unknown): MarketConclusion | null {
     // searched".
     ...(str(value.termsAt) === null
       ? {}
-      : { terms: termsOf(value.terms), searchTerm: str(value.searchTerm), termsAt: str(value.termsAt)! }),
+      : { terms: termsOf(value.terms), searchTerm: str(value.searchTerm), termsAt: str(value.termsAt)!, ...(Array.isArray(value.needs) ? { needs: termsOf(value.needs) } : {}) }),
     // Likewise, "never read" is not "read, and nobody searches it".
     ...(demandOf(value.demand) === null ? {} : { demand: demandOf(value.demand)! }),
     // The searches a pass judged against this market.

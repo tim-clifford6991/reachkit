@@ -14,7 +14,7 @@ import { MARKET_TERMS } from "@/lib/config/constants";
 import { LANGUAGE_PACKS, SHAPES } from "@/lib/locale/language";
 import { contentTokens } from "@/lib/market/questions/select";
 import type { Place } from "@/lib/locale/locales";
-import { localSearch } from "@/lib/locale/place";
+import { localSearch, namesPlace } from "@/lib/locale/place";
 import { DAY_MS } from "@/lib/scan/weekly/week";
 import type { MarketConclusion, MarketTerm } from "./types";
 
@@ -62,6 +62,14 @@ export function localTerms(candidates: readonly TermCandidate[], place: Place): 
     if (!out.some((held) => key(held.term) === key(term))) out.push({ term, polluted: candidate.polluted });
   }
   return out;
+}
+
+/** The buyer's needs one answer proposes, each once: never a brand, a name the market already has, or the place. */
+export function candidateNeeds(proposed: readonly string[], a: { brands: readonly string[]; names: readonly string[]; place?: Place | undefined }): TermCandidate[] {
+  const names = new Set(a.names.map(key));
+  return candidateTerms(proposed.map((term) => ({ term, otherMeaning: false })), a)
+    .filter(({ term }) => !names.has(key(term)) && (a.place === undefined || !namesPlace(term, a.place)))
+    .slice(0, MARKET_TERMS.NEEDS);
 }
 
 /**
@@ -153,10 +161,10 @@ export function spokenMarket<M extends MarketConclusion>(market: M, founderBuyer
   return { ...market, ...spoken(market), ...(buyer === "" ? {} : { buyer }) };
 }
 
-/** Whether a market's terms are read now: never read, or read longer ago
- *  than `MARKET_TERMS.REFRESH_DAYS`. A market just adopted holds none. */
-export function termsDue(market: Pick<MarketConclusion, "termsAt">, at: Date): boolean {
-  if (market.termsAt === undefined) return true;
+/** Whether a market's terms and needs are read now: either never read, or
+ *  read longer ago than `MARKET_TERMS.REFRESH_DAYS`. A market just adopted holds none. */
+export function termsDue(market: Pick<MarketConclusion, "termsAt" | "needs">, at: Date): boolean {
+  if (market.termsAt === undefined || market.needs === undefined) return true;
   const read = Date.parse(market.termsAt);
   return Number.isNaN(read) || at.getTime() - read >= MARKET_TERMS.REFRESH_DAYS * DAY_MS;
 }

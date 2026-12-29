@@ -1,6 +1,6 @@
 // src/lib/scan/pass/market.ts — reading the market: the profile, the searches and the twelve chosen.
 import { BATTERY, PRICE_BOOK, PROFILE_HEDGE_MS, SELECTION, STAGE_BUDGETS } from "@/lib/config/constants";
-import { deriveMarketSet, joinMarketSets, type SuggestionRow } from "@/lib/market/questions/market-set";
+import { deriveMarketSet, joinMarketSets, type NeedRows, type SuggestionRow } from "@/lib/market/questions/market-set";
 import { phraseQuestions, templateQuestions } from "@/lib/market/questions/phrase";
 import { deriveProfile, type Profile } from "@/lib/market/questions/profile";
 import { selectTwelve, type SelectedSearch } from "@/lib/market/questions/select";
@@ -293,7 +293,8 @@ export async function readMarket(a: StageArgs, abandoned: () => boolean): Promis
         }
       }
     }
-    return phrase(a, abandoned);
+    await phrase(a, abandoned);
+    if (!abandoned()) await readNeeds(a, ownRanked);
   };
 
   sections.selected = spread((limit) => selectTwelve({ profile: selecting, market: [...bought], ownRanked, proven, ...category(), limit }));
@@ -332,6 +333,26 @@ export async function readMarket(a: StageArgs, abandoned: () => boolean): Promis
   // Nobody read this market: that is unread, never a market with no searches in it.
   if (sections.marketRows.kind === "unmeasured" && sections.selected.length === 0) return;
   return judgeThenPhrase();
+}
+
+/** The stored keyword rows of each of the buyer's needs, for the country, at 0¢; a site with no concluded market has none. */
+export async function readNeeds(a: StageArgs, ownRanked: number): Promise<void> {
+  const { bounds, sections } = a;
+  const { country, language } = localeOfPass(a);
+  const mayBuy = (): boolean => false;
+  // A need the vendor holds no rows for keeps that answer for its 30 days.
+  const cost: StageArgs["cost"] = { ...a.cost, recordFetch: (call) => a.cost.recordFetch({ ...call, emptyHolds: true, mayBuy }) };
+  const read: NeedRows[] = [];
+  for (const { term, volume } of sections.market?.needs ?? []) {
+    if (bounds.stopNow() !== null) break;
+    const found = await attempt("reading_your_market", () =>
+      deriveMarketSet(cost, { seeds: [term], ownRanked, proven: sections.proven, locale: { country, language } })
+    );
+    const rows = failed(found) || found.kind === "unmeasured" ? [] : found.value;
+    const own = volume > 0 && !rows.some((row) => row.keyword.toLowerCase() === term.toLowerCase()) ? [{ keyword: term, volume }] : [];
+    read.push({ need: term, rows: [...own, ...rows] });
+  }
+  if (!sections.sealed) sections.needRows = read;
 }
 
 /** The profile with the customer's own corrections applied; the profile as read where their edits cannot be read. */

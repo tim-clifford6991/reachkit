@@ -35,11 +35,11 @@ export const OFFERINGS = Object.freeze({
 } as const);
 
 /**
- * A market's search terms (SPEC §6). `MAX` is how many candidates one keyword-overview call reads.
- * Volumes move slowly, so the terms of a market that still stands are read again only after
- * `REFRESH_DAYS`.
+ * A market's search terms (SPEC §6). `MAX` is how many candidate terms, and `NEEDS` how many of the
+ * buyer's needs around them, one keyword-overview call reads. Volumes move slowly, so those of a
+ * market that still stands are read again only after `REFRESH_DAYS`.
  */
-export const MARKET_TERMS = Object.freeze({ MAX: 10, REFRESH_DAYS: 30 } as const);
+export const MARKET_TERMS = Object.freeze({ MAX: 10, NEEDS: 8, REFRESH_DAYS: 30 } as const);
 
 /**
  * Rivals and comparison targets need search demand (SPEC §6). A brand is searched at `MIN_VOLUME`
