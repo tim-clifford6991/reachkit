@@ -42,10 +42,11 @@ function demandOf(o: Scorable): PlanReason["parts"] {
 /** The row's points and the parts they sum from, in a fixed order. */
 export function pointsOf(o: Scorable): Omit<PlanReason, "rule"> {
   const fit = fitOf(o);
-  const parts: PlanReason["parts"] = [...(fit < 2 ? [] : [{ part: "fit" as const, n: fit >= TOPIC_FIT.top ? POINTS.topFit : 0, fit }]), ...demandOf(o)];
+  const demand = demandOf(o);
+  const parts: PlanReason["parts"] = [...(fit < 2 ? [] : [{ part: "fit" as const, n: fit >= TOPIC_FIT.top ? POINTS.topFit : 0, fit }]), ...demand];
   if (isRising(o.evidence)) parts.push({ part: "rising", n: POINTS.rising });
-  // Too big for the site today ranks lower, and is still written when nothing ranks above it.
-  if (o.fitBand === OUTSIZED) parts.push({ part: "outsized", n: POINTS.outsized });
+  // Too big for the site today ranks lower however many search for it, and is still written when nothing ranks above it.
+  if (o.fitBand === OUTSIZED) parts.push({ part: "outsized", n: demand[0] === undefined ? POINTS.outsized.alone : POINTS.outsized.keeps - demand[0].n });
   return { points: parts.reduce((sum, part) => sum + part.n, 0), parts };
 }
 

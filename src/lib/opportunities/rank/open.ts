@@ -33,9 +33,9 @@ export interface Scored {
 
 /** Winnable before reach before outsized, so a tie in points goes to what the site can win now. */
 const bandOrder = (o: Opportunity): number => (o.fitBand === "winnable" ? 2 : o.fitBand === OUTSIZED ? 0 : 1);
-/** Highest first by `fitGroup`, one that `ranksLast` last, fewest pages `before` on its subject, points, band and measured volume, then the older row, then id. */
+/** Highest first by `fitGroup`, one that `ranksLast` last, fewest pages `before` on its subject, points, one buyers search or ask for, band and measured volume, then the older row, then id. */
 function byRank(a: Scored, b: Scored): number {
-  const key = (s: Scored) => [-(s.last ?? 0), fitGroup(s.opportunity), -(s.before ?? 0), s.points, bandOrder(s.opportunity), volumeOrder(s.opportunity), -s.opportunity.createdAt.getTime()];
+  const key = (s: Scored) => [-(s.last ?? 0), fitGroup(s.opportunity), -(s.before ?? 0), s.points, Number(s.parts.some((part) => part.part === "demand")), bandOrder(s.opportunity), volumeOrder(s.opportunity), -s.opportunity.createdAt.getTime()];
   const [x, y] = [key(a), key(b)];
   const first = x.findIndex((value, n) => value !== y[n]);
   if (first >= 0) return y[first]! - x[first]!;

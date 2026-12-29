@@ -10,7 +10,7 @@ Supply: 5 of 10 committed, short 5; stored topics category 6.
 | 1 | 2026-10-20 | domestic electrician leeds | answer_page | offering | — | 40 | 1 | fit 0 + demand 1 | best | — |
 | 2 | 2026-10-21 | consumer unit replacement leeds | answer_page | offering | — | 10 | 1 | fit 0 + demand 1 | best | — |
 | 3 | 2026-10-22 | eicr testing leeds | answer_page | offering | — | 10 | 1 | fit 0 + demand 1 | best | — |
-| 4 | 2026-10-23 | electrician leeds | expand_page | update | — | 1000 | 2 | fit 0 + demand 3 + outsized -1 | best | — |
+| 4 | 2026-10-23 | electrician leeds | expand_page | update | — | 1000 | 1 | fit 0 + demand 3 + outsized -2 | best | — |
 
 | Not chosen | Type | Fit | Volume | Reason |
 |---|---|---|---|---|

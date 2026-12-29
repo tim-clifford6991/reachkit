@@ -7,7 +7,7 @@ Supply: 10 of 10 committed, short 0; stored topics product 10, category 7.
 | Place | Day | Search | Type | Page | Fit | Volume | Points | Parts | Rule | Written as |
 |---|---|---|---|---|---|---|---|---|---|---|
 | 0 | 2026-10-19 | financial accountant manchester | listed_page | listicle | 2 | 260 | 2 | fit 0 + demand 2 | best | — |
-| 1 | 2026-10-20 | tax accountant near me | keyword_page | offering | 2 | 1600 | 2 | fit 0 + demand 3 + outsized -1 | best | — |
+| 1 | 2026-10-20 | tax accountant near me | keyword_page | offering | 2 | 1600 | 1 | fit 0 + demand 3 + outsized -2 | best | — |
 | 2 | 2026-10-21 | jack ross alternatives | comparison_page | listicle | 3 | — | 1 | fit 1 | best | — |
 | 3 | 2026-10-22 | mitchell charlesworth alternatives | comparison_page | listicle | 3 | — | 1 | fit 1 | best | — |
 | 4 | 2026-10-23 | chadwick & co alternatives | comparison_page | listicle | 3 | — | 1 | fit 1 | best | — |
@@ -22,7 +22,7 @@ Supply: 10 of 10 committed, short 0; stored topics product 10, category 7.
 | alexander co vs harold sharp | comparison_page | 3 | — | after_the_week |
 | alexander co vs a&c chartered accountants | comparison_page | 3 | — | after_the_week |
 | chartered accountant manchester | answerable_page | 3 | 170 | after_the_week |
-| accountant manchester | answerable_page | 3 | 1900 | after_the_week |
 | tax planning manchester | answerable_page | 3 | 40 | after_the_week |
+| accountant manchester | answerable_page | 3 | 1900 | after_the_week |
 | property accountants near me | answerable_page | 3 | 880 | after_the_week |
 | tax services near me | answerable_page | 2 | 390 | after_the_week |

@@ -15,7 +15,7 @@ Supply: 10 of 10 committed, short 0; stored topics product 5, category 7, best_x
 | 6 | 2026-10-25 | easytatt alternatives | comparison_page | listicle | 3 | — | 1 | fit 1 | best | — |
 | 7 | spare | ink bond alternatives | comparison_page | listicle | 3 | — | 1 | fit 1 | best | — |
 | 8 | spare | tattooed now alternatives | comparison_page | listicle | 3 | — | 1 | fit 1 | best | — |
-| 9 | spare | temporary tattoos for adults | answerable_page | update | 2 | 1900 | 2 | fit 0 + demand 3 + outsized -1 | best | — |
+| 9 | spare | temporary tattoos for adults | answerable_page | update | 2 | 1900 | 1 | fit 0 + demand 3 + outsized -2 | best | — |
 
 | Not chosen | Type | Fit | Volume | Reason |
 |---|---|---|---|---|

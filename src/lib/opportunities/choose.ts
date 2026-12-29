@@ -9,7 +9,7 @@ import { hotResearch, timelyFirst } from "@/lib/hot/timely";
 import { addDays } from "@/lib/scan/weekly/week";
 import type { PlanEntry } from "./port";
 import { readOpportunity } from "./row";
-import { PLAN_WRITE_AS, type Opportunity, type PointPart, type Ranked } from "./types";
+import { OUTSIZED, PLAN_WRITE_AS, type Opportunity, type PointPart, type Ranked } from "./types";
 
 export interface ChooseInput extends RankLoad {
   at: Date;
@@ -100,7 +100,24 @@ function inTurn(ranked: readonly Joined[], rows: ReadonlyMap<string, Opportunity
     return { entry, key: [o === undefined ? 0 : ranksLast(o, input) ? 1 + ranksLast(o, input) : Number(fitGroup(o) < 2), Number(entry.after === true), Number(type === "update"), turn - moved, type === "update" ? 0 : (input.published?.get(type) ?? 0), at] };
   });
   const byKey = (a: number[], b: number[], n = a.findIndex((value, i) => value !== b[i])): number => (n < 0 ? 0 : a[n]! - b[n]!);
-  return placed.sort((a, b) => byKey(a.key, b.key)).map(({ entry }) => entry);
+  return winnableFirst(placed.sort((a, b) => byKey(a.key, b.key)), rows).map(({ entry }) => entry);
+}
+
+/** In each group of rows that wait alike, a measured search the site can win takes the place of the first one too big for it that
+ *  stands ahead, unless that one fits better or is news; the places between stay, so the other topics keep their turns. */
+function winnableFirst<T extends { entry: Joined; key: number[] }>(placed: readonly T[], rows: ReadonlyMap<string, Opportunity>): T[] {
+  const out = [...placed], has = (each: T, part: PointPart) => each.entry.reason.parts.some((one) => one.part === part);
+  const measured = (each: T) => each.entry.reason.parts.some((one) => one.part === "demand" && one.volume !== undefined);
+  const fit = (each: T) => rows.get(each.entry.opportunityId)?.businessFit ?? 2, big = (each: T) => rows.get(each.entry.opportunityId)?.fitBand === OUTSIZED;
+  for (let at = 0; at < out.length; at += 1) {
+    const own = out[at]!;
+    if (!measured(own) || big(own)) continue;
+    const yields = (each: T) => measured(each) && big(each) && fit(each) <= fit(own) && !has(each, "timely") && !has(each, "rising") && each.key.slice(0, 3).join() === own.key.slice(0, 3).join();
+    // The ones it passes each move to the next one's place, the last to its own.
+    const passed = out.slice(0, at).flatMap((each, place) => (yields(each) ? [place] : [])), places = [...passed, at], held = [own, ...passed.map((place) => out[place]!)];
+    places.forEach((place, n) => (out[place] = held[n]!));
+  }
+  return out;
 }
 
 /** SPEC §6 *One URL per question*, from stored rows: of two open rows of one topic the higher-ranked is the new page and

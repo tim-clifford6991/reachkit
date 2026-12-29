@@ -6,9 +6,9 @@ Supply: 10 of 10 committed, short 0; stored topics product 10, best_x 3.
 
 | Place | Day | Search | Type | Page | Fit | Volume | Points | Parts | Rule | Written as |
 |---|---|---|---|---|---|---|---|---|---|---|
-| 0 | 2026-10-19 | best new restaurants in san francisco | listed_page | listicle | 2 | 2400 | 2 | fit 0 + demand 3 + outsized -1 | best | — |
-| 1 | 2026-10-20 | top restaurants in san francisco ca | listed_page | listicle | 2 | 2400 | 2 | fit 0 + demand 3 + outsized -1 | best | — |
-| 2 | 2026-10-21 | best brunch place in san francisco | listed_page | listicle | 2 | 1000 | 2 | fit 0 + demand 3 + outsized -1 | best | — |
+| 0 | 2026-10-19 | best new restaurants in san francisco | listed_page | listicle | 2 | 2400 | 1 | fit 0 + demand 3 + outsized -2 | best | — |
+| 1 | 2026-10-20 | top restaurants in san francisco ca | listed_page | listicle | 2 | 2400 | 1 | fit 0 + demand 3 + outsized -2 | best | — |
+| 2 | 2026-10-21 | best brunch place in san francisco | listed_page | listicle | 2 | 1000 | 1 | fit 0 + demand 3 + outsized -2 | best | — |
 | 3 | 2026-10-22 | waterbar alternatives | comparison_page | listicle | 3 | — | 1 | fit 1 | best | — |
 | 4 | 2026-10-23 | rich table alternatives | comparison_page | listicle | 3 | — | 1 | fit 1 | best | — |
 | 5 | 2026-10-24 | lazy bear alternatives | comparison_page | listicle | 3 | — | 1 | fit 1 | best | — |
