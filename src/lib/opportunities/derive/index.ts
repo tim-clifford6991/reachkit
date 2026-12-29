@@ -26,6 +26,7 @@ import { livePagesOf, measuredBand, rebandFor } from "../readiness";
 import { ownSizeOf, proofOf } from "../winnability/bars";
 import { readOpportunity, type DismissedSearch } from "../row";
 import { opportunityStore } from "../store";
+import { workingVersions } from "../rank/kinds";
 import { freedUnscored } from "../rank/points";
 import { persist } from "./persist";
 import { judgeSameQuestion, LIVE_ASK_BATCH, liveAsk } from "./same-question";
@@ -301,10 +302,11 @@ export async function deriveOpportunities(c: CostContext, a: DeriveInput): Promi
   ].map((search) => ({ ...search, ranks: ranks(search.query) }));
   // The searches sent, by their place in `searches`, which every read below indexes.
   const sent = [...judgedHere, ...unjudged, ...proposals].flatMap((one, index) => (coveredHere.has(one) ? [] : [index]));
-  // The order counts pages by subject, so the recent pages and the open rows no pass named one for are named here, once.
+  // The order counts pages by subject and learns from those that work, so the working pages, the recent ones and the open rows no pass named one for are named here, once.
+  const working = new Set(workingVersions(await Promise.resolve().then(() => store.judgedVersions(a.siteId)).catch(() => [])).map((version) => version.opportunityId));
   const recent = new Set((await store.draftedPages(a.siteId, SUBJECT.recentPages).catch(() => [])).map((page) => page.row.id));
-  const unnamed = existing.filter((row) => row.targetQuery !== null && row.evidence.subject === undefined && (recent.has(row.id) || (open.includes(row) && !unjudged.includes(row) && (row.businessFit ?? 0) >= TOPIC_FIT.gate)))
-    .sort((x, y) => Number(recent.has(y.id)) - Number(recent.has(x.id))).slice(0, SUBJECT.namedRows);
+  const unnamed = existing.filter((row) => row.targetQuery !== null && row.evidence.subject === undefined && (working.has(row.id) || recent.has(row.id) || (open.includes(row) && !unjudged.includes(row) && (row.businessFit ?? 0) >= TOPIC_FIT.gate)))
+    .sort((x, y) => Number(working.has(y.id)) - Number(working.has(x.id)) || Number(recent.has(y.id)) - Number(recent.has(x.id))).slice(0, SUBJECT.namedRows);
   const judgement = await judgeFit(c, {
     searches: sent.map((index) => searches[index]!),
     market,
