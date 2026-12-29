@@ -7,6 +7,7 @@
 import { cache } from "react";
 import { unstable_cache } from "next/cache";
 import { PHASE_PRODUCTION_BUILD } from "next/constants";
+import { everyRow } from "@/lib/db/rows";
 import { tags } from "@/lib/publish/destinations/hosted/cache";
 import { HOSTED_SUBDOMAIN_LABEL, PREVIEW_HOST_SUFFIX } from "@/lib/config/constants";
 import { INDEX_PATH } from "@/app/(hosted)/hosted-page/[[...slug]]/chrome";
@@ -14,7 +15,7 @@ import { INDEX_PATH } from "@/app/(hosted)/hosted-page/[[...slug]]/chrome";
 export interface OwnArticles {
   /** The content host's index. */
   index: string;
-  /** Every live article: the kept ones first, then the newest. */
+  /** Every live article: the kept ones first, then those Google has not indexed, then the rest, each newest first. */
   articles: readonly { title: string; url: string }[];
 }
 
@@ -33,6 +34,24 @@ const KEPT: readonly { slug: string; title: string }[] = [
   { slug: "how-do-i-get-my-business-mentioned-in-chatgpt-answers", title: "What Gets a Business Mentioned in ChatGPT Answers" },
 ];
 
+/** The live publications Google's stored reading says are indexed; `null`, which leaves the newest first, when the read fails. */
+async function indexedPages(siteId: string): Promise<Set<string> | null> {
+  const { dbAdmin } = await import("@/lib/db");
+  const { data, error } = await everyRow(() =>
+    dbAdmin()
+      .from("publications")
+      .select("id")
+      .eq("site_id", siteId)
+      .eq("destination", "hosted")
+      .is("unpublished_at", null)
+      .eq("search_reading->google->>indexed", "true")
+      .order("id")
+  );
+  if (error === null) return new Set(data.map((row) => row.id));
+  console.error(error);
+  return null;
+}
+
 async function read(): Promise<OwnArticles | null> {
   // Imported here, not at the top: the database client checks its
   // environment when it loads, and the public pages render without one.
@@ -41,15 +60,21 @@ async function read(): Promise<OwnArticles | null> {
   if (site === null) return null;
   const pages = await livePagesForSite(site.siteId, site.host);
   if (pages.length === 0) return null;
-  const place = (slug: string): number => KEPT.findIndex((kept) => kept.slug === slug) + 1 || Infinity;
+  const indexed = await indexedPages(site.siteId);
+  // Google finds a page through links from pages it already crawls, so an article keeps its place until Google has it.
+  const place = (page: (typeof pages)[number]): number => {
+    const kept = KEPT.findIndex(({ slug }) => slug === page.slug);
+    if (kept !== -1) return kept;
+    return indexed === null || indexed.has(page.publicationId) ? KEPT.length + 1 : KEPT.length;
+  };
   const articles = [...pages]
-    .sort((a, b) => (place(a.slug) === place(b.slug) ? b.firstPublishedAt.getTime() - a.firstPublishedAt.getTime() : place(a.slug) - place(b.slug)))
+    .sort((a, b) => place(a) - place(b) || b.firstPublishedAt.getTime() - a.firstPublishedAt.getTime())
     .map((page) => ({ title: page.title, url: page.liveUrl }));
   return { index: INDEX, articles };
 }
 
 // The data cache outlives a deploy, so a changed shape takes a new key.
-const cachedRead = unstable_cache(read, ["own-articles-kept-then-newest"], { revalidate: 3600, tags: [tags.ownArticles] });
+const cachedRead = unstable_cache(read, ["own-articles-kept-then-unindexed"], { revalidate: 3600, tags: [tags.ownArticles] });
 
 async function readCached(): Promise<OwnArticles | null> {
   if (process.env.NEXT_PHASE === PHASE_PRODUCTION_BUILD) return read();
