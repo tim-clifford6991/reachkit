@@ -46,6 +46,13 @@ const SOFTWARE_URL = "https://yourdomain.com/";
 export const EXAMPLE_READABLE: Readable = {
   url: SOFTWARE_URL,
   state: "open",
+  shut: null,
+  readers: [
+    { ai: "claude", shut: null },
+    { ai: "perplexity", shut: null },
+    { ai: "google", shut: null },
+    { ai: "copilot", shut: null },
+  ],
   found: [
     { fact: "sells", words: "Booking software for small clinics: patients pick a time, you get the calendar.", url: SOFTWARE_URL },
     { fact: "where", words: "500 Congress Ave, Austin, TX 78701", url: `${SOFTWARE_URL}contact` },
