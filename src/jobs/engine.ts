@@ -81,7 +81,7 @@ export async function generateDraft(a: {
   const written = (): EngineResult => ({ done: true, ...(trail.length === 0 ? {} : { instead: `next:${told()[0]}` }) });
   // A day with no page ends with why, each topic tried, and whether a spend ceiling was reached.
   const ended = async (why: string, topic = ""): Promise<EngineResult> => ({ degraded: `${[why, ...told()].join(";")}${topic}${await step("ceiling", ceiling)}` });
-  for (let turn = 1, rowless = 0; ; turn++) { // `rowless`: what this attempt's topics spent that left no row
+  for (let turn = 1, rowless = 0, factsRead = a.waits === false; ; turn++) { // `rowless`: what this attempt spent that left no row; `factsRead`: the site's facts are today's, as a first draft's are
     const named = (name: string) => (turn === 1 ? name : `${name}-${turn}`);
     const day = { siteId: a.siteId, publishDate: a.publishDate, now: a.now, further: turn > 1 ? rowless : undefined };
     const decided = await step(named("select"), () => decideDayPage({ ...day, tried }));
@@ -92,6 +92,8 @@ export async function generateDraft(a: {
     for (let round = 1; a.waits !== false && left > 0 && round <= RESEARCH_COLLECT.rounds; round++) left = await step(named(`research-collect-${round}`), () => askDayResearch({ ...topic, waitMs: RESEARCH_COLLECT.stepMs }));
     // The write never waits on the queue: research still out is no page today and no rest, and the next tick asks again.
     if (left > 0) return ended("generate:research_pending", `;topic:${topic.opportunityId}`);
+    // Last before the write, once a run: a page kept as written needs no facts.
+    if (!factsRead && decided.stored !== true) rowless += (factsRead = true, await step("facts", async () => (await import("@/lib/generate/day-refresh")).refreshDayFacts(a.siteId)));
     const outcome = await step(named("write"), () => generateDayPage(topic));
     if (!outcome.ok && outcome.because === "already_drafted") return written();
     // Read in a step of its own, so a retried review keeps the window it opened.

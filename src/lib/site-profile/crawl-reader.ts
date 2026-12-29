@@ -171,13 +171,14 @@ export class BoundedReader {
 export async function ledger(
   c: CostContext,
   url: string,
-  prefetched: FetchOutcome
+  prefetched: FetchOutcome,
+  freshnessDays: number = CACHE_WINDOWS_D.own
 ): Promise<StoredDocument | null> {
   try {
     const result = await c.recordFetch<StoredDocument | FetchRefusal>({
       source: OWN_FETCH_SOURCE,
       cacheKey: url,
-      freshnessDays: CACHE_WINDOWS_D.own,
+      freshnessDays,
       costCents: 0,
       // The document is already in hand: `run` hands the ledger what phase
       // one fetched. It is called only on a cache miss, which is the
