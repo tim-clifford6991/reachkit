@@ -206,6 +206,7 @@ export function settleRivals(a: {
       entering.push(rival);
     } else waiting.push(rival.domain);
   }
+  dropped.sort((x, y) => a.standing.indexOf(x) - a.standing.indexOf(y));
   kept.push(...yielding);
   leftOut.push(...yielding);
 
