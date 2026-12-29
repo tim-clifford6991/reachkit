@@ -214,13 +214,13 @@ export default async function setup(): Promise<() => Promise<void>> {
   seedFreePageAccount();
   seedFirstPageAccount();
   seedFreeScans();
-  seedLedger();
   seedLongReadAs();
   // The customer the hosted edge serves (#418). No cookie is minted for it
   // and none is wanted: `/hosted-page/{slug}` answers a stranger on a
   // stranger's domain with no session at all, so the only thing this
   // account needs to exist before the build is its published page.
   seedHostedPublisher();
+  seedLedger();
   const accountCookie = seededSessionCookie(authStub, LIVE_ACCOUNT);
   const setupAccountCookie = seededSessionCookie(authStub, SETUP_ACCOUNT);
   const weekZeroAccountCookie = seededSessionCookie(authStub, WEEK_ZERO_ACCOUNT);

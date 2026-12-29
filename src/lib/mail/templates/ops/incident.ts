@@ -1,11 +1,11 @@
-// The owner's incident alert and daily digest. An alert told at once has one shape: the occasion picks the line, and fact rows carry
+// The owner's incident alert and the digest's week. An alert told at once has one shape: the occasion picks the line, and fact rows carry
 // closed names only (a registry job id, an attempt, an error class, a boot check, a site), and a day's stopped pages with their
-// rule's sentence, for the owner alone. No payload, error message or subject id reaches it, save the checkout id the owner looks a payment up by. Every other occasion is one digest line: its name, its count and its short codes.
-import type { FounderDue } from "@/lib/account/offer/due";
+// rule's sentence, for the owner alone. No payload, error message or subject id reaches it, save the checkout id the owner looks a payment up by. Every other occasion is one line of `./digest`.
 import { CAPS, SEARCH_READING_WINDOW_D, WEEK_PLAN } from "@/lib/config/constants";
 import { copy, type CopyKey } from "@/lib/presentation/copy";
 import type { FactRow, ListRow, MailBlock } from "../../blocks/types";
 import { measured } from "@/lib/measure/measured";
+import { dayEndingOf, type DayEnding } from "@/lib/publish/daily/day-reason";
 
 export interface DayAttempt { topic: string; stopped: string; cents: number }
 
@@ -21,7 +21,7 @@ export type OpsIncident =
   // A customer's bank took a payment back. `dueBy`, an instant, is Stripe's deadline for an answer, or `null` where it gives none.
   | { occasion: "payment-dispute"; disputeId: string; dueBy: string | null }
   // Money a person must look at: a second payment for a running plan, or a refund or dispute no subscription was found for.
-  | { occasion: "refund-by-hand"; customerId: string; because: "second-payment" | "unmatched"; subscription?: string }
+  | { occasion: "refund-by-hand"; customerId: string; because: "second-payment" | "shared-website" | "unmatched"; subscription?: string; website?: string }
   // A model or data vendor refused a paid call for lack of credit.
   | { occasion: "vendor-credit"; vendor: string }
   // No error: the market was read and was too small. The scan's id and tier, never the domain.
@@ -35,6 +35,9 @@ export type OpsIncident =
   | { occasion: "autopilot-stalled"; domain: string; lastDelivered: string; days: number }
   // No error: a customer's record is right, and its secure connection has not finished in a day. Owner-only, so the host is named.
   | { occasion: "address-securing"; host: string }
+  // No error: a price on a site ends and its pages are not ready (`day`, its last), or the pages giving it could not be read or do not say which price follows (`day`, that pass's).
+  // `unclear`: each sentence of the site (`at`, its page) that leaves the price after `was` open, with the live pages it leaves; `urls`, the others. Owner-only, so the site is named.
+  | { occasion: "price-ending"; domain: string; cause: "not-ready" | "unread" | "unclear"; day: string; urls: readonly string[]; unclear?: readonly { sentence: string; at: string; was: readonly string[]; urls: readonly string[] }[] }
   // No error: a planner deploy re-committed each site's week. Owner-only, so each site is named with its old and new week.
   | {
       occasion: "replan-committed";
@@ -56,8 +59,8 @@ export type OpsIncident =
   // No error: a pass's hot step, the stories its news read held (`null`: none read), the events judged, the titles offered, or why none was.
   | { occasion: "hot"; stories: number | null; events: number; offered: readonly string[]; because: string | null };
 
-/** The occasions told at once: a page failed to publish, a payment or sign-in path is down, an address is stuck on us, money or credit needs a person. */
-export type AtOnce = Extract<OpsIncident, { occasion: "job-failed" | "dead-lettered" | "boot-refused" | "sign-in-unsent" | "payment-unprovisioned" | "no-draft-at-publish" | "autopilot-stalled" | "job-stale" | "address-securing" | "payment-dispute" | "refund-by-hand" | "vendor-credit" }>;
+/** The occasions told at once: a page failed to publish, a payment or sign-in path is down, an address is stuck on us, a price ends on pages not ready for it, money or credit needs a person. */
+export type AtOnce = Extract<OpsIncident, { occasion: "job-failed" | "dead-lettered" | "boot-refused" | "sign-in-unsent" | "payment-unprovisioned" | "no-draft-at-publish" | "autopilot-stalled" | "job-stale" | "address-securing" | "price-ending" | "payment-dispute" | "refund-by-hand" | "vendor-credit" }>;
 
 /** One weekly read of the market, the promise, visits, changes and cost, a section of the first digest after the week has ended.
  *  Each paying site's daily promise: last week's days kept, missed with their reason, the standard met, and the coming week's
@@ -131,14 +134,8 @@ const VISITS_WEEK = "ops.visits.week" satisfies CopyKey;
 const VISITS_SOURCE = "ops.visits.source" satisfies CopyKey;
 const CHANGES_WEEK = "ops.changes.week" satisfies CopyKey;
 const TOO_SMALL_WEEK = "mail.ops.incident.market-too-small-week" satisfies CopyKey;
-const DIGEST_SUBJECT = "ops.digest.subject" satisfies CopyKey;
-const DIGEST_HEADING = "ops.digest.heading" satisfies CopyKey;
-const DIGEST_LEAD = "ops.digest.lead" satisfies CopyKey;
-const DIGEST_LINE = "ops.digest.line" satisfies CopyKey;
-const DUE_VIDEO = "ops.digest.due.video" satisfies CopyKey;
-const DUE_CHECK_IN = "ops.digest.due.check-in" satisfies CopyKey;
 
-const BODY: Readonly<Record<Exclude<AtOnce["occasion"], "payment-unprovisioned" | "refund-by-hand">, CopyKey>> = Object.freeze({
+const BODY: Readonly<Record<Exclude<AtOnce["occasion"], "payment-unprovisioned" | "price-ending" | "refund-by-hand">, CopyKey>> = Object.freeze({
   "job-failed": "mail.ops.incident.job-failed",
   "dead-lettered": "mail.ops.incident.dead-lettered",
   "boot-refused": "mail.ops.incident.boot-refused",
@@ -159,7 +156,7 @@ function sentenceValue(sentence: string): string {
 }
 
 /** A recorded domain, or `unknown`: a host name and nothing else. */
-function closedDomain(value: string): string {
+export function closedDomain(value: string): string {
   return /^[a-z0-9](?:[a-z0-9.-]{0,251}[a-z0-9])?$/i.test(value) ? value : "unknown";
 }
 
@@ -176,6 +173,12 @@ export function closedName(value: string): string {
 /** A week is a stored calendar date; anything else is written `unknown`. */
 function closedDate(value: string): string {
   return /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : "unknown";
+}
+
+/** A stored date in words, `21 December`, or `unknown`. */
+function spokenDate(value: string): string {
+  const at = new Date(`${value}T00:00:00Z`);
+  return closedDate(value) === "unknown" || Number.isNaN(at.getTime()) ? "unknown" : new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", day: "numeric", month: "long" }).format(at);
 }
 
 /** A page address on one line, or `unknown`. */
@@ -209,6 +212,18 @@ function factsOf(incident: AtOnce): FactRow[] {
       return [{ label: "mail.ops.incident.fact.site", value: closedDomain(incident.domain) }, ...stallFacts(incident)];
     case "address-securing":
       return [{ label: "mail.ops.incident.fact.site", value: closedDomain(incident.host) }];
+    case "price-ending":
+      return [
+        { label: "mail.ops.incident.fact.site", value: closedDomain(incident.domain) },
+        ...(incident.cause === "not-ready" ? [{ label: "mail.ops.incident.fact.price-ends", value: closedDate(incident.day) } as const] : []),
+        ...incident.urls.map((url): FactRow => ({ label: "ops.uncrawled.fact.page", value: closedUrl(url) })),
+        ...(incident.unclear ?? []).flatMap((one): FactRow[] => [
+          { label: "mail.ops.incident.fact.unclear", value: sentenceValue(one.sentence) },
+          { label: "mail.ops.incident.fact.unclear-at", value: closedUrl(one.at) },
+          { label: "mail.ops.incident.fact.old-price", value: sentenceValue(one.was.join(" / ")) },
+          ...one.urls.map((url): FactRow => ({ label: "ops.uncrawled.fact.page", value: closedUrl(url) })),
+        ]),
+      ];
     case "job-stale":
       return [
         { label: "mail.ops.incident.fact.job", value: closedName(incident.jobId) },
@@ -230,6 +245,7 @@ function factsOf(incident: AtOnce): FactRow[] {
     case "refund-by-hand":
       return [
         { label: "mail.ops.incident.fact.customer", value: closedStripeId(incident.customerId) },
+        ...(incident.website === undefined ? [] : [{ label: "mail.ops.incident.fact.site", value: closedDomain(incident.website) } as const]),
         ...(incident.subscription === undefined ? [] : [{ label: "mail.ops.incident.fact.second-subscription", value: incident.subscription } as const]),
       ];
     case "vendor-credit":
@@ -253,6 +269,34 @@ function closedReason(reason: string): string {
   return closedName(reason.replace(/[^A-Za-z0-9_/-]/g, "/").slice(0, 64));
 }
 
+const ENDED: Readonly<Record<DayEnding, CopyKey>> = Object.freeze({
+  unsupported: "ops.ended.unsupported",
+  harm: "ops.ended.harm",
+  cap: "ops.ended.cap",
+  "not-connected": "ops.ended.not-connected",
+  "none-left": "ops.ended.none-left",
+  fault: "ops.ended.fault",
+  stopped: "ops.ended.stopped",
+  "after-first": "ops.ended.after-first",
+  "setup-day": "ops.ended.setup-day",
+});
+
+/** A day's stored `outcome:reason` in words. */
+function endedAs(stored: string): string {
+  const [outcome = "", ...reason] = stored.split(":");
+  return copy(outcome === "drafted" ? "ops.ended.drafted" : ENDED[dayEndingOf(outcome, reason.join(":"))]);
+}
+
+/** Why a site's Monday mail did not go out, by its stored reason. */
+const UNMAILED: Readonly<Record<string, CopyKey>> = Object.freeze({
+  "no-account": "ops.unmailed.no-account",
+  "access-ended": "ops.unmailed.access-ended",
+  "switched-off": "ops.unmailed.switched-off",
+  "not-sent-yet": "ops.unmailed.not-sent-yet",
+  "not-composable": "ops.unmailed.mail-failed",
+  "mail-failed": "ops.unmailed.mail-failed",
+});
+
 function stallFacts(stalled: { lastDelivered: string; days: number }): FactRow[] {
   return [
     { label: "mail.ops.incident.fact.last-delivered", value: closedDate(stalled.lastDelivered) },
@@ -260,7 +304,7 @@ function stallFacts(stalled: { lastDelivered: string; days: number }): FactRow[]
   ];
 }
 
-function count(value: number): string {
+export function count(value: number): string {
   return String(Math.max(0, Math.trunc(value)));
 }
 
@@ -278,7 +322,7 @@ type WeekCosts = NonNullable<MarketWeek["costs"]>;
 
 function costFacts(costs: WeekCosts): FactRow[] {
   return [
-    { label: "mail.ops.incident.fact.week", value: closedDate(costs.weekStart) },
+    { label: "mail.ops.incident.fact.week", value: spokenDate(costs.weekStart) },
     ...costs.sites.flatMap((site): FactRow[] => [
       { label: "mail.ops.incident.fact.site", value: closedDomain(site.domain) },
       ...(site.measurements.count > 0 ? [{ label: "mail.ops.incident.fact.cost-measurement", value: each(site.measurements) } as const] : []),
@@ -329,7 +373,7 @@ function promiseRow(site: PromiseSite): ListRow {
           : copy("ops.promise.supply", { researched: count(supply.researched), rows: count(WEEK_PLAN.days + WEEK_PLAN.spares), spares: count(supply.spares), sparesOf: count(WEEK_PLAN.spares), uncovered: count(supply.uncovered) }),
     },
     detail: [
-      ...site.missed.map((day) => ({ text: MISSED, vars: { date: closedDate(day.date), reason: closedReason(day.reason) } }) as const),
+      ...site.missed.map((day) => ({ text: MISSED, vars: { date: spokenDate(day.date), reason: endedAs(day.reason) } }) as const),
       ...(supply !== null && supply.queued + supply.short > 0 ? [{ text: UNRESEARCHED, vars: { queued: count(supply.queued), short: count(supply.short) } } as const] : []),
     ],
   };
@@ -350,34 +394,34 @@ function visitsRow(site: VisitsSite): ListRow {
 }
 
 /** The week's section: each part drawn only where it has something to say. */
-function weekBlocks(incident: MarketWeek): MailBlock[] {
+export function weekBlocks(incident: MarketWeek): MailBlock[] {
   const blocks: MailBlock[] = [];
   if (incident.scanIds.length > 0) {
     blocks.push({ block: "paragraph", text: TOO_SMALL_WEEK }, {
       block: "facts",
       items: [
-        { label: "mail.ops.incident.fact.week", value: closedDate(incident.weekStart) },
+        { label: "mail.ops.incident.fact.week", value: spokenDate(incident.weekStart) },
         ...incident.scanIds.map((id) => ({ label: "mail.ops.incident.fact.scan", value: closedId(id) }) as const),
       ],
     });
   }
   if (incident.promise !== undefined) {
     const { sites, weekStart } = incident.promise;
-    blocks.push({ block: "paragraph", text: PROMISE_WEEK, vars: { week: closedDate(weekStart), spares: WEEK_PLAN.spares } });
+    blocks.push({ block: "paragraph", text: PROMISE_WEEK, vars: { week: spokenDate(weekStart), spares: WEEK_PLAN.spares } });
     for (const [label, group] of [["ops.promise.low", sites.filter((site) => site.low)], ["ops.promise.held", sites.filter((site) => !site.low)]] as const) {
       if (group.length > 0) blocks.push({ block: "list", label, items: measured(group.map(promiseRow), new Date(`${closedDate(weekStart)}T00:00:00Z`)), emptyLine: "ops.promise.not-measured" });
     }
   }
   if (incident.unmailed !== undefined) {
-    const rows = incident.unmailed.map((site): ListRow => ({ label: "ops.unmailed.line", vars: { domain: closedDomain(site.domain), reason: closedReason(site.reason) } }));
-    blocks.push({ block: "paragraph", text: UNMAILED_WEEK, vars: { week: closedDate(incident.weekStart) } }, { block: "list", items: measured(rows, new Date(`${closedDate(incident.weekStart)}T00:00:00Z`)), emptyLine: "ops.promise.not-measured" });
+    const rows = incident.unmailed.map((site): ListRow => ({ label: "ops.unmailed.line", vars: { domain: closedDomain(site.domain), reason: copy(UNMAILED[site.reason] ?? UNMAILED["mail-failed"]!) } }));
+    blocks.push({ block: "paragraph", text: UNMAILED_WEEK, vars: { week: spokenDate(incident.weekStart) } }, { block: "list", items: measured(rows, new Date(`${closedDate(incident.weekStart)}T00:00:00Z`)), emptyLine: "ops.promise.not-measured" });
   }
   if (incident.visits !== undefined) {
-    blocks.push({ block: "paragraph", text: VISITS_WEEK, vars: { week: closedDate(incident.visits.weekStart) } }, { block: "list", items: measured(incident.visits.sites.map(visitsRow), new Date(`${closedDate(incident.visits.weekStart)}T00:00:00Z`)), emptyLine: "ops.promise.not-measured" });
+    blocks.push({ block: "paragraph", text: VISITS_WEEK, vars: { week: spokenDate(incident.visits.weekStart) } }, { block: "list", items: measured(incident.visits.sites.map(visitsRow), new Date(`${closedDate(incident.visits.weekStart)}T00:00:00Z`)), emptyLine: "ops.promise.not-measured" });
   }
   if (incident.changes !== undefined) {
     const rows = incident.changes.sites.map((site): ListRow => ({ label: "ops.changes.line", vars: { domain: closedDomain(site.domain), recorded: count(site.recorded), used: count(site.used) } }));
-    blocks.push({ block: "paragraph", text: CHANGES_WEEK, vars: { week: closedDate(incident.changes.weekStart) } }, { block: "list", items: measured(rows, new Date(`${closedDate(incident.changes.weekStart)}T00:00:00Z`)), emptyLine: "ops.promise.not-measured" });
+    blocks.push({ block: "paragraph", text: CHANGES_WEEK, vars: { week: spokenDate(incident.changes.weekStart) } }, { block: "list", items: measured(rows, new Date(`${closedDate(incident.changes.weekStart)}T00:00:00Z`)), emptyLine: "ops.promise.not-measured" });
   }
   if (incident.untold !== undefined) {
     blocks.push(
@@ -386,8 +430,8 @@ function weekBlocks(incident: MarketWeek): MailBlock[] {
         block: "facts",
         items: incident.untold.flatMap((day): FactRow[] => [
           { label: "mail.ops.incident.fact.site", value: closedDomain(day.domain) },
-          { label: "mail.ops.incident.fact.date", value: closedDate(day.date) },
-          { label: "mail.ops.incident.fact.cause", value: closedReason(day.reason) },
+          { label: "mail.ops.incident.fact.date", value: spokenDate(day.date) },
+          { label: "mail.ops.incident.fact.cause", value: endedAs(day.reason) },
         ]),
       }
     );
@@ -416,7 +460,7 @@ function weekBlocks(incident: MarketWeek): MailBlock[] {
           { label: "mail.ops.incident.fact.site", value: closedDomain(page.domain) },
           { label: "ops.uncrawled.fact.page", value: closedUrl(page.url) },
           { label: "ops.uncrawled.fact.state", value: sentenceValue(page.state) },
-          { label: "ops.uncrawled.fact.published", value: closedDate(page.published) },
+          { label: "ops.uncrawled.fact.published", value: spokenDate(page.published) },
         ]),
       }
     );
@@ -433,6 +477,7 @@ function weekBlocks(incident: MarketWeek): MailBlock[] {
 
 function bodyOf(incident: AtOnce): CopyKey {
   if (incident.occasion === "refund-by-hand") return `mail.ops.incident.refund-by-hand.${incident.because}`;
+  if (incident.occasion === "price-ending") return `mail.ops.incident.price-ending.${incident.cause}`;
   if (incident.occasion !== "payment-unprovisioned") return BODY[incident.occasion];
   if (!incident.open) return "mail.ops.incident.payment-unprovisioned.closed";
   return incident.cause === "unfinished" ? "mail.ops.incident.payment-unprovisioned.unfinished" : "mail.ops.incident.payment-unprovisioned.opened";
@@ -440,7 +485,7 @@ function bodyOf(incident: AtOnce): CopyKey {
 
 function subjectOf(incident: AtOnce): CopyKey {
   if (incident.occasion === "payment-unprovisioned") return "mail.ops.incident.subject.payment";
-  if (incident.occasion === "payment-dispute" || incident.occasion === "refund-by-hand" || incident.occasion === "vendor-credit") return `mail.ops.incident.subject.${incident.occasion}`;
+  if (incident.occasion === "payment-dispute" || incident.occasion === "refund-by-hand" || incident.occasion === "vendor-credit" || incident.occasion === "price-ending") return `mail.ops.incident.subject.${incident.occasion}`;
   return "down" in incident && incident.down ? "mail.ops.incident.subject.down" : SUBJECT;
 }
 
@@ -451,44 +496,6 @@ export function buildIncidentAlert(incident: AtOnce): { subject: CopyKey; blocks
       { block: "heading", text: HEADING },
       { block: "paragraph", text: bodyOf(incident) },
       { block: "facts", items: factsOf(incident) },
-    ],
-  };
-}
-
-/** One digest line: an occasion, how many times it was stored, and its distinct short codes. */
-export interface DigestLine {
-  readonly occasion: string;
-  readonly count: number;
-  readonly codes: readonly string[];
-}
-
-/** One founder's extra the owner owes, and who to: the founder place where no site is held yet. */
-function dueRow({ place, domain, days, by }: FounderDue): FactRow {
-  const value = domain === null ? `founder place ${count(place)}` : closedDomain(domain);
-  // Short, so an ordinary domain keeps to one line on a phone.
-  const on = new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", day: "numeric", month: "short" }).format(by);
-  return days === null
-    ? { label: DUE_VIDEO, labelVars: { on, time: by.toISOString().slice(11, 16) }, value }
-    : { label: DUE_CHECK_IN, labelVars: { day: count(days), on }, value };
-}
-
-/** The owner's digest: each founder's extra due, above the lead that says nothing below was urgent, then each stored occasion, oldest first, then the week's section where one is due. */
-export function buildOwnerDigest(lines: readonly DigestLine[], due: readonly FounderDue[], week: MarketWeek | null): { subject: CopyKey; blocks: readonly MailBlock[] } {
-  return {
-    subject: DIGEST_SUBJECT,
-    blocks: [
-      { block: "heading", text: DIGEST_HEADING },
-      ...(due.length === 0 ? [] : ([{ block: "facts", items: due.map(dueRow) }] satisfies MailBlock[])),
-      ...(lines.length === 0
-        ? []
-        : ([
-            { block: "paragraph", text: DIGEST_LEAD },
-            {
-              block: "facts",
-              items: lines.map((line): FactRow => ({ label: DIGEST_LINE, labelVars: { occasion: closedName(line.occasion), n: count(line.count) }, value: line.codes.join(", ") || "—" })),
-            },
-          ] satisfies MailBlock[])),
-      ...(week === null ? [] : weekBlocks(week)),
     ],
   };
 }

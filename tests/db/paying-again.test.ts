@@ -11,17 +11,21 @@ process.env.SUPABASE_URL = REST_URL;
 process.env.SUPABASE_SERVICE_ROLE_KEY = SERVICE_ROLE_KEY;
 
 vi.mock("@/lib/mail/send", () => sendMock());
+// Every name a case saves has an address.
+vi.mock("@/lib/egress", async (original) => ({ ...(await original<object>()), resolvesInDns: async () => true }));
 vi.mock("next/headers", async () => (await import("../journeys/harness")).nextHeaders(new Map()));
 vi.mock("next/cache", async () => (await import("../journeys/harness")).nextCache());
 
 const { provisionFromPayment } = await import("@/lib/account/provisioning/provision");
 const { paymentsWithoutAccounts } = await import("@/lib/account/provisioning/due-work");
-const { onSubscriptionEvent } = await import("@/lib/account/billing");
+const { onSubscriptionEvent, servingStateOf } = await import("@/lib/account/billing");
+const { hostedAnswerRow } = await import("@/lib/publish/destinations/hosted");
+const { accountStore } = await import("@/lib/account/store");
 const { deleteAccount } = await import("@/lib/account/lifecycle");
 const { lifecycleStore } = await import("@/lib/account/lifecycle/store");
 const { newStripeDouble, stripeDouble, subscriptionDouble } = await import("../account/stripe-double");
 const { addAuthUser, fakeIdentityAuth, newFakeAuth } = await import("../account/identity/fake-auth");
-const { setIdentityAuth, setLifecycleStore, setStripe } = await import("../stores");
+const { setAccountStore, setIdentityAuth, setLifecycleStore, setStripe } = await import("../stores");
 
 const DAY = 86_400_000;
 const inDays = (days: number): Date => new Date(Date.now() + days * DAY);
@@ -31,9 +35,9 @@ const auth = newFakeAuth();
 let vendor = newStripeDouble();
 
 /** A completed Checkout from a price page: Stripe makes a customer of its own for each. */
-function pays(id: string, email: string): void {
+function pays(id: string, email: string, scanId?: string): void {
   const [customer, subscription] = [`cus_${id}`, `sub_${id}`];
-  vendor.sessions.set(`cs_live_${id}`, { id: `cs_live_${id}`, status: "complete", customer, subscription, livemode: true, created: Math.floor(Date.now() / 1000) - 3600, customer_details: { email }, metadata: { originKind: "pricing" } });
+  vendor.sessions.set(`cs_live_${id}`, { id: `cs_live_${id}`, status: "complete", customer, subscription, livemode: true, created: Math.floor(Date.now() / 1000) - 3600, customer_details: { email }, metadata: scanId === undefined ? { originKind: "pricing" } : { originKind: "report", scanId } });
   vendor.subscriptions.set(subscription, subscriptionDouble({ id: subscription, customer, periodEnd: inDays(30) }));
 }
 
@@ -85,13 +89,17 @@ beforeEach(() => {
   setStripe(stripeDouble(vendor));
 });
 
-it("an ended account is back on the new subscription, with its pages staying up, told once", async () => {
+it("an ended account is back on the new subscription, its pages served again after day 30, told once", async () => {
   const bakery = await customer("bakery");
   await vendorEnds("sub_bakery");
-  run(`update users set plan_status = 'canceled', paid_through = now() - interval '10 days', cancelled_at = now() - interval '40 days' where id = '${bakery.userId}'; update sites set hosted_serving_ends_at = now() + interval '20 days', hosting_end_notice_at = now() where id = '${bakery.siteId}';`);
+  run(`update users set plan_status = 'canceled', paid_through = now() - interval '40 days', cancelled_at = now() - interval '70 days' where id = '${bakery.userId}'; update sites set domain = 'bakery.example', hosted_serving_ends_at = now() - interval '10 days', hosting_end_notice_at = now() where id = '${bakery.siteId}'; insert into destinations (site_id, kind, health, hostname, hostname_state) values ('${bakery.siteId}', 'hosted', 'ok', 'content.bakery.example', 'live');`);
+  /** What a visitor's request for the old page is answered from. */
+  const asked = async () => ((row) => [servingStateOf(row!.serving, new Date()).serve, row!.addressAt("slug").state])(await hostedAnswerRow("content.bakery.example"));
+  expect(await asked()).toEqual([false, "live"]);
   pays("bakery2", "Owner@Bakery.example");
   await delivered("bakery2");
   expect({ account: account(bakery.userId), running: running("bakery", "bakery2"), accounts: one("select count(*) from users where email ilike '%bakery%';"), countdown: psqlRows(`select hosted_serving_ends_at is null and hosting_end_notice_at is null from sites where id = '${bakery.siteId}';`), page: live(bakery.page) }).toEqual({ account: back("bakery2"), running: ["sub_bakery2"], accounts: "1", countdown: [["t"]], page: ["published", "t"] });
+  expect(await asked()).toEqual([true, "live"]);
   expect({ mails: mails(), pages: says("mail.cameBack.pages"), paused: says("mail.cameBack.paused") }).toEqual({ mails: [["magic-link", "mail.cameBack.subject"]], pages: true, paused: false });
 });
 
@@ -157,6 +165,92 @@ it("a customer whose subscription is running is told so, once, and the owner at 
   for (const id of ["florist4", "florist5"]) await provisionFromPayment(`cs_live_${id}`);
   const [held] = account(florist.userId);
   expect(running("florist", "florist2", "florist3", "florist4", "florist5")).toEqual([held]);
+});
+
+/** The website each account's site holds, the accounts named by their address: spelled out where it holds none, since an empty line reads as no row. */
+const websites = (...names: string[]): (string | null)[] => names.map((name) => one(`select coalesce(s.domain, 'none') from sites s join users u on u.id = s.user_id where u.email = 'owner@${name}.example';`)).map((held) => (held === "none" ? null : held));
+const toldShared = (): number => sendCalls.filter((mail) => JSON.stringify(mail.blocks).includes("refund-by-hand.shared-website")).length;
+
+it("two payments at once for one website leave it one customer; the other account runs without it, and the owner is told once", async () => {
+  sendCalls.length = 0;
+  const scan = one("insert into scans (domain, tier, status) values ('salon.example', 'free', 'done') returning id;");
+  for (const name of ["salon", "salonb"]) pays(name, `owner@${name}.example`, scan);
+  await Promise.all(["salon", "salonb"].map((name) => provisionFromPayment(`cs_live_${name}`)));
+  for (const name of ["salon", "salonb"]) await delivered(name);
+  expect({ websites: websites("salon", "salonb").sort(), running: running("salon", "salonb"), told: toldShared() }).toEqual({ websites: [null, "salon.example"].sort(), running: ["sub_salon", "sub_salonb"], told: 1 });
+
+  // Setup opens on the refusal for the one left without it, and for nobody else.
+  const { websiteHeldByAnother } = await import("@/lib/account/website");
+  pays("barber", "owner@barber.example");
+  await provisionFromPayment("cs_live_barber");
+  const opensOn = (name: string) => websiteHeldByAnother({ userId: one(`select id from users where email = 'owner@${name}.example';`), domain: websites(name)[0] ?? "" });
+  const [kept, left] = websites("salon")[0] === null ? ["salonb", "salon"] : ["salon", "salonb"];
+  expect([await opensOn(left!), await opensOn(kept!), await opensOn("barber")]).toEqual(["salon.example", null, null]);
+});
+
+it("two buyers naming one website at setup at once leave it one customer; a later one is refused, and an ended account blocks no one", async () => {
+  const { completeSetup } = await import("@/app/(account)/setup/submit");
+  const { liveSetupStore } = await import("@/app/(account)/setup/_setup/store");
+  const buyers: Record<string, string> = {};
+  for (const name of ["garage", "garageb", "garagec"]) {
+    pays(name, `owner@${name}.example`);
+    buyers[name] = (await provisionFromPayment(`cs_live_${name}`)).userId!;
+  }
+  sendCalls.length = 0;
+  // The name server and the job queue alone are stood in for.
+  const store = { ...liveSetupStore(), resolvesInDns: async () => true, enqueueDeepPass: async () => undefined, enqueueFirstDraft: async () => undefined, sendOnboardingMails: async () => undefined };
+  const names = (name: string, domain: string) => completeSetup(store, { userId: buyers[name]!, submission: { domain, timezone: "Europe/Berlin" } });
+  const both = await Promise.all([names("garage", "garage-one.com"), names("garageb", "garage-one.com")]);
+  expect(both.map((each) => (each.ok ? "set up" : each.refused)).sort()).toEqual(["set up", "website_held"]);
+  expect([websites("garage", "garageb").filter((held) => held !== null).length, toldShared()]).toEqual([1, 1]);
+
+  const [first, second] = both[0]!.ok ? ["garage", "garageb"] : ["garageb", "garage"];
+  expect(await names("garagec", "garage-one.com")).toEqual({ ok: false, refused: "website_held" });
+  expect([websites(second!, "garagec"), toldShared(), running(...Object.keys(buyers)).length]).toEqual([[null, null], 2, 3]);
+  expect(await names(second!, "garage-two.com")).toMatchObject({ ok: true });
+
+  run(`update users set plan_status = 'canceled', paid_through = now() - interval '1 day', cancelled_at = now() where id = '${buyers[first!]}';`);
+  expect(await names("garagec", "garage-one.com")).toMatchObject({ ok: true });
+});
+
+it("a website that has another customer is refused in Settings, also when two save it at once, and an ended account blocks no one", async () => {
+  const { saveDomain } = await import("@/lib/market/changes");
+  const [tiler, other] = [await customer("tilera"), await customer("tilerb")];
+  const save = (site: { siteId: string }, domain: string) => saveDomain({ siteId: site.siteId, domain });
+  for (const [site, name] of [[tiler, "tiler-one.com"], [other, "tiler-two.com"]] as const) run(`update sites set domain = '${name}', category = 'tiling', country = 'DE', language = 'de', competitors = '["rival.com"]', market = '{"categoryOverridden": false}' where id = '${site.siteId}'; insert into destinations (site_id, kind, health, hostname, hostname_state) values ('${site.siteId}', 'hosted', 'expired', 'content.${name}', 'pending_dns');`);
+  const stored = (site = other) => psqlRows(`select s.domain, coalesce(s.category, 'none'), coalesce(s.country, 'none'), s.competitors, s.market, d.hostname from sites s join destinations d on d.site_id = s.id where s.id = '${site.siteId}';`);
+  const [before, beforeTiler] = [stored(), stored(tiler)];
+  expect(await save(other, "tiler-one.com")).toEqual({ ok: false, because: "held" });
+  expect(stored()).toEqual(before);
+
+  const both = await Promise.all([save(tiler, "tiler-three.com"), save(other, "tiler-three.com")]);
+  expect(both.map((each) => (each.ok ? "saved" : each.because)).sort()).toEqual(["held", "saved"]);
+  const [first, second] = both[0]!.ok ? [tiler, other] : [other, tiler];
+  expect(stored(first)[0]!.slice(0, 4)).toEqual(["tiler-three.com", "none", "none", "[]"]);
+  expect(stored(second)).toEqual(second === other ? before : beforeTiler);
+
+  run(`update users set plan_status = 'canceled', paid_through = now() - interval '1 day', cancelled_at = now() where id = '${first.userId}';`);
+  expect(await save(second, "tiler-three.com")).toMatchObject({ ok: true });
+});
+
+it("a refused website goes back without undoing a newer save, and one that can't go back is told to the owner", async () => {
+  const { saveCategory, saveDomain } = await import("@/lib/market/changes");
+  const { siteId } = await customer("roofer");
+  run(`update sites set domain = 'roofer.example', category = 'roofing' where id = '${siteId}';`);
+  const store = accountStore();
+  /** Free at the first look, another's at the second, with `meanwhile` landing between the two. */
+  const refused = async (meanwhile: () => unknown) => {
+    let looks = 0;
+    setAccountStore({ ...store, domainHeld: async () => ((looks += 1) === 1 ? { ok: true, by: [] } : (await meanwhile(), { ok: true, by: ["0"] })) });
+    expect(await saveDomain({ siteId, domain: "roofer-new.com" }).finally(() => setAccountStore(null))).toEqual({ ok: false, because: "held" });
+    return psqlRows(`select domain, category from sites where id = '${siteId}';`)[0];
+  };
+  expect(await refused(() => saveCategory({ siteId, category: "guttering" }))).toEqual(["roofer.example", "guttering"]);
+  expect(await refused(() => run(`update sites set domain = 'roofer-newer.com' where id = '${siteId}';`))).toEqual(["roofer-newer.com", "guttering"]);
+  expect(toldShared()).toBe(0);
+  const down = (input: RequestInfo | URL, init?: RequestInit) => (init?.method === "PATCH" ? Promise.resolve(new Response('{"message":"down"}', { status: 500 })) : loopbackFetch(input, init));
+  await refused(() => vi.stubGlobal("fetch", down)).finally(() => vi.stubGlobal("fetch", loopbackFetch));
+  expect(toldShared()).toBe(1);
 });
 
 async function vendorEnds(id: string): Promise<void> {

@@ -9,7 +9,7 @@ import type { CostContext } from "@/lib/costs";
 import type { Language, Locale } from "@/lib/locale/locales";
 import { figuresIn, type Figure } from "@/lib/market/prompts/misstated";
 import { says } from "@/lib/measure/drivers";
-import { daysIn, daysNear } from "@/lib/generate/pipeline/dated";
+import { daysIn, daysNear, withoutDays } from "@/lib/generate/pipeline/dated";
 import { addDays, DAY_MS, localDay } from "@/lib/scan/weekly/week";
 
 /** One stored read of one page: its words, and when they were read. */
@@ -32,6 +32,8 @@ export interface FactChange {
   readAt: string;
   /** The last day a price that ends before the next pass is offered; `now` states it and the price after it. */
   until?: string;
+  /** The set that gave the last day of this price, where that day is over: the change is that offer's end, and goes out as any other. */
+  offer?: string;
   /** What other pages of the site still state with the old figure, another plan's or an older page's: the call tells which a place means. */
   still?: readonly string[];
   /** Products still offered whose names hold the old one. */
@@ -57,6 +59,11 @@ const sentences = (text: string, language: Language): { text: string; figures: F
 /** Whether a day falls between a read and the next weekly one. */
 const before = (day: string, at: Date): boolean => day >= localDay(at, "UTC") && day <= addDays(localDay(at, "UTC"), 7);
 
+/** `reads` run oldest first. The pages this pass did not read whose last read gives a price and a day that was over a week off then and is not now: no pass has judged it. */
+export const unreadEnds = (reads: readonly PageRead[], now: Date, language: Language): string[] =>
+  [...new Map(reads.filter((read) => read.text.trim() !== "").map((read) => [read.url.replace(/\/+$/, ""), read])).values()]
+    .filter(({ text, at }) => at < now && daysNear(text, at).some((day) => before(day, now) && !before(day, at)) && figuresIn(text, language).some((figure) => figure.kind === "price")).map((read) => read.url);
+
 /** One passage a live page of ours states, with the page of the site it was read on. */
 export interface CitedFact {
   passage: string;
@@ -67,12 +74,31 @@ export interface CitedFact {
 const stillCounts = (text: string, unit: string, value: string, language: Language): boolean =>
   figuresIn(text, language).some((figure) => figure.kind === "count" && figure.values.includes(value) && (/^\S+((?:\s+\p{L}[\p{L}'’-]*){1,3})/u.exec(text.slice(figure.at))?.[1] ?? "").trim().split(/\s+/).some((word) => figuresIn(`2 ${word}`, language)[0]?.key === unit));
 
-const RATE_RE = /(?<!\p{L})(?:(?:an?|per|each|every|pro|je|jede[nrs]?|im|am|in der)\s+|\/\s*)(?:(day|tag)|(week|woche)|(month|monat)|(year|jahr))(?!\p{L})|(?<!\p{L})(?:(daily|täglich)|(weekly|wöchentlich)|(monthly|monatlich)|(yearly|annually|jährlich))(?!\p{L})/iu;
+const RATE_RE = /(?<!\p{L})(?:(?:an?|per|each|every|pro|je|jede[nrs]?|im|am|in der|(?:for|in) the|für (?:die|den|das))\s+|\/\s*)(?:(day|tag)|(week|woche)|(month|monat)|(year|jahr))(?!\p{L})|(?<!\p{L})(?:(daily|täglich)|(weekly|wöchentlich)|(monthly|monatlich)|(yearly|annually|jährlich))(?!\p{L})/iu;
 /** What a count is given per, up to the next figure: "7 pages a week" is no "100 pages". Empty where it names no period. */
 const perOf = (text: string, figure: Figure): string => {
   const found = RATE_RE.exec(/^\D*/.exec(text.slice(figure.at + figure.raw.length))![0])?.slice(1).findIndex((part) => part !== undefined);
   return found === undefined ? "" : String(found % 4);
 };
+
+/** What each count of a change's thing with one of `values` is given per in a text: up to a comma or an "and", which may lead to
+ *  another thing ("40 seats, open every day"), or as its first words say ("Each week we write 7 pages"). */
+const persIn = (text: string, change: Pick<FactChange, "kind" | "unit">, language: Language, values?: readonly string[]): string[] =>
+  figuresIn(text, language, true).filter((figure) => figure.kind === change.kind && figure.key === change.unit && (values === undefined || figure.values.some((value) => values.includes(value)))).map((figure) => {
+    const lead = /^\W*(\D*)$/u.exec(text.slice(0, figure.at))?.[1] ?? "", first = RATE_RE.exec(lead), end = text.slice(figure.at).search(/,\s|\s(?:and|und)\s/iu);
+    return perOf(end < 0 ? text : text.slice(0, figure.at + end), figure) || (first?.index === 0 ? perOf(`${figure.raw} ${first[0]}`, { ...figure, at: 0 }) : "");
+  });
+
+/** A price in words ("49 euros a month") is read as a count of its currency, by the noun's stem: "frank" is "Franken". */
+const CURRENCY_WORD_RE = /^(?:euros?|dollars?|pounds?|pfund|frank(?:en)?)$/u;
+
+/** Whether texts that state a change's old value may count what it counts: `false` where it is a count they give only per another
+ *  period than the new sentence does. Where none names a period, nothing says it is another. */
+export function samePeriod(texts: readonly string[], change: FactChange, language: Language): boolean {
+  if (change.kind !== "count" || CURRENCY_WORD_RE.test(change.unit)) return true;
+  const named = texts.flatMap((text) => persIn(text, change, language, change.old)).filter((per) => per !== ""), now = persIn(change.now, change, language);
+  return named.length === 0 || now.length === 0 || named.some((per) => now.includes(per));
+}
 
 const address = (url: string): string => url.replace(/\/+$/, "");
 const stated = (figures: readonly Figure[]): string[] => figures.flatMap((figure) => figure.values.map((value) => `${figure.kind}|${figure.key}|${value}`));
@@ -99,6 +125,9 @@ export function changedPages(reads: readonly { before: PageRead; after: PageRead
   return [...pages.values()].sort((x, y) => priced(y) - priced(x) || Number(late.has(x.after.url)) - Number(late.has(y.after.url)) || (x.after.url < y.after.url ? -1 : 1));
 }
 
+/** A set of a price that ends is keyed on its last day, which tells it from one that has changed. */
+export const endingKey = (siteId: string, change: Pick<FactChange, "url" | "unit" | "old" | "until">): string => hash([siteId, change.url, "price", change.unit, change.old.join("/"), change.until ?? ""]);
+
 /** The sets the call's answers make: each kept where the newer read states its sentence, a lost sentence its values, and
  *  the change is one: `now` states a figure of its kind and unit, and each old value is stated nowhere in the newer read,
  *  or stated in `now` beside a value of its unit the older read never stated (a former price), or all stated in `now`
@@ -118,7 +147,7 @@ export function factChanges(siteId: string, pages: readonly ChangedPage[], answe
       const old = [...new Set(prices(text).filter((figure) => answer.old.some((value) => figure.values.includes(value) || figure.raw.replace(/[^\d.,]/g, "") === value.replace(/[^\d.,]/g, ""))).flatMap((figure) => figure.values))].sort();
       const stated = states(text, now) && daysNear(now, at).some((day) => day === until || day === addDays(until, 1));
       if (answer.kind !== "price" || old.length === 0 || !before(until, at) || !stated || !prices(now).some((figure) => !figure.values.some((value) => old.includes(value)))) continue;
-      const key = hash([siteId, url, "price", answer.unit, old.join("/"), until]);
+      const key = endingKey(siteId, { url, unit: answer.unit, old, until });
       sets.set(key, { key, kind: "price", unit: answer.unit, old, was: prices(text).find((figure) => old.includes(figure.values[0]!))!.raw, now, url, readAt: at.toISOString(), until });
       continue;
     }
@@ -230,6 +259,43 @@ export function stillStated(change: FactChange, newest: readonly PageRead[], lan
   if (change.kind !== "price" && change.kind !== "count") return [];
   const old = new Set(change.old.map((value) => `${change.kind}|${change.unit}|${value}`));
   return [...new Set(newest.filter((read) => address(read.url) !== address(change.url)).flatMap((read) => sentences(read.text, language)).filter((sentence) => stated(sentence.figures).some((figure) => old.has(figure))).map((sentence) => sentence.text))].slice(0, FACT_CHANGE_STILL_SENTENCES);
+}
+
+/** Whether a page read as a price's last day passes still sells at it under another end or none: a sentence that gave
+ *  the price, or the next one from a day, stands but for that day. One still giving that day is a page not yet renewed, and the price has ended. */
+export function movedOn(change: Pick<FactChange, "old" | "now"> & { until: string }, text: string, at: Date, language: Language): boolean {
+  if (daysNear(text, at).some((day) => day === change.until || day === addDays(change.until, 1))) return false;
+  const page = fold(withoutDays(text));
+  return sentences(change.now, language).some((sentence) => sentence.figures.some((figure) => figure.kind === "price" && (withoutDays(sentence.text) !== sentence.text || figure.values.some((value) => change.old.includes(value)))) && page.includes(fold(withoutDays(sentence.text))));
+}
+
+/** The prices of a change's own unit that its new sentence gives beside the old ones, "€79 or €790" too: what follows. */
+const following = (change: FactChange, language: Language): string[] =>
+  figuresIn(change.now, language, true).filter((figure) => figure.kind === "price" && figure.key === change.unit).flatMap((figure) => figure.values).filter((value) => !change.old.includes(value));
+
+/** Whether two changes tell of one offer, however many of its prices each was read with: same unit, an old price in common, and a next one, where `one` names any. */
+export function sameOffer(one: FactChange, change: FactChange, language: Language): boolean {
+  const next = following(one, language);
+  return one.unit === change.unit && one.old.some((value) => change.old.includes(value)) && (next.length === 0 || following(change, language).some((value) => next.includes(value)));
+}
+
+/** The changes with each offer once, however many pages give its last day: the same offer, old prices and day.
+ *  One naming the next price is kept before one naming none, then the first address, so every round keeps the same set. */
+export function oneAnOffer(changes: readonly FactChange[], language: Language): FactChange[] {
+  const unnamed = (change: FactChange) => Number(following(change, language).length === 0), kept: FactChange[] = [];
+  const dated = changes.filter((change) => change.until !== undefined).sort((x, y) => unnamed(x) - unnamed(y) || (x.url < y.url ? -1 : 1));
+  for (const change of dated) if (!kept.some((one) => one.until === change.until && one.old.join("/") === change.old.join("/") && sameOffer(change, one, language))) kept.push(change);
+  return changes.filter((change) => change.until === undefined || kept.includes(change));
+}
+
+/** An undated change of a price whose last day any page of the site gave, once that day is over, is that offer's end where the price that
+ *  follows is the same. One its own page sold since under another end, or none, is a new change. */
+export function asEndedOffer(change: FactChange, dated: readonly (FactChange & { until: string })[], reads: readonly PageRead[], now: Date, language: Language): FactChange {
+  if (change.kind !== "price" || change.until !== undefined) return change;
+  const offer = dated.filter((one) => one.until < localDay(now, "UTC") && sameOffer(one, change, language)).sort((x, y) => (x.until < y.until ? 1 : -1))[0];
+  if (offer === undefined) return change;
+  const extended = figuresIn(change.now, language).some((figure) => figure.values.some((value) => offer.old.includes(value))) && daysNear(change.now, now).some((day) => day > addDays(offer.until, 1));
+  return extended || reads.some((read) => address(read.url) === address(offer.url) && localDay(read.at, "UTC") > offer.until && movedOn(offer, read.text, read.at, language)) ? change : { ...change, until: offer.until, offer: offer.key };
 }
 
 /** Whether another page of the site, read in the same pass, still states an offering one page dropped. */

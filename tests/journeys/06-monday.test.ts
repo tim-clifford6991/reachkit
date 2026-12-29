@@ -485,7 +485,7 @@ async function measureTheWeek(now = MONDAY) {
 /** §12's four weekly sections, and the lines that speak them; none is owed any more. */
 const DIGEST_KEYS = [
   "mail.weekly.week.subject",
-  "mail.weekly.standing",
+  "mail.weekly.lead.none",
   "mail.weekly.did.checked",
   "mail.weekly.next",
   "mail.weekly.next.item",
@@ -766,7 +766,7 @@ describe("Monday: the week is re-measured, judged, and told (JN-005)", () => {
     expect(vendorSends).toBe(1);
     const delivered = JSON.parse(payloads[0] ?? "{}") as { subject?: string; text?: string; html?: string };
     expect(delivered.subject).toBe(copy("mail.weekly.week.subject", { week: "1", business: "acme.example" }));
-    for (const key of ["mail.weekly.standing", "mail.weekly.next"] as const) {
+    for (const key of ["mail.weekly.lead.none", "mail.weekly.next"] as const) {
       expect(delivered.text, key).toContain(COPY[key]);
       expect(delivered.html, key).toContain(escapeHtml(COPY[key]));
     }

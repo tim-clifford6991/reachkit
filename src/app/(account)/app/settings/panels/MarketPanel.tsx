@@ -10,6 +10,7 @@ import { say } from "@/app/_toast/say";
 import { AlsoServesNote } from "@/app/_business/WhatWeRead";
 import { COUNTRIES, LANGUAGES, localeFromKey } from "@/lib/locale/locales";
 import { fill } from "@/lib/presentation/copy/fill";
+import { Held } from "../../../setup/Refused";
 import type { BusinessScreen, Line } from "../business-screen";
 import { remeasureNowAction, saveDomainAction, saveMarketAction, savePlaceAction } from "../change-actions";
 import { EditDialog, TextField, type DialogAnswer } from "../EditDialog";
@@ -32,7 +33,7 @@ import type { MarketWords } from "../words";
 /** What a website or market save answered, as the dialog states it. */
 async function answered(save: Promise<MarketChangeState>, unchanged: string, w: MarketWords): Promise<DialogAnswer> {
   const state = await save.catch(() => null);
-  if (state?.answer === "refused") return { ok: false, line: w[state.lineKey] };
+  if (state?.answer === "refused") return { ok: false, line: state.lineKey === "setup.address.refused.held" ? <Held yours={w["settings.market.refused.held.yours"]} words={w} /> : w[state.lineKey] };
   if (state?.answer !== "saved") return { ok: false, line: w["settings.answer.refused"] };
   return { ok: true, said: state.said ?? (state.note === "cleared" ? w["settings.market.category.cleared"] : unchanged) };
 }
@@ -78,6 +79,8 @@ export function MarketPanel(p: {
   category: string;
   /** As the founder would write it; empty for nationwide, online or not read. */
   place: string;
+  /** Whether the place is the customer's own answer, which a changed country keeps. */
+  ownPlace: boolean;
   locale: SettingsModel["locale"];
   /** How many other markets the site declares, said in the Your market dialog. */
   alsoServes: number | undefined;
@@ -129,6 +132,7 @@ export function MarketPanel(p: {
               </select>
             </label>
             <p className={CARD_LEAD}>{w["settings.locale.note"]}</p>
+            {p.place === "" ? null : <p className={CARD_LEAD}>{p.ownPlace ? fill(w["settings.locale.place"], { place: p.place }) : w["settings.locale.place.read"]}</p>}
             <AlsoServesNote n={p.alsoServes} words={w} />
           </EditDialog>
         );
@@ -142,6 +146,7 @@ export function MarketPanel(p: {
             words={w}
           >
             <TextField name={MARKET_PLACE_FIELD} label={line.label} value={p.place} />
+            {p.market.unplaced === null ? null : <p className={CARD_LEAD}>{p.market.unplaced}</p>}
             <p className={CARD_LEAD}>{w["setup.place.note"]}</p>
           </EditDialog>
         );
@@ -159,6 +164,11 @@ export function MarketPanel(p: {
             <SettingLine key={line.id} label={line.label} value={line.value} testId={`setting-${line.id}`} action={action(line)} />
           ))}
         </div>
+        {p.market.unplaced === null ? null : (
+          <p className="text-sm wrap-anywhere" data-testid="market-unplaced">
+            {p.market.unplaced}
+          </p>
+        )}
         {p.market.checked === null ? null : (
           <p className="text-xs text-base-content/70 wrap-anywhere" data-testid="market-sets">
             {p.market.checked}

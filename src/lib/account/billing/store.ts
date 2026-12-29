@@ -21,7 +21,7 @@ import { pagesLive } from "@/lib/measure/publications";
 import { SITE_PASS_TIERS } from "@/lib/scan/report";
 import { siteZone } from "@/lib/scan/weekly/week";
 import { isTestCustomer } from "@/lib/test-customer/mark";
-import { accessEndedAt, type AccessAccount } from "./status";
+import { accessEndedAt, hasEnded, renews, type AccessAccount } from "./status";
 
 /** The `users` row, as billing reads it. Narrow on purpose: a column not
  *  named here cannot be read by accident. `plan_status` is on the list
@@ -85,9 +85,7 @@ export interface HostingRow {
   readonly owner_plan_status: string;
   readonly owner_cancelled_at: string | null;
   readonly owner_stripe_subscription_id: string | null;
-  /** Whether this site has a hosted destination — the `destinations` row of
-   *  kind `hosted` (§10). Everything in this module about the end of
-   *  hosting is about sites that have one. */
+  /** Whether a hosted page went live and was not taken down: an address saved in setup has no page to lose yet. */
   readonly hasHostedPages: boolean;
 }
 
@@ -132,7 +130,7 @@ export interface BillingStore {
   /** Stamps or clears the cancellation. `at` of `null` clears it — resume
    *  and cancellation are one column written two ways, never two columns
    *  that could disagree about whether a plan is running. `holding` as above. */
-  stampCancelled(userId: string, at: Date | null, holding?: string): Promise<{ ok: true } | { ok: false }>;
+  stampCancelled(userId: string, at: Date | null, holding?: string | null): Promise<{ ok: true } | { ok: false }>;
 
   /** One site's hosting row. `null` where there is no such site. */
   hosting(siteId: string): Promise<{ ok: true; site: HostingRow | null } | { ok: false }>;
@@ -180,7 +178,7 @@ const BILLING_COLUMNS =
  *  PostgREST spells an embedded parent this way; the two owner columns are
  *  flattened by `toHostingRow` so no caller below meets the nesting. */
 const HOSTING_COLUMNS =
-  "id, user_id, hosted_serving_ends_at, hosting_end_notice_at, hosting_end_reminder_at, timezone, users!inner(deleted_at, email, paid_through, plan_status, cancelled_at, stripe_subscription_id), destinations(kind)";
+  "id, user_id, hosted_serving_ends_at, hosting_end_notice_at, hosting_end_reminder_at, timezone, users!inner(deleted_at, email, paid_through, plan_status, cancelled_at, stripe_subscription_id), publications(destination, published_at, unpublished_at)";
 
 interface HostingJoinRow {
   id: string;
@@ -190,7 +188,7 @@ interface HostingJoinRow {
   hosting_end_reminder_at: string | null;
   timezone: string | null;
   users: AccessAccount;
-  destinations: { kind: string }[] | null;
+  publications: { destination: string; published_at: string | null; unpublished_at: string | null }[] | null;
 }
 
 function toHostingRow(row: HostingJoinRow): HostingRow {
@@ -207,7 +205,7 @@ function toHostingRow(row: HostingJoinRow): HostingRow {
     owner_plan_status: row.users.plan_status,
     owner_cancelled_at: row.users.cancelled_at,
     owner_stripe_subscription_id: row.users.stripe_subscription_id,
-    hasHostedPages: (row.destinations ?? []).some((d) => d.kind === "hosted"),
+    hasHostedPages: (row.publications ?? []).some((page) => page.destination === "hosted" && page.published_at !== null && page.unpublished_at === null),
   };
 }
 
@@ -215,6 +213,21 @@ const NOTICE_COLUMN = {
   access_ended: "hosting_end_notice_at",
   seven_days: "hosting_end_reminder_at",
 } as const satisfies Record<HostingNotice, string>;
+
+/** The accounts whose site holds the domain. One that ended or was deleted holds nothing. Throws where the read fails. */
+export async function accountsHolding(domain: string): Promise<string[]> {
+  const { data, error } = await dbAdmin().from("sites").select("user_id, users!inner(email, plan_status, paid_through, cancelled_at, stripe_subscription_id, deleted_at)").eq("domain", domain);
+  if (error) throw new Error(`accountsHolding: ${error.message}`);
+  const now = new Date();
+  return data.filter(({ users }) => users.deleted_at === null && !hasEnded(users, now)).map((site) => site.user_id);
+}
+
+/** The accounts whose plan runs and renews at `at`. Throws where the read fails. */
+export async function accountsRenewing(at: Date): Promise<ReadonlySet<string>> {
+  const { data, error } = await everyRow(() => dbAdmin().from("users").select("id, email, plan_status, paid_through, cancelled_at, stripe_subscription_id, deleted_at").order("id"));
+  if (error !== null) throw new Error(`accountsRenewing: ${error.message}`);
+  return new Set(data.filter((account) => renews(account) && accessEndedAt(account, at) === null).map((account) => account.id));
+}
 
 export function supabaseBillingStore(): BillingStore {
   async function oneAccount(
@@ -283,7 +296,7 @@ export function supabaseBillingStore(): BillingStore {
         .from("users")
         .update({ cancelled_at: at === null ? null : at.toISOString() })
         .eq("id", userId);
-      const { data, error } = await (holding === undefined ? write : write.eq(HELD, holding)).select("id");
+      const { data, error } = await (holding === undefined ? write : write.filter(HELD, holding === null ? "is" : "eq", holding)).select("id");
       return error || (holding !== undefined && data.length === 0) ? { ok: false } : { ok: true };
     },
 

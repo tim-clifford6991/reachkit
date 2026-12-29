@@ -5,7 +5,7 @@ import type React from "react";
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import { now } from "@/lib/config/now";
-import { placeText } from "@/lib/locale/place";
+import { shownPlace } from "@/lib/locale/place";
 import { copy } from "@/lib/presentation/copy";
 import { profileIsEmpty } from "@/lib/site-profile/business/confirm";
 import { requireSetUpAccount } from "../../_session/account";
@@ -149,7 +149,8 @@ async function Market(): Promise<React.JSX.Element> {
         market={screen.market}
         domain={measured.domain}
         category={measured.market.category}
-        place={placeText(measured.market.place)}
+        place={shownPlace(measured.market.place)}
+        ownPlace={measured.market.ownPlace}
         locale={measured.locale}
         alsoServes={understanding?.where.alsoServes}
         overridden={measured.concluded?.categoryOverridden === true}

@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import { APIConnectionError, APIUserAbortError } from "@anthropic-ai/sdk/error";
 import { toolUseMessage } from "../llm/fixtures";
+import type { FactChange } from "../../src/lib/fact-changes/detect";
 
 const { readCacheMock, writeFetchRowMock, createMock, siteDay } = vi.hoisted(() => ({ readCacheMock: vi.fn(), writeFetchRowMock: vi.fn(), createMock: vi.fn(), siteDay: { siteId: null as string | null, spent: 0 } }));
 
@@ -20,7 +21,9 @@ const { registerVendorCreditSink } = await import("../../src/lib/costs/sinks");
 const { llm } = await import("../../src/lib/llm/index");
 const { tryFix } = await import("../../src/lib/generate/pipeline/fix-call");
 const { CAPS, FACT_CORRECTION_CALL_C, INFERENCE_MAX_OUTPUT_TOKENS } = await import("../../src/lib/config/constants");
-const { rewritten } = await import("../../src/lib/fact-changes/correct");
+const { corrected, rewritten } = await import("../../src/lib/fact-changes/correct");
+const { asEndedOffer, changedPages, factChanges, lastTwoReads } = await import("../../src/lib/fact-changes/detect");
+const { mentionsOn } = await import("../../src/lib/fact-changes/match");
 
 const DRAFT_C = CAPS.DRAFT_C;
 /** A network failure as the SDK throws it: its own error, over `fetch`'s, over the socket's. */
@@ -188,6 +191,73 @@ describe("a fact's correction call", () => {
     const ask = async (over: object) => (await rewritten({ scanId: "scan-1", draftId: "d1", priorCents: 0, spans: [said], changes: [{ ...change, still }, { ...change, key: "k2", ...over }], language: "en", locale: { country: "IE", language: "en" } })).texts.size;
     createMock.mockResolvedValue(toolUseMessage({ spans: [{ id: 0, text: said }] }, 200, 40, "generate_fact_correct"));
     expect([await ask({}), await ask({ until: "2027-01-15" })]).toEqual([1, 0]);
+  });
+
+  // One page of an offer that has ended, as the call answers `says` for the spans it names; `null` where a place is not safely corrected.
+  const after = async (body: string, says: Record<string, { text: string; stays?: string }>, over: object = {}, language: "en" | "de" = "en") => {
+    const ended = { ...change, now: "Standard price €79, now €49 a month. Ends 15 Jan, 23:59 UTC", until: "2027-01-15", ...over }, words = { title: "", heading: null, description: null, faq: [], body };
+    const mentions = mentionsOn(words, [ended, { ...ended, key: "second page", url: "https://reachkit.app/" }], { name: "ReachKit", domain: "reachkit.app", rivals: ["Otterly"] }, language), asked = mentions.filter((mention) => mention.fix === "call");
+    createMock.mockImplementation(async (request: { messages: { content: string }[] }) => toolUseMessage({ spans: (JSON.parse(request.messages[0]!.content) as { spans: { id: number; text: string }[] }).spans.flatMap(({ id, text }) => (says[text] === undefined ? [] : [{ id, ...says[text] }])) }, 200, 40, "generate_fact_correct"));
+    const { texts } = await rewritten({ scanId: "scan-1", draftId: "d1", priorCents: 0, spans: asked.map((mention) => mention.text), beside: new Set(asked.flatMap((mention) => (mention.beside ? [mention.text] : []))), worked: new Map(asked.map((mention) => [mention.text, mention.worked ?? []])), changes: [ended], language, locale: { country: "IE", language } });
+    const done = corrected(words, mentions, texts);
+    return done.left.length > 0 ? null : done.words.body;
+  };
+  const KEEP = "If you start at €49, you keep that price while you stay.", START = "Start by 15 Jan: €49 a month while you stay.", HELD = "Customers who joined at €49 keep it.";
+  it.each<[string, string, Parameters<typeof after>[1], string | null]>([
+    ["a promise rewritten without the offer", KEEP, { [KEEP]: { text: "You start at €79." } }, "You start at €79."],
+    ["a call to start by a past day", START, { [START]: { text: "It is €79 a month." } }, "It is €79 a month."],
+    ["a call to start by that day at the next price", START, { [START]: { text: "Start by 15 Jan: €79 a month." } }, null],
+    ["a promise given back as it stood", KEEP, { [KEEP]: { text: KEEP } }, null],
+    ["a true sentence about customers who have the price", HELD, { [HELD]: { text: HELD, stays: "holders" } }, HELD],
+    ["the last day with its year", "Start by 15 Jan 2027 at €49 a month.", { "Start by 15 Jan 2027 at €49 a month.": { text: "Start at €79 a month before 16 Jan 2027." } }, null],
+    ["a year worked out from the old price", "A year of ReachKit is €588.", { "A year of ReachKit is €588.": { text: "A year of ReachKit at €79 a month is €588." } }, null],
+    ["a promise beside the price, with no figure of its own", "It is €49 a month. You keep that price.", { "It is €49 a month.": { text: "It is €79 a month." }, "You keep that price.": { text: "You can cancel any time." } }, "It is €79 a month. You can cancel any time."],
+    ["a competitor at the same price", "It is €49 a month.\n\nOtterly is €49 a month.", { "It is €49 a month.": { text: "It is €79 a month." } }, "It is €79 a month.\n\nOtterly is €49 a month."],
+    ["a bare price in a table, with no call", "| Tool | Price |\n|---|---|\n| ReachKit | €49 a month |\n| Otterly | €49 a month |", {}, null],
+  ])("of an offer that ended: %s", async (name, body, says, is) => {
+    // The same words stand for our price and for a rival's in two rows, and only ours is swapped.
+    expect(await after(body, says)).toBe(name.startsWith("a bare price") ? body.replace("€49", "€79") : is);
+    expect(createMock.mock.calls.length > 0).toBe(!name.startsWith("a bare price"));
+  });
+
+  it.each<[string, string, string]>([
+    ["€49 a month or €490 a year until 15 Jan 2027, then €79 a month or €790 a year.", "€79 a month", "It is €79 a month, VAT included."],
+    ["€490 a year or €49 a month until 15 Jan 2027, then €790 a year or €79 a month.", "€79 a month", "It is €79 a month, VAT included."],
+    // Nothing on the site says what €79 is paid per, so the page is left as it is.
+    ["€49 a month or €490 a year until 15 Jan 2027, then €79 or €790 a year.", "€49 a month", "It is €49 a month, VAT included."],
+    ["€490 a year or €49 a month until 15 Jan 2027, then €790 a year or €79.", "€49 a month", "It is €49 a month, VAT included."],
+    ["€490 a year until 15 Jan 2027, then €790. €49 a month until 15 Jan 2027, then €79.", "€79 a month", "It is €79 a month, VAT included."],
+  ])("a monthly price never takes a yearly amount: %s", async (now, cell, said) => {
+    const body = (price: string) => `| Tool | Price |\n|---|---|\n| ReachKit | ${price} |`, sentence = "It is €49 a month, VAT included.";
+    expect(await after(body("€49 a month"), {}, { now })).toBe(body(cell));
+    expect(await after(sentence, { [sentence]: { text: said } }, { now })).toBe(said);
+    for (const wrong of ["€490", "€790"]) expect(await after(sentence, { [sentence]: { text: `It is ${wrong} a month, VAT included.` } }, { now })).toBe(cell === "€49 a month" ? sentence : null);
+  });
+
+  it("a yearly price never takes a monthly amount, where the site does not say what that is paid per", async () => {
+    const over = { old: ["490"], was: "€490", now: "€49 a month or €490 a year until 15 Jan 2027, then €79 or €790 a year." }, said = "It is €490 a year, VAT included.", table = "| Tool | Price |\n|---|---|\n| ReachKit | €490 a year |";
+    expect(await after(table, {}, over)).toBe(table.replace("€490", "€790"));
+    expect([await after(said, { [said]: { text: said.replace("€490", "€790") } }, over), await after(said, { [said]: { text: said.replace("€490", "€79") } }, over)]).toEqual([said.replace("€490", "€790"), null]);
+  });
+
+  it("of an offer that ended, in German: the deadline and the promise go with the price", async () => {
+    const said = "Bis 15.1. für 49 € im Monat, und der Preis bleibt.", over = { now: "49 € im Monat bis 15.1.2027, danach 79 €." };
+    expect([await after(said, { [said]: { text: "Für 79 € im Monat." } }, over, "de"), await after(said, { [said]: { text: "Bis 15.1.2027 für 79 € im Monat." } }, over, "de")]).toEqual(["Für 79 € im Monat.", null]);
+  });
+
+  it.each<["en" | "de", string, string, string, string[]]>([
+    ["en", "Standard price €79, now €49 a month. Ends 15 Jan, 23:59 UTC", "ReachKit is €79 a month.", "€79", ["If you start ReachKit at €49, you keep that price while you stay.", "Start by 15 January 2027 and the price stays €49 for as long as you stay.", HELD]],
+    ["de", "49 € im Monat bis 15.1.2027, danach 79 €.", "ReachKit kostet 79 € im Monat.", "79 €", ["Wer für 49 € im Monat startet, behält diesen Preis."]],
+  ])("the Monday after an offer ended, %s: no sentence of it is swapped in code, found as that offer or as a new change", async (language, ending, gone, next, said) => {
+    const url = "https://reachkit.app/pricing", at = (day: string, text: string) => ({ url, text, at: new Date(`${day}T04:00:00.000Z`) }), reads = [at("2027-01-04", ending), at("2027-01-11", ending), at("2027-01-18", gone)], body = said.join("\n\n");
+    const found = (upTo: number, answer: object) => factChanges("s1", changedPages(lastTwoReads(reads.slice(0, upTo)), language), [{ page: 0, kind: "price", unit: "€", old: ["49"], now: "", ...answer }], language)[0]!;
+    const dated = found(2, { now: ending, until: "2027-01-15" }) as FactChange & { until: string }, undated = found(3, { now: gone }), offer = asEndedOffer(undated, [dated], reads, reads[2]!.at, language);
+    expect([undated.until, offer.until, offer.offer]).toEqual([undefined, "2027-01-15", dated.key]);
+    for (const change of [offer, undated]) expect(corrected({ title: "", heading: null, description: null, faq: [], body }, mentionsOn({ title: "", heading: null, description: null, faq: [], body }, [change], { name: "ReachKit", domain: "reachkit.app", rivals: [] }, language), new Map()).words.body).toBe(body);
+    // The call's own answer is held to the offer's rules: neither its price nor its last day may stay.
+    expect([await after(said[0]!, { [said[0]!]: { text: said[0]! } }, offer, language), await after(said[0]!, { [said[0]!]: { text: `${next} bis 15.1.2027, 15 Jan 2027.` } }, offer, language)]).toEqual([null, null]);
+    // Sold on to another day, it is a new change.
+    expect(asEndedOffer({ ...undated, now: ending.replace("15", "29") }, [dated], reads, reads[2]!.at, language).offer).toBeUndefined();
   });
 
   it("for an offering is held to the same 2¢, and a rewrite still naming the dropped item is not used", async () => {

@@ -68,35 +68,40 @@ export async function sitesDueSetupReminder(now: Date = new Date()): Promise<rea
     dueReminderIndex({ paidAt: new Date(row.created_at), sent: row.setup_reminders_sent, now }) !== null;
   const stampedDue: string[] = [];
   for (const row of (stamped.data ?? []).filter(due)) {
-    if (!(await standingOf(row)).live) stampedDue.push(row.id);
+    const standing = await standingOf(row);
+    if (!standing.live && !standing.asked) stampedDue.push(row.id);
   }
   return [...(unstamped.data ?? []).filter(due).map((row) => row.id), ...stampedDue];
 }
 
 /** What a stamped site still lacks: live (a published page, a destination with `health = 'ok'`, or one whose record is right
  *  while we make its connection secure, so nothing waits on the customer), whether a page is
- *  written, and the hosted address whose record is still missing. */
+ *  written, the hosted address whose record is still missing, and whether a Monday mail has asked for that record. */
 interface Standing {
   live: boolean;
+  asked: boolean;
   written: boolean;
   waitingHost: string | null;
 }
 
 async function standingOf(row: ReminderRow): Promise<Standing> {
   const db = dbAdmin();
-  const [published, destinations, written] = await Promise.all([
+  const [published, destinations, written, mondays] = await Promise.all([
     db.from("publications").select("id").eq("site_id", row.id).not("published_at", "is", null).limit(1),
     db.from("destinations").select("kind, health, health_reason, hostname, hostname_state").eq("site_id", row.id).is("deleted_at", null),
     db.from("drafts").select("id").eq("site_id", row.id).not("body_md", "is", null).limit(1),
+    db.from("scans").select("id").eq("site_id", row.id).not("digest_sent_at", "is", null).limit(1),
   ]);
-  const error = published.error ?? destinations.error ?? written.error;
+  const error = published.error ?? destinations.error ?? written.error ?? mondays.error;
   if (error) throw new Error(`sendSetupReminder: could not read site ${row.id}: ${error.message}`);
   const held = destinations.data ?? [];
+  // Once live, the record is not what is missing.
+  const waitingHost = held.find((d) => d.kind === "hosted" && d.hostname_state !== "live")?.hostname ?? null;
   return {
     live: (published.data ?? []).length > 0 || held.some((d) => d.health === "ok" || addressSecuring(d.hostname_state, d.health_reason)),
     written: (written.data ?? []).length > 0,
-    // Once live, the record is not what is missing.
-    waitingHost: held.find((d) => d.kind === "hosted" && d.hostname_state !== "live")?.hostname ?? null,
+    asked: waitingHost !== null && (mondays.data ?? []).length > 0,
+    waitingHost,
   };
 }
 
@@ -147,6 +152,7 @@ export async function sendSetupReminder(
 
   const standing = row.setup_completed_at === null ? null : await standingOf(row);
   if (standing?.live) return { sent: false, reason: "live" };
+  if (standing?.asked) return { sent: false, reason: "not-due" };
 
   const to = await addressFor(row.user_id);
   if (to === "cancelled") return { sent: false, reason: "cancelled" };
@@ -175,7 +181,8 @@ export async function sendSetupReminder(
   const connect = standing === null ? undefined : { written: standing.written, record: await missingRecord(siteId, standing.waitingHost) };
   // A failed read is no place, so the mail offers no call it cannot keep.
   const held = await import("@/lib/account/offer/places").then(({ founderPlaceOf }) => founderPlaceOf(row.user_id, null)).catch(() => null);
-  const mail = buildSetupReminder({ signInHref: href, connect, at: now, place: held?.place != null });
+  const pageFirst = await import("@/lib/free-page/live").then(({ pageGoesFirst }) => pageGoesFirst(siteId)).catch(() => false);
+  const mail = buildSetupReminder({ signInHref: href, connect, at: now, place: held?.place != null, pageFirst });
   const result = await sendEmail({
     kind: "setup-reminder",
     to,

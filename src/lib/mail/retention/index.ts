@@ -1,13 +1,14 @@
 // SPEC §8, Retention — the sequence the maintenance tick runs: two triggers, each touch stopped when its condition resolves.
 // Due at send time, never queued: each send re-reads the row and re-asks `rules.ts`, so a resume leaves nothing to cancel.
 // Each stamp is claimed directly before the send and given back when the mail did not leave. The hosting-end notice is `account/billing`'s.
-import { accessEndedAt, pagesOfflineOn, planOfUser } from "@/lib/account/billing";
+import { accessEndedAt, endedUnpaid, pagesOfflineOn, planOfUser } from "@/lib/account/billing";
 import { euros } from "@/lib/account/offer/launch";
 import { siteZone } from "@/lib/scan/weekly/week";
 import { formatMailDate } from "../blocks/format";
 import { sendOnce } from "../once";
 import { sendEmail, type SendResult } from "../send";
 import { mailWaits, noteUnsent } from "../unsent";
+import { buildHostingEnd } from "../templates/account";
 import { buildCancellation } from "../templates/cancellation";
 import { buildWinback } from "../templates/win-back";
 import { cancellationDue, winbackDue } from "./rules";
@@ -15,7 +16,7 @@ import { retentionStore, type AccountStamp } from "./store";
 
 export type RetentionKind = "cancellation" | "win-back";
 
-type Unsent = "hosting-unread" | Extract<SendResult, { sent: false }>["reason"];
+type Unsent = "hosting-unread" | "reason-unread" | Extract<SendResult, { sent: false }>["reason"];
 
 export type RetentionOutcome =
   | { sent: true; kind: RetentionKind }
@@ -84,15 +85,28 @@ export async function sendCancellation(userId: string, now: Date = new Date()): 
   // Hosted pages are never mailed without their offline date: an unread one sends nothing, so the next run sends it.
   const offline = await pagesOfflineOn(userId);
   if (offline === undefined) return withheld(kind, userId, event, "hosting-unread");
+  const touch = { kind, userId, column: "cancellation_mailed_at", now, before: at } as const;
+  if (accessEndedAt(account.access, now) !== null) {
+    // While Stripe retries, a payment can still restore access, so this mail stays due: a paid retry owes the end date.
+    if (account.access.plan_status === "past_due") return notDue(kind, userId);
+    // With pages hosted, the hosting notice is this moment's one mail: the stamp is taken and nothing is sent.
+    if (offline !== null) {
+      await store.claimAccount(userId, touch.column, now, at);
+      return notDue(kind, userId);
+    }
+    const unpaid = await endedUnpaid(userId);
+    if (unpaid === null) return withheld(kind, userId, event, "reason-unread");
+    return sendTouch(touch, { kind, to: account.email, event, ...buildHostingEnd({ occasion: "access_ended", stopsOn: null, unpaid }) });
+  }
   const zone = siteZone((await store.siteOf(userId))?.timezone);
   // A price that cannot be read costs the loss line, never the mail: some never can be.
   const plan = await planOfUser(userId);
   const mail = buildCancellation({
-    accessEndsOn: accessEndedAt(account.access, now) === null ? formatMailDate(account.paidThrough, zone) : null,
+    accessEndsOn: formatMailDate(account.paidThrough, zone),
     pagesOfflineOn: offline === null ? null : formatMailDate(offline, zone),
     launchPrice: plan?.launch ? euros(plan.cents) : null,
   });
-  return sendTouch({ kind, userId, column: "cancellation_mailed_at", now, before: at }, { kind, to: account.email, event, ...mail });
+  return sendTouch(touch, { kind, to: account.email, event, ...mail });
 }
 
 export async function sendWinback(userId: string, now: Date = new Date()): Promise<RetentionOutcome> {

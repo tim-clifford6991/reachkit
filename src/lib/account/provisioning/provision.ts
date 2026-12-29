@@ -37,6 +37,7 @@ import type { CameBack } from "@/lib/mail/templates/magic-link";
 import { recordOpsEvent } from "@/lib/ops/events";
 import { invalidateOffer } from "@/lib/scan/report-cache";
 import { accountStore } from "../store";
+import { domainOfPurchase, keepsWebsite, tellSharedWebsite } from "../website";
 import type { StripeMode } from "../stripe/client";
 import { crossesMode, isTestAddress, sessionMode } from "../stripe/mode";
 import { handleSecondPurchase } from "./duplicates";
@@ -139,13 +140,13 @@ export async function provisionFromPayment(sessionId: string): Promise<Provision
 
   // 3. The site. Its domain is the report's, else that of the free page mailed to the payer's address, or null where there was neither.
   const bought = await boughtBy(facts), { domain } = bought;
-  const site = await insertSiteOf(userId, bought, mode);
+  const site = await insertSiteOf(userId, bought, facts, mode);
 
   // 4. The lead converted, so the nurture sequence stops at its next touch; the report's own leads too, whatever address paid.
   await convertLead({ email: facts.email, scanId: facts.origin.kind === "report" ? facts.origin.scanId : null }, new Date());
 
   // 5. The sign-in link, inside the minute.
-  const signIn = await sendSignInLink({ userId, email: facts.email, afterPayment: { place, subscriptionId: facts.subscriptionId, mode } });
+  const signIn = await sendSignInLink({ userId, email: facts.email, afterPayment: { siteId: site.siteId, place, subscriptionId: facts.subscriptionId, mode } });
 
   logProvision({ sessionId, outcome: "created" });
   // The second of the three product events. Awaited — this runs inside the webhook's own work and
@@ -199,7 +200,7 @@ async function replayOf(
   const opened = account === null || facts.subscriptionId === null || (await openIfMissing(account.id, facts.subscriptionId, mode));
   const read = account === null ? null : await accountStore().siteForAccount(account.id);
   // A delivery that stopped or failed before the site was written writes it here.
-  const site = account !== null && read?.ok === true && read.siteId === null ? await insertSiteOf(account.id, await boughtBy(facts), mode) : { siteId: read?.ok === true ? read.siteId : null, retry: false };
+  const site = account !== null && read?.ok === true && read.siteId === null ? await insertSiteOf(account.id, await boughtBy(facts), facts, mode) : { siteId: read?.ok === true ? read.siteId : null, retry: false };
   logProvision({ sessionId, outcome: "replay" });
   return {
     userId: account?.id ?? null,
@@ -211,11 +212,24 @@ async function replayOf(
   };
 }
 
-/** The account's one site, on the purchase's domain; a conflict is a racing delivery's site, so only another failure asks for a redelivery. */
-async function insertSiteOf(userId: string, bought: Bought, mode: StripeMode): Promise<{ siteId: string | null; retry: boolean }> {
+/** The account's one site, on the purchase's domain, or on none where that website has a customer: setup asks for another, and the owner is told.
+ *  A conflict is a racing delivery's site, so only another failure asks for a redelivery. */
+async function insertSiteOf(userId: string, bought: Bought, facts: CheckoutFacts, mode: StripeMode): Promise<{ siteId: string | null; retry: boolean }> {
   const store = accountStore();
-  const site = await store.insertSite({ userId, domain: bought.domain, provisionedFromScanId: bought.scanId, isTest: mode === "test" });
-  if (site.ok) return { siteId: site.id, retry: false };
+  const held = bought.domain === null ? { ok: true as const, by: [] } : await store.domainHeld(bought.domain, userId);
+  if (!held.ok) return { siteId: null, retry: true };
+  let taken = held.by.length > 0;
+  const { domain, scanId } = taken ? { domain: null, scanId: null } : bought;
+  const site = await store.insertSite({ userId, domain, provisionedFromScanId: scanId, isTest: mode === "test" });
+  if (site.ok) {
+    // One that could not be asked about, or not cleared, is refused at setup.
+    if (domain !== null && (await keepsWebsite({ userId, domain })) === false) {
+      await store.clearWebsite(site.id);
+      taken = true;
+    }
+    if (taken && mode === "main") await tellSharedWebsite(facts.stripeCustomerId, bought.domain!);
+    return { siteId: site.id, retry: false };
+  }
   if (site.conflict !== true) return { siteId: null, retry: true };
   const read = await store.siteForAccount(userId);
   return { siteId: read.ok ? read.siteId : null, retry: false };
@@ -232,6 +246,11 @@ async function comeBack(sessionId: string, facts: CheckoutFacts, userId: string,
   const siteId = read.ok ? read.siteId : null;
   const back = { userId, siteId, created: false, openedAt: facts.openedAt };
   if (outcome !== "applied" || !read.ok) return { ...back, retry: outcome !== "over" };
+  // An ended account blocks no one, so its website may have a new customer by now.
+  if (mode === "main" && read.domain !== null) {
+    const held = await accountStore().domainHeld(read.domain, userId);
+    if (held.ok && held.by.length > 0) await tellSharedWebsite(facts.stripeCustomerId, read.domain);
+  }
 
   await convertLead({ email: facts.email, scanId: facts.origin.kind === "report" ? facts.origin.scanId : null }, new Date());
   // Start Again returns to Settings signed in; a public page leaves them signed out, so the mail is their way in. The
@@ -270,13 +289,6 @@ async function openIfMissing(userId: string, subscriptionId: string, mode: Strip
   if (held.account?.stripe_subscription_id != null) return true;
   const opening = await openSubscription({ userId, subscriptionId, mode });
   return opening.ok || !opening.transient;
-}
-
-/** The domain of the scan the checkout metadata named; the payer's email domain is never read as one. */
-async function domainOfPurchase(origin: CheckoutFacts["origin"]): Promise<string | null> {
-  if (origin.kind !== "report") return null;
-  const read = await accountStore().scan(origin.scanId);
-  return read.ok ? (read.scan?.domain ?? null) : null;
 }
 
 interface Bought {

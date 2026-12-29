@@ -44,17 +44,37 @@ function text(value: unknown, max: number): string {
   return typeof value === "string" ? value.replace(/\s+/g, " ").trim().slice(0, max) : "";
 }
 
-/** A place as it is kept: a name of letters, at most sixty characters. A
+const EDGE_BEFORE = "(?<![\\p{L}\\p{N}])";
+const EDGE_AFTER = "(?![\\p{L}\\p{N}])";
+
+/** A postcode as the supported countries write one: "78701", "D-10115", "SW1A 1AA", "K1A 0B6", "D02 AF30", or its first half alone, "LS1".
+ *  A number of up to three digits belongs to the name: "100 Mile House", "Dublin 2". */
+const POSTCODE = new RegExp(
+  `${EDGE_BEFORE}(?:${[
+    "(?:[A-Z]{1,2}-)?\\d{4,5}(?:-\\d{4})?",
+    "[A-Z]{1,2}\\d[A-Z\\d]?\\s?\\d[A-Z]{2}",
+    "[A-Z]\\d[A-Z]\\s?\\d[A-Z]\\d",
+    "[A-Z]\\d[\\dW]\\s?(?=[A-Z]*\\d)[A-Z\\d]{4}",
+    "[A-Z]{1,2}\\d{1,2}[A-Z]?",
+  ].join("|")})${EDGE_AFTER}`,
+  "giu"
+);
+
+function withoutPostcode(value: string): string {
+  return value.replace(POSTCODE, " ").replace(/\s+/g, " ").replace(/^[\s-]+|[\s-]+$/g, "");
+}
+
+/** A place as it is kept: a name of letters without its postcode, at most sixty characters. A
  *  founder's "Austin, TX" is the name "Austin" in the region "TX". */
 export function placeOf(name: unknown, region?: unknown): Place | null {
   const [head, ...rest] = text(name, 80).split(/\s*,\s*/);
-  const named = (head ?? "").replace(/[^\p{L}\p{N}\s.'’-]/gu, "").trim().slice(0, 60);
+  const named = withoutPostcode((head ?? "").replace(/[^\p{L}\p{N}\s.'’-]/gu, "")).slice(0, 60);
   if (!/\p{L}{2}/u.test(named)) return null;
-  const within = text(region, 60) || (rest[0] ?? "").slice(0, 60);
+  const within = withoutPostcode(text(region, 60) || (rest[0] ?? "").slice(0, 60));
   return { name: named, ...(within === "" ? {} : { region: within }) };
 }
 
-/** Whether an answer names no place though something was typed: a ZIP code, say. Empty is an answer of its own. */
+/** Whether an answer names no place though something was typed: a postcode, say. Empty is an answer of its own. */
 export function namesNoPlace(answer: string): boolean {
   return answer.trim() !== "" && placeOf(answer) === null;
 }
@@ -62,6 +82,30 @@ export function namesNoPlace(answer: string): boolean {
 /** A place as a founder writes it, "Austin, TX"; empty for none. */
 export function placeText(place: Place | null | undefined): string {
   return place == null ? "" : place.region === undefined ? place.name : `${place.name}, ${place.region}`;
+}
+
+/** A place as the customer reads it back. Once the search vendor's list holds it, a region that list does not know gives way to the first
+ *  listed part that is not the city's own name: "Manchester, Greater Manchester" reads "Manchester, England"; a short code ("TX") stands. */
+export function shownPlace(place: Place | null | undefined): string {
+  if (place?.location === undefined || place.region === undefined || /^\p{L}{2,3}$/u.test(place.region)) return placeText(place);
+  const region = folded(place.region);
+  const [listed = "", ...within] = place.location.split(",");
+  if (within.some((part) => folded(part) === region)) return placeText(place);
+  const own = [listed, place.name].map(folded);
+  const other = within.slice(0, -1).find((part) => !own.includes(folded(part)));
+  return other === undefined ? place.name : `${place.name}, ${other}`;
+}
+
+/** Whether the place was looked up and the search vendor's list could not say which it is, so results are the whole country's. */
+export function isUnplaced(area: ServingArea | undefined): boolean {
+  return area?.located === true && area.place !== null && area.place.location === undefined;
+}
+
+/** Whether two answers are one place, as given or as the field reads them back, so a stored place saved untouched is no change. */
+export function samePlace(a: Place | null, b: Place | null): boolean {
+  const read = (place: Place | null): string[] => [placeText(place), shownPlace(place)].map((said) => placeText(placeOf(said)).toLowerCase());
+  const other = read(b);
+  return read(a).some((said) => other.includes(said));
 }
 
 /** The stored value, read defensively: anything else is "not read yet". */
@@ -102,9 +146,6 @@ export function namesPlace(search: string, place: Place): boolean {
   const said = ` ${folded(search)} `;
   return forms(place).some((form) => said.includes(` ${form} `));
 }
-
-const EDGE_BEFORE = "(?<![\\p{L}\\p{N}])";
-const EDGE_AFTER = "(?![\\p{L}\\p{N}])";
 
 /** "near me", in every supported language at once: the searcher's own
  *  position stands in for a place. */

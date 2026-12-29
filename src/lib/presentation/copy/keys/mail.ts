@@ -75,7 +75,7 @@ export const MAIL_COPY = Object.freeze({
   // The three touches. One subject each; the touch is carried by the key, never by a conditional
   // inside a template.
   "mail.nurture.subject.1": "Your other missing pages",
-  "mail.nurture.subject.2": "Who AI mentions instead of you",
+  "mail.nurture.subject.2": "{competitor}: linked in {n} AI answers",
   "mail.nurture.subject.3": "Last note: pages done for you",
 
   // BUILD §4.3's setup reminder; the last three ask a stamped founder who is not live to connect.
@@ -129,7 +129,7 @@ export const MAIL_COPY = Object.freeze({
   "mail.magicLink.action": "Sign In",
   // Under the button of every mail that carries a sign-in link.
   "mail.signsIn": "This button can sign you in, so please don’t forward this mail.",
-  "mail.magicLink.paid.subject": "You’re in: first page is next",
+  "mail.magicLink.paid.subject": "Payment received: finish your setup",
   "mail.magicLink.paid.heading": "You’re In",
   "mail.magicLink.paid.line": "One quick check and one line to paste. Then we do the rest.",
   // The return from Stripe may have used the link already, so it promises setup and never one click.
@@ -168,10 +168,10 @@ export const MAIL_COPY = Object.freeze({
   // The one way to reach a person. One key, so the address is written once.
   "mail.account.reach_a_person": "To reach a person, reply to this mail.",
 
-  // SPEC §8, Onboarding mails: once per site, setup done with what the first check found, then connected.
-  "mail.account.setup_done.subject": "Your setup is done",
+  // SPEC §8, Onboarding mails: once per site, each only where the page-ready mail does not bring its news.
+  "mail.account.setup_done.subject": "We finished your first check",
   "mail.account.setup_done.preheader": "What our first check found, and the pages planned for this week.",
-  "mail.account.setup_done.found": "Your setup is done and our first check of {domain} is finished. Here is what we found.",
+  "mail.account.setup_done.found": "We checked {domain}. Here is what we found.",
   "mail.account.setup_done.partial": "This first check could not measure everything. We check again every Monday, and that mail says what we found.",
   "mail.account.setup_done.market": "Market",
   "mail.account.setup_done.rivals": "Competitors",
@@ -181,7 +181,7 @@ export const MAIL_COPY = Object.freeze({
   "mail.account.setup_done.action": "Open Your Plan",
   "mail.account.connected.subject": "Your website is connected",
   "mail.account.connected.preheader": "Your pages now have a place to go live.",
-  "mail.account.connected.body": "Your website is connected. Your pages go live at {host}, starting {day}.",
+  "mail.account.connected.body": "Your website is connected. Your first page goes live at {host} on {day}.",
   "mail.account.connected.body_no_day": "Your website is connected. Your pages go live at {host}.",
 
   // The one `account` mail that goes to the address an account has just stopped signing in with.
@@ -194,23 +194,18 @@ export const MAIL_COPY = Object.freeze({
 
   // The `weekly` mail: what we did, Overview's tiles in their own words, this week's pages. A page
   // is named by its search, never by a model-written title (§8). The subject is the fixed phrase
-  // and the first of blocked, a first-ever event, pages went live, else the week; at most six
-  // words, so the event takes three.
-  "mail.weekly.blocked.subject": "Your Monday check: pages need you",
+  // and the first of what waits on the customer, a first-ever event, pages went live, searches
+  // checked, else the week. Its other subjects and its first line are in `mail-status.ts`.
+  "mail.weekly.blocked.subject": "Your Monday check: one page waits",
   "mail.weekly.pages.subject": "Your Monday check: {n} pages published",
   "mail.weekly.pages.one.subject": "Your Monday check: one page published",
   "mail.weekly.first-page.subject": "Your Monday check: Google's first page",
-  "mail.weekly.first-page.preheader": "Your page reached Google's first page. Here is your week.",
   "mail.weekly.first-visit.subject": "Your Monday check: your first visit",
-  "mail.weekly.first-visit.preheader": "Your pages had their first visit. Here is your week.",
   "mail.weekly.first-click.subject": "Your Monday check: first click through",
-  "mail.weekly.first-click.preheader": "A visit went on to your business. Here is your week.",
   "mail.weekly.week.subject": "Your Monday check: week {week}, {business}",
-  "mail.weekly.preheader": "What we did, how your pages are doing, and this week's pages.",
-  "mail.weekly.preheader.blocked": "One thing needs you before your pages can go live.",
   "mail.weekly.needsYou": "One page needs you: {page}.",
   "mail.weekly.needsYou.action": "Open the Page",
-  // What we did: last week's live pages by their search, the set-aside line, or what the week's pass checked.
+  // What we did: last week's live pages by their search, the set-aside line, and what the week's pass checked.
   "mail.weekly.did": "What We Did",
   "mail.weekly.did.checked": "We checked {searches} Google searches and asked AI {questions} questions your buyers search.",
   // The week's stored days pick the arm: replaced only where new pages left no gap.
@@ -219,10 +214,9 @@ export const MAIL_COPY = Object.freeze({
   "mail.weekly.setAside.one.unreplaced": "One page didn’t pass our checks, so we held it back.",
   "mail.weekly.setAside.many.unreplaced": "{n} pages didn’t pass our checks, so we held them back.",
   "mail.weekly.results": "How Your Pages Are Doing",
-  "mail.weekly.standing": "Your Overview shows where each page stands this week.",
   // The first row while the hosted address waits for its record, every Monday until it is
   // connected.
-  "mail.weekly.connect": "Your pages are written but can't go live at {host} yet. Add one line where you manage your address.",
+  "mail.weekly.connect": "Your first page is written. Add one line and it goes live at {host}.",
   "mail.weekly.connect.action": "Connect Your Website",
   "mail.weekly.next": "This Week’s Pages",
   // An empty week says the week's supply, as This week's supply line does.
@@ -241,7 +235,7 @@ export const MAIL_COPY = Object.freeze({
   "mail.weekly.next.stop": "Stop This Page",
   "mail.weekly.next.edit": "Edit",
   "mail.weekly.next.all": "See All {n} in This Week",
-  "mail.weekly.calm": "Nothing needs you this week. Each page goes live at {time} on its day.",
+  "mail.weekly.calm": "Nothing needs you this week.",
   // The first Monday mail after the address connects, while the main site has no known link to it.
   "mail.weekly.menu-link": "Optional: a “Blog” link to {host} in your website’s menu helps Google find your pages. Paste this code, or send it to whoever runs your website.",
   "mail.weekly.hi": "Hi {name}, here’s week {week} for {business}.",
@@ -312,7 +306,6 @@ export const MAIL_COPY = Object.freeze({
   "mail.draftReady.fact.nobody": "nobody",
   "mail.draftReady.subject": "Your next page is ready",
   "mail.draftReady.first.subject": "Your first page is ready",
-  "mail.draftReady.preheader": "Read it now, before it goes live.",
   "mail.draftReady.stopAction": "Stop This Page",
 
   // BUILD §12's `published` mail.
@@ -332,11 +325,7 @@ export const MAIL_COPY = Object.freeze({
   "mail.published.not_confirmed": "We couldn't check it on {checkedAt}.",
   "mail.published.address_label": "address",
 
-  // The four outcomes, as the four subjects of a `verdicts` block, and the three words one of them
-  // can carry, so the names and the verdicts are each written once.
-  // `check_not_measured` is its own word and is never `check_failed`: a check ReachKit could not
-  // observe is not a check this page failed, and saying so would blame the customer's page for a
-  // condition of the site it sits in.
+  // The four checks and the two words one of them can carry. A check that could not run has no row in the mail.
   "mail.published.counting": "We count its visits from today. Your Monday email shows them.",
   "mail.published.checks_label": "What we checked",
   "mail.published.checks_empty": "No results were saved for these checks.",
@@ -346,7 +335,6 @@ export const MAIL_COPY = Object.freeze({
   "mail.published.check.ai_readable": "AI apps can read it",
   "mail.published.check_passed": "Yes",
   "mail.published.check_failed": "No",
-  "mail.published.check_not_measured": "Couldn’t check",
 
   // The condition of the site, named separately from the page's own outcomes and stated as the
   // customer's own to act on. Two kinds, two lines, each carrying the date it was found — a
@@ -358,7 +346,7 @@ export const MAIL_COPY = Object.freeze({
   // ── The one `account` mail a deleted account leaves behind ──
   // Deletion leaves the customer no ReachKit surface to read, so what was taken down is named in
   // this mail instead, sent to the address being deleted. Same `account` kind.
-  "mail.account.deleted.subject": "Goodbye from ReachKit",
+  "mail.account.deleted.subject": "Your ReachKit account is closed",
   "mail.account.deleted.goodbye": "Your ReachKit account is closed, and your plan has ended with no more charges.",
   "mail.account.deleted.taken_down": "Every page we hosted for you is taken down.",
   "mail.account.deleted.dns_record": "If you added a DNS record for {host}, delete it at your domain provider. You no longer need it.",

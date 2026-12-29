@@ -14,7 +14,7 @@ import { ownSizeOf, proofOf, type Proof } from "./winnability/bars";
 import type { KnownPage } from "@/lib/known-content/types";
 import type { MarketConclusion } from "@/lib/market/infer/types";
 import { queryKey } from "./cluster";
-import { freedUnscored } from "./rank/points";
+import { ranksLast } from "./rank/points";
 import { measuredVolume, neverSized } from "./intent";
 import { contentTypeOf, SHAPED } from "./content-type";
 import { freshRead, offeringTopTen, type KindOfBusiness, type TopTenRead } from "./derive/top-ten-kind";
@@ -80,12 +80,15 @@ export function measuredBand(o: Pick<Opportunity, "volume" | "evidence">, ownRan
   return rightSizedBand({ topTen: target?.topTen, ownRanked, proven, volume: measuredVolume(o.volume), difficulty });
 }
 
-/** Today's band from stored numbers, both ways: a search is too big, or no longer is, as the site's footprint stands now. */
+/** Today's band from stored numbers, as the site's footprint stands now: the one a new topic with them gets. */
 export function rebandFor(o: Opportunity, ownRanked: number, proven: Proof): Winnability | null {
   if (o.family === "fix" || o.fitBand === null) return null;
   const target = "target" in o.evidence ? o.evidence.target : undefined;
   const today = measuredBand(o, ownRanked, proven);
-  return !neverSized({ volume: o.volume, target }) && (today === OUTSIZED) === (o.fitBand === OUTSIZED) ? o.fitBand : today;
+  // With no top ten size stored, an update may have been banded by its place in Google, and a target with no difficulty may
+  // hide a strong top ten, so only "too big" is decided again.
+  const unread = target !== undefined && target.topTen === undefined && (o.family === "improve" || target.difficulty.kind === "unmeasured") && !neverSized({ volume: o.volume, target });
+  return unread && (today === OUTSIZED) === (o.fitBand === OUTSIZED) ? o.fitBand : today;
 }
 
 /** The site's own size, or `null` where the read failed, which leaves every stored band alone. */
@@ -190,8 +193,8 @@ export async function assessReadiness(
     now,
     canUpdate,
     covered: (o) => covered.has(o.id),
-    // A freed topic ranks last, so it takes no place from a scored one and needs no wait.
-    waits: (o) => a.scoredBut?.has(o.id) === false && (o.businessFit ?? null) === null && !freedUnscored(o) && sited?.adoptedAt != null && o.createdAt < new Date(sited.adoptedAt),
+    // A freed topic takes no place from a scored one, so it needs no wait.
+    waits: (o) => a.scoredBut?.has(o.id) === false && ranksLast(o, { adoptedAt: sited?.adoptedAt }) === 2,
   };
   const business: KindOfBusiness | null =
     market === null ? null : { kind: market.kind ?? null, serves: market.serves ?? null, words: [market.category, ...market.synonyms].join(" ") };

@@ -65,6 +65,12 @@ export function publishDateAtOrAfter(instant: Date, s: PublishingSettings): stri
 /** The site-local date `instant` falls on. */
 export const localDateOf = (instant: Date, s: PublishingSettings): string => format(inZone(instant.getTime(), siteZone(s.timezone)), "yyyy-MM-dd");
 
+/** The first moment `date` is over both on the site's clock and in UTC, since a page may name its last day in either. */
+export const dayOver = (date: string, timezone: string | null): Date => {
+  const [year, month, day] = date.split("-").map(Number) as [number, number, number];
+  return new Date(Math.max(Date.UTC(year, month - 1, day + 1), +new TZDate(year, month - 1, day + 1, siteZone(timezone))));
+};
+
 /** Whether the row's date is today or later in the site's zone, so entering review leaves it. */
 export const keepsDate = (at: Date, date: string | null, s: PublishingSettings): date is string => date !== null && date >= localDateOf(at, s);
 

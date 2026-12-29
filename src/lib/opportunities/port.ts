@@ -150,9 +150,9 @@ export interface OpportunityStore {
   /** A row whose draft the customer stopped: `open` or `queued` moves to `dismissed`, and `done`
    * stays done (SPEC §7). */
   markDismissed(opportunityId: string, a?: { stopped: true }): Promise<void>;
-  /** A planned page the customer stopped: `open` moves to `dismissed` in one
-   *  conditional update, and `true` says it moved. */
-  dismissIfOpen(opportunityId: string): Promise<boolean>;
+  /** A planned page the customer stopped: in one conditional update `open` moves to `dismissed`, a row a pass dismissed
+   *  meanwhile keeps the stop too, and `true` says it was recorded. */
+  stopUnwritten(opportunityId: string): Promise<boolean>;
   /** A row whose draft the generator stopped for the last time, or whose stopped draft the founder
    * skipped (SPEC §7): it is `open` and not ready (`resting`) until `until`. `open` and `queued`
    * move; `done` and `dismissed` stay. */

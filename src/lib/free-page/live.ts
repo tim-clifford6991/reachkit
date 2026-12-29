@@ -63,6 +63,21 @@ export async function boughtPage(siteId: string): Promise<{ scanId: string; page
   return row?.state !== "written" || page === undefined ? null : { scanId: scan.id, page, unseen: sentence !== undefined && boughtHere !== true };
 }
 
+/** Whether the site was bought from a free page its buyer read, which then goes live first. One on their own website already does not. */
+export async function pageGoesFirst(siteId: string): Promise<boolean> {
+  const bought = await boughtPage(siteId);
+  return bought !== null && (await pageToCome(siteId, bought)) !== null && !(await onOwnSite(siteId, bought.page));
+}
+
+/** Whether the bought page was asked for on the visit it was bought from, so its buyer has read it. One made for someone else comes on a visit with no lead. */
+export async function readBeforeBuying(siteId: string): Promise<boolean> {
+  const bought = await boughtPage(siteId);
+  if (bought === null || bought.unseen) return false;
+  const { data, error } = await dbAdmin().from("leads").select("id").eq("scan_id", bought.scanId).limit(1);
+  if (error !== null) throw new Error(`free-page.readBeforeBuying: ${error.message}`);
+  return data.length > 0;
+}
+
 /** Keeps that a page was paid from its own Start. */
 export async function markBoughtHere(scanId: string): Promise<void> {
   const visit = await visitOf(scanId), row = visit === null ? null : await pageRowFor(visit);
@@ -88,11 +103,13 @@ async function topicOf(siteId: string, question: string): Promise<{ id: string; 
 
 /** Whether the customer put the page on their own website themselves, as the newest check read it. A page it no longer found, or one of ours, is none. */
 async function onOwnSite(siteId: string, page: FirstPage): Promise<boolean> {
-  const [{ readSiteProfile }, { readMeasuredText }, { addressKey }, { carries }, { siteDomainOf }] = await Promise.all([import("@/lib/site-profile/store"), import("@/lib/measure/text"), import("@/lib/known-content/ours"), import("@/lib/known-content/match"), import("@/lib/known-content/store")]);
+  const [{ readSiteProfile }, { readDomainText, readMeasuredText }, { addressKey }, { carries }, { siteDomainOf }] = await Promise.all([import("@/lib/site-profile/store"), import("@/lib/measure/text"), import("@/lib/known-content/ours"), import("@/lib/known-content/match"), import("@/lib/known-content/store")]);
   const domain = await siteDomainOf(siteId), served = new Set((domain === null ? null : await readSiteProfile(domain))?.inventory.map((row) => addressKey(row.url)));
-  if (served.size === 0) return false;
+  if (domain === null || served.size === 0) return false;
+  // Before its first check a site has no read of its own; a free scan of the website may.
+  const own = await readMeasuredText({ siteId, newest: true, customerOnly: true }), reads = own.length > 0 ? own : await readDomainText(domain, { customerOnly: true });
   // Oldest first, so an address keeps its newest read, as served and as a browser draws it.
-  const newest = new Map((await readMeasuredText({ siteId, newest: true, customerOnly: true })).map((read) => [`${read.rendered === true} ${addressKey(read.url)}`, read]));
+  const newest = new Map(reads.map((read) => [`${read.rendered === true} ${addressKey(read.url)}`, read]));
   return [...newest.values()].some((read) => served.has(addressKey(read.url)) && carries(read.text, page.draft.body_md ?? ""));
 }
 
@@ -166,6 +183,15 @@ export async function draftOwed(a: { siteId: string; opportunity: { id: string; 
 
 const WAITING: readonly string[] = ["generating", "in_review", "approved"];
 
+/** The bought page before the website is connected, or `null` where its customer stopped it or it is on their website.
+ *  `first` once it has its draft, which it gets only after their website was checked for it: until then nobody knows that it goes live first. */
+export async function pageToCome(siteId: string, bought: { page: FirstPage; unseen: boolean } | null): Promise<{ title: string; first: boolean } | null> {
+  if (bought === null || bought.unseen) return null;
+  const topic = await topicOf(siteId, bought.page.question), drafts = topic === null ? [] : await draftsOf(topic.id);
+  const ended = topic !== null && (topic.stopped || topic.status === "done" || drafts.some((draft) => !WAITING.includes(draft.state)));
+  return ended ? null : { title: bought.page.title, first: drafts.length > 0 };
+}
+
 /** The bought page while it waits to go live, as its buyer's link says it: `at` once the website is connected. `null` where nothing certain can be said, its customer stopped it or it is on their website. */
 export async function waitingPage(siteId: string, now: Date): Promise<{ title: string; at: Date | null } | null> {
   const bought = await boughtPage(siteId);
@@ -173,7 +199,6 @@ export async function waitingPage(siteId: string, now: Date): Promise<{ title: s
   const [{ firstWaiting }, { hostedHostFor }] = await Promise.all([import("@/lib/publish/publishable/first"), import("@/lib/publish/destinations/hosted/hostname")]);
   const first = await firstWaiting(siteId, now);
   if (first !== null) return { title: first.title, at: first.at };
-  const [host, topic] = await Promise.all([hostedHostFor(siteId), topicOf(siteId, bought.page.question)]);
-  const stopped = topic !== null && (topic.stopped || topic.status === "done" || (await draftsOf(topic.id)).some((draft) => !WAITING.includes(draft.state)));
-  return host?.state === "live" || stopped ? null : { title: bought.page.title, at: null };
+  const [host, page] = await Promise.all([hostedHostFor(siteId), pageToCome(siteId, bought)]);
+  return host?.state === "live" || page === null ? null : { title: page.title, at: null };
 }

@@ -4,7 +4,7 @@ import { BATTERY } from "@/lib/config/constants";
 import { nextDueAfter } from "@/lib/scan/weekly/week";
 import { copy } from "@/lib/presentation/copy";
 import type { BusinessItem, BusinessList, BusinessProfile } from "@/lib/site-profile/business/types";
-import { placeText } from "@/lib/locale/place";
+import { shownPlace } from "@/lib/locale/place";
 import { FOUNDER_QUESTIONS, type FounderAnswers, type KnowledgeBase } from "@/lib/site-profile/knowledge/types";
 import { formatDayDate, formatShortDay, SHELL_LOCALE } from "../_shell/format";
 import type { Half, MarketFigures } from "./market-figures";
@@ -47,6 +47,8 @@ export interface BusinessScreen {
   voice: { lines: Line[] } | null;
   market: {
     lines: Line[];
+    /** Said under the city and in its dialog where the city was looked up and not found. */
+    unplaced: string | null;
     checked: string | null;
     next: string;
     nextAt: Date;
@@ -186,12 +188,13 @@ function marketCards(input: BusinessScreenInput, nextAt: Date, nextDay: string):
   const lines: Line[] = [
     { id: "domain", label: copy("settings.market.domain"), value: { kind: "address", text: settings.domain }, change: true },
     { id: "category", label: copy("settings.market.your-market"), value: textValue(settings.market.category), change: true },
-    { id: "place", label: copy("setup.place.label"), value: textValue(settings.market.place === null ? copy("settings.market.place.none") : placeText(settings.market.place)), change: true },
+    { id: "place", label: copy("setup.place.label"), value: textValue(settings.market.place === null ? copy("settings.market.place.none") : shownPlace(settings.market.place)), change: true },
   ];
   const concluded = settings.concluded;
   return {
     market: {
       lines,
+      unplaced: settings.market.unplaced ? copy("settings.market.place.unplaced") : null,
       checked:
         market.searches === null || market.questions === null
           ? null

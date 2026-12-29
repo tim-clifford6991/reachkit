@@ -73,15 +73,17 @@ export interface SiteWrite {
 }
 
 export interface RescoreStore {
-  /** Every stored scan that has a report, oldest first. */
-  scans(): Promise<readonly ScanRef[]>;
+  /** The sites a release scores again: each whose account has access now, and every test site. Throws where that cannot be read. */
+  scoredSites(): Promise<ReadonlySet<string>>;
+  /** These sites' own scans that have a report. */
+  scans(siteIds: readonly string[]): Promise<readonly ScanRef[]>;
   /** One of them with its report; `null` where it is gone. */
   report(scan: ScanRef): Promise<StoredScanRow | null>;
   /** The home page reads stored for `https://<domain>/`: the ones reports
    *  measured at `onPageAt` are scored with, or every one where it is absent. */
   homeReads(domain: string, onPageAt?: readonly number[]): Promise<readonly StoredRead[]>;
   sites(): Promise<readonly StoredSiteRow[]>;
-  profiles(): Promise<readonly StoredProfileName[]>;
+  profiles(domains: readonly string[]): Promise<readonly StoredProfileName[]>;
   /** A paying site's scan's own-document reads, in the order read, and the stored reads of the pages ReachKit had live for the site then (`livePagesAt`). */
   ownReads(scan: Pick<StoredScanRow, "id" | "siteId" | "createdAt">): Promise<OwnReads>;
   /** The AI Mode and ChatGPT answers a scan bought, as `fetches` keeps them; `keep` narrows them by cache key before any payload is read. */

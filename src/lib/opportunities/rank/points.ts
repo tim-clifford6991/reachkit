@@ -16,8 +16,13 @@ export function isRising(evidence: Opportunity["evidence"] | null | undefined): 
 /** The fit a row ranks and scores in: one no pass has judged as a judged 2, neither lifted nor dropped. */
 export const fitOf = (o: Pick<Opportunity, "businessFit">): number => o.businessFit ?? 2;
 
-/** A topic a judgement freed from a page near it, and no pass has scored yet: it takes only a place no other row fills. */
+/** A topic a judgement freed from a page near it, and no pass has scored yet. */
 export const freedUnscored = (o: Pick<Opportunity, "businessFit"> & { evidence?: Opportunity["evidence"] | null }): boolean => (o.businessFit ?? null) === null && (o.evidence?.uncovered?.length ?? 0) > 0;
+
+/** How far behind every other row an unscored topic comes, filling only what they leave: 1 once a judgement freed it, 2 where it was
+ *  found before the market in force (`adoptedAt`), unless the running week `keep`s its date; else 0. */
+export const ranksLast = (o: Pick<Opportunity, "id" | "businessFit" | "createdAt" | "evidence">, { adoptedAt, keep }: { adoptedAt?: string | null; keep?: ReadonlyMap<string, string> }): 0 | 1 | 2 =>
+  freedUnscored(o) ? 1 : (o.businessFit ?? null) === null && adoptedAt != null && o.createdAt < new Date(adoptedAt) && keep?.has(o.id) !== true ? 2 : 0;
 
 type Scorable = Pick<Opportunity, "businessFit" | "volume"> & {
   evidence?: Opportunity["evidence"] | null;

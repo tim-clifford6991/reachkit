@@ -108,7 +108,11 @@ export interface SettingsModel {
     category: string;
     /** The city or area served; `null` for nationwide or online, absent where nothing has said. */
     place?: Place | null;
-    /** A changed website or market the current scan has not measured. */
+    /** The place is the customer's own answer, which a changed country keeps. */
+    ownPlace: boolean;
+    /** The place was looked up and not found, so results are for the whole country. */
+    unplaced: boolean;
+    /** A changed website, market, country or city the current scan has not measured. */
     unmeasured: boolean;
   };
   competitors: readonly string[];
@@ -173,10 +177,12 @@ export interface SettingsFacts {
   now: Date;
   /** `sites` (§10). */
   domain: string;
-  /** `pendingChanges()` names the website or the market. */
+  /** `pendingChanges()` names the website, the market, the country or the city. */
   pendingChange: boolean;
   category: string;
   place?: Place | null;
+  ownPlace?: boolean;
+  unplaced?: boolean;
   competitors: readonly string[];
   /** `pendingChanges()`'s measured side: who the current scan compared. */
   measuredRivals: readonly string[] | null;
@@ -287,7 +293,7 @@ export function accountCardOf(facts: AccountFacts, timeZone: string): AccountCar
 
 export function assembleSettings(facts: SettingsFacts): SettingsModel {
   return {
-    market: { category: facts.category, place: facts.place, unmeasured: facts.pendingChange },
+    market: { category: facts.category, place: facts.place, ownPlace: facts.ownPlace === true, unplaced: facts.unplaced === true, unmeasured: facts.pendingChange },
     competitors: facts.competitors,
     measuredRivals: facts.measuredRivals,
     concluded: facts.concluded,

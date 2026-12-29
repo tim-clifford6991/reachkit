@@ -18,6 +18,7 @@ import { mailWaits, noteUnsent } from "@/lib/mail/unsent";
 import { buildHostingEnd } from "@/lib/mail/templates/account";
 import { DAY_MS } from "@/lib/scan/weekly/week";
 import { renewFromStripe } from "./events";
+import { endedUnpaid } from "./plan-price";
 import { hostedServingEndsAt, hostingCanEnd, ownerOf } from "./hosting-end";
 import { renews } from "./status";
 import { billingStore, type HostingNotice } from "./store";
@@ -58,10 +59,16 @@ export async function sendHostingEndNotice(siteId: string): Promise<HostingNotic
   const tried = `hosting-${which}/${siteId}/${stopsOn.toISOString().slice(0, 10)}`;
   if ((await mailWaits(tried)) !== null) return { sent: false, because: "stopped" };
 
+  const unpaid = which === "access_ended" && (await endedUnpaid(site.user_id));
+  if (unpaid === null) {
+    await noteUnsent(tried, "reason-unread");
+    return { sent: false, because: "mail" };
+  }
   const mail = buildHostingEnd({
     occasion: which,
     stopsOn: formatMailDate(stopsOn, site.timezone),
-    daysLeft: Math.max(1, Math.ceil((stopsOn.getTime() - Date.now()) / DAY_MS)),
+    ...(which === "seven_days" ? { daysLeft: Math.max(1, Math.ceil((stopsOn.getTime() - Date.now()) / DAY_MS)) } : {}),
+    unpaid,
   });
 
   const result = await sendEmail({

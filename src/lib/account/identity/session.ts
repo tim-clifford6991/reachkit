@@ -35,6 +35,7 @@ export interface Session {
 /** The session with its site row, so the `/app` and setup gates read no site of their own. */
 export interface SessionAccount {
   readonly userId: string;
+  readonly email: string;
   readonly site: SessionSite | null;
 }
 
@@ -104,7 +105,7 @@ async function accountSession(user: { userId: string } | null): Promise<SessionA
   if (!read.ok || read.account === null) return null;
   if (read.account.deleted_at !== null) return null;
 
-  return { userId: user.userId, site: read.account.site };
+  return { userId: user.userId, email: read.account.email, site: read.account.site };
 }
 
 /** SPEC §3: ends every session the account holds, on every device. */

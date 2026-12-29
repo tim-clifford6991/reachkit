@@ -2,7 +2,7 @@
 // one area is measured where it serves: how a search says a place, and what
 // a home page states of its own.
 import { describe, expect, it } from "vitest";
-import { areaOf, isLocalSearch, localSearch, namesPlace, placeCandidates, readPlaceSignals, statedPlace, townOfAddress, withoutPlace } from "../../src/lib/locale/place.ts";
+import { areaOf, isLocalSearch, isUnplaced, localSearch, namesPlace, placeCandidates, placeOf, placeText, readPlaceSignals, statedPlace, townOfAddress, withoutPlace } from "../../src/lib/locale/place.ts";
 import { modelInstruction } from "../../src/lib/locale/language/index.ts";
 
 const AUSTIN = { name: "Austin", region: "Texas" };
@@ -64,6 +64,13 @@ describe("what a home page states of where it is", () => {
   });
 });
 
+it("keeps a typed city without its postcode, and a name with a number or an accent whole", () => {
+  const kept = (typed: string) => placeText(placeOf(typed));
+  for (const typed of ["SW1A 1AA", "sw1a1aa", "SW1A", "78701", "78701-1234", "D-10115", "K1A 0B6", "D02 AF30"]) expect(kept(typed)).toBe("");
+  expect(["10115 Berlin", "D-10115 Berlin", "8001 Zürich", "Leeds LS1 5DL", "Dublin D02 AF30", "Austin, TX 78701", "Austin 78701"].map(kept)).toEqual(["Berlin", "Berlin", "Zürich", "Leeds", "Dublin", "Austin, TX", "Austin"]);
+  for (const typed of ["100 Mile House", "Dublin 2", "St. Pölten", "Stoke-on-Trent", "A Coruña", "Newcastle, Tyne and Wear"]) expect(kept(typed)).toBe(typed);
+});
+
 describe("what a model is told", () => {
   it("is told the place, and nothing new for a business that sells across the United States", () => {
     expect(modelInstruction({ country: "US", language: "en" })).toBeNull();
@@ -98,4 +105,10 @@ describe("owner ruling 2026-10-15 (issue 1441) — the towns a free pass may mea
     expect(candidates(ld('"@type":"Organization","address":"1 Main St, Leeds"'))).toEqual([]);
     expect(candidates(ld('"@type":"LocalBusiness","address":""'))).toEqual([]);
   });
+});
+
+it("a town is unplaced only where the stored row says it was looked up and not found", () => {
+  const place = { name: "Austin", region: "Round Rock" }, by = "founder";
+  const rows = { found: { place: { ...place, location: "Austin,Texas,United States" }, by, located: true }, notFound: { place, by, located: true }, notLookedUp: { place, by }, nationwide: { place: null, by } };
+  expect(Object.entries(rows).filter(([, row]) => isUnplaced(areaOf(row)!)).map(([name]) => name)).toEqual(["notFound"]);
 });

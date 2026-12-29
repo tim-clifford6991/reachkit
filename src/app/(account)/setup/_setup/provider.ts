@@ -40,14 +40,16 @@ const currentFounder = cache(async function currentFounder(): Promise<{
 export interface SetupScreenModel {
   /** The website the account holds; empty for a purchase that named none. */
   domain: string;
+  /** The website they paid for, where another account holds it; `null` for none, and where that is unread. */
+  held: string | null;
   /** Whether the profile read for it kept the site's own logo. */
   hasLogo: boolean;
   /** The country and language, as `localeKey` spells it: the site's stored pair, else the reading; empty where nothing says. */
   locale: string;
   /** The city or area it serves, as stored or read; empty for none. */
   place: string;
-  /** The title of the page the account was bought from; `null` for none. */
-  freePage: string | null;
+  /** The page the account was bought from; `null` for none. */
+  freePage: { title: string; first: boolean } | null;
   /** The buyer's launch price, their founder place, and whether they started just after the last went. */
   launchPrice: string | null;
   founderPlace: number | null;
@@ -57,18 +59,20 @@ export interface SetupScreenModel {
 export const readSetupScreen = cache(async function readSetupScreen(): Promise<SetupScreenModel> {
   const founder = await currentFounder();
   // A failed read draws no launch line, and no logo.
-  const [plan, profile, locale, place, freePage] = await Promise.all([
+  const [plan, profile, locale, place, freePage, websiteHeld] = await Promise.all([
     import("@/lib/account/billing").then(({ planOfUser }) => planOfUser(founder.userId)).catch(() => null),
     founder.domain === "" ? null : import("@/lib/site-profile").then(({ readSiteProfile }) => readSiteProfile(founder.domain)).catch(() => null),
     localeFor(founder),
     placeFor(founder),
-    readFreePageTitle(),
+    readFreePage(),
+    import("@/lib/account/website").then(({ websiteHeldByAnother }) => websiteHeldByAnother(founder)).catch(() => null),
   ]);
   const launched = plan?.launch === true ? plan : null;
   // Keyed by the place, never the clock; until the webhook has written it, no place line is drawn.
   const held = await import("@/lib/account/offer/places").then(({ founderPlaceOf }) => founderPlaceOf(founder.userId, launched?.startedAt ?? null)).catch(() => null);
   return {
     domain: founder.domain,
+    held: websiteHeld,
     hasLogo: profile?.hasLogo === true,
     locale,
     place,
@@ -79,13 +83,10 @@ export const readSetupScreen = cache(async function readSetupScreen(): Promise<S
   };
 });
 
-/** The title of the free page that goes live first for the signed-in account, or `null`; one that waits for their press, or that they put on their own website, does not. */
-export async function readFreePageTitle(): Promise<string | null> {
+/** The free page the signed-in account brings, and whether it is settled that it goes live first; `null` for none, and where that is unread. */
+export async function readFreePage(): Promise<{ title: string; first: boolean } | null> {
   const { siteId, domain } = await currentFounder(), bought = await freePageFor(domain);
-  if (bought === null || bought.unseen) return null;
-  // Unread, no order is promised.
-  const first = await import("@/lib/free-page/live").then(async (m) => (await m.pageOnOwnSite(siteId)) === null).catch(() => false);
-  return first ? bought.page.title : null;
+  return bought === null ? null : import("@/lib/free-page/live").then((live) => live.pageToCome(siteId, bought)).catch(() => null);
 }
 
 /** The site's publish time as "4:00 PM", for the week Connect promises; an unread row is `null`, never a guess. */

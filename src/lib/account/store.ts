@@ -15,7 +15,6 @@
 // each, on the same footing `leads/store.ts` reads `scans.domain`: the read is a fact this path
 // needs and no index can reach through a foreign key to supply.
 import { dbAdmin } from "@/lib/db";
-import { siteHolds } from "@/lib/scan/removal";
 import { identityAuth } from "./identity/auth";
 
 /** The four statuses a scan row can carry. `running` is the row's own
@@ -46,8 +45,8 @@ export interface AccountStore {
     scanId: string
   ): Promise<{ ok: true; scan: { status: ScanStatus; domain: string } | null } | { ok: false }>;
 
-  /** Whether a customer's site holds the domain. */
-  domainHeld(domain: string): Promise<{ ok: true; held: boolean } | { ok: false }>;
+  /** The accounts whose site holds the domain, `except` left out. One that ended or was deleted holds nothing. */
+  domainHeld(domain: string, except?: string): Promise<{ ok: true; by: readonly string[] } | { ok: false }>;
 
   accountByCheckoutSession(
     sessionId: string
@@ -77,7 +76,10 @@ export interface AccountStore {
     isTest?: boolean;
   }): Promise<{ ok: true; id: string } | { ok: false; conflict?: boolean }>;
 
-  siteForAccount(userId: string): Promise<{ ok: true; siteId: string | null } | { ok: false }>;
+  /** Leaves a site without its website, for setup to ask for one. */
+  clearWebsite(siteId: string): Promise<{ ok: boolean }>;
+
+  siteForAccount(userId: string): Promise<{ ok: true; siteId: string | null; domain: string | null } | { ok: false }>;
 
   /** Every account with a completed payment, nobody signed in and no chase
    *  sent, whose row is older than `before`. Indexed by
@@ -131,7 +133,8 @@ export function supabaseAccountStore(): AccountStore {
       return { ok: true, scan: (data?.[0] ?? null) as { status: ScanStatus; domain: string } | null };
     },
 
-    domainHeld: (domain) => siteHolds(domain).then((held) => ({ ok: true as const, held }), () => ({ ok: false as const })),
+    domainHeld: (domain, except) =>
+      import("./billing/store").then(({ accountsHolding }) => accountsHolding(domain)).then((by) => ({ ok: true as const, by: by.filter((id) => id !== except) }), () => ({ ok: false as const })),
 
     async accountByCheckoutSession(sessionId) {
       const { data, error } = await dbAdmin()
@@ -204,14 +207,19 @@ export function supabaseAccountStore(): AccountStore {
       return row === undefined ? { ok: false } : { ok: true, id: row.id };
     },
 
+    async clearWebsite(siteId) {
+      const { error } = await dbAdmin().from("sites").update({ domain: null, provisioned_from_scan_id: null }).eq("id", siteId);
+      return { ok: error === null };
+    },
+
     async siteForAccount(userId) {
       const { data, error } = await dbAdmin()
         .from("sites")
-        .select("id")
+        .select("id, domain")
         .eq("user_id", userId)
         .limit(1);
       if (error) return { ok: false };
-      return { ok: true, siteId: data?.[0]?.id ?? null };
+      return { ok: true, siteId: data?.[0]?.id ?? null, domain: data?.[0]?.domain ?? null };
     },
 
     async accountsAwaitingSignIn(before) {

@@ -375,7 +375,7 @@ describe("Start → Checkout → webhook → magic link → /setup (JN-002 steps
   });
 
   it("a website that has a customer comes back with a marker of its own, and one that could not be asked about as any refusal does", async () => {
-    const held = vi.spyOn((await import("../../src/lib/account/store")).accountStore(), "domainHeld").mockResolvedValueOnce({ ok: true, held: true });
+    const held = vi.spyOn((await import("../../src/lib/account/store")).accountStore(), "domainHeld").mockResolvedValueOnce({ ok: true, by: ["another"] });
     expect(await pressStart()).toContain(`/scan/${DOMAIN}?checkout=sold`);
     held.mockResolvedValueOnce({ ok: false });
     expect(await pressStart()).toContain(`/scan/${DOMAIN}?checkout=refused`);

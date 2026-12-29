@@ -17,6 +17,7 @@ import { recorded } from "@/lib/ops/events";
 import type { AccountFacts, BillingFacts, SettingsFacts, SettingsRead } from "./model";
 import { paymentFailedOf } from "./billing";
 import { spare } from "../_session/demo";
+import { isUnplaced } from "@/lib/locale/place";
 
 /** One read, its module resolved at the call; a real failure is recorded under its name and rethrown. */
 function logged<M, T>(name: string, load: () => Promise<M>, call: (loaded: M) => Promise<T>, siteId: string | null = null): Promise<T> {
@@ -164,7 +165,9 @@ export async function readLiveSettingsFacts(
     // category. A blank beside the label is the fact; the card
     // states it and offers the control that names one.
     category: answers?.category ?? "",
-    place: answers?.place,
+    place: answers?.area?.place,
+    ownPlace: answers?.area?.by === "founder",
+    unplaced: isUnplaced(answers?.area),
     competitors: answers?.rivals ?? [],
     measuredRivals: measured?.rivals ?? null,
     concluded,

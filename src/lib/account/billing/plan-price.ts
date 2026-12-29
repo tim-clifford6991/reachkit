@@ -3,6 +3,7 @@ import { LAUNCH_COUPON_ID } from "@/lib/config/constants";
 import { env } from "@/lib/config/env";
 import { stripe, type StripeMode } from "../stripe/client";
 import { accountMode } from "../stripe/mode";
+import { isTransient } from "../stripe/transient";
 import { billingStore } from "./store";
 
 export type PlanPrice = { cents: number; launch: boolean; startedAt: Date };
@@ -30,4 +31,18 @@ export async function planOfUser(userId: string): Promise<PlanPrice | null> {
     .account(userId)
     .catch(() => null);
   return read?.ok === true && read.account !== null ? planOf(read.account.stripe_subscription_id, accountMode(read.account)) : null;
+}
+
+/** Whether Stripe ended the account's plan because its payment failed; `null` where a read failed that a later one may answer. */
+export async function endedUnpaid(userId: string): Promise<boolean | null> {
+  const read = await billingStore().account(userId);
+  if (!read.ok) return null;
+  const account = read.account;
+  if (account === null || account.stripe_subscription_id === null || account.plan_status !== "canceled") return false;
+  try {
+    const { cancellation_details: details } = await stripe(accountMode(account)).subscriptions.retrieve(account.stripe_subscription_id, {}, { timeout: 5000, maxNetworkRetries: 0 });
+    return details?.reason === "payment_failed";
+  } catch (error) {
+    return isTransient(error) ? null : false;
+  }
 }

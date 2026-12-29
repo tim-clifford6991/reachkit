@@ -6,6 +6,7 @@ import { useEffect, useId, useRef } from "react";
 import { COUNTRIES, LANGUAGES, SUPPORTED_LOCALES, localeKey } from "@/lib/locale/locales";
 import { fill } from "@/lib/presentation/copy/fill";
 import { SiteMark } from "@/ui/SiteMark";
+import { Refused } from "./Refused";
 import type { SetupWords } from "./words";
 
 const CARD = "card border border-base-300 bg-base-100 shadow-(--shadow-card)";
@@ -13,6 +14,8 @@ const CARD = "card border border-base-300 bg-base-100 shadow-(--shadow-card)";
 const LABEL = "text-sm font-semibold";
 const NOTE = "text-(length:--t-sm) text-base-content/70";
 const FIELD = "flex flex-col gap-1.5";
+/** Words inside an empty field, dark enough to read. */
+const SAMPLE = "placeholder:text-base-content/70 placeholder:opacity-100";
 /** The country where nothing is read yet. */
 const UNREAD = "";
 /** A phone neither capitalises nor corrects an address. */
@@ -27,7 +30,7 @@ export function SiteCard(p: {
   /** Whether the account holds a website already. */
   known: boolean;
   /** Why the address was refused, said under its field; `null` for none. */
-  refusal: string | null;
+  refusal: keyof SetupWords | null;
   /** Whether the profile read for this address kept the site's own logo. */
   hasLogo: boolean;
   /** The country and language, as `localeKey` spells it; empty where nothing is read yet. */
@@ -71,7 +74,7 @@ export function SiteCard(p: {
                 type="text"
                 name="domain"
                 {...TYPED_ADDRESS}
-                className={`input num h-11 w-full ${p.refusal === null ? "" : "input-error"}`}
+                className={`input num h-11 w-full ${SAMPLE} ${p.refusal === null ? "" : "input-error"}`}
                 placeholder={w["setup.address.placeholder"]}
                 value={p.address}
                 aria-invalid={p.refusal !== null}
@@ -81,11 +84,11 @@ export function SiteCard(p: {
             </div>
             {p.refusal === null ? null : (
               <div id={refusalId} role="alert" className="alert alert-error alert-soft text-sm" data-testid="setup-address-refusal">
-                {p.refusal}
+                <Refused line={p.refusal} words={w} />
               </div>
             )}
-            {/* The address they paid with is not assumed to be the site, said where the field is. */}
-            {p.known ? (
+            {/* The address they paid with is not assumed to be the site, said where the field is; a refused one gets no pages. */}
+            {p.known && p.refusal === null ? (
               <p className={NOTE} data-testid="setup-address-assurance">
                 {w["setup.address.assurance"]}
               </p>
@@ -140,7 +143,7 @@ export function SiteCard(p: {
             id={placeId}
             name="place"
             type="text"
-            className={`input h-11 w-full placeholder:text-base-content/70 placeholder:opacity-100 ${p.placeRefusal === null ? "" : "input-error"}`}
+            className={`input h-11 w-full ${SAMPLE} ${p.placeRefusal === null ? "" : "input-error"}`}
             aria-invalid={p.placeRefusal !== null}
             aria-describedby={p.placeRefusal === null ? undefined : placeRefusalId}
             maxLength={80}

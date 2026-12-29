@@ -1,7 +1,8 @@
 // SPEC §8, Retention — when each touch is due, as pure functions over the rows; senders re-ask these at send time.
 //
 //   trigger          kind            due                                   stops
-//   cancelled        cancellation    cancelled, not mailed since           resume
+//   cancelled        cancellation    cancelled, not mailed since; with     resume
+//                                    access and hosted pages over, hosting-end is the one mail
 //   (access ended)   hosting-end     `account/billing/hosting-notices.ts`  resume
 //   access +30 d     win-back        cancelled, access ended ≥ 30 d ago,   resume; never repeats
 //                                    never sent, not the owner's account

@@ -25,7 +25,7 @@ import type {
   TellableTelling,
 } from "../../../src/lib/mail/templates/draft-ready";
 import type { Tile } from "../../../src/lib/measure/results";
-import type { WeeklyDid } from "../../../src/lib/mail/templates/weekly";
+import type { WeeklyDid, WeeklyNeedsYou } from "../../../src/lib/mail/templates/weekly";
 import type { NoteFacts } from "../../../src/lib/mail/templates/nurture";
 import { COPY, type CopyKey } from "../../../src/lib/presentation/copy";
 import type { PublishedTelling } from "../../../src/lib/publish/verify/telling";
@@ -89,8 +89,7 @@ const PREVIEW_WHY = {
  *  one the `published` suites use, so both read one time. */
 const PREVIEW_ZONE = "America/New_York";
 
-/** One picture carrying all three verdict words: a check that passed, one
- *  that failed, and one nobody could observe (REQ-062 c6). */
+/** One picture of all three: a check that passed, one that failed, and one that could not run, which has no row. */
 const PUBLISHED_TELLING: PublishedTelling = {
   publicationId: "preview",
   siteId: "preview-site",
@@ -222,17 +221,11 @@ export async function composePreview(kind: PreviewKind): Promise<PreviewMail> {
         page: PREVIEW_PAGE,
         why: PREVIEW_WHY,
       });
-      return composeMail({
-        kind,
-        subject: mail.subject,
-        preheader: mail.preheader,
-        blocks: mail.blocks,
-        reason: mail.reason,
-      });
+      return composeMail({ kind, ...mail });
     }
     case "published": {
       const { buildPublished } = await import("../../../src/lib/mail/templates/published");
-      const mail = buildPublished({ telling: PUBLISHED_TELLING, timeZone: PREVIEW_ZONE, page: PREVIEW_PAGE });
+      const mail = buildPublished({ telling: PUBLISHED_TELLING, timeZone: PREVIEW_ZONE, page: PREVIEW_PAGE, counting: true });
       return composeMail({
         kind,
         subject: mail.subject,
@@ -279,6 +272,28 @@ export async function composePaidAgain(sample: "ended" | "paused" | "second" | "
   return composeMail({ kind: "magic-link", ...buildCameBack({ href: `${APP}/signin?t=preview`, address: "you@example.com", hosting: true, paused: sample === "paused" }) });
 }
 
+/** The first day's mails, each state a send can take (SPEC §8, Onboarding mails). */
+export async function composeDayOne(sample: "paid" | "paid-page" | "found" | "found-waiting" | "connected" | "first" | "first-read" | "first-connected" | "first-waiting" | "remind-page"): Promise<PreviewMail> {
+  const composeMail = await composer();
+  if (sample === "paid" || sample === "paid-page") {
+    const { buildPaidMagicLink } = await import("../../../src/lib/mail/templates/magic-link");
+    return composeMail({ kind: "magic-link", ...buildPaidMagicLink({ href: `${APP}/signin?t=preview`, address: "you@example.com", place: 7, plan: { cents: 4900, launch: true, startedAt: AT }, pageFirst: sample === "paid-page" }) });
+  }
+  if (sample === "remind-page") {
+    const { buildSetupReminder } = await import("../../../src/lib/mail/templates/setup-reminder");
+    return composeMail({ kind: "setup-reminder", ...buildSetupReminder({ signInHref: `${APP}/signin?t=preview`, at: AT, pageFirst: true }) });
+  }
+  if (sample === "found" || sample === "found-waiting" || sample === "connected") {
+    const { buildConnected, buildSetupDone } = await import("../../../src/lib/mail/templates/account/onboarding");
+    const week = [{ date: "2026-09-09", search: "water heater repair austin" }, { date: "2026-09-10", search: "drain cleaning cost austin" }];
+    return composeMail({ kind: "account", ...(sample === "connected" ? buildConnected({ host: "blog.example.com", firstDay: "2026-09-09" }) : buildSetupDone({ domain: "example.com", market: "Plumbers in Austin", rivals: ["rival.example"], searches: 14, partial: false, connected: sample === "found", week, planHref: `${APP}/app/calendar`, at: AT })) });
+  }
+  const { buildDraftReady } = await import("../../../src/lib/mail/templates/draft-ready");
+  const waiting = { ...PREVIEW_TELLING, destination: { site: "blog.example.com", copy: "mail.draftReady.dest.addressNotConnected" } } as TellableTelling;
+  const mail = buildDraftReady({ telling: sample === "first-waiting" ? waiting : PREVIEW_TELLING, first: true, readBefore: sample === "first-read", connected: sample === "first-connected", found: { domain: "example.com", n: 14 }, publishesAt: "Sep 9, 2026, 10:00 AM EDT", stopHref: `${APP}/veto/preview`, readHref: `${APP}/app/draft/preview`, page: PREVIEW_PAGE, why: PREVIEW_WHY });
+  return composeMail({ kind: "draft-ready", ...mail });
+}
+
 /** What last week did, by search, at its live address. */
 const DID_PAGES = ["water heater repair austin", "drain cleaning cost austin", "toilet repair austin", "slab leak repair austin"].map((search, i) => ({
   search,
@@ -286,21 +301,23 @@ const DID_PAGES = ["water heater repair austin", "drain cleaning cost austin", "
   update: i === 2,
 }));
 const DUE = "2026-10-26";
+const CHECKED = { searches: 1240, questions: 36 };
+type SampleWeek = { did: WeeklyDid; tiles: readonly Tile[]; days?: number; week?: number; needsYou?: WeeklyNeedsYou; connect?: { host: string; href: string; broken?: true } };
 /** Visits over its 28-day window, as a hosted site's real send carries it beside the other three. */
-const visits = (n: number | null): Tile => (n === null ? { key: "visits", n, of: { kind: "unread" }, change: null, series: [] } : { key: "visits", n, of: { kind: "window", since: null }, fromGoogle: Math.round(n / 2), clicks: 3, change: null, series: [] });
+const visits = (n: number | null, since: Date | null = null): Tile => (n === null ? { key: "visits", n, of: { kind: "unread" }, change: null, series: [] } : { key: "visits", n, of: { kind: "window", since }, fromGoogle: Math.round(n / 2), clicks: 3, change: null, series: [] });
 const tile = (key: Tile["key"], n: number | null, m: number | null, more: Partial<Tile> = {}): Tile => ({ key, n, of: m === null ? { kind: "due" } : key === "pages" ? { kind: "all" } : { kind: "count", m }, change: null, series: [], ...more });
 const shown = (n: number, change: Tile["change"]): Partial<Tile> => ({ shown: { kind: "shown", n }, change });
 
-/** The four weeks `mail:samples` renders (SPEC §8): every tile rose; only a page did; a hard week with a fall and a
- *  short plan; and a site's first week, waiting on its address, before anything was counted. */
+/** The weeks `mail:samples` renders (SPEC §8): every tile rose; only a page did, with one visit; a hard week with no page, a fall
+ *  and a short plan; the first week; a page that needs the customer; not connected; and an address visitors cannot open. */
 export const SAMPLE_WEEKS = {
   gains: {
-    did: { at: AT, pages: DID_PAGES, setAside: { n: 2, arm: "replaced" } },
+    did: { at: AT, pages: DID_PAGES, setAside: { n: 2, arm: "replaced" }, checked: CHECKED },
     tiles: [tile("pages", 12, 12, { fresh: 4 }), tile("google", 8, 12, shown(1240, { kind: "up", n: 310 })), tile("ai", 6, 12, { mentioned: { k: 6, n: 40 } }), visits(48)],
   },
   page: {
-    did: { at: AT, pages: DID_PAGES.slice(0, 1) },
-    tiles: [tile("pages", 13, 13, { fresh: 1 }), tile("google", 8, 13, shown(1240, { kind: "same" })), tile("ai", 5, 13, { mentioned: { k: 1, n: 40 } }), visits(31)],
+    did: { at: AT, pages: DID_PAGES.slice(0, 1), checked: CHECKED },
+    tiles: [tile("pages", 13, 13, { fresh: 1 }), tile("google", 8, 13, shown(1240, { kind: "same" })), tile("ai", 5, 13, { mentioned: { k: 1, n: 40 } }), visits(1)],
   },
   hard: {
     did: { at: AT, pages: [], setAside: { n: 1, arm: "unreplaced" }, checked: { searches: 12, questions: 12 } },
@@ -308,26 +325,38 @@ export const SAMPLE_WEEKS = {
     days: 4,
   },
   first: {
-    did: { at: AT, pages: DID_PAGES.slice(0, 1), setAside: { n: 1, arm: "unreplaced" } },
+    did: { at: AT, pages: DID_PAGES.slice(0, 1), setAside: { n: 1, arm: "unreplaced" }, checked: CHECKED },
     tiles: [tile("pages", 1, 1, { fresh: 1 }), tile("google", null, null), tile("ai", 0, 1), visits(null)],
-    blocked: true,
+    week: 1,
   },
-} as const satisfies Record<string, { did: WeeklyDid; tiles: readonly Tile[]; days?: number; blocked?: boolean }>;
+  waits: {
+    did: { at: AT, pages: DID_PAGES.slice(0, 1), checked: CHECKED },
+    tiles: [tile("pages", 6, 6, { fresh: 1 }), tile("google", 3, 6, shown(90, { kind: "same" })), tile("ai", 1, 6), visits(12, new Date("2026-10-06T12:00:00Z"))],
+    needsYou: { line: "mail.weekly.needsYou", vars: { page: "emergency plumber austin" }, href: `${APP}/app/draft/preview` },
+  },
+  connect: {
+    did: { at: AT, pages: [], checked: CHECKED },
+    tiles: (["pages", "google", "ai", "visits"] as const).map((key) => ({ key, n: key === "pages" ? 0 : null, of: { kind: "none" }, change: null, series: [] })),
+    week: 1,
+    connect: { host: "blog.harborplumbing.example", href: `${APP}/setup/connect` },
+  },
+  broken: {
+    did: { at: AT, pages: null, checked: CHECKED },
+    tiles: [tile("pages", 5, 5), tile("google", 3, 5, shown(90, { kind: "same" })), tile("ai", 1, 5), visits(12)],
+    connect: { host: "blog.harborplumbing.example", href: `${APP}/app/settings/pages`, broken: true },
+  },
+} as const satisfies Record<string, SampleWeek>;
 
-/** Board MondayMail's sample week, or another of the four. */
-export async function composeWeekly(
-  week: keyof typeof SAMPLE_WEEKS = "gains",
-  connect: { host: string; href: string; text?: CopyKey } = { host: "blog.harborplumbing.example", href: `${APP}/setup/connect` }
-): Promise<PreviewMail> {
+/** Board MondayMail's sample week, or another of them. */
+export async function composeWeekly(week: keyof typeof SAMPLE_WEEKS = "gains"): Promise<PreviewMail> {
   const composeMail = await composer();
   const { buildWeekly } = await import("../../../src/lib/mail/templates/weekly");
-  const sample: { did: WeeklyDid; tiles: readonly Tile[]; days?: number; blocked?: boolean } = SAMPLE_WEEKS[week];
+  const sample: SampleWeek = SAMPLE_WEEKS[week];
   const mail = buildWeekly({
-    greeting: { name: "Dana", week: sample.blocked ? 1 : 3, business: "harborplumbing.example" },
+    greeting: { name: "Dana", week: sample.week ?? 3, business: "harborplumbing.example" },
     calendar: WEEKLY_CALENDAR,
-    ...(sample.blocked
-      ? { connect, needsYou: { line: "mail.weekly.needsYou", vars: { page: "emergency plumber austin" }, href: `${APP}/app/draft/preview` } }
-      : {}),
+    ...(sample.connect === undefined ? {} : { connect: sample.connect }),
+    ...(sample.needsYou === undefined ? {} : { needsYou: sample.needsYou }),
     ...(week === "page" ? { menuLink: "blog.harborplumbing.example" } : {}),
     did: sample.did,
     results: { tiles: sample.tiles, at: AT, due: DUE, goLive: null, firstPage: false },
@@ -338,6 +367,7 @@ export async function composeWeekly(
     subject: mail.subject,
     subjectVars: mail.subjectVars,
     preheader: mail.preheader,
+    preheaderVars: mail.preheaderVars,
     blocks: mail.blocks,
     reason: mail.reason,
     measurement: { state: "complete" },
@@ -360,7 +390,7 @@ export async function composeDeadline(mail: "three" | "last"): Promise<PreviewMa
 const LATER = { question: "Which cafe in Leeds takes dogs at breakfast?", words: "Dogs are welcome at every table outside, all day.", url: "https://harbourlanecafe.example/visit" };
 
 /** The free first page's own mails (`src/lib/free-page`), as a visitor gets them, and the page a visitor's own words made. */
-export type FlowSample = "page" | "again" | "words" | "ask" | "ask-more" | "failed" | "note-1" | "note-2" | "note-3" | "checkout" | "deadline" | "week-chatgpt" | "week-question" | "week-facts";
+export type FlowSample = "page" | "again" | "words" | "ask" | "ask-more" | "failed" | "note-1" | "note-2" | "note-2-later" | "note-3" | "checkout" | "deadline" | "week-chatgpt" | "week-question" | "week-facts";
 export async function composeFlow(sample: FlowSample): Promise<PreviewMail> {
   const composeMail = await composer();
   const flow = await import("../../../src/lib/mail/templates/first-page/flow");
@@ -368,7 +398,7 @@ export async function composeFlow(sample: FlowSample): Promise<PreviewMail> {
   if (state?.kind !== "flow" || state.standing.kind !== "page") throw new Error("the example page is gone");
   const { page } = state.standing, lead = { id: "preview", email: state.email, domain: state.domain };
   const href = flow.ownHref(lead.id, "#offer"), week = (topic: string) => composeMail({ kind: "nurture", ...flow.buildFlowWeek(lead, flow.weekTopics({ ...page, laterQuestions: [LATER] }).find((each) => each.topic === topic)!, SELLING_AT) });
-  const note = (touch: 1 | 2 | 3) => composeMail({ kind: "nurture", ...flow.buildFlowNote({ lead, touch, at: SELLING_AT, page })! });
+  const note = (touch: 1 | 2 | 3, laterQuestions = page.laterQuestions ?? []) => composeMail({ kind: "nurture", ...flow.buildFlowNote({ lead, touch, at: SELLING_AT, page: { ...page, laterQuestions } })! });
   switch (sample) {
     case "page":
       return composeMail({ kind: "first-page", ...flow.buildFlowPage(lead, page, SELLING_AT) });
@@ -386,6 +416,8 @@ export async function composeFlow(sample: FlowSample): Promise<PreviewMail> {
       return note(1);
     case "note-2":
       return note(2);
+    case "note-2-later":
+      return note(2, [LATER]);
     case "note-3":
       return note(3);
     case "week-chatgpt":
@@ -407,6 +439,17 @@ export const RETENTION_PREVIEW_KINDS = [
   "cancellation",
   "win-back",
 ] as const;
+
+/** Leaving, each state a send can take (SPEC §8, Retention). */
+export async function composeLeaving(sample: "ended" | "ended-unpaid" | "ended-no-pages" | "offline-soon" | "saved" | "goodbye"): Promise<PreviewMail> {
+  const composeMail = await composer();
+  if (sample === "saved") return composeMail({ kind: "win-back", ...(await import("../../../src/lib/mail/templates/win-back")).buildWinback({ email: "you@example.com", at: new Date("2027-02-01T09:00:00Z") }) });
+  const { buildGoodbye, buildHostingEnd } = await import("../../../src/lib/mail/templates/account");
+  if (sample === "goodbye") return composeMail({ kind: "account", ...buildGoodbye({ host: "blog.example.com", freeReport: true, erasedBy: "Feb 7, 2027" }) });
+  if (sample === "ended-no-pages") return composeMail({ kind: "cancellation", ...buildHostingEnd({ occasion: "access_ended", stopsOn: null }) });
+  const stopsOn = "Feb 7, 2027";
+  return composeMail({ kind: "account", ...(sample === "offline-soon" ? buildHostingEnd({ occasion: "seven_days", stopsOn, daysLeft: 7 }) : buildHostingEnd({ occasion: "access_ended", stopsOn, unpaid: sample === "ended-unpaid" })) });
+}
 
 export async function composeRetentionPreview(
   kind: (typeof RETENTION_PREVIEW_KINDS)[number]

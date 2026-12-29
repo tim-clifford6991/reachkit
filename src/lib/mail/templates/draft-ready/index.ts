@@ -11,19 +11,27 @@ import { HELD_COPY_KEY, type SiteHold } from "@/lib/presentation/stopped";
 import type { Measured } from "@/lib/measure/measured";
 import type { GuideView } from "@/lib/publish/destinations/hosted/dns-guide";
 import type { Telling } from "@/lib/publish/publishable";
-import type { FactRow, MailBlock } from "../../blocks/types";
+import type { CopyVars, FactRow, MailBlock } from "../../blocks/types";
 import { recordBlocks } from "../record";
 
 const SUBJECT = "mail.draftReady.subject" satisfies CopyKey;
 const FIRST_SUBJECT = "mail.draftReady.first.subject" satisfies CopyKey;
 const WAITING_SUBJECT = "mail.draftReady.waiting.subject" satisfies CopyKey;
-const PREHEADER = "mail.draftReady.preheader" satisfies CopyKey;
+const FIRST_WAITING_SUBJECT = "mail.draftReady.first.waiting.subject" satisfies CopyKey;
+const READ_SUBJECT = "mail.draftReady.read.subject" satisfies CopyKey;
+const READ_HEADING = "mail.draftReady.read.heading" satisfies CopyKey;
+const READ_WHEN = "mail.draftReady.read.when" satisfies CopyKey;
+const PREHEADER = "mail.draftReady.preheader.when" satisfies CopyKey;
 const WAITING_PREHEADER = "mail.draftReady.waiting.preheader" satisfies CopyKey;
 const ADDRESS_NOT_CONNECTED_NO_RECORD = "mail.draftReady.dest.addressNotConnected.noRecord" satisfies CopyKey;
 const SECURING = "publish.destination.line.hosted-securing" satisfies CopyKey;
 const HEADING = "mail.draftReady.heading" satisfies CopyKey;
 const FIRST_HEADING = "mail.draftReady.first.heading" satisfies CopyKey;
 const WAITING_HEADING = "mail.draftReady.waiting.heading" satisfies CopyKey;
+const FIRST_WAITING_HEADING = "mail.draftReady.first.waiting.heading" satisfies CopyKey;
+const CONNECTED = "mail.draftReady.connected" satisfies CopyKey;
+const FOUND = "mail.draftReady.first.found" satisfies CopyKey;
+const FOUND_ONE = "mail.draftReady.first.found.one" satisfies CopyKey;
 const NEEDS_YOU = "calendar.stage.needs-you" satisfies CopyKey;
 const SCHEDULED = "calendar.stage.scheduled" satisfies CopyKey;
 const NOT_LIVE = "first-page.not-live" satisfies CopyKey;
@@ -60,6 +68,7 @@ export interface DraftReadyMail {
   readonly reason?: CopyKey;
   readonly subject: CopyKey;
   readonly preheader: CopyKey;
+  readonly preheaderVars?: CopyVars;
   readonly blocks: readonly MailBlock[];
 }
 
@@ -73,6 +82,12 @@ export function buildDraftReady(a: {
   telling: TellableTelling;
   /** The customer's first page, which the mail calls by that name. */
   first?: boolean;
+  /** That first page is the free one its buyer read before paying, so its news is the go-live time. */
+  readBefore?: boolean;
+  /** The website was connected since the last mail, so this one says it first. */
+  connected?: boolean;
+  /** What the first check found, where no mail has said it. */
+  found?: { readonly domain: string; readonly n: number } | null;
   publishesAt?: string;
   /** What holds the site's pages, so no moment is named. */
   held?: SiteHold | null;
@@ -96,16 +111,22 @@ export function buildDraftReady(a: {
   // The destination notice below says its own hold.
   const held = a.held == null || (waitsForAddress && a.held === "address_waiting") ? null : HELD_COPY_KEY[a.held];
 
+  // Said only with a moment to name.
+  const dated = a.first === true && a.readBefore === true && !waitsForAddress && held === null && a.untimed !== true;
+
   // A page waiting on the site is the customer's turn; otherwise the headline says the page is ready.
   if (waitsForAddress && a.securing !== true) blocks.push({ block: "pill", text: NEEDS_YOU });
-  blocks.push({ block: "heading", text: waitsForAddress ? WAITING_HEADING : a.first === true ? FIRST_HEADING : HEADING });
+  blocks.push({ block: "heading", text: waitsForAddress ? (a.first === true ? FIRST_WAITING_HEADING : WAITING_HEADING) : dated ? READ_HEADING : a.first === true ? FIRST_HEADING : HEADING });
+  if (a.connected === true) blocks.push({ block: "paragraph", text: CONNECTED });
 
   // §12's "publishes tomorrow 09:00 unless you say no", either form; no arm asks for an approval. The moment is said here once.
   if (held !== null) blocks.push({ block: "notice", text: held });
   else if (!waitsForAddress) {
     if (a.untimed === true) blocks.push({ block: "paragraph", text: UNTIMED });
-    else blocks.push({ block: "paragraph", text: a.telling.copy, vars: { publishesAt: a.publishesAt ?? "" } });
+    else blocks.push({ block: "paragraph", text: dated ? READ_WHEN : a.telling.copy, vars: { publishesAt: a.publishesAt ?? "" } });
   }
+
+  if (a.found != null) blocks.push({ block: "paragraph", text: a.found.n === 1 ? FOUND_ONE : FOUND, vars: { domain: a.found.domain, n: a.found.n } });
 
   // The page in its frame, its title linked to the page in the app; no address until it has one.
   if (a.page !== undefined) {
@@ -162,9 +183,10 @@ export function buildDraftReady(a: {
     blocks.push({ block: "notice", text: STOP_NOTE });
   }
 
+  const said = held !== null ? held : a.securing === true ? SECURING : waitsForAddress ? WAITING_PREHEADER : a.untimed === true ? UNTIMED : null;
   return {
-    subject: waitsForAddress ? WAITING_SUBJECT : a.first === true ? FIRST_SUBJECT : SUBJECT,
-    preheader: held !== null ? held : a.securing === true ? SECURING : waitsForAddress ? WAITING_PREHEADER : PREHEADER,
+    subject: waitsForAddress ? (a.first === true ? FIRST_WAITING_SUBJECT : WAITING_SUBJECT) : dated ? READ_SUBJECT : a.first === true ? FIRST_SUBJECT : SUBJECT,
+    ...(said === null ? { preheader: PREHEADER, preheaderVars: { publishesAt: a.publishesAt ?? "" } } : { preheader: said }),
     reason: REASON,
     blocks,
   };

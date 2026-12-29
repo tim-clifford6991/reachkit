@@ -53,6 +53,7 @@ import {
   MARKET_DOMAIN_FIELD,
   MARKET_LOCALE_FIELD,
   MARKET_PLACE_FIELD,
+  PLACE_REFUSAL_KEY,
   RIVAL_FIELD,
   RIVAL_REFUSAL_KEY,
   type MarketChangeState,
@@ -91,7 +92,7 @@ async function measureNow(account: { siteId: string; domain: string; timeZone: s
   return { answer: "saved", said: afterSave(started, account.timeZone, moved) };
 }
 
-/** The website the site is measured and published under. Refused where the product cannot reach it, and then nothing is written. */
+/** The website the site is measured and published under. Refused where the product cannot reach it or it has another customer, and then the site is left as it was. */
 export async function saveDomainAction(form: FormData): Promise<MarketChangeState> {
   const value = typed(form, MARKET_DOMAIN_FIELD);
   const { declaredAnswers, saveDomain } = await import("@/lib/market/changes");
@@ -123,7 +124,7 @@ export async function savePlaceAction(form: FormData): Promise<MarketChangeState
   const { savePlace } = await import("@/lib/market/changes");
   const account = await site();
   const saved = await savePlace({ siteId: account.siteId, place: value });
-  if (!saved.ok) return { answer: "refused", lineKey: "settings.market.place.refused", value };
+  if (!saved.ok) return { answer: "refused", lineKey: PLACE_REFUSAL_KEY[saved.because], value };
   return saved.changed ? measureNow(account) : { answer: "saved", note: "unchanged" };
 }
 
