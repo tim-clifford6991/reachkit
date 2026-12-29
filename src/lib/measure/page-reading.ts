@@ -365,8 +365,7 @@ function engineOf(value: unknown): GoogleReading | null {
   if (!isNumber(e.impressions)) {
     const unread = e.unread as unknown;
     if (!(GOOGLE_UNREAD as readonly unknown[]).includes(unread)) return null;
-    if (unread !== "property_new") return { unread: unread as GoogleUnread };
-    return { unread, indexed: typeof e.indexed === "boolean" ? e.indexed : null, lastCrawl: isText(e.lastCrawl) ? e.lastCrawl : null, ...statedOf({ ...e }) };
+    return { unread: unread as GoogleUnread, indexed: typeof e.indexed === "boolean" ? e.indexed : null, lastCrawl: isText(e.lastCrawl) ? e.lastCrawl : null, ...statedOf({ ...e }) };
   }
   return {
     ...(e.unread === "inspect_unread" ? { unread: e.unread } : {}),
@@ -422,6 +421,24 @@ export function readingOf(value: unknown): PageReading | null {
     ...(isNumber(r.unindexedWeeks) && r.unindexedWeeks > 0 ? { unindexedWeeks: r.unindexedWeeks } : {}),
     ...(isText(r.reannounced) ? { reannounced: r.reannounced } : {}),
   };
+}
+
+/** Whether the stored JSON says Google has the page, in a whole reading or in one holding only the daily step's facts. */
+export const storedIndexed = (stored: unknown): boolean => (stored as { google?: { indexed?: unknown } | null } | null)?.google?.indexed === true;
+
+/** The day a page was first read as indexed, kept once; absent for a page on Google before any day was kept. */
+export function indexedOnOf(stored: unknown, indexed: boolean | null | undefined, now: Date): { indexedOn?: string } {
+  const kept = (stored as { indexedOn?: unknown } | null)?.indexedOn;
+  if (isText(kept)) return { indexedOn: kept };
+  const already = storedIndexed(stored) || onGoogleSince(readingOf(stored)) !== null;
+  return indexed === true && !already ? { indexedOn: now.toISOString().slice(0, 10) } : {};
+}
+
+/** The stored JSON with Google's index fields replaced and nothing else; with no `at`, a page never read stays not measured. */
+export function withInspection(stored: unknown, inspected: Inspection, now: Date): Record<string, unknown> {
+  const before = (stored ?? {}) as { google?: Record<string, unknown> | null };
+  const google = Object.fromEntries(Object.entries(before.google ?? {}).filter(([key]) => !(INSPECTION_FIELDS as readonly string[]).includes(key)));
+  return { ...before, google: { ...google, ...inspected }, ...indexedOnOf(stored, inspected.indexed, now) };
 }
 
 /** The answer engines whose answer to the page's own question linked its
