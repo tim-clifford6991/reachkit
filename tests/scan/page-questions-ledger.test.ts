@@ -95,8 +95,8 @@ describe("owner B2 and the AI panel — the weekly ledger moves by −2.64¢ a s
     expect(now.serps - was.serps).toBeCloseTo(6.48, 6);
     expect(now.asks - was.asks).toBeCloseTo(-9.12, 6);
     expect(total(now) - total(was)).toBeCloseTo(-2.64, 6);
-    // 12 slots × (0.66¢ read + 0.24¢ AI Mode and ChatGPT) + 2.88¢ of the searches.
-    expect(total(now)).toBeCloseTo(13.68, 6);
+    // 12 slots × (0.72¢ read + 0.24¢ AI Mode and ChatGPT) + 2.88¢ of the searches.
+    expect(total(now)).toBeCloseTo(14.4, 6);
   });
 
   it("a thin market that selects none: 24 page slots, of which only twelve read deep, still moves by no more", async () => {
@@ -104,14 +104,14 @@ describe("owner B2 and the AI panel — the weekly ledger moves by −2.64¢ a s
     const now = await week(after(0));
 
     expect(total(now) - total(was)).toBeLessThanOrEqual(-2.64 + 1e-9);
-    // 12 deep slots × 0.9¢ + 12 ten-deep slots × 0.36¢ + 2.88¢ of the searches.
-    expect(total(now)).toBeCloseTo(18, 6);
+    // 12 deep slots × 0.96¢ + 12 ten-deep slots × 0.42¢ + 2.88¢ of the searches.
+    expect(total(now)).toBeCloseTo(19.44, 6);
     expect(total(now)).toBeLessThan(constants.CAPS.WEEK_C);
   });
 
   it("the AI Overview surcharge is one base price per read, not one per page of ten (operations Q-C1)", async () => {
     const deep = await week({ selected: 12, deep: true, unbranded: 0, unbrandedRuns: 0, branded: 0, brandedRuns: 0 });
     const perSlot = deep.serps / 12;
-    expect(perSlot).toBeCloseTo(constants.PRICE_BOOK.SERP_STD_C * (10 + constants.ASYNC_AIO_SURCHARGE_MULTIPLIER - 1), 6);
+    expect(perSlot).toBeCloseTo(constants.PRICE_BOOK.SERP_STD_C * (10 + constants.ASYNC_AIO_SURCHARGE_MULTIPLIER - 1 + constants.PRICE_BOOK.SERP_REPAIR_PAGES), 6);
   });
 });

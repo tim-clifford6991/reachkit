@@ -217,7 +217,7 @@ export async function readMarket(a: StageArgs, abandoned: () => boolean): Promis
   const seeds = place === undefined ? ladder : [...new Set(ladder.map((seed) => localSearch(seed, place)))];
   // The other lines the business sells are bought with the first while the purse holds each of them and the questions after.
   const lines = offeringSeeds(selecting).filter((_, i) =>
-    affordsSeed({ remainingCents: bounds.remainingCents() - (i + 1) * PRICE_BOOK.SUGGESTIONS_COST_C, selected: BATTERY.QUESTIONS })
+    affordsSeed({ remainingCents: bounds.remainingCents() - (i + 1) * PRICE_BOOK.SUGGESTIONS_COST_C, selected: BATTERY.QUESTIONS, priority: a.parameters.serpPriority })
   );
   const withFirst = (searched.length > 0 ? searched : [...lines, ...synonyms]).map((seed) => (place === undefined ? seed : localSearch(seed, place)));
   const boughtWithFirst = (seed: string): boolean => withFirst.some((x) => x.trim().toLowerCase() === seed.toLowerCase());
@@ -319,7 +319,7 @@ export async function readMarket(a: StageArgs, abandoned: () => boolean): Promis
   for (const seed of seeds.slice(suggestionsRead ? 1 + upfront : 0, 1 + a.parameters.extraSeeds)) {
     if (readEnough() || bounds.stopNow() !== null) break;
     // Widening never spends what the questions already held are asked with.
-    if (!affordsSeed({ remainingCents: bounds.remainingCents(), selected: held() })) break;
+    if (!affordsSeed({ remainingCents: bounds.remainingCents(), selected: held(), priority: a.parameters.serpPriority })) break;
     // What the pass asks if the clock runs out on this read.
     sections.selected = widen();
     const more = await attempt("reading_your_market", () => deriveMarketSet(cost, { seeds: [seed], ownRanked, proven, locale: localeOfPass(a) }));
@@ -344,7 +344,7 @@ export async function readNeeds(a: StageArgs, ownRanked: number): Promise<void> 
   const { bounds, sections } = a;
   const { country, language } = localeOfPass(a);
   let bought = 0;
-  const mayBuy = (): boolean => bought < MARKET_TERMS.NEEDS_BOUGHT && affordsSeed({ remainingCents: bounds.remainingCents(), selected: ASKS_LEFT }) && ++bought > 0;
+  const mayBuy = (): boolean => bought < MARKET_TERMS.NEEDS_BOUGHT && affordsSeed({ remainingCents: bounds.remainingCents(), selected: ASKS_LEFT, priority: a.parameters.serpPriority }) && ++bought > 0;
   // A need the vendor holds no rows for keeps that answer for its 30 days.
   const cost: StageArgs["cost"] = { ...a.cost, recordFetch: (call) => a.cost.recordFetch({ ...call, emptyHolds: true, mayBuy }) };
   const read: NeedRows[] = [];
@@ -380,7 +380,7 @@ export function askAsChosen(a: StageArgs, purseCents: number): void {
   if (sections.questions.kind !== "unmeasured") return;
   const place = localeOfPass(a).place;
   if (a.parameters.measuresStatedPlace && place !== undefined) sections.selected = inTheTown(sections.selected, place);
-  if (a.parameters.questionsFitThePurse) sections.selected = whatThePurseCanAsk(sections.selected, purseCents);
+  if (a.parameters.questionsFitThePurse) sections.selected = whatThePurseCanAsk(sections.selected, purseCents, a.parameters.serpPriority);
   if (sections.selected.length > 0) sections.questions = measured(templateQuestions(sections.selected, localeOfPass(a)), new Date());
 }
 
@@ -413,9 +413,9 @@ function inTheTown(selected: readonly SelectedSearch[], place: Place): SelectedS
 /** The questions the money left can ask: the market ladder and the twelve share one purse, and fewer questions each with an answer beat a report with gaps.
  *  Runs before phrasing, so no model call words an unasked question. The purse is read as `asking_the_twelve` reads it: its row or what the market left
  *  (`twelveCentsAfter`), whichever is smaller, never more than the pass has. Too few to plan from is `MARKET_QUESTION_FLOOR`'s reading, not a floor here. */
-function whatThePurseCanAsk(selected: SelectedSearch[], purseCents: number): SelectedSearch[] {
+function whatThePurseCanAsk(selected: SelectedSearch[], purseCents: number, priority: StageArgs["parameters"]["serpPriority"]): SelectedSearch[] {
   const purse = Math.min(STAGE_BUDGETS.asking_the_twelve.cents, purseCents);
-  const afforded = questionsAffordable(purse);
+  const afforded = questionsAffordable(purse, priority);
   if (afforded >= selected.length) return selected;
   console.log(
     JSON.stringify({

@@ -80,7 +80,7 @@ describe('BUILD §6.2 — "the free AI matrix rides here at 0¢ extra": one call
     const result = await serp.serpOrganic(ctx, { locale: { country: "US", language: "en" }, query: "best crm", mode: "live", loadAsyncAiOverview: false, scope: SCOPE, freshnessDays: WINDOW() });
 
     expect(stub.requests).toHaveLength(1);
-    expect(ledgered).toEqual([constants.PRICE_BOOK.SERP_LIVE_C]);
+    expect(ledgered).toEqual([constants.PRICE_BOOK.SERP_LIVE_C * (1 + constants.PRICE_BOOK.SERP_REPAIR_PAGES)]);
     expect(result.kind).toBe("measured");
     if (result.kind !== "measured") throw new Error("unreachable");
     expect(result.value.organic).toEqual([
@@ -164,7 +164,7 @@ describe("DECISIONS 2026-09-03 (ADR-094) — `load_async_ai_overview` is the BUI
     const { ctx } = fakeCostContext();
     await serp.serpOrganic(ctx, { locale: { country: "US", language: "en" }, query: "best crm", mode: "live", loadAsyncAiOverview: flag, scope: SCOPE, freshnessDays: WINDOW() });
 
-    expect(stub.tasks[0]).toHaveProperty("load_async_ai_overview", flag);
+    expect(stub.tasks[0]).toMatchObject({ load_async_ai_overview: flag, resolve_poisoned_results: true });
   });
 
   it("no other endpoint's request body carries the field, under either mode", async () => {
@@ -202,8 +202,8 @@ describe("DECISIONS 2026-09-03 (ADR-094) — `load_async_ai_overview` is the BUI
 });
 
 describe("ADR-094 decision 3a — a flagged call reserves the surcharge and settles the vendor's documented charge", () => {
-  const base = () => constants.PRICE_BOOK.SERP_LIVE_C;
-  const surcharged = () => base() * constants.ASYNC_AIO_SURCHARGE_MULTIPLIER;
+  const base = () => constants.PRICE_BOOK.SERP_LIVE_C * (1 + constants.PRICE_BOOK.SERP_REPAIR_PAGES);
+  const surcharged = () => constants.PRICE_BOOK.SERP_LIVE_C * (constants.ASYNC_AIO_SURCHARGE_MULTIPLIER + constants.PRICE_BOOK.SERP_REPAIR_PAGES);
 
   it("reserves the surcharge-inclusive price before the call", async () => {
     stubVendorFetch(() => envelope({ items: [] }));
@@ -262,7 +262,7 @@ describe("ADR-094 decision 3a — a flagged call reserves the surcharge and sett
     await vi.advanceTimersByTimeAsync(constants.VENDOR.stdQueuePollIntervalS * 1000 * 2);
     await pending;
 
-    expect(calls[0]?.costCents).toBe(constants.PRICE_BOOK.SERP_STD_C);
+    expect(calls[0]?.costCents).toBe(constants.PRICE_BOOK.SERP_STD_C * (1 + constants.PRICE_BOOK.SERP_REPAIR_PAGES));
   });
 });
 
@@ -276,9 +276,9 @@ describe("owner B2 — a page's own search is read deeper, billed per page of te
 
     expect(stub.tasks.map((task) => task.depth)).toEqual([100, 10]);
     const base = constants.PRICE_BOOK.SERP_LIVE_C;
-    expect(calls[0]?.costCents).toBeCloseTo(base * (10 + constants.ASYNC_AIO_SURCHARGE_MULTIPLIER - 1), 9);
+    expect(calls[0]?.costCents).toBeCloseTo(base * (10 + constants.ASYNC_AIO_SURCHARGE_MULTIPLIER - 1 + constants.PRICE_BOOK.SERP_REPAIR_PAGES), 9);
     // No asynchronous overview came back, so the surcharge is refunded.
-    expect(ledgered[0]).toBeCloseTo(base * 10, 9);
+    expect(ledgered[0]).toBeCloseTo(base * (10 + constants.PRICE_BOOK.SERP_REPAIR_PAGES), 9);
     expect(calls[0]?.cacheKey).not.toBe(calls[1]?.cacheKey);
   });
 });
@@ -304,7 +304,7 @@ describe("issue 1352 — a queued read somebody is waiting for", () => {
 
     expect(result.kind).toBe("measured");
     expect(stub.tasks[0]?.priority).toBe(2);
-    expect(calls[0]?.costCents).toBe(constants.PRICE_BOOK.SERP_STD_HIGH_C * constants.ASYNC_AIO_SURCHARGE_MULTIPLIER);
+    expect(calls[0]?.costCents).toBe(constants.PRICE_BOOK.SERP_STD_HIGH_C * (constants.ASYNC_AIO_SURCHARGE_MULTIPLIER + constants.PRICE_BOOK.SERP_REPAIR_PAGES));
   });
 
   it("an ask the clock lost does not lose the task: it is asked again and measured", async () => {
