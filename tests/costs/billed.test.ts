@@ -36,8 +36,9 @@ setEnvFixture();
 const { withCostContext } = await import("../../src/lib/costs");
 const { costWeek } = await import("../../src/lib/scan/weekly/cost-week");
 const { serpOrganic } = await import("../../src/lib/vendors/dataforseo/serp");
-const { PRICE_BOOK } = await import("../../src/lib/config/constants");
+const { CACHE_WINDOWS_D, PRICE_BOOK } = await import("../../src/lib/config/constants");
 
+const LIVE_READ_C = PRICE_BOOK.SERP_LIVE_C * (1 + PRICE_BOOK.SERP_REPAIR_PAGES);
 type Stored = { tasks: Record<string, unknown>[] } & Record<string, unknown>;
 const STORED = JSON.parse(readFileSync(path.join(import.meta.dirname, "fixtures/dataforseo-serp-live.json"), "utf8")) as Stored;
 /** The stored answer with the task's `cost` replaced, or removed. */
@@ -68,10 +69,10 @@ afterEach(() => {
 });
 
 describe("issue 1408 — the row keeps what the vendor billed beside what we estimated", () => {
-  it("stores the vendor's charge from the response, and the price book's figure unchanged", async () => {
+  it("settles at the vendor's charge from the response, and keeps what the price book reserved", async () => {
     // $0.002 on the stored answer; the same call at $0.0012 shows the two
     // columns are not one number written twice.
-    expect(await buy(STORED)).toMatchObject([{ cost_cents: PRICE_BOOK.SERP_LIVE_C, reserved_cents: PRICE_BOOK.SERP_LIVE_C, billed_cents: 0.2 }]);
+    expect(await buy(STORED)).toMatchObject([{ cost_cents: 0.2, reserved_cents: LIVE_READ_C, billed_cents: 0.2 }]);
     db.reset();
     db.rows.set("scans", [{ cost_cents: 0 }]);
     const [row] = await buy(withCost(0.0012));
@@ -86,7 +87,7 @@ describe("issue 1408 — the row keeps what the vendor billed beside what we est
       return c.spentCents();
     });
     const row = db.queries.find((q) => q.table === "fetches" && q.verb === "insert")?.values;
-    expect([spent, row?.cost_cents, row?.billed_cents, row?.reserved_cents]).toEqual([5, 5, 5, PRICE_BOOK.SERP_LIVE_C]);
+    expect([spent, row?.cost_cents, row?.billed_cents, row?.reserved_cents]).toEqual([5, 5, 5, LIVE_READ_C]);
     expect(vi.mocked(console.warn).mock.calls.map(([line]) => String(line))).toContainEqual(expect.stringContaining("vendor_cost_mismatch"));
   });
 
@@ -106,7 +107,7 @@ describe("issue 1408 — the row keeps what the vendor billed beside what we est
 
   it("stores no charge where the response carries none: the column is left null, never filled from the estimate", async () => {
     const [row] = await buy(withCost(undefined));
-    expect(row!.cost_cents).toBe(PRICE_BOOK.SERP_LIVE_C);
+    expect(row!.cost_cents).toBe(LIVE_READ_C);
     expect(row).not.toHaveProperty("billed_cents");
   });
 
@@ -114,7 +115,14 @@ describe("issue 1408 — the row keeps what the vendor billed beside what we est
     columnMissing = true;
     const rows = await buy(STORED);
     expect(rows).toHaveLength(1);
-    expect(rows[0]).toMatchObject({ source: "serp/google/organic", cost_cents: PRICE_BOOK.SERP_LIVE_C });
+    expect(rows[0]).toMatchObject({ source: "serp/google/organic", cost_cents: 0.2 });
     expect(rows[0]).not.toHaveProperty("billed_cents");
+  });
+});
+
+describe("a first page stored before the vendor repaired swapped results", () => {
+  it.each([["before it is bought again", -1, 1], ["after it is served", 1, 0]])("one stored just %s", async (_when, offset, bought) => {
+    db.rows.set("fetches", [{ created_at: new Date(CACHE_WINDOWS_D.serpRepairedFrom + offset).toISOString(), payload: [{ organic: [{ position: 1, domain: "bakery.example", url: "https://bakery.example/", title: "Bakery" }], aiOverview: { present: false } }] }]);
+    expect(await buy(STORED)).toHaveLength(bought);
   });
 });

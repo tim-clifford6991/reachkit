@@ -1,18 +1,18 @@
 // BUILD §6.3 — serpOrganic: one Google organic SERP, top 10 plus its AI Overview
 // The `ai_overview` item and its `references` ride on the SERP at 0¢ extra (§6.2): one call, one ledger row.
-// Depth past 10 is billed per page of ten. `mode` is required, so a scheduled caller cannot inherit `live`.
+// Depth past 10 is billed per page of ten, and the vendor's repair of swapped results as one page more. `mode` is required, so a scheduled caller cannot inherit `live`.
 // `loadAsyncAiOverview` is required, never defaulted. Unflagged, an overview Google loads after the page has no sources
 // and is marked `unread`, never an answer that names nobody. Flagged, the call reserves one extra base price whatever
 // the depth and settles from the response: the vendor refunds the surcharge where no async overview came back.
 // The vendor rule lives here; the cost seam stays generic.
 // Cache (§6.4): keyed on query, locale, the flag and `CacheScope`, so a flagged call never gets an unflagged SERP whose
 // missing overview may mean "not fetched". Mode is not in the key: live, standard and both priorities return one SERP,
-// so a stored SERP with a result behind a Google redirect is a miss for every caller and is bought again.
+// so a stored SERP with a result behind a Google redirect, or bought before the repair, is a miss and is bought again.
 // The window is the caller's (`CACHE_WINDOWS_D.serp` or `.serpWeeklyRecheck`), since this module knows nothing of tiers.
 import { berlinDay } from "@/lib/config/now";
 import type { CostContext } from "@/lib/costs";
 import { heldRowsBefore, readCache } from "@/lib/costs/cache";
-import { AI_OVERVIEW_TEXT_MAX_CHARS, ASYNC_AIO_SURCHARGE_MULTIPLIER, PRICE_BOOK, VENDOR } from "@/lib/config/constants";
+import { AI_OVERVIEW_TEXT_MAX_CHARS, ASYNC_AIO_SURCHARGE_MULTIPLIER, CACHE_WINDOWS_D, PRICE_BOOK, VENDOR } from "@/lib/config/constants";
 import type { Locale } from "@/lib/locale/locales";
 import { mapMeasured, unmeasured, type Measured } from "@/lib/measure/measured";
 import {
@@ -170,6 +170,9 @@ function wrappedIn(serp: SerpResult | undefined): number {
 /** A stored SERP with a result behind a Google redirect, which no caller is served. */
 const wrappedRead = (stored: unknown): boolean => Array.isArray(stored) && wrappedIn(stored[0] as SerpResult | undefined) > 0;
 
+/** What no caller buying a SERP is served: one behind redirects, or one stored before the vendor repaired swapped results. */
+const unservable = (stored: unknown, storedAt?: Date): boolean => (storedAt !== undefined && storedAt.getTime() < CACHE_WINDOWS_D.serpRepairedFrom) || wrappedRead(stored);
+
 /** One `ops_events` row for a bought Google read nothing can be read from: most of its links behind Google redirects or,
  *  on the normal queue, none where the search's last stored read had some. The normal queue's first of a Berlin day mails
  *  the owner, one mail for organic, news and AI Mode. Never throws: the read it reports on stands. */
@@ -198,9 +201,10 @@ function serpCacheKey(a: { query: string; locale: Locale; loadAsyncAiOverview: b
   return `${a.query}|${placeCacheKey(a.locale)}|aio:${a.loadAsyncAiOverview ? "async" : "cached"}|${scopeKey(a.scope)}${depth === VENDOR.serpDepth ? "" : `|depth:${depth}`}${a.searchParam === undefined ? "" : `|param:${a.searchParam}`}`;
 }
 
-/** The SERP `serpOrganic` would serve from the ledger for the same read, at 0¢ and with no vendor call; `null` where none is held. */
-export async function cachedSerp(a: Parameters<typeof serpOrganic>[1], policyVersion: number): Promise<SerpResult | null> {
-  const hit = await readCache({ source: SOURCE, cacheKey: serpCacheKey(a), policyVersion, freshnessDays: a.freshnessDays, unusable: wrappedRead });
+/** The SERP `serpOrganic` would serve from the ledger for the same read, at 0¢ and with no vendor call; `null` where none is held.
+ *  `unrepaired` also serves one stored before the repair, to a reader of its titles' words and never of who ranks. */
+export async function cachedSerp(a: Parameters<typeof serpOrganic>[1], policyVersion: number, unrepaired = false): Promise<SerpResult | null> {
+  const hit = await readCache({ source: SOURCE, cacheKey: serpCacheKey(a), policyVersion, freshnessDays: a.freshnessDays, unusable: unrepaired ? wrappedRead : unservable });
   return hit === null || !Array.isArray(hit.payload) ? null : ((hit.payload[0] as SerpResult | undefined) ?? EMPTY_SERP);
 }
 
@@ -254,14 +258,14 @@ export async function serpOrganic(
   const base = basePriceCents(a.mode, highPriority);
   const flagged = a.loadAsyncAiOverview;
   const depth = a.depth ?? VENDOR.serpDepth;
-  const pages = Math.ceil(depth / 10);
+  const pages = Math.ceil(depth / 10) + PRICE_BOOK.SERP_REPAIR_PAGES;
   /** Set only where the seam served this answer from `fetches`, to when that row was bought. */
   let reusedFrom: Date | null = null;
   const cacheKey = serpCacheKey(a);
   const rows = await ledgered<SerpResult>(c, {
     source: SOURCE,
     cacheKey,
-    unusable: wrappedRead,
+    unusable: unservable,
     freshnessDays: a.freshnessDays,
     costCents: flagged ? surchargedCents(base, pages) : base * pages,
     ...(flagged ? { settleCents: (r: readonly SerpResult[] | null) => settledCents(base, pages, a.mode, r) } : {}),
@@ -274,6 +278,7 @@ export async function serpOrganic(
           keyword: a.query,
           // The never-list's one exception, set only here, from the caller's boolean; `false` is sent, never omitted.
           load_async_ai_overview: flagged,
+          resolve_poisoned_results: true,
           ...(highPriority ? { priority: QUEUE_PRIORITY_HIGH } : {}),
           ...(a.searchParam === undefined ? {} : { search_param: a.searchParam }),
         },

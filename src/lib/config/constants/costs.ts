@@ -11,6 +11,8 @@ export const PRICE_BOOK = Object.freeze({
    *  queue's price, charged on each task posted. A free scan's and a first
    *  pass's Google reads. */
   SERP_STD_HIGH_C: 0.12,
+  /** Pages of ten the vendor adds to every organic read, whatever its depth, to check it for swapped results. */
+  SERP_REPAIR_PAGES: 1,
   /** Google News, live, ten results (SPEC §7): the vendor's own charge, 0.2 cents a call. */
   NEWS_LIVE_C: 0.2,
   /** Labs keyword overview (SPEC §6): the vendor's list price, one cent a request and a hundredth
@@ -64,8 +66,8 @@ export const CAPS = Object.freeze({
 } as const);
 
 /** Cents of `CAPS.WEEK_C` the weekly pass, its typing and its top-up leave unspent for the steps that must run
- *  after them: the week's titles (~3¢ reserved) and the Monday commit's target SERPs (2¢) always find room, and the changed-fact
- *  calls, last of the three, the ~2¢ left: reachkit.app's fullest pass is ~2.5¢, and a page whose call is refused waits for the next. */
+ *  after them: the week's titles (~3¢ reserved) and the Monday commit's target SERPs (2.4¢) always find room, and the changed-fact
+ *  calls, last of the three, the ~1.6¢ left: reachkit.app's fullest pass is ~2.5¢, and a page whose call is refused waits for the next. */
 export const WEEK_AFTER_C = 7;
 
 /** The product-wide ceiling for one UTC day, in cents: `baseC` plus
@@ -354,6 +356,9 @@ export const CACHE_WINDOWS_D = Object.freeze({
    *  re-check run to detect movement is never served from a month-old cache
    *  wearing this week's date. */
   serpWeeklyRecheck: 7,
+  /** Google sent scrapers false organic results until the vendor repaired them: a first page stored before this is not
+   *  served. It refuses nothing once `serp` days have passed. */
+  serpRepairedFrom: Date.UTC(2026, 11, 22),
   /** The paid AI battery — AI Mode and the ChatGPT scraper — deliberately
    *  not 7. Weekly runs fire hourly on each site's own local Monday, so two
    *  runs are 168 hours apart or slightly less (a DST shift moves the local

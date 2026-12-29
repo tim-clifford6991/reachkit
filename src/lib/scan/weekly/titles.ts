@@ -183,10 +183,11 @@ export function staleTitle(stored: string, a: AngleContext): boolean {
   return storedFaults(title, a).length > 0 || title !== casedTitle(title, a);
 }
 
-/** The titles of the search's top results as the commit's research read them, at 0¢; none where none is held. */
+/** The titles of the search's top results as the commit's research read them, at 0¢; none where none is held. An unrepaired
+ *  page still counts, so a title the customer was shown is not asked again for want of the names it took from it. */
 async function researchTitles(siteId: string, locale: Locale, query: string): Promise<string[]> {
   if (query.trim() === "") return [];
-  return (await cachedSerp(researchSerps({ siteId, locale, target: query }, 0)[0]!, DRAFT_POLICY_VERSION).catch(() => null))?.organic.map((top) => top.title) ?? [];
+  return (await cachedSerp(researchSerps({ siteId, locale, target: query }, 0)[0]!, DRAFT_POLICY_VERSION, true).catch(() => null))?.organic.map((top) => top.title) ?? [];
 }
 
 /** The site's latest paid pass, whose report the titles read and whose row their spend is ledgered on. */

@@ -33,7 +33,7 @@ export async function readCache(params: {
   policyVersion: number;
   freshnessDays: number;
   /** The caller's own rule for a stored answer it must not be served; such a row stays and is read past. */
-  unusable?: (payload: unknown) => boolean;
+  unusable?: (payload: unknown, storedAt: Date) => boolean;
   /** Read this scan's own rows, whatever their age, in place of the window. Its own zero-result `[]` is served; a failure never is. */
   scanId?: string;
   /** A zero-result `[]` is served like any answer; a failure never is. */
@@ -59,10 +59,10 @@ export async function readCache(params: {
 
   for (const row of data ?? []) {
     const servedZero = (params.scanId !== undefined || params.emptyHolds === true) && Array.isArray(row.payload);
-    if ((isEmptyPayload(row.payload) && !servedZero) || params.unusable?.(row.payload) === true) continue;
     // An unreadable `created_at` is still a hit; its date falls back to the cutoff, the oldest a row in the window can be.
-    const storedAt = new Date(row.created_at ?? cutoff);
-    return { payload: row.payload, storedAt: Number.isNaN(storedAt.getTime()) ? new Date(cutoff) : storedAt };
+    const read = new Date(row.created_at ?? cutoff), storedAt = Number.isNaN(read.getTime()) ? new Date(cutoff) : read;
+    if ((isEmptyPayload(row.payload) && !servedZero) || params.unusable?.(row.payload, storedAt) === true) continue;
+    return { payload: row.payload, storedAt };
   }
   return null;
 }

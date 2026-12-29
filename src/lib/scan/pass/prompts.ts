@@ -229,7 +229,7 @@ async function storedSearches(siteId: string, market: MarketConclusion): Promise
  *  which a page Search Console already places is not charged for.
  *  Which questions is decided elsewhere and purely (`trackedQuestions`, `page-questions.ts`). It is the first thing a short pass loses: every worker
  *  re-reads cap and clock before a question, so a ceiling stops the pages and never the market. It writes its own three arrays, which no score reads.
- *  Per question at most 0.9¢ at standard prices; only the first twelve slots read deep, so the most is 10.8¢ + 4.32¢ against `CAPS.WEEK_C`,
+ *  Per question at most 0.96¢ at standard prices; only the first twelve slots read deep, so the most is 11.52¢ + 5.04¢ against `CAPS.WEEK_C`,
  *  however many pages the customer has published. */
 export async function askThePageQuestions(a: StageArgs, abandoned: () => boolean): Promise<void> {
   const { bounds, parameters, sections, siteId } = a;

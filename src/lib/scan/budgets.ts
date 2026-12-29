@@ -22,8 +22,8 @@ function secondsThrough(stage: StageName): number {
   return order.slice(0, order.indexOf(stage) + 1).reduce((total, s) => total + STAGE_BUDGETS[s].seconds, 0);
 }
 
-/** The most one question's SERP reserves on the free path: the high-priority queue's price with the async-AI-Overview surcharge. */
-export const QUESTION_SERP_RESERVE_C = PRICE_BOOK.SERP_STD_HIGH_C * ASYNC_AIO_SURCHARGE_MULTIPLIER;
+/** The most one question's SERP reserves on the free path: the high-priority queue's price with the async-AI-Overview surcharge and the repair. */
+export const QUESTION_SERP_RESERVE_C = PRICE_BOOK.SERP_STD_HIGH_C * (ASYNC_AIO_SURCHARGE_MULTIPLIER + PRICE_BOOK.SERP_REPAIR_PAGES);
 
 /** The purse `reading_your_market` spends from on the free path: its own row and the twelve's, since extra seeds are paid from SERPs of questions the pass does not have. */
 export const MARKET_PURSE_CENTS = STAGE_BUDGETS.reading_your_market.cents + STAGE_BUDGETS.asking_the_twelve.cents;
