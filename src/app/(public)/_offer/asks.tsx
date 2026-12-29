@@ -38,7 +38,7 @@ export const Start = (p: { action: () => Promise<void> }): React.JSX.Element => 
 export function HeroOffer(p: { action: () => Promise<void> }): React.JSX.Element {
   return (
     <div className="card border-primary bg-base-100 w-full border-2">
-      <div className="card-body items-center gap-3 p-5 text-center">
+      <div className="card-body gap-3 p-5 text-left">
         <p className="text-lg font-bold text-balance">{copy("landing.hero.paid", { weekPages: HOW_FACTS.weekPages })}</p>
         {phased((arm) => (arm.ends === null ? <PlainPrice s={slotsOf(arm)} small /> : <StruckPrice s={slotsOf(arm)} small />))}
         <form action={p.action} className="w-full">
