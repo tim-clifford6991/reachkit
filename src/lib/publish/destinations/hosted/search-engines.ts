@@ -122,14 +122,20 @@ async function readGoogle(a: {
   return readings;
 }
 
-/** Whether a search names the business, accents aside; `undefined` where its profile cannot be read. */
+/** Whether a search names the business or its domain, however it is spaced or spelled; `undefined` where no name of it can be read. */
 async function ownNameTest(siteId: string): Promise<((query: string) => boolean) | undefined> {
   try {
-    const [{ opportunityStore }, { namesBrand }, { classifyIntent, ownBrandTokens }] = await Promise.all([import("@/lib/opportunities/store"), import("@/lib/opportunities/derive/topics"), import("@/lib/market/questions/select")]);
-    const profile = await opportunityStore().profileForSite(siteId);
-    if (profile === null) return undefined;
-    const own = ownBrandTokens(profile);
-    return (query) => classifyIntent(query, profile) === "own_brand" || own.some((name) => namesBrand(query, name));
+    const [{ opportunityStore }, { brandsOf }, { classifyIntent, ownBrandTokens }, { letters, spelledAlike }] = await Promise.all([import("@/lib/opportunities/store"), import("@/lib/opportunities/derive/topics"), import("@/lib/market/questions/select"), import("@/lib/spelling")]);
+    const report = await opportunityStore().currentReport(siteId);
+    if (report === null || report.market.kind === "unmeasured") return undefined;
+    const { profile } = report.market.value;
+    const own = [...ownBrandTokens(profile), ...brandsOf({ report, market: null }).own].filter((name) => letters(name) !== "");
+    if (own.length === 0) return undefined;
+    return (query) => {
+      const words = query.normalize("NFC").split(/[^\p{L}\p{N}]+/u).filter((word) => word !== "");
+      const runs = words.flatMap((_, from) => words.slice(from).map((_, more) => words.slice(from, from + more + 1).join("")));
+      return classifyIntent(query, profile) === "own_brand" || runs.some((run) => own.some((name) => spelledAlike(run, name)));
+    };
   } catch {
     return undefined;
   }
