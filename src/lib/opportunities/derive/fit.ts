@@ -32,9 +32,16 @@ const FIT_SCHEMA = z.strictObject({
   // Required of the model; an answer without it still scores.
   subjects: z.array(z.strictObject({ name: z.string(), searches: z.array(z.number().int()) })).default([]),
 });
-/** For a business of one place: whose place each search of a need names. */
-const PLACED_SCHEMA = FIT_SCHEMA.extend({ scores: z.array(SCORE_SCHEMA.extend({ names: z.enum(["ours", "another", "none"]).nullable().default(null) })) });
-type FitAnswer = z.infer<typeof FIT_SCHEMA> & { scores: { names?: "ours" | "another" | "none" | null }[] };
+/** For a business of one place: whose place each search of a need names and who asks it, answered before its score so the score follows from them. */
+const PLACED_SCHEMA = FIT_SCHEMA.extend({
+  scores: z.array(z.strictObject({
+    i: z.number().int(),
+    names: z.enum(["ours", "another", "none"]).nullable().default(null),
+    asker: z.enum(["buyer", "other"]).nullable().default(null),
+    ...SCORE_SCHEMA.shape,
+  })),
+});
+type FitAnswer = z.infer<typeof FIT_SCHEMA> & { scores: Partial<Pick<z.infer<typeof PLACED_SCHEMA>["scores"][number], "names" | "asker">>[] };
 
 const taskIn = (language: Language, titled: number, needs: boolean, placed: boolean): string => [
   "Score each search's business fit for this product, 0 to 3: what a page answering it is worth to this business's own buyer, `market.buyer`.",
@@ -50,7 +57,7 @@ const taskIn = (language: Language, titled: number, needs: boolean, placed: bool
   "Score each search on its own against this scale, never against the other searches. Between two scores, give the lower.",
   `For each search scored 2 or 3${needs ? " that is in none of `needs`" : ""}, give \`fact\`: the \`i\` of the \`product.knowledge\` passage that ties this need or this buyer to the business: what it sells, does or knows. ${needs ? "Such a search" : "A search"} no passage ties to it is 1 at most. For 0 and 1${needs ? ", and for every search in `needs`" : ""}, null.`,
   ...(needs ? ["`needs` holds what was already named as something this buyer has to solve, each with the `i` of its `searches`. Judge those as one group: each is at least a 2 and needs no passage, as the need was read from what the business sells. Only a search that itself belongs to somebody else, such as a student, a job seeker or another trade, or that is about another subject, is still 1 or 0. Searches of one need that ask the same thing get one score."] : []),
-  ...(needs && placed ? ["`place` is the one town the business serves. For each search in `needs`, give `names`: `ours` where it names that town or a part of it; `another` where it names any other town, area or country, a town of the same name in another state or country included; `none` where it names no place, or only the region or country `place` is in. For every other search, null. A search that is `another` is somebody else's: it is 1 at most, whatever its need."] : []),
+  ...(needs && placed ? ["`place` is the one town the business serves, in its country. For each search in `needs`, first give `names` and `asker`, then its score. `names`: read every word of the search, those after a town's name too. It is `another` where it names any other town, area or country, and also where it names a town called the same but the words beside it are a state, region or country, written out or as its short form, that `place` is not in; `ours` where it names `place` or a part of it and nothing that puts it elsewhere; `none` where it names no place, or only the region or country `place` is in. `asker`: `buyer` where `market.buyer` could type it while sorting out that need, a small, practical or early question about it included; `other` where it is a student's, a job seeker's or another trade's, or about another subject. A search that is `another` is 1 at most, whatever its need. Any other whose `asker` is `buyer` is at least a 2, also where two scores seem possible. For every search in none of `needs`, both are null."] : []),
   ...(titled === 0 ? ["Give no angles."] : [`For each search scored 3, the first ${titled} of them, give \`angles\`: ${ANGLE_ASK.pages}`, `${ANGLE_ASK.title(language)} For every other search, no angles.`]),
   "Last, put the index of every search, and of every entry of `others`, in one group of `subjects`: what the searcher is trying to sort out, named in one to four plain words. Rewordings, lists, comparisons, prices and named products of one kind of thing are one subject. Another problem, task or kind of help is another subject, also where this product answers both. Use a name in `named` word for word where one fits. `others` get no score.",
 ].join(" ");
@@ -224,9 +231,10 @@ async function judgeBatch(c: CostContext, a: FitAsk): Promise<FitRead> {
     }
     // A topic with a pattern the model made up is read as left out, so it is asked again beside the others left out.
     const scores = answer.value.scores.filter(({ angles }) => angles.every(({ pattern }) => ANGLE_PATTERNS.includes(pattern)));
-    // A search naming another place, or one the answer does not place, keeps the passage rule.
+    // A search naming another place, or one the answer does not place, keeps the passage rule; any other the buyer asks for a need is at least a 2.
     const ours = new Set(scores.flatMap((score) => (place === undefined || score.names === "ours" || score.names === "none" ? [score.i] : [])));
-    for (const [i, judged] of fitsOf(scores, searches.map((search, i) => (ofNeeds.has(i) && ours.has(i) ? { ...search, need: true } : search)), a.knowledge ?? null, names)) if (missing.includes(i)) fits.set(i, judged);
+    const floored = scores.map((score) => (score.asker === "buyer" && ofNeeds.has(score.i) && ours.has(score.i) ? { ...score, fit: Math.max(score.fit, 2) } : score));
+    for (const [i, judged] of fitsOf(floored, searches.map((search, i) => (ofNeeds.has(i) && ours.has(i) ? { ...search, need: true } : search)), a.knowledge ?? null, names)) if (missing.includes(i)) fits.set(i, judged);
     for (const [i, name] of subjectsOf(answer.value.subjects)) if (!subjects.has(i)) subjects.set(i, name);
   }
   return read(fits, "left_out", subjects);
