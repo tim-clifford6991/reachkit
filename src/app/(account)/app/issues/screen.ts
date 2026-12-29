@@ -4,7 +4,7 @@ import { SITE_ISSUES } from "@/lib/config/constants";
 import { copy } from "@/lib/presentation/copy";
 import { SITE_CHECK_TITLE, SITE_SEVERITY_WORD } from "@/lib/presentation/site-issues";
 import { SITE_CHECKS, type SiteCheck } from "@/lib/site-issues/types";
-import { BLOG_LINK, pasteLink, type BlogLink } from "@/lib/site-profile/blog-link";
+import { BLOG_LINK, feedAddress, pasteLink, type BlogLink } from "@/lib/site-profile/blog-link";
 import { copyValueWords, type CopyValueWords } from "../../_destination/words";
 import type { DayKey } from "../calendar/dates";
 import type { IssuesReading, WaitingIssue } from "../_overview/alerts";
@@ -38,8 +38,8 @@ export interface FixRow {
   heading: string | null;
   pages: readonly FixPage[];
   note: string | null;
-  /** The menu link to paste, with its copy button's words; only on the blog link's row. */
-  paste?: { host: string; link: string; field: string; name: string; words: CopyValueWords };
+  /** The menu link to paste, then the feed under its own line, with their copy buttons' words; only on the blog link's row. */
+  paste?: { host: string; values: readonly { line: string | null; text: string; field: string; name: string }[]; words: CopyValueWords };
 }
 
 export interface SiteFixesScreen {
@@ -85,8 +85,12 @@ function rowOf(issue: WaitingIssue, total: number): FixRow {
 /** `next` is the day the main site is read again, when a pasted link clears the row. */
 function blogRow(blog: BlogLink, next: string): FixRow {
   const fix = blog.state === "not_followed" ? "check.blog-link.fix.not-followed" : "check.blog-link.fix";
-  const field = copy("check.blog-link.field");
-  const paste = { host: blog.host, link: pasteLink(blog.host, copy("check.blog-link.anchor")), field, name: copy("setup.connect.record.copy", { field }), words: copyValueWords() };
+  const value = (line: string | null, text: string, field: string) => ({ line, text, field, name: copy("setup.connect.record.copy", { field }) });
+  const values = [
+    value(null, pasteLink(blog.host, copy("check.blog-link.anchor")), copy("check.blog-link.field")),
+    value(copy("check.blog-link.feed"), feedAddress(blog.host), copy("check.blog-link.feed.field")),
+  ];
+  const paste = { host: blog.host, values, words: copyValueWords() };
   return { id: BLOG_LINK, name: copy("check.blog-link.title"), tone: "worth_fixing", badge: copy(SITE_SEVERITY_WORD.worth_fixing), share: null, figure: 0, named: 0, fix: `${copy(fix, { host: blog.host })} ${copy("check.blog-link.next", { next })}`, heading: null, pages: [], note: null, paste };
 }
 

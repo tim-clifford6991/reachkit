@@ -1,5 +1,5 @@
 // SPEC §9 — where ReachKit hosts the blog live and the main site's own pages do not link it: the host, how it stands,
-// and the link to paste. Read from the stored reading (`main_site.links`); nothing is fetched.
+// and what to paste: the menu link, and the feed a WordPress RSS block lists the newest pages from. Read from the stored reading (`main_site.links`); nothing is fetched.
 // The reads are imported at the call: a screen that only draws the row reaches no database.
 import { hostOf } from "@/lib/host";
 import type { MainSite, MainSiteLink } from "./main-site-row";
@@ -24,6 +24,11 @@ export function blogLinkOf(main: MainSite | null, hosted: { hostname: string; st
 /** The menu link the customer pastes: their own hosted host, over https, and nothing else. */
 export function pasteLink(host: string, anchor: string): string {
   return `<a href="https://${host}/">${anchor}</a>`;
+}
+
+/** The newest pages' feed, where every hosted host serves it. */
+export function feedAddress(host: string): string {
+  return `https://${host}/rss.xml`;
 }
 
 /** Never throws: a screen or a mail that cannot read it draws without it. */

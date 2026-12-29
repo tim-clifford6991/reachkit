@@ -54,11 +54,13 @@ export const OVERVIEW_COPY = Object.freeze({
   "overview.issues.back": "Back to Site Fixes",
   // Where ReachKit hosts the blog and the main site does not link it: Site Fixes' row. The connected mail asks for the same link.
   "check.blog-link.title": "Link your pages from your website",
-  "check.blog-link.fix": "We found no link to {host} on your website. Paste this in your menu or footer, so visitors and Google can reach it.",
-  "check.blog-link.fix.not-followed": "Your website links to {host}, but asks Google not to follow it. Remove nofollow, sponsored or ugc from that link, or paste this one instead.",
+  "check.blog-link.fix": "Paste this in your website’s menu or footer, so visitors and Google can reach {host}.",
+  "check.blog-link.fix.not-followed": "Google is asked not to follow your link to {host}. Remove nofollow, sponsored or ugc from it, or paste this one instead.",
   "check.blog-link.next": "We look for it again on {next}.",
   "check.blog-link.anchor": "Blog",
   "check.blog-link.field": "Menu link",
+  "check.blog-link.feed": "On WordPress, also paste this in an RSS block on your home page or footer. It links your newest pages by itself.",
+  "check.blog-link.feed.field": "Feed address",
 
   // ── The one supply statement Overview may make, resolved in this order.
   "overview.supply.exhausted": "Every page worth writing now is planned. Monday’s check looks for more.",
