@@ -338,7 +338,7 @@ export function storedSearches(a: { report: Pick<StoredReport, "market">; market
 /**
  * The pass's proposals, in the order SPEC §6 offers the sources: searches
  * anchored on the product, then problems, then what the pass read for the
- * buyer's needs, one need at a time in turn, then its market set;
+ * buyer's needs and its market set, one subject at a time in turn;
  * a short site's written searches before them all.
  * Distinct by `queryKey`, never one of `taken` (the searches the pass
  * already derived a candidate for), never one naming only the site itself,
@@ -401,16 +401,19 @@ export function proposedTopics(a: {
     add(topic.query, sourceOf(topic.query, { brands }), null, { asked: { term: topic.term, serpAt: topic.serpAt, newSince: topic.newSince } });
   }
 
-  // What the pass read and did not ask, right-sized first, then largest first; never its own name.
+  // What the pass read and did not ask: each need's rows and the market set's, one subject at a time in turn; never its own name.
   const set = a.report.market.kind === "unmeasured" ? null : a.report.market.value;
-  const bandOf = (row: SuggestionRow) => searchBand({ ...row, ownRanked: a.ownRanked, proven: proofOf(a.report) });
-  const read = (rows: readonly SuggestionRow[], worse: (row: SuggestionRow) => number) =>
+  const needs = set?.needs ?? [];
+  // With no need read, the market set keeps its own order: only an outsized row goes last.
+  const order = needs.length === 0 ? [OUTSIZED] : ["winnable", "reach", OUTSIZED];
+  const size = (row: SuggestionRow) => order.indexOf(searchBand({ ...row, ownRanked: a.ownRanked, proven: proofOf(a.report) }));
+  const subjects = [...needs.map((need) => need.rows), set?.suggestions ?? []].map((rows) =>
     rows
       .filter((row) => profile === null || classifyIntent(row.keyword, profile) !== "own_brand")
-      .sort((x, y) => worse(x) - worse(y) || y.volume - x.volume || (x.keyword < y.keyword ? -1 : 1));
-  const needs = (set?.needs ?? []).map((need) => read(need.rows, (row) => ["winnable", "reach", OUTSIZED].indexOf(bandOf(row))));
-  const inTurn = Array.from({ length: Math.max(0, ...needs.map((rows) => rows.length)) }, (_, rank) => needs.flatMap((rows) => rows[rank] ?? [])).flat();
-  for (const row of [...inTurn, ...read(set?.suggestions ?? [], (row) => Number(bandOf(row) === OUTSIZED))]) add(row.keyword, sourceOf(row.keyword, { brands }), null);
+      .sort((x, y) => size(x) - size(y) || y.volume - x.volume || (x.keyword < y.keyword ? -1 : 1))
+  );
+  const longest = Math.max(...subjects.map((rows) => rows.length));
+  for (let rank = 0; rank < longest; rank += 1) for (const row of subjects.flatMap((rows) => rows[rank] ?? [])) add(row.keyword, sourceOf(row.keyword, { brands }), null);
 
   return out;
 }
