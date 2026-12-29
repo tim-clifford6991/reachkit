@@ -34,7 +34,7 @@ export const JOBS_COPY = Object.freeze({
   "job.ai.q": "“How do I get into AI answers?”",
   "job.ai.1": "Up to {prompts} buyer questions, asked of Google’s AI and ChatGPT every week.",
   "job.ai.2": "Then we write the pages. Every AI app can read them.",
-  "job.ai.3": "That includes ChatGPT, Claude, Gemini, Perplexity, Grok and Copilot.",
+  "job.ai.3": "That includes ChatGPT, Claude, Grok, Perplexity, Gemini and Google.",
   "job.ai.4": "Pages are built to open with the short answer.",
 
   "job.plan.link": "See a Week’s Plan",
@@ -62,5 +62,5 @@ export const JOBS_COPY = Object.freeze({
   "job.current.q": "“What if my prices change?”",
   "job.current.1": "Change a price on your site, and we change our pages to match.",
   "job.current.2": "A page you edited keeps your words.",
-  "job.current.3": "We also check which of your pages Google’s AI and ChatGPT link to.",
+  "job.current.3": "We also check which of your pages AI answers link to.",
 }) satisfies CopyPartition;

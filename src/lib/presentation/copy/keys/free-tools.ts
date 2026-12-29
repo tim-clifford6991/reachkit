@@ -68,7 +68,7 @@ export const FREE_TOOLS_COPY = Object.freeze({
 
   "tools.readable.name": "Can ChatGPT Read My Website?",
   "tools.readable.intro": "Enter your website. See what a text reader finds: what you sell, where, and for how much.",
-  "tools.readable.line": "See what ChatGPT can read on your website.",
+  "tools.readable.line": "See what there is for AI to read on your website.",
   "tools.readable.cta": "Check my website",
   "tools.readable.closed": "{site} asks our reader to stay out, so we didn’t read its pages. Its rules do let ChatGPT in.",
   "tools.readable.open": "ChatGPT May Read {site}",
@@ -98,7 +98,7 @@ export const FREE_TOOLS_COPY = Object.freeze({
   "tools.readable.text": "See the Text We Read",
   "tools.readable.note": "“May read” doesn’t mean “will mention”. We can’t see blocks set by your web host.",
   "tools.readable.other": "Is something stopping Google? Check that too.",
-  "tools.readable.next": "ChatGPT may read your website. Give it a page that answers a customer’s question.",
+  "tools.readable.next": "ChatGPT may read your website. Give AI a page that answers a customer’s question.",
   "tools.readable.next.fix": "Fix this first. Then add a page that answers a customer’s question.",
   "tools.readable.easy": "How to Make Your Website Easy to Read",
   "tools.readable.easy.line": "Write what you sell, where and what it costs as plain text. Words inside a picture aren’t text.\n\nUse one page for each thing you sell.",
