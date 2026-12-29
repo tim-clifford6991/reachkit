@@ -124,7 +124,7 @@ export const OFFER_COPY = Object.freeze({
   "pricing.faq.return.q": "When does the {price} offer end?",
   "pricing.faq.return.a": "On {endsOn}.\nStart by then and keep {price} while you stay.",
   // Under Pricing's questions: the way to the ones about the work, which How it works answers.
-  "pricing.faq.more": "See How the Work Gets Done",
+  "pricing.faq.more": "See More Questions and Answers",
   // FAQ entry on Pricing: one website.
   "pricing.faq.sites.q": "Does one plan cover more than one website?",
   "pricing.faq.sites.a": "Each plan covers one website and up to {weekPages} new pages a week.",
