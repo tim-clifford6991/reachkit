@@ -24,7 +24,7 @@ const { NO_KNOWLEDGE, founderAnswers } = await import("../../src/lib/site-profil
 const { promptProfile } = await import("../../src/lib/generate/voice/profile-block");
 const { textRowOf } = await import("../../src/lib/measure/text-store");
 const { buildKnowledge } = await import("../../src/lib/site-profile/knowledge/build");
-const { refreshKnowledge } = await import("../../src/lib/site-profile/knowledge/refresh");
+const { canReread, refreshKnowledge } = await import("../../src/lib/site-profile/knowledge/refresh");
 const { confirmedForWriting } = await import("../../src/lib/generate/voice/confirmed");
 const { allowedFacts, readAllFacts } = await import("../../src/lib/generate/pipeline/grounding");
 
@@ -330,13 +330,15 @@ describe("before a day's page is written, the facts are the site's own today", (
 
   it("an unchanged site makes no model call and stores no read", async () => {
     await refresh();
-    expect([llmMock.mock.calls.length, db.rows("fetches").length]).toEqual([0, 2]);
+    expect([llmMock.mock.calls.length, db.rows("fetches").length, db.rows("site_profiles")[0]!.refreshed_at === MONDAY]).toEqual([0, 2, false]);
   });
 
   it("a changed offer replaces the stored one, that page alone read again", async () => {
     expect(await handed()).toContain(FREE_SCAN);
     live[OFFER] = { html: html(FREE_PAGE) };
+    const untouched = () => structuredClone([db.rows("sites"), db.rows("scans")]), was = untouched();
     await refresh();
+    expect(untouched()).toEqual(was);
     const after = await handed();
     expect([after.includes(FREE_PAGE), after.includes("free scan"), JSON.stringify(db.rows("site_profiles")).includes("free scan")]).toEqual([true, false, false]);
     expect(llmMock.mock.calls.map(([, call]) => [call.site, call.input.page?.url])).toEqual([["site-profile", undefined], ["site-knowledge", OFFER]]);
@@ -349,6 +351,13 @@ describe("before a day's page is written, the facts are the site's own today", (
     live[OFFER] = answer;
     await refresh();
     expect([await handed(), llmMock.mock.calls.length]).toEqual([before, 0]);
+  });
+
+  it("the button is drawn where a press finds a page, and never for a site only a browser can draw", async () => {
+    const button = () => canReread({ siteId: "site-1", domain: "example.com" });
+    expect(await button()).toBe(true);
+    for (const row of db.rows("fetch_text")) row.text = "";
+    expect(await button()).toBe(false);
   });
 
   it("what the customer removed, switched off or wrote stays theirs", async () => {

@@ -298,7 +298,7 @@ async function measureAddress(a: { siteId: string; domain: string }): Promise<vo
   if (last?.domain === a.domain) return;
   // A pass still claimed for the address left has not begun measuring and stops at its own check; its row would hold this one.
   if (last?.status === "running") await (await import("../stuck")).finishScanLeftRunning(last.id);
-  console.log(JSON.stringify({ event: "first_pass_address_corrected", siteId: a.siteId, start: await startRemeasure({ siteId: a.siteId, domain: a.domain }) }));
+  console.log(JSON.stringify({ event: "first_pass_address_corrected", siteId: a.siteId, start: await startRemeasure({ siteId: a.siteId, domain: a.domain, owed: true }) }));
 }
 
 /** The site's address now. A failed read throws: the job retries rather than measure a stale address. */

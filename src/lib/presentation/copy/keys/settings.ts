@@ -71,8 +71,7 @@ export const SETTINGS_COPY = Object.freeze({
   "settings.business.facts.off": "Off",
   "settings.business.facts.none": "No page of your site has given us a fact to quote yet.",
 
-  // The last read, and the way to ask for another. The action is `remeasureNowAction`'s, so its
-  // refusals speak `setup.remeasure.*`. One setting line and its dialog: *Change* is named for its
+  // The last read, and the way to ask for another. The action is `readAgainAction`'s. One setting line and its dialog: *Change* is named for its
   // line, a list shows two and how many more.
   "settings.change.name": "Change {label}",
   "settings.close": "Close",
@@ -97,6 +96,9 @@ export const SETTINGS_COPY = Object.freeze({
   "settings.knowledge.questions": "What buyers ask",
   "settings.knowledge.from-you": "You told us",
   "settings.business.read-again": "Read My Site Again Now",
+  "settings.business.reading-again": "We’re reading your pages again, and Last read shows when it’s done. Pages you added since our last check are read on {date}.",
+  "settings.business.read-again.failed": "We couldn’t read your website this time. Check that it opens, then try again after {time}.",
+  "settings.business.read-again.next": "You can read your site again after {time}.",
 
   // ── The tab bar: Your business · Pages · Account. Account reuses `settings.account.title`.
   "settings.tabs.label": "Settings sections",
@@ -107,34 +109,29 @@ export const SETTINGS_COPY = Object.freeze({
   "settings.market.domain": "Your website",
   "settings.market.your-market": "Your market",
   // What a pass reads for this market, from the same stored rows the Competitors tab reads. A
-  // category change measures again right away.
-  "settings.market.consequence.market": "Read from your site. Change it and we check it again at once.",
-  // A saved category measures the market again right away.
+  // category change is checked at once, one change in 7 days.
+  "settings.market.consequence.market": "Read from your site. Change it if it isn’t right.",
   "settings.market.remeasuring": "Saved. We’re checking your market again now.",
-  // A changed website, market or country is measured at once, so none of these names a day.
-  "settings.market.category.starts-now": "Saving a new market starts a new check right away.",
+  // One change in 7 days is measured at once; a later one names Monday's check.
+  "settings.market.category.starts-now": "Saving a new market starts a new check, at most one in 7 days.",
   "settings.market.category.unchanged": "Saved. That’s your current market, so nothing changed.",
   "settings.market.category.cleared": "Saved. We’ll use the market we read from your site.",
-  "settings.market.domain.starts-now": "Saving a new website starts a new check right away.",
+  "settings.market.domain.starts-now": "Saving a new website starts a new check, at most one in 7 days.",
   "settings.market.domain.unchanged": "Saved. That’s your current website, so nothing changed.",
   "settings.market.place.none": "Nationwide or online",
-  "settings.market.place.starts-now": "Saving a new city or area checks your market and competitors there again right away. Any you set yourself stay.",
+  "settings.market.place.starts-now": "Saving a new area starts a new check, at most one in 7 days. Competitors you set yourself stay.",
   "settings.market.place.unchanged": "Saved. That’s your current answer, so nothing changed.",
   "settings.market.place.unplaced": "We couldn’t place this town, so results are for the whole country. Change it to one town and its state or region.",
   "settings.market.place.unread": "Nothing saved yet. We’ll read this from your website first.",
   "settings.market.place.refused": "That isn’t the name of a city or area, so it wasn’t saved. Type a name, like Austin, TX, not a ZIP code or postcode.",
   "settings.market.not-measured-yet": "Saved. The results you see are from before this change.",
-  "settings.market.saved.running": "Saved, but a check already running may miss this change. When it’s done, press Check My Market Now.",
+  "settings.market.saved.running": "Saved. If the check already running misses this change, another starts right after it.",
   "settings.market.saved.moved": "Saved, and we check your new website next. Your line to paste has changed: find it on Overview.",
-  "settings.market.saved.daily-limit": "Saved. You can check it after {time}, or wait for the next check.",
-  // The standalone control: the only plain way to start a pass early. What it does is said before
-  // it spends; a refused press reads the same two sentences the thin-market choice is refused with
-  // (`setup.remeasure.refused.*`), because the bound and the remedy are the same one.
-  "settings.market.remeasure.action": "Check My Market Now",
+  "settings.market.saved.monday": "Saved, and we check it on {date}. We check one change in any 7 days.",
+  "settings.market.saved.moved-monday": "Saved, and we check your new website on {date}. Your line to paste has changed: find it on Overview.",
   // The weekday is the weekly pass's own, read off the next check, never written in.
   "settings.market.checked": "Checked every {day}: {searches} searches, {questions} questions to AI, {competitors} competitors",
   "settings.market.next": "Next check {date}",
-  "settings.market.remeasure.started": "We’re checking your market again. Your pages follow when it’s done.",
   // `saveDomain` answers `unreachable` for a value that is
   // not a registrable domain and for one that does not resolve — one refusal, because the
   // customer's remedy is the same either way. A category save has no refusal: any non-empty string

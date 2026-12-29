@@ -6,7 +6,7 @@ import { copy } from "@/lib/presentation/copy";
 import type { BusinessItem, BusinessList, BusinessProfile } from "@/lib/site-profile/business/types";
 import { shownPlace } from "@/lib/locale/place";
 import { FOUNDER_QUESTIONS, type FounderAnswers, type KnowledgeBase } from "@/lib/site-profile/knowledge/types";
-import { formatDayDate, formatShortDay, SHELL_LOCALE } from "../_shell/format";
+import { formatDateTime, formatShortDay, SHELL_LOCALE } from "../_shell/format";
 import type { Half, MarketFigures } from "./market-figures";
 import type { SettingsModel } from "./model";
 import { WRITING_VOICE_OPTIONS } from "./voice-state";
@@ -138,7 +138,7 @@ function readCard(input: BusinessScreenInput): BusinessScreen["read"] {
     },
     { id: "things", label: copy("setup.business.questions"), value: listValue(FOUNDER_QUESTIONS.flatMap((question) => business.answers?.[question] ?? []), NONE_ADDED), change: true },
   ];
-  const on = profile.readAt === null ? null : formatDayDate(profile.readAt, input.timeZone);
+  const on = profile.readAt === null ? null : formatDateTime(profile.readAt, input.timeZone);
   const lastRead =
     on === null
       ? copy("settings.business.read-never")

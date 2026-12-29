@@ -10,7 +10,7 @@ export const REMEASURE_CATEGORY_FIELD = "category";
 
 export type RemeasureState =
   | { answer: "idle" }
-  /** The pass is queued; the revalidated shell shows its steps. */
+  /** The pass is queued, or the market saved for Monday; the revalidated shell says which. */
   | { answer: "started" }
   /** Nothing was started, and the line says why. */
   | { answer: "refused"; line: string };

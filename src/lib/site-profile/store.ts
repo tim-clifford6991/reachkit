@@ -145,6 +145,12 @@ export async function writeSiteProfile(p: SiteProfile): Promise<void> {
   invalidateReport(p.domain);
 }
 
+/** The site's pages were read again just now, whether or not any had changed. */
+export async function markSiteRead(domain: string): Promise<void> {
+  const { error } = await dbAdmin().from("site_profiles").update({ refreshed_at: new Date().toISOString() }).eq("domain", domain);
+  if (error) throw new Error(`site profile: could not mark ${domain} read: ${error.message}`);
+}
+
 /**
  * Seeds `sites.voice_text` from the profile's derived voice, and answers
  * whether it wrote.

@@ -28,7 +28,7 @@ export type MarketChangeState =
   /** Written, or already the stored answer. */
   | {
       answer: "saved";
-      /** What a changed website, market or country starts, as the card says it. Written on the server: the daily bound names a time in the site's own zone. */
+      /** What a changed website, market or country starts, as the card says it. Written on the server: Monday's check is dated in the site's own zone. */
       said?: string;
       /** Why nothing had to be measured: it is the answer already in force, or the field was cleared where the market is ReachKit's own. */
       note?: "unchanged" | "cleared";
@@ -39,15 +39,8 @@ export type MarketChangeState =
    *  retype it. */
   | { answer: "refused"; lineKey: MarketRefusalKey; value: string };
 
-/** The standalone control: the plain way to measure again, with no answer to change first. Its
- * refusals are the same two the thin-market choice is refused with, because the bound is the same
- * one. */
-export type MarketRemeasureState =
-  | { answer: "idle" }
-  | { answer: "started" }
-  | { answer: "refused"; line: string };
-
-export const MARKET_REMEASURE_INITIAL: MarketRemeasureState = { answer: "idle" };
+/** What a press of *Read My Site Again Now* answered. */
+export type ReadAgainState = { answer: "started"; said: string } | { answer: "refused"; line: string };
 
 /** `saveDomain`'s refusals, a map for the reason the five below are one: a new refusal in the engine
  * is a compile error here rather than a refusal that says nothing. */

@@ -8,6 +8,7 @@
 import { cache } from "react";
 import type { CopyKey } from "@/lib/presentation/copy";
 import { requireSetUpAccount } from "../_session/account";
+import { remeasureRefusal } from "./written";
 
 /** The release notice whose arm carries the choice. */
 export const MARKET_TOO_SMALL: CopyKey = "setup.release.market-too-small";
@@ -31,6 +32,15 @@ export const readCategoryChoice = cache(async function readCategoryChoice(): Pro
   ]);
   type Profile = NonNullable<Parameters<typeof broaderCategories>[0]["profile"]>;
   return { suggestions: broaderCategories({ category: confirmed ?? null, profile: storedProfile<Profile>(report) }) };
+});
+
+/** What the too-small notice says in place of its request while a market, website, country or area saved since the last check waits for Monday; `null` where none does.
+ *  The notice is drawn only while no check runs. */
+export const readSavedChange = cache(async function readSavedChange(): Promise<string | null> {
+  const { siteId, timeZone } = await requireSetUpAccount();
+  const { declaredAnswers, measuredAnswers, pendingChanges } = await import("@/lib/market/changes");
+  const [declared, measured] = await Promise.all([declaredAnswers(siteId), measuredAnswers(siteId)]);
+  return pendingChanges({ declared, measured }).some((change) => change.kind !== "rivals") ? remeasureRefusal({ started: false, because: "weekly_limit" }, timeZone, "save") : null;
 });
 
 /** The profile a stored report carries, or `null`. Read defensively: a blob

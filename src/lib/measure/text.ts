@@ -69,10 +69,10 @@ async function customerPages(
   return withoutOurPages(pages, await readOurPages(whose));
 }
 
-/** Every page measured for `siteId` as rendered text; with `newest`, only each page's newest reads (`newestText`).
+/** Every page measured for `siteId` as rendered text; with `newest`, only each page's newest reads (`newestText`), and with `recent` too, off the newest scans alone.
  *  Indexed reads of `scans` and `fetches`; no fetch, no write. */
 export async function readMeasuredText(a: { siteId: string; recent?: number; newest?: true } & TextRead): Promise<MeasuredText[]> {
-  if (a.newest) return customerPages(await newestText(a.siteId), a, { siteId: a.siteId });
+  if (a.newest) return customerPages(await newestText(a.siteId, undefined, a.recent), a, { siteId: a.siteId });
   const { scanIds } = await horizon(a);
   return customerPages(scanIds.length === 0 ? [] : await textOfScans(scanIds), a, { siteId: a.siteId });
 }
@@ -103,17 +103,10 @@ const NEWEST_ROWS = 2, ROUNDS = 3;
 /** Each page as it stands now: its newest reads with text across every scan of the site and the free scans of its
  *  domain, whichever scan last read it (a re-run inside the own-page window reads only a few pages again). The listing
  *  is payload-free, newest first, paged; the text is fetched by key for the kept rows only; `url` narrows it to one page. */
-async function newestText(siteId: string, url?: string): Promise<MeasuredText[]> {
-  const { scanIds } = await horizon({ siteId });
-  if (scanIds.length === 0) return [];
+async function newestText(siteId: string, url?: string, recent?: number): Promise<MeasuredText[]> {
   const client = dbAdmin();
-  const byPage = new Map<string, Listed[]>();
-  for (const row of await listed(client, scanIds, url)) {
-    const page = row.cache_key.replace(/\/+$/, "");
-    byPage.set(page, [...(byPage.get(page) ?? []), row]);
-  }
   const out: MeasuredText[] = [];
-  let open = [...byPage.values()];
+  let open = await readsByPage(client, siteId, url, recent);
   for (let round = 0; round < ROUNDS && open.length > 0; round++) {
     const take = (reads: readonly Listed[]) => reads.slice(round * NEWEST_ROWS, (round + 1) * NEWEST_ROWS);
     const stored = await storedText(client, open.flatMap(take));
@@ -121,6 +114,30 @@ async function newestText(siteId: string, url?: string): Promise<MeasuredText[]>
     open = open.filter((reads) => take(reads).every((row) => !stored.get(row.id)?.text));
   }
   return out.sort(compareMeasuredText);
+}
+
+/** Each page's listed reads, newest first. */
+async function readsByPage(client: ReturnType<typeof dbAdmin>, siteId: string, url?: string, recent?: number): Promise<Listed[][]> {
+  const { scanIds } = await horizon({ siteId, ...(recent === undefined ? {} : { recent }) });
+  if (scanIds.length === 0) return [];
+  const byPage = new Map<string, Listed[]>();
+  for (const row of await listed(client, scanIds, url)) {
+    const page = row.cache_key.replace(/\/+$/, "");
+    byPage.set(page, [...(byPage.get(page) ?? []), row]);
+  }
+  return [...byPage.values()];
+}
+
+/** Whether `fits` holds for the customer's pages as the `recent` newest scans last read them. The first few texts almost always
+ *  answer, so `all` are read only where they do not: a screen cannot afford every page's text for a yes or no. */
+export async function anyNewestText(a: { siteId: string; recent: number; first: number }, fits: (pages: MeasuredText[], all: boolean) => boolean): Promise<boolean> {
+  const client = dbAdmin();
+  const reads = (await readsByPage(client, a.siteId, undefined, a.recent)).flatMap((page) => page.slice(0, NEWEST_ROWS)).filter((read) => read.source === OWN_FETCH_SOURCE);
+  const some = async (part: readonly Listed[], all: boolean) => {
+    const texts = [...(await storedText(client, part)).values()].filter((text) => text !== null);
+    return fits(await customerPages(texts, { customerOnly: true }, { siteId: a.siteId }), all);
+  };
+  return (await some(reads.slice(0, a.first), reads.length <= a.first)) || (reads.length > a.first && (await some(reads, true)));
 }
 
 /** One page's newest stored read that has text, customer pages only: the read a recorded passage is checked on. */
