@@ -1,6 +1,7 @@
 // Which headline each public address's share picture carries, and the picture's own address.
 import { copy } from "@/lib/presentation/copy";
 import { ANSWERS, COMPARISONS, TEARDOWNS } from "../_library";
+import { STATISTICS } from "../_library/statistics";
 import { TOOLS } from "../tools/_check/tools";
 import { pictureVersion } from "./picture";
 
@@ -18,6 +19,7 @@ const HEADLINES: ReadonlyMap<string, string> = new Map([
   ...TOOLS.map((t) => [t.path, copy(t.name)] as const),
   ["/compare", copy("compare.title", { count: COMPARISONS.length })],
   ["/teardowns", copy("teardowns.title")],
+  [STATISTICS.path, STATISTICS.title],
   ...COMPARISONS.map((c) => [`/compare/${c.slug}`, c.heading ?? c.title] as const),
   ...TEARDOWNS.map((t) => [`/teardowns/${t.slug}`, t.title] as const),
   ...ANSWERS.map((a) => [`/answers/${a.slug}`, a.title] as const),

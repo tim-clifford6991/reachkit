@@ -1,8 +1,8 @@
 // SPEC §6 *Write targets in the buyer's words*.
 //
 // A market's category and synonyms are what ReachKit calls the market, not what its buyer types. One
-// small-tier call a pass, before the fit judgement, writes the searches a buyer types for the job's problems
-// and buying decisions, from the buyer, the job and what the site's own pages state. An unavailable model or
+// small-tier call a pass, before the fit judgement, writes the searches a buyer types for their needs around
+// the job and their buying decisions, from the buyer, those needs and what the site's own pages state. An unavailable model or
 // a reached cap writes none.
 import type { Locale } from "@/lib/locale/locales";
 import { z } from "zod";
@@ -21,12 +21,12 @@ const WRITTEN_SCHEMA = z.strictObject({
 });
 
 const WRITE_TASK = [
-  "Write the searches this business's buyers type into Google, or ask an AI assistant, in the buyer's own words, when they have a problem it solves.",
-  "Start from `buyer`, the `job` they need done, and `problems` and `services`, which the business's own pages state. Spread the searches over the different problems, never several ways to say one. `category` is the vendor's name for the market: one start among these, copied only where buyers really say it.",
+  "Write the searches this business's buyers type into Google, or ask an AI assistant, in the buyer's own words, for what they have to solve around what it sells.",
+  "Start from `needs`, what this `buyer` has to solve: spread the searches over them, one on each before a second on any. Then the `job` they hire it for, and `problems` and `services`, which the business's own pages state. Never several ways to say one.",
   "`covered` is what the business's pages already answer or will: write nothing one of those answers.",
-  `Give at least ${BUYER_SEARCHES.minProblems} \`problems\`: a how-to or a why about the pain itself, as someone who has never heard of the category would type it, naming the everyday things they use. Put first at least ${BUYER_SEARCHES.minTasks} tasks they do themselves around what they buy, each a short whole how-to such as 'how to stop a tap dripping' or 'how to keep bread fresh', and fewer only where they do none. What such a job costs, and why, is one of their problems wherever \`services\` or \`problems\` hold what answers it.`,
+  `Give at least ${BUYER_SEARCHES.minProblems} \`problems\`: a how-to or a why about the need itself, as someone who has never heard of this business would type it, naming the everyday things they use. Put first at least ${BUYER_SEARCHES.minTasks} tasks they do themselves around what they buy, each a short whole how-to such as 'how to stop a tap dripping' or 'how to keep bread fresh', and fewer only where they do none. What such a job costs, and why, is one of their problems wherever \`services\` or \`problems\` hold what answers it.`,
   "Give `decisions`, at least one on each: what they type to decide what to buy, before they pick a seller — the types there are, how those differ, what to look for, what it costs, how long it takes, whether to do it themselves or hire, the mistakes to avoid, how to choose — naming what they are buying in their everyday words.",
-  `At most ${BUYER_SEARCHES.max} in all. Each is ${BUYER_SEARCHES.minWords + 1} to ${BUYER_SEARCHES.aimWords} lowercase words, never a sentence about their situation, names neither the product nor a rival, and no two ask the same question.`,
+  `At most ${BUYER_SEARCHES.max} in all. Each is ${BUYER_SEARCHES.minWords} to ${BUYER_SEARCHES.aimWords} lowercase words, never a sentence about their situation, names neither the product nor a rival, and no two ask the same question.`,
 ].join(" ");
 
 function shaped(text: string): string | null {
@@ -52,10 +52,10 @@ export async function writeBuyerSearches(
     input: {
       task: WRITE_TASK,
       buyer: a.market.buyer,
+      needs: (a.market.needs ?? []).map((need) => need.term),
       job: a.market.job,
       problems: stated("problem"),
       services: [...new Set([...stated("offering"), ...(a.sells ?? [])])],
-      category: a.market.category,
       covered: [...new Set(a.covered.map(queryKey))].filter((text) => text !== "").slice(0, BUYER_SEARCHES.coveredMax),
     },
     schema: WRITTEN_SCHEMA,

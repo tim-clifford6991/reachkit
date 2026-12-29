@@ -18,7 +18,7 @@ import { brandOf } from "@/lib/market/questions/select";
 import { queryKey, topTenRowsOf } from "@/lib/opportunities/cluster";
 import { readOpportunity, type OpportunityRow } from "@/lib/opportunities/row";
 import { opportunityStore } from "@/lib/opportunities/store";
-import type { Evidence, PageAudience } from "@/lib/opportunities/types";
+import type { Evidence } from "@/lib/opportunities/types";
 import { readScanReport, type StoredReport } from "@/lib/scan/report";
 import { cachedSerp } from "@/lib/vendors/dataforseo/serp";
 
@@ -28,12 +28,11 @@ const SCHEMA = z.strictObject({
       i: z.number().int(),
       angles: z.array(ANGLE_SCHEMA),
       look: z.array(z.string()).default([]),
-      audience: z.strictObject({ who: z.string(), differs: z.array(z.string()) }).nullable().default(null),
     })
   ),
 });
 
-const taskIn = (language: Language): string => [`Each of \`searches\` is a page this business will write this week. For each, give \`angles\`: ${ANGLE_ASK.pages}`, ANGLE_ASK.title(language), "A search with `news` is a page on that event: its title leads with `news.event` and a figure `news.claims` state, then the reader's outcome (\"{Event} Cut {What} {Figure}: How to …\"), and never this business's product, cadence or method.", "Give each search `look`: three Google searches, in this site's language and country (`locale`, else US English), each for the page that owns one fact this page will state on its own subject, the guide or documentation of the platform or maker the subject depends on, the original study or data behind a figure, a public body's or trade body's advice. Word it as the person that page is written for would type it today: the owner's name, then in plain words what they want to do or know about the subject, with no program, feature or document name that may have changed, and never as an article that sells on the subject; for a page that compares named products, a fact from or about one of them; for a page on how to do something, one thing the reader does, sets or measures on the way, or what to do when it fails, from whoever makes the thing or sets the rule.", "Give each search `audience`: null, or, where the search itself names a group of buyers, `who`, that group in the search's own words, and `differs`, two to four points of at most fifteen words, each on what that group must do, pay, choose or watch for on this subject that other buyers need not: a duty the law puts on them, another order size or time, another risk. A point that stays true with another group's name in its place is not one, and where you cannot name two real ones `audience` is null. Never give a group the search does not name."].join(" ");
+const taskIn = (language: Language): string => [`Each of \`searches\` is a page this business will write this week. For each, give \`angles\`: ${ANGLE_ASK.pages}`, ANGLE_ASK.title(language), "A search with `news` is a page on that event: its title leads with `news.event` and a figure `news.claims` state, then the reader's outcome (\"{Event} Cut {What} {Figure}: How to …\"), and never this business's product, cadence or method.", "Give each search `look`: three Google searches, in this site's language and country (`locale`, else US English), each for the page that owns one fact this page will state on its own subject, the guide or documentation of the platform or maker the subject depends on, the original study or data behind a figure, a public body's or trade body's advice. Word it as the person that page is written for would type it today: the owner's name, then in plain words what they want to do or know about the subject, with no program, feature or document name that may have changed, and never as an article that sells on the subject; for a page that compares named products, a fact from or about one of them; for a page on how to do something, one thing the reader does, sets or measures on the way, or what to do when it fails, from whoever makes the thing or sets the rule."].join(" ");
 const retryIn = (language: Language): string => [
   taskIn(language),
   "Each search's `rejected` angles failed the `gates` named: term, it does not lead with the search's main noun phrase; banned, a hype word, a trope or a word said twice; year, it carries a year; claim, a clause about this business after the search's words, with or without a break, what it sells or promises, or a buyer the site does not state; promise_figure, a price leading a page not about price, or a news page's title without its event and a figure its claims state; pattern, the pattern does not fit the search; names, it names what no source writes; rival, it names a rival the search does not; restates, it adds nothing to the search; ask, it drops a word the search asks for, or the question it asks; list, the search asks for the best or top of a thing and the title is not that list; fact, its passage was not shown. Give new angles that pass them.",
@@ -112,12 +111,11 @@ async function angleTitles(c: CostContext, siteId: string, rows: readonly Opport
     });
   const shown = (search: (typeof searches)[number], i: number) => ({ i, search: search.query, ...(search.ranks.length === 0 ? {} : { ranks: search.ranks }), ...(context(search).hot === undefined ? {} : { news: context(search).hot }) });
   const proposed = new Map<number, ProposedAngle[]>();
-  const kept = new Map<number, NonNullable<ReturnType<typeof pickAngle>>>(), looks = new Map<number, string[]>(), audiences = new Map<number, PageAudience | null>();
+  const kept = new Map<number, NonNullable<ReturnType<typeof pickAngle>>>(), looks = new Map<number, string[]>();
   const take = (answer: Awaited<ReturnType<typeof ask>>): void => {
     if (answer.kind === "unmeasured") return;
-    for (const { i, angles, look, audience } of answer.value.titles) {
+    for (const { i, angles, look } of answer.value.titles) {
       const search = searches[i];
-      if (!audiences.has(i)) audiences.set(i, audienceOf(audience));
       if (search !== undefined && !looks.has(i) && look.length > 0) looks.set(i, look.map((each) => each.trim()).filter(Boolean).slice(0, RESEARCH.looks));
       if (search === undefined || kept.has(i)) continue;
       proposed.set(i, [...(proposed.get(i) ?? []), ...angles]);
@@ -146,7 +144,7 @@ async function angleTitles(c: CostContext, siteId: string, rows: readonly Opport
   for (const [i, search] of searches.entries()) {
     const read = readOpportunity(search.row).evidence;
     if (search.query.trim() === "" || (read.family !== "write" && read.family !== "earn")) continue;
-    const evidence = { ...read, titledFor: pass, lookFor: looks.get(i) ?? read.lookFor ?? [], audience: audiences.has(i) ? audiences.get(i)! : (read.audience ?? null) };
+    const evidence = { ...read, titledFor: pass, lookFor: looks.get(i) ?? read.lookFor ?? [] };
     const stored = (search.row.title ?? "").trim();
     // A stored claim is challenged by the best angle that neither claims nor restates its search, wherever the model ranked it.
     const unclaimed = storedFaults(stored, context(search)).includes("claim") ? repairedAngle((proposed.get(i) ?? []).filter((each) => claimsNothing(angleGates(each, context(search)))), context(search)) : null;
@@ -163,12 +161,6 @@ async function angleTitles(c: CostContext, siteId: string, rows: readonly Opport
     titled += 1;
   }
   return { titled, unreached: searches.filter((_, i) => !proposed.has(i)).map((search) => search.query), fallback };
-}
-
-/** An audience with fewer than two points of its own is none: its page would only swap the group's name. */
-function audienceOf(given: PageAudience | null): PageAudience | null {
-  const who = given?.who.trim() ?? "", differs = (given?.differs ?? []).map((point) => point.trim()).filter(Boolean).slice(0, 4);
-  return who === "" || differs.length < 2 ? null : { who, differs };
 }
 
 /** What a stored title fails of the gates an angle is ranked by. */

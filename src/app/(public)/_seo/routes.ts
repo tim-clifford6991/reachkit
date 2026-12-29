@@ -38,6 +38,7 @@ import { priceAt } from "@/lib/account/offer/launch";
 import { now } from "@/lib/config/now";
 import type { CopyKey } from "@/lib/presentation/copy";
 import { ANSWERS, COMPARISONS, TEARDOWNS } from "../_library";
+import { STATISTICS } from "../_library/statistics";
 
 export interface PublicRouteSeo {
   /** The route as `BUILD.md` §3 spells it — `{param}`, not `[param]`. */
@@ -155,6 +156,13 @@ export const PUBLIC_ROUTE_SEO = Object.freeze({
     description: "meta.article.description",
     indexable: true,
     addresses: () => ANSWERS.map((a) => `/answers/${a.slug}`),
+  },
+  statistics: {
+    route: STATISTICS.path,
+    title: "meta.article.title",
+    description: "meta.article.description",
+    indexable: true,
+    vars: { title: STATISTICS.title, description: STATISTICS.description },
   },
   tools: {
     route: "/tools",
