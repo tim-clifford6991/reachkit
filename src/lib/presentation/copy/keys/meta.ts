@@ -50,7 +50,7 @@ export const META_COPY = Object.freeze({
    *  is declared so that the owner's sentence has to spend it. */
   /** `/scans` — indexed, unlike the reports it lists (SPEC §2 Gallery lists every report). */
   "meta.scans.title": "Visibility Reports · ReachKit",
-  "meta.scans.description": "See how easily buyers find each business, on Google and in AI answers. Each has a Visibility Score.",
+  "meta.scans.description": "See how easily buyers find each business, on Google and in AI answers. Compare their Visibility Scores.",
   // The two pages that say how the product works and who builds it.
   "meta.how.title": "How It Works · ReachKit",
   "meta.how.description": "We learn your business and see who buyers find. We write your pages and put them live every week.",
