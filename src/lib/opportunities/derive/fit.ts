@@ -12,6 +12,7 @@ import { TOPIC_FIT } from "@/lib/config/constants";
 import type { CostContext } from "@/lib/costs";
 import { llm } from "@/lib/llm";
 import type { MarketConclusion } from "@/lib/market/infer/types";
+import { BUSINESS_KINDS } from "@/lib/market/kinds";
 import type { NeedRows } from "@/lib/market/questions/market-set";
 import { localTo } from "@/lib/market/questions/measured";
 import type { Profile } from "@/lib/market/questions/profile";
@@ -178,11 +179,12 @@ async function judgeBatch(c: CostContext, a: FitAsk): Promise<FitRead> {
           rivals: a.market.rivals.map((rival) => rival.name || rival.domain),
         };
 
-  // Need rows are read for the whole country, so where the business serves one place only those asked of it stand as its buyer's need.
-  const place = a.locale?.place;
+  // Need rows are read for the whole country, so a business of one place has only those naming it as its buyer's need, and none while its place is unknown.
+  const place = a.locale?.place, kind = a.market?.kind;
+  const ofBuyer = (search: string) => (place === undefined ? kind !== undefined && !BUSINESS_KINDS[kind].placed : localTo(search, place));
   const needsIn = (of: readonly number[]) => (a.needs ?? []).flatMap(({ need, rows }) => {
     const keys = new Set([need, ...rows.map((row) => row.keyword)].map(queryKey));
-    const held = of.filter((i) => keys.has(queryKey(searches[i]!.query)) && (place === undefined || localTo(searches[i]!.query, place)));
+    const held = of.filter((i) => keys.has(queryKey(searches[i]!.query)) && ofBuyer(searches[i]!.query));
     return held.length === 0 ? [] : [{ need, searches: held }];
   });
   const ask = (of: readonly number[], titled: number, needs = needsIn(of)) => llm(c, {
