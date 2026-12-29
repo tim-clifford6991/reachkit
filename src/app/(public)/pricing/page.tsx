@@ -14,7 +14,8 @@
 // price from the launch rule at build.
 import React from "react";
 import type { Metadata } from "next";
-import { BadgeCheck, CalendarClock, CircleStop, Clock4, Gift, Globe, Pen, ShieldCheck, Store, TrendingUp, type LucideIcon } from "lucide-react";
+import Link from "next/link";
+import { CalendarClock, Gift, Globe, ShieldCheck, TrendingUp, type LucideIcon } from "lucide-react";
 import { Surface } from "@/ui/layout";
 import { WEEK_PLAN } from "@/lib/config/constants";
 import { turnedKey } from "@/lib/free-page/turn";
@@ -78,21 +79,10 @@ function phased(): readonly Question[] {
   return [rise, { q: "pricing.faq.return.q", a: "pricing.faq.return.a", icon: CalendarClock, vars, phased: true }];
 }
 
-/** The questions asked before paying, in the landing's words. */
+/** The questions about money, refund and the plan; those about the work are answered on How it works. */
 function questions(): readonly Question[] {
-  const landing = (id: string, icon: LucideIcon, vars?: Question["vars"]): Question => ({
-    q: `landing.faq.${id}.q` as CopyKey,
-    a: `landing.faq.${id}.a` as CopyKey,
-    icon,
-    vars,
-  });
   return [
-    { ...landing("trial", Gift), a: turnedKey("landing.faq.trial.a") },
-    landing("approve", Pen),
-    landing("true", BadgeCheck),
-    landing("results", Clock4),
-    landing("stop", CircleStop),
-    landing("any", Store),
+    { q: "landing.faq.trial.q", a: turnedKey("landing.faq.trial.a"), icon: Gift },
     { q: "pricing.faq.sites.q", a: "pricing.faq.sites.a", icon: Globe, vars: weekPages },
     ...phased(),
     { q: "pricing.faq.refund.q", a: "pricing.faq.refund.a", icon: ShieldCheck, vars: offerSlots(now()) },
@@ -160,6 +150,9 @@ export default function PricingPage(): React.JSX.Element {
               return item.phased === true ? <ByLaunch key={item.q} served={launchState(now())} launch={question} after={null} /> : question;
             })}
           </div>
+          <Link href="/how-it-works#faq" prefetch={false} className="link link-primary inline-flex min-h-6 items-center self-start justify-self-start">
+            {copy("pricing.faq.more")}
+          </Link>
         </Section>
 
         <div className={`${INNER} pb-16`}>
