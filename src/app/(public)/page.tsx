@@ -1,5 +1,5 @@
 // The landing (docs/DESIGN.md *Landing order*, board PubLanding): the hero's scan and Start, one week of the work,
-// the score, the four chapters, the guarantee, the three bills, the to-do list and the offer card it ends on. Every Start goes to the card's `#offer`, which opens the checkout.
+// the score, the four chapters, the guarantee, the three bills, the to-do list and the offer card it ends on. The hero's Start and the card's both open the checkout.
 //
 // A Server Component, served static: it reads no session, no cookie and no query. A
 // refusal's `?problem=&value=` is read in the browser; `/scan/refused` serves the same page per
@@ -27,7 +27,7 @@ import { staticMetadata } from "./_seo/metadata";
 import { JsonLd, homeSchemas } from "./_seo/structured";
 import { marked } from "./_library/head";
 import { START_ID } from "./_library/parts";
-import { GuaranteeCard, ScoreTeaser, ShortGuarantee, Start } from "./_offer/asks";
+import { GuaranteeCard, HeroOffer, ScoreTeaser } from "./_offer/asks";
 import { startCheckout } from "./pricing/actions";
 import { PriceHeading, PricingCard } from "./scan/[domain]/_modules/pricing";
 
@@ -38,8 +38,9 @@ const offer = (): readonly string[] => [turned("landing.hero.offer.free"), turne
 const PAGE_NAME = "landing";
 const WORK_ID = "work";
 const WORK_HEADING_ID = "work-h";
-/** Every Start here goes to the price panel on this page. */
+/** The price panel on this page. */
 const OFFER = "#offer";
+const START = startCheckout.bind(null, "landing");
 
 const SECTION = "border-t border-base-300 py-16 lg:py-24";
 const INNER = "rise mx-auto w-full max-w-6xl px-4";
@@ -140,10 +141,7 @@ export default function LandingPage(props: {
                 ))}
               </ul>
               <p className="divider text-base-content/70 my-0 w-full text-sm">{copy("landing.hero.or")}</p>
-              <div className="flex w-full flex-col items-center gap-2">
-                <Start offer={OFFER} className="btn-primary btn-block min-h-11" />
-                <ShortGuarantee />
-              </div>
+              <HeroOffer action={START} />
               <Suspense fallback={null}>
                 <HeroProof />
               </Suspense>
@@ -227,7 +225,7 @@ export default function LandingPage(props: {
             <h2 className={SECTION_HEADING}>
               <PriceHeading />
             </h2>
-            <PricingCard startAction={startCheckout.bind(null, "landing")} scanFirst={`#${START_ID}`} firstPage={false} />
+            <PricingCard startAction={START} scanFirst={`#${START_ID}`} firstPage={false} />
           </div>
         </section>
       </main>

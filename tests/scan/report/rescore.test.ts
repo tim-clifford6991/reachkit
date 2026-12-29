@@ -38,6 +38,14 @@ describe("gusto.com's scan of 8 October (issue 1418): measured off Cloudflare's 
     expect(db.written).toHaveLength(1);
   });
 
+  it("a step's stored answer that comes back with its keys in another order is still what the guard judged: written once", async () => {
+    const flip = (v: unknown): unknown => (Array.isArray(v) ? v.map(flip) : typeof v === "object" && v !== null ? Object.fromEntries(Object.entries(v).reverse().map(([k, m]) => [k, flip(m)])) : v);
+    const { store } = storeOf([fixture("gusto.com")]);
+    const run = () => rescoreStored(store, apply, async (_name, body) => flip(JSON.parse(JSON.stringify((await body()) ?? null))) as Awaited<ReturnType<typeof body>>);
+    expect(await run()).toMatchObject({ scansChanged: 1, scansWritten: 1, scansLeft: 0, held: null });
+    expect(await run()).toMatchObject({ scansChanged: 0, scansWritten: 0 });
+  });
+
   it("a scan written after it was read is left alone and counted", async () => {
     const db = storeOf([fixture("gusto.com")]);
     const store: RescoreStore = { ...db.store, writeScan: async () => false };

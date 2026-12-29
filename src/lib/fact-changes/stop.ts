@@ -222,9 +222,12 @@ async function stopVersions(siteId: string, versions: readonly Version[], by: Ac
 /** The arm of `mail.weekly.fact.*` that says what changed, and its slots. */
 type Said = { arm: "now"; vars: { page: string; new: string } } | { arm: "gone"; vars: { page: string; old: string } } | { arm: "settings"; vars: { old: string } };
 
-/** Where the business changed the fact and its words, cut whole at a word and never reworded. The line closes the quote with its own full stop. */
+/** Its words, cut whole at a word and never reworded. The line closes the quote with its own full stop. */
+const quoted = (text: string): string => clip(text.replace(/\.\s*$/, ""));
+
+/** Where the business changed the fact and its words. */
 function saidOf(fact: FactSet): Said {
-  const quoted = (text: string) => clip(text.replace(/\.\s*$/, "")), old = quoted(fact.old);
+  const old = quoted(fact.old);
   if (fact.settings) return { arm: "settings", vars: { old } };
   const path = new URL(fact.source).pathname, page = path === "/" ? copy("mail.weekly.fact.home") : path;
   return fact.now === "" ? { arm: "gone", vars: { page, old } } : { arm: "now", vars: { page, new: quoted(fact.now) } };
@@ -234,6 +237,8 @@ function saidOf(fact: FactSet): Said {
 export interface FactRow {
   key: string;
   said: Said;
+  /** The old figure or item, quoted: all that tells one dropped change from another. */
+  old: string;
   /** `going` is past its window and not yet out; `dropped` was set aside by ReachKit; `left` has only pages left for the customer. */
   stands: "waiting" | "going" | "changed" | "stopped" | "dropped" | "left";
   /** A press would stop something, as `previewSet` judges it. */
@@ -270,7 +275,7 @@ async function rowsOf(sets: readonly FactSet[], scanId: string, since: number): 
     if (n === 0 && !stopped && !dropped && (set.scan !== scanId || !left.some((page) => page.draftId === null || page.outcome === "left:edited"))) return [];
     const open = waiting.some((page) => version(page)?.state === "in_review"), over = set.at !== null && set.at.getTime() <= Date.now();
     return [{
-      key: set.key, said: saidOf(set), n, at: set.at, zone: set.zone,
+      key: set.key, said: saidOf(set), old: quoted(set.old), n, at: set.at, zone: set.zone,
       stands: n === 0 ? (stopped ? "stopped" : dropped ? "dropped" : "left") : waiting.length === 0 ? "changed" : open && !over ? "waiting" : "going",
       stoppable: open,
       changed: set.changed.filter((page) => pages.some((each) => each.draftId === page.draftId)),
@@ -337,7 +342,7 @@ export async function factsNow(siteId: string): Promise<{ facts: FactRow[]; riva
   const pass = scans.data?.[0];
   if (pass === undefined || sets.length === 0) return { facts: [], rival: null };
   const [facts, rival] = await Promise.all([rowsOf(sets, pass.id, Date.parse(pass.created_at)), rivalRow(sets, siteId, pass.id)]);
-  // Every dropped change reads the same one sentence, so it is said once.
-  const dropped = facts.find((fact) => fact.stands === "dropped");
-  return { facts: facts.filter((fact) => fact.stands !== "dropped" || fact === dropped), rival };
+  // One old wording dropped from two pages of the site reads the same, so it is said once.
+  const dropped = new Map(facts.filter((fact) => fact.stands === "dropped").map((fact) => [fact.old, fact.key]));
+  return { facts: facts.filter((fact) => fact.stands !== "dropped" || dropped.get(fact.old) === fact.key), rival };
 }

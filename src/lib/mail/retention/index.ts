@@ -87,8 +87,8 @@ export async function sendCancellation(userId: string, now: Date = new Date()): 
   if (offline === undefined) return withheld(kind, userId, event, "hosting-unread");
   const touch = { kind, userId, column: "cancellation_mailed_at", now, before: at } as const;
   if (accessEndedAt(account.access, now) !== null) {
-    // While Stripe retries, a payment can still restore access, so this mail stays due: a paid retry owes the end date.
-    if (account.access.plan_status === "past_due") return notDue(kind, userId);
+    // Until Stripe ends the plan a payment can still restore access, its date stored after its status, so this mail stays due.
+    if (account.access.plan_status !== "canceled") return notDue(kind, userId);
     // With pages hosted, the hosting notice is this moment's one mail: the stamp is taken and nothing is sent.
     if (offline !== null) {
       await store.claimAccount(userId, touch.column, now, at);

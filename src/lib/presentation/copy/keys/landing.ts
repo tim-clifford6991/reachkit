@@ -13,7 +13,10 @@ export const LANDING_COPY = Object.freeze({
   "compare.title.mark": "ReachKit",
   "tools.title.mark": "Free",
   "gallery.heading.mark": "in the Open",
-  "landing.hero.or": "or",
+  "landing.hero.or": "or have it all done for you",
+  /** The hero's paid offer: what is bought, and the button that opens the checkout. */
+  "landing.hero.paid": "Up to {weekPages} new pages, live every week",
+  "landing.hero.paid.start": "Put My Pages Live",
   /** The two lines under Start, one tick each. */
   "landing.hero.offer.free": "Free report. Free first page.",
   "landing.hero.offer.quick": "No account. Under a minute.",
