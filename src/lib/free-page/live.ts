@@ -8,7 +8,7 @@ import { slugify } from "@/lib/opportunities/derive/candidate";
 import { opportunityStore } from "@/lib/opportunities/store";
 import { INTERRUPTED, stopReasonOf, UNSEEN, WEBSITE_LEFT } from "@/lib/publish/record/needs-you";
 import { isDomainRemoved } from "@/lib/scan/removal";
-import { changeIdle, finishedPage, insertVisit, pageRowFor, TIER, visitOf } from "./store";
+import { changeIdle, finishedPage, insertVisit, OWNERS, pageRowFor, TIER, visitOf } from "./store";
 
 /** No scan has it: read with it, a website's row is the one everyone gets. */
 const NOBODY = "00000000-0000-4000-8000-000000000000";
@@ -69,10 +69,11 @@ export async function pageGoesFirst(siteId: string): Promise<boolean> {
   return bought !== null && (await pageToCome(siteId, bought)) !== null && !(await onOwnSite(siteId, bought.page));
 }
 
-/** Whether the bought page was asked for on the visit it was bought from, so its buyer has read it. One made for someone else comes on a visit with no lead. */
+/** Whether the bought page was asked for on the visit it was bought from, or sent to them by the owner, so its buyer has read it. One made for someone else comes on a visit with no lead. */
 export async function readBeforeBuying(siteId: string): Promise<boolean> {
   const bought = await boughtPage(siteId);
   if (bought === null || bought.unseen) return false;
+  if ((await visitOf(bought.scanId))?.cameFrom === OWNERS) return true;
   const { data, error } = await dbAdmin().from("leads").select("id").eq("scan_id", bought.scanId).limit(1);
   if (error !== null) throw new Error(`free-page.readBeforeBuying: ${error.message}`);
   return data.length > 0;

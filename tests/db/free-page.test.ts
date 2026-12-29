@@ -1,6 +1,5 @@
 // The free first page on the real schema: what is paid once is paid once, and no one is shown what another person gave.
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
-import type { FirstPageInput, FirstPageResult } from "@/lib/first-page";
 import { applyEnvFixture } from "../mail/env-fixture";
 import { sendCalls, sendMock } from "../mail/leads/send-mock";
 import { applyMigrations, loopbackFetch, psql, psqlRows, resetSchema, REST_URL, SERVICE_ROLE_KEY, reloadRestSchema } from "./substrate";
@@ -14,31 +13,7 @@ const { written, told, read, opens, during, jar } = vi.hoisted(() => ({ jar: new
 vi.mock("@/lib/mail/send", () => sendMock());
 vi.mock("next/headers", async () => (await import("../journeys/harness")).nextHeaders(jar));
 vi.mock("@/lib/egress", async (original) => ({ ...(await original<object>()), resolvesInDns: async (host: string) => !["only-www.com", "nowhere.com", "www.nowhere.com"].includes(host), publicRecordOf: async () => ({ kind: "none" }) }));
-vi.mock("@/lib/first-page", () => ({
-  firstPage: async (a: FirstPageInput): Promise<FirstPageResult> => {
-    if (a.sentence !== undefined) told.push([a.scanId, a.sentence]);
-    else if (a.upTo === "page") read.push(a.website);
-    if (a.sentence?.startsWith("Nothing")) return { kind: "failed", reason: "stopped_by_check", why: "", retry: "no", cents: 9 };
-    await during.pop()?.();
-    if (opens.has(a.website) && a.upTo === "read") return (await a.save({ version: 1 }), { kind: "read", pages: 3 });
-    if (a.sentence === undefined && a.website.startsWith("covered")) return (await a.save({ version: 1, site: "read" }), { kind: "failed", reason: "no_question", why: "", retry: "no", cents: 19 });
-    if (a.website.startsWith("covered")) expect(a.saved).toMatchObject({ site: "read" });
-    if (a.sentence === undefined && a.website.startsWith("unreadable") && !opens.has(a.website)) return { kind: "failed", reason: "site_unreadable", why: "", retry: "no", cents: 0 };
-    written.push(a.website);
-    if (a.website.startsWith("broken")) throw new Error("one half failed while the other still buys");
-    await a.save({ version: 1 });
-    await a.onStage({ done: "written" });
-    const title = `Cakes from ${a.website}`, question = a.sentence === undefined ? `Who bakes for ${a.website}?` : `Who sells: ${a.sentence}`;
-    return {
-      kind: "page",
-      page: {
-        question, nextQuestions: [], chatgpt: null, title, description: "", bodyMarkdown: "We bake.", facts: [], missing: { show: false, texts: [] }, cents: 20, writtenAt: new Date().toISOString(),
-        business: { name: "Bakery", domain: a.website, country: "GB", language: "en", town: null, category: "bakery", sells: [], competitors: [], tone: null },
-        draft: { title, body_md: "We bake.", meta: {}, grounded_fact: null, claim_check: null, rule_failures: [], hard_rules_passed: true },
-      },
-    };
-  },
-}));
+vi.mock("@/lib/first-page", async () => (await import("./first-page-double")).firstPageDouble({ written, told, read, opens, during }));
 
 const one = (sql: string): string => psqlRows(sql)[0]![0]!;
 const run = (sql: string) => psql(["-v", "ON_ERROR_STOP=1", "-c", sql]);
@@ -368,6 +343,31 @@ it("paid with another address, the website named at setup brings its page, and n
   const second = await pay("l1@example.com");
   expect([one(`select domain is null from sites where id = '${second}';`), await bought(second), await link(id)]).toEqual(["t", null, { kind: "taken", domain: "named.com" }]);
 }, 30_000);
+
+it("a page the owner makes for a contact is written from the question picked, opens by its link alone, mails nobody and ends after 30 days", async () => {
+  const [{ enterWebsite }, { OWNERS }, { askOwnersPage, ownersLink, ownersPages, runOwnersPage }, { resolveFirstPage }, { forgetExpired }] = await Promise.all([import("@/lib/free-page/visit"), import("@/lib/free-page/store"), import("@/lib/free-page/owners"), import("@/app/(public)/first-page/[leadId]/state"), import("@/lib/free-page/forget")]);
+  const mails = sendCalls.length, leads = one("select count(*) from leads;"), bought = () => written.filter((website) => website === "contact.com").length;
+  const answer = await enterWebsite({ typed: "contact.com", network: null, ref: "linkedin", cameFrom: OWNERS });
+  const id = answer.kind === "visit" ? answer.visitId : "", ask = (question: string | null) => askOwnersPage(id, question, new Date());
+  const mine = async () => (await ownersPages(new Date())).find((page) => page.id === id);
+  expect(await ask(null)).toBe("question");
+  await runOwnersPage(id, "question", new Date());
+  expect(await mine()).toMatchObject({ state: "choose", choices: ["Best?", "Other?"], ref: "linkedin" });
+  expect([await ask("Not offered?"), bought(), await resolveFirstPage(id)]).toEqual(["moved", 0, null]);
+  expect(await ask("Other?")).toBe("page");
+  await Promise.all([runOwnersPage(id, "page", new Date()), runOwnersPage(id, "page", new Date())]);
+  expect([bought(), told.filter(([scan]) => scan === id)]).toEqual([1, [[id, "Other?"]]]);
+  expect(await resolveFirstPage(id)).toMatchObject({ kind: "flow", email: null, standing: { kind: "page" } });
+  expect(await mine()).toMatchObject({ state: "ready", openedAt: null, paid: false });
+  expect(await ownersLink(await visit("contact.com", "net-owner"))).toBeNull();
+  expect([sendCalls.length, one("select count(*) from leads;")]).toEqual([mails, leads]);
+  // A second link to the same website reads the page of the first, which outlives its own time for it.
+  const second = await enterWebsite({ typed: "contact.com", network: null, ref: "x", cameFrom: OWNERS });
+  run(`update scans set created_at = now() - interval '31 days' where id = '${id}';`);
+  while (await forgetExpired(new Date()));
+  expect([await resolveFirstPage(id), await resolveFirstPage(second.kind === "visit" ? second.visitId : "")]).toMatchObject([null, { kind: "flow" }]);
+  run("delete from scans where domain = 'contact.com';");
+});
 
 it("a page from a person's own words is brought by that person alone", async () => {
   const domain = "covered-brought.com", p = await asked(domain);

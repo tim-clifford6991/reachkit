@@ -10,6 +10,7 @@ import { publicMetadata } from "../../_seo/metadata";
 import { copy, type CopyKey } from "@/lib/presentation/copy";
 import { CHECKOUT_QUERY_KEY } from "@/lib/account/identity/addresses";
 import { exampleState } from "@/lib/free-page/example";
+import { noteOpened } from "@/lib/free-page/owners";
 import { markOf } from "@/lib/free-page/state";
 import { isOwn, OWN_KEY } from "@/lib/free-page/visit";
 import { NoneHere, NoSale } from "../Card";
@@ -43,6 +44,7 @@ export default async function FirstPagePage({ params, searchParams }: { params: 
   if (state.kind === "taken") return <NoneHere />;
   if (state.kind === "setup") return <NoSale><SetupWaits first={state.first} /></NoSale>;
   if (state.kind === "flow") {
+    if (state.email === null) await noteOpened(state.leadId);
     const query = await searchParams, token = query[OWN_KEY];
     // The address is drawn for the person who gave it alone; an example has no other reader.
     const own = typeof token === "string" && isOwn(state.leadId, token) ? token : exampleState(leadId) !== null ? "example" : null;

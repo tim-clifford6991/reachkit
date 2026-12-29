@@ -1,7 +1,7 @@
 // What the two tools about a whole website read beside its home page: the rules in its robots.txt, a few more of its
 // pages, and whether it has a sitemap. All through `safeFetch`, robots.txt respected; nothing is stored or paid for.
 import { readRobots, safeFetch, type FetchOutcome } from "@/lib/egress";
-import { robotsAllows } from "@/lib/egress/robots";
+import { robotsBlock } from "@/lib/egress/robots";
 import { withRobotsMemo } from "@/lib/egress/robots-memo";
 import type { RobotsPolicy } from "@/lib/egress/types";
 import { hostOf } from "@/lib/host";
@@ -11,7 +11,7 @@ import { notTheSiteOf } from "@/lib/measure/challenge";
 import { dedupeKey, inScopeUrl } from "@/lib/site-profile/crawl-address";
 import { isGone } from "@/lib/site-profile/crawl-reader";
 import { derivePurpose } from "@/lib/site-profile/purpose";
-import type { Fact } from "./facts";
+import type { Fact, ReaderRule, ShutBy } from "./facts";
 import { linksOf } from "./lines";
 import type { SitePage } from "./read";
 
@@ -25,10 +25,32 @@ const fetchOne = (url: string, signal: AbortSignal): Promise<FetchOutcome> => sa
 
 export const rulesOf = (url: string): Promise<SiteRules> => readRobots(new URL(url).origin);
 
-/** Whether the site's rules let a reader fetch this address. Rules that could not be read shut nobody out. */
-export function letsIn(rules: SiteRules, agent: string, url: string): boolean {
+/** A rule may be as long as its file; this much names it. */
+const RULE_SHOWN = 80;
+
+/** The line in the site's rules that keeps a reader from this address, as written there. Rules that could not be read shut nobody out. */
+export function shutBy(rules: SiteRules, agent: string, url: string): ShutBy | null {
   const { pathname, search } = new URL(url);
-  return !rules.ok || robotsAllows(rules, [agent], `${pathname}${search}`);
+  const block = rules.ok ? robotsBlock(rules, [agent], `${pathname}${search}`) : null;
+  if (block === null) return null;
+  const pattern = block.pattern.length > RULE_SHOWN ? `${block.pattern.slice(0, RULE_SHOWN)}…` : block.pattern;
+  return { line: `Disallow: ${pattern}`, group: `User-agent: ${block.agent === "*" ? "*" : agent}` };
+}
+
+export const letsIn = (rules: SiteRules, agent: string, url: string): boolean => shutBy(rules, agent, url) === null;
+
+/** The reader each AI beside ChatGPT searches with, by its maker's own page, each read 2026-12-29. The Gemini app is left
+ *  out: Google names no reader for it, only a token that Googlebot's reading is used under.
+ *  https://support.claude.com/en/articles/8896518
+ *  https://docs.perplexity.ai/docs/resources/perplexity-crawlers
+ *  https://developers.google.com/search/docs/fundamentals/gen-ai-controls
+ *  https://blogs.bing.com/webiq/2026/11/web-iq-is-now-broadly-available-build-better-agents-that-keep-up-with-the-world/ */
+const OTHER_READERS = { claude: "Claude-SearchBot", perplexity: "PerplexityBot", google: "Googlebot", copilot: "Bingbot" } as const;
+
+/** What the rules say to each of them; nothing where the rules could not be read. */
+export function otherReaders(rules: SiteRules, url: string): ReaderRule[] {
+  if (!rules.ok) return [];
+  return (["claude", "perplexity", "google", "copilot"] as const).map((ai) => ({ ai, shut: shutBy(rules, OTHER_READERS[ai], url) }));
 }
 
 /** Whether what came back is an error or a protection's page, and none of the site's own. */

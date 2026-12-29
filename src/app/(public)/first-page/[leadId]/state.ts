@@ -10,8 +10,9 @@ import { readOpportunity } from "@/lib/opportunities/row";
 import { opportunityStore } from "@/lib/opportunities/store";
 import { reportOrNone, type FreePageSection, type StoredReport } from "@/lib/scan/report";
 import { exampleState } from "@/lib/free-page/example";
-import { flowStateOf, soldAs, type FlowState } from "@/lib/free-page/state";
+import { flowStateOf, soldAs, type FlowState, type LinkOf } from "@/lib/free-page/state";
 import { waitingPage } from "@/lib/free-page/live";
+import { ownersLink } from "@/lib/free-page/owners";
 import { formatMoment } from "@/app/(account)/app/settings/next-page";
 import { readPublishingSettings } from "@/lib/publish/settings";
 import { siteZone } from "@/lib/scan/weekly/week";
@@ -130,6 +131,20 @@ function stateOf(lead: LeadRow, report: StoredReport | null, page: { title: stri
   return { kind: "failed", domain: lead.domain, scanId: lead.scan_id, cause: CAUSE[asFailure(lead.first_page_failure)] };
 }
 
+async function flowOf(link: LinkOf): Promise<FirstPageState> {
+  const state = await flowStateOf(link, new Date());
+  return state.kind === "site" ? paid(state.siteId, link.domain) : state;
+}
+
+/** A contact's link answers once its page is written: until then only the owner knows of it. */
+async function sentState(leadId: string): Promise<FirstPageState | null> {
+  const link = await ownersLink(leadId);
+  if (link === null) return null;
+  if (await removed(link.domain)) return { kind: "removed", domain: link.domain };
+  const state = await flowOf(link);
+  return state.kind === "flow" && state.standing.kind !== "page" ? null : state;
+}
+
 /** The state, or `null` for no such lead. An unreadable store throws: it is not "no lead". */
 export async function resolveFirstPage(leadId: string): Promise<FirstPageState | null> {
   const fixture = FIXTURES[leadId];
@@ -140,12 +155,9 @@ export async function resolveFirstPage(leadId: string): Promise<FirstPageState |
   const read = await leadStore().readLead(leadId);
   if (!read.ok) throw new Error("first page: lead read failed");
   const lead = read.lead;
-  if (lead === null) return null;
+  if (lead === null) return sentState(leadId);
   if (await removed(lead.domain)) return { kind: "removed", domain: lead.domain };
-  if (lead.flow) {
-    const state = await flowStateOf(lead, new Date());
-    return state.kind === "site" ? paid(state.siteId, lead.domain) : state;
-  }
+  if (lead.flow) return flowOf(lead);
   // Only a free scan answers here; a lead with none is a report that is not there.
   const held = await leadStore().scanReport(lead.scan_id);
   if (!held.ok) throw new Error("first page: report read failed");
