@@ -93,14 +93,14 @@ describe("claimOnboardingPass — one onboarding row per site", () => {
     const site = { id: "site-1", domain: "founder.com", category: "plumbing", competitors: ["rival.com"], setup_stage: null }, topics = [{ id: "o1", site_id: "site-1", status: "scheduled" }];
     db = fakeDb({ scans: [], sites: [{ ...site }], opportunities: topics.map((row) => ({ ...row })) });
     expect(await readSiteAgain("site-1")).toEqual({ started: true });
-    const [events] = sent.mock.calls.map((call) => call[1] as { key: string; data: Record<string, unknown> }[]);
-    expect(events!.map((event) => event.data)).toEqual([{ siteId: "site-1", read: true }]);
-    const { p_scopes: [scope], p_keys: [key], p_max } = db.rpcCalls.find((call) => call.fn === "take_rate_limits")!.args as Record<string, unknown[]>;
-    expect(p_max).toEqual([1]);
+    const events = sent.mock.calls[0]![1] as { data: Record<string, unknown> }[];
+    expect(events.map((event) => event.data)).toEqual([{ siteId: "site-1", read: true }]);
+    const taken = db.rpcCalls.find((call) => call.fn === "take_rate_limits")!.args as Record<"p_scopes" | "p_keys" | "p_max", unknown[]>;
+    expect(taken.p_max).toEqual([1]);
     const day = Math.floor(Date.now() / 86_400_000) * 86_400_000;
-    db.tables.rate_limits = [{ scope, key, window_start: new Date(day).toISOString(), hits: 1 }];
+    db.tables.rate_limits = [{ scope: taken.p_scopes[0], key: taken.p_keys[0], window_start: new Date(day).toISOString(), hits: 1 }];
     expect(await readSiteAgain("site-1")).toEqual({ started: false, because: "read_today", nextAt: new Date(day + 86_400_000) });
-    expect(await weeklyRefresh.perSubject!({ data: events![0]!.data, now: new Date(), attempt: 0 })).toEqual({ outcome: "ran", subjectId: "site-1" });
+    expect(await weeklyRefresh.perSubject!({ data: events[0]!.data, now: new Date(), attempt: 0 })).toEqual({ outcome: "ran", subjectId: "site-1" });
     expect([sent.mock.calls.length, db.tables.scans, db.tables.sites, db.tables.opportunities]).toEqual([1, [], [site], topics]);
   });
 

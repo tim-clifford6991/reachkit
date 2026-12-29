@@ -68,7 +68,7 @@ describe("REQ-071 c6 — a new domain is not accepted unless the product can rea
   it("a moved address says its line is new whether the check starts now or after the one running, and names Monday's check past the week's one", () => {
     const next = copy("settings.market.saved.moved"), running = { started: false, because: "running" } as const, limit = { started: false, because: "weekly_limit" } as const;
     expect([{ started: true, scanId: "s" } as const, running].map((start) => afterSave(start, "UTC", true))).toEqual([next, next]);
-    for (const moved of [true, false]) expect(afterSave(limit, "UTC", moved)).toMatch(/^Saved\. .* on Mon/);
+    for (const moved of [true, false]) expect(afterSave(limit, "UTC", moved)).toMatch(/^Saved, and .* on Mon/);
     expect(afterSave(running, "UTC")).toBe(copy("settings.market.saved.running"));
   });
 });
