@@ -6,13 +6,12 @@
 import { safeFetch, type FetchOutcome, type SafeFetchOpts } from "@/lib/egress";
 import { INDEXNOW_SINCE, sendIndexNow } from "@/lib/vendors/indexnow";
 import { dbAdmin } from "@/lib/db";
+import { feedAddress } from "@/lib/site-profile/blog-link";
 import { isTestCustomer } from "@/lib/test-customer/mark";
 import { hostedHostFor } from "./hostname";
 
 /** Google's public WebSub hub, which the feed names and each change pings. */
 export const WEBSUB_HUB = "https://pubsubhubbub.appspot.com/";
-/** The feed, on the customer's own host. */
-export const HOSTED_FEED_PATH = "/rss.xml";
 
 /** The ping as `safeFetch` makes it; injected so no suite pings the hub. */
 export type AnnounceSend = (url: string, opts: SafeFetchOpts) => Promise<FetchOutcome>;
@@ -53,7 +52,7 @@ export async function announceHosted(a: { siteId: string; urls: readonly string[
     const urlList = [...new Set([...changed, `https://${host}/`])];
     const send = a.send ?? safeFetch;
 
-    const feed = `https://${host}${HOSTED_FEED_PATH}`;
+    const feed = feedAddress(host);
     const [hub, indexNow] = await Promise.all([
       send(WEBSUB_HUB, { ...SEND_OPTS, method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ "hub.mode": "publish", "hub.url": feed }).toString() }).catch(() => null),
       sendIndexNow({ host, siteId: a.siteId, urlList, send, opts: SEND_OPTS }),
