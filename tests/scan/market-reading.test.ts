@@ -65,5 +65,5 @@ it("a pass buys the rows of at most two needs, none it holds and none where the 
     return { bought, read: sections.needRows.filter((need) => need.rows.length > 0).map((need) => need.need) };
   };
   expect(await pass(20)).toEqual({ bought: ["need 2", "need 3"], read: ["need 1", "need 2", "need 3"] });
-  expect(await pass(18)).toEqual({ bought: [], read: ["need 1"] });
+  expect(await pass(17)).toEqual({ bought: [], read: ["need 1"] });
 });

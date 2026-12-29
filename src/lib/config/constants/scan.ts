@@ -499,9 +499,9 @@ export const STAGE_BUDGETS = Object.freeze({
 /** How long a profile call waits alone before a second is sent beside it, and the least time a further reading needs left. */
 export const PROFILE_HEDGE_MS = 7_000;
 
-/** What one of the free path's two Haiku calls is budgeted at — the half of
- *  `reading_your_market`'s row the table above gives the phrasing. */
-export const PHRASING_RESERVE_C = 1.3;
+/** The most the phrasing call can bill, rounded up: two attempts at Haiku's price, 2 × 700 tokens out (0.70¢) and
+ *  2 × ~1,420 in (~0.28¢, estimated for twelve 80-character searches in the longest locale), ~0.98¢. */
+export const PHRASING_RESERVE_C = 1.0;
 
 /** All twelve at once: a paid question is three calls and waves of four overrun an invocation's ceiling; queued free reads would start late waves after the scan's time.
  *  The cap is still checked against every reservation in flight. */

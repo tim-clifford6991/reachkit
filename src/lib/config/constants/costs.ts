@@ -223,7 +223,7 @@ export const INFERENCE_MAX_OUTPUT_TOKENS = Object.freeze({
   "first-page.write": 4608,
   /** Each claim of that page, ~70 each, at most about fifty: cut off, the page would have no check. */
   "first-page.check": 3600,
-  "question-phrasing": 800,
+  "question-phrasing": 700,
   /** `{ pairs: { search, sameAs }[] }` over at most the pass's candidates:
    *  ~25 a pair. Sized to a whole batch pairing: 2,397 tokens in is about 70 topics, ~1,750 out, cut off at 512.
    *  About 1¢ reserved at the Haiku price, under the fit call's peak in `TYPING_RESERVE_C`. */

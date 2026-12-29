@@ -97,6 +97,11 @@ describe("the market and the twelve share one purse (issue 835)", () => {
     expect(affordsSeed({ remainingCents: floor + FREE_SERP_C + 0.01, selected: min + 1, priority: FREE })).toBe(true);
   });
 
+  it.each([0.7, 0.8, 0.9, 1.0])("a free scan whose profile cost %s¢ buys one more line of work with its first seed", (profileC) => {
+    const remainingCents = MARKET_PURSE_CENTS - profileC - PRICE_BOOK.SUGGESTIONS_COST_C;
+    expect(affordsSeed({ remainingCents, selected: BATTERY.QUESTIONS, priority: FREE })).toBe(true);
+  });
+
   it("a pass on the normal queue holds back that queue's price, half the high-priority one", () => {
     expect(questionSerpReserveC("normal")).toBeCloseTo(FREE_SERP_C / 2);
     const between = PRICE_BOOK.SUGGESTIONS_COST_C + PHRASING_RESERVE_C + BATTERY.QUESTIONS * FREE_SERP_C;
