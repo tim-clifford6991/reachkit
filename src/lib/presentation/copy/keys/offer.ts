@@ -82,7 +82,7 @@ export const OFFER_COPY = Object.freeze({
   "offer.tile.publish": "We Publish",
   "offer.tile.publish.line": "On your own web address.",
   "offer.tile.track": "We Track",
-  "offer.tile.track.line": "Google, ChatGPT and Google’s AI. Every week.",
+  "offer.tile.track.line": "Google and AI answers, every week. We ask ChatGPT and Google’s AI.",
   "offer.tile.report": "We Report",
   "offer.tile.report.line": "What went live, and how it is doing. Every Monday.",
   "offer.say": "Edit or stop any page.",

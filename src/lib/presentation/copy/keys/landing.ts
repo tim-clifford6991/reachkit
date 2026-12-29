@@ -49,7 +49,7 @@ export const LANDING_COPY = Object.freeze({
   "landing.work.once.voice": "Learned your voice from your site’s own words",
   "landing.work.monday": "Monday, {scanAt} · every week",
   "landing.work.monday.google": "Checked {searches} buyer searches on Google",
-  "landing.work.monday.ai": "Asked Google’s AI and ChatGPT what buyers ask. Read every answer",
+  "landing.work.monday.ai": "Asked AI what buyers ask. Read every answer",
   "landing.work.monday.pages": "Checked how every live page is doing",
   "landing.work.monday.plan": "Planned {weekPages} pages, with {spares} in reserve. Each has its reason",
   "landing.work.page": "Tuesday · one of the week’s pages",

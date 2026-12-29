@@ -437,7 +437,7 @@ export const CHROME_COPY = Object.freeze({
   "tools.problem.address": "That doesn’t look like a page address. Try the form example.com/page.",
   "tools.problem.limit": "You’ve used this hour’s free checks. Try again in an hour.",
   "tools.next.heading": "See What Buyers Find Instead",
-  "tools.next.line": "We scan your website and show who buyers find on Google.",
+  "tools.next.line": "We scan your website and show who buyers find on Google and in AI answers.",
   "tools.next.small": "Free. No account.",
   "tools.next.checked": "This page is checked. What do your customers ask that no page answers yet?",
   "tools.problem.read": "We could not read {url}. Check the address and try again.",

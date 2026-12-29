@@ -143,7 +143,7 @@ export const OTHERS: readonly Comparison[] = [
     heading: "ReachKit vs writing with ChatGPT yourself",
     description:
       "ChatGPT answers questions and writes. ReachKit checks whether ChatGPT and Google AI Mode mention your site, then puts pages live, written from your own facts.",
-    summary: "ChatGPT is an assistant. ReachKit checks whether ChatGPT mentions you, and puts pages live to change it.",
+    summary: "ChatGPT is an assistant. ReachKit checks whether AI mentions you, and puts pages live to change it.",
     intro:
       "Many owners ask ChatGPT to write their blog posts. It writes fast, but you still do the rest. ReachKit does all of it every week, from facts on your own site.",
     theirs: {
@@ -159,7 +159,7 @@ export const OTHERS: readonly Comparison[] = [
       { label: "Writes from your site's facts, each linked", reachkit: true, them: "Partly" },
       { label: "Checks every page before it goes live", reachkit: true, them: false },
       { label: "Puts pages live on your own web address", reachkit: true, them: false },
-      { label: "Checks whether ChatGPT mentions you", reachkit: true, them: false },
+      { label: "Checks whether AI answers mention you", reachkit: true, them: false },
       { label: "Answers any question you ask", reachkit: false, them: true },
       { label: "Price", get reachkit() {
         return `${P.price} a month, one plan`;
