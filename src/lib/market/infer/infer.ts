@@ -96,9 +96,7 @@ const KINDS_FOR_MODEL = Object.freeze(
   Object.fromEntries(BUSINESS_KIND_NAMES.map((kind) => [kind, BUSINESS_KINDS[kind].is]))
 );
 
-const KINDS = ["product", "agency", "publisher", "directory", "marketplace", "social", "other"] as const;
-/** Words an answer may use that are no kind: a company's own tool is often called a platform. */
-const KIND_WORDS: Readonly<Record<string, string>> = { platform: "product", aggregator: "directory" };
+const KINDS = ["product", "publisher", "aggregator", "platform", "agency", "other"] as const;
 const BASES = ["ai_answer", "ranks", "same_job"] as const;
 
 /** The second answer. Every candidate carries a `kind` and whether its
@@ -116,10 +114,10 @@ export const RIVALS_SCHEMA = z.strictObject({
           searchName: z.string().optional(),
           otherSearches: z.boolean().optional(),
           // Optional, as the two above are.
-          closeness: z.enum(["direct", "partial", "none"]).optional(),
+          closeness: z.enum(["direct", "partial"]).optional(),
           // Optional, as those are.
           national: z.boolean().optional(),
-          kind: z.preprocess((kind) => KIND_WORDS[String(kind)] ?? kind, z.enum(KINDS)),
+          kind: z.enum(KINDS),
           inMarket: z.boolean(),
           basis: z.enum(BASES),
           reason: z.string(),
@@ -135,9 +133,9 @@ export const RIVALS_TASK = [
   "You name a business's real competitors in the market given.",
   "A competitor is a company whose main product or service is this category, sold to this buyer for this job — closest first, at a broadly similar scale where you can tell. Name the real companies in this market from your knowledge of it.",
   "The measured domains were bought for measuredUnder, an earlier guess at the market, so most of them may sell something else. A measured domain is a candidate only when its main product is this market's category; then its basis is ai_answer if an AI answer cited it, or ranks if it is in the top tens. An answer's excerpt is what an AI assistant told a buyer in this market: a product it names there is a candidate with basis ai_answer. A company you name from knowledge has basis same_job. List the candidates the measurements show — a domain in the top tens, or a product an answer names — before any you know only from the market, closest first within each, so the list holds who wins these searches and not only who the market is known for.",
-  "inMarket is false for a company whose main product is a category on notOurMarket, even when it has a feature in this market, and for a company best known for a product outside this market unless what it sells here has a product name of its own, which is then the name. kind says whose offer the buyer would pay for there. It is product where the company sells its own product, tool or service, also where it calls that a platform. A place that holds what others sell, list, write or post is never a product, whatever it is called: it is marketplace, directory (review and comparison sites too), publisher (blogs and news too) or social (forums and video sites too). Such a place is a competitor only where this business is itself one, and then its kind is product. A firm hired for its work, such as an agency, takes kind agency, and is a competitor only where this business is hired for its work too. Never list the business itself.",
+  "inMarket is false for a company whose main product is a category on notOurMarket, even when it has a feature in this market, and for a company best known for a product outside this market unless what it sells here has a product name of its own, which is then the name. kind is product for a real competitor, whatever it sells. A publisher, blog, review site, directory, marketplace, forum, social network or general platform is a competitor only where this business is itself one: otherwise give it its own kind if you list it at all. A firm hired for its work, such as an agency, takes kind agency, and is a competitor only where this business is hired for its work too. Never list the business itself.",
   "name is the product as buyers say it. otherSearches is true where most people who type that bare name into Google want something else: the name is a dictionary word or a first name (\"Linear\", \"Notion\", \"Amplitude\", \"Jasper\"), or the company is best known for a product outside this market. searchName is what a buyer types to find this product in this market: the name in lower case, with one word added where otherSearches is true — the word buyers really add, such as the one in its domain or its product line (\"linear app\", \"notion calendar\") — never a description of what it does.",
-  "closeness is direct where a buyer choosing this business would seriously weigh that product against it: it does the same job, for the same kind of buyer, with a comparable offer. It is partial where the same buyer would still weigh that product instead, though it does the job in another way or does only part of it, whatever inMarket says. It is none where this business's buyer would not choose it instead — it brings a different outcome, serves a different kind of buyer, or is a free or single-purpose tool — however well known it is.",
+  "closeness is direct where a buyer choosing this business would seriously weigh that product against it: it does the same job, for the same kind of buyer, with a comparable offer. It is partial where the product does only part of the job, serves a different kind of buyer, or is a free or single-purpose tool this business's buyer would not choose instead — however well known it is.",
   "national is true where the company trades across the country: a chain, a franchise or a national brand. It is false for a business that serves one city or region.",
   "Each reason is one short plain sentence a founder can read: what the company sells and why it competes.",
 ].join(" ");
@@ -151,31 +149,10 @@ export function localRivalsInstruction(place: Place): string {
 
 export const RIVALS_FIELDS = Object.freeze({
   candidates:
-    "up to 10 objects {domain, name, searchName, otherSearches, closeness, national, kind, inMarket, basis, reason}: domain is the company's own website; searchName is the name in lower case plus at most one word; otherSearches is a boolean; closeness one of direct|partial|none; national is a boolean; kind one of product|agency|publisher|directory|marketplace|social|other; basis one of ai_answer|ranks|same_job",
+    "up to 10 objects {domain, name, searchName, otherSearches, closeness, national, kind, inMarket, basis, reason}: domain is the company's own website; searchName is the name in lower case plus at most one word; otherSearches is a boolean; closeness one of direct|partial; national is a boolean; kind one of product|publisher|aggregator|platform|agency|other; basis one of ai_answer|ranks|same_job",
 });
 
-/** What one rivals call concluded: the rivals, and the domains it says are
- *  no competitor at all — another market, or a source. */
-export interface RivalsConcluded {
-  rivals: RivalConclusion[];
-  outside: string[];
-}
-
-type Candidate = RivalsAnswer["candidates"][number];
-
-/** Whether the buyer would weigh the candidate at all: one that does the job another way is weighed after those that do the same. */
-function weighed(candidate: Candidate): boolean {
-  return candidate.closeness === "partial" || (candidate.inMarket && candidate.closeness !== "none");
-}
-
-/** The domains an answer names as another market's, or as a source. An agency is a company of the market, so it is not one. */
-export function outsideOf(answer: RivalsAnswer): string[] {
-  return answer.candidates
-    .filter((candidate) => (candidate.kind !== "product" && candidate.kind !== "agency") || !weighed(candidate))
-    .flatMap((candidate) => registrableDomain(candidate.domain) ?? []);
-}
-
-/** The rivals from one checked answer: products the buyer would weigh only —
+/** The rivals from one checked answer: products in the market only —
  *  never a source, never the site itself, never a domain that is not a
  *  domain — deduplicated, in the model's order, at most five. An
  *  `ai_answer` or `ranks` basis the evidence does not bear out is restated
@@ -200,7 +177,7 @@ export function concludeRivals(
   const taken = new Set<string>();
   for (const candidate of answer.candidates) {
     if (rivals.length >= max) break;
-    if (!(candidate.kind === "product" || (hired && candidate.kind === "agency")) || !weighed(candidate)) continue;
+    if (!(candidate.kind === "product" || (hired && candidate.kind === "agency")) || !candidate.inMarket) continue;
     // A product known by its store page or directory entry is kept at its own site where this pass
     // read one, and is dropped where it did not — never stored under the listing's domain.
     const listed = isPlatformDomain(candidate.domain) || isListingAddress(candidate.domain);
@@ -243,6 +220,13 @@ export function concludeRivals(
     });
   }
   return rivals;
+}
+
+/** The domains an answer names as a publisher or an aggregator. Never `platform`: an answer calls a rival's own software that too. */
+export function sourcesOf(answer: RivalsAnswer): string[] {
+  return answer.candidates
+    .filter((candidate) => candidate.kind === "publisher" || candidate.kind === "aggregator")
+    .flatMap((candidate) => registrableDomain(candidate.domain) ?? []);
 }
 
 /** The market from one checked answer, every string trimmed. */
@@ -311,14 +295,14 @@ export async function inferMarketFields(
 
 /** The second call: the rivals for `market`, from the measured AI answers
  *  and top tens and the model's knowledge of the market, checked by
- *  `concludeRivals`. Up to `max` of them, closest first. */
+ *  `concludeRivals`. Up to `max` of them, closest first, with the domains the call names as sources. */
 export async function inferRivals(
   c: CostContext,
   e: MarketEvidence,
   market: Omit<MarketConclusion, "rivals">,
   max: number = BATTERY.COMPETITORS_MAX,
   locale?: Locale
-): Promise<Measured<RivalsConcluded>> {
+): Promise<Measured<{ rivals: RivalConclusion[]; sources: string[] }>> {
   const evidence = boundEvidence(e);
   const place = locale?.place;
   const answer = await llm(c, {
@@ -338,5 +322,5 @@ export async function inferRivals(
   });
   if (answer.kind === "unmeasured") return unmeasured(answer.reason, answer.at, answer.because);
   const rivals = concludeRivals(answer.value, evidence, max, place, market.kind === "professional-services");
-  return measured({ rivals, outside: outsideOf(answer.value) }, answer.at);
+  return measured({ rivals, sources: sourcesOf(answer.value) }, answer.at);
 }

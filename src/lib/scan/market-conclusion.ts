@@ -434,7 +434,7 @@ export async function recheckRivals(a: {
     standing: first ? [] : site.competitors,
     fresh: weighed?.rivals ?? candidates,
     seen,
-    lost: [...fresh.value.outside, ...gone, ...unnamed.gone],
+    lost: [...fresh.value.sources, ...gone, ...unnamed.gone],
     scanId: a.report.scanId,
     at: a.at,
   });

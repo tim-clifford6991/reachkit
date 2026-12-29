@@ -20,7 +20,7 @@ const RIVALS = ["asana.com", "monday.com"].map((domain) => ({ domain, name: doma
 /** The calls that do not come back before one does. */
 const lost = vi.hoisted(() => ({ market: 0, rivals: 0, because: undefined as string | undefined }));
 const answer = (call: "market" | "rivals", value: unknown) => (lost[call]-- > 0 ? { kind: "unmeasured", reason: "undeterminable", because: lost.because } : { kind: "measured", value });
-vi.mock("@/lib/market/infer/infer", () => ({ inferMarketFields: async () => answer("market", READ), inferRivals: async () => answer("rivals", { rivals: RIVALS, outside: [] }) }));
+vi.mock("@/lib/market/infer/infer", () => ({ inferMarketFields: async () => answer("market", READ), inferRivals: async () => answer("rivals", { rivals: RIVALS, sources: [] }) }));
 vi.mock("@/lib/market/rivals/verify", () => ({ verifyRivalDomains: async ({ rivals }: { rivals: unknown }) => ({ rivals, fixed: [], dropped: [] }) }));
 vi.mock("@/lib/market/infer/read-demand", () => ({ readBrandDemand: async () => ({ kind: "unmeasured", reason: "undeterminable" }) }));
 vi.mock("@/lib/market/questions/profile", async (original) => ({ ...(await original<object>()), deriveProfile: async () => ({ kind: "measured", value: { category: "", vocabulary: [], offerings: [], brandTokens: [], namedRivals: [], audienceTerms: [] } }) }));

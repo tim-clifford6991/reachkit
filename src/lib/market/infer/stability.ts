@@ -134,9 +134,9 @@ export function settleMarket(a: {
  * moves towards them one careful step at a time, so one pass's noise never swaps a rival:
  *
  * - A rival in force that the pass left out stays, and is remembered as
- *   left out. When the next pass leaves it out as well it gives its place to
- *   a new rival at least as close, or goes where it is in `lost`; with
- *   neither it stays, so a place is never emptied.
+ *   left out. Left out by the next pass as well, it is dropped where a new
+ *   rival takes its place or it is in `lost`; else it stays, so a place is
+ *   never emptied.
  * - A new rival enters at once only where a place is free and buyers search
  *   it more than the weakest rival in force; otherwise it waits one pass,
  *   and enters on the next pass that wants it again, where a place is free.
@@ -154,7 +154,7 @@ export function settleRivals(a: {
   standing: readonly string[];
   fresh: readonly RivalConclusion[];
   seen?: SeenByDomain;
-  /** Domains that are gone or plainly another market's. */
+  /** Domains whose site is gone, or that the pass names as a source. */
   lost?: readonly string[];
   scanId: string;
   at: Date;
@@ -177,19 +177,16 @@ export function settleRivals(a: {
   const leftOutBefore = new Set(stored.rivalsLeftOut ?? []);
   const kept: string[] = [];
   const leftOut: string[] = [];
-  const dropped: string[] = [];
   const yielding: string[] = [];
   for (const domain of a.standing) {
     if (wants.has(domain)) kept.push(domain);
-    else if (leftOutBefore.has(domain)) (a.lost?.includes(domain) ? dropped : yielding).push(domain);
-    else {
+    else if (leftOutBefore.has(domain)) {
+      if (a.lost?.includes(domain) !== true) yielding.push(domain);
+    } else {
       kept.push(domain);
       leftOut.push(domain);
     }
   }
-
-  // The first to give its place: the less close, then the less searched.
-  yielding.sort((x, y) => Number(direct(recordOf(x))) - Number(direct(recordOf(y))) || (recordOf(x).volume ?? 0) - (recordOf(y).volume ?? 0));
 
   const weakest = Math.min(...kept.map((domain) => recordOf(domain).volume ?? 0));
   const waitedBefore = new Set(stored.rivalsWaiting ?? []);
@@ -197,28 +194,29 @@ export function settleRivals(a: {
   const waiting: string[] = [];
   for (const rival of wanted) {
     if (a.standing.includes(rival.domain)) continue;
-    const free = kept.length + yielding.length + entering.length < BATTERY.COMPETITORS_MAX;
-    const yields = yielding.findIndex((domain) => direct(rival) || !direct(recordOf(domain)));
-    const room = free || yields !== -1;
+    const room = kept.length + entering.length < BATTERY.COMPETITORS_MAX;
     const outranks = kept.length === 0 || (searched(rival.volume) && (rival.volume ?? 0) > weakest);
-    if (room && (outranks || waitedBefore.has(rival.domain))) {
-      if (!free) dropped.push(...yielding.splice(yields, 1));
-      entering.push(rival);
-    } else waiting.push(rival.domain);
+    if (room && (outranks || waitedBefore.has(rival.domain))) entering.push(rival);
+    else waiting.push(rival.domain);
   }
-  dropped.sort((x, y) => a.standing.indexOf(x) - a.standing.indexOf(y));
-  kept.push(...yielding);
-  leftOut.push(...yielding);
 
-  // Closest first, then most searched, with a rival the pass did not read placed by what is stored of it.
+  // The places no new rival took are kept, the most searched first.
+  const places = Math.max(0, BATTERY.COMPETITORS_MAX - kept.length - entering.length);
+  const staying = yielding.sort((x, y) => (recordOf(y).volume ?? 0) - (recordOf(x).volume ?? 0)).slice(0, places);
+  kept.push(...staying);
+  leftOut.push(...staying);
+  const dropped = a.standing.filter((domain) => !kept.includes(domain));
+
+  // The order the pass read them in — most searched first — with a rival it did not read placed by
+  // the volume it holds.
   const order = new Map(a.fresh.map((r, i) => [r.domain, i]));
   const ordered = [...kept.map(recordOf), ...entering]
     .map((rival, i) => ({ rival, i }))
     .sort((x, y) => {
-      if (direct(x.rival) !== direct(y.rival)) return direct(x.rival) ? -1 : 1;
       const sx = searched(x.rival.volume);
       const sy = searched(y.rival.volume);
       if (sx !== sy) return sx ? -1 : 1;
+      if (sx && direct(x.rival) !== direct(y.rival)) return direct(x.rival) ? -1 : 1;
       if (sx && x.rival.volume !== y.rival.volume) return (y.rival.volume ?? 0) - (x.rival.volume ?? 0);
       return (order.get(x.rival.domain) ?? a.fresh.length + x.i) - (order.get(y.rival.domain) ?? a.fresh.length + y.i);
     })
