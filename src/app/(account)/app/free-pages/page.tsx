@@ -35,25 +35,13 @@ function Made({ page }: { page: OwnersPage }): React.JSX.Element {
           {isChannel(page.ref) ? <span className="badge badge-ghost">{copy(`flow.owner.channel.${page.ref}`)}</span> : null}
           {page.paid ? <span className="badge badge-success">{copy("flow.owner.paid")}</span> : null}
         </div>
-        <p className="wrap-anywhere">{page.state === "ready" ? copy("flow.owner.state.ready", { question: page.question ?? "" }) : copy(`flow.owner.state.${page.state}`)}</p>
-        {page.state !== "choose" ? null : (
-          <AskForm action={goOn.bind(null, page.id)} button={copy("flow.owner.write")}>
-            <fieldset className="flex min-w-0 flex-col gap-1">
-              <legend className="font-semibold">{copy("flow.owner.pick")}</legend>
-              {page.choices.map((question, i) => (
-                <label key={question} className="flex min-h-11 min-w-0 items-center gap-3">
-                  <input type="radio" name="question" value={question} defaultChecked={i === 0} className="radio radio-primary shrink-0" />
-                  <span className="min-w-0 wrap-anywhere">{question}</span>
-                </label>
-              ))}
-            </fieldset>
-          </AskForm>
-        )}
-        {page.state === "stopped" ? <AskForm action={goOn.bind(null, page.id)} button={copy("flow.owner.again")} /> : null}
+        <p role="status" className="wrap-anywhere">{page.state === "ready" ? copy("flow.owner.state.ready", { question: page.question ?? "" }) : copy(`flow.owner.state.${page.state}`)}</p>
+        {page.state === "choose" ? <AskForm action={goOn.bind(null, page.id)} button={copy("flow.owner.write")} pick={{ legend: copy("flow.owner.pick"), choices: page.choices }} /> : null}
+        {page.state === "stopped" || page.state === "site_unreadable" ? <AskForm action={goOn.bind(null, page.id)} button={copy("flow.owner.again")} /> : null}
         {page.state !== "ready" ? null : (
           <>
             <div className="flex min-w-0 flex-wrap items-center gap-x-3">
-              <a href={link} target="_blank" rel="noopener noreferrer" className="link min-w-0 break-all">{link}</a>
+              <a href={link} target="_blank" rel="noopener noreferrer" className="link min-w-0 font-mono break-all">{link}</a>
               <CopyValue text={link} field={copy("flow.owner.link")} name={`${copy("setup.destination.guide.copy")}: ${copy("flow.owner.link")}`} words={copyValueWords()} />
             </div>
             <p className="flex flex-wrap gap-x-4 text-sm text-base-content/70">

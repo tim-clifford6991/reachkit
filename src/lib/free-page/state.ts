@@ -15,6 +15,8 @@ export type FlowState =
       domain: string;
       /** The lead's address, for the person who gave it alone (`isOwn`); `null` on a page the owner made for a contact. */
       email: string | null;
+      /** When a contact's link stops working; a lead's has no such day to tell. */
+      endsAt?: Date;
       /** Written from the visitor's own words, the website never read. */
       words: boolean;
       standing: Standing;
@@ -43,7 +45,7 @@ export async function soldAs(lead: Pick<LeadRow, "scan_id" | "domain">): Promise
 }
 
 /** Whose link it is: a lead's, or a contact's the owner made it for. */
-export type LinkOf = Pick<LeadRow, "id" | "scan_id" | "domain"> & { readonly email: string | null };
+export type LinkOf = Pick<LeadRow, "id" | "scan_id" | "domain"> & { readonly email: string | null; readonly endsAt?: Date };
 
 /** The state, or the site it was bought as once that is set up. */
 export async function flowStateOf(lead: LinkOf, now: Date): Promise<FlowState | { kind: "site"; siteId: string }> {
@@ -59,6 +61,7 @@ export async function flowStateOf(lead: LinkOf, now: Date): Promise<FlowState | 
     scanId: lead.scan_id,
     domain: lead.domain,
     email: lead.email,
+    ...(lead.endsAt === undefined ? {} : { endsAt: lead.endsAt }),
     words: row?.record.sentence !== undefined,
     standing,
     ...(standing.kind === "kept" ? { day: await keptDay({ askedAt: askedAt(row!), notBefore: standing.notBefore }, now) } : {}),

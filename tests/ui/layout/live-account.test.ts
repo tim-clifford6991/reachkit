@@ -52,6 +52,10 @@ const WALK_WAITS = `${byTestId("test-customer")} p[role=status]`, WALK_PRESS = `
 /** What its free page's button does: the test checkout, or nothing yet. */
 const TEST_CARD = `${byTestId("test-customer")} p:has-text("4242")`, NO_CHECKOUT = `${byTestId("test-customer")} p:has-text("opens nothing yet")`;
 
+/** The owner's pages for contacts, as rows of `scans`. */
+const CONTACTS = ([["bakery", "'written', 'Written', 'Written.'", { page: { question: "Who bakes gluten-free birthday cakes in Leeds?" } }], ["plumber", "'writing', null, null", { choices: ["Who repairs a boiler on a Sunday in Leeds?", "What does a new bathroom tap cost to fit?", "Who clears a blocked drain the same day?"] }], ["cafe", "'writing', null, null", { failure: { reason: "site_unreadable" } }]] as const)
+  .map(([name, page, record]) => `('${name}-contact.example', 'first_page', 'done', 'owner', 'linkedin', '${SWEEP_NOW}', ${page}, '${JSON.stringify(record)}'::jsonb)`).join(", ");
+
 /** The dialog that holds the record to paste. */
 const openRecord = (page: Page) => page.locator(byTestId("setting-destinations-change")).click();
 
@@ -110,15 +114,14 @@ const STATES: readonly {
   /** Shown by the app that has every Stripe test value. */
   paying?: true;
 }[] = [
+  { name: "week 0", cookie: getWeekZeroAccountCookie, draws: { [byTestId("overview-tiles")]: 1, [byTestId("overview-connect")]: 0 } },
+  { name: "market too small", cookie: getThinMarketAccountCookie, draws: { [byTestId("shell-onboarding-notice")]: 1, [byTestId("category-choice")]: 1 } },
   {
-    name: "week 0",
-    cookie: getWeekZeroAccountCookie,
-    draws: { [byTestId("overview-tiles")]: 1, [byTestId("overview-connect")]: 0 },
-  },
-  {
-    name: "market too small",
-    cookie: getThinMarketAccountCookie,
-    draws: { [byTestId("shell-onboarding-notice")]: 1, [byTestId("category-choice")]: 1 },
+    name: "a page ready to send, one to pick a question for, one never read",
+    path: "/app/free-pages",
+    cookie: getAccountCookie,
+    before: () => sql(`insert into scans (domain, tier, status, came_from, ref, created_at, free_page_state, free_page_title, free_page_markdown, first_page) values ${CONTACTS};`),
+    draws: { [`${byTestId("free-pages")} li p[role=status]`]: 3, [`${byTestId("free-pages")} a.font-mono`]: 1, [`${byTestId("free-pages")} input[type=radio]`]: 3, [`${byTestId("free-pages")} li button[type=submit]`]: 2 },
   },
   // The free page goes live at 3:00 PM today, on today's card.
   { name: "first page waiting", cookie: getFirstPageAccountCookie, draws: { [byTestId("overview-connect")]: 0, [byTestId("shell-waiting-when")]: 1 } },
@@ -441,12 +444,7 @@ const STATES: readonly {
     before: () => readBusiness(FIRST_PAGE_ACCOUNT.siteId, { competitors: [], looked: false }),
     draws: { [`${LINE.competitors}:has-text("We look again on Mon 14 Sep.")`]: 1 },
   },
-  {
-    name: "business confirmed",
-    cookie: getFirstPageAccountCookie,
-    before: () => readBusiness(FIRST_PAGE_ACCOUNT.siteId, { competitors: FIVE, looked: true, confirmed: true }),
-    draws: { [BUSINESS]: 0, [byTestId("overview-head")]: 1 },
-  },
+  { name: "business confirmed", cookie: getFirstPageAccountCookie, before: () => readBusiness(FIRST_PAGE_ACCOUNT.siteId, { competitors: FIVE, looked: true, confirmed: true }), draws: { [BUSINESS]: 0, [byTestId("overview-head")]: 1 } },
   {
     name: "business read, address not connected",
     cookie: getUnconnectedAccountCookie,
