@@ -5,7 +5,7 @@
 // and no count bounds the top: the ranking orders the topics. A new topic of
 // 2 or 3 from none of the buyer's needs names the knowledge-base passage that ties it to the business, and one naming none it was shown is stored as 1. The model
 // cannot add, drop or change a search. A search left unscored always comes back with why.
-import type { Language, Locale } from "@/lib/locale/locales";
+import { COUNTRIES, listedRegion, type Language, type Locale } from "@/lib/locale/locales";
 import type { FitFact, KnowledgeDigest } from "@/lib/site-profile/knowledge/read";
 import { z } from "zod";
 import { TOPIC_FIT } from "@/lib/config/constants";
@@ -14,7 +14,6 @@ import { llm } from "@/lib/llm";
 import type { MarketConclusion } from "@/lib/market/infer/types";
 import { BUSINESS_KINDS } from "@/lib/market/kinds";
 import type { NeedRows } from "@/lib/market/questions/market-set";
-import { localTo } from "@/lib/market/questions/measured";
 import type { Profile } from "@/lib/market/questions/profile";
 import { clusterKey, queryKey } from "../cluster";
 import type { BusinessFit, TopicSource } from "../types";
@@ -22,20 +21,22 @@ import { ANGLE_ASK, ANGLE_PATTERNS, ANGLE_SCHEMA, pickAngle, type ProposedAngle,
 
 export const FIT_CALL_SITE = "topic-fit";
 
+const SCORE_SCHEMA = z.strictObject({
+  i: z.number().int(),
+  fit: z.number().int().min(0).max(3),
+  fact: z.number().int().nullable(),
+  angles: z.array(ANGLE_SCHEMA),
+});
 const FIT_SCHEMA = z.strictObject({
-  scores: z.array(
-    z.strictObject({
-      i: z.number().int(),
-      fit: z.number().int().min(0).max(3),
-      fact: z.number().int().nullable(),
-      angles: z.array(ANGLE_SCHEMA),
-    })
-  ),
+  scores: z.array(SCORE_SCHEMA),
   // Required of the model; an answer without it still scores.
   subjects: z.array(z.strictObject({ name: z.string(), searches: z.array(z.number().int()) })).default([]),
 });
+/** For a business of one place: whose place each search of a need names. */
+const PLACED_SCHEMA = FIT_SCHEMA.extend({ scores: z.array(SCORE_SCHEMA.extend({ names: z.enum(["ours", "another", "none"]).nullable().default(null) })) });
+type FitAnswer = z.infer<typeof FIT_SCHEMA> & { scores: { names?: "ours" | "another" | "none" | null }[] };
 
-const taskIn = (language: Language, titled: number, needs: boolean): string => [
+const taskIn = (language: Language, titled: number, needs: boolean, placed: boolean): string => [
   "Score each search's business fit for this product, 0 to 3: what a page answering it is worth to this business's own buyer, `market.buyer`.",
   "3 — the searcher would buy this product instead of what the top results list. The product's category for its own buyer, its price, a guide to a buying decision in the product's own category (its types, how they differ, what to look for, what it costs, mistakes to avoid, how to choose), or the exact problem the product exists to solve end to end.",
   "2 — this buyer needs it solved around what the business sells, and the business knows the answer from its work, but they are not yet choosing a product like it. The product need not be the answer.",
@@ -49,6 +50,7 @@ const taskIn = (language: Language, titled: number, needs: boolean): string => [
   "Score each search on its own against this scale, never against the other searches. Between two scores, give the lower.",
   `For each search scored 2 or 3${needs ? " that is in none of `needs`" : ""}, give \`fact\`: the \`i\` of the \`product.knowledge\` passage that ties this need or this buyer to the business: what it sells, does or knows. ${needs ? "Such a search" : "A search"} no passage ties to it is 1 at most. For 0 and 1${needs ? ", and for every search in `needs`" : ""}, null.`,
   ...(needs ? ["`needs` holds what was already named as something this buyer has to solve, each with the `i` of its `searches`. Judge those as one group: each is at least a 2 and needs no passage, as the need was read from what the business sells. Only a search that itself belongs to somebody else, such as a student, a job seeker or another trade, or that is about another subject, is still 1 or 0. Searches of one need that ask the same thing get one score."] : []),
+  ...(needs && placed ? ["`place` is the one town the business serves. For each search in `needs`, give `names`: `ours` where it names that town or a part of it; `another` where it names any other town, area or country, a town of the same name in another state or country included; `none` where it names no place, or only the region or country `place` is in. For every other search, null. A search that is `another` is somebody else's: it is 1 at most, whatever its need."] : []),
   ...(titled === 0 ? ["Give no angles."] : [`For each search scored 3, the first ${titled} of them, give \`angles\`: ${ANGLE_ASK.pages}`, `${ANGLE_ASK.title(language)} For every other search, no angles.`]),
   "Last, put the index of every search, and of every entry of `others`, in one group of `subjects`: what the searcher is trying to sort out, named in one to four plain words. Rewordings, lists, comparisons, prices and named products of one kind of thing are one subject. Another problem, task or kind of help is another subject, also where this product answers both. Use a name in `named` word for word where one fits. `others` get no score.",
 ].join(" ");
@@ -179,18 +181,19 @@ async function judgeBatch(c: CostContext, a: FitAsk): Promise<FitRead> {
           rivals: a.market.rivals.map((rival) => rival.name || rival.domain),
         };
 
-  // Need rows are read for the whole country, so a business of one place has only those naming it as its buyer's need, and none while its place is unknown.
+  // Need rows are read for the whole country, so a business of one place has them as its buyer's only while that place is known, to tell another's by.
   const place = a.locale?.place, kind = a.market?.kind;
-  const ofBuyer = (search: string) => (place === undefined ? kind !== undefined && !BUSINESS_KINDS[kind].placed : localTo(search, place));
-  const needsIn = (of: readonly number[]) => (a.needs ?? []).flatMap(({ need, rows }) => {
+  const region = place && listedRegion(place);
+  const needRows = place !== undefined || (kind !== undefined && !BUSINESS_KINDS[kind].placed) ? (a.needs ?? []) : [];
+  const needsIn = (of: readonly number[]) => needRows.flatMap(({ need, rows }) => {
     const keys = new Set([need, ...rows.map((row) => row.keyword)].map(queryKey));
-    const held = of.filter((i) => keys.has(queryKey(searches[i]!.query)) && ofBuyer(searches[i]!.query));
+    const held = of.filter((i) => keys.has(queryKey(searches[i]!.query)));
     return held.length === 0 ? [] : [{ need, searches: held }];
   });
-  const ask = (of: readonly number[], titled: number, needs = needsIn(of)) => llm(c, {
+  const ask = (of: readonly number[], titled: number, needs = needsIn(of)) => llm<FitAnswer>(c, {
     site: FIT_CALL_SITE,
     input: {
-      task: taskIn(a.locale?.language ?? "en", titled, needs.length > 0),
+      task: taskIn(a.locale?.language ?? "en", titled, needs.length > 0, place !== undefined),
       product: {
         domain: a.domain,
         offering: a.profile?.offeringType ?? null,
@@ -200,10 +203,11 @@ async function judgeBatch(c: CostContext, a: FitAsk): Promise<FitRead> {
       market,
       searches: of.map((i) => [i, searches[i]!] as const).map(([i, search]) => ({ i, search: search.query, source: search.source, ...(search.seen === true ? { seen: true } : {}), ...(search.ranks?.length ? { ranks: search.ranks } : {}) })),
       ...(needs.length === 0 ? {} : { needs }),
+      ...(needs.length === 0 || place === undefined ? {} : { place: { name: place.name, ...(region === undefined ? {} : { region }), country: COUNTRIES[a.locale!.country].location } }),
       others: others.map((search, k) => ({ i: searches.length + k, search })),
       named: a.named ?? [],
     },
-    schema: FIT_SCHEMA,
+    schema: needs.length === 0 || place === undefined ? FIT_SCHEMA : PLACED_SCHEMA,
     tier: "sonnet",
     ...(a.locale === undefined ? {} : { locale: a.locale }),
   });
@@ -220,7 +224,9 @@ async function judgeBatch(c: CostContext, a: FitAsk): Promise<FitRead> {
     }
     // A topic with a pattern the model made up is read as left out, so it is asked again beside the others left out.
     const scores = answer.value.scores.filter(({ angles }) => angles.every(({ pattern }) => ANGLE_PATTERNS.includes(pattern)));
-    for (const [i, judged] of fitsOf(scores, searches.map((search, i) => (ofNeeds.has(i) ? { ...search, need: true } : search)), a.knowledge ?? null, names)) if (missing.includes(i)) fits.set(i, judged);
+    // A search naming another place, or one the answer does not place, keeps the passage rule.
+    const ours = new Set(scores.flatMap((score) => (place === undefined || score.names === "ours" || score.names === "none" ? [score.i] : [])));
+    for (const [i, judged] of fitsOf(scores, searches.map((search, i) => (ofNeeds.has(i) && ours.has(i) ? { ...search, need: true } : search)), a.knowledge ?? null, names)) if (missing.includes(i)) fits.set(i, judged);
     for (const [i, name] of subjectsOf(answer.value.subjects)) if (!subjects.has(i)) subjects.set(i, name);
   }
   return read(fits, "left_out", subjects);
