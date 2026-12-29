@@ -21,6 +21,7 @@ export const REF_TAGS = [
   "whatsapp",
   "referral",
   "coldemail",
+  "directory",
   ...Object.values(TOOL_TAGS),
 ] as const;
 
