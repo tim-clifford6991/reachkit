@@ -135,6 +135,8 @@ export interface StoredMarket {
   rivalsLeftOut?: readonly string[];
   /** Rivals the last pass wanted and held back one pass. Domains. */
   rivalsWaiting?: readonly string[];
+  /** The category the rivals in force were found for, while some the last pass left out are of another market than `current`. */
+  rivalsMarket?: string;
   /** Where the business serves: the founder's answer at setup, else what the first pass that read
    * it concluded. Absent until one of them has said. It does not move with the market. */
   area?: ServingArea;

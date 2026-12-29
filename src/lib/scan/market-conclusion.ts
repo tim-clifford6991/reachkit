@@ -413,8 +413,16 @@ export async function recheckRivals(a: {
     log("rival_conclusion_unmeasured", { siteId: a.siteId, reason: fresh.reason });
     return none;
   }
-  // A candidate is a rival only at a domain that is its own.
-  const checked = await withCheckedDomains({ siteId: a.siteId, own: ownOf(a.report), rivals: fresh.value, seen: evidenceDomains(evidence) });
+  // A candidate is a rival only at a domain that is its own, and one in force that the call did not name is read too: it may be gone.
+  const named = new Set(fresh.value.rivals.map((r) => r.domain));
+  const check = (rivals: readonly RivalConclusion[]) => withCheckedDomains({ siteId: a.siteId, own: ownOf(a.report), rivals, seen: evidenceDomains(evidence) });
+  const [{ rivals: checked, gone, moved }, unnamed] = await Promise.all([
+    check(fresh.value.rivals),
+    check(market.rivals.filter((r) => site.competitors.includes(r.domain) && !named.has(r.domain))),
+  ]);
+  // One in force whose new domain is a candidate of this pass is that candidate, never a second rival beside it.
+  const held = new Set(checked.map((r) => r.domain));
+  const left = [...moved, ...unnamed.moved].filter((r) => held.has(r.to)).map((r) => r.from);
   // A candidate whose name is the category's own words is called by its domain, so no step below reads the category as its brand.
   const candidates = withoutCategoryNames(checked, market, locale.language);
   // The candidates weighed by how often buyers search their brand.
@@ -429,6 +437,7 @@ export async function recheckRivals(a: {
     standing: first ? [] : site.competitors,
     fresh: weighed?.rivals ?? candidates,
     seen,
+    lost: [...fresh.value.sources, ...gone, ...unnamed.gone, ...left],
     scanId: a.report.scanId,
     at: a.at,
   });
@@ -467,17 +476,17 @@ async function withCheckedDomains(a: {
   own: Own;
   rivals: readonly RivalConclusion[];
   seen: Iterable<string>;
-}): Promise<readonly RivalConclusion[]> {
+}): Promise<{ rivals: readonly RivalConclusion[]; gone: readonly string[]; moved: readonly { from: string; to: string }[] }> {
   try {
     const { verifyRivalDomains } = await import("@/lib/market/rivals/verify");
     const checked = await verifyRivalDomains({ rivals: a.rivals, own: a.own, seen: a.seen });
     if (checked.fixed.length > 0 || checked.dropped.length > 0) {
       log("rival_domains_checked", { siteId: a.siteId, fixed: checked.fixed, dropped: checked.dropped });
     }
-    return checked.rivals;
+    return { rivals: checked.rivals, gone: checked.dropped.map((r) => r.domain), moved: checked.fixed };
   } catch (error) {
     log("rival_domains_failed", { siteId: a.siteId, because: error instanceof Error ? error.message : String(error) });
-    return a.rivals;
+    return { rivals: a.rivals, gone: [], moved: [] };
   }
 }
 
