@@ -393,8 +393,9 @@ export const ASYNC_AIO_SURCHARGE_MULTIPLIER = 2 as const;
  *  throw — at `stdQueueDeadlineMin`. */
 export const VENDOR = Object.freeze({
   suggestionsRows: 50,          // BUILD §6.1: "SUGGESTIONS_COST | 1.8¢ / call @ 50 rows"
-  /** The difficulty ceiling is bought rounded up to one of these, so a site growing week by week stays a cache hit. */
-  suggestionsDifficultyBands: Object.freeze([50, 70, 90, 100] as const),
+  /** The difficulty ceiling is bought rounded up to one of these: near enough that rows above it do not fill the call, and
+   *  crossed at most once per tenfold growth, so a site growing week by week stays a cache hit. */
+  suggestionsDifficultyBands: Object.freeze([30, 40, 50, 60, 70, 80, 90, 100] as const),
   /** How deep an organic or news SERP is bought. A page past it is read
    *  from the site's ranked rows. */
   serpDepth: 10,
