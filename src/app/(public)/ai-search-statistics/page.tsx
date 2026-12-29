@@ -24,7 +24,7 @@ function StatisticCard(p: { s: (typeof S.found.items)[number]; head?: true }): R
   const s = p.s;
   const Heading = p.head ? "h2" : "h3";
   return (
-    <section id={s.id} aria-labelledby={`${s.id}-h`} className={`${CARD} scroll-mt-20`}>
+    <section id={s.id} aria-labelledby={`${s.id}-h`} className={CARD}>
       <div className={BODY}>
         <Heading id={`${s.id}-h`} className="text-xl">
           {s.heading}

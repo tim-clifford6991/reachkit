@@ -29,16 +29,16 @@ const bar = (name: string, n: number) => ({ name, value: share(n, ANSWERS.all), 
 
 const HOW_OFTEN: Statistic = {
   id: "ai-answers-shown",
-  heading: "Most Searches Show an AI Answer",
+  heading: "Most Searches We Checked Show an AI Answer",
   figure: share(SEARCHES.answered, SEARCHES.all),
-  line: "More than 8 in 10 searches we checked.",
+  line: "We chose the searches and most of the websites. This is not Google’s overall rate.",
   sentence: `Google showed an AI answer on ${count(SEARCHES.answered)} of ${count(SEARCHES.all)} searches (${share(SEARCHES.answered, SEARCHES.all)}) that ReachKit checked for ${SEARCHES.websites} websites ${DAYS}.`,
 };
 
 const FOUND: readonly Statistic[] = [
   {
     id: "business-linked",
-    heading: "Most Don’t Link the Business",
+    heading: "About 1 in 4 AI Answers Link the Business",
     figure: share(ANSWERS.linkBusiness, ANSWERS.all),
     line: "The searches were chosen to fit each business. This is not Google’s overall rate.",
     sentence: `ReachKit read ${count(ANSWERS.all)} Google AI answers for ${ANSWERS.websites} websites ${DAYS}, and ${ANSWERS.linkBusiness} of them (${share(ANSWERS.linkBusiness, ANSWERS.all)}) linked to the website being checked.`,
@@ -97,7 +97,7 @@ export const STATISTICS = {
       },
       {
         sentence:
-          "Semrush found that Google showed an AI answer on 15.69% of searches, down from 24.61% in July, in more than 10 million searches, November 2025.",
+          "Semrush found that Google showed an AI answer on 15.69% of searches, down from 24.61% in July 2025, in more than 10 million searches, November 2025.",
         label: "Semrush: AI Overviews’ Impact on Search in 2025",
         href: "https://www.semrush.com/blog/semrush-ai-overviews-study/",
       },
