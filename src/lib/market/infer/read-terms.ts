@@ -24,7 +24,7 @@ export const TERMS_TASK = [
   "Every term is on this market: a buyer who types it wants what this business sells. Never a term for a market on notOurMarket, never a company or product name, never a question, and no year.",
   "Write each term as a sentence would: lower case, with only acronyms and product names of search engines or assistants in capitals (\"CRM software\", \"email marketing for Shopify\").",
   "otherMeaning is true where most people typing that exact phrase want something else — a bare acronym or a word that belongs to another field.",
-  "`needs` are a separate list, not terms for this market: what else this buyer has to solve around what the business sells, before, beside or after buying it. Each is a different task or worry of that buyer, which the business knows from its own work, in the two to four words the buyer types into Google about it. Never a name of the category, a product, a company or a place, and never two wordings of one need.",
+  "`needs` are a separate list, not terms for this market: what else this buyer has to solve around what the business sells, before, beside or after buying it. Each is a different task or worry of that buyer, which the business knows from its own work, in the two to four words the buyer types into Google about it. Never what the business sells or a part of it, nor how to find, order, book or visit a seller of it, such as opening hours or delivery; what it costs, or which kind to choose, is a need. Never a name of the category, a product, a company or a place, and never two wordings of one need.",
 ].join(" ");
 
 /** What the terms call is told beside its task where the business serves one place (SPEC §6). */
