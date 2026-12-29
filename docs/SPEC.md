@@ -43,7 +43,7 @@ Pinned numbers live in `src/lib/config/constants/`. Each section states the outc
 
 ## §1 Landing and marketing
 
-**User gets** Start on every page, or one free ask: the free scan until `FREE_PAGE.open`, then the free first page, with no new visitor scan. Reports stay. One plan on `/pricing` at the day's price, kept while the subscription runs. Cancel in one click. Privacy, terms and imprint one click from every public page.
+**User gets** Start on every page, or one free ask: the free first page, with no new visitor scan. Reports stay. One plan on `/pricing` at the day's price, kept while the subscription runs. Cancel in one click. Privacy, terms and imprint one click from every public page.
 
 | name | block/warn | outcome protected | ruling |
 |---|---|---|---|
@@ -59,13 +59,13 @@ Pinned numbers live in `src/lib/config/constants/`. Each section states the outc
 
 ## §2 Free scan
 
-**User gets** A scan of any domain with no account. Named stages with elapsed times (no spinner, % or countdown). A permanent public report, the site's newest free scan (customers' scans are private): score, band, limiting factor, a first page, linked by mail on request, the missing searches and the price first; then AI-answers card, Google-search card, technical issues (§9), DIY method.
+**User gets** The free first page, with no account; scans made before keep their report. Named stages with elapsed times (no spinner, % or countdown). A permanent public report, the site's newest free scan (customers' scans are private): score, band, limiting factor, a first page, linked by mail on request, the missing searches and the price first; then AI-answers card, Google-search card, technical issues (§9), DIY method.
 
 | name | block/warn | outcome protected | ruling |
 |---|---|---|---|
 | Cost and time | warn | A free pass costs at most 12¢, runs at most 50 s and outlives the HTTP response; its site profile reads up to 20 pages. | owner, 2026-12-07 |
 | A first page from a website | warn | One question this business answers and its pages do not, written from its own facts and proof, at most 45¢ with retries; or its visitor is asked. A page failing a check is not given. | owner, 2026-12-27 |
-| The free first page | warn | Both forms: owner or test customer until `flowOpen()`; a page asked for always works. A website, stored at once, then an address: one page each, two new a network a day, more kept for later. An address that had its page is sent to its mailbox, never shown page or link. An address is shown to its giver alone. Their data goes after 12 months, 30 days with no address, never while its account exists. | owner, 2026-12-27; 2026-12-28 |
+| The free first page | warn | Open to any visitor; a page asked for always works. A website, stored at once, then an address: one page each, two new a network a day, more kept for later. An address that had its page is sent to its mailbox, never shown page or link. An address is shown to its giver alone. Their data goes after 12 months, 30 days with no address, never while its account exists. | owner, 2026-12-27; 2026-12-28 |
 | Repeat and cool-down | warn | A domain rescanned in 7 days gets its stored report. A failed free pass cools down 24 h unless our time limit cut it off. The market may be corrected once in 7 days from cached answers. A site's domain gets no free scan, retry or correction. `/scans` rebuilds when a report changes. | owner R1, 2026-12-09; 2026-12-21 |
 | Free scan bounds | warn | Per IP, with corrections and retries: 5 a clock hour, 20 a UTC day, 1 running. A UTC day: 3 a domain, 200 in all. Each refuses at the press with the wait. Takedowns (`domain_blocks`) show a removal line at once, 410 after deploy; no free page. | owner, 2026-12-09; 2026-12-28 |
 | Fail closed | warn | An unreadable bound, day's spend or takedown list refuses the scan and logs it; the list also bars retry or correction. | owner, 2026-09-16 |
