@@ -3,7 +3,8 @@
 // overrides through it.
 import { dbAdmin, type Database, type Json, type TablesUpdate } from "@/lib/db";
 import type { Locale } from "@/lib/locale/locales";
-import { areaOf, placeOf, placeText, samePlace } from "@/lib/locale/place";
+import { areaOf, placeOf, placeText, samePlace, type ServingArea } from "@/lib/locale/place";
+import { DEFAULT_LOCALE, isCountry } from "@/lib/locale/locales";
 import { isBusinessKind } from "@/lib/market/kinds";
 import { mayMoveTo } from "@/lib/test-customer/mark";
 import { registrableDomain } from "../rivals/domains";
@@ -298,6 +299,17 @@ export async function confirmMarket(siteId: string, adoptedAt?: string): Promise
   return false;
 }
 
+/** Where the founder says they serve; empty is nationally or online. A town on the search vendor's list is kept under its name there, so no
+ *  pass guesses it; the place already held stands as it is. */
+export async function answeredArea(site: SiteMarket, answer: string): Promise<{ area: ServingArea; same: boolean }> {
+  const place = placeOf(answer);
+  const held = site.stored.area;
+  if (held !== undefined && samePlace(held.place, place)) return { area: { ...held, by: "founder" }, same: true };
+  const listed = place === null ? null : await (await import("@/lib/locale/towns")).townNamed(isCountry(site.country) ? site.country : DEFAULT_LOCALE.country, answer);
+  if (listed === null) return { area: { place, by: "founder" }, same: false };
+  return { area: { place: listed, by: "founder", located: true }, same: listed.location === held?.place?.location };
+}
+
 /** The founder's or the owner's answer about where the business serves (SPEC §6). It wins over
  * anything read and no pass replaces it; empty means nationally or online, and absent writes
  * nothing. */
@@ -305,9 +317,6 @@ export async function writePlace(siteId: string, answer: string | undefined): Pr
   if (answer === undefined) return;
   const site = await readSiteMarket(siteId);
   if (site === null) return;
-  const place = placeOf(answer);
-  const held = site.stored.area;
-  // The same place keeps the search vendor's name for it.
-  const area = { ...(held !== undefined && samePlace(held.place, place) ? held : { place }), by: "founder" as const };
+  const { area } = await answeredArea(site, answer);
   await writeSiteMarket(siteId, { stored: { ...site.stored, area } });
 }

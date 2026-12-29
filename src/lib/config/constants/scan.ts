@@ -250,6 +250,8 @@ export const ABUSE_LIMITS = Object.freeze({
     { key: "scanId", windowS: 86_400, max: 5 },
   ],
   email_change: [{ key: "user", windowS: 86_400, max: 10 }],
+  /** Towns listed while a founder types, one a pause. */
+  place_search: [{ key: "user", windowS: 3600, max: 600 }],
   tool_check: [{ key: "network", windowS: 3600, max: 30 }],
   checkout: [{ key: "network", windowS: 3600, max: 10 }],
   web_person: [{ key: "site", windowS: 86_400, max: 3 }],

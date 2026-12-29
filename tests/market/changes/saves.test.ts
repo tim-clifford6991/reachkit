@@ -93,7 +93,7 @@ describe("a changed answer leaves the old market's conclusion behind", () => {
     expect([manchester, { name: "Hamburg", region: "Altona", location: "Hamburg,Hamburg,Germany" }].map(shownPlace)).toEqual(["Manchester, England", "Hamburg"]);
     for (const place of ["Manchester, England", "Manchester, Greater Manchester"]) expect(await savePlace({ siteId: "site-1", place })).toEqual({ ok: true, changed: false });
     db.seed("sites", [site({ market: { current: null } })]);
-    expect(await savePlace({ siteId: "site-1", place: "" })).toEqual({ ok: false, because: "unread" });
+    expect(await savePlace({ siteId: "site-1", place: null })).toEqual({ ok: true, changed: false });
     expect(db.writes).toEqual([]);
   });
 

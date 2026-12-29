@@ -11,7 +11,7 @@
 // remove-a-rival answer the same three things: nothing yet, saved, or
 // refused with a line and the value kept.
 import type { CopyKey } from "@/lib/presentation/copy";
-import type { SaveDomainResult, savePlace } from "@/lib/market/changes";
+import type { SaveDomainResult } from "@/lib/market/changes";
 import type { RivalRefusal } from "@/lib/market/setup/rivals";
 
 /** The native `name` on each field. Internal, not sentences: they are wire names a browser puts in
@@ -49,12 +49,6 @@ export const DOMAIN_REFUSAL_KEY = {
   held: "setup.address.refused.held",
 } as const satisfies Record<Extract<SaveDomainResult, { ok: false }>["because"], CopyKey>;
 
-/** `savePlace`'s refusals: nothing was written, so neither may read as a success. */
-export const PLACE_REFUSAL_KEY = {
-  not_a_place: "settings.market.place.refused",
-  unread: "settings.market.place.unread",
-} as const satisfies Record<Extract<Awaited<ReturnType<typeof savePlace>>, { ok: false }>["because"], CopyKey>;
-
 /** `addRival`'s own five ("the same rules"), each with this screen's own sentence. Total over
  * `RivalRefusal`, so a sixth refusal in `setup/rivals.ts` does not reach a customer as silence. */
 export const RIVAL_REFUSAL_KEY = {
@@ -64,4 +58,4 @@ export const RIVAL_REFUSAL_KEY = {
   already_present: "settings.competitors.refused.already-present",
   set_full: "settings.competitors.refused.set-full",
 } as const satisfies Record<RivalRefusal, CopyKey>;
-type MarketRefusalKey = "settings.locale.refused" | (typeof PLACE_REFUSAL_KEY)[keyof typeof PLACE_REFUSAL_KEY] | (typeof DOMAIN_REFUSAL_KEY)[keyof typeof DOMAIN_REFUSAL_KEY] | (typeof RIVAL_REFUSAL_KEY)[RivalRefusal];
+type MarketRefusalKey = "settings.locale.refused" | "settings.market.place.refused" | (typeof DOMAIN_REFUSAL_KEY)[keyof typeof DOMAIN_REFUSAL_KEY] | (typeof RIVAL_REFUSAL_KEY)[RivalRefusal];

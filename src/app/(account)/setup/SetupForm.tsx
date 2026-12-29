@@ -63,7 +63,7 @@ export function SetupForm(p: { model: SetupScreenModel; words: SetupWords }): Re
   const [editing, setEditing] = useState(model.held !== null || model.domain === "");
   // `null` until the founder answers; what was read of one address is never shown beside another.
   const [locale, setLocale] = useState<string | null>(null);
-  const [place, setPlace] = useState<string | null>(null);
+  const [place, setPlace] = useState<string | null | undefined>(undefined);
   const [refusal, setRefusal] = useState<Refusal | null>(model.held === null ? null : "website_held");
   const none = model.domain === "";
   const [saving, startSaving] = useTransition();
@@ -71,10 +71,8 @@ export function SetupForm(p: { model: SetupScreenModel; words: SetupWords }): Re
   const busy = saving || leaving;
 
   const typed = address.trim();
-  const read = typed === model.domain ? model : { locale: "", place: "" };
-  const shown = { locale: locale ?? read.locale, place: place ?? read.place };
-  // Sent as no answer, so the first pass reads it.
-  const placeUnread = place === null && shown.place === "";
+  const read = typed === model.domain ? model : { locale: "", place: null };
+  const shown = { locale: locale ?? read.locale, place: place === undefined ? read.place : place };
 
   function refuse(because: Refusal): void {
     setRefusal(because);
@@ -88,7 +86,8 @@ export function SetupForm(p: { model: SetupScreenModel; words: SetupWords }): Re
         domain: typed,
         timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
         ...(shown.locale === "" ? {} : { locale: shown.locale }),
-        ...(placeUnread ? {} : { place: shown.place }),
+        // None is sent as no answer, so the first pass reads it.
+        ...(shown.place === null ? {} : { place: shown.place }),
       });
       if (!answer.ok && answer.refused !== "already_complete") return refuse(answer.refused);
     } catch {
@@ -148,7 +147,6 @@ export function SetupForm(p: { model: SetupScreenModel; words: SetupWords }): Re
                 setRefusal(null);
               }}
               placeRefusal={refusal === "not_a_place" ? w["settings.market.place.refused"] : null}
-              placeUnread={placeUnread}
               words={w}
             />
           </form>

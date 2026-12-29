@@ -27,7 +27,7 @@ export const setupWords = () =>
     "offer.setup.place.call", "offer.setup.place.line", "offer.setup.place.reply",
     "setup.address.assurance", "setup.address.change", "setup.address.label", "setup.address.missing", "setup.address.placeholder",
     "setup.address.refused.held.yours", "setup.address.refused.not-a-domain", "setup.address.refused.unreachable", "setup.continue",
-    "setup.locale.label", "setup.locale.note", "setup.locale.option", "setup.locale.unread", "setup.place.label", "setup.place.note", "settings.market.place.refused",
+    "setup.locale.label", "setup.locale.note", "setup.locale.option", "setup.locale.unread", "setup.place.found", "setup.place.label", "setup.place.note", "setup.place.unlisted", "settings.market.place.none", "settings.market.place.refused",
     "setup.refused.could-not-ask", "setup.refused.no-access", "setup.refused.signed-out",
     "setup.step.site.line", "setup.step.site.line.empty", "setup.step.site.question", "setup.step.site.question.empty", "setup.step.time",
   ]);
