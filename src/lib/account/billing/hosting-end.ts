@@ -54,6 +54,8 @@ export async function hostingEndNoticesDue(now: Date): Promise<readonly HostingN
     if (!hostingCanEnd(site)) continue;
     // No notice while Stripe retries: once it is paid, nothing would clear the countdown.
     if (site.owner_plan_status === "past_due") continue;
+    // A paid retry stores its status before its date, so a cancelled plan has ended only once Stripe says so.
+    if (site.owner_plan_status === "active" && site.owner_cancelled_at !== null) continue;
     if (accessEndedAt(ownerOf(site), now) === null) continue;
     if (site.hosting_end_notice_at !== null) continue;
     due.push({ siteId: site.id, which: "access_ended" });

@@ -227,7 +227,7 @@ describe("access has ended is one rule for the gate, the plan's state, the hosti
     ["past due, cancelled", { plan_status: "past_due", cancelled_at: "x" }, -40, { gate: false, over: false, notice: false, winback: true }],
     ["active, still collecting", {}, -6, { gate: true, over: false, notice: false, winback: false }],
     ["active, not collected in time", {}, -7, { gate: false, over: false, notice: true, winback: false }],
-    ["active, cancelled, day passed", { cancelled_at: "x" }, -1, { gate: false, over: false, notice: true, winback: false }],
+    ["active, cancelled, day passed", { cancelled_at: "x" }, -1, { gate: false, over: false, notice: false, winback: false }],
     ["owner", { plan_status: "canceled", cancelled_at: "x", email: "Owner@Example.com" }, -40, { gate: true, over: false, notice: false, winback: false }],
   ] as const)("%s", async (_name, facts, through, expected) => {
     vi.useFakeTimers({ now: NOW });
