@@ -37,14 +37,15 @@ const FIT_SCHEMA = z.strictObject({
  *  every search, as the model leaves some out when it has to look up which are a need's; read only for a need's. */
 const PLACED_SCHEMA = FIT_SCHEMA.extend({
   scores: z.array(z.strictObject({
-    i: z.number().int(),
+    ...SCORE_SCHEMA.pick({ i: true }).shape,
     where: z.string(),
     names: z.enum(["ours", "another", "none"]),
     askers: z.array(z.enum(["buyer", "student", "job_seeker", "trade", "unrelated"])),
-    ...SCORE_SCHEMA.shape,
+    ...SCORE_SCHEMA.omit({ i: true }).shape,
   })),
 });
-type FitAnswer = z.infer<typeof FIT_SCHEMA> & { scores: Partial<Pick<z.infer<typeof PLACED_SCHEMA>["scores"][number], "names" | "askers">>[] };
+type PlacedAnswer = z.infer<typeof PLACED_SCHEMA>;
+type FitAnswer = Omit<PlacedAnswer, "scores"> & { scores: (z.infer<typeof SCORE_SCHEMA> & Partial<Pick<PlacedAnswer["scores"][number], "names" | "askers">>)[] };
 
 const taskIn = (language: Language, titled: number, needs: boolean, placed: boolean): string => [
   "Score each search's business fit for this product, 0 to 3: what a page answering it is worth to this business's own buyer, `market.buyer`.",
