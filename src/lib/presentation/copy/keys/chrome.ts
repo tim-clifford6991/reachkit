@@ -286,6 +286,7 @@ export const CHROME_COPY = Object.freeze({
   "chrome.nav.compare": "Compare",
   "chrome.nav.tools": "Free Tools",
   "chrome.nav.teardowns": "Homepage Reviews",
+  "chrome.nav.statistics": "AI Search Statistics",
   // ReachKit's own published articles, on its content host, linked from the footer.
   "chrome.nav.articles": "Articles",
   "library.next": "Read Next",
