@@ -7,7 +7,7 @@ import type { BusinessItem, BusinessList, BusinessProfile } from "@/lib/site-pro
 import { COUNTRIES, localeFromKey } from "@/lib/locale/locales";
 import { shownPlace } from "@/lib/locale/place";
 import { FOUNDER_QUESTIONS, type FounderAnswers, type KnowledgeBase } from "@/lib/site-profile/knowledge/types";
-import { formatDateTime, formatShortDay, SHELL_LOCALE } from "../_shell/format";
+import { formatDate, formatShortDay, SHELL_LOCALE } from "../_shell/format";
 import type { Half, MarketFigures } from "./market-figures";
 import type { SettingsModel } from "./model";
 import { WRITING_VOICE_OPTIONS } from "./voice-state";
@@ -20,9 +20,9 @@ export type LineValue =
   | { kind: "empty"; text: string };
 
 export type LineId =
-  | "job" | "offering" | "products" | "audienceTerms" | "claims" | "asks" | "things"
+  | "products" | "audienceTerms" | "claims" | "asks" | "things"
   | "writing" | "vocabulary" | "never"
-  | "domain" | "category" | "place";
+  | "category" | "place";
 
 export interface Line {
   id: LineId;
@@ -44,25 +44,27 @@ export interface CompetitorRow {
 }
 
 export interface BusinessScreen {
-  read: { lines: Line[]; lastRead: string; readAt: Date | null } | null;
-  voice: { lines: Line[] } | null;
-  market: {
-    lines: Line[];
-    /** Said under the city and in its dialog where the city was looked up and not found. */
+  business: {
+    /** The address, and the site's own name where its pages gave one. */
+    domain: string;
+    name: string | null;
+    buyers: Line[];
+    /** Said under *Where you sell* and in its dialog where the city was looked up and not found. */
     unplaced: string | null;
-    checked: string | null;
-    next: string;
-    nextAt: Date;
-    /** What a website change does, dated, said before the Save. */
     /** A saved change no pass has adopted yet, or `null`. */
     standing: string | null;
+    /** What the website's reading said, `null` where it failed to load; `job` is drawn whole. */
+    read: { job: LineValue; offer: Line[]; lastRead: string; readAt: Date | null } | null;
   } | null;
+  voice: { lines: Line[] } | null;
   competitors: {
     count: string;
     taken: number;
     full: boolean;
     rows: CompetitorRow[];
     you: { google: string; ai: string; line: string };
+    /** What one weekly check reads and when the next one is; the date alone where a figure could not be read. */
+    checked: string;
     foot: string;
     none: string | null;
     leaders: string | null;
@@ -73,8 +75,8 @@ export interface BusinessScreenInput {
   now: Date;
   timeZone: string;
   business: { profile: BusinessProfile; knowledge: KnowledgeBase; answers?: FounderAnswers; empty: boolean } | null;
-  /** The market conclusion's kind of business, in the report's word. */
-  kind: string | null;
+  /** The declared answers, for the business card. */
+  site: { settings: SettingsModel; name: string | null } | null;
   market: {
     settings: SettingsModel;
     searches: number | null;
@@ -116,21 +118,17 @@ export function listValue(items: readonly { text: string }[] | readonly string[]
   };
 }
 
-const READ_LISTS: readonly { id: LineId & BusinessList; key: "settings.business.products" | "settings.business.audienceTerms" | "settings.business.claims" }[] = [
-  { id: "products", key: "settings.business.products" },
-  { id: "audienceTerms", key: "settings.business.audienceTerms" },
-  { id: "claims", key: "settings.business.claims" },
-];
+function readList(profile: BusinessProfile, id: LineId & BusinessList, label: string): Line {
+  return { id, label, value: listValue(profile.lists[id]), change: true };
+}
 
-function readCard(input: BusinessScreenInput): BusinessScreen["read"] {
-  const business = input.business;
-  if (business === null) return null;
+function readHalf(business: NonNullable<BusinessScreenInput["business"]>, timeZone: string): NonNullable<BusinessScreen["business"]>["read"] {
   const { profile, knowledge } = business;
   const asked = knowledge.questions.length;
-  const lines: Line[] = [
-    { id: "job", label: copy("settings.business.job"), value: business.empty ? EMPTY : textValue(profile.job?.text), change: true },
-    { id: "offering", label: copy("settings.business.offering"), value: textValue(input.kind ?? profile.offeringType), change: false },
-    ...READ_LISTS.map(({ id, key }) => ({ id, label: copy(key), value: listValue(profile.lists[id]), change: true })),
+  const job = profile.job?.text ?? "";
+  const offer: Line[] = [
+    readList(profile, "products", copy("settings.business.products")),
+    readList(profile, "claims", copy("settings.business.claims")),
     {
       id: "asks",
       label: copy("settings.knowledge.questions"),
@@ -139,14 +137,39 @@ function readCard(input: BusinessScreenInput): BusinessScreen["read"] {
     },
     { id: "things", label: copy("setup.business.questions"), value: listValue(FOUNDER_QUESTIONS.flatMap((question) => business.answers?.[question] ?? []), NONE_ADDED), change: true },
   ];
-  const on = profile.readAt === null ? null : formatDateTime(profile.readAt, input.timeZone);
+  const on = profile.readAt === null ? null : formatDate(profile.readAt, timeZone);
   const lastRead =
     on === null
       ? copy("settings.business.read-never")
       : profile.pagesRead === null
         ? copy("settings.business.read-at", { on })
         : copy("settings.business.read-line", { on, count: String(profile.pagesRead) });
-  return { lines, lastRead, readAt: profile.readAt };
+  return {
+    job: job !== "" ? { kind: "text", text: job, full: job } : business.empty && on === null ? { kind: "empty", text: copy("settings.business.unread") } : EMPTY,
+    offer,
+    lastRead,
+    readAt: profile.readAt,
+  };
+}
+
+function businessCard(input: BusinessScreenInput): BusinessScreen["business"] {
+  if (input.site === null) return null;
+  const { business } = input;
+  const { market, locale, domain } = input.site.settings;
+  const pair = localeFromKey(locale.current);
+  const where = [market.place === null ? copy("settings.market.place.none") : shownPlace(market.place), pair === null ? "" : COUNTRIES[pair.country].location];
+  return {
+    domain,
+    name: input.site.name,
+    buyers: [
+      { id: "category", label: copy("settings.market.your-market"), value: textValue(market.category), change: true },
+      { id: "place", label: copy("settings.market.where"), value: textValue(where.filter((part) => part !== "").join(SEP)), change: true },
+      ...(business === null ? [] : [readList(business.profile, "audienceTerms", copy("settings.business.audienceTerms"))]),
+    ],
+    unplaced: market.unplaced ? copy("settings.market.place.unplaced") : null,
+    standing: market.unmeasured ? copy("settings.market.not-measured-yet") : null,
+    read: business === null ? null : readHalf(business, input.timeZone),
+  };
 }
 
 function voiceCard(input: BusinessScreenInput): BusinessScreen["voice"] {
@@ -179,68 +202,45 @@ function you(figures: MarketFigures): { google: string; ai: string; line: string
   return { google, ai, line: copy("settings.competitors.you.line", { google, ai }) };
 }
 
-function marketCards(input: BusinessScreenInput, nextAt: Date, nextDay: string): Pick<BusinessScreen, "market" | "competitors"> {
+function competitorsCard(input: BusinessScreenInput): BusinessScreen["competitors"] {
   const market = input.market;
-  if (market === null) return { market: null, competitors: null };
-  const { settings } = market;
-  const taken = settings.competitors.length;
-  const weekday = new Intl.DateTimeFormat(SHELL_LOCALE, { timeZone: input.timeZone, weekday: "long" }).format(nextAt);
-  const standing = settings.market.unmeasured ? copy("settings.market.not-measured-yet") : null;
-  const pair = localeFromKey(settings.locale.current);
-  const where = [settings.market.place === null ? copy("settings.market.place.none") : shownPlace(settings.market.place), pair === null ? "" : COUNTRIES[pair.country].location];
-  const lines: Line[] = [
-    { id: "domain", label: copy("settings.market.domain"), value: { kind: "address", text: settings.domain }, change: true },
-    { id: "category", label: copy("settings.market.your-market"), value: textValue(settings.market.category), change: true },
-    { id: "place", label: copy("settings.market.where"), value: textValue(where.filter((part) => part !== "").join(" · ")), change: true },
-  ];
-  const concluded = settings.concluded;
+  if (market === null) return null;
+  // The one next check every dated line on the card names: the product's own weekly pass, in the site's zone.
+  const nextAt = nextDueAfter({ at: input.now, zone: input.timeZone });
+  const nextDay = formatShortDay(nextAt, input.timeZone);
+  const day = new Intl.DateTimeFormat(SHELL_LOCALE, { timeZone: input.timeZone, weekday: "long" }).format(nextAt);
+  const { concluded, competitors } = market.settings;
+  const taken = competitors.length;
   return {
-    market: {
-      lines,
-      unplaced: settings.market.unplaced ? copy("settings.market.place.unplaced") : null,
-      checked:
-        market.searches === null || market.questions === null
-          ? null
-          : copy("settings.market.checked", {
-              day: weekday,
-              searches: String(market.searches),
-              questions: String(market.questions),
-              competitors: String(taken),
-            }),
-      next: copy("settings.market.next", { date: nextDay }),
-      nextAt,
-      standing,
-    },
-    competitors: {
-      count: copy("settings.competitors.count", { taken: String(taken), max: String(BATTERY.COMPETITORS_MAX) }),
-      taken,
-      full: taken >= BATTERY.COMPETITORS_MAX,
-      rows: settings.competitors.map((domain) => {
-        const figures = market.figures.cards[domain] ?? null;
-        const pending = figures === null ? copy("settings.competitors.measured-from", { date: nextDay }) : null;
-        const google = figures === null ? null : figure(figures.google);
-        const ai = figures === null ? null : figure(figures.ai);
-        return {
-          domain,
-          google,
-          ai,
-          pending,
-          detail: pending ?? copy("settings.competitors.row", { google: google!, ai: ai! }),
-          // With no stored conclusion nobody can say who added it.
-          addedByYou: concluded !== null && concluded.reasons[domain] === undefined,
-        };
-      }),
-      you: you(market.figures),
-      foot: copy(concluded?.rivalsOverridden === true ? "settings.competitors.overridden" : "settings.competitors.concluded"),
-      none: taken === 0 ? copy("settings.competitors.none-yet") : null,
-      leaders: market.leaders.length === 0 ? null : copy("settings.competitors.leaders", { names: market.leaders.join(", ") }),
-    },
+    count: copy("settings.competitors.count", { taken: String(taken), max: String(BATTERY.COMPETITORS_MAX) }),
+    taken,
+    full: taken >= BATTERY.COMPETITORS_MAX,
+    rows: competitors.map((domain) => {
+      const figures = market.figures.cards[domain] ?? null;
+      const pending = figures === null ? copy("settings.competitors.measured-from", { date: nextDay }) : null;
+      const google = figures === null ? null : figure(figures.google);
+      const ai = figures === null ? null : figure(figures.ai);
+      return {
+        domain,
+        google,
+        ai,
+        pending,
+        detail: pending ?? copy("settings.competitors.row", { google: google!, ai: ai! }),
+        // With no stored conclusion nobody can say who added it.
+        addedByYou: concluded !== null && concluded.reasons[domain] === undefined,
+      };
+    }),
+    you: you(market.figures),
+    checked:
+      market.searches === null || market.questions === null
+        ? copy("settings.market.next", { date: nextDay })
+        : copy("settings.competitors.checked", { day, searches: String(market.searches), questions: String(market.questions), date: nextDay }),
+    foot: copy(concluded?.rivalsOverridden === true ? "settings.competitors.overridden" : "settings.competitors.concluded"),
+    none: taken === 0 ? copy("settings.competitors.none-yet") : null,
+    leaders: market.leaders.length === 0 ? null : copy("settings.competitors.leaders", { names: market.leaders.join(", ") }),
   };
 }
 
 export function businessScreen(input: BusinessScreenInput): BusinessScreen {
-  // The one next check every dated line on the tab names: the product's own weekly pass, in the site's zone.
-  const nextAt = nextDueAfter({ at: input.now, zone: input.timeZone });
-  const nextDay = formatShortDay(nextAt, input.timeZone);
-  return { read: readCard(input), voice: voiceCard(input), ...marketCards(input, nextAt, nextDay) };
+  return { business: businessCard(input), voice: voiceCard(input), competitors: competitorsCard(input) };
 }

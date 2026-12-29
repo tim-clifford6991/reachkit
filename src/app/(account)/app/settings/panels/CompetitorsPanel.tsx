@@ -10,6 +10,7 @@ import type { BusinessScreen, CompetitorRow } from "../business-screen";
 import { addRivalAction, removeRivalAction } from "../change-actions";
 import { EditDialog, listChange, StagedList, type DialogAnswer } from "../EditDialog";
 import { CARD, CARD_BODY, CARD_LEAD, CARD_TITLE } from "../frame";
+import { useLanding } from "../landing";
 import { RIVAL_FIELD } from "../market-state";
 import type { CompetitorsWords } from "../words";
 
@@ -57,6 +58,7 @@ function Figures(p: { row: CompetitorRow }): React.JSX.Element {
 export function CompetitorsPanel(p: { competitors: Competitors; words: CompetitorsWords }): React.JSX.Element {
   const c = p.competitors;
   const w = p.words;
+  useLanding();
   const domains = c.rows.map((row) => row.domain);
   const byDomain = new Map(c.rows.map((row) => [row.domain, row]));
   const head = (
@@ -104,6 +106,9 @@ export function CompetitorsPanel(p: { competitors: Competitors; words: Competito
             {c.leaders}
           </p>
         )}
+        <p className="text-xs text-base-content/70 wrap-anywhere" data-testid="market-sets">
+          {c.checked}
+        </p>
         {/* The table's last row already rules it off, so this foot draws no line of its own. */}
         <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-1">
           <p className={CARD_LEAD}>{c.foot}</p>

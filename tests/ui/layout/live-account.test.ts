@@ -168,8 +168,8 @@ const STATES: readonly {
     name: "the website card a wrong website leads to",
     path: "/setup/connect",
     cookie: getUnconnectedAccountCookie,
-    open: landsOn("settings-market", ["settings-business", "settings-voice"], (page) => page.locator(byTestId("setup-connect-wrong-site")).click()),
-    draws: { [byTestId("settings-market")]: 1 },
+    open: landsOn("settings-business", ["settings-competitors", "settings-voice"], (page) => page.locator(byTestId("setup-connect-wrong-site")).click()),
+    draws: { [byTestId("settings-business")]: 1 },
   },
   // The address Overview's own link follows: that link needs a page whose publish failed, which no account here has.
   { name: "the publishing card a page that did not go out leads to", cookie: getUnconnectedAccountCookie, open: landsOn("publishing-flow", ["setting-notifications", "settings-link-map"], openPublishing), draws: { [byTestId("publishing-flow")]: 1 } },
@@ -190,7 +190,7 @@ const STATES: readonly {
       // Held under the pointer, or it is gone before the picture.
       await page.locator(byTestId("answer-ok")).hover();
     },
-    draws: { [byTestId("settings-market")]: 1, "dialog[open]": 0 },
+    draws: { [byTestId("settings-business")]: 1, "dialog[open]": 0 },
   },
   {
     name: "settings with an address pointing elsewhere",

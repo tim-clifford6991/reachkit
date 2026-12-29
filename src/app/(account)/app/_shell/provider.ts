@@ -44,6 +44,8 @@ export const readShell = cache(function readShell(): Promise<ShellModel> {
   return fact(async (store, site) => assembleShell(await store.readShellFacts(site)));
 });
 
+export const readHasLogo = cache(() => fact((store, site) => store.logoStored(site.domain)));
+
 export const readZone = cache(() => fact((_, site) => site.timeZone));
 
 export const readNextDueOn = cache(() => fact((store, site) => store.readDueOn(site)));

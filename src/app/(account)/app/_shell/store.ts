@@ -180,7 +180,7 @@ function comingPage(row: ScheduledDraftRow, today: string, timeZone: string, whe
 
 /** Whether the site's own logo is stored: the one column the free scan's
  *  profile keeps it by. A read that fails draws the letter mark. */
-async function logoStored(domain: string): Promise<boolean> {
+export async function logoStored(domain: string): Promise<boolean> {
   const { data, error } = await dbAdmin()
     .from("site_profiles")
     .select("logo_type")

@@ -1,5 +1,5 @@
-// `docs/SPEC.md §4 Settings has three tabs`: Settings › Your business, at `/app/settings`, plates F1a and F9: four
-// cards in two columns from `lg`, each answer one line whose *Change* opens a dialog. Each card streams in on its own
+// `docs/SPEC.md §4 Settings has three tabs`: Settings › Your business, at `/app/settings`: what is known
+// about the business beside its competitors and voice, two columns from `lg`, each answer changed in a dialog. Each card streams in on its own
 // reads, and a failed one leaves only its card on the error line; `businessScreen` decides everything the cards state.
 import type React from "react";
 import { Suspense } from "react";
@@ -23,13 +23,13 @@ import { ANCHORED, SETTINGS_ANCHOR } from "../tabs";
 import { recorded } from "@/lib/ops/events";
 import { CardSkeleton } from "../../_shell/skeletons";
 import { readAgainLine } from "../../_shell/written";
-import { Part } from "../../_shell/Part";
+import { readHasLogo } from "../../_shell/provider";
+import { Failed, Part } from "../../_shell/Part";
 import { partWords } from "../../_shell/words";
-import { businessWords, competitorsWords, marketWords, readAgainWords, voiceWords } from "../words";
+import { businessWords, competitorsWords, readAgainWords, voiceWords } from "../words";
 import { readBusinessName } from "../voice/name";
 import { BusinessPanel } from "../panels/BusinessPanel";
 import { CompetitorsPanel } from "../panels/CompetitorsPanel";
-import { MarketPanel } from "../panels/MarketPanel";
 import { ReadAgain } from "../panels/ReadAgain";
 import { VoicePanel } from "../panels/VoicePanel";
 import { spare } from "../../_session/demo";
@@ -38,7 +38,7 @@ import { spare } from "../../_session/demo";
 export const metadata: Metadata = { title: copy("meta.app.settings.title") };
 
 /** A card's lines, dated in the account's zone. */
-async function screenOf(input: Pick<BusinessScreenInput, "business" | "kind" | "market" | "voice">): Promise<BusinessScreen> {
+async function screenOf(input: Pick<BusinessScreenInput, "business" | "site" | "market" | "voice">): Promise<BusinessScreen> {
   const account = await requireSetUpAccount();
   return businessScreen({ now: now(), timeZone: account.timeZone, ...input });
 }
@@ -48,12 +48,21 @@ const soft = <T,>(work: Promise<T>, read: string): Promise<T | null> => recorded
 export default function SettingsBusinessTab(): React.JSX.Element {
   return (
     <div className={CARD_GRID} data-testid="settings-tab-panel-business">
-      <div className={CARD_COLUMN}>
+      <div id={SETTINGS_ANCHOR.market} className={`${CARD_COLUMN} lg:scroll-mt-16`}>
         <Part testId="settings-business-failed" words={partWords()}>
-          <Suspense fallback={<CardSkeleton testId="settings-business-skeleton" rows={6} />}>
+          <Suspense fallback={<CardSkeleton testId="settings-business-skeleton" rows={9} />}>
             <Business />
           </Suspense>
         </Part>
+      </div>
+      <div className={CARD_COLUMN}>
+        <div id={SETTINGS_ANCHOR.competitors} className={ANCHORED}>
+          <Part testId="settings-competitors-failed" words={partWords()}>
+            <Suspense fallback={<CardSkeleton testId="settings-competitors-skeleton" />}>
+              <Competitors />
+            </Suspense>
+          </Part>
+        </div>
         <div id={SETTINGS_ANCHOR.voice} className={ANCHORED}>
           <Part testId="settings-voice-failed" words={partWords()}>
             <Suspense fallback={<CardSkeleton testId="settings-voice-skeleton" />}>
@@ -62,49 +71,50 @@ export default function SettingsBusinessTab(): React.JSX.Element {
           </Part>
         </div>
       </div>
-      <div id={SETTINGS_ANCHOR.market} className={`${CARD_COLUMN} lg:scroll-mt-16`}>
-        {/* Both market cards state the measured sets from one read, so they arrive, or fail, together. */}
-        <Part testId="settings-market-failed" words={partWords()}>
-          <Suspense
-            fallback={
-              <>
-                <CardSkeleton testId="settings-market-skeleton" />
-                <div id={SETTINGS_ANCHOR.competitors} className={ANCHORED}>
-                  <CardSkeleton testId="settings-competitors-skeleton" />
-                </div>
-              </>
-            }
-          >
-            <Market />
-          </Suspense>
-        </Part>
-      </div>
     </div>
   );
 }
 
+/** The website's reading may fail alone: the address, the market and where the business sells are declared answers and still change. */
 async function Business(): Promise<React.JSX.Element> {
-  const [business, understanding] = await Promise.all([recorded(readBusiness(), "business"), soft(readUnderstanding(), "understanding")]);
+  const [all, business, name, hasLogo, understanding] = await Promise.all([
+    recorded(readSettings(), "settings"),
+    soft(readBusiness(), "business"),
+    readBusinessName(),
+    soft(readHasLogo(), "logo"),
+    soft(readUnderstanding(), "understanding"),
+  ]);
+  const settings = readsLanded(all, "answers", "measured");
   const screen = await screenOf({
-    business: { profile: business.profile, knowledge: business.knowledge, answers: business.answers, empty: profileIsEmpty(business.profile) },
-    kind: understanding?.kind == null ? null : copy(`report.read.as.kind.${understanding.kind}`),
+    site: { settings, name },
+    business: business === null ? null : { profile: business.profile, knowledge: business.knowledge, answers: business.answers, empty: profileIsEmpty(business.profile) },
     market: null,
     voice: null,
   });
-  if (screen.read === null) throw new Error("settings: the business card has no read");
+  if (screen.business === null) throw new Error("settings: the business card has no read");
+  const { read } = screen.business;
   return (
-    <BusinessPanel
-      read={screen.read}
-      readAgain={
-        <Suspense fallback={null}>
-          <Reread readAt={screen.read.readAt} />
-        </Suspense>
-      }
-      profile={business.profile}
-      knowledge={business.knowledge}
-      answers={business.answers}
-      words={businessWords()}
-    />
+    <>
+      <BusinessPanel
+        business={screen.business}
+        hasLogo={hasLogo === true}
+        category={settings.market.category}
+        overridden={settings.concluded?.categoryOverridden === true}
+        place={settings.market.place === undefined ? null : shownPlace(settings.market.place)}
+        locale={settings.locale}
+        alsoServes={understanding?.where.alsoServes}
+        readAgain={
+          read === null ? null : (
+            <Suspense fallback={null}>
+              <Reread readAt={read.readAt} />
+            </Suspense>
+          )
+        }
+        stored={business === null ? null : { profile: business.profile, knowledge: business.knowledge, answers: business.answers }}
+        words={businessWords()}
+      />
+      {business === null ? <Failed testId="settings-reading-failed" words={partWords()} /> : null}
+    </>
   );
 }
 
@@ -120,7 +130,7 @@ async function Voice(): Promise<React.JSX.Element> {
   const voice = readsLanded(all, "site");
   const screen = await screenOf({
     business: business === null ? null : { profile: business.profile, knowledge: business.knowledge, empty: profileIsEmpty(business.profile) },
-    kind: null,
+    site: null,
     market: null,
     voice,
   });
@@ -138,18 +148,17 @@ async function Voice(): Promise<React.JSX.Element> {
   );
 }
 
-async function Market(): Promise<React.JSX.Element> {
-  const [all, rivals, leaders, tiles, understanding] = await Promise.all([
+async function Competitors(): Promise<React.JSX.Element> {
+  const [all, rivals, leaders, tiles] = await Promise.all([
     recorded(readSettings(), "settings"),
     recorded(readRivals(), "rivals"),
     recorded(readMarketLeaders(), "market"),
     soft(readTiles(), "tiles"),
-    soft(readUnderstanding(), "understanding"),
   ]);
   const measured = readsLanded(all, "answers", "measured");
   const screen = await screenOf({
     business: null,
-    kind: null,
+    site: null,
     market: {
       settings: measured,
       searches: rivals.firstPage.of === 0 ? null : rivals.firstPage.of,
@@ -164,22 +173,6 @@ async function Market(): Promise<React.JSX.Element> {
     },
     voice: null,
   });
-  if (screen.market === null || screen.competitors === null) throw new Error("settings: the market cards have no read");
-  return (
-    <>
-      <MarketPanel
-        market={screen.market}
-        domain={measured.domain}
-        category={measured.market.category}
-        place={measured.market.place === undefined ? null : shownPlace(measured.market.place)}
-        locale={measured.locale}
-        alsoServes={understanding?.where.alsoServes}
-        overridden={measured.concluded?.categoryOverridden === true}
-        words={marketWords()}
-      />
-      <div id={SETTINGS_ANCHOR.competitors} className={ANCHORED}>
-        <CompetitorsPanel competitors={screen.competitors} words={competitorsWords()} />
-      </div>
-    </>
-  );
+  if (screen.competitors === null) throw new Error("settings: the competitors card has no read");
+  return <CompetitorsPanel competitors={screen.competitors} words={competitorsWords()} />;
 }
