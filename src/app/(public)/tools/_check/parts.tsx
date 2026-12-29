@@ -19,6 +19,12 @@ export function pagePlace(url: string): string {
   return `${u.hostname}${u.pathname === "/" ? "" : u.pathname}`;
 }
 
+/** The page some words were found on, as its owner names it. */
+export function fromWhere(url: string): string {
+  const path = new URL(url).pathname;
+  return path === "/" ? copy("tools.readable.from.home") : copy("tools.readable.from", { path });
+}
+
 export function Status(p: { fine: boolean }): React.JSX.Element {
   const Icon = p.fine ? Check : TriangleAlert;
   return (

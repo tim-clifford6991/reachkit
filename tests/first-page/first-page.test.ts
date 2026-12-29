@@ -1,7 +1,7 @@
 // The free first page, whole: only the database, the ledger's rows, the network, the vendor and the model are stand-ins.
 import "../generate/env";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { CAPS, FREE_DAY_C } from "@/lib/config/constants";
+import { ABUSE_LIMITS, CAPS, FREE_DAY_C, FREE_PAGE } from "@/lib/config/constants";
 import type { CostContext } from "@/lib/costs";
 import type { FirstPageInput, FirstPageSaved, FirstPageStage } from "@/lib/first-page";
 import { stepsAt } from "@/app/_poll/paced";
@@ -51,6 +51,7 @@ const ANSWERS: Record<string, unknown> = {
     proof: { passage_1: "business" },
   },
   "first-page_names": { names: ["Konditorei Tann", "Erfunden"] },
+  tool_faq: { questions: [{ question: "Backen Sie glutenfrei?", url: CAKES, words: LAST }, { question: "Wo finde ich Sie?", url: CAKES, words: "Mühlgasse 4 in Ottersbach" }, { question: "Liefern Sie?", url: HOME, words: "Wir liefern jeden Morgen." }] },
   "first-page_write": {
     slug: "torten", description: "Mühlenbrot in Ottersbach backt Hochzeitstorten auch glutenfrei, ab 180 Euro für zwei Etagen. Kommen Sie in der Mühlgasse 4 vorbei.",
     answer: ANSWER,
@@ -578,4 +579,29 @@ it("ticks the waiting screen's stages one at a time, though several finished bet
     ["done", "done", "now", "now", "next"],
     read,
   ]);
+});
+
+describe("the FAQ tool", () => {
+  it("counts a use before its one call, answers the website's next visitor from it, and buys nothing without room", async () => {
+    const { faqOf } = await import("@/app/(public)/tools/_check/faq");
+    const limits = await import("@/lib/limits"), store = await import("@/lib/free-page/store"), removal = await import("@/lib/scan/removal");
+    vi.spyOn(store, "insertVisit").mockResolvedValue("row");
+    vi.spyOn(removal, "isDomainRemoved").mockResolvedValue(false);
+    const take = vi.spyOn(limits, "takeLimits").mockResolvedValue(false);
+    const ask = (agent = "Mozilla/5.0 (Windows NT 10.0) Firefox/140.0") => faqOf({ url: HOME, status: 200, html: SITE[HOME]!, headers: {} }, new Headers({ "user-agent": agent }));
+    expect(await ask()).toMatchObject({ state: "full" });
+    take.mockResolvedValue(true);
+    expect(await ask("Googlebot/2.1")).toMatchObject({ state: "full" });
+    world.free = FREE_DAY_C - CAPS.FIRST_PAGE_C;
+    expect(await ask()).toMatchObject({ state: "full" });
+    expect(world.calls).toEqual([]);
+    world.free = 0;
+    const first = await ask();
+    // Words that stand on another page than the one named, or on none, are no answer.
+    expect(first.items.map(({ answer }) => answer)).toEqual([{ url: CAKES, words: LAST }, null, null]);
+    expect(await ask()).toEqual(first);
+    expect(world.calls).toEqual(["tool_faq"]);
+    // A full day of uses beside the five kept pages a day is promised for.
+    expect(ABUSE_LIMITS.tool_faq_day[0].max * CAPS.TOOL_FAQ_C + FREE_PAGE.keptDated * CAPS.FIRST_PAGE_C).toBeLessThanOrEqual(FREE_DAY_C * FREE_PAGE.keptShare);
+  });
 });

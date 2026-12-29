@@ -22,7 +22,7 @@ One `@plugin "daisyui/theme"` named `reachkit`, `themes: false`, in `src/ui/tail
 
 Type is Plus Jakarta Sans (400, 600, 700, 800; 800 italic, latin, for catch words only) with JetBrains Mono for domains, dates, searches and code. Big figures — scores and stat numbers — are Plus Jakarta Sans 600 with `tabular-nums`.
 
-- 2026-11-16  **Catch words** (owner, #2745). A public hero H1's 1–3 catch words are `<em>`, Plus Jakarta Sans 800 italic (latin, one file from the installed package), `italic font-extrabold text-primary bg-primary/15 rounded-field px-1.5 box-decoration-clone`. The title key's sibling `.mark` key holds them. Never in `/app`, mail or hosted pages; no new font. A one-word title marks nothing. They are: Landing "Found" and "Mentioned"; How it works "We Write Your Pages"; Pricing "Everything Included"; About "ReachKit"; Scan library "in the Open"; Compare "ReachKit"; Free tools "Free"; Homepage Reviews none. The two tool pages carry none until a ruling names them. One H2 carries one: the landing's bills, "Found" (owner, 2026-12-21, #4246).
+- 2026-11-16  **Catch words** (owner, #2745). A public hero H1's 1–3 catch words are `<em>`, Plus Jakarta Sans 800 italic (latin, one file from the installed package), `italic font-extrabold text-primary bg-primary/15 rounded-field px-1.5 box-decoration-clone`. The title key's sibling `.mark` key holds them. Never in `/app`, mail or hosted pages; no new font. A one-word title marks nothing. They are: Landing "Found" and "Mentioned"; How it works "We Write Your Pages"; Pricing "Everything Included"; About "ReachKit"; Scan library "in the Open"; Compare "ReachKit"; Free tools "Free"; Homepage Reviews none. Tool pages carry none until a ruling names them. One H2 carries one: the landing's bills, "Found" (owner, 2026-12-21, #4246).
 
 The theme control is a two-state light/dark switch in the public header, the first visit following the system, and a Light / Dark / System `dropdown` in the `/app` shell (`src/app/_theme/ThemeToggle.tsx`). System sets no `data-theme`; Light and Dark set it on `<html>` before paint. Never on hosted pages.
 
@@ -295,8 +295,9 @@ What each screen, public page and mail holds and says. A line keeps the name and
 | Free tools | `/tools` | [board](design/boards/canvas/PubTools.dc.html) |
 | Tool: meta preview | `/tools/meta-preview` | [board](design/boards/canvas/PubToolMeta.dc.html) |
 | Tool: on-page check | `/tools/on-page-check` | [board](design/boards/canvas/PubToolOnPage.dc.html) |
-| Tool: website not on Google | `/tools/website-not-showing-on-google` | no board: the UX review’s words on the shared tool page (2026-12-27) |
+| Tool: website not on Google | `/tools/website-not-showing-on-google` | no board: the shared tool page (2026-12-27) |
 | Tool: can ChatGPT read it | `/tools/can-chatgpt-read-my-website` | no board: the same |
+| FAQ tool | `/tools/faq-generator` | the same |
 | Recent free scans (the gallery) | `/scans` | [board](design/boards/canvas/PubScans.dc.html) |
 | Sign in | `/signin` | [board](design/boards/canvas/AuthSignIn.dc.html) |
 | Check your email | `/signin` | [board](design/boards/canvas/AuthCheckEmail.dc.html) |

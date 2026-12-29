@@ -11,7 +11,7 @@ import { BAND, BODY, CARD } from "../../_library/parts";
 import { EXAMPLE_READABLE } from "../_check/example";
 import { FACTS, factsFound, type Fact, type Readable } from "../_check/facts";
 import { linesOf, tooFewWords } from "../_check/lines";
-import { Explained, OtherTool, pagePlace, ResultHead, RESULT_ID, Said } from "../_check/parts";
+import { Explained, fromWhere, OtherTool, pagePlace, ResultHead, RESULT_ID, Said } from "../_check/parts";
 import type { SiteRead } from "../_check/read";
 import { letsIn, notTheSite, pagesFor, readMore, rulesOf } from "../_check/site";
 import { ReadProblem } from "../_check/ToolForm";
@@ -55,11 +55,6 @@ async function check(site: SiteRead): Promise<Answer<Readable> | null> {
 const FACT_ICON: Readonly<Record<Fact, LucideIcon>> = { sells: Building2, where: MapPin, contact: Phone, prices: Tag, hours: Clock };
 
 const quoted = (words: string): string => `“${words}”`;
-
-function fromWhere(url: string): string {
-  const path = new URL(url).pathname;
-  return path === "/" ? copy("tools.readable.from.home") : copy("tools.readable.from", { path });
-}
 
 /** The site gives a reader nothing to read: its rules shut ChatGPT out, or the page as served holds almost no words. */
 function Stopped(p: { kind: "shut" | "empty"; site: string; host: string }): React.JSX.Element {

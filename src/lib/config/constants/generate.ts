@@ -410,6 +410,9 @@ export const ASKED_DEMAND_RESULTS = 3;
 /** When a draft's row is taken back from a dead run: longer than a run's `write` → `review` gap, its step retries and its queue included, so a live run's row is not taken. */
 export const DRAFT_RUN_FLOOR_MS = 2 * 60 * 60_000;
 
+/** What the FAQ tool's one call reads of a website. */
+export const TOOL_FAQ = Object.freeze({ chars: 18_000 } as const);
+
 /** The free first page (SPEC §2). `pages`: the most of a site read. `chars`: the text of them read for its question, and kept
  *  for a retry; a site with more is read in a part of each page. `sentenceChars`: what is read of a visitor's own words. `writeChars`: the text the
  *  writer is handed, `answeringShare` of it for the pages the answer was found on. `chatGptMs`: how long ChatGPT is waited for.
