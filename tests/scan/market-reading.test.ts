@@ -7,6 +7,7 @@ import { measureDomain, type MeasurePorts } from "@/lib/measure";
 import { measured } from "@/lib/measure/measured";
 import { marketReadingOf, readNeeds } from "@/lib/scan/pass/market";
 import { freshSections, type StageArgs } from "@/lib/scan/pass/sections";
+import { passParameters } from "@/lib/scan/pass/tier";
 import type { RankedResult, RankedRow } from "@/lib/vendors/dataforseo/types";
 
 const DOMAIN = "bettys.co.uk";
@@ -60,9 +61,9 @@ it("a pass buys the rows of at most two needs, none it holds and none where the 
       return { payload: [{ keyword: `${seed} row`, searchVolume: 50 }], fresh: !held, costCents: 0, storedAt: null };
     };
     const sections = { ...freshSections(AT), market: { needs: [1, 2, 3, 4].map((n) => ({ term: `need ${n}`, volume: 0 })) } };
-    await readNeeds({ cost: { ...cost, recordFetch }, sections, bounds: { stopNow: () => null, remainingCents: () => remaining } } as unknown as StageArgs, 0);
+    await readNeeds({ parameters: passParameters("weekly", false), cost: { ...cost, recordFetch }, sections, bounds: { stopNow: () => null, remainingCents: () => remaining } } as unknown as StageArgs, 0);
     return { bought, read: sections.needRows.filter((need) => need.rows.length > 0).map((need) => need.need) };
   };
-  expect(await pass(60)).toEqual({ bought: ["need 2", "need 3"], read: ["need 1", "need 2", "need 3"] });
-  expect(await pass(20)).toEqual({ bought: [], read: ["need 1"] });
+  expect(await pass(20)).toEqual({ bought: ["need 2", "need 3"], read: ["need 1", "need 2", "need 3"] });
+  expect(await pass(18)).toEqual({ bought: [], read: ["need 1"] });
 });
