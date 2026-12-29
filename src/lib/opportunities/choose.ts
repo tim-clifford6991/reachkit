@@ -171,7 +171,8 @@ export function liveTwinsOf(input: JoinInput, asNew = false): Map<string, string
     return pages.length === 0 ? [] : [[o.id, pages.flatMap((page) => queryKey(page.row.targetQuery ?? "") || [])] as const];
   }));
   if (asNew) oneTopicEach(input.rows.flatMap((row) => (twins.has(row.id) ? [] : [{ opportunityId: row.id } as Ranked])), input, rejected);
-  return new Map([...twins, ...rejected.map((r) => [r.opportunityId, []] as const)]);
+  for (const { opportunityId } of rejected) twins.set(opportunityId, []);
+  return twins;
 }
 
 /** SPEC §5: the row a free page's search names, its own target first, else the first that absorbed it. */
