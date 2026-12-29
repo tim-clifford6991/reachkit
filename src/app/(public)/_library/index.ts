@@ -3,6 +3,7 @@
 import type { CopyKey } from "@/lib/presentation/copy";
 import { CHECKERS } from "./compare/checkers";
 import { OTHERS } from "./compare/others";
+import { SERVICES } from "./compare/services";
 import { SUITES } from "./compare/suites";
 import { ANSWERS } from "./answers";
 import { TEARDOWNS } from "./teardowns";
@@ -11,7 +12,7 @@ import type { Answer, Comparison, ComparisonGroup, Job, Teardown } from "./types
 export type { Answer, Cell, Comparison, ComparisonGroup, Job, Source, Teardown } from "./types";
 export { ANSWERS, TEARDOWNS };
 
-export const COMPARISONS: readonly Comparison[] = [...SUITES, ...CHECKERS, ...OTHERS];
+export const COMPARISONS: readonly Comparison[] = [...SERVICES, ...SUITES, ...CHECKERS, ...OTHERS];
 
 /** The index's sections, in the order it draws them: each one's name and its line. */
 export const COMPARISON_GROUPS: readonly { group: ComparisonGroup; name: CopyKey; line: CopyKey }[] = [
@@ -21,6 +22,7 @@ export const COMPARISON_GROUPS: readonly { group: ComparisonGroup; name: CopyKey
   { group: "competitors", name: "compare.group.competitors", line: "compare.group.competitors.line" },
   { group: "audience", name: "compare.group.audience", line: "compare.group.audience.line" },
   { group: "data", name: "compare.group.data", line: "compare.group.data.line" },
+  { group: "service", name: "compare.group.service", line: "compare.group.service.line" },
 ];
 
 /** The five jobs a page takes, in the order a tool page lists them. */

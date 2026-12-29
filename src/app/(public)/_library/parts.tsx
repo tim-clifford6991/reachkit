@@ -10,6 +10,7 @@ import {
   Database,
   List,
   PenLine,
+  Send,
   Sparkles,
   User,
   Users,
@@ -37,6 +38,7 @@ const HEADINGS = "[&_:is(h1,h2,h3)]:text-base-content";
 
 /** Each kind of tool's icon, wherever the board names the kind. */
 export const GROUP_ICON: Record<ComparisonGroup, LucideIcon> = {
+  service: Send,
   ai: PenLine,
   suite: Database,
   checker: List,

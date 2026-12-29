@@ -46,6 +46,9 @@
     "/compare/moz-competitive-research": {
       "status": 200
     },
+    "/compare/outrank": {
+      "status": 200
+    },
     "/compare/rankmath": {
       "status": 200
     },

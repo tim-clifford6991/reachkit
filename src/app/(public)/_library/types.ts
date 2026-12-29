@@ -30,7 +30,7 @@ export interface ComparisonRow {
   readonly them: Cell;
 }
 
-export type ComparisonGroup = "suite" | "checker" | "competitors" | "audience" | "ai" | "data";
+export type ComparisonGroup = "service" | "suite" | "checker" | "competitors" | "audience" | "ai" | "data";
 
 /** The five jobs a page takes, in the order a tool page lists them. */
 export type Job = "choose" | "facts" | "write" | "live" | "results";
