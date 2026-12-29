@@ -42,6 +42,7 @@ import { readShell } from "./provider";
 import type { ShellModel } from "./model";
 import { readOnboarding } from "./onboarding";
 import { MARKET_TOO_SMALL, readCategoryChoice, readSavedChange } from "./remeasure";
+import { spare } from "../_session/demo";
 
 /** What every slot below takes: the one read, in flight. */
 interface Reading {
