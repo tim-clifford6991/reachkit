@@ -7,7 +7,7 @@ import { everyRow } from "@/lib/db/rows";
 import type { Checkout } from "@/lib/mail/leads/report";
 import { normaliseAddress } from "@/lib/mail/leads/suppress";
 import { DAY_MS } from "@/lib/scan/weekly/week";
-import { TIER } from "./store";
+import { OWNERS, TIER } from "./store";
 
 /** Rows one statement deletes, and one batch of the daily job: ten visits can hold 500 page reads, each with its html. */
 const BATCH = 10;
@@ -43,8 +43,8 @@ async function withoutAccount<T extends { email: string; scan_id: string; scans:
 
 const going = (lead: { id: string; scan_id: string; domain: string }): GoingLead => ({ id: lead.id, scanId: lead.scan_id, domain: lead.domain });
 
-const VISIT = "id, domain, created_at, free_page_state, words:first_page->>sentence, leads(id), sites!sites_provisioned_from_scan_id_fkey(id), opportunities(id, site_id)";
-type Visit = { id: string; domain: string; created_at: string; free_page_state: string | null; words: unknown; leads: { id: string }[]; sites: { id: string }[]; opportunities: { id: string; site_id: string }[] };
+const VISIT = "id, domain, created_at, came_from, free_page_state, words:first_page->>sentence, leads(id), sites!sites_provisioned_from_scan_id_fkey(id), opportunities(id, site_id)";
+type Visit = { id: string; domain: string; created_at: string; came_from: string | null; free_page_state: string | null; words: unknown; leads: { id: string }[]; sites: { id: string }[]; opportunities: { id: string; site_id: string }[] };
 
 const visitsOf = async (domains: readonly string[]): Promise<Visit[]> =>
   read("visitsOf", await everyRow((part) => dbAdmin().from("scans").select(VISIT).eq("tier", TIER).in("domain", part).order("id"), domains));
@@ -55,9 +55,12 @@ interface Going {
   readonly stay: readonly string[];
 }
 
+/** A contact's link from the owner, still in its time: it reads its website's page as a request does. */
+const isSent = (visit: Visit): boolean => visit.came_from === OWNERS && visit.sites.length === 0 && Date.parse(visit.created_at) >= Date.now() - FREE_PAGE.visitDays * DAY_MS;
+
 /** Of these visits, those nothing names once `leads` and `sites` are gone, less each website's shared page that a request still standing in `around` reads. */
 function unheld(visits: readonly Visit[], around: readonly Visit[], leads: ReadonlySet<string>, sites: readonly string[] = []): Going {
-  const named = (visit: Visit): boolean => visit.leads.some((lead) => !leads.has(lead.id)) || visit.sites.some((site) => !sites.includes(site.id)) || visit.opportunities.some((topic) => !sites.includes(topic.site_id));
+  const named = (visit: Visit): boolean => visit.leads.some((lead) => !leads.has(lead.id)) || visit.sites.some((site) => !sites.includes(site.id)) || visit.opportunities.some((topic) => !sites.includes(topic.site_id)) || isSent(visit);
   // Whoever gave their own words reads the page made from those.
   const reading = new Set(around.filter((visit) => named(visit) && visit.words === null).map((visit) => visit.domain));
   const loose = visits.filter((visit) => !named(visit));

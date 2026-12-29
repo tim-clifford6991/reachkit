@@ -23,8 +23,10 @@ export const leadFirstPage: JobDefinition = {
   concurrency: [{ limit: JOB_SUBJECT_CONCURRENCY }],
   throttle: LLM_RUN_THROTTLE,
   async run(input): Promise<Outcome> {
-    const leadId = requiredString(input, "leadId").split("/")[0]!;
+    const [leadId = "", step] = requiredString(input, "leadId").split("/");
     const deliver = async () => {
+      // The owner's page for a contact: its link has no lead, and nobody is mailed.
+      if (step === "question" || step === "page") return (await import("@/lib/free-page/owners")).runOwnersPage(leadId, step, input.now);
       const { deliverFirstPage } = await import("@/lib/mail/leads");
       return (await deliverFirstPage(leadId, input.now)).delivered;
     };

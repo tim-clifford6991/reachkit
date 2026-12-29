@@ -193,6 +193,15 @@ describe("the free first page", () => {
     expect(stages.map((stage) => ("done" in stage ? stage.done : stage.at)).filter((stage) => stage !== "asked")).toEqual(["reading", "reading", "read", "question", "written", "checked"]);
   });
 
+  it("writes the question picked instead of the best, from its own facts, and finds the questions once", async () => {
+    const found = await run({ upTo: "question" });
+    if (found.kind !== "question") throw new Error(JSON.stringify(found));
+    expect(found.options).toEqual([QUESTION, "Wer backt eine Torte für zwei Etagen?"]);
+    const result = await run({ pick: found.options[1]! });
+    expect(result).toMatchObject({ kind: "page", page: { question: found.options[1], nextQuestions: [QUESTION] } });
+    expect(world.calls.filter((call) => call === "first-page_read" || call === "first-page_judge")).toHaveLength(2);
+  });
+
   it("never returns a page its claims check did not judge, and a retry buys nothing twice", async () => {
     world.down.add("first-page_check");
     expect(await run()).toMatchObject({ kind: "failed", reason: "no_answer", retry: "now" });
