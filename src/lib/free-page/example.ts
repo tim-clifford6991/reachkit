@@ -54,6 +54,7 @@ const STATES: Readonly<Record<string, FlowState>> = {
   "example-flow-writing": { ...base, standing: { kind: "writing", stages: [...READ, { done: "asked", chatgpt: CHATGPT }], startedAt: AT } },
   "example-flow-writing-words": { ...base, words: true, standing: { kind: "writing", stages: [{ done: "read", pages: 1 }, { done: "question", question: "Who caters for a small office breakfast in Leeds?", pagesChecked: 0 }], startedAt: AT } },
   "example-flow-page": { ...base, standing: { kind: "page", page: PAGE, words: false } },
+  "example-flow-sent": { ...base, email: null, endsAt: new Date("2027-01-27T10:04:00.000Z"), standing: { kind: "page", page: PAGE, words: false } },
   "example-flow-ask": { ...base, standing: { kind: "ask", because: "site_unreadable" } },
   "example-flow-ask-more": { ...base, standing: { kind: "ask", because: "no_question" } },
   "example-flow-kept": { ...base, standing: { kind: "kept", notBefore: AT }, day: "2027-01-05" },

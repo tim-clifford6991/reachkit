@@ -71,6 +71,7 @@ export const FREE_PAGE_COPY = Object.freeze({
   "flow.page.facts.one": "1 fact from your website.",
   "flow.page.facts.link": "See Where They Came From",
   "flow.page.under": "Written with AI from your website. Only you have this link.",
+  "flow.page.under.sent": "Written with AI from your website. This link works until {day}.",
   "flow.page.under.words": "Written with AI from what you told us. Only you have this link.",
   "flow.page.wrong": "Something wrong? You can change any words before the page goes live.",
   "flow.page.copied": "Copied. Paste it into a new page on your website.",
@@ -154,7 +155,7 @@ export const FREE_PAGE_COPY = Object.freeze({
   "flow.owner.state.failed": "The page could not be written well enough, so there is none.",
   "flow.owner.problem.channel": "Choose how you will send it.",
   "flow.owner.problem.none": "This website is a customer’s, or was removed on request.",
-  "flow.owner.problem.full": "Today’s budget for free pages is used. Press Try Again tomorrow.",
+  "flow.owner.problem.full": "Today’s budget for free pages is used. Try again tomorrow.",
   "flow.owner.problem.moved": "This page changed in the meantime. Look at it again.",
 
   "flow.none.title": "No Free Page for This Website",

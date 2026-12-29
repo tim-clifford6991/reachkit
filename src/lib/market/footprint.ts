@@ -36,8 +36,8 @@ type Reading = { place?: PageReading["place"]; google?: PageReading["google"] } 
 export const opensGate = (row: FootprintRow): boolean => row.place <= TRACKED_DEPTH && !row.branded && row.onMarket;
 
 /** The current report's twelve and page questions' organic results and local packs, its ranked rows, each live page's place
- *  on its own search, and its Search Console searches, where they hold the site. No report, or no profile on it, reads nothing
- *  as on its market. */
+ *  on its own search, and its Search Console searches, where they hold the site. No report, or a market nobody read, puts nothing
+ *  on its market; a market read and found empty still has the profile that places a search. */
 export function footprintRows(a: {
   report: Pick<StoredReport, "domain" | "answersAt" | "market" | "questions" | "serps" | "ownRankedRows" | "pageQuestions"> | null;
   market: MarketConclusion | null;
@@ -45,7 +45,7 @@ export function footprintRows(a: {
 }): FootprintRow[] {
   const report = a.report;
   if (report === null) return [];
-  const profile = report.market.kind === "measured" ? report.market.value.profile : null;
+  const profile = report.market.kind === "unmeasured" ? null : report.market.value.profile;
   const place = a.market?.serves ?? undefined;
   const measured = measuredMarketOf(a.market, place);
   const terms = new Set((measured?.terms ?? []).map((term) => searchKey(term.term)));
@@ -90,7 +90,7 @@ export function footprintRows(a: {
 /** Each search's largest stored monthly volume: the twelve, the bought suggestions and pooled ranked rows, the site's ranked
  *  rows, and the market's searched terms. Nothing is bought; a search with none has none. */
 function volumesOf(report: Pick<StoredReport, "market" | "questions" | "ownRankedRows">, terms: readonly { term: string; volume: number }[]): Map<string, number> {
-  const set = report.market.kind === "measured" ? report.market.value : null;
+  const set = report.market.kind === "unmeasured" ? null : report.market.value;
   const out = new Map<string, number>();
   const add = (search: string, volume: number) => volume > 0 && out.set(searchKey(search), Math.max(volume, out.get(searchKey(search)) ?? 0));
   for (const question of report.questions.kind === "measured" ? report.questions.value : []) add(question.search.keyword, question.search.volume);

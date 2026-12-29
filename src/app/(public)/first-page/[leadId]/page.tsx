@@ -44,10 +44,11 @@ export default async function FirstPagePage({ params, searchParams }: { params: 
   if (state.kind === "taken") return <NoneHere />;
   if (state.kind === "setup") return <NoSale><SetupWaits first={state.first} /></NoSale>;
   if (state.kind === "flow") {
-    if (state.email === null) await noteOpened(state.leadId);
+    const example = exampleState(leadId) !== null;
+    if (state.email === null && !example) await noteOpened(state.leadId);
     const query = await searchParams, token = query[OWN_KEY];
     // The address is drawn for the person who gave it alone; an example has no other reader.
-    const own = typeof token === "string" && isOwn(state.leadId, token) ? token : exampleState(leadId) !== null ? "example" : null;
+    const own = typeof token === "string" && isOwn(state.leadId, token) ? token : example ? "example" : null;
     const view = <FlowView state={state} own={own} at={markOf(state)} checkout={query[CHECKOUT_QUERY_KEY]} />;
     return state.standing.kind === "page" ? view : <NoSale>{view}</NoSale>;
   }

@@ -16,7 +16,7 @@ import { llm } from "@/lib/llm";
 import { measured, unmeasured, type Measured } from "@/lib/measure/measured";
 import { isPlaceholder } from "@/lib/measure/placeholder";
 import { ownOf } from "@/lib/host";
-import { isListingAddress, isOwnDomain, isPlatformDomain } from "@/lib/market/rivals/domains";
+import { isListingAddress, isOwnDomain, isPlatformDomain, registrableDomain } from "@/lib/market/rivals/domains";
 import { localSearch, placeOf } from "@/lib/locale/place";
 import { servingEvidence } from "@/lib/locale/serving";
 import { BUSINESS_KINDS, BUSINESS_KIND_NAMES, type BusinessKind } from "@/lib/market/kinds";
@@ -222,6 +222,13 @@ export function concludeRivals(
   return rivals;
 }
 
+/** The domains an answer names as a publisher or an aggregator. Never `platform`: an answer calls a rival's own software that too. */
+export function sourcesOf(answer: RivalsAnswer): string[] {
+  return answer.candidates
+    .filter((candidate) => candidate.kind === "publisher" || candidate.kind === "aggregator")
+    .flatMap((candidate) => registrableDomain(candidate.domain) ?? []);
+}
+
 /** The market from one checked answer, every string trimmed. */
 export function concludeMarket(answer: MarketAnswer): Omit<MarketConclusion, "rivals"> {
   const list = (items: readonly string[]): string[] => items.map((s) => s.trim()).filter(Boolean);
@@ -288,14 +295,14 @@ export async function inferMarketFields(
 
 /** The second call: the rivals for `market`, from the measured AI answers
  *  and top tens and the model's knowledge of the market, checked by
- *  `concludeRivals`. Up to `max` of them, closest first. */
+ *  `concludeRivals`. Up to `max` of them, closest first, with the domains the call names as sources. */
 export async function inferRivals(
   c: CostContext,
   e: MarketEvidence,
   market: Omit<MarketConclusion, "rivals">,
   max: number = BATTERY.COMPETITORS_MAX,
   locale?: Locale
-): Promise<Measured<RivalConclusion[]>> {
+): Promise<Measured<{ rivals: RivalConclusion[]; sources: string[] }>> {
   const evidence = boundEvidence(e);
   const place = locale?.place;
   const answer = await llm(c, {
@@ -314,5 +321,6 @@ export async function inferRivals(
     ...(locale === undefined ? {} : { locale }),
   });
   if (answer.kind === "unmeasured") return unmeasured(answer.reason, answer.at, answer.because);
-  return measured(concludeRivals(answer.value, evidence, max, place, market.kind === "professional-services"), answer.at);
+  const rivals = concludeRivals(answer.value, evidence, max, place, market.kind === "professional-services");
+  return measured({ rivals, sources: sourcesOf(answer.value) }, answer.at);
 }

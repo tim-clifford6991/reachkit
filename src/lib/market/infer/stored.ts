@@ -154,6 +154,7 @@ export function parseStoredMarket(value: unknown, named?: string | null): Stored
     // What the last pass left out and held back.
     ...(Array.isArray(value.rivalsLeftOut) ? { rivalsLeftOut: strings(value.rivalsLeftOut) } : {}),
     ...(Array.isArray(value.rivalsWaiting) ? { rivalsWaiting: strings(value.rivalsWaiting) } : {}),
+    ...(str(value.rivalsMarket) === null ? {} : { rivalsMarket: str(value.rivalsMarket)! }),
     ...(areaOf(value.area) === null ? {} : { area: areaOf(value.area)! }),
     ...(str(value.rivalsCheckedAt) === null ? {} : { rivalsCheckedAt: str(value.rivalsCheckedAt)! }),
     ...(str(value.confirmedAt) === null ? {} : { confirmedAt: str(value.confirmedAt)! }),

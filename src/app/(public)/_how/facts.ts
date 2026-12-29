@@ -4,7 +4,7 @@
 // `/how-it-works`, `/about` and the landing's *What happens every day* fill
 // their sentences' slots from here, so a figure is never typed into copy:
 // change a constant and the page says the new number.
-import { BATTERY, PRICE_BOOK, SITE_PROFILE, TOO_EARLY_WEEKS, TRACKED_PROMPTS, TRACKED_QUESTIONS_MAX, VETO, WEEK_PLAN } from "@/lib/config/constants";
+import { ANSWER_RATE_WEEKS, BATTERY, HOSTED_RETENTION_DAYS, PRICE_BOOK, SITE_PROFILE, TOO_EARLY_WEEKS, TRACKED_PROMPTS, TRACKED_QUESTIONS_MAX, VETO, WEEK_PLAN } from "@/lib/config/constants";
 
 export const HOW_FACTS = Object.freeze({
   searches: BATTERY.QUESTIONS,
@@ -19,6 +19,8 @@ export const HOW_FACTS = Object.freeze({
   minDays: VETO.minDays,
   maxDays: VETO.maxDays,
   stallWeeks: TOO_EARLY_WEEKS,
+  answerWeeks: ANSWER_RATE_WEEKS,
+  hostedDays: HOSTED_RETENTION_DAYS,
 });
 
 /** ReachKit's own content site: pages it wrote and published for itself. */
