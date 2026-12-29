@@ -11,7 +11,7 @@ import type { Tile } from "@/lib/measure/results";
 import { besideWords, changeWords, clicksWords, lineWords, TILE_NAME, type TileFormat } from "@/lib/measure/results-words";
 import { copy, type CopyKey } from "@/lib/presentation/copy";
 import { HELD_COPY_KEY, type SiteHold } from "@/lib/presentation/stopped";
-import { pasteLink } from "@/lib/site-profile/blog-link";
+import { feedAddress, pasteLink } from "@/lib/site-profile/blog-link";
 import type { weekSupply } from "@/lib/opportunities";
 import { formatCount, formatMailDayMonth, formatMailWeekday } from "../../blocks/format";
 import type { CopyVars, ListRow, MailBlock, StatRow } from "../../blocks/types";
@@ -25,6 +25,8 @@ const NEEDS_YOU_ACTION = "mail.weekly.needsYou.action" satisfies CopyKey;
 const MENU_LINK = "mail.weekly.menu-link" satisfies CopyKey;
 const LINK_FIELD = "check.blog-link.field" satisfies CopyKey;
 const LINK_ANCHOR = "check.blog-link.anchor" satisfies CopyKey;
+const FEED = "check.blog-link.feed" satisfies CopyKey;
+const FEED_FIELD = "check.blog-link.feed.field" satisfies CopyKey;
 const CONNECT = "mail.weekly.connect" satisfies CopyKey;
 const CONNECT_ACTION = "mail.weekly.connect.action" satisfies CopyKey;
 const BROKEN = "publish.destination.line.broken" satisfies CopyKey;
@@ -266,6 +268,8 @@ export function buildWeekly(a: {
         : ([
             { block: "paragraph", text: MENU_LINK, vars: { host: menuLink } },
             { block: "facts", items: [{ label: LINK_FIELD, value: pasteLink(menuLink, copy(LINK_ANCHOR)) }] },
+            { block: "paragraph", text: FEED },
+            { block: "facts", items: [{ label: FEED_FIELD, value: feedAddress(menuLink) }] },
           ] as const)),
       ...(a.results === undefined ? [] : resultBlocks(held ? { ...a.results, goLive: null } : a.results)),
       ...weekBlocks(a.next, a.calendar, a.supply, held),

@@ -67,12 +67,13 @@ function Detail(p: { row: FixRow; words: SiteFixesScreen["words"]; onBack: () =>
             {row.fix}
           </p>
         </div>
-        {row.paste === undefined ? null : (
-          <div className="flex min-w-0 flex-col items-start gap-2" data-testid="fix-paste">
-            <pre className="w-full min-w-0 rounded-box bg-base-200 p-3 font-mono text-sm break-all whitespace-pre-wrap">{row.paste.link}</pre>
-            <CopyValue text={row.paste.link} field={row.paste.field} name={row.paste.name} words={row.paste.words} />
+        {row.paste?.values.map((value) => (
+          <div key={value.field} className="flex min-w-0 flex-col items-start gap-2" data-testid="fix-paste">
+            {value.line === null ? null : <p className="text-sm">{value.line}</p>}
+            <pre className="w-full min-w-0 rounded-box bg-base-200 p-3 font-mono text-sm break-all whitespace-pre-wrap">{value.text}</pre>
+            <CopyValue text={value.text} field={value.field} name={value.name} words={row.paste!.words} />
           </div>
-        )}
+        ))}
         {row.heading === null ? null : (
           <>
             <p className="eyebrow" id="fix-pages-name">

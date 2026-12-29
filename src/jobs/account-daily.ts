@@ -36,6 +36,15 @@ const NIGHT: readonly Obligation[] = Object.freeze([
   { name: "page-html", due: async () => ((await (await import("@/lib/costs/ledger")).prunePageHtml()) ? ["more"] : []), handOff: nothingLeft, batches: HTML_BATCHES },
   // What a visitor gave the free page is kept for the time the privacy page says.
   { name: "free-pages", due: async () => ((await (await import("@/lib/free-page/forget")).forgetExpired(new Date())) ? ["more"] : []), handOff: nothingLeft, batches: FREE_PAGE_BATCHES },
+  // SPEC §7: a live hosted page is read on Google every day until it is indexed.
+  {
+    name: "waiting-pages",
+    due: () => import("@/lib/publish/destinations/hosted/search-engines").then((s) => s.sitesOnGoogle()),
+    handOff: async (siteId: string, startedMs: number): Promise<EngineResult> => {
+      await (await import("@/lib/publish/destinations/hosted/search-engines")).readWaitingPages({ siteId, now: new Date(), startedMs });
+      return { done: true };
+    },
+  },
 ]);
 
 async function accountsDueWinback(): Promise<readonly string[]> {

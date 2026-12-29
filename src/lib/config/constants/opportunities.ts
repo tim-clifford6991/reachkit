@@ -173,7 +173,7 @@ export const CONTENT_MIX = Object.freeze({
   BRIEF_PAGES_MAX: 100,
 });                                                            // §7
 
-/** How many live pages of one content type judged *Not moving*, with none *Working*, rank new topics of it lower. */
+/** How many live pages of one subject or content type judged *Not moving*, with none *Working*, rank new topics of it lower. */
 export const KIND_NOT_WORKING_AT = 2 as const;                 // §6
 
 /** §7's Improve trigger: "Customer ranks 4–30, page thin". The band is
@@ -203,6 +203,9 @@ export const FIRST_PAGE_PLACES = 10;
 
 /** The searches a page earns on that its stored reading keeps, the impressions over the window a new section on one needs, and the places a live page is shown at that join a search to it. */
 export const EARNING = Object.freeze({ kept: 20, offered: { max: 30, impressions: 5 } } as const);
+
+/** A page fell where its last full week in Google, ending `filling` days before the reading, is under `share` of a weekly average of `weekly` impressions or more. */
+export const FELL = Object.freeze({ filling: 3, weekly: 20, share: 0.5 } as const);
 
 /** The most other searches a page's reading keeps. */
 export const VARIANTS_MAX = 3;
@@ -238,11 +241,12 @@ export const INTENT_MATCH = Object.freeze({ share: 0.4, words: 2 });
 
 /** The points each part is worth ("all as recommended"). A part that does not apply is not stored. */
 export const POINTS = Object.freeze({
-  fit: { 3: 3, 2: 1 } as Readonly<Record<number, number>>,
-  demand: { measured: 2, asked: 1 },
+  topFit: 1,
+  /** A point for each of these monthly volumes a measured search reaches; one only seen asked keeps `asked`. */
+  demand: { steps: [WRITE_VOLUME_FLOOR_PER_MONTH, 100, 1000], asked: 1 },
   rising: 2,
-  linkedByAi: 1,
-  outsized: -2,
+  /** One too big for the site loses `alone`, or, where buyers search or ask for it, whatever its demand is over `keeps`. */
+  outsized: { alone: -1, keeps: 1 },
   noFootprint: -2,
   works: 1,
   notWorkingHere: -1,

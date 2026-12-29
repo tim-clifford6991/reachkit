@@ -15,7 +15,7 @@ import type { FetchOutcome, SafeFetchOpts } from "@/lib/egress";
 const db = fakeDb();
 vi.mock("@/lib/db", () => ({ dbAdmin: () => db.client, db: () => db.client }));
 
-import { readSearchEngines } from "@/lib/publish/destinations/hosted/search-engines";
+import { readSearchEngines, readWaitingPages } from "@/lib/publish/destinations/hosted/search-engines";
 import { WEBSUB_HUB } from "@/lib/publish/destinations/hosted/announce";
 import { searchVerificationOfSite } from "@/lib/publish/destinations/hosted/store";
 import { ladderOf } from "@/lib/measure/ladder";
@@ -190,5 +190,99 @@ describe("issue 1553 — a live hosted host is verified, and each page's way to 
     expect(first.find((row) => row.publication_id === "pub-was")).toMatchObject({ counts: { "referral:chatgpt": 2 }, reading: null });
     expect(first.find((row) => row.publication_id === "pub-old" && row.week_start === "2026-10-05")?.counts).toEqual({ "referral:google": 3 });
     expect(first.find((row) => row.publication_id === "pub-new")).toMatchObject({ counts: { "crawl:google": 2 }, reading: { indexed: null, linkedBy: ["ai_overview"] } });
+  });
+
+  it("a waiting page is read daily: only Google's index fields change, a refusal changes nothing, and the weeks and the first indexed day stand", async () => {
+    const at = (days: number) => new Date(NOW.getTime() + days * 86_400_000);
+    const raw = (id: string) => structuredClone(db.rows("publications").find((row) => row.id === id)!.search_reading) as Record<string, unknown> & { google: object };
+    let state = { verdict: "NEUTRAL", coverageState: "Crawled - currently not indexed" };
+    const answering = async (url: string, opts: SafeFetchOpts) => (url.endsWith("index:inspect") ? (sent.push({ url, opts }), ok({ inspectionResult: { indexStatusResult: state } })) : google(url, opts));
+    const weekly = (days: number, gscSend = answering) => readSearchEngines({ siteId: "s1", scanId: "scan-1", now: at(days), deps: { accounts: [ACCOUNT], gscSend, announce: async () => ok({}) } });
+    const daily = async (days: number, gscSend: typeof google = answering) => {
+      sent = [];
+      await readWaitingPages({ siteId: "s1", now: at(days), deps: { accounts: [ACCOUNT], gscSend } });
+      return sent.filter((r) => r.url.endsWith("index:inspect")).map((r) => (JSON.parse(r.opts.body!) as { inspectionUrl: string }).inspectionUrl);
+    };
+    await weekly(0, google);
+    await weekly(7, google);
+    const before = raw("pub-new");
+    // As stored before any day was kept.
+    delete (db.rows("publications")[0]!.search_reading as Record<string, unknown>).indexedOn;
+
+    await daily(8, async (url, opts) => (url.endsWith("index:inspect") ? ok({}, 429) : google(url, opts)));
+    expect(raw("pub-new")).toEqual(before);
+
+    // The older page is known as indexed, so only the newer one is asked.
+    expect(await daily(8)).toEqual([NEW]);
+    expect(raw("pub-new")).toEqual({ ...before, google: { ...before.google, indexed: false, lastCrawl: null, coverageState: state.coverageState } });
+    await weekly(14);
+    expect(raw("pub-new")).toMatchObject({ unindexedWeeks: 1 });
+
+    // A page with no weekly reading keeps only the daily facts, and is still not measured.
+    db.rows("publications").push({ id: "pub-next", site_id: "s1", destination: "hosted", live_url: `${SITE_URL}next`, published_at: at(14).toISOString(), unpublished_at: null, announced_at: at(14).toISOString(), search_reading: null });
+    state = { verdict: "PASS", coverageState: "Submitted and indexed" };
+    await daily(15);
+    expect(raw("pub-next")).toEqual({ google: { indexed: true, lastCrawl: null, coverageState: state.coverageState }, indexedOn: "2026-11-03" });
+    expect(stored("pub-next")).toBeNull();
+    expect(await daily(16)).toEqual([]);
+    await weekly(21);
+    expect(raw("pub-next")).toMatchObject({ at: at(21).toISOString(), indexedOn: "2026-11-03" });
+    // Indexed before a day was kept, then dropped and back: unknown, never guessed.
+    expect(raw("pub-old")).not.toHaveProperty("indexedOn");
+  });
+
+  it("at 6.2 s an answer 100 pages end inside the step, and a step out of time stores what it read, leaves the rest and asks them first the next time", async () => {
+    vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
+    try {
+      let asked: string[] = [], inFlight = 0, most = 0;
+      const slow = async (url: string, opts: SafeFetchOpts) => {
+        if (!url.endsWith("index:inspect")) return google(url, opts);
+        asked.push((JSON.parse(opts.body!) as { inspectionUrl: string }).inspectionUrl);
+        most = Math.max(most, (inFlight += 1));
+        await new Promise((resolve) => setTimeout(resolve, 6_200));
+        inFlight -= 1;
+        return ok({ inspectionResult: { indexStatusResult: { verdict: "NEUTRAL", coverageState: "Crawled - currently not indexed" } } });
+      };
+      const deps = { accounts: [ACCOUNT], gscSend: slow, announce: async () => ok({}) };
+      /** The seconds a step takes on the stand-in clock. */
+      const seconds = async (run: () => Promise<void>): Promise<number> => {
+        asked = [];
+        const from = Date.now();
+        let ended = false;
+        const step = run().finally(() => (ended = true));
+        while (!ended) {
+          await new Promise((resolve) => setImmediate(resolve));
+          await vi.advanceTimersToNextTimerAsync();
+        }
+        await step;
+        return (Date.now() - from) / 1000;
+      };
+      const pages = (count: number) => db.seed("publications", Array.from({ length: count }, (_, n) => ({ id: `p-${n}`, site_id: "s1", destination: "hosted", live_url: `${SITE_URL}p-${n}`, published_at: "2026-10-18T07:00:00.000Z", unpublished_at: null, announced_at: "2026-10-18T07:00:05.000Z", search_reading: null })));
+      const weekly = (days: number) => () => readSearchEngines({ siteId: "s1", now: new Date(NOW.getTime() + days * 86_400_000), deps });
+      const daily = () => readWaitingPages({ siteId: "s1", now: NOW, deps });
+      const unread = () => db.rows("publications").filter((row) => row.search_reading === null).map((row) => row.live_url as string);
+
+      pages(100);
+      expect(await seconds(weekly(0))).toBeCloseTo(124);
+      expect([unread(), most]).toEqual([[], 5]);
+
+      pages(200);
+      expect(await seconds(weekly(7))).toBeLessThan(220);
+      const left = unread();
+      expect(left).toHaveLength(200 - asked.length);
+      expect(left.length).toBeGreaterThan(0);
+      await seconds(weekly(14));
+      expect(asked.slice(0, left.length).sort()).toEqual([...left].sort());
+
+      pages(200);
+      expect(await seconds(daily)).toBeLessThan(220);
+      const waiting = unread();
+      expect(waiting).toHaveLength(200 - asked.length);
+      expect(waiting.length).toBeGreaterThan(0);
+      await seconds(daily);
+      expect(asked.slice(0, waiting.length).sort()).toEqual([...waiting].sort());
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

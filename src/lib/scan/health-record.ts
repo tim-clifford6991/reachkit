@@ -93,25 +93,6 @@ export async function healthyPrompts(siteId: string): Promise<PromptsSection | n
   }
 }
 
-/**
- * The ids of one site's passes since `since` that a check failed on: the
- * passes the headline numbers are not read from. Degrades to none — a read
- * that fails hides no pass.
- */
-export async function unhealthyScans(a: { siteId: string; since: string }): Promise<ReadonlySet<string>> {
-  try {
-    const { data, error } = await dbAdmin().from("scans")
-      .select("id, health")
-      .eq("site_id", a.siteId)
-      .gte("created_at", a.since)
-      .not("health", "is", null);
-    if (error !== null || data === null) return new Set();
-    return new Set(data.filter((row) => typeof row.id === "string" && failingChecks(parseHealth(row.health)).length > 0).map((row) => row.id));
-  } catch {
-    return new Set();
-  }
-}
-
 /** One pass a check failed on, as the Monday owner digest lists it. */
 export interface UnhealthyPass {
   scanId: string;

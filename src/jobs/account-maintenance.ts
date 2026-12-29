@@ -20,7 +20,8 @@ export interface Obligation {
   /** Its step's name on the platform: a renamed one is asked again by a run in flight. */
   readonly name: string;
   readonly due: () => Promise<readonly string[]>;
-  readonly handOff: (subjectId: string) => Promise<EngineResult>;
+  /** `startedMs` is when the step all its subjects share began. */
+  readonly handOff: (subjectId: string, startedMs: number) => Promise<EngineResult>;
   /** Asked again, each time in a step of its own, until nothing is due or this many times. Absent, once. */
   readonly batches?: number;
   /** The run waits for this moment first, and so does every obligation listed after it. */
@@ -216,8 +217,8 @@ export async function runObligations(obligations: readonly Obligation[], input: 
     try {
       for (let batch = 1; batch <= batches; batch += 1) {
         const asked = await step(batch === 1 ? name : `${name}-${batch}`, async () => {
-          const subjects = await due();
-          const settled = settle(await fanOut(subjects, handOff), null);
+          const startedMs = Date.now(), subjects = await due();
+          const settled = settle(await fanOut(subjects, (subject) => handOff(subject, startedMs)), null);
           return { subjects: subjects.length, degraded: settled.outcome === "degraded" ? settled.step : null };
         });
         if (asked.subjects === 0) break;

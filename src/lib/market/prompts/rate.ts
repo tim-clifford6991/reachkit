@@ -20,23 +20,6 @@ export interface PromptSample {
   rivals: readonly string[];
 }
 
-/** One weekly pass's answers, as the rolling window reads them. */
-export interface PromptWeek {
-  weekStart: string;
-  /** How many asks the week's set was, answered or not. */
-  asks: number;
-  samples: readonly PromptSample[];
-}
-
-/** The rolling window: declared here, beside the measure, so a screen can
- *  name it without an edge into the scan runner. */
-export interface PromptWindow {
-  /** The weeks that asked prompts, oldest first. */
-  weeks: readonly PromptWeek[];
-  /** The set as the newest of those weeks asked it. */
-  prompts: readonly { id: string; kind: PromptKind; text: string }[];
-}
-
 /** The entries, oldest first, that asked the newest set: a rebuilt set carries a new restart mark, so a count never mixes two sets. */
 export function newestSet<T>(entries: readonly T[], sectionOf: (entry: T) => { restartedAt?: string } | null | undefined): T[] {
   const newest = entries.filter((entry) => sectionOf(entry) != null).at(-1);
