@@ -222,10 +222,8 @@ export const INFERENCE_MAX_OUTPUT_TOKENS = Object.freeze({
   /** Each claim of that page, ~70 each, at most about fifty: cut off, the page would have no check. */
   "first-page.check": 3600,
   "question-phrasing": 800,
-  /** `{ pairs: { search, sameAs }[] }` over at most the pass's candidates:
-   *  ~25 a pair. Sized to a whole batch pairing: 2,397 tokens in is about 70 topics, ~1,750 out, cut off at 512.
-   *  About 1¢ reserved at the Haiku price, under the fit call's peak in `TYPING_RESERVE_C`. */
-  "topic-same-question": 2048,
+  /** `{ verdicts }`, "12n " a pair at ~5 tokens, over at most `SAME_QUESTION_PAIRS` (100): ~550, never cut off. */
+  "topic-same-question": 768,
   /** `{ scores: { i, fit, fact, angles }[], subjects }` over at
    *  most `TOPIC_FIT.maxCandidates` searches: ~21 a score as the model writes
    *  it, and ~60 an angle, two on at most `TOPIC_FIT.titled` 3s, so
@@ -305,6 +303,8 @@ export const INFERENCE_MAX_OUTPUT_TOKENS = Object.freeze({
 export const INFERENCE_TEMPERATURE: Readonly<Partial<Record<keyof typeof INFERENCE_MAX_OUTPUT_TOKENS, number>>> =
   Object.freeze({
     "topic-buyer-searches": 0,
+    // A pair asked twice is answered alike, as its answer is kept.
+    "topic-same-question": 0,
     // The same page read twice says the same thing about the business.
     "site-knowledge": 0,
   });

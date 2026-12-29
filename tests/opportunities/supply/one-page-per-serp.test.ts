@@ -147,6 +147,13 @@ describe("a topic a page of the site covers", () => {
 
 const stored = (id: string, target: string, over: object = {}, evidence: object = {}) => ({ id, site_id: SITE_ID, scan_id: "earlier", type: "keyword_page", family: "write", target_query: target, target_ref: id, proposed_slug: null, title: null, volume: null, evidence: { family: "write", query: target, volume: { kind: "unmeasured", reason: "no_data", at: AT.toISOString() }, fitFact: null, ...evidence }, acceptance: { form: "top20", query: target }, fit_band: "reach", status: "open", business_fit: 3, cluster_key: null, absorbed_queries: [], ready: true, unready_reason: null, created_at: AT.toISOString(), ...over }) as unknown as OpportunityRow;
 
+/** The same-question call answered pair by pair: `says` one question, two, or, `undefined`, leaves the pair out. */
+const verdictsOf = (request: { messages: { content: string }[] }, says: (x: string, y: string) => boolean | undefined) => {
+  const { topics } = JSON.parse(request.messages[0]!.content) as { topics: { search: string; with: { i: number; search: string }[] }[] };
+  const said = topics.flatMap((topic) => topic.with.map(({ i, search }) => [i, says(topic.search, search)] as const)).filter(([, one]) => one !== undefined);
+  return toolUseMessage({ verdicts: said.map(([i, one]) => `${i}${one ? "y" : "n"}`).join(" ") }, 900, 30, "topic-same-question");
+};
+
 describe("topics near a live page, more real repeats than one pass may ask about", () => {
   it("asks each pair once, frees the different ones, holds the repeats, and asks again once a page changes", async () => {
     // No two of the names share a trigram, so each topic is near its own page only.
@@ -162,13 +169,13 @@ describe("topics near a live page, more real repeats than one pass may ask about
     const fit = createMock.getMockImplementation()!;
     createMock.mockImplementation(async (request: { messages: { content: string }[]; tools?: { name: string }[] }) => {
       if (request.tools?.[0]?.name !== "topic-same-question") return fit(request);
-      const { topics } = JSON.parse(request.messages[0]!.content) as { topics: { i: number; search: string; alike?: number[] }[] };
-      const pairs = topics.flatMap(({ i, search, alike = [] }) => alike.map((to) => ({ i, to, search })));
-      asked = pairs.map(({ search }) => search);
-      return toolUseMessage({ pairs: pairs.filter(({ search }) => !other(search)).map(({ i, to }) => ({ i, sameAs: to })), apart: pairs.filter(({ search }) => other(search)).map(({ i, to }) => ({ i, from: to })) }, 900, 30, "topic-same-question");
+      return verdictsOf(request, (x, y) => {
+        if (x === `${y} x`) asked.push(x);
+        return x === `${y} x` && !other(x);
+      });
     });
     const pass = async () => ((asked = []), await deriveForPass(fakeCost().ctx, { tier: "weekly", siteId: SITE_ID, report: report(), hasActiveAccess: true }), asked.length);
-    expect([await pass(), await pass(), await pass()]).toEqual([40, 10, 0]);
+    expect([await pass(), await pass(), await pass()]).toEqual([50, 0, 0]);
     const ready = () => state.rows.filter((one) => one.id.startsWith("t") && one.status === "open" && one.ready).map((one) => one.id);
     expect(ready()).toEqual(["t45", "t46", "t47", "t48", "t49"]);
     // One page is retitled, and one retired and written again at a new address.
@@ -187,23 +194,24 @@ describe("a topic judged one question with a live page in other words", () => {
     const pass = async (says?: "pairs" | "apart", hinted = false) => {
       createMock.mockImplementation(async (request: { messages: { content: string }[]; tools?: { name: string }[] }) => {
         if (request.tools?.[0]?.name !== "topic-same-question") return fit(request);
-        const { topics } = JSON.parse(request.messages[0]!.content) as { topics: { i: number; search: string; alike?: number[] }[] };
-        const [topic, page] = [query, search].map((one) => topics.find((each) => each.search === one)!) as [(typeof topics)[0], (typeof topics)[0]];
-        hinted = topic.alike?.includes(page.i) === true;
-        return toolUseMessage({ pairs: says === "pairs" ? [{ i: topic.i, sameAs: page.i }] : [], apart: says === "apart" ? [{ i: topic.i, from: page.i }] : [] }, 900, 30, "topic-same-question");
+        return verdictsOf(request, (...pair) => {
+          if (!pair.includes(query) || !pair.includes(search)) return false;
+          hinted = true;
+          return says === undefined ? undefined : says === "pairs";
+        });
       });
       await deriveForPass(fakeCost().ctx, { tier: "weekly", siteId: SITE_ID, report: report(), hasActiveAccess: true });
       return [hinted, state.rows.find((one) => one.id === "topic")!.unready_reason];
     };
     const waits = "destination_cannot_address";
-    expect([await pass("pairs"), await pass()]).toEqual([[false, waits], [false, waits]]);
+    expect([await pass("pairs"), await pass()]).toEqual([[true, waits], [false, waits]]);
     live.title = "A new title";
     // An answer nobody asked for does not undo "apart".
     expect([await pass(), await pass("apart"), await pass("pairs")]).toEqual([[true, waits], [true, null], [false, null]]);
     state.rows[1] = stored("topic", query);
     await pass("pairs");
     state.livePages = [];
-    expect(await pass()).toEqual([false, null]);
+    expect(await pass()).toEqual([true, null]);
     // Judged apart while both were open, and one is live since.
     Object.assign(state, { livePages: [live], rows: [stored("live", search, { status: "done" }, { apart: [query] }), stored("topic", query)] });
     expect(await pass("pairs")).toEqual([false, null]);
@@ -215,8 +223,7 @@ describe("a topic judged one question with a live page in other words", () => {
     Object.assign(state, { asked: [], knownContent: [page], livePages: [{ url: page.url, title: page.title, publishedAt: AT, row: readOpportunity(live) }], rows: [live, stored("topic", "unclog a kitchen sink drain", { business_fit: null }, { unscored: "covered" })] });
     createMock.mockImplementation(async (request: { messages: { content: string }[]; tools?: { name: string }[] }) => {
       if (request.tools?.[0]?.name !== "topic-same-question") return fit(request);
-      const { topics } = JSON.parse(request.messages[0]!.content) as { topics: { i: number; alike?: number[] }[] };
-      return toolUseMessage({ pairs: [], apart: topics.flatMap(({ i, alike = [] }) => alike.map((from) => ({ i, from }))) }, 900, 30, "topic-same-question");
+      return verdictsOf(request, () => false);
     });
     const pass = () => deriveForPass(fakeCost().ctx, { tier: "weekly", siteId: SITE_ID, report: report(), hasActiveAccess: true });
     const week = async () => (await planWeek(SITE_ID, { now: AT, days: 7 })).map((entry) => entry.opportunityId);
@@ -239,8 +246,7 @@ describe("a topic judged one question with a live page in other words", () => {
     expect((await pageForDay(SITE_ID, "2026-10-20", new Date("2026-10-19T18:00:00Z")))?.targetQuery).toBe("fix a dripping tap");
     createMock.mockImplementation(async (request: { messages: { content: string }[]; tools?: { name: string }[] }) => {
       if (request.tools?.[0]?.name !== "topic-same-question") return fit(request);
-      const { topics } = JSON.parse(request.messages[0]!.content) as { topics: { i: number; alike?: number[] }[] };
-      return toolUseMessage({ pairs: [], apart: topics.flatMap(({ i, alike = [] }) => alike.map((from) => ({ i, from }))) }, 900, 30, "topic-same-question");
+      return verdictsOf(request, () => false);
     });
     await deriveForPass(fakeCost().ctx, { tier: "weekly", siteId: SITE_ID, report: report(), hasActiveAccess: true });
     expect(state.rows.find((one) => one.id === "rested")).toMatchObject(held);
@@ -313,8 +319,7 @@ describe("a topic merged into another", () => {
     createMock.mockImplementation(async (request: { messages: { content: string }[]; tools?: { name: string }[] }) => {
       const site = request.tools?.[0]?.name;
       if (site === "topic-same-question" && a.unread !== true) {
-        const { topics } = JSON.parse(request.messages[0]!.content) as { topics: { i: number; search: string }[] }, at = (search: string) => topics.findIndex((topic) => topic.search === search);
-        return toolUseMessage({ pairs: (a.same ?? []).map(([search, sameAs]) => ({ i: at(search), sameAs: at(sameAs) })), apart: [] }, 900, 30, site);
+        return verdictsOf(request, (...pair) => (a.same ?? []).some((one) => one.every((search) => pair.includes(search))) || undefined);
       }
       if (site !== FIT_CALL_SITE) throw new Error("no model for this call");
       const { searches } = JSON.parse(request.messages[0]!.content) as { searches: { i: number }[] };

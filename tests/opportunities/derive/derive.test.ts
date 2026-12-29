@@ -254,7 +254,7 @@ describe("the pass says how much new-page supply each source gave, at no added c
       [FIT_CALL_SITE]: (input) => {
         return { scores: input.searches!.map(({ i }) => ({ i, fit: 3, fact: 0, angles: [] })) };
       },
-      [SAME_QUESTION_CALL_SITE]: () => ({ pairs: [] }),
+      [SAME_QUESTION_CALL_SITE]: () => ({ verdicts: "" }),
     };
     createMock.mockImplementation(async (request: { messages: { content: string }[]; tools?: { name: string }[] }) => {
       const site = request.tools?.[0]?.name ?? "";
@@ -328,7 +328,7 @@ describe("a short site's top-up fills the week and its spares (re-run 9 committe
       const site = request.tools?.[0]?.name ?? "";
       const searches = (JSON.parse(request.messages[0]!.content) as { searches?: { i: number }[] }).searches ?? [];
       const scores = searches.map(({ i }) => ({ i, fit: 3, fact: 0, angles: [] }));
-      const answer = { [BUYER_SEARCHES_CALL_SITE]: { problems: [], decisions: [] }, [FIT_CALL_SITE]: { scores }, [SAME_QUESTION_CALL_SITE]: { pairs: [] } }[site];
+      const answer = { [BUYER_SEARCHES_CALL_SITE]: { problems: [], decisions: [] }, [FIT_CALL_SITE]: { scores }, [SAME_QUESTION_CALL_SITE]: { verdicts: "" } }[site];
       if (answer === undefined) throw new Error(`no model for ${site}`);
       return toolUseMessage(answer, 100, 50, site);
     });
@@ -348,7 +348,7 @@ describe("a short site's top-up fills the week and its spares (re-run 9 committe
     createMock.mockImplementation(async (request: { tools?: { name: string }[]; tool_choice?: unknown }) => {
       const site = request.tools?.[0]?.name ?? "";
       if (site === FIT_CALL_SITE) return fit.push(request), rawTextMessage("Here are the scores for each search.");
-      return toolUseMessage({ [BUYER_SEARCHES_CALL_SITE]: { problems: [], decisions: [] }, [SAME_QUESTION_CALL_SITE]: { pairs: [] } }[site] ?? {}, 100, 50, site);
+      return toolUseMessage({ [BUYER_SEARCHES_CALL_SITE]: { problems: [], decisions: [] }, [SAME_QUESTION_CALL_SITE]: { verdicts: "" } }[site] ?? {}, 100, 50, site);
     });
     const terms = ["checklist", "email", "survey"].map((word, n) => ({ term: `onboarding ${word}`, volume: 40 + n }));
     const { supply, created } = await deriveOpportunities(fakeCost().ctx, { ...input(), market: { buyer: "SaaS product teams", job: "Get new users to their first success", category: "user onboarding software", synonyms: [], differentiators: [], notOurMarket: [], categoryReason: "", rivals: [], terms }, topUp: true });
@@ -371,7 +371,7 @@ describe("a short site's top-up fills the week and its spares (re-run 9 committe
     createMock.mockImplementation(async (request: { messages: { content: string }[]; tools?: { name: string }[] }) => {
       const site = request.tools?.[0]?.name ?? "", searches = (JSON.parse(request.messages[0]!.content) as { searches?: { i: number }[] }).searches ?? [];
       if (site === FIT_CALL_SITE) return scores ? toolUseMessage({ scores: searches.map(({ i }) => ({ i, fit: 3, fact: 0, angles: [] })) }, 100, 50, site) : rawTextMessage("Here are the scores for each search.");
-      return toolUseMessage({ [BUYER_SEARCHES_CALL_SITE]: { problems: [], decisions: [] }, [SAME_QUESTION_CALL_SITE]: { pairs: [] } }[site] ?? {}, 100, 50, site);
+      return toolUseMessage({ [BUYER_SEARCHES_CALL_SITE]: { problems: [], decisions: [] }, [SAME_QUESTION_CALL_SITE]: { verdicts: "" } }[site] ?? {}, 100, 50, site);
     });
     const { pageForDay, planWeek, rankWeek } = await import("../../../src/lib/opportunities/plan");
     const market: MarketConclusion = { buyer: "SaaS product teams", job: "Get new users to their first success", category: "user onboarding software", synonyms: [], differentiators: [], notOurMarket: [], categoryReason: "", rivals: [] };
@@ -423,7 +423,7 @@ describe("a short site's top-up fills the week and its spares (re-run 9 committe
   }, 60_000);
 
   it("a dismissed search takes no top-up offer, and every offer is added or lost for a counted reason (re-run 11 offered 33 dead)", async () => {
-    const answers: Record<string, unknown> = { [BUYER_SEARCHES_CALL_SITE]: { problems: [], decisions: [] }, [SAME_QUESTION_CALL_SITE]: { pairs: [] } };
+    const answers: Record<string, unknown> = { [BUYER_SEARCHES_CALL_SITE]: { problems: [], decisions: [] }, [SAME_QUESTION_CALL_SITE]: { verdicts: "" } };
     createMock.mockImplementation(async (request: { messages: { content: string }[]; tools?: { name: string }[] }) => {
       const site = request.tools?.[0]?.name ?? "", searches = (JSON.parse(request.messages[0]!.content) as { searches?: { i: number }[] }).searches ?? [];
       return toolUseMessage(site === FIT_CALL_SITE ? { scores: searches.map(({ i }) => ({ i, fit: 3, fact: 0, angles: [] })), strongest: [] } : (answers[site] ?? {}), 100, 50, site);
@@ -441,7 +441,7 @@ describe("a short site's top-up fills the week and its spares (re-run 9 committe
   it("dismissed stored suggestions take no fit room, so the top-up still writes the live market terms (re-run 11)", async () => {
     createMock.mockImplementation(async (request: { messages: { content: string }[]; tools?: { name: string }[] }) => {
       const site = request.tools?.[0]?.name ?? "", searches = (JSON.parse(request.messages[0]!.content) as { searches?: { i: number }[] }).searches ?? [];
-      return toolUseMessage(site === FIT_CALL_SITE ? { scores: searches.map(({ i }) => ({ i, fit: 3, fact: 0, angles: [] })), strongest: [] } : ({ [BUYER_SEARCHES_CALL_SITE]: { problems: [], decisions: [] }, [SAME_QUESTION_CALL_SITE]: { pairs: [] } }[site] ?? {}), 100, 50, site);
+      return toolUseMessage(site === FIT_CALL_SITE ? { scores: searches.map(({ i }) => ({ i, fit: 3, fact: 0, angles: [] })), strongest: [] } : ({ [BUYER_SEARCHES_CALL_SITE]: { problems: [], decisions: [] }, [SAME_QUESTION_CALL_SITE]: { verdicts: "" } }[site] ?? {}), 100, 50, site);
     });
     const base = defaultReport(), set = base.market.kind === "measured" ? base.market.value : null;
     const dead = Array.from({ length: 100 }, (_, n) => ({ keyword: `onboarding tip ${n + 1}`, volume: 50 }));

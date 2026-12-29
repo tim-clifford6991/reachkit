@@ -471,7 +471,7 @@ describe("the supply step of a pass that measured up to the typing reserve", () 
           { scores: searches.map((entry) => ({ i: entry.i, fit: fitOf.get(entry.search) ?? 2, fact: 0, angles: [] })) },
           21 * searches.length + 120 * TOPIC_FIT.titled,
         ],
-        "topic-same-question": [{ pairs: [], apart: [] }, 20],
+        "topic-same-question": [{ verdicts: "" }, 20],
         "rival-inference": [
           { candidates: site.market.rivals.map((r) => ({ domain: r.domain, name: r.name, kind: "product", inMarket: true, basis: "ranks", closeness: "direct", reason: r.reason })) },
           600,

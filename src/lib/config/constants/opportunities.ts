@@ -158,9 +158,9 @@ export const AUTOPILOT_STALL = Object.freeze({ cadenceDays: 1, stallFactor: 2 } 
 
 /** SPEC §6 (*One URL per question*): two searches whose stored top tens
  *  share this many page addresses are one topic unless judged apart, and a
- *  pass asks that of at most `SAME_TOPIC_HINTS` pairs, ~15 tokens each. */
+ *  pass asks that of at most `SAME_QUESTION_PAIRS` pairs, the nearest first, ~50 tokens each. */
 export const SAME_TOPIC_SHARED_ADDRESSES = 4 as const;        // §6
-export const SAME_TOPIC_HINTS = 40 as const;
+export const SAME_QUESTION_PAIRS = 100 as const;
 
 /** SPEC §6: a page younger than this is never the target of a refresh. */
 export const REFRESH_MIN_AGE_DAYS = 30 as const;               // §6

@@ -21,40 +21,18 @@ beforeEach(() => {
   createMock.mockReset();
 });
 
-it("keeps a pair only between two different searches it was shown, in one ledgered call", async () => {
-  createMock.mockImplementation(async (request: { messages: { content: string }[] }) => {
-    const { topics } = JSON.parse(request.messages[0]!.content) as { topics: { i: number; search: string; ask?: true }[] };
-    const at = (search: string) => topics.find((topic) => topic.search === search)!.i;
-    return toolUseMessage(
-      {
-        pairs: [
-          { i: at("acme cost"), sameAs: at("acme pricing") },
-          // Issue 1208: the model pairing a search with itself, and with an
-          // index it was not shown.
-          { i: at("acme pricing"), sameAs: at("acme pricing") },
-          { i: at("acme for small business"), sameAs: 99 },
-        ],
-        // Only a pair it was asked about is judged apart.
-        apart: [{ i: at("acme for small business"), from: at("best acme") }, { i: at("acme cost"), from: at("best acme") }],
-      },
-      100,
-      20,
-      SAME_QUESTION_CALL_SITE
-    );
-  });
+it("reads each pair's own verdict in one ledgered call, and none for a pair the answer left out", async () => {
+  createMock.mockResolvedValue(toolUseMessage({ verdicts: "1y 3n 9y" }, 100, 20, SAME_QUESTION_CALL_SITE));
   const { ctx, sources } = fakeCost();
-  const judged = await judgeSameQuestion(ctx, {
-    searches: ["Acme cost", "acme pricing", "acme for small business"],
-    topics: ["best acme"],
-    alike: new Map([["acme for small business", ["best acme"]]]),
-  });
-  expect(judged).toEqual({ same: new Map([["acme cost", "acme pricing"]]), apart: new Map([["acme for small business", ["best acme"]]]), both: new Map(), stops: new Map(), answered: true });
+  // Numbered as shown, by the first search of each pair.
+  const pairs = [["acme cost", "acme pricing"], ["best acme", "acme"], ["acme cost", "acme"]] as const;
+  expect(await judgeSameQuestion(ctx, { pairs })).toEqual([true, false, undefined]);
   expect(sources).toEqual([SAME_QUESTION_CALL_SITE]);
 });
 
 it("asks nothing where there is nothing to compare", async () => {
   const { ctx, sources } = fakeCost();
-  expect((await judgeSameQuestion(ctx, { searches: ["best seo software"], topics: [] })).same.size).toBe(0);
+  expect(await judgeSameQuestion(ctx, { pairs: [] })).toEqual([]);
   expect(sources).toEqual([]);
 });
 

@@ -85,27 +85,18 @@ export function sameTopic(a: TopicOf, b: TopicOf, topTens: ReadonlyMap<string, r
   return !judgedApart(a, b) && (oneKey || shareATopTen(topTens.get(qa) ?? [], topTens.get(qb) ?? []));
 }
 
-/** SPEC §6: the topics each of `rows` may repeat and no pass has judged against it (`settled` where one asked and it did
- *  not say apart), a pair once and the first `max` of them: a hint to the same-question judgement. Two open topics that
- *  share a top ten, or two not both `live` that are one in the market's own words (`wordsOf`). */
+/** SPEC §6: the pairs of `rows` that may be one topic and that `may` leaves to ask: two open topics that share a top ten,
+ *  or two not both `live` that are one in the market's own words (`wordsOf`). The first the same-question judgement is asked. */
 export function alikeTopics(
-  rows: readonly Pick<Opportunity, "targetQuery" | "evidence">[],
+  rows: readonly Pick<Opportunity, "targetQuery">[],
   topTens: ReadonlyMap<string, readonly string[]>,
-  a: { max: number; live: Pick<ReadonlySet<string>, "has">; wordsOf: (query: string) => string | null; settled: (x: string, y: string) => boolean }
-): Map<string, string[]> {
-  const hints = new Map<string, string[]>();
-  const read = rows.flatMap((row) => (row.targetQuery === null ? [] : [{ row, query: queryKey(row.targetQuery), words: a.wordsOf(row.targetQuery), live: a.live.has(queryKey(row.targetQuery)) }]));
-  let left = a.max;
-  for (const [i, x] of read.entries()) {
-    for (const y of read.slice(i + 1)) {
-      if (left <= 0) return hints;
-      if (x.query === y.query || (x.live && y.live) || judgedApart(x.row, y.row) || a.settled(x.query, y.query)) continue;
-      if ((x.words === null || x.words !== y.words) && (x.live || y.live || !shareATopTen(topTens.get(x.query) ?? [], topTens.get(y.query) ?? []))) continue;
-      hints.set(x.query, [...(hints.get(x.query) ?? []), y.query]);
-      left -= 1;
-    }
-  }
-  return hints;
+  a: { live: Pick<ReadonlySet<string>, "has">; wordsOf: (query: string) => string | null; may: (x: string, y: string) => boolean }
+): [string, string][] {
+  const read = [...new Set(rows.flatMap((row) => (row.targetQuery === null ? [] : [queryKey(row.targetQuery)])))].map((query) => ({ query, words: a.wordsOf(query), live: a.live.has(query) }));
+  return read.flatMap((x, i) => read.slice(i + 1).flatMap((y): [string, string][] => {
+    const alike = (x.words !== null && x.words === y.words) || (!x.live && !y.live && shareATopTen(topTens.get(x.query) ?? [], topTens.get(y.query) ?? []));
+    return alike && !(x.live && y.live) && a.may(x.query, y.query) ? [[x.query, y.query]] : [];
+  }));
 }
 
 type JoinOf = { topTens: ReadonlyMap<string, readonly string[]>; shown?: ReadonlyMap<string, ReadonlySet<string>>; market: (MarketWords & { rivals?: readonly { domain: string; name?: string }[] }) | null; brandTokens: readonly string[] };
@@ -272,8 +263,8 @@ export function collapse(a: {
   today?: (row: Opportunity) => Winnability | null;
   /** The stored top ten of a search, by `queryKey`; a search with none joins nothing by overlap. */
   topTens?: ReadonlyMap<string, readonly string[]>;
-  /** The pass's same-question judgement: a search, by `queryKey`, to the search it asks the same question as. */
-  sameQuestion?: ReadonlyMap<string, string>;
+  /** The pairs of searches the same-question judgement calls one question. */
+  sameQuestion?: readonly (readonly [string, string])[];
   /** The site's concluded market, whose own words join two searches. Absent joins by the words alone. */
   market?: MarketWords | null;
   /** The rows behind the site's live pages; a `done` row reads as live too. */
@@ -319,7 +310,7 @@ export function collapse(a: {
     m.kind === "row" && a.today !== undefined ? a.today(m.row) ?? m.row.fitBand : bandOf(m);
   const rank = (x: Member, y: Member) => compareMembers(x, y, band);
   const why = new Map<string, Fold["by"]>();
-  const groups = joinTopics(byKey, a.topTens ?? new Map(), a.sameQuestion ?? new Map(), marketKey, rank, why, split);
+  const groups = joinTopics(byKey, a.topTens ?? new Map(), a.sameQuestion ?? [], marketKey, rank, why, split);
   const isLive = (m: Member): boolean => m.kind === "row" && (m.row.status === "done" || a.live?.has(m.row.id) === true);
 
   const dismiss: Dismissal[] = [], folded: Fold[] = [];
@@ -366,7 +357,7 @@ export function collapse(a: {
 function joinTopics(
   byKey: ReadonlyMap<string, Member[]>,
   topTens: ReadonlyMap<string, readonly string[]>,
-  sameQuestion: ReadonlyMap<string, string>,
+  sameQuestion: readonly (readonly [string, string])[],
   marketKey: (query: string) => string | null,
   rank: (x: Member, y: Member) => number,
   why: Map<string, Fold["by"]>,
