@@ -15,7 +15,7 @@ vi.mock("@/lib/egress", async (load) => ({ ...(await load<object>()), safeFetch:
 vi.mock("@anthropic-ai/sdk", () => ({ default: class { messages = { create: createMock }; } }));
 
 import { ceilingRoom, startOfLocalDay, startOfNextLocalDay } from "@/lib/publish/ceilings";
-import { correctChangedFacts } from "@/lib/fact-changes";
+import { correctChangedFacts } from "@/lib/fact-changes"; import { citedFacts } from "@/lib/fact-changes/store";
 import { editWins, factsNow, factStopPath, previewFactStop, stopFactChange, stopFactSet, weekNotices } from "@/lib/fact-changes/stop";
 import { corrected } from "@/lib/fact-changes/correct";
 import { changedPages, factChanges, lastTwoReads, type Answer } from "@/lib/fact-changes/detect";
@@ -360,11 +360,11 @@ describe.each(["owner@example.com", "customer@example.com"])("a changed fact's c
   });
 
   it.runIf(email !== "owner@example.com")("a waiting version whose set a later judgement does not confirm is set aside, and its live page stays byte for byte", async () => {
-    const version = await entered(), live = structuredClone(db.rows("drafts").find((row) => row.id === page.id)!);
+    Object.assign(db.rows("drafts")[0]!, { meta: { ...(page.meta as Row), factsUsed: [{ passage: "ReachKit is €49 a month.", url: "https://reachkit.app/pricing" }] } }); const version = await entered(), live = structuredClone(db.rows("drafts").find((row) => row.id === page.id)!);
     db.seed("fetches", db.rows("fetches").filter((row) => row.source !== "generate.fact_change")); createMock.mockResolvedValue(toolUseMessage({ changes: [] }, 300, 60, "generate_fact_change")); await pass("2026-12-08T05:00:00.000Z");
     expect([version.state, db.rows("drafts").find((row) => row.id === page.id), db.rows("publications").map((row) => [row.id, row.unpublished_at])]).toEqual(["skipped", live, [["p-live", null]]]);
-    db.rows("scans").forEach((row) => void (row.tier = "weekly")); const setKey = String(db.rows("fact_changes")[0]!.set_key), told = async () => [await previewFactStop(decodeURIComponent(factStopPath({ siteId: "s1", setKey }).slice("/veto/".length))), (await factsNow("s1")).facts.map((fact) => fact.stands)];
-    const ours = await told(); version.state = "in_review"; await stopFactSet("s1", setKey); expect([ours, await told()]).toMatchObject([[{ reason: "dropped" }, ["dropped"]], [{ reason: "used" }, ["stopped"]]]);
+    db.rows("scans").forEach((row) => void (row.tier = "weekly")); const setKey = String(db.rows("fact_changes")[0]!.set_key), told = async () => [await previewFactStop(decodeURIComponent(factStopPath({ siteId: "s1", setKey }).slice("/veto/".length))), (await factsNow("s1")).facts.map((fact) => fact.stands), (await citedFacts("s1")).length];
+    const ours = await told(); version.state = "in_review"; await stopFactSet("s1", setKey); expect([ours, await told()]).toMatchObject([[{ reason: "dropped" }, ["dropped"], 1], [{ reason: "used" }, ["stopped"], 0]]);
   });
 
   it.runIf(email !== "owner@example.com")("waits out one window with no page-ready mail, and its one link stops the whole set and keeps the topic", async () => {

@@ -30,6 +30,10 @@ export const LEFT_THEIRS = ["left:edited", "left:stopped", "left:taken_down"];
 /** A page left because the site does not say which price follows its old one, once the owner has been told. */
 export const LEFT_UNCLEAR = "left:unclear";
 
+/** Who set a version aside, by its last move; `undefined` where it was not. The customer's stop and ReachKit's own drop leave its page under one outcome. */
+export const setAsideBy = (version: { state: string; transitions: unknown } | undefined): unknown =>
+  version?.state === "skipped" && Array.isArray(version.transitions) ? (version.transitions.at(-1) as { actor?: { kind?: unknown } } | undefined)?.actor?.kind : undefined;
+
 /** Claims each set once; a set already stored is left as it is. */
 export async function claimSets(siteId: string, scanId: string, changes: readonly FactChange[]): Promise<void> {
   const rows = changes.map((change) => ({ site_id: siteId, set_key: change.key, kind: change.kind, unit: change.unit, old: change.old, was: change.was, now: change.now, source_url: change.url, read_at: change.readAt, scan_id: scanId }));
@@ -64,15 +68,18 @@ export async function datedPrices(siteId: string, since?: Date): Promise<(FactCh
 export const endingPrices = (siteId: string, now: Date) => datedPrices(siteId, new Date(now.getTime() - 8 * DAY_MS));
 
 /** The business's own passages this site's live pages were written from, each with its page. One the customer already had a
- *  change of and kept (their edit, their stop) is not raised again. */
+ *  change of and kept (their edit, their stop) is not raised again; one ReachKit dropped itself is. */
 export async function citedFacts(siteId: string): Promise<CitedFact[]> {
-  const [{ data, error }, sets] = await Promise.all([
+  const [{ data, error }, sets, skipped] = await Promise.all([
     dbAdmin().from("publications").select("drafts(factsUsed:meta->factsUsed)").eq("site_id", siteId).not("published_at", "is", null).is("unpublished_at", null),
     dbAdmin().from("fact_changes").select("was, pages").eq("site_id", siteId),
+    dbAdmin().from("drafts").select("id, state, transitions").eq("site_id", siteId).eq("state", "skipped"),
   ]);
   if (error) throw new Error(`fact-changes: could not read what the pages cite: ${error.message}`);
   if (sets.error) throw new Error(`fact-changes: could not read the sets: ${sets.error.message}`);
-  const kept = (sets.data ?? []).filter((row) => Array.isArray(row.pages) && (row.pages as unknown as SetPage[]).some((page) => LEFT_THEIRS.includes(page.outcome))).map((row) => row.was);
+  if (skipped.error) throw new Error(`fact-changes: could not read the versions set aside: ${skipped.error.message}`);
+  const dropped = new Set((skipped.data ?? []).filter((version) => setAsideBy(version) === "system").map((version) => version.id));
+  const kept = (sets.data ?? []).filter((row) => Array.isArray(row.pages) && (row.pages as unknown as SetPage[]).some((page) => LEFT_THEIRS.includes(page.outcome) && !dropped.has(page.draftId ?? ""))).map((row) => row.was);
   const facts = ((data ?? []) as unknown as { drafts: { factsUsed?: unknown } | null }[]).flatMap((row) => (Array.isArray(row.drafts?.factsUsed) ? (row.drafts.factsUsed as { passage?: unknown; url?: unknown }[]) : []));
   return facts.flatMap((fact) => (typeof fact?.passage === "string" && typeof fact.url === "string" && !kept.some((was) => was.includes(fact.passage as string)) ? [{ passage: fact.passage, url: fact.url }] : []));
 }
@@ -119,7 +126,7 @@ export async function setsHeld(siteId: string, opportunityId: string): Promise<{
   for (const row of (data ?? []) as unknown as { state: string; transitions: unknown; correction: { sets?: unknown } | null }[]) {
     const sets: unknown = row.correction?.sets;
     if (row.state === "needs_attention" || (Array.isArray(row.transitions) && isWritingStop(row.transitions.at(-1))) || !Array.isArray(sets)) continue;
-    const theirs = row.state === "skipped" && Array.isArray(row.transitions) && (row.transitions.at(-1) as { actor?: { kind?: unknown } } | undefined)?.actor?.kind === "customer";
+    const theirs = setAsideBy(row) === "customer";
     const out = ["generating", "in_review", "approved", "publishing"].includes(row.state);
     for (const key of sets as string[]) for (const into of [held, ...(theirs ? [stopped] : []), ...(out ? [waiting] : [])]) into.add(key);
     open ||= out;
