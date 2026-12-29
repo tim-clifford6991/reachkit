@@ -583,24 +583,17 @@ it("ticks the waiting screen's stages one at a time, though several finished bet
 
 describe("the FAQ tool", () => {
   it("counts a use before its one call, answers the website's next visitor from it, and buys nothing without room", async () => {
-    const { faqOf } = await import("@/app/(public)/tools/_check/faq");
-    const limits = await import("@/lib/limits"), store = await import("@/lib/free-page/store"), removal = await import("@/lib/scan/removal");
-    vi.spyOn(store, "insertVisit").mockResolvedValue("row");
-    vi.spyOn(removal, "isDomainRemoved").mockResolvedValue(false);
+    const { faqOf } = await import("@/app/(public)/tools/_check/faq"), limits = await import("@/lib/limits"), store = await import("@/lib/free-page/store"), removal = await import("@/lib/scan/removal");
     const take = vi.spyOn(limits, "takeLimits").mockResolvedValue(false);
+    for (const [on, as] of [[vi.spyOn(store, "insertVisit"), "row"], [vi.spyOn(removal, "isDomainRemoved"), false]] as const) on.mockResolvedValue(as as never);
     const ask = (agent = "Mozilla/5.0 (Windows NT 10.0) Firefox/140.0") => faqOf({ url: HOME, status: 200, html: SITE[HOME]!, headers: {} }, new Headers({ "user-agent": agent }));
-    expect(await ask()).toMatchObject({ state: "full" });
-    take.mockResolvedValue(true);
-    expect(await ask("Googlebot/2.1")).toMatchObject({ state: "full" });
-    world.free = FREE_DAY_C - CAPS.FIRST_PAGE_C;
-    expect(await ask()).toMatchObject({ state: "full" });
-    expect(world.calls).toEqual([]);
-    world.free = 0;
-    const first = await ask();
+    const over = (await ask()).state, bot = (take.mockResolvedValue(true), (await ask("Googlebot/2.1")).state);
+    const late = ((world.free = FREE_DAY_C - CAPS.FIRST_PAGE_C), (await ask()).state);
+    expect([over, bot, late, world.calls]).toEqual(["full", "full", "full", []]);
+    const first = ((world.free = 0), await ask());
     // Words that stand on another page than the one named, or on none, are no answer.
     expect(first.items.map(({ answer }) => answer)).toEqual([{ url: CAKES, words: LAST }, null, null]);
-    expect(await ask()).toEqual(first);
-    expect(world.calls).toEqual(["tool_faq"]);
+    expect([await ask(), world.calls]).toEqual([first, ["tool_faq"]]);
     // A full day of uses beside the five kept pages a day is promised for.
     expect(ABUSE_LIMITS.tool_faq_day[0].max * CAPS.TOOL_FAQ_C + FREE_PAGE.keptDated * CAPS.FIRST_PAGE_C).toBeLessThanOrEqual(FREE_DAY_C * FREE_PAGE.keptShare);
   });

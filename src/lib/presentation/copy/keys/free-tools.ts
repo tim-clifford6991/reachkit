@@ -11,7 +11,7 @@ export const FREE_TOOLS_COPY = Object.freeze({
   "tools.site.unopened": "{site} didn’t open for us. Open it yourself: if it works, try again in a minute.",
 
   "tools.faq.name": "FAQ Generator for Your Website",
-  "tools.faq.intro": "Enter your website. Get the questions your buyers ask, answered in your own words. It can take half a minute.",
+  "tools.faq.intro": "Enter your website to get your buyers’ questions, answered in your own words. It takes up to half a minute.",
   "tools.faq.line": "Get the questions your buyers ask, and see which ones your website answers.",
   "tools.faq.cta": "Write my FAQ",
   "tools.faq.submit": "Write My FAQ",
@@ -36,7 +36,7 @@ export const FREE_TOOLS_COPY = Object.freeze({
   "tools.faq.where": "Where Should an FAQ Go?",
   "tools.faq.where.line": "On the page where the question comes up. A question about price belongs next to your prices.",
   "tools.faq.gaps": "What Do I Do With an Open Question?",
-  "tools.faq.gaps.line": "Answer it in one or two sentences, with a number or a name if you have one. Only you know the answer, so we don’t guess.",
+  "tools.faq.gaps.line": "Answer it in one or two sentences, with a number if you can. Only you know the answer, so we don’t guess.",
   "tools.faq.google": "Does an FAQ Help Me on Google?",
   "tools.faq.google.line": "Google reads it like any other text on your page. It helps when it answers what people really ask.",
 
