@@ -9,7 +9,6 @@ const DAYS = "between 17 September and 17 December 2026";
 const SEARCHES = { all: 1073, answered: 908, websites: 141 } as const;
 /** The answers counted, and the websites whose searches had one. */
 const ANSWERS = { all: SEARCHES.answered, websites: 136, linkBusiness: 216, youtube: 561, reddit: 185, wikipedia: 69 } as const;
-const LINKS = { all: 5085, offFirstPage: 3206, answers: 752, websites: 127 } as const;
 
 const count = (n: number): string => n.toLocaleString("en-GB");
 const share = (n: number, of: number): string => `${((100 * n) / of).toFixed(1)}%`;
@@ -42,13 +41,6 @@ const FOUND: readonly Statistic[] = [
     figure: share(ANSWERS.linkBusiness, ANSWERS.all),
     line: "The searches were chosen to fit each business. This is not Google’s overall rate.",
     sentence: `ReachKit read ${count(ANSWERS.all)} Google AI answers for ${ANSWERS.websites} websites ${DAYS}, and ${ANSWERS.linkBusiness} of them (${share(ANSWERS.linkBusiness, ANSWERS.all)}) linked to the website being checked.`,
-  },
-  {
-    id: "links-off-first-page",
-    heading: "Most Links Skip Google’s First Page",
-    figure: share(LINKS.offFirstPage, LINKS.all),
-    line: "A website can be linked without being on the first page.",
-    sentence: `Of ${count(LINKS.all)} website links in ${LINKS.answers} Google AI answers, ${count(LINKS.offFirstPage)} (${share(LINKS.offFirstPage, LINKS.all)}) went to websites that were not on Google’s first page for the same search, in ReachKit’s checks for ${LINKS.websites} websites ${DAYS}.`,
   },
   {
     id: "sites-linked-most",
@@ -117,7 +109,6 @@ export const STATISTICS = {
       "We chose searches that fit each business.",
       "Most websites were checked for the US or the UK.",
       "Each search is counted once per country.",
-      "The first page means Google’s first ten normal results.",
       "A business mentioned without a link does not count as linked.",
       "We left out results we could not read, and we name no website we checked.",
     ],
