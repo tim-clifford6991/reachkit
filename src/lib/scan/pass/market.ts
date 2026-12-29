@@ -1,5 +1,5 @@
 // src/lib/scan/pass/market.ts — reading the market: the profile, the searches and the twelve chosen.
-import { BATTERY, PRICE_BOOK, PROFILE_HEDGE_MS, SELECTION, STAGE_BUDGETS } from "@/lib/config/constants";
+import { BATTERY, MARKET_TERMS, PRICE_BOOK, PROFILE_HEDGE_MS, SELECTION, STAGE_BUDGETS, TRACKED_PROMPTS, TRACKED_QUESTIONS_MAX } from "@/lib/config/constants";
 import { deriveMarketSet, joinMarketSets, type NeedRows, type SuggestionRow } from "@/lib/market/questions/market-set";
 import { phraseQuestions, templateQuestions } from "@/lib/market/questions/phrase";
 import { deriveProfile, type Profile } from "@/lib/market/questions/profile";
@@ -335,11 +335,16 @@ export async function readMarket(a: StageArgs, abandoned: () => boolean): Promis
   return judgeThenPhrase();
 }
 
-/** The stored keyword rows of each of the buyer's needs, for the country, at 0¢; a site with no concluded market has none. */
+/** Everything a paid pass may still ask: the twelve's searches, and each tracked question's search and engines. */
+const ASKS_LEFT = BATTERY.QUESTIONS + TRACKED_QUESTIONS_MAX * (1 + TRACKED_PROMPTS.ENGINES);
+
+/** The keyword rows of each of the buyer's needs, for the country: the stored ones at 0¢, and `NEEDS_BOUGHT` more while the purse still
+ *  holds every question. A site with no concluded market has none. */
 export async function readNeeds(a: StageArgs, ownRanked: number): Promise<void> {
   const { bounds, sections } = a;
   const { country, language } = localeOfPass(a);
-  const mayBuy = (): boolean => false;
+  let bought = 0;
+  const mayBuy = (): boolean => bought < MARKET_TERMS.NEEDS_BOUGHT && affordsSeed({ remainingCents: bounds.remainingCents(), selected: ASKS_LEFT }) && ++bought > 0;
   // A need the vendor holds no rows for keeps that answer for its 30 days.
   const cost: StageArgs["cost"] = { ...a.cost, recordFetch: (call) => a.cost.recordFetch({ ...call, emptyHolds: true, mayBuy }) };
   const read: NeedRows[] = [];
