@@ -53,7 +53,6 @@ import {
   MARKET_DOMAIN_FIELD,
   MARKET_LOCALE_FIELD,
   MARKET_PLACE_FIELD,
-  PLACE_REFUSAL_KEY,
   RIVAL_FIELD,
   RIVAL_REFUSAL_KEY,
   type MarketChangeState,
@@ -103,29 +102,29 @@ export async function saveDomainAction(form: FormData): Promise<MarketChangeStat
   return measureNow({ ...account, domain: (await declaredAnswers(account.siteId)).domain }, result.moved);
 }
 
-/** The market, the country and the language, saved together and measured once, so the pass never starts between two of them.
- *  A pair off the list writes nothing; any word a customer uses for their market is one. */
+/** The market: any word a customer uses for theirs is one. */
 export async function saveMarketAction(form: FormData): Promise<MarketChangeState> {
-  const { localeFromKey } = await import("@/lib/locale/locales");
-  const { saveCategory, saveLocale } = await import("@/lib/market/changes");
+  const { saveCategory } = await import("@/lib/market/changes");
   const account = await site();
-  const [category, pair] = [typed(form, MARKET_CATEGORY_FIELD), typed(form, MARKET_LOCALE_FIELD)];
-  const locale = localeFromKey(pair);
-  if (locale === null) return { answer: "refused", lineKey: "settings.locale.refused", value: pair };
-  const moved = await saveLocale({ siteId: account.siteId, locale });
+  const category = typed(form, MARKET_CATEGORY_FIELD);
   const renamed = await saveCategory({ siteId: account.siteId, category });
-  if (!moved.changed && !renamed.changed) return { answer: "saved", note: category.trim() === "" ? "cleared" : "unchanged" };
+  if (!renamed.changed) return { answer: "saved", note: category.trim() === "" ? "cleared" : "unchanged" };
   return measureNow(account);
 }
 
-/** The city or area the business serves, measured there at once; words that name no place write nothing. */
-export async function savePlaceAction(form: FormData): Promise<MarketChangeState> {
-  const value = typed(form, MARKET_PLACE_FIELD);
-  const { savePlace } = await import("@/lib/market/changes");
+/** The country with its language, and the city or area, saved together and measured once, so the pass never starts between two of them.
+ *  A pair off the list, or words that name no place, write nothing; a place left out is read from the website. */
+export async function saveWhereAction(form: FormData): Promise<MarketChangeState> {
+  const [{ localeFromKey }, { namesNoPlace }, { saveLocale, savePlace }] = await Promise.all([import("@/lib/locale/locales"), import("@/lib/locale/place"), import("@/lib/market/changes")]);
   const account = await site();
-  const saved = await savePlace({ siteId: account.siteId, place: value });
-  if (!saved.ok) return { answer: "refused", lineKey: PLACE_REFUSAL_KEY[saved.because], value };
-  return saved.changed ? measureNow(account) : { answer: "saved", note: "unchanged" };
+  const pair = typed(form, MARKET_LOCALE_FIELD);
+  const place = form.has(MARKET_PLACE_FIELD) ? typed(form, MARKET_PLACE_FIELD) : null;
+  const locale = localeFromKey(pair);
+  if (locale === null) return { answer: "refused", lineKey: "settings.locale.refused", value: pair };
+  if (place !== null && namesNoPlace(place)) return { answer: "refused", lineKey: "settings.market.place.refused", value: place };
+  const moved = await saveLocale({ siteId: account.siteId, locale });
+  const placed = await savePlace({ siteId: account.siteId, place });
+  return moved.changed || placed.changed ? measureNow(account) : { answer: "saved", note: "unchanged" };
 }
 
 /** *Read My Site Again Now*: the website read again, once a day. It buys no search and leaves the week and the competitors alone. */

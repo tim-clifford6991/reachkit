@@ -171,8 +171,7 @@ async function Market(): Promise<React.JSX.Element> {
         market={screen.market}
         domain={measured.domain}
         category={measured.market.category}
-        place={shownPlace(measured.market.place)}
-        ownPlace={measured.market.ownPlace}
+        place={measured.market.place === undefined ? null : shownPlace(measured.market.place)}
         locale={measured.locale}
         alsoServes={understanding?.where.alsoServes}
         overridden={measured.concluded?.categoryOverridden === true}

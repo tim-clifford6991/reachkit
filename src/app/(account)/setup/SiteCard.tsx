@@ -3,8 +3,9 @@
 
 import type React from "react";
 import { useEffect, useId, useRef } from "react";
-import { COUNTRIES, LANGUAGES, SUPPORTED_LOCALES, localeKey } from "@/lib/locale/locales";
+import { COUNTRIES, LANGUAGES, SUPPORTED_LOCALES, localeFromKey, localeKey } from "@/lib/locale/locales";
 import { fill } from "@/lib/presentation/copy/fill";
+import { PlaceField } from "@/app/_business/PlaceField";
 import { SiteMark } from "@/ui/SiteMark";
 import { Refused } from "./Refused";
 import type { SetupWords } from "./words";
@@ -36,28 +37,23 @@ export function SiteCard(p: {
   /** The country and language, as `localeKey` spells it; empty where nothing is read yet. */
   locale: string;
   setLocale: (locale: string) => void;
-  place: string;
-  setPlace: (place: string) => void;
+  /** Empty for nationwide or online, `null` where it is still to be read from the website. */
+  place: string | null;
+  setPlace: (place: string | null) => void;
   /** Why the place was refused, said under its field; `null` for none. */
   placeRefusal: string | null;
-  /** Whether the place is still to be read from the website: none is known, and the founder has not answered. */
-  placeUnread: boolean;
   words: SetupWords;
 }): React.JSX.Element {
   const w = p.words;
   const addressId = useId();
   const refusalId = useId();
   const localeId = useId();
-  const placeId = useId();
-  const placeRefusalId = useId();
   const field = useRef<HTMLInputElement>(null);
-  const placeField = useRef<HTMLInputElement>(null);
 
   // On a phone the button is below the field, so a refusal brings the field back into view.
   useEffect(() => {
     if (p.refusal !== null) field.current?.focus();
-    else if (p.placeRefusal !== null) placeField.current?.focus();
-  }, [p.refusal, p.placeRefusal]);
+  }, [p.refusal]);
 
   return (
     <section className={CARD} data-testid="setup-address">
@@ -135,29 +131,17 @@ export function SiteCard(p: {
         </div>
         {/* A place here is where every search, rival and AI question is then measured. */}
         <div className={FIELD}>
-          <label className={LABEL} htmlFor={placeId}>
-            {w["setup.place.label"]}
-          </label>
-          <input
-            ref={placeField}
-            id={placeId}
-            name="place"
-            type="text"
-            className={`input h-11 w-full ${SAMPLE} ${p.placeRefusal === null ? "" : "input-error"}`}
-            aria-invalid={p.placeRefusal !== null}
-            aria-describedby={p.placeRefusal === null ? undefined : placeRefusalId}
-            maxLength={80}
-            placeholder={p.placeUnread ? w["setup.locale.unread"] : undefined}
+          <PlaceField
             value={p.place}
-            data-testid="setup-place"
-            onChange={(event) => p.setPlace(event.target.value)}
+            onValue={p.setPlace}
+            country={localeFromKey(p.locale)?.country ?? null}
+            labelClass={LABEL}
+            inputClass={`input h-11 w-full ${SAMPLE}`}
+            refusal={p.placeRefusal}
+            testId="setup-place"
+            words={w}
           />
-          {p.placeRefusal === null ? null : (
-            <div id={placeRefusalId} role="alert" className="alert alert-error alert-soft text-sm" data-testid="setup-place-refusal">
-              {p.placeRefusal}
-            </div>
-          )}
-          <p className={NOTE}>{w["setup.place.note"]}</p>
+          <p className={NOTE}>{w[p.locale === UNREAD ? "setup.place.note.no-country" : "setup.place.note"]}</p>
         </div>
       </div>
     </section>

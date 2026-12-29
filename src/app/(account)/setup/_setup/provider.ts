@@ -46,8 +46,8 @@ export interface SetupScreenModel {
   hasLogo: boolean;
   /** The country and language, as `localeKey` spells it: the site's stored pair, else the reading; empty where nothing says. */
   locale: string;
-  /** The city or area it serves, as stored or read; empty for none. */
-  place: string;
+  /** The city or area it serves, as stored or read; empty for nationwide or online, `null` where nothing says. */
+  place: string | null;
   /** The page the account was bought from; `null` for none. */
   freePage: { title: string; first: boolean } | null;
   /** The buyer's launch price, their founder place, and whether they started just after the last went. */
@@ -194,13 +194,13 @@ export async function readPlaceFor(domain: string): Promise<string> {
 
 /** The place the founder's site already holds — their own answer, or what
  *  a pass read — else the reading of its home page. */
-async function placeFor(founder: { siteId: string; domain: string }): Promise<string> {
+async function placeFor(founder: { siteId: string; domain: string }): Promise<string | null> {
   if (founder.siteId !== "") {
     const { readSiteMarket } = await import("@/lib/market/infer/stored");
     const area = (await readSiteMarket(founder.siteId))?.stored.area;
     if (area !== undefined) return placeText(area.place);
   }
-  return readPlaceFor(founder.domain);
+  return (await readPlaceFor(founder.domain)) || null;
 }
 
 /** What the site's own report, else its free page, says of its market. */

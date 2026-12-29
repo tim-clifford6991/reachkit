@@ -118,11 +118,13 @@ export const SETTINGS_COPY = Object.freeze({
   "settings.market.category.cleared": "Saved. We’ll use the market we read from your site.",
   "settings.market.domain.starts-now": "Saving a new website starts a new check, at most one in 7 days.",
   "settings.market.domain.unchanged": "Saved. That’s your current website, so nothing changed.",
+  "settings.market.where": "Where you sell",
+  "settings.market.where.lead": "A change here starts one new check. Another within seven days waits for Monday’s check.",
+  "settings.market.where.country": "Country",
+  "settings.market.where.results": "Older results stay, with their dates.",
   "settings.market.place.none": "Nationwide or online",
-  "settings.market.place.starts-now": "Saving a new area starts a new check, at most one in 7 days. Competitors you set yourself stay.",
   "settings.market.place.unchanged": "Saved. That’s your current answer, so nothing changed.",
   "settings.market.place.unplaced": "We couldn’t place this town, so results are for the whole country. Change it to one town and its state or region.",
-  "settings.market.place.unread": "Nothing saved yet. We’ll read this from your website first.",
   "settings.market.place.refused": "That isn’t the name of a city or area, so it wasn’t saved. Type a name, like Austin, TX, not a ZIP code or postcode.",
   "settings.market.not-measured-yet": "Saved. The results you see are from before this change.",
   "settings.market.saved.running": "Saved. If the check already running misses this change, another starts right after it.",
@@ -140,9 +142,6 @@ export const SETTINGS_COPY = Object.freeze({
   // Setup says the other two sentences of this refusal.
   "settings.market.refused.held.yours": "If it’s yours, sign in with its email, not the one you’re signed in with.",
   // The locale, after setup.
-  "settings.locale.note": "Changing it starts a new check. Older results stay, with their dates.",
-  "settings.locale.place": "{place} stays as your city or area. If that’s wrong there, change it on its own line.",
-  "settings.locale.place.read": "We’ll read your city or area again.",
   "settings.locale.refused": "We don’t cover that country in that language, so it wasn’t saved.",
 
   // ── Competitors ────────────────────────────────────────────────────────

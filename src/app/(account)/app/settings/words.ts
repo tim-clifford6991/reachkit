@@ -8,7 +8,7 @@ import { DESTINATION_KEYS } from "../../_destination/words";
 import { ACCOUNT_NOTE_KEYS } from "@/lib/account/identity/notes";
 import { UNREACHABLE_BILLING_KEYS } from "./billing";
 import { CONFIRM_WORD_KEY } from "./danger-state";
-import { DOMAIN_REFUSAL_KEY, PLACE_REFUSAL_KEY, RIVAL_REFUSAL_KEY } from "./market-state";
+import { DOMAIN_REFUSAL_KEY, RIVAL_REFUSAL_KEY } from "./market-state";
 import { NOTIFICATION_COPY_KEY } from "./notifications";
 import { SETTING_KEYS } from "./panel-state";
 import { SETTINGS_TAB_COPY_KEY } from "./tabs";
@@ -86,14 +86,14 @@ export const voiceWords = () =>
 export type VoiceWords = ReturnType<typeof voiceWords>;
 
 /** A market or a rival save answers in one state, so either card can be handed either refusal. */
-const MARKET_REFUSALS = ["settings.locale.refused" as const, ...Object.values(PLACE_REFUSAL_KEY), ...Object.values(DOMAIN_REFUSAL_KEY), ...Object.values(RIVAL_REFUSAL_KEY)];
+const MARKET_REFUSALS = ["settings.locale.refused" as const, "settings.market.place.refused" as const, ...Object.values(DOMAIN_REFUSAL_KEY), ...Object.values(RIVAL_REFUSAL_KEY)];
 
 export const marketWords = () =>
   wordsOf([
     ...DIALOG, ...MARKET_REFUSALS, ...HELD_KEYS, "settings.market.refused.held.yours",
-    "settings.answer.could-not-ask", "settings.locale.note", "settings.locale.place", "settings.locale.place.read", "settings.market.category.starts-now", "settings.market.domain.starts-now", "settings.market.domain.unchanged",
-    "settings.market.category.unchanged", "settings.market.category.cleared", "settings.market.place.starts-now", "settings.market.place.unchanged", "settings.market.overridden", "settings.market.consequence.market",
-    "settings.market.title", "setup.locale.label", "setup.locale.option", "setup.place.note", "app.locale.also-serves.one", "app.locale.also-serves",
+    "settings.answer.could-not-ask", "settings.market.category.starts-now", "settings.market.domain.starts-now", "settings.market.domain.unchanged",
+    "settings.market.category.unchanged", "settings.market.category.cleared", "settings.market.where", "settings.market.where.country", "settings.market.where.lead", "settings.market.where.results", "settings.market.place.none", "settings.market.place.unchanged", "settings.market.overridden", "settings.market.consequence.market",
+    "settings.market.title", "setup.locale.option", "setup.locale.unread", "setup.place.finding", "setup.place.found", "setup.place.label", "setup.place.unlisted", "app.locale.also-serves.one", "app.locale.also-serves",
   ]);
 export type MarketWords = ReturnType<typeof marketWords>;
 

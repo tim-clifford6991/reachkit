@@ -4,6 +4,7 @@ import { BATTERY } from "@/lib/config/constants";
 import { nextDueAfter } from "@/lib/scan/weekly/week";
 import { copy } from "@/lib/presentation/copy";
 import type { BusinessItem, BusinessList, BusinessProfile } from "@/lib/site-profile/business/types";
+import { COUNTRIES, localeFromKey } from "@/lib/locale/locales";
 import { shownPlace } from "@/lib/locale/place";
 import { FOUNDER_QUESTIONS, type FounderAnswers, type KnowledgeBase } from "@/lib/site-profile/knowledge/types";
 import { formatDateTime, formatShortDay, SHELL_LOCALE } from "../_shell/format";
@@ -185,10 +186,12 @@ function marketCards(input: BusinessScreenInput, nextAt: Date, nextDay: string):
   const taken = settings.competitors.length;
   const weekday = new Intl.DateTimeFormat(SHELL_LOCALE, { timeZone: input.timeZone, weekday: "long" }).format(nextAt);
   const standing = settings.market.unmeasured ? copy("settings.market.not-measured-yet") : null;
+  const pair = localeFromKey(settings.locale.current);
+  const where = [settings.market.place === null ? copy("settings.market.place.none") : shownPlace(settings.market.place), pair === null ? "" : COUNTRIES[pair.country].location];
   const lines: Line[] = [
     { id: "domain", label: copy("settings.market.domain"), value: { kind: "address", text: settings.domain }, change: true },
     { id: "category", label: copy("settings.market.your-market"), value: textValue(settings.market.category), change: true },
-    { id: "place", label: copy("setup.place.label"), value: textValue(settings.market.place === null ? copy("settings.market.place.none") : shownPlace(settings.market.place)), change: true },
+    { id: "place", label: copy("settings.market.where"), value: textValue(where.filter((part) => part !== "").join(" · ")), change: true },
   ];
   const concluded = settings.concluded;
   return {

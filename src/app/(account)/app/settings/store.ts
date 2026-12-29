@@ -166,7 +166,6 @@ export async function readLiveSettingsFacts(
     // states it and offers the control that names one.
     category: answers?.category ?? "",
     place: answers?.area?.place,
-    ownPlace: answers?.area?.by === "founder",
     unplaced: isUnplaced(answers?.area),
     competitors: answers?.rivals ?? [],
     measuredRivals: measured?.rivals ?? null,
