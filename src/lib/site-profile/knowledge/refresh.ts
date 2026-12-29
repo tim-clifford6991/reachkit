@@ -1,10 +1,10 @@
 // SPEC §5 — the pages the business's facts were read from, read again before a page is written from them.
-import { KNOWLEDGE_BASE, SITE_PROFILE } from "@/lib/config/constants";
+import { KNOWLEDGE_BASE, READ_AGAIN, SITE_PROFILE } from "@/lib/config/constants";
 import type { CostContext } from "@/lib/costs";
 import { readsAsUnread } from "@/lib/locale/language";
 import { siteLocale } from "@/lib/locale/site";
 import { OWN_FETCH_SOURCE, siteDocumentOf, toStoredDocument } from "@/lib/measure/own-fetch";
-import { readMeasuredText } from "@/lib/measure/text";
+import { anyNewestText, readMeasuredText, type MeasuredText } from "@/lib/measure/text";
 import { textRowOf } from "@/lib/measure/text-store";
 import { registrableDomain } from "@/lib/market/rivals/domains";
 import { dedupeKey } from "../crawl-address";
@@ -65,14 +65,30 @@ async function refreshProfile(c: CostContext, siteId: string, profile: SiteProfi
   await writeSiteProfile({ ...profile, inventory, ...(read === null ? {} : { products: read.products, claims: read.claims, voice: read.voice }) });
 }
 
-/** What a re-read starts from: the stored profile and facts, and the held pages it asks again. `null` where there is nothing to
- *  re-read: no facts yet, or a site only a browser can draw. */
-export async function heldForReread(a: { siteId: string; domain: string }) {
+/** The pages a re-read asks again. One only a browser draws is held as drawn: its plain read says nothing new, and a drawn one is
+ *  the weekly pass's to buy. */
+function rereadable(texts: readonly MeasuredText[], domain: string, profile: SiteProfile) {
+  const served = texts.filter((page) => page.rendered !== true && page.text.length >= KNOWLEDGE_BASE.PAGE_MIN_CHARS);
+  return { served, pages: listedPages(ownPages(served, domain), profile.inventory).filter((page) => isReadForFacts(page.url)) };
+}
+
+/** Whether a press would find a page to read again, off the newest scans alone: what a screen can afford. */
+export async function canReread(a: { siteId: string; domain: string }): Promise<boolean> {
+  const [profile, stored] = await Promise.all([readSiteProfile(a.domain), readStoredKnowledge(a.domain)]);
+  if (profile === null || stored.readAt === null) return false;
+  const listed = new Set(profile.inventory.map((row) => dedupeKey(row.url)));
+  // Unlisted pages are read only where no listed one is, which a few texts cannot show.
+  return anyNewestText({ siteId: a.siteId, recent: READ_AGAIN.offerScans, first: READ_AGAIN.offerReads }, (texts, all) => rereadable(texts, a.domain, profile).pages.some((page) => all || listed.has(dedupeKey(page.url))));
+}
+
+/** What a re-read starts from: the stored profile and facts, and the held pages it asks again. `null` where there is nothing to re-read. */
+async function heldForReread(a: { siteId: string; domain: string }) {
   const [profile, stored] = await Promise.all([readSiteProfile(a.domain), readStoredKnowledge(a.domain)]);
   if (profile === null || stored.readAt === null) return null;
-  // A page only a browser draws is held as drawn: its plain read says nothing new, and a drawn one is the weekly pass's to buy.
-  const served = (await readMeasuredText({ siteId: a.siteId, newest: true, customerOnly: true })).filter((page) => page.rendered !== true && page.text.length >= KNOWLEDGE_BASE.PAGE_MIN_CHARS);
-  const pages = listedPages(ownPages(served, a.domain), profile.inventory).filter((page) => isReadForFacts(page.url));
+  const held = async (recent: { recent?: number }) => rereadable(await readMeasuredText({ siteId: a.siteId, newest: true, customerOnly: true, ...recent }), a.domain, profile);
+  const all = await held({});
+  // The second read holds what the button was drawn from, so a press never finds nothing.
+  const { served, pages } = all.pages.length > 0 ? all : await held({ recent: READ_AGAIN.offerScans });
   return pages.length === 0 ? null : { profile, stored, served, pages, factsAt: new Date(stored.readAt) };
 }
 

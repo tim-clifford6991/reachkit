@@ -458,8 +458,9 @@ export const REMEASURE = Object.freeze({                      // SPEC §6
 });
 
 /** *Read My Site Again Now*: how long a press may go unanswered before the card says the read failed, past the job's own longest
- *  step, and how often the open card asks. */
-export const READ_AGAIN = Object.freeze({ waitMs: 6 * 60_000, askMs: 10_000 } as const);
+ *  step, and how often the open card asks. Whether the button is drawn is decided off the newest `offerScans` scans of each kind
+ *  (two, since the newest may have read no page), `offerReads` page texts first. */
+export const READ_AGAIN = Object.freeze({ waitMs: 6 * 60_000, askMs: 10_000, offerScans: 2, offerReads: 10 } as const);
 
 // ── Egress — BUILD §6.4
 /** Bound on one DNS resolution inside `resolvesInDns()` (`src/lib/egress/dns.ts`).
