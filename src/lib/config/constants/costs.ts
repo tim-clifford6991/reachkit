@@ -60,6 +60,10 @@ export const CAPS = Object.freeze({
   /** One website's free first page (SPEC §2), summed over every retry on its scan row. Reserved: the read ~10¢, its judgement
    *  ~2.5¢, ChatGPT 0.12¢, a write or its fix ~15¢ each and each check ~5¢; billed, about 20¢, 13¢ more with a fix and 4¢ more with a last look. */
   FIRST_PAGE_C: 45,
+  /** One use of the FAQ tool, reserved whole before its one call: about 1.9¢ at the most for 18 000 characters, 0.7 to 0.9¢ billed in its first try.
+   *  `ABUSE_LIMITS.tool_faq_day` of them are 25¢ of `FREE_DAY_C`, what the free pages kept for the day leave of their share
+   *  (`FREE_PAGE`: 5 × 45¢ of 250¢), so the tool takes none of theirs. */
+  TOOL_FAQ_C: 2.5,
   DAILY_SITE_C: 150,
   /** The test sites' one shared day, summed across them, while the owner proves sources on them. */
   TEST_DAY_C: 1000,
@@ -205,7 +209,7 @@ export const WRITE_AIM_MAX_WORDS = 2400;
  * bill let the ledger settle 56.10¢ for 63.55¢ billed. */
 export const INFERENCE_INPUT_RESERVE: Readonly<Partial<Record<string, number>>> = Object.freeze({ "generate.write": 1.6, "generate.research": 1.5 });
 
-/** The same for each call of the free first page, whose small inputs the tool's schema outweighs: `schema` tokens for it, and
+/** The same for each call of the free first page and the FAQ tool, whose small inputs the tool's schema outweighs: `schema` tokens for it, and
  *  `perChar` for the text. Its measured calls billed at most 0.4 a character beside about 1,500. */
 export const FIRST_PAGE_INPUT_RESERVE = Object.freeze({ schema: 1500, perChar: 0.45 } as const);
 
@@ -223,6 +227,8 @@ export const INFERENCE_MAX_OUTPUT_TOKENS = Object.freeze({
   "first-page.write": 4608,
   /** Each claim of that page, ~70 each, at most about fifty: cut off, the page would have no check. */
   "first-page.check": 3600,
+  /** Five questions of ~120 with their passages and pages and three open ones, more in German. */
+  "tool.faq": 1600,
   "question-phrasing": 700,
   /** `{ pairs: { search, sameAs }[] }` over at most the pass's candidates:
    *  ~25 a pair. Sized to a whole batch pairing: 2,397 tokens in is about 70 topics, ~1,750 out, cut off at 512.
@@ -311,9 +317,10 @@ export const INFERENCE_TEMPERATURE: Readonly<Partial<Record<keyof typeof INFEREN
     "site-knowledge": 0,
   });
 
-/** A call site whose whole call may outlast its tier's `INFERENCE_TIMEOUT_MS`, in milliseconds; none is on the free path. */
+/** A call site whose whole call may outlast its tier's `INFERENCE_TIMEOUT_MS`, in milliseconds; none is on the free scan's path. */
 export const INFERENCE_SITE_TIMEOUT_MS: Readonly<Partial<Record<keyof typeof INFERENCE_MAX_OUTPUT_TOKENS, number>>> = Object.freeze({
   "topic-same-question": 20_000,
+  "tool.faq": 25_000,
   "topic-buyer-searches": 20_000,
   "generate.news_fit": 20_000,
 });
@@ -322,6 +329,8 @@ export const INFERENCE_SITE_TIMEOUT_MS: Readonly<Partial<Record<keyof typeof INF
  *  nothing: what it missed is asked again next pass. */
 export const INFERENCE_ATTEMPTS: Readonly<Partial<Record<keyof typeof INFERENCE_MAX_OUTPUT_TOKENS, 1>>> = Object.freeze({
   "topic-fit": 1,
+  // A visitor's one free use is one call, whatever came of it.
+  "tool.faq": 1,
   // Missed titles are asked again at the site's next daily run.
   "topic-title": 1,
   // A page whose answer was missed waits for the next pass.

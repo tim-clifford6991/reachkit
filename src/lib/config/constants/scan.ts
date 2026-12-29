@@ -251,6 +251,9 @@ export const ABUSE_LIMITS = Object.freeze({
   ],
   email_change: [{ key: "user", windowS: 86_400, max: 10 }],
   tool_check: [{ key: "network", windowS: 3600, max: 30 }],
+  /** The FAQ tool's paid uses: the network's, then everyone's (`CAPS.TOOL_FAQ_C`). The same website the same day is no new use. */
+  tool_faq: [{ key: "network", windowS: 86_400, max: 3 }],
+  tool_faq_day: [{ key: "product", windowS: 86_400, max: 10 }],
   checkout: [{ key: "network", windowS: 3600, max: 10 }],
   web_person: [{ key: "site", windowS: 86_400, max: 3 }],
   /** Websites entered for a free first page: each is read at no cost. */

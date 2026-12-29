@@ -63,6 +63,13 @@ const WORDS: Readonly<Record<ToolSlug, ToolWords>> = {
     field: { ...ONE_SITE, problem: { ...ONE_SITE.problem, read: "tools.listed.unopened" } },
   },
   "can-chatgpt-read-my-website": { name: "tools.readable.name", intro: "tools.readable.intro", line: "tools.readable.line", cta: "tools.readable.cta", field: ONE_SITE },
+  "faq-generator": {
+    name: "tools.faq.name",
+    intro: "tools.faq.intro",
+    line: "tools.faq.line",
+    cta: "tools.faq.cta",
+    field: { ...ONE_SITE, submit: "tools.faq.submit" },
+  },
   "on-page-check": { name: "tools.onpage.name", intro: "tools.onpage.intro", line: "tools.onpage.line", cta: "tools.onpage.cta", field: ONE_PAGE },
   "meta-preview": { name: "tools.meta.name", intro: "tools.meta.intro", line: "tools.meta.line", cta: "tools.meta.cta", field: ONE_PAGE },
 };
