@@ -9,7 +9,7 @@ import { brandTokensOf, clusterKey, queryKey, sameTopic, type TopicOf } from "..
 import { searchBand } from "../winnability/band";
 import { proofOf } from "../winnability/bars";
 import { OUTSIZED, type Winnability } from "../types";
-import { namesOwnOnly, rivalBrandOnly, sourceOf, thingsOf, type AskedTopic, type ProposedTopic } from "./topics";
+import { namesOwnOnly, rivalBrandOnly, sourceOf, storedSearches, thingsOf, type AskedTopic, type ProposedTopic } from "./topics";
 
 /** 1: a stored keyword row; 3: a question asked or written that a stored row prices. */
 export type TopUpSource = 1 | 3;
@@ -57,15 +57,12 @@ export function topUpTopics(a: TopUpArgs): TopUpTopic[] {
   if (!a.record.fired) return [];
   const brands = [...a.own, ...a.rivals];
   const profile = a.report.market.kind === "unmeasured" ? null : a.report.market.value.profile;
-  const stored = new Map<string, { volume: number; difficulty: number | null }>();
-  const keep = (query: string, volume: number, difficulty: number | null = null) => volume > 0 && !stored.has(queryKey(query)) && stored.set(queryKey(query), { volume, difficulty });
-  for (const row of a.report.market.kind === "unmeasured" ? [] : a.report.market.value.suggestions) keep(row.keyword, row.volume, row.difficulty ?? null);
-  for (const term of a.market?.terms ?? []) if (term.polluted !== true) keep(term.term, term.volume);
-  for (const [search, volume] of Object.entries(a.market?.demand?.searches ?? {})) keep(search, volume);
+  const stored = storedSearches(a);
   const offers: { query: string; topUp: TopUpSource; asked?: AskedTopic }[] = [
     ...a.written.map((query) => ({ query, topUp: 3 as const })),
     ...a.asked.map((topic) => ({ query: topic.query, topUp: 3 as const, asked: topic })),
-    ...[...stored.keys()].map((query) => ({ query, topUp: 1 as const })),
+    // A row only ranked for prices a topic and is never one: a big page off the market would take the fit call's room.
+    ...[...stored].flatMap(([query, row]) => (row.rankedOnly ? [] : [{ query, topUp: 1 as const }])),
   ];
 
   const seen = new Set(a.taken.map(queryKey));

@@ -43,14 +43,14 @@ export interface SuggestionRow {
   trend?: SearchTrend;
 }
 
-/** The monthly search volume a `keywordSuggestions` call returns between,
- *  both ends inclusive. The vendor filters by the window's band and orders
- *  by volume, so the rows are the largest near-sized ones. */
+/** What a `keywordSuggestions` call returns, all bounds inclusive. The vendor filters by the window's band and orders by
+ *  volume, so the rows are the largest a site may win. */
 export interface VolumeWindow {
+  /** The fewest searches a month. */
   min: number;
+  /** The most searches a month of a row the vendor gives no difficulty. */
   max: number;
-  /** The hardest keyword difficulty returned. A row the vendor
-   *  gives no difficulty is still returned. */
+  /** The hardest keyword difficulty returned, whatever the row's volume. */
   maxDifficulty: number;
 }
 
