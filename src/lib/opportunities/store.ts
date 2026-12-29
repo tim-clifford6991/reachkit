@@ -3,6 +3,7 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import { readingOf } from "@/lib/measure/page-reading";
 import { reportOrNone, siteScan, type StoredReport } from "@/lib/scan/report";
 import { linkBackOf, type Evidence, type Opportunity, type OpportunityType, type PlanReason } from "./types";
+import { REPLACED } from "@/lib/publish/destinations/hosted/moved";
 import { DAY_MS, siteZone } from "@/lib/scan/weekly/week";
 import { dbAdmin, type Json, type TablesInsert, type TablesUpdate } from "@/lib/db";
 import { everyRow } from "@/lib/db/rows";
@@ -250,9 +251,9 @@ export function supabaseOpportunityStore(): OpportunityStore {
 
     async judgedVersions(siteId) {
       const [live, judged] = await Promise.all([
-        dbAdmin().from("publications")
-          .select("id, live_url, published_at, search_reading, drafts(written_as:meta->>contentType, opportunities(id, type, target_query, evidence))")
-          .eq("site_id", siteId).not("published_at", "is", null).not("live_url", "is", null).is("unpublished_at", null).order("published_at", { ascending: true }),
+        everyRow(() => dbAdmin().from("publications")
+          .select("id, live_url, published_at, unpublished_at, search_reading, drafts(written_as:meta->>contentType, opportunities(id, type, target_query, evidence))")
+          .eq("site_id", siteId).not("published_at", "is", null).not("live_url", "is", null).or(`unpublished_at.is.null,unpublish_outcome.eq.${REPLACED}`).order("published_at", { ascending: true }).order("id")),
         everyRow(() => dbAdmin().from("page_verdicts").select("id, publication_id, week_start, verdict").eq("site_id", siteId).order("week_start", { ascending: false }).order("id")),
       ]);
       const error = live.error ?? judged.error;
@@ -260,9 +261,10 @@ export function supabaseOpportunityStore(): OpportunityStore {
       // Newest week first, so the first row of each version is its latest.
       const latest = new Map<string, JudgedVersion["latest"]>();
       for (const row of judged.data ?? []) if (!latest.has(row.publication_id)) latest.set(row.publication_id, { week: row.week_start, verdict: row.verdict } as JudgedVersion["latest"]);
-      return (live.data ?? []).flatMap(({ id, live_url: url, published_at: publishedAt, search_reading, drafts }) => {
+      const served = new Set((live.data ?? []).flatMap((row) => (row.unpublished_at === null ? [row.live_url] : [])));
+      return (live.data ?? []).flatMap(({ id, live_url: url, published_at: publishedAt, unpublished_at: downAt, search_reading, drafts }) => {
         const o = drafts?.opportunities, reading = readingOf(search_reading);
-        return o == null ? [] : [{ url: url!, opportunityId: o.id, row: { type: o.type as OpportunityType, targetQuery: o.target_query, evidence: o.evidence as Evidence | null }, latest: latest.get(id) ?? null, publishedAt, writtenAs: drafts?.written_as ?? null, ...(reading === null ? {} : { fell: fell(reading) }) }];
+        return o == null || !served.has(url) ? [] : [{ url: url!, opportunityId: o.id, row: { type: o.type as OpportunityType, targetQuery: o.target_query, evidence: o.evidence as Evidence | null }, latest: latest.get(id) ?? null, publishedAt, writtenAs: drafts?.written_as ?? null, ...(downAt === null ? {} : { replaced: true as const }), ...(reading === null ? {} : { fell: fell(reading) }) }];
       });
     },
 

@@ -5,7 +5,7 @@ import { canonicalUrl } from "@/lib/measure/page-reading";
 import { CONTENT_TYPES, contentTypeOf, type ContentType } from "../content-type";
 import type { PlanReason } from "../types";
 
-/** One live version of a page: what it was written as, and its own latest verdict, `null` where no week judged it. */
+/** One version of a live page: what it was written as, and its own latest verdict, `null` where no week judged it. */
 export interface JudgedVersion {
   url: string;
   opportunityId: string;
@@ -14,6 +14,8 @@ export interface JudgedVersion {
   publishedAt?: string | null;
   /** The type its draft was written as, which thin research may have changed. */
   writtenAs?: string | null;
+  /** A version a later one took the place of: it says what the page was written as and how it was last judged. */
+  replaced?: true;
   /** Whether its reading shows a fall (`fell`); absent where it has none. */
   fell?: boolean;
 }
@@ -66,7 +68,7 @@ function recordsBy<K extends string>(versions: readonly JudgedVersion[], keyOf: 
 export const kindsOf = (versions: readonly JudgedVersion[]): Map<ContentType, KindRecord> => recordsBy(versions, (page) => page.kind);
 export const subjectRecordsOf = (versions: readonly JudgedVersion[]): Map<string, KindRecord> => recordsBy(versions, (page) => page.subject);
 
-/** The live versions of the pages that work. */
+/** Every version of the pages that work. */
 export function workingVersions(versions: readonly JudgedVersion[]): JudgedVersion[] {
   const pages = pagesOf(versions);
   return versions.filter((version) => works(pages.get(canonicalUrl(version.url))));
@@ -77,7 +79,7 @@ export function lastPublished(versions: readonly JudgedVersion[]): Map<ContentTy
   const pages = new Set<string>(), last = new Map<ContentType, number>();
   for (const version of versions) {
     const kind = writtenKind(version), key = canonicalUrl(version.url), at = Date.parse(version.publishedAt ?? "");
-    if (pages.has(key) || kind === null || kind === "update" || Number.isNaN(at)) continue;
+    if (version.replaced || pages.has(key) || kind === null || kind === "update" || Number.isNaN(at)) continue;
     pages.add(key);
     last.set(kind, Math.max(at, last.get(kind) ?? 0));
   }

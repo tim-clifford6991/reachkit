@@ -134,7 +134,7 @@ export interface OpportunityStore {
     /** When the market in force was concluded. Absent or `null` reads as never changed. */
     adoptedAt?: string | null;
   }>;
-  /** SPEC §6: each live version of the site's pages, oldest first, with its row, its own latest Monday verdict and whether it fell. */
+  /** SPEC §6: each version of the site's live pages, oldest first, with its row, its own latest Monday verdict and whether it fell. */
   judgedVersions(siteId: string): Promise<readonly JudgedVersion[]>;
   /** A row whose acceptance test passed: its status moves to `done`. */
   markDone(opportunityId: string): Promise<void>;
