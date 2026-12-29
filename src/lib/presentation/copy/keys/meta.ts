@@ -14,7 +14,7 @@ export const META_COPY = Object.freeze({
   /** Spent twice: the landing's `<meta name="description">` and the web
    *  manifest's `description`, which describe the same product to two
     *  readers. Read from one key rather than written twice. */
-  "meta.landing.description": "Your first page, written for you. Free, no account. We write your pages and put them live, up to {weekPages} a week.",
+  "meta.landing.description": "Your first page is free, with no account. We write your pages and put them live, up to {weekPages} a week.",
   "meta.pricing.title": "Pricing · {price} a month · ReachKit",
   "meta.pricing.description": "Up to {weekPages} new pages a week, live on your own web address. Edit or stop any page, and cancel any time.",
 
@@ -50,7 +50,7 @@ export const META_COPY = Object.freeze({
    *  is declared so that the owner's sentence has to spend it. */
   /** `/scans` — indexed, unlike the reports it lists (SPEC §2 Gallery lists every report). */
   "meta.scans.title": "Visibility Reports · ReachKit",
-  "meta.scans.description": "See how easily buyers find each business, on Google and in AI answers, with its Visibility Score.",
+  "meta.scans.description": "See how easily buyers find each business, on Google and in AI answers. Each has a Visibility Score.",
   // The two pages that say how the product works and who builds it.
   "meta.how.title": "How It Works · ReachKit",
   "meta.how.description": "We learn your business and see who buyers find. We write your pages and put them live every week.",
