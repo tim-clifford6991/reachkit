@@ -1,7 +1,7 @@
 // src/lib/account/billing/hosting-end.ts — BUILD §13, §9
 //
 // Who is owed a notice that hosted serving ends, and the day it does. The `account/maintenance` tick owns the
-// schedule; this module owns the rule. Only a site with a hosted destination is asked: without one there is no page
+// schedule; this module owns the rule. Only a site with a hosted page live is asked: without one there is nothing
 // to lose.
 //
 // The two notices fall due the instant access ends, however it ends, and `HOSTING_END_REMINDER_DAYS` before the day
@@ -24,7 +24,7 @@ export interface HostingNoticeDue {
   readonly which: HostingNotice;
 }
 
-/** Whether hosting can end for this site: it has hosted pages, its account is not deleted, and it is not the owner's own. */
+/** Whether hosting can end for this site: it has a hosted page live, its account is not deleted, and it is not the owner's own. */
 export function hostingCanEnd(site: HostingRow): boolean {
   return site.hasHostedPages && site.owner_deleted_at === null && !isOwnerEmail(site.owner_email);
 }

@@ -85,9 +85,7 @@ export interface HostingRow {
   readonly owner_plan_status: string;
   readonly owner_cancelled_at: string | null;
   readonly owner_stripe_subscription_id: string | null;
-  /** Whether this site has a hosted destination — the `destinations` row of
-   *  kind `hosted` (§10). Everything in this module about the end of
-   *  hosting is about sites that have one. */
+  /** Whether a hosted page went live and was not taken down: an address saved in setup has no page to lose yet. */
   readonly hasHostedPages: boolean;
 }
 
@@ -180,7 +178,7 @@ const BILLING_COLUMNS =
  *  PostgREST spells an embedded parent this way; the two owner columns are
  *  flattened by `toHostingRow` so no caller below meets the nesting. */
 const HOSTING_COLUMNS =
-  "id, user_id, hosted_serving_ends_at, hosting_end_notice_at, hosting_end_reminder_at, timezone, users!inner(deleted_at, email, paid_through, plan_status, cancelled_at, stripe_subscription_id), destinations(kind)";
+  "id, user_id, hosted_serving_ends_at, hosting_end_notice_at, hosting_end_reminder_at, timezone, users!inner(deleted_at, email, paid_through, plan_status, cancelled_at, stripe_subscription_id), publications(destination, published_at, unpublished_at)";
 
 interface HostingJoinRow {
   id: string;
@@ -190,7 +188,7 @@ interface HostingJoinRow {
   hosting_end_reminder_at: string | null;
   timezone: string | null;
   users: AccessAccount;
-  destinations: { kind: string }[] | null;
+  publications: { destination: string; published_at: string | null; unpublished_at: string | null }[] | null;
 }
 
 function toHostingRow(row: HostingJoinRow): HostingRow {
@@ -207,7 +205,7 @@ function toHostingRow(row: HostingJoinRow): HostingRow {
     owner_plan_status: row.users.plan_status,
     owner_cancelled_at: row.users.cancelled_at,
     owner_stripe_subscription_id: row.users.stripe_subscription_id,
-    hasHostedPages: (row.destinations ?? []).some((d) => d.kind === "hosted"),
+    hasHostedPages: (row.publications ?? []).some((page) => page.destination === "hosted" && page.published_at !== null && page.unpublished_at === null),
   };
 }
 
