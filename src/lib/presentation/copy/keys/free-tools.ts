@@ -112,6 +112,7 @@ export const FREE_TOOLS_COPY = Object.freeze({
   "tools.readable.other": "Is something stopping Google? Check that too.",
   "tools.readable.next": "ChatGPT may read your website. Give AI a page that answers a customer’s question.",
   "tools.readable.next.fix": "Fix this first. Then add a page that answers a customer’s question.",
+  "tools.readable.next.readers": "Let the other AI readers in first. Then add a page that answers a customer’s question.",
   "tools.readable.easy": "How to Make Your Website Easy to Read",
   "tools.readable.easy.line": "Write what you sell, where and what it costs as plain text. Words inside a picture aren’t text.\n\nUse one page for each thing you sell.",
   "tools.readable.uses": "Does ChatGPT Use My Website?",

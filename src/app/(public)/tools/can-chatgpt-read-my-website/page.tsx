@@ -30,6 +30,8 @@ const SEARCH_READER = "OAI-SearchBot";
 /** Enough of the page to see what a reader sees, and no copy of it. */
 const TEXT_SHOWN = 1500;
 
+const anyShut = (readers: Readable["readers"]): boolean => readers.some((each) => each.shut !== null);
+
 async function check(site: SiteRead): Promise<Answer<Readable> | null> {
   if (!site.ok && site.problem === "read") return null;
   const rules = await rulesOf(site.url);
@@ -49,7 +51,7 @@ async function check(site: SiteRead): Promise<Answer<Readable> | null> {
   return {
     found: { ...none, state: rules.ok ? "open" : "unread", found, pages: 1 + more.length, text: text.slice(0, TEXT_SHOWN) },
     // Rules nobody could read back no word that ChatGPT may read the site.
-    ...(rules.ok ? { next: readers.some((each) => each.shut !== null) ? "tools.readable.next.fix" : "tools.readable.next" } : {}),
+    ...(rules.ok ? { next: anyShut(readers) ? "tools.readable.next.readers" : "tools.readable.next" } : {}),
   };
 }
 
@@ -69,7 +71,7 @@ function Readers(p: { readers: Readable["readers"]; host: string }): React.JSX.E
     <div className={CARD} data-testid="readable-readers">
       <div className={BODY}>
         <h2 className="text-base font-semibold">{copy("tools.readable.readers")}</h2>
-        {p.readers.some((each) => each.shut !== null) ? <p className="text-sm wrap-anywhere">{copy("tools.readable.readers.fix", { host: p.host })}</p> : null}
+        {anyShut(p.readers) ? <p className="text-sm wrap-anywhere">{copy("tools.readable.readers.fix", { host: p.host })}</p> : null}
         <ResultList
           lines={p.readers.map(({ ai, shut }) => {
             const reads = copy(`tools.readable.${ai}.reads`);
@@ -119,6 +121,9 @@ function Result(p: { found: Readable; example: boolean }): React.JSX.Element {
   }
   if (f.state === "shut" || f.state === "empty") return <Stopped kind={f.state} found={f} site={site} host={host} />;
   const missing = FACTS.filter((fact) => !f.found.some((each) => each.fact === fact));
+  // A reader shut out is the first thing to mend, so its list comes before what was found.
+  const first = anyShut(f.readers);
+  const list = <Readers readers={f.readers} host={host} />;
   return (
     <section aria-labelledby={RESULT_ID} className={`flex min-w-0 flex-col gap-6 ${BAND}`} data-testid="readable-result">
       <div className="flex min-w-0 flex-col gap-2">
@@ -126,6 +131,7 @@ function Result(p: { found: Readable; example: boolean }): React.JSX.Element {
         {f.state === "open" ? <p>{copy(f.pages === 1 ? "tools.readable.open.one" : "tools.readable.open.many", { n: f.pages })}</p> : <p>{copy("tools.readable.unread", { host })}</p>}
         {missing.length === 0 ? <p>{copy("tools.readable.all")}</p> : null}
       </div>
+      {first ? list : null}
       <div className="grid min-w-0 items-start gap-4 md:grid-cols-2">
         {f.found.length === 0 ? null : (
           <div className={`${CARD} ${missing.length === 0 ? "md:col-span-2" : ""}`}>
@@ -156,7 +162,7 @@ function Result(p: { found: Readable; example: boolean }): React.JSX.Element {
           </div>
         )}
       </div>
-      <Readers readers={f.readers} host={host} />
+      {first ? null : list}
       <details className="collapse-arrow card-border bg-base-100 collapse min-w-0">
         <summary className="collapse-title flex items-center gap-3 font-semibold">
           <FileText size={20} strokeWidth={1.75} aria-hidden className="flex-none" />
