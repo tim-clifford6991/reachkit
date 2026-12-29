@@ -234,6 +234,10 @@ export const SETUP_COPY = Object.freeze({
   "setup.place.note": "Type your city or area and pick it from the list. If you sell everywhere, pick “Nationwide or online”.",
   /** Heard, not seen, as the list under the field fills. */
   "setup.place.found": "Places listed: {n}. Use the arrow keys to choose one.",
+  /** While a country's towns are first read. */
+  "setup.place.finding": "Finding towns…",
   "setup.place.unlisted": "Not on our list. You can still save it as you typed it.",
+  /** The note while no country is chosen. */
+  "setup.place.note.no-country": "Choose a country above to see its towns here. Or leave this empty, and we’ll read it from your website.",
   "setup.locale.note": "Your pages are written in this language.",
 }) satisfies CopyPartition;

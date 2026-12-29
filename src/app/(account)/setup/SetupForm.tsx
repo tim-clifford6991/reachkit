@@ -140,7 +140,11 @@ export function SetupForm(p: { model: SetupScreenModel; words: SetupWords }): Re
               refusal={refusal !== null && isAddress(refusal) ? ADDRESS_REFUSAL[refusal] : null}
               hasLogo={model.hasLogo}
               locale={shown.locale}
-              setLocale={setLocale}
+              setLocale={(value) => {
+                setLocale(value);
+                // A place belongs to its country: another country's is read again, and one typed before any was chosen stands.
+                if (shown.locale !== "") setPlace(value === read.locale ? undefined : null);
+              }}
               place={shown.place}
               setPlace={(value) => {
                 setPlace(value);

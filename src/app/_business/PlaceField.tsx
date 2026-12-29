@@ -6,7 +6,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { fill, type Words } from "@/lib/presentation/copy/fill";
 import type { Country } from "@/lib/locale/locales";
 
-type PlaceWords = Words<"setup.place.label" | "setup.locale.unread" | "settings.market.place.none" | "setup.place.found" | "setup.place.unlisted">;
+type PlaceWords = Words<"setup.place.label" | "setup.locale.unread" | "settings.market.place.none" | "setup.place.finding" | "setup.place.found" | "setup.place.unlisted">;
 
 /** Letters typed close together are one question. */
 const PAUSE_MS = 120;
@@ -14,10 +14,11 @@ const LETTERS = 2;
 /** The browser's own suggestions would cover the list. */
 const OWN_LIST = { autoComplete: "off" } as const;
 
-async function townsLike(country: Country, typed: string, signal?: AbortSignal): Promise<string[]> {
+/** `null` where the country's list could not be read. */
+async function townsLike(country: Country, typed: string, signal?: AbortSignal): Promise<string[] | null> {
   const response = await fetch(`/api/places?${new URLSearchParams({ country, q: typed })}`, { signal });
   if (!response.ok) throw new Error(`GET /api/places: ${response.status}`);
-  return ((await response.json()) as { towns: string[] }).towns;
+  return ((await response.json()) as { towns: string[] | null }).towns;
 }
 
 export function PlaceField(p: {
@@ -42,15 +43,17 @@ export function PlaceField(p: {
   const field = useRef<HTMLInputElement>(null);
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(-1);
-  const [answer, setAnswer] = useState<{ to: string; towns: readonly string[] } | null>(null);
+  const [answer, setAnswer] = useState<{ country: Country; to: string; towns: readonly string[] | null } | null>(null);
   const nationwide = w["settings.market.place.none"];
   const refused = p.refusal != null;
 
   const typed = (value ?? "").trim();
   const asks = open && country !== null && typed.length >= LETTERS;
-  // The last answer stays listed until the next one is here.
-  const towns = asks && answer !== null ? answer.towns : [];
-  const unlisted = asks && answer?.to === `${country}:${typed}` && towns.length === 0;
+  // The last answer stays listed until the next one is here, in its own country only.
+  const heard = asks && answer?.country === country ? answer : null;
+  const towns = heard?.towns ?? [];
+  const finding = asks && heard === null;
+  const unlisted = heard?.to === typed && heard.towns?.length === 0;
   const options = [nationwide, ...towns];
 
   useEffect(() => {
@@ -61,19 +64,24 @@ export function PlaceField(p: {
     if (!asks || country === null) return;
     const gone = new AbortController();
     const wait = setTimeout(() => {
-      townsLike(country, typed, gone.signal)
-        .then((found) => {
-          setAnswer({ to: `${country}:${typed}`, towns: found });
-          setActive(-1);
-        })
+      void townsLike(country, typed, gone.signal)
         // No list is no refusal: what was typed can still be saved.
-        .catch(() => (gone.signal.aborted ? undefined : setAnswer(null)));
+        .catch(() => null)
+        .then((found) => {
+          if (gone.signal.aborted) return;
+          setAnswer({ country, to: typed, towns: found });
+          setActive(-1);
+        });
     }, PAUSE_MS);
     return () => {
       clearTimeout(wait);
       gone.abort();
     };
   }, [asks, country, typed]);
+
+  useEffect(() => {
+    if (open && active >= 0) document.getElementById(`${id}-${active}`)?.scrollIntoView({ block: "nearest" });
+  }, [open, active, id]);
 
   // Closed by the click itself, never by leaving the field: the list is in the page's flow, so closing it first would move the button being pressed.
   useEffect(() => {
@@ -96,7 +104,8 @@ export function PlaceField(p: {
   function type(entry: string): void {
     // "Nationwide or online" is never a town: rubbing it out takes the answer back, and what is typed after it stands alone.
     const text = value === "" && entry.startsWith(nationwide) ? entry.slice(nationwide.length).trimStart() : entry;
-    const none = text.trim() === "" || (value === "" && nationwide.startsWith(text));
+    // One letter is typed over it, never what is left of it: "N" begins "New York".
+    const none = text.trim() === "" || (value === "" && text.length > 1 && nationwide.startsWith(text));
     p.onValue(none ? null : text.trim().toLowerCase() === nationwide.toLowerCase() ? "" : text);
     setOpen(true);
     setActive(-1);
@@ -159,13 +168,16 @@ export function PlaceField(p: {
       >
         {options.map((option, index) => (
           // The field keeps the focus, so the keys go on working.
-          <li key={option} id={`${id}-${index}`} role="option" aria-selected={index === active} onMouseDown={(event) => event.preventDefault()} onClick={() => pick(index)}>
-            <span className={`flex min-h-11 items-center wrap-anywhere ${index === active ? "menu-active" : ""}`}>{option}</span>
+          // The margin keeps the marked one clear of setup's bottom bar.
+          <li key={option} className="scroll-mb-24" id={`${id}-${index}`} role="option" aria-selected={index === active} onMouseDown={(event) => event.preventDefault()} onClick={() => pick(index)}>
+            {/* Not `menu-active`: it paints with a colour the theme does not declare. */}
+            <span className={`flex min-h-11 items-center wrap-anywhere ${index === active ? "bg-primary text-primary-content" : ""}`}>{option}</span>
           </li>
         ))}
       </ul>
-      <p role="status" className={unlisted ? "text-sm text-base-content/70" : "sr-only"}>
-        {unlisted ? w["setup.place.unlisted"] : towns.length > 0 ? fill(w["setup.place.found"], { n: String(towns.length) }) : null}
+      <p role="status" className={finding || unlisted ? "flex items-center gap-2 text-sm text-base-content/70" : "sr-only"}>
+        {finding ? <span className="loading loading-spinner loading-xs" aria-hidden /> : null}
+        {finding ? w["setup.place.finding"] : unlisted ? w["setup.place.unlisted"] : towns.length > 0 ? fill(w["setup.place.found"], { n: String(towns.length) }) : null}
       </p>
       {refused ? (
         <div id={`${id}-refused`} role="alert" className="alert alert-error alert-soft text-sm" data-testid={`${p.testId}-refusal`}>

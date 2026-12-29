@@ -67,19 +67,20 @@ const stored = unstable_cache(
 
 const READ = new Map<Country, Promise<Town[]>>();
 
-/** One country's towns, prepared once an instance; none where the list cannot be read. Never throws. */
-async function townsOf(country: Country): Promise<Town[]> {
+/** One country's towns, prepared once an instance; `null` where the list cannot be read. Never throws. */
+async function townsOf(country: Country): Promise<Town[] | null> {
   const held = READ.get(country) ?? stored(country).then((names) => townsFrom(country, names));
   READ.set(country, held);
   return held.catch((error: unknown) => {
     READ.delete(country);
     console.warn(JSON.stringify({ event: "towns_unread", country, detail: String(error) }));
-    return [];
+    return null;
   });
 }
 
-export async function searchTowns(country: Country, typed: string): Promise<string[]> {
-  return townsLike(await townsOf(country), typed);
+export async function searchTowns(country: Country, typed: string): Promise<string[] | null> {
+  const towns = await townsOf(country);
+  return towns === null ? null : townsLike(towns, typed);
 }
 
 /** How long a save waits for a list not kept yet. */
@@ -89,9 +90,9 @@ const SAVE_WAITS_MS = 3_000;
 export async function townNamed(country: Country, answer: string): Promise<Town["place"] | null> {
   const said = asked(answer);
   let timer: ReturnType<typeof setTimeout> | undefined;
-  const late = new Promise<Town[]>((resolve) => (timer = setTimeout(resolve, SAVE_WAITS_MS, [])));
+  const late = new Promise<null>((resolve) => (timer = setTimeout(resolve, SAVE_WAITS_MS, null)));
   const towns = await Promise.race([townsOf(country), late]).finally(() => clearTimeout(timer));
-  const place = towns.find((town) => town.keys.some((key) => said.includes(key)))?.place;
+  const place = towns?.find((town) => town.keys.some((key) => said.includes(key)))?.place;
   if (place === undefined) return null;
   const given = placeOf(answer)?.name ?? "";
   return folded(given) === folded(place.name) && given !== given.toLowerCase() ? { ...place, name: given } : place;

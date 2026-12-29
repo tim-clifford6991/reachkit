@@ -141,7 +141,7 @@ export function SiteCard(p: {
             testId="setup-place"
             words={w}
           />
-          <p className={NOTE}>{w["setup.place.note"]}</p>
+          <p className={NOTE}>{w[p.locale === UNREAD ? "setup.place.note.no-country" : "setup.place.note"]}</p>
         </div>
       </div>
     </section>

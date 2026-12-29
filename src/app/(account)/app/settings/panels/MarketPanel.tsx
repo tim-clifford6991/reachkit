@@ -27,7 +27,8 @@ import { SettingLine } from "./SettingRow";
 import type { MarketWords } from "../words";
 
 const LABEL = "text-sm font-semibold";
-const INPUT = "input w-full min-w-0";
+/** Words inside an empty field, dark enough to read. */
+const INPUT = "input w-full min-w-0 placeholder:text-base-content/70 placeholder:opacity-100";
 
 /** What a website or market save answered, as the dialog states it. */
 async function answered(save: Promise<MarketChangeState>, unchanged: string, w: MarketWords): Promise<DialogAnswer> {

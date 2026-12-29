@@ -93,7 +93,7 @@ export const marketWords = () =>
     ...DIALOG, ...MARKET_REFUSALS, ...HELD_KEYS, "settings.market.refused.held.yours",
     "settings.answer.could-not-ask", "settings.market.category.starts-now", "settings.market.domain.starts-now", "settings.market.domain.unchanged",
     "settings.market.category.unchanged", "settings.market.category.cleared", "settings.market.where", "settings.market.where.country", "settings.market.where.lead", "settings.market.where.results", "settings.market.place.none", "settings.market.place.unchanged", "settings.market.overridden", "settings.market.consequence.market",
-    "settings.market.title", "setup.locale.option", "setup.locale.unread", "setup.place.found", "setup.place.label", "setup.place.unlisted", "app.locale.also-serves.one", "app.locale.also-serves",
+    "settings.market.title", "setup.locale.option", "setup.locale.unread", "setup.place.finding", "setup.place.found", "setup.place.label", "setup.place.unlisted", "app.locale.also-serves.one", "app.locale.also-serves",
   ]);
 export type MarketWords = ReturnType<typeof marketWords>;
 
