@@ -301,6 +301,11 @@ describe("the FAQ tool", () => {
     readCacheMock.mockResolvedValue({ payload: first, storedAt: new Date() });
     expect(await ask()).toEqual(first);
     expect(createMock).toHaveBeenCalledTimes(1);
+    // An answer nobody could use is kept for the day as well, so no press buys it again.
+    readCacheMock.mockResolvedValue(null);
+    createMock.mockResolvedValue(toolUseMessage({}));
+    const failed = await ask();
+    expect([failed.state, createMock.mock.calls.length, writeFetchRowMock.mock.lastCall?.[0]]).toEqual(["failed", 2, expect.objectContaining({ source: "tool.faq_result", costCents: 0, payload: failed })]);
     // A full day of uses beside the kept pages a day is promised for.
     expect(ABUSE_LIMITS.tool_faq_day[0].max * CAPS.TOOL_FAQ_C + FREE_PAGE.keptDated * CAPS.FIRST_PAGE_C).toBeLessThanOrEqual(FREE_DAY_C * FREE_PAGE.keptShare);
   });

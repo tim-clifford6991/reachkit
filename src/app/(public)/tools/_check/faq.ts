@@ -126,10 +126,10 @@ async function write(home: SitePage, domain: string, requestHeaders: Pick<Header
   const scanId = await insertVisit({ domain, network: null, ref: null, cameFrom: null });
   return withCostContext({ scanId, cap: "TOOL_FAQ", policyVersion: VERSION, rollUp: "add" }, async (c) => {
     const read = await llm(c, { site: "tool.faq", tier: "haiku", schema: SCHEMA, input: { task: TASK, pages: pages.map(({ url, title, text }) => ({ url, title, text })) } });
-    if (read.kind === "unmeasured") return none(read.reason === "not_attempted" ? "full" : "failed");
-    const items = checkedItems(read.value, pages);
-    if (items.length === 0) return none("failed");
-    const faq: Faq = { url: home.url, state: "written", pages: pages.length, items };
+    if (read.kind === "unmeasured" && read.reason === "not_attempted") return none("full");
+    // Kept whatever came of it: a call that was sent is this website's one of the day.
+    const items = read.kind === "unmeasured" ? [] : checkedItems(read.value, pages);
+    const faq: Faq = items.length === 0 ? none("failed") : { url: home.url, state: "written", pages: pages.length, items };
     const kept = await c.recordFetch<Faq>({ ...today, costCents: 0, run: async () => faq });
     return "payload" in kept ? kept.payload : faq;
   });

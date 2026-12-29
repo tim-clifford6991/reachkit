@@ -42,7 +42,10 @@ function Result(p: { found: Faq; example: boolean }): React.JSX.Element {
     <section aria-labelledby={RESULT_ID} className={`flex min-w-0 flex-col gap-6 ${BAND}`} data-testid="faq-result">
       <div className="flex min-w-0 flex-col gap-2">
         <ResultHead heading={copy("tools.faq.result", { site })} place={site} example={p.example} />
-        {answered.length === 0 ? null : <p>{copy(pages === 1 ? "tools.faq.read.one" : "tools.faq.read.many", { n: pages })}</p>}
+        <p>
+          {copy(pages === 1 ? "tools.faq.read.one" : "tools.faq.read.many", { n: pages })}
+          {answered.length === 0 ? null : ` ${copy("tools.faq.read.copied")}`}
+        </p>
       </div>
       <div className="grid min-w-0 items-start gap-4 md:grid-cols-2">
         {answered.length === 0 ? null : (
@@ -83,6 +86,11 @@ function Result(p: { found: Faq; example: boolean }): React.JSX.Element {
           </div>
         )}
       </div>
+      {open.length === 0 ? null : (
+        <Explained name="tools.faq.gaps">
+          <p>{copy("tools.faq.gaps.line")}</p>
+        </Explained>
+      )}
       <p className="text-base-content/70 text-sm">{copy("tools.faq.note")}</p>
     </section>
   );
@@ -91,7 +99,7 @@ function Result(p: { found: Faq; example: boolean }): React.JSX.Element {
 export default function FaqGeneratorPage(p: { searchParams: ToolQuery }): React.JSX.Element {
   return (
     <ToolPage slug={SLUG} query={p.searchParams} home example={EXAMPLE_FAQ} check={check} Result={Result}>
-      {(["where", "gaps", "google"] as const).map((each) => (
+      {(["where", "google"] as const).map((each) => (
         <Explained key={each} name={`tools.faq.${each}`}>
           <p>{copy(`tools.faq.${each}.line`)}</p>
         </Explained>
