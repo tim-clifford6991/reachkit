@@ -268,9 +268,9 @@ export const ABUSE_LIMITS = Object.freeze({
   ],
 } as const);
 
-/** The free first page around its writing (SPEC §2). `open` is the switch: until it is on, only the owner reaches the flow. */
+/** The free first page around its writing (SPEC §2). `open` is the switch: off, only the owner and the test customer reach the flow. */
 export const FREE_PAGE = Object.freeze({
-  open: false as boolean,
+  open: true as boolean,
   /** Pages kept for a later day start only while the day's free spend is under this share, so the rest stays for that day's visitors. */
   keptShare: 0.5,
   /** Kept pages that surely fit one day's share: only these are told a day. */
