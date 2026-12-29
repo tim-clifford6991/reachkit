@@ -59,7 +59,7 @@ export const OVERVIEW_COPY = Object.freeze({
   "check.blog-link.next": "We look for it again on {next}.",
   "check.blog-link.anchor": "Blog",
   "check.blog-link.field": "Menu link",
-  "check.blog-link.feed": "On WordPress, also add an RSS block with this address to your home page or footer. It links your newest pages by itself.",
+  "check.blog-link.feed": "On WordPress, also paste this in an RSS block on your home page or footer. It links your newest pages by itself.",
   "check.blog-link.feed.field": "Feed address",
 
   // ── The one supply statement Overview may make, resolved in this order.
