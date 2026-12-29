@@ -32,12 +32,14 @@ const FIT_SCHEMA = z.strictObject({
   // Required of the model; an answer without it still scores.
   subjects: z.array(z.strictObject({ name: z.string(), searches: z.array(z.number().int()) })).default([]),
 });
-/** For a business of one place: whose place each search of a need names and who asks it, answered before its score so the score follows from them. */
+/** For a business of one place: where each search is and who asks it, answered before its score so the score follows from them. Asked of
+ *  every search, as the model leaves some out when it has to look up which are a need's; read only for a need's. */
 const PLACED_SCHEMA = FIT_SCHEMA.extend({
   scores: z.array(z.strictObject({
     i: z.number().int(),
-    names: z.enum(["ours", "another", "none"]).nullable().default(null),
-    asker: z.enum(["buyer", "other"]).nullable().default(null),
+    where: z.string(),
+    names: z.enum(["ours", "another", "none"]),
+    asker: z.enum(["buyer", "other"]),
     ...SCORE_SCHEMA.shape,
   })),
 });
@@ -57,7 +59,7 @@ const taskIn = (language: Language, titled: number, needs: boolean, placed: bool
   "Score each search on its own against this scale, never against the other searches. Between two scores, give the lower.",
   `For each search scored 2 or 3${needs ? " that is in none of `needs`" : ""}, give \`fact\`: the \`i\` of the \`product.knowledge\` passage that ties this need or this buyer to the business: what it sells, does or knows. ${needs ? "Such a search" : "A search"} no passage ties to it is 1 at most. For 0 and 1${needs ? ", and for every search in `needs`" : ""}, null.`,
   ...(needs ? ["`needs` holds what was already named as something this buyer has to solve, each with the `i` of its `searches`. Judge those as one group: each is at least a 2 and needs no passage, as the need was read from what the business sells. Only a search that itself belongs to somebody else, such as a student, a job seeker or another trade, or that is about another subject, is still 1 or 0. Searches of one need that ask the same thing get one score."] : []),
-  ...(needs && placed ? ["`place` is the one town the business serves, in its country. For each search in `needs`, first give `names` and `asker`, then its score. `names`: read every word of the search, those after a town's name too. It is `another` where it names any other town, area or country, and also where it names a town called the same but the words beside it are a state, region or country, written out or as its short form, that `place` is not in; `ours` where it names `place` or a part of it and nothing that puts it elsewhere; `none` where it names no place, or only the region or country `place` is in. `asker`: `buyer` where `market.buyer` could type it while sorting out that need, a small, practical or early question about it included; `other` where it is a student's, a job seeker's or another trade's, or about another subject. A search that is `another` is 1 at most, whatever its need. Any other whose `asker` is `buyer` is at least a 2, also where two scores seem possible. For every search in none of `needs`, both are null."] : []),
+  ...(needs && placed ? ["`place` is the one town the business serves, in its country. For every search give `where`, `names` and `asker` before its score. `where`: the place the search says, written out in full as town, state or region, country, reading each word beside the town's name, short forms too, as part of the place (\"portland me\" is Portland, Maine, United States); empty where it says none. `names`: `another` where `where` is any other town, area or country, a town of the same name elsewhere included; `ours` where it is `place` or a part of it; `none` where it is empty, or only the region or country `place` is in. `asker` is about the person, not the subject: `buyer` where somebody who is `market.buyer` could type it, a small, practical or early question about what the business works with included; `other` where only a student, a job seeker or another trade would, or where it has nothing to do with what the business works with. A search of `needs` that is `another` is 1 at most, whatever its need; any other search of `needs` whose `asker` is `buyer` is at least a 2, also where two scores seem possible."] : []),
   ...(titled === 0 ? ["Give no angles."] : [`For each search scored 3, the first ${titled} of them, give \`angles\`: ${ANGLE_ASK.pages}`, `${ANGLE_ASK.title(language)} For every other search, no angles.`]),
   "Last, put the index of every search, and of every entry of `others`, in one group of `subjects`: what the searcher is trying to sort out, named in one to four plain words. Rewordings, lists, comparisons, prices and named products of one kind of thing are one subject. Another problem, task or kind of help is another subject, also where this product answers both. Use a name in `named` word for word where one fits. `others` get no score.",
 ].join(" ");
