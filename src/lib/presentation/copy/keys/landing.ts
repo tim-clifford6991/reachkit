@@ -103,6 +103,4 @@ export const LANDING_COPY = Object.freeze({
   "landing.todo.2.line": "Edit or stop any you want.",
   "landing.todo.3": "Things to Learn",
   "landing.todo.3.line": "We do the marketing.",
-  "landing.faq.true.q": "Will it make things up about my business?",
-  "landing.faq.true.a": "No. Facts about you come from your site and from you, never pages we wrote. Every page is checked before it goes live.",
 }) satisfies CopyPartition;
