@@ -5,7 +5,7 @@
 // never replaced.
 //
 // Pure: no I/O, no clock. The caller reads and writes `sites.market`.
-import { BATTERY, MARKET_CLEARLY_BETTER } from "@/lib/config/constants";
+import { BATTERY, MARKET_CLEARLY_BETTER, MARKET_RENAMED } from "@/lib/config/constants";
 import { direct, searched } from "./demand";
 import { chooseRivals, type SeenByDomain } from "./presence";
 import type { MarketConclusion, RivalConclusion, StoredMarket } from "./types";
@@ -134,7 +134,9 @@ export function settleMarket(a: {
  * moves towards them one careful step at a time, so one pass's noise never swaps a rival:
  *
  * - A rival in force that the pass left out stays, and is remembered as
- *   left out. It is dropped only when the next pass leaves it out as well.
+ *   left out. Left out by the next pass as well, it is dropped where a new
+ *   rival takes its place, it is in `lost`, or the market is no longer the one
+ *   the rivals were found for; else it stays, so a place is never emptied.
  * - A new rival enters at once only where a place is free and buyers search
  *   it more than the weakest rival in force; otherwise it waits one pass,
  *   and enters on the next pass that wants it again, where a place is free.
@@ -152,6 +154,8 @@ export function settleRivals(a: {
   standing: readonly string[];
   fresh: readonly RivalConclusion[];
   seen?: SeenByDomain;
+  /** Domains whose site is gone or moved, or that the pass names as a source. */
+  lost?: readonly string[];
   scanId: string;
   at: Date;
 }): { next: StoredMarketWithChange; rivals: readonly string[]; changed: boolean } {
@@ -170,14 +174,22 @@ export function settleRivals(a: {
   const recordOf = (domain: string): RivalConclusion =>
     read.get(domain) ?? held.get(domain) ?? { domain, name: domain, basis: "same_job", reason: "" };
 
+  // The category these rivals were found for, where a pass has adopted another market since they were checked.
+  const adopted = stored.lastChange?.category != null && stored.lastChange.at > (stored.rivalsCheckedAt ?? "") ? stored.lastChange.category.from : null;
+  const foundFor = stored.rivalsMarket ?? adopted;
+  const moved =
+    foundFor !== null &&
+    support({ category: foundFor, synonyms: [] }, [stored.current.category, ...stored.current.synonyms].join(" ")) <= MARKET_RENAMED;
+
   const leftOutBefore = new Set(stored.rivalsLeftOut ?? []);
   const kept: string[] = [];
   const leftOut: string[] = [];
-  const dropped: string[] = [];
+  const yielding: string[] = [];
   for (const domain of a.standing) {
     if (wants.has(domain)) kept.push(domain);
-    else if (leftOutBefore.has(domain)) dropped.push(domain);
-    else {
+    else if (leftOutBefore.has(domain)) {
+      if (!moved && a.lost?.includes(domain) !== true) yielding.push(domain);
+    } else {
       kept.push(domain);
       leftOut.push(domain);
     }
@@ -194,6 +206,13 @@ export function settleRivals(a: {
     if (room && (outranks || waitedBefore.has(rival.domain))) entering.push(rival);
     else waiting.push(rival.domain);
   }
+
+  // The places no new rival took are kept, the most searched first.
+  const places = Math.max(0, BATTERY.COMPETITORS_MAX - kept.length - entering.length);
+  const staying = yielding.sort((x, y) => (recordOf(y).volume ?? 0) - (recordOf(x).volume ?? 0)).slice(0, places);
+  kept.push(...staying);
+  leftOut.push(...staying);
+  const dropped = a.standing.filter((domain) => !kept.includes(domain));
 
   // The order the pass read them in — most searched first — with a rival it did not read placed by
   // the volume it holds.
@@ -219,6 +238,7 @@ export function settleRivals(a: {
       current: { ...stored.current, rivals: ordered },
       rivalsLeftOut: leftOut,
       rivalsWaiting: waiting,
+      rivalsMarket: moved && leftOut.length > 0 ? foundFor : undefined,
       lastChange: changed
         ? {
             scanId: a.scanId,

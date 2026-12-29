@@ -11,7 +11,7 @@ import { Sparkles } from "lucide-react";
 import { Surface } from "@/ui/layout";
 import { CARD_LIFT } from "@/ui/lift";
 import { turned } from "@/lib/free-page/turn";
-import { copy, type CopyKey } from "@/lib/presentation/copy";
+import { copy } from "@/lib/presentation/copy";
 import { measuredCountryLists } from "@/lib/locale/locales";
 import { PUBLIC_ROUTE_SEO } from "../_seo/routes";
 import { staticMetadata } from "../_seo/metadata";
@@ -135,16 +135,9 @@ function job(name: JobName, p: { band?: boolean; note?: React.ReactNode } = {}):
   );
 }
 
-type Question = { q: CopyKey; a: CopyKey; vars?: Record<string, string | number> };
-
-/** The questions, in the landing's and pricing's words. */
-const questions = (): readonly Question[] => [
-  { q: "landing.faq.any.q", a: "landing.faq.any.a" },
-  { q: "landing.faq.start.q", a: "landing.faq.start.a" },
-  { q: "landing.faq.german.q", a: "landing.faq.german.short", vars: measuredCountryLists() },
-  { q: "pricing.faq.sites.q", a: "pricing.faq.sites.a", vars: SLOTS },
-  { q: "landing.faq.stop.q", a: "landing.faq.stop.a" },
-];
+/** The questions about the work, in the order a buyer asks them; money, refund and plan are Pricing's. */
+const QUESTIONS = ["any", "start", "where", "choose", "facts", "control", "results", "languages", "mentions", "stop"] as const;
+const ANSWER_SLOTS = { ...SLOTS, ...measuredCountryLists() };
 
 export default function HowItWorksPage(): React.JSX.Element {
   return (
@@ -204,11 +197,16 @@ export default function HowItWorksPage(): React.JSX.Element {
 
         <Section id="faq" band title={copy("landing.faq.heading")} wide>
           <div className="grid min-w-0 grid-cols-1 items-start gap-2 lg:grid-cols-2">
-            {questions().map((item) => (
-              <details key={item.q} className="collapse collapse-arrow card-border bg-base-100 min-w-0 lg:odd:last:col-span-2">
-                <summary className="collapse-title font-semibold">{copy(item.q)}</summary>
-                <div className="collapse-content text-sm text-base-content/70">
-                  <p>{copy(item.a, item.vars)}</p>
+            {QUESTIONS.map((id) => (
+              <details key={id} className="collapse collapse-arrow card-border bg-base-100 min-w-0 lg:odd:last:col-span-2">
+                <summary className="collapse-title font-semibold">{copy(`landing.faq.${id}.q`)}</summary>
+                <div className="collapse-content flex flex-col gap-2 text-sm text-base-content/70">
+                  {/* An answer's line breaks are its paragraphs. */}
+                  {copy(`landing.faq.${id}.a`, ANSWER_SLOTS)
+                    .split("\n")
+                    .map((line) => (
+                      <p key={line}>{line}</p>
+                    ))}
                 </div>
               </details>
             ))}

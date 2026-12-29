@@ -3,8 +3,10 @@
 // never claims a sighting the evidence does not hold.
 import "../../generate/env";
 import { describe, expect, it } from "vitest";
-import { concludeRivals, type RivalsAnswer } from "@/lib/market/infer/infer";
+import { concludeRivals, sourcesOf, RIVALS_SCHEMA, type RivalsAnswer } from "@/lib/market/infer/infer";
 import type { MarketEvidence } from "@/lib/market/infer/evidence";
+import { settleRivals } from "@/lib/market/infer/stability";
+import { EMPTY_STORED_MARKET, type MarketConclusion } from "@/lib/market/infer/types";
 
 const EVIDENCE: MarketEvidence = {
   domain: "reachkit.app",
@@ -101,4 +103,24 @@ describe("concludeRivals", () => {
     );
     expect(newsletters.map((r) => r.domain)).toEqual(["substack.com"]);
   });
+});
+
+// reachkit.app's call of 29 December 2026, as it was answered: an earlier pass had left four of the five out.
+it("a rival left out twice keeps its place until a new one takes it, or it is a source or gone", () => {
+  const four = ["tryprofound.com", "peec.ai", "otterly.ai", "beomniscient.com"];
+  const standing = [...four, "omnius.so"];
+  const settle = (asked: object[], waited: string[] = [], from?: string) => {
+    const answer = RIVALS_SCHEMA.parse({ candidates: asked });
+    const current = { category: "AI visibility content service", synonyms: [], rivals: [] } as unknown as MarketConclusion;
+    const stored = { ...EMPTY_STORED_MARKET, current, rivalsLeftOut: four, rivalsWaiting: waited, rivalsMarket: from };
+    return settleRivals({ stored, standing, fresh: concludeRivals(answer, EVIDENCE, 10), lost: sourcesOf(answer), scanId: "s", at: new Date(0) }).rivals;
+  };
+  const near = (domain: string, kind = "platform") => ({ ...product(domain), kind, inMarket: false, closeness: "partial" });
+  const call = [...["tryprofound.com", "peec.ai", "otterly.ai", "scrunch.com", "semrush.com", "athenahq.ai"].map((d) => near(d)), { ...near("beomniscient.com", "agency"), inMarket: true }, product("omnius.so"), near("writesonic.com", "product"), near("surferseo.com", "product")];
+  expect([...settle(call)].sort()).toEqual([...standing].sort());
+  expect(settle([...call.slice(0, 9), product("new.ai")], ["new.ai"])).toEqual(expect.arrayContaining(["omnius.so", "new.ai"]));
+  expect(settle([product("omnius.so"), near("peec.ai", "aggregator")])).not.toContain("peec.ai");
+  // The names of another market leave as they did; a market only renamed keeps them.
+  expect(settle([product("omnius.so")], [], "Coffee shop")).toEqual(["omnius.so"]);
+  expect(settle(call, [], "AI visibility tracking and content service")).toHaveLength(5);
 });

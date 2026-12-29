@@ -242,6 +242,9 @@ export const JUDGED_SEARCHES_MAX = 24;
  *  "clearly better on evidence" and replace the standing one at once. */
 export const MARKET_CLEARLY_BETTER = 0.5;
 
+/** A market renamed is still the one its rivals were found for where the new names hold more than this share of the old name's words. */
+export const MARKET_RENAMED = 0.5;
+
 /** How long Overview asks whether the business was read right: unanswered, the question goes and nothing changes. */
 export const BUSINESS_CHECK_DAYS = 14;
 
