@@ -33,8 +33,9 @@ export const metadata: Metadata = staticMetadata(PUBLIC_ROUTE_SEO.how);
 const PAGE_TEST_ID = "how-it-works";
 const DISCLOSURE_TEST_ID = "how-disclosure";
 const CHECKOUT_TEST_ID = "how-checkout";
-/** Every Start here goes to the price panel on this page. */
+/** The price panel on this page. */
 const OFFER = "#offer";
+const START = startCheckout.bind(null, "how_it_works");
 
 const INNER = "rise mx-auto w-full max-w-6xl px-4";
 const LABEL = "text-xs font-semibold uppercase tracking-wide text-primary";
@@ -95,7 +96,7 @@ function Top(): React.JSX.Element {
             <>
               <p className={`${BODY} max-w-2xl text-lg`}>{copy("how.lead")}</p>
               <div className="flex flex-wrap items-center gap-2">
-                <Start offer={OFFER} />
+                <Start action={START} />
                 <ScanCta />
               </div>
               <p className={`${BODY} font-mono text-xs`}>{turned("landing.hero.assurance")}</p>
@@ -194,7 +195,7 @@ export default function HowItWorksPage(): React.JSX.Element {
             <h2 id="value-h" className={SECTION_HEADING}>
               <PriceHeading />
             </h2>
-            <PricingCard startAction={startCheckout.bind(null, "how_it_works")} scanFirst={`#${START_ID}`} firstPage={false} />
+            <PricingCard startAction={START} scanFirst={`#${START_ID}`} firstPage={false} />
           </div>
         </section>
 

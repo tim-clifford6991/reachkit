@@ -96,24 +96,31 @@ function Bonuses(p: { taken?: number | null }): React.JSX.Element {
   );
 }
 
-/** The solid purple price block of a sale: the struck standard price, the sale's price; read aloud as one line. */
+/** A sale's price beside the struck standard one, read aloud as one line; `small` in the landing's hero. */
+export function StruckPrice(p: { s: ReturnType<typeof slotsOf>; small?: boolean }): React.JSX.Element {
+  return (
+    <p className="flex flex-wrap items-baseline gap-x-3">
+      <span className="sr-only">
+        {copy("offer.banner.standard", p.s)} {p.s.price} {copy("price.interval")}
+      </span>
+      <s aria-hidden className={`${p.small ? "text-xl" : "text-3xl"} decoration-2`}>
+        {p.s.standardPrice}
+      </s>
+      <span aria-hidden className={`${p.small ? "text-4xl" : "text-6xl"} leading-none font-bold`}>
+        {p.s.price}
+      </span>
+      <span aria-hidden className="text-sm">
+        {copy("price.interval")}
+      </span>
+    </p>
+  );
+}
+
+/** The solid purple price block of a sale. */
 function SalePrice(p: { s: ReturnType<typeof slotsOf> }): React.JSX.Element {
   return (
     <div className="rounded-box flex flex-col gap-2 bg-(--brand) p-5 text-white">
-      <p className="flex flex-wrap items-baseline gap-x-3">
-        <span className="sr-only">
-          {copy("offer.banner.standard", p.s)} {p.s.price} {copy("price.interval")}
-        </span>
-        <s aria-hidden className="text-3xl decoration-2">
-          {p.s.standardPrice}
-        </s>
-        <span aria-hidden className="text-6xl leading-none font-bold">
-          {p.s.price}
-        </span>
-        <span aria-hidden className="text-sm">
-          {copy("price.interval")}
-        </span>
-      </p>
+      <StruckPrice s={p.s} />
     </div>
   );
 }
@@ -136,10 +143,10 @@ function linked(text: string, link: string, href: string = FIRST_PAGE): React.Re
 }
 
 /** The plain standing price. */
-function PlainPrice(p: { s: ReturnType<typeof slotsOf> }): React.JSX.Element {
+export function PlainPrice(p: { s: ReturnType<typeof slotsOf>; small?: boolean }): React.JSX.Element {
   return (
     <p className="flex flex-wrap items-baseline gap-2">
-      <span className="text-6xl leading-none font-bold">{p.s.price}</span>
+      <span className={`${p.small ? "text-4xl" : "text-6xl"} leading-none font-bold`}>{p.s.price}</span>
       <span className="text-sm opacity-70">{copy("price.interval")}</span>
     </p>
   );
