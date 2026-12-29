@@ -3,9 +3,6 @@
 "use client";
 
 import type React from "react";
-import { useState, useTransition } from "react";
-import { RefreshCw } from "lucide-react";
-import { say } from "@/app/_toast/say";
 import { KNOWLEDGE_BASE } from "@/lib/config/constants";
 import { fill } from "@/lib/presentation/copy/fill";
 import type { BusinessList, BusinessProfile } from "@/lib/site-profile/business/types";
@@ -13,11 +10,9 @@ import { FOUNDER_QUESTIONS, type FounderAnswers, type KnowledgeBase } from "@/li
 import { QUESTION_COPY } from "../questions";
 import { rewordBusinessJobAction, saveBusinessListAction, saveFounderAnswersAction } from "../business-actions";
 import type { BusinessScreen, Line } from "../business-screen";
-import { readAgainAction } from "../change-actions";
 import { EditDialog, fromSetting, listChange, StagedList, TextField } from "../EditDialog";
-import { CARD, CARD_BODY, CARD_FOOT, CARD_LEAD, CARD_TITLE, SOFT } from "../frame";
+import { CARD, CARD_BODY, CARD_FOOT, CARD_LEAD, CARD_TITLE } from "../frame";
 import { useLanding } from "../landing";
-import type { ReadAgainState } from "../market-state";
 import {
   BUSINESS_ANSWER_FIELD,
   BUSINESS_ITEM_FIELD,
@@ -26,7 +21,6 @@ import {
   BUSINESS_REMOVED_FIELD,
 } from "../panel-state";
 import { SettingLine } from "./SettingRow";
-import { useWritable } from "../../_shell/writable";
 import type { BusinessWords, ListWords } from "../words";
 
 /** A business list's dialog: its items, and Save writes what the customer left in one write. */
@@ -105,50 +99,10 @@ function ThingsDialog(p: { label: string; answers: FounderAnswers; words: Busine
   );
 }
 
-/** The last read, and the once-a-day re-read `readAgainAction` owns. */
-function ReadAgain(p: { lastRead: string; next: string | null; words: BusinessWords }): React.JSX.Element {
-  const w = p.words;
-  const [line, setLine] = useState<string | null>(null);
-  const [busy, start] = useTransition();
-  const writable = useWritable();
-
-  function readAgain(): void {
-    start(async () => {
-      const answer = await readAgainAction().catch((): ReadAgainState => ({ answer: "refused", line: w["settings.answer.could-not-ask"] }));
-      setLine(answer.answer === "refused" ? answer.line : null);
-      if (answer.answer === "started") say(w["settings.business.reading-again"], "ok");
-    });
-  }
-
-  return (
-    <div className={CARD_FOOT}>
-      <p className="text-xs text-base-content/70 wrap-anywhere" data-testid="business-read-line">
-        {p.lastRead}
-      </p>
-      {writable ? (
-        <button type="button" className={SOFT} disabled={busy || p.next !== null} onClick={readAgain} data-testid="business-read-again">
-          {busy ? <span className="loading loading-spinner loading-xs" aria-hidden /> : <RefreshCw size={16} strokeWidth={1.75} aria-hidden />}
-          {w["settings.business.read-again"]}
-        </button>
-      ) : null}
-      {!writable || p.next === null ? null : (
-        <p className="w-full text-xs text-base-content/70 wrap-anywhere" data-testid="business-read-again-next">
-          {p.next}
-        </p>
-      )}
-      {line === null || p.next !== null ? null : (
-        <p role="alert" className="w-full text-sm text-error wrap-anywhere" data-testid="business-read-again-line">
-          {line}
-        </p>
-      )}
-    </div>
-  );
-}
-
 export function BusinessPanel(p: {
   read: NonNullable<BusinessScreen["read"]>;
-  /** When the website can be read again, said while it was already read today. */
-  readAgainNext: string | null;
+  /** The website's re-read, drawn on its own reads. */
+  readAgain: React.ReactNode;
   profile: BusinessProfile;
   knowledge: KnowledgeBase;
   answers: FounderAnswers;
@@ -197,7 +151,12 @@ export function BusinessPanel(p: {
             <SettingLine key={line.id} label={line.label} value={line.value} testId={`business-${line.id}`} action={action(line)} />
           ))}
         </div>
-        <ReadAgain lastRead={p.read.lastRead} next={p.readAgainNext} words={w} />
+        <div className={CARD_FOOT}>
+          <p className="text-xs text-base-content/70 wrap-anywhere" data-testid="business-read-line">
+            {p.read.lastRead}
+          </p>
+          {p.readAgain}
+        </div>
       </div>
     </section>
   );

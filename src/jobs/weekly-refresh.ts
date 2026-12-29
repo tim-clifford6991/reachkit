@@ -112,9 +112,9 @@ export async function sendAgain(a: { scanId: string; siteId: string; domain: str
 }
 
 /** *Read My Site Again Now*, keyed on the UTC day its limit counts. */
-export async function sendReadAgain(siteId: string): Promise<void> {
+export async function sendReadAgain(siteId: string, now: Date): Promise<void> {
   const { sendSubjectEvents } = await import("./client");
-  await sendSubjectEvents("weekly/refresh", [{ key: `read-again:${siteId}:${new Date().toISOString().slice(0, 10)}`, data: { siteId, read: true } }]);
+  await sendSubjectEvents("weekly/refresh", [{ key: `read-again:${siteId}:${now.toISOString().slice(0, 10)}`, data: { siteId, read: true } }]);
 }
 
 /** A due site's event: the tick's hour is in the key, so a week released by a failed pass is taken again on the next tick

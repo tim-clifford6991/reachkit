@@ -23,7 +23,7 @@ vi.mock("@/jobs/client", async (original) => ({ ...(await original<object>()), s
 const { claimOnboardingPass } = await import("../../../src/lib/scan/run");
 const { weeklyRefresh } = await import("@/jobs/weekly-refresh");
 const { passesOwed, pickUpPass, remeasureChanged, startRemeasure } = await import("@/lib/scan/deep/remeasure");
-const { readSiteAgain } = await import("@/lib/site-profile/read-again");
+const { readSiteAgain, readStands } = await import("@/lib/site-profile/read-again");
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-5[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
@@ -90,18 +90,20 @@ describe("claimOnboardingPass — one onboarding row per site", () => {
   });
 
   it("Read My Site Again Now sends one read a day, never a check, and touches no scan, plan or competitor", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-11-24T12:00:00Z") });
     const site = { id: "site-1", domain: "founder.com", category: "plumbing", competitors: ["rival.com"], setup_stage: null }, topics = [{ id: "o1", site_id: "site-1", status: "scheduled" }];
     db = fakeDb({ scans: [], sites: [{ ...site }], opportunities: topics.map((row) => ({ ...row })) });
-    expect(await readSiteAgain("site-1")).toEqual({ started: true });
-    const events = sent.mock.calls[0]![1] as { data: Record<string, unknown> }[];
+    const press = () => readSiteAgain({ siteId: "site-1", domain: "founder.com" });
+    expect(await press()).toEqual({ started: true });
+    const events = sent.mock.calls[0]![1] as { data: Record<string, unknown> }[], asked = new Date(db.tables.ops_events![0]!.at as string), later = (minutes: number) => new Date(asked.getTime() + minutes * 60_000);
     expect(events.map((event) => event.data)).toEqual([{ siteId: "site-1", read: true }]);
-    const taken = db.rpcCalls.find((call) => call.fn === "take_rate_limits")!.args as Record<"p_scopes" | "p_keys" | "p_max", unknown[]>;
-    expect(taken.p_max).toEqual([1]);
-    const day = Math.floor(Date.now() / 86_400_000) * 86_400_000;
-    db.tables.rate_limits = [{ scope: taken.p_scopes[0], key: taken.p_keys[0], window_start: new Date(day).toISOString(), hits: 1 }];
-    expect(await readSiteAgain("site-1")).toEqual({ started: false, because: "read_today", nextAt: new Date(day + 86_400_000) });
+    const nextAt = new Date("2026-11-25T00:00:00Z");
+    expect(await press()).toEqual({ started: false, because: "read_today", nextAt });
+    const stands = async (readAt: Date | null, now: Date) => (await readStands("site-1", readAt, now)).state;
+    expect([await stands(null, later(1)), await stands(later(-1), later(1)), await stands(later(1), later(2)), await stands(null, new Date(nextAt.getTime() + 600_000))]).toEqual(["reading", "reading", "read", "ready"]);
     expect(await weeklyRefresh.perSubject!({ data: events[0]!.data, now: new Date(), attempt: 0 })).toEqual({ outcome: "ran", subjectId: "site-1" });
     expect([sent.mock.calls.length, db.tables.scans, db.tables.sites, db.tables.opportunities]).toEqual([1, [], [site], topics]);
+    vi.useRealTimers();
   });
 
   it("a change saved while a check ran starts one check after it, and a check nothing changed under starts none", async () => {
@@ -113,6 +115,11 @@ describe("claimOnboardingPass — one onboarding row per site", () => {
     expect(await remeasureChanged(overtaken)).toMatchObject({ started: true });
     expect(await remeasureChanged(overtaken)).toMatchObject({ started: false });
     expect([db.tables.scans!.length, sent.mock.calls.length]).toEqual([2, 1]);
+    // The market was concluded, then the customer named another; a later step concluded that name, which no search measured.
+    db = fakeDb({ scans: [{ id: "p1", country: "GB", category: "plumbing" }], sites: [{ ...now, category: "bakery", market: { current: { category: "bakery" }, categoryOverridden: true } }] });
+    expect(await remeasureChanged({ siteId: "site-1", scanId: "p1", before })).toMatchObject({ started: true });
+    db = fakeDb({ scans: [{ id: "p1", country: "GB", category: "bakery" }], sites: db.tables.sites! });
+    expect(await remeasureChanged({ siteId: "site-1", scanId: "p1", before })).toBeNull();
     // The site had no country, this check read US, and the customer saved GB meanwhile.
     db = fakeDb({ scans: [{ id: "p1", country: "US" }], sites: [now] });
     expect(await remeasureChanged({ siteId: "site-1", scanId: "p1", before: { ...before, country: null, language: null } })).toMatchObject({ started: true });

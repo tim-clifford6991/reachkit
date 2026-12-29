@@ -41,7 +41,7 @@ import { WaitingCard } from "./WaitingCard";
 import { readShell } from "./provider";
 import type { ShellModel } from "./model";
 import { readOnboarding } from "./onboarding";
-import { MARKET_TOO_SMALL, readCategoryChoice } from "./remeasure";
+import { MARKET_TOO_SMALL, readCategoryChoice, readSavedChange } from "./remeasure";
 
 /** What every slot below takes: the one read, in flight. */
 interface Reading {
@@ -92,16 +92,14 @@ export async function RailPublishingSlot(p: Reading): Promise<React.JSX.Element>
  */
 export async function OnboardingSlot(p: Reading): Promise<React.JSX.Element | null> {
   const onboarding = await readOnboarding();
-  const choice =
-    onboarding.kind === "notice" && onboarding.key === MARKET_TOO_SMALL
-      ? await readCategoryChoice()
-      : null;
+  const [choice, saved] = onboarding.kind === "notice" && onboarding.key === MARKET_TOO_SMALL ? await Promise.all([readCategoryChoice(), readSavedChange().catch(spare(null))]) : [null, null];
   const shell = await p.shell;
   return (
     <OnboardingStatus
       key={onboarding.kind}
       state={onboarding}
       choice={choice}
+      saved={saved}
       timeZone={shell.timeZone}
       due={formatDate(shell.nextDueOn, shell.timeZone)}
     />

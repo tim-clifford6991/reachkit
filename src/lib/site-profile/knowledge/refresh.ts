@@ -10,7 +10,7 @@ import { registrableDomain } from "@/lib/market/rivals/domains";
 import { dedupeKey } from "../crawl-address";
 import { pageOf, type CrawledPage } from "../crawl-page";
 import { BoundedReader, DEFAULT_PORTS, ledger, type CrawlPorts } from "../crawl-reader";
-import { readSiteProfile, writeSiteProfile } from "../store";
+import { markSiteRead, readSiteProfile, writeSiteProfile } from "../store";
 import { deriveVoice, voicePages } from "../summary";
 import type { SiteProfile } from "../types";
 import { buildKnowledge, ownPages } from "./build";
@@ -65,19 +65,28 @@ async function refreshProfile(c: CostContext, siteId: string, profile: SiteProfi
   await writeSiteProfile({ ...profile, inventory, ...(read === null ? {} : { products: read.products, claims: read.claims, voice: read.voice }) });
 }
 
+/** What a re-read starts from: the stored profile and facts, and the held pages it asks again. `null` where there is nothing to
+ *  re-read: no facts yet, or a site only a browser can draw. */
+export async function heldForReread(a: { siteId: string; domain: string }) {
+  const [profile, stored] = await Promise.all([readSiteProfile(a.domain), readStoredKnowledge(a.domain)]);
+  if (profile === null || stored.readAt === null) return null;
+  // A page only a browser draws is held as drawn: its plain read says nothing new, and a drawn one is the weekly pass's to buy.
+  const served = (await readMeasuredText({ siteId: a.siteId, newest: true, customerOnly: true })).filter((page) => page.rendered !== true && page.text.length >= KNOWLEDGE_BASE.PAGE_MIN_CHARS);
+  const pages = listedPages(ownPages(served, a.domain), profile.inventory).filter((page) => isReadForFacts(page.url));
+  return pages.length === 0 ? null : { profile, stored, served, pages, factsAt: new Date(stored.readAt) };
+}
+
 /** Brings the stored facts up to the site as it stands. A page whose words did not change is asked nothing. */
 export async function refreshKnowledge(c: CostContext, a: { siteId: string; domain: string }, ports: CrawlPorts = DEFAULT_PORTS): Promise<void> {
-  const [profile, stored, texts] = await Promise.all([readSiteProfile(a.domain), readStoredKnowledge(a.domain), readMeasuredText({ siteId: a.siteId, newest: true, customerOnly: true })]);
-  // A page only a browser draws is held as drawn: its plain read says nothing new, and a drawn one is the weekly pass's to buy.
-  const served = texts.filter((page) => page.rendered !== true && page.text.length >= KNOWLEDGE_BASE.PAGE_MIN_CHARS);
-  const pages = listedPages(ownPages(served, a.domain), profile?.inventory ?? []).filter((page) => isReadForFacts(page.url));
-  if (profile === null || stored.readAt === null || pages.length === 0) return;
+  const held = await heldForReread(a);
+  if (held === null) return;
+  const { profile, stored, served, pages, factsAt } = held;
   const { changed, answered } = await changedPages(c, { domain: a.domain, pages }, ports);
-  const read = { ...profile, refreshedAt: new Date() };
-  if (changed.size > 0) await refreshProfile(c, a.siteId, read, pages, changed);
-  else if (answered > 0) await writeSiteProfile(read);
+  if (changed.size > 0) await refreshProfile(c, a.siteId, profile, pages, changed);
   // Read since the facts were, or left unread by a call that failed: a run cut off here is finished by the next one.
-  const owed = served.some((page) => page.measuredAt > new Date(stored.readAt!)) || stored.pages.some((page) => page.hash === "");
+  const owed = served.some((page) => page.measuredAt > factsAt) || stored.pages.some((page) => page.hash === "");
   if (changed.size > 0 || owed) await buildKnowledge(c, { siteId: a.siteId, domain: a.domain, newest: true });
+  // Last, so a screen that waits for the read finds its facts stored.
+  if (answered > 0) await markSiteRead(a.domain);
   console.log(JSON.stringify({ event: "site_facts_refreshed", domain: a.domain, held: pages.length, answered, changed: changed.size, owed }));
 }

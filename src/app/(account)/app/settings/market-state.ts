@@ -40,7 +40,7 @@ export type MarketChangeState =
   | { answer: "refused"; lineKey: MarketRefusalKey; value: string };
 
 /** What a press of *Read My Site Again Now* answered. */
-export type ReadAgainState = { answer: "started" } | { answer: "refused"; line: string };
+export type ReadAgainState = { answer: "started"; said: string } | { answer: "refused"; line: string };
 
 /** `saveDomain`'s refusals, a map for the reason the five below are one: a new refusal in the engine
  * is a compile error here rather than a refusal that says nothing. */

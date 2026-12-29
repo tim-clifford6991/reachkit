@@ -46,7 +46,7 @@ import { SIGNIN_PATH } from "@/lib/account/identity/addresses";
 import type { RivalSet } from "@/lib/market/setup/rivals";
 import { DESTINATION_HREF } from "../_shell/destinations";
 import { VOICE_FIELD, WRITING_VOICE_FIELD } from "./voice-state";
-import { afterSave, readAgainRefusal } from "../_shell/written";
+import { afterSave, readAgainRefusal, readingAgain } from "../_shell/written";
 import {
   DOMAIN_REFUSAL_KEY,
   MARKET_CATEGORY_FIELD,
@@ -132,10 +132,10 @@ export async function savePlaceAction(form: FormData): Promise<MarketChangeState
 export async function readAgainAction(): Promise<ReadAgainState> {
   const account = await site();
   const { readSiteAgain } = await import("@/lib/site-profile/read-again");
-  const read = await readSiteAgain(account.siteId);
+  const read = await readSiteAgain(account);
   if (!read.started) return { answer: "refused", line: readAgainRefusal(read, account.timeZone) };
   revalidatePath(DESTINATION_HREF.settings);
-  return { answer: "started" };
+  return { answer: "started", said: readingAgain(account.timeZone) };
 }
 
 /**

@@ -253,8 +253,6 @@ export const ABUSE_LIMITS = Object.freeze({
   tool_check: [{ key: "network", windowS: 3600, max: 30 }],
   checkout: [{ key: "network", windowS: 3600, max: 10 }],
   web_person: [{ key: "site", windowS: 86_400, max: 3 }],
-  /** *Read My Site Again Now*: once a UTC day. */
-  read_again: [{ key: "site", windowS: 86_400, max: 1 }],
   /** Websites entered for a free first page: each is read at no cost. */
   first_page_site: [
     { key: "network", windowS: 3600, max: 10 },
@@ -458,6 +456,10 @@ export const REMEASURE = Object.freeze({                      // SPEC §6
   /** At most this many broader categories are offered. */
   suggestions: 3,
 });
+
+/** *Read My Site Again Now*: how long a press may go unanswered before the card says the read failed, past the job's own longest
+ *  step, and how often the open card asks. */
+export const READ_AGAIN = Object.freeze({ waitMs: 6 * 60_000, askMs: 10_000 } as const);
 
 // ── Egress — BUILD §6.4
 /** Bound on one DNS resolution inside `resolvesInDns()` (`src/lib/egress/dns.ts`).

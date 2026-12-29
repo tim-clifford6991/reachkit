@@ -232,16 +232,19 @@ export async function pickUpPass(scanId: string, now: Date = new Date()): Promis
   if (start?.started === true) console.log(JSON.stringify({ event: "first_pass_remeasured", siteId, start }));
 }
 
-/** A change the customer saved while this pass ran was refused a check of its own and left nothing concluded, so one starts now for the site
+/** A change the customer saved while this pass ran was refused a check of its own and is not measured, so one starts now for the site
  *  as it stands: once a pass (`scans_one_remeasure_per_pass`), inside the week's one. One spend stopped starts none here:
  *  the maintenance tick (`passesOwed`) measures it on a later day. `before` is the site as the pass found it. */
 export async function remeasureChanged(a: { siteId: string; scanId: string; before: SiteMarket | null }): Promise<RemeasureStart | null> {
-  const { measuredAlike, readSiteMarket } = await import("@/lib/market/infer/stored");
+  const { measuredAlike, readSiteMarket, sameName } = await import("@/lib/market/infer/stored");
   const now = await readSiteMarket(a.siteId);
-  if (a.before === null || now === null || now.stored.current !== null) return null;
+  if (a.before === null || now === null) return null;
   const { oneScan } = await import("../report");
-  const pass = await oneScan<{ stopped_reason: string | null; country: string | null; listing: string | null }>(
-    "stopped_reason, country:report->locale->>country, listing:report->locale->>listingReads", "id", a.scanId);
+  const pass = await oneScan<{ stopped_reason: string | null; category: string | null; country: string | null; listing: string | null }>(
+    "stopped_reason, category:report->>measuredCategory, country:report->locale->>country, listing:report->locale->>listingReads", "id", a.scanId);
+  // A name the customer gave since is still unmeasured, though a later step of this pass may have concluded a market under it.
+  const renamed = now.stored.categoryOverridden && ![a.before.category, pass?.category].some((name) => sameName(name, now.category));
+  if (now.stored.current !== null && !renamed) return null;
   // A pass stores the country it read for a site that had none; that is no change of the customer's. A report naming none was measured in the default.
   const own = a.before.country === null && [pass?.country ?? DEFAULT_LOCALE.country, pass?.listing, null].includes(now.country);
   const before = own ? { ...a.before, country: now.country, language: now.language } : a.before;

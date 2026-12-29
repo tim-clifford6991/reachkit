@@ -96,7 +96,8 @@ export const SETTINGS_COPY = Object.freeze({
   "settings.knowledge.questions": "What buyers ask",
   "settings.knowledge.from-you": "You told us",
   "settings.business.read-again": "Read My Site Again Now",
-  "settings.business.reading-again": "We’re reading your website again. Anything that changed shows here in a few minutes.",
+  "settings.business.reading-again": "We’re reading your pages again, and Last read shows when it’s done. Pages you added since our last check are read on {date}.",
+  "settings.business.read-again.failed": "We couldn’t read your website this time. Check that it opens, then try again after {time}.",
   "settings.business.read-again.next": "You can read your site again after {time}.",
 
   // ── The tab bar: Your business · Pages · Account. Account reuses `settings.account.title`.

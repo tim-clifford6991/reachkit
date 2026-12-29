@@ -18,7 +18,7 @@ import { readTiles } from "../../_overview/tiles-provider";
 import { Tiles } from "../../_overview/Tiles";
 import { firstPassOf, overviewNotice, readOnboarding, readReleaseNotice, readStepsEnded } from "../../_shell/onboarding";
 import { FirstPageNotice, ReleaseNoticeLine } from "../../_shell/OnboardingStatus";
-import { MARKET_TOO_SMALL } from "../../_shell/remeasure";
+import { MARKET_TOO_SMALL, readSavedChange } from "../../_shell/remeasure";
 import { Failed, Part } from "../../_shell/Part";
 import { partWords } from "../../_shell/words";
 import { writtenLine } from "../../_shell/written";
@@ -152,7 +152,7 @@ export default async function OverviewPage(): Promise<React.JSX.Element> {
     <div className={OVERVIEW} data-testid="overview">
       <div className={HEAD}>
         {steps}
-        <ReleaseNoticeLine noticeKey={notice} due={formatDate(nextDueOn, timeZone)} />
+        <ReleaseNoticeLine noticeKey={notice} saved={notice === MARKET_TOO_SMALL ? await readSavedChange().catch(spare(null)) : null} due={formatDate(nextDueOn, timeZone)} />
         <OverviewHead
           eyebrow={needs === null && asks ? null : eyebrow}
           title={needs !== null ? copy(needs.key, needs.vars) : asks ? eyebrow : copy("overview.head.title")}

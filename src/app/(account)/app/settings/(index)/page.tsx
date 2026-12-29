@@ -22,14 +22,15 @@ import { CARD_COLUMN, CARD_GRID } from "../frame";
 import { ANCHORED, SETTINGS_ANCHOR } from "../tabs";
 import { recorded } from "@/lib/ops/events";
 import { CardSkeleton } from "../../_shell/skeletons";
-import { readAgainRefusal } from "../../_shell/written";
+import { readAgainLine } from "../../_shell/written";
 import { Part } from "../../_shell/Part";
 import { partWords } from "../../_shell/words";
-import { businessWords, competitorsWords, marketWords, voiceWords } from "../words";
+import { businessWords, competitorsWords, marketWords, readAgainWords, voiceWords } from "../words";
 import { readBusinessName } from "../voice/name";
 import { BusinessPanel } from "../panels/BusinessPanel";
 import { CompetitorsPanel } from "../panels/CompetitorsPanel";
 import { MarketPanel } from "../panels/MarketPanel";
+import { ReadAgain } from "../panels/ReadAgain";
 import { VoicePanel } from "../panels/VoicePanel";
 import { spare } from "../../_session/demo";
 
@@ -83,12 +84,7 @@ export default function SettingsBusinessTab(): React.JSX.Element {
 }
 
 async function Business(): Promise<React.JSX.Element> {
-  const { siteId, timeZone } = await requireSetUpAccount();
-  const [business, understanding, nextAt] = await Promise.all([
-    recorded(readBusiness(), "business"),
-    soft(readUnderstanding(), "understanding"),
-    soft(import("@/lib/site-profile/read-again").then((m) => m.nextReadAt(siteId)), "read-again"),
-  ]);
+  const [business, understanding] = await Promise.all([recorded(readBusiness(), "business"), soft(readUnderstanding(), "understanding")]);
   const screen = await screenOf({
     business: { profile: business.profile, knowledge: business.knowledge, answers: business.answers, empty: profileIsEmpty(business.profile) },
     kind: understanding?.kind == null ? null : copy(`report.read.as.kind.${understanding.kind}`),
@@ -96,7 +92,27 @@ async function Business(): Promise<React.JSX.Element> {
     voice: null,
   });
   if (screen.read === null) throw new Error("settings: the business card has no read");
-  return <BusinessPanel read={screen.read} readAgainNext={nextAt === null ? null : readAgainRefusal({ started: false, because: "read_today", nextAt }, timeZone)} profile={business.profile} knowledge={business.knowledge} answers={business.answers} words={businessWords()} />;
+  return (
+    <BusinessPanel
+      read={screen.read}
+      readAgain={
+        <Suspense fallback={null}>
+          <Reread readAt={screen.read.readAt} />
+        </Suspense>
+      }
+      profile={business.profile}
+      knowledge={business.knowledge}
+      answers={business.answers}
+      words={businessWords()}
+    />
+  );
+}
+
+/** The re-read's button, in its own boundary: whether there is anything to read again is the card's slowest read. */
+async function Reread(p: { readAt: Date | null }): Promise<React.JSX.Element | null> {
+  const { siteId, domain, timeZone } = await requireSetUpAccount();
+  const offer = await soft(import("@/lib/site-profile/read-again").then((m) => m.readAgainOffer({ siteId, domain, readAt: p.readAt })), "read-again");
+  return offer === null ? null : <ReadAgain state={offer.state} line={readAgainLine(offer, timeZone)} words={readAgainWords()} />;
 }
 
 async function Voice(): Promise<React.JSX.Element> {

@@ -69,10 +69,13 @@ export type ListWords = Words<(typeof LIST)[number]>;
 export const businessWords = () =>
   wordsOf([
     ...LIST, ...Object.values(QUESTION_COPY),
-    "settings.answer.could-not-ask", "settings.business.read-again", "settings.business.title", "settings.knowledge.from-you",
-    "settings.knowledge.lead", "settings.knowledge.things.lead", "settings.business.reading-again",
+    "settings.business.title", "settings.knowledge.from-you",
+    "settings.knowledge.lead", "settings.knowledge.things.lead",
   ]);
 export type BusinessWords = ReturnType<typeof businessWords>;
+
+export const readAgainWords = () => wordsOf(["settings.answer.could-not-ask", "settings.business.read-again"]);
+export type ReadAgainWords = ReturnType<typeof readAgainWords>;
 
 export const voiceWords = () =>
   wordsOf([
