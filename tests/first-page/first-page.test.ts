@@ -1,7 +1,7 @@
 // The free first page, whole: only the database, the ledger's rows, the network, the vendor and the model are stand-ins.
 import "../generate/env";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { ABUSE_LIMITS, CAPS, FREE_DAY_C, FREE_PAGE } from "@/lib/config/constants";
+import { CAPS, FREE_DAY_C } from "@/lib/config/constants";
 import type { CostContext } from "@/lib/costs";
 import type { FirstPageInput, FirstPageSaved, FirstPageStage } from "@/lib/first-page";
 import { stepsAt } from "@/app/_poll/paced";
@@ -51,7 +51,6 @@ const ANSWERS: Record<string, unknown> = {
     proof: { passage_1: "business" },
   },
   "first-page_names": { names: ["Konditorei Tann", "Erfunden"] },
-  tool_faq: { questions: [{ question: "Backen Sie glutenfrei?", url: CAKES, words: LAST }, { question: "Wo finde ich Sie?", url: CAKES, words: "Mühlgasse 4 in Ottersbach" }, { question: "Liefern Sie?", url: HOME, words: "Wir liefern jeden Morgen." }] },
   "first-page_write": {
     slug: "torten", description: "Mühlenbrot in Ottersbach backt Hochzeitstorten auch glutenfrei, ab 180 Euro für zwei Etagen. Kommen Sie in der Mühlgasse 4 vorbei.",
     answer: ANSWER,
@@ -192,6 +191,15 @@ describe("the free first page", () => {
     expect(world.prompts["first-page_write"]!.user).toContain(`"proof":[{"from":"${HOME}","text":"${CHECKED}"}]`);
     expect(world.prompts["first-page_read"]!.system).not.toContain("Mühlgasse");
     expect(stages.map((stage) => ("done" in stage ? stage.done : stage.at)).filter((stage) => stage !== "asked")).toEqual(["reading", "reading", "read", "question", "written", "checked"]);
+  });
+
+  it("writes the question picked instead of the best, from its own facts, and finds the questions once", async () => {
+    const found = await run({ upTo: "question" });
+    if (found.kind !== "question") throw new Error(JSON.stringify(found));
+    expect(found.options).toEqual([QUESTION, "Wer backt eine Torte für zwei Etagen?"]);
+    const result = await run({ pick: found.options[1]! });
+    expect(result).toMatchObject({ kind: "page", page: { question: found.options[1], nextQuestions: [QUESTION] } });
+    expect(world.calls.filter((call) => call === "first-page_read" || call === "first-page_judge")).toHaveLength(2);
   });
 
   it("never returns a page its claims check did not judge, and a retry buys nothing twice", async () => {
@@ -579,22 +587,4 @@ it("ticks the waiting screen's stages one at a time, though several finished bet
     ["done", "done", "now", "now", "next"],
     read,
   ]);
-});
-
-describe("the FAQ tool", () => {
-  it("counts a use before its one call, answers the website's next visitor from it, and buys nothing without room", async () => {
-    const { faqOf } = await import("@/app/(public)/tools/_check/faq"), limits = await import("@/lib/limits"), store = await import("@/lib/free-page/store"), removal = await import("@/lib/scan/removal");
-    const take = vi.spyOn(limits, "takeLimits").mockResolvedValue(false);
-    for (const [on, as] of [[vi.spyOn(store, "insertVisit"), "row"], [vi.spyOn(removal, "isDomainRemoved"), false]] as const) on.mockResolvedValue(as as never);
-    const ask = (agent = "Mozilla/5.0 (Windows NT 10.0) Firefox/140.0") => faqOf({ url: HOME, status: 200, html: SITE[HOME]!, headers: {} }, new Headers({ "user-agent": agent }));
-    const over = (await ask()).state, bot = (take.mockResolvedValue(true), (await ask("Googlebot/2.1")).state);
-    const late = ((world.free = FREE_DAY_C - CAPS.FIRST_PAGE_C), (await ask()).state);
-    expect([over, bot, late, world.calls]).toEqual(["full", "full", "full", []]);
-    const first = ((world.free = 0), await ask());
-    // Words that stand on another page than the one named, or on none, are no answer.
-    expect(first.items.map(({ answer }) => answer)).toEqual([{ url: CAKES, words: LAST }, null, null]);
-    expect([await ask(), world.calls]).toEqual([first, ["tool_faq"]]);
-    // A full day of uses beside the five kept pages a day is promised for.
-    expect(ABUSE_LIMITS.tool_faq_day[0].max * CAPS.TOOL_FAQ_C + FREE_PAGE.keptDated * CAPS.FIRST_PAGE_C).toBeLessThanOrEqual(FREE_DAY_C * FREE_PAGE.keptShare);
-  });
 });

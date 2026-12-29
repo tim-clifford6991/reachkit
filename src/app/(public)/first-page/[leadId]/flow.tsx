@@ -80,7 +80,7 @@ function ChatGptCard(p: { answer: ChatGptAnswer }): React.JSX.Element {
 /** The address, and the visit behind it, go to the person who gave it alone. */
 const mineOf = (state: Flow, own: string | null): Mine => ({
   leadId: state.leadId,
-  served: own === null ? null : { own, email: state.email, short: shortAddress(state.email), again: `/first-page/email?visit=${state.scanId}` },
+  served: own === null || state.email === null ? null : { own, email: state.email, short: shortAddress(state.email), again: `/first-page/email?visit=${state.scanId}` },
 });
 
 function Wait(p: { state: Flow; stages: readonly FirstPageStage[]; startedAt: string; mine: Mine; at: string }): React.JSX.Element {
@@ -163,10 +163,12 @@ function Offer(p: { state: Flow; mine: Mine; checkout: unknown }): React.JSX.Ele
         <p className="text-sm">{copy("flow.offer.after")}</p>
         <p className="text-sm">{copy("flow.offer.help")}</p>
         <p className={small}>{copy("flow.offer.honest")}</p>
-        <p className={`${small} flex flex-wrap gap-x-1 wrap-anywhere`}>
-          <Account mine={mine} text={copy("flow.offer.account", { email: EMAIL_SLOT })} />
-          <AnotherEmail mine={mine} label={copy("flow.another-email")} className="link" plain={START} />
-        </p>
+        {state.email === null ? null : (
+          <p className={`${small} flex flex-wrap gap-x-1 wrap-anywhere`}>
+            <Account mine={mine} text={copy("flow.offer.account", { email: EMAIL_SLOT })} />
+            <AnotherEmail mine={mine} label={copy("flow.another-email")} className="link" plain={START} />
+          </p>
+        )}
       </div>
     </section>
   );
@@ -283,7 +285,7 @@ function Ready(p: { state: Flow; page: FirstPage; mine: Mine; checkout: unknown 
           <div className="flex min-w-0 flex-col gap-1 text-sm">
             <p className="text-base-content/70">{copy(state.words ? "flow.page.under.words" : "flow.page.under")}</p>
             <p>{copy("flow.page.wrong")}</p>
-            <p>{copy("flow.page.mailed")}</p>
+            {state.email === null ? null : <p>{copy("flow.page.mailed")}</p>}
           </div>
           <CopyPage html={renderMarkdownHtml(markdown, copy)} markdown={markdown} words={{ label: copy("first-page.copy"), copied: copy("setup.destination.guide.copied"), done: copy("flow.page.copied"), failed: copy("first-page.copy.failed") }} />
           {page.facts.length === 0 ? null : <Sources facts={page.facts} />}

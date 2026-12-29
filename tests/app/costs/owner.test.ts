@@ -5,13 +5,16 @@
 import "../../generate/env";
 import { describe, expect, it, vi } from "vitest";
 
-const { emails, signedIn, walk } = vi.hoisted(() => ({
+const { emails, signedIn, walk, pages } = vi.hoisted(() => ({
+  pages: { ownersPages: vi.fn(async () => []), askOwnersPage: vi.fn(async () => "there"), enterWebsite: vi.fn(async () => ({ kind: "visit", visitId: "v", domain: "bakery-fixture.example" })) },
   emails: new Map<string, string>(),
   signedIn: { id: null as string | null },
   walk: { readWalk: vi.fn(async () => null), startTestCustomer: vi.fn(async () => null), nextStep: vi.fn(async () => true), deleteTestCustomer: vi.fn(async () => true) },
 }));
 
 vi.mock("@/lib/test-customer/walk", () => walk);
+vi.mock("@/lib/free-page/owners", () => pages);
+vi.mock("@/lib/free-page/visit", () => pages);
 vi.mock("@/jobs/client", () => ({ sendSubjectEvents: vi.fn() }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("next/navigation", () => ({ notFound: () => { throw new Error("not found"); } }));
@@ -34,6 +37,8 @@ const { env } = await import("@/lib/config/env");
 const { isOwner, isOwnerAlias, isOwnerEmail, ownerAlias } = await import("@/lib/account/owner");
 const { default: TestCustomerPage } = await import("@/app/(account)/app/test-customer/page");
 const { deleteWalk, goToNextStep, startWalk } = await import("@/app/(account)/app/test-customer/actions");
+const { default: FreePagesPage } = await import("@/app/(account)/app/free-pages/page");
+const { goOn, makePage } = await import("@/app/(account)/app/free-pages/actions");
 
 describe("who opens /app/costs", () => {
   it("an owner's address does, a customer's does not", async () => {
@@ -44,6 +49,25 @@ describe("who opens /app/costs", () => {
     expect(await isOwner("customer")).toBe(false);
     expect(await isOwner("unreadable")).toBe(false);
     expect(await isOwner("nobody")).toBe(false);
+  });
+});
+
+describe("who makes a free page for a contact", () => {
+  const form = new FormData();
+  for (const [name, value] of [["website", "bakery-fixture.example"], ["channel", "linkedin"], ["question", "Who bakes?"]] as const) form.set(name, value);
+  const doors = { page: () => FreePagesPage(), make: () => makePage({}, form), pick: () => goOn("v", {}, form) };
+  emails.set("pages-owner", env.OWNER_EMAILS[0]!);
+  emails.set("pages-customer", "founder@bakery-fixture.example");
+
+  it("anyone but the owner is told not found by the page and by each press, and nothing is stored or asked for", async () => {
+    for (const id of [null, "pages-customer", "unreadable"]) {
+      signedIn.id = id;
+      for (const [name, open] of Object.entries(doors)) await expect(open(), name).rejects.toThrow("not found");
+    }
+    for (const act of Object.values(pages)) expect(act).not.toHaveBeenCalled();
+    signedIn.id = "pages-owner";
+    for (const open of Object.values(doors)) await open();
+    expect(pages.askOwnersPage.mock.calls).toEqual([["v", null, expect.any(Date)], ["v", "Who bakes?", expect.any(Date)]]);
   });
 });
 

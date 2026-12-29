@@ -269,3 +269,36 @@ describe("a fact's correction call", () => {
     expect([[...made.texts.values()], made.cents <= FACT_CORRECTION_CALL_C]).toEqual([["Rolls are baked daily."], true]);
   });
 });
+
+describe("the FAQ tool", () => {
+  it("counts a use before its one call, answers the website's next visitor from it, and buys nothing without room", async () => {
+    const [{ faqOf }, limits, daily, store, removal, site] = await Promise.all([import("@/app/(public)/tools/_check/faq"), import("@/lib/limits"), import("@/lib/costs/daily"), import("@/lib/free-page/store"), import("@/lib/scan/removal"), import("@/app/(public)/tools/_check/site")]);
+    const { ABUSE_LIMITS, FREE_DAY_C, FREE_PAGE } = await import("../../src/lib/config/constants");
+    const HOME = "https://shop.example.com/", PRICES = `${HOME}prices`, COST = "A full service costs 60 pounds.";
+    const page = (url: string, words: string) => ({ url, status: 200, headers: {}, html: `<body><p>${words}</p><p>${"We mend bikes. ".repeat(20)}</p></body>` });
+    vi.spyOn(store, "insertVisit").mockResolvedValue("row");
+    vi.spyOn(removal, "isDomainRemoved").mockResolvedValue(false);
+    vi.spyOn(site, "readMore").mockResolvedValue([page(PRICES, COST)]);
+    const take = vi.spyOn(limits, "takeLimits").mockResolvedValue(false), free = vi.spyOn(daily, "readFreeDaySpendCents").mockResolvedValue(0);
+    const ask = (agent = "Mozilla/5.0 (Windows NT 10.0) Firefox/140.0") => faqOf(page(HOME, "Open on Monday."), new Headers({ "user-agent": agent }));
+    readCacheMock.mockResolvedValue(null);
+    createMock.mockResolvedValue(toolUseMessage({ questions: [{ question: "What is a service?", url: PRICES, words: COST }, { question: "Is it 60 pounds?", url: HOME, words: COST }, { question: "Do you deliver?", url: HOME, words: "We deliver." }] }));
+
+    expect(await ask()).toMatchObject({ state: "full" });
+    take.mockResolvedValue(true);
+    expect(await ask("Googlebot/2.1")).toMatchObject({ state: "full" });
+    free.mockResolvedValue(FREE_DAY_C - CAPS.FIRST_PAGE_C);
+    expect(await ask()).toMatchObject({ state: "full" });
+    expect(createMock).not.toHaveBeenCalled();
+
+    free.mockResolvedValue(0);
+    const first = await ask();
+    // Words that stand on another page than the one named, or on none, are no answer.
+    expect(first.items.map(({ answer }) => answer)).toEqual([{ url: PRICES, words: COST }, null, null]);
+    readCacheMock.mockResolvedValue({ payload: first, storedAt: new Date() });
+    expect(await ask()).toEqual(first);
+    expect(createMock).toHaveBeenCalledTimes(1);
+    // A full day of uses beside the kept pages a day is promised for.
+    expect(ABUSE_LIMITS.tool_faq_day[0].max * CAPS.TOOL_FAQ_C + FREE_PAGE.keptDated * CAPS.FIRST_PAGE_C).toBeLessThanOrEqual(FREE_DAY_C * FREE_PAGE.keptShare);
+  });
+});

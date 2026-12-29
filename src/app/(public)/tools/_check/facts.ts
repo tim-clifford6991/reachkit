@@ -25,10 +25,25 @@ export interface Found {
   readonly url: string;
 }
 
+/** The line of a site's robots.txt that shuts a reader out, and the group it stands in, as written there. */
+export interface ShutBy {
+  readonly line: string;
+  readonly group: string;
+}
+
+/** What a site's rules say to the reader of one AI beside ChatGPT. */
+export interface ReaderRule {
+  readonly ai: "claude" | "perplexity" | "google" | "copilot";
+  readonly shut: ShutBy | null;
+}
+
 /** The tool's answer about one website: `open` where its rules let ChatGPT in, `unread` where they could not be read. */
 export interface Readable {
   readonly url: string;
   readonly state: "open" | "unread" | "shut" | "empty" | "closed";
+  /** What shuts ChatGPT out, where something does. */
+  readonly shut: ShutBy | null;
+  readonly readers: readonly ReaderRule[];
   readonly found: readonly Found[];
   readonly pages: number;
   readonly text: string;
