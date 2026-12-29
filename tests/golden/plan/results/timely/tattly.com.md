@@ -6,16 +6,16 @@ Supply: 10 of 10 committed, short 0; stored topics product 5, category 7, best_x
 
 | Place | Day | Search | Type | Page | Fit | Volume | Points | Parts | Rule | Written as |
 |---|---|---|---|---|---|---|---|---|---|---|
-| 0 | 2026-10-19 | what the quasar 5.2 launch means for buyers | keyword_page | insights | 3 | — | 7 | fit 3 + timely 4 | best | — |
-| 1 | 2026-10-20 | zephyr rule change explained for buyers | keyword_page | insights | 3 | — | 5 | fit 3 + timely 2 | best | — |
-| 2 | 2026-10-21 | best custom temporary tattoos | listed_page | offering | 3 | 210 | 5 | fit 3 + demand 2 | best | — |
-| 3 | 2026-10-22 | inked by dani alternatives | comparison_page | listicle | 3 | — | 3 | fit 3 | best | — |
-| 4 | 2026-10-23 | easytatt alternatives | comparison_page | listicle | 3 | — | 3 | fit 3 | best | — |
-| 5 | 2026-10-24 | ink bond alternatives | comparison_page | listicle | 3 | — | 3 | fit 3 | best | — |
-| 6 | 2026-10-25 | waterproof temporary tattoos | answer_page | qa | 2 | 720 | 1 | fit 1 + demand 2 + outsized -2 | best | — |
-| 7 | spare | tattooed now alternatives | comparison_page | listicle | 3 | — | 3 | fit 3 | best | — |
-| 8 | spare | inkbox alternatives | comparison_page | listicle | 3 | 390 | 3 | fit 3 + demand 2 + outsized -2 | best | — |
-| 9 | spare | temporary tattoos for adults | answerable_page | update | 2 | 1900 | 1 | fit 1 + demand 2 + outsized -2 | best | — |
+| 0 | 2026-10-19 | what the quasar 5.2 launch means for buyers | keyword_page | insights | 3 | — | 5 | fit 1 + timely 4 | best | — |
+| 1 | 2026-10-20 | zephyr rule change explained for buyers | keyword_page | insights | 3 | — | 3 | fit 1 + timely 2 | best | — |
+| 2 | 2026-10-21 | best custom temporary tattoos | listed_page | offering | 3 | 210 | 3 | fit 1 + demand 2 | best | — |
+| 3 | 2026-10-22 | inkbox alternatives | comparison_page | listicle | 3 | 390 | 2 | fit 1 + demand 2 + outsized -1 | best | — |
+| 4 | 2026-10-23 | waterproof temporary tattoos | answer_page | qa | 2 | 720 | 1 | fit 0 + demand 2 + outsized -1 | best | — |
+| 5 | 2026-10-24 | inked by dani alternatives | comparison_page | listicle | 3 | — | 1 | fit 1 | best | — |
+| 6 | 2026-10-25 | easytatt alternatives | comparison_page | listicle | 3 | — | 1 | fit 1 | best | — |
+| 7 | spare | ink bond alternatives | comparison_page | listicle | 3 | — | 1 | fit 1 | best | — |
+| 8 | spare | tattooed now alternatives | comparison_page | listicle | 3 | — | 1 | fit 1 | best | — |
+| 9 | spare | temporary tattoos for adults | answerable_page | update | 2 | 1900 | 2 | fit 0 + demand 3 + outsized -1 | best | — |
 
 | Not chosen | Type | Fit | Volume | Reason |
 |---|---|---|---|---|

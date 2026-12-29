@@ -1,4 +1,4 @@
-// SPEC §7 — the one ranked list: business fit, then the subject fewer pages hold, then integer points (`points.ts`), then band,
+// SPEC §7 — the one ranked list: business fit, 2 and 3 as one, then the subject fewer pages hold, then integer points (`points.ts`), then band,
 // volume, age and id, so two reads of the same rows give one order. The week takes it with its page types in turn (`choose.ts`).
 //
 // `unblock` never appears here: the store's `openRankable` excludes the Fix
@@ -16,7 +16,7 @@ import { waitsForFootprint } from "../readiness";
 import { kindsOf, lastPublished, learnedPart, subjectRecordsOf, workingVersions, type JudgedVersion, type KindRecord } from "./kinds";
 import { footprintOpen } from "@/lib/market/footprint";
 import { OUTSIZED, type Opportunity, type PlanReason, type PointPart, type Ranked } from "../types";
-import { fitOf, pointsOf, ranksLast, volumeOrder } from "./points";
+import { fitGroup, pointsOf, ranksLast, volumeOrder } from "./points";
 import { addTimely, timelyReason } from "@/lib/hot/timely";
 import { addDays, localDay } from "@/lib/scan/weekly/week";
 
@@ -33,9 +33,9 @@ export interface Scored {
 
 /** Winnable before reach before outsized, so a tie in points goes to what the site can win now. */
 const bandOrder = (o: Opportunity): number => (o.fitBand === "winnable" ? 2 : o.fitBand === OUTSIZED ? 0 : 1);
-/** Highest first by fit, one that `ranksLast` last, fewest pages `before` on its subject, points, band and measured volume, then the older row, then id. */
+/** Highest first by `fitGroup`, one that `ranksLast` last, fewest pages `before` on its subject, points, band and measured volume, then the older row, then id. */
 function byRank(a: Scored, b: Scored): number {
-  const key = (s: Scored) => [-(s.last ?? 0), fitOf(s.opportunity), -(s.before ?? 0), s.points, bandOrder(s.opportunity), volumeOrder(s.opportunity), -s.opportunity.createdAt.getTime()];
+  const key = (s: Scored) => [-(s.last ?? 0), fitGroup(s.opportunity), -(s.before ?? 0), s.points, bandOrder(s.opportunity), volumeOrder(s.opportunity), -s.opportunity.createdAt.getTime()];
   const [x, y] = [key(a), key(b)];
   const first = x.findIndex((value, n) => value !== y[n]);
   if (first >= 0) return y[first]! - x[first]!;

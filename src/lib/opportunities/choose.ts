@@ -3,7 +3,7 @@ import { WEEK_PLAN, WEEK_RESEARCH } from "@/lib/config/constants";
 import { meetsStandard, mustShowDemand, typeTheResearchFills, type ResearchRead } from "@/lib/generate/standard";
 import { liveQuestion, oneHead, oneQuestion, queryKey, shownFor } from "./cluster";
 import { contentTypeOf } from "./content-type";
-import { fitOf, ranksLast } from "./rank/points";
+import { fitGroup, ranksLast } from "./rank/points";
 import { orderRanked, rankingOf, subjectOf, type RankLoad, type Rejection } from "./rank/open";
 import { hotResearch, timelyFirst } from "@/lib/hot/timely";
 import { addDays } from "@/lib/scan/weekly/week";
@@ -82,8 +82,8 @@ function byResearch(ranked: Joined[], input: ChooseInput): Joined[] {
 /** `after`: it names a kept row's product, so it ranks after the rest. */
 type Joined = Ranked & Pick<PlanEntry, "set"> & { after?: true };
 
-/** The parts that move a row's turn, a turn a point: what works here or is news sooner, what the site is not ready for later. */
-const TURNS: ReadonlySet<PointPart> = new Set<PointPart>(["works_here", "not_working_here", "outsized", "no_footprint", "timely"]);
+/** The parts that move a row's turn, a turn a point: what is searched for, works here or is news sooner, what the site is not ready for later. */
+const TURNS: ReadonlySet<PointPart> = new Set<PointPart>(["demand", "works_here", "not_working_here", "outsized", "no_footprint", "timely"]);
 
 /** SPEC §7: rows equally ready take turns by page type and subject, the type published least lately first, each type in rank order.
  *  Fit 2 and 3 share the turns, so a 2 may pass a 3; fit 0 and 1 always wait behind them, and one that `ranksLast` behind those. An order and nothing more: a
@@ -97,7 +97,7 @@ function inTurn(ranked: readonly Joined[], rows: ReadonlyMap<string, Opportunity
     const turn = waits.reduce((sum, key) => sum + (taken.get(key) ?? 0), 0);
     waits.forEach((key) => taken.set(key, (taken.get(key) ?? 0) + 1));
     const moved = entry.reason.parts.reduce((sum, part) => sum + (TURNS.has(part.part) ? part.n : 0), 0);
-    return { entry, key: [o === undefined ? 0 : ranksLast(o, input) ? 1 + ranksLast(o, input) : Number(fitOf(o) < 2), Number(entry.after === true), Number(type === "update"), turn - moved, type === "update" ? 0 : (input.published?.get(type) ?? 0), at] };
+    return { entry, key: [o === undefined ? 0 : ranksLast(o, input) ? 1 + ranksLast(o, input) : Number(fitGroup(o) < 2), Number(entry.after === true), Number(type === "update"), turn - moved, type === "update" ? 0 : (input.published?.get(type) ?? 0), at] };
   });
   const byKey = (a: number[], b: number[], n = a.findIndex((value, i) => value !== b[i])): number => (n < 0 ? 0 : a[n]! - b[n]!);
   return placed.sort((a, b) => byKey(a.key, b.key)).map(({ entry }) => entry);
