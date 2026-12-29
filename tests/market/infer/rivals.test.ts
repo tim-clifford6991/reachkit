@@ -3,7 +3,7 @@
 // never claims a sighting the evidence does not hold.
 import "../../generate/env";
 import { describe, expect, it } from "vitest";
-import { concludeRivals, type RivalsAnswer } from "@/lib/market/infer/infer";
+import { concludeRivals, outsideOf, RIVALS_SCHEMA, type RivalsAnswer } from "@/lib/market/infer/infer";
 import type { MarketEvidence } from "@/lib/market/infer/evidence";
 import { settleRivals } from "@/lib/market/infer/stability";
 import { EMPTY_STORED_MARKET, type MarketConclusion } from "@/lib/market/infer/types";
@@ -105,18 +105,20 @@ describe("concludeRivals", () => {
   });
 });
 
-// reachkit.app, December 2026: an earlier pass had left four of five out, and the next marked them close but another market's.
-it("a rival left out twice keeps its place until one as close takes it, or it is plainly another market", () => {
+// reachkit.app's call of 29 December 2026, as it was answered: an earlier pass had left four of the five out.
+it("a rival left out twice keeps its place until one as close takes it, or it is plainly no competitor", () => {
   const four = ["tryprofound.com", "peec.ai", "otterly.ai", "beomniscient.com"];
   const standing = [...four, "omnius.so"];
-  const settle = (candidates: Candidate[], lost: string[] = []) => {
-    const fresh = concludeRivals({ candidates }, EVIDENCE, 10);
+  const settle = (asked: object[]) => {
+    const answer = RIVALS_SCHEMA.parse({ candidates: asked });
     const current = { category: "AI visibility content service", rivals: [] } as unknown as MarketConclusion;
-    return settleRivals({ stored: { ...EMPTY_STORED_MARKET, current, rivalsLeftOut: four, rivalsWaiting: ["new.ai"] }, standing, fresh, lost, scanId: "s", at: new Date(0) }).rivals;
+    const stored = { ...EMPTY_STORED_MARKET, current, rivalsLeftOut: four, rivalsWaiting: ["new.ai"] };
+    return settleRivals({ stored, standing, fresh: concludeRivals(answer, EVIDENCE, 10), lost: outsideOf(answer), scanId: "s", at: new Date(0) }).rivals;
   };
-  const near = ["x.ai", "y.ai", ...four].map((domain) => product(domain, { inMarket: false, closeness: "partial" }));
-  expect([...settle([product("omnius.so"), ...near])].sort()).toEqual([...standing].sort());
-  expect(settle([product("omnius.so")])).toHaveLength(5);
+  const near = (domain: string, kind = "platform") => ({ ...product(domain), kind, inMarket: false, closeness: "partial" });
+  const agency = { ...product("beomniscient.com"), kind: "agency", closeness: "partial" };
+  const call = [...["tryprofound.com", "peec.ai", "otterly.ai", "scrunch.com", "semrush.com", "athenahq.ai"].map((d) => near(d)), agency, product("omnius.so", { closeness: "direct" }), near("writesonic.com", "product"), near("surferseo.com", "product")];
+  expect([...settle(call)].sort()).toEqual([...standing].sort());
   expect(settle([product("omnius.so"), product("new.ai")])).toEqual(expect.arrayContaining(["omnius.so", "new.ai"]));
-  expect(settle([product("omnius.so")], ["peec.ai"])).not.toContain("peec.ai");
+  for (const kind of ["marketplace", "directory", "publisher", "social"]) expect(settle([product("omnius.so"), near("peec.ai", kind)])).not.toContain("peec.ai");
 });
