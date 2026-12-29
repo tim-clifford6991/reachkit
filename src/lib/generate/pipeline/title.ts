@@ -123,8 +123,8 @@ function plannedTitle(pack: Pick<ContextPack, "target">): string | null {
 /** What the page is written for: the row's target, or its search alone where the planned title states a figure no
  *  source holds, so neither that title nor its promise reaches the writer or vouches for the figure. */
 export function targetOf(pack: ContextPack): ContextPack["target"] {
-  const { searches, question } = pack.target;
-  return plannedTitle(pack) === null || titleRuleFor(pack, { description: "" }).planned === true ? pack.target : { question: searches[0] ?? question, searches };
+  const { searches, question, audience } = pack.target;
+  return plannedTitle(pack) === null || titleRuleFor(pack, { description: "" }).planned === true ? pack.target : { question: searches[0] ?? question, searches, ...(audience === undefined ? {} : { audience }) };
 }
 
 /** The page's title and its H1: the planned one, else its search. One still as typed, no capital past its first letter,

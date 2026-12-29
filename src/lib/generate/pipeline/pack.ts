@@ -24,7 +24,7 @@ import { templateQuestion } from "@/lib/market/questions/template";
 import { hotFacts } from "@/lib/hot/facts";
 import { explainsTopic, type WrittenType } from "@/lib/opportunities/content-type";
 import type { SitePage } from "@/lib/opportunities/site-pages";
-import type { Opportunity, PageType } from "@/lib/opportunities/types";
+import type { Opportunity, PageAudience, PageType } from "@/lib/opportunities/types";
 import type { StoredReport } from "@/lib/scan/report";
 import { derivePurpose } from "@/lib/site-profile/purpose";
 import type { LinkTarget } from "../links/select";
@@ -90,7 +90,7 @@ export interface ContextPack {
    * the page is written in this language, for buyers in this country, and its questions and
    * searches are in it. Absent on an older pack and on every US English one. */
   locale?: Locale;
-  target: { question: string; searches: string[]; promise?: string; /** The title the row was planned with. */ title?: string }; /** Its search is about ideas or a method (`explainsTopic`). */ ideas?: true;
+  target: { question: string; searches: string[]; promise?: string; /** The title the row was planned with. */ title?: string; /** The buyer group its search names, where its answer differs for them. */ audience?: PageAudience }; /** Its search is about ideas or a method (`explainsTopic`). */ ideas?: true;
   /** The one competitor its search sets this business against, by domain. */ pair?: string;
   business: {
     name: string | null;
@@ -511,7 +511,7 @@ export function buildPack(given: PackInputs): ContextPack {
   const products = a.research.products
     .map((product) => ({ ...product, pages: product.pages.filter((url) => current.some((fact) => fact.product === product.domain && fact.url === url)), ...((prices) => (prices.length === 0 ? {} : { prices }))(statedPrices(product.domain, claims)) }))
     .filter((product) => product.pages.length > 0);
-  const fit = a.opportunity.evidence?.family === "write" || a.opportunity.evidence?.family === "earn" ? (a.opportunity.evidence.fitFact ?? null) : null;
+  const row = a.opportunity.evidence?.family === "write" || a.opportunity.evidence?.family === "earn" ? a.opportunity.evidence : null, fit = row?.fitFact ?? null, audience = row?.audience ?? null;
   const business = { name: a.site.businessName, domain: a.site.domain, category: a.category, byline: a.byline, voice: a.voice, market: a.market ?? null, rivals: [...a.site.rivals] };
   const theirs = a.sitePages.map((page) => ({ url: page.status === "published" ? (page.url ?? null) : null, answers: page.question === null ? [] : [page.question, templateQuestion(page.question, language)] }));
   const { questions, elsewhere } = buyerQuestions({
@@ -547,7 +547,7 @@ export function buildPack(given: PackInputs): ContextPack {
     type: a.type, ...ideas, ...pair, ...(a.own === undefined ? {} : { own: a.own }),
     builtAt: a.now.toISOString(),
     ...(a.locale === undefined || modelInstruction({ country: a.locale.country, language: a.locale.language }) === null ? {} : { locale: { country: a.locale.country, language: a.locale.language } }),
-    target: { question, searches, ...(angle == null ? {} : { promise: angle.promise }), ...(a.opportunity.title?.trim() ? { title: a.opportunity.title } : {}) },
+    target: { question, searches, ...(angle == null ? {} : { promise: angle.promise }), ...(a.opportunity.title?.trim() ? { title: a.opportunity.title } : {}), ...(audience === null ? {} : { audience }) },
     business,
     profile: a.profile,
     neverClaim: [...a.site.doNotClaim],

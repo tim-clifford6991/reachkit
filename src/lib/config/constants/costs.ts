@@ -64,8 +64,8 @@ export const CAPS = Object.freeze({
 } as const);
 
 /** Cents of `CAPS.WEEK_C` the weekly pass, its typing and its top-up leave unspent for the steps that must run
- *  after them: the week's titles (~3¢ reserved) and the Monday commit's target SERPs (2¢) always find room, and the changed-fact
- *  calls, last of the three, the ~2¢ left: reachkit.app's fullest pass is ~2.5¢, and a page whose call is refused waits for the next. */
+ *  after them: the week's titles (~4¢ reserved) and the Monday commit's target SERPs (2¢) always find room, and the changed-fact
+ *  calls, last of the three, the ~1¢ left and what the titles did not bill: reachkit.app's fullest pass is ~2.5¢, and a page whose call is refused waits for the next. */
 export const WEEK_AFTER_C = 7;
 
 /** The product-wide ceiling for one UTC day, in cents: `baseC` plus
@@ -231,9 +231,9 @@ export const INFERENCE_MAX_OUTPUT_TOKENS = Object.freeze({
    *  it, and ~60 an angle, two on at most `TOPIC_FIT.titled` 3s, so
    *  about 4,300 at 80, and ~3 an index in `subjects`, ~500 with its names. Bounded by `TYPING_RESERVE_C`. */
   "topic-fit": 5120,
-  /** `{ titles: { i, angles }[] }` over a committed week's untitled new pages, at most `PLAN_DEPTH` (10): ~60 an
-   *  angle, two each, ~1,300 at 10. About 3¢ reserved at the Sonnet price, under `CAPS.WEEK_C`. */
-  "topic-title": 2048,
+  /** `{ titles: { i, angles, look, audience }[] }` over a committed week's untitled new pages, at most `PLAN_DEPTH` (10): ~60 an
+   *  angle, two each, ~1,300 at 10, and ~40 an audience. About 4¢ reserved at the Sonnet price, under `CAPS.WEEK_C`. */
+  "topic-title": 3072,
   /** `{ problems: string[], decisions: string[] }`, at most
    *  `BUYER_SEARCHES.max` searches: ~15 each, ~30 for a long one. */
   "topic-buyer-searches": 700,

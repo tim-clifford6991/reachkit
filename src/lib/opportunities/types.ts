@@ -194,6 +194,9 @@ export type WriteRival = { domain: string; url: Measured<string>; position: Meas
 /** What a draft's research read: the top-result addresses it quoted, the rivals in force whose pages it read, and its searches. */
 export type StoppedInputs = { topResults: string[]; rivals: string[]; searches: string[] };
 
+/** The buyer group a page's search names, in its words, and what that group must do, pay, choose or watch for that other buyers need not. */
+export interface PageAudience { who: string; differs: string[] }
+
 /** §7's evidence, by family; every value is copied at creation, so an explanation still reads right after the next pass.
  *  `unscored` is why the row's `business_fit` is null, until a pass scores it; `titledFor` the pass its title was last asked
  *  for; `subject` what its searcher is sorting out, as the fit call named it, absent until a pass names it;
@@ -228,6 +231,7 @@ export type Evidence = { unscored?: string; titledFor?: string; subject?: string
       /** The angle the topic keeps (`market/questions/angle.ts`); `null` where none passed, absent where judged before. */
       angle?: TopicAngle | null;
       lookFor?: string[]; // The title call's searches for this page's sources; absent where not asked by today's instruction.
+      audience?: PageAudience | null; // As the title call judged it; `null` where the page is for the market's own buyer.
       hot?: { claims: HotClaim[]; reason?: HotReason; changes?: boolean; weak?: HotEvent["weak"] }; // A timely page's event: the reports its pack cites, its reason, whether it changes what a buyer does, why it ranks lower.
     }
   | {
@@ -260,6 +264,7 @@ export type Evidence = { unscored?: string; titledFor?: string; subject?: string
       fitFact?: FitFact | null;
       angle?: TopicAngle | null;
       lookFor?: string[];
+      audience?: PageAudience | null;
     }
 );
 
