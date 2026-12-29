@@ -9,7 +9,7 @@ import { now } from "@/lib/config/now";
 import { copy, type CopyKey } from "@/lib/presentation/copy";
 import { isChannel } from "./channels";
 
-/** What a form says after a press that led nowhere, and the website typed, still in its field. */
+/** What a form says after a press that led nowhere, and the website typed or the question picked, still in the form. */
 export interface Said {
   readonly problem?: string;
   readonly typed?: string;
@@ -54,5 +54,5 @@ export async function makePage(_: Said, form: FormData): Promise<Said> {
 export async function goOn(visitId: string, _: Said, form: FormData): Promise<Said> {
   await ownerOnly();
   const question = form.get("question");
-  return ask(visitId, typeof question === "string" ? question : null);
+  return typeof question === "string" ? { ...(await ask(visitId, question)), typed: question } : ask(visitId, null);
 }

@@ -80,10 +80,10 @@ export async function insertVisit(a: { domain: string; network: NetworkKey | nul
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-export async function visitOf(id: string): Promise<{ id: string; domain: string; ref: RefTag | null; cameFrom: string | null } | null> {
+export async function visitOf(id: string): Promise<{ id: string; domain: string; ref: RefTag | null; cameFrom: string | null; createdAt: string } | null> {
   if (!UUID.test(id)) return null;
-  const row = asked("visitOf", await dbAdmin().from("scans").select("id, domain, ref, came_from").eq("id", id).eq("tier", TIER).limit(1))[0];
-  return row === undefined ? null : { id: row.id, domain: row.domain, ref: row.ref as RefTag | null, cameFrom: row.came_from };
+  const row = asked("visitOf", await dbAdmin().from("scans").select("id, domain, ref, came_from, created_at").eq("id", id).eq("tier", TIER).limit(1))[0];
+  return row === undefined ? null : { id: row.id, domain: row.domain, ref: row.ref as RefTag | null, cameFrom: row.came_from, createdAt: row.created_at };
 }
 
 /** The page this visitor reads: the one written from their own words, else the website's. */

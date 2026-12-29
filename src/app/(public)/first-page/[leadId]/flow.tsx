@@ -283,7 +283,7 @@ function Ready(p: { state: Flow; page: FirstPage; mine: Mine; checkout: unknown 
             </div>
           </article>
           <div className="flex min-w-0 flex-col gap-1 text-sm">
-            <p className="text-base-content/70">{copy(state.words ? "flow.page.under.words" : "flow.page.under")}</p>
+            <p className="text-base-content/70">{state.endsAt !== undefined ? copy("flow.page.under.sent", { day: formatMailDay(state.endsAt.toISOString().slice(0, 10)) }) : copy(state.words ? "flow.page.under.words" : "flow.page.under")}</p>
             <p>{copy("flow.page.wrong")}</p>
             {state.email === null ? null : <p>{copy("flow.page.mailed")}</p>}
           </div>
