@@ -13,17 +13,25 @@ const LIST_TIMEOUT_MS = 45_000;
  *  neighbourhood or an airport is never a serving area. */
 const KINDS = ["City", "Post town", "Municipality", "Borough", "Town"] as const;
 
-/** Cities Google's list names in English where their own language names
- *  them otherwise. */
-const EXONYMS: Readonly<Record<string, string>> = Object.freeze({
-  munchen: "munich",
-  koln: "cologne",
-  wien: "vienna",
-  nurnberg: "nuremberg",
-  hannover: "hanover",
-  braunschweig: "brunswick",
-  genf: "geneva",
-});
+/** Towns the list writes in English or without their accents, under the name buyers there use. A key with a region is that one town only:
+ *  Munster in Lower Saxony has no umlaut. */
+const OWN_NAMES: Readonly<Record<string, string>> = Object.freeze(
+  Object.fromEntries(
+    (
+      "Munich München|Cologne Köln|Vienna Wien|Nuremberg Nürnberg|Hanover Hannover|Brunswick Braunschweig|Geneva Genf|Lucerne Luzern|" +
+      "Zurich Zürich|Dusseldorf Düsseldorf|Munster,North_Rhine-Westphalia Münster|Monchengladbach Mönchengladbach|Lubeck Lübeck|" +
+      "Saarbrucken Saarbrücken|Osnabruck Osnabrück|Wurzburg Würzburg|Furth Fürth|Gottingen Göttingen|Tubingen Tübingen|" +
+      "Gutersloh Gütersloh|Mulheim Mülheim|Luneburg Lüneburg|Lunen Lünen|Duren Düren|Ludenscheid Lüdenscheid|Gorlitz Görlitz|" +
+      "Boblingen Böblingen|Goppingen Göppingen|Russelsheim Rüsselsheim|Neumunster Neumünster|Hurth Hürth|Giessen Gießen|" +
+      "Lorrach Lörrach|Sankt_Polten Sankt_Pölten|Saint_Polten Sankt_Pölten|Modling Mödling|Worgl Wörgl|Dubendorf Dübendorf|Bulach Bülach|Koniz Köniz"
+    )
+      .split("|")
+      .map((entry) => entry.split(" ").map((name) => name.replace(/_/g, " ")))
+  )
+);
+
+/** The list's own name for a town, by the name buyers there use. */
+const EXONYMS: Readonly<Record<string, string>> = Object.freeze(Object.fromEntries(Object.entries(OWN_NAMES).map(([listed, own]) => [folded(own), folded(listed.split(",")[0]!)])));
 
 interface ListedLocation {
   name: string;
@@ -118,4 +126,16 @@ export async function placeLocation(a: { place: Place; country: Country; timeout
   const list = await listOf(a.country, a.timeoutMs ?? LIST_TIMEOUT_MS);
   if (list === null) return null;
   return { location: matchLocation(list, a.place, a.near) };
+}
+
+/** Every town a business can serve in `country`, as `[location, own name]`: the list's own name without the country, and the name buyers there
+ *  use where it differs. Best kind first; `null` where the list could not be read. */
+export async function placeNames(country: Country): Promise<(readonly [string, string?])[] | null> {
+  const list = await listOf(country, LIST_TIMEOUT_MS);
+  if (list === null) return null;
+  const names = KINDS.flatMap((kind) => list.filter((row) => row.kind === kind).map((row) => row.name.split(",").slice(0, -1).join(",")));
+  return [...new Set(names)].filter((name) => name !== "").map((name) => {
+    const own = COUNTRIES[country].language === "de" ? (OWN_NAMES[name] ?? OWN_NAMES[name.split(",")[0]!]) : undefined;
+    return own === undefined ? [name] : [name, own];
+  });
 }

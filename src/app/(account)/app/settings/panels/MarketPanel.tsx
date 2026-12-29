@@ -4,12 +4,14 @@
 "use client";
 
 import type React from "react";
+import { useState } from "react";
+import { PlaceField } from "@/app/_business/PlaceField";
 import { AlsoServesNote } from "@/app/_business/WhatWeRead";
 import { COUNTRIES, LANGUAGES, localeFromKey } from "@/lib/locale/locales";
 import { fill } from "@/lib/presentation/copy/fill";
 import { Held } from "../../../setup/Refused";
 import type { BusinessScreen, Line } from "../business-screen";
-import { saveDomainAction, saveMarketAction, savePlaceAction } from "../change-actions";
+import { saveDomainAction, saveMarketAction, saveWhereAction } from "../change-actions";
 import { EditDialog, TextField, type DialogAnswer } from "../EditDialog";
 import { CARD, CARD_BODY, CARD_FOOT, CARD_LEAD, CARD_TITLE } from "../frame";
 import { useLanding } from "../landing";
@@ -24,6 +26,10 @@ import type { SettingsModel } from "../model";
 import { SettingLine } from "./SettingRow";
 import type { MarketWords } from "../words";
 
+const LABEL = "text-sm font-semibold";
+/** Words inside an empty field, dark enough to read. */
+const INPUT = "input w-full min-w-0 placeholder:text-base-content/70 placeholder:opacity-100";
+
 /** What a website or market save answered, as the dialog states it. */
 async function answered(save: Promise<MarketChangeState>, unchanged: string, w: MarketWords): Promise<DialogAnswer> {
   const state = await save.catch(() => null);
@@ -32,16 +38,57 @@ async function answered(save: Promise<MarketChangeState>, unchanged: string, w: 
   return { ok: true, said: state.said ?? (state.note === "cleared" ? w["settings.market.category.cleared"] : unchanged) };
 }
 
+/** The country and the place of *Where you sell*. A place belongs to its country, so a changed country takes it back to unread, never to nationwide. */
+function WhereFields(p: { place: string | null; locale: SettingsModel["locale"]; unplaced: string | null; words: MarketWords }): React.JSX.Element {
+  const w = p.words;
+  const [locale, setLocale] = useState(p.locale.current);
+  const [place, setPlace] = useState(p.place);
+  return (
+    <>
+      <label className="flex min-w-0 flex-col gap-1">
+        <span className={LABEL}>{w["settings.market.where.country"]}</span>
+        <select
+          name={MARKET_LOCALE_FIELD}
+          className="select w-full min-w-0"
+          value={locale}
+          onChange={(event) => {
+            setLocale(event.target.value);
+            setPlace(event.target.value === p.locale.current ? p.place : null);
+          }}
+        >
+          {p.locale.options.map((key) => {
+            const pair = localeFromKey(key);
+            return pair === null ? null : (
+              <option key={key} value={key}>
+                {fill(w["setup.locale.option"], { country: COUNTRIES[pair.country].location, language: LANGUAGES[pair.language].name })}
+              </option>
+            );
+          })}
+        </select>
+      </label>
+      <PlaceField
+        value={place}
+        onValue={setPlace}
+        country={localeFromKey(locale)?.country ?? null}
+        name={MARKET_PLACE_FIELD}
+        labelClass={LABEL}
+        inputClass={INPUT}
+        testId="setting-place-field"
+        words={w}
+      />
+      {p.unplaced === null || place !== p.place ? null : <p className={CARD_LEAD}>{p.unplaced}</p>}
+    </>
+  );
+}
+
 export function MarketPanel(p: {
   market: NonNullable<BusinessScreen["market"]>;
   domain: string;
   category: string;
-  /** As the founder would write it; empty for nationwide, online or not read. */
-  place: string;
-  /** Whether the place is the customer's own answer, which a changed country keeps. */
-  ownPlace: boolean;
+  /** As the founder would write it; empty for nationwide or online, `null` for not read. */
+  place: string | null;
   locale: SettingsModel["locale"];
-  /** How many other markets the site declares, said in the Your market dialog. */
+  /** How many other markets the site declares, said in the *Where you sell* dialog. */
   alsoServes: number | undefined;
   /** The site's own market, not one the founder set: its dialog says it is read from the site. */
   overridden: boolean;
@@ -66,7 +113,6 @@ export function MarketPanel(p: {
           </EditDialog>
         );
       case "category":
-        // Where your buyers are is this dialog's second field, saved with the market.
         return (
           <EditDialog
             label={line.label}
@@ -77,36 +123,20 @@ export function MarketPanel(p: {
           >
             <TextField name={MARKET_CATEGORY_FIELD} label={line.label} value={p.category} />
             <p className={CARD_LEAD}>{w[p.overridden ? "settings.market.overridden" : "settings.market.consequence.market"]}</p>
-            <label className="flex min-w-0 flex-col gap-1">
-              <span className="text-sm font-semibold">{w["setup.locale.label"]}</span>
-              <select name={MARKET_LOCALE_FIELD} className="select w-full min-w-0" defaultValue={p.locale.current}>
-                {p.locale.options.map((key) => {
-                  const pair = localeFromKey(key);
-                  return pair === null ? null : (
-                    <option key={key} value={key}>
-                      {fill(w["setup.locale.option"], { country: COUNTRIES[pair.country].location, language: LANGUAGES[pair.language].name })}
-                    </option>
-                  );
-                })}
-              </select>
-            </label>
-            <p className={CARD_LEAD}>{w["settings.locale.note"]}</p>
-            {p.place === "" ? null : <p className={CARD_LEAD}>{p.ownPlace ? fill(w["settings.locale.place"], { place: p.place }) : w["settings.locale.place.read"]}</p>}
-            <AlsoServesNote n={p.alsoServes} words={w} />
           </EditDialog>
         );
       case "place":
         return (
           <EditDialog
             label={line.label}
-            lead={w["settings.market.place.starts-now"]}
+            lead={w["settings.market.where.lead"]}
             testId="setting-place-dialog"
-            save={(form) => answered(savePlaceAction(form), w["settings.market.place.unchanged"], w)}
+            save={(form) => answered(saveWhereAction(form), w["settings.market.place.unchanged"], w)}
             words={w}
           >
-            <TextField name={MARKET_PLACE_FIELD} label={line.label} value={p.place} />
-            {p.market.unplaced === null ? null : <p className={CARD_LEAD}>{p.market.unplaced}</p>}
-            <p className={CARD_LEAD}>{w["setup.place.note"]}</p>
+            <WhereFields place={p.place} locale={p.locale} unplaced={p.market.unplaced} words={w} />
+            <AlsoServesNote n={p.alsoServes} words={w} />
+            <p className={CARD_LEAD}>{w["settings.market.where.results"]}</p>
           </EditDialog>
         );
       default:

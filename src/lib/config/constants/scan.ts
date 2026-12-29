@@ -250,6 +250,8 @@ export const ABUSE_LIMITS = Object.freeze({
     { key: "scanId", windowS: 86_400, max: 5 },
   ],
   email_change: [{ key: "user", windowS: 86_400, max: 10 }],
+  /** Towns listed while a founder types, one a pause. */
+  place_search: [{ key: "user", windowS: 3600, max: 600 }],
   tool_check: [{ key: "network", windowS: 3600, max: 30 }],
   /** The FAQ tool's paid uses: the network's, then everyone's (`CAPS.TOOL_FAQ_C`). The same website the same day is no new use. */
   tool_faq: [{ key: "network", windowS: 86_400, max: 3 }],

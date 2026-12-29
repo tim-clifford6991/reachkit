@@ -28,9 +28,9 @@ import { websiteResolves } from "@/lib/site-address";
 import type { RivalSet } from "../setup/rivals";
 import { registrableDomain } from "../rivals/domains";
 import { DEFAULT_LOCALE, isCountry, localeKey, type Country, type Locale, type Place } from "@/lib/locale/locales";
-import { areaOf, namesNoPlace, placeOf, samePlace, type ServingArea } from "@/lib/locale/place";
+import { areaOf, placeOf, type ServingArea } from "@/lib/locale/place";
 import { readStoredLocale } from "@/lib/locale/site";
-import { markRivalsOverridden, readSiteMarket, sameName, writeSiteMarket, type SiteMarket } from "../infer/stored";
+import { answeredArea, markRivalsOverridden, readSiteMarket, sameName, writeSiteMarket, type SiteMarket } from "../infer/stored";
 
 /** The answers every number is a measurement *of*; the publishing settings are not — they decide when a
  *  page goes out, not what the numbers mean. */
@@ -282,16 +282,14 @@ export async function saveLocale(a: { siteId: string; locale: Locale }): Promise
   return { ok: true, changed: true };
 }
 
-/** The city or area the site is measured in; empty is nationwide or online. The market, terms and rivals concluded for the old one go.
- *  An empty field where nothing was read yet is refused as `unread`: no answer, so the next pass reads it. */
-export async function savePlace(a: { siteId: string; place: string }): Promise<Saved | { ok: false; because: "not_a_place" | "unread" }> {
-  if (namesNoPlace(a.place)) return { ok: false, because: "not_a_place" };
+/** The city or area the site is measured in: empty is nationwide or online, and `null` no answer, which the next pass reads off the website.
+ *  The market, terms and rivals concluded for the old one go. */
+export async function savePlace(a: { siteId: string; place: string | null }): Promise<Saved> {
   const site = await siteMarketOf(a.siteId);
-  const place = placeOf(a.place);
-  const held = site.stored.area;
-  if (held === undefined && place === null) return { ok: false, because: "unread" };
-  if (samePlace(held?.place ?? null, place)) return { ok: true, changed: false };
-  await writeSiteMarket(a.siteId, { stored: unconcluded(site, { place, by: "founder" }) });
+  if (a.place === null && site.stored.area === undefined) return { ok: true, changed: false };
+  const answer = a.place === null ? null : await answeredArea(site, a.place);
+  if (answer?.same === true) return { ok: true, changed: false };
+  await writeSiteMarket(a.siteId, { stored: unconcluded(site, answer?.area) });
   return { ok: true, changed: true };
 }
 

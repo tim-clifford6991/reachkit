@@ -69,6 +69,7 @@ const APPROVED_EXPORTS = [
   // SPEC §6, owner D67 (2026-10-07, issue 1318): the vendor's free list of
   // cities, for a business that serves one place.
   "placeLocation",
+  "placeNames",
   "rankedKeywords",
   // SPEC §6 (2026-10-10, issue 1374): a page as a browser draws it, for a
   // site that serves an empty JavaScript shell.
@@ -318,6 +319,7 @@ describe("the transport sends only the paths the endpoint modules use (BUILD §6
     serpNews: [{ run: () => dataforseo.serpNews(fakeCostContext().ctx, { query: "crm", locale: US, scope: SCOPE, freshnessDays: 1, searchParam: "&tbs=qdr:w" }), sent: ["POST /v3/serp/google/news/live/advanced"] }],
     renderedPage: [{ run: () => dataforseo.renderedPage(fakeCostContext().ctx, { url: "https://example.com/", freshnessDays: 7 }), sent: ["POST /v3/on_page/instant_pages", "POST /v3/on_page/raw_html"] }],
     placeLocation: [{ run: () => dataforseo.placeLocation({ place: { name: "Austin" }, country: "US" }), sent: ["GET /v3/serp/google/locations/us"] }],
+    placeNames: [{ run: () => dataforseo.placeNames("DE"), sent: ["GET /v3/serp/google/locations/de"] }],
   };
 
   it("a keyword with an operator is refused at 0¢ with nothing sent; a plain one is sent", async () => {
