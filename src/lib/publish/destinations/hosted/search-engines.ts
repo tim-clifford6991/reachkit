@@ -185,7 +185,7 @@ export async function readWaitingPages(a: { siteId: string; now: Date; startedMs
   try {
     const untilMs = (a.startedMs ?? Date.now()) + GSC_INSPECT.askMs;
     const { id: destinationId, host, siteUrl, verification } = await propertyOf(a.siteId);
-    const { left: owed = [], ...held } = verification.google ?? {};
+    const { left: owed = [], ...held }: Partial<NonNullable<SearchVerification["google"]>> = verification.google ?? {};
     const account = (a.deps?.accounts ?? gscPool().accounts).find((candidate) => candidate.client_email === held.account);
     if (destinationId === null || siteUrl === null || account === undefined || held.sitemapAt === undefined) return;
     const db = dbAdmin();
