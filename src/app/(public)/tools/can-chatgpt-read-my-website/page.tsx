@@ -97,7 +97,8 @@ function Stopped(p: { kind: "shut" | "empty"; found: Readable; site: string; hos
         <TriangleAlert size={20} strokeWidth={1.75} aria-hidden />
         <span className="min-w-0 whitespace-pre-line wrap-anywhere">{copy(`tools.readable.${p.kind}.line`, { host: p.host, ...p.found.shut })}</span>
       </p>
-      <Readers readers={p.found.readers} host={p.host} />
+      {/* A page with no text is empty to every reader, so a rule that lets one in must not read as fine. */}
+      {p.kind === "shut" ? <Readers readers={p.found.readers} host={p.host} /> : null}
       <Note />
     </section>
   );
