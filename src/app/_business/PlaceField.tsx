@@ -176,7 +176,6 @@ export function PlaceField(p: {
         ))}
       </ul>
       <p role="status" className={finding || unlisted ? "flex items-center gap-2 text-sm text-base-content/70" : "sr-only"}>
-        {finding ? <span className="loading loading-spinner loading-xs" aria-hidden /> : null}
         {finding ? w["setup.place.finding"] : unlisted ? w["setup.place.unlisted"] : towns.length > 0 ? fill(w["setup.place.found"], { n: String(towns.length) }) : null}
       </p>
       {refused ? (
