@@ -1,4 +1,4 @@
-// SPEC §6 *One URL per question*: one small-tier call a pass says of each near pair of searches whether one page answers
+// SPEC §6 *One URL per question*: one judgement-tier call a pass says of each near pair of searches whether one page answers
 // both; the collapse joins by it. It cannot add, drop or re-target a search, and no answer is no judgement.
 import { z } from "zod";
 import type { CostContext } from "@/lib/costs";
@@ -48,7 +48,7 @@ export async function judgeSameQuestion(
       topics: heads.map((head) => ({ ...entry(head), with: shown.flatMap((at, n) => (a.pairs[at]![0] === head ? [{ i: n + 1, ...entry(a.pairs[at]![1]) }] : [])) })),
     },
     schema: SAME_QUESTION_SCHEMA,
-    tier: "haiku",
+    tier: "sonnet",
   });
   if (answer.kind === "unmeasured") return null;
   const said = new Map([...answer.value.verdicts.matchAll(/(\d+)\W*([yn])/gi)].map(([, n, verdict]) => [Number(n), verdict!.toLowerCase() === "y"] as const));

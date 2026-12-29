@@ -222,7 +222,8 @@ export const INFERENCE_MAX_OUTPUT_TOKENS = Object.freeze({
   /** Each claim of that page, ~70 each, at most about fifty: cut off, the page would have no check. */
   "first-page.check": 3600,
   "question-phrasing": 800,
-  /** `{ verdicts }`, "12n " a pair at ~5 tokens, over at most `SAME_QUESTION_PAIRS` (100): ~550, never cut off. */
+  /** `{ verdicts }`, "12n " a pair at ~5 tokens, over at most `SAME_QUESTION_PAIRS` (100): ~550, never cut off.
+   *  About 2¢ reserved at the Sonnet price. */
   "topic-same-question": 768,
   /** `{ scores: { i, fit, fact, angles }[], subjects }` over at
    *  most `TOPIC_FIT.maxCandidates` searches: ~21 a score as the model writes
@@ -303,15 +304,12 @@ export const INFERENCE_MAX_OUTPUT_TOKENS = Object.freeze({
 export const INFERENCE_TEMPERATURE: Readonly<Partial<Record<keyof typeof INFERENCE_MAX_OUTPUT_TOKENS, number>>> =
   Object.freeze({
     "topic-buyer-searches": 0,
-    // A pair asked twice is answered alike, as its answer is kept.
-    "topic-same-question": 0,
     // The same page read twice says the same thing about the business.
     "site-knowledge": 0,
   });
 
 /** A call site whose whole call may outlast its tier's `INFERENCE_TIMEOUT_MS`, in milliseconds; none is on the free path. */
 export const INFERENCE_SITE_TIMEOUT_MS: Readonly<Partial<Record<keyof typeof INFERENCE_MAX_OUTPUT_TOKENS, number>>> = Object.freeze({
-  "topic-same-question": 20_000,
   "topic-buyer-searches": 20_000,
   "generate.news_fit": 20_000,
 });
