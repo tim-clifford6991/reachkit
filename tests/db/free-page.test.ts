@@ -359,7 +359,6 @@ it("a page the owner makes for a contact is written from the question picked, op
   expect([bought(), told.filter(([scan]) => scan === id)]).toEqual([1, [[id, "Other?"]]]);
   expect(await resolveFirstPage(id)).toMatchObject({ kind: "flow", email: null, standing: { kind: "page" } });
   expect(await mine()).toMatchObject({ state: "ready", openedAt: null, paid: false });
-  // A visitor's own visit is no link, and the page of a contact is no lead of theirs.
   expect(await ownersLink(await visit("contact.com", "net-owner"))).toBeNull();
   expect([sendCalls.length, one("select count(*) from leads;")]).toEqual([mails, leads]);
   // A second link to the same website reads the page of the first, which outlives its own time for it.
