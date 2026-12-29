@@ -35,8 +35,8 @@ export async function readStands(siteId: string, readAt: Date | null, now: Date 
 /** What the card draws: `null`, and no button, where a press would read nothing. */
 export async function readAgainOffer(a: { siteId: string; domain: string; readAt: Date | null }): Promise<ReadStands | null> {
   if (isTestCustomer(a.domain)) return null;
-  const { heldForReread } = await import("./knowledge/refresh");
-  return (await heldForReread(a)) === null ? null : readStands(a.siteId, a.readAt);
+  const { canReread } = await import("./knowledge/refresh");
+  return (await canReread(a)) ? readStands(a.siteId, a.readAt) : null;
 }
 
 /** Queues today's one re-read. The press is stored after the send, so a send that failed can be pressed again; the event's key keeps two presses at once to one read. */

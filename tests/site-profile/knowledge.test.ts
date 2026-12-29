@@ -24,7 +24,7 @@ const { NO_KNOWLEDGE, founderAnswers } = await import("../../src/lib/site-profil
 const { promptProfile } = await import("../../src/lib/generate/voice/profile-block");
 const { textRowOf } = await import("../../src/lib/measure/text-store");
 const { buildKnowledge } = await import("../../src/lib/site-profile/knowledge/build");
-const { refreshKnowledge } = await import("../../src/lib/site-profile/knowledge/refresh");
+const { canReread, refreshKnowledge } = await import("../../src/lib/site-profile/knowledge/refresh");
 const { confirmedForWriting } = await import("../../src/lib/generate/voice/confirmed");
 const { allowedFacts, readAllFacts } = await import("../../src/lib/generate/pipeline/grounding");
 
@@ -351,6 +351,13 @@ describe("before a day's page is written, the facts are the site's own today", (
     live[OFFER] = answer;
     await refresh();
     expect([await handed(), llmMock.mock.calls.length]).toEqual([before, 0]);
+  });
+
+  it("the button is drawn where a press finds a page, and never for a site only a browser can draw", async () => {
+    const button = () => canReread({ siteId: "site-1", domain: "example.com" });
+    expect(await button()).toBe(true);
+    for (const row of db.rows("fetch_text")) row.text = "";
+    expect(await button()).toBe(false);
   });
 
   it("what the customer removed, switched off or wrote stays theirs", async () => {
