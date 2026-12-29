@@ -237,7 +237,8 @@ export const INFERENCE_MAX_OUTPUT_TOKENS = Object.freeze({
   /** `{ scores: { i, fit, fact, angles }[], subjects }` over at
    *  most `TOPIC_FIT.maxCandidates` searches: ~21 a score as the model writes
    *  it, and ~60 an angle, two on at most `TOPIC_FIT.titled` 3s, so
-   *  about 4,300 at 80, and ~3 an index in `subjects`, ~500 with its names. Bounded by `TYPING_RESERVE_C`. */
+   *  about 4,300 at 80, and ~3 an index in `subjects`, ~500 with its names. A business of one
+   *  place is answered at ~50 a score, `TOPIC_FIT.placedCandidates` at a time. Bounded by `TYPING_RESERVE_C`. */
   "topic-fit": 5120,
   /** `{ titles: { i, angles }[] }` over a committed week's untitled new pages, at most `PLAN_DEPTH` (10): ~60 an
    *  angle, two each, ~1,300 at 10. About 3¢ reserved at the Sonnet price, under `CAPS.WEEK_C`. */

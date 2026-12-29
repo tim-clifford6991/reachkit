@@ -5,7 +5,8 @@
 // and no count bounds the top: the ranking orders the topics. A new topic of
 // 2 or 3 from none of the buyer's needs names the knowledge-base passage that ties it to the business, and one naming none it was shown is stored as 1. The model
 // cannot add, drop or change a search. A search left unscored always comes back with why.
-import type { Language, Locale } from "@/lib/locale/locales";
+import { COUNTRIES, listedRegion, type Language, type Locale, type Place } from "@/lib/locale/locales";
+import { folded, namesPlace, REGION_CODES } from "@/lib/locale/place";
 import type { FitFact, KnowledgeDigest } from "@/lib/site-profile/knowledge/read";
 import { z } from "zod";
 import { TOPIC_FIT } from "@/lib/config/constants";
@@ -14,7 +15,6 @@ import { llm } from "@/lib/llm";
 import type { MarketConclusion } from "@/lib/market/infer/types";
 import { BUSINESS_KINDS } from "@/lib/market/kinds";
 import type { NeedRows } from "@/lib/market/questions/market-set";
-import { localTo } from "@/lib/market/questions/measured";
 import type { Profile } from "@/lib/market/questions/profile";
 import { clusterKey, queryKey } from "../cluster";
 import type { BusinessFit, TopicSource } from "../types";
@@ -22,20 +22,33 @@ import { ANGLE_ASK, ANGLE_PATTERNS, ANGLE_SCHEMA, pickAngle, type ProposedAngle,
 
 export const FIT_CALL_SITE = "topic-fit";
 
+const SCORE_SCHEMA = z.strictObject({
+  i: z.number().int(),
+  fit: z.number().int().min(0).max(3),
+  fact: z.number().int().nullable(),
+  angles: z.array(ANGLE_SCHEMA),
+});
 const FIT_SCHEMA = z.strictObject({
-  scores: z.array(
-    z.strictObject({
-      i: z.number().int(),
-      fit: z.number().int().min(0).max(3),
-      fact: z.number().int().nullable(),
-      angles: z.array(ANGLE_SCHEMA),
-    })
-  ),
+  scores: z.array(SCORE_SCHEMA),
   // Required of the model; an answer without it still scores.
   subjects: z.array(z.strictObject({ name: z.string(), searches: z.array(z.number().int()) })).default([]),
 });
+/** For a business of one place: where each search is, whose business it names and who asks it, answered before its score so the score follows from them. Asked of
+ *  every search, as the model leaves some out when it has to look up which are a need's; read only for a need's. */
+const PLACED_SCHEMA = FIT_SCHEMA.extend({
+  scores: z.array(z.strictObject({
+    ...SCORE_SCHEMA.pick({ i: true }).shape,
+    where: z.string(),
+    names: z.enum(["ours", "another", "none"]),
+    business: z.string(),
+    askers: z.array(z.enum(["buyer", "student", "job_seeker", "trade", "unrelated"])),
+    ...SCORE_SCHEMA.omit({ i: true }).shape,
+  })),
+});
+type PlacedAnswer = z.infer<typeof PLACED_SCHEMA>;
+type FitAnswer = Omit<PlacedAnswer, "scores"> & { scores: (z.infer<typeof SCORE_SCHEMA> & Partial<Pick<PlacedAnswer["scores"][number], "names" | "business" | "askers">>)[] };
 
-const taskIn = (language: Language, titled: number, needs: boolean): string => [
+const taskIn = (language: Language, titled: number, needs: boolean, placed: boolean): string => [
   "Score each search's business fit for this product, 0 to 3: what a page answering it is worth to this business's own buyer, `market.buyer`.",
   "3 — the searcher would buy this product instead of what the top results list. The product's category for its own buyer, its price, a guide to a buying decision in the product's own category (its types, how they differ, what to look for, what it costs, mistakes to avoid, how to choose), or the exact problem the product exists to solve end to end.",
   "2 — this buyer needs it solved around what the business sells, and the business knows the answer from its work, but they are not yet choosing a product like it. The product need not be the answer.",
@@ -49,6 +62,7 @@ const taskIn = (language: Language, titled: number, needs: boolean): string => [
   "Score each search on its own against this scale, never against the other searches. Between two scores, give the lower.",
   `For each search scored 2 or 3${needs ? " that is in none of `needs`" : ""}, give \`fact\`: the \`i\` of the \`product.knowledge\` passage that ties this need or this buyer to the business: what it sells, does or knows. ${needs ? "Such a search" : "A search"} no passage ties to it is 1 at most. For 0 and 1${needs ? ", and for every search in `needs`" : ""}, null.`,
   ...(needs ? ["`needs` holds what was already named as something this buyer has to solve, each with the `i` of its `searches`. Judge those as one group: each is at least a 2 and needs no passage, as the need was read from what the business sells. Only a search that itself belongs to somebody else, such as a student, a job seeker or another trade, or that is about another subject, is still 1 or 0. Searches of one need that ask the same thing get one score."] : []),
+  ...(needs && placed ? ["`place` is the one town the business serves, in its country. For every search give `where`, `names`, `business` and `askers` before its score. `where`: the place the search says, written out in full as town, state or region, country, reading each word beside the town's name, short forms too, as part of the place (\"portland me\" is Portland, Maine, United States). An entry's `after` is what follows the town's name in it, a state's short form written out: where it is a state, region or country, it is the one the town is in; empty where it says none. `names`: `another` where `where` is any other town, area or country, a town of the same name elsewhere included; `ours` where it is `place` or a part of it; `none` where it is empty, or only the region or country `place` is in. `business`: the shop, chain, supermarket or other provider the search names, copied from it, where that is not this business; empty where it names none, or only the maker or brand of a product this business works with. `askers` is about people, not the subject: everybody who would type it, not only the likeliest. `buyer` is among them where somebody who is `market.buyer` would, a small, practical or early question about what the business works with included; then `student`, `job_seeker` and `trade`. `unrelated`, alone, where it has nothing to do with what the business works with. A search of `needs` that is `another`, or whose `business` is not empty, is 1 at most, whatever its need; any other search of `needs` with `buyer` among its `askers` is at least a 2, also where two scores seem possible."] : []),
   ...(titled === 0 ? ["Give no angles."] : [`For each search scored 3, the first ${titled} of them, give \`angles\`: ${ANGLE_ASK.pages}`, `${ANGLE_ASK.title(language)} For every other search, no angles.`]),
   "Last, put the index of every search, and of every entry of `others`, in one group of `subjects`: what the searcher is trying to sort out, named in one to four plain words. Rewordings, lists, comparisons, prices and named products of one kind of thing are one subject. Another problem, task or kind of help is another subject, also where this product answers both. Use a name in `named` word for word where one fits. `others` get no score.",
 ].join(" ");
@@ -72,6 +86,15 @@ export interface FitJudgement {
   angle: TopicAngle | null;
   fact: FitFact | null; // The passage that ties a new topic of fit 2 or 3 to the business.
   subject?: string; // The subject it was grouped under; absent where the answer grouped it under none.
+}
+
+/** What a search says after the place's name, a state's short form written out, as the model drops one it takes for a slip: "alabama" in
+ *  "boiler repair sheffield al". A short form that is also the business's own country's ("berlin de") stands. */
+function afterPlace(search: string, place: Place, country: string): string {
+  const words = folded(search).split(" ");
+  const end = words.findIndex((_, i) => namesPlace(words.slice(0, i + 1).join(" "), place));
+  const after = end === -1 ? "" : words.slice(end + 1).join(" ");
+  return after === country.toLowerCase() ? after : (REGION_CODES[after] ?? after);
 }
 
 /** The scores as stored: one per index shown, a new topic of 2 or 3 from no need, naming no passage shown, held at 1. Pure. */
@@ -117,19 +140,20 @@ interface FitAsk {
 }
 
 /** Fit for each of `searches`, by its index; a search is in `fits` or in `unscored`, never in neither.
- *  One call holds `TOPIC_FIT.maxCandidates`, and only a larger `max` buys another. */
+ *  One call holds `TOPIC_FIT.maxCandidates`, or `placedCandidates` for a business of one place with needs; more searches than that, or a larger `max`, buy another. */
 export async function judgeFit(c: CostContext, a: FitAsk): Promise<FitRead> {
   const fits = new Map<number, FitJudgement>(), unscored = new Map<number, string>(), others = new Map<number, string>();
   const end = Math.min(a.searches.length, a.max ?? TOPIC_FIT.maxCandidates);
-  for (let at = 0; at < end; at += TOPIC_FIT.maxCandidates) {
+  const size = a.locale?.place !== undefined && (a.needs ?? []).length > 0 ? TOPIC_FIT.placedCandidates : TOPIC_FIT.maxCandidates;
+  for (let at = 0; at < end; at += size) {
     const named = [...new Set([...(a.named ?? []), ...others.values(), ...[...fits.values()].flatMap((judged) => judged.subject ?? [])])];
-    const read = await judgeBatch(c, { ...a, named, others: at === 0 ? (a.others ?? []) : [], searches: a.searches.slice(at, Math.min(end, at + TOPIC_FIT.maxCandidates)) });
+    const read = await judgeBatch(c, { ...a, named, others: at === 0 ? (a.others ?? []) : [], searches: a.searches.slice(at, Math.min(end, at + size)) });
     read.others.forEach((subject, i) => others.set(i, subject));
     read.fits.forEach((judged, i) => fits.set(at + i, judged));
     read.unscored.forEach((why, i) => unscored.set(at + i, why));
     // A batch that ran out of time twice leaves the rest for the next pass, as the step holding every batch has a clock too.
     if (read.fits.size === 0 && read.unscored.get(0) === "timeout") {
-      for (let i = at + TOPIC_FIT.maxCandidates; i < end; i += 1) unscored.set(i, "timeout");
+      for (let i = at + size; i < end; i += 1) unscored.set(i, "timeout");
       break;
     }
   }
@@ -179,18 +203,23 @@ async function judgeBatch(c: CostContext, a: FitAsk): Promise<FitRead> {
           rivals: a.market.rivals.map((rival) => rival.name || rival.domain),
         };
 
-  // Need rows are read for the whole country, so a business of one place has only those naming it as its buyer's need, and none while its place is unknown.
+  // Need rows are read for the whole country, so a business of one place has them as its buyer's only while that place is known, to tell another's by.
   const place = a.locale?.place, kind = a.market?.kind;
-  const ofBuyer = (search: string) => (place === undefined ? kind !== undefined && !BUSINESS_KINDS[kind].placed : localTo(search, place));
-  const needsIn = (of: readonly number[]) => (a.needs ?? []).flatMap(({ need, rows }) => {
+  const region = place && listedRegion(place);
+  const needRows = place !== undefined || (kind !== undefined && !BUSINESS_KINDS[kind].placed) ? (a.needs ?? []) : [];
+  const needsIn = (of: readonly number[]) => needRows.flatMap(({ need, rows }) => {
     const keys = new Set([need, ...rows.map((row) => row.keyword)].map(queryKey));
-    const held = of.filter((i) => keys.has(queryKey(searches[i]!.query)) && ofBuyer(searches[i]!.query));
+    const held = of.filter((i) => keys.has(queryKey(searches[i]!.query)));
     return held.length === 0 ? [] : [{ need, searches: held }];
   });
-  const ask = (of: readonly number[], titled: number, needs = needsIn(of)) => llm(c, {
+  const afterOf = (search: string, asked: boolean) => {
+    const after = !asked || place === undefined ? "" : afterPlace(search, place, a.locale!.country);
+    return after === "" ? {} : { after };
+  };
+  const ask = (of: readonly number[], titled: number, needs = needsIn(of)) => llm<FitAnswer>(c, {
     site: FIT_CALL_SITE,
     input: {
-      task: taskIn(a.locale?.language ?? "en", titled, needs.length > 0),
+      task: taskIn(a.locale?.language ?? "en", titled, needs.length > 0, place !== undefined),
       product: {
         domain: a.domain,
         offering: a.profile?.offeringType ?? null,
@@ -198,12 +227,13 @@ async function judgeBatch(c: CostContext, a: FitAsk): Promise<FitRead> {
         ...(a.knowledge == null ? {} : { knowledge: a.knowledge.map((passage, i) => ({ i, about: passage.about, text: passage.text })) }),
       },
       market,
-      searches: of.map((i) => [i, searches[i]!] as const).map(([i, search]) => ({ i, search: search.query, source: search.source, ...(search.seen === true ? { seen: true } : {}), ...(search.ranks?.length ? { ranks: search.ranks } : {}) })),
+      searches: of.map((i) => [i, searches[i]!] as const).map(([i, search]) => ({ i, search: search.query, ...afterOf(search.query, needs.length > 0), source: search.source, ...(search.seen === true ? { seen: true } : {}), ...(search.ranks?.length ? { ranks: search.ranks } : {}) })),
       ...(needs.length === 0 ? {} : { needs }),
+      ...(needs.length === 0 || place === undefined ? {} : { place: { name: place.name, ...(region === undefined ? {} : { region }), country: COUNTRIES[a.locale!.country].location } }),
       others: others.map((search, k) => ({ i: searches.length + k, search })),
       named: a.named ?? [],
     },
-    schema: FIT_SCHEMA,
+    schema: needs.length === 0 || place === undefined ? FIT_SCHEMA : PLACED_SCHEMA,
     tier: "sonnet",
     ...(a.locale === undefined ? {} : { locale: a.locale }),
   });
@@ -220,7 +250,11 @@ async function judgeBatch(c: CostContext, a: FitAsk): Promise<FitRead> {
     }
     // A topic with a pattern the model made up is read as left out, so it is asked again beside the others left out.
     const scores = answer.value.scores.filter(({ angles }) => angles.every(({ pattern }) => ANGLE_PATTERNS.includes(pattern)));
-    for (const [i, judged] of fitsOf(scores, searches.map((search, i) => (ofNeeds.has(i) ? { ...search, need: true } : search)), a.knowledge ?? null, names)) if (missing.includes(i)) fits.set(i, judged);
+    // A search naming another place or business, or one the answer does not place, keeps the passage rule; any other the buyer asks for a need is
+    // at least a 2, except a 0, which is off the market.
+    const ours = new Set(scores.flatMap((score) => (place === undefined || ((score.names === "ours" || score.names === "none") && score.business?.trim() === "") ? [score.i] : [])));
+    const floored = scores.map((score) => (score.fit > 0 && score.askers?.includes("buyer") && ofNeeds.has(score.i) && ours.has(score.i) ? { ...score, fit: Math.max(score.fit, 2) } : score));
+    for (const [i, judged] of fitsOf(floored, searches.map((search, i) => (ofNeeds.has(i) && ours.has(i) ? { ...search, need: true } : search)), a.knowledge ?? null, names)) if (missing.includes(i)) fits.set(i, judged);
     for (const [i, name] of subjectsOf(answer.value.subjects)) if (!subjects.has(i)) subjects.set(i, name);
   }
   return read(fits, "left_out", subjects);

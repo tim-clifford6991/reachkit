@@ -112,6 +112,7 @@ export const BUYER_SEARCHES = Object.freeze({
  *  the week's own title call words the rest. `maxCandidates` bounds the call. */
 export const TOPIC_FIT = Object.freeze({
   gate: 1, top: 3, titled: 20, maxCandidates: 80,
+  placedCandidates: 40, // One call's for a business of one place, whose longer answer for 80 would be cut off.
 } as const);
 
 /** *Ranked by points*: a topic ranks behind one whose subject fewer pages of the week and of the last `recentPages`,

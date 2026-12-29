@@ -1,8 +1,7 @@
 // src/lib/locale/towns.ts — SPEC §6: the towns a founder picks from while typing, off the search vendor's free list as we keep it.
 import { unstable_cache } from "next/cache";
-import { REGION_CODES } from "@/lib/vendors/dataforseo/locations";
 import { COUNTRIES, type Country, type Place } from "./locales";
-import { folded, placeOf } from "./place";
+import { folded, placeOf, REGION_CODES } from "./place";
 
 /** How many towns are listed at once, and the letters it takes. */
 const LISTED = 8;
