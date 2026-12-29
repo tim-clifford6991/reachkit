@@ -171,7 +171,7 @@ export function HeadlineCard(p: { headline: string; home?: boolean }): React.JSX
           fontWeight: 800,
         }}
       >
-        {copy("meta.og.free")}
+        {copy("turn.banner")}
       </div>
     </Card>
   );

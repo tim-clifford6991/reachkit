@@ -28,7 +28,7 @@ export const OFFER_COPY = Object.freeze({
   // The offer banner's one line: the tag (its date without script), the message, which a phone starts at the price, and the ask.
   "offer.banner.left": "{left} left",
   "offer.banner.ends-on": "Ends {endsOn}",
-  "offer.banner.lead": "Get found on Google and ChatGPT for",
+  "offer.banner.lead": "Get found and mentioned by AI for",
   "offer.banner.line": "{price} a month, not {listPrice}:",
   "offer.banner.claim": "Claim your place",
   "offer.banner.standard": "Standard price {standardPrice}, now",
