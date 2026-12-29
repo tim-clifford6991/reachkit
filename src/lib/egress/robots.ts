@@ -204,6 +204,21 @@ function groupKey(
   return Object.hasOwn(record, "*") ? "*" : undefined;
 }
 
+/** The line that keeps a reader out, and the group it stands in: the reader's own token, lowercased, or `*`. */
+export interface RobotsBlock {
+  readonly agent: string;
+  readonly pattern: string;
+}
+
+/** The `Disallow` that decides `path` for a reader known by `tokens`; `null` where the document lets it in. */
+export function robotsBlock(policy: RobotsPolicy, tokens: readonly string[], path: string): RobotsBlock | null {
+  const agent = policy.rules === undefined ? undefined : groupKey(policy.rules, tokens);
+  if (agent === undefined) return null;
+  const at = path === "" ? ROOT_PATH : path;
+  const rule = deciding((policy.rules?.[agent] ?? []).map((group) => deciding(group, at)), at);
+  return rule === undefined || rule.allow ? null : { agent, pattern: rule.pattern };
+}
+
 /**
  * Whether this document lets a reader known by `tokens` fetch `path` — the
  * path and query of the address, as RFC 9309 §2.2.2 matches them.
@@ -221,10 +236,7 @@ export function robotsAllows(policy: RobotsPolicy, tokens: readonly string[], pa
     }
     return !policy.disallowsAll;
   }
-  const key = groupKey(policy.rules, tokens);
-  if (key === undefined) return true;
-  const at = path === "" ? ROOT_PATH : path;
-  return !disallows(deciding((policy.rules[key] ?? []).map((group) => deciding(group, at)), at));
+  return robotsBlock(policy, tokens, path) === null;
 }
 
 /** The `Crawl-delay` the group speaking to this reader declared, in

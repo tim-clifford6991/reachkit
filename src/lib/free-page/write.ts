@@ -52,8 +52,8 @@ export const dayIsFull = async (now: Date): Promise<boolean> => !(await hasRoom(
 /** Given up: a part of the last run may still be buying, so the next visitor waits that out too. */
 const givenUp = () => ({ notBefore: new Date(Date.now() + FREE_PAGE.claimStaleMinutes * 60_000).toISOString() });
 
-/** Writes the visitor's page where it is still owed, and says where it stands. */
-export async function writePage(visit: { id: string; domain: string }, now: Date): Promise<Standing> {
+/** Writes the visitor's page where it is still owed, or only finds its questions, and says where it stands. */
+export async function writePage(visit: { id: string; domain: string }, now: Date, upTo: "question" | "page" = "page"): Promise<Standing> {
   for (let read = 0; read < CLAIM_READS; read++) {
     const row = await pageRowFor(visit);
     if (row === null) {
@@ -77,12 +77,12 @@ export async function writePage(visit: { id: string; domain: string }, now: Date
       return { kind: "kept", notBefore };
     }
     const token = await claimPage(row);
-    if (token !== null) return run(row, token, visit, now);
+    if (token !== null) return run(row, token, visit, now, upTo);
   }
   throw new Error("free-page.writePage: the row kept changing");
 }
 
-async function run(row: PageRow, token: string, visit: { id: string; domain: string }, now: Date): Promise<Standing> {
+async function run(row: PageRow, token: string, visit: { id: string; domain: string }, now: Date, upTo: "question" | "page"): Promise<Standing> {
   const startedMs = Date.now();
   const record: FlowRecord = { ...row.record, rev: (row.record.rev ?? 0) + 1, startedAt: row.record.startedAt ?? now.toISOString() };
   // What the last run ended with is over.
@@ -102,7 +102,8 @@ async function run(row: PageRow, token: string, visit: { id: string; domain: str
       scanId: row.scanId,
       website: row.domain,
       ...(record.sentence === undefined ? {} : { sentence: record.sentence }),
-      upTo: "page",
+      ...(record.picked === undefined ? {} : { pick: record.picked }),
+      upTo,
       saved: record.saved ?? null,
       save: (saved) => keep({ saved }),
       onStage: (stage) => keep({ stages: withStage(record.stages ?? [], stage) }),
@@ -119,6 +120,10 @@ async function run(row: PageRow, token: string, visit: { id: string; domain: str
     if (result.kind === "page") {
       delete record.saved;
       await keep({ page: result.page }, "written");
+      break;
+    }
+    if (result.kind === "question") {
+      await keep({ choices: result.options }, "released");
       break;
     }
     if (result.kind !== "failed") throw new Error(`free-page.run: ended at ${result.kind}`);

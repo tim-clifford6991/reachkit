@@ -487,6 +487,7 @@ describe(`the signed-in account — ${routes.length} route(s)`, () => {
       "/app/costs",
       `/app/draft/${LIVE_DRAFT_ID}`,
       `/app/draft/${UNSEEN_DRAFT_ID}`,
+      "/app/free-pages",
       "/app/issues",
       "/app/pages",
       "/app/review",

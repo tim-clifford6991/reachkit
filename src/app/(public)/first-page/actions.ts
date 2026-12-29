@@ -7,6 +7,7 @@ import { headers } from "next/headers";
 import { redirect, RedirectType } from "next/navigation";
 import { FIRST_PAGE } from "@/lib/config/constants";
 import { refOf } from "@/lib/analytics/ref";
+import { ownersLink } from "@/lib/free-page/owners";
 import { flowOnly } from "@/lib/free-page/switch";
 import { enterWebsite, giveEmail, isOwn, OWN_KEY, ownPath, tellBusiness } from "@/lib/free-page/visit";
 import { leadStore, type LeadRow } from "@/lib/mail/leads/store";
@@ -101,7 +102,7 @@ export async function sendWords(leadId: string, because: string, _: Asked, form:
 
 /** Start: this page's checkout, with the email address filled in only for the person who gave it. */
 export async function startFreePage(leadId: string, form: FormData): Promise<void> {
-  const lead = await flowLead(leadId);
+  const lead = (await ownersLink(leadId)) ?? (await flowLead(leadId));
   const [{ offerAt, startCheckoutFrom }, { captureAfterResponse }, { finishedPage }] = await Promise.all([import("@/lib/account/checkout/session"), import("@/lib/analytics"), import("@/lib/free-page/store")]);
   const page = await finishedPage(lead.scan_id);
   if (page === null) redirect(`/first-page/${leadId}`);

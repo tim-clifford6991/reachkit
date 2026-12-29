@@ -396,7 +396,7 @@ export async function composeFlow(sample: FlowSample): Promise<PreviewMail> {
   const flow = await import("../../../src/lib/mail/templates/first-page/flow");
   const state = (await import("../../../src/lib/free-page/example")).exampleState("example-flow-page");
   if (state?.kind !== "flow" || state.standing.kind !== "page") throw new Error("the example page is gone");
-  const { page } = state.standing, lead = { id: "preview", email: state.email, domain: state.domain };
+  const { page } = state.standing, lead = { id: "preview", email: state.email ?? "", domain: state.domain };
   const href = flow.ownHref(lead.id, "#offer"), week = (topic: string) => composeMail({ kind: "nurture", ...flow.buildFlowWeek(lead, flow.weekTopics({ ...page, laterQuestions: [LATER] }).find((each) => each.topic === topic)!, SELLING_AT) });
   const note = (touch: 1 | 2 | 3, laterQuestions = page.laterQuestions ?? []) => composeMail({ kind: "nurture", ...flow.buildFlowNote({ lead, touch, at: SELLING_AT, page: { ...page, laterQuestions } })! });
   switch (sample) {

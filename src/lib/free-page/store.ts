@@ -9,6 +9,8 @@ import type { NetworkKey } from "@/lib/scan/admission";
 import { DAY_MS } from "@/lib/scan/weekly/week";
 
 export const TIER = "first_page";
+/** `came_from` of a visit the owner made for a contact. No form can store it: what a visitor came from starts with a slash. */
+export const OWNERS = "owner";
 const UNIQUE_VIOLATION = "23505";
 
 /** `scans.first_page`: plain JSON, written whole by the one run that holds the row. */
@@ -31,6 +33,9 @@ export interface FlowRecord {
   rev?: number;
   failure?: FirstPageFailure;
   page?: FirstPage;
+  /** What the owner may have written, and which of it they picked. */
+  choices?: string[];
+  picked?: string;
 }
 
 /** The row that holds a website's page, or is to. */

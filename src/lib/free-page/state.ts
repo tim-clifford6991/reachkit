@@ -13,8 +13,8 @@ export type FlowState =
       leadId: string;
       scanId: string;
       domain: string;
-      /** The lead's address, for the person who gave it alone (`isOwn`). */
-      email: string;
+      /** The lead's address, for the person who gave it alone (`isOwn`); `null` on a page the owner made for a contact. */
+      email: string | null;
       /** Written from the visitor's own words, the website never read. */
       words: boolean;
       standing: Standing;
@@ -42,8 +42,11 @@ export async function soldAs(lead: Pick<LeadRow, "scan_id" | "domain">): Promise
   return own == null || !data.some((site) => site.id === own) || (await accessCause(own)) === "ended" ? "taken" : own;
 }
 
+/** Whose link it is: a lead's, or a contact's the owner made it for. */
+export type LinkOf = Pick<LeadRow, "id" | "scan_id" | "domain"> & { readonly email: string | null };
+
 /** The state, or the site it was bought as once that is set up. */
-export async function flowStateOf(lead: LeadRow, now: Date): Promise<FlowState | { kind: "site"; siteId: string }> {
+export async function flowStateOf(lead: LinkOf, now: Date): Promise<FlowState | { kind: "site"; siteId: string }> {
   const siteId = await soldAs(lead);
   if (siteId === "taken") return { kind: "taken", domain: lead.domain };
   if (siteId !== null) return (await setUp(siteId)) ? { kind: "site", siteId } : { kind: "setup", domain: lead.domain, first: await pageGoesFirst(siteId).catch(() => false) };

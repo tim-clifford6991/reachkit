@@ -19,13 +19,19 @@ export interface Passage {
   words: string;
 }
 
-export interface Chosen {
+/** A question with what its page is written from. */
+interface Candidate {
   question: string;
   title: string;
   passages: Passage[];
+}
+
+export interface Chosen extends Candidate {
   /** What a stranger can check of the business, each where it stands; absent on a choice kept before it was read. */
   proof?: Passage[];
   nextQuestions: string[];
+  /** What each of `nextQuestions` would be written from; absent on a choice kept before it was. */
+  next?: Candidate[];
   laterQuestions: NonNullable<FirstPage["laterQuestions"]>;
   business: FirstPageBusiness;
 }
@@ -196,6 +202,15 @@ export function judged(proposed: readonly Proposed[], verdicts: readonly Judgeme
   });
 }
 
+/** The choice with one of its next questions in the best one's place. */
+export function withPick(chosen: Chosen, pick: Candidate): Chosen {
+  const { question, title, passages } = chosen;
+  const next = [{ question, title, passages }, ...(chosen.next ?? []).filter((each) => each !== pick)];
+  return { ...chosen, ...pick, next, nextQuestions: next.map((each) => each.question) };
+}
+
+const candidateOf = (each: Verdict): Candidate => ({ question: each.question.trim(), title: each.title.trim(), passages: each.facts });
+
 const WHY: Readonly<Record<NonNullable<Verdict["refused"]>, string>> = {
   advice: "asks for advice, not for a business", not_theirs: "about another business its pages show", partly: "the pages say only a part of it, or something wider", ask_first: "the pages only let it say to ask first", answered: "a page of the website is about it", dated: "true only for a time",
   unsupported: "the pages do not say so of the very thing asked for", unjudged: "not judged", repeats: "the same need as another",
@@ -244,7 +259,7 @@ export async function chooseQuestion(c: CostContext, site: SiteRead): Promise<Me
   const best = open[0] ?? verdicts.filter((each) => each.refused === "partly").sort((a, b) => b.rank - a.rank)[0];
   return measured({
     verdicts,
-    chosen: best === undefined ? null : { question: best.question.trim(), title: best.title.trim(), passages: best.facts, proof, nextQuestions: open.slice(1, 3).map((each) => each.question.trim()), laterQuestions: open.slice(3).map((each) => ({ question: each.question.trim(), words: each.facts[0]!.words, url: site.told ? null : each.facts[0]!.url })), business: businessOf(site, first.value.business) },
+    chosen: best === undefined ? null : { ...candidateOf(best), proof, nextQuestions: open.slice(1, 3).map((each) => each.question.trim()), next: open.slice(1, 3).map(candidateOf), laterQuestions: open.slice(3).map((each) => ({ question: each.question.trim(), words: each.facts[0]!.words, url: site.told ? null : each.facts[0]!.url })), business: businessOf(site, first.value.business) },
   }, new Date());
 }
 

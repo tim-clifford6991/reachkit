@@ -10,7 +10,7 @@ import { parseDomain } from "@/lib/scan/domain";
 import { isTestCustomer } from "@/lib/test-customer/mark";
 import { askChatGpt } from "./chatgpt";
 import { briefOf, writeFirstPage, type Brief, type Written } from "./page";
-import { chooseQuestion, type Chosen } from "./question";
+import { chooseQuestion, withPick, type Chosen } from "./question";
 import { otherScript, readSite, toldSite, type SiteRead } from "./read";
 import type { ChatGptAnswer, FirstPageFailure, FirstPageInput, FirstPageResult, FirstPageStage } from "./types";
 
@@ -79,10 +79,16 @@ async function run(c: CostContext, a: FirstPageInput, domain: string): Promise<F
     if (read.value.chosen === null) return failure("no_question", "Every question this website has facts for is answered by one of its pages, or it holds too few facts to answer one.", "no", c.spentCents());
     await keep({ chosen: read.value.chosen });
   }
+  const pick = kept.chosen!.next?.find((each) => each.question === a.pick);
+  if (pick !== undefined) {
+    // What was made for the other question is not this one's.
+    for (const part of ["brief", "chatgpt", "page"] as const) delete kept[part];
+    await keep({ chosen: withPick(kept.chosen!, pick) });
+  }
   const chosen = kept.chosen!;
   const { question, nextQuestions, business } = chosen;
   await tell({ done: "question", question, pagesChecked: pages });
-  if (a.upTo === "question") return { kind: "question", question, nextQuestions, business, cents: c.spentCents() };
+  if (a.upTo === "question") return { kind: "question", question, nextQuestions, options: [question, ...(chosen.next ?? []).map((each) => each.question)], business, cents: c.spentCents() };
 
   if (kept.brief === undefined) await keep({ brief: briefOf(site, chosen, now()) });
   const asking = (async () => {
