@@ -241,10 +241,12 @@ export const INTENT_MATCH = Object.freeze({ share: 0.4, words: 2 });
 
 /** The points each part is worth ("all as recommended"). A part that does not apply is not stored. */
 export const POINTS = Object.freeze({
-  fit: { 3: 3, 2: 1 } as Readonly<Record<number, number>>,
-  demand: { measured: 2, asked: 1 },
+  topFit: 1,
+  /** A point for each of these monthly volumes a measured search reaches; one only seen asked keeps `asked`. */
+  demand: { steps: [WRITE_VOLUME_FLOOR_PER_MONTH, 100, 1000], asked: 1 },
   rising: 2,
-  outsized: -2,
+  /** One too big for the site loses `alone`, or, where buyers search or ask for it, whatever its demand is over `keeps`. */
+  outsized: { alone: -1, keeps: 1 },
   noFootprint: -2,
   works: 1,
   notWorkingHere: -1,

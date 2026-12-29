@@ -391,8 +391,9 @@ export type PointPart = "fit" | "demand" | "ai_gap" | "rising" | "timely" | "lin
 /** `opportunities.plan_reason`: the points a committed row ranked by, the parts they sum from, and the rule that placed it. */
 export interface PlanReason {
   points: number;
-  /** A `works_here` or `not_working_here` part stores the subject or content type it was judged on and the live pages it counted. */
-  parts: { part: PointPart; n: number; kind?: ContentType; subject?: string; working?: number; notMoving?: number }[];
+  /** A `works_here` or `not_working_here` part stores the subject or content type it was judged on and the live pages it counted; a
+   *  `fit` part the fit judged and a `demand` part the volume measured, which weeks committed before them read off `n`. */
+  parts: { part: PointPart; n: number; fit?: number; volume?: number; kind?: ContentType; subject?: string; working?: number; notMoving?: number }[];
   rule: PlaceRule | null;
   /** What the commit read of its research: `queued` where none is cached, `short` under its type's pass mark, by part. */
   research?: { state: "met" | "at_margin" | "queued" | "short"; R: number | null; Q: number | null; F: number | null; estWords: number | null; urls: string[]; short?: string[] };
