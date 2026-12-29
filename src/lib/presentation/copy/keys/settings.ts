@@ -47,7 +47,9 @@ export const SETTINGS_COPY = Object.freeze({
   "settings.business.lead": "Change any line. Your next page follows it.",
   // The group heads.
   "settings.business.job": "What you do",
-  "settings.business.offering": "Kind of business",
+  "settings.business.group.buyers": "Your Buyers",
+  "settings.business.group.offer": "What You Offer",
+  "settings.business.unread": "We haven’t read your website yet. You can fill in any line yourself.",
   "settings.business.products": "What you sell",
   "settings.business.claims": "What you promise",
   "settings.business.audienceTerms": "Who you serve",
@@ -105,7 +107,6 @@ export const SETTINGS_COPY = Object.freeze({
   "settings.tab.business": "Your Business",
   "settings.tab.pages": "Pages",
 
-  "settings.market.title": "Your Site and Market",
   "settings.market.domain": "Your website",
   "settings.market.your-market": "Your market",
   // What a pass reads for this market, from the same stored rows the Competitors tab reads. A
@@ -131,8 +132,6 @@ export const SETTINGS_COPY = Object.freeze({
   "settings.market.saved.moved": "Saved, and we check your new website next. Your line to paste has changed: find it on Overview.",
   "settings.market.saved.monday": "Saved, and we check it on {date}. We check one change in any 7 days.",
   "settings.market.saved.moved-monday": "Saved, and we check your new website on {date}. Your line to paste has changed: find it on Overview.",
-  // The weekday is the weekly pass's own, read off the next check, never written in.
-  "settings.market.checked": "Checked every {day}: {searches} searches, {questions} questions to AI, {competitors} competitors",
   "settings.market.next": "Next check {date}",
   // `saveDomain` answers `unreachable` for a value that is
   // not a registrable domain and for one that does not resolve — one refusal, because the
@@ -170,6 +169,8 @@ export const SETTINGS_COPY = Object.freeze({
   "settings.competitors.row": "On Google’s first page {google} · In AI answers to your market’s questions {ai}",
   "settings.competitors.you.line": "You, for comparison: on Google’s first page {google} · AI answers to your market’s questions {ai}",
   "settings.competitors.leaders": "Market leaders, far larger than you: {names}.",
+  // The weekday is the weekly pass's own, read off the next check, never written in.
+  "settings.competitors.checked": "Checked every {day}: {searches} searches, {questions} questions to AI. Next check {date}.",
   "settings.competitors.none-yet": "No competitors yet. Comparison begins when you add one.",
   // `addRival`'s own five refusals, one sentence each. The rules are `setup/rivals.ts`'s but the
   // sentences are this screen's: `setup.competitors.refused.*` speaks to a founder part-way through

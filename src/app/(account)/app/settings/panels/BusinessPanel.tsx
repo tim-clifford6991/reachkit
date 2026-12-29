@@ -1,18 +1,21 @@
-// SPEC §4 *Your business*: "What We Know About Your Business" as one line per answer, each changed in its own dialog. The
-// customer's corrections choose the next pass's searches and write the pages (`profileWithEdits`).
+// SPEC §4 *Your business*: "What We Know About Your Business" as one picture: who the business is, its buyers and what it
+// offers, each answer changed in its own dialog. The customer's corrections choose the next pass's searches and write the pages (`profileWithEdits`).
 "use client";
 
 import type React from "react";
+import { Fragment } from "react";
 import { KNOWLEDGE_BASE } from "@/lib/config/constants";
 import { fill } from "@/lib/presentation/copy/fill";
 import type { BusinessList, BusinessProfile } from "@/lib/site-profile/business/types";
 import { FOUNDER_QUESTIONS, type FounderAnswers, type KnowledgeBase } from "@/lib/site-profile/knowledge/types";
+import { SiteMark } from "@/ui/SiteMark";
 import { QUESTION_COPY } from "../questions";
 import { rewordBusinessJobAction, saveBusinessListAction, saveFounderAnswersAction } from "../business-actions";
 import type { BusinessScreen, Line } from "../business-screen";
 import { EditDialog, fromSetting, listChange, StagedList, TextField } from "../EditDialog";
-import { CARD, CARD_BODY, CARD_FOOT, CARD_LEAD, CARD_TITLE } from "../frame";
+import { CARD, CARD_BODY, CARD_FOOT, CARD_TITLE } from "../frame";
 import { useLanding } from "../landing";
+import type { SettingsModel } from "../model";
 import {
   BUSINESS_ANSWER_FIELD,
   BUSINESS_ITEM_FIELD,
@@ -20,6 +23,7 @@ import {
   BUSINESS_LIST_FIELD,
   BUSINESS_REMOVED_FIELD,
 } from "../panel-state";
+import { CategoryDialog, DomainDialog, WhereDialog } from "./MarketDialogs";
 import { SettingLine } from "./SettingRow";
 import type { BusinessWords, ListWords } from "../words";
 
@@ -99,64 +103,110 @@ function ThingsDialog(p: { label: string; answers: FounderAnswers; words: Busine
   );
 }
 
+/** One group of the card: its head, then its lines. */
+function Group(p: { title: string; children: React.ReactNode }): React.JSX.Element {
+  return (
+    <section className="mt-2 flex min-w-0 flex-col">
+      <h3 className="text-base font-bold">{p.title}</h3>
+      <div className="flex min-w-0 flex-col">{p.children}</div>
+    </section>
+  );
+}
+
 export function BusinessPanel(p: {
-  read: NonNullable<BusinessScreen["read"]>;
+  business: NonNullable<BusinessScreen["business"]>;
+  hasLogo: boolean;
+  category: string;
+  overridden: boolean;
+  place: string | null;
+  locale: SettingsModel["locale"];
+  alsoServes: number | undefined;
   /** The website's re-read, drawn on its own reads. */
   readAgain: React.ReactNode;
-  profile: BusinessProfile;
-  knowledge: KnowledgeBase;
-  answers: FounderAnswers;
+  /** What the lines' dialogs open on; `null` where the website's reading failed to load, whose lines are then not drawn. */
+  stored: { profile: BusinessProfile; knowledge: KnowledgeBase; answers: FounderAnswers } | null;
   words: BusinessWords;
 }): React.JSX.Element {
   const w = p.words;
+  const { business, stored } = p;
+  const { read } = business;
   useLanding();
-  const job = p.profile.job?.text ?? "";
   function action(line: Line): React.ReactNode {
     if (!line.change) return null;
+    if (line.id === "category") return <CategoryDialog label={line.label} category={p.category} overridden={p.overridden} words={w} />;
+    if (line.id === "place") return <WhereDialog label={line.label} place={p.place} locale={p.locale} unplaced={business.unplaced} alsoServes={p.alsoServes} words={w} />;
+    if (stored === null) return null;
     switch (line.id) {
-      case "job":
-        return (
-          <EditDialog
-            label={line.label}
-            lead={w["settings.business.lead"]}
-            testId="business-dialog-job"
-            save={async (form) => fromSetting(await rewordBusinessJobAction(form), w)}
-            words={w}
-          >
-            <TextField name={BUSINESS_JOB_FIELD} label={line.label} value={job} rows={3} />
-          </EditDialog>
-        );
       case "products":
       case "audienceTerms":
       case "claims":
-        return <ListDialog list={line.id} label={line.label} items={p.profile.lists[line.id].map((item) => item.text)} words={w} />;
+        return <ListDialog list={line.id} label={line.label} items={stored.profile.lists[line.id].map((item) => item.text)} words={w} />;
       case "asks":
-        return <AsksDialog label={line.label} knowledge={p.knowledge} words={w} />;
+        return <AsksDialog label={line.label} knowledge={stored.knowledge} words={w} />;
       case "things":
-        return <ThingsDialog label={line.label} answers={p.answers} words={w} />;
+        return <ThingsDialog label={line.label} answers={stored.answers} words={w} />;
       default:
         return null;
     }
   }
+  const row = (line: Line): React.JSX.Element => (
+    <SettingLine key={line.id} label={line.label} value={line.value} testId={`business-${line.id}`} action={action(line)} />
+  );
 
   return (
     <section className={CARD} data-testid="settings-business">
       <div className={CARD_BODY}>
-        <div className="flex min-w-0 flex-col">
-          <h2 className={CARD_TITLE}>{w["settings.business.title"]}</h2>
-          <p className={CARD_LEAD}>{w["settings.business.lead"]}</p>
+        <h2 className={CARD_TITLE}>{w["settings.business.title"]}</h2>
+        <div className="flex min-w-0 items-center gap-3" data-testid="business-domain">
+          <SiteMark domain={business.domain} hasLogo={p.hasLogo} size={40} />
+          <div className="min-w-0 grow">
+            {business.name === null ? null : <p className="font-bold wrap-anywhere">{business.name}</p>}
+            <p className="font-mono text-sm break-all text-base-content/70">{business.domain}</p>
+          </div>
+          <DomainDialog domain={business.domain} words={w} />
         </div>
-        <div className="flex min-w-0 flex-col">
-          {p.read.lines.map((line) => (
-            <SettingLine key={line.id} label={line.label} value={line.value} testId={`business-${line.id}`} action={action(line)} />
+        {read === null ? null : (
+          <div className="flex min-w-0 items-start gap-3" data-testid="business-job">
+            <p className={`min-w-0 grow wrap-anywhere ${read.job.kind === "empty" ? "text-sm text-base-content/70" : "text-base"}`}>{read.job.text}</p>
+            <EditDialog
+              label={w["settings.business.job"]}
+              lead={w["settings.business.lead"]}
+              testId="business-dialog-job"
+              save={async (form) => fromSetting(await rewordBusinessJobAction(form), w)}
+              words={w}
+            >
+              <TextField name={BUSINESS_JOB_FIELD} label={w["settings.business.job"]} value={stored?.profile.job?.text ?? ""} rows={3} />
+            </EditDialog>
+          </div>
+        )}
+        <Group title={w["settings.business.group.buyers"]}>
+          {business.buyers.map((line) => (
+            <Fragment key={line.id}>
+              {row(line)}
+              {line.id !== "place" || business.unplaced === null ? null : (
+                <p className="pb-2 text-sm wrap-anywhere" data-testid="market-unplaced">
+                  {business.unplaced}
+                </p>
+              )}
+            </Fragment>
           ))}
-        </div>
-        <div className={CARD_FOOT}>
-          <p className="text-xs text-base-content/70 wrap-anywhere" data-testid="business-read-line">
-            {p.read.lastRead}
+        </Group>
+        {business.standing === null ? null : (
+          <p className="text-xs text-base-content/70 wrap-anywhere" data-testid="market-change-line">
+            {business.standing}
           </p>
-          {p.readAgain}
-        </div>
+        )}
+        {read === null ? null : (
+          <>
+            <Group title={w["settings.business.group.offer"]}>{read.offer.map(row)}</Group>
+            <div className={CARD_FOOT}>
+              <p className="text-xs text-base-content/70 wrap-anywhere" data-testid="business-read-line">
+                {read.lastRead}
+              </p>
+              {p.readAgain}
+            </div>
+          </>
+        )}
       </div>
     </section>
   );

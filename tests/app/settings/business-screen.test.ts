@@ -2,6 +2,7 @@
 // past line reads as future, and every dated line names the product's own next weekly pass.
 import { describe, expect, it } from "vitest";
 import { businessScreen, type Line } from "@/app/(account)/app/settings/business-screen";
+import { formatShortDay } from "@/app/(account)/app/_shell/format";
 import { marketFigures } from "@/app/(account)/app/settings/market-figures";
 import { assembleSettings, type SettingsFacts } from "@/app/(account)/app/settings/model";
 import { ACCOUNT_NOTE_KEYS } from "@/lib/account/identity/notes";
@@ -39,7 +40,7 @@ function screenAt(now: Date, competitors: readonly string[], measured: readonly 
     now,
     timeZone: ZONE,
     business: { profile, knowledge, empty: profileIsEmpty(profile) },
-    kind: null,
+    site: { settings, name: null },
     market: { settings, searches: 12, questions: 24, figures, leaders: [] },
     voice: settings,
   });
@@ -59,18 +60,17 @@ describe("Your Business: one figure, one week", () => {
     for (const set of SETS) {
       it(`${now.toISOString()} with ${set.competitors.length} competitors`, () => {
         const s = screenAt(now, set.competitors, set.measured);
-        const market = s.market!;
+        const read = s.business!.read!;
         const rivals = s.competitors!;
 
         // Counts that name one set agree.
         expect(rivals.rows).toHaveLength(set.competitors.length);
         expect(rivals.taken).toBe(set.competitors.length);
         expect(rivals.count.startsWith(`${set.competitors.length} of ${BATTERY.COMPETITORS_MAX}`)).toBe(true);
-        expect(number(market.checked!, "competitors")).toBe(set.competitors.length);
         expect(rivals.full).toBe(set.competitors.length >= BATTERY.COMPETITORS_MAX);
 
         // A list's "+n" and the questions count are the lists' own lengths.
-        const lines: Line[] = [...s.read!.lines, ...s.voice!.lines];
+        const lines: Line[] = [...s.business!.buyers, ...read.offer, ...s.voice!.lines];
         for (const line of lines) {
           if (line.value.kind !== "list") continue;
           const total = line.value.full.split(" · ").length;
@@ -81,18 +81,17 @@ describe("Your Business: one figure, one week", () => {
 
         // One week: every dated line names the next weekly pass, which is after now and within a week of it.
         const due = nextDueAfter({ at: now, zone: ZONE });
-        expect(market.nextAt).toEqual(due);
         expect(due.getTime()).toBeGreaterThan(now.getTime());
         expect(due.getTime() - now.getTime()).toBeLessThanOrEqual(7 * 24 * 3600 * 1000);
-        const day = market.next.replace("Next check ", "");
+        const day = /Next check (.+)\.$/.exec(rivals.checked)![1];
+        expect(day).toBe(formatShortDay(due, ZONE));
         for (const row of rivals.rows) if (row.pending !== null) expect(row.pending).toContain(day);
         const weekday = new Intl.DateTimeFormat("en-US", { timeZone: ZONE, weekday: "long" }).format(due);
-        expect(market.checked).toContain(`every ${weekday}`);
+        expect(rivals.checked).toContain(`every ${weekday}`);
 
         // The past stays past: the last read is no later than now, and only it says "Last read".
-        expect(s.read!.readAt!.getTime()).toBeLessThanOrEqual(now.getTime());
-        expect(s.read!.lastRead.startsWith("Last read")).toBe(true);
-        expect(market.next.startsWith("Next check")).toBe(true);
+        expect(read.readAt!.getTime()).toBeLessThanOrEqual(now.getTime());
+        expect(read.lastRead.startsWith("Last read")).toBe(true);
       });
     }
   }

@@ -66,11 +66,18 @@ export type DangerWords = ReturnType<typeof dangerWords>;
 const LIST = [...DIALOG, "settings.business.lead", "settings.business.add.label"] as const;
 export type ListWords = Words<(typeof LIST)[number]>;
 
+/** A market or a rival save answers in one state, so either card can be handed either refusal. */
+const MARKET_REFUSALS = ["settings.locale.refused" as const, "settings.market.place.refused" as const, ...Object.values(DOMAIN_REFUSAL_KEY), ...Object.values(RIVAL_REFUSAL_KEY)];
+
 export const businessWords = () =>
   wordsOf([
-    ...LIST, ...Object.values(QUESTION_COPY),
-    "settings.business.title", "settings.knowledge.from-you",
-    "settings.knowledge.lead", "settings.knowledge.things.lead",
+    ...LIST, ...Object.values(QUESTION_COPY), ...MARKET_REFUSALS, ...HELD_KEYS,
+    "settings.business.title", "settings.business.group.buyers", "settings.business.group.offer", "settings.business.job", "settings.knowledge.from-you",
+    "settings.knowledge.lead", "settings.knowledge.things.lead", "settings.market.domain", "settings.market.refused.held.yours",
+    "settings.market.category.starts-now", "settings.market.domain.starts-now", "settings.market.domain.unchanged",
+    "settings.market.category.unchanged", "settings.market.category.cleared", "settings.market.where.country", "settings.market.where.lead",
+    "settings.market.where.results", "settings.market.place.none", "settings.market.place.unchanged", "settings.market.overridden", "settings.market.consequence.market",
+    "setup.locale.option", "setup.locale.unread", "setup.place.finding", "setup.place.found", "setup.place.label", "setup.place.unlisted", "app.locale.also-serves.one", "app.locale.also-serves",
   ]);
 export type BusinessWords = ReturnType<typeof businessWords>;
 
@@ -84,18 +91,6 @@ export const voiceWords = () =>
     "settings.voice.title", "settings.voice.writing.label",
   ]);
 export type VoiceWords = ReturnType<typeof voiceWords>;
-
-/** A market or a rival save answers in one state, so either card can be handed either refusal. */
-const MARKET_REFUSALS = ["settings.locale.refused" as const, "settings.market.place.refused" as const, ...Object.values(DOMAIN_REFUSAL_KEY), ...Object.values(RIVAL_REFUSAL_KEY)];
-
-export const marketWords = () =>
-  wordsOf([
-    ...DIALOG, ...MARKET_REFUSALS, ...HELD_KEYS, "settings.market.refused.held.yours",
-    "settings.answer.could-not-ask", "settings.market.category.starts-now", "settings.market.domain.starts-now", "settings.market.domain.unchanged",
-    "settings.market.category.unchanged", "settings.market.category.cleared", "settings.market.where", "settings.market.where.country", "settings.market.where.lead", "settings.market.where.results", "settings.market.place.none", "settings.market.place.unchanged", "settings.market.overridden", "settings.market.consequence.market",
-    "settings.market.title", "setup.locale.option", "setup.locale.unread", "setup.place.finding", "setup.place.found", "setup.place.label", "setup.place.unlisted", "app.locale.also-serves.one", "app.locale.also-serves",
-  ]);
-export type MarketWords = ReturnType<typeof marketWords>;
 
 export const competitorsWords = () =>
   wordsOf([
