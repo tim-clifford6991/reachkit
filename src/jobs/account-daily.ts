@@ -40,8 +40,8 @@ const NIGHT: readonly Obligation[] = Object.freeze([
   {
     name: "waiting-pages",
     due: () => import("@/lib/publish/destinations/hosted/search-engines").then((s) => s.sitesOnGoogle()),
-    handOff: async (siteId) => {
-      await (await import("@/lib/publish/destinations/hosted/search-engines")).readWaitingPages({ siteId, now: new Date() });
+    handOff: async (siteId: string, startedMs: number): Promise<EngineResult> => {
+      await (await import("@/lib/publish/destinations/hosted/search-engines")).readWaitingPages({ siteId, now: new Date(), startedMs });
       return { done: true };
     },
   },

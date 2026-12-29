@@ -230,4 +230,59 @@ describe("issue 1553 — a live hosted host is verified, and each page's way to 
     // Indexed before a day was kept, then dropped and back: unknown, never guessed.
     expect(raw("pub-old")).not.toHaveProperty("indexedOn");
   });
+
+  it("at 6.2 s an answer 100 pages end inside the step, and a step out of time stores what it read, leaves the rest and asks them first the next time", async () => {
+    vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
+    try {
+      let asked: string[] = [], inFlight = 0, most = 0;
+      const slow = async (url: string, opts: SafeFetchOpts) => {
+        if (!url.endsWith("index:inspect")) return google(url, opts);
+        asked.push((JSON.parse(opts.body!) as { inspectionUrl: string }).inspectionUrl);
+        most = Math.max(most, (inFlight += 1));
+        await new Promise((resolve) => setTimeout(resolve, 6_200));
+        inFlight -= 1;
+        return ok({ inspectionResult: { indexStatusResult: { verdict: "NEUTRAL", coverageState: "Crawled - currently not indexed" } } });
+      };
+      const deps = { accounts: [ACCOUNT], gscSend: slow, announce: async () => ok({}) };
+      /** The seconds a step takes on the stand-in clock. */
+      const seconds = async (run: () => Promise<void>): Promise<number> => {
+        asked = [];
+        const from = Date.now();
+        let ended = false;
+        const step = run().finally(() => (ended = true));
+        while (!ended) {
+          await new Promise((resolve) => setImmediate(resolve));
+          await vi.advanceTimersToNextTimerAsync();
+        }
+        await step;
+        return (Date.now() - from) / 1000;
+      };
+      const pages = (count: number) => db.seed("publications", Array.from({ length: count }, (_, n) => ({ id: `p-${n}`, site_id: "s1", destination: "hosted", live_url: `${SITE_URL}p-${n}`, published_at: "2026-10-18T07:00:00.000Z", unpublished_at: null, announced_at: "2026-10-18T07:00:05.000Z", search_reading: null })));
+      const weekly = (days: number) => () => readSearchEngines({ siteId: "s1", now: new Date(NOW.getTime() + days * 86_400_000), deps });
+      const daily = () => readWaitingPages({ siteId: "s1", now: NOW, deps });
+      const unread = () => db.rows("publications").filter((row) => row.search_reading === null).map((row) => row.live_url as string);
+
+      pages(100);
+      expect(await seconds(weekly(0))).toBeCloseTo(124);
+      expect([unread(), most]).toEqual([[], 5]);
+
+      pages(200);
+      expect(await seconds(weekly(7))).toBeLessThan(220);
+      const left = unread();
+      expect(left).toHaveLength(200 - asked.length);
+      expect(left.length).toBeGreaterThan(0);
+      await seconds(weekly(14));
+      expect(asked.slice(0, left.length).sort()).toEqual([...left].sort());
+
+      pages(200);
+      expect(await seconds(daily)).toBeLessThan(220);
+      const waiting = unread();
+      expect(waiting).toHaveLength(200 - asked.length);
+      expect(waiting.length).toBeGreaterThan(0);
+      await seconds(daily);
+      expect(asked.slice(0, waiting.length).sort()).toEqual([...waiting].sort());
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });
