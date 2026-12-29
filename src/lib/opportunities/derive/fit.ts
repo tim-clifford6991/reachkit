@@ -3,7 +3,7 @@
 //
 // The scale is anchored on the business's own buyer (3: they are buying what it sells; 2: they need this solved around it),
 // and no count bounds the top: the ranking orders the topics. A new topic of
-// 2 or 3 names the knowledge-base passage that ties it to the business, and one naming none it was shown is stored as 1. The model
+// 2 or 3 from none of the buyer's needs names the knowledge-base passage that ties it to the business, and one naming none it was shown is stored as 1. The model
 // cannot add, drop or change a search. A search left unscored always comes back with why.
 import type { Language, Locale } from "@/lib/locale/locales";
 import type { FitFact, KnowledgeDigest } from "@/lib/site-profile/knowledge/read";
@@ -45,8 +45,8 @@ const taskIn = (language: Language, titled: number, needs: boolean): string => [
   "Judge against `market` and `product` only. Volume says nothing about fit.",
   "Then ask whether a real person would type these words into Google or ask them of an AI assistant. A vendor's own label or positioning phrase that buyers do not say, with or without a price or an audience attached, two things joined that nobody looks up together, or words no person would choose score 1 at most, and never 0 for the wording alone. An entry marked `seen` was searched or shown on Google, and a named product with 'alternatives', 'vs' or 'pricing' is how buyers write: take both as real wording.",
   "Score each search on its own against this scale, never against the other searches. Between two scores, give the lower.",
-  "For each search scored 2 or 3, give `fact`: the `i` of the `product.knowledge` passage that ties this need or this buyer to the business: what it sells, does or knows. A search no passage ties to it is 1 at most. For 0 and 1, null.",
-  ...(needs ? ["`needs` holds what was already named as something this buyer has to solve, each with the `i` of its `searches`. Judge those as one group: each is at least a 2, and its `fact` is the passage that ties the need to the business. Only a search that itself belongs to somebody else, such as a student, a job seeker or another trade, or that is about another subject, is still 1 or 0. Searches of one need that ask the same thing get one score."] : []),
+  `For each search scored 2 or 3${needs ? " that is in none of `needs`" : ""}, give \`fact\`: the \`i\` of the \`product.knowledge\` passage that ties this need or this buyer to the business: what it sells, does or knows. ${needs ? "Such a search" : "A search"} no passage ties to it is 1 at most. For 0 and 1${needs ? ", and for every search in `needs`" : ""}, null.`,
+  ...(needs ? ["`needs` holds what was already named as something this buyer has to solve, each with the `i` of its `searches`. Judge those as one group: each is at least a 2 and needs no passage, as the need was read from what the business sells. Only a search that itself belongs to somebody else, such as a student, a job seeker or another trade, or that is about another subject, is still 1 or 0. Searches of one need that ask the same thing get one score."] : []),
   ...(titled === 0 ? ["Give no angles."] : [`For each search scored 3, the first ${titled} of them, give \`angles\`: ${ANGLE_ASK.pages}`, `${ANGLE_ASK.title(language)} For every other search, no angles.`]),
   "Last, put the index of every search, and of every entry of `others`, in one group of `subjects`: what the searcher is trying to sort out, named in one to four plain words. Rewordings, lists, comparisons, prices and named products of one kind of thing are one subject. Another problem, task or kind of help is another subject, also where this product answers both. Use a name in `named` word for word where one fits. `others` get no score.",
 ].join(" ");
@@ -59,6 +59,7 @@ export interface FitSearch {
   /** Google measured searches for it or showed it, so its wording is a buyer's. */
   seen?: boolean;
   update?: boolean; // An update of the site's own page is no new topic, so it needs no passage.
+  need?: boolean; // Read for one of the buyer's needs, which came from what the business sells, so it needs no passage.
 }
 
 export interface FitJudgement {
@@ -71,10 +72,10 @@ export interface FitJudgement {
   subject?: string; // The subject it was grouped under; absent where the answer grouped it under none.
 }
 
-/** The scores as stored: one per index shown, a new topic of 2 or 3 naming no passage shown held at 1. Pure. */
+/** The scores as stored: one per index shown, a new topic of 2 or 3 from no need, naming no passage shown, held at 1. Pure. */
 export function fitsOf(
   scores: readonly { i: number; fit: number; fact?: number | null; angles?: readonly ProposedAngle[] }[],
-  searches: readonly Pick<FitSearch, "update" | "query" | "ranks">[],
+  searches: readonly Pick<FitSearch, "update" | "need" | "query" | "ranks">[],
   knowledge: KnowledgeDigest | null = null,
   names: { own: readonly string[]; rivals: readonly string[]; language?: Language } = { own: [], rivals: [] }
 ): Map<number, FitJudgement> {
@@ -82,7 +83,7 @@ export function fitsOf(
   const out = new Map<number, FitJudgement>();
   for (const score of scores) {
     if (score.i < 0 || score.i >= searches.length || out.has(score.i)) continue;
-    const newTopic = score.fit >= TOPIC_FIT.gate && searches[score.i]!.update !== true;
+    const newTopic = score.fit >= TOPIC_FIT.gate && searches[score.i]!.update !== true && searches[score.i]!.need !== true;
     const passage = newTopic ? (knowledge?.[score.fact ?? -1] ?? null) : null;
     const fit = (newTopic && passage === null ? 1 : score.fit) as BusinessFit;
     const search = searches[score.i]!;
@@ -201,7 +202,7 @@ async function judgeBatch(c: CostContext, a: FitAsk): Promise<FitRead> {
     ...(a.locale === undefined ? {} : { locale: a.locale }),
   });
   const names = { own: [a.domain], rivals: a.market?.rivals.flatMap((rival) => [rival.name, rival.domain]) ?? [], ...(a.locale === undefined ? {} : { language: a.locale.language }) };
-  const all = searches.map((_, i) => i), fits = new Map<number, FitJudgement>(), subjects = new Map<number, string>();
+  const all = searches.map((_, i) => i), ofNeeds = new Set(needsIn(all).flatMap((group) => group.searches)), fits = new Map<number, FitJudgement>(), subjects = new Map<number, string>();
   // What the first answer left without a score is asked once more, without titles so a cut-off one fits; the cap still decides.
   for (const titled of [TOPIC_FIT.titled, 0]) {
     const missing = all.filter((i) => !fits.has(i));
@@ -213,7 +214,7 @@ async function judgeBatch(c: CostContext, a: FitAsk): Promise<FitRead> {
     }
     // A topic with a pattern the model made up is read as left out, so it is asked again beside the others left out.
     const scores = answer.value.scores.filter(({ angles }) => angles.every(({ pattern }) => ANGLE_PATTERNS.includes(pattern)));
-    for (const [i, judged] of fitsOf(scores, searches, a.knowledge ?? null, names)) if (missing.includes(i)) fits.set(i, judged);
+    for (const [i, judged] of fitsOf(scores, searches.map((search, i) => (ofNeeds.has(i) ? { ...search, need: true } : search)), a.knowledge ?? null, names)) if (missing.includes(i)) fits.set(i, judged);
     for (const [i, name] of subjectsOf(answer.value.subjects)) if (!subjects.has(i)) subjects.set(i, name);
   }
   return read(fits, "left_out", subjects);
