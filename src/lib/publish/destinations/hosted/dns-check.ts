@@ -32,10 +32,28 @@ export function judgePublicRecord(record: PublicRecord | null, edge: string, clo
   }
 }
 
-/** Asks public DNS about `hostname` now. Never throws. */
+/** Whether `record` is only the domain's wildcard line, told by asking for a name nobody could have made. A CNAME to a
+ *  target of its own is the customer's line; addresses are not compared, since one line may answer a new one each time. */
+async function answersForEveryName(hostname: string, record: PublicRecord): Promise<boolean> {
+  const made = await publicRecordOf(`reachkit-check-${crypto.randomUUID()}${hostname.slice(hostname.indexOf("."))}`);
+  if (made?.kind === "cname" && record.kind === "cname") return bare(made.target) === bare(record.target);
+  return made?.kind === record.kind;
+}
+
+/** Whether the customer already runs something at `hostname`: it answers, not at `edge` or a site's name under it, and
+ *  not by a wildcard. A silent resolver is no use found; a name that answered beside a silent wildcard read is in use. */
+export async function usedElsewhere(a: { hostname: string; edge: string }): Promise<boolean> {
+  const record = await publicRecordOf(a.hostname);
+  if (record === null || record.kind === "none") return false;
+  if (record.kind === "cname" && `.${bare(record.target)}`.endsWith(`.${bare(a.edge)}`)) return false;
+  return !(await answersForEveryName(a.hostname, record));
+}
+
+/** Asks public DNS about `hostname` now; a wildcard's answer is no line of the founder's yet. Never throws. */
 export async function checkPublicDns(a: { hostname: string; edge: string }): Promise<PublicDns> {
   const record = await publicRecordOf(a.hostname);
   const zone = record?.kind === "addresses" ? dnsZoneOf(a.hostname) : null;
   const where = zone === null ? null : dnsWhereFrom(await nameserversOf(zone).catch(() => null));
-  return judgePublicRecord(record, a.edge, where?.kind === "provider" && where.guide === "cloudflare");
+  const dns = judgePublicRecord(record, a.edge, where?.kind === "provider" && where.guide === "cloudflare");
+  return record !== null && dns.state === "points_elsewhere" && (await answersForEveryName(a.hostname, record)) ? { state: "not_yet" } : dns;
 }
