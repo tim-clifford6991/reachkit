@@ -112,8 +112,8 @@ export function holdsHtml(payload: unknown): boolean {
 
 type OwnRead = StoredDocument | FetchRefusal;
 
-/** One read of the site's own page through the ledger, at zero cents. Where the ledger cannot take it, the page in hand is
- *  still the answer, marked `unstored`: nothing was bought, so no money goes unrecorded. */
+/** One read of the site's own page through the ledger, at zero cents. Where its row cannot be written, the page in hand is
+ *  still the answer, marked `unstored`: nothing was bought, so no money goes unrecorded. Throws where nothing was read. */
 export async function recordOwnPage(
   c: CostContext,
   call: { cacheKey: string; freshnessDays: number; run: () => Promise<OwnRead> }
@@ -122,15 +122,17 @@ export async function recordOwnPage(
   try {
     return await c.recordFetch<OwnRead>({ ...call, source: OWN_FETCH_SOURCE, costCents: 0, run: async () => (read = await call.run()) });
   } catch (error) {
-    const payload = read ?? (await call.run());
-    await notStored(call.cacheKey, error);
-    return { payload, fresh: true, unstored: true };
+    const because = error instanceof Error ? error.message : String(error);
+    console.log(JSON.stringify({ event: read === undefined ? "site_page_unread" : "site_page_not_stored", url: call.cacheKey, because }));
+    if (read === undefined) throw error;
+    // Not waited for: the pass never stands still for a note.
+    void tellNotStored(call.cacheKey);
+    return { payload: read, fresh: true, unstored: true };
   }
 }
 
-/** Said on the log each time, and in the owner's digest once an address and day. */
-async function notStored(url: string, error: unknown): Promise<void> {
-  console.log(JSON.stringify({ event: "site_page_not_stored", url, because: error instanceof Error ? error.message : String(error) }));
+/** In the owner's digest once an address and day. */
+async function tellNotStored(url: string): Promise<void> {
   try {
     const { tellOnce, tellOwner } = await import("@/lib/mail/ops/incident");
     await tellOnce("page-not-stored", url, () => tellOwner("page-not-stored", [url.replace(/^https?:\/\//, "")]));

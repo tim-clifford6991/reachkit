@@ -171,8 +171,8 @@ export async function ledger(c: CostContext, url: string, prefetched: FetchOutco
     cacheKey: url,
     freshnessDays: CACHE_WINDOWS_D.own,
     run: async () => (prefetched.ok ? toStoredDocument(prefetched) : refusalOf(prefetched)),
-  });
-  return "skipped" in result ? null : siteDocumentOf(result.payload);
+  }).catch(() => null);
+  return result === null || "skipped" in result ? null : siteDocumentOf(result.payload);
 }
 
 /** The page is not there. A 401, 403, 429 or 5xx refuses this reader or fails today, and says nothing of the page.
@@ -226,8 +226,8 @@ export async function readHome(
       // row is the shape the cache never serves back (BUILD §6.4).
       return outcome.ok ? toStoredDocument(outcome, home.openedAt) : refusalOf(outcome);
     },
-  });
-  if ("skipped" in result) return null;
+  }).catch(() => null);
+  if (result === null || "skipped" in result) return null;
   const document = siteDocumentOf(result.payload);
   return document === null ? null : { url: document.url, html: document.html, fetchMs, headers: document.headers, ...(document.openedAt === undefined ? {} : { openedAt: document.openedAt }) };
 }

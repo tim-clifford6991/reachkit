@@ -43,9 +43,9 @@ async function changedPages(c: CostContext, a: { domain: string; pages: readonly
         if (text === read.held.text) continue;
         const page = pageOf(document.url, document.html, site, null, document.headers);
         if (page === null || page.unread !== undefined) continue;
-        const kept = await recordOwnPage(c, { cacheKey: page.url, freshnessDays: 0, run: async () => document });
+        const kept = await recordOwnPage(c, { cacheKey: page.url, freshnessDays: 0, run: async () => document }).catch(() => null);
         // Unstored, its old words would still be the ones held, and every later re-read would pay for the change again.
-        if ("skipped" in kept || kept.unstored) continue;
+        if (kept === null || "skipped" in kept || kept.unstored) continue;
         changed.set(page.url, { ...page, whole: text });
       }
     }
