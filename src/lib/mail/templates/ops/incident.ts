@@ -9,6 +9,9 @@ import { dayEndingOf, type DayEnding } from "@/lib/publish/daily/day-reason";
 
 export interface DayAttempt { topic: string; stopped: string; cents: number }
 
+/** Where a new customer with no first page stands. */
+export type FirstPageStep = "not-started" | "running" | "failed" | "capped" | "no-page";
+
 export type OpsIncident =
   // `down`: the job's error-mail claim could not be written, so the database is not answering.
   | { occasion: "job-failed"; jobId: string; attempt: number; errorName: string; down?: true }
@@ -31,6 +34,8 @@ export type OpsIncident =
   // No error: a paying site's publish time passed with no page. Owner-only, so the site is named; the reason is its `draft_days` code.
   // A stall told in the same hour rides the same mail; `attempts`, each page the day wrote and the rule that stopped it, with its cost.
   | { occasion: "no-draft-at-publish"; domain: string; date: string; reason: string; attempts?: readonly DayAttempt[]; stalled?: { lastDelivered: string; days: number } }
+  // No error: a paying customer finished setup hours ago and no page is written. Owner-only, so the site is named; `code` is the stage, stop or `draft_days` reason stored for the step.
+  | { occasion: "no-first-page"; domain: string; step: FirstPageStep; code: string }
   // No error: an autopilot site has gone twice its cadence with no page. Owner-only, so the site is named.
   | { occasion: "autopilot-stalled"; domain: string; lastDelivered: string; days: number }
   // No error: a customer's record is right, and its secure connection has not finished in a day. Owner-only, so the host is named.
@@ -60,7 +65,7 @@ export type OpsIncident =
   | { occasion: "hot"; stories: number | null; events: number; offered: readonly string[]; because: string | null };
 
 /** The occasions told at once: a page failed to publish, a payment or sign-in path is down, an address is stuck on us, a price ends on pages not ready for it, money or credit needs a person. */
-export type AtOnce = Extract<OpsIncident, { occasion: "job-failed" | "dead-lettered" | "boot-refused" | "sign-in-unsent" | "payment-unprovisioned" | "no-draft-at-publish" | "autopilot-stalled" | "job-stale" | "address-securing" | "price-ending" | "payment-dispute" | "refund-by-hand" | "vendor-credit" }>;
+export type AtOnce = Extract<OpsIncident, { occasion: "job-failed" | "dead-lettered" | "boot-refused" | "sign-in-unsent" | "payment-unprovisioned" | "no-draft-at-publish" | "no-first-page" | "autopilot-stalled" | "job-stale" | "address-securing" | "price-ending" | "payment-dispute" | "refund-by-hand" | "vendor-credit" }>;
 
 /** One weekly read of the market, the promise, visits, changes and cost, a section of the first digest after the week has ended.
  *  Each paying site's daily promise: last week's days kept, missed with their reason, the standard met, and the coming week's
@@ -146,6 +151,7 @@ const BODY: Readonly<Record<Exclude<AtOnce["occasion"], "payment-unprovisioned" 
   "boot-refused": "mail.ops.incident.boot-refused",
   "sign-in-unsent": "mail.ops.incident.sign-in-unsent",
   "no-draft-at-publish": "mail.ops.incident.no-draft-at-publish",
+  "no-first-page": "mail.ops.incident.no-first-page",
   "autopilot-stalled": "mail.ops.incident.autopilot-stalled",
   "job-stale": "mail.ops.incident.job-stale",
   "address-securing": "mail.ops.incident.address-securing",
@@ -212,6 +218,12 @@ function factsOf(incident: AtOnce): FactRow[] {
         { label: "mail.ops.incident.fact.cause", value: `${closedReason(incident.reason.replace(/;(?:topic|draft):[0-9a-f-]+|[0-9a-f-]{36}=/g, ""))}${incident.attempts?.length ? ` · ${count(incident.attempts.reduce((sum, t) => sum + t.cents, 0))}¢ of ${CAPS.DRAFT_C}¢` : ""}` },
         ...(incident.attempts ?? []).map((t): FactRow => ({ label: "mail.ops.incident.fact.attempt", value: sentenceValue(`${t.topic || "untitled"} — ${t.stopped} (${count(t.cents)}¢)`) })),
         ...(incident.stalled === undefined ? [] : stallFacts(incident.stalled)),
+      ];
+    case "no-first-page":
+      return [
+        { label: "mail.ops.incident.fact.site", value: closedDomain(incident.domain) },
+        { label: "mail.ops.incident.fact.step", value: copy(`ops.first-page.${incident.step}`) },
+        { label: "mail.ops.incident.fact.cause", value: closedReason(incident.code.replace(/;(?:topic|draft):[0-9a-f-]+|[0-9a-f-]{36}=/g, "")) },
       ];
     case "autopilot-stalled":
       return [{ label: "mail.ops.incident.fact.site", value: closedDomain(incident.domain) }, ...stallFacts(incident)];

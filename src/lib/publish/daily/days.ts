@@ -2,7 +2,8 @@
 //   * The day's reason (`draft_days`): in a site's due hour the tick writes how the day ended under the site and date;
 //     a later tick never overwrites another site's or date's row.
 //   * The publish time, checked at the end of the site's run: a date with no delivered page is mailed to the owner once,
-//     with the recorded reason, whatever is going out later. A day the customer acted on is not mailed, nor a site's first day.
+//     with the recorded reason, whatever is going out later. A day the customer acted on is not mailed, nor a site's first day: a
+//     customer with no first page is mailed once, `AUTOPILOT_STALL.firstPageHours` after setup, with the step it stands at.
 // The runs are sent for `sitesForDailyTick`'s sites, so a stopped or lapsed site is never checked.
 // The day's record and the reads that find owed days throw, so the job retries them; an alert still never throws.
 import { AUTOPILOT_STALL } from "@/lib/config/constants";
@@ -12,6 +13,8 @@ import { nextPublishTimeAtOrAfter, publishDateAtOrAfter } from "../settings/cloc
 import { dbAdmin, type TablesUpdate } from "@/lib/db";
 import { everyRow } from "@/lib/db/rows";
 import { destinationWaitingToConnect } from "../destinations";
+import { isTestCustomer } from "@/lib/test-customer/mark";
+import type { FirstPageStep } from "@/lib/mail/templates/ops/incident";
 import type { DailySite } from "./sites";
 
 const MS_PER_HOUR = 3_600_000;
@@ -276,6 +279,57 @@ export async function alertSiteDay(a: { site: DailySite; hour: Date }): Promise<
     warn("alert-failed");
     return 0;
   }
+}
+
+/** Whether a page was written and stands, or the customer stopped it. */
+function written(page: DayPage): boolean {
+  return accounts(page) || !["planned", "generating", "skipped"].includes(page.state);
+}
+
+/** The step a site with no first page stands at, its code beside it, or `null` where it waits for the customer's address. */
+async function firstPageStep(siteId: string, stage: string | null): Promise<{ step: FirstPageStep; code: string } | null> {
+  const { latestPass } = await import("@/lib/scan/deep/remeasure");
+  const [pass, ended] = await Promise.all([
+    latestPass(siteId),
+    dbAdmin().from("draft_days").select("outcome, reason").eq("site_id", siteId).not("outcome", "is", null).order("decided_at", { ascending: false }).limit(1),
+  ]);
+  if (ended.error !== null) throw new Error(ended.error.message);
+  if (pass === null) return { step: "not-started", code: "no-pass" };
+  if (pass.status === "running") return { step: "running", code: stage ?? "no-stage" };
+  if (pass.stopped_reason === "spend_ceiling") return { step: "capped", code: pass.stopped_reason };
+  if (pass.status === "failed") return { step: "failed", code: pass.stopped_reason ?? "failed" };
+  const day = ended.data[0];
+  // The check's row ends before its run does, which goes on to the plan and the first draft.
+  if (day === undefined) return stage === null ? { step: "no-page", code: "not-recorded" } : { step: "running", code: stage };
+  if (day.reason === WAITING_FOR_ADDRESS) return null;
+  const code = `${day.outcome}:${day.reason ?? ""}`;
+  return { step: /generate:no_room|budget|;ceiling:/.test(code) ? "capped" : "no-page", code };
+}
+
+/** Mails the owner once a site about each of these paid sites set up `AUTOPILOT_STALL.firstPageHours` ago, inside its
+ *  first week, with no page written; the test customer and the owner's test sites are not told of. Never throws. */
+export async function alertFirstPages(siteIds: readonly string[], now: Date): Promise<void> {
+  try {
+    const before = (ms: number) => new Date(now.getTime() - ms).toISOString();
+    const { data, error } = await dbAdmin().from("sites").select("id, domain, is_test, setup_stage").gte("setup_completed_at", before(7 * DAY_MS)).lte("setup_completed_at", before(AUTOPILOT_STALL.firstPageHours * MS_PER_HOUR));
+    if (error !== null) throw new Error(error.message);
+    for (const site of data.filter((row) => siteIds.includes(row.id) && !row.is_test && !isTestCustomer(row.domain))) {
+      // One site's failed read never costs the next its mail; the next tick asks again.
+      await alertFirstPage(site).catch(() => warn("first-page-alert-failed"));
+    }
+  } catch {
+    warn("first-page-alert-failed");
+  }
+}
+
+async function alertFirstPage(site: { id: string; domain: string | null; setup_stage: string | null }): Promise<void> {
+  const pages = await dbAdmin().from("drafts").select("state, transitions").eq("site_id", site.id);
+  if (pages.error !== null) throw new Error(pages.error.message);
+  if (pages.data.some(written)) return;
+  const stands = await firstPageStep(site.id, site.setup_stage);
+  if (stands === null) return;
+  const [{ reportIncident }, { oncePerCheckout }] = await Promise.all([import("@/lib/mail/ops"), import("@/lib/account/provisioning/once")]);
+  await oncePerCheckout("site/no-first-page", site.id, () => reportIncident({ occasion: "no-first-page", domain: site.domain ?? "unknown", ...stands }));
 }
 
 /** The recorded days over `from`…`to` (both inclusive) with no page accounted for that the owner was not mailed about,

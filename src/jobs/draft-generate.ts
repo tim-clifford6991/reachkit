@@ -144,6 +144,9 @@ export const draftGenerate: JobDefinition = {
   throttle: LLM_RUN_THROTTLE,
   async run(input): Promise<Outcome> {
     const selection = await activeSites();
+    const { alertFirstPages, firstDays } = await import("@/lib/publish/daily");
+    // Before anything that can fail the tick: a customer whose first page never came is told of whatever else is due.
+    await alertFirstPages(selection.sites.map((site) => site.siteId), input.now);
     const left = await leftPages(selection.sites.map((site) => site.siteId), input.now);
     const stopped = await fanOut(left, (page) => stopLeftPage(page, input.now));
 
@@ -158,7 +161,6 @@ export const draftGenerate: JobDefinition = {
       selection.sites.flatMap((site) => openDraftDays(hour, site).map((day) => ({ site, siteId: site.siteId, ...day })))
     ).catch(() => null);
     const sending = new Set([...dueNow, ...(missed ?? [])].map((day) => day.siteId));
-    const { firstDays } = await import("@/lib/publish/daily");
     const owed = await firstDays(
       selection.sites.filter((site) => !sending.has(site.siteId)).map((site) => ({ site, siteId: site.siteId, publishDate: nextPublishDate(hour, site), hour, first: true as const })),
       input.now
