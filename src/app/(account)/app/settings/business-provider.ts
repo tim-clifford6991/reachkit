@@ -50,7 +50,7 @@ export const readBusiness = cache(async function readBusiness(): Promise<Busines
   return {
     profile,
     edited: facts.edited,
-    knowledge: knowledgeBase({ stored: facts.knowledge, answers: facts.edits.answers }),
+    knowledge: knowledgeBase({ stored: facts.knowledge, answers: facts.edits.answers, removed: facts.edits.removed.products }),
     answers: facts.edits.answers,
   };
 });

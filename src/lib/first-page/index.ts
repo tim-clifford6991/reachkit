@@ -11,7 +11,7 @@ import { isTestCustomer } from "@/lib/test-customer/mark";
 import { askChatGpt } from "./chatgpt";
 import { briefOf, writeFirstPage, type Brief, type Written } from "./page";
 import { chooseQuestion, withPick, type Chosen } from "./question";
-import { otherScript, readSite, toldSite, type SiteRead } from "./read";
+import { readSite, toldSite, type SiteRead } from "./read";
 import type { ChatGptAnswer, FirstPageFailure, FirstPageInput, FirstPageResult, FirstPageStage } from "./types";
 
 export type { ChatGptAnswer, FirstPage, FirstPageBusiness, FirstPageFailure, FirstPageInput, FirstPageResult, FirstPageSaved, FirstPageStage } from "./types";
@@ -60,7 +60,7 @@ async function run(c: CostContext, a: FirstPageInput, domain: string): Promise<F
     const site = told
       ? await toldSite(domain, a.sentence!, now(), before.site?.told === true ? undefined : before.site)
       : await readSite(c, domain, { mayRender: a.upTo !== "read", onPages: (pages) => void tell({ at: "reading", pages: (heard = pages) }).catch(() => undefined) });
-    if (site !== null && site !== "needs_rendering" && otherScript(site.pages)) return failure("site_unreadable", "The text is in a script none of our languages is written in.", "no", c.spentCents());
+    if (site === "other_language") return failure("other_language", "The text is in none of the languages we write in.", "no", c.spentCents());
     if (site === null) return failure("site_unreadable", "The website could not be read.", "no", c.spentCents());
     if (site === "needs_rendering") {
       await tell({ done: "read", pages: heard });

@@ -9,10 +9,11 @@ import { readCache } from "@/lib/costs/cache";
 import { readFreeDaySpendCents } from "@/lib/costs/daily";
 import { failureCode } from "@/lib/ops/events";
 import { fold, found, type Passage } from "@/lib/first-page/question";
-import { fitted, otherScript, type ReadPage } from "@/lib/first-page/read";
+import { fitted, type ReadPage } from "@/lib/first-page/read";
 import { insertVisit } from "@/lib/free-page/store";
 import { takeLimits } from "@/lib/limits";
 import { llm } from "@/lib/llm";
+import { otherScript } from "@/lib/locale/read";
 import { parseMarkup } from "@/lib/markup";
 import { networkKeyOf } from "@/lib/scan/admission";
 import { parseDomain } from "@/lib/scan/domain";
@@ -120,7 +121,7 @@ async function write(home: SitePage, domain: string, requestHeaders: Pick<Header
   if (isbot(requestHeaders.get("user-agent"))) return none("full");
   const pages = faqPages([home, ...(await readMore(pagesFor(home, FACTS)))]);
   if (tooFewWords(pages.map((page) => page.text).join("\n"))) return none("thin");
-  if (otherScript(pages)) return none("failed");
+  if (otherScript(pages.map((page) => page.text).join("\n"))) return none("failed");
   if (!(await mayBuy(requestHeaders))) return none("full");
   // The row its cost stands on, like a website entered for a free page: listed nowhere, and gone after the same days.
   const scanId = await insertVisit({ domain, network: null, ref: null, cameFrom: null });

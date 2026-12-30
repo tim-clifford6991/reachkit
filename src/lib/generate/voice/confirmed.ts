@@ -90,7 +90,7 @@ export async function confirmedForWriting(a: {
         market: readingInForce(readings.market, a.market ?? null, readings.edits.answers.buyers ?? null),
         edits: readings.edits,
       }),
-      knowledgeBase({ stored: readings.knowledge, answers: readings.edits.answers })
+      knowledgeBase({ stored: readings.knowledge, answers: readings.edits.answers, removed: readings.edits.removed.products })
     ),
     factsOff: [...off, ...examples],
     neverRepeat: [...off, ...demoStatements(examples)],

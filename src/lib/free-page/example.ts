@@ -56,6 +56,7 @@ const STATES: Readonly<Record<string, FlowState>> = {
   "example-flow-page": { ...base, standing: { kind: "page", page: PAGE, words: false } },
   "example-flow-sent": { ...base, email: null, endsAt: new Date("2027-01-27T10:04:00.000Z"), standing: { kind: "page", page: PAGE, words: false } },
   "example-flow-ask": { ...base, standing: { kind: "ask", because: "site_unreadable" } },
+  "example-flow-ask-language": { ...base, standing: { kind: "ask", because: "other_language" } },
   "example-flow-ask-more": { ...base, standing: { kind: "ask", because: "no_question" } },
   "example-flow-kept": { ...base, standing: { kind: "kept", notBefore: AT }, day: "2027-01-05" },
   "example-flow-failed": { ...base, words: true, standing: { kind: "failed", reason: "no_question" } },

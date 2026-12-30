@@ -73,10 +73,11 @@ export function buildFlowLink(lead: FlowLead, page: FirstPage, words = false): O
 /** What the visitor is asked, on the screen and in the mail, by why. */
 export const ASK: Readonly<Record<Extract<Standing, { kind: "ask" }>["because"], Record<"title" | "line" | "label" | "example" | "empty" | "mailSubject" | "button", CopyKey>>> = Object.freeze({
   site_unreadable: { title: "flow.ask.title", line: "flow.ask.line", label: "flow.ask.label", example: "flow.ask.example", empty: "flow.ask.empty", mailSubject: "flow.mail.ask.subject", button: "flow.mail.ask.button" },
+  other_language: { title: "flow.ask.language.title", line: "flow.ask.language.line", label: "flow.ask.label", example: "flow.ask.example", empty: "flow.ask.empty", mailSubject: "flow.mail.ask.subject", button: "flow.mail.ask.button" },
   no_question: { title: "flow.ask.more.title", line: "flow.ask.more.line", label: "flow.ask.more.label", example: "flow.ask.more.example", empty: "flow.ask.more.empty", mailSubject: "flow.mail.ask.more.subject", button: "flow.mail.ask.more.button" },
 });
 
-/** The website could not be read, or left nothing to write: the one question that lets the page be written. */
+/** The website could not be read, is in another language, or left nothing to write: the one question that lets the page be written. */
 export function buildFlowAsk(lead: FlowLead, because: keyof typeof ASK): LeadMail {
   const { title, line, mailSubject, button } = ASK[because];
   return framed(lead, {
@@ -89,6 +90,7 @@ export function buildFlowAsk(lead: FlowLead, because: keyof typeof ASK): LeadMai
 /** No page is coming, and why: the words of its own screen. `no_question` ends only for a visitor who answered. */
 export const FAILED: Readonly<Record<Refusal, { title: CopyKey; line: CopyKey }>> = Object.freeze({
   no_question: { title: "flow.failed.no_question", line: "flow.failed.no_question.line" },
+  other_language: { title: "flow.failed.title", line: "flow.failed.other_language.line" },
   stopped_by_check: { title: "flow.failed.title", line: "flow.failed.stopped_by_check.line" },
   page_budget_used: { title: "flow.failed.title", line: "flow.failed.page_budget_used.line" },
   gave_up: { title: "flow.failed.title", line: "flow.failed.page_budget_used.line" },

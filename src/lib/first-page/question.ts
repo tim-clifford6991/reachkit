@@ -6,7 +6,7 @@ import { FIRST_PAGE } from "@/lib/config/constants";
 import type { CostContext } from "@/lib/costs";
 import { REACHES_NO_FURTHER } from "@/lib/generate/claims/fit";
 import { llm } from "@/lib/llm";
-import { isCountry, resolveLocale, type Locale } from "@/lib/locale/locales";
+import { isCountry } from "@/lib/locale/locales";
 import { measured, type Measured } from "@/lib/measure/measured";
 import { aboutPages, fitted, type ReadPage, type SiteRead } from "./read";
 import type { FirstPage, FirstPageBusiness } from "./types";
@@ -273,7 +273,8 @@ const proofOf = (site: SiteRead, read: Read["proof"]): Passage[] => (site.told ?
 
 function businessOf(site: SiteRead, read: Read["business"]): FirstPageBusiness {
   const code = read.country?.trim().toUpperCase() ?? null;
-  const { country, language } = localeOfRead(site, code);
+  // The country the model read names a market, never another language: the title is written already.
+  const { country, language } = site.countryRead || !isCountry(code) ? site.locale : { ...site.locale, country: code };
   const text = fold(site.pages.map((page) => page.text).join("\n"));
   // A name or a town the pages do not say is the model's guess.
   const stated = (word: string | null): string | null => (word !== null && word.trim() !== "" && text.includes(fold(word)) ? word.trim() : null);
@@ -281,8 +282,4 @@ function businessOf(site: SiteRead, read: Read["business"]): FirstPageBusiness {
     name: stated(read.name) ?? site.name ?? site.domain, domain: site.domain, country, language, town: stated(read.town),
     category: read.category.trim(), sells: said(read.sells, 8), competitors: said(read.competitors, 5).filter((name) => stated(name) !== null), tone: read.tone.trim() || null,
   };
-}
-
-function localeOfRead(site: SiteRead, code: string | null): Locale {
-  return site.countryRead || !isCountry(code) ? site.locale : resolveLocale({ country: code, language: site.locale.language }).locale;
 }

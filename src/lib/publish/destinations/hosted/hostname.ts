@@ -18,7 +18,7 @@ import { invalidateHosted } from "./cache";
 import { isOwnHost } from "./label";
 import { addProjectDomain, type TxtChallenge } from "@/lib/vendors/vercel/domains";
 import { edgeForSite } from "../../setup/cards";
-import { checkPublicDns, type PublicDns } from "./dns-check";
+import { checkPublicDns, usedElsewhere, type PublicDns } from "./dns-check";
 import { dnsZoneOf } from "./dns-provider";
 import { httpsRead } from "@/lib/egress";
 
@@ -42,8 +42,9 @@ interface HostnameCheckRow {
   hostname_checked_at: string | null;
 }
 
-/** Whether another site serves at this host: §5's "already-taken label", asked before the press;
- *  `destinations_one_live_hostname` is the guarantee. `exceptSiteId` keeps a founder's own host from reading as taken.
+/** Whether another site serves at this host, or the customer already uses it for something else: §5's "already-taken
+ *  label", asked before the press; `destinations_one_live_hostname` is the guarantee between sites. The host
+ *  `exceptSiteId` already holds is never taken, and DNS is not asked about it.
  *  A read that errors throws, so a collision is met before any row is written. */
 export async function hostnameTaken(a: {
   hostname: string;
@@ -59,8 +60,9 @@ export async function hostnameTaken(a: {
     .limit(2);
   if (error !== null) throw new Error(`hostnameTaken: ${error.message}`);
   if (data === null) throw new Error("hostnameTaken: the read returned no rows array");
+  if (data.length > 0) return data.some((row) => row.site_id !== a.exceptSiteId);
   // ReachKit's own addresses are taken for every site but one that already holds the host.
-  return data.some((row) => row.site_id !== a.exceptSiteId) || (isOwnHost(host) && data.length === 0);
+  return isOwnHost(host) || usedElsewhere({ hostname: host, edge: env.HOSTED_EDGE_CNAME_TARGET });
 }
 
 /** Attaches the host and records the domain list's word: attached and verified, and (`askVendor`) the record names this

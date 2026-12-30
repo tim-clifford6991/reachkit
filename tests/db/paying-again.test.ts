@@ -12,7 +12,7 @@ process.env.SUPABASE_SERVICE_ROLE_KEY = SERVICE_ROLE_KEY;
 
 vi.mock("@/lib/mail/send", () => sendMock());
 // Every name a case saves has an address.
-vi.mock("@/lib/egress", async (original) => ({ ...(await original<object>()), resolvesInDns: async () => true }));
+vi.mock("@/lib/egress", async (original) => ({ ...(await original<object>()), resolvesInDns: async () => true, publicRecordOf: async () => ({ kind: "none" }) }));
 vi.mock("next/headers", async () => (await import("../journeys/harness")).nextHeaders(new Map()));
 vi.mock("next/cache", async () => (await import("../journeys/harness")).nextCache());
 

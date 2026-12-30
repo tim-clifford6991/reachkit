@@ -7,6 +7,7 @@
 // gives "is a fact with the founder as its source" (§5), and where they
 // have said who buys from them, that outranks what a page was read to say.
 import { KNOWLEDGE_BASE } from "@/lib/config/constants";
+import { takenOut } from "../business/confirm";
 import { isBuyerQuestion, isSpecificAudience } from "./clean";
 import { isNeverRead } from "./priority";
 import {
@@ -58,7 +59,9 @@ function union(a: readonly string[], b: readonly string[]): string[] {
   return unique([...a, ...b], (text) => text, KNOWLEDGE_BASE.PAGE_ITEMS * 2);
 }
 
-export function knowledgeBase(a: { stored: StoredKnowledge; answers: FounderAnswers }): KnowledgeBase {
+/** `removed` is the products the customer took out in Settings, which the pages still name. */
+export function knowledgeBase(a: { stored: StoredKnowledge; answers: FounderAnswers; removed?: readonly string[] | undefined }): KnowledgeBase {
+  const removed = takenOut(a.removed);
   // The pages in read order, the home page's links first. A reading stored
   // off a gallery or an account page before those were left unread is not used.
   const pages = a.stored.pages.filter((page) => !isNeverRead(page.url));
@@ -68,6 +71,7 @@ export function knowledgeBase(a: { stored: StoredKnowledge; answers: FounderAnsw
   const offerings = new Map<string, Offering>();
   for (const page of pages) {
     for (const read of page.reading.offerings) {
+      if (removed(read.name)) continue;
       const key = read.name.toLocaleLowerCase();
       const held = offerings.get(key);
       offerings.set(

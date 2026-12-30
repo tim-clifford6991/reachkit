@@ -30,9 +30,7 @@ export const SERVICES: readonly Comparison[] = [
     },
     does: ["choose", "facts", "write", "live", "results"],
     rows: [
-      { label: "Price", get reachkit() {
-        return `${P.price} a month, tax included`;
-      }, them: "$99 a month or $999 a year, on 29 December 2026" },
+      { label: "Price", reachkit: `${P.price} a month, tax included`, them: "$99 a month or $999 a year, on 29 December 2026" },
       { label: "New pages", reachkit: `Up to ${P.weekPages} a week, about ${MONTH_PAGES} a month`, them: "30 a month, more for an extra fee" },
       { label: "Where pages go live", reachkit: "A new address under your own domain", them: "Your own site, such as WordPress or Shopify, or its free blog" },
       { label: "You can read a page first", reachkit: true, them: true },

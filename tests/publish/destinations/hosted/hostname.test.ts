@@ -20,9 +20,14 @@ const vendor = vi.hoisted(() => ({
   answer: { ok: true, attached: true, verified: false } as Answer,
   asked: [] as string[],
 }));
-// The one record public DNS answers for the host: where it points.
-const cname = vi.hoisted(() => ({ target: "" }));
-vi.mock("node:dns", () => ({ default: { promises: { resolveCname: async () => [cname.target] } } }));
+// The one record public DNS answers for the host: where it points, or the resolver's code. `every` is a wildcard's.
+const cname = vi.hoisted(() => ({ target: "", code: "", every: "" }));
+vi.mock("node:dns", () => ({ default: { promises: { resolveCname: async (name: string) => {
+  const made = name.startsWith("reachkit-check-");
+  const code = made ? (cname.every === "" ? "ENOTFOUND" : "") : cname.code;
+  if (code !== "") throw Object.assign(new Error(code), { code });
+  return [made ? cname.every : cname.target];
+} } } }));
 // The secure page answers; what a miss does is `hostedHealth`'s, proven in the pull request.
 vi.mock("@/lib/egress", async (actual) => ({ ...(await actual<Record<string, unknown>>()), httpsRead: async () => "pass" }));
 vi.mock("@/lib/vendors/vercel/domains", () => ({
@@ -48,7 +53,7 @@ beforeEach(() => {
   vendor.asked.length = 0;
   answers({ ok: true, attached: true, verified: false });
   // The seeded host predates the cutover, so its record names the shared edge.
-  cname.target = env.HOSTED_EDGE_CNAME_TARGET;
+  Object.assign(cname, { target: env.HOSTED_EDGE_CNAME_TARGET, code: "", every: "" });
 });
 
 const NOW = new Date("2026-09-12T12:00:00.000Z");
@@ -91,6 +96,34 @@ describe('§5 — "refusing an … already-taken label in one written line"', ()
   it("a host nobody holds is free", async () => {
     seedDestination();
     await expect(hostnameTaken({ hostname: "news.example.com" })).resolves.toBe(false);
+  });
+
+  const shop = "shop.example.net";
+  it.each([
+    ["a free name", { code: "ENOTFOUND" }, false],
+    ["a name in use", { target: shop }, true],
+    ["a name only a wildcard answers", { target: shop, every: shop }, false],
+    ["a name in use beside a wildcard", { target: shop, every: "parked.example.net" }, true],
+    ["our own record already set", { target: `site9.${env.HOSTED_EDGE_CNAME_TARGET}` }, false],
+    ["DNS silent", { code: "ESERVFAIL" }, false],
+  ])("public DNS: %s", async (_name, answer, taken) => {
+    Object.assign(cname, answer);
+    expect(await hostnameTaken({ hostname: "content.example.com", exceptSiteId: "site-1" })).toBe(taken);
+  });
+
+  it("an address the site already holds stays, whatever DNS says", async () => {
+    seedDestination();
+    cname.target = shop;
+    expect(await hostnameTaken({ hostname: "blog.example.com", exceptSiteId: "site-1" })).toBe(false);
+  });
+
+  it.each([
+    ["a wildcard's answer is no line found yet", shop, { state: "not_yet" }],
+    ["a line that really points elsewhere is still said", "", { state: "points_elsewhere", target: shop }],
+  ])("%s", async (_name, every, said) => {
+    Object.assign(cname, { target: shop, every });
+    const { checkPublicDns } = await import("@/lib/publish/destinations/hosted/dns-check");
+    expect(await checkPublicDns({ hostname: "content.example.com", edge: env.HOSTED_EDGE_CNAME_TARGET })).toEqual(said);
   });
 
   it("a disconnected destination holds nothing: its host is free again", async () => {
@@ -173,10 +206,10 @@ describe("§5 — the hostname is attached, and the customer reads one of two wo
 
   it.each([
     ["a test customer's recovers from a stored breakage", "content.rk-0123456789abcdef.test", "expired", { health: "ok", health_reason: null, broken_mail_sent_at: null }],
-    ["a real one's breaks", "blog.example.com", "ok", { health: "expired", health_reason: "dns_elsewhere" }],
-  ])("a live address whose record is wrong: %s", async (_name, hostname, health, after) => {
+    ["a real one's breaks", "blog.example.com", "ok", { health: "expired", health_reason: "dns_unset" }],
+  ])("a live address public DNS has no record of: %s", async (_name, hostname, health, after) => {
     seedDestination({ hostname, hostname_state: "live", health, broken_mail_sent_at: AGES_AGO });
-    cname.target = "old-host.example.net";
+    cname.code = "ENOTFOUND";
     await (await import("@/lib/publish/destinations/health")).checkHealth("dest-1");
     expect(db.rows("destinations")[0]).toMatchObject(after);
   });

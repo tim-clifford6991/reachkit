@@ -29,10 +29,11 @@ import {
 import { ScoreTeaser } from "../../_offer/asks";
 import { CheckedLine } from "../../_library/sources";
 import { readOwnArticles } from "../../_chrome/own-articles";
+import { priced } from "../../_library/priced";
 
 /** Every comparison is known at build; any other address is a 404. */
 export const dynamicParams = false;
-// Equal to `expireTime`: the price shown is at most an hour older than the price checkout charges.
+// Equal to `expireTime`: a reader without scripts sees a price at most an hour older than the price checkout charges.
 export const revalidate = 3600;
 
 export function generateStaticParams(): { tool: string }[] {
@@ -101,7 +102,7 @@ function CellText(p: { cell: Cell }): React.JSX.Element {
       </span>
     );
   }
-  return <span>{p.cell}</span>;
+  return <span>{priced(p.cell)}</span>;
 }
 
 /** A job's words: a tool that does not write leaves the facts to you, with no "it" to give them to. */
@@ -312,7 +313,7 @@ export default async function ComparisonPage({ params }: Params): Promise<React.
         {article === undefined ? null : (
           <p>
             <a href={article.url} className="link link-primary">
-              {article.title}
+              {priced(article.title)}
             </a>
           </p>
         )}

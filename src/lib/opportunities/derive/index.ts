@@ -4,7 +4,7 @@ import { SHAPES } from "@/lib/locale/language";
 import type { Locale } from "@/lib/locale/locales";
 import { siteLocale } from "@/lib/locale/site";
 import type { KnowledgeDigest } from "@/lib/site-profile/knowledge/read";
-import { ASKED_TOPICS, HELD_ROWS_JUDGED, PLAN_DEPTH, SAME_TOPIC_HINTS, SUBJECT, TOPIC_FIT, WEEK_RESEARCH } from "@/lib/config/constants";
+import { ASKED_TOPICS, HELD_ROWS_JUDGED, SAME_TOPIC_HINTS, SUBJECT, TOPIC_FIT, WEEK_RESEARCH } from "@/lib/config/constants";
 import type { CostContext } from "@/lib/costs";
 import { ownSearched } from "@/lib/market/infer/demand";
 import type { MarketConclusion } from "@/lib/market/infer/types";
@@ -236,7 +236,6 @@ export async function deriveOpportunities(c: CostContext, a: DeriveInput): Promi
     written,
     language: locale.language,
     asked,
-    short: have < PLAN_DEPTH,
   })];
   // Never judged again where a row on the search was dismissed, and is dropped before the top-up is sized, so a dead offer takes no room.
   const ownLive = ownSources.filter((topic) => notDismissed({ targetQuery: topic.query, volume: topic.volume === null ? null : measured(topic.volume, a.report.verdict.measuredAt) }));

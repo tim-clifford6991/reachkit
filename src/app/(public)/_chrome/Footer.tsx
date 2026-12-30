@@ -16,6 +16,7 @@ import Link from "next/link";
 import { turned } from "@/lib/free-page/turn";
 import { copy } from "@/lib/presentation/copy";
 import { Brand } from "@/app/_brand/Brand";
+import { priced } from "../_library/priced";
 import { readOwnArticles } from "./own-articles";
 import { OnPaths } from "./HeaderArm";
 
@@ -51,7 +52,7 @@ async function Articles(): Promise<React.JSX.Element | null> {
       </a>
       {own.articles.slice(0, ARTICLES_SHOWN).map((article) => (
         <a key={article.url} href={article.url} className={`${LINK} min-w-0 wrap-anywhere`}>
-          {article.title}
+          {priced(article.title)}
         </a>
       ))}
     </nav>
