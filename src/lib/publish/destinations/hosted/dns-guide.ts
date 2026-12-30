@@ -130,6 +130,7 @@ export const DNS_GUIDES: Readonly<Record<DnsGuideId, DnsGuide>> = {
       "setup.destination.guide.strato.2",
       "setup.destination.guide.strato.3",
       "setup.destination.guide.strato.4",
+      "setup.destination.guide.strato.5",
     ],
     fields: [
       { label: "setup.destination.guide.field.prefix-de", value: NAME },

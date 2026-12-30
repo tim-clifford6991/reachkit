@@ -103,9 +103,10 @@ export const SETUP_COPY = Object.freeze({
 
   // Strato's dashboard is in German, so its buttons and fields are named as it prints them.
   "setup.destination.guide.strato.1": "Sign in to Strato and open Domains, then Domainverwaltung.",
-  "setup.destination.guide.strato.2": "Press the gear beside {zone}, open the DNS tab and choose verwalten beside TXT- und CNAME-Records.",
-  "setup.destination.guide.strato.3": "Add a record with the fields shown. In Präfix, enter only {name}. Keep the dot at the end of Wert.",
-  "setup.destination.guide.strato.4": "Press Einstellungen übernehmen to save.",
+  "setup.destination.guide.strato.2": "Press the gear beside {zone} and open the DNS tab.",
+  "setup.destination.guide.strato.3": "Beside TXT- und CNAME-Records, choose verwalten, then add a record with the fields shown.",
+  "setup.destination.guide.strato.4": "In Präfix, enter only {name}. Keep the dot at the end of Wert.",
+  "setup.destination.guide.strato.5": "Press Einstellungen übernehmen to save.",
 
   "setup.destination.guide.ionos.1": "Sign in to IONOS, open Domains and choose {zone}.",
   "setup.destination.guide.ionos.2": "Open the DNS tab, press Add Record and choose CNAME.",
