@@ -33,9 +33,6 @@ import type { CanonicalDomain } from "./domain";
 
 export type Tier = "free" | "deep" | "weekly";
 
-/** The tiers a signed-in site's screens count as its pass; a free re-scan carrying the site's id is not one. */
-export const SITE_PASS_TIERS = ["weekly", "deep"] as const satisfies readonly Tier[];
-
 /** How a pass ended: the values `scans.stopped_reason` is constrained to. `site_unreadable` is a pass whose first stage could not read the home document,
  *  so nothing after it is attempted and it is never called `complete`. */
 export type StoppedReason = "complete" | "time_ceiling" | "spend_ceiling" | "site_unreadable" | "failed";

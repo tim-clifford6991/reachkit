@@ -1,4 +1,4 @@
-// The month card's reads, through the real store: the report of every weekly or deep pass
+// The month card's reads, through the real store: what every weekly or deep pass stored,
 // finished in the period, never a failed, running or free one.
 import { readFileSync } from "node:fs";
 import path from "node:path";
@@ -36,7 +36,7 @@ beforeEach(() => {
 
 it("reads every finished pass in the period, never a failed or running one", async () => {
   db.seed("scans", [
-    { id: "s1", site_id: "site-1", tier: "weekly", status: "done", created_at: "2026-09-10T00:00:00.000Z", report: { pass: "s1" } },
+    { id: "s1", site_id: "site-1", tier: "weekly", status: "done", created_at: "2026-09-10T00:00:00.000Z", report: {}, tile_reads: { pass: "s1" } },
     { id: "s2", site_id: "site-1", tier: "deep", status: "degraded", created_at: "2026-09-20T00:00:00.000Z", report: { pass: "s2" } },
     { id: "s3", site_id: "site-1", tier: "weekly", status: "failed", created_at: "2026-09-21T00:00:00.000Z", report: { pass: "s3" } },
     { id: "s4", site_id: "site-1", tier: "weekly", status: "running", created_at: "2026-10-01T00:00:00.000Z", report: null },
@@ -55,7 +55,7 @@ it("reads every finished pass in the period, never a failed or running one", asy
 
 it("a free-tier scan in the period is not counted", async () => {
   db.seed("scans", [
-    { id: "w1", site_id: "site-1", tier: "weekly", status: "done", created_at: "2026-09-14T06:00:00.000Z", report: WEEKLY },
+    { id: "w1", site_id: "site-1", tier: "weekly", status: "done", created_at: "2026-09-14T06:00:00.000Z", report: {}, tile_reads: WEEKLY },
     { id: "f1", site_id: "site-1", tier: "free", status: "done", created_at: "2026-09-16T10:00:00.000Z", report: FREE },
   ]);
 
@@ -78,7 +78,7 @@ it("with only free-tier scans in the period, nothing is measured, never zero", a
 
 it("Billing counts a weekly pass as its stored report counts it", async () => {
   db.seed("scans", [
-    { id: "w1", site_id: "site-1", tier: "weekly", status: "done", created_at: "2026-09-14T06:00:00.000Z", report: WEEKLY },
+    { id: "w1", site_id: "site-1", tier: "weekly", status: "done", created_at: "2026-09-14T06:00:00.000Z", report: {}, tile_reads: WEEKLY },
     { id: "f1", site_id: "site-1", tier: "free", status: "done", created_at: "2026-09-16T10:00:00.000Z", report: FREE },
   ]);
   setBillingStore(supabaseBillingStore());
