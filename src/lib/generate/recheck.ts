@@ -178,6 +178,6 @@ function storedFit(row: DraftRow, stopped: readonly RuleFailure[], page: { title
 export async function siteSets(siteId: string, site: SiteFacts, report: StoredReport): Promise<Pick<RecheckWorld, "site" | "facts" | "demoPhrases" | "profile">> {
   const confirmed = await confirmedForWriting({ siteId, domain: site.domain });
   const facts = allowedFacts(await readAllFacts({ siteId }), confirmed.factsOff);
-  const demoPhrases = [...(await readDemoPhrases({ siteId }).catch(() => [])), ...confirmed.factsOff];
+  const demoPhrases = [...(await readDemoPhrases({ siteId }).catch(() => [])), ...confirmed.neverRepeat];
   return { site: siteRulesOf(site, report, await (await import("./day-refresh")).newSite(siteId, new Date())), facts, demoPhrases, profile: confirmed.profile };
 }

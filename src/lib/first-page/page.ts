@@ -8,6 +8,7 @@ import { pageName, titleSegments } from "@/lib/generate/links/text";
 import { generateDraft, type GenerateOutcome } from "@/lib/generate/pipeline";
 import type { ContextPack } from "@/lib/generate/pipeline/pack";
 import type { PageParts } from "@/lib/generate/pipeline/write";
+import { demoStatements } from "@/lib/generate/rules/demo";
 import { renderOf } from "@/lib/generate/rules/text";
 import { storeScope, type DraftRow, type GenerateStore } from "@/lib/generate/store";
 import { chooseVoice } from "@/lib/generate/voice/register";
@@ -131,7 +132,7 @@ export async function writeFirstPage(c: CostContext, a: { scanId: string; site: 
       facts: pack.facts.map((fact) => ({ fact: { passage: fact.passage, url: fact.url, readAt: new Date(fact.readAt) }, sourceText: textOf.get(fact.url)! })),
       adds: async () => null,
       links,
-      demoPhrases: site.examples,
+      demoPhrases: demoStatements(site.examples),
     })
   );
   const row = await store.draftById(NO_SITE);

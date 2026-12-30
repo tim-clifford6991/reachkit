@@ -23,7 +23,7 @@ import { HTMLElement } from "node-html-parser";
 import { KNOWLEDGE_BASE, PAGE_QUESTION_MAX_CHARS, PAGE_QUESTION_MIN_WORDS } from "@/lib/config/constants";
 
 /** The marks a question ends with: Latin, full-width, Arabic. */
-const ENDS_AS_QUESTION = /[?？؟]$/;
+export const ENDS_AS_QUESTION = /[?？؟]$/;
 
 /** Elements built to hold a question and its answer: their own text is a
  *  question where it is phrased as one. */
