@@ -161,9 +161,7 @@ export const OTHERS: readonly Comparison[] = [
       { label: "Puts pages live on your own web address", reachkit: true, them: false },
       { label: "Checks whether AI answers mention you", reachkit: true, them: false },
       { label: "Answers any question you ask", reachkit: false, them: true },
-      { label: "Price", get reachkit() {
-        return `${P.price} a month, one plan`;
-      }, them: "Free plan and paid plans" },
+      { label: "Price", reachkit: `${P.price} a month, one plan`, them: "Free plan and paid plans" },
       { label: "Free to start", reachkit: turnedTo("Yes, free scan", "Yes, one free page"), them: true },
     ],
     pickThem: [

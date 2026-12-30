@@ -10,6 +10,7 @@ import { PHASE_PRODUCTION_BUILD } from "next/constants";
 import { everyRow } from "@/lib/db/rows";
 import { tags } from "@/lib/publish/destinations/hosted/cache";
 import { HOSTED_SUBDOMAIN_LABEL, PREVIEW_HOST_SUFFIX } from "@/lib/config/constants";
+import { PRICE_SLOT } from "../_library/product";
 import { INDEX_PATH } from "@/app/(hosted)/hosted-page/[[...slug]]/chrome";
 
 export interface OwnArticles {
@@ -23,10 +24,10 @@ export interface OwnArticles {
 const HOST = `${HOSTED_SUBDOMAIN_LABEL}.${PREVIEW_HOST_SUFFIX}`;
 const INDEX = `https://${HOST}${INDEX_PATH}`;
 
-/** Google already follows these links, so they stay while the article is live. The titles are drawn only when the read fails. */
+/** Google already follows these links, so they stay while the article is live. The titles are drawn only when the read fails, through `priced`. */
 const KEPT: readonly { slug: string; title: string }[] = [
   { slug: "best-ai-search-visibility-tools", title: "Best AI Search Visibility Tools for Founders (2026)" },
-  { slug: "ai-search-monitoring-for-founders-and-business-owners", title: "AI Search Monitoring: Up to 7 Pages a Week for €49 a Month" },
+  { slug: "ai-search-monitoring-for-founders-and-business-owners", title: `AI Search Monitoring: Up to 7 Pages a Week for ${PRICE_SLOT} a Month` },
   { slug: "ai-citation-tracking-for-founders-and-business-owners", title: "AI Citation Tracking for Founders: Track Brand Mentions and Links" },
   { slug: "profound-ai-visibility-tool", title: "Profound Alternatives: How to Choose an AI Visibility Tool" },
   { slug: "analyze-ai-alternatives", title: "Choosing an Analyze AI Alternative for Your Budget" },

@@ -11,7 +11,7 @@
 // and one Start. Its control begins a scanless checkout and nothing is asked before it.
 //
 // No figure is typed: counts come from `_how/facts.ts` and the constants, and the
-// price from the launch rule at build.
+// price from the launch rule, by the reader's clock.
 import React from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -24,11 +24,13 @@ import { PricingCard, REFUSED_IN_QUERY } from "../scan/[domain]/_modules/pricing
 import { ThreeWays } from "../_how/compare";
 import { Head } from "../_library/head";
 import { START_ID } from "../_library/parts";
+import { priced } from "../_library/priced";
+import { PRICE_SLOT } from "../_library/product";
 import { ScoreTeaser } from "../_offer/asks";
 import { PUBLIC_ROUTE_SEO } from "../_seo/routes";
 import { staticMetadata } from "../_seo/metadata";
 import { startCheckout } from "./actions";
-import { launchState, offerSlots, phaseAt, priceAt } from "@/lib/account/offer/launch";
+import { launchState, offerSlots, phaseAt } from "@/lib/account/offer/launch";
 import { ByLaunch } from "../_chrome/launch-leaf";
 import { now } from "@/lib/config/now";
 
@@ -36,7 +38,7 @@ export function generateMetadata(): Metadata {
   return staticMetadata(PUBLIC_ROUTE_SEO.pricing);
 }
 
-// Equal to `expireTime`: the price shown is at most an hour older than the price checkout charges.
+// Equal to `expireTime`: a reader without scripts sees a price at most an hour older than the price checkout charges.
 export const revalidate = 3600;
 
 const OFFER = "#offer";
@@ -44,13 +46,12 @@ const OFFER = "#offer";
 const INNER = "rise mx-auto w-full max-w-6xl px-4";
 const LEAD = "text-base-content/70 max-w-2xl text-lg";
 
-const price = (): string => priceAt(now());
 const weekPages = { weekPages: WEEK_PLAN.days };
 
 /** One section: its title, then what it shows. */
 function Section(p: {
   id: string;
-  title: string;
+  title: React.ReactNode;
   children: React.ReactNode;
 }): React.JSX.Element {
   const heading = `${p.id}-h`;
@@ -116,7 +117,7 @@ export default function PricingPage(): React.JSX.Element {
           </div>
         </section>
 
-        <Section id="compare" title={copy("pricing.compare.title", { price: price() })}>
+        <Section id="compare" title={priced(copy("pricing.compare.title", { price: PRICE_SLOT }))}>
           <ThreeWays />
         </Section>
 
