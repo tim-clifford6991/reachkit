@@ -57,7 +57,7 @@ export async function runOwnersPage(visitId: string, step: "question" | "page", 
   return kind === "page" || (step === "question" && kind === "writing") ? "page" : "none";
 }
 
-export type OwnersState = "choose" | "working" | "stopped" | "ready" | "site_unreadable" | "no_question" | "failed";
+export type OwnersState = "choose" | "working" | "stopped" | "ready" | "site_unreadable" | "other_language" | "no_question" | "failed";
 
 function stateOf(row: PageRow | null, now: Date): OwnersState {
   if (row === null) return "stopped";

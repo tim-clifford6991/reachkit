@@ -92,7 +92,7 @@ async function flowLead(leadId: string): Promise<LeadRow> {
 
 export async function sendWords(leadId: string, because: string, _: Asked, form: FormData): Promise<Asked> {
   const typed = field(form, "sells");
-  if (typed.trim() === "") return { problem: copy(ASK[because === "no_question" ? because : "site_unreadable"].empty) };
+  if (typed.trim() === "") return { problem: copy(ASK[because === "no_question" || because === "other_language" ? because : "site_unreadable"].empty) };
   const lead = await flowLead(leadId);
   await tellBusiness(lead, typed, { chars: FIRST_PAGE.sentenceChars, network: networkKeyOf(await headers()) });
   // Asked for in either case: where the website was read meanwhile, its page is what is owed.

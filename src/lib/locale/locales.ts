@@ -112,6 +112,9 @@ export function localeOf(country: unknown, language: unknown): Locale | null {
   return COUNTRIES[country].language === language ? { country, language } : null;
 }
 
+/** The pair a country is measured in, whatever language a page for it is written in. */
+export const measuredPair = (country: Country): Locale => ({ country, language: COUNTRIES[country].language });
+
 /** `"DE/de"`: how a locale is written in a cache key, a form value and a log. */
 export function localeKey(locale: Locale): string {
   return `${locale.country}/${locale.language}`;

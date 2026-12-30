@@ -8,6 +8,7 @@ import { memoryStore, newMemoryState } from "../mail/leads/memory-store";
 import { applyEnvFixture } from "../mail/env-fixture";
 import { setLeadStore } from "../stores";
 import { panelReport } from "./scan-address/panel-report";
+import { stepsAt } from "@/app/_poll/paced";
 
 applyEnvFixture();
 const claimed = vi.hoisted(() => ({ scans: vi.fn(), reruns: vi.fn(), sent: vi.fn(), referer: "" }));
@@ -164,4 +165,15 @@ it("the terms and the privacy notice carry the approved sentences, and no word o
     if (/^turn\.privacy\.(?!note)/.test(key)) expect(privacy).toContain(text);
   }
   expect(terms + privacy).not.toMatch(/free report costs nothing|up to three short follow-ups|stays with that report/);
+});
+
+it("ticks the waiting screen's stages one at a time, though several finished between two reads", () => {
+  // The page may be written before ChatGPT answered: the third stage is still under way.
+  const read = ["done", "done", "now", "done", "now"] as const;
+  expect([0, 1, 2, 3].map((ticked) => stepsAt(read, ticked))).toEqual([
+    ["now", "next", "next", "next", "next"],
+    ["done", "now", "next", "next", "next"],
+    ["done", "done", "now", "now", "next"],
+    read,
+  ]);
 });

@@ -9,8 +9,8 @@ export type Standing =
   /** `words`: written from what the visitor told us, not from their website. */
   | { kind: "page"; page: FirstPage; words: boolean }
   | { kind: "writing"; stages: readonly FirstPageStage[]; startedAt: string }
-  /** The website could not be read, or left nothing to write, and the visitor has not said what they sell. */
-  | { kind: "ask"; because: "site_unreadable" | "no_question" }
+  /** The website could not be read, is in a language we do not write in, or left nothing to write, and the visitor has not said what they sell. */
+  | { kind: "ask"; because: "site_unreadable" | "other_language" | "no_question" }
   | { kind: "kept"; notBefore: string }
   | { kind: "failed"; reason: Refusal };
 
@@ -19,10 +19,10 @@ export function standingOf(row: PageRow): Standing {
   if (row.state === "written" && record.page !== undefined) return { kind: "page", page: record.page, words: record.sentence !== undefined };
   if (row.state === "refused") {
     const reason = record.failure?.reason;
-    return { kind: "failed", reason: reason === "no_question" || reason === "stopped_by_check" || reason === "page_budget_used" ? reason : "gave_up" };
+    return { kind: "failed", reason: reason === "no_question" || reason === "other_language" || reason === "stopped_by_check" || reason === "page_budget_used" ? reason : "gave_up" };
   }
   const because = record.failure?.reason;
-  if ((because === "site_unreadable" || because === "no_question") && row.claimedAt === null) return { kind: "ask", because };
+  if ((because === "site_unreadable" || because === "other_language" || because === "no_question") && row.claimedAt === null) return { kind: "ask", because };
   if (record.notBefore !== undefined && row.claimedAt === null) return { kind: "kept", notBefore: record.notBefore };
   return { kind: "writing", stages: record.stages ?? [], startedAt: record.startedAt ?? row.createdAt };
 }

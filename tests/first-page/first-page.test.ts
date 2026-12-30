@@ -4,7 +4,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { CAPS, FREE_DAY_C } from "@/lib/config/constants";
 import type { CostContext } from "@/lib/costs";
 import type { FirstPageInput, FirstPageSaved, FirstPageStage } from "@/lib/first-page";
-import { stepsAt } from "@/app/_poll/paced";
 
 const HOME = "https://muehlenbrot-beispiel.de/";
 const CAKES = `${HOME}torten`;
@@ -79,7 +78,7 @@ const checked = (sent: string) => ({
   })),
 });
 
-const world = vi.hoisted(() => ({ calls: [] as string[], down: new Set<string>(), unknown: [] as string[], harmful: [] as string[], whole: {} as object, skips: 0, adds: "", answer: "", restores: false, clean: false, covered: false, speaks: {} as Record<string, string>, broken: 0, held: {} as Record<string, object>, looks: Infinity, tokens: 6000, mends: true, slow: false, wwwOnly: false, asked: [] as string[], signals: new Set<AbortSignal | undefined>(), free: 0, cents: 0, ledger: new Map<string, unknown>(), online: true, prompts: {} as Record<string, { system: string; user: string }> }));
+const world = vi.hoisted(() => ({ calls: [] as string[], down: new Set<string>(), unknown: [] as string[], harmful: [] as string[], whole: {} as object, skips: 0, adds: "", answer: "", restores: false, clean: false, covered: false, speaks: {} as Record<string, string>, broken: 0, held: {} as Record<string, object>, looks: Infinity, tokens: 6000, mends: true, slow: false, wwwOnly: false, market: {} as object, asked: [] as string[], signals: new Set<AbortSignal | undefined>(), free: 0, cents: 0, ledger: new Map<string, unknown>(), online: true, prompts: {} as Record<string, { system: string; user: string }> }));
 
 /** Whose words each fact is: the business's, but for those the case names; `""` is left out. */
 const speakers = ({ speaks }: { speaks?: { properties: object } }) =>
@@ -103,8 +102,9 @@ vi.mock("@anthropic-ai/sdk", () => ({
 }));
 vi.mock("@/lib/vendors/dataforseo", async (original) => ({
   ...(await original<object>()),
-  llmScraper: async () => {
+  llmScraper: async (_: unknown, a: { locale: object }) => {
     world.calls.push("chatgpt");
+    world.market = a.locale;
     return { kind: "measured", value: { answered: true, text: "Fragen Sie die Konditorei Tann.", citedDomains: [] }, at: new Date() };
   },
 }));
@@ -569,22 +569,32 @@ describe("the free first page", () => {
     expect([...world.signals]).toEqual([expect.any(AbortSignal)]);
   });
 
+  it("writes in the website's language, whatever country the model reads, and asks ChatGPT in the pair that country is measured in", async () => {
+    SITE["https://tann-beispiel.com/"] = `<html lang="de"><head><title>Tann</title></head><body><p>${"We bake bread for the town, and you can order your cakes from our shop. ".repeat(6)}${LAST}</p></body></html>`;
+    const found = await run({ website: "tann-beispiel.com", upTo: "question" });
+    if (found.kind !== "question") throw new Error(JSON.stringify(found));
+    expect(found.business).toMatchObject({ country: "DE", language: "en" });
+    await (await import("@/lib/first-page/chatgpt")).askChatGpt({ recordFetch: async () => ({ skipped: true }) } as unknown as CostContext, QUESTION, found.business);
+    expect(world.market).toEqual({ country: "DE", language: "de" });
+  });
+
   it("writes from the visitor's own words where the website cannot be read", async () => {
     world.online = false;
     expect(await run()).toMatchObject({ reason: "site_unreadable", cents: 0 });
-    expect(await run({ sentence: "町の小さなパン屋です。毎朝焼いています。" })).toMatchObject({ reason: "site_unreadable", cents: 0 });
+    expect(await run({ sentence: "町の小さなパン屋です。毎朝焼いています。" })).toMatchObject({ reason: "other_language", cents: 0 });
     const result = await run({ sentence: `Mühlenbrot ist eine Bäckerei in Ottersbach, Mühlgasse 4, und wir backen seit 1987 mit der Hand. ${LAST}` });
     expect(result).toMatchObject({ kind: "page", page: { question: QUESTION, facts: [{ text: LAST, url: null }] } });
   });
-});
 
-it("ticks the waiting screen's stages one at a time, though several finished between two reads", () => {
-  // The page may be written before ChatGPT answered: the third stage is still under way.
-  const read = ["done", "done", "now", "done", "now"] as const;
-  expect([0, 1, 2, 3].map((ticked) => stepsAt(read, ticked))).toEqual([
-    ["now", "next", "next", "next", "next"],
-    ["done", "now", "next", "next", "next"],
-    ["done", "done", "now", "now", "next"],
-    read,
-  ]);
+  it.each([
+    ["ch", "We sell handmade bread and cakes in Geneva, from 4 francs.", "en"],
+    ["it", "Wir sind ein Hotel in Bozen mit Sauna, ab 120 Euro.", "de"],
+    ["com", "Bäckerei in Köln, Torten für Hochzeiten ab 180 Euro.", "de"],
+    ["de", "Hochzeitstorten, 180 Euro.", "de"],
+    ["fr", "Bread, cakes, 4 euro.", "en"],
+  ])("writes a short typed answer's page in the answer's own language, on .%s: %s", async (tld, sentence, language) => {
+    world.online = false;
+    await run({ website: `tann-beispiel.${tld}`, upTo: "read", sentence });
+    expect(saved).toMatchObject({ site: { locale: { language } } });
+  });
 });
