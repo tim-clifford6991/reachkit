@@ -19,7 +19,7 @@ const TALL_HEIGHT = 20;
 export interface CostRow {
   readonly name: string;
   /** The terms beside the name, in a quieter line. */
-  readonly note?: string;
+  readonly note?: React.ReactNode;
   /** The price as written, never converted; a page that sets its figure in the reading face passes the node. */
   readonly value: string | React.ReactNode;
   /** Low and high end on the scale; `null` where the cost is not money. */

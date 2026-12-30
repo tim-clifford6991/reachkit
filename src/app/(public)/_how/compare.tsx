@@ -2,9 +2,9 @@
 // month, as Pricing draws them.
 import type React from "react";
 import { Building2, Clock4, Sparkles, User } from "lucide-react";
-import { priceAt } from "@/lib/account/offer/launch";
-import { now } from "@/lib/config/now";
 import { copy, type CopyKey } from "@/lib/presentation/copy";
+import { priced } from "../_library/priced";
+import { PRICE_SLOT } from "../_library/product";
 import { AGENCY_BENCHMARK } from "./specimen";
 
 const ICON = { size: 20, strokeWidth: 1.75, "aria-hidden": true } as const;
@@ -29,8 +29,7 @@ const ROWS = ["jobs", "time", "cost"] as const;
 
 /** The three ways side by side, with the agency fee's source under them. */
 export function ThreeWays(): React.JSX.Element {
-  const price = priceAt(now());
-  const vars = { price, fee: AGENCY_BENCHMARK.fee };
+  const vars = { fee: AGENCY_BENCHMARK.fee };
   return (
     <div className="flex min-w-0 flex-col gap-4">
       <div className="grid min-w-0 grid-cols-1 gap-4 md:grid-cols-3">
@@ -39,7 +38,7 @@ export function ThreeWays(): React.JSX.Element {
           const mine = way.name === "chrome.wordmark";
           const diy = way.name === "how.value.diy";
           // The cost is a figure with its line under it; doing it yourself costs hours, so its figure is words.
-          const figure = { "how.value.diy": copy("how.value.diy.cost.head"), "how.value.agency": AGENCY_BENCHMARK.fee, "chrome.wordmark": price }[way.name];
+          const figure = { "how.value.diy": copy("how.value.diy.cost.head"), "how.value.agency": AGENCY_BENCHMARK.fee, "chrome.wordmark": priced(PRICE_SLOT) }[way.name];
           return (
             <article key={way.name} className={`card bg-base-100 min-w-0 overflow-hidden border ${mine ? "border-primary" : "border-base-300"}`}>
               <div className={`flex items-center gap-2.5 border-b px-4.5 py-4 ${mine ? "bg-primary/10 border-primary/20" : "border-base-300"}`}>

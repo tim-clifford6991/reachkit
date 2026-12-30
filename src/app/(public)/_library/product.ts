@@ -4,18 +4,16 @@
 // here from the constants the product runs on, so a comparison written today
 // cannot outlive a change to the product.
 import { SITE_PROFILE } from "@/lib/config/constants";
-import { priceAt } from "@/lib/account/offer/launch";
-import { now } from "@/lib/config/now";
 import { HOW_FACTS } from "../_how/facts";
+
+export const PRICE_SLOT = "{price}";
 
 /** What a comparison says of the free page, once it is what a visitor gets. */
 export const FREE_FIRST = " To start, ReachKit writes one page for you free and asks for your email address.";
 
 export const PRODUCT = Object.freeze({
-  /** The price a checkout started now is sold: "€49"; read on each access, so no warm instance keeps the sale's price. */
-  get price(): string {
-    return priceAt(now());
-  },
+  /** The slot `priced` fills with the price sold at the reader's moment, so a built page turns at the sale's end. */
+  price: PRICE_SLOT,
   /** Google searches measured per site: "12". */
   searches: String(HOW_FACTS.searches),
   /** Questions put to AI each Monday, at most: "24". */

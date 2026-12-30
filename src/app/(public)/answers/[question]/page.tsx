@@ -14,10 +14,11 @@ import { ANSWERS, answerOf, longDate } from "../../_library";
 import { BAND, BODY, CARD, LibraryPage, Pick, READ, Tile, WeeklyLoop } from "../../_library/parts";
 import { ScoreTeaser } from "../../_offer/asks";
 import { FactsFrom } from "../../_library/sources";
+import { priced } from "../../_library/priced";
 
 /** Every answer is known at build; any other address is a 404. */
 export const dynamicParams = false;
-// Equal to `expireTime`: the price shown is at most an hour older than the price checkout charges.
+// Equal to `expireTime`: a reader without scripts sees a price at most an hour older than the price checkout charges.
 export const revalidate = 3600;
 
 export function generateStaticParams(): { question: string }[] {
@@ -125,7 +126,7 @@ export default async function AnswerPage({ params }: Params): Promise<React.JSX.
                   max={chart.max}
                   rows={chart.rows.map((row) => ({
                     name: row.name,
-                    note: row.terms,
+                    note: priced(row.terms),
                     value: figure(row.limit),
                     span: row.amount === null ? null : [0, row.amount],
                     you: row.ours,
@@ -180,7 +181,7 @@ export default async function AnswerPage({ params }: Params): Promise<React.JSX.
                 <h3 className="min-w-0 flex-1 text-base">{item.q}</h3>
               </summary>
               <div className="collapse-content ps-[4.5rem]">
-                <p>{item.a}</p>
+                <p>{priced(item.a)}</p>
               </div>
             </details>
           ))}
