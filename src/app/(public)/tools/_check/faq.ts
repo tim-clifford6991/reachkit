@@ -39,7 +39,7 @@ export interface Faq {
 }
 
 /** Moves with the prompt, so a day's first result never outlives it. */
-const VERSION = 1;
+const VERSION = 2;
 const QUESTION_MAX = 200;
 /** Fewer words than this are no sentence that answers anything. */
 const SENTENCE_WORDS = 4;
@@ -56,7 +56,7 @@ const TASK = [
   `\`pages\` are the text of one business's website, each with its \`url\`. Read them all, then return two lists of what its buyers ask before they choose it, the most asked first, each a different need: \`answered\`, up to ${MOST.answered} questions these pages answer, and \`open\`, up to ${MOST.open} they do not.`,
   "Each `question` is said by the buyer to the business, as in \"Do you …?\" or \"How much is …?\": one plain sentence of at most 15 words, in words people outside the trade use, in the language the pages are in. It is about what the business sells, what it costs, where and when, how it works, what is included or what happens if something goes wrong. Never a slogan or a heading, and never about another business these pages show.",
   "In `answered`, `words` is the answer: one passage of at most 45 words, copied exactly, character for character, from the page at `url`. Never shorten it, join two passages or add a full stop. Somebody who reads only the question and `words` must have the answer: \"What is included …?\" needs the things included, \"How much …?\" a price, \"How do I …?\" the way to do it. Words that do not answer the question alone are no answer: a slogan, praise, a heading, a \"Yes\" to another question, a price, a time or a place given for something else, or what a customer says in a review. Then ask the question those words do answer, or leave it out.",
-  "`open` are questions a buyer of this kind of business nearly always asks before buying, and that no page here answers. For each, look through every page first, the last one too. `near` is any words of these pages that answer it, even in part or in other words, copied; empty where nothing does. Leave a question out where its subject plainly stands on a page, where it does not fit this business, or where you are unsure. Return fewer, or none, rather than one these pages answer.",
+  "`open` are questions a buyer of this kind of business nearly always asks before buying, and that no page here answers. For each, look through every page first, the last one too. `near` is any words of these pages that answer it, even in part or in other words, copied; empty where nothing does. Words on the same subject that do not answer it are not `near`: \"How much …?\" needs a price, so words that name the service and give no price leave `near` empty. Leave a question out where it does not fit this business, or where you are unsure whether a page answers it. Return fewer, or none, rather than one these pages answer.",
 ].join(" ");
 
 const pageOf = (page: SitePage): ReadPage => {
