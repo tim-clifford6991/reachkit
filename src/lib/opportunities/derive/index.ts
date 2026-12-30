@@ -29,7 +29,7 @@ import { opportunityStore } from "../store";
 import { workingVersions } from "../rank/kinds";
 import { freedUnscored } from "../rank/points";
 import { persist } from "./persist";
-import { judgeSameQuestion, liveAsk } from "./same-question";
+import { judgeSameQuestion, liveAsk, neverCompared, pairAs as pairOf } from "./same-question";
 import type { KnownContentGate } from "./known";
 import { writeCandidates } from "./write";
 import { judgeFit, type FitJudgement, type FitSearch } from "./fit";
@@ -404,8 +404,8 @@ export async function deriveOpportunities(c: CostContext, a: DeriveInput): Promi
     })),
   };
   // A pair a pass asked is asked again only once either changes: its search, its title or the live page behind it.
-  const stands = (search: string) => [search, judging.angles.get(search) ?? "", pages.get(search)?.url ?? ""].join("\n");
-  const pairAs = (x: string, y: string) => [stands(x), stands(y)].sort().join("\n\n");
+  const stands = (search: string) => ({ search, title: judging.angles.get(search), url: pages.get(search)?.url });
+  const pairAs = (x: string, y: string) => pairOf(stands(x), stands(y));
   const settled = new Map<string, boolean>();
   for (const row of [...labelled, ...existing]) for (const [other, one] of Object.entries(row.evidence.judged ?? {})) {
     const as = pairAs(queryKey(row.targetQuery ?? ""), other);
@@ -470,8 +470,11 @@ export async function deriveOpportunities(c: CostContext, a: DeriveInput): Promi
     const stored = { apart: of(false, apart), uncovered: of(true, uncovered) };
     return { ...row, evidence: { ...evidence, ...(stored.apart.length > 0 ? { apart: stored.apart } : {}), ...(stored.uncovered.length > 0 ? { uncovered: stored.uncovered } : {}), ...(Object.keys(rest).length > 0 ? { judged: rest } : {}) } as Evidence };
   };
+  // A topic this pass read is not asked about again on its day.
+  const withRead = <T extends Pick<Opportunity, "family" | "targetQuery" | "evidence">>(row: T): T =>
+    neverCompared(row) && pairsRead.has(queryKey(row.targetQuery ?? "")) ? { ...row, evidence: { ...row.evidence, compared: true } } : row;
   for (const row of [...existing]) {
-    const judged = withApart(row);
+    const judged = withApart(row.status === "open" ? withRead(row) : row);
     if (judged !== row) await keep(row, { evidence: judged.evidence });
   }
   // Nor are two topics the fit call read as different subjects, as a list that long pairs a problem with a service; a live page's pair stands.
@@ -492,7 +495,7 @@ export async function deriveOpportunities(c: CostContext, a: DeriveInput): Promi
   }));
   const plan = collapse({
     existing: existing.filter((row) => !refusedOpen.has(row.id)),
-    candidates: labelled.filter((row) => stopOf(row) === undefined && !(isNewPage(row) && unread.has(queryKey(row.targetQuery ?? "")))).map((row) => withApart(withWhy(row, whyUnscored))),
+    candidates: labelled.filter((row) => stopOf(row) === undefined && !(isNewPage(row) && unread.has(queryKey(row.targetQuery ?? "")))).map((row) => withApart(withRead(withWhy(row, whyUnscored)))),
     brandTokens,
     topTens,
     sameQuestion,

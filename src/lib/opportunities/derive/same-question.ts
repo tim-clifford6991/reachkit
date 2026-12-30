@@ -1,9 +1,15 @@
 // SPEC §6 *One URL per question*: a pass's small-tier judgement names which planned searches ask another's question in
 // other words; the collapse joins by it. It cannot add, drop or re-target a search, and no answer is no judgement.
+// A topic no pass read is asked on its day, against the live pages, before its page is written.
 import { z } from "zod";
 import type { CostContext } from "@/lib/costs";
 import { llm } from "@/lib/llm";
-import { queryKey } from "../cluster";
+import type { StoredReport } from "@/lib/scan/report";
+import { apartOf, queryKey } from "../cluster";
+import { livePagesOf } from "../readiness";
+import { opportunityStore } from "../store";
+import type { Opportunity } from "../types";
+import { brandsOf, productsNamed } from "./topics";
 
 export const SAME_QUESTION_CALL_SITE = "topic-same-question";
 
@@ -107,6 +113,29 @@ export async function judgeSameQuestion(
     if (hinted(x, y) && both.get(x)?.includes(y) !== true) add(apart, x, y);
   }
   return judged;
+}
+
+type Standing = { search: string; title?: string | null | undefined; url?: string | undefined };
+
+/** A judged pair as both then stood: its answer holds until a search, a title or the live page behind it changes. */
+export const pairAs = (x: Standing, y: Standing): string => [x, y].map((one) => [one.search, one.title ?? "", one.url ?? ""].join("\n")).sort().join("\n\n");
+
+/** Whether the judgement has yet to read this topic; only a new page is ever asked about. */
+export const neverCompared = (o: Pick<Opportunity, "family" | "evidence">): boolean => (o.family === "write" || o.family === "earn") && o.evidence.compared !== true;
+
+/** Asks of one topic no pass read whether a live page of ours answers it, and stores the answer as a pass does, so
+ *  readiness holds a repeat. `false` where there is no answer. */
+export async function repeatsLivePage(c: CostContext, a: { report: StoredReport; topic: Opportunity }): Promise<boolean> {
+  const { topic } = a, search = queryKey(topic.targetQuery ?? ""), store = opportunityStore();
+  const [pages, { market }] = await Promise.all([livePagesOf(topic.siteId), store.marketFor(topic.siteId)]);
+  const { rivals } = brandsOf({ report: a.report, market }), products = (query: string) => productsNamed(query, { market, rivals }), parted = apartOf(topic);
+  const live = new Map((pages ?? []).map((page) => [queryKey(page.row.targetQuery ?? ""), { title: page.title || page.row.title, url: page.url }] as const).filter(([other]) => other !== "" && !parted.includes(other) && products(other) === products(search)));
+  const angles = new Map([[search, topic.title] as const, ...[...live].map(([other, { title }]) => [other, title] as const)].flatMap(([key, title]) => (title ? [[key, title] as const] : [])));
+  const { same, read } = await judgeSameQuestion(c, { searches: [search], topics: [...live.keys()], live, buyer: market?.buyer ?? null, angles });
+  if (!read.has(search)) return false;
+  const page = same.get(search), judged = page === undefined ? {} : { judged: { ...topic.evidence.judged, [page]: { same: true, as: pairAs({ search, title: topic.title }, { search: page, ...live.get(page) }) } } };
+  await store.setEvidence(topic.id, { ...topic.evidence, ...judged, compared: true });
+  return page !== undefined;
 }
 
 /** The live searches a pass at `at` asks about, by when each first went live: those since the previous completed scan, or
