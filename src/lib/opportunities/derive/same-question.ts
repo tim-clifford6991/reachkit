@@ -1,4 +1,4 @@
-// SPEC §6 *One URL per question*: one small-tier call a pass names which planned searches ask another's question in
+// SPEC §6 *One URL per question*: a pass's small-tier judgement names which planned searches ask another's question in
 // other words; the collapse joins by it. It cannot add, drop or re-target a search, and no answer is no judgement.
 import { z } from "zod";
 import type { CostContext } from "@/lib/costs";
@@ -10,8 +10,8 @@ export const SAME_QUESTION_CALL_SITE = "topic-same-question";
 /** A site's first pass whose previous completed scan predates this asks about every live page once (the backfill). */
 export const LIVE_ASK_FROM = new Date("2026-12-14T00:00:00Z");
 
-/** Live searches one backfill call asks: about 1,000 output tokens, under the call's pin. */
-export const LIVE_ASK_BATCH = 100;
+/** Searches and hinted pairs one call asks: ~19 output tokens each as stored answers bill them, ~1,500 in all, under the call's pin. */
+const ASKED_A_CALL = 80;
 
 const SAME_QUESTION_SCHEMA = z.strictObject({
   pairs: z.array(z.strictObject({ i: z.number().int(), sameAs: z.number().int() })),
@@ -35,42 +35,74 @@ const TASK = [
 /** Said only where a stopped topic is shown. */
 const STOPPED_TASK = "An entry marked `stopped` is a page the customer refused: where a search asks the same question, name it also, beside any other topic you name for that search.";
 
+type Asked = { search: string; alike: readonly string[] };
+
+/** `asked` in order, each batch at most `max` searches and hinted pairs. */
+function batchesOf(asked: readonly Asked[], max: number): Asked[][] {
+  const batches: Asked[][] = [];
+  let size = max;
+  for (const one of asked) {
+    if (size + 1 + one.alike.length > max) {
+      batches.push([]);
+      size = 0;
+    }
+    size += 1 + one.alike.length;
+    batches.at(-1)!.push(one);
+  }
+  return batches;
+}
+
 /** `same`: `search → sameAs`, by `queryKey`, for each of `searches` judged to ask another topic's question. `apart`: each
  *  hinted pair judged two questions, `both` each judged one, in either direction. Topics are shown by index and a search is never offered itself, as two lists of
  *  strings drew self-pairs. `stops`: each `stopped` topic a search was judged to ask, never for
- *  a live page and never in `same`, so a wrong one hides no other. */
+ *  a live page and never in `same`, so a wrong one hides no other. `read`: each search whose call answered. */
 export async function judgeSameQuestion(
   c: CostContext,
   a: { searches: readonly string[]; topics: readonly string[]; buyer?: string | null; angles?: ReadonlyMap<string, string>; live?: Pick<ReadonlySet<string>, "has">; alike?: ReadonlyMap<string, readonly string[]>; stopped?: Pick<ReadonlySet<string>, "has" | "size"> }
-): Promise<{ same: Map<string, string>; apart: Map<string, string[]>; both: Map<string, string[]>; stops: Map<string, string[]>; answered: boolean }> {
+): Promise<{ same: Map<string, string>; apart: Map<string, string[]>; both: Map<string, string[]>; stops: Map<string, string[]>; read: Set<string> }> {
   const asked = new Set(a.searches.map(queryKey));
   const topics = [...new Set([...a.searches, ...a.topics].map(queryKey))];
-  const same = new Map<string, string>(), apart = new Map<string, string[]>(), both = new Map<string, string[]>(), stops = new Map<string, string[]>(), judged = { same, apart, both, stops, answered: false };
+  const same = new Map<string, string>(), apart = new Map<string, string[]>(), both = new Map<string, string[]>(), stops = new Map<string, string[]>(), read = new Set<string>(), judged = { same, apart, both, stops, read };
   if (asked.size === 0 || topics.length < 2) return judged;
 
-  const answer = await llm(c, {
-    site: SAME_QUESTION_CALL_SITE,
-    input: {
-      task: a.stopped !== undefined && a.stopped.size > 0 ? `${TASK} ${STOPPED_TASK}` : TASK,
-      ...((a.buyer ?? "").trim() === "" ? {} : { buyer: a.buyer }),
-      topics: topics.map((search, i) => ({ i, search, ...(a.angles?.has(search) ? { angle: a.angles.get(search) } : {}), ...(a.alike?.has(search) ? { alike: a.alike.get(search)!.map((other) => topics.indexOf(other)) } : {}), ...(a.live?.has(search) ? { live: true } : {}), ...(a.stopped?.has(search) ? { stopped: true } : {}), ...(asked.has(search) ? { ask: true } : {}) })),
-    },
-    schema: SAME_QUESTION_SCHEMA,
-    tier: "haiku",
-  });
-  if (answer.kind === "unmeasured") return judged;
-  judged.answered = true;
-
   const hinted = (x: string, y: string) => a.alike?.get(x)?.includes(y) === true || a.alike?.get(y)?.includes(x) === true;
+  const pairs: { i: number; sameAs: number }[] = [], parted: { i: number; from: number }[] = [];
+  const ask = async (batch: readonly Asked[]): Promise<boolean> => {
+    const mine = new Map(batch.map((one) => [one.search, one.alike] as const));
+    const answer = await llm(c, {
+      site: SAME_QUESTION_CALL_SITE,
+      input: {
+        task: a.stopped !== undefined && a.stopped.size > 0 ? `${TASK} ${STOPPED_TASK}` : TASK,
+        ...((a.buyer ?? "").trim() === "" ? {} : { buyer: a.buyer }),
+        topics: topics.map((search, i) => ({ i, search, ...(a.angles?.has(search) ? { angle: a.angles.get(search) } : {}), ...((mine.get(search)?.length ?? 0) > 0 ? { alike: mine.get(search)!.map((other) => topics.indexOf(other)) } : {}), ...(a.live?.has(search) ? { live: true } : {}), ...(a.stopped?.has(search) ? { stopped: true } : {}), ...(mine.has(search) && asked.has(search) ? { ask: true } : {}) })),
+      },
+      schema: SAME_QUESTION_SCHEMA,
+      tier: "haiku",
+    });
+    if (answer.kind === "unmeasured") return answer.because === "cut_off";
+    for (const { search } of batch) read.add(search);
+    // A search another call asks is that call's to pair, unless the pair was hinted.
+    pairs.push(...answer.value.pairs.filter(({ i, sameAs }) => mine.has(topics[i] ?? "") || hinted(topics[i] ?? "", topics[sameAs] ?? "")));
+    parted.push(...answer.value.apart);
+    return false;
+  };
+  // One at a time, so each reservation is settled before the next. A cut-off call is asked again once, in halves.
+  const units = [...new Set([...asked, ...(a.alike?.keys() ?? [])])].map((search) => ({ search, alike: a.alike?.get(search) ?? [] }));
+  for (const batch of batchesOf(units, ASKED_A_CALL)) {
+    if (!(await ask(batch)) || batch.length < 2) continue;
+    const half = Math.ceil(batch.reduce((sum, one) => sum + 1 + one.alike.length, 0) / 2);
+    for (const part of batchesOf(batch, half)) await ask(part);
+  }
+
   const add = (to: Map<string, string[]>, x: string, y: string) => to.set(x, [...(to.get(x) ?? []), y]);
-  for (const pair of answer.value.pairs) {
+  for (const pair of pairs) {
     const [search, sameAs] = [topics[pair.i], topics[pair.sameAs]];
     if (search !== undefined && sameAs !== undefined && hinted(search, sameAs)) for (const [x, y] of [[search, sameAs], [sameAs, search]] as const) add(both, x, y);
     if (search === undefined || sameAs === undefined || search === sameAs || !asked.has(search)) continue;
     if (a.stopped?.has(sameAs) !== true) same.set(search, sameAs);
     else if (a.live?.has(search) !== true) add(stops, search, sameAs);
   }
-  for (const { i, from } of answer.value.apart) {
+  for (const { i, from } of parted) {
     const [x, y] = [topics[i], topics[from]].map((topic) => topic ?? "") as [string, string];
     if (hinted(x, y) && both.get(x)?.includes(y) !== true) add(apart, x, y);
   }
