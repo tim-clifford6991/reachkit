@@ -124,7 +124,7 @@ export function SetupForm(p: { model: SetupScreenModel; words: SetupWords }): Re
                 <Clock4 aria-hidden strokeWidth={1.75} size={16} />
                 {w["setup.step.time"]}
               </p>
-              <SetupHelp words={w} />
+              <SetupHelp where words={w} />
               <h1 className="text-(length:--h1) leading-tight tracking-[-0.03em] wrap-anywhere">{w[none ? "setup.step.site.question.empty" : "setup.step.site.question"]}</h1>
               <p className="text-base-content/80" data-testid="setup-step-line">
                 {w[none ? "setup.step.site.line.empty" : "setup.step.site.line"]}

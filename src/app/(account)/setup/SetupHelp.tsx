@@ -19,10 +19,11 @@ export function MailLine(p: { line: string; words: Words<Address> }): React.JSX.
   );
 }
 
-export function SetupHelp(p: { words: Words<Address | "setup.help.where" | "offer.setup.help.all"> }): React.JSX.Element {
+/** `where` is off beside a named company: who runs the DNS is often not who bills for the address. */
+export function SetupHelp(p: { where: boolean; words: Words<Address | "setup.help.where" | "offer.setup.help.all"> }): React.JSX.Element {
   return (
     <p className="min-w-0 text-sm text-base-content/80 wrap-anywhere" data-testid="setup-help">
-      {`${p.words["setup.help.where"]} `}
+      {p.where ? `${p.words["setup.help.where"]} ` : null}
       <MailLine line={p.words["offer.setup.help.all"]} words={p.words} />
     </p>
   );
