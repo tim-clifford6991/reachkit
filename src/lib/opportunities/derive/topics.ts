@@ -7,7 +7,7 @@ import { ASKED_TOPICS } from "@/lib/config/constants";
 import { comparisonsOf, ownSearched } from "@/lib/market/infer/demand";
 import type { MarketConclusion } from "@/lib/market/infer/types";
 import type { SuggestionRow } from "@/lib/market/questions/market-set";
-import { brandOf, classifyIntent, ownBrandTokens } from "@/lib/market/questions/select";
+import { brandOf, classifyIntent, ownBrandTokens, stemKey } from "@/lib/market/questions/select";
 import { isCategoryName } from "@/lib/market/rivals/category-name";
 import { registrableDomain } from "@/lib/market/rivals/domains";
 import { comparisonName, malformedSearch, thingsNamed } from "@/lib/market/questions/well-formed";
@@ -15,7 +15,7 @@ import { measured, unmeasured, type Measured } from "@/lib/measure/measured";
 import type { StoredReport } from "@/lib/scan/report";
 import { DAY_MS } from "@/lib/scan/weekly/week";
 import type { SearchTrend } from "@/lib/vendors/dataforseo/types";
-import { queryKey } from "../cluster";
+import { clusterKey, queryKey } from "../cluster";
 import { letters, spelledAlike } from "@/lib/spelling";
 import { FAMILY_OF, OUTSIZED, type Evidence, type ReadTrend, type TopicSource } from "../types";
 import { searchBand } from "../winnability/band";
@@ -336,12 +336,9 @@ export function storedSearches(a: { report: Pick<StoredReport, "market">; market
 }
 
 /**
- * The pass's proposals, in the order SPEC §6 offers the sources: searches
- * anchored on the product, then problems, then what the pass read for the
- * buyer's needs and its market set, one subject at a time in turn;
- * a short site's written searches before them all.
- * Distinct by `queryKey`, never one of `taken` (the searches the pass
- * already derived a candidate for), never one naming only the site itself,
+ * The pass's proposals: the written searches, the measured rows, the questions seen asked and the comparisons with a rival
+ * take turns, one topic each, so no source fills the list. One wording a question, by the same words (`stemKey`, `clusterKey`);
+ * never one of `taken` (the searches the pass already derived a candidate for), never one naming only the site itself,
  * and at most `max`.
  */
 export function proposedTopics(a: {
@@ -358,8 +355,6 @@ export function proposedTopics(a: {
   language?: Language;
   /** What buyers were seen asking beside the site's searches (`askedTopics`). */
   asked?: readonly AskedTopic[];
-  /** The site holds under `PLAN_DEPTH` writable rows. */
-  short?: boolean;
 }): ProposedTopic[] {
   const { own, rivals } = brandsOf(a);
   const brands = [...own, ...rivals];
@@ -367,52 +362,55 @@ export function proposedTopics(a: {
   const out: ProposedTopic[] = [];
   const stored = storedSearches(a);
   const things = thingsOf(a);
-  const add = (query: string, source: ProposedTopic["source"], rival: string | null, more: Pick<ProposedTopic, "asked" | "cited" | "inPlaceOf"> = {}): void => {
-    const key = queryKey(query);
-    if (key === "" || seen.has(key) || out.length >= a.max) return;
-    if (rivalBrandOnly(key, { market: a.market, own, rivals }) || namesOwnOnly(key, { own, rivals })) return;
+  const language = a.language ?? "en";
+  // The market's key reads some names by their word order, so the site's language joins the same words in any order too.
+  const wordings = new Set<string>();
+  type Offer = [query: string, source: ProposedTopic["source"], rival: string | null, more?: Pick<ProposedTopic, "asked" | "inPlaceOf">];
+  const add = ([query, source, rival, more = {}]: Offer): boolean => {
+    const key = queryKey(query), words = [stemKey(key, language), clusterKey(key, [], a.market) ?? ""].filter((each) => each !== "");
+    if (key === "" || seen.has(key) || out.length >= a.max || words.some((each) => wordings.has(each))) return false;
+    if (rivalBrandOnly(key, { market: a.market, own, rivals }) || namesOwnOnly(key, { own, rivals })) return false;
     // A search nobody would type as it stands is no topic.
-    if (malformedSearch(key, a.market?.rivals, things) !== null) return;
+    if (malformedSearch(key, a.market?.rivals, things) !== null) return false;
     seen.add(key);
+    for (const each of words) wordings.add(each);
     const { volume = null, difficulty = null, trend } = stored.get(key) ?? {};
     out.push({ query: key, source, volume, difficulty, rival, ...(trend === undefined ? {} : { trend }), ...more });
+    return true;
   };
 
   const market = a.market;
-  const language = a.language ?? "en";
-  const profile = a.report.market.kind === "unmeasured" ? null : a.report.market.value.profile;
-  // A stand-in comes first, so a search that gave way is never lost to `max`.
-  const pricing = (a.comparisons ?? []).filter(({ query, rival, inPlaceOf }) => inPlaceOf === undefined || add(query, "product", rival, { inPlaceOf }));
-  // A short site is offered its buyers' own searches first, so `max` cuts a comparison instead.
-  for (const search of a.short === true ? (a.written ?? []) : []) add(search, sourceOf(search, { brands }), null);
-  for (const comparison of pricing) add(comparison.query, "product", comparison.rival);
-
-  if (market !== null) {
-    const product = own[0] ?? null;
-    // A searched rival's alternatives, and the product against each rival where its own brand is searched, else against
-    // the most-searched: the one derivation the pass read volumes for.
-    for (const comparison of comparisonsOf({ rivals: market.rivals, product, ownSearched: ownSearched(market), searchedOnly: true, language })) add(comparison.query, "product", comparison.rival);
-    for (const search of a.written ?? []) add(search, sourceOf(search, { brands }), null);
-  }
-
-  // What buyers were seen asking beside the site's searches, never a rival's name as a word.
-  for (const topic of a.asked ?? []) {
-    if (!askedOnMarket(topic.query, { own, rivals })) continue;
-    add(topic.query, sourceOf(topic.query, { brands }), null, { asked: { term: topic.term, serpAt: topic.serpAt, newSince: topic.newSince } });
-  }
-
-  // What the pass read and did not ask: each need's rows and the market set's, one subject at a time in turn, the most searched
-  // first and an outsized row last, so `max` cuts the smallest of each; never its own name.
   const set = a.report.market.kind === "unmeasured" ? null : a.report.market.value;
+  const plain = (query: string): Offer => [query, sourceOf(query, { brands }), null];
+
+  // Each need's rows and the market set's, one subject at a time in turn, the most searched first and an outsized row
+  // last, so `max` cuts the smallest of each; never its own name.
   const size = (row: SuggestionRow) => Number(searchBand({ ...row, ownRanked: a.ownRanked, proven: proofOf(a.report) }) === OUTSIZED);
   const subjects = [...(set?.needs ?? []).map((need) => need.rows), set?.suggestions ?? []].map((rows) =>
     rows
-      .filter((row) => profile === null || classifyIntent(row.keyword, profile) !== "own_brand")
+      .filter((row) => set === null || classifyIntent(row.keyword, set.profile) !== "own_brand")
       .sort((x, y) => size(x) - size(y) || y.volume - x.volume || (x.keyword < y.keyword ? -1 : 1))
   );
   const longest = Math.max(...subjects.map((rows) => rows.length));
-  for (let rank = 0; rank < longest; rank += 1) for (const row of subjects.flatMap((rows) => rows[rank] ?? [])) add(row.keyword, sourceOf(row.keyword, { brands }), null);
+  const rows = Array.from({ length: longest }, (_, rank) => subjects.flatMap((each) => each[rank] ?? [])).flat();
 
+  // A stand-in before the other comparisons, then a searched rival's alternatives and the product against each rival where
+  // its own brand is searched, else against the most-searched: the one derivation the pass read volumes for.
+  const given = [...(a.comparisons ?? [])].sort((x, y) => Number(y.inPlaceOf !== undefined) - Number(x.inPlaceOf !== undefined));
+  const derived = market === null ? [] : comparisonsOf({ rivals: market.rivals, product: own[0] ?? null, ownSearched: ownSearched(market), searchedOnly: true, language });
+
+  const turns: Offer[][] = [
+    (a.written ?? []).map(plain),
+    rows.map((row) => plain(row.keyword)),
+    // Never a rival's name asked about as a word.
+    (a.asked ?? []).filter((topic) => askedOnMarket(topic.query, { own, rivals }))
+      .map(({ query, term, serpAt, newSince }) => [query, sourceOf(query, { brands }), null, { asked: { term, serpAt, newSince } }]),
+    [...given.map(({ query, rival, inPlaceOf }): Offer => [query, "product", rival, inPlaceOf === undefined ? {} : { inPlaceOf }]), ...derived.map(({ query, rival }): Offer => [query, "product", rival])],
+  ];
+  // A search that is no topic, or a second wording, does not use up its source's turn.
+  while (out.length < a.max && turns.some((turn) => turn.length > 0)) {
+    for (const turn of turns) while (turn.length > 0 && !add(turn.shift()!));
+  }
   return out;
 }
 
