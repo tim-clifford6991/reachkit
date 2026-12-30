@@ -2,6 +2,7 @@
 // and a site's run asks the week's titles while the day's own row is still open, before the write's first step.
 import { expect, it, vi } from "vitest";
 import { applyEnvFixture } from "../mail/env-fixture";
+import { __setVendorTransportForTesting } from "../mail/resend-stub";
 import { fakeDb } from "../publish/harness";
 
 const db = fakeDb();
@@ -10,7 +11,7 @@ vi.mock("@/lib/db", () => ({ dbAdmin: () => db.client, db: () => db.client }));
 applyEnvFixture();
 const { client, sendSubjectEvents, subjectEvents } = await import("../../src/jobs/client");
 const { dayEvent, draftGenerate } = await import("../../src/jobs/draft-generate");
-const { missedDays, recordDraftDay, reopenDraftDay, startDay } = await import("../../src/lib/publish/daily");
+const { alertFirstPages, missedDays, recordDraftDay, reopenDraftDay, startDay } = await import("../../src/lib/publish/daily");
 const { dayEndingsBetween } = await import("../../src/lib/publish/daily/day-reason");
 const { weekEvent } = await import("../../src/jobs/weekly-refresh");
 
@@ -119,4 +120,25 @@ it.each([
   // The joining day's own record of a website not connected is setup; a later day's record keeps its words.
   for (const publishDate of name === "connected days later" ? ["2026-12-10", "2026-12-11"] : []) await recordDraftDay({ siteId: site_id, publishDate, outcome: "no_page", reason: "waiting_for_address", at: new Date(created_at) });
   expect([...(await dayEndingsBetween(site_id, "2026-12-01", "2026-12-31"))]).toEqual([...days.map((day) => [day, "setup-day"]), ...(name === "connected days later" ? [["2026-12-11", "not-connected"]] : [])]);
+});
+
+it.each([
+  ["whose page was written in time", { state: "in_review", day: "drafted", said: null }],
+  ["whose pass failed", { status: "failed", said: "the first check failed" }],
+  ["whose pass still runs", { status: "running", setup_stage: "scoring", said: "still running" }],
+  ["whose day's cap was reached", { state: "skipped", day: "no_page", reason: "generate:no_room;ceiling:site", said: "a spending limit was reached" }],
+  ["who waits for their own address", { day: "no_page", reason: "waiting_for_address", said: null }],
+  ["who is the test customer", { status: "failed", domain: "rk-0123456789abcdef.test", said: null }],
+  ["who set up an hour ago", { status: "running", setup: "2026-12-14T09:30:00Z", said: null }],
+])("the owner hears once of a customer %s, or not at all", async (_name, a: { said: string | null; state?: string; day?: string; reason?: string; status?: string; setup_stage?: string; domain?: string; setup?: string }) => {
+  const mails: string[] = [], site_id = "site-f";
+  __setVendorTransportForTesting(async (payload) => (mails.push(payload), { status: 200, headers: {}, body: JSON.stringify({ id: "v" }) }));
+  db.reset();
+  db.seed("sites", [{ id: site_id, domain: a.domain ?? "bakery.example", is_test: false, setup_stage: a.setup_stage ?? null, setup_completed_at: a.setup ?? "2026-12-14T08:00:00Z" }]);
+  db.seed("scans", [{ id: "p", site_id, tier: "deep", status: a.status ?? "done", stopped_reason: null }]);
+  db.seed("drafts", a.state === undefined ? [] : [{ id: "d", site_id, state: a.state, transitions: [] }]);
+  db.seed("draft_days", a.day === undefined ? [] : [{ site_id, outcome: a.day, reason: a.reason ?? null }]);
+  for (const hour of ["10", "11"]) await alertFirstPages([site_id], new Date(`2026-12-14T${hour}:07:00Z`));
+  __setVendorTransportForTesting(null);
+  expect(mails.map((mail) => mail.includes(a.said!))).toEqual(a.said === null ? [] : [true]);
 });
