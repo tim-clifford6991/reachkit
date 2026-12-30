@@ -963,9 +963,9 @@ must be one somebody reads. Resend's dashboard shows what left; the runtime log 
 | DKIM | `resend._domainkey` TXT published, and Resend shows the domain **Verified** |
 | SPF | the TXT on the return-path subdomain (`send.reachkit.app`) includes `include:amazonses.com`, never a second `v=spf1` on the root |
 | Return path | the MX on `send.reachkit.app` pointing at Resend's feedback host; this is what makes SPF align for DMARC |
-| DMARC | `_dmarc.reachkit.app` = `v=DMARC1; p=none; rua=mailto:hello@reachkit.app; fo=1` since 2026-09-23 (#1043). Once 7 days of `rua` reports are clean, `p=quarantine; pct=100`, then after 14 clean days `p=reject` (#1048). Rollback is `p=none` |
+| DMARC | `_dmarc.reachkit.app` = `v=DMARC1; p=quarantine; pct=100` since 2026-12-30, with no report address: the daily reports to `hello@` made Gmail slow down forwarded mail (920 retries in 29 days). Rollback is `p=none` |
 | BIMI | only after quarantine: TXT `default._bimi` = `v=BIMI1; l=https://reachkit.app/brand/mark-bimi.svg; a=;`. Gmail draws it only with a VMC or CMC (a paid, yearly owner decision), whose PEM goes to `public/brand/bimi.pem` and into `a=` |
-| Inbound | Cloudflare Email Routing (MX `route{1,2,3}.mx.cloudflare.net`) forwards `hello@` to the owner |
+| Inbound | Cloudflare Email Routing (MX `route{1,2,3}.mx.cloudflare.net`) forwards `hello@` and `remove@` to the owner and drops every other address, so a new public address needs its own forwarding rule first |
 
 **Bounces and complaints** (owner or release QA, once per environment): Resend → Webhooks → Add
 endpoint `https://<host>/api/mail/webhook` with the events `email.bounced`, `email.complained`,
