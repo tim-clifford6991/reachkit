@@ -59,9 +59,10 @@ const CONTACTS = ([["bakery", "'written', 'Written', 'Written.'", { page: { ques
 /** The dialog that holds the record to paste. */
 const openRecord = (page: Page) => page.locator(byTestId("setting-destinations-change")).click();
 
-/** A press on `path` answered with `a`, as a Server Function's own reply (`response.a`): nothing is written, so every width draws it. */
+/** One press on `path` answered with `a`, as a Server Function's own reply (`response.a`): nothing is written, so every width draws it, and the
+ *  page's other calls to `path` get their own answers. */
 const answerWith = (page: Page, path: string, a: object): Promise<unknown> =>
-  page.route(`**${path}`, (route) => (route.request().method() === "POST" ? route.fulfill({ contentType: "text/x-component", body: `0:${JSON.stringify({ a })}\n` }) : route.fallback()));
+  page.route(`**${path}`, (route) => (route.request().method() === "POST" ? route.fulfill({ contentType: "text/x-component", body: `0:${JSON.stringify({ a })}\n` }) : route.fallback()), { times: 1 });
 
 /** Connect's press answered as one that found the website live: no address here can be. */
 const connect = async (page: Page): Promise<void> => {
