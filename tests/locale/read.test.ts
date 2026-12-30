@@ -4,7 +4,7 @@
 // country in English, and a `.com` that says nothing stays US English.
 import { describe, expect, it } from "vitest";
 import { readLocale, resolveLocale, localeOf, SUPPORTED_LOCALES } from "@/lib/locale";
-import { readLocaleSignals } from "@/lib/locale/read";
+import { readLocaleSignals, writtenLanguage } from "@/lib/locale/read";
 
 const page = (a: { lang?: string; body: string; head?: string }): string =>
   `<!doctype html><html${a.lang === undefined ? "" : ` lang="${a.lang}"`}><head><title>t</title>${a.head ?? ""}</head><body>${a.body}</body></html>`;
@@ -152,5 +152,31 @@ describe("issue 1480 — a site's country follows its domain and language before
     // Endings that are no ISO country's.
     expect(readLocaleSignals({ domain: "example.ac", html: null }).country).toBeNull();
     expect(readLocaleSignals({ domain: "example.su", html: null }).country).toBeNull();
+  });
+});
+
+describe("the language a free page is written in", () => {
+  const says = (html: string): string => html.replace(/<[^>]+>/g, "").concat(" ").repeat(3);
+  const nothing = { country: null, language: null };
+
+  it("is the text's own, whatever the country or the declared language, a few words of another aside", () => {
+    expect(writtenLanguage(says(ENGLISH) + "Wir sprechen auch Deutsch und freuen uns auf Sie.", { country: "DE", language: "de" })).toBe("en");
+    expect(writtenLanguage(says(GERMAN), { country: "US", language: "en" })).toBe("de");
+  });
+
+  it("is the declared one where the text is too short to tell, else the country's", () => {
+    expect(writtenLanguage("Roggenbrot, Torten", { country: "DE", language: "en" })).toBe("en");
+    expect(writtenLanguage("Roggenbrot, Torten", { country: "DE", language: null })).toBe("de");
+    expect(writtenLanguage("Pains, gâteaux", { country: "CH", language: "fr" })).toBeNull();
+  });
+
+  it.each([
+    ["French", "Nous préparons le pain chaque matin pour la ville et les villages voisins, et vous commandez vos gâteaux par téléphone. "],
+    ["Italian", "Prepariamo il pane ogni mattina per la città e per i paesi vicini, e potete ordinare le vostre torte per telefono. "],
+    ["Spanish", "Preparamos el pan cada mañana para la ciudad y los pueblos vecinos, y usted puede pedir sus tartas por teléfono. "],
+    ["Polish", "Pieczemy chleb każdego ranka dla miasta i okolicznych wsi, a torty można zamówić u nas przez telefon lub w sklepie. "],
+  ])("is none for a %s text, though its builder left \"en-US\"", (_, text) => {
+    expect(writtenLanguage(text.repeat(8), { country: "CH", language: "en" })).toBeNull();
+    expect(writtenLanguage(text.repeat(8), nothing)).toBeNull();
   });
 });

@@ -4,7 +4,7 @@ import type { CostContext } from "@/lib/costs";
 import { safeFetch } from "@/lib/egress/safe-fetch";
 import { urlKey } from "@/lib/generate/links/select";
 import { resolveLocale, type Locale, type LocaleReading } from "@/lib/locale/locales";
-import { readLocaleSignals, writtenLanguage } from "@/lib/locale/read";
+import { languageLeaning, readLocaleSignals, writtenLanguage } from "@/lib/locale/read";
 import { OWN_FETCH_OPTS, OWN_FETCH_SOURCE } from "@/lib/measure/own-fetch";
 import { textRowOf } from "@/lib/measure/text-store";
 import { openSite } from "@/lib/site-address";
@@ -119,7 +119,8 @@ export async function toldSite(domain: string, sentence: string, at: Date, read?
   const text = sentence.replace(/\s+/g, " ").trim().slice(0, FIRST_PAGE.sentenceChars);
   const pagesAt = (url: string) => [{ url, title: "", h1: "", text, readAt: at.toISOString() }];
   const home = `https://${domain}/`;
-  const signals = readLocaleSignals({ domain, html: null }), locale = localeToWrite([{ text }], signals);
+  // We asked for English or German, so the few words of an answer say which before its address does.
+  const signals = { ...readLocaleSignals({ domain, html: null }), language: languageLeaning(text) }, locale = localeToWrite([{ text }], signals);
   if (locale === null) return "other_language";
   // Where a read website opens is known from its pages.
   if (read !== undefined) return { domain, name: read.name, locale: read.locale, countryRead: read.countryRead, pages: pagesAt(new URL("/", read.pages[0]?.url ?? home).href), examples: [], told: true, has: aboutPages(read) };

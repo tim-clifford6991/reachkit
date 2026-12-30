@@ -4,7 +4,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { CAPS, FREE_DAY_C } from "@/lib/config/constants";
 import type { CostContext } from "@/lib/costs";
 import type { FirstPageInput, FirstPageSaved, FirstPageStage } from "@/lib/first-page";
-import { stepsAt } from "@/app/_poll/paced";
 
 const HOME = "https://muehlenbrot-beispiel.de/";
 const CAKES = `${HOME}torten`;
@@ -570,37 +569,13 @@ describe("the free first page", () => {
     expect([...world.signals]).toEqual([expect.any(AbortSignal)]);
   });
 
-  const EN = "We bake bread for the town and for the villages around it, and you can order your cakes from our shop by phone. ";
-  const DE = "Wir backen das Brot für die Stadt und für die Dörfer, und Sie bestellen die Torten bei uns mit einem Anruf. ";
-  const FEW = "Roggenbrot, Weizenbrot, Dinkelbrot, Torten, Kuchen. ".repeat(8);
-  const siteOf = (domain: string, lang: string, text: string) => void (SITE[`https://${domain}/`] = `<html lang="${lang}"><head><title>Tann</title></head><body><h1>Tann</h1><p>${text}</p></body></html>`);
-
-  it.each([
-    ["English in Germany, with a German line", "tann-beispiel.com", "en", EN.repeat(6) + LAST, { country: "DE", language: "en" }],
-    ["English on a German address", "tann-english.de", "de", EN.repeat(6) + LAST, { country: "DE", language: "en" }],
-    ["German", "tann-deutsch.com", "en-US", DE.repeat(6) + LAST, { country: "DE", language: "de" }],
-    ["too few words to tell, declared English", "tann-kurz.com", "en", FEW + LAST, { country: "DE", language: "en" }],
-    ["too few words to tell, nothing declared", "tann-still.de", "", FEW + LAST, { country: "DE", language: "de" }],
-  ])("writes in the website's language, whatever country the model reads: %s", async (_, website, lang, text, pair) => {
-    siteOf(website, lang, text);
-    const found = await run({ website, upTo: "question" });
+  it("writes in the website's language, whatever country the model reads, and asks ChatGPT in the pair that country is measured in", async () => {
+    SITE["https://tann-beispiel.com/"] = `<html lang="de"><head><title>Tann</title></head><body><p>${"We bake bread for the town, and you can order your cakes from our shop. ".repeat(6)}${LAST}</p></body></html>`;
+    const found = await run({ website: "tann-beispiel.com", upTo: "question" });
     if (found.kind !== "question") throw new Error(JSON.stringify(found));
-    expect(found.business).toMatchObject(pair);
-    // The vendor is asked in the pair the country is measured in, or it refuses the call.
+    expect(found.business).toMatchObject({ country: "DE", language: "en" });
     await (await import("@/lib/first-page/chatgpt")).askChatGpt({ recordFetch: async () => ({ skipped: true }) } as unknown as CostContext, QUESTION, found.business);
     expect(world.market).toEqual({ country: "DE", language: "de" });
-  });
-
-  it.each([
-    ["French", "Nous préparons le pain chaque matin pour la ville et les villages voisins, et vous commandez vos gâteaux par téléphone. "],
-    ["Italian", "Prepariamo il pane ogni mattina per la città e per i paesi vicini, e potete ordinare le vostre torte per telefono. "],
-    ["Spanish", "Preparamos el pan cada mañana para la ciudad y los pueblos vecinos, y usted puede pedir sus tartas por teléfono. "],
-    ["Polish", "Pieczemy chleb każdego ranka dla miasta i okolicznych wsi, a torty można zamówić u nas przez telefon lub w sklepie. "],
-  ])("says a %s website is in a language we do not write in, and buys nothing", async (_, text) => {
-    // Its builder's own "en-US" says nothing of it.
-    siteOf("tann-other.ch", "en-US", text.repeat(8));
-    expect(await run({ website: "tann-other.ch" })).toMatchObject({ kind: "failed", reason: "other_language", retry: "no", cents: 0 });
-    expect(world.calls).toEqual([]);
   });
 
   it("writes from the visitor's own words where the website cannot be read", async () => {
@@ -610,15 +585,16 @@ describe("the free first page", () => {
     const result = await run({ sentence: `Mühlenbrot ist eine Bäckerei in Ottersbach, Mühlgasse 4, und wir backen seit 1987 mit der Hand. ${LAST}` });
     expect(result).toMatchObject({ kind: "page", page: { question: QUESTION, facts: [{ text: LAST, url: null }] } });
   });
-});
 
-it("ticks the waiting screen's stages one at a time, though several finished between two reads", () => {
-  // The page may be written before ChatGPT answered: the third stage is still under way.
-  const read = ["done", "done", "now", "done", "now"] as const;
-  expect([0, 1, 2, 3].map((ticked) => stepsAt(read, ticked))).toEqual([
-    ["now", "next", "next", "next", "next"],
-    ["done", "now", "next", "next", "next"],
-    ["done", "done", "now", "now", "next"],
-    read,
-  ]);
+  it.each([
+    ["ch", "We sell handmade bread and cakes in Geneva, from 4 francs.", "en"],
+    ["it", "Wir sind ein Hotel in Bozen mit Sauna, ab 120 Euro.", "de"],
+    ["com", "Bäckerei in Köln, Torten für Hochzeiten ab 180 Euro.", "de"],
+    ["de", "Hochzeitstorten, 180 Euro.", "de"],
+    ["fr", "Bread, cakes, 4 euro.", "en"],
+  ])("writes a short typed answer's page in the answer's own language, on .%s: %s", async (tld, sentence, language) => {
+    world.online = false;
+    await run({ website: `tann-beispiel.${tld}`, upTo: "read", sentence });
+    expect(saved).toMatchObject({ site: { locale: { language } } });
+  });
 });

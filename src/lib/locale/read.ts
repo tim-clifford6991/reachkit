@@ -131,17 +131,27 @@ const FUNCTION_WORDS: Readonly<Record<string, ReadonlySet<string>>> = Object.fre
   de: new Set(["und", "der", "die", "das", "für", "mit", "nicht", "wir", "sie", "ist", "unsere", "auf", "von", "eine", "sich", "auch"]),
 });
 
-/** The supported language the page's own words are in, or `null` where
- *  there are too few to say or no one language leads three to one. */
-export function languageOfText(text: string): string | null {
+/** How many common words of each supported language a text holds, the most first. */
+function commonWordsOf(text: string): [language: string, count: number][] {
   const counts = new Map<string, number>();
   for (const word of text.toLowerCase().match(/\p{L}+/gu) ?? []) {
     for (const [language, words] of Object.entries(FUNCTION_WORDS)) {
       if (words.has(word)) counts.set(language, (counts.get(language) ?? 0) + 1);
     }
   }
-  const ranked = [...counts].sort((a, b) => b[1] - a[1]);
-  const [first, second] = ranked;
+  return [...counts].sort((a, b) => b[1] - a[1]);
+}
+
+/** The language a few typed words lean to, however few of its common words they hold; `null` on a tie or none. */
+export function languageLeaning(text: string): string | null {
+  const [first, second] = commonWordsOf(text);
+  return first === undefined || first[1] === second?.[1] ? null : first[0];
+}
+
+/** The supported language the page's own words are in, or `null` where
+ *  there are too few to say or no one language leads three to one. */
+export function languageOfText(text: string): string | null {
+  const [first, second] = commonWordsOf(text);
   if (first === undefined || first[1] < LANGUAGE_WORDS_TO_DECIDE) return null;
   return second === undefined || first[1] >= 3 * second[1] ? first[0] : null;
 }
