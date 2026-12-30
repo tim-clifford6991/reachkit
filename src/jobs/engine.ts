@@ -86,6 +86,7 @@ export async function generateDraft(a: {
     const day = { siteId: a.siteId, publishDate: a.publishDate, now: a.now, further: turn > 1 ? rowless : undefined };
     const decided = await step(named("select"), () => decideDayPage({ ...day, tried }));
     if (!decided.ok) return decided.because === "already_drafted" ? written() : ended(`generate:${decided.because}`);
+    rowless += decided.cents ?? 0;
     // Research SERPs are queued before the write, which reads them at 0¢; a page already written needs none.
     const topic = { ...day, opportunityId: decided.opportunityId };
     let left = decided.stored === true ? 0 : await step(named("research-post"), () => askDayResearch({ ...topic, waitMs: RESEARCH_COLLECT.askMs }));

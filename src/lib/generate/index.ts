@@ -36,6 +36,7 @@ import type { StoredReport } from "@/lib/scan/report";
 import type { CostContext } from "@/lib/costs";
 import { MAX_AUTOMATIC_ATTEMPTS, PIPELINE } from "@/lib/config/constants";
 import { pageTypeOf } from "@/lib/opportunities/page-type";
+import { neverCompared, repeatsLivePage } from "@/lib/opportunities/derive/same-question";
 import { intentFor } from "@/lib/opportunities/intent";
 import { GAVE_UP, openDayCost } from "./cost";
 import { readRecordedRules, stops } from "./record";
@@ -115,16 +116,38 @@ async function dayReady(siteId: string, publishDate: string): Promise<NoPage | {
   return { ok: true, site, report };
 }
 
-/** The decide stage alone, at 0¢: the topic the day's page is written on, or why the day has none.
+/** The decide stage alone: the topic the day's page is written on, or why the day has none. 0¢ but for a topic no pass
+ * compared with the live pages, asked here once: a repeat gives the day to the next, and `cents` is what that spent.
  * `tried` is what this attempt already ended. */
-export async function decideDayPage(a: { siteId: string; publishDate: string; now: Date; tried?: readonly string[] }): Promise<NoPage | { ok: true; opportunityId: string; stored?: true }> {
+export async function decideDayPage(a: { siteId: string; publishDate: string; now: Date; tried?: readonly string[]; further?: number | undefined }): Promise<NoPage | { ok: true; opportunityId: string; stored?: true; cents?: number }> {
   const ready = await dayReady(a.siteId, a.publishDate);
   if (!ready.ok) return ready;
   // The free page a buyer has read goes first, as it stands.
   const owed = inTest() ? null : await (await import("@/lib/free-page/live")).owedTopic(a.siteId, a.now);
   if (owed !== null && a.tried?.includes(owed) !== true) return { ok: true, opportunityId: owed, stored: true };
-  const first = inTest() ? (await plannedTopic(a.siteId, a.publishDate, a.now)).topic : await pageForDay(a.siteId, a.publishDate, a.now, a.tried);
-  return first === null ? { ok: false, because: "no_opportunity" } : { ok: true, opportunityId: first.id };
+  const passed = [...(a.tried ?? [])];
+  for (let cents = 0; ; ) {
+    const next = inTest() ? (await plannedTopic(a.siteId, a.publishDate, a.now)).topic : await pageForDay(a.siteId, a.publishDate, a.now, passed);
+    if (next === null) return { ok: false, because: "no_opportunity" };
+    const asked = inTest() || isTestCustomer(ready.site.domain) || !neverCompared(next) ? { repeat: false, cents: 0 } : await askRepeat(ready.report, next, a);
+    cents += asked.cents;
+    if (!asked.repeat) return { ok: true, opportunityId: next.id, cents };
+    console.log(JSON.stringify({ event: "day_topic_repeats", siteId: a.siteId, publishDate: a.publishDate, opportunityId: next.id }));
+    passed.push(next.id);
+  }
+}
+
+/** Whether a live page already answers the topic, on the date's budget. No room, no answer or a failed read never stops a page. */
+async function askRepeat(report: StoredReport, topic: Opportunity, day: { siteId: string; publishDate: string; further?: number | undefined }): Promise<{ repeat: boolean; cents: number }> {
+  try {
+    return await openDayCost({ scanId: report.scanId, siteId: day.siteId, publishDate: day.publishDate, further: day.further }, async (cost) => {
+      const own = sinceNow(cost);
+      return { repeat: await repeatsLivePage(own, { report, topic }), cents: own.spentCents() };
+    });
+  } catch (error) {
+    console.warn(JSON.stringify({ event: "day_topic_unread", siteId: day.siteId, opportunityId: topic.id, because: error instanceof Error ? error.message : String(error) }));
+    return { repeat: false, cents: 0 };
+  }
 }
 
 /** One topic's page for the date: the day's loop draws the next one where this ends without a page. */

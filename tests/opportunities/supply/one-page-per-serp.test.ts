@@ -28,6 +28,7 @@ vi.mock("@anthropic-ai/sdk", () => ({
 }));
 
 const { FIT_CALL_SITE, judgeFit } = await import("../../../src/lib/opportunities/derive/fit");
+const { neverCompared, repeatsLivePage } = await import("../../../src/lib/opportunities/derive/same-question");
 
 const PROFILE: Profile = {
   category: "plumbing services",
@@ -207,6 +208,19 @@ describe("a topic judged one question with a live page in other words", () => {
     // Judged apart while both were open, and one is live since.
     Object.assign(state, { livePages: [live], rows: [stored("live", search, { status: "done" }, { apart: [query] }), stored("topic", query)] });
     expect(await pass("pairs")).toEqual([false, null]);
+  });
+
+  it("read by no pass, is asked once on its day: a repeat gives the day to the next topic, and no answer takes nothing from it", async () => {
+    const live = stored("live", "faucet leak repair", { status: "done" }), day = async () => (await pageForDay(SITE_ID, "2026-10-20", new Date("2026-10-19T18:00:00Z")))!;
+    const topic = stored("topic", "fix a dripping tap", { planned_for: "2026-10-20", plan_place: 0, cluster_key: "k" }), spare = stored("spare", "sewer line inspection", { plan_place: 1, cluster_key: "s" });
+    Object.assign(state, { rows: [live, topic, spare], livePages: [{ url: "https://austinplumbery.com/live", title: "Faucet Leak Repair", publishedAt: AT, row: readOpportunity(live) }] });
+    const asks = async () => repeatsLivePage(fakeCost().ctx, { report: report(), topic: await day() });
+    createMock.mockReset().mockRejectedValue(new Error("down"));
+    expect([await asks(), (await day()).id, neverCompared(await day())]).toEqual([false, "topic", true]);
+    createMock.mockReset().mockResolvedValue(toolUseMessage({ pairs: [{ i: 0, sameAs: 1 }], apart: [] }, 900, 30, "topic-same-question"));
+    expect([await asks(), (await day()).id]).toEqual([true, "spare"]);
+    createMock.mockReset().mockResolvedValue(toolUseMessage({ pairs: [], apart: [] }, 900, 30, "topic-same-question"));
+    expect([await asks(), (await day()).id, neverCompared(await day())]).toEqual([false, "spare", false]);
   });
 
   it("freed before a pass scored it, takes only a place no scored topic fills, and is scored in the next pass", async () => {
