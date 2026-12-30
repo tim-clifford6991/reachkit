@@ -17,6 +17,7 @@ import { SiteCard } from "./SiteCard";
 import { BAR, BAR_INNER, BODY, FRAME, PRIMARY, QUESTION, QUESTION_HEAD, REGION, SETUP_ARMS } from "./frame";
 import { Refused, signedOut } from "./Refused";
 import { SetupHeader } from "./SetupHeader";
+import { MailLine, SetupHelp } from "./SetupHelp";
 import type { SetupScreenModel } from "./_setup/provider";
 import type { SetupRefusal, SetupResult, SetupSubmission } from "./submit";
 
@@ -123,6 +124,7 @@ export function SetupForm(p: { model: SetupScreenModel; words: SetupWords }): Re
                 <Clock4 aria-hidden strokeWidth={1.75} size={16} />
                 {w["setup.step.time"]}
               </p>
+              <SetupHelp where words={w} />
               <h1 className="text-(length:--h1) leading-tight tracking-[-0.03em] wrap-anywhere">{w[none ? "setup.step.site.question.empty" : "setup.step.site.question"]}</h1>
               <p className="text-base-content/80" data-testid="setup-step-line">
                 {w[none ? "setup.step.site.line.empty" : "setup.step.site.line"]}
@@ -177,26 +179,9 @@ export function SetupForm(p: { model: SetupScreenModel; words: SetupWords }): Re
   );
 }
 
-/** The site step's offer line, keyed by the founder place, never the clock: a holder is offered the call, everyone else an email. */
-function SetupOffer(p: { launchPrice: string | null; place: number | null; late: boolean; words: SetupWords }): React.JSX.Element {
+/** The site step's offer line, keyed by the founder place, never the clock: a holder is offered the call; no launch price, no line. */
+function SetupOffer(p: { launchPrice: string | null; place: number | null; late: boolean; words: SetupWords }): React.JSX.Element | null {
   const w = p.words;
-  const address = w["chrome.footer.contact.address"];
-  const mail = (label: string): React.JSX.Element => (
-    <a className="link link-primary" href={`mailto:${address}`}>
-      {label}
-    </a>
-  );
-  // The address sits inside the sentence, so the sentence is split around it to draw it as a link.
-  const withMail = (key: "offer.setup.place.reply" | "offer.setup.help.all"): React.JSX.Element => {
-    const [before = "", after = ""] = fill(w[key], { address: "\u0000" }).split("\u0000");
-    return (
-      <>
-        {before}
-        {mail(address)}
-        {after}
-      </>
-    );
-  };
   if (p.place !== null) {
     return (
       <p className="min-w-0 text-(length:--t-sm) text-base-content/80 wrap-anywhere" data-testid="setup-offer">
@@ -206,7 +191,7 @@ function SetupOffer(p: { launchPrice: string | null; place: number | null; late:
         {`${fill(w["offer.setup.place.call"], { callMinutes: String(OFFER_CALL_MINUTES) })} `}
         {/* Until a booking link exists the call is booked by email. */}
         {OFFER_BOOKING_URL === "" ? (
-          withMail("offer.setup.place.reply")
+          <MailLine line={w["offer.setup.place.reply"]} words={w} />
         ) : (
           <a className="link link-primary inline-flex items-center gap-1" href={OFFER_BOOKING_URL} target="_blank" rel="noopener">
             {w["offer.setup.book"]}
@@ -217,17 +202,11 @@ function SetupOffer(p: { launchPrice: string | null; place: number | null; late:
       </p>
     );
   }
-  const lead =
-    p.launchPrice === null
-      ? null
-      : p.late
-        ? fill(w["offer.setup.late"], { guaranteeDays: String(GUARANTEE_DAYS) })
-        : w["offer.setup.lock.line"];
+  if (p.launchPrice === null) return null;
   return (
     <p className="min-w-0 text-(length:--t-sm) text-base-content/80 wrap-anywhere" data-testid="setup-offer">
-      {p.launchPrice === null ? null : <strong>{fill(w["offer.setup.lock"], { price: p.launchPrice })}</strong>}
-      {lead === null ? null : ` ${lead} `}
-      {withMail("offer.setup.help.all")}
+      <strong>{fill(w["offer.setup.lock"], { price: p.launchPrice })}</strong>
+      {` ${p.late ? fill(w["offer.setup.late"], { guaranteeDays: String(GUARANTEE_DAYS) }) : w["offer.setup.lock.line"]}`}
     </p>
   );
 }

@@ -5,11 +5,11 @@ import type { CopyPartition } from "../registry.ts";
 export const MAIL_STATUS_COPY = Object.freeze({
   "mail.paid.fact.price": "Price",
   "mail.magicLink.paid.received": "We received your payment and opened your account.",
-  "mail.magicLink.paid.preheader": "One quick check and one line to paste.",
+  "mail.magicLink.paid.preheader": "One quick check and one record to add, three short fields to copy.",
   "mail.reason.paid": "Sent once, because this address was used to pay for ReachKit.",
   "mail.setupReminder.step": "Step {step} of {steps}",
   "mail.setupReminder.row.pay": "Payment",
-  "mail.setupReminder.row.setup": "Check what we found and paste one line",
+  "mail.setupReminder.row.setup": "Check what we found, then add one record: three short fields to copy",
   "mail.setupReminder.row.live": "Your first page goes live",
   "mail.account.setup_done.pill": "Setup done",
   "mail.account.setup_done.preheader.found": "We found {n} searches we can write for.",

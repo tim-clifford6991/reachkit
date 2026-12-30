@@ -11,7 +11,7 @@ const CONNECT = [
   ...HEADER, ...DESTINATION_KEYS,
   "setup.connect.later", "setup.connect.onward.live",
   "setup.connect.skipping", "setup.connect.title", "setup.connect.week.1", "setup.connect.week.2", "setup.connect.week.3", "setup.connect.wrong-site",
-  "setup.next.after",
+  "setup.next.after", "setup.help.where", "offer.setup.help.all",
   "setup.step.publishing.line", "flow.setup.connect", "flow.setup.connect.unsettled", "setup.pass.started", ...Object.values(ROW_COPY_KEY),
 ] as const;
 export const connectWords = () => wordsOf(CONNECT);
@@ -25,7 +25,7 @@ export const setupWords = () =>
     ...HEADER, ...HELD_KEYS, "chrome.footer.contact.address", "flow.setup.site",
     "offer.setup.book", "offer.setup.help.all", "offer.setup.late", "offer.setup.lock", "offer.setup.lock.line", "offer.setup.place",
     "offer.setup.place.call", "offer.setup.place.line", "offer.setup.place.reply",
-    "setup.address.assurance", "setup.address.change", "setup.address.label", "setup.address.missing", "setup.address.placeholder",
+    "setup.address.assurance", "setup.address.change", "setup.address.label", "setup.address.missing", "setup.address.placeholder", "setup.help.where",
     "setup.address.refused.held.yours", "setup.address.refused.not-a-domain", "setup.address.refused.unreachable", "setup.continue",
     "setup.locale.label", "setup.locale.note", "setup.locale.option", "setup.locale.unread", "setup.place.finding", "setup.place.found", "setup.place.label", "setup.place.note", "setup.place.note.no-country", "setup.place.unlisted", "settings.market.place.none", "settings.market.place.refused",
     "setup.refused.could-not-ask", "setup.refused.no-access", "setup.refused.signed-out",
