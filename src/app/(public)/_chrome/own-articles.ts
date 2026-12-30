@@ -9,6 +9,7 @@ import { unstable_cache } from "next/cache";
 import { PHASE_PRODUCTION_BUILD } from "next/constants";
 import { everyRow } from "@/lib/db/rows";
 import { tags } from "@/lib/publish/destinations/hosted/cache";
+import { LADDER_SLOTS } from "@/lib/account/offer/launch";
 import { HOSTED_SUBDOMAIN_LABEL, PREVIEW_HOST_SUFFIX } from "@/lib/config/constants";
 import { PRICE_SLOT } from "../_library/product";
 import { INDEX_PATH } from "@/app/(hosted)/hosted-page/[[...slug]]/chrome";
@@ -16,7 +17,7 @@ import { INDEX_PATH } from "@/app/(hosted)/hosted-page/[[...slug]]/chrome";
 export interface OwnArticles {
   /** The content host's index. */
   index: string;
-  /** Every live article: the kept ones first, then those Google has not indexed, then the rest, each newest first. */
+  /** Every live article: the kept ones first, then those Google has not indexed, then the rest, each newest first. Titles are drawn through `priced`. */
   articles: readonly { title: string; url: string }[];
 }
 
@@ -24,7 +25,7 @@ export interface OwnArticles {
 const HOST = `${HOSTED_SUBDOMAIN_LABEL}.${PREVIEW_HOST_SUFFIX}`;
 const INDEX = `https://${HOST}${INDEX_PATH}`;
 
-/** Google already follows these links, so they stay while the article is live. The titles are drawn only when the read fails, through `priced`. */
+/** Google already follows these links, so they stay while the article is live. The titles are drawn only when the read fails. */
 const KEPT: readonly { slug: string; title: string }[] = [
   { slug: "best-ai-search-visibility-tools", title: "Best AI Search Visibility Tools for Founders (2026)" },
   { slug: "ai-search-monitoring-for-founders-and-business-owners", title: `AI Search Monitoring: Up to 7 Pages a Week for ${PRICE_SLOT} a Month` },
@@ -70,7 +71,8 @@ async function read(): Promise<OwnArticles | null> {
   };
   const articles = [...pages]
     .sort((a, b) => place(a) - place(b) || b.firstPublishedAt.getTime() - a.firstPublishedAt.getTime())
-    .map((page) => ({ title: page.title, url: page.liveUrl }));
+    // A live title may still state the launch price after the sale, until its article is corrected.
+    .map((page) => ({ title: page.title.replaceAll(LADDER_SLOTS.launchPrice, PRICE_SLOT), url: page.liveUrl }));
   return { index: INDEX, articles };
 }
 
