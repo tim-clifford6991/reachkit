@@ -60,6 +60,11 @@ export const SETUP_COPY = Object.freeze({
   "setup.destination.guide.field.record-name": "Record name",
   "setup.destination.guide.field.record-type": "Record type",
   "setup.destination.guide.field.routing-policy": "Routing policy",
+  "setup.destination.guide.field.host-name": "Host Name",
+  "setup.destination.guide.field.points-to": "Points to",
+  "setup.destination.guide.field.prefix-de": "Präfix",
+  "setup.destination.guide.field.type-de": "Typ",
+  "setup.destination.guide.field.value-de": "Wert",
   "setup.destination.guide.field.generic-name": "Name (or Host)",
   "setup.destination.guide.field.generic-target": "Target (or Value, Points to)",
   "setup.destination.guide.value.dns-only": "DNS only",
@@ -95,6 +100,17 @@ export const SETUP_COPY = Object.freeze({
   "setup.destination.guide.vercel.1": "Open the Vercel dashboard, go to Domains, choose {zone} and open DNS Records.",
   "setup.destination.guide.vercel.2": "Press Add record and fill in the fields as shown. In Name, enter only {name}, not {host}.",
   "setup.destination.guide.vercel.3": "Press Add record again to save it.",
+
+  // Strato's dashboard is in German, so its buttons and fields are named as it prints them.
+  "setup.destination.guide.strato.1": "Sign in to Strato and open Domains, then Domainverwaltung.",
+  "setup.destination.guide.strato.2": "Press the gear beside {zone}, open the DNS tab and choose verwalten beside TXT- und CNAME-Records.",
+  "setup.destination.guide.strato.3": "Add a record with the fields shown. In Präfix, enter only {name}. Keep the dot at the end of Wert.",
+  "setup.destination.guide.strato.4": "Press Einstellungen übernehmen to save.",
+
+  "setup.destination.guide.ionos.1": "Sign in to IONOS, open Domains and choose {zone}.",
+  "setup.destination.guide.ionos.2": "Open the DNS tab, press Add Record and choose CNAME.",
+  "setup.destination.guide.ionos.3": "Fill in the fields as shown. In Host Name, enter only {name}, not {host}.",
+  "setup.destination.guide.ionos.4": "Press Save.",
 
   "setup.destination.guide.generic.1": "Sign in where you manage {zone} and open its DNS records.",
   "setup.destination.guide.generic.2": "Add a CNAME record with the fields shown. In Name, enter {name}, or {host} if it asks for the full name.",
@@ -151,7 +167,10 @@ export const SETUP_COPY = Object.freeze({
   "setup.step.site": "Site",
   "setup.step.publishing": "Connect",
 
-  "setup.step.time": "One quick check, then one line to paste.",
+  "setup.step.time": "One quick check, then one record to add, three short fields to copy.",
+
+  /** Beside `offer.setup.help.all`, on both steps. */
+  "setup.help.where": "Not sure where? It’s the company that bills you for your web address.",
 
   "setup.step.site.question": "Is This Your Business?",
 
@@ -202,8 +221,8 @@ export const SETUP_COPY = Object.freeze({
   "setup.connect.record.copy": "Copy {field}",
   "setup.connect.copied.sr": "{field} copied",
   "setup.connect.steps": "Show the Steps",
-  /** Above the steps, which add a line, where one is already there. */
-  "setup.connect.steps.check": "If a line named {name} is already there, edit it to match. Add one only if it’s missing.",
+  /** Above the steps, which add a record, where one is already there. */
+  "setup.connect.steps.check": "If a record named {name} is already there, edit it to match. Add one only if it’s missing.",
   // Sending the steps to whoever runs the address; optional, and the address typed is never kept.
   "setup.connect.send.label": "Email these steps to your web person, or to yourself",
   "setup.connect.send.action": "Send",

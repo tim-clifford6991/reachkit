@@ -13,6 +13,7 @@ import type { CheckKeys } from "../../_destination/CheckConnection";
 import { CnameRecord, SendSteps } from "../../_destination/CnameRecord";
 import { SETTINGS_ANCHOR, SETTINGS_TAB_HREF } from "../../app/settings/tabs";
 import { PRIMARY, QUIET, REGION } from "../frame";
+import { SetupHelp } from "../SetupHelp";
 import type { ConnectWords } from "../words";
 
 /** Where doing it later leads. An internal route name, not a sentence. */
@@ -44,7 +45,7 @@ export function DnsCard(p: { record: DnsRecord; added?: boolean; state?: Hostnam
   return (
     <section className={BOX} data-testid="setup-dns">
       <div className="card-body gap-4 p-5">
-        <CnameRecord level={2} record={p.record} added={p.added === true} {...(p.state === undefined ? {} : { state: p.state })} words={p.words} />
+        <CnameRecord level={2} help={<SetupHelp words={p.words} />} record={p.record} added={p.added === true} {...(p.state === undefined ? {} : { state: p.state })} words={p.words} />
         {p.state === "live" ? null : (
           <>
             <Link className="link link-primary inline-flex min-h-11 items-center justify-self-start text-sm" href={WEBSITE_PATH} data-testid="setup-connect-wrong-site">

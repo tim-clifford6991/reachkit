@@ -1,4 +1,4 @@
-// SPEC §5 — the steps a founder follows to add their CNAME, chosen by the nameserver lookup. Six providers have their
+// SPEC §5 — the steps a founder follows to add their CNAME, chosen by the nameserver lookup. Eight providers have their
 // own steps, fields in their dashboard's labels and a link where stable; everyone else gets the generic steps.
 // Data only, every word a registry key; the client record block imports it, so nothing here reaches a server module.
 import type { CopyKey } from "@/lib/presentation/copy";
@@ -17,6 +17,8 @@ export interface DnsGuide {
   fields: readonly { label: GuideKey; value: GuideValue }[];
   /** The provider's page for `zone`, or its list of domains; `null` with no address its own site answers. */
   link: ((zone: string) => string) | null;
+  /** The provider reads a target with no closing dot as a name inside the customer's own domain. */
+  dotted?: true;
   /** Cloudflare's one proxy instruction is drawn beside the steps. */
   proxy: boolean;
 }
@@ -122,6 +124,38 @@ export const DNS_GUIDES: Readonly<Record<DnsGuideId, DnsGuide>> = {
     link: () => "https://vercel.com/dashboard/domains",
     proxy: false,
   },
+  strato: {
+    steps: [
+      "setup.destination.guide.strato.1",
+      "setup.destination.guide.strato.2",
+      "setup.destination.guide.strato.3",
+      "setup.destination.guide.strato.4",
+    ],
+    fields: [
+      { label: "setup.destination.guide.field.prefix-de", value: NAME },
+      { label: "setup.destination.guide.field.type-de", value: TYPE },
+      { label: "setup.destination.guide.field.value-de", value: TARGET },
+    ],
+    link: null,
+    dotted: true,
+    proxy: false,
+  },
+  ionos: {
+    steps: [
+      "setup.destination.guide.ionos.1",
+      "setup.destination.guide.ionos.2",
+      "setup.destination.guide.ionos.3",
+      "setup.destination.guide.ionos.4",
+    ],
+    fields: [
+      { label: "setup.destination.guide.field.type", value: TYPE },
+      { label: "setup.destination.guide.field.host-name", value: NAME },
+      { label: "setup.destination.guide.field.points-to", value: TARGET },
+    ],
+    // Each country has its own sign-in, and which one is theirs is not known.
+    link: null,
+    proxy: false,
+  },
   generic: {
     steps: [
       "setup.destination.guide.generic.1",
@@ -166,7 +200,7 @@ export function guideView(a: { record: { type: string; name: string; value: stri
   const id = a.where.kind === "provider" ? a.where.guide : "generic";
   const guide = DNS_GUIDES[id];
   const slots = { zone: a.zone, name: nameInZone(a.record.name, a.zone), host: a.record.name };
-  const texts = { name: slots.name, type: a.record.type, target: a.record.value };
+  const texts = { name: slots.name, type: a.record.type, target: guide.dotted === true ? `${a.record.value}.` : a.record.value };
   return {
     id,
     title:

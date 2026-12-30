@@ -86,12 +86,12 @@ export const MAIL_COPY = Object.freeze({
   "mail.setupReminder.action": "Finish Setup",
   "mail.setupReminder.written": "Your first page is written and waiting.",
   // Setup is done and only the record is missing: the mail then carries it.
-  "mail.setupReminder.line.subject": "Your first page needs one line",
-  "mail.setupReminder.line.heading": "One Line Puts Your Page Live",
-  // A line already there and wrong: elsewhere, or behind the proxy.
-  "mail.setupReminder.check.subject": "Check the line you added",
-  "mail.setupReminder.check.heading": "Check the Line You Added",
-  "mail.setupReminder.check.body": "Your line points elsewhere, or Cloudflare’s proxy is on. Change it to match this.",
+  "mail.setupReminder.line.subject": "Your first page needs one record",
+  "mail.setupReminder.line.heading": "One Record Puts Your Page Live",
+  // A record already there and wrong: elsewhere, or behind the proxy.
+  "mail.setupReminder.check.subject": "Check the record you added",
+  "mail.setupReminder.check.heading": "Check the Record You Added",
+  "mail.setupReminder.check.body": "Your record points elsewhere, or Cloudflare’s proxy is on. Change it to match this.",
   "mail.setupReminder.connectAny": "Connecting your website puts it live.",
   // SPEC §5: the connect steps a buyer sends to their web person, who never asked for mail from us.
   "mail.webPerson.subject": "Add one DNS record for {domain}",
@@ -131,7 +131,7 @@ export const MAIL_COPY = Object.freeze({
   "mail.signsIn": "This button can sign you in, so please don’t forward this mail.",
   "mail.magicLink.paid.subject": "Payment received: finish your setup",
   "mail.magicLink.paid.heading": "You’re In",
-  "mail.magicLink.paid.line": "One quick check and one line to paste. Then we do the rest.",
+  "mail.magicLink.paid.line": "One quick check and one record to add, three short fields to copy. Then we do the rest.",
   // The return from Stripe may have used the link already, so it promises setup and never one click.
   "mail.magicLink.paid.body": "Set up on your phone or your computer. If you’re asked to sign in, enter the email below for a fresh link.",
   "mail.magicLink.paid.action": "Open Setup",

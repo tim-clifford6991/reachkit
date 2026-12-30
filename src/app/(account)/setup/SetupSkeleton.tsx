@@ -21,6 +21,7 @@ export function SetupSkeleton(): React.JSX.Element {
           <div className={QUESTION} data-frame={REGION.columns}>
             <div className={QUESTION_HEAD}>
               <Box className="h-5 w-40" />
+              <Box className="h-15 w-full sm:h-10" />
               <Box className="h-9 w-2/3" />
               <Box className="h-12 w-full" />
             </div>

@@ -1,7 +1,7 @@
 // SPEC §5 — where a founder adds their CNAME, named from their domain's nameservers by a small closed suffix table.
 // Any other nameserver is `unknown`, never mapped to a plausible brand that would send the founder to the wrong
 // dashboard; a suffix several companies' customers share (`nsone.net`, `googledomains.com`) is left out for the same reason.
-// Each provider carries its guide (six of their own, `generic` for the rest). Names are brands, data for `{provider}`, never a sentence.
+// Each provider carries its guide (eight of their own, `generic` for the rest). Names are brands, data for `{provider}`, never a sentence.
 import { parse as pslParse } from "psl";
 
 /** What the founder can be told about where their DNS is. */
@@ -10,7 +10,7 @@ export type DnsWhere =
   | { kind: "unknown" };
 
 /** The providers with steps of their own; `generic` is everyone else's. */
-export type DnsGuideId = "cloudflare" | "godaddy" | "namecheap" | "squarespace" | "route53" | "vercel" | "generic";
+export type DnsGuideId = "cloudflare" | "godaddy" | "namecheap" | "squarespace" | "route53" | "vercel" | "strato" | "ionos" | "generic";
 
 /** Suffix → provider. A nameserver matches a suffix when it is that name
  *  or ends in `.` + it; Route 53's names carry a numbered label
@@ -28,7 +28,9 @@ const PROVIDERS: readonly (readonly [RegExp, string, DnsGuideId])[] = [
   [/(^|\.)porkbun\.com$/, "Porkbun", "generic"],
   [/(^|\.)dnsimple(-edge)?\.(com|net|io|org)$/, "DNSimple", "generic"],
   [/(^|\.)hover\.com$/, "Hover", "generic"],
-  [/(^|\.)ui-dns\.(com|de|org|biz)$/, "IONOS", "generic"],
+  // Strato's own names sit on its parent's `ui-dns`, as other brands' do, so each is matched by its first label.
+  [/(^|\.)(ns-strato\.ui-dns\.(com|de|org|biz)|rzone\.de)$/, "Strato", "strato"],
+  [/(^|\.)ns(\d+|-1and1)\.ui-dns\.(com|de|org|biz)$/, "IONOS", "ionos"],
   [/(^|\.)wixdns\.net$/, "Wix", "generic"],
 ];
 

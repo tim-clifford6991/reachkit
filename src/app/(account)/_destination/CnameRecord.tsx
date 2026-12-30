@@ -41,6 +41,8 @@ export function CnameRecord(p: {
   added?: boolean;
   /** The heading's level under the screen's own. */
   level?: 2 | 3;
+  /** Said under the heading, on the screen that has help to give. */
+  help?: React.ReactNode;
   words: DestinationWords;
 }): React.JSX.Element {
   const w = p.words;
@@ -82,6 +84,7 @@ export function CnameRecord(p: {
               <ExternalLink {...ICON} />
             </a>
           )}
+          {p.help}
           {waiting && view.edit === null ? <p className={`${QUIET} wrap-anywhere`} data-testid="dns-safe">{fill(w["setup.connect.safe"], { host: p.record.name })}</p> : null}
           {view.edit === null ? null : <p className="text-sm wrap-anywhere" data-testid="dns-edit">{fill(w[view.edit.key], view.edit.vars)}</p>}
         </div>
