@@ -69,6 +69,12 @@ function unique(values: readonly string[]): string[] {
   return out;
 }
 
+/** Whether the customer took an item out: the one comparison, so no reading of the site brings a removed item back. */
+export function takenOut(removed: readonly string[] | undefined): (text: string) => boolean {
+  const keys = new Set(clean(removed ?? []).map((value) => value.toLocaleLowerCase()));
+  return (text) => keys.has(text.trim().toLocaleLowerCase());
+}
+
 /** The derived members of one list, before any decision is applied. */
 function derivedList(
   list: BusinessList,
@@ -124,11 +130,9 @@ export function confirmedProfile(a: {
 
   const lists = Object.fromEntries(
     BUSINESS_LISTS.map((list) => {
-      const removed = new Set(clean(edits.removed[list] ?? []).map((v) => v.toLocaleLowerCase()));
+      const removed = takenOut(edits.removed[list]);
       const seen = new Set(clean(edits.seen[list] ?? []).map((v) => v.toLocaleLowerCase()));
-      const derived = derivedList(list, profile, market).filter(
-        (text) => !removed.has(text.toLocaleLowerCase())
-      );
+      const derived = derivedList(list, profile, market).filter((text) => !removed(text));
       const derivedKeys = new Set(derived.map((text) => text.toLocaleLowerCase()));
 
       const fromSite: BusinessItem[] = derived.map((text) => ({
@@ -144,7 +148,7 @@ export function confirmedProfile(a: {
       // Rule 2, and its one subtlety: an added item the site now states
       // itself is already above, so it is not repeated here.
       const ours: BusinessItem[] = clean(edits.added[list] ?? [])
-        .filter((text) => !removed.has(text.toLocaleLowerCase()))
+        .filter((text) => !removed(text))
         .filter((text) => !derivedKeys.has(text.toLocaleLowerCase()))
         .map((text) => ({ text, source: "yours", isNew: false }));
 

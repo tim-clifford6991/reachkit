@@ -10,7 +10,7 @@ export async function readKnowledgeBase(a: { siteId: string; domain: string }): 
     const { readStoredKnowledge } = await import("./store");
     const { readBusinessEdits } = await import("../business/edits");
     const [stored, edits] = await Promise.all([readStoredKnowledge(a.domain), readBusinessEdits(a.siteId)]);
-    const base = knowledgeBase({ stored, answers: edits.answers });
+    const base = knowledgeBase({ stored, answers: edits.answers, removed: edits.removed.products });
     return knowledgeIsEmpty(base) ? null : base;
   } catch {
     return null;
