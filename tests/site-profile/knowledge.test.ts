@@ -368,4 +368,18 @@ describe("before a day's page is written, the facts are the site's own today", (
     expect([profile?.products, profile?.promises, profile?.job, profile?.knowledge?.audience[0]?.text]).toEqual([["Site audits"], [], "Writes pages", "Dental practices"]);
     expect(allowedFacts(await readAllFacts({ siteId: "site-1" }), factsOff).some((sourced) => sourced.fact.passage.includes("free page"))).toBe(false);
   });
+
+  it("a service removed in Settings is in neither list the writer gets, and nothing else moves", async () => {
+    const offering = (name: string) => ({ name, features: [`${name} at home`], prices: [], uses: [] });
+    const stored = { pages: [{ url: OFFER, hash: "h", reading: { ...EMPTY, offerings: [offering("Boiler Service"), offering("Drain cleaning")] } }], readAt: MONDAY, demoPhrases: [] };
+    Object.assign(db.rows("site_profiles")[0]!, { products: ["Boiler service", "Drain cleaning"], knowledge: stored });
+    const lists = async (removed: object) => {
+      db.seed("site_profile_edits", [{ site_id: "site-1", removed, added: {}, job: null, seen: {}, facts_off: [], answers: {} }]);
+      const { profile } = await confirmedForWriting({ siteId: "site-1", domain: "example.com" });
+      return [profile?.products, profile?.knowledge?.offerings.map((each) => each.name)];
+    };
+    expect(await lists({ products: [" boiler service"] })).toEqual([["Drain cleaning"], ["Drain cleaning"]]);
+    expect(await lists({})).toEqual([["Boiler service", "Drain cleaning"], ["Boiler Service", "Drain cleaning"]]);
+    expect(knowledgeBase({ stored, answers: {}, removed: [] })).toEqual(knowledgeBase({ stored, answers: {} }));
+  });
 });
