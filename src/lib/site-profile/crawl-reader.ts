@@ -2,11 +2,11 @@
 // ledger row each document leaves behind.
 import { CACHE_WINDOWS_D, SITE_PROFILE } from "@/lib/config/constants";
 import { sleep } from "@/lib/config/sleep";
-import { refusalOf, type CostContext, type FetchRefusal } from "@/lib/costs";
+import { refusalOf, type CostContext } from "@/lib/costs";
 import { crawlDelayMs, readRobots, robotsAllows } from "@/lib/egress/robots";
 import { robotsTokensFor, safeFetch, type SafeFetchOpts } from "@/lib/egress/safe-fetch";
 import type { FetchOutcome, RobotsPolicy } from "@/lib/egress/types";
-import { siteDocumentOf, OWN_FETCH_OPTS, OWN_FETCH_SOURCE, toStoredDocument, type StoredDocument } from "@/lib/measure/own-fetch";
+import { siteDocumentOf, OWN_FETCH_OPTS, recordOwnPage, toStoredDocument, type StoredDocument } from "@/lib/measure/own-fetch";
 import { openSite } from "@/lib/site-address";
 
 /** The two seams this module crosses. Doubled in tests; wired to the
@@ -164,33 +164,15 @@ export class BoundedReader {
  * A failure is ledgered as `refusalOf`'s row, which is the shape
  * `costs/cache.ts` refuses to serve back: this key is the measurement
  * pass's own, and a crawl-time refusal must not negative-cache it for the
- * window (BUILD §6.4 — no negative cache).
- *
- * A row the ledger could not write is that page's loss and no other's: the page is left out and
- * said, and the crawl keeps the rest. */
-export async function ledger(
-  c: CostContext,
-  url: string,
-  prefetched: FetchOutcome,
-  freshnessDays: number = CACHE_WINDOWS_D.own
-): Promise<StoredDocument | null> {
-  try {
-    const result = await c.recordFetch<StoredDocument | FetchRefusal>({
-      source: OWN_FETCH_SOURCE,
-      cacheKey: url,
-      freshnessDays,
-      costCents: 0,
-      // The document is already in hand: `run` hands the ledger what phase
-      // one fetched. It is called only on a cache miss, which is the
-      // ordinary case for a crawl (see the header).
-      run: async () => (prefetched.ok ? toStoredDocument(prefetched) : refusalOf(prefetched)),
-    });
-    if ("skipped" in result) return null;
-    return siteDocumentOf(result.payload);
-  } catch (error) {
-    notStored(url, error);
-    return null;
-  }
+ * window (BUILD §6.4 — no negative cache). */
+export async function ledger(c: CostContext, url: string, prefetched: FetchOutcome): Promise<StoredDocument | null> {
+  // The document is already in hand: `run` gives the ledger what phase one fetched, on a cache miss only.
+  const result = await recordOwnPage(c, {
+    cacheKey: url,
+    freshnessDays: CACHE_WINDOWS_D.own,
+    run: async () => (prefetched.ok ? toStoredDocument(prefetched) : refusalOf(prefetched)),
+  });
+  return "skipped" in result ? null : siteDocumentOf(result.payload);
 }
 
 /** The page is not there. A 401, 403, 429 or 5xx refuses this reader or fails today, and says nothing of the page.
@@ -212,12 +194,6 @@ export function asItStands(c: CostContext, homeUrl: string): CostContext {
   };
 }
 
-function notStored(url: string, error: unknown): void {
-  console.log(
-    JSON.stringify({ event: "site_page_not_stored", url, because: error instanceof Error ? error.message : String(error) })
-  );
-}
-
 /** The home document, cache-first. The sibling of `ledger` above, and
  *  separate from it on purpose: that one ledgers a document already in
  *  hand (the crawl's batches are fetched before they are ledgered), while
@@ -231,39 +207,27 @@ export async function readHome(
   reader: BoundedReader
 ): Promise<{ url: string; html: string; fetchMs: number | null; headers: StoredDocument["headers"] | undefined; openedAt?: string } | null> {
   let fetchMs: number | null = null;
-  let read: StoredDocument | FetchRefusal | null = null;
-  let payload: StoredDocument | FetchRefusal | null;
-  try {
-    const result = await c.recordFetch<StoredDocument | FetchRefusal>({
-      source: OWN_FETCH_SOURCE,
-      cacheKey: homeUrl,
-      freshnessDays: CACHE_WINDOWS_D.own,
-      costCents: 0,
-      run: async () => {
-        const home = await openSite(homeUrl, async (at) => {
-          const read = await reader.read(at);
-          fetchMs = read.fetchMs;
-          return read.outcome;
-        });
-        // A read the deadline ended is not a fact about the home page; the
-        // refusal row is still the one shape the cache never serves back.
-        const outcome: FetchOutcome =
-          home.outcome === "aborted"
-            ? { ok: false, reason: "timeout", url: homeUrl, readAt: new Date() }
-            : home.outcome;
-        // A refusal here is the measurement pass's home key: `refusalOf`'s
-        // row is the shape the cache never serves back (BUILD §6.4).
-        return (read = outcome.ok ? toStoredDocument(outcome, home.openedAt) : refusalOf(outcome));
-      },
-    });
-    if ("skipped" in result) return null;
-    payload = result.payload;
-  } catch (error) {
-    // Its row could not be written. The home document is the whole of a site's discovery, so the
-    // one in hand is still read: the rest of the site does not depend on this page saving.
-    notStored(homeUrl, error);
-    payload = read;
-  }
-  const document = siteDocumentOf(payload);
+  const result = await recordOwnPage(c, {
+    cacheKey: homeUrl,
+    freshnessDays: CACHE_WINDOWS_D.own,
+    run: async () => {
+      const home = await openSite(homeUrl, async (at) => {
+        const read = await reader.read(at);
+        fetchMs = read.fetchMs;
+        return read.outcome;
+      });
+      // A read the deadline ended is not a fact about the home page; the
+      // refusal row is still the one shape the cache never serves back.
+      const outcome: FetchOutcome =
+        home.outcome === "aborted"
+          ? { ok: false, reason: "timeout", url: homeUrl, readAt: new Date() }
+          : home.outcome;
+      // A refusal here is the measurement pass's home key: `refusalOf`'s
+      // row is the shape the cache never serves back (BUILD §6.4).
+      return outcome.ok ? toStoredDocument(outcome, home.openedAt) : refusalOf(outcome);
+    },
+  });
+  if ("skipped" in result) return null;
+  const document = siteDocumentOf(result.payload);
   return document === null ? null : { url: document.url, html: document.html, fetchMs, headers: document.headers, ...(document.openedAt === undefined ? {} : { openedAt: document.openedAt }) };
 }

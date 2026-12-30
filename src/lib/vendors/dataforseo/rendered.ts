@@ -6,7 +6,7 @@
 import { OWN_DOCUMENT_MAX_BYTES, PRICE_BOOK } from "@/lib/config/constants";
 import type { CostContext } from "@/lib/costs";
 import type { Measured } from "@/lib/measure/measured";
-import { RENDERED_FETCH_SOURCE, type StoredDocument } from "@/lib/measure/own-fetch";
+import { RENDERED_FETCH_SOURCE, withoutHiddenFields, type StoredDocument } from "@/lib/measure/own-fetch";
 import { asArray, asNumber, asString, callEndpoint, isRecord, ledgered, type EndpointPaths, type VendorOutcome } from "./envelope";
 
 const PAGE: EndpointPaths = { live: "/v3/on_page/instant_pages" };
@@ -22,7 +22,7 @@ export function parseRendered(result: unknown, url: string, readAt: Date): Store
   const html = isRecord(result.html.items) ? asString(result.html.items.html) : undefined;
   if (status !== 200 || page.resource_type !== "html" || html === undefined) return [];
   const kept = html.slice(0, OWN_DOCUMENT_MAX_BYTES);
-  return [{ url, status, html: kept, bytes: Buffer.byteLength(kept, "utf8"), readAt: readAt.toISOString() }];
+  return [{ url, status, html: withoutHiddenFields(kept), bytes: Buffer.byteLength(kept, "utf8"), readAt: readAt.toISOString() }];
 }
 
 async function render(url: string): Promise<VendorOutcome> {
