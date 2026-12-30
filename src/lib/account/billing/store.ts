@@ -18,7 +18,6 @@ import { isOwnerEmail } from "@/lib/account/owner";
 import { dbAdmin, type TablesUpdate } from "@/lib/db";
 import { everyRow } from "@/lib/db/rows";
 import { pagesLive } from "@/lib/measure/publications";
-import { SITE_PASS_TIERS } from "@/lib/scan/report";
 import { siteZone } from "@/lib/scan/weekly/week";
 import { isTestCustomer } from "@/lib/test-customer/mark";
 import { accessEndedAt, hasEnded, renews, type AccessAccount } from "./status";
@@ -158,7 +157,7 @@ export interface BillingStore {
     stopsOn: Date
   ): Promise<{ ok: true } | { ok: false }>;
 
-  /** The pages delivered to a site in `[from, to)` that are still up, and the report of every weekly or deep pass finished in that span. */
+  /** The pages delivered to a site in `[from, to)` that are still up, and what every weekly or deep pass finished in that span stored for the counts. */
   period(
     siteId: string,
     from: Date,
@@ -357,7 +356,7 @@ export function supabaseBillingStore(): BillingStore {
     },
 
     async period(siteId, from, to) {
-      const [pages, passes] = await Promise.all([
+      const [pages, weekly, deep] = await Promise.all([
         everyRow(() => dbAdmin()
           .from("publications")
           .select("id, live_url, published_at, unpublished_at, drafts!inner(scheduled_for, transitions, correction:meta->correction, opportunities!inner(type))")
@@ -365,25 +364,37 @@ export function supabaseBillingStore(): BillingStore {
           .eq("delivery_state", "delivered")
           .gte("published_at", from.toISOString())
           .order("id")),
+        // The small copy the database keeps of a weekly report holds every key counted here; whole reports take seconds from a cold disk.
+        everyRow(() => dbAdmin()
+          .from("scans")
+          .select("id, tile_reads")
+          .eq("site_id", siteId)
+          .eq("tier", "weekly")
+          .in("status", ["done", "degraded"])
+          .not("report", "is", null)
+          .gte("created_at", from.toISOString())
+          .lt("created_at", to.toISOString())
+          .order("id")),
+        // A deep pass has no such copy.
         everyRow(() => dbAdmin()
           .from("scans")
           .select("id, report")
           .eq("site_id", siteId)
-          .in("tier", SITE_PASS_TIERS)
+          .eq("tier", "deep")
           .in("status", ["done", "degraded"])
           .not("report", "is", null)
           .gte("created_at", from.toISOString())
           .lt("created_at", to.toISOString())
           .order("id")),
       ]);
-      if (pages.error || passes.error) return { ok: false };
+      if (pages.error || weekly.error || deep.error) return { ok: false };
       return {
         ok: true,
         // Read past `to`: a page of the period may stand as a version that went live after it.
         pages: pagesLive(pages.data.map((row) => ({ ...row, published_at: row.published_at! })))
           .filter(({ page }) => Date.parse(page.published_at) < to.getTime())
           .map(({ page }) => ({ published_at: page.published_at, refresh: page.drafts.opportunities.type === "refresh_page" })),
-        reports: passes.data.map((row) => row.report),
+        reports: [...weekly.data.map((row) => row.tile_reads), ...deep.data.map((row) => row.report)],
       };
     },
   };
