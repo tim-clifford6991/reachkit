@@ -76,10 +76,10 @@ export async function dayInputs(a: { siteId: string; site: SiteFacts; report: St
     confirmed.factsOff
   ).filter((sourced) => lasting(sourced.fact.passage)), lasting);
   // What no page may repeat whole: the site's demo phrases — the ones kept with its knowledge base
-  // ride in `factsOff`.
+  // ride in `neverRepeat`.
   const demoPhrases = [
     ...(await readDemoPhrases({ siteId: a.siteId }).catch(() => [])),
-    ...confirmed.factsOff,
+    ...confirmed.neverRepeat,
   ];
 
   // What the site's live pages already say, so a fact said on two of them is offered last. A read

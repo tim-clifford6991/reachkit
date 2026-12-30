@@ -18,6 +18,7 @@ import { writePage } from "@/lib/generate/pipeline/write";
 import { urlKey } from "@/lib/generate/links/select";
 import { inlineText, parseMarkdown } from "@/lib/publish/render/markdown";
 import { runHardRules } from "@/lib/generate/rules";
+import { demoStatements } from "@/lib/generate/rules/demo";
 import { contentTypeOf, explainsTopic, type WrittenType } from "@/lib/opportunities/content-type";
 import { pageTypeOf } from "@/lib/opportunities/page-type";
 import { readDomainText, type MeasuredText } from "@/lib/measure/text";
@@ -159,7 +160,7 @@ export const writeLeadPage: DraftWriter = async (a) => {
         sourceText: grounding.sourceText,
         brief: { facts: [...pack.facts.map(inPlace), ...stated], queries: targetSearches(opportunity) },
         blocks: { template, sections: laid.sections, length, faq: laid.faq, domain: report.domain },
-        demoPhrases: pages.flatMap((page) => [...(page.examples ?? [])]),
+        demoPhrases: demoStatements(pages.flatMap((page) => [...(page.examples ?? [])])),
       });
 
       if (!outcome.passed) {

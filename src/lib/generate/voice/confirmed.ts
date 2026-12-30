@@ -23,6 +23,7 @@ import { confirmedProfile } from "@/lib/site-profile/business/confirm";
 import type { MarketConclusion } from "@/lib/market/infer/types";
 import type { ListicleHeld } from "../templates/listicle";
 import { readingInForce } from "./market";
+import { demoStatements } from "../rules/demo";
 import { promptProfile, type PromptProfile } from "./profile-block";
 
 export interface ConfirmedForWriting {
@@ -33,6 +34,8 @@ export interface ConfirmedForWriting {
    * site's stored demo phrases — a read scoped to one scan may hold a page that repeats a demo
    * line and not the page whose markup marks it as one. */
   readonly factsOff: readonly string[];
+  /** What no page may repeat whole: all the customer switched off, and the stored demo phrases that are statements. */
+  readonly neverRepeat: readonly string[];
   /** The founder's own answer about who buys (§5's first question), which outranks the buyer a
    * market conclusion inferred (SPEC §6). `null` where they gave none. */
   readonly buyers: string | null;
@@ -45,6 +48,7 @@ export interface ConfirmedForWriting {
 const NOTHING_CONFIRMED: ConfirmedForWriting = Object.freeze({
   profile: null,
   factsOff: Object.freeze([]),
+  neverRepeat: Object.freeze([]),
   buyers: null,
   job: null,
 });
@@ -78,6 +82,7 @@ export async function confirmedForWriting(a: {
 
   const { knowledgeBase } = await import("@/lib/site-profile/knowledge/merge");
   const { examplePhrases } = await import("../pipeline/grounding");
+  const off = readings.edits.factsOff, examples = readings.knowledge.demoPhrases.flatMap(examplePhrases);
   return {
     profile: promptProfile(
       confirmedProfile({
@@ -87,7 +92,8 @@ export async function confirmedForWriting(a: {
       }),
       knowledgeBase({ stored: readings.knowledge, answers: readings.edits.answers })
     ),
-    factsOff: [...readings.edits.factsOff, ...readings.knowledge.demoPhrases.flatMap(examplePhrases)],
+    factsOff: [...off, ...examples],
+    neverRepeat: [...off, ...demoStatements(examples)],
     buyers: readings.edits.answers.buyers ?? null,
     job: readings.edits.job,
   };

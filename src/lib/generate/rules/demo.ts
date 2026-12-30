@@ -9,8 +9,8 @@
 //
 // Whole sentences only, and only phrases long enough to be told from prose
 // (`PHRASE_MIN_WORDS`): a two-word label is also two ordinary words.
-// A phrase that ends as a question claims nothing and is a buyer's search as
-// often as a sample's, so only a statement stops the page.
+// The site's own example lines arrive without their questions (`demoStatements`):
+// a question claims nothing and is a buyer's search as often as a sample's.
 import { ENDS_AS_QUESTION } from "@/lib/measure/questions";
 import { sentencesOf } from "./text";
 import type { RuleFailure } from "./types";
@@ -24,9 +24,12 @@ const fold = (text: string): string =>
     .replace(/\s+/g, " ")
     .trim();
 
+/** The site's example lines a page may not repeat: its questions left out. Never asked of what the customer switched off. */
+export const demoStatements = (lines: readonly string[]): string[] => lines.filter((line) => !ENDS_AS_QUESTION.test(line.trim()));
+
 export function checkDemoText(a: { markdown: string; phrases: readonly string[] | undefined }): RuleFailure | null {
   const phrases = new Set(
-    (a.phrases ?? []).filter((phrase) => !ENDS_AS_QUESTION.test(phrase)).map(fold).filter((phrase) => phrase.split(" ").length >= PHRASE_MIN_WORDS)
+    (a.phrases ?? []).map(fold).filter((phrase) => phrase.split(" ").length >= PHRASE_MIN_WORDS)
   );
   if (phrases.size === 0) return null;
   for (const sentence of sentencesOf(a.markdown)) {

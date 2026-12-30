@@ -41,6 +41,7 @@ import { derivePurpose } from "@/lib/site-profile/purpose";
 import type { PagePurpose } from "@/lib/site-profile/types";
 import { readReportPage } from "./report-facts";
 import type { GroundedFact } from "../rules/types";
+import { demoStatements } from "../rules/demo";
 import { checkGrounding } from "../rules/grounding";
 import { opensOnBackReference } from "../rules/standalone";
 import { saysAny, splitSentences } from "../rules/text";
@@ -303,7 +304,7 @@ async function siteInventory(siteId: string): Promise<readonly { url: string }[]
  */
 export async function readDemoPhrases(a: { siteId: string }): Promise<string[]> {
   const measured = await readMeasuredText({ siteId: a.siteId, newest: true });
-  return [...new Set(measured.flatMap((page) => [...(page.examples ?? [])]))];
+  return demoStatements([...new Set(measured.flatMap((page) => [...(page.examples ?? [])]))]);
 }
 
 /**
