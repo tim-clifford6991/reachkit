@@ -9,7 +9,9 @@
 //
 // Whole sentences only, and only phrases long enough to be told from prose
 // (`PHRASE_MIN_WORDS`): a two-word label is also two ordinary words.
-// So it under-reports and never over-reports.
+// A phrase that ends as a question claims nothing and is a buyer's search as
+// often as a sample's, so only a statement stops the page.
+import { ENDS_AS_QUESTION } from "@/lib/measure/questions";
 import { sentencesOf } from "./text";
 import type { RuleFailure } from "./types";
 
@@ -24,7 +26,7 @@ const fold = (text: string): string =>
 
 export function checkDemoText(a: { markdown: string; phrases: readonly string[] | undefined }): RuleFailure | null {
   const phrases = new Set(
-    (a.phrases ?? []).map(fold).filter((phrase) => phrase.split(" ").length >= PHRASE_MIN_WORDS)
+    (a.phrases ?? []).filter((phrase) => !ENDS_AS_QUESTION.test(phrase)).map(fold).filter((phrase) => phrase.split(" ").length >= PHRASE_MIN_WORDS)
   );
   if (phrases.size === 0) return null;
   for (const sentence of sentencesOf(a.markdown)) {

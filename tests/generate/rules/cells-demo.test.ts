@@ -15,6 +15,12 @@ describe("demo text, held by do_not_claim", () => {
     });
   });
 
+  it("a question passes as title and as heading, and a statement beside it still stops the page", () => {
+    const asked = "Why Is My Website Not Showing up on Google?", held = [...phrases, asked];
+    expect(checkDemoText({ markdown: `${asked}\n\n## ${asked}`, phrases: held })).toBeNull();
+    expect(checkDemoText({ markdown: `${asked}\n\nDemo data · An example business`, phrases: held })).not.toBeNull();
+  });
+
   it("prose that only uses a menu's words passes, and so does a site with no phrases", () => {
     const markdown = "Pricing is on the plans page. Sign in to see the demo data for an example business like yours.";
     expect(checkDemoText({ markdown, phrases })).toBeNull();
