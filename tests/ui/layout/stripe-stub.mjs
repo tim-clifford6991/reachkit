@@ -24,5 +24,9 @@ https.request = (options, ...rest) => {
   return request;
 };
 dns.promises.resolveNs = async () => ["ns1.domaincontrol.com", "ns2.domaincontrol.com"];
-dns.promises.resolveCname = async () => ["old-host.example.net"];
+// The name the connection check makes up has no line, or the domain would read as a wildcard's.
+dns.promises.resolveCname = async (name) => {
+  if (name.startsWith("reachkit-check-")) throw Object.assign(new Error("ENOTFOUND"), { code: "ENOTFOUND" });
+  return ["old-host.example.net"];
+};
 syncBuiltinESMExports();
