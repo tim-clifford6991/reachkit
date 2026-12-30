@@ -230,9 +230,8 @@ export const INFERENCE_MAX_OUTPUT_TOKENS = Object.freeze({
   /** Five questions of ~120 with their passages and pages and three open ones, more in German. */
   "tool.faq": 1600,
   "question-phrasing": 700,
-  /** `{ pairs: { search, sameAs }[] }` over at most the pass's candidates:
-   *  ~25 a pair. Sized to a whole batch pairing: 2,397 tokens in is about 70 topics, ~1,750 out, cut off at 512.
-   *  About 1¢ reserved at the Haiku price, under the fit call's peak in `TYPING_RESERVE_C`. */
+  /** `{ pairs, apart }`, ~19 an entry over the 80 searches and hinted pairs one call asks: ~1,500. One cut off all the
+   *  same is asked again as halves (`judgeSameQuestion`). About 1¢ reserved at the Haiku price, under `TYPING_RESERVE_C`. */
   "topic-same-question": 2048,
   /** `{ scores: { i, fit, fact, angles }[], subjects }` over at
    *  most `TOPIC_FIT.maxCandidates` searches: ~21 a score as the model writes

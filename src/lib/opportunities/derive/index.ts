@@ -29,7 +29,7 @@ import { opportunityStore } from "../store";
 import { workingVersions } from "../rank/kinds";
 import { freedUnscored } from "../rank/points";
 import { persist } from "./persist";
-import { judgeSameQuestion, LIVE_ASK_BATCH, liveAsk } from "./same-question";
+import { judgeSameQuestion, liveAsk } from "./same-question";
 import type { KnownContentGate } from "./known";
 import { writeCandidates } from "./write";
 import { judgeFit, type FitJudgement, type FitSearch } from "./fit";
@@ -433,7 +433,7 @@ export async function deriveOpportunities(c: CostContext, a: DeriveInput): Promi
   askNear(near.filter((one) => one.key[0] === 1));
   for (const pair of alikeTopics([...labelled, ...existing].filter(isNewPage), topTens, { max: left(), live: judging.live, wordsOf: (query) => (market === null ? null : clusterKey(query, brandTokens, market)), settled: (x, y) => settled.has(pairAs(x, y)) })) hint(...pair);
   askNear(near.filter((one) => one.key[0] === 0));
-  const { same: judgedSame, apart: judgedApart, both, stops: judgedStops, answered: pairsRead } = await judgeSameQuestion(c, {
+  const { same: judgedSame, apart: judgedApart, both, stops: judgedStops, read: pairsRead } = await judgeSameQuestion(c, {
     ...judging,
     topics: [...judging.topics, ...stops.keys()],
     angles: new Map([...[...stops].flatMap(([search, { title }]) => (title === null ? [] : [[search, title] as const])), ...judging.angles]),
@@ -442,14 +442,11 @@ export async function deriveOpportunities(c: CostContext, a: DeriveInput): Promi
     searches: [
       ...labelled.filter(isNewPage).flatMap((candidate) => candidate.targetQuery ?? []),
       ...existing.filter((row) => row.status === "open" && isNewPage(row)).flatMap((row) => row.targetQuery ?? []),
-      ...(ask.backfill ? [] : ask.searches),
+      ...ask.searches,
     ],
   });
-  // The backfill asks apart, so it never cuts the candidates' judgement short under the call's output pin.
-  const judgedLive = new Map<string, string>();
-  for (let i = 0; ask.backfill && i < ask.searches.length; i += LIVE_ASK_BATCH) for (const pair of (await judgeSameQuestion(c, { ...judging, searches: ask.searches.slice(i, i + LIVE_ASK_BATCH) })).same) judgedLive.set(...pair);
   // Each pair asked, by its topic: an answer says apart, one page for both, or leaves the pair out; no answer stores nothing.
-  const replies = !pairsRead ? [] : [...alike].flatMap(([x, others]) => others.map((y) => {
+  const replies = [...alike].flatMap(([x, others]) => (!pairsRead.has(x) ? [] : others).map((y) => {
     const [topic, other] = judging.live.has(x) && !judging.live.has(y) ? [y, x] : [x, y];
     return { topic, other, apart: judgedApart.get(x)?.includes(y) === true || judgedApart.get(y)?.includes(x) === true, same: both.get(x)?.includes(y) === true };
   }));
@@ -458,7 +455,7 @@ export async function deriveOpportunities(c: CostContext, a: DeriveInput): Promi
   // A pair already judged apart is never asked, so an answer that names it all the same is not one.
   const parted = new Set([...labelled, ...existing, ...stops.values()].flatMap((row) => apartOf(row).flatMap((q) => [`${queryKey(row.targetQuery ?? "")}\n${q}`, `${q}\n${queryKey(row.targetQuery ?? "")}`])));
   const mayJoin = (search: string, sameAs: string) => !parted.has(`${search}\n${sameAs}`) && products(search) === products(sameAs);
-  const readSame = [...judgedSame, ...judgedLive].filter(([search, sameAs]) => mayJoin(search, sameAs));
+  const readSame = [...judgedSame].filter(([search, sameAs]) => mayJoin(search, sameAs));
   // A live page of ours judged one question with a topic counts whatever their words, named from either side.
   for (const pair of readSame) {
     const [topic, other] = pages.has(pair[0]) ? [pair[1], pair[0]] : pair;
@@ -483,7 +480,7 @@ export async function deriveOpportunities(c: CostContext, a: DeriveInput): Promi
   const sameQuestion = new Map(readSame.filter(([search, sameAs]) => oneSubject(search, sameAs)));
 
   // A topic let back in only to be judged against the one it joined stays dismissed where that judgement gave no answer.
-  const unread = new Set(pairsRead ? [] : everDismissed.flatMap((row) => (row.merged !== undefined && judgedAgain(row) ? [queryKey(row.query)] : [])));
+  const unread = new Set(everDismissed.flatMap((row) => (row.merged !== undefined && !pairsRead.has(queryKey(row.query)) && judgedAgain(row) ? [queryKey(row.query)] : [])));
   // One judged to ask what the customer stopped goes with that stop, recorded so no later pass asks again.
   const stopOf = (row: Pick<Opportunity, "family" | "targetQuery">, search = queryKey(row.targetQuery ?? "")) =>
     isNewPage(row) ? (stops.get(search) ?? stops.get(judgedStops.get(search)?.find((stop) => mayJoin(search, stop) && oneSubject(search, stop)) ?? "")) : undefined;
@@ -495,7 +492,7 @@ export async function deriveOpportunities(c: CostContext, a: DeriveInput): Promi
   }));
   const plan = collapse({
     existing: existing.filter((row) => !refusedOpen.has(row.id)),
-    candidates: labelled.filter((row) => stopOf(row) === undefined && !unread.has(queryKey(row.targetQuery ?? ""))).map((row) => withApart(withWhy(row, whyUnscored))),
+    candidates: labelled.filter((row) => stopOf(row) === undefined && !(isNewPage(row) && unread.has(queryKey(row.targetQuery ?? "")))).map((row) => withApart(withWhy(row, whyUnscored))),
     brandTokens,
     topTens,
     sameQuestion,

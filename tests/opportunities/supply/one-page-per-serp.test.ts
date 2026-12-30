@@ -164,7 +164,7 @@ describe("topics near a live page, more real repeats than one pass may ask about
       if (request.tools?.[0]?.name !== "topic-same-question") return fit(request);
       const { topics } = JSON.parse(request.messages[0]!.content) as { topics: { i: number; search: string; alike?: number[] }[] };
       const pairs = topics.flatMap(({ i, search, alike = [] }) => alike.map((to) => ({ i, to, search })));
-      asked = pairs.map(({ search }) => search);
+      asked.push(...pairs.map(({ search }) => search));
       return toolUseMessage({ pairs: pairs.filter(({ search }) => !other(search)).map(({ i, to }) => ({ i, sameAs: to })), apart: pairs.filter(({ search }) => other(search)).map(({ i, to }) => ({ i, from: to })) }, 900, 30, "topic-same-question");
     });
     const pass = async () => ((asked = []), await deriveForPass(fakeCost().ctx, { tier: "weekly", siteId: SITE_ID, report: report(), hasActiveAccess: true }), asked.length);

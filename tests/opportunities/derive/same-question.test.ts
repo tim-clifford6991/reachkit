@@ -21,7 +21,7 @@ beforeEach(() => {
   createMock.mockReset();
 });
 
-it("keeps a pair only between two different searches it was shown, in one ledgered call", async () => {
+it("keeps a pair only between two different searches it was shown, in one ledgered call where they fit one", async () => {
   createMock.mockImplementation(async (request: { messages: { content: string }[] }) => {
     const { topics } = JSON.parse(request.messages[0]!.content) as { topics: { i: number; search: string; ask?: true }[] };
     const at = (search: string) => topics.find((topic) => topic.search === search)!.i;
@@ -48,8 +48,22 @@ it("keeps a pair only between two different searches it was shown, in one ledger
     topics: ["best acme"],
     alike: new Map([["acme for small business", ["best acme"]]]),
   });
-  expect(judged).toEqual({ same: new Map([["acme cost", "acme pricing"]]), apart: new Map([["acme for small business", ["best acme"]]]), both: new Map(), stops: new Map(), answered: true });
+  expect(judged).toEqual({ same: new Map([["acme cost", "acme pricing"]]), apart: new Map([["acme for small business", ["best acme"]]]), both: new Map(), stops: new Map(), read: new Set(["acme cost", "acme pricing", "acme for small business"]) });
   expect(sources).toEqual([SAME_QUESTION_CALL_SITE]);
+});
+
+it("asks a long pass in parts, and a part cut off once more in halves, so every search is read", async () => {
+  const asks: number[] = [];
+  createMock.mockImplementation(async (request: { messages: { content: string }[] }) => {
+    const { topics } = JSON.parse(request.messages[0]!.content) as { topics: { i: number; ask?: true }[] };
+    const mine = topics.filter((topic) => topic.ask);
+    asks.push(mine.length);
+    const answer = toolUseMessage({ pairs: mine.map(({ i }) => ({ i, sameAs: 100 })), apart: [] }, 100, 20, SAME_QUESTION_CALL_SITE);
+    return asks.length === 1 ? { ...answer, stop_reason: "max_tokens" } : answer;
+  });
+  const searches = Array.from({ length: 100 }, (_, n) => `search ${n}`);
+  const { same, read } = await judgeSameQuestion(fakeCost().ctx, { searches, topics: ["the page"] });
+  expect([asks, read.size, same.size]).toEqual([[80, 40, 40, 20], 100, 100]);
 });
 
 it("asks nothing where there is nothing to compare", async () => {
