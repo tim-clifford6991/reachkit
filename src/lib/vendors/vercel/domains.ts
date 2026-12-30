@@ -19,6 +19,12 @@ const ADD_PATH = (projectId: string): string => `/v10/projects/${projectId}/doma
 const READ_PATH = (projectId: string, hostname: string): string =>
   `/v9/projects/${projectId}/domains/${hostname}`;
 
+/** Asking Vercel to look for the ownership record now; nothing else makes it look. */
+const VERIFY_PATH = (projectId: string, hostname: string): string => `${READ_PATH(projectId, hostname)}/verify`;
+
+/** Vercel answers a verify whose record is missing or wrong with 400. */
+const NOT_PROVEN = 400;
+
 /** Vercel answers a domain another project holds with 409. Named because
  *  the arm matters: our own project holding it already is the idempotent
  *  case, and the read below is what tells the two apart. */
@@ -93,9 +99,25 @@ function parseJson(text: string): unknown {
   }
 }
 
+/** `listed` once Vercel was asked to verify it. Only its refusal keeps the challenge on screen: a silent verify may be a
+ *  record already added, so it is `no_answer`. */
+async function verifyListed(hostname: string, listed: Extract<DomainState, { ok: true }>, held: NonNullable<ReturnType<typeof credentials>>): Promise<DomainState> {
+  const outcome = await safeFetch(urlFor(VERIFY_PATH(held.projectId, hostname), held.teamId), {
+    method: "POST",
+    respectRobots: false,
+    headers: { Authorization: authorization(held.token), Accept: "application/json" },
+  });
+  if (!outcome.ok) return { ok: false, because: "no_answer" };
+  if (outcome.status === NOT_PROVEN) return listed;
+  if (outcome.status < 200 || outcome.status >= 300) return { ok: false, because: "no_answer" };
+  // This answer carries no challenge, so an unverified one keeps the list's.
+  const now = stateIn(parseJson(outcome.html));
+  return now.verified ? now : listed;
+}
+
 /**
  * Adds the hostname to this project's domain list, idempotently: a repeat is Vercel's 409, which the read turns into the
- * same `attached` answer. Vercel issues the certificate itself once the customer's record resolves to it.
+ * same `attached` answer. One listed and unverified is verified in the same call. Vercel issues the certificate itself once the customer's record resolves to it.
  */
 export async function addProjectDomain(hostname: string): Promise<DomainState> {
   const held = credentials();
@@ -114,14 +136,11 @@ export async function addProjectDomain(hostname: string): Promise<DomainState> {
 
   if (!outcome.ok) return { ok: false, because: "no_answer" };
 
-  if (outcome.status >= 200 && outcome.status < 300) {
-    return stateIn(parseJson(outcome.html));
-  }
-
+  const added = outcome.status >= 200 && outcome.status < 300;
+  if (!added && outcome.status !== CONFLICT) return { ok: false, because: "no_answer" };
   // A conflict is our own project or another one; only the read can tell.
-  if (outcome.status === CONFLICT) return projectDomainState(hostname);
-
-  return { ok: false, because: "no_answer" };
+  const listed = added ? stateIn(parseJson(outcome.html)) : await projectDomainState(hostname);
+  return listed.ok && !listed.verified ? verifyListed(hostname, listed, held) : listed;
 }
 
 /** The vendor's own answer about its list, never an inference from what we sent. */

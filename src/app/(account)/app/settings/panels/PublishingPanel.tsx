@@ -106,6 +106,8 @@ function Where(p: { destination: SettingsDestination; words: PublishingWords }):
   const broken = live && d.health !== "ok";
   // Only we are still at it, so no record is asked for.
   const securing = addressSecuring(d.hostnameState, d.reason);
+  // The press's answer replaces the stored line, which could say no line is there when the answer found one.
+  const answered = asksForPress(d.hostnameState, d.reason) || (!live && d.reason === "dns_unset");
   return (
     <SettingLine
       label={label}
@@ -129,7 +131,7 @@ function Where(p: { destination: SettingsDestination; words: PublishingWords }):
       action={
         <EditDialog label={label} lead={w["settings.publishing.where.same"]} testId="setting-destinations" words={w}>
           <div className="group/connect flex min-w-0 flex-col gap-4">
-          {d.copy.line === null ? null : <p className={`${NOTE} ${asksForPress(d.hostnameState, d.reason) ? "group-has-[[data-answered]]/connect:hidden" : ""}`}>{fill(w[d.copy.line], { host: d.hostname ?? "" })}</p>}
+          {d.copy.line === null ? null : <p className={`${NOTE} ${answered ? "group-has-[[data-answered]]/connect:hidden" : ""}`}>{fill(w[d.copy.line], { host: d.hostname ?? "" })}</p>}
           {d.dns === null ? null : (
             <>
               {securing ? null : <CnameRecord record={d.dns} added={recordAdded(d.hostnameState, d.reason)} {...(live ? { state: broken ? null : ("live" as const) } : {})} words={w} />}

@@ -66,7 +66,9 @@ function dnsLine(dns: PublicDns, w: DestinationWords): PressLine {
     case "proxied":
       return { text: w["settings.destination.check.dns.proxied"], tone: WAITING, id: dns.state };
     case "not_yet":
-      return { text: w["settings.destination.check.dns.not-yet"], tone: WAITING, id: dns.state };
+      return dns.shortName === undefined
+        ? { text: w["settings.destination.check.dns.not-yet"], tone: WAITING, id: dns.state }
+        : { text: fill(w["settings.destination.check.dns.doubled"], { name: dns.shortName }), tone: WAITING, id: "doubled" };
     case "unknown":
       return { text: w["settings.destination.check.dns.unknown"], tone: NOT_ASKED, id: dns.state };
   }
@@ -98,7 +100,7 @@ export function pressLines(answer: ConnectionCheck, w: DestinationWords, live: K
   if (answer.outcome === "too_soon" || hold?.why === "challenge") return lines;
   if (answer.outcome !== "could_not_ask") return [...lines, { text: w["settings.destination.check.wait"], tone: QUIET, id: "pending_dns" }];
   // A wrong line is the one thing to change, whatever we could not finish.
-  if (answer.dns?.state === "points_elsewhere" || answer.dns?.state === "proxied") return lines;
+  if (answer.dns?.state === "points_elsewhere" || answer.dns?.state === "proxied" || (answer.dns?.state === "not_yet" && answer.dns.shortName !== undefined)) return lines;
   // Not set up on our side: the founder's part may already be done, and pressing again changes nothing.
   if (answer.because === "no_answer") return [...lines, { text: w["settings.destination.check.could-not-ask"], tone: NOT_ASKED, id: "could_not_ask" }];
   return answer.dns?.state === "points_here"

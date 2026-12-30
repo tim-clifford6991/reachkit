@@ -249,6 +249,7 @@ export const SETTINGS_COPY = Object.freeze({
   "settings.destination.check.dns.proxied": "Cloudflare’s proxy hides your line from us. Set Proxy status to DNS only, the grey cloud.",
   "settings.destination.check.dns.points-elsewhere": "Your line points to {target}. Change it to the value shown above.",
   "settings.destination.check.dns.not-yet": "No line found yet.",
+  "settings.destination.check.dns.doubled": "Your record has your domain in its name twice. Change the name to {name} and save.",
   "settings.destination.check.dns.unknown": "We couldn’t look up your line just now. Try again in a minute.",
   "settings.destination.check.refused.challenge": "Your line is right. Add this second one too; it proves the address is yours.",
   "settings.destination.check.refused.in-use": "Another site already uses {host}, so we can’t connect it. Write to {support} and we’ll help.",
