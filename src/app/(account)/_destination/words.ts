@@ -23,7 +23,7 @@ export const DESTINATION_KEYS = [
   "setup.connect.send.limited", "setup.connect.send.failed",
   "settings.destination.check.button", "settings.destination.check.live", "settings.destination.check.wait",
   "settings.destination.check.could-not-ask", "settings.destination.check.not-configured", "settings.destination.check.not-configured.unconfirmed",
-  "settings.destination.check.dns.points-here", "settings.destination.check.dns.points-elsewhere", "settings.destination.check.dns.not-yet",
+  "settings.destination.check.dns.points-here", "settings.destination.check.dns.points-elsewhere", "settings.destination.check.dns.not-yet", "settings.destination.check.dns.doubled",
   "settings.destination.check.dns.unknown", "settings.destination.check.too-soon", "settings.destination.check.dns.proxied",
   "settings.destination.check.refused.challenge", "settings.destination.check.refused.in-use", "chrome.footer.contact.address",
   "setup.connect.check", "setup.connect.connected", "setup.connect.connected.first",

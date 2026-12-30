@@ -21,8 +21,9 @@ const vendor = vi.hoisted(() => ({
   asked: [] as string[],
 }));
 // The one record public DNS answers for the host: where it points, or the resolver's code. `every` is a wildcard's.
-const cname = vi.hoisted(() => ({ target: "", code: "", every: "" }));
+const cname = vi.hoisted(() => ({ target: "", code: "", every: "", doubled: "" }));
 vi.mock("node:dns", () => ({ default: { promises: { resolveCname: async (name: string) => {
+  if (name.endsWith(".example.com.example.com") && cname.doubled !== "") return [cname.doubled];
   const made = name.startsWith("reachkit-check-");
   const code = made ? (cname.every === "" ? "ENOTFOUND" : "") : cname.code;
   if (code !== "") throw Object.assign(new Error(code), { code });
@@ -53,7 +54,7 @@ beforeEach(() => {
   vendor.asked.length = 0;
   answers({ ok: true, attached: true, verified: false });
   // The seeded host predates the cutover, so its record names the shared edge.
-  Object.assign(cname, { target: env.HOSTED_EDGE_CNAME_TARGET, code: "", every: "" });
+  Object.assign(cname, { target: env.HOSTED_EDGE_CNAME_TARGET, code: "", every: "", doubled: "" });
 });
 
 const NOW = new Date("2026-09-12T12:00:00.000Z");
@@ -122,6 +123,16 @@ describe('§5 — "refusing an … already-taken label in one written line"', ()
     ["a line that really points elsewhere is still said", "", { state: "points_elsewhere", target: shop }],
   ])("%s", async (_name, every, said) => {
     Object.assign(cname, { target: shop, every });
+    const { checkPublicDns } = await import("@/lib/publish/destinations/hosted/dns-check");
+    expect(await checkPublicDns({ hostname: "content.example.com", edge: env.HOSTED_EDGE_CNAME_TARGET })).toEqual(said);
+  });
+
+  it.each([
+    ["the full address pasted, so the domain is there twice", { code: "ENOTFOUND", doubled: env.HOSTED_EDGE_CNAME_TARGET }, { state: "not_yet", shortName: "content" }],
+    ["the same beside a wildcard", { target: shop, every: shop, doubled: env.HOSTED_EDGE_CNAME_TARGET }, { state: "not_yet", shortName: "content" }],
+    ["a doubled name only a wildcard answers", { target: shop, every: shop, doubled: shop }, { state: "not_yet" }],
+  ])("%s", async (_name, answer, said) => {
+    Object.assign(cname, answer);
     const { checkPublicDns } = await import("@/lib/publish/destinations/hosted/dns-check");
     expect(await checkPublicDns({ hostname: "content.example.com", edge: env.HOSTED_EDGE_CNAME_TARGET })).toEqual(said);
   });

@@ -60,18 +60,24 @@ describe("§5 — the hostname is added to the project's domain list", () => {
       verified: true,
       challenge: null,
     });
+    expect(calls).toHaveLength(1);
     expect(calls[0]?.method).toBe("POST");
     expect(calls[0]?.body).toBe(JSON.stringify({ name: "blog.example.com" }));
   });
 
-  it("an accepted hostname whose record has not resolved is attached and not verified — never guessed", async () => {
-    answers.push({ status: 200, body: { name: "blog.example.com" } });
-    await expect(addProjectDomain("blog.example.com")).resolves.toEqual({
-      ok: true,
-      attached: true,
-      verified: false,
-      challenge: null,
-    });
+  const txt = { type: "TXT", domain: "_vercel.example.com", value: "vc-domain-verify=blog.example.com,x" };
+  const asked = { type: "TXT", name: txt.domain, value: txt.value };
+  it.each([
+    ["verified after the record", [{ status: 200, body: { verified: true } }], { ok: true, attached: true, verified: true, challenge: null }],
+    ["still missing", [{ status: 400, body: { error: { code: "missing_txt_record" } } }], { ok: true, attached: true, verified: false, challenge: asked }],
+    ["not verified yet, with no challenge in the answer", [{ status: 200, body: { verified: false } }], { ok: true, attached: true, verified: false, challenge: asked }],
+    ["vendor silent", [], { ok: false, because: "no_answer" }],
+    ["vendor failing", [{ status: 500, body: {} }], { ok: false, because: "no_answer" }],
+  ])("an unverified hostname is verified in the same check: %s", async (_name, verify, said) => {
+    answers.push({ status: 409, body: {} }, { status: 200, body: { verified: false, verification: [txt] } }, ...verify);
+    await expect(addProjectDomain("blog.example.com")).resolves.toEqual(said);
+    expect(calls.map((c) => c.method)).toEqual(["POST", undefined, "POST"]);
+    expect(new URL(calls[2]!.url).pathname).toBe("/v9/projects/prj_fixture/domains/blog.example.com/verify");
   });
 
   it("**idempotent**: a hostname this project already holds answers 409, and the read behind it says attached", async () => {
