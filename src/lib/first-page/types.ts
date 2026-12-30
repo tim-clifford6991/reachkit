@@ -44,6 +44,8 @@ export interface FirstPageFailure {
   reason:
     /** Ask what they sell, where and what it costs, then call again with it as `sentence`. */
     | "site_unreadable"
+    /** Its text is in a language we do not write in. Ask as for `site_unreadable`. */
+    | "other_language"
     /** Every question the site has facts for is answered by a page of theirs, or it holds no facts to answer one. Ask as for
      *  `site_unreadable`, once. */
     | "no_question"
@@ -102,6 +104,7 @@ export interface FirstPageBusiness {
   name: string;
   domain: string;
   country: Country;
+  /** The page's own, read of the website's text and not of its country. */
   language: Language;
   /** The one town it serves; `null` where it serves more or sells online. */
   town: string | null;

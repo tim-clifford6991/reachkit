@@ -9,10 +9,10 @@
 // Pure: it reads the bytes it is handed. No fetch, no model call, no clock.
 import { type HTMLElement } from "node-html-parser";
 import { parseMarkup } from "@/lib/markup";
-import { LANGUAGE_WORDS_TO_DECIDE } from "@/lib/config/constants";
+import { LANGUAGE_WORDS_TO_DECIDE, OTHER_LANGUAGE } from "@/lib/config/constants";
 import { hostOf } from "@/lib/host";
 import { escapeRegExp } from "@/lib/regexp";
-import { COUNTRIES, homeLanguageOf, resolveLocale, type Country, type Locale, type LocaleReading, type ResolvedLocale } from "./locales";
+import { COUNTRIES, homeLanguageOf, isLanguage, resolveLocale, type Country, type Language, type Locale, type LocaleReading, type ResolvedLocale } from "./locales";
 
 /** Country endings sold as generic names: they say nothing of where a business is (nifty.pm is
  * project software, not St Pierre and Miquelon). The page's other signals still say where it is. */
@@ -144,6 +144,22 @@ export function languageOfText(text: string): string | null {
   const [first, second] = ranked;
   if (first === undefined || first[1] < LANGUAGE_WORDS_TO_DECIDE) return null;
   return second === undefined || first[1] >= 3 * second[1] ? first[0] : null;
+}
+
+/** Whether most of the text is in a script none of our languages is written in. */
+export function otherScript(text: string): boolean {
+  const letters = (of: RegExp) => text.match(of)?.length ?? 0;
+  return letters(/\p{Script=Latin}/gu) < letters(/\p{L}/gu) / 2;
+}
+
+/** The language to write in for a site with this text, or `null` where that is none of ours: the text's own, else the one
+ *  `signals` declare, else their country's. */
+export function writtenLanguage(text: string, signals: LocaleReading): Language | null {
+  const words = text.toLowerCase().match(/\p{L}+/gu) ?? [];
+  const ours = words.filter((word) => Object.values(FUNCTION_WORDS).some((common) => common.has(word))).length;
+  if (otherScript(text) || (words.length >= OTHER_LANGUAGE.words && ours < words.length * OTHER_LANGUAGE.share)) return null;
+  const language = languageOfText(text) ?? signals.language ?? resolveLocale(signals).locale.language;
+  return isLanguage(language) ? language : null;
 }
 
 /** A structured `addressCountry` as a country code. */

@@ -160,11 +160,11 @@ export function setupStore(): SetupStore {
  */
 export async function readLocaleFor(domain: string): Promise<string> {
   if (domain === "") return "";
-  const [{ localeKey }, { readLocale }] = await Promise.all([import("@/lib/locale/locales"), import("@/lib/locale/read")]);
+  const [{ localeKey, measuredPair }, { readLocale }] = await Promise.all([import("@/lib/locale/locales"), import("@/lib/locale/read")]);
   const report = await storedReportFor(domain);
   if (report?.locale !== undefined) return localeKey((await import("@/lib/scan/report")).localeOfReport(report));
   const page = await freePageFor(domain);
-  if (page !== null) return localeKey(page.page.business);
+  if (page !== null) return localeKey(measuredPair(page.page.business.country));
   const fromAddress = readLocale({ domain, html: null });
   return fromAddress.basis === "default" ? "" : localeKey(fromAddress.locale);
 }

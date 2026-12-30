@@ -79,7 +79,7 @@ const checked = (sent: string) => ({
   })),
 });
 
-const world = vi.hoisted(() => ({ calls: [] as string[], down: new Set<string>(), unknown: [] as string[], harmful: [] as string[], whole: {} as object, skips: 0, adds: "", answer: "", restores: false, clean: false, covered: false, speaks: {} as Record<string, string>, broken: 0, held: {} as Record<string, object>, looks: Infinity, tokens: 6000, mends: true, slow: false, wwwOnly: false, asked: [] as string[], signals: new Set<AbortSignal | undefined>(), free: 0, cents: 0, ledger: new Map<string, unknown>(), online: true, prompts: {} as Record<string, { system: string; user: string }> }));
+const world = vi.hoisted(() => ({ calls: [] as string[], down: new Set<string>(), unknown: [] as string[], harmful: [] as string[], whole: {} as object, skips: 0, adds: "", answer: "", restores: false, clean: false, covered: false, speaks: {} as Record<string, string>, broken: 0, held: {} as Record<string, object>, looks: Infinity, tokens: 6000, mends: true, slow: false, wwwOnly: false, market: {} as object, asked: [] as string[], signals: new Set<AbortSignal | undefined>(), free: 0, cents: 0, ledger: new Map<string, unknown>(), online: true, prompts: {} as Record<string, { system: string; user: string }> }));
 
 /** Whose words each fact is: the business's, but for those the case names; `""` is left out. */
 const speakers = ({ speaks }: { speaks?: { properties: object } }) =>
@@ -103,8 +103,9 @@ vi.mock("@anthropic-ai/sdk", () => ({
 }));
 vi.mock("@/lib/vendors/dataforseo", async (original) => ({
   ...(await original<object>()),
-  llmScraper: async () => {
+  llmScraper: async (_: unknown, a: { locale: object }) => {
     world.calls.push("chatgpt");
+    world.market = a.locale;
     return { kind: "measured", value: { answered: true, text: "Fragen Sie die Konditorei Tann.", citedDomains: [] }, at: new Date() };
   },
 }));
@@ -569,10 +570,43 @@ describe("the free first page", () => {
     expect([...world.signals]).toEqual([expect.any(AbortSignal)]);
   });
 
+  const EN = "We bake bread for the town and for the villages around it, and you can order your cakes from our shop by phone. ";
+  const DE = "Wir backen das Brot für die Stadt und für die Dörfer, und Sie bestellen die Torten bei uns mit einem Anruf. ";
+  const FEW = "Roggenbrot, Weizenbrot, Dinkelbrot, Torten, Kuchen. ".repeat(8);
+  const siteOf = (domain: string, lang: string, text: string) => void (SITE[`https://${domain}/`] = `<html lang="${lang}"><head><title>Tann</title></head><body><h1>Tann</h1><p>${text}</p></body></html>`);
+
+  it.each([
+    ["English in Germany, with a German line", "tann-beispiel.com", "en", EN.repeat(6) + LAST, { country: "DE", language: "en" }],
+    ["English on a German address", "tann-english.de", "de", EN.repeat(6) + LAST, { country: "DE", language: "en" }],
+    ["German", "tann-deutsch.com", "en-US", DE.repeat(6) + LAST, { country: "DE", language: "de" }],
+    ["too few words to tell, declared English", "tann-kurz.com", "en", FEW + LAST, { country: "DE", language: "en" }],
+    ["too few words to tell, nothing declared", "tann-still.de", "", FEW + LAST, { country: "DE", language: "de" }],
+  ])("writes in the website's language, whatever country the model reads: %s", async (_, website, lang, text, pair) => {
+    siteOf(website, lang, text);
+    const found = await run({ website, upTo: "question" });
+    if (found.kind !== "question") throw new Error(JSON.stringify(found));
+    expect(found.business).toMatchObject(pair);
+    // The vendor is asked in the pair the country is measured in, or it refuses the call.
+    await (await import("@/lib/first-page/chatgpt")).askChatGpt({ recordFetch: async () => ({ skipped: true }) } as unknown as CostContext, QUESTION, found.business);
+    expect(world.market).toEqual({ country: "DE", language: "de" });
+  });
+
+  it.each([
+    ["French", "Nous préparons le pain chaque matin pour la ville et les villages voisins, et vous commandez vos gâteaux par téléphone. "],
+    ["Italian", "Prepariamo il pane ogni mattina per la città e per i paesi vicini, e potete ordinare le vostre torte per telefono. "],
+    ["Spanish", "Preparamos el pan cada mañana para la ciudad y los pueblos vecinos, y usted puede pedir sus tartas por teléfono. "],
+    ["Polish", "Pieczemy chleb każdego ranka dla miasta i okolicznych wsi, a torty można zamówić u nas przez telefon lub w sklepie. "],
+  ])("says a %s website is in a language we do not write in, and buys nothing", async (_, text) => {
+    // Its builder's own "en-US" says nothing of it.
+    siteOf("tann-other.ch", "en-US", text.repeat(8));
+    expect(await run({ website: "tann-other.ch" })).toMatchObject({ kind: "failed", reason: "other_language", retry: "no", cents: 0 });
+    expect(world.calls).toEqual([]);
+  });
+
   it("writes from the visitor's own words where the website cannot be read", async () => {
     world.online = false;
     expect(await run()).toMatchObject({ reason: "site_unreadable", cents: 0 });
-    expect(await run({ sentence: "町の小さなパン屋です。毎朝焼いています。" })).toMatchObject({ reason: "site_unreadable", cents: 0 });
+    expect(await run({ sentence: "町の小さなパン屋です。毎朝焼いています。" })).toMatchObject({ reason: "other_language", cents: 0 });
     const result = await run({ sentence: `Mühlenbrot ist eine Bäckerei in Ottersbach, Mühlgasse 4, und wir backen seit 1987 mit der Hand. ${LAST}` });
     expect(result).toMatchObject({ kind: "page", page: { question: QUESTION, facts: [{ text: LAST, url: null }] } });
   });

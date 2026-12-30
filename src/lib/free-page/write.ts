@@ -20,8 +20,8 @@ export async function readAhead(visit: { id: string; domain: string }): Promise<
     return row !== null && row.state === "writing" && row.claimedAt === null && row.record.sentence === undefined ? row : null;
   };
   const first = await idle();
-  // A website that did not load last time is tried again for its next visitor.
-  const again = first?.record.failure?.reason === "site_unreadable";
+  // A website that did not load last time, or was in another language, is read again for its next visitor.
+  const failed = first?.record.failure?.reason, again = failed === "site_unreadable" || failed === "other_language";
   if (first === null || (!again && (first.record.saved !== undefined || first.record.failure !== undefined))) return;
   let stages: FirstPageStage[] = [];
   const keep = async (part: { [K in keyof FlowRecord]?: FlowRecord[K] | undefined }) => {
@@ -37,7 +37,7 @@ export async function readAhead(visit: { id: string; domain: string }): Promise<
     save: (saved) => keep({ saved, failure: undefined }),
     onStage: async (stage) => keep({ stages: (stages = withStage(stages, stage)) }),
   });
-  if (read.kind === "failed" && read.reason === "site_unreadable") await keep({ failure: read });
+  if (read.kind === "failed" && (read.reason === "site_unreadable" || read.reason === "other_language")) await keep({ failure: read });
 }
 
 /** Whether today's free budget has room for one more page; a kept one has only its share of the day. */
@@ -131,7 +131,7 @@ async function run(row: PageRow, token: string, visit: { id: string; domain: str
     if (result.retry === "now" && !again && Date.now() - startedMs < AGAIN_WITHIN_MS) continue;
     const tries = (record.tries ?? 0) + 1;
     if (result.retry === "tomorrow") await keep({ failure: result, notBefore: nextDay(now) }, "released");
-    else if (result.reason === "site_unreadable" || result.reason === "no_question") await keep({ failure: result }, record.sentence === undefined ? "released" : "refused");
+    else if (result.reason === "site_unreadable" || result.reason === "other_language" || result.reason === "no_question") await keep({ failure: result }, record.sentence === undefined ? "released" : "refused");
     else if (result.retry === "now" && tries < FREE_PAGE.tries) await keep({ failure: result, tries }, "released");
     else await keep({ failure: result, tries, ...givenUp() }, "refused");
     break;

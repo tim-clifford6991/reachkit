@@ -3,8 +3,8 @@ import { FIRST_PAGE, REPEATED_ON_PAGES, REPEATED_ON_SHARE } from "@/lib/config/c
 import type { CostContext } from "@/lib/costs";
 import { safeFetch } from "@/lib/egress/safe-fetch";
 import { urlKey } from "@/lib/generate/links/select";
-import { resolveLocale, type Locale } from "@/lib/locale/locales";
-import { languageOfText, readLocaleSignals } from "@/lib/locale/read";
+import { resolveLocale, type Locale, type LocaleReading } from "@/lib/locale/locales";
+import { readLocaleSignals, writtenLanguage } from "@/lib/locale/read";
 import { OWN_FETCH_OPTS, OWN_FETCH_SOURCE } from "@/lib/measure/own-fetch";
 import { textRowOf } from "@/lib/measure/text-store";
 import { openSite } from "@/lib/site-address";
@@ -24,6 +24,7 @@ export interface ReadPage {
 export interface SiteRead {
   domain: string;
   name: string | null;
+  /** Where its customers are, and the language its text is in: not always one of that country's. */
   locale: Locale;
   /** The country was read, not assumed. */
   countryRead: boolean;
@@ -106,29 +107,30 @@ export function fitted(pages: readonly ReadPage[], chars: number = FIRST_PAGE.ch
   return said.map((page, i) => ({ ...page, text: partOf(page.text, shares[i]!) }));
 }
 
-/** Whether most of the text is in a script none of our languages is written in: no page could be written in it, or checked. */
-export function otherScript(pages: readonly { text: string }[]): boolean {
-  const text = pages.map((page) => page.text).join("\n"), letters = (of: RegExp) => text.match(of)?.length ?? 0;
-  return letters(/\p{Script=Latin}/gu) < letters(/\p{L}/gu) / 2;
+/** The site's country and the language its page is written in, or `null` where that is none of ours. */
+function localeToWrite(pages: readonly { text: string }[], signals: LocaleReading): Locale | null {
+  const language = writtenLanguage(pages.map((page) => page.text).join("\n"), signals);
+  return language === null ? null : { country: resolveLocale({ country: signals.country, language }).locale.country, language };
 }
 
 /** What the visitor says of their own business, in place of a site that could not be read, or that `read` left no question open on. Its
  *  address is where it opens, if it does. */
-export async function toldSite(domain: string, sentence: string, at: Date, read?: SiteRead): Promise<SiteRead> {
+export async function toldSite(domain: string, sentence: string, at: Date, read?: SiteRead): Promise<SiteRead | "other_language"> {
   const text = sentence.replace(/\s+/g, " ").trim().slice(0, FIRST_PAGE.sentenceChars);
   const pagesAt = (url: string) => [{ url, title: "", h1: "", text, readAt: at.toISOString() }];
   const home = `https://${domain}/`;
+  const signals = readLocaleSignals({ domain, html: null }), locale = localeToWrite([{ text }], signals);
+  if (locale === null) return "other_language";
   // Where a read website opens is known from its pages.
   if (read !== undefined) return { domain, name: read.name, locale: read.locale, countryRead: read.countryRead, pages: pagesAt(new URL("/", read.pages[0]?.url ?? home).href), examples: [], told: true, has: aboutPages(read) };
   const opts = { ...OWN_FETCH_OPTS, timeoutMs: ADDRESS_MS, signal: AbortSignal.timeout(ADDRESS_MS) };
   const { openedAt } = await openSite(home, (url) => safeFetch(url, opts));
-  const { country } = readLocaleSignals({ domain, html: null });
-  return { domain, name: null, locale: resolveLocale({ country, language: languageOfText(text) }).locale, countryRead: country !== null, pages: pagesAt(openedAt ?? home), examples: [], told: true, ...(openedAt === undefined ? {} : { openedAt }) };
+  return { domain, name: null, locale, countryRead: signals.country !== null, pages: pagesAt(openedAt ?? home), examples: [], told: true, ...(openedAt === undefined ? {} : { openedAt }) };
 }
 
 /** The site's pages, or `null` where none of them could be read. `onPages` hears the count as each page arrives.
  *  Drawing a site as a browser does costs money, so it is done only where the caller may spend. */
-export async function readSite(c: CostContext, domain: string, a: { onPages: (read: number) => void; mayRender: boolean }): Promise<SiteRead | "needs_rendering" | null> {
+export async function readSite(c: CostContext, domain: string, a: { onPages: (read: number) => void; mayRender: boolean }): Promise<SiteRead | "needs_rendering" | "other_language" | null> {
   const home = `https://${domain}/`;
   const rows = new Map<string, ReturnType<typeof textRowOf>>();
   const hear = (payload: unknown): void => {
@@ -161,11 +163,12 @@ export async function readSite(c: CostContext, domain: string, a: { onPages: (re
   }
   const kept = fitted(pages);
   if (kept.length === 0) return null;
-  const signals = readLocaleSignals({ domain, html: crawl.homeHtml });
+  const signals = readLocaleSignals({ domain, html: crawl.homeHtml }), locale = localeToWrite(kept, signals);
+  if (locale === null) return "other_language";
   return {
     domain,
     name: brandName([...publishedNames(crawl.homeHtml ?? ""), crawl.pages[0]!.title], domain),
-    locale: resolveLocale(signals).locale,
+    locale,
     countryRead: signals.country !== null,
     pages: kept.map(({ url, title, h1, text, readAt }) => ({ url, title, h1, text, readAt })),
     examples: pages.flatMap((page) => page.examples),
