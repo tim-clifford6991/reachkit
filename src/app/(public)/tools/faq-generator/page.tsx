@@ -91,7 +91,10 @@ function Result(p: { found: Faq; example: boolean }): React.JSX.Element {
           <p>{copy("tools.faq.gaps.line")}</p>
         </Explained>
       )}
-      <p className="text-base-content/70 text-sm">{copy("tools.faq.note")}</p>
+      <div className="text-base-content/70 space-y-2 text-sm">
+        <p>{copy("tools.faq.note")}</p>
+        <p>{copy("tools.faq.note.ai")}</p>
+      </div>
     </section>
   );
 }
