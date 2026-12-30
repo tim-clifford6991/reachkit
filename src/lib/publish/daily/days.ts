@@ -61,7 +61,7 @@ function pageReason(page: DayPage): string {
 interface DraftDayStore {
   record(a: { siteId: string; publishDate: string; outcome: DayOutcome; reason: string | null; at: Date }): Promise<void>;
   /** The drafts dated `publishDate`. */
-  statesOn(siteId: string, publishDate: string): Promise<readonly (DayPage & { readonly id: string })[]>;
+  statesOn(siteId: string, publishDate: string): Promise<readonly (DayPage & { readonly id: string; readonly title?: string | null })[]>;
   /** Whether a draft dated `publishDate` or later is going out or out. */
   goingOutFrom(siteId: string, publishDate: string): Promise<boolean>;
   /** Whether the site holds a draft dated before `publishDate`. */
@@ -221,26 +221,26 @@ export function lastPublishDate(hour: Date, site: DailySite): string {
 }
 
 /** The guard holding a waiting page at publish, or `null`. An unreadable hold is none: the date's one mail is already claimed. */
-async function heldBy(page: DayPage & { readonly id: string }): Promise<string | null> {
-  if (page.state !== "in_review" && page.state !== "approved") return null;
+async function heldBy(draftId: string): Promise<string | null> {
   const { latestOpsEventCode } = await import("@/lib/ops/events");
-  const guard = await latestOpsEventCode("publish_held", page.id).catch(() => null);
+  const guard = await latestOpsEventCode("publish_held", draftId).catch(() => null);
   return guard === "released" ? null : guard;
 }
 
 /** The date's reason, once the date is claimed as a publish time passed with a page owed and none accounted for. A day
- *  recorded as drafted is told by the guard holding its page, else by where the page stopped. */
-async function claimedMiss(days: DraftDayStore, siteId: string, date: string, at: Date): Promise<string | null> {
+ *  recorded as drafted is told by the guard holding its page, else by where the page stopped; `waiting` is a written page's title. */
+async function claimedMiss(days: DraftDayStore, siteId: string, date: string, at: Date): Promise<{ reason: string; waiting?: string } | null> {
   const pages = await days.statesOn(siteId, date);
   if (pages.some(accounts) || !(await owesPage(days, siteId, date))) return null;
   const reason = await days.reasonOn(siteId, date);
   if (reason === `no_page:${WAITING_FOR_ADDRESS}` || !(await days.claimMissingAlert(siteId, date, at))) return null;
   const page = pages[0];
   if (page !== undefined && (reason === null || reason.startsWith("drafted"))) {
-    const guard = await heldBy(page);
-    return guard === null ? pageReason(page) : `held:${guard}`;
+    if (page.state !== "in_review" && page.state !== "approved") return { reason: pageReason(page) };
+    const guard = await heldBy(page.id);
+    return { reason: guard === null ? pageReason(page) : `held:${guard}`, waiting: page.title ?? "" };
   }
-  return reason ?? "not-recorded";
+  return { reason: reason ?? "not-recorded" };
 }
 
 /** The stall, once it is claimed: `AUTOPILOT_STALL.stallFactor` times the cadence without a page delivered, told once
@@ -268,11 +268,11 @@ export async function alertSiteDay(a: { site: DailySite; hour: Date }): Promise<
     if (missed === null && stalled === null) return 0;
     const domain = (await days.domainOf(siteId)) ?? "unknown";
     const { reportIncident } = await import("@/lib/mail/ops");
-    const attempts = missed === null ? [] : ((await days.attemptsIn?.([...missed.matchAll(/;draft:([0-9a-f-]{36})/g)].map((m) => m[1]!))) ?? []);
+    const attempts = missed === null ? [] : ((await days.attemptsIn?.([...missed.reason.matchAll(/;draft:([0-9a-f-]{36})/g)].map((m) => m[1]!))) ?? []);
     await reportIncident(
       missed === null
         ? { occasion: "autopilot-stalled", domain, ...stalled! }
-        : { occasion: "no-draft-at-publish", domain, date, reason: missed, attempts, ...(stalled === null ? {} : { stalled }) }
+        : { occasion: "no-draft-at-publish", domain, date, ...missed, attempts, ...(stalled === null ? {} : { stalled }) }
     );
     return 1;
   } catch {
@@ -349,7 +349,7 @@ function databaseDraftDayStore(): DraftDayStore {
       if (error !== null) throw new Error(error.message);
     },
     async statesOn(siteId, publishDate) {
-      const { data, error } = await dbAdmin().from("drafts").select("id, state, transitions").eq("site_id", siteId).eq("scheduled_for", publishDate);
+      const { data, error } = await dbAdmin().from("drafts").select("id, state, transitions, title").eq("site_id", siteId).eq("scheduled_for", publishDate);
       if (error !== null) throw new Error(error.message);
       return data ?? [];
     },

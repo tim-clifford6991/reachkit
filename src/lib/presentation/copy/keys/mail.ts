@@ -478,6 +478,7 @@ export const MAIL_COPY = Object.freeze({
   "mail.ops.incident.fact.last-run": "Last run",
   "mail.ops.incident.fact.interval": "Runs every (minutes)",
   "mail.ops.incident.no-draft-at-publish": "A site's publish time passed with no page for the day.",
+  "mail.ops.incident.page-waiting": "The day's page is written, but it did not go live on time.",
   "mail.ops.incident.fact.date": "Date",
   "mail.ops.incident.no-first-page": "A paying customer finished setup more than two hours ago and has no first page.",
   "mail.ops.incident.fact.step": "Where it stands",

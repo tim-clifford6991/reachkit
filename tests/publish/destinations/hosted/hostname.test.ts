@@ -204,6 +204,16 @@ describe("§5 — the hostname is attached, and the customer reads one of two wo
     expect(db.rows("destinations")[0]).toMatchObject({ hostname_state: "live", health: "ok", health_reason: null, broken_mail_sent_at: null });
   });
 
+  it.each([
+    ["a test customer's recovers from a stored breakage", "content.rk-0123456789abcdef.test", "expired", { health: "ok", health_reason: null, broken_mail_sent_at: null }],
+    ["a real one's breaks", "blog.example.com", "ok", { health: "expired", health_reason: "dns_unset" }],
+  ])("a live address public DNS has no record of: %s", async (_name, hostname, health, after) => {
+    seedDestination({ hostname, hostname_state: "live", health, broken_mail_sent_at: AGES_AGO });
+    cname.code = "ENOTFOUND";
+    await (await import("@/lib/publish/destinations/health")).checkHealth("dest-1");
+    expect(db.rows("destinations")[0]).toMatchObject(after);
+  });
+
   it("**a deployment with no token never reads live** — the row a resolved record would have lied about", async () => {
     // Nothing is attached, so a pointed record gets the platform's 404.
     seedDestination();
