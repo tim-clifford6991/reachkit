@@ -6,6 +6,7 @@ import { checkPublicDns, type PublicDns } from "../hosted/dns-check";
 import { httpsRead } from "@/lib/egress";
 import type { DestinationHealth, HealthReason } from "../../types";
 import { alertStillSecuring } from "./securing";
+import { isTestCustomer } from "@/lib/test-customer/mark";
 import { readDestination, writeHealth, type DestinationRecord } from "../store";
 
 export interface HealthCheck {
@@ -41,6 +42,8 @@ async function hostedHealth(row: DestinationRecord): Promise<{ health: Destinati
   const host = row.hostname;
   // No host is no address to check (SPEC §5).
   if (host === null) return { health: "expired", reason: "never_connected" };
+  // Public DNS never holds a test address; one not live yet still goes through `syncHostname`, which answers it the same.
+  if (row.hostname_state === "live" && isTestCustomer(host)) return { health: "ok", reason: null };
   const stood = { health: row.health, reason: row.health_reason };
   const reason = (r: HealthReason) => ({ health: "expired" as const, reason: r });
   const synced = row.hostname_state === "live" ? null : await syncHostname({ destinationId: row.id, hostname: host });

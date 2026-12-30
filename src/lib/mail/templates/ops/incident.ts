@@ -28,9 +28,9 @@ export type OpsIncident =
   | { occasion: "market-too-small"; scanId: string; tier: string }
   // No error: a scheduled job has not run for twice its interval. Job id, last run and interval in minutes.
   | { occasion: "job-stale"; jobId: string; lastRunAt: string; intervalMinutes: number }
-  // No error: a paying site's publish time passed with no page. Owner-only, so the site is named; the reason is its `draft_days` code.
+  // No error: a paying site's publish time passed with no page. Owner-only, so the site is named; the reason is its `draft_days` code. `waiting`: the title of the page written for the day and not out.
   // A stall told in the same hour rides the same mail; `attempts`, each page the day wrote and the rule that stopped it, with its cost.
-  | { occasion: "no-draft-at-publish"; domain: string; date: string; reason: string; attempts?: readonly DayAttempt[]; stalled?: { lastDelivered: string; days: number } }
+  | { occasion: "no-draft-at-publish"; domain: string; date: string; reason: string; waiting?: string; attempts?: readonly DayAttempt[]; stalled?: { lastDelivered: string; days: number } }
   // No error: an autopilot site has gone twice its cadence with no page. Owner-only, so the site is named.
   | { occasion: "autopilot-stalled"; domain: string; lastDelivered: string; days: number }
   // No error: a customer's record is right, and its secure connection has not finished in a day. Owner-only, so the host is named.
@@ -208,6 +208,7 @@ function factsOf(incident: AtOnce): FactRow[] {
       return [
         { label: "mail.ops.incident.fact.site", value: closedDomain(incident.domain) },
         { label: "mail.ops.incident.fact.date", value: closedDate(incident.date) },
+        ...(incident.waiting === undefined ? [] : [{ label: "ops.uncrawled.fact.page", value: sentenceValue(incident.waiting || "untitled") } as const]),
         // The attempts name their own pages, so the cause keeps the chain's codes and the date's spend of its cap.
         { label: "mail.ops.incident.fact.cause", value: `${closedReason(incident.reason.replace(/;(?:topic|draft):[0-9a-f-]+|[0-9a-f-]{36}=/g, ""))}${incident.attempts?.length ? ` · ${count(incident.attempts.reduce((sum, t) => sum + t.cents, 0))}¢ of ${CAPS.DRAFT_C}¢` : ""}` },
         ...(incident.attempts ?? []).map((t): FactRow => ({ label: "mail.ops.incident.fact.attempt", value: sentenceValue(`${t.topic || "untitled"} — ${t.stopped} (${count(t.cents)}¢)`) })),
@@ -494,6 +495,7 @@ export function weekBlocks(incident: MarketWeek): MailBlock[] {
 function bodyOf(incident: AtOnce): CopyKey {
   if (incident.occasion === "refund-by-hand") return `mail.ops.incident.refund-by-hand.${incident.because}`;
   if (incident.occasion === "price-ending") return `mail.ops.incident.price-ending.${incident.cause}`;
+  if (incident.occasion === "no-draft-at-publish" && incident.waiting !== undefined) return "mail.ops.incident.page-waiting";
   if (incident.occasion !== "payment-unprovisioned") return BODY[incident.occasion];
   if (!incident.open) return "mail.ops.incident.payment-unprovisioned.closed";
   return incident.cause === "unfinished" ? "mail.ops.incident.payment-unprovisioned.unfinished" : "mail.ops.incident.payment-unprovisioned.opened";
