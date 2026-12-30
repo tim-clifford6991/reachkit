@@ -94,7 +94,7 @@ const FIT_COPY = Object.freeze({ answer: "draft.why.fit.answer", helps: "draft.w
 
 /** The search the page is for: its fit, how often it is searched and who answers it today, each stored on the
  *  opportunity when the page was chosen; nothing is re-measured. */
-export function SearchFacts(p: { target: Extract<DraftTarget, { kind: "target" }>; volume: string; words: DraftWords }): React.JSX.Element {
+export function SearchFacts(p: { target: Extract<DraftTarget, { kind: "target" }>; volume: string | null; words: DraftWords }): React.JSX.Element {
   const facts = p.target.target;
   const fit = p.target.why?.fit ?? null;
   const rival = p.target.why?.rival ?? null;
@@ -104,8 +104,12 @@ export function SearchFacts(p: { target: Extract<DraftTarget, { kind: "target" }
       <dl className="grid min-w-0 grid-cols-[max-content_minmax(0,1fr)] gap-x-4 gap-y-1.5 text-sm">
         <dt className="text-base-content/70">{p.words["draft.search.query"]}</dt>
         <dd className="num min-w-0 wrap-anywhere">{facts.search}</dd>
-        <dt className="text-base-content/70">{p.words["draft.search.volume"]}</dt>
-        <dd className="min-w-0 wrap-anywhere">{p.volume}</dd>
+        {p.volume === null ? null : (
+          <>
+            <dt className="text-base-content/70">{p.words["draft.search.volume"]}</dt>
+            <dd className="min-w-0 wrap-anywhere">{p.volume}</dd>
+          </>
+        )}
         {rival === null ? null : (
           <>
             <dt className="text-base-content/70">{p.words["draft.search.rival"]}</dt>

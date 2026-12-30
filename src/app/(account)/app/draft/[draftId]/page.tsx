@@ -25,13 +25,13 @@ import { ArrowLeft } from "lucide-react";
 import { copy } from "@/lib/presentation/copy";
 import { fromStored, renderGenerated } from "@/lib/presentation/generated";
 import { DESTINATION_HREF } from "../../_shell/destinations";
+import { formatCount } from "../../_shell/page-target-words";
 import { writtenLine } from "../../_shell/written";
 import { AiReads } from "./AiReads";
 import { GoogleLine } from "./GoogleLine";
 import { DraftScreen } from "./DraftScreen";
 import { draftWords } from "./words";
 import { whySentenceOf } from "../../calendar/card-lines";
-import { targetReadings } from "../../calendar/target-readings";
 import { PageFacts } from "./PageFacts";
 import { PageRecordBlock } from "./PageRecordBlock";
 import { readDraft, readDraftTitle } from "./provider";
@@ -121,7 +121,7 @@ export default async function DraftPage(p: {
 
   const record = view.record === null ? undefined : <PageRecordBlock record={view.record} timeZone={view.timeZone} />;
   const planWhy = view.target.kind === "target" ? whySentenceOf(view.target.why?.planReason) : null;
-  const volume = view.target.kind === "target" ? targetReadings(view.target.target).volume : null;
-  const volumeLine = volume === null ? null : volume.isDash ? (volume.line ?? volume.text) : volume.text;
+  const volume = view.target.kind === "target" ? view.target.target.volume : null;
+  const volumeLine = volume === null || volume.kind === "unmeasured" ? null : formatCount(volume.value);
   return <DraftScreen view={view} generatedLabel={generated.label} facts={facts} reads={reads} google={google} record={record} sources={sources} planWhy={planWhy} volumeLine={volumeLine} words={draftWords()} />;
 }

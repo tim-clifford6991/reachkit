@@ -52,7 +52,7 @@ export function DraftTabs(p: {
       panel: (
         <>
           <SearchResult title={text.title} description={text.description} publisher={view.publisher} words={p.words} />
-          {view.target.kind === "target" && p.volumeLine !== null ? <SearchFacts target={view.target} volume={p.volumeLine} words={p.words} /> : null}
+          {view.target.kind === "target" ? <SearchFacts target={view.target} volume={p.volumeLine} words={p.words} /> : null}
         </>
       ),
     },
