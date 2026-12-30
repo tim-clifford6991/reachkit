@@ -39,7 +39,7 @@ import { listingLocaleOf } from "@/lib/locale/listing";
 import { readPlaceSignals, type PlaceSignals } from "@/lib/locale/place";
 import { CACHE_WINDOWS_D, CHALLENGE_RENDER_MS, HOME_RETRY, PRICE_BOOK, SLOW_HOME } from "@/lib/config/constants";
 import { sleep } from "@/lib/config/sleep";
-import { isFetchRefusal, refusalOf, type CostContext, type FetchRefusal, type FetchRefusalReason, type VendorFailure } from "@/lib/costs";
+import { isFetchRefusal, refusalOf, type CostContext, type FetchRefusalReason, type VendorFailure } from "@/lib/costs";
 import { answersAt } from "@/lib/market/rivals/domains";
 import { openSite } from "@/lib/site-address";
 import { safeFetch, type SafeFetchOpts } from "@/lib/egress/safe-fetch";
@@ -51,7 +51,7 @@ import { blankHomeOf, listingWanted, type BlankHome } from "./blank-page";
 import { BOT_PROTECTION, challengeOf, HOME_TIMEOUT, notTheSiteOf, type ProtectionVendor } from "./challenge";
 import { answerabilityOf, foundationsOf, ownRankedOf } from "./drivers";
 import { measured, measuredZero, unmeasured, type Measured } from "./measured";
-import { OWN_FETCH_OPTS, OWN_FETCH_SOURCE, isStoredDocument, toStoredDocument, type StoredDocument } from "./own-fetch";
+import { OWN_FETCH_OPTS, isStoredDocument, recordOwnPage, toStoredDocument, type StoredDocument } from "./own-fetch";
 import type { OnPageFacts } from "./parse";
 import { outcomeOf } from "./partition";
 import { pageTextWithoutExamples } from "./prose";
@@ -161,11 +161,9 @@ async function readDocument(
 ): Promise<DocumentRead> {
   // Kept beside the ledgered refusal, which stores no date, so its `readAt` can date the `unmeasured` arm.
   const stash: { failure: Extract<FetchOutcome, { ok: false }> | null } = { failure: null };
-  const result = await c.recordFetch<StoredDocument | FetchRefusal>({
-    source: OWN_FETCH_SOURCE,
+  const result = await recordOwnPage(c, {
     cacheKey: url,
     freshnessDays: windowDays,
-    costCents: 0,
     run: async () => {
       // A caller's own time bounds the whole read, every form of the address in it: the robots check before the page waits on the signal alone.
       const opts = timeoutMs === undefined ? OWN_FETCH_OPTS : { ...OWN_FETCH_OPTS, timeoutMs, signal: AbortSignal.timeout(timeoutMs) };

@@ -79,6 +79,7 @@ const EVENTS: Readonly<Record<string, (code: string) => Line[]>> = Object.freeze
   "market-too-small": nothing,
   "replan-committed": domainIn,
   "serp-unreadable": nothing,
+  "page-not-stored": (code: string) => [said(code)],
   "mail-unsent": nothing,
   "step-retried": nothing,
   "weekly-failed": (code: string) => (/^\d{4}-\d{2}-\d{2}/.test(code) ? [{ text: WEEK_OF, vars: { day: dayMonth(code.slice(0, 10)) } } as const] : []),

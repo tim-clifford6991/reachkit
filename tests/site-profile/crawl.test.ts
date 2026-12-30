@@ -226,7 +226,7 @@ describe("crawlSite", () => {
     expect(ports.fetched).toContain(HOME);
   });
 
-  it("leaves out a page whose row could not be written, says so, and keeps the rest of the site (issue 1414)", async () => {
+  it("reads on with a page whose row could not be written, and says so", async () => {
     const links = `<a href="/pricing">Pricing</a><a href="/tile">Tile</a><a href="/about">About</a>`;
     const ports = fakePorts({
       [HOME]: ok(HOME, page("Example Payments", links)),
@@ -247,7 +247,7 @@ describe("crawlSite", () => {
 
     const out = await crawlSite(cost, { domain: DOMAIN, homeUrl: HOME, homeHtml: null, sitemaps: [] }, ports);
 
-    expect(out.pages.map((p) => p.url)).toEqual([HOME, "https://example.com/pricing", "https://example.com/about"]);
+    expect(out.pages.map((p) => p.url)).toEqual([HOME, "https://example.com/pricing", "https://example.com/tile", "https://example.com/about"]);
     const said = log.mock.calls.map((call) => JSON.parse(String(call[0])) as { event: string; url: string; because: string });
     expect(said.filter((line) => line.event === "site_page_not_stored")).toEqual([
       { event: "site_page_not_stored", url: HOME, because: "ledger.ts: insert into fetches failed: connection reset" },

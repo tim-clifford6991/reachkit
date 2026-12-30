@@ -12,6 +12,7 @@
 // ("an empty payload is always a miss; no negative cache", BUILD §6.4), so a timeout today never
 // becomes "timeout" for the rest of the cache window.
 import { OWN_DOCUMENT_MAX_BYTES } from "@/lib/config/constants";
+import type { CostContext, FetchRefusal } from "@/lib/costs";
 import type { SafeFetchOpts } from "@/lib/egress/safe-fetch";
 import type { FetchOutcome } from "@/lib/egress/types";
 import { CHALLENGE_HEADERS, notTheSiteOf } from "./challenge";
@@ -43,6 +44,15 @@ export interface StoredDocument {
   openedAt?: string;
 }
 
+// A tag with a `<` or `>` inside a value is left as it is: this module's readers disagree on where such a tag ends.
+const HIDDEN_FIELD_RE = /<input\s(?=[^<>]*\btype\s*=\s*["']?hidden\b)(?:[^<>"']|"[^<>"]*"|'[^<>']*')*>/gi;
+
+/** A page as it is stored: its hidden form fields lose their names and values, which no reader uses and the database's
+ *  gateway can refuse. The bare tag stays, so every reader meets the same tree and the same gaps between words. */
+export function withoutHiddenFields(html: string): string {
+  return html.replace(HIDDEN_FIELD_RE, "<input type=hidden>");
+}
+
 export function toStoredDocument(outcome: Extract<FetchOutcome, { ok: true }>, openedAt?: string): StoredDocument {
   const headers: Record<string, string> = {};
   for (const name of [...CHALLENGE_HEADERS, "x-robots-tag"]) {
@@ -52,7 +62,8 @@ export function toStoredDocument(outcome: Extract<FetchOutcome, { ok: true }>, o
   return {
     url: outcome.url,
     status: outcome.status,
-    html: outcome.html,
+    // A refusing answer is kept whole: it is the evidence of whose page it is.
+    html: outcome.status === 200 ? withoutHiddenFields(outcome.html) : outcome.html,
     bytes: outcome.bytes,
     readAt: outcome.readAt.toISOString(),
     headers,
@@ -97,4 +108,35 @@ export function renderedDocumentOf(payload: unknown): StoredDocument | null {
 export function holdsHtml(payload: unknown): boolean {
   const read: unknown = Array.isArray(payload) ? payload[0] : payload;
   return read !== null && typeof read === "object" && typeof (read as { html?: unknown }).html === "string";
+}
+
+type OwnRead = StoredDocument | FetchRefusal;
+
+/** One read of the site's own page through the ledger, at zero cents. Where its row cannot be written, the page in hand is
+ *  still the answer, marked `unstored`: nothing was bought, so no money goes unrecorded. Throws where nothing was read. */
+export async function recordOwnPage(
+  c: CostContext,
+  call: { cacheKey: string; freshnessDays: number; run: () => Promise<OwnRead> }
+): Promise<{ payload: OwnRead; fresh: boolean; unstored?: true } | { skipped: "cap" }> {
+  let read: OwnRead | undefined;
+  try {
+    return await c.recordFetch<OwnRead>({ ...call, source: OWN_FETCH_SOURCE, costCents: 0, run: async () => (read = await call.run()) });
+  } catch (error) {
+    const because = error instanceof Error ? error.message : String(error);
+    console.log(JSON.stringify({ event: read === undefined ? "site_page_unread" : "site_page_not_stored", url: call.cacheKey, because }));
+    if (read === undefined) throw error;
+    // Not waited for: the pass never stands still for a note.
+    void tellNotStored(call.cacheKey);
+    return { payload: read, fresh: true, unstored: true };
+  }
+}
+
+/** In the owner's digest once an address and day. */
+async function tellNotStored(url: string): Promise<void> {
+  try {
+    const { tellOnce, tellOwner } = await import("@/lib/mail/ops/incident");
+    await tellOnce("page-not-stored", url, () => tellOwner("page-not-stored", [url.replace(/^https?:\/\//, "")]));
+  } catch (failure) {
+    console.warn(JSON.stringify({ event: "page_not_stored_untold", url, detail: String(failure) }));
+  }
 }

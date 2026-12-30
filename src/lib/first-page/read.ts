@@ -131,13 +131,17 @@ export async function toldSite(domain: string, sentence: string, at: Date, read?
 export async function readSite(c: CostContext, domain: string, a: { onPages: (read: number) => void; mayRender: boolean }): Promise<SiteRead | "needs_rendering" | null> {
   const home = `https://${domain}/`;
   const rows = new Map<string, ReturnType<typeof textRowOf>>();
+  const hear = (payload: unknown): void => {
+    const row = textRowOf(OWN_FETCH_SOURCE, payload);
+    if (row.document) a.onPages(rows.set(urlKey(row.url) ?? row.url, row).size);
+  };
   const listening: CostContext = {
     ...c,
     async recordFetch(call) {
-      const got = await c.recordFetch(call);
-      if (call.source !== OWN_FETCH_SOURCE || "skipped" in got) return got;
-      const row = textRowOf(OWN_FETCH_SOURCE, got.payload);
-      if (row.document) a.onPages(rows.set(urlKey(row.url) ?? row.url, row).size);
+      const own = call.source === OWN_FETCH_SOURCE;
+      // Heard as it is read, so a page whose row could not be written is heard too.
+      const got = await c.recordFetch({ ...call, run: async (more) => { const page = await call.run(more); if (own) hear(page); return page; } });
+      if (own && !("skipped" in got) && !got.fresh) hear(got.payload);
       return got;
     },
   };

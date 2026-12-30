@@ -76,7 +76,11 @@ export async function writeFetchRow(row: {
     ...(row.draftId === undefined ? {} : { draft_id: row.draftId }),
   };
   // The insert triggers fill `activity` and `outcome`, which the generated type requires.
-  const insert = (values: Omit<TablesInsert<"fetches">, "activity" | "outcome">) => dbAdmin().from("fetches").insert(values as TablesInsert<"fetches">);
+  const insert = async (values: Omit<TablesInsert<"fetches">, "activity" | "outcome">) => {
+    const { error, status } = await dbAdmin().from("fetches").insert(values as TablesInsert<"fetches">);
+    // A gateway in front of the database answers with a web page, which no log or reason carries.
+    return { error: error !== null && /<html|<!doctype/i.test(error.message) ? { message: `refused before the database, status ${status}` } : error };
+  };
   let { error } = await insert({ ...base, ...added });
   if (error && Object.keys(added).length > 0 && lacksAddedColumn(error)) {
     // A deploy ahead of its migration: the row is the ledger and the cache, so it is written without the newer columns rather than lost.

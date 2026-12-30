@@ -161,6 +161,7 @@ export const OPS_COPY = Object.freeze({
   "ops.digest.event.market-too-small": "Scans that found too few searches: {n}",
   "ops.digest.event.replan-committed": "Sites whose week was planned again: {n}",
   "ops.digest.event.serp-unreadable": "Kinds of Google results that came back empty or unusable: {n}",
+  "ops.digest.event.page-not-stored": "Website pages the database would not store: {n}",
   "ops.digest.event.mail-unsent": "Mails given up: {n}",
   "ops.digest.event.step-retried": "Weekly scan steps run a second time: {n}",
   "ops.digest.event.weekly-failed": "Weekly scans that failed and will run again: {n}",
