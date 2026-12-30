@@ -155,7 +155,7 @@ export const TAKE_DOWN = Object.freeze({
 /** Autopilot publishes one page every `cadenceDays`, and a site that has gone
  *  `stallFactor` times that with no page delivered is told to the owner, on
  *  that day and every such span after it until one is. */
-export const AUTOPILOT_STALL = Object.freeze({ cadenceDays: 1, stallFactor: 2 } as const); // §7
+export const AUTOPILOT_STALL = Object.freeze({ cadenceDays: 1, stallFactor: 2, firstPageHours: 2 } as const); // §7
 
 /** SPEC §6 (*One URL per question*): two searches whose stored top tens
  *  share this many page addresses are one topic unless judged apart, and a

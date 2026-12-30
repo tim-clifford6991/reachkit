@@ -133,6 +133,7 @@ const ROUTE: Route = {
   "sign-in-unsent": buildIncidentAlert,
   "payment-unprovisioned": buildIncidentAlert,
   "no-draft-at-publish": buildIncidentAlert,
+  "no-first-page": buildIncidentAlert,
   "autopilot-stalled": buildIncidentAlert,
   "address-securing": buildIncidentAlert,
   "price-ending": buildIncidentAlert,

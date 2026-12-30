@@ -561,6 +561,9 @@ whose due hour never ran for that site, for example a tick that did not fire or 
 then. `no_page` with `generate:no_opportunity` and open, ready rows on file means the ranking left
 nothing for the day: read `opportunities` for the site and SPEC §7's *Every day has a new page*. `;tried:` then lists each topic tried as `<topic>=<what ended it>`, and `generate:no_room` means the date's `CAPS.DRAFT_C` had no room for another in that attempt; a page kept after others stopped is `drafted` with `next:tried:`. A reason ending `;ceiling:site` or `;ceiling:product` names the daily ceiling that refused the day's calls.
 
+A paying customer with no page written two hours after setup is mailed to `OWNER_EMAILS` once, by the same tick, with the
+step it stands at and its stored code (*"A paying customer finished setup more than two hours ago and has no first page."*).
+
 The check after a tick (issue 1477) is each site's latest decided date, with how many open, ready
 topics it held:
 

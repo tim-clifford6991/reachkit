@@ -480,6 +480,8 @@ export const MAIL_COPY = Object.freeze({
   "mail.ops.incident.no-draft-at-publish": "A site's publish time passed with no page for the day.",
   "mail.ops.incident.page-waiting": "The day's page is written, but it did not go live on time.",
   "mail.ops.incident.fact.date": "Date",
+  "mail.ops.incident.no-first-page": "A paying customer finished setup more than two hours ago and has no first page.",
+  "mail.ops.incident.fact.step": "Where it stands",
   // A site on autopilot that has gone twice its cadence without a delivered page.
   "mail.ops.incident.autopilot-stalled": "A site on autopilot has had no page delivered for twice its publishing cadence. Its draft days in the database say why each day had none.",
   "mail.ops.incident.fact.last-delivered": "Last page delivered",

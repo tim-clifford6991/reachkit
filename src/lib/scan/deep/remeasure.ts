@@ -39,11 +39,11 @@ async function passesSince(siteId: string, since: Date = new Date(0)): Promise<P
   return data ?? [];
 }
 
-/** The site's newest deep pass, the address it was for and its status; `null` where it has had none. */
-export async function latestPass(siteId: string): Promise<{ id: string; domain: string; status: string } | null> {
+/** The site's newest deep pass, the address it was for, its status and why it stopped; `null` where it has had none. */
+export async function latestPass(siteId: string): Promise<{ id: string; domain: string; status: string; stopped_reason: string | null } | null> {
   const { data, error } = await dbAdmin()
     .from("scans")
-    .select("id, domain, status")
+    .select("id, domain, status, stopped_reason")
     .eq("site_id", siteId)
     .eq("tier", "deep")
     .order("created_at", { ascending: false })
