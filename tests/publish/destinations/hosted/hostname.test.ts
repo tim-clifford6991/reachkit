@@ -117,10 +117,13 @@ describe('§5 — "refusing an … already-taken label in one written line"', ()
     expect(await hostnameTaken({ hostname: "blog.example.com", exceptSiteId: "site-1" })).toBe(false);
   });
 
-  it("a wildcard's answer is no line found yet, never a wrong line", async () => {
-    Object.assign(cname, { target: shop, every: shop });
+  it.each([
+    ["a wildcard's answer is no line found yet", shop, { state: "not_yet" }],
+    ["a line that really points elsewhere is still said", "", { state: "points_elsewhere", target: shop }],
+  ])("%s", async (_name, every, said) => {
+    Object.assign(cname, { target: shop, every });
     const { checkPublicDns } = await import("@/lib/publish/destinations/hosted/dns-check");
-    expect(await checkPublicDns({ hostname: "content.example.com", edge: env.HOSTED_EDGE_CNAME_TARGET })).toEqual({ state: "not_yet" });
+    expect(await checkPublicDns({ hostname: "content.example.com", edge: env.HOSTED_EDGE_CNAME_TARGET })).toEqual(said);
   });
 
   it("a disconnected destination holds nothing: its host is free again", async () => {
