@@ -10,7 +10,7 @@ import path from "node:path";
 import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
 import { blockRuleFindings, blockRules, budgetFindings, byteFindings, testFileFindings, GENERATED_DB_TYPES, isMeasured, lineCount, lineFindings, plainWordsFindings, listFindings, RATCHETS, ratchetFindings } from "./lib/budgets.mjs";
-import { duplicateKeys, ENTRY_RE, keyFileCounts } from "./lib/plain-words.mjs";
+import { duplicateKeys, ENTRY_RE, keyFileCounts, namingFindings } from "./lib/plain-words.mjs";
 import { mainCheckoutFinding } from "./lib/main-checkout.mjs";
 import { fetchesPayloadFilters } from "./lib/fetches-payload-filter.mjs";
 import { missingDemoTwins, unansweredAddresses, unguardedSegments } from "./lib/guarded-segments.mjs";
@@ -327,11 +327,12 @@ function checkBudgets(texts) {
   checkEmptyCopy();
 }
 
-// SPEC §8: no value is left empty, and no two registry partitions share a key (the German one repeats those it translates).
+// SPEC §8: no value is left empty, uses a retired name or is a long title, and no two registry partitions share a key (the German one repeats those it translates).
 function checkEmptyCopy() {
   const partitions = walkFiles(path.join(ROOT, "src/lib/presentation/copy/keys")).filter((abs) => abs.endsWith(".ts")).map((abs) => ({ name: path.relative(ROOT, abs), source: readFileSync(abs, "utf8") }));
   for (const { name, source } of partitions) for (const [, key, value] of source.matchAll(ENTRY_RE)) if (value === "") add("repo", `${name}: copy key "${key}" is empty`);
-  for (const finding of duplicateKeys(partitions.filter((p) => !p.name.includes("/keys/de/")))) add("repo", finding);
+  const english = partitions.filter((p) => !p.name.includes("/keys/de/"));
+  for (const finding of [...duplicateKeys(english), ...namingFindings(english)]) add("repo", finding);
 }
 
 // The base holds the last merged count, so no number is stored and a gain is kept the moment it merges.

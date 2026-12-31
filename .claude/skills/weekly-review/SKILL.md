@@ -48,7 +48,7 @@ Read every lens yourself; no subagent is started. Run the commands in the table,
 
 1. **Already filed?** `gh issue list --state open --search "<key words>"`. If an open issue covers it, the report names that issue.
 2. **An example of a registry parent** (#1454 scan, #1127 content, #1457 app, #1458 public): the report names that parent.
-3. **A word, a label or a screen** against the strategy in `docs/DESIGN.md`: a proposed issue that extends `tests/ui/design/strategy.test.ts` or the layout gate.
+3. **A word, a label or a screen** against the strategy in `docs/DESIGN.md`: a proposed issue that extends the copy check in `audit` or the layout gate.
 4. **A new condition**: a proposed issue with root cause, change, Deletes, Conditions and Overlaps.
 5. **A production failure on the paying path**: a proposed issue labelled `P0`.
 
