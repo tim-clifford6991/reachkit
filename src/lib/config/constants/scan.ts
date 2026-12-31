@@ -480,7 +480,7 @@ export const OWN_DOCUMENT_MAX_BYTES = 6_000_000 as const;     // BUILD §6.4
 export const REPORT_REMOVED_STATUS = 410 as const;
 
 /** The free pass's seconds and cents per stage. Rows run in `STAGES` order: deadlines sum them in this order.
- *  The market's row holds two profile calls and a keyword read asked twice; the twelve go out at once and are waited for past their row. */
+ *  The market's row holds a profile call, a second where the first named nothing, and a keyword read asked twice; the twelve go out at once and are waited for past their row. */
 export const STAGE_BUDGETS = Object.freeze({
   reading_your_site: Object.freeze({ seconds: 10, cents: 2.0 }),
   reading_access_rules: Object.freeze({ seconds: 1, cents: 0 }),
@@ -490,8 +490,8 @@ export const STAGE_BUDGETS = Object.freeze({
   scoring: Object.freeze({ seconds: 1, cents: 0 }),
 });
 
-/** How long a profile call waits alone before a second is sent beside it, and the least time a further reading needs left. */
-export const PROFILE_HEDGE_MS = 7_000;
+/** The least time a further reading of the profile needs left. */
+export const PROFILE_AGAIN_MS = 7_000;
 
 /** The most the phrasing call can bill, rounded up: two attempts at Haiku's price, 2 × 700 tokens out (0.70¢) and
  *  2 × ~1,420 in (~0.28¢, estimated for twelve 80-character searches in the longest locale), ~0.98¢. */

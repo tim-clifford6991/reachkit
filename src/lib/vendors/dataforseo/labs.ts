@@ -1,10 +1,10 @@
 // BUILD §6.3 — DataForSEO Labs: rankedKeywords, keywordSuggestions, keywordOverview
 // Labs is live-only at the vendor, so none takes a `mode`. The row count sets both the price (§6.1) and the §6.4 window:
-// 50 and 300 are the customer's own domain (7d), 100 a rival's (30d). Suggestions take 30d.
+// a free scan's 50 rows 7d, a paid pass's own 300 and a rival's 100 30d. Suggestions take 30d.
 // Per-rival `ranked_keywords` on the free path is on the never-list (§6.4); that is the caller's tier logic.
 import type { CostContext } from "@/lib/costs";
 import { readCache } from "@/lib/costs/cache";
-import { CACHE_WINDOWS_D, PRICE_BOOK, VENDOR, WINNABILITY } from "@/lib/config/constants";
+import { CACHE_WINDOWS_D, PRICE_BOOK, VENDOR } from "@/lib/config/constants";
 import type { Locale } from "@/lib/locale/locales";
 import { measuredZero, type Measured } from "@/lib/measure/measured";
 import { asArray, asNumber, asString, callEndpoint, isRecord, ledgered, ledgeredWithTotal, type OnVendorFailure } from "./envelope";
@@ -31,10 +31,9 @@ function rankedCostCents(rows: RankedRows): number {
   }
 }
 
-/** Row count → §6.4 window. The rival count is the only one that is not
- *  the customer's own domain. */
+/** Row count → §6.4 window: a paid pass reads its own rows monthly, as a rival's, since Search Console holds the week's places. */
 function rankedFreshnessDays(rows: RankedRows): number {
-  return rows === PRICE_BOOK.RANKED_RIVAL_ROWS ? CACHE_WINDOWS_D.rival : CACHE_WINDOWS_D.own;
+  return rows === PRICE_BOOK.RANKED_FREE_ROWS ? CACHE_WINDOWS_D.own : CACHE_WINDOWS_D.rival;
 }
 
 /**
@@ -130,9 +129,6 @@ export async function rankedKeywords(
     rows: RankedRows;
     /** The site's country and language: where the read is made, and part of its cache key. */
     locale: Locale;
-    /** A narrower window than the row count's own, for a pass
-     *  that may not be served a read from before its week. Never wider. */
-    windowDays?: number;
     /** Each row also carries the title and snippet Google shows
      *  for the page that ranks. The same call at the same price. It is part
      *  of the cache key, so rows stored without them are never served to a
@@ -149,15 +145,10 @@ export async function rankedKeywords(
     // `rankedPayloadVersion` keeps bare-array entries from reading as `{ rows, total }` with no rows;
     // `|etv` keeps unordered rows from serving as a domain's top keywords.
     cacheKey: rankedKey(a.domain, a.rows, a.locale, listing),
-    freshnessDays:
-      a.windowDays === undefined
-        ? rankedFreshnessDays(a.rows)
-        : Math.min(rankedFreshnessDays(a.rows), a.windowDays),
+    freshnessDays: rankedFreshnessDays(a.rows),
     costCents: rankedCostCents(a.rows),
-    // A retried weekly step is served the site's own answer, empty included.
-    ...(c.cap === "WEEK" && a.rows === PRICE_BOOK.RANKED_PAID_ROWS ? { sameScan: true as const } : {}),
-    // A rival the database does not hold keeps that answer for its window, so it never takes the week's one purchase again.
-    ...(a.rows === PRICE_BOOK.RANKED_RIVAL_ROWS ? { emptyHolds: true as const } : {}),
+    // A domain the database does not hold keeps that answer for its window, so no week and no retried step buys it again.
+    ...(a.rows === PRICE_BOOK.RANKED_FREE_ROWS ? {} : { emptyHolds: true as const }),
     fetch: () =>
       callEndpoint({ live: `${LABS}/ranked_keywords/live` }, "live", a.locale, {
         target: a.domain,
@@ -176,25 +167,19 @@ export async function storedRivalRows(a: { domain: string; locale: Locale; polic
   return Array.isArray(rows) ? (rows as RankedRow[]) : null;
 }
 
-/** The window rounded up to fixed steps, so a ceiling that drifts from week to week still asks for what is already stored. */
-function bandOf(exact: VolumeWindow): VolumeWindow {
-  let max: number = WINNABILITY.demandFloor;
-  while (max < exact.max) max *= 2;
-  const maxDifficulty = VENDOR.suggestionsDifficultyBands.find((edge) => edge >= exact.maxDifficulty) ?? WINNABILITY.difficultyMax;
-  return { min: exact.min, max, maxDifficulty };
-}
-
 export async function keywordSuggestions(
   c: CostContext,
   a: { seed: string; rows: typeof VENDOR.suggestionsRows; volume: VolumeWindow; locale: Locale }
 ): Promise<Measured<SuggestionRow[]>> {
-  const band = bandOf(a.volume);
+  const inWindow = (row: SuggestionRow): boolean => (row.difficulty == null ? row.searchVolume <= a.volume.max : row.difficulty <= a.volume.maxDifficulty);
   const bought = await ledgered<SuggestionRow>(c, {
     source: "dataforseo_labs/google/keyword_suggestions",
-    // The band is in the key, so rows bought for one band never serve a pass in another.
-    cacheKey: `${a.seed}|${a.rows}|v${band.min}|d${band.maxDifficulty}|u${band.max}|${localeCacheKey(a.locale)}`,
+    // The window is not in the key: it moves with every check, and would buy the same seed again each time.
+    cacheKey: `${a.seed}|${a.rows}|${localeCacheKey(a.locale)}`,
     freshnessDays: CACHE_WINDOWS_D.suggestions,
     costCents: PRICE_BOOK.SUGGESTIONS_COST_C,
+    // A full answer bought for a much larger site is mostly searches this one cannot win, and hides the ones it can.
+    unusable: (stored) => Array.isArray(stored) && stored.length >= a.rows && (stored as SuggestionRow[]).filter(inWindow).length * 2 < stored.length,
     fetch: () =>
       callEndpoint({ live: `${LABS}/keyword_suggestions/live` }, "live", a.locale, {
         keyword: a.seed,
@@ -202,18 +187,18 @@ export async function keywordSuggestions(
         // Largest first, so the limit keeps the best rows. A known difficulty alone sizes a row; one with none is sized on
         // volume, so the last two groups together read "easy enough, or unknown and small enough".
         filters: [
-          ["keyword_info.search_volume", ">=", band.min],
+          ["keyword_info.search_volume", ">=", a.volume.min],
           "and",
           [
-            ["keyword_properties.keyword_difficulty", "<=", band.maxDifficulty],
+            ["keyword_properties.keyword_difficulty", "<=", a.volume.maxDifficulty],
             "or",
             ["keyword_properties.keyword_difficulty", "=", null],
           ],
           "and",
           [
-            ["keyword_properties.keyword_difficulty", "<=", band.maxDifficulty],
+            ["keyword_properties.keyword_difficulty", "<=", a.volume.maxDifficulty],
             "or",
-            ["keyword_info.search_volume", "<=", band.max],
+            ["keyword_info.search_volume", "<=", a.volume.max],
           ],
         ],
         order_by: ["keyword_info.search_volume,desc"],
@@ -221,8 +206,8 @@ export async function keywordSuggestions(
     parse: parseSuggestions,
   });
   if (bought.kind !== "measured") return bought;
-  // The stored rows are the band's; a pass reads only those inside its own window.
-  const value = bought.value.filter((row) => (row.difficulty == null ? row.searchVolume <= a.volume.max : row.difficulty <= a.volume.maxDifficulty));
+  // The stored rows may be of another check's window; a pass reads only those inside its own.
+  const value = bought.value.filter(inWindow);
   return value.length === 0 ? measuredZero<SuggestionRow[]>([], bought.at) : { ...bought, value };
 }
 

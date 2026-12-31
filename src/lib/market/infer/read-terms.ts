@@ -1,12 +1,14 @@
 // src/lib/market/infer/read-terms.ts — a market's search terms, bought (SPEC §6): one model call
 // proposes the candidates and the buyer's needs around them, and one keyword-overview call reads
-// their volume. What is done with them is `terms.ts`.
+// their volume and that of the market's brands and comparisons. What is done with them is `terms.ts`.
 import type { Locale, Place } from "@/lib/locale/locales";
 import { z } from "zod";
 import { JUDGED_SEARCHES_MAX, MARKET_TERMS } from "@/lib/config/constants";
 import type { CostContext } from "@/lib/costs";
 import { llm } from "@/lib/llm";
 import { measured, unmeasured, type Measured } from "@/lib/measure/measured";
+import { withoutCategoryNames } from "@/lib/market/rivals/category-name";
+import { demandOwed, mergeDemand } from "./demand";
 import { candidateNeeds, candidateTerms, localTerms, searchedTerms } from "./terms";
 import type { MarketConclusion } from "./types";
 
@@ -39,14 +41,14 @@ export const TERMS_FIELDS = Object.freeze({
 
 /**
  * The market's terms and its buyer's needs, read: one model call for the candidates and one
- * keyword-overview call for their volume, both on the caller's money.
+ * keyword-overview call for every volume the market keeps, both on the caller's money.
  * Unmeasured where either did not come back — the market then keeps what
  * it had, and the next pass asks again.
  */
 export async function readMarketTerms(
   c: CostContext,
   a: { market: MarketConclusion; siteName: string | null; domain: string; at: Date; locale: Locale }
-): Promise<Measured<Required<Pick<MarketConclusion, "terms" | "searchTerm" | "needs" | "termsAt">>>> {
+): Promise<Measured<Required<Pick<MarketConclusion, "terms" | "searchTerm" | "needs" | "termsAt" | "demand">>>> {
   const { market } = a;
   const place = a.locale.place;
   const answer = await llm(c, {
@@ -75,9 +77,12 @@ export async function readMarketTerms(
   const needs = candidateNeeds(answer.value.needs, { brands, names: [market.category, ...market.synonyms, ...proposed.map((x) => x.term)], place });
 
   const { keywordOverview } = await import("@/lib/vendors/dataforseo");
-  const volumes = await keywordOverview(c, { keywords: [...candidates, ...needs].map((x) => x.term), locale: a.locale });
+  // Read whole whatever its age, so the brands and the terms fall due together; a rival called by the category's words is no brand.
+  const owed = demandOwed({ demand: market.demand, rivals: withoutCategoryNames(market.rivals, market, a.locale.language), domain: a.domain, siteName: a.siteName, at: a.at, language: a.locale.language, whole: true });
+  const volumes = await keywordOverview(c, { keywords: [...[...candidates, ...needs].map((x) => x.term), ...owed.brands, ...owed.searches], locale: a.locale });
   if (volumes.kind === "unmeasured") return unmeasured(volumes.reason, volumes.at, volumes.because);
-  return measured({ ...searchedTerms(candidates, volumes.value), needs: searchedTerms(needs, volumes.value).terms, termsAt: a.at.toISOString() }, a.at);
+  const demand = mergeDemand({ demand: undefined, bought: owed.brands, searched: owed.searches, volumes: volumes.value, own: owed.own, at: a.at });
+  return measured({ ...searchedTerms(candidates, volumes.value), needs: searchedTerms(needs, volumes.value).terms, termsAt: a.at.toISOString(), demand }, a.at);
 }
 
 // ── The searches a pass is about to measure, judged ───────────────────

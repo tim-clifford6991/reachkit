@@ -87,6 +87,31 @@ export function keywordsOwed(a: {
   return wanted.filter((keyword) => held[keyword] === undefined);
 }
 
+/** What one read of a market's brands asks for: the business's own names, each rival's, and the comparison searches these rivals
+ *  yield, derived from the volumes already held: a brand first read here joins a pair on the next read. */
+export function demandOwed(a: {
+  demand: BrandDemand | undefined;
+  rivals: readonly RivalConclusion[];
+  domain: string;
+  siteName: string | null;
+  at: Date;
+  language?: Language;
+  /** Ask for all of them, held or not. */
+  whole?: true;
+}): { own: string[]; brands: string[]; searches: string[] } {
+  const own = ownKeywords(a);
+  const held = a.demand ?? { at: a.at.toISOString(), own: 0, brands: {} };
+  const wanted = comparisonsOf({
+    rivals: byDemand(a.rivals, held),
+    product: own[0] ?? null,
+    ownSearched: searched(held.own),
+    searchedOnly: false,
+    ...(a.language === undefined ? {} : { language: a.language }),
+  }).map((comparison) => comparison.query);
+  const demand = a.whole === true ? undefined : a.demand;
+  return { own, brands: keywordsOwed({ demand, rivals: a.rivals, own, at: a.at }), searches: searchesOwed({ demand, wanted, at: a.at }) };
+}
+
 /** What the market holds after a read of `bought`: the fresh volumes over
  *  the ones it held and may still keep, and the business's own brand from
  *  them. A keyword the vendor returned no row for has no searches. */
