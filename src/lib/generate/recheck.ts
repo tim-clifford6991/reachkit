@@ -13,7 +13,6 @@ import { fitDescription } from "./pipeline/compose";
 import { allowedFacts, readAllFacts, readDemoPhrases, recordedRead, type SourcedFact } from "./pipeline/grounding";
 import { readPack, type ContextPack } from "./pipeline/pack";
 import { withoutClaimed, withoutUnfit, withoutWriterNotes } from "./pipeline/repair";
-import { languagePack } from "@/lib/locale/language";
 import { promiseFigures, titleRuleFor } from "./pipeline/title";
 import { readRecordedRules, readRecordedRun, recordedRulesValue, recordedRunValue, recordedVerdictValue, stops } from "./record";
 import { batteryCleared } from "./rules";
@@ -117,7 +116,8 @@ export async function checkStoredAt0(row: DraftRow, body: string, world: Recheck
  *  dropped. */
 function mend(row: DraftRow, written: string, pack: ContextPack, basis: BatteryBasis, stopped: readonly RuleFailure[]): { page: CheckedPage; markdown: string; fixes: RecheckFixes } {
   const meta = metaOf(row);
-  const noted = withoutWriterNotes(written, Array.isArray(meta.faq) ? meta.faq : [], languagePack(pack.locale?.language ?? "en").writerNotes);
+  const language = pack.locale?.language ?? "en";
+  const noted = withoutWriterNotes(written, Array.isArray(meta.faq) ? meta.faq : [], language);
   const body = noted.markdown;
   const title = row.title ?? "";
   const sections = Array.isArray(meta.sections) ? meta.sections : [];
@@ -125,14 +125,14 @@ function mend(row: DraftRow, written: string, pack: ContextPack, basis: BatteryB
   const answer = answerBoxOf(body) ?? "";
   const description = fitDescription(before.trim() === "" ? answer : before, answer);
   const page: CheckedPage = { title, heading: typeof meta.heading === "string" ? meta.heading : title, description, sections, faq: noted.faq };
-  const claimed = withoutClaimed(body, basis.site.doNotClaim);
+  const claimed = withoutClaimed(body, basis.site.doNotClaim, language);
   // The sentences the stored fit verdict named go as the write's repair drops them; only those
   // today's reading still asks about (a link's label is not one).
   const named = stillAsked(
     { state: "failed", sentences: storedFitSentences(stopped) },
     { title, markdown: claimed.markdown, businessName: basis.site.businessName, domain: basis.site.domain, titleOwed: (titleRuleFor(pack, page).business?.length ?? 0) > 0 }
   );
-  const unfit = withoutUnfit(claimed.markdown, named.state === "failed" ? named.sentences : []);
+  const unfit = withoutUnfit(claimed.markdown, named.state === "failed" ? named.sentences : [], language);
   const dropped = [...claimed.dropped, ...unfit.dropped];
   return {
     page,

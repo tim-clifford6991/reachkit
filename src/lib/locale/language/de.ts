@@ -252,6 +252,7 @@ export const DE: LanguagePack = {
   },
   ownVoice: /\b(?:[Ww]ir|[Uu]ns(?:er|ere|erem|eren|erer|eres)?)\b/,
   backReferences: ["dies", "diese", "dieser", "dieses", "das ist", "das heißt", "das bedeutet", "das macht", "damit", "dadurch", "es", "wie erwähnt", "auch", "derselbe", "dieselbe", "dasselbe"],
+  pointsBack: /^(?:\p{L}+ ){0,4}(?:jede[mnrs]?|alle[ns]?|beide[ns]?|keine[mnrs]?) (?:davon|dieser|von (?:diesen|ihnen))(?!\p{L})/iu,
   subjectBefore: /^(?:er|seine?[mnrs]?|sie (?:\p{L}+t|wird|kann|muss|soll|darf|will))(?!\p{L})/iu,
   pointsToDay: /(?<!\p{L})(?:bis dahin|(?:bis|ab) dann|(?:zu|an|ab|vor|nach) diesem (?:Tag|Datum|Termin|Stichtag))(?!\p{L})/iu,
   prefersRival: /(?<![\p{L}])(?:ist|sind|wäre|bleibt) (?:die |das |eine )?(?:bessere|beste|richtige|günstigere|einfachere) (?:Wahl|Option|Lösung)(?![\p{L}])/iu,

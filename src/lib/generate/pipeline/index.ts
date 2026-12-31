@@ -66,7 +66,6 @@ import type { FitVerdict } from "../claims/fit";
 import { batteryBasis, checkPage, storedClaim, tabledHeading } from "./battery";
 import { FIX_OWED, owedParts, tryFix, type FixStop } from "./fix-call";
 import { fixNotes, offPage, onTopicFacts, withFitFact, withNamedSourcesLinked, withoutBusiness, withoutWriterNotes, type FixNote, type RepairRecord } from "./repair";
-import { languagePack } from "@/lib/locale/language";
 import { openedHome } from "@/lib/site-address";
 import { copyIn } from "@/lib/presentation/copy/translated";
 import { completeTables } from "./sources";
@@ -292,12 +291,12 @@ export async function generateDraft(c: CostContext, a: GenerateInputs): Promise<
     // The writer's notes about its pack or brief go before any check reads the page.
     // In the free first page's short answer one is refused, never cut out.
     const box = pack.first === undefined ? "" : `${shaped.body.bodyMarkdown.split("\n:::", 1)[0]!}\n:::`;
-    const notes = withoutWriterNotes(shaped.body.bodyMarkdown.slice(box.length), shaped.faq, languagePack(pack.locale?.language ?? "en").writerNotes, glance);
+    const notes = withoutWriterNotes(shaped.body.bodyMarkdown.slice(box.length), shaped.faq, pack.locale?.language ?? "en", glance);
     const laid = { ...shaped, body: { ...shaped.body, bodyMarkdown: withNamedSourcesLinked(box === "" ? notes.markdown : `${box}\n\n${notes.markdown.trimStart()}`, pack.claims, pack.locale?.language ?? "en", glance) }, faq: notes.faq.filter((entry) => quiet(`${entry.question} ${entry.answer}`)), closing: quiet(shaped.closing) ? shaped.closing : "" };
     const own = laid.sections.find((section) => ["business", "next_step"].includes(section.key))?.heading;
     // A stray bracket goes and a numbered list counts from 1, in code, before stage 4 reads the page.
     const tidied = renumberSteps(withoutBrokenLinks(laid.body.bodyMarkdown));
-    const written = completeTables(applyLinks(saysName ? tidied : withoutBusiness(tidied, a.site, glance).markdown, { ...linking, appendMissing: false }));
+    const written = completeTables(applyLinks(saysName ? tidied : withoutBusiness(tidied, a.site, pack.locale?.language ?? "en", glance).markdown, { ...linking, appendMissing: false }));
     const closing = applyLinks(laid.closing, { ...linking, appendMissing: false }).trim();
     const writer = [written.trimEnd(), closing].filter(Boolean).join("\n\n");
     const criteria = asWritten.criteria ?? [];

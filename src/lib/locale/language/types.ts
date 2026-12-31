@@ -217,6 +217,8 @@ export interface LanguagePack {
   };
   /** How a sentence opens that leans on the one before it, lower case (`standalone_lead`). */
   backReferences: readonly string[];
+  /** Where a sentence opens on things the one before it named: "Ask for each of these…", „Fragen Sie nach jedem davon…“. */
+  pointsBack: RegExp;
   /** How else a sentence opens whose subject is in the one before it: "Its plans…", „Sie kostet…“ (the polite „Sie erhalten…“ is not one). */
   subjectBefore: RegExp;
   /** Where a sentence points to a day named before it: "start by then", „wer bis dahin bucht“. */

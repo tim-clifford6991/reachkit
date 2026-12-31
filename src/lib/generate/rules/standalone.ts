@@ -17,10 +17,11 @@ function contentWords(text: string, language: Language): Set<string> {
   return new Set(tokens(text).filter((token) => !pack.stopWords.has(token)).map((token) => pack.stem(token)));
 }
 
-/** Whether a sentence opens on words that lean on the one before it. */
+/** Whether a sentence opens on words that lean on the one before it, or sends the reader to things only that one names. */
 export function opensOnBackReference(sentence: string, language: Language): boolean {
   const opening = tokens(sentence).join(" ");
-  return languagePack(language).backReferences.some((words) => opening === words || opening.startsWith(`${words} `));
+  const pack = languagePack(language);
+  return pack.pointsBack.test(sentence) || pack.backReferences.some((words) => opening === words || opening.startsWith(`${words} `));
 }
 
 /** Whether a section's first sentence leans on what came before: it opens on a back-reference, or shares no content
