@@ -35,7 +35,7 @@ import { writeCandidates } from "./write";
 import { judgeFit, type FitJudgement, type FitSearch } from "./fit";
 import { showsDemand } from "@/lib/generate/standard";
 import { askedOfReport, askedOnMarket, askedTopics, brandsOf, candidateFor, namesOwnOnly, phrase, productsNamed, proposedTopics, rivalBrandOnly, rivalNamesOf, rivalPriceOf, sourceOf, standInsFor, thingsOf } from "./topics";
-import { writeBuyerSearches } from "./buyer-searches";
+import { writeBuyerSearches, writeKindSearches } from "./buyer-searches";
 import { ledgerSourceOf, supplyLedger, writable, type LedgerSource, type SupplyLedger } from "./ledger";
 import { keptAfterCollapse, topUpRecord, topUpTopics, type TopUpSource, type TopUpTopic } from "./top-up";
 import { competitorWins } from "@/lib/market/competitor-wins";
@@ -196,12 +196,14 @@ export async function deriveOpportunities(c: CostContext, a: DeriveInput): Promi
   const judgedHere = derived.filter((candidate) => candidate.family !== "fix" && candidate.targetQuery !== null);
   // What the site's pages answer first, then what its open topics will.
   const answered = [...held.filter((row) => row.status !== "open"), ...held.filter((row) => row.status === "open")].flatMap((row) => row.targetQuery ?? []);
-  const wrote = await writeBuyerSearches(c, { market, knowledge: a.knowledge ?? null, sells: a.report.market.kind === "unmeasured" ? [] : offeringsOf(a.report.market.value.profile).map((line) => line.name), covered: [...(a.inventory ?? []).map((page) => page.title), ...answered], brands, locale });
+  const asking = { market, knowledge: a.knowledge ?? null, sells: a.report.market.kind === "unmeasured" ? [] : offeringsOf(a.report.market.value.profile).map((line) => line.name), covered: [...(a.inventory ?? []).map((page) => page.title), ...answered], brands, locale };
+  const wrote = await writeBuyerSearches(c, asking);
+  const ofKinds = await writeKindSearches(c, { ...asking, asked: (await store.kindsAsked?.(a.siteId).catch(() => [])) ?? [] });
   // A top topic whose merge target is gone is proposed again: no page is coming that answers it.
   const returning = everDismissed.filter((row) => orphaned(row) && (row.fit ?? 0) >= TOPIC_FIT.top).map((row) => queryKey(row.query));
   // Past the room kept for held rows the fit limit grows, so a question more could buy a second call.
   const shown = unjudgedOf(openOf(held.filter((row) => !gone.has(row.id)))).length > HELD_ROWS_JUDGED ? [] : (a.shown ?? []);
-  const written = [...new Set([...returning, ...wrote, ...shown.flatMap((question) => phrase(question) ?? [])])];
+  const written = [...new Set([...returning, ...wrote, ...ofKinds.searches, ...shown.flatMap((question) => phrase(question) ?? [])])];
   // SPEC §6: what buyers were seen asking beside the site's searches, from this report's SERPs and the store, at 0¢.
   const stored = await store.askedBeside(a.siteId, ASKED_TOPICS.maxAgeDays).catch(() => []);
   const seen = [...askedOfReport(a.report), ...stored];
@@ -234,6 +236,7 @@ export async function deriveOpportunities(c: CostContext, a: DeriveInput): Promi
     max: room - gaps.length,
     comparisons,
     written,
+    ofKinds: ofKinds.searches,
     language: locale.language,
     asked,
   })];
@@ -565,7 +568,7 @@ export async function deriveOpportunities(c: CostContext, a: DeriveInput): Promi
     created,
     assessed,
     rejected: { ...rejected, own_brand: rejected.own_brand + ownBrand, duplicate_open: rejected.duplicate_open + duplicates + folded + stillDismissed + (topUp?.rejected.dismissed ?? 0) },
-    supply,
+    supply: ofKinds.kinds.length === 0 ? supply : { ...supply, kinds: ofKinds.kinds },
   };
 }
 

@@ -97,7 +97,7 @@ export const SELECTION = Object.freeze({                    // BUILD §6.7 step 
   minAnswering: 4,
 } as const);
 
-/** SPEC §6 *Write targets in the buyer's words*: how many buyer searches a
+/** SPEC §6 *Where topics come from*: how many buyer searches a
  *  pass asks the small tier to write, how many of them must be problems or
  *  how-tos, how many a task the buyer does, the words one is asked to run to (a longer one is kept), how many
  *  of the site's own problems, services and answered topics the call is
@@ -105,6 +105,9 @@ export const SELECTION = Object.freeze({                    // BUILD §6.7 step 
 export const BUYER_SEARCHES = Object.freeze({
   max: 16, minProblems: 6, minTasks: 2, minWords: 2, aimWords: 6, coveredMax: 60,
 } as const);
+
+/** The kinds of buyer one pass asks about, the searches kept of each, and the most cents one call is taken to reserve. */
+export const BUYER_KINDS = Object.freeze({ max: 3, searches: 3, callC: 1.2 } as const);
 
 /** SPEC §6 *Topics by business fit*: `gate`: below it a target is `low_fit`
  *  and never supply. `top`: the top fit, which ranks and gates nothing.

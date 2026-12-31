@@ -351,6 +351,8 @@ export function proposedTopics(a: {
   comparisons?: readonly { query: string; rival: string; inPlaceOf?: string }[];
   /** The buyer's own searches the pass wrote (`derive/buyer-searches.ts`), problems first. */
   written?: readonly string[];
+  /** Those of `written` one kind of buyer types, each a problem of theirs. */
+  ofKinds?: readonly string[];
   /** The language the comparisons are written in. Absent is English. */
   language?: Language;
   /** What buyers were seen asking beside the site's searches (`askedTopics`). */
@@ -400,7 +402,8 @@ export function proposedTopics(a: {
   const derived = market === null ? [] : comparisonsOf({ rivals: market.rivals, product: own[0] ?? null, ownSearched: ownSearched(market), searchedOnly: true, language });
 
   const turns: Offer[][] = [
-    (a.written ?? []).map(plain),
+    (a.written ?? []).filter((query) => a.ofKinds?.includes(query) !== true).map(plain),
+    (a.ofKinds ?? []).map((query) => [query, "problem", null]),
     rows.map((row) => plain(row.keyword)),
     // Never a rival's name asked about as a word.
     (a.asked ?? []).filter((topic) => askedOnMarket(topic.query, { own, rivals }))
