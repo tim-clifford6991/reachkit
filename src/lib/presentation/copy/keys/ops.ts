@@ -166,7 +166,6 @@ export const OPS_COPY = Object.freeze({
   "ops.digest.event.dead-lettered": "Background jobs that failed on every try: {n}",
   "ops.digest.event.job-stale": "Scheduled jobs that did not run on time: {n}",
   "ops.digest.event.market-too-small": "Scans that found too few searches: {n}",
-  "ops.digest.event.replan-committed": "Sites whose week was planned again: {n}",
   "ops.digest.event.serp-unreadable": "Kinds of Google results that came back empty or unusable: {n}",
   "ops.digest.event.page-not-stored": "Website pages the database would not store: {n}",
   "ops.digest.event.mail-unsent": "Mails given up: {n}",
@@ -194,7 +193,6 @@ export const OPS_COPY = Object.freeze({
   "ops.digest.job.lead-first-page": "Writing a free page",
   "ops.digest.job.maintenance": "Account mails and upkeep",
   "ops.digest.job.daily": "The daily upkeep and this mail",
-  "ops.digest.job.rescore": "Scoring stored scans again",
   "ops.digest.job.finish-reads": "Finishing a free scan",
   "ops.digest.week-of": "Week of {day}",
 }) satisfies CopyPartition;

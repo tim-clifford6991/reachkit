@@ -41,8 +41,6 @@ sync_jobs(){ curl -s -o /dev/null -w '%{http_code}' -X PUT https://reachkit.app/
 trigger(){ # $1 = the JSON body for the box's trigger; prints the HTTP code
   printf 'Authorization: Bearer %s' "$(cat /root/ops/reachkit/secrets/box-trigger.secret)" | curl -s -m 30 -o /dev/null -w '%{http_code}' -X POST https://reachkit.app/api/ops/trigger \
     -H @- -H 'content-type: application/json' -d "$1"; }
-ask_rescore(){ # $1 = the shipped sha: starts scan/rescore, retried for a minute while the domain still serves the last build; prints the last code
-  local c _i; for _i in 1 2 3 4 5 6; do c=$(trigger "{\"kind\":\"rescore\",\"sha\":\"$1\"}"); [ "$c" = 202 ] && break; sleep 10; done; echo "$c"; }
 tell_failed(){ # $1 = the sha whose second try failed: one line in the owner's digest; prints the last code
   local c _i; for _i in 1 2 3; do c=$(trigger "{\"kind\":\"build_failed\",\"sha\":\"$1\"}"); [ "$c" = 200 ] || [ "$c" = 400 ] && break; sleep 10; done; echo "$c"; }
 hm(){ date -u +%H%M; }
@@ -51,7 +49,6 @@ if [ -n "$DRY" ]; then
   inspect(){ cat "$S/dry.inspect" 2>/dev/null || echo "${DEPLOYER_DRY_INSPECT:-Ready}"; }
   alias_id(){ echo "${DEPLOYER_DRY_ALIAS:-$1}"; }
   sync_jobs(){ echo "inngest PUT" >> $S/dry.calls; echo 200; }
-  ask_rescore(){ echo "rescore $1" >> $S/dry.calls; echo "${DEPLOYER_DRY_RESCORE:-202}"; }
   tell_failed(){ echo "tell $1" >> $S/dry.calls; echo 200; }
   hm(){ echo "${DEPLOYER_HM:-0000}"; }
   gh(){ case "$1 $2" in "issue list") echo "${DEPLOYER_DRY_OPEN:-}" ;; "issue "*) echo "gh issue $2 | ${*: -1}" | tr '\n' ' ' >> $S/dry.calls; echo >> $S/dry.calls; [ -z "${DEPLOYER_DRY_GH_FAIL:-}" ] ;;
@@ -91,10 +88,10 @@ file_issue(){ # one open [deploy] issue: comment on it, or open it ($2 set: comm
   if [ -n "$n" ]; then gh issue comment "$n" --repo $R --body "$1" >/dev/null; elif [ -z "${2:-}" ]; then gh issue create --repo $R --title "$TITLE" --body "$1" >/dev/null; fi
 }
 after(){ # $1 deployment id, $2 sha: the Ready poll and what follows it
-  local st c e="not asked" r w tries note=""
+  local st c r w tries note=""
   st=$(poll "$1")
   [ "$st" = Ready ] && { echo "$2" > $S/deploy-prod.sha; date +%s > $S/deploy-prod.at; rm -f $S/deploy-prod.tries.$2; }
-  c=$(sync_jobs); [ "$st" = Ready ] && e=$(ask_rescore "$2"); echo "$(stamp) production $1 $st; inngest sync $c; rescore $e" >> $L
+  c=$(sync_jobs); echo "$(stamp) production $1 $st; inngest sync $c" >> $L
   if [ "$st" = Ready ]; then r=$(check "$PRODCHECK_BASE_URL" "$2" prodcheck); else r=$(printf 'red build\nproduction build %s' "$st"); fi
   # 2026-11-06: a red hosted first-byte step right after Ready is usually a cold start (#2455); re-run the check once, 60 s later
   case "$r" in "red hosted"*) [ -n "$DRY" ] || sleep 60; echo "$(stamp) production check of $2: hosted red, re-running once" >> $L; r=$(check "$PRODCHECK_BASE_URL" "$2" prodcheck) ;; esac
@@ -102,7 +99,6 @@ after(){ # $1 deployment id, $2 sha: the Ready poll and what follows it
   if [ "$r" = pass ]; then local a _j; for _j in 1 2 3 4 5 6; do a=$(alias_id "$1"); [ "$a" = "$1" ] && break; [ -n "$DRY" ] || sleep 10; done
     [ "$a" = "$1" ] || r=$(printf 'red alias\nreachkit.app serves %s, not %s: production is pinned (instant rollback?); run vercel promote %s' "${a:-unknown}" "$1" "$1"); fi
   [ "$r" = pass ] && [ "$c" != 200 ] && r=$(printf 'red inngest\nInngest sync PUT /api/jobs answered %s, not 200' "${c:-nothing}")
-  [ "$r" = pass ] && [ "$e" != 202 ] && r=$(printf 'red rescore\nPOST /api/ops/trigger rescore answered %s, not 202' "$e")
   rm -f $S/deploy-prod.inflight
   echo "$(stamp) production check of $2 ($1): $(tr '\n' ' ' <<<"$r")${w:+· $(tr '\n' ' ' <<<"$w")}" >> $L
   [ "$r" = pass ] && { echo "pass $2" > $S/prod-check.last

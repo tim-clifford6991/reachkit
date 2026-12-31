@@ -23,9 +23,9 @@ export const fitGroup = (o: Pick<Opportunity, "businessFit">): number => Math.mi
 export const freedUnscored = (o: Pick<Opportunity, "businessFit"> & { evidence?: Opportunity["evidence"] | null }): boolean => (o.businessFit ?? null) === null && (o.evidence?.uncovered?.length ?? 0) > 0;
 
 /** How far behind every other row an unscored topic comes, filling only what they leave: 1 once a judgement freed it, 2 where it was
- *  found before the market in force (`adoptedAt`), unless the running week `keep`s its date; else 0. */
-export const ranksLast = (o: Pick<Opportunity, "id" | "businessFit" | "createdAt" | "evidence">, { adoptedAt, keep }: { adoptedAt?: string | null; keep?: ReadonlyMap<string, string> }): 0 | 1 | 2 =>
-  freedUnscored(o) ? 1 : (o.businessFit ?? null) === null && adoptedAt != null && o.createdAt < new Date(adoptedAt) && keep?.has(o.id) !== true ? 2 : 0;
+ *  found before the market in force (`adoptedAt`); else 0. */
+export const ranksLast = (o: Pick<Opportunity, "id" | "businessFit" | "createdAt" | "evidence">, { adoptedAt }: { adoptedAt?: string | null }): 0 | 1 | 2 =>
+  freedUnscored(o) ? 1 : (o.businessFit ?? null) === null && adoptedAt != null && o.createdAt < new Date(adoptedAt) ? 2 : 0;
 
 type Scorable = Pick<Opportunity, "businessFit" | "volume"> & {
   evidence?: Opportunity["evidence"] | null;

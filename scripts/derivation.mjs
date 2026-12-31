@@ -1,43 +1,28 @@
-// scripts/derivation.mjs — issue 1481
-//
-// The re-score's derivation: one fingerprint of the code under `src/lib` that
-// `src/lib/scan/rescore-run.ts` executes — the scoring, the drivers, the
-// rivals, the markets and the reading a stored scan is given again (issues
-// 1426, 1433, 1470). `next.config.ts` computes it at build and the deployment
-// carries it as `RK_DERIVATION`, so the `scan/rescore` tick knows when a
-// deploy changed how a scan is read, and asks for the dry run and the apply
-// itself.
+// scripts/derivation.mjs — fingerprints of code under `src/lib`, which `next.config.ts` stamps on each deployment.
 //
 // The walk is by declaration, not by file: from every statement of the entry
 // it follows each value name a statement uses to the top-level statement that
 // defines it, through imports and through a barrel's re-exports. A barrel so
-// brings in only the declarations the re-score uses, a sibling it also
+// brings in only the declarations the entry uses, a sibling it also
 // re-exports is not read, and a registry only an unused function calls is not
 // reached. A top-level statement that declares nothing runs whenever its file
-// loads, so it is always kept. Types, comments, layout, a dynamic `import()` (how the
-// re-score reaches the database) and code outside `src/lib` are not part of
+// loads, so it is always kept. Types, comments, layout, a dynamic `import()` and code outside `src/lib` are not part of
 // it. Plain JavaScript, so the build can import it without TypeScript; the
 // parser is the `typescript` package the build already has.
 //
-// The same walk from `src/lib/scan/page-facts.ts` alone is the facts version
+// From `src/lib/scan/page-facts.ts` it is the facts version
 // (`RK_FACTS_VERSION`): the code a stored read's facts are derived with, so a
 // scoring change that leaves it alone reads no stored page again. From
 // `src/lib/measure/text.ts`, with the pinned HTML parser's version, it is the
 // text version (`RK_TEXT_VERSION`) that keys a stored read's text (`fetch_text`).
-// From `src/lib/opportunities/plan.ts` it is the planner (`RK_PLANNER`): the code a
-// week is chosen with, so the `scan/rescore` tick re-commits each site's week once it moves.
 // From `src/lib/generate/standard.ts` it is the content standard (`RK_STANDARD`) a written page's record names.
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import ts from "typescript";
 
-const ENTRY = "src/lib/scan/rescore-run.ts";
 const FACTS_ENTRY = "src/lib/scan/page-facts.ts";
 const TEXT_ENTRY = "src/lib/measure/text.ts";
-// The row check the store reaches by a dynamic import, which the walk does not follow, is named beside the planner,
-// and so is the deploy's re-plan, so a change to which sites it re-plans is re-run at its own deploy.
-const PLAN_ENTRY = ["src/lib/opportunities/plan.ts", "src/lib/generate/research-queue.ts#researchHeld", "src/lib/scan/replan.ts#dryReplan"];
 const STANDARD_ENTRY = "src/lib/generate/standard.ts";
 const PARSER = "node-html-parser";
 const SCOPE = "src/lib/";
@@ -142,7 +127,7 @@ function parse(root, file) {
 }
 
 /** The statement texts the entry executes, by repository-relative file. */
-function walk(root, entry = ENTRY) {
+function walk(root, entry) {
   const modules = new Map();
   const kept = new Map();
   const answers = new Map();
@@ -210,13 +195,8 @@ function walk(root, entry = ENTRY) {
   return executed;
 }
 
-/** The files the re-score executes code from, repository-relative and sorted. */
-export function derivationFiles(root = process.cwd()) {
-  return [...walk(root).keys()].sort();
-}
-
 /** Twelve hex characters: the same executed code gives the same value. */
-export function derivation(root = process.cwd(), entry = ENTRY) {
+function derivation(root, entry) {
   const executed = walk(root, entry);
   const hash = createHash("sha256");
   for (const file of [...executed.keys()].sort()) {
@@ -248,27 +228,13 @@ export function textVersion(root = process.cwd()) {
   return createHash("sha256").update(derivation(root, TEXT_ENTRY)).update("\0").update(parser).digest("hex").slice(0, 12);
 }
 
-/** The files a week is chosen and committed with. */
-export function plannerFiles(root = process.cwd()) {
-  return [...walk(root, PLAN_ENTRY).keys()].sort();
-}
-
-/** The fingerprint of that code. */
-export function plannerVersion(root = process.cwd()) {
-  return derivation(root, PLAN_ENTRY);
-}
-
 /** The fingerprint of the code a page is held to its standard with. */
 export function standardVersion(root = process.cwd()) {
   return derivation(root, STANDARD_ENTRY);
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
-  const files = derivationFiles();
-  if (process.argv.includes("--files")) for (const file of files) console.log(file);
-  console.log(`${derivation()} (${files.length} files)`);
   console.log(`facts ${factsVersion()} (${factsFiles().length} files)`);
   console.log(`text ${textVersion()} (${textFiles().length} files)`);
-  console.log(`planner ${plannerVersion()} (${plannerFiles().length} files)`);
   console.log(`standard ${standardVersion()}`);
 }

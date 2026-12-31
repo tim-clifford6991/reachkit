@@ -163,7 +163,7 @@ function named(row: { id: string }, only: ReadonlySet<string> | undefined): bool
 
 /** The eligible rows scored, what the order reads besides the points, and each row left out with its reason. Pure. */
 export function rankingOf(
-  load: RankLoad & { at?: Date; keep?: ReadonlyMap<string, string> },
+  load: RankLoad & { at?: Date },
   only?: ReadonlySet<string>
 ): {
   scored: Scored[];
@@ -189,10 +189,9 @@ export function rankingOf(
   }
   // A new list or comparison while the site ranks for nothing on its market ranks lower, never waits.
   if (load.footprint === false) add("no_footprint", POINTS.noFootprint, scored.filter((each) => waitsForFootprint(each.opportunity)));
-  // An order, never a limit: each subject's rows keep theirs, and those the week already dated come before the rest.
+  // An order, never a limit: each subject's rows keep theirs.
   let subjects = new Map(load.subjects);
-  const dated = (entry: Scored) => Number(load.keep?.has(entry.opportunity.id) === true);
-  for (const entry of [...scored].sort((a, b) => dated(b) - dated(a) || byRank(a, b))) {
+  for (const entry of [...scored].sort(byRank)) {
     entry.before = subjects.get(subjectOf(entry.opportunity)) ?? 0;
     subjects = subjectsHeld([entry.opportunity], subjects);
   }

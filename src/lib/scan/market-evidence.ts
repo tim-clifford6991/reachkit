@@ -7,7 +7,7 @@ import type { PlaceSignals } from "@/lib/locale/place";
 import type { Measured } from "@/lib/measure/measured";
 import type { AnswerCell, StoredReport } from "./report";
 
-/** What evidence reads of a report: the stored report, or the slice of it the re-score exports. */
+/** What evidence reads of a report: the stored report, or the slice of it evidence needs. */
 export interface EvidenceReport {
   answersAt?: string | null;
   marketPrompts?: StoredReport["marketPrompts"];

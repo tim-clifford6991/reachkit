@@ -44,21 +44,6 @@ export function accessRulesOf({ origin, absent, disallowsAll, disallowedAgents }
   return { origin, absent, disallowsAll, disallowedAgents };
 }
 
-/** Whether a stored report still holds the raw robots rules. */
-export function holdsRawRules(stored: unknown): boolean {
-  return (stored as { robots?: { value?: { rules?: unknown } } } | null)?.robots?.value?.rules !== undefined;
-}
-
-/** A stored report without its raw rules, nor those of the original a re-score kept beside it. */
-export function withoutRawRules(stored: Record<string, unknown>): Record<string, unknown> {
-  const { robots, previous } = stored as { robots?: { value?: AccessRules }; previous?: Record<string, unknown> };
-  return {
-    ...stored,
-    ...(robots?.value === undefined ? {} : { robots: { ...robots, value: accessRulesOf(robots.value) } }),
-    ...(previous === undefined ? {} : { previous: withoutRawRules(previous) }),
-  };
-}
-
 /** Which AI readers the home document's access rules block, in the pinned
  *  list's own order. `Verdict.blockedReaders` is the *count* of exactly
  *  this list — one measurement, two readings, and the count is not

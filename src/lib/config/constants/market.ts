@@ -262,6 +262,3 @@ export const LANGUAGE_WORDS_TO_DECIDE = 12;
 /** A text of this many words is in none of our languages where fewer than this share are common words of one: English and
  *  German pages show 4.5% and more, menus and price lists too, and Dutch and Danish ones, which share a few, at most 3.1%. */
 export const OTHER_LANGUAGE = Object.freeze({ words: 100, share: 0.035 } as const);
-
-/** How far back a scan's stored page-question answers are read for the rivals they name. */
-export const PAGE_RIVALS_WINDOW_D = 28;

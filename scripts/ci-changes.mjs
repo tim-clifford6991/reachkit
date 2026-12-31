@@ -80,7 +80,7 @@ const DB = [
   /^src\/lib\/config\/((env|now|constants)\.ts$|constants\/)/,
   /^src\/lib\/opportunities\/(verdicts\/)?types\.ts$/,
   /^src\/lib\/(opportunities\/(client|row|store)|hot\/(offer|detect|timely))\.ts$/,
-  /^src\/lib\/scan\/(derivation|store)\.ts$/,
+  /^src\/lib\/scan\/store\.ts$/,
   /^src\/lib\/ops\/(events|trigger|test-site)\.ts$/,
   /^src\/lib\/account\/((identity\/)?store|website)\.ts$/,
   /^scripts\/lib\/budgets\.mjs$/,

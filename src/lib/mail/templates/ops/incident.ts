@@ -43,12 +43,6 @@ export type OpsIncident =
   // No error: a price on a site ends and its pages are not ready (`day`, its last), or the pages giving it could not be read or do not say which price follows (`day`, that pass's).
   // `unclear`: each sentence of the site (`at`, its page) that leaves the price after `was` open, with the live pages it leaves; `urls`, the others. Owner-only, so the site is named.
   | { occasion: "price-ending"; domain: string; cause: "not-ready" | "unread" | "unclear"; day: string; urls: readonly string[]; unclear?: readonly { sentence: string; at: string; was: readonly string[]; urls: readonly string[] }[] }
-  // No error: a planner deploy re-committed each site's week. Owner-only, so each site is named with its old and new week.
-  | {
-      occasion: "replan-committed";
-      fingerprint: string;
-      sites: readonly { domain: string; from: string; before: readonly ReplanRow[]; after: readonly ReplanRow[]; unmeasured: readonly string[] }[];
-    }
   // No error: a Google result bought on the normal queue read as nothing. `wrapped`: its links are Google redirects; `empty`: no result where the last read had some.
   | { occasion: "serp-unreadable"; cause: "wrapped" | "empty" }
   // No error: DataForSEO credit runs out within a week. Days left is null where last week's spend was not measured.
@@ -123,8 +117,6 @@ export interface MarketWeek {
   // Live hosted pages still not in Google a week after going live, those Google read and left out first.
   uncrawled?: readonly { url: string; state: "left-out" | "found" | "unknown"; published: string }[];
 }
-
-type ReplanRow = { date: string | null; search: string | null; page: string; type: string; points: number | null };
 
 const SUBJECT = "mail.ops.incident.subject" satisfies CopyKey;
 const HEADING = "mail.ops.incident.heading" satisfies CopyKey;

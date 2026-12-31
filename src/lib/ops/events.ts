@@ -55,7 +55,7 @@ interface OpsEvents {
   hot_topic_failed: { code: ScanId; read: { key: string; because: string } };
   week_recommitted: { code: Day; read: Day };
   market_footprint: { code: "open"; read: FootprintRow };
-  /** `code` is the planner's fingerprint; `read` the date planned from, else `unchanged`, `held`, `empty` or `no-week`. */
+  /** Written no more; the kind stays while `ops_events_claim_idx` lists it. */
   week_replanned: { code: string; read: string };
   week_research: { code: Day; read: WeekResearch };
   /** `code` is `test:<date>:<n>`, `site:<day>:1` or `revalidate:<n>`; `read` the job key, or the domains cleared. */
@@ -66,8 +66,6 @@ interface OpsEvents {
   facts_judged: { code: ScanId; read: Judged };
   /** A live page left as it is though a competitor's own page changed, and why: `code` is a hash of the two. */
   rival_change_held: { code: string; read: { draftId: DraftId; url: string; competitor: string; why: string } };
-  /** `read` is the planner's fingerprint. */
-  week_replan_told: { code: Day; read: string };
   /** `read` is `owed`, or why it was not sent. */
   monday_mail: { code: ScanId; read: string };
   /** `read` is the mail, `{name}/{subject id}/{occasion}`. */

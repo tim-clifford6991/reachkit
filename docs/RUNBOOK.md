@@ -24,10 +24,8 @@ worktree.
 once per UTC day when `main` moved since the last production deploy, never starting 07:30–08:30 UTC. A commit whose build
 ends without a Ready twice, by the deployer or by hand (`state/deploy-prod.tries.<sha>`), is held until `main` moves, and the
 owner's digest has one line for it (`{"kind":"build_failed","sha":"<sha>"}` on the box's trigger, §4). Both scripts refuse, naming the file, while the commits since production add a migration that `state/migrations-applied.txt` does not list as `<file> applied`, written there when it is applied (§9), or `<file> later`. There is no standing dev build and no dev check in front of production (owner 2026-11-25).
-Once production is Ready it `PUT`s `https://reachkit.app/api/jobs` to sync Inngest, starts `scan/rescore` with
-`{"kind":"rescore","sha":"<shipped sha>"}` on the box's trigger (§4; retried for a minute, and a check that would pass
-is red at `rescore` without a 202), and runs `scripts/smoke.sh --free` against production (`state/prod-check.last`).
-`redeploy.sh` syncs and starts it the same way. A red check files or comments on one
+Once production is Ready it `PUT`s `https://reachkit.app/api/jobs` to sync Inngest and runs `scripts/smoke.sh --free` against production (`state/prod-check.last`).
+`redeploy.sh` syncs the same way. A red check files or comments on one
 `[deploy] production check red` issue. `docs/ops/deployer.sh` and
 `docs/ops/redeploy.sh` are exact copies of the box's two scripts, which the box runs from `/root/ops/reachkit/bin/`. To
 recreate one, copy it there with mode 755; a change to one on the box is committed here in the same step.
@@ -211,7 +209,7 @@ Production and preview each have their own root. Rotate **one target at a time**
 
 ## 4. The jobs
 
-Ten, closed. The registry is `src/jobs/index.ts` and it is a frozen array — a definition that is
+Nine, closed. The registry is `src/jobs/index.ts` and it is a frozen array — a definition that is
 not in it is unreachable over HTTP. `src/jobs/client.ts` is the only file that names the platform.
 
 | Job | Trigger | Does | In the kill switch |
@@ -222,14 +220,13 @@ not in it is unreachable over HTTP. `src/jobs/client.ts` is the only file that n
 | `weekly/refresh` | cron `41 * * * *` | weekly scan per active site, gated on that site's local Monday. The tick's step is `due`; each due site is sent as `weekly/refresh/subject`, keyed `weekly:{site}:{week}:{hour}` (the tick's UTC hour, so a released week is taken again on the next tick), to its own run; an hour with no site due enters no step, (`weekly-refresh-subject`, bounded as the draft one), whose steps include up to three `late-answers-…` (free reads of queued answers, #1160), `search-…` and, last, `mail-owed-…`. The same tick sends each measured week with no Monday mail as its own run, keyed `monday-mail:{scan}:{hour}`, step `tell-…`; its `monday_mail` row in `ops_events` says where it stands | (stopped inside the run, not by the runner) |
 | `lead/nurture` | cron `26 * * * *` | retries the free first pages still owed, then advances sequences over `next_touch_at` | |
 | `account/maintenance` | cron `*/15 * * * *` | what falls due at any minute: sign-in chase, payment with no account, hosting-end notice, purge, setup reminder, stuck free scan, cancellation mail, owed mails, destination health, and a cached report at its age or price boundary. Step `due` asks for all of them; each with something due then runs in its own step (`purge`, `owed-mails`, …), retried alone. One step of the job at a time, across ticks | |
-| `account/daily` | cron `10 0 * * *` | what falls due once a day, each in its own step, retried alone: `vendor-days`, `hashes`, `job-days`, `rescore-runs`, `page-html` (up to 96 batches, §8), `free-pages`, `waiting-pages`, then from 07:10 UTC `win-back` and `owner-digest`. The run waits between the two groups, so its `job_runs` row is written after 07:10 | |
-| `scan/rescore` | event `scan/rescore` | sent by the deployer once a production build is live, or by hand ("Re-scoring paying sites" below): re-commits each paying site's week once per planner deploy, then answers the oldest `rescore_runs` request: every scan and rival set of the paying and test sites scored again, dry or applied (issue 1433, "Re-scoring paying sites" below). Steps: `claim`, then `score-<n>`, on an apply `write-<round>-<n>`, `sites-<n>` and `answer`, each with the request's id, ending itself after 100 s and retried alone; `skipped` / `no-subject`, with no step entered, when a read-only check finds nothing asked or due | |
+| `account/daily` | cron `10 0 * * *` | what falls due once a day, each in its own step, retried alone: `vendor-days`, `hashes`, `job-days`, `page-html` (up to 96 batches, §8), `free-pages`, `waiting-pages`, then from 07:10 UTC `win-back` and `owner-digest`. The run waits between the two groups, so its `job_runs` row is written after 07:10 | |
 | `scan/finish-reads` | event `scan/finish-reads` | sent by a free pass that stored a report with searches it chose and did not read (issue 1440): reads only those, once, inside the free cap the pass already spent from, and rewrites the report through `rescore_scan`. Step: `finish`; `degraded` where a search failed again, `skipped` / `no-subject` where the report has nothing left to finish. Log line `finish_reads` | ● |
 | `lead/first-page` | event `lead/first-page` | sent by `captureLead` after the insert: writes and mails that lead's free page in step `deliver`; `degraded` where nothing arrived yet, and the `lead/nurture` tick retries it. Five at once, ten starts a minute | ● |
 
-Four ids are sendable events (`src/jobs/types.ts`, `JobEvent`):
-`publish/execute`, `scan/rescore`, `scan/finish-reads`, `lead/first-page`. The other clock-triggered jobs have no event;
-two of them send `…/subject` events to their own per-site runs, so twelve functions are synced.
+Three ids are sendable events (`src/jobs/types.ts`, `JobEvent`):
+`publish/execute`, `scan/finish-reads`, `lead/first-page`. The other clock-triggered jobs have no event;
+two of them send `…/subject` events to their own per-site runs, so eleven functions are synced.
 Every mail carries `Idempotency-Key: {kind}:{digest of the mail}:{UTC day}`, so a retried send,
 or the same ops alert from a later tick that day, is one mail.
 
@@ -243,7 +240,7 @@ events: `weekly/refresh/subject` with `first: true` when a setup completes (`src
 
 #### The box's trigger: adding or forgetting a test site, its test write, clearing a report, and deleting one person's data
 
-`POST /api/ops/trigger` (`src/lib/ops/trigger.ts`) sends `scan/rescore` ("Re-scoring paying sites" below) and the test write below, this only
+`POST /api/ops/trigger` (`src/lib/ops/trigger.ts`) sends the test write below, this only
 for the one `sites` row whose domain is the body's `"domain"` and which is a test site or the owner's own (its account is an
 `OWNER_EMAILS` address, as reachkit.app's is; `is_test` is false there), and builds the payload and key itself. A test site is a `sites` row with `is_test` true, set only by the
 service role (never a customer). The body is `{"kind":"test","domain":"<domain>"}`, optionally with `"date":"YYYY-MM-DD"` (site-local today to
@@ -670,114 +667,6 @@ than 30 days can no longer be exported: its pages' html was pruned (§8).
 It rebuilds this worktree's local database (`scripts/db-substrate/`), so do not run it beside
 `vitest --project db` or the layout sweep in the same worktree. `RK_PASS_VERBOSE=1` prints the
 pass's own log lines.
-
-### Re-scoring paying sites
-
-After **every deploy that changes scoring, rivals or markets**, the scans of every site whose account has access,
-and of every test site, are re-scored (SPEC §2) by one guarded apply. A public report keeps the score it was given. It costs 0¢. It runs in
-production as the `scan/rescore` job (issue 1433), with the deployed code, reading the rows
-themselves. It asks no model, and the network is refused while each scan is scored. Nothing is
-exported, and no change is typed back through the connector.
-
-**Nobody asks for it (issue 1481).** The build stamps the deployment with its derivation
-(`RK_DERIVATION`, from `scripts/derivation.mjs`: a fingerprint of the declarations under `src/lib`
-the re-score executes to score a scan, followed name by name through imports and barrels, without
-comments or layout. Types and a lazy `import()` are not followed, so the vendor transport, the copy
-registry and the constants it never reads are not among them; `node scripts/derivation.mjs --files`
-lists the files it reads from). Each run reads each of those sites' reports
-once, one a statement and by its id, and one it moves once more to write it; per domain it reads only the home reads those reports are scored with. It scores each stored read
-from its facts in `fetch_facts` (`src/lib/scan/page-facts.ts`: on-page facts, the pricing link, the
-markets it declares, whether it was a protection's or error page or a render that drew the site),
-kept at the deployed `RK_FACTS_VERSION`, the same fingerprint over the extractor files alone
-(`node scripts/derivation.mjs` prints both). A read with no facts at that version has its payload
-downloaded once and its facts kept, so only the first run after an extractor change reads pages;
-the summary's `read ≈ N MB (facts refresh ≈ M MB)` line says how much it read and how much of that
-was pages read for their facts. `fetch_facts` is a cache: a row is never trusted at another version,
-except for a read whose html was pruned after 30 days (§8), which keeps the facts it had and is scored
-from those, never counted as unreadable (owner ruling 50, 2026-11-20); `fetch_text` keeps such a read's
-text the same way. Old public reports keep working and stop following extractor changes. The account purge deletes a scan's facts by `scan_id` before its `fetches` rows (no cascade, ADR-051), and dropping every row costs one refresh. The run the
-deployer starts finds no run at the deployed derivation and asks one apply itself
-(`auto = true`; `docs/SPEC.md` §2 *Re-score paying sites*). That run scores those
-scans, a domain at a time, and decides the guard before it writes anything (`RESCORE_GUARD` in
-`src/lib/config/constants.ts`: no score moves more than 15 points, no scored scan loses its
-number, no more unreadable scans than the run before, no report with 3 or more measured rivals left with none). Where the guard stops it, it writes
-nothing. Where the guard passes, it writes, and `rescore_scan` raises on a change that did not
-land, so no check run follows. Only when a scan was written by someone else between the read and
-the write does the run read that scan again. A release with another derivation that goes live meanwhile
-closes the request with an `error` that says so, and the same run asks its own. Any finished run settles the derivation: one
-`rescore_runs` row per scoring deploy. A deploy whose fingerprint did not change asks nothing.
-Dev's runs never ask: it reads the same database with newer code. Answered runs are kept 30 days
-(`RESCORE_RUNS_KEPT_DAYS`, pruned by `account/daily`); the newest, those at the deployed derivation and any not finished stay.
-
-Where it stands at the deployed derivation:
-
-```sql
-select requested_at, mode, auto, derivation, finished_at, scans_changed, scans_left,
-       scans_unreadable, held, error, cardinality(stale_scans) as stale
-from rescore_runs order by requested_at desc limit 6;
-```
-
-**A held run.** `held` says why the guard stopped the apply before it wrote anything, or that a
-scan written after the read still moves; `error` says a run failed, or how many reports could not be
-written: the others were, and those were tried three times. A run whose step is cut off at 300 s on every retry is
-closed the same way, so it blocks no later release. Nothing more is asked at that
-derivation, and every run records `scan/rescore` as `degraded` at `rescore-held` in `job_runs`
-until it moves on. Read the summary (step 2 below). If the moves are the change you meant, ask the
-apply by hand (step 3). A person's apply is not guarded, and it settles the derivation. If they
-are not, the fix is a code change, and its deploy is a new derivation that starts over.
-
-To ask by hand, as before:
-
-1. **Ask for a dry run** through the Supabase connector:
-   `insert into rescore_runs (mode) values ('dry') returning id;`. Then start the job, which claims
-   the oldest request not yet started and answers it on the same row:
-
-   ```bash
-   curl -sS -X POST https://reachkit.app/api/ops/trigger \
-     -H "Authorization: Bearer $(cat /root/ops/reachkit/secrets/box-trigger.secret)" \
-     -H 'content-type: application/json' -d '{"kind":"rescore"}'
-   ```
-
-   It is answered before the switch and the window, has no cap and spends nothing: 202, or 409 `not_serving` where a
-   `sha` is given and another build answers.
-2. **Read the summary**: `select finished_at, rescored_by, scans_read, scans_changed, sites_moved,
-   held, error, summary from rescore_runs where id = '<id>';`. `finished_at` is null while it runs.
-   `rescored_by` is the deployed commit. `summary` is a markdown table with one row per scan:
-   score with its range and confidence (issue 1439), band, the three factors, the limiting factor, the rivals and the status, before → after.
-   Then come the totals, what could not be fully recomputed and why, the site rival sets that move,
-   and the stored site names the name rule reads differently (issue 1479). `sites_moved` counts both:
-   a moved rival set and a rewritten name. If `error` is set, the run failed. Read the
-   message and ask again.
-3. **Ask for the apply**: `insert into rescore_runs (mode) values ('apply') returning id;`, then
-   start the job and read it the same way. Each scan that moves is written by `rescore_scan`, which rewrites
-   only the members that moved. It keeps the original report under `report.previous` and the
-   original `score`, `status` and `drivers` under `report.previousColumns`, and stamps
-   `rescoredAt` and `rescoredBy`. It is guarded by the report's checksum as the job read it:
-   `scans_left` counts the scans written after the read and left alone. Ask again for those. A moved
-   site rival set keeps its old rivals under `market.rescored`. A stored name is written only where
-   it is still the one the job read; the summary lists each one's before and after.
-4. **No check run is needed.** `rescore_scan` raises on a change that did not land, and the apply
-   reads again any scan it left alone. A dry run still may be asked; `scans_changed` and
-   `sites_moved` read 0.
-
-What it cannot recompute it leaves as stored and lists: Answerability on every scan (a report keeps
-the home page's facts, not the pages beyond it), search presence where a report of version 8 or
-before kept its ranked count without the rows, a home read no longer in `fetches`, a brand an AI
-Overview named only in its text where the report kept no text (every scan before issue 1420), and
-whether an AI Mode or ChatGPT answer named the site where its text is not in `fetches` under that
-scan (issue 1420). A profile's products, claims and voice read off a protection's page need a model call and stand; its name is read again. Week-on-week movement and the
-Overview are read from each week's report, so they follow; a Monday mail already sent is not sent
-again.
-
-To undo one scan, where the kept original is of the version it has now (`UPDATE 0` means no build reads the original, so it stays):
-
-```sql
-update scans set report = report->'previous', score = (report->'previousColumns'->>'score')::int,
-       status = report->'previousColumns'->>'status', drivers = report->'previousColumns'->'drivers'
- where id = '<scan id>' and report->'previous'->'version' = report->'version';
-```
-
-Then clear its report with the box trigger's `revalidate` call (§ The box's trigger) for the scan's domain.
 
 ### Measuring how pages read
 

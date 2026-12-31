@@ -41,7 +41,7 @@ R4) fresh R4 "after R3's ACCEPTED, the stub answers Ready"; accepted R4; settle 
   expect "deploy-prod.sha" "$(names < "$S/deploy-prod.sha")" "<H>"; expect "tries left" "$(cat "$S/deploy-prod.tries.$H" 2>/dev/null)" ""
   expect "in-flight mark after Ready" "$([ -e "$S/deploy-prod.inflight" ] && echo present || echo gone)" gone
   expect "Ready line" "$(n "production dpl_dryhand Ready; inngest sync 200" prod-redeploy.log)" 1
-  expect "inngest PUT" "$(n '^inngest PUT')" 1; expect "re-score asked at H" "$(n "^rescore $H")" 1 ;;
+  expect "inngest PUT" "$(n '^inngest PUT')" 1 ;;
 R5) fresh R5 "two hand builds fail, a third is asked for, then with --urgent"; accepted R5; settle Error; run R5; settle Error; run R5
   expect "third exit" "$rc" 6; expect "production POSTs" "$(n '^deploy production')" 2; expect "deploy-prod.sha" "$(names < "$S/deploy-prod.sha")" "<A>"
   run R5 --urgent; show; expect "--urgent exit" "$rc" 0; expect "production POSTs" "$(n '^deploy production')" 3 ;;

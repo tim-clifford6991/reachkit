@@ -1,6 +1,6 @@
 // src/lib/egress/offline.ts — refuse every network call this process would make. The test corpus
-// installs it for every test (`tests/setup.ts`), and the production re-score runs each of its
-// computations inside `offline`, so neither can reach a vendor, a model or a site: a call throws,
+// installs it for every test (`tests/setup.ts`), and a stored read's facts are derived
+// inside `offline`, so neither can reach a vendor, a model or a site: a call throws,
 // naming `who` and the door it tried.
 import dns from "node:dns";
 import http from "node:http";

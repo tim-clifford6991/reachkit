@@ -25,7 +25,6 @@
     "free-scan": "node scripts/free-scan.mjs",
     "costs": "node scripts/costs.mjs",
     "box": "node scripts/box.mjs",
-    "replan": "node scripts/replan.mjs",
     "eval:content": "node scripts/eval-content.mjs"
   },
   "dependencies": {
