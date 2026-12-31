@@ -198,8 +198,7 @@ export async function correctRivalFacts(a: Step): Promise<number> {
       const { claims, rivals } = storedOf(page.meta, a.rivals, a.whose.domain);
       const cited = rivals.map((rival) => ({ rival, stored: claims.filter((claim) => isOn(claim.url, rival.domain) && linked.has(urlKey(claim.url))) })).filter(({ stored }) => stored.length > 0);
       if (cited.length === 0) continue;
-      // A call begun here still ends inside the step.
-      if (Date.now() + INFERENCE_TIMEOUT_MS.sonnet > a.untilMs) {
+      if (Date.now() > a.untilMs) {
         left++;
         continue;
       }
@@ -209,44 +208,46 @@ export async function correctRivalFacts(a: Step): Promise<number> {
         // One page that cannot be judged leaves the rest to be.
         const done = await one(cost, purse, page, rival, stored, rivals, held.stopped).catch((error: unknown) => {
           console.warn(JSON.stringify({ event: "rival_change_failed", siteId: a.siteId, url: page.url, error: error instanceof Error ? error.message : String(error) }));
-          return false;
+          return "none" as const;
         });
-        if (!done) continue;
-        room--;
+        if (done === "none") continue;
+        if (done === "corrected") room--;
+        else left++;
         break;
       }
     }
   });
   return left;
 
-  /** Whether the page got a version for what this competitor changed. */
-  async function one(cost: CostContext, purse: CostContext, page: LivePage, rival: NamedRival, stored: readonly Stored[], rivals: readonly NamedRival[], stopped: ReadonlySet<string>): Promise<boolean> {
+  /** Whether the page got a version for what this competitor changed; `late` where its call no longer fits in the step's time. */
+  async function one(cost: CostContext, purse: CostContext, page: LivePage, rival: NamedRival, stored: readonly Stored[], rivals: readonly NamedRival[], stopped: ReadonlySet<string>): Promise<"corrected" | "none" | "late"> {
     const reads = (await Promise.all([...new Map(stored.map((claim) => [urlKey(claim.url), claim.url])).values()].map(async (url) => ({ url, page: await readNow(cost, url) })))).flatMap((read) => (read.page === null ? [] : [{ url: read.url, page: read.page }]));
     const readOf = (claim: Stored) => reads.find((read) => urlKey(read.url) === urlKey(claim.url))?.page;
     const moved = stored.filter((claim) => { const now = readOf(claim); return now !== undefined && checkGrounding({ grounded: { passage: claim.passage, url: claim.url, readAt: new Date(now.readAt) }, sourceText: wordsOf(now) }) !== null; });
-    if (moved.length === 0) return false;
+    if (moved.length === 0) return "none";
     const others = rivals.filter((other) => other.domain !== rival.domain);
     const lines = linesOf(page.words, { theirs: (text) => rivalsNamedIn(text, [rival]).length > 0, others: (text) => namesSite(text, a.whose.name, a.whose.domain) || rivalsNamedIn(text, others).length > 0 });
     const input = { task: JUDGE, competitor: rival.name ?? rival.domain, theirs: reads.map((read) => wordsOf(read.page).slice(0, Math.floor(RIVAL_CHANGE.chars / reads.length))).join("\n"), claims: lines.filter((line) => line.theirs).map((line, i) => ({ i, text: line.text })) };
-    if (input.claims.length === 0 || JSON.stringify(input).length > FACT_CHANGE_CALL.longest) return false;
+    if (input.claims.length === 0 || JSON.stringify(input).length > FACT_CHANGE_CALL.longest) return "none";
+    if (Date.now() + INFERENCE_TIMEOUT_MS.sonnet > a.untilMs) return "late";
     const { llm } = await import("@/lib/llm");
     const answer = await llm(purse, { site: "generate.fact_change", tier: "sonnet", schema: VERDICTS, locale: a.locale, input });
-    if (answer.kind === "unmeasured" || answer.value.found.length === 0) return false;
+    if (answer.kind === "unmeasured" || answer.value.found.length === 0) return "none";
     const verdict = judged(lines, answer.value.found, input.theirs, a.locale.language, moved.flatMap((claim) => claim.sums ?? []));
-    if ("held" in verdict) return (await hold(a.siteId, page, rival, verdict.held), false);
+    if ("held" in verdict) return (await hold(a.siteId, page, rival, verdict.held), "none");
     const changes = verdict.changes.map((change): FactChange => {
       const source = reads.find((read) => plain(wordsOf(read.page)).includes(plain(change.quote))) ?? reads[0]!;
       return { key: hash([a.siteId, rival.domain, "rival", change.old, change.now]), kind: "rival", unit: "", old: [change.old], was: change.was, now: change.quote, url: source.url, readAt: source.page.readAt };
     });
     const before = await setPages(a.siteId, changes.map((change) => change.key)), on = (key: string) => before.get(key)?.find((row) => row.url === page.url);
-    if (changes.some((change) => stopped.has(change.key) || spentOn(on(change.key), a.scanId))) return false;
+    if (changes.some((change) => stopped.has(change.key) || spentOn(on(change.key), a.scanId))) return "none";
     // The longest line first, so one line inside another is not taken for it.
     const mentions = [...verdict.lines].sort((x, y) => y.line.text.length - x.line.text.length).map(({ line, text }): Mention => ({ place: line.place, text: line.text, set: (changes.find((change) => timesIn(line.text, change.old[0]!) > 0) ?? changes[0]!).key, fix: { swap: text } }));
     await claimSets(a.siteId, a.scanId, changes);
     const outcome = await a.correct(page, changes, mentions, Math.max(0, ...changes.map((change) => on(change.key)?.cents ?? 0))), corrected = outcome.outcome === "corrected";
     for (const change of changes) await storePages(a.siteId, change.key, [...(before.get(change.key) ?? []).filter((row) => row.url !== page.url), pageRow({ url: page.url, scanId: a.scanId, key: change.key }, outcome, on(change.key))], corrected ? a.opened : null);
     if (!corrected) await hold(a.siteId, page, rival, outcome.outcome);
-    return corrected;
+    return corrected ? "corrected" : "none";
   }
 }
 
