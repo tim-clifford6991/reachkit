@@ -473,39 +473,6 @@ non-2xx or timeout as down, so the 402 of a Vercel soft-block (2026-11-07), the 
 of a Spend Management pause and the 503 of stale jobs (2026-11-09) or a failed `account/daily` all alert. Nothing else probes production continuously; customers' hosted hosts are
 not watched.
 
-`scripts/deadman.mjs` is a second clock from the box. It is **not installed** and is kept as an
-unused option (owner 2026-11-09). It probes `reachkit.app/` and `reachkit.app/api/health`
-and mails `OWNER_EMAILS` through Resend after two failed probes in a
-row; `--test-mail` sends one test mail. To install it, as root, write these two units, then run
-`systemctl daemon-reload && systemctl enable --now rk-deadman.timer`:
-
-```ini
-# /etc/systemd/system/rk-deadman.service
-[Unit]
-Description=ReachKit ops - the product answers 2xx, probed from outside Vercel
-After=network-online.target
-Wants=network-online.target
-[Service]
-Type=oneshot
-User=root
-WorkingDirectory=/root/projects/reachkit
-Environment=HOME=/root
-Environment=PATH=/usr/local/bin:/usr/bin:/bin
-ExecStart=/usr/bin/node /root/projects/reachkit/scripts/deadman.mjs --env-file /root/projects/reachkit/.env.local
-StandardOutput=append:/root/ops/reachkit/log/deadman.log
-StandardError=append:/root/ops/reachkit/log/deadman.log
-
-# /etc/systemd/system/rk-deadman.timer
-[Unit]
-Description=ReachKit ops - probe the product every 2 minutes
-[Timer]
-OnCalendar=*:0/2
-Persistent=true
-AccuracySec=10s
-[Install]
-WantedBy=timers.target
-```
-
 Inside the product the alert is carried by the jobs themselves. One job stopping is caught by the
 others (the 15-minute maintenance tick watches the hourly four, and they watch it). Every job
 stopping is caught by the outage alarm: `/api/health` answers 503 with `reason` `no-runs` or the
