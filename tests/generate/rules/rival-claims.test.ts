@@ -6,6 +6,7 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import type { ContextPack, PackClaim } from "../../../src/lib/generate/pipeline/pack";
 import { admittedClaims, ownPagesFirst } from "../../../src/lib/generate/pipeline/claims";
+import { judged, linesOf } from "../../../src/lib/fact-changes/rival";
 import { comparisonTable } from "../../../src/lib/generate/pipeline/table";
 import type { NamedRival } from "../../../src/lib/generate/rules/rivals";
 
@@ -130,4 +131,18 @@ describe.each(PANEL)("rival claims for $kind", (c) => {
     const only = comparisonTable({ ...STORED, claims: [...claims.filter((each) => each.passage === c.scoped.quote), other], products: [{ domain: c.rival.domain, pages: [] }, { domain: "other.example", pages: [] }] }, 2);
     expect(only!.markdown).toContain(`${c.scoped.plan}: [${c.scoped.quote}]`);
   });
+});
+
+it("a competitor's new price reaches only its own line: the business's, another plan's and a yearly price hold the live page", () => {
+  const made = (body: string, now = "£19", quote = "Starter costs £19 a month") => {
+    const lines = linesOf({ title: "", heading: null, description: null, faq: [], body }, { theirs: (text) => text.includes("Acme"), others: (text) => text.includes("Our Shop") });
+    const i = lines.filter((line) => line.theirs).findIndex((line) => line.text.includes("£15"));
+    const done = judged(lines, [{ i, verdict: "changed", old: "£15", new: now, quote }], `${quote}.`, "en");
+    return "held" in done ? "held" : done.lines.map((line) => line.text);
+  };
+  expect(made("## Acme\n\nStarter is £15 a month.")).toEqual(["Starter is £19 a month."]);
+  expect(made("## Acme\n\nStarter is £15 a month.\n\nAn extra seat is £15 a month.")).toBe("held");
+  expect(made("## Acme\n\n- Price: £15 a month\n\n## Our Shop\n\n- Price: £15 a month")).toBe("held");
+  expect(made("## Acme or Our Shop\n\n| | Our Shop | Acme |\n| --- | --- | --- |\n| Price | £15 a month | £12 a month |")).toBe("held");
+  expect(made("## Acme\n\nStarter is £15 a month.", "£150", "Starter costs £150 a year")).toBe("held");
 });

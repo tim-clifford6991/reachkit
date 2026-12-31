@@ -8,6 +8,7 @@ import { withCostContext, type CostContext } from "@/lib/costs";
 import { DRAFT_POLICY_VERSION } from "@/lib/generate/cost";
 import { waitingVersion } from "@/lib/generate/edit-live";
 import { urlKey } from "@/lib/generate/links/select";
+import { MONTH_RE, NOT_NOW_AFTER_RE, NOT_NOW_BEFORE_RE, YEAR_RE } from "@/lib/generate/price";
 import { fetchPage, RESEARCH_READ_SOURCE, type ReadPage } from "@/lib/generate/pipeline/read-page";
 import { checkGrounding } from "@/lib/generate/rules/grounding";
 import { namedRivals, rivalsNamedIn, type NamedRival } from "@/lib/generate/rules/rivals";
@@ -22,7 +23,7 @@ import { opsEventRead, replaceOpsEvent } from "@/lib/ops/events";
 import { escapeRegExp } from "@/lib/regexp";
 import type { PageOutcome } from "./correct";
 import { hash, type FactChange } from "./detect";
-import type { LiveWords, Mention, Place, Whose } from "./match";
+import { paidPrices, type LiveWords, type Mention, type Place, type Whose } from "./match";
 import { claimSets, pageRow, rivalPagesCorrected, setPages, setsHeld, spentOn, storePages } from "./store";
 
 const JUDGE = [
@@ -36,27 +37,35 @@ const JUDGE = [
 const VERDICTS = z.strictObject({ found: z.array(z.strictObject({ i: z.number().int(), verdict: z.enum(["changed", "over"]), old: z.string(), new: z.string(), quote: z.string() })) });
 type Finding = z.infer<typeof VERDICTS>["found"][number];
 
-/** One line of a live page, and whether it speaks of the competitor (`theirs`) or of another company (`others`). */
+/** One line of a live page, and whether it speaks of the competitor (`theirs`) or of another company (`others`). `foreign`: its
+ *  parts that are only another company's: a table cell in that company's column, or the whole line where it names no one else. */
 interface Line {
   place: Place;
   text: string;
   theirs: boolean;
   others: boolean;
+  foreign: string[];
 }
 
 const NUMBER_RE = /\d+(?:[.,]\d+)*/g;
 const numbersIn = (text: string): string[] => text.match(NUMBER_RE) ?? [];
 const plain = (text: string): string => text.replace(/\*\*/g, "").replace(/\s+/g, " ").trim().toLowerCase();
-const currencyOf = (text: string): string => (text.match(/[£$€]|usd|eur|gbp/gi) ?? []).join("").toLowerCase();
+const SIGNS: Readonly<Record<string, string>> = { usd: "$", eur: "€", gbp: "£" };
+const currencyOf = (text: string): string => (text.match(/[£$€]|usd|eur|gbp/gi) ?? []).map((mark) => SIGNS[mark.toLowerCase()] ?? mark).join("");
+/** A figure however it is written: "1,200" and "1200", "29" and "29.00". */
+const amountOf = (figure: string): string => figure.replace(/[.,](?=\d{3}(?!\d))/g, "").replace(/[.,]00?$/, "").replace(",", ".");
 
 /** A live page's lines: each speaks of whom it names, or whom the heading over it names. */
 export function linesOf(words: LiveWords, names: { theirs: (text: string) => boolean; others: (text: string) => boolean }): Line[] {
   const said = (text: string) => ({ theirs: names.theirs(renderOf(text)), others: names.others(renderOf(text)) });
   let under = { theirs: false, others: false };
+  let columns: { theirs: boolean; others: boolean }[] | null = null;
   const line = (place: Place, text: string): Line => {
-    const own = said(text);
+    const own = said(text), heads = columns ?? [], cells = place === "body" && text.startsWith("|") ? text.split("|") : null;
+    const anothers = own.others && !own.theirs ? [text] : (cells ?? []).filter((_cell, at) => heads[at]?.others === true && !heads[at]?.theirs);
+    columns = cells === null ? null : (columns ?? cells.map(said));
     if (/^#/.test(text)) under = own;
-    return { place, text, theirs: own.theirs || under.theirs, others: own.others || (under.others && !own.theirs) };
+    return { place, text, theirs: own.theirs || under.theirs, others: own.others || (under.others && !own.theirs), foreign: anothers };
   };
   const body = words.body.split("\n").map((text) => text.trim()).filter((text) => text !== "" && !text.startsWith(":::") && !/^\|[\s|:-]+$/.test(text)).map((text) => line("body", text));
   under = { theirs: false, others: false };
@@ -64,25 +73,49 @@ export function linesOf(words: LiveWords, names: { theirs: (text: string) => boo
   return [...body, ...faq, ...(["title", "heading", "description"] as const).flatMap((place) => (words[place] ? [line(place, words[place])] : []))];
 }
 
+/** What each price of these figures between two places of a text is paid in and per: "£ month", "£ " where nothing says, "£ ?"
+ *  where it may be either of two or is no price charged now. */
+function paidAs(text: string, figures: readonly string[], language: Language, from = 0, to = text.length): string[] {
+  const all = figuresIn(text, language, true).filter((figure) => figure.kind === "price");
+  return [...new Set(all.map((figure) => figure.key))].flatMap((unit) => paidPrices(text, unit, language)).filter((price) => price.at >= from && price.at < to && numbersIn(price.raw).some((value) => figures.includes(value))).map((price) => {
+    const end = price.at + price.raw.length, rest = text.slice(end, all.find((figure) => figure.at > price.at)?.at).split(/[.!?;|]\s/)[0]!;
+    if (NOT_NOW_BEFORE_RE.test(text.slice(0, price.at).replace(/\p{Sc}\s?$/u, "")) || NOT_NOW_AFTER_RE.test(text.slice(end))) return `${price.key} ?`;
+    // "for the year" names its period in words of its own.
+    const word = ["", "?"].includes(price.per) ? rest.match(/\p{L}+/gu)?.find((each) => MONTH_RE.test(each) || YEAR_RE.test(each)) : undefined;
+    return `${price.key} ${word === undefined ? price.per : MONTH_RE.test(word) ? "month" : "year"}`;
+  });
+}
+
+/** A quote among the words that stand around it, which may give the period it leaves out. */
+function around(quote: string, theirs: string): { text: string; from: number; to: number } {
+  const text = theirs.replace(/\*\*/g, "").replace(/\s+/g, " "), from = text.toLowerCase().indexOf(plain(quote)), to = from + plain(quote).length;
+  const before = /(?:\S+\s+){0,6}\S*$/.exec(text.slice(0, from))![0], after = /^\S*(?:\s+\S+){0,6}/.exec(text.slice(to))![0];
+  return { text: text.slice(from - before.length, to + after.length), from: before.length, to: before.length + to - from };
+}
+
 /** Why code refuses a named change, or `null` for one it makes. */
-function refused(one: Finding, line: string, theirs: string): string | null {
+function refused(one: Finding, line: string, theirs: string, language: Language): string | null {
   if (one.verdict === "over") return "over";
   if (one.old === "" || !line.includes(one.old)) return "old not in the line";
   if (one.new === "" || one.old === one.new) return "no new value";
   if (one.quote === "" || !plain(theirs).includes(plain(one.quote))) return "quote not theirs";
   if (currencyOf(one.old) !== currencyOf(one.new)) return "another currency";
-  if (currencyOf(one.old) !== "" && currencyOf(one.quote) !== "" && !currencyOf(one.quote).includes(currencyOf(one.old)[0]!)) return "quote in another currency";
-  const said = numbersIn(one.quote);
-  if (numbersIn(one.new).length === 0) return "no figure";
-  if (numbersIn(one.new).some((value) => !said.includes(value))) return "figure not in the quote";
-  return numbersIn(one.old).every((value) => said.includes(value)) ? "old still stands" : null;
+  const said = numbersIn(one.quote), next = numbersIn(one.new);
+  if (next.length === 0) return "no figure";
+  if (next.some((value) => !said.includes(value))) return "figure not in the quote";
+  if (numbersIn(one.old).every((value) => said.includes(value))) return "old still stands";
+  if (inOurWords(one.old, one.new) === null) return "other words";
+  // A price is one on both sides, in one currency and paid per the same, or it is not touched.
+  const now = around(one.quote, theirs), ours = paidAs(renderOf(line), numbersIn(one.old), language), its = paidAs(now.text, next, language, now.from, now.to);
+  if (currencyOf(one.old) === "") return ours.length + its.length > 0 ? "a price without its currency" : null;
+  return ours.length === 0 || its.length === 0 || new Set([...ours, ...its]).size > 1 || ours[0]!.endsWith("?") ? "another currency or period" : null;
 }
 
-/** The new value in the page's own words where the two differ in their figures alone. */
-function inOurWords(old: string, now: string): string {
+/** The new value in the page's own words, or `null` where the two differ in more than their figures. */
+function inOurWords(old: string, now: string): string | null {
   const shape = (text: string) => plain(text.replace(NUMBER_RE, "#")), next = numbersIn(now);
   let at = 0;
-  return shape(old) === shape(now) ? old.replace(NUMBER_RE, () => next[at++]!) : now;
+  return shape(old) === shape(now) ? old.replace(NUMBER_RE, () => next[at++]!) : null;
 }
 
 /** A value as it stands whole: "£15" is not in "£159", nor "7 engine" in "17 engines". */
@@ -96,14 +129,13 @@ interface Change {
   was: string;
 }
 
-/** What one answer makes of a page: each value to change and each line as it then stands, or why the page is left. A price
- *  is the same wherever it stands; a count only where it was named. A line that names another company too is changed only
- *  where the answer named it and the value stands in it once. `sums` are amounts worked out from an old value. */
+/** What one answer makes of a page: each value to change and each line as it then stands, or why the page is left. A value
+ *  is changed only in a line the answer named, where it stands once and in no other company's part. `sums` are amounts worked out from an old value. */
 export function judged(lines: readonly Line[], found: readonly Finding[], theirs: string, language: Language, sums: readonly string[] = []): { held: string } | { changes: Change[]; lines: { line: Line; text: string }[] } {
   const claims = lines.filter((line) => line.theirs), values = new Map<string, Change & { at: Set<number> }>();
   for (const one of found) {
-    const line = claims[one.i]?.text ?? "", why = refused(one, line, theirs), now = inOurWords(one.old, one.new), held = values.get(one.old);
-    if (why !== null) return { held: why };
+    const line = claims[one.i]?.text ?? "", why = refused(one, line, theirs, language), now = inOurWords(one.old, one.new), held = values.get(one.old);
+    if (why !== null || now === null) return { held: why ?? "other words" };
     if (held !== undefined && held.now !== now) return { held: "two new values" };
     values.set(one.old, held ?? { old: one.old, now, quote: one.quote, was: line, at: new Set() });
     values.get(one.old)!.at.add(one.i);
@@ -112,7 +144,7 @@ export function judged(lines: readonly Line[], found: readonly Finding[], theirs
   const all = [...values.values()].sort((x, y) => y.old.length - x.old.length);
   // Swapped in one go, so a price that became another plan's old one is not changed twice.
   const swapped = claims.map((line, i) => {
-    const mine = all.filter((value) => value.at.has(i) || (currencyOf(value.old) !== "" && !line.others));
+    const mine = all.filter((value) => value.at.has(i));
     return mine.length === 0 ? line.text : line.text.replace(new RegExp(mine.map((value) => whole(value.old)).join("|"), "gu"), (old) => values.get(old)!.now);
   });
   const stated = (texts: readonly string[]) => new Set(texts.flatMap((text) => figuresIn(text, language, true).flatMap((figure) => figure.values.map((value) => `${figure.kind}|${figure.key}|${value}`))));
@@ -120,10 +152,11 @@ export function judged(lines: readonly Line[], found: readonly Finding[], theirs
   const stands = (text: string, but: ReadonlySet<string>) => all.some((value) => !but.has(value.old) && timesIn(text, value.old) > 0) || [...stated([text])].some((figure) => was.has(figure) && !but.has(figure));
   const news = new Set([...next, ...all.map((value) => value.now)]);
   for (const [i, line] of claims.entries()) {
-    if (all.some((value) => value.at.has(i) && (timesIn(line.text, value.old) === 0 || (line.others && timesIn(line.text, value.old) > 1)))) return { held: "unclear whose value" };
-    if (stands(swapped[i]!, news)) return { held: "old value left" };
+    if (all.some((value) => value.at.has(i) && (timesIn(line.text, value.old) !== 1 || line.foreign.some((part) => timesIn(part, value.old) > 0)))) return { held: "unclear whose value" };
+    // A new value that is also another's old one may stand only in a line that was changed.
+    if (stands(swapped[i]!, swapped[i] === line.text ? new Set() : news)) return { held: "old value left" };
     // The correction finds a line by its words, so one that stands inside another is not told apart.
-    if (swapped[i] !== line.text && lines.some((each) => each.text !== line.text && each.text.includes(line.text))) return { held: "unclear which line" };
+    if (swapped[i] !== line.text && lines.some((each) => (each.text !== line.text || !each.theirs) && each.text.includes(line.text))) return { held: "unclear which line" };
   }
   if (lines.some((line) => !line.theirs && !line.others && stands(line.text, new Set()))) return { held: "old value elsewhere" };
   if (lines.some((line) => sums.some((sum) => timesIn(line.text, sum) > 0))) return { held: "a sum of the old value" };
@@ -235,15 +268,19 @@ export async function correctRivalFacts(a: Step): Promise<number> {
     if (answer.kind === "unmeasured" || answer.value.found.length === 0) return "none";
     const verdict = judged(lines, answer.value.found, input.theirs, a.locale.language, moved.flatMap((claim) => claim.sums ?? []));
     if ("held" in verdict) return (await hold(a.siteId, page, rival, verdict.held), "none");
-    const changes = verdict.changes.map((change): FactChange => {
-      const source = reads.find((read) => plain(wordsOf(read.page)).includes(plain(change.quote))) ?? reads[0]!;
-      return { key: hash([a.siteId, rival.domain, "rival", change.old, change.now]), kind: "rival", unit: "", old: [change.old], was: change.was, now: change.quote, url: source.url, readAt: source.page.readAt };
-    });
+    const sets = new Map<string, FactChange>();
+    for (const change of verdict.changes) {
+      const source = reads.find((read) => plain(wordsOf(read.page)).includes(plain(change.quote))) ?? reads[0]!, now = numbersIn(change.now);
+      // By its currency and the figures that moved, so one change is one stop however a page words it.
+      const moves = numbersIn(change.old).flatMap((value, at) => (value === now[at] ? [] : [`${amountOf(value)}>${amountOf(now[at]!)}`])), key = hash([a.siteId, rival.domain, "rival", currencyOf(change.old), ...moves]), held = sets.get(key);
+      sets.set(key, held === undefined ? { key, kind: "rival", unit: "", old: [change.old], was: change.was, now: change.quote, url: source.url, readAt: source.page.readAt } : { ...held, old: [...held.old, change.old] });
+    }
+    const changes = [...sets.values()];
     const before = await setPages(a.siteId, changes.map((change) => change.key)), on = (key: string) => before.get(key)?.find((row) => row.url === page.url);
     // The customer's no to a change holds on every page of the site.
     if (changes.some((change) => stopped.has(change.key) || before.get(change.key)?.some((row) => row.pressed !== undefined) || spentOn(on(change.key), a.scanId))) return "none";
     // The longest line first, so one line inside another is not taken for it.
-    const mentions = [...verdict.lines].sort((x, y) => y.line.text.length - x.line.text.length).map(({ line, text }): Mention => ({ place: line.place, text: line.text, set: (changes.find((change) => timesIn(line.text, change.old[0]!) > 0) ?? changes[0]!).key, fix: { swap: text } }));
+    const mentions = [...verdict.lines].sort((x, y) => y.line.text.length - x.line.text.length).map(({ line, text }): Mention => ({ place: line.place, text: line.text, set: (changes.find((change) => change.old.some((old) => timesIn(line.text, old) > 0)) ?? changes[0]!).key, fix: { swap: text } }));
     await claimSets(a.siteId, a.scanId, changes);
     const outcome = await a.correct(page, changes, mentions, Math.max(0, ...changes.map((change) => on(change.key)?.cents ?? 0))), corrected = outcome.outcome === "corrected";
     for (const change of changes) await storePages(a.siteId, change.key, [...(before.get(change.key) ?? []).filter((row) => row.url !== page.url), pageRow({ url: page.url, scanId: a.scanId, key: change.key }, outcome, on(change.key))], corrected ? a.opened : null);
