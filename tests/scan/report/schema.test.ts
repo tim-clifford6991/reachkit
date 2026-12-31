@@ -1,64 +1,7 @@
-// tests/scan/report/schema.test.ts
-//
-// WO-280 `## Test plan` (carried verbatim from WO-254) — the column,
-// constraint and index assertions BP-012 `## Data model delta` and
-// decision 1 name, asserted against a live, migrated scratch database.
-//
-// **Substrate note (owner ruling, 2026-09-03; Docker unavailable on this
-// host, mirroring `tests/measure/
-// verdict/constraint.test.ts`'s own mechanism):** resets and re-applies
-// the baseline plus this WO's own `*_scans_current.sql` against native
-// PostgreSQL 18 at `127.0.0.1:5432`, database `reachkit_scratch`, via
-// `psql` spawned from `child_process`. RLS is not under test here (this
-// migration adds none), so `00000000000002_rls.sql` is not applied.
-//
-// **Run this file with `--no-file-parallelism`** alongside the rest of
-// `vitest.config.ts`'s `db` project — all reset and rebuild the same
-// physical `public` schema on the one scratch database `supabase db
-// reset` would otherwise give each an isolated instance of.
-// `vitest.config.ts` is outside this work order's file plan (rule 2); this
-// file is folded into that project's `LIVE_SCHEMA_TESTS` list, the one
-// declared place both the `db` project's `include` and the `node`
-// project's `exclude` read from (WO-283).
-import path from "node:path";
+// The current-report pointer, its columns and `store_current_report`, against the whole schema on a live database.
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import {
-  psql,
-  psqlRows,
-} from "../../db/substrate";
+import { psql, psqlRows, resetSchema, applyMigrations } from "../../db/substrate";
 
-const REPO_ROOT = path.resolve(import.meta.dirname, "../../..");
-const BASELINE_MIGRATION = path.join(REPO_ROOT, "supabase/migrations/00000000000001_baseline.sql");
-const CURRENT_MIGRATION = path.join(
-  REPO_ROOT,
-  "supabase/migrations/20260904110000_scans_current.sql"
-);
-// Issue #25's write half. `store_current_report` reads `finished_at`, so
-// the free-path migration that adds it is applied here too.
-const FREEPATH_MIGRATION = path.join(REPO_ROOT, "supabase/migrations/00000000000005_scans_freepath.sql");
-const FLIP_MIGRATION = path.join(
-  REPO_ROOT,
-  "supabase/migrations/20260905120000_scans_current_flip.sql"
-);
-// The constraint that ties `scans.score` to the blob's own verdict arm, so
-// the flip is exercised against the shape the row really has.
-const VERDICT_MIGRATION = path.join(REPO_ROOT, "supabase/migrations/20260904100000_scans_verdict.sql");
-// Issue #449 — `scans.cost_cents` becomes `numeric(12,4)` and
-// `store_current_report` takes its cost as `numeric`, so a pass that spent
-// a fraction of a cent stores what it spent. Applied last: it drops and
-// recreates the function `FLIP_MIGRATION` declares.
-const SCANS_MONEY_MIGRATION = path.join(
-  REPO_ROOT,
-  "supabase/migrations/20260910090100_scans_money.sql"
-);
-// Issue #479 — `stopped_reason` gains `site_unreadable`: a pass whose home
-// document was refused ends saying so, never `complete`.
-const STOPPED_REASON_MIGRATION = path.join(
-  REPO_ROOT,
-  "supabase/migrations/20260911090000_scans_stopped_reason.sql"
-);
-
-/** One tuple-only row per line, `|`-separated columns — easy to split. */
 /** Runs `sql` and returns whether it raised (never throws itself). */
 function raises(sql: string): boolean {
   try {
@@ -69,24 +12,9 @@ function raises(sql: string): boolean {
   }
 }
 
-function resetSchema(): void {
-  psql([
-    "-v",
-    "ON_ERROR_STOP=1",
-    "-c",
-    "drop schema public cascade; create schema public; grant usage on schema public to anon, authenticated, service_role;",
-  ]);
-}
-
 beforeAll(() => {
   resetSchema();
-  psql(["-v", "ON_ERROR_STOP=1", "-f", BASELINE_MIGRATION]);
-  psql(["-v", "ON_ERROR_STOP=1", "-f", FREEPATH_MIGRATION]);
-  psql(["-v", "ON_ERROR_STOP=1", "-f", CURRENT_MIGRATION]);
-  psql(["-v", "ON_ERROR_STOP=1", "-f", VERDICT_MIGRATION]);
-  psql(["-v", "ON_ERROR_STOP=1", "-f", FLIP_MIGRATION]);
-  psql(["-v", "ON_ERROR_STOP=1", "-f", SCANS_MONEY_MIGRATION]);
-  psql(["-v", "ON_ERROR_STOP=1", "-f", STOPPED_REASON_MIGRATION]);
+  applyMigrations();
 });
 
 afterAll(() => {

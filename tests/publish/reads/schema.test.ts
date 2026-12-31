@@ -23,21 +23,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { psql, psqlRows } from "../../db/substrate";
-
-const MIGRATIONS = path.resolve(import.meta.dirname, "../../../supabase/migrations");
-const APPLIED = [
-  "00000000000001_baseline.sql",
-  "00000000000002_rls.sql",
-  "20260922120000_publications_reads.sql",
-  "20261019170000_publications_search_ladder.sql",
-  "20261122160000_publications_reads_visits_clicks.sql",
-  "20261122170000_publications_weeks.sql",
-  "20261122180000_publications_reads_own_fetch.sql",
-  "20261206120000_publications_reads_own_fetch_ledger.sql",
-];
-// The ledger's own chain is not applied here; the read rule needs only these three of its columns.
-const LEDGER = "create table fetches (site_id uuid, source text not null, created_at timestamptz not null);";
+import { psql, psqlRows, resetSchema, applyMigrations } from "../../db/substrate";
 
 function raises(sql: string): boolean {
   try {
@@ -46,15 +32,6 @@ function raises(sql: string): boolean {
   } catch {
     return true;
   }
-}
-
-function resetSchema(): void {
-  psql([
-    "-v",
-    "ON_ERROR_STOP=1",
-    "-c",
-    "drop schema public cascade; create schema public; grant usage on schema public to anon, authenticated, service_role;",
-  ]);
 }
 
 function one(sql: string): string {
@@ -78,16 +55,16 @@ function makeSiteWithPage(userId: string, domain: string): { siteId: string; pag
     `insert into scans (site_id, domain, tier, status) values ('${siteId}', '${domain}', 'deep', 'done') returning id;`
   );
   const opportunityId = one(
-    `insert into opportunities (site_id, scan_id, type, family, target_query, proposed_slug, title) ` +
-      `values ('${siteId}', '${scanId}', 'answer_page', 'write', 'a query', 'a-slug', 'A title') returning id;`
+    `insert into opportunities (site_id, scan_id, type, family, target_query, proposed_slug, title, target_ref, fit_band, effort, evidence, acceptance) ` +
+      `values ('${siteId}', '${scanId}', 'answer_page', 'write', 'a query', 'a-slug', 'A title', 'ref', 'winnable', 0.5, '{"family":"write"}', '{"check":"c"}') returning id;`
   );
   const draftId = one(
     `insert into drafts (opportunity_id, site_id, state, title) ` +
       `values ('${opportunityId}', '${siteId}', 'published', 'A page') returning id;`
   );
   const pageId = one(
-    `insert into publications (draft_id, site_id, destination, live_url, published_at, mode) ` +
-      `values ('${draftId}', '${siteId}', 'hosted', 'https://content.${domain}/a-slug', now(), 'autopilot') returning id;`
+    `insert into publications (draft_id, site_id, destination, live_url, published_at) ` +
+      `values ('${draftId}', '${siteId}', 'hosted', 'https://content.${domain}/a-slug', now()) returning id;`
   );
   return { siteId, pageId };
 }
@@ -124,8 +101,7 @@ let OTHER = { siteId: "", pageId: "" };
 
 beforeAll(() => {
   resetSchema();
-  psql(["-v", "ON_ERROR_STOP=1", "-c", LEDGER]);
-  for (const file of APPLIED) psql(["-v", "ON_ERROR_STOP=1", "-f", path.join(MIGRATIONS, file)]);
+  applyMigrations();
   OWNER_ID = makeUser("owner-921@example.com");
   OTHER_ID = makeUser("other-921@example.com");
   OWNED = makeSiteWithPage(OWNER_ID, "owned-921.example.com");
@@ -192,7 +168,7 @@ describe("the roll-up: one cell per site, page, day, engine and reason", () => {
 
   it("a ChatGPT fetch is our own only on a day the ledger holds a ChatGPT ask for the site; a pass day alone is not", () => {
     const passDay = one(`select (min(created_at) at time zone 'UTC')::date from scans where site_id = '${OWNED.siteId}';`);
-    psql(["-v", "ON_ERROR_STOP=1", "-c", `insert into fetches values ('${OWNED.siteId}', 'ai_optimization/chat_gpt/llm_scraper', '2026-09-25T23:59:00Z');`]);
+    psql(["-v", "ON_ERROR_STOP=1", "-c", `insert into fetches (scan_id, source, cache_key, policy_version, cost_cents, reserved_cents, payload, created_at) select id, 'ai_optimization/chat_gpt/llm_scraper', 'k', 1, 0, 0, '{}', '2026-09-25T23:59:00Z' from scans where site_id = '${OWNED.siteId}';`]);
     for (const day of [passDay, "2026-09-25"]) {
       for (const engine of ["chatgpt", "claude", "perplexity"]) count(OWNED.siteId, OWNED.pageId, day, engine, "answer_fetch", 100_000);
     }

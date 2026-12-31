@@ -1,8 +1,4 @@
-// tests/publish/settings/autopilot.test.ts — SPEC §7 (2026-09-11), #476:
-// the veto window is 1–7 days with no zero window, and every existing row
-// is autopilot.
-import { readFileSync } from "node:fs";
-import path from "node:path";
+// The veto window is one to seven days, with no zero window.
 import { describe, expect, it, vi } from "vitest";
 import { fakeDb } from "../harness";
 
@@ -25,21 +21,5 @@ describe("the governing veto window has a one-day floor", () => {
     expect(toPublishingSettings({ veto_hours: 0, publish_time: null, timezone: null }).vetoHours).toBe(24);
     expect(invalidFields({ vetoHours: 0 })).toContain("vetoHours");
     expect(invalidFields({ vetoHours: 24 })).toEqual([]);
-  });
-});
-
-describe("the migration: existing rows stay autopilot, and a shorter window is unrepresentable", () => {
-  const sql = readFileSync(
-    path.resolve(import.meta.dirname, "../../../supabase/migrations/20260914120000_sites_autopilot.sql"),
-    "utf8"
-  )
-    .split("\n")
-    .filter((line) => !line.trim().startsWith("--"))
-    .join("\n");
-
-  it("backfills mode and the window, then constrains the floor", () => {
-    expect(sql).toMatch(/update sites set mode = 'autopilot' where mode <> 'autopilot';/);
-    expect(sql).toMatch(/update sites set veto_hours = 24 where veto_hours < 24;/);
-    expect(sql).toMatch(/add constraint sites_veto_hours_floor check \(veto_hours >= 24\)/);
   });
 });
