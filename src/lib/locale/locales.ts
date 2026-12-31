@@ -17,27 +17,28 @@ export type Language = keyof typeof LANGUAGES;
 
 /**
  * The supported countries. `location` is the search vendor's own name for
- * the country (DataForSEO `location_name`), and `language` the one language
- * the country is measured in.
+ * the country (DataForSEO `location_name`), and `languages` what a site there
+ * can have its pages in: the country's own first, the one the vendor keeps
+ * its search volumes in.
  *
  * The signals a home page is read by sit beside it: the country domain's
  * endings, the dialling prefix, the currency marks that belong to this
  * country alone, and the names an address spells it with.
  */
 export const COUNTRIES = Object.freeze({
-  US: Object.freeze({ location: "United States", language: "en", tlds: ["us"], phone: null, currency: ["USD", "US$"], names: ["United States", "USA"] }),
-  GB: Object.freeze({ location: "United Kingdom", language: "en", tlds: ["uk"], phone: "44", currency: ["£", "GBP"], names: ["United Kingdom", "England", "Scotland", "Wales", "Northern Ireland"] }),
-  IE: Object.freeze({ location: "Ireland", language: "en", tlds: ["ie"], phone: "353", currency: [], names: ["Ireland", "Éire"] }),
-  AU: Object.freeze({ location: "Australia", language: "en", tlds: ["au"], phone: "61", currency: ["AUD", "A$", "AU$"], names: ["Australia"] }),
-  CA: Object.freeze({ location: "Canada", language: "en", tlds: ["ca"], phone: null, currency: ["CAD", "C$", "CA$"], names: ["Canada"] }),
-  DE: Object.freeze({ location: "Germany", language: "de", tlds: ["de"], phone: "49", currency: [], names: ["Deutschland", "Germany"] }),
-  AT: Object.freeze({ location: "Austria", language: "de", tlds: ["at"], phone: "43", currency: [], names: ["Österreich", "Austria"] }),
-  CH: Object.freeze({ location: "Switzerland", language: "de", tlds: ["ch"], phone: "41", currency: ["CHF"], names: ["Schweiz", "Switzerland", "Suisse", "Svizzera"] }),
+  US: Object.freeze({ location: "United States", languages: ["en"], tlds: ["us"], phone: null, currency: ["USD", "US$"], names: ["United States", "USA"] }),
+  GB: Object.freeze({ location: "United Kingdom", languages: ["en"], tlds: ["uk"], phone: "44", currency: ["£", "GBP"], names: ["United Kingdom", "England", "Scotland", "Wales", "Northern Ireland"] }),
+  IE: Object.freeze({ location: "Ireland", languages: ["en"], tlds: ["ie"], phone: "353", currency: [], names: ["Ireland", "Éire"] }),
+  AU: Object.freeze({ location: "Australia", languages: ["en"], tlds: ["au"], phone: "61", currency: ["AUD", "A$", "AU$"], names: ["Australia"] }),
+  CA: Object.freeze({ location: "Canada", languages: ["en"], tlds: ["ca"], phone: null, currency: ["CAD", "C$", "CA$"], names: ["Canada"] }),
+  DE: Object.freeze({ location: "Germany", languages: ["de", "en"], tlds: ["de"], phone: "49", currency: [], names: ["Deutschland", "Germany"] }),
+  AT: Object.freeze({ location: "Austria", languages: ["de", "en"], tlds: ["at"], phone: "43", currency: [], names: ["Österreich", "Austria"] }),
+  CH: Object.freeze({ location: "Switzerland", languages: ["de", "en"], tlds: ["ch"], phone: "41", currency: ["CHF"], names: ["Schweiz", "Switzerland", "Suisse", "Svizzera"] }),
 } as const satisfies Record<string, CountryRow>);
 
 interface CountryRow {
   location: string;
-  language: Language;
+  languages: readonly [Language, ...Language[]];
   tlds: readonly string[];
   phone: string | null;
   currency: readonly string[];
@@ -76,18 +77,20 @@ export interface Locale {
 /** What a site with no signal is measured in. */
 export const DEFAULT_LOCALE: Locale = Object.freeze({ country: "US", language: "en" });
 
+const languagesOf = (country: Country): readonly Language[] => COUNTRIES[country].languages;
+
 export const SUPPORTED_LOCALES: readonly Locale[] = Object.freeze(
-  (Object.keys(COUNTRIES) as Country[]).map((country) => Object.freeze({ country, language: COUNTRIES[country].language }))
+  (Object.keys(COUNTRIES) as Country[]).flatMap((country) => languagesOf(country).map((language) => Object.freeze({ country, language })))
 );
 
-/** The supported countries measured in `language`, by name, in list
+/** The supported countries a site can have pages in `language` for, by name, in list
  *  order: what the landing says ReachKit measures, read from the same rows. */
 export function countriesMeasuredIn(
   language: Language,
-  countries: Readonly<Record<string, { location: string; language: string }>> = COUNTRIES
+  countries: Readonly<Record<string, { location: string; languages: readonly string[] }>> = COUNTRIES
 ): string[] {
   return Object.values(countries)
-    .filter((row) => row.language === language)
+    .filter((row) => row.languages.includes(language))
     .map((row) => row.location);
 }
 
@@ -109,11 +112,14 @@ export function isLanguage(value: unknown): value is Language {
  *  on the list. A stored row is read through this, never trusted. */
 export function localeOf(country: unknown, language: unknown): Locale | null {
   if (!isCountry(country) || !isLanguage(language)) return null;
-  return COUNTRIES[country].language === language ? { country, language } : null;
+  return languagesOf(country).includes(language) ? { country, language } : null;
 }
 
-/** The pair a country is measured in, whatever language a page for it is written in. */
-export const measuredPair = (country: Country): Locale => ({ country, language: COUNTRIES[country].language });
+/** The language of a country's own sites and of its search volumes. */
+export const ownLanguage = (country: Country): Language => COUNTRIES[country].languages[0];
+
+/** The pair a country is measured in for pages in `language`: the country's own language where that pair is not on the list, or none is given. */
+export const measuredPair = (country: Country, language?: string | null): Locale => localeOf(country, language) ?? { country, language: ownLanguage(country) };
 
 /** `"DE/de"`: how a locale is written in a cache key, a form value and a log. */
 export function localeKey(locale: Locale): string {
@@ -161,7 +167,7 @@ const LANGUAGE_HOME: Readonly<Record<string, string>> = Object.freeze({
  *  a supported country's row, else the language whose home it is. India
  *  writes in English as much as in Hindi, so it is not read either way. */
 export function homeLanguageOf(country: string): string | null {
-  if (isCountry(country)) return COUNTRIES[country].language;
+  if (isCountry(country)) return ownLanguage(country);
   if (country === "IN") return null;
   return Object.entries(LANGUAGE_HOME).find(([, home]) => home === country)?.[0] ?? null;
 }
@@ -171,6 +177,8 @@ export function homeLanguageOf(country: string): string | null {
 export interface LocaleReading {
   country: string | null;
   language: string | null;
+  /** The language is only the page's `lang`, which many site builders leave at English. */
+  tagOnly?: true;
 }
 
 /** A reading held to the list. `fellBack` is what the site said that is not measured — the one line
@@ -186,9 +194,9 @@ export interface ResolvedLocale {
 /**
  * The supported locale a reading is measured in.
  *
- * A pair on the list is itself. A supported country read in another
- * language is measured in that country's own language, and says what
- * language the site read as. A German page whose country is not on the
+ * A pair on the list is itself, unless only its `lang` says the language. A
+ * supported country read in any other language is measured in that country's
+ * own, and says what language the site read as. A German page whose country is not on the
  * list is read in Germany. Anything else falls back to the nearest
  * supported country in English, and says what it fell back from. A reading
  * that says nothing is the United States in English, and that is no
@@ -200,9 +208,9 @@ export function resolveLocale(reading: LocaleReading): ResolvedLocale {
   if (country === null && language === null) return { locale: DEFAULT_LOCALE, fellBack: null };
 
   if (isCountry(country)) {
-    const own = COUNTRIES[country].language;
-    // Rivals and answers are country-specific: a supported country keeps its market, in its own language.
-    return { locale: { country, language: own }, fellBack: language === null || language === own ? null : { country: null, language } };
+    // Rivals and answers are country-specific: a supported country keeps its market, in the site's language where that pair is on the list.
+    const locale = measuredPair(country, reading.tagOnly === true ? null : language);
+    return { locale, fellBack: language === null || language === locale.language ? null : { country: null, language } };
   }
   if (language === "en" && country === null) return { locale: DEFAULT_LOCALE, fellBack: null };
   if (language === "de") {

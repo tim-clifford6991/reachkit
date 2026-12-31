@@ -17,7 +17,7 @@
 // would hide the very state [the] validator exists to prevent from ever being stored", so this
 // module validates nothing and the screen renders what is there.
 import type { WritingVoice } from "@/lib/generate/voice/register";
-import { DEFAULT_LOCALE, SUPPORTED_LOCALES, localeKey, localeOf, type Locale, type Place } from "@/lib/locale/locales";
+import { DEFAULT_LOCALE, SUPPORTED_LOCALES, isCountry, localeKey, localeOf, measuredPair, type Locale, type Place } from "@/lib/locale/locales";
 import type { DestinationView } from "@/lib/publish/types";
 import { recordForHost, type DnsRecord } from "@/lib/publish/setup/cards";
 import type { ACCOUNT_NOTE_KEYS } from "@/lib/account/identity/notes";
@@ -240,7 +240,7 @@ function pairOfTag(tag: string): Locale | null {
   const [language, region] = tag.toLowerCase().split("-");
   if (region === undefined || language === undefined) return null;
   const country = region.toUpperCase();
-  return language === "und" ? (SUPPORTED_LOCALES.find((each) => each.country === country) ?? null) : localeOf(country, language);
+  return language === "und" ? (isCountry(country) ? measuredPair(country) : null) : localeOf(country, language);
 }
 
 /** Every pair on the list, the measured one and the ones the site declares

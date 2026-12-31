@@ -199,6 +199,11 @@ describe("every call is made in the site's own country and language, from a clos
     expect(task(US)).toMatchObject({ location_name: "United States", language_code: "en", depth: 10 });
     expect(task(DE)).toMatchObject({ location_name: "Germany", language_code: "de", depth: 10 });
     expect(task(GB)).toMatchObject({ location_name: "United Kingdom", language_code: "en", depth: 10 });
+    // English pages in Germany: the results are asked in English, and the volumes are Germany's one stored set.
+    const english = { country: "DE", language: "en" } as const;
+    expect(task(english)).toMatchObject({ location_name: "Germany", language_code: "en" });
+    expect(JSON.parse(transport.buildRequest({ path: "/v3/dataforseo_labs/google/keyword_overview/live", mode: "live", locale: english }).body)[0]).toMatchObject({ location_name: "Germany", language_code: "de" });
+    expect([transport.localeCacheKey(english), transport.volumeCacheKey(english), transport.volumeCacheKey(DE)]).toEqual(["Germany|en", "Germany|de", "Germany|de"]);
   });
 
   it("a location, a language or a depth in the caller's own fields is dropped — the locale is the only way in", () => {
@@ -218,7 +223,7 @@ describe("every call is made in the site's own country and language, from a clos
     const build = (locale: unknown) => () =>
       transport.buildRequest({ path: "/v3/dataforseo_labs/google/keyword_overview/live", mode: "live", locale: locale as never, fields: {} });
     expect(build({ country: "FR", language: "fr" })).toThrow(/not on the list/);
-    expect(build({ country: "DE", language: "en" })).toThrow(/not on the list/);
+    expect(build({ country: "GB", language: "de" })).toThrow(/not on the list/);
     expect(build(null)).toThrow(/not on the list/);
   });
 

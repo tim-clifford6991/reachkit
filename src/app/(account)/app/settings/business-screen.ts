@@ -4,7 +4,7 @@ import { BATTERY } from "@/lib/config/constants";
 import { nextDueAfter } from "@/lib/scan/weekly/week";
 import { copy } from "@/lib/presentation/copy";
 import type { BusinessItem, BusinessList, BusinessProfile } from "@/lib/site-profile/business/types";
-import { COUNTRIES, localeFromKey } from "@/lib/locale/locales";
+import { COUNTRIES, LANGUAGES, localeFromKey } from "@/lib/locale/locales";
 import { shownPlace } from "@/lib/locale/place";
 import { FOUNDER_QUESTIONS, type FounderAnswers, type KnowledgeBase } from "@/lib/site-profile/knowledge/types";
 import { formatDate, formatShortDay, SHELL_LOCALE } from "../_shell/format";
@@ -157,7 +157,7 @@ function businessCard(input: BusinessScreenInput): BusinessScreen["business"] {
   const { business } = input;
   const { market, locale, domain } = input.site.settings;
   const pair = localeFromKey(locale.current);
-  const where = [market.place === null ? copy("settings.market.place.none") : shownPlace(market.place), pair === null ? "" : COUNTRIES[pair.country].location];
+  const where = [market.place === null ? copy("settings.market.place.none") : shownPlace(market.place), ...(pair === null ? [] : [COUNTRIES[pair.country].location, copy("settings.market.where.language", { language: LANGUAGES[pair.language].name })])];
   return {
     domain,
     name: input.site.name,

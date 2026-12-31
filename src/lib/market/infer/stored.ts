@@ -2,9 +2,8 @@
 // the column: the passes and setup write conclusions through it, and the founder's saves set the
 // overrides through it.
 import { dbAdmin, type Database, type Json, type TablesUpdate } from "@/lib/db";
-import type { Locale } from "@/lib/locale/locales";
 import { areaOf, placeOf, placeText, samePlace, type ServingArea } from "@/lib/locale/place";
-import { DEFAULT_LOCALE, isCountry } from "@/lib/locale/locales";
+import { DEFAULT_LOCALE, isCountry, ownLanguage, type Locale } from "@/lib/locale/locales";
 import { isBusinessKind } from "@/lib/market/kinds";
 import { mayMoveTo } from "@/lib/test-customer/mark";
 import { registrableDomain } from "../rivals/domains";
@@ -306,8 +305,11 @@ export async function answeredArea(site: SiteMarket, answer: string): Promise<{ 
   const place = placeOf(answer);
   const held = site.stored.area;
   if (held !== undefined && samePlace(held.place, place)) return { area: { ...held, by: "founder" }, same: true };
-  const listed = place === null ? null : await (await import("@/lib/locale/towns")).townNamed(isCountry(site.country) ? site.country : DEFAULT_LOCALE.country, answer);
-  if (listed === null) return { area: { place, by: "founder" }, same: false };
+  const country = isCountry(site.country) ? site.country : DEFAULT_LOCALE.country;
+  const town = place === null ? null : await (await import("@/lib/locale/towns")).townNamed(country, answer);
+  if (town === null) return { area: { place, by: "founder" }, same: false };
+  // The list's own name is the English one, which a site with English pages says: Munich, not München.
+  const listed = site.language === ownLanguage(country) || site.language !== "en" ? town : { ...town, name: placeOf(town.location.replace(/\s*\(.*?\)/, ""))?.name ?? town.name };
   return { area: { place: listed, by: "founder", located: true }, same: listed.location === held?.place?.location };
 }
 

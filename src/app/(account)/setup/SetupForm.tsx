@@ -11,6 +11,7 @@ import { Clock4, ExternalLink } from "lucide-react";
 import { GUARANTEE_DAYS, OFFER_BOOKING_URL, OFFER_CALL_MINUTES, PRICE_EUR_CENTS } from "@/lib/config/constants";
 import { euros } from "@/lib/account/offer/launch";
 import { Surface } from "@/ui/layout";
+import { localeFromKey } from "@/lib/locale/locales";
 import { fill } from "@/lib/presentation/copy/fill";
 import type { SetupWords } from "./words";
 import { SiteCard } from "./SiteCard";
@@ -38,6 +39,8 @@ const REFUSAL_COPY = {
 
 type Refusal = "not_a_place" | keyof typeof ADDRESS_REFUSAL | keyof typeof REFUSAL_COPY;
 const isAddress = (refusal: Refusal): refusal is keyof typeof ADDRESS_REFUSAL => refusal in ADDRESS_REFUSAL;
+
+const countryOf = (locale: string) => localeFromKey(locale)?.country;
 
 /** The next step. An internal route name. */
 const CONNECT_PATH = "/setup/connect";
@@ -145,7 +148,8 @@ export function SetupForm(p: { model: SetupScreenModel; words: SetupWords }): Re
               setLocale={(value) => {
                 setLocale(value);
                 // A place belongs to its country: another country's is read again, and one typed before any was chosen stands.
-                if (shown.locale !== "") setPlace(value === read.locale ? undefined : null);
+                const country = countryOf(value);
+                if (shown.locale !== "" && country !== countryOf(shown.locale)) setPlace(country === countryOf(read.locale) ? undefined : null);
               }}
               place={shown.place}
               setPlace={(value) => {

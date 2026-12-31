@@ -75,9 +75,9 @@ export const businessWords = () =>
     "settings.business.title", "settings.business.group.buyers", "settings.business.group.offer", "settings.business.job", "settings.knowledge.from-you",
     "settings.knowledge.lead", "settings.knowledge.things.lead", "settings.market.domain", "settings.market.refused.held.yours",
     "settings.market.category.starts-now", "settings.market.domain.starts-now", "settings.market.domain.unchanged",
-    "settings.market.category.unchanged", "settings.market.category.cleared", "settings.market.where.country", "settings.market.where.lead",
+    "settings.market.category.unchanged", "settings.market.category.cleared", "settings.market.where.country", "settings.market.where.pages", "settings.market.where.lead",
     "settings.market.where.results", "settings.market.place.none", "settings.market.place.unchanged", "settings.market.overridden", "settings.market.consequence.market",
-    "setup.locale.option", "setup.locale.unread", "setup.place.finding", "setup.place.found", "setup.place.label", "setup.place.unlisted", "app.locale.also-serves.one", "app.locale.also-serves",
+    "setup.locale.unread", "setup.place.finding", "setup.place.found", "setup.place.label", "setup.place.unlisted", "app.locale.also-serves.one", "app.locale.also-serves",
   ]);
 export type BusinessWords = ReturnType<typeof businessWords>;
 

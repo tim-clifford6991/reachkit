@@ -27,14 +27,14 @@ import { siteScan } from "@/lib/scan/report";
 import { websiteResolves } from "@/lib/site-address";
 import type { RivalSet } from "../setup/rivals";
 import { registrableDomain } from "../rivals/domains";
-import { DEFAULT_LOCALE, isCountry, localeKey, type Country, type Locale, type Place } from "@/lib/locale/locales";
-import { areaOf, placeOf, type ServingArea } from "@/lib/locale/place";
+import { DEFAULT_LOCALE, isCountry, isLanguage, localeKey, type Country, type Language, type Locale, type Place } from "@/lib/locale/locales";
+import { areaOf, placeOf, placeText, type ServingArea } from "@/lib/locale/place";
 import { readStoredLocale } from "@/lib/locale/site";
 import { answeredArea, markRivalsOverridden, readSiteMarket, sameName, writeSiteMarket, type SiteMarket } from "../infer/stored";
 
 /** The answers every number is a measurement *of*; the publishing settings are not — they decide when a
  *  page goes out, not what the numbers mean. */
-export type ChangeKind = "domain" | "category" | "rivals" | "country" | "place";
+export type ChangeKind = "domain" | "category" | "rivals" | "country" | "language" | "place";
 
 export interface DeclaredAnswers {
   domain: string;
@@ -48,8 +48,10 @@ export interface DeclaredAnswers {
    * suggestion-clearing at setup), not the stored answer's. Inventing an origin on read would be a
    * fact this product does not have. */
   rivals: readonly string[];
-  /** Where its buyers are; absent where nothing is stored. Each country has one language. */
+  /** Where its buyers are; absent where nothing is stored. */
   country?: Country;
+  /** The language of its pages. */
+  language?: Language;
   /** Where it serves and whose answer that is; absent where nothing has said. */
   area?: ServingArea;
 }
@@ -58,8 +60,9 @@ export interface MeasuredAnswers {
   domain: string;
   category: string | null;
   rivals: readonly string[];
-  /** The country it was measured in; absent for the default. */
+  /** The country and language it was measured in; absent for the default. */
   country?: Country;
+  language?: Language;
   /** The country a guessed pass read off the site's listing and stored for the next one. */
   listingReads?: Country;
   /** The city or area it was measured in; absent for the whole country. */
@@ -103,7 +106,7 @@ export class NoSuchSiteError extends Error {
 export async function declaredAnswers(siteId: string): Promise<DeclaredAnswers> {
   const { data, error } = await dbAdmin()
     .from("sites")
-    .select("domain, category, competitors, country, market")
+    .select("domain, category, competitors, country, language, market")
     .eq("id", siteId)
     .limit(1);
   if (error !== null) throw new Error(`declaredAnswers: ${error.message}`);
@@ -116,6 +119,7 @@ export async function declaredAnswers(siteId: string): Promise<DeclaredAnswers> 
     category: sameName(row.category, "") ? null : row.category,
     rivals: storedDomains(row.competitors),
     ...(isCountry(row.country) ? { country: row.country } : {}),
+    ...(isLanguage(row.language) ? { language: row.language } : {}),
     ...(area === null ? {} : { area }),
   };
 }
@@ -127,6 +131,7 @@ interface CurrentScanRow {
   category: unknown;
   rivals: unknown;
   country: unknown;
+  language: unknown;
   listing: unknown;
   place: { name?: unknown; region?: unknown } | null;
   measuredAt: unknown;
@@ -165,7 +170,7 @@ function measuredAtOf(at: unknown, createdAt: string): Date {
  */
 export async function measuredAnswers(siteId: string): Promise<MeasuredAnswers | null> {
   const row = await siteScan<CurrentScanRow>(
-    "id, domain, created_at, category:report->measuredCategory, rivals:report->presence->rivals, country:report->locale->country, listing:report->locale->listingReads, place:report->locale->place, measuredAt:report->verdict->measuredAt",
+    "id, domain, created_at, category:report->measuredCategory, rivals:report->presence->rivals, country:report->locale->country, language:report->locale->language, listing:report->locale->listingReads, place:report->locale->place, measuredAt:report->verdict->measuredAt",
     siteId
   );
   if (row === undefined) return null;
@@ -180,6 +185,7 @@ export async function measuredAnswers(siteId: string): Promise<MeasuredAnswers |
     category: typeof row.category === "string" ? row.category : null,
     rivals: reportRivals(row.rivals),
     ...(isCountry(row.country) ? { country: row.country } : {}),
+    ...(isLanguage(row.language) ? { language: row.language } : {}),
     ...(isCountry(row.listing) ? { listingReads: row.listing } : {}),
     ...(place === null ? {} : { place }),
     at: measuredAtOf(row.measuredAt, row.created_at),
@@ -271,14 +277,17 @@ export async function saveCategory(a: { siteId: string; category: string }): Pro
   return { ok: true, changed: true };
 }
 
-/** The country and language the site is measured and written in. Its market, terms and town were read in the old pair; a town the customer
- *  gave stays, to be looked up in the new country. */
+/** The country and language the site is measured and written in. Its market and terms were read in the old pair. The town stands while
+ *  the country does, under its name in the new language; in a new country only one the customer gave stays, to be looked up there. */
 export async function saveLocale(a: { siteId: string; locale: Locale }): Promise<Saved> {
   if (localeKey((await readStoredLocale(a.siteId)) ?? DEFAULT_LOCALE) === localeKey(a.locale)) return { ok: true, changed: false };
   const site = await siteMarketOf(a.siteId);
   const { area } = site.stored;
   const place = placeOf(area?.place?.name, area?.place?.region);
-  await writeSiteMarket(a.siteId, { stored: unconcluded(site, area?.by === "founder" ? { place, by: "founder" } : undefined), locale: a.locale });
+  let kept: ServingArea | undefined = area?.by === "founder" ? { place, by: "founder" } : undefined;
+  if (site.country === a.locale.country)
+    kept = kept === undefined || place === null ? area : (await answeredArea({ ...site, language: a.locale.language, stored: unconcluded(site, undefined) }, placeText(place))).area;
+  await writeSiteMarket(a.siteId, { stored: unconcluded(site, kept), locale: a.locale });
   return { ok: true, changed: true };
 }
 

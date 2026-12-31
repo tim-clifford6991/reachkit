@@ -4,7 +4,7 @@
 import type { AccessCause } from "@/lib/account/billing";
 import { REMEASURE, TIMING } from "@/lib/config/constants";
 import { dbAdmin, type Database } from "@/lib/db";
-import { DEFAULT_LOCALE } from "@/lib/locale/locales";
+import { DEFAULT_LOCALE, isCountry, ownLanguage } from "@/lib/locale/locales";
 import type { SiteMarket } from "@/lib/market/infer/stored";
 import { parseDomain } from "../domain";
 import { STAGES } from "../stages";
@@ -240,13 +240,15 @@ export async function remeasureChanged(a: { siteId: string; scanId: string; befo
   const now = await readSiteMarket(a.siteId);
   if (a.before === null || now === null) return null;
   const { oneScan } = await import("../report");
-  const pass = await oneScan<{ stopped_reason: string | null; category: string | null; country: string | null; listing: string | null }>(
-    "stopped_reason, category:report->>measuredCategory, country:report->locale->>country, listing:report->locale->>listingReads", "id", a.scanId);
+  const pass = await oneScan<{ stopped_reason: string | null; category: string | null; country: string | null; language: string | null; listing: string | null }>(
+    "stopped_reason, category:report->>measuredCategory, country:report->locale->>country, language:report->locale->>language, listing:report->locale->>listingReads", "id", a.scanId);
   // A name the customer gave since is still unmeasured, though a later step of this pass may have concluded a market under it.
   const renamed = now.stored.categoryOverridden && ![a.before.category, pass?.category].some((name) => sameName(name, now.category));
   if (now.stored.current !== null && !renamed) return null;
-  // A pass stores the country it read for a site that had none; that is no change of the customer's. A report naming none was measured in the default.
-  const own = a.before.country === null && [pass?.country ?? DEFAULT_LOCALE.country, pass?.listing, null].includes(now.country);
+  // A pass stores the country and language it read for a site that had none; that is no change of the customer's. A report naming none was measured in the default.
+  const listing = pass?.listing;
+  const own = a.before.country === null && (now.country === null || (now.country === (pass?.country ?? DEFAULT_LOCALE.country) && now.language === (pass?.language ?? now.language)) ||
+    (isCountry(listing) && now.country === listing && now.language === ownLanguage(listing)));
   const before = own ? { ...a.before, country: now.country, language: now.language } : a.before;
   if (measuredAlike(now, before) || pass?.stopped_reason === "spend_ceiling") return null;
   return startRemeasure({ siteId: a.siteId, domain: now.domain, remeasureOf: a.scanId });

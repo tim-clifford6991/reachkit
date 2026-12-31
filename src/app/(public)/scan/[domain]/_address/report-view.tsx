@@ -10,7 +10,7 @@ import { Surface } from "@/ui/layout";
 import { flowOpen, turned } from "@/lib/free-page/turn";
 import { copy, type CopyKey } from "@/lib/presentation/copy";
 import type { ScoreFactorName } from "@/lib/measure/score";
-import { COUNTRIES, isCountry, isLanguage, measuredLocale } from "@/lib/locale/locales";
+import { isCountry, isLanguage, localeOf, measuredLocale, measuredPair } from "@/lib/locale/locales";
 import { countryOfDomain } from "@/lib/locale/read";
 import { localeOfReport, type StoredReport } from "@/lib/scan/report";
 import type { CanonicalDomain } from "@/lib/scan/domain";
@@ -225,7 +225,7 @@ function MeasuredInLine(p: { report: StoredReport }): React.JSX.Element | null {
         ...where,
         readLanguage: named(fellBack.language ?? measured.language, languages),
         readCountry: named(fellBack.country, countries),
-        ownLanguage: named(COUNTRIES[fellBack.country].language, languages),
+        ownLanguage: named(measuredPair(fellBack.country, fellBack.language ?? measured.language).language, languages),
       })
     );
   }
@@ -233,14 +233,10 @@ function MeasuredInLine(p: { report: StoredReport }): React.JSX.Element | null {
   const language = fellBack.language === null || isLanguage(fellBack.language) ? null : named(fellBack.language, languages);
   if (country === null && language === null) {
     if (!isLanguage(fellBack.language) || fellBack.language === measured.language) return null;
-    return line(
-      copy("report.locale.pair-fell-back", {
-        ...where,
-        readLanguage: named(fellBack.language, languages),
-        readCountry: where.country,
-        ownLanguage: named(COUNTRIES[measured.country].language, languages),
-      })
-    );
+    const read = { ...where, readLanguage: named(fellBack.language, languages) };
+    // Measured in the country's own language, though its pages can be in the site's.
+    if (localeOf(measured.country, fellBack.language) !== null) return line(copy("report.locale.pair-offered", read));
+    return line(copy("report.locale.pair-fell-back", { ...read, readCountry: where.country, ownLanguage: named(measuredPair(measured.country).language, languages) }));
   }
   const unmeasured = country !== null && language !== null ? copy("report.locale.site.pair", { country, language }) : (country ?? language ?? "");
   return line(copy("report.locale.fell-back", { ...where, unmeasured }));

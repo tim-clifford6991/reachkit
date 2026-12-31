@@ -59,9 +59,11 @@ export function pendingChanges(a: {
   }
 
   // A country the pass itself read off the listing and stored is no change of the customer's.
-  const { country } = a.declared, measuredIn = a.measured.country ?? DEFAULT_LOCALE.country;
+  const { country, language } = a.declared, measuredIn = a.measured.country ?? DEFAULT_LOCALE.country;
   if (country !== undefined && country !== measuredIn && country !== a.measured.listingReads) {
     changes.push({ kind: "country", declared: country, measured: measuredIn });
+  } else if (country === measuredIn && language !== undefined && a.measured.language !== undefined && language !== a.measured.language) {
+    changes.push({ kind: "language", declared: language, measured: a.measured.language });
   }
 
   // Only the customer's own answer is a change; a place a pass read is that pass's.

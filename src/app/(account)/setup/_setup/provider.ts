@@ -164,7 +164,7 @@ export async function readLocaleFor(domain: string): Promise<string> {
   const report = await storedReportFor(domain);
   if (report?.locale !== undefined) return localeKey((await import("@/lib/scan/report")).localeOfReport(report));
   const page = await freePageFor(domain);
-  if (page !== null) return localeKey(measuredPair(page.page.business.country));
+  if (page !== null) return localeKey(measuredPair(page.page.business.country, page.page.business.language));
   const fromAddress = readLocale({ domain, html: null });
   return fromAddress.basis === "default" ? "" : localeKey(fromAddress.locale);
 }

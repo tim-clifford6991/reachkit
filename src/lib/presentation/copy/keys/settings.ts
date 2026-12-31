@@ -122,6 +122,8 @@ export const SETTINGS_COPY = Object.freeze({
   "settings.market.where": "Where you sell",
   "settings.market.where.lead": "A change here starts one new check. Another within seven days waits for Monday’s check.",
   "settings.market.where.country": "Country",
+  "settings.market.where.pages": "Language of your pages",
+  "settings.market.where.language": "Pages in {language}",
   "settings.market.where.results": "Older results stay, with their dates.",
   "settings.market.place.none": "Nationwide or online",
   "settings.market.place.unchanged": "Saved. That’s your current answer, so nothing changed.",

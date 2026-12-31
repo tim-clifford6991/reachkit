@@ -91,8 +91,10 @@ describe("reading a site's country and language", () => {
     });
   });
 
-  it("a supported country keeps its market, in its own language, whatever its page reads as", () => {
-    expect(resolveLocale({ country: "DE", language: "en" })).toEqual({ locale: { country: "DE", language: "de" }, fellBack: { country: null, language: "en" } });
+  it("a supported country keeps its market, in the site's own language where that is offered there", () => {
+    expect(resolveLocale({ country: "DE", language: "en" })).toEqual({ locale: { country: "DE", language: "en" }, fellBack: null });
+    // A builder's leftover `lang` over too few words to read says nothing of the site.
+    expect(readLocale({ domain: "example.de", html: page({ lang: "en", body: "<p>Roggenbrot</p>" }) }).locale).toEqual({ country: "DE", language: "de" });
     expect(resolveLocale({ country: "DE", language: null })).toEqual({ locale: { country: "DE", language: "de" }, fellBack: null });
     expect(resolveLocale({ country: "CH", language: "fr" })).toEqual({ locale: { country: "CH", language: "de" }, fellBack: { country: null, language: "fr" } });
     // A supported language in a supported country that does not use it: the country's own language, as before.
@@ -100,8 +102,8 @@ describe("reading a site's country and language", () => {
   });
 
   it("holds every answer to the closed list", () => {
-    expect(SUPPORTED_LOCALES.map((l) => `${l.country}/${l.language}`)).toEqual(["US/en", "GB/en", "IE/en", "AU/en", "CA/en", "DE/de", "AT/de", "CH/de"]);
-    expect(localeOf("DE", "en")).toBeNull();
+    expect(SUPPORTED_LOCALES.map((l) => `${l.country}/${l.language}`)).toEqual(["US/en", "GB/en", "IE/en", "AU/en", "CA/en", "DE/de", "DE/en", "AT/de", "AT/en", "CH/de", "CH/en"]);
+    expect(localeOf("GB", "de")).toBeNull();
     expect(localeOf("FR", "fr")).toBeNull();
     expect(localeOf("CH", "de")).toEqual({ country: "CH", language: "de" });
   });
