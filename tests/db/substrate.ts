@@ -71,15 +71,14 @@ export function psqlRows(sql: string): string[][] {
 }
 
 const MIGRATIONS_DIR = path.resolve(import.meta.dirname, "../../supabase/migrations");
-/** Every migration's file name, in the order they apply. */
-export const MIGRATIONS: readonly string[] = readdirSync(MIGRATIONS_DIR).filter((name) => name.endsWith(".sql")).sort();
 
 export function resetSchema(): void {
   psql(["-v", "ON_ERROR_STOP=1", "-c", "drop schema public cascade; create schema public; grant usage on schema public to anon, authenticated, service_role;"]);
 }
 
-/** One `psql` process for the whole replay: one per file grows past the hook timeout as migrations are added. */
-export function applyMigrations(files: readonly string[] = MIGRATIONS): void {
+/** The whole schema: the starting file, then every later migration in file order, in one `psql` process. */
+export function applyMigrations(): void {
+  const files = readdirSync(MIGRATIONS_DIR).filter((name) => name.endsWith(".sql")).sort();
   psql(["-v", "ON_ERROR_STOP=1", ...files.flatMap((file) => ["-f", path.join(MIGRATIONS_DIR, file)])]);
 }
 

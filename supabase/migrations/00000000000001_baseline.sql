@@ -1,4 +1,4 @@
--- The whole schema, as production holds it. A change is a new file beside this one (docs/RUNBOOK.md §9).
+-- The whole schema, as every migration up to 20261228100000 built it. A change is a new file beside this one (docs/RUNBOOK.md §9).
 
 CREATE EXTENSION IF NOT EXISTS pg_trgm WITH SCHEMA public;
 
