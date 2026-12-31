@@ -19,6 +19,8 @@
 //
 // Every tick also ends, at 0¢, a row no run will finish: a write that was
 // cut off, whose day is then offered again. No page is ever written twice.
+// And it asks of each page waiting in review whether a live page already
+// answers it (`publish/attempt/repeat.ts`).
 //
 // **What makes a second delivery of one tick harmless**. The key: a second delivery of one is
 // refused by the per-site run's idempotency. And behind it, two things in the engine:
@@ -42,6 +44,7 @@ import {
   leftPages,
   missedDays,
   schedulePublish,
+  settleRepeats,
   stopLeftPage,
 } from "@/jobs/engine";
 import { JOB_SUBJECT_CONCURRENCY, LLM_RUN_THROTTLE, TIMING } from "@/lib/config/constants";
@@ -149,6 +152,8 @@ export const draftGenerate: JobDefinition = {
     await alertFirstPages(selection.sites.map((site) => site.siteId), input.now);
     const left = await leftPages(selection.sites.map((site) => site.siteId), input.now);
     const stopped = await fanOut(left, (page) => stopLeftPage(page, input.now));
+    // Before the owed days are read, so a repeat's date is written again this same tick.
+    const repeats = await settleRepeats(selection.sites.map((site) => site.siteId), input.now);
 
     // The window a due page opens is counted from the tick's own hour, so
     // it ends at or before the publish time however late the tick arrived.
@@ -169,12 +174,12 @@ export const draftGenerate: JobDefinition = {
     const unreadable = missed === null || first === null;
     const due = [...dueNow, ...(missed ?? []), ...(first ?? [])];
     // A quiet hour and one that could not read its days must not look alike in the run record.
-    if (due.length === 0 && left.length === 0) {
+    if (due.length === 0 && left.length === 0 && repeats.length === 0) {
       return unreadable ? { outcome: "degraded", subjectId: null, step: "days-unreadable" } : { outcome: "skipped", subjectId: null, reason: "not-due" };
     }
 
     const sent = due.length === 0 ? [] : await sendSubjects(input, due.map((day) => dayEvent(day.site, day, hour)), draftSite);
-    const settled = settle([...stopped, ...sent], null);
+    const settled = settle([...stopped, ...repeats, ...sent], null);
     return unreadable && settled.outcome === "ran" ? { outcome: "degraded", subjectId: null, step: "days-unreadable" } : settled;
   },
 };

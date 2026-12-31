@@ -3,10 +3,17 @@
 import { expect, it, vi } from "vitest";
 import { applyEnvFixture } from "../mail/env-fixture";
 import { __setVendorTransportForTesting } from "../mail/resend-stub";
-import { fakeDb } from "../publish/harness";
+import { report, SCAN_ID, SITE_ID } from "../generate/fixtures";
+import { toolUseMessage } from "../llm/fixtures";
+import { memoryStore, newMemoryState } from "../opportunities/memory-store";
+import { fakeDb, installSiteSpendRpc, installTransitionRpc } from "../publish/harness";
+import { setBillingStore, setOpportunityStore } from "../stores";
+import { payingStore } from "../account/billing/memory-store";
 
 const db = fakeDb();
 vi.mock("@/lib/db", () => ({ dbAdmin: () => db.client, db: () => db.client }));
+const { create } = vi.hoisted(() => ({ create: vi.fn() }));
+vi.mock("@anthropic-ai/sdk", () => ({ default: class { messages = { create }; } }));
 
 applyEnvFixture();
 const { client, sendSubjectEvents, subjectEvents } = await import("../../src/jobs/client");
@@ -141,4 +148,69 @@ it.each([
   for (const hour of ["10", "11"]) await alertFirstPages([site_id], new Date(`2026-12-14T${hour}:07:00Z`));
   __setVendorTransportForTesting(null);
   expect(mails.map((mail) => mail.includes(a.said!))).toEqual(a.said === null ? [] : [true]);
+});
+
+/** A site with one live page and a committed day, and the duplicate check's answers in turn; with none left it names no page. */
+async function dayBesideLive(topics: readonly string[]) {
+  const said: ("repeat" | "cut_off")[] = [], asked: string[] = [], at = new Date("2026-12-14T08:00:00Z"), date = "2026-12-15";
+  create.mockReset().mockImplementation(async (request: { messages: { content: string }[] }) => {
+    const { topics: shown } = JSON.parse(request.messages[0]!.content) as { topics: { i: number; search: string; ask?: true; live?: true }[] }, mine = shown.find((one) => one.ask)!, next = said.shift();
+    asked.push(mine.search);
+    const answer = toolUseMessage({ pairs: next === "repeat" ? [{ i: mine.i, sameAs: shown.find((one) => one.live)!.i }] : [], apart: [] }, 900, 30, "topic-same-question");
+    return next === "cut_off" ? { ...answer, stop_reason: "max_tokens" } : answer;
+  });
+  // `compared` is the mark a weekly pass left on each topic before.
+  const row = (id: string, target_query: string, over: object = {}) => ({ id, site_id: SITE_ID, scan_id: "scan", type: "keyword_page", family: "write", target_query, target_ref: id, title: null, volume: null, evidence: { family: "write", query: target_query, volume: { kind: "unmeasured", reason: "no_data", at: at.toISOString() }, fitFact: null, compared: 2 }, acceptance: { form: "top20", query: target_query }, fit_band: "reach", status: "open", business_fit: 3, cluster_key: id, absorbed_queries: [], ready: true, unready_reason: null, created_at: at.toISOString(), ...over }) as never;
+  const { readOpportunity } = await import("../../src/lib/opportunities/row");
+  const state = newMemoryState({ now: at, rows: topics.map((search, n) => row(`t${n}`, search, { plan_place: n, planned_for: n === 0 ? date : null })) });
+  state.livePages = [{ url: "https://acme.example/live", title: "The live page", publishedAt: at, row: readOpportunity(row("live", "client reporting", { status: "done" })) }];
+  const store = memoryStore(state);
+  setOpportunityStore(store);
+  setBillingStore(payingStore());
+  db.reset();
+  installTransitionRpc(db);
+  installSiteSpendRpc(db);
+  db.rpcs.set("fetches_spend_since", () => 0);
+  db.seed("sites", [{ id: SITE_ID, user_id: "u1", domain: "acme.example", timezone: "UTC", publish_time: "09:00", veto_hours: 24, publishing_enabled: true, do_not_claim: [] }]);
+  db.seed("destinations", [{ id: "dest", site_id: SITE_ID, kind: "hosted", health: "ok", deleted_at: null }]);
+  db.seed("scans", [{ id: SCAN_ID, site_id: SITE_ID, report: report(), created_at: at.toISOString() }]);
+  const { decideDayPage } = await import("../../src/lib/generate");
+  return { said, asked, at, date, state, store, decide: () => decideDayPage({ siteId: SITE_ID, publishDate: date, now: at }) };
+}
+
+it("a topic whose duplicate check is cut off twice gives the day to the next, each asked alone though a pass read it, and a day with no answer says so", async () => {
+  const { said, asked, state, decide } = await dayBesideLive(["fix a dripping tap", "sewer line inspection"]);
+  said.push("cut_off", "cut_off", "cut_off", "cut_off");
+  expect(await decide()).toEqual({ ok: false, because: "unread" });
+  asked.length = 0;
+  said.push("cut_off", "cut_off");
+  expect([await decide(), asked, "asked" in (state.rows[0]!.evidence as object)]).toEqual([{ ok: true, opportunityId: "t1", cents: expect.any(Number) }, ["fix a dripping tap", "fix a dripping tap", "sewer line inspection"], false]);
+});
+
+it("a waiting page a live page has since answered is ended before its publish time and its date decided once more for another topic; unread, it waits", async () => {
+  const { said, asked, at, date, state, store, decide } = await dayBesideLive(["fix a dripping tap", "sewer line inspection"]), later = new Date("2026-12-14T11:00:00Z"), publishAt = new Date("2026-12-15T09:00:00Z");
+  const { settleRepeats } = await import("../../src/jobs/engine"), { dueApprovals } = await import("../../src/lib/publish/attempt/window"), { listHash } = await import("../../src/lib/generate/claims/hash");
+  const page = (id: string, opportunity_id: string) => ({ id, site_id: SITE_ID, opportunity_id, state: "in_review", title: "A page", body_md: "Words.", scheduled_for: date, veto_deadline: publishAt.toISOString(), told: { pair: {} }, transitions: [], meta: {}, claim_check: { state: "passed", listHash: listHash([]), at: at.toISOString() }, hard_rules_passed: true });
+  db.seed("drafts", [page("d0", "t0")]);
+  Object.assign(state.rows[0]!, { status: "queued" });
+  await recordDraftDay({ siteId: SITE_ID, publishDate: date, outcome: "drafted", reason: null, at });
+  const waiting = db.rows("drafts")[0]!, settled = async () => (await settleRepeats([SITE_ID], later)).map((one) => one.ok && one.value), missed = async () => (await missedDays([{ siteId: SITE_ID, publishDate: date, hour: at }])).length;
+  // The live pages cannot be read: nothing goes out, and nothing is ended.
+  setOpportunityStore({ ...store, refreshPages: () => Promise.reject(new Error("timeout")) });
+  expect([await settled(), (await dueApprovals(publishAt)).map((due) => due.held), waiting.state, waiting.scheduled_for]).toEqual([[{ degraded: "repeat:unread" }], ["live_unread"], "in_review", date]);
+  setOpportunityStore(store);
+  // Its customer's own words, and the free page they read, are theirs.
+  for (const meta of [{ first_edited_at: "2026-12-14T09:00:00Z" }, { free_page: true }]) expect([(waiting.meta = meta, await settled()), asked]).toEqual([[], []]);
+  waiting.meta = {};
+  said.push("cut_off", "cut_off");
+  expect([await settled(), waiting.state, await missed()]).toEqual([[{ degraded: "repeat:unread" }], "in_review", 0]);
+  said.push("repeat");
+  expect([await settled(), await settled(), waiting.state, (waiting.transitions as { reason: string }[]).at(-1)!.reason, waiting.scheduled_for, await missed()]).toEqual([[{ done: true }], [], "skipped", "repeats_live_page", null, 1]);
+  expect(await decide()).toMatchObject({ ok: true, opportunityId: "t1" });
+  db.rows("drafts").push(page("d1", "t1"));
+  await recordDraftDay({ siteId: SITE_ID, publishDate: date, outcome: "drafted", reason: null, at: later });
+  const asks = asked.length;
+  expect([await settled(), await missed(), (await dueApprovals(publishAt)).map((due) => [due.draftId, due.held]), asked.length - asks]).toEqual([[], 0, [["d1", undefined]], 0]);
+  setOpportunityStore(null);
+  setBillingStore(null);
 });
