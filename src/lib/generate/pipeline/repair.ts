@@ -139,15 +139,19 @@ function applyEdits(markdown: string, edits: readonly Edit[]): string {
  *  without it (`unchecked`: no check reads the page for that sentence again);
  *  a section whose table answers its heading, `tabled` naming the one code lays later; and the page's closing line.
  *  With `leans` a lost sentence takes only the ones after it that lean on it, and its section stands on what is left.
- *  Where the words just before a paragraph went, up to its heading, what it opens on that leans on them goes as well. */
+ *  Where the words just before a paragraph went, up to its heading, what it opens on that leans on them goes as well,
+ *  never a line that ends in a colon or the page's closing line. */
 function mapSentences(markdown: string, language: Language, fn: (piece: string, heading: boolean) => string | null, tabled?: string, unchecked = false, leans?: (piece: string) => boolean, products: RepairInputs["products"] = []): string {
   // Whether the words just before a block went, whether a lost line led into it, and whether a list or quote stands before it.
   let cut = false, led = false, listed = false;
-  const blocks = sourceBlocksOf(markdown).map((block) => {
+  const source = sourceBlocksOf(markdown);
+  const closing = source.map((block) => !MARKER_RE.test(block.raw) && !TABLE_ROW_RE.test(block.raw.split("\n")[0]!)).lastIndexOf(true);
+  const blocks = source.map((block, at) => {
     const marker = MARKER_RE.exec(block.raw)?.[0] ?? "", level = marker.trim().startsWith("#") ? marker.trim().length : 0;
     const table = TABLE_ROW_RE.test(block.raw.split("\n")[0]!), paragraph = marker === "" && !table, item = !paragraph && !table && level === 0;
     const said = table ? [] : splitSentences(block.raw.slice(marker.length));
-    const stands = paragraph && cut ? said.findIndex((piece) => !leansBack("", wordsOf(piece), language)) : 0;
+    // A line that leads into a list points ahead, to its own list.
+    const stands = paragraph && cut && at !== closing ? said.findIndex((piece) => piece.endsWith(":") || !leansBack("", wordsOf(piece), language)) : 0;
     const from = stands === -1 ? said.length : stands, pieces = said.slice(from);
     const mapped = said.map((piece) => fn(piece, level > 0) ?? (level > 0 ? piece : null)).slice(from);
     // The list or quote a lost line led into goes with it.
@@ -163,7 +167,6 @@ function mapSentences(markdown: string, language: Language, fn: (piece: string, 
     listed = item;
     return { ...block, level, table, paragraph, leant: from > 0, text };
   });
-  const closing = blocks.map((block) => block.paragraph).lastIndexOf(true);
   const edits: Edit[] = [];
   for (let at = 0; at < blocks.length; at++) {
     const block = blocks[at]!, heading = blocks[at - 1];
