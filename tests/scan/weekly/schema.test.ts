@@ -270,7 +270,7 @@ describe("ADR-050 · issue #180 — the weekly selection decides who pays, throu
 
   it("selects a paying site and refuses one whose access has ended", async () => {
     clearRows();
-    const paying = givenSite("paying", "2026-12-31T00:00:00Z");
+    const paying = givenSite("paying", "2099-01-01T00:00:00Z");
     givenSite("ended", "2026-01-01T00:00:00Z");
     const due = await dueSites(MONDAY_0600_UTC);
     expect(due.map((site) => site.siteId)).toEqual([paying]);
@@ -283,7 +283,7 @@ describe("ADR-050 · issue #180 — the weekly selection decides who pays, throu
     // holds: the gate reads neither (REQ-076 c3).
     const [user] = psqlRows(
       `insert into users (email, plan_status, paid_through, cancelled_at) values ` +
-        `('cancelled@example.com', 'canceled', '2026-12-31T00:00:00Z', now()) returning id;`
+        `('cancelled@example.com', 'canceled', '2099-01-01T00:00:00Z', now()) returning id;`
     );
     const [site] = psqlRows(
       `insert into sites (user_id, domain, timezone) values ('${user?.[0]}', 'cancelled.example.com', '${ZONE}') returning id;`
@@ -293,7 +293,7 @@ describe("ADR-050 · issue #180 — the weekly selection decides who pays, throu
 
   it("a week already measured is not selected again, and the gate is still what decided it", async () => {
     clearRows();
-    const paying = givenSite("paying", "2026-12-31T00:00:00Z");
+    const paying = givenSite("paying", "2099-01-01T00:00:00Z");
     expect(await dueSites(MONDAY_0600_UTC)).toHaveLength(1);
 
     psql([
@@ -309,7 +309,7 @@ describe("ADR-050 · issue #180 — the weekly selection decides who pays, throu
   it("a site with no stated zone is never selected, whoever is paying for it", async () => {
     clearRows();
     const [user] = psqlRows(
-      `insert into users (email, plan_status, paid_through) values ('nozone@example.com', 'active', '2026-12-31T00:00:00Z') returning id;`
+      `insert into users (email, plan_status, paid_through) values ('nozone@example.com', 'active', '2099-01-01T00:00:00Z') returning id;`
     );
     psql([
       "-v",
