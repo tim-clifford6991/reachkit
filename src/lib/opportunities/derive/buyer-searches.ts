@@ -84,9 +84,10 @@ export async function writeBuyerSearches(c: CostContext, a: Asking): Promise<str
   return keptOf([...answer.value.problems, ...answer.value.decisions], a.brands, BUYER_SEARCHES.max);
 }
 
-/** Whether a passage only says the market's one buyer again; a buyer that lists several kinds restates none of them. */
-function restatesBuyer(kind: string, buyer: string, locale?: Locale): boolean {
-  if (/[,;&/]|\b(?:and|or|und|oder)\b/i.test(buyer)) return false;
+/** Whether a passage only says the market's one buyer again; where the pages name `several` kinds, a buyer that lists them
+ *  restates none. */
+function restatesBuyer(kind: string, buyer: string, several: boolean, locale?: Locale): boolean {
+  if (several && /[,;&/]|\b(?:and|or|und|oder)\b/i.test(buyer)) return false;
   const words = (text: string) => stemKey(text, locale?.language).split(" ");
   return words(kind).every((word) => words(buyer).includes(word));
 }
@@ -107,7 +108,7 @@ export async function writeKindSearches(c: CostContext, a: Asking & { asked: rea
   if (market === null) return { searches: [], kinds: [] };
   const named = [...new Set(statedIn(a, "audience"))], before = a.asked.map(queryKey);
   const kinds = named
-    .filter((kind) => !restatesBuyer(kind, market.buyer, a.locale))
+    .filter((kind) => !restatesBuyer(kind, market.buyer, named.length > 1, a.locale))
     .sort((x, y) => before.lastIndexOf(queryKey(x)) - before.lastIndexOf(queryKey(y)))
     .slice(0, kindsAffordable(c));
   const answers = await Promise.all(kinds.map((audience) => llm(c, {

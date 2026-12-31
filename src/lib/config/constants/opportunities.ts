@@ -106,8 +106,7 @@ export const BUYER_SEARCHES = Object.freeze({
   max: 16, minProblems: 6, minTasks: 2, minWords: 2, aimWords: 6, coveredMax: 60,
 } as const);
 
-/** The kinds of buyer one pass asks about, the searches kept of each, and the most cents one call reserves: 0.8 to 0.9
- *  measured, 0.4 to 0.7 billed. */
+/** The kinds of buyer one pass asks about, the searches kept of each, and the most cents one call is taken to reserve. */
 export const BUYER_KINDS = Object.freeze({ max: 3, searches: 3, callC: 1.2 } as const);
 
 /** SPEC §6 *Topics by business fit*: `gate`: below it a target is `low_fit`
