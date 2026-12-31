@@ -47,6 +47,10 @@ function openingOf(blocks: readonly Block[]): Paragraph[] {
   return (end === -1 ? rest : rest.slice(0, end)).filter(isParagraph);
 }
 
+/** The page's whole opening as plain words. */
+export const openingTextOf = (markdown: string): string =>
+  openingOf(parseMarkdown(markdown)).map((paragraph) => inlineText(paragraph.children)).join(" ").replace(/\s+/g, " ").trim();
+
 const SENTENCE_ENDS = new RegExp(SENTENCE_END_RE, "gu");
 /** A source as one character, so a sentence is found across it. */
 const SOURCE_MARK = "\uFFFC";

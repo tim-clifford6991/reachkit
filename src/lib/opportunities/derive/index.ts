@@ -29,7 +29,7 @@ import { opportunityStore } from "../store";
 import { workingVersions } from "../rank/kinds";
 import { freedUnscored } from "../rank/points";
 import { persist } from "./persist";
-import { judgeSameQuestion, liveAsk, neverCompared, pairAs as pairOf } from "./same-question";
+import { judgeSameQuestion, liveAngle, liveAsk, neverCompared, pairAs as pairOf } from "./same-question";
 import type { KnownContentGate } from "./known";
 import { writeCandidates } from "./write";
 import { judgeFit, type FitJudgement, type FitSearch } from "./fit";
@@ -435,7 +435,7 @@ export async function deriveOpportunities(c: CostContext, a: DeriveInput): Promi
   const { same: judgedSame, apart: judgedApart, both, stops: judgedStops, read: pairsRead } = await judgeSameQuestion(c, {
     ...judging,
     topics: [...judging.topics, ...stops.keys()],
-    angles: new Map([...[...stops].flatMap(([search, { title }]) => (title === null ? [] : [[search, title] as const])), ...judging.angles]),
+    angles: new Map([...[...stops].flatMap(([search, { title }]) => (title === null ? [] : [[search, title] as const])), ...[...judging.angles].map(([search, title]) => [search, pages.has(search) ? liveAngle(title, pages.get(search)!.markdown) : title] as const)]),
     stopped: new Set(stops.keys()),
     alike,
     searches: [

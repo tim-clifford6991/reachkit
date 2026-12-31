@@ -12,7 +12,7 @@ vi.mock("@anthropic-ai/sdk", () => ({
   },
 }));
 
-const { judgeSameQuestion, liveAsk, SAME_QUESTION_CALL_SITE } = await import(
+const { judgeSameQuestion, liveAngle, liveAsk, SAME_QUESTION_CALL_SITE } = await import(
   "../../../src/lib/opportunities/derive/same-question"
 );
 
@@ -58,12 +58,18 @@ it("asks a long pass in parts, and a part cut off once more in halves, so every 
     const { topics } = JSON.parse(request.messages[0]!.content) as { topics: { i: number; ask?: true }[] };
     const mine = topics.filter((topic) => topic.ask);
     asks.push(mine.length);
-    const answer = toolUseMessage({ pairs: mine.map(({ i }) => ({ i, sameAs: 100 })), apart: [] }, 100, 20, SAME_QUESTION_CALL_SITE);
+    const answer = toolUseMessage({ pairs: mine.map(({ i }) => ({ i, sameAs: 200 })), apart: [] }, 100, 20, SAME_QUESTION_CALL_SITE);
     return asks.length === 1 ? { ...answer, stop_reason: "max_tokens" } : answer;
   });
-  const searches = Array.from({ length: 100 }, (_, n) => `search ${n}`);
+  const searches = Array.from({ length: 200 }, (_, n) => `search ${n}`);
   const { same, read } = await judgeSameQuestion(fakeCost().ctx, { searches, topics: ["the page"] });
-  expect([asks, read.size, same.size]).toEqual([[80, 40, 40, 20], 100, 100]);
+  expect([asks, read.size, same.size]).toEqual([[160, 80, 80, 40], 200, 200]);
+});
+
+it("shows a live page by its title and how its body opens, or by its title alone where there is no body", () => {
+  expect(liveAngle("Fix a tap", ":::answer\nTurn the **water** off [first](https://a.com).\n:::\n\n## Tools\n\nA wrench.")).toBe("Fix a tap - Turn the water off first.");
+  expect(liveAngle("Fix a tap", "a ".repeat(400))).toHaveLength("Fix a tap - ".length + 359);
+  expect([liveAngle("Fix a tap", ""), liveAngle("Fix a tap", undefined)]).toEqual(["Fix a tap", "Fix a tap"]);
 });
 
 it("asks nothing where there is nothing to compare", async () => {
