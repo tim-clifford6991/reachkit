@@ -17,8 +17,8 @@
 // unpublish pings (`publish/destinations/hosted/announce.ts`), so a subscriber hears of a change
 // without polling.
 //
-// **It is in the site's language**: `<language>` is the site's tag, the one the pages state as
-// `inLanguage`, `og:locale` and `<html lang>`, never a fixed English; and its channel's title and
+// **It is in the site's language**: `<language>` is the site's tag, the one the blog's list states,
+// never a fixed English, though a page in it may be older and in another; and its channel's title and
 // description are that language's words. A route handler is not a render, so the language is handed
 // over, not read from `readIn`.
 //

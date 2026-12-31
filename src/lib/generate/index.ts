@@ -34,6 +34,7 @@ import {
 } from "@/lib/opportunities";
 import type { StoredReport } from "@/lib/scan/report";
 import type { CostContext } from "@/lib/costs";
+import { ownLanguage } from "@/lib/locale/locales";
 import { MAX_AUTOMATIC_ATTEMPTS, PIPELINE } from "@/lib/config/constants";
 import { pageTypeOf } from "@/lib/opportunities/page-type";
 import { heldByOlder, isNewPage, liveStanding, repeatsLivePage, type LiveAnswer } from "@/lib/opportunities/derive/same-question";
@@ -342,7 +343,7 @@ async function writePage(a: PageInput & { attempts: number; startedAt?: number }
     // Each top result whole, from the ledger: a stored research row holds only its address, and no request carries its words.
     const adds = pageAdds(async () => {
       const top = await Promise.all((market.topResults ?? []).map((page) => readPage(cost, page.url)));
-      return { top: top.every((page) => page !== null) ? top : null, livePages, facts, knowledge: confirmed.profile?.knowledge, language: locale.language };
+      return { top: top.every((page) => page !== null) ? top : null, livePages, facts, knowledge: confirmed.profile?.knowledge, language: locale.language, spoken: ownLanguage(locale.country) };
     });
     return { pack: packOf(market), links, adds, ...(market.pending === true ? { pending: true as const } : {}) };
   };

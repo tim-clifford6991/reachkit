@@ -158,12 +158,14 @@ function businessCard(input: BusinessScreenInput): BusinessScreen["business"] {
   const { market, locale, domain } = input.site.settings;
   const pair = localeFromKey(locale.current);
   const where = [market.place === null ? copy("settings.market.place.none") : shownPlace(market.place), ...(pair === null ? [] : [COUNTRIES[pair.country].location, copy("settings.market.where.language", { language: LANGUAGES[pair.language].name })])];
+  // Shown whole, since a cut takes the language, which comes last.
+  const placed = where.filter((part) => part !== "").join(SEP);
   return {
     domain,
     name: input.site.name,
     buyers: [
       { id: "category", label: copy("settings.market.your-market"), value: textValue(market.category), change: true },
-      { id: "place", label: copy("settings.market.where"), value: textValue(where.filter((part) => part !== "").join(SEP)), change: true },
+      { id: "place", label: copy("settings.market.where"), value: { kind: "text", text: placed, full: placed }, change: true },
       ...(business === null ? [] : [readList(business.profile, "audienceTerms", copy("settings.business.audienceTerms"))]),
     ],
     unplaced: market.unplaced ? copy("settings.market.place.unplaced") : null,

@@ -51,7 +51,7 @@ function WhereFields(p: { place: string | null; locale: SettingsModel["locale"];
           value={chosen?.country}
           onChange={(event) => {
             const country = event.target.value as Country;
-            setLocale(localeKey(measuredPair(country, chosen?.language)));
+            setLocale(country === held ? p.locale.current : localeKey(measuredPair(country, chosen?.language)));
             setPlace(country === held ? p.place : null);
           }}
         >

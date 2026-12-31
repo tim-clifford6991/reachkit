@@ -1,7 +1,7 @@
 // No more than one publishes in any calendar day, counted in the time zone the customer set, whatever their settings or plan would otherwise allow.
 import "../../generate/env";
 import { readdirSync, readFileSync } from "node:fs";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi, onTestFinished } from "vitest";
 import { fakeDb, installSiteSpendRpc, installTransitionRpc, type Row } from "../harness";
 import { toolUseMessage } from "../../llm/fixtures";
 import { report } from "../../generate/fixtures";
@@ -20,12 +20,14 @@ import { editWins, factsNow, factStopPath, previewFactStop, stopFactChange, stop
 import { corrected } from "@/lib/fact-changes/correct";
 import { changedPages, factChanges, lastTwoReads, type Answer } from "@/lib/fact-changes/detect";
 import { mentionsOn } from "@/lib/fact-changes/match";
+import { countryInstruction } from "@/lib/locale/language";
+import { siteLocale } from "@/lib/locale/site";
 import { connectWaitingFirst, dueApprovals, enterReview, publishDueAt } from "@/lib/publish/attempt/window";
 import { firstPage } from "@/lib/publish/publishable/goes-live";
 import { textRowOf } from "@/lib/measure/text-store";
 import { listHash } from "@/lib/generate/claims/hash";
 import { payingStore } from "../../account/billing/memory-store";
-import { setBillingStore } from "../../stores";
+import { setBillingStore, setSiteLocaleStore } from "../../stores";
 
 const ZONE = "America/New_York";
 
@@ -336,6 +338,17 @@ describe.each(["owner@example.com", "customer@example.com"])("a changed fact's c
     expect(await ceilingRoom("s1", new Date("2026-12-07T15:00:00.000Z"))).toEqual({ room: true });
     await pass("2026-12-08T05:00:00.000Z");
     expect([db.rows("fact_changes").length, versions().length, createMock.mock.calls.length]).toEqual([1, 1, 2]);
+  });
+
+  it.runIf(email !== "owner@example.com")("a live page is corrected in the pair it was written for, though its site now chooses English", async () => {
+    const siteIn = (pair: { country: string; language: string } | null) => setSiteLocaleStore({ read: async () => pair, write: async () => undefined });
+    siteIn({ country: "DE", language: "en" });
+    onTestFinished(() => siteIn(null));
+    const draft = db.rows("drafts")[0]!, meta = draft.meta as { pack: object };
+    draft.meta = { ...meta, pack: { ...meta.pack, locale: { country: "DE", language: "de" } } };
+    await pass("2026-12-07T05:00:00.000Z");
+    const told = createMock.mock.calls.filter(([request]) => request.tools?.[0]?.name === "generate_fact_correct").map(([request]) => JSON.stringify(request.system));
+    expect([await siteLocale("s1"), told]).toEqual([{ country: "DE", language: "en" }, [expect.stringContaining(countryInstruction({ country: "DE", language: "de" }))]]);
   });
 
   // This fixture fails today's battery in the fake world, so its version is brought to where a passing one stands.

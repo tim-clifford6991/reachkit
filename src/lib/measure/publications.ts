@@ -18,6 +18,7 @@ export interface PublicationRow {
   acceptance: unknown;
   drafts: {
     title: string | null;
+    written?: unknown;
     first_edited_at?: unknown;
     scheduled_for?: string | null;
     transitions?: unknown;
@@ -28,7 +29,7 @@ export interface PublicationRow {
 }
 
 const COLUMNS =
-  "id, draft_id, live_url, destination, published_at, unpublished_at, search_reading, acceptance, drafts(title, first_edited_at:meta->first_edited_at, scheduled_for, transitions, correction:meta->correction, opportunities(acceptance, target_query)), sites(language)";
+  "id, draft_id, live_url, destination, published_at, unpublished_at, search_reading, acceptance, drafts(title, written:meta->pack->locale->language, first_edited_at:meta->first_edited_at, scheduled_for, transitions, correction:meta->correction, opportunities(acceptance, target_query)), sites(language)";
 
 interface Read {
   data: PublicationRow[] | null;

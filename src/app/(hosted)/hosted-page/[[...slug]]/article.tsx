@@ -13,7 +13,7 @@ import { readingMinutes, withoutRepeatedTitle } from "./body";
 import { hostOf } from "@/lib/host";
 import { copy, readIn, readerLanguage, readerTag, readingIn } from "@/lib/presentation/copy/reader";
 import { RESULT_DESCRIPTION_MAX } from "@/lib/config/constants";
-import { localeTag } from "@/lib/locale/locales";
+import { localeTag, type Locale } from "@/lib/locale/locales";
 import { siteLocale } from "@/lib/locale/site";
 import {
   guidesBlock,
@@ -76,10 +76,10 @@ export interface Resolved {
 }
 
 /** The business a resolved host belongs to, as its pages draw it. */
-export async function businessOf(site: { siteId: string; domain: string }): Promise<HostedBusiness> {
-  // The blog is read in its site's own language. Said here, where the host is resolved, so the
-  // listing, a page and their metadata all read it.
-  const locale = await siteLocale(site.siteId);
+export async function businessOf(site: { siteId: string; domain: string }, written?: Locale): Promise<HostedBusiness> {
+  // A page is read in the pair it was written for, the listing in its site's. Said here, where the
+  // host is resolved, so the screen and its metadata both read it.
+  const locale = written ?? (await siteLocale(site.siteId));
   readIn(locale.language, localeTag(locale));
   return { ...(await hostedIdentity(site)), domain: site.domain };
 }
@@ -100,7 +100,7 @@ async function loadArticle(host: string, slug: string): Promise<Resolved | null>
   return {
     page,
     others,
-    business: await businessOf(disposition),
+    business: await businessOf(disposition, page.locale),
     retired: await retiredSlugsForSite(disposition.siteId),
     moved: await movedSlugsForSite(disposition.siteId),
     // Always the customer's own domain, and always the page's own address:

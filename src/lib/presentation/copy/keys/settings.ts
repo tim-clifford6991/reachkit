@@ -124,7 +124,7 @@ export const SETTINGS_COPY = Object.freeze({
   "settings.market.where.country": "Country",
   "settings.market.where.pages": "Language of your pages",
   "settings.market.where.language": "Pages in {language}",
-  "settings.market.where.results": "Older results stay, with their dates.",
+  "settings.market.where.results": "Older results stay, with their dates. Pages already live keep their language.",
   "settings.market.place.none": "Nationwide or online",
   "settings.market.place.unchanged": "Saved. That’s your current answer, so nothing changed.",
   "settings.market.place.unplaced": "We couldn’t place this town, so results are for the whole country. Change it to one town and its state or region.",

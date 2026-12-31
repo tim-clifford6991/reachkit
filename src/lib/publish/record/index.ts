@@ -165,6 +165,8 @@ export interface ScheduledPage {
   /** The site-local calendar date the page is for, as stored. */
   readonly scheduledFor: string;
   readonly title: string | null;
+  /** The language it was written in, where its pack names one. */
+  readonly written?: unknown;
   readonly opportunityId: string;
   /** §9's veto window, for the one stage that has one. */
   readonly vetoDeadline: Date | null;
@@ -254,6 +256,7 @@ export async function scheduledPagesFor(a: {
       state,
       scheduledFor: row.scheduled_for!,
       title: row.title,
+      written: (row.meta as { pack?: { locale?: { language?: unknown } } } | null)?.pack?.locale?.language,
       opportunityId: row.opportunity_id,
       vetoDeadline: asDate(row.veto_deadline),
       passed: row.passed,

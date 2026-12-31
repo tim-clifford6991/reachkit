@@ -9,6 +9,7 @@ import { measured } from "@/lib/measure/measured";
 import { googleRead, readingOf, type PageReading } from "@/lib/measure/page-reading";
 import type { Candidate } from "./derive/candidate";
 import { dbAdmin } from "@/lib/db";
+import { measuredLocale, type Language } from "@/lib/locale/locales";
 import { everyRow } from "@/lib/db/rows";
 import { COLUMNS, readOpportunity, type OpportunityRow } from "./row";
 import { FAMILY_OF, isRetarget, type Evidence, type Opportunity, type RefreshCause } from "./types";
@@ -25,6 +26,8 @@ export interface OwnLivePage {
   /** What a link is chosen from: the title and the live body. Absent reads as an untitled, empty page. */
   title?: string;
   markdown?: string;
+  /** The language it was written in; absent reads as English. */
+  language?: Language;
   /** The customer's hold on this page, the one answer every planner and readiness read; absent reads as none. */
   held?: Hold | null;
   /** The first and best place its stored search reading holds, and the weeks Google kept it out of the index. */
@@ -133,6 +136,7 @@ export async function ownLivePages(siteId: string): Promise<OwnLivePage[]> {
       row: readOpportunity(opportunity),
       title: (publication.drafts?.title ?? "").trim(),
       markdown: publication.drafts?.body_md ?? "",
+      language: measuredLocale(meta.pack ?? {}).language,
       held: holdAt({ meta, transitions: publication.drafts?.transitions, url }),
       ...(reading === null ? {} : { reading }),
       ...(shown === null ? {} : { shown: { impressions: shown.impressions, clicks: shown.clicks, indexed: shown.indexed } }),

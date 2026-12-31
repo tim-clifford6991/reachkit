@@ -40,7 +40,7 @@ import { cache } from "react";
 import { now as clock } from "@/lib/config/now";
 import { dbAdmin } from "@/lib/db";
 import { readRecordedFact } from "@/lib/generate/fact";
-import { pageTitle } from "@/lib/presentation/page-title";
+import { writtenTitle } from "@/lib/presentation/page-title";
 import {
   checkedAgainstNothing,
   readRecordedRules,
@@ -92,6 +92,7 @@ interface DraftRow {
   body_md: string | null;
   meta: Record<string, unknown> | null;
   grounded_fact: unknown;
+  written?: unknown;
   sites?: { language: string | null } | null;
   claim_check: unknown;
   rule_failures: unknown;
@@ -105,7 +106,7 @@ interface DraftRow {
 
 /** The one select list. `drafts` carries no credential and this names no column of another account's. */
 const DRAFT_COLUMNS =
-  "id, site_id, opportunity_id, state, title, body_md, meta, grounded_fact, claim_check, rule_failures, veto_deadline, scheduled_for, hard_rules_passed, created_at, transitions, told, sites(language)";
+  "id, site_id, opportunity_id, state, title, body_md, meta, grounded_fact, claim_check, rule_failures, veto_deadline, scheduled_for, hard_rules_passed, created_at, transitions, told, written:meta->pack->locale->language, sites(language)";
 
 /** §9's ten states, as this screen reads them. A row carrying anything else
  *  is a row this screen cannot draw, and it takes the `null` arm rather
@@ -379,7 +380,7 @@ export async function readDraftRow(a: {
   return {
     draftId: row.id,
     title: row.title,
-    shownTitle: pageTitle(row.title, row.sites?.language),
+    shownTitle: writtenTitle(row),
     description: stringAt(row.meta, "description") ?? "",
     faq: storedFaq(row.meta),
     writtenAt: new Date(row.created_at),

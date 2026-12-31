@@ -39,7 +39,7 @@ import { nextDueOn } from "@/lib/scan/weekly";
 import { lastPass } from "@/lib/scan/deep/pass-end";
 import { measuredWeeksOf } from "./week-rows";
 import { localDate } from "./format";
-import { pageTitle } from "@/lib/presentation/page-title";
+import { pageTitle, writtenTitle } from "@/lib/presentation/page-title";
 import type { ComingDay, NextPage, ShellFacts, WaitingPage } from "./model";
 import { spare } from "../_session/demo";
 
@@ -70,7 +70,8 @@ interface DraftStateRow {
 /** A page on its way, with what `goesLive` reads of it. */
 interface ScheduledDraftRow extends DraftStateRow {
   title: string;
-  /** The site's language, which its titles are cased in. */
+  /** The page's own language and its site's, which its title is cased in. */
+  written?: unknown;
   sites?: { language: string | null } | null;
   veto_deadline: string | null;
   passed: boolean | null;
@@ -98,7 +99,7 @@ type When = (row: ScheduledDraftRow) => GoesLive;
 async function waiting(siteId: string, when: When): Promise<{ count: number; review: WaitingPage | null }> {
   const { data, error } = await dbAdmin()
     .from("drafts")
-    .select("id, state, scheduled_for, title, veto_deadline, hard_rules_passed, claim_check, transitions, meta, first:meta->first_page, sites(language)")
+    .select("id, state, scheduled_for, title, veto_deadline, hard_rules_passed, claim_check, transitions, meta, written:meta->pack->locale->language, first:meta->first_page, sites(language)")
     .eq("site_id", siteId)
     .in("state", WAITING_STATES);
   // Unread throws: an empty answer would say nothing needs the customer. The frame alone reads on without it.
@@ -115,7 +116,7 @@ async function waiting(siteId: string, when: When): Promise<{ count: number; rev
     const { at, held } = when(row);
     // A first page does not go live one window after its writing, so its own arrival is kept.
     const arrived = row.first === true ? enteredReviewAt(row.transitions, null) : undefined;
-    return { draftId: row.id, title: pageTitle(row.title, row.sites?.language), goesLiveAt: at, held, ...(arrived === undefined ? {} : { arrived }) };
+    return { draftId: row.id, title: writtenTitle(row), goesLiveAt: at, held, ...(arrived === undefined ? {} : { arrived }) };
   });
   // A page with no time yet sorts last: a time the customer can act before
   // is more urgent than one nobody has set.
@@ -149,7 +150,7 @@ async function blogAddress(siteId: string): Promise<string | null> {
 async function pagesOnTheirWay(siteId: string): Promise<ScheduledDraftRow[]> {
   const { data, error } = await dbAdmin()
     .from("drafts")
-    .select("id, state, scheduled_for, veto_deadline, hard_rules_passed, claim_check, title, transitions, correction:meta->correction, first:meta->first_page, sites(language)")
+    .select("id, state, scheduled_for, veto_deadline, hard_rules_passed, claim_check, title, transitions, correction:meta->correction, written:meta->pack->locale->language, first:meta->first_page, sites(language)")
     .eq("site_id", siteId)
     .in("state", COMING_STATES);
   if (error !== null) throw new Error(`shell: pages on their way — ${error.message}`);
@@ -161,7 +162,7 @@ function nextScheduled(rows: readonly ScheduledDraftRow[], when: When): NextPage
   const pages = rows
     .flatMap((row) => {
       const { at } = when(row);
-      return at === null ? [] : [{ at, title: pageTitle(row.title, row.sites?.language) }];
+      return at === null ? [] : [{ at, title: writtenTitle(row) }];
     })
     .sort((a, b) => a.at.getTime() - b.at.getTime());
   return pages[0] ?? null;
@@ -174,8 +175,8 @@ function comingPage(row: ScheduledDraftRow, today: string, timeZone: string, whe
   const on = row.scheduled_for ?? (at === null ? null : localDate(at, timeZone));
   if (held === "checks" || on === null || (on < today && at === null)) return [];
   return row.state === "planned"
-    ? [{ kind: "topic", on, topic: pageTitle(row.title, row.sites?.language) }]
-    : [{ kind: "page", on, title: pageTitle(row.title, row.sites?.language), at, writing: row.state === "generating" }];
+    ? [{ kind: "topic", on, topic: writtenTitle(row) }]
+    : [{ kind: "page", on, title: writtenTitle(row), at, writing: row.state === "generating" }];
 }
 
 /** Whether the site's own logo is stored: the one column the free scan's
