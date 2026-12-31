@@ -19,9 +19,7 @@ import { correctChangedFacts } from "@/lib/fact-changes"; import { citedFacts } 
 import { editWins, factsNow, factStopPath, previewFactStop, stopFactChange, stopFactSet, weekNotices } from "@/lib/fact-changes/stop";
 import { corrected } from "@/lib/fact-changes/correct";
 import { changedPages, factChanges, lastTwoReads, type Answer } from "@/lib/fact-changes/detect";
-import { mentionsOn } from "@/lib/fact-changes/match";
-import { countryInstruction } from "@/lib/locale/language";
-import { siteLocale } from "@/lib/locale/site";
+import { mentionsOn } from "@/lib/fact-changes/match"; import { countryInstruction } from "@/lib/locale/language";
 import { connectWaitingFirst, dueApprovals, enterReview, publishDueAt } from "@/lib/publish/attempt/window";
 import { firstPage } from "@/lib/publish/publishable/goes-live";
 import { textRowOf } from "@/lib/measure/text-store";
@@ -326,29 +324,18 @@ describe.each(["owner@example.com", "customer@example.com"])("a changed fact's c
     expect(createMock.mock.calls.length).toBe(6);
   });
 
-  it("stores one set, one undated version of the page, one detection call and one correction call; a later run after it publishes adds nothing", async () => {
-    await pass("2026-12-07T05:00:00.000Z");
-    const deadline = versions()[0]?.veto_deadline;
-    await pass("2026-12-07T05:10:00.000Z");
+  it("stores one set, one undated version of the page, one detection call and one correction call, in the page's own language and not its site's new one; a later run after it publishes adds nothing", async () => {
+    const siteIn = (pair: { country: string; language: string } | null) => setSiteLocaleStore({ read: async () => pair, write: async () => undefined }), live = db.rows("drafts")[0]!, meta = live.meta as { pack: object };
+    siteIn({ country: "DE", language: "en" }); onTestFinished(() => siteIn(null)); live.meta = { ...meta, pack: { ...meta.pack, locale: { country: "DE", language: "de" } } };
+    await pass("2026-12-07T05:00:00.000Z"); const deadline = versions()[0]?.veto_deadline; await pass("2026-12-07T05:10:00.000Z");
+    expect(createMock.mock.calls.map(([request]) => (["en", "de"] as const).filter((language) => JSON.stringify(request.system).includes(countryInstruction({ country: "DE", language }))))).toEqual([["en"], ["de"]]);
     expect([db.rows("fact_changes").length, versions().length, createMock.mock.calls.length, versions()[0]?.veto_deadline]).toEqual([1, 1, 2, deadline]);
     expect(versions().map((row) => [row.scheduled_for, (row.meta as { datedAs?: string }).datedAs])).toEqual([[null, "2026-10-25T07:00:00.000Z"]]);
-    const version = versions()[0]!;
-    Object.assign(version, { state: "published" });
+    const version = Object.assign(versions()[0]!, { state: "published" });
     db.seed("publications", [...db.rows("publications"), { id: "p-fix", site_id: "s1", draft_id: version.id, live_url: LIVE, published_at: "2026-12-07T09:00:00.000Z", unpublished_at: null, destination: "hosted" }]);
     expect(await ceilingRoom("s1", new Date("2026-12-07T15:00:00.000Z"))).toEqual({ room: true });
     await pass("2026-12-08T05:00:00.000Z");
     expect([db.rows("fact_changes").length, versions().length, createMock.mock.calls.length]).toEqual([1, 1, 2]);
-  });
-
-  it.runIf(email !== "owner@example.com")("a live page is corrected in the pair it was written for, though its site now chooses English", async () => {
-    const siteIn = (pair: { country: string; language: string } | null) => setSiteLocaleStore({ read: async () => pair, write: async () => undefined });
-    siteIn({ country: "DE", language: "en" });
-    onTestFinished(() => siteIn(null));
-    const draft = db.rows("drafts")[0]!, meta = draft.meta as { pack: object };
-    draft.meta = { ...meta, pack: { ...meta.pack, locale: { country: "DE", language: "de" } } };
-    await pass("2026-12-07T05:00:00.000Z");
-    const told = createMock.mock.calls.filter(([request]) => request.tools?.[0]?.name === "generate_fact_correct").map(([request]) => JSON.stringify(request.system));
-    expect([await siteLocale("s1"), told]).toEqual([{ country: "DE", language: "en" }, [expect.stringContaining(countryInstruction({ country: "DE", language: "de" }))]]);
   });
 
   // This fixture fails today's battery in the fake world, so its version is brought to where a passing one stands.

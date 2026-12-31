@@ -411,7 +411,7 @@ export const REPORT_COPY = Object.freeze({
   // A country or language on the list is never called unmeasured: the line names the pair the site
   // read as and what ReachKit measures instead.
   "report.locale.pair-fell-back": "Searched on Google in {country}, in {language}. Your site is in {readLanguage}, and we scan {readCountry} in {ownLanguage}.",
-  "report.locale.pair-offered": "Searched on Google in {country}, in {language}. Your site is in {readLanguage}. You can choose pages in {readLanguage} at setup.",
+  "report.locale.pair-offered": "Searched on Google in {country}, in {language}. Your site is in {readLanguage}, and you can choose pages in {readLanguage} at setup.",
   "report.locale.country-read-as": "Searched in {country}, in {language}, because your site is in {readLanguage}. Scan again to see {readCountry} in {ownLanguage}.",
   // A site that declares other markets: one is measured, chosen at setup.
   "report.locale.also-serves": "Your site serves {n} more markets. You can choose another at setup.",
