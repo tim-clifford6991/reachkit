@@ -167,13 +167,13 @@ export const SERP_RIVAL_SIZING = Object.freeze({
  *  stages stop at the cap less this, and the derivation after the stored
  *  report spends from it. Sized to reservations, since the cap checks
  *  reservations. A pass judges its topics out of the same cap after its
- *  report is stored, and two Haiku calls at `INFERENCE_PRICE_BOOK.haiku`
- *  come to about a cent. The peak is the fit judgement's one-attempt
+ *  report is stored. The peak is the fit judgement's one-attempt
  *  reservation (`INFERENCE_ATTEMPTS`): its input plus
  *  `INFERENCE_MAX_OUTPUT_TOKENS["topic-fit"]` at the Sonnet price, 5.1¢ of
  *  output, after the buyer searches have settled about 0.2¢.
  *  Eight covers a fit input, each search's top titles included, of up to
- *  about 12k tokens. */
+ *  about 12k tokens. The same-question call after it needs room the
+ *  measurement left; without it, its searches are asked on their day. */
 export const TYPING_RESERVE_C = 8;
 
 /** SPEC §6 (a drafted default the owner may correct): how many of a site's rivals one weekly pass

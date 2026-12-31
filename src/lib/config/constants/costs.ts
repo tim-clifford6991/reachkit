@@ -205,9 +205,9 @@ export const WRITE_AIM_MAX_WORDS = 2400;
 /** How far a call's input runs past `llm()`'s four-characters-a-token estimate, where the vendor's
  * own count was measured above it: the tool's schema is billed too, and JSON with links splits
  * finer. Measured writes billed 22,089 and 22,131 tokens against ~14,150 estimated (1.56), its
- * research calls 21,656 and 24,831 against 15,750 and 16,750 (1.48 at most). Reserving under the
- * bill let the ledger settle 56.10¢ for 63.55¢ billed. */
-export const INFERENCE_INPUT_RESERVE: Readonly<Partial<Record<string, number>>> = Object.freeze({ "generate.write": 1.6, "generate.research": 1.5 });
+ * research calls 21,656 and 24,831 against 15,750 and 16,750 (1.48 at most), and the same-question
+ * call about 1.5. Reserving under the bill let the ledger settle 56.10¢ for 63.55¢ billed. */
+export const INFERENCE_INPUT_RESERVE: Readonly<Partial<Record<string, number>>> = Object.freeze({ "generate.write": 1.6, "generate.research": 1.5, "topic-same-question": 1.6 });
 
 /** The same for each call of the free first page and the FAQ tool, whose small inputs the tool's schema outweighs: `schema` tokens for it, and
  *  `perChar` for the text. Its measured calls billed at most 0.4 a character beside about 1,500. */
@@ -230,9 +230,10 @@ export const INFERENCE_MAX_OUTPUT_TOKENS = Object.freeze({
   /** Five questions of ~120 with their passages and pages and three open ones, more in German. */
   "tool.faq": 1600,
   "question-phrasing": 700,
-  /** `{ pairs, apart }`, ~19 an entry over the 80 searches and hinted pairs one call asks: ~1,500. One cut off all the
-   *  same is asked again as halves (`judgeSameQuestion`). About 1¢ reserved at the Haiku price, under `TYPING_RESERVE_C`. */
-  "topic-same-question": 2048,
+  /** `{ pairs, apart }`, ~14 an entry and up to ~1.4 entries for each topic listed, asked or not: ~3,000 at 150 topics.
+   *  One cut off all the same is asked again as halves (`judgeSameQuestion`). 4.1¢ of output reserved at the Sonnet price:
+   *  where the week has no room for a call its searches stay unread, and each is asked on its day. */
+  "topic-same-question": 4096,
   /** `{ scores: { i, fit, fact, angles }[], subjects }` over at
    *  most `TOPIC_FIT.maxCandidates` searches: ~21 a score as the model writes
    *  it, and ~60 an angle, two on at most `TOPIC_FIT.titled` 3s, so
@@ -319,7 +320,6 @@ export const INFERENCE_TEMPERATURE: Readonly<Partial<Record<keyof typeof INFEREN
 
 /** A call site whose whole call may outlast its tier's `INFERENCE_TIMEOUT_MS`, in milliseconds; none is on the free scan's path. */
 export const INFERENCE_SITE_TIMEOUT_MS: Readonly<Partial<Record<keyof typeof INFERENCE_MAX_OUTPUT_TOKENS, number>>> = Object.freeze({
-  "topic-same-question": 20_000,
   "tool.faq": 25_000,
   "topic-buyer-searches": 20_000,
   "generate.news_fit": 20_000,

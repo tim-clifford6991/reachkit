@@ -500,14 +500,18 @@ describe("the supply step of a pass that measured up to the typing reserve", () 
     return { asked, warned, closed, fitSent };
   }
 
-  it("the derivation after the stored report, opened at the line, gets every call it makes and closes inside the cap", async () => {
+  /** Every refusal but the duplicate check's, which the day's check covers; by outcome too, as a pass warns of its first only. */
+  const otherRefusals = (asked: ReadonlyMap<string, string[]>, warned: readonly string[], but = "topic-same-question") =>
+    [...warned.filter((line) => line.includes('"cap_hit"') && !line.includes(`"${but}"`)), ...[...asked.keys()].filter((site) => site !== but && asked.get(site)!.includes("not_attempted"))];
+
+  it("the derivation after the stored report, opened at the line, gets every call but the duplicate check and closes inside the cap", async () => {
     // The panel run whose fit judgement cost the most: the German bakery, its own market, searches and SERPs.
     const { asked, warned, closed } = await deriveAtTheLine({ site: panel("2026-10-10-1374")[0]!, heldJudged: false });
     for (const site of ["topic-buyer-searches", "topic-fit"]) {
       expect(asked.get(site)?.length ?? 0, site).toBeGreaterThan(0);
       expect(asked.get(site)!.every((outcome) => outcome === "success"), site).toBe(true);
     }
-    expect(warned.filter((line) => line.includes('"cap_hit"'))).toEqual([]);
+    expect(otherRefusals(asked, warned)).toEqual([]);
     expect(closed).toBeLessThanOrEqual(CAPS.WEEK_C);
   });
 
@@ -528,7 +532,7 @@ describe("the supply step of a pass that measured up to the typing reserve", () 
   });
 
   // A usual full week: the measurement at the line, then this week's typing, then the rivals' one ask (ruling B5).
-  it.each(panel("2026-10-07").map((site) => [site.site.domain, site] as const))("%s: the rivals' re-check after a usual week's typing is asked, not refused, and the pass closes inside the cap", async (_, site) => {
+  it.each(panel("2026-10-07").map((site) => [site.site.domain, site] as const))("%s: the rivals' re-check after a usual week's typing is asked, only the duplicate check may be refused, and the pass closes inside the cap", async (_, site) => {
     const { asked, warned, closed } = await deriveAtTheLine({
       site,
       heldJudged: true,
@@ -538,7 +542,7 @@ describe("the supply step of a pass that measured up to the typing reserve", () 
       },
     });
     expect(asked.get("rival-inference")).toEqual(["success"]);
-    expect(warned.filter((line) => line.includes('"cap_hit"'))).toEqual([]);
+    expect(otherRefusals(asked, warned)).toEqual([]);
     expect(closed).toBeLessThanOrEqual(CAPS.WEEK_C);
   });
 });

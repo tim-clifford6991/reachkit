@@ -1,9 +1,10 @@
-// SPEC §6 *One URL per question*: a pass's small-tier judgement names which planned searches ask another's question in
+// SPEC §6 *One URL per question*: a pass's one judgement names which planned searches ask another's question in
 // other words; the collapse joins by it. It cannot add, drop or re-target a search, and no answer is no judgement.
 // A topic no pass read is asked on its day, against the live pages, before its page is written.
 import { z } from "zod";
 import type { CostContext } from "@/lib/costs";
 import { llm } from "@/lib/llm";
+import { openingTextOf } from "@/lib/presentation/first-lines";
 import type { StoredReport } from "@/lib/scan/report";
 import { apartOf, queryKey } from "../cluster";
 import { livePagesOf } from "../readiness";
@@ -16,8 +17,18 @@ export const SAME_QUESTION_CALL_SITE = "topic-same-question";
 /** A site's first pass whose previous completed scan predates this asks about every live page once (the backfill). */
 export const LIVE_ASK_FROM = new Date("2026-12-14T00:00:00Z");
 
-/** Searches and hinted pairs one call asks: ~19 output tokens each as stored answers bill them, ~1,500 in all, under the call's pin. */
-const ASKED_A_CALL = 80;
+/** Searches and hinted pairs one call asks. Each call carries the whole list and is answered for most of it, asked or not,
+ *  so fewer, larger calls cost less. */
+const ASKED_A_CALL = 160;
+
+/** How much of a live page's opening answer is shown beside its title. */
+const OPENING_CHARS = 360;
+
+/** A live page's angle: its title and how its stored body opens, or the title alone where no opening can be read. */
+export const liveAngle = (title: string, markdown: string | undefined): string => {
+  const opening = openingTextOf(markdown ?? "").slice(0, OPENING_CHARS).trim();
+  return opening === "" ? title : `${title} - ${opening}`;
+};
 
 const SAME_QUESTION_SCHEMA = z.strictObject({
   pairs: z.array(z.strictObject({ i: z.number().int(), sameAs: z.number().int() })),
@@ -35,7 +46,7 @@ const TASK = [
   "An abbreviation and its full form are the same words: 'hvac repair' and 'heating, ventilation and air conditioning repair' are one search.",
   "Two comparisons of the same two things are one question in either order, also when asked as the difference between them: 'x vs y', 'y vs x' and 'what is the difference between x and y' are one. A comparison is a different question from either thing alone and from a comparison of other things.",
   "Two wordings of one price are the same question: 'acme pricing', 'acme cost' and 'how much is acme' are one.",
-  "Where a topic has an `angle`, the page it would be, judge by what that page answers for the buyer: two angles that answer one question are the same question however their searches are worded, and a list of tools, a page of software and a 'best' page for one category are one.",
+  "Where a topic has an `angle`, the page it would be and, after a dash, how a live page opens, judge by what that page answers for the buyer: two angles that answer one question are the same question however their searches are worded, and a list of tools, a page of software and a 'best' page for one category are one.",
 ].join(" ");
 
 /** Said only where a stopped topic is shown. */
@@ -83,7 +94,7 @@ export async function judgeSameQuestion(
         topics: topics.map((search, i) => ({ i, search, ...(a.angles?.has(search) ? { angle: a.angles.get(search) } : {}), ...((mine.get(search)?.length ?? 0) > 0 ? { alike: mine.get(search)!.map((other) => topics.indexOf(other)) } : {}), ...(a.live?.has(search) ? { live: true } : {}), ...(a.stopped?.has(search) ? { stopped: true } : {}), ...(mine.has(search) && asked.has(search) ? { ask: true } : {}) })),
       },
       schema: SAME_QUESTION_SCHEMA,
-      tier: "haiku",
+      tier: "sonnet",
     });
     if (answer.kind === "unmeasured") return answer.because === "cut_off";
     for (const { search } of batch) read.add(search);
@@ -129,8 +140,8 @@ export async function repeatsLivePage(c: CostContext, a: { report: StoredReport;
   const { topic } = a, search = queryKey(topic.targetQuery ?? ""), store = opportunityStore();
   const [pages, { market }] = await Promise.all([livePagesOf(topic.siteId), store.marketFor(topic.siteId)]);
   const { rivals } = brandsOf({ report: a.report, market }), products = (query: string) => productsNamed(query, { market, rivals }), parted = apartOf(topic);
-  const live = new Map((pages ?? []).map((page) => [queryKey(page.row.targetQuery ?? ""), { title: page.title || page.row.title, url: page.url }] as const).filter(([other]) => other !== "" && !parted.includes(other) && products(other) === products(search)));
-  const angles = new Map([[search, topic.title] as const, ...[...live].map(([other, { title }]) => [other, title] as const)].flatMap(([key, title]) => (title ? [[key, title] as const] : [])));
+  const live = new Map((pages ?? []).map((page) => [queryKey(page.row.targetQuery ?? ""), { title: page.title || page.row.title, url: page.url, markdown: page.markdown }] as const).filter(([other]) => other !== "" && !parted.includes(other) && products(other) === products(search)));
+  const angles = new Map([[search, topic.title] as const, ...[...live].map(([other, { title, markdown }]) => [other, title && liveAngle(title, markdown)] as const)].flatMap(([key, title]) => (title ? [[key, title] as const] : [])));
   const { same, read } = await judgeSameQuestion(c, { searches: [search], topics: [...live.keys()], live, buyer: market?.buyer ?? null, angles });
   if (!read.has(search)) return false;
   const page = same.get(search), judged = page === undefined ? {} : { judged: { ...topic.evidence.judged, [page]: { same: true, as: pairAs({ search, title: topic.title }, { search: page, ...live.get(page) }) } } };
