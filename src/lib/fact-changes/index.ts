@@ -1,15 +1,13 @@
 // SPEC §7 *A fact the business changed* (3 and 4): a fact the business changed on its own site or
 // in Settings is corrected in place on every live page of ours that states it, once per set,
-// outside the seven dated days and outside "one page a day"; a claim that breaks a rival rule is
-// removed alone in the same step. Every version enters review in this step, so the set takes one
-// window from this step's clock, and the Monday mail that follows it is the set's one notice, with
+// outside the seven dated days and outside "one page a day"; a value a competitor changed on
+// its own page follows in the same step (`./rival.ts`). Every version enters review in this step, so the set takes one window from this step's clock, and the Monday mail that follows it is the set's one notice, with
 // its one stop (`./stop.ts`).
-import { FACT_CHANGE_CALLS, FACT_CHANGE_RECENT_SCANS, FACT_CHANGE_SPANS_KEPT, FACT_CHANGE_TRIES } from "@/lib/config/constants";
+import { FACT_CHANGE_CALLS, FACT_CHANGE_RECENT_SCANS } from "@/lib/config/constants";
 import { siteRulesOf } from "@/lib/generate/pipeline/battery";
 import { withCostContext } from "@/lib/costs";
 import { DRAFT_POLICY_VERSION } from "@/lib/generate/cost";
 import { siteSets } from "@/lib/generate/recheck";
-import { failingClaims, storedLivePage } from "@/lib/generate/live-recheck";
 import { generateStore } from "@/lib/generate/store";
 import type { Locale } from "@/lib/locale/locales";
 import { siteLocale } from "@/lib/locale/site";
@@ -19,12 +17,13 @@ import { opportunityById } from "@/lib/opportunities";
 import { holdOf, stoppedRefreshes } from "@/lib/publish/take-down/standing";
 import { addDays } from "@/lib/scan/weekly/week";
 import { correctPage, type PageOutcome } from "./correct";
-import { asEndedOffer, askedChanges, changedPages, hash, lastTwoReads, oneAnOffer, sameOffer, stillOffered, stillStated, unreadEnds, type FactChange } from "./detect";
+import { asEndedOffer, askedChanges, changedPages, lastTwoReads, oneAnOffer, sameOffer, stillOffered, stillStated, unreadEnds, type FactChange } from "./detect";
 import { mentionsOn, statesOn, unclearOn, type LiveWords, type Mention, type Whose } from "./match";
+import { correctRivalFacts, type LivePage } from "./rival";
 import { standingSettings } from "./settings";
 import { setAsideUnconfirmed } from "./stop";
 import { tellEnding } from "./tell";
-import { callsBought, citedFacts, claimSets, datedPrices, endingPrices, lastJudged, LEFT_UNCLEAR, priceSets, setPages, setsHeld, storeJudged, storePages, type SetPage } from "./store";
+import { callsBought, citedFacts, claimSets, datedPrices, endingPrices, lastJudged, LEFT_UNCLEAR, pageRow, priceSets, setPages, setsHeld, spentOn, storeJudged, storePages, type SetPage } from "./store";
 
 const text = (value: unknown): string | null => (typeof value === "string" && value.trim() !== "" ? value : null);
 
@@ -101,6 +100,19 @@ export async function correctChangedFacts(step: Step): Promise<{ left: number }>
     // The window opens at this step's own clock, never the pass's earlier one, so it runs from the mail's moment.
     const opened = new Date(Math.max(a.now.getTime(), Date.now()));
     let left = 0;
+    const theirs: LivePage[] = [];
+    // One page that cannot be corrected leaves the rest to be.
+    const correctedAt = async ({ url, live, words }: Pick<LivePage, "url" | "live" | "words">, sets: readonly FactChange[], mentions: readonly Mention[], priorCents: number): Promise<PageOutcome> => {
+      try {
+        const opportunity = await opportunityById(live.draft.opportunity_id);
+        if (opportunity === null) return { draftId: null, outcome: "left:no_topic", cents: 0 };
+        world ??= await siteSets(a.siteId, site, report);
+        return await correctPage({ siteId: a.siteId, scanId: a.scanId, url, live, words, mentions, changes: sets, world: { ...world, opportunity, now: a.now }, language, locale, now: opened, priorCents, whose });
+      } catch (error) {
+        console.warn(JSON.stringify({ event: "fact_not_corrected", siteId: a.siteId, url, why: error instanceof Error ? error.message : "error" }));
+        return { draftId: null, outcome: "left:error", cents: 0 };
+      }
+    };
     for (const url of [...new Set((await store.livePages(a.siteId)).map((page) => page.url))]) {
       if (Date.now() > a.untilMs) {
         left++;
@@ -112,11 +124,9 @@ export async function correctChangedFacts(step: Step): Promise<{ left: number }>
       const meta = (typeof live.draft.meta === "object" && live.draft.meta !== null ? live.draft.meta : {}) as Record<string, unknown>;
       const words = liveWords(live.draft.title, live.draft.body_md ?? "", meta);
       const why = holdOf({ meta, transitions: live.draft.transitions, url }, stopped);
-      const page = why !== null ? null : storedLivePage({ draftId: live.draft.id, liveUrl: url, markdown: words.body, meta, competitors: site.rivals });
-      const claims = page === null ? [] : failingClaims(page);
-      if (claims === null) console.warn(JSON.stringify({ event: "fact_not_corrected", siteId: a.siteId, url, why: "rival_not_found" }));
+      if (pass !== undefined && why === null) theirs.push({ url, live, meta, words });
       const unsaid = why !== null ? [] : unclearOn(words, tellable, whose, language).filter((change) => !prices.some((one) => one.pages.some((each) => each.url === url && each.outcome === LEFT_UNCLEAR) && sameOffer(one, change, language)));
-      if ((claims ?? []).length === 0 && unsaid.length === 0 && mentionsOn(words, changes, whose, language).length === 0) continue;
+      if (unsaid.length === 0 && mentionsOn(words, changes, whose, language).length === 0) continue;
       const held = await setsHeld(a.siteId, live.draft.opportunity_id);
       const stoppedOffer = (change: FactChange) => sameEnd.get(change.key)!.some((key) => held.stopped.has(key));
       // A version made for one page of the site replaces the price another page gives too, so only an old price it leaves is told.
@@ -131,37 +141,10 @@ export async function correctChangedFacts(step: Step): Promise<{ left: number }>
       const answered = (change: FactChange) => held.keys.has(change.key) || stoppedOffer(change) || (change.offer !== undefined && Array.isArray(correctedFor) && sameEnd.get(change.key)!.some((key) => correctedFor.includes(key)));
       for (const change of unsaid) if (!answered(change) && !replaced(change, held.waiting)) unclear.push({ change, page: { cents: 0, tries: 0, ...pages.get(change.key)!.get(url), url, draftId: null, outcome: LEFT_UNCLEAR, scan: a.scanId } });
       if (held.open) continue;
-      // One page that cannot be corrected leaves the rest to be.
-      const corrected = async (sets: readonly FactChange[], mentions: readonly Mention[], priorCents: number, windowless: boolean): Promise<PageOutcome> => {
-        try {
-          const opportunity = await opportunityById(live.draft.opportunity_id);
-          if (opportunity === null) return { draftId: null, outcome: "left:no_topic", cents: 0 };
-          world ??= await siteSets(a.siteId, site, report);
-          return await correctPage({ siteId: a.siteId, scanId: a.scanId, url, live, words, mentions, changes: sets, world: { ...world, opportunity, now: a.now }, language, locale, now: opened, priorCents, whose, windowless });
-        } catch (error) {
-          console.warn(JSON.stringify({ event: "fact_not_corrected", siteId: a.siteId, url, why: error instanceof Error ? error.message : "error" }));
-          return { draftId: null, outcome: "left:error", cents: 0 };
-        }
-      };
-      const row = (outcome: PageOutcome & { live?: string }, before: SetPage | undefined, key: string): SetPage => {
-        const { spans, ...rest } = outcome, own = (spans ?? []).filter((span) => span.set === key);
-        return { url, ...rest, cents: (before?.cents ?? 0) + outcome.cents, tries: (before?.tries ?? 0) + (outcome.draftId === null ? 0 : 1), scan: a.scanId, ...(spans === undefined ? {} : { spans: (own.length > 0 ? own : spans).slice(0, FACT_CHANGE_SPANS_KEPT) }) };
-      };
+      const row = (outcome: PageOutcome & { live?: string }, before: SetPage | undefined, key: string): SetPage => pageRow({ url, scanId: a.scanId, key }, outcome, before);
       const tried = (change: FactChange) => pages.get(change.key)?.get(url);
-      // A pass tries a page once; a day's step takes the next try, so a price's page is ready before it ends.
-      const spent = (page: SetPage | undefined) => page?.draftId != null && page.outcome.startsWith("left:") && (page.tries >= FACT_CHANGE_TRIES || (pass !== undefined && page.scan === a.scanId));
-      // A false claim about a named company goes first, at 0¢ and with no window; the page's changed facts follow next pass.
-      if (claims !== null && claims.length > 0) {
-        const old = claims.map((claim) => claim.text.trim()), key = hash([a.siteId, url, "rival", live.draft.id]);
-        const set: FactChange = { key, kind: "rival", unit: "", old, was: old.join(" "), now: "", url, readAt: opened.toISOString() };
-        const before = (await setPages(a.siteId, [key])).get(key)?.[0];
-        if (!held.keys.has(key) && !spent(before)) {
-          await claimSets(a.siteId, a.scanId, [set]);
-          const done = row(await corrected([set], claims.map((claim) => ({ ...claim, set: key, fix: { swap: "" } })), 0, true), before, key);
-          await storePages(a.siteId, key, [done], done.outcome === "corrected" ? opened : null);
-          if (done.outcome === "corrected") continue;
-        }
-      }
+      // A day's step takes the next try, so a price's page is ready before it ends.
+      const spent = (page: SetPage | undefined) => spentOn(page, pass === undefined ? undefined : a.scanId);
       // An offer's end the customer stopped is stopped here too, and listed once whatever pages gave it.
       for (const change of changes) if (stoppedOffer(change) && !changes.some((each) => sameEnd.get(each.key)!.some((key) => sameEnd.get(change.key)!.includes(key)) && tried(each) !== undefined) && mentionsOn(words, [change], whose, language).length > 0) pages.get(change.key)!.set(url, row({ draftId: null, outcome: "left:stopped", cents: 0, live: live.draft.id }, undefined, change.key));
       const due = changes.filter((change) => !answered(change) && !spent(tried(change)));
@@ -180,7 +163,7 @@ export async function correctChangedFacts(step: Step): Promise<{ left: number }>
         record({ draftId: null, outcome: `left:${why}`, cents: 0, live: live.draft.id });
         continue;
       }
-      const done = await corrected(touched, mentionsOn(words, touched, whose, language), Math.max(0, ...touched.map((change) => tried(change)?.cents ?? 0)), false);
+      const done = await correctedAt({ url, live, words }, touched, mentionsOn(words, touched, whose, language), Math.max(0, ...touched.map((change) => tried(change)?.cents ?? 0)));
       record(done);
       if (done.outcome === "corrected" || done.outcome === "left:unchanged") unready.delete(url);
       if (done.outcome === "corrected") unclear = unclear.filter((one) => one.page.url !== url || !replaced(one.change, new Set(touched.map((change) => change.key))));
@@ -201,7 +184,9 @@ export async function correctChangedFacts(step: Step): Promise<{ left: number }>
       await storePages(a.siteId, change.key, kept, kept.some((page) => page.outcome === "corrected") ? opened : null, settings.includes(change) && (stored.get(change.key) ?? []).length === 0 ? a.scanId : undefined);
     }
     if (left === 0 && unread.length > 0) await tellEnding({ siteId, domain: site.domain, cause: "unread", day, urls: unread }, step.now);
-    return { left };
+    // The business's own facts go first; a page they made a version of is left to it.
+    const waits = left > 0 || pass === undefined ? 0 : await correctRivalFacts({ siteId, scanId, pages: theirs, waiting: linking, rivals: site.rivals, whose, locale, untilMs: a.untilMs, bought: await callsBought(scanId), opened, correct: correctedAt });
+    return { left: left + waits };
   } catch (error) {
     console.warn(JSON.stringify({ event: "fact_change_failed", siteId, error: error instanceof Error ? error.message : String(error) }));
     return { left: 0 };

@@ -105,6 +105,14 @@ function linesOf(rows: readonly DigestRow[]): DigestLine[] {
   return [...lines].map(([occasion, line]) => ({ occasion, count: line.count, codes: [...line.codes] }));
 }
 
+/** A held competitor change by its page, competitor and reason: a code is too short for them, so its own event is read. */
+async function named(rows: readonly DigestRow[]): Promise<DigestRow[]> {
+  const codes = rows.filter((row) => row.read === "rival-change-held").map((row) => row.code);
+  const events = codes.length === 0 ? null : held(await orUnread("competitor changes", () => opsEvents("rival_change_held", { code: codes }, { whole: true })));
+  const said = new Map((events ?? []).flatMap(({ code, read }) => (read?.url === undefined || read.competitor === undefined ? [] : [[code, `${read.url} ${read.competitor} ${read.why}`] as const])));
+  return rows.map((row) => (row.read === "rival-change-held" ? { read: row.read, code: said.get(row.code) ?? row.code } : row));
+}
+
 /** Stores an occasion for the next digest, one row per short code. Where no row can be written, those lines go now as a mail
  *  of their own, so nothing is dropped. True when stored or accepted. */
 export async function tellOwner(occasion: string, codes: readonly string[], period = today()): Promise<boolean> {
@@ -200,7 +208,7 @@ export async function sendOwnerDigest(day: string, now: Date, weekSection: () =>
     const figures = await readDay(addDays(day, -1)), above = countedAbove(figures), start = Date.parse(`${figures.day}T00:00:00.000Z`);
     // A row from before the figures' day, whose own digest never went out, is counted in no figure, so it is listed.
     const listed = stored?.filter((row) => !above.has(row.read) || Date.parse(row.at) < start) ?? null;
-    const mail = buildOwnerDigest({ figures, lines: listed === null ? null : linesOf(listed), due, week: section === "unread" ? section : (section?.week ?? null) });
+    const mail = buildOwnerDigest({ figures, lines: listed === null ? null : linesOf(await named(listed)), due, week: section === "unread" ? section : (section?.week ?? null) });
     accepted = await mailOwners(mail, `digest/${day}`, (outcome) => log(DIGEST, outcome));
     if (!accepted) return false;
     if (last !== null) await writeOpsEvents("owner-digest-sent", { read: String(stored?.at(-1)?.id ?? last.read), code: due === null ? last.code : now.toISOString() });

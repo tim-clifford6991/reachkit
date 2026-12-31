@@ -64,6 +64,8 @@ interface OpsEvents {
   market_changes_pass: { code: ScanId; read: { stories?: readonly StoryOutcome[]; events?: readonly HotOutcome[] } };
   /** The changed-fact check: reads up to `at` are judged; a page in `left` only up to its `to`, last asked, and failed, at `asked`. */
   facts_judged: { code: ScanId; read: Judged };
+  /** A live page left as it is though a competitor's own page changed, and why: `code` is a hash of the two. */
+  rival_change_held: { code: string; read: { draftId: DraftId; url: string; competitor: string; why: string } };
   /** `read` is the planner's fingerprint. */
   week_replan_told: { code: Day; read: string };
   /** `read` is `owed`, or why it was not sent. */
@@ -102,7 +104,7 @@ type Held<K extends OpsKind> = K extends JsonKind ? Partial<Read<K>> | null : Re
 
 const JSON_KINDS: Record<JsonKind, true> = {
   research_claims_dropped: true, supply_pass: true, draft_test: true, hot_topic: true, hot_topic_failed: true,
-  market_footprint: true, week_research: true, box_trigger: true, market_changes_pass: true, mail_owed: true, facts_judged: true,
+  market_footprint: true, week_research: true, box_trigger: true, market_changes_pass: true, mail_owed: true, facts_judged: true, rival_change_held: true,
 };
 
 const encoded = (read: unknown): string => (typeof read === "string" ? read : JSON.stringify(read));
