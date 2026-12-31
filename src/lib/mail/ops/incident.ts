@@ -105,11 +105,11 @@ function linesOf(rows: readonly DigestRow[]): DigestLine[] {
   return [...lines].map(([occasion, line]) => ({ occasion, count: line.count, codes: [...line.codes] }));
 }
 
-/** A held competitor change by its page and competitor: a code is too short for the address, so its own event is read. */
+/** A held competitor change by its page, competitor and reason: a code is too short for them, so its own event is read. */
 async function named(rows: readonly DigestRow[]): Promise<DigestRow[]> {
   const codes = rows.filter((row) => row.read === "rival-change-held").map((row) => row.code);
   const events = codes.length === 0 ? null : held(await orUnread("competitor changes", () => opsEvents("rival_change_held", { code: codes }, { whole: true })));
-  const said = new Map((events ?? []).flatMap(({ code, read }) => (read?.url === undefined || read.competitor === undefined ? [] : [[code, `${read.url} ${read.competitor}`] as const])));
+  const said = new Map((events ?? []).flatMap(({ code, read }) => (read?.url === undefined || read.competitor === undefined ? [] : [[code, `${read.url} ${read.competitor} ${read.why}`] as const])));
   return rows.map((row) => (row.read === "rival-change-held" ? { read: row.read, code: said.get(row.code) ?? row.code } : row));
 }
 

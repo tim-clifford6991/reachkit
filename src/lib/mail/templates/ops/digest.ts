@@ -132,9 +132,9 @@ const NEEDS: Readonly<Record<string, { readonly does: CopyKey; readonly names: (
   "rival-change-held": {
     does: "ops.digest.needs.rival-change",
     names: (code: string) => {
-      // The digest puts the event's page and competitor in place of its code; a code it could not read names nothing.
-      const [page = "", competitor] = code.split(" ");
-      return competitor === undefined ? [] : [{ text: NEEDS_RIVAL_CHANGE, vars: { page, competitor: closedDomain(competitor) } } as const];
+      // The digest puts the event's page, competitor and reason in place of its code; a code it could not read names nothing.
+      const [page = "", competitor, ...why] = code.split(" ");
+      return competitor === undefined ? [] : [{ text: NEEDS_RIVAL_CHANGE, vars: { page, competitor: closedDomain(competitor), why: why.join(" ") } } as const];
     },
   },
   "payment-unprovisioned": { does: "ops.digest.needs.payment", names: (code: string) => [{ text: NEEDS_PAYMENT_CHECKOUT, vars: { end: code.split("…").at(-1)! } } as const] },

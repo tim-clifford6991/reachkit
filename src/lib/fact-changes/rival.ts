@@ -1,29 +1,27 @@
 // SPEC §7 *A fact the business changed*: a competitor's own page, read again once a pass, against the live pages that link it.
 // Code picks the lines that speak of that competitor, one call names each value its page now gives otherwise, and code
-// keeps an answer only where that page states it word for word. One value refused, or the old one left standing anywhere
-// it may be that competitor's, and the page stays as it is and the owner is told: nothing half-corrected goes live.
+// swaps a value that page states word for word. A second call then reads the changed lines against that page: anything but
+// a clear yes, no answer among them, and the page stays as it is and the owner is told why.
 import { z } from "zod";
 import { FACT_CHANGE_CALL, FACT_CHANGE_CALLS, INFERENCE_TIMEOUT_MS, RIVAL_CHANGE } from "@/lib/config/constants";
 import { withCostContext, type CostContext } from "@/lib/costs";
 import { DRAFT_POLICY_VERSION } from "@/lib/generate/cost";
 import { waitingVersion } from "@/lib/generate/edit-live";
 import { urlKey } from "@/lib/generate/links/select";
-import { MONTH_RE, NOT_NOW_AFTER_RE, NOT_NOW_BEFORE_RE, YEAR_RE } from "@/lib/generate/price";
+import { PRICE_RE } from "@/lib/generate/price";
 import { fetchPage, RESEARCH_READ_SOURCE, type ReadPage } from "@/lib/generate/pipeline/read-page";
 import { checkGrounding } from "@/lib/generate/rules/grounding";
 import { namedRivals, rivalsNamedIn, type NamedRival } from "@/lib/generate/rules/rivals";
 import { linksOf, renderOf } from "@/lib/generate/rules/text";
 import type { DraftRow } from "@/lib/generate/store";
 import { hostOf } from "@/lib/host";
-import type { Language, Locale } from "@/lib/locale/locales";
-import { figuresIn } from "@/lib/market/prompts/misstated";
-import { namesSite } from "@/lib/measure/drivers";
+import type { Locale } from "@/lib/locale/locales";
 import { googleRead, readingOf } from "@/lib/measure/page-reading";
 import { opsEventRead, replaceOpsEvent } from "@/lib/ops/events";
 import { escapeRegExp } from "@/lib/regexp";
 import type { PageOutcome } from "./correct";
 import { hash, type FactChange } from "./detect";
-import { paidPrices, type LiveWords, type Mention, type Place, type Whose } from "./match";
+import type { LiveWords, Mention, Place, Whose } from "./match";
 import { claimSets, pageRow, rivalPagesCorrected, setPages, setsHeld, spentOn, storePages } from "./store";
 
 const JUDGE = [
@@ -37,14 +35,25 @@ const JUDGE = [
 const VERDICTS = z.strictObject({ found: z.array(z.strictObject({ i: z.number().int(), verdict: z.enum(["changed", "over"]), old: z.string(), new: z.string(), quote: z.string() })) });
 type Finding = z.infer<typeof VERDICTS>["found"][number];
 
-/** One line of a live page, and whether it speaks of the competitor (`theirs`) or of another company (`others`). `foreign`: its
- *  parts that are only another company's: a table cell in that company's column, or the whole line where it names no one else. */
+const CHECK = [
+  "An article on the website of `business` states facts about other companies. A program is about to change some of its lines, because the page `theirs` of the company `competitor` gives a new value. `changes` holds each such line `before` and `after`. `rest` holds the article's other lines that may speak of `competitor` or hold the same value.",
+  "Say whether the article would be right. It is right only if all of this holds:",
+  "each changed value belongs to `competitor`, never to `business` or another company, and to the very thing `theirs` gives the new value for: the same plan, the same billing period and way of billing, the same currency, the same count;",
+  "nothing else in a changed line became untrue or no longer fits the new value;",
+  "a link beside a changed value leads to a page of `competitor`;",
+  "no line of `rest` still states the old value for the same thing.",
+  "Where you cannot tell, it is not right. Give `problem` in a few words, empty where it is right.",
+].join(" ");
+
+const CHECKED = z.strictObject({ right: z.boolean(), problem: z.string() });
+
+/** One line of a live page, whether it speaks of the competitor, and the line below what says whose it is: the headings over
+ *  a line that does not name the competitor, a table row's first row, an answer's question. */
 interface Line {
   place: Place;
   text: string;
   theirs: boolean;
-  others: boolean;
-  foreign: string[];
+  shown: string;
 }
 
 const NUMBER_RE = /\d+(?:[.,]\d+)*/g;
@@ -55,60 +64,37 @@ const currencyOf = (text: string): string => (text.match(/[£$€]|usd|eur|gbp/g
 /** A figure however it is written: "1,200" and "1200", "29" and "29.00". */
 const amountOf = (figure: string): string => figure.replace(/[.,](?=\d{3}(?!\d))/g, "").replace(/[.,]00?$/, "").replace(",", ".");
 
-/** A live page's lines: each speaks of whom it names, or whom the heading over it names. */
-export function linesOf(words: LiveWords, names: { theirs: (text: string) => boolean; others: (text: string) => boolean }): Line[] {
-  const said = (text: string) => ({ theirs: names.theirs(renderOf(text)), others: names.others(renderOf(text)) });
-  let under = { theirs: false, others: false };
-  let columns: { theirs: boolean; others: boolean }[] | null = null;
+/** A live page's lines: each speaks of the competitor where it names it, or the heading over it does. */
+export function linesOf(words: LiveWords, theirs: (text: string) => boolean): Line[] {
+  let under = false, heads: string[] = [], columns: string | null = null;
+  const depth = (text: string) => /^#*/.exec(text)![0].length;
   const line = (place: Place, text: string): Line => {
-    const own = said(text), heads = columns ?? [], cells = place === "body" && text.startsWith("|") ? text.split("|") : null;
-    const anothers = own.others && !own.theirs ? [text] : (cells ?? []).filter((_cell, at) => heads[at]?.others === true && !heads[at]?.theirs);
-    columns = cells === null ? null : (columns ?? cells.map(said));
-    if (/^#/.test(text)) under = own;
-    return { place, text, theirs: own.theirs || under.theirs, others: own.others || (under.others && !own.theirs), foreign: anothers };
+    const own = theirs(renderOf(text)), level = place === "body" ? depth(text) : 0, row = place === "body" && text.startsWith("|");
+    if (level > 0) [under, heads] = [own, heads.filter((head) => depth(head) < level)];
+    const shown = [...(own ? [] : heads), ...(row && columns !== null ? [columns] : []), text].join("\n");
+    if (level > 0) heads = [...heads, text];
+    columns = row ? (columns ?? text) : null;
+    return { place, text, theirs: own || under, shown };
   };
   const body = words.body.split("\n").map((text) => text.trim()).filter((text) => text !== "" && !text.startsWith(":::") && !/^\|[\s|:-]+$/.test(text)).map((text) => line("body", text));
-  under = { theirs: false, others: false };
-  const faq = words.faq.flatMap(({ question, answer }) => [line("question", question), line("answer", answer)]);
-  return [...body, ...faq, ...(["title", "heading", "description"] as const).flatMap((place) => (words[place] ? [line(place, words[place])] : []))];
-}
-
-/** What each price of these figures between two places of a text is paid in and per: "£ month", "£ " where nothing says, "£ ?"
- *  where it may be either of two or is no price charged now. */
-function paidAs(text: string, figures: readonly string[], language: Language, from = 0, to = text.length): string[] {
-  const all = figuresIn(text, language, true).filter((figure) => figure.kind === "price");
-  return [...new Set(all.map((figure) => figure.key))].flatMap((unit) => paidPrices(text, unit, language)).filter((price) => price.at >= from && price.at < to && numbersIn(price.raw).some((value) => figures.includes(value))).map((price) => {
-    const end = price.at + price.raw.length, rest = text.slice(end, all.find((figure) => figure.at > price.at)?.at).split(/[.!?;|]\s/)[0]!;
-    if (NOT_NOW_BEFORE_RE.test(text.slice(0, price.at).replace(/\p{Sc}\s?$/u, "")) || NOT_NOW_AFTER_RE.test(text.slice(end))) return `${price.key} ?`;
-    // "for the year" names its period in words of its own.
-    const word = ["", "?"].includes(price.per) ? rest.match(/\p{L}+/gu)?.find((each) => MONTH_RE.test(each) || YEAR_RE.test(each)) : undefined;
-    return `${price.key} ${word === undefined ? price.per : MONTH_RE.test(word) ? "month" : "year"}`;
-  });
-}
-
-/** A quote among the words that stand around it, which may give the period it leaves out. */
-function around(quote: string, theirs: string): { text: string; from: number; to: number } {
-  const text = theirs.replace(/\*\*/g, "").replace(/\s+/g, " "), from = text.toLowerCase().indexOf(plain(quote)), to = from + plain(quote).length;
-  const before = /(?:\S+\s+){0,6}\S*$/.exec(text.slice(0, from))![0], after = /^\S*(?:\s+\S+){0,6}/.exec(text.slice(to))![0];
-  return { text: text.slice(from - before.length, to + after.length), from: before.length, to: before.length + to - from };
+  const alone = (place: Place, text: string, asked: string[] = []): Line => {
+    [under, heads, columns] = [false, asked, null];
+    return line(place, text);
+  };
+  const faq = words.faq.flatMap(({ question, answer }) => [alone("question", question), alone("answer", answer, [question])]);
+  return [...body, ...faq, ...(["title", "heading", "description"] as const).flatMap((place) => (words[place] ? [alone(place, words[place])] : []))];
 }
 
 /** Why code refuses a named change, or `null` for one it makes. */
-function refused(one: Finding, line: string, theirs: string, language: Language): string | null {
+function refused(one: Finding, line: string, theirs: string): string | null {
   if (one.verdict === "over") return "over";
-  if (one.old === "" || !line.includes(one.old)) return "old not in the line";
+  if (one.old === "" || timesIn(line, one.old) === 0) return "old not in the line";
   if (one.new === "" || one.old === one.new) return "no new value";
   if (one.quote === "" || !plain(theirs).includes(plain(one.quote))) return "quote not theirs";
-  if (currencyOf(one.old) !== currencyOf(one.new)) return "another currency";
   const said = numbersIn(one.quote), next = numbersIn(one.new);
   if (next.length === 0) return "no figure";
   if (next.some((value) => !said.includes(value))) return "figure not in the quote";
-  if (numbersIn(one.old).every((value) => said.includes(value))) return "old still stands";
-  if (inOurWords(one.old, one.new) === null) return "other words";
-  // A price is one on both sides, in one currency and paid per the same, or it is not touched.
-  const now = around(one.quote, theirs), ours = paidAs(renderOf(line), numbersIn(one.old), language), its = paidAs(now.text, next, language, now.from, now.to);
-  if (currencyOf(one.old) === "") return ours.length + its.length > 0 ? "a price without its currency" : null;
-  return ours.length === 0 || its.length === 0 || new Set([...ours, ...its]).size > 1 || ours[0]!.endsWith("?") ? "another currency or period" : null;
+  return numbersIn(one.old).every((value) => said.includes(value)) ? "old still stands" : null;
 }
 
 /** The new value in the page's own words, or `null` where the two differ in more than their figures. */
@@ -129,38 +115,45 @@ interface Change {
   was: string;
 }
 
-/** What one answer makes of a page: each value to change and each line as it then stands, or why the page is left. A value
- *  is changed only in a line the answer named, where it stands once and in no other company's part. `sums` are amounts worked out from an old value. */
-export function judged(lines: readonly Line[], found: readonly Finding[], theirs: string, language: Language, sums: readonly string[] = []): { held: string } | { changes: Change[]; lines: { line: Line; text: string }[] } {
-  const claims = lines.filter((line) => line.theirs), values = new Map<string, Change & { at: Set<number> }>();
+/** What one answer makes of a page: each value to change, each named line as it then stands, and the page's other lines that
+ *  speak of the competitor, hold an old figure or, beside a changed price, give any price (`rest`), or why the page is left. `sums` are amounts worked out from an old value. */
+export function judged(lines: readonly Line[], found: readonly Finding[], theirs: string, sums: readonly string[] = []): { held: string } | { changes: Change[]; lines: { line: Line; text: string }[]; rest: string[] } {
+  const claims = lines.filter((line) => line.theirs), values = new Map<string, Change & { at: Set<Line> }>();
   for (const one of found) {
-    const line = claims[one.i]?.text ?? "", why = refused(one, line, theirs, language), now = inOurWords(one.old, one.new), held = values.get(one.old);
-    if (why !== null || now === null) return { held: why ?? "other words" };
+    const line = claims[one.i], why = line === undefined ? "no such line" : refused(one, line.text, theirs), now = inOurWords(one.old, one.new), held = values.get(one.old);
+    if (line === undefined || why !== null || now === null) return { held: why ?? "other words" };
     if (held !== undefined && held.now !== now) return { held: "two new values" };
-    values.set(one.old, held ?? { old: one.old, now, quote: one.quote, was: line, at: new Set() });
-    values.get(one.old)!.at.add(one.i);
+    values.set(one.old, held ?? { old: one.old, now, quote: one.quote, was: line.text, at: new Set() });
+    values.get(one.old)!.at.add(line);
   }
-  if (values.size === 0) return { changes: [], lines: [] };
   const all = [...values.values()].sort((x, y) => y.old.length - x.old.length);
   // Swapped in one go, so a price that became another plan's old one is not changed twice.
-  const swapped = claims.map((line, i) => {
-    const mine = all.filter((value) => value.at.has(i));
+  const after = (line: Line): string => {
+    const mine = all.filter((value) => value.at.has(line));
     return mine.length === 0 ? line.text : line.text.replace(new RegExp(mine.map((value) => whole(value.old)).join("|"), "gu"), (old) => values.get(old)!.now);
-  });
-  const stated = (texts: readonly string[]) => new Set(texts.flatMap((text) => figuresIn(text, language, true).flatMap((figure) => figure.values.map((value) => `${figure.kind}|${figure.key}|${value}`))));
-  const next = stated(all.map((value) => value.now)), was = stated(all.map((value) => value.old));
-  const stands = (text: string, but: ReadonlySet<string>) => all.some((value) => !but.has(value.old) && timesIn(text, value.old) > 0) || [...stated([text])].some((figure) => was.has(figure) && !but.has(figure));
-  const news = new Set([...next, ...all.map((value) => value.now)]);
-  for (const [i, line] of claims.entries()) {
-    if (all.some((value) => value.at.has(i) && (timesIn(line.text, value.old) !== 1 || line.foreign.some((part) => timesIn(part, value.old) > 0)))) return { held: "unclear whose value" };
-    // A new value that is also another's old one may stand only in a line that was changed.
-    if (stands(swapped[i]!, swapped[i] === line.text ? new Set() : news)) return { held: "old value left" };
-    // The correction finds a line by its words, so one that stands inside another is not told apart.
-    if (swapped[i] !== line.text && lines.some((each) => (each.text !== line.text || !each.theirs) && each.text.includes(line.text))) return { held: "unclear which line" };
-  }
-  if (lines.some((line) => !line.theirs && !line.others && stands(line.text, new Set()))) return { held: "old value elsewhere" };
+  };
+  const changed = claims.map((line) => ({ line, text: after(line) })).filter(({ line, text }) => text !== line.text);
+  // The correction finds a line by its words and changes every copy, so each copy must be one the answer named.
+  if (changed.some(({ line, text }) => lines.some((each) => each.text.includes(line.text) && (each.text !== line.text || after(each) !== text)))) return { held: "unclear which line" };
   if (lines.some((line) => sums.some((sum) => timesIn(line.text, sum) > 0))) return { held: "a sum of the old value" };
-  return { changes: all.map(({ old, now, quote, was: line }) => ({ old, now, quote, was: line })), lines: claims.flatMap((line, i) => (swapped[i] === line.text ? [] : [{ line, text: swapped[i]! }])) };
+  const gone = new Set(all.flatMap((value) => numbersIn(value.old).map(amountOf))), priced = all.some((value) => PRICE_RE.test(value.old));
+  const rest = lines.filter((line) => !changed.some((each) => each.line === line) && (line.theirs || (priced && PRICE_RE.test(line.text)) || numbersIn(line.text).some((value) => gone.has(amountOf(value))))).map((line) => line.shown);
+  return { changes: all.map(({ old, now, quote, was }) => ({ old, now, quote, was })), lines: changed, rest };
+}
+
+/** What the second read is asked of a page's changed lines. */
+export const askedOf = (business: string, competitor: string, theirs: string, { lines, rest }: { lines: readonly { line: Line; text: string }[]; rest: string[] }) => ({
+  task: CHECK, business, competitor, theirs, changes: lines.map(({ line, text }) => ({ before: line.shown, after: `${line.shown.slice(0, line.shown.length - line.text.length)}${text}` })), rest,
+});
+
+/** Why a page may not go live as changed, or `null` for a clear yes alone: a failed, refused or cut-off call is no yes. */
+export async function problemWith(purse: CostContext, input: ReturnType<typeof askedOf>): Promise<string | null> {
+  if (JSON.stringify(input).length > FACT_CHANGE_CALL.longest) return "too long for the second read";
+  const { llm } = await import("@/lib/llm");
+  const answer = await llm(purse, { site: "generate.fact_change", tier: "sonnet", schema: CHECKED, input }).catch(() => null);
+  if (answer === null || answer.kind === "unmeasured") return "the second read gave no answer";
+  const problem = answer.value.problem.replace(/\s+/g, " ").trim();
+  return answer.value.right && problem === "" ? null : problem.slice(0, RIVAL_CHANGE.why) || "the second read was not sure";
 }
 
 /** A competitor's page as it reads now, off the network and never from an earlier pass: one read an address and pass. */
@@ -239,7 +232,7 @@ export async function correctRivalFacts(a: Step): Promise<number> {
       if (held.open || a.waiting.has(page.live.draft.id) || (await waitingVersion(a.siteId, page.live.draft.id)) !== null) continue;
       for (const { rival, stored } of cited) {
         // One page that cannot be judged leaves the rest to be.
-        const done = await one(cost, purse, page, rival, stored, rivals, held.stopped).catch((error: unknown) => {
+        const done = await one(cost, purse, page, rival, stored, held.stopped).catch((error: unknown) => {
           console.warn(JSON.stringify({ event: "rival_change_failed", siteId: a.siteId, url: page.url, error: error instanceof Error ? error.message : String(error) }));
           return "none" as const;
         });
@@ -253,20 +246,21 @@ export async function correctRivalFacts(a: Step): Promise<number> {
   return left;
 
   /** Whether the page got a version for what this competitor changed; `late` where its call no longer fits in the step's time. */
-  async function one(cost: CostContext, purse: CostContext, page: LivePage, rival: NamedRival, stored: readonly Stored[], rivals: readonly NamedRival[], stopped: ReadonlySet<string>): Promise<"corrected" | "none" | "late"> {
+  async function one(cost: CostContext, purse: CostContext, page: LivePage, rival: NamedRival, stored: readonly Stored[], stopped: ReadonlySet<string>): Promise<"corrected" | "none" | "late"> {
     const reads = (await Promise.all([...new Map(stored.map((claim) => [urlKey(claim.url), claim.url])).values()].map(async (url) => ({ url, page: await readNow(cost, url) })))).flatMap((read) => (read.page === null ? [] : [{ url: read.url, page: read.page }]));
     const readOf = (claim: Stored) => reads.find((read) => urlKey(read.url) === urlKey(claim.url))?.page;
     const moved = stored.filter((claim) => { const now = readOf(claim); return now !== undefined && checkGrounding({ grounded: { passage: claim.passage, url: claim.url, readAt: new Date(now.readAt) }, sourceText: wordsOf(now) }) !== null; });
     if (moved.length === 0) return "none";
-    const others = rivals.filter((other) => other.domain !== rival.domain);
-    const lines = linesOf(page.words, { theirs: (text) => rivalsNamedIn(text, [rival]).length > 0, others: (text) => namesSite(text, a.whose.name, a.whose.domain) || rivalsNamedIn(text, others).length > 0 });
+    const lines = linesOf(page.words, (text) => rivalsNamedIn(text, [rival]).length > 0);
     const input = { task: JUDGE, competitor: rival.name ?? rival.domain, theirs: reads.map((read) => wordsOf(read.page).slice(0, Math.floor(RIVAL_CHANGE.chars / reads.length))).join("\n"), claims: lines.filter((line) => line.theirs).map((line, i) => ({ i, text: line.text })) };
     if (input.claims.length === 0 || JSON.stringify(input).length > FACT_CHANGE_CALL.longest) return "none";
-    if (Date.now() + INFERENCE_TIMEOUT_MS.sonnet > a.untilMs) return "late";
+    // Both calls or neither: a change the second read cannot be asked about is never made.
+    if (bought + 2 > FACT_CHANGE_CALLS) return "none";
+    if (Date.now() + 2 * INFERENCE_TIMEOUT_MS.sonnet > a.untilMs) return "late";
     const { llm } = await import("@/lib/llm");
     const answer = await llm(purse, { site: "generate.fact_change", tier: "sonnet", schema: VERDICTS, locale: a.locale, input });
     if (answer.kind === "unmeasured" || answer.value.found.length === 0) return "none";
-    const verdict = judged(lines, answer.value.found, input.theirs, a.locale.language, moved.flatMap((claim) => claim.sums ?? []));
+    const verdict = judged(lines, answer.value.found, input.theirs, moved.flatMap((claim) => claim.sums ?? []));
     if ("held" in verdict) return (await hold(a.siteId, page, rival, verdict.held), "none");
     const sets = new Map<string, FactChange>();
     for (const change of verdict.changes) {
@@ -279,6 +273,8 @@ export async function correctRivalFacts(a: Step): Promise<number> {
     const before = await setPages(a.siteId, changes.map((change) => change.key)), on = (key: string) => before.get(key)?.find((row) => row.url === page.url);
     // The customer's no to a change holds on every page of the site.
     if (changes.some((change) => stopped.has(change.key) || before.get(change.key)?.some((row) => row.pressed !== undefined) || spentOn(on(change.key), a.scanId))) return "none";
+    const problem = await problemWith(purse, askedOf(a.whose.name ?? a.whose.domain, input.competitor, input.theirs, verdict));
+    if (problem !== null) return (await hold(a.siteId, page, rival, problem), "none");
     // The longest line first, so one line inside another is not taken for it.
     const mentions = [...verdict.lines].sort((x, y) => y.line.text.length - x.line.text.length).map(({ line, text }): Mention => ({ place: line.place, text: line.text, set: (changes.find((change) => change.old.some((old) => timesIn(line.text, old) > 0)) ?? changes[0]!).key, fix: { swap: text } }));
     await claimSets(a.siteId, a.scanId, changes);

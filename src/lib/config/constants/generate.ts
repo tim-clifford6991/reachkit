@@ -343,8 +343,8 @@ export const FACT_CHANGE_STILL_SENTENCES = 5;
 export const FACT_CHANGE_TRIES = 2;
 
 /** A competitor's changed value: the live pages of a site one pass corrects for it, and the characters of that competitor's pages one
- *  call reads. */
-export const RIVAL_CHANGE = Object.freeze({ pages: 5, chars: 15_000 } as const);
+ *  call reads. A page takes two calls of `FACT_CHANGE_CALLS`; `why` caps the reason the owner reads for one left as it was. */
+export const RIVAL_CHANGE = Object.freeze({ pages: 5, chars: 15_000, why: 160 } as const);
 
 /** The newest scans of each kind read for a changed fact (RUNBOOK §9): at most ~1,040 buffers on reachkit.app's history. */
 export const FACT_CHANGE_RECENT_SCANS = 12;

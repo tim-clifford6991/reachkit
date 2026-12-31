@@ -3,12 +3,16 @@
 import "../env";
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import type { CostContext } from "../../../src/lib/costs";
 import type { ContextPack, PackClaim } from "../../../src/lib/generate/pipeline/pack";
 import { admittedClaims, ownPagesFirst } from "../../../src/lib/generate/pipeline/claims";
-import { judged, linesOf } from "../../../src/lib/fact-changes/rival";
+import { askedOf, judged, linesOf, problemWith } from "../../../src/lib/fact-changes/rival";
 import { comparisonTable } from "../../../src/lib/generate/pipeline/table";
 import type { NamedRival } from "../../../src/lib/generate/rules/rivals";
+
+const llm = vi.hoisted(() => vi.fn());
+vi.mock("../../../src/lib/llm", () => ({ llm }));
 
 const TODAY = new Date("2026-10-17T00:00:00Z");
 const STORED = JSON.parse(
@@ -133,16 +137,18 @@ describe.each(PANEL)("rival claims for $kind", (c) => {
   });
 });
 
-it("a competitor's new price reaches only its own line: the business's, another plan's and a yearly price hold the live page", () => {
-  const made = (body: string, now = "£19", quote = "Starter costs £19 a month") => {
-    const lines = linesOf({ title: "", heading: null, description: null, faq: [], body }, { theirs: (text) => text.includes("Acme"), others: (text) => text.includes("Our Shop") });
-    const i = lines.filter((line) => line.theirs).findIndex((line) => line.text.includes("£15"));
-    const done = judged(lines, [{ i, verdict: "changed", old: "£15", new: now, quote }], `${quote}.`, "en");
-    return "held" in done ? "held" : done.lines.map((line) => line.text);
-  };
-  expect(made("## Acme\n\nStarter is £15 a month.")).toEqual(["Starter is £19 a month."]);
-  expect(made("## Acme\n\nStarter is £15 a month.\n\nAn extra seat is £15 a month.")).toBe("held");
-  expect(made("## Acme\n\n- Price: £15 a month\n\n## Our Shop\n\n- Price: £15 a month")).toBe("held");
-  expect(made("## Acme or Our Shop\n\n| | Our Shop | Acme |\n| --- | --- | --- |\n| Price | £15 a month | £12 a month |")).toBe("held");
-  expect(made("## Acme\n\nStarter is £15 a month.", "£150", "Starter costs £150 a year")).toBe("held");
+it("a competitor's new price goes live only on a clear yes: a no, a doubt and every kind of missing answer leave the page as it is", async () => {
+  const theirs = "Starter costs £19 a month.", body = "## Acme\n\nStarter is £15 a month.\n\nAn extra seat is £15 a month.\n\n## Our Shop\n\nWe charge £12 a month.";
+  const lines = linesOf({ title: "", heading: null, description: null, faq: [], body }, (text) => text.includes("Acme"));
+  const done = judged(lines, [{ i: 1, verdict: "changed", old: "£15", new: "£19", quote: "Starter costs £19 a month" }], theirs);
+  if ("held" in done) throw new Error(done.held);
+  // The line it was named on alone, and the price it left is there for the second read to see.
+  const asked = askedOf("Our Shop", "Acme", theirs, done);
+  expect(asked.changes).toEqual([{ before: "## Acme\nStarter is £15 a month.", after: "## Acme\nStarter is £19 a month." }]);
+  expect(asked.rest).toEqual(["## Acme", "## Acme\nAn extra seat is £15 a month.", "## Our Shop\nWe charge £12 a month."]);
+  const says = async (answer: unknown) => (llm.mockReset().mockImplementation(async () => answer), problemWith({} as CostContext, asked));
+  expect(await says({ kind: "measured", value: { right: true, problem: "" } })).toBeNull();
+  for (const answer of [{ kind: "measured", value: { right: false, problem: "" } }, { kind: "measured", value: { right: true, problem: "billed yearly" } }, { kind: "unmeasured", because: "timeout" }]) expect(await says(answer)).toEqual(expect.any(String));
+  llm.mockReset().mockRejectedValue(new Error("down"));
+  expect(await problemWith({} as CostContext, asked)).toEqual(expect.any(String));
 });
