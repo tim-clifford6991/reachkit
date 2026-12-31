@@ -441,7 +441,7 @@ export function sentencesFor(markdown: string, failure: RuleFailure, brief: Brie
         .map(wordsOf);
     }
     case "rival_claim": {
-      const said = failure.detail?.rule === "rival_claim" ? failure.detail.sentence : undefined;
+      const said = failure.detail?.rule === "rival_claim" && failure.detail.kind === "negative" ? failure.detail.sentence : undefined;
       const figure = failure.detail !== undefined && "figure" in failure.detail ? failure.detail.figure : null;
       return said !== undefined ? [said] : figure === null ? [] : sentences.filter((s) => !s.hasLink && numeralRe(figure).test(s.text)).map((s) => s.text);
     }

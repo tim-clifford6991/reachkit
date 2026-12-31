@@ -220,15 +220,19 @@ async function stopVersions(siteId: string, versions: readonly Version[], by: Ac
 }
 
 /** The arm of `mail.weekly.fact.*` that says what changed, and its slots. */
-type Said = { arm: "now"; vars: { page: string; new: string } } | { arm: "gone"; vars: { page: string; old: string } } | { arm: "settings"; vars: { old: string } };
+type Said = { arm: "competitor"; vars: { page: string; new: string } } | { arm: "now"; vars: { page: string; new: string } } | { arm: "gone"; vars: { page: string; old: string } } | { arm: "settings"; vars: { old: string } };
 
 /** Its words, cut whole at a word and never reworded. The line closes the quote with its own full stop. */
 const quoted = (text: string): string => clip(text.replace(/\.\s*$/, ""));
 
-/** Where the business changed the fact and its words. */
+/** A competitor's page as a reader names it: its site and path. */
+export const pageOf = (url: string): string => url.replace(/^https?:\/\/(?:www\.)?/, "").replace(/[?#].*$/, "").replace(/\/$/, "");
+
+/** Where the business, or a competitor, changed the fact and its words. */
 function saidOf(fact: FactSet): Said {
   const old = quoted(fact.old);
   if (fact.settings) return { arm: "settings", vars: { old } };
+  if (fact.kind === "rival") return { arm: "competitor", vars: { page: pageOf(fact.source), new: quoted(fact.now) } };
   const path = new URL(fact.source).pathname, page = path === "/" ? copy("mail.weekly.fact.home") : path;
   return fact.now === "" ? { arm: "gone", vars: { page, old } } : { arm: "now", vars: { page, new: quoted(fact.now) } };
 }
@@ -259,9 +263,12 @@ const wentLive = (version: Version) => Math.max(0, ...movesOf(version).filter((m
 /** When ReachKit itself last set a waiting version of the set aside, or 0: the customer's stop is kept under the same outcome. */
 const droppedAt = (set: FactSet) => Math.max(0, ...set.pages.filter((page) => page.outcome === "left:stopped").flatMap((page) => set.versions.filter((version) => version.id === page.draftId && setAsideBy(version) === "system")).map((version) => Date.parse(String(movesOf(version).at(-1)?.at))));
 
+/** A claim about a competitor taken out: a value the competitor changed has its new words. */
+const isRemoval = (set: FactSet) => set.kind === "rival" && set.now === "";
+
 /** Each changed fact the pass `scanId`, begun at `since`, has to tell, and any still waiting from an earlier one. */
 async function rowsOf(sets: readonly FactSet[], scanId: string, since: number): Promise<FactRow[]> {
-  const rows = sets.filter((set) => set.kind !== "rival").flatMap((set): FactRow[] => {
+  const rows = sets.filter((set) => !isRemoval(set)).flatMap((set): FactRow[] => {
     const version = (page: SetPage) => set.versions.find((each) => each.id === page.draftId);
     const corrected = set.pages.filter((page) => page.outcome === "corrected");
     const waiting = corrected.filter((page) => WAITING.includes(version(page)?.state ?? ""));
@@ -316,7 +323,7 @@ export interface RivalNotice {
 }
 
 async function rivalRow(sets: readonly FactSet[], siteId: string, scanId: string): Promise<RivalNotice | null> {
-  const rivals = sets.filter((set) => set.kind === "rival");
+  const rivals = sets.filter(isRemoval);
   if (rivals.length === 0) return null;
   const mails = await dbAdmin().from("scans").select("id, digest_sent_at").eq("site_id", siteId).not("digest_sent_at", "is", null).order("digest_sent_at", { ascending: false }).limit(2);
   if (mails.error) throw new Error(mails.error.message);

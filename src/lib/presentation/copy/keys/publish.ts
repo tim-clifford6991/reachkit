@@ -218,6 +218,7 @@ export const PUBLISH_COPY = Object.freeze({
 
   // A changed fact: its Monday line and its stop. A `.one` key says one page where the other says {n}.
   "mail.weekly.fact.now": "On {page}, your site now says: “{new}”.",
+  "mail.weekly.fact.competitor": "A competitor’s page, {page}, now says: “{new}”.",
   "mail.weekly.fact.gone": "On {page}, your site no longer mentions “{old}”.",
   "mail.weekly.fact.settings": "In Settings, you changed “{old}”.",
   "mail.weekly.fact.pending": "We’ll change {n} pages we wrote for you to match, on {day} from {time}.",
@@ -239,6 +240,7 @@ export const PUBLISH_COPY = Object.freeze({
   "publish.veto.fact.head": "{n} Pages Change {when}",
   "publish.veto.fact.head.one": "One Page Changes {when}",
   "publish.veto.fact.row.new": "Your site now says",
+  "publish.veto.fact.row.new.competitor": "A competitor’s site now says",
   "publish.veto.fact.row.new.gone": "Your site no longer mentions",
   "publish.veto.fact.row.new.settings": "You changed in Settings",
   "publish.veto.fact.row.before": "Page says now",
