@@ -23,6 +23,8 @@ export interface SupplyLedger {
   dry: LedgerSource[];
   /** The Monday top-up's sources tried, where the pass may top up. */
   topUp?: TopUpRecord;
+  /** The kinds of buyer the pass asked about, so a later pass asks the others first. */
+  kinds?: string[];
   /** Each new-page candidate the collapse did not insert and each held row the pass dismissed, why, and into what; a ledger without `dismissed` did not record them. */
   folded?: Fold[]; dismissed?: Dismissal[];
   /** The rows the pass left without a fit, by why; absent where it scored every one. */

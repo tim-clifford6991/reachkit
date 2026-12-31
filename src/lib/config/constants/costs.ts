@@ -244,7 +244,8 @@ export const INFERENCE_MAX_OUTPUT_TOKENS = Object.freeze({
    *  angle, two each, ~1,300 at 10. About 3¢ reserved at the Sonnet price, under `CAPS.WEEK_C`. */
   "topic-title": 2048,
   /** `{ problems: string[], decisions: string[] }`, at most
-   *  `BUYER_SEARCHES.max` searches: ~15 each, ~30 for a long one. */
+   *  `BUYER_SEARCHES.max` searches: ~15 each, ~30 for a long one.
+   *  A kind of buyer's `{ differs, searches }` takes at most ~310. */
   "topic-buyer-searches": 700,
   /** SPEC §7 (stage 3): the whole page in one call — its title, short answer, takeaways, every
    * section, closing line and buyer questions. A list page's body word costs up to 3.25 output

@@ -18,6 +18,9 @@ import { COLUMNS, dismissedSearchesOf, readOpportunity, storedRow, type Opportun
  *  and it is the one error this module reports as an outcome. */
 const UNIQUE_VIOLATION = "23505";
 
+/** The passes read for the kinds of buyer asked: every kind a digest holds comes up well inside them. */
+const KINDS_PASSES = 12;
+
 /** The engine's own record as the column takes it: its dates are stored as ISO strings, which `Json` cannot say. */
 const asJson = (record: Evidence | PlanReason) => record as unknown as NonNullable<Json>;
 
@@ -132,6 +135,12 @@ export function supabaseOpportunityStore(): OpportunityStore {
         const term = row.cache_key.split("|")[0] ?? "";
         return term === "" ? [] : [{ term, peopleAlsoAsk: strings(row.listedPaa ?? row.paa), related: strings(row.listedRelated ?? row.related), at: new Date(row.created_at) }];
       });
+    },
+
+    async kindsAsked(siteId) {
+      const { opsEvents } = await import("@/lib/ops/events");
+      const passes = await opsEvents("supply_pass", { siteId }, { newest: true, limit: KINDS_PASSES });
+      return passes.reverse().flatMap((pass) => pass.read?.kinds ?? []);
     },
 
     async dismissedSearches(siteId) {

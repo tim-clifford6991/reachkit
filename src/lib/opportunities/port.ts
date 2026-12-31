@@ -72,6 +72,8 @@ export interface OpportunityStore {
   topTenRows(scanIds: readonly string[]): Promise<ReadonlyMap<string, TopTenRead>>;
   /** The "People also ask" and related searches of this site's research SERPs, each with its search, bought in the last `days`. */
   askedBeside(siteId: string, days: number): Promise<readonly AskedBeside[]>;
+  /** The kinds of buyer the site's passes asked about, oldest pass first; absent, none. */
+  kindsAsked?(siteId: string): Promise<readonly string[]>;
   /** The searches of this site's dismissed non-Fix rows, each with the volume it was dismissed at (`null` where none was
    *  measured), and whether the customer stopped it — a stopped row's absorbed searches with it. */
   dismissedSearches(siteId: string): Promise<readonly DismissedSearch[]>;

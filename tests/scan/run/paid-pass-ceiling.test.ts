@@ -455,7 +455,8 @@ describe("the supply step of a pass that measured up to the typing reserve", () 
     });
     setOpportunityStore({
       ...memoryStore(state),
-      marketFor: async () => ({ market: site.market, competitors: [], prompts: site.prompts.map((p) => p.text), knowledge: KNOWN }),
+      // A kind of buyer its pages name is asked about only where the fit judgement's reserve stays whole, so never at the line.
+      marketFor: async () => ({ market: site.market, competitors: [], prompts: site.prompts.map((p) => p.text), knowledge: [...KNOWN, { about: "audience" as const, text: "Hotels", source: KNOWN[0]!.source }] }),
     });
     const fitSent: number[] = [];
     // The model answers every call in the shape its site asks for, and reports the tokens it was sent.
