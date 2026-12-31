@@ -500,13 +500,9 @@ describe("the supply step of a pass that measured up to the typing reserve", () 
     return { asked, warned, closed, fitSent };
   }
 
-  /** The one call a pass at the line may be refused: the day's check asks each topic it left unread. */
-  const DUPLICATE_CHECK = "topic-same-question";
-  /** Every other refusal, by its call's own outcome too: a pass warns of its first refusal only. */
-  const refusedBut = (site: string, asked: ReadonlyMap<string, string[]>, warned: readonly string[]) => [
-    ...warned.filter((line) => line.includes('"cap_hit"') && !line.includes(`"${site}"`)),
-    ...[...asked].flatMap(([one, outcomes]) => (one !== site && outcomes.includes("not_attempted") ? [one] : [])),
-  ];
+  /** Every refusal but the duplicate check's, which the day's check covers; by outcome too, as a pass warns of its first only. */
+  const otherRefusals = (asked: ReadonlyMap<string, string[]>, warned: readonly string[], but = "topic-same-question") =>
+    [...warned.filter((line) => line.includes('"cap_hit"') && !line.includes(`"${but}"`)), ...[...asked.keys()].filter((site) => site !== but && asked.get(site)!.includes("not_attempted"))];
 
   it("the derivation after the stored report, opened at the line, gets every call but the duplicate check and closes inside the cap", async () => {
     // The panel run whose fit judgement cost the most: the German bakery, its own market, searches and SERPs.
@@ -515,7 +511,7 @@ describe("the supply step of a pass that measured up to the typing reserve", () 
       expect(asked.get(site)?.length ?? 0, site).toBeGreaterThan(0);
       expect(asked.get(site)!.every((outcome) => outcome === "success"), site).toBe(true);
     }
-    expect(refusedBut(DUPLICATE_CHECK, asked, warned)).toEqual([]);
+    expect(otherRefusals(asked, warned)).toEqual([]);
     expect(closed).toBeLessThanOrEqual(CAPS.WEEK_C);
   });
 
@@ -546,7 +542,7 @@ describe("the supply step of a pass that measured up to the typing reserve", () 
       },
     });
     expect(asked.get("rival-inference")).toEqual(["success"]);
-    expect(refusedBut(DUPLICATE_CHECK, asked, warned)).toEqual([]);
+    expect(otherRefusals(asked, warned)).toEqual([]);
     expect(closed).toBeLessThanOrEqual(CAPS.WEEK_C);
   });
 });
