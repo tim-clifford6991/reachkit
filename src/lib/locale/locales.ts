@@ -26,14 +26,14 @@ export type Language = keyof typeof LANGUAGES;
  * country alone, and the names an address spells it with.
  */
 export const COUNTRIES = Object.freeze({
-  US: Object.freeze({ location: "United States", languages: ["en"], tlds: ["us"], phone: null, currency: ["USD", "US$"], names: ["United States", "USA"] }),
-  GB: Object.freeze({ location: "United Kingdom", languages: ["en"], tlds: ["uk"], phone: "44", currency: ["£", "GBP"], names: ["United Kingdom", "England", "Scotland", "Wales", "Northern Ireland"] }),
-  IE: Object.freeze({ location: "Ireland", languages: ["en"], tlds: ["ie"], phone: "353", currency: [], names: ["Ireland", "Éire"] }),
-  AU: Object.freeze({ location: "Australia", languages: ["en"], tlds: ["au"], phone: "61", currency: ["AUD", "A$", "AU$"], names: ["Australia"] }),
-  CA: Object.freeze({ location: "Canada", languages: ["en"], tlds: ["ca"], phone: null, currency: ["CAD", "C$", "CA$"], names: ["Canada"] }),
-  DE: Object.freeze({ location: "Germany", languages: ["de", "en"], tlds: ["de"], phone: "49", currency: [], names: ["Deutschland", "Germany"] }),
-  AT: Object.freeze({ location: "Austria", languages: ["de", "en"], tlds: ["at"], phone: "43", currency: [], names: ["Österreich", "Austria"] }),
-  CH: Object.freeze({ location: "Switzerland", languages: ["de", "en"], tlds: ["ch"], phone: "41", currency: ["CHF"], names: ["Schweiz", "Switzerland", "Suisse", "Svizzera"] }),
+  US: Object.freeze({ location: "United States", languages: ["en"] as const, tlds: ["us"], phone: null, currency: ["USD", "US$"], names: ["United States", "USA"] }),
+  GB: Object.freeze({ location: "United Kingdom", languages: ["en"] as const, tlds: ["uk"], phone: "44", currency: ["£", "GBP"], names: ["United Kingdom", "England", "Scotland", "Wales", "Northern Ireland"] }),
+  IE: Object.freeze({ location: "Ireland", languages: ["en"] as const, tlds: ["ie"], phone: "353", currency: [], names: ["Ireland", "Éire"] }),
+  AU: Object.freeze({ location: "Australia", languages: ["en"] as const, tlds: ["au"], phone: "61", currency: ["AUD", "A$", "AU$"], names: ["Australia"] }),
+  CA: Object.freeze({ location: "Canada", languages: ["en"] as const, tlds: ["ca"], phone: null, currency: ["CAD", "C$", "CA$"], names: ["Canada"] }),
+  DE: Object.freeze({ location: "Germany", languages: ["de", "en"] as const, tlds: ["de"], phone: "49", currency: [], names: ["Deutschland", "Germany"] }),
+  AT: Object.freeze({ location: "Austria", languages: ["de", "en"] as const, tlds: ["at"], phone: "43", currency: [], names: ["Österreich", "Austria"] }),
+  CH: Object.freeze({ location: "Switzerland", languages: ["de", "en"] as const, tlds: ["ch"], phone: "41", currency: ["CHF"], names: ["Schweiz", "Switzerland", "Suisse", "Svizzera"] }),
 } as const satisfies Record<string, CountryRow>);
 
 interface CountryRow {
