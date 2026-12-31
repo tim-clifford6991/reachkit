@@ -165,7 +165,7 @@ async function hold(siteId: string, page: LivePage, rival: NamedRival, why: stri
   console.log(JSON.stringify({ event: "rival_change_held", siteId, ...read }));
   const told = (await opsEventRead("rival_change_held", siteId, code))?.draftId === read.draftId;
   await replaceOpsEvent("rival_change_held", siteId, code, read);
-  if (!told) await (await import("@/lib/mail/ops/incident")).tellOwner("rival-change-held", [page.url.replace(/^https?:\/\//, "")]);
+  if (!told) await (await import("@/lib/mail/ops/incident")).tellOwner("rival-change-held", [code]);
 }
 
 interface Step {
@@ -240,7 +240,8 @@ export async function correctRivalFacts(a: Step): Promise<number> {
       return { key: hash([a.siteId, rival.domain, "rival", change.old, change.now]), kind: "rival", unit: "", old: [change.old], was: change.was, now: change.quote, url: source.url, readAt: source.page.readAt };
     });
     const before = await setPages(a.siteId, changes.map((change) => change.key)), on = (key: string) => before.get(key)?.find((row) => row.url === page.url);
-    if (changes.some((change) => stopped.has(change.key) || spentOn(on(change.key), a.scanId))) return "none";
+    // The customer's no to a change holds on every page of the site.
+    if (changes.some((change) => stopped.has(change.key) || before.get(change.key)?.some((row) => row.pressed !== undefined) || spentOn(on(change.key), a.scanId))) return "none";
     // The longest line first, so one line inside another is not taken for it.
     const mentions = [...verdict.lines].sort((x, y) => y.line.text.length - x.line.text.length).map(({ line, text }): Mention => ({ place: line.place, text: line.text, set: (changes.find((change) => timesIn(line.text, change.old[0]!) > 0) ?? changes[0]!).key, fix: { swap: text } }));
     await claimSets(a.siteId, a.scanId, changes);

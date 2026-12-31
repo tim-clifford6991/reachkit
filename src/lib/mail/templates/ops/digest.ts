@@ -34,6 +34,7 @@ const DETAIL = "ops.digest.detail" satisfies CopyKey;
 const WEEK_OF = "ops.digest.week-of" satisfies CopyKey;
 const NEEDS_VENDOR_LOW_LEFT = "ops.digest.needs.vendor-low.left" satisfies CopyKey;
 const NEEDS_PAYMENT_CHECKOUT = "ops.digest.needs.payment.checkout" satisfies CopyKey;
+const NEEDS_RIVAL_CHANGE = "ops.digest.needs.rival-change.page" satisfies CopyKey;
 const NOTES = "ops.digest.notes" satisfies CopyKey;
 const SUBJECT_NOW = "ops.digest.subject.now" satisfies CopyKey;
 const SUBJECT = "ops.digest.subject" satisfies CopyKey;
@@ -128,7 +129,14 @@ const NEEDS: Readonly<Record<string, { readonly does: CopyKey; readonly names: (
       return [{ text: FIRST_PAGE[check as CheckId], vars: { domain: closedDomain(domain) } }];
     },
   },
-  "rival-change-held": { does: "ops.digest.needs.rival-change", names: (code: string) => [said(code)] },
+  "rival-change-held": {
+    does: "ops.digest.needs.rival-change",
+    names: (code: string) => {
+      // The digest puts the event's page and competitor in place of its code; a code it could not read names nothing.
+      const [page = "", competitor] = code.split(" ");
+      return competitor === undefined ? [] : [{ text: NEEDS_RIVAL_CHANGE, vars: { page, competitor: closedDomain(competitor) } }];
+    },
+  },
   "payment-unprovisioned": { does: "ops.digest.needs.payment", names: (code: string) => [{ text: NEEDS_PAYMENT_CHECKOUT, vars: { end: code.split("…").at(-1)! } } as const] },
 });
 
