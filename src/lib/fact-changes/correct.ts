@@ -23,6 +23,7 @@ import type { Language, Locale } from "@/lib/locale/locales";
 import { figuresIn } from "@/lib/market/prompts/misstated";
 import type { Actor } from "@/lib/publish/types";
 import { samePeriod, type FactChange } from "./detect";
+import { poolToday } from "./rival";
 import { TABLE_ROW, freshOf, mentionsOn, namesEnd, namesOld, nextOf, paidPrices, withSums, type LiveWords, type Mention, type Whose } from "./match";
 
 const BY: Actor = { kind: "system", job: "weekly/facts" };
@@ -223,9 +224,11 @@ export async function correctPage(a: {
   // An offer's end stands under the offer's own set too, so one stop holds for both.
   const marker = { sets: [...new Set(a.changes.flatMap((change) => (change.offer === undefined ? [change.key] : [change.key, change.offer])))], at: a.url, from: a.live.draft.id, changes: a.changes.map(({ old, was, now, url, readAt, until, offer }) => ({ old, was, now, url, readAt, ...(until === undefined || offer !== undefined ? {} : { until }) })), ...(ends === undefined ? {} : { until: ends }) };
   const factsUsed = Array.isArray(meta.factsUsed) ? meta.factsUsed.map((fact) => resourced(fact, a.changes, a.language)).filter((fact) => !isOld(fact, a.world.facts, a.language)) : meta.factsUsed;
+  // A competitor's words are read again in the competitors' pool, never among the business's own facts.
+  const theirs = a.changes.filter((change) => change.kind === "rival" && change.now !== "");
   // The new sentence joins what the page was written from, so the figure check can trace the price it brings.
-  const pack = packToday(meta.pack, a.world, a.language, first.spans), read = a.changes.filter((change) => change.now !== "" && !change.url.startsWith("/")).map(({ now, url, readAt }) => ({ passage: now, url, readAt }));
-  const versionMeta = { ...meta, ...(pack === undefined ? {} : { pack: { ...pack, facts: [...pack.facts, ...read] } }), heading: first.words.heading, description: first.words.description, faq: first.words.faq, factsUsed, datedAs: typeof meta.datedAs === "string" ? meta.datedAs : a.live.publishedAt.toISOString(), correction: marker };
+  const pack = packToday(meta.pack, a.world, a.language, first.spans), read = a.changes.filter((change) => change.kind !== "rival" && change.now !== "" && !change.url.startsWith("/")).map(({ now, url, readAt }) => ({ passage: now, url, readAt }));
+  const versionMeta = { ...meta, ...(pack === undefined ? {} : { pack: { ...pack, facts: [...pack.facts, ...read], ...(theirs.length === 0 ? {} : { claims: poolToday((pack as { claims?: unknown }).claims, theirs) }) } }), ...(theirs.length === 0 ? {} : { marketFacts: poolToday(meta.marketFacts, theirs) }), heading: first.words.heading, description: first.words.description, faq: first.words.faq, factsUsed, datedAs: typeof meta.datedAs === "string" ? meta.datedAs : a.live.publishedAt.toISOString(), correction: marker };
   const grounded = resourced(a.live.draft.grounded_fact, a.changes, a.language);
   // The row is saved before any call, so a retried step finds it and buys nothing twice.
   const draftId = await store.insertDraft({ site_id: a.siteId, opportunity_id: a.live.draft.opportunity_id, state: "generating", title: first.words.title, body_md: first.words.body, grounded_fact: grounded, attribution: a.live.draft.attribution, scheduled_for: null, meta: versionMeta });

@@ -1,7 +1,8 @@
 // The stored sets: one row per site and changed fact, claimed before any page is corrected, with each page's outcome.
 import { dbAdmin } from "@/lib/db";
 import { isWritingStop } from "@/lib/publish/record/needs-you";
-import type { Span } from "./correct";
+import { FACT_CHANGE_SPANS_KEPT, FACT_CHANGE_TRIES } from "@/lib/config/constants";
+import type { PageOutcome, Span } from "./correct";
 import { daysNear } from "@/lib/generate/pipeline/dated";
 import { addDays, DAY_MS } from "@/lib/scan/weekly/week";
 import { opsEvents, replaceOpsEvent } from "@/lib/ops/events";
@@ -23,6 +24,15 @@ export interface SetPage {
   /** The first places corrected, for the mail and the stop page. */
   spans?: readonly Span[];
 }
+
+/** A page's row in a set after one more try. */
+export function pageRow(at: { url: string; scanId: string; key: string }, outcome: PageOutcome & { live?: string }, before: SetPage | undefined): SetPage {
+  const { spans, ...rest } = outcome, own = (spans ?? []).filter((span) => span.set === at.key);
+  return { url: at.url, ...rest, cents: (before?.cents ?? 0) + outcome.cents, tries: (before?.tries ?? 0) + (outcome.draftId === null ? 0 : 1), scan: at.scanId, ...(spans === undefined ? {} : { spans: (own.length > 0 ? own : spans).slice(0, FACT_CHANGE_SPANS_KEPT) }) };
+}
+
+/** Whether a page has had its tries: a pass, named here, tries a page once, and a day's step between passes takes the next try. */
+export const spentOn = (page: SetPage | undefined, scanId?: string): boolean => page?.draftId != null && page.outcome.startsWith("left:") && (page.tries >= FACT_CHANGE_TRIES || page.scan === scanId);
 
 /** The pages left because they are the customer's, as `holdOf` names them: each listed as still stating the old fact. */
 export const LEFT_THEIRS = ["left:edited", "left:stopped", "left:taken_down"];
@@ -46,6 +56,13 @@ export async function setPages(siteId: string, keys: readonly string[]): Promise
   const { data, error } = await dbAdmin().from("fact_changes").select("set_key, pages").eq("site_id", siteId).in("set_key", [...keys]);
   if (error) throw new Error(`fact-changes: could not read the sets: ${error.message}`);
   return new Map((data ?? []).map((row) => [row.set_key, Array.isArray(row.pages) ? (row.pages as unknown as SetPage[]) : []]));
+}
+
+/** How many live pages a pass has corrected for a competitor's changed value, in all its rounds. */
+export async function rivalPagesCorrected(siteId: string, scanId: string): Promise<number> {
+  const { data, error } = await dbAdmin().from("fact_changes").select("pages").eq("site_id", siteId).eq("kind", "rival").neq("now", "");
+  if (error) throw new Error(`fact-changes: could not count the pass's competitor corrections: ${error.message}`);
+  return new Set((data ?? []).flatMap((row) => (Array.isArray(row.pages) ? (row.pages as unknown as SetPage[]) : []).filter((page) => page.scan === scanId && page.outcome === "corrected").map((page) => page.url))).size;
 }
 
 /** The site's stored price sets read since `since`, each with its pages. */

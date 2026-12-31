@@ -149,6 +149,7 @@ export const OPS_COPY = Object.freeze({
   "ops.digest.needs.first-page.indexable": "{domain}: Google is told not to show it",
   "ops.digest.needs.first-page.sitemap": "{domain}: it is not in the site map",
   "ops.digest.needs.first-page.ai-readable": "{domain}: AI apps can’t read all of it",
+  "ops.digest.needs.rival-change": "A competitor changed its own website, and ReachKit could not safely correct these live pages, so they are as they were. Check them and ask for a fix.",
   "ops.digest.needs.payment": "ReachKit opened these paid accounts late. Check each customer can sign in.",
   "ops.digest.needs.payment.checkout": "Stripe checkout ending {end}",
   "ops.digest.rest": "Everything Else Since the Last Mail",

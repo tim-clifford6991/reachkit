@@ -128,6 +128,7 @@ const NEEDS: Readonly<Record<string, { readonly does: CopyKey; readonly names: (
       return [{ text: FIRST_PAGE[check as CheckId], vars: { domain: closedDomain(domain) } }];
     },
   },
+  "rival-change-held": { does: "ops.digest.needs.rival-change", names: (code: string) => [said(code)] },
   "payment-unprovisioned": { does: "ops.digest.needs.payment", names: (code: string) => [{ text: NEEDS_PAYMENT_CHECKOUT, vars: { end: code.split("…").at(-1)! } } as const] },
 });
 
