@@ -145,10 +145,9 @@ export interface RuleFailure {
     | { rule: "do_not_claim"; matchedEntry: string; source?: "demo" }
     /** The page's own sentences that claim a fit, as written. */
     | { rule: "fit_claim"; sentences: string[] }
-    /** A rival's figure without its page, as the draft has it, or what the sentence got wrong about the rival's source
-     *  (a third party's page where the rival's own was read, or a claim without its plan) and the page's own sentence. */
-    | { rule: "rival_claim"; kind: "source"; figure: string; fault?: "third_party" | "plan" | "product" | "own_page" | "currency"; sentence?: string }
-    /** The page's own sentence that denies a rival something. */
+    /** A rival's figure without its page, as the draft has it. */
+    | { rule: "rival_claim"; kind: "source"; figure: string; }
+    /** The page's own sentence that denies a rival something, on rows stored while that was a stop. */
     | { rule: "rival_claim"; kind: "negative"; sentence: string }
     /** A quoted testimonial that is not, word for word, a passage the page was handed. */
     | { rule: "grounding"; kind: "testimonial" }

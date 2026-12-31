@@ -13,7 +13,6 @@ import { answerCounts } from "../../../src/lib/generate/pipeline/answer-counts";
 import { batteryBasis } from "../../../src/lib/generate/pipeline/battery";
 import type { ContextPack, PackClaim } from "../../../src/lib/generate/pipeline/pack";
 import { completeTables } from "../../../src/lib/generate/pipeline/sources";
-import { misplacedClaims } from "../../../src/lib/generate/rules/rivals";
 import { comparisonTable, withTable, withTableSums } from "../../../src/lib/generate/pipeline/table";
 
 import { opportunity, siteInputs } from "../fixtures";
@@ -55,11 +54,9 @@ describe("the writer names what buyers choose on, and code holds each value to i
     expect(table.markdown).toMatch(/Kosten für 12 Monate \| \[288 € \(24 € × 12\)\].*\[360 € \(30 € × 12\)\]/);
     expect(table.markdown).toMatch(/Preis pro Brot \| \[6 € \(24 € ÷ 4\)\].*\[5 € \(30 € ÷ 6\)\]/);
     expect(table.markdown).not.toContain("Kündigung");
-    const facts = withTableSums(plain, table).claims, rivals = [{ domain: "buesch.example", name: "Büsch" }];
+    const facts = withTableSums(plain, table).claims;
     expect(facts[0]!.sums).toEqual(["360 €", "5 €"]);
     expect(withTableSums(plain, table).worked).toEqual(["288 €", "6 €"]);
-    const line = `Büsch: [5 €](${claims[0]!.url}) je Brot.`;
-    expect([misplacedClaims(line, rivals, plain.claims).size, misplacedClaims(line, rivals, facts).size]).toEqual([1, 0]);
   });
 
   it("a sentence may repeat the table's sums, and a changed price runs them again", () => {

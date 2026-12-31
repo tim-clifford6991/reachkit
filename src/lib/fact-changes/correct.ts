@@ -67,12 +67,11 @@ export function corrected(words: LiveWords, mentions: readonly Mention[], rewrit
   return { words: put("to"), left, spans: [...spans.filter((span) => span.place !== "cell"), ...spans.filter((span) => span.place === "cell")], whole: JSON.stringify(put("from")) === JSON.stringify(mapped(words, (text) => text)) };
 }
 
-/** A page's structure: its headings, list items, table rows with their cells, and FAQ pairs. A removed false claim may take
- *  the list item it filled. */
-const structureOf = (words: LiveWords, items: boolean): string =>
+/** A page's structure: its headings, list items, table rows with their cells, and FAQ pairs. */
+const structureOf = (words: LiveWords): string =>
   JSON.stringify([words.faq.length, ...words.body.split("\n").flatMap((line) => {
     const mark = /^\s*(#{1,6}(?=\s)|\||[-*+](?=\s)|\d+[.)](?=\s))/.exec(line)?.[1];
-    return mark === undefined ? [] : mark.startsWith("#") ? [mark] : mark === "|" ? [`|${line.split("|").length}`] : items ? ["-"] : [];
+    return mark === undefined ? [] : mark.startsWith("#") ? [mark] : mark === "|" ? [`|${line.split("|").length}`] : ["-"];
   })]);
 
 /** Whether a correction left a title, an answer, a heading, a list item or a table cell with no words. */
@@ -213,8 +212,6 @@ export async function correctPage(a: {
   /** What this page's earlier tries spent, so its calls never pass `FACT_CORRECTION_CALL_C` in all. */
   priorCents: number;
   whose: Whose;
-  /** A false claim goes at the next publish time, not after the customer's window. */
-  windowless?: boolean;
 }): Promise<PageOutcome> {
   const store = generateStore();
   const meta = (typeof a.live.draft.meta === "object" && a.live.draft.meta !== null ? a.live.draft.meta : {}) as Record<string, unknown>;
@@ -250,7 +247,7 @@ export async function correctPage(a: {
     const over = a.changes.filter((change) => change.until !== undefined);
     if (over.length > 0 && emptied(a.words, done.words)) return aside("emptied");
     if (over.length > 0 && mentionsOn(done.words, over, a.whose, a.language).some((mention) => mention.beside !== true && call.texts.get(mention.text) !== mention.text)) return aside("offer");
-    if (structureOf(done.words, a.windowless !== true) !== structureOf(a.words, a.windowless !== true)) return aside("structure");
+    if (structureOf(done.words) !== structureOf(a.words)) return aside("structure");
     const spans = done.spans.filter((span) => span.from !== span.to);
     // Each place speaks of what the site still states elsewhere: the live page is right as it is.
     if (spans.length === 0) {
@@ -264,7 +261,7 @@ export async function correctPage(a: {
     await store.patchDraft(draftId, { body_md: words.body, meta: judgedMeta, claim_check: checked.patch.claim_check, rule_failures: checked.patch.rule_failures, hard_rules_passed: added.length === 0, title: words.title });
     if (added.length > 0) return aside(`rules:${added.join(",")}`);
     const { enterReview, publishDueAt } = await import("@/lib/publish/attempt/window");
-    const entry = await enterReview({ draftId, at: a.now, by: BY, windowless: a.windowless === true, ...(ends === undefined ? {} : { until: ends }) });
+    const entry = await enterReview({ draftId, at: a.now, by: BY, ...(ends === undefined ? {} : { until: ends }) });
     if (entry.kind !== "entered") return aside(entry.reason);
     entered = true;
     // The engines' date is the moment the corrected words go out; the planner's stays the live version's.

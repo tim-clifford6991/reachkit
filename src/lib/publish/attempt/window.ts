@@ -60,7 +60,7 @@ async function liveDestination(siteId: string): Promise<DestinationRow | null> {
 
 /** `generating → in_review`, with its window and its telling; any other state is left. With a customer
  *  as `by`, it opens from `needs_attention` (SPEC §7): the stopped page now passes every hard rule. */
-export async function enterReview(a: { draftId: string; at: Date; by?: Actor; windowless?: boolean; until?: string }): Promise<ReviewEntry> {
+export async function enterReview(a: { draftId: string; at: Date; by?: Actor; until?: string }): Promise<ReviewEntry> {
   const by = a.by ?? OPENED_BY;
   const from = by.kind === "customer" ? "needs_attention" : "generating";
   const draft = await machineDraftFor(a.draftId);
@@ -74,7 +74,7 @@ export async function enterReview(a: { draftId: string; at: Date; by?: Actor; wi
 
   // The owner's own sites take 0 h from `OWNER_EMAILS`, never from a setting, so no customer can choose it.
   const hours = (await isOwnerSite(draft.siteId)) ? 0 : draft.governing.vetoHours > 0 ? draft.governing.vetoHours : VETO.defaultHours;
-  // A fact's correction is no day's page: it takes no date, and at 0 h or windowless goes at the next publish time.
+  // A fact's correction is no day's page: it takes no date, and at 0 h goes at the next publish time.
   const correction = draft.outside === "correction";
   const settings = settingsOf(draft.governing);
   const first = draft.outside === undefined && hours > 0 && (draft.first === true || (await firstPageToCome(draft.siteId))) ? await metaOf(a.draftId) : null;
@@ -84,7 +84,7 @@ export async function enterReview(a: { draftId: string; at: Date; by?: Actor; wi
       : correction && a.until !== undefined
         ? // A price's correction waits for the price to end, on the site's clock and UTC's, however long the window.
           new Date(Math.max(a.at.getTime(), dayOver(a.until, draft.governing.timezone).getTime()))
-        : correction && (hours === 0 || a.windowless === true)
+        : correction && hours === 0
           ? a.at
           : reviewDeadline(a.at, hours, draft.scheduledFor ?? null, settings);
   // The next page takes a later day than the first, and one that leaves it its whole window: the days until then are kept free.

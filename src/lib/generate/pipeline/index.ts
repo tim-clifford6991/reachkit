@@ -54,7 +54,6 @@ import { proseNotes } from "../rules/prose";
 import { linksOf } from "../rules/text";
 import { titleFigures } from "../rules/title";
 import { namesBrand } from "../rules/brand";
-import { RIVAL_SCOPE_VERSION } from "../live-recheck";
 import type { GroundedFact, HardRule, RuleFailure, SiteRuleInputs } from "../rules/types";
 import { generateStore, type DraftRow } from "../store";
 import { profileItemsUsed } from "../voice/profile-block";
@@ -331,11 +330,8 @@ export async function generateDraft(c: CostContext, a: GenerateInputs): Promise<
         url: fact.url,
       })),
       // The market facts the page was handed. With the rival it is from or about and the plan it is
-      // true of, so a live page can be re-checked from its own row.
+      // true of, so the weekly fact batch can read that page again.
       marketFacts: page.summed.claims.map(storedClaim),
-      // The rival rules were asked of this page as it was written, so the live re-check does not
-      // read it again.
-      rivalScope: RIVAL_SCOPE_VERSION,
       // The pages code chose for this page to link, each with why — what the draft screen's *Links
       // on this page* reads.
       links: a.links.map((link) => ({ url: link.url, label: link.label, source: link.source, why: link.why ?? null })),
