@@ -11,7 +11,7 @@
 // arithmetic and the retirement, which are the two things the owner's worry
 // (a set that grows with every page published) is answered by.
 import { describe, expect, it } from "vitest";
-import { BATTERY, PAGE_QUESTION_RETIRE_WEEKS, TRACKED_QUESTIONS_MAX } from "../../../src/lib/config/constants.ts";
+import { PAGE_QUESTION_RETIRE_WEEKS, TRACKED_QUESTIONS_MAX } from "../../../src/lib/config/constants.ts";
 import {
   lastAskedByPage,
   missesByPage,
