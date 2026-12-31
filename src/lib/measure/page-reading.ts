@@ -3,7 +3,7 @@
 // tiles, the ladder, the verdict and the Monday mail alike.
 //
 // The place is decided once, here, from stored rows: the page's own Google
-// result (the twelve's SERP or its page question's), then Search Console,
+// result (the twelve's SERP, or one a past week bought for its question), then Search Console,
 // then the keyword database's own ranked rows. Every reader asks this
 // file, so a page at #7 on its own result is on the first page everywhere.
 //
@@ -33,7 +33,7 @@ export interface SearchRows {
   readonly complete: boolean;
 }
 
-/** Why a page question's Google result was not bought: Search Console already places the page. */
+/** Why a page question's Google result was not bought: where the page stands is Search Console's to say. */
 export const CONSOLE_READ = "search_console";
 
 /** An answer cell as the reading reads it: whether it named the site, and the page addresses it linked. */
@@ -113,7 +113,7 @@ export function rankedComplete(report: Pick<PlaceReport, "ownRanked" | "ownRanke
 
 /**
  * What the week read for one search. One of the twelve reads its SERP;
- * any other reads the Google result bought for a page's own question, then
+ * any other reads the Google result a past week bought for a page's own question, then
  * the ranked rows. `tracked` says the keyword database measures the search,
  * so its silence there is a measured zero.
  */

@@ -466,7 +466,7 @@ export function aiSampleOf(a: {
   /** The site's name, as `namesSite` reads it; `null` where none is known. */
   siteName?: string | null;
   town?: string;
-  /** The page questions' AI Overviews, bought on the same pass: read beside the twelve, as stored. */
+  /** The AI Overviews a past pass bought for its page questions: read beside the twelve, as stored. */
   pageCells?: readonly PageAnswerCell[];
 }): AiSample {
   const sample: AiSample = { read: 0, answered: 0, hits: 0 };
