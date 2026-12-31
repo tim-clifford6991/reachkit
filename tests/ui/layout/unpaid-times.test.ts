@@ -56,7 +56,7 @@ describe("a site that is not paid for states no publish time", () => {
   }, 600_000);
 
   it("paid with nothing saved in setup: Account opens to cancel, export and delete, and the rest of Settings goes to setup", async () => {
-    sql(`update users set plan_status = 'active', paid_through = '2027-01-01', cancelled_at = null where id = '${UNPAID_ACCOUNT.userId}';`);
+    sql(`update users set plan_status = 'active', paid_through = '2099-01-01', cancelled_at = null where id = '${UNPAID_ACCOUNT.userId}';`);
     sql(`update sites set domain = null, timezone = null, setup_completed_at = null where id = '${UNPAID_ACCOUNT.siteId}';`);
     const headers = { extraHTTPHeaders: { Cookie: getUnpaidAccountCookie() } };
     for (const width of [390, 768, 1280]) for (const theme of ["light", "dark"] as const) {
