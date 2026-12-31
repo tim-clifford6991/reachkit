@@ -186,7 +186,7 @@ function peopleBlocks(f: DayFigures): MailBlock[] {
   ];
 }
 
-/** A vendor's or a kind of work's name from the owner's cost page. */
+/** A vendor's or a kind of work's name in the owner's words. */
 function costName(of: "vendor" | "activity" | "segment", name: string): CopyKey {
   const key = `overview.costs.${of}.${name}`;
   return key in COPY ? (key as CopyKey) : "ops.digest.spend.other";

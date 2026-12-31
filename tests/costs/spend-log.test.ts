@@ -7,7 +7,7 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { reconcile, render, type LedgerRow, type Snapshot, type SpendRow } from "../../scripts/costs/report";
+import { leftOf, reconcile, render, renderCustomers, type CustomerRow, type LedgerRow, type Snapshot, type SpendRow } from "../../scripts/costs/report";
 import { appendSpend, readSpend } from "../../scripts/spend-log.mjs";
 import { readCostReport, readUserData } from "../../scripts/vendor-snapshot.mjs";
 import { CAPS } from "../../src/lib/config/constants";
@@ -99,6 +99,21 @@ describe("npm run costs — billed beside recorded, against the test sites' day"
     });
     expect(report.today.dataforseo).toMatchObject({ billed: 48.8, billedFrom: "vendor day" });
     expect(report.days[0]!.dataforseo.billed).toBeNull();
+  });
+});
+
+describe("npm run costs — each customer's 30 days", () => {
+  it("sets the cost against Stripe's price, else the sign-up day's, a customer at a loss first", () => {
+    // €119 holds €19 of tax and pays 2.2% + €0.25; €10 of cost leaves €87.132 of €100.
+    expect(leftOf(11900, 1000).left).toBeCloseTo(8713.2);
+    const row = (domain: string, cost_cents: number, a: Partial<CustomerRow> = {}): CustomerRow => ({ domain, paying: true, since: "2026-11-01T12:00:00Z", days: 30, cost_cents, ai_cents: 0, articles_cents: 0, edits_cents: 0, loose_cents: 0, articles: 0, article_cents: null, weeklies: 0, weekly_cents: null, price_cents: null, ...a });
+    const text = renderCustomers({ customers: [row("free.example", 9000, { paying: false }), row("back.example", 900, { price_cents: 7900 }), row("loss.example", 5500)], activities: [], fixed: [] }, new Date("2027-01-20T12:00:00.000Z"));
+    expect([...text.matchAll(/^ {2}(\w+)\.example.*at (€[\d.]+) \((.*)\)$/gm)].map((m) => [m[1], m[2], m[3]])).toEqual([
+      ["loss", "€49.00", "the sign-up day's price, not Stripe's"],
+      ["free", "€79.00", "nobody pays; today's price"],
+      ["back", "€79.00", "Stripe's price"],
+    ]);
+    expect(text.match(/LOSS/g)).toHaveLength(1);
   });
 });
 

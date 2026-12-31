@@ -19,11 +19,12 @@
 //
 // Pure: it reads no file and calls nothing. `scripts/costs.mjs` hands it the
 // rows.
-import { TEST_DAY_EUR, USD_PER_EUR } from "@/lib/config/constants";
+import { priceCentsAt } from "@/lib/account/offer/launch";
+import { CARD_FEES, PRICE_TAX, TEST_DAY_EUR, USD_PER_EUR } from "@/lib/config/constants";
 import { cents as money, dollars } from "../lib/money.mjs";
 import { ACTIVE_CPU_BUDGET_CPU_HOURS_PER_MONTH, monthDaysRead, TARGET } from "../vendor-snapshot.mjs";
 
-/** The test sites' day and where its warning starts, as the owner's cost page reads them. */
+/** The test sites' day and where its warning starts. */
 export const DAY_CAP_EUR = TEST_DAY_EUR.cap;
 export const DAY_WARN_EUR = TEST_DAY_EUR.warn;
 /** Billed and recorded are warned about past either of these (issue 1408). */
@@ -347,5 +348,65 @@ export function render(report: CostsReport): string {
     lines.push(`  ${day.day.padEnd(11)} ${cell(day.dataforseo)} ${cell(day.ai)} ${both(day.judgedCents)}${notes.length === 0 ? "" : `  ${notes.join("; ")}`}`);
   }
   lines.push("", ...renderVercel(report.vercel));
+  return lines.join("\n");
+}
+
+/** One site's last 30 UTC days, as `docs/RUNBOOK.md` §8's second query gives it. Cents are US cents, billed where the
+ *  vendor said; the averages leave out test writes and anything partly paid for before these days. */
+export interface CustomerRow {
+  domain: string;
+  paying: boolean;
+  /** The day the account was made, which sets the price where Stripe's own is not filled in. */
+  since: string;
+  days: number;
+  cost_cents: number;
+  ai_cents: number;
+  articles_cents: number;
+  edits_cents: number;
+  loose_cents: number;
+  articles: number;
+  article_cents: number | null;
+  weeklies: number;
+  weekly_cents: number | null;
+  /** What Stripe charges, in euro cents, filled in by hand. */
+  price_cents: number | null;
+}
+
+export interface CustomersFile {
+  customers: CustomerRow[];
+  activities: { activity: string; estimated_cents: number; billed_cents: number | null; failed: number }[];
+  fixed: { vendor: string; billed_cents: number | null; currency: "usd" | "eur" }[];
+}
+
+/** A month's price without VAT, and what card fees and this cost leave of it, before fixed costs. Euro cents. */
+export function leftOf(priceEurCents: number, costEurCents: number): { net: number; left: number } {
+  const net = priceEurCents / (1 + PRICE_TAX.rate);
+  return { net, left: net - priceEurCents * (CARD_FEES.card + CARD_FEES.billing) - CARD_FEES.fixedEurCents - costEurCents };
+}
+
+/** Each site's 30 days with its margin, a paying one at a loss first; then the week by activity and last month's fixed costs. */
+export function renderCustomers(file: CustomersFile, now: Date = new Date()): string {
+  const eur = (cents: number): string => `€${(cents / 100).toFixed(2)}`;
+  const mean = (cents: number | null, of: number): string => (cents === null ? "none" : `${money(cents)} (${of})`);
+  const sites = file.customers
+    .map((row) => {
+      const price = row.price_cents ?? priceCentsAt(row.paying ? new Date(row.since) : now);
+      return { row, price, ...leftOf(price, row.cost_cents / USD_PER_EUR.rate) };
+    })
+    .sort((x, y) => Number(y.row.paying && y.left < 0) - Number(x.row.paying && x.left < 0) || y.row.cost_cents - x.row.cost_cents);
+  const lines = ["Each site, last 30 days. Margin is the price without VAT, less card fees and this cost, before fixed costs."];
+  for (const { row, price, net, left } of sites) {
+    const basis = !row.paying ? "nobody pays; today's price" : row.price_cents === null ? "the sign-up day's price, not Stripe's" : "Stripe's price";
+    const scans = row.cost_cents - row.articles_cents - row.edits_cents - row.loose_cents;
+    lines.push(
+      `  ${row.domain}${row.days < 30 ? ` (${row.days} days)` : ""}: ${both(row.cost_cents)}; ${row.paying && left < 0 ? "LOSS " : ""}${eur(left)} left of ${eur(net)}, ${Math.round((left / net) * 100)}% at ${eur(price)} (${basis})`,
+      `    AI ${money(row.ai_cents)}, search ${money(row.cost_cents - row.ai_cents)}; articles ${money(row.articles_cents)}, scans ${money(scans)}, edits to live pages ${money(row.edits_cents)}, tied to no article ${money(row.loose_cents)}`,
+      `    Average article ${mean(row.article_cents, row.articles)}, weekly scan ${mean(row.weekly_cents, row.weeklies)}`
+    );
+  }
+  lines.push("", "Last 7 days by activity: estimated / billed / calls failed or timed out");
+  for (const row of file.activities) lines.push(`  ${row.activity.padEnd(11)} ${money(row.estimated_cents)} / ${row.billed_cents === null ? "not billed" : money(row.billed_cents)} / ${row.failed}`);
+  lines.push("", "Fixed costs, last month");
+  for (const row of file.fixed) lines.push(`  ${row.vendor.padEnd(11)} ${row.billed_cents === null ? "not reported" : row.currency === "eur" ? eur(row.billed_cents) : dollars(row.billed_cents)}`);
   return lines.join("\n");
 }

@@ -1,4 +1,4 @@
-// SPEC *Site fixes and Costs* — everything Site Fixes shows, from one reading: the lead, the pages read and how they
+// SPEC *Site fixes* — everything Site Fixes shows, from one reading: the lead, the pages read and how they
 // split, one row per fix and each fix's detail. The view draws only from this, so no two of its numbers can disagree.
 import { SITE_ISSUES } from "@/lib/config/constants";
 import { copy } from "@/lib/presentation/copy";

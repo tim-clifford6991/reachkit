@@ -103,7 +103,7 @@ ready or nearly ready. It goes live once your website is connected."
       for it." Don't book a follow-up: the product sends three setup reminders, 24, 72 and 168
       hours after paying, each with a signed-in link to connect, and stops once the site is live
       (`src/lib/mail/setup/reminders.ts:1–2`). If the
-      second reminder (day 3) hasn't got them connected (no live page in `/app/review`), message
+      second reminder (day 3) hasn't got them connected (no live page in `check-ins.md`'s query), message
       them once.
 
 **WordPress (skipped for now, D8; not on production; kept for later)**
@@ -154,7 +154,7 @@ Don't offer this path on a call until the flag is on.
       Settings." For a launch customer without a place, drop the
       place and the second sentence. Note "terms mailed {date}" in `notes` in the private
       `leads.csv`.
-- [ ] Within a week of setup: check `/app/review` › Pages for their first live page. The product's
+- [ ] Within a week of setup: run `check-ins.md`'s query for their first live page. The product's
       first-live email already carries the link, so a message from you is optional and must add
       something the email doesn't (e.g. "That's page one; the next lands {day}"). Not live within a
       week → call them and fix it together.

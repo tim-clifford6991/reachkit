@@ -1,4 +1,4 @@
-// SPEC §7 — a page's kind and type in the customer's words, said alike on the owner's review and on This Week.
+// SPEC §7 — a page's kind and type in the customer's words.
 import type { ContentType } from "@/lib/opportunities/content-type";
 import { copy, type CopyKey } from "@/lib/presentation/copy";
 

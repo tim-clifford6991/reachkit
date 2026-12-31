@@ -37,8 +37,8 @@ runs:
           echo "ANTHROPIC_API_KEY=sk-ant-fixture"
           echo "IP_HASH_SALT=fixture-fixture-fixture-fixture-fixture"
           echo "KILL_SWITCH=false"
-          # The sweep's own account is an owner, so `/app/costs` (issue 1478) is
-          # measured as the page, not as its 404.
+          # The sweep's own account is an owner, so `/app/free-pages` and
+          # `/app/test-customer` are measured as the pages, not as their 404.
           echo "OWNER_EMAILS=owner@example.com,layout-sweep@example.com"
           echo "NEXT_PUBLIC_APP_URL=http://127.0.0.1:3000"
           echo "HOSTED_EDGE_CNAME_TARGET=content.example.com"

@@ -1,5 +1,5 @@
 // The owner's free pages for contacts, at `/app/free-pages`: make one, pick its question, copy its private link, see what came of it.
-// Owner-only and in no navigation: any other account is answered `notFound()`, as on the cost page.
+// Owner-only and in no navigation: any other account is answered `notFound()`.
 import type React from "react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
@@ -12,13 +12,15 @@ import { copy } from "@/lib/presentation/copy";
 import { CopyValue } from "../../_destination/CnameRecord";
 import { copyValueWords } from "../../_destination/words";
 import { appAccount } from "../_session/account";
-import { CARD_BODY } from "../costs/parts";
 import { KeepFresh } from "../test-customer/Press";
 import { goOn, makePage } from "./actions";
 import { AskForm } from "./AskForm";
 import { CHANNELS, isChannel } from "./channels";
 
 export const metadata: Metadata = { title: copy("meta.app.free-pages.title") };
+
+/** 16px a side on a phone. */
+const CARD_BODY = "card-body min-w-0 p-5 max-sm:px-4";
 
 /** The channel is asked again after every press, so a wrong one is never stored unseen. */
 const UNCHOSEN = "";

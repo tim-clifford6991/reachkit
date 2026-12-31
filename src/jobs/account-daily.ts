@@ -24,7 +24,7 @@ const orRetry = (handOff: (subject: string) => Promise<EngineResult>) => async (
 const nothingLeft = async (): Promise<EngineResult> => ({ done: true });
 
 const NIGHT: readonly Obligation[] = Object.freeze([
-  // What the vendors billed, a day and a month, beside the ledger's estimate on the owner's cost page.
+  // What the vendors billed, a day and a month, for `npm run costs` and the credit warning.
   { name: "vendor-days", due: vendorDayReading.due, handOff: orRetry(vendorDayReading.handOff) },
   // The privacy page keeps a hashed network address and its limit counts for two days.
   { name: "hashes", due: () => import("@/lib/limits").then((l) => l.forgetOldHashes()).then(() => []), handOff: nothingLeft },

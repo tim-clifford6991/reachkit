@@ -1,8 +1,8 @@
-// tests/app/costs/owner.test.ts — issue 1478: the cost page is the owner's.
-// An account signed in at an address `OWNER_EMAILS` names gets it, whatever
+// The owner's screens are the owner's.
+// An account signed in at an address `OWNER_EMAILS` names gets them, whatever
 // the case it was typed in; any other account, and one that cannot be read,
 // does not.
-import "../../generate/env";
+import "../generate/env";
 import { describe, expect, it, vi } from "vitest";
 
 const { emails, signedIn, walk, pages } = vi.hoisted(() => ({
@@ -40,7 +40,7 @@ const { deleteWalk, goToNextStep, startWalk } = await import("@/app/(account)/ap
 const { default: FreePagesPage } = await import("@/app/(account)/app/free-pages/page");
 const { goOn, makePage } = await import("@/app/(account)/app/free-pages/actions");
 
-describe("who opens /app/costs", () => {
+describe("who is an owner", () => {
   it("an owner's address does, a customer's does not", async () => {
     const owner = env.OWNER_EMAILS[0]!;
     emails.set("owner", owner.toUpperCase());

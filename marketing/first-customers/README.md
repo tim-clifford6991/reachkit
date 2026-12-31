@@ -217,7 +217,7 @@ convention*).
   - seo-master: the approved answer to "Will Google penalise AI pages?" (call, written, DE draft,
     *Never say*) in `scripts.md` §7, the playbook and the social replies; the byline and AI-note
     bullet held until #1127.
-  - customer-success: check-ins read only `/app/review`, quote the landing's results line, no
+  - customer-success: check-ins read only the stored pages, quote the landing's results line, no
     "sticks" promise (a stopped topic rests four weeks), a fuller cancel line, the referral's
     personal setup only while a wave is open; the setup call fits 15 minutes, names the real mails
     and Checkout fields, and follows up only where the product's reminders and mails haven't. The
