@@ -24,7 +24,7 @@
 //     topic's;
 //   * a short pack writes the planned page with what it holds.
 import { isTestCustomer } from "@/lib/test-customer/mark";
-import { plannedTopic } from "@/lib/opportunities/plan";
+import { committedWeek, plannedTopic } from "@/lib/opportunities/plan";
 import {
   opportunityById,
   pageForDay,
@@ -36,7 +36,7 @@ import type { StoredReport } from "@/lib/scan/report";
 import type { CostContext } from "@/lib/costs";
 import { MAX_AUTOMATIC_ATTEMPTS, PIPELINE } from "@/lib/config/constants";
 import { pageTypeOf } from "@/lib/opportunities/page-type";
-import { neverCompared, repeatsLivePage } from "@/lib/opportunities/derive/same-question";
+import { heldByOlder, neverCompared, repeatsLivePage } from "@/lib/opportunities/derive/same-question";
 import { intentFor } from "@/lib/opportunities/intent";
 import { GAVE_UP, openDayCost } from "./cost";
 import { readRecordedRules, stops } from "./record";
@@ -117,7 +117,7 @@ async function dayReady(siteId: string, publishDate: string): Promise<NoPage | {
 }
 
 /** The decide stage alone: the topic the day's page is written on, or why the day has none. 0¢ but for a topic no pass
- * compared with the live pages, asked here once: a repeat gives the day to the next, and `cents` is what that spent.
+ * compared with the live pages, or an older judgement holds, asked here once: a repeat gives the day to the next, and `cents` is what that spent.
  * `tried` is what this attempt already ended. */
 export async function decideDayPage(a: { siteId: string; publishDate: string; now: Date; tried?: readonly string[]; further?: number | undefined }): Promise<NoPage | { ok: true; opportunityId: string; stored?: true; cents?: number }> {
   const ready = await dayReady(a.siteId, a.publishDate);
@@ -125,11 +125,22 @@ export async function decideDayPage(a: { siteId: string; publishDate: string; no
   // The free page a buyer has read goes first, as it stands.
   const owed = inTest() ? null : await (await import("@/lib/free-page/live")).owedTopic(a.siteId, a.now);
   if (owed !== null && a.tried?.includes(owed) !== true) return { ok: true, opportunityId: owed, stored: true };
-  const passed = [...(a.tried ?? [])];
-  for (let cents = 0; ; ) {
+  const passed = [...(a.tried ?? [])], asks = !inTest() && !isTestCustomer(ready.site.domain);
+  let cents = 0;
+  // Before the pick, which would pass these over; it reads readiness again, so one freed here is taken.
+  const week = asks ? await committedWeek(a.siteId) : { days: [], spares: [] };
+  for (const topic of [...week.days.flatMap((day) => (day.date === a.publishDate ? [day.opportunity] : [])), ...week.spares]) {
+    if (topic.family === "fix" || passed.includes(topic.id) || (!topic.ready && topic.unreadyReason !== "destination_cannot_address")) continue;
+    if (heldByOlder(topic).length > 0) {
+      const asked = await askRepeat(ready.report, topic, a);
+      cents += asked.cents;
+      if (!asked.repeat) break;
+    } else if (topic.ready) break;
+  }
+  for (;;) {
     const next = inTest() ? (await plannedTopic(a.siteId, a.publishDate, a.now)).topic : await pageForDay(a.siteId, a.publishDate, a.now, passed);
     if (next === null) return { ok: false, because: "no_opportunity" };
-    const asked = inTest() || isTestCustomer(ready.site.domain) || !neverCompared(next) ? { repeat: false, cents: 0 } : await askRepeat(ready.report, next, a);
+    const asked = !asks || !neverCompared(next) ? { repeat: false, cents: 0 } : await askRepeat(ready.report, next, a);
     cents += asked.cents;
     if (!asked.repeat) return { ok: true, opportunityId: next.id, cents };
     console.log(JSON.stringify({ event: "day_topic_repeats", siteId: a.siteId, publishDate: a.publishDate, opportunityId: next.id }));
