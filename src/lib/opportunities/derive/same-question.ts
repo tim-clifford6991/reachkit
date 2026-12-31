@@ -9,7 +9,7 @@ import type { StoredReport } from "@/lib/scan/report";
 import { apartOf, queryKey } from "../cluster";
 import { livePagesOf } from "../readiness";
 import { opportunityStore } from "../store";
-import type { Opportunity } from "../types";
+import type { Evidence, Opportunity } from "../types";
 import { brandsOf, productsNamed } from "./topics";
 
 export const SAME_QUESTION_CALL_SITE = "topic-same-question";
@@ -48,6 +48,9 @@ const TASK = [
   "Two wordings of one price are the same question: 'acme pricing', 'acme cost' and 'how much is acme' are one.",
   "Where a topic has an `angle`, the page it would be and, after a dash, how a live page opens, judge by what that page answers for the buyer: two angles that answer one question are the same question however their searches are worded, and a list of tools, a page of software and a 'best' page for one category are one.",
 ].join(" ");
+
+/** Raised with any change to the model, the task or what a topic is shown by: a pair an older version judged one question is asked again. */
+const JUDGEMENT = 2;
 
 /** Said only where a stopped topic is shown. */
 const STOPPED_TASK = "An entry marked `stopped` is a page the customer refused: where a search asks the same question, name it also, beside any other topic you name for that search.";
@@ -128,14 +131,22 @@ export async function judgeSameQuestion(
 
 type Standing = { search: string; title?: string | null | undefined; url?: string | undefined };
 
-/** A judged pair as both then stood: its answer holds until a search, a title or the live page behind it changes. */
-export const pairAs = (x: Standing, y: Standing): string => [x, y].map((one) => [one.search, one.title ?? "", one.url ?? ""].join("\n")).sort().join("\n\n");
+const MARK = `v${JUDGEMENT}\n\n`;
 
-/** Whether the judgement has yet to read this topic; only a new page is ever asked about. */
-export const neverCompared = (o: Pick<Opportunity, "family" | "evidence">): boolean => (o.family === "write" || o.family === "earn") && o.evidence.compared !== true;
+/** A judged pair as both then stood: its answer holds until a search, a title, the live page behind it or the judgement changes. */
+export const pairAs = (x: Standing, y: Standing): string => MARK + [x, y].map((one) => [one.search, one.title ?? "", one.url ?? ""].join("\n")).sort().join("\n\n");
 
-/** Asks of one topic no pass read whether a live page of ours answers it, and stores the answer as a pass does, so
- *  readiness holds a repeat. `false` where there is no answer. */
+/** The searches an older judgement read as this topic's own question. */
+export const heldByOlder = (o: Pick<Opportunity, "evidence">): string[] => Object.entries(o.evidence.judged ?? {}).flatMap(([other, one]) => (one.same && !one.as.startsWith(MARK) ? [other] : []));
+
+/** What a topic the judgement read is stored with. */
+export const COMPARED = { compared: JUDGEMENT } as const;
+
+/** Whether the judgement in force has yet to read this topic; only a new page is ever asked about. */
+export const neverCompared = (o: Pick<Opportunity, "family" | "evidence">): boolean => (o.family === "write" || o.family === "earn") && o.evidence.compared !== JUDGEMENT;
+
+/** Asks of one topic whether a live page of ours answers it, and stores the answer as a pass does, so readiness holds a
+ *  repeat and an older judgement's hold goes where no page is named. `false` where there is no answer. */
 export async function repeatsLivePage(c: CostContext, a: { report: StoredReport; topic: Opportunity }): Promise<boolean> {
   const { topic } = a, search = queryKey(topic.targetQuery ?? ""), store = opportunityStore();
   const [pages, { market }] = await Promise.all([livePagesOf(topic.siteId), store.marketFor(topic.siteId)]);
@@ -144,8 +155,11 @@ export async function repeatsLivePage(c: CostContext, a: { report: StoredReport;
   const angles = new Map([[search, topic.title] as const, ...[...live].map(([other, { title, markdown }]) => [other, title && liveAngle(title, markdown)] as const)].flatMap(([key, title]) => (title ? [[key, title] as const] : [])));
   const { same, read } = await judgeSameQuestion(c, { searches: [search], topics: [...live.keys()], live, buyer: market?.buyer ?? null, angles });
   if (!read.has(search)) return false;
-  const page = same.get(search), judged = page === undefined ? {} : { judged: { ...topic.evidence.judged, [page]: { same: true, as: pairAs({ search, title: topic.title }, { search: page, ...live.get(page) }) } } };
-  await store.setEvidence(topic.id, { ...topic.evidence, ...judged, compared: true });
+  const page = same.get(search), older = heldByOlder(topic), { judged: had = {}, uncovered = [], ...evidence } = topic.evidence;
+  // An answer replaces every older hold: with no page named, each live page that held the topic is judged not to answer it.
+  const judged = { ...Object.fromEntries(Object.entries(had).filter(([other]) => !older.includes(other))), ...(page === undefined ? {} : { [page]: { same: true, as: pairAs({ search, title: topic.title }, { search: page, ...live.get(page) }) } }) };
+  const ours = new Set((pages ?? []).map((one) => queryKey(one.row.targetQuery ?? ""))), apart = [...new Set([...uncovered, ...(page === undefined ? older.filter((other) => ours.has(other)) : [])])];
+  await store.setEvidence(topic.id, { ...evidence, ...(Object.keys(judged).length > 0 ? { judged } : {}), ...(apart.length > 0 ? { uncovered: apart } : {}), ...COMPARED } as Evidence);
   return page !== undefined;
 }
 

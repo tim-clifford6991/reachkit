@@ -185,12 +185,13 @@ describe("a topic judged one question with a live page in other words", () => {
     const live = { url: "https://austinplumbery.com/live", title: search, publishedAt: AT, row: readOpportunity(stored("live", search, { status: "done" })) }, fit = createMock.getMockImplementation()!;
     Object.assign(state, { asked: [], rows: [stored("live", search, { status: "done" }), stored("topic", query)], livePages: [live] });
     /** Whether the pair was asked about, and why the topic then waits. */
-    const pass = async (says?: "pairs" | "apart", hinted = false) => {
+    const pass = async (says?: "pairs" | "apart" | "nothing", hinted = false) => {
       createMock.mockImplementation(async (request: { messages: { content: string }[]; tools?: { name: string }[] }) => {
         if (request.tools?.[0]?.name !== "topic-same-question") return fit(request);
         const { topics } = JSON.parse(request.messages[0]!.content) as { topics: { i: number; search: string; alike?: number[] }[] };
         const [topic, page] = [query, search].map((one) => topics.find((each) => each.search === one)!) as [(typeof topics)[0], (typeof topics)[0]];
         hinted = topic.alike?.includes(page.i) === true;
+        if (says === "nothing") throw new Error("down");
         return toolUseMessage({ pairs: says === "pairs" ? [{ i: topic.i, sameAs: page.i }] : [], apart: says === "apart" ? [{ i: topic.i, from: page.i }] : [] }, 900, 30, "topic-same-question");
       });
       await deriveForPass(fakeCost().ctx, { tier: "weekly", siteId: SITE_ID, report: report(), hasActiveAccess: true });
@@ -205,6 +206,11 @@ describe("a topic judged one question with a live page in other words", () => {
     await pass("pairs");
     state.livePages = [];
     expect(await pass()).toEqual([false, null]);
+    // Held by an older judgement: asked once more, and freed unless this one says the same or gives no answer.
+    const older = () => Object.assign(state, { livePages: [live], rows: [stored("live", search, { status: "done" }), stored("topic", query, { ready: false, unready_reason: waits }, { judged: { [search]: { same: true, as: "as it stood" } } })] });
+    older();
+    expect([await pass("nothing"), await pass("pairs"), await pass()]).toEqual([[true, waits], [true, waits], [false, waits]]);
+    for (const says of ["apart", undefined] as const) expect([older() && (await pass(says)), await pass()]).toEqual([[true, null], [false, null]]);
     // Judged apart while both were open, and one is live since.
     Object.assign(state, { livePages: [live], rows: [stored("live", search, { status: "done" }, { apart: [query] }), stored("topic", query)] });
     expect(await pass("pairs")).toEqual([false, null]);
@@ -221,6 +227,9 @@ describe("a topic judged one question with a live page in other words", () => {
     expect([await asks(), (await day()).id]).toEqual([true, "spare"]);
     createMock.mockReset().mockResolvedValue(toolUseMessage({ pairs: [], apart: [] }, 900, 30, "topic-same-question"));
     expect([await asks(), (await day()).id, neverCompared(await day())]).toEqual([false, "spare", false]);
+    // A topic an older judgement holds is the day's again once no page is named.
+    state.rows[1] = stored("topic", "fix a dripping tap", { planned_for: "2026-10-20", plan_place: 0, cluster_key: "k", ready: false, unready_reason: "destination_cannot_address" }, { judged: { "faucet leak repair": { same: true, as: "as it stood" } }, compared: true });
+    expect([(await day()).id, await repeatsLivePage(fakeCost().ctx, { report: report(), topic: readOpportunity(state.rows[1]!) }), (await day()).id, neverCompared(await day())]).toEqual(["spare", false, "topic", false]);
   });
 
   it("freed before a pass scored it, takes only a place no scored topic fills, and is scored in the next pass", async () => {
