@@ -155,7 +155,7 @@ export const GSC_INSPECT = Object.freeze({ atOnce: 5, askMs: 200_000 } as const)
 export const SEARCH_READING_WINDOW_D = 28 as const;
 
 /** The dates up to and including the reading's own in which Search Console must have shown a page for its own search before its
- *  place stands in for a paid read. Google's newest 2–3 are still filling, so a page shown only on those is read and paid for. */
+ *  place is this week's. Google's newest 2–3 are still filling. */
 export const SEARCH_SHOWN_LATELY_D = 7 as const;
 
 /** Days after going live a hosted page Google has still not crawled is announced again, once, and listed in the owner digest. */

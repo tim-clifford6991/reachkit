@@ -59,10 +59,9 @@ export function score(a: Pick<StageArgs, "domain" | "sections" | "parameters" | 
     measuredAt: sections.questions.at,
   });
 
-  // Beside the card, never inside it: the page questions are composed from their own three arrays, and the score's AI Presence reads their cells beside the twelve's.
+  // Beside the card, never inside it: the page questions are composed from their own two arrays, and the score's AI Presence reads their cells beside the twelve's.
   sections.pageQuestions = pageQuestionsSectionOf({
     asked: sections.pageAsked,
-    serps: sections.pageSerps as readonly Measured<MarketSerp>[],
     battery: sections.pageBattery,
     retired: sections.pageRetired,
     rivals: sections.pageRivals,

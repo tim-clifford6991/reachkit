@@ -9,16 +9,13 @@ import { panelOf, type SameQuestion } from "@/lib/market/prompts/generate";
 import { promptSiteName } from "@/lib/market/prompts/names";
 import { nextPromptSet, type TrackedPrompt } from "@/lib/market/prompts/set";
 import { widerQuestions } from "@/lib/market/prompts/wider";
-import { placedByConsole, slotDepth, trackedQuestions } from "@/lib/market/questions/tracked";
+import { trackedQuestions } from "@/lib/market/questions/tracked";
 import { askedIn } from "@/lib/locale/place";
 import { classifyReferences } from "@/lib/measure";
-import { unmeasured } from "@/lib/measure/measured";
-import { CONSOLE_READ } from "@/lib/measure/page-reading";
-import { aiMode, llmScraper, serpOrganic } from "@/lib/vendors/dataforseo";
-import type { SerpResult } from "@/lib/vendors/dataforseo/types";
+import { aiMode, llmScraper } from "@/lib/vendors/dataforseo";
 import { pageQuestionCandidates, pageQuestionHistory } from "../page-questions";
 import type { MarketPromptAnswer, PromptAnswer, PromptEngine } from "../report";
-import { attempt, cacheScope, failed, localeOfPass, noBattery, queueOf, serpAbortFor, serpWindowOf, type StageArgs, untilCeiling } from "./sections";
+import { attempt, cacheScope, failed, localeOfPass, noBattery, serpAbortFor, type StageArgs, untilCeiling } from "./sections";
 import { askTheBattery, newEngineWatch } from "./battery";
 
 /** The market's buyer prompts, asked of AI Mode beside the twelve inside their budget, clock, cap and deadline. Built from the market this pass concluded,
@@ -225,12 +222,11 @@ async function storedSearches(siteId: string, market: MarketConclusion): Promise
   };
 }
 
-/** The published pages' own questions, asked after the twelve inside their budget, each with the battery's two engines and one SERP (its AI Overview free),
- *  which a page Search Console already places is not charged for.
+/** The published pages' own questions, asked after the twelve inside their budget, each of the battery's two engines alone:
+ *  where the page stands on Google is Search Console's to say, at 0¢.
  *  Which questions is decided elsewhere and purely (`trackedQuestions`, `page-questions.ts`). It is the first thing a short pass loses: every worker
- *  re-reads cap and clock before a question, so a ceiling stops the pages and never the market. It writes its own three arrays, which no score reads.
- *  Per question at most 0.96¢ at standard prices; only the first twelve slots read deep, so the most is 11.52¢ + 5.04¢ against `CAPS.WEEK_C`,
- *  however many pages the customer has published. */
+ *  re-reads cap and clock before a question, so a ceiling stops the pages and never the market. It writes its own two arrays, which no score reads.
+ *  Per question 0.24¢ at standard prices, so the most is 5.76¢ against `CAPS.WEEK_C`, however many pages the customer has published. */
 export async function askThePageQuestions(a: StageArgs, abandoned: () => boolean): Promise<void> {
   const { bounds, parameters, sections, siteId } = a;
   if (!parameters.pageQuestions || siteId === undefined) return;
@@ -253,7 +249,6 @@ export async function askThePageQuestions(a: StageArgs, abandoned: () => boolean
   logPageQuestions({
     candidates: candidates.length,
     asking: tracked.asked.length,
-    byConsole: tracked.asked.filter((page) => placedByConsole(page, a.startedAt)).length,
     retired: tracked.retired.length,
     waiting: tracked.waiting.length,
     tracked: tracked.tracked,
@@ -275,9 +270,8 @@ export async function askThePageQuestions(a: StageArgs, abandoned: () => boolean
   // Every asked question's slot, on the arm that says we did not get to
   // it — the same shape `askTheTwelve` writes, so a page question a
   // ceiling stopped is `not_attempted` and never a miss.
-  for (const [slot, candidate] of tracked.asked.entries()) {
-    sections.pageAsked.push({ ...candidate, depth: slotDepth(candidate, slot, a.startedAt) });
-    sections.pageSerps.push(unmeasured("not_attempted", at));
+  for (const candidate of tracked.asked) {
+    sections.pageAsked.push(candidate);
     sections.pageBattery.push(noBattery(at));
   }
 
@@ -290,29 +284,10 @@ export async function askThePageQuestions(a: StageArgs, abandoned: () => boolean
       const candidate = sections.pageAsked[i];
       if (candidate === undefined) return;
       if (bounds.stopNow() !== null) continue;
-      const [serp, battery] = await Promise.all([
-        placedByConsole(candidate, a.startedAt)
-          ? unmeasured<SerpResult>("not_attempted", at, CONSOLE_READ)
-          : attempt("asking_the_twelve", () =>
-              serpOrganic(a.cost, {
-                query: candidate.search,
-                locale: localeOfPass(a),
-                mode: "std",
-                ...queueOf(parameters),
-                loadAsyncAiOverview: parameters.asyncAiOverview && !a.correction,
-                scope: cacheScope(a),
-                freshnessDays: serpWindowOf(a),
-                abortMs: serpAbortFor(bounds, parameters),
-                untilMs: untilCeiling(bounds, parameters),
-                depth: candidate.depth,
-              })
-            ),
-        askTheBattery(a, askedIn(candidate.question, localeOfPass(a).place), at, engines),
-      ]);
+      const battery = await askTheBattery(a, askedIn(candidate.question, localeOfPass(a).place), at, engines);
       // The same seal the twelve are written under: a late answer is kept,
       // and a composed report is never written into.
       if (sections.sealed) return;
-      sections.pageSerps[i] = failed(serp) ? unmeasured("undeterminable", at) : serp;
       sections.pageBattery[i] = battery;
     }
   };
@@ -322,11 +297,10 @@ export async function askThePageQuestions(a: StageArgs, abandoned: () => boolean
   );
 }
 
-/** One line per pass over the page questions: candidates, slots, those Search Console placed, retired, waiting. No customer, page or question text. */
+/** One line per pass over the page questions: candidates, slots, retired, waiting. No customer, page or question text. */
 function logPageQuestions(fields: {
   candidates: number;
   asking: number;
-  byConsole: number;
   retired: number;
   waiting: number;
   tracked: number;

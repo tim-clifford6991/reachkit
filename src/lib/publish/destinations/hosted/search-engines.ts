@@ -135,7 +135,7 @@ async function readGoogle(a: {
   const totals = await client.performance(a.siteUrl, start, day(a.now), false);
   const rows = totals === null ? null : await client.performance(a.siteUrl, start, day(a.now));
   if (totals === null || rows === null) return "performance_unread";
-  // Unread, no page is known to be shown lately, and each keeps its paid read.
+  // Unread, no page is known to be shown lately, so no place is taken for this week's.
   const lately = (await client.performance(a.siteUrl, day(new Date(a.now.getTime() - (SEARCH_SHOWN_LATELY_D - 1) * DAY_MS)), day(a.now))) ?? [];
   await inspectPages(ask, (page, inspected) => {
     readings.set(page.live_url, engineReadingOf(totals, rows, page.live_url, page.search, inspected, lately));

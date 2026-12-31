@@ -98,25 +98,12 @@ export const TRACKED_PROMPTS = Object.freeze({
 export const TRACKED_QUESTIONS_MAX = 24 as const;             // SPEC §6
 export const PAGE_QUESTION_RETIRE_WEEKS = 8 as const;         // SPEC §6
 
-/**
- * How a page question's Google result is read (SPEC §6). A page is due on its
- * first Monday and in its `DUE_WEEKS`; until it is first seen its result is
- * read `DEPTH_MAX` deep in its `DEEP_WEEKS` and `DEPTH_MIN` deep in any other,
- * then `DEPTH_PAST` places past where it was last seen, never under
- * `DEPTH_MIN`. `CLIMBING` is the band of places a slot is
- * given to ahead of the other due pages, once the new pages have theirs.
- * `CONSOLE_MAX_AGE_D` is how old a page's stored
- * Search Console place may be to stand in for its paid read: the last weekly
- * reading, and a day for a pass that starts later in its day than the last.
- */
+/** Which pages' questions go first (SPEC §6). A page is due on its first Monday and in its `DUE_WEEKS`. `CLIMBING` is the band of places a slot
+ *  is given to ahead of the other due pages, once the new pages have theirs; one seen past it and up to `SEEN_TO` leads the rest. */
 export const PAGE_QUESTION_READ = Object.freeze({
   DUE_WEEKS: Object.freeze([0, 2, 4, 8] as const),
-  DEEP_WEEKS: Object.freeze([0, 4] as const),
-  DEPTH_MAX: 100,
-  DEPTH_MIN: 20,
-  DEPTH_PAST: 10,
   CLIMBING: Object.freeze({ from: 11, to: 30 }),
-  CONSOLE_MAX_AGE_D: 8,
+  SEEN_TO: 100,
 } as const);
 
 /** SPEC §6, right-sizing law: a target is offered only if it is winnable *for

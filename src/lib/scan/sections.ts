@@ -17,6 +17,7 @@ import type { RivalCandidate } from "@/lib/market/rivals/derive";
 import { isOwnDomain, registrableDomain } from "@/lib/market/rivals/domains";
 import type { AccessRules } from "@/lib/egress/types";
 import { measured, type Measured } from "@/lib/measure/measured";
+import { CONSOLE_READ } from "@/lib/measure/page-reading";
 import { outcomeOf } from "@/lib/measure/partition";
 import type { Verdict } from "@/lib/measure/verdict";
 import { isPlaceholder } from "@/lib/measure/placeholder";
@@ -208,10 +209,9 @@ export function withLateAnswer(row: PageQuestionRow, engine: PromptEngine, answe
  *  It counts nothing: the score's AI Presence counts are `aiAnswers`', and a second set here would invite the wrong sum.
  *  Numbered on from the twelve, since the screen draws one list and the cap is on it. `null` where none were asked or retired, never an empty section. */
 export function pageQuestionsSectionOf(a: {
-  asked: readonly (PageQuestionCandidate & { depth: number })[];
+  asked: readonly PageQuestionCandidate[];
   /** One per asked question, in the order they were asked — the same
-   *  positional pairing `serps` and `battery` keep for the twelve. */
-  serps: readonly Measured<MarketSerp>[];
+   *  positional pairing `battery` keeps for the twelve. */
   battery: readonly BatteryAnswers[];
   retired: readonly RetiredPageQuestion[];
   /** How many questions the market itself contributed this week, so
@@ -231,8 +231,8 @@ export function pageQuestionsSectionOf(a: {
   const domain = registrableDomain(domainOf(a.ownDomain)) ?? domainOf(a.ownDomain);
   const ownDomain = ownOf({ domain, answersAt: addressesOf(a.ownDomain)[1] });
   const rows = a.asked.map((candidate, index): PageQuestionRow => {
-    const cell = overviewCellFor(a.serps[index], ownDomain, a.siteName ?? null, a.town);
-    const serp = a.serps[index];
+    // Said as Search Console's to read, so no later pass takes the page's Google result as still owed.
+    const cell: AnswerCell = { kind: "unmeasured", reason: "not_attempted", because: CONSOLE_READ };
     return {
       publicationId: candidate.publicationId,
       liveUrl: candidate.liveUrl,
@@ -251,14 +251,12 @@ export function pageQuestionsSectionOf(a: {
           town: a.town,
         }),
         [
-          overviewSaid(serp),
+          undefined,
           ...[a.battery[index]?.aiMode, a.battery[index]?.chatgpt].map((m) => (m === undefined || m.kind === "unmeasured" ? undefined : m.value)),
         ],
         ownDomain,
         a.rivals ?? null
       ),
-      organic: organicOf(serp),
-      depth: candidate.depth,
     };
   });
 

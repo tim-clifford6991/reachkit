@@ -440,17 +440,15 @@ export function countsStartOf(gsc: GoogleConsole, newDays: number): string | nul
   return mondayOf(addDays(localDay(Date.parse(gsc.sitemapAt), "UTC"), newDays + 6));
 }
 
-/** The pages live at the latest pass that read Google, where it read their own search's result page. */
+/** The pages live at a pass that read their own search's result page: no pass buys one now, and a stored one still says what it said. */
 export function serpReadOf(passes: readonly TilePass[], pages: readonly TilePage[]): ReadonlySet<string> {
-  const last = [...passes].filter((pass) => pass.googleRead).sort((x, y) => x.weekStart.localeCompare(y.weekStart)).at(-1);
-  if (last === undefined) return new Set();
-  // A result read before the page went live says nothing of the page.
-  const at = new Date(last.at);
-  const read = (search: string): boolean => {
-    const rows = searchRowsFor(last.report, search, { tracked: false });
+  const read = (pass: TilePass, search: string): boolean => {
+    const rows = searchRowsFor(pass.report, search, { tracked: false });
     return rows.kind !== "unmeasured" && rows.value.serp !== null;
   };
-  return new Set(pages.flatMap((page) => (standingAt(page, at) && page.search !== null && read(page.search) ? [page.id] : [])));
+  const google = passes.filter((pass) => pass.googleRead);
+  // A result read before the page went live says nothing of the page.
+  return new Set(pages.flatMap(({ search, ...page }) => (search !== null && google.some((pass) => standingAt(page, new Date(pass.at)) && read(pass, search)) ? [page.id] : [])));
 }
 
 /** On Google's counts: the rule each row of its detail is also given (`googleStateOf`). */
