@@ -281,14 +281,14 @@ describe('BUILD §6.4, "no negative cache" — a ledgered vendor failure is neve
     expect(hit).toBeNull();
   });
 
-  it("an empty own ranked read is bought once in a weekly pass, and again by the next pass", async () => {
+  it("an empty own ranked read is bought once, and not again by the next week's pass", async () => {
     const vendor = stubVendorFetch(() => envelope({ items: [] }));
     db.answer = (q) => (q.table !== "fetches" || q.verb !== "select" ? null : fetchInserts().filter((row) => q.filters.every(([column, value]) => column === "created_at" || row[column] === value)));
     const pass = (scanId: string) =>
-      withCostContext({ scanId, cap: "WEEK", policyVersion: 1, rollUp: "none" }, (c) => rankedKeywords(c, { locale: { country: "US", language: "en" }, domain: "example.com", rows: 300, windowDays: 0 }));
+      withCostContext({ scanId, cap: "WEEK", policyVersion: 1, rollUp: "none" }, (c) => rankedKeywords(c, { locale: { country: "US", language: "en" }, domain: "example.com", rows: 300 }));
     expect([(await pass("week-1")).kind, (await pass("week-1")).kind, vendor.requests.length]).toEqual(["unmeasured", "unmeasured", 1]);
     await pass("week-2");
-    expect(vendor.requests).toHaveLength(2);
+    expect(vendor.requests).toHaveLength(1);
   });
 
   it("a week's one rival purchase: the empty rival is not bought again, and the cached ones are sized after it is spent", async () => {

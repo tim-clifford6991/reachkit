@@ -3,7 +3,7 @@
 // Built through the pass's own section builders, so the rows are the shape
 // production stores.
 import { measured } from "../../src/lib/measure/measured";
-import { pageQuestionsSectionOf } from "../../src/lib/scan/sections";
+import { pageQuestionsSectionOf, withLateSerp } from "../../src/lib/scan/sections";
 import type { StoredReport } from "../../src/lib/scan/report";
 import type { CanonicalDomain } from "../../src/lib/scan/domain";
 import type { RankedRow } from "../../src/lib/vendors/dataforseo/types";
@@ -29,7 +29,7 @@ export const LOCAL = { domain: "harborplumbing.example.com", page: "https://harb
 
 export function weekWith(a: { domain: string; asked: readonly AskedPage[]; ranked?: readonly RankedRow[] }): StoredReport {
   const rival = { position: 1, domain: "rotorooter.com", url: "https://rotorooter.com/a", title: "Rival" };
-  const pageQuestions = pageQuestionsSectionOf({
+  const section = pageQuestionsSectionOf({
     asked: a.asked.map((page) => ({
       publicationId: page.publicationId,
       liveUrl: page.liveUrl,
@@ -38,9 +38,14 @@ export function weekWith(a: { domain: string; asked: readonly AskedPage[]; ranke
       position: null,
       publishedAt: null,
       linked: false,
-      depth: page.depth ?? 100,
     })),
-    serps: a.asked.map((page) =>
+    battery: [],
+    retired: [],
+    selected: 0,
+    ownDomain: a.domain,
+    measuredAt: AT,
+  });
+  const serps = a.asked.map((page) =>
       measured(
         serp({
           organic: page.place === null ? [rival] : [rival, { position: page.place, domain: a.domain, url: page.liveUrl, title: "Ours" }],
@@ -53,13 +58,8 @@ export function weekWith(a: { domain: string; asked: readonly AskedPage[]; ranke
         }),
         AT
       )
-    ),
-    battery: [],
-    retired: [],
-    selected: 0,
-    ownDomain: a.domain,
-    measuredAt: AT,
-  });
+  );
+  const pageQuestions = section && { ...section, rows: section.rows.map((row, i) => ({ ...withLateSerp(row, serps[i]!, { ownDomain: a.domain, siteName: null, rivals: null }), depth: a.asked[i]!.depth ?? 100 })) };
   const ranked = a.ranked ?? [];
   return reportOf({ questions: [], serps: [] }, { domain: a.domain as CanonicalDomain, pageQuestions, ownRanked: measured(Math.max(ranked.length, 1), AT), ownRankedRows: ranked });
 }
