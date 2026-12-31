@@ -33,6 +33,8 @@ export type HeldBy =
   | "ceiling_unreadable"
   | "destination_not_working"
   | "not_publishable"
+  /** Whether a live page already answers its question is not read yet: the hourly draft tick asks. */
+  | "live_unread"
   | "hard_rules_not_passed";
 
 export type ClaimResult =

@@ -253,6 +253,11 @@ async function approveIfDue(row: WaitingRow, now: Date, dayTaken = false): Promi
 
   if (draft.state === "in_review") {
     if (draft.atOnce === true && (await (await import("@/lib/fact-changes/stop")).setAsideMoved({ siteId: row.site_id, correction: row.correction, now }))) return null;
+    // Asked last, so a page the site's own state holds is told by that; imported at the call, as it reaches the model seam.
+    if (!dayTaken && (await failedGuard(draft, "approved", CLOSED_BY, now)) === undefined && !(await (await import("./repeat")).readBesideLive(row.id))) {
+      await keepStopLink(row.id, now);
+      return { draftId: row.id, destinationId: destination.id, held: "live_unread" };
+    }
     const approved = dayTaken ? null : await transition(row.id, "approved", CLOSED_BY, { at: now });
     if (approved === null || !approved.ok) {
       if (approved !== null && approved.failedGuard === undefined) return null;

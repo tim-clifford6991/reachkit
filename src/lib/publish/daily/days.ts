@@ -119,9 +119,9 @@ export async function recordDraftDay(a: {
   await draftDays().record(a);
 }
 
-/** Marks a cut-off write's day failed, keeping when it was decided, so the next tick re-sends it only if it was not re-sent before. Throws when the write fails. */
-export async function reopenDraftDay(siteId: string, publishDate: string): Promise<void> {
-  const { error } = await dbAdmin().from("draft_days").update({ outcome: "failed", reason: "cut_off" }).eq("site_id", siteId).eq("publish_date", publishDate);
+/** Marks a day failed whose write was cut off or whose waiting page ended, keeping when it was decided, so the next tick re-sends it only if it was not re-sent before. Throws when the write fails. */
+export async function reopenDraftDay(siteId: string, publishDate: string, reason = "cut_off"): Promise<void> {
+  const { error } = await dbAdmin().from("draft_days").update({ outcome: "failed", reason }).eq("site_id", siteId).eq("publish_date", publishDate);
   if (error !== null) throw new Error(error.message);
 }
 

@@ -1,6 +1,7 @@
 // SPEC §6 *One URL per question*: a pass's one judgement names which planned searches ask another's question in
 // other words; the collapse joins by it. It cannot add, drop or re-target a search, and no answer is no judgement.
-// A topic no pass read is asked on its day, against the live pages, before its page is written.
+// Every new page's topic is asked alone on its day, against the live pages, before its page is written, whatever a pass said.
+import { createHash } from "node:crypto";
 import { z } from "zod";
 import type { CostContext } from "@/lib/costs";
 import { llm } from "@/lib/llm";
@@ -8,6 +9,7 @@ import { openingTextOf } from "@/lib/presentation/first-lines";
 import type { StoredReport } from "@/lib/scan/report";
 import { apartOf, queryKey } from "../cluster";
 import { livePagesOf } from "../readiness";
+import type { OwnLivePage } from "../refresh";
 import { opportunityStore } from "../store";
 import type { Evidence, Opportunity } from "../types";
 import { brandsOf, productsNamed } from "./topics";
@@ -139,28 +141,49 @@ export const pairAs = (x: Standing, y: Standing): string => MARK + [x, y].map((o
 /** The searches an older judgement read as this topic's own question. */
 export const heldByOlder = (o: Pick<Opportunity, "evidence">): string[] => Object.entries(o.evidence.judged ?? {}).flatMap(([other, one]) => (one.same && !one.as.startsWith(MARK) ? [other] : []));
 
-/** What a topic the judgement read is stored with. */
-export const COMPARED = { compared: JUDGEMENT } as const;
+/** Whether the row plans a new page, never a change of a live one. */
+export const isNewPage = (row: Pick<Opportunity, "family">): boolean => row.family === "write" || row.family === "earn";
 
-/** Whether the judgement in force has yet to read this topic; only a new page is ever asked about. */
-export const neverCompared = (o: Pick<Opportunity, "family" | "evidence">): boolean => (o.family === "write" || o.family === "earn") && o.evidence.compared !== JUDGEMENT;
+/** What the live pages say of a topic: one answers it, none does, or nothing could be read. */
+export type LiveAnswer = "repeat" | "apart" | "unread";
 
-/** Asks of one topic whether a live page of ours answers it, and stores the answer as a pass does, so readiness holds a
- *  repeat and an older judgement's hold goes where no page is named. `false` where there is no answer. */
-export async function repeatsLivePage(c: CostContext, a: { report: StoredReport; topic: Opportunity }): Promise<boolean> {
-  const { topic } = a, search = queryKey(topic.targetQuery ?? ""), store = opportunityStore();
-  const [pages, { market }] = await Promise.all([livePagesOf(topic.siteId), store.marketFor(topic.siteId)]);
+interface LiveStanding { pages: readonly OwnLivePage[]; as: string; answer?: Exclude<LiveAnswer, "unread"> }
+
+/** The live pages a new page's topic is asked against, the mark of both as they stand, and the day's own answer where it
+ *  was given of exactly these by the judgement in force. `null` where the pages cannot be read. */
+export async function liveStanding(topic: Opportunity): Promise<LiveStanding | null> {
+  const search = queryKey(topic.targetQuery ?? ""), read = await livePagesOf(topic.siteId);
+  if (read === null) return null;
+  const pages = read.filter((page) => page.row.id !== topic.id && queryKey(page.row.targetQuery ?? "") !== "");
+  if (search === "" || pages.length === 0) return { pages, as: "", answer: "apart" };
+  const both = pages.map((page) => pairAs({ search, title: topic.title }, { search: queryKey(page.row.targetQuery ?? ""), title: page.title || page.row.title, url: page.url }));
+  const as = createHash("sha256").update(both.sort().join("\n\n")).digest("hex").slice(0, 16), asked = topic.evidence.asked;
+  return { pages, as, ...(asked?.as === as ? { answer: asked.repeat ? ("repeat" as const) : ("apart" as const) } : {}) };
+}
+
+/** Asks of one topic, alone, whether a live page of ours answers it, once more where the first call gave no answer, and
+ *  stores the answer, so readiness holds a repeat and an older judgement's hold goes where no page is named. */
+export async function repeatsLivePage(c: CostContext, a: { report: StoredReport; topic: Opportunity; standing: LiveStanding }): Promise<LiveAnswer> {
+  const { topic, standing: { pages, as } } = a, search = queryKey(topic.targetQuery ?? ""), store = opportunityStore();
+  const { market } = await store.marketFor(topic.siteId);
   const { rivals } = brandsOf({ report: a.report, market }), products = (query: string) => productsNamed(query, { market, rivals }), parted = apartOf(topic);
-  const live = new Map((pages ?? []).map((page) => [queryKey(page.row.targetQuery ?? ""), { title: page.title || page.row.title, url: page.url, markdown: page.markdown }] as const).filter(([other]) => other !== "" && !parted.includes(other) && products(other) === products(search)));
+  const live = new Map(pages.map((page) => [queryKey(page.row.targetQuery ?? ""), { title: page.title || page.row.title, url: page.url, markdown: page.markdown }] as const).filter(([other]) => !parted.includes(other) && products(other) === products(search)));
   const angles = new Map([[search, topic.title] as const, ...[...live].map(([other, { title, markdown }]) => [other, title && liveAngle(title, markdown)] as const)].flatMap(([key, title]) => (title ? [[key, title] as const] : [])));
-  const { same, read } = await judgeSameQuestion(c, { searches: [search], topics: [...live.keys()], live, buyer: market?.buyer ?? null, angles });
-  if (!read.has(search)) return false;
-  const page = same.get(search), older = heldByOlder(topic), { judged: had = {}, uncovered = [], ...evidence } = topic.evidence;
+  // A live page written for the very search needs no asking, nor does a topic with no page left to compare.
+  let page = live.has(search) ? search : undefined;
+  if (page === undefined && live.size > 0) {
+    const ask = () => judgeSameQuestion(c, { searches: [search], topics: [...live.keys()], live, buyer: market?.buyer ?? null, angles });
+    let answer = await ask();
+    if (!answer.read.has(search)) answer = await ask();
+    if (!answer.read.has(search)) return "unread";
+    page = answer.same.get(search);
+  }
+  const older = heldByOlder(topic), { judged: had = {}, uncovered = [], ...evidence } = topic.evidence;
   // An answer replaces every older hold: with no page named, each live page that held the topic is judged not to answer it.
   const judged = { ...Object.fromEntries(Object.entries(had).filter(([other]) => !older.includes(other))), ...(page === undefined ? {} : { [page]: { same: true, as: pairAs({ search, title: topic.title }, { search: page, ...live.get(page) }) } }) };
-  const ours = new Set((pages ?? []).map((one) => queryKey(one.row.targetQuery ?? ""))), apart = [...new Set([...uncovered, ...(page === undefined ? older.filter((other) => ours.has(other)) : [])])];
-  await store.setEvidence(topic.id, { ...evidence, ...(Object.keys(judged).length > 0 ? { judged } : {}), ...(apart.length > 0 ? { uncovered: apart } : {}), ...COMPARED } as Evidence);
-  return page !== undefined;
+  const ours = new Set(pages.map((one) => queryKey(one.row.targetQuery ?? ""))), apart = [...new Set([...uncovered, ...(page === undefined ? older.filter((other) => ours.has(other)) : [])])];
+  await store.setEvidence(topic.id, { ...evidence, ...(Object.keys(judged).length > 0 ? { judged } : {}), ...(apart.length > 0 ? { uncovered: apart } : {}), asked: { as, repeat: page !== undefined } } as Evidence);
+  return page === undefined ? "apart" : "repeat";
 }
 
 /** The live searches a pass at `at` asks about, by when each first went live: those since the previous completed scan, or

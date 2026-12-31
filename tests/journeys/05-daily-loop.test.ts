@@ -150,6 +150,8 @@ vi.mock("@/lib/egress", () => ({
 
 const modelCalls: { task: string; tokens: number }[] = [];
 const asText: Record<string, (list: unknown[]) => unknown>[] = [];
+/** The duplicate check's answers in turn, and the searches it was asked about; with none left it names no page. */
+const said: ("repeat" | "cut_off")[] = [], askedLive: string[] = [];
 
 /** A page that passes every one of §8's deterministic rules: the brand is
  *  not named in the opening, the grounded passage is stated word for word
@@ -183,8 +185,13 @@ vi.mock("@/lib/generate/pipeline/pack", async (importOriginal) => (await import(
 vi.mock("@anthropic-ai/sdk", () => {
   class FakeAnthropic {
     messages = {
-      create: async (request: { system?: string; messages: { content: string }[] }) => {
+      create: async (request: { system?: string; messages: { content: string }[]; tools?: { name: string }[] }) => {
         const input = request.messages[0]?.content ?? "";
+        if (request.tools?.[0]?.name === "topic-same-question") {
+          const { topics } = JSON.parse(input) as { topics: { i: number; search: string; ask?: true; live?: true }[] }, mine = topics.find((one) => one.ask)!, next = said.shift();
+          askedLive.push(mine.search);
+          return { content: [{ type: "text", text: JSON.stringify({ pairs: next === "repeat" ? [{ i: mine.i, sameAs: topics.find((one) => one.live)!.i }] : [], apart: [] }) }], stop_reason: next === "cut_off" ? "max_tokens" : "end_turn", usage: { input_tokens: 800, output_tokens: 40 } };
+        }
         const asked = JSON.parse(request.system?.split("\n\n")[2] ?? input) as { task: string };
         modelCalls.push({ task: asked.task, tokens: input.length });
         // The one write call's answer: the page in its template's parts.
@@ -276,7 +283,12 @@ function joinedGenerateStore(): ReturnType<typeof generateFixtures.memoryStore> 
     site: { id: SITE_ID, domain: SITE_DOMAIN, category: "project management software", voiceText: null, doNotClaim: [], rivals: [], timeZone: "UTC" },
   });
   const insertDraft = inner.insertDraft.bind(inner);
-  const patchDraft = inner.patchDraft.bind(inner);
+  const patchDraft = inner.patchDraft.bind(inner), draftById = inner.draftById.bind(inner);
+  // The machine moves the other view of the row.
+  inner.draftById = async (id) => {
+    const [row, moved] = [await draftById(id), db.rows("drafts").find((d) => d.id === id)];
+    return row === null || moved === undefined ? row : { ...row, state: moved.state as string, transitions: moved.transitions, meta: moved.meta, scheduled_for: (moved.scheduled_for ?? null) as string | null };
+  };
 
   inner.insertDraft = async (row) => {
     const id = await insertDraft(row);
@@ -332,7 +344,7 @@ beforeEach(async () => {
   // Both day ledgers hold nothing yet; an unreadable one would refuse every paid call.
   db.rpcs.set("fetches_spend_since", () => 0);
   installSiteSpendRpc(db);
-  modelCalls.length = 0;
+  modelCalls.length = said.length = askedLive.length = 0;
   inbox.length = 0;
   outage.on = false;
   jobEvents.length = 0;
@@ -1098,6 +1110,48 @@ describe("the daily loop: pick → generate → tell → publish → +24h check 
     db.seed("drafts", [{ id: "stopped", site_id: SITE_ID, state: "skipped", scheduled_for: null, meta: { gaveUpDate: date } }]); db.seed("fetches", [...db.rows("fetches"), ...[["failed", 150], ["rewrite", cents - 150]].map(([id, cost]) => ({ id, scan_id: SCAN_ID, site_id: SITE_ID, draft_id: "stopped", activity: "draft", source: "generate.write", cost_cents: cost, ...(cents === CAPS.DAILY_SITE_C ? {} : { created_at: new Date(EVENING.getTime() + 300_000).toISOString() }) }))]);
     await draftGenerate.perSubject!({ data: dayEvent({ siteId: SITE_ID, ...SITE_CLOCK }, { publishDate: date, hour: EVENING, again: true, rewrite: "retry" }).data, now: new Date(EVENING.getTime() + 540_000), step: (_name: string, body: () => Promise<unknown>) => body() } as never);
     const spent = ledger().reduce((sum, row) => sum + row.costCents, 0) - cents, ended = String(db.rows("draft_days").find((d) => d.publish_date === date)?.reason); expect(cents === CAPS.DAILY_SITE_C ? [modelCalls.length === 0, ended.endsWith(";ceiling:site")] : [db.rows("drafts").some((d) => d.scheduled_for === date && d.state === "in_review"), spent > 0 && spent <= 4 * DAY_PAGE_C]).toEqual([true, true]); // a delivery opens at most four contexts
+  }, JOURNEY_TIMEOUT_MS);
+  /** A page of the site that is live, written for `search`. */
+  const goesLive = (search: string) => void (opportunities.livePages = [{ url: `${LIVE_BASE}/live`, title: "The live page", publishedAt: EVENING, row: generateFixtures.opportunity({ id: "live", targetQuery: search } as never) }]);
+  it("a topic whose duplicate check is cut off twice gives the day to the next, each asked alone though a pass read it, and a day with no answer ends with that", async () => {
+    const date = nextPublishDate(EVENING, SITE_CLOCK), { ids, row } = await committed(date, ["task tracking for agencies", TARGET_SEARCH], 1);
+    for (const id of ids) Object.assign(row(id).evidence as object, { compared: 2 });
+    goesLive("client reporting");
+    const run = () => engine.generateDraft({ siteId: SITE_ID, publishDate: date, now: EVENING });
+    said.push("cut_off", "cut_off", "cut_off", "cut_off");
+    expect([await run(), db.rows("drafts").length]).toEqual([{ degraded: "generate:unread" }, 0]);
+    askedLive.length = 0;
+    said.push("cut_off", "cut_off");
+    expect([await run(), askedLive, theDraftRow().opportunity_id, "asked" in (row(ids[0]!).evidence as object)]).toEqual([{ done: true }, ["task tracking for agencies", "task tracking for agencies", TARGET_SEARCH], ids[1], false]);
+  }, JOURNEY_TIMEOUT_MS);
+  it("a waiting page a live page has since answered is ended before its publish time and its date written once with another topic; unread, it waits", async () => {
+    const date = nextPublishDate(EVENING, SITE_CLOCK), later = new Date(EVENING.getTime() + 3 * 3_600_000), { ids } = await committed(date, ["task tracking for agencies", TARGET_SEARCH], 1);
+    const write = () => engine.generateDraft({ siteId: SITE_ID, publishDate: date, now: EVENING }), settled = async () => (await engine.settleRepeats([SITE_ID], later)).map((one) => one.ok && one.value);
+    expect([await write(), askedLive]).toEqual([{ done: true }, []]);
+    await engine.recordDraftDay({ siteId: SITE_ID, publishDate: date, outcome: "drafted", reason: null, at: EVENING });
+    const waiting = theDraftRow(), publishAt = new Date(EVENING.getTime() + 24 * 3_600_000), store = opportunityDoubles.memoryStore(opportunities);
+    // The live pages cannot be read: nothing goes out, and nothing is ended.
+    setOpportunityStore({ ...store, refreshPages: () => Promise.reject(new Error("timeout")) });
+    expect([await settled(), (await dueApprovals(publishAt)).map((page) => page.held), waiting.state, waiting.scheduled_for]).toEqual([[{ degraded: "repeat:unread" }], ["live_unread"], "in_review", date]);
+    setOpportunityStore(store);
+    goesLive("client reporting");
+    // Its customer's own words, and the free page they read, are theirs.
+    for (const mark of [{ first_edited_at: "2026-09-01T14:00:00Z" }, { free_page: true }]) {
+      const meta = waiting.meta;
+      waiting.meta = { ...(meta as object), ...mark };
+      expect([await settled(), askedLive]).toEqual([[], []]);
+      waiting.meta = meta;
+    }
+    said.push("cut_off", "cut_off");
+    expect([await settled(), waiting.state]).toEqual([[{ degraded: "repeat:unread" }], "in_review"]);
+    said.push("repeat");
+    expect([await settled(), await settled(), movesOf(waiting).at(-1), waiting.scheduled_for]).toEqual([[{ done: true }], [], ["in_review", "skipped", "repeats_live_page"], null]);
+    const missed = async () => (await engine.missedDays(openDraftDays(later, SITE_CLOCK).map((day) => ({ siteId: SITE_ID, ...day })))).map((day) => day.publishDate);
+    expect([await missed(), await write()]).toEqual([[date], { done: true }]);
+    const asks = askedLive.length;
+    await engine.recordDraftDay({ siteId: SITE_ID, publishDate: date, outcome: "drafted", reason: null, at: later });
+    expect([await settled(), await missed(), askedLive.length - asks, db.rows("drafts").filter((d) => d.scheduled_for === date).map((d) => [d.opportunity_id, d.state])]).toEqual([[], [], 0, [[ids[1], "in_review"]]]);
+    expect((await dueApprovals(publishAt)).map((page) => page.held)).toEqual([undefined]);
   }, JOURNEY_TIMEOUT_MS);
   it("a day a harm stop left with no page is decided again by a newer weekly commit", async () => {
     const date = nextPublishDate(EVENING, SITE_CLOCK);

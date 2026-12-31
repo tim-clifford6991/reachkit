@@ -4,9 +4,11 @@
  *
  * `fixBeforeMs`: the one fix call is started only while the page has been
  * in the making for less than this, so research, the write call and the fix
- * call stay inside the draft job's invocation (`TIMING.jobsCeilingS`). */
+ * call stay inside the draft job's invocation (`TIMING.jobsCeilingS`).
+ * `askBeforeMs`: no further topic is asked against the live pages past this, so two unanswered asks still fit. */
 export const PIPELINE = Object.freeze({
   fixBeforeMs: 165_000,
+  askBeforeMs: 120_000,
 } as const);
 
 /** The automatic attempts at one page, the most `drafts.hard_rule_attempts` holds: a write call that did not answer is

@@ -36,7 +36,7 @@ import type { StoredReport } from "@/lib/scan/report";
 import type { CostContext } from "@/lib/costs";
 import { MAX_AUTOMATIC_ATTEMPTS, PIPELINE } from "@/lib/config/constants";
 import { pageTypeOf } from "@/lib/opportunities/page-type";
-import { heldByOlder, neverCompared, repeatsLivePage } from "@/lib/opportunities/derive/same-question";
+import { heldByOlder, isNewPage, liveStanding, repeatsLivePage, type LiveAnswer } from "@/lib/opportunities/derive/same-question";
 import { intentFor } from "@/lib/opportunities/intent";
 import { GAVE_UP, openDayCost } from "./cost";
 import { readRecordedRules, stops } from "./record";
@@ -80,6 +80,8 @@ export type DayPageOutcome =
   | { ok: false; because: "already_drafted" }
   /** §7: supply is the cap. Nothing was invented to fill the day. */
   | { ok: false; because: "no_opportunity" }
+  /** The duplicate check gave no answer for a topic, and no other was left to write. */
+  | { ok: false; because: "unread" }
   | { ok: false; because: "customer_stop"; cents?: number } // The customer stopped the page while it was written: nothing was saved. `cents`: what a topic with no row spent, which no draft names.
   /** A page owed its fix whose row, site, report or topic is gone. */
   | { ok: false; because: "no_draft" }
@@ -97,7 +99,7 @@ export type DayPageOutcome =
   | { ok: false; because: "vendor_funds" }
   | { ok: false; because: "fix_owed"; draftId: string }; // Its write step had no room for its fix call (`fixOwedPage`).
 
-type NoPage = Extract<DayPageOutcome, { because: "no_site" | "no_scan" | "already_drafted" | "no_opportunity" }>;
+type NoPage = Extract<DayPageOutcome, { because: "no_site" | "no_scan" | "already_drafted" | "no_opportunity" | "unread" }>;
 
 /** What a day's page needs before any topic is read: the site, no page yet
  *  on the date, and a scan to ground it. */
@@ -116,8 +118,8 @@ async function dayReady(siteId: string, publishDate: string): Promise<NoPage | {
   return { ok: true, site, report };
 }
 
-/** The decide stage alone: the topic the day's page is written on, or why the day has none. 0¢ but for a topic no pass
- * compared with the live pages, or an older judgement holds, asked here once: a repeat gives the day to the next, and `cents` is what that spent.
+/** The decide stage alone: the topic the day's page is written on, or why the day has none. Each new
+ * page's topic is asked alone against the live pages first: a repeat, or no answer, gives the day to the next, and `cents` is what that spent.
  * `tried` is what this attempt already ended. */
 export async function decideDayPage(a: { siteId: string; publishDate: string; now: Date; tried?: readonly string[]; further?: number | undefined }): Promise<NoPage | { ok: true; opportunityId: string; stored?: true; cents?: number }> {
   const ready = await dayReady(a.siteId, a.publishDate);
@@ -126,38 +128,46 @@ export async function decideDayPage(a: { siteId: string; publishDate: string; no
   const owed = inTest() ? null : await (await import("@/lib/free-page/live")).owedTopic(a.siteId, a.now);
   if (owed !== null && a.tried?.includes(owed) !== true) return { ok: true, opportunityId: owed, stored: true };
   const passed = [...(a.tried ?? [])], asks = !inTest() && !isTestCustomer(ready.site.domain);
-  let cents = 0;
+  const startedAt = Date.now();
+  let cents = 0, unread = false;
+  const late = () => unread && Date.now() - startedAt > PIPELINE.askBeforeMs;
+  const answerOf = async (topic: Opportunity): Promise<LiveAnswer> => {
+    if (late()) return "unread";
+    const asked = await askLive(ready.report, topic, a);
+    cents += asked.cents;
+    unread ||= asked.answer === "unread";
+    return asked.answer;
+  };
   // Before the pick, which would pass these over; it reads readiness again, so one freed here is taken.
   const week = asks ? await committedWeek(a.siteId) : { days: [], spares: [] };
   for (const topic of [...week.days.flatMap((day) => (day.date === a.publishDate ? [day.opportunity] : [])), ...week.spares]) {
     if (topic.family === "fix" || passed.includes(topic.id) || (!topic.ready && topic.unreadyReason !== "destination_cannot_address")) continue;
     if (heldByOlder(topic).length > 0) {
-      const asked = await askRepeat(ready.report, topic, a);
-      cents += asked.cents;
-      if (!asked.repeat) break;
+      if ((await answerOf(topic)) === "apart") break;
     } else if (topic.ready) break;
   }
   for (;;) {
     const next = inTest() ? (await plannedTopic(a.siteId, a.publishDate, a.now)).topic : await pageForDay(a.siteId, a.publishDate, a.now, passed);
-    if (next === null) return { ok: false, because: "no_opportunity" };
-    const asked = !asks || !neverCompared(next) ? { repeat: false, cents: 0 } : await askRepeat(ready.report, next, a);
-    cents += asked.cents;
-    if (!asked.repeat) return { ok: true, opportunityId: next.id, cents };
-    console.log(JSON.stringify({ event: "day_topic_repeats", siteId: a.siteId, publishDate: a.publishDate, opportunityId: next.id }));
+    if (next === null || late()) return { ok: false, because: unread ? "unread" : "no_opportunity" };
+    const answer = asks && isNewPage(next) ? await answerOf(next) : "apart";
+    if (answer === "apart") return { ok: true, opportunityId: next.id, cents };
+    console.log(JSON.stringify({ event: "day_topic_passed", siteId: a.siteId, publishDate: a.publishDate, opportunityId: next.id, answer }));
     passed.push(next.id);
   }
 }
 
-/** Whether a live page already answers the topic, on the date's budget. No room, no answer or a failed read never stops a page. */
-async function askRepeat(report: StoredReport, topic: Opportunity, day: { siteId: string; publishDate: string; further?: number | undefined }): Promise<{ repeat: boolean; cents: number }> {
+/** What the live pages say of the topic, on the date's budget; an answer already given of the same pages costs nothing. */
+async function askLive(report: StoredReport, topic: Opportunity, day: { siteId: string; publishDate: string; further?: number | undefined }): Promise<{ answer: LiveAnswer; cents: number }> {
   try {
+    const standing = await liveStanding(topic);
+    if (standing === null || standing.answer !== undefined) return { answer: standing?.answer ?? "unread", cents: 0 };
     return await openDayCost({ scanId: report.scanId, siteId: day.siteId, publishDate: day.publishDate, further: day.further }, async (cost) => {
       const own = sinceNow(cost);
-      return { repeat: await repeatsLivePage(own, { report, topic }), cents: own.spentCents() };
+      return { answer: await repeatsLivePage(own, { report, topic, standing }), cents: own.spentCents() };
     });
   } catch (error) {
     console.warn(JSON.stringify({ event: "day_topic_unread", siteId: day.siteId, opportunityId: topic.id, because: error instanceof Error ? error.message : String(error) }));
-    return { repeat: false, cents: 0 };
+    return { answer: "unread", cents: 0 };
   }
 }
 
