@@ -75,14 +75,14 @@ describe("the fit repair drops exactly the sentences the verdict named", () => {
 
 describe("only the whole short answer is protected", () => {
   it("a named sentence in the short answer goes while another still answers, and fit_claim with it", async () => {
-    expect(withoutUnfit(BODY, [ANSWERED]).dropped).toEqual([ANSWERED]);
+    expect(withoutUnfit(BODY, [ANSWERED], "en").dropped).toEqual([ANSWERED]);
     const checked = await check(BODY, { state: "failed", sentences: [ANSWERED] });
     expect(answerBoxOf(checked.markdown)).not.toContain(ANSWERED);
     expect(failedRules(checked.outcome)).not.toContain("fit_claim");
   });
 
   it("a named sentence goes even where the takeaways are left short: a short block is a warning", () => {
-    expect(missingBlock({ markdown: withoutUnfit(BODY, TAKEAWAYS).markdown, ...KEPT })).toBe("takeaways");
+    expect(missingBlock({ markdown: withoutUnfit(BODY, TAKEAWAYS, "en").markdown, ...KEPT })).toBe("takeaways");
   });
 });
 

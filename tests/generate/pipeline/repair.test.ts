@@ -52,6 +52,14 @@ describe("repairRecorded", () => {
     for (const stray of ["Its setup is extra.", "The entry plan covers one user.", "Unlike Peec AI, it covers one user.", "Der Einstiegstarif gilt für einen Nutzer."]) expect(repair(`Peec AI is software. Omnius plans start at SEK199. ${stray} ${choose} The Missing Bean sells beans.`)).toBe(answer(`Peec AI is software. ${choose} The Missing Bean sells beans.`));
   });
 
+  it.each([
+    ["en", "Bakery B plans start at SEK199.", "Ask for each of these in writing before you order.", "Our bakers start at four every morning."],
+    ["de", "Bakery B kostet ab SEK199.", "Lassen Sie sich jedes davon schriftlich geben.", "Unsere Bäcker beginnen um vier Uhr."],
+  ] as const)("a paragraph that points at a dropped one goes with it, and the next stands (%s)", (language, lost, leaning, stands) => {
+    const page = (...rest: string[]) => [OPENING, "## Bread", stands, ...rest].join("\n\n");
+    expect(repairRecorded(page(lost, leaning, stands), ["rival_claim"], { brief: BRIEF, sources: [], rivals: ["bakery-b.test", "Bakery B"], prose: { language } }).markdown).toBe(page(stands));
+  });
+
   it("test 6 (6fa22c97): the fact chosen for an Analyze AI page is never the /compare/semrush passage", () => {
     const semrush = { passage: "Site Audit checks hundreds of technical and on-page issues, and Semrush One advertises more than 140 technical and on-page checks.", url: "https://reachkit.app/compare/semrush", readAt: "" };
     const pack = { target: { question: "Analyze AI Alternatives that Write Pages", searches: ["analyze ai alternatives"] }, business: { category: "AI search visibility", market: null }, products: [{ domain: "profound.com" }, { domain: "otterly.ai" }], facts: [semrush] } as unknown as ContextPack;

@@ -174,6 +174,7 @@ export const EN: LanguagePack = {
     rankedSource: (date) => `Our own measurements of Google's results, ${date}`,
   },
   backReferences: ["this", "these", "that", "those", "they", "it", "as mentioned", "also", "the same"],
+  pointsBack: /^(?:\p{L}+ ){0,3}(?:each|all|any|both|either|neither|none|some|most) of (?:these|them|those(?! (?:who|that|which|with)))(?!\p{L})/iu,
   subjectBefore: /^(?:its|their|he|she|his|her)(?!\p{L})/iu,
   pointsToDay: /\b(?:by|until|till|before|after|from) then\b|\b(?:by|until|till|before|after|from|on) (?:that|this) (?:day|date)\b/iu,
   prefersRival: /\b(?:is|are|would be|remains?) (?:the |a )?(?:better|best|right|stronger|cheaper|simpler) (?:pick|choice|fit|option|bet)\b/i,
