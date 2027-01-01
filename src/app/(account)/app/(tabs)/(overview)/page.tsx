@@ -35,7 +35,9 @@ import { WaitingPageCard } from "../../_overview/WaitingPageCard";
 import { WeekWaiting } from "../../_overview/WeekWaiting";
 import { HEAD, OVERVIEW, REGION } from "../../_overview/frame";
 import { TilesSkeleton } from "../../_overview/skeletons";
+import { requireSetUpAccount } from "../../_session/account";
 import { spare } from "../../_session/demo";
+import { hostedHostFor } from "@/lib/publish/destinations/store";
 
 export const metadata: Metadata = { title: copy("meta.app.overview.title") };
 
@@ -81,6 +83,22 @@ export default async function OverviewPage(): Promise<React.JSX.Element> {
           {businessCheck}
         </ConnectAddress>
         {overview.connect.broken ? steps : null}
+      </div>
+    );
+  }
+
+  // Until its homepage is live the work is ours, so the screen asks for nothing and names no day.
+  const { siteId, homepage } = await requireSetUpAccount();
+  if (homepage !== undefined && (await hostedHostFor(siteId))?.state !== "live") {
+    return (
+      <div className={OVERVIEW} data-testid="overview">
+        <section className="card card-border min-w-0 bg-base-100" data-testid="overview-site-waiting">
+          <div className="card-body min-w-0 gap-1 p-4 sm:p-5">
+            <h1 className="text-(length:--h3)">{copy("overview.site.title")}</h1>
+            <p className="text-sm text-base-content/70">{copy("overview.site.line")}</p>
+          </div>
+        </section>
+        {overview.waitingPage === null ? null : <WaitingPageCard page={overview.waitingPage} timeZone={timeZone} now={overview.today} />}
       </div>
     );
   }

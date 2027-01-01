@@ -39,6 +39,8 @@ import type { SetupProgressState } from "./submit";
  *  strings. */
 export const SETUP_PATH = "/setup";
 export const APP_PATH = "/app";
+/** Where a homepage's facts are filled in, which is what its setup opens onto. */
+export const BUSINESS_PATH = "/app/business";
 
 /**
  * The header the authorisation boundary writes the request's own path
@@ -101,9 +103,10 @@ export function isAllowedWhileIncomplete(path: string): boolean {
 /**
  * Where this request should go instead, or `null` to let it through.
  *
- * Three arms and no fourth:
+ * Three arms:
  *   - setup unfinished, path not allow-listed → `/setup`
- *   - setup finished, path is setup           → `/app`
+ *   - setup finished, path is setup           → `/app`, or for a homepage,
+ *     which has nothing to connect, Your Business from either step
  *   - anything else                           → `null`
  *
  * `setup: null` means "which account this is, is not knowable here" —
@@ -119,6 +122,7 @@ export function setupRedirectFor(a: {
   if (a.setup === null) return null;
 
   if (a.setup.complete) {
+    if (a.setup.homepage === true) return a.path === SETUP_PATH || a.path === `${SETUP_PATH}/connect` ? BUSINESS_PATH : null;
     // "when they return to it, then they are not asked the three decisions again and are taken
     // onward". Only `/setup` itself is redirected — `/setup/waiting` now sends everyone to the app
     // on its own.

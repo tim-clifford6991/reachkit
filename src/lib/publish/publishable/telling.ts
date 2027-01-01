@@ -4,6 +4,7 @@
 // destination clause is not part of the pair, or every health flap would re-open the telling;
 // `destination_working` holds such a page.
 import { dbAdmin, type Json } from "@/lib/db";
+import { isBareName } from "@/lib/market/homepage";
 import type { DraftView, GoverningPair, ToldRecord, VetoLink } from "../types";
 import { samePair } from "../settings/pair";
 import { becomesPublishable, type NotPublishable } from "./predicate";
@@ -88,12 +89,12 @@ export async function recordTold(
   }
 }
 
-/** The address waiting for its record, read at send time; a live host, no host or a failed read says nothing. */
+/** The address waiting for its record, read at send time; a live host, a homepage's bare name, no host or a failed read says nothing. */
 async function destinationClause(siteId: string): Promise<DestinationClause | null> {
   try {
     const { hostedHostFor } = await import("../destinations/hosted/hostname");
     const host = await hostedHostFor(siteId);
-    if (host === null || host.state === "live" || host.hostname === "") return null;
+    if (host === null || host.state === "live" || host.hostname === "" || isBareName(host.hostname)) return null;
     return { site: host.hostname, copy: "mail.draftReady.dest.addressNotConnected" };
   } catch {
     return null;

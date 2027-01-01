@@ -9,6 +9,7 @@ import { useOptimistic, useState } from "react";
 import { Check, Clock4, Globe, Minus, PenLine, Plus } from "lucide-react";
 import { fill } from "@/lib/presentation/copy/fill";
 import { VETO } from "@/lib/config/constants";
+import { isBareName } from "@/lib/market/homepage";
 import { addressSecuring, asksForPress, recordAdded } from "@/lib/publish/destinations/view";
 import { vetoHoursFromDays } from "@/lib/publish/settings/veto";
 import { CheckConnection } from "../../../_destination/CheckConnection";
@@ -117,7 +118,7 @@ function Where(p: { destination: SettingsDestination; words: PublishingWords }):
         text: (
           <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
             <span className={d.hostname === null ? "" : "font-mono break-all"}>{d.hostname ?? w["settings.destination.hosted"]}</span>
-            {broken ? null : (
+            {broken || (!live && d.hostname !== null && isBareName(d.hostname)) ? null : (
               <span className={live ? "badge badge-success badge-soft badge-sm" : "badge badge-warning badge-soft badge-sm"}>
                 {live ? <Check size={14} strokeWidth={1.75} aria-hidden /> : null}
                 {w[live ? "settings.destination.hostname.live" : "settings.destination.hostname.waiting"]}
@@ -128,7 +129,7 @@ function Where(p: { destination: SettingsDestination; words: PublishingWords }):
         ),
       }}
       testId={`destination-${d.id}`}
-      action={
+      action={d.hostname !== null && isBareName(d.hostname) ? null : (
         <EditDialog label={label} lead={w["settings.publishing.where.same"]} testId="setting-destinations" words={w}>
           <div className="group/connect flex min-w-0 flex-col gap-4">
           {d.copy.line === null ? null : <p className={`${NOTE} ${answered ? "group-has-[[data-answered]]/connect:hidden" : ""}`}>{fill(w[d.copy.line], { host: d.hostname ?? "" })}</p>}
@@ -142,7 +143,7 @@ function Where(p: { destination: SettingsDestination; words: PublishingWords }):
           )}
           </div>
         </EditDialog>
-      }
+      )}
     />
   );
 }

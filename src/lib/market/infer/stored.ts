@@ -9,6 +9,7 @@ import { isBusinessKind } from "@/lib/market/kinds";
 import { mayMoveTo } from "@/lib/test-customer/mark";
 import { registrableDomain } from "../rivals/domains";
 import type { MarketChange, StoredMarketWithChange } from "./stability";
+import { homepageOf } from "../homepage";
 import { EMPTY_STORED_MARKET, type BrandDemand, type MarketConclusion, type MarketTerm, type RivalConclusion } from "./types";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -158,6 +159,7 @@ export function parseStoredMarket(value: unknown, named?: string | null): Stored
     ...(areaOf(value.area) === null ? {} : { area: areaOf(value.area)! }),
     ...(str(value.rivalsCheckedAt) === null ? {} : { rivalsCheckedAt: str(value.rivalsCheckedAt)! }),
     ...(str(value.confirmedAt) === null ? {} : { confirmedAt: str(value.confirmedAt)! }),
+    ...(homepageOf(value) === null ? {} : { homepage: homepageOf(value)! }),
     lastChange: changeOf(value.lastChange),
     ...(isRecord(value.withdrawn) ? { withdrawn: value.withdrawn } : {}),
   };
@@ -236,12 +238,12 @@ export async function writeSiteMarket(
   const rivalsMoved = !same(now.competitors, read.competitors) || now.stored.rivalsOverridden !== read.stored.rivalsOverridden;
   let written = false;
   if (measuredAlike(now, read) && !(a.competitors !== undefined && rivalsMoved)) {
-    const { categoryOverridden, rivalsOverridden } = now.stored;
+    const { categoryOverridden, rivalsOverridden, homepage } = now.stored;
     const area = same(now.stored.area, read.stored.area) ? a.stored.area : now.stored.area;
     // The customer's answer stands for the market it was given for, and for no other.
     const confirmedAt = a.stored.adoptedAt === now.stored.adoptedAt ? now.stored.confirmedAt : undefined;
     // An undefined member is left out of the stored value.
-    values.market = { ...a.stored, categoryOverridden, rivalsOverridden, area, confirmedAt } as unknown as Json;
+    values.market = { ...a.stored, categoryOverridden, rivalsOverridden, homepage, area, confirmedAt } as unknown as Json;
     // Matched on the columns just read, so a save landing between the two calls stands as well.
     let update = dbAdmin().from("sites").update(values).eq("id", siteId).eq("competitors", JSON.stringify(row.competitors));
     for (const column of ["domain", "category", "country", "language"] as const) {

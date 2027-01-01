@@ -43,6 +43,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { SIGNIN_PATH } from "@/lib/account/identity/addresses";
+import { copy } from "@/lib/presentation/copy";
 import type { RivalSet } from "@/lib/market/setup/rivals";
 import { DESTINATION_HREF } from "../_shell/destinations";
 import { VOICE_FIELD, WRITING_VOICE_FIELD } from "./voice-state";
@@ -84,6 +85,8 @@ function typed(form: FormData, field: string): string {
 /** A changed answer is measured at once, one change a week; a refused start says the change is saved and what to do next. The screen re-reads the stored answers either way. */
 async function measureNow(account: { siteId: string; domain: string; timeZone: string | null }, moved = false): Promise<MarketChangeState> {
   revalidatePath(DESTINATION_HREF.settings);
+  // Before its name is bought there is nothing to check: the first pass measures it as it then stands.
+  if (account.domain === "") return { answer: "saved", said: copy("settings.answer.saved") };
   const { startRemeasure } = await import("@/lib/scan/deep/remeasure");
   const started = await startRemeasure({ siteId: account.siteId, domain: account.domain });
   // The whole app re-reads on a start: the shell's panel names the pass's step.

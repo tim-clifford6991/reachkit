@@ -96,7 +96,7 @@ export function DomainDialog(p: { domain: string; words: BusinessWords }): React
 }
 
 /** `overridden`: the founder set this market; else its dialog says it is read from the site. */
-export function CategoryDialog(p: { label: string; category: string; overridden: boolean; words: BusinessWords }): React.JSX.Element {
+export function CategoryDialog(p: { label: string; category: string; overridden: boolean; ours: boolean; words: BusinessWords }): React.JSX.Element {
   const w = p.words;
   return (
     <EditDialog
@@ -107,7 +107,7 @@ export function CategoryDialog(p: { label: string; category: string; overridden:
       words={w}
     >
       <TextField name={MARKET_CATEGORY_FIELD} label={p.label} value={p.category} />
-      <p className={CARD_LEAD}>{w[p.overridden ? "settings.market.overridden" : "settings.market.consequence.market"]}</p>
+      {p.ours ? null : <p className={CARD_LEAD}>{w[p.overridden ? "settings.market.overridden" : "settings.market.consequence.market"]}</p>}
     </EditDialog>
   );
 }

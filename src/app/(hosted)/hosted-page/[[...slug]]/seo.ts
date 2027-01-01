@@ -14,7 +14,7 @@ import type { Language } from "@/lib/locale/locales";
 import { copy, copyInto, readerLanguage, readerTag } from "@/lib/presentation/copy/reader";
 import type { HostedListing, HostedPage } from "@/lib/publish/destinations/hosted";
 import { OG_SIZE, pictureVersion } from "@/app/(public)/_seo/picture";
-import { INDEX_PATH, LOGO_PATH, mainSiteOf, servesOf, type HostedBusiness } from "./chrome";
+import { indexPathOf, LOGO_PATH, mainSiteOf, phoneNumberOf, servesOf, type HostedBusiness } from "./chrome";
 import { pageAuthorOf } from "./author";
 import { FEED_PATH, indexHref } from "./present";
 
@@ -151,9 +151,10 @@ function publisherOf(business: HostedBusiness, origin: string): Record<string, u
   const place = servesOf(business);
   const sameAs = business.mainSite?.sameAs ?? [];
   // Every hosted page's header shows the stored number, written as here.
-  const telephone = business.mainSite?.phone ?? null;
+  const telephone = phoneNumberOf(business), address = business.own?.address ?? null;
   return {
-    "@type": business.mainSite?.organization.type ?? "Organization",
+    // Google asks a name and an address of a local business.
+    "@type": business.mainSite?.organization.type ?? (address === null ? "Organization" : "LocalBusiness"),
     "@id": organizationIdOf(business),
     name: business.name,
     url: mainSiteOf(business),
@@ -166,6 +167,7 @@ function publisherOf(business: HostedBusiness, origin: string): Record<string, u
         : { logo: { "@type": "ImageObject", url: `${origin}${LOGO_PATH}` } }),
     ...(sameAs.length === 0 ? {} : { sameAs: [...sameAs] }),
     ...(telephone === null ? {} : { telephone }),
+    ...(address === null ? {} : { address }),
   };
 }
 
@@ -243,7 +245,7 @@ export function breadcrumbSchema(a: {
 }): string {
   const parts = [
     { name: a.business.name, item: mainSiteOf(a.business) },
-    { name: copy("hosted.index.heading"), item: `${originOf(a.canonical)}${INDEX_PATH}` },
+    { name: copy("hosted.index.heading"), item: `${originOf(a.canonical)}${indexPathOf(a.business)}` },
     { name: a.page.title, item: a.canonical },
   ];
   return jsonLd({
@@ -257,6 +259,22 @@ export function breadcrumbSchema(a: {
   });
 }
 
+/** The site as the host names it: Google's documented fallback where another site holds the business's name. */
+const webSite = (business: HostedBusiness, root: string): Record<string, unknown> => ({
+  "@type": "WebSite", "@id": `${root}#website`, url: root, name: business.name, alternateName: new URL(root).host, inLanguage: readerTag(),
+});
+
+/** What a homepage is, from what it draws: the business and its site. Hours are free text, so they are left out. */
+export function homeSchema({ business, canonical }: { business: HostedBusiness; canonical: string }): string {
+  return jsonLd({ "@context": SCHEMA_CONTEXT, "@graph": [webSite(business, canonical), publisherOf(business, originOf(canonical))] });
+}
+
+/** The name with its place, as a neighbour searches for it. */
+export function homeTitle(business: HostedBusiness): string {
+  const place = business.own?.place ?? null;
+  return place === null ? business.name : copy("hosted.home.title", { publisher: business.name, place });
+}
+
 /** `Blog` with its `WebSite`, on the index: the business the index is
  *  headed by, and the pages this page of it lists — no others. */
 export function blogSchema(a: {
@@ -265,12 +283,11 @@ export function blogSchema(a: {
   listed: readonly HostedListing[];
 }): string {
   const origin = originOf(a.canonical);
-  const site = `${a.canonical}#website`;
+  const site = webSite(a.business, `${origin}/`);
   return jsonLd({
     "@context": SCHEMA_CONTEXT,
     "@graph": [
-      // The host is Google's documented fallback where another site holds the business's name.
-      { "@type": "WebSite", "@id": site, url: a.canonical, name: a.business.name, alternateName: new URL(origin).host, inLanguage: readerTag() },
+      site,
       {
         "@type": "Blog",
         "@id": `${a.canonical}#blog`,
@@ -278,7 +295,7 @@ export function blogSchema(a: {
         name: a.business.name,
         description: indexDescription(a.business),
         inLanguage: readerTag(),
-        isPartOf: { "@id": site },
+        isPartOf: { "@id": site["@id"] },
         publisher: publisherOf(a.business, origin),
         blogPost: a.listed.map((page) => ({
           "@type": "BlogPosting",
@@ -342,7 +359,7 @@ export function shareTags(a: {
  * canonical, as Google's guide to paging asks, so the pages it alone links to stay reachable; a
  * search is not a page of the blog and names the index. */
 export function indexCanonical(root: string, query: string, page: number): string {
-  return query !== "" || page === 1 ? root : new URL(indexHref("", page), root).toString();
+  return query !== "" || page === 1 ? root : new URL(indexHref("", page, new URL(root).pathname), root).toString();
 }
 
 export function indexMetadata(a: {

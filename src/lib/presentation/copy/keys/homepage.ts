@@ -1,0 +1,56 @@
+// SPEC §5 — what is said to a business whose homepage we keep, and on that homepage. Its own side is sentence case, as on
+// every hosted page, and is also in `de/page.ts`.
+import type { CopyPartition } from "../registry.ts";
+
+export const HOMEPAGE_COPY = Object.freeze({
+  "hosted.home.title": "{publisher} in {place}",
+  "hosted.home.reach": "How to reach us",
+  "hosted.action.directions": "Get directions",
+  "hosted.home.address": "Address",
+  "hosted.home.area": "Area we serve",
+  "hosted.home.hours": "Opening hours",
+  "hosted.home.offer.shop": "What we stock",
+  "hosted.home.offer.hospitality": "What we serve",
+  "hosted.home.offer.service": "What we do",
+  "hosted.home.offer.other": "What we offer",
+  "hosted.home.asks": "Questions people ask us",
+  "hosted.made.own": "Written with AI from {facts} facts from {publisher}, checked before publishing.",
+  "hosted.made.own.one": "Written with AI from one fact from {publisher}, checked before publishing.",
+
+  "setup.business.title": "Tell Us About the Business",
+  "setup.business.line": "We fill this in with you on our call. You can change it later.",
+  "setup.business.name": "Business name",
+  "setup.business.kind": "What kind of business is it?",
+  "setup.business.kind.service": "A trade or service, like a plumber or a salon",
+  "setup.business.kind.shop": "A shop, a bakery or a maker",
+  "setup.business.kind.hospitality": "A café, restaurant, bar or hotel",
+  "setup.business.kind.professional": "A firm, like a lawyer or an accountant",
+  "setup.business.locale.empty": "Choose a country",
+  "setup.business.place.no-country": "Choose a country above to see its towns here.",
+  "setup.business.refused.name": "Enter the name of the business.",
+  "setup.business.refused.kind": "Choose the closest one.",
+  "setup.business.refused.locale": "Choose the country your buyers are in.",
+
+  "business.home.lead.waiting": "This becomes your homepage. Change anything that’s wrong.",
+  "business.home.lead": "This is your homepage. Change something here and it changes there too.",
+  "business.home.preview": "Preview Your Homepage",
+  "business.home.open": "See Your Homepage",
+  "business.home.job.empty": "Add one line on what you do.",
+  "business.home.reach.lead": "Your homepage shows all of this. Visitors can press your phone number to call you.",
+  "business.home.asks.lead": "Your answers help us write. Buyers’ questions you answer also show on your homepage.",
+  "business.home.undo": "Empty a field to take it off your homepage.",
+  "business.home.name": "{domain} is yours. To take the name elsewhere or change your logo, write to {address}.",
+
+  "overview.site.title": "We’re Setting Up Your Website",
+  "overview.site.line": "There’s nothing for you to do. We email you when your homepage is live.",
+
+  "mail.homepage.subject": "Your homepage is live",
+  "mail.homepage.preheader": "See it at {host}.",
+  "mail.homepage.pill": "Live",
+  "mail.homepage.heading": "Your Homepage Is Live",
+  "mail.homepage.body": "Your homepage is at {host}. It shows what’s in Your Business. Change something there and the page changes too.",
+  "mail.homepage.next": "Your first article goes live there on {day}. You can edit or stop it before then.",
+  "mail.homepage.next.no_day": "We’re now planning your first articles. You can edit or stop each one.",
+  "mail.homepage.action": "See Your Homepage",
+  "mail.homepage.change": "Change Your Business",
+}) satisfies CopyPartition;

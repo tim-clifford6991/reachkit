@@ -16,7 +16,7 @@ import type { Evidence, PlanReason } from "@/lib/opportunities/types";
 import type { TargetFacts } from "./target";
 import type { DestinationKind } from "@/lib/publish/types";
 import type { NeedsYouCause } from "@/lib/publish/record/needs-you";
-import type { DayEnding } from "@/lib/publish/daily/day-reason";
+import type { DayReason } from "@/lib/publish/daily/day-reason";
 import { accountFor, isLawCause, isSupplyCause, type EmptyAccount, type EmptyFacts } from "./empty";
 import type { PageHold, SiteHold, WorkStop } from "@/lib/presentation/stopped";
 import { stageOf, type DayState, type State, type Stage } from "./stages";
@@ -130,7 +130,7 @@ export interface DayCell {
   /** How the day's page left it, where nothing is live in its place. */
   ended?: DayEnd;
   /** A past day with no page: how its due hour ended, as the day states it. */
-  ending?: DayEnding;
+  ending?: DayReason;
 }
 
 export interface MonthModel {
@@ -184,7 +184,7 @@ export interface CalendarFacts extends Pick<MonthModel, "unread" | "behind"> {
    */
   heldDays: readonly DayKey[];
   /** How each date a due hour left with no page ended (SPEC §7); absent where unread, so no past day claims one. */
-  endings?: ReadonlyMap<DayKey, DayEnding>;
+  endings?: ReadonlyMap<DayKey, DayReason>;
   customerChangeHoldsPages: SiteHold | null;
   /** What the site publishes to, and whether it is working. */
   destination: { kind: DestinationKind; healthy: boolean } | null;
@@ -371,7 +371,7 @@ export function cellFor(model: MonthModel, day: DayKey): DayCell | undefined {
 }
 
 /** Whether a day is empty as planned around the site's first page, which is no skipped day. */
-export const isFree = (ending: DayEnding | undefined): boolean => ending === "after-first" || ending === "setup-day";
+export const isFree = (ending: DayReason | undefined): boolean => ending === "after-first" || ending === "setup-day";
 
 /** A day's state, or `null` where its own line says more (a page held, a
  *  day waiting on the customer's fix, a day no commit covers yet). Only a page the customer stopped or took down is

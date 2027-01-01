@@ -8,6 +8,7 @@
 // drawn by the vendor (`./rendered`).
 import { siteLocale } from "@/lib/locale/site";
 import type { CostContext } from "@/lib/costs";
+import { readHomepage } from "@/lib/market/homepage-store";
 import { registrableDomain } from "@/lib/market/rivals/domains";
 import { readMeasuredText } from "@/lib/measure/text";
 import { readSiteProfile } from "../store";
@@ -54,6 +55,8 @@ export async function buildKnowledge(
   // `newest`: a day's refresh reads each page's newest text only, never the site's history.
   a: { siteId: string; domain: string; newest?: true }
 ): Promise<KnowledgeRead> {
+  // Its record is laid over an empty base by every reader, so what it says is never read off a page of ours.
+  if ((await readHomepage(a.siteId)) !== null) return { knowledge: NO_KNOWLEDGE, asked: 0, reused: 0, stoppedBy: "complete" };
   // Every read of the site's pages the ledger holds, narrowed to the pages
   // the pass's crawl has just listed: a pass inside the own-document window
   // ledgers no page of its own (`@/lib/measure/text`), and a page the site

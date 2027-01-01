@@ -1,4 +1,4 @@
-// The box's one way to add or forget a test site, start a test write for a named test site or the owner's, say a build failed twice, clear reports after a hand edit, or delete what one person gave the free page: its own secret, the owner's daily caps, and a payload no caller composes.
+// The box's one way to add or forget a test site, start a test write for a named test site or the owner's, say a build failed twice, take a homepage customer one step on, clear reports after a hand edit, or delete what one person gave the free page: its own secret, the owner's daily caps, and a payload no caller composes.
 import { createHash, timingSafeEqual } from "node:crypto";
 import { z } from "zod";
 import { killSwitchEngaged } from "@/jobs/kill-switch";
@@ -9,6 +9,7 @@ import { parseDomain } from "@/lib/scan/domain";
 import { invalidateReport } from "@/lib/scan/report-cache";
 import { addDays, localDay, siteZone } from "@/lib/scan/weekly/week";
 import { claimBoxTrigger, opsEvents, writeOpsEvents } from "./events";
+import { HomepageBody, homepageStep } from "./homepage";
 import { addTestSite, boxMayRun, ForgetBody, forgetTestSite, SiteBody } from "./test-site";
 
 const CLAIM = "box_trigger";
@@ -21,6 +22,7 @@ const Body = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("forget_person"), email: z.email(), confirm: z.boolean().optional() }),
   SiteBody,
   ForgetBody,
+  HomepageBody,
 ]);
 
 export type Send = (jobId: "weekly/refresh" | "draft/generate", events: readonly { key: string; data: Record<string, unknown> }[]) => Promise<void>;
@@ -70,6 +72,7 @@ async function accepted(body: z.infer<typeof Body>, now: Date, send: Send): Prom
   if (minute >= BOX_TRIGGER_QUIET.from && minute < BOX_TRIGGER_QUIET.until) return { status: 409, body: { error: "quiet_window" } };
   if (body.kind === "site") return addTestSite(body, now, send);
   if (body.kind === "forget") return forgetTestSite(body, now);
+  if (body.kind === "homepage") return homepageStep(body);
   const db = dbAdmin();
   const sites = await db.from("sites").select("id, domain, timezone").eq("domain", body.domain);
   if (sites.error !== null) throw new Error(`box trigger: could not read the site: ${sites.error.message}`);

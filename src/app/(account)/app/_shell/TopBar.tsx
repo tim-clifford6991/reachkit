@@ -38,12 +38,14 @@ export function TopBar(p: { shell: ShellModel }): React.JSX.Element {
         </span>
       </div>
       <p className="flex min-w-0 items-center gap-3 text-xs">
-        <span className="flex min-w-0 shrink items-center gap-2">
-          <SiteMark domain={p.shell.domain} hasLogo={p.shell.hasLogo} size={20} />
-          <span className="num min-w-0 truncate text-base-content/70" title={p.shell.domain}>
-            {p.shell.domain}
+        {p.shell.domain === "" ? null : (
+          <span className="flex min-w-0 shrink items-center gap-2">
+            <SiteMark domain={p.shell.domain} hasLogo={p.shell.hasLogo} size={20} />
+            <span className="num min-w-0 truncate text-base-content/70" title={p.shell.domain}>
+              {p.shell.domain}
+            </span>
           </span>
-        </span>
+        )}
         {on ? (
           <span className="flex shrink-0 items-center gap-1.5 font-semibold" data-testid="shell-top-publishing">
             <span className="status status-success shrink-0" aria-hidden />

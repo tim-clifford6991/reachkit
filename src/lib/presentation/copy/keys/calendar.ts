@@ -190,6 +190,7 @@ export const CALENDAR_COPY = Object.freeze({
   "calendar.day.reason.harm": "No page this day: it touched something we never publish on your site.",
   "calendar.day.reason.cap": "No page this day: we reached our own writing limit. Nothing is needed from you.",
   "calendar.day.reason.not-connected": "No new page this day. We write more once your website is connected.",
+  "calendar.day.reason.homepage-waiting": "No new page this day. We write more once your website is live.",
   "calendar.day.reason.none-left": "No page this day: nothing worth publishing was left. The Monday check looks for more.",
   "calendar.day.reason.fault": "No page this day: a fault on our side stopped it, not anything you did.",
   "calendar.day.reason.unread": "No page went live this day. We have no record of why.",

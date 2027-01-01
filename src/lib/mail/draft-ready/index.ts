@@ -98,7 +98,7 @@ export async function sendDraftReadyMail(a: {
   const page = await readPage(a.draftId);
 
   const stored = telling.destination === null ? null : await hostedHostFor(draft.siteId).catch(() => null);
-  const securing = stored !== null && addressSecuring(stored.state, stored.reason);
+  const securing = stored !== null && telling.destination !== null && addressSecuring(stored.state, stored.reason);
   const record = telling.destination === null || securing ? null : await recordGuide({ siteId: draft.siteId, host: telling.destination.site });
   // Unread, the news goes by itself: the Stop link never waits for it.
   const news = await newsToJoin(draft.siteId, at).catch(() => null);

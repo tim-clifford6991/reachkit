@@ -8,6 +8,7 @@
 import type { Place } from "@/lib/locale/locales";
 import type { ServingArea, ServingEvidence } from "@/lib/locale/place";
 import type { BusinessKind } from "@/lib/market/kinds";
+import type { Homepage } from "../homepage";
 
 /** What a rival was concluded from — the three kinds of evidence, in order. */
 export type RivalBasis = "ai_answer" | "ranks" | "same_job";
@@ -146,6 +147,8 @@ export interface StoredMarket {
   /** When the customer said the market adopted at `adoptedAt` is right, or corrected what stands beside it, ISO.
    * A mark, never an override: every check goes on, and a newly adopted market has none. */
   confirmedAt?: string;
+  /** Present where the business has no website and we keep its homepage. */
+  homepage?: Homepage;
 }
 
 export const EMPTY_STORED_MARKET: StoredMarket = Object.freeze({

@@ -17,6 +17,7 @@ import {
 } from "./browser";
 import { COPY } from "@/lib/presentation/copy";
 import { FIRST_PAGE_STEPS } from "./first-page-steps";
+import { HOMEPAGE_STATES } from "./homepage-states";
 import { noOverflowCasesFor } from "./no-overflow";
 import { reportOn } from "./report";
 import { enumerateRoutes, headersFor, urlFor as routeUrl } from "./routes";
@@ -107,6 +108,7 @@ const LINE = { market: byTestId("business-check-market"), sells: byTestId("busin
 const STATES: readonly {
   name: string;
   path?: string;
+  host?: string;
   cookie: () => string;
   draws: Readonly<Record<string, number>>;
   /** Moves the account's row into the state; the states run in order. */
@@ -457,6 +459,7 @@ const STATES: readonly {
     before: () => readBusiness(THIN_MARKET_ACCOUNT.siteId, { competitors: [], looked: true }),
     draws: { [BUSINESS]: 0, [byTestId("category-choice")]: 1 },
   },
+  ...HOMEPAGE_STATES,
   ...FIRST_PAGE_STEPS,
 ];
 
@@ -574,7 +577,7 @@ describe("a customer's first week, and a market too small", () => {
         it.concurrent(
           `${screen}, ${state.name} @ ${width}px, ${themes.join(" and ")}`,
           async () => {
-            const route = { path: screen, cookie: state.cookie() };
+            const route = { path: screen, cookie: state.cookie(), ...(state.host === undefined ? {} : { host: state.host }) };
             const seen = await withPage(
               width,
               async (page) => {

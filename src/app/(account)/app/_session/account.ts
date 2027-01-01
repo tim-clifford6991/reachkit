@@ -19,19 +19,23 @@
 // Answering `/signin` for that would sign a paying customer out of their own account.
 import { cache } from "react";
 import { redirect } from "next/navigation";
+import { homepageOf, type Homepage } from "@/lib/market/homepage";
 import { siteZone } from "@/lib/scan/weekly/week";
 import { inDemo } from "./demo";
 
 /** The three facts Settings › Account reads, which exist before setup names a website. */
 export type LeavingAccount = Pick<AppAccount, "userId" | "siteId"> & { timeZone: string };
 
-/** Everything a `/app` surface may know about who is asking. Five members
- *  and no sixth: there is nowhere on this shape for a credential, an email
- *  address or a billing fact to live. */
+/** Everything a `/app` surface may know about who is asking: there is
+ *  nowhere on this shape for a credential, an email address or a billing
+ *  fact to live. */
 export interface AppAccount {
   userId: string;
   siteId: string;
+  /** Empty only for a homepage whose name is not bought yet. */
   domain: string;
+  /** Present where the business has no website and we keep its homepage. */
+  homepage?: Homepage;
   /** When the site was created. §4.4 counts "Week n" from here. */
   createdAt: Date;
   /** The customer's stated zone, or `null` where the customer has not stated one. Nullable by design
@@ -69,8 +73,9 @@ async function fromSession(check: SessionCheck): Promise<AppAccountResult> {
   if (session === null) return { ok: false, because: "no_session" };
 
   const row = session.site;
-  // A site the account does not own is not this account's site, and one with no address yet belongs at setup.
-  if (row === null || row.domain === null || row.user_id !== session.userId) {
+  const homepage = homepageOf({ homepage: row?.homepage });
+  // A site the account does not own is not this account's site, and one with no address yet belongs at setup, save a set-up homepage waiting for its name.
+  if (row === null || row.user_id !== session.userId || (row.domain === null && (homepage === null || row.setup_completed_at === null))) {
     return { ok: false, because: "no_site" };
   }
 
@@ -79,7 +84,8 @@ async function fromSession(check: SessionCheck): Promise<AppAccountResult> {
     account: {
       userId: session.userId,
       siteId: row.id,
-      domain: row.domain,
+      domain: row.domain ?? "",
+      ...(homepage === null ? {} : { homepage }),
       createdAt: new Date(row.created_at),
       timeZone: row.timezone,
     },

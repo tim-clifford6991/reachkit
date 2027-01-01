@@ -190,7 +190,7 @@ const EMAIL_OF: Readonly<Record<string, string>> = {
   "00000000-0000-0000-0000-0000000000a8": "layout-sweep-thin-market@example.com", // seed-thin-market.ts
   "00000000-0000-0000-0000-0000000000aa": "layout-sweep-unpaid@example.com", // seed-unpaid.ts
   "00000000-0000-0000-0000-0000000000ab": "layout-sweep-free-page@example.com", // seed-free-page.ts
-  "00000000-0000-0000-0000-0000000000ac": "layout-sweep-first-page@example.com", // seed-first-page.ts
+  "00000000-0000-0000-0000-0000000000ac": "layout-sweep-first-page@example.com", "00000000-0000-0000-0000-0000000000ad": "layout-sweep-homepage@example.com", // seed-first-page.ts, seed-homepage.ts
 };
 
 /**

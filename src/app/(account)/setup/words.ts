@@ -32,3 +32,16 @@ export const setupWords = () =>
     "setup.step.site.line", "setup.step.site.line.empty", "setup.step.site.question", "setup.step.site.question.empty", "setup.step.time",
   ]);
 export type SetupWords = ReturnType<typeof setupWords>;
+
+/** A business with no website: its place is never read from one, so the field says nothing of it. */
+export const businessWords = () => ({
+  ...wordsOf([
+    ...HEADER, "setup.business.title", "setup.business.line", "setup.business.name", "setup.business.kind", "setup.business.kind.service",
+    "setup.business.kind.shop", "setup.business.kind.hospitality", "setup.business.kind.professional", "setup.business.locale.empty",
+    "setup.business.place.no-country", "setup.business.refused.name", "setup.business.refused.kind", "setup.business.refused.locale",
+    "setup.continue", "setup.locale.label", "setup.locale.note", "setup.locale.option", "setup.place.finding", "setup.place.found", "setup.place.label",
+    "setup.place.note", "setup.place.unlisted", "settings.market.place.none", "settings.market.place.refused", "setup.refused.could-not-ask", "setup.refused.no-access",
+  ]),
+  "setup.locale.unread": "",
+});
+export type BusinessSetupWords = ReturnType<typeof businessWords>;

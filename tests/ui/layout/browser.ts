@@ -48,6 +48,7 @@ import { seedThinMarketAccount, THIN_MARKET_ACCOUNT } from "./seed-thin-market";
 import { FREE_PAGE_ACCOUNT, seedFreePageAccount } from "./seed-free-page";
 import { FIRST_PAGE_ACCOUNT, seedFirstPageAccount } from "./seed-first-page";
 import { UNPAID_ACCOUNT, seedUnpaidAccount } from "./seed-unpaid";
+import { HOMEPAGE_ACCOUNT, seedHomepageAccount } from "./seed-homepage";
 import { SWEEP_NOW } from "./seed-rows";
 
 const ROOT = path.resolve(__dirname, "../../..");
@@ -89,6 +90,7 @@ interface BrowserState {
   unpaidAccountCookie: string;
   freePageAccountCookie: string;
   firstPageAccountCookie: string;
+  homepageAccountCookie: string;
 }
 
 /** ADR-093 decision 6, amended 2026-09-03: "the viewport carries a height …
@@ -212,6 +214,7 @@ export default async function setup(): Promise<() => Promise<void>> {
   seedUnpaidAccount();
   seedFreePageAccount();
   seedFirstPageAccount();
+  seedHomepageAccount();
   seedFreeScans();
   seedLongReadAs();
   // The customer the hosted edge serves (#418). No cookie is minted for it
@@ -227,6 +230,7 @@ export default async function setup(): Promise<() => Promise<void>> {
   const unpaidAccountCookie = seededSessionCookie(authStub, UNPAID_ACCOUNT);
   const freePageAccountCookie = seededSessionCookie(authStub, FREE_PAGE_ACCOUNT);
   const firstPageAccountCookie = seededSessionCookie(authStub, FIRST_PAGE_ACCOUNT);
+  const homepageAccountCookie = seededSessionCookie(authStub, HOMEPAGE_ACCOUNT);
 
   const routes = enumerateRoutes(path.join(ROOT, "src/app"), { accountCookie });
   let baseURL: string | null = null, payingURL: string | null = null;
@@ -257,6 +261,7 @@ export default async function setup(): Promise<() => Promise<void>> {
     unpaidAccountCookie,
     freePageAccountCookie,
     firstPageAccountCookie,
+    homepageAccountCookie,
   };
   const stateDir = mkdtempSync(path.join(os.tmpdir(), STATE_DIR_PREFIX));
   const stateFile = path.join(stateDir, "browser-state.json");
@@ -352,6 +357,9 @@ export function getUnpaidAccountCookie(): string {
 
 /** The seeded session for the connected customer whose first page goes live today. */
 export const getFirstPageAccountCookie = (): string => readState().firstPageAccountCookie;
+
+/** The seeded session for the business with no website, whose homepage we keep. */
+export const getHomepageAccountCookie = (): string => readState().homepageAccountCookie;
 
 /**
  * The one attribute every waiting state carries

@@ -13,7 +13,7 @@ import { saveAsksAction, saveBusinessFactsAction, saveOffersAction } from "../se
 import { EditDialog, fromSetting, TextField, type DialogAnswer } from "../settings/EditDialog";
 import { CARD_LEAD } from "../settings/frame";
 import { ON } from "../settings/panel-state";
-import type { AskLine, OfferLine } from "./screen";
+import type { AskLine, OfferLine } from "@/lib/site-profile/knowledge/lines";
 import type { BlockWords } from "./words";
 
 const FIELD = "flex min-w-0 flex-col gap-1";

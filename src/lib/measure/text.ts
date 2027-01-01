@@ -25,6 +25,7 @@
 import { SITE_PROFILE } from "@/lib/config/constants/scan";
 import { dbAdmin } from "@/lib/db";
 import { everyRow } from "@/lib/db/rows";
+import { readHomepage } from "@/lib/market/homepage-store";
 import { OWN_FETCH_SOURCE, RENDERED_FETCH_SOURCE } from "./own-fetch";
 import { storedText, type FetchRead } from "./text-store";
 
@@ -88,6 +89,8 @@ async function horizon(a: { siteId: string; recent?: number }): Promise<{ scanId
   }
   const own = scans.data ?? [];
   if (own.length === 0) return { scanIds: [] };
+  // Anyone's free scan of a homepage we keep reads our own page, never the business.
+  if ((await readHomepage(a.siteId)) !== null) return { scanIds: own.map((row) => row.id) };
   const domains = [...new Set(own.map((row) => row.domain))];
   const freeQuery = client.from("scans").select("id").eq("tier", "free").in("domain", domains);
   const free = await (a.recent === undefined ? freeQuery : freeQuery.order("created_at", { ascending: false }).limit(a.recent));
@@ -160,7 +163,7 @@ export async function readLatestMeasuredText(siteId: string): Promise<MeasuredTe
   }
   const latest = own.data?.[0];
   if (latest === undefined) return [];
-  const free = await client.from("scans").select("id").eq("tier", "free").eq("domain", latest.domain).order("created_at", { ascending: false }).limit(1);
+  const free = (await readHomepage(siteId)) !== null ? { data: [], error: null } : await client.from("scans").select("id").eq("tier", "free").eq("domain", latest.domain).order("created_at", { ascending: false }).limit(1);
   if (free.error) {
     throw new Error(`text.ts: read from scans failed: ${free.error.message}`);
   }
