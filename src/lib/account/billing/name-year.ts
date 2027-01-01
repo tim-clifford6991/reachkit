@@ -65,27 +65,40 @@ function tell(n: HeldName, because: Extract<OpsIncident, { occasion: "name-renew
   return tellOnce("name-renewal", `${n.name}/${because}`, () => reportIncident({ occasion: "name-renewal", name: n.name, expires: n.expires, because }));
 }
 
-/** Turns auto-renew off, then takes the year as far as it can go today. */
+/** One name's night. In its last week we are told whatever stopped it, a read that failed included. */
 export async function keepName(subject: string, now: Date): Promise<Kept> {
   const n = JSON.parse(subject) as HeldName;
+  const lastWeek = async () => (daysLeft(n.expires, now) <= NAME_YEAR.urgentDays ? tell(n, "last-week") : undefined);
+  try {
+    const kept = await keep(n, now);
+    if (kept === "left" || kept === "renewed") return DONE;
+    await lastWeek();
+    return kept === "waits" ? DONE : { degraded: `name-${kept}` };
+  } catch (error) {
+    await lastWeek();
+    throw error;
+  }
+}
+
+/** Where a name's year stands: `left` owes nothing, and the last two are asked again. */
+type Stands = "left" | "waits" | "renewed" | "order-pending" | "account-unread";
+
+/** Turns auto-renew off, then takes the year as far as it can go today. */
+async function keep(n: HeldName, now: Date): Promise<Stands> {
   if (n.autoRenews && !(await autoRenewOff(n.name))) {
     // Vercel may be renewing it this moment, so the customer is not charged for a second year.
     await tell(n, "auto-renew");
-    return DONE;
+    return "left";
   }
-  if (daysLeft(n.expires, now) > NAME_YEAR.windowDays) return DONE;
+  if (daysLeft(n.expires, now) > NAME_YEAR.windowDays) return "left";
   const read = await billingStore().account(n.userId);
-  if (!read.ok) return { degraded: "name-account" };
+  if (!read.ok) return "account-unread";
   const account = read.account;
-  if (account === null || account.stripe_customer_id === null || accountMode(account) === "test") return DONE;
-
-  const kept = await takeYear(n, account, account.stripe_customer_id, now);
-  if (kept === "left") return DONE;
-  if (kept !== "renewed" && daysLeft(n.expires, now) <= NAME_YEAR.urgentDays) await tell(n, "last-week");
-  return kept === "order-pending" ? { degraded: "name-order-pending" } : DONE;
+  if (account === null || account.stripe_customer_id === null || accountMode(account) === "test") return "left";
+  return takeYear(n, account, account.stripe_customer_id, now);
 }
 
-async function takeYear(n: HeldName, account: BillingRow, customer: string, now: Date): Promise<"left" | "waits" | "renewed" | "order-pending"> {
+async function takeYear(n: HeldName, account: BillingRow, customer: string, now: Date): Promise<Stands> {
   const all = await stripe().invoices.list({ customer, limit: 100 });
   const tries = all.data.filter((invoice) => invoice.metadata?.name_year === n.name && invoice.metadata.expires === n.expires);
   let invoice = tries.find((each) => each.status !== "void");
@@ -187,7 +200,8 @@ async function askBank(n: HeldName, to: string, invoice: Stripe.Invoice): Promis
 }
 
 /** The renewal of a paid year, asked of Vercel once. A refusal or a failed order gives the customer their money back. */
-async function renewPaid(n: HeldName, invoice: Stripe.Invoice): Promise<"waits" | "renewed" | "order-pending"> {
+async function renewPaid(n: HeldName, invoice: Stripe.Invoice): Promise<Stands> {
+  if (invoice.metadata?.refused !== undefined) return refund(n, invoice);
   if (invoice.post_payment_credit_notes_amount > 0) return "waits";
   const { registry_usd, sent } = invoice.metadata ?? {};
   let order = invoice.metadata?.order;
@@ -197,6 +211,11 @@ async function renewPaid(n: HeldName, invoice: Stripe.Invoice): Promise<"waits" 
     await stripe().invoices.update(invoice.id, { metadata: { sent: new Date().toISOString() } });
     const renewed = await renewYear(n.name, Number(registry_usd));
     if (renewed === "unclear") return unclear(n);
+    if (renewed === "busy") {
+      // An empty value takes the key off, so the next try asks again.
+      await stripe().invoices.update(invoice.id, { metadata: { sent: "" } });
+      throw new Error("vercel registrar: too many requests");
+    }
     if (renewed === "refused") return refund(n, invoice);
     order = renewed.orderId;
     await stripe().invoices.update(invoice.id, { metadata: { order } });
@@ -211,8 +230,15 @@ async function unclear(n: HeldName): Promise<"waits"> {
   return "waits";
 }
 
+/** Gives the year's charge back. What is owed is stored before it is paid, so a run that stops on the way is finished by the next. */
 async function refund(n: HeldName, invoice: Stripe.Invoice): Promise<"waits"> {
-  await stripe().creditNotes.create({ invoice: invoice.id, amount: invoice.total, refund_amount: invoice.total }, { idempotencyKey: `name-year-refund/${invoice.id}` });
-  await tell(n, "refunded");
+  if (invoice.metadata?.refused === undefined) await stripe().invoices.update(invoice.id, { metadata: { refused: new Date().toISOString() } });
+  if (invoice.post_payment_credit_notes_amount === 0) {
+    await stripe().creditNotes.create({ invoice: invoice.id, amount: invoice.total, refund_amount: invoice.total }, { idempotencyKey: `name-year-refund/${invoice.id}` });
+  }
+  if (invoice.metadata?.told === undefined) {
+    await tell(n, "refunded");
+    await stripe().invoices.update(invoice.id, { metadata: { told: new Date().toISOString() } });
+  }
   return "waits";
 }

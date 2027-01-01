@@ -40,10 +40,12 @@ export async function renewalQuote(name: string): Promise<number | null> {
   return price.years === 1 && Number.isFinite(usd) && usd > 0 ? usd : null;
 }
 
-/** Renews the name for a year at exactly the quoted price. `refused`: Vercel said no, so nothing was bought. `unclear`: it may have been. */
-export async function renewYear(name: string, usd: number): Promise<{ orderId: string } | "refused" | "unclear"> {
+/** Renews the name for a year at exactly the quoted price. `refused`: Vercel said no, so nothing was bought. `busy`:
+ *  too many requests, so nothing was either and it may be asked again. `unclear`: it may have been bought. */
+export async function renewYear(name: string, usd: number): Promise<{ orderId: string } | "refused" | "busy" | "unclear"> {
   const answer = await vercelAnswer("POST", nameUrl(name, "renew"), { years: 1, expectedPrice: usd });
   if (answer === null) return "unclear";
+  if (answer.status === 429) return "busy";
   if (answer.status >= 400 && answer.status < 500) return "refused";
   const orderId = (answer.body as { orderId?: unknown } | null)?.orderId;
   return typeof orderId === "string" ? { orderId } : "unclear";
