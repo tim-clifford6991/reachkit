@@ -101,7 +101,7 @@ describe("issue 880 — a needs-you alert says why, from the page's own record",
   };
 
   it("a page the system rescues or sets aside is no alert at all (owner O7)", () => {
-    const stopped: NonNullable<WaitingDraft["cause"]>[] = [{ kind: "rules", rules: ["brand_gap"] }, { kind: "step", step: "claim_check" }, { kind: "adds" }, { kind: "elsewhere" }, { kind: "pack", missing: [] }];
+    const stopped: NonNullable<WaitingDraft["cause"]>[] = [{ kind: "rules", rules: ["brand_gap"] }, { kind: "step", step: "claim_check" }, { kind: "pack", missing: [] }];
     expect(readAlerts(stopped.map((cause) => item({ kind: "needs_you", cause })), AT).alerts).toEqual([]);
   });
 

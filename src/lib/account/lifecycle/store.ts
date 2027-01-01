@@ -109,7 +109,7 @@ export interface LifecycleStore {
 
   /** Ends every session the account holds — Supabase Auth's `admin.signOut(token, "global")` with
    * the asking session's own token. */
-  endSessions(userId: string, at: Date): Promise<Ok>;
+  endSessions(userId: string): Promise<Ok>;
 
   /** The churn list's row for this address, which the purge never removes. */
   keepChurnedContact(a: { email: string; name: string | null; at: Date }): Promise<Ok>;

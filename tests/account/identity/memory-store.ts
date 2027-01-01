@@ -131,9 +131,7 @@ export function memoryIdentityStore(state: MemoryIdentity): IdentityStore {
     async completeChange(a) {
       if (state.failCompleteChange) return { ok: false };
       const wanted = lower(a.newEmail);
-      if (state.users.some((u) => u.id !== a.userId && lower(u.email) === wanted)) {
-        return { ok: false, conflict: true };
-      }
+      if (state.users.some((u) => u.id !== a.userId && lower(u.email) === wanted)) return { ok: false };
       return patchUser(state, a.userId, {
         email: wanted,
         pending_email: null,

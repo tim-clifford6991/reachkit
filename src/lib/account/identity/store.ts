@@ -100,7 +100,7 @@ export interface IdentityStore {
   completeChange(a: {
     userId: string;
     newEmail: string;
-  }): Promise<{ ok: true } | { ok: false; conflict?: true }>;
+  }): Promise<{ ok: true } | { ok: false }>;
 
   /** Who-is-asking in one read: the tombstone and the account's one site
    *  embedded, `site` `null` before setup names a domain. */
@@ -218,10 +218,7 @@ export function supabaseIdentityStore(): IdentityStore {
           pending_email_sent_at: null,
         })
         .eq("id", a.userId);
-      if (error) {
-        return error.code === UNIQUE_VIOLATION ? { ok: false, conflict: true } : { ok: false };
-      }
-      return { ok: true };
+      return error ? { ok: false } : { ok: true };
     },
 
     async sessionAccount(userId) {

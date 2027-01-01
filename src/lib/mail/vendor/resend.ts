@@ -5,6 +5,7 @@
 import { createHash } from "node:crypto";
 import { Resend, type CreateEmailResponse } from "resend";
 import { env } from "@/lib/config/env";
+import { digestOf } from "@/lib/crypto/keys";
 import { copy } from "@/lib/presentation/copy";
 import type { VendorResult, VendorSend } from "./types";
 
@@ -22,11 +23,6 @@ export async function onVendorSuppressionList(address: string): Promise<boolean>
   } catch {
     return false;
   }
-}
-
-/** Enough of a recipient to correlate sends, never enough to reach one. */
-export function recipientDigest(address: string): string {
-  return createHash("sha256").update(address.trim().toLowerCase()).digest("hex").slice(0, 12);
 }
 
 /** `{kind}/{digest of recipient and event}`: what the mail is about, never its text, so a retry after a wording change is the same key.
@@ -54,7 +50,7 @@ function unsubscribeHeaders(url: string | undefined): Record<string, string> {
 
 /** One request, both bodies, never a throw. */
 export async function sendViaVendor(v: VendorSend): Promise<VendorResult> {
-  const recipient = recipientDigest(v.to);
+  const recipient = digestOf(v.to);
   const { subject, html, text } = v;
   const headers = unsubscribeHeaders(v.listUnsubscribe);
   // §15's `MAIL_FROM`, read at the send. The From carries the shell's wordmark, since a bare address reads as a stranger; replies go

@@ -14,6 +14,7 @@ import { REPLACED } from "../destinations/hosted/moved";
 import type { State, UnpublishOutcome, VerifyDisposition } from "../types";
 import { firstPage, withChecks } from "../publishable/goes-live";
 import { dispositionOf, DISPOSITION_COLUMNS, type DispositionRow } from "../verify/due";
+import { dateOrNull } from "../verify/stored";
 import { endsOf, type PageEnd } from "./ended";
 import { needsYouOf, type NeedsYouCause } from "./needs-you";
 
@@ -201,12 +202,6 @@ interface LivePublicationRow extends DispositionRow {
 const SCHEDULED_COLUMNS =
   "id, state, scheduled_for, title, opportunity_id, veto_deadline, hard_rules_passed, claim_check, transitions, meta, created_at";
 
-function asDate(value: string | null): Date | null {
-  if (value === null) return null;
-  const at = new Date(value);
-  return Number.isNaN(at.getTime()) ? null : at;
-}
-
 /** Every page scheduled between two site-local dates, inclusive, in two indexed reads whatever the window; empty is legitimate. */
 export async function scheduledPagesFor(a: {
   siteId: string;
@@ -255,14 +250,14 @@ export async function scheduledPagesFor(a: {
       scheduledFor: row.scheduled_for!,
       title: row.title,
       opportunityId: row.opportunity_id,
-      vetoDeadline: asDate(row.veto_deadline),
+      vetoDeadline: dateOrNull(row.veto_deadline),
       passed: row.passed,
       first: firstPage(row.meta),
       freePage: (row.meta as { free_page?: unknown } | null)?.free_page === true,
       // From its own record, never its stage.
       needsYou: needsYouOf({ state, transitions: row.transitions, meta: row.meta }),
       edited: typeof (row.meta as { first_edited_at?: unknown } | null)?.first_edited_at === "string",
-      createdAt: asDate(row.created_at),
+      createdAt: dateOrNull(row.created_at),
       ended: ends.get(row.id) ?? null,
       liveUrl: state === "published" ? (publication?.live_url ?? null) : null,
       publicationId: publication?.id ?? null,

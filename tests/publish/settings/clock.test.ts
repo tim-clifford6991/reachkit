@@ -7,7 +7,7 @@
 // The archived plan is WO-219.
 import { describe, expect, it } from "vitest";
 import { nextPublishTimeAtOrAfter, publishTimeOn } from "@/lib/publish/settings/clock";
-import type { PublishingSettings } from "@/lib/publish/settings/settings";
+import type { PublishingSettings } from "@/lib/publish/types";
 
 function at(zone: string | null, publishTime = "09:00"): PublishingSettings {
   return { vetoHours: 24, publishTime, timezone: zone };

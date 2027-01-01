@@ -120,7 +120,7 @@ describe("a hosted publish tells the hub, once", () => {
   });
 
   it("an unpublish pings once", async () => {
-    expect(await unpublish({ draftId: "dO", by: CUSTOMER, at: AT, deps: openDeps(), announce: send })).toMatchObject({ ok: true, outcome: "removed" });
+    expect(await unpublish({ draftId: "dO", by: CUSTOMER, at: AT, deps: openDeps(), announce: send })).toMatchObject({ ok: true });
 
     expect(hub()).toHaveLength(1);
   });

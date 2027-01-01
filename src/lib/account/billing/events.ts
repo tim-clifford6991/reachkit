@@ -11,8 +11,8 @@
 // paid. This module writes those two and **nothing else**.
 //
 // **It invents no behaviour for a failed renewal, and refunds nothing.**
-// The plan is month to month with no money-back guarantee
-// (`docs/SPEC.md §3 Nothing refunded by itself`). So
+// The 30-day money back is given by hand; the one refund the app makes is a
+// name's year that could not be renewed (`name-year.ts`). So
 // `invoice.payment_failed` records `plan_status = past_due` and returns:
 // no retry, no dunning, no downgrade, no revocation, and no
 // mail to the customer: Stripe's own retries and mails recover the payment.
@@ -35,7 +35,7 @@
 // event that slipped past the id check would leave the same row.
 import { stripe, type Stripe, type StripeMode } from "../stripe/client";
 import { accountMode, crossesMode } from "../stripe/mode";
-import { isTransient, redeliver } from "../stripe/transient";
+import { isResourceMissing, isTransient, redeliver } from "../stripe/transient";
 import { isOwnerEmail } from "@/lib/account/owner";
 import { reportCustomer } from "@/lib/mail/ops/paid";
 import { ownerOf } from "./hosting-end";
@@ -181,7 +181,7 @@ export async function renewFromStripe(userId: string): Promise<boolean> {
   } catch (error) {
     // A test-mode subscription asked for with the live key is not there, and nothing was charged for it.
     // The test customer never holds up the job that asks this for every account.
-    if (mode === "test" || (error as { code?: unknown }).code === "resource_missing") return false;
+    if (mode === "test" || isResourceMissing(error)) return false;
     throw error;
   }
   if (await crossesMode(mode, subscription.livemode, account)) return false;

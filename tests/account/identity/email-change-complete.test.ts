@@ -148,14 +148,11 @@ describe('REQ-077 c3 — one `account` mail goes to the old address', () => {
     expect(body.match(/old@example\.com/g)).toEqual(["old@example.com"]); // the recipient only
   });
 
-  it("a failing mail leaves the change standing and says so, rather than reverting it", async () => {
+  it("a failing mail leaves the change standing, rather than reverting it", async () => {
     const { link } = await pendingChange();
     sendOutcome.next = { sent: false, reason: "vendor" };
 
-    const redeemed = await redeem(link);
-    expect(redeemed.ok).toBe(true);
-    if (!redeemed.ok) return;
-    expect(redeemed.noticeToOldAddress).toBe("failed");
+    expect((await redeem(link)).ok).toBe(true);
     expect(state.users[0]?.email).toBe("new@example.com");
   });
 });

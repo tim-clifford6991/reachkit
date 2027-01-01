@@ -10,13 +10,13 @@ import { describe, expect, it } from "vitest";
 import { becomesPublishable } from "@/lib/publish/publishable/predicate";
 import { nextPublishTimeAtOrAfter } from "@/lib/publish/settings/clock";
 import { TRANSITIONS } from "@/lib/publish/machine/table";
-import type { DraftView, GoverningPair } from "@/lib/publish/types";
+import type { DraftView, PublishingSettings } from "@/lib/publish/types";
 
 const HOUR = 3_600_000;
 const ENTERED = new Date("2026-09-01T10:00:00Z");
 const DEADLINE = new Date(ENTERED.getTime() + 24 * HOUR); // 2026-09-02T10:00Z
 
-function pair(over: Partial<GoverningPair> = {}): GoverningPair {
+function pair(over: Partial<PublishingSettings> = {}): PublishingSettings {
   return { vetoHours: 24, publishTime: "09:00", timezone: "UTC", ...over };
 }
 

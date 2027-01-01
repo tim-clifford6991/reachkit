@@ -35,7 +35,6 @@ export interface BillingSummary {
   readonly state: PlanState;
   /** The exact date their access ends, as an instant. */
   readonly paidThrough: Date;
-  readonly cancelledAt: Date | null;
   /** The day the hosted pages go offline, the day the access-ended mail names; `null` unless cancelled or ended with hosted pages. */
   readonly pagesOfflineOn: Date | null;
   /** What Stripe last said about the subscription. Displayed here; the
@@ -61,7 +60,6 @@ export async function billingSummary(userId: string): Promise<BillingSummaryResu
     summary: {
       state: ended ? "ended" : account.cancelled_at === null ? "active" : "cancelled",
       paidThrough: new Date(account.paid_through),
-      cancelledAt: account.cancelled_at === null ? null : new Date(account.cancelled_at),
       pagesOfflineOn: offline ?? null,
       planStatus: account.plan_status,
     },

@@ -17,6 +17,7 @@
 // Reading through RLS here would add a second, silent condition to a promise whose whole point is
 // that it has none.
 import { dbAdmin } from "@/lib/db";
+import { everyRow } from "@/lib/db/rows";
 
 /** One `drafts` row, as the export reads it. `state` is §9's enum as a string — this module maps it
  * to the four page states and holds no copy of the machine's own union. */
@@ -56,25 +57,19 @@ const PUBLICATION_COLUMNS = "draft_id, live_url, published_at, unpublished_at";
 export function supabaseExportStore(): ExportStore {
   return {
     async pages(siteId) {
-      const { data, error } = await dbAdmin()
-        .from("drafts")
-        .select(PAGE_COLUMNS)
-        .eq("site_id", siteId)
-        // `created_at` ascending, `id` ascending as the tiebreak: a total
-        // order, so two pages written in the same millisecond still land in
-        // the archive in the same place on every run.
-        .order("created_at", { ascending: true })
-        .order("id", { ascending: true });
-      if (error !== null || data === null) return { ok: false };
+      // `id` breaks a tie, so two pages written in the same millisecond land in the same place on every run.
+      const { data, error } = await everyRow(() =>
+        dbAdmin().from("drafts").select(PAGE_COLUMNS).eq("site_id", siteId).order("created_at", { ascending: true }).order("id", { ascending: true })
+      );
+      if (error !== null) return { ok: false };
       return { ok: true, pages: data.map((row) => ({ ...row, title: row.title ?? "" })) as ExportPageRow[] };
     },
 
     async publications(siteId) {
-      const { data, error } = await dbAdmin()
-        .from("publications")
-        .select(PUBLICATION_COLUMNS)
-        .eq("site_id", siteId);
-      if (error !== null || data === null) return { ok: false };
+      const { data, error } = await everyRow(() =>
+        dbAdmin().from("publications").select(PUBLICATION_COLUMNS).eq("site_id", siteId).order("id")
+      );
+      if (error !== null) return { ok: false };
       return { ok: true, publications: data };
     },
   };

@@ -56,7 +56,6 @@ export function offerSlots(at: Date) {
     guaranteeDays: String(GUARANTEE_DAYS),
     saving: euros(LIST_PRICE_EUR_CENTS - sale.cents),
     yearSaving: euros(12 * (LIST_PRICE_EUR_CENTS - sale.cents)),
-    standardPrice: euros(LIST_PRICE_EUR_CENTS),
     percentOff: String(Math.round(100 - (100 * sale.cents) / LIST_PRICE_EUR_CENTS)),
     places: String(OFFER_PLACES),
     callMinutes: String(OFFER_CALL_MINUTES),

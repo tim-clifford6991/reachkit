@@ -1,10 +1,8 @@
-// What a saved publishing setting does to each page not yet published. Pure: no clock, no database.
+// What a saved publishing setting does to each page in review. Pure: no clock, no database.
 import { describe, expect, it } from "vitest";
-import { NOT_YET_PUBLISHED, newVetoDeadline } from "@/lib/publish/settings/apply";
-import type { PublishingSettings } from "@/lib/publish/settings/settings";
+import { newVetoDeadline } from "@/lib/publish/settings/apply";
+import type { PublishingSettings } from "@/lib/publish/types";
 import { publishMoment } from "@/lib/publish/publishable/predicate";
-import { STATES } from "@/lib/publish/machine/table";
-import type { State } from "@/lib/publish/types";
 
 const HOUR = 3_600_000;
 const BERLIN = { vetoHours: 24, publishTime: "09:00", timezone: "Europe/Berlin" };
@@ -13,7 +11,7 @@ const ENTERED = new Date("2027-01-12T02:00:00Z");
 const OWN = new Date("2027-01-12T08:00:00Z");
 
 function deadline(next: Partial<PublishingSettings>, over: Partial<Parameters<typeof newVetoDeadline>[0]> = {}): Date {
-  return newVetoDeadline({ state: "in_review", enteredReviewAt: ENTERED, currentDeadline: OWN, date: DATE, correction: false, next: { ...BERLIN, ...next }, changedAt: new Date("2027-01-12T03:00:00Z"), ...over });
+  return newVetoDeadline({ enteredReviewAt: ENTERED, currentDeadline: OWN, date: DATE, correction: false, next: { ...BERLIN, ...next }, changedAt: new Date("2027-01-12T03:00:00Z"), ...over });
 }
 
 describe("a dated page keeps its own day whatever is saved", () => {
@@ -36,13 +34,5 @@ describe("a dated page keeps its own day whatever is saved", () => {
 
   it("a fact's correction keeps the one window its set was told", () => {
     expect(deadline({ vetoHours: 168 }, { date: null, correction: true })).toEqual(OWN);
-  });
-});
-
-describe("every page not yet published is in scope, and no other", () => {
-  it("the set is the states minus the three a page rests in, which keep their deadline", () => {
-    const resting: State[] = ["published", "skipped", "unpublished"];
-    expect([...NOT_YET_PUBLISHED].sort()).toEqual(STATES.filter((s) => !resting.includes(s)).slice().sort());
-    for (const state of resting) expect(deadline({ vetoHours: 168 }, { state, date: null })).toEqual(OWN);
   });
 });
