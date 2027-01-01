@@ -96,9 +96,9 @@ type People = Awaited<ReturnType<typeof readPeople>>;
 /** `leads` keeps no creation time: a free-page lead was made on its own visit, any other when the first thing after it was stored. */
 async function readLeads(people: People) {
   const ourDomains = new Set([...people.ours.values()].map((domain) => domain?.toLowerCase()));
-  const leads = await rows(everyRow(() => dbAdmin().from("leads").select("id, email, domain, first_page_state, first_page_first_attempt_at, page_delivered_at, sequence_started_at, dropped_at, scans(created_at, tier, smoke)").order("id")));
+  const leads = await rows(everyRow(() => dbAdmin().from("leads").select("id, email, domain, first_page_state, first_page_first_attempt_at, page_delivered_at, sequence_started_at, dropped_at, scans(created_at, tier)").order("id")));
   return leads
-    .filter((lead) => !isOwnerEmail(lead.email) && !isOwnerAlias(lead.email) && !isTestCustomer(lead.domain) && !ourDomains.has(lead.domain) && lead.scans?.smoke !== true)
+    .filter((lead) => !isOwnerEmail(lead.email) && !isOwnerAlias(lead.email) && !isTestCustomer(lead.domain) && !ourDomains.has(lead.domain))
     .map((lead) => {
       const flow = lead.scans?.tier === "first_page";
       const first = [lead.first_page_first_attempt_at, lead.page_delivered_at, lead.sequence_started_at, lead.dropped_at].flatMap((at) => (at == null ? [] : [new Date(at).toISOString()])).sort()[0];

@@ -154,8 +154,7 @@ export function onMarketCandidates(a: {
 /**
  * The top-ten domains one pass sizes: its own top tens' domains, in the
  * order they are worth spending on, kept only where the market holds them
- * as on-market, without the ones it already sized, at most `max`. The pass
- * and its replay (`npm run pass`) both ask here.
+ * as on-market, without the ones it already sized, at most `max`.
  */
 export function serpDomainsToSize(a: {
   serps: readonly MarketSerp[];
