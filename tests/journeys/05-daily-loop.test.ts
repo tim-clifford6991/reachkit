@@ -1086,6 +1086,15 @@ describe("the daily loop: pick → generate → tell → publish → +24h check 
     await draftGenerate.perSubject!({ data: dayEvent({ siteId: SITE_ID, ...SITE_CLOCK }, { publishDate: date, hour: EVENING, again: true, rewrite: "retry" }).data, now: new Date(EVENING.getTime() + 540_000), step: (_name: string, body: () => Promise<unknown>) => body() } as never);
     const spent = ledger().reduce((sum, row) => sum + row.costCents, 0) - cents, ended = String(db.rows("draft_days").find((d) => d.publish_date === date)?.reason); expect(cents === CAPS.DAILY_SITE_C ? [modelCalls.length === 0, ended.endsWith(";ceiling:site")] : [db.rows("drafts").some((d) => d.scheduled_for === date && d.state === "in_review"), spent > 0 && spent <= 4 * DAY_PAGE_C]).toEqual([true, true]); // a delivery opens at most four contexts
   }, JOURNEY_TIMEOUT_MS);
+  it("a day whose customer decisions cannot be read buys no page, is sent again, and is written once they can", async () => {
+    const [date, { draftGenerate, dayEvent }] = [nextPublishDate(EVENING, SITE_CLOCK), await import("../../src/jobs/draft-generate"), await seedOneOpportunity()];
+    const run = () => draftGenerate.perSubject!({ data: dayEvent({ siteId: SITE_ID, ...SITE_CLOCK }, { publishDate: date, hour: EVENING }).data, now: EVENING, step: (_name: string, body: () => Promise<unknown>) => body() } as never);
+    db.unreadable.add("site_profile_edits");
+    await expect(run()).rejects.toThrow("business edits: could not read");
+    expect([modelCalls.length, db.rows("drafts").length, await engine.missedDays([{ siteId: SITE_ID, publishDate: date, hour: EVENING }])]).toEqual([0, 0, [{ siteId: SITE_ID, publishDate: date, hour: EVENING, again: true, rewrite: "retry" }]]);
+    db.unreadable.clear();
+    expect([await run(), theDraftRow().state]).toEqual([expect.objectContaining({ outcome: "ran" }), "in_review"]);
+  }, JOURNEY_TIMEOUT_MS);
   it("a day a harm stop left with no page is decided again by a newer weekly commit", async () => {
     const date = nextPublishDate(EVENING, SITE_CLOCK);
     await engine.recordDraftDay({ siteId: SITE_ID, publishDate: date, outcome: "no_page", reason: "generate:rules;topic:t;update:thin;harm_stop", at: EVENING });

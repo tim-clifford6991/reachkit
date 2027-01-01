@@ -2,7 +2,7 @@
 //
 // **It decides nothing.** `./confirm.ts` applies the customer's decisions
 // and is pure; `./edits.ts` moves the row. This file fetches the readings
-// those two need and composes them. Each read fails soft, alone: a query that
+// those two need and composes them. For a screen each read fails soft, alone: a query that
 // fails must not blank the others, and the screen states which parts have not been read.
 import type { SiteProfile } from "../types";
 import type { StoredKnowledge } from "../knowledge/types";
@@ -20,12 +20,8 @@ export interface ConfirmedReadings {
    * Whether the customer's decisions were actually read.
    *
    * `edits` falls back to `NO_EDITS` when the read fails, which is right for
-   * a **screen**: it draws the crawl's reading and the customer corrects it
-   * again. It is not right for the **writer**, where "we could not read what
-   * they removed" and "they removed nothing" are the difference between a
-   * page that is generic and a page that names a service they deleted. So
-   * the two states are distinguishable, and
-   * `src/lib/generate/voice/confirmed.ts` is what acts on the difference.
+   * a **screen** and wrong for anything that changes a page: "we could not
+   * read what they removed" is not "they removed nothing".
    */
   readonly editsRead: boolean;
 }
@@ -101,19 +97,22 @@ async function currentMarketProfile(domain: string): Promise<unknown> {
  * scans of the same domain) and `siteId` keys the other two — which is the
  * whole reason the customer's decisions are a table of their own: one
  * account's corrections can never reach a stranger's report.
+ *
+ * `forWriting`: a failed decisions or knowledge read throws, so no page is written without them.
  */
-export async function readConfirmedBusiness(a: { siteId: string; domain: string }): Promise<ConfirmedReadings> {
+export async function readConfirmedBusiness(a: { siteId: string; domain: string; forWriting?: true }): Promise<ConfirmedReadings> {
+  const needed: typeof soft = a.forWriting === true ? (read) => read() : soft;
   const [profile, market, edits, knowledge] = await Promise.all([
     soft(async () => {
       const { readSiteProfile } = await import("../store");
       return a.domain === "" ? null : readSiteProfile(a.domain);
     }),
     soft(async () => (a.siteId === "" ? null : await newestMarketProfile(a.siteId)) ?? (await currentMarketProfile(a.domain))),
-    soft(async () => {
+    needed(async () => {
       const { readBusinessEdits } = await import("./edits");
       return a.siteId === "" ? null : readBusinessEdits(a.siteId);
     }),
-    soft(async () => {
+    needed(async () => {
       const { readStoredKnowledge } = await import("../knowledge/store");
       return a.domain === "" ? null : readStoredKnowledge(a.domain);
     }),

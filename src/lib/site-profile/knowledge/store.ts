@@ -9,18 +9,30 @@ import { dbAdmin, type Json } from "@/lib/db";
 import { PAGE_READING_SCHEMA } from "./extract";
 import { NO_KNOWLEDGE, type StoredKnowledge } from "./types";
 
+const PAGE_SCHEMA = z.object({ url: z.string(), hash: z.string(), reading: PAGE_READING_SCHEMA });
+
 const STORED_SCHEMA = z.object({
-  pages: z.array(z.object({ url: z.string(), hash: z.string(), reading: PAGE_READING_SCHEMA })),
+  pages: z.array(z.unknown()),
   readAt: z.string().nullable(),
   // Absent on an older reading.
   demoPhrases: z.array(z.string()).default([]),
   hours: z.array(z.object({ text: z.string(), url: z.string() })).default([]),
 });
 
-/** The column as a reading, or nothing where it holds another shape. */
+/** The column as a reading, or nothing where it holds another shape. A page of another shape is dropped alone: the rest
+ *  would be paid for again. */
 export function storedKnowledgeOf(value: unknown): StoredKnowledge {
   const parsed = STORED_SCHEMA.safeParse(value);
-  return parsed.success ? parsed.data : NO_KNOWLEDGE;
+  if (!parsed.success) return NO_KNOWLEDGE;
+  const dropped: unknown[] = [];
+  const pages = parsed.data.pages.flatMap((stored) => {
+    const page = PAGE_SCHEMA.safeParse(stored);
+    if (page.success) return [page.data];
+    dropped.push((stored as { url?: unknown } | null)?.url ?? null);
+    return [];
+  });
+  if (dropped.length > 0) console.warn(JSON.stringify({ event: "stored_knowledge_dropped", pages: dropped, kept: pages.length }));
+  return { ...parsed.data, pages };
 }
 
 /** What the last read stored for `domain`; nothing where none has run. */

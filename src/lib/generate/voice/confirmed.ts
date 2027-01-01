@@ -16,9 +16,8 @@
 //
 // **A read that fails writes no page from a guess.** The crawl's reading
 // missing means the site has not been read, which is a state §7 already has
-// a shape for. A failed read of the *customer's corrections* is different,
-// and `editsRead` is why it is visible here at all — see
-// `confirmedForWriting` below.
+// a shape for. The customer's corrections or the knowledge base unread is
+// different: see `confirmedForWriting` below.
 import { confirmedProfile } from "@/lib/site-profile/business/confirm";
 import type { MarketConclusion } from "@/lib/market/infer/types";
 import type { ListicleHeld } from "../templates/listicle";
@@ -46,17 +45,6 @@ export interface ConfirmedForWriting {
   readonly lapsed: readonly RegExp[];
 }
 
-/** What a site with nothing read and nothing refused looks like. The prompt with no profile, and
- * every passage still allowed. */
-const NOTHING_CONFIRMED: ConfirmedForWriting = Object.freeze({
-  profile: null,
-  factsOff: Object.freeze([]),
-  neverRepeat: Object.freeze([]),
-  buyers: null,
-  job: null,
-  lapsed: Object.freeze([]),
-});
-
 /**
  * The confirmed profile as a prompt may carry it, and the passages the
  * customer refused.
@@ -67,12 +55,8 @@ const NOTHING_CONFIRMED: ConfirmedForWriting = Object.freeze({
  * price of there being one path rather than two, and it is worth paying, because a second path is
  * how the writer and the screen come to disagree about what a customer confirmed.
  *
- * **A decisions read that failed carries no profile.** `editsRead` is what makes that visible:
- * `edits` falls back to "no decisions", which for a screen is right and for the writer is the one
- * thing that must not happen — rather than write from the uncorrected reading, which may hold an
- * item they removed, the profile is dropped entirely and the page is written without one. A page
- * that is generic is a disappointment; a page that names a service the customer deleted is a
- * promise they never made.
+ * **A decisions or knowledge read that failed throws**, so the day tries again: a page that is late
+ * is a disappointment; a page that names a service the customer deleted is a promise they never made.
  */
 export async function confirmedForWriting(a: {
   siteId: string;
@@ -81,8 +65,7 @@ export async function confirmedForWriting(a: {
   market?: MarketConclusion | null;
 }): Promise<ConfirmedForWriting> {
   const { readConfirmedBusiness } = await import("@/lib/site-profile/business/confirmed");
-  const readings = await readConfirmedBusiness({ siteId: a.siteId, domain: a.domain });
-  if (!readings.editsRead) return NOTHING_CONFIRMED;
+  const readings = await readConfirmedBusiness({ siteId: a.siteId, domain: a.domain, forWriting: true });
 
   const { knowledgeOf } = await import("@/lib/site-profile/knowledge/merge");
   const { examplePhrases } = await import("../pipeline/grounding");
@@ -115,14 +98,4 @@ export async function listicleHeldOf(a: { siteId: string; scanId: string }): Pro
   const confirmed = await confirmedForWriting({ siteId: a.siteId, domain: site.domain });
   const facts = allowedFacts(await readAllFacts(a), confirmed.factsOff);
   return { rivals: site.competitors, profile: confirmed.profile, passages: facts.map((sourced) => sourced.fact.passage) };
-}
-
-/** Just the passages the customer switched off, for a recorded passage looked up again. A failed read refuses nothing. */
-export async function refusedPassages(a: { siteId: string }): Promise<readonly string[]> {
-  try {
-    const { readBusinessEdits } = await import("@/lib/site-profile/business/edits");
-    return (await readBusinessEdits(a.siteId)).factsOff;
-  } catch {
-    return [];
-  }
 }
