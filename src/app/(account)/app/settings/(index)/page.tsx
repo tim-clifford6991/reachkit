@@ -74,7 +74,7 @@ export default function SettingsMarketTab(): React.JSX.Element {
 /** The website's reading may fail alone: the address, the market and where the business sells are declared answers and still change. */
 async function Market(): Promise<React.JSX.Element> {
   const [{ homepage }, all, business, understanding] = await Promise.all([requireSetUpAccount(), recorded(readSettings(), "settings"), soft(readBusiness(), "business"), soft(readUnderstanding(), "understanding")]);
-  const settings = readsLanded(all, "answers", "measured");
+  const settings = readsLanded(all, "answers", "measured", "locale");
   const screen = await screenOf({ site: settings, business, market: null, voice: null });
   if (screen.business === null) throw new Error("settings: the market card has no read");
   return (
@@ -97,7 +97,7 @@ async function Market(): Promise<React.JSX.Element> {
 
 async function Voice(): Promise<React.JSX.Element> {
   const [all, business, name] = await Promise.all([recorded(readSettings(), "settings"), soft(readBusiness(), "business"), soft(readBusinessName(), "businessName")]);
-  const voice = readsLanded(all, "site");
+  const voice = readsLanded(all, "site", "writingVoice");
   const screen = await screenOf({
     business,
     site: null,

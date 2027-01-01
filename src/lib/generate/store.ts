@@ -118,7 +118,7 @@ export interface SiteFacts {
 
 export interface GenerateStore {
   siteFacts(siteId: string): Promise<SiteFacts | null>;
-  /** `sites.writing_voice`: the voice the customer fixed in Settings, or `null` where they left it to be chosen. */
+  /** `sites.writing_voice`: the voice the customer fixed in Settings, or `null` where they left it to be chosen. A failed read throws. */
   writingVoice(siteId: string): Promise<WritingVoice | null>;
   /** The freshest stored report for the site — the scan a day's page is
    *  generated from (§8: "from the freshest scan"). `null` where the site
@@ -222,15 +222,9 @@ export function ofItsOwn(meta: DraftInsert["meta"]): DraftInsert["meta"] {
 
 export function supabaseGenerateStore(): GenerateStore {
   return {
-    // Read apart from `siteFacts`, and a failed read is "not chosen": a
-    // deploy runs before its migration is applied (`docs/PROCESS.md`), and a
-    // column that is not there yet must not stop a page.
     async writingVoice(siteId) {
       const result = await dbAdmin().from("sites").select("writing_voice").eq("id", siteId).limit(1);
-      if (result.error) {
-        console.warn(JSON.stringify({ event: "writing_voice_unread", siteId, error: result.error.message.slice(0, 200) }));
-        return null;
-      }
+      if (result.error) throw new Error(`generate/store: read of writing_voice failed: ${result.error.message}`);
       const voice = (result.data ?? [])[0]?.writing_voice;
       return isWritingVoice(voice) ? voice : null;
     },
