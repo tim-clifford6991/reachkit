@@ -52,7 +52,7 @@ const ANSWERS: Record<string, unknown> = {
   "first-page_names": { names: ["Konditorei Tann", "Erfunden"] },
   "first-page_write": {
     plan: { reader: "", answer: "", outline: [], onlyUs: "" },
-    slug: "torten", description: "Mühlenbrot in Ottersbach backt Hochzeitstorten auch glutenfrei, ab 180 Euro für zwei Etagen. Kommen Sie in der Mühlgasse 4 vorbei.",
+    description: "Mühlenbrot in Ottersbach backt Hochzeitstorten auch glutenfrei, ab 180 Euro für zwei Etagen. Kommen Sie in der Mühlgasse 4 vorbei.",
     answer: ANSWER,
     takeaways: [`Sie finden uns in der [Mühlgasse 4](${HOME}).`, `Wir backen seit 1987 [mit der Hand](${HOME}).`],
     sections: [{ key: "what", heading: HEADING, body: `${JOINED} Eine Hochzeitstorte mit zwei Etagen gibt es bei uns [auch glutenfrei](${CAKES}). Der Preis beginnt bei 180 Euro. ${LEAP}\n\n${MOST}` }, { key: "visit", heading: ORDER, body: "Eine Torte bestellen Sie bei uns in der Mühlgasse 4." }],

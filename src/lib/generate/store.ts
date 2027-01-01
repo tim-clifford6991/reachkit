@@ -64,8 +64,7 @@ export interface DraftInsert {
   attribution: string | null;
   scheduled_for: string | null;
   /** The page's head facts. A written page stores the description its draft step wrote (`{
-   * description }`), which the hosted template reads; a `fix_page` draft stores the metadata the
-   * update carries. */
+   * description }`), which the hosted template reads. */
   meta?: unknown;
   /** What its checks found, where they ran before the row was made. */
   hard_rules_passed?: boolean;
@@ -164,19 +163,12 @@ export interface LeftPage {
 
 // ── The states this module has to name ──────────────────────────────────
 //
-// §9's transition table belongs to the publishing engine; these are the two
-// readings of it the store needs to build a query, and they are named here
-// once rather than repeated in four predicates.
-
-/** The states a page has left the product's hands in. A draft in one of
- *  these is never re-checked and never compared against: §8's gates reach
- *  every page short of delivery and no further. */
-const HANDED_OVER = ["publishing", "published", "unpublished"] as const;
+// §9's transition table belongs to the publishing engine.
 
 /** The states a draft occupies while it is still ours: written, waiting to
  *  be read, read and approved, or stopped. `skipped` is not among them — a
  *  vetoed page will not go anywhere and holds nothing back. */
-const SHORT_OF_HAND_OFF = ["generating", "in_review", "approved", "failed", "needs_attention"] as const;
+export const SHORT_OF_HAND_OFF = ["generating", "in_review", "approved", "failed", "needs_attention"] as const;
 
 /** Postgres's unique violation, as PostgREST hands it back. */
 const UNIQUE_VIOLATION = "23505";
@@ -452,5 +444,3 @@ export function generateStore(): GenerateStore {
     draftOnDate: (siteId: string, date: string) => (inTest() ? Promise.resolve(false) : store.draftOnDate(siteId, date)),
   });
 }
-
-export { HANDED_OVER, SHORT_OF_HAND_OFF };

@@ -23,7 +23,7 @@ import { languagePack, speaksAsWe } from "@/lib/locale/language";
 import type { Language } from "@/lib/locale/locales";
 import { FACT_LABEL_RE } from "../rules/blocks";
 import { figuresOf } from "../rules/figures";
-import { SENTENCE_END_RE, renderOf, sourceBlocksOf } from "../rules/text";
+import { MARKER_RE, SENTENCE_END_RE, applyEdits, renderOf, sourceBlocksOf } from "../rules/text";
 import { countedIn } from "../rules/title";
 import type { Template } from "../templates";
 import type { DraftBody, FaqEntry, PageParts } from "./write";
@@ -142,7 +142,6 @@ const ACTUALLY_OPENS_RE = /(^|[.!?]\s+)actually,?\s+(\p{L})/giu;
 const ACTUALLY_RE = /\s+actually\b,?/gi;
 const LABELS_RE = new RegExp(FACT_LABEL_RE.source, "g");
 const LABEL_LINK_RE = new RegExp(`${FACT_LABEL_RE.source}\\(([^)\\s]+)\\)`, "g");
-const MARKER_RE = /^[ \t]*(?:>[ \t]?|#{1,6}[ \t]+|(?:[-*+]|\d+[.)])[ \t]+)/;
 
 /** One string a reader meets, without the labels and without "actually". */
 export function tidyText(text: string): string {
@@ -223,11 +222,7 @@ export function tidy(markdown: string, a: TidyInputs): string {
     if (text !== block.raw) edits.push({ from: block.from, to: block.to, text });
   }
 
-  let out = markdown;
-  for (const edit of edits.sort((x, y) => y.from - x.from)) {
-    out = out.slice(0, edit.from) + edit.text + out.slice(edit.to);
-  }
-  return out.replace(/\n{3,}/g, "\n\n").trim();
+  return applyEdits(markdown, edits).trim();
 }
 
 /**
@@ -255,9 +250,7 @@ export function withPromisesAtMost(body: string, promises: readonly string[], mo
     const text = kept.length === 0 ? "" : marker + kept.join(" ");
     if (text !== block.raw) edits.push({ from: block.from, to: block.to, text });
   }
-  let out = body;
-  for (const edit of edits.sort((x, y) => y.from - x.from)) out = out.slice(0, edit.from) + edit.text + out.slice(edit.to);
-  return out.replace(/\n{3,}/g, "\n\n").trim();
+  return applyEdits(body, edits).trim();
 }
 
 // ── The page, laid out ──────────────────────────────────────────────────
@@ -498,7 +491,6 @@ export function layoutPage(parts: PageParts, template: Template, a: TidyInputs):
       title,
       // The H1 is the title: a page says one thing to a searcher and to a reader.
       heading: title,
-      slug: parts.slug,
       description,
       bodyMarkdown: `${lead.join("\n\n")}\n\n${[tidy(text.slice(0, before).join("\n\n"), a), tidy(text.slice(before).join("\n\n"), { ...a, promises: [] })].filter(Boolean).join("\n\n")}`,
     },

@@ -72,8 +72,8 @@ export async function confirmedForWriting(a: { siteId: string; domain: string })
   };
 }
 
-/** What a listicle's needs are read from, off stored rows alone: the rivals
- *  in force, the confirmed profile and the scan's passages less the refused
+/** What a listicle's needs are read from, off stored rows alone: the
+ *  confirmed profile and the scan's passages less the refused
  *  ones. `null` where the site has no row. */
 export async function listicleHeldOf(a: { siteId: string; scanId: string }): Promise<ListicleHeld | null> {
   const { readSiteMarket } = await import("@/lib/market/infer/stored");
@@ -82,5 +82,5 @@ export async function listicleHeldOf(a: { siteId: string; scanId: string }): Pro
   const { allowedFacts, readAllFacts } = await import("../pipeline/grounding");
   const confirmed = await confirmedForWriting({ siteId: a.siteId, domain: site.domain });
   const facts = allowedFacts(await readAllFacts(a), confirmed.factsOff);
-  return { rivals: site.competitors, profile: confirmed.profile, passages: facts.map((sourced) => sourced.fact.passage) };
+  return { profile: confirmed.profile, passages: facts.map((sourced) => sourced.fact.passage) };
 }

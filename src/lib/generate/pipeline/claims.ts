@@ -114,7 +114,7 @@ export function ownPagesFirst(facts: readonly MarketFact[]): MarketFact[] {
   return facts.filter((fact) => fact.product !== undefined || fact.about === undefined || itsOwn(fact) || !priced(fact));
 }
 
-const TIMELY_PAGES: ReadonlySet<MarketFact["kind"]> = new Set(["primary", "recent", "rival_pricing", "rival_features"]);
+const TIMELY_PAGES: ReadonlySet<MarketFact["kind"]> = new Set(["recent", "rival_pricing", "rival_features"]);
 
 /** Whether a claim can go out of date, in code so the claims call writes nothing more: any figure, a year included ("only
  *  through 2021"), a price, what a product does, and anything a platform's own documentation, the news or a rival's own page says. */
@@ -169,22 +169,6 @@ export function displacedBy<T extends Ranked>(claim: T, claims: readonly T[], no
 export function newestCredible<T extends Ranked>(claims: readonly T[], now: Date): T[] {
   const kept = claims.filter((claim) => displacedBy(claim, claims, now) === undefined).map((claim) => ({ ...claim, ...aged(claim) }));
   return kept.map((claim, at) => ({ claim, at, band: bandOf(ageDays(claim.ageAt, now)) })).sort((a, b) => a.band - b.band || a.at - b.at).map(({ claim }) => claim);
-}
-
-/** How old a draft's sources are (`meta.pack.ages`): claims per band, and the cited time-sensitive ones' median and oldest. */
-export interface SourceAges {
-  bands: { months3: number; months6: number; months12: number; older: number };
-  undated: number;
-  medianDays: number | null;
-  oldest: { url: string; days: number } | null;
-}
-
-export function agesOf(claims: readonly Ranked[], now: Date): SourceAges {
-  const days = claims.map((claim) => ageDays(aged(claim).ageAt, now));
-  const count = (band: number) => days.filter((day) => bandOf(day) === band).length;
-  const timely = claims.flatMap((claim, at) => (claim.timeliness === "dated" && days[at] !== null ? [{ url: claim.url, days: days[at]! }] : [])).sort((a, b) => a.days - b.days);
-  const middle = timely.length === 0 ? null : (timely[Math.floor((timely.length - 1) / 2)]!.days + timely[Math.ceil((timely.length - 1) / 2)]!.days) / 2;
-  return { bands: { months3: count(0), months6: count(1), months12: count(2), older: count(3) }, undated: count(BANDS.length), medianDays: middle, oldest: timely.at(-1) ?? null };
 }
 
 /** One claim from each page read in turn, an original's under the page that led to it, so no page is the whole pool. */

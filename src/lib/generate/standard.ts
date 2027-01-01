@@ -1,11 +1,9 @@
-// SPEC §7 *The content standard* — the one "meets the standard" predicate, 0¢, for its three callers: the draft's pack
-// check, the stage-4 rules and the weekly commit.
+// SPEC §7 *The content standard* — the one "meets the standard" predicate, 0¢, for the stage-4 rules and the weekly
+// commit, beside what a pack lacks of its template's *pack must hold* line (`missingFrom`).
 //
-// Its research half reads a pack built from what is already cached: the template's *pack must hold* line
-// (`missingFrom`), the room its sections leave for the type's floor, and whether its research is still on the queue.
 // Before a pack exists, the weekly commit holds a row's cached reads to its type's pass marks (`READ_MARKS`).
-// Its page half reads the battery's failures on a written body. Each part is met, short or pending; a part that was
-// not measured is pending, never short. A short part is a warning: recorded and logged, never a stop or a fix call.
+// The page half reads the battery's failures on a written body. Each part is met, short or pending; a part that was
+// not measured is pending, never short. A short part is a warning: recorded and logged, never a stop.
 import { ASKED_DEMAND_RESULTS } from "@/lib/config/constants";
 import { contentTypeOf, SHAPED, type WrittenType } from "@/lib/opportunities/content-type";
 import { offeringTopTen, type TopTenRow } from "@/lib/opportunities/derive/top-ten-kind";
@@ -30,12 +28,6 @@ export interface Standard { parts: PartMark[]; met: boolean; pending: boolean; u
 /** The deployed standard's fingerprint (`RK_STANDARD`), or `null` where the build carried none. */
 export const deployedStandard = (): string | null => process.env.RK_STANDARD || null;
 
-/** The part each pack need sources: the page's sections, its outside sources, or its facts and figures. */
-const NEED_PART: Readonly<Record<PackNeed, Part>> = {
-  options: "sections", measured_questions: "sections", outside_sources: "sources", recent_results: "sources",
-  own_price: "figures", difference: "figures", facts_on_topic: "figures", facts_few: "figures", changed_figures: "figures",
-};
-
 const SECTION_BLOCKS: ReadonlySet<string> = new Set(["sections", "steps", "table"]);
 const LINK_BLOCKS: ReadonlySet<string> = new Set(["link_markup", "closing"]);
 
@@ -52,8 +44,6 @@ export function partsOf(failure: RuleFailure): Part[] {
 
 const mark = (part: Part, have: number, need: number, short: boolean, pending = false): PartMark => ({ part, have: short && pending ? null : have, need, state: !short ? "met" : pending ? "pending" : "short" });
 
-/** What the research half reads: the pack, whether its research is still queued, and the room for the type's floor. */
-interface ResearchHalf { pack: Pick<ContextPack, "type" | "missing" | "own" | "pair">; pending?: boolean; words?: { have: number; need: number } | null }
 /** What a row's cached research holds: on-topic readable results (`R`) and their addresses, the buyer questions they
  *  answer (`Q`), the results stating a recent figure (`F`), the results that show how the task is done, its
  *  "People also ask", its first organic results (`top`), the site's own facts on its topic (`facts`), and on a comparison,
@@ -81,12 +71,12 @@ export const showsDemand = (r: { asked?: number; R: number | null }): boolean =>
 interface PageHalf { failed: readonly RuleFailure[]; markdown: string; sections: number; basis: Pick<BatteryBasis, "pack" | "length" | "citesMin">; /** Writer's notes the repair dropped: a style warning. */ notes?: number }
 
 /** The one standard a page is held to, from its research before it is written or from its body after. */
-export function meetsStandard(a: ResearchHalf | PageHalf | ReadHalf): Standard {
+export function meetsStandard(a: PageHalf | ReadHalf): Standard {
   let parts: PartMark[];
   const unchecked = "read" in a && READ_MARKS[a.type] === undefined;
   if ("read" in a) {
     parts = readParts(a);
-  } else if ("failed" in a) {
+  } else {
     const short = (part: Part) => a.failed.some((failure) => partsOf(failure).includes(part));
     const { pack, length } = a.basis;
     parts = [
@@ -97,15 +87,6 @@ export function meetsStandard(a: ResearchHalf | PageHalf | ReadHalf): Standard {
       mark("links", short("links") ? 0 : 1, 1, short("links")),
       ...((a.notes ?? 0) > 0 ? [mark("style", 0, 1, true)] : []),
     ];
-  } else {
-    const asked = mustHold(a.pack);
-    const missing = a.pack.missing;
-    parts = (["sections", "sources", "figures"] as const).flatMap((part) => {
-      const need = asked.filter((requirement) => NEED_PART[requirement.need] === part).length;
-      const lacking = missing.filter((each) => NEED_PART[each] === part).length;
-      return need === 0 ? [] : [mark(part, need - lacking, need, lacking > 0, a.pending === true)];
-    });
-    if (a.words != null) parts.push(mark("words", a.words.have, a.words.need, false));
   }
   return { parts, met: !unchecked && parts.every((part) => part.state === "met"), pending: parts.some((part) => part.state === "pending"), ...(unchecked ? { unchecked } : {}) };
 }
@@ -250,13 +231,13 @@ export function fittedTemplate(pack: ContextPack, kept = false): Template {
   const faq = held === null ? null : { max: Math.min(held.max, pack.questions.length) };
   const asked = held === null || faq?.max === held.max;
   const length = template.length;
-  const max = "ceiling" in length ? (kept ? (length.kept ?? length.ceiling) : length.ceiling) : null;
-  if (sections.length === template.sections.length && asked && (max === null || max === ("ceiling" in length ? length.ceiling : null))) return template;
+  const max = kept ? (length.kept ?? length.ceiling) : length.ceiling;
+  if (sections.length === template.sections.length && asked && max === length.ceiling) return template;
   const share = sectionBounds({ ...template, sections }).max / sectionBounds(template).max;
   return {
     ...template,
     sections,
     blocks: { ...template.blocks, faq },
-    length: "ceiling" in length ? { ...length, ceiling: Math.round(max! * share) } : length,
+    length: { ...length, ceiling: Math.round(max * share) },
   };
 }

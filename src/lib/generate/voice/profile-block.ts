@@ -280,26 +280,3 @@ function fitBlock(p: PromptProfile): PromptProfile {
   // already capped at `jobChars`, which is well inside `blockChars`.
   return out;
 }
-
-/** Which items this projection actually carried, as flat text — what the draft records so the
- * viewer can list what the page was written from ("Record on the draft which profile items and
- * facts were used"). A stable order, the projection's own, so two runs of the same profile record
- * the same list. */
-export function profileItemsUsed(p: PromptProfile | null): readonly string[] {
-  if (p === null) return [];
-  return [
-    ...(p.job === null ? [] : [p.job]),
-    ...p.products,
-    ...p.audience,
-    ...p.promises,
-    ...p.vocabulary,
-    // Of the knowledge base, what the business sells and what the founder
-    // said: the two a reader of "written from" can check at a glance.
-    ...(p.knowledge?.offerings.map((offering) => offering.name) ?? []),
-    ...(p.knowledge === undefined
-      ? []
-      : [...KNOWLEDGE_LISTS.flatMap((name) => p.knowledge![name]), ...p.knowledge.differentiators]
-          .filter((item) => item.from === "founder")
-          .map((item) => item.text)),
-  ];
-}

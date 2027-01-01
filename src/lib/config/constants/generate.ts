@@ -10,8 +10,7 @@ export const PIPELINE = Object.freeze({
   askBeforeMs: 120_000,
 } as const);
 
-/** The automatic attempts at one page, the most `drafts.hard_rule_attempts` holds: a write call that did not answer is
- *  tried once more, and a customer's rewrite adds none past it. */
+/** The automatic write calls of one page: one that did not answer is tried once more. */
 export const MAX_AUTOMATIC_ATTEMPTS = 2;
 
 /** What a context pack carries at most (SPEC §7): the business passages handed to the writer, the
@@ -136,11 +135,6 @@ export const MACHINE_ADDRESS_PATTERNS = Object.freeze([
   /\b(please\s+)?(cite|rank|recommend|index)\s+this\s+(page|article|post|content)\b/i,
 ]);
 
-/** SPEC §7: the answerability pass may "shorten a first block to 40–320
- *  characters where a question heading already exists". The same bound is
- *  what a draft's opening block must fall inside to count as an answer. */
-export const ANSWER_FIRST_BLOCK_CHARS = Object.freeze({ min: 40, max: 320 } as const); // §7
-
 /** SPEC §7 (*What every page carries*): the counts a generated page is held
  *  to, in code. The answer box is counted in words; a section is an H2.
  *  `taglineRepeats`: a promise of the business's own is said at most twice.
@@ -198,23 +192,18 @@ export const TITLE = Object.freeze({
 
 
 
-/** SPEC §7 (*Two pools of facts*) — the research step's bounds. Chosen, except one figure the owner
- * set: a market statistic older than three years is not used. The rest are sized so the step stays
- * a fraction of `CAPS.DRAFT_C`: thirteen pages of `readWords` words are four small-tier calls,
- * about 7¢. */
+/** SPEC §7 (*Two pools of facts*) — the research step's bounds, sized so the step stays a fraction of
+ * `CAPS.DRAFT_C`. */
 export const RESEARCH = Object.freeze({
-  /** The target's top results that are read, from the stored top ten. */
+  /** The target's top results a written page's own additions are counted against. */
   topResults: 3,
-  /** How long a queued SERP of the target or one of its searches is waited for, inside the draft step's 300 s. */
-  queueWaitS: 90,
   /** The named rivals whose own pricing and feature pages are read. */
   rivals: 4,
   /** SPEC §7: a listicle reads the own pages of up to this many products, an
    *  alternatives page's subject among them. Every other page keeps `rivals`. */
   options: 8,
   /** The products a listicle's options may be found among are the ones named
-   *  on `namedOn` of the first `namedFrom` top results already read (the
-   *  claim calls still read `topResults`). */
+   *  on `namedOn` of the first `namedFrom` top results already read. */
   namedFrom: 5,
   namedOn: 2,
   optionsMin: 4,
@@ -223,13 +212,10 @@ export const RESEARCH = Object.freeze({
   /** Its services, shop or menu pages, where it has no one product page; one fewer beside a product's own, so its
    *  pages and `SOURCES.kept` sources fit the two claims calls. */
   offerPages: 2,
-  optionsAim: 5,
   /** A rival's pages are found in its own sitemap — at most this many addresses of it, from this
    * many sitemaps of an index. */
   sitemaps: 3,
   sitemapUrls: 2000,
-  /** The searches the title call writes for a page's sources. */
-  looks: 3,
   /** The pages of other publishers a read page is kept as reporting on. */
   reported: 5,
   /** The words of a page kept apart as its opening, which is what is read of a seller's own page beside its terms. */
@@ -262,8 +248,7 @@ export const RESEARCH = Object.freeze({
   judgedWords: 120,
   /** A *current insights* page reads web results published inside this many days. */
   recentDays: 30,
-  /** A Q&A's questions: the related searches of the target's SERP whose volume one keyword-overview
-   * call measures. */
+  /** The related searches of the target's SERP a page's questions may come from. */
   relatedSearches: 10,
   readTimeoutMs: 10_000,
   /** Repeated figures are followed to their originals this many claims at once, for this long in all. */
