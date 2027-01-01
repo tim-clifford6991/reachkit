@@ -5,8 +5,8 @@
 // never per-customer templates in MVP." This is that template's outer
 // frame: a measure, a rhythm, and nothing else.
 //
-// **A document of its own, so the page can say what it is** (SPEC §7). `<html lang>` is the site's
-// tag, the one `inLanguage`, `og:locale` and the feed state, never a fixed English. It carries none
+// **A document of its own, so the page can say what it is** (SPEC §7). `<html lang>` is the
+// page's own tag, the one `inLanguage` and `og:locale` state, never a fixed English. It carries none
 // of ReachKit's document: no theme script, no banner script, no answers stack. Every hosted
 // response is served under a policy that runs no script of ours, and the page needs none (the theme
 // follows the reader's system, as `theme.css` does with no choice stored).
@@ -39,7 +39,7 @@ import { FONT_PATH, PRELOADED_FACES, STYLE_PATH } from "./hosted-page/font/faces
 import { normaliseHost } from "./host-name";
 import { resolveHost } from "./resolve-host";
 
-/** The language a host's pages are written in, as `<html lang>` states it: its site's tag, and the
+/** The language of a host's answers that are no page, as `<html lang>` states it: its site's tag, and the
  * default for a host that serves no site, whose 404 says nothing in any language. Once per render. */
 export const hostedLanguageOf = cache(async (host: string): Promise<string> => {
   const disposition = await resolveHost(host).catch(() => null);

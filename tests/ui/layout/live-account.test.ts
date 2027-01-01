@@ -550,7 +550,7 @@ describe(`the signed-in account — ${routes.length} route(s)`, () => {
 
       // Chosen, and seeded as such: the veto window, and the publish time its line shows in the boards' form.
       const publishing = await textOf("/app/settings/pages");
-      expect(publishing).toContain(String(LIVE_PUBLISHING.vetoHours));
+      expect(publishing).toContain(`${LIVE_PUBLISHING.vetoHours / 24} days`);
       expect(publishing).toContain("7:30 AM");
 
       expect(await textOf("/app/settings")).toContain(LIVE_ACCOUNT.domain);

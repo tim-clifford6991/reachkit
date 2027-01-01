@@ -5,7 +5,7 @@ import { addressOf, slugOf } from "../destinations/hosted/moved";
 import type { State, TransitionRecord } from "../types";
 
 /** `into` is the live page the address leads to; `version` is another version live at the same address. */
-export type PageEnd = { at: Date } & ({ kind: "stopped" | "withdrawn" } | { kind: "merged" | "moved" | "version"; into: { title: string | null; url: string } });
+export type PageEnd = { at: Date } & ({ kind: "stopped" | "withdrawn" } | { kind: "merged" | "moved" | "version"; into: { title: string | null; written?: unknown; url: string } });
 interface Ending { draftId: string; state: State; transitions: unknown; publicationId: string | null }
 
 /** How each page that left its day ended; one the system stopped before it was live has none. */
@@ -29,9 +29,9 @@ export async function endsOf(siteId: string, pages: readonly Ending[]): Promise<
     const address = slug === null ? null : addressOf(rows, slug);
     return { ...end, own, state: address?.state, to: address?.state === "live" || address?.state === "moved" ? rows.find((row) => row.id === address.publicationId) : undefined };
   });
-  const titles = await dbAdmin().from("publications").select("id, drafts(title)").in("id", led.flatMap((end) => end.to?.id ?? []));
+  const titles = await dbAdmin().from("publications").select("id, drafts(title, written:meta->pack->locale->language)").in("id", led.flatMap((end) => end.to?.id ?? []));
   for (const { page, at, own, state, to } of led) {
-    const into = { title: titles.data?.find((row) => row.id === to?.id)?.drafts?.title ?? null, url: to?.live_url ?? "" };
+    const named = titles.data?.find((row) => row.id === to?.id)?.drafts, into = { title: named?.title ?? null, written: named?.written, url: to?.live_url ?? "" };
     ends.set(page.draftId, to === undefined ? { kind: "withdrawn", at } : { kind: state === "live" ? "version" : own?.merged_into != null ? "merged" : "moved", at, into });
   }
   return ends;

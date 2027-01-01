@@ -7,7 +7,7 @@
 // then tells.
 import { dbAdmin } from "@/lib/db";
 import { countedBy } from "@/lib/measure/published";
-import { pageTitle } from "@/lib/presentation/page-title";
+import { writtenTitle } from "@/lib/presentation/page-title";
 import { tellingFor } from "@/lib/publish/verify";
 import type { CheckId } from "@/lib/publish/verify/checks";
 import { siteZone } from "@/lib/scan/weekly/week";
@@ -90,12 +90,12 @@ async function pageOf(publicationId: string): Promise<PublishedPage | null> {
   if (draftId === undefined) return null;
   const read = await dbAdmin()
     .from("drafts")
-    .select("title, body_md, sites(language)")
+    .select("title, body_md, written:meta->pack->locale->language, sites(language)")
     .eq("id", draftId)
     .limit(1);
   const row = read.data?.[0];
   if (row?.title === undefined || row.title === null || row.title === "") return null;
-  return { title: pageTitle(row.title, row.sites?.language), markdown: firstLinesText(row.body_md ?? "") };
+  return { title: writtenTitle(row), markdown: firstLinesText(row.body_md ?? "") };
 }
 
 /** Visits are counted only on a connected address, never while it waits; unread, no line. */

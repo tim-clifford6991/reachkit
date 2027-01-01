@@ -251,7 +251,7 @@ const PUBLISHER_PUBLISHING = Object.freeze({
 });
 
 const LIVE_PUBLISHING = Object.freeze({
-  vetoHours: 36,
+  vetoHours: 48,
   publishTime: "07:30",
   enabled: true,
   voiceText: "Plain, specific, and never louder than the evidence.",

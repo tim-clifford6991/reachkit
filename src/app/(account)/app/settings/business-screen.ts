@@ -5,7 +5,7 @@ import { nextDueAfter } from "@/lib/scan/weekly/week";
 import { copy } from "@/lib/presentation/copy";
 import { cutAtWord } from "@/lib/presentation/cut";
 import type { BusinessItem, BusinessList, BusinessProfile } from "@/lib/site-profile/business/types";
-import { COUNTRIES, localeFromKey } from "@/lib/locale/locales";
+import { COUNTRIES, LANGUAGES, localeFromKey } from "@/lib/locale/locales";
 import { shownPlace } from "@/lib/locale/place";
 import { formatShortDay, LOCALE } from "@/lib/presentation/format";
 import type { Half, MarketFigures } from "./market-figures";
@@ -116,12 +116,14 @@ function businessCard(input: BusinessScreenInput): BusinessScreen["business"] {
   const { business } = input;
   const { market, locale, domain } = input.site;
   const pair = localeFromKey(locale.current);
-  const where = [market.place === null ? copy("settings.market.place.none") : shownPlace(market.place), pair === null ? "" : COUNTRIES[pair.country].location];
+  const where = [market.place === null ? copy("settings.market.place.none") : shownPlace(market.place), ...(pair === null ? [] : [COUNTRIES[pair.country].location, copy("settings.market.where.language", { language: LANGUAGES[pair.language].name })])];
+  // Shown whole, since a cut takes the language, which comes last.
+  const placed = where.filter((part) => part !== "").join(SEP);
   return {
     domain,
     lines: [
       { id: "category", label: copy("settings.market.your-market"), value: textValue(market.category), change: true },
-      { id: "place", label: copy("settings.market.where"), value: textValue(where.filter((part) => part !== "").join(SEP)), change: true },
+      { id: "place", label: copy("settings.market.where"), value: { kind: "text", text: placed, full: placed }, change: true },
       ...(business === null ? [] : [readList(business.profile, "audienceTerms", copy("settings.business.audienceTerms"))]),
     ],
     unplaced: market.unplaced ? copy("settings.market.place.unplaced") : null,

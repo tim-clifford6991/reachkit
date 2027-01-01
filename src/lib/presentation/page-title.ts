@@ -38,6 +38,9 @@ function questionMarked(text: string, language: Language): string {
   return `${text.slice(0, end.index)}?${text.slice(end.index + (end[0].includes(":") ? end[0].length : 0))}`;
 }
 
+/** A stored page's title, cased in the language the page was written in, or its site's where its row names none. */
+export const writtenTitle = (row: { title: string | null; written?: unknown; sites?: { language?: unknown } | null }): string => pageTitle(row.title, row.written ?? row.sites?.language);
+
 /** Title Case in English: each of `names` in its own casing, a small word after the first lowered, and the casing a word
  *  already carries kept (ChatGPT, iPhone, SEO); German capitalises nouns, not every word, so it stands as written.
  *  `language` is the site's stored one; none reads as the default, English. */
