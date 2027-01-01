@@ -286,7 +286,7 @@ async function writePage(a: PageInput & { attempts: number; startedAt?: number }
   const startedAt = a.startedAt ?? Date.now();
   const opportunity = a.opportunity;
 
-  const { ruleInputs, confirmed, locale, writingVoice, writingFor, category, linksFor, sitePages, facts, demoPhrases, livePages, lasting } = await dayInputs(a);
+  const { ruleInputs, confirmed, offered, locale, writingVoice, writingFor, category, linksFor, sitePages, facts, demoPhrases, livePages, lasting } = await dayInputs(a);
 
   /** Stages 1 and 2 for one opportunity: its type, then its context pack. */
   const packFor = async (o: Opportunity): Promise<{ topic: Opportunity; pack: ContextPack; links: LinkTarget[]; adds: ReturnType<typeof pageAdds>; unready?: "pending" | "lost" | "unsupported" } | null> => {
@@ -315,6 +315,7 @@ async function writePage(a: PageInput & { attempts: number; startedAt?: number }
         voice: site.voiceText,
         writingVoice,
         profile: confirmed.profile,
+        offered,
         facts,
         research: { ...research, facts: [...recent.filter((fact) => !research.facts.some((read) => read.url === fact.url && read.passage === fact.passage)), ...research.facts] },
         report,

@@ -46,7 +46,7 @@ import { answerCounts } from "./answer-counts";
 import { ownDataFact, type OwnDataFact } from "./own-data";
 import type { BuyersAsk, MarketFact, MarketResearch, ResearchedProduct } from "./research";
 import { reportFactsAllowed } from "./report-scope";
-import { comparisonTable } from "./table";
+import { comparisonTable, ownPriceOf } from "./table";
 import { packSums, withSums, type PackSum } from "./sums";
 import { missingFrom } from "../standard";
 
@@ -81,6 +81,9 @@ export interface ContextPack {
   locale?: Locale;
   target: { question: string; searches: string[]; promise?: string; /** The title the row was planned with. */ title?: string }; /** Its search is about ideas or a method (`explainsTopic`). */ ideas?: true; /** A Q&A about the business itself (`asksOfOwn`). */ ofOwn?: true;
   /** The one competitor its search sets this business against, by domain. */ pair?: string;
+  /** Beside that competitor, the business's own price, and its offering's name where only that one states it; `null` where
+   *  none can be told, or the one it charges is about to end. Absent on every other pack. */
+  ownPrice?: { text: string; url: string | null; name?: string } | null;
   business: {
     name: string | null;
     domain: string;
@@ -436,6 +439,8 @@ export interface PackInputs {
   livePages?: readonly { url: string; markdown: string }[];
   /** Whether what a text offers still stands. Absent, it does. */
   lasting?: (text: string) => boolean;
+  /** The profile with what no longer stands still in it, which the business's own price is chosen from. Absent, `profile`. */
+  offered?: PromptProfile | null;
 }
 
 /** A section headed by a question, as a live page's Markdown holds it. */
@@ -518,9 +523,15 @@ export function buildPack(given: PackInputs): ContextPack {
   const aboutOwn = a.type === "qa" && asksOfOwn(searches[0] ?? question, a.report), ofOwn = aboutOwn ? { ofOwn: true as const } : {};
   const ideas = a.type === "qa" && !aboutOwn && explainsTopic({ targetQuery: searches[0] ?? null, source: a.opportunity.source ?? null, pageType: a.pageType ?? null }) ? { ideas: true as const } : {};
   const rival = a.type === "listicle" ? pairedRival(searches[0] ?? question, { domain: a.site.domain, name: a.site.businessName }, [...namedRivals(a.site.rivals, a.market), ...a.research.products]) : null, pair = rival !== null && products.some((product) => product.domain === rival) ? { pair: rival } : {};
+  // Chosen before a price about to end is left out, so no other price of the business stands in its place; for its search alone, since a title's words may name another offer.
+  const ownPriceNow = (): { ownPrice: ContextPack["ownPrice"] } => {
+    const offers = forItsBuyers({ facts: given.facts, profile: given.offered ?? given.profile }, pageBuyers(given)).profile?.knowledge?.offerings.filter((offering) => !offPage(subject, offering.from)) ?? [];
+    const charged = ownPriceOf({ business, target: { question: searches[0] ?? question, searches } }, offers);
+    return { ownPrice: charged !== null && a.lasting?.(charged.text) === false ? null : charged };
+  };
   const pack: Omit<ContextPack, "missing"> = {
     version: 1,
-    type: a.type, ...ofOwn, ...ideas, ...pair, ...(a.own === undefined ? {} : { own: a.own }),
+    type: a.type, ...ofOwn, ...ideas, ...pair, ...("pair" in pair ? ownPriceNow() : {}), ...(a.own === undefined ? {} : { own: a.own }),
     builtAt: a.now.toISOString(),
     ...(a.locale === undefined || modelInstruction({ country: a.locale.country, language: a.locale.language }) === null ? {} : { locale: { country: a.locale.country, language: a.locale.language } }),
     target: { question, searches, ...(angle == null ? {} : { promise: angle.promise }), ...(a.opportunity.title?.trim() ? { title: a.opportunity.title } : {}) },

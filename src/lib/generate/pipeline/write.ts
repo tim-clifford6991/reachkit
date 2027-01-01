@@ -230,6 +230,8 @@ const TABLE_RULES: readonly string[] = [
   "`criteria`: two to five points beside the price that a buyer chooses on, up to eight where `options` are two, the one that decides most first. Give one only where a passage holds it for this business and for three in four of `options`. `name` is at most four plain words; each of `cells` is one option: `option` as `options` spells it, `value` in at most eight words that keep the passage's words and figures, true of the plan `table` prices, and `url` the passage's id, null only where this business's fact has none. `per` is the one thing a value counts (\"question\", \"visit\") where every value counts that same thing over the same time, else null. Leave out an option with no such passage.",
 ];
 
+const OWN_PRICE_RULE = "State this business's price from `table` once in the text too, linked, with any last day its passage gives.";
+
 const OFFERS_RULE = "What this business sells or gives away is what `offers` lists: where `ours` speaks of another offer, it may be over, so leave it out.";
 
 /** A fact of the business an AI answer misstated is stated plainly on the page that owns it. */
@@ -381,6 +383,7 @@ function inputFor(a: WriteInputs, facts: ReturnType<typeof factsFor>): Record<st
       `\`does\`: ${a.template.does}`,
       ...(pack.voice === undefined ? [] : voiceRules(pack.voice)),
       ...(table === null ? [] : TABLE_RULES),
+      ...(table === null || pack.ownPrice == null ? [] : [OWN_PRICE_RULE]),
       ...(offerings.length === 0 || pack.first !== undefined ? [] : [OFFERS_RULE]),
       ...has(pack.corrections, CORRECTIONS_RULE),
       ...(pack.ownData === undefined ? [] : [OWN_DATA_RULE]),

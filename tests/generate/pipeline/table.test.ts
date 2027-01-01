@@ -11,11 +11,11 @@ import { packToday } from "../../../src/lib/fact-changes/correct";
 import { mentionsOn } from "../../../src/lib/fact-changes/match";
 import { answerCounts } from "../../../src/lib/generate/pipeline/answer-counts";
 import { batteryBasis } from "../../../src/lib/generate/pipeline/battery";
-import type { ContextPack, PackClaim } from "../../../src/lib/generate/pipeline/pack";
+import { buildPack, type ContextPack, type PackClaim } from "../../../src/lib/generate/pipeline/pack";
 import { completeTables } from "../../../src/lib/generate/pipeline/sources";
 import { comparisonTable, withTable, withTableSums } from "../../../src/lib/generate/pipeline/table";
 
-import { opportunity, siteInputs } from "../fixtures";
+import { opportunity, report as scanned, siteInputs } from "../fixtures";
 
 /** The pack issue 1252's proof wrote its stopped listicle from: Meltwater's
  *  pricing page states no price and no feature page of its was read. */
@@ -69,6 +69,31 @@ describe("the writer names what buyers choose on, and code holds each value to i
     expect(swaps.map(({ to }) => to)).toEqual(["[336 € (28 € × 12)](https://hinkel.example/preise)", "7 € (28 € ÷ 4)", "Das sind 336 € im Jahr."]);
     expect((packToday({ ...held, worked: ["288 €", "6 €"] }, { facts: [], profile: null, site, opportunity: topic }, "de", swaps) as ContextPack).worked).toEqual(["336 €", "7 €"]);
   });
+});
+
+describe("a comparison with one competitor states the price the business itself repeats, and never another product's", () => {
+  const offer = (name: string, page: string, ...prices: string[]) => ({ name, features: ["Writes pages for you"], prices, uses: [], from: `https://own.example${page}` });
+  const own = (offerings: ReturnType<typeof offer>[], ending = "none") => {
+    const profileOf = (held: typeof offerings) => ({ ...STORED.profile!, knowledge: { ...STORED.profile!.knowledge!, offerings: held } });
+    const lasting = (text: string) => !text.includes(ending), { kind, passage, url, title, product } = claim("rival.example", "rival_features", "Tracks brand mentions in AI answers.");
+    const pack = buildPack({ type: "listicle", opportunity: opportunity({ targetQuery: "own vs rival", title: "own vs rival" }), site: siteInputs({ businessName: "Own", domain: "own.example", rivals: ["rival.example"] }), category: "", byline: null, voice: null, profile: profileOf(offerings.map((each) => ({ ...each, prices: each.prices.filter(lasting) }))), offered: profileOf(offerings), lasting, facts: [], research: { facts: [{ kind, passage, url, title, product: product!, readAt: new Date(STORED.builtAt) }], products: [{ domain: "rival.example", pages: [url] }] }, report: scanned(), sitePages: [], links: [], now: new Date(STORED.builtAt) });
+    return /^\| Pricing \| (.*) \| We didn’t find this \|$/m.exec(comparisonTable(pack, 1)!.markdown)?.[1] ?? null;
+  };
+  const site = offer("Your website", "/website-setup", "€29 a month"), plan = offer("The Founding 20", "/pricing", "€49 a month");
+  const evening = [offer("Get Found Launch", "/how-it-works", "€49 a month", "Standard price €79"), offer("Founding Launch", "/", "€49 a month"), offer("One Plan", "/pricing", "€49 a month", "Standard price €79"), offer("Pages", "/pricing", "€49 a month"), offer("Setup call", "/", "Included with €49 a month plan"), offer("First page", "/", "Free")];
+
+  it.each([
+    ["the website add-on is read before the plan", own([site, plan]), null],
+    ["the plan's price is held back as ending", own([offer("Own", "/pricing", "€49 a month"), site], "€49"), null],
+    ["a one-off is listed first", own([offer("Setup call", "/", "€299 one-off"), plan]), null],
+    ["the plan gives its yearly price first", own([offer("Pro plan", "/pricing", "€490 a year", "€49 a month")]), "Pro plan: [€49 a month](https://own.example/pricing)"],
+    ["the plan gives a standard price first", own([offer("The Founding 20", "/pricing", "€79", "€49 a month")]), "The Founding 20: [€49 a month](https://own.example/pricing)"],
+    ["a free tool stands beside the plan", own([offer("Own checker", "/tools", "Free"), plan]), "The Founding 20: [€49 a month](https://own.example/pricing)"],
+    ["the evening of 1 January, the add-on beside it", own([site, ...evening]), "[€49 a month](https://own.example/pricing)"],
+    ["the same evening, its price held back", own([site, ...evening], "€49"), null],
+    ["a one-off is on more pages than the plan", own([offer("Call", "/", "€299 one-off"), offer("Setup", "/setup", "€299 one-off"), plan]), null],
+    ["a plumber's one priced job", own([offer("Boiler service", "/prices", "£90")]), "Boiler service: [£90](https://own.example/prices)"],
+  ])("%s", (_, got, want) => expect(got).toBe(want));
 });
 
 describe("the table is laid out from the pack", () => {
