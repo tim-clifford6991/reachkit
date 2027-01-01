@@ -480,8 +480,7 @@ describe(`the signed-in account — ${routes.length} route(s)`, () => {
   // The list grows with the tree, so the sweep reaching a new screen is something somebody decides here.
   it("every address of the account tree is what is swept, and they are enumerated not listed", () => {
     expect(routes.map((route) => route.path).sort()).toEqual([
-      "/app",
-      "/app/business",
+      "/app", "/app/business",
       "/app/calendar",
       `/app/draft/${LIVE_DRAFT_ID}`,
       `/app/draft/${UNSEEN_DRAFT_ID}`,

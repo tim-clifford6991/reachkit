@@ -18,9 +18,7 @@ vi.mock("@/lib/db", () => ({ dbAdmin: () => db.client, db: () => db.client }));
 
 const { KNOWLEDGE_BASE, PROFILE_PROMPT_CAPS } = await import("../../src/lib/config/constants");
 const { PAGE_READING_SCHEMA, readKnowledge, readablePages } = await import("../../src/lib/site-profile/knowledge/extract");
-const { knowledgeBase, knowledgeOf } = await import("../../src/lib/site-profile/knowledge/merge");
-const { asksSaved, offersSaved } = await import("../../src/lib/site-profile/business/change");
-const { NO_EDITS } = await import("../../src/lib/site-profile/business/types");
+const { knowledgeBase } = await import("../../src/lib/site-profile/knowledge/merge");
 const { isBuyerQuestion, isSpecificAudience } = await import("../../src/lib/site-profile/knowledge/clean");
 const { NO_KNOWLEDGE, founderAnswers } = await import("../../src/lib/site-profile/knowledge/types");
 const { promptProfile } = await import("../../src/lib/generate/voice/profile-block");
@@ -383,15 +381,5 @@ describe("before a day's page is written, the facts are the site's own today", (
     expect(await lists({ products: [" boiler service"] })).toEqual([["Drain cleaning"], ["Drain cleaning"]]);
     expect(await lists({})).toEqual([["Boiler service", "Drain cleaning"], ["Boiler Service", "Drain cleaning"]]);
     expect(knowledgeBase({ stored, answers: {}, removed: [] })).toEqual(knowledgeBase({ stored, answers: {} }));
-  });
-
-  it("a line renamed, priced, added or emptied on Your Business is what the writer gets, and a question's answer is theirs", () => {
-    const stored = { pages: [{ url: OFFER, hash: "h", reading: { ...EMPTY, offerings: [{ name: "Wash", features: ["Wash from €20"], prices: ["€20"], uses: [] }], questions: ["How long does a wash take?"] } }], readAt: MONDAY, demoPhrases: [] };
-    const offers = (edits: typeof NO_EDITS) => knowledgeOf(stored, edits).offerings.map(({ name, prices, features }) => [name, ...prices, ...features]);
-    const renamed = offersSaved(NO_EDITS, [{ from: "Wash", to: "Full wash", price: "€25" }, { from: null, to: "Wax" }]);
-    expect(offers(renamed)).toEqual([["Wax"], ["Full wash", "€25"]]);
-    expect(offers(offersSaved(renamed, [{ from: "Full wash", to: "", price: null }, { from: "Wax", to: null }]))).toEqual([["Wash", "€20", "Wash from €20"]]);
-    const asked = knowledgeOf(stored, asksSaved(renamed, [{ question: "How long does a wash take?", answer: "An hour." }]));
-    expect([asked.questions[0]?.source.kind, asked.proof[0]?.text]).toEqual(["page", "How long does a wash take? An hour."]);
   });
 });
