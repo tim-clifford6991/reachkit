@@ -74,6 +74,7 @@ describe("an outcome that could not be recorded is never reported as done", () =
 
   it("a new version whose older one could not be read is not live beside it, and the next try replaces it", async () => {
     seed("approved", false);
+    db.rows("drafts")[0]!.meta = { correction: { at: URL } };
     db.rows("publications").push({ id: "pub-0", draft_id: "d0", site_id: "s1", destination: "hosted", delivery_state: "delivered", attempt_no: 1, published_at: "2026-11-01T12:00:00.000Z", unpublished_at: null, live_url: URL });
     const unread: DestinationAdapter = { ...adapter, deliver: async () => (db.unreadable.add("publications"), { ok: true, liveUrl: URL }) };
     const run = (use: DestinationAdapter) => publish({ draftId: "d1", destination: "hosted", by: BY, at: AT, adapterFor: () => use, deps });
