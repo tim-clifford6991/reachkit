@@ -4,7 +4,7 @@ import { z } from "zod";
 import { accountStore } from "@/lib/account/store";
 import { dbAdmin } from "@/lib/db";
 import { homepageOf, isBareName } from "@/lib/market/homepage";
-import { readHomepage, type HomepageSite } from "@/lib/market/homepage-store";
+import { markHomepage, readHomepage, type HomepageSite } from "@/lib/market/homepage-store";
 import { parseStoredMarket, writeSiteMarket } from "@/lib/market/infer/stored";
 import { HostnameTakenError, isOwnHost } from "@/lib/publish/destinations/hosted/label";
 import { parseDomain } from "@/lib/scan/domain";
@@ -42,7 +42,7 @@ async function marketOf(siteId: string) {
   return { stored: parseStoredMarket(data.market), homepage: homepageOf(data.market) ?? {} };
 }
 
-/** Marks the account's site, so setup asks about the business and never for an address. */
+/** For an account that paid another way; our own checkout marks its site itself. */
 async function start(userId: string, held: { siteId: string | null; domain: string | null }): Promise<Answer> {
   if (held.domain !== null && (held.siteId === null || (await readHomepage(held.siteId)) === null)) return refused("has_website");
   let siteId = held.siteId;
@@ -51,8 +51,7 @@ async function start(userId: string, held: { siteId: string | null; domain: stri
     if (!added.ok) return refused("retry");
     siteId = added.id;
   }
-  const { stored, homepage } = await marketOf(siteId);
-  await writeSiteMarket(siteId, { stored: { ...stored, homepage } });
+  await markHomepage(siteId);
   return done("start", { siteId });
 }
 

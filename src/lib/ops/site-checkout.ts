@@ -4,6 +4,7 @@ import { z } from "zod";
 import { createCheckoutSession } from "@/lib/account/checkout/session";
 import { accountStore } from "@/lib/account/store";
 import { env } from "@/lib/config/env";
+import { readHomepage } from "@/lib/market/homepage-store";
 import type { Answer } from "./trigger";
 
 export const SiteCheckoutBody = z.strictObject({ kind: z.literal("checkout"), email: z.email() });
@@ -20,6 +21,9 @@ export async function siteCheckout({ email }: z.infer<typeof SiteCheckoutBody>):
     if (!held.ok || held.account === null) return refused("unavailable", 503);
     if (held.account.deleted_at !== null) return refused("deleted");
     if (!hasEnded(held.account, new Date())) return refused("already_paying");
+    const site = await accountStore().siteForAccount(found.account.id);
+    if (!site.ok) return refused("unavailable", 503);
+    if (site.siteId !== null && site.domain !== null && (await readHomepage(site.siteId)) === null) return refused("has_website");
   }
   const opened = await createCheckoutSession({ origin: { kind: "site", email }, returnTo: env.NEXT_PUBLIC_APP_URL });
   return opened.ok ? { status: 200, body: { kind: "checkout", url: opened.url } } : refused("vendor", 502);

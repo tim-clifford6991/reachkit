@@ -141,6 +141,7 @@ export async function provisionFromPayment(sessionId: string): Promise<Provision
   // 3. The site. Its domain is the report's, else that of the free page mailed to the payer's address, or null where there was neither.
   const bought = await boughtBy(facts), { domain } = bought;
   const site = await insertSiteOf(userId, bought, facts, mode);
+  const marked = await markedForHomepage(site.siteId, facts);
 
   // 4. The lead converted, so the nurture sequence stops at its next touch; the report's own leads too, whatever address paid.
   await convertLead({ email: facts.email, scanId: facts.origin.kind === "report" ? facts.origin.scanId : null }, new Date());
@@ -159,7 +160,7 @@ export async function provisionFromPayment(sessionId: string): Promise<Provision
     await reportPaid({ place, subscriptionId: facts.subscriptionId, domain });
   }
 
-  return { userId, siteId: site.siteId, created: true, signIn, openedAt: facts.openedAt, retry: !opened || site.retry };
+  return { userId, siteId: site.siteId, created: true, signIn, openedAt: facts.openedAt, retry: !opened || site.retry || !marked };
 }
 
 function storeFailed(sessionId: string): ProvisionResult {
@@ -201,6 +202,7 @@ async function replayOf(
   const read = account === null ? null : await accountStore().siteForAccount(account.id);
   // A delivery that stopped or failed before the site was written writes it here.
   const site = account !== null && read?.ok === true && read.siteId === null ? await insertSiteOf(account.id, await boughtBy(facts), facts, mode) : { siteId: read?.ok === true ? read.siteId : null, retry: false };
+  const marked = await markedForHomepage(site.siteId, facts);
   logProvision({ sessionId, outcome: "replay" });
   return {
     userId: account?.id ?? null,
@@ -208,7 +210,7 @@ async function replayOf(
     created: false,
     duplicate: "replay",
     openedAt: facts.openedAt,
-    retry: !opened || site.retry,
+    retry: !opened || site.retry || !marked,
   };
 }
 
@@ -235,6 +237,18 @@ async function insertSiteOf(userId: string, bought: Bought, facts: CheckoutFacts
   return { siteId: read.ok ? read.siteId : null, retry: false };
 }
 
+/** A business that paid for its site has no website, so its site is marked before setup can ask for one; false only where a redelivery should try again. */
+async function markedForHomepage(siteId: string | null, facts: CheckoutFacts): Promise<boolean> {
+  if (facts.origin.kind !== "site" || siteId === null) return true;
+  try {
+    await (await import("@/lib/market/homepage-store")).markHomepage(siteId);
+    return true;
+  } catch (error) {
+    console.error(JSON.stringify({ event: "homepage_not_marked", siteId, detail: String(error) }));
+    return false;
+  }
+}
+
 /** A customer who has an account pays again, on Settings or on a public page. With nothing running the subscription goes
  *  onto that account, with no new account, place or owner mail; beside a running one it is a second purchase. */
 async function comeBack(sessionId: string, facts: CheckoutFacts, userId: string, mode: StripeMode): Promise<ProvisionResult> {
@@ -246,6 +260,8 @@ async function comeBack(sessionId: string, facts: CheckoutFacts, userId: string,
   const siteId = read.ok ? read.siteId : null;
   const back = { userId, siteId, created: false, openedAt: facts.openedAt };
   if (outcome !== "applied" || !read.ok) return { ...back, retry: outcome !== "over" };
+  // An account that came back without a website is asked about its business too.
+  if (read.domain === null && !(await markedForHomepage(siteId, facts))) return { ...back, retry: true };
   // An ended account blocks no one, so its website may have a new customer by now.
   if (mode === "main" && read.domain !== null) {
     const held = await accountStore().domainHeld(read.domain, userId);
@@ -298,6 +314,8 @@ interface Bought {
 
 /** What the purchase brings: the page or report behind its Start, and the finished free page of that website or that address, whichever Start it was. */
 async function boughtBy(facts: CheckoutFacts): Promise<Bought> {
+  // No website, so a free page made for this address brings none.
+  if (facts.origin.kind === "site") return { domain: null, scanId: null };
   const domain = await domainOfPurchase(facts.origin), scanId = facts.origin.kind === "report" ? facts.origin.scanId : null;
   try {
     const { markBoughtHere, pageOfBuyer } = await import("@/lib/free-page/live");

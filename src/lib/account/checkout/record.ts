@@ -29,9 +29,10 @@ export type RecordResult =
  * `createCheckoutSession` wrote. A session whose metadata carries no scan id is a scanless
  * purchase — the absence is the fact, and no other field of the session may supply one. In
  * particular the payer's email domain and their billing address are never read as a domain. */
-function originFrom(metadata: Stripe.Metadata | null, customerId: string | null): CheckoutOrigin {
+function originFrom(metadata: Stripe.Metadata | null, customerId: string | null, email: string | null): CheckoutOrigin {
   const userId = metadata?.userId;
   if (metadata?.originKind === "restart" && typeof userId === "string" && userId.length > 0 && customerId !== null) return { kind: "restart", userId, customerId };
+  if (metadata?.originKind === "site" && email !== null) return { kind: "site", email };
   const scanId = metadata?.scanId;
   return typeof scanId === "string" && scanId.length > 0
     ? { kind: "report", scanId }
@@ -71,7 +72,8 @@ export async function recordCheckoutFacts(sessionId: string, mode: StripeMode = 
     return { ok: false, reason: "vendor", transient: isTransient(error) };
   }
 
-  const origin = originFrom(session.metadata, customerIdOf(session));
+  const email = emailOf(session);
+  const origin = originFrom(session.metadata, customerIdOf(session), email);
 
   // A session that did not complete has nothing to record and opens nothing. This is the second
   // place that is true — the first is the webhook, which only routes completed events — and both
@@ -81,7 +83,6 @@ export async function recordCheckoutFacts(sessionId: string, mode: StripeMode = 
     return { ok: false, reason: "session_not_complete" };
   }
 
-  const email = emailOf(session);
   const stripeCustomerId = customerIdOf(session);
   if (email === null || stripeCustomerId === null) {
     checkoutEvent({ sessionId, originKind: origin.kind, outcome: "session_incomplete_facts" });
