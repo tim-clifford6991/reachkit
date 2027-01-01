@@ -26,6 +26,8 @@ import { dbAdmin } from "@/lib/db";
 import { siteScan } from "@/lib/scan/report";
 import { websiteResolves } from "@/lib/site-address";
 import type { RivalSet } from "../setup/rivals";
+import { homepageOf } from "../homepage";
+import type { BusinessKind } from "../kinds";
 import { registrableDomain } from "../rivals/domains";
 import { DEFAULT_LOCALE, isCountry, localeKey, type Country, type Locale, type Place } from "@/lib/locale/locales";
 import { areaOf, placeOf, type ServingArea } from "@/lib/locale/place";
@@ -37,6 +39,7 @@ import { answeredArea, domainsOf, markRivalsOverridden, readSiteMarket, sameName
 export type ChangeKind = "domain" | "category" | "rivals" | "country" | "place";
 
 export interface DeclaredAnswers {
+  /** Empty for a homepage whose name is not bought yet. */
   domain: string;
   /** `null` where setup has not settled one — a site can exist before its
    *  market is named, and an empty string would be a category. */
@@ -92,10 +95,10 @@ export async function declaredAnswers(siteId: string): Promise<DeclaredAnswers> 
     .limit(1);
   if (error !== null) throw new Error(`declaredAnswers: ${error.message}`);
   const row = data?.[0];
-  if (row === undefined || row.domain === null) throw new NoSuchSiteError(siteId);
+  if (row === undefined || (row.domain === null && homepageOf(row.market) === null)) throw new NoSuchSiteError(siteId);
   const area = areaOf((row.market as { area?: unknown } | null)?.area);
   return {
-    domain: row.domain,
+    domain: row.domain ?? "",
     // A cleared market is none, not a market with an empty name.
     category: sameName(row.category, "") ? null : row.category,
     rivals: domainsOf(row.competitors),
@@ -278,6 +281,16 @@ export async function savePlace(a: { siteId: string; place: string | null }): Pr
   const answer = a.place === null ? null : await answeredArea(site, a.place);
   if (answer?.same === true) return { ok: true, changed: false };
   await writeSiteMarket(a.siteId, { stored: unconcluded(site, answer?.area) });
+  return { ok: true, changed: true };
+}
+
+/** The kind of a business with no website. It goes on the market already concluded too, so the next check asks by it whether or not it reads the market again. */
+export async function saveKind(a: { siteId: string; kind: BusinessKind }): Promise<Saved> {
+  const { stored } = await siteMarketOf(a.siteId);
+  const { current, homepage } = stored;
+  if (homepage === undefined) throw new Error(`saveKind: ${a.siteId} has a website, which its kind is read from`);
+  if (homepage.kind === a.kind) return { ok: true, changed: false };
+  await writeSiteMarket(a.siteId, { stored: { ...stored, current: current === null ? null : { ...current, kind: a.kind }, homepage: { ...homepage, kind: a.kind } } });
   return { ok: true, changed: true };
 }
 
