@@ -94,7 +94,8 @@ function ownedFigures(text: string, a: RivalReading): { figure: ReturnType<typeo
 interface Judged { text: string; hasLink: boolean; links?: readonly string[]; of?: readonly string[] | undefined }
 
 /** A page's sentences and table rows. A row is about the product its first cell names, else the one the row above is about;
- *  rows under no product, and one of the business that names a rival too, are read as sentences. A link in a rival's row sources that row alone. */
+ *  rows under no product are read as sentences with the header, and one of the business that names a rival too as a sentence
+ *  alone. A link in such a row, or in a rival's, sources that row alone. */
 function judgedIn(markdown: string, a: RivalReading): Judged[] {
   return sourceBlocksOf(markdown).flatMap(({ raw }) => {
     const about = rivalsIn(renderOf(raw), a).length > 0, rest: string[] = [], rows: Judged[] = [];
@@ -102,9 +103,10 @@ function judgedIn(markdown: string, a: RivalReading): Judged[] {
     for (const line of raw.split("\n")) {
       const row = about && TABLE_ROW_RE.test(line), text = renderOf(line).replace(/\s+/g, " ").trim(), cell = row ? text.split("|")[1]! : "";
       const them = rivalsIn(cell, a), us = a.own !== undefined && namesBrand(cell, a.own);
-      if (us !== them.length > 0) of = us && rivalsIn(text, a).length > 0 ? undefined : them;
-      const scope = them.length > 0 ? line : raw;
-      if (row && of !== undefined) rows.push({ text, hasLink: hasLink(scope), links: linksOf(scope), of });
+      const both = us && them.length === 0 && rivalsIn(text, a).length > 0, alone = both && (rows.length > 0 || rest.some((each) => TABLE_ROW_RE.test(each)));
+      if (us !== them.length > 0) of = both ? undefined : them;
+      const scope = alone || them.length > 0 ? line : raw;
+      if (alone || (row && of !== undefined)) rows.push({ text, hasLink: hasLink(scope), links: linksOf(scope), of });
       else rest.push(line);
     }
     return [...sentencesOf(rest.join("\n")), ...rows];
