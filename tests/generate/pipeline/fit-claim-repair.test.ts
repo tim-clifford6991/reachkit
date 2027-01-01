@@ -106,7 +106,7 @@ describe("a dropped sentence takes its paragraph, and a first paragraph its sect
   const DROPPED = ["Otterly is an AI search monitor with 40,000+ users.", "Slashdot users rate Otterly 4.5 stars and Profound 3.5 stars.", "Trackers start at €95 a month, about €46 more than ReachKit."];
   const ORPHANS = ["Its features page says it tracks all seven major AI search engines.", "Treat those as one site's user scores.", "Ours costs that much more and puts pages on your site."];
   const PAGE_ = `## What does Otterly offer, and what do its plans cost?\n\nOtterly sells three plans.\n\n${DROPPED[0]} ${ORPHANS[0]}\n\nOtterly's pricing page lists Lite at €29 a month.\n\n## How do the options compare at a glance?\n\nIndependent ratings vary as well. ${DROPPED[1]} ${ORPHANS[1]}\n\n## What does ReachKit offer?\n\n${DROPPED[2]} ${ORPHANS[2]}`;
-  const repair = (markdown: string) => repairRecorded(markdown, ["fit_claim"], { brief: BASIS.brief, sources: [], fit: DROPPED, prose: { language: "en" } }).markdown;
+  const repair = (markdown: string) => repairRecorded(markdown, ["fit_claim"], { brief: BASIS.brief, sources: [], fit: DROPPED, language: "en" }).markdown;
 
   it("no sentence is left without the one before it, and no section without its first paragraph", () => {
     expect(repair(PAGE_).trim()).toBe("## What does Otterly offer, and what do its plans cost?\n\nOtterly sells three plans.\n\nOtterly's pricing page lists Lite at €29 a month.");

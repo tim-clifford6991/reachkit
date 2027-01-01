@@ -360,7 +360,7 @@ export async function livePageBySlug(
     bodyMd: draft.body_md ?? "",
     faq: readFaq(meta),
     grounded: readRecordedFact(draft.grounded_fact),
-    made: madeCounts(meta, listing.publisher.name),
+    made: madeCounts(meta, listing.publisher.name, draft.body_md ?? ""),
     whereWhen: readSectionHeading(meta, "where_when"),
     carded: CARDED.flatMap((key) => readSectionHeading(meta, key) ?? []),
   };

@@ -4,7 +4,7 @@
 import "../env";
 import { describe, expect, it } from "vitest";
 import { checkTraceableNumerals, type BriefRuleInputs } from "../../../src/lib/generate/rules/brief";
-import { fixNotes, onTopicFacts, repairRecorded } from "../../../src/lib/generate/pipeline/repair";
+import { onTopicFacts, repairRecorded } from "../../../src/lib/generate/pipeline/repair";
 import type { ContextPack } from "../../../src/lib/generate/pipeline/pack";
 import { stillAsked } from "../../../src/lib/generate/claims/fit";
 
@@ -57,23 +57,12 @@ describe("repairRecorded", () => {
     ["de", "Bakery B kostet ab SEK199.", "Lassen Sie sich jedes davon schriftlich geben.", "Unsere Bäcker beginnen um vier Uhr."],
   ] as const)("a paragraph that points at a dropped one goes with it, and the next stands (%s)", (language, lost, leaning, stands) => {
     const page = (...rest: string[]) => [OPENING, "## Bread", stands, ...rest].join("\n\n");
-    expect(repairRecorded(page(lost, leaning, stands), ["rival_claim"], { brief: BRIEF, sources: [], rivals: ["bakery-b.test", "Bakery B"], prose: { language } }).markdown).toBe(page(stands));
+    expect(repairRecorded(page(lost, leaning, stands), ["rival_claim"], { brief: BRIEF, sources: [], rivals: ["bakery-b.test", "Bakery B"], language }).markdown).toBe(page(stands));
   });
 
   it("test 6 (6fa22c97): the fact chosen for an Analyze AI page is never the /compare/semrush passage", () => {
     const semrush = { passage: "Site Audit checks hundreds of technical and on-page issues, and Semrush One advertises more than 140 technical and on-page checks.", url: "https://reachkit.app/compare/semrush", readAt: "" };
     const pack = { target: { question: "Analyze AI Alternatives that Write Pages", searches: ["analyze ai alternatives"] }, business: { category: "AI search visibility", market: null }, products: [{ domain: "profound.com" }, { domain: "otterly.ai" }], facts: [semrush] } as unknown as ContextPack;
     expect(onTopicFacts(pack)).toEqual([]);
-  });
-});
-
-describe("fixNotes", () => {
-  it("names the sentences that broke each rule", () => {
-    const markdown = `${OPENING}\n\nIt once won 47 awards. Seats matter most.`;
-    const failed = checkTraceableNumerals({ markdown, brief: BRIEF })!;
-    expect(fixNotes(markdown, [failed, { rule: "unsafe_markup" }], BRIEF)).toEqual([
-      { rule: "traceable_numerals", sentences: ["It once won 47 awards."] },
-      { rule: "unsafe_markup", sentences: [] },
-    ]);
   });
 });

@@ -1,27 +1,18 @@
 // SPEC §7 — what a content type's template is.
 //
-// A template is data: what the page is for, its
-// sections in order, the blocks it must carry, its length, and what the
-// context pack must hold before a word is written. One file a type, read by
-// the writer (`../pipeline/write.ts`), the layout (`../pipeline/layout.ts`),
-// the blocks check (`../rules/blocks.ts`) and the pack (`../pipeline/pack.ts`)
-// — so the page a writer is asked for and the page the checks hold it to are
-// one description. Nothing here is a customer-facing sentence.
+// A template is data: what a page of the type does for its reader, the room its facts give it, the blocks it must carry,
+// its length, and what the context pack must hold before a word is written. The writer makes the page's own outline;
+// `sections` measure that room, and name the ones code does something with. Nothing here is a customer-facing sentence.
 import type { WrittenType } from "@/lib/opportunities/content-type";
 
 export interface TemplateSection {
   /** The section's handle, recorded with the page (`drafts.meta.sections`). */
   key: string;
-  /** What the writer is told the section is for. */
-  task: string;
   /** A section the page carries several of, one after another. Absent is
    *  exactly one. */
   repeat?: { min: number; max: number };
-  /** The block the section must hold beside its opening paragraph. */
-  block?: "table" | "steps";
-  /** A section the page carries once where it lists the alternatives to one product, and never
-   * otherwise. `gaps`: one the page carries only on a gap of `pack.gaps`. */
-  when?: "alternatives" | "gaps";
+  /** The section that holds the page's table. */
+  block?: "table";
   /** A section the page carries only where the pack holds at least `min`
    *  of these facts, and never otherwise (E10). */
   onlyWith?: { facts: SectionFacts; min: number };
@@ -62,25 +53,22 @@ export type PackNeed = PackRequirement["need"] | "facts_few";
 
 export interface Template {
   type: WrittenType;
-  /** What a page of this type must do, in one sentence. */
-  for: string;
+  /** What a page of this type does for its reader, as the writer is told it. */
+  does: string;
   sections: readonly TemplateSection[];
   blocks: {
     /** A comparison table: the customer's row and this many rivals. */
     table?: { rivals: number };
-    /** A numbered list of this many steps, at most `own` of them the business's own. Absent `own`,
-     * any may be. */
-    steps?: { min: number; max: number; own?: number };
+    /** A numbered list of this many steps. */
+    steps?: { min: number; max: number };
     /** Buyer questions stored beside the page, each one of `pack.questions`. `null`: the page's own
      *  questions are its FAQ data and it stores no others. */
     faq: { max: number } | null;
     /** The fewest takeaways, where the type asks fewer than `PAGE_BLOCKS.takeaways.min`. */
     takeaways?: { min: number };
-    /** The section that carries a date and a link to its source. */
-    dated?: string;
   };
-  /** Words of body text. A page's `target` is what it aims at; `kept` and `keptAim` are a kept product page's own row. */
-  length: { floor: number; target: number; ceiling: number; kept?: number; keptAim?: { floor: number; target: number } };
+  /** Words of body text. `kept` is a kept product page's own ceiling. */
+  length: { floor: number; ceiling: number; kept?: number };
   /** Whether stage 2 reads public pages for this type. */
   research: boolean;
   /** The independent pages its body is asked to cite (`sourcesNeed`): a brief ask, a reserved room and a warning, never a stop. */

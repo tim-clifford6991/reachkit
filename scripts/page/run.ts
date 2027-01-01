@@ -38,13 +38,14 @@ import { bodyWords } from "@/lib/generate/length";
 import { knownLinkTargets, siteLinkTargets } from "@/lib/generate/links/select";
 import { generateDraft, targetSearches, type GenerateOutcome } from "@/lib/generate/pipeline";
 import { allowedFacts, readAllFacts } from "@/lib/generate/pipeline/grounding";
+import { findSources, type Finding } from "@/lib/generate/pipeline/find";
 import { buildPack, type ContextPack } from "@/lib/generate/pipeline/pack";
-import { newsReads, researchMarket, researchSerps, storedAsk, type MarketResearch } from "@/lib/generate/pipeline/research";
-import { serpNews, serpOrganic } from "@/lib/vendors/dataforseo";
+import { newsReads, ownersNeeded, researchMarket, storedAsk, type MarketResearch } from "@/lib/generate/pipeline/research";
+import { serpNews } from "@/lib/vendors/dataforseo";
 import { readRecordedRules, readRecordedVerdict } from "@/lib/generate/record";
 import { HARD_RULES } from "@/lib/generate/rules/types";
 import { storeScope, type DraftInsert, type DraftPatch, type DraftRow, type GenerateStore } from "@/lib/generate/store";
-import { sourcesNeed, TEMPLATES } from "@/lib/generate/templates";
+import { TEMPLATES } from "@/lib/generate/templates";
 import { readingInForce, writingMarket } from "@/lib/generate/voice/market";
 import { promptProfile } from "@/lib/generate/voice/profile-block";
 import { parseStoredMarket } from "@/lib/market/infer/stored";
@@ -66,8 +67,6 @@ export interface Options {
   site: string;
   type: string;
   topic: string | null;
-  /** The searches for its sources, which the title call stores on a planned row (`lookFor`). */
-  look: string[];
   fresh: boolean;
   /** Stop after stage 2: build the pack and print it, with no write call. */
   packOnly: boolean;
@@ -320,8 +319,16 @@ export async function main(opts: Options): Promise<number> {
     if (cached === null) {
       // Research reads the news from the cache only, so this run buys it first, as the day's asking step does.
       if (template.research && type === "insights") await Promise.all(newsReads({ siteId: SITE_ID, locale, recent: { searches: [category, ...writingFor.synonyms] } }).map((read) => serpNews(cost, read)));
-      // The normal queue answers in minutes: its reads are collected first, as the day's asking steps do, and research serves them from this run.
-      if (template.research) await Promise.all(researchSerps({ siteId: SITE_ID, locale, target: topic, look: opts.look, ...(type === "insights" ? { recent: true } : {}) }, COLLECT_MS).map((read) => serpOrganic(cost, read)));
+      // The sources are found first, as the day's asking steps do: a search still on the queue is asked for again.
+      let found: Finding = { waiting: 1 };
+      for (let round = 0; template.research && "waiting" in found && round < RESEARCH_COLLECT.rounds; round++) {
+        found = await findSources(cost, {
+          siteId: SITE_ID, topic: slugOf(topic), question: topic, locale, market: writingFor, own: opts.site, rivals, capped: new Set(), waitMs: COLLECT_MS,
+          need: ownersNeeded({ target: topic, options: type === "listicle" }),
+          taken: async () => (snapshot.written ?? []).map((page) => page.title), free: async () => true,
+        });
+      }
+      if (template.research && "waiting" in found) throw new Error(`Its sources were not found in time: nothing was written. ${cents(ledger.spentCents())} spent.`);
       const research = !template.research
         ? storedAsk(report, targetSearches(opportunity))
         : await researchMarket(cost, {
@@ -332,11 +339,7 @@ export async function main(opts: Options): Promise<number> {
             report,
             rivals,
             today: new Date(),
-            // Issue 1390: every page that is researched reads what buyers
-            // ask beside its target, for its headings.
-            questions: true,
-            look: opts.look,
-            sources: sourcesNeed(type), howTo: type === "how_to",
+            found: "waiting" in found ? { sources: [] } : found, howTo: type === "how_to",
             ...(type === "insights" ? { recent: { searches: [category, ...writingFor.synonyms], days: RESEARCH.recentDays, market: writingFor } } : {}),
           });
       if (research.pending === true) throw new Error(`Its searches are still on the queue: nothing was written. ${cents(ledger.spentCents())} spent.`);
@@ -368,7 +371,6 @@ export async function main(opts: Options): Promise<number> {
       adds: async () => null,
       links,
       demoPhrases: snapshot.pages.flatMap((page) => (page as { examples?: string[] }).examples ?? []),
-      startedAt: Date.now(),
     });
     const row = outcome.draftId === null ? null : await store.draftById(outcome.draftId);
 

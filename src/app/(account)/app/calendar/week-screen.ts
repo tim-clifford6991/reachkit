@@ -10,7 +10,7 @@ import { HELD_COPY_KEY, stoppedWorkStatement } from "@/lib/presentation/stopped"
 import type { PublishedPage, PublishedRead } from "@/lib/measure/published";
 import type { AnswerEngine } from "@/lib/opportunities/types";
 import type { CitationEntry, PageCitations } from "@/lib/generate/citations";
-import { whenSaid } from "@/lib/generate/rules/prose";
+import { whenSaid } from "@/lib/generate/rules/when-said";
 import { hostOf } from "@/lib/host";
 import { mondayOf } from "@/lib/scan/weekly/week";
 import { formatCount, formatDate, formatShortDay, formatTime } from "../_shell/format";

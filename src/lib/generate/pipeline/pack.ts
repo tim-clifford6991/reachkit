@@ -28,7 +28,7 @@ import type { Opportunity, PageType } from "@/lib/opportunities/types";
 import type { StoredReport } from "@/lib/scan/report";
 import { derivePurpose } from "@/lib/site-profile/purpose";
 import type { LinkTarget } from "../links/select";
-import { headingGaps, topicWords } from "../rules/gaps";
+import { topicWords } from "../rules/gaps";
 import { alikeHeadings } from "../rules/headings";
 import type { MarketFactRead } from "../rules/brief";
 import { namedRivals, statedPrices } from "../rules/rivals";
@@ -69,15 +69,6 @@ export interface PackMeasurements {
    *  named the business, and how many other sites — or, for a tracked buyer
    *  prompt, how many of the market's rivals — it named. */
   questions: { search: string; answered: boolean; namesBusiness: boolean; citedSites: number }[];
-}
-
-/** One subtopic the pages above a page cover and it does not: a heading as the highest-placed of
- * them words it, how many of the top results head a section with it, and the addresses of the
- * pack's claims a section on it may be written from. */
-export interface PackGap {
-  heading: string;
-  coveredBy: number;
-  claims: string[];
 }
 
 export interface ContextPack {
@@ -130,8 +121,6 @@ export interface ContextPack {
   /** The voice the page is written in. Absent on a pack built before it, which was written as the house rules alone said. */
   voice?: PageVoice;
   measurements: PackMeasurements | null;
-  /** The subtopics the page may add a section on. Absent on every other pack, and where there are none. */
-  gaps?: PackGap[];
   /** What the template's *pack must hold* line asks that this pack lacks. */
   missing: PackNeed[];
   /** Facts of the business an AI answer misstated, on this page's topic — what an answer said
@@ -465,6 +454,8 @@ export interface PackInputs {
   writingVoice?: WritingVoice | null;
   /** The site's other live pages, with their Markdown. Absent reads as none. */
   livePages?: readonly { url: string; markdown: string }[];
+  /** Whether what a text offers still stands. Absent, it does. */
+  lasting?: (text: string) => boolean;
 }
 
 /** A section headed by a question, as a live page's Markdown holds it. */
@@ -491,13 +482,21 @@ export function freshFirst<T extends { fact: { passage: string } }>(facts: reado
   return [...facts.filter((sourced) => !repeated(sourced)), ...facts.filter(repeated)];
 }
 
+/** A fact off a page comparing a product the page does not name: `/compare/semrush` on a page about Analyze AI. */
+export function offPage(pack: { target: Pick<ContextPack["target"], "question" | "searches">; products: readonly { domain: string }[] }, url: string): boolean {
+  const compared = /\/compare\/([^/?#.-]+)/i.exec(url)?.[1]?.toLowerCase();
+  return compared !== undefined && ![pack.target.question, ...pack.target.searches, ...pack.products.map((product) => product.domain)].join(" ").toLowerCase().includes(compared);
+}
+
 export function buildPack(given: PackInputs): ContextPack {
   const a = forItsBuyers(given, pageBuyers(given)), searches = [...new Set([...(a.opportunity.targetQuery === null ? [] : [a.opportunity.targetQuery]), ...a.opportunity.absorbedQueries])];
   const angle = a.opportunity.evidence !== undefined && "angle" in a.opportunity.evidence ? a.opportunity.evidence.angle : null, question = (angle == null ? null : a.opportunity.title) ?? searches[0] ?? a.opportunity.title ?? a.opportunity.targetRef; // a kept angle is the page's question
-  const livePages = a.livePages ?? [], language = a.locale?.language ?? "en";
-  // The site's own measurements only on a research page.
+  const subject = { target: { question, searches }, products: a.research.products }, livePages = a.livePages ?? [], language = a.locale?.language ?? "en";
+  // What the business sells and says of itself, but for what such a page says of it.
+  const profile = a.profile?.knowledge === undefined ? a.profile : { ...a.profile, knowledge: Object.fromEntries(Object.entries(a.profile.knowledge).map(([name, held]) => [name, Array.isArray(held) ? held.filter((item: { from: string }) => !offPage(subject, item.from)) : held])) as unknown as PromptKnowledge };
+  // The site's own measurements only on a research page, and no page of its about a product this one does not name: what such a page offers may long be over.
   const allowed = freshFirst(
-    withoutMovedDays(a.facts, language).filter((sourced) => !neverASource(sourced.fact.url) && (sourced.report !== true || reportFactsAllowed(a.type))),
+    withoutMovedDays(a.facts, language).filter((sourced) => !neverASource(sourced.fact.url) && !offPage(subject, sourced.fact.url) && (sourced.report !== true || reportFactsAllowed(a.type))),
     livePages.map((page) => page.markdown)
   );
   const packFacts = (from: readonly SourcedFact[]): PackFact[] =>
@@ -511,19 +510,19 @@ export function buildPack(given: PackInputs): ContextPack {
   const products = a.research.products
     .map((product) => ({ ...product, pages: product.pages.filter((url) => current.some((fact) => fact.product === product.domain && fact.url === url)), ...((prices) => (prices.length === 0 ? {} : { prices }))(statedPrices(product.domain, claims)) }))
     .filter((product) => product.pages.length > 0);
-  const fit = a.opportunity.evidence?.family === "write" || a.opportunity.evidence?.family === "earn" ? (a.opportunity.evidence.fitFact ?? null) : null;
+  const held = a.opportunity.evidence?.family === "write" || a.opportunity.evidence?.family === "earn" ? (a.opportunity.evidence.fitFact ?? null) : null, fit = held !== null && ((held.source.kind === "page" && offPage(subject, held.source.url)) || a.lasting?.(held.text) === false) ? null : held;
   const business = { name: a.site.businessName, domain: a.site.domain, category: a.category, byline: a.byline, voice: a.voice, market: a.market ?? null, rivals: [...a.site.rivals] };
   const theirs = a.sitePages.map((page) => ({ url: page.status === "published" ? (page.url ?? null) : null, answers: page.question === null ? [] : [page.question, templateQuestion(page.question, language)] }));
   const { questions, elsewhere } = buyerQuestions({
     report: a.report,
     asked: a.research.asked,
     targets: [question, ...searches],
-    places: [a.locale?.place?.name ?? "", a.locale?.place?.region ?? "", ...(a.profile?.knowledge?.places ?? []).map((place) => place.text)],
+    places: [a.locale?.place?.name ?? "", a.locale?.place?.region ?? "", ...(profile?.knowledge?.places ?? []).map((place) => place.text)],
     market: a.writingFor ?? null,
     rivals: a.site.rivals,
     facts: packFacts(allowed),
     claims,
-    knowledge: a.profile?.knowledge,
+    knowledge: profile?.knowledge,
     language,
     others: [...theirs, ...livePages.map((page) => ({ url: page.url, answers: [...page.markdown.matchAll(QUESTION_HEADING_RE)].map((match) => match[1]!) }))],
   });
@@ -536,11 +535,7 @@ export function buildPack(given: PackInputs): ContextPack {
   const terms = a.type !== "offering" ? [] : packFacts(allowed.filter(({ fact, report }) => report !== true && SHAPES.buyingTerms.test(fact.passage) && !widget(fact.passage))).slice(0, PACK.terms);
   const onTopic = packFacts([...new Set([...(a.type === "listicle" ? buyingFacts(allowed, PACK.facts / 2) : []), ...allowed.filter(({ fact, report }) => report === true || fact.passage === fit?.text || (!widget(fact.passage) && (businessPage(fact.url) || shares(topic, fact.passage))))])].filter(({ fact }) => !terms.some((held) => held.passage === fact.passage)));
   const facts = [...onTopic.slice(0, PACK.facts - terms.length), ...terms];
-  // A new page's planned sections are what it covers already; the business's own section is no subtopic.
-  const ideas = a.type === "qa" && explainsTopic({ targetQuery: searches[0] ?? null, source: a.opportunity.source ?? null, pageType: a.pageType ?? null }) ? { ideas: true as const } : {}, slots = templateOf({ type: a.type, ...ideas }).sections, planned = slots.filter((slot) => slot.repeat === undefined && slot.key !== "business").map((slot) => slot.key.replace(/_/g, " "));
-  const covered =
-    slots.some((slot) => slot.when === "gaps") && a.pageType !== "product" ? [...planned, ...questions] : null;
-  const gaps = covered === null ? [] : headingGaps({ topResults: a.research.topResults ?? [], covered, target: question, claims });
+  const ideas = a.type === "qa" && explainsTopic({ targetQuery: searches[0] ?? null, source: a.opportunity.source ?? null, pageType: a.pageType ?? null }) ? { ideas: true as const } : {};
   const rival = a.type === "listicle" ? pairedRival(searches[0] ?? question, { domain: a.site.domain, name: a.site.businessName }, [...namedRivals(a.site.rivals, a.market), ...a.research.products]) : null, pair = rival !== null && products.some((product) => product.domain === rival) ? { pair: rival } : {};
   const pack: Omit<ContextPack, "missing"> = {
     version: 1,
@@ -549,7 +544,7 @@ export function buildPack(given: PackInputs): ContextPack {
     ...(a.locale === undefined || modelInstruction({ country: a.locale.country, language: a.locale.language }) === null ? {} : { locale: { country: a.locale.country, language: a.locale.language } }),
     target: { question, searches, ...(angle == null ? {} : { promise: angle.promise }), ...(a.opportunity.title?.trim() ? { title: a.opportunity.title } : {}) },
     business,
-    profile: a.profile,
+    profile,
     neverClaim: [...a.site.doNotClaim],
     facts,
     ...(fit == null ? {} : { fitFact: { passage: fit.text, url: fit.source.kind === "page" ? fit.source.url : null } }), ...(hotFacts(a.opportunity).length === 0 ? {} : { hot: true as const }),
@@ -573,10 +568,9 @@ export function buildPack(given: PackInputs): ContextPack {
       language: a.locale?.language ?? "en",
     }),
     measurements: a.type === "research" ? measurementsOf(a.report) : null,
-    ...(gaps.length === 0 ? {} : { gaps }),
   };
   const missing = missingFrom(pack, a.previousResearch ?? null);
-  const corrections = correctionsFor({ report: a.report, knowledge: a.profile?.knowledge, target: [question, ...searches], language: a.locale?.language ?? "en" });
+  const corrections = correctionsFor({ report: a.report, knowledge: profile?.knowledge, target: [question, ...searches], language: a.locale?.language ?? "en" });
   // SPEC §7: a comparison short of an own price, or with no table for want of rivals, still gets a
   // page as a Q&A, which states no price. A table short only of `RESEARCH.optionsMin` options stays
   // short, and the day goes on.

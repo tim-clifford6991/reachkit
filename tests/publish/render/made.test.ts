@@ -11,15 +11,15 @@ const ON_SITE = [
 ];
 
 describe("the number is the row's own", () => {
-  it("counts the facts read from the site itself", () => {
+  it("counts the facts read from the site itself that the page states, never those of a page it only links (production, 31 Dec)", () => {
     const meta = {
       factsUsed: [...ON_SITE, { passage: "Scored 61", url: "https://reachkit.app/scan/cafe.example" }, "an older bare passage"],
     };
-    expect(madeCounts(meta, "cafe.example")).toEqual({ facts: 3 });
+    expect(madeCounts(meta, "cafe.example", "We scored 61. The café is open from 7.\n\n- Order ahead online. [Our story](https://www.cafe.example/about)")).toEqual({ facts: 2 });
   });
 
   it("a row with no fact from the site gives no note", () => {
-    expect(madeCounts(null, "cafe.example")).toBeNull();
-    expect(madeCounts({ factsUsed: [{ passage: "x", url: "https://rival.example/pricing" }] }, "cafe.example")).toBeNull();
+    expect(madeCounts(null, "cafe.example", "")).toBeNull();
+    expect(madeCounts({ factsUsed: [{ passage: "x", url: "https://rival.example/pricing" }] }, "cafe.example", "x")).toBeNull();
   });
 });

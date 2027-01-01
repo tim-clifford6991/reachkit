@@ -26,7 +26,6 @@ const PARTS: PageParts = {
   sections: [{ key: "what", heading: "What is a cleaning at the practice?", body: "A forty-minute cleaning and check." }],
   closing: "Book a cleaning online.",
   faq: [],
-  updated: "",
 };
 
 function offeringPack(type: WrittenType, stated: string[] = []) {

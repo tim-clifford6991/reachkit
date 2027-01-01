@@ -19,7 +19,6 @@ vi.mock("@anthropic-ai/sdk", () => ({ default: class { messages = { create: crea
 const { withCostContext } = await import("../../src/lib/costs/index");
 const { registerVendorCreditSink } = await import("../../src/lib/costs/sinks");
 const { llm } = await import("../../src/lib/llm/index");
-const { tryFix } = await import("../../src/lib/generate/pipeline/fix-call");
 const { CAPS, FACT_CORRECTION_CALL_C, INFERENCE_MAX_OUTPUT_TOKENS } = await import("../../src/lib/config/constants");
 const { corrected, rewritten } = await import("../../src/lib/fact-changes/correct");
 const { asEndedOffer, changedPages, factChanges, lastTwoReads } = await import("../../src/lib/fact-changes/detect");
@@ -32,19 +31,19 @@ const SCHEMA = z.object({ page: z.string() });
 /** A fix call's input the size of 11-04's, about 12,000 tokens. */
 const INPUT = { page: "x".repeat(48_000) };
 createMock.mockResolvedValueOnce(toolUseMessage({ page: "" }));
-await llm({ cap: "DRAFT", recordFetch: async (call: { run: () => Promise<unknown> }) => ({ payload: await call.run(), costCents: 0 }) } as never, { site: "generate.fix", tier: "writer", input: INPUT, schema: SCHEMA });
+await llm({ cap: "DRAFT", recordFetch: async (call: { run: () => Promise<unknown> }) => ({ payload: await call.run(), costCents: 0 }) } as never, { site: "generate.write_free", tier: "writer", input: INPUT, schema: SCHEMA });
 const SENT = createMock.mock.calls[0]![0] as { system: string; messages: { content: string }[] };
 const INPUT_TOKENS = Math.ceil(`${SENT.system}\n${SENT.messages[0]!.content}`.length / 4);
-const FIX_OUT = INFERENCE_MAX_OUTPUT_TOKENS["generate.fix"];
+const FIX_OUT = INFERENCE_MAX_OUTPUT_TOKENS["generate.write_free"];
 /** One attempt at the writer's list price, Opus 5.5's 400¢ in and 2000¢ out per million, recomputed here. */
 const ONE_ATTEMPT = (INPUT_TOKENS / 1e6) * 400 + (FIX_OUT / 1e6) * 2000;
 
 const rows = () => writeFetchRowMock.mock.calls.map(([row]) => row as { source: string; reservedCents: number; costCents: number });
-const fix = (cost: Parameters<typeof llm>[0]) => llm(cost, { site: "generate.fix", tier: "writer", input: INPUT, schema: SCHEMA });
+const fix = (cost: Parameters<typeof llm>[0]) => llm(cost, { site: "generate.write_free", tier: "writer", input: INPUT, schema: SCHEMA });
 const draftDay = <T>(priorCents: number, body: (cost: Parameters<typeof llm>[0]) => Promise<T>) =>
   withCostContext({ scanId: "scan-1", cap: "DRAFT", policyVersion: 1, rollUp: "none", priorCents }, body);
 /** An answer that misses the schema at the most an attempt may cost, so its settlement equals its reservation. */
-const fullMiss = () => toolUseMessage({}, INPUT_TOKENS, FIX_OUT, "generate_fix");
+const fullMiss = () => toolUseMessage({}, INPUT_TOKENS, FIX_OUT, "generate_write_free");
 
 beforeEach(() => {
   Object.assign(siteDay, { siteId: null, spent: 0 });
@@ -62,7 +61,7 @@ afterEach(() => {
 describe("a model call reserves one attempt at a time", () => {
   it("a day whose earlier attempts left room for one fix attempt, though not two, is still admitted the fix", async () => {
     const prior = DRAFT_C - 1.5 * ONE_ATTEMPT;
-    createMock.mockResolvedValueOnce(toolUseMessage({ page: "fixed" }, INPUT_TOKENS, 2700, "generate_fix"));
+    createMock.mockResolvedValueOnce(toolUseMessage({ page: "fixed" }, INPUT_TOKENS, 2700, "generate_write_free"));
 
     const result = await draftDay(prior, fix);
 
@@ -73,7 +72,7 @@ describe("a model call reserves one attempt at a time", () => {
   });
 
   it("a retry that fits is reserved when it is due, and the one row carries both attempts", async () => {
-    createMock.mockResolvedValueOnce(fullMiss()).mockResolvedValueOnce(toolUseMessage({ page: "fixed" }, INPUT_TOKENS, 100, "generate_fix"));
+    createMock.mockResolvedValueOnce(fullMiss()).mockResolvedValueOnce(toolUseMessage({ page: "fixed" }, INPUT_TOKENS, 100, "generate_write_free"));
 
     const result = await draftDay(0, fix);
 
@@ -120,29 +119,25 @@ describe("a model call reserves one attempt at a time", () => {
     expect(vi.mocked(console.warn).mock.calls.map(([line]) => String(line))).not.toContainEqual(expect.stringContaining("cost_settlement_clamped"));
   });
 
-  it("a retry that does not fit is refused, its first attempt is ledgered, and the fix records the budget as its stop", async () => {
+  it("a retry that does not fit is refused, its first attempt is ledgered, and the call says it was not attempted", async () => {
     createMock.mockResolvedValue(fullMiss());
 
-    const { again, stop, degraded } = await draftDay(DRAFT_C - 1.5 * ONE_ATTEMPT, async (cost) => ({
-      ...(await tryFix(cost, { startedAt: Date.now(), call: () => fix(cost) })),
-      degraded: cost.degraded(),
-    }));
+    const { again, degraded } = await draftDay(DRAFT_C - 1.5 * ONE_ATTEMPT, async (cost) => ({ again: await fix(cost), degraded: cost.degraded() }));
 
     expect(createMock).toHaveBeenCalledTimes(1);
     expect(again).toMatchObject({ kind: "unmeasured", reason: "not_attempted" });
-    expect(stop).toBe("budget");
     expect(degraded).toBe(true);
     expect(rows()).toHaveLength(1);
-    expect(rows()[0]).toMatchObject({ source: "generate.fix" });
+    expect(rows()[0]).toMatchObject({ source: "generate.write_free" });
     expect(rows()[0]?.costCents).toBeCloseTo(ONE_ATTEMPT, 6);
     const logged = vi.mocked(console.log).mock.calls.map(([line]) => JSON.parse(String(line)) as Record<string, unknown>);
-    expect(logged).toContainEqual(expect.objectContaining({ site: "generate.fix", failure: "parse", retryExhausted: "cap" }));
+    expect(logged).toContainEqual(expect.objectContaining({ site: "generate.write_free", failure: "parse", retryExhausted: "cap" }));
   });
 
   it("an attempt that times out, drops or is given up is ledgered at its reservation, after the answer already paid for; a failed request is 0¢", async () => {
     const timedOut = new Error("Request timed out.");
     createMock.mockRejectedValueOnce(timedOut).mockRejectedValueOnce(lost("ECONNRESET")).mockRejectedValueOnce(Object.assign(new Error("Overloaded"), { status: 529 }));
-    createMock.mockResolvedValueOnce(toolUseMessage({}, INPUT_TOKENS, 100, "generate_fix")).mockRejectedValueOnce(timedOut);
+    createMock.mockResolvedValueOnce(toolUseMessage({}, INPUT_TOKENS, 100, "generate_write_free")).mockRejectedValueOnce(timedOut);
     await draftDay(0, async (cost) => { for (let call = 0; call < 4; call++) await fix(cost); });
     const reserved = rows()[0]!.reservedCents;
     expect(reserved).toBeGreaterThanOrEqual(ONE_ATTEMPT);
@@ -154,7 +149,7 @@ describe("a model call reserves one attempt at a time", () => {
     createMock.mockRejectedValueOnce(lost("ENOTFOUND")).mockRejectedValueOnce(lost("ECONNREFUSED")).mockRejectedValueOnce(new TypeError("x is not a function")).mockRejectedValueOnce(new APIUserAbortError());
     await draftDay(0, async (cost) => {
       for (let call = 0; call < 3; call++) await fix(cost);
-      await llm(cost, { site: "generate.fix", tier: "writer", input: INPUT, schema: SCHEMA, signal: AbortSignal.abort() });
+      await llm(cost, { site: "generate.write_free", tier: "writer", input: INPUT, schema: SCHEMA, signal: AbortSignal.abort() });
     });
     expect(rows().map((row) => row.costCents)).toEqual([0, 0, rows()[2]!.reservedCents, 0]);
   });

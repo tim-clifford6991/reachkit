@@ -10,7 +10,7 @@ const TIER_MODEL_IDS: Readonly<Record<Tier, string>> = Object.freeze({
   // Market inference, rivals, terms, searches and business fit: the one
   // judgement tier, sent the fixed request with thinking off (`FIXED_REQUEST`).
   sonnet: "claude-sonnet-5",
-  // The page and its fix (SPEC §0 *Strongest models*). Opus 5.5 refuses a
+  // The page (SPEC §0 *Strongest models*). Opus 5.5 refuses a
   // sampling parameter and always thinks — `FIXED_REQUEST`, `TIER_EFFORT`.
   writer: "claude-opus-5-5",
   // The research step's claims reading of outside pages (SPEC §0 *Strongest models*): on the cited pages it quoted 2% off

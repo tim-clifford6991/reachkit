@@ -76,7 +76,7 @@ describe("a draft's context", () => {
   it("a day's one draft context never ledgers past CAP_DRAFT: a call past it is refused, and the cap reads hit", async () => {
     const outcomes = await withDraftCost({ scanId: "scan-1" }, async (cost) => {
       const first = await cost.recordFetch({ ...spend("generate.write"), costCents: CAPS.DRAFT_C });
-      const second = await cost.recordFetch({ ...spend("generate.fix"), costCents: 1 });
+      const second = await cost.recordFetch({ ...spend("generate.write_free"), costCents: 1 });
       return { first, second, capHit: cost.capHit(), spent: cost.spentCents() };
     });
     expect(outcomes).toMatchObject({ second: { skipped: "cap" }, capHit: true, spent: CAPS.DRAFT_C });

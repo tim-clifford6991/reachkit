@@ -3,7 +3,7 @@
 import { hostOf } from "@/lib/host";
 
 export interface MadeCounts {
-  /** Facts the page states or links that were read from the site itself. */
+  /** Facts read from the site itself that the page states. */
   facts: number;
 }
 
@@ -15,12 +15,30 @@ function onSite(url: unknown, domain: string): boolean {
   return host === site || host.endsWith(`.${site}`);
 }
 
-/** The note's number off `drafts.meta`, or `null` where the row has no fact from the site, so the page says nothing. */
-export function madeCounts(meta: Readonly<Record<string, unknown>> | null, domain: string): MadeCounts | null {
+const FIGURE_RE = /\d+(?:[.,]\d+)*/g;
+const figuresOf = (text: string): string[] => text.match(FIGURE_RE) ?? [];
+const wordsOf = (text: string): Set<string> => new Set(text.toLowerCase().match(/\p{L}{4,}/gu) ?? []);
+/** A text's sentences, table cells and list items. A link's address is no word of its sentence. */
+const saysOf = (text: string) =>
+  text.replace(/\]\([^)]*\)/g, "]").split(/(?<=[.!?])\s+|[\n|]+/).map((sentence) => ({ words: wordsOf(sentence), figures: figuresOf(sentence) }));
+
+/** Whether a page states a fact: one of its sentences holds half the words of a sentence of the fact, with every figure of it. */
+function states(page: ReturnType<typeof saysOf>, passage: string): boolean {
+  return saysOf(passage).some(({ words, figures }) =>
+    words.size + figures.length > 0 &&
+    page.some((said) => figures.every((figure) => said.figures.includes(figure)) && [...words].filter((word) => said.words.has(word)).length * 2 >= words.size)
+  );
+}
+
+/** The note's number off the row, or `null` where the page states no fact from the site, so it says nothing. The row's
+ *  list also holds the facts of each page the article only links, which a later correction reads. */
+export function madeCounts(meta: Readonly<Record<string, unknown>> | null, domain: string, bodyMd: string): MadeCounts | null {
   const used = meta?.factsUsed;
   if (!Array.isArray(used)) return null;
-  const facts = used.filter(
-    (fact) => typeof fact === "object" && fact !== null && onSite((fact as { url?: unknown }).url, domain)
-  ).length;
+  const page = saysOf(bodyMd);
+  const facts = (used as unknown[]).filter((fact) => {
+    const { url, passage } = (typeof fact === "object" && fact !== null ? fact : {}) as { url?: unknown; passage?: unknown };
+    return onSite(url, domain) && typeof passage === "string" && states(page, passage);
+  }).length;
   return facts === 0 ? null : { facts };
 }

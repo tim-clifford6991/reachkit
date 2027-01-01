@@ -9,7 +9,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import type { ContentType } from "@/lib/opportunities/content-type";
 import { packStatements, type ContextPack } from "@/lib/generate/pipeline/pack";
-import { fixNotes, repairRecorded, repairable } from "@/lib/generate/pipeline/repair";
+import { repairRecorded, repairable } from "@/lib/generate/pipeline/repair";
 import { stops } from "@/lib/generate/record";
 import { runHardRules, type BatteryOutcome } from "@/lib/generate/rules";
 import { sourcesNeed } from "@/lib/generate/templates";
@@ -51,11 +51,7 @@ async function stage4(domain: string): Promise<string> {
     marketFacts: pack.claims.map((claim) => ({ url: claim.url, passage: claim.passage, kind: claim.kind })),
   };
   const grounded = pack.facts[0]!;
-  const prose = {
-    language: pack.locale?.language ?? "en",
-    passages: [...pack.facts.map((fact) => fact.passage), ...pack.claims.map((claim) => claim.passage)],
-    subjects: [...pack.target.searches, site.businessName ?? "", ...pack.links.map((link) => link.label)].filter((s) => s !== ""),
-  };
+  const language = pack.locale?.language ?? "en";
   const battery = (text: string) =>
     runHardRules(fakeCost(), {
       fit: { state: "passed" },
@@ -68,18 +64,15 @@ async function stage4(domain: string): Promise<string> {
       sourceText: grounded.passage,
       brief,
       factPages: pack.facts.map((fact) => fact.url),
-      distinctHeadings: pack.type === "qa",
       // A pack written before outside sources were asked holds none to cite.
       ...(sourcesNeed(pack.type) > 0 && pack.claims.length > 0 ? { cites: { claimUrls: pack.claims.map((claim) => claim.url), min: sourcesNeed(pack.type) } } : {}),
-      prose,
+      language,
     });
 
   const written = await battery(markdown);
   const tried = repairable(written.failed);
-  const repaired = tried.length === 0 ? markdown : repairRecorded(markdown, tried, { brief, sources: pack.facts.map((fact) => ({ url: fact.url, text: fact.passage })), rivals: site.rivals, prose, doNotClaim: site.doNotClaim, ...(written.fit.state === "failed" ? { fit: written.fit.sentences } : {}) }).markdown;
+  const repaired = tried.length === 0 ? markdown : repairRecorded(markdown, tried, { brief, sources: pack.facts.map((fact) => ({ url: fact.url, text: fact.passage })), rivals: site.rivals, language, doNotClaim: site.doNotClaim, ...(written.fit.state === "failed" ? { fit: written.fit.sentences } : {}) }).markdown;
   const after = repaired === markdown ? null : await battery(repaired);
-  const last = after ?? written;
-  const notes = last.passed ? [] : fixNotes(repaired, last.failed, brief);
 
   return [
     `# ${domain}: ${pack.type}, "${pack.target.question}"`,
@@ -87,10 +80,6 @@ async function stage4(domain: string): Promise<string> {
     "| Rule | As written | After the code repair |",
     "|---|---|---|",
     ...written.asked.map((rule) => `| ${rule} | ${detail(written, rule)} | ${after === null ? "—" : detail(after, rule)} |`),
-    "",
-    "## What the fix call is told",
-    "",
-    ...(notes.length === 0 ? ["Nothing: the page passes."] : notes.map((note) => `- ${note.rule}: ${note.sentences.join(" / ")}`)),
     "",
   ].join("\n");
 }

@@ -34,7 +34,7 @@ export type FitVerdict =
 /** The one call site this module reaches the model at. */
 export const FIT_CHECK_CALL_SITE = "generate.fit_check";
 
-/** The one wording the fit check judges by and the writer is told, so what is written and what is checked cannot drift. */
+/** The one wording the fit check judges by and the free first page's writer is told, so what is written and what is checked cannot drift. */
 export const UNSUPPORTED_CLAIM =
   "An unsupported claim states as fact something that what is known does not support. Of the business: what it is, " +
   "sells or costs, on what terms, for which use, audience or market, or a step, a timeline or a result it promises, " +

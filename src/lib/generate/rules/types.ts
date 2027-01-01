@@ -8,9 +8,7 @@
 //
 // **What a rule is for**: to stop an obvious violation — an invented fact, person or review; a
 // false claim about the business; an advert posing as an answer; unsafe markup — or to hold the
-// page to its structure. A rule that stops a good page is a defect in the rule. One rule reads how
-// the page is worded, and no other does: `plain_prose`, which counts the habits a reader knows a
-// generated page by and holds each to what people's own pages reach (`./prose.ts`).
+// page to its structure. A rule that stops a good page is a defect in the rule, and none reads how the page is worded.
 //
 // Nothing in this file computes and nothing in it speaks: it is types plus
 // one frozen list, so a new rule is a compile error at every call
@@ -22,7 +20,6 @@
 // sentence, because a sentence the product speaks is a copy key and a
 // sentence a model wrote is not shown at all.
 import type { RequiredBlock } from "./blocks";
-import type { ProseFault } from "./prose";
 import type { TitleFault } from "./title";
 
 /** The checks, in the order they run. `do_not_claim` is §8's fourth
@@ -42,19 +39,12 @@ export type HardRule =
   /** SPEC §7: the blocks every generated page carries (`./blocks.ts`). The one rule about
    * structure. */
   | "required_blocks"
-  /** SPEC §7: no two H2s of a Q&A share most of their words or their opening (`./headings.ts`). */
-  | "distinct_headings"
   /** SPEC §7: the `<title>` is the search form — its length, its search term, one specific, the
    * year's place, no banned pattern, no other page's title (`./title.ts`). */
   | "title"
-  /** SPEC §7: the page does not read as machine-written — its dashes, its repeats, its list labels,
-   * its sentence lengths and its turns of phrase (`./prose.ts`). */
-  | "plain_prose"
   /** SPEC §7: a how-to or a Q&A links at least `sourcesNeed` of the public pages its pack read
    * claims off (`./cites.ts`). */
   | "cites_market"
-  /** SPEC §7: each H2 section's first sentence answers on its own (`./standalone.ts`). */
-  | "standalone_lead"
   /** SPEC §0 *Stop: unsupported*: no claim of the business, a rival, a test, a person, a rank or safety that nothing known
    *  supports (`../claims/fit.ts`). */
   | "fit_claim"
@@ -69,18 +59,15 @@ export const HARD_RULES: readonly HardRule[] = Object.freeze([
   "traceable_numerals",
   "first_block_answers",
   "required_blocks",
-  "distinct_headings",
   "title",
-  "plain_prose",
   "cites_market",
-  "standalone_lead",
   "fit_claim",
   "do_not_claim",
 ] as const);
 
 /** The rules that only warn: recorded on the draft and shown in its Checks list, never a stop.
  * Every other rule is harm and stops the page, so a new rule stops until it is named here. */
-export const WARNING_RULES: ReadonlySet<HardRule> = new Set<HardRule>(["first_block_answers", "required_blocks", "distinct_headings", "title", "plain_prose", "cites_market", "standalone_lead"]);
+export const WARNING_RULES: ReadonlySet<HardRule> = new Set<HardRule>(["first_block_answers", "required_blocks", "title", "cites_market"]);
 
 /** The two rules a new site's shortfall shows as: recorded and counted in `meta.standard`, never drawn. */
 export const HIDDEN_RULES: readonly HardRule[] = Object.freeze(["required_blocks", "cites_market"] as const);
@@ -89,11 +76,8 @@ export const HIDDEN_RULES: readonly HardRule[] = Object.freeze(["required_blocks
  *  out (`rulesAsked`, `./index.ts`). Every other rule reads every page. */
 export const SWITCHED_RULES: readonly HardRule[] = Object.freeze([
   "required_blocks",
-  "distinct_headings",
   "title",
-  "plain_prose",
   "cites_market",
-  "standalone_lead",
   "fit_claim",
   "do_not_claim",
 ] as const);
@@ -156,18 +140,11 @@ export interface RuleFailure {
     | { rule: "traceable_numerals"; figure: string }
     /** Which block the page lacks — a handle, never a sentence; `over`, its length is past the ceiling rather than under the floor. */
     | { rule: "required_blocks"; block: RequiredBlock; length?: true; over?: true }
-    /** The two headings that are too alike, as the page has them. */
-    | { rule: "distinct_headings"; headings: [string, string] }
     /** What the title or its description fails — handles, never a sentence. */
     | { rule: "title"; faults: TitleFault[] }
-    /** Each habit the page has too much of: a handle, a count and the
-     *  page's own words. */
-    | { rule: "plain_prose"; faults: ProseFault[] }
     /** How many of the pack's claim pages the body links, and how many it
      *  must. */
-    | { rule: "cites_market"; cited: number; min: number }
-    /** The H2 headings whose section opens on a sentence that leans on the one before, as the page has them. */
-    | { rule: "standalone_lead"; headings: string[] };
+    | { rule: "cites_market"; cited: number; min: number };
 }
 
 /** Every site-scoped input the battery is called with — the **raw stored**

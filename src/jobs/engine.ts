@@ -89,8 +89,8 @@ export async function generateDraft(a: {
     rowless += decided.cents ?? 0;
     // Research SERPs are queued before the write, which reads them at 0¢; a page already written needs none.
     const topic = { ...day, opportunityId: decided.opportunityId };
-    let left = decided.stored === true ? 0 : await step(named("research-post"), () => askDayResearch({ ...topic, waitMs: RESEARCH_COLLECT.askMs }));
-    for (let round = 1; a.waits !== false && left > 0 && round <= RESEARCH_COLLECT.rounds; round++) left = await step(named(`research-collect-${round}`), () => askDayResearch({ ...topic, waitMs: RESEARCH_COLLECT.stepMs }));
+    let left = decided.stored === true ? 0 : await step(named("research-post"), () => askDayResearch({ ...topic, waitMs: RESEARCH_COLLECT.askMs, last: a.waits === false }));
+    for (let round = 1; a.waits !== false && left > 0 && round <= RESEARCH_COLLECT.rounds; round++) left = await step(named(`research-collect-${round}`), () => askDayResearch({ ...topic, waitMs: RESEARCH_COLLECT.stepMs, last: round === RESEARCH_COLLECT.rounds }));
     // The write never waits on the queue: research still out is no page today and no rest, and the next tick asks again.
     if (left > 0) return ended("generate:research_pending", `;topic:${topic.opportunityId}`);
     // Last before the write, once a run: a page kept as written needs no facts.
@@ -141,10 +141,8 @@ export async function settleRepeats(siteIds: readonly string[], now: Date): Prom
 }
 
 async function reviewWritten(outcome: DayPageOutcome, a: { now: Date; clock?: Date | undefined; further?: number | undefined }): Promise<EngineResult> {
-  // A page its write step had no room to fix takes its one fix call here, in this step's own time, before review.
-  if (!outcome.ok && outcome.because === "fix_owed") return reviewWritten(await (await import("@/lib/generate/fix-step")).fixOwedPage({ draftId: outcome.draftId, now: a.now, further: a.further }), a);
   // A step names itself, and a short pack what it lacked, so the day's kept reason says which stage left it without a page.
-  if (!outcome.ok) return { degraded: outcome.because === "step_failed" ? `generate:${outcome.because}:${outcome.step}` : `generate:${(outcome.because === "rules" ? outcome.stop : undefined) ?? outcome.because}` };
+  if (!outcome.ok) return { degraded: outcome.because === "step_failed" ? `generate:${outcome.because}:${outcome.step}` : `generate:${outcome.because}` };
   const { enterReview } = await import("@/lib/publish/attempt/window");
   const entry = await enterReview({ draftId: outcome.draftId, at: a.clock ?? a.now });
   if (entry.kind === "not_entered") return { degraded: `review:${entry.reason}` };

@@ -184,6 +184,13 @@ const withRate = (held: Cell | undefined, rate: Rate | null): Cell | undefined =
 /** A price an offering lists: an amount, or the one word that says it costs nothing. */
 const isPrice = (text: string): boolean => PRICE_RE.test(text) || /^\s*(?:free|kostenlos|gratis)\s*$/i.test(text);
 
+/** The lowest of an option's published prices that are charged like the first of them: one currency, per the same units. */
+function lowestOf<T>(priced: readonly T[], rate: (each: T) => Rate | null): T | undefined {
+  const like = (of: Rate): string => [of.written.replace(/[\d.,\s]/g, ""), ...of.units.map((unit) => (MONTH_RE.test(unit) ? "month" : YEAR_RE.test(unit) ? "year" : unit.toLowerCase()))].join("/");
+  const first = priced[0], base = first === undefined ? null : rate(first);
+  return base === null ? first : priced.reduce((least, each) => { const now = rate(each); return now !== null && like(now) === like(base) && now.value < rate(least)!.value ? each : least; }, first!);
+}
+
 /** The business's own row: the priced offering the page's topic is about, else the one named after the business, else no price. */
 function ownOption(pack: TablePack): Option {
   const offerings = pack.profile?.knowledge?.offerings ?? [];
@@ -193,7 +200,7 @@ function ownOption(pack: TablePack): Option {
   const own = new Set([pack.business.name ?? "", (pack.business.domain || "").split(".")[0] ?? ""].map((name) => name.trim().toLowerCase()).filter(Boolean));
   const listed = offerings.filter((offering) => offering.prices.some(isPrice));
   const priced = listed.filter((offering) => shared(offering) > 0).sort((left, right) => shared(right) - shared(left))[0] ?? listed.find((offering) => own.has(offering.name.trim().toLowerCase()));
-  const price = priced?.prices.find(isPrice);
+  const price = lowestOf((priced?.prices ?? []).filter(isPrice), rateOf);
   const described = priced !== undefined && priced.features.length > 0 ? priced : offerings.find((offering) => offering.features.length > 0);
   return {
     domain: pack.business.domain,
@@ -226,12 +233,12 @@ function rivalOption(pack: TablePack, domain: string): Option {
   const pricing = claims.filter((claim) => claim.kind === CLAIM_KIND.pricing);
   // A figure as its page states it; else, where the page says the price is agreed with the vendor,
   // that — never a pricing-page line that states neither ("Trusted by 3000+ brands"). Of several
-  // figures the one the page starts from, its pricing page's over any other's. With none, a line
+  // figures the lowest it charges, its pricing page's over any other's. With none, a line
   // about one plan ("Enterprise: custom") names the plan that is priced on request.
   const current = pricing.filter((claim) => PRICE_RE.test(claim.passage) && !RETIRED_RE.test(claim.passage));
   const listed = current.filter((claim) => PRICE_PAGE_RE.test(claim.url));
   const figures = listed.length > 0 ? listed : current;
-  const priced = [...figures.filter((claim) => FROM_RE.test(claim.passage)), ...figures].find((claim) => priceOf(pack, claim.passage, rivalName(pack, domain), claim.plan) !== undefined);
+  const priced = lowestOf([...figures.filter((claim) => FROM_RE.test(claim.passage)), ...figures].filter((claim) => priceOf(pack, claim.passage, rivalName(pack, domain), claim.plan) !== undefined), claimRate);
   const custom = priced === undefined ? (pricing.find((claim) => CUSTOM_RE.test(claim.passage) && !ONE_PLAN_RE.test(claim.passage)) ?? pricing.find((claim) => ONE_PLAN_RE.test(claim.passage))) : undefined;
   const onRequest = custom === undefined ? undefined : (custom.plan ?? ONE_PLAN_RE.exec(custom.passage)?.[0]);
   // What it does: said of the product by name, on a page that is not its

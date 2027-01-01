@@ -385,7 +385,6 @@ export function pageParts(first: string = CLEAN_MARKDOWN, over: Partial<PagePart
     ],
     closing: "Count your seats before you choose a plan.",
     faq: [],
-    updated: "",
     ...over,
   };
 }
@@ -397,6 +396,7 @@ export function partsFromPage(
 ): PageParts {
   const parts = pageParts(page.bodyMarkdown, {}, topic);
   return {
+    plan: { reader: "A buyer", answer: "Count the seats.", outline: [], onlyUs: "" },
     ...parts,
     slug: page.slug,
     description: page.description,

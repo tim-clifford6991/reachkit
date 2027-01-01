@@ -7,7 +7,8 @@
 // Links elsewhere are the hard rules' business. The result is the stored body, so every surface reads one string.
 import { CROSS_LINKS } from "@/lib/config/constants";
 import { hostOf } from "@/lib/host";
-import { saysWhen, whenSaid, type ProseRuleInputs } from "../rules/prose";
+import type { Language } from "@/lib/locale/locales";
+import { saysWhen, whenSaid } from "../rules/when-said";
 import { splitSentences } from "../rules/text";
 import { onSite, urlKey, type LinkTarget } from "./select";
 import { isSlogan, linkTextProblem, linkWords, resembles, sameWord, widenNumberLinks } from "./text";
@@ -34,7 +35,7 @@ export function applyLinks(
     /** The site's other live pages: one the body names ("our … page") is linked there. */
     live?: readonly { url: string; label: string }[];
     /** The older time-sensitive sources: a link to one is followed by its date, in the page's language, where its sentence says none. */
-    dated?: Required<Pick<ProseRuleInputs, "dated" | "language">>;
+    dated?: { dated: readonly { url: string; ageAt: string }[]; language: Language };
   }
 ): string {
   const chosen = new Map<string, LinkTarget>();

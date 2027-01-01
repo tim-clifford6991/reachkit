@@ -8,7 +8,7 @@ import { writePageDate } from "@/lib/publish/render/byline";
 import { isSourcesHeading } from "@/lib/publish/render/made";
 import { urlKey } from "../links/select";
 import { isPlaceholderCell } from "../rules/cells";
-import { whenSaid } from "../rules/prose";
+import { whenSaid } from "../rules/when-said";
 import { linksOf, renderOf } from "../rules/text";
 import { sourceDate, type ClaimDates } from "./dated";
 

@@ -24,6 +24,7 @@ import type { MarketConclusion } from "@/lib/market/infer/types";
 import type { ListicleHeld } from "../templates/listicle";
 import { readingInForce } from "./market";
 import { demoStatements } from "../rules/demo";
+import { lapsedOffers } from "./lapsed";
 import { promptProfile, type PromptProfile } from "./profile-block";
 
 export interface ConfirmedForWriting {
@@ -41,6 +42,8 @@ export interface ConfirmedForWriting {
   readonly buyers: string | null;
   /** The founder's own wording of what the business does; `null` where they gave none. */
   readonly job: string | null;
+  /** What names a free offer that may be over (`./lapsed.ts`). */
+  readonly lapsed: readonly RegExp[];
 }
 
 /** What a site with nothing read and nothing refused looks like. The prompt with no profile, and
@@ -51,6 +54,7 @@ const NOTHING_CONFIRMED: ConfirmedForWriting = Object.freeze({
   neverRepeat: Object.freeze([]),
   buyers: null,
   job: null,
+  lapsed: Object.freeze([]),
 });
 
 /**
@@ -96,6 +100,7 @@ export async function confirmedForWriting(a: {
     neverRepeat: [...off, ...demoStatements(examples)],
     buyers: readings.edits.answers.buyers ?? null,
     job: readings.edits.job,
+    lapsed: lapsedOffers(readings.knowledge, [readings.edits.job, readings.edits.answers, readings.edits.own, readings.edits.added.products]),
   };
 }
 

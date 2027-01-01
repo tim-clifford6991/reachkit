@@ -103,9 +103,15 @@ export function belongs(question: string, target: string, language: Language, pl
 }
 export const holds = (topic: ReadonlySet<string>, text: string, language: Language, said = topicStems(text, language)): boolean => topic.size > 0 && [...topic].filter((word) => said.has(word)).length * 2 >= topic.size;
 
-/** Each site's first page before any site's second, otherwise in their order: two slots go to two sites wherever two are read. */
-export function bySite<T extends { url: string }>(pages: readonly T[], seen = new Map<string, number>()): T[] {
-  return pages.map((page) => ({ page, nth: seen.set(siteOf(page.url), (seen.get(siteOf(page.url)) ?? -1) + 1).get(siteOf(page.url))! })).sort((x, y) => x.nth - y.nth).map(({ page }) => page);
+/** The sources with each owner once, by its site and by its name. */
+export function byOwner<T extends { url: string; owner: string }>(sources: readonly T[]): T[] {
+  const seen = new Set<string>();
+  return sources.filter((source) => {
+    const marks = [siteOf(source.url), nameLetters(source.owner)].filter((mark) => mark !== "");
+    const known = marks.some((mark) => seen.has(mark));
+    for (const mark of marks) seen.add(mark);
+    return !known;
+  });
 }
 
 /** The tier the claims call's label gives a page's claim; a study is `original` only for the page's own finding. */

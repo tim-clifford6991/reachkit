@@ -20,6 +20,7 @@
 import { VOICE } from "@/lib/config/constants";
 import type { Language } from "@/lib/locale/locales";
 import type { ContentType } from "@/lib/opportunities/content-type";
+import type { LengthRange } from "../length";
 
 export const WRITING_VOICES = ["ours", "guide", "short"] as const;
 export type WritingVoice = (typeof WRITING_VOICES)[number];
@@ -92,7 +93,7 @@ export function chooseVoice(a: {
 }
 
 /** The words a page in this voice is held to, where the voice sets them. */
-export function voiceLength(voice: PageVoice | undefined): { floor: number; target: number; ceiling: number } | null {
+export function voiceLength(voice: PageVoice | undefined): LengthRange | null {
   return voice?.voice === "short" ? { ...VOICE.short.words } : null;
 }
 

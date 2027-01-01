@@ -7,9 +7,3 @@
 | unsafe_markup | passed | — |
 | traceable_numerals | passed | — |
 | first_block_answers | passed | — |
-| plain_prose | passed | — |
-| standalone_lead | warns {"headings":["What are the filing options and their limits?","What does a missed deadline look like in practice?"]} | — |
-
-## What the fix call is told
-
-Nothing: the page passes.

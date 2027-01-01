@@ -15,7 +15,7 @@ const { INFERENCE_MAX_OUTPUT_TOKENS } = await import("../../src/lib/config/const
 it.each([["max_tokens", "cut_off"], ["refusal", "refusal"]])("stop_reason %s: one call, a schema-valid answer refused, logged %s", async (stop, kind) => {
   const log = vi.spyOn(console, "log").mockImplementation(() => {});
   createMock.mockReset().mockResolvedValue({ ...toolUseMessage({ page: "half" }, 100, 8192, "generate_fix"), stop_reason: stop });
-  const got = await llm(fakeCostContext().ctx, { site: "generate.fix", tier: "writer", input: { page: "p" }, schema: z.object({ page: z.string() }) });
+  const got = await llm(fakeCostContext().ctx, { site: "generate.write_free", tier: "writer", input: { page: "p" }, schema: z.object({ page: z.string() }) });
   expect(createMock).toHaveBeenCalledTimes(1);
   expect(got).toMatchObject({ kind: "unmeasured", reason: "undeterminable" });
   const lines = log.mock.calls.map(([line]) => JSON.parse(String(line)) as Record<string, unknown>);

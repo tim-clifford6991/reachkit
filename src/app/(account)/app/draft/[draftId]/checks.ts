@@ -41,9 +41,6 @@ export const CHECKS = Object.freeze({
   title: { key: "draft.checks.rule.title" },
   first_block_answers: { key: "draft.checks.rule.first-block-answers" },
   required_blocks: { key: "draft.checks.rule.required-blocks" },
-  distinct_headings: { key: "draft.checks.rule.distinct-headings" },
-  plain_prose: { key: "draft.checks.rule.plain-prose" },
-  standalone_lead: { key: "draft.checks.rule.standalone-lead" },
 } as const satisfies Record<HardRule, { key: CopyKey }>);
 
 /** A merged rule's failed row says the kind that fired (`RecordedChecks.kinds`). */

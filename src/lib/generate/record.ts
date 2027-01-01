@@ -152,7 +152,7 @@ const RENAMED: Readonly<Record<string, readonly [HardRule, Readonly<Record<strin
   honest_row: ["required_blocks", { block: "business_row" }], title_figure: ["traceable_numerals", {}],
 });
 
-const RETIRED: ReadonlySet<string> = new Set(["no_invented_people", "no_invented_test", "no_invented_provenance"]);
+const RETIRED: ReadonlySet<string> = new Set(["no_invented_people", "no_invented_test", "no_invented_provenance", "distinct_headings", "plain_prose", "standalone_lead"]);
 
 /** A failed rule's kind as the Checks list names it: a merged rule's `kind`, demo text, or a comparison's missing row. */
 function kindOf(failure: RuleFailure): [HardRule, string][] {

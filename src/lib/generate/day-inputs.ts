@@ -17,7 +17,7 @@ import { generateStore, type SiteFacts } from "./store";
 
 /** `value` without each listed text, or item by its text, that `lasts` refuses. */
 function lastingOnly<T>(value: T, lasts: (text: string) => boolean): T {
-  if (Array.isArray(value)) return value.filter((item) => lasts(typeof item === "string" ? item : String((item as { text?: unknown } | null)?.text ?? ""))).map((item) => lastingOnly(item, lasts)) as T;
+  if (Array.isArray(value)) return value.filter((item) => lasts(typeof item === "string" ? item : String((item as { text?: unknown; name?: unknown } | null)?.text ?? (item as { name?: unknown } | null)?.name ?? ""))).map((item) => lastingOnly(item, lasts)) as T;
   return typeof value === "object" && value !== null ? (Object.fromEntries(Object.entries(value).map(([key, held]) => [key, lastingOnly(held, lasts)])) as T) : value;
 }
 
@@ -30,9 +30,9 @@ export async function dayInputs(a: { siteId: string; site: SiteFacts; report: St
   const said = await confirmedForWriting({ siteId: a.siteId, domain: site.domain, market: site.market?.current ?? null });
   // The page is researched and written in the site's own country and language.
   const locale = await writingLocale(a.siteId);
-  // A price that ends this week is given to no new page: it would be wrong within days.
+  // A price that ends this week is given to no new page: it would be wrong within days. Nor is a free offer that may be over.
   const ending = await endingPrices(a.siteId, new Date());
-  const lasting = (text: string) => !ending.some((change) => undatedPrice(text, change, locale.language));
+  const lasting = (text: string) => !ending.some((change) => undatedPrice(text, change, locale.language)) && !said.lapsed.some((offer) => offer.test(text));
   const confirmed = { ...said, profile: lastingOnly(said.profile, lasting) };
   // The voice the customer fixed in Settings, where they did.
   const writingVoice = await store.writingVoice(a.siteId);
@@ -86,5 +86,5 @@ export async function dayInputs(a: { siteId: string; site: SiteFacts; report: St
   // that fails (`null`) offers them as before.
   const livePages = await store.livePages(a.siteId).catch(() => null);
 
-  return { ruleInputs, confirmed, locale, writingVoice, writingFor, category, known, linksFor, sitePages, facts, demoPhrases, livePages };
+  return { ruleInputs, confirmed, locale, writingVoice, writingFor, category, known, linksFor, sitePages, facts, demoPhrases, livePages, lasting };
 }

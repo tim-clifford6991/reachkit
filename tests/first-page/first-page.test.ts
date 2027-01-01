@@ -51,11 +51,12 @@ const ANSWERS: Record<string, unknown> = {
   },
   "first-page_names": { names: ["Konditorei Tann", "Erfunden"] },
   "first-page_write": {
+    plan: { reader: "", answer: "", outline: [], onlyUs: "" },
     slug: "torten", description: "Mühlenbrot in Ottersbach backt Hochzeitstorten auch glutenfrei, ab 180 Euro für zwei Etagen. Kommen Sie in der Mühlgasse 4 vorbei.",
     answer: ANSWER,
     takeaways: [`Sie finden uns in der [Mühlgasse 4](${HOME}).`, `Wir backen seit 1987 [mit der Hand](${HOME}).`],
     sections: [{ key: "what", heading: HEADING, body: `${JOINED} Eine Hochzeitstorte mit zwei Etagen gibt es bei uns [auch glutenfrei](${CAKES}). Der Preis beginnt bei 180 Euro. ${LEAP}\n\n${MOST}` }, { key: "visit", heading: ORDER, body: "Eine Torte bestellen Sie bei uns in der Mühlgasse 4." }],
-    closing: `Besuchen Sie uns [in der Mühlgasse](${HOME}).`, faq: [], updated: "",
+    closing: `Besuchen Sie uns [in der Mühlgasse](${HOME}).`, faq: [],
     first: { facts: [{ says: "Der Preis beginnt bei 180 Euro.", words: LAST, url: HOME }, { says: "Wir liefern überall hin.", words: "Wir liefern jeden Morgen.", url: HOME }], missing: ["Wie lange vorher man bestellt"] },
   },
 };
@@ -78,7 +79,7 @@ const checked = (sent: string) => ({
   })),
 });
 
-const world = vi.hoisted(() => ({ calls: [] as string[], down: new Set<string>(), unknown: [] as string[], harmful: [] as string[], whole: {} as object, skips: 0, adds: "", answer: "", restores: false, clean: false, covered: false, speaks: {} as Record<string, string>, broken: 0, held: {} as Record<string, object>, looks: Infinity, tokens: 6000, mends: true, slow: false, wwwOnly: false, market: {} as object, asked: [] as string[], signals: new Set<AbortSignal | undefined>(), free: 0, cents: 0, ledger: new Map<string, unknown>(), online: true, prompts: {} as Record<string, { system: string; user: string }> }));
+const world = vi.hoisted(() => ({ calls: [] as string[], down: new Set<string>(), unknown: [] as string[], harmful: [] as string[], whole: {} as object, skips: 0, adds: "", answer: "", mends: false, clean: false, covered: false, speaks: {} as Record<string, string>, broken: 0, held: {} as Record<string, object>, looks: Infinity, tokens: 6000, wwwOnly: false, market: {} as object, asked: [] as string[], signals: new Set<AbortSignal | undefined>(), free: 0, cents: 0, ledger: new Map<string, unknown>(), online: true, prompts: {} as Record<string, { system: string; user: string }> }));
 
 /** Whose words each fact is: the business's, but for those the case names; `""` is left out. */
 const speakers = ({ speaks }: { speaks?: { properties: object } }) =>
@@ -87,13 +88,12 @@ vi.mock("@anthropic-ai/sdk", () => ({
   default: class {
     messages = {
       create: async (request: { system: string; messages: { content: string }[]; tools: { name: string; input_schema: { properties: object } }[] }) => {
-        const name = request.tools[0]!.name, sent = request.messages[0]!.content, fixing = sent.includes(`"fix":`);
+        const name = request.tools[0]!.name, sent = request.messages[0]!.content;
         world.calls.push(name);
         world.prompts[name] = { system: request.system, user: sent };
-        if (world.slow && name === "first-page_check") vi.spyOn(Date, "now").mockReturnValue(Date.now() + 3_600_000);
-        if (world.down.has(name) || (name === "first-page_check" && --world.looks < 0) || (fixing && world.down.has("fix"))) throw new Error("unavailable");
+        if (world.down.has(name) || (name === "first-page_check" && --world.looks < 0)) throw new Error("unavailable");
         const writing = JSON.stringify(ANSWERS["first-page_write"]).replace(MOST, `${MOST}${world.adds}`);
-        const written = { ...JSON.parse(world.clean || (fixing && world.mends) ? writing.replace(` ${LEAP}`, "") : writing), ...(world.answer === "" || (fixing && world.restores) ? {} : { answer: world.answer }), ...(name === "first-page_write" && --world.broken >= 0 ? { takeaways: `["Sie finden uns "hier"."]` } : {}) };
+        const written = { ...JSON.parse(world.clean ? writing.replace(` ${LEAP}`, "") : writing), ...(world.answer === "" || (world.mends && sent.includes('"refused"')) ? {} : { answer: world.answer }), ...(name === "first-page_write" && --world.broken >= 0 ? { takeaways: `["Sie finden uns "hier"."]` } : {}) };
         const verdicts = (ANSWERS["first-page_judge"] as { verdicts: object[] }).verdicts.map((verdict) => ({ ...verdict, ...(world.covered ? { page: 1, is: "this_need" } : {}) }));
         return { content: [{ type: "tool_use", input: name === "first-page_check" ? checked(sent) : name === "first-page_write" ? written : name === "first-page_judge" ? { verdicts, ...("proof" in request.tools[0]!.input_schema.properties ? { proof: (ANSWERS[name] as { proof: object }).proof } : {}), ...speakers(request.tools[0]!.input_schema.properties) } : ANSWERS[name] }], stop_reason: "tool_use", usage: { input_tokens: world.tokens, output_tokens: 1500 } };
       },
@@ -161,7 +161,7 @@ const run = (a: Partial<FirstPageInput> = {}) =>
   firstPage({ scanId: "row", website: "muehlenbrot-beispiel.de", upTo: "page", saved, save: async (kept) => void (saved = stored(kept)), onStage: async (stage) => void stages.push(stage), ...a });
 
 beforeEach(() => {
-  Object.assign(world, { calls: [], free: 0, cents: 0, online: true, prompts: {}, unknown: [], harmful: [], whole: {}, skips: 0, adds: "", answer: "", restores: false, clean: false, covered: false, speaks: {} as Record<string, string>, broken: 0, held: {} as Record<string, object>, looks: Infinity, tokens: 6000, mends: true, slow: false, wwwOnly: false, asked: [], signals: new Set() });
+  Object.assign(world, { calls: [], free: 0, cents: 0, online: true, prompts: {}, unknown: [], harmful: [], whole: {}, skips: 0, adds: "", answer: "", clean: false, covered: false, speaks: {} as Record<string, string>, broken: 0, held: {} as Record<string, object>, looks: Infinity, tokens: 6000, mends: false, wwwOnly: false, asked: [], signals: new Set() });
   vi.restoreAllMocks();
   world.down.clear();
   world.ledger.clear();
@@ -178,9 +178,9 @@ describe("the free first page", () => {
     // The passage is found on the page that holds it, whatever address the model gave.
     expect(page.facts).toEqual([{ text: LAST, url: CAKES }]);
     expect(page.bodyMarkdown).toContain("180 Euro");
-    // Every call as its tokens bill it: four of the sonnet tier, two writes and one reading of names.
-    expect(world.cents).toBeCloseTo(4 * 2.7 + 2 * 5.4 + 1.35);
-    // Most is not each: the sentence that made it so was put right, and the one that keeps to it stays.
+    // Every call as its tokens bill it: four of the sonnet tier, one write and one reading of names.
+    expect(world.cents).toBeCloseTo(4 * 2.7 + 5.4 + 1.35);
+    // Most is not each: the sentence that made it so is gone, and the one that keeps to it stays.
     expect(page.bodyMarkdown).not.toContain(LEAP);
     expect(page.bodyMarkdown).toContain(MOST);
     // A question claims nothing, and true statements joined mislead nobody.
@@ -188,7 +188,7 @@ describe("the free first page", () => {
     expect(page.bodyMarkdown).toContain(JOINED);
     expect(world.prompts["first-page_write"]!.user).toContain(LAST);
     // What a stranger can check is handed over where it stands, and what no page says is not.
-    expect(world.prompts["first-page_write"]!.user).toContain(`"proof":[{"from":"${HOME}","text":"${CHECKED}"}]`);
+    expect(world.prompts["first-page_write"]!.user).toMatch(new RegExp(`"proof":\\[\\{"id":"f\\d+","text":"${CHECKED}"\\}\\]`));
     expect(world.prompts["first-page_read"]!.system).not.toContain("Mühlgasse");
     expect(stages.map((stage) => ("done" in stage ? stage.done : stage.at)).filter((stage) => stage !== "asked")).toEqual(["reading", "reading", "read", "question", "written", "checked"]);
   });
@@ -208,47 +208,40 @@ describe("the free first page", () => {
     world.down.clear();
     world.calls = [];
     expect((await run()).kind).toBe("page");
-    // The second write is the fix the check asked for, never the page again.
-    expect(world.calls).toEqual(["first-page_check", "first-page_write", "first-page_check"]);
+    // What the check refused goes in code, never by writing the page again.
+    expect(world.calls).toEqual(["first-page_check", "first-page_check"]);
     world.calls = [];
     expect((await run()).kind).toBe("page");
     expect(world.calls).toEqual([]);
   });
 
-  it("leaves out what still goes too far after its one fix, and gives no page only where the answer does", async () => {
-    const left = async (unknown: string[], fixAnswers = true, more: object = {}) => {
-      Object.assign(world, { mends: false, unknown, harmful: [], adds: "", answer: "", looks: Infinity, tokens: 6000, cents: 0, ...more });
+  it("leaves out what goes too far, and gives no page only where the answer does", async () => {
+    const left = async (unknown: string[], more: object = {}) => {
+      Object.assign(world, { unknown, harmful: [], adds: "", answer: "", looks: Infinity, tokens: 6000, cents: 0, ...more });
       world.ledger.clear();
       saved = null;
-      if (fixAnswers) world.down.clear();
-      else world.down.add("fix");
       const result = await run();
       return result.kind === "page" ? result.page : result;
     };
     const kept = await left([]);
     expect(kept).toMatchObject({ bodyMarkdown: expect.not.stringContaining(LEAP) });
     for (const words of [HEADING, JOINED, MOST, "180 Euro"]) expect(kept).toMatchObject({ bodyMarkdown: expect.stringContaining(words) });
-    expect(await left([], false)).toEqual({ ...kept, chatgpt: expect.anything(), cents: expect.anything(), writtenAt: expect.anything(), draft: expect.anything() });
     // A description that goes too far is the answer's own words instead.
     expect(await left(["Kommen Sie in der Mühlgasse"])).toMatchObject({ description: "Ja, wir von Mühlenbrot backen in Ottersbach auch glutenfreie Hochzeitstorten. Zwei Etagen kosten ab 180 Euro." });
     // Too long an answer for one is never cut before its condition.
     const long = `Ja, wir von Mühlenbrot backen in Ottersbach auch glutenfreie Hochzeitstorten, ab 180 Euro für zwei Etagen, ${"auf Bestellung und nach Absprache, ".repeat(2)}aber nur in einer Backstube, in der auch Weizen liegt.`;
-    expect(await left(["Kommen Sie in der Mühlgasse"], true, { answer: long })).toMatchObject({ description: "" });
+    expect(await left(["Kommen Sie in der Mühlgasse"], { answer: long })).toMatchObject({ description: "" });
     // A line that is only a link is judged, and a harm the judgement names is believed whatever else it says.
-    expect(await left([], true, { adds: `\\n\\n[Ganz ohne Nüsse](${HOME})`, harmful: ["Ganz ohne Nüsse"] })).toMatchObject({ bodyMarkdown: expect.not.stringContaining("Ganz ohne") });
+    expect(await left([], { adds: `\\n\\n[Ganz ohne Nüsse](${HOME})`, harmful: ["Ganz ohne Nüsse"] })).toMatchObject({ bodyMarkdown: expect.not.stringContaining("Ganz ohne") });
     // What is left is judged once more, for it may now say something else; with no money for that there is no page.
-    expect(await left([], true, { adds: `\\n\\n${BOTH}` })).toMatchObject({ kind: "failed", reason: "stopped_by_check" });
-    expect(await left([], true, { looks: 1 })).toMatchObject({ reason: "no_answer", retry: "now" });
-    expect(await left([], true, { cents: 19, tokens: 12_000 })).toMatchObject({ reason: "page_budget_used" });
+    expect(await left([], { adds: `\\n\\n${BOTH}` })).toMatchObject({ kind: "failed", reason: "stopped_by_check" });
+    expect(await left([], { looks: 1 })).toMatchObject({ reason: "no_answer", retry: "now" });
+    expect(await left([], { cents: 19, tokens: 12_000 })).toMatchObject({ reason: "page_budget_used" });
     // A heading that does takes its section with it, and the page needs one of them.
     const headed = await left([ORDER]);
     for (const gone of [ORDER, "Eine Torte bestellen"]) expect(headed).toMatchObject({ bodyMarkdown: expect.not.stringContaining(gone) });
     expect(headed).toMatchObject({ bodyMarkdown: expect.stringContaining("Besuchen Sie uns") });
     for (const needed of [["Ja, wir von Mühlenbrot"], [HEADING, ORDER]]) expect(await left(needed)).toMatchObject({ kind: "failed", reason: "stopped_by_check" });
-    // A fix that was lost, or that there was no time for, is asked again.
-    expect(await left([HEADING, ORDER], false)).toMatchObject({ reason: "no_answer", retry: "now" });
-    world.slow = true;
-    expect(await left([HEADING, ORDER])).toMatchObject({ reason: "no_answer", retry: "now" });
   });
 
   it("counts a sentence the judgement leaves out as a page not judged", async () => {
@@ -312,26 +305,29 @@ describe("the free first page", () => {
     // Any sentence of it counts, however the answer is set out, and so does an answer that is not there.
     expect(await wanting("Ja, das backen wir.\n\n- Zwei Etagen kosten ab 180 Euro.\n- Auch vegan.", ["Auch vegan."])).toMatchObject({ kind: "failed", reason: "stopped_by_check" });
     for (const none of [" ", "– … !", "**\u200b**"]) expect(await wanting(none)).toMatchObject({ kind: "failed", reason: "stopped_by_check" });
-    expect(world.calls.filter((call) => call === "first-page_check").length).toBe(4);
+    expect(world.calls.filter((call) => call === "first-page_check").length).toBe(2);
   });
 
   it.each([
-    ["is missing", "…", 1],
-    ["states a figure no page holds", `${ANSWER} Dazu gehören 9371 Rosen.`, 2],
-    ["opens on one", `Unsere 9371 Torten sind glutenfrei. ${ANSWER}`, 2],
-    ["is a note on what the writer was given", `${ANSWER} The facts available do not say more.`, 1],
-  ])("sends a short answer that %s to the one fix call, and never shortens it", async (_, answer, checks) => {
-    const bought = async (more: object) => {
-      Object.assign(world, { clean: true, answer, calls: [], cents: 0, ...more });
-      world.ledger.clear();
-      saved = null;
-      const result = await run();
-      return { result, looks: world.calls.filter((call) => call === "first-page_check").length, writes: world.calls.filter((call) => call === "first-page_write").length };
-    };
-    const mended = await bought({ restores: true });
-    expect(mended).toMatchObject({ result: { kind: "page", page: { bodyMarkdown: expect.stringContaining(`:::answer\n${ANSWER}\n:::`) } }, looks: checks, writes: 2 });
-    expect(mended.result.kind === "page" && mended.result.page.cents).toBeLessThanOrEqual(CAPS.FIRST_PAGE_C);
-    expect(await bought({ restores: false })).toMatchObject({ result: { kind: "failed", reason: "stopped_by_check" }, writes: 2 });
+    ["states a figure no page holds", `${ANSWER} Dazu gehören 9371 Rosen.`],
+    ["is a note on what the writer was given", `${ANSWER} The facts available do not say more.`],
+  ])("gives no page where the short answer %s, for one is never cut", async (_, answer) => {
+    Object.assign(world, { clean: true, answer });
+    expect(await run()).toMatchObject({ kind: "failed", reason: "stopped_by_check" });
+    // Asked for once more, with why, and never a third time.
+    expect(world.calls.filter((call) => call === "first-page_write")).toHaveLength(2);
+    world.ledger.clear();
+    Object.assign(world, { mends: true, cents: 0 });
+    saved = null;
+    // No time left for it in this run: the next one asks for it, and buys the first draft no second time.
+    const late = vi.spyOn(Date, "now").mockImplementation(() => new Date().getTime() + (world.calls.includes("first-page_check") || world.calls.filter((call) => call === "first-page_write").length > 2 ? 200_000 : 0));
+    world.calls.length = 0;
+    world.calls.push("first-page_write", "first-page_write");
+    expect(await run()).toMatchObject({ reason: "no_answer", retry: "now" });
+    late.mockRestore();
+    world.calls.length = 0;
+    expect(await run()).toMatchObject({ kind: "page" });
+    expect(world.calls.filter((call) => call === "first-page_write")).toHaveLength(1);
   });
 
   it("keeps a short answer that runs over its words whole, its last condition with it", async () => {
@@ -417,7 +413,7 @@ describe("the free first page", () => {
   });
 
   it("hands the writer the site's proof, and links no page with next to nothing on it", async () => {
-    const { briefOf } = await import("@/lib/first-page/page"), { templateOf } = await import("@/lib/generate/templates");
+    const { briefOf } = await import("@/lib/first-page/page");
     const page = (path: string, text: string) => ({ url: `${HOME}${path}`, title: path || "Mühlenbrot", h1: "", text, readAt: "2026-12-28T00:00:00Z" });
     const site = { domain: "muehlenbrot-beispiel.de", name: "Mühlenbrot", locale: { country: "DE", language: "de" }, countryRead: true, examples: [], pages: [page("", `${LAST} Auch: Reparatur. Register: Handwerk.`), page("products", "Produkte\nSuche"), page("services", LAST.repeat(4)), page("kontakt", "Rufen Sie an."), page("preise", "Torte 180 Euro"), page("reparatur", LAST.repeat(4)), page("aktuelles", LAST.repeat(4)), page("register", LAST.repeat(4)), page("booking", "Buchen"), page("pruefung", CHECKED)] } as unknown as Parameters<typeof briefOf>[0];
     const chosen = { question: QUESTION, title: TITLE, passages: [{ url: HOME, words: LAST }], nextQuestions: [], laterQuestions: [], business: { name: "Mühlenbrot", domain: site.domain, country: "DE", language: "de", town: null, category: "Bäckerei", sells: ["Torten"], competitors: [], tone: null } } as unknown as Parameters<typeof briefOf>[1];
@@ -425,7 +421,6 @@ describe("the free first page", () => {
     const none = made(), some = made([{ url: `${HOME}pruefung`, words: CHECKED }]);
     expect(none.links.map((link) => link.url.slice(HOME.length)).sort()).toEqual(["", "booking", "kontakt", "preise", "reparatur", "services"]);
     // A page those the writer reads name is linked for itself; one nobody names is not, nor a sign-up page.
-    // With no proof the page has no place for any; with some, the offering page's own section.
     expect(none.profile!.knowledge).toBeUndefined();
     expect(some.profile!.knowledge!.proof).toEqual([{ text: CHECKED, from: `${HOME}pruefung` }]);
     // Proof is whole words and numbers, also where a script sets no spaces; a fact is found as before.
@@ -433,8 +428,6 @@ describe("the free first page", () => {
     const on = (text: string, words: string, whole = true) => found({ url: HOME, words }, [{ url: HOME, text }], whole)?.words ?? null;
     for (const [text, words] of [["We are unregistered.", "registered"], ["We are non-registered.", "registered"], ["Rated 4.5 stars", "5 stars"], ["Rated 4.8", "Rated 4"]] as const) expect([on(text, words), on(text, words, false)]).toEqual([null, words]);
     expect([on("unregistered, now registered.", "registered"), on("当店は東京都の認定店です。", "東京都")]).toEqual(["registered", "東京都"]);
-    const keys = (pack: typeof none) => templateOf(pack).sections.map((section) => section.key);
-    expect([keys(none), keys(some)]).toEqual([["what", "price", "visit", "next"], ["what", "price", "visit", "proof", "next"]]);
   });
 
   it("counts a question as answered only by a page there for that need, and takes the one no page comes near first", async () => {
@@ -536,19 +529,6 @@ describe("the free first page", () => {
     for (const [key, kept] of world.ledger) if (key.startsWith("first-page.write")) world.ledger.set(key, { ...(kept as object), parseOutcome: "success", value: { takeaways: "[" } });
     expect((await run()).kind).toBe("page");
     expect(world.cents).toBeLessThanOrEqual(CAPS.FIRST_PAGE_C);
-  });
-
-  it("sends a short answer far over its words to the fix once, and gives the page whatever comes back", async () => {
-    const answer = `Ja, wir von Mühlenbrot backen in Ottersbach auch glutenfreie Hochzeitstorten${", auf Bestellung und nach Absprache mit Ihnen".repeat(14)}.`;
-    const writes = () => world.calls.filter((call) => call === "first-page_write").length;
-    for (const more of [{ restores: true }, {}, { down: new Set(["fix"]) }, { looks: 1, restores: true }]) {
-      Object.assign(world, { clean: true, restores: false, looks: Infinity, down: new Set(), answer, calls: [], cents: 0, ...more });
-      world.ledger.clear();
-      saved = null;
-      expect(await run()).toMatchObject({ kind: "page", page: { bodyMarkdown: expect.stringContaining(`:::answer\n${"restores" in more && !("looks" in more) ? ANSWER : answer}\n:::`) } });
-      expect(writes()).toBe(2);
-    }
-    world.down = new Set();
   });
 
   it("reads a website that opens on www alone from there, its own sitemap too, and records that address with the visitor's words", async () => {

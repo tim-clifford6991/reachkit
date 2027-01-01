@@ -67,30 +67,6 @@ export const DE: LanguagePack = {
   language: "de",
   joinsWords: true,
   nounCapitals: { polite: /^(?:sie|ihnen|ihr(?:e[mnrs]?)?)$/ },
-  machine: {
-    tells: [
-      { pattern: "not-only", re: /(?<!\p{L})nicht nur [^.!?;]{2,120}?,? sondern auch(?!\p{L})/giu },
-      { pattern: "moreover", re: /(?<!\p{L})darüber hinaus(?!\p{L})/giu },
-      { pattern: "sums-up", re: /(?<!\p{L})zusammenfassend(?!\p{L})/giu },
-      { pattern: "worth-noting", re: /(?<!\p{L})es ist wichtig,? zu (?:beachten|wissen|verstehen)(?!\p{L})/giu },
-      { pattern: "todays-world", re: /(?<!\p{L})in der heutigen (?:[\p{L}-]+ ){0,3}[\p{L}-]*welt(?!\p{L})/giu },
-      { pattern: "key-role", re: /(?<!\p{L})spiel(?:t|en|te|ten) (?:[\p{L}]+ )?eine (?:entscheidende|zentrale) rolle(?!\p{L})/giu },
-      { pattern: "dive-in", re: /(?<!\p{L})tauchen (?:wir|sie) (?:[\p{L}]+ ){0,4}ein(?!\p{L})/giu },
-      { pattern: "stock-word", word: true, re: /(?<!\p{L})(?:nahtlos|maßgeschneidert|ganzheitlich)\p{Ll}*/giu },
-    ],
-    avoid: [
-      '"nicht nur …, sondern auch"',
-      '"darüber hinaus"',
-      'an ending that sums up: "zusammenfassend"',
-      '"es ist wichtig zu beachten"',
-      '"in der heutigen … Welt"',
-      '"spielt eine entscheidende Rolle", "spielt eine zentrale Rolle"',
-      '"tauchen wir ein"',
-      '"nahtlos", "maßgeschneidert", "ganzheitlich"',
-      "three items in a row where one or two would do",
-      "a label repeated down a list (\"– Ergebnis:\", \"Warum das wichtig ist:\")",
-    ],
-  },
   pages: {
     paths: {
       legal: ["datenschutz", "datenschutzerklaerung", "datenschutzerklärung", "agb", "widerruf", "widerrufsbelehrung", "widerrufsrecht", "rechtliches", "nutzungsbedingungen", "haftungsausschluss", "barrierefreiheitserklaerung", "barrierefreiheitserklärung"],
