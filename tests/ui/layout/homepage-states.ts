@@ -42,7 +42,7 @@ const live = (): unknown =>
       `update destinations set health = 'ok', hostname_state = 'live' where site_id = '${siteId}';`
   );
 
-const state = (name: string, path: string, draws: Readonly<Record<string, number>>, more: { before?: () => void; host?: string } = {}) => ({ name, path, cookie: getHomepageAccountCookie, draws, open: narrow(name.replaceAll(" ", "-")), ...more });
+const state = (name: string, path: string, draws: Readonly<Record<string, number>>, more: { before?: () => void; host?: string } = {}) => ({ name, path, cookie: getHomepageAccountCookie, draws, open: narrow(`${path} ${name}`.replace(/[^a-z]+/g, "-").replace(/^-/, "")), ...more });
 
 export const HOMEPAGE_STATES = [
   state("homepage setup", "/setup", { [byTestId("setup-business")]: 1, [byTestId("setup-onwards")]: 1 }),
