@@ -85,6 +85,7 @@ export const PUBLISH_COPY = Object.freeze({
    * the first word is bold, and one key would make the bold a matter of where a full stop happens
    * to fall. */
   "publish.veto.done.line": "This page won’t go live.",
+  "publish.veto.done.line.update": "Your live page stays as it is.",
   /** The pill on the stopped page in the accent half. */
   "publish.veto.panel.stopped": "Won’t go live",
   "publish.veto.alreadyUsed": "This link was already used. The page is stopped.",

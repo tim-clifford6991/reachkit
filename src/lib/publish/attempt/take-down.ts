@@ -75,6 +75,8 @@ async function stop(a: Press): Promise<TakeDownResult> {
   const settled = await moveAll([down.draft_id, ...replaced], "unpublished", by, { at, reason: TAKE_DOWN_REASON });
   // After the move, never undoing it: the page is down whether or not these rows are written.
   try {
+    const { endResearch } = await import("@/lib/fact-changes/stop");
+    await endResearch({ siteId: row.site_id, from: [down.draft_id, ...replaced], by, at, reason: TAKE_DOWN_REASON });
     const topics = await opportunitiesOf([down.draft_id, ...replaced]);
     await stopRefreshesOf(row.site_id, row.live_url, topics, by, at);
     await dropTopics(topics);

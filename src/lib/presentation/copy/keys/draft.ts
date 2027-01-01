@@ -18,6 +18,7 @@ export const DRAFT_COPY = Object.freeze({
   // optional slot: a page whose moment the screen does not hold is told the
   // truth about that rather than a blank where a time should be.
   "draft.answer.veto": "Stopped. This page won’t go live.",
+  "draft.answer.veto.update": "Stopped. Your live page stays as it is.",
   "draft.answer.put-live": "Done. This page now goes live on its own.",
   "draft.answer.refused": "That didn’t work, so the page is unchanged. Try again.",
 

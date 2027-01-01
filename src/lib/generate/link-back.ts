@@ -1,4 +1,4 @@
-// SPEC §7 *A live page changes four ways only*: a live page gains one link to another (`./link-plan`), at 0¢. Code copies
+// SPEC §7 *A live page changes five ways only*: a live page gains one link to another (`./link-plan`), at 0¢. Code copies
 // the live version and links the words that already name the other page, or adds a line to the page's See also list. The
 // version enters review undated, as a fact's correction does.
 import { LINK_BACKS_A_RUN } from "@/lib/config/constants";
@@ -18,6 +18,7 @@ import { linkPlan, withLink } from "./link-plan";
 import { siteSets, versionAt0, type RecheckWorld } from "./recheck";
 import { linksOf } from "./rules/text";
 import { generateStore } from "./store";
+import { waitingFrom } from "./unlink-gone";
 
 const BY: Actor = { kind: "system", job: "draft/links" };
 
@@ -36,12 +37,12 @@ export async function addLinkBacks(a: { siteId: string; now: Date }): Promise<st
   const { created } = await persist({ candidates: linkPlan(pages, { at: a.now, busy: new Map(waiting.map((row) => [addressKey(row.targetRef), linkOf(row)])), tried: new Set(tried) }) });
   const rows = [...waiting.filter((row) => linkBackOf(row) !== null), ...created];
   if (rows.length === 0) return [];
-  const [site, report, holdAt] = await Promise.all([store.siteFacts(a.siteId), store.latestReport(a.siteId), holdsOf(a.siteId)]);
+  const [site, report, holdAt, versioned] = await Promise.all([store.siteFacts(a.siteId), store.latestReport(a.siteId), holdsOf(a.siteId), waitingFrom(a.siteId)]);
   if (site === null || report === null) return [];
   const sets = await siteSets(a.siteId, site, report);
   const entered: string[] = [];
   for (const row of rows.slice(0, LINK_BACKS_A_RUN)) {
-    const draftId = await addLink({ ...a, row, pages, holdAt, sets }).catch((error: unknown) => (log(a.siteId, row, error instanceof Error ? error.message : "error"), null));
+    const draftId = await addLink({ ...a, row, pages, holdAt, versioned, sets }).catch((error: unknown) => (log(a.siteId, row, error instanceof Error ? error.message : "error"), null));
     if (draftId !== null) entered.push(draftId);
   }
   return entered;
@@ -49,11 +50,13 @@ export async function addLinkBacks(a: { siteId: string; now: Date }): Promise<st
 
 const log = (siteId: string, row: Opportunity, why: string): void => console.log(JSON.stringify({ event: "link_not_added", siteId, opportunityId: row.id, url: row.targetRef, why }));
 
-async function addLink(a: { siteId: string; now: Date; row: Opportunity; pages: readonly OwnLivePage[]; holdAt: Awaited<ReturnType<typeof holdsOf>>; sets: Omit<RecheckWorld, "opportunity" | "now"> }): Promise<string | null> {
+async function addLink(a: { siteId: string; now: Date; row: Opportunity; pages: readonly OwnLivePage[]; holdAt: Awaited<ReturnType<typeof holdsOf>>; versioned: ReadonlySet<string>; sets: Omit<RecheckWorld, "opportunity" | "now"> }): Promise<string | null> {
   const store = generateStore(), opportunities = opportunityStore(), url = a.row.targetRef, link = linkBackOf(a.row)!;
   const ended = async (why: string): Promise<null> => (log(a.siteId, a.row, why), await opportunities.markDone(a.row.id), null);
   const [live, newer] = await Promise.all([store.liveVersionAt(a.siteId, url), store.liveVersionAt(a.siteId, link.url)]);
   if (live === null || newer === null) return ended("not_live");
+  // Another version of these words still waits: the link is made on what follows it.
+  if (a.versioned.has(live.draft.id)) return null;
   const { transition } = await import("@/lib/publish/machine");
   const waiting = await waitingVersion(a.siteId, live.draft.id);
   if (waiting === "not_live") return ended("not_live");

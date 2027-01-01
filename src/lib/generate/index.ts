@@ -42,7 +42,7 @@ import { isNewPage, liveStanding, repeatsLivePage, type LiveAnswer } from "@/lib
 import { intentFor } from "@/lib/opportunities/intent";
 import { GAVE_UP, openDayCost } from "./cost";
 import { readRecordedRules, stops } from "./record";
-import { dayTypes, researchFor } from "./research-queue";
+import { asLive, dayTypes, researchFor, type LiveArticle } from "./research-queue";
 import { dayInputs } from "./day-inputs";
 import type { LinkTarget } from "./links/select";
 import { generateDraft, targetSearches } from "./pipeline";
@@ -205,6 +205,22 @@ export async function generateDayPage(a: {
   }
 }
 
+/** SPEC §7: a live page researched and written again on its own topic, as a new version of it. It moves no topic. */
+export async function rewriteLivePage(a: { siteId: string; live: LiveArticle }): Promise<DayPageOutcome> {
+  const startedAt = Date.now(), store = generateStore();
+  const [site, report, topic] = await Promise.all([store.siteFacts(a.siteId), store.latestReport(a.siteId), opportunityById(a.live.opportunityId)]);
+  if (site === null) return { ok: false, because: "no_site" };
+  if (report === null) return { ok: false, because: "no_scan" };
+  if (topic === null) return { ok: false, because: "no_opportunity" };
+  return openDayCost({ scanId: report.scanId, siteId: a.siteId, publishDate: null }, (cost) =>
+    writePage({ siteId: a.siteId, site, report, opportunity: asLive(topic, a.live), publishDate: null, live: a.live, attempts: MAX_AUTOMATIC_ATTEMPTS, startedAt }, cost).catch((error: unknown): DayPageOutcome => {
+      // Taken down while it was written: an ending, never an error a retry would pay for again.
+      if (!(error instanceof PageStopped)) throw error;
+      return { ok: false, because: "customer_stop" };
+    })
+  );
+}
+
 /** The day's cost context as one page sees it: the same ceiling, and a spend counted from here. */
 function sinceNow(cost: CostContext): CostContext {
   const before = cost.spentCents();
@@ -232,6 +248,8 @@ interface PageInput {
   report: StoredReport;
   opportunity: Opportunity;
   publishDate: string | null;
+  /** Set where a live page is written again. */
+  live?: LiveArticle;
 }
 
 /** A written draft queues its opportunity (SPEC §7); a test draft moves no topic. The row itself is ended by `stopPage`, in the caller's own step. */
@@ -252,8 +270,8 @@ export async function stopPage(draftId: string, why: string, now: Date): Promise
   const rules = /^(?:rules:|step_failed|review:)/.test(why) ? [] : [...new Set((readRecordedRules(row?.rule_failures) ?? []).filter(stops).map((failure) => failure.rule))];
   const reason = rules.length > 0 ? `rules:${rules.join(",")}` : why;
   if (row !== null && (row.state === "generating" || row.state === "needs_attention")) {
-    // A row an earlier build left stopped has had its topic's rest.
-    if (row.state === "generating") await restTopic(row.opportunity_id, now, { zone: siteZone((await store.siteFacts(row.site_id))?.timeZone) });
+    // A row an earlier build left stopped has had its topic's rest, and a version's topic has its live page.
+    if (row.state === "generating" && (row.meta as { correction?: unknown } | null)?.correction == null) await restTopic(row.opportunity_id, now, { zone: siteZone((await store.siteFacts(row.site_id))?.timeZone) });
     // The row keeps which date it was, so its spend still counts there.
     if (row.scheduled_for !== null) await store.patchDraft(draftId, { scheduled_for: null, meta: { ...(row.meta as object | null), [GAVE_UP]: row.scheduled_for } });
     const { transition } = await import("@/lib/publish/machine");
@@ -346,6 +364,7 @@ async function writePage(a: PageInput & { attempts: number; startedAt?: number }
       facts,
       adds: built.adds,
       links: built.links,
+      ...(a.live === undefined ? {} : { live: a.live }),
       demoPhrases,
       intent: intentFor({ query: opportunity.targetQuery, volume: opportunity.volume }, site.prompts ?? []),
       ...retry,

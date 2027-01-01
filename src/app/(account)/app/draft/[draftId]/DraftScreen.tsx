@@ -25,7 +25,7 @@ import type { EditorPane, PreviewFrame } from "./Editor";
 import { factPresentIn } from "./grounded";
 import { goneFact, HeldAlert } from "./HeldAlert";
 import { LiveAddress, LiveRail } from "./LivePage";
-import type { DraftView } from "./model";
+import { isUpdate, type DraftView } from "./model";
 import { PublishedPageView } from "./PublishedPageView";
 import { SHAPE } from "./shape";
 import { sameText, useDraftText } from "./useDraftText";
@@ -77,7 +77,7 @@ export function DraftScreen(p: {
       expect(COMMAND_TARGET[command]);
       const outcome = await ask(command, view.draftId);
       say(
-        outcome.ok ? p.words[command === "putLive" ? "draft.answer.put-live" : "draft.answer.veto"] : p.words["draft.answer.refused"],
+        outcome.ok ? p.words[command === "putLive" ? "draft.answer.put-live" : isUpdate(view.target) ? "draft.answer.veto.update" : "draft.answer.veto"] : p.words["draft.answer.refused"],
         outcome.ok ? "ok" : "bad",
       );
     });

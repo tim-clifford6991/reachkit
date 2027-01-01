@@ -31,6 +31,8 @@ interface OpsEvents {
   topics_missing: { code: ScanId; read: { searches: string[] } };
   /** `code` counts the days short; `read` names the sources that came up short. */
   supply_short: { code: string; read: string };
+  /** A live article researched again: `code` is its topic, `day` the UTC day it was last tried; `ended`, it is never tried again. */
+  article_researched: { code: string; read: { url: string; day: Day; tries: number; outcome: string; draftId?: DraftId; ended?: true } };
   draft_test: { code: Day; read: { key: string; publishDate: Day; outcome: string; draftId: DraftId | null; step?: string; cents: number } };
   /** `code` is the guard holding the page, or `released`. */
   publish_held: { code: string; read: DraftId };
@@ -96,7 +98,7 @@ type JsonKind = { [K in OpsKind]: Read<K> extends string ? never : K }[OpsKind];
 type Held<K extends OpsKind> = K extends JsonKind ? Partial<Read<K>> | null : Read<K>;
 
 const JSON_KINDS: Record<JsonKind, true> = {
-  supply_pass: true, topics_missing: true, draft_test: true, hot_topic: true, hot_topic_failed: true,
+  supply_pass: true, topics_missing: true, article_researched: true, draft_test: true, hot_topic: true, hot_topic_failed: true,
   week_research: true, box_trigger: true, market_changes_pass: true, mail_owed: true, facts_judged: true, rival_change_held: true,
 };
 

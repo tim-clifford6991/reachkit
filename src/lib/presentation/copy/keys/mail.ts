@@ -261,6 +261,7 @@ export const MAIL_COPY = Object.freeze({
   // (`blocks/types.ts` says why the value is the one field that is not a key).
   "mail.draftReady.readAction": "Read or Edit This Page",
   "mail.draftReady.stopNote": "Stop This Page works without signing in. It won’t go live, and we won’t write this topic again.",
+  "mail.draftReady.update.stopNote": "Stop This Page works without signing in. Your live page stays as it is, and we won’t write this topic again.",
   // The board already names two of the rows — `mail.draftReady.fact.search`
   // ("search") and `.fact.answeredBy` ("buyers find instead"), with
   // `.fact.you` for the value — and those are used as they stand. These two
@@ -275,6 +276,7 @@ export const MAIL_COPY = Object.freeze({
   "mail.draftReady.fact.others": "other sites",
   "mail.draftReady.fact.nobody": "nobody",
   "mail.draftReady.subject": "Your next page is ready",
+  "mail.draftReady.update.subject": "Your page update is ready",
   "mail.draftReady.first.subject": "Your first page is ready",
 
   // BUILD §12's `published` mail.
@@ -355,6 +357,8 @@ export const MAIL_COPY = Object.freeze({
   "mail.magicLink.heading": "Sign In to ReachKit",
   "mail.magicLink.fact.for": "Your email",
   "mail.draftReady.heading": "Your Next Page Is Ready",
+  "mail.draftReady.update.heading": "Your Page Update Is Ready",
+  "mail.draftReady.again": "This page is already live. We researched it again and wrote a better version.",
   "mail.draftReady.first.heading": "Your First Page Is Ready",
   "mail.draftReady.fact.search": "search",
   "mail.draftReady.fact.answeredBy": "buyers find instead",

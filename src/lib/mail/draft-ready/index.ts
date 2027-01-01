@@ -93,6 +93,8 @@ export async function sendDraftReadyMail(a: {
   const mail = buildDraftReady({
     telling: telling as TellableTelling,
     first: draft.first,
+    update: draft.outside !== undefined,
+    again: draft.outside === "research",
     // Unread, it is told as any first page.
     readBefore: draft.first && page.free && (await import("@/lib/free-page/live").then((live) => live.readBeforeBuying(draft.siteId)).catch(() => false)),
     ...(news === null ? {} : { connected: news.connected, found: news.found }),

@@ -89,7 +89,7 @@ export function split(left: React.ReactNode, panel: React.ReactNode | null): Rea
  * draft the token is bound to. A draft that carries none of the three gets no
  * half. The opening is quoted as plain text, never rendered: this page has no session.
  */
-export function pagePanel(p: { domain: string | null; title: string | null; excerpt: string | null; stopped?: boolean }): React.JSX.Element | null {
+export function pagePanel(p: { domain: string | null; title: string | null; excerpt: string | null; stopped?: boolean; update?: boolean | undefined }): React.JSX.Element | null {
   if (p.domain === null && p.title === null && p.excerpt === null) return null;
   return (
     <aside className={PANEL} data-testid="veto-panel">
@@ -107,7 +107,7 @@ export function pagePanel(p: { domain: string | null; title: string | null; exce
             {p.stopped ? (
               <span className="badge badge-ghost gap-1 self-start">
                 <CircleStop size={16} strokeWidth={1.75} aria-hidden />
-                {copy("publish.veto.panel.stopped")}
+                {copy(p.update ? "publish.veto.done.head" : "publish.veto.panel.stopped")}
               </span>
             ) : null}
             {/* The page as it will read, not a heading of this screen. */}
@@ -160,6 +160,8 @@ export function Told(p: {
   icon?: LucideIcon;
   /** The line under Stopped; `null` where the message says it all. */
   line?: string | null;
+  /** What was stopped is a new version, so the live page stays. */
+  update?: boolean | undefined;
   /** The sign-in control's words, where the arm's subject never shows on This Week. */
   signIn?: string;
   /** Where a failed read is tried again. */
@@ -175,7 +177,7 @@ export function Told(p: {
           </span>
           <div role="status" className="flex flex-col gap-2">
             <h1>{p.head}</h1>
-            {p.line === null ? null : <p>{p.line ?? copy("publish.veto.done.line")}</p>}
+            {p.line === null ? null : <p>{p.line ?? copy(p.update ? "publish.veto.done.line.update" : "publish.veto.done.line")}</p>}
           </div>
         </>
       ) : (
@@ -205,6 +207,6 @@ export function Told(p: {
         </div>
       )}
     </>,
-    p.page === null ? null : pagePanel({ stopped: p.confirmed === true, ...p.page })
+    p.page === null ? null : pagePanel({ stopped: p.confirmed === true, update: p.update, ...p.page })
   );
 }

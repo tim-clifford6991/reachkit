@@ -15,6 +15,10 @@ import type { CopyVars, FactRow, MailBlock } from "../../blocks/types";
 import { recordBlocks } from "../record";
 
 const SUBJECT = "mail.draftReady.subject" satisfies CopyKey;
+const UPDATE_SUBJECT = "mail.draftReady.update.subject" satisfies CopyKey;
+const UPDATE_HEADING = "mail.draftReady.update.heading" satisfies CopyKey;
+const UPDATE_STOP_NOTE = "mail.draftReady.update.stopNote" satisfies CopyKey;
+const AGAIN = "mail.draftReady.again" satisfies CopyKey;
 const FIRST_SUBJECT = "mail.draftReady.first.subject" satisfies CopyKey;
 const WAITING_SUBJECT = "mail.draftReady.waiting.subject" satisfies CopyKey;
 const FIRST_WAITING_SUBJECT = "mail.draftReady.first.waiting.subject" satisfies CopyKey;
@@ -82,6 +86,10 @@ export function buildDraftReady(a: {
   telling: TellableTelling;
   /** The customer's first page, which the mail calls by that name. */
   first?: boolean;
+  /** It is a new version of a page already live. */
+  update?: boolean;
+  /** That version is the page on new research, so the mail says why it was written. */
+  again?: boolean;
   /** That first page is the free one its buyer read before paying, so its news is the go-live time. */
   readBefore?: boolean;
   /** The website was connected since the last mail, so this one says it first. */
@@ -116,7 +124,8 @@ export function buildDraftReady(a: {
 
   // A page waiting on the site is the customer's turn; otherwise the headline says the page is ready.
   if (waitsForAddress && a.securing !== true) blocks.push({ block: "pill", text: NEEDS_YOU });
-  blocks.push({ block: "heading", text: waitsForAddress ? (a.first === true ? FIRST_WAITING_HEADING : WAITING_HEADING) : dated ? READ_HEADING : a.first === true ? FIRST_HEADING : HEADING });
+  blocks.push({ block: "heading", text: waitsForAddress ? (a.first === true ? FIRST_WAITING_HEADING : WAITING_HEADING) : dated ? READ_HEADING : a.first === true ? FIRST_HEADING : a.update === true ? UPDATE_HEADING : HEADING });
+  if (a.again === true) blocks.push({ block: "paragraph", text: AGAIN });
   if (a.connected === true) blocks.push({ block: "paragraph", text: CONNECTED });
 
   // §12's "publishes tomorrow 09:00 unless you say no", either form; no arm asks for an approval. The moment is said here once.
@@ -180,12 +189,12 @@ export function buildDraftReady(a: {
       variant: "secondary",
     });
     // The stop link needs no session until the page is live, said beside its button.
-    blocks.push({ block: "notice", text: STOP_NOTE });
+    blocks.push({ block: "notice", text: a.update === true ? UPDATE_STOP_NOTE : STOP_NOTE });
   }
 
   const said = held !== null ? held : a.securing === true ? SECURING : waitsForAddress ? WAITING_PREHEADER : a.untimed === true ? UNTIMED : null;
   return {
-    subject: waitsForAddress ? (a.first === true ? FIRST_WAITING_SUBJECT : WAITING_SUBJECT) : dated ? READ_SUBJECT : a.first === true ? FIRST_SUBJECT : SUBJECT,
+    subject: waitsForAddress ? (a.first === true ? FIRST_WAITING_SUBJECT : WAITING_SUBJECT) : dated ? READ_SUBJECT : a.first === true ? FIRST_SUBJECT : a.update === true ? UPDATE_SUBJECT : SUBJECT,
     ...(said === null ? { preheader: PREHEADER, preheaderVars: { publishesAt: a.publishesAt ?? "" } } : { preheader: said }),
     reason: REASON,
     blocks,

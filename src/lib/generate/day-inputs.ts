@@ -7,7 +7,7 @@ import { sitePagesFor, type Opportunity } from "@/lib/opportunities";
 import type { StoredReport } from "@/lib/scan/report";
 import { newSite } from "./day-refresh";
 import { withBefore } from "./fact";
-import { clusterLinkTargets, knownLinkTargets as knownContentTargets, siteLinkTargets, type LinkTarget } from "./links/select";
+import { clusterLinkTargets, knownLinkTargets as knownContentTargets, siteLinkTargets, urlKey, type LinkTarget } from "./links/select";
 import { targetSearches } from "./pipeline";
 import { siteRulesOf } from "./pipeline/battery";
 import { allowedFacts, readAllFacts, readDemoPhrases } from "./pipeline/grounding";
@@ -21,8 +21,10 @@ function lastingOnly<T>(value: T, lasts: (text: string) => boolean): T {
   return typeof value === "object" && value !== null ? (Object.fromEntries(Object.entries(value).map(([key, held]) => [key, lastingOnly(held, lasts)])) as T) : value;
 }
 
-export async function dayInputs(a: { siteId: string; site: SiteFacts; report: StoredReport; opportunity: Opportunity }) {
+export async function dayInputs(a: { siteId: string; site: SiteFacts; report: StoredReport; opportunity: Opportunity; live?: { url: string } | undefined }) {
   const store = generateStore();
+  // A page written again neither links itself nor is measured against itself.
+  const other = (url: string | null): boolean => a.live === undefined || url === null || urlKey(url) !== urlKey(a.live.url);
   const { site, report, opportunity } = a;
 
   const ruleInputs = siteRulesOf(site, report, await newSite(a.siteId, new Date()));
@@ -63,14 +65,14 @@ export async function dayInputs(a: { siteId: string; site: SiteFacts; report: St
     return [
       ...chosen,
       ...knownContentTargets(known, { domain: site.domain, query, selfUrl, already: chosen }),
-    ];
+    ].filter((link) => other(link.url));
   };
   // SPEC §7: every page the site has published or planned, each with its address where it
   // is live.
   const sitePages = (await sitePagesFor(a.siteId, { except: opportunity.id })).map((page) => ({
     ...page,
     url: page.title === null ? null : (known.find((held) => held.title === page.title)?.url ?? null),
-  }));
+  })).filter((page) => other(page.url));
 
   // The customer's own passages, the pages that speak to the target first, minus the ones they
   // switched off.
@@ -87,7 +89,7 @@ export async function dayInputs(a: { siteId: string; site: SiteFacts; report: St
 
   // What the site's live pages already say, so a fact said on two of them is offered last. A read
   // that fails (`null`) offers them as before.
-  const livePages = await store.livePages(a.siteId).catch(() => null);
+  const livePages = await store.livePages(a.siteId).then((pages) => pages.filter((page) => other(page.url)), () => null);
 
   return { ruleInputs, confirmed, locale, writingVoice, writingFor, category, known, linksFor, sitePages, facts, demoPhrases, livePages, lasting };
 }

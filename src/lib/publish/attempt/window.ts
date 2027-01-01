@@ -147,8 +147,8 @@ async function metaOf(draftId: string): Promise<Record<string, Json | undefined>
   return (data.meta ?? {}) as Record<string, Json | undefined>;
 }
 
-/** Whether a page is told by the draft-ready mail: a day's page or the customer's own edit, never a version ReachKit made. */
-const isMailed = (outside: ReturnType<typeof outsideOf>): boolean => outside === undefined || outside === "edit";
+/** Whether a page is told by the draft-ready mail: a day's page, the customer's own edit, or a live page written again, never one ReachKit changed in part. */
+const isMailed = (outside: ReturnType<typeof outsideOf>): boolean => outside === undefined || outside === "edit" || outside === "research";
 
 /** The draft-ready mail, once per pair; a failure keeps its reason and returns `false`, never a throw. */
 async function tell(draftId: string, at: Date): Promise<boolean> {

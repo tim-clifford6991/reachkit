@@ -7,6 +7,7 @@ import { fakeDb, installTransitionRpc, type Row } from "../harness";
 const db = fakeDb();
 vi.mock("@/lib/db", () => ({ dbAdmin: () => db.client, db: () => db.client }));
 
+import { endResearch } from "@/lib/fact-changes/stop";
 import { putBack, takeDown } from "@/lib/publish/attempt/take-down";
 import { pageRecordFor } from "@/lib/publish/record";
 import { listHash } from "@/lib/generate/claims/hash";
@@ -113,6 +114,17 @@ describe("take down: the live version at the address, through unpublish() as the
       expect(opportunity(id)).toMatchObject({ status: "dismissed", stopped: true, rest_until: null });
     }
     expect(draftRow("d-pending").state).toBe("skipped");
+  });
+
+  it("new research on the page ends with it, and ends for a changed fact, waiting or still being written; a fact's own version stays", async () => {
+    const made = (id: string, state: string, correction: object) => draft(id, { state, meta: { correction: { at: URL_A, ...correction } }, hard_rules_passed: null });
+    const states = () => ["r-waits", "r-writes", "r-fact"].map((id) => draftRow(id).state);
+    const waiting = () => db.seed("drafts", [made("r-waits", "in_review", { from: "d-new", research: true }), made("r-writes", "generating", { from: "d-new", research: true }), made("r-fact", "in_review", { from: "d-new", sets: [] })]);
+    waiting();
+    expect([await takeDown({ draftId: "d-new", userId: "u1", at: AT, deps: { announce } }), states()]).toEqual([{ ok: true }, ["skipped", "skipped", "in_review"]]);
+    seed();
+    waiting();
+    expect([await endResearch({ siteId: "s1", from: ["d-new"], by: { kind: "system", job: "weekly/facts" }, at: AT, reason: "fact_changed" }), states()]).toEqual([true, ["skipped", "skipped", "in_review"]]);
   });
 
   it("a page that is not live is refused and nothing is written", async () => {

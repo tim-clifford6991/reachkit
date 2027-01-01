@@ -6,7 +6,7 @@ import { CircleCheck, Plus, RefreshCw, Search } from "lucide-react";
 import { fill } from "@/lib/presentation/copy/fill";
 import { formatCount } from "@/lib/presentation/format";
 import { STAGE_OF, TONE_BADGE, type State } from "../../calendar/stages";
-import { wordCount, type ClaimState, type DraftView } from "./model";
+import { isUpdate, wordCount, type ClaimState, type DraftView } from "./model";
 import { SHAPE } from "./shape";
 import { stageChipOf } from "./stage";
 import type { DraftWords } from "./words";
@@ -33,7 +33,7 @@ export function DraftHead(p: {
   const stage = state === view.state ? view.stage : STAGE_OF[state];
   const chip = stage === null ? null : stageChipOf(stage);
   /** A new page or an update of one the site has; nothing where unread. */
-  const update = view.target.kind !== "unknown" && (view.target.kind === "fix" || view.target.update === true);
+  const update = isUpdate(view.target);
   const KindIcon = update ? RefreshCw : Plus;
   const kind = view.target.kind === "unknown" ? null : p.words[update ? "calendar.card.update" : "calendar.card.new-page"];
 

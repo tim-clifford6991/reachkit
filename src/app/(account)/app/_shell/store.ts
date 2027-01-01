@@ -105,11 +105,11 @@ async function waiting(siteId: string, when: When): Promise<{ count: number; rev
   if (error !== null) throw new Error(`shell: waiting pages — ${error.message}`);
 
   // The count is the pages that wait on the customer (SPEC §4); the card is the page in review,
-  // never a stuck page or one version of a fact or link change, which has its own notice.
+  // never a stuck page or one version of a fact or link change, which has its own notice. A live page written again is read as any page.
   const needsYou = (row: WaitingDraftRow): boolean =>
     row.state !== "in_review" && critical(needsYouOf({ state: row.state as State, transitions: row.transitions, meta: row.meta }), clock());
   const inReview = (row: WaitingDraftRow): boolean =>
-    row.state === "in_review" && (row.meta as { correction?: unknown } | null | undefined)?.correction == null;
+    row.state === "in_review" && [undefined, "research"].includes(outsideOf({ correction: (row.meta as { correction?: unknown } | null | undefined)?.correction }));
   const rows = (await withChecks(data, await readNeverClaim(siteId))) as WaitingDraftRow[];
   const pages = rows.filter(inReview).map((row): WaitingPage => {
     const { at, held } = when(row);

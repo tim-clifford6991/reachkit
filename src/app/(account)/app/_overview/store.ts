@@ -20,6 +20,7 @@ import { lastPageLive, readPublications } from "@/lib/measure/publications";
 import type { CopyKey } from "@/lib/presentation/copy";
 import { openingTextOf } from "@/lib/presentation/first-lines";
 import type { AddressWaiting, OverviewFacts, Supply } from "./model";
+import { outsideOf } from "@/lib/publish/ceilings";
 import { needsYouOf } from "@/lib/publish/record/needs-you";
 import type { State } from "@/lib/publish/types";
 import type { SupplyState } from "@/lib/opportunities/plan";
@@ -54,7 +55,7 @@ async function waitingPageFacts(siteId: string, review: ShellWaitingPage): Promi
   const [{ data }, readerHost] = await Promise.all([
     dbAdmin()
       .from("drafts")
-      .select("body_md, free:meta->free_page, opportunities(family)")
+      .select("body_md, free:meta->free_page, correction:meta->correction, opportunities(family)")
       .eq("id", review.draftId)
       .eq("site_id", siteId)
       .limit(1),
@@ -64,7 +65,7 @@ async function waitingPageFacts(siteId: string, review: ShellWaitingPage): Promi
   const family = row?.opportunities?.family;
   return {
     ...review,
-    update: family === "improve" || family === "fix",
+    update: family === "improve" || family === "fix" || outsideOf({ correction: row?.correction }) !== undefined,
     lead: cutAtWord(openingTextOf(row?.body_md ?? ""), LEAD_MAX_CHARS),
     readerHost,
     free: row?.free === true,

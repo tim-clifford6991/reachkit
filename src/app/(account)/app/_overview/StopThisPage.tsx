@@ -13,7 +13,7 @@ import type { StopWords } from "./words";
  *  not a result: the line stays empty until there is one. */
 type Answer = "idle" | "stopped" | "refused";
 
-export function StopThisPage(p: { draftId: string; words: StopWords }): React.JSX.Element | null {
+export function StopThisPage(p: { draftId: string; update: boolean; words: StopWords }): React.JSX.Element | null {
   const [answer, setAnswer] = useState<Answer>("idle");
   const [pending, startTransition] = useTransition();
   if (!useWritable()) return null;
@@ -53,7 +53,7 @@ export function StopThisPage(p: { draftId: string; words: StopWords }): React.JS
         )}
         {answer === "idle"
           ? null
-          : p.words[answer === "stopped" ? "overview.waiting.stopped" : "overview.waiting.stop-refused"]}
+          : p.words[answer === "stopped" ? (p.update ? "draft.answer.veto.update" : "overview.waiting.stopped") : "overview.waiting.stop-refused"]}
       </p>
     </div>
   );

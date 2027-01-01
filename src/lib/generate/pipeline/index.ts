@@ -96,6 +96,8 @@ export interface GenerateInputs {
   /** The site-local calendar date this page is for. `null` is the free first page, which
    * is for no date. */
   scheduledFor: string | null;
+  /** The live page this is a new version of, and the version it was made from. */
+  live?: { url: string; from: string };
   site: SiteRuleInputs;
   /** Where the website opened, where the caller knows it and no stored read does. */
   home?: string;
@@ -160,6 +162,7 @@ export async function generateDraft(c: CostContext, a: GenerateInputs): Promise<
     ...(a.intent === undefined || a.intent === null ? {} : { intent: a.intent }),
     // Why the week committed the slot this page fills.
     ...(a.opportunity.planReason == null ? {} : { why: a.opportunity.planReason }),
+    ...(a.live === undefined ? {} : { correction: { at: a.live.url, from: a.live.from, research: true } }),
   };
   /** The page's row. `attribution` is the byline the caller read (SPEC §7),
    * never what a model wrote. */
