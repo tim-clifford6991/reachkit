@@ -101,17 +101,21 @@ export const FIRST_PAGE_STEPS: readonly { name: string; path?: string; cookie: (
     path: DRAFT,
     cookie: getFirstPageAccountCookie,
     before: () => sql(`update drafts set hard_rules_passed = false, rule_failures = '[{"rule":"grounding"}]'::jsonb, grounded_fact = '${JSON.stringify({ passage: OLD_PRICE, url: `https://${FIRST_PAGE_ACCOUNT.domain}/menu`, readAt: "2026-09-07T20:05:00.000Z" })}'::jsonb, meta = meta || '${JSON.stringify({ faq: ASKED })}'::jsonb where id = '${FIRST_PAGE_DRAFT_ID}';`),
+    open: async (page) => void (await Promise.all([page.waitForEvent("popup"), page.locator(`${byTestId("draft-body")} footer a`).first().click()])),
     draws: { [HELD]: 1, [`${byTestId("draft-body")}:has-text("${ASKED[1]!.question}")`]: 1 },
   },
   {
-    name: "editor with questions, held",
+    name: "editor with questions, held, and a save refused after Done",
     path: DRAFT,
     cookie: getFirstPageAccountCookie,
     open: async (page) => {
       await page.locator(byTestId("draft-action-draft.action.edit")).click();
-      await page.locator(".cm-content").waitFor();
+      await page.route(`**${DRAFT}`, (route) => (route.request().method() === "POST" ? route.abort() : route.fallback()));
+      await page.locator(byTestId("draft-editor-description")).fill("Words a save refuses.");
+      await page.locator(byTestId("draft-edit-done")).click();
+      await page.locator(byTestId("draft-edit-state-unsaved")).waitFor();
     },
-    draws: { [HELD]: 1, [`${byTestId("draft-editor-questions")} textarea`]: 4 },
+    draws: { [byTestId("draft-rules-held")]: 1, ".cm-content": 1, [`${byTestId("draft-editor-questions")} textarea`]: 4 },
   },
   {
     name: "first page's steps completed with an address not connected",

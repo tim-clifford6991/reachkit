@@ -69,6 +69,14 @@ export function pageBlocks(bodyMd: string, faq: readonly FaqEntry[], words: Draf
   }).blocks;
 }
 
+/** The customer is at work here, so a link of the page opens beside it; one to a place on the page moves within it. */
+function openBeside(event: React.MouseEvent): void {
+  const link = (event.target as Element).closest("a");
+  if (link === null || link.getAttribute("href")?.startsWith("#") === true) return;
+  link.target = "_blank";
+  link.rel = "noopener";
+}
+
 export function PublishedPageView(p: {
   /** The page's address, which the bar draws. */
   url: string;
@@ -93,7 +101,7 @@ export function PublishedPageView(p: {
 
       <div className="mockup-browser border-base-300 bg-base-200 min-w-0 border">
         <AddressBar url={p.url} />
-        <div className="bg-base-100 min-w-0" data-testid="draft-body">
+        <div className="bg-base-100 min-w-0" data-testid="draft-body" onClick={openBeside}>
           {p.children}
         </div>
       </div>

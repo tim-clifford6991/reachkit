@@ -27,7 +27,6 @@ import { goneFact, HeldAlert } from "./HeldAlert";
 import { LiveAddress, LiveRail } from "./LivePage";
 import type { DraftView } from "./model";
 import { PublishedPageView } from "./PublishedPageView";
-import { REFUSED_COPY_KEY } from "./save";
 import { SHAPE } from "./shape";
 import { sameText, useDraftText } from "./useDraftText";
 import type { DraftWords } from "./words";
@@ -71,6 +70,8 @@ export function DraftScreen(p: {
   const [frame, setFrame] = useState<PreviewFrame>("desktop");
   const draft = useDraftText(view, p.words);
   const { bodyMd } = draft.text;
+  // The frame draws the stored text, so words a save refused are shown where they are: in the editor.
+  if (!editing && draft.refused !== null) setEditing(true);
   /** The state a press asks for, until the server answers: the stage chip and the rail's controls both read it. */
   const [state, expect] = useOptimistic(view.state);
   const [deciding, startDeciding] = useTransition();
@@ -138,7 +139,7 @@ export function DraftScreen(p: {
       )}
       {draft.unsaved ? (
         <p className="text-xs text-base-content/70" data-testid="draft-unsaved">
-          {draft.refused === null ? p.words["draft.edit.saving"] : p.words[REFUSED_COPY_KEY[draft.refused]]}
+          {p.words["draft.edit.saving"]}
         </p>
       ) : null}
       {p.record}
