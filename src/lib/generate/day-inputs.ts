@@ -91,5 +91,5 @@ export async function dayInputs(a: { siteId: string; site: SiteFacts; report: St
   // that fails (`null`) offers them as before.
   const livePages = await store.livePages(a.siteId).then((pages) => pages.filter((page) => other(page.url)), () => null);
 
-  return { ruleInputs, confirmed, locale, writingVoice, writingFor, category, known, linksFor, sitePages, facts, demoPhrases, livePages, lasting };
+  return { ruleInputs, confirmed, offered: said.profile, locale, writingVoice, writingFor, category, known, linksFor, sitePages, facts, demoPhrases, livePages, lasting };
 }

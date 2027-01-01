@@ -26,6 +26,7 @@ import { isPlaceholderCell } from "../rules/cells";
 import { topicWords } from "../rules/gaps";
 import { dayIn } from "../rules/when-said";
 import { TABLE_ROW_RE, splitSentences } from "../rules/text";
+import type { PromptKnowledge } from "../voice/profile-block";
 import type { ContextPack } from "./pack";
 import { TERMS_RES } from "./claims";
 import { completeTables, currenciesOf } from "./sources";
@@ -93,7 +94,7 @@ export interface ComparisonTable {
   sums: { is: string; url: string | null; product: string | null }[];
 }
 
-type TablePack = Pick<ContextPack, "business" | "profile" | "facts" | "claims" | "products" | "builtAt" | "target"> & Pick<Partial<ContextPack>, "locale" | "baseline" | "neverClaim" | "pair">;
+type TablePack = Pick<ContextPack, "business" | "profile" | "facts" | "claims" | "products" | "builtAt" | "target"> & Pick<Partial<ContextPack>, "locale" | "baseline" | "neverClaim" | "pair" | "ownPrice">;
 
 /** The table's own labels, in the page's language. */
 function say(pack: TablePack, key: CopyKey, vars?: Record<string, string | number>): string {
@@ -177,30 +178,66 @@ const withRate = (held: Cell | undefined, rate: Rate | null): Cell | undefined =
 /** A price an offering lists: an amount, or the one word that says it costs nothing. */
 const isPrice = (text: string): boolean => PRICE_RE.test(text) || /^\s*(?:free|kostenlos|gratis)\s*$/i.test(text);
 
+/** How a price is charged: its currency, and what it is paid per. */
+const like = (of: Rate): string => [of.written.replace(/[\d.,\s]/g, ""), ...of.units.map((unit) => (MONTH_RE.test(unit) ? "month" : YEAR_RE.test(unit) ? "year" : unit.toLowerCase()))].join("/");
+
 /** The lowest of an option's published prices that are charged like the first of them: one currency, per the same units. */
 function lowestOf<T>(priced: readonly T[], rate: (each: T) => Rate | null): T | undefined {
-  const like = (of: Rate): string => [of.written.replace(/[\d.,\s]/g, ""), ...of.units.map((unit) => (MONTH_RE.test(unit) ? "month" : YEAR_RE.test(unit) ? "year" : unit.toLowerCase()))].join("/");
   const first = priced[0], base = first === undefined ? null : rate(first);
   return base === null ? first : priced.reduce((least, each) => { const now = rate(each); return now !== null && like(now) === like(base) && now.value < rate(least)!.value ? each : least; }, first!);
 }
 
-/** The business's own row: the priced offering the page's topic is about, else the one named after the business, else no price. */
-function ownOption(pack: TablePack): Option {
-  const offerings = pack.profile?.knowledge?.offerings ?? [];
+type Offerings = PromptKnowledge["offerings"];
+
+/** Of the offerings with a price, the one the page's topic is about, else the one named after the business. */
+function offeringFor(pack: Pick<TablePack, "business" | "target">, listed: Offerings): Offerings[number] | undefined {
   const topic = topicWords([pack.target.question, ...pack.target.searches].join(" "));
-  const shared = (offering: (typeof offerings)[number]): number => [...topicWords(offering.name)].filter((word) => topic.has(word)).length;
+  const shared = (offering: Offerings[number]): number => [...topicWords(offering.name)].filter((word) => topic.has(word)).length;
   // On a page that lists products like the business's, the business's own product is the offering named after it.
   const own = new Set([pack.business.name ?? "", (pack.business.domain || "").split(".")[0] ?? ""].map((name) => name.trim().toLowerCase()).filter(Boolean));
-  const listed = offerings.filter((offering) => offering.prices.some(isPrice));
-  const priced = listed.filter((offering) => shared(offering) > 0).sort((left, right) => shared(right) - shared(left))[0] ?? listed.find((offering) => own.has(offering.name.trim().toLowerCase()));
+  return listed.filter((offering) => shared(offering) > 0).sort((left, right) => shared(right) - shared(left))[0] ?? listed.find((offering) => own.has(offering.name.trim().toLowerCase()));
+}
+
+/** The price the business sets beside one competitor's: that of `offeringFor`, else the one its offerings state on the most
+ *  of its pages. `null` where two are stated on as many, or where it is charged by the month for something else. A free
+ *  offer stands only as `offeringFor` and where nothing has a price. */
+export function ownPriceOf(pack: Pick<TablePack, "business" | "target">, offerings: Offerings): Exclude<ContextPack["ownPrice"], undefined> {
+  const byMonth = (text: string): boolean => monthly({ text, url: null, rate: rateOf(text) }) !== null;
+  const paid = offerings.some((offering) => offering.prices.some((text) => PRICE_RE.test(text)));
+  const stated = offerings.flatMap((offering) => {
+    const prices = offering.prices.filter((text) => (paid ? PRICE_RE.test(text) : isPrice(text))), months = prices.filter(byMonth);
+    const text = lowestOf(months.length > 0 ? months : prices, rateOf);
+    return text === undefined ? [] : [{ offering, text }];
+  });
+  const about = offeringFor(pack, stated.map((each) => each.offering)), chosen = stated.find((each) => each.offering === about);
+  const priceOn = ({ offering, text }: (typeof stated)[number], name?: string) => ({ text, url: isUrl(offering.from) ? offering.from : null, ...(name === undefined ? {} : { name }) });
+  if (chosen !== undefined) return priceOn(chosen);
+  if (!paid) return null;
+  const alike = new Map<string, typeof stated>();
+  for (const each of stated) {
+    const rate = rateOf(each.text), key = rate === null ? each.text.toLowerCase() : `${like(rate)} ${rate.value}`;
+    alike.set(key, [...(alike.get(key) ?? []), each]);
+  }
+  const pages = (group: typeof stated): number => new Set(group.map((each) => each.offering.from)).size;
+  const [most, next] = [...alike.values()].sort((left, right) => pages(right) - pages(left));
+  if (most === undefined || (next !== undefined && pages(next) === pages(most)) || (!byMonth(most[0]!.text) && stated.some((each) => byMonth(each.text)))) return null;
+  // One offering's price is that offering's, and says so; a price several state is the business's.
+  return priceOn(most.find((each) => PRICE_PAGE_RE.test(each.offering.from)) ?? most[0]!, most.length === 1 ? most[0]!.offering.name : undefined);
+}
+
+/** The business's own row: beside one competitor the price its pack chose, else its offering's for the page, else no price. */
+function ownOption(pack: TablePack): Option {
+  const offerings = pack.profile?.knowledge?.offerings ?? [];
+  const priced = offeringFor(pack, offerings.filter((offering) => offering.prices.some(isPrice)));
   const price = lowestOf((priced?.prices ?? []).filter(isPrice), rateOf);
+  const own = pack.ownPrice === undefined ? { text: price, url: priced !== undefined && isUrl(priced.from) ? priced.from : null, name: undefined } : pack.ownPrice;
   const described = priced !== undefined && priced.features.length > 0 ? priced : offerings.find((offering) => offering.features.length > 0);
   return {
     domain: pack.business.domain,
     name: pack.business.name ?? pack.business.domain,
     own: true,
     cells: {
-      pricing: withRate(cell(price, priced !== undefined && isUrl(priced.from) ? priced.from : null), price === undefined ? null : rateOf(price)),
+      pricing: withRate(cell(own?.text, own?.url ?? null, own?.name), rateOf(own?.text ?? "")),
       does:
         cell(shortOf(described?.features[0]), described !== undefined && isUrl(described.from) ? described.from : null) ??
         cell(shortOf(pack.profile?.products[0] ?? pack.profile?.job ?? undefined), null),
