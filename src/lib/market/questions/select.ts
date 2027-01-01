@@ -50,10 +50,6 @@ export interface SelectedSearch {
   intent: Intent;
   score: number;
   rank: number;
-  /** The volume step this search was admitted at (SPEC §6 thin markets) — the highest of
-   * `SELECTION.volumeSteps` its volume meets, and never below the floor the selection ran at.
-   * Absent on an older report, which selected at `SELECTION.volumeFloorPerMonth`. */
-  floor?: number;
   /** The vendor's keyword difficulty, 0–100, where it gave one — derivation bands the target by it. */
   difficulty?: number;
   /** True where the search is one of the market's own searched terms (SPEC §6): measured at its own
@@ -506,7 +502,6 @@ export function selectTwelve(a: {
       intent: candidate.intent,
       score: candidate.score,
       rank: index + 1,
-      floor: stepOf(candidate.volume, floor),
       ...measuredFields(candidate),
       ...(candidate.term ? { term: true as const } : {}),
     }));
@@ -521,10 +516,4 @@ function logSelection(eligible: number, selected: number, floor: number): void {
   const boundBy =
     selected >= BATTERY.QUESTIONS ? "questions" : selected === eligible ? "market" : "caps";
   console.log(JSON.stringify({ event: "selection", eligible, selected, boundBy, floor }));
-}
-
-/** The step a search was admitted at: the highest volume step its volume
- *  meets, never below the floor the selection ran at. */
-function stepOf(volume: number, floor: number): number {
-  return SELECTION.volumeSteps.find((step) => step >= floor && volume >= step) ?? floor;
 }

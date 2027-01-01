@@ -1,7 +1,7 @@
 // A pass that read the market and found too little of it to write anything. The fact is already stored as `questions` at its `zero` arm,
 // so there is no new `stopped_reason`; every consumer (the pass's status, the release notice, the owner's alert) asks this predicate rather than re-deciding it.
 import { MARKET_QUESTION_FLOOR } from "@/lib/config/constants";
-import type { Question } from "@/lib/market/questions/phrase";
+import type { Question } from "@/lib/market/questions/template";
 import type { Measured } from "@/lib/measure/measured";
 import type { StoppedReason } from "./report";
 

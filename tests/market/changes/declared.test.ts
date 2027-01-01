@@ -13,8 +13,9 @@ import { fakeDb, scan, site } from "./harness";
 const db = fakeDb();
 vi.mock("@/lib/db", () => ({ dbAdmin: () => db.client, db: () => db.client }));
 
-const { declaredAnswers, measuredAnswers, NoSuchSiteError, storedDomains } =
+const { declaredAnswers, measuredAnswers, NoSuchSiteError } =
   await import("@/lib/market/changes/declared");
+const { domainsOf } = await import("@/lib/market/infer/stored");
 // Issue 866: the comparison that could not fire until a pass
 // recorded the category it measured under. Real, not doubled — the question
 // is whether the two reads now differ when the founder changes a category.
@@ -52,12 +53,12 @@ describe("the declared answers — what the site is measured against from now on
   });
 
   it("the stored list is read defensively: the column admits only strings", () => {
-    expect(storedDomains(["asana.com", 7, null, "asana.com", "monday.com"])).toEqual([
+    expect(domainsOf(["asana.com", 7, null, "asana.com", "monday.com"])).toEqual([
       "asana.com",
       "monday.com",
     ]);
-    expect(storedDomains("not a list")).toEqual([]);
-    expect(storedDomains(null)).toEqual([]);
+    expect(domainsOf("not a list")).toEqual([]);
+    expect(domainsOf(null)).toEqual([]);
   });
 });
 

@@ -106,7 +106,7 @@ describe("an edit saved while a check runs", () => {
     "city of the same name": { area: { place: { name: "Springfield", region: "IL" }, by: "read" }, save: () => savePlace({ siteId: "site-1", place: "Springfield, MA" }), stands: { stored: { current: null, area: { place: { name: "Springfield", region: "MA" }, by: "founder" } } } },
     "city of the same name at setup": { area: { place: { name: "Springfield", region: "IL" }, by: "read" }, save: () => writePlace("site-1", "Springfield, MA"), stands: { stored: { area: { place: { name: "Springfield", region: "MA" }, by: "founder" } } } },
     "answer of no city": { area: { place: { name: "Leeds" }, by: "read" }, save: () => savePlace({ siteId: "site-1", place: "" }), stands: { stored: { current: null, area: { place: null, by: "founder" } } } },
-    competitors: { save: () => saveRivals({ siteId: "site-1", rivals: [{ domain: "theirs.com", origin: "typed" }] }), stands: { competitors: ["theirs.com"], stored: { rivalsOverridden: true } } },
+    competitors: { save: () => saveRivals({ siteId: "site-1", rivals: [{ domain: "theirs.com" }] }), stands: { competitors: ["theirs.com"], stored: { rivalsOverridden: true } } },
   };
 
   it.each(Object.entries(EDITS))("a new %s stands, and what the check read before it is not written", async (_what, { save, stands, area }) => {
@@ -152,7 +152,7 @@ it("the customer's answer stands for the market it was given for, overrides noth
   expect(await site1()).toMatchObject({ adoptedAt, confirmedAt: expect.any(String), categoryOverridden: false, rivalsOverridden: false });
 
   await saveCategory({ siteId: "site-1", category: "bookkeeping software" });
-  await saveRivals({ siteId: "site-1", rivals: [{ domain: "theirs.com", origin: "typed" }] });
+  await saveRivals({ siteId: "site-1", rivals: [{ domain: "theirs.com" }] });
   await check("2026-09-15T06:00:00.000Z");
   expect(await site1()).toMatchObject({ adoptedAt: "2026-09-15T06:00:00.000Z", current: { category: "bookkeeping software" } });
   expect((await site1()).confirmedAt).toBeUndefined();
@@ -234,7 +234,7 @@ describe("a new customer, whom setup asks for no market or competitors", () => {
     const sections = { measurement: { text: { home: "Hello." }, locale: { country: "US", language: "en" }, ownRankedRows: [] }, pagesRead: [{ url: "https://acme.test/", title: "Acme", h1: "", text: "Plan every project.", ...(unread === undefined ? {} : { unread }) }], market: null, marketThin: null, profile: null };
     // Stopped once the market is concluded, so nothing after it is bought here.
     const bounds = { stopNow: () => (stopped || sections.market !== null ? "time_ceiling" : null), remainingMs: () => 0 };
-    await readMarket({ siteId: "site-1", domain: "acme.test", scanId: "s1", cost: {}, startedAt: new Date(), parameters: { measuresStatedPlace: false }, bounds, sections } as never, () => false);
+    await readMarket({ siteId: "site-1", domain: "acme.test", scanId: "s1", cost: {}, startedAt: new Date(), parameters: {}, bounds, sections } as never);
     await recheckRivals({ siteId: "site-1", domain: "acme.test", cost: {} as never, report: { scanId: "s1", domain: "acme.test", stoppedReason: "complete", rivals: { kind: "unmeasured" } } as never, at: new Date() });
     return { sections, site: await readSiteMarket("site-1") };
   }

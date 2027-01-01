@@ -118,7 +118,7 @@ describe("every new call is attributed, and every roll-up is the ledger's", () =
     expect(line).toEqual([siteId, "", "2", "0.4000", "0.1200", "1", "0.3200"]);
 
     const unpriced = scan({ domain: "stranger-fixture.com", tier: "free" });
-    call({ scanId: unpriced, source: "question-phrasing", cents: 0.3 });
+    call({ scanId: unpriced, source: "topic-judge", cents: 0.3 });
     const [free_] = psqlRows(
       `select segment, vendor, billed_cents is null, billed_calls from cost_site_day where site_id is null and vendor = 'anthropic';`
     );

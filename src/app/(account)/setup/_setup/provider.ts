@@ -209,18 +209,15 @@ async function placeFor(founder: { siteId: string; domain: string }): Promise<st
 }
 
 /** What the site's own report, else its free page, says of its market. */
-export async function readReportFor(domain: string): Promise<{ category: string | null; corrected: boolean; rivals: readonly string[] } | null> {
+export async function readReportFor(domain: string): Promise<{ category: string | null; rivals: readonly string[] } | null> {
   const report = await storedReportFor(domain);
   if (report === null) {
     const bought = await freePageFor(domain);
-    return bought === null ? null : { category: bought.page.business.category, corrected: false, rivals: [] };
+    return bought === null ? null : { category: bought.page.business.category, rivals: [] };
   }
   const { categoryOf } = await import("@/lib/scan/sections");
-  // A correction's pass measures under the founder's words and stores them here; the profile's own reading may differ.
-  const corrected = report.correctionState === "used" ? report.measuredCategory : null;
   return {
-    category: corrected ?? categoryOf(report.market),
-    corrected: corrected !== null,
+    category: categoryOf(report.market),
     rivals: (report.presence?.rivals ?? []).map((rival) => rival.domain),
   };
 }

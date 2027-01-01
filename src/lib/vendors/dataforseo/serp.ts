@@ -6,7 +6,7 @@
 // the depth and settles from the response: the vendor refunds the surcharge where no async overview came back.
 // The vendor rule lives here; the cost seam stays generic.
 // Cache (§6.4): keyed on query, locale, the flag and `CacheScope`, so a flagged call never gets an unflagged SERP whose
-// missing overview may mean "not fetched". Mode is not in the key: live, standard and both priorities return one SERP,
+// missing overview may mean "not fetched". Mode is not in the key: live and standard return one SERP,
 // so a stored SERP with a result behind a Google redirect, or bought before the repair, is a miss and is bought again.
 // The window is the caller's (`CACHE_WINDOWS_D.serp` or `.serpWeeklyRecheck`), since this module knows nothing of tiers.
 import { berlinDay } from "@/lib/config/now";
@@ -44,12 +44,8 @@ const PATHS: EndpointPaths = {
 const NO_AI_OVERVIEW: SerpAiOverview = { present: false, asynchronousAiOverview: false, referenceDomains: [] };
 export const EMPTY_SERP: SerpResult = { organic: [], aiOverview: NO_AI_OVERVIEW };
 
-/** The vendor's number for the queue's high priority (`priority`, 1 or 2). */
-const QUEUE_PRIORITY_HIGH = 2;
-
-function basePriceCents(mode: DataForSeoMode, highPriority: boolean): number {
-  if (mode === "live") return PRICE_BOOK.SERP_LIVE_C;
-  return highPriority ? PRICE_BOOK.SERP_STD_HIGH_C : PRICE_BOOK.SERP_STD_C;
+function basePriceCents(mode: DataForSeoMode): number {
+  return mode === "live" ? PRICE_BOOK.SERP_LIVE_C : PRICE_BOOK.SERP_STD_C;
 }
 
 /** The vendor's documented refund rule, read off a live response. A queued task is charged at post, surcharge
@@ -233,20 +229,11 @@ export async function serpOrganic(
      *  decide whether one more ask is worth making and, where it is not,
      *  put the vendor's own kind on the cell. */
     onFailure?: OnVendorFailure;
-    /** The wall clock this request may hold. The free path passes less than the transport's default, so one stuck call
-     *  cannot hold its short stage. */
+    /** The wall clock this request may hold. Absent is the transport's default. */
     abortMs?: number;
     /** When the caller's own ceiling runs out, as epoch milliseconds. `abortMs` bounds one request; on the standard
      *  queue the poll otherwise runs to `VENDOR.stdQueueDeadlineMin`, out of reach of a between-calls check. */
     untilMs?: number;
-    /** The queue's high priority, for a pass somebody is
-     *  waiting on: twice the queue's price, and ready in seconds where the
-     *  normal queue has taken minutes. Read on the standard queue only;
-     *  the live surface has no such field. */
-    priority?: "high";
-    /** How often the queue is asked whether the task is ready, where the
-     *  caller cannot wait `VENDOR.stdQueuePollIntervalS` between asks. */
-    pollMs?: number;
     /** A read deeper than `VENDOR.serpDepth`, for a page's own search. */
     depth?: SerpDepth;
     /** Google's own search parameters (`search_param`), at the same price: `&tbs=qdr:y` is the past year. */
@@ -254,8 +241,7 @@ export async function serpOrganic(
   }
 ): Promise<Measured<SerpResult>> {
   if (operatorRefused(SOURCE, a.query)) return unmeasured("undeterminable", new Date());
-  const highPriority = a.mode === "std" && a.priority === "high";
-  const base = basePriceCents(a.mode, highPriority);
+  const base = basePriceCents(a.mode);
   const flagged = a.loadAsyncAiOverview;
   const depth = a.depth ?? VENDOR.serpDepth;
   const pages = Math.ceil(depth / 10) + PRICE_BOOK.SERP_REPAIR_PAGES;
@@ -279,12 +265,10 @@ export async function serpOrganic(
           // The never-list's one exception, set only here, from the caller's boolean; `false` is sent, never omitted.
           load_async_ai_overview: flagged,
           resolve_poisoned_results: true,
-          ...(highPriority ? { priority: QUEUE_PRIORITY_HIGH } : {}),
           ...(a.searchParam === undefined ? {} : { search_param: a.searchParam }),
         },
         a.abortMs,
         a.untilMs,
-        a.pollMs,
         a.depth
       ),
     parse: parseSerp,
@@ -296,11 +280,11 @@ export async function serpOrganic(
     },
   });
   if (rows.kind !== "unmeasured" && (reusedFrom as Date | null) === null) {
-    const queue = a.mode === "live" ? "live" : highPriority ? "high" : "normal";
+    const queue = a.mode === "live" ? "live" : "normal";
     const serp = rows.value[0];
     const told = reportUnreadable({ source: SOURCE, label: "serp", queue, cacheKey, scope: a.scope }, { results: serp?.organic.length ?? 0, wrapped: wrappedIn(serp) });
     // Nobody waits on the normal queue, so its owner mail is sent before the pass moves on.
-    if (a.mode === "std" && !highPriority) await told;
+    if (a.mode === "std") await told;
   }
   return mapMeasured(rows, (r) => {
     const serp = markUnread(r[0] ?? EMPTY_SERP, flagged);

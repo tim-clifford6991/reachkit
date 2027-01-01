@@ -27,8 +27,8 @@ export interface Bounds {
   unreadable(): { refusal: FetchRefusalReason | null } | undefined;
 }
 
-// The generation a scan's cache reads are keyed against; bumping it ages out every free-scan cache entry.
-export const FREE_SCAN_POLICY_VERSION = 1;
+// The generation a scan's cache reads are keyed against; bumping it ages out every cached read, which is then bought again.
+export const SCAN_POLICY_VERSION = 1;
 
 /** The slice of `CostContext` a `Bounds` needs, so `makeBounds` cannot reach `recordFetch`. */
 interface CapReader {
@@ -146,7 +146,7 @@ export async function withScanBounds<T>(
     {
       scanId: a.scanId,
       cap: a.cap,
-      policyVersion: FREE_SCAN_POLICY_VERSION,
+      policyVersion: SCAN_POLICY_VERSION,
       ...(a.priorCents === undefined ? {} : { priorCents: a.priorCents }),
       holdBackCents: a.holdBackCents ?? 0,
     },
@@ -172,7 +172,7 @@ export function withStoredPassSpend<T>(
   body: (c: CostContext) => Promise<T>
 ): Promise<T> {
   return withCostContext(
-    { scanId: a.scanId, cap: a.cap, policyVersion: FREE_SCAN_POLICY_VERSION, rollUp: "add", holdBackCents: a.holdBackCents ?? 0 },
+    { scanId: a.scanId, cap: a.cap, policyVersion: SCAN_POLICY_VERSION, rollUp: "add", holdBackCents: a.holdBackCents ?? 0 },
     body
   );
 }

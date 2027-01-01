@@ -89,7 +89,7 @@ function answersOf(row: PageResult, asked: AiQuestionRow | null, title: string, 
   if (asked === null || asked.lastAsked === null || asked.best === "unchecked")
     return [...read, due === null ? copy("pages.answer.unasked", { weeks: formatCount(ANSWER_RATE_WEEKS) }) : copy("pages.answer.due", { date: due })];
   const date = formatShortDay(asked.lastAsked, timeZone);
-  if (asked.wording === null) return [...read, copy(MARKED[asked.best], { question: asked.search }), copy("pages.answer.asked", { date })];
+  if (asked.wording === null || asked.wording.text === asked.search) return [...read, copy(MARKED[asked.best], { question: asked.search }), copy("pages.answer.asked", { date })];
   const [question, from] = renderQuestion({ wording: asked.wording, provenance: copy("pages.answer.asked.from", { date, search: asked.search }) });
   return [...read, copy(MARKED[asked.best], { question: ownCased(question.text, [title]) }), from.text];
 }

@@ -27,11 +27,10 @@ export {
   type VendorFailure,
 } from "./refusal";
 
-export type CapName = "FREE" | "DEEP" | "WEEK" | "DRAFT" | "FIRST_PAGE" | "TOOL_FAQ";
+export type CapName = "DEEP" | "WEEK" | "DRAFT" | "FIRST_PAGE" | "TOOL_FAQ";
 
 /** Each cap's figure: what a context refuses a call against, and what `remainingCents()` reads. */
 export const CAP_VALUES: Readonly<Record<CapName, number>> = {
-  FREE: CAPS.FREE_C,
   DEEP: CAPS.DEEP_C,
   WEEK: CAPS.WEEK_C,
   DRAFT: CAPS.DRAFT_C,
@@ -68,9 +67,7 @@ function logCapHit(a: {
 }
 
 export interface CostContext {
-  /** Which ceiling this context runs under. `src/lib/vendors/dataforseo/ai.ts`
-   *  reads it to keep the free path at zero AI Optimization calls (BUILD
-   *  §6.2/§6.3): no compile-time shape tells a free context from a paid one. */
+  /** Which ceiling this context runs under. */
   readonly cap: CapName;
 
   /** Cache-first, ledger-always. `fresh` false means the payload came from
@@ -430,7 +427,7 @@ export async function withCostContext<T>(
  *
  *  `costCents` is `null` where the row could not be read — the `"add"`
  *  roll-up raises on that, for the reason its own caller states. `siteId`
- *  is `null` for a row that carries no site (every free scan). A row that
+ *  is `null` for a row that carries no site (a free first page). A row that
  *  could not be read holds every call: it may be the test customer's. */
 async function readScanRow(
   scanId: string

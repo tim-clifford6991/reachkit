@@ -77,8 +77,6 @@ function noticeOf(notice: AddressNotice): string {
       return copy("notice.market-unread");
     case "market_not_named":
       return copy("notice.market-not-named");
-    case "correction_failed":
-      return copy("notice.correction-failed");
     default: {
       const exhaustive: never = notice;
       return exhaustive;

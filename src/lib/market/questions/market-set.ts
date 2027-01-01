@@ -56,14 +56,9 @@ export interface SuggestionRow {
 export interface MarketSet {
   profile: Profile;
   suggestions: readonly SuggestionRow[];
-  totalVolume: number;
   /** SPEC §6 thin markets: the ranked rows the pass already bought — the site's own and its tracked
-   * rivals' — at or above the lowest volume step, so a category corrected at setup re-derives over
-   * the same pool. Absent on an older report. */
+   * rivals' — at or above the lowest volume step. Absent on an older report. */
   pool?: readonly PoolRow[];
-  /** Present where the suggestions purchase did not answer and the questions were chosen from
-   * `pool` alone — why it did not. */
-  suggestionsUnread?: UnmeasuredReason;
   /** The rows read for each of the buyer's needs. Apart from `suggestions`: they give topics, and
    * choose no measured search, tracked prompt or footprint. */
   needs?: readonly NeedRows[];
@@ -178,21 +173,16 @@ export function joinMarketSets(
 
 /** The `market` section, composed from the profile that seeded it and the suggestions the vendor
  * returned (the leaf that declares the shape owns its construction, so the scan pipeline composes
- * no shape of its own and sums nothing). `totalVolume` is the measured market's own size. Nothing
- * renders it — it stays in the blob because it is what `suggestions` measured, not because a
- * surface reads it. */
+ * no shape of its own). */
 export function marketSetOf(a: {
   profile: Profile;
   suggestions: readonly SuggestionRow[];
   pool?: readonly PoolRow[];
   needs?: readonly NeedRows[];
 }): MarketSet {
-  let totalVolume = 0;
-  for (const row of a.suggestions) totalVolume += row.volume;
   return {
     profile: a.profile,
     suggestions: a.suggestions,
-    totalVolume,
     ...(a.pool === undefined ? {} : { pool: a.pool }),
     ...(a.needs === undefined || a.needs.length === 0 ? {} : { needs: a.needs }),
   };

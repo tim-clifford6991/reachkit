@@ -89,7 +89,7 @@ export interface MarketWeek {
   visits?: { weekStart: string; sites: readonly { domain: string; visits: readonly { source: string; visits: number }[] | null; clicks: number | null }[] };
   // Each site's market changes its week's pass recorded, and how many of them that week's drafts use.
   changes?: { weekStart: string; sites: readonly { domain: string; recorded: number; used: number }[] };
-  // What the week cost: per site a measurement and a page, then free scans and smoke tests, then the ledger total, in cents.
+  // What the week cost: per site a measurement and a page, then the free first pages, then the ledger total, in cents.
   costs?: {
     weekStart: string;
     sites: readonly {
@@ -97,8 +97,7 @@ export interface MarketWeek {
       measurements: { count: number; cents: number };
       pages: { count: number; cents: number };
     }[];
-    freeScans: { count: number; cents: number };
-    smokeTests: { count: number; cents: number };
+    freeFirstPages: { count: number; cents: number };
     totalCents: number | null;
     // The week's Google SERP reads, how many timed out, and what those were billed.
     serp?: { reads: number; timeouts: number; wastedCents: number } | null;
@@ -349,8 +348,7 @@ function costFacts(costs: WeekCosts): FactRow[] {
       ...(site.pages.count > 0 ? [{ label: "mail.ops.incident.fact.cost-page", value: each(site.pages) } as const] : []),
       { label: "mail.ops.incident.fact.cost-site", value: money(site.measurements.cents + site.pages.cents) },
     ]),
-    { label: "mail.ops.incident.fact.cost-free-scans", value: `${money(costs.freeScans.cents)} × ${count(costs.freeScans.count)}` },
-    { label: "mail.ops.incident.fact.cost-smoke-tests", value: `${money(costs.smokeTests.cents)} × ${count(costs.smokeTests.count)}` },
+    { label: "mail.ops.incident.fact.cost-free-first-pages", value: `${money(costs.freeFirstPages.cents)} × ${count(costs.freeFirstPages.count)}` },
     ...(costs.totalCents === null ? [] : [{ label: "mail.ops.incident.fact.cost-total", value: money(costs.totalCents) } as const]),
     ...(costs.serp === undefined || costs.serp === null || costs.serp.reads <= 0
       ? []

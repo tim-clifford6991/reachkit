@@ -160,10 +160,6 @@ export const PRICING_RESERVE_C = 3;
  * had, dated, until their week. A deep pass and a re-measure size every rival that is due. */
 export const WEEKLY_RIVAL_RESIZES = 1 as const;
 
-export const COHERENCE = Object.freeze({                    // BUILD §6.7 step 5
-  minMeasuredSearches: 3, shareDivisor: 4, minAppearances: 2,
-} as const);
-
 // ── Rival derivation and the presence card — BUILD §6.6
 /** The price book's `RIVAL_SCORE` row: "top10Appearances + 2×aiCitations".
  *  The two weights, never the formula, which is

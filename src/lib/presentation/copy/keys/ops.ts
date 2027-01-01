@@ -201,6 +201,5 @@ export const OPS_COPY = Object.freeze({
   "ops.digest.job.lead-first-page": "Writing a free page",
   "ops.digest.job.maintenance": "Account mails and upkeep",
   "ops.digest.job.daily": "The daily upkeep and this mail",
-  "ops.digest.job.finish-reads": "Finishing a free scan",
   "ops.digest.week-of": "Week of {day}",
 }) satisfies CopyPartition;

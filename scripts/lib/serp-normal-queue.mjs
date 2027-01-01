@@ -3,7 +3,6 @@
 const MESSAGE =
   "Google reads are queued (SPEC §6): a live or high-priority SERP links only google.com/goto. Use the normal queue, or say why on an eslint-disable line.";
 const LIVE_KEYS = new Set(["mode", "serpMode"]);
-const HIGH_KEYS = new Set(["priority", "serpPriority"]);
 // Labs and OnPage are live-only endpoints that return no Google results page.
 const NO_SERP = /src\/lib\/vendors\/dataforseo\/(labs|rendered)\.ts$/;
 
@@ -21,7 +20,7 @@ export const serpNormalQueue = {
       Property(node) {
         if (node.computed || node.key.type !== "Identifier") return;
         const value = literalOf(node.value);
-        if ((LIVE_KEYS.has(node.key.name) && value === "live") || (HIGH_KEYS.has(node.key.name) && value === "high")) {
+        if ((LIVE_KEYS.has(node.key.name) && value === "live") || (node.key.name === "priority" && value === "high")) {
           context.report({ node, message: MESSAGE });
         }
       },

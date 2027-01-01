@@ -307,16 +307,6 @@ export function statedPlace(signals: PlaceSignals): Place | null {
   return served || inPerson ? place : null;
 }
 
-// ── Where a free pass measures ───────
-
-/** Which evidence named the town a free pass measures in, strongest first:
- *  the structured address (`statedPlace`); a business's structured
- *  `areaServed` with no address; a structured address written as one
- *  string; the home page's own words, read by the profile call. */
-export const PLACE_FROM = ["address", "area_served", "address_text", "page_text"] as const;
-
-export type PlaceFrom = (typeof PLACE_FROM)[number];
-
 /** A page's question as a buyer in the place would ask it: "… in Austin?"
  *  where the question names no place and does not say "near me". */
 export function askedIn(question: string, place: Place | undefined): string {

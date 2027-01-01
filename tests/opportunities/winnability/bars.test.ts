@@ -98,7 +98,7 @@ function plumber(): StoredReport {
   const searches = [{ keyword: "blocked drain plumber", volume: 1300 }, { keyword: "plumber near me", volume: 2400 }];
   return {
     domain: DOMAIN,
-    market: measured({ profile: PROFILE, suggestions: [], totalVolume: 0 }, PROOF_AT),
+    market: measured({ profile: PROFILE, suggestions: [] }, PROOF_AT),
     questions: measured(searches.map((search) => ({ search })), PROOF_AT),
     serps: [measured({ organic: [hit("rival.example", 1), hit(DOMAIN, 4)], localPack: [] }, PROOF_AT), measured({ organic: [hit("rival.example", 1)], localPack: [hit(DOMAIN, 1)] }, PROOF_AT)],
     ownRankedRows: [

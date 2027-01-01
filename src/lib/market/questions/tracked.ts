@@ -141,21 +141,14 @@ export function trackedQuestions(a: {
   lastAsked?: LastAskedByPage;
   /** The pass's own clock, which decides the pages due this week. */
   now: Date;
-  /** Both pins are parameters with the pin as the default, so the
-   *  arithmetic can be driven at its edges by a test without either
-   *  number becoming a setting: no caller in `src/` passes them. */
-  max?: number;
-  retireAfter?: number;
 }): TrackedQuestions {
-  const max = Math.max(0, a.max ?? TRACKED_QUESTIONS_MAX);
-  const retireAfter = Math.max(1, a.retireAfter ?? PAGE_QUESTION_RETIRE_WEEKS);
   const selected = Math.max(0, a.selected);
 
   const retired: PageQuestionCandidate[] = [];
   const live: PageQuestionCandidate[] = [];
   for (const candidate of [...a.candidates].sort(slotOrder(a.now, a.lastAsked ?? new Map()))) {
     const missed = a.misses.get(candidate.publicationId) ?? 0;
-    if (missed >= retireAfter) retired.push(candidate);
+    if (missed >= PAGE_QUESTION_RETIRE_WEEKS) retired.push(candidate);
     else live.push(candidate);
   }
 
@@ -163,7 +156,7 @@ export function trackedQuestions(a: {
   // Never negative: a market that somehow selected more than the cap
   // leaves no room for a page question, and takes no page's slot away
   // from it either — the twelve are not this function's to trim.
-  const room = Math.max(0, max - selected);
+  const room = Math.max(0, TRACKED_QUESTIONS_MAX - selected);
   const asked = live.slice(0, room);
   return {
     asked,

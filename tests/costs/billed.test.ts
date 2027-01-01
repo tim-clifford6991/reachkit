@@ -93,13 +93,13 @@ describe("issue 1408 — the row keeps what the vendor billed beside what we est
 
   it("the owner's digest names a source billed over what its calls reserve, though each row is ledgered at the bill", () => {
     const billed = [{ source: "serp", reserved_cents: "0.2000", billed_cents: "0.4000" }, { source: "labs", reserved_cents: "1.8000", billed_cents: "1.8000" }];
-    const week = costWeek({ weekStart: "2026-12-14", scans: [{ domain: "bakery.example", tier: "weekly", smoke: null, cost_cents: 2.2 }], drafts: [], domains: new Map(), totalCents: 2.2, billed });
+    const week = costWeek({ weekStart: "2026-12-14", scans: [{ domain: "bakery.example", tier: "weekly", cost_cents: 2.2 }], drafts: [], domains: new Map(), totalCents: 2.2, billed });
     expect(week?.drift?.sources).toEqual([{ source: "serp", billedCents: 0.4, estimatedCents: 0.2 }]);
   });
 
   it("books ten queued searches that timed out unanswered at their posted charge, and the cap's spent figure falls to it", async () => {
     stubVendorFetch((request) => ({ tasks: [request.method === "POST" ? { id: "t", status_code: 20100, cost: 0.00045 } : { id: "t", status_code: 40602 }] }));
-    const ask = (c: Parameters<typeof serpOrganic>[0], n: number) => serpOrganic(c, { query: `search ${n}`, mode: "std", loadAsyncAiOverview: false, locale: { country: "US", language: "en" }, scope: { domain: "reachkit.app" }, freshnessDays: 1, untilMs: Date.now() + 20, pollMs: 1 });
+    const ask = (c: Parameters<typeof serpOrganic>[0], n: number) => serpOrganic(c, { query: `search ${n}`, mode: "std", loadAsyncAiOverview: false, locale: { country: "US", language: "en" }, scope: { domain: "reachkit.app" }, freshnessDays: 1, untilMs: Date.now() + 20 });
     const spent = await withCostContext({ scanId: "scan-2933", cap: "WEEK", policyVersion: 1, rollUp: "none" }, async (c) => (await Promise.all([...Array(10).keys()].map((n) => ask(c, n))), c.spentCents()));
     const rows = db.queries.filter((q) => q.table === "fetches" && q.verb === "insert").map((q) => [q.values?.cost_cents, q.values?.billed_cents, (q.values?.payload as { vendorFailure?: string }).vendorFailure]);
     expect([rows, Math.round(spent * 1e4) / 1e4]).toEqual([Array(10).fill([0.045, 0.045, "deadline"]), 0.45]);

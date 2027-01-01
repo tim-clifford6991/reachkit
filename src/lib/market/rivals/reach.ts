@@ -6,14 +6,11 @@
 // shown a map on some of its searches too.
 //
 // Pure: no I/O, no clock. It reads what a pass, or a stored report, holds.
-import type { Place } from "@/lib/locale/locales";
-import type { PlaceSignals } from "@/lib/locale/place";
-import { servingEvidence, type ServingPage } from "@/lib/locale/serving";
 import { BUSINESS_KINDS, isBusinessKind } from "../kinds";
 import { IN_PERSON_TYPES } from "@/lib/business/identity";
 import type { MarketSerp } from "../views";
 
-/** What the free pass's profile read says of the business, as far as reach goes. `town` is `""`
+/** What the profile says of the business, as far as reach goes. `town` is `""`
  * where the pages name none, and absent on a profile read before it was asked. */
 export interface ReachProfile {
   town?: string;
@@ -42,37 +39,6 @@ export function profileTown(profile: ReachProfile): string | undefined {
 
 function inPersonType(type: string | undefined): boolean {
   return type !== undefined && IN_PERSON_TYPE.has(type.toLowerCase());
-}
-
-/**
- * Whether a free pass measures in `place`: by the rule a paid pass holds its place to
- * (`servingEvidence`), so the two read one place for one site. A business the profile reads as
- * selling beyond one town, or as software, has none. Otherwise the site has to say it serves the
- * place: an area it lists as served, a page or a sentence that says the service with the place, or
- * a kind carried out in person and the place named at all. An address in a footer is where a
- * business is, not whom it serves. A profile that read no kind keeps the town it named.
- */
-export function townHolds(a: {
-  place: Place;
-  profile: ReachProfile & { offerings?: readonly { category: string }[] };
-  stated?: PlaceSignals;
-  /** The home page as the free pass read it. */
-  home: ServingPage | null;
-}): boolean {
-  const { profile } = a;
-  if (sellsBeyondTown(profile)) return false;
-  const service = [profile.category ?? "", ...(profile.offerings ?? []).map((o) => o.category)].filter((name) => name.trim() !== "");
-  const inPerson = !isBusinessKind(profile.kind) || BUSINESS_KINDS[profile.kind].inPerson || inPersonType(a.stated?.type);
-  return (
-    servingEvidence({
-      place: a.place,
-      ...(a.stated === undefined ? {} : { stated: a.stated }),
-      pages: a.home === null ? [] : [a.home],
-      service,
-      localPack: false,
-      inPerson,
-    }) !== null
-  );
 }
 
 /** schema.org's in-person types, as `parse.ts` keeps them (lower case). */
