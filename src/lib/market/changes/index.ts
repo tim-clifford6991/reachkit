@@ -16,6 +16,7 @@ export {
   measuredAnswers,
   saveCategory,
   saveDomain,
+  saveKind,
   saveLocale,
   savePlace,
   saveRivals,

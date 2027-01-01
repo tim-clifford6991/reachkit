@@ -106,7 +106,7 @@ async function Basics(): Promise<React.JSX.Element> {
   const job = profile.job?.text ?? "", home = homepage !== undefined;
   const place = own.place ?? (home ? "" : shownPlace(understanding?.where.place));
   return (
-    <Block id="basics" title={name ?? domain} change={<BasicsDialog name={name ?? ""} job={job} place={place} words={blockWords(home)} />}>
+    <Block id="basics" title={name ?? domain} change={<BasicsDialog name={name ?? ""} job={job} place={place} {...(homepage?.kind === undefined ? {} : { kind: homepage.kind })} words={blockWords(home)} />}>
       <div className="flex min-w-0 items-center gap-3">
         <SiteMark domain={domain} hasLogo={hasLogo === true} size={40} />
         <p className="min-w-0 grow font-mono text-sm break-all text-base-content/70">{domain}</p>

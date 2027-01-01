@@ -4,23 +4,16 @@
 
 import type React from "react";
 import { useId, useState, useTransition, type FormEvent } from "react";
+import { KindField } from "@/app/_business/KindField";
 import { LocaleOptions } from "@/app/_business/LocaleOptions";
 import { PlaceField } from "@/app/_business/PlaceField";
 import { OWN_FACTS } from "@/lib/config/constants";
 import { SUPPORTED_LOCALES, localeFromKey, localeKey } from "@/lib/locale/locales";
-import type { HOMEPAGE_KINDS } from "@/lib/market/homepage";
 import { Surface } from "@/ui/layout";
 import { saveBusinessSetupAction, type BusinessRefusal } from "./business-actions";
 import { BAR, BAR_INNER, BODY, FRAME, PRIMARY, QUESTION, QUESTION_HEAD, SETUP_ARMS } from "./frame";
 import { SetupHeader } from "./SetupHeader";
 import type { BusinessSetupWords } from "./words";
-
-const KINDS = [
-  ["local-service", "setup.business.kind.service"],
-  ["shop", "setup.business.kind.shop"],
-  ["hospitality", "setup.business.kind.hospitality"],
-  ["professional-services", "setup.business.kind.professional"],
-] as const satisfies readonly (readonly [(typeof HOMEPAGE_KINDS)[number], keyof BusinessSetupWords])[];
 
 const LINE = {
   name: "setup.business.refused.name",
@@ -83,16 +76,7 @@ export function BusinessForm({ words: w }: { words: BusinessSetupWords }): React
                   <input id={`${id}-name`} name="name" type="text" maxLength={OWN_FACTS.NAME_CHARS} className={`${INPUT} ${refusal === "name" ? "input-error" : ""}`} {...refused("name")} />
                   {why("name")}
                 </div>
-                <fieldset className={FIELD} {...refused("kind")}>
-                  <legend className={`${LABEL} mb-1.5`}>{w["setup.business.kind"]}</legend>
-                  {KINDS.map(([kind, label]) => (
-                    <label key={kind} className="flex min-h-11 min-w-0 items-center gap-3">
-                      <input type="radio" name="kind" value={kind} className="radio radio-primary shrink-0" />
-                      <span className="min-w-0 wrap-anywhere">{w[label]}</span>
-                    </label>
-                  ))}
-                  {why("kind")}
-                </fieldset>
+                <KindField labelClass={LABEL} words={w} {...refused("kind")}>{why("kind")}</KindField>
                 <div className={FIELD}>
                   <label className={LABEL} htmlFor={`${id}-locale`}>{w["setup.locale.label"]}</label>
                   <select id={`${id}-locale`} name="locale" className={`select h-11 w-full ${refusal === "locale" ? "select-error" : ""}`} value={locale} onChange={(event) => setLocale(event.target.value)} {...refused("locale")}>

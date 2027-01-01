@@ -124,7 +124,7 @@ Pinned numbers live in `src/lib/config/constants/`. A row states the current out
 
 | name | block/warn | outcome protected | ruling |
 |---|---|---|---|
-| Country and language asked once | warn | Setup stores the country and language read of the website unless the founder changes them. Where nothing says, none is stored and the first pass reads the home page. A place they gave stands. | owner D66, D67, 2026-10-07; 2026-12-27 |
+| Every answer can change later | warn | Each answer onboarding asks for can be changed later in Settings or Your Business, through the same write. Setup stores the country and language read of the website unless the founder changes them. Where nothing says, none is stored and the first pass reads the home page. A place they gave stands. | owner D66, D67, 2026-10-07; 2026-12-27; 2027-01-01 |
 | White-label hosted address | warn | The hosted address is `content.<customer-domain>`, or `content-2` on where in use, after one CNAME. A chosen label stands. Until live once, it moves with a corrected website. With no website: the bare name, bought and connected by us. | owner, 2026-11-06; 2026-12-27 |
 | Live only where the customer chose | warn | No fallback address of ours. Until theirs is live, only the first page is written and waits; later dates are held (`waiting_for_address`), no missed-day mail. A homepage waits for a person to read it. | owner C3, 2026-11-08 |
 | The CNAME check | warn | A check answers live, waiting for DNS, or could not ask. A host serves once its record and HTTPS answer, then stays up: an hourly miss holds new pages and is told; then only a press asks Vercel. Only the server names the host. | owner, 2026-09-16; architect, 2026-11-21 |

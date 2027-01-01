@@ -194,6 +194,7 @@ export function parseStoredMarket(value: unknown, named?: string | null): Stored
 }
 
 export interface SiteMarket {
+  /** Empty for a homepage whose name is not bought yet. */
   domain: string;
   /** What passes measure today; `null` where none is named, a cleared one included. */
   category: string | null;
@@ -215,11 +216,11 @@ export async function readSiteMarket(siteId: string): Promise<SiteMarket | null>
   return row === undefined ? null : siteMarketOf(row);
 }
 
-/** `null` for a site with no address yet: there is nothing it could be measured as. */
+/** `null` for a site whose website setup has not named yet: there is nothing it could be measured as. */
 function siteMarketOf(row: Pick<Database["public"]["Tables"]["sites"]["Row"], "domain" | "category" | "country" | "language" | "competitors" | "market">): SiteMarket | null {
   const { domain, country, language } = row;
-  if (domain === null) return null;
-  return { domain, category: sameName(row.category, "") ? null : row.category, country, language, competitors: domainsOf(row.competitors), stored: parseStoredMarket(row.market, row.category) };
+  if (domain === null && homepageOf(row.market) === null) return null;
+  return { domain: domain ?? "", category: sameName(row.category, "") ? null : row.category, country, language, competitors: domainsOf(row.competitors), stored: parseStoredMarket(row.market, row.category) };
 }
 
 /** `sites.competitors` as the domains it names, in the customer's order, each once; a value that is no list reads as none. */
@@ -344,11 +345,12 @@ export async function answeredArea(site: SiteMarket, answer: string): Promise<{ 
 
 /** The founder's or the owner's answer about where the business serves (SPEC §6). It wins over
  * anything read and no pass replaces it; empty means nationally or online, and absent writes
- * nothing. */
-export async function writePlace(siteId: string, answer: string | undefined): Promise<void> {
-  if (answer === undefined) return;
+ * nothing. Answers what was stored. */
+export async function writePlace(siteId: string, answer: string | undefined): Promise<ServingArea | null> {
+  if (answer === undefined) return null;
   const site = await readSiteMarket(siteId);
-  if (site === null) return;
+  if (site === null) return null;
   const { area } = await answeredArea(site, answer);
   await writeSiteMarket(siteId, { stored: { ...site.stored, area } });
+  return area;
 }

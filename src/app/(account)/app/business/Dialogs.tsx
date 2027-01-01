@@ -5,6 +5,7 @@
 import type React from "react";
 import { useState } from "react";
 import { Plus, X } from "lucide-react";
+import { KindField } from "@/app/_business/KindField";
 import { KNOWLEDGE_BASE, OWN_FACTS } from "@/lib/config/constants";
 import { pathOrHost } from "@/lib/host";
 import { fill } from "@/lib/presentation/copy/fill";
@@ -69,11 +70,12 @@ interface Fact {
 }
 
 /** A dialog of single facts; an untouched one is not sent, so the site's word for it still stands. */
-function FactsDialog(p: { label: string; lead?: string; testId: string; facts: readonly Fact[]; words: BlockWords }): React.JSX.Element {
+function FactsDialog(p: { label: string; lead?: string; testId: string; facts: readonly Fact[]; kind?: string; words: BlockWords }): React.JSX.Element {
   const w = p.words;
   async function save(form: FormData): Promise<DialogAnswer> {
     const out = new FormData();
     for (const fact of p.facts) if (said(form, fact.name).replace(/\r/g, "") !== fact.value.trim()) out.set(fact.name, said(form, fact.name));
+    if (p.kind !== undefined && said(form, "kind") !== p.kind) out.set("kind", said(form, "kind"));
     return [...out.keys()].length === 0 ? { ok: true } : fromSetting(await saveBusinessFactsAction(out), w);
   }
   return (
@@ -87,12 +89,18 @@ function FactsDialog(p: { label: string; lead?: string; testId: string; facts: r
           </label>
         ))}
         <p className={CARD_LEAD}>{w["business.undo.hint"]}</p>
+        {p.kind === undefined ? null : (
+          <KindField kind={p.kind} labelClass={LABEL} words={w}>
+            <p className={CARD_LEAD}>{w["business.home.kind.hint"]}</p>
+          </KindField>
+        )}
       </div>
     </EditDialog>
   );
 }
 
-export function BasicsDialog(p: { name: string; job: string; place: string; words: BlockWords }): React.JSX.Element {
+/** `kind`: what a business with no website gave at setup; absent where the website says it. */
+export function BasicsDialog(p: { name: string; job: string; place: string; kind?: string; words: BlockWords }): React.JSX.Element {
   const w = p.words;
   return (
     <FactsDialog
@@ -103,6 +111,7 @@ export function BasicsDialog(p: { name: string; job: string; place: string; word
         { name: "job", label: w["business.basics.job"], value: p.job, max: OWN_FACTS.JOB_CHARS, rows: 3 },
         { name: "place", label: w["business.basics.place"], value: p.place, max: OWN_FACTS.NAME_CHARS, hint: w["business.basics.place.hint"] },
       ]}
+      {...(p.kind === undefined ? {} : { kind: p.kind })}
       words={w}
     />
   );
