@@ -24,56 +24,51 @@ export const liveAngle = (title: string, markdown: string | undefined): string =
   return opening === "" ? title : `${title} - ${opening}`;
 };
 
-const SAME_QUESTION_SCHEMA = z.strictObject({ pairs: z.array(z.strictObject({ i: z.number().int(), sameAs: z.number().int() })) });
+const ANSWER = z.strictObject({ same: z.number().int().nullable() });
+const ANSWER_WITH_STOPS = ANSWER.extend({ stops: z.array(z.number().int()) });
 
 const TASK = [
-  "Each entry of `topics` is a search with its index `i`. For the one marked `ask`, name the index of one **other** topic that asks the same question in different words: the one page written for it would fully answer this search too, and leave its reader nothing to look up.",
+  "`asked` is the search a new page would be written for. Each entry of `topics` is another search with its index `i`. In `same`, name the index of the one entry that asks the same question as `asked` in different words: the one page written for that entry would fully answer `asked` too, and leave its reader nothing to look up. Where several do, name the closest; where none does, answer null.",
   "Being about the same thing is not enough. Why something fails, how to do it, what it is, what it costs, which tools there are and whom to hire are different questions.",
-  "An entry marked `live` is a page already published: name it also where that page answers most of what the search asks.",
-  "Never pair a search with itself. Leave it out when no other topic asks its question.",
+  "An entry marked `live` is a page already published: name it also where that page answers most of what `asked` asks.",
   "An audience that is the market's own buyer (`buyer`, where given) is the same question; a different audience or a different product is a different question, and so is a thing's price against the thing itself.",
   "An abbreviation and its full form are the same words: 'hvac repair' and 'heating, ventilation and air conditioning repair' are one search.",
   "Two comparisons of the same two things are one question in either order, also when asked as the difference between them: 'x vs y', 'y vs x' and 'what is the difference between x and y' are one. A comparison is a different question from either thing alone and from a comparison of other things.",
   "Two wordings of one price are the same question: 'acme pricing', 'acme cost' and 'how much is acme' are one.",
-  "Where a topic has an `angle`, the page it would be and, after a dash, how a live page opens, judge by what that page answers for the buyer: two angles that answer one question are the same question however their searches are worded, and a list of tools, a page of software and a 'best' page for one category are one.",
+  "Where a search has an `angle`, the page it would be and, after a dash, how a live page opens, judge by what that page answers for the buyer: two angles that answer one question are the same question however their searches are worded, and a list of tools, a page of software and a 'best' page for one category are one.",
 ].join(" ");
 
 /** Raised with any change to the model, the task or what a topic is shown by: an answer an older version gave is asked again. */
 const JUDGEMENT = 3;
 
 /** Said only where a stopped topic is shown. */
-const STOPPED_TASK = "An entry marked `stopped` is a page the customer refused: where a search asks the same question, name it also, beside any other topic you name for that search.";
+const STOPPED_TASK = "An entry marked `stopped` is a page the customer refused: never name it in `same`. In `stops`, name the index of each stopped entry that asks the same question as `asked`, or none.";
 
-/** Which of `topics` asks the same question as each of `searches`, by `queryKey`: `same` an open or live one, `stops` the ones the
- *  customer stopped, never in `same`, so a wrong one hides no other. Topics are shown by index, and a search is never offered itself. `read`: each search whose call answered. */
+/** Which of `topics` asks the same question as `search`, each by its `queryKey`: `same` an open or live one, `stops` the ones
+ *  the customer stopped, never in `same`, so a wrong one hides no other. `null` where the call gave no answer. */
 export async function judgeSameQuestion(
   c: CostContext,
-  a: { searches: readonly string[]; topics: readonly string[]; buyer?: string | null; angles?: ReadonlyMap<string, string>; live?: Pick<ReadonlySet<string>, "has">; stopped?: Pick<ReadonlySet<string>, "has" | "size"> }
-): Promise<{ same: Map<string, string>; stops: Map<string, string[]>; read: Set<string> }> {
-  const asked = new Set(a.searches.map(queryKey)), topics = [...new Set([...a.searches, ...a.topics].map(queryKey))];
-  const same = new Map<string, string>(), stops = new Map<string, string[]>(), read = new Set<string>(), judged = { same, stops, read };
-  if (asked.size === 0 || topics.length < 2) return judged;
-  const answer = await llm(c, {
+  a: { search: string; topics: readonly string[]; buyer?: string | null; angles?: ReadonlyMap<string, string>; live?: Pick<ReadonlySet<string>, "has">; stopped?: Pick<ReadonlySet<string>, "has"> }
+): Promise<{ same: string | null; stops: string[] } | null> {
+  const asked = queryKey(a.search), topics = [...new Set(a.topics.map(queryKey))].filter((topic) => topic !== asked);
+  if (topics.length === 0) return { same: null, stops: [] };
+  const isStopped = (topic: string) => a.stopped?.has(topic) === true, anyStopped = topics.some(isStopped);
+  const shown = (search: string) => ({ search, ...(a.angles?.has(search) ? { angle: a.angles.get(search) } : {}) });
+  const answer = await llm<{ same: number | null; stops?: number[] }>(c, {
     site: SAME_QUESTION_CALL_SITE,
     input: {
-      task: a.stopped !== undefined && a.stopped.size > 0 ? `${TASK} ${STOPPED_TASK}` : TASK,
+      task: anyStopped ? `${TASK} ${STOPPED_TASK}` : TASK,
       ...((a.buyer ?? "").trim() === "" ? {} : { buyer: a.buyer }),
-      topics: topics.map((search, i) => ({ i, search, ...(a.angles?.has(search) ? { angle: a.angles.get(search) } : {}), ...(a.live?.has(search) ? { live: true } : {}), ...(a.stopped?.has(search) ? { stopped: true } : {}), ...(asked.has(search) ? { ask: true } : {}) })),
+      asked: shown(asked),
+      topics: topics.map((topic, i) => ({ i, ...shown(topic), ...(a.live?.has(topic) ? { live: true } : {}), ...(isStopped(topic) ? { stopped: true } : {}) })),
     },
-    schema: SAME_QUESTION_SCHEMA,
+    schema: anyStopped ? ANSWER_WITH_STOPS : ANSWER,
     tier: "sonnet",
   });
-  if (answer.kind === "unmeasured") return judged;
-  for (const search of asked) read.add(search);
-  const pairs = answer.value.pairs.map((pair) => [topics[pair.i], topics[pair.sameAs]] as const);
-  // The model may name a pair from the end that was not asked: it is turned round, and read first so one given as asked wins.
-  const turned = pairs.flatMap(([other, search]) => (other === undefined || asked.has(other) ? [] : [[search, other] as const]));
-  for (const [search, sameAs] of [...turned, ...pairs]) {
-    if (search === undefined || sameAs === undefined || search === sameAs || !asked.has(search)) continue;
-    if (a.stopped?.has(sameAs) !== true) same.set(search, sameAs);
-    else stops.set(search, [...new Set([...(stops.get(search) ?? []), sameAs])]);
-  }
-  return judged;
+  if (answer.kind === "unmeasured") return null;
+  // An index it was not shown names nothing.
+  const same = topics[answer.value.same ?? -1], named = [same, ...(answer.value.stops ?? []).map((i) => topics[i])];
+  return { same: same === undefined || isStopped(same) ? null : same, stops: topics.filter((topic) => isStopped(topic) && named.includes(topic)) };
 }
 
 type Standing = { search: string; title?: string | null | undefined; url?: string | undefined };
@@ -113,11 +108,10 @@ export async function repeatsLivePage(c: CostContext, a: { report: StoredReport;
   // A live page written for the very search needs no asking, nor does a topic with no page left to compare.
   let page = live.has(search) ? search : undefined;
   if (page === undefined && live.size > 0) {
-    const ask = () => judgeSameQuestion(c, { searches: [search], topics: [...live.keys()], live, buyer: market?.buyer ?? null, angles });
-    let answer = await ask();
-    if (!answer.read.has(search)) answer = await ask();
-    if (!answer.read.has(search)) return "unread";
-    page = answer.same.get(search);
+    const ask = () => judgeSameQuestion(c, { search, topics: [...live.keys()], live, buyer: market?.buyer ?? null, angles });
+    const answer = (await ask()) ?? (await ask());
+    if (answer === null) return "unread";
+    page = answer.same ?? undefined;
   }
   await store.setEvidence(topic.id, { ...topic.evidence, same: page === undefined ? undefined : (live.get(page)?.url ?? page), asked: { as, repeat: page !== undefined } } as Evidence);
   return page === undefined ? "apart" : "repeat";

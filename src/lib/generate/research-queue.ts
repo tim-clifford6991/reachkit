@@ -93,8 +93,8 @@ async function topicSources(cost: CostContext, a: { siteId: string; site: SiteFa
       const topics = [...theirs.keys(), ...week.map(queryKey), ...stopped];
       if (topics.includes(search)) return false;
       if (topics.length === 0) return true;
-      const judged = await judgeSameQuestion(cost, { searches: [search], topics, live: theirs, stopped, angles: new Map([[search, title], ...theirs]), buyer: a.writingFor.market?.buyer ?? null });
-      return judged.read.has(search) ? !judged.same.has(search) && !judged.stops.has(search) : null;
+      const judged = await judgeSameQuestion(cost, { search, topics, live: theirs, stopped, angles: new Map([[search, title], ...theirs]), buyer: a.writingFor.market?.buyer ?? null });
+      return judged && judged.same === null && judged.stops.length === 0;
     },
   });
 }
