@@ -1,6 +1,7 @@
 // The columns the veto writes and the settings save it depends on, against the whole schema on a live database.
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { psql, psqlRows, resetSchema, applyMigrations } from "../../db/substrate";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { REST_URL, SERVICE_ROLE_KEY, applyMigrations, loopbackFetch, psql, psqlRows, reloadRestSchema, resetSchema } from "../../db/substrate";
+import { applyEnvFixture } from "../../mail/env-fixture";
 
 /** One tuple-only row per line, `|`-separated columns — easy to split. */
 /** Runs `sql` and returns whether it raised (never throws itself). */
@@ -35,6 +36,8 @@ function makeSite(email: string, domain: string): { siteId: string; opportunityI
 
 beforeAll(() => {
   resetSchema();
+  // Supabase's own default, so the service client reaches every table as it does in production.
+  psql(["-c", "alter default privileges in schema public grant all on tables to service_role;"]);
   applyMigrations();
   const mine = makeSite("veto@example.com", "veto.example.com");
   const theirs = makeSite("other@example.com", "other.example.com");
@@ -154,6 +157,22 @@ describe("the settings save is one statement", () => {
     expect(bodyContains("save_publishing_settings", "copilot")).toBe(false);
     expect(bodyContains("save_publishing_settings", "autopilot")).toBe(false);
     expect(bodyContains("save_publishing_settings", "interval ''")).toBe(false);
+  });
+
+  it("a page that enters review between the save's read and its write keeps its whole window", async () => {
+    const id = insertDraft({ state: "generating" });
+    applyEnvFixture();
+    Object.assign(process.env, { SUPABASE_URL: REST_URL, SUPABASE_SERVICE_ROLE_KEY: SERVICE_ROLE_KEY });
+    reloadRestSchema();
+    vi.stubGlobal("fetch", (input: RequestInfo | URL, init?: RequestInit) => {
+      if (String(input).includes("/rpc/save_publishing_settings")) psql(["-c", `update drafts set state = 'in_review', veto_deadline = '2026-10-05T09:00:00Z' where id = '${id}';`]);
+      return loopbackFetch(input, init);
+    });
+    const { savePublishingSettings } = await import("@/lib/publish/settings");
+    const saved = await savePublishingSettings(SITE_ID, { publishTime: "10:00" }, { kind: "customer", userId: "u" }, new Date("2026-10-04T09:00:00Z"));
+    vi.unstubAllGlobals();
+    expect(saved).toMatchObject({ ok: true, settings: { publishTime: "10:00" } });
+    expect(psqlRows(`select state, veto_deadline at time zone 'UTC' from drafts where id = '${id}';`)).toEqual([["in_review", "2026-10-05 09:00:00"]]);
   });
 
   it.each([{ other: true }, { state: "approved" }])("it never reaches another site's draft, or one that left review: %o", (where) => {

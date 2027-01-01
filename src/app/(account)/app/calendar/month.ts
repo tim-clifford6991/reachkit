@@ -81,7 +81,7 @@ export interface DraftOnDay {
 }
 
 /** `publish/record`'s end, on the site-local day it happened; `into` is the page live in its place. */
-export type DayEnd = { on: DayKey } & ({ kind: "stopped" | "withdrawn" } | { kind: "merged" | "moved" | "restored" | "version"; into: { title: string; url: string } });
+export type DayEnd = { on: DayKey } & ({ kind: "stopped" | "withdrawn" } | { kind: "merged" | "moved" | "version"; into: { title: string; url: string } });
 
 export interface PageOnDay extends DraftOnDay {
   /** Never optional and never derived twice — `STAGE_OF` is the one table ("no page renders without

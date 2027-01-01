@@ -24,7 +24,7 @@ import { placedByDay, plannedByDay, serviceWeek } from "@/lib/opportunities/days
 import { plannedStopPath } from "@/lib/opportunities/stop";
 import { whyLineOf } from "@/lib/opportunities/why";
 import { scheduledPagesFor } from "@/lib/publish/record";
-import { becameUpdate, critical, needsYouOf, setAsideOf } from "@/lib/publish/record/needs-you";
+import { critical, needsYouOf, setAsideOf } from "@/lib/publish/record/needs-you";
 import { fromMail } from "@/lib/publish/reads/count";
 import { firstsIn, readVisits } from "@/lib/publish/reads/visits";
 import { firstWaiting } from "@/lib/publish/publishable/first";
@@ -279,7 +279,7 @@ async function pagesLiveLastWeek(siteId: string, weekStart: string, zone: string
   const lastWeek = addDays(weekStart, -7);
   const { data, error } = await dbAdmin()
     .from("publications")
-    .select("id, live_url, destination, published_at, unpublished_at, drafts(title, meta, scheduled_for, transitions, correction:meta->correction, written:meta->pack->locale->language, sites(language), opportunities(target_query, family))")
+    .select("id, live_url, destination, published_at, unpublished_at, drafts(title, scheduled_for, transitions, correction:meta->correction, written:meta->pack->locale->language, sites(language), opportunities(target_query, family))")
     .eq("site_id", siteId)
     .not("published_at", "is", null)
     .gte("published_at", `${addDays(lastWeek, -1)}T00:00:00Z`);
@@ -294,7 +294,7 @@ async function pagesLiveLastWeek(siteId: string, weekStart: string, zone: string
       return {
         search: writtenTitle({ ...row.drafts, title: row.drafts?.title?.trim() || nameOf(opportunity?.target_query, row.live_url!) }),
         liveUrl: row.destination === "hosted" ? fromMail(row.live_url!) : row.live_url!,
-        update: opportunity?.family === "improve" || opportunity?.family === "fix" || becameUpdate(page.drafts?.meta),
+        update: opportunity?.family === "improve" || opportunity?.family === "fix",
       };
     });
 }
@@ -341,14 +341,10 @@ async function setAsideLastWeek(siteId: string, weekStart: string): Promise<Week
 async function filledBy(siteId: string, gaveUp: readonly string[], n: number): Promise<NonNullable<WeeklyDid["setAside"]>["arm"]> {
   const days = [...new Set(gaveUp)];
   if (days.length < n) return "unreplaced";
-  const [outcomes, drafts] = await Promise.all([
-    dbAdmin().from("draft_days").select("publish_date, outcome").eq("site_id", siteId).in("publish_date", days),
-    dbAdmin().from("drafts").select("meta").eq("site_id", siteId).in("scheduled_for", days),
-  ]);
-  if (outcomes.error !== null || drafts.error !== null) return "unreplaced";
+  const outcomes = await dbAdmin().from("draft_days").select("publish_date, outcome").eq("site_id", siteId).in("publish_date", days);
+  if (outcomes.error !== null) return "unreplaced";
   const drafted = new Set((outcomes.data ?? []).filter((day) => day.outcome === "drafted").map((day) => day.publish_date));
-  // A past update wrote no next page.
-  return days.some((day) => !drafted.has(day)) || (drafts.data ?? []).some((draft) => becameUpdate(draft.meta)) ? "unreplaced" : "replaced";
+  return days.some((day) => !drafted.has(day)) ? "unreplaced" : "replaced";
 }
 
 /** The week's pages by Plan's rule: each date's scheduled draft, else its committed row. */
