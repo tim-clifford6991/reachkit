@@ -1,4 +1,4 @@
-// The kind of business a stored category and offering type name, for a gallery card whose report named none. It
+// The kind of business a stored category names, for a gallery card whose report named none. It
 // under-reports: a kind the words do not decide is left unread, never guessed. Pure: no I/O, no clock.
 import { BUSINESS_KINDS, type BusinessKind } from "@/lib/market/kinds";
 import { isPlaceholder } from "@/lib/measure/placeholder";
@@ -64,69 +64,18 @@ function headPart(text: string): string {
   return text.split(/\s(?:for|in|near|with|to|at|from|by)\s/iu)[0] ?? text;
 }
 
-/** What one phrase says of the kind: the kind its head names, whether that
- *  head decides it alone, and the explicit signals it carries. */
-interface PhraseReading {
-  kind: BusinessKind | null;
-  /** Every kind the head names, its own among them ("café and bakery"
-   *  names hospitality and a shop). */
-  names: ReadonlySet<BusinessKind>;
-  /** False where the head is a word that is a trade or a product
-   *  (`EITHER_WAY`). */
-  firm: boolean;
-  software: boolean;
-  inPerson: boolean;
-}
-
-function readPhrase(text: string): PhraseReading {
-  const head = headPart(text);
-  const found: { kind: BusinessKind; start: number; end: number; word: string }[] = [];
-  for (const [kind, words] of KIND_WORDS) {
-    for (const match of head.matchAll(words)) {
-      const start = match.index ?? 0;
-      found.push({ kind, start, end: start + match[0].length, word: match[0] });
-    }
-  }
-  // A word inside a longer phrase of another row is that phrase's: the
-  // "shop" of "coffee shop" names no shop.
-  const words = found.filter(
-    (one) => !found.some((other) => other !== one && other.start <= one.start && other.end >= one.end && other.end - other.start > one.end - one.start)
-  );
-  let best: (typeof words)[number] | null = null;
-  for (const one of words) if (best === null || one.end > best.end) best = one;
-  const names = new Set(words.map((one) => one.kind));
-  return {
-    kind: best?.kind ?? null,
-    names,
-    firm: best === null || !EITHER_WAY.test(best.word),
-    software: SOFTWARE_SIGNAL.test(text) || ONLINE_SIGNAL.test(text),
-    inPerson: IN_PERSON_SIGNAL.test(text),
-  };
-}
-
-/**
- * The kind a stored category and offering type name together. Where both name one kind by a word
- * that decides it, it is that kind. A word that is a trade or a product ("builder") stands only
- * where the other phrase names the same kind by a word that decides it, or the business names a
- * town or says it meets its customers in person. Two kinds where one phrase also names the other's
- * ("coffee shop", "café and bakery") are the kind both name. Otherwise, where what stands is two
- * kinds, or one kind by such a word only, the explicit signals weigh it: a software, platform, app
- * or online signal in either phrase outweighs a trade carried out in person; an in-person signal
- * ("on site", "in store", "near you") outweighs software or teaching. The one kind left decides;
- * where none or two are, the kind is unread.
- */
-export function kindOfProfile(category: string, offeringType: string, town: boolean): BusinessKind | null {
-  const phrases = [category, offeringType].filter((phrase) => phrase !== "" && !isPlaceholder(phrase)).map(readPhrase);
-  const named = phrases.filter((phrase): phrase is PhraseReading & { kind: BusinessKind } => phrase.kind !== null);
-  const software = phrases.some((phrase) => phrase.software);
-  const inPerson = phrases.some((phrase) => phrase.inPerson);
-  const stands = named.filter(
-    (phrase) => phrase.firm || town || inPerson || named.some((other) => other !== phrase && other.firm && other.kind === phrase.kind)
-  );
-  const kinds = [...new Set(stands.map((phrase) => phrase.kind))];
-  if (kinds.length === 1 && stands.every((phrase) => phrase.firm)) return kinds[0]!;
-  const shared = kinds.filter((kind) => stands.every((phrase) => phrase.names.has(kind)));
-  if (kinds.length > 1 && shared.length === 1) return shared[0]!;
-  const weighed = kinds.filter((kind) => !((software && BUSINESS_KINDS[kind].inPerson) || (inPerson && !BUSINESS_KINDS[kind].placed)));
-  return weighed.length === 1 ? weighed[0]! : null;
+/** The kind a stored category names by its head. A word that is a trade or a product ("builder") decides it only where the phrase says the
+ *  business meets its customers in person, and no software, platform, app or online signal outweighs that; else the kind is unread. */
+export function kindNamedBy(category: string): BusinessKind | null {
+  if (category === "" || isPlaceholder(category)) return null;
+  const head = headPart(category);
+  const found = KIND_WORDS.flatMap(([kind, words]) => [...head.matchAll(words)].map((match) => ({ kind, word: match[0], start: match.index, end: match.index + match[0].length })));
+  // A word inside a longer phrase of another row is that phrase's: the "shop" of "coffee shop" names no shop.
+  const words = found.filter((one) => !found.some((other) => other !== one && other.start <= one.start && other.end >= one.end && other.end - other.start > one.end - one.start));
+  const last = words.reduce<(typeof words)[number] | null>((best, one) => (best === null || one.end > best.end ? one : best), null);
+  if (last === null) return null;
+  if (!EITHER_WAY.test(last.word)) return last.kind;
+  const { inPerson, placed } = BUSINESS_KINDS[last.kind];
+  const sold = SOFTWARE_SIGNAL.test(category) || ONLINE_SIGNAL.test(category);
+  return IN_PERSON_SIGNAL.test(category) && placed && !(sold && inPerson) ? last.kind : null;
 }

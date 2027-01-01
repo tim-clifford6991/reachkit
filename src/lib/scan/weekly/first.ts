@@ -198,8 +198,7 @@ async function measureAgain(a: { siteId: string; domain: string; scanId: string;
   return null;
 }
 
-/** What a first pass does with its stored report, on its own money: rivals re-checked, topics derived and pruned, health recorded last.
- *  One function, so `npm run pass -- --replay` runs the same steps in the same order. Never throws. */
+/** What a first pass does with its stored report, on its own money: rivals re-checked, topics derived and pruned, health recorded last. Never throws. */
 export async function afterFirstReport(a: {
   scanId: string;
   siteId: string;

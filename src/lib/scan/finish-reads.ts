@@ -10,10 +10,8 @@ import { storedSiteName } from "@/lib/site-profile/site-name";
 import { cardsOf, reachOfReport } from "./cards";
 import { readStoredReport, type StoredReport } from "./report";
 import { invalidateReport } from "./report-cache";
-import { same, type ReportChange } from "./rescore";
 import type { StoredRead } from "./home-reads";
-import type { ScanWrite, StoredScanRow } from "./rescore-port";
-import { rescoreRow } from "./rescore-row";
+import { rescoreRow, same, type ReportChange, type ScanWrite, type StoredScanRow } from "./rescore";
 import { answersSectionOf, sectionMissingOf } from "./sections";
 
 /** One search the pass chose and did not read: its place among the twelve. */
@@ -141,11 +139,10 @@ interface OpenedReport {
 async function openReport(scanId: string, store: FinishStore): Promise<OpenedReport | Extract<FinishResult, { finished: false }>> {
   const row = await store.row(scanId);
   if (row === null || row.report === null || typeof row.report !== "object") return { finished: false, because: "no_report" };
-  const blob = row.report as Record<string, unknown>;
+  const blob = { ...(row.report as Record<string, unknown>) };
   try {
-    const bare = { ...blob };
-    for (const key of ["previous", "previousColumns", "rescoredAt", "rescoredBy"]) delete bare[key];
-    return { row, blob, report: readStoredReport(bare) };
+    for (const key of ["previous", "previousColumns", "rescoredAt", "rescoredBy"]) delete blob[key];
+    return { row, blob, report: readStoredReport(blob) };
   } catch {
     return { finished: false, because: "unreadable" };
   }
@@ -185,16 +182,11 @@ async function mergeReads(
     );
   }
 
-  // Scored again through the re-score's path, over the merged report.
-  const scored = rescoreRow(
-    { ...row, report: merged },
-    await store.homeReads(report.domain),
-    { siteName, answers: [] }
-  );
-  if (!("result" in scored)) return null;
-  const after = scored.result.after;
+  const scored = rescoreRow({ ...row, report: merged }, await store.homeReads(report.domain), siteName);
+  if (scored === null) return null;
+  const after = scored.after;
   // Decided again as `statusOf` decides a pass: reads that were only still out no longer degrade it; a cap's refusal, or one not kept, still does.
-  const done = scored.result.status === "degraded" && blob.capRefused === false && report.stoppedReason === "complete" && !sectionMissingOf({ ...report, ...after, serps });
+  const done = scored.status === "degraded" && blob.capRefused === false && report.stoppedReason === "complete" && !sectionMissingOf({ ...report, ...after, serps });
 
   const changes: ReportChange[] = [];
   for (const key of MEMBERS) {
@@ -206,9 +198,9 @@ async function mergeReads(
     id: row.id,
     md5: row.md5,
     changes,
-    score: scored.result.score,
-    status: done ? "done" : scored.result.status,
-    drivers: scored.result.drivers,
+    score: scored.score,
+    status: done ? "done" : scored.status,
+    drivers: scored.drivers,
     at: a.now.toISOString(),
     by: `finish-reads@${a.version}`,
   });
@@ -227,26 +219,24 @@ function databaseFinish(): FinishStore {
     async row(scanId) {
       const { data, error } = await (await client())
         .from("scans")
-        .select("id, domain, created_at, status, score, drivers, report, report_md5, site_id, is_current")
+        .select("id, status, drivers, report, report_md5")
         .eq("id", scanId)
         .limit(1);
       if (error !== null) throw new Error(error.message);
       const s = data?.[0];
       if (s === undefined) return null;
-      return {
-        id: s.id,
-        domain: s.domain,
-        createdAt: s.created_at,
-        status: s.status as StoredScanRow["status"],
-        score: s.score,
-        drivers: s.drivers,
-        md5: s.report_md5!,
-        report: s.report,
-        siteId: s.site_id,
-        isCurrent: s.is_current === true,
-      };
+      return { id: s.id, status: s.status as StoredScanRow["status"], drivers: s.drivers, md5: s.report_md5!, report: s.report };
     },
-    homeReads: (domain) => databaseRescoreReads(domain),
+    /** A read's stored facts are trusted at the deployed version alone; with none, they are derived from its payload and not kept. */
+    async homeReads(domain) {
+      const [{ checked, factsLoader }, { deployedFactsVersion }] = await Promise.all([import("./fetch-facts"), import("./challenged")]);
+      const rows = checked(await (await client()).from("fetches").select("id, source, created_at").in("source", ["egress.safeFetch", "on_page/instant_pages"]).eq("cache_key", `https://${domain}/`)) ?? [];
+      const found = await factsLoader(client, deployedFactsVersion())(rows.map((r) => r.id));
+      return rows.flatMap((r) => {
+        const facts = found.get(r.id);
+        return facts === undefined ? [] : [{ source: r.source as StoredRead["source"], created_at: r.created_at, facts }];
+      });
+    },
     async siteName(domain) {
       const { data, error } = await (await client())
         .from("site_profiles")
@@ -259,15 +249,10 @@ function databaseFinish(): FinishStore {
       return row === undefined ? null : storedSiteName(row, row.home_title);
     },
     async writeScan(w) {
-      const { databaseRescore } = await import("./rescore-db");
-      return databaseRescore().writeScan(w);
+      const { writeRescored } = await import("./store");
+      return writeRescored(await client(), w);
     },
   };
-}
-
-async function databaseRescoreReads(domain: string): Promise<readonly StoredRead[]> {
-  const { databaseRescore } = await import("./rescore-db");
-  return databaseRescore().homeReads(domain);
 }
 
 /** A ledger row of one of the pass's Google reads: its key and what it holds, a stored answer or the task still out. */

@@ -2,16 +2,14 @@
 // publisher it is, so its row no longer holds the free report's page.
 import "../../opportunities/env";
 import { readFileSync } from "node:fs";
-import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import { rescoreRow } from "../../../src/lib/scan/rescore-row";
-import type { StoredScanRow } from "../../../src/lib/scan/rescore-port";
+import { rescoreRow, type StoredScanRow } from "../../../src/lib/scan/rescore";
 import { readStoredReport } from "../../../src/lib/scan/report";
 import { writeCandidates } from "../../../src/lib/opportunities/derive/write";
 
 const read = (path: string): unknown => JSON.parse(readFileSync(new URL(path, import.meta.url), "utf8"));
 type Dated = { at: string };
-type Fixture = Omit<StoredScanRow, "domain" | "md5" | "siteId" | "isCurrent"> & { report: { market: object; questions: Dated; rivals: Dated; serps: Dated[]; aiAnswers: object } };
+type Fixture = Omit<StoredScanRow, "md5"> & { report: { market: object; questions: Dated; rivals: Dated; serps: Dated[]; aiAnswers: object } };
 
 describe("d149c119 (bakersdelight.com.au) stored bakingcareer.com.au as a rival; read again, it is none", () => {
   // The rows of the stored "baker" top ten that resolve, read for the Adelaide market on both of its searches; the overview cites the guide, as the live answers did.
@@ -44,7 +42,7 @@ describe("d149c119 (bakersdelight.com.au) stored bakingcareer.com.au as a rival;
       measuredSearches: 2,
     },
   };
-  const row = { ...scan, report, domain: "bakersdelight.com.au", md5: createHash("md5").update(JSON.stringify(report)).digest("hex"), siteId: null, isCurrent: false };
+  const row = { ...scan, report };
   const pagesOf = (blob: unknown) =>
     writeCandidates({ siteId: "site", scanId: scan.id, report: readStoredReport(blob), ownRanked: 0, rankedCounts: new Map() }).candidates.map((candidate) => candidate.targetQuery);
 
@@ -53,18 +51,9 @@ describe("d149c119 (bakersdelight.com.au) stored bakingcareer.com.au as a rival;
   });
 
   it("after the re-score it is not among the rivals, and the page names no competitor", () => {
-    const rescored = rescoreRow(row, []);
-    if (!("result" in rescored)) throw new Error(rescored.because);
-    const rivals = rescored.result.after.rivals;
+    const { after } = rescoreRow(row, [])!, { rivals } = after;
     expect(rivals.kind === "unmeasured" ? null : rivals.value.map((rival) => rival.domain)).toEqual([]);
-    type Node = Record<string | number, unknown>;
-    const next = structuredClone(report) as Node;
-    for (const change of rescored.result.changes) {
-      let at = next;
-      for (const key of change.path.slice(0, -1)) at = at[key] as Node;
-      at[change.path.at(-1)!] = structuredClone(change.value);
-    }
-    const rows = writeCandidates({ siteId: "site", scanId: scan.id, report: readStoredReport(next), ownRanked: 0, rankedCounts: new Map() }).candidates;
+    const rows = writeCandidates({ siteId: "site", scanId: scan.id, report: readStoredReport({ ...report, ...after }), ownRanked: 0, rankedCounts: new Map() }).candidates;
     expect(rows.map((c) => [c.targetQuery, c.type, c.evidence.family === "write" ? c.evidence.rival : undefined])).toEqual([["baker near me", "keyword_page", null], ["baker", "keyword_page", null]]);
   });
 });

@@ -1,6 +1,5 @@
 #!/usr/bin/env node
-// scripts/pass.mjs — `npm run pass`. SPEC §6 (owner, D64, 2026-10-07, issue
-// 1301): a stored pass is checked again without anyone pressing Measure.
+// scripts/pass.mjs — `npm run pass`. SPEC §6: a stored weekly pass is checked again without anyone pressing Measure.
 //
 // # Usage
 //
@@ -9,11 +8,10 @@
 //   npm run pass -- --site reachkit.app --replay <scanId> --keep      # leave the local database up
 //
 // `--replay <scanId>` takes a pass exported to `scripts/pass/snapshot/` (its
-// first eight characters are enough) and runs the pass's own steps over it:
-// which top-ten domains it sizes, the rival conclusion, the prompts that
-// follow the rivals, the topics and their prune, and the health checks. It
-// prints the rivals, the reads, the cost, the checks, the topics and the 25
-// prompts, and exits 0 only when the acceptance list holds.
+// first eight characters are enough) and runs the pass's own step after the
+// report over it: the topics, the rivals' monthly re-check where it is due,
+// and the health checks. It prints each with the ledger, and exits 0 only
+// when the acceptance list holds.
 //
 // # What it runs against
 //
@@ -22,8 +20,7 @@
 // the pass makes is the real one. Production is never contacted: the run
 // holds no production key, and `--replay` holds no vendor key either. A
 // vendor or model call the stored pass made is answered from its `fetches`
-// row; one it did not make is refused, listed with what it would have cost,
-// and left unmeasured — a replay costs 0¢.
+// row; one it did not make is refused and left unmeasured — a replay costs 0¢.
 //
 // `--live` lets those refused calls through instead, on the keys in
 // `--env-file`, until `--cap-cents` (default 30) is spent. Each paid call is

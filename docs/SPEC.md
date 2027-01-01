@@ -176,7 +176,7 @@ Pinned numbers live in `src/lib/config/constants/`. A row states the current out
 | How long a topic rests | warn | *Stop This Page* rests a topic `TOPIC_REST_DAYS` (28), a system stop to the next weekly commit, a rule's stop on until a result or rival it read is gone. A short row never rests for it. | owner, 2026-11-17, 2026-11-23 |
 | Every page is judged each Monday | warn | A live page is judged by its reading: *Working* (placed 20 or better for its search or, seen 5 times, another without its name, or linked by AI), *Climbing*, *Too early* (under 8 weeks, or not read by Google) or *Not moving*. A week without a reading is *not measured*. A place change compares only with the last reading from the same source. | owner D60, B1, 2026-10-20; 2026-12-29 |
 | Stale topics are dismissed | warn | A dismissal is final only for a customer's stop, a search off the business, or one a site page answers; others are judged again when found. An open, never-drafted topic that is only a rival's name or price, or no search as it stands, goes. A queued row or a topic with a draft or publication is never touched. | owner D59, 2026-10-06; 2026-12-26 |
-| A pass can be replayed | warn | `npm run pass -- --site <domain> --replay <scanId>` runs a stored pass again at 0¢ from its stored rows and refuses any other call. | owner D64, 2026-10-07 |
+| A weekly pass can be replayed | warn | `npm run pass -- --site <domain> --replay <scanId>` runs what follows its stored report again at 0¢ and refuses any new call. | owner D64, 2026-10-07 |
 
 **Done when** After local Monday, every measured number has a new date and a delta. Empty days show a written cause, not filler.
 
