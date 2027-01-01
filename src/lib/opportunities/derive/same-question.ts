@@ -39,7 +39,7 @@ const TASK = [
 ].join(" ");
 
 /** Raised with any change to the model, the task or what a topic is shown by: an answer an older version gave is asked again. */
-const JUDGEMENT = 2;
+const JUDGEMENT = 3;
 
 /** Said only where a stopped topic is shown. */
 const STOPPED_TASK = "An entry marked `stopped` is a page the customer refused: where a search asks the same question, name it also, beside any other topic you name for that search.";
@@ -65,11 +65,13 @@ export async function judgeSameQuestion(
   });
   if (answer.kind === "unmeasured") return judged;
   for (const search of asked) read.add(search);
-  for (const pair of answer.value.pairs) {
-    const [search, sameAs] = [topics[pair.i], topics[pair.sameAs]];
+  const pairs = answer.value.pairs.map((pair) => [topics[pair.i], topics[pair.sameAs]] as const);
+  // The model may name a pair from the end that was not asked: it is turned round, and read first so one given as asked wins.
+  const turned = pairs.flatMap(([other, search]) => (other === undefined || asked.has(other) ? [] : [[search, other] as const]));
+  for (const [search, sameAs] of [...turned, ...pairs]) {
     if (search === undefined || sameAs === undefined || search === sameAs || !asked.has(search)) continue;
     if (a.stopped?.has(sameAs) !== true) same.set(search, sameAs);
-    else stops.set(search, [...(stops.get(search) ?? []), sameAs]);
+    else stops.set(search, [...new Set([...(stops.get(search) ?? []), sameAs])]);
   }
   return judged;
 }
