@@ -1,6 +1,7 @@
 // SPEC §5 — one save from Your Business, or from a list in Settings, applied to the stored decisions.
 //
 // Pure: it takes the decisions and returns them changed, and leaves every field the save did not name as it was.
+import { OWN_FACTS } from "@/lib/config/constants";
 import { ownOffer, same, type OwnAsk, type OwnOffer } from "../knowledge/own";
 import type { BusinessEdits, BusinessList } from "./types";
 
@@ -66,4 +67,10 @@ export function asksSaved(edits: BusinessEdits, changes: readonly AskChange[]): 
     else asks[at] = ask;
     return { ...next, own: { ...next.own, asks, asksOff: rest(next.own.asksOff) } };
   }, edits);
+}
+
+/** Whether the business's own lines all reach the writer, whose lists stop at these limits. */
+export function withinLimits({ added, own }: BusinessEdits): boolean {
+  const offers = new Set([...(added.products ?? []), ...(own.offers ?? []).map((offer) => offer.name)].map((name) => name.trim().toLocaleLowerCase()));
+  return offers.size <= OWN_FACTS.OFFERS && (own.asks ?? []).filter((ask) => ask.answer !== undefined).length <= OWN_FACTS.ANSWERS;
 }

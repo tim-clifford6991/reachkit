@@ -48,7 +48,7 @@ export const readBusiness = cache(async function readBusiness(): Promise<Busines
   });
   return {
     profile,
-    knowledge: knowledgeOf(facts.knowledge, facts.edits),
+    knowledge: knowledgeOf(facts.knowledge, facts.edits, true),
     answers: facts.edits.answers,
     own: facts.edits.own,
   };

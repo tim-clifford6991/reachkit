@@ -53,12 +53,16 @@ function Remove(p: { item: string; onRemove: () => void; words: BlockWords }): R
   );
 }
 
-function AddLine(p: { label: string; full: boolean; onAdd: () => void; words: BlockWords }): React.JSX.Element {
+/** The Add press; at the most the writer is given, why it stops stands beside it. */
+function AddLine(p: { label: string; full: string | null; onAdd: () => void; words: BlockWords }): React.JSX.Element {
   return (
-    <button type="button" className="btn btn-soft btn-primary min-h-11 w-fit shrink-0" aria-label={fill(p.words["settings.business.add.label"], { group: p.label })} disabled={p.full} onClick={p.onAdd}>
-      <Plus size={16} strokeWidth={1.75} aria-hidden />
-      {p.words["settings.business.add"]}
-    </button>
+    <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+      <button type="button" className="btn btn-soft btn-primary min-h-11 shrink-0" aria-label={fill(p.words["settings.business.add.label"], { group: p.label })} disabled={p.full !== null} onClick={p.onAdd}>
+        <Plus size={16} strokeWidth={1.75} aria-hidden />
+        {p.words["settings.business.add"]}
+      </button>
+      {p.full === null ? null : <p className={CARD_LEAD}>{p.full}</p>}
+    </div>
   );
 }
 
@@ -175,6 +179,7 @@ function PriceField(p: { id: number; value?: string; words: BlockWords }): React
 function OfferLines(p: { lines: readonly OfferLine[]; title: string; asksPrice: boolean; words: BlockWords }): React.JSX.Element {
   const w = p.words;
   const { ids, add, remove } = useLines(p.lines.length);
+  const own = ids.filter((id) => p.lines[id]?.yours !== false).length;
   return (
     <div className={BODY}>
       <ul className="list min-w-0">
@@ -195,7 +200,7 @@ function OfferLines(p: { lines: readonly OfferLine[]; title: string; asksPrice: 
           );
         })}
       </ul>
-      <AddLine label={p.title} full={ids.length >= OWN_FACTS.OFFERS} onAdd={add} words={w} />
+      <AddLine label={p.title} full={own >= OWN_FACTS.OFFERS ? w["business.offer.full"] : null} onAdd={add} words={w} />
       <p className={CARD_LEAD}>{w["business.undo.hint"]}</p>
     </div>
   );
@@ -208,6 +213,10 @@ function priceLeft(form: FormData, id: string, line: OfferLine | undefined): str
   if (form.has(`off.${id}`)) return "";
   return form.has(`price.${id}`) && line?.ownPrice === true && line.price !== "" ? null : undefined;
 }
+
+/** Whether a new row holds a value but no name, which would be dropped while the dialog said it saved. */
+const unnamed = (form: FormData, name: string, value: string, count: number): boolean =>
+  [...form.keys()].some((key) => key.startsWith(`${name}.`) && Number(key.slice(name.length + 1)) >= count && said(form, key) === "" && said(form, `${value}.${key.slice(name.length + 1)}`) !== "");
 
 function offerChanges(form: FormData, lines: readonly OfferLine[]): OfferChange[] {
   const left = [...form.keys()].filter((key) => key.startsWith("name.")).map((key) => key.slice("name.".length));
@@ -224,7 +233,11 @@ function offerChanges(form: FormData, lines: readonly OfferLine[]): OfferChange[
 export function OffersDialog(p: { title: string; lead: string | null; lines: readonly OfferLine[]; asksPrice: boolean; words: BlockWords }): React.JSX.Element {
   const w = p.words;
   async function save(form: FormData): Promise<DialogAnswer> {
+    if (unnamed(form, "name", "price", p.lines.length)) return { ok: false, line: w["business.offer.name.missing"] };
     const changes = offerChanges(form, p.lines);
+    // A read line the customer changes becomes theirs, so it counts.
+    const own = p.lines.filter((line) => !changes.some((change) => change.from === line.name) && line.yours).length + changes.filter((change) => change.to !== null).length;
+    if (own > OWN_FACTS.OFFERS && changes.some((change) => change.to !== null)) return { ok: false, line: w["business.offer.full"] };
     return changes.length === 0 ? { ok: true } : fromSetting(await saveOffersAction(changes), w);
   }
   return (
@@ -243,10 +256,7 @@ interface FounderAsk {
 function AskLines(p: { founder: readonly FounderAsk[]; lines: readonly AskLine[]; words: BlockWords }): React.JSX.Element {
   const w = p.words;
   const { ids, add, remove } = useLines(p.lines.length);
-  const held = ids.filter((id) => {
-    const line = p.lines[id];
-    return line === undefined || line.yours || line.answer !== "";
-  }).length;
+  const answered = ids.filter((id) => p.lines[id]?.answer !== "").length;
   return (
     <div className={BODY}>
       {p.founder.map((ask) => (
@@ -260,8 +270,11 @@ function AskLines(p: { founder: readonly FounderAsk[]; lines: readonly AskLine[]
         const answer = <TextField name={`answer.${id}`} label={w["business.asks.answer"]} value={line?.answer} rows={2} maxLength={KNOWLEDGE_BASE.ANSWER_CHARS} placeholder={w["business.asks.answer"]} />;
         return line === undefined ? (
           <div key={id} className="flex min-w-0 flex-col gap-2">
-            <div className="flex min-w-0 items-center gap-2">
-              <TextField name={`question.${id}`} label={w["business.asks.empty"]} maxLength={KNOWLEDGE_BASE.ITEM_CHARS} placeholder={w["business.asks.empty"]} />
+            <div className="flex min-w-0 items-end gap-2">
+              <label className={`${FIELD} grow`}>
+                <span className={LABEL}>{w["business.asks.question"]}</span>
+                <TextField name={`question.${id}`} label={w["business.asks.question"]} maxLength={KNOWLEDGE_BASE.ITEM_CHARS} />
+              </label>
               <Remove item={w["business.asks.title"]} onRemove={() => remove(id)} words={w} />
             </div>
             {answer}
@@ -279,7 +292,7 @@ function AskLines(p: { founder: readonly FounderAsk[]; lines: readonly AskLine[]
           </details>
         );
       })}
-      <AddLine label={w["business.asks.title"]} full={held >= OWN_FACTS.ASKS} onAdd={add} words={w} />
+      <AddLine label={w["business.asks.title"]} full={answered >= OWN_FACTS.ANSWERS ? w["business.asks.full"] : null} onAdd={add} words={w} />
     </div>
   );
 }
@@ -298,7 +311,10 @@ function askChanges(form: FormData, lines: readonly AskLine[]): AskChange[] {
 export function AsksDialog(p: { founder: readonly FounderAsk[]; lines: readonly AskLine[]; words: BlockWords }): React.JSX.Element {
   const w = p.words;
   async function save(form: FormData): Promise<DialogAnswer> {
+    if (unnamed(form, "question", "answer", p.lines.length)) return { ok: false, line: w["business.asks.question.missing"] };
     const given = new FormData(), changes = askChanges(form, p.lines);
+    const answered = [...form.keys()].filter((key) => key.startsWith("answer.") && said(form, key) !== "").length;
+    if (answered > OWN_FACTS.ANSWERS) return { ok: false, line: w["business.asks.full"] };
     for (const ask of p.founder) if (said(form, ask.id) !== ask.answer) given.set(ask.id, said(form, ask.id));
     return changes.length === 0 && [...given.keys()].length === 0 ? { ok: true } : fromSetting(await saveAsksAction(given, changes), w);
   }

@@ -68,14 +68,16 @@ export const KNOWLEDGE_BASE = Object.freeze({
   RENDER_MS: 60_000,
 } as const);
 
-/** The longest each line a business gives on Your Business may be, and the most a block holds. */
+/** The longest each line a business gives on Your Business may be. Its own offers and answers stop where the writer's lists do:
+ *  12 offerings, and 12 lines of proof less the founder's two. `LINES` bounds one save. */
 export const OWN_FACTS = Object.freeze({
   NAME_CHARS: 80,
   JOB_CHARS: 200,
   LINE_CHARS: 200,
   PHONE_CHARS: 40,
-  OFFERS: 40,
-  ASKS: 40,
+  OFFERS: 12,
+  ANSWERS: 10,
+  LINES: 200,
 } as const);
 
 /** SPEC §2: how long a pass waits for the vendor's rendered read of a home

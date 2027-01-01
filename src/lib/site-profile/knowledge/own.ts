@@ -57,13 +57,13 @@ export function ownFacts(value: unknown): OwnFacts {
     const text = field === "hours" && typeof source.hours === "string" ? source.hours.split("\n").map((each) => line(each, max)).filter((each) => each !== "").join("\n").slice(0, max) : line(source[field], max);
     return text === "" ? [] : [[field, text]];
   });
-  const offers = records(source.offers, OWN_FACTS.OFFERS).flatMap((entry): OwnOffer[] => {
+  const offers = records(source.offers, OWN_FACTS.LINES).flatMap((entry): OwnOffer[] => {
     const name = line(entry.name, OWN_FACTS.LINE_CHARS);
     if (name === "") return [];
     const was = (Array.isArray(entry.was) ? entry.was : []).filter((each): each is string => typeof each === "string" && each.trim() !== "");
     return [{ name, was, ...(typeof entry.price === "string" ? { price: line(entry.price, OWN_FACTS.LINE_CHARS) } : {}) }];
   });
-  const asks = records(source.asks, OWN_FACTS.ASKS).flatMap((entry): OwnAsk[] => {
+  const asks = records(source.asks, OWN_FACTS.LINES).flatMap((entry): OwnAsk[] => {
     const question = line(entry.question, KNOWLEDGE_BASE.ITEM_CHARS), answer = line(entry.answer, KNOWLEDGE_BASE.ANSWER_CHARS);
     return question === "" ? [] : [{ question, ...(answer === "" ? {} : { answer }) }];
   });

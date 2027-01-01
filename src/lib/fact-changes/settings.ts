@@ -39,8 +39,8 @@ const offeredAs = (offerings: readonly Offering[], edits: BusinessEdits, name: s
 
 /** Each price a save changed or took out, one set per currency; a price that states no figure is on no page to correct. */
 function repriced(stored: StoredKnowledge, before: BusinessEdits, after: BusinessEdits, language: Language): Taken[] {
-  const offerings = knowledgeOf(stored, after).offerings;
-  return knowledgeOf(stored, before).offerings.flatMap((offering) => {
+  const offerings = knowledgeOf(stored, after, true).offerings;
+  return knowledgeOf(stored, before, true).offerings.flatMap((offering) => {
     const next = offeredAs(offerings, after, offering.name);
     if (next === undefined) return [];
     const was = priceLine(offering.name, offering.prices), now = priceLine(next.name, next.prices);
@@ -89,7 +89,7 @@ export async function standingSettings(siteId: string, domain: string): Promise<
   const [read, { language }] = await Promise.all([readConfirmedBusiness({ siteId, domain }), siteLocale(siteId)]);
   // Edits that could not be read are not "nothing removed": the sets wait for the next Monday.
   if (!read.editsRead) return [];
-  const offerings = knowledgeOf(read.knowledge, read.edits).offerings;
+  const offerings = knowledgeOf(read.knowledge, read.edits, true).offerings;
   const offered = confirmedProfile(read).lists.products.map((item) => item.text);
   // An answer changed back and away again is stored twice: the newest is the one a page may still state.
   const seen = new Set<string>();

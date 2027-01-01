@@ -30,7 +30,7 @@ import { SIGNIN_PATH } from "@/lib/account/identity/addresses";
 import { KNOWLEDGE_BASE, OWN_FACTS } from "@/lib/config/constants";
 import { saysAny } from "@/lib/generate/rules/text";
 import { BUSINESS_LISTS, type BusinessEdits, type BusinessList } from "@/lib/site-profile/business/types";
-import { asksSaved, offersSaved, putIn, takeOut, type AskChange, type OfferChange } from "@/lib/site-profile/business/change";
+import { asksSaved, offersSaved, putIn, takeOut, withinLimits, type AskChange, type OfferChange } from "@/lib/site-profile/business/change";
 import { DESTINATION_HREF } from "../_shell/destinations";
 import { SETTINGS_TAB_HREF } from "./tabs";
 import { FOUNDER_QUESTIONS, founderAnswers } from "@/lib/site-profile/knowledge/types";
@@ -83,6 +83,7 @@ async function write(change: (stored: BusinessEdits) => BusinessEdits, answersOv
     const facts = await readBusinessFacts(account);
     const stored = await readBusinessEdits(account.siteId);
     const edits = change(stored);
+    if (!withinLimits(edits) && withinLimits(stored)) return REFUSED;
     await writeBusinessEdits({
       siteId: account.siteId,
       edits,
@@ -138,7 +139,7 @@ export async function saveBusinessFactsAction(form: FormData): Promise<SettingAn
   }));
 }
 
-const Offers = z.array(z.object({ from: z.string().nullable(), to: z.string().max(OWN_FACTS.LINE_CHARS).nullable(), price: z.string().max(OWN_FACTS.LINE_CHARS).nullish() })).max(OWN_FACTS.OFFERS * 2);
+const Offers = z.array(z.object({ from: z.string().nullable(), to: z.string().max(OWN_FACTS.LINE_CHARS).nullable(), price: z.string().max(OWN_FACTS.LINE_CHARS).nullish() })).max(OWN_FACTS.LINES);
 
 /** Saves the lines of what it offers that a dialog changed. */
 export async function saveOffersAction(changes: readonly OfferChange[]): Promise<SettingAnswer> {
@@ -148,7 +149,7 @@ export async function saveOffersAction(changes: readonly OfferChange[]): Promise
   return write((stored) => offersSaved(stored, lines), true);
 }
 
-const Asks = z.array(z.object({ question: z.string().trim().min(1).max(KNOWLEDGE_BASE.ITEM_CHARS), answer: z.string().trim().max(KNOWLEDGE_BASE.ANSWER_CHARS).nullable() })).max(OWN_FACTS.ASKS * 2);
+const Asks = z.array(z.object({ question: z.string().trim().min(1).max(KNOWLEDGE_BASE.ITEM_CHARS), answer: z.string().trim().max(KNOWLEDGE_BASE.ANSWER_CHARS).nullable() })).max(OWN_FACTS.LINES);
 
 /** Saves the founder's answers a form names and the buyers' questions a dialog changed; every other answer stays. */
 export async function saveAsksAction(form: FormData, changes: readonly AskChange[]): Promise<SettingAnswer> {

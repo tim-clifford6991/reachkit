@@ -68,12 +68,12 @@ function union(a: readonly string[], b: readonly string[]): string[] {
   return unique([...a, ...b], (text) => text, KNOWLEDGE_BASE.PAGE_ITEMS * 2);
 }
 
-/** The base as one site's decisions leave it. */
-export const knowledgeOf = (stored: StoredKnowledge, edits: BusinessEdits): KnowledgeBase =>
-  knowledgeBase({ stored, answers: edits.answers, own: edits.own, removed: edits.removed.products, added: edits.added.products });
+/** The base as one site's decisions leave it; `whole` keeps the read lines past the writer's limits, for the screen that lists them. */
+export const knowledgeOf = (stored: StoredKnowledge, edits: BusinessEdits, whole = false): KnowledgeBase =>
+  knowledgeBase({ whole, stored, answers: edits.answers, own: edits.own, removed: edits.removed.products, added: edits.added.products });
 
 /** `removed` is the products the customer took out, which the pages still name; `added`, those they put in. */
-export function knowledgeBase(a: { stored: StoredKnowledge; answers: FounderAnswers; own?: OwnFacts; removed?: readonly string[] | undefined; added?: readonly string[] | undefined }): KnowledgeBase {
+export function knowledgeBase(a: { whole?: boolean; stored: StoredKnowledge; answers: FounderAnswers; own?: OwnFacts; removed?: readonly string[] | undefined; added?: readonly string[] | undefined }): KnowledgeBase {
   const removed = takenOut(a.removed);
   const own = a.own ?? {};
   const askedOff = takenOut(own.asksOff);
@@ -130,7 +130,7 @@ export function knowledgeBase(a: { stored: StoredKnowledge; answers: FounderAnsw
     return unique(
       [...said, ...read].filter((item) => name !== "questions" || !askedOff(item.text)),
       (item) => item.text,
-      KNOWLEDGE_BASE.ITEMS
+      a.whole === true ? Infinity : KNOWLEDGE_BASE.ITEMS
     );
   };
 
@@ -147,7 +147,7 @@ export function knowledgeBase(a: { stored: StoredKnowledge; answers: FounderAnsw
   );
 
   return {
-    offerings: [...theirs, ...priced.filter(touched), ...priced.filter((offering) => !touched(offering))].slice(0, KNOWLEDGE_BASE.OFFERINGS),
+    offerings: [...theirs, ...priced.filter(touched), ...priced.filter((offering) => !touched(offering))].slice(0, a.whole === true ? Infinity : KNOWLEDGE_BASE.OFFERINGS),
     differentiators,
     hours: own.hours !== undefined ? own.hours.split("\n").map((text) => ({ text, source: FOUNDER })) : unique((a.stored.hours ?? []).filter((row) => !isNeverRead(row.url)).map(({ text, url }) => ({ text, source: { kind: "page" as const, url } })), (item) => item.text, KNOWLEDGE_BASE.ITEMS),
     ...(Object.fromEntries(KNOWLEDGE_LISTS.map((name) => [name, list(name)])) as Record<
