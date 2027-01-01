@@ -7,7 +7,7 @@ import type { MarketFactRead } from "./brief";
 import { heldBy, isStatedFigure, statedFigures } from "./figures";
 import { urlKey } from "../links/select";
 import { PRICE_RE } from "../price";
-import { sentencesOf } from "./text";
+import { TABLE_ROW_RE, hasLink, linksOf, renderOf, sentencesOf, sourceBlocksOf } from "./text";
 import type { RuleFailure } from "./types";
 
 /** A page a rival's figure may be held by: its words, and the products its research names it for. */
@@ -66,28 +66,61 @@ export function sourceOf(raw: string, words: string, sources: readonly RivalSour
   return null;
 }
 
-/** Each stated figure, and whether it is said of the business: named since the figure before with no rival beside it, or
- *  named last, where the words straight after the figure name no rival. Any doubt leaves it the rival's. */
-function ownedFigures(text: string, a: RivalReading, rival: (words: string) => boolean): { figure: ReturnType<typeof statedFigures>[number]; ours: boolean }[] {
+const CLAUSE_RE = /[,;:|()–—]/u;
+const rivalsIn = (words: string, a: RivalReading): string[] => a.rivals.filter((rival) => namesBrand(words, { businessName: null, domain: rival }));
+
+/** Whether the clause after the first one opens on the business's name, and a rival is named only after it. */
+function opensOnUs(words: string, a: RivalReading): boolean {
+  const [first, next = ""] = words.split(CLAUSE_RE), each = next.trim().split(" "), us = (from: number, to: number): boolean => a.own !== undefined && namesBrand(each.slice(from, to).join(" "), a.own);
+  const upTo = each.findIndex((_, n) => us(0, n + 1)) + 1;
+  return upTo > 0 && !us(1, upTo) && rivalsIn(first!, a).length === 0 && rivalsIn(words, a).length > 0;
+}
+
+/** Each stated figure of a sentence, and whether it is said of the business: named in the figure's own clause before it
+ *  with no rival since the last figure, or named last where the clause goes on to name no rival; or the sentence opens on
+ *  the figure, its next clause on the business, and a rival with a figure of its own follows. Any doubt leaves it the rival's. */
+function ownedFigures(text: string, a: RivalReading): { figure: ReturnType<typeof statedFigures>[number]; ours: boolean }[] {
   let from = 0, last = false;
-  return statedFigures(text, a.language, 0).map((figure) => {
-    const before = text.slice(from, figure.at), us = a.own !== undefined && namesBrand(before, a.own), them = rival(before);
+  return statedFigures(text, a.language, 0).map((figure, n, all) => {
+    const before = text.slice(from, figure.at), us = (words: string): boolean => a.own !== undefined && namesBrand(words, a.own), them = rivalsIn(before, a).length > 0;
     from = figure.at + figure.raw.length;
-    last = !them && (us || last);
-    return { figure, ours: last && (us || !rival(text.slice(from).split(/[,;:|(–—]/u)[0]!)) };
+    const opens = n === 0 && !them && !us(before) && all[1] !== undefined && opensOnUs(text.slice(from, all[1].at), a);
+    last = !them && (us(before) || last);
+    return { figure, ours: opens || (last && (us(before.split(CLAUSE_RE).at(-1)!) || rivalsIn(text.slice(from).split(CLAUSE_RE)[0]!, a).length === 0)) };
+  });
+}
+
+/** Words judged as one. `of`: the rivals a table row is about, none where it is about the business. */
+interface Judged { text: string; hasLink: boolean; links?: readonly string[]; of?: readonly string[] | undefined }
+
+/** A page's sentences and table rows. A row is about the product its first cell names, else the one the row above is about;
+ *  rows under no product, and one of the business that names a rival too, are read as sentences. A link in a rival's row sources that row alone. */
+function judgedIn(markdown: string, a: RivalReading): Judged[] {
+  return sourceBlocksOf(markdown).flatMap(({ raw }) => {
+    const about = rivalsIn(renderOf(raw), a).length > 0, rest: string[] = [], rows: Judged[] = [];
+    let of: readonly string[] | undefined;
+    for (const line of raw.split("\n")) {
+      const row = about && TABLE_ROW_RE.test(line), text = renderOf(line).replace(/\s+/g, " ").trim(), cell = row ? text.split("|")[1]! : "";
+      const them = rivalsIn(cell, a), us = a.own !== undefined && namesBrand(cell, a.own);
+      if (us !== them.length > 0) of = us && rivalsIn(text, a).length > 0 ? undefined : them;
+      const scope = them.length > 0 ? line : raw;
+      if (row && of !== undefined) rows.push({ text, hasLink: hasLink(scope), links: linksOf(scope), of });
+      else rest.push(line);
+    }
+    return [...sentencesOf(rest.join("\n")), ...rows];
   });
 }
 
 /** The figures a sentence states about a rival with no fact's page linked beside them, and any of the business's its own facts do not hold, each with the sources of that rival
  *  that state it (`held`) and those its source is certain from (`certain`): the rival's own pages and research, else the one page there is. */
-export function unlinkedRivalFigures(sentence: { text: string; hasLink: boolean; links?: readonly string[] }, a: RivalReading): { figure: string; held: RivalSource[]; certain: RivalSource[] }[] {
+export function unlinkedRivalFigures(sentence: Judged, a: RivalReading): { figure: string; held: RivalSource[]; certain: RivalSource[] }[] {
   const pages = a.factPages === undefined ? null : new Set(a.factPages.map(urlKey));
   if (pages === null ? sentence.hasLink : (sentence.links ?? []).some((link) => pages.has(urlKey(link)))) return [];
-  const { text } = sentence, namedBy = (words: string): string[] => a.rivals.filter((rival) => namesBrand(words, { businessName: null, domain: rival })), named = namedBy(text);
-  if (named.length === 0) return [];
+  const { text, of } = sentence, named = of ?? rivalsIn(text, a);
+  if (of === undefined && named.length === 0) return [];
   const own = (source: RivalSource): boolean => named.some((rival) => sameHost(source.url, rival.trim().toLowerCase()) || source.of?.includes(rival) === true);
   const theirs = (a.sources ?? []).filter((source) => own(source) || named.some((rival) => namesBrand(source.text, { businessName: null, domain: rival })));
-  const figures = ownedFigures(text, a, (words) => namedBy(words).length > 0);
+  const figures = of === undefined ? ownedFigures(text, a) : statedFigures(text, a.language, 0).map((figure) => ({ figure, ours: of.length === 0 }));
   return figures.flatMap(({ figure, ours }) => {
     // A small count is held only as the sentence uses it: "7-day trial" never holds "7 engines".
     const written = asWritten(text, figure), small = !isStatedFigure(text, figure, a.language);
@@ -105,7 +138,7 @@ export function unlinkedRivalFigures(sentence: { text: string; hasLink: boolean;
 export function checkRivalSource(a: RivalReading & { markdown: string }): RuleFailure | null {
   if (a.rivals.length === 0) return null;
   let unlinked: RuleFailure | null = null;
-  for (const sentence of sentencesOf(a.markdown)) {
+  for (const sentence of judgedIn(a.markdown, a)) {
     const found = unlinkedRivalFigures(sentence, a), unheld = found.find((each) => each.held.length === 0);
     if (unheld !== undefined) return { rule: "rival_claim", detail: { rule: "rival_claim", kind: "source", figure: unheld.figure } };
     if (found[0] !== undefined) unlinked ??= { rule: "rival_claim", detail: { rule: "rival_claim", kind: "unlinked", figure: found[0].figure } };
