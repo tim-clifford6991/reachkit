@@ -366,6 +366,9 @@
     "/tools/on-page-check": {
       "status": 200
     },
+    "/website-setup": {
+      "status": 200
+    },
     "/welcome": {
       "status": 301,
       "location": "/app"

@@ -5,6 +5,7 @@
 import type React from "react";
 import { Suspense } from "react";
 import type { Metadata } from "next";
+import Link from "next/link";
 import { Check, Sparkles } from "lucide-react";
 import { Surface } from "@/ui/layout";
 import { copy } from "@/lib/presentation/copy";
@@ -138,6 +139,9 @@ export default function LandingPage(props: {
               </ul>
               <p className="divider text-base-content/70 my-0 w-full text-sm">{copy("landing.hero.or")}</p>
               <HeroOffer action={START} />
+              <Link href="/website-setup" prefetch={false} className="link link-primary inline-flex min-h-6 items-center font-semibold">
+                {copy("landing.hero.website")}
+              </Link>
               <Suspense fallback={null}>
                 <HeroProof />
               </Suspense>

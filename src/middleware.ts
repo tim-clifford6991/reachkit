@@ -527,11 +527,11 @@ export const config = {
   // hosted edge answers. The live demo's host never runs it: `next.config.ts` answers that host whole.
   matcher: [
     {
-      source: "/((?!_next/static|_next/image|favicon.ico|api/jobs(?:/|$)|api/stripe/webhook$|api/health$|(?:pricing|about|how-it-works|privacy|terms|imprint|dpa|compare|teardowns|tools|ai-search-statistics)?$|(?:compare|teardowns|answers)/[^/]+$|scans/logo/).*)",
+      source: "/((?!_next/static|_next/image|favicon.ico|api/jobs(?:/|$)|api/stripe/webhook$|api/health$|(?:pricing|about|how-it-works|website-setup|privacy|terms|imprint|dpa|compare|teardowns|tools|ai-search-statistics)?$|(?:compare|teardowns|answers)/[^/]+$|scans/logo/).*)",
       missing: [{ type: "host", value: "demo\\.(?:(?:dev\\.)?reachkit\\.app|localhost)" }],
     },
     { source: "/api/(jobs|jobs/.*|stripe/webhook|health)", missing: [{ type: "host", value: "(?:dev\\.)?reachkit\\.app" }] },
-    { source: "/((?:pricing|about|how-it-works|privacy|terms|imprint|dpa|compare|teardowns|tools|ai-search-statistics)?|(?:compare|teardowns|answers)/[^/]+|scans/logo/.+)", missing: [{ type: "host", value: "(?:dev\\.)?reachkit\\.app" }] },
+    { source: "/((?:pricing|about|how-it-works|website-setup|privacy|terms|imprint|dpa|compare|teardowns|tools|ai-search-statistics)?|(?:compare|teardowns|answers)/[^/]+|scans/logo/.+)", missing: [{ type: "host", value: "(?:dev\\.)?reachkit\\.app" }] },
   ],
   // **Node.js, not Edge**: `proxy.ts`, this convention's successor, defaults to Node and refuses
   // the option (`proxy.md`, "Runtime"); setting it here gets there without the rename. What forces

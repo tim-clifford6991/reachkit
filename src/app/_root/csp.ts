@@ -90,7 +90,7 @@ export function nonceRoute(pathname: string): boolean {
 
 /** The prerendered public pages. `src/middleware.ts`'s `matcher` restates these two lists as literals,
  *  because Next reads that `config` from source. */
-const PAGES = "pricing|about|how-it-works|privacy|terms|imprint|dpa|compare|teardowns|tools|ai-search-statistics";
+const PAGES = "pricing|about|how-it-works|website-setup|privacy|terms|imprint|dpa|compare|teardowns|tools|ai-search-statistics";
 const PAGES_UNDER = "compare|teardowns|answers";
 
 /** The static pages as a `headers()` source. */
