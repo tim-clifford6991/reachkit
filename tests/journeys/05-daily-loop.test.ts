@@ -926,17 +926,13 @@ describe("the daily loop: pick → generate → tell → publish → +24h check 
       await enterReviewAndTell(draftId);
       const at = whenItIsDue();
       await closeTheWindow(draftId, at);
+      const attempt = () => publish({ draftId, destination: "hosted", by: { kind: "system", job: "publish/execute" }, at });
 
       db.unreadable.add("publications");
       const warned = vi.spyOn(console, "warn").mockImplementation(() => undefined);
       let held: Awaited<ReturnType<typeof publish>>;
       try {
-        held = await publish({
-          draftId,
-          destination: "hosted",
-          by: { kind: "system", job: "publish/execute" },
-          at,
-        });
+        held = await attempt();
         expect(warned.mock.calls.map((c) => String(c[0])).some((l) => l.includes("publish_ceiling_unreadable"))).toBe(true);
       } finally {
         warned.mockRestore();
@@ -946,12 +942,7 @@ describe("the daily loop: pick → generate → tell → publish → +24h check 
 
       // The read comes back: the next attempt counts nothing published today and the page goes out once.
       db.unreadable.delete("publications");
-      const result = await publish({
-        draftId,
-        destination: "hosted",
-        by: { kind: "system", job: "publish/execute" },
-        at,
-      });
+      const result = await attempt();
       expect(result.ok).toBe(true);
       expect(theDraftRow().state).toBe("published");
       expect(db.rows("publications")).toHaveLength(1);

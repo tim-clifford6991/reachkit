@@ -19,7 +19,7 @@ import { draftActionsFor, type DraftCommand } from "./actions";
 import { CopyOut } from "./CopyOut";
 import { useWritable } from "../../_shell/writable";
 import type { State } from "../../calendar/stages";
-import { firstReadingOn, type DraftView } from "./model";
+import { firstReadingOn, isUpdate, type DraftView } from "./model";
 import { SHAPE } from "./shape";
 import type { DraftWords } from "./words";
 
@@ -197,7 +197,7 @@ export function DecidePanel(p: {
           {stops ? (
             <p id={STOP_NOTE_ID} className="text-xs text-base-content/70 max-md:order-first" data-testid="draft-stop-note">
               {p.words[
-                view.target.kind === "fix" || (view.target.kind !== "unknown" && view.target.update === true)
+                isUpdate(view.target)
                   ? "overview.today.stop-note.update"
                   : "overview.today.stop-note"
               ]}

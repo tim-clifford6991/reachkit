@@ -358,6 +358,7 @@ export const MAIL_COPY = Object.freeze({
   "mail.magicLink.fact.for": "Your email",
   "mail.draftReady.heading": "Your Next Page Is Ready",
   "mail.draftReady.update.heading": "Your Page Update Is Ready",
+  "mail.draftReady.again": "This page is already live. We researched it again and wrote a better version.",
   "mail.draftReady.first.heading": "Your First Page Is Ready",
   "mail.draftReady.fact.search": "search",
   "mail.draftReady.fact.answeredBy": "buyers find instead",

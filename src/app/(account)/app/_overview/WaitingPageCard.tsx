@@ -66,7 +66,7 @@ export function WaitingPageCard(p: {
             <Eye size={20} strokeWidth={1.75} aria-hidden />
             {copy(inDemo() ? "calendar.action.read-full-page" : READ_ACTION)}
           </Link>
-          <StopThisPage draftId={page.draftId} words={stopWords()} />
+          <StopThisPage draftId={page.draftId} update={page.update} words={stopWords()} />
         </div>
         {inDemo() ? null : (
           <p className="basis-full text-xs text-base-content/70" data-testid="overview-stop-note">

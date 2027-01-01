@@ -89,6 +89,9 @@ export type DraftTarget =
   | { kind: "fix" }
   | { kind: "unknown" };
 
+/** Whether the page updates one the site has; `false` where unread. */
+export const isUpdate = (target: DraftTarget): boolean => target.kind === "fix" || (target.kind === "target" && target.update === true);
+
 /**
  * What the page was written from, as generation recorded it.
  *
