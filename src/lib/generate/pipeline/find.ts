@@ -113,7 +113,7 @@ export async function judgePages(c: CostContext, a: { locale: Locale; question: 
     const page = a.pages[at - 1];
     if (page === undefined) return [];
     const held = { url: page.url, title: page.read.title, owner };
-    return [answers && standing !== "repeats" ? { ...held, standing } : { ...held, standing: standing === "repeats" ? "repeats" : "off", reports: page.read.reports ?? [] }];
+    return [answers && standing !== "repeats" ? { ...held, standing } : { ...held, standing: standing === "repeats" ? "repeats" : "off", reports: (page.read.reports ?? []).map((report) => (typeof report === "string" ? report : report.url)) }];
   });
 }
 

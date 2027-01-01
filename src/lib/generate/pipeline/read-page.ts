@@ -27,8 +27,8 @@ export interface ReadPage extends PageDates {
   headings?: string[];
   /** Its passages that state a figure and link another site. */
   sourced?: SourcedBlock[];
-  /** The pages of other publishers it reports on. */
-  reports?: string[];
+  /** The pages of other publishers it reports on, by address; a stored row may still hold each as an object. */
+  reports?: (string | { url: string })[];
   /** The products it links by name. */
   links?: ProductLink[];
 }
@@ -153,8 +153,8 @@ export async function readPage(c: CostContext, url: string, serp?: string): Prom
     cacheKey: url,
     freshnessDays: RESEARCH.freshnessDays,
     costCents: 0,
-    // A row without its links, or whose reports are not addresses, was kept in an older shape and cannot stand in for a read.
-    unusable: (payload) => (payload as ReadPage).links === undefined || (payload as ReadPage).reports?.some((url) => typeof url !== "string") === true,
+    // A row without its links was kept before the whole page was, so it cannot stand in for a read.
+    unusable: (payload) => (payload as ReadPage).links === undefined,
     run: async () => {
       const page = await fetchPage(url);
       if (page === null) throw new Unread(url);
