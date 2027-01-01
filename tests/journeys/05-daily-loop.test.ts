@@ -646,37 +646,6 @@ describe("the daily loop: pick → generate → tell → publish → +24h check 
   );
 
   it(
-    "the window runs out and the page goes out once, at the customer's own address",
-    async () => {
-      const draftId = await generateTonightsPage();
-      await enterReviewAndTell(draftId);
-
-      const at = whenItIsDue();
-      await closeTheWindow(draftId, at);
-
-      const result = await publish({
-        draftId,
-        destination: "hosted",
-        by: { kind: "system", job: "publish/execute" },
-        at,
-      });
-      expect(result.ok).toBe(true);
-      if (!result.ok) throw new Error("unreachable");
-      expect(theDraftRow().state).toBe("published");
-
-      // The outcome is recorded as it happened, and the 24-hour check is
-      // due because the delivery came back with an address — never because
-      // of the destination's kind.
-      const publication = db.rows("publications")[0];
-      expect(publication?.delivery_state).toBe("delivered");
-      expect(String(publication?.live_url)).toBe(`${LIVE_BASE}${LIVE_PATH}`);
-      const due = new Date(String(publication?.verify_due_at)).getTime() - at.getTime();
-      expect(due).toBe(PUBLISH_VERIFY_DELAY_H * 3_600_000);
-    },
-    JOURNEY_TIMEOUT_MS
-  );
-
-  it(
     "the stop hold: a page prepared before a stop is still there, in the state it was in",
     async () => {
       const draftId = await generateTonightsPage();
@@ -859,7 +828,7 @@ describe("the daily loop: pick → generate → tell → publish → +24h check 
   );
 
   it(
-    "+24h: ReachKit looks at the page, records what it saw, and tells the customer either way",
+    "the window runs out and the page goes out once, at the customer's own address; +24h: ReachKit looks at the page, records what it saw, and tells the customer either way",
     async () => {
       const draftId = await generateTonightsPage();
       await enterReviewAndTell(draftId);
@@ -872,6 +841,10 @@ describe("the daily loop: pick → generate → tell → publish → +24h check 
         at,
       });
       if (!published.ok) throw new Error("the page did not go out");
+      // The 24-hour check is due because the delivery came back with an address, never because of the destination's kind.
+      const delivered = db.rows("publications")[0]!;
+      expect([theDraftRow().state, delivered.delivery_state, delivered.live_url]).toEqual(["published", "delivered", `${LIVE_BASE}${LIVE_PATH}`]);
+      expect(new Date(String(delivered.verify_due_at)).getTime() - at.getTime()).toBe(PUBLISH_VERIFY_DELAY_H * 3_600_000);
 
       // The live page, as the check finds it a day later.
       livePage.html = `<html><head><title>${PAGE_BODY.title}</title></head><body>${String(db.rows("drafts").find((d) => d.id === draftId)?.body_md)}</body></html>`;
