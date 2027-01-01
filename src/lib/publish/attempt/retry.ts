@@ -79,11 +79,13 @@ export async function scheduleRetry(a: ScheduleRetryArgs): Promise<RetryDecision
   const decision = decideRetry({ reason: a.reason, attemptNo: a.attemptNo, switchOn }, at);
 
   if (decision.kind === "needs_attention") {
-    await transition(a.draftId, "needs_attention", a.by, {
+    const moved = await transition(a.draftId, "needs_attention", a.by, {
       at,
       ...(a.deps === undefined ? {} : { deps: a.deps }),
       reason: decision.because,
     });
+    // Still `failed`: the hourly sweep settles it (`./due.ts`).
+    if (!moved.ok) console.warn(JSON.stringify({ event: "publish_retry_unsettled", draftId: a.draftId, refused: moved.refused, state: moved.state }));
   }
 
   return decision;

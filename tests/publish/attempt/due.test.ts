@@ -205,6 +205,18 @@ describe("a page resting on its exhausted retries", () => {
   });
 });
 
+describe("a page left in failed after its last attempt", () => {
+  it.each([
+    ["network", "retries_exhausted"],
+    ["destination_rejected", "reason_needs_customer"],
+  ])("failed on %s, it is settled as %s", async (reason, because) => {
+    seed({ publication: { attempt_no: MAX_RETRIES + 1 }, draft: { transitions: [{ from: "publishing", to: "failed", reason, at: CLAIMED.toISOString() }] } });
+    installTransitionRpc(db);
+    expect(await dueRetries(after(60))).toEqual([]);
+    expect(db.rows("drafts")[0]).toMatchObject({ state: "needs_attention", transitions: [{}, { to: "needs_attention", reason: because }] });
+  });
+});
+
 describe("a page a dead attempt left in publishing", () => {
   it("is failed into the retry once, and a second tick settles nothing", async () => {
     seed({ publication: { delivery_state: "claimed" }, draft: { state: "publishing", hard_rules_passed: true, transitions: [{ from: "approved", to: "publishing", at: CLAIMED.toISOString() }] } });

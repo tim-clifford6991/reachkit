@@ -35,7 +35,24 @@ export type PutBackResult = { ok: true } | { ok: false; refused: "not_open" | "a
 /** States a refresh that has not gone out can be stopped from. */
 const STOPPABLE: readonly State[] = ["planned", "in_review", "needs_attention"];
 
-export async function takeDown(a: { draftId: string; userId: string; at?: Date; deps?: TakeDownDeps }): Promise<TakeDownResult> {
+interface Press {
+  draftId: string;
+  userId: string;
+  at?: Date;
+  deps?: TakeDownDeps;
+}
+
+/** A read that failed says nothing about the page: the press answers `failed`, never that it is done or not live. */
+function unread(event: string, a: Press, error: unknown): { ok: false; refused: "failed" } {
+  console.warn(JSON.stringify({ event, draftId: a.draftId, because: String(error) }));
+  return { ok: false, refused: "failed" };
+}
+
+export const takeDown = (a: Press): Promise<TakeDownResult> => stop(a).catch((error: unknown) => unread("take_down_failed", a, error));
+
+export const putBack = (a: Press): Promise<PutBackResult> => restore(a).catch((error: unknown) => unread("put_back_failed", a, error));
+
+async function stop(a: Press): Promise<TakeDownResult> {
   const at = a.at ?? new Date();
   const by: Actor = { kind: "customer", userId: a.userId };
   // A retry after a partial take-down starts from the draft's own row even when that one is already down.
@@ -76,16 +93,19 @@ export async function takeDown(a: { draftId: string; userId: string; at?: Date; 
   return settled ? { ok: true } : { ok: false, refused: "failed" };
 }
 
-/** Moves each of these drafts still on the other side of `published ↔ unpublished`; `false` where one stayed. */
+/** Moves each of these drafts still on the other side of `published ↔ unpublished`; `false` where one stayed or they could not be read. */
 async function moveAll(ids: readonly string[], to: "published" | "unpublished", by: Actor, opts: { at: Date; reason: string }): Promise<boolean> {
   const from: State = to === "published" ? "unpublished" : "published";
-  const states = new Map((await draftsOf(ids)).map((each) => [each.id, each.state]));
+  // Caught here, as the address has already changed and what follows the moves is still owed.
+  const drafts = await draftsOf(ids).catch(() => null);
+  if (drafts === null) return false;
+  const states = new Map(drafts.map((each) => [each.id, each.state]));
   let all = true;
   for (const id of new Set(ids)) if (states.get(id) === from) all = (await transition(id, to, by, opts)).ok && all;
   return all;
 }
 
-export async function putBack(a: { draftId: string; userId: string; at?: Date; deps?: TakeDownDeps }): Promise<PutBackResult> {
+async function restore(a: Press): Promise<PutBackResult> {
   const at = a.at ?? new Date();
   const by: Actor = { kind: "customer", userId: a.userId };
   const draft = (await draftsOf([a.draftId]))[0];
@@ -153,7 +173,8 @@ function isLive(row: PublicationRow): boolean {
 
 async function publicationsOf(column: "draft_id", value: string): Promise<PublicationRow[]> {
   const { data, error } = await dbAdmin().from("publications").select(PUBLICATION_COLUMNS).eq(column, value);
-  return error !== null || data === null ? [] : data;
+  if (error !== null) throw new Error(`take-down: publications: ${error.message}`);
+  return data;
 }
 
 /** Every publication of the site at one address, newest first. */
@@ -163,7 +184,7 @@ async function publicationsAt(siteId: string, liveUrl: string): Promise<Publicat
     .select(PUBLICATION_COLUMNS)
     .eq("site_id", siteId)
     .eq("live_url", liveUrl);
-  if (error !== null || data === null) return [];
+  if (error !== null) throw new Error(`take-down: the address: ${error.message}`);
   return [...data].sort((x, y) => (y.published_at ?? "").localeCompare(x.published_at ?? ""));
 }
 
@@ -180,7 +201,8 @@ async function draftsOf(ids: readonly string[]): Promise<DraftRow[]> {
     .from("drafts")
     .select("id, state, transitions, opportunity_id")
     .in("id", [...ids]);
-  return error !== null || data === null ? [] : data.map((row) => ({ ...row, state: row.state as State }));
+  if (error !== null) throw new Error(`take-down: drafts: ${error.message}`);
+  return data.map((row) => ({ ...row, state: row.state as State }));
 }
 
 /** The distinct rows these drafts were written for. */

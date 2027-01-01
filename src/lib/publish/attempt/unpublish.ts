@@ -87,7 +87,14 @@ export async function unpublish(a: UnpublishArgs): Promise<UnpublishResult> {
 }
 
 /** The live versions at `liveUrl`'s slug, newest first, as the edge serves by slug; `null` where they could not be read. */
-export async function liveVersionsAt(a: { siteId: string; destination: string; liveUrl: string }): Promise<(PublicationRow & { search_reading: unknown })[] | null> {
+export async function liveVersionsAt(a: { siteId: string; destination: string; liveUrl: string }): Promise<LiveVersion[] | null> {
+  return (await liveVersions(a))?.filter((row) => slugOf(row.live_url) === slugOf(a.liveUrl)) ?? null;
+}
+
+type LiveVersion = PublicationRow & { live_url: string; search_reading: unknown };
+
+/** Every live version of the site, newest first; `null` where they could not be read. */
+export async function liveVersions(a: { siteId: string; destination: string }): Promise<LiveVersion[] | null> {
   const { data, error } = await dbAdmin()
     .from("publications")
     .select(`${PUBLICATION_COLUMNS}, search_reading`)
@@ -97,7 +104,7 @@ export async function liveVersionsAt(a: { siteId: string; destination: string; l
     .is("unpublished_at", null)
     .order("published_at", { ascending: false });
   if (error !== null || data === null) return null;
-  return data.filter((row) => row.live_url !== null && slugOf(row.live_url) === slugOf(a.liveUrl));
+  return data.flatMap((row) => (row.live_url === null ? [] : [{ ...row, live_url: row.live_url }]));
 }
 
 async function readPublication(draftId: string, publicationId?: string): Promise<PublicationRow | null> {
