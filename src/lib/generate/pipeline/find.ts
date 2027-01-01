@@ -9,6 +9,7 @@ import { llm } from "@/lib/llm";
 import type { Locale } from "@/lib/locale/locales";
 import { googleWrapper } from "@/lib/market/rivals/domains";
 import { serpOrganic } from "@/lib/vendors/dataforseo";
+import type { Brief } from "@/lib/market/infer/types";
 import type { WritingMarket } from "../voice/market";
 import { listingOnly } from "./original";
 import { readPage, type ReadPage } from "./read-page";
@@ -49,6 +50,8 @@ export interface SourceAsk {
   reader?: string | null;
   locale: Locale;
   market: Pick<WritingMarket, "category" | "market">;
+  /** Who sets the trade's facts, as the brief names them: looked at first, and judged like any other. */
+  industry: Brief["industry"];
   /** The business's own domain and its rivals': their own pages are read as what they are, never as an outside source. */
   own: string;
   rivals: readonly string[];
@@ -70,6 +73,7 @@ const WIDER = z.strictObject({ wider: z.strictObject({ question: z.string(), tit
 const SEARCH_TASK =
   "An article will answer `question`. Name the three facts its answer depends on most, and for each who it belongs to: the maker for its product, the platform for how it works, the authority for its rule, the people who ran a study for its finding, or an independent body that measured or tested it. " +
   "Give each fact one Google `search`, in the language and country of `locale`, that would bring up that owner's own page: the owner's name, then plain words for the fact. Never a search that finds sellers writing about the subject. Name no document whose name may have changed.";
+const INDUSTRY_TASK = " `industry` names bodies that set or publish facts of this trade, with their websites. Where one of them owns a fact the answer depends on, search for its page first; where none does, leave them out.";
 const AGAIN_TASK = " `weak` lists what earlier searches found and why it was not enough. Look for other owners, or other facts that answer `question` as well.";
 const JUDGE_TASK =
   "An article will answer `question`. Each of `pages` is how a web page opens. For each give `owner`: who publishes it. Give `standing` for what it says on `question`: " +
@@ -129,7 +133,7 @@ export async function findSources(c: CostContext, a: SourceAsk): Promise<Finding
       const key = `${a.siteId}:${a.topic}:${question}:${round}`;
       const weak = judged.map(({ owner, standing }) => ({ owner, standing }));
       const plan = await once(c, `search:${key}`, async () => {
-        const answer = await llm(c, { site: "generate.source_search", tier: "sonnet", locale: a.locale, schema: PLAN, input: { task: SEARCH_TASK + (round > 1 ? AGAIN_TASK : ""), question, ...(a.reader ? { reader: a.reader } : {}), ...(round > 1 ? { weak } : {}) } });
+        const answer = await llm(c, { site: "generate.source_search", tier: "sonnet", locale: a.locale, schema: PLAN, input: { task: SEARCH_TASK + (a.industry.length > 0 ? INDUSTRY_TASK : "") + (round > 1 ? AGAIN_TASK : ""), question, ...(a.industry.length > 0 ? { industry: a.industry } : {}), ...(a.reader ? { reader: a.reader } : {}), ...(round > 1 ? { weak } : {}) } });
         return answer.kind === "unmeasured" ? null : answer.value.searches.map((each) => each.search.replace(OPERATOR_RE, "").trim()).filter((search) => search !== "").slice(0, SOURCES.searches);
       });
       if (plan === null) return LOST;

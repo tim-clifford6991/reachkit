@@ -81,7 +81,7 @@ async function topicSources(cost: CostContext, a: { siteId: string; site: SiteFa
     };
   };
   return findSources(cost, {
-    siteId: a.siteId, topic: a.o.id, question: target, title: a.o.title, locale: a.locale, market: a.writingFor,
+    siteId: a.siteId, topic: a.o.id, question: target, title: a.o.title, locale: a.locale, market: a.writingFor, industry: a.site.market?.brief?.industry ?? [],
     own: a.site.domain, rivals: a.site.rivals, capped, waitMs: a.waitMs,
     need: ownersNeeded({ target, options: a.as === "listicle" && paired === null }),
     taken: async () => { const { live, week } = await (read ??= known()); return [...(live ?? []).map((page) => page.title || (page.row.targetQuery ?? "")), ...week]; },
