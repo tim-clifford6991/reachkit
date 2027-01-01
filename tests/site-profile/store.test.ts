@@ -77,7 +77,7 @@ vi.mock("@/lib/db", () => ({
   db: () => db as unknown,
 }));
 
-const { adoptVoiceText, readSiteProfile, saveVoiceText, writeSiteProfile } = await import(
+const { adoptVoiceText, readSiteProfile, saveVoiceText, writeSiteProfile, writeSiteReading } = await import(
   "../../src/lib/site-profile/store"
 );
 
@@ -189,6 +189,12 @@ describe("the stored profile is what the screens read", () => {
     expect(stored?.products).toEqual(["payments"]);
     expect(stored?.claims).toEqual(["SEPA-native since 2019"]);
   });
+});
+
+it("a reading of the business writes what it holds and leaves the rest as stored", async () => {
+  db = fakeProfileDb({ site_profiles: [profileRow()] });
+  await writeSiteReading(DOMAIN, { products: ["payments", "invoicing"] });
+  expect(await readSiteProfile(DOMAIN)).toMatchObject({ siteName: "Example Payments", products: ["payments", "invoicing"], claims: ["SEPA-native since 2019"], voice: { text: VOICE.text } });
 });
 
 describe("a customer edit to the voice survives every later refresh", () => {

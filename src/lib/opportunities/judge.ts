@@ -12,6 +12,7 @@ import { folded, namesPlace, REGION_CODES } from "@/lib/locale/place";
 import { siteLocale } from "@/lib/locale/site";
 import { tellOwner } from "@/lib/mail/ops/incident";
 import { ANGLE_ASK, ANGLE_PATTERNS, ANGLE_SCHEMA, angleGates, casedTitle, namesAreReal, pickAngle, repairedAngle, type AngleContext } from "@/lib/market/questions/angle";
+import { borneOut } from "@/lib/market/infer/terms";
 import { brandOf } from "@/lib/market/questions/select";
 import { searchKey } from "@/lib/market/questions/measured";
 import { canonicalUrl } from "@/lib/measure/page-reading";
@@ -115,15 +116,22 @@ type Gathered = NonNullable<Awaited<ReturnType<typeof gather>>>;
 
 const newsOf = (o: Opportunity) => (o.evidence.family === "write" ? o.evidence.hot : undefined);
 
+/** Who buys and for what, as a title may say it: nothing where neither the site nor the customer does. */
+function readerOf({ market, report }: Gathered): { buyer: string; job: string } {
+  if (market !== null) return { buyer: borneOut(market, "buyer"), job: borneOut(market, "job") };
+  return report.market.kind === "unmeasured" ? { buyer: "", job: "" } : { buyer: report.market.value.profile.audienceTerms.join(", "), job: report.market.value.profile.job };
+}
+
 function inputOf(g: Gathered): Record<string, unknown> & { task: string } {
   const { market, locale, report } = g, profile = report.market.kind === "unmeasured" ? null : report.market.value.profile, place = locale.place;
+  const said = Object.fromEntries(Object.entries(readerOf(g)).filter(([, text]) => text !== ""));
   const region = place && listedRegion(place), at = new Map(report.ownRankedRows.map((row) => [queryKey(row.keyword), row.position] as const));
   return {
     task: taskIn(locale.language, place !== undefined),
     product: { domain: report.domain, offering: profile?.offeringType ?? null, ...(g.knowledge === null ? {} : { knowledge: g.knowledge.map((passage, i) => ({ i, about: passage.about, text: passage.text })) }) },
     market: market === null
-      ? { category: profile?.category, job: profile?.job, buyer: profile?.audienceTerms.join(", ") }
-      : { buyer: market.buyer, job: market.job, category: market.category, synonyms: market.synonyms, differentiators: market.differentiators, notOurMarket: market.notOurMarket, rivals: market.rivals.map((rival) => rival.name || rival.domain) },
+      ? { category: profile?.category, ...said }
+      : { ...said, category: market.category, synonyms: market.synonyms, differentiators: market.differentiators, notOurMarket: market.notOurMarket, rivals: market.rivals.map((rival) => rival.name || rival.domain) },
     ...(place === undefined ? {} : { place: { name: place.name, ...(region === undefined ? {} : { region }), country: COUNTRIES[locale.country].location } }),
     pages: g.taken.map(({ title, search, opens, doing, refused }, p) => ({ p, title, search, opens, doing, refused })),
     topics: g.topics.map((o, i) => {
@@ -148,10 +156,11 @@ function inputOf(g: Gathered): Record<string, unknown> & { task: string } {
 
 /** What a topic's title and sentences may name, and what its title must do, by the topic. */
 function contextsOf(g: Gathered): (o: Opportunity) => AngleContext {
+  const { buyer, job } = readerOf(g);
   const { market, report, knowledge, locale } = g, profile = report.market.kind === "unmeasured" ? null : report.market.value.profile, texts = (knowledge ?? []).map((passage) => passage.text);
   const rivals = market?.rivals.flatMap((rival) => [rival.name, rival.domain]) ?? [];
   const says = [profile?.offeringType ?? "", ...(profile?.offerings ?? []).map((line) => line.name), ...(market?.differentiators ?? []), ...(knowledge ?? []).filter((passage) => passage.about === "offering" || passage.about === "differentiator").map((passage) => passage.text)];
-  const offering = { brand: brandOf(report.domain), says, common: [market?.job ?? profile?.job ?? ""], audience: [market?.buyer ?? profile?.audienceTerms.join(", ") ?? "", ...texts] };
+  const offering = { brand: brandOf(report.domain), says, common: [job], audience: [buyer, ...texts] };
   return (o) => {
     const news = newsOf(o), event = news?.reason?.event ? { event: news.reason.names ?? news.reason.event, claims: news.claims.map((claim) => claim.quote) } : undefined;
     return { search: o.targetQuery ?? "", sources: [...texts, report.domain, ...rivals, ...(event === undefined ? [] : [event.event, ...event.claims])], ranks: g.ranks.get(queryKey(o.targetQuery ?? "")) ?? [], rivals, offering, language: locale.language, ...(event === undefined ? {} : { hot: event }), ...(knowledge === null ? {} : { passages: knowledge.length }) };

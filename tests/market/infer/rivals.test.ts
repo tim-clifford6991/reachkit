@@ -14,8 +14,6 @@ const EVIDENCE: MarketEvidence = {
   headline: "See what AI tells buyers about your market",
   measuredUnder: "SEO software",
   pages: [],
-  products: [],
-  claims: [],
   answers: [{ question: "best ai visibility tools", citedDomains: ["athenahq.ai", "youtube.com"], namesSite: false }],
   ownSearches: [],
   topTens: [{ domain: "zapier.com", appearances: 4, title: "The best SEO tools" }],

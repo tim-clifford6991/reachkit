@@ -198,15 +198,19 @@ export const RANKED_PLACE_MAX = 20;
 export const EVIDENCE_BOUNDS = Object.freeze({
   pages: 12,
   pageChars: 900,
-  allPageChars: 7000,
+  /** The home page says most of what a business is, so it is sent further than the rest. */
+  homeChars: 5000,
+  allPageChars: 11_000,
   answers: 24,
   domainsPerAnswer: 10,
   excerptChars: 600,
   ownSearches: 25,
   topTens: 25,
-  listItems: 8,
   itemChars: 160,
 });
+
+/** The brief: how many bodies that set the industry's facts it names. */
+export const BRIEF = Object.freeze({ industry: 4 } as const);
 
 /** How many searches one judgement reads: the twelve and their runners-up. */
 export const JUDGED_SEARCHES_MAX = 24;

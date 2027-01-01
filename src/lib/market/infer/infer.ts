@@ -1,105 +1,26 @@
-// src/lib/market/infer/infer.ts — ReachKit concludes a site's market and rivals from evidence (SPEC
-// §0, §5 and §6).
+// src/lib/market/infer/infer.ts — a site's rivals, concluded from evidence (SPEC §6).
 //
-// Two model calls through `llm()`, the one seam every model call's cost passes through. The first
-// decides the market from the site's own words, with the measurements as a check. The second names
-// the rivals **for that market**: the measurements were bought for whatever category the site was
-// measured under, and a site measured in the wrong market has a top ten full of the wrong market's
-// companies (reachkit.app, measured as "SEO software"). Asked together, the model took its rivals
-// from those top tens; asked second, against the market it has just concluded, it judges each
-// domain by the job it does. Only what survives `concludeRivals()` is a rival.
+// Asked after the brief has named the market: the measurements were bought for whatever category the site was measured under,
+// and asked together the model took its rivals from the wrong market's top tens. Only what survives `concludeRivals()` is a rival.
 import { BATTERY } from "@/lib/config/constants";
 import { listedRegion, type Locale, type Place } from "@/lib/locale/locales";
 import { z } from "zod";
 import type { CostContext } from "@/lib/costs";
 import { llm } from "@/lib/llm";
 import { measured, unmeasured, type Measured } from "@/lib/measure/measured";
-import { isPlaceholder } from "@/lib/measure/placeholder";
 import { ownOf } from "@/lib/host";
 import { isListingAddress, isOwnDomain, isPlatformDomain, registrableDomain } from "@/lib/market/rivals/domains";
-import { localSearch, placeOf } from "@/lib/locale/place";
-import { servingEvidence } from "@/lib/locale/serving";
-import { BUSINESS_KINDS, BUSINESS_KIND_NAMES, type BusinessKind } from "@/lib/market/kinds";
+import { localSearch } from "@/lib/locale/place";
 import { nameNeedsQualifier } from "./demand";
 import { says } from "./presence";
 import { boundEvidence, evidenceDomains, type MarketEvidence } from "./evidence";
 import { rivalHome } from "./rival-home";
 import type { MarketConclusion, RivalBasis, RivalConclusion } from "./types";
 
-function bounded(min: number, max: number) {
-  return z.preprocess(
-    (value) => (Array.isArray(value) && value.length > max ? value.slice(0, max) : value),
-    z.array(z.string()).min(min).max(max)
-  );
-}
-
-export const MARKET_SCHEMA = z.strictObject({
-  buyer: z.string().min(1),
-  job: z.string().min(1),
-  // A placeholder (`<UNKNOWN>`, "n/a") is refused as an empty one is: an answer with no category
-  // concludes no market.
-  category: z.string().min(1).refine((category) => !isPlaceholder(category)),
-  synonyms: bounded(2, 4),
-  differentiators: bounded(1, 5),
-  notOurMarket: bounded(1, 6),
-  watch: bounded(0, 4),
-  categoryReason: z.string().min(1),
-  kind: z.enum(BUSINESS_KIND_NAMES as [string, ...string[]]),
-  servesCity: z.string(),
-  servesRegion: z.string().optional(),
-});
-
-export type MarketAnswer = z.infer<typeof MARKET_SCHEMA>;
-
-/** The same answer where the profile already named no category: one that names none either is whole
- * without the rest, and one that names a category is held to every rule above. */
-const MAYBE_MARKET_SCHEMA = MARKET_SCHEMA.extend({
-  buyer: z.string(),
-  job: z.string(),
-  category: z.string(),
-  synonyms: bounded(0, 4),
-  differentiators: bounded(0, 5),
-  notOurMarket: bounded(0, 6),
-  categoryReason: z.string(),
-}).refine((answer) => isPlaceholder(answer.category) || MARKET_SCHEMA.safeParse(answer).success);
-
-const MAYBE_TASK =
-  "Where the site's own words do not say what the business sells, answer `category` with \"<UNKNOWN>\", leave every other string and list empty, and do not guess.";
-
-export const MARKET_TASK = [
-  "You decide which market a business is in.",
-  "The site's own words decide it: its headline (the home page's title and first heading) says what it leads with, then its other pages, products and claims. The rest of the evidence — the AI answers measured (each question and the domains its answers cited), the domains in the measured Google top tens, and the searches the site ranks for — was bought for the category named in measuredUnder, which was an earlier guess and may be wrong. Use those measurements to confirm a market, never to override what the site says it does.",
-  "The category is named by the outcome the buyer pays for, as the headline states it first, in the words a buyer would search — never by the method the product uses to get there (writing, scanning, automating, a dashboard), which is a differentiator. Prefer the specific category the site's own words support over a broad head category. notOurMarket is adjacent categories whose buyers want a different outcome from this business's buyers — never a category this business itself belongs to, however broad. measuredUnder goes on notOurMarket only when that is true of it.",
-  "kind is the one kind of business this is, chosen from `kinds` by what it sells.",
-  "servesCity is the one city or metropolitan area the business serves its customers in, named as people there name it — only where its customers come from that area: a trade, a practice, a restaurant, a shop with premises, a firm whose clients are local. Read it from what the site says of whom it serves: the areas its structured data lists (`stated`), a page about the areas it serves, and the service named with the place (\"plumber in Austin\"). An address or a phone number says where the business is, never where it sells: a firm, agency or shop with one office and clients across the country or online has none, and then servesCity is an empty string. Never a country, a state or a neighbourhood.",
-  "Every reason is one short plain sentence a founder can read.",
-].join(" ");
-
-export const MARKET_FIELDS = Object.freeze({
-  buyer: "one string: who buys this, as specifically as the evidence allows",
-  job: "one string: the job the buyer hires the product for",
-  category: "one string: the category, 2-5 words, in a buyer's search words",
-  synonyms:
-    "2 to 4 short strings: the established names buyers and vendors use for this same category, each 2-4 words, as a buyer would type it into a search box",
-  differentiators: "1 to 5 short strings: what this business does that its rivals do not, from its own pages",
-  notOurMarket: "1 to 6 short strings: adjacent categories buyers might confuse this with, whose buyers want a different outcome",
-  watch:
-    "0 to 4 short strings, in the site's language: the named things whose changes alter what this business's buyer does, as a news headline names them — the regulators, rules, grants, suppliers, seasons, platforms or engines the buyer depends on (for a plumber: \"Gas Safe\", \"boiler grant\"; for a heating firm in Germany: \"Heizungsgesetz\", \"KfW\"; only for an AI-visibility product: \"ChatGPT\", \"Google AI Mode\"); never this business, a rival or the category itself, and an empty list where there are none",
-  categoryReason: "one sentence: why this category, citing the evidence",
-  kind: `one of ${BUSINESS_KIND_NAMES.join("|")}`,
-  servesCity: "one string: the city or metro it serves (\"Austin\"), or an empty string where it sells nationally or online",
-  servesRegion: "one string: that city's state, county or region (\"Texas\"), or an empty string",
-});
-
-/** The closed list as the market call reads it. */
-const KINDS_FOR_MODEL = Object.freeze(
-  Object.fromEntries(BUSINESS_KIND_NAMES.map((kind) => [kind, BUSINESS_KINDS[kind].is]))
-);
-
 const KINDS = ["product", "publisher", "aggregator", "platform", "agency", "other"] as const;
 const BASES = ["ai_answer", "ranks", "same_job"] as const;
 
-/** The second answer. Every candidate carries a `kind` and whether its
+/** The answer. Every candidate carries a `kind` and whether its
  *  main product is in the market, so a publisher or a head-category suite
  *  the model mentions is visible here and dropped, never trusted. */
 export const RIVALS_SCHEMA = z.strictObject({
@@ -229,71 +150,7 @@ export function sourcesOf(answer: RivalsAnswer): string[] {
     .flatMap((candidate) => registrableDomain(candidate.domain) ?? []);
 }
 
-/** The market from one checked answer, every string trimmed. */
-export function concludeMarket(answer: MarketAnswer): Omit<MarketConclusion, "rivals"> {
-  const list = (items: readonly string[]): string[] => items.map((s) => s.trim()).filter(Boolean);
-  return {
-    buyer: answer.buyer.trim(),
-    job: answer.job.trim(),
-    category: answer.category.trim(),
-    synonyms: list(answer.synonyms),
-    differentiators: list(answer.differentiators),
-    notOurMarket: list(answer.notOurMarket),
-    watch: list(answer.watch),
-    categoryReason: answer.categoryReason.trim(),
-    kind: answer.kind as BusinessKind,
-    serves: placeOf(answer.servesCity, answer.servesRegion),
-  };
-}
-
-/**
- * The conclusion with its serving area held to the site's own evidence (SPEC §6). The market call
- * answers a town for a business whose only tie to it is an address; that answer stands only where
- * the site says it serves the place, and what said so is kept beside it.
- */
-export function heldToEvidence(
-  market: Omit<MarketConclusion, "rivals">,
-  e: MarketEvidence
-): Omit<MarketConclusion, "rivals"> {
-  if (market.serves === null || market.serves === undefined) return market;
-  const because = servingEvidence({
-    place: market.serves,
-    ...(e.stated === undefined ? {} : { stated: e.stated }),
-    pages: e.pages,
-    service: [market.category, ...market.synonyms],
-    localPack: e.ownLocalPack === true,
-    inPerson: market.kind !== undefined && BUSINESS_KINDS[market.kind].inPerson,
-  });
-  return because === null ? { ...market, serves: null } : { ...market, servesBecause: because };
-}
-
-/** The first call: the market, from the site's own words. An answer that
- *  did not come back is handed back unmeasured — no default market is ever
- *  made up in its place. */
-export async function inferMarketFields(
-  c: CostContext,
-  e: MarketEvidence,
-  /** The site's country and language: the market is named in the words its buyers search. Absent is
-   * the United States in English. */
-  locale?: Locale,
-  /** The profile named no category, so the answer may be that the site names none. */
-  mayNameNone = false
-): Promise<Measured<Omit<MarketConclusion, "rivals">>> {
-  const evidence = boundEvidence(e);
-  const answer = await llm(c, {
-    site: "market-inference",
-    input: { task: mayNameNone ? `${MARKET_TASK} ${MAYBE_TASK}` : MARKET_TASK, fields: MARKET_FIELDS, kinds: KINDS_FOR_MODEL, evidence },
-    schema: mayNameNone ? MAYBE_MARKET_SCHEMA : MARKET_SCHEMA,
-    tier: "sonnet",
-    ...(locale === undefined ? {} : { locale }),
-  });
-  if (answer.kind === "unmeasured") return unmeasured(answer.reason, answer.at, answer.because);
-  if (isPlaceholder(answer.value.category)) return unmeasured("undeterminable", answer.at, "market_not_named");
-  // Held against every page the pass read, not the prompt's share of them.
-  return measured(heldToEvidence(concludeMarket(answer.value), e), answer.at);
-}
-
-/** The second call: the rivals for `market`, from the measured AI answers
+/** The call: the rivals for `market`, from the measured AI answers
  *  and top tens and the model's knowledge of the market, checked by
  *  `concludeRivals`. Up to `max` of them, closest first, with the domains the call names as sources. */
 export async function inferRivals(

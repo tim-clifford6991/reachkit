@@ -1,8 +1,8 @@
 // src/lib/scan/pass/market.ts — reading the market: the profile, the searches and the twelve chosen.
-import { BATTERY, PRICE_BOOK, PROFILE_AGAIN_MS, SELECTION, STAGE_BUDGETS } from "@/lib/config/constants";
+import { BATTERY, PRICE_BOOK, SELECTION, SITE_PROFILE, STAGE_BUDGETS } from "@/lib/config/constants";
 import { deriveMarketSet, joinMarketSets, type SuggestionRow } from "@/lib/market/questions/market-set";
 import { phraseQuestions, templateQuestions } from "@/lib/market/questions/phrase";
-import { deriveProfile, type Profile } from "@/lib/market/questions/profile";
+import type { Profile } from "@/lib/market/questions/profile-types";
 import { selectTwelve, type SelectedSearch } from "@/lib/market/questions/select";
 import { isShort, seedLadder, selectWidened } from "@/lib/market/questions/widen";
 import { offeringSeeds, offeringsOf, spreadAcrossOfferings } from "@/lib/market/questions/offerings";
@@ -11,35 +11,30 @@ import type { Locale, Place } from "@/lib/locale/locales";
 import { localSearch } from "@/lib/locale/place";
 import type { DomainMeasurement } from "@/lib/measure";
 import { measured, unmeasured } from "@/lib/measure/measured";
-import { readSiteCategory } from "../site-category";
 import { affordsSeed, questionsAffordable } from "../budgets";
-import type { Bounds } from "../ceilings";
 import { searchFootprintOf, type ThinFootprint } from "../search-footprint";
-import { attempt, failed, localeOfPass, poolOf, type StageArgs, type StageFailure } from "./sections";
+import { attempt, failed, localeOfPass, poolOf, type StageArgs } from "./sections";
 import { holdsTown, inPlace, outOfPlace, townFromPage } from "./place";
 import { sizeTrackedRivals } from "./rivals";
 import { provenBeforeBuying } from "@/lib/market/footprint";
 import { ownSizeOf } from "@/lib/opportunities/winnability/bars";
 
-/** What the profile call reads (§6.7 step 1): the site's own home and pricing text, or `null` where there is none.
+/** What the market is read from first (§6.7 step 1): the site's own home text, or `null` where there is none.
  *  A site bot protection kept the reader off, whose home page did not answer in time or says nothing of what it sells has no text of its own;
  *  only then is its listing in search (stage one's ranked rows, with titles and snippets) read instead. A listing too thin to name a market is not read, and the reason kept. */
 export function marketReadingOf(
   a: StageArgs,
   measurement: DomainMeasurement
-): { home: string; pricing?: string } | { search: string } | null {
+): { home: string } | { search: string } | null {
   if (measurement.text.home !== null && measurement.homeWordless !== true) {
-    return {
-      home: measurement.text.home,
-      ...(measurement.text.pricing === null ? {} : { pricing: measurement.text.pricing }),
-    };
+    return { home: measurement.text.home };
   }
   // And so is one whose home page did not answer in time.
   if (measurement.protection === undefined && measurement.homeTimedOut !== true && measurement.homeWordless !== true) return null;
   return listingReadingOf(a, measurement);
 }
 
-/** The site's listing in search as the profile call's reading, or `null`
+/** The site's listing in search as the brief's reading, or `null`
  *  where it is too thin to name a market from (and why is kept). */
 function listingReadingOf(a: StageArgs, measurement: DomainMeasurement): { search: string } | null {
   const footprint = searchFootprintOf({ domain: a.domain, rows: measurement.ownRankedRows });
@@ -50,18 +45,6 @@ function listingReadingOf(a: StageArgs, measurement: DomainMeasurement): { searc
   }
   logMarketFromSearch({ read: true, searches: footprint.searches, descriptive: footprint.descriptive, pages: footprint.pages });
   return { search: footprint.text };
-}
-
-/** Whether the stage still has time to ask for the profile again. */
-function roomForAnotherProfile(bounds: Bounds): boolean {
-  return bounds.stopNow() === null && bounds.remainingMs() >= PROFILE_AGAIN_MS;
-}
-
-type ProfileRead = Awaited<ReturnType<typeof deriveProfile>> | StageFailure;
-
-/** The profile call. None outlives the stage's own clock (the pass's on a paid tier), so none is left unledgered when the pass ends. */
-function askedProfile(a: StageArgs, reading: NonNullable<ReturnType<typeof marketReadingOf>>): Promise<ProfileRead> {
-  return attempt("reading_your_market", () => deriveProfile(a.cost, { locale: localeOfPass(a), ...reading }, AbortSignal.timeout(a.bounds.remainingMs())));
 }
 
 /** Counts only: never a search, a title or a snippet. */
@@ -78,105 +61,17 @@ export async function readMarket(a: StageArgs, abandoned: () => boolean): Promis
   const measurement = sections.measurement;
   if (measurement === null) return;
   const pages = marketReadingOf(a, measurement);
-  if (pages === null) return;
-  let reading = pages;
 
-  let profile = await askedProfile(a, pages);
-  if (abandoned()) return;
-  // The pages were read but the model gave no profile or named no category: a site that ranks has a listing in search, read in their place
-  // as for a bot-protected site, but only where the pass still has time for this call and the phrasing after it.
-  if ((failed(profile) || profile.kind === "unmeasured" || profile.value.category === "") && "home" in reading && roomForAnotherProfile(bounds)) {
-    const listing = listingReadingOf(a, measurement);
-    // With no listing to read, a call that gave no answer at all is asked of the pages once more: one fast failure must not cost the market.
-    const unanswered = failed(profile) || profile.kind === "unmeasured";
-    // A thin listing is not why a model that never answered named no market.
-    if (unanswered) a.sections.marketThin = null;
-    const again = listing ?? (unanswered ? reading : null);
-    if (again !== null) {
-      reading = again;
-      profile = await askedProfile(a, again);
-      if (abandoned()) return;
-    }
-  }
-  if (failed(profile)) return;
-  // The model was told to name no category the pages or the listing do not
-  // support. Where it named none, a paying site is measured under the
-  // category it holds, read now since it may have been saved after the pass
-  // was claimed; one holding none has its market read off its crawled pages
-  // below. Where those name none either, or none was read, there is no market, and none is guessed.
-  let measuredUnder = a.category;
-  const notNamed = (): void => {
-    sections.marketThin = "market_not_named";
-    logMarketFromSearch({ read: false, because: "market_not_named" });
-  };
-  if (profile.kind !== "unmeasured" && profile.value.category === "") {
-    measuredUnder = !a.parameters.measuresStatedPlace && a.siteId !== undefined ? ((await readSiteCategory(a.siteId).catch(() => undefined)) ?? a.category) : undefined;
-    if (abandoned()) return;
-    const crawled = !a.parameters.measuresStatedPlace && a.siteId !== undefined && (sections.pagesRead ?? []).some((page) => page.unread === undefined);
-    if (measuredUnder === undefined && !crawled) return notNamed();
-    sections.concludedCategory = measuredUnder;
-  }
-  // Not recorded until the crawled pages have named the market, so a pass cut off before then has read none.
-  const unnamed = profile.kind !== "unmeasured" && profile.value.category === "" && measuredUnder === undefined;
-  if ("search" in reading && profile.kind !== "unmeasured" && !unnamed) sections.marketFrom = "search";
-  if (!unnamed) sections.profile = profile;
-  if (profile.kind === "unmeasured") return;
-  // On a paying site the customer's corrections to who buys and what the business does choose its searches; the report keeps the profile as read.
-  const selecting = a.siteId !== undefined && !a.parameters.measuresStatedPlace ? await withFounderEdits(a.siteId, profile.value) : profile.value;
-  if (abandoned()) return;
+  // The market is ReachKit's to keep current: on a paying site the brief is read or stands here, before anything is bought, so this pass seeds and measures the market in force.
+  // A week whose home page could not be read is still measured, by what is held.
+  const read = a.siteId === undefined ? null : await readFromBrief(a, a.siteId, measurement, pages, abandoned);
+  if (read === null || abandoned()) return;
+  const { selecting, measuredUnder, synonyms } = read;
   // A town is the market of a business that sells there, by the rule a paid pass holds its place to; one read as selling nationally or beyond,
   // or as software, is measured in its country whatever address its home page states. The seeds below first read the town.
   const placedIn = sections.measurement?.locale.place;
   if (a.parameters.measuresStatedPlace && sections.placeFrom !== null && placedIn !== undefined && !holdsTown(placedIn, selecting, measurement, a.domain)) {
     outOfPlace(sections);
-  }
-
-  // The market is ReachKit's to keep current: re-checked here, before anything is bought, so this pass seeds and measures the market that stands.
-  let synonyms: readonly string[] = [];
-  if (!a.parameters.measuresStatedPlace && a.siteId !== undefined && sections.pagesRead !== null) {
-    try {
-      const { concludeMarketForPass } = await import("../market-conclusion");
-      const concluded = await concludeMarketForPass({
-        siteId: a.siteId,
-        domain: a.domain,
-        scanId: a.scanId,
-        cost,
-        pages: sections.pagesRead,
-        ...("search" in reading ? { listing: reading.search } : {}),
-        at: a.startedAt,
-        measuredIn: measurement.locale,
-        stopNow: () => bounds.stopNow(),
-        unnamed,
-        ...(measurement.stated === undefined ? {} : { stated: measurement.stated }),
-      });
-      if (abandoned()) return;
-      if (concluded !== null) {
-        // From here the pass measures where the business serves: the place this conclusion settled, or none.
-        const country: Locale = { country: measurement.locale.country, language: measurement.locale.language };
-        sections.measurement = { ...measurement, locale: concluded.place === null ? country : { ...country, place: concluded.place } };
-        measuredUnder = concluded.category;
-        synonyms = concluded.synonyms;
-        sections.concludedCategory = concluded.category;
-        sections.market = concluded.market;
-        sections.founderBuyer = concluded.founderBuyer;
-        // A market concluded for the first time holds no rivals yet: the tracked ones stand, never none.
-        if (!concluded.rivalsOverridden && concluded.market.rivals.length > 0) {
-          sections.poolRivals = new Set(concluded.market.rivals.map((r) => r.domain));
-        }
-      }
-    } catch (error) {
-      console.log(
-        JSON.stringify({
-          event: "market_conclusion_failed",
-          because: error instanceof Error ? error.message : String(error),
-        })
-      );
-    }
-  }
-
-  if (unnamed) {
-    if (sections.market === null) return notNamed();
-    sections.profile = profile;
   }
 
   // Where the structured data named no town, the town the profile call read off the page's own words, once the vendor's list holds it.
@@ -312,6 +207,66 @@ export async function readMarket(a: StageArgs, abandoned: () => boolean): Promis
   // Nobody read this market: that is unread, never a market with no searches in it.
   if (sections.marketRows.kind === "unmeasured" && sections.selected.length === 0) return;
   return judgeThenPhrase();
+}
+
+/** What the market is chosen by, and the names it is measured under. */
+interface MarketRead {
+  selecting: Profile;
+  measuredUnder: string | undefined;
+  synonyms: readonly string[];
+}
+
+/** Nothing the pass read names a market, and none is guessed. */
+function notNamed(a: StageArgs): null {
+  a.sections.marketThin = "market_not_named";
+  logMarketFromSearch({ read: false, because: "market_not_named" });
+  return null;
+}
+
+/** The brief of a paying site, read off its crawled pages, and the market it concludes. */
+async function readFromBrief(a: StageArgs, siteId: string, measurement: DomainMeasurement, home: ReturnType<typeof marketReadingOf>, abandoned: () => boolean): Promise<MarketRead | null> {
+  const { sections } = a;
+  const root = `https://${a.domain}/`;
+  // The crawl keeps a sample of each page, so the home page is read whole; where the crawl listed nothing, it is the one page read.
+  const crawled = (sections.pagesRead ?? []).length > 0 ? sections.pagesRead! : home !== null && "home" in home ? [{ url: root, title: "", h1: "", text: home.home }] : [];
+  const pages = crawled.map((page, i) => (i === 0 && page.unread === undefined && home !== null && "home" in home ? { ...page, text: home.home } : page));
+  const said = pages.reduce((sum, page) => sum + (page.unread === undefined ? page.text.length : 0), 0);
+  const listing = home === null ? null : "search" in home ? home : said < SITE_PROFILE.PAGE_SAMPLE_CHARS ? listingReadingOf(a, measurement) : null;
+  const { concludeMarketForPass } = await import("../market-conclusion");
+  const { profile, jobAssumed, market } = await concludeMarketForPass({
+    siteId,
+    domain: a.domain,
+    scanId: a.scanId,
+    cost: a.cost,
+    pages,
+    homeAlone: (sections.pagesRead ?? []).length === 0,
+    ...(listing === null ? {} : { listing: listing.search }),
+    at: a.startedAt,
+    measuredIn: measurement.locale,
+    stopNow: () => a.bounds.stopNow(),
+    ...(measurement.stated === undefined ? {} : { stated: measurement.stated }),
+  });
+  if (abandoned()) return null;
+  // With nothing read and nothing held, why the home page gave no reading stands.
+  if (home === null && profile.kind === "unmeasured") return null;
+  // A thin listing is not why a market was named, or why a call was lost.
+  sections.marketThin = null;
+  if (profile.kind === "unmeasured" && profile.because === "market_not_named") return notNamed(a);
+  sections.profile = profile.kind !== "unmeasured" && jobAssumed ? measured({ ...profile.value, job: "" }, profile.at) : profile;
+  if (profile.kind === "unmeasured") return null;
+  if (home !== null && "search" in home) sections.marketFrom = "search";
+  // The customer's corrections to who buys and what the business does choose its searches; the report keeps the profile as read, less a job no page says.
+  const selecting = await withFounderEdits(siteId, profile.value);
+  if (market === null) return { selecting, measuredUnder: a.category, synonyms: [] };
+  // From here the pass measures where the business serves: the place this conclusion settled, or none.
+  const country: Locale = { country: measurement.locale.country, language: measurement.locale.language };
+  sections.measurement = { ...measurement, locale: market.place === null ? country : { ...country, place: market.place } };
+  sections.concludedCategory = market.category;
+  sections.market = market.market;
+  sections.founderBuyer = market.founderBuyer;
+  // A market concluded for the first time holds no rivals yet: the tracked ones stand, never none.
+  if (!market.rivalsOverridden && market.market.rivals.length > 0) sections.poolRivals = new Set(market.market.rivals.map((r) => r.domain));
+  return { selecting, measuredUnder: market.category, synonyms: market.synonyms };
 }
 
 /** The profile with the customer's own corrections applied; the profile as read where their edits cannot be read. */

@@ -32,8 +32,6 @@ export const VOICE_LIST_MAX = Object.freeze({
   products: 8,
   claims: 8,
   vocabulary: 8,
-  claimsToKeep: 6,
-  claimsToAvoid: 6,
 } as const);
 
 /**

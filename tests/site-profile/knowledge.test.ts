@@ -313,10 +313,10 @@ describe("before a day's page is written, the facts are the site's own today", (
     db.reset();
     for (const table of ["fetches", "fetch_text"]) db.seed(table, []);
     live = { [HOME]: { html: HOME_HTML }, [OFFER]: { html: html(FREE_SCAN) } };
-    // Both reads say back the offers of the text they were given.
-    llmMock.mockImplementation(async (_c: unknown, call: { site: string; input: { page?: { text: string }; pages?: { text: string }[] } }) => {
-      const text = call.input.page?.text ?? call.input.pages!.map((page) => page.text).join("\n"), offers = [FREE_SCAN, FREE_PAGE].filter((offer) => text.includes(offer));
-      const value = call.site === "site-knowledge" ? { ...EMPTY, proof: offers, differentiators: offers.map((offer) => ({ rival: null, text: offer })) } : { siteName: "Example", products: offers, claims: offers, voice: { text: "Plain.", tone: "plain", person: "you", vocabulary: [], claimsToKeep: [], claimsToAvoid: [] } };
+    // The read says back the offers of the text they were given.
+    llmMock.mockImplementation(async (_c: unknown, call: { input: { page: { text: string } } }) => {
+      const text = call.input.page.text, offers = [FREE_SCAN, FREE_PAGE].filter((offer) => text.includes(offer));
+      const value = { ...EMPTY, proof: offers, differentiators: offers.map((offer) => ({ rival: null, text: offer })) };
       return { kind: "measured", value, at: AT };
     });
     db.seed("sites", [{ id: "site-1", domain: "example.com", country: "US", language: "en" }]);
@@ -342,9 +342,9 @@ describe("before a day's page is written, the facts are the site's own today", (
     expect(untouched()).toEqual(was);
     const after = await handed();
     expect([after.includes(FREE_PAGE), after.includes("free scan"), JSON.stringify(db.rows("site_profiles")).includes("free scan")]).toEqual([true, false, false]);
-    expect(llmMock.mock.calls.map(([, call]) => [call.site, call.input.page?.url])).toEqual([["site-profile", undefined], ["site-knowledge", OFFER]]);
+    expect(llmMock.mock.calls.map(([, call]) => [call.site, call.input.page?.url])).toEqual([["site-knowledge", OFFER]]);
     await refresh();
-    expect(llmMock).toHaveBeenCalledTimes(2);
+    expect(llmMock).toHaveBeenCalledTimes(1);
   });
 
   it.each([["does not answer", null], ["answers with an error", { status: 503, html: html("Back soon.") }], ["is gone", { status: 404, html: html("Not found.") }], ["is an empty shell", { html: "<html><body><div id=\"root\"></div></body></html>" }]])("a page that %s keeps its facts", async (_name, answer) => {

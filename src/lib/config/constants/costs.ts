@@ -185,9 +185,6 @@ export const INFERENCE_MAX_RETRIES = 0 as const;
  * Each figure is the smallest the site's schema can need with headroom, at
  * ~4 chars per token, so a long answer cannot spend the call's time budget
  * and leave none for the retry:
- * - `profile` — seven fields, three short strings and four lists capped
- *   by `PROFILE_LIST_BOUNDS` (27 short strings at most): ~300 needed; the
- *   offerings, kind and reach: ~120 more.
  * - `question-phrasing` — at most `BATTERY.QUESTIONS` `{ id, text }`
  *   pairs of one question each: ~30 a pair, ~360 needed.
  * - `generate.write` — a whole page in parts (SPEC §7).
@@ -209,9 +206,6 @@ export const INFERENCE_INPUT_RESERVE: Readonly<Partial<Record<string, number>>> 
 export const FIRST_PAGE_INPUT_RESERVE = Object.freeze({ schema: 1500, perChar: 0.45 } as const);
 
 export const INFERENCE_MAX_OUTPUT_TOKENS = Object.freeze({
-  /** Up to four offerings (a name, a category, a weight), a kind and a reach
-   *  beside the seven fields: ~120 more. */
-  profile: 900,
   /** The free first page's one read of a site: the business (~300), what proves it (~350) and ten questions with their passages (~200 each). */
   "first-page.read": 3400,
   /** One verdict of ~130 for each of those questions: a question that reads well is not written out again; and whose each of four passages of proof is, ~10 each. */
@@ -260,32 +254,20 @@ export const INFERENCE_MAX_OUTPUT_TOKENS = Object.freeze({
   /** `{ changes, angles: string[] }`, at most three searches of under fifteen words. */
   "generate.hot_angle": 300,
   "generate.fit_check": 1536,
-  /** The site profile's one call (SPEC §2): the site name, its products and
-   *  claims, and the five-member brand-voice summary with the paragraph the
-   *  customer reads. Prose the customer edits, not a set of tokens: an answer
-   *  with every list the schema allows filled is ~800 tokens, and a smaller
-   *  pin truncates the tool's input and stores `voice: null` on a site
-   *  that read fine. Paid only, never on the free pass; two attempts at 1 200 reserve 1.2¢.
-   *  `tests/site-profile/your-voice.test.tsx` holds a full answer to this pin. */
-  "site-profile": 1200,
   /** The places a changed fact stands on one live page, each rewritten to the new sentence: up to ~12 titles, cells or
    *  sentences of ~60 tokens on reachkit.app's pages; 1,024 out is 0.5¢, inside the page's 2¢. */
   "generate.fact_correct": 1024,
   /** `{ changes }` for one `FACT_CHANGE_CALL`: ~45 tokens for each lost price or count with its new sentence, ~80 for a long one.
    *  ~580 on the fullest call of reachkit.app's pages; a call reserves ~1¢ at the Haiku price. */
   "generate.fact_change": 1500,
-  /** The market ReachKit concludes for a site: every list at its schema's most (4 synonyms, 5 differentiators, 6 not
-   *  our market, 4 watch) and buyer, job and reason a long sentence each is ~3,700 characters, ~1,250 tokens at a
-   *  German word's 3 a token; 900 cut answers off. 1 800 reserves 1.8¢ an attempt at the Sonnet price, 0.9¢ more. */
-  "market-inference": 1800,
-  /** Its rivals — up to ten candidates of nine fields with a reason each. A
+  /** The brief: every list at its schema's most with its passages is ~9,000 characters, ~3,000 tokens at a German word's
+   *  3 a token; a cut-off answer is no answer. Reserves 4¢ an attempt at the Sonnet price, 3.4¢ for the four calls it replaced. */
+  brief: 4000,
+  /** A site's rivals — up to ten candidates of nine fields with a reason each. A
    *  German reason takes more tokens than an English one, and a cut-off answer
    *  is cut at the same place on the temperature-0 retry, so the pass would
    *  pay to conclude no rival at all. English sites answer in about 1,300. */
   "rival-inference": 2400,
-  /** SPEC §6: a market's candidate search terms — up to ten short phrases with a flag each, and
-   * up to eight needs: ~330 needed. */
-  "market-terms": 500,
   /** SPEC §6: one verdict for each search a pass is about to measure — up to 24 short objects: ~450
    * needed. */
   "market-searches": 900,
@@ -335,8 +317,6 @@ export const INFERENCE_REUSE_D: Readonly<Partial<Record<keyof typeof INFERENCE_M
   "first-page.names": 7,
   "first-page.write": 7,
   "first-page.check": 7,
-  profile: 30,
-  "site-profile": 30,
   "question-phrasing": 30,
 });
 

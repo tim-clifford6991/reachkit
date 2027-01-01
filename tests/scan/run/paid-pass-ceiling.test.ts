@@ -49,12 +49,6 @@ vi.mock("@/lib/measure", async (importOriginal) => ({
   measureDomain: (...args: unknown[]) => measureDomain(...args),
 }));
 
-const deriveProfile = vi.fn();
-vi.mock("@/lib/market/questions/profile", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../../../src/lib/market/questions/profile")>()),
-  deriveProfile: (...a: unknown[]) => deriveProfile(...a),
-}));
-
 const deriveMarketSet = vi.fn();
 vi.mock("@/lib/market/questions/market-set", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../../src/lib/market/questions/market-set")>()),
@@ -180,6 +174,9 @@ function stillQueueing(onFailure?: (failure: { vendorFailure: string; endpoint: 
   };
 }
 
+/** What an earlier pass read of the business: no model answers in this suite, so it stands. */
+const BRIEF = { name: null, profile: PROFILE, lines: [], industry: [], readAt: AT.toISOString(), hash: "h", pages: 1 };
+
 /** A site whose market is concluded, so its pass draws the AI panel. */
 const SITE_WITH_A_MARKET = {
         domain: DOMAIN,
@@ -187,6 +184,7 @@ const SITE_WITH_A_MARKET = {
         competitors: [],
         tracked_prompts: null,
         market: {
+          brief: BRIEF,
           current: {
             category: "user onboarding software",
             synonyms: ["product tours", "onboarding checklists", "in-app guidance"],
@@ -210,7 +208,7 @@ beforeEach(() => {
   db.reset();
   db.rows.set("scans", [{ id: CLAIMED_ID, fromIncompleteRescan: false }]);
   measureDomain.mockResolvedValue(MEASUREMENT);
-  deriveProfile.mockResolvedValue(measured(PROFILE, AT));
+  db.rows.set("sites", [{ domain: DOMAIN, category: null, competitors: [], tracked_prompts: null, market: { brief: BRIEF } }]);
   deriveMarketSet.mockResolvedValue(measured([{ keyword: SELECTED.keyword, volume: SELECTED.volume }], AT));
   phraseQuestions.mockResolvedValue(measured(TWELVE, AT));
   serpOrganic.mockResolvedValue(measured(SERP, AT));

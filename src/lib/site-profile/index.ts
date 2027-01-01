@@ -2,8 +2,7 @@
 // here") · §12.
 //
 // The profile's one order of calls: crawl the site, give every page it
-// read a purpose, read the site's name, products, claims and voice off
-// those pages, and store the lot under the domain.
+// read a purpose, read the site's name, and store the lot under the domain.
 //
 // **One run per scan** (§2's "Bounded: 100 pages, one run per scan"):
 // `src/lib/scan/run.ts` calls this once, inside the stage that already
@@ -11,10 +10,11 @@
 // "refreshed on the weekly pass" needs no second scheduler and no second
 // door — it is the same call, under the weekly cap.
 //
-// **Two degraded arms, both honest.** A crawl that read nothing stores nothing and answers `null`:
-// an empty inventory written over a good one would delete a real reading. A voice call that did not
-// come back still stores the profile with `voice: null` — the inventory is what cross-linking needs
-// (§7), and it was measured.
+// **A crawl that read nothing stores nothing** and answers `null`: an empty inventory written over a
+// good one would delete a real reading.
+//
+// **The crawl does not infer.** What the business sells, claims and sounds like is the brief's
+// (`src/lib/market/infer/brief.ts`), which a paid pass reads off these pages.
 //
 // This module never writes `sites.voice_text`. Seeding the customer's own
 // field from the derived voice is `adoptVoiceText`'s, called where a site
@@ -27,9 +27,6 @@ import { crawlSite, type CrawlOutcome } from "./crawl";
 import { asItStands } from "./crawl-reader";
 import { derivePurpose } from "./purpose";
 import { brandName, imageAlts, publishedNames } from "./site-name";
-import { deriveVoice, voicePages } from "./summary";
-import { readsAsUnread } from "@/lib/locale/language";
-import { isEmptyShell } from "./knowledge/rendered";
 import { writeFullLogo, writeMainSite, writeSiteLogo, writeSiteProfile } from "./store";
 import { readMainSite } from "./main-site";
 import type { OurPages } from "@/lib/known-content/ours";
@@ -37,7 +34,7 @@ import { captureLogo } from "./logo";
 import { captureFullLogo } from "./full-logo";
 import type { InventoryRow, SiteProfile } from "./types";
 
-export { readSiteProfile, adoptVoiceText, saveVoiceText, saveWritingVoice, readSiteLogo } from "./store";
+export { readSiteProfile, writeSiteReading, adoptVoiceText, saveVoiceText, saveWritingVoice, readSiteLogo } from "./store";
 export { iconWorthy } from "./logo";
 export { type CrawlOutcome } from "./crawl";
 export { type SiteProfile } from "./types";
@@ -50,9 +47,6 @@ interface ProfileArgs {
   homeHtml: string | null;
   sitemaps: readonly string[];
   tier: Tier;
-  /** The site a paid pass reads for: where its pages are an empty shell, the
-   *  voice is read off the knowledge read's stored rendered pages. */
-  siteId?: string;
   /** The site's country and language: what was read of the site is recorded in its own language.
    * Absent is the United States in English. */
   locale?: Locale;
@@ -65,29 +59,9 @@ async function oursOn(domain: string): Promise<OurPages | null> {
     const { readOurPages } = await import("@/lib/known-content/ours");
     return await readOurPages({ domain });
   } catch (error) {
-    console.log(JSON.stringify({ event: "site_voice_unread", domain, because: String(error) }));
+    console.log(JSON.stringify({ event: "site_ours_unread", domain, because: String(error) }));
     return null;
   }
-}
-
-/** The site's pages as the knowledge read last drew them (0¢, stored reads),
- *  or `[]` where none is held or they could not be read. */
-async function renderedReads(siteId: string, domain: string): Promise<readonly { url: string; text: string }[]> {
-  try {
-    const [{ readMeasuredText }, { ownPages }] = await Promise.all([import("@/lib/measure/text"), import("./knowledge/build")]);
-    return ownPages((await readMeasuredText({ siteId, customerOnly: true })).filter((page) => page.rendered === true), domain);
-  } catch (error) {
-    console.log(JSON.stringify({ event: "site_voice_unread", domain, because: String(error) }));
-    return [];
-  }
-}
-
-/** The crawled pages minus the ones ReachKit wrote, or `null` where which
- *  are ours could not be read. */
-async function customerPages<P extends { url: string }>(ours: OurPages | null, pages: readonly P[]): Promise<P[] | null> {
-  if (ours === null) return null;
-  const { withoutOurPages } = await import("@/lib/known-content/ours");
-  return withoutOurPages(pages, ours);
 }
 
 /**
@@ -131,32 +105,16 @@ export async function buildSiteProfileWithCrawl(
   // read — and otherwise the home page's own title, which the crawl always has as row one.
   const published = [...publishedNames(a.homeHtml ?? ""), ...publishedNames(crawl.homeHtml ?? ""), crawl.pages[0]?.title];
 
-  // The inference half is read off the customer's own
-  // pages: the claims, products and voice are never read off a page ReachKit wrote (SPEC §5). Where
-  // our pages cannot be told apart it reads nothing, and the stored reading stands
-  // (`writeSiteProfile`).
-  const reading = await customerPages(ours, crawl.pages).then(async (served) => {
-    if (served === null) return null;
-    const rendered = a.siteId !== undefined && isEmptyShell(served) ? await renderedReads(a.siteId, a.domain) : [];
-    const pages = voicePages(served, rendered);
-    return pages.length === 0 ? null : deriveVoice(c, { domain: a.domain, pages, ...(a.locale === undefined ? {} : { locale: a.locale }) });
-  });
-  // A reading of the failed read is no reading: the stored one stands.
-  const read = reading === null || reading.kind === "unmeasured" || readsAsUnread(reading.value.voice.text, reading.value.voice.tone) ? null : reading.value;
-
   const profile: SiteProfile = {
     domain: a.domain,
-    // The model's reading of the name wins where it answered with one — it has read the whole site,
-    // not one document — and the published name is what every other pass stores. Either way it is
-    // the brand, never a title's tagline. Where it is the domain's label, it is cased as the site's
-    // logo and titles case it.
-    siteName: brandName([read?.siteName, ...published], a.domain, [
+    // The brand, never a title's tagline; where it is the domain's label, cased as the site's logo and titles case it.
+    siteName: brandName(published, a.domain, [
       ...imageAlts(a.homeHtml ?? ""),
       ...imageAlts(crawl.homeHtml ?? ""),
     ]),
-    products: read?.products ?? [],
-    claims: read?.claims ?? [],
-    voice: read?.voice ?? null,
+    products: [],
+    claims: [],
+    voice: null,
     inventory,
     pagesRead: inventory.length,
     refreshedAt: new Date(),

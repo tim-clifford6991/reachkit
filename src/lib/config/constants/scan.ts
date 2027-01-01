@@ -121,18 +121,6 @@ export const SEARCH_FOOTPRINT = Object.freeze({
  *  baeckerei-hinkel.de holds 46. */
 export const HOME_TEXT_FLOOR_CHARS = 20;
 
-/** The most of the customer's own page text one `profile` call may carry,
- *  in characters of the prompt it is serialised into — home first, the
- *  pricing page in what remains, cut at a word boundary
- *  (`src/lib/market/questions/profile.ts`). An own document may be up to
- *  `OWN_DOCUMENT_MAX_BYTES`, so without this a large marketing site's
- *  reservation alone could pass its cap (or the model's context window)
- *  and leave the profile, the market, the twelve and the AI answers
- *  unmeasured. 20 000 is ~5.3k tokens with the fixed instruction, at ~4 chars
- *  a token. Only the prompt is
- *  bounded — the measurement reads the whole document. */
-export const PROFILE_INPUT_MAX_CHARS = 20_000 as const;
-
 /** The site profile's bounds — SPEC §2: up to 100 pages read from the
  *  sitemap and internal links, one run per scan, inside the existing egress
  *  caps.
@@ -144,15 +132,8 @@ export const PROFILE_INPUT_MAX_CHARS = 20_000 as const;
  *  fit that budget at all (one at a time at the fetcher's own 8 s timeout
  *  could not); it is small enough that the crawl is never the reason a
  *  customer's own server is slow. `PAGE_SAMPLE_CHARS` bounds what each page
- *  contributes to the voice prompt, the way `PROFILE_INPUT_MAX_CHARS` bounds
- *  the profile's: the prompt is bounded, the inventory reads every page it
- *  fetched.
- *
- *  `VOICE_INPUT_MAX_CHARS` is 4 000 and not the profile call's 20 000 because
- *  of the 12¢ ceiling: `llm()` reserves twice the estimated input plus the
- *  output pin, so a 20 000-character prompt alone would put the free pass
- *  over it. Four thousand characters is several pages of the customer's own
- *  prose, which is what reading a voice takes. */
+ *  contributes to the brief: the prompt is bounded, the inventory reads
+ *  every page it fetched. */
 export const SITE_PROFILE = Object.freeze({
   MAX_PAGES: 100,
   CRAWL_MS: 12_000,
@@ -164,7 +145,6 @@ export const SITE_PROFILE = Object.freeze({
   CRAWL_DELAY_MAX_MS: 1_000,
   CONCURRENCY: 6,
   PAGE_SAMPLE_CHARS: 600,
-  VOICE_INPUT_MAX_CHARS: 4_000,
   /** How much of an about or team page's visible text is kept, and how many
    *  such pages, to tell whether one names a page's author. */
   ABOUT_TEXT_CHARS: 6_000,
@@ -391,7 +371,7 @@ export const OWN_DOCUMENT_MAX_BYTES = 6_000_000 as const;     // BUILD §6.4
 export const REPORT_REMOVED_STATUS = 410 as const;
 
 /** A pass's seconds and cents per stage.
- *  The market's row holds a profile call, a second where the first named nothing, and a keyword read asked twice; the twelve go out at once and are waited for past their row. */
+ *  The market's row holds the brief, a second where the first was lost, and a keyword read asked twice; the twelve go out at once and are waited for past their row. */
 export const STAGE_BUDGETS = Object.freeze({
   reading_your_site: Object.freeze({ seconds: 10, cents: 2.0 }),
   reading_access_rules: Object.freeze({ seconds: 1, cents: 0 }),
@@ -400,9 +380,6 @@ export const STAGE_BUDGETS = Object.freeze({
   asking_the_twelve: Object.freeze({ seconds: 5, cents: 5.0 }),
   scoring: Object.freeze({ seconds: 1, cents: 0 }),
 });
-
-/** The least time a further reading of the profile needs left. */
-export const PROFILE_AGAIN_MS = 7_000;
 
 /** The most the phrasing call can bill, rounded up: two attempts at Haiku's price, 2 × 700 tokens out (0.70¢) and
  *  2 × ~1,420 in (~0.28¢, estimated for twelve 80-character searches in the longest locale), ~0.98¢. */

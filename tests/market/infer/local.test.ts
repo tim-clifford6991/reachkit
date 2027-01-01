@@ -66,8 +66,6 @@ describe("rivals come from the place's own results", () => {
     headline: null,
     measuredUnder: "plumber austin",
     pages: [],
-    products: [],
-    claims: [],
     answers: [],
     ownSearches: [],
     topTens: [{ domain: "mrrfix.com", appearances: 3, title: "Mr. Rooter Plumbing of Austin" }],

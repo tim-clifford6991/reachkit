@@ -116,6 +116,9 @@ export function fakeDb(): FakeDb {
         query.filters.push([column, value]);
         return self;
       },
+      neq() {
+        return self;
+      },
       is(column: string, value: unknown) {
         query.filters.push([column, value]);
         return self;

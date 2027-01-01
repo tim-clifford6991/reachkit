@@ -223,6 +223,8 @@ async function claimWebsite(siteId: string, site: SiteMarket, domain: string): P
   const waits = host !== null && host.hostname !== null && !host.live;
   const { area, categoryOverridden, rivalsOverridden } = site.stored;
   const stored = unconcluded(site, area?.by === "founder" ? area : undefined);
+  // What was read of the old website goes; the customer's own answers are kept apart and stand.
+  delete stored.brief;
   const cleared = { ...(waits && !categoryOverridden ? { category: null } : {}), ...(waits && !rivalsOverridden ? { competitors: [] } : {}) };
   let address: Awaited<ReturnType<typeof claimWebsite>> | null = null;
   try {

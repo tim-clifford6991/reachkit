@@ -7,6 +7,8 @@ import { setOpportunityStore } from "../stores";
 import { fakeCost } from "./cost";
 import { AT, defaultReport, SCAN_ID, SITE_ID } from "./fixtures";
 import { memoryStore, newMemoryState } from "./memory-store";
+import { spokenMarket } from "@/lib/market/infer/terms";
+import type { MarketConclusion } from "@/lib/market/infer/types";
 import type { Judged } from "@/lib/opportunities/judge";
 import type { OpportunityRow } from "@/lib/opportunities/row";
 
@@ -69,6 +71,21 @@ it("a topic that asks what the customer stopped is held however many were, a sto
   expect(week.map((entry) => [entry.opportunityId, entry.reason.reader])).toEqual([["new", "For a homeowner with a worn washer."], ["spare", undefined]]);
   expect((of("again").evidence as { same?: string }).same).toBe("no");
   expect([of("again").unready_reason, of("other").unready_reason]).toEqual(["destination_cannot_address", "low_fit"]);
+});
+
+it("who buys and what for are told to the title call only where the site or the customer says so", async () => {
+  const { state } = stand();
+  const market = { category: "plumber", synonyms: [], buyer: "Homeowners", job: "Stop a leak", assumed: ["buyer", "job"], differentiators: [], notOurMarket: [], categoryReason: "", rivals: [] } as MarketConclusion;
+  const sent = async (now: MarketConclusion) => {
+    state.market = now;
+    createMock.mockReset().mockResolvedValue(toolUseMessage({ order: [], pages: [], repeats: [], not_ours: [], missing: [] }, 900, 10, "topic-judge"));
+    await askTopics({ siteId: SITE_ID, scanId: SCAN_ID, now: AT });
+    const { buyer, job } = (JSON.parse(createMock.mock.calls[0]![0].messages[0].content) as { market: { buyer?: string; job?: string } }).market;
+    return [buyer, job];
+  };
+  expect(await sent(market)).toEqual([undefined, undefined]);
+  expect(await sent(spokenMarket(market, null, "Fix any tap"))).toEqual([undefined, "Fix any tap"]);
+  expect(await sent({ ...market, assumed: [] })).toEqual(["Homeowners", "Stop a leak"]);
 });
 
 it("a call cut off stores nothing and is not asked twice: the week is last week's topics, never one nobody judged", async () => {

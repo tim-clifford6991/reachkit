@@ -29,7 +29,7 @@ describe("the pages a market is read from", () => {
     const pages = paths.map((path) => ({ url: `https://klempner.example/${path}`, title: path, text: path }));
     const bounded = boundEvidence({
       domain: "klempner.example", siteName: null, headline: null, measuredUnder: null, pages,
-      products: [], claims: [], answers: [], ownSearches: [], topTens: [],
+      answers: [], ownSearches: [], topTens: [],
     });
     expect(bounded.pages.map((page) => page.title)).toEqual(["", "preise", "leistungen", "ueber-uns", "rohrreinigung", "aktuelles"]);
   });
@@ -79,8 +79,6 @@ describe("what the evidence shows of a candidate", () => {
     headline: null,
     measuredUnder: null,
     pages: [],
-    products: [],
-    claims: [],
     ownSearches: [],
     topTens: [
       { domain: "www.profound.com", appearances: 2, title: "" },
@@ -111,8 +109,6 @@ describe("reachkit.app's pass 0e5c5228, from what production stored", () => {
     siteName: "ReachKit",
     headline: null,
     pages: [],
-    products: [],
-    claims: [],
     report: readStoredReport(snapshot.report),
   });
   const stored = parseStoredMarket(snapshot.market);

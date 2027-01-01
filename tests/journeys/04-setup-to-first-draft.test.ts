@@ -659,16 +659,16 @@ describe("the website → deep pass → the first page already on the calendar (
         expect(request.task.load_async_ai_overview).toBe(true);
       }
 
-      // The battery runs beside every one of them, both engines, so the
-      // three records stay the same length as each other.
+      // The battery runs beside every one of them, on both engines.
       expect(rows.filter((row) => row.source === "serp/google/organic")).toHaveLength(serps.length);
       expect(rows.filter((row) => row.source === "ai_optimization/chat_gpt/llm_scraper")).toHaveLength(
         serps.length
       );
-      expect(rows.filter((row) => row.source === "serp/google/ai_mode")).toHaveLength(serps.length);
+      // A tracked question is asked of AI Mode with no SERP.
+      const searched = new Set(serps.map((r) => r.task.keyword));
+      expect(vendorRequests.filter((r) => r.url.includes("/serp/google/ai_mode") && searched.has(r.task.keyword))).toHaveLength(serps.length);
 
-      // The queue was used for the Google reads and for the one endpoint
-      // that has no live surface, and for nothing else.
+      // The queue: the Google reads and the one endpoint with no live surface.
       const queued = vendorRequests.filter((r) => r.url.includes("/task_post") && r.task.load_async_ai_overview !== false);
       expect(queued).toHaveLength(serps.length * 2);
       for (const request of queued) expect(request.url).toMatch(/llm_scraper|serp\/google\/organic/);

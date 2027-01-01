@@ -12,10 +12,9 @@ const { writePage } = await import("../../src/lib/generate/pipeline/write");
 const { readClaims } = await import("../../src/lib/generate/pipeline/claims-read");
 const { fitCheck } = await import("../../src/lib/generate/claims/fit");
 const { INFERENCE_MAX_OUTPUT_TOKENS } = await import("../../src/lib/config/constants");
-const { deriveVoice } = await import("../../src/lib/site-profile/summary");
 const { readKnowledge } = await import("../../src/lib/site-profile/knowledge/extract");
-const { deriveProfile } = await import("../../src/lib/market/questions/profile");
-const { inferMarketFields, inferRivals } = await import("../../src/lib/market/infer/infer");
+const { inferRivals } = await import("../../src/lib/market/infer/infer");
+const { readBrief } = await import("../../src/lib/market/infer/brief");
 const { judgePages } = await import("../../src/lib/generate/pipeline/find");
 const { TEMPLATES } = await import("../../src/lib/generate/templates");
 
@@ -58,17 +57,15 @@ it("the writer, research and fit check calls send what they read as quoted mater
   expect(new Set(sent().map((each) => JSON.stringify(each)))).toEqual(new Set([JSON.stringify(safe)]));
 });
 
-it("the profile, voice, knowledge, market, rival and source-judge calls send what they read as quoted material", async () => {
+it("the brief, knowledge, rival and source-judge calls send what they read as quoted material", async () => {
   createMock.mockResolvedValue(toolUseMessage({}));
   const text = prose(HTML)!.text;
   const page = { url: PAGE, title: "Acme pricing", h1: "Acme", text };
-  const evidence = { domain: "acme.example", siteName: "Acme", headline: null, pages: [page], measuredUnder: null, products: [], claims: [], answers: [{ question: "best plans", excerpt: text, citedDomains: [], namesSite: false }], ownSearches: [], topTens: [] } as never;
-  await deriveProfile(cost, { home: text });
-  await deriveVoice(cost, { domain: "acme.example", pages: [page] as never });
+  const evidence = { domain: "acme.example", siteName: "Acme", headline: null, pages: [page], measuredUnder: null, answers: [{ question: "best plans", excerpt: text, citedDomains: [], namesSite: false }], ownSearches: [], topTens: [] } as never;
   await readKnowledge(cost, { domain: "acme.example", pages: [{ url: PAGE, text: `${text} ${"Each plan lists what it includes. ".repeat(40)}` }], previous: { pages: [] } as never });
-  await inferMarketFields(cost, evidence);
+  await readBrief(cost, { evidence, from: { pages: [page], hash: "" }, customer: {}, held: undefined, before: null, named: null, locale: { country: "US", language: "en" }, at: new Date("2026-11-21") });
   await inferRivals(cost, evidence, { category: "plans" } as never);
   await judgePages(cost, { locale: { country: "US", language: "en" }, question: "acme pricing", pages: [{ url: PAGE, read: { title: "Acme", text } }] });
-  expect(new Set(createMock.mock.calls.map((call) => (call[0] as { tools?: { name: string }[] }).tools?.[0]?.name)).size).toBe(6);
+  expect(new Set(createMock.mock.calls.map((call) => (call[0] as { tools?: { name: string }[] }).tools?.[0]?.name)).size).toBe(4);
   expect(new Set(sent().map((each) => JSON.stringify(each)))).toEqual(new Set([JSON.stringify(safe)]));
 });
