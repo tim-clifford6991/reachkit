@@ -131,6 +131,16 @@ it.each([
   expect(createMock).toHaveBeenCalledTimes(1);
 });
 
+it.each([["plan pricing", "what does plan pricing cost"], ["bakery", "sourdough bakery in leeds"]])("an empty results page for a %s is bought once, and its topic is lost for the day, never pending", async (category, targetQuery) => {
+  createMock.mockReset().mockResolvedValue(toolUseMessage({ searches: [] }));
+  const bought: string[] = [], rows = new Map<string, unknown>();
+  const ledger = { ...cost, recordFetch: async (call: { source: string; cacheKey: string; emptyHolds?: true; run: () => Promise<unknown> }) => { const serp = /serp/.test(call.source), key = call.source + call.cacheKey; if (!rows.has(key) || (serp && call.emptyHolds !== true)) { if (serp) bought.push(key); rows.set(key, serp ? [] : await call.run()); } return { payload: rows.get(key), fresh: true, costCents: 0, storedAt: null }; } } as unknown as CostContext;
+  found.real = true;
+  const ask = () => researchFor(ledger, { siteId: SITE_ID, site: { domain: "example.com", category, rivals: [] } as never, report: report(), publishDate: "2027-01-02", o: opportunity({ targetQuery }), type: "qa", as: "qa", locale: { country: "GB", language: "en" }, writingFor: { category, synonyms: [], market: null } as never });
+  const ends = [await ask(), await ask()].map(({ lost, pending, unsupported }) => [lost, pending, unsupported]);
+  expect([ends, bought.length, (found.real = false)]).toEqual([Array(2).fill([true, undefined, undefined]), 1, false]);
+});
+
 it.each([["lost", false, { lost: true }], ["read, and hold nothing", true, { unsupported: true }]])("with one of two claims calls %s, a page short of owners is judged only on what was read", async (_, answers, ends) => {
   // Three sources over two calls: what one of them says is read, and the other fails outright.
   createMock.mockReset().mockImplementation(async (request: { messages: { content: string }[] }) => {
