@@ -206,11 +206,7 @@ const { isDraftDue, nextPublishDate, openDraftDays } = await import("../../src/j
 const { localClock } = await import("../../src/lib/scan/weekly/week");
 const engine = await import("../../src/jobs/engine");
 const { decideDayPage, generateDayPage: writeDayPage, PageStopped } = await import("../../src/lib/generate");
-/** The date's topic decided and then its page written, as the day's loop does. */
-const generateDayPage = async (day: { siteId: string; publishDate: string; opportunityId?: string }) => {
-  const decided = day.opportunityId === undefined ? await decideDayPage({ ...day, now: new Date() }) : { ok: true as const, opportunityId: day.opportunityId };
-  return decided.ok ? writeDayPage({ ...day, opportunityId: decided.opportunityId }) : decided;
-};
+const generateDayPage = async (day: { siteId: string; publishDate: string }) => ((decided) => (decided.ok ? writeDayPage({ ...day, opportunityId: decided.opportunityId }) : decided))(await decideDayPage({ ...day, now: new Date() }));
 const { pageForDay } = await import("../../src/lib/opportunities");
 const { transition, toMachineDraft } = await import("../../src/lib/publish/machine");
 const { publish } = await import("../../src/lib/publish/attempt");
@@ -1009,7 +1005,7 @@ describe("the daily loop: pick → generate → tell → publish → +24h check 
     expect([await generateDayPage(day), modelCalls.length, warned.mock.calls.map((c) => String(c[0])).filter((line) => line.includes("write_list_unread"))]).toEqual([expect.objectContaining({ because: "step_failed", step: "write" }), 1, [expect.stringMatching(/^\{"event":"write_list_unread","list":"faq","why":"json","length":\d+\}$/)]]);
     asText.push({ sections: (list) => JSON.stringify(list.map((s, i) => (i === 1 ? { ...(s as object), heading: null } : i % 2 ? s : { ...(s as object), block: "steps" }))).replace(/\\n/g, "\n"), takeaways: JSON.stringify, faq: JSON.stringify });
     expect([await generateDayPage(day), warned.mock.calls.map((c) => String(c[0])).filter((line) => line.includes("write_section_dropped"))]).toEqual([expect.objectContaining({ ok: true }), ['{"event":"write_section_dropped","section":"sections[1].heading","was":"null"}']]);
-    const written = async (takeaways: (list: unknown[]) => unknown) => (db.seed("drafts", []), setGenerateStore(joinedGenerateStore()), asText.push({ takeaways }), await generateDayPage({ ...day, opportunityId }), db.rows("drafts").map((row) => (/:::takeaways\n([\s\S]*?)\n:::/.exec(String(row.body_md))?.[1] ?? "").split("\n").map((line) => line.replace(/^- /, ""))));
+    const written = async (takeaways: (list: unknown[]) => unknown) => (db.seed("drafts", []), setGenerateStore(joinedGenerateStore()), asText.push({ takeaways }), await writeDayPage({ ...day, opportunityId }), db.rows("drafts").map((row) => (/:::takeaways\n([\s\S]*?)\n:::/.exec(String(row.body_md))?.[1] ?? "").split("\n").map((line) => line.replace(/^- /, ""))));
     const items = generateFixtures.partsFromPage(PAGE_BODY, "tool").takeaways, lines = (event: string) => warned.mock.calls.map((c) => String(c[0])).filter((line) => line.includes(event));
     expect([await written((list) => list.map((text) => ({ text }))), await written((list) => `${list[0]}\n\n${list[1]}\n- ${list[2]}`), lines("write_list_refused"), (asText.push({ takeaways: () => [1, 2] }), await written(() => [1, 2]), db.rows("fetches").filter((row) => JSON.stringify(row.payload).includes("takeaways:invalid_union")).length), lines("write_list_refused")]).toEqual([[items], [items], [], 1, Array(2).fill('{"event":"write_list_refused","list":"takeaways","shape":"array<number>"}')]);
     warned.mockRestore();

@@ -18,7 +18,7 @@ interface Business {
   /** Passages of its own pages, each answering one question below. */
   facts: string[];
   peopleAlsoAsk: string[];
-  related?: { search: string; volume: number }[];
+  related?: string[];
 }
 
 const PLUMBER: Business = {
@@ -119,7 +119,7 @@ describe("issue 1544: a question a sibling page targets is not this page's buyer
   });
 
   it("a sibling that targets a search reserves the question it asks, and a related search by that search", () => {
-    const search = PLUMBER.related![0]!.search;
+    const search = PLUMBER.related![0]!;
     const asked = buildPack(inputs(PLUMBER, [])).questions.find((question) => !PLUMBER.peopleAlsoAsk.includes(question));
     expect(asked).toBeDefined();
     expect(buildPack(inputs(PLUMBER, [queued(search)])).questions).not.toContain(asked);
