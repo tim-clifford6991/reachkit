@@ -25,8 +25,7 @@ export async function alertStillSecuring(row: DestinationRecord, found: HealthRe
   // Imported at the call, so a check with nothing to tell loads no mail.
   const { boxMayRun } = await import("@/lib/ops/test-site");
   if (await boxMayRun(row.site_id)) return;
-  const { claimOwnerMail, releaseOwnerMail, reportIncident } = await import("@/lib/mail/ops");
-  const key = { jobId: "address/securing", errorName: row.id, day: first.at.slice(0, 10) };
-  if (!(await claimOwnerMail(key, now))) return;
-  if (!(await reportIncident({ occasion: "address-securing", host: row.hostname }))) await releaseOwnerMail(key);
+  const { reportIncident, tellOnce } = await import("@/lib/mail/ops");
+  const host = row.hostname;
+  await tellOnce("address/securing", row.id, (event) => reportIncident({ occasion: "address-securing", host }, undefined, event), first.at.slice(0, 10));
 }

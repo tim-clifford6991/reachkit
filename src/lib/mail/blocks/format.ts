@@ -43,6 +43,15 @@ export function formatMailDate(at: Date, timeZone: string): string {
   }).format(at);
 }
 
+/** A moment in the customer's zone, with the zone named so nobody has to guess. */
+export function formatMailMoment(at: Date, timeZone: string): string {
+  return new Intl.DateTimeFormat(MAIL_LOCALE, { timeZone, year: "numeric", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZoneName: "short" }).format(at);
+}
+
+/** A stored `YYYY-MM-DD` as the owner's mails write it: `21 December`. */
+export const formatMailLongDay = (date: string): string =>
+  new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", day: "numeric", month: "long" }).format(new Date(`${date}T00:00:00Z`));
+
 /** A planned `YYYY-MM-DD` as `Tue, Oct 20`; a date carries no zone, so it is read in UTC. */
 export function formatMailDay(date: string): string {
   return new Intl.DateTimeFormat(MAIL_LOCALE, { timeZone: "UTC", weekday: "short", month: "short", day: "numeric" }).format(

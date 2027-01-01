@@ -18,13 +18,13 @@ const figures = (a: { spentCents: number; ceilingCents: number }): string => `${
 
 /** Sends a refused spend to every owner address, or stores a warning for the digest; each result is logged,
  *  never raised. True when at least one address was accepted, or the row was stored. */
-export async function sendOpsAlert(a: SpendAlertInput): Promise<boolean> {
+export async function sendOpsAlert(a: SpendAlertInput, event?: string): Promise<boolean> {
   const mail = buildSpendCeilingAlert(a);
   if (mail === null) {
     const code = a.occasion === "ledger-unreadable" ? a.reason : figures(a);
-    return tellOwner(a.occasion, [code]);
+    return tellOwner(a.occasion, [code], undefined, event);
   }
-  return mailOwners(mail, `${new Date().toISOString().slice(0, 10)}/${JSON.stringify(a)}`, (outcome) => log(a.occasion, outcome));
+  return mailOwners(mail, event ?? `${new Date().toISOString().slice(0, 10)}/${JSON.stringify(a)}`, (outcome) => log(a.occasion, outcome));
 }
 
 /** Keys this process has settled, so a database that cannot answer the claim costs one mail per process, never one per read. */
@@ -75,7 +75,7 @@ export async function reportKillSwitchEngaged(): Promise<void> {
 async function tellDayCeiling(a: Exclude<SpendAlertInput, { occasion: "ledger-unreadable" }>): Promise<void> {
   await tellOnce("day-ceiling", String(a.ceilingCents), async () => {
     let mailed: boolean | null = null;
-    await tellOnce("day-ceiling", "mail", async () => (mailed = await sendOpsAlert(a)));
+    await tellOnce("day-ceiling", "mail", async (event) => (mailed = await sendOpsAlert(a, event)));
     return mailed ?? tellOwner(a.occasion, [figures(a)]);
   });
 }

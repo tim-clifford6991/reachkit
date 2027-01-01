@@ -213,7 +213,7 @@ export function checkedBrief(
     market: heldToEvidence(market, a.evidence),
     products,
     claims,
-    voice: voice.text.trim() === "" || readsAsUnread(voice.text, voice.tone) ? null : { ...voice, claimsToKeep: [], claimsToAvoid: [] },
+    voice: voice.text.trim() === "" || readsAsUnread(voice.text, voice.tone) ? null : voice,
     proposed: { terms, needs, place: serves },
   };
 }

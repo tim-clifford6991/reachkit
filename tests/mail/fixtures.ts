@@ -34,10 +34,8 @@ export const PARAGRAPH: MailBlock = { block: "paragraph", text: HEADING_KEY };
 export const ACTION: MailBlock = { block: "action", label: ACTION_KEY, href: "https://example.com/x" };
 export const NOTICE: MailBlock = { block: "notice", text: HEADING_KEY };
 
-export function stat(value: Measured<number>, opts?: { note?: CopyKey; format?: "integer" | "perMonth" }): MailBlock {
-  return opts?.note === undefined
-    ? { block: "stat", label: LABEL_KEY, value, format: opts?.format ?? "integer" }
-    : { block: "stat", label: LABEL_KEY, value, format: opts?.format ?? "integer", note: opts.note };
+export function stat(value: Measured<number>, opts?: { format?: "integer" | "perMonth" }): MailBlock {
+  return { block: "stat", label: LABEL_KEY, value, format: opts?.format ?? "integer" };
 }
 
 export function list(items: Measured<readonly { label: CopyKey }[]>): MailBlock {

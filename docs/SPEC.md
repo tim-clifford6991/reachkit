@@ -142,7 +142,7 @@ Pinned numbers live in `src/lib/config/constants/`. A row states the current out
 
 ## §6 Weekly scan
 
-**User gets** Every local Monday: new score, AI answers, Google positions, rival movement, a verdict on every published page and the pages the week committed, or an honest empty hand.
+**User gets** Every local Monday: new AI answers, Google positions, rival movement, a verdict on every published page and the pages the week committed, or an honest empty hand.
 
 | name | block/warn | outcome protected | ruling |
 |---|---|---|---|

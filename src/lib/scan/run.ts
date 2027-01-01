@@ -183,7 +183,7 @@ export async function runScan(a: RunScanArgs): Promise<{ scanId: string; status:
   // Imported at the call; `reportIncident` never throws.
   if (composed.marketTooSmall && parameters.marketTooSmallAlert === "immediate") {
     const { reportIncident } = await import("@/lib/mail/ops");
-    await reportIncident({ occasion: "market-too-small", scanId, tier });
+    await reportIncident({ occasion: "market-too-small", tier });
   }
   // A pass the vendor refused for credit measured nothing it can stand on; its caller decides what that leaves.
   return { ...stored, ...(spend.fundsRefused ? { fundsRefused: true as const } : {}) };

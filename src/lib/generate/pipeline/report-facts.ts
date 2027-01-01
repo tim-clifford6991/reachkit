@@ -1,7 +1,7 @@
 // SPEC §7 — the report's measurements as business facts.
 //
 // What ReachKit measured about a site is a first-party fact about that
-// site: its score, which AI answers named it, which named a rival, and how
+// site: which AI answers named it, which named a rival, and how
 // the measurement was made. Until this issue none of it reached a brief;
 // the knowledge base was the site's own prose and nothing else.
 //
@@ -15,14 +15,13 @@
 //
 // **Only on a research page** (SPEC §7, amending 1163): *"Only on research pages."* A page built on
 // the site's own measurements is a research page, which aggregates them by design; every other type
-// would publish the customer's weakness ("0 of 12", "18/100"). `reportFactsAllowed` (in
+// would publish the customer's weakness ("0 of 12"). `reportFactsAllowed` (in
 // `report-scope.ts`, a leaf with no db) is the one place that decides it: the pack holds these
 // sentences only where it says so, and the numeral rule withholds their measurements from every
 // other page.
 //
 // **Only a complete report, and only what it measured.** A pass that
-// stopped early is not quoted, an unmeasured score yields no score
-// sentence, and a rival no answer cited yields no rival sentence. No figure
+// stopped early is not quoted, and a rival no answer cited yields no rival sentence. No figure
 // is estimated and no model is asked.
 import { MAX_RIVAL_FACTS } from "@/lib/config/constants";
 import { env } from "@/lib/config/env";
@@ -51,11 +50,6 @@ export function reportSentences(report: StoredReport): string[] {
   const copy = (key: CopyKey, vars?: Record<string, string | number>): string => copyIn(language, key, vars);
   const date = dayIn(language, new Date(report.verdict.measuredAt));
   const out: string[] = [];
-
-  const score = report.verdict.scoreAndBand;
-  if (score.kind !== "unmeasured") {
-    out.push(copy("fact.report.score", { domain, date, score: score.value.score }));
-  }
 
   const rows = report.aiAnswers?.rows ?? [];
   // A question counts once, over every engine that answered it.

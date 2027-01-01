@@ -391,7 +391,6 @@ const { sendWeeklyDigest } = await import("../../src/lib/mail/weekly");
 const { copy } = await import("../../src/lib/presentation/copy");
 const { COPY, slotsOf } = await import("../../src/lib/presentation/copy/registry");
 const { escapeHtml } = await import("../mail/escape");
-const { measured } = await import("../../src/lib/measure/measured");
 const { __setVendorTransportForTesting } = await import("../mail/resend-stub");
 
 const opportunityDoubles = await import("../opportunities/memory-store");
@@ -624,7 +623,7 @@ describe("Monday: the week is re-measured, judged, and told (JN-005)", () => {
       expect(after.measuredAt).toBeInstanceOf(Date);
       if (after.kind === "partial") {
         // Every part it names is a section the blob says was not measured; a measured zero is a measurement and appears in no part.
-        for (const part of after.unmeasured) expect(["on_page", "market", "rivals", "score", "ai_answers", "rankings"]).toContain(part);
+        for (const part of after.unmeasured) expect(["on_page", "market", "rivals", "ai_answers", "rankings"]).toContain(part);
       }
     },
     JOURNEY_TIMEOUT_MS
@@ -751,7 +750,7 @@ describe("Monday: the week is re-measured, judged, and told (JN-005)", () => {
       payloads.push(payload);
       return { status: 200, headers: {}, body: JSON.stringify({ id: "resend-1" }) };
     });
-    const mail = buildWeekly({ greeting: { name: null, week: 1, business: "acme.example" }, did: { at: MONDAY, pages: [] }, next: measured([], MONDAY) });
+    const mail = buildWeekly({ greeting: { name: null, week: 1, business: "acme.example" }, did: { at: MONDAY, pages: [] }, next: [] });
     const sent = await sendEmail({ event: "e",
       kind: "weekly",
       to: "founder@acme.example",
@@ -770,7 +769,7 @@ describe("Monday: the week is re-measured, judged, and told (JN-005)", () => {
       expect(delivered.text, key).toContain(COPY[key]);
       expect(delivered.html, key).toContain(escapeHtml(COPY[key]));
     }
-    expect((await import("../../src/lib/mail/blocks/text")).renderBlocksText(buildWeekly({ greeting: { name: null, week: 1, business: "acme.example" }, did: { at: MONDAY, pages: [{ search: "gantt charts", liveUrl: `https://${DOMAIN}/gantt`, update: false }] }, next: measured([], MONDAY) }).blocks).text, "a page's kind is on its own row's line").toContain(`gantt charts (New page): https://${DOMAIN}/gantt`);
+    expect((await import("../../src/lib/mail/blocks/text")).renderBlocksText(buildWeekly({ greeting: { name: null, week: 1, business: "acme.example" }, did: { at: MONDAY, pages: [{ search: "gantt charts", liveUrl: `https://${DOMAIN}/gantt`, update: false }] }, next: [] }).blocks).text, "a page's kind is on its own row's line").toContain(`gantt charts (New page): https://${DOMAIN}/gantt`);
   });
 
   it("one instant is two customer-weeks, each keyed in the site's own zone", async () => {

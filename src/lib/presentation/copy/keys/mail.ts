@@ -35,7 +35,6 @@ export const MAIL_COPY = Object.freeze({
   "mail.section.rankings": "Google",
   "mail.section.ai_answers": "AI",
   "mail.section.rivals": "competitors",
-  "mail.section.score": "Visibility Score",
   "mail.unsubscribe.label": "Unsubscribe",
   // The pages behind the Monday mail's Unsubscribe and Pause publishing links.
   "unsubscribe.head": "Unsubscribed",
@@ -54,9 +53,6 @@ export const MAIL_COPY = Object.freeze({
   "mail.optout.label": "Opt out of all follow-up mail",
 
   // Lead capture, the giveaway page and the nurture sequence (`BUILD.md` §4.2).
-  // The four `mail.firstPageUnavailable.<cause>` keys are named for the four `FirstPageFailure`
-  // members: `FIRST_PAGE_UNAVAILABLE_COPY` (`src/lib/mail/leads/giveaway.ts`) is a `Record` over
-  // that union, so a cause with no key of its own is a compile error.
 
   // BUILD §4.3's setup reminder; the last three ask a stamped founder who is not live to connect.
   "mail.setupReminder.subject": "Finish setup for your first page",

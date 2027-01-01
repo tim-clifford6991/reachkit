@@ -27,7 +27,7 @@ export async function dayInputs(a: { siteId: string; site: SiteFacts; report: St
 
   const ruleInputs = siteRulesOf(site, report, await newSite(a.siteId, new Date()));
   // The confirmed business profile, the customer's corrections over the crawl, as both screens read it, once for the day.
-  const said = await confirmedForWriting({ siteId: a.siteId, domain: site.domain, market: site.market?.current ?? null });
+  const said = await confirmedForWriting({ siteId: a.siteId, domain: site.domain });
   // The page is researched and written in the site's own country and language.
   const locale = await writingLocale(a.siteId);
   // A price that ends this week is given to no new page: it would be wrong within days. Nor is a free offer that may be over.

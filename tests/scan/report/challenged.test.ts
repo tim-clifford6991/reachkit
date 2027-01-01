@@ -69,7 +69,7 @@ const RENDERED_SITE: Row = {
 };
 
 beforeEach(() => {
-  tables.scans = [{ report: JSON.parse(JSON.stringify(assembleReport(fullSections({ siteIssues: { pagesChecked: 1, checkedPages: ["/"], stoppedBy: "complete", issues: [] } })))) }];
+  tables.scans = [{ report: JSON.parse(JSON.stringify(assembleReport(fullSections({ siteIssues: { pagesChecked: 1, checkedPages: ["/"], issues: [] } })))) }];
   tables.fetches = [];
 });
 

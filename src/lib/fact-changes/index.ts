@@ -175,15 +175,15 @@ export async function correctChangedFacts(step: Step): Promise<{ left: number }>
     }
     const sentences = named.size === 0 ? {} : { unclear: [...told.values()] };
     const mailed = pass === undefined
-      ? unready.size + named.size > 0 && (await tellEnding({ siteId, domain: site.domain, cause: "not-ready", day: eve.map((change) => change.until!).sort()[0]!, urls: [...unready].filter((url) => !named.has(url)), ...sentences }, step.now))
-      : left === 0 && named.size > 0 && (await tellEnding({ siteId, domain: site.domain, cause: "unclear", day, urls: [], ...sentences }, step.now));
+      ? unready.size + named.size > 0 && (await tellEnding({ siteId, domain: site.domain, cause: "not-ready", day: eve.map((change) => change.until!).sort()[0]!, urls: [...unready].filter((url) => !named.has(url)), ...sentences }))
+      : left === 0 && named.size > 0 && (await tellEnding({ siteId, domain: site.domain, cause: "unclear", day, urls: [], ...sentences }));
     // Kept only once told, so a mail that did not leave is tried again.
     if (mailed) for (const { change, page } of unclear) pages.get(change.key)!.set(page.url, page);
     for (const change of changes) {
       const kept: SetPage[] = [...pages.get(change.key)!.values()];
       await storePages(a.siteId, change.key, kept, kept.some((page) => page.outcome === "corrected") ? opened : null, settings.includes(change) && (stored.get(change.key) ?? []).length === 0 ? a.scanId : undefined);
     }
-    if (left === 0 && unread.length > 0) await tellEnding({ siteId, domain: site.domain, cause: "unread", day, urls: unread }, step.now);
+    if (left === 0 && unread.length > 0) await tellEnding({ siteId, domain: site.domain, cause: "unread", day, urls: unread });
     // The business's own facts go first; a page they made a version of is left to it.
     const waits = left > 0 || pass === undefined ? 0 : await correctRivalFacts({ siteId, scanId, pages: theirs, waiting: linking, rivals: site.rivals, whose, locale, untilMs: a.untilMs, bought: await callsBought(scanId), opened, correct: correctedAt });
     return { left: left + waits };

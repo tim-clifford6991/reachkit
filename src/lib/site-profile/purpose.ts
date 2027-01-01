@@ -2,10 +2,8 @@
 // closed set in `types.ts`.
 //
 // **Deterministic, total, and free.** One purpose per page, decided from the page's own address and
-// its two headings. No model call: the profile is bounded to one inference call for the voice
-// summary, and a classification that spent a second one would put the 12¢ free ceiling in reach of
-// a hundred pages. A rule table is also the arm a customer can argue with — a page filed as `blog`
-// is filed that way because its path says `/blog/`, not because a model felt it.
+// its two headings. No model call: a page filed as `blog` is filed that way because its path says
+// `/blog/`, which a customer can argue with.
 //
 // **The address outranks the words.** A site's own URL is the strongest
 // statement of what a page is for: `/pricing` is the pricing page whatever

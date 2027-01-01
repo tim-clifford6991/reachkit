@@ -2,7 +2,7 @@
 //
 // The bounded read of a customer's own site: the order its pages are read in,
 // and when to stop. It stores nothing, decides nothing about what a page is
-// for (`purpose.ts`) and asks no model (`summary.ts`).
+// for (`purpose.ts`) and asks no model.
 //
 // One frontier, in the site's own order: the home page's links, then the
 // sitemap, then each read page's links. A site with no sitemap is read by its
@@ -42,10 +42,6 @@ export type { CrawlPorts };
 
 export interface CrawlOutcome {
   pages: readonly CrawledPage[];
-  /** In-scope addresses found, whether or not they were read. The screen
-   *  never shows this; it is what tells a reader of the ledger that a stop
-   *  at the cap left pages behind rather than exhausting the site. */
-  discovered: number;
   stoppedBy: "complete" | "page_cap" | "byte_cap" | "time_budget";
   /** Every in-scope address this crawl fetched, read or not, by identity. */
   fetched: readonly string[];
@@ -74,7 +70,7 @@ export interface CrawlArgs {
   /** The market the pass measures. On a site split by market, the crawl reads that market's section
    * and the unprefixed pages only. */
   locale?: Locale;
-  maxPages?: number; // a free pass reads fewer pages than a paid one
+  maxPages?: number;
 }
 
 /**
@@ -125,7 +121,6 @@ async function crawl(c: CostContext, a: CrawlArgs, reader: BoundedReader): Promi
   if (home === null) {
     return {
       pages: [],
-      discovered: 0,
       stoppedBy: "complete",
       fetched: [],
       broken: [],
@@ -161,7 +156,7 @@ async function crawl(c: CostContext, a: CrawlArgs, reader: BoundedReader): Promi
   // The home page is row one whatever it says about itself: a `noindex`
   // home is the site-wide fault §9 names, never a page skipped.
   const homePage = pageOf(home.url, home.html, site, home.fetchMs, home.headers);
-  if (homePage === null) return { pages: [], discovered: 0, stoppedBy: "complete", fetched: [], broken: [], sitemap: "unreadable", homeHtml: null };
+  if (homePage === null) return { pages: [], stoppedBy: "complete", fetched: [], broken: [], sitemap: "unreadable", homeHtml: null };
   pages.push(homePage);
 
   // The frontier, in discovery order: the pages the business put on its
@@ -333,7 +328,6 @@ async function crawl(c: CostContext, a: CrawlArgs, reader: BoundedReader): Promi
 
   return {
     pages,
-    discovered: seen.size,
     stoppedBy,
     fetched: [...fetched],
     broken: [...broken],

@@ -13,20 +13,15 @@
 // `robots.txt` closes to this reader is never asked for.
 import { CACHE_WINDOWS_D, KNOWLEDGE_BASE } from "@/lib/config/constants";
 import type { CostContext } from "@/lib/costs";
-import { readRobots, robotsAllows } from "@/lib/egress/robots";
-import { robotsTokensFor } from "@/lib/egress/safe-fetch";
-import type { RobotsPolicy } from "@/lib/egress/types";
-import { OWN_FETCH_OPTS } from "@/lib/measure/own-fetch";
 import { parseMarkup } from "@/lib/markup";
 import { prose } from "@/lib/measure/prose";
 import { renderedPage } from "@/lib/vendors/dataforseo";
 import { dedupeKey } from "../crawl-address";
 import { ownLinks } from "../crawl-page";
+import { BoundedReader, DEFAULT_PORTS } from "../crawl-reader";
 import type { KnowledgePage } from "./extract";
 import { hoursInMarkup } from "./hours";
 import { isReadForFacts } from "./priority";
-
-const ROBOTS_TOKENS = robotsTokensFor(OWN_FETCH_OPTS.userAgent);
 
 /** Whether the plain read left nothing to read: it holds pages, and none
  *  says enough for the knowledge base to ask about. */
@@ -68,33 +63,26 @@ export async function readRenderedPages(
   enqueue(home);
   for (const page of a.pages) enqueue(page.url);
 
-  const policies = new Map<string, Promise<RobotsPolicy | null>>();
-  const allowed = async (url: string): Promise<boolean> => {
-    const { origin, pathname, search } = new URL(url);
-    let policy = policies.get(origin);
-    if (policy === undefined) {
-      policy = readRobots(origin).then((answer) => (answer.ok ? answer : null), () => null);
-      policies.set(origin, policy);
-    }
-    const rules = await policy;
-    return rules === null || robotsAllows(rules, ROBOTS_TOKENS, `${pathname}${search}`);
-  };
-
   const deadline = Date.now() + KNOWLEDGE_BASE.RENDER_MS;
+  const reader = new BoundedReader(DEFAULT_PORTS, deadline);
   const out: KnowledgePage[] = [];
   let asked = 0;
-  while (queue.length > 0 && asked < KNOWLEDGE_BASE.RENDERED_PAGES && Date.now() < deadline && !c.capHit()) {
-    const url = queue.shift();
-    if (url === undefined || !(await allowed(url))) continue;
-    asked++;
-    const read = await renderedPage(c, { url, freshnessDays: CACHE_WINDOWS_D.own });
-    const document = read.kind === "measured" ? read.value[0] : undefined;
-    if (document === undefined) continue;
-    const said = prose(document.html);
-    const root = parseMarkup(document.html);
-    if (said === null || root === null) continue;
-    out.push({ url, text: said.text, examples: said.examples, questions: said.questions, hours: hoursInMarkup(root, url) });
-    for (const link of ownLinks(url, document.html, a.domain)) enqueue(link);
+  try {
+    while (queue.length > 0 && asked < KNOWLEDGE_BASE.RENDERED_PAGES && Date.now() < deadline && !c.capHit()) {
+      const url = queue.shift();
+      if (url === undefined || !(await reader.allows(url))) continue;
+      asked++;
+      const read = await renderedPage(c, { url, freshnessDays: CACHE_WINDOWS_D.own });
+      const document = read.kind === "measured" ? read.value[0] : undefined;
+      if (document === undefined) continue;
+      const said = prose(document.html);
+      const root = parseMarkup(document.html);
+      if (said === null || root === null) continue;
+      out.push({ url, text: said.text, examples: said.examples, questions: said.questions, hours: hoursInMarkup(root, url) });
+      for (const link of ownLinks(url, document.html, a.domain)) enqueue(link);
+    }
+  } finally {
+    reader.close();
   }
   return out;
 }

@@ -36,7 +36,7 @@ export function rowsOf(block: Extract<MailBlock, { block: "list" }>): readonly R
 export function factRowsOf(
   block: Extract<MailBlock, { block: "facts" }>
 ): readonly { label: string; value: string }[] {
-  return block.items.map((item) => ({ label: copy(item.label, item.labelVars), value: item.value }));
+  return block.items.map((item) => ({ label: copy(item.label), value: item.value }));
 }
 
 /** One drawn `stats` row. `value` is `null` when unmeasured and `line` says so; otherwise `line` is what the figure is read against. */
@@ -45,14 +45,12 @@ export interface StatRowText {
   readonly value: string | null;
   readonly line: string | null;
   readonly detail: readonly string[];
-  /** The measured value over its `of`, clamped to 0–1; `null` with no whole to draw it against. */
-  readonly share: number | null;
 }
 
 /** A kept `stats` group's rows. An unmeasured number is its line, never a zero. */
 export function statRowsOf(block: Extract<MailBlock, { block: "stats" }>): readonly StatRowText[] {
   return keptStatRows(block).map((item) => {
-    const label = copy(item.label, item.labelVars);
+    const label = copy(item.label);
     const detail = (item.detail ?? []).map((line) => copy(line.text, line.vars));
     if (item.value.kind === "unmeasured") {
       return {
@@ -60,7 +58,6 @@ export function statRowsOf(block: Extract<MailBlock, { block: "stats" }>): reado
         value: null,
         line: item.unmeasuredLine === undefined ? null : copy(item.unmeasuredLine, item.unmeasuredVars),
         detail,
-        share: null,
       };
     }
     return {
@@ -68,7 +65,6 @@ export function statRowsOf(block: Extract<MailBlock, { block: "stats" }>): reado
       value: formatStat(item.value, item.format),
       line: item.note === undefined ? null : copy(item.note.text, item.note.vars),
       detail,
-      share: item.of === undefined || item.of <= 0 ? null : Math.min(1, Math.max(0, item.value.value / item.of)),
     };
   });
 }

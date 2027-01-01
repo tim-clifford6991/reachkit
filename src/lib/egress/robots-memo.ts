@@ -2,8 +2,8 @@
 //
 // §6.4's first rule is that nothing is fetched that a scan already holds. wired robots into
 // `safeFetch`, every call and every redirect hop read `/robots.txt` again — about two requests per
-// page fetched, and a deep pass fetches up to `MEASURED_PAGES_MAX` of them from one origin. The
-// document had to be read; it did not have to be read twenty-five times.
+// page fetched, and a deep pass fetches many of them from one origin. The
+// document had to be read; it did not have to be read once a page.
 //
 // **The scope is the cost context's, and it is opened by
 // `withCostContext`.** That is the one thing in this codebase whose lifetime

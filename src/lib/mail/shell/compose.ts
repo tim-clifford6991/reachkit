@@ -36,7 +36,7 @@ interface ComposeCommon {
   preheader?: CopyKey;
   preheaderVars?: CopyVars;
   blocks: readonly MailBlock[];
-  /** S20's footer line: why this mail arrived. Optional only for the kinds `tests/mail/shell/footer.test.ts` names. */
+  /** S20's footer line: why this mail arrived. */
   reason?: CopyKey;
   /** The reason line's slots, where its sentence takes one. */
   reasonVars?: CopyVars;
@@ -115,10 +115,6 @@ export interface ComposedMailParts extends Omit<ComposedMail, "html"> {
 
 /** The one composer, up to the markup: every mail wears the one frame and carries both bodies. */
 export function composeMailParts(m: ComposeInput): ComposedMailParts {
-  return partsOf(m);
-}
-
-function partsOf(m: ComposeInput): ComposedMailParts {
   // Split at the first action so the whole-mail line stands after the sections and above the button; tail indexes shift back.
   const cut = firstActionIndex(m.blocks);
   const head = { html: blockNodes(m.blocks.slice(0, cut)), text: renderBlocksText(m.blocks.slice(0, cut)) };

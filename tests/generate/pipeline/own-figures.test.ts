@@ -33,7 +33,8 @@ const REPORT_FACTS: SourcedFact[] = SENTENCES.map((passage) => ({
 const brief = (withheld: boolean) => ({
   facts: [...SENTENCES, "Answers cover 12 buyer searches every week."],
   queries: ["ai visibility tool"],
-  ...(withheld ? { reportPassages: SENTENCES } : {}),
+  // A pack stored before the score was left out still holds its sentence.
+  ...(withheld ? { reportPassages: [...SENTENCES, "reachkit.app has a Visibility Score of 20 out of 100."] } : {}),
 });
 
 describe("a page that is not research states none of the site's own measurements", () => {

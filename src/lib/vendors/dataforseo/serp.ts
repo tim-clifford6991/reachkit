@@ -187,9 +187,8 @@ export async function reportUnreadable(
     const row = recordOpsEvent("serp_unreadable", `${read.label}/${read.queue}`, cause, "site" in read.scope ? read.scope.site : null);
     if (read.queue !== "normal") return;
     await row;
-    const { claimOwnerMail, releaseOwnerMail, reportIncident } = await import("@/lib/mail/ops");
-    const key = { jobId: SOURCE, errorName: "unreadable", day: berlinDay(new Date()) };
-    if ((await claimOwnerMail(key, new Date())) && !(await reportIncident({ occasion: "serp-unreadable", cause }))) await releaseOwnerMail(key);
+    const { reportIncident, tellOnce } = await import("@/lib/mail/ops");
+    await tellOnce(SOURCE, "unreadable", (event) => reportIncident({ occasion: "serp-unreadable", cause }, undefined, event), berlinDay(new Date()));
   } catch (error) {
     console.warn(JSON.stringify({ event: "serp_unreadable_report_failed", detail: String(error) }));
   }

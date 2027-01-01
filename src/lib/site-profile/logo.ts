@@ -1,11 +1,10 @@
-// SPEC.md §2 Logo route — the one logo the free scan keeps per site. src/lib/site-profile/logo.ts
+// SPEC.md §2 Logo route — the one logo a pass keeps per site. src/lib/site-profile/logo.ts
 //
 // The gallery at `/scans` and the landing's strip draw each scanned site by
 // its own mark. It is read, like the site's name (`site-name.ts`), off the
 // home document the crawl already holds: choosing it spends nothing, and
 // fetching it is one or two small image reads of the site's own server
-// inside `SITE_LOGO.BUDGET_MS` — 0¢, so the free pass's 12¢ cap is
-// untouched and its 50 s ceiling loses at most three seconds.
+// inside `SITE_LOGO.BUDGET_MS`, at 0¢.
 //
 // **The first usable of four, in the order a site means them**:
 //
@@ -81,7 +80,7 @@ const TAG_RE = /<(link|meta|img)\b([^>]*)>/gi;
 // The lookbehind starts a name only at its first character, so each name is read once.
 const ATTR_RE = /(?<![^\s=/"'<>])([^\s=/"'<>]+)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))/g;
 
-export function attributes(raw: string): Map<string, string> {
+function attributes(raw: string): Map<string, string> {
   const out = new Map<string, string>();
   ATTR_RE.lastIndex = 0;
   for (let m = ATTR_RE.exec(raw); m !== null; m = ATTR_RE.exec(raw)) {
@@ -132,7 +131,7 @@ function relTokens(attrs: Map<string, string>): string[] {
   return (attrs.get("rel") ?? "").toLowerCase().split(/\s+/);
 }
 
-export function resolve(href: string | undefined, base: string): string | null {
+function resolve(href: string | undefined, base: string): string | null {
   if (href === undefined || href === "") return null;
   try {
     const url = new URL(href, base);

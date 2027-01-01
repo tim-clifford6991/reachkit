@@ -188,7 +188,7 @@ export const SITE_ISSUES = Object.freeze({
 } as const);
 
 export const BATTERY = Object.freeze({
-  QUESTIONS: 12, MEASURED_PAGES_MAX: 25, COMPETITORS_MAX: 5,
+  QUESTIONS: 12, COMPETITORS_MAX: 5,
   /** The market's buyer prompts a deep pass asks AI Mode beside the twelve,
    *  so the rivals are concluded from answers in the market it measures
    *  (drafted default, the owner may correct it; 3.2¢ live). */
@@ -387,10 +387,6 @@ export const CACHE_CEILING_S = 3600;
 
 /** A targeted noindex (a reader named, not every reader) halves the gate. */
 export const TARGETED_NOINDEX_GATE_FACTOR = 0.5;
-
-/** Where the saturating log curve reads the full scale: this many evidence
- *  tokens per 1k visible chars, or more, is "dense". */
-export const EVIDENCE_SATURATION_PER_1K = 20;
 
 /** AIPresence is `max(1, 100 × answers naming or linking the site ÷ answers
  *  read)`; the floor is §5's. */
