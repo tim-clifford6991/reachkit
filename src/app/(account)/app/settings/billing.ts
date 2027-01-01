@@ -73,6 +73,8 @@ export interface BillingCard {
   paymentFailed: boolean | null;
   /** The customer's own monthly amount from Stripe, "€49"; `null` where it could not be read, so no amount is drawn. */
   price: string | null;
+  /** The site's line, "€29" a month, for a business whose website we host; `null` for anyone else. Kept once ended, where Start Again sells it again. */
+  site: string | null;
   /** A launch customer's start day and next check-in, written in the customer's zone; `null` for anyone else. */
   customerSince: string | null;
   /** The founder place held, or `null`; `late` where a launch customer started just after the last place went. */

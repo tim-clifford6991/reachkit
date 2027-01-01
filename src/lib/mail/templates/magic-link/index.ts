@@ -112,7 +112,11 @@ function planRows(plan: PlanPrice | null): FactRow[] {
   if (plan === null) return rows;
   const price = euros(plan.cents);
   const value = plan.launch ? copy("offer.setup.place.line", { price }) : `${price} ${copy("price.interval")}`;
-  return [...rows, { label: "mail.paid.fact.price", value }];
+  return [
+    ...rows,
+    { label: "mail.paid.fact.price", value },
+    ...(plan.siteCents === undefined ? [] : [{ label: "settings.billing.site", value: `${copy("plan.site")}, ${euros(plan.siteCents)} ${copy("price.interval")}` } as const]),
+  ];
 }
 
 /** The same mail after a payment: it leads with the payment, since that is what the buyer is waiting to hear. `pageFirst`: bought from their free page. */

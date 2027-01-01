@@ -43,10 +43,10 @@ export const billingWords = () =>
     ...ACTION,
     "settings.billing.active", "settings.billing.cancelled", "settings.billing.cancelled.pages", "settings.billing.ended", "settings.billing.ended.pages", "settings.billing.ended.pages.past",
     "settings.billing.access-until", "settings.billing.next-invoice", "chrome.footer.contact.address", "offer.billing.checkin", "offer.billing.ends",
-    "offer.billing.lock", "offer.billing.place", "offer.billing.since", "offer.billing.spot", "offer.founder", "offer.setup.late", "plan.single",
+    "offer.billing.lock", "offer.billing.lock.site", "offer.billing.place", "offer.billing.since", "offer.billing.spot", "offer.founder", "offer.setup.late", "plan.single",
     "price.interval", "settings.billing.billed", "settings.billing.ended.line", "settings.billing.manage", "settings.billing.manage.note",
     "settings.billing.pay", "settings.billing.payment-failed", "settings.billing.plan", "settings.billing.resume", "settings.billing.route",
-    "settings.billing.start", "settings.billing.status", "settings.billing.title",
+    "plan.site", "settings.billing.site", "settings.billing.start", "settings.billing.status", "settings.billing.title",
   ]);
 export type BillingWords = ReturnType<typeof billingWords>;
 

@@ -274,6 +274,7 @@ export function billingSummaryOf(billing: BillingFacts, timeZone: string, now: D
         surfaceHref: billing.surfaceHref,
         // Ended draws no amount: Start Again states the day's price.
         price: plan === null || !live ? null : euros(plan.cents),
+        site: plan?.siteCents === undefined ? null : euros(plan.siteCents),
         customerSince: taken === null ? null : formatDayDate(taken, timeZone),
         place: place?.place ?? null,
         late: taken !== null && billing.founder?.late === true,

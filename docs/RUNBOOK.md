@@ -102,6 +102,12 @@ Each setting is the owner's, in live and in test mode separately unless it says 
 - **The prices:** `unit_amount` 4900 for `STRIPE_PRICE_ID` and 7900 for `STRIPE_LIST_PRICE_ID` · `eur` · `month` · `tax_behavior inclusive`, the four fields
   `scripts/check-price.mjs` compares on every build. They are immutable on a Stripe price: a wrong
   one is fixed with a new price, never an edit.
+- **A business with no website.** Its checkout is ours alone to open: one box trigger call (§4), `{"kind":"checkout","email":"<theirs>"}`,
+  answers the address of Stripe's page, good for 24 hours. It sells the plan at the day's price and €29 a month for the site; the €29
+  needs no Price in Stripe. `already_paying` means that address has a running plan, `deleted` a deleted account. Then the year's name, by hand: charge the saved
+  card twice the registry's yearly price, rounded up to a whole euro, as a **payment** on that customer, never an invoice: our webhook
+  reads every invoice as the subscription's. Buy the name only once the charge has succeeded. If the buy fails, refund that payment the
+  same day; their access stays on, and the one *refund by hand* mail it sends you needs nothing more.
 - **The four Stripe bindings move together.** `STRIPE_SECRET_KEY`, `STRIPE_PRICE_ID`,
   `STRIPE_LIST_PRICE_ID` and `STRIPE_WEBHOOK_SECRET` are replaced as one, on both targets, then redeployed. A live key with a
   test price fails the build; a crossed webhook secret is silent until a payment's webhook answers

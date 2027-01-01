@@ -141,6 +141,15 @@ describe("Start Again opens one Checkout on the account's customer at the day's 
     expect((vendor.created[0] as { discounts?: unknown }).discounts).toEqual(discounts);
   });
 
+  it("brings both lines back where the ended subscription had the site, and sells nothing while Stripe cannot say", async () => {
+    vendor.subscriptions.set("sub_old", { ...subscriptionDouble({ id: "sub_old", customer: "cus_u1", periodEnd: NOW, status: "canceled" }), items: { data: [{ price: { product: { metadata: { line: "site" } } } }, { price: { product: { metadata: {} } } }] } });
+    expect((await startAgain("u1", back())).kind).toBe("checkout");
+    expect(vendor.created).toEqual([expect.objectContaining({ line_items: [{ price: env.STRIPE_LIST_PRICE_ID, quantity: 1 }, expect.objectContaining({ price_data: expect.objectContaining({ unit_amount: 2900 }) })] })]);
+    vendor.subscriptionRetrieveError = stripeErrors.connection();
+    expect(await startAgain("u1", back())).toEqual({ kind: "failed" });
+    expect(vendor.created).toHaveLength(1);
+  });
+
   it("back on Settings after paying, the paid restart is applied on the account's own customer, and only there", async () => {
     paid("cs_other", "sub_other", "cus_other");
     await applyPaidRestart("u1");

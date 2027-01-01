@@ -9,11 +9,9 @@
 // live subscription only. Reading it here, once, is what keeps
 // `openSubscription` and `restartFromCheckout` from each holding their own version of that reading.
 //
-// There is one item on every subscription this product creates (one plan,
-// quantity one — `src/lib/account/checkout/params.ts`), so the latest item
-// period end is that item's. `Math.max` over the items rather than
-// `items.data[0]` because a subscription that somehow carried two would be
-// paid through the later of them, and the gate must never end access early.
+// A subscription holds the pages plan, and for a business with no website the
+// site beside it (`src/lib/account/checkout/params.ts`). Both share one month,
+// so `Math.max` over the items reads the same day whichever comes first.
 import type { Stripe } from "../stripe/client";
 
 /** The instant this subscription is paid through, or `null` where the

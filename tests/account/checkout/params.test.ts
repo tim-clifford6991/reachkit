@@ -35,6 +35,14 @@ describe('REQ-022 c2/c3 — "€49 is charged again, with no per-page, per-scan,
     }
   });
 
+  it("the checkout we open for a business with no website adds €29 a month for the site, and the public one never does", () => {
+    for (const at of ["2026-12-10T12:00:00Z", "2027-01-16T00:00:00Z"]) {
+      const site = checkoutParams(new Date(at), false, "main", null, true), pub = checkoutParams(new Date(at));
+      expect(site.line_items).toEqual([...pub.line_items, { price_data: expect.objectContaining({ currency: "eur", unit_amount: 2900, recurring: { interval: "month" }, tax_behavior: "inclusive" }), quantity: 1 }]);
+      expect({ ...site, line_items: 0, custom_text: 0 }).toEqual({ ...pub, line_items: 0, custom_text: 0 });
+    }
+  });
+
   it("no promotion-code field — a typed code is a second price, and Stripe refuses the key beside `discounts`", () => {
     expect(params).not.toHaveProperty("allow_promotion_codes");
   });

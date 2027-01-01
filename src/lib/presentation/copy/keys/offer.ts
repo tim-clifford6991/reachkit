@@ -13,6 +13,11 @@ export const OFFER_COPY = Object.freeze({
   // `settings.*` because it is a public product fact the price surfaces state,
   // not a sentence about one customer's account.
   "plan.single": "Up to {weekPages} new pages a week",
+  // The second monthly line of a business with no website, on Stripe's page, its invoice, the Billing card and the paid mail.
+  "plan.site": "Your website, built and hosted",
+  // Beside Subscribe on that business's checkout.
+  "offer.site.lines": "{price} a month for your pages and {sitePrice} a month for your website.",
+  "offer.site.name": "Your website’s name is charged to this card separately, once a year, at the price we agree with you first. That charge is not refunded.",
 
   // What the offer says when the vendor refuses to open checkout.
   "offer.checkout.refused": "We couldn’t start checkout. Try again in a moment.",
@@ -48,6 +53,7 @@ export const OFFER_COPY = Object.freeze({
   // A launch customer's Settings › Billing rows and setup's help line; the line's help half is for every buyer.
   "offer.billing.spot": "Launch customer",
   "offer.billing.lock": "Your price stays {price} a month while this subscription runs.",
+  "offer.billing.lock.site": "Your pages stay {price} a month while this subscription runs.",
   "offer.billing.ends": "Your {price} launch price ends with this subscription on {date}. Resume before then to keep it.",
   "offer.billing.since": "Customer since",
   "offer.billing.checkin": "Next check-in",
