@@ -154,11 +154,15 @@ function buyerPhrase(answer: string): string {
   return titled ? text.toLowerCase() : text;
 }
 
+/** The buyer or the job where the site or the customer says it, else empty: an assumed one never reaches a page or its title. */
+export const borneOut = (market: MarketConclusion, field: "buyer" | "job"): string => (market.assumed?.includes(field) === true ? "" : market[field]);
+
 /** The market as a prompt, a question or a page names it: its searched words, and the founder's own
- * answer about who buys where they gave one — it outranks the inferred buyer. */
-export function spokenMarket<M extends MarketConclusion>(market: M, founderBuyer?: string | null): M {
-  const buyer = buyerPhrase(founderBuyer ?? "");
-  return { ...market, ...spoken(market), ...(buyer === "" ? {} : { buyer }) };
+ * answers about who buys and for what where they gave them — each outranks the inferred one, and is never assumed. */
+export function spokenMarket<M extends MarketConclusion>(market: M, founderBuyer?: string | null, founderJob?: string | null): M {
+  const buyer = buyerPhrase(founderBuyer ?? ""), job = (founderJob ?? "").trim();
+  const assumed = market.assumed?.filter((field) => (field === "buyer" ? buyer : job) === "");
+  return { ...market, ...spoken(market), ...(buyer === "" ? {} : { buyer }), ...(job === "" ? {} : { job }), ...(assumed === undefined ? {} : { assumed }) };
 }
 
 /** Whether a market's terms and needs are read now: either never read, or

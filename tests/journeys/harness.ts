@@ -106,21 +106,21 @@ export function envelope(result: unknown): unknown {
   return { tasks: [{ id: "task-fixture", status_code: 20000, status_message: "Ok.", result: [result] }] };
 }
 
-/** Anthropic's SDK client for a scan: the profile of the home page, the
+/** Anthropic's SDK client for a scan: the brief of the site, the
  *  question phrasing (as the vendor answers under a forced tool, issue
  *  512) and the week's judgement. Every input is recorded in `calls`. */
-export function anthropicForScan(a: { profile: object; calls: string[] }) {
+export function anthropicForScan(a: { profile: Parameters<typeof import("../llm/fixtures").briefAnswer>[0]; calls: string[] }) {
   class FakeAnthropic {
     messages = {
       create: async (request: { system?: string; messages: { content: string }[] }) => {
         const input = (await import("../llm/fixtures")).askedOf(request);
         a.calls.push(input);
-        if (input.includes('"home"')) {
-          return { content: [{ type: "text", text: JSON.stringify(a.profile) }], usage: { input_tokens: 900, output_tokens: 220 } };
-        }
-        const { toolUseMessage } = await import("../llm/fixtures");
+        const { briefAnswer, toolUseMessage } = await import("../llm/fixtures");
+        if (input.includes('"evidence"')) return toolUseMessage(briefAnswer(a.profile), 900, 900, "brief");
+        const { task, topics, searches } = JSON.parse(input) as { task?: string; topics?: { i: number }[]; searches?: string[] };
+        // Every search a pass is about to measure is on its market.
+        if (task?.startsWith("You judge Google searches")) return toolUseMessage({ searches: searches!.map((search) => ({ search, verdict: "on_market" })) }, 900, 220, "market-searches");
         // The week's judgement keeps every topic it is shown, in the order shown.
-        const topics = (JSON.parse(input) as { topics?: { i: number }[] }).topics;
         if (topics !== undefined) return toolUseMessage({ order: topics.map(({ i }) => i), pages: [], repeats: [], not_ours: [], missing: [] }, 900, 220, "topic-judge");
         const keywords = (JSON.parse(input) as { keywords: { id: string; keyword: string }[] }).keywords;
         return toolUseMessage(

@@ -10,7 +10,7 @@ applyEnvFixture();
 const { parseRobotsTxt } = await import("@/lib/egress/robots");
 const { readsAsUnread } = await import("@/lib/locale/language");
 const { crawlSite } = await import("@/lib/site-profile/crawl");
-const { voicePages } = await import("@/lib/site-profile/summary");
+const { voicePages } = await import("@/lib/site-profile/own-words");
 
 const BAKERY = JSON.parse(readFileSync(new URL("./fixtures/baeckerei-hinkel.de.json", import.meta.url), "utf8")) as {
   homeUrl: string;

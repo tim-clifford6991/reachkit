@@ -57,7 +57,7 @@ const PHRASING_SCHEMA = z.strictObject({
 });
 
 /** The fixed instruction the phrasing call carries ahead of the keywords, the way `profile.ts`
- * carries `PROFILE_TASK`: the schema says what shape an answer takes, this says what a question
+ * carries `BRIEF_TASK`: the schema says what shape an answer takes, this says what a question
  * is. Every clause is traceable:
  *
  *  - one question per keyword, standing for that search and no other — §6.7 step 4 ("the LLM only

@@ -15,16 +15,21 @@ vi.mock("@/lib/egress", () => ({ resolvesInDns: async () => true }));
 // What the check's model read of the site, at no cost.
 vi.mock("@/lib/scan/market-evidence", () => ({ marketEvidence: () => ({ headline: "", answers: [], topTens: [] }) }));
 const READ = { category: "found by the check", buyer: "agencies", job: "", synonyms: [], differentiators: [], notOurMarket: [], categoryReason: "", serves: null };
+const PROFILE = { category: "found by the check", job: "", offeringType: "", vocabulary: [], brandTokens: [], namedRivals: [], audienceTerms: [] };
+const BRIEF = { brief: { name: null, profile: PROFILE, lines: [], industry: [], readAt: "2026-09-07T06:00:00.000Z", hash: "h", pages: 1 }, market: READ, products: [], claims: [], voice: null, proposed: { terms: [], needs: [], place: null } };
 const RIVALS = ["asana.com", "monday.com"].map((domain) => ({ domain, name: domain, basis: "ranks", reason: "" }));
 /** The calls that do not come back before one does. */
-const lost = vi.hoisted(() => ({ market: 0, rivals: 0, because: undefined as string | undefined }));
+const lost = vi.hoisted(() => ({ market: 0, rivals: 0, store: false, edits: false, read: {} as object, report: null as object | null, sized: [] as unknown[], because: undefined as string | undefined }));
 const answer = (call: "market" | "rivals", value: unknown) => (lost[call]-- > 0 ? { kind: "unmeasured", reason: "undeterminable", because: lost.because } : { kind: "measured", value });
-vi.mock("@/lib/market/infer/infer", () => ({ inferMarketFields: async () => answer("market", READ), inferRivals: async () => answer("rivals", { rivals: RIVALS, sources: [] }) }));
+vi.mock("@/lib/market/infer/brief", async (original) => ({ ...(await original<object>()), readBrief: async () => answer("market", BRIEF) }));
+vi.mock("@/lib/site-profile/own-words", () => ({ ownWords: async ({ pages }: { pages: { unread?: string }[] }) => pages.filter((page) => page.unread === undefined), readAgain: async (urls: string[]) => new Map(urls.map((url) => [url, "Our home page."])) }));
+vi.mock("@/lib/market/infer/infer", () => ({ inferRivals: async () => answer("rivals", { rivals: RIVALS, sources: [] }) }));
 vi.mock("@/lib/market/rivals/verify", () => ({ verifyRivalDomains: async ({ rivals }: { rivals: unknown }) => ({ rivals, fixed: [], dropped: [] }) }));
 vi.mock("@/lib/market/infer/read-demand", () => ({ readBrandDemand: async () => ({ kind: "unmeasured", reason: "undeterminable" }) }));
-vi.mock("@/lib/market/questions/profile", async (original) => ({ ...(await original<object>()), deriveProfile: async () => ({ kind: "measured", value: { category: "", vocabulary: [], offerings: [], brandTokens: [], namedRivals: [], audienceTerms: [] } }) }));
-vi.mock("@/lib/market/infer/read-terms", () => ({ readMarketTerms: async () => ({ kind: "unmeasured", reason: "undeterminable" }) }));
-vi.mock("@/lib/site-profile", () => ({ readSiteProfile: async () => null }));
+vi.mock("@/lib/market/infer/read-terms", () => ({ readMarketTerms: async (_c: unknown, a: { proposed: unknown }) => (lost.sized.push(a.proposed), { kind: "unmeasured", reason: "undeterminable" }) }));
+vi.mock("@/lib/scan/report", async (original) => ({ ...(await original<object>()), readSiteReport: async () => lost.report }));
+vi.mock("@/lib/site-profile/business/edits", async (original) => { const real = await original<{ readBusinessEdits: (site: string) => unknown }>(); return { ...real, readBusinessEdits: async (site: string) => { if (lost.edits) throw new Error("not read"); return real.readBusinessEdits(site); } }; });
+vi.mock("@/lib/site-profile", () => ({ readSiteProfile: async () => null, writeSiteReading: async (_domain: string, read: object) => { if (lost.store) throw new Error("not stored"); lost.read = read; } }));
 
 const { declaredAnswers, saveCategory, saveDomain, saveLocale, savePlace, saveRivals } = await import("@/lib/market/changes/declared");
 const { concludeMarketForPass, recheckRivals } = await import("@/lib/scan/market-conclusion");
@@ -32,7 +37,7 @@ const { confirmMarket, readSiteMarket, writePlace, writeSiteMarket } = await imp
 
 beforeEach(() => {
   db.reset();
-  Object.assign(lost, { market: 0, rivals: 0, because: undefined });
+  Object.assign(lost, { market: 0, rivals: 0, because: undefined, store: false, edits: false, report: null, sized: [] });
   db.seed("sites", [site()]);
 });
 
@@ -81,6 +86,17 @@ describe("a changed answer leaves the old market's conclusion behind", () => {
   });
 });
 
+it("a changed market keeps what was read of the business, and a changed website does not", async () => {
+  const seeded = () => db.seed("sites", [site({ market: { current: { category: "project management software" }, brief: BRIEF.brief }, country: "US", language: "en" })]);
+  const brief = async () => (await readSiteMarket("site-1"))!.stored.brief;
+  seeded();
+  await saveCategory({ siteId: "site-1", category: "bookkeeping software" });
+  expect(await brief()).toEqual(BRIEF.brief);
+  seeded();
+  await saveDomain({ siteId: "site-1", domain: "newname.com" });
+  expect(await brief()).toBeUndefined();
+});
+
 describe("an edit saved while a check runs", () => {
   const EDITS: Record<string, { save: () => Promise<unknown>; stands: object; area?: object }> = {
     website: { save: () => saveDomain({ siteId: "site-1", domain: "newname.com" }), stands: { domain: "newname.com", stored: { current: null } } },
@@ -119,7 +135,7 @@ describe("an edit saved while a check runs", () => {
     db.seed("sites", [site({ country: "US", language: "en" })]);
     await saveLocale({ siteId: "site-1", locale });
     const pass = await concludeMarketForPass({ siteId: "site-1", domain: "acme.test", scanId: "s1", cost: {} as never, pages: [{ url: "https://acme.test/", title: "Acme", text: "Acme" }], at: new Date(), measuredIn: { country: "US", language: "en" }, stopNow: () => null });
-    expect(pass?.category ?? null).toBe(concluded);
+    expect(pass.market?.category ?? null).toBe(concluded);
     expect(await readSiteMarket("site-1")).toMatchObject({ ...locale, stored: { current: concluded === null ? null : { category: concluded } } });
   });
 });
@@ -170,6 +186,46 @@ it("the country a check read is stored only where none is saved, and only at the
   expect([await read({}), await read({ country: "GB", language: "en" }), await read({ domain: "newname.com" })]).toEqual(["US", "GB", null]);
 });
 
+describe("a site whose market stands", () => {
+  const standing = { current: { ...READ, rivals: RIVALS } }, HELD = { ...BRIEF.brief, hash: "older" };
+  const pass = (pages: object[] = [{ url: "https://acme.test/", title: "Acme", text: "Acme" }]) =>
+    concludeMarketForPass({ siteId: "site-1", domain: "acme.test", scanId: "s1", cost: {} as never, pages: pages as never, at: new Date(), measuredIn: { country: "US", language: "en" }, stopNow: () => null });
+  const seeded = (market: object) => db.seed("sites", [site({ market, country: "US", language: "en" })]);
+
+  it.each([
+    ["its first brief is lost twice", standing, { market: 2 }],
+    ["its home page could not be read", standing, { home: false }],
+    ["its brief is lost", { ...standing, brief: HELD }, { market: 1 }],
+    ["what was read is not stored", { ...standing, brief: HELD }, { store: true }],
+  ])("is still measured where %s", async (_what, market, fault) => {
+    seeded(market);
+    Object.assign(lost, { report: { market: { kind: "measured", value: { profile: PROFILE }, at: "2026-08-31T06:00:00.000Z" } } }, fault);
+    expect(await pass("home" in fault ? [] : undefined)).toMatchObject({ profile: { kind: "measured", value: PROFILE }, market: { category: READ.category } });
+  });
+
+  it("stores no claim once the page of its last one is gone, and none of its differences", async () => {
+    const line = (about: string) => ({ about, text: "Plans in a day", at: "2026-08-31T06:00:00.000Z", quote: "Plans in a day", source: "https://acme.test/gone" });
+    seeded({ current: { ...standing.current, differentiators: ["Plans in a day"] }, brief: { ...HELD, pages: 2, lines: [line("claim"), line("difference")] } });
+    await pass();
+    expect(lost.read).toMatchObject({ products: [], claims: [] });
+    expect((await readSiteMarket("site-1"))!.stored).toMatchObject({ current: { differentiators: [] }, brief: { lines: [], pages: 1 } });
+  });
+
+  it("keeps its brief where the crawl reached the home page alone", async () => {
+    seeded({ ...standing, brief: HELD });
+    lost.market = 1;
+    await concludeMarketForPass({ siteId: "site-1", domain: "acme.test", scanId: "s1", cost: {} as never, pages: [{ url: "https://acme.test/", title: "Acme", text: "Acme" }], homeAlone: true, at: new Date(), measuredIn: { country: "US", language: "en" }, stopNow: () => null });
+    expect([lost.market, (await readSiteMarket("site-1"))!.stored.brief]).toEqual([1, HELD]);
+  });
+
+  it("is not read again without the customer's answers where they cannot be read", async () => {
+    seeded({ ...standing, brief: HELD });
+    Object.assign(lost, { edits: true, market: 1 });
+    await pass();
+    expect([lost.market, (await readSiteMarket("site-1"))!.stored.brief]).toEqual([1, HELD]);
+  });
+});
+
 describe("a new customer, whom setup asks for no market or competitors", () => {
   /** The first pass's two moments, on a home page whose profile names no category. */
   async function firstPass(unread?: string, stopped = false) {
@@ -189,12 +245,22 @@ describe("a new customer, whom setup asks for no market or competitors", () => {
   });
 
   it.each([
-    ["a readable page that names nothing", "market_not_named", false],
-    ["a call lost as the pass's time ran out", undefined, true],
-  ])("%s leaves no market, and the call is asked once", async (_what, because, stopped) => {
+    ["a readable page that names nothing", "market_not_named", false, { profile: null, marketThin: "market_not_named" }],
+    ["a call lost as the pass's time ran out", undefined, true, { profile: { kind: "unmeasured" }, marketThin: null }],
+  ])("%s leaves no market, and the call is asked once", async (_what, because, stopped, left) => {
     Object.assign(lost, { market: 1, because });
-    expect(await firstPass(undefined, stopped)).toMatchObject({ sections: { profile: null, marketThin: "market_not_named" }, site: { category: null, competitors: [], stored: { current: null } } });
+    expect(await firstPass(undefined, stopped)).toMatchObject({ sections: left, site: { category: null, competitors: [], stored: { current: null } } });
     expect(lost.market).toBe(0);
+  });
+
+  it("keeps what was read for its searches where it could not be stored", async () => {
+    Object.assign(lost, { store: true });
+    expect(await firstPass(undefined, true)).toMatchObject({ sections: { profile: { value: PROFILE }, market: null }, site: { stored: { current: null } } });
+  });
+
+  it("keeps its searches' terms where only its listing in search could be read", async () => {
+    await concludeMarketForPass({ siteId: "site-1", domain: "acme.test", scanId: "s1", cost: {} as never, pages: [], listing: "acme planner", at: new Date(), measuredIn: { country: "US", language: "en" }, stopNow: () => null });
+    expect(lost.sized).toEqual([BRIEF.proposed]);
   });
 
   it("asks for its competitors once where the call spent its whole time", async () => {

@@ -1,8 +1,6 @@
 // SPEC §5 — the pages the business's facts were read from, read again before a page is written from them.
 import { KNOWLEDGE_BASE, READ_AGAIN, SITE_PROFILE } from "@/lib/config/constants";
 import type { CostContext } from "@/lib/costs";
-import { readsAsUnread } from "@/lib/locale/language";
-import { siteLocale } from "@/lib/locale/site";
 import { OWN_FETCH_SOURCE, recordOwnPage, siteDocumentOf, toStoredDocument } from "@/lib/measure/own-fetch";
 import { anyNewestText, readMeasuredText, type MeasuredText } from "@/lib/measure/text";
 import { textRowOf } from "@/lib/measure/text-store";
@@ -10,8 +8,7 @@ import { registrableDomain } from "@/lib/market/rivals/domains";
 import { dedupeKey } from "../crawl-address";
 import { pageOf, type CrawledPage } from "../crawl-page";
 import { BoundedReader, DEFAULT_PORTS, type CrawlPorts } from "../crawl-reader";
-import { markSiteRead, readSiteProfile, writeSiteProfile } from "../store";
-import { deriveVoice, voicePages } from "../summary";
+import { markSiteRead, readSiteProfile, writeSiteProfile, writeSiteReading } from "../store";
 import type { SiteProfile } from "../types";
 import { buildKnowledge, ownPages } from "./build";
 import type { KnowledgePage } from "./extract";
@@ -55,17 +52,18 @@ async function changedPages(c: CostContext, a: { domain: string; pages: readonly
   return { changed, answered };
 }
 
-/** The profile's rows for the changed pages, and its products, claims and voice off the site as it now reads. */
-async function refreshProfile(c: CostContext, siteId: string, profile: SiteProfile, held: readonly KnowledgePage[], changed: ReadonlyMap<string, ChangedPage>): Promise<void> {
+/** The profile's rows for the changed pages, without a product or claim a changed page said and says no more. The brief reads what is new on Monday. */
+async function refreshProfile(profile: SiteProfile, held: readonly KnowledgePage[], changed: ReadonlyMap<string, ChangedPage>): Promise<void> {
   const inventory = profile.inventory.map(({ hours, ...row }) => {
     const page = changed.get(row.url), open = page === undefined ? hours : page.hours;
     return { ...row, ...(page === undefined ? {} : { title: page.title, h1: page.h1 }), ...(open === undefined ? {} : { hours: [...open] }) };
   });
-  const words = new Map([...held.map((page) => [page.url, page.text] as const), ...[...changed].map(([url, page]) => [url, page.whole] as const)]);
-  const served = inventory.flatMap((row) => (words.has(row.url) ? [{ ...row, text: words.get(row.url)!.slice(0, SITE_PROFILE.PAGE_SAMPLE_CHARS) }] : []));
-  const reading = await deriveVoice(c, { domain: profile.domain, pages: voicePages(served, []), locale: await siteLocale(siteId) });
-  const read = reading.kind === "unmeasured" || readsAsUnread(reading.value.voice.text, reading.value.voice.tone) ? null : reading.value;
-  await writeSiteProfile({ ...profile, inventory, ...(read === null ? {} : { products: read.products, claims: read.claims, voice: read.voice }) });
+  await writeSiteProfile({ ...profile, inventory });
+  const fold = (text: string): string => text.replace(/\s+/g, " ").toLowerCase();
+  const said = [...changed].map(([url, page]) => ({ was: fold(held.find((each) => each.url === url)?.text ?? ""), now: fold(page.whole) }));
+  const still = (line: string): boolean => !said.some(({ was, now }) => was.includes(fold(line)) && !now.includes(fold(line)));
+  const products = profile.products.filter(still), claims = profile.claims.filter(still);
+  if (products.length < profile.products.length || claims.length < profile.claims.length) await writeSiteReading(profile.domain, { products, claims });
 }
 
 /** The pages a re-read asks again. One only a browser draws is held as drawn: its plain read says nothing new, and a drawn one is
@@ -103,7 +101,7 @@ export async function refreshKnowledge(c: CostContext, a: { siteId: string; doma
   if (held === null) return;
   const { profile, stored, served, pages, factsAt } = held;
   const { changed, answered } = await changedPages(c, { domain: a.domain, pages }, ports);
-  if (changed.size > 0) await refreshProfile(c, a.siteId, profile, pages, changed);
+  if (changed.size > 0) await refreshProfile(profile, pages, changed);
   // Read since the facts were, or left unread by a call that failed: a run cut off here is finished by the next one.
   const owed = served.some((page) => page.measuredAt > factsAt) || stored.pages.some((page) => page.hash === "");
   if (changed.size > 0 || owed) await buildKnowledge(c, { siteId: a.siteId, domain: a.domain, newest: true });

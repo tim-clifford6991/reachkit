@@ -8,6 +8,7 @@
 import type { Place } from "@/lib/locale/locales";
 import type { ServingArea, ServingEvidence } from "@/lib/locale/place";
 import type { BusinessKind } from "@/lib/market/kinds";
+import type { Profile } from "@/lib/market/questions/profile-types";
 import type { Homepage } from "../homepage";
 
 /** What a rival was concluded from — the three kinds of evidence, in order. */
@@ -77,6 +78,8 @@ export interface MarketConclusion {
   /** Two to four other names buyers use for the same category. */
   synonyms: readonly string[];
   differentiators: readonly string[];
+  /** Which of the two no passage of the site bears out: they steer the searches and never reach a page. Absent on a market read before its lines were checked. */
+  assumed?: readonly ("buyer" | "job")[];
   /** Adjacent markets this site is not in — the head categories a guess
    *  could slide into. */
   notOurMarket: readonly string[];
@@ -116,6 +119,33 @@ export interface MarketConclusion {
   servesBecause?: ServingEvidence;
 }
 
+/** One line of the brief: the passage that says it and the page it is on, or `assumed`, which never reaches a page. `at` is the
+ * day it was first read, so the lines of the newest read are what changed. */
+export interface BriefLine {
+  about: "buyer" | "job" | "product" | "claim" | "difference";
+  text: string;
+  at: string;
+  quote?: string;
+  source?: string;
+  assumed?: true;
+}
+
+/** What a paying business is, read once and kept (SPEC §2). It outlives its market: a changed market keeps it, a changed website does not. */
+export interface Brief {
+  /** What the business calls itself; `null` where its pages never say. */
+  name: string | null;
+  /** What its searches are chosen by. */
+  profile: Profile;
+  lines: readonly BriefLine[];
+  /** Who sets the industry's facts. Names to ask, never a fact. */
+  industry: readonly { name: string; domain: string; sets: string }[];
+  readAt: string;
+  /** Of the words it was read from: the same words are not read twice. */
+  hash: string;
+  /** How many pages it was read from. */
+  pages: number;
+}
+
 /**
  * What `sites.market` holds: the market in force, the one a pass inferred that differs from it and
  * waits for a second pass, and the founder's overrides. `current` is what the passes measure; a
@@ -131,6 +161,8 @@ export interface StoredMarket {
   categoryOverridden: boolean;
   /** True where the founder set the rivals themselves. */
   rivalsOverridden: boolean;
+  /** Absent until a paid pass has read the business. */
+  brief?: Brief;
   /** Rivals in force that the last pass left out (SPEC §6): one is dropped only when the next pass
    * leaves it out as well. Domains. */
   rivalsLeftOut?: readonly string[];

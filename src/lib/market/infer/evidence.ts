@@ -59,8 +59,6 @@ export interface MarketEvidence {
    *  `null` where nothing says. */
   measuredUnder: string | null;
   pages: readonly EvidencePage[];
-  products: readonly string[];
-  claims: readonly string[];
   answers: readonly EvidenceAnswer[];
   ownSearches: readonly EvidenceSearch[];
   topTens: readonly EvidenceTopTen[];
@@ -111,13 +109,10 @@ export function boundEvidence(e: MarketEvidence): MarketEvidence {
   let budget = EVIDENCE_BOUNDS.allPageChars;
   for (const page of candidates) {
     if (pages.length >= EVIDENCE_BOUNDS.pages || budget <= 0) break;
-    const text = clip(page.text, Math.min(EVIDENCE_BOUNDS.pageChars, budget));
+    const text = clip(page.text, Math.min(pageRank(page.url) === 0 ? EVIDENCE_BOUNDS.homeChars : EVIDENCE_BOUNDS.pageChars, budget));
     budget -= text.length;
     pages.push({ url: page.url, title: clip(page.title, EVIDENCE_BOUNDS.itemChars), text });
   }
-
-  const items = (list: readonly string[]): string[] =>
-    list.slice(0, EVIDENCE_BOUNDS.listItems).map((item) => clip(item, EVIDENCE_BOUNDS.itemChars));
 
   return {
     ...(e.stated === undefined || Object.keys(e.stated).length === 0 ? {} : { stated: e.stated }),
@@ -128,8 +123,6 @@ export function boundEvidence(e: MarketEvidence): MarketEvidence {
     headline: e.headline === null ? null : clip(e.headline, EVIDENCE_BOUNDS.itemChars * 2),
     measuredUnder: e.measuredUnder,
     pages,
-    products: items(e.products),
-    claims: items(e.claims),
     answers: e.answers.slice(0, EVIDENCE_BOUNDS.answers).map((a) => ({
       question: clip(a.question, EVIDENCE_BOUNDS.itemChars),
       citedDomains: a.citedDomains.slice(0, EVIDENCE_BOUNDS.domainsPerAnswer),

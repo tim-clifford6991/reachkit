@@ -8,9 +8,9 @@ const { createMock } = vi.hoisted(() => ({ createMock: vi.fn() }));
 vi.mock("@anthropic-ai/sdk", () => ({ default: class { messages = { create: createMock }; } }));
 setEnvFixture();
 const { llm } = await import("../../src/lib/llm/index");
-const { MARKET_SCHEMA, inferMarketFields } = await import("../../src/lib/market/infer/infer");
+const { BRIEF_SCHEMA, readBrief } = await import("../../src/lib/market/infer/brief");
 const { phraseQuestions, templateQuestions } = await import("../../src/lib/market/questions/phrase");
-const { INFERENCE_MAX_OUTPUT_TOKENS } = await import("../../src/lib/config/constants");
+const { INFERENCE_MAX_OUTPUT_TOKENS, MARKET_TERMS } = await import("../../src/lib/config/constants");
 
 it.each([["max_tokens", "cut_off"], ["refusal", "refusal"]])("stop_reason %s: one call, a schema-valid answer refused, logged %s", async (stop, kind) => {
   const log = vi.spyOn(console, "log").mockImplementation(() => {});
@@ -33,30 +33,35 @@ it("a wording answer cut off at the limit is asked once, and every search keeps 
 });
 
 const words = (n: number): string => Array(n).fill("Wettbewerbs").join(" ");
-const LARGEST = { buyer: words(40), job: words(40), category: words(5), synonyms: Array(4).fill(words(4)), differentiators: Array(5).fill(words(20)), notOurMarket: Array(6).fill(words(5)), watch: Array(4).fill(words(4)), categoryReason: words(40), kind: "local-service", servesCity: words(3), servesRegion: words(3) };
-
-it("the largest schema-valid market answer fits its budget at three characters a token, and one cut off is asked once", async () => {
-  expect(MARKET_SCHEMA.safeParse(LARGEST).success).toBe(true);
-  expect(JSON.stringify(LARGEST).length / 3).toBeLessThanOrEqual(INFERENCE_MAX_OUTPUT_TOKENS["market-inference"]);
+const said = (n: number) => ({ text: words(n), quote: words(20) });
+const LARGEST = {
+  name: words(3), category: words(5), categoryReason: words(25), synonyms: Array(4).fill(words(4)), offeringType: words(2), kind: "local-service", reach: "local", servesCity: words(1), servesRegion: words(1),
+  buyer: said(20), job: said(20), audienceTerms: Array(4).fill(words(3)), offerings: Array(4).fill({ name: words(3), category: words(3), weight: 0.25 }), products: Array(8).fill(words(3)), claims: Array(8).fill(words(12)),
+  differences: Array(5).fill(said(12)), namedRivals: Array(5).fill(words(2)), brandTokens: Array(6).fill(words(1)), vocabulary: Array(12).fill(words(2)), notOurMarket: Array(6).fill(words(3)), watch: Array(4).fill(words(3)),
+  terms: Array(MARKET_TERMS.MAX).fill({ term: words(3), otherMeaning: false }), needs: Array(MARKET_TERMS.NEEDS).fill(words(3)), industry: Array(4).fill({ name: words(4), domain: "destatis.de", sets: words(6) }),
+  voice: { text: words(50), tone: words(2), person: words(2), vocabulary: Array(8).fill(words(1)) },
+};
+const evidence = { domain: "example.com", siteName: null, headline: null, measuredUnder: null, pages: [], answers: [], ownSearches: [], topTens: [] };
+/** One brief asked of a model that answers `answer`. */
+const ask = async (answer: object, named: string | null = null, stop?: string) => {
   vi.spyOn(console, "log").mockImplementation(() => {});
-  createMock.mockReset().mockResolvedValue({ ...toolUseMessage(LARGEST, 14_404, INFERENCE_MAX_OUTPUT_TOKENS["market-inference"], "market_inference"), stop_reason: "max_tokens" });
-  const evidence = { domain: "example.com", siteName: null, headline: null, measuredUnder: null, pages: [], products: [], claims: [], answers: [], ownSearches: [], topTens: [] };
-  expect(await inferMarketFields(fakeCostContext("WEEK").ctx, evidence)).toMatchObject({ kind: "unmeasured" });
-  expect(createMock).toHaveBeenCalledTimes(1);
+  createMock.mockReset().mockResolvedValue({ ...toolUseMessage(answer, 100, 100, "brief"), ...(stop === undefined ? {} : { stop_reason: stop }) });
+  const got = await readBrief(fakeCostContext("WEEK").ctx, { evidence, from: { pages: [], hash: "" }, customer: {}, held: undefined, before: null, named, locale: { country: "DE", language: "de" }, at: new Date("2027-01-04") });
+  return [got.kind, got.kind === "unmeasured" ? got.because : got.value.market.category, createMock.mock.calls.length];
+};
+
+it("the fullest brief fits its budget at three characters a token, and one cut off is asked once", async () => {
+  expect(BRIEF_SCHEMA.safeParse(LARGEST).success).toBe(true);
+  expect(JSON.stringify(LARGEST).length / 3).toBeLessThanOrEqual(INFERENCE_MAX_OUTPUT_TOKENS.brief);
+  const [kind, , calls] = await ask(LARGEST, null, "max_tokens");
+  expect([kind, calls]).toEqual(["unmeasured", 1]);
 });
 
-it("a market answer may say the site names none only where its profile named none, and is then bought once", async () => {
-  vi.spyOn(console, "log").mockImplementation(() => {});
-  const evidence = { domain: "example.com", siteName: null, headline: null, measuredUnder: null, pages: [], products: [], claims: [], answers: [], ownSearches: [], topTens: [] };
-  const none = { buyer: "", job: "", category: "<UNKNOWN>", synonyms: [], differentiators: [], notOurMarket: [], watch: [], categoryReason: "", kind: "local-service", servesCity: "" };
-  const ask = async (said: object, mayNameNone: boolean) => {
-    createMock.mockReset().mockResolvedValue(toolUseMessage(said, 100, 100, "market_inference"));
-    const got = await inferMarketFields(fakeCostContext("WEEK").ctx, evidence, undefined, mayNameNone);
-    return [got.kind, got.kind === "unmeasured" ? got.because : got.value.category, createMock.mock.calls.length];
-  };
-  expect(await ask(none, true)).toEqual(["unmeasured", "market_not_named", 1]);
-  expect(await ask(LARGEST, true)).toEqual(["measured", LARGEST.category, 1]);
-  // A category with nothing beside it is no answer, on either path.
-  expect((await ask({ ...none, category: "bakery" }, true))[2]).toBe(2);
-  expect((await ask(none, false))[2]).toBe(2);
+it("a brief of a site that names no market is bought once, and is read under the market the site is held in", async () => {
+  const none = { ...LARGEST, category: "<UNKNOWN>", buyer: { text: "", quote: "" }, job: { text: "", quote: "" } };
+  expect(await ask(none)).toEqual(["unmeasured", "market_not_named", 1]);
+  expect(await ask(none, "bakery")).toEqual(["measured", "bakery", 1]);
+  expect(await ask(LARGEST)).toEqual(["measured", LARGEST.category, 1]);
+  // A category with nobody who buys it is half an answer.
+  expect((await ask({ ...none, category: "bakery" }))[2]).toBe(2);
 });

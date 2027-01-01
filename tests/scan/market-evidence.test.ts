@@ -15,7 +15,7 @@ describe("market evidence skips a result whose site is not known", () => {
   it("stored AU baker top ten (d149c119): the hidden rows count for nobody, the one that resolves counts for its site", () => {
     const serps = [measured({ organic: [stored.organic[0]!, behindGoogle, ...stored.organic.slice(2)] }, AT)];
     const report = { aiAnswers: null, serps, measuredCategory: null, market: measured({ profile: { category: null } }, AT), ownRankedRows: [] };
-    const evidence = marketEvidence({ domain: "bakersdelight.com.au", siteName: null, headline: null, pages: [], products: [], claims: [], report });
+    const evidence = marketEvidence({ domain: "bakersdelight.com.au", siteName: null, headline: null, pages: [], report });
     expect(evidence.topTens.map((row) => row.domain)).toEqual(["brumbys.com.au", "yourcareer.gov.au", "en.wikipedia.org", "bakingcareer.com.au"]);
   });
 });

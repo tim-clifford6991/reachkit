@@ -177,12 +177,12 @@ export function supabaseOpportunityStore(): OpportunityStore {
       const base = site == null ? null : await readKnowledgeBase({ siteId, domain: site.domain });
       const knowledge = base === null ? null : a?.quoted ? await quotedDigest(siteId, knowledgeDigest(base)) : knowledgeDigest(base);
       // SPEC §6: topics are derived from the market's searched terms and the founder's own answer
-      // about who buys, so a label nobody searches never reaches a page's subject.
+      // about who buys and what for, so a label nobody searches never reaches a page's subject.
       const current = site?.stored.current ?? null;
       const { spokenMarket } = await import("@/lib/market/infer/terms");
       const { readBusinessEdits } = await import("@/lib/site-profile/business/edits");
-      const buyers = current === null ? null : await readBusinessEdits(siteId).then((edits) => edits.answers.buyers ?? null).catch(() => null);
-      const market = current === null ? null : spokenMarket(current, buyers);
+      const edits = current === null ? null : await readBusinessEdits(siteId).catch(() => null);
+      const market = current === null ? null : spokenMarket(current, edits?.answers.buyers, edits?.job);
       return { market, competitors: site?.competitors ?? [], knowledge, area: site?.stored.area?.place ?? null, adoptedAt: site?.stored.adoptedAt ?? null };
     },
 

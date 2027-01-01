@@ -11,7 +11,7 @@ import { escapeHtml } from "@/lib/publish/render/markdown";
 import { homeIdentity } from "@/lib/publish/destinations/hosted/home";
 import { rankedKeywords } from "@/lib/vendors/dataforseo";
 import type { CrawledPage } from "./crawl-page";
-import { writeSiteProfile } from "./store";
+import { writeSiteProfile, writeSiteReading } from "./store";
 
 /** A line a page may quote: closed, as a sentence on a site would be. */
 const closed = (line: string): string => (/[.!?]$/.test(line) ? line : `${line}.`);
@@ -44,6 +44,7 @@ export async function recordAsSite(c: CostContext, a: { siteId: string; domain: 
   // No older copy is served: what the business changed since stands in every read after this one.
   await recordOwnPage(c, { cacheKey: url, freshnessDays: 0, run: async () => document });
   await writeSiteProfile({ domain: a.domain, siteName: name, products: own.offers.map((offer) => offer.name), claims: [], voice: null, inventory: [], pagesRead: 0, refreshedAt: readAt });
+  await writeSiteReading(a.domain, { products: own.offers.map((offer) => offer.name) });
   return {
     name,
     page: { url, title: name, h1: line ?? name, text: visibleText(html) },

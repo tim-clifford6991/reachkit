@@ -129,7 +129,8 @@ const HOME_HTML = `<!doctype html><html><head><title>Acme</title></head><body>
      week ahead ship 20% more on time, on our 2026 benchmark of 900 studios.</p>
 </body></html>`;
 
-vi.mock("@/lib/egress/safe-fetch", () => ({
+vi.mock("@/lib/egress/safe-fetch", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
   resolveAddress: async () => ({ kind: "resolved", address: "93.184.216.34", family: 4 }),
   safeFetch: async (url: string): Promise<FetchOutcome> => ({
     ok: true,
@@ -302,14 +303,13 @@ let scans: ScanRow[] = [];
 /** Every status written to a scan row, in order: claims, stores and updates. */
 let statusWrites: string[] = [];
 
-
 /** The two tables this journey's own reads and writes go through. */
 function answerQuery(query: DbQuery): unknown[] | typeof UNIQUE_VIOLATION | null {
   if (query.table === "sites") {
     const filters = new Map(query.filters);
-    // `sitesWithAZone` asks for the ones that have stated a zone; the
-    // predicate is `not('timezone','is',null)`, which the builder above
-    // records as no filter, so it is applied here.
+    // What a pass concludes of the site stays on its row, so a retried step finds it there.
+    if (query.verb === "update") for (const site of sites.filter((row) => filters.get("id") === row.id)) Object.assign(site, query.values);
+    // `sitesWithAZone` asks for a stated zone, which the builder records as no filter.
     return sites
       .filter((site) => site.timezone !== null)
       .filter((site) => !filters.has("id") || filters.get("id") === site.id);
@@ -710,9 +710,9 @@ describe("Monday: the week is re-measured, judged, and told (JN-005)", () => {
     JOURNEY_TIMEOUT_MS
   );
 
-  it("a profile call the model never answers is asked once more, so one timeout does not leave the week without a market", async () => {
+  it("a brief the model never answers is asked once more, so one timeout does not leave the week without a market", async () => {
     let timeouts = 1;
-    modelCalls.push = (input: string) => { if (input.includes('"home"') && timeouts-- > 0) throw new Error("Request timed out."); return Array.prototype.push.call(modelCalls, input); };
+    modelCalls.push = (input: string) => { if (input.includes('"evidence"') && timeouts-- > 0) throw new Error("Request timed out."); return Array.prototype.push.call(modelCalls, input); };
     const outcome = await measureTheWeek().finally(() => delete (modelCalls as { push?: unknown }).push);
     const report = readStoredReport(JSON.parse(JSON.stringify(db.rpcCalls.find((call) => call.fn === "store_current_report")?.args.p_report)));
     expect([outcome.ran && outcome.status !== "failed", report.market.kind]).toEqual([true, "measured"]);

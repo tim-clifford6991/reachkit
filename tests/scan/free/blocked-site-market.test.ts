@@ -5,7 +5,7 @@ import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fakeDb, type DbQuery } from "../run/harness";
 import { PRICE_BOOK } from "../../../src/lib/config/constants";
-import { toolUseMessage } from "../../llm/fixtures";
+import { briefAnswer, toolUseMessage } from "../../llm/fixtures";
 import { asQueue, pollTheQueueAtOnce, type SeenRequest } from "../../vendors/harness";
 import type { FetchOutcome, RobotsPolicy } from "../../../src/lib/egress/types";
 import type { StoredReport } from "../../../src/lib/scan/report";
@@ -41,7 +41,8 @@ const READABLE: Served = {
 };
 
 let served: Served = READABLE;
-vi.mock("@/lib/egress/safe-fetch", () => ({
+vi.mock("@/lib/egress/safe-fetch", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
   safeFetch: async (url: string): Promise<FetchOutcome> => ({
     ok: true,
     status: served.status,
@@ -77,7 +78,7 @@ vi.mock("@anthropic-ai/sdk", () => {
         const input = request.messages[0]?.content ?? "";
         const answer = scripted?.(input);
         if (answer === undefined) throw new Error("blocked-site-market: a model call with no scripted answer");
-        return toolUseMessage(answer, 900, 220, input.includes('"keywords"') ? "question-phrasing" : "profile");
+        return toolUseMessage(answer, 900, 220, input.includes('"keywords"') ? "question-phrasing" : "brief");
       },
     };
   }
@@ -197,7 +198,8 @@ describe("a paying site whose home was not read never stores a guessed market (S
     db.answer = (query) =>
       query.table === "scans" && query.verb === "select" && new Map(query.filters).get("site_id") === "site-1797"
         ? [{ id: scanId, fromIncompleteRescan: false }]
-        : answerQuery(query);
+        : query.table === "sites"
+          ? [{ id: "site-1797", domain, category: null, competitors: [], tracked_prompts: null, market: null, country: null, language: null }] : answerQuery(query);
     const { runScan } = await import("../../../src/lib/scan/run");
     await runScan({
       domain,
@@ -263,13 +265,12 @@ describe("a paying site whose home was not read never stores a guessed market (S
 
   it("a paying protected .com whose listing reads as the United Kingdom is measured again there before anything else is bought (R11)", async () => {
     served = PROTECTED["sage.com"] as Served;
-    scripted = (input) => echoPhrasing(input) ?? (input.includes('"search"') ? TRADES_PROFILE : undefined);
+    scripted = (input) => echoPhrasing(input) ?? (input.includes('"evidence"') ? briefAnswer(TRADES_PROFILE) : undefined);
     const { written } = await paidPass("sage.com", widened(listingFixture("local-service-trades-directory")), true, tradesMarket);
 
     // One extra ranked read, in the listing's country, and every purchase after it there too.
     expect(rankedBought().map((row) => row.location)).toEqual(["United States", "United Kingdom"]);
     const after = boughtIn.slice(boughtIn.indexOf(rankedBought()[1]!) + 1);
-    // The market, the searches' SERPs and the AI reads.
     expect(new Set(after.map((row) => new URL(row.url).pathname.split("/")[2]))).toEqual(new Set(["dataforseo_labs", "serp", "ai_optimization"]));
     for (const row of after) expect(row.location).toBe("United Kingdom");
     expect(rankedCents()).toEqual([PRICE_BOOK.RANKED_PAID_COST_C, PRICE_BOOK.RANKED_PAID_COST_C]);

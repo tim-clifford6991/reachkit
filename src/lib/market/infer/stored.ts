@@ -10,7 +10,7 @@ import { mayMoveTo } from "@/lib/test-customer/mark";
 import { registrableDomain } from "../rivals/domains";
 import type { MarketChange, StoredMarketWithChange } from "./stability";
 import { homepageOf } from "../homepage";
-import { EMPTY_STORED_MARKET, type BrandDemand, type MarketConclusion, type MarketTerm, type RivalConclusion } from "./types";
+import { EMPTY_STORED_MARKET, type BrandDemand, type Brief, type BriefLine, type MarketConclusion, type MarketTerm, type RivalConclusion } from "./types";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -94,6 +94,7 @@ function conclusionOf(value: unknown): MarketConclusion | null {
     category,
     synonyms: strings(value.synonyms),
     differentiators: strings(value.differentiators),
+    ...(Array.isArray(value.assumed) ? { assumed: (["buyer", "job"] as const).filter((field) => strings(value.assumed).includes(field)) } : {}),
     notOurMarket: strings(value.notOurMarket),
     ...(Array.isArray(value.watch) ? { watch: strings(value.watch) } : {}),
     categoryReason: str(value.categoryReason) ?? "",
@@ -116,6 +117,33 @@ function conclusionOf(value: unknown): MarketConclusion | null {
       : isRecord(value.serves) && placeOf(value.serves.name, value.serves.region) !== null
         ? { serves: placeOf(value.serves.name, value.serves.region) }
         : {}),
+  };
+}
+
+const ABOUT: readonly string[] = ["buyer", "job", "product", "claim", "difference"] satisfies BriefLine["about"][];
+
+/** `null` where the column holds none, or one no search could be chosen by. */
+function briefOf(value: unknown): Brief | null {
+  if (!isRecord(value) || !isRecord(value.profile) || str(value.profile.category) === null) return null;
+  const p = value.profile;
+  const lines = (Array.isArray(value.lines) ? value.lines : []).filter((line): line is BriefLine => isRecord(line) && ABOUT.includes(str(line.about) ?? "") && str(line.text) !== null && str(line.at) !== null);
+  const industry = (Array.isArray(value.industry) ? value.industry : []).filter(isRecord).map((one) => ({ name: str(one.name) ?? "", domain: str(one.domain) ?? "", sets: str(one.sets) ?? "" }));
+  return {
+    name: str(value.name),
+    profile: {
+      ...(p as unknown as Brief["profile"]),
+      job: str(p.job) ?? "",
+      offeringType: str(p.offeringType) ?? "",
+      audienceTerms: strings(p.audienceTerms),
+      namedRivals: strings(p.namedRivals),
+      vocabulary: strings(p.vocabulary),
+      brandTokens: strings(p.brandTokens),
+    },
+    lines,
+    industry: industry.filter((one) => one.name !== "" && one.domain !== ""),
+    readAt: str(value.readAt) ?? "",
+    hash: str(value.hash) ?? "",
+    pages: typeof value.pages === "number" ? value.pages : 0,
   };
 }
 
@@ -152,6 +180,7 @@ export function parseStoredMarket(value: unknown, named?: string | null): Stored
     pending: conclusionOf(value.pending),
     categoryOverridden,
     rivalsOverridden: value.rivalsOverridden === true,
+    ...(briefOf(value.brief) === null ? {} : { brief: briefOf(value.brief)! }),
     // What the last pass left out and held back.
     ...(Array.isArray(value.rivalsLeftOut) ? { rivalsLeftOut: strings(value.rivalsLeftOut) } : {}),
     ...(Array.isArray(value.rivalsWaiting) ? { rivalsWaiting: strings(value.rivalsWaiting) } : {}),
