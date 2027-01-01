@@ -43,10 +43,10 @@ async function ranked(siteId: string, a: RankAsk) {
   return { input, order, best: [...best].flatMap((id) => rows.filter((r) => r.id === id)), from, days, first };
 }
 
-/** A date's page as its day reads it, never planned: its row (a fix or an update an earlier plan dated is none), else the first spare, less what the attempt already `tried`. */
-export async function plannedTopic(siteId: string, date: string, tried: readonly string[] = []): Promise<Opportunity | null> {
+/** A date's page as its day reads it, never planned: its row (a fix or an update an earlier plan dated is none), else the first spare, less what the attempt already `tried`; `again` is read as open. */
+export async function plannedTopic(siteId: string, date: string, tried: readonly string[] = [], again?: string): Promise<Opportunity | null> {
   const held = await opportunityStore().plannedRows(siteId);
-  const left = held.filter((row) => row.status === "open" && row.ready && NEW_PAGES.some((family) => family === row.family) && !tried.includes(row.id)), row = left.find((r) => r.planned_for === date) ?? left.find((r) => r.planned_for == null);
+  const left = held.filter((row) => (row.status === "open" || (row.id === again && row.status === "queued")) && row.ready && NEW_PAGES.some((family) => family === row.family) && !tried.includes(row.id)), row = left.find((r) => r.planned_for === date) ?? left.find((r) => r.planned_for == null);
   return row === undefined ? null : readOpportunity(row);
 }
 

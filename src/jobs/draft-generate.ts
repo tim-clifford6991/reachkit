@@ -20,7 +20,7 @@
 // Every tick also ends, at 0¢, a row no run will finish: a write that was
 // cut off, whose day is then offered again. No page is ever written twice.
 // And it asks of each page waiting in review whether a live page already
-// answers it (`publish/attempt/repeat.ts`).
+// answers it, or its research is old (`publish/attempt/repeat.ts`).
 //
 // **What makes a second delivery of one tick harmless**. The key: a second delivery of one is
 // refused by the per-site run's idempotency. And behind it, two things in the engine:
@@ -155,19 +155,16 @@ export const draftGenerate: JobDefinition = {
     await alertFirstPages(selection.sites.map((site) => site.siteId), input.now);
     const left = await leftPages(selection.sites.map((site) => site.siteId), input.now);
     const stopped = await fanOut(left, (page) => stopLeftPage(page, input.now));
-    // Before the owed days are read, so a repeat's date is written again this same tick.
-    const repeats = await settleRepeats(selection.sites.map((site) => site.siteId), input.now);
-
     // The window a due page opens is counted from the tick's own hour, so
     // it ends at or before the publish time however late the tick arrived.
-    const hour = tickHour(input.now);
+    const hour = tickHour(input.now), open = selection.sites.flatMap((site) => openDraftDays(hour, site).map((day) => ({ site, siteId: site.siteId, ...day })));
+    // Before the owed days are read, so an ended page's date is written again this same tick.
+    const repeats = await settleRepeats(selection.sites.map((site) => site.siteId), input.now, open);
     const dueNow = selection.sites
       .filter((site) => isDraftDue(hour, site))
       .map((site) => ({ site, siteId: site.siteId, publishDate: nextPublishDate(hour, site), hour }));
     // An unreadable store finds no owed day, but the due-now sends still go out and the next tick asks again.
-    const missed = await missedDays(
-      selection.sites.flatMap((site) => openDraftDays(hour, site).map((day) => ({ site, siteId: site.siteId, ...day })))
-    ).catch(() => null);
+    const missed = await missedDays(open).catch(() => null);
     const sending = new Set([...dueNow, ...(missed ?? [])].map((day) => day.siteId));
     const owed = await firstDays(
       selection.sites.filter((site) => !sending.has(site.siteId)).map((site) => ({ site, siteId: site.siteId, publishDate: nextPublishDate(hour, site), hour, first: true as const })),

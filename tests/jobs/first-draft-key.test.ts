@@ -12,7 +12,7 @@ import { payingStore } from "../account/billing/memory-store";
 
 const db = fakeDb();
 vi.mock("@/lib/db", () => ({ dbAdmin: () => db.client, db: () => db.client }));
-const { create } = vi.hoisted(() => ({ create: vi.fn() }));
+const { create } = vi.hoisted(() => ((process.env.RESEARCH_AGAIN_SITES = "acme.example"), { create: vi.fn() }));
 vi.mock("@anthropic-ai/sdk", () => ({ default: class { messages = { create }; } }));
 
 applyEnvFixture();
@@ -62,7 +62,7 @@ it("a day whose page is written stays drafted, linked and alerted when the steps
   const clock = { timeZone: "UTC", publishTime: "09:00", vetoHours: 24 };
   db.unwritable.add("sites");
   const outcome = await draftGenerate.perSubject!({ data: { siteId: "site-u", publishDate: "2026-11-29", hour: "2026-11-28T08:00:00Z", ...clock }, now: new Date("2026-11-28T08:03:00Z"), step }).finally(() => db.unwritable.delete("sites"));
-  expect([outcome.outcome, steps.slice(-5), db.rows("draft_days").filter((row) => row.site_id === "site-u").map((row) => row.outcome)]).toEqual(["ran", ["day", "prices", "links", "alert", "first-page-steps"], ["drafted"]]);
+  expect([outcome.outcome, steps.slice(-6), db.rows("draft_days").filter((row) => row.site_id === "site-u").map((row) => row.outcome)]).toEqual(["ran", ["day", "prices", "links", "alert", "first-page-steps", "again-select"], ["drafted"]]);
 });
 
 it("a released week is sent again on the next hour's tick, and once within an hour", () => {
@@ -210,6 +210,26 @@ it("a waiting page a live page has since answered is ended before its publish ti
   await recordDraftDay({ siteId: SITE_ID, publishDate: date, outcome: "drafted", reason: null, at: later });
   const asks = asked.length;
   expect([await settled(), await missed(), (await dueApprovals(publishAt)).map((due) => [due.draftId, due.held]), asked.length - asks]).toEqual([[], 0, [["d1", undefined]], 0]);
+  setOpportunityStore(null);
+  setBillingStore(null);
+});
+
+it("a waiting page on research from before the present rules is ended by the tick and its date sent again for the same topic, never too near its publish time, approved, sent again before, or of a site not named", async () => {
+  const { state, date, decide } = await dayBesideLive(["fix a dripping tap", "sewer line inspection"]), due = new Date("2026-12-14T09:00:00Z");
+  state.livePages = [];
+  const tick = async (now: string, over: object = {}, decidedAt = due, domain = "acme.example") => {
+    Object.assign(state.rows[0]!, { status: "queued" });
+    Object.assign(db.rows("sites")[0]!, { domain });
+    db.seed("drafts", [{ id: "d0", site_id: SITE_ID, opportunity_id: "t0", state: "in_review", title: "A page", body_md: "Words.", scheduled_for: date, transitions: [], meta: { pack: { version: 1, type: "how_to", facts: [], claims: [], builtAt: "2026-12-14T09:10:00.000Z" } }, ...over }]);
+    await recordDraftDay({ siteId: SITE_ID, publishDate: date, outcome: "drafted", reason: null, at: decidedAt });
+    const sent: string[] = [];
+    await draftGenerate.run({ data: {}, now: new Date(now), send: async (events: readonly { key: string }[]) => void sent.push(...events.map((event) => event.key)) } as never);
+    return [db.rows("drafts")[0]!.state, state.rows[0]!.status, sent];
+  };
+  const early = "2026-12-15T05:03:00Z", left = ["in_review", "queued", []];
+  expect([await tick("2026-12-15T08:03:00Z"), await tick(early, { state: "approved" }), await tick(early, {}, new Date("2026-12-14T11:03:00Z")), await tick(early, {}, due, "bakery.example")]).toEqual([left, ["approved", "queued", []], left, left]);
+  expect(await tick(early)).toEqual(["skipped", "open", [`draft:${SITE_ID}:${date}:again:retry`]]);
+  expect([db.rows("drafts")[0]!.scheduled_for, await decide()]).toEqual([null, { ok: true, opportunityId: "t0" }]);
   setOpportunityStore(null);
   setBillingStore(null);
 });

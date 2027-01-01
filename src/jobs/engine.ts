@@ -6,6 +6,7 @@ import { fanOut, type FanOutResult } from "./fan-out";
 import type { DailySelection } from "@/lib/publish/daily";
 import type { Actor } from "@/lib/publish/types";
 import type { DayPageOutcome, LeftPage } from "@/lib/generate";
+import type { OpenDay } from "@/lib/generate/research-again";
 import type { EngineResult, StepRunner } from "./types";
 
 // ── The site list
@@ -167,12 +168,12 @@ export async function stopLeftPage(page: LeftPage, now: Date): Promise<EngineRes
   return { done: true };
 }
 
-/** Asks of each page waiting in review whether a live page already answers it, and ends a repeat while its date can be
- *  written again; the ones ended or not answered come back. A list that cannot be read ends nothing. */
-export async function settleRepeats(siteIds: readonly string[], now: Date): Promise<readonly FanOutResult<EngineResult>[]> {
+/** Asks of each page waiting in review whether a live page already answers it, or its research is old, and ends it while
+ *  its date, one of `days`, can be written again; the ones ended or not answered come back. A list that cannot be read ends nothing. */
+export async function settleRepeats(siteIds: readonly string[], now: Date, days: readonly OpenDay[] = []): Promise<readonly FanOutResult<EngineResult>[]> {
   const { settleRepeat, waitingPages } = await import("@/lib/publish/attempt/repeat");
   const startedAt = Date.now(), waiting = await waitingPages(siteIds).catch((error: unknown) => (console.warn(JSON.stringify({ event: "waiting_pages_unread", detail: String(error) })), []));
-  const settled = await fanOut(waiting, (draftId) => settleRepeat(draftId, now, startedAt));
+  const settled = await fanOut(waiting, (draftId) => settleRepeat(draftId, now, startedAt, days));
   return settled.flatMap((one): FanOutResult<EngineResult>[] => (!one.ok ? [{ ok: true, value: { degraded: "repeat:failed" } }] : one.value === "apart" ? [] : [{ ok: true, value: one.value === "unread" ? { degraded: "repeat:unread" } : { done: true } }]));
 }
 

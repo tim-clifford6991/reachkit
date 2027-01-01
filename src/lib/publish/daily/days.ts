@@ -85,6 +85,12 @@ export async function reopenDraftDay(siteId: string, publishDate: string, reason
   if (error !== null) throw new Error(error.message);
 }
 
+/** Whether the date's page came from its own due hour's run, so `missedDays` sends the date once more when it is opened again. */
+export async function sendsAgain(day: DraftDay & { readonly hour: Date }): Promise<boolean> {
+  const [kept] = await decidedOn([day]);
+  return kept?.ended.startsWith("drafted") === true && Date.parse(kept.decidedAt ?? "") === day.hour.getTime();
+}
+
 /** Whether the site owed a page for the date: it had one before, and the date could have its whole window. */
 async function owesPage(siteId: string, date: string): Promise<boolean> {
   return (await draftedBefore(siteId, date)) && ((await nextFrom(siteId)) ?? "") <= date;
@@ -129,7 +135,7 @@ export async function startedBetween(siteId: string, from: string, to: string): 
 /** The owed days no due hour recorded (a missed tick, or a run killed first) or one left with research still queued;
  *  a first day was not owed. And, `again`, a day the generator left with no page, a harm stop's too, before a newer
  *  commit (a weekly pass's), decided once more against that week, or else
- *  re-sent once under `retry`; a day whose run failed is the same, once no row of its is still being written. Throws when unreadable. */
+ *  re-sent once under `retry`; a day whose run failed is the same, once no row of its is still being written or ended on the date. Throws when unreadable. */
 export async function missedDays<T extends DraftDay & { readonly hour?: Date }>(days: readonly T[]): Promise<readonly (T & { again?: true; rewrite?: string; pending?: true })[]> {
   if (days.length === 0) return [];
   const decided = new Map((await decidedOn(days)).map((day) => [`${day.siteId}/${day.publishDate}`, day]));
@@ -142,8 +148,8 @@ export async function missedDays<T extends DraftDay & { readonly hour?: Date }>(
       // Research still on the queue measured nothing, so the open day is asked again and the next ask reads it at 0¢.
       missed.push({ ...day, pending: true });
     } else if (kept.ended.startsWith("no_page:generate:") || kept.ended.startsWith("failed")) {
-      // A re-send beside a half-written row would find the date taken and record it drafted; the row's own sweep ends it first.
-      if (kept.ended.startsWith("failed") && (await statesOn(day.siteId, day.publishDate)).some((page) => page.state === "generating")) continue;
+      // A re-send beside a half-written row, or an ended one still on its date, would find the date taken and record it drafted; the row's own sweep frees it first.
+      if (kept.ended.startsWith("failed") && (await statesOn(day.siteId, day.publishDate)).some((page) => page.state === "generating" || page.state === "skipped")) continue;
       const committed = await committedAt(day.siteId), decidedAt = kept.decidedAt === undefined ? null : Date.parse(kept.decidedAt);
       // Once, while the publish time is ahead: a newer commit, else the due hour's own run; a harm stop rests its topic, never the day.
       if (committed !== null && decidedAt !== null && Date.parse(committed) > decidedAt) missed.push({ ...day, again: true });

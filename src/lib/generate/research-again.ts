@@ -1,24 +1,28 @@
 // SPEC §7 *A live page changes five ways only*: a live article whose research predates the present source rules
 // (`SOURCE_RULES_FROM`) is researched and written again, once, on its own topic and at its own address. Only one Google
-// does not hold and has not shown, so there is nothing to lose, the fewest sources first. Closed unless
-// `RESEARCH_AGAIN_SITES` names the site.
+// does not hold and has not shown, so there is nothing to lose, the fewest sources first. A page still waiting to go live
+// on such research is written again on its date (`waitsOnOldResearch`). Closed unless `RESEARCH_AGAIN_SITES` names the site.
 import { env } from "@/lib/config/env";
-import { CAPS, DAILY_PRODUCT_CEILING, MAX_AUTOMATIC_ATTEMPTS, SOURCE_RULES_FROM } from "@/lib/config/constants";
+import { CAPS, DAILY_PRODUCT_CEILING, MAX_AUTOMATIC_ATTEMPTS, SOURCE_RULES_FROM, WRITE_AGAIN_MS } from "@/lib/config/constants";
 import { readDayCeilingCents, readDaySpendCents, readSiteDaySpendCents } from "@/lib/costs/daily";
 import { setsHeld } from "@/lib/fact-changes/store";
 import { googleRead } from "@/lib/measure/page-reading";
-import { opportunityById } from "@/lib/opportunities";
+import { opportunityById, type Opportunity } from "@/lib/opportunities";
 import { isNewPage } from "@/lib/opportunities/derive/same-question";
 import type { WrittenType } from "@/lib/opportunities/content-type";
 import type { OwnLivePage } from "@/lib/opportunities/refresh";
+import { plannedTopic } from "@/lib/opportunities/plan";
+import { eligible } from "@/lib/opportunities/readiness";
 import { opportunityStore } from "@/lib/opportunities/store";
 import { opsEvents, replaceOpsEvent } from "@/lib/ops/events";
+import type { DailySite } from "@/lib/publish/daily/sites";
+import { publishTimeOn } from "@/lib/publish/settings/clock";
 import { isTestCustomer } from "@/lib/test-customer/mark";
 import { DAY_PAGE_C } from "./cost";
 import { waitingVersion } from "./edit-live";
 import { readPack } from "./pipeline/pack";
 import type { LiveArticle } from "./research-queue";
-import { generateStore } from "./store";
+import { generateStore, type DraftRow } from "./store";
 import { TEMPLATES } from "./templates";
 import { waitingFrom } from "./unlink-gone";
 
@@ -35,6 +39,29 @@ const nothingToLose = ({ reading }: OwnLivePage): boolean => reading?.google?.in
 async function room(siteId: string, now: Date): Promise<boolean> {
   const [site, day, ceiling] = await Promise.all([readSiteDaySpendCents(siteId, now), readDaySpendCents(now), readDayCeilingCents(now)]);
   return site !== null && day !== null && site + 2 * DAY_PAGE_C <= CAPS.DAILY_SITE_C && day + DAY_PAGE_C + Math.max(CAPS.DRAFT_C, ceiling - DAILY_PRODUCT_CEILING.baseC) <= ceiling;
+}
+
+/** A date whose due hour has passed and whose publish time is to come, as the tick's `missedDays` is asked of it. */
+export interface OpenDay { readonly siteId: string; readonly publishDate: string; readonly hour: Date; readonly site: DailySite }
+
+/** Whether a waiting page stands on research from before the present rules and its date will be written again on the same
+ *  topic once it ends: time and money for it, the date's one re-send unused, and the topic still the date's first choice. */
+export async function waitsOnOldResearch(draft: DraftRow, topic: Opportunity, days: readonly OpenDay[], now: Date): Promise<boolean> {
+  const pack = readPack(draft.meta), domain = (await generateStore().siteFacts(draft.site_id))?.domain.toLowerCase() ?? "";
+  if (env.RESEARCH_AGAIN_SITES?.includes(domain) !== true || pack === null || !TEMPLATES[pack.type].research || !(pack.builtAt < SOURCE_RULES_FROM)) return false;
+  const kept = await keptBecause(draft, topic, days, now);
+  if (kept !== null) console.log(JSON.stringify({ event: "old_research_kept", draftId: draft.id, because: kept }));
+  return kept === null;
+}
+
+/** Why its date would not be written again on its topic, so the page stays as it is; `null` where it will be. */
+async function keptBecause(draft: DraftRow, topic: Opportunity, days: readonly OpenDay[], now: Date): Promise<string | null> {
+  const day = days.find((each) => each.siteId === draft.site_id && each.publishDate === draft.scheduled_for);
+  if (day === undefined || publishTimeOn(day.publishDate, { ...day.site, timezone: day.site.timeZone }).getTime() - now.getTime() < WRITE_AGAIN_MS) return "no_time";
+  const { sendsAgain, startDay } = await import("@/lib/publish/daily");
+  if (!(await sendsAgain(day))) return "sent_again_before";
+  if (eligible(topic, now) !== null || (await plannedTopic(day.siteId, day.publishDate, [], topic.id))?.id !== topic.id) return "another_topic";
+  return (await room(day.siteId, now)) ? startDay(day.siteId, day.publishDate) : "no_room";
 }
 
 /** The type a live page was written as; `null` where it is not stored. */
