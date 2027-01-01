@@ -6,12 +6,12 @@ import { describe, expect, it } from "vitest";
 import { measured, unmeasured, type Measured } from "../../src/lib/measure/measured";
 import { finishReads, unreadSearches, type FinishStore, type FinishVendor } from "../../src/lib/scan/finish-reads";
 import { readStoredReport, type StoredReport } from "../../src/lib/scan/report";
-import type { ScanWrite, StoredScanRow } from "../../src/lib/scan/rescore-port";
+import type { ScanWrite, StoredScanRow } from "../../src/lib/scan/rescore";
 import type { SerpResult } from "../../src/lib/vendors/dataforseo/types";
 
 const ZAPIER = (
   JSON.parse(readFileSync(new URL("./report/fixtures/rescore/zapier.com.json", import.meta.url), "utf8")) as {
-    scans: { id: string; createdAt: string; status: StoredScanRow["status"]; score: number | null; drivers: unknown; report: Record<string, unknown> }[];
+    scans: { id: string; status: StoredScanRow["status"]; drivers: unknown; report: Record<string, unknown> }[];
   }
 ).scans[0]!;
 
@@ -57,15 +57,10 @@ const md5 = (report: unknown): string => createHash("md5").update(JSON.stringify
 function storeOf(report: Record<string, unknown>) {
   let row: StoredScanRow = {
     id: ZAPIER.id,
-    domain: "zapier.com",
-    createdAt: ZAPIER.createdAt,
     status: "degraded",
-    score: ZAPIER.score,
     drivers: ZAPIER.drivers,
     md5: md5(report),
     report: structuredClone(report),
-    siteId: null,
-    isCurrent: true,
   };
   const written: ScanWrite[] = [];
   const store: FinishStore = {
@@ -83,7 +78,7 @@ function storeOf(report: Record<string, unknown>) {
         at[change.path[change.path.length - 1]!] = JSON.parse(JSON.stringify(change.value)) as unknown;
       }
       const stored = { ...next, previous, rescoredAt: w.at, rescoredBy: w.by };
-      row = { ...row, report: stored, md5: md5(stored), score: w.score, status: w.status };
+      row = { ...row, report: stored, md5: md5(stored), status: w.status };
       return true;
     },
   };
@@ -134,11 +129,12 @@ describe("a pass with 0 of 12 read finishes to 12 of 12", () => {
 
     const after = readStoredReport(db.row().report) as StoredReport;
     expect(after.serps.filter((s) => s.kind === "measured")).toHaveLength(12);
-    expect(after.aiAnswers?.measuredSearches).toBe(12);
     expect(after.aiAnswers?.rows).toHaveLength(12);
-    expect(after.presence).not.toBeNull();
-    expect(after.rivals.kind).toBe("measured");
-    expect(db.written[0]).toMatchObject({ md5: md5(zeroOfTwelve()), by: "finish-reads@abc1234" });
+    expect(db.written[0]).toMatchObject({ md5: md5(zeroOfTwelve()), by: "finish-reads@abc1234", status: "degraded", score: 59 });
+    expect(Object.values(db.written[0]!.drivers).map((driver) => driver.kind !== "unmeasured" && driver.value)).toEqual([100, 20.543433689506923, 100, 100]);
+    expect(after.rivals).toMatchObject({ value: [{ domain: "make.com", score: 36 }, { domain: "n8n.io", score: 12 }] });
+    expect(after.presence).toMatchObject({ measuredSearches: 12, you: { top10Count: 12 } });
+    expect(after.aiAnswers).toMatchObject({ answeredSearches: 12, customerCitations: 12 });
   });
 
   it("a report that changed under the write gets the same reads, bought once; one that keeps changing is retried", async () => {

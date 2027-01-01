@@ -42,7 +42,7 @@ async function marketOf(siteId: string) {
   return { stored: parseStoredMarket(data.market), homepage: homepageOf(data.market) ?? {} };
 }
 
-/** For an account that paid another way; our own checkout marks its site itself. */
+/** Pricing sells the plan to a business with no website too, and only this marks that site; the checkout we open marks its own. */
 async function start(userId: string, held: { siteId: string | null; domain: string | null }): Promise<Answer> {
   if (held.domain !== null && (held.siteId === null || (await readHomepage(held.siteId)) === null)) return refused("has_website");
   let siteId = held.siteId;

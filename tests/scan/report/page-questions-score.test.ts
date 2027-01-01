@@ -2,12 +2,10 @@
 // questions' AI Overviews beside the twelve's, and a stored scan is scored
 // again from them at 0¢.
 import { readFileSync } from "node:fs";
-import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { aiPresenceOf } from "../../../src/lib/measure/drivers";
 import { measured } from "../../../src/lib/measure/measured";
-import { rescoreRow } from "../../../src/lib/scan/rescore-row";
-import type { StoredScanRow } from "../../../src/lib/scan/rescore-port";
+import { rescoreRow, type StoredScanRow } from "../../../src/lib/scan/rescore";
 
 const AT = new Date("2026-10-19T06:00:00.000Z");
 
@@ -38,16 +36,9 @@ describe("AI presence over the twelve and the page questions", () => {
 
 describe("a stored scan is scored again with its page questions, at 0¢", () => {
   const scan = (JSON.parse(readFileSync(new URL("./fixtures/rescore/zapier.com.json", import.meta.url), "utf8")) as {
-    scans: { id: string; createdAt: string; status: StoredScanRow["status"]; score: number | null; drivers: unknown; report: Record<string, unknown> }[];
+    scans: { status: StoredScanRow["status"]; drivers: unknown; report: Record<string, unknown> }[];
   }).scans[0]!;
-  const rowOf = (report: Record<string, unknown>): StoredScanRow => ({
-    ...scan,
-    report,
-    domain: "zapier.com",
-    md5: createHash("md5").update(JSON.stringify(report)).digest("hex"),
-    siteId: null,
-    isCurrent: false,
-  });
+  const rowOf = (report: Record<string, unknown>) => ({ ...scan, report });
   const pageQuestions = {
     measuredAt: AT.toISOString(),
     ownDomain: "zapier.com",
@@ -66,14 +57,12 @@ describe("a stored scan is scored again with its page questions, at 0¢", () => 
   };
 
   it("moves AI presence and the score from the stored cell, and names nothing as bought", () => {
-    const before = rescoreRow(rowOf(structuredClone(scan.report)), []);
-    const after = rescoreRow(rowOf({ ...structuredClone(scan.report), pageQuestions }), []);
-    if (!("result" in before) || !("result" in after)) throw new Error("not readable");
-    expect(before.result.drivers.aiPresence).toMatchObject({ kind: "zero", value: 1 });
+    const before = rescoreRow(rowOf(structuredClone(scan.report)), [])!;
+    const after = rescoreRow(rowOf({ ...structuredClone(scan.report), pageQuestions }), [])!;
+    expect(before.drivers.aiPresence).toMatchObject({ kind: "zero", value: 1 });
     // The twelve's one AI answer names somebody else; the page question's
     // cites the site: one of two answers.
-    expect(after.result.drivers.aiPresence.kind !== "unmeasured" && after.result.drivers.aiPresence.value).toBe(50);
-    expect(after.result.score).toBeGreaterThan(before.result.score ?? 0);
-    expect(after.result.changes.some((change) => change.path[0] === "verdict")).toBe(true);
+    expect(after.drivers.aiPresence.kind !== "unmeasured" && after.drivers.aiPresence.value).toBe(50);
+    expect(after.score).toBeGreaterThan(before.score ?? 0);
   });
 });

@@ -3,13 +3,13 @@
 // reads as `fetches` kept them, and what the re-score made of those payloads.
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { rescoreRow } from "../../../src/lib/scan/rescore-row";
+import { rescoreRow } from "../../../src/lib/scan/rescore";
 import { fixture, readOf } from "./rescore-store";
 
 type Read = { created_at: string; payload: unknown };
 const GOLDEN = JSON.parse(readFileSync(new URL("./page-facts.golden.json", import.meta.url), "utf8")) as Record<
   string,
-  { input: { fixture: string; tier?: string; home: Read | "stored"; rendered: Read[] }; expected: unknown }
+  { input: { fixture: string; tier?: string; home: Read | "stored"; rendered: Read[] }; expected: { changes: { path: string[]; value: unknown }[] } }
 >;
 
 describe("scoring from a read's facts gives what scoring from its payload gave", () => {
@@ -19,9 +19,10 @@ describe("scoring from a read's facts gives what scoring from its payload gave",
     const home = input.home === "stored" ? scan.home! : input.home;
     const reads = [readOf(input.fixture, "egress.safeFetch", home), ...input.rendered.map((r) => readOf(input.fixture, "on_page/instant_pages", r))];
     const report = { ...structuredClone(scan.report), ...(input.tier === undefined ? {} : { tier: input.tier }) };
-    const row = rescoreRow({ ...scan, domain: input.fixture, md5: "m", report, siteId: null, isCurrent: false }, reads);
-    if (!("result" in row)) throw new Error(row.because);
-    const { changes, score, status, drivers, kept } = row.result;
-    expect(JSON.parse(JSON.stringify({ changes, score, status, drivers, kept }))).toEqual(expected);
+    const row = rescoreRow({ ...scan, report }, reads)!;
+    const { changes, ...scored } = expected;
+    const { after, ...now } = JSON.parse(JSON.stringify(row)) as { after: Record<string, unknown> };
+    expect(now).toEqual(scored);
+    for (const { path, value } of changes) expect(path.reduce<unknown>((at, key) => (at as Record<string, unknown>)[key], after), path.join(".")).toEqual(value);
   });
 });

@@ -155,10 +155,9 @@ export const OVERVIEW_COPY = Object.freeze({
 
   /* ── The owner's screens' eyebrow, and what the owner's daily digest calls each cost ── */
   "overview.costs.eyebrow": "Owner only",
-  "overview.costs.segment.free": "Free scans",
   "overview.costs.segment.test": "Test domains",
   "overview.costs.segment.box": "Box tests",
-  "overview.costs.activity.free_scan": "Free scan",
+  "overview.costs.activity.free_scan": "Free first pages",
   "overview.costs.activity.onboarding": "First full scan",
   "overview.costs.activity.weekly": "Weekly scan",
   "overview.costs.activity.draft": "Pages",

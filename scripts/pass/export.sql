@@ -1,5 +1,5 @@
 -- scripts/pass/export.sql — one stored pass as one JSON document, for
--- `npm run pass -- --replay <scanId>` (SPEC §6, D64, issue 1301).
+-- `npm run pass -- --replay <scanId>` (SPEC §6).
 --
 -- This box holds no production database key, so a pass is exported through
 -- the Supabase connector, read-only, and kept (gitignored) under
@@ -10,15 +10,12 @@
 -- What it holds: the scan row with its report; the site's row (without its
 -- owner), profile (without the logo), founder edits, topics, and which
 -- topics were drafted; the questions and top tens of the earlier scans the
--- site's topics came from; and the `fetches` rows the replayed steps read —
+-- site's topics came from; and the `fetches` rows the replayed step reads —
 -- this pass's model answers, keyword volumes and rival sizings (a sizing
 -- keeps its total and drops its hundred rows), its Google SERP reads as
 -- outcomes only, and the site's sizings, keyword and market reads of the
--- thirty days before it, which the pass was served from the cache. Since
--- D65 (issue 1303) it also holds the suggestions the pass's seeds bought,
--- so the measured searches are chosen again, and the rival conclusions of
--- the thirty days before, which name a rival the pass dropped. `ledger` is
--- every source's count and cost for the pass.
+-- thirty days before it, which the pass was served from the cache. The
+-- rival conclusions among them name a rival the pass dropped.
 with x as (select * from scans where id = ':SCAN'),
 snap as (
   select jsonb_build_object(
@@ -42,9 +39,7 @@ snap as (
       where (f.scan_id = x.id and f.source in ('dataforseo_labs/google/ranked_keywords', 'dataforseo_labs/google/keyword_overview', 'serp/google/organic', 'dataforseo_labs/google/keyword_suggestions', 'market-inference', 'market-terms', 'market-searches', 'rival-inference', 'opportunity-typing', 'topic-buyer-searches', 'topic-typed', 'topic-fit', 'topic-judge', 'topic-same-question'))
          or (f.scan_id <> x.id and f.source in ('dataforseo_labs/google/ranked_keywords', 'dataforseo_labs/google/keyword_overview', 'dataforseo_labs/google/keyword_suggestions', 'market-terms', 'market-inference', 'market-searches', 'rival-inference')
              and f.scan_id in (select id from scans where site_id = x.site_id)
-             and f.created_at >= x.created_at - interval '30 days' and f.created_at < x.created_at)),
-    'ledger', (select coalesce(jsonb_agg(jsonb_build_object('source', l.source, 'n', l.n, 'cents', l.cents) order by l.source), '[]'::jsonb)
-      from (select f.source, count(*) n, sum(f.cost_cents) cents from fetches f, x where f.scan_id = x.id group by f.source) l)
+             and f.created_at >= x.created_at - interval '30 days' and f.created_at < x.created_at))
   ) j
 )
 -- The document's size and checksum, and proof that the two stand-in

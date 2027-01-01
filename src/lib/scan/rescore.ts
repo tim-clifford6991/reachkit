@@ -1,122 +1,30 @@
-// A stored scan scored again by the current code from what was stored, at no new DataForSEO cost: the report's SERPs, AI Overview references,
-// ranked rows, on-page facts and access rules, and the home read in `fetches` go through the same pure functions a new pass runs
-// (`verdictOf`, the drivers, `cardsOf`, `unreadByProtection`). It buys nothing, asks no model and reaches no network.
-// What a pass never kept stands as stored and the scan says so (`kept`), Content among it.
-import { ownOf, withinSite, type Own } from "@/lib/host";
-import { aiPresenceOf, aiPresenceRangeOf, aiSampleOf, classifyReferences, foundationsOf, searchPresenceOf, searchPresenceRangeOf } from "@/lib/measure/drivers";
-import { marketsServedFrom } from "@/lib/locale/read";
+// A stored pass scored again once its late searches are read, by the pure functions a new pass runs (`verdictOf`, the drivers, `cardsOf`,
+// `unreadByProtection`). It buys nothing, asks no model and reaches no network. Content reads pages a report does not keep, so it stands as stored.
+import { ownOf, type Own } from "@/lib/host";
+import { aiPresenceOf, aiPresenceRangeOf, aiSampleOf, foundationsOf, possiblyAnother, searchPresenceOf, searchPresenceRangeOf } from "@/lib/measure/drivers";
+import { HOME_WORDLESS } from "@/lib/measure/blank-page";
+import { BOT_PROTECTION } from "@/lib/measure/challenge";
 import { measured, unmeasured, type Measured } from "@/lib/measure/measured";
 import { foldSerps, outcomeOf, type InputOutcome, type ScanInput } from "@/lib/measure/partition";
-import type { OnPageFacts } from "@/lib/measure/parse";
 import type { Drivers } from "@/lib/measure/score";
 import { verdictOf, type Verdict } from "@/lib/measure/verdict";
-import type { RivalSizeBand } from "@/lib/market/rivals/band";
-import type { RivalCandidate } from "@/lib/market/rivals/derive";
-import { brandOf } from "@/lib/market/questions/select";
-import { askedWords, citedPagesOf, countedFor, pageOf } from "@/lib/market/prompts/answer";
-import { statementsOf } from "@/lib/market/prompts/misstated";
-import type { PresenceCard } from "@/lib/market/rivals/presence";
-import type { MarketSerp, QuestionView } from "@/lib/market/views";
-import { AI_ANSWER_SOURCES, type RankedRow } from "@/lib/vendors/dataforseo/types";
+import { isOwnDomain } from "@/lib/market/rivals/domains";
 import { cardsOf, reachOfReport } from "./cards";
 import { readAsProtection, unreadByProtection } from "./challenged";
-import { clearedProfileOf, withdrawnMarketOf, withdrawnPresenceOf } from "./rescore-blank";
-import type { PageFacts } from "./page-facts";
-import { anothers, cellGuarded, cellLinked, pageCellChanges, withOwnAddress } from "./page-rivals";
-import { localeOfReport, type AnswerCell, type EngineCell, type PromptAnswer, type StoredReport } from "./report";
+import { homeOf, type StoredRead } from "./home-reads";
+import { readStoredReport, type AnswerCell, type StoredReport } from "./report";
 import { rivalCellsOf } from "./sections";
 import { shownScore } from "./shown-score";
 import type { ScanStatus } from "./store";
 
-/** The AI-answers section as far as a score reads it and the re-score
- *  writes it: the counts, the rival rows, and each row's cells. A row's
- *  wording is the question's and does not move. */
-export interface RescoreAnswers {
-  measuredSearches: number;
-  answeredSearches: number;
-  customerCitations: number;
-  reusedFrom: string | null;
-  coverage: "async_included" | "cached_only";
-  rivals: readonly { domain: string; cells: readonly AnswerCell[] }[];
-  rows: readonly { question: { search: string }; cell: AnswerCell; engines: readonly EngineCell[] }[];
-}
-
-/** What the re-score reads of a stored report — `StoredReport`'s own members,
- *  narrowed where a slice is all it needs, so the export carries no more. */
-export interface RescoreReport extends Pick<
-  StoredReport,
-  | "version"
-  | "domain"
-  | "answersAt"
-  | "tier"
-  | "complete"
-  | "stoppedReason"
-  | "verdict"
-  | "blockedAgents"
-  | "onPage"
-  | "robots"
-  | "ownRanked"
-  | "sources"
-  | "rivals"
-  | "presence"
-  | "siteIssues"
-  | "measuredCategory"
-  | "marketPrompts"
-  | "locale"
-  | "prompts"
-> {
-  /** The page questions beside the twelve, whose AI-Overview cells count toward AI presence. Absent or `null`: none. */
-  pageQuestions?: StoredReport["pageQuestions"];
-  ownRankedRows: readonly (Pick<RankedRow, "position"> & { keyword?: string })[];
-  serps: readonly Measured<MarketSerp>[];
-  questions: Measured<QuestionView[]>;
-  rivalSizes: Measured<readonly { domain: string; state: string; band?: RivalSizeBand }[]>;
-  aiAnswers: RescoreAnswers | null;
-  market: Measured<{
-    profile: { category: string | null; town?: string; offeringType?: string; language?: string; offerings?: unknown; kind?: unknown; reach?: unknown };
-  }>;
-}
-
-/** One stored scan, as the export hands it over. */
-export interface RescoreScan {
+/** A `scans` row as stored, with its report's checksum. */
+export interface StoredScanRow {
   id: string;
   status: ScanStatus;
-  score: number | null;
-  /** `scans.drivers`: the four quantities the stored score was composed of. */
-  drivers: Drivers | null;
-  report: RescoreReport;
-  /** The facts of the home read the report's on-page facts came from, and
-   *  of that page's rendered reads; `null` where it is no longer stored. */
-  home: { created_at: string; facts: PageFacts } | null;
-  rendered: readonly { created_at: string; facts: PageFacts }[];
-  /** The site's name as an AI answer is read for it (`promptSiteName` over the stored profile); `null` where no profile is stored. */
-  siteName: string | null;
-  /** The AI Mode and ChatGPT answers this scan bought, as `fetches` keeps them: source, cache key (search first) and what it said. Empty where none. */
-  answers: readonly StoredAnswer[];
-  /** When the scan was asked for (`scans.created_at`): a report dated before it was dated by a cached page read, and is re-dated by it. Absent, the stored date stands. */
-  startedAt?: string;
-}
-
-/** One bought AI Mode or ChatGPT answer, as `fetches` keeps it. */
-export interface StoredAnswer {
-  source: string;
-  key: string;
-  text: string | null;
-  citedUrls: readonly string[] | null;
-  /** The whole text, where `text` is cut to the AI Overview's length: a tracked prompt's answer is read whole. */
-  whole?: string | null;
-}
-
-/** The members a re-score may rewrite, as the scan would now store them. */
-export interface RescoredMembers {
-  verdict: Verdict;
-  complete: boolean;
-  onPage: Measured<OnPageFacts>;
-  siteIssues: StoredReport["siteIssues"];
-  rivals: Measured<RivalCandidate[]>;
-  sources: readonly string[];
-  presence: PresenceCard | null;
-  aiAnswers: RescoreAnswers | null;
+  drivers: unknown;
+  /** `md5(report::text)`, the guard the new score is written under. */
+  md5: string;
+  report: unknown;
 }
 
 /** One rewrite: a path into `scans.report` and the value it takes. */
@@ -125,17 +33,35 @@ export interface ReportChange {
   value: unknown;
 }
 
-export interface Rescored {
-  before: RescoredMembers;
-  after: RescoredMembers;
-  /** Against the stored report: empty where the current code says what it
-   *  already says. */
+export interface ScanWrite {
+  id: string;
+  md5: string;
   changes: readonly ReportChange[];
+  score: number | null;
+  status: ScanStatus;
+  drivers: Drivers;
+  at: string;
+  by: string;
+}
+
+type Cards = Pick<StoredReport, "rivals" | "sources" | "presence" | "aiAnswers">;
+
+export interface Rescored {
+  /** The members a new score may move, as the scan would now store them. */
+  after: Cards & Pick<StoredReport, "verdict" | "complete" | "onPage" | "siteIssues">;
   drivers: Drivers;
   score: number | null;
   status: ScanStatus;
-  /** What stands as stored on this scan, and why. */
-  kept: readonly string[];
+}
+
+/** `scans.drivers` as stored: each quantity's date an ISO string. */
+function driversOf(value: unknown): Drivers | null {
+  if (value === null || typeof value !== "object") return null;
+  const out: Record<string, Measured<number>> = {};
+  for (const [name, m] of Object.entries(value as Record<string, Measured<number> & { at: string }>)) {
+    out[name] = { ...m, at: new Date(m.at) };
+  }
+  return out as unknown as Drivers;
 }
 
 /** Every `Measured` under one verdict carries the verdict's date
@@ -144,26 +70,20 @@ function dated<T>(m: Measured<T>, at: Date): Measured<T> {
   return { ...m, at };
 }
 
-function membersOf(r: RescoreReport): RescoredMembers {
-  return {
-    verdict: r.verdict,
-    complete: r.complete,
-    onPage: r.onPage,
-    siteIssues: r.siteIssues,
-    rivals: r.rivals,
-    sources: r.sources,
-    presence: r.presence,
-    aiAnswers: r.aiAnswers,
-  };
+/** A stored cell that cites one of the site's own addresses links to it. One that only names it, among sites that may be another business of the
+ *  same name, does not count; with a town it was judged on its text, so it stands. */
+function guarded(stored: AnswerCell, own: Own, siteName: string | null, town: string | undefined): AnswerCell {
+  if (stored.kind !== "answered" || stored.namesCustomer) return stored;
+  if (stored.citedDomains.some((domain) => isOwnDomain(domain, own))) return { ...stored, namesCustomer: true };
+  if (stored.named !== true || (stored.ownUrls?.length ?? 0) > 0 || (town ?? "").trim() !== "" || !possiblyAnother({ hosts: stored.citedDomains, ownDomain: own, siteName })) return stored;
+  const rest: AnswerCell = { ...stored };
+  delete rest.named;
+  return rest;
 }
 
 /** The cards over the stored SERPs, where the pass that stored them got as
  *  far as counting them; otherwise the stored members stand. */
-function cardsAfter(
-  r: RescoreReport,
-  scan: Pick<RescoreScan, "siteName" | "answers">,
-  kept: string[]
-): Pick<RescoredMembers, "rivals" | "sources" | "presence" | "aiAnswers"> {
+function cardsAfter(r: StoredReport, siteName: string | null, guard: (cell: AnswerCell) => AnswerCell): Cards {
   if (r.presence === null || r.questions.kind === "unmeasured") {
     return { rivals: r.rivals, sources: r.sources, presence: r.presence, aiAnswers: r.aiAnswers };
   }
@@ -173,112 +93,81 @@ function cardsAfter(
     rivalSizes: r.rivalSizes,
     ownDomain: ownOf(r),
     reach: reachOfReport(r),
-    siteName: scan.siteName, town: r.locale?.place?.name,
+    siteName,
+    town: r.locale?.place?.name,
     coverage: r.aiAnswers?.coverage ?? "async_included",
   });
   const cells = cards.card.rows.map((row) => row.cell);
-  const aiAnswers: RescoreAnswers | null =
-    r.aiAnswers === null
-      ? null
-      : {
-          ...r.aiAnswers,
-          measuredSearches: cards.card.measuredSearches,
-          answeredSearches: cards.card.answeredSearches,
-          customerCitations: cards.card.customerCitations,
-          reusedFrom: cards.card.reusedFrom,
-          rivals: cards.rivals.map((rival) => ({ domain: rival.domain, cells: rivalCellsOf(cells, rival.domain) })),
-          // The AI Overview column is the SERP's; the two battery engines are kept as read, except whether they name the site, re-read from their stored text.
-          rows: r.aiAnswers.rows.map((row, i) => {
-            const cell = cells[i] ?? row.cell;
-            return {
-              ...row,
-              cell,
-              engines: row.engines.map((engine) =>
-                engine.engine === "ai_overview" ? { ...engine, cell } : { ...engine, cell: engineCellAfter(engine, row.question.search, ownOf(r), scan, kept, r.locale?.place?.name) }
-              ),
-            };
-          }),
-        };
   return {
     rivals: r.rivals.kind === "unmeasured" ? r.rivals : measured(cards.rivals, r.rivals.at),
     sources: cards.sources,
     presence: cards.presence,
-    aiAnswers,
+    aiAnswers:
+      r.aiAnswers === null
+        ? null
+        : {
+            ...r.aiAnswers,
+            measuredSearches: cards.card.measuredSearches,
+            answeredSearches: cards.card.answeredSearches,
+            customerCitations: cards.card.customerCitations,
+            reusedFrom: cards.card.reusedFrom,
+            rivals: cards.rivals.map((rival) => ({ domain: rival.domain, cells: rivalCellsOf(cells, rival.domain) })),
+            // The AI Overview column is the SERP's; the other engines are kept as read.
+            rows: r.aiAnswers.rows.map((row, i) => {
+              const cell = cells[i] ?? row.cell;
+              return { ...row, cell, engines: row.engines.map((engine) => ({ ...engine, cell: engine.engine === "ai_overview" ? cell : guard(engine.cell) })) };
+            }),
+          },
   };
 }
 
-/** What `kept` says of a scan whose AI Overviews were stored without their
- *  text, and of a battery answer whose text is no longer stored. */
-export const KEPT_NO_OVERVIEW_TEXT = "AI presence: its AI Overviews were stored without their text, so a brand they name only in words is not counted";
-export const KEPT_NO_ANSWER_TEXT = "AI answers: an AI Mode or ChatGPT answer's text is not stored under this scan, so whether it names the site stands as read";
-
-/** A battery engine's answered cell, its `named` read again from the text
- *  `fetches` kept under this scan for that search; as stored where none is. */
-function engineCellAfter(
-  engine: EngineCell,
-  search: string,
-  ownDomain: Own,
-  scan: Pick<RescoreScan, "siteName" | "answers">,
-  kept: string[],
-  town?: string
-): AnswerCell {
-  const cell = cellLinked(engine.cell, ownDomain);
-  if (cell.kind !== "answered" || engine.engine === "ai_overview") return cell;
-  const source = AI_ANSWER_SOURCES[engine.engine];
-  const stored = scan.answers.find((answer) => answer.source === source && answer.text !== null && answer.key.split("|")[0] === search);
-  if (stored === undefined || stored.text === null) {
-    if (!kept.includes(KEPT_NO_ANSWER_TEXT)) kept.push(KEPT_NO_ANSWER_TEXT);
-    return cellGuarded(cell, ownDomain, scan.siteName, town);
-  }
-  const { mentioned } = classifyReferences(cell.citedDomains, ownDomain, {
-    urls: stored.citedUrls ?? [],
-    text: stored.text,
-    siteName: scan.siteName, town,
-  });
-  const rest: AnswerCell = { ...cell };
-  delete rest.named;
-  return mentioned ? { ...rest, named: true } : rest;
+/** Why the market was read off no words of the site's own, so no Presence is counted over its searches; `null` where it stands, or was left
+ *  unmeasured for another reason. */
+function marketUnread(r: StoredReport, home: ReturnType<typeof homeOf>, rendered: readonly StoredRead[]): string | null {
+  if (r.onPage.kind === "unmeasured" && r.onPage.because === BOT_PROTECTION) return null;
+  if (r.market.kind === "unmeasured") return r.market.because === BOT_PROTECTION || r.market.because === HOME_WORDLESS ? r.market.because : null;
+  if (r.marketFrom === "search" || home === null || home.facts.wordless !== true) return null;
+  const since = new Date(home.created_at).getTime();
+  return rendered.some((row) => new Date(row.created_at).getTime() >= since && row.facts.drawn) ? null : HOME_WORDLESS;
 }
 
-/** A stored scan scored again by the current code, from what it stored. */
-export function rescoreScan(scan: RescoreScan): Rescored {
-  const r = withOwnAddress(scan);
-  const at = scanDate(r.verdict.measuredAt, scan.startedAt);
-  const kept: string[] = [];
-  const stored = scan.drivers;
+/** A factor the current code cannot measure on this scan degrades it, as it
+ *  degrades a new pass; nothing here makes a degraded or failed scan done. */
+function statusAfter(status: ScanStatus, before: Verdict, after: Verdict): ScanStatus {
+  if (status !== "done") return status;
+  const was = new Set(before.missing.map((m) => m.factor));
+  return after.missing.some((m) => !was.has(m.factor)) ? "degraded" : "done";
+}
+
+/** One stored scan scored again; `null` where this build cannot read its report. `siteName` is the name an AI answer is read for. */
+export function rescoreRow(scan: Pick<StoredScanRow, "status" | "drivers" | "report">, reads: readonly StoredRead[], siteName: string | null = null): Rescored | null {
+  let r: StoredReport;
+  try {
+    r = readStoredReport(scan.report);
+  } catch {
+    return null;
+  }
+  const at = r.verdict.measuredAt, own = ownOf(r), town = r.locale?.place?.name;
+  const stored = driversOf(scan.drivers);
   const robots = dated(r.robots, at);
-
-  // Foundations, from the facts and the access rules the report kept; where
-  // the home page was not read there are no facts, and the stored value
-  // (with why it was not read) stands.
-  const foundations = r.onPage.kind === "unmeasured" ? dated(stored?.foundations ?? r.verdict.factors.foundations, at) : foundationsOf({ onPage: r.onPage, robots, at });
-
-  // Content reads pages a report does not keep, so its stored value stands.
-  const answerability = dated(stored?.answerability ?? r.verdict.factors.answerability, at);
-
-  const cards = cardsAfter(withClearedProfile(r), scan, kept);
-  const withdrawn = withdrawnMarketOf(r, scan, at);
+  const home = r.onPage.kind === "unmeasured" ? null : homeOf(new Date(r.onPage.at).getTime(), reads);
+  const rendered = reads.filter((read) => read.source === "on_page/instant_pages");
   // A home read that was a protection's page is no reading of the site: the report says what a new scan of it would say.
-  const protection = r.onPage.kind !== "unmeasured" && scan.home !== null && readAsProtection({ home: scan.home, rendered: scan.rendered });
-  // A market read off no words of the site's own: no Presence is counted over its searches.
-  const none = withdrawnPresenceOf(r, withdrawn, protection, at);
+  const protection = readAsProtection({ home, rendered });
+  const unread = protection ? null : marketUnread(r, home, rendered);
+  const none = unread === null ? undefined : unmeasured<number>("undeterminable", at, unread);
 
+  const guard = (cell: AnswerCell): AnswerCell => guarded(cell, own, siteName, town);
+  const cards = cardsAfter(r, siteName, guard);
   const searchPresence = cards.presence === null || cards.presence.measuredSearches === 0 ? null : searchPresenceOf({ card: cards.presence, serps: r.serps, at });
-  if (searchPresence === null && none === undefined) kept.push("search presence: the report kept no measured search, so its stored value stands");
   // The page questions' stored AI-Overview cells count beside the twelve's; older reports have none.
-  const guarded = (cell: AnswerCell): AnswerCell => cellGuarded(cell, ownOf(r), scan.siteName, r.locale?.place?.name);
-  const pageCells = r.pageQuestions?.rows.map((row) => guarded(row.cell)) ?? [];
-  const aiPresence = aiPresenceOf({ serps: r.serps, pageCells, ownDomain: ownOf(r), siteName: scan.siteName, town: r.locale?.place?.name, at });
-  const textless = r.serps.some(
-    (serp) => serp.kind !== "unmeasured" && serp.value.aiOverview.present && serp.value.aiOverview.unread !== true && serp.value.aiOverview.text === undefined
-  );
-  if (textless) kept.push(KEPT_NO_OVERVIEW_TEXT);
-
+  const sample = { serps: r.serps, pageCells: r.pageQuestions?.rows.map((row) => guard(row.cell)) ?? [], ownDomain: own, siteName, town };
   const drivers: Drivers = {
-    foundations,
-    answerability,
+    // Where the home page was not read there are no facts, and the stored value (with why it was not read) stands.
+    foundations: r.onPage.kind === "unmeasured" ? dated(stored?.foundations ?? r.verdict.factors.foundations, at) : foundationsOf({ onPage: r.onPage, robots, at }),
+    answerability: dated(stored?.answerability ?? r.verdict.factors.answerability, at),
     searchPresence: none ?? searchPresence ?? dated(stored?.searchPresence ?? unmeasured("undeterminable", at), at),
-    aiPresence: none ?? aiPresence,
+    aiPresence: none ?? aiPresenceOf({ ...sample, at }),
   };
   // Presence where neither the rows nor the stored drivers say what search presence was: the stored factor stands.
   const presence = none ?? (searchPresence === null && stored === null ? dated(r.verdict.factors.presence, at) : undefined);
@@ -299,7 +188,7 @@ export function rescoreScan(scan: RescoreScan): Rescored {
     own_ranked_rows: outcomeOf(r.ownRanked),
     question_serps: outcomeOf(none ?? foldSerps(r.serps, at)),
   };
-  const aiSample = aiSampleOf({ serps: r.serps, pageCells, ownDomain: ownOf(r), siteName: scan.siteName, town: r.locale?.place?.name });
+  const aiSample = aiSampleOf(sample);
   const verdict = verdictOf({
     domain: r.verdict.domain,
     measuredAt: at,
@@ -312,99 +201,13 @@ export function rescoreScan(scan: RescoreScan): Rescored {
     ...(presence === undefined ? {} : { presence }),
   });
 
-  let after: RescoredMembers = { ...membersOf(r), verdict, ...cards };
-
-  if (r.onPage.kind !== "unmeasured" && scan.home === null) kept.push("home page: its stored read is gone, so it was not checked for a protection's page");
+  let after: Rescored["after"] = { verdict, complete: r.complete, onPage: r.onPage, siteIssues: r.siteIssues, ...cards };
   if (protection) {
     after = { ...after, ...unreadByProtection({ ...after, robots: r.robots, blockedAgents: r.blockedAgents }) };
     drivers.foundations = after.verdict.factors.foundations;
     drivers.answerability = after.verdict.factors.answerability;
   }
-
-  const before = membersOf(r);
-  const changes = [...(r.answersAt === scan.report.answersAt ? [] : [{ path: ["answersAt"], value: r.answersAt }]), ...changesOf(before, after), ...promptChanges(r, scan), ...pageCellChanges(r, guarded), ...servedChanges(r, scan), ...(withdrawn ?? [])];
-  // A new date is a change though `same` reads past dates: the whole
-  // verdict is written again, every member of it carrying that date.
-  if (at.getTime() !== new Date(r.verdict.measuredAt).getTime() && !changes.some((c) => c.path.length === 1 && c.path[0] === "verdict")) {
-    changes.unshift({ path: ["verdict"], value: after.verdict });
-  }
-  return { before, after, changes, drivers, score: shownScore(after), status: statusAfter(scan.status, before.verdict, after.verdict), kept };
-}
-
-/** The other markets the stored home read declares (`marketsServed`),
- *  counted again at 0¢; a report whose home read is gone keeps what it has. */
-function servedChanges(r: RescoreReport, scan: Pick<RescoreScan, "home">): ReportChange[] {
-  const served = scan.home?.facts.served;
-  if (served == null) return [];
-  const measured = localeOfReport(r);
-  const alsoServes = marketsServedFrom(served, measured);
-  const stored = r.locale?.alsoServes ?? [];
-  if (alsoServes.length === stored.length && alsoServes.every((tag, i) => tag === stored[i])) return [];
-  const locale: Record<string, unknown> = { ...(r.locale ?? { country: measured.country, language: measured.language }) };
-  delete locale.alsoServes;
-  return [{ path: ["locale"], value: alsoServes.length === 0 ? locale : { ...locale, alsoServes } }];
-}
-
-/** Each tracked-prompt answer re-read from its stored text (`readPromptAnswer`): what it counts for and its statements; one whose text is gone keeps only the same-name guard. */
-function promptChanges(r: RescoreReport, scan: Pick<RescoreScan, "siteName" | "answers">): ReportChange[] {
-  const section = r.prompts;
-  // A stored blob is not checked by its type: a section that lost a list is
-  // left as stored.
-  const answers: readonly PromptAnswer[] = Array.isArray(section?.answers) ? section.answers : [];
-  if (section === undefined || !Array.isArray(section.asked)) return [];
-  const language = localeOfReport(r).language;
-  const changes: ReportChange[] = [];
-  answers.forEach((answer, i) => {
-    const asked = section.asked.find((prompt) => prompt.id === answer.promptId);
-    const stored =
-      asked === undefined
-        ? undefined
-        : scan.answers.find(
-            (each) =>
-              each.source === AI_ANSWER_SOURCES[answer.engine] &&
-              each.key.startsWith(`${askedWords(asked, answer.engine)}|`) && each.key.includes("|asof:") &&
-              Number(/\|run:(\d+)$/.exec(each.key)?.[1] ?? 1) === answer.run
-          );
-    const also = (stored?.citedUrls ?? answer.cited ?? []).filter((url) => r.answersAt != null && withinSite(url, r.answersAt));
-    const next: PromptAnswer = also.length === 0 ? { ...answer } : { ...answer, linked: true, ownUrls: [...new Set([...answer.ownUrls, ...also.flatMap((url) => pageOf(url) ?? [])])] };
-    if (stored?.citedUrls != null) next.cited = citedPagesOf(stored.citedUrls, ownOf(r));
-    const text = stored?.whole ?? stored?.text ?? null;
-    if (text !== null) {
-      const { possiblyOther, ...counted } = countedFor({ ...next, named: answer.named || answer.possiblyOther === true, text, hosts: stored?.citedUrls ?? [], ownDomain: ownOf(r), siteName: section.siteName, town: r.locale?.place?.name });
-      Object.assign(next, counted, possiblyOther ? { possiblyOther: true } : { possiblyOther: undefined });
-      const rivals = answer.rivals.map((domain) => ({ name: brandOf(domain), domain }));
-      next.states = next.named ? statementsOf({ text, siteName: section.siteName, ownDomain: ownOf(r), rivals, language }) : [];
-    } else if (next.named && !next.linked && anothers(next.cited ?? [], ownOf(r), section.siteName, r.locale?.place?.name)) Object.assign(next, { named: false, possiblyOther: true, states: [] });
-    const fill = (x: PromptAnswer): Record<string, unknown> => ({ ...x, cited: x.cited ?? [], states: x.states ?? [], possiblyOther: x.possiblyOther ?? false }), was = fill(answer), now = fill(next);
-    const moved = Object.keys(now).filter((key) => !same(was[key], now[key]));
-    // A mark that no longer holds cannot be written at its own path, so the whole answer is.
-    if (moved.includes("possiblyOther") && next.possiblyOther !== true) changes.push({ path: ["prompts", "answers", i], value: JSON.parse(JSON.stringify(next)) as PromptAnswer });
-    else for (const key of moved) changes.push({ path: ["prompts", "answers", i, key], value: now[key] });
-  });
-  return changes;
-}
-
-/** The date the report wears: the scan's start. A stored date before the scan was asked for is a cached page read's, so it is replaced; any other stands. */
-function scanDate(stored: Date | string, startedAt: string | undefined): Date {
-  const measured = new Date(stored);
-  if (startedAt === undefined) return measured;
-  const started = new Date(startedAt);
-  return Number.isNaN(started.getTime()) || measured.getTime() >= started.getTime() ? measured : started;
-}
-
-/** The report with every profile field that names nothing taken out. */
-function withClearedProfile(r: RescoreReport): RescoreReport {
-  const profile = clearedProfileOf(r);
-  if (r.market.kind === "unmeasured" || profile === null) return r;
-  return { ...r, market: { ...r.market, value: { ...r.market.value, profile: profile as typeof r.market.value.profile } } };
-}
-
-/** A factor the current code cannot measure on this scan degrades it, as it
- *  degrades a new pass; nothing here makes a degraded or failed scan done. */
-function statusAfter(status: ScanStatus, before: Verdict, after: Verdict): ScanStatus {
-  if (status !== "done") return status;
-  const was = new Set(before.missing.map((m) => m.factor));
-  return after.missing.some((m) => !was.has(m.factor)) ? "degraded" : "done";
+  return { after, drivers, score: shownScore(after), status: statusAfter(scan.status, r.verdict, after.verdict) };
 }
 
 /** A value as it is stored: dates as ISO strings, keys in one order (a
@@ -420,32 +223,4 @@ function canonical(value: unknown): string {
 
 export function same(a: unknown, b: unknown): boolean {
   return canonical(a) === canonical(b);
-}
-
-/** The paths of `scans.report` the re-score rewrites. The AI-answers section
- *  is rewritten member by member, since its rows' wording is not exported. */
-function changesOf(before: RescoredMembers, after: RescoredMembers): ReportChange[] {
-  const changes: ReportChange[] = [];
-  const put = (path: readonly (string | number)[], from: unknown, to: unknown): void => {
-    if (!same(from, to)) changes.push({ path, value: to });
-  };
-  for (const key of ["verdict", "complete", "onPage", "siteIssues", "rivals", "sources", "presence"] as const) {
-    put([key], before[key], after[key]);
-  }
-  const was = before.aiAnswers;
-  const now = after.aiAnswers;
-  if (was === null || now === null) {
-    put(["aiAnswers"], was, now);
-    return changes;
-  }
-  for (const key of ["measuredSearches", "answeredSearches", "customerCitations", "reusedFrom", "rivals"] as const) {
-    put(["aiAnswers", key], was[key], now[key]);
-  }
-  now.rows.forEach((row, i) => {
-    const old = was.rows[i];
-    if (old === undefined) return;
-    put(["aiAnswers", "rows", i, "cell"], old.cell, row.cell);
-    row.engines.forEach((engine, j) => put(["aiAnswers", "rows", i, "engines", j, "cell"], old.engines[j]?.cell, engine.cell));
-  });
-  return changes;
 }
