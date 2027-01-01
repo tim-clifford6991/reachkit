@@ -68,7 +68,7 @@ The speed-first test policy (owner, 2026-11-08):
 ### 8. UX review before a UI build
 
 - An issue that adds a new screen or flow a person sees gets a **ux-designer** review before an engineer builds it; one that only alters wording or an existing component does not, and the verdict says which (owner, 2026-12-06).
-- A screen only the owner can see (for example `/app/review` and other owner-only keys and boards) needs no UX review.
+- A screen only the owner can see (for example `/app/free-pages` and other owner-only keys and boards) needs no UX review.
 - The product manager copies the ux-designer's conditions into the issue as a comment headed `UX review`. Until that comment exists the issue is not Ready.
 - A pull request that changes a screen, dialog, mail, public page or customer-facing wording also gets a ux-designer read of the built change (390 and 1280, the strings as built) before merge, labelled or not; the read is a PR comment headed `UX check`, and until it exists the pull request is not armed (owner, 2026-11-20). It is one pass: the designer names blocking defects only and never asks for a test, and a non-blocking note goes to one follow-up issue. These two are the only UX checkpoints (owner, 2026-11-23).
 - The pull request lists those conditions under Conditions, and its body says it meets each one with its proof.

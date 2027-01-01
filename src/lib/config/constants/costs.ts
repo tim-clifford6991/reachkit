@@ -122,7 +122,7 @@ export const PRICE_TAX = Object.freeze({ rate: 0.19, asOf: "2026-12-27" } as con
 export const CARD_FEES = Object.freeze({ card: 0.015, fixedEurCents: 25, billing: 0.007, asOf: "2026-12-27" } as const);
 
 /** The test sites' day, `CAPS.TEST_DAY_C`, in euros: judged on what the vendors billed where it is known, with a
- *  warning at three quarters. Read by `npm run costs` and the owner's cost page. */
+ *  warning at three quarters. Read by `npm run costs`. */
 const TEST_DAY_CAP_EUR = CAPS.TEST_DAY_C / 100 / USD_PER_EUR.rate;
 export const TEST_DAY_EUR = Object.freeze({ cap: TEST_DAY_CAP_EUR, warn: TEST_DAY_CAP_EUR * 0.75 } as const);
 

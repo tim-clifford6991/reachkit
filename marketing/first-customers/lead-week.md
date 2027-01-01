@@ -48,7 +48,7 @@ writing to them.
 | Scans by channel (`whatsapp`, `linkedin`, `email`, `x`, `referral`) | `scans.ref`, the first query in `docs/RUNBOOK.md` §8 |
 | Payments by channel | The second query in `docs/RUNBOOK.md` §8; ask every payer where they heard of us (`heard_from`) |
 | Scans and payments in total | `scan_started` and `paid` in PostHog |
-| Pages live for new customers | `draft_published` in PostHog; `/app/review` › Pages |
+| Pages live for new customers | `draft_published` in PostHog; the query in `check-ins.md` |
 
 **The deciding number:** free scans from warm contacts in the week. If a whole week brings none,
 change the note before sending more of it: the first line or the ask, never the offer.

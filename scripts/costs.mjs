@@ -5,6 +5,7 @@
 //   npm run costs                         # today and the last 7 days
 //   npm run costs -- --stored             # no fresh vendor reading first
 //   npm run costs -- --ledger <file>      # production spend from a file
+//   npm run costs -- --customers <file>   # and each customer's 30 days, from a file
 //   npm run costs -- --env-file <file> --log <file> --snapshots <file>
 //
 // Billed (what the vendors say, `scripts/vendor-snapshot.mjs`) beside
@@ -17,8 +18,8 @@
 //
 // Production spend is read from the database when the env file holds a real
 // `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY`. Where it does not,
-// `--ledger <file>` takes the rows as JSON instead; `docs/RUNBOOK.md` §8 has
-// the query that makes the file.
+// `--ledger <file>` takes the rows as JSON instead. `docs/RUNBOOK.md` §8 has
+// the query that makes each file.
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import process from "node:process";
@@ -114,10 +115,12 @@ async function main() {
     resolve: { alias: [{ find: /^@\//, replacement: `${path.join(ROOT, "src")}/` }] },
   });
   try {
-    const { reconcile, render } = await server.ssrLoadModule("/scripts/costs/report.ts");
+    const { reconcile, render, renderCustomers } = await server.ssrLoadModule("/scripts/costs/report.ts");
     const spend = readSpend(spendFile);
     console.log(`${spendFile}: ${spend.length} paid calls recorded; ${snapshotFile}: ${snapshots.length} vendor readings\n`);
     console.log(render(reconcile({ spend, ledger, snapshots, adminKey: keys.ANTHROPIC_ADMIN_KEY !== undefined, now })));
+    const customersFile = flag("--customers", null);
+    if (customersFile !== null) console.log(`\n${renderCustomers(JSON.parse(readFileSync(customersFile, "utf8")), now)}`);
   } finally {
     await server.close();
   }

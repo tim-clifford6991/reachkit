@@ -34,7 +34,7 @@ without the owner's go.
 | 4 | Same message | The Get Found Launch offer: Start Now for €49 a Month, or book 15 minutes | A payment or a call |
 | 5 | The call | CLOSER (below); a founder-place holder is set up on the same call | Paid and connected |
 | 6 | Within a day of paying (first 20) | The report video from the founder (`walkthrough-video.md`; a customer who already had one gets a short one on their first page) | Belief kept |
-| 7 | Within a week of setup | First page live; check it in `/app/review`. The product's first-live mail carries the link, so message them only if it is late (then call) | Activation |
+| 7 | Within a week of setup | First page live; check it with the query in `check-ins.md`. The product's first-live mail carries the link, so message them only if it is late (then call) | Activation |
 | 8 | Day 14, day 30 (first 20) | Check-in; ask for a referral and a quote | Retention, referral |
 
 Follow up no-replies at day 3 and day 7, then stop. Hormozi: most sales come after follow-ups.

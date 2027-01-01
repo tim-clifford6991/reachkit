@@ -113,8 +113,8 @@ const schema = z.object({
   // needs it, and the middleware ignores it on production and when it names
   // the app's own host.
   HOSTED_TEST_HOST: z.string().min(1).optional(),
-  // The key that reads Anthropic's cost report, so the owner's cost page
-  // shows what the model was billed beside what was estimated. The key the
+  // The key that reads Anthropic's cost report, so `vendor_days`
+  // holds what the model was billed beside what was estimated. The key the
   // product calls the model with cannot read it. `.optional()`: without it AI
   // spend is shown as estimated, and nothing else changes.
   ANTHROPIC_ADMIN_KEY: z.string().min(1).optional(),

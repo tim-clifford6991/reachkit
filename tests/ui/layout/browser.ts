@@ -37,7 +37,6 @@ import {
   seedLiveAccount,
   seedSetupAccount,
   seedFreeScans,
-  seedLedger,
   seedLongReadAs,
   seedWeekZeroAccount,
   seedUnconnectedAccount,
@@ -220,7 +219,6 @@ export default async function setup(): Promise<() => Promise<void>> {
   // stranger's domain with no session at all, so the only thing this
   // account needs to exist before the build is its published page.
   seedHostedPublisher();
-  seedLedger();
   const accountCookie = seededSessionCookie(authStub, LIVE_ACCOUNT);
   const setupAccountCookie = seededSessionCookie(authStub, SETUP_ACCOUNT);
   const weekZeroAccountCookie = seededSessionCookie(authStub, WEEK_ZERO_ACCOUNT);

@@ -975,8 +975,8 @@ the error after it names the binding, never a value.
 ## 8. The cost ledger
 
 `fetches` is the source of truth for production spend, reachable only through `dbAdmin()`; the caps
-are `CAPS` and `DAILY_PRODUCT_CEILING` in `src/lib/config/constants.ts`. The owner's page is
-`/app/costs`, signed in at one of `OWNER_EMAILS`. For anything else, read the ledger in the Supabase
+are `CAPS` and `DAILY_PRODUCT_CEILING` in `src/lib/config/constants.ts`. The owner reads
+the daily digest and `npm run costs` (› *Spend from the box*). For anything else, read the ledger in the Supabase
 SQL editor, which runs above the grants:
 
 ```sql
@@ -1087,6 +1087,56 @@ select coalesce(jsonb_agg(d), '[]'::jsonb) from (
      and (cost_cents > 0 or billed_cents > 0)
    group by 1, 2
 ) d;
+```
+
+Each customer's 30 days with its margin, the week by activity with its failed calls, and last month's fixed costs print
+when this query's one JSON value is saved and passed as `npm run costs -- --customers <file>`. The margin uses the
+sign-up day's price until `price_cents` is filled in from Stripe. A day by site is in `cost_site_day`; one article's or scan's cost is its
+own `cost_cents`:
+
+```sql
+with today as (select (now() at time zone 'utc')::date as d),
+spent as (
+  select site_id, sum(judged_cents) as cents, sum(judged_cents) filter (where vendor = 'anthropic') as ai
+    from cost_site_day, today where day > d - 30 and site_id is not null group by 1 having sum(judged_cents) > 0
+),
+calls as (
+  select f.site_id, f.scan_id, f.draft_id, f.activity, f.cost_cents, coalesce(f.billed_cents, f.cost_cents) as cents
+    from fetches f, today
+   where f.created_at >= (d - 29)::timestamp at time zone 'utc' and (f.cost_cents <> 0 or f.billed_cents <> 0)
+),
+pages as (
+  select k.site_id, sum(k.cents) as cents, r.meta->>'correction' is not null as edit,
+         r.state <> 'generating' and r.meta->>'test' is distinct from 'true'
+           and r.cost_cents - r.carried_cents - sum(k.cost_cents) < 0.0001 as counts
+    from calls k join drafts r on r.id = k.draft_id group by k.site_id, r.id
+),
+weeks as (
+  select k.site_id, sum(k.cents) as cents, s.cost_cents - s.carried_cents - sum(k.cost_cents) < 0.0001 as counts
+    from calls k join scans s on s.id = k.scan_id
+   where k.draft_id is null and k.activity <> 'draft' and s.tier = 'weekly' and s.status in ('done', 'degraded', 'failed')
+   group by k.site_id, s.id
+)
+select jsonb_build_object(
+  'customers', (select coalesce(jsonb_agg(c), '[]') from (
+    select s.domain, u.stripe_subscription_id is not null and not s.is_test as paying, u.created_at as since,
+           least(30, d - (s.created_at at time zone 'utc')::date + 1) as days,
+           p.cents as cost_cents, coalesce(p.ai, 0) as ai_cents, null as price_cents,
+           (select coalesce(sum(cents), 0) from pages where site_id = s.id and not edit) as articles_cents,
+           (select coalesce(sum(cents), 0) from pages where site_id = s.id and edit) as edits_cents,
+           (select coalesce(sum(cents), 0) from calls where site_id = s.id and draft_id is null and activity = 'draft') as loose_cents,
+           (select count(*) from pages where site_id = s.id and counts and not edit) as articles,
+           (select avg(cents) from pages where site_id = s.id and counts and not edit) as article_cents,
+           (select count(*) from weeks where site_id = s.id and counts) as weeklies,
+           (select avg(cents) from weeks where site_id = s.id and counts) as weekly_cents
+      from spent p join sites s on s.id = p.site_id join users u on u.id = s.user_id, today) c),
+  'activities', (select coalesce(jsonb_agg(a), '[]') from (
+    select activity, sum(estimated_cents) as estimated_cents, sum(billed_cents) as billed_cents, sum(failed_calls + timeout_calls) as failed
+      from cost_site_day, today where day > d - 7 group by 1 order by 2 desc) a),
+  'fixed', (select coalesce(jsonb_agg(v), '[]') from (
+    select vendor, billed_cents, currency from vendor_days, today
+     where kind = 'fixed' and day = (date_trunc('month', d) - interval '1 month')::date order by 1) v)
+);
 ```
 
 `vendor_days` is written by one job, `account/daily`'s `vendor-days` step. It holds a `fixed` row a

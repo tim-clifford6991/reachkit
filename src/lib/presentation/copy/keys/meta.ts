@@ -132,8 +132,6 @@ export const META_COPY = Object.freeze({
      screens may not announce the same thing (`tests/app/seo/account-title.test.ts`). */
   "meta.app.settings.pages.title": "Pages · Settings · ReachKit",
   "meta.app.settings.account.title": "Account · Settings · ReachKit",
-  // The owner's cost page.
-  "meta.app.costs.title": "Costs · ReachKit",
   // The owner's walk with one test customer.
   "meta.app.walk.title": "Test customer · ReachKit",
   // The owner's free pages for contacts.
