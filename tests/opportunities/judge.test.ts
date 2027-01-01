@@ -118,6 +118,7 @@ it.each<[string, { order: number[]; repeats: [number, number][] }, (string | num
   setOpportunityStore(memoryStore(state));
   createMock.mockResolvedValue(toolUseMessage({ order, pages: [], repeats: repeats.map(([i, topic]) => ({ i, page: null, topic })), not_ours: [], missing: [] }, 900, 60, "topic-judge"));
   const judged = await askTopics({ siteId: SITE_ID, scanId: SCAN_ID, now: AT });
+  expect(judged === null).toBe(stored.every((one) => one === undefined));
   if (judged !== null) await storeTopics(judged);
   expect(state.rows.map(({ evidence }) => { const { same, choice } = evidence as { same?: string; choice?: { rank: number } }; return same ?? choice?.rank; })).toEqual(stored);
 });
