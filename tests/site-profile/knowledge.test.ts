@@ -12,7 +12,7 @@ const db = fakeDb();
 vi.mock("@/lib/db", () => ({ dbAdmin: () => db.client, db: () => db.client }));
 
 const { INFERENCE_MAX_OUTPUT_TOKENS, KNOWLEDGE_BASE } = await import("../../src/lib/config/constants");
-const { readKnowledge } = await import("../../src/lib/site-profile/knowledge/extract");
+const { PAGE_READING_SCHEMA, readKnowledge } = await import("../../src/lib/site-profile/knowledge/extract");
 const { knowledgeBase } = await import("../../src/lib/site-profile/knowledge/merge");
 const { isBuyerQuestion } = await import("../../src/lib/site-profile/knowledge/clean");
 const { NO_KNOWLEDGE } = await import("../../src/lib/site-profile/knowledge/types");
@@ -100,6 +100,12 @@ describe("only what a page says is kept, with the page it was read from", () => 
       { name: "ReachKit", features: [], prices: ["€49 a month"], uses: [], source: { kind: "page", url: PRICING.url } },
     ]);
     expect(base.proof).toEqual([]);
+  });
+
+  it("a page with more features than the cap keeps its first ones instead of failing whole", () => {
+    const many = Array.from({ length: KNOWLEDGE_BASE.PAGE_ITEMS + 4 }, (_, i) => `feature ${i}`);
+    const read = PAGE_READING_SCHEMA.parse({ ...EMPTY, offerings: [{ name: "ReachKit", features: many, prices: [], uses: [] }] });
+    expect(read.offerings[0]?.features).toEqual(many.slice(0, KNOWLEDGE_BASE.PAGE_ITEMS));
   });
 
   it("a page that has not changed is not asked about again", async () => {

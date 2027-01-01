@@ -49,6 +49,16 @@ beforeEach(() => {
   state.queries.length = 0;
 });
 
+describe("REQ-096 — one entry per rival the customer chose, in their order", () => {
+  it("reads the site it was asked about and no other", async () => {
+    state.rows = [{ competitors: [] }];
+    await trackedRivals(SITE);
+    expect(state.queries).toHaveLength(1);
+    expect(state.queries[0]!.table).toBe("sites");
+    expect(state.queries[0]!.filters).toEqual([["id", SITE]]);
+  });
+});
+
 describe("what cannot be a target is not sent to a vendor as one", () => {
   it("drops a duplicate rather than buying the same rival twice", async () => {
     state.rows = [{ competitors: ["a.com", "https://www.a.com/pricing", "b.com"] }];

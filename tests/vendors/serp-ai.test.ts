@@ -248,6 +248,31 @@ describe("BUILD §6.2 — the paid battery's two engines and their pinned prices
     const { unusable } = calls[0] as { unusable?: (payload: unknown) => boolean };
     expect([unusable?.([{ answered: true, text: "cut short by the parser before", citedDomains: [] }]), unusable?.([result.value])]).toEqual([true, false]);
   });
+
+  it("parseLlmScraper keeps every item's text and `sources`, the distinct fan-outs and every retrieved page, and cites only `sources`", () => {
+    const [answer] = ai.parseLlmScraper({
+      items: [
+        {
+          markdown: "## Top tools",
+          fan_out_queries: ["best crm for agencies", "  best crm for agencies ", "crm pricing compared"],
+          search_results: [
+            { url: "https://cited-one.test/guide" },
+            { url: "https://retrieved-a.test/a" },
+            { url: "https://retrieved-b.test/b" },
+            { url: "https://retrieved-c.test/c" },
+          ],
+          sources: [{ domain: "cited-one.test", url: "https://cited-one.test/guide" }],
+        },
+        { markdown: "1. Cited Two", sources: [{ url: "https://cited-two.test/page" }] },
+      ],
+    }) ?? [];
+
+    expect(answer?.text).toBe("## Top tools\n\n1. Cited Two");
+    expect(answer?.fanOuts).toEqual(["best crm for agencies", "crm pricing compared"]);
+    expect(answer?.retrievedUrls).toHaveLength(4);
+    expect(answer?.citedUrls).toEqual(["https://cited-one.test/guide", "https://cited-two.test/page"]);
+    expect(answer?.citedDomains).toEqual(["cited-one.test", "cited-two.test"]);
+  });
 });
 
 describe("BUILD §6.5 — a cap-skipped SERP or AI call is `not_attempted`", () => {
