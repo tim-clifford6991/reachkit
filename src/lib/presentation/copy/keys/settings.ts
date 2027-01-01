@@ -280,6 +280,7 @@ export const SETTINGS_COPY = Object.freeze({
   "settings.billing.ended.pages.past": "Your pages went offline on {date}. Start Again and they come back.",
   "settings.billing.cancelled.pages": "Your pages go offline on {date}. Resume and they stay live.",
   "settings.billing.start": "Start Again for {price}",
+  "settings.billing.start.unpriced": "Start Again",
   "settings.billing.payment-failed": "Your last payment didn’t go through.",
   "settings.billing.pay": "Pay in Stripe",
   "settings.billing.next-invoice": "Next invoice",

@@ -130,6 +130,7 @@ describe("after a restart, only the live subscription's own charge ends it", () 
 
 describe("Start Again opens one Checkout on the account's customer at the day's price", () => {
   const back = () => new URL("/app/settings/account", env.NEXT_PUBLIC_APP_URL).toString();
+  beforeEach(() => void vendor.subscriptions.set("sub_old", subscriptionDouble({ id: "sub_old", customer: "cus_u1", periodEnd: NOW, status: "canceled" })));
 
   it.each([
     ["launch", NOW, [{ coupon: "launch-offer" }]],
@@ -145,7 +146,7 @@ describe("Start Again opens one Checkout on the account's customer at the day's 
     vendor.subscriptions.set("sub_old", { ...subscriptionDouble({ id: "sub_old", customer: "cus_u1", periodEnd: NOW, status: "canceled" }), items: { data: [{ price: { product: { metadata: { line: "site" } } } }, { price: { product: { metadata: {} } } }] } });
     expect((await startAgain("u1", back())).kind).toBe("checkout");
     expect(vendor.created).toEqual([expect.objectContaining({ line_items: [{ price: env.STRIPE_LIST_PRICE_ID, quantity: 1 }, expect.objectContaining({ price_data: expect.objectContaining({ unit_amount: 2900 }) })] })]);
-    vendor.subscriptionRetrieveError = stripeErrors.connection();
+    vendor.subscriptionRetrieveError = stripeErrors.refused();
     expect(await startAgain("u1", back())).toEqual({ kind: "failed" });
     expect(vendor.created).toHaveLength(1);
   });

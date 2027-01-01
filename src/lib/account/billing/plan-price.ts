@@ -44,13 +44,13 @@ export async function planOfUser(userId: string): Promise<PlanPrice | null> {
   return read?.ok === true && read.account !== null ? planOf(read.account.stripe_subscription_id, accountMode(read.account)) : null;
 }
 
-/** Whether a subscription, running or ended, has the site's line; `null` where a read failed that a later one may answer. */
+/** Whether a subscription, running or ended, has the site's line; `null` where Stripe did not say. Only a subscription it no longer holds is a no. */
 export async function hasSiteLine(subscriptionId: string | null, mode: StripeMode): Promise<boolean | null> {
   if (subscriptionId === null) return false;
   try {
     return (await stripe(mode).subscriptions.retrieve(subscriptionId, { expand: [PRODUCTS] }, { timeout: 5000, maxNetworkRetries: 0 })).items.data.some(isSite);
   } catch (error) {
-    return isTransient(error) ? null : false;
+    return (error as { code?: unknown }).code === "resource_missing" ? false : null;
   }
 }
 
