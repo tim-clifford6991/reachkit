@@ -38,6 +38,8 @@ export const HOMEPAGE_COPY = Object.freeze({
   "business.home.job.empty": "Add one line on what you do.",
   "business.home.reach.lead": "Your homepage shows all of this. Visitors can press your phone number to call you.",
   "business.home.asks.lead": "Your answers help us write. Buyers’ questions you answer also show on your homepage.",
+  "business.home.basics.change": "Name, Place and Kind",
+  "business.home.kind.hint": "This sets the title over what you offer, here and on your homepage. Our next check uses it too.",
   "business.home.undo": "Empty a field to take it off your homepage.",
   "business.home.name": "{domain} is yours. To take the name elsewhere or change your logo, write to {address}.",
 

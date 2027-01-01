@@ -9,8 +9,10 @@ import { applySetupChoice } from "@/lib/publish/setup/apply";
 import { attach, heldHost } from "@/lib/publish/setup/free-host";
 import type { Locale } from "@/lib/locale/locales";
 import { shownPlace } from "@/lib/locale/place";
+import { writeSiteLocale } from "@/lib/locale/site";
+import { saveKind } from "@/lib/market/changes";
 import type { BusinessKind } from "@/lib/market/kinds";
-import { answeredArea, parseStoredMarket, readSiteMarket, writePlace, writeSiteMarket } from "@/lib/market/infer/stored";
+import { readSiteMarket, writePlace, writeSiteMarket } from "@/lib/market/infer/stored";
 import { EMPTY_STORED_MARKET } from "@/lib/market/infer/types";
 import { homepageOf } from "@/lib/market/homepage";
 import { BATTERY } from "@/lib/config/constants";
@@ -125,7 +127,7 @@ async function writeSite(siteId: string, a: SetupSubmission): Promise<void> {
 
 /** The founder's country and language (SPEC §6), else what is read of a new address. Where nothing is read, none is stored: the first pass reads the home page. */
 async function writeLocale(siteId: string, a: { domain: string; asked: string | undefined }): Promise<void> {
-  const [{ localeFromKey }, { readStoredLocale, writeSiteLocale }] = await Promise.all([import("@/lib/locale/locales"), import("@/lib/locale/site")]);
+  const [{ localeFromKey }, { readStoredLocale }] = await Promise.all([import("@/lib/locale/locales"), import("@/lib/locale/site")]);
   let locale = localeFromKey(a.asked);
   if (locale === null && (await readStoredLocale(siteId)) === null) locale = localeFromKey(await (await import("./provider")).readLocaleFor(a.domain));
   if (locale !== null) await writeSiteLocale(siteId, locale);
@@ -174,15 +176,13 @@ export interface HomepageAnswers {
 /** What setup asks of a business with no website, then the stamp: no address, no crawl and no pass, which waits for its name. */
 export async function commitHomepage(siteId: string, a: HomepageAnswers): Promise<void> {
   const { readBusinessEdits, writeBusinessEdits } = await import("@/lib/site-profile/business/edits");
-  const { data, error } = await dbAdmin().from("sites").select("market").eq("id", siteId).limit(1);
-  if (error !== null) throw new Error(`setup store: could not read the market of ${siteId}: ${error.message}`);
-  const stored = parseStoredMarket(data[0]?.market);
-  const site = { domain: "", category: null, country: a.locale.country, language: a.locale.language, competitors: [], stored };
-  const area = a.place === null ? undefined : (await answeredArea(site, a.place)).area;
+  // The country first: a town is looked up in it.
+  await writeSiteLocale(siteId, a.locale);
+  const area = await writePlace(siteId, a.place ?? undefined);
+  await saveKind({ siteId, kind: a.kind });
   const edits = await readBusinessEdits(siteId);
   await writeBusinessEdits({ siteId, edits: { ...edits, own: { ...edits.own, name: a.name, ...(area?.place == null ? {} : { place: shownPlace(area.place) }) } } });
   await writeTimezone(siteId, a.timezone);
-  await writeSiteMarket(siteId, { stored: { ...stored, ...(area === undefined ? {} : { area }), homepage: { ...stored.homepage, kind: a.kind } }, locale: a.locale });
   await updateSite(siteId, { setup_completed_at: new Date().toISOString(), setup_step: null });
 }
 

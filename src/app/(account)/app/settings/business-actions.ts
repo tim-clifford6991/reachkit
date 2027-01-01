@@ -24,6 +24,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { SIGNIN_PATH } from "@/lib/account/identity/addresses";
 import { KNOWLEDGE_BASE, OWN_FACTS } from "@/lib/config/constants";
+import { HOMEPAGE_KINDS } from "@/lib/market/homepage";
 import { saysAny } from "@/lib/generate/rules/text";
 import { BUSINESS_LISTS, type BusinessEdits, type BusinessList } from "@/lib/site-profile/business/types";
 import { asksSaved, offersSaved, putIn, takeOut, withinLimits, type AskChange, type OfferChange } from "@/lib/site-profile/business/change";
@@ -57,7 +58,7 @@ function listOf(form: FormData): BusinessList | undefined {
  * rather than from the form. A request with no session is sent to sign-in,
  * the same road every other `(account)` write takes.
  */
-async function write(change: (stored: BusinessEdits) => BusinessEdits, answersOverview = false): Promise<SettingAnswer> {
+async function write(change: (stored: BusinessEdits) => BusinessEdits, also?: (siteId: string) => Promise<unknown>): Promise<SettingAnswer> {
   const { appAccountForWrite } = await import("../_session/account");
   const resolved = await appAccountForWrite();
   if (!resolved.ok) redirect(SIGNIN_PATH);
@@ -75,8 +76,7 @@ async function write(change: (stored: BusinessEdits) => BusinessEdits, answersOv
     const edits = change(stored);
     if (!withinLimits(edits) && withinLimits(stored)) return REFUSED;
     await writeBusinessEdits({ siteId: account.siteId, edits });
-    // Corrected here, so Overview does not ask again. The change is stored whatever becomes of the mark.
-    if (answersOverview) await (await import("@/lib/market/infer/stored")).confirmMarket(account.siteId).catch(() => false);
+    await also?.(account.siteId);
     const { recordSettingsChanges } = await import("@/lib/fact-changes/settings");
     recorded = await recordSettingsChanges(account.siteId, stored, edits, facts.knowledge);
   } catch {
@@ -116,13 +116,16 @@ export async function saveBusinessListAction(form: FormData): Promise<SettingAns
 /** The own facts a form field may carry; `job` is the one kept in its own column. */
 const FACT_FIELDS = ["name", "place", "phone", "address", "area", "hours"] as const;
 
-/** Saves the single-text facts a form names and no other: an emptied one goes back to what the website says. */
+/** Saves the single-text facts a form names and no other: an emptied one goes back to what the website says. The kind, which a business with no website gave at setup, is never emptied. */
 export async function saveBusinessFactsAction(form: FormData): Promise<SettingAnswer> {
+  const kind = HOMEPAGE_KINDS.find((each) => each === typed(form, "kind"));
+  if (form.has("kind") && kind === undefined) return REFUSED;
+  const saveKind = kind === undefined ? undefined : async (siteId: string) => (await import("@/lib/market/changes")).saveKind({ siteId, kind });
   return write((stored) => ({
     ...stored,
     ...(form.has("job") ? { job: typed(form, "job").replace(/\s+/g, " ").trim().slice(0, OWN_FACTS.JOB_CHARS) || null } : {}),
     own: { ...stored.own, ...Object.fromEntries(FACT_FIELDS.filter((field) => form.has(field)).map((field) => [field, typed(form, field)])) },
-  }));
+  }), saveKind);
 }
 
 const Offers = z.array(z.object({ from: z.string().nullable(), to: z.string().max(OWN_FACTS.LINE_CHARS).nullable(), price: z.string().max(OWN_FACTS.LINE_CHARS).nullish() })).max(OWN_FACTS.LINES);
@@ -132,7 +135,8 @@ export async function saveOffersAction(changes: readonly OfferChange[]): Promise
   const read = Offers.safeParse(changes);
   if (!read.success) return REFUSED;
   const lines = read.data.map(({ from, to, price }): OfferChange => ({ from, to: to?.replace(/\s+/g, " ").trim() ?? null, ...(price === undefined ? {} : { price: price?.trim() ?? null }) }));
-  return write((stored) => offersSaved(stored, lines), true);
+  // Corrected here, so Overview does not ask again. The change is stored whatever becomes of the mark.
+  return write((stored) => offersSaved(stored, lines), async (siteId) => (await import("@/lib/market/infer/stored")).confirmMarket(siteId).catch(() => false));
 }
 
 const Asks = z.array(z.object({ question: z.string().trim().min(1).max(KNOWLEDGE_BASE.ITEM_CHARS), answer: z.string().trim().max(KNOWLEDGE_BASE.ANSWER_CHARS).nullable() })).max(OWN_FACTS.LINES);
