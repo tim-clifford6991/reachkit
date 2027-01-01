@@ -28,8 +28,8 @@ export interface ShownSearch {
   position: number;
 }
 
-const HELD = "state, sealed_token, connected_at, checked_at, read_at, reading";
-type Row = Pick<Tables<"google_connections">, "state" | "sealed_token" | "connected_at" | "checked_at" | "read_at" | "reading">;
+const HELD = "state, sealed, connected_at, checked_at, read_at, reading";
+type Row = Pick<Tables<"google_connections">, "state" | "sealed" | "connected_at" | "checked_at" | "read_at" | "reading">;
 
 /** What a screen may know of a connection: never its token. */
 export type ConnectionStanding = Pick<Row, "checked_at" | "read_at"> & { state: "none" | "connected" | "no_match" | "ended" };
@@ -156,7 +156,7 @@ export async function finishConnect(a: { siteId: string; domain: string; query: 
     const properties = held === null ? [] : propertiesFor(a.domain, held);
     const change: TablesUpdate<"google_connections"> | null =
       properties.length > 0
-        ? { state: "connected", sealed_token: tokens.seal(refreshToken), properties, connected_at: a.now.toISOString(), checked_at: null, read_at: null, reading: null }
+        ? { state: "connected", sealed: tokens.seal(refreshToken), properties, connected_at: a.now.toISOString(), checked_at: null, read_at: null, reading: null }
         : held !== null && held.length > 0
           ? { state: "no_match", ...FORGOTTEN, checked_at: a.now.toISOString() }
           : null;
@@ -173,7 +173,7 @@ export async function finishConnect(a: { siteId: string; domain: string; query: 
 }
 
 /** What goes with the access. */
-const FORGOTTEN = { sealed_token: null, properties: [], reading: null, read_at: null } satisfies TablesUpdate<"google_connections">;
+const FORGOTTEN = { sealed: null, properties: [], reading: null, read_at: null } satisfies TablesUpdate<"google_connections">;
 
 const log = (event: string, fields: Record<string, unknown>): void => console.log(JSON.stringify({ event, ...fields }));
 const day = (at: Date): string => at.toISOString().slice(0, 10);
@@ -195,7 +195,7 @@ export async function readConnection(a: { siteId: string; domain: string; now: D
   try {
     const client = signInClient();
     if (client === null || !(await openForSite(a.siteId))) return;
-    const { sealed_token: sealed, connected_at: made } = (await rowOf(a.siteId)) ?? {};
+    const { sealed, connected_at: made } = (await rowOf(a.siteId)) ?? {};
     if (sealed == null || made == null) return;
     const checked_at = a.now.toISOString(), refreshToken = opened(sealed);
     const end = async (state: "ended" | "no_match"): Promise<void> => {
@@ -235,9 +235,9 @@ export async function shownSearches(siteId: string): Promise<readonly ShownSearc
 
 /** Deletes the connection with its access and its reading; `false` where it still stands. Nothing to delete is done. */
 export async function disconnect(siteId: string, send?: GscSend): Promise<boolean> {
-  const { data, error } = await dbAdmin().from("google_connections").delete().eq("site_id", siteId).eq("kind", KIND).select("sealed_token");
+  const { data, error } = await dbAdmin().from("google_connections").delete().eq("site_id", siteId).eq("kind", KIND).select("sealed");
   if (error !== null) return false;
-  for (const { sealed_token: sealed } of data) {
+  for (const { sealed } of data) {
     const refreshToken = sealed === null ? null : opened(sealed);
     if (refreshToken !== null) await endGrant(refreshToken, send).catch(() => undefined);
   }

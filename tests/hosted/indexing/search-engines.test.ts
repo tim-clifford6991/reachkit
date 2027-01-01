@@ -366,7 +366,7 @@ describe("a founder's own Google connection", () => {
     for (const [answer, sites] of [["failed", ok({}, 500)], ["empty", ok({})], ["no-match", ok({ siteEntry: [{ siteUrl: `https://${DOMAIN}/`, permissionLevel: "siteUnverifiedUser" }, { siteUrl: "sc-domain:other.example", permissionLevel: "siteOwner" }] })]] as const) {
       sent = [];
       expect((await back(engine, { sites })).said.answer).toBe(answer);
-      expect([row().sealed_token ?? null, revoked()]).toEqual([null, true]);
+      expect([row().sealed ?? null, revoked()]).toEqual([null, true]);
     }
     expect((await engine.standingOf("s1")).state).toBe("no_match");
   });
@@ -381,13 +381,13 @@ describe("a founder's own Google connection", () => {
     await monday(engine, { analytics: ok({}, 503) }, 14);
     expect([row().state, await engine.shownSearches("s1")]).toEqual(["connected", []]);
     await monday(engine, { token: ok({ error: "invalid_grant" }, 400) }, 21);
-    expect(row()).toMatchObject({ state: "ended", sealed_token: null, reading: null });
+    expect(row()).toMatchObject({ state: "ended", sealed: null, reading: null });
   });
 
   it("disconnects by deleting the access, and ends the grant only where no other connection could rest on it", async () => {
     const engine = await load();
     await back(engine);
-    db.seed("google_connections", [...db.rows("google_connections"), { site_id: "s2", kind: "search_console", state: "connected", sealed_token: "x" }]);
+    db.seed("google_connections", [...db.rows("google_connections"), { site_id: "s2", kind: "search_console", state: "connected", sealed: "x" }]);
     expect([await engine.disconnect("s1", founders()), row(), revoked()]).toEqual([true, undefined, false]);
     db.seed("google_connections", []);
     await back(engine);

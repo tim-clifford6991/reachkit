@@ -504,7 +504,7 @@ export type Database = {
           properties: string[]
           read_at: string | null
           reading: Json | null
-          sealed_token: string | null
+          sealed: string | null
           site_id: string
           state: string
         }
@@ -518,7 +518,7 @@ export type Database = {
           properties?: string[]
           read_at?: string | null
           reading?: Json | null
-          sealed_token?: string | null
+          sealed?: string | null
           site_id: string
           state?: string
         }
@@ -532,7 +532,7 @@ export type Database = {
           properties?: string[]
           read_at?: string | null
           reading?: Json | null
-          sealed_token?: string | null
+          sealed?: string | null
           site_id?: string
           state?: string
         }
