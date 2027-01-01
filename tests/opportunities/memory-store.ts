@@ -11,12 +11,10 @@
 // ('open','queued')`, and `status_changed_at` moving only when `status`
 // does.
 import "./env";
-import { linkBackOf } from "@/lib/opportunities/types";
+import { NEW_PAGES } from "@/lib/opportunities/types";
 import type { DraftedPage, InsertOutcome, JudgedVersion, OpportunityStore } from "../../src/lib/opportunities/port";
 import type { OpportunityInsert, OpportunityRow } from "../../src/lib/opportunities/row";
 import type { MarketConclusion } from "../../src/lib/market/infer/types";
-import type { Profile } from "../../src/lib/market/questions/profile";
-import type { HostedOwnPages } from "../../src/lib/publish/destinations/hosted/own-page";
 import { dismissedSearchesOf } from "../../src/lib/opportunities/row";
 import { topTensOf } from "../../src/lib/opportunities/cluster";
 import type { AskedBeside } from "../../src/lib/opportunities/derive/topics";
@@ -37,13 +35,7 @@ export interface MemoryState {
   /** The `week_start` of the site's last measured weekly pass; absent reads as none. */
   weeklyCommit?: string | null;
   statusChangedAt: Map<string, Date>;
-  profile: Profile | null;
   latestScanAt: Date | null;
-  /** The host the site's hosted destination serves at, if any. */
-  hostedHost: string | null;
-  /** The pages the site's hosted destination could update, or `null` where
-   *  its destination is not hosted (issue 781). */
-  hostedOwnPages: HostedOwnPages | null;
   now: Date;
   nextId: number;
   /** When the market in force was concluded. */
@@ -63,10 +55,7 @@ export function newMemoryState(over: Partial<MemoryState> = {}): MemoryState {
   return {
     rows: [],
     statusChangedAt: new Map(),
-    profile: null,
     latestScanAt: null,
-    hostedHost: null,
-    hostedOwnPages: null,
     now: new Date("2026-09-06T09:00:00.000Z"),
     nextId: 1,
     judged: [],
@@ -145,13 +134,13 @@ export function memoryStore(state: MemoryState): OpportunityStore {
 
     async openRankable(siteId) {
       return state.rows.filter(
-        (row) => row.site_id === siteId && row.status === "open" && row.family !== "fix" && linkBackOf(row) === null
+        (row) => row.site_id === siteId && row.status === "open" && NEW_PAGES.some((family) => family === row.family)
       );
     },
 
     async countUnused(siteId) {
       return state.rows.filter(
-        (row) => row.site_id === siteId && row.status === "open" && row.family !== "fix" && row.ready
+        (row) => row.site_id === siteId && row.status === "open" && NEW_PAGES.some((family) => family === row.family) && row.ready
       ).length;
     },
 
@@ -217,16 +206,6 @@ export function memoryStore(state: MemoryState): OpportunityStore {
 
     byId: async (opportunityId) => state.rows.find((row) => row.id === opportunityId) ?? null,
     byIds: async (ids) => state.rows.filter((row) => ids.includes(row.id)),
-
-    async profileForSite() {
-      return state.profile;
-    },
-
-    async openFixPages(siteId) {
-      return state.rows.filter(
-        (row) => row.site_id === siteId && row.status === "open" && row.type === "fix_page"
-      );
-    },
 
     async setFitBand(opportunityId, band) {
       const row = state.rows.find((r) => r.id === opportunityId);
@@ -341,19 +320,9 @@ export function memoryStore(state: MemoryState): OpportunityStore {
       row.unready_reason = "resting";
     },
 
-    async hostedHostFor() {
-      return state.hostedHost;
-    },
-
-    async hostedOwnPages() {
-      return state.hostedOwnPages;
-    },
-
     async inventoryFor() {
       return state.inventory;
     },
-
-    async refreshKnownContent() {},
 
     async refreshPages() {
       return state.livePages ?? [];

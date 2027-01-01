@@ -66,7 +66,7 @@ export interface OpportunityInsert {
   business_fit?: BusinessFit | null;
   source?: TopicSource | null;
   page_type?: PageType | null;
-  /** Optional because the database defaults both: a row nothing has clustered carries no cluster and no absorbed sibling. */
+  /** Optional because the database defaults both: a row whose words leave no key carries none, and a new row has absorbed no search. */
   cluster_key?: string | null;
   absorbed_queries?: readonly string[];
 }

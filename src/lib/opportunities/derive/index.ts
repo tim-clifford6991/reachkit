@@ -19,16 +19,16 @@ import { keywordOverview } from "@/lib/vendors/dataforseo/labs";
 import type { KeywordVolumeRow, RankedRow } from "@/lib/vendors/dataforseo/types";
 import { brandTokensOf, clusterKey, queryKey, topTenRowsOf } from "../cluster";
 import { measuredVolume } from "../intent";
-import { measuredBand, offMarketOf } from "../readiness";
+import { measuredBand } from "../readiness";
 import { readOpportunity } from "../row";
 import { opportunityStore } from "../store";
-import { addRejections, isRetarget, noRejections, type Evidence, type Opportunity, type RejectionCount } from "../types";
+import { isRetarget, type Evidence, type Opportunity, type RejectionCount } from "../types";
 import { ownSizeOf, proofOf } from "../winnability/bars";
 import type { RankedCounts } from "../winnability/counts";
 import { trendRead, type Candidate } from "./candidate";
-import { fixCandidates } from "./fix";
 import { ledgerSourceOf, supplyLedger, type Dismissal, type LedgerSource, type SupplyLedger } from "./ledger";
 import { persist } from "./persist";
+import { offMarketOf } from "./off-market";
 import { isNewPage } from "./same-question";
 import { askedOfReport, askedOnMarket, askedTopics, brandsOf, candidateFor, namesOwnOnly, phrase, proposedTopics, rivalBrandOnly, rivalNamesOf, rivalPriceOf, sourceOf, standInsFor, thingsOf } from "./topics";
 import { writeCandidates } from "./write";
@@ -43,8 +43,6 @@ export interface DeriveInput {
   ownRanked: Measured<number>;
   /** One ranked count per sized domain; a missing entry is `undeterminable`, never 0. */
   rankedCounts: RankedCounts;
-  /** The hosted destination's host, whose pages get no `fix_page`. */
-  hostedHost?: string | null;
   /** The pages the crawl read: a rival one of them compares is not compared again. */
   inventory?: readonly InventoryRow[];
   /** The market in force; absent, only read searches are proposed. */
@@ -85,7 +83,6 @@ export async function deriveOpportunities(c: CostContext, a: DeriveInput): Promi
   // The business competitors in force; the search competitors are the report's.
   const business = [...(market?.rivals.map((rival) => rival.domain) ?? []), ...(a.competitors ?? [])];
   const write = writeCandidates({ ...base, ownRanked, rankedCounts: a.rankedCounts, marketRivals: business, brands });
-  const fix = fixCandidates({ ...base, hostedHost: a.hostedHost ?? null });
   const planned = onePerSearch(write.candidates);
 
   const store = opportunityStore(), heldRows = await store.clusterable(a.siteId), held = heldRows.map(readOpportunity);
@@ -107,11 +104,11 @@ export async function deriveOpportunities(c: CostContext, a: DeriveInput): Promi
   const setsRivals = (query: string | null): boolean => query !== null && SHAPES.versus.test(query.toLowerCase()) && aRivalsBrand(query);
   // Nor is a search nobody would type as it stands.
   const things = thingsOf({ report, market }), notASearch = (query: string | null): boolean => query !== null && malformedSearch(query, market?.rivals, things) !== null;
-  const gone = new Map<string, Dismissal["by"]>();
+  const offMarket = offMarketOf(market), gone = new Map<string, Dismissal["by"]>();
   for (const row of held) {
     if (row.status !== "open") continue;
     const neverDrafted = drafted !== null && !drafted.has(row.id) && !isRetarget(row);
-    const by = !dated.has(row.id) && aRivalsPrice(row) ? "rival_price" : !neverDrafted ? null : setsRivals(row.targetQuery) ? "rivals_compared" : aRivalsBrand(row.targetQuery) ? "rival_brand" : notASearch(row.targetQuery) ? "not_a_search" : null;
+    const by = !dated.has(row.id) && aRivalsPrice(row) ? "rival_price" : offMarket(row) ? "off_market" : !neverDrafted ? null : setsRivals(row.targetQuery) ? "rivals_compared" : aRivalsBrand(row.targetQuery) ? "rival_brand" : notASearch(row.targetQuery) ? "not_a_search" : null;
     if (by !== null) gone.set(row.id, by);
   }
 
@@ -119,7 +116,6 @@ export async function deriveOpportunities(c: CostContext, a: DeriveInput): Promi
   const dismissed = (await store.dismissedSearches(a.siteId)).filter((row) => row.stopped || row.fit === 0);
   const wordsOf = (query: string | null) => clusterKey(query, []) ?? "";
   const refused = new Set(dismissed.map((row) => queryKey(row.query))), stoppedWords = new Set(dismissed.flatMap((row) => (row.stopped && wordsOf(row.query) !== "" ? [wordsOf(row.query)] : [])));
-  const offMarket = offMarketOf(market);
   let duplicate = 0;
   const mayPropose = (row: Pick<Candidate, "family" | "targetQuery">): boolean => {
     if (offMarket(row)) return false;
@@ -196,13 +192,13 @@ export async function deriveOpportunities(c: CostContext, a: DeriveInput): Promi
     }
   }
 
-  const { created, duplicates } = await persist({ candidates: [...fresh.map(priced), ...fix.candidates] });
+  const { created, duplicates } = await persist({ candidates: fresh.map(priced) });
   const lost = [...gone].map(([id, by]) => ({ id, query: held.find((row) => row.id === id)?.targetQuery ?? null, by }));
   for (const { id } of lost) await store.markDismissed(id);
-  const rejected = [write, fix].map((result) => result.rejected).reduce(addRejections, noRejections());
+  const { rejected } = write;
   return {
     created,
-    assessed: write.assessed + fix.assessed,
+    assessed: write.assessed,
     rejected: { ...rejected, own_brand: rejected.own_brand + ownBrand, duplicate_open: rejected.duplicate_open + duplicates + duplicate },
     supply: supplyLedger({ offered, added: created.filter(isNewPage).map((row) => classes.get(queryKey(row.targetQuery ?? "")) ?? ledgerSourceOf(row)), rows: [...standing, ...created], dismissed: lost, ...(unread.length === 0 ? {} : { priced: read?.kind === "unmeasured" ? "unmeasured" : unread.length }) }),
   };

@@ -1,11 +1,10 @@
 // src/lib/config/constants/opportunities.ts — choosing topics, the week's plan and when a page is improved or rested. Imports nothing.
 
-/** SPEC §7: the index of the pages a site already has. `INVENTORY_MAX` caps the crawled main-site pages it holds, the site profile's hundred. */
+/** SPEC §7: the pages a site already has. `INVENTORY_MAX` caps the crawled main-site pages read as links, the site profile's hundred. */
 export const KNOWN_CONTENT = Object.freeze({
   /** A page of the site carries a finished page from here: this share of its five-word runs stands in the page's own text.
    *  Half allows for an edited copy; two pages of one site on near subjects share at most 14 in a hundred. */
   CARRIED_MIN: 0.5,
-  HEADINGS_COMPARED: 12,
   INVENTORY_MAX: 100,
   /** How many related known pages the writer is offered, nearest first: it links the ones a sentence helps with. */
   LINKS_MAX: 12,

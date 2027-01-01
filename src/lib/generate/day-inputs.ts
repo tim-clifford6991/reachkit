@@ -50,7 +50,7 @@ export async function dayInputs(a: { siteId: string; site: SiteFacts; report: St
   const inventory = await store.siteInventory(site.domain);
   const earlier =
     opportunity.clusterKey === null ? [] : await store.clusterPages(a.siteId, opportunity.clusterKey);
-  const known = await store.knownPages(a.siteId);
+  const known = await store.knownPages(a.siteId, inventory);
   const linksFor = (o: Opportunity): LinkTarget[] => {
     const selfUrl = o.family === "improve" ? o.targetRef : null;
     // The town a local business serves is on most of its pages: sharing it brings no page near the topic.
@@ -65,8 +65,8 @@ export async function dayInputs(a: { siteId: string; site: SiteFacts; report: St
       ...knownContentTargets(known, { domain: site.domain, query, selfUrl, already: chosen }),
     ];
   };
-  // SPEC §7: every page the site has published or planned, each with its address where the index
-  // knows it.
+  // SPEC §7: every page the site has published or planned, each with its address where it
+  // is live.
   const sitePages = (await sitePagesFor(a.siteId, { except: opportunity.id })).map((page) => ({
     ...page,
     url: page.title === null ? null : (known.find((held) => held.title === page.title)?.url ?? null),
