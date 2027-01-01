@@ -1082,9 +1082,8 @@ statement on the table, and a time outside 07:30–08:30 UTC and Sunday 20:00 to
 | Finding | Disposition |
 |---|---|
 | `rls_enabled_no_policy` on the tables in `public` | **By design.** Every table is the service client's alone (`dbAdmin()`); none carries a policy or a grant for a session |
-| `extension_in_public` — `pg_trgm` | **Accepted.** Its functions read no table; the one reader through it, `known_content_near`, is `service_role`'s alone |
 | `auth_leaked_password_protection` | **Not applicable.** There are no passwords; this WARN is expected on every run |
-| `unindexed_foreign_keys` on columns referencing `scans` | **Accepted.** The account purge and `src/lib/free-page/forget.ts` delete `scans` rows, and each row reads `scans` once through `supersedes_scan_id`: about 1 MB at 8,000 scans. Revisit when that is felt |
+| `unindexed_foreign_keys` on columns referencing `scans` | **Accepted.** The account purge and `src/lib/free-page/forget.ts` delete `scans` rows, and each reads `fact_changes`, `market_changes`, `page_verdicts` and `sites` once. Revisit when that is felt |
 | `unindexed_foreign_keys` on `publications_merged_into_fkey` | **Accepted.** No `publications` row is deleted and no query filters by `merged_into`. Revisit when one does: a partial index `where merged_into is not null` |
 | `no_primary_key` on `job_days` | **By design.** A primary key cannot hold the nullable `site_id`; the unique index `job_days_key (job_id, day, site_id) nulls not distinct` is the row's identity |
 | `unused_index` | **Kept.** Traffic is small; each index backs a uniqueness rule or a query that needs it at volume |

@@ -136,13 +136,9 @@ describe("rescore_scan — a true means every change landed", () => {
   });
 });
 
-it("no customer's session writes a score or reads what a re-score left", () => {
+it("no customer's session writes a score", () => {
   for (const [role, can] of [["anon", "f"], ["authenticated", "f"], ["service_role", "t"]]) {
     expect(value(`select has_function_privilege('${role}', 'rescore_scan(uuid, text, jsonb, integer, text, jsonb, text, text)', 'execute');`)).toBe(can);
-  }
-  // Written no more, and still no customer's to read.
-  for (const role of ["anon", "authenticated"]) {
-    expect(value(`select has_function_privilege('${role}', 'rescore_reports(timestamptz, uuid, integer)', 'execute') or has_table_privilege('${role}', 'rescore_runs', 'select');`)).toBe("f");
   }
 });
 

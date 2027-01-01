@@ -216,13 +216,14 @@ export async function storeCurrentReport(a: {
     p_site_id: a.siteId,
     p_tier: a.report.tier,
     p_status: status,
-    // The function takes null here and for the superseded scan; the generated argument types leave null out.
+    // The function takes null here and below; the generated argument types leave null out.
     p_score: shownScore(a.report) as number,
     p_drivers: a.drivers as unknown as Json,
     p_report: a.report as unknown as Json,
     // The figure the seam settled, not rounded to a cent: `cost_cents` is `numeric(12,4)`.
     p_cost_cents: a.costCents,
     p_stopped_reason: a.report.stoppedReason,
+    // The function ignores these two and still asks for them.
     p_correction_state: "none",
     p_supersedes_scan_id: null as unknown as string,
     p_make_current: false,

@@ -39,41 +39,13 @@ function insertScan(opts: { domain: string; isCurrent?: boolean; status?: string
 }
 
 describe(
-  'BP-012 `## Data model delta` — "scans — as BUILD §10, plus is_current … supersedes_scan_id, correction_state, and stopped_reason"',
+  'BP-012 `## Data model delta` — "scans — as BUILD §10, plus is_current and stopped_reason"',
   () => {
     it("`is_current` is boolean, not null, default false", () => {
       const rows = psqlRows(
         `select data_type, is_nullable, column_default from information_schema.columns where table_schema = 'public' and table_name = 'scans' and column_name = 'is_current';`
       );
       expect(rows).toEqual([["boolean", "NO", "false"]]);
-    });
-
-    it("`supersedes_scan_id` is a nullable uuid referencing scans(id)", () => {
-      const rows = psqlRows(
-        `select data_type, is_nullable from information_schema.columns where table_schema = 'public' and table_name = 'scans' and column_name = 'supersedes_scan_id';`
-      );
-      expect(rows).toEqual([["uuid", "YES"]]);
-      expect(
-        raises(
-          `insert into scans (domain, tier, status, supersedes_scan_id) values ('bad-fk.example.com', 'free', 'done', '00000000-0000-0000-0000-000000000000');`
-        )
-      ).toBe(true);
-      const parentId = insertScan({ domain: "supersedes-parent.example.com" });
-      expect(
-        raises(
-          `insert into scans (domain, tier, status, supersedes_scan_id) values ('supersedes-child.example.com', 'free', 'done', '${parentId}');`
-        )
-      ).toBe(false);
-    });
-
-    it("`correction_state` is text, not null, default 'none'", () => {
-      const rows = psqlRows(
-        `select data_type, is_nullable, column_default from information_schema.columns where table_schema = 'public' and table_name = 'scans' and column_name = 'correction_state';`
-      );
-      expect(rows).toEqual([["text", "NO", "'none'::text"]]);
-      const id = insertScan({ domain: "no-writer-knowledge-correction.example.com" });
-      const value = psqlRows(`select correction_state from scans where id = '${id}';`);
-      expect(value).toEqual([["none"]]);
     });
 
     it("`stopped_reason` is text, not null, default 'complete', constrained to the five named values", () => {
@@ -145,7 +117,6 @@ describe(
       score?: number | null;
       stoppedReason?: string;
       makeCurrent: boolean;
-      supersedes?: string | null;
       costCents?: number;
     }): void {
       const {
@@ -155,7 +126,6 @@ describe(
         score = 31,
         stoppedReason = "complete",
         makeCurrent,
-        supersedes = null,
         costCents = 6,
       } = opts;
       psql([
@@ -165,7 +135,7 @@ describe(
         `select store_current_report('${scanId}'::uuid, '${domain}', null, 'free', '${status}', ` +
           `${score === null ? "null" : score}, '{}'::jsonb, ` +
           `'{"verdict":{"scoreAndBand":{"kind":"${score === null ? "unmeasured" : "measured"}"}}}'::jsonb, ` +
-          `${costCents}, '${stoppedReason}', 'none', ${supersedes === null ? "null" : `'${supersedes}'::uuid`}, ${makeCurrent});`,
+          `${costCents}, '${stoppedReason}', 'none', null, ${makeCurrent});`,
       ]);
     }
 
@@ -266,15 +236,6 @@ describe(
       ).not.toThrow();
       expect(psqlRows(`select coalesce(score::text, 'null') from scans where id = '${unscored}';`)).toEqual([["null"]]);
       expect(psqlRows(`select coalesce(score::text, 'null') from scans where id = '${scored}';`)).toEqual([["31"]]);
-    });
-
-    it("records which scan a correction superseded", () => {
-      const corrected = "dddddddd-0000-4000-8000-000000000001";
-      const correction = "dddddddd-0000-4000-8000-000000000002";
-      store({ scanId: corrected, domain: "flip-correct.example.com", makeCurrent: true });
-      store({ scanId: correction, domain: "flip-correct.example.com", makeCurrent: true, supersedes: corrected });
-      expect(psqlRows(`select supersedes_scan_id from scans where id = '${correction}';`)).toEqual([[corrected]]);
-      expect(currentIdsFor("flip-correct.example.com")).toEqual([correction]);
     });
   }
 );

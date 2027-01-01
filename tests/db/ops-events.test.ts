@@ -59,18 +59,18 @@ describe("ops_events", () => {
 
   it("a claim holds once per site and key, whatever date it is read for and however two runs race, through the service client", async () => {
     const [site, other] = [psqlRows("select gen_random_uuid();")[0]![0]!, psqlRows("select gen_random_uuid();")[0]![0]!];
-    const claim = (siteId: string, key: string, read: string) => events.claimOpsEvent("week_recommitted", siteId, key, read);
+    const claim = (siteId: string, key: string, read: string) => events.claimOpsEvent("hot_topic_failed", siteId, key, { key: read, because: "" });
     expect(await claim(site, "2026-11-02", "2026-11-09")).toBe(true);
     expect(await claim(site, "2026-11-02", "2026-11-06")).toBe(false);
     expect(await claim(other, "2026-11-02", "2026-11-06")).toBe(true);
     expect(await claim(site, "2026-11-09", "2026-11-10")).toBe(true);
-    await events.releaseOpsEvent("week_recommitted", site, "2026-11-09");
+    await events.releaseOpsEvent("hot_topic_failed", site, "2026-11-09");
     expect(await claim(site, "2026-11-09", "2026-11-10")).toBe(true);
-    expect(value(`select count(*) from ops_events where kind = 'week_recommitted' and site_id = '${site}';`)).toBe("2");
+    expect(value(`select count(*) from ops_events where kind = 'hot_topic_failed' and site_id = '${site}';`)).toBe("2");
     const raced = psqlRows("select gen_random_uuid();")[0]![0]!, rows = () => value(`select count(*) from ops_events where site_id = '${raced}';`);
     expect([(await Promise.all([claim(raced, "k", "a"), claim(raced, "k", "b")])).filter(Boolean).length, rows()]).toEqual([1, "1"]);
-    await events.replaceOpsEvent("week_recommitted", raced, "k", "new");
-    expect([rows(), value(`select read from ops_events where site_id = '${raced}';`)]).toEqual(["1", "new"]);
+    await events.replaceOpsEvent("hot_topic_failed", raced, "k", { key: "new", because: "" });
+    expect([rows(), value(`select read::json ->> 'key' from ops_events where site_id = '${raced}';`)]).toEqual(["1", "new"]);
   });
 });
 
