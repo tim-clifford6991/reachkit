@@ -36,6 +36,8 @@ interface GoogleChoice {
   picked: string | null;
   /** Said where nothing in the list can be chosen. */
   none: string | null;
+  /** Said where two entries fit equally: how to tell which is theirs. */
+  tied: string | null;
 }
 
 const WHY = { other: "settings.google.choose.other", part: "settings.google.choose.part", unverified: "settings.google.choose.unverified" } as const satisfies Record<NotOurs, string>;
@@ -78,7 +80,7 @@ function withChoice(model: GoogleModel, { siteId, domain }: AppAccount, chosen: 
       if (found === null) return null;
       const list = found.list.map(({ id, name, why }) => ({ id, name, why: why === undefined ? null : copy(WHY[why]) }));
       const none = list.length === 0 ? model.empty : list.every((entry) => entry.why !== null) ? copy("settings.google.no-match", { domain }) : null;
-      return { list, picked: chosen ?? found.best, none };
+      return { list, picked: chosen ?? found.best, none, tied: found.tied ? copy("settings.google.choose.www") : null };
     });
   if (chosen === null) return { ...model, choice };
   const named = kind === "search_console" ? import("@/lib/google/entries").then(({ propertyName }) => propertyName(chosen)) : choice.then((found) => found?.list.find((entry) => entry.id === chosen)?.name ?? null);

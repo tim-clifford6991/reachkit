@@ -123,6 +123,7 @@ function Choice(p: Props & { choice: NonNullable<GoogleModel["choice"]> }): Reac
   return (
     <>
       {found.none === null ? null : <p className="text-sm wrap-anywhere">{found.none}</p>}
+      {found.tied === null ? null : <p className="text-sm wrap-anywhere">{found.tied}</p>}
       {found.list.length === 0 ? null : (
         <fieldset className="min-w-0" data-testid={`google-choice-${p.model.kind}`}>
           <legend className="mb-1 text-sm font-semibold">{p.model.choose.label}</legend>
@@ -177,9 +178,7 @@ function GoogleDialog(p: Props & { kind: Place; empty: boolean; choosing: boolea
   }
   async function choose(form: FormData): Promise<DialogAnswer> {
     const id = form.get(CHOICE_FIELD);
-    // Nothing to choose: the dialog already says why.
-    if (typeof id !== "string") return { ok: false, line: null };
-    return (await chooseGoogle(model.kind, id).catch(() => false)) ? { ok: true } : { ok: false, line: w["settings.google.choose.refused"] };
+    return typeof id === "string" && (await chooseGoogle(model.kind, id).catch(() => false)) ? { ok: true } : { ok: false, line: w["settings.google.choose.refused"] };
   }
   const below = standsBelow(p), { choice } = model;
   const opener = model.state === "ended" ? "settings.google.again" : model.state === "no_match" || p.empty ? "settings.google.another" : "settings.google.open";

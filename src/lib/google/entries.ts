@@ -15,6 +15,8 @@ export interface Entries {
   list: readonly Entry[];
   /** The one entry that fits the website best; `null` where none does, or two do equally. */
   best: string | null;
+  /** Two fit equally: the website with and without www. */
+  tied: boolean;
 }
 
 const WHOLE = "sc-domain:";
@@ -42,12 +44,12 @@ export function propertyEntries(domain: string, held: readonly GscProperty[]): E
   const ours = all.filter((entry) => entry.why === undefined).sort((x, y) => rank(y.id) - rank(x.id)), [first, second] = ours;
   // With and without www are the same website to us and not to Google, so neither is taken for the founder.
   const tied = first !== undefined && second !== undefined && rank(first.id) === rank(second.id);
-  return { list: [...ours, ...all.filter((entry) => entry.why !== undefined)], best: first === undefined || tied ? null : first.id };
+  return { list: [...ours, ...all.filter((entry) => entry.why !== undefined)], best: first === undefined || tied ? null : first.id, tied };
 }
 
 /** The profiles, those that show this website first. Any can be chosen: a profile need not show a website. */
 export function profileEntries(domain: string, held: readonly ProfileName[]): Entries {
   const shows = held.filter((profile) => profile.website !== null && withinSite(profile.website, domain));
   const list = [...shows, ...held.filter((profile) => !shows.includes(profile))].map(({ id, name, town }) => ({ id, name: [name, town].filter((part) => part !== "").join(", ") || id }));
-  return { list, best: shows.length === 1 ? shows[0]!.id : null };
+  return { list, best: shows.length === 1 ? shows[0]!.id : null, tied: false };
 }
