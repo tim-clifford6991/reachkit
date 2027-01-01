@@ -119,7 +119,7 @@ function asRead(read: PlannedPreview): Read {
   if (read.ok) {
     const { day, waitsFor, movedFrom, ...rest } = read.planned;
     // `Wed 21 Oct`, as the failed state writes its day; a stored date carries no zone.
-    const written = (on: string) => writeDay({ at: new Date(`${on}T00:00:00Z`), timeZone: "UTC" });
+    const written = (on: string) => formatShortDay(new Date(`${on}T00:00:00Z`), "UTC");
     return {
       ok: true,
       preview: {
