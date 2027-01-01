@@ -8,10 +8,9 @@ import { DEFAULT_LOCALE, localeOf } from "@/lib/locale/locales";
 import { readSiteMarket, writeSiteMarket } from "@/lib/market/infer/stored";
 import type { Drivers } from "@/lib/measure/score";
 import { recordOpsEvent } from "@/lib/ops/events";
-import { freePageOf } from "@/lib/opportunities/free-page";
 import { storedSiteName } from "@/lib/site-profile/site-name";
 import { REPORT_VERSION, readStoredReport, type StoredReport, type Tier } from "@/lib/scan/report";
-import { STAGES, asSummary, emitEnding, enterStage, exitStage, type StageName } from "@/lib/scan/stages";
+import { STAGES, logStage, type StageName } from "@/lib/scan/stages";
 import { storeCurrentReport, type ScanStatus } from "@/lib/scan/store";
 
 /* eslint-disable local/no-select-star -- a copied row is read whole */
@@ -88,39 +87,34 @@ function articleText(body: string, domain: string): string {
 
 /** Where `runScan` would measure: the stored scan, its stages told as they pass. The first scan takes the older of our two
  *  newest, Monday's the newer, so the week between them is a real one. */
-export async function storedScan(a: { scanId: string; domain: string; tier: Tier; siteId?: string; onStage?: (stage: StageName) => void | Promise<void> }): Promise<{ scanId: string; status: ScanStatus }> {
+export async function storedScan(a: { scanId: string; domain: string; tier: Tier; siteId: string; onStage?: (stage: StageName) => void | Promise<void> }): Promise<{ scanId: string; status: ScanStatus }> {
   const scans = await ownScans(await ownSiteId());
   const from = a.tier === "weekly" ? (scans.length > 1 ? scans[0] : undefined) : (scans[1] ?? scans[0]);
   if (from === undefined) {
     await unstored(`scan:${a.tier}`, a.domain);
     await (await import("@/lib/scan/stuck")).finishScanLeftRunning(a.scanId);
-    await emitEnding(a.scanId, { kind: "no_report", stoppedReason: "failed" });
     return { scanId: a.scanId, status: "failed" };
   }
-  const row = held(await db().from("scans").select("report, drivers, health, status, stage_events, site_id").eq("id", from.id).limit(1))[0]!;
-  const move = movedTo(a.domain, { shiftMs: Date.now() - Date.parse(from.created_at), ids: { [from.id]: a.scanId, ...(a.siteId === undefined ? {} : { [row.site_id!]: a.siteId }) } });
+  const row = held(await db().from("scans").select("report, drivers, health, status, site_id").eq("id", from.id).limit(1))[0]!;
+  const move = movedTo(a.domain, { shiftMs: Date.now() - Date.parse(from.created_at), ids: { [from.id]: a.scanId, [row.site_id!]: a.siteId } });
 
-  const told = new Map((row.stage_events as { stage?: string; summary?: unknown }[]).map((event) => [event.stage, event.summary]));
   for (const stage of STAGES) {
     await a.onStage?.(stage);
-    await enterStage(a.scanId, stage);
+    logStage(a.scanId, stage, false);
     await new Promise((resolve) => setTimeout(resolve, STAGE_MS));
-    await exitStage(a.scanId, stage, asSummary(move(told.get(stage))));
+    logStage(a.scanId, stage, true);
   }
 
   // A scan deleted meanwhile is given nothing back.
   if (held(await db().from("scans").select("id").eq("id", a.scanId).limit(1)).length === 0) return { scanId: a.scanId, status: "failed" };
-  const stored = without(readStoredReport(move(row.report)), "previous", "previousColumns", "finishingReads");
+  const stored = without(readStoredReport(move(row.report)), "previous", "previousColumns");
   // The pages asked about are ours.
-  const report: StoredReport = { ...stored, scanId: a.scanId, tier: a.tier, pageQuestions: null };
-  report.freePage = freePageOf(report);
+  const report: StoredReport = { ...stored, scanId: a.scanId, tier: a.tier, pageQuestions: null, freePage: null };
   await copyProfile(a.domain, move);
-  if (a.siteId !== undefined) await copySite({ siteId: a.siteId, scanId: a.scanId, domain: a.domain, from: row.site_id!, first: a.tier !== "weekly" }, move);
+  await copySite({ siteId: a.siteId, scanId: a.scanId, domain: a.domain, from: row.site_id!, first: a.tier !== "weekly" }, move);
 
-  const done = await storeCurrentReport({ report, ...(a.siteId === undefined ? {} : { siteId: a.siteId }), drivers: row.drivers as unknown as Drivers, degraded: row.status === "degraded", costCents: 0 });
-  if (a.siteId !== undefined) held(await db().from("scans").update({ health: move(row.health) }).eq("id", a.scanId).select("id"));
-  const ended = report.stoppedReason;
-  await emitEnding(a.scanId, ended === "failed" ? { kind: "no_report", stoppedReason: ended } : ended === "complete" ? { kind: "report", complete: true, stoppedReason: ended } : ended === "site_unreadable" ? { kind: "report", complete: false, stoppedReason: ended, refusal: null } : { kind: "report", complete: false, stoppedReason: ended });
+  const done = await storeCurrentReport({ report, siteId: a.siteId, drivers: row.drivers as unknown as Drivers, degraded: row.status === "degraded", costCents: 0 });
+  held(await db().from("scans").update({ health: move(row.health) }).eq("id", a.scanId).select("id"));
   return done;
 }
 

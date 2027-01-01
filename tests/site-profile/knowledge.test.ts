@@ -16,7 +16,7 @@ vi.mock("@/lib/llm", () => ({ llm: llmMock }));
 const db = fakeDb();
 vi.mock("@/lib/db", () => ({ dbAdmin: () => db.client, db: () => db.client }));
 
-const { KNOWLEDGE_BASE, PROFILE_PROMPT_CAPS } = await import("../../src/lib/config/constants");
+const { INFERENCE_MAX_OUTPUT_TOKENS, KNOWLEDGE_BASE, PROFILE_PROMPT_CAPS } = await import("../../src/lib/config/constants");
 const { PAGE_READING_SCHEMA, readKnowledge, readablePages } = await import("../../src/lib/site-profile/knowledge/extract");
 const { knowledgeBase } = await import("../../src/lib/site-profile/knowledge/merge");
 const { isBuyerQuestion, isSpecificAudience } = await import("../../src/lib/site-profile/knowledge/clean");
@@ -25,8 +25,9 @@ const { promptProfile } = await import("../../src/lib/generate/voice/profile-blo
 const { textRowOf } = await import("../../src/lib/measure/text-store");
 const { buildKnowledge } = await import("../../src/lib/site-profile/knowledge/build");
 const { canReread, refreshKnowledge } = await import("../../src/lib/site-profile/knowledge/refresh");
+const { lapsedOffers } = await import("../../src/lib/generate/voice/lapsed");
 const { confirmedForWriting } = await import("../../src/lib/generate/voice/confirmed");
-const { allowedFacts, readAllFacts } = await import("../../src/lib/generate/pipeline/grounding");
+const { allowedFacts, readAllFacts, recordedRead } = await import("../../src/lib/generate/pipeline/grounding");
 
 const AT = new Date("2026-10-03T09:00:00.000Z");
 const EMPTY: PageReading = {
@@ -77,13 +78,16 @@ describe("the read is bounded, whatever the site's size (issue 1314)", () => {
     expect(read.knowledge.pages.length).toBe(asked.length);
   });
 
-  it("starts no call the budget does not hold in full, with six calls in flight", async () => {
+  it("starts no call the budget does not hold in full, a failed call counted at its bill, and reads every page where there is room", async () => {
     // Each page's most: 2,000 tokens in and the call site's whole allowance back.
-    const worst = (8000 / 4) * 1e-4 + 1400 * 5e-4;
-    answers({});
-    const read = await readKnowledge(cost(), { domain: "example.com", pages: many(100), previous: NO_KNOWLEDGE, now: AT });
-    expect(read.asked * worst).toBeLessThanOrEqual(KNOWLEDGE_BASE.BUDGET_C + 6 * worst);
-    expect(read.asked).toBeGreaterThan(10);
+    const worst = (8000 / 4) * 1e-4 + INFERENCE_MAX_OUTPUT_TOKENS["site-knowledge"] * 5e-4;
+    const billed = async (costCents: number) => {
+      llmMock.mockImplementation(async (c: { recordFetch: (call: object) => Promise<unknown> }) => (await c.recordFetch({}), { kind: "unmeasured", reason: "undeterminable", at: AT }));
+      const purse = { capHit: () => false, recordFetch: async () => ({ payload: null, fresh: true, costCents, storedAt: null }) } as never;
+      return readKnowledge(purse, { domain: "example.com", pages: many(100), previous: NO_KNOWLEDGE, now: AT });
+    };
+    expect(await billed(worst)).toMatchObject({ asked: Math.floor(KNOWLEDGE_BASE.BUDGET_C / worst), stoppedBy: "budget" });
+    expect(await billed(0.6)).toMatchObject({ asked: KNOWLEDGE_BASE.MAX_PAGES, stoppedBy: "complete" });
   });
 });
 
@@ -312,10 +316,10 @@ describe("before a day's page is written, the facts are the site's own today", (
     db.reset();
     for (const table of ["fetches", "fetch_text"]) db.seed(table, []);
     live = { [HOME]: { html: HOME_HTML }, [OFFER]: { html: html(FREE_SCAN) } };
-    // Both reads say back the offers of the text they were given.
-    llmMock.mockImplementation(async (_c: unknown, call: { site: string; input: { page?: { text: string }; pages?: { text: string }[] } }) => {
-      const text = call.input.page?.text ?? call.input.pages!.map((page) => page.text).join("\n"), offers = [FREE_SCAN, FREE_PAGE].filter((offer) => text.includes(offer));
-      const value = call.site === "site-knowledge" ? { ...EMPTY, proof: offers, differentiators: offers.map((offer) => ({ rival: null, text: offer })) } : { siteName: "Example", products: offers, claims: offers, voice: { text: "Plain.", tone: "plain", person: "you", vocabulary: [], claimsToKeep: [], claimsToAvoid: [] } };
+    // The read says back the offers of the text they were given.
+    llmMock.mockImplementation(async (_c: unknown, call: { input: { page: { text: string } } }) => {
+      const text = call.input.page.text, offers = [FREE_SCAN, FREE_PAGE].filter((offer) => text.includes(offer));
+      const value = { ...EMPTY, proof: offers, differentiators: offers.map((offer) => ({ rival: null, text: offer })) };
       return { kind: "measured", value, at: AT };
     });
     db.seed("sites", [{ id: "site-1", domain: "example.com", country: "US", language: "en" }]);
@@ -341,9 +345,9 @@ describe("before a day's page is written, the facts are the site's own today", (
     expect(untouched()).toEqual(was);
     const after = await handed();
     expect([after.includes(FREE_PAGE), after.includes("free scan"), JSON.stringify(db.rows("site_profiles")).includes("free scan")]).toEqual([true, false, false]);
-    expect(llmMock.mock.calls.map(([, call]) => [call.site, call.input.page?.url])).toEqual([["site-profile", undefined], ["site-knowledge", OFFER]]);
+    expect(llmMock.mock.calls.map(([, call]) => [call.site, call.input.page?.url])).toEqual([["site-knowledge", OFFER]]);
     await refresh();
-    expect(llmMock).toHaveBeenCalledTimes(2);
+    expect(llmMock).toHaveBeenCalledTimes(1);
   });
 
   it.each([["does not answer", null], ["answers with an error", { status: 503, html: html("Back soon.") }], ["is gone", { status: 404, html: html("Not found.") }], ["is an empty shell", { html: "<html><body><div id=\"root\"></div></body></html>" }]])("a page that %s keeps its facts", async (_name, answer) => {
@@ -381,5 +385,33 @@ describe("before a day's page is written, the facts are the site's own today", (
     expect(await lists({ products: [" boiler service"] })).toEqual([["Drain cleaning"], ["Drain cleaning"]]);
     expect(await lists({})).toEqual([["Boiler service", "Drain cleaning"], ["Boiler Service", "Drain cleaning"]]);
     expect(knowledgeBase({ stored, answers: {}, removed: [] })).toEqual(knowledgeBase({ stored, answers: {} }));
+  });
+
+  it.each([["decisions", "site_profile_edits"], ["knowledge", "site_profiles"]])("the %s unread, nothing is handed to the writer", async (_what, table) => {
+    db.unreadable.add(table);
+    await expect(handed()).rejects.toThrow(`stubbed read failure: ${table}`);
+    if (table === "site_profile_edits") await expect(recordedRead("site-1", { passage: FREE_SCAN, url: OFFER })).rejects.toThrow(table);
+  });
+
+  it("one stored page of another shape is dropped alone, and the next build asks about that page only", async () => {
+    const row = db.rows("site_profiles")[0]!, stored = row.knowledge as { pages: { url: string }[] }, warned = vi.spyOn(console, "warn").mockImplementation(() => {});
+    row.knowledge = { ...stored, pages: stored.pages.map((page) => (page.url === HOME ? { ...page, reading: "old" } : page)) };
+    expect(await handed()).toContain(FREE_SCAN);
+    expect(warned.mock.calls).toEqual([[JSON.stringify({ event: "stored_knowledge_dropped", pages: [HOME], kept: 1 })]]);
+    await buildKnowledge(cost, { siteId: "site-1", domain: "example.com" });
+    expect(llmMock.mock.calls.map(([, call]) => call.input.page.url)).toEqual([HOME]);
+  });
+
+  it.each([
+    ["a scan once given away", "ReachKit free scan: see where you stand", "Your scan and first page are free", "A free trial of seven days"],
+    ["a plumber's old check", "Free boiler check", "Book the free boiler check", "Free parking"],
+    ["a German bakery's tasting", "Kostenlose Verkostung", "Kommen Sie zur kostenlosen Verkostung", "Gratis Parkplätze"],
+  ])("a free offer only a side page names may be over, one the home page, the prices or the owner names is not: %s", (_, name, line, other) => {
+    const offering = (offer: string) => ({ name: offer, features: [], prices: [], uses: [] });
+    const pageOf = (url: string, offers: string[]) => ({ url, hash: url, reading: { ...EMPTY, offerings: offers.map(offering) } });
+    const over = (home: string[], prices: string[] = [], said: unknown = {}) => lapsedOffers({ pages: [pageOf(HOME, home), pageOf("https://example.com/pricing", prices), pageOf("https://example.com/tools", [name])], readAt: MONDAY, demoPhrases: [] } as never, said);
+    const [offer, ...more] = over([other]);
+    expect([more.length, offer!.test(line), offer!.test(other)]).toEqual([0, true, false]);
+    for (const stands of [over([name]), over([], [name]), over([], [], { offers: [{ name }] })]) expect(stands).toEqual([]);
   });
 });

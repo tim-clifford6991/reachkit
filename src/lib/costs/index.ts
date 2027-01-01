@@ -27,11 +27,10 @@ export {
   type VendorFailure,
 } from "./refusal";
 
-export type CapName = "FREE" | "DEEP" | "WEEK" | "DRAFT" | "FIRST_PAGE" | "TOOL_FAQ";
+export type CapName = "DEEP" | "WEEK" | "DRAFT" | "FIRST_PAGE" | "TOOL_FAQ";
 
 /** Each cap's figure: what a context refuses a call against, and what `remainingCents()` reads. */
 export const CAP_VALUES: Readonly<Record<CapName, number>> = {
-  FREE: CAPS.FREE_C,
   DEEP: CAPS.DEEP_C,
   WEEK: CAPS.WEEK_C,
   DRAFT: CAPS.DRAFT_C,
@@ -68,9 +67,7 @@ function logCapHit(a: {
 }
 
 export interface CostContext {
-  /** Which ceiling this context runs under. `src/lib/vendors/dataforseo/ai.ts`
-   *  reads it to keep the free path at zero AI Optimization calls (BUILD
-   *  §6.2/§6.3): no compile-time shape tells a free context from a paid one. */
+  /** Which ceiling this context runs under. */
   readonly cap: CapName;
 
   /** Cache-first, ledger-always. `fresh` false means the payload came from
@@ -177,7 +174,7 @@ export async function withCostContext<T>(
     /** Cents of the cap this context may not spend, so a later context on the same row still has them. */
     holdBackCents?: number;
     /** The ledger activity of a context that writes no roll-up and is not a draft's. */
-    activity?: "topup" | "weekly";
+    activity?: "weekly";
   },
   body: (cost: CostContext) => Promise<T>
 ): Promise<T> {
@@ -200,7 +197,7 @@ export async function withCostContext<T>(
   let isDegraded = false;
   // Read now and again before every paid call; `daily.ts` says what an unreadable ledger means.
   const day = await openDayLedger(now());
-  // `null` for a free scan: no customer to charge, and its bounds are checked at the door in `admission.ts`.
+  // `null` where no customer is charged.
   const site: SiteDayLedger | null =
     row.siteId === null ? null : await openSiteDayLedger(row.siteId, now());
   let capHitLogged = false;
@@ -430,7 +427,7 @@ export async function withCostContext<T>(
  *
  *  `costCents` is `null` where the row could not be read — the `"add"`
  *  roll-up raises on that, for the reason its own caller states. `siteId`
- *  is `null` for a row that carries no site (every free scan). A row that
+ *  is `null` for a row that carries no site (a free first page). A row that
  *  could not be read holds every call: it may be the test customer's. */
 async function readScanRow(
   scanId: string
@@ -453,7 +450,7 @@ async function readScanRow(
  *  week's steps keyed to it. An unreadable ledger holds the step, since unknown spend is not room. */
 async function weekSpentCents(scanId: string, row: { costCents: number | null; tier: string | null }): Promise<number> {
   if (row.tier === "weekly") return row.costCents ?? CAPS.WEEK_C;
-  const { data, error } = await dbAdmin().from("fetches").select("cost_cents").eq("scan_id", scanId).in("activity", ["weekly", "topup"]);
+  const { data, error } = await dbAdmin().from("fetches").select("cost_cents").eq("scan_id", scanId).eq("activity", "weekly");
   if (error) {
     console.warn(JSON.stringify({ event: "week_ledger_unreadable", scanId, reason: error.message }));
     return CAPS.WEEK_C;

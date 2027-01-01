@@ -15,7 +15,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { applyEnvFixture } from "../../mail/env-fixture";
 import { sendCalls, sendMock, sendOutcome } from "../../account/send-mock";
-import { setIdentityAuth, setIdentityStore } from "../../stores";
+import { fakeDb, site } from "../../market/changes/harness";
+import { setIdentityAuth, setIdentityStore, setSiteLocaleStore } from "../../stores";
 
 applyEnvFixture();
 
@@ -79,7 +80,7 @@ const { accountCard } = await import("@/lib/account/identity/email-change");
 const { addAccount, memoryIdentityStore, newMemoryIdentity } = await import(
   "../../account/identity/memory-store"
 );
-const { NEW_EMAIL_FIELD, EMAIL_CHANGE_INITIAL } = await import(
+const { NEW_EMAIL_FIELD } = await import(
   "@/app/(account)/app/settings/account-state"
 );
 const { beginEmailChangeAction, signOutAction } = await import(
@@ -151,9 +152,38 @@ describe("REQ-077 c2 — the change is made to the session's own account", () =>
     const theirs = addAccount(state, { email: "theirs@example.com" });
     signIn(mine.id);
 
-    await beginEmailChangeAction(EMAIL_CHANGE_INITIAL, submit("new@example.com"));
+    expect(await beginEmailChangeAction(submit("not an address"))).toBe("settings.account.email-invalid");
+    expect(await beginEmailChangeAction(submit("new@example.com"))).toBeNull();
 
     expect((await accountCard(mine.id))?.pending?.email).toBe("new@example.com");
     expect((await accountCard(theirs.id))?.pending).toBeNull();
   });
+});
+
+// A setting whose read failed is unread, so its card offers no save over the customer's own.
+const failing = vi.hoisted(() => ({ column: "" }));
+const db = fakeDb();
+const client = {
+  from: (table: string) => {
+    const query = (db.client as { from(name: string): { select(columns: string): unknown } }).from(table);
+    const failed = { eq: () => failed, limit: async () => ({ data: null, error: { message: "timeout" } }) };
+    return { ...query, select: (columns: string) => (table === "sites" && columns.startsWith(failing.column) ? failed : query.select(columns)) };
+  },
+};
+vi.mock("@/lib/db", () => ({ dbAdmin: () => client, db: () => client }));
+
+const { readLiveSettingsFacts } = await import("@/app/(account)/app/settings/store");
+const { assembleSettings, readsLanded } = await import("@/app/(account)/app/settings/model");
+
+it.each([["locale", "country, language"], ["writingVoice", "writing_voice"]] as const)("a failed read of %s offers no save and stores nothing", async (read, column) => {
+  setSiteLocaleStore(null);
+  db.seed("sites", [site({ country: "DE", language: "de", writing_voice: "guide" })]);
+  const settings = async () => assembleSettings(await readLiveSettingsFacts({ siteId: "site-1", userId: "user-1", domain: "acme.test", timeZone: "UTC" } as Parameters<typeof readLiveSettingsFacts>[0]));
+  failing.column = "none";
+  const landed = readsLanded(await settings(), read);
+  expect([landed.locale.current, landed.voice.writing]).toEqual(["DE/de", "guide"]);
+  failing.column = column;
+  const unread = await settings();
+  expect(() => readsLanded(unread, read)).toThrow(read);
+  expect(db.writes).toEqual([]);
 });

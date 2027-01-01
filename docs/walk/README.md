@@ -11,7 +11,7 @@ Where it quotes RUNBOOK and they disagree, RUNBOOK is right and this one is stal
 | `docs/walk/watch.md` | the owner | open in a second window for the whole walk |
 | `docs/walk/refund.md` | the owner | after the walk ends |
 | `docs/walk/panel/` | whoever changes market understanding, the knowledge base, rivals, terms, searches or topics (#1304) | `sites.json` is the customer panel; `<date>.json` and `<date>.md` are written by `npm run panel`; not part of the walk |
-| `tests/fixtures/walk/free/` | whoever changes the free scan's score, questions or rivals (#1438) | the kept runs; a new `npm run free-scan` run, and its `--recheck`, write to the gitignored `.review/walk/free/`; not part of the walk |
+| `tests/fixtures/walk/free/` | nobody: kept reports of the old free scan, read by tests | not part of the walk |
 
 ## Readiness — what must be true before the walk starts
 

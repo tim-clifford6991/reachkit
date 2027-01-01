@@ -1,4 +1,5 @@
 // SPEC §5 *The first week*: the free page a buyer read before paying is the first page of their site, stored and never written again.
+import { KNOWN_CONTENT } from "@/lib/config/constants";
 import { dbAdmin } from "@/lib/db";
 import type { FirstPage } from "@/lib/first-page";
 import { leadStore } from "@/lib/mail/leads/store";
@@ -104,14 +105,16 @@ async function topicOf(siteId: string, question: string): Promise<{ id: string; 
 
 /** Whether the customer put the page on their own website themselves, as the newest check read it. A page it no longer found, or one of ours, is none. */
 async function onOwnSite(siteId: string, page: FirstPage): Promise<boolean> {
-  const [{ readSiteProfile }, { readDomainText, readMeasuredText }, { addressKey }, { carries }, { siteDomainOf }] = await Promise.all([import("@/lib/site-profile/store"), import("@/lib/measure/text"), import("@/lib/known-content/ours"), import("@/lib/known-content/match"), import("@/lib/known-content/store")]);
+  const [{ readSiteProfile }, { readDomainText, readMeasuredText }, { addressKey }, { shareIn }, { renderOf }, { siteDomainOf }] = await Promise.all([import("@/lib/site-profile/store"), import("@/lib/measure/text"), import("@/lib/known-content/ours"), import("@/lib/generate/rules/similarity"), import("@/lib/generate/rules/text"), import("@/lib/known-content/store")]);
   const domain = await siteDomainOf(siteId), served = new Set((domain === null ? null : await readSiteProfile(domain))?.inventory.map((row) => addressKey(row.url)));
   if (domain === null || served.size === 0) return false;
   // Before its first check a site has no read of its own; a free scan of the website may.
   const own = await readMeasuredText({ siteId, newest: true, customerOnly: true }), reads = own.length > 0 ? own : await readDomainText(domain, { customerOnly: true });
   // Oldest first, so an address keeps its newest read, as served and as a browser draws it.
   const newest = new Map(reads.map((read) => [`${read.rendered === true} ${addressKey(read.url)}`, read]));
-  return [...newest.values()].some((read) => served.has(addressKey(read.url)) && carries(read.text, page.draft.body_md ?? ""));
+  // Their page carries ours only where its text is there: a title alike is no evidence.
+  const ours = renderOf(page.draft.body_md ?? "");
+  return [...newest.values()].some((read) => served.has(addressKey(read.url)) && shareIn(ours, read.text) >= KNOWN_CONTENT.CARRIED_MIN);
 }
 
 /** The bought page where it is live on the customer's own website, so theirs here began with the next one; else `null`. */

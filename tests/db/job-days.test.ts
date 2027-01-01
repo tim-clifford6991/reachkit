@@ -3,13 +3,10 @@
 //
 // A `db`-project suite (`scripts/live-schema-tests.mjs`), run against `scripts/db-substrate/` in CI's `schema · RLS` gate.
 import { execFile } from "node:child_process";
-import path from "node:path";
 import { promisify } from "node:util";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { DB_HOST, DB_NAME, DB_PASSWORD, DB_PORT, DB_USER, psql, psqlRows } from "./substrate";
+import { DB_HOST, DB_NAME, DB_PASSWORD, DB_PORT, DB_USER, psql, psqlRows, resetSchema, applyMigrations } from "./substrate";
 
-const MIGRATIONS = path.resolve(import.meta.dirname, "../../supabase/migrations");
-const APPLIED = ["00000000000001_baseline.sql", "00000000000002_rls.sql", "20261107120000_jobs_job_days.sql"];
 const SITE = "3f2b6c1e-8a4d-4e7b-9c1a-2d5e6f7a8b9c";
 
 function run(sql: string): void {
@@ -18,10 +15,6 @@ function run(sql: string): void {
 
 function value(sql: string): string | undefined {
   return psqlRows(sql)[0]?.[0];
-}
-
-function resetSchema(): void {
-  run("drop schema public cascade; create schema public; grant usage on schema public to anon, authenticated, service_role;");
 }
 
 /** One session of its own, as service_role, adding `times` invocations to one key. */
@@ -35,7 +28,7 @@ function session(siteId: string | null, times: number): Promise<unknown> {
 
 beforeAll(() => {
   resetSchema();
-  for (const file of APPLIED) psql(["-v", "ON_ERROR_STOP=1", "-f", path.join(MIGRATIONS, file)]);
+  applyMigrations();
 });
 
 afterAll(() => {

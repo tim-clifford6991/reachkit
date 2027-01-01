@@ -8,9 +8,8 @@ import { euros } from "@/lib/account/offer/launch";
 import { placeText } from "@/lib/locale/place";
 import type { StoredReport } from "@/lib/scan/report";
 import { liveSetupStore, siteAddressFor } from "./store";
-import type { PassProgress } from "./progress";
 import type { SetupStore } from "../submit";
-import type { OnboardingStage } from "@/lib/scan/deep/progress";
+import type { DeepPassProgress, OnboardingStage } from "@/lib/scan/deep/progress";
 
 /** The signed-in founder, or §4.3's refusal. `src/middleware.ts` has already refused a request
  * carrying no cookie at all, so the `null` arm is the forged, expired or ended one — answered the
@@ -20,6 +19,7 @@ const currentFounder = cache(async function currentFounder(): Promise<{
   userId: string;
   siteId: string;
   domain: string;
+  homepage: boolean;
 }> {
   const { currentSession } = await import("@/lib/account/identity");
   const session = await currentSession();
@@ -33,8 +33,12 @@ const currentFounder = cache(async function currentFounder(): Promise<{
     userId: session.userId,
     siteId: address?.siteId ?? "",
     domain: address?.domain ?? "",
+    homepage: address?.homepage === true,
   };
 });
+
+/** Whether setup asks about the business, never about a website: it has none. */
+export const setsUpHomepage = async (): Promise<boolean> => (await currentFounder()).homepage;
 
 /** What Site opens on, and the offer lines beside it. */
 export interface SetupScreenModel {
@@ -142,7 +146,7 @@ export const readSetupSiteId = cache(async function readSetupSiteId(): Promise<s
  * the pass as not running rather than latching a deadline against a site
  * that does not exist.
  */
-export const readPassProgress = cache(async function readPassProgress(): Promise<PassProgress> {
+export const readPassProgress = cache(async function readPassProgress(): Promise<DeepPassProgress> {
   const founder = await currentFounder();
   if (founder.siteId === "") return { running: false, degraded: false };
   const { passProgressFor } = await import("@/lib/scan/deep/progress");
@@ -204,18 +208,15 @@ async function placeFor(founder: { siteId: string; domain: string }): Promise<st
 }
 
 /** What the site's own report, else its free page, says of its market. */
-export async function readReportFor(domain: string): Promise<{ category: string | null; corrected: boolean; rivals: readonly string[] } | null> {
+export async function readReportFor(domain: string): Promise<{ category: string | null; rivals: readonly string[] } | null> {
   const report = await storedReportFor(domain);
   if (report === null) {
     const bought = await freePageFor(domain);
-    return bought === null ? null : { category: bought.page.business.category, corrected: false, rivals: [] };
+    return bought === null ? null : { category: bought.page.business.category, rivals: [] };
   }
   const { categoryOf } = await import("@/lib/scan/sections");
-  // A correction's pass measures under the founder's words and stores them here; the profile's own reading may differ.
-  const corrected = report.correctionState === "used" ? report.measuredCategory : null;
   return {
-    category: corrected ?? categoryOf(report.market),
-    corrected: corrected !== null,
+    category: categoryOf(report.market),
     rivals: (report.presence?.rivals ?? []).map((rival) => rival.domain),
   };
 }

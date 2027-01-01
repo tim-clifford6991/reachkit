@@ -24,18 +24,24 @@ const orRetry = (handOff: (subject: string) => Promise<EngineResult>) => async (
 const nothingLeft = async (): Promise<EngineResult> => ({ done: true });
 
 const NIGHT: readonly Obligation[] = Object.freeze([
-  // What the vendors billed, a day and a month, beside the ledger's estimate on the owner's cost page.
+  // What the vendors billed, a day and a month, for `npm run costs` and the credit warning.
   { name: "vendor-days", due: vendorDayReading.due, handOff: orRetry(vendorDayReading.handOff) },
   // The privacy page keeps a hashed network address and its limit counts for two days.
   { name: "hashes", due: () => import("@/lib/limits").then((l) => l.forgetOldHashes()).then(() => []), handOff: nothingLeft },
+  // A customer's Google access is sealed under the root secret, so it is sealed again before a changed root's old one goes.
+  { name: "google-access", due: () => import("@/lib/google/connection").then((g) => g.resealAll()).then(() => []), handOff: nothingLeft },
   // Each job's invocations and CPU a day are kept for a window, then deleted in one statement.
   { name: "job-days", due: jobDaysPrune, handOff: nothingLeft },
-  // Answered re-score runs are kept for a window, then deleted in one statement.
-  { name: "rescore-runs", due: () => import("@/lib/scan/derivation").then((d) => d.rescoreRunsPrune()), handOff: nothingLeft },
   // Raw page html is kept 30 days; the read's cost and its kept facts and text stay.
   { name: "page-html", due: async () => ((await (await import("@/lib/costs/ledger")).prunePageHtml()) ? ["more"] : []), handOff: nothingLeft, batches: HTML_BATCHES },
   // What a visitor gave the free page is kept for the time the privacy page says.
   { name: "free-pages", due: async () => ((await (await import("@/lib/free-page/forget")).forgetExpired(new Date())) ? ["more"] : []), handOff: nothingLeft, batches: FREE_PAGE_BATCHES },
+  // SPEC §3: a customer's own name renews only once they have paid for the year, and never by itself.
+  {
+    name: "name-years",
+    due: () => import("@/lib/account/billing").then((b) => b.namesDue(new Date())),
+    handOff: orRetry(async (name) => (await import("@/lib/account/billing")).keepName(name, new Date())),
+  },
   // SPEC §7: a live hosted page is read on Google every day until it is indexed.
   {
     name: "waiting-pages",

@@ -15,7 +15,6 @@ export const SIGNIN_COPY = Object.freeze({
   "signin.field.label": "Your email",
   "signin.field.placeholder": "you@example.com",
   "signin.submit.label": "Send My Sign-In Link",
-  "signin.new": "No account yet? Scan your site free.",
 
   // SPEC §3: one line for every address, saying nothing about whether it has an account; separate
   // answers would tell a stranger who has one.

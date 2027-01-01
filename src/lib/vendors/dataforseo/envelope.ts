@@ -5,7 +5,7 @@
 //    or the earlier of `VENDOR.stdQueueDeadlineMin` and the caller's `untilMs`, since no between-calls check reaches this wait.
 // 3. The seam mapping: every call runs inside `CostContext.recordFetch` (BUILD §6.5) and never throws. A failure is a row,
 //    never a `null`, because `fetches.payload` is `not null`. A failure and `[]` are both "empty payload", never served from
-//    cache (BUILD §6.4: "an empty payload is always a miss; no negative cache"), except `[]` inside one pass (`sameScan`) or for a rival (`emptyHolds`). Cap-skipped → `unmeasured / not_attempted`,
+//    cache (BUILD §6.4: "an empty payload is always a miss; no negative cache"), except `[]` for an `emptyHolds` call. Cap-skipped → `unmeasured / not_attempted`,
 //    failure → `unmeasured / undeterminable`, rows → `measured`, `[]` → `zero`, billed (§6.6); an empty `ranked_keywords` is `NOT_IN_DATABASE`.
 // 4. What a failure costs: an `http_<n>` or `task_<code>` refusal of a live call or of a `task_post` ran nothing and is
 //    ledgered at 0. Anything else may have been charged (§6.5: "money already spent is always ledgered"), so it is ledgered
@@ -226,10 +226,6 @@ export async function callEndpoint(
    *  poll, which otherwise runs to `VENDOR.stdQueueDeadlineMin`, far past any pass's ceiling. Past it the charged task is
    *  left and only the wait is abandoned. Already past, nothing is posted: a task nobody collects buys no answer. */
   untilMs?: number,
-  /** How long the queue's poll waits between asks — the
-   *  caller's, where somebody is waiting on it. Absent is
-   *  `VENDOR.stdQueuePollIntervalS`. */
-  pollMs?: number,
   /** How deep a SERP is read; absent is the transport's default. */
   depth?: SerpDepth
 ): Promise<VendorOutcome> {
@@ -270,7 +266,7 @@ export async function callEndpoint(
 
   // A slow task never holds a caller past its own ceiling.
   const deadline = Math.min(Date.now() + VENDOR.stdQueueDeadlineMin * MS_PER_MIN, untilMs ?? Number.POSITIVE_INFINITY);
-  return withCharge(await awaitTask(std.taskGet, id, deadline, timeoutMs, pollMs), posted.payload);
+  return withCharge(await awaitTask(std.taskGet, id, deadline, timeoutMs), posted.payload);
 }
 
 /** Polls one accepted task until it completes or `deadline` passes. Every
@@ -279,10 +275,9 @@ async function awaitTask(
   taskGet: (id: string) => string,
   id: string,
   deadline: number,
-  timeoutMs?: number,
-  pollMs?: number
+  timeoutMs?: number
 ): Promise<VendorOutcome> {
-  const interval = pollMs ?? VENDOR.stdQueuePollIntervalS * MS_PER_S;
+  const interval = VENDOR.stdQueuePollIntervalS * MS_PER_S;
   for (;;) {
     // The last look is at the deadline, not an interval and a request's whole bound after it.
     const left = deadline - Date.now();
@@ -368,6 +363,8 @@ export async function ledgered<T>(
     onFailure?: OnVendorFailure;
     onReused?: OnReusedAnswer;
     unusable?: (payload: unknown) => boolean;
+    /** A stored `[]` is served, as `recordFetch` has it. */
+    emptyHolds?: true;
     /** A queued endpoint's free read of a task an earlier ask posted, until the caller's `untilMs`. */
     adopt?: { read: (taskId: string, untilMs: number) => Promise<VendorOutcome>; untilMs?: number };
   }
@@ -403,6 +400,7 @@ export async function ledgered<T>(
     ...(settle ? { settleCents: (p: T[] | VendorFailure) => settle(isVendorFailure(p) ? null : p) } : {}),
     billedCents: () => vendorCents,
     ...(call.unusable ? { unusable: call.unusable } : {}),
+    ...(call.emptyHolds ? { emptyHolds: call.emptyHolds } : {}),
     run: async () => {
       const out = await call.fetch();
       vendorCents = out.vendorCents;
@@ -410,7 +408,7 @@ export async function ledgered<T>(
         reason = out.reason;
         return failureRow(call.source, out);
       }
-      // Billed, so settled at the reservation, and never cached (§6.4), so the next pass asks again.
+      // Billed, so settled at the reservation, and served again only to an `emptyHolds` call (§6.4).
       if (out.noResults === true) return [];
       const rows = call.parse(out.result);
       if (rows === undefined) {
@@ -454,7 +452,7 @@ export async function ledgered<T>(
 /**
  * `ledgered`, for a call whose answer is more than its rows: `ranked_keywords`' `total_count` must be cached with them,
  * or every cache hit would lose it.
- * No rows is stored as `[]`, which only a `sameScan` or `emptyHolds` call is served (§6.6), and read as not in the database, never 0.
+ * No rows is stored as `[]`, which only an `emptyHolds` call is served (§6.6), and read as not in the database, never 0.
  */
 export async function ledgeredWithTotal<T>(
   c: CostContext,
@@ -466,7 +464,6 @@ export async function ledgeredWithTotal<T>(
     fetch: () => Promise<VendorOutcome>;
     parse: (result: unknown) => { rows: T[]; total: number | null } | undefined;
     onFailure?: OnVendorFailure;
-    sameScan?: true;
     emptyHolds?: true;
   }
 ): Promise<Measured<{ rows: readonly T[]; total: number | null }>> {
@@ -483,7 +480,6 @@ export async function ledgeredWithTotal<T>(
     freshnessDays: call.freshnessDays,
     costCents: call.costCents,
     billedCents: () => vendorCents,
-    ...(call.sameScan ? { sameScan: call.sameScan } : {}),
     ...(call.emptyHolds ? { emptyHolds: call.emptyHolds } : {}),
     run: async (): Promise<Payload> => {
       const out = await call.fetch();

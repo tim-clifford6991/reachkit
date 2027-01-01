@@ -22,6 +22,3 @@ export const HOW_FACTS = Object.freeze({
   answerWeeks: ANSWER_RATE_WEEKS,
   hostedDays: HOSTED_RETENTION_DAYS,
 });
-
-/** ReachKit's own content site: pages it wrote and published for itself. */
-export const OWN_PAGES_URL = "https://content.reachkit.app";

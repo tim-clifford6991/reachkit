@@ -5,7 +5,7 @@ import { googleStateOf } from "@/lib/measure/ladder";
 import type { PageReading } from "@/lib/measure/page-reading";
 import { googleWords } from "../../_overview/place-words";
 import { readTiles } from "../../_overview/tiles-provider";
-import { formatShortDay } from "../../_shell/format";
+import { formatShortDay } from "@/lib/presentation/format";
 import { readNextDueOn } from "../../_shell/provider";
 
 interface Asked {
@@ -18,7 +18,7 @@ async function Line(p: Asked): Promise<React.JSX.Element> {
   const [tiles, due] = await Promise.all([readTiles(), readNextDueOn()]);
   const id = tiles?.pages.pages.find((page) => page.draftId === p.draftId)?.id;
   // A version the lists no longer name, or lists that could not be read: the page's own reading speaks.
-  const row = tiles?.google.rows.find((each) => each.id === id) ?? { reading: p.reading, state: googleStateOf(p.reading, false), line: { kind: "unread" as const }, takesTurns: false };
+  const row = tiles?.google.rows.find((each) => each.id === id) ?? { reading: p.reading, state: googleStateOf(p.reading, false), heldWeeks: null, undated: false };
   return <>{googleWords(row, formatShortDay(due, p.timeZone), p.timeZone)}</>;
 }
 

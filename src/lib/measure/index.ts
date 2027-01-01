@@ -1,7 +1,7 @@
 // BUILD §5
 // src/lib/measure/index.ts — `measureDomain`: one domain, read end to end
-// and turned into the four measured quantities plus the on-page facts and
-// the robots policy the verdict rests on. This file orchestrates and maps
+// and turned into the on-page facts, the ranked rows and the robots policy
+// the report rests on. This file orchestrates and maps
 // outcomes to the trichotomy; it computes no formula (`drivers.ts`) and
 // parses no HTML (`parse.ts`).
 //
@@ -13,27 +13,12 @@
 // made once the ceiling is hit: `not_attempted`, never a 0, never an
 // estimate.
 //
-// **Tier changes parameters, never arithmetic.** `tier` is read exactly
-// twice, both as a table lookup: how many ranked rows to buy and how many
-// measured pages Content reads beyond the home and pricing page. No formula, parser or driver differs by
-// tier — the free and paid readings of the same bytes are identical.
-//
 // **No clock.** Every figure this file computes carries one date, the caller's `at`: the moment the
 // pass started. It was the home document's `readAt`, so a pass served a stored read wore the day of
 // that read, not its own. The same bytes measured twice under one `at` still serialise
 // byte-identically, and every value under one verdict shares one `at` (`verdict.ts` asserts exactly
 // that). The home page's own facts keep the date the page was read. The only `new Date(…)` calls
 // here revive an ISO string a stored outcome carried.
-//
-// **`searchPresence` and `aiPresence` are `not_attempted` here, by design.**
-// SearchPresence is the presence card's page-one share, so it waits for the
-// same SERPs. BUILD §5's AIPresence
-// is a rate over the twelve questions' SERPs, and the twelve are derived
-// (§6.7) from the profile of the text this call has only just read — no
-// arm of this signature reaches them. The pipeline fills the field from
-// `aiPresenceOf` (`drivers.ts`) over SERPs it has already bought, then
-// hands the completed `Drivers` to `verdictOf`. Buying a SERP here would
-// spend the free path's ceiling twice on the same rows (§6.4).
 import { marketsServed, readLocale, type Locale, type ResolvedLocale } from "@/lib/locale";
 import { listingLocaleOf } from "@/lib/locale/listing";
 import { readPlaceSignals, type PlaceSignals } from "@/lib/locale/place";
@@ -49,42 +34,18 @@ import { rankedKeywords } from "@/lib/vendors/dataforseo";
 import type { RankedResult, RankedRow } from "@/lib/vendors/dataforseo/types";
 import { blankHomeOf, listingWanted, type BlankHome } from "./blank-page";
 import { BOT_PROTECTION, challengeOf, HOME_TIMEOUT, notTheSiteOf, type ProtectionVendor } from "./challenge";
-import { answerabilityOf, foundationsOf, ownRankedOf } from "./drivers";
+import { ownRankedOf } from "./drivers";
 import { measured, measuredZero, unmeasured, type Measured } from "./measured";
 import { OWN_FETCH_OPTS, isStoredDocument, recordOwnPage, toStoredDocument, type StoredDocument } from "./own-fetch";
 import type { OnPageFacts } from "./parse";
 import { outcomeOf } from "./partition";
 import { pageTextWithoutExamples } from "./prose";
-import { contentOf, detectPricingUrl, homeUrlOf, measuredPagesOf, readOf, stampedAt, type Tier } from "./pages";
-import type { Drivers } from "./score";
+import { detectPricingUrl, homeUrlOf, readOf, stampedAt } from "./pages";
 
-export type { Drivers } from "./score";
-export {
-  aiPresenceOf,
-  aiSampleOf,
-  classifyReferences,
-  searchPresenceOf,
-} from "./drivers";
+export { classifyReferences } from "./drivers";
 export { type OnPageFacts } from "./parse";
 export type { Measured } from "./measured";
 export { type ProtectionVendor } from "./challenge";
-
-export type { Tier } from "./pages";
-
-/** The one place `tier` is read: three parameter tables. Free buys the free row count, measures the
- * home and the detected pricing page only, and gives up on a slow home page sooner; the paid tiers
- * buy the paid row count, measure up to the battery's page cap beyond them, and wait the fetcher's
- * own time for the home page. */
-const RANKED_ROWS_BY_TIER: Readonly<Record<Tier, 50 | 100 | 300>> = Object.freeze({
-  free: PRICE_BOOK.RANKED_FREE_ROWS,
-  deep: PRICE_BOOK.RANKED_PAID_ROWS,
-  weekly: PRICE_BOOK.RANKED_PAID_ROWS,
-});
-const HOME_READ_MS_BY_TIER: Readonly<Record<Tier, number | undefined>> = Object.freeze({
-  free: SLOW_HOME.FREE_READ_MS,
-  deep: undefined,
-  weekly: undefined,
-});
 
 /** The three seams this file crosses, as a port record so a test can
  * double them at the module boundary without a network, a database or a
@@ -97,7 +58,7 @@ export interface MeasurePorts {
   readRobots: (origin: string) => Promise<RobotsPolicy | { ok: false; reason: string }>;
   rankedKeywords: (
     c: CostContext,
-    a: { domain: string; rows: 50 | 100 | 300; locale: Locale; listing?: boolean; onFailure?: (failure: VendorFailure) => void }
+    a: { domain: string; rows: 100 | 300; locale: Locale; listing?: boolean; onFailure?: (failure: VendorFailure) => void }
   ) => Promise<Measured<RankedResult>>;
   /** The vendor's rendered read (SPEC §6), asked once for a home page whose plain read was a
    * bot-protection page (SPEC §2). Absent, it is not asked. */
@@ -156,7 +117,6 @@ async function readDocument(
   ports: MeasurePorts,
   url: string,
   windowDays: number = CACHE_WINDOWS_D.own,
-  timeoutMs?: number,
   home = false
 ): Promise<DocumentRead> {
   // Kept beside the ledgered refusal, which stores no date, so its `readAt` can date the `unmeasured` arm.
@@ -165,9 +125,7 @@ async function readDocument(
     cacheKey: url,
     freshnessDays: windowDays,
     run: async () => {
-      // A caller's own time bounds the whole read, every form of the address in it: the robots check before the page waits on the signal alone.
-      const opts = timeoutMs === undefined ? OWN_FETCH_OPTS : { ...OWN_FETCH_OPTS, timeoutMs, signal: AbortSignal.timeout(timeoutMs) };
-      const ask = (at: string) => ports.fetchDocument(at, opts);
+      const ask = (at: string) => ports.fetchDocument(at, OWN_FETCH_OPTS);
       const { outcome, openedAt } = home ? await openSite(url, ask) : { outcome: await ask(url) };
       if (outcome.ok) return toStoredDocument(outcome, openedAt);
       stash.failure = outcome;
@@ -210,7 +168,7 @@ async function readHomeAgain(c: CostContext, ports: MeasurePorts, first: Documen
   let again: DocumentRead | null = null;
   if (waitMs <= HOME_RETRY.MAX_WAIT_MS) {
     if (waitMs > 0) await sleep(waitMs);
-    again = await readDocument(c, ports, first.url, 0, undefined, true); // a window of none: the answer just stored is not served back
+    again = await readDocument(c, ports, first.url, 0, true); // a window of none: the answer just stored is not served back
     if (again.error === null && !(again.facts.kind === "unmeasured" && again.facts.reason === "not_attempted")) return again;
   }
   const last = again?.error ?? error;
@@ -251,12 +209,11 @@ export interface DomainMeasurement extends BlankHome {
   answersAt?: string;
   /** The home address on the website's other name, where that alone answered (`openSite`). */
   openedAt?: string;
-  drivers: Drivers;
   /** The rendered text of the documents this call read. Handed over rather than re-fetched: BUILD
    * §6.7 step 1 derives the business profile "from the fetched home + pricing pages", and this
    * call is the one that fetched them — a second read of the customer's own server for text
    * already in hand is exactly what §6.4's never-pull list forbids. Whole, as the measurement read
-   * it: the profile prompt bounds its own copy (`PROFILE_INPUT_MAX_CHARS`), never this. `null`
+   * it: the brief's prompt bounds its own copy (`EVIDENCE_BOUNDS`), never this. `null`
    * where the document was not read. */
   text: { home: string | null; pricing: string | null };
   /** The home document's facts — `unmeasured` when it could not be read,
@@ -311,8 +268,7 @@ export interface DomainMeasurement extends BlankHome {
 }
 
 /** Reads a domain — home document, detected pricing page, robots policy, the customer's own ranked
- * rows — and returns BUILD §5's four measured quantities with the facts
- * the verdict rests on. Never throws for a domain that cannot be read:
+ * rows — and returns the facts the verdict rests on. Never throws for a domain that cannot be read:
  * every failure is an `unmeasured` arm with its reason.
  *
  * The home document is read first and alone — everything else depends on whether it could be read
@@ -324,14 +280,13 @@ export async function measureDomain(
     /** The date of the pass, which every figure it computes carries: the moment it started, never
      * the age of a stored read. */
     at: Date;
-    tier: Tier;
     /** The site's stored country and language: the founder's answer at setup, which wins over
-     * anything read. Absent on a free scan and on a site that has not answered, which are read
+     * anything read. Absent on a site that has not answered, which is read
      * from the address and the home document. */
     locale?: Locale;
     /** SPEC §6: how old a stored read may be and still be this pass's own, so a weekly pass is
-     * served no read from the week before. Narrows the own window for the documents and the ranked
-     * rows; never widens it. Absent, the window is `CACHE_WINDOWS_D.own` as before. */
+     * served no read from the week before. Narrows the own window for the documents;
+     * never widens it. Absent, the window is `CACHE_WINDOWS_D.own` as before. */
     ownWindowDays?: number;
     /** A paying pass (R11): where the locale was guessed and the listing
      *  reads as another supported country, the ranked rows are bought again
@@ -347,9 +302,8 @@ export async function measureDomain(
   const at = a.at;
   // 1. The home document. Its facts keep its own `readAt`, which is how
   //    `src/lib/scan/challenged.ts` finds the read a report was measured from. An error or
-  //    rate-limit answer is asked once more. A free pass gives up on it sooner, so a slow site's
-  //    rendered read and its listing still fit the stage.
-  const plain = await readHomeAgain(c, ports, await readDocument(c, ports, homeUrl, windowDays, HOME_READ_MS_BY_TIER[a.tier], true));
+  //    rate-limit answer is asked once more.
+  const plain = await readHomeAgain(c, ports, await readDocument(c, ports, homeUrl, windowDays, true));
   // What is read beside the home page is asked for where that opened; the ledger keeps one key for it.
   const siteUrl = plain.openedAt ?? homeUrl;
   // 1'. A bot-protection page in its place: the vendor's browser is asked
@@ -385,12 +339,6 @@ export async function measureDomain(
     logDriver("home_refused", { domain: a.domain, refusal: home.refusal });
     const robots = unmeasured<RobotsPolicy>("not_attempted", at);
     return {
-      drivers: {
-        foundations: foundationsOf({ onPage, robots, at }),
-        answerability: answerabilityOf({ pages: [onPage], at }),
-        searchPresence: unmeasured("not_attempted", at),
-        aiPresence: unmeasured("not_attempted", at),
-      },
       text: { home: null, pricing: null },
       onPage,
       pricing: null,
@@ -431,9 +379,8 @@ export async function measureDomain(
     try {
       const ranked = await ports.rankedKeywords(c, {
         domain: a.domain,
-        rows: RANKED_ROWS_BY_TIER[a.tier],
+        rows: PRICE_BOOK.RANKED_PAID_ROWS,
         locale,
-        ...(a.ownWindowDays === undefined ? {} : { windowDays }),
         ...listingWanted({ unread: (plain.protection !== null && drawn === null) || slow, html: home.html }),
         onFailure: (failure) => {
           heard.failure = failure;
@@ -475,8 +422,6 @@ export async function measureDomain(
   // of the four is the ranked rows, the other three being own-document
   // reads ledgered at zero cents, which cannot move a cap whatever order
   // they run in.
-  //
-  // The site's measured pages are read after its crawl (`withMeasuredPages`).
   const [pricingRead, robots, presence] = await Promise.all([
     pricingUrl === null ? Promise.resolve(null) : readDocument(c, ports, pricingUrl, windowDays),
 
@@ -539,23 +484,7 @@ export async function measureDomain(
     }
   }
 
-  // 6. The four measured quantities.
-  const drivers: Drivers = {
-    foundations: foundationsOf({ onPage, robots, at }),
-    answerability: contentOf({ onPage, pricing: pricing?.facts ?? null, pages: [], at }),
-    searchPresence: unmeasured("not_attempted", at), // filled by the pipeline from the presence card
-    aiPresence: unmeasured("not_attempted", at), // filled by the pipeline from `aiPresenceOf` — see the header
-  };
-  logDriver("drivers_measured", {
-    domain: a.domain,
-    foundations: drivers.foundations.kind,
-    answerability: drivers.answerability.kind,
-    searchPresence: drivers.searchPresence.kind,
-    aiPresence: drivers.aiPresence.kind,
-  });
-
   return {
-    drivers,
     text: { home: home.html === null ? null : pageTextWithoutExamples(home.html), pricing: pricingHtml === null ? null : pageTextWithoutExamples(pricingHtml) },
     onPage,
     pricing,
@@ -573,26 +502,4 @@ export async function measureDomain(
     ...guarded,
     ...blankHomeOf(home.html),
   };
-}
-
-/** The measurement with Content read again over its site's measured pages:
- *  `pages` as `measuredPagesOf` caps them, read one at a time, because they
- *  are one server and twenty-five at once is no load to put on it. A site
- *  whose home was not read, or a tier that measures no page beyond it, is
- *  returned as it was. */
-export async function withMeasuredPages(
-  c: CostContext,
-  a: { measurement: DomainMeasurement; domain: string; tier: Tier; at: Date; pages: readonly string[]; ownWindowDays?: number },
-  ports: MeasurePorts = DEFAULT_PORTS
-): Promise<DomainMeasurement> {
-  const m = a.measurement;
-  if (m.homeRefusal !== null || m.onPage.kind === "unmeasured") return m;
-  const urls = measuredPagesOf({ tier: a.tier, domain: a.domain, pricingUrl: m.pricing?.url ?? null, pages: a.pages });
-  if (urls.length === 0) return m;
-  const windowDays = a.ownWindowDays === undefined ? CACHE_WINDOWS_D.own : Math.min(CACHE_WINDOWS_D.own, a.ownWindowDays);
-  const pages: Measured<OnPageFacts>[] = [];
-  for (const url of urls) pages.push(stampedAt((await readDocument(c, ports, url, windowDays)).facts, a.at));
-  const answerability = contentOf({ onPage: m.onPage, pricing: m.pricing?.facts ?? null, pages, at: a.at });
-  logDriver("measured_pages", { domain: a.domain, pages: urls.length, read: pages.filter((p) => p.kind !== "unmeasured").length });
-  return { ...m, drivers: { ...m.drivers, answerability } };
 }

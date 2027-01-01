@@ -5,6 +5,7 @@
 //   npm run costs                         # today and the last 7 days
 //   npm run costs -- --stored             # no fresh vendor reading first
 //   npm run costs -- --ledger <file>      # production spend from a file
+//   npm run costs -- --customers <file>   # and each customer's 30 days, from a file
 //   npm run costs -- --env-file <file> --log <file> --snapshots <file>
 //
 // Billed (what the vendors say, `scripts/vendor-snapshot.mjs`) beside
@@ -17,12 +18,12 @@
 //
 // Production spend is read from the database when the env file holds a real
 // `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY`. Where it does not,
-// `--ledger <file>` takes the rows as JSON instead; `docs/RUNBOOK.md` §8 has
-// the query that makes the file.
+// `--ledger <file>` takes the rows as JSON instead. `docs/RUNBOOK.md` §8 has
+// the query that makes each file.
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import process from "node:process";
-import { createServer } from "vite";
+import { loadTs } from "./local-run.mjs";
 import { readSpend, spendLogPath } from "./spend-log.mjs";
 import { appendSnapshot, DEFAULT_ENV_FILE, readKeys, readSnapshots, snapshotPath, takeSnapshot, vercelToken } from "./vendor-snapshot.mjs";
 
@@ -51,32 +52,21 @@ function ledgerFromFile(file) {
 /** The paid `fetches` rows of the eight days, read as the service role. */
 async function ledgerFromDatabase(keys, now) {
   const since = new Date(Date.parse(`${now.toISOString().slice(0, 10)}T00:00:00.000Z`) - 7 * DAY_MS).toISOString();
-  const read = async (withBilled) => {
-    const rows = [];
-    for (let from = 0; ; from += PAGE) {
-      const url = new URL(`${keys.SUPABASE_URL.replace(/\/$/, "")}/rest/v1/fetches`);
-      url.searchParams.set("select", withBilled ? "source,cost_cents,billed_cents,created_at" : "source,cost_cents,created_at");
-      url.searchParams.set("created_at", `gte.${since}`);
-      if (withBilled) url.searchParams.set("or", "(cost_cents.gt.0,billed_cents.gt.0)");
-      else url.searchParams.set("cost_cents", "gt.0");
-      url.searchParams.set("order", "created_at.asc,id.asc");
-      const response = await fetch(url, {
-        headers: { apikey: keys.SUPABASE_SERVICE_ROLE_KEY, Authorization: `Bearer ${keys.SUPABASE_SERVICE_ROLE_KEY}`, Range: `${from}-${from + PAGE - 1}` },
-        signal: AbortSignal.timeout(20_000),
-      });
-      if (!response.ok) throw new Error(`HTTP ${response.status} ${(await response.text()).slice(0, 200)}`);
-      const page = await response.json();
-      rows.push(...page);
-      if (page.length < PAGE) return rows;
-    }
-  };
-  let rows;
-  try {
-    rows = await read(true);
-  } catch (error) {
-    // The migration that adds `billed_cents` may not be applied yet.
-    if (!String(error?.message).includes("billed_cents")) throw error;
-    rows = await read(false);
+  const rows = [];
+  for (let from = 0; ; from += PAGE) {
+    const url = new URL(`${keys.SUPABASE_URL.replace(/\/$/, "")}/rest/v1/fetches`);
+    url.searchParams.set("select", "source,cost_cents,billed_cents,created_at");
+    url.searchParams.set("created_at", `gte.${since}`);
+    url.searchParams.set("or", "(cost_cents.gt.0,billed_cents.gt.0)");
+    url.searchParams.set("order", "created_at.asc,id.asc");
+    const response = await fetch(url, {
+      headers: { apikey: keys.SUPABASE_SERVICE_ROLE_KEY, Authorization: `Bearer ${keys.SUPABASE_SERVICE_ROLE_KEY}`, Range: `${from}-${from + PAGE - 1}` },
+      signal: AbortSignal.timeout(20_000),
+    });
+    if (!response.ok) throw new Error(`HTTP ${response.status} ${(await response.text()).slice(0, 200)}`);
+    const page = await response.json();
+    rows.push(...page);
+    if (page.length < PAGE) break;
   }
   return rows.map((row) => ({ day: new Date(row.created_at).toISOString().slice(0, 10), source: String(row.source), cents: number(row.cost_cents) ?? 0, billed: number(row.billed_cents) }));
 }
@@ -105,21 +95,16 @@ async function main() {
   }
 
   const spendFile = flag("--log", spendLogPath());
-  const server = await createServer({
-    configFile: false,
-    root: ROOT,
-    appType: "custom",
-    logLevel: "error",
-    server: { middlewareMode: true, hmr: false, watch: null },
-    resolve: { alias: [{ find: /^@\//, replacement: `${path.join(ROOT, "src")}/` }] },
-  });
+  const { module: report, close } = await loadTs(ROOT, "/scripts/costs/report.ts");
   try {
-    const { reconcile, render } = await server.ssrLoadModule("/scripts/costs/report.ts");
+    const { reconcile, render, renderCustomers } = report;
     const spend = readSpend(spendFile);
     console.log(`${spendFile}: ${spend.length} paid calls recorded; ${snapshotFile}: ${snapshots.length} vendor readings\n`);
     console.log(render(reconcile({ spend, ledger, snapshots, adminKey: keys.ANTHROPIC_ADMIN_KEY !== undefined, now })));
+    const customersFile = flag("--customers", null);
+    if (customersFile !== null) console.log(`\n${renderCustomers(JSON.parse(readFileSync(customersFile, "utf8")), now)}`);
   } finally {
-    await server.close();
+    await close();
   }
 }
 

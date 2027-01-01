@@ -113,8 +113,8 @@ const schema = z.object({
   // needs it, and the middleware ignores it on production and when it names
   // the app's own host.
   HOSTED_TEST_HOST: z.string().min(1).optional(),
-  // The key that reads Anthropic's cost report, so the owner's cost page
-  // shows what the model was billed beside what was estimated. The key the
+  // The key that reads Anthropic's cost report, so `vendor_days`
+  // holds what the model was billed beside what was estimated. The key the
   // product calls the model with cannot read it. `.optional()`: without it AI
   // spend is shown as estimated, and nothing else changes.
   ANTHROPIC_ADMIN_KEY: z.string().min(1).optional(),
@@ -130,6 +130,15 @@ const schema = z.object({
   // the ladder shows only the steps ReachKit can prove from its own rows
   // (`src/lib/vendors/gsc`).
   GOOGLE_SEARCH_CONSOLE_KEYS: z.string().min(1).optional(),
+  // The Google sign-in a founder connects their own account with. `.optional()`: without both, no connection is drawn or read.
+  GOOGLE_OAUTH_CLIENT_ID: z.string().min(1).optional(),
+  GOOGLE_OAUTH_CLIENT_SECRET: z.string().min(1).optional(),
+  // Whether customers may connect Search Console. `.optional()`: absent is closed, until Google has verified the sign-in.
+  GOOGLE_SEARCH_CONSOLE_OPEN: z.stringbool().optional(),
+  // Whether customers may connect their Business Profile. `.optional()`: absent is closed, until Google has also granted API access.
+  GOOGLE_BUSINESS_PROFILE_OPEN: z.stringbool().optional(),
+  // The one account of ours that may connect while either is closed, for Google's review.
+  GOOGLE_REVIEW_ACCOUNT: z.email().optional(),
   // The live demo's site: ReachKit's own domain. `.optional()`: unset, only the demo fails, never the boot.
   DEMO_DOMAIN: z.string().min(1).optional(),
 });
@@ -166,6 +175,8 @@ const SERVER_ONLY_KEYS = [
   "BOX_TRIGGER_SECRET",
   // A service-account key that acts on every verified host.
   "GOOGLE_SEARCH_CONSOLE_KEYS",
+  // With a founder's refresh token it reads their Search Console and their Business Profile.
+  "GOOGLE_OAUTH_CLIENT_SECRET",
 ] as const satisfies readonly (keyof Env)[];
 
 const serverOnlyKeySet: ReadonlySet<string> = new Set(SERVER_ONLY_KEYS);

@@ -49,16 +49,16 @@ afterEach(() => {
 describe("BUILD §12 — one send, one request", () => {
   it("sends and reports the vendor's own id", async () => {
     await expect(
-      sendEmail({ event: "e", kind: "report", to: "reader@example.com", subject: f.HEADING_KEY, blocks: [f.HEADING] })
+      sendEmail({ event: "e", kind: "first-page", to: "reader@example.com", subject: f.HEADING_KEY, blocks: [f.HEADING] })
     ).resolves.toEqual({ sent: true, id: "vendor-1" });
     expect(requests).toHaveLength(1);
   });
 
   it("passes composeMail's two bodies to the vendor unchanged", async () => {
     const blocks = [f.HEADING, f.stat(f.num(3))];
-    await sendEmail({ event: "e", kind: "report", to: "reader@example.com", subject: f.HEADING_KEY, blocks });
+    await sendEmail({ event: "e", kind: "first-page", to: "reader@example.com", subject: f.HEADING_KEY, blocks });
 
-    const composed = await composeMail({ kind: "report", subject: f.HEADING_KEY, blocks });
+    const composed = await composeMail({ kind: "first-page", subject: f.HEADING_KEY, blocks });
     expect(requests[0]?.html).toBe(composed.html);
     expect(requests[0]?.text).toBe(composed.text);
     expect(requests[0]?.subject).toBe(composed.subject);
@@ -69,7 +69,7 @@ describe("BUILD §12 — one send, one request", () => {
     // whose sentence the owner has not written yet (asserted below).
     const blocks = [f.HEADING, f.stat(f.missing<number>()), f.stat(f.num(0))];
     await expect(
-      sendEmail({ event: "e", kind: "report", to: "reader@example.com", subject: f.HEADING_KEY, blocks })
+      sendEmail({ event: "e", kind: "first-page", to: "reader@example.com", subject: f.HEADING_KEY, blocks })
     ).resolves.toEqual({ sent: true, id: "vendor-1" });
     expect(requests[0]?.text).toContain("0");
   });
@@ -77,7 +77,7 @@ describe("BUILD §12 — one send, one request", () => {
   it("maps a permanent vendor rejection to reason 'vendor' that is not retriable", async () => {
     vendorReturns(422, "");
     await expect(
-      sendEmail({ event: "e", kind: "report", to: "reader@example.com", subject: f.HEADING_KEY, blocks: [f.HEADING] })
+      sendEmail({ event: "e", kind: "first-page", to: "reader@example.com", subject: f.HEADING_KEY, blocks: [f.HEADING] })
     ).resolves.toEqual({ sent: false, reason: "vendor", retriable: false });
   });
 
@@ -86,7 +86,7 @@ describe("BUILD §12 — one send, one request", () => {
       throw new Error("socket refused");
     });
     await expect(
-      sendEmail({ event: "e", kind: "report", to: "reader@example.com", subject: f.HEADING_KEY, blocks: [f.HEADING] })
+      sendEmail({ event: "e", kind: "first-page", to: "reader@example.com", subject: f.HEADING_KEY, blocks: [f.HEADING] })
     ).resolves.toEqual({ sent: false, reason: "vendor", retriable: true });
   });
 
@@ -131,7 +131,7 @@ describe("the stop control reaches the inbox as well as the reader", () => {
 
   it("a mail carrying a stop control sends the one-click address as the header", async () => {
     await sendEmail({ event: "e",
-      kind: "report",
+      kind: "first-page",
       to: "reader@example.com",
       subject: f.HEADING_KEY,
       blocks: [f.HEADING],
@@ -145,7 +145,7 @@ describe("the stop control reaches the inbox as well as the reader", () => {
 
   it("the header is the one-click endpoint, never the page the reader lands on", async () => {
     await sendEmail({ event: "e",
-      kind: "report",
+      kind: "first-page",
       to: "reader@example.com",
       subject: f.HEADING_KEY,
       blocks: [f.HEADING],

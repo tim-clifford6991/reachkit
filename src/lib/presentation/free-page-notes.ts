@@ -1,5 +1,6 @@
 // SPEC §2 — where each part of a written free page came from, as `/first-page/{leadId}` draws it.
 import { hostOf } from "@/lib/host";
+import { formatCount } from "@/lib/presentation/format";
 import type { CopyKey } from "@/lib/presentation/copy";
 import type { FreePageSection } from "@/lib/scan/report";
 
@@ -26,7 +27,7 @@ export function freePageNotes(section: FreePageSection | null, headings: readonl
   if (section == null || built === undefined || !built.some((entry) => entry.from.length > 0)) return null;
   if (built.length !== headings.length || !built.every((entry, i) => entry.heading === headings[i])) return null;
   return (heading) => {
-    if (heading === null) return [{ kind: "line", text: "first-page.note.search", vars: { search: section.target.keyword, volume: section.target.volume.toLocaleString("en-US") } }];
+    if (heading === null) return [{ kind: "line", text: "first-page.note.search", vars: { search: section.target.keyword, volume: formatCount(section.target.volume) } }];
     const from = built.find((entry) => entry.heading === heading)?.from ?? [];
     if (from.length === 0) return [{ kind: "line", text: "first-page.note.none" }];
     const rest = from.length - NOTE_PAGES;

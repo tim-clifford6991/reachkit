@@ -5,9 +5,8 @@ import { describe, expect, it } from "vitest";
 import type { CostContext } from "@/lib/costs";
 import { measureDomain, type MeasurePorts } from "@/lib/measure";
 import { measured } from "@/lib/measure/measured";
-import { marketReadingOf, readNeeds } from "@/lib/scan/pass/market";
-import { freshSections, type StageArgs } from "@/lib/scan/pass/sections";
-import { passParameters } from "@/lib/scan/pass/tier";
+import { marketReadingOf } from "@/lib/scan/pass/market";
+import type { StageArgs } from "@/lib/scan/pass/sections";
 import type { RankedResult, RankedRow } from "@/lib/vendors/dataforseo/types";
 
 const DOMAIN = "bettys.co.uk";
@@ -31,7 +30,7 @@ async function readingOf(html: string, ranked: readonly RankedRow[]) {
     readRobots: async () => ({ ok: false, reason: "not read here" }),
     rankedKeywords: async (_c, a) => (bought.push(a.listing), measured<RankedResult>({ rows: [...ranked], total: ranked.length }, AT)),
   };
-  const measurement = await measureDomain(cost, { domain: DOMAIN, at: AT, tier: "free" }, ports);
+  const measurement = await measureDomain(cost, { domain: DOMAIN, at: AT }, ports);
   const args = { domain: DOMAIN, sections: { marketThin: null } } as unknown as StageArgs;
   return { read: marketReadingOf(args, measurement), bought, thin: args.sections.marketThin };
 }
@@ -49,21 +48,4 @@ describe("what the profile call reads of a home page", () => {
     expect(read).toBeNull();
     expect(thin).toBe("few_ranked_searches");
   });
-});
-
-it("a pass buys the rows of at most two needs, none it holds and none where the purse holds only its questions", async () => {
-  const pass = async (remaining: number) => {
-    const bought: string[] = [];
-    const recordFetch = async (call: { cacheKey: string; mayBuy: () => boolean }) => {
-      const seed = call.cacheKey.split("|")[0]!, held = seed === "need 1";
-      if (!held && !call.mayBuy()) return { skipped: "cap" };
-      if (!held) bought.push(seed);
-      return { payload: [{ keyword: `${seed} row`, searchVolume: 50 }], fresh: !held, costCents: 0, storedAt: null };
-    };
-    const sections = { ...freshSections(AT), market: { needs: [1, 2, 3, 4].map((n) => ({ term: `need ${n}`, volume: 0 })) } };
-    await readNeeds({ parameters: passParameters("weekly", false), cost: { ...cost, recordFetch }, sections, bounds: { stopNow: () => null, remainingCents: () => remaining } } as unknown as StageArgs, 0);
-    return { bought, read: sections.needRows.filter((need) => need.rows.length > 0).map((need) => need.need) };
-  };
-  expect(await pass(20)).toEqual({ bought: ["need 2", "need 3"], read: ["need 1", "need 2", "need 3"] });
-  expect(await pass(17)).toEqual({ bought: [], read: ["need 1"] });
 });

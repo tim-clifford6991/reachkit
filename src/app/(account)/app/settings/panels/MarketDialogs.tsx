@@ -106,7 +106,7 @@ export function DomainDialog(p: { domain: string; words: BusinessWords }): React
 }
 
 /** `overridden`: the founder set this market; else its dialog says it is read from the site. */
-export function CategoryDialog(p: { label: string; category: string; overridden: boolean; words: BusinessWords }): React.JSX.Element {
+export function CategoryDialog(p: { label: string; category: string; overridden: boolean; ours: boolean; words: BusinessWords }): React.JSX.Element {
   const w = p.words;
   return (
     <EditDialog
@@ -117,7 +117,7 @@ export function CategoryDialog(p: { label: string; category: string; overridden:
       words={w}
     >
       <TextField name={MARKET_CATEGORY_FIELD} label={p.label} value={p.category} />
-      <p className={CARD_LEAD}>{w[p.overridden ? "settings.market.overridden" : "settings.market.consequence.market"]}</p>
+      {p.ours ? null : <p className={CARD_LEAD}>{w[p.overridden ? "settings.market.overridden" : "settings.market.consequence.market"]}</p>}
     </EditDialog>
   );
 }
@@ -128,8 +128,6 @@ export function WhereDialog(p: {
   place: string | null;
   locale: SettingsModel["locale"];
   unplaced: string | null;
-  /** How many other markets the site declares. */
-  alsoServes: number | undefined;
   words: BusinessWords;
 }): React.JSX.Element {
   const w = p.words;
@@ -142,7 +140,7 @@ export function WhereDialog(p: {
       words={w}
     >
       <WhereFields place={p.place} locale={p.locale} unplaced={p.unplaced} words={w} />
-      <AlsoServesNote n={p.alsoServes} words={w} />
+      <AlsoServesNote n={p.locale.alsoServes} words={w} />
       <p className={CARD_LEAD}>{w["settings.market.where.results"]}</p>
     </EditDialog>
   );

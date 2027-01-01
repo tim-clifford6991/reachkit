@@ -104,7 +104,7 @@ export const GUARD_FNS: Readonly<Record<GuardId, (c: GuardContext) => Promise<bo
       return c.deps.rule.becomesPublishable(c.draft, c.at);
     },
 
-    /** A refusal takes no edge, so a held page keeps its state and `publishable_since` and resumes in order. */
+    /** A refusal takes no edge, so a held page keeps its state and its date. */
     async reachkit_not_stopped(c: GuardContext): Promise<boolean> {
       return !(await c.deps.reachKitStopped(c.draft.siteId));
     },

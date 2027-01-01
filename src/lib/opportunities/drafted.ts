@@ -6,39 +6,18 @@
 // While the newest draft on a topic is one the checks stopped, the commit plans it again only once what that draft's
 // research read has changed (`newestStop`). The founder's passing edit queues the row as any written draft does, and
 // Skip rests it `TOPIC_REST_DAYS`.
-//
-// A page drafted folds its open repeats (SPEC §6): every open Write or Earn row of the same topic, by the stored top
-// tens, the cluster key or an absorbed search, is dismissed into it, so a week never drafts one question twice.
 import { TOPIC_REST_DAYS } from "@/lib/config/constants";
 import { DAY_MS, nextDueAfter } from "@/lib/scan/weekly/week";
 import { hostOf } from "@/lib/host";
 import { canonicalUrl } from "@/lib/measure/page-reading";
 import { isWritingStop } from "@/lib/publish/record/needs-you";
-import { nearRepeatsOf, queryKey, sameTopic } from "./cluster";
-import { readOpportunity } from "./row";
+import { queryKey, sameTopic } from "./cluster";
 import { opportunityStore } from "./store";
 import type { Opportunity, StoppedInputs } from "./types";
 
-/** A draft that passed now exists for this opportunity: it leaves the open set, and takes its open repeats with it. */
+/** A draft that passed now exists for this opportunity: it leaves the open set. */
 export async function queueForDraft(opportunityId: string): Promise<void> {
-  const store = opportunityStore();
-  await store.markQueued(opportunityId);
-  const row = await store.byId(opportunityId);
-  if (row === null || row.family === "fix") return;
-  const page = readOpportunity(row);
-  const open = (await store.openRankable(page.siteId)).map(readOpportunity);
-  const topTens = await store.topTens([...new Set([page.scanId, ...open.map((o) => o.scanId)])]);
-  const repeats = nearRepeatsOf(page, open, topTens);
-  if (repeats.length === 0) return;
-  const own = page.targetQuery === null ? null : page.targetQuery.trim().toLowerCase();
-  const absorbed = new Set(page.absorbedQueries);
-  for (const repeat of repeats) {
-    await store.markDismissed(repeat.id);
-    for (const query of [repeat.targetQuery, ...repeat.absorbedQueries]) {
-      if (query !== null && query.trim().toLowerCase() !== own) absorbed.add(query);
-    }
-  }
-  if (page.clusterKey !== null) await store.setCluster(page.id, page.clusterKey, [...absorbed].sort());
+  await opportunityStore().markQueued(opportunityId);
 }
 
 /** A draft for this opportunity is being saved: it leaves the open set first, so a planned stop that lands later is
@@ -106,13 +85,10 @@ export function draftOnTopic(d: { id: string; created_at: string; state: string;
   };
 }
 
-/** Q8 (SPEC §6 *How long a topic rests*): the newest draft on the row's topic — the row, its cluster, its absorbed
- *  searches, or the same page for a refresh — where that draft is one the checks stopped; `null` otherwise. Pure. */
+/** Q8 (SPEC §6 *How long a topic rests*): the newest draft on the row's topic — the row, its cluster or its absorbed
+ *  searches — where that draft is one the checks stopped; `null` otherwise. Pure. */
 export function newestStop(o: Opportunity, drafts: readonly DraftOnTopic[]): DraftOnTopic | null {
-  if (o.family === "fix") return null;
-  const page = o.family === "improve" && o.targetRef !== null ? canonicalUrl(o.targetRef) : null;
-  const samePage = (d: DraftOnTopic) => page !== null && d.row.family === "improve" && d.row.targetRef !== null && canonicalUrl(d.row.targetRef) === page;
-  const newest = drafts.find((d) => d.row.id === o.id || sameTopic(o, d.row, new Map()) || samePage(d));
+  const newest = drafts.find((d) => d.row.id === o.id || sameTopic(o, d.row));
   return newest?.stopped === true ? newest : null;
 }
 

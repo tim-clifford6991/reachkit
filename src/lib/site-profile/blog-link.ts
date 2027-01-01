@@ -2,6 +2,7 @@
 // and what to paste: the menu link, and the feed a WordPress RSS block lists the newest pages from. Read from the stored reading (`main_site.links`); nothing is fetched.
 // The reads are imported at the call: a screen that only draws the row reaches no database.
 import { hostOf } from "@/lib/host";
+import { isBareName } from "@/lib/market/homepage";
 import type { MainSite, MainSiteLink } from "./main-site-row";
 
 /** Its row's id on Site Fixes, which the Google screen's link opens it at. */
@@ -14,7 +15,7 @@ export interface BlogLink {
 
 /** The live hosted host's reading where the main site does not link it; `null` where none is live or it is linked. */
 export function blogLinkOf(main: MainSite | null, hosted: { hostname: string; state: string } | null): BlogLink | null {
-  if (main === null || hosted === null || hosted.state !== "live") return null;
+  if (main === null || hosted === null || hosted.state !== "live" || isBareName(hosted.hostname)) return null;
   const host = hostOf(hosted.hostname);
   const link = main.links.find((entry) => entry.host === host);
   if (link === undefined || link.state === "linked") return null;

@@ -56,7 +56,6 @@ export const FREE_PAGE_COPY = Object.freeze({
   "flow.wait.chatgpt.whole": "Read the Whole Answer",
   "flow.wait.close": "You can close this window. We’ll mail the link to {email}.",
   "flow.wait.close.plain": "You can close this window. We’ll mail you the link.",
-  "flow.wait.ready": "Your page is ready.",
   "flow.another-email": "Use Another Email",
   "flow.another-site": "Use Another Website",
   "flow.quoted": "“{text}”",
@@ -102,7 +101,7 @@ export const FREE_PAGE_COPY = Object.freeze({
   "flow.locked.title": "{name} Opens When You Start",
   "flow.locked.overview": "See which pages are live, and how Google and AI use them.",
   "flow.locked.calendar": "See each page we plan. Edit or stop any of them.",
-  "flow.locked.settings": "Change your business details, your publishing and your plan.",
+  "flow.locked.settings": "Change your market, your publishing and your plan.",
   "flow.locked.back": "Back to My Page",
 
   "flow.ask.title": "We Couldn’t Read Your Website",

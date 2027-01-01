@@ -11,6 +11,7 @@ import { PAGES_LANDING_PATH } from "@/lib/account/identity/addresses";
 import { DESTINATION_BREAKAGE_MAIL_DELAY_H, MAILED_LINK_REUSE_MIN } from "@/lib/config/constants";
 import { sendEmail } from "@/lib/mail/send";
 import { buildDestinationBroken } from "@/lib/mail/templates/account";
+import { isBareName } from "@/lib/market/homepage";
 import { mailWaits, oweMail } from "@/lib/mail/unsent";
 import { dbAdmin } from "@/lib/db";
 import { heldPages } from "../../switch";
@@ -75,7 +76,8 @@ async function brokenRow(siteId: string, now: Date): Promise<DestinationRecord |
 }
 
 async function occasionFor(broken: DestinationRecord): Promise<Occasion | null> {
-  if (await neverConnected(broken)) return null;
+  // A bought name is ours to mend, and the owner is told.
+  if ((broken.hostname != null && isBareName(broken.hostname)) || (await neverConnected(broken))) return null;
   const owner = await ownerOf(broken.site_id);
   if (owner === null) return null;
   // Never signed in at all is the strongest form of "not since it broke".

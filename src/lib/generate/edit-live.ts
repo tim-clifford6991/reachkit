@@ -15,7 +15,7 @@ import { DRAFT_EDIT_MAX_CHARS } from "@/lib/config/constants";
 import type { Actor, State } from "@/lib/publish/types";
 import { sameFaq, storedFaq, type FaqEntry } from "@/lib/publish/render/faq";
 import { editChars, keptTitle, saveDraftEdit, type DraftEditOutcome } from "./edit";
-import { generateStore } from "./store";
+import { generateStore, type DraftPatch, type DraftRow } from "./store";
 
 export interface LiveEdit {
   siteId: string;
@@ -167,4 +167,34 @@ async function refreshesAt(siteId: string, address: string): Promise<{ id: strin
   const written = await db.from("drafts").select("id, state, opportunity_id").in("opportunity_id", ids);
   if (written.error !== null) throw new Error(`edit-live: reading drafts: ${written.error.message}`);
   return ids.map((id) => ({ id, drafts: (written.data ?? []).filter((draft) => draft.opportunity_id === id) as { id: string; state: State }[] }));
+}
+
+/** A live page with its links changed, already judged at 0¢, as a new undated version entered for review. One that does
+ *  not enter ends `skipped` with why, so it never holds its page. */
+export async function enterVersion(a: {
+  siteId: string;
+  opportunityId: string;
+  url: string;
+  live: { draft: DraftRow; publishedAt: Date };
+  body: string;
+  links: unknown;
+  checked: { patch: DraftPatch };
+  correction: { link: string } | { unlinked: string[] };
+  step: "link" | "unlink";
+  by: Actor;
+  now: Date;
+}): Promise<{ draftId: string } | { why: string }> {
+  const store = generateStore(), { draft, publishedAt } = a.live, meta = (draft.meta ?? {}) as Meta, { patch } = a.checked;
+  const draftId = await store.insertDraft({
+    site_id: a.siteId, opportunity_id: a.opportunityId, state: "generating", title: draft.title, body_md: a.body, grounded_fact: draft.grounded_fact, attribution: draft.attribution, scheduled_for: null,
+    meta: { ...meta, links: a.links, datedAs: typeof meta.datedAs === "string" ? meta.datedAs : publishedAt.toISOString(), checks: (patch.meta as { checks?: unknown }).checks, correction: { at: a.url, from: draft.id, ...a.correction } },
+  });
+  const why = await (async () => {
+    await store.patchDraft(draftId, { claim_check: patch.claim_check, rule_failures: patch.rule_failures, hard_rules_passed: true });
+    const entry = await (await import("@/lib/publish/attempt/window")).enterReview({ draftId, at: a.now, by: a.by });
+    return entry.kind === "entered" ? null : entry.reason;
+  })().catch(() => "error");
+  if (why === null) return { draftId };
+  await (await import("@/lib/publish/machine")).transition(draftId, "skipped", a.by, { at: a.now, reason: `step_failed:${a.step}_${why}` });
+  return { why };
 }

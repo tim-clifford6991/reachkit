@@ -12,11 +12,14 @@ import {
 import { env } from "@/lib/config/env";
 import { dbAdmin } from "@/lib/db";
 import type { DestinationHealth } from "../../types";
-import { dateOrNull, hostedHostFor, STILL_NOT_LIVE, writeHealth } from "../store";
+import { dateOrNull } from "../../verify/stored";
+import { hostedHostFor, STILL_NOT_LIVE, writeHealth } from "../store";
 import { isTestCustomer } from "@/lib/test-customer/mark";
 import { invalidateHosted } from "./cache";
 import { isOwnHost } from "./label";
-import { addProjectDomain, type TxtChallenge } from "@/lib/vendors/vercel/domains";
+import { addProjectDomain, domainPointsHere, type TxtChallenge } from "@/lib/vendors/vercel/domains";
+import { isBareName } from "@/lib/market/homepage";
+import { readHomepage } from "@/lib/market/homepage-store";
 import { edgeForSite } from "../../setup/cards";
 import { checkPublicDns, usedElsewhere, type PublicDns } from "./dns-check";
 import { dnsZoneOf } from "./dns-provider";
@@ -80,6 +83,9 @@ export async function syncHostname(a: {
   const recorded: HostnameState = row?.hostname_state ?? "pending_dns";
   if (recorded === "live" || askedRecently(row?.hostname_checked_at ?? null, now)) return { state: recorded, asked: false };
 
+  // A homepage waits for a person to have read it, so its name is not put on the domain list yet.
+  if (row !== null && isBareName(a.hostname) && (await readHomepage(row.site_id))?.homepage.approved !== true) return { state: recorded, asked: false, hold: { why: "securing" }, dns: { state: "unknown" } };
+
   // A `/setup` press that verified this host is already the vendor's answer, kept rather than lost to a second ask.
   const proof = { siteId: row?.site_id ?? "", since: dateOrNull(row?.created_at) };
   // No row is no site to prove the host for, so nothing is asked.
@@ -108,6 +114,7 @@ async function askVendor(hostname: string, proof: { siteId: string; since: Date 
   if (!vendor.ok) return vendor.because === "elsewhere" ? { asked: true, state: "pending_dns", hold: { why: "in_use", host: hostname } } : { asked: false };
   // Only a challenge the customer can answer is a refusal; with no record to show, the record decides as before.
   if (!vendor.verified) return { asked: true, state: "pending_dns", ...(vendor.challenge === null ? {} : { hold: { why: "challenge", record: vendor.challenge, zone: dnsZoneOf(hostname) ?? "" } }) };
+  if (isBareName(hostname)) return bareName(hostname);
   const dns = await checkPublicDns({ hostname, edge: edgeForSite({ edge: env.HOSTED_EDGE_CNAME_TARGET, ...proof }) });
   if (dns.state === "unknown") return { asked: false, dns };
   // Behind Cloudflare's proxy a once-live host is still up while its page answers.
@@ -115,6 +122,14 @@ async function askVendor(hostname: string, proof: { siteId: string; since: Date 
   const https = await httpsRead(hostname);
   if (https === "unknown") return { asked: false, dns };
   return https === "pass" ? { asked: true, state: "live" } : { asked: true, state: "pending_dns", hold: { why: "securing" } };
+}
+
+/** A bought name has no record of the customer's to read: the vendor says whether it points here, and its `www` leads to it.
+ *  Whatever is missing is ours to finish, so it is never told as theirs. */
+async function bareName(hostname: string): Promise<VendorAnswer> {
+  const [www, points] = await Promise.all([addProjectDomain(`www.${hostname}`, hostname), domainPointsHere(hostname)]);
+  if (!www.ok || points === null) return { asked: false, dns: { state: "unknown" } };
+  return points && (await httpsRead(hostname)) === "pass" ? { asked: true, state: "live" } : { asked: true, state: "pending_dns", hold: { why: "securing" }, dns: { state: "unknown" } };
 }
 
 /** The record value this site is shown and judged by, from its hosted row's age; no row is a new connection. */

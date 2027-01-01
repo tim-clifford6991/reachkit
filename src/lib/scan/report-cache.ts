@@ -56,17 +56,10 @@ export function invalidateReport(domains: string | readonly string[]): void {
   clear([...each.map(tags.report), tags.gallery], { domains: each.length });
 }
 
-/** Clears one domain's report and not the listing, so a press can never empty the listing's cache. */
-export function invalidateReportOnly(domain: string): void {
-  clear([tags.report(domain)], { domains: 1, press: true });
-}
-
 /** Clears the founder offer on every report: a place was taken, or the price deadline passed. */
 export function invalidateOffer(): void {
   clear([tags.offer], { offer: true });
 }
-
-const HOUR_MS = 3_600_000;
 
 /** The instant two maintenance ticks before `now`: one late or missed tick loses no boundary, and a repeated one only clears again. */
 async function lookback(now: Date): Promise<Date> {
@@ -78,44 +71,4 @@ async function lookback(now: Date): Promise<Date> {
 export async function offerDeadlineCrossed(now: Date): Promise<boolean> {
   const { launchState } = await import("@/lib/account/offer/launch");
   return launchState(now).arm !== launchState(await lookback(now)).arm;
-}
-
-/** Each domain whose current report the clock re-answered in the last two ticks (Scan Again, the correction offer). The rules stay in
- *  `offersFreeScan` and `correctionOffer`; the windows only bound the read, widened by one job invocation since a pass is stamped
- *  `measuredAt` after its row is created. */
-export async function reportsCrossingBoundary(now: Date): Promise<readonly string[]> {
-  const [c, { dbAdmin }, { reportOrNone }, { offersFreeScan }, { correctionOffer }, { categoryOf }] = await Promise.all([
-    import("@/lib/config/constants"),
-    import("@/lib/db"),
-    import("./report"),
-    import("./free-scan-offer"),
-    import("@/lib/market/coherence/offer"),
-    import("./sections"),
-  ]);
-  const before = await lookback(now);
-  const shifts = new Set([c.FREE_RESCAN_WINDOW_D * 24 * HOUR_MS, c.CORRECTION.offerMaxAgeDays * 24 * HOUR_MS, c.MARKET_REMEASURE_H * HOUR_MS]);
-  const reads = await Promise.all(
-    [...shifts].map(async (shift) => {
-      const { data, error } = await dbAdmin()
-        .from("scans")
-        .select("domain, report")
-        .eq("is_current", true)
-        .gt("created_at", new Date(before.getTime() - shift - c.TIMING.jobsCeilingS * 1000).toISOString())
-        .lte("created_at", new Date(now.getTime() - shift).toISOString())
-        .limit(c.FREE_BOUNDS.scansPerDay);
-      if (error) throw new Error(`reportsCrossingBoundary: ${error.message}`);
-      return data ?? [];
-    })
-  );
-  const crossed = reads.flat().filter((row) => {
-    const report = reportOrNone(row.report);
-    if (report === null) return false;
-    const correction = (at: Date) =>
-      correctionOffer({
-        report: { scanId: report.scanId, measuredAt: report.verdict.measuredAt, category: categoryOf(report.market), correctionState: report.correctionState, domainRemoved: false },
-        now: at,
-      }).offered;
-    return offersFreeScan(report, now).offers !== offersFreeScan(report, before).offers || correction(now) !== correction(before);
-  });
-  return [...new Set(crossed.map((row) => row.domain))];
 }

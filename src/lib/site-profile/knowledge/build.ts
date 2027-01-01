@@ -8,6 +8,7 @@
 // drawn by the vendor (`./rendered`).
 import { siteLocale } from "@/lib/locale/site";
 import type { CostContext } from "@/lib/costs";
+import { readHomepage } from "@/lib/market/homepage-store";
 import { registrableDomain } from "@/lib/market/rivals/domains";
 import { readMeasuredText } from "@/lib/measure/text";
 import { readSiteProfile } from "../store";
@@ -51,16 +52,17 @@ export function ownPages(
  *  stored: an empty base written over a real one would delete a reading. */
 export async function buildKnowledge(
   c: CostContext,
-  // `newest`: a day's refresh reads each page's newest text only, never the site's history.
-  a: { siteId: string; domain: string; newest?: true }
+  a: { siteId: string; domain: string }
 ): Promise<KnowledgeRead> {
-  // Every read of the site's pages the ledger holds, narrowed to the pages
+  // Its record is laid over an empty base by every reader, so what it says is never read off a page of ours.
+  if ((await readHomepage(a.siteId)) !== null) return { knowledge: NO_KNOWLEDGE, asked: 0, reused: 0, stoppedBy: "complete" };
+  // The newest reads of each of the site's pages the ledger holds, narrowed to the pages
   // the pass's crawl has just listed: a pass inside the own-document window
   // ledgers no page of its own (`@/lib/measure/text`), and a page the site
   // has since taken down must not stay in the base.
   // The pages as served: whether the site is a shell is asked of them on
   // every pass, never of an earlier pass's rendered reads.
-  const served = (await readMeasuredText({ siteId: a.siteId, customerOnly: true, ...(a.newest === undefined ? {} : { newest: a.newest }) })).filter((page) => page.rendered !== true);
+  const served = (await readMeasuredText({ siteId: a.siteId, customerOnly: true, newest: true })).filter((page) => page.rendered !== true);
   const held = ownPages(served, a.domain);
   // A failed read stops here: without the crawl's list, a page the site took down would supply facts again.
   const profile = await readSiteProfile(a.domain);

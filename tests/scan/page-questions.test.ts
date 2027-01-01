@@ -16,7 +16,7 @@
 //  - a failed read retiring anything, which is permanent.
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { PAGE_QUESTION_RETIRE_WEEKS } from "../../src/lib/config/constants";
-import { placedByConsole } from "../../src/lib/market/questions/tracked";
+import { templateQuestion } from "../../src/lib/market/questions/template";
 import "../generate/env";
 
 interface Query {
@@ -65,6 +65,7 @@ function publication(a: {
   n: number;
   search?: string | null;
   acceptance?: unknown;
+  locale?: unknown;
   unpublishedAt?: string | null;
   liveUrl?: string | null;
 }): Record<string, unknown> {
@@ -73,6 +74,7 @@ function publication(a: {
     live_url: a.liveUrl === undefined ? `https://content.example.com/page-${a.n}` : a.liveUrl,
     unpublished_at: a.unpublishedAt ?? null,
     drafts: {
+      locale: a.locale,
       opportunities:
         a.search === null
           ? null
@@ -104,10 +106,16 @@ describe("the candidates — §9's live pages, each with its own question", () =
       error: null,
     });
     const [candidate] = await pageQuestionCandidates({ siteId: SITE_ID, ownRankedRows: [] });
-    // `templateQuestion`'s own deterministic shape — code, not a sentence
-    // this file speaks, and the same form the calendar states for the page.
-    expect(candidate?.question).toContain("best crm for small teams");
-    expect(candidate?.question.endsWith("?")).toBe(true);
+    expect(candidate?.question).toBe(templateQuestion("best crm for small teams"));
+    // A bare search stays as buyers type it, and one that already asks reads as the question it is.
+    expect(["ai tool seo", "do to do list app", "how much does seo cost"].map((search) => templateQuestion(search))).toEqual(["ai tool seo", "do to do list app", "How much does seo cost?"]);
+  });
+
+  it("words a German page's question in German", async () => {
+    db.answer = () => ({ data: [publication({ n: 2, search: "was kostet ein klempner", locale: { country: "DE", language: "de" } })], error: null });
+    const [candidate] = await pageQuestionCandidates({ siteId: SITE_ID, ownRankedRows: [] });
+    expect([candidate?.question, candidate?.search]).toEqual([templateQuestion("was kostet ein klempner", "de"), "was kostet ein klempner"]);
+    expect(candidate?.question).toMatch(/\?$/);
   });
 
   it("carries the place each target search holds, from the rows the pass already bought", async () => {
@@ -152,16 +160,6 @@ describe("the candidates — §9's live pages, each with its own question", () =
     const byId = new Map(candidates.map((c) => [c.publicationId, c]));
     expect(byId.get("pub-1")).toMatchObject({ position: 17, linked: true, publishedAt: "2026-09-28T09:00:00.000Z" });
     expect(byId.get("pub-2")).toMatchObject({ position: null, linked: false, publishedAt: "2026-10-14T09:00:00.000Z" });
-  });
-
-  it("skips the paid read only where last week's Search Console reading showed the page for this search in its last seven days", async () => {
-    const read = (bestQuery: string | null, shownLately = true) => ({ at: "2026-10-12T04:00:00.000Z", google: { impressions: 9, bestPlace: bestQuery === null ? null : 7.4, bestQuery, ...(shownLately ? { shownLately } : {}) } });
-    const readings = [read("Search 1"), read(null), read("another search"), read("search 4", false), { at: "2026-10-12T04:00:00.000Z", google: { unread: "performance_unread" } }];
-    db.answer = () => ({ data: readings.map((search_reading, i) => ({ ...publication({ n: i + 1 }), search_reading })), error: null });
-    const candidates = await pageQuestionCandidates({ siteId: SITE_ID, ownRankedRows: [] });
-    const skippedAt = (now: string) => candidates.filter((c) => placedByConsole(c, new Date(now))).map((c) => c.publicationId);
-    expect(skippedAt("2026-10-19T04:05:00.000Z")).toEqual(["pub-1"]);
-    expect(skippedAt("2026-10-26T04:05:00.000Z")).toEqual([]);
   });
 
   it("leaves out a page that was taken down, one with no address, and one with no target", async () => {

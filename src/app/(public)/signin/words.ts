@@ -1,5 +1,4 @@
 // The sign-in screen's words, written on the server and handed to the form, so its bundle carries no copy registry.
-import { turned } from "@/lib/free-page/turn";
 import { copy, sentence } from "@/lib/presentation/copy";
 import type { SignInState } from "./state";
 
@@ -16,7 +15,7 @@ export function signInWords() {
     fieldLabel: copy("signin.field.label"),
     placeholder: copy("signin.field.placeholder"),
     submit: copy("signin.submit.label"),
-    new: turned("signin.new"),
+    new: copy("turn.signin"),
     // The one written line each answer reaches for; `none` is before any submission, when the screen answers nothing.
     answer: { none: undefined, invalid: copy("signin.address.invalid"), requested: copy("signin.link_requested"), blocked: undefined } satisfies Record<SignInState["answer"], string | undefined>,
     expiredHead: copy("signin.expired.head"),

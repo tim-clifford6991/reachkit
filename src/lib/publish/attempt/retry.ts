@@ -26,10 +26,13 @@ export function reattemptDue(page: { state: unknown; transitions: unknown; claim
   return now.getTime() - page.claimedAt.getTime() >= 23 * 3_600_000;
 }
 
+/** Why a page its address refused is ended: a stop of ours, never one the customer is told to clear. */
+const PAGE_REFUSED = "step_failed:page_refused";
+
 export type RetryDecision =
   | { kind: "retry"; dueAt: Date; retryNo: number }
   | { kind: "withheld" }
-  | { kind: "needs_attention"; because: "reason_needs_customer" | "retries_exhausted" };
+  | { kind: "needs_attention"; because: "reason_needs_customer" | "retries_exhausted" | typeof PAGE_REFUSED };
 
 export interface RetryFacts {
   reason: FailureReason;
@@ -42,7 +45,7 @@ export interface RetryFacts {
  *  a due retry is withheld by the switch. */
 export function decideRetry(facts: RetryFacts, at: Date): RetryDecision {
   if (!isRetryable(facts.reason)) {
-    return { kind: "needs_attention", because: "reason_needs_customer" };
+    return { kind: "needs_attention", because: facts.reason === "page_refused" ? PAGE_REFUSED : "reason_needs_customer" };
   }
 
   const retriesSoFar = Math.max(0, facts.attemptNo - 1);
@@ -79,11 +82,13 @@ export async function scheduleRetry(a: ScheduleRetryArgs): Promise<RetryDecision
   const decision = decideRetry({ reason: a.reason, attemptNo: a.attemptNo, switchOn }, at);
 
   if (decision.kind === "needs_attention") {
-    await transition(a.draftId, "needs_attention", a.by, {
+    const moved = await transition(a.draftId, "needs_attention", a.by, {
       at,
       ...(a.deps === undefined ? {} : { deps: a.deps }),
       reason: decision.because,
     });
+    // Still `failed`: the hourly sweep settles it (`./due.ts`).
+    if (!moved.ok) console.warn(JSON.stringify({ event: "publish_retry_unsettled", draftId: a.draftId, refused: moved.refused, state: moved.state }));
   }
 
   return decision;

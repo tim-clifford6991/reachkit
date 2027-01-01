@@ -12,7 +12,7 @@ import { OnboardingPanel } from "./OnboardingPanel";
 import { firstPageWords, passWords } from "./words";
 import { firstPassOf, type OnboardingState, type StepsEnded } from "./onboarding";
 import type { CategoryChoiceModel } from "./remeasure";
-import { formatTime } from "./format";
+import { formatTime } from "@/lib/presentation/format";
 import type { PassEnd } from "@/lib/scan/deep/pass-end";
 
 export function OnboardingStatus(p: {

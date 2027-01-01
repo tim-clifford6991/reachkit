@@ -14,12 +14,8 @@
 // merged base applies both again, so a page stored before this rule is
 // cleaned without being read again. The founder's own answers are never
 // judged: they are theirs (§5).
-
-/** The marks a question ends with: Latin, full-width, Arabic. */
-const QUESTION_END = /[?？؟]\s*["'”’)\]]*$/;
-
-/** A question shorter than this many words is a label ("Why us?"). */
-const QUESTION_MIN_WORDS = 3;
+import { PAGE_QUESTION_MIN_WORDS } from "@/lib/config/constants";
+import { ENDS_AS_QUESTION } from "@/lib/measure/questions";
 
 function oneLine(text: string): string {
   return text.replace(/\s+/g, " ").trim();
@@ -33,10 +29,10 @@ function oneLine(text: string): string {
  */
 export function isBuyerQuestion(text: string, pageText?: string): boolean {
   const line = oneLine(text);
-  if (!QUESTION_END.test(line)) return false;
-  if (line.split(" ").length < QUESTION_MIN_WORDS) return false;
+  if (!ENDS_AS_QUESTION.test(line)) return false;
+  if (line.split(" ").length < PAGE_QUESTION_MIN_WORDS) return false;
   if (pageText === undefined) return true;
-  const bare = line.replace(QUESTION_END, "").trim();
+  const bare = line.replace(ENDS_AS_QUESTION, "").trim();
   if (bare === "" || pageText.includes(line)) return true;
   const lines = pageText.split("\n").map(oneLine);
   return !lines.some((heading) => heading.toLocaleLowerCase() === bare.toLocaleLowerCase());

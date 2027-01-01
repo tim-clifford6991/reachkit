@@ -12,6 +12,8 @@ import { pingOf } from "@/lib/publish/reads/count";
 import type { HostedIdentity } from "@/lib/publish/destinations/hosted";
 import type { BookKind } from "@/lib/site-profile/main-site-row";
 import { SiteMark } from "@/ui/SiteMark";
+import { reachable } from "@/lib/publish/destinations/hosted/home";
+import { GUIDES_PATH } from "@/lib/publish/destinations/hosted/address";
 import { FEED_PATH, TARGET } from "./present";
 
 /** lucide's own drawings, inlined as its `[tag, attributes]` pairs: its `Icon`
@@ -99,11 +101,19 @@ export const LOGO_PATH = "/logo.img";
 /** The blog's index on the customer's own host. A plain anchor, not a
  *  `Link`: this surface ships no script, and `/` here is not the app's. */
 export const INDEX_PATH = "/";
+/** Where "How to reach us" stands on a homepage. */
+export const REACH_ID = "reach";
+/** The index's address: under the homepage where there is one. */
+export const indexPathOf = (business: HostedBusiness): string => onHost(business, business.own === undefined ? INDEX_PATH : GUIDES_PATH);
+/** A path of the customer's host: whole where the page is drawn off it. */
+const onHost = (business: HostedBusiness, path: string): string => (business.off === undefined ? path : `https://${business.off.host}${path}`);
 
 /** Who the page is drawn for: the identity, and their main site. */
 export interface HostedBusiness extends HostedIdentity {
   /** The customer's domain, which is the address of their main site. */
   domain: string;
+  /** Drawn off its own host, on the customer's draft screen: that host, and where the logo is served instead. */
+  off?: { host: string; logo: string };
 }
 
 /** The main site's home: the canonical one the scan read — after its redirects, a `www.` or a
@@ -119,15 +129,14 @@ function mainSiteName(business: HostedBusiness): string {
   return hostOf(mainSiteOf(business)) || business.domain;
 }
 
-
 /** The kept logo from the customer's own host, or the name's first letter on a tile in no colour of ours. */
-function Logo({ business, large = false }: { business: HostedBusiness; large?: boolean }): React.JSX.Element {
+export function Logo({ business, large = false, src = business.off?.logo ?? LOGO_PATH }: { business: HostedBusiness; large?: boolean; src?: string }): React.JSX.Element {
   return (
     <SiteMark
       domain={business.domain}
       hasLogo={business.logoType !== null}
       size={large ? 48 : 36}
-      src={LOGO_PATH}
+      src={src}
       letter={business.name.trim()}
       accent={false}
     />
@@ -136,7 +145,9 @@ function Logo({ business, large = false }: { business: HostedBusiness; large?: b
 
 /** `width` is the most of its row the button may take: a long name is cut
  *  with an ellipsis rather than pushing its neighbour off the row. */
-function VisitButton({ business, width, ping }: { business: HostedBusiness; width: string; ping: boolean }): React.JSX.Element {
+function VisitButton({ business, width, ping }: { business: HostedBusiness; width: string; ping: boolean }): React.JSX.Element | null {
+  // A homepage is the site itself, so there is no other to visit.
+  if (business.own !== undefined) return null;
   return (
     <a href={mainSiteOf(business)} ping={ping ? pingOf("site") : undefined} className={`btn btn-sm btn-outline min-h-11 min-w-0 ${width}`}>
       <span className="truncate">{copy("hosted.visit", { site: mainSiteName(business) })}</span>
@@ -145,9 +156,9 @@ function VisitButton({ business, width, ping }: { business: HostedBusiness; widt
   );
 }
 
-/** One of the business's own actions: its phone, or a page of its main site. */
+/** One of the business's own actions: its phone, a page of its main site, or where its homepage says how to reach it. */
 interface Action {
-  kind: "call" | "book" | "quote";
+  kind: "call" | "book" | "quote" | "reach";
   href: string;
   label: string;
   /** What the header writes: a phone's number alone, else the label. */
@@ -163,11 +174,19 @@ function bookLabel(book: BookKind | undefined, local: boolean): string {
   return copy(local ? "hosted.action.book" : "hosted.action.book.online");
 }
 
+/** The number a visitor can press: the one the business saved on its homepage, else its main site's. */
+export function phoneNumberOf({ own, mainSite }: HostedBusiness): string | null {
+  return own === undefined ? (mainSite?.phone ?? null) : own.callable ? own.phone : null;
+}
+
+/** A number as a phone dials it: the bracketed zero after a country code is for callers inside the country. */
+export const dialled = (phone: string): string => `tel:${phone.replace(/^((?:\+|00)[\d\s]+)\(0\)/, "$1").replace(/[^\d+]/g, "")}`;
+
 /** What the business offers a reader, from what is stored and nothing else:
  *  one primary action — its phone, else its book page, else its quote page —
  *  and the others as quiet links, at most two. */
 export function actionsOf(business: HostedBusiness): { primary: Action | null; quiet: Action[] } {
-  const phone = business.mainSite?.phone ?? null;
+  const phone = phoneNumberOf(business);
   const local = (business.offer?.place ?? null) !== null;
   const pages = (business.mainSite?.actions ?? []).map(({ kind, url, book }): Action => {
     const label = kind === "quote" ? copy("hosted.action.quote") : bookLabel(book, local);
@@ -176,13 +195,13 @@ export function actionsOf(business: HostedBusiness): { primary: Action | null; q
   const all: Action[] =
     phone === null
       ? pages
-      : [{ kind: "call", href: `tel:${phone.replace(/[^\d+]/g, "")}`, label: copy("hosted.action.call", { phone }), short: phone, glyph: "phone" }, ...pages];
+      : [{ kind: "call", href: dialled(phone), label: copy("hosted.action.call", { phone }), short: phone, glyph: "phone" }, ...pages];
   return { primary: all[0] ?? null, quiet: all.slice(1, 3) };
 }
 
 function PrimaryButton({ action, text, width, ping }: { action: Action; text: string; width: string; ping: boolean }): React.JSX.Element {
   return (
-    <a href={action.href} ping={ping ? pingOf(action.kind) : undefined} className={`btn btn-sm border-base-content bg-base-content text-base-100 min-h-11 min-w-0 ${width}`}>
+    <a href={action.href} ping={ping && action.kind !== "reach" ? pingOf(action.kind) : undefined} className={`btn btn-sm border-base-content bg-base-content text-base-100 min-h-11 min-w-0 ${width}`}>
       <Glyph name={action.glyph} />
       <span className="truncate">{text}</span>
     </a>
@@ -200,7 +219,7 @@ export function HostedHeader({ business, ping = false }: { business: HostedBusin
   return (
     <header className="border-base-300 border-b">
       <div className="navbar mx-auto w-full max-w-5xl gap-3 px-4">
-        <a href={INDEX_PATH} className="text-base-content flex min-h-11 min-w-0 flex-1 items-center gap-2 font-extrabold tracking-tight">
+        <a href={onHost(business, INDEX_PATH)} className="text-base-content flex min-h-11 min-w-0 flex-1 items-center gap-2 font-extrabold tracking-tight">
           <Logo business={business} />
           <span className="line-clamp-2 leading-tight">{business.name}</span>
         </a>
@@ -214,6 +233,7 @@ export function HostedHeader({ business, ping = false }: { business: HostedBusin
 /** The place the adopted market stores, with its region where one is stored
  *  and the name does not already carry it; `null` where none is stored. */
 export function servesOf(business: HostedBusiness): string | null {
+  if (business.own !== undefined) return business.own.place ?? business.own.area;
   const place = business.offer?.place ?? null;
   if (place === null) return null;
   const region = business.offer?.region ?? null;
@@ -285,7 +305,9 @@ export function AboutCard({
   ping?: boolean;
 }): React.JSX.Element {
   const written = author === null ? null : copy("hosted.about.author", { author: author.name });
-  const { primary, quiet } = actionsOf(business);
+  const { primary, quiet: offered } = actionsOf(business);
+  const own = business.own;
+  const quiet: Action[] = own === undefined || !reachable(own) ? offered : [{ kind: "reach", href: onHost(business, `${INDEX_PATH}#${REACH_ID}`), label: copy("hosted.home.reach"), short: "", glyph: "map-pin" }];
   return (
     <aside className="card card-border bg-base-100 mt-10" aria-label={copy("hosted.about", { publisher: business.name })}>
       <div className="card-body flex-row flex-wrap items-center gap-4">
@@ -326,23 +348,27 @@ export function AboutCard({
 /** A part of the footer line after the first, set off by a dot drawn in CSS. */
 const FOOTER_PART = "text-base-content/70 min-w-0 text-sm before:mr-2.5 before:content-['·']";
 
-export function HostedFooter({ business }: { business: HostedBusiness }): React.JSX.Element {
+export function HostedFooter({ business, feed = true }: { business: HostedBusiness; feed?: boolean }): React.JSX.Element {
   return (
     <footer className="border-base-300 border-t">
       <div className="mx-auto flex w-full max-w-5xl flex-wrap items-center gap-x-2.5 gap-y-2 px-4 py-6">
         <span className="text-base-content/70 text-sm">{copy("hosted.footer", { publisher: business.name })}</span>
         {/* A plain link back to the main site, so the two hosts read as one business. */}
-        <span className={FOOTER_PART}>
-          <a href={mainSiteOf(business)} className={`link font-mono break-all ${TARGET}`}>
-            {mainSiteName(business)}
-          </a>
-        </span>
-        <span className={FOOTER_PART}>
-          <a href={FEED_PATH} className={`link link-hover gap-1.5 ${TARGET}`}>
-            <Glyph name="rss" />
-            {copy("hosted.footer.rss")}
-          </a>
-        </span>
+        {business.own !== undefined ? null : (
+          <span className={FOOTER_PART}>
+            <a href={mainSiteOf(business)} className={`link font-mono break-all ${TARGET}`}>
+              {mainSiteName(business)}
+            </a>
+          </span>
+        )}
+        {!feed ? null : (
+          <span className={FOOTER_PART}>
+            <a href={onHost(business, FEED_PATH)} className={`link link-hover gap-1.5 ${TARGET}`}>
+              <Glyph name="rss" />
+              {copy("hosted.footer.rss")}
+            </a>
+          </span>
+        )}
       </div>
     </footer>
   );

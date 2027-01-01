@@ -2,17 +2,10 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { notFound } from "next/navigation";
-import { currentSession } from "@/lib/account/identity";
-import { isOwner } from "@/lib/account/owner";
+import { ownerOnly } from "@/lib/account/owner";
 import { now } from "@/lib/config/now";
 
 const PATH = "/app/test-customer";
-
-async function ownerOnly(): Promise<void> {
-  const session = await currentSession();
-  if (session === null || !(await isOwner(session.userId))) notFound();
-}
 
 export async function startWalk(): Promise<void> {
   await ownerOnly();

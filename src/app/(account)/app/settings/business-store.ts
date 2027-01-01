@@ -1,54 +1,6 @@
-// The reads behind Settings › Your business.
-//
-// Three of them are not this screen's: the derived reading (`site_profiles`, keyed by domain), the
-// market reading (the newest deep report's own `market.profile`) and the customer's corrections
-// (`site_profile_edits`, keyed by site) are the confirmed business profile itself, and they are
-// read by `@/lib/site-profile/business/confirmed` for **both** screens that edit it — this one and
-// setup's step two. What is added here is the fourth: the passages a brief may quote, which only
-// this screen offers switches for.
-//
-// Nothing here decides anything: `../../../lib/site-profile/business/confirm`
-// applies the decisions, and this file fetches.
-//
-// **Each read fails alone**: a site whose market has never been measured
-// has no report; one whose crawl has not run has no profile; and the
-// passages are their own panel read, so a slow parse blanks only their card.
+// The passages a brief may quote, read for the screen that offers a switch for each.
 import type { AppAccount } from "../_session/account";
-import type { SiteProfile } from "@/lib/site-profile/types";
 import type { BusinessEdits } from "@/lib/site-profile/business/types";
-import type { MarketReading } from "@/lib/site-profile/business/confirm";
-import type { StoredKnowledge } from "@/lib/site-profile/knowledge/types";
-
-export interface BusinessFacts {
-  readonly profile: SiteProfile | null;
-  readonly market: MarketReading | null;
-  readonly edits: BusinessEdits;
-  readonly knowledge: StoredKnowledge;
-  readonly edited: boolean;
-}
-
-export async function readBusinessFacts(
-  account: Pick<AppAccount, "siteId" | "domain">
-): Promise<BusinessFacts> {
-  const { readConfirmedBusiness } = await import("@/lib/site-profile/business/confirmed");
-  const readings = await readConfirmedBusiness({ siteId: account.siteId, domain: account.domain });
-
-  const stored = readings.edits;
-  return {
-    profile: readings.profile,
-    market: readings.market,
-    edits: stored,
-    knowledge: readings.knowledge,
-    // Whether they have ever corrected anything — any decision at all,
-    // including a fact switched off.
-    edited:
-      stored.job !== null ||
-      stored.factsOff.length > 0 ||
-      Object.keys(stored.answers).length > 0 ||
-      Object.values(stored.removed).some((entry) => (entry ?? []).length > 0) ||
-      Object.values(stored.added).some((entry) => (entry ?? []).length > 0),
-  };
-}
 
 /**
  * The passages a brief may quote, in the order a brief meets them, with the

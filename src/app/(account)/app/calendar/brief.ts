@@ -1,11 +1,10 @@
 // SPEC §7 *This week* — a planned day's why and what has been read for it, and what a written page adds: every
 // sentence from the reason, evidence and draft the week already read, at 0¢. A field not stored says nothing.
-import { TOO_EARLY_WEEKS } from "@/lib/config/constants";
 import { hostOf } from "@/lib/host";
 import { copy } from "@/lib/presentation/copy";
-import type { Evidence, PlanReason, PointPart } from "@/lib/opportunities/types";
-import { isSearched, isTopFit, judgedOf, WHY_LINE, whyOf, writtenDay } from "@/lib/opportunities/why";
-import { formatCount } from "../_shell/format";
+import type { Evidence, PlanReason } from "@/lib/opportunities/types";
+import { whyOf } from "@/lib/opportunities/why";
+import { formatCount } from "@/lib/presentation/format";
 
 /** One sentence; `link` is a passage inside it that opens its source, with the words that follow it. */
 export interface ReasonRow {
@@ -24,63 +23,10 @@ export interface ResearchModel {
 
 export interface Brief {
   reasons: ReasonRow[];
-  /** The parts that lowered its rank: a note, never a reason it was picked. */
-  notes: string[];
   research: ResearchModel | null;
 }
 
-const ORDER: readonly PointPart[] = [...new Set(WHY_LINE.map((line) => line.part)), "rising", "new_site"];
-const LOWERING: readonly PointPart[] = ["outsized", "no_footprint", "not_working_here"];
-
 const row = (text: string): ReasonRow => ({ text, link: null });
-
-/** "19 Nov" for a stored instant, which jsonb may hold as a string; `null` where it does not read as one. */
-function dayOf(value: unknown): string | null {
-  const at = new Date(value as string);
-  return Number.isNaN(at.getTime()) ? null : writtenDay(at.toISOString().slice(0, 10));
-}
-
-/** The sentence one stored part says, from the evidence where it holds the detail; `null` where it says nothing. */
-function sentenceOf(part: PlanReason["parts"][number], evidence: Evidence): string | null {
-  const write = evidence.family === "write" ? evidence : null;
-  const trend = evidence.family === "write" || evidence.family === "earn" ? evidence.trend : undefined;
-  switch (part.part) {
-    case "fit":
-      return copy(isTopFit(part) ? "calendar.reason.fit" : "calendar.reason.fit.helps");
-    case "demand": {
-      const asked = isSearched(part) ? undefined : write?.askedBeside;
-      const seen = asked === undefined ? null : dayOf(asked.serpAt);
-      if (asked !== undefined && seen !== null) return copy("calendar.reason.asked.where", { term: asked.term, date: seen });
-      return copy(isSearched(part) ? "calendar.reason.searched" : "calendar.reason.asked");
-    }
-    case "ai_gap":
-      // A `ranked` win is a Google place, not an AI answer.
-      return write?.prompt !== undefined && write.win !== undefined && write.win.signal !== "ranked"
-        ? copy("calendar.reason.ai-gap.prompt", { prompt: write.prompt.text, competitor: write.win.competitor })
-        : copy("calendar.reason.ai-gap");
-    case "rising": {
-      const since = write?.askedBeside?.newSince == null ? null : dayOf(write.askedBeside.newSince);
-      if (since !== null) return copy("calendar.reason.rising.new", { date: since });
-      return typeof trend?.quarterly === "number" ? copy("calendar.reason.rising", { pct: formatCount(Math.round(trend.quarterly)) }) : null;
-    }
-    case "linked_by_ai":
-      return copy("calendar.reason.linked-by-ai");
-    case "works_here":
-      return copy("calendar.reason.works-here", judgedOf(part));
-    case "new_site":
-      return copy("calendar.reason.new-site");
-    case "outsized":
-      return copy("calendar.reason.outsized");
-    case "no_footprint":
-      return copy("calendar.reason.no-footprint");
-    case "not_working_here":
-      return copy("calendar.reason.not-working-here", { notMoving: formatCount(part.notMoving ?? 0), weeks: formatCount(TOO_EARLY_WEEKS) });
-    // A dated event says its own sentence first; a search with no demand is never in a week.
-    case "timely":
-    case "no_demand":
-      return null;
-  }
-}
 
 /** The fit fact the topic was judged on, its passage linked to the page that says it. */
 function fitFactRow(evidence: Evidence): ReasonRow | null {
@@ -90,13 +36,6 @@ function fitFactRow(evidence: Evidence): ReasonRow | null {
   const [before = "", after = ""] = copy("calendar.reason.fit-fact", { passage: mark }).split(mark);
   if (fact.source.kind !== "page") return row(`${before}${fact.text}${after}`);
   return { text: before, link: { words: fact.text, href: fact.source.url, after } };
-}
-
-function angleRow(evidence: Evidence): ReasonRow | null {
-  const angle = evidence.family === "write" || evidence.family === "earn" ? evidence.angle : null;
-  if (angle == null || angle.promise.trim() === "") return null;
-  if (angle.gap === 1) return row(copy("calendar.reason.angle.one", { promise: angle.promise }));
-  return row(angle.gap > 0 ? copy("calendar.reason.angle", { promise: angle.promise, gap: formatCount(angle.gap) }) : copy("calendar.reason.angle.none", { promise: angle.promise }));
 }
 
 function researchOf(research: PlanReason["research"], search: string, writing: boolean): ResearchModel | null {
@@ -124,23 +63,10 @@ function researchOf(research: PlanReason["research"], search: string, writing: b
   };
 }
 
-/** A planned page's why, in `WHY_LINE` order then the rest, and what has been read for it. */
+/** A planned page's why, with the passage of the business's own it builds on, and what has been read for it. */
 export function briefOf(plan: { reason: PlanReason | null; evidence: Evidence } | undefined, search: string, writing = false): Brief {
-  if (plan === undefined) return { reasons: [], notes: [], research: null };
-  const { reason, evidence } = plan;
-  const parts = reason?.parts ?? [];
-  const said = (each: readonly PointPart[]) =>
-    each.flatMap((name) => parts.filter((part) => part.part === name).flatMap((part) => sentenceOf(part, evidence) ?? []));
-  const news = whyOf(reason);
-  return {
-    reasons: [
-      ...(news?.sentence === "calendar.reason.news" ? [row(copy(news.sentence, news.values))] : []),
-      ...[...new Set(said(ORDER))].map(row),
-      ...[fitFactRow(evidence), angleRow(evidence)].flatMap((each) => (each === null ? [] : [each])),
-    ],
-    notes: said(LOWERING),
-    research: researchOf(reason?.research, search, writing),
-  };
+  if (plan === undefined) return { reasons: [], research: null };
+  return { reasons: [...whyOf(plan.reason).map(row), ...[fitFactRow(plan.evidence)].filter((each) => each !== null)], research: researchOf(plan.reason?.research, search, writing) };
 }
 
 /** What a written page adds (`addsOn`); `null` where that was not measured or it adds none. */

@@ -1,12 +1,11 @@
-// SPEC §5 — the "check connection" press, as both screens that offer it render it:
-// `/setup/connect`, beside the record the step is about, and Settings, beside the record a host
-// still waiting for DNS shows.
+// SPEC §5 — the "check connection" press, beside the record a host still waiting for DNS shows:
+// `/setup/connect`, Overview and Settings.
 //
-// One block, so the two screens cannot drift: one Server Function, one mapping from what it
+// One block, so the screens cannot drift: one Server Function, one mapping from what it
 // answered to the line the founder reads. daisyUI in place — `btn`, `loading`, `alert` — and no
 // wrapper around them.
 //
-// **One map** (`pressLines`), which Overview draws too: live alone; a vendor refusal alone, with
+// **One map** (`pressLines`): live alone; a vendor refusal alone, with
 // the record it asks for; else what public DNS found, then the one wait line or why nothing could
 // be asked. A press inside the floor learns nothing new: it keeps the lines on screen, counts down,
 // and the button waits with it.
@@ -19,7 +18,7 @@ import { fill } from "@/lib/presentation/copy/fill";
 import type { PublicDns } from "@/lib/publish/destinations/hosted/dns-check";
 import { nameInZone } from "@/lib/publish/destinations/hosted/dns-guide";
 import type { TxtChallenge } from "@/lib/vendors/vercel/domains";
-import { formatTime } from "../app/_shell/format";
+import { formatTime } from "@/lib/presentation/format";
 import { checkConnection, type ConnectionCheck } from "./check-actions";
 import { CopyValue } from "./CnameRecord";
 import type { DestinationWords } from "./words";
@@ -31,24 +30,11 @@ const WAITING = "alert alert-warning alert-soft text-sm";
 const NOT_ASKED = "alert alert-error alert-soft text-sm";
 const QUIET = "text-sm text-base-content/70";
 
-/** The press and its live line, in the words of the screen that draws it. */
-export interface CheckKeys {
-  button: Key;
-  live: Key;
-  /** The press's mark, as the screen's board draws it; Settings' board draws none. */
-  icon?: LucideIcon;
-}
-
-const SETTINGS_KEYS: CheckKeys = {
-  button: "settings.destination.check.button",
-  live: "settings.destination.check.live",
-};
-
 /** A press that threw is the vendor not answering, told the same way. */
-export const NO_ANSWER: ConnectionCheck = { outcome: "could_not_ask", because: "no_answer", dns: null };
+const NO_ANSWER: ConnectionCheck = { outcome: "could_not_ask", because: "no_answer", dns: null };
 
 /** One line of an answer; `id` names it for the suites, never for the founder. */
-export interface PressLine {
+interface PressLine {
   text: string;
   tone: string;
   id: string;
@@ -75,7 +61,7 @@ function dnsLine(dns: PublicDns, w: DestinationWords): PressLine {
 }
 
 /** The live line: what the waiting first page does next where one waits, else the screen's own. */
-function liveLine(answer: Extract<ConnectionCheck, { outcome: "asked" | "too_soon" }>, w: DestinationWords, live: Key): string {
+export function liveLine(answer: Extract<ConnectionCheck, { outcome: "asked" | "too_soon" }>, w: DestinationWords, live: Key): string {
   const first = answer.outcome === "asked" ? answer.first : undefined;
   return first === undefined ? w[live] : fill(w["setup.connect.connected.first"], first);
 }
@@ -83,7 +69,7 @@ function liveLine(answer: Extract<ConnectionCheck, { outcome: "asked" | "too_soo
 /** Every line a press answers, in order, for setup, Settings and Overview alike, so one state reads one way everywhere:
  *  live alone; a vendor refusal alone; else what DNS said, then the second step's word or the one wait line. `shown` is
  *  what is on screen: an unasked press keeps it, and with none says only what DNS did, never that all is done. */
-export function pressLines(answer: ConnectionCheck, w: DestinationWords, live: Key, shown: readonly PressLine[]): readonly PressLine[] {
+function pressLines(answer: ConnectionCheck, w: DestinationWords, live: Key, shown: readonly PressLine[]): readonly PressLine[] {
   if (answer.outcome === "too_soon" && shown.length > 0) return shown;
   if (answer.outcome === "refused") return [];
   if (answer.outcome !== "could_not_ask" && answer.state === "live") return [{ text: liveLine(answer, w, live), tone: GOOD, id: "live" }];
@@ -109,7 +95,7 @@ export function pressLines(answer: ConnectionCheck, w: DestinationWords, live: K
 }
 
 /** The lines as drawn, with the vendor's record to copy under a challenge. */
-export function PressAnswer(p: { lines: readonly PressLine[]; words: DestinationWords }): React.JSX.Element | null {
+function PressAnswer(p: { lines: readonly PressLine[]; words: DestinationWords }): React.JSX.Element | null {
   const w = p.words;
   if (p.lines.length === 0) return null;
   return (
@@ -146,18 +132,23 @@ export function PressAnswer(p: { lines: readonly PressLine[]; words: Destination
 }
 
 export function CheckConnection(p: {
-  /** Told of each answer, so `/setup/connect` can draw the record's own
-   *  word from it. Settings passes none: its card is redrawn from the row. */
+  /** Told of each answer. */
   onAnswer?: (answer: ConnectionCheck) => void;
-  /** The screen's own keys; Settings' where absent. */
-  keys?: CheckKeys;
+  /** Whether the screen is redrawn from the row the press wrote; a setup screen redrawn mid-action is redirected away under its press. */
+  redraw?: boolean;
+  /** The live line; Settings' where absent. */
+  live?: Key;
+  /** The press's mark; Settings draws none. */
+  icon?: LucideIcon;
+  /** The zone the screen states its times in; the browser's where absent. */
+  timeZone?: string;
   words: DestinationWords;
   /** The press's classes where the screen draws it as its primary; Settings' soft button where absent. */
   pressClass?: string;
 }): React.JSX.Element {
-  const keys = p.keys ?? SETTINGS_KEYS;
+  const live = p.live ?? "settings.destination.check.live";
   const w = p.words;
-  const Mark = keys.icon;
+  const Mark = p.icon;
   const [running, setRunning] = useState(false);
   const [answer, setAnswer] = useState<ConnectionCheck | null>(null);
   const [lines, setLines] = useState<readonly PressLine[]>([]);
@@ -184,7 +175,7 @@ export function CheckConnection(p: {
   async function press(): Promise<void> {
     setRunning(true);
     try {
-      const next = await checkConnection({ redraw: p.onAnswer === undefined });
+      const next = await checkConnection({ redraw: p.redraw === true });
       if (next.outcome === "too_soon") {
         const at = Date.now();
         setNow(at);
@@ -193,14 +184,14 @@ export function CheckConnection(p: {
         setAskAgainAt(null);
       }
       setAnswer(next);
-      setLines((shown) => pressLines(next, w, keys.live, shown));
+      setLines((shown) => pressLines(next, w, live, shown));
       p.onAnswer?.(next);
     } catch {
       // The press did not complete: nothing was asked, and the founder is
       // told so rather than left with whatever was shown before.
       setAskAgainAt(null);
       setAnswer(NO_ANSWER);
-      setLines(pressLines(NO_ANSWER, w, keys.live, []));
+      setLines(pressLines(NO_ANSWER, w, live, []));
     } finally {
       setRunning(false);
     }
@@ -222,13 +213,13 @@ export function CheckConnection(p: {
         ) : Mark === undefined ? null : (
           <Mark aria-hidden size={16} strokeWidth={1.75} />
         )}
-        {w[keys.button]}
+        {w["settings.destination.check.button"]}
       </button>
       <PressAnswer lines={lines} words={w} />
       {!waiting || answer?.outcome !== "too_soon" ? null : (
         <div role="status" className="alert alert-soft text-sm" data-testid="check-connection-too-soon">
           {fill(w["settings.destination.check.too-soon"], {
-            time: formatTime(new Date(answer.checkedAt), Intl.DateTimeFormat().resolvedOptions().timeZone),
+            time: formatTime(new Date(answer.checkedAt), p.timeZone),
             seconds: askAgainInS,
           })}
         </div>

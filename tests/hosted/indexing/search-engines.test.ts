@@ -3,12 +3,11 @@
 //
 // The weekly step for one site, through the real Search Console client with
 // every vendor answered by fixtures: the host is verified by the meta method
-// and its sitemap submitted, each page's reading is stored, and the ladder
-// reads it. Without credentials nothing is asked and the ladder still shows
-// what ReachKit's own rows prove. A page the hub never accepted is announced
+// and its sitemap submitted, and each page's reading is stored. Without
+// credentials nothing is asked and the reading still holds what ReachKit's own rows prove. A page the hub never accepted is announced
 // once, and never twice. No suite calls Google.
 import { generateKeyPairSync } from "node:crypto";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fakeDb } from "../../publish/harness";
 import type { FetchOutcome, SafeFetchOpts } from "@/lib/egress";
 
@@ -18,8 +17,8 @@ vi.mock("@/lib/db", () => ({ dbAdmin: () => db.client, db: () => db.client }));
 import { readSearchEngines, readWaitingPages } from "@/lib/publish/destinations/hosted/search-engines";
 import { WEBSUB_HUB } from "@/lib/publish/destinations/hosted/announce";
 import { searchVerificationOfSite } from "@/lib/publish/destinations/hosted/store";
-import { ladderOf } from "@/lib/measure/ladder";
-import { readingOf } from "@/lib/measure/page-reading";
+import { googleStateOf } from "@/lib/measure/ladder";
+import { googleRead, readingOf } from "@/lib/measure/page-reading";
 import { stored as asStored, weekWith } from "../../measure/reading-fixture";
 
 const NOW = new Date(Date.UTC(2026, 9, 19, 6, 0, 0));
@@ -103,7 +102,7 @@ const hub = () => sent.filter((request) => request.url === WEBSUB_HUB);
 describe("issue 1553 — a live hosted host is verified, and each page's way to being found is stored", () => {
   beforeEach(seed);
 
-  it("fixture answers verify the host by the meta method, submit its sitemap, and produce each page's ladder", async () => {
+  it("fixture answers verify the host by the meta method, submit its sitemap, and produce each page's reading", async () => {
     await readSearchEngines({
       siteId: "s1", scanId: "scan-1",
       now: NOW,
@@ -122,7 +121,9 @@ describe("issue 1553 — a live hosted host is verified, and each page's way to 
 
     // The older page: indexed, shown 40 times by page alone, absent from its own result,
     // so Search Console's place 34 — and its own question's answer linked nobody.
-    expect(ladderOf(stored("pub-old"), 0)).toEqual({ crawled: true, indexed: true, impressions: 40, showing: true, bestPlace: 34, placeSource: "gsc", cited: false });
+    expect(stored("pub-old")).toMatchObject({ place: { value: 34, source: "gsc" }, linkedBy: [] });
+    expect(googleRead(stored("pub-old")?.google)?.impressions).toBe(40);
+    expect(googleStateOf(stored("pub-old"), false)).toMatchObject({ added: true, shown: true });
     expect(stored("pub-old")?.google).toMatchObject({ indexed: true, bestPlace: 34.2, bestQuery: "How to  rank", shownLately: true });
     // Google's two rows for the day, one per form of the address, are added.
     expect(db.rows("publications")[0]?.search_reading).toMatchObject({ google: { days: { "2026-10-12": 40 } } });
@@ -130,10 +131,12 @@ describe("issue 1553 — a live hosted host is verified, and each page's way to 
     // The newer page: Googlebot counted, unknown to Google, cited by AI.
     // An index crawler is not an AI app answering someone.
     expect(stored("pub-new")).toMatchObject({ aiReads: 0, reached: expect.not.objectContaining({ readByAi: expect.anything() }) });
-    expect(ladderOf(stored("pub-new"), 2)).toEqual({ crawled: true, indexed: false, impressions: 0, showing: false, bestPlace: null, placeSource: null, cited: true });
+    expect(stored("pub-new")).toMatchObject({ place: null, linkedBy: [expect.anything()] });
+    expect(googleRead(stored("pub-new")?.google)?.impressions).toBe(0);
+    expect(googleStateOf(stored("pub-new"), false)).toMatchObject({ added: false, shown: false });
   });
 
-  it("without credentials it asks no engine, and the ladder shows only what ReachKit's rows prove", async () => {
+  it("without credentials it asks no engine, and the reading holds only what ReachKit's rows prove", async () => {
     db.rows("scans")[0]!.report = asStored(
       weekWith({
         domain: HOST,
@@ -148,15 +151,16 @@ describe("issue 1553 — a live hosted host is verified, and each page's way to 
     expect(sent).toEqual([]);
     expect(db.rows("destinations")[0]?.search_verification).toBeNull();
     // Seen at 7 on its own result is indexed and placed; impressions are not drawn.
-    expect(ladderOf(stored("pub-old"), 0)).toEqual({ crawled: false, indexed: true, impressions: null, showing: true, bestPlace: 7, placeSource: "serp", cited: false });
-    expect(ladderOf(stored("pub-new"), 2)).toEqual({ crawled: true, indexed: null, impressions: null, showing: null, bestPlace: null, placeSource: null, cited: true });
+    expect(stored("pub-old")).toMatchObject({ place: { value: 7, source: "serp" }, linkedBy: [] });
+    expect(googleStateOf(stored("pub-old"), false)).toMatchObject({ added: true, shown: true });
+    expect(stored("pub-new")).toMatchObject({ place: null, linkedBy: [expect.anything()] });
+    expect(googleStateOf(stored("pub-new"), false)).toMatchObject({ added: null, shown: null });
   });
 
   it("a host whose verification Google refuses stores the reason on each hosted page, and no impressions", async () => {
     const refusing = async (url: string, opts: SafeFetchOpts) => (url.includes("/webResource") ? ok({}, 403) : google(url, opts));
     await readSearchEngines({ siteId: "s1", scanId: "scan-1", now: NOW, deps: { accounts: [ACCOUNT], gscSend: refusing, announce: async () => ok({}) } });
     expect(db.rows("publications").find((row) => row.id === "pub-old")?.search_reading).toMatchObject({ google: { unread: "verify_refused" } });
-    expect(ladderOf(stored("pub-old"), 0).impressions).toBeNull();
   });
 
   it("a page the hub never accepted is announced once, and never twice", async () => {
@@ -284,5 +288,180 @@ describe("issue 1553 — a live hosted host is verified, and each page's way to 
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+// A founder's own Search Console, through the same client with Google answered by fixtures.
+describe("a founder's own Google connection", () => {
+  const TOKEN = "1//founder-refresh-token", DOMAIN = "cafe-aroma.example";
+  const PAGE = `https://www.${DOMAIN}/menu`;
+  type Answers = { sites?: FetchOutcome; token?: FetchOutcome; analytics?: FetchOutcome; profiles?: FetchOutcome; profile?: FetchOutcome };
+  const MANAGE = "https://www.googleapis.com/auth/business.manage";
+  const SITES = ok({ siteEntry: [{ siteUrl: `sc-domain:${DOMAIN}`, permissionLevel: "siteFullUser" }] });
+  const founders = (answers: Answers = {}) => async (url: string, opts: SafeFetchOpts): Promise<FetchOutcome> => {
+    sent.push({ url, opts });
+    if (url.endsWith("/token")) return opts.body?.includes("authorization_code") ? ok({ refresh_token: TOKEN, scope: answers.profiles ? MANAGE : "https://www.googleapis.com/auth/webmasters.readonly" }) : (answers.token ?? ok({ access_token: "fixture-access", expires_in: 3600 }));
+    if (url.includes("/accounts/-/locations?")) return answers.profiles ?? ok({});
+    if (url.includes("categories:batchGet")) return ok({ categories: [{ serviceTypes: [{ serviceTypeId: "job:cake", displayName: "Cakes to order" }] }] });
+    if (url.includes("/v1/locations/")) return answers.profile ?? ok({});
+    if (url.endsWith("/sites")) return answers.sites ?? SITES;
+    if (url.endsWith("/searchAnalytics/query")) return answers.analytics ?? ok({ rows: [{ keys: [PAGE, "brunch cafe"], impressions: 90, position: 14 }, { keys: [`https://content.${DOMAIN}/x`, "ours already"], impressions: 9, position: 3 }] });
+    return ok({});
+  };
+  const row = (siteId = "s1", kind = "search_console") => db.rows("google_connections").find((one) => one.site_id === siteId && one.kind === kind)!;
+  const revoked = () => sent.some((request) => request.url.endsWith("/revoke"));
+  let logs: string[] = [];
+
+  async function load(env: Record<string, string> = { GOOGLE_SEARCH_CONSOLE_OPEN: "true", GOOGLE_BUSINESS_PROFILE_OPEN: "true" }) {
+    for (const [name, value] of Object.entries({ GOOGLE_OAUTH_CLIENT_ID: "client", GOOGLE_OAUTH_CLIENT_SECRET: "client-secret", ...env })) vi.stubEnv(name, value);
+    vi.resetModules();
+    return import("@/lib/google/connection");
+  }
+  type Engine = Awaited<ReturnType<typeof load>>;
+  async function back(engine: Engine, answers: Answers = {}, more: Record<string, string> = { code: "one-time" }, by = "s1") {
+    const href = new URL((await engine.startConnect({ siteId: "s1", kind: answers.profiles ? "business_profile" : "search_console", from: "setup", now: NOW }))!);
+    const query = new URLSearchParams({ state: href.searchParams.get("state")!, ...more });
+    const finish = (siteId: string) => engine.finishConnect({ siteId, domain: DOMAIN, query, now: NOW, send: founders(answers) });
+    return { href, query, finish, said: await finish(by) };
+  }
+  const monday = (engine: Engine, answers: Answers = {}, days = 7) => engine.readConnection({ siteId: "s1", domain: DOMAIN, now: new Date(NOW.getTime() + days * 86_400_000), send: founders(answers) });
+
+  beforeEach(() => {
+    sent = [];
+    logs = [];
+    db.reset();
+    db.seed("users", [{ id: "u1", email: "founder@example.com" }]);
+    db.seed("sites", [{ id: "s1", user_id: "u1" }, { id: "s2", user_id: "u2" }]);
+    for (const level of ["log", "error", "warn"] as const) vi.spyOn(console, level).mockImplementation((...line) => void logs.push(line.join(" ")));
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllEnvs();
+    expect(logs.join()).not.toMatch(/founder-refresh-token|fixture-access|client-secret|one-time/);
+  });
+
+  it("closed, it opens for the one account under review and asks neither Google nor the database for anyone", async () => {
+    const closed = await load({});
+    expect([closed.connectionsPossible("search_console"), closed.openFor("founder@example.com", "search_console")]).toEqual([false, false]);
+    db.queries.length = 0;
+    await monday(closed);
+    expect([await closed.shownSearches("s1"), sent, db.queries]).toEqual([[], [], []]);
+    const review = await load({ GOOGLE_REVIEW_ACCOUNT: "review@example.com" });
+    expect([review.openFor("founder@example.com", "search_console"), review.openFor("Review@example.com", "search_console")]).toEqual([false, true]);
+    const one = await load({ GOOGLE_SEARCH_CONSOLE_OPEN: "true" });
+    expect([one.openFor("founder@example.com", "search_console"), one.openFor("founder@example.com", "business_profile")]).toEqual([true, false]);
+  });
+
+  it("asks for read-only access, keeps it sealed, and is finished once, by the founder who started it", async () => {
+    const engine = await load();
+    const other = await back(engine, {}, undefined, "s2");
+    expect([other.said.answer, sent]).toEqual(["failed", []]);
+    expect(other.href.searchParams.get("scope")).toBe("https://www.googleapis.com/auth/webmasters.readonly");
+    expect(other.href.searchParams.get("redirect_uri")).toMatch(/\/api\/google\/callback$/);
+    expect(await other.finish("s1")).toEqual({ from: "setup", kind: "search_console", answer: "connected" });
+    expect(row()).toMatchObject({ state: "connected", properties: [`sc-domain:${DOMAIN}`] });
+    expect(JSON.stringify(db.rows("google_connections"))).not.toContain(TOKEN);
+    expect((await other.finish("s1")).answer).toBe("failed");
+    const late = await engine.startConnect({ siteId: "s1", kind: "search_console", from: "settings", now: new Date(NOW.getTime() - 3_600_000) });
+    expect((await engine.finishConnect({ siteId: "s1", domain: DOMAIN, query: new URLSearchParams({ state: new URL(late!).searchParams.get("state")!, code: "one-time" }), now: NOW, send: founders() })).answer).toBe("failed");
+  });
+
+  it("keeps no access where it was declined, unanswered, empty or not this website's", async () => {
+    const engine = await load();
+    expect((await back(engine, {}, { error: "access_denied" })).said.answer).toBe("declined");
+    for (const [answer, sites] of [["failed", ok({}, 500)], ["empty", ok({})], ["no-match", ok({ siteEntry: [{ siteUrl: `https://${DOMAIN}/`, permissionLevel: "siteUnverifiedUser" }, { siteUrl: "sc-domain:other.example", permissionLevel: "siteOwner" }] })]] as const) {
+      sent = [];
+      expect((await back(engine, { sites })).said.answer).toBe(answer);
+      expect([row().sealed ?? null, revoked()]).toEqual([null, true]);
+    }
+    expect((await engine.standingOf("s1", "search_console")).state).toBe("no_match");
+  });
+
+  it("reads on Monday, is not measured where Google does not answer, and drops an access that ended", async () => {
+    const engine = await load();
+    await monday(engine);
+    expect(sent).toEqual([]);
+    await back(engine);
+    await monday(engine);
+    expect(await engine.shownSearches("s1")).toEqual([{ query: "brunch cafe", impressions: 90, position: 14 }]);
+    await monday(engine, { analytics: ok({}, 503) }, 14);
+    expect([row().state, await engine.shownSearches("s1")]).toEqual(["connected", []]);
+    await monday(engine, { token: ok({ error: "invalid_grant" }, 400) }, 21);
+    expect(row()).toMatchObject({ state: "ended", sealed: null, reading: null });
+  });
+
+  it("disconnects by deleting the access, and ends the grant only where no other connection could rest on it", async () => {
+    const engine = await load();
+    await back(engine);
+    db.seed("google_connections", [...db.rows("google_connections"), { site_id: "s2", kind: "search_console", state: "connected", sealed: "x" }]);
+    expect([await engine.disconnect("s1", "search_console", founders()), row(), revoked()]).toEqual([true, undefined, false]);
+    db.seed("google_connections", []);
+    await back(engine);
+    expect([await engine.disconnect("s1", "search_console", founders()), db.rows("google_connections"), revoked()]).toEqual([true, [], true]);
+  });
+
+  const shop = (id: string, websiteUri?: string) => ({ name: `locations/${id}`, title: "Café Aroma", storefrontAddress: { locality: "Leeds" }, ...(websiteUri === undefined ? {} : { websiteUri }) });
+  const OURS = { profiles: ok({ locations: [shop("1", `https://www.${DOMAIN}/`), shop("2", "https://other.example")] }) };
+  const PROFILE = ok({
+    languageCode: "en",
+    categories: { primaryCategory: { name: "categories/gcid:bakery" } },
+    regularHours: { periods: [{ openDay: "FRIDAY", openTime: { hours: 18 }, closeDay: "SATURDAY", closeTime: { hours: 1, minutes: 30 } }, { openDay: "MONDAY", openTime: {}, closeDay: "TUESDAY", closeTime: {} }] },
+    serviceArea: { places: { placeInfos: [{ placeName: "Leeds" }, { placeName: "York" }] } },
+    serviceItems: [{ structuredServiceItem: { serviceTypeId: "job:cake" } }, { freeFormServiceItem: { label: { displayName: "Brunch" } } }, { structuredServiceItem: { serviceTypeId: "job:unnamed" } }],
+  });
+  const opening = async (answers: Answers) => (await import("@/lib/google/profile")).readProfile({ siteId: "s1", now: NOW, send: founders(answers) });
+
+  it("sends a Business Profile nothing but a GET, from every call its client has", async () => {
+    await load();
+    const { profileClient } = await import("@/lib/vendors/gbp");
+    const client = profileClient({ refreshToken: TOKEN, clientId: "client", clientSecret: "client-secret" }, founders({ ...OURS, profile: PROFILE }));
+    for (const call of Object.values(client) as ((id: string) => Promise<unknown>)[]) await call("locations/1");
+    const asked = sent.filter((request) => !request.url.endsWith("/token"));
+    expect([asked.length, new Set(asked.map((request) => request.opts.method))]).toEqual([3, new Set(["GET"])]);
+  });
+
+  it("takes the one profile that shows the website, reads it live, and keeps nothing it says", async () => {
+    const engine = await load();
+    const { href, said } = await back(engine, OURS);
+    expect([href.searchParams.get("scope"), said.kind, said.answer, row("s1", "business_profile").properties]).toEqual([MANAGE, "business_profile", "connected", ["locations/1"]]);
+    expect(await opening({ profile: PROFILE })).toMatchObject({ hours: "Monday open 24 hours\nFriday 18:00–1:30", area: "Leeds, York", services: ["Cakes to order", "Brunch"] });
+    const towns = Array.from({ length: 20 }, (_, n) => `Long Town Name ${n}`);
+    const long = (await opening({ profile: ok({ serviceArea: { places: { placeInfos: towns.map((placeName) => ({ placeName })) } } }) })) as { area: string };
+    expect([long.area.length <= 200, long.area]).toEqual([true, towns.slice(0, long.area.split(", ").length).join(", ")]);
+    expect(JSON.stringify(db.rows("google_connections"))).not.toMatch(/Aroma|Leeds|Brunch|18:00/);
+    expect([await opening({ profile: ok({}, 503) }), row("s1", "business_profile").state]).toEqual(["unread", "connected"]);
+    expect([await opening({ profile: ok({}, 404) }), row("s1", "business_profile")]).toMatchObject([null, { state: "ended", sealed: null }]);
+  });
+
+  it("asks which profile where none or several show the website, and keeps only one the account holds", async () => {
+    const engine = await load();
+    expect((await back(engine, { profiles: ok({}) })).said.answer).toBe("empty");
+    const several = { profiles: ok({ locations: [shop("1"), shop("2")] }) };
+    await back(engine, several);
+    expect([(await engine.standingOf("s1", "business_profile")).state, await opening({ profile: PROFILE })]).toEqual(["choose", null]);
+    const { chooseProfile } = await import("@/lib/google/profile");
+    const choose = (id: string) => chooseProfile({ siteId: "s1", id, now: NOW, send: founders(several) });
+    expect([await choose("locations/9"), await choose("locations/2"), row("s1", "business_profile").properties]).toEqual([false, true, ["locations/2"]]);
+  });
+
+  it("keeps both kinds of access through two root changes while closed, still shown, and ends them", async () => {
+    await back(await load(), OURS);
+    await back(await load());
+    const closed = { GOOGLE_SEARCH_CONSOLE_OPEN: "false", GOOGLE_BUSINESS_PROFILE_OPEN: "false" }, [first, second, third] = [process.env.IP_HASH_SALT!, "b".repeat(32), "c".repeat(32)];
+    await (await load({ ...closed, IP_HASH_SALT: second, IP_HASH_SALT_PREVIOUS: first })).resealAll();
+    sent = [];
+    const engine = await load({ ...closed, IP_HASH_SALT: third, IP_HASH_SALT_PREVIOUS: second });
+    expect([(await engine.standingOf("s1", "search_console")).state, (await engine.standingOf("s1", "business_profile")).state, sent]).toEqual(["connected", "connected", []]);
+    // Ending the grant at Google takes the token itself, so it shows the access still opens.
+    expect([await engine.disconnect("s1", "all", founders()), revoked()]).toEqual([true, true]);
+  });
+
+  it("ends one connection and leaves the other, and ends the grant only with the last", async () => {
+    const engine = await load();
+    await back(engine);
+    await back(engine, OURS);
+    expect([await engine.disconnect("s1", "business_profile", founders()), row().state, revoked()]).toEqual([true, "connected", false]);
+    await back(engine, OURS);
+    expect([await engine.disconnect("s1", "all", founders()), db.rows("google_connections"), revoked()]).toEqual([true, [], true]);
   });
 });

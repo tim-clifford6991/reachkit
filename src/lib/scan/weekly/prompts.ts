@@ -11,12 +11,9 @@ export function samplesOf(section: PromptsSection): PromptSample[] {
     const kind = kinds.get(answer.promptId);
     if (kind === undefined) continue;
     samples.push({
-      promptId: answer.promptId,
       kind,
       named: answer.named,
       linked: answer.linked,
-      ownUrls: answer.ownUrls,
-      rivals: answer.rivals,
     });
   }
   return samples;

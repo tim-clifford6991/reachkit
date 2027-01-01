@@ -1,35 +1,6 @@
-// tests/publish/publishable/schema.test.ts — the columns the veto leaf
-// writes, and the settings save it depends on.
-//
-// **Promoted to a live-schema suite (issue #78, via #6).** Every assertion
-// here used to be against the migration *text*, because a line in
-// `LIVE_SCHEMA_TESTS` (`vitest.config.ts`) was the owner's to add and a
-// feature PR could not add it. Issue #6 owns that file: the baseline plus
-// `*_sites_timezone_column*`, `*_drafts_core*`, `*_drafts_veto*` and
-// `*_sites_settings*` are applied to the scratch database, and the
-// save is called rather than read.
-//
-// **Run this file with `--no-file-parallelism`** alongside the rest of the
-// `db` project — every file in it resets and rebuilds the same physical
-// `public` schema.
-import { readFileSync } from "node:fs";
-import path from "node:path";
+// The columns the veto writes and the settings save it depends on, against the whole schema on a live database.
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import {
-  psql,
-  psqlRows,
-} from "../../db/substrate";
-
-const MIGRATIONS = path.resolve(import.meta.dirname, "../../../supabase/migrations");
-const DRAFTS_VETO = "20260906120300_drafts_veto.sql";
-const SITES_SETTINGS = "20260906120400_sites_settings.sql";
-const APPLIED = [
-  "00000000000001_baseline.sql",
-  "00000000000004_sites_timezone_column.sql",
-  "20260906120000_drafts_core.sql",
-  DRAFTS_VETO,
-  SITES_SETTINGS,
-];
+import { psql, psqlRows, resetSchema, applyMigrations } from "../../db/substrate";
 
 /** One tuple-only row per line, `|`-separated columns — easy to split. */
 /** Runs `sql` and returns whether it raised (never throws itself). */
@@ -40,15 +11,6 @@ function raises(sql: string): boolean {
   } catch {
     return true;
   }
-}
-
-function resetSchema(): void {
-  psql([
-    "-v",
-    "ON_ERROR_STOP=1",
-    "-c",
-    "drop schema public cascade; create schema public; grant usage on schema public to anon, authenticated, service_role;",
-  ]);
 }
 
 let SITE_ID = "";
@@ -65,15 +27,15 @@ function makeSite(email: string, domain: string): { siteId: string; opportunityI
     `insert into scans (site_id, domain, tier, status) values ('${site?.[0]}', '${domain}', 'deep', 'done') returning id;`
   );
   const [opportunity] = psqlRows(
-    `insert into opportunities (site_id, scan_id, type, family, target_query, proposed_slug, title) values (` +
-      `'${site?.[0]}', '${scan?.[0]}', 'answer_page', 'write', 'a query', 'a-slug', 'A title') returning id;`
+    `insert into opportunities (site_id, scan_id, type, family, target_query, proposed_slug, title, target_ref, fit_band, effort, evidence, acceptance) values (` +
+      `'${site?.[0]}', '${scan?.[0]}', 'answer_page', 'write', 'a query', 'a-slug', 'A title', 'ref', 'winnable', 0.5, '{"family":"write"}', '{"check":"c"}') returning id;`
   );
   return { siteId: site?.[0] ?? "", opportunityId: opportunity?.[0] ?? "" };
 }
 
 beforeAll(() => {
   resetSchema();
-  for (const file of APPLIED) psql(["-v", "ON_ERROR_STOP=1", "-f", path.join(MIGRATIONS, file)]);
+  applyMigrations();
   const mine = makeSite("veto@example.com", "veto.example.com");
   const theirs = makeSite("other@example.com", "other.example.com");
   SITE_ID = mine.siteId;
@@ -153,19 +115,19 @@ describe("the settings save is one statement", () => {
   function save(opts: { siteId?: string; drafts: string }): string {
     const { siteId = SITE_ID, drafts } = opts;
     const [row] = psqlRows(
-      `select save_publishing_settings('${siteId}'::uuid, 'copilot', 6, '07:30'::time, 'Europe/London', '${drafts}'::jsonb);`
+      `select save_publishing_settings('${siteId}'::uuid, 48, '07:30'::time, 'Europe/London', '${drafts}'::jsonb);`
     );
     return row?.[0] ?? "";
   }
 
-  it("it writes the four values and the drafts' deadlines in one call", () => {
+  it("it writes the three values and the drafts' deadlines in one call", () => {
     const id = insertDraft({ columns: { told: `'{"kind":"first"}'::jsonb` } });
     const touched = save({
       drafts: `[{"draft_id":"${id}","veto_deadline":"2026-10-01T09:00:00Z","clear_told":false}]`,
     });
     expect(touched).toBe("1");
-    expect(psqlRows(`select mode, veto_hours, publish_time, timezone from sites where id = '${SITE_ID}';`)).toEqual([
-      ["copilot", "6", "07:30:00", "Europe/London"],
+    expect(psqlRows(`select veto_hours, publish_time, timezone from sites where id = '${SITE_ID}';`)).toEqual([
+      ["48", "07:30:00", "Europe/London"],
     ]);
     expect(psqlRows(`select veto_deadline at time zone 'UTC' from drafts where id = '${id}';`)).toEqual([
       ["2026-10-01 09:00:00"],
@@ -194,16 +156,8 @@ describe("the settings save is one statement", () => {
     expect(bodyContains("save_publishing_settings", "interval ''")).toBe(false);
   });
 
-  it("it adds no column — all four already exist", () => {
-    // The one assertion here that stays textual: "this migration adds
-    // nothing" is a property of the file, and a schema query cannot
-    // distinguish a column this migration added from one the baseline did.
-    const sql = readFileSync(path.join(MIGRATIONS, SITES_SETTINGS), "utf8");
-    expect(sql).not.toContain("add column");
-  });
-
-  it("it never reaches a draft belonging to another site", () => {
-    const theirs = insertDraft({ other: true, columns: { told: `'{"kind":"theirs"}'::jsonb` } });
+  it.each([{ other: true }, { state: "approved" }])("it never reaches another site's draft, or one that left review: %o", (where) => {
+    const theirs = insertDraft({ ...where, columns: { told: `'{"kind":"theirs"}'::jsonb` } });
     const touched = save({
       drafts: `[{"draft_id":"${theirs}","veto_deadline":"2026-10-03T09:00:00Z","clear_told":true}]`,
     });

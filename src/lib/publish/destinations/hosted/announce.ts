@@ -74,18 +74,6 @@ export async function announceHosted(a: { siteId: string; urls: readonly string[
   }
 }
 
-/** `announceHosted` for the site a draft belongs to. Never throws. */
-export async function announceForDraft(a: { draftId: string; urls: readonly string[]; send?: AnnounceSend }): Promise<void> {
-  try {
-    const { data } = await dbAdmin().from("drafts").select("site_id").eq("id", a.draftId).limit(1);
-    const siteId = data?.[0]?.site_id;
-    if (typeof siteId !== "string") return;
-    await announceHosted({ siteId, urls: a.urls, ...(a.send === undefined ? {} : { send: a.send }) });
-  } catch (error) {
-    log("announce_failed", { draftId: a.draftId, message: String(error) });
-  }
-}
-
 /** Sends once for every live hosted page no accepted ping has stamped since IndexNow came back. Never throws. */
 export async function announceUnannounced(a: { siteId: string; send?: AnnounceSend; at?: Date }): Promise<void> {
   try {

@@ -5,7 +5,7 @@
 // shape that changes fails to compile here rather than drifting quietly
 // into a suite that keeps passing.
 import "./env";
-import type { KnownPage } from "@/lib/known-content/types";
+import type { KnownPage } from "@/lib/known-content/store";
 import type { CostContext } from "../../src/lib/costs";
 import type { Opportunity } from "../../src/lib/opportunities";
 import type { StoredReport } from "../../src/lib/scan/report";
@@ -142,7 +142,7 @@ export interface MemoryStore extends GenerateStore {
   site: SiteFacts | null;
   storedReport: StoredReport | null;
   inventory: InventoryRow[];
-  /** #928: the pages this site already has, as `known_content` holds them. */
+  /** #928: the pages this site already has. */
   known: KnownPage[];
   cluster: Map<string, ClusterPage[]>;
   seed(row: Partial<DraftRow> & { id: string }): DraftRow;
@@ -264,7 +264,7 @@ export const FACTS: SourcedFact[] = [{ fact: GROUNDED, sourceText: SOURCE_TEXT }
 /** Two claims off public pages, which `pageParts` cites: a Q&A is built
  *  from at least two (issue 1486). */
 export const OUTSIDE_CLAIMS: PackClaim[] = [
-  { url: "https://support.vendor.example/seats", title: "Seats and billing", readAt: AT.toISOString(), passage: "Every member who signs in counts as a seat on the plan.", kind: "primary" },
+  { url: "https://support.vendor.example/seats", title: "Seats and billing", readAt: AT.toISOString(), passage: "Every member who signs in counts as a seat on the plan.", kind: "study" },
   { url: "https://guide.example.org/team-seats", title: "Choosing a team plan", readAt: AT.toISOString(), passage: "Guests who only view boards are usually free of charge.", kind: "top_result" },
 ];
 
@@ -369,7 +369,6 @@ export function pageParts(first: string = CLEAN_MARKDOWN, over: Partial<PagePart
   const heading = (index: number): string => `${t}: ${asks[index - 1]}`;
   return {
     // A description inside its 120–155 characters.
-    slug: "which-tool-small-team",
     description:
       "A small team picks project management software by seat count: count who needs a login, then compare what each plan costs for that many seats.",
     answer: CLEAN_ANSWER,
@@ -385,20 +384,19 @@ export function pageParts(first: string = CLEAN_MARKDOWN, over: Partial<PagePart
     ],
     closing: "Count your seats before you choose a plan.",
     faq: [],
-    updated: "",
     ...over,
   };
 }
 
 /** A journey's page from the one body those suites hold, on its own topic. */
 export function partsFromPage(
-  page: { title: string; question?: string; slug: string; description: string; bodyMarkdown: string },
+  page: { title: string; question?: string; description: string; bodyMarkdown: string },
   topic: string
 ): PageParts {
   const parts = pageParts(page.bodyMarkdown, {}, topic);
   return {
+    plan: { reader: "A buyer", answer: "Count the seats.", outline: [], onlyUs: "" },
     ...parts,
-    slug: page.slug,
     description: page.description,
     // Ten five-word sentences: 50 words, inside the box's 40–60.
     answer: prose(topic, 260, 10),

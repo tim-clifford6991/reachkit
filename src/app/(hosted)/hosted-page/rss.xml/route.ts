@@ -32,6 +32,7 @@ import { WEBSUB_HUB } from "@/lib/publish/destinations/hosted/announce";
 import { resolveHost, unavailableResponse } from "../../resolve-host";
 import { localeTag } from "@/lib/locale/locales";
 import { siteLocale } from "@/lib/locale/site";
+import { indexPathOf } from "../[[...slug]]/chrome";
 import { FEED_PATH } from "../[[...slug]]/present";
 import { indexDescription, indexTitle } from "../[[...slug]]/seo";
 
@@ -50,14 +51,14 @@ export async function GET(request: Request): Promise<Response> {
   }
 
   const [identity, pages, locale] = await Promise.all([
-    hostedIdentity(disposition),
+    hostedIdentity(disposition).catch(() => null),
     livePagesForSite(disposition.siteId, disposition.host).catch(() => null),
     siteLocale(disposition.siteId),
   ]);
   // An empty feed would tell a reader the pages are gone; a 503 asks it to come back.
-  if (pages === null) return unavailableResponse();
+  if (pages === null || identity === null) return unavailableResponse();
   const business = { ...identity, domain: disposition.domain };
-  const index = `https://${disposition.host}/`;
+  const index = `https://${disposition.host}${indexPathOf(business)}`;
 
   const feed = new Feed({
     id: index,

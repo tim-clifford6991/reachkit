@@ -562,6 +562,13 @@ describe("SPEC §3 — a full refund or an opened dispute ends access at once", 
     expect(db.rows("ops_events").map((row) => [row.read, row.code])).toEqual([["card-failed", "cus_u1"], ["cancelled", "cus_u1"]]);
   });
 
+  it("a name's year given back mails nobody and leaves the plan running", async () => {
+    paying({ paidThrough: later });
+    vendor.nameYears.add("pi_name");
+    await deliver(refundOf("pi_name"));
+    expect([sendCalls, vendor.cancelled, storedUser(state).plan_status]).toEqual([[], [], "active"]);
+  });
+
   it("a full refund, a dispute and a cancel never free a founder place", async () => {
     const [rows, other, sent] = [[{ place: 1, takenAt: NOW }], [] as string[], [] as number[]];
     const store = { heldPlaces: async () => rows.map((r) => ({ ...r })), insert: async () => "failed" as const, heldBy: async () => null };

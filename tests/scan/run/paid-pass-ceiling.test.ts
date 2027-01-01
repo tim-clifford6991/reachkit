@@ -22,20 +22,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { captureStages, fakeDb } from "./harness";
 import { measured, measuredZero, unmeasured } from "../../../src/lib/measure/measured";
-import { BATTERY as BATTERY_PINS, BUYER_SEARCHES, CAPS, TIMING, TOPIC_FIT, TYPING_RESERVE_C, VENDOR } from "../../../src/lib/config/constants";
-import type { CostContext } from "../../../src/lib/costs";
+import { BATTERY as BATTERY_PINS, CAPS, PRICE_BOOK, PRICING_RESERVE_C, TIMING, TOPIC_JUDGE, VENDOR } from "../../../src/lib/config/constants";
 import type { DomainMeasurement } from "../../../src/lib/measure";
 import type { StoredReport } from "../../../src/lib/scan/report";
 import type { AiAnswer } from "../../../src/lib/vendors/dataforseo/types";
 import { AT, ON_PAGE, PROFILE, ROBOTS, SERP, SELECTED, QUESTION } from "../report/fixtures";
-import { readFileSync } from "node:fs";
-import type { MarketConclusion } from "../../../src/lib/market/infer/types";
-import type { CanonicalDomain } from "../../../src/lib/scan/domain";
-import type { SerpResult } from "../../../src/lib/vendors/dataforseo/types";
-import { question, reportOf, search, SITE_ID } from "../../opportunities/fixtures";
-import { KNOWN, memoryStore, newMemoryState } from "../../opportunities/memory-store";
-import { toolUseMessage } from "../../llm/fixtures";
-import { rowOf, type StoredTopic } from "../../golden/plan/panel";
+import { question, reportOf, serp, SITE_ID } from "../../opportunities/fixtures";
+import { memoryStore, newMemoryState } from "../../opportunities/memory-store";
 import { setOpportunityStore } from "../../stores";
 
 // A module the weekly pass loads late, slowed to 300 ms of real time as a
@@ -56,22 +49,16 @@ vi.mock("@/lib/measure", async (importOriginal) => ({
   measureDomain: (...args: unknown[]) => measureDomain(...args),
 }));
 
-const deriveProfile = vi.fn();
-vi.mock("@/lib/market/questions/profile", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../../../src/lib/market/questions/profile")>()),
-  deriveProfile: (...a: unknown[]) => deriveProfile(...a),
-}));
-
 const deriveMarketSet = vi.fn();
 vi.mock("@/lib/market/questions/market-set", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../../src/lib/market/questions/market-set")>()),
   deriveMarketSet: (...a: unknown[]) => deriveMarketSet(...a),
 }));
 
-const phraseQuestions = vi.fn();
-vi.mock("@/lib/market/questions/phrase", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../../../src/lib/market/questions/phrase")>()),
-  phraseQuestions: (...a: unknown[]) => phraseQuestions(...a),
+const templateQuestions = vi.fn();
+vi.mock("@/lib/market/questions/template", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../../src/lib/market/questions/template")>()),
+  templateQuestions: (...a: unknown[]) => templateQuestions(...a),
 }));
 
 const serpOrganic = vi.fn();
@@ -86,6 +73,12 @@ vi.mock("@/lib/vendors/dataforseo", async (importOriginal) => ({
   rankedKeywords: (...a: unknown[]) => rankedKeywords(...a),
 }));
 
+const keywordOverview = vi.fn();
+vi.mock("@/lib/vendors/dataforseo/labs", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../../src/lib/vendors/dataforseo/labs")>()),
+  keywordOverview: (...a: unknown[]) => keywordOverview(...a),
+}));
+
 const readCurrentReport = vi.fn();
 vi.mock("@/lib/scan/report", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../../src/lib/scan/report")>()),
@@ -96,13 +89,6 @@ const storeCurrentReport = vi.fn();
 vi.mock("@/lib/scan/store", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../../src/lib/scan/store")>()),
   storeCurrentReport: (...a: unknown[]) => storeCurrentReport(...a),
-}));
-
-vi.mock("@/lib/scan/correction", () => ({
-  readCorrectionFacts: async () => null,
-  advanceCorrectionState: async () => true,
-  registerCorrectionRunner: () => undefined,
-  correctionRunner: () => null,
 }));
 
 vi.mock("@/lib/market/rivals/tracked", () => ({ trackedRivals: async () => null }));
@@ -117,30 +103,12 @@ vi.mock("@anthropic-ai/sdk", () => ({
 const { runScan } = await import("../../../src/lib/scan/run");
 const { withStoredPassSpend } = await import("../../../src/lib/scan/ceilings");
 const { deriveForPass } = await import("../../../src/lib/opportunities/pass");
-const { inferRivals } = await import("../../../src/lib/market/infer/infer");
-const { marketEvidence } = await import("../../../src/lib/scan/market-evidence");
-
-/** One site of a stored panel run, as far as this suite reads it. */
-interface PanelRun {
-  site: { domain: string };
-  market: MarketConclusion;
-  searches: string[];
-  prompts: { text: string }[];
-  topics?: { query: string; fit: number | null }[];
-}
-
 const CLAIMED_ID = "99999999-9999-4999-8999-999999999999";
 const DOMAIN = "example.com";
 const CEILING_MS = TIMING.paidPassCeilingS * 1000;
 const QUEUE_DEADLINE_MS = VENDOR.stdQueueDeadlineMin * 60 * 1000;
 
 const MEASUREMENT: DomainMeasurement = {
-  drivers: {
-    foundations: measured(52, AT),
-    answerability: measured(38, AT),
-    searchPresence: measuredZero(0, AT),
-    aiPresence: unmeasured("not_attempted", AT),
-  },
   text: { home: "Onboarding for product teams.", pricing: null },
   onPage: measured(ON_PAGE, AT),
   pricing: null,
@@ -200,6 +168,9 @@ function stillQueueing(onFailure?: (failure: { vendorFailure: string; endpoint: 
   };
 }
 
+/** What an earlier pass read of the business: no model answers in this suite, so it stands. */
+const BRIEF = { name: null, profile: PROFILE, lines: [], industry: [], readAt: AT.toISOString(), hash: "h", pages: 1 };
+
 /** A site whose market is concluded, so its pass draws the AI panel. */
 const SITE_WITH_A_MARKET = {
         domain: DOMAIN,
@@ -207,6 +178,7 @@ const SITE_WITH_A_MARKET = {
         competitors: [],
         tracked_prompts: null,
         market: {
+          brief: BRIEF,
           current: {
             category: "user onboarding software",
             synonyms: ["product tours", "onboarding checklists", "in-app guidance"],
@@ -228,11 +200,11 @@ beforeEach(() => {
   anthropicCreate.mockReset();
   anthropicCreate.mockRejectedValue(new Error("no model in this suite"));
   db.reset();
-  db.rows.set("scans", [{ id: CLAIMED_ID, fromIncompleteRescan: false }]);
+  db.rows.set("scans", [{ id: CLAIMED_ID, cost_cents: 0 }]);
   measureDomain.mockResolvedValue(MEASUREMENT);
-  deriveProfile.mockResolvedValue(measured(PROFILE, AT));
+  db.rows.set("sites", [{ domain: DOMAIN, category: null, competitors: [], tracked_prompts: null, market: { brief: BRIEF } }]);
   deriveMarketSet.mockResolvedValue(measured([{ keyword: SELECTED.keyword, volume: SELECTED.volume }], AT));
-  phraseQuestions.mockResolvedValue(measured(TWELVE, AT));
+  templateQuestions.mockReturnValue(TWELVE);
   serpOrganic.mockResolvedValue(measured(SERP, AT));
   aiMode.mockResolvedValue(measured(answered(["appcues.com"]), AT));
   llmScraper.mockResolvedValue(measured(answered(["example.com"]), AT));
@@ -367,7 +339,7 @@ describe("the weekly pass at production's measured queue waits (issue 1160)", ()
   // Google searches alone. Twenty-four asks cost the pass the same wait as one.
   it("ends `complete` inside its ceiling, each panel item asked once on both engines, and its rivals sized", async () => {
     db.rows.set("sites", [SITE_WITH_A_MARKET]);
-    await loadedOnce({ domain: DOMAIN, siteId: "site-1160", tier: "weekly" });
+    await loadedOnce({ domain: DOMAIN, siteId: "site-1160", scanId: CLAIMED_ID, tier: "weekly" });
     serpOrganic.mockImplementation(answersAfter(177, measured(SERP, AT)));
     llmScraper.mockImplementation(answersAfter(166, measured(answered(["example.com"]), AT)));
     aiMode.mockImplementation(answersAfter(187, measured({ ...answered(["appcues.com"]), citedUrls: [TOURS] }, AT)));
@@ -376,7 +348,7 @@ describe("the weekly pass at production's measured queue waits (issue 1160)", ()
     try {
       const startedMs = Date.now();
       let settledMs = -1;
-      const pass = runScan({ domain: DOMAIN, siteId: "site-1160", tier: "weekly" }).then((result) => {
+      const pass = runScan({ domain: DOMAIN, siteId: "site-1160", scanId: CLAIMED_ID, tier: "weekly" }).then((result) => {
         settledMs = Date.now();
         return result;
       });
@@ -418,132 +390,22 @@ describe("the weekly pass at production's measured queue waits (issue 1160)", ()
   });
 });
 
-describe("the supply step of a pass that measured up to the typing reserve", () => {
-  const panel = (run: string): PanelRun[] => (JSON.parse(readFileSync(`scripts/panel/runs/${run}.json`, "utf8")) as { sites: PanelRun[] }).sites;
-
-  /** A panel site's derivation after the stored report, from a context opened
-   *  at the line; `after` spends next on the same context, as the weekly pass does. */
-  async function deriveAtTheLine(a: {
-    site: PanelRun;
-    /** Whether the topics the run held carry last week's fit, as a usual week's do. */
-    heldJudged: boolean;
-    after?: (cost: CostContext, report: StoredReport, market: MarketConclusion) => Promise<void>;
-    padTo?: number; // Pads the searches to this many, each padded one served its base search's top ten.
-    covered?: number; // Held rows are stored ready, and a live page of the site answers this many of them.
-  }) {
-    const base = a.site.searches;
-    const site = { ...a.site, searches: Array.from({ length: Math.max(a.padTo ?? 0, base.length) }, (_, n) => (n < base.length ? base[n]! : `${base[n % base.length]} ${n}`)) };
-    const evidence: { source: string; cache_key: string; payload: SerpResult[] | null }[] = JSON.parse(
-      readFileSync(`scripts/panel/evidence/${site.site.domain}.json`, "utf8")
-    );
-    const serpOf = (keyword: string): SerpResult =>
-      evidence.find((row) => row.source === "serp/google/organic" && row.cache_key.split("|")[0] === keyword.replace(/ \d+$/, ""))?.payload?.[0] ??
-      { organic: [], aiOverview: { present: false, referenceDomains: [], asynchronousAiOverview: false } };
-    const fitOf = new Map((site.topics ?? []).map((topic) => [topic.query, topic.fit ?? 2]));
-    const serps = site.searches.map(serpOf);
-    // The run did not store its rival sizes; the top tens' domains are sized small, as a city's bakeries rank.
-    const domains = [...new Set(serps.flatMap((one) => one.organic.map((row) => row.domain)))];
-    const rivalSizes = measured(domains.map((domain) => ({ domain, state: "sized" as const, rankedCount: 40, countIs: "total" as const, band: "near" as const, at: AT, current: true })), AT);
-    const questions = site.searches.map((keyword, n) => question({ id: `q${n}`, text: keyword, search: search({ keyword, volume: 50 + n }) }));
-    const report: StoredReport = { ...reportOf({ questions, serps }, { rivalSizes }), domain: site.site.domain as CanonicalDomain };
-    // What buyers were seen asking beside those searches is what the model writes back as their searches.
-    const phrased = [...new Set(serps.flatMap((one) => [...(one.peopleAlsoAsk ?? []), ...(one.relatedSearches ?? [])]))];
-    // The topics the run held stay open: judged, with the passage a usual week's carry; unjudged, judged again beside this pass's.
-    const state = newMemoryState({
-      knownContent: (site.topics ?? []).slice(0, a.covered ?? 0).map((topic) => ({ source: "site" as const, ref: topic.query, url: `https://${site.site.domain}/${topic.query.replaceAll(" ", "-")}`, title: topic.query, headings: [], live: true, publishedAt: AT })),
-      rows: (site.topics ?? []).map((topic, n) => [rowOf(site.site.domain, { ...topic, ready: a.covered !== undefined } as StoredTopic, n), topic] as const).map(([row, topic]) => ({ ...row, site_id: SITE_ID, business_fit: a.heldJudged ? (topic.fit ?? 2) : null, ...(a.heldJudged ? { evidence: { ...(row.evidence as object), fitFact: KNOWN[0] } } : {}) })),
-    });
-    setOpportunityStore({
-      ...memoryStore(state),
-      // A kind of buyer its pages name is asked about only where the fit judgement's reserve stays whole, so never at the line.
-      marketFor: async () => ({ market: site.market, competitors: [], prompts: site.prompts.map((p) => p.text), knowledge: [...KNOWN, { about: "audience" as const, text: "Hotels", source: KNOWN[0]!.source }] }),
-    });
-    const fitSent: number[] = [];
-    // The model answers every call in the shape its site asks for, and reports the tokens it was sent.
-    anthropicCreate.mockImplementation(async (request: { tools?: { name: string }[]; messages: { content: string }[] }) => {
-      const name = request.tools?.[0]?.name ?? "";
-      const sent = request.messages[0]!.content;
-      const input = JSON.parse(sent) as { searches?: { i: number; search: string }[] };
-      const searches = input.searches ?? [];
-      if (name === "topic-fit") fitSent.push(searches.length);
-      const answers: Record<string, [unknown, number]> = {
-        "topic-buyer-searches": [{ problems: phrased.slice(0, BUYER_SEARCHES.max), decisions: phrased.slice(BUYER_SEARCHES.max, 2 * BUYER_SEARCHES.max) }, 400],
-        "topic-fit": [
-          { scores: searches.map((entry) => ({ i: entry.i, fit: fitOf.get(entry.search) ?? 2, fact: 0, angles: [] })) },
-          21 * searches.length + 120 * TOPIC_FIT.titled,
-        ],
-        "topic-same-question": [{ pairs: [], apart: [] }, 20],
-        "rival-inference": [
-          { candidates: site.market.rivals.map((r) => ({ domain: r.domain, name: r.name, kind: "product", inMarket: true, basis: "ranks", closeness: "direct", reason: r.reason })) },
-          600,
-        ],
-      };
-      const [answer, tokensOut] = answers[name] ?? [{}, 10];
-      return toolUseMessage(answer, Math.ceil(sent.length / 4), tokensOut, name);
-    });
-
-    const refused = vi.spyOn(console, "warn").mockImplementation(() => {});
-    const line = CAPS.WEEK_C - TYPING_RESERVE_C;
+describe("the supply step of a pass that measured up to the pricing reserve", () => {
+  it("prices every search nobody has, in one call inside the reserve, and closes inside the cap", async () => {
+    const asked = Array.from({ length: TOPIC_JUDGE.shown }, (_, n) => `how to fix problem number ${n}`);
+    const report = reportOf({ questions: [question()], serps: [serp({ peopleAlsoAsk: asked })] });
+    setOpportunityStore(memoryStore(newMemoryState()));
+    keywordOverview.mockResolvedValue(measured([], AT));
+    const line = CAPS.WEEK_C - PRICING_RESERVE_C;
     db.answer = (query) => (query.table === "scans" && query.verb === "select" ? [{ cost_cents: line, site_id: null }] : null);
     const closed = await withStoredPassSpend({ scanId: CLAIMED_ID, cap: "WEEK" }, async (cost) => {
       await deriveForPass(cost, { tier: "weekly", siteId: SITE_ID, report, hasActiveAccess: true });
-      await a.after?.(cost, report, site.market);
       return cost.spentCents();
     });
-    const warned = refused.mock.calls.map(([first]) => String(first));
-    refused.mockRestore();
-
-    const asked = new Map<string, string[]>();
-    for (const [first] of vi.mocked(console.log).mock.calls) {
-      const line = typeof first === "string" && first.startsWith("{") ? (JSON.parse(first) as { site?: string; parseOutcome?: string }) : {};
-      if (line.site !== undefined && line.parseOutcome !== undefined) asked.set(line.site, [...(asked.get(line.site) ?? []), line.parseOutcome]);
-    }
-    return { asked, warned, closed, fitSent };
-  }
-
-  /** Every refusal but the duplicate check's, which the day's check covers; by outcome too, as a pass warns of its first only. */
-  const otherRefusals = (asked: ReadonlyMap<string, string[]>, warned: readonly string[], but = "topic-same-question") =>
-    [...warned.filter((line) => line.includes('"cap_hit"') && !line.includes(`"${but}"`)), ...[...asked.keys()].filter((site) => site !== but && asked.get(site)!.includes("not_attempted"))];
-
-  it("the derivation after the stored report, opened at the line, gets every call but the duplicate check and closes inside the cap", async () => {
-    // The panel run whose fit judgement cost the most: the German bakery, its own market, searches and SERPs.
-    const { asked, warned, closed } = await deriveAtTheLine({ site: panel("2026-10-10-1374")[0]!, heldJudged: false });
-    for (const site of ["topic-buyer-searches", "topic-fit"]) {
-      expect(asked.get(site)?.length ?? 0, site).toBeGreaterThan(0);
-      expect(asked.get(site)!.every((outcome) => outcome === "success"), site).toBe(true);
-    }
-    expect(otherRefusals(asked, warned)).toEqual([]);
-    expect(closed).toBeLessThanOrEqual(CAPS.WEEK_C);
-  });
-
-  it("a fit call over the most searches a pass judges, each with its top titles, is asked inside the reserve and the pass closes inside the cap", async () => {
-    const { asked, warned, closed, fitSent } = await deriveAtTheLine({ site: panel("2026-10-10-1374")[0]!, heldJudged: false, padTo: 2 * TOPIC_FIT.maxCandidates });
-    expect(Math.max(...fitSent)).toBe(TOPIC_FIT.maxCandidates);
-    expect(asked.get("topic-fit")).toEqual(["success"]);
-    expect(warned.filter((line) => line.includes('"cap_hit"') && line.includes('"topic-fit"'))).toEqual([]);
-    expect(closed).toBeLessThanOrEqual(CAPS.WEEK_C);
-  });
-
-  // A row a live page answers is no supply: counted, it stops the top-up short and leaves the week empty days.
-  it("a week's supply is counted after readiness holds the rows a live page answers, so the top-up is sized on what is left", async () => {
-    await deriveAtTheLine({ site: panel("2026-10-07").find((one) => one.site.domain === "tattly.com")!, heldJudged: true, covered: 4 });
-    const pass = db.queries.find((q) => q.table === "ops_events" && q.values?.kind === "supply_pass");
-    // Seven ready new-page rows, three of them answered by a live page: four are left, where the stale flags counted seven.
-    expect(JSON.parse(String(pass?.values?.read)).topUp.have).toBe(4);
-  });
-
-  // A usual full week: the measurement at the line, then this week's typing, then the rivals' one ask (ruling B5).
-  it.each(panel("2026-10-07").map((site) => [site.site.domain, site] as const))("%s: the rivals' re-check after a usual week's typing is asked, only the duplicate check may be refused, and the pass closes inside the cap", async (_, site) => {
-    const { asked, warned, closed } = await deriveAtTheLine({
-      site,
-      heldJudged: true,
-      after: async (cost, report, market) => {
-        const evidence = marketEvidence({ domain: report.domain, siteName: null, headline: null, pages: [], products: [], claims: [], report });
-        await inferRivals(cost, evidence, market, 10);
-      },
-    });
-    expect(asked.get("rival-inference")).toEqual(["success"]);
-    expect(otherRefusals(asked, warned)).toEqual([]);
+    expect(keywordOverview).toHaveBeenCalledTimes(1);
+    const { keywords } = (keywordOverview.mock.calls[0] as unknown as [unknown, { keywords: string[] }])[1];
+    expect(keywords.length).toBeGreaterThan(10);
+    expect(PRICE_BOOK.KEYWORD_OVERVIEW_REQUEST_C + keywords.length * PRICE_BOOK.KEYWORD_OVERVIEW_KEYWORD_C).toBeLessThanOrEqual(PRICING_RESERVE_C);
     expect(closed).toBeLessThanOrEqual(CAPS.WEEK_C);
   });
 });
@@ -567,7 +429,7 @@ describe("Measure again now asks the tracked prompts too (owner, 2026-10-03, iss
     expect(tracked.every((call) => call.mode === "std" && /^\d{4}-\d{2}-\d{2}$/.test(call.asOf ?? ""))).toBe(true);
 
     vi.clearAllMocks();
-    db.rows.set("scans", [{ id: CLAIMED_ID, fromIncompleteRescan: false }]);
+    db.rows.set("scans", [{ id: CLAIMED_ID, cost_cents: 0 }]);
     storeCurrentReport.mockImplementation(async (a: { report: StoredReport }) => ({
       scanId: a.report.scanId,
       status: "done" as const,

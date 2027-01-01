@@ -1,5 +1,5 @@
 // A repeated first-draft send and the draft tick's own send for that day share one event id, so the platform runs one draft;
-// and a site's run asks the week's titles while the day's own row is still open, before the write's first step.
+// and a site's run has its topics judged where none is, before the write's first step.
 import { expect, it, vi } from "vitest";
 import { applyEnvFixture } from "../mail/env-fixture";
 import { __setVendorTransportForTesting } from "../mail/resend-stub";
@@ -20,7 +20,7 @@ const { client, sendSubjectEvents, subjectEvents } = await import("../../src/job
 const { dayEvent, draftGenerate } = await import("../../src/jobs/draft-generate");
 const { alertFirstPages, missedDays, recordDraftDay, reopenDraftDay, startDay } = await import("../../src/lib/publish/daily");
 const { dayEndingsBetween } = await import("../../src/lib/publish/daily/day-reason");
-const { weekEvent } = await import("../../src/jobs/weekly-refresh");
+const { kickOffFirstDraft, weekEvent } = await import("../../src/jobs/weekly-refresh");
 
 it("a repeated first-draft delivery is one event, the tick's own", async () => {
   const site = { siteId: "site-1", timeZone: "America/New_York", publishTime: "09:00", vetoHours: 24 };
@@ -41,11 +41,11 @@ it("a repeated first-draft delivery is one event, the tick's own", async () => {
   expect(new Set([tick[0]!.id, ...pending]).size).toBe(3);
 });
 
-it("asks the week's titles before the day's page is written", async () => {
+it("has the topics judged where none is before the day's page is written", async () => {
   const steps: string[] = [];
   const step = (async (name: string) => { steps.push(name); if (name === "hold") throw new Error("stop"); return null; }) as never;
   await expect(draftGenerate.perSubject!({ data: { siteId: "site-1", publishDate: "2026-11-29", hour: "2026-11-28T08:00:00Z" }, now: new Date("2026-11-28T08:03:00Z"), step })).rejects.toThrow("stop");
-  expect(steps).toEqual(["notice", "titles", "hold", "day-failed"]);
+  expect(steps).toEqual(["notice", "topics", "hold", "day-failed"]);
 });
 
 it("the run that writes a first page still waited for finishes its steps, and no other site's", async () => {
@@ -154,13 +154,12 @@ it.each([
 async function dayBesideLive(topics: readonly string[]) {
   const said: ("repeat" | "cut_off")[] = [], asked: string[] = [], at = new Date("2026-12-14T08:00:00Z"), date = "2026-12-15";
   create.mockReset().mockImplementation(async (request: { messages: { content: string }[] }) => {
-    const { topics: shown } = JSON.parse(request.messages[0]!.content) as { topics: { i: number; search: string; ask?: true; live?: true }[] }, mine = shown.find((one) => one.ask)!, next = said.shift();
+    const { asked: mine, topics: shown } = JSON.parse(request.messages[0]!.content) as { asked: { search: string }; topics: { i: number; live?: true }[] }, next = said.shift();
     asked.push(mine.search);
-    const answer = toolUseMessage({ pairs: next === "repeat" ? [{ i: mine.i, sameAs: shown.find((one) => one.live)!.i }] : [], apart: [] }, 900, 30, "topic-same-question");
+    const answer = toolUseMessage({ same: next === "repeat" ? shown.find((one) => one.live)!.i : null }, 900, 30, "topic-same-question");
     return next === "cut_off" ? { ...answer, stop_reason: "max_tokens" } : answer;
   });
-  // `compared` is the mark a weekly pass left on each topic before.
-  const row = (id: string, target_query: string, over: object = {}) => ({ id, site_id: SITE_ID, scan_id: "scan", type: "keyword_page", family: "write", target_query, target_ref: id, title: null, volume: null, evidence: { family: "write", query: target_query, volume: { kind: "unmeasured", reason: "no_data", at: at.toISOString() }, fitFact: null, compared: 2 }, acceptance: { form: "top20", query: target_query }, fit_band: "reach", status: "open", business_fit: 3, cluster_key: id, absorbed_queries: [], ready: true, unready_reason: null, created_at: at.toISOString(), ...over }) as never;
+  const row = (id: string, target_query: string, over: object = {}) => ({ id, site_id: SITE_ID, scan_id: "scan", type: "keyword_page", family: "write", target_query, target_ref: id, title: null, volume: null, evidence: { family: "write", query: target_query, volume: { kind: "unmeasured", reason: "no_data", at: at.toISOString() }, fitFact: null }, acceptance: { form: "top20", query: target_query }, fit_band: "reach", status: "open", business_fit: 3, cluster_key: id, absorbed_queries: [], ready: true, unready_reason: null, created_at: at.toISOString(), ...over }) as never;
   const { readOpportunity } = await import("../../src/lib/opportunities/row");
   const state = newMemoryState({ now: at, rows: topics.map((search, n) => row(`t${n}`, search, { plan_place: n, planned_for: n === 0 ? date : null })) });
   state.livePages = [{ url: "https://acme.example/live", title: "The live page", publishedAt: at, row: readOpportunity(row("live", "client reporting", { status: "done" })) }];
@@ -213,4 +212,22 @@ it("a waiting page a live page has since answered is ended before its publish ti
   expect([await settled(), await missed(), (await dueApprovals(publishAt)).map((due) => [due.draftId, due.held]), asked.length - asks]).toEqual([[], 0, [["d1", undefined]], 0]);
   setOpportunityStore(null);
   setBillingStore(null);
+});
+
+it("a new site whose first judgement gave no answer has its topics judged before its first page is chosen", async () => {
+  const { state, at, date } = await dayBesideLive(["fix a dripping tap"]), asked: string[] = [], steps: string[] = [];
+  Object.assign(state, { livePages: [], report: report() });
+  Object.assign(state.rows[0]!, { business_fit: null, ready: false, unready_reason: "not_assessed", plan_place: null, planned_for: null });
+  create.mockReset().mockImplementation(async () => (asked.push("topics"), toolUseMessage({ order: [0], pages: [], repeats: [], not_ours: [], missing: [] }, 900, 300, "topic-judge")));
+  let chosen: unknown;
+  const step = (async (name: string, body: () => Promise<unknown>) => {
+    steps.push(name);
+    if (name === "first-draft-day") return { publishDate: date, now: at.toISOString() };
+    const answer = JSON.parse(JSON.stringify((await body()) ?? null)) as unknown;
+    if (name === "first-draft-select") throw (chosen = answer, new Error("stop"));
+    return answer;
+  }) as never;
+  await kickOffFirstDraft({ siteId: SITE_ID, step });
+  expect([asked, chosen]).toMatchObject([["topics"], { ok: true, opportunityId: "t0" }]);
+  expect(steps.slice(0, 3)).toEqual(["first-draft-day", "first-draft-topics", "first-draft-topics-store"]);
 });

@@ -1,7 +1,7 @@
 // The mails of the free first page's own flow (SPEC §8): the page, what keeps it from being written, the three notes, and the weekly mails after them.
 // Every link is the reader's own page with their own key, so the address they gave is known there and nowhere else.
 import { WEEK_PLAN } from "@/lib/config/constants";
-import { env } from "@/lib/config/env";
+import { appHref } from "../../retention/mail";
 import type { FirstPage } from "@/lib/first-page";
 import type { Refusal, Standing } from "@/lib/free-page/standing";
 import { ownPath } from "@/lib/free-page/visit";
@@ -18,7 +18,7 @@ export interface FlowLead {
 }
 
 /** The reader's own page, absolute: an inbox resolves no relative path. */
-export const ownHref = (leadId: string, hash = ""): string => new URL(ownPath(leadId, hash), env.NEXT_PUBLIC_APP_URL).toString();
+export const ownHref = (leadId: string, hash = ""): string => appHref(ownPath(leadId, hash));
 
 const REASON = "flow.mail.reason.plain" satisfies CopyKey;
 /** The first mail alone promises the notes after it. */
@@ -102,7 +102,7 @@ export function buildFlowFailed(lead: FlowLead, reason: Refusal): LeadMail {
     subject: key("flow.mail.failed.subject"),
     subjectVars: { domain: lead.domain },
     preheader: line,
-    blocks: [head(title), say(line), say("flow.failed.contact", { address: copy("chrome.footer.contact.address") }), { block: "action", label: "flow.another-site", href: new URL("/first-page", env.NEXT_PUBLIC_APP_URL).toString() }],
+    blocks: [head(title), say(line), say("flow.failed.contact", { address: copy("chrome.footer.contact.address") }), { block: "action", label: "flow.another-site", href: appHref("/first-page") }],
   });
 }
 

@@ -74,7 +74,7 @@ describe("a draft's context writes no roll-up", () => {
     await withCostContext({ ...CTX, cap: "DRAFT", rollUp: "none" }, async (cost) => {
       // Reserving more than `CAP_DRAFT` degrades the context.
       await cost.recordFetch({
-        source: "generate.fix",
+        source: "generate.write",
         cacheKey: "k",
         freshnessDays: 0,
         costCents: 10_000,

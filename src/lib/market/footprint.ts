@@ -14,6 +14,7 @@ import { googleRead, type PageReading } from "@/lib/measure/page-reading";
 import { measured as measuredAs, unmeasured } from "@/lib/measure/measured";
 import type { Profile } from "@/lib/market/questions/profile";
 import type { StoredReport } from "@/lib/scan/report";
+import type { ShownSearch } from "@/lib/google/connection";
 import type { RankedRow } from "@/lib/vendors/dataforseo/types";
 import type { Proof } from "@/lib/opportunities/winnability/bars";
 
@@ -36,12 +37,13 @@ type Reading = { place?: PageReading["place"]; google?: PageReading["google"] } 
 export const opensGate = (row: FootprintRow): boolean => row.place <= TRACKED_DEPTH && !row.branded && row.onMarket;
 
 /** The current report's twelve and page questions' organic results and local packs, its ranked rows, each live page's place
- *  on its own search, and its Search Console searches, where they hold the site. No report, or a market nobody read, puts nothing
+ *  on its own search, its Search Console searches and those of the founder's own account (`shown`), where they hold the site. No report, or a market nobody read, puts nothing
  *  on its market; a market read and found empty still has the profile that places a search. */
 export function footprintRows(a: {
   report: Pick<StoredReport, "domain" | "answersAt" | "market" | "questions" | "serps" | "ownRankedRows" | "pageQuestions"> | null;
   market: MarketConclusion | null;
   readings: readonly Reading[];
+  shown?: readonly ShownSearch[];
 }): FootprintRow[] {
   const report = a.report;
   if (report === null) return [];
@@ -84,6 +86,7 @@ export function footprintRows(a: {
     if (reading?.place != null) rows.push(row("reading", reading.place.query, reading.place.value));
     for (const query of googleRead(reading?.google)?.queries ?? []) if (query.position > 0) rows.push(row("console", query.query, query.position));
   }
+  for (const search of a.shown ?? []) rows.push(row("console", search.query, search.position));
   return rows;
 }
 
@@ -116,6 +119,8 @@ export function provenOf(rows: readonly FootprintRow[], earlier: Proven | null |
 export interface ProofStore {
   refreshPages(siteId: string): Promise<readonly { reading?: Reading }[]>;
   storedProven(siteId: string): Promise<Proven | null>;
+  /** The searches the founder's own Search Console shows the website for; absent reads as none read. */
+  shownSearches?(siteId: string): Promise<readonly ShownSearch[]>;
 }
 
 /** The newest proof among the site's stored reports. A report stored without one is passed over, so a pass that could not read
@@ -129,46 +134,26 @@ async function storedProven(siteId: string): Promise<Proven | null> {
 
 export const proofStore = async (): Promise<ProofStore> => {
   const store = (await import("@/lib/opportunities/store")).opportunityStore();
-  return { refreshPages: (siteId) => store.refreshPages(siteId), storedProven };
+  return { refreshPages: (siteId) => store.refreshPages(siteId), storedProven, shownSearches: (await import("@/lib/google/connection")).shownSearches };
 };
 
-/** This pass's proof over its report and the site's live pages, never below the site's stored proof; logged. A free scan has no
- *  site, so its report's rows decide alone. `undefined` where the stored proof could not be read: nothing lower is stored over it. */
-export async function provenForPass(store: ProofStore, a: { siteId?: string; report: StoredReport; market: MarketConclusion | null }): Promise<Proven | undefined> {
+/** This pass's proof over its report and the site's live pages, never below the site's stored proof; logged. `undefined` where the stored proof could not be read: nothing lower is stored over it. */
+export async function provenForPass(store: ProofStore, a: { siteId: string; report: StoredReport; market: MarketConclusion | null }): Promise<Proven | undefined> {
   const siteId = a.siteId;
-  const earlier = siteId === undefined ? null : await store.storedProven(siteId).catch(() => undefined);
+  const earlier = await store.storedProven(siteId).catch(() => undefined);
   if (earlier === undefined) return undefined;
   // Unreadable pages leave the report's rows to decide.
-  const pages = siteId === undefined ? [] : await store.refreshPages(siteId).catch(() => []);
-  const proven = provenOf(footprintRows({ report: a.report, market: a.market, readings: pages.map((page) => page.reading) }), earlier);
-  console.log(JSON.stringify({ event: "proven_demand", siteId: siteId ?? null, ...proven }));
+  const pages = await store.refreshPages(siteId).catch(() => []);
+  const shown = (await store.shownSearches?.(siteId).catch(() => [])) ?? [];
+  const proven = provenOf(footprintRows({ report: a.report, market: a.market, readings: pages.map((page) => page.reading), shown }), earlier);
+  console.log(JSON.stringify({ event: "proven_demand", siteId, ...proven }));
   return proven;
 }
 
 /** What a purchase reads before the market is bought: the site's stored proof, raised by this pass's ranked rows. */
-export async function provenBeforeBuying(a: { siteId?: string; domain: StoredReport["domain"]; profile: Profile; market: MarketConclusion | null; ranked: readonly RankedRow[]; at: Date }): Promise<Proof> {
-  const earlier = a.siteId === undefined ? null : await storedProven(a.siteId).catch(() => null);
-  const report = { domain: a.domain, market: measuredAs({ profile: a.profile, suggestions: [], totalVolume: 0 }, a.at), questions: unmeasured<never[]>("not_attempted", a.at), serps: [], ownRankedRows: a.ranked, pageQuestions: null };
+export async function provenBeforeBuying(a: { siteId: string; domain: StoredReport["domain"]; profile: Profile; market: MarketConclusion | null; ranked: readonly RankedRow[]; at: Date }): Promise<Proof> {
+  const earlier = await storedProven(a.siteId).catch(() => null);
+  const report = { domain: a.domain, market: measuredAs({ profile: a.profile, suggestions: [] }, a.at), questions: unmeasured<never[]>("not_attempted", a.at), serps: [], ownRankedRows: a.ranked, pageQuestions: null };
   const { volume, count } = provenOf(footprintRows({ report, market: a.market, readings: [] }), earlier);
   return { volume, count };
-}
-
-/** What `footprintOpen` reads and writes: the opportunity store's members. */
-interface FootprintStore {
-  footprintOpened?(siteId: string): Promise<boolean>;
-  openFootprint?(siteId: string, row: FootprintRow): Promise<void>;
-  refreshPages(siteId: string): Promise<readonly { reading?: Reading }[]>;
-}
-
-/** Whether the site's market footprint is open: recorded once, else read from its stored rows, which are logged.
- *  `record` (the Monday pass) records the first opening, so the gate never closes again. */
-export async function footprintOpen(store: FootprintStore, siteId: string, a: { report: StoredReport | null; market: MarketConclusion | null; record: boolean }): Promise<boolean> {
-  if ((await store.footprintOpened?.(siteId)) === true) return true;
-  // Unreadable pages leave the report's rows to decide.
-  const pages = await store.refreshPages(siteId).catch(() => []);
-  const rows = footprintRows({ ...a, readings: pages.map((page) => page.reading) });
-  const opening = rows.find(opensGate), open = opening !== undefined;
-  console.log(JSON.stringify({ event: "market_footprint", siteId, open, rows }));
-  if (opening !== undefined && a.record) await store.openFootprint?.(siteId, opening);
-  return open;
 }

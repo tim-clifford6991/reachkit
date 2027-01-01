@@ -60,7 +60,7 @@ const { ERASURE_DAYS, HOSTED_GONE_STATUS } = await import(
 const billingApi = await import("../../src/lib/account/billing");
 const exportApi = await import("../../src/lib/account/export");
 const { deleteAccount } = await import("../../src/lib/account/lifecycle/delete-account");
-const { resolveHost, normaliseHost } = await import("../../src/app/(hosted)/resolve-host");
+const { resolveHost } = await import("../../src/app/(hosted)/resolve-host");
 const articleRoute = await import("../../src/app/(hosted)/hosted-live/[host]/[hour]/[slug]/route");
 const { COPY } = await import("../../src/lib/presentation/copy/registry");
 const { copy } = await import("../../src/lib/presentation/copy");
@@ -228,26 +228,20 @@ describe("settings → cancel → export → erasure, and the pages stop being s
       const now = new Date();
       cleared.length = 0;
       const deleted = await deleteAccount({ siteId: SITE_ID, now });
-      expect(deleted.ok).toBe(true);
-      if (!deleted.ok) throw new Error("unreachable");
+      expect(deleted).toEqual({ ok: true });
       expect(cleared).toContain(`hosted:site:${SITE_ID}`); // no page was live, so this clear is the tombstone's
 
-      expect(deleted.result.signedOut).toBe(true);
-      expect(deleted.result.subscriptionEndedAt.getTime()).toBe(now.getTime());
       expect(await billingApi.hasActiveAccess(SITE_ID)).toBe(false);
       expect(vendor.chargesCreated).toBe(0);
 
       // The promised date is stored rather than computed by whoever asks.
-      expect(deleted.result.purgeDueAt.getTime()).toBe(now.getTime() + ERASURE_DAYS * MS_PER_DAY);
+      expect(lifecycleState.accounts[0]).toMatchObject({ deleted_at: now.toISOString(), purge_due_at: new Date(now.getTime() + ERASURE_DAYS * MS_PER_DAY).toISOString() });
 
       // ADR-051: the rows go with the purge, thirty days later.
       expect(lifecycleState.deleted).toEqual([]);
 
       // Every deletion sends one Goodbye, composed and delivered, even where nothing is left behind.
-      expect(deleted.result.mailSent).toBe(true);
       expect(mails).toBe(1);
-      expect(Array.isArray(deleted.result.stillLive)).toBe(true);
-      expect(deleted.result.stillLive).toEqual([]);
     }
   );
 
@@ -269,7 +263,7 @@ describe("settings → cancel → export → erasure, and the pages stop being s
     lifecycleState.destinations = [{ id: "dest-1", kind: "hosted", hostname: `content.${DOMAIN}` }];
     let sent = "";
     __setVendorTransportForTesting(async (payload) => ((mails += 1), (sent = payload), { status: 200, headers: {}, body: JSON.stringify({ id: "bye" }) }));
-    expect(await deleteAccount({ siteId: SITE_ID, now: new Date() })).toMatchObject({ ok: true, result: { mailSent: true } });
+    expect(await deleteAccount({ siteId: SITE_ID, now: new Date() })).toEqual({ ok: true });
     expect(lifecycleState.churned.map((row) => row.email)).toEqual([EMAIL]);
     expect(sent).toContain(copy("mail.account.deleted.dns_record", { host: `content.${DOMAIN}` }));
     expect(sent).toContain(copy("mail.account.deleted.free_report"));
@@ -279,8 +273,7 @@ describe("settings → cancel → export → erasure, and the pages stop being s
 
   it("a Goodbye the vendor refused is stored with its reason, and the maintenance tick sends it", async () => {
     __setVendorTransportForTesting(async () => ({ status: 500, headers: {}, body: "" }));
-    const deleted = await deleteAccount({ siteId: SITE_ID, now: new Date() });
-    expect(deleted.ok && deleted.result.mailSent).toBe(false);
+    expect(await deleteAccount({ siteId: SITE_ID, now: new Date() })).toEqual({ ok: true });
     expect(db.rows("ops_events").find((row) => row.kind === "mail_try")).toMatchObject({ read: `goodbye/${USER_ID}`, code: "vendor" });
     __setVendorTransportForTesting(async () => ((mails += 1), { status: 200, headers: {}, body: JSON.stringify({ id: "late" }) }));
     const { owedMails, sendOwedMail } = await import("../../src/lib/mail/unsent");
@@ -310,7 +303,6 @@ describe("settings → cancel → export → erasure, and the pages stop being s
       ]);
 
       const host = `content.${DOMAIN}`;
-      expect(normaliseHost(`${host}:443.`)).toBe(host);
       const served = (slug: string) => articleRoute.GET(new Request(`https://${host}/${slug}`), { params: Promise.resolve({ host, hour: "0", slug }) });
 
       // While the account stands and the window is open, the host is the

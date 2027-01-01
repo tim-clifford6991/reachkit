@@ -13,14 +13,33 @@
 // **Frozen, and asserted key by key.** `tests/account/checkout/params.test.ts`
 // asserts the object has exactly these keys, so a field added here fails
 // until somebody says what it asks the buyer for.
-import { LAUNCH_COUPON_ID, PRICE_CURRENCY } from "@/lib/config/constants";
-import { offerSlots, phaseAt } from "@/lib/account/offer/launch";
+import { LAUNCH_COUPON_ID, PRICE_CURRENCY, PRICE_INTERVAL, SITE_PRICE_EUR_CENTS } from "@/lib/config/constants";
+import { euros, offerSlots, phaseAt, priceAt } from "@/lib/account/offer/launch";
 import { copy } from "@/lib/presentation/copy";
 import { stripeValues, type StripeMode } from "../stripe/client";
 
+/** Marks the site's line on Stripe's product, so it is known from the plan's whatever either costs later. */
+export const SITE_LINE = Object.freeze({ line: "site" } as const);
+
+/** The site's own line, for a business with no website. Priced here, not by a Price in Stripe's dashboard, so none has to exist or match first. */
+const siteLine = () =>
+  ({
+    price_data: {
+      currency: PRICE_CURRENCY,
+      unit_amount: SITE_PRICE_EUR_CENTS,
+      recurring: { interval: PRICE_INTERVAL },
+      tax_behavior: "inclusive",
+      product_data: { name: copy("plan.site"), metadata: { ...SITE_LINE } },
+    },
+    quantity: 1,
+  }) as const;
+
+type PlanLine = { readonly price: string; readonly quantity: 1 };
+
 export interface CheckoutParams {
   readonly mode: "subscription";
-  readonly line_items: readonly [{ readonly price: string; readonly quantity: 1 }];
+  /** The pages plan alone on every public checkout. */
+  readonly line_items: readonly [PlanLine] | readonly [PlanLine, ReturnType<typeof siteLine>];
   /** Stripe asks for an address only where the payment method needs one. */
   readonly billing_address_collection: "auto";
   readonly tax_id_collection: { readonly enabled: false };
@@ -39,21 +58,22 @@ export interface CheckoutParams {
 }
 
 /** The buyer's own page where one is written, then the launch's price, lock and deadline first, which Stripe's page cannot show; a restart carries no guarantee, which covers a first payment only. Stripe renders `**` as bold. */
-function submitMessage(at: Date, restart: boolean, page: string | null): string {
+function submitMessage(at: Date, restart: boolean, page: string | null, site: boolean): string {
   const s = offerSlots(at);
   const first = page === null ? "" : `${copy("flow.stripe", { title: page })} `;
   const close = restart ? copy("offer.restart.note") : `**${copy("offer.guarantee.title", s)}.** ${copy("offer.guarantee.how")}`;
+  // The card is saved here, so this is where they agree to the name's own yearly charge on it.
+  if (site) return `**${copy("offer.site.lines", { price: priceAt(at), sitePrice: euros(SITE_PRICE_EUR_CENTS) })}** ${close} ${copy("offer.site.name")}`;
   return phaseAt(at).phase === "launch" ? `${first}**${copy("offer.banner.price", s)}** ${copy("offer.locked.ends", s)} ${close}` : `${first}${close}`;
 }
 
 /** Built once per call rather than at module load: the Price binding is read
  *  when checkout runs, and the discount chosen by `at`, the moment checkout starts. */
-export function checkoutParams(at: Date, restart = false, stripeMode: StripeMode = "main", page: string | null = null): CheckoutParams {
+export function checkoutParams(at: Date, restart = false, stripeMode: StripeMode = "main", page: string | null = null, site = false): CheckoutParams {
+  const plan = Object.freeze({ price: stripeValues(stripeMode).listPrice, quantity: 1 as const });
   return Object.freeze({
     mode: "subscription",
-    line_items: Object.freeze([
-      Object.freeze({ price: stripeValues(stripeMode).listPrice, quantity: 1 as const }),
-    ] as const),
+    line_items: site ? Object.freeze([plan, siteLine()] as const) : Object.freeze([plan] as const),
     ...(phaseAt(at).phase === "launch" && { discounts: Object.freeze([Object.freeze({ coupon: LAUNCH_COUPON_ID })] as const) }),
     billing_address_collection: "auto",
     tax_id_collection: Object.freeze({ enabled: false as const }),
@@ -61,6 +81,6 @@ export function checkoutParams(at: Date, restart = false, stripeMode: StripeMode
     phone_number_collection: Object.freeze({ enabled: false as const }),
     custom_fields: Object.freeze([] as const),
     currency: PRICE_CURRENCY,
-    custom_text: Object.freeze({ submit: Object.freeze({ message: submitMessage(at, restart, page) }) }),
+    custom_text: Object.freeze({ submit: Object.freeze({ message: submitMessage(at, restart, page, site) }) }),
   } as const);
 }

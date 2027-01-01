@@ -33,7 +33,7 @@ export async function leaveWebsite(siteId: string): Promise<void> {
       .not("id", "in", `(${away.filter((row) => kept.has(row.id)).map((row) => row.id).join(",")})`);
     if (gone.error !== null) throw new Error(`leaveWebsite: ${gone.error.message}`);
     // Named in the ledger, so the same search is judged again for the website now, or for this one if they come back.
-    const dismissed = left.map((row) => ({ id: row.id, query: row.target_query, into: null, by: "website_left" as const }));
+    const dismissed = left.map((row) => ({ id: row.id, query: row.target_query, by: "website_left" as const }));
     await recordOpsEvent("supply_pass", { tier: "deep", added: 0, derived: "not_run", because: "website_left", dismissed }, left[0]!.scan_id, siteId);
   }
 

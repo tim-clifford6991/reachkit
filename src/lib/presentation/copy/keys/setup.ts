@@ -191,16 +191,14 @@ export const SETUP_COPY = Object.freeze({
   // ── After setup: the week that needs nothing more ──────────────────
   "setup.next.after": "After This, Nothing to Do",
 
-  // SPEC §5: the five optional questions, each one field, in Settings › Your business.
-  "setup.business.questions": "Five Things Only You Know",
+  // SPEC §5: the founder's questions. `buyers`, `edge` and `asked` are no longer asked; an answer given to one still shows.
   "setup.business.question.buyers": "Who buys from you, and why?",
   "setup.business.question.edge": "What do you do that your competitors don’t?",
   "setup.business.question.asked": "What do buyers ask before they buy?",
-  "setup.business.question.result": "A result a customer got, in numbers if you have them",
   "setup.business.question.byline": "Your name and one line about you, shown on your pages as the writer",
 
   // ── SPEC §5: the DNS record as its own step after setup.
-  /** Links to Settings › Your Business, where the website is changed. */
+  /** Links to Settings › Market, where the website is changed. */
   "setup.connect.wrong-site": "Not your website? Change it",
   "setup.connect.title": "Connect Your Website",
   // The two ways onward. Neither is a lesser path, and the note under them says so.
@@ -235,7 +233,6 @@ export const SETUP_COPY = Object.freeze({
   "setup.connect.send.failed": "We couldn’t send it just now. Try again in a minute.",
 
   // The press and its answer on this screen.
-  "setup.connect.check": "Check Connection Now",
   "setup.connect.connected": "Connected. Your first page goes live by itself, with nothing more to do.",
   "setup.connect.connected.first": "Connected: “{title}” goes live {at}. Edit or stop it until then.",
 
@@ -243,6 +240,10 @@ export const SETUP_COPY = Object.freeze({
   "setup.connect.week.1": "Every Monday we plan your week: up to {weekPages} new pages.",
   "setup.connect.week.2": "After your first page, each goes live at {time} on its day, by itself.",
   "setup.connect.week.3": "You can edit or stop any page first. You never have to.",
+
+  // The optional card under the week's: a row a Google connection, whose Connect opens Settings' own dialog.
+  "setup.google.title": "Already on Google?",
+  "setup.google.optional": "This is optional, and your pages don’t wait for it. You can connect later in Settings › Market.",
 
   // SPEC §6: the site step's one question — where the site's buyers are and the language they
   // search in, filled with what was read of the site.

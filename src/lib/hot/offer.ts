@@ -1,6 +1,7 @@
 // SPEC §7 *A page for what is new in the market*: on Monday, each event the week's stored market changes hold becomes a
-// topic of its best angle, ranked with every other (`timely`, `rank/points.ts`), with no count but the week. Each event
+// topic of its best angle, which the week's one judgement ranks with every other. Each event
 // is claimed before any spend, so a rerun judges nothing twice; the judgements share one room the size of the news read's.
+import { WEEK_AFTER_C } from "@/lib/config/constants";
 import { withCostContext } from "@/lib/costs";
 import { dbAdmin } from "@/lib/db";
 import { DRAFT_POLICY_VERSION } from "@/lib/generate/cost";
@@ -22,12 +23,12 @@ export const HOT_FAILED = "hot_topic_failed";
 export const topicUnstored = async (siteId: string, scanId: string | null): Promise<boolean> => scanId !== null && (await opsEventHeld(HOT_FAILED, siteId, scanId));
 
 /** The topic an event's angle becomes; a write row publishes under its ref, as `insertFor` proposes it. */
-export function hotRow(a: { siteId: string; scanId: string; language: Language; angle: HotAngle; event: Pick<HotEvent, "claims" | "weak">; reason: HotReason; now: Date }): OpportunityInsert {
+export function hotRow(a: { siteId: string; scanId: string; language: Language; angle: HotAngle; event: Pick<HotEvent, "claims">; reason: HotReason; now: Date }): OpportunityInsert {
   const { angle } = a, ref = slugify(angle.search, a.language);
   return {
-    site_id: a.siteId, scan_id: a.scanId, type: "keyword_page", family: "write", target_query: angle.search, target_ref: ref, proposed_slug: ref, title: angle.title, volume: null,
-    evidence: { family: "write", query: angle.search, volume: unmeasured<number>("not_attempted", a.now), rival: null, fitFact: angle.fact, angle: angle.angle, ...(angle.unscored === undefined ? {} : { unscored: angle.unscored }), hot: { claims: a.event.claims, reason: a.reason, changes: angle.changes, ...(a.event.weak === undefined ? {} : { weak: a.event.weak }) } },
-    acceptance: { form: "top20", query: angle.search }, fit_band: "reach", business_fit: angle.fit, source: "category",
+    site_id: a.siteId, scan_id: a.scanId, type: "keyword_page", family: "write", target_query: angle.search, target_ref: ref, proposed_slug: ref, title: null, volume: null,
+    evidence: { family: "write", query: angle.search, volume: unmeasured<number>("not_attempted", a.now), rival: null, hot: { claims: a.event.claims, reason: a.reason, changes: angle.changes } },
+    acceptance: { form: "top20", query: angle.search }, fit_band: "reach", business_fit: null, source: "category",
   };
 }
 
@@ -50,8 +51,8 @@ export async function releaseUnlanded(siteId: string, now: Date): Promise<Map<st
   return held;
 }
 
-/** What became of one event, and for one it judged, the angle and title it got and every angle read. */
-export type HotOutcome = { key: string; outcome: string; on?: string; search?: string | null; title?: string | null; angles?: AngleRead[] };
+/** What became of one event, and for one it read, the search it got and every angle read. */
+export type HotOutcome = { key: string; outcome: string; on?: string; search?: string | null; angles?: AngleRead[] };
 
 /** Offers the week's events as topics; how many it added. Never throws: the week is judged either way. */
 export async function offerHotTopics(a: { siteId: string; scanId: string; now: Date }): Promise<number> {
@@ -63,21 +64,21 @@ export async function offerHotTopics(a: { siteId: string; scanId: string; now: D
     const events = await readHotEvents(a.siteId, day);
     const context = () => Promise.all([store.currentReport(a.siteId), store.marketFor(a.siteId, { quoted: true }), siteLocale(a.siteId)] as const);
     let read: ReturnType<typeof context> | undefined;
-    if (events.length > 0) await withCostContext({ scanId: a.scanId, cap: "WEEK", policyVersion: DRAFT_POLICY_VERSION, rollUp: "none", activity: "weekly" }, async (c) => {
+    if (events.length > 0) await withCostContext({ scanId: a.scanId, cap: "WEEK", policyVersion: DRAFT_POLICY_VERSION, rollUp: "none", activity: "weekly", holdBackCents: WEEK_AFTER_C }, async (c) => {
       for (const event of events) {
-        const claim = { day, signal: event.signal, at: a.now.toISOString() }, told = (outcome: string, on?: string, judged?: Pick<HotOutcome, "search" | "title" | "angles">) => outcomes.push({ key: event.key, outcome, ...(on === undefined ? {} : { on }), ...judged });
+        const claim = { day, signal: event.signal, at: a.now.toISOString() }, told = (outcome: string, on?: string, judged?: Pick<HotOutcome, "search" | "angles">) => outcomes.push({ key: event.key, outcome, ...(on === undefined ? {} : { on }), ...judged });
         if (c.capHit()) { told("cap"); continue; }
         if (!(await claimOpsEvent("hot_topic", a.siteId, event.key, claim))) { told("claimed", held.get(event.key)?.day); continue; }
         // Read once, and only for an event this run claimed.
         const [report, quoted, locale] = await (read ??= context());
         if (report === null) { told("no_report"); break; }
         const profile = report.market.kind === "unmeasured" ? null : report.market.value.profile;
-        const judged = await angleFor(c, { event, locale, market: quoted.market, profile, domain: report.domain, knowledge: quoted.knowledge ?? null });
+        const judged = await angleFor(c, { event, locale, market: quoted.market, profile, knowledge: quoted.knowledge ?? null });
         const angle = "miss" in judged ? null : judged;
         const reason = { signal: event.signal, event: event.event, names: event.names, date: event.date, a: event.a, b: event.b, key: event.key, detectedOn: day };
-        console.log(JSON.stringify({ event: "hot_topic_judged", siteId: a.siteId, day, signal: event.signal, result: angle === null ? "no_angle" : "angle", fit: angle?.fit ?? null, title: angle?.title ?? null, search: angle?.search ?? null, reason, ...("miss" in judged ? { miss: judged.miss } : {}), angles: judged.angles }));
+        console.log(JSON.stringify({ event: "hot_topic_judged", siteId: a.siteId, day, signal: event.signal, result: angle === null ? "no_angle" : "angle", search: angle?.search ?? null, reason, ...("miss" in judged ? { miss: judged.miss } : {}), angles: judged.angles }));
         let outcome = "miss" in judged ? `no_angle:${judged.miss}` : "offered";
-        const audit = { search: angle?.search ?? null, title: angle?.title ?? null, angles: judged.angles };
+        const audit = { search: angle?.search ?? null, angles: judged.angles };
         if (angle !== null) {
           try {
             const inserted = await store.insert(hotRow({ siteId: a.siteId, scanId: report.scanId, language: measuredLocale(report).language, angle, event, reason, now: a.now }));
@@ -112,7 +113,7 @@ async function tellHot(a: { siteId: string; scanId: string }, outcomes: readonly
   try {
     const pass = (await opsEventRead(MARKET_PASS, a.siteId, a.scanId)) ?? {};
     await replaceOpsEvent(MARKET_PASS, a.siteId, a.scanId, { ...pass, events: outcomes });
-    const offered = outcomes.flatMap((o) => (o.outcome === "offered" ? [o.title ?? o.search ?? o.key] : [])), tally = new Map<string, number>();
+    const offered = outcomes.flatMap((o) => (o.outcome === "offered" ? [o.search ?? o.key] : [])), tally = new Map<string, number>();
     for (const outcome of [...(pass.stories ?? []).filter((s) => s.outcome !== "change"), ...outcomes].map((o) => o.outcome)) tally.set(outcome, (tally.get(outcome) ?? 0) + 1);
     const because = broke ? "the hot step failed" : offered.length > 0 ? null : pass.stories === undefined ? "no news read this pass" : [...tally].map(([outcome, n]) => `${n} ${outcome}`).join(", ") || "no story in the news";
     await (await import("@/lib/mail/ops/incident")).reportIncident({ occasion: "hot", stories: pass.stories?.length ?? null, events: outcomes.length, offered, because });

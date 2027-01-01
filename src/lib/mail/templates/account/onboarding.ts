@@ -12,6 +12,7 @@ const SETUP_PREHEADER = "mail.account.setup_done.preheader" satisfies CopyKey;
 const SETUP_PREHEADER_FOUND = "mail.account.setup_done.preheader.found" satisfies CopyKey;
 const SETUP_PREHEADER_FOUND_ONE = "mail.account.setup_done.preheader.found.one" satisfies CopyKey;
 const ADDRESS_WAITING = "next-publish.address-waiting" satisfies CopyKey;
+const HOMEPAGE_WAITING = "next-publish.homepage-waiting" satisfies CopyKey;
 const SETUP_FOUND = "mail.account.setup_done.found" satisfies CopyKey;
 const SETUP_PARTIAL = "mail.account.setup_done.partial" satisfies CopyKey;
 const SETUP_MARKET = "mail.account.setup_done.market" satisfies CopyKey;
@@ -46,6 +47,8 @@ export interface SetupDoneInput {
   readonly partial: boolean;
   /** Whether the website is connected; until then no page has a day. */
   readonly connected: boolean;
+  /** Whether that website is the homepage we keep, which is ours to put live. */
+  readonly homepage?: boolean;
   /** The committed week's dated pages, `YYYY-MM-DD`, and search. */
   readonly week: readonly { readonly date: string; readonly search: string }[];
   readonly planHref: string;
@@ -82,7 +85,7 @@ export function buildSetupDone(a: SetupDoneInput): AccountMail {
     rows.length === 0
       ? { block: "paragraph", text: SETUP_WEEK_NONE }
       : { block: "list", items: measured(rows, a.at), emptyLine: SETUP_WEEK_NONE },
-    ...(a.connected || rows.length === 0 ? [] : [{ block: "notice", text: ADDRESS_WAITING } satisfies MailBlock]),
+    ...(a.connected || rows.length === 0 ? [] : [{ block: "notice", text: a.homepage ? HOMEPAGE_WAITING : ADDRESS_WAITING } satisfies MailBlock]),
     { block: "action", label: SETUP_ACTION, href: a.planHref },
     { block: "notice", text: REACH_A_PERSON },
   ];
@@ -101,6 +104,34 @@ export function buildConnected(a: { host: string; firstDay: string | null }): Ac
       a.firstDay === null
         ? { block: "paragraph", text: CONNECTED_BODY_NO_DAY, vars: { host: a.host } }
         : { block: "paragraph", text: CONNECTED_BODY, vars: { host: a.host, day: formatMailDay(a.firstDay) } },
+      { block: "notice", text: REACH_A_PERSON },
+    ],
+  };
+}
+
+const HOME_SUBJECT = "mail.homepage.subject" satisfies CopyKey;
+const HOME_PREHEADER = "mail.homepage.preheader" satisfies CopyKey;
+const HOME_PILL = "mail.homepage.pill" satisfies CopyKey;
+const HOME_HEADING = "mail.homepage.heading" satisfies CopyKey;
+const HOME_BODY = "mail.homepage.body" satisfies CopyKey;
+const HOME_NEXT = "mail.homepage.next" satisfies CopyKey;
+const HOME_NEXT_NO_DAY = "mail.homepage.next.no_day" satisfies CopyKey;
+const HOME_ACTION = "mail.homepage.action" satisfies CopyKey;
+const HOME_CHANGE = "mail.homepage.change" satisfies CopyKey;
+
+/** The same news for a business whose homepage we keep: its page is there to see, and where to change it. */
+export function buildHomepageLive(a: { host: string; firstDay: string | null; businessHref: string }): AccountMail {
+  return {
+    subject: HOME_SUBJECT,
+    preheader: HOME_PREHEADER,
+    preheaderVars: { host: a.host },
+    blocks: [
+      { block: "pill", text: HOME_PILL },
+      { block: "heading", text: HOME_HEADING },
+      { block: "paragraph", text: HOME_BODY, vars: { host: a.host } },
+      a.firstDay === null ? { block: "paragraph", text: HOME_NEXT_NO_DAY } : { block: "paragraph", text: HOME_NEXT, vars: { day: formatMailDay(a.firstDay) } },
+      { block: "action", label: HOME_ACTION, href: `https://${a.host}/` },
+      { block: "action", label: HOME_CHANGE, href: a.businessHref, variant: "secondary" },
       { block: "notice", text: REACH_A_PERSON },
     ],
   };

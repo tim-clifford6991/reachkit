@@ -1,5 +1,5 @@
 // The local DB rig's port is the caller's: `RK_DB_PORT` moves both the test
-// process and `up.sh`, and leaving it unset keeps the shared 5432.
+// process and `up.sh`, and leaving it unset keeps 5432.
 import { execFileSync } from "node:child_process";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";

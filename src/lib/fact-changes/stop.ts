@@ -264,12 +264,9 @@ const wentLive = (version: Version) => Math.max(0, ...movesOf(version).filter((m
 /** When ReachKit itself last set a waiting version of the set aside, or 0: the customer's stop is kept under the same outcome. */
 const droppedAt = (set: FactSet) => Math.max(0, ...set.pages.filter((page) => page.outcome === "left:stopped").flatMap((page) => set.versions.filter((version) => version.id === page.draftId && setAsideBy(version) === "system")).map((version) => Date.parse(String(movesOf(version).at(-1)?.at))));
 
-/** A claim about a competitor taken out: a value the competitor changed has its new words. */
-const isRemoval = (set: FactSet) => set.kind === "rival" && set.now === "";
-
 /** Each changed fact the pass `scanId`, begun at `since`, has to tell, and any still waiting from an earlier one. */
 async function rowsOf(sets: readonly FactSet[], scanId: string, since: number): Promise<FactRow[]> {
-  const rows = sets.filter((set) => !isRemoval(set)).flatMap((set): FactRow[] => {
+  const rows = sets.flatMap((set): FactRow[] => {
     const version = (page: SetPage) => set.versions.find((each) => each.id === page.draftId);
     const corrected = set.pages.filter((page) => page.outcome === "corrected");
     const waiting = corrected.filter((page) => WAITING.includes(version(page)?.state ?? ""));
@@ -318,39 +315,14 @@ export async function weekNotices(siteId: string, scanId: string): Promise<FactN
   }
 }
 
-export interface RivalNotice {
-  n: number;
-  changed: Example[];
-}
-
-async function rivalRow(sets: readonly FactSet[], siteId: string, scanId: string): Promise<RivalNotice | null> {
-  const rivals = sets.filter(isRemoval);
-  if (rivals.length === 0) return null;
-  const mails = await dbAdmin().from("scans").select("id, digest_sent_at").eq("site_id", siteId).not("digest_sent_at", "is", null).order("digest_sent_at", { ascending: false }).limit(2);
-  if (mails.error) throw new Error(mails.error.message);
-  const last = Date.parse((mails.data ?? []).find((row) => row.id !== scanId)?.digest_sent_at ?? "") || 0;
-  const told = rivals.filter((set) => set.versions.some((version) => version.state === "published" && wentLive(version) > last));
-  return told.length === 0 ? null : { n: told.length, changed: told.flatMap((set) => set.changed) };
-}
-
-/** The competitor claims removed since the last Monday mail, each once its version is live. Never throws. */
-export async function rivalNotice(siteId: string, scanId: string): Promise<RivalNotice | null> {
-  try {
-    return await rivalRow(await setsOf(siteId), siteId, scanId);
-  } catch (error) {
-    console.warn(JSON.stringify({ event: "rival_notice_unread", siteId, error: error instanceof Error ? error.message : String(error) }));
-    return null;
-  }
-}
-
 /** What Overview tells until the next Monday check: the latest pass's changes, and any still waiting. */
-export async function factsNow(siteId: string): Promise<{ facts: FactRow[]; rival: RivalNotice | null }> {
+export async function factsNow(siteId: string): Promise<{ facts: FactRow[] }> {
   const [sets, scans] = await Promise.all([setsOf(siteId), dbAdmin().from("scans").select("id, created_at").eq("site_id", siteId).eq("tier", "weekly").order("created_at", { ascending: false }).limit(1)]);
   if (scans.error) throw new Error(`fact-changes: could not read the latest pass: ${scans.error.message}`);
   const pass = scans.data?.[0];
-  if (pass === undefined || sets.length === 0) return { facts: [], rival: null };
-  const [facts, rival] = await Promise.all([rowsOf(sets, pass.id, Date.parse(pass.created_at)), rivalRow(sets, siteId, pass.id)]);
+  if (pass === undefined || sets.length === 0) return { facts: [] };
+  const facts = await rowsOf(sets, pass.id, Date.parse(pass.created_at));
   // One old wording dropped from two pages of the site reads the same, so it is said once.
   const dropped = new Map(facts.filter((fact) => fact.stands === "dropped").map((fact) => [fact.old, fact.key]));
-  return { facts: facts.filter((fact) => fact.stands !== "dropped" || dropped.get(fact.old) === fact.key), rival };
+  return { facts: facts.filter((fact) => fact.stands !== "dropped" || dropped.get(fact.old) === fact.key) };
 }

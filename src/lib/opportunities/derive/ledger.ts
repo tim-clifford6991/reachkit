@@ -1,54 +1,40 @@
 // What one pass's new-page supply came from, so a thin pass and a source that ran dry read differently.
-import { PLAN_DEPTH, TOPIC_FIT } from "@/lib/config/constants";
-import type { Dismissal, Fold } from "../cluster";
+import { PLAN_DEPTH, TOPIC_JUDGE } from "@/lib/config/constants";
 import type { Opportunity, TopicSource } from "../types";
-import type { TopUpRecord } from "./top-up";
 
 export const LEDGER_SOURCES = ["product", "problem", "category", "best_x", "ai_gap", "asked", "cited", "written", "earned"] as const;
 export type LedgerSource = (typeof LEDGER_SOURCES)[number];
 
-/** The stages a topic passes, in order: offered, fit 3, candidate, kept by the collapse. */
-export const LEDGER_STAGES = ["offered", "fit", "candidates", "added"] as const;
-export type LedgerStage = (typeof LEDGER_STAGES)[number];
-
-/** `fit` is `unmeasured` where the pass's fit judgement gave no answer: not judged is never a count of 0. */
-export type SourceCounts = Record<Exclude<LedgerStage, "fit">, number> & { fit: number | "unmeasured" };
+/** An open topic a pass dismissed, and why. */
+export interface Dismissal { id: string; query: string | null; by: "rival_price" | "rival_brand" | "rivals_compared" | "not_a_search" | "off_market" | "website_left" }
 
 export interface SupplyLedger {
-  sources: Record<LedgerSource, SourceCounts>;
-  /** Open new-page rows after the pass that a day may be written from. */
+  /** How many topics each source offered, and how many became rows. */
+  sources: Record<LedgerSource, { offered: number; added: number }>;
+  /** Open new-page rows after the pass that a day may be written from, those the week's judgement has still to rank included. */
   have: number;
   short: number;
   /** The sources that added no row. */
   dry: LedgerSource[];
-  /** The Monday top-up's sources tried, where the pass may top up. */
-  topUp?: TopUpRecord;
-  /** The kinds of buyer the pass asked about, so a later pass asks the others first. */
-  kinds?: string[];
-  /** Each new-page candidate the collapse did not insert and each held row the pass dismissed, why, and into what; a ledger without `dismissed` did not record them. */
-  folded?: Fold[]; dismissed?: Dismissal[];
-  /** The rows the pass left without a fit, by why; absent where it scored every one. */
-  unscored?: Record<string, number>;
+  dismissed?: Dismissal[];
+  /** How many searches the pass asked the keyword vendor about; `unmeasured` where the call did not answer. */
+  priced?: number | "unmeasured";
 }
 
-/** The ledger's class of a topic: an answer that gave a rival and not the site, where buyers were seen asking it, the rival page an answer cited, the buyer's searches the model wrote, else its own source. */
-export function ledgerSourceOf(topic: {
-  source?: TopicSource | null;
-  asked?: unknown;
-  cited?: unknown;
-  written?: boolean;
-}): LedgerSource {
+/** The ledger's class of a topic: an answer that gave a rival and not the site, where buyers were seen asking it, the rival page an answer cited, a search the judgement asked for, one Google already shows the website for, else its own source. */
+export function ledgerSourceOf(topic: { source?: TopicSource | null; asked?: unknown; cited?: unknown; written?: boolean; shown?: unknown }): LedgerSource {
   if (topic.source === "ai_gap") return "ai_gap";
   if (topic.cited !== undefined) return "cited";
   if (topic.asked !== undefined) return "asked";
   if (topic.written === true) return "written";
+  if (topic.shown !== undefined) return "earned";
   return topic.source ?? "category";
 }
 
-/** A row a day may be written from: an open Write or Earn at or above readiness's fit floor that readiness, once it has run, does not hold. */
+/** A row a day may be written from, or may be once judged: an open Write or Earn that readiness, once it has run, does not hold. */
 export function writable(row: Pick<Opportunity, "family" | "status" | "businessFit"> & Partial<Pick<Opportunity, "ready" | "unreadyReason">>): boolean {
   const held = row.ready === false && row.unreadyReason !== "not_assessed";
-  return (row.family === "write" || row.family === "earn") && row.status === "open" && (row.businessFit ?? TOPIC_FIT.gate) >= TOPIC_FIT.gate && !held;
+  return (row.family === "write" || row.family === "earn") && row.status === "open" && (row.businessFit ?? TOPIC_JUDGE.gate) >= TOPIC_JUDGE.gate && !held;
 }
 
 /** The ledger with `have` and `short` read again from rows readiness has just assessed. */
@@ -57,26 +43,19 @@ export function afterReadiness(ledger: SupplyLedger, rows: readonly Parameters<t
   return { ...ledger, have, short: Math.max(0, PLAN_DEPTH - have) };
 }
 
-/** Pure. `stages` lists each topic's class at every stage it reached; `rows` is what the site holds after the pass. */
-export function supplyLedger(a: {
-  stages: Partial<Record<LedgerStage, readonly LedgerSource[]>>;
-  rows: readonly Parameters<typeof writable>[0][];
-  topUp?: TopUpRecord; fitUnmeasured?: boolean; unscored?: Record<string, number>; folded?: Fold[]; dismissed?: Dismissal[];
-}): SupplyLedger {
-  const counts = Object.fromEntries(LEDGER_SOURCES.map((source) => [source, Object.fromEntries(LEDGER_STAGES.map((stage) => [stage, 0]))])) as Record<LedgerSource, Record<LedgerStage, number>>;
-  for (const stage of LEDGER_STAGES) for (const source of a.stages[stage] ?? []) counts[source][stage] += 1;
-  const sources = Object.fromEntries(LEDGER_SOURCES.map((source) => [source, a.fitUnmeasured === true ? { ...counts[source], fit: "unmeasured" } : counts[source]])) as Record<LedgerSource, SourceCounts>;
-  const dry = LEDGER_SOURCES.filter((source) => sources[source].added === 0);
-  return afterReadiness({ sources, have: 0, short: 0, dry, ...(Object.keys(a.unscored ?? {}).length === 0 ? {} : { unscored: a.unscored }), ...(a.folded === undefined ? {} : { folded: a.folded }), ...(a.dismissed === undefined ? {} : { dismissed: a.dismissed }), ...(a.topUp === undefined ? {} : { topUp: a.topUp }) }, a.rows);
+/** Pure. `offered` and `added` list each topic's class; `rows` is what the site holds after the pass. */
+export function supplyLedger(a: { offered: readonly LedgerSource[]; added: readonly LedgerSource[]; rows: readonly Parameters<typeof writable>[0][] } & Pick<SupplyLedger, "dismissed" | "priced">): SupplyLedger {
+  const count = (list: readonly LedgerSource[], source: LedgerSource) => list.filter((one) => one === source).length;
+  const sources = Object.fromEntries(LEDGER_SOURCES.map((source) => [source, { offered: count(a.offered, source), added: count(a.added, source) }])) as SupplyLedger["sources"];
+  return afterReadiness({ sources, have: 0, short: 0, dry: LEDGER_SOURCES.filter((source) => sources[source].added === 0), ...(a.dismissed === undefined ? {} : { dismissed: a.dismissed }), ...(a.priced === undefined ? {} : { priced: a.priced }) }, a.rows);
 }
 
 /** Pure. A short week's sources for the digest: per source, what was offered, then its rows placed and held by each reason. */
-export function shortfallOf(sources: SupplyLedger["sources"], rows: readonly Opportunity[], twins: Pick<ReadonlySet<string>, "has">): string {
+export function shortfallOf(sources: SupplyLedger["sources"], rows: readonly Opportunity[]): string {
   const counts = new Map<LedgerSource, Record<string, number>>();
   for (const row of rows.filter((one) => one.family === "write" || one.family === "earn")) {
-    const reason = twins.has(row.id) ? "live_twin" : writable(row) ? "placed" : (row.unreadyReason ?? "not_assessed");
-    const of = counts.get(ledgerSourceOf(row)) ?? {};
-    counts.set(ledgerSourceOf(row), { ...of, [reason]: (of[reason] ?? 0) + 1 });
+    const reason = writable(row) ? "placed" : (row.unreadyReason ?? "not_assessed"), source = ledgerSourceOf(row), of = counts.get(source) ?? {};
+    counts.set(source, { ...of, [reason]: (of[reason] ?? 0) + 1 });
   }
   const line = (source: LedgerSource) => [`offered ${sources[source].offered}`, ...Object.entries(counts.get(source) ?? {}).map(([reason, n]) => `${reason} ${n}`)].join(", ");
   return LEDGER_SOURCES.filter((source) => sources[source].offered > 0 || counts.has(source)).map((source) => `${source}: ${line(source)}`).join("; ") || "none";

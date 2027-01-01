@@ -20,7 +20,7 @@ const FIELD = "input:not([type=hidden]), textarea, select";
 function Body(p: {
   dialog: React.RefObject<HTMLDialogElement | null>;
   save?: (form: FormData) => Promise<DialogAnswer>;
-  verb?: string;
+  verb?: string | undefined;
   words: DialogWords;
   children: React.ReactNode;
 }): React.JSX.Element {
@@ -85,6 +85,12 @@ export function EditDialog(p: {
   show?: boolean;
   /** A line whose change has its own name opens on it, and saves on it. */
   verb?: string;
+  /** The primary's own words, where the line opens on others; the opener is then named for its line too. */
+  submit?: string;
+  /** The opener's classes where a screen draws it as a button of its own. */
+  openerClass?: string;
+  /** A press outside leaves it open, so typed words are not lost. */
+  keep?: boolean;
   words: DialogWords;
   children: React.ReactNode;
 }): React.JSX.Element | null {
@@ -106,8 +112,8 @@ export function EditDialog(p: {
       <button
         ref={opener}
         type="button"
-        className={`btn btn-ghost ${TARGET} shrink-0 text-primary`}
-        aria-label={p.verb ?? fill(p.words[p.show === true ? "settings.show.name" : "settings.change.name"], { label: p.label })}
+        className={p.openerClass ?? `btn btn-ghost ${TARGET} shrink-0 text-primary`}
+        aria-label={p.submit !== undefined ? `${p.verb}, ${p.label}` : p.verb ?? fill(p.words[p.show === true ? "settings.show.name" : "settings.change.name"], { label: p.label })}
         aria-haspopup="dialog"
         onClick={open}
         data-testid={`${p.testId}-change`}
@@ -134,16 +140,18 @@ export function EditDialog(p: {
             </button>
           </div>
           {opened === 0 ? null : (
-            <Body key={opened} dialog={dialog} save={p.save} words={p.words} {...(p.verb === undefined ? {} : { verb: p.verb })}>
+            <Body key={opened} dialog={dialog} save={p.save} words={p.words} verb={p.submit ?? p.verb}>
               {p.children}
             </Body>
           )}
         </div>
-        <form method="dialog" className="modal-backdrop">
-          <button tabIndex={-1} aria-hidden="true">
-            {p.words["settings.close"]}
-          </button>
-        </form>
+        {p.keep === true ? null : (
+          <form method="dialog" className="modal-backdrop">
+            <button tabIndex={-1} aria-hidden="true">
+              {p.words["settings.close"]}
+            </button>
+          </form>
+        )}
       </dialog>
     </>
   );
@@ -257,16 +265,17 @@ export function fromSetting(answer: SettingAnswer, words: DialogWords): DialogAn
 }
 
 /** One text field, held as typed so a refused save keeps the words. */
-export function TextField(p: { name: string; label: string; value: string; rows?: number; placeholder?: string | null; email?: boolean }): React.JSX.Element {
-  const [text, setText] = useState(p.value);
+export function TextField(p: { name: string; label: string; value?: string | undefined; rows?: number; placeholder?: string | null; email?: boolean; type?: "tel"; maxLength?: number }): React.JSX.Element {
+  const [text, setText] = useState(p.value ?? "");
   const shared = {
     name: p.name,
     "aria-label": p.label,
     value: text,
+    maxLength: p.maxLength,
     ...(p.placeholder == null ? {} : { placeholder: p.placeholder }),
   };
   return p.rows === undefined ? (
-    <input className="input w-full min-w-0" {...shared} {...(p.email === true ? { type: "email", autoComplete: "email" } : {})} onChange={(e) => setText(e.target.value)} />
+    <input className="input w-full min-w-0" {...shared} {...(p.email === true ? { type: "email", autoComplete: "email" } : { type: p.type ?? "text" })} onChange={(e) => setText(e.target.value)} />
   ) : (
     <textarea className="textarea h-auto w-full min-w-0" rows={p.rows} {...shared} onChange={(e) => setText(e.target.value)} />
   );

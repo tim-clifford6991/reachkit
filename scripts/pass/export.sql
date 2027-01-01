@@ -39,7 +39,7 @@ snap as (
             then case when jsonb_typeof(f.payload) = 'object' then f.payload else '"read"'::jsonb end
           else f.payload end) order by f.created_at, f.id), '[]'::jsonb)
       from fetches f, x
-      where (f.scan_id = x.id and f.source in ('dataforseo_labs/google/ranked_keywords', 'dataforseo_labs/google/keyword_overview', 'serp/google/organic', 'dataforseo_labs/google/keyword_suggestions', 'market-inference', 'market-terms', 'market-searches', 'rival-inference', 'opportunity-typing', 'topic-buyer-searches', 'topic-typed', 'topic-fit', 'topic-same-question'))
+      where (f.scan_id = x.id and f.source in ('dataforseo_labs/google/ranked_keywords', 'dataforseo_labs/google/keyword_overview', 'serp/google/organic', 'dataforseo_labs/google/keyword_suggestions', 'market-inference', 'market-terms', 'market-searches', 'rival-inference', 'opportunity-typing', 'topic-buyer-searches', 'topic-typed', 'topic-fit', 'topic-judge', 'topic-same-question'))
          or (f.scan_id <> x.id and f.source in ('dataforseo_labs/google/ranked_keywords', 'dataforseo_labs/google/keyword_overview', 'dataforseo_labs/google/keyword_suggestions', 'market-terms', 'market-inference', 'market-searches', 'rival-inference')
              and f.scan_id in (select id from scans where site_id = x.site_id)
              and f.created_at >= x.created_at - interval '30 days' and f.created_at < x.created_at)),

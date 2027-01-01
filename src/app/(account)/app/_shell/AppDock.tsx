@@ -1,7 +1,7 @@
 // SPEC §4 — "On a phone the bottom bar is the navigation." Below the large breakpoint there is no
 // side panel and this is the only menu.
 //
-// A daisyUI `dock`: the same three destinations, from the same tuple, with
+// A daisyUI `dock`: the same destinations, from the same tuple, with
 // their words under their glyphs and the waiting count where the panel puts
 // it (Overview). It is `position: fixed` at the foot of the viewport by
 // daisyUI's own rule, which is why the shell's content column reserves room
@@ -12,7 +12,7 @@
 // whatever scrolls beneath it.
 //
 // It disappears at `lg`, where the side panel is always on screen and a
-// second copy of the same three links would be a second navigation.
+// second copy of the same links would be a second navigation.
 //
 // A client component for one reason: the pathname that marks the current
 // item. Each item is a `next/link` prefetched as `SidebarNav.tsx`'s is, and the
@@ -34,7 +34,7 @@ import {
 import { IntentLink } from "./IntentLink";
 import type { NavWords } from "./words";
 
-/** The count, once it is known — the dock's own copy of the panel's rule. The three links are the
+/** The count, once it is known — the dock's own copy of the panel's rule. The links are the
  * phone's menu and have no read behind them; only this badge waits. */
 function DockCount(p: { waiting: Promise<number | null> }): React.JSX.Element | null {
   const waiting = use(p.waiting);
@@ -68,21 +68,22 @@ export function AppDock(p: {
         const here = destination === current;
         const carries = destination === WAITING_ON;
         const Item = destination === "overview" ? IntentLink : Link;
+        const word = p.words[DESTINATION_COPY_KEY[destination]];
         return (
           <Item
             key={destination}
             href={DESTINATION_HREF[destination]}
             className={here ? "dock-active text-primary" : ""}
             aria-current={here ? "page" : undefined}
+            aria-label={destination === "business" ? word : undefined}
             data-testid={`shell-docklink-${destination}`}
           >
             {/* A glyph box wide enough to hold the count beside the
                 glyph rather than on it — a badge on the corner of a 20px
                 glyph covers it, and a badge hung outside the box is an
                 element wider than its container. The box is the same
-                width on all three items and the glyph is centred in it,
-                so the one carrying a count keeps the others' centre line;
-                a dock item is a third of the bar, with room to spare. */}
+                width on every item and the glyph is centred in it,
+                so the one carrying a count keeps the others' centre line. */}
             <span className="relative flex h-5 w-16 items-center justify-center">
               <Icon size={20} strokeWidth={1.75} aria-hidden />
               {!carries ? null : (
@@ -91,7 +92,7 @@ export function AppDock(p: {
                 </Suspense>
               )}
             </span>
-            <span className="dock-label truncate text-(length:--t-eyebrow)">{p.words[DESTINATION_COPY_KEY[destination]]}</span>
+            <span className="dock-label truncate text-(length:--t-eyebrow)">{destination === "business" ? p.words["shell.nav.business.short"] : word}</span>
           </Item>
         );
       })}

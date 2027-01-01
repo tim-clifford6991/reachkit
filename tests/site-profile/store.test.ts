@@ -77,7 +77,7 @@ vi.mock("@/lib/db", () => ({
   db: () => db as unknown,
 }));
 
-const { adoptVoiceText, readSiteProfile, saveVoiceText, writeSiteProfile } = await import(
+const { adoptVoiceText, readSiteProfile, saveVoiceText, writeSiteProfile, writeSiteReading } = await import(
   "../../src/lib/site-profile/store"
 );
 
@@ -89,8 +89,6 @@ const VOICE = {
   tone: "plain",
   person: "second",
   vocabulary: ["payouts"],
-  claimsToKeep: ["SEPA-native since 2019"],
-  claimsToAvoid: ["the leading"],
 };
 
 function profileRow(overrides: Row = {}): Row {
@@ -120,7 +118,7 @@ describe("the stored profile is what the screens read", () => {
     expect(profile?.siteName).toBe("Example Payments");
     expect(profile?.pagesRead).toBe(1);
     expect(profile?.inventory[0]?.purpose).toBe("pricing");
-    expect(profile?.voice?.claimsToAvoid).toEqual(["the leading"]);
+    expect(profile?.voice?.vocabulary).toEqual(["payouts"]);
   });
 
   it("says whether a pass kept the site's logo, in the same one read", async () => {
@@ -140,9 +138,6 @@ describe("the stored profile is what the screens read", () => {
     await writeSiteProfile({
       domain: DOMAIN,
       siteName: "Example Payments",
-      products: ["payments", "invoicing"],
-      claims: [],
-      voice: null,
       inventory: [{ url: `https://${DOMAIN}/about`, title: "About", h1: "About us", purpose: "about" }],
       pagesRead: 1,
       refreshedAt: new Date("2026-09-19T09:00:00.000Z"),
@@ -158,9 +153,7 @@ describe("the stored profile is what the screens read", () => {
   it("a free re-scan re-reads the pages without taking away the voice a paid pass read", async () => {
     // The sequence a real customer hits: the deep pass at setup reads the
     // voice, the products and the claims; some weeks later a free scan of
-    // the same domain runs — from the landing page, by anyone — and crawls
-    // it again. The free pass issues no model call (issue #577), so it
-    // arrives here with none of the three. Writing them as empty would
+    // the same domain runs and crawls it again. Writing them as empty would
     // wipe the voice summary off the customer's own setup and settings
     // screens, which is a customer-visible loss, so the write omits those
     // columns and Postgres keeps what it already holds.
@@ -169,9 +162,6 @@ describe("the stored profile is what the screens read", () => {
     await writeSiteProfile({
       domain: DOMAIN,
       siteName: "Example Payments",
-      products: [],
-      claims: [],
-      voice: null,
       inventory: [
         { url: `https://${DOMAIN}/pricing`, title: "Pricing", h1: "Pricing", purpose: "pricing" },
         { url: `https://${DOMAIN}/about`, title: "About", h1: "About us", purpose: "about" },
@@ -189,6 +179,12 @@ describe("the stored profile is what the screens read", () => {
     expect(stored?.products).toEqual(["payments"]);
     expect(stored?.claims).toEqual(["SEPA-native since 2019"]);
   });
+});
+
+it("a reading of the business writes what it holds and leaves the rest as stored", async () => {
+  db = fakeProfileDb({ site_profiles: [profileRow()] });
+  await writeSiteReading(DOMAIN, { products: ["payments", "invoicing"] });
+  expect(await readSiteProfile(DOMAIN)).toMatchObject({ siteName: "Example Payments", products: ["payments", "invoicing"], claims: ["SEPA-native since 2019"], voice: { text: VOICE.text } });
 });
 
 describe("a customer edit to the voice survives every later refresh", () => {

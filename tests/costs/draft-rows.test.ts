@@ -76,7 +76,7 @@ describe("a draft's context", () => {
   it("a day's one draft context never ledgers past CAP_DRAFT: a call past it is refused, and the cap reads hit", async () => {
     const outcomes = await withDraftCost({ scanId: "scan-1" }, async (cost) => {
       const first = await cost.recordFetch({ ...spend("generate.write"), costCents: CAPS.DRAFT_C });
-      const second = await cost.recordFetch({ ...spend("generate.fix"), costCents: 1 });
+      const second = await cost.recordFetch({ ...spend("generate.write"), costCents: 1 });
       return { first, second, capHit: cost.capHit(), spent: cost.spentCents() };
     });
     expect(outcomes).toMatchObject({ second: { skipped: "cap" }, capHit: true, spent: CAPS.DRAFT_C });
@@ -86,7 +86,7 @@ describe("a draft's context", () => {
 
 describe("a pass's context", () => {
   it("leaves the activity to the database, which reads it off the scan", async () => {
-    await withCostContext({ scanId: "scan-1", cap: "FREE", policyVersion: 1 }, async (cost) => {
+    await withCostContext({ scanId: "scan-1", cap: "FIRST_PAGE", policyVersion: 1 }, async (cost) => {
       expect(cost.forDraft).toBeUndefined();
       await cost.recordFetch(spend("serp/google/organic"));
     });

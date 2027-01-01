@@ -4,18 +4,10 @@ import { launchState, offerSlots, priceAt } from "@/lib/account/offer/launch";
 import { copy, type CopyKey } from "@/lib/presentation/copy";
 import { DAY_MS } from "@/lib/scan/weekly/week";
 import type { CopyVars, MailBlock } from "../../blocks/types";
-import { firstLinesText, firstPageHref, offerLine, reportHref } from "../first-page";
+import { offerLine, reportHref } from "../first-page";
 
 const START = "mail.nurture.action" satisfies CopyKey;
-const NOT_LIVE = "first-page.not-live" satisfies CopyKey;
 const GUARANTEE = "ask.guarantee.short" satisfies CopyKey;
-
-/** The lead's free page as mailed: its title and the page itself. */
-export interface NotePage {
-  readonly leadId: string;
-  readonly title: string;
-  readonly markdown: string;
-}
 
 /** UTC calendar days from the send day to the sale's last day, both counted: 13 Jan gives 3, 15 Jan gives 1. */
 export function daysLeft(at: Date): number {
@@ -33,11 +25,6 @@ export function noteVars(domain: string, at: Date, weekPages: number): CopyVars 
     days: daysLeft(at),
     endsAt: copy("mail.deadline.endsAt", { endsOn: slots.endsOn }),
   };
-}
-
-/** The page in its frame, unpublished: title, first lines, the badge, linked to its own address. */
-export function pageFrame(page: NotePage): MailBlock {
-  return { block: "pageBody", pageTitle: page.title, written: true, markdown: firstLinesText(page.markdown), badge: NOT_LIVE, pageHref: firstPageHref(page.leadId) };
 }
 
 /** The price line, the Start and the guarantee, each once; `href` is where Start leads, the lead's report or its own free page. */

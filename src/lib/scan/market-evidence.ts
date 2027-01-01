@@ -7,7 +7,7 @@ import type { PlaceSignals } from "@/lib/locale/place";
 import type { Measured } from "@/lib/measure/measured";
 import type { AnswerCell, StoredReport } from "./report";
 
-/** What evidence reads of a report: the stored report, or the slice of it the re-score exports. */
+/** What evidence reads of a report: the stored report, or the slice of it evidence needs. */
 export interface EvidenceReport {
   answersAt?: string | null;
   marketPrompts?: StoredReport["marketPrompts"];
@@ -77,8 +77,6 @@ export function marketEvidence(a: {
   siteName: string | null;
   headline: string | null;
   pages: readonly EvidencePage[];
-  products: readonly string[];
-  claims: readonly string[];
   report: EvidenceReport | null;
   /** What the home page's structured data states of its address. */
   stated?: PlaceSignals;
@@ -95,8 +93,6 @@ export function marketEvidence(a: {
       a.report?.measuredCategory ??
       (a.report?.market.kind === "measured" ? a.report.market.value.profile.category : null),
     pages: a.pages,
-    products: a.products,
-    claims: a.claims,
     answers: answersOf(a.report),
     ownSearches: (a.report?.ownRankedRows ?? []).map((r) => ({ keyword: r.keyword, position: r.position })),
     topTens: topTensOf(a.report, own),

@@ -1,12 +1,9 @@
 // `rate_limits` and `take_rate_limits`, against a live database: the count every instance shares, its windows,
 // its sweep, and that no session reaches either. A `db`-project suite (`LIVE_SCHEMA_TESTS`).
-import path from "node:path";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { applyEnvFixture } from "../mail/env-fixture";
-import { REST_URL, SERVICE_ROLE_KEY, loopbackFetch, psql, psqlRows, reloadRestSchema } from "./substrate";
+import { REST_URL, SERVICE_ROLE_KEY, loopbackFetch, psql, psqlRows, reloadRestSchema, resetSchema, applyMigrations } from "./substrate";
 
-const MIGRATIONS = path.resolve(import.meta.dirname, "../../supabase/migrations");
-const APPLIED = ["00000000000001_baseline.sql", "00000000000002_rls.sql", "00000000000005_scans_freepath.sql", "20261031170000_rate_limits.sql"];
 const SIGNATURE = "take_rate_limits(text[], text[], integer[], integer[])";
 
 let limits: typeof import("@/lib/limits");
@@ -18,10 +15,6 @@ function run(sql: string): void {
 
 function value(sql: string): string | undefined {
   return psqlRows(sql)[0]?.[0];
-}
-
-function resetSchema(): void {
-  run("drop schema public cascade; create schema public; grant usage on schema public to anon, authenticated, service_role;");
 }
 
 /** One take from its own `psql` process, so its own connection, as a second instance would make it. */
@@ -37,9 +30,9 @@ beforeAll(async () => {
   limits = await import("@/lib/limits");
   admission = await import("@/lib/scan/admission");
   resetSchema();
-  // Production's default privileges grant every new table to these roles, so the migration's revoke is what is proven.
+  // Production's default privileges grant every new table to these roles, so the schema's revoke is what is proven.
   run("alter default privileges in schema public grant all on tables to anon, authenticated, service_role;");
-  for (const file of APPLIED) psql(["-v", "ON_ERROR_STOP=1", "-f", path.join(MIGRATIONS, file)]);
+  applyMigrations();
   reloadRestSchema();
 });
 
@@ -71,12 +64,11 @@ describe("rate_limits — one count every instance shares", () => {
   });
 
   it("keys are hashes", async () => {
-    const scanId = "5b0c7e0e-8d2f-4d7a-9f53-0c2b8c1f6a11";
     const network = admission.networkKeyOf(headers);
-    await limits.takeLimits("lead", { network, email: "Owner@Example.com", scanId });
+    await limits.takeLimits("lead", { network, email: "Owner@Example.com" });
     await limits.takeLimits("sign_in", { network, email: "owner@example.com" });
     const keys = psqlRows("select key from rate_limits;").map(([k]) => k ?? "");
-    expect(keys).toHaveLength(6);
+    expect(keys).toHaveLength(5);
     for (const k of keys) expect(k).toMatch(/^[0-9a-f]{64}$/);
     expect(keys).not.toContain(network);
     expect(() => run("insert into rate_limits (scope, key, window_start) values ('lead.email.86400', 'owner@example.com', now());")).toThrow();

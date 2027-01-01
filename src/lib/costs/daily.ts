@@ -8,11 +8,9 @@
 // since `src/lib/costs` sits below `src/lib/mail`; nothing registered means nothing is told, never a throw.
 import { CAPS, DAILY_PRODUCT_CEILING, SPEND_ALERT_AT } from "@/lib/config/constants";
 import { dbAdmin } from "@/lib/db";
-import { DAY_MS } from "@/lib/scan/weekly/week";
-import { publishLedgerUnreadable, publishSpendAlert, type FreeScanBound, type LedgerUnreadable, type SpendCrossing } from "./sinks";
+import { publishLedgerUnreadable, publishSpendAlert, type LedgerUnreadable, type SpendCrossing } from "./sinks";
 
 export {
-  type FreeScanBound,
   type LedgerUnreadable,
   type SpendAlert,
   type SpendCrossing,
@@ -106,13 +104,6 @@ export async function readDayCeilingCents(now: Date): Promise<number> {
  *  is summed from. */
 export function dayStartedAt(now: Date): Date {
   return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
-}
-
-/** How long until the ceiling lifts, in elapsed seconds, never a clock time:
- *  the shape every refusal in `admission.ts` promises. */
-export function secondsUntilDayRollsOver(now: Date): number {
-  const next = dayStartedAt(now).getTime() + DAY_MS;
-  return Math.max(0, Math.ceil((next - now.getTime()) / 1000));
 }
 
 /** Whether a day's ledger standing at `spentCents` has reached the
@@ -367,24 +358,4 @@ export async function openSiteDayLedger(siteId: string, now: Date): Promise<Site
       });
     },
   };
-}
-
-/**
- * The owner's telling that a free-path bound has been reached.
- *
- * The bounds are counts of scans, not sums of money, so what the alert
- * carries is what those counts hold back: `scans x CAPS.FREE_C`, the most
- * the admitted scans could have cost and the most the refused ones would
- * have. It is published by the one claim that filled the bound — the same
- * at-most-once rule the two spend crossings use — so a source that goes on
- * asking is refused in silence rather than mailing the owner per request.
- */
-export function publishFreeScanBoundReached(bound: FreeScanBound, scans: number): void {
-  const cents = scans * CAPS.FREE_C;
-  publishSpendAlert({
-    crossed: "ceiling",
-    spentCents: cents,
-    ceilingCents: cents,
-    subject: { kind: "free-scan", bound },
-  });
 }

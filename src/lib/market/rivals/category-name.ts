@@ -17,7 +17,7 @@
 // "Bäckerei Hinkel", "Stadtbäckerei") is a name. Pure: no I/O.
 import { languagePack } from "@/lib/locale/language";
 import type { Language } from "@/lib/locale/locales";
-import type { BrandDemand, MarketConclusion, RivalConclusion } from "@/lib/market/infer/types";
+import type { MarketConclusion, RivalConclusion } from "@/lib/market/infer/types";
 import { letters, spelledAlike } from "@/lib/spelling";
 
 /** What of a market says what it is called. */
@@ -72,20 +72,4 @@ export function withoutCategoryNames(rivals: readonly RivalConclusion[], market:
       ...(named || typed !== undefined ? { searchNames: typed !== undefined && typed.length > 0 ? typed : named ? [rival.domain] : [] } : {}),
     };
   });
-}
-
-/**
- * The brand volumes a market holds, without the ones read under the
- * category's words by a pass before this rule: left there, the category
- * would be read as a product the market once held. The business's own
- * keywords stand.
- */
-export function withoutCategoryBrands(
-  demand: BrandDemand | undefined,
-  market: MarketNames,
-  a: { own: readonly string[]; language?: Language }
-): BrandDemand | undefined {
-  if (demand === undefined) return undefined;
-  const brands = Object.entries(demand.brands).filter(([keyword]) => a.own.includes(keyword) || !isCategoryName(keyword, market, a.language ?? "en"));
-  return brands.length === Object.keys(demand.brands).length ? demand : { ...demand, brands: Object.fromEntries(brands) };
 }

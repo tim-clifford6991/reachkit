@@ -45,8 +45,10 @@ export interface IdentityAccountRow {
 export interface SessionSite {
   readonly id: string;
   readonly user_id: string;
-  /** `null` until setup names it, for a purchase with no report. */
+  /** `null` until setup names it, for a purchase with no report; a homepage gets its name after setup. */
   readonly domain: string | null;
+  /** `sites.market`'s own member, which `homepageOf` reads; absent or `null` for a business with a website. */
+  readonly homepage?: unknown;
   readonly timezone: string | null;
   readonly created_at: string;
   readonly setup_completed_at: string | null;
@@ -98,7 +100,7 @@ export interface IdentityStore {
   completeChange(a: {
     userId: string;
     newEmail: string;
-  }): Promise<{ ok: true } | { ok: false; conflict?: true }>;
+  }): Promise<{ ok: true } | { ok: false }>;
 
   /** Who-is-asking in one read: the tombstone and the account's one site
    *  embedded, `site` `null` before setup names a domain. */
@@ -216,16 +218,13 @@ export function supabaseIdentityStore(): IdentityStore {
           pending_email_sent_at: null,
         })
         .eq("id", a.userId);
-      if (error) {
-        return error.code === UNIQUE_VIOLATION ? { ok: false, conflict: true } : { ok: false };
-      }
-      return { ok: true };
+      return error ? { ok: false } : { ok: true };
     },
 
     async sessionAccount(userId) {
       const { data, error } = await dbAdmin()
         .from("users")
-        .select("deleted_at, email, sites(id, user_id, domain, timezone, created_at, setup_completed_at)")
+        .select("deleted_at, email, sites(id, user_id, domain, timezone, created_at, setup_completed_at, homepage:market->homepage)")
         .eq("id", userId)
         .limit(1);
       if (error) return { ok: false };

@@ -1,6 +1,7 @@
 // SPEC §5 — the hosted address's one DNS record, as setup, Settings, Overview and the mails state
 // it. Pure: the edge hostname is passed in.
 import { HOSTED_SITE_EDGE_FROM } from "@/lib/config/constants/publish";
+import { isBareName } from "@/lib/market/homepage";
 import { hostFor } from "../destinations/hosted/label";
 
 /** The one record a founder points at the hosted blog: `name` is their host, `value` what it points at. */
@@ -29,7 +30,8 @@ export function recordForHost(a: {
   siteEdge: string;
 }): DnsRecord | null {
   const dot = a.hostname.indexOf(".");
-  if (dot === -1) return null;
+  // A bought name is ours to connect, so its customer is never shown a record.
+  if (dot === -1 || isBareName(a.hostname)) return null;
   const name = hostFor({ label: a.hostname.slice(0, dot), domain: a.hostname.slice(dot + 1) });
   return name === a.hostname ? { type: "CNAME", name, value: a.siteEdge } : null;
 }

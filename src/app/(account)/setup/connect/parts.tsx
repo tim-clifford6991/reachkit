@@ -4,22 +4,21 @@
 
 import type React from "react";
 import Link from "next/link";
-import { Check, RefreshCcw } from "lucide-react";
+import { Check } from "lucide-react";
 import { WEEK_PLAN } from "@/lib/config/constants";
 import { fill } from "@/lib/presentation/copy/fill";
 import type { DnsRecord } from "@/lib/publish/setup/cards";
 import type { HostnameState } from "@/lib/publish/destinations/hosted/hostname";
-import type { CheckKeys } from "../../_destination/CheckConnection";
 import { CnameRecord, SendSteps } from "../../_destination/CnameRecord";
 import { SETTINGS_ANCHOR, SETTINGS_TAB_HREF } from "../../app/settings/tabs";
-import { PRIMARY, QUIET, REGION } from "../frame";
+import { PRIMARY, QUIET } from "../frame";
 import { SetupHelp } from "../SetupHelp";
 import type { ConnectWords } from "../words";
 
 /** Where doing it later leads. An internal route name, not a sentence. */
 const APP_PATH = "/app";
 /** The card in Settings where the website is changed. */
-const WEBSITE_PATH = `${SETTINGS_TAB_HREF.business}#${SETTINGS_ANCHOR.market}`;
+const WEBSITE_PATH = `${SETTINGS_TAB_HREF.market}#${SETTINGS_ANCHOR.market}`;
 
 const ICON = { strokeWidth: 1.75, "aria-hidden": true } as const;
 const BOX = "card border border-base-300 bg-base-100 shadow-(--shadow-card)";
@@ -32,13 +31,6 @@ const WEEK_LINES = [
   "setup.connect.week.2",
   "setup.connect.week.3",
 ] as const satisfies readonly (keyof ConnectWords)[];
-
-/** The press and its live line. */
-export const CHECK_KEYS: CheckKeys = {
-  button: "setup.connect.check",
-  live: "setup.connect.connected",
-  icon: RefreshCcw,
-};
 
 /** The record to add, and the send for whoever adds it. */
 export function DnsCard(p: { record: DnsRecord; added?: boolean; state?: HostnameState; words: ConnectWords }): React.JSX.Element {
@@ -80,7 +72,7 @@ export function ConnectBar(p: {
 }): React.JSX.Element {
   const w = p.words;
   return (
-    <div className={CONNECT_BAR} data-frame={REGION.bar}>
+    <div className={CONNECT_BAR}>
       {p.live ? null : (
         <div className="col-span-2 flex min-w-0 items-center justify-between gap-3 max-lg:order-first lg:ms-auto">
           <p className={QUIET} data-testid="setup-connect-later">

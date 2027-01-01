@@ -26,8 +26,9 @@ export type SetupResult = { ok: true; siteId: string } | { ok: false; refused: S
 /** Whether setup has been submitted for this account. The one predicate
  *  every account route consults; there is no second copy. */
 export type SetupProgressState =
-  | { complete: false; siteId: string; paidAt: Date }
-  | { complete: true; siteId: string; completedAt: Date };
+  | { complete: false; siteId: string }
+  /** `homepage` where we keep the site's homepage, which has no step after the first. */
+  | { complete: true; siteId: string; homepage?: true };
 
 /** The writes and reads completing setup needs, declared where they are used and implemented in `_setup/store.ts`. */
 export interface SetupStore {

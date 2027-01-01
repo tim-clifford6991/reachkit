@@ -9,7 +9,7 @@ import { addressSecuring, asksForPress, lineFor, recordAdded } from "@/lib/publi
 import { DAY_MS } from "@/lib/scan/weekly/week";
 import { CnameRecord, SendSteps } from "../../_destination/CnameRecord";
 import { dayKeyOf } from "../calendar/dates";
-import { CheckNow } from "./CheckNow";
+import { ConnectCheck } from "./ConnectCheck";
 import { checkWords } from "./words";
 import type { AddressWaiting } from "./model";
 import type { WaitingPage } from "./waiting";
@@ -79,7 +79,7 @@ export function ConnectAddress(p: {
             <CnameRecord record={record} added={recordAdded(broken ? "live" : "pending_dns", p.connect.reason)} {...(broken ? { state: null } : {})} words={words} />
           </div>}
 
-          <CheckNow checkedAt={p.connect.checkedAt?.toISOString() ?? null} timeZone={p.timeZone} words={words} />
+          <ConnectCheck checkedAt={p.connect.checkedAt?.toISOString() ?? null} timeZone={p.timeZone} words={words} />
 
           {securing ? null : <SendSteps host={record.name} again={broken} words={words} />}
         </div>

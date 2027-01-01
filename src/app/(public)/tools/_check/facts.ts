@@ -9,6 +9,7 @@ import { countryOfPostcode, languageOfText } from "@/lib/locale/read";
 import { registrableDomain } from "@/lib/market/rivals/domains";
 import { parseMarkup } from "@/lib/markup";
 import { prose } from "@/lib/measure/prose";
+import { escapeRegExp } from "@/lib/regexp";
 import { hoursInMarkup } from "@/lib/site-profile/knowledge/hours";
 import { derivePurpose } from "@/lib/site-profile/purpose";
 import { linesOf, linksOf, wordsIn } from "./lines";
@@ -205,7 +206,6 @@ function contactOn(read: Read): string | null {
 
 // ── Prices ─────────────────────────────────────────────────────────────────
 
-const escaped = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const amounts = new Map<string, RegExp>();
 const AMOUNTS_KEPT = 30;
 
@@ -218,7 +218,7 @@ function amountIn(languages: readonly string[]): RegExp {
   const local = languages.flatMap((language) =>
     codes.map((currency) => new Intl.NumberFormat(language, { style: "currency", currency }).formatToParts(1).find((part) => part.type === "currency")?.value ?? "")
   );
-  const letters = [...new Set([...codes, ...local])].filter((mark) => /^\p{L}{2,4}\.?$/u.test(mark)).map(escaped).join("|");
+  const letters = [...new Set([...codes, ...local])].filter((mark) => /^\p{L}{2,4}\.?$/u.test(mark)).map(escapeRegExp).join("|");
   const mark = `(?:\\p{Sc}|(?<!\\p{L})(?:${letters})(?!\\p{L}))`;
   const number = String.raw`\d{1,3}(?:[.,'’\u00a0 ]\d{3})+(?:[.,]\d{1,2})?|\d{1,6}(?:[.,]\d{1,2})?`;
   const made = new RegExp(`${mark}\\s?(?:${number})(?![\\d])|(?<![\\d.,])(?:${number})(?:[.,][-–])?\\s?${mark}`, "gu");

@@ -22,14 +22,14 @@ vi.mock("@/lib/db", () => ({ dbAdmin: () => db.client, db: () => db.client }));
 import { transition, type GuardDeps } from "@/lib/publish/machine";
 import { DEFAULT_GUARD_DEPS } from "@/lib/publish/machine/guards";
 import { PUBLISHABLE_RULE, publishableAndDue } from "@/lib/publish/publishable/rule";
-import type { Actor, DraftView, GoverningPair } from "@/lib/publish/types";
+import type { Actor, DraftView, PublishingSettings } from "@/lib/publish/types";
 
 const HOUR = 3_600_000;
 const ENTERED = new Date("2026-09-01T10:00:00Z");
 const DEADLINE = new Date(ENTERED.getTime() + 24 * HOUR);
 const SYSTEM: Actor = { kind: "system", job: "publish/execute" };
 
-function pair(over: Partial<GoverningPair> = {}): GoverningPair {
+function pair(over: Partial<PublishingSettings> = {}): PublishingSettings {
   return { vetoHours: 24, publishTime: "09:00", timezone: "UTC", ...over };
 }
 

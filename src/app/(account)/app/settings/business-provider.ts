@@ -1,47 +1,21 @@
-// The one read Settings › Your business makes.
-//
-// The shape `./provider.ts` sets for the rest of Settings: resolve the
-// signed-in account, then read live. The
-// quotable passages are a second read, `readBusinessQuotable`, drawn in
-// their own boundary.
-//
-// **A read of its own, not a member of `readSettings`.** Every one of the
-// seven tabs calls `readSettings`, and this read is the expensive one — the
-// site profile, the newest deep report's market section, the customer's
-// corrections, and the grounding passages of every measured page. Folding
-// it into the shared model would make Billing pay for it. `cache()` still
-// makes it one read per request for the tab that does want it.
-//
-// **It reaches no language model.** The grounding passages are read from
-// stored page text; the market reading is taken off the stored report blob.
-// `MarketReading` is declared in `@/lib/site-profile/business/confirm`
-// rather than imported from `@/lib/market/questions/profile` for exactly
-// that reason — see that file's note, and the guard in
-// `tests/app/overview/page.test.tsx` that the Overview was once broken by.
+// The one read of the business Your Business and Settings › Market make; the quotable passages are a second one, drawn in
+// their own boundary. Not a member of `readSettings`: it is the expensive read, and the other tabs would pay for it.
 import { cache } from "react";
 import { requireSetUpAccount } from "../_session/account";
 import { confirmedProfile, quotableFacts } from "@/lib/site-profile/business/confirm";
-import type { BusinessProfile, QuotableFact } from "@/lib/site-profile/business/types";
-import { knowledgeBase } from "@/lib/site-profile/knowledge/merge";
-import type { FounderAnswers, KnowledgeBase } from "@/lib/site-profile/knowledge/types";
+import type { QuotableFact } from "@/lib/site-profile/business/types";
+import { knowledgeOf } from "@/lib/site-profile/knowledge/merge";
+import { savedRecord, type BusinessRecord } from "@/lib/site-profile/knowledge/lines";
 
-export interface BusinessModel {
-  readonly profile: BusinessProfile;
-  /** Whether the customer has ever corrected anything. The screen's lead
-   *  line differs: a first read is "learned from your site", and after an
-   *  edit the same card is partly theirs. */
-  readonly edited: boolean;
-  /** SPEC §0: the knowledge base, the founder's answers in it. */
-  readonly knowledge: KnowledgeBase;
-  /** The five answers as stored, which the fields open on. */
-  readonly answers: FounderAnswers;
-}
+export type BusinessModel = BusinessRecord;
 
 export const readBusiness = cache(async function readBusiness(): Promise<BusinessModel> {
   const account = await requireSetUpAccount();
 
-  const { readBusinessFacts } = await import("./business-store");
-  const facts = await readBusinessFacts(account);
+  const { readConfirmedBusiness } = await import("@/lib/site-profile/business/confirmed");
+  const facts = await readConfirmedBusiness({ siteId: account.siteId, domain: account.domain });
+  // What a pass concluded of it is not on its homepage, so it is not here.
+  if (account.homepage !== undefined) return savedRecord(facts.edits);
   const profile = confirmedProfile({
     profile: facts.profile,
     market: facts.market,
@@ -49,9 +23,9 @@ export const readBusiness = cache(async function readBusiness(): Promise<Busines
   });
   return {
     profile,
-    edited: facts.edited,
-    knowledge: knowledgeBase({ stored: facts.knowledge, answers: facts.edits.answers, removed: facts.edits.removed.products }),
+    knowledge: knowledgeOf(facts.knowledge, facts.edits, true),
     answers: facts.edits.answers,
+    own: facts.edits.own,
   };
 });
 

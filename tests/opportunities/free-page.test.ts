@@ -1,31 +1,26 @@
-// SPEC §2 · §6 (#787) — the free report's one first page, chosen from what
-// the scan measured and right-sized to the site.
+// The Write targets a report measured, right-sized to the site, and the page an older report was stored with.
 import "./env";
 import { describe, expect, it } from "vitest";
-import { beatsOf, freePageChanges, freePageOf } from "../../src/lib/opportunities/free-page";
+import { beatsOf, rankedFreePages } from "../../src/lib/opportunities/free-page";
 import { qualifyingDemand, winnableDemand } from "../../src/lib/opportunities/winnability/bars";
-import { measured, unmeasured } from "../../src/lib/measure/measured";
+import { measured } from "../../src/lib/measure/measured";
 import type { SerpResult } from "../../src/lib/vendors/dataforseo/types";
-import { AT, SCAN_ID, question, reportOf, search, serp } from "./fixtures";
+import { AT, question, reportOf, search, serp } from "./fixtures";
+import { storedPageOf } from "./stored-page";
 
 const noAnswer = serp({ aiOverview: { present: false, asynchronousAiOverview: false, referenceDomains: [] } });
 
-describe("the free report offers the best right-sized Write target it measured", () => {
-  it("an AI answer that cited a rival and not the site becomes the card: its question, its search, its rival", () => {
-    const page = freePageOf(reportOf({ questions: [question()], serps: [serp()] }));
+describe("the best right-sized Write target a report measured", () => {
+  it("an AI answer that cited a rival and not the site becomes the page: its search, its rival", () => {
+    const pages = rankedFreePages(reportOf({ questions: [question()], serps: [serp()] }));
 
-    expect(page).not.toBeNull();
-    expect(page!.title.text).toBe(question().text);
-    expect(page!.target).toEqual({ keyword: search().keyword, volume: search().volume });
-    expect(page!.beats).toBe("appcues.com");
-    expect(page!.format).toBe("answer_page");
-    expect(page!.totalPages).toBe(1);
-    expect(page!.opportunityId.startsWith(`${SCAN_ID}:`)).toBe(true);
+    expect(pages).toHaveLength(1);
+    expect(pages[0]).toMatchObject({ targetQuery: search().keyword, type: "answer_page", evidence: { rival: { domain: "appcues.com" } } });
   });
 
   it("a search outsized for a site that ranks for nothing is never offered", () => {
     const head = question({ search: search({ volume: qualifyingDemand(0) + 1 }) });
-    expect(freePageOf(reportOf({ questions: [head], serps: [serp()] }))).toBeNull();
+    expect(rankedFreePages(reportOf({ questions: [head], serps: [serp()] }))).toEqual([]);
   });
 
   it("the smaller, winnable search is offered ahead of a larger reach search of the same type", () => {
@@ -39,20 +34,19 @@ describe("the free report offers the best right-sized Write target it measured",
       text: "What is the best onboarding checklist tool?",
       search: search({ keyword: "best onboarding checklist tool", volume: 60 }),
     });
-    const page = freePageOf(reportOf({ questions: [big, small], serps: [serp(), serp()] }));
+    const pages = rankedFreePages(reportOf({ questions: [big, small], serps: [serp(), serp()] }));
 
-    expect(page!.target.keyword).toBe("best onboarding checklist tool");
-    expect(page!.totalPages).toBe(2);
+    expect(pages.map((page) => page.targetQuery)).toEqual(["best onboarding checklist tool", "enterprise onboarding platform"]);
   });
 
-  it("with no rival sizing, a plain keyword page is not offered — the free scan cannot read its competition", () => {
+  it("with no rival sizing, a plain keyword page is not offered: nothing read its competition", () => {
     const report = reportOf({ questions: [question({ search: search({ keyword: "user onboarding software" }) })], serps: [noAnswer] });
-    expect(freePageOf(report)).toBeNull();
+    expect(rankedFreePages(report)).toEqual([]);
   });
 
   it("a report whose twelve were not measured offers nothing", () => {
     const report = reportOf({ questions: [question()], serps: [serp()] }, { questions: { kind: "unmeasured", reason: "not_attempted", at: AT } });
-    expect(freePageOf(report)).toBeNull();
+    expect(rankedFreePages(report)).toEqual([]);
   });
 
   it("a paid report reads the full band: a sized top ten of large rivals keeps an answer page out", () => {
@@ -68,13 +62,13 @@ describe("the free report offers the best right-sized Write target it measured",
         ),
       }
     );
-    expect(freePageOf(report)).toBeNull();
+    expect(rankedFreePages(report)).toEqual([]);
   });
 });
 
 describe("a stored free page names the business holding its search, as the missing pages do", () => {
   const report = reportOf({ questions: [question()], serps: [serp()] });
-  const page = freePageOf(report)!;
+  const page = storedPageOf(report)!;
   const row = (position: number, domain: string, title: string) => ({ position, domain, url: `https://${domain}/`, title });
   const storedWith = (beats: string, organic: SerpResult["organic"]) => ({ ...reportOf({ questions: [question()], serps: [serp({ organic })] }), freePage: { ...page, beats } });
 
@@ -88,13 +82,5 @@ describe("a stored free page names the business holding its search, as the missi
 
   it("a job page stored over a top ten of sources reads as none", () => {
     expect(beatsOf(storedWith("bakingcareer.com.au", [row(1, "bakingcareer.com.au", "Baking Career - Everything you need to know"), row(2, "www.yelp.com", "Bakers")]))).toBeNull();
-  });
-});
-
-describe("a stored free page is kept while what it was read from is not measured again", () => {
-  it("a report whose market is unmeasured keeps its stored page: not measured is never none", () => {
-    const report = reportOf({ questions: [question()], serps: [serp()] });
-    const page = freePageOf(report)!;
-    expect(freePageChanges({ ...report, market: unmeasured("not_attempted", AT), freePage: page })).toEqual([]);
   });
 });

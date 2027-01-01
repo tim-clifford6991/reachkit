@@ -9,21 +9,27 @@
 //   lastLive      §9's live `publications`
 //   supply        §7's own count — `supplyDepth`
 //   connect       the hosted destination's host, while it waits or is broken
-//   waiting       §9's `in_review` and `needs_attention` drafts, and SPEC §9's
-//                 technical issues the customer fixes, from the standing report
+//   waiting       §9's `needs_attention` drafts
+//   siteIssues    SPEC §9's technical issues the customer fixes, from the standing report
 import { SUPPLY_SHORT_BELOW } from "@/lib/config/constants";
+import { cutAtWord } from "@/lib/presentation/cut";
 import { now as clock } from "@/lib/config/now";
 import { dbAdmin } from "@/lib/db";
 import { standingReport } from "@/lib/scan/deep/report";
 import { lastPageLive, readPublications } from "@/lib/measure/publications";
-import type { WeekReport } from "@/lib/scan/weekly";
-import type { AddressWaiting, LastLive, OverviewFacts } from "./model";
+import type { CopyKey } from "@/lib/presentation/copy";
+import { openingTextOf } from "@/lib/presentation/first-lines";
+import type { AddressWaiting, OverviewFacts, Supply } from "./model";
 import { needsYouOf } from "@/lib/publish/record/needs-you";
 import type { State } from "@/lib/publish/types";
-import { issuesReading, waitingIssues, type IssuesReading, type WaitingItem } from "./alerts";
+import type { SupplyState } from "@/lib/opportunities/plan";
+import { issuesReading, waitingIssues, type IssuesReading, type WaitingDraft } from "./alerts";
 import type { WaitingPageFacts } from "./waiting";
 import type { WaitingPage as ShellWaitingPage } from "../_shell/model";
 import { inDemo, spare } from "../_session/demo";
+
+/** How much of a page's opening its preview shows. */
+const LEAD_MAX_CHARS = 220;
 
 export interface OverviewSite {
   siteId: string;
@@ -32,20 +38,14 @@ export interface OverviewSite {
   domain: string;
 }
 
-/**
- * The page that went live last and still stands, and when, and its draft's
- * own title; a version that corrects, links or edits a live page is none. `null` where nothing
- * has gone live or the read could not answer.
- */
-async function lastLiveOf(siteId: string): Promise<LastLive | null> {
+/** When a page last went live and still stands; a version that corrects, links or edits a live page is none.
+ *  `null` where nothing has gone live or the read could not answer. */
+async function lastLiveOf(siteId: string): Promise<Date | null> {
   const { data } = await readPublications(siteId);
   const newest = lastPageLive(data ?? []);
   if (newest === undefined) return null;
   const at = new Date(newest.published_at);
-  if (Number.isNaN(at.getTime())) return null;
-  const title = newest.drafts?.title;
-  if (title === null || title === undefined || title.trim() === "") return null;
-  return { title, at };
+  return Number.isNaN(at.getTime()) ? null : at;
 }
 
 /** What the card shows of the shell's chosen page beyond its title and time: its opening, whether it updates a page
@@ -62,11 +62,10 @@ async function waitingPageFacts(siteId: string, review: ShellWaitingPage): Promi
   ]);
   const row = data?.[0];
   const family = row?.opportunities?.family;
-  const { leadOf } = await import("./lead");
   return {
     ...review,
     update: family === "improve" || family === "fix",
-    lead: leadOf(row?.body_md),
+    lead: cutAtWord(openingTextOf(row?.body_md ?? ""), LEAD_MAX_CHARS),
     readerHost,
     free: row?.free === true,
   };
@@ -85,25 +84,19 @@ async function readerHostOf(siteId: string): Promise<string | null> {
   return null;
 }
 
-/** §9's two states that wait on the customer. `needs_you` outranks
- *  `pending_veto` and `readAlerts` applies that order — this file supplies
- *  the items and chooses nothing. */
-async function waitingItems(siteId: string): Promise<readonly WaitingItem[]> {
+/** The pages that came to rest needing the customer. */
+async function waitingPages(siteId: string): Promise<readonly WaitingDraft[]> {
   const { data, error } = await dbAdmin()
     .from("drafts")
     // `transitions` is why the page needs them, off the column §9 records every move on; `meta`, whose words it holds.
-    .select("id, state, title, created_at, veto_deadline, transitions, meta")
+    .select("id, state, title, created_at, transitions, meta")
     .eq("site_id", siteId)
     // A fact's change is told once, in the Monday mail, never as one alert a page.
-    .in("state", ["in_review", "needs_attention"]).is("meta->correction", null)
-    .order("created_at", { ascending: true });
+    .eq("state", "needs_attention").is("meta->correction", null);
   if (error !== null) throw new Error(`overview: waiting pages — ${error.message}`);
   return data.map((row) => ({
-    kind: row.state === "needs_attention" ? ("needs_you" as const) : ("pending_veto" as const),
     title: row.title ?? "",
     since: new Date(row.created_at),
-    vetoDeadline: row.veto_deadline === null ? null : new Date(row.veto_deadline),
-    // The page's own cause, so the alert states it and offers the act that matches.
     cause: needsYouOf({ state: row.state as State, transitions: row.transitions, meta: row.meta }),
     href: `/app/draft/${row.id}`,
   }));
@@ -120,34 +113,42 @@ export async function readWaitingIssues(site: OverviewSite): Promise<IssuesReadi
   return issuesReading(report.siteIssues, report.verdict.measuredAt);
 }
 
+const SUPPLY_KEY = {
+  measured: "overview.supply.exhausted",
+  unmeasured: "overview.supply.unmeasured",
+  measuring: "overview.supply.measuring",
+} as const satisfies Record<SupplyState, CopyKey>;
+
+/** A zero is a market used up, one never measured, or one still being measured; only a read that answered may say which. */
+async function supplyOf(siteId: string, unused: number | undefined): Promise<Supply> {
+  if (unused === undefined) return { kind: "unread" };
+  if (unused > 0) return unused < SUPPLY_SHORT_BELOW ? { kind: "said", key: "overview.supply.short" } : { kind: "quiet" };
+  const { supplyState } = await import("@/lib/opportunities");
+  const state = await supplyState(siteId).catch(spare(null));
+  return state === null ? { kind: "unread" } : { kind: "said", key: SUPPLY_KEY[state] };
+}
+
 /** Everything §4.5 states about one real account, every read at once. */
 export async function readOverviewFacts(site: OverviewSite, review: ShellWaitingPage | null): Promise<OverviewFacts> {
   const now = clock();
-  const { supplyDepth, supplyState } = await import("@/lib/opportunities");
+  const { supplyDepth } = await import("@/lib/opportunities");
   const [depth, waiting, { report }, waitingPage, connect, lastLive] = await Promise.all([
     supplyDepth(site.siteId, !inDemo()).catch(spare(null)),
-    waitingItems(site.siteId),
+    waitingPages(site.siteId),
     standingReport(site),
     review === null ? null : waitingPageFacts(site.siteId, review),
     // SPEC §5: the hosted address while it waits for its record, or once live and broken. No vendor call.
     addressWaiting(site.siteId),
     lastLiveOf(site.siteId),
   ]);
-  // A zero is a market used up, one never measured, or one still being measured; only a read that answered may say which.
-  const state = depth?.unused === 0 ? await supplyState(site.siteId).catch(spare(null)) : null;
-
   return {
     today: now,
     waitingPage,
     lastLive,
-    supply: depth === null || (depth.unused === 0 && state === null) ? null : {
-      exhausted: depth.unused === 0 && state === "measured",
-      unmeasured: depth.unused === 0 && state === "unmeasured",
-      measuring: depth.unused === 0 && state === "measuring",
-      short: depth.unused > 0 && depth.unused < SUPPLY_SHORT_BELOW,
-    },
+    supply: await supplyOf(site.siteId, depth?.unused),
     connect,
-    waiting: [...waiting, ...issuesWaiting(report)],
+    waiting,
+    siteIssues: report === null ? 0 : waitingIssues(report.siteIssues, { measuredAt: report.verdict.measuredAt }).length,
   };
 }
 
@@ -169,12 +170,4 @@ async function addressWaiting(siteId: string): Promise<AddressWaiting | null> {
   } catch (error) {
     return spare(null)(error);
   }
-}
-
-/** SPEC §9 on the dashboard: the customer's own open issues from the standing report. A fault fixed
- * before Monday reads as a zero on that report and so is not here. Nothing is re-checked for the
- * screen. */
-function issuesWaiting(report: WeekReport | null): readonly WaitingItem[] {
-  if (report === null) return [];
-  return waitingIssues(report.siteIssues, { measuredAt: report.verdict.measuredAt });
 }

@@ -1,10 +1,10 @@
-// SPEC §4 — "Menu: **Overview · Plan · Settings**".
+// SPEC §4 — the menu: Overview, This Week, Your Business, Settings.
 //
 // One component, two arms, one tuple. The side panel draws it as a daisyUI
-// `menu` with the words; the collapsed icon rail draws the same three links
+// `menu` with the words; the collapsed icon rail draws the same links
 // as 48px squares with an `aria-label` and a daisyUI `tooltip` in place of
 // the word (SPEC §4: "Icon-only controls carry `aria-label` and a
-// `tooltip`"). Keeping both arms here is what makes a fourth destination
+// `tooltip`"). Keeping both arms here is what makes a destination
 // impossible on one arm only — and what makes the current mark, the
 // addresses and the waiting count the same answer in both.
 //
@@ -13,7 +13,7 @@
 // the same tuple.
 //
 // Every link prefetches its loading screen. Overview is prefetched in full on
-// hover or touch and reused for 30 s; Calendar and Settings are read fresh.
+// hover or touch and reused for 30 s; the others are read fresh.
 // The shell stays mounted. It is a client component to read the pathname that
 // marks the current destination.
 //
@@ -57,7 +57,7 @@ const HERE = "bg-primary/10 text-primary font-semibold";
 
 /** The count, once it is known.
  *
- * **`use()` rather than a prop.** The three menu items are the shell and have no read behind them:
+ * **`use()` rather than a prop.** The menu items are the shell and have no read behind them:
  * they are in the first server response, and only this badge waits. Reading the promise here
  * suspends this element alone at the boundary below it — one nav, one DOM, and the number lands on
  * the item that is already on screen.
@@ -76,16 +76,13 @@ function WaitingBadge(p: { waiting: Promise<number | null>; className: string })
 export function SidebarNav(p: {
   /** The count, as a promise: the nav does not wait for it. */
   waiting: Promise<number | null>;
-  /** The collapsed icon rail's arm: the same three links, icon only. */
+  /** The collapsed icon rail's arm: the same links, icon only. */
   rail?: boolean;
   words: NavWords;
 }): React.JSX.Element {
   const current = destinationOf(usePathname());
   const rail = p.rail === true;
 
-  // Any arrival closes it — the panel's *Waiting for you* card and the
-  // screen's own links navigate too. The press handler below covers the one
-  // case with no arrival: a tap on the destination already on screen.
   return (
     <nav
       className="min-w-0"
@@ -103,8 +100,8 @@ export function SidebarNav(p: {
             <li key={destination}>
               <Item
                 href={DESTINATION_HREF[destination]}
-                // The rail's link is a 48px square — the same box for all
-                // three, so none of them reads as the odd one — with the
+                // The rail's link is a 48px square — the same box for
+                // all, so none of them reads as the odd one — with the
                 // word as its accessible name and its tooltip; the panel's
                 // carries the word itself and needs neither.
                 className={[

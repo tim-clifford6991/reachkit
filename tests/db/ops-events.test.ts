@@ -1,8 +1,7 @@
-// `ops_events`, against a live database: service_role writes and counts it, and no customer's session reaches it.
+// `ops_events`, against a live database: service_role writes it, and no customer's session reaches it.
 //
 // A `db`-project suite (`scripts/live-schema-tests.mjs`), run against `scripts/db-substrate/` in CI's `schema · RLS` gate.
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { SETTINGS_READS_SQL } from "../../scripts/daily-check/settings-reads.mjs";
 import { applyEnvFixture } from "../mail/env-fixture";
 import { REST_URL, SERVICE_ROLE_KEY, applyMigrations, loopbackFetch, psql, psqlRows, resetSchema, reloadRestSchema } from "./substrate";
 
@@ -41,23 +40,7 @@ afterAll(() => {
   resetSchema();
 });
 
-describe("ops_events — the daily check's count of failed Settings reads", () => {
-  it("service_role writes rows and the daily check's query counts them per read over 24 h and 7 d", () => {
-    run(`set role service_role;
-      insert into ops_events (kind, read, site_id, code) values
-        ('settings_read_failed', 'pages', gen_random_uuid(), 'timeout'),
-        ('settings_read_failed', 'pages', null, 'timeout'),
-        ('settings_read_failed', 'billing', null, 'Error');
-      insert into ops_events (at, kind, read, code) values
-        (now() - interval '3 days', 'settings_read_failed', 'billing', 'timeout'),
-        (now() - interval '8 days', 'settings_read_failed', 'billing', 'timeout');
-      reset role;`);
-    expect(psqlRows(SETTINGS_READS_SQL)).toEqual([
-      ["pages", "2", "2"],
-      ["billing", "1", "2"],
-    ]);
-  });
-
+describe("ops_events", () => {
   it("refuses a code longer than 40 characters, so no message or stack is stored", () => {
     expect(() => run(`insert into ops_events (kind, read, code) values ('settings_read_failed', 'pages', repeat('x', 41));`)).toThrow();
   });
@@ -76,18 +59,18 @@ describe("ops_events — the daily check's count of failed Settings reads", () =
 
   it("a claim holds once per site and key, whatever date it is read for and however two runs race, through the service client", async () => {
     const [site, other] = [psqlRows("select gen_random_uuid();")[0]![0]!, psqlRows("select gen_random_uuid();")[0]![0]!];
-    const claim = (siteId: string, key: string, read: string) => events.claimOpsEvent("week_recommitted", siteId, key, read);
+    const claim = (siteId: string, key: string, read: string) => events.claimOpsEvent("hot_topic_failed", siteId, key, { key: read, because: "" });
     expect(await claim(site, "2026-11-02", "2026-11-09")).toBe(true);
     expect(await claim(site, "2026-11-02", "2026-11-06")).toBe(false);
     expect(await claim(other, "2026-11-02", "2026-11-06")).toBe(true);
     expect(await claim(site, "2026-11-09", "2026-11-10")).toBe(true);
-    await events.releaseOpsEvent("week_recommitted", site, "2026-11-09");
+    await events.releaseOpsEvent("hot_topic_failed", site, "2026-11-09");
     expect(await claim(site, "2026-11-09", "2026-11-10")).toBe(true);
-    expect(value(`select count(*) from ops_events where kind = 'week_recommitted' and site_id = '${site}';`)).toBe("2");
+    expect(value(`select count(*) from ops_events where kind = 'hot_topic_failed' and site_id = '${site}';`)).toBe("2");
     const raced = psqlRows("select gen_random_uuid();")[0]![0]!, rows = () => value(`select count(*) from ops_events where site_id = '${raced}';`);
     expect([(await Promise.all([claim(raced, "k", "a"), claim(raced, "k", "b")])).filter(Boolean).length, rows()]).toEqual([1, "1"]);
-    await events.replaceOpsEvent("week_recommitted", raced, "k", "new");
-    expect([rows(), value(`select read from ops_events where site_id = '${raced}';`)]).toEqual(["1", "new"]);
+    await events.replaceOpsEvent("hot_topic_failed", raced, "k", { key: "new", because: "" });
+    expect([rows(), value(`select read::json ->> 'key' from ops_events where site_id = '${raced}';`)]).toEqual(["1", "new"]);
   });
 });
 

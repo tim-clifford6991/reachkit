@@ -3,7 +3,8 @@
 // policy `./retry.ts`'s. Three outcomes, so a page never rests somewhere none describes:
 //   · `delivered` — the page is out, and its row carries the moment its live check is due.
 //   · `held` — §9's holds move no page; it resumes in the order it was held.
-//   · `failed` — the retry policy is applied in this same invocation, so no page rests in `failed` unattended.
+//   · `failed` — the retry policy is applied in this same invocation, so no page rests in `failed` unattended;
+//     a page its address can never take is ended there too.
 // The kind is read from the row, never the payload: the claim re-reads the site's live destination at the attempt.
 // A due retry is never re-sent from here, since `publish/execute`'s key `(draftId, destinationId)` would dedupe it;
 // `./due.ts` finds it on the tick.
@@ -26,16 +27,16 @@ export type ApprovedDelivery =
 /** The job makes every move on this edge; whatever sent the event is already in the page's history. */
 const BY: Actor = { kind: "system", job: "publish/execute" };
 
-/** The page's site, for the switch the retry policy reads and the count of published pages. */
-async function siteOf(draftId: string): Promise<{ id: string; domain: string | null } | null> {
+/** The page's site, for the switch the retry policy reads and the count of published pages, and the page's date. */
+async function siteOf(draftId: string): Promise<{ id: string; domain: string | null; date: string | null } | null> {
   const { data, error } = await dbAdmin()
     .from("drafts")
-    .select("site_id, sites(domain)")
+    .select("site_id, scheduled_for, sites(domain)")
     .eq("id", draftId)
     .limit(1);
   if (error !== null || data === null) return null;
   const row = data[0];
-  return row === undefined ? null : { id: row.site_id, domain: row.sites?.domain ?? null };
+  return row === undefined ? null : { id: row.site_id, domain: row.sites?.domain ?? null, date: row.scheduled_for ?? null };
 }
 
 export async function deliverApproved(a: {
@@ -81,14 +82,19 @@ export async function deliverApproved(a: {
   if (result.reason === "held") return { kind: "held", heldBy: result.heldBy };
   if (result.reason === "taken") return { kind: "taken" };
 
+  const site = await siteOf(a.draftId);
   const decision = await scheduleRetry({
     draftId: a.draftId,
-    siteId: (await siteOf(a.draftId))?.id ?? "",
+    siteId: site?.id ?? "",
     reason: result.reason,
     attemptNo: result.attemptNo,
     by,
     at,
     ...(a.deps === undefined ? {} : { deps: a.deps }),
   });
+  // No later attempt can send it, so the page ends and its date is free again.
+  if (result.reason === "page_refused" && decision.kind === "needs_attention" && site !== null) {
+    await (await import("@/lib/generate")).stopLeftPage({ draftId: a.draftId, siteId: site.id, scheduledFor: site.date, interrupted: true, why: decision.because }, at);
+  }
   return { kind: "failed", reason: result.reason, decision };
 }

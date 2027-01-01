@@ -13,7 +13,7 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import { DRAFT_RUN_FLOOR_MS } from "@/lib/config/constants";
 import { dbAdmin, type TablesInsert, type TablesUpdate } from "@/lib/db";
 import { everyRow } from "@/lib/db/rows";
-import type { KnownPage } from "@/lib/known-content/types";
+import type { KnownPage } from "@/lib/known-content/store";
 import { reportOrNone, type StoredReport } from "@/lib/scan/report";
 import { siteZone } from "@/lib/scan/weekly/week";
 import { readStoredCheck } from "@/lib/publish/verify/stored";
@@ -64,8 +64,7 @@ export interface DraftInsert {
   attribution: string | null;
   scheduled_for: string | null;
   /** The page's head facts. A written page stores the description its draft step wrote (`{
-   * description }`), which the hosted template reads; a `fix_page` draft stores the metadata the
-   * update carries. */
+   * description }`), which the hosted template reads. */
   meta?: unknown;
   /** What its checks found, where they ran before the row was made. */
   hard_rules_passed?: boolean;
@@ -100,6 +99,8 @@ export interface DraftPatch {
 export interface SiteFacts {
   id: string;
   domain: string;
+  /** The name the business gave itself; absent, the brand its pages use stands. */
+  businessName?: string;
   category: string | null;
   voiceText: string | null;
   doNotClaim: string[];
@@ -116,7 +117,7 @@ export interface SiteFacts {
 
 export interface GenerateStore {
   siteFacts(siteId: string): Promise<SiteFacts | null>;
-  /** `sites.writing_voice`: the voice the customer fixed in Settings, or `null` where they left it to be chosen. */
+  /** `sites.writing_voice`: the voice the customer fixed in Settings, or `null` where they left it to be chosen. A failed read throws. */
   writingVoice(siteId: string): Promise<WritingVoice | null>;
   /** The freshest stored report for the site — the scan a day's page is
    *  generated from (§8: "from the freshest scan"). `null` where the site
@@ -133,10 +134,9 @@ export interface GenerateStore {
   livePages(siteId: string): Promise<{ url: string; markdown: string }[]>;
   /** The site profile's page inventory for the domain — every page the last crawl read, with its purpose. Empty where no pass has built one. */
   siteInventory(domain: string): Promise<readonly InventoryRow[]>;
-  /** SPEC §7: every page this site already has — ours and the crawl's — for the links a new page
-   * may carry. Empty where the index could not be read, which offers no link rather than a guessed
-   * one. */
-  knownPages(siteId: string): Promise<readonly KnownPage[]>;
+  /** SPEC §7: every live page this site has — ours and the crawl's `inventory` — for the links a new page may carry.
+   * Empty where ours could not be read, which offers no link rather than a guessed one. */
+  knownPages(siteId: string, inventory: readonly InventoryRow[]): Promise<readonly KnownPage[]>;
   /** This site's live pages written for opportunities in `clusterKey`: published, not unpublished,
    * and not found gone by the day-after check (SPEC §7). */
   clusterPages(siteId: string, clusterKey: string): Promise<ClusterPage[]>;
@@ -163,19 +163,12 @@ export interface LeftPage {
 
 // ── The states this module has to name ──────────────────────────────────
 //
-// §9's transition table belongs to the publishing engine; these are the two
-// readings of it the store needs to build a query, and they are named here
-// once rather than repeated in four predicates.
-
-/** The states a page has left the product's hands in. A draft in one of
- *  these is never re-checked and never compared against: §8's gates reach
- *  every page short of delivery and no further. */
-const HANDED_OVER = ["publishing", "published", "unpublished"] as const;
+// §9's transition table belongs to the publishing engine.
 
 /** The states a draft occupies while it is still ours: written, waiting to
  *  be read, read and approved, or stopped. `skipped` is not among them — a
  *  vetoed page will not go anywhere and holds nothing back. */
-const SHORT_OF_HAND_OFF = ["generating", "in_review", "approved", "failed", "needs_attention"] as const;
+export const SHORT_OF_HAND_OFF = ["generating", "in_review", "approved", "failed", "needs_attention"] as const;
 
 /** Postgres's unique violation, as PostgREST hands it back. */
 const UNIQUE_VIOLATION = "23505";
@@ -220,15 +213,9 @@ export function ofItsOwn(meta: DraftInsert["meta"]): DraftInsert["meta"] {
 
 export function supabaseGenerateStore(): GenerateStore {
   return {
-    // Read apart from `siteFacts`, and a failed read is "not chosen": a
-    // deploy runs before its migration is applied (`docs/PROCESS.md`), and a
-    // column that is not there yet must not stop a page.
     async writingVoice(siteId) {
       const result = await dbAdmin().from("sites").select("writing_voice").eq("id", siteId).limit(1);
-      if (result.error) {
-        console.warn(JSON.stringify({ event: "writing_voice_unread", siteId, error: result.error.message.slice(0, 200) }));
-        return null;
-      }
+      if (result.error) throw new Error(`generate/store: read of writing_voice failed: ${result.error.message}`);
       const voice = (result.data ?? [])[0]?.writing_voice;
       return isWritingVoice(voice) ? voice : null;
     },
@@ -241,9 +228,11 @@ export function supabaseGenerateStore(): GenerateStore {
       if (result.error) throw new Error(`generate/store: read from sites failed: ${result.error.message}`);
       const row = (result.data ?? [])[0];
       if (row === undefined) return null;
+      const own = await import("@/lib/site-profile/business/edits").then((m) => m.readBusinessEdits(siteId)).then((edits) => edits.own.name, () => undefined);
       return {
         id: row.id,
         domain: row.domain ?? "",
+        ...(own === undefined ? {} : { businessName: own }),
         category: row.category,
         voiceText: row.voice_text,
         doNotClaim: stringsOf(row.do_not_claim),
@@ -395,10 +384,10 @@ export function supabaseGenerateStore(): GenerateStore {
       });
     },
 
-    async knownPages(siteId) {
+    async knownPages(siteId, inventory) {
       try {
-        const { knownContentFor } = await import("@/lib/known-content");
-        return await knownContentFor(siteId);
+        const { knownPagesOf } = await import("@/lib/known-content/store");
+        return await knownPagesOf(siteId, inventory);
       } catch {
         return [];
       }
@@ -455,5 +444,3 @@ export function generateStore(): GenerateStore {
     draftOnDate: (siteId: string, date: string) => (inTest() ? Promise.resolve(false) : store.draftOnDate(siteId, date)),
   });
 }
-
-export { HANDED_OVER, SHORT_OF_HAND_OFF };

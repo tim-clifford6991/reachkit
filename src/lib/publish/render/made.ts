@@ -7,8 +7,9 @@ import type { Say } from "./markdown";
 export { type MadeCounts } from "./made-counts";
 
 /** The line, in the page's own language; absent is English. */
-export function madeLine(a: { counts: MadeCounts; site: string; say?: Say }): string {
+export function madeLine(a: { counts: MadeCounts; site: string; /** Given where the page stands on the business's own homepage: its facts are from no other website. */ publisher?: string; say?: Say }): string {
   const say = a.say ?? copy;
+  if (a.publisher !== undefined) return a.counts.facts === 1 ? say("hosted.made.own.one", { publisher: a.publisher }) : say("hosted.made.own", { facts: String(a.counts.facts), publisher: a.publisher });
   return a.counts.facts === 1
     ? say("hosted.made.one", { site: a.site })
     : say("hosted.made", { facts: String(a.counts.facts), site: a.site });

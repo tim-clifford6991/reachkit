@@ -7,12 +7,23 @@
 // file — this box's database key is a placeholder, so they are exported
 // through the Supabase connector:
 //
-//   * `report`, `scan`, `siteProfile`, `site`, `market`, `pages` — as
-//     `scripts/eval-content/snapshot.ts` describes them;
+//   * `report`, `scan`, `siteProfile`, `site`, `market` — the stored rows;
+//   * `pages` — the pages the site's scans read, the latest read of each
+//     address and no sitemap: title, h1 and text through the product's
+//     `visibleText`, `examples` from its `prose`;
 //   * `knowledge` — `site_profiles.knowledge` and the founder's answers
 //     (`business_edits.answers`), where the site has them;
 //   * `written` — the pages ReachKit wrote for the site that are live
 //     (`drafts` in `published`): title, address, type, question and text.
+//
+//   select id, tier, status, finished_at, report from scans
+//     where domain = '<domain>' and report is not null
+//     order by (status = 'done') desc, finished_at desc limit 1;
+//   select site_name, products, claims, voice from site_profiles where domain = '<domain>';
+//   select voice_text, do_not_claim, country, language, market from sites where domain = '<domain>';
+//   select f.payload->>'url' as url, f.payload->>'readAt' as "readAt", f.payload->>'html' as html
+//     from fetches f join scans s on s.id = f.scan_id
+//     where f.source = 'egress.safeFetch' and s.domain = '<domain>' and f.payload ? 'html';
 //
 // # What it does
 //
@@ -38,14 +49,15 @@ import { bodyWords } from "@/lib/generate/length";
 import { knownLinkTargets, siteLinkTargets } from "@/lib/generate/links/select";
 import { generateDraft, targetSearches, type GenerateOutcome } from "@/lib/generate/pipeline";
 import { allowedFacts, readAllFacts } from "@/lib/generate/pipeline/grounding";
+import { findSources, type Finding } from "@/lib/generate/pipeline/find";
 import { buildPack, type ContextPack } from "@/lib/generate/pipeline/pack";
-import { newsReads, researchMarket, researchSerps, storedAsk, type MarketResearch } from "@/lib/generate/pipeline/research";
-import { serpNews, serpOrganic } from "@/lib/vendors/dataforseo";
+import { newsReads, ownersNeeded, researchMarket, storedAsk, type MarketResearch } from "@/lib/generate/pipeline/research";
+import { serpNews } from "@/lib/vendors/dataforseo";
 import { readRecordedRules, readRecordedVerdict } from "@/lib/generate/record";
 import { HARD_RULES } from "@/lib/generate/rules/types";
 import { storeScope, type DraftInsert, type DraftPatch, type DraftRow, type GenerateStore } from "@/lib/generate/store";
-import { sourcesNeed, TEMPLATES } from "@/lib/generate/templates";
-import { readingInForce, writingMarket } from "@/lib/generate/voice/market";
+import { TEMPLATES } from "@/lib/generate/templates";
+import { writingMarket } from "@/lib/generate/voice/market";
 import { promptProfile } from "@/lib/generate/voice/profile-block";
 import { parseStoredMarket } from "@/lib/market/infer/stored";
 import { measured } from "@/lib/measure/measured";
@@ -53,12 +65,14 @@ import { CONTENT_TYPES, type WrittenType } from "@/lib/opportunities/content-typ
 import type { Opportunity, OpportunityType } from "@/lib/opportunities/types";
 import { readStoredReport } from "@/lib/scan/report";
 import { confirmedProfile } from "@/lib/site-profile/business/confirm";
+import { marketReadingOf } from "@/lib/site-profile/business/confirmed";
 import { NO_EDITS } from "@/lib/site-profile/business/types";
 import { knowledgeBase, knowledgeIsEmpty } from "@/lib/site-profile/knowledge/merge";
 import type { FounderAnswers, StoredKnowledge } from "@/lib/site-profile/knowledge/types";
-import { inventoryOf, type Snapshot } from "../eval-content/snapshot";
+import { derivePurpose } from "@/lib/site-profile/purpose";
+import type { InventoryRow, VoiceSummary } from "@/lib/site-profile/types";
 import { cents } from "../lib/money.mjs";
-import { proofLedger } from "./ledger";
+import { pageLedger } from "./ledger";
 import { servePages } from "./measured-text";
 
 export interface Options {
@@ -66,8 +80,6 @@ export interface Options {
   site: string;
   type: string;
   topic: string | null;
-  /** The searches for its sources, which the title call stores on a planned row (`lookFor`). */
-  look: string[];
   fresh: boolean;
   /** Stop after stage 2: build the pack and print it, with no write call. */
   packOnly: boolean;
@@ -76,9 +88,24 @@ export interface Options {
 }
 
 /** A site's production rows, as `npm run page` reads them. */
-export interface PageSnapshot extends Snapshot {
+interface PageSnapshot {
+  domain: string;
+  /** The scan whose report this is. */
+  scan: { id: string; tier: string; status: string; finishedAt: string };
+  report: unknown;
+  siteProfile: { siteName: string | null; products: string[]; claims: string[]; voice: VoiceSummary | null } | null;
+  /** An absent `country` and `language` is the United States in English. */
+  site: { voiceText: string | null; doNotClaim: string[]; country?: string | null; language?: string | null } | null;
+  /** `sites.market`: the market the site holds now, which the report's own reading may be older than. */
+  market?: unknown;
+  pages: { url: string; readAt: string; title: string; h1: string; text: string; examples?: string[] }[];
   knowledge?: { stored: StoredKnowledge; answers: FounderAnswers };
   written?: { title: string; url: string; type: OpportunityType; question: string | null; markdown: string }[];
+}
+
+/** The crawl's inventory, as the link selector reads it. */
+function inventoryOf(snapshot: PageSnapshot): InventoryRow[] {
+  return snapshot.pages.map(({ url, title, h1 }) => ({ url, title, h1, purpose: derivePurpose({ url, title, h1 }) }));
 }
 
 interface CachedResearch {
@@ -185,7 +212,7 @@ export function memoryStore(snapshot: PageSnapshot, report: ReturnType<typeof re
 function describe(outcome: GenerateOutcome): string {
   if (outcome.ok) return "passed";
   if (outcome.reason === "rules") return `stopped by: ${outcome.failed.map((failure) => failure.rule).join(", ")}`;
-  return `step failed: ${outcome.step}`;
+  return "step failed: write";
 }
 
 export async function main(opts: Options): Promise<number> {
@@ -263,13 +290,13 @@ export async function main(opts: Options): Promise<number> {
   servePages({ siteId: SITE_ID, domain: opts.site, pages, country: locale.country, language: locale.language });
 
   // The run is refused past `--cap-cents`; the product's own `CAPS.DRAFT_C` still bounds the page.
-  const ledger = proofLedger(opts.capCents, 0, "page");
-  const cost = ledger.contextFor(1);
+  const ledger = pageLedger(opts.capCents);
+  const { cost } = ledger;
   const started = Date.now();
   try {
     const facts = allowedFacts(await readAllFacts({ siteId: SITE_ID, target: topic }), []);
     const chosen = siteLinkTargets({ domain: opts.site, inventory, query: topic, selfUrl: null });
-    const known = (snapshot.written ?? []).map((page) => ({ source: "reachkit" as const, ref: page.url, url: page.url, title: page.title, headings: [], live: true, publishedAt: null }));
+    const known = (snapshot.written ?? []).map((page) => ({ source: "reachkit" as const, url: page.url, title: page.title, publishedAt: null }));
     const links = [...chosen, ...knownLinkTargets(known, { domain: opts.site, query: topic, already: chosen })];
 
     // 2. The context pack.
@@ -298,7 +325,7 @@ export async function main(opts: Options): Promise<number> {
                     pagesRead: inventory.length,
                     refreshedAt: new Date(snapshot.scan.finishedAt),
                   },
-            market: readingInForce(profile, snapshot.market === undefined ? null : parseStoredMarket(snapshot.market).current, snapshot.knowledge?.answers.buyers ?? null),
+            market: snapshot.market === undefined ? profile : marketReadingOf(parseStoredMarket(snapshot.market), snapshot.knowledge?.answers.buyers),
             edits: NO_EDITS,
           }),
           snapshot.knowledge === undefined ? null : knowledgeBase(snapshot.knowledge)
@@ -320,8 +347,16 @@ export async function main(opts: Options): Promise<number> {
     if (cached === null) {
       // Research reads the news from the cache only, so this run buys it first, as the day's asking step does.
       if (template.research && type === "insights") await Promise.all(newsReads({ siteId: SITE_ID, locale, recent: { searches: [category, ...writingFor.synonyms] } }).map((read) => serpNews(cost, read)));
-      // The normal queue answers in minutes: its reads are collected first, as the day's asking steps do, and research serves them from this run.
-      if (template.research) await Promise.all(researchSerps({ siteId: SITE_ID, locale, target: topic, look: opts.look, ...(type === "insights" ? { recent: true } : {}) }, COLLECT_MS).map((read) => serpOrganic(cost, read)));
+      // The sources are found first, as the day's asking steps do: a search still on the queue is asked for again.
+      let found: Finding = { waiting: 1 };
+      for (let round = 0; template.research && "waiting" in found && round < RESEARCH_COLLECT.rounds; round++) {
+        found = await findSources(cost, {
+          siteId: SITE_ID, topic: slugOf(topic), question: topic, locale, market: writingFor, industry: parseStoredMarket(snapshot.market).brief?.industry ?? [], own: opts.site, rivals, capped: new Set(), waitMs: COLLECT_MS,
+          need: ownersNeeded({ target: topic, options: type === "listicle" }),
+          taken: async () => (snapshot.written ?? []).map((page) => page.title), free: async () => true,
+        });
+      }
+      if (template.research && "waiting" in found) throw new Error(`Its sources were not found in time: nothing was written. ${cents(ledger.spentCents())} spent.`);
       const research = !template.research
         ? storedAsk(report, targetSearches(opportunity))
         : await researchMarket(cost, {
@@ -329,14 +364,9 @@ export async function main(opts: Options): Promise<number> {
             locale,
             domain: opts.site,
             searches: targetSearches(opportunity),
-            report,
             rivals,
             today: new Date(),
-            // Issue 1390: every page that is researched reads what buyers
-            // ask beside its target, for its headings.
-            questions: true,
-            look: opts.look,
-            sources: sourcesNeed(type), howTo: type === "how_to",
+            found: "waiting" in found ? { sources: [] } : found, howTo: type === "how_to",
             ...(type === "insights" ? { recent: { searches: [category, ...writingFor.synonyms], days: RESEARCH.recentDays, market: writingFor } } : {}),
           });
       if (research.pending === true) throw new Error(`Its searches are still on the queue: nothing was written. ${cents(ledger.spentCents())} spent.`);
@@ -367,10 +397,9 @@ export async function main(opts: Options): Promise<number> {
       facts,
       adds: async () => null,
       links,
-      demoPhrases: snapshot.pages.flatMap((page) => (page as { examples?: string[] }).examples ?? []),
-      startedAt: Date.now(),
+      demoPhrases: snapshot.pages.flatMap((page) => page.examples ?? []),
     });
-    const row = outcome.draftId === null ? null : await store.draftById(outcome.draftId);
+    const row = "draftId" in outcome ? await store.draftById(outcome.draftId) : null;
 
     mkdirSync(opts.outDir, { recursive: true });
     const pageFile = path.join(opts.outDir, `${type}.md`);

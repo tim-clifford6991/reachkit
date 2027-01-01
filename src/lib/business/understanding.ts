@@ -68,11 +68,11 @@ export function understandBusiness(a: {
   const reach: Reach | null =
     place !== null ? "local" : area !== undefined || current?.serves === null ? nonLocal(profile?.reach) : profile?.reach ?? null;
 
-  const kind = current?.kind ?? profile?.kind ?? null;
+  const kind = a.market?.homepage?.kind ?? current?.kind ?? profile?.kind ?? null;
   const job = (edits.job ?? "").trim() || (current?.job ?? "").trim() || (profile?.job ?? "").trim() || null;
 
   return {
-    name: brandName([a.storedName, profile?.brandTokens[0]], a.domain) ?? domainBrand(a.domain),
+    name: edits.name ?? brandName([a.storedName, profile?.brandTokens[0]], a.domain) ?? domainBrand(a.domain),
     job,
     sells,
     buyers,

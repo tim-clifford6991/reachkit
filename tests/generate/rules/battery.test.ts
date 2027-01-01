@@ -10,9 +10,12 @@ import type { Measured } from "../../../src/lib/measure/measured";
 import {
   AT,
   CLEAN_MARKDOWN,
+  FACTS,
   GROUNDED,
   SOURCE_TEXT,
   fakeCost,
+  opportunity,
+  pack,
   siteInputs,
 } from "../fixtures";
 
@@ -69,12 +72,30 @@ describe("the checks read the FAQ the page is published with", () => {
   });
 });
 
+describe.each(["written", "edited"])("a figure in the description of a page as %s", (as) => {
+  const passage = "The starter plan includes 60 boards.";
+  const held = pack();
+  const input = {
+    opportunity: opportunity(),
+    site: siteInputs(),
+    ...(as === "written"
+      ? { pack: { ...held, facts: [...held.facts, { ...held.facts[0]!, passage }] }, facts: FACTS }
+      : { pack: held, facts: [...FACTS, { fact: { ...GROUNDED, passage }, sourceText: passage }], ownWords: true as const }),
+  };
+  it.each([["passes where a source holds it", "60", []], ["is stopped where none does", "47", ["47"]]])("%s", async (_, figure, stopped) => {
+    const { batteryBasis, batteryInputs } = await import("../../../src/lib/generate/pipeline/battery");
+    const page = { title: "Which plan fits a small team?", heading: "Which plan fits a small team?", description: `Get ${figure} boards on the starter plan.`, sections: [], faq: [] };
+    const outcome = await runHardRules(fakeCost(), batteryInputs(batteryBasis(input), page, CLEAN_MARKDOWN));
+    expect(outcome.failed.flatMap(({ detail }) => (detail?.rule === "traceable_numerals" ? [detail.figure] : []))).toEqual(stopped);
+  });
+});
+
 describe("the outcome names the rules it asked (issue 1394)", () => {
   it("a rule its caller left switched off is not among them, and so is never read as a pass", async () => {
     const outcome = await run(CLEAN_MARKDOWN);
     // An answer page handed no blocks, no title rule, no demo phrases, no
     // knowledge base and an empty never-claim list.
-    for (const rule of ["required_blocks", "title", "distinct_headings", "cites_market", "fit_claim", "do_not_claim"]) {
+    for (const rule of ["required_blocks", "title", "cites_market", "fit_claim", "do_not_claim"]) {
       expect(outcome.asked, rule).not.toContain(rule);
     }
     expect(outcome.asked).toEqual(expect.arrayContaining(["grounding", "traceable_numerals"]));
@@ -85,7 +106,7 @@ describe("the outcome names the rules it asked (issue 1394)", () => {
 describe("every rule runs, and the list carries all of them in `HARD_RULES` order", () => {
   it("a draft failing two rules reports both, in order", async () => {
     const markdown = [
-      "Acme is the answer.",
+      "Acme saves teams 4217 hours.",
       "",
       "<!-- a note for the crawler -->",
       "",
@@ -95,12 +116,12 @@ describe("every rule runs, and the list carries all of them in `HARD_RULES` orde
     expect(outcome.passed).toBe(false);
     expect(outcome.passed === false && outcome.failed.map((failure) => failure.rule)).toEqual([
       "unsafe_markup",
-      "first_block_answers",
+      "traceable_numerals",
     ]);
   });
 
   it("a rule that failed is reported even when an earlier one also failed — no short-circuit", async () => {
-    const outcome = await run("Acme wins.\n\n<!-- hidden -->");
+    const outcome = await run("Acme saves teams 4217 hours.\n\n<!-- hidden -->");
     expect(outcome.passed === false && outcome.failed).toHaveLength(2);
   });
 });

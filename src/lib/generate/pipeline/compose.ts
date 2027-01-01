@@ -23,7 +23,7 @@ import { languagePack, speaksAsWe } from "@/lib/locale/language";
 import type { Language } from "@/lib/locale/locales";
 import { FACT_LABEL_RE } from "../rules/blocks";
 import { figuresOf } from "../rules/figures";
-import { SENTENCE_END_RE, isQuestionShaped, renderOf, sourceBlocksOf } from "../rules/text";
+import { MARKER_RE, SENTENCE_END_RE, applyEdits, renderOf, sourceBlocksOf } from "../rules/text";
 import { countedIn } from "../rules/title";
 import type { Template } from "../templates";
 import type { DraftBody, FaqEntry, PageParts } from "./write";
@@ -142,7 +142,6 @@ const ACTUALLY_OPENS_RE = /(^|[.!?]\s+)actually,?\s+(\p{L})/giu;
 const ACTUALLY_RE = /\s+actually\b,?/gi;
 const LABELS_RE = new RegExp(FACT_LABEL_RE.source, "g");
 const LABEL_LINK_RE = new RegExp(`${FACT_LABEL_RE.source}\\(([^)\\s]+)\\)`, "g");
-const MARKER_RE = /^[ \t]*(?:>[ \t]?|#{1,6}[ \t]+|(?:[-*+]|\d+[.)])[ \t]+)/;
 
 /** One string a reader meets, without the labels and without "actually". */
 export function tidyText(text: string): string {
@@ -223,11 +222,7 @@ export function tidy(markdown: string, a: TidyInputs): string {
     if (text !== block.raw) edits.push({ from: block.from, to: block.to, text });
   }
 
-  let out = markdown;
-  for (const edit of edits.sort((x, y) => y.from - x.from)) {
-    out = out.slice(0, edit.from) + edit.text + out.slice(edit.to);
-  }
-  return out.replace(/\n{3,}/g, "\n\n").trim();
+  return applyEdits(markdown, edits).trim();
 }
 
 /**
@@ -255,9 +250,7 @@ export function withPromisesAtMost(body: string, promises: readonly string[], mo
     const text = kept.length === 0 ? "" : marker + kept.join(" ");
     if (text !== block.raw) edits.push({ from: block.from, to: block.to, text });
   }
-  let out = body;
-  for (const edit of edits.sort((x, y) => y.from - x.from)) out = out.slice(0, edit.from) + edit.text + out.slice(edit.to);
-  return out.replace(/\n{3,}/g, "\n\n").trim();
+  return applyEdits(body, edits).trim();
 }
 
 // ── The page, laid out ──────────────────────────────────────────────────
@@ -346,13 +339,6 @@ export function withClosing(bodyMarkdown: string, closing: string, action: strin
   return [bodyMarkdown.trimEnd(), line].filter(Boolean).join("\n\n");
 }
 
-/** What a section's heading reads as on the page: tidied, in sentence case,
- *  and a question — a heading shaped as one gets its mark. */
-function headingOf(text: string, cleaned: (text: string) => string): string {
-  const heading = cleaned(text.replace(/^[#\s]+/, ""));
-  return heading.endsWith("?") || !isQuestionShaped(heading) ? heading : `${heading.replace(/[.:!]+$/, "")}?`;
-}
-
 /** The words `texts` write only with a capital they own — "ChatGPT", "AI", "GmbH" — by their lowercase form: a word
  *  also written plain ("us" beside "US") is not one. */
 export function ownCapitals(texts: readonly string[]): Map<string, string> {
@@ -405,16 +391,14 @@ export function fitDescription(text: string, answer: string): string {
 /** How many numbered items a body lists. */
 const stepsOf = (body: string): number => body.split("\n").filter((line) => /^\d+[.)]\s/.test(line)).length;
 
-/** One section as the page carries it, recorded with the row (`drafts.meta.sections`) so the blocks check knows which
- *  heading is which of the template's sections. */
+/** One section as the page carries it, recorded with the row (`drafts.meta.sections`) so a reader of the row knows which
+ *  heading holds the table, a buyer question or the business. */
 export interface LaidSection {
   key: string;
   heading: string;
   /** How many numbered items it lists, where it lists two or more: a count the page's title may
    * state ("in 5 steps"). */
   items?: number;
-  /** The free page's urls it was written from, as the writer named them. */
-  from?: readonly string[];
 }
 
 export interface LaidPage {
@@ -459,10 +443,8 @@ function withTitleFigure(takeaways: string[], title: string, near: string, sourc
 }
 
 /**
- * The page, laid out from the writer's parts in the template's order (SPEC §7: "one fixed template
- * each"): the short-answer box, the takeaways, then each section under its heading — the template's
- * sections in turn, a repeated one as often as the writer returned it up to its most, and a section
- * whose key the template does not have left out.
+ * The page, laid out from the writer's parts: the short-answer box, the takeaways, then each section under its heading,
+ * in the writer's own order. A section whose key the template does not name is a plain one.
  *
  * `closing` is returned apart from the body because the page's links are settled over the body first
  * (`../links/apply.ts` may append the chosen pages the text did not reach), and the closing line is its last word after that.
@@ -475,21 +457,15 @@ export function layoutPage(parts: PageParts, template: Template, a: TidyInputs):
   const cased = ownCapitals([...parts.sections.map((section) => section.body), parts.answer, ...a.facts]);
   const cleaned = (text: string): string => recased(capitals(tidyText(collapse(text))), cased);
   const written = parts.sections.filter((section) => section.body.trim() !== "" && section.heading.trim() !== "");
-  // E10: steps a section may leave out stand only where they are as many as the template's least.
-  const short = (slot: Template["sections"][number], body: string): boolean =>
-    slot.block === "steps" && slot.repeat?.min === 0 && stepsOf(body) < (template.blocks.steps?.min ?? 0);
-  const ordered = template.sections.flatMap((slot) =>
-    written.filter((section) => slotKey(section.key) === slot.key && !short(slot, section.body)).slice(0, slot.repeat?.max ?? 1)
-  );
   const seen = new Set<string>();
-  const sections = ordered.flatMap((section) => {
-    const heading = headingOf(section.heading, cleaned);
+  const sections = written.flatMap((section) => {
+    const heading = cleaned(section.heading.replace(/^[#\s]+/, "")).replace(/[.:]+$/, "");
     const key = lower(heading);
     if (heading === "" || seen.has(key)) return [];
     seen.add(key);
-    const slot = slotKey(section.key);
+    const named = slotKey(section.key), slot = template.sections.some((each) => each.key === named) ? named : "section";
     const body = sectionBody(section.body, heading);
-    return [{ key: slot, heading, body: slot === "business" ? withPromisesAtMost(body, a.promises) : slot === "example" ? madeUp(body, exampleLine) : body, from: section.from }];
+    return [{ key: slot, heading, body: slot === "business" ? withPromisesAtMost(body, a.promises) : slot === "example" ? madeUp(body, exampleLine) : body }];
   });
   // The verdict says who should choose each option, so a promise the page has made is no repeat there.
   const verdict = sections.findIndex((section) => section.key === "which_to_choose"), before = verdict === -1 ? sections.length : verdict;
@@ -501,9 +477,9 @@ export function layoutPage(parts: PageParts, template: Template, a: TidyInputs):
   const text = sections.map((section) => `## ${section.heading}${section.body === "" ? "" : `\n\n${section.body}`}`);
   const unclaimed = a.unclaimed ?? ((line: string) => line);
   const description = fitDescription(tidyText(collapse(unclaimed(parts.description))), parts.answer);
-  const laid = sections.map(({ key, heading, body, from }) => {
+  const laid = sections.map(({ key, heading, body }) => {
     const items = stepsOf(body);
-    return { key, heading, ...(items > 1 ? { items } : {}), ...(from === undefined ? {} : { from }) };
+    return { key, heading, ...(items > 1 ? { items } : {}) };
   });
   // A search typed in lower case takes the capitals the page's prose gives its nouns.
   const typed = (text: string): string => (text !== text.toLowerCase() ? text : text.replace(/\p{L}+/gu, (word) => (proper.has(word) && !words.filler.has(word) ? opened(word) : word)));
@@ -515,7 +491,6 @@ export function layoutPage(parts: PageParts, template: Template, a: TidyInputs):
       title,
       // The H1 is the title: a page says one thing to a searcher and to a reader.
       heading: title,
-      slug: parts.slug,
       description,
       bodyMarkdown: `${lead.join("\n\n")}\n\n${[tidy(text.slice(0, before).join("\n\n"), a), tidy(text.slice(before).join("\n\n"), { ...a, promises: [] })].filter(Boolean).join("\n\n")}`,
     },

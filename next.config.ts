@@ -1,5 +1,5 @@
 import type { NextConfig } from "next";
-import { derivation, factsVersion, plannerVersion, standardVersion, textVersion } from "./scripts/derivation.mjs";
+import { factsVersion, standardVersion, textVersion } from "./scripts/derivation.mjs";
 import { removedDomains } from "./scripts/removed-domains.mjs";
 import { contentSecurityPolicy, demoOrigins, STATIC_PAGES_SOURCE } from "./src/app/_root/csp";
 
@@ -108,13 +108,9 @@ const nextConfig: NextConfig = {
   // The Tailwind compiler and its native addons are required as they ship, never bundled: the
   // hosted `/style.css` route runs them once, during `next build`.
   serverExternalPackages: ["@supabase/supabase-js", "@tailwindcss/postcss", "@tailwindcss/oxide", "lightningcss"],
-  // Issue 1481: the deployment's derivation — a fingerprint of the files the
-  // re-score reads a scan with. The `scan/rescore` run after a deploy asks
-  // one guarded apply by itself when it finds none at this value. The facts
-  // version keys the stored page facts it scores from (`fetch_facts`); the
-  // text version keys the stored text the grounding reads (`fetch_text`). The planner re-commits each week once it moves;
-  // the standard reads each waiting draft again.
-  env: { RK_DERIVATION: derivation(), RK_FACTS_VERSION: factsVersion(), RK_TEXT_VERSION: textVersion(), RK_PLANNER: plannerVersion(), RK_STANDARD: standardVersion() },
+  // Fingerprints of the code a stored read's facts (`fetch_facts`) and text (`fetch_text`) are derived with, and of the
+  // standard, which reads each waiting draft again once it moves.
+  env: { RK_FACTS_VERSION: factsVersion(), RK_TEXT_VERSION: textVersion(), RK_STANDARD: standardVersion() },
   // Issue 1514: each route group has its own root layout, so a hosted page
   // can state its site's language on `<html>`. An address no route matches
   // then has no root layout to render in; `src/app/global-not-found.tsx` is

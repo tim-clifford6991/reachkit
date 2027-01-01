@@ -12,6 +12,7 @@ import { Suspense, useActionState, useState, useSyncExternalStore } from "react"
 import { useSearchParams } from "next/navigation";
 import { Surface } from "@/ui/layout";
 import { fill } from "@/lib/presentation/copy/fill";
+import { formatTime } from "@/lib/presentation/format";
 import { CHECKOUT_MARKER, DEAD_LINK_MARKER, FROM_QUERY_KEY, LINK_OPEN_MARKER, LINK_QUERY_KEY, PAID_MARKER, type SignInArrival } from "@/lib/account/identity/addresses";
 import { SIGNIN_LINK_REUSE_MIN, SIGNIN_LINK_TTL_H } from "@/lib/config/constants";
 import { FIELD_SECTION_ID } from "../_landing/sections";
@@ -33,10 +34,9 @@ const SUBMIT =
 const MARK = "grid size-11 flex-none place-items-center rounded-box";
 const ICON = { size: 24, strokeWidth: 1.75, "aria-hidden": true } as const;
 
-/** The clock the copy is written in; the zone is left to the reader's browser. */
-const TIME_LOCALE = "en-US";
 const MS_PER_HOUR = 3_600_000;
-const clock = (at: number): string => new Intl.DateTimeFormat(TIME_LOCALE, { hour: "numeric", minute: "2-digit" }).format(at);
+/** On the reader's own clock. */
+const clock = (at: number): string => formatTime(new Date(at));
 const subscribeNever = () => () => {};
 
 /** When the link surely still works, as a link asked for again may be the last one; written only once the browser runs: a server render cannot know the reader's zone. */
@@ -213,7 +213,7 @@ function SignInScreen(props: ScreenProps & { arrival: SignInArrival | undefined 
               ) : null}
               <p className={LEAD}>{linkOpen ? w.linkOpen : w.body}</p>
               {askForLink(w.fieldLabel, w.submit)}
-              {/* A visitor who never paid has no account: the way in is the free scan. A buyer back from checkout would read it as "pay again". */}
+              {/* A visitor who never paid has no account: the way in is the free first page. A buyer back from checkout would read it as "pay again". */}
               {afterPayment ? null : (
                 <Link href={`/#${FIELD_SECTION_ID}`} className={`link link-hover inline-flex min-h-11 items-center self-start text-sm ${QUIET}`}>
                   {w.new}

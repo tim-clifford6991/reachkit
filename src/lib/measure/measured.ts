@@ -9,7 +9,7 @@
 // per-value allocation and nothing more").
 
 /** 'undeterminable' = nothing returned / unreadable / no answer. 'not_attempted' = the time ceiling
- * (`TIMING.reportCeilingS`) or the spend ceiling. */
+ * (`TIMING.paidPassCeilingS`) or the spend ceiling. */
 export type UnmeasuredReason = "undeterminable" | "not_attempted";
 
 export type Measured<T> =

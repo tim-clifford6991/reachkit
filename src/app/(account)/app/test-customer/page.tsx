@@ -1,5 +1,5 @@
 // The owner's walk with one test customer, at `/app/test-customer`: start it, move it to its next timed step, delete it.
-// Owner-only and in no navigation: any other account is answered `notFound()`, as on the cost page.
+// Owner-only and in no navigation: any other account is answered `notFound()`.
 import type React from "react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
@@ -15,11 +15,13 @@ import { readWalk, type TimedStep, type Waiting, type Walk } from "@/lib/test-cu
 import { CopyValue } from "../../_destination/CnameRecord";
 import { copyValueWords } from "../../_destination/words";
 import { appAccount } from "../_session/account";
-import { CARD_BODY } from "../costs/parts";
 import { goToNextStep, startWalk } from "./actions";
 import { DeleteDialog, KeepFresh, PressButton } from "./Press";
 
 export const metadata: Metadata = { title: copy("meta.app.walk.title") };
+
+/** 16px a side on a phone. */
+const CARD_BODY = "card-body min-w-0 p-5 max-sm:px-4";
 
 const WHEN = new Intl.DateTimeFormat("en-GB", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "UTC", timeZoneName: "short" });
 

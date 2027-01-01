@@ -9,7 +9,7 @@
 // Anthropic (the SDK client `llm()` constructs) and Postgres (a PostgREST-shaped double and §7's `OpportunityStore`).
 //
 // **"Mocked at the vendors" is the transport, not the vendor functions**, which ledger through the `CostContext`:
-// the double is the `fetch` the transport issues, as in journey 01, so every cent below is one the product would write.
+// the double is the `fetch` the transport issues, so every cent below is one the product would write.
 //
 // **The standard queue's poll interval is collapsed**: `setTimeout` fires at once, since the path, not the wait, is the point.
 //
@@ -306,7 +306,7 @@ function answerScans(query: DbQuery): unknown[] {
   const matches = scanRows.filter((row) => query.filters.every(([column, value]) => row[column] === value));
   if (query.verb === "insert") {
     if (!scanRows.some((row) => row.id === query.values?.id)) {
-      scanRows.push({ ...query.values, fromIncompleteRescan: false });
+      scanRows.push({ ...query.values });
     }
     return [];
   }
@@ -400,13 +400,8 @@ beforeEach(() => {
 
   opportunities = newOpportunityState({
     now: new Date("2026-09-06T12:00:00.000Z"),
-    // The site's profile, as the scan that just ran derived it. §7's
-    // ranking takes its intent term from it and ranks nothing without one
-    // — an order derived from a classification we could not make is
-    // exactly what `rankOpen` refuses to produce.
-    profile: PROFILE_ANSWER,
   });
-  setOpportunityStore(opportunityMemoryStore(opportunities));
+  setOpportunityStore({ ...opportunityMemoryStore(opportunities), currentReport: async () => (scanRows.at(-1)?.report ?? null) as never });
   setBillingStore(payingStore(() => true, supabaseBillingStore()));
 
   // Step 2's own outcome, as a value: the founder followed their sign-in
@@ -644,8 +639,6 @@ describe("the website → deep pass → the first page already on the calendar (
       expect(ranked.some((row) => row.costCents === PRICE_BOOK.RANKED_PAID_COST_C)).toBe(true);
       expect(ranked.filter((row) => row.costCents === PRICE_BOOK.RANKED_RIVAL_COST_C).length)
         .toBeGreaterThan(0);
-      // Never the free path's own 50-row read: this pass buys 300.
-      expect(ranked.some((row) => row.costCents === PRICE_BOOK.RANKED_FREE_COST_C)).toBe(false);
 
       // One SERP per question the market yielded, on the normal queue: the
       // high-priority one hides each result's address. Each loads its
@@ -659,16 +652,16 @@ describe("the website → deep pass → the first page already on the calendar (
         expect(request.task.load_async_ai_overview).toBe(true);
       }
 
-      // The battery runs beside every one of them, both engines, so the
-      // three records stay the same length as each other.
+      // The battery runs beside every one of them, on both engines.
       expect(rows.filter((row) => row.source === "serp/google/organic")).toHaveLength(serps.length);
       expect(rows.filter((row) => row.source === "ai_optimization/chat_gpt/llm_scraper")).toHaveLength(
         serps.length
       );
-      expect(rows.filter((row) => row.source === "serp/google/ai_mode")).toHaveLength(serps.length);
+      // A tracked question is asked of AI Mode with no SERP.
+      const searched = new Set(serps.map((r) => r.task.keyword));
+      expect(vendorRequests.filter((r) => r.url.includes("/serp/google/ai_mode") && searched.has(r.task.keyword))).toHaveLength(serps.length);
 
-      // The queue was used for the Google reads and for the one endpoint
-      // that has no live surface, and for nothing else.
+      // The queue: the Google reads and the one endpoint with no live surface.
       const queued = vendorRequests.filter((r) => r.url.includes("/task_post") && r.task.load_async_ai_overview !== false);
       expect(queued).toHaveLength(serps.length * 2);
       for (const request of queued) expect(request.url).toMatch(/llm_scraper|serp\/google\/organic/);

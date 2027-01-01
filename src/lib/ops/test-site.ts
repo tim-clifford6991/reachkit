@@ -12,7 +12,7 @@ import { writeSiteLocale } from "@/lib/locale/site";
 import { writePlace } from "@/lib/market/infer/stored";
 import { parseDomain } from "@/lib/scan/domain";
 import { isTestCustomer, MARK_LIKE } from "@/lib/test-customer/mark";
-import { claimBoxTrigger, opsEventHeld } from "./events";
+import { claimBoxTrigger, opsEventHeld, releaseOpsEvent } from "./events";
 import type { Answer, Send } from "./trigger";
 
 const NO_SITE = "00000000-0000-0000-0000-000000000000";
@@ -51,7 +51,7 @@ export async function dayRefused(siteId: string, now: Date, runC: number): Promi
 }
 
 /** Refused at 0¢ before any write (a non-test site's domain, a full set of test sites, a full test day); a domain already a
- *  test site creates and sends nothing; else one account, one site and one claimed first pass. */
+ *  test site creates nothing and sends only a first pass it never got; else one account, one site and one claimed first pass. */
 export async function addTestSite(body: z.infer<typeof SiteBody>, now: Date, send: Send): Promise<Answer> {
   const db = dbAdmin();
   const parsed = parseDomain(body.domain);
@@ -60,7 +60,8 @@ export async function addTestSite(body: z.infer<typeof SiteBody>, now: Date, sen
   const held = await db.from("sites").select("id, is_test").eq("domain", domain);
   if (held.error !== null) throw new Error(`test site: could not read the domain: ${held.error.message}`);
   if (held.data.some((row) => !row.is_test)) return { status: 409, body: { error: "not_a_test_site" } };
-  if (held.data.length > 0) return repeat(held.data[0]!.id, code);
+  const start: Start = { domain, body, code, now, send };
+  if (held.data.length > 0) return repeat(held.data[0]!.id, start);
   const tests = await db.from("sites").select("id", { count: "exact", head: true }).eq("is_test", true).not("domain", "like", MARK_LIKE);
   if (tests.error !== null) throw new Error(`test site: could not count the test sites: ${tests.error.message}`);
   if ((tests.count ?? 0) >= TEST_SITES_MAX) return { status: 409, body: { error: "test_sites_full" } };
@@ -75,13 +76,20 @@ export async function addTestSite(body: z.infer<typeof SiteBody>, now: Date, sen
   if (!site.ok && site.conflict === true) {
     // A concurrent call for the same domain added it first.
     const own = await store.siteForAccount(userId);
-    return own.ok && own.siteId !== null ? repeat(own.siteId, code) : { status: 409, body: { error: "retry" } };
+    return own.ok && own.siteId !== null ? repeat(own.siteId, start) : { status: 409, body: { error: "retry" } };
   }
   if (!site.ok) throw new Error("test site: could not add the site");
   const siteId = site.id;
   // Three reminders sent, so the setup reminder never picks it.
   const marked = await db.from("sites").update({ is_test: true, timezone: body.zone, setup_completed_at: now.toISOString(), setup_reminders_sent: 3 }).eq("id", siteId);
   if (marked.error !== null) throw new Error(`test site: could not mark the site: ${marked.error.message}`);
+  return startFirstPass(siteId, start);
+}
+
+interface Start { domain: string; body: z.infer<typeof SiteBody>; code: string; now: Date; send: Send }
+
+/** The site's place, then its first pass, claimed once; a send that fails gives the claim back, so the same call tries again. */
+async function startFirstPass(siteId: string, { domain, body, code, now, send }: Start): Promise<Answer> {
   await writeSiteLocale(siteId, measuredPair(body.country));
   await writePlace(siteId, body.place);
 
@@ -91,13 +99,18 @@ export async function addTestSite(body: z.infer<typeof SiteBody>, now: Date, sen
   try {
     await send("weekly/refresh", [{ key: `first:${siteId}`, data: { siteId, domain, first: true } }]);
   } catch {
+    await releaseOpsEvent("box_trigger", siteId, code).catch(() => undefined);
     return { status: 502, body: { error: "unsent", code } };
   }
   return { status: 202, body: { siteId, key: `first:${siteId}` } };
 }
 
-async function repeat(siteId: string, code: string): Promise<Answer> {
-  return (await opsEventHeld("box_trigger", siteId, code)) ? { status: 429, body: { kind: "site", count: BOX_TRIGGER_CAP.site, cap: BOX_TRIGGER_CAP.site } } : { status: 200, body: { siteId, created: false } };
+async function repeat(siteId: string, start: Start): Promise<Answer> {
+  if (await opsEventHeld("box_trigger", siteId, start.code)) return { status: 429, body: { kind: "site", count: BOX_TRIGGER_CAP.site, cap: BOX_TRIGGER_CAP.site } };
+  const passes = await dbAdmin().from("scans").select("id").eq("site_id", siteId).limit(1);
+  if (passes.error !== null) throw new Error(`test site: could not read its passes: ${passes.error.message}`);
+  if (passes.data.length > 0) return { status: 200, body: { siteId, created: false } };
+  return (await dayRefused(siteId, start.now, RUN_MAX_C.first)) ? { status: 429, body: { error: "spend_ceiling" } } : startFirstPass(siteId, start);
 }
 
 /** Refused at 0¢ before any write for the owner's own site and for any that is not a test site; else the account purge,

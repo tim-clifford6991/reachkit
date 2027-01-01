@@ -207,7 +207,7 @@ export async function sendGet<T>(path: string, timeoutMs?: number): Promise<Data
 }
 
 /** The default wall clock for one request: a silent vendor would otherwise hold the invocation until the platform
- *  froze it. Under the free site and market rows of `STAGE_BUDGETS`, so it ends as a ledgered `timeout` rather than spending the stage. */
+ *  froze it. It ends as a ledgered `timeout`. */
 const REQUEST_TIMEOUT_MS = VENDOR.requestAbortMs;
 
 async function issue<T>(url: string, init: RequestInit, timeoutMs?: number): Promise<DataForSeoOutcome<T>> {

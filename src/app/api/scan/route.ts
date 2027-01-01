@@ -1,258 +1,30 @@
-// src/app/api/scan/route.ts
-//
-// The canonicaliser and starter ("the API is a canonicaliser and a starter … the report is only
-// ever served by `GET /scan/{domain}`"). A thin adapter (`structure.md` rule 1): it parses the
-// body, calls `parseDomain`, `networkKeyOf` over the request headers, and `claimFreeScanSlot`, and
-// returns a location. It contains no admission logic, no SQL and no rendering.
-//
-// **Content negotiation**: a JSON request (`content-type: application/json`) gets
-// `StartScanResponse` — 422 on a malformed domain, 200 otherwise. A form submission with no
-// JavaScript (`application/x-www-form-urlencoded` or `multipart/form-data`) gets 303 to the
-// canonical address on success, a join, a current report or a removal, and 303 to the per-request
-// `/scan/refused`, carrying the domain on any other refusal and the problem handle and the
-// submitted value on a malformed domain (`/` itself is served static). Anything else — an
-// unparseable body, or a body whose shape is not `{ value: string }` — is a 400 with no problem
-// handle ("it is not a visitor's typed value").
-//
-// `scanId` is optional: it is present only when a scan was claimed. 
-//
-// **The landing page's query params** are an internal wire format, not a customer-visible string:
-// `problem` carries the `DomainProblem` handle and `value` carries the submitted text, verbatim.
-// Rename any value here together with the page that reads it.
-import { parseDomain, type DomainProblem } from "@/lib/scan/domain";
-import { networkKeyOf, claimFreeScanSlot, type Admission } from "@/lib/scan/admission";
-import { isTestCustomer } from "@/lib/test-customer/mark";
-import { flowOpen } from "@/lib/free-page/turn";
+// The address the website field once posted to. A tab opened before, and a form sent without JavaScript, still land on it; each is led to the free page's first step.
 import { recordRequest } from "../_log";
-import { startPipeline } from "../_start-pipeline";
-import { refOf, type RefTag } from "@/lib/analytics/ref";
-import { pressRefusalOf } from "@/app/(public)/scan/refused/no-report";
-import { invalidateReportOnly } from "@/lib/scan/report-cache";
-import type { PressRefusal } from "@/app/(public)/scan/[domain]/_address/refusal";
 
-export type StartScanResponse =
-  | { ok: true; location: string; scanId?: string; refused?: PressRefusal; current?: true }
-  | { ok: false; problem: DomainProblem }; // HTTP 422
-
-/** The landing rendered per request, so a refusal reaches a browser without JavaScript. */
-const REFUSED_PATH = "/scan/refused";
-
-function canonicalLocation(domain: string): string {
-  return `/scan/${domain}`;
-}
-
-type ParsedBody =
-  | { transport: "json"; value: string; rescan: Rescan; smoke: boolean; ref: RefTag | null }
-  | { transport: "form"; value: string; rescan: Rescan; smoke: false; ref: RefTag | null }
-  | { transport: "malformed" };
-
-/**
- * Why this start was asked for, where the caller says.
- *
- * `none` is every ordinary start — the landing field, the cooldown retry,
- * a shared link — and is what a body that says nothing means.
- *
- * `incomplete` is the report screen's *Measure what's missing*. It is
- * carried because `scans.from_incomplete_rescan` exists for exactly this
- * and nothing was setting it: `resolve.ts` reads it back off the stored
- * report to decide whether to offer that control again, so without it the
- * button would be offered on the report its own press produced, for ever.
- *
- * **A visitor can set it, and that is bounded.** Admission does not read
- * it, so it buys no allowance and skips no limit; all it does is stop the
- * control being offered on the report this scan stores. The worst a
- * caller can do with it is decline an offer meant for them.
- */
-type Rescan = "none" | "incomplete";
-
-const RESCAN_FIELD = "rescan";
-const RESCAN_INCOMPLETE = "incomplete";
-
-/** Anything that is not the one handle above is `none`: a caller that
- *  misspells its reason gets an ordinary start, never a 400. */
-function rescanOf(value: unknown): Rescan {
-  return value === RESCAN_INCOMPLETE ? RESCAN_INCOMPLETE : "none";
-}
-
-/**
- * `scripts/smoke.sh` says its scan is a smoke test (SPEC §6), so the owner's cost report counts it
- * apart from a customer's free scan. JSON only — the script's transport — and only the literal
- * `true`.
- *
- * **A visitor can set it, and that is bounded**, as `rescan` above:
- * admission does not read it, so all it changes is which line of the owner's
- * report the scan's spend lands on.
- */
-const SMOKE_FIELD = "smoke";
-
-/** "Parse and validate the request body to `{ value: string }`; anything else is a 400 with no
- * problem handle, since it is not a visitor's typed value." Distinguishes the two transports by
- * `content-type`; every other content type, and every body whose shape is not `{ value: string }`
- * (JSON) or a `value` field (form), is `malformed`. */
-async function readBody(request: Request): Promise<ParsedBody> {
-  const contentType = request.headers.get("content-type") ?? "";
-
-  if (contentType.includes("application/json")) {
-    let parsed: unknown;
-    try {
-      parsed = await request.json();
-    } catch {
-      return { transport: "malformed" };
-    }
-    const value =
-      typeof parsed === "object" && parsed !== null && "value" in parsed
-        ? (parsed as { value: unknown }).value
-        : undefined;
-    if (typeof value !== "string") return { transport: "malformed" };
-    const rescan = typeof parsed === "object" && parsed !== null && RESCAN_FIELD in parsed
-      ? (parsed as Record<string, unknown>)[RESCAN_FIELD]
-      : undefined;
-    const smoke = typeof parsed === "object" && parsed !== null && (parsed as Record<string, unknown>)[SMOKE_FIELD] === true;
-    return { transport: "json", value, rescan: rescanOf(rescan), smoke, ref: refOf((parsed as Record<string, unknown>).ref) };
+/** What was typed, or `null` where the body carries no `value`. */
+async function typed(request: Request): Promise<{ value: string; form: boolean } | null> {
+  const type = request.headers.get("content-type") ?? "";
+  const json = type.includes("application/json");
+  if (!json && !type.includes("application/x-www-form-urlencoded") && !type.includes("multipart/form-data")) return null;
+  try {
+    const value: unknown = json ? ((await request.json()) as { value?: unknown } | null)?.value : (await request.formData()).get("value");
+    return typeof value === "string" ? { value, form: !json } : null;
+  } catch {
+    return null;
   }
-
-  if (contentType.includes("application/x-www-form-urlencoded") || contentType.includes("multipart/form-data")) {
-    let form: FormData;
-    try {
-      form = await request.formData();
-    } catch {
-      return { transport: "malformed" };
-    }
-    const value = form.get("value");
-    if (typeof value !== "string") return { transport: "malformed" };
-    return { transport: "form", value, rescan: rescanOf(form.get(RESCAN_FIELD)), smoke: false, ref: refOf(form.get("ref")) };
-  }
-
-  return { transport: "malformed" };
 }
 
-function landingRedirect(request: Request, problem: DomainProblem, value: string): Response {
-  const url = new URL(REFUSED_PATH, request.url);
-  url.searchParams.set("problem", problem);
-  url.searchParams.set("value", value);
-  return Response.redirect(url.toString(), 303);
-}
-
-/** The platform's own ceiling on this invocation, in seconds. Vercel reads it out of the build
- * output and freezes the function at it; on the plan this product deploys to that is 60.
- *
- * **It is not the report ceiling, and the two are different kinds of fact.**
- * `TIMING.reportCeilingS` is the design figure the pass bounds itself by, unraisable at runtime,
- * and this is the platform's bound on how long the process the pass runs in exists at all. The
- * design ceiling sits *below* this one, with margin to store the partial report: at or above it
- * the platform wins and the design ceiling could never fire. A pass that still outlives this
- * number is frozen mid-flight; the row it left `running` is finished by the maintenance tick's
- * sweep (`src/lib/scan/stuck.ts`), which keys on this bound and not on the design one, rather than
- * left to block the next visitor's admission for ever.
- *
- * `TIMING.platformCeilingS` is this same number, pinned where the engine
- * can read it; `tests/scan/ceilings-pins.test.ts` reads this source and
- * fails if the two ever part.
- *
- * **A literal, and it has to be one.** Next reads route segment config
- * out of the source at build time
- * (`next/dist/build/analysis/get-page-static-info`), so an imported
- * binding is not a value it can see — this number cannot be reached from
- * `constants.ts` the way every other pin is. It is spelled once, here:
- * nothing else in the product carries the platform's ceiling. */
-export const maxDuration = 60;
-
-/** `admit` and the refusals are the admission line's own words; `joined` is a running scan of the same domain. */
-type Outcome = "malformed" | "free_page" | DomainProblem | "admit" | "joined" | Extract<Admission, { refuse: string }>["refuse"] | "failed";
-
-function outcomeOf(decision: Admission): Outcome {
-  if ("admit" in decision) return "admit";
-  return decision.refuse === "in_flight" && decision.sameDomain ? "joined" : decision.refuse;
+function answer(request: Request, body: Awaited<ReturnType<typeof typed>>): Response {
+  if (body === null) return Response.json({ error: "malformed request body" }, { status: 400 });
+  // `URLSearchParams` also takes half an emoji, which the cut can leave and `encodeURIComponent` throws on.
+  const location = `/first-page?${new URLSearchParams({ website: body.value.slice(0, 300) })}`;
+  return body.form ? Response.redirect(new URL(location, request.url).toString(), 303) : Response.json({ ok: true, location });
 }
 
 export async function POST(request: Request): Promise<Response> {
   const startedAt = Date.now();
-  // What a throw leaves behind: it still reaches the platform, which answers it 500.
-  let line: { status: number; outcome: Outcome } = { status: 500, outcome: "failed" };
-  try {
-    const { response, outcome } = await answer(request, startedAt);
-    line = { status: response.status, outcome };
-    return response;
-  } finally {
-    recordRequest({ routeId: "POST /api/scan", ...line, durationMs: Date.now() - startedAt });
-  }
-}
-
-async function answer(request: Request, requestStartedAt: number): Promise<{ response: Response; outcome: Outcome }> {
-  const body = await readBody(request);
-  if (body.transport === "malformed") {
-    return { response: Response.json({ error: "malformed request body" }, { status: 400 }), outcome: "malformed" };
-  }
-  const isForm = body.transport === "form";
-  // Once the free page is open no visitor starts a scan: every press, a tab opened before included, leads to the page's first step.
-  if (flowOpen()) {
-    // `URLSearchParams` also takes half an emoji, which the cut can leave and `encodeURIComponent` throws on.
-    const to = `/first-page?${new URLSearchParams({ website: body.value.slice(0, 300) })}`;
-    const response = isForm ? Response.redirect(new URL(to, request.url).toString(), 303) : Response.json({ ok: true, location: to } satisfies StartScanResponse);
-    return { response, outcome: "free_page" };
-  }
-
-  const read = parseDomain(body.value);
-  // Only the owner's Start scans the test customer.
-  const parsed = read.ok && isTestCustomer(read.domain) ? { ok: false as const, problem: "no_public_suffix" as const } : read;
-  if (!parsed.ok) {
-    const response = isForm
-      ? landingRedirect(request, parsed.problem, body.value)
-      : Response.json({ ok: false, problem: parsed.problem } satisfies StartScanResponse, { status: 422 });
-    return { response, outcome: parsed.problem };
-  }
-
-  const location = canonicalLocation(parsed.domain);
-  const network = networkKeyOf(request.headers);
-
-  const claim = await claimFreeScanSlot({
-    domain: parsed.domain,
-    network,
-    fromIncompleteRescan: body.rescan === RESCAN_INCOMPLETE,
-    ...(body.smoke ? { smoke: true } : {}),
-    ...(body.ref ? { ref: body.ref } : {}),
-  });
-
-  // On a claim, respond with the new scan's id; on a refusal, respond with the canonical location
-  // and no scan id, except where admission returned an `in_flight` refusal of this same domain —
-  // there, the union carries the *running* scan's id, so a visitor who joins a scan already in
-  // progress for the domain they asked for is handed the same id a fresh claim would have returned.
-  const scanId = claim.claimed
-    ? claim.scanId
-    : "refuse" in claim.refusal && claim.refusal.refuse === "in_flight" && claim.refusal.sameDomain
-      ? claim.refusal.runningScanId
-      : undefined;
-
-  // The starter half. A claim that produced a new scan id starts the pipeline; a refusal starts
-  // nothing, and an `in_flight` refusal of this same domain hands back the id of the pass already
-  // running rather than starting a second. The pipeline is not awaited: the visitor's next request
-  // is the progress stream (`GET /api/scan/{scanId}/progress`), which replays the stages this pass
-  // publishes as it runs. Its own two ceilings bound the pass and `maxDuration` bounds the
-  // invocation it runs in; nothing here does.
-  if (claim.claimed) {
-    startPipeline(claim.scanId, requestStartedAt, async () => {
-      // Loaded at the call, so a start that claims nothing loads no engine.
-      const { runScan } = await import("@/lib/scan/run");
-      return runScan({ scanId: claim.scanId, domain: parsed.domain, tier: "free" });
-    });
-    // The scanning screen may have asked for the logo before the claim, and that 404 is cached.
-    invalidateReportOnly(parsed.domain);
-  }
-
-  // The press says why it refused, so no page has to ask admission before the press.
-  const refused = claim.claimed ? null : pressRefusalOf(claim.refusal, new Date());
-  // A press that finds a current report may come from a cached copy that showed none and missed its clear, so that copy is cleared.
-  const current = !claim.claimed && "refuse" in claim.refusal && claim.refusal.refuse === "current";
-  if (current) invalidateReportOnly(parsed.domain);
-
-  const outcome = outcomeOf(claim.claimed ? { admit: true } : claim.refusal);
-
-  if (isForm) {
-    const to = new URL(refused ? REFUSED_PATH : location, request.url);
-    if (refused) to.searchParams.set("domain", parsed.domain);
-    return { response: Response.redirect(to.toString(), 303), outcome };
-  }
-
-  const response: StartScanResponse = { ok: true, location, ...(scanId === undefined ? {} : { scanId }), ...(refused ? { refused } : {}), ...(current ? { current: true as const } : {}) };
-  return { response: Response.json(response, { status: 200 }), outcome };
+  const body = await typed(request);
+  const response = answer(request, body);
+  recordRequest({ routeId: "POST /api/scan", status: response.status, outcome: body === null ? "malformed" : "free_page", durationMs: Date.now() - startedAt });
+  return response;
 }

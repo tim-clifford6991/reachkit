@@ -2,7 +2,7 @@
 //
 // The write half: one transaction, and a pass that produced no report
 // never touches the pointer. The transaction itself is the migration's
-// (`store_current_report`, `20260905120000_scans_current_flip.sql`) — what
+// (`store_current_report`) — what
 // this suite decides is that the pipeline reaches it exactly once per pass,
 // with the arguments the promise rests on, and holds no lock of its own.
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -33,7 +33,7 @@ function argsOfLastCall(): Record<string, unknown> {
 
 describe("the row write and the pointer flip are one transaction", () => {
   it("is one call, and it is the function the migration declares", async () => {
-    await storeCurrentReport({ report: assembleReport(fullSections()), drivers: DRIVERS, degraded: false, costCents: 6 });
+    await storeCurrentReport({ siteId: "site-1", report: assembleReport(fullSections()), drivers: DRIVERS, degraded: false, costCents: 6 });
     expect(rpc).toHaveBeenCalledTimes(1);
     expect((rpc.mock.calls[0] as unknown as [string])[0]).toBe("store_current_report");
     // No second round trip against `scans`: the two statements the partial
@@ -45,6 +45,7 @@ describe("the row write and the pointer flip are one transaction", () => {
 describe("a failed pass changes nothing a reader can see", () => {
   it("never asks for the pointer to move", async () => {
     const result = await storeCurrentReport({
+      siteId: "site-1",
       report: assembleReport(unreachedSections({ stoppedReason: "failed" })),
       drivers: DRIVERS,
       degraded: false,
@@ -54,63 +55,48 @@ describe("a failed pass changes nothing a reader can see", () => {
     expect(result.status).toBe("failed");
   });
 
-  it("a ceiling that read nothing, or a pass refused for funds, leaves the last report; one that read the site becomes current", async () => {
-    for (const [sections, failed, current] of [[unreachedSections, false, false], [fullSections, true, false], [fullSections, false, true]] as const) {
+  it("a ceiling that read nothing, or a pass refused for funds, is stored failed; one that read the site is degraded", async () => {
+    for (const [sections, failed, status] of [[unreachedSections, false, "failed"], [fullSections, true, "failed"], [fullSections, false, "degraded"]] as const) {
       const report = assembleReport(sections({ stoppedReason: "spend_ceiling" }));
-      const result = await storeCurrentReport({ report, drivers: DRIVERS, degraded: false, ...(failed ? { failed } : {}), costCents: 4 });
-      expect(argsOfLastCall().p_make_current).toBe(current);
-      expect(result.status).toBe(current ? "degraded" : "failed");
+      const result = await storeCurrentReport({ siteId: "site-1", report, drivers: DRIVERS, degraded: false, ...(failed ? { failed } : {}), costCents: 4 });
+      expect(result.status).toBe(status);
     }
   });
 });
 
 describe("the row the pass writes", () => {
   it("a paid pass never takes the public pointer", async () => {
-    await storeCurrentReport({ report: { ...assembleReport(fullSections()), tier: "weekly" }, drivers: DRIVERS, degraded: false, costCents: 6 });
+    await storeCurrentReport({ siteId: "site-1", report: { ...assembleReport(fullSections()), tier: "weekly" }, drivers: DRIVERS, degraded: false, costCents: 6 });
     expect(argsOfLastCall().p_make_current).toBe(false);
   });
 
   it("keeps `score` and the blob's verdict in step — the check constraint's own rule", async () => {
-    await storeCurrentReport({ report: assembleReport(fullSections()), drivers: DRIVERS, degraded: false, costCents: 6 });
+    await storeCurrentReport({ siteId: "site-1", report: assembleReport(fullSections()), drivers: DRIVERS, degraded: false, costCents: 6 });
     expect(argsOfLastCall().p_score).toBe(31);
 
-    await storeCurrentReport({ report: assembleReport(unreachedSections()), drivers: DRIVERS, degraded: false, costCents: 6 });
+    await storeCurrentReport({ siteId: "site-1", report: assembleReport(unreachedSections()), drivers: DRIVERS, degraded: false, costCents: 6 });
     expect(argsOfLastCall().p_score).toBeNull();
-  });
-
-  it("carries the correction's superseded scan only when there is one", async () => {
-    await storeCurrentReport({ report: assembleReport(fullSections()), drivers: DRIVERS, degraded: false, costCents: 6 });
-    expect(argsOfLastCall().p_supersedes_scan_id).toBeNull();
-
-    await storeCurrentReport({
-      report: assembleReport(fullSections()),
-      supersedesScanId: "22222222-2222-4222-8222-222222222222",
-      drivers: DRIVERS,
-      degraded: false,
-      costCents: 6,
-    });
-    expect(argsOfLastCall().p_supersedes_scan_id).toBe("22222222-2222-4222-8222-222222222222");
   });
 
   it("ledgers the money the pass spent, to the fraction of a cent it spent (issue #449)", async () => {
     // `scans.cost_cents` and `store_current_report`'s parameter are
-    // `numeric(12,4)` (`20260910090100_scans_money.sql`), so the settled
+    // `numeric(12,4)`, so the settled
     // figure goes through whole. It used to be rounded **up** to the next
     // integer cent, which made the roll-up disagree with the `fetches`
     // rows it summarises — 6.3¢ spent, 7¢ recorded.
-    await storeCurrentReport({ report: assembleReport(fullSections()), drivers: DRIVERS, degraded: false, costCents: 6.3 });
+    await storeCurrentReport({ siteId: "site-1", report: assembleReport(fullSections()), drivers: DRIVERS, degraded: false, costCents: 6.3 });
     expect(argsOfLastCall().p_cost_cents).toBe(6.3);
   });
 
   it("a free pass that spent less than a cent records what it spent, not a whole cent", async () => {
     // The production shape: twelve standard SERPs at `SERP_STD_C` 0.06¢.
     // Rounding up stored 1¢ for a pass that cost 0.72¢.
-    await storeCurrentReport({ report: assembleReport(fullSections()), drivers: DRIVERS, degraded: false, costCents: 0.72 });
+    await storeCurrentReport({ siteId: "site-1", report: assembleReport(fullSections()), drivers: DRIVERS, degraded: false, costCents: 0.72 });
     expect(argsOfLastCall().p_cost_cents).toBe(0.72);
   });
 
   it("writes the domain and the date the report itself carries", async () => {
-    await storeCurrentReport({ report: assembleReport(fullSections()), drivers: DRIVERS, degraded: false, costCents: 6 });
+    await storeCurrentReport({ siteId: "site-1", report: assembleReport(fullSections()), drivers: DRIVERS, degraded: false, costCents: 6 });
     const args = argsOfLastCall();
     expect(args.p_domain).toBe(DOMAIN);
     expect((args.p_report as { verdict: { measuredAt: Date } }).verdict.measuredAt).toBe(AT);
@@ -119,7 +105,7 @@ describe("the row the pass writes", () => {
   it("raises when the transaction did not commit — never reports a store that did not happen", async () => {
     rpc.mockResolvedValue({ error: { message: "deadlock detected" } });
     await expect(
-      storeCurrentReport({ report: assembleReport(fullSections()), drivers: DRIVERS, degraded: false, costCents: 6 })
+      storeCurrentReport({ siteId: "site-1", report: assembleReport(fullSections()), drivers: DRIVERS, degraded: false, costCents: 6 })
     ).rejects.toThrow(/deadlock detected/);
   });
 });

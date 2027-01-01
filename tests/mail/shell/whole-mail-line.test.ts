@@ -52,7 +52,7 @@ describe("BUILD §12 — the whole-mail line is chosen once, after the blocks", 
   it("a mail whose every conditional section was omitted or empty says there was nothing to report", async () => {
     expect(chooseWholeMailLine({ blocks: SILENT_BLOCKS })).toBe(NOTHING);
     await expectLine(
-      () => composeMail({ kind: "report", subject: f.HEADING_KEY, blocks: SILENT_BLOCKS }),
+      () => composeMail({ kind: "first-page", subject: f.HEADING_KEY, blocks: SILENT_BLOCKS }),
       NOTHING,
       COPY[NOTHING]
     );
@@ -60,7 +60,7 @@ describe("BUILD §12 — the whole-mail line is chosen once, after the blocks", 
 
   it("a mail with one measured section carries no whole-mail line", async () => {
     expect(chooseWholeMailLine({ blocks: SPEAKING_BLOCKS })).toBeNull();
-    const mail = await composeMail({ kind: "report", subject: f.HEADING_KEY, blocks: SPEAKING_BLOCKS });
+    const mail = await composeMail({ kind: "first-page", subject: f.HEADING_KEY, blocks: SPEAKING_BLOCKS });
     expect(mail.wholeMailLine).toBeNull();
   });
 

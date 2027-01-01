@@ -5,7 +5,7 @@
 // footer's (`_chrome/Footer.tsx`):
 //
 //   `removal.address`         the one address, written once, nowhere else
-//   `removal.line.removed`    the whole of a removed address
+//   `turn.removed`            the whole of a removed address
 //
 // **One address, from one key.** `removalAddress()` below is the single call site of
 // `removal.address` in this module, and the footer resolves the same key. The address on a live
@@ -46,7 +46,6 @@ import { CircleSlash } from "lucide-react";
 import { SCAN_LOOK } from "@/app/(public)/_landing/sections";
 import { QuietPage } from "@/app/_quiet/QuietCard";
 import { REPORT_REMOVED_STATUS } from "@/lib/config/constants";
-import { turned } from "@/lib/free-page/turn";
 import { copy } from "@/lib/presentation/copy";
 import { plainDocument } from "@/lib/publish/render/plain-document";
 import type { CanonicalDomain } from "@/lib/scan/domain";
@@ -67,10 +66,10 @@ export function RemovedView(p: { domain: CanonicalDomain }): React.JSX.Element {
       icon={CircleSlash}
       testId="report-removed"
       heading={copy("quiet.removed.head")}
-      lines={[turned("removal.line.removed", { domain: p.domain, address: removalAddress() })]}
+      lines={[copy("turn.removed", { domain: p.domain, address: removalAddress() })]}
       actions={
         <Link href="/" className={`${SCAN_LOOK} btn-sm`} data-testid="report-removed-scan-another">
-          {turned("control.scan-another")}
+          {copy("flow.site.button")}
         </Link>
       }
     />
@@ -102,8 +101,8 @@ export function RemovedView(p: { domain: CanonicalDomain }): React.JSX.Element {
 export function removedDocument(domain: CanonicalDomain): string {
   return plainDocument({
     head: copy("quiet.removed.head"),
-    line: turned("removal.line.removed", { domain, address: removalAddress() }),
-    onward: turned("control.scan-another"),
+    line: copy("turn.removed", { domain, address: removalAddress() }),
+    onward: copy("flow.site.button"),
   });
 }
 

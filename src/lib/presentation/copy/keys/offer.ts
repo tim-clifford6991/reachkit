@@ -8,12 +8,16 @@ export const OFFER_COPY = Object.freeze({
   // The control carries the price a checkout started now is sold, through its slot.
   "offer.start.priced": "Start Now for {price}",
 
-
   // The plan's own name, which §4.7's Billing card states beside the price. One
   // key, because there is one plan. It sits in this partition rather than in
   // `settings.*` because it is a public product fact the price surfaces state,
   // not a sentence about one customer's account.
   "plan.single": "Up to {weekPages} new pages a week",
+  // The second monthly line of a business with no website, on Stripe's page, its invoice, the Billing card and the paid mail.
+  "plan.site": "Your website, built and hosted",
+  // Beside Subscribe on that business's checkout.
+  "offer.site.lines": "{price} a month for your pages and {sitePrice} a month for your website.",
+  "offer.site.name": "Your website’s name is charged to this card yearly, at twice what it costs us. We agree the first price.\nLater years are charged without notice. It is refunded only if we cannot buy the name.",
 
   // What the offer says when the vendor refuses to open checkout.
   "offer.checkout.refused": "We couldn’t start checkout. Try again in a moment.",
@@ -31,12 +35,10 @@ export const OFFER_COPY = Object.freeze({
   "offer.banner.lead": "Get found and mentioned by AI for",
   "offer.banner.line": "{price} a month, not {listPrice}:",
   "offer.banner.claim": "Claim your place",
-  "offer.banner.standard": "Standard price {standardPrice}, now",
+  "offer.banner.standard": "Standard price {listPrice}, now",
   "offer.banner.price": "{price} a month.",
   "offer.banner.timer": "Ends {endsOn}, 23:59 UTC",
-  "offer.banner.standing": "Scan Free. See What Buyers See.",
   "offer.banner.act": "Enter Your Website",
-  "offer.banner.see": "See the Offer",
   "offer.banner.label": "Offer",
   "offer.clock.days": "d",
   "offer.clock.hours": "h",
@@ -48,11 +50,10 @@ export const OFFER_COPY = Object.freeze({
   "pricing.faq.refund.q": "Can I get my money back?",
   "pricing.faq.refund.a": "Yes, within {guaranteeDays} days: reply to any email for a full refund. Keep a copy of every page we wrote.",
   "offer.before.own": "See pages ReachKit wrote for its own site",
-  // Under Start on /pricing and how-it-works: the scan field for anyone not ready to start.
-  "pricing.scan.first": "Not sure yet? See your free report first.",
   // A launch customer's Settings › Billing rows and setup's help line; the line's help half is for every buyer.
   "offer.billing.spot": "Launch customer",
   "offer.billing.lock": "Your price stays {price} a month while this subscription runs.",
+  "offer.billing.lock.site": "Your pages stay {price} a month while this subscription runs.",
   "offer.billing.ends": "Your {price} launch price ends with this subscription on {date}. Resume before then to keep it.",
   "offer.billing.since": "Customer since",
   "offer.billing.checkin": "Next check-in",
@@ -70,9 +71,8 @@ export const OFFER_COPY = Object.freeze({
   "offer.setup.book": "Book My Setup Call",
   // The price a lead or former customer is offered at send time: the launch price before the end, the plain one after.
   // The offer card (boards OfferCard, OfferCardStates): the sale's name, what we do, the founder bonuses, then the price panel.
-  // `{avatar}` is the one part a segment page sets, with its trailing space; `{days}` is the guarantee's month.
-  "offer.band.launch": "The Founding {places} {avatar}Get Found Launch",
-  "offer.band.standing": "{avatar}Get Found Autopilot",
+  "offer.band.launch": "The Founding {places} Get Found Launch",
+  "offer.band.standing": "Get Found Autopilot",
   "offer.week": "First Pages in Week 1, Once Your Site Is Connected.",
   /** Under Start: what follows payment, true with a scan behind it or none. */
   "offer.next": "After you pay, confirm your website and paste one line into your domain settings.",
@@ -89,8 +89,6 @@ export const OFFER_COPY = Object.freeze({
   "offer.bonuses": "{count} Founder Bonuses. First {places} Only.",
   "offer.bonus.call": "Setup Call, Done With You",
   "offer.bonus.call.line": "{callMinutes} minutes. You’re connected.",
-  "offer.bonus.video": "Your Report on Video",
-  "offer.bonus.video.line": "In {videoHours} hours.",
   "offer.bonus.checkins": "Day-{firstCheckIn} and Day-{lastCheckIn} Check-Ins",
   "offer.bonus.checkins.line": "The founder reviews your pages.",
   "offer.bonus.direct": "The Founder’s Direct Line",
@@ -98,9 +96,6 @@ export const OFFER_COPY = Object.freeze({
   "offer.price.off.said": "{percentOff}% off",
   // The landing's price band and the scan wait's teaser (board OfferPhone); the teaser's clock is named for the offer, never the scan.
   "offer.locked.ends": "Ends {endsOn}. Locked while you stay.",
-  "offer.teaser": "{price} a Month, Locked. Offer Ends {endsOn}",
-  "offer.teaser.ends": "Up to {weekPages} New Pages a Week. Ends in:",
-  "offer.teaser.timer": "Offer ends {endsOn}, 23:59 UTC",
   "offer.places.left": "Only {left} of {places} Founding Places Left",
   // While no founding place is taken yet.
   "offer.places.all": "Only {places} Founding Places. Never More.",
@@ -109,18 +104,13 @@ export const OFFER_COPY = Object.freeze({
   "ask.guarantee.short": "{guaranteeDays}-day money back. Keep a copy of every page we wrote.",
   "ask.guarantee.heading": "Worth It, or Your Money Back",
   "ask.guarantee.line": "Reply to any email within {guaranteeDays} days. Full refund, and you keep a copy of every page.",
-  "ask.score.heading": "How Easy Are You to Find?",
-  "ask.score.line": "Your Visibility Score, 0 to 100, in under a minute.",
-  "ask.score.more": "Plus who buyers find instead, and a free first page.",
-  "ask.score.start": "Ready now? Start without a scan.",
   "ask.band.heading": "Get Found. We Do the Work",
   "ask.band.line": "You paste one line. We write your pages and put them live.",
-  "offer.free": "Free before you pay: your report and first page.",
   // The words of `offer.free` the report links to its first page.
   "offer.free.link": "first page",
   // Pricing's questions, drawn in the launch only.
   "pricing.faq.rise.q": "Why does the price go up?",
-  "pricing.faq.rise.a.launch": "{standardPrice} is the standard price. We’re new, so early customers pay less and keep it.",
+  "pricing.faq.rise.a.launch": "{listPrice} is the standard price. We’re new, so early customers pay less and keep it.",
   "pricing.faq.return.q": "When does the {price} offer end?",
   "pricing.faq.return.a": "On {endsOn}.\nStart by then and keep {price} while you stay.",
   // Under Pricing's questions: the way to the ones about the work, which How it works answers.
@@ -130,32 +120,17 @@ export const OFFER_COPY = Object.freeze({
   "pricing.faq.sites.a": "Each plan covers one website and up to {weekPages} new pages a week.",
   "mail.offer.price": "{price} a month, not {listPrice}, if you start by {endsOn}",
   "mail.offer.plain": "{price} a month, everything included",
-  // The launch's three deadline mails; `{endsAt}` is `mail.deadline.endsAt`.
+  // The launch's two deadline mails; `{endsAt}` is `mail.deadline.endsAt`.
   "mail.deadline.endsAt": "{endsOn}, 23:59 UTC",
   // The inbox line of the three-days and last-day mails.
   "mail.deadline.preheader": "Ends {endsAt}.",
-  "mail.deadline.open.subject": "{price}, not {listPrice}, until {endsOn}",
-  "mail.deadline.open.body.1": "We write up to {weekPages} new pages a week for {domain} and put them live.",
   "mail.deadline.three.subject": "3 days left for {price}",
   "mail.deadline.three.body.2": "After that it is {listPrice} a month. Start now and save {yearSaving} every year you stay.",
   "mail.deadline.last.subject": "{price} a month ends {endsOn}",
   "mail.deadline.last.body.1": "{endsOn} is the last day to get {price} a month for {domain}.",
   "mail.deadline.last.body.2": "After that it is {listPrice} a month. That is {saving} more, every month you stay.",
-  "mail.deadline.open.heading": "Lock In {price} a Month",
   "mail.deadline.three.heading": "{days} Days Left for {price}",
   "mail.deadline.last.heading": "{price} a Month Ends {endsOn}",
-  // The follow-ups' reasons, each read from the lead's own report at send; a note with none is not sent.
-  "mail.note.page.heading": "Your Page Is Written, Not Live",
-  "mail.note.page.reason": "Buyers search “{search}” {volume} times a month. No page of yours answers it.",
-  "mail.note.page.reason.unmeasured": "No page of yours answers “{search}”. This one does.",
-  "mail.note.page.after": "Start now and we put it live, plus up to {weekPages} new pages a week.",
-  "mail.note.rival.heading": "AI Links {competitor} More Than You",
-  "mail.note.rival.after": "Give AI your pages to link to. We write up to {weekPages} new ones a week.",
-  "mail.note.missing.heading": "Your Site Is Missing {n} Pages",
-  "mail.note.missing.body": "Buyers search for these. No page of yours answers them.",
-  "mail.note.missing.after": "Start now and we write them, up to {weekPages} a week, and put them live.",
-  "mail.note.row.weWrite": "We write it",
-  "mail.note.last": "This is our last note. You paste one line into your domain settings; we do the rest.",
   // A Checkout from the lead's report was opened or expired and not paid; it names the domain, never who opened it.
   "mail.nurture.reason.checkout.title": "Checkout Wasn’t Finished",
   "mail.nurture.reason.checkout.line": "Checkout for {domain} was opened and not paid. Nothing was charged.",
@@ -163,11 +138,6 @@ export const OFFER_COPY = Object.freeze({
   "mail.nurture.reason.checkout.reply": "Something stopped you? Reply to this mail, and we read it ourselves.",
   "mail.nurture.subject.checkout": "{domain}: checkout not finished",
   "mail.nurture.preheader.checkout": "Nothing was charged. Reply with any question, and we answer it ourselves.",
-  // The nurture notes' inbox lines and the cancellation mail's loss lines, here because `mail.ts` is over its line cap.
-  "mail.nurture.preheader.1": "Each answers a search your buyers make today. We write them and put them live.",
-  "mail.nurture.preheader.2": "Your report for {domain} shows them. Each page we write answers a search your buyers make.",
-  "mail.nurture.preheader.3.launch": "One line in your domain settings; we do the rest. {price} ends {endsOn}.",
-  "mail.nurture.preheader.3": "One line in your domain settings. We do the rest, every week.",
   "mail.cancellation.launchPrice": "Your {price} launch price ends with this subscription on {accessEndsOn}.",
   "mail.cancellation.resume.keep": "To keep your price, resume before {accessEndsOn}.",
   "mail.reason.deadline": "Sent because you scanned {domain}. One of up to {touches} short notes.",

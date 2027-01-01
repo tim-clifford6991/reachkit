@@ -7,11 +7,12 @@ import "../../opportunities/env";
 import { describe, expect, it } from "vitest";
 import { isOthersPage, isOwnDomain, isPublicHost, isSourceRow, registrableDomain } from "@/lib/market/rivals/domains";
 import { sourceReadingOf, writeCandidates } from "@/lib/opportunities/derive/write";
-import { beatsOf, freePageOf } from "@/lib/opportunities/free-page";
+import { beatsOf } from "@/lib/opportunities/free-page";
 import { missingPagesOf } from "@/app/(public)/scan/[domain]/_problems/model";
 import { businessOf, marketOfKey, panelDomains, storedEvidence, storedPayloads } from "../plan/panel";
 import type { SerpResult } from "@/lib/vendors/dataforseo/types";
 import { panelReport } from "./panel";
+import { storedPageOf } from "../../opportunities/stored-page";
 import { buildPresenceCard } from "@/lib/market/rivals/presence";
 
 function holders(domain: string) {
@@ -95,7 +96,7 @@ describe("each search's holder is the first business in Google's order, never a 
 describe("the free page and the missing pages name one holder for one search, as stored and as read back", () => {
   it.each(panelDomains())("%s", (domain) => {
     const { report } = panelReport(domain);
-    const freePage = freePageOf(report);
+    const freePage = storedPageOf(report);
     if (freePage === null) return;
     const missing = missingPagesOf({ ...report, freePage });
     expect(missing?.find((page) => page.search === freePage.target.keyword)?.holder ?? null).toBe(freePage.beats);

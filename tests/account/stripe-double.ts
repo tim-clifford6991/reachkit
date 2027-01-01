@@ -46,6 +46,8 @@ export interface StripeDoubleState {
   paidFor: Map<string, string>;
   /** The end of the period that intent's invoice bought; now where a case names none. */
   paidTo: Map<string, Date>;
+  /** The payment intents that paid for a name's year, which no subscription holds. */
+  nameYears: Set<string>;
   invoicePaymentsError: Error | null;
   invoiceListError: Error | null;
   /** Each subscription's paid invoices, newest first, as `invoices.list` reads them. */
@@ -87,6 +89,7 @@ export function newStripeDouble(): StripeDoubleState {
     refundsCreated: [],
     paidFor: new Map([["pi_ch_1", "sub_1"]]),
     paidTo: new Map(),
+    nameYears: new Set(),
     invoicePaymentsError: null,
     invoiceListError: null,
     paidInvoices: new Map(),
@@ -160,6 +163,7 @@ export const stripeErrors = {
   connection: (): Error => new Stripe.errors.StripeConnectionError({ message: "An error occurred with our connection to Stripe." }),
   unavailable: (): Error => new Stripe.errors.StripeAPIError({ message: "Service unavailable", statusCode: 503 }),
   rateLimited: (): Error => new Stripe.errors.StripeRateLimitError({ message: "Too many requests", statusCode: 429 }),
+  refused: (): Error => new Stripe.errors.StripePermissionError({ message: "The provided key does not have the required permissions.", statusCode: 403 }),
   disputed: (): Error =>
     new Stripe.errors.StripeInvalidRequestError({ message: "Charge is disputed.", code: "charge_disputed", statusCode: 400 }),
 };
@@ -275,6 +279,7 @@ export function stripeDouble(state: StripeDoubleState): Stripe {
     invoicePayments: {
       list: async (params: { payment: { payment_intent: string } }) => {
         raise(state.invoicePaymentsError);
+        if (state.nameYears.has(params.payment.payment_intent)) return { data: [{ invoice: { parent: null, metadata: { name_year: "2027" } } }] };
         const subscription = state.paidFor.get(params.payment.payment_intent);
         return { data: subscription === undefined ? [] : [{ invoice: { parent: { type: "subscription_details", subscription_details: { subscription } }, lines: invoiceLines(state.paidTo.get(params.payment.payment_intent) ?? new Date()) } }] };
       },

@@ -1,4 +1,4 @@
-// The account purge cannot stop half way: every table referring to a table it empties is emptied first, and nothing cascades. A date's one draft and the access gate's query, and the prune of re-score runs, run on the same full schema.
+// The account purge cannot stop half way: every table referring to a table it empties is emptied first, and nothing cascades. A date's one draft and the access gate's query run on the same full schema.
 import { beforeAll, expect, it, vi } from "vitest";
 import { stubEnv } from "../jobs/env-fixture";
 import { applyEnvFixture } from "../mail/env-fixture";
@@ -15,7 +15,7 @@ it("every table referring to a purged table is purged before it", () => {
     // The free report a site was bought from belongs to no site, so the purge never deletes that scan.
     "sites_provisioned_from_scan_id_fkey",
     // The purge clears the links from scans outside the account; its own scans go in one statement by site.
-    "scans_supersedes_scan_id_fkey", "scans_remeasure_of_fkey",
+    "scans_remeasure_of_fkey",
     // A merge names a page of the same site, and one statement deletes all of a site's pages.
     "publications_merged_into_fkey",
   ];
@@ -90,27 +90,6 @@ it("the access gate: the owner's account has access with its term over, a custom
     const [[owner], [paying]] = [cases[0]!, cases.at(-1)!];
     psql(["-v", "ON_ERROR_STOP=1", "-c", `update sites set is_test = true where id in ('${owner}', '${paying}');`]);
     expect([await hasActiveAccess(paying), await payingSitesAt(new Date())]).toEqual([true, counted - 1]);
-  } finally {
-    vi.unstubAllGlobals();
-    vi.unstubAllEnvs();
-  }
-});
-it("the daily prune of re-score runs keeps the newest, one not finished, the guard's count and the deployed derivation's, however old", async () => {
-  psql(["-v", "ON_ERROR_STOP=1", "-c", `insert into rescore_runs (summary, requested_at, finished_at, derivation, scans_unreadable) values ${[
-    ["deployed", 90, "here", 0], ["gone", 80, "old", 0], ["unfinished", 70, "old", null], ["counted", 60, "old", 0], ["gone too", 50, "old", null], ["newest", 40, "old", null],
-  ].map(([name, days, derivation, unreadable]) => `('${name}', now() - interval '${days} days', ${name === "unfinished" ? "null" : "now()"}, '${derivation}', ${unreadable})`).join(", ")};`]);
-  reloadRestSchema();
-  const left = () => psqlRows("select summary from rescore_runs order by summary;").flat();
-  stubEnv(false);
-  vi.stubEnv("SUPABASE_URL", REST_URL);
-  vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", SERVICE_ROLE_KEY);
-  vi.stubGlobal("fetch", loopbackFetch);
-  try {
-    const { rescoreRunsPrune } = await import("@/lib/scan/derivation");
-    await rescoreRunsPrune(new Date(), "here", false);
-    expect(left()).toHaveLength(6);
-    await vi.waitFor(() => rescoreRunsPrune(new Date(), "here", true), { timeout: 10_000, interval: 250 });
-    expect(left()).toEqual(["counted", "deployed", "newest", "unfinished"]);
   } finally {
     vi.unstubAllGlobals();
     vi.unstubAllEnvs();

@@ -1,6 +1,6 @@
-// Writes the page with the paid pipeline's own writer, checks and one fix call, from the site's own words alone. Nothing here
+// Writes the page with the paid pipeline's own writer, checks, from the site's own words alone. Nothing here
 // reaches the drafts table: the row lives in memory and is handed back for whoever keeps it.
-import { FIRST_PAGE, KNOWLEDGE_BASE } from "@/lib/config/constants";
+import { FIRST_PAGE, KNOWLEDGE_BASE, PIPELINE } from "@/lib/config/constants";
 import type { CostContext } from "@/lib/costs";
 import { modelInstruction } from "@/lib/locale/language";
 import { siteLinkTargets, urlKey, UTILITY_RE, type LinkTarget } from "@/lib/generate/links/select";
@@ -10,6 +10,7 @@ import type { ContextPack } from "@/lib/generate/pipeline/pack";
 import type { PageParts } from "@/lib/generate/pipeline/write";
 import { demoStatements } from "@/lib/generate/rules/demo";
 import { renderOf } from "@/lib/generate/rules/text";
+import type { RuleFailure } from "@/lib/generate/rules/types";
 import { storeScope, type DraftRow, type GenerateStore } from "@/lib/generate/store";
 import { chooseVoice } from "@/lib/generate/voice/register";
 import { measured } from "@/lib/measure/measured";
@@ -107,10 +108,16 @@ function memoryStore(onWritten: () => Promise<void>): Pick<GenerateStore, "inser
   };
 }
 
+/** Whether the claims check answered of a page that was checked. */
+function judgedOf(row: DraftRow | null): boolean {
+  const { checks } = (row?.meta ?? {}) as { checks?: { asked?: string[] } };
+  return checks === undefined || checks.asked?.includes("fit_claim") === true;
+}
+
 export type Written = Pick<FirstPage, "title" | "description" | "bodyMarkdown" | "facts" | "missing" | "writtenAt" | "draft">;
 
 /** The page, checked, or how its making ended. `unjudged`: the claims check never answered, so the page is not held to it. */
-export async function writeFirstPage(c: CostContext, a: { scanId: string; site: SiteRead; chosen: Chosen; brief: Brief; onWritten: () => Promise<void> }): Promise<{ page: Written } | { outcome: Extract<GenerateOutcome, { ok: false }> } | { unjudged: true }> {
+export async function writeFirstPage(c: CostContext, a: { scanId: string; site: SiteRead; chosen: Chosen; brief: Brief; startedAt: number; onWritten: () => Promise<void> }): Promise<{ page: Written } | { outcome: Extract<GenerateOutcome, { ok: false }> } | { unjudged: true }> {
   const { site, chosen, brief: { pack, links } } = a;
   const at = new Date(pack.builtAt);
   const volume = measured(0, at);
@@ -121,7 +128,7 @@ export async function writeFirstPage(c: CostContext, a: { scanId: string; site: 
   } as unknown as Opportunity;
   const textOf = new Map(site.pages.map((page) => [page.url, page.text]));
   const store = memoryStore(a.onWritten);
-  const outcome = await storeScope.run(store as GenerateStore, () =>
+  const write = (refused?: readonly RuleFailure[]) => storeScope.run(store as GenerateStore, () =>
     generateDraft(c, {
       siteId: NO_SITE,
       opportunity,
@@ -133,11 +140,18 @@ export async function writeFirstPage(c: CostContext, a: { scanId: string; site: 
       adds: async () => null,
       links,
       demoPhrases: demoStatements(site.examples),
+      ...(refused === undefined ? {} : { refused }),
     })
   );
+  const first = await write();
+  // A refused page is asked for once more, with why, from what is left of its own cents.
+  const again = !first.ok && first.reason === "rules" && judgedOf(await store.draftById(NO_SITE));
+  // With no time left in this run, the next one finds the first draft in the ledger and asks then.
+  if (again && Date.now() - a.startedAt >= PIPELINE.writeAgainBeforeMs) return { unjudged: true };
+  const outcome = again ? await write(first.failed) : first;
   const row = await store.draftById(NO_SITE);
-  const meta = (row?.meta ?? {}) as { description?: string; checks?: { asked?: string[] }; first?: PageParts["first"] } & Record<string, unknown>;
-  if (meta.checks !== undefined && meta.checks.asked?.includes("fit_claim") !== true) return { unjudged: true };
+  const meta = (row?.meta ?? {}) as { description?: string; first?: PageParts["first"] } & Record<string, unknown>;
+  if (!judgedOf(row)) return { unjudged: true };
   if (!outcome.ok) return { outcome };
   if (row === null) throw new Error("A page that passed has no row.");
   const body = row.body_md!;

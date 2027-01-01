@@ -4,7 +4,7 @@
 // title, the one written line, the plain anchor home, the same test id.
 //
 // **The way out is the product's front door.** Every other mount offers a
-// control that belongs to where the reader was — the scan field on a public
+// control that belongs to where the reader was — the free page on a public
 // address, the Overview inside the app — and this one cannot: it renders
 // outside both groups, with no chrome, and it is reached when the root
 // layout itself could not be rendered, so it must assume nothing about what

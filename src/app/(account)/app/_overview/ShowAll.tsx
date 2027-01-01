@@ -1,6 +1,6 @@
 // SPEC §4 *Overview's four tiles* — the foot of a detail's list. Every row is
 // drawn (`rowClass`), so it is not shown where every row already fits, and
-// pressing it writes `?all=true` so a reload keeps the rest; `shallow` where the client draws the rows.
+// pressing it writes `?all=true` so a reload keeps the rest.
 "use client";
 
 import type React from "react";
@@ -8,10 +8,10 @@ import { useQueryStates } from "nuqs";
 import { ROWS, SHOW_ALL } from "./frame";
 import { useWritable } from "../_shell/writable";
 
-export function ShowAll(p: { total: number; label: string; shallow?: boolean }): React.JSX.Element | null {
-  const [{ all }, set] = useQueryStates(SHOW_ALL, { shallow: p.shallow === true });
-  // The static demo already draws every row its server lists; only a list the client draws can show more there.
-  const drawn = useWritable() || p.shallow === true;
+export function ShowAll(p: { total: number; label: string }): React.JSX.Element | null {
+  const [{ all }, set] = useQueryStates(SHOW_ALL, { shallow: false });
+  // The static demo already draws every row its server lists.
+  const drawn = useWritable();
   if (all || p.total <= ROWS.below || !drawn) return null;
   return (
     <button

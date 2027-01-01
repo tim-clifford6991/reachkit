@@ -1,4 +1,4 @@
-// One site's September as the calendar's store reads it: every stage, both weekend days, and an instruction's empty date.
+// One site's September as the calendar's store reads it: every stage, both weekend days, and an empty date.
 import { measured } from "@/lib/measure/measured";
 import type { CalendarFacts, DraftOnDay } from "@/app/(account)/app/calendar/month";
 import type { PlanHeadFacts } from "@/app/(account)/app/calendar/provider";
@@ -25,9 +25,8 @@ const DRAFTS = Object.entries(SCHEDULE).map(([day, state]): DraftOnDay => ({
   title: `Page for ${day}`,
   state,
   scheduledFor: day,
-  why: { search: "crm pricing", askedAs: "What does a CRM cost?", bestRival: { domain: "capterra.com", position: measured(2, AT) }, youStand: measured(14, AT), doneWhen: "In the top 20", winnability: "winnable", volume: measured(90, AT), difficulty: measured(12, AT), ceiling: 36, engines: [] },
+  why: { search: "crm pricing", bestRival: { domain: "capterra.com", position: measured(2, AT) }, youStand: measured(14, AT), volume: measured(90, AT), engines: [] },
   liveUrl: state === "published" ? `https://content.example.com/${day}` : null,
-  vetoDeadline: state === "in_review" ? new Date("2026-09-16T14:00:00Z") : null,
   publishAt: null,
   ...(state === "unpublished" || state === "skipped" ? { ended: { kind: "stopped", on: day } } : {}),
   needsYou: state === "needs_attention" ? { kind: "live_edit" } : null,
@@ -39,13 +38,9 @@ const DRAFTS = Object.entries(SCHEDULE).map(([day, state]): DraftOnDay => ({
 export const FIXTURE_CALENDAR_FACTS: CalendarFacts = Object.freeze({
   timeZone: "America/New_York",
   now: new Date("2026-09-15T14:00:00Z"),
-  stop: null,
   drafts: DRAFTS,
   spares: ["crm onboarding checklist", "crm for freelancers"],
-  instructions: { "2026-09-19": "noindex_pages" as const },
-  stoppedDays: ["2026-09-13"],
   heldDays: [],
-  destination: { kind: "hosted" as const, healthy: true },
   customerChangeHoldsPages: null,
   unusedSupply: 2,
   supplyMeasured: true,

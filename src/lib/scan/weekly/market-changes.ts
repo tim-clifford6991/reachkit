@@ -4,7 +4,7 @@
 // and the judgement holds it to be in the market; each is read for claims, so nothing is
 // speculated. The week's row is inserted before any spend, so a second run of the week buys
 // nothing.
-import { CACHE_WINDOWS_D, RESEARCH } from "@/lib/config/constants";
+import { CACHE_WINDOWS_D, RESEARCH, WEEK_AFTER_C } from "@/lib/config/constants";
 import { withCostContext, type CostContext } from "@/lib/costs";
 import { DRAFT_POLICY_VERSION } from "@/lib/generate/cost";
 import { readClaims } from "@/lib/generate/pipeline/claims-read";
@@ -158,7 +158,7 @@ export async function buyMarketChanges(
   const pages = [...kept.flatMap(({ story }) => story.slice(0, MARKET_CHANGES.sources)), ...kept.flatMap(({ story }) => story.slice(MARKET_CHANGES.sources))];
   for (let at = 0; at < pages.length && !c.capHit(); at += perCall) {
     facts.push(...(await readClaims(c, pages.slice(at, at + perCall).map((page) => ({ ...page, kind: "recent" as const })), {
-      locale: a.locale, search: a.market.category, rivals: [], today: a.today, siteId: a.siteId, calls: 1, onLost: () => void (lost = true),
+      locale: a.locale, search: a.market.category, rivals: [], today: a.today, calls: 1, onLost: () => void (lost = true),
     })));
   }
   return told(kept.flatMap(({ story, names, weak, fate }) => {
@@ -194,7 +194,7 @@ async function recordWeek(a: { scanId: string; siteId: string; weekStart: string
   if (site === null || report === null) return null;
   const market = siteWritingMarket({ category: site.category, rivals: site.competitors, market: site.stored }, report);
   const notOurs = new Set([site.domain, ...site.competitors, ...market.concluded.map((rival) => rival.domain)].flatMap((host) => registrableDomain(host) ?? []));
-  const found = await withCostContext({ scanId: a.scanId, cap: "WEEK", policyVersion: DRAFT_POLICY_VERSION, rollUp: "none", activity: "weekly" }, (c) =>
+  const found = await withCostContext({ scanId: a.scanId, cap: "WEEK", policyVersion: DRAFT_POLICY_VERSION, rollUp: "none", activity: "weekly", holdBackCents: WEEK_AFTER_C }, (c) =>
     buyMarketChanges(c, { siteId: a.siteId, locale, terms: newsQueries(site.stored, market.category), notOurs, market, today: a.now })
   );
   return storeWeek(a, found);

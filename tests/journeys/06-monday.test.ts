@@ -129,7 +129,8 @@ const HOME_HTML = `<!doctype html><html><head><title>Acme</title></head><body>
      week ahead ship 20% more on time, on our 2026 benchmark of 900 studios.</p>
 </body></html>`;
 
-vi.mock("@/lib/egress/safe-fetch", () => ({
+vi.mock("@/lib/egress/safe-fetch", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
   resolveAddress: async () => ({ kind: "resolved", address: "93.184.216.34", family: 4 }),
   safeFetch: async (url: string): Promise<FetchOutcome> => ({
     ok: true,
@@ -286,10 +287,9 @@ interface ScanRow {
   tier: string;
   week_start: string | null;
   status: string;
+  cost_cents: number;
   report: unknown;
-  /** #181's stamp: when the digest for this site-week was accepted by the
-   *  send seam. Null until it was — including for a send the seam refused,
-   *  which is what leaves the week open for the next tick. */
+  /** When the digest for this site-week was accepted; null leaves the week open for the next tick. */
   digest_sent_at?: string | null;
 }
 
@@ -302,14 +302,13 @@ let scans: ScanRow[] = [];
 /** Every status written to a scan row, in order: claims, stores and updates. */
 let statusWrites: string[] = [];
 
-
 /** The two tables this journey's own reads and writes go through. */
 function answerQuery(query: DbQuery): unknown[] | typeof UNIQUE_VIOLATION | null {
   if (query.table === "sites") {
     const filters = new Map(query.filters);
-    // `sitesWithAZone` asks for the ones that have stated a zone; the
-    // predicate is `not('timezone','is',null)`, which the builder above
-    // records as no filter, so it is applied here.
+    // What a pass concludes of the site stays on its row, so a retried step finds it there.
+    if (query.verb === "update") for (const site of sites.filter((row) => filters.get("id") === row.id)) Object.assign(site, query.values);
+    // `sitesWithAZone` asks for a stated zone, which the builder records as no filter.
     return sites
       .filter((site) => site.timezone !== null)
       .filter((site) => !filters.has("id") || filters.get("id") === site.id);
@@ -338,6 +337,7 @@ function answerQuery(query: DbQuery): unknown[] | typeof UNIQUE_VIOLATION | null
       week_start: (values.week_start as string | null) ?? null,
       digest_sent_at: (values.digest_sent_at as string | null) ?? null,
       status: String(values.status ?? "running"),
+      cost_cents: 0,
       report: null,
     });
     return [{ id: values.id }];
@@ -380,7 +380,7 @@ function answerQuery(query: DbQuery): unknown[] | typeof UNIQUE_VIOLATION | null
 
 const { CAPS, TRACKED_QUESTIONS_MAX } = await import("../../src/lib/config/constants");
 const weekly = await import("../../src/lib/scan/weekly");
-const { isWeeklyDue } = await import("../../src/lib/scan/weekly/week");
+const { isWeeklyDue, weekKey } = await import("../../src/lib/scan/weekly/week");
 const { supabaseBillingStore } = await import("../../src/lib/account/billing");
 const { payingStore } = await import("../account/billing/memory-store");
 const verdicts = await import("../../src/lib/opportunities/verdicts");
@@ -391,7 +391,6 @@ const { sendWeeklyDigest } = await import("../../src/lib/mail/weekly");
 const { copy } = await import("../../src/lib/presentation/copy");
 const { COPY, slotsOf } = await import("../../src/lib/presentation/copy/registry");
 const { escapeHtml } = await import("../mail/escape");
-const { measured } = await import("../../src/lib/measure/measured");
 const { __setVendorTransportForTesting } = await import("../mail/resend-stub");
 
 const opportunityDoubles = await import("../opportunities/memory-store");
@@ -426,7 +425,7 @@ beforeEach(() => {
   scans = [];
   statusWrites = [];
 
-  opportunities = opportunityDoubles.newMemoryState({ now: MONDAY, profile: PROFILE_ANSWER });
+  opportunities = opportunityDoubles.newMemoryState({ now: MONDAY });
   setOpportunityStore(opportunityDoubles.memoryStore(opportunities));
 
   // Everyone pays: the flow under test is Monday's, not billing's.
@@ -598,7 +597,7 @@ describe("Monday: the week is re-measured, judged, and told (JN-005)", () => {
   it("a pass reads Search Console before its supply, and one whose supply throws fails that step alone, owes its mail, and tells no failure", async () => {
     const told = () => db.queries.filter((q) => (q.table === "ops_events" && q.verb === "insert" && JSON.stringify(q.values).includes("weekly-failed")) || (q.table === "scans" && q.verb === "update" && q.values?.status === "failed"));
     db.answer = (q) => (["domain_blocks", "fetches"].includes(q.table) ? [] : null);
-    setOpportunityStore({ ...opportunityDoubles.memoryStore(opportunities), hostedHostFor: () => Promise.reject(new Error("supply")) });
+    setOpportunityStore({ ...opportunityDoubles.memoryStore(opportunities), inventoryFor: () => Promise.reject(new Error("supply")) });
     const { startWeeklyScan } = await import("../../src/jobs/weekly-refresh"), report = () => db.rpcCalls.find((c) => c.fn === "store_current_report")?.args.p_report;
     // The journey's scans row keeps no report, so the supply step reads the stored one; the owed mail is a step called, not a write.
     const ran: string[] = [], once = async <T,>(name: string, body: () => Promise<T>) => (ran.push(name), name.startsWith("mail-owed-") ? (null as T) : name.startsWith("supply-") ? ((scans.at(-1)!.report = report()), body()) : body());
@@ -624,7 +623,7 @@ describe("Monday: the week is re-measured, judged, and told (JN-005)", () => {
       expect(after.measuredAt).toBeInstanceOf(Date);
       if (after.kind === "partial") {
         // Every part it names is a section the blob says was not measured; a measured zero is a measurement and appears in no part.
-        for (const part of after.unmeasured) expect(["on_page", "market", "rivals", "score", "ai_answers", "rankings"]).toContain(part);
+        for (const part of after.unmeasured) expect(["on_page", "market", "rivals", "ai_answers", "rankings"]).toContain(part);
       }
     },
     JOURNEY_TIMEOUT_MS
@@ -710,9 +709,9 @@ describe("Monday: the week is re-measured, judged, and told (JN-005)", () => {
     JOURNEY_TIMEOUT_MS
   );
 
-  it("a profile call the model never answers is asked once more, so one timeout does not leave the week without a market", async () => {
+  it("a brief the model never answers is asked once more, so one timeout does not leave the week without a market", async () => {
     let timeouts = 1;
-    modelCalls.push = (input: string) => { if (input.includes('"home"') && timeouts-- > 0) throw new Error("Request timed out."); return Array.prototype.push.call(modelCalls, input); };
+    modelCalls.push = (input: string) => { if (input.includes('"evidence"') && timeouts-- > 0) throw new Error("Request timed out."); return Array.prototype.push.call(modelCalls, input); };
     const outcome = await measureTheWeek().finally(() => delete (modelCalls as { push?: unknown }).push);
     const report = readStoredReport(JSON.parse(JSON.stringify(db.rpcCalls.find((call) => call.fn === "store_current_report")?.args.p_report)));
     expect([outcome.ran && outcome.status !== "failed", report.market.kind]).toEqual([true, "measured"]);
@@ -720,7 +719,7 @@ describe("Monday: the week is re-measured, judged, and told (JN-005)", () => {
 
   it("the digest is told once", async () => {
     // Through the sender the tick calls: the row `claimWeek` writes, with no report, reads back as a partial week, which still sends.
-    scans.push({ id: "scan-told", site_id: SITE_ID, tier: "weekly", week_start: "2026-08-31", status: "done", report: null, digest_sent_at: null });
+    scans.push({ id: "scan-told", site_id: SITE_ID, tier: "weekly", week_start: "2026-08-31", status: "done", cost_cents: 0, report: null, digest_sent_at: null });
 
     // The digest's lines are written, so the mail composes: the vendor is handed it once, and the week is stamped so the next tick does not tell it again.
     for (const key of DIGEST_KEYS) expect(COPY[key].trim(), key).not.toBe("");
@@ -751,7 +750,7 @@ describe("Monday: the week is re-measured, judged, and told (JN-005)", () => {
       payloads.push(payload);
       return { status: 200, headers: {}, body: JSON.stringify({ id: "resend-1" }) };
     });
-    const mail = buildWeekly({ greeting: { name: null, week: 1, business: "acme.example" }, did: { at: MONDAY, pages: [] }, next: measured([], MONDAY) });
+    const mail = buildWeekly({ greeting: { name: null, week: 1, business: "acme.example" }, did: { at: MONDAY, pages: [] }, next: [] });
     const sent = await sendEmail({ event: "e",
       kind: "weekly",
       to: "founder@acme.example",
@@ -770,19 +769,19 @@ describe("Monday: the week is re-measured, judged, and told (JN-005)", () => {
       expect(delivered.text, key).toContain(COPY[key]);
       expect(delivered.html, key).toContain(escapeHtml(COPY[key]));
     }
-    expect((await import("../../src/lib/mail/blocks/text")).renderBlocksText(buildWeekly({ greeting: { name: null, week: 1, business: "acme.example" }, did: { at: MONDAY, pages: [{ search: "gantt charts", liveUrl: `https://${DOMAIN}/gantt`, update: false }] }, next: measured([], MONDAY) }).blocks).text, "a page's kind is on its own row's line").toContain(`gantt charts (New page): https://${DOMAIN}/gantt`);
+    expect((await import("../../src/lib/mail/blocks/text")).renderBlocksText(buildWeekly({ greeting: { name: null, week: 1, business: "acme.example" }, did: { at: MONDAY, pages: [{ search: "gantt charts", liveUrl: `https://${DOMAIN}/gantt`, update: false }] }, next: [] }).blocks).text, "a page's kind is on its own row's line").toContain(`gantt charts (New page): https://${DOMAIN}/gantt`);
   });
 
   it("one instant is two customer-weeks, each keyed in the site's own zone", async () => {
     // The idempotency key the partial unique index makes unrepresentable
     // twice is `(site, week start)`, and the week start is the site's own.
     expect(
-      weekly.weekKey({
+      weekKey({
         siteId: SITE_ID,
         weekStart: weekly.weekStartFor({ at: ACROSS_THE_LINE, zone: FAR_ZONE }),
       })
     ).not.toBe(
-      weekly.weekKey({
+      weekKey({
         siteId: SITE_ID,
         weekStart: weekly.weekStartFor({ at: ACROSS_THE_LINE, zone: ZONE }),
       })

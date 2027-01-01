@@ -7,7 +7,7 @@
 import type React from "react";
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
-import { formatTime } from "./format";
+import { formatTime } from "@/lib/presentation/format";
 import { useWritable } from "./writable";
 import { fill } from "@/lib/presentation/copy/fill";
 import type { PassWords } from "./words";

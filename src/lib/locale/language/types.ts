@@ -6,7 +6,7 @@ import type { Language } from "../locales";
 /**
  * The words a search's shape is read by, each a regular-expression
  * alternation over lower-case text with its punctuation taken out. A shape
- * is recognised in every language at once (`./shapes.ts`), so a word listed
+ * is recognised in every language at once, so a word listed
  * here must not be an everyday word of another supported language.
  * A `…Start` entry matches at the start of the search only.
  */
@@ -51,8 +51,6 @@ export interface ShapeWords {
   /** A buyer or a search named as a business, and as a person at home. */
   tradeBuyers: string;
   homeBuyers: string;
-  /** A result that sells a service by the engagement: an agency, a consultancy, a list of either. */
-  agency: string;
   /** A question about a word itself — its meaning, a synonym, how it is said: another sense than a
    * product's name. */
   wordSense: string;
@@ -95,14 +93,6 @@ export type PageKind =
   | "legal" | "contact" | "pricing" | "about" | "blog" | "features" | "product"
   | "docs" | "changelog" | "customers" | "reviews" | "book" | "quote";
 
-/** One turn of phrase a model reaches for, as the prose check counts it. */
-export interface TellPhrase {
-  pattern: string;
-  re: RegExp;
-  /** A single word, counted with the rest and never a construction a page repeats. */
-  word?: true;
-}
-
 export interface LanguagePack {
   language: Language;
   /** Where a noun keeps its capital mid-sentence, which the English sentence-case repair would lower: the polite
@@ -110,13 +100,6 @@ export interface LanguagePack {
   nounCapitals?: { polite: RegExp };
   /** Where one word can name a whole market ("Buchhaltungssoftware"), as nouns are joined. */
   joinsWords?: true;
-  /** The habits a reader knows a generated page by (SPEC §7). */
-  machine: {
-    /** What the prose check counts. */
-    tells: readonly TellPhrase[];
-    /** The same habits, as the writer is told to avoid them. */
-    avoid: readonly string[];
-  };
   /** The path words and the headings a site in this language names its own
    *  pages by, beside the English ones every site may use. */
   pages: {
@@ -215,7 +198,7 @@ export interface LanguagePack {
     answersSource(date: string): string;
     rankedSource(date: string): string;
   };
-  /** How a sentence opens that leans on the one before it, lower case (`standalone_lead`). */
+  /** How a sentence opens that leans on the one before it, lower case (`rules/standalone.ts`). */
   backReferences: readonly string[];
   /** Where a sentence opens on things the one before it named: "Ask for each of these…", „Fragen Sie nach jedem davon…“. */
   pointsBack: RegExp;

@@ -50,7 +50,7 @@ async function ask(cached: boolean): Promise<Measured<import("../../src/lib/vend
 }
 
 function question(n: number): QuestionView {
-  return { id: `q${n}`, text: `Question ${n}?`, phrasing: "template", search: { keyword: `k${n}`, volume: 100 } };
+  return { id: `q${n}`, text: `Question ${n}?`, search: { keyword: `k${n}`, volume: 100 } };
 }
 
 function serpReusedAt(iso: string | undefined): Measured<MarketSerp> {

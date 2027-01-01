@@ -13,12 +13,10 @@ import type { CanonicalDomain } from "../domain";
 import { readSiteReport } from "../report";
 import { attempt, failed, localeOfPass, type StageArgs, withPurse } from "./sections";
 
-/** §6.6's sizing of the rivals the customer chose, buying their `ranked_keywords`@100 (§6.3). Only tiers whose `sizesRivals` says so:
- *  §6.4 never sizes per rival on the free path. a site the database does not hold is sized by what it has proven; `previous` carries an unmeasured rival
- *  forward with its earlier date and `current: false`, and its absence makes a rival `awaiting_deep_pass`. Every failure leaves the arm alone; never throws. */
+/** §6.6's sizing of the rivals the customer chose, buying their `ranked_keywords`@100 (§6.3). A site the database does not hold is sized by what it has proven; `previous` carries an unmeasured rival
+ *  forward with its earlier date and `current: false`. Every failure leaves the arm alone; never throws. */
 export async function sizeTrackedRivals(a: StageArgs): Promise<void> {
   const siteId = a.siteId;
-  if (!a.parameters.sizesRivals || siteId === undefined) return;
   // A thin market sized the rivals already inside `reading_your_market`: the same rows are never bought twice.
   if (a.sections.rivalRows !== null) return;
   const rivalRows = new Map<string, readonly RankedRow[]>();
@@ -31,7 +29,7 @@ export async function sizeTrackedRivals(a: StageArgs): Promise<void> {
   if (failed(rivals) || rivals === null) return;
 
   const measurement = a.sections.measurement;
-  const at = measurement === null ? a.startedAt : measurement.drivers.foundations.at;
+  const at = a.startedAt;
   const ownRanked = measurement === null ? 0 : ownSizeOf(measurement.ownRanked, a.sections.proven);
 
   const previous = await attempt("checking_your_presence", () => previousSizes({ siteId, domain: a.domain }));
@@ -43,29 +41,25 @@ export async function sizeTrackedRivals(a: StageArgs): Promise<void> {
       ownRanked,
       at,
       locale: localeOfPass(a),
-      // Absent, never `[]`: an empty array says "the last pass sized these
-      // and found none", which would make every rival here
-      // `added_since_last_sizing` instead of `awaiting_deep_pass`.
       ...(failed(previous) || previous === undefined ? {} : { previous }),
       onRows: (domain, rows) => {
         rivalRows.set(domain, rows);
       },
     })
   );
-  if (!failed(sized) && !a.bounds.abandoned()) a.sections.rivalSizes = sized;
+  if (!failed(sized)) a.sections.rivalSizes = sized;
 }
 
 /** The rivals of the questions this pass asked: winnability and the report's rival order read `sections.rivalSizes`, so an unsized top-ten domain
  *  is `undeterminable` and an unsized giant would outrank a reachable competitor. Candidates are the pass's own top tens (`serpRivalCandidates`),
- *  with no `previous`: an unmeasurable one says `budget_reached`. Domains sized this pass are skipped; one inside §6.4's 30-day window is served free from cache.
+ *  with no `previous`. Domains sized this pass are skipped; one inside §6.4's 30-day window is served free from cache.
  *  Spends from its own purse (`withPurse`, `SERP_RIVAL_SIZING`), net of the opportunity typing's reserve; never raises a cap or throws. */
 export async function sizeSerpRivals(a: StageArgs): Promise<void> {
   const { bounds, cost, sections } = a;
-  if (!a.parameters.sizesRivals) return;
   // The one purchase below an `await enter(...)` in this pipeline, so it
   // reads both ceilings itself: a pass the deadline has already ended does
   // not buy, and `score` still runs over what it has.
-  if (bounds.stopNow() !== null || bounds.abandoned()) return;
+  if (bounds.stopNow() !== null) return;
 
   const serps: MarketSerp[] = [];
   for (const serp of sections.serps as readonly Measured<MarketSerp>[]) {
@@ -85,7 +79,6 @@ export async function sizeSerpRivals(a: StageArgs): Promise<void> {
   // Of the top tens' domains, only those this market holds as on-market are sized, never a publisher, aggregator or excluded domain.
   // The market is the one this pass concluded, else the one the site holds.
   const market = sections.market ?? (await storedMarketOf(a.siteId));
-  if (bounds.abandoned()) return;
   const { inTopTens, domains: candidates } = serpDomainsToSize({
     serps,
     ownDomain: ownOf({ domain: a.domain, answersAt: sections.measurement?.answersAt }),
@@ -98,7 +91,7 @@ export async function sizeSerpRivals(a: StageArgs): Promise<void> {
   if (candidates.length === 0) return;
 
   const measurement = sections.measurement;
-  const at = measurement === null ? a.startedAt : measurement.drivers.foundations.at;
+  const at = a.startedAt;
   const ownRanked = measurement === null ? 0 : ownSizeOf(measurement.ownRanked, a.sections.proven);
   const purse = Math.min(
     SERP_RIVAL_SIZING.candidatesMax * PRICE_BOOK.RANKED_RIVAL_COST_C,
@@ -111,10 +104,9 @@ export async function sizeSerpRivals(a: StageArgs): Promise<void> {
       ownRanked,
       at,
       locale: localeOfPass(a),
-      neverSizedBecause: "budget_reached",
     })
   );
-  if (failed(sized) || sized.kind === "unmeasured" || bounds.abandoned()) return;
+  if (failed(sized) || sized.kind === "unmeasured") return;
   sections.rivalSizes = joinSizes(sections.rivalSizes, sized.value, at);
 }
 
@@ -143,8 +135,7 @@ function logSerpCandidates(candidates: number, alreadySized: number, inTopTens: 
 }
 
 /** The market a site holds, or `null` where none or unreadable: a pass that knows no market sizes no top-ten domain. */
-async function storedMarketOf(siteId: string | undefined): Promise<MarketConclusion | null> {
-  if (siteId === undefined) return null;
+async function storedMarketOf(siteId: string): Promise<MarketConclusion | null> {
   try {
     const { readSiteMarket } = await import("@/lib/market/infer/stored");
     return (await readSiteMarket(siteId))?.stored.current ?? null;

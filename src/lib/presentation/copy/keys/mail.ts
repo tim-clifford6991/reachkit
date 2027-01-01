@@ -35,12 +35,10 @@ export const MAIL_COPY = Object.freeze({
   "mail.section.rankings": "Google",
   "mail.section.ai_answers": "AI",
   "mail.section.rivals": "competitors",
-  "mail.section.score": "Visibility Score",
   "mail.unsubscribe.label": "Unsubscribe",
   // The pages behind the Monday mail's Unsubscribe and Pause publishing links.
   "unsubscribe.head": "Unsubscribed",
   "unsubscribe.done": "You won’t get this mail any more: {mail}. Turn it back on in Settings › Pages.",
-  "unsubscribe.changes.still": "Still sent",
   "unsubscribe.invalid": "That link isn’t valid, so nothing has changed. You can switch any ReachKit mail off in Settings › Pages.",
   "unsubscribe.unavailable": "That couldn’t go through just now, so nothing has changed. Try the link again in a few minutes, or switch the mail off in Settings › Pages.",
   "unsubscribe.settings": "Mail Settings",
@@ -55,28 +53,6 @@ export const MAIL_COPY = Object.freeze({
   "mail.optout.label": "Opt out of all follow-up mail",
 
   // Lead capture, the giveaway page and the nurture sequence (`BUILD.md` §4.2).
-  // The four `mail.firstPageUnavailable.<cause>` keys are named for the four `FirstPageFailure`
-  // members: `FIRST_PAGE_UNAVAILABLE_COPY` (`src/lib/mail/leads/giveaway.ts`) is a `Record` over
-  // that union, so a cause with no key of its own is a compile error.
-
-  // The page itself.
-  "mail.firstPage.subject": "Ready: your free page for {domain}",
-  "mail.firstPage.preheader": "Written from your own site, for a search no page of yours answers.",
-  "mail.firstPage.first_of_n": "It’s 1 of {pagesFound} pages your site is missing. We write the rest.",
-
-  // The message that closes the request when no page is coming, one line per cause.
-  "mail.firstPageUnavailable.subject": "No page for {domain} this time",
-  "mail.firstPageUnavailable.preheader": "Your report is ready, and your pages start when you do.",
-  "mail.firstPageUnavailable.no-page-to-write": "We had too little to write your free page from. Once you start, we research your market in depth.",
-  "mail.firstPageUnavailable.writing-failed": "We couldn’t write your page this time. Once you start, we plan your first week from a deeper look.",
-  "mail.firstPageUnavailable.writing-refused": "Your page failed our own checks, so we didn’t send it. No page goes live without passing them.",
-  "mail.firstPageUnavailable.delivery-failed": "We couldn’t get your page to you in time. Your free report stays online.",
-
-  // The three touches. One subject each; the touch is carried by the key, never by a conditional
-  // inside a template.
-  "mail.nurture.subject.1": "Your other missing pages",
-  "mail.nurture.subject.2": "{competitor}: linked in {n} AI answers",
-  "mail.nurture.subject.3": "Last note: pages done for you",
 
   // BUILD §4.3's setup reminder; the last three ask a stamped founder who is not live to connect.
   "mail.setupReminder.subject": "Finish setup for your first page",
@@ -106,12 +82,7 @@ export const MAIL_COPY = Object.freeze({
   "mail.webPerson.done": "Once it’s saved, you’re done. We tell them when it works.",
   "mail.reason.webPerson": "Someone at {domain} typed your address to send you this. We use it for nothing else.",
 
-  // What `POST /api/lead` answers with. The adapter maps each arm of `captureLead()` to one of
-  // these keys and never to a sentence of its own or a vendor payload.
-  "lead.accepted": "Check your inbox or spam: your report comes first, then your page. Start now and we put it live.",
   "lead.invalid_address": "That isn’t an email address. Try one like you@example.com.",
-  // Past a limit nothing is stored or sent, so the line promises nothing.
-  "lead.limited": "Too many requests today, so we sent nothing. Your report stays here; try again tomorrow.",
   "lead.unavailable": "We couldn’t save your email. Try again in a few minutes.",
 
   // The third arm of the opt-out page: the link is good and our store is not. Telling the reader
@@ -232,7 +203,6 @@ export const MAIL_COPY = Object.freeze({
   "mail.weekly.next.day.new.today": "{day} · New page · goes live today, {time}",
   "mail.weekly.next.day.new": "{day} · New page · goes live {date}, {time}",
   "mail.weekly.next.why": "Why: {reason}",
-  "mail.weekly.next.stop": "Stop This Page",
   "mail.weekly.next.edit": "Edit",
   "mail.weekly.next.all": "See All {n} in This Week",
   "mail.weekly.calm": "Nothing needs you this week.",
@@ -306,7 +276,6 @@ export const MAIL_COPY = Object.freeze({
   "mail.draftReady.fact.nobody": "nobody",
   "mail.draftReady.subject": "Your next page is ready",
   "mail.draftReady.first.subject": "Your first page is ready",
-  "mail.draftReady.stopAction": "Stop This Page",
 
   // BUILD §12's `published` mail.
   // **Three lines for three outcomes, and the last two must stay two.** `mail.published.not_found`
@@ -375,30 +344,12 @@ export const MAIL_COPY = Object.freeze({
   // address as a slot: `removal.address` is its one home in the product.
   "mail.reason.magicLink": "If you didn't ask for this, ignore it. Nothing changes.",
   "mail.reason.cameBack": "Sent once, because this email address was used to pay for ReachKit.",
-  "mail.reason.report": "Own this site and want the report taken down? Write to {address}.",
-  "mail.reason.firstPage": "Sent once, because you asked for it.",
   "mail.reason.draftReady": "Sent for each new page until your first Monday mail, unless you keep it on. Turn it off in Settings › Pages.",
   "mail.reason.published": "Sent once, when your first page goes live. Turn it off in Settings › Pages.",
   "mail.reason.weekly": "You get this one mail each Monday.",
   // SPEC §8 gives every mail a "why it arrived" line.
   "mail.reason.setupReminder": "Up to 3 reminders, until your first page is live.",
   "mail.reason.nurture": "Opt out of all follow-up: one link, every domain, for good.",
-
-  // The reader has just seen the score on screen, so the subject names who buyers find instead; `.led` where buyers find the reader too.
-  "mail.report.subject": "{domain}: buyers find {competitor}, not you",
-  "mail.report.subject.led": "AI links {competitor} more than you",
-  "mail.report.subject.scored": "{domain}: Visibility Score {score}, {band}",
-  "mail.report.subject.unmeasured": "{domain}: your free report",
-  "mail.report.preheader": "You’re on Google’s first page for {top10} of {searches} searches.",
-  "mail.report.preheader.page": "You’re on Google’s first page for {top10} of {searches} searches. Your free page comes next.",
-  "mail.report.google": "We checked {searches} searches your buyers make. You are on Google’s first page for {top10} of them.",
-  "mail.report.links": "Google’s AI answers link {competitor} {links} times, and you {ownLinks} times.",
-  "mail.report.links.once": "Google’s AI answers link {competitor} {links} times, and you once.",
-  "mail.report.missing": "No page of yours answers these:",
-  "mail.report.missing.one": "No page of yours answers this:",
-  "mail.report.missing.row": "{search} · {volume} searches a month",
-  "mail.report.page": "Next: your free page for “{search}”, in its own mail.",
-  "mail.report.action": "Open My Report",
 
   // The headings S20 gives these kinds; a page's own title travels in its frame.
   "mail.magicLink.heading": "Sign In to ReachKit",
@@ -422,9 +373,8 @@ export const MAIL_COPY = Object.freeze({
   // decides whether to look now, and the body is where the occasions differ.
   "mail.ops.spend-ceiling.subject": "Spend alert",
   "mail.ops.spend-ceiling.heading": "Spend Ceiling",
-  /** Reached the ceiling: free scanning is refused for the rest of the UTC
-   *  day and paid passes are holding. */
-  "mail.ops.spend-ceiling.reached": "Today’s spend has reached the daily ceiling. Free scanning is refused for the rest of the UTC day; paid passes are holding.",
+  /** Reached the ceiling: free pages are refused for the rest of the UTC day. */
+  "mail.ops.spend-ceiling.reached": "Today’s spend has reached the daily ceiling. Free pages are refused for the rest of the UTC day; paid passes are holding.",
   /** One site reached `CAPS.DAILY_SITE_C`, its own share of the day. The opposite news to `reached`:
    * the product is still serving everybody else, and the fact row names which site. */
   "mail.ops.spend-ceiling.site-reached": "One site has reached its own daily cap. Its paid calls are refused for the rest of the UTC day; every other site is unaffected and the product’s own ceiling is untouched.",
@@ -460,12 +410,11 @@ export const MAIL_COPY = Object.freeze({
   "mail.ops.incident.fact.cause": "Cause",
   "mail.ops.incident.untold-days-week": "These days had no page, and no alert went out for them. Each shows the site, the date and the recorded cause.",
   // What the week cost, on the same Monday digest.
-  "mail.ops.incident.costs-week": "What last week cost. Each site lists the average cost of one measurement and of one page written, stopped pages included, with how many there were. Free scans and smoke tests are counted apart.",
+  "mail.ops.incident.costs-week": "What last week cost. Each site lists the average cost of one measurement and of one page written, stopped pages included, with how many there were. Free first pages are counted apart.",
   "mail.ops.incident.fact.cost-measurement": "Cost per measurement",
   "mail.ops.incident.fact.cost-page": "Cost per page written",
   "mail.ops.incident.fact.cost-site": "Site total",
-  "mail.ops.incident.fact.cost-free-scans": "Free scans (total × count)",
-  "mail.ops.incident.fact.cost-smoke-tests": "Smoke tests (total × count)",
+  "mail.ops.incident.fact.cost-free-first-pages": "Free first pages (total × count)",
   "mail.ops.incident.fact.cost-total": "Week total, all spend",
   // The week's Google SERP reads that timed out.
   "mail.ops.incident.fact.serp-timeouts": "Google SERP reads that timed out (timed out / all)",

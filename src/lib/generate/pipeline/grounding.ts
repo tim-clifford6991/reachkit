@@ -17,10 +17,10 @@
 // passage still occurs there word for word — which it does by construction,
 // and would not if any later step rewrote it.
 //
-// **There is no fallback for the business fact.** A page stands on at least one passage of the
-// customer's own, and the model's knowledge is never a source: a site with no readable measured
-// text yields `no_fact`, and the day has no page. What a rival's page or a study says is the
-// *second* pool (SPEC §7, *Two pools of facts*) — read by `./research.ts`, cited beside the
+// **There is no fallback for the business fact.** What a page says of the business stands on a
+// passage of the customer's own, and the model's knowledge is never a source: a page with no such
+// passage stands on research alone and says nothing of the business. What a rival's page or a study
+// says is the *second* pool (SPEC §7, *Two pools of facts*) — read by `./research.ts`, cited beside the
 // sentence that uses it, and never a substitute for this one.
 //
 // **The report's measurements are business facts** (SPEC §7): what the latest complete report
@@ -214,8 +214,8 @@ export function fitFactRead<T extends { text: string; source: { kind: "page"; ur
  *  last (hard rule 1): the picker's horizon and filters choose new passages only. Undefined where the page no longer says
  *  it or the customer switched it off. */
 export async function recordedRead(siteId: string, recorded: { passage: string; url: string }, facts: readonly SourcedFact[] = []): Promise<SourcedFact | undefined> {
-  const { refusedPassages } = await import("../voice/confirmed"), today = facts.find((sourced) => sourced.fact.passage === recorded.passage);
-  if (today !== undefined || (await refusedPassages({ siteId })).includes(recorded.passage)) return today;
+  const { readBusinessEdits } = await import("@/lib/site-profile/business/edits"), today = facts.find((sourced) => sourced.fact.passage === recorded.passage);
+  if (today !== undefined || (await readBusinessEdits(siteId)).factsOff.includes(recorded.passage)) return today;
   const says = (page: MeasuredText | null) => page !== null && urlKey(page.url) === urlKey(recorded.url) && checkGrounding({ grounded: { ...recorded, readAt: page.measuredAt }, sourceText: page.text }) === null;
   const own = await readPageText(siteId, recorded.url), page = says(own) ? own : await readReportPage(siteId);
   return page === null || !says(page) ? undefined : { fact: { url: recorded.url, readAt: page.measuredAt, passage: recorded.passage }, sourceText: page.text, ...(page === own ? {} : { report: true as const }) };
@@ -308,7 +308,7 @@ export async function readDemoPhrases(a: { siteId: string }): Promise<string[]> 
 }
 
 /**
- * The same passages, minus the ones the customer switched off on Settings › Your business: a passage they refused is
+ * The same passages, minus the ones the customer switched off on a live page: a passage they refused is
  * never quoted. A pure filter: the caller reads the refusals once (`../voice/confirmed.ts`), so the writer, an edit,
  * the opportunities store and Settings put no database behind this module. `tests/build/grounding-callers.test.ts`
  * holds every quoting path to it.

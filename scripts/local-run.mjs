@@ -1,5 +1,5 @@
-// scripts/local-run.mjs — what `npm run panel`, `npm run pass` and `npm run free-scan` share:
-// a process that runs the product's own code live against the vendors, on
+// scripts/local-run.mjs — what the launchers share: the TypeScript loader,
+// and for `npm run panel` and `npm run pass` a process that runs the product's own code live against the vendors, on
 // the repository's own local database (`scripts/db-substrate/`), rebuilt from
 // `supabase/migrations`, holding no production key.
 //
@@ -49,10 +49,10 @@ export const NO_KEYS = {
 /** Bindings a shell may hold that would let the run reach a service. */
 export const NEVER = ["POSTHOG_API_KEY", "POSTHOG_HOST", "INNGEST_SIGNING_KEY", "INNGEST_EVENT_KEY", "VERCEL_API_TOKEN"];
 
-/** A recheck reads a stored run: it holds no key and names no database. */
+/** A recheck or a replay buys nothing: it holds no key and names no database. */
 export const NOTHING = { ANTHROPIC_API_KEY: "panel", DATAFORSEO_LOGIN: "panel", DATAFORSEO_PASSWORD: "panel", SUPABASE_URL: "http://127.0.0.1:9", SUPABASE_ANON_KEY: "panel", SUPABASE_SERVICE_ROLE_KEY: "panel" };
 
-/** The process's bindings: the vendors' keys (or none, for a recheck), the
+/** The process's bindings: the vendors' keys (or none), the
  *  bindings that reach nothing, and none that reach a service. */
 export function bindings(envFile) {
   Object.assign(process.env, NO_KEYS, envFile === null ? NOTHING : vendorKeys(envFile));
@@ -60,7 +60,7 @@ export function bindings(envFile) {
 }
 
 export function substrateUp(root) {
-  const out = execFileSync("bash", [path.join(root, "scripts/db-substrate/up.sh"), "--run"], {
+  const out = execFileSync("bash", [path.join(root, "scripts/db-substrate/up.sh")], {
     cwd: root,
     encoding: "utf8",
     stdio: ["ignore", "pipe", "inherit"],
@@ -84,7 +84,8 @@ export function substrateDown(root) {
 }
 
 /** A TypeScript module of the repository, loaded through its Vite with the
- *  `@/` alias, and the server to close after. */
+ *  `@/` alias, and the server to close after. A module aliased by name is
+ *  matched ahead of the `@/` rule. */
 export async function loadTs(root, file, alias = []) {
   const { createServer } = await import("vite");
   const server = await createServer({
@@ -93,7 +94,7 @@ export async function loadTs(root, file, alias = []) {
     appType: "custom",
     logLevel: "error",
     server: { middlewareMode: true, hmr: false, watch: null },
-    resolve: { alias: [{ find: /^@\//, replacement: `${path.join(root, "src")}/` }, ...alias] },
+    resolve: { alias: [...alias, { find: /^@\//, replacement: `${path.join(root, "src")}/` }] },
   });
   return { module: await server.ssrLoadModule(file), close: () => server.close() };
 }

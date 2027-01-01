@@ -1,31 +1,31 @@
 // BUILD §4.1: the screen's sections, built from the engine's own values, kept out of `store.ts` (a plain copy) and `run.ts` (an ordering of calls).
 // Nothing here measures: it re-shapes, filters and labels, and a missing input is `null` or an empty list, never a zero.
-import { AI_READER_AGENTS, AI_TRAINING_CRAWLERS, TRACKED_QUESTIONS_MAX } from "@/lib/config/constants";
+import { type AI_READER_AGENTS, AI_TRAINING_CRAWLERS, TRACKED_QUESTIONS_MAX } from "@/lib/config/constants";
 import { addressesOf, domainOf, ownOf, type Own } from "@/lib/host";
 import {
   cellForAnswer,
   engineColumns,
-  overviewCellFor,
   type AiAnswersCard,
   type BatteryAnswers,
   type EngineCell,
 } from "@/lib/market/questions/matrix";
 import { rivalsNamed } from "@/lib/market/prompts/answer";
-import type { Question } from "@/lib/market/questions/phrase";
+import type { Question } from "@/lib/market/questions/template";
 import type { MarketSet } from "@/lib/market/questions/market-set";
 import type { RivalCandidate } from "@/lib/market/rivals/derive";
 import { isOwnDomain, registrableDomain } from "@/lib/market/rivals/domains";
 import type { AccessRules } from "@/lib/egress/types";
+import { blockedAgents } from "@/lib/measure/drivers";
 import { measured, type Measured } from "@/lib/measure/measured";
+import { CONSOLE_READ } from "@/lib/measure/page-reading";
 import { outcomeOf } from "@/lib/measure/partition";
-import type { Verdict } from "@/lib/measure/verdict";
 import { isPlaceholder } from "@/lib/measure/placeholder";
 import { copy } from "@/lib/presentation/copy";
 import { fromStored } from "@/lib/presentation/generated";
 import { fromMarkdown } from "mdast-util-from-markdown";
 import { gfmTable } from "micromark-extension-gfm-table";
 import { gfmTableFromMarkdown } from "mdast-util-gfm-table";
-import type { MarketAiAnswer, MarketSerp } from "@/lib/market/views";
+import type { MarketAiAnswer } from "@/lib/market/views";
 import type { PageQuestionCandidate } from "@/lib/market/questions/tracked";
 import type {
   AiAnswersSection,
@@ -44,21 +44,6 @@ export function accessRulesOf({ origin, absent, disallowsAll, disallowedAgents }
   return { origin, absent, disallowsAll, disallowedAgents };
 }
 
-/** Whether a stored report still holds the raw robots rules. */
-export function holdsRawRules(stored: unknown): boolean {
-  return (stored as { robots?: { value?: { rules?: unknown } } } | null)?.robots?.value?.rules !== undefined;
-}
-
-/** A stored report without its raw rules, nor those of the original a re-score kept beside it. */
-export function withoutRawRules(stored: Record<string, unknown>): Record<string, unknown> {
-  const { robots, previous } = stored as { robots?: { value?: AccessRules }; previous?: Record<string, unknown> };
-  return {
-    ...stored,
-    ...(robots?.value === undefined ? {} : { robots: { ...robots, value: accessRulesOf(robots.value) } }),
-    ...(previous === undefined ? {} : { previous: withoutRawRules(previous) }),
-  };
-}
-
 /** Which AI readers the home document's access rules block, in the pinned
  *  list's own order. `Verdict.blockedReaders` is the *count* of exactly
  *  this list — one measurement, two readings, and the count is not
@@ -68,11 +53,7 @@ export function withoutRawRules(stored: Record<string, unknown>): Record<string,
 export function blockedAgentsOf(
   robots: Measured<AccessRules>
 ): readonly (typeof AI_READER_AGENTS)[number][] {
-  if (robots.kind === "unmeasured") return [];
-  const policy = robots.value;
-  if (policy.absent) return [];
-  if (policy.disallowsAll) return [...AI_READER_AGENTS];
-  return AI_READER_AGENTS.filter((token) => policy.disallowedAgents[token] === true);
+  return robots.kind === "unmeasured" ? [] : blockedAgents(robots.value);
 }
 
 /** The training crawlers the access rules turn away by name: a founder's choice, shown and never counted. A blanket `Disallow` names nobody. */
@@ -96,17 +77,12 @@ export function marketStands(report: { market: Measured<unknown> }): boolean {
   return report.market.kind !== "unmeasured";
 }
 
-/** A part is cut off when the pass stopped at one of its two ceilings with its market read: a retry reads the market back, so one with none could ask nothing. */
-export function cutByCeiling(report: { market: Measured<unknown>; stoppedReason: string | null }): boolean {
-  return marketStands(report) && (report.stoppedReason === "time_ceiling" || report.stoppedReason === "spend_ceiling");
-}
-
 /** One question as the screen stores it: numbered, the wording behind `GeneratedText` (reached only through `renderQuestion`), and no volume.
  *  The one place the screen's projection of the twelve is built, so the two never disagree. */
 function storedQuestionOf(question: Question, n: number): StoredQuestion {
   return {
     n,
-    wording: fromStored("questions.wording", question.text),
+    wording: fromStored(question.text),
     search: question.search.keyword,
   };
 }
@@ -173,40 +149,12 @@ function withRivals(
   });
 }
 
-type SerpRead = Measured<MarketSerp> | undefined;
-
-/** What a result's AI Overview said, for `withRivals`. */
-function overviewSaid(serp: SerpRead): { text?: string; citedDomains: readonly string[] } | undefined {
-  return serp === undefined || serp.kind === "unmeasured" ? undefined : { text: serp.value.aiOverview.text, citedDomains: serp.value.aiOverview.referenceDomains };
-}
-
-/** The result is bought for the page's own search, so its rows are kept for the page's place, not only its AI cell. */
-function organicOf(serp: SerpRead): PageQuestionRow["organic"] {
-  if (serp === undefined || serp.kind === "unmeasured") return null;
-  return serp.value.organic.flatMap((row) =>
-    typeof row.url === "string" && row.url !== "" ? [{ url: row.url, position: row.position, ...(row.title ? { title: row.title } : {}) }] : []
-  );
-}
-
-/** What a result or an answer read after the pass is read for. */
+/** What an answer read after the pass is read for. */
 export interface LateReading {
   ownDomain: Own;
   siteName: string | null;
   town?: string;
   rivals: readonly { name: string; domain: string }[] | null;
-}
-
-/** A stored page question with its Google result read after the pass: only what that result says changes, and the battery's columns stand. */
-export function withLateSerp(
-  row: PageQuestionRow,
-  serp: Measured<MarketSerp>,
-  a: LateReading
-): PageQuestionRow {
-  const cell = overviewCellFor(serp, a.ownDomain, a.siteName, a.town);
-  const engines = row.engines.map((engine) =>
-    engine.engine === "ai_overview" ? withRivals([{ engine: engine.engine, cell }], [overviewSaid(serp)], a.ownDomain, a.rivals)[0]! : engine
-  );
-  return { ...row, cell, engines, organic: organicOf(serp) };
 }
 
 /** A stored page question with one engine's answer read after the pass: only that column changes, and only where it held no answer. */
@@ -223,10 +171,9 @@ export function withLateAnswer(row: PageQuestionRow, engine: PromptEngine, answe
  *  It counts nothing: the score's AI Presence counts are `aiAnswers`', and a second set here would invite the wrong sum.
  *  Numbered on from the twelve, since the screen draws one list and the cap is on it. `null` where none were asked or retired, never an empty section. */
 export function pageQuestionsSectionOf(a: {
-  asked: readonly (PageQuestionCandidate & { depth: number })[];
+  asked: readonly PageQuestionCandidate[];
   /** One per asked question, in the order they were asked — the same
-   *  positional pairing `serps` and `battery` keep for the twelve. */
-  serps: readonly Measured<MarketSerp>[];
+   *  positional pairing `battery` keeps for the twelve. */
   battery: readonly BatteryAnswers[];
   retired: readonly RetiredPageQuestion[];
   /** How many questions the market itself contributed this week, so
@@ -246,14 +193,14 @@ export function pageQuestionsSectionOf(a: {
   const domain = registrableDomain(domainOf(a.ownDomain)) ?? domainOf(a.ownDomain);
   const ownDomain = ownOf({ domain, answersAt: addressesOf(a.ownDomain)[1] });
   const rows = a.asked.map((candidate, index): PageQuestionRow => {
-    const cell = overviewCellFor(a.serps[index], ownDomain, a.siteName ?? null, a.town);
-    const serp = a.serps[index];
+    // Said as Search Console's to read, so no later pass takes the page's Google result as still owed.
+    const cell: AnswerCell = { kind: "unmeasured", reason: "not_attempted", because: CONSOLE_READ };
     return {
       publicationId: candidate.publicationId,
       liveUrl: candidate.liveUrl,
       question: {
         n: a.selected + index + 1,
-        wording: fromStored("questions.wording", candidate.question),
+        wording: fromStored(candidate.question),
         search: candidate.search,
       },
       cell,
@@ -266,14 +213,12 @@ export function pageQuestionsSectionOf(a: {
           town: a.town,
         }),
         [
-          overviewSaid(serp),
+          undefined,
           ...[a.battery[index]?.aiMode, a.battery[index]?.chatgpt].map((m) => (m === undefined || m.kind === "unmeasured" ? undefined : m.value)),
         ],
         ownDomain,
         a.rivals ?? null
       ),
-      organic: organicOf(serp),
-      depth: candidate.depth,
     };
   });
 
@@ -373,11 +318,11 @@ export function answerQuoteOf(
   return null;
 }
 
-/** Whether a section or a factor of a stored report is missing. The twelve are a battery, not a section: they miss only when none was measured.
+/** Whether a section of a stored report is missing. The twelve are a battery, not a section: they miss only when none was measured.
  *  The late reads decide a stored pass's status again with this. */
 export function sectionMissingOf(
-  r: Pick<StoredReport, "ownRanked" | "market" | "questions" | "serps"> & { aiAnswers: unknown; presence: unknown; verdict: Pick<Verdict, "missing"> }
+  r: Pick<StoredReport, "onPage" | "ownRanked" | "market" | "questions" | "serps"> & { aiAnswers: unknown; presence: unknown }
 ): boolean {
   const noQuestionMeasured = r.serps.length > 0 && r.serps.every((serp) => serp.kind === "unmeasured");
-  return r.aiAnswers === null || r.presence === null || r.verdict.missing.length > 0 || !outcomeOf(r.ownRanked).read || r.market.kind === "unmeasured" || r.questions.kind === "unmeasured" || noQuestionMeasured;
+  return r.aiAnswers === null || r.presence === null || r.onPage.kind === "unmeasured" || !outcomeOf(r.ownRanked).read || r.market.kind === "unmeasured" || r.questions.kind === "unmeasured" || noQuestionMeasured;
 }

@@ -30,6 +30,8 @@ export interface BusinessUnderstanding {
 
 /** The customer's own corrections, as `site_profile_edits` holds them. */
 export interface UnderstandingEdits {
+  /** The name they gave the business. */
+  name?: string | undefined;
   job?: string | null;
   added?: { audienceTerms?: readonly string[]; vocabulary?: readonly string[] };
   removed?: { audienceTerms?: readonly string[]; vocabulary?: readonly string[] };

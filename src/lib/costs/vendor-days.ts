@@ -2,7 +2,7 @@
 //
 // The ledger's figures are the price book's estimate, and DataForSEO's own
 // charge where a response carried one. This is the vendors' side,
-// stored where the owner's cost page and `npm run costs` read it, and read by
+// stored for `npm run costs` (`docs/RUNBOOK.md` §8), and read by
 // `account/daily` with no owner step (`src/jobs/vendor-days.ts`):
 //
 //   * **DataForSEO, a day.** The balance and deposits are read just
@@ -10,7 +10,7 @@
 //     day's, deposits added back — so it is written the day after.
 //   * **Anthropic, a day.** The organisation's cost report, where the
 //     deployment holds `ANTHROPIC_ADMIN_KEY`. Without it no row is written
-//     and the page says AI spend is estimated.
+//     and AI spend stays our estimate.
 //   * **The fixed vendors, a month.** One row each for the month just
 //     closed. Stripe's is the fees on that month's balance transactions, in
 //     euro cents. Vercel, Supabase, the job platform and Resend report no bill this
@@ -29,8 +29,7 @@ import { dbAdmin } from "@/lib/db";
 import { everyRow } from "@/lib/db/rows";
 import { addDays } from "@/lib/scan/weekly/week";
 
-export const FIXED_VENDORS = ["vercel", "supabase", "jobs", "resend", "stripe"] as const;
-export type FixedVendor = (typeof FIXED_VENDORS)[number];
+const FIXED_VENDORS = ["vercel", "supabase", "jobs", "resend", "stripe"] as const;
 
 /** Anthropic's report is asked for today and the seven days before it, so
  *  a late correction to a closed day is taken too. */
@@ -48,7 +47,7 @@ export interface VendorDayRow {
   read_at: string;
 }
 
-export function utcDay(at: Date): string {
+function utcDay(at: Date): string {
   return at.toISOString().slice(0, 10);
 }
 
@@ -113,7 +112,6 @@ async function upsert(rows: readonly VendorDayRow[]): Promise<void> {
   if (error) throw new Error(`vendor_days: ${error.message}`);
 }
 
-const DASHBOARD = "https://app.dataforseo.com/";
 const SPEND_DAYS = 7;
 
 /** The days a balance lasts at the trailing week's spend, `null` where the
@@ -169,7 +167,7 @@ async function readUsage(day: string, now: Date): Promise<{ done: true } | { deg
       runwayOf(Number(opening.balance_cents), spend).low;
     if (runway.low && !toldToday) {
       const { reportIncident } = await import("@/lib/mail/ops");
-      await reportIncident({ occasion: "vendor-low", balanceCents: reading.balanceCents, daysLeft: runway.daysLeft, dashboard: DASHBOARD });
+      await reportIncident({ occasion: "vendor-low", balanceCents: reading.balanceCents, daysLeft: runway.daysLeft });
     }
   }
 

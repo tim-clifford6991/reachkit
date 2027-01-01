@@ -6,7 +6,7 @@
 // This layout awaits the session gate and the request's nonce, and nothing
 // else. Every part with a query behind it is a child of its own
 // `<Suspense>` boundary (`_shell/slots.tsx`), so the drawer, the brand, the
-// three menu items and the content well are in the **first server
+// menu items and the content well are in the **first server
 // response** and each part lands as it resolves. The shell is still read
 // once — `readShell` is `React.cache`d, so the slots share one query.
 //

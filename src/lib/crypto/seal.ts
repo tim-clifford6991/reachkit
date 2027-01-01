@@ -13,8 +13,8 @@ const VERSION = "v1";
 export interface Sealer {
   seal(value: unknown): string;
   unseal(sealed: string): unknown;
-  /** `resealed` is the value under the current root where it was sealed under the previous one, else `null`. */
-  open(sealed: string): { value: unknown; resealed: string | null };
+  /** The same value under the current key, where only the previous one still opens it; else `null`. */
+  reseal(sealed: string): string | null;
 }
 
 /** `label` is a literal, never composed: changing it makes every value sealed under it undecryptable. */
@@ -46,12 +46,18 @@ export function sealer(label: string, fail: (operation: "seal" | "unseal") => Er
     }
   }
   // `JSON.stringify` never yields the text `undefined`, so `undefined` here only ever means "this key did not open it".
-  function open(sealed: string): { value: unknown; resealed: string | null } {
-    for (const [index, key] of keysFor(label).entries()) {
+  function unseal(sealed: string): unknown {
+    for (const key of keysFor(label)) {
       const value = opened(sealed, key);
-      if (value !== undefined) return { value, resealed: index === 0 ? null : seal(value) };
+      if (value !== undefined) return value;
     }
     throw fail("unseal");
   }
-  return { seal, open, unseal: (sealed) => open(sealed).value };
+  function reseal(sealed: string): string | null {
+    const [current, ...older] = keysFor(label);
+    if (older.length === 0 || opened(sealed, current!) !== undefined) return null;
+    const value = older.map((key) => opened(sealed, key)).find((one) => one !== undefined);
+    return value === undefined ? null : seal(value);
+  }
+  return { seal, unseal, reseal };
 }

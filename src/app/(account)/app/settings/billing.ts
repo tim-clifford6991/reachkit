@@ -24,7 +24,7 @@
 // **There is no number here that came from a vendor, and no formatter that could make one.**
 import type { CopyKey } from "@/lib/presentation/copy";
 
-/** Whether the plan is running or has been cancelled. It selects which of `cancel` / `resume` the
+/** Whether the plan is running or has been cancelled. It selects what the
  * card offers. It is `users.cancelled_at` — the fact Stripe reported and this product recorded —
  * and never a comparison against the paid-through date: that date is the access gate, and a
  * cancelled customer inside their paid period still has access. */
@@ -57,9 +57,9 @@ export const UNREACHABLE_BILLING_KEYS = Object.freeze([
  *
  * Three statements for a billing surface that cannot be reached: that it cannot, that they may try
  * again, and one way to reach a person. A read that fails owes the customer the same three, so the
- * unreadable arm carries no plan state and no date rather than the fixture's.
+ * unreadable arm carries no plan state and no date.
  */
-export type BillingSummary = BillingCard | { readable: false; surfaceHref: string };
+export type BillingSummary = BillingCard | { readable: false };
 
 export interface BillingCard {
   readable: true;
@@ -73,14 +73,14 @@ export interface BillingCard {
   paymentFailed: boolean | null;
   /** The customer's own monthly amount from Stripe, "€49"; `null` where it could not be read, so no amount is drawn. */
   price: string | null;
+  /** The site's line, "€29" a month, for a business whose website we host; `null` for anyone else and once ended. */
+  site: string | null;
+  /** What Start Again sells a month today, every line of the ended subscription; `null` unless ended, and where Stripe could not be read. */
+  startPrice: string | null;
   /** A launch customer's start day and next check-in, written in the customer's zone; `null` for anyone else. */
   customerSince: string | null;
   /** The founder place held, or `null`; `late` where a launch customer started just after the last place went. */
   place: number | null;
   late: boolean;
   nextCheckIn: string | null;
-  /** The one destination: Stripe's own billing surface, where the card, the invoices, the billing
-   * address, the VAT number and cancelling are all done. Every billing control on the screen leads
-   * here. */
-  surfaceHref: string;
 }

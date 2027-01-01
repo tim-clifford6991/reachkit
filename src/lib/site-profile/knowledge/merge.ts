@@ -8,7 +8,9 @@
 // have said who buys from them, that outranks what a page was read to say.
 import { KNOWLEDGE_BASE } from "@/lib/config/constants";
 import { takenOut } from "../business/confirm";
+import type { BusinessEdits } from "../business/types";
 import { isBuyerQuestion, isSpecificAudience } from "./clean";
+import { ownOffer, same, type OwnFacts } from "./own";
 import { isNeverRead } from "./priority";
 import {
   KNOWLEDGE_LISTS,
@@ -23,12 +25,19 @@ import {
 
 const FOUNDER = { kind: "founder" } as const;
 
-/** Which list each answer joins. The byline is not an item: it is §7's. */
-const ANSWER_LIST = {
-  buyers: "audience",
-  asked: "questions",
-  result: "proof",
-} as const satisfies Partial<Record<keyof FounderAnswers, KnowledgeList>>;
+/** What the founder's own words add to each list, first in it. The byline is not an item: it is §7's. */
+function founderSays(name: KnowledgeList, answers: FounderAnswers, own: OwnFacts): string[] {
+  const asks = own.asks ?? [];
+  const wrong = stated(answers.wrong);
+  const said: Partial<Record<KnowledgeList, readonly (string | undefined)[]>> = {
+    audience: [answers.buyers],
+    questions: [answers.asked, ...asks.map((ask) => ask.question)],
+    // Named as a mistake, so no page states it as true.
+    proof: [answers.result, wrong === null ? undefined : `Customers often get this wrong before they buy: ${wrong}`, ...asks.flatMap((ask) => (ask.answer === undefined ? [] : [`${ask.question} ${ask.answer}`]))],
+    places: [own.place, own.area],
+  };
+  return (said[name] ?? []).flatMap((text) => stated(text) ?? []);
+}
 
 /** What a list keeps of a page's reading (`./clean.ts`), applied here too so a page read before the
  * rule is cleaned without a new read. The founder's answer is never judged. */
@@ -59,9 +68,15 @@ function union(a: readonly string[], b: readonly string[]): string[] {
   return unique([...a, ...b], (text) => text, KNOWLEDGE_BASE.PAGE_ITEMS * 2);
 }
 
-/** `removed` is the products the customer took out in Settings, which the pages still name. */
-export function knowledgeBase(a: { stored: StoredKnowledge; answers: FounderAnswers; removed?: readonly string[] | undefined }): KnowledgeBase {
+/** The base as one site's decisions leave it; `whole` keeps the read lines past the writer's limits, for the screen that lists them. */
+export const knowledgeOf = (stored: StoredKnowledge, edits: BusinessEdits, whole = false): KnowledgeBase =>
+  knowledgeBase({ whole, stored, answers: edits.answers, own: edits.own, removed: edits.removed.products, added: edits.added.products });
+
+/** `removed` is the products the customer took out, which the pages still name; `added`, those they put in. */
+export function knowledgeBase(a: { whole?: boolean; stored: StoredKnowledge; answers: FounderAnswers; own?: OwnFacts; removed?: readonly string[] | undefined; added?: readonly string[] | undefined }): KnowledgeBase {
   const removed = takenOut(a.removed);
+  const own = a.own ?? {};
+  const askedOff = takenOut(own.asksOff);
   // The pages in read order, the home page's links first. A reading stored
   // off a gallery or an account page before those were left unread is not used.
   const pages = a.stored.pages.filter((page) => !isNeverRead(page.url));
@@ -70,7 +85,8 @@ export function knowledgeBase(a: { stored: StoredKnowledge; answers: FounderAnsw
   // what later pages add to it is added.
   const offerings = new Map<string, Offering>();
   for (const page of pages) {
-    for (const read of page.reading.offerings) {
+    for (const offering of page.reading.offerings) {
+      const read = { ...offering, name: ownOffer(own, offering.name)?.name ?? offering.name };
       if (removed(read.name)) continue;
       const key = read.name.toLocaleLowerCase();
       const held = offerings.get(key);
@@ -88,22 +104,33 @@ export function knowledgeBase(a: { stored: StoredKnowledge; answers: FounderAnsw
     }
   }
 
+  // A price the business gave or took out is theirs, and a line that still gives the old one goes with it.
+  const priced = [...offerings.values()].map((offering): Offering => {
+    const price = ownOffer(own, offering.name)?.price;
+    if (price === undefined) return offering;
+    const kept = (texts: readonly string[]): string[] => texts.filter((text) => !offering.prices.some((old) => text.includes(old)));
+    return { ...offering, features: kept(offering.features), uses: kept(offering.uses), prices: price === "" ? [] : [price], source: price === "" ? offering.source : FOUNDER };
+  });
+  // Theirs come first, so no limit on what the pages name cuts them.
+  const theirs = unique([...(a.added ?? []), ...(own.offers ?? []).map((offer) => offer.name)].map((name) => name.trim()).filter((name) => name !== "" && !removed(name) && !priced.some((offering) => same(offering.name, name))), (name) => name, KNOWLEDGE_BASE.OFFERINGS).map((name): Offering => {
+    const price = ownOffer(own, name)?.price ?? "";
+    return { name, features: [], prices: price === "" ? [] : [price], uses: [], source: FOUNDER };
+  });
+
+  const touched = (offering: Offering): boolean => ownOffer(own, offering.name) !== undefined;
+
   const list = (name: KnowledgeList): KnowledgeItem[] => {
-    const answered = Object.entries(ANSWER_LIST).find(([, to]) => to === name)?.[0] as
-      | keyof typeof ANSWER_LIST
-      | undefined;
-    const founder = answered === undefined ? null : stated(a.answers[answered]);
+    const read = pages.flatMap((page) =>
+      page.reading[name]
+        .filter(READ_KEEPS[name] ?? (() => true))
+        .map((text): KnowledgeItem => ({ text, source: { kind: "page", url: page.url } }))
+    );
+    // A question the pages also ask keeps its page, answered here or not.
+    const said = founderSays(name, a.answers, own).map((text): KnowledgeItem => (name === "questions" ? read.find((item) => same(item.text, text)) : undefined) ?? { text, source: FOUNDER });
     return unique(
-      [
-        ...(founder === null ? [] : [{ text: founder, source: FOUNDER }]),
-        ...pages.flatMap((page) =>
-          page.reading[name]
-            .filter(READ_KEEPS[name] ?? (() => true))
-            .map((text): KnowledgeItem => ({ text, source: { kind: "page", url: page.url } }))
-        ),
-      ],
+      [...said, ...read].filter((item) => name !== "questions" || !askedOff(item.text)),
       (item) => item.text,
-      KNOWLEDGE_BASE.ITEMS
+      a.whole === true ? Infinity : KNOWLEDGE_BASE.ITEMS
     );
   };
 
@@ -120,16 +147,14 @@ export function knowledgeBase(a: { stored: StoredKnowledge; answers: FounderAnsw
   );
 
   return {
-    offerings: [...offerings.values()].slice(0, KNOWLEDGE_BASE.OFFERINGS),
+    offerings: [...theirs, ...priced.filter(touched), ...priced.filter((offering) => !touched(offering))].slice(0, a.whole === true ? Infinity : KNOWLEDGE_BASE.OFFERINGS),
     differentiators,
-    hours: unique((a.stored.hours ?? []).filter((row) => !isNeverRead(row.url)).map(({ text, url }) => ({ text, source: { kind: "page" as const, url } })), (item) => item.text, KNOWLEDGE_BASE.ITEMS),
+    hours: own.hours !== undefined ? own.hours.split("\n").map((text) => ({ text, source: FOUNDER })) : unique((a.stored.hours ?? []).filter((row) => !isNeverRead(row.url)).map(({ text, url }) => ({ text, source: { kind: "page" as const, url } })), (item) => item.text, KNOWLEDGE_BASE.ITEMS),
     ...(Object.fromEntries(KNOWLEDGE_LISTS.map((name) => [name, list(name)])) as Record<
       KnowledgeList,
       KnowledgeItem[]
     >),
     byline: stated(a.answers.byline),
-    pagesRead: a.stored.pages.length,
-    readAt: a.stored.readAt === null ? null : new Date(a.stored.readAt),
   };
 }
 

@@ -1,4 +1,4 @@
-// BUILD §2.3 · §12 — how a mail draws its numbers: the inline mono numerals, the tinted tiles and the bars against a whole.
+// BUILD §2.3 · §12 — how a mail draws its numbers: the inline mono numerals and the tinted tiles.
 // Cell backgrounds and text only, never an image, so each survives images off; styles are `tokens.ts` names.
 import type { ReactNode } from "react";
 import { token } from "../shell/tokens";
@@ -15,7 +15,6 @@ export const FULL = "100%";
 export const SMALL_SIZE = "14px";
 export const BOX_RADIUS = "10px";
 const TILE_SIZE = "30px";
-const BAR_HEIGHT = "10px";
 const TILE_GAP = "2%";
 const TWO = 2;
 
@@ -88,46 +87,4 @@ export function Tiles({ items }: { items: readonly StatRowText[] }): ReactNode {
     );
   }
   return <>{rows}</>;
-}
-
-/** Each number as a bar against its whole: label above, the count at the bar's end. Cell backgrounds, never an image, so images-off keeps it. */
-export function Bars({ items }: { items: readonly StatRowText[] }): ReactNode {
-  const ruled = { borderBottom: `1px solid ${token("--color-base-200")}` } as const;
-  const fill = (width: string, colour: string, key: string): ReactNode => (
-    <td key={key} width={width} style={{ width, height: BAR_HEIGHT, background: colour, fontSize: 0, lineHeight: 0 }}>{GAP}</td>
-  );
-  return (
-    <table role={PRESENTATION} width={FULL} cellPadding={0} cellSpacing={0} border={0}>
-      <tbody>
-        {items.flatMap((item, at) => {
-          const filled = item.share === null ? null : Math.round(item.share * 100);
-          return [
-            <tr key={`label-${at}`}>
-              <td colSpan={TWO} style={{ padding: "8px 0 0", fontSize: SMALL_SIZE, color: token("--color-base-content") }}>{item.label}</td>
-            </tr>,
-            <tr key={`bar-${at}`}>
-              <td width={FULL} style={{ ...ruled, padding: "4px 12px 8px 0" }}>
-                {filled === null ? null : (
-                  <table role={PRESENTATION} width={FULL} cellPadding={0} cellSpacing={0} border={0} style={{ borderCollapse: "separate", borderRadius: "5px", overflow: "hidden" }}>
-                    <tbody>
-                      <tr>
-                        {[
-                          ...(filled > 0 ? [fill(`${filled}%`, token("--color-primary"), "fill")] : []),
-                          ...(filled < 100 ? [fill(`${100 - filled}%`, token("--color-base-200"), "track")] : []),
-                        ]}
-                      </tr>
-                    </tbody>
-                  </table>
-                )}
-                {item.line === null ? null : <div style={{ paddingTop: "4px", fontSize: token("--t-sm"), color: token("--ink-2") }}>{item.line}</div>}
-              </td>
-              <td align={RIGHT} style={{ ...ruled, padding: "0 0 8px", verticalAlign: "top", fontSize: token("--t-body"), lineHeight: "18px", fontWeight: 700, whiteSpace: "nowrap", color: token("--color-base-content") }}>
-                {item.value === null ? null : <Mono>{item.value}</Mono>}
-              </td>
-            </tr>,
-          ];
-        })}
-      </tbody>
-    </table>
-  );
 }

@@ -17,6 +17,7 @@ import {
 } from "./browser";
 import { COPY } from "@/lib/presentation/copy";
 import { FIRST_PAGE_STEPS } from "./first-page-steps";
+import { HOMEPAGE_STATES } from "./homepage-states";
 import { noOverflowCasesFor } from "./no-overflow";
 import { reportOn } from "./report";
 import { enumerateRoutes, headersFor, urlFor as routeUrl } from "./routes";
@@ -107,6 +108,7 @@ const LINE = { market: byTestId("business-check-market"), sells: byTestId("busin
 const STATES: readonly {
   name: string;
   path?: string;
+  host?: string;
   cookie: () => string;
   draws: Readonly<Record<string, number>>;
   /** Moves the account's row into the state; the states run in order. */
@@ -128,7 +130,6 @@ const STATES: readonly {
   { name: "first page waiting", cookie: getFirstPageAccountCookie, draws: { [byTestId("overview-connect")]: 0, [byTestId("shell-waiting-when")]: 1 } },
   { name: "first page waiting", path: "/app/calendar", cookie: getFirstPageAccountCookie, draws: { [`${byTestId("calendar-cell-2026-09-08")}:has-text("today, 3:00 PM")`]: 1, [`${byTestId("calendar-cell-2026-09-07")}:has-text("Your setup day."):not(:has(${byTestId("day-state")}))`]: 1, [`${byTestId("calendar-cell-2026-09-09")}:has-text("No page this day, as planned."):not(:has(${byTestId("day-state")}))`]: 1 } },
   { name: "first page waiting", path: `/app/draft/${FIRST_PAGE_DRAFT_ID}`, cookie: getFirstPageAccountCookie, draws: { [byTestId("shell-waiting-when")]: 1 } },
-  { name: "a customer at a loss", path: "/app/costs", cookie: getAccountCookie, draws: { [`${byTestId("costs-customers")}:has(.badge-error) ~ ${byTestId("costs-customer")} ~ ${byTestId("costs-figures")}`]: 1 } },
   { name: "first page waiting", path: "/app/settings/pages", cookie: getFirstPageAccountCookie, draws: { [`${byTestId("publishing-timeline")} > li`]: 2 } },
   { name: "connected with a first page waiting", path: "/setup/connect", cookie: getSetupAccountCookie, open: connect, draws: { '[data-line="live"]': 1, [`${byTestId("setup-connect")}[data-live="true"]`]: 1 } },
   {
@@ -154,7 +155,7 @@ const STATES: readonly {
     open: async (page) => {
       await page.locator(`${byTestId("dns-guide")}[data-guide="godaddy"]`).waitFor();
       await page.locator(`${byTestId("dns-steps")} > summary`).click();
-      await page.locator(byTestId("connect-check")).click();
+      await page.locator(byTestId("check-connection-press")).click();
       await page.locator('[data-line="points_elsewhere"]').waitFor();
     },
     draws: { [`${byTestId("dns-edit")}:visible`]: 1, [`${byTestId("connect-standing")}:visible`]: 0, "[data-line]": 1 },
@@ -169,8 +170,8 @@ const STATES: readonly {
     name: "the website card a wrong website leads to",
     path: "/setup/connect",
     cookie: getUnconnectedAccountCookie,
-    open: landsOn("settings-business", ["settings-competitors", "settings-voice"], (page) => page.locator(byTestId("setup-connect-wrong-site")).click()),
-    draws: { [byTestId("settings-business")]: 1 },
+    open: landsOn("settings-market", ["settings-competitors", "settings-voice"], (page) => page.locator(byTestId("setup-connect-wrong-site")).click()),
+    draws: { [byTestId("settings-market")]: 1 },
   },
   // The address Overview's own link follows: that link needs a page whose publish failed, which no account here has.
   { name: "the publishing card a page that did not go out leads to", cookie: getUnconnectedAccountCookie, open: landsOn("publishing-flow", ["setting-notifications", "settings-link-map"], openPublishing), draws: { [byTestId("publishing-flow")]: 1 } },
@@ -191,7 +192,7 @@ const STATES: readonly {
       // Held under the pointer, or it is gone before the picture.
       await page.locator(byTestId("answer-ok")).hover();
     },
-    draws: { [byTestId("settings-business")]: 1, "dialog[open]": 0 },
+    draws: { [byTestId("settings-market")]: 1, "dialog[open]": 0 },
   },
   {
     name: "settings with an address pointing elsewhere",
@@ -222,7 +223,7 @@ const STATES: readonly {
     name: "address being made secure",
     cookie: getUnconnectedAccountCookie,
     before: () => sql(`update destinations set health_reason = 'unreachable' where site_id = '${UNCONNECTED_ACCOUNT.siteId}';`),
-    draws: { [byTestId("connect-standing")]: 1, [byTestId("connect-check")]: 1, [byTestId("dns-record")]: 0, [byTestId("web-person")]: 0 },
+    draws: { [byTestId("connect-standing")]: 1, [byTestId("check-connection-press")]: 1, [byTestId("dns-record")]: 0, [byTestId("web-person")]: 0 },
   },
   {
     name: "settings with an address being made secure",
@@ -237,7 +238,7 @@ const STATES: readonly {
     cookie: getUnconnectedAccountCookie,
     paying: true,
     open: async (page) => {
-      await page.locator(byTestId("connect-check")).click();
+      await page.locator(byTestId("check-connection-press")).click();
       await page.locator('[data-line="points_elsewhere"]').waitFor();
       await page.locator(`${byTestId("dns-guide")}[data-guide="godaddy"]`).waitFor();
     },
@@ -458,6 +459,7 @@ const STATES: readonly {
     before: () => readBusiness(THIN_MARKET_ACCOUNT.siteId, { competitors: [], looked: true }),
     draws: { [BUSINESS]: 0, [byTestId("category-choice")]: 1 },
   },
+  ...HOMEPAGE_STATES,
   ...FIRST_PAGE_STEPS,
 ];
 
@@ -481,15 +483,13 @@ describe(`the signed-in account — ${routes.length} route(s)`, () => {
   // The list grows with the tree, so the sweep reaching a new screen is something somebody decides here.
   it("every address of the account tree is what is swept, and they are enumerated not listed", () => {
     expect(routes.map((route) => route.path).sort()).toEqual([
-      "/app",
+      "/app", "/app/business",
       "/app/calendar",
-      "/app/costs",
       `/app/draft/${LIVE_DRAFT_ID}`,
       `/app/draft/${UNSEEN_DRAFT_ID}`,
       "/app/free-pages",
       "/app/issues",
       "/app/pages",
-      "/app/review",
       "/app/rivals",
       "/app/settings",
       "/app/settings/account",
@@ -577,7 +577,7 @@ describe("a customer's first week, and a market too small", () => {
         it.concurrent(
           `${screen}, ${state.name} @ ${width}px, ${themes.join(" and ")}`,
           async () => {
-            const route = { path: screen, cookie: state.cookie() };
+            const route = { path: screen, cookie: state.cookie(), ...(state.host === undefined ? {} : { host: state.host }) };
             const seen = await withPage(
               width,
               async (page) => {

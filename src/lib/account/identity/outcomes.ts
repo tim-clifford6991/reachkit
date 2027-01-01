@@ -9,8 +9,8 @@
 import type { OpenSignal } from "../signin-pending";
 import type { LinkPurpose } from "./store";
 
-/** The one sentence the sign-in screen speaks for a link that no longer works — one key for all
- * three reasons, deliberately: "that line and the time it takes are the same whatever the reason,
+/** The one sentence the sign-in screen speaks for a link that no longer works — one key for both
+ * reasons, deliberately: "that line and the time it takes are the same whatever the reason,
  * so someone holding a link that is not theirs learns nothing about whether the address it was
  * issued for has an account". */
 export const DEAD_LINK_KEY = "signin.link_dead" as const;
@@ -37,12 +37,8 @@ export type RedeemedLink =
        * is unfinished, otherwise onward into the product. Read from the stamp's own write, so it
        * cannot disagree with the column the chase reads. */
       firstSignIn: boolean;
-      /** `email_change` only: whether the one `account` mail owed to the old address actually left.
-       * The change stands either way ("reverting an address the customer has already proved would
-       * lock them out of the account they just moved"). */
-      noticeToOldAddress?: "sent" | "failed";
     }
-  | { ok: false; reason: "expired" | "spent" | "unknown"; lineKey: typeof DEAD_LINK_KEY };
+  | { ok: false; reason: "expired" | "unknown"; lineKey: typeof DEAD_LINK_KEY };
 
 /**
  * "one event per issue, redeem and change, carrying `userId`, `purpose` and outcome — never the
@@ -61,7 +57,7 @@ export function logLink(event: {
 
 /** Every refusal is this shape, and the reason never reaches a customer. */
 export function deadLink(
-  reason: "expired" | "spent" | "unknown",
+  reason: "expired" | "unknown",
   a: { userId?: string; purpose?: LinkPurpose }
 ): RedeemedLink {
   logLink({ event: "auth_link_redeemed", userId: a.userId, purpose: a.purpose, outcome: reason });

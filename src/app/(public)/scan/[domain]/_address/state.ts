@@ -5,14 +5,12 @@
 // an arm is `resolve.ts`'s; what a resolved arm looks like on screen is `view.tsx`'s.
 //
 // Totality is the whole point. `view.tsx` switches over `kind` with a
-// `never` default, so a seventh arm added here fails the build until it
+// `never` default, so an arm added here fails the build until it
 // has a rendering — which is what makes "never a blank page, a 404 or an
 // unhandled error" a property rather than a review note.
 import type { DomainProblem, CanonicalDomain } from "@/lib/scan/domain";
 import type { StoredReport } from "@/lib/scan/report";
 import type { ScoreFactorName } from "@/lib/measure/score";
-import type { RetryPart } from "@/lib/scan/retry";
-import type { CorrectionOffer } from "@/lib/market/coherence/offer";
 
 /** The scan's stored free page, as the writer settled it: model text. */
 export interface WrittenPage {
@@ -20,32 +18,11 @@ export interface WrittenPage {
   readonly markdown: string;
 }
 
-/** The refusals a visitor can be shown in writing. Named by the
- *  sentence each renders, not by the admission internals behind them:
- *  `src/lib/scan/admission.ts`'s `Admission` union is the engine's own
- *  vocabulary, and its `cooldown` and `removed` arms are separate
- *  `AddressState` arms here rather than refusals, because they carry a
- *  different screen. */
+/** Why a domain's report is not shown. */
 export type AddressRefusal =
-  | { reason: "network-limit"; retryAfterSeconds: number }
-  /** ReachKit's own day of free scans is used, whoever asked. */
-  | { reason: "day-limit"; retryAfterSeconds: number }
-  /** The same network, a day rather than an hour. Its own reason and not `network-limit`'s: that
-   * sentence names the hour and the five, and a sentence that names the wrong window is the one
-   * part of a refusal that is not true. */
-  | { reason: "network-day-limit"; retryAfterSeconds: number }
-  /** This address has been measured as often as one address is measured in a day, whoever asked.
-   * Not about the visitor's network at all, so it cannot borrow a sentence that is. */
-  | { reason: "domain-day-limit"; retryAfterSeconds: number }
-  | { reason: "scan-running"; retryAfterSeconds: number }
-  /** ReachKit's own stop — the kill switch, not anything the visitor did. It carries no wait:
-   * nobody can say when we will start again, and a figure invented to fill the sentence would be
-   * the one part of a refusal that was not true. Our own stop outranks every other cause that is
-   * also true, and is never dressed as one of them. */
-  | { reason: "stopped" }
-  /** The report or admission could not be read: no removal, no pause, and no wait anyone can name. */
+  /** The store could not be read: no removal, and no wait anyone can name. */
   | { reason: "unavailable" }
-  /** A site holds the domain and no free scan of it was made: none starts, and its customer's scans are not shown. */
+  /** A site holds the domain and it has no free report: its customer's scans are not shown. */
   | { reason: "no-public-report" };
 
 /** At most one line ever renders. `null` is an arm of the switch, not a missing value. */
@@ -75,55 +52,28 @@ export type AddressNotice =
    * line would name are the consequence, and this is the cause. */
   | { kind: "market_unread" }
   /** The site read, and neither its pages nor its Google listing say what it sells: no market is guessed. */
-  | { kind: "market_not_named" }
-  | { kind: "measurement_failed"; failedAt: Date }
-  | { kind: "correction_failed" };
-
-/** Exactly one control that starts a new measurement, or none — never a second one alongside it.
- * The copy-link control is not a member: it starts no measurement and coexists with every arm. */
-export type AddressControl =
-  | { kind: "none" }
-  | { kind: "rescan"; because: "incomplete" | "age" }
-  | { kind: "retry" }
-  | { kind: "correction_retry" };
-
-/** The correction's offer; `scanId` is the running rerun an `in_progress` one is followed by, absent where none runs. */
-export type ShownCorrection = CorrectionOffer & { scanId?: string };
+  | { kind: "market_not_named" };
 
 export type AddressState =
   /** One written line names what is wrong, and the landing field is offered. The five lines are the
    * landing page's own. */
   | { kind: "malformed"; problem: DomainProblem; value: string }
-  /** One line, the removal address, and no route back — no re-scan, no retry, no form. The status
-   * is `410 Gone` (`REPORT_REMOVED_STATUS`), which a Next `page.tsx` cannot set — see `view.tsx`'s
-   * own note on this arm. */
+  /** The removal line, and one way back to the landing. */
   | { kind: "removed"; domain: CanonicalDomain }
-  /** No scan is running yet and the visitor need do nothing — the client posts `/api/scan` on first
-   * frame, never during server render. */
-  | { kind: "starting"; domain: CanonicalDomain }
-  /** Named stages that advance, and the report swaps in on the stream's ending event without a
-   * reload. */
-  | { kind: "scanning"; domain: CanonicalDomain; scanId: string }
-  /** With no stored report to show: the refusal in writing, and no scan starts. */
+  /** The domain has no report: the free first page is offered. */
+  | { kind: "none"; domain: CanonicalDomain }
+  /** The report cannot be shown, in one written line. */
   | { kind: "refused"; domain: CanonicalDomain; refusal: AddressRefusal }
-  /** A scan failed without producing a report less than 24 hours ago: one line with the wait, nothing automatic. */
-  | { kind: "cooldown"; domain: CanonicalDomain; retryAfterSeconds: number }
   | {
       kind: "report";
       report: StoredReport;
       notice: AddressNotice | null;
-      control: AddressControl;
-      /** Whether the header's "Not your market?" correction is on offer for this report, decided
-       * once against the visit's clock. */
-      correction: ShownCorrection;
       /** SPEC §2: the report was measured in a town it would no longer be measured in. Absent is false. */
       readsDifferently?: boolean;
       /** R26: the scan's free page once a lead caused it to be written. Absent before. */
       writtenPage?: WrittenPage;
       /** Whether the scan kept the site's logo; absent draws the letter tile. */
       hasLogo?: boolean;
-      /** The absent parts a retry can still measure (`retryOffer`). Absent is none. */
-      retryParts?: readonly RetryPart[];
-      /** A customer's site holds the domain: no free scan, part retry or correction is offered. Absent is false. */
+      /** A customer's site holds the domain, so no free page is offered for it. Absent is false. */
       site?: boolean;
     };

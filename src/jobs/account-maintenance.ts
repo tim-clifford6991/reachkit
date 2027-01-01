@@ -97,7 +97,7 @@ async function remindSetup(siteId: string): Promise<EngineResult> {
   return outcome.sent ? { done: true } : mailResult("setup-reminder", outcome.reason);
 }
 
-/** Every free or weekly scan left `running` past the bound its pass ends
+/** Every weekly scan left `running` past the bound its pass ends
  *  within. */
 export async function scansLeftRunning(): Promise<readonly string[]> {
   const { scansLeftRunning: due } = await import("@/lib/scan/stuck");
@@ -111,17 +111,6 @@ export async function scansLeftRunning(): Promise<readonly string[]> {
 export async function finishScanLeftRunning(scanId: string): Promise<EngineResult> {
   const { finishScanLeftRunning: finish } = await import("@/lib/scan/stuck");
   await finish(scanId);
-  return { done: true };
-}
-
-async function correctionsLeftRunning(): Promise<readonly string[]> {
-  const { correctionsLeftRunning: due } = await import("@/lib/scan/correction");
-  return due();
-}
-
-async function freeCorrectionLeftRunning(scanId: string): Promise<EngineResult> {
-  const { freeCorrectionLeftRunning: free } = await import("@/lib/scan/correction");
-  await free(scanId);
   return { done: true };
 }
 
@@ -161,14 +150,6 @@ const OBLIGATIONS: readonly Obligation[] = Object.freeze([
   // who finishes at hour 71 is simply not returned by the query at hour 72, and there is no queue
   // entry anywhere to cancel.
   { name: "setup-reminder", due: () => sitesDueSetupReminder(), handOff: remindSetup },
-  // §6.4's in-flight bound, kept honest. A free pass runs
-  // inside the request that started it, and an invocation the platform
-  // froze at its own ceiling leaves the claimed row `running` — which is
-  // the column the in-flight refusal reads, so the frozen pass goes on
-  // refusing that network's next visitor until something finishes the row.
-  // The tick asks which rows those are rather than the route guessing on
-  // the way in: staleness is a fact about a clock, and the sweep is the
-  // one place in the product allowed to decide a pass is not coming back.
   { name: "stuck-scans", due: scansLeftRunning, handOff: finishScanLeftRunning },
   // A new site's pass that died, or that the kill switch or the day's spend stopped: ended, and a first pass measured again
   // once. Nothing is started while the switch is on, so a first pass waits for its release.
@@ -180,28 +161,21 @@ const OBLIGATIONS: readonly Obligation[] = Object.freeze([
       return { done: true as const };
     },
   },
-  // A process that died mid-correction left the corrected report's state behind, which offers no retry.
-  { name: "stuck-corrections", due: correctionsLeftRunning, handOff: freeCorrectionLeftRunning },
   // SPEC §8: the cancellation mail, re-decided at send time.
   { name: "cancellation", due: accountsDueCancellation, handOff: noticeCancellation },
-  // A mail whose own moment passed before it could be sent: the report, the Goodbye, the onboarding and broken-destination mails.
+  // A mail whose own moment passed before it could be sent: the Goodbye, the onboarding and broken-destination mails.
   { name: "owed-mails", due: () => import("@/lib/mail/unsent").then((m) => m.owedMails()), handOff: async (read) => (await import("@/lib/mail/unsent")).sendOwedMail(read) },
   // A destination's health, refreshed once its window has passed: no screen re-checks it.
   { name: "destination-health", due: destinationsDueHealth, handOff: refreshDestinationHealth },
-  // A cached report changes when the clock changes what it says: the offer at its price deadline, each report at its age
-  // boundaries. On the tick, not once a day: each falls at its own minute.
+  // The offer on every cached report changes at its price deadline, which falls at its own minute.
   {
     name: "report-cache",
-    due: () =>
-      import("@/lib/scan/report-cache").then(async (c) => {
-        const now = new Date();
-        if (await c.offerDeadlineCrossed(now)) c.invalidateOffer();
-        return c.reportsCrossingBoundary(now);
-      }),
-    handOff: async (domain) => {
-      (await import("@/lib/scan/report-cache")).invalidateReport(domain);
-      return { done: true as const };
+    due: async () => {
+      const c = await import("@/lib/scan/report-cache");
+      if (await c.offerDeadlineCrossed(new Date())) c.invalidateOffer();
+      return [];
     },
+    handOff: async () => ({ done: true as const }),
   },
 ]);
 

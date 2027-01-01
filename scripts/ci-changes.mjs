@@ -20,10 +20,10 @@
 // The nightly run on `main` runs them all.
 //
 // `--related` prints what an affected unit run hands `vitest related`: the
-// diff's paths, the suites that always run, every design suite, and every walker.
+// diff's paths, the suites that always run, and every walker.
 //
 // An empty list runs everything.
-import { appendFileSync, existsSync, readFileSync, readdirSync } from "node:fs";
+import { appendFileSync, readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { LIVE_SCHEMA_TESTS } from "./live-schema-tests.mjs";
 
@@ -80,7 +80,7 @@ const DB = [
   /^src\/lib\/config\/((env|now|constants)\.ts$|constants\/)/,
   /^src\/lib\/opportunities\/(verdicts\/)?types\.ts$/,
   /^src\/lib\/(opportunities\/(client|row|store)|hot\/(offer|detect|timely))\.ts$/,
-  /^src\/lib\/scan\/(derivation|store)\.ts$/,
+  /^src\/lib\/scan\/store\.ts$/,
   /^src\/lib\/ops\/(events|trigger|test-site)\.ts$/,
   /^src\/lib\/account\/((identity\/)?store|website)\.ts$/,
   /^scripts\/lib\/budgets\.mjs$/,
@@ -88,18 +88,16 @@ const DB = [
   /^src\/lib\/measure\/text-store\.ts$/,
   // The first page's steps: how the pass leaves them, and the press that closes them.
   /^src\/(lib\/scan\/deep\/(progress|notice)|app\/\(account\)\/app\/_shell\/(first-page-actions|onboarding))\.ts$/,
-  /^src\/lib\/scan\/(admission|report|report-cache|free-scan-offer)\.ts$/,
+  /^src\/lib\/scan\/(admission|report|report-cache)\.ts$/,
   /^src\/lib\/scan\/(challenged|page-facts)\.ts$/,
   /^src\/lib\/publish\/attempt\/(unpublish|window)\.ts$/,
   /^src\/lib\/limits\//,
-  /^src\/lib\/known-content\/store\.ts$/,
   /^src\/lib\/scan\/weekly\/(index|access|store|market-changes)\.ts$/,
   /^src\/lib\/generate\/test-draft\.ts$/,
   /^src\/lib\/account\/billing\/(index|gate|store)\.ts$/,
   /^src\/app\/\(account\)\/app\/(_session\/account|_overview\/business-(actions|check)|settings\/(provider|store|model))\.ts$/,
   /^src\/lib\/account\/lifecycle\/(purge|index|store)\.ts$/,
   /^src\/lib\/account\/identity\/auth\.ts$/,
-  /^scripts\/daily-check\/(settings-reads|runway)\.mjs$/,
   /^scripts\/local-run\.mjs$/,
   /^tests\/ui\/layout\/seed-rows\.ts$/,
   /^tests\/(mail\/env-fixture|jobs\/env-fixture|opportunities\/env)\.ts$/,
@@ -121,12 +119,6 @@ const FULL_UNIT = [
 // Suites that reach what they check through no import and no directory walk.
 const ALWAYS = ["tests/config/ci-changes.test.ts"];
 
-// Design suites read one fixed file (theme.css, document.tsx) that no import or WALK links.
-function designSuites(root) {
-  const dir = path.join(root, "tests/ui/design");
-  return existsSync(dir) ? readdirSync(dir).filter((f) => f.endsWith(".test.ts")).sort().map((f) => `tests/ui/design/${f}`) : [];
-}
-
 const WALK = /readdirSync|globSync|readdir\(|fs\.glob/;
 
 // Test files and helpers that read the tree from disk, so no import links them
@@ -141,7 +133,7 @@ export function walkers(root = process.cwd()) {
 
 export function related(paths, root = process.cwd()) {
   const files = paths.map((p) => p.trim()).filter(Boolean);
-  return [...new Set([...files, ...ALWAYS, ...designSuites(root), ...walkers(root)])];
+  return [...new Set([...files, ...ALWAYS, ...walkers(root)])];
 }
 
 export function classify(paths) {

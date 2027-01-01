@@ -1,7 +1,7 @@
 # ReachKit
 
 For a founder who owns a small company website and knows nothing about SEO. They give us one domain;
-a free scan shows where AI answers and Google search send buyers to their rivals. ReachKit then
+a free first page shows what we would write for their buyers. ReachKit then
 writes up to 7 new pages a week to change that and puts them live. One plan, kept while it runs: €49 a month started by 15 Jan 2027, then €79.
 
 Production <https://reachkit.app> · repo `tim-clifford6991/reachkit`.
@@ -19,12 +19,12 @@ All nine are on `main`. The gate to selling is the sell milestone #3313 (owner, 
 | 5 | Onboarding | Sees the rivals and market ReachKit identified, and connects where pages publish: a hosted subdomain |
 | 6 | Weekly deep scan and targeting | Every Monday the market is re-measured and the next pages are picked |
 | 7 | Content calendar, daily actions | New pages each week, linked to their own pages and earlier ones |
-| 8 | Email | Onboarding, free-scan nurture, weekly digest, retention / win-back |
+| 8 | Email | Onboarding, free-page nurture, weekly digest, retention / win-back |
 | 9 | Technical site issues | Told what is broken on their own site and what to do about it |
 
 ## What "delivered" means
 
-> Live on production, with real copy, and a stranger completes landing → free scan → pays →
+> Live on production, with real copy, and a stranger completes landing → free page → pays →
 > onboards → sees a page published on their own domain, unaided.
 
 Real copy means no `TODO(copy)` renders on that path. Merged is not delivered, and green is not
@@ -32,7 +32,7 @@ delivered.
 
 ## Build order
 
-Build along the value chain — landing → free scan → auth and payment → dashboard and onboarding →
+Build along the value chain — landing → free page → auth and payment → dashboard and onboarding →
 weekly scan → calendar → email → technical issues — but all nine are MVP: none is deferred for being late in the chain.
 
 ## Read in this order

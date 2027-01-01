@@ -2,7 +2,9 @@
 // closed names only (a registry job id, an attempt, an error class, a boot check, a site), and a day's stopped pages with their
 // rule's sentence, for the owner alone. No payload, error message or subject id reaches it, save the checkout id the owner looks a payment up by. Every other occasion is one line of `./digest`.
 import { CAPS, SEARCH_READING_WINDOW_D, WEEK_PLAN } from "@/lib/config/constants";
+import { formatCount } from "@/lib/presentation/format";
 import { copy, type CopyKey } from "@/lib/presentation/copy";
+import { formatMailLongDay } from "../../blocks/format";
 import type { FactRow, ListRow, MailBlock } from "../../blocks/types";
 import { measured } from "@/lib/measure/measured";
 import { dayEndingOf, type DayEnding } from "@/lib/publish/daily/day-reason";
@@ -25,10 +27,12 @@ export type OpsIncident =
   | { occasion: "payment-dispute"; disputeId: string; dueBy: string | null }
   // Money a person must look at: a second payment for a running plan, or a refund or dispute no subscription was found for.
   | { occasion: "refund-by-hand"; customerId: string; because: "second-payment" | "shared-website" | "unmatched"; subscription?: string; website?: string }
+  // A customer's own name was not renewed, or may renew on our card, and a person must act before `expires`. Owner-only, so the name is given.
+  | { occasion: "name-renewal"; name: string; expires: string; because: "card" | "price" | "refunded" | "unclear" | "auto-renew" | "last-week" }
   // A model or data vendor refused a paid call for lack of credit.
   | { occasion: "vendor-credit"; vendor: string }
-  // No error: the market was read and was too small. The scan's id and tier, never the domain.
-  | { occasion: "market-too-small"; scanId: string; tier: string }
+  // No error: the market was read and was too small. The scan's tier, never the domain.
+  | { occasion: "market-too-small"; tier: string }
   // No error: a scheduled job has not run for twice its interval. Job id, last run and interval in minutes.
   | { occasion: "job-stale"; jobId: string; lastRunAt: string; intervalMinutes: number }
   // No error: a paying site's publish time passed with no page. Owner-only, so the site is named; the reason is its `draft_days` code. `waiting`: the title of the page written for the day and not out.
@@ -43,16 +47,10 @@ export type OpsIncident =
   // No error: a price on a site ends and its pages are not ready (`day`, its last), or the pages giving it could not be read or do not say which price follows (`day`, that pass's).
   // `unclear`: each sentence of the site (`at`, its page) that leaves the price after `was` open, with the live pages it leaves; `urls`, the others. Owner-only, so the site is named.
   | { occasion: "price-ending"; domain: string; cause: "not-ready" | "unread" | "unclear"; day: string; urls: readonly string[]; unclear?: readonly { sentence: string; at: string; was: readonly string[]; urls: readonly string[] }[] }
-  // No error: a planner deploy re-committed each site's week. Owner-only, so each site is named with its old and new week.
-  | {
-      occasion: "replan-committed";
-      fingerprint: string;
-      sites: readonly { domain: string; from: string; before: readonly ReplanRow[]; after: readonly ReplanRow[]; unmeasured: readonly string[] }[];
-    }
   // No error: a Google result bought on the normal queue read as nothing. `wrapped`: its links are Google redirects; `empty`: no result where the last read had some.
   | { occasion: "serp-unreadable"; cause: "wrapped" | "empty" }
   // No error: DataForSEO credit runs out within a week. Days left is null where last week's spend was not measured.
-  | { occasion: "vendor-low"; balanceCents: number; daysLeft: number | null; dashboard: string }
+  | { occasion: "vendor-low"; balanceCents: number; daysLeft: number | null }
   // No error: a paying account's address bounced or complained, and its follow-up mail stopped, or it asked to sign in while stopped. Owner-only, so each paying site is named.
   | { occasion: "mail-stopped"; domains: readonly string[]; cause: "bounced" | "complained" | "sign-in-blocked" }
   // No error: a page's window closed and its page-ready mail never left, and why.
@@ -65,7 +63,7 @@ export type OpsIncident =
   | { occasion: "hot"; stories: number | null; events: number; offered: readonly string[]; because: string | null };
 
 /** The occasions told at once: a page failed to publish, a payment or sign-in path is down, an address is stuck on us, a price ends on pages not ready for it, money or credit needs a person. */
-export type AtOnce = Extract<OpsIncident, { occasion: "job-failed" | "dead-lettered" | "boot-refused" | "sign-in-unsent" | "payment-unprovisioned" | "no-draft-at-publish" | "no-first-page" | "autopilot-stalled" | "job-stale" | "address-securing" | "price-ending" | "payment-dispute" | "refund-by-hand" | "vendor-credit" }>;
+export type AtOnce = Extract<OpsIncident, { occasion: "job-failed" | "dead-lettered" | "boot-refused" | "sign-in-unsent" | "payment-unprovisioned" | "no-draft-at-publish" | "no-first-page" | "autopilot-stalled" | "job-stale" | "address-securing" | "price-ending" | "payment-dispute" | "refund-by-hand" | "name-renewal" | "vendor-credit" }>;
 
 /** One weekly read of the market, the promise, visits, changes and cost, a section of the first digest after the week has ended.
  *  Each paying site's daily promise: last week's days kept, missed with their reason, the standard met, and the coming week's
@@ -93,7 +91,7 @@ export interface MarketWeek {
   visits?: { weekStart: string; sites: readonly { domain: string; visits: readonly { source: string; visits: number }[] | null; clicks: number | null }[] };
   // Each site's market changes its week's pass recorded, and how many of them that week's drafts use.
   changes?: { weekStart: string; sites: readonly { domain: string; recorded: number; used: number }[] };
-  // What the week cost: per site a measurement and a page, then free scans and smoke tests, then the ledger total, in cents.
+  // What the week cost: per site a measurement and a page, then the free first pages, then the ledger total, in cents.
   costs?: {
     weekStart: string;
     sites: readonly {
@@ -101,8 +99,7 @@ export interface MarketWeek {
       measurements: { count: number; cents: number };
       pages: { count: number; cents: number };
     }[];
-    freeScans: { count: number; cents: number };
-    smokeTests: { count: number; cents: number };
+    freeFirstPages: { count: number; cents: number };
     totalCents: number | null;
     // The week's Google SERP reads, how many timed out, and what those were billed.
     serp?: { reads: number; timeouts: number; wastedCents: number } | null;
@@ -124,8 +121,6 @@ export interface MarketWeek {
   uncrawled?: readonly { url: string; state: "left-out" | "found" | "unknown"; published: string }[];
 }
 
-type ReplanRow = { date: string | null; search: string | null; page: string; type: string; points: number | null };
-
 const SUBJECT = "mail.ops.incident.subject" satisfies CopyKey;
 const HEADING = "mail.ops.incident.heading" satisfies CopyKey;
 const PROMISE_WEEK = "ops.promise.week" satisfies CopyKey;
@@ -145,7 +140,7 @@ const VISITS_SOURCE = "ops.visits.source" satisfies CopyKey;
 const CHANGES_WEEK = "ops.changes.week" satisfies CopyKey;
 const TOO_SMALL_WEEK = "mail.ops.incident.market-too-small-week" satisfies CopyKey;
 
-const BODY: Readonly<Record<Exclude<AtOnce["occasion"], "payment-unprovisioned" | "price-ending" | "refund-by-hand">, CopyKey>> = Object.freeze({
+const BODY: Readonly<Record<Exclude<AtOnce["occasion"], "payment-unprovisioned" | "price-ending" | "refund-by-hand" | "name-renewal">, CopyKey>> = Object.freeze({
   "job-failed": "mail.ops.incident.job-failed",
   "dead-lettered": "mail.ops.incident.dead-lettered",
   "boot-refused": "mail.ops.incident.boot-refused",
@@ -171,9 +166,11 @@ export function closedDomain(value: string): string {
   return /^[a-z0-9](?:[a-z0-9.-]{0,251}[a-z0-9])?$/i.test(value) ? value : "unknown";
 }
 
-/** A scan id is a UUID (which `closedName` refuses when it starts with a digit); anything else is `unknown`. */
-function closedId(value: string): string {
-  return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value) ? value : "unknown";
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** A scan or site id is a UUID (which `closedName` refuses when it starts with a digit); anything else is `unknown`. */
+export function closedId(value: string): string {
+  return UUID_RE.test(value) ? value : "unknown";
 }
 
 /** A class name is letters, digits and underscores; anything else could be a message, so it is `Error`. */
@@ -189,7 +186,7 @@ function closedDate(value: string): string {
 /** A stored date in words, `21 December`, or `unknown`. */
 function spokenDate(value: string): string {
   const at = new Date(`${value}T00:00:00Z`);
-  return closedDate(value) === "unknown" || Number.isNaN(at.getTime()) ? "unknown" : new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", day: "numeric", month: "long" }).format(at);
+  return closedDate(value) === "unknown" || Number.isNaN(at.getTime()) ? "unknown" : formatMailLongDay(value);
 }
 
 /** A page address on one line, or `unknown`. */
@@ -265,6 +262,11 @@ function factsOf(incident: AtOnce): FactRow[] {
         { label: "mail.ops.incident.fact.customer", value: closedStripeId(incident.customerId) },
         ...(incident.website === undefined ? [] : [{ label: "mail.ops.incident.fact.site", value: closedDomain(incident.website) } as const]),
         ...(incident.subscription === undefined ? [] : [{ label: "mail.ops.incident.fact.second-subscription", value: incident.subscription } as const]),
+      ];
+    case "name-renewal":
+      return [
+        { label: "mail.ops.incident.fact.name", value: closedDomain(incident.name) },
+        { label: "mail.ops.incident.fact.expires", value: closedDate(incident.expires) },
       ];
     case "vendor-credit":
       return [{ label: "mail.ops.incident.fact.vendor", value: closedName(incident.vendor) }];
@@ -350,8 +352,7 @@ function costFacts(costs: WeekCosts): FactRow[] {
       ...(site.pages.count > 0 ? [{ label: "mail.ops.incident.fact.cost-page", value: each(site.pages) } as const] : []),
       { label: "mail.ops.incident.fact.cost-site", value: money(site.measurements.cents + site.pages.cents) },
     ]),
-    { label: "mail.ops.incident.fact.cost-free-scans", value: `${money(costs.freeScans.cents)} × ${count(costs.freeScans.count)}` },
-    { label: "mail.ops.incident.fact.cost-smoke-tests", value: `${money(costs.smokeTests.cents)} × ${count(costs.smokeTests.count)}` },
+    { label: "mail.ops.incident.fact.cost-free-first-pages", value: `${money(costs.freeFirstPages.cents)} × ${count(costs.freeFirstPages.count)}` },
     ...(costs.totalCents === null ? [] : [{ label: "mail.ops.incident.fact.cost-total", value: money(costs.totalCents) } as const]),
     ...(costs.serp === undefined || costs.serp === null || costs.serp.reads <= 0
       ? []
@@ -482,8 +483,8 @@ export function weekBlocks(incident: MarketWeek): MailBlock[] {
           { label: "ops.fell.fact.site", value: copy("ops.fell.of", { fell: count(site.pages.length), shown: count(site.shown) }) },
           ...site.pages.flatMap((page): FactRow[] => [
             { label: "ops.uncrawled.fact.page", value: closedUrl(page.url) },
-            { label: "ops.fell.fact.before", value: page.before.toLocaleString("en-US") },
-            { label: "ops.fell.fact.now", value: page.now.toLocaleString("en-US") },
+            { label: "ops.fell.fact.before", value: formatCount(page.before) },
+            { label: "ops.fell.fact.now", value: formatCount(page.now) },
             { label: "ops.fell.fact.changed", value: spokenDate(page.changed) },
           ]),
         ]),
@@ -506,6 +507,7 @@ export function weekBlocks(incident: MarketWeek): MailBlock[] {
 
 function bodyOf(incident: AtOnce): CopyKey {
   if (incident.occasion === "refund-by-hand") return `mail.ops.incident.refund-by-hand.${incident.because}`;
+  if (incident.occasion === "name-renewal") return `mail.ops.incident.name-renewal.${incident.because}`;
   if (incident.occasion === "price-ending") return `mail.ops.incident.price-ending.${incident.cause}`;
   if (incident.occasion === "no-draft-at-publish" && incident.waiting !== undefined) return "mail.ops.incident.page-waiting";
   if (incident.occasion !== "payment-unprovisioned") return BODY[incident.occasion];
@@ -515,7 +517,7 @@ function bodyOf(incident: AtOnce): CopyKey {
 
 function subjectOf(incident: AtOnce): CopyKey {
   if (incident.occasion === "payment-unprovisioned") return "mail.ops.incident.subject.payment";
-  if (incident.occasion === "payment-dispute" || incident.occasion === "refund-by-hand" || incident.occasion === "vendor-credit" || incident.occasion === "price-ending") return `mail.ops.incident.subject.${incident.occasion}`;
+  if (incident.occasion === "payment-dispute" || incident.occasion === "refund-by-hand" || incident.occasion === "name-renewal" || incident.occasion === "vendor-credit" || incident.occasion === "price-ending") return `mail.ops.incident.subject.${incident.occasion}`;
   return "down" in incident && incident.down ? "mail.ops.incident.subject.down" : SUBJECT;
 }
 

@@ -5,20 +5,11 @@
 // is the business's own where it holds one of the business's words. And a
 // noun's article and ending follow its gender, which a template cannot
 // know, so every template below asks in a form that needs neither.
-import { DE_PROMPTS } from "./prompts/de";
+import { DE_PROMPTS, buyerHead } from "./prompts/de";
 import type { LanguagePack } from "./types";
 
 function sentenceCase(text: string): string {
   return text.charAt(0).toUpperCase() + text.slice(1);
-}
-
-function clean(text: string): string {
-  return text.replace(/\s+/g, " ").trim().replace(/[.?!]+$/, "");
-}
-
-/** Nouns keep their capital in German, so the head is never lower-cased. */
-function buyerHead(buyer: string): string {
-  return clean(buyer).split(/\s*,\s*|\s+(?:die|welche|deren|denen)\s+/)[0] ?? "";
 }
 
 const QUESTIONS: ReadonlyArray<readonly [RegExp, (m: RegExpMatchArray) => string]> = Object.freeze([
@@ -67,30 +58,6 @@ export const DE: LanguagePack = {
   language: "de",
   joinsWords: true,
   nounCapitals: { polite: /^(?:sie|ihnen|ihr(?:e[mnrs]?)?)$/ },
-  machine: {
-    tells: [
-      { pattern: "not-only", re: /(?<!\p{L})nicht nur [^.!?;]{2,120}?,? sondern auch(?!\p{L})/giu },
-      { pattern: "moreover", re: /(?<!\p{L})darüber hinaus(?!\p{L})/giu },
-      { pattern: "sums-up", re: /(?<!\p{L})zusammenfassend(?!\p{L})/giu },
-      { pattern: "worth-noting", re: /(?<!\p{L})es ist wichtig,? zu (?:beachten|wissen|verstehen)(?!\p{L})/giu },
-      { pattern: "todays-world", re: /(?<!\p{L})in der heutigen (?:[\p{L}-]+ ){0,3}[\p{L}-]*welt(?!\p{L})/giu },
-      { pattern: "key-role", re: /(?<!\p{L})spiel(?:t|en|te|ten) (?:[\p{L}]+ )?eine (?:entscheidende|zentrale) rolle(?!\p{L})/giu },
-      { pattern: "dive-in", re: /(?<!\p{L})tauchen (?:wir|sie) (?:[\p{L}]+ ){0,4}ein(?!\p{L})/giu },
-      { pattern: "stock-word", word: true, re: /(?<!\p{L})(?:nahtlos|maßgeschneidert|ganzheitlich)\p{Ll}*/giu },
-    ],
-    avoid: [
-      '"nicht nur …, sondern auch"',
-      '"darüber hinaus"',
-      'an ending that sums up: "zusammenfassend"',
-      '"es ist wichtig zu beachten"',
-      '"in der heutigen … Welt"',
-      '"spielt eine entscheidende Rolle", "spielt eine zentrale Rolle"',
-      '"tauchen wir ein"',
-      '"nahtlos", "maßgeschneidert", "ganzheitlich"',
-      "three items in a row where one or two would do",
-      "a label repeated down a list (\"– Ergebnis:\", \"Warum das wichtig ist:\")",
-    ],
-  },
   pages: {
     paths: {
       legal: ["datenschutz", "datenschutzerklaerung", "datenschutzerklärung", "agb", "widerruf", "widerrufsbelehrung", "widerrufsrecht", "rechtliches", "nutzungsbedingungen", "haftungsausschluss", "barrierefreiheitserklaerung", "barrierefreiheitserklärung"],
@@ -144,7 +111,6 @@ export const DE: LanguagePack = {
     homeSection: "(?:für |fuer )?(?:privatkunden|privathaushalte|endkunden|verbraucher)",
     tradeBuyers: "geschäftskunden|firmenkunden|gewerbekunden|gewerbe|gewerblich\\p{L}*|großhandel|händler|firmen|unternehmen|betriebe?|büros?|selbstständige|freiberufler|für (?:restaurants|cafés|hotels|vermieter)",
     homeBuyers: "privatkunden|privathaushalte?|haushalte?|zuhause|zu hause|verbraucher|familien|eigenheim\\p{L}*|hausbesitzer|privatpersonen",
-    agency: "agentur(?:en)?|berater|beratung|beratungen|dienstleister|dienstleistungen?|firmen|unternehmen",
     wordSense: "synonyme?|gegenteil|anderes wort|wort|wörter|bedeutung|definition|aussprache|duden|kreuzworträtsel",
     appended: "und|plus|inklusive|einschließlich|aber|oder|stattdessen",
     addedOn: "auch|ebenfalls|stattdessen|nicht nur|statt|mehr als",

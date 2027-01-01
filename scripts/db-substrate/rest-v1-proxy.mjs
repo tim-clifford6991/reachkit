@@ -11,17 +11,16 @@
 // and every request `tests/db/rls.test.ts`'s own clients make — 404s with
 // PGRST125 ("Invalid path specified in request URL").
 //
-// Listens on the documented `SUPABASE_URL` port, strips a leading
+// Listens on the run's `SUPABASE_URL` port (`up.sh` names both ports), strips a leading
 // `/rest/v1` from the path and forwards everything else — method, headers,
 // query, body — to PostgREST. A path with no `/rest/v1` prefix is forwarded
-// unchanged, so `curl http://127.0.0.1:3001/` (the health check `up.sh`
-// polls) still answers.
+// unchanged, so the health check `up.sh` polls still answers.
 import http from "node:http";
 
 const UPSTREAM_HOST = process.env.POSTGREST_HOST || "127.0.0.1";
-const UPSTREAM_PORT = Number(process.env.POSTGREST_PORT || 3002);
+const UPSTREAM_PORT = Number(process.env.POSTGREST_PORT);
 const LISTEN_HOST = process.env.PROXY_HOST || "127.0.0.1";
-const LISTEN_PORT = Number(process.env.PROXY_PORT || 3001);
+const LISTEN_PORT = Number(process.env.PROXY_PORT);
 
 const server = http.createServer((req, res) => {
   const strippedUrl = req.url?.startsWith("/rest/v1")

@@ -9,8 +9,7 @@ import type React from "react";
 import { ExternalLink } from "lucide-react";
 import { copy } from "@/lib/presentation/copy";
 import { nextPublishStatement, type NextPublish } from "@/lib/presentation/stopped";
-import { formatDateTime, formatShortDay } from "./format";
-import { writtenLine } from "./written";
+import { formatDateTime, formatShortDay } from "@/lib/presentation/format";
 import type { ShellModel, Upcoming } from "./model";
 
 /** The card's one statement, which the phone's top bar states too (SPEC §4): one sentence, resolved
@@ -44,13 +43,10 @@ export function PublishingCard(p: { shell: ShellModel }): React.JSX.Element {
   const statement = publishingStatement(p.shell);
   // Before the first weekly pass the card states that it is waiting on the
   // deep pass. The arm is the shell's own `WeekCount` — the same fact the
-  // domain block reads — so the two cannot disagree. An unwritten sentence
-  // renders as nothing.
+  // domain block reads — so the two cannot disagree.
   const state = !publishingOn(p.shell)
     ? null
-    : p.shell.weeks.kind === "counted"
-      ? writtenLine("shell.publishing.state.autopilot")
-      : writtenLine("shell.publishing.state.week-zero");
+    : copy(p.shell.weeks.kind === "none" ? "shell.publishing.state.week-zero" : "shell.publishing.state.autopilot");
 
   return (
     <section className="card card-sm bg-base-200 min-w-0" data-testid="shell-publishing">

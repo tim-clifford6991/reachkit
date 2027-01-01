@@ -12,8 +12,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { saysNothing } from "@/lib/measure/blank-page";
 import { challengeOf, isProtectionName, notTheSiteOf } from "@/lib/measure/challenge";
 import type { CostContext } from "@/lib/costs";
-import { measureDomain, withMeasuredPages, type MeasurePorts } from "@/lib/measure";
-import { measuredPagesOf, storedFactsOf } from "@/lib/measure/pages";
+import { measureDomain, type MeasurePorts } from "@/lib/measure";
+import { storedFactsOf } from "@/lib/measure/pages";
 import { websiteResolves } from "@/lib/site-address";
 import { crawlSite } from "@/lib/site-profile/crawl";
 import type { CrawlPorts } from "@/lib/site-profile/crawl-reader";
@@ -135,23 +135,20 @@ describe("a café's pages", () => {
       },
       readRobots: async () => ({ ok: false, reason: "timeout" }),
     } as unknown as MeasurePorts;
-    const measurement = await measureDomain(cost, { domain: "cafe.example", at: AT, tier: "deep" }, ports);
-    return withMeasuredPages(cost, { measurement, domain: "cafe.example", tier: "deep", at: AT, pages: ["https://cafe.example/menu"] }, ports);
+    return measureDomain(cost, { domain: "cafe.example", at: AT }, ports);
   };
 
-  it("finds the price page behind a `www` link, and scores neither it nor another page where it answers an error", async () => {
+  it("finds the price page behind a `www` link, and reads nothing off it where it answers an error", async () => {
     const read = await measuredAt(200);
     expect(read.pricing?.url).toBe("https://www.cafe.example/prices/");
     expect(read.text.pricing).toContain("12 coffees");
     for (const status of [404, 429, 500]) {
       const failed = await measuredAt(status);
-      expect(failed.drivers.answerability).toEqual(read.drivers.answerability);
       expect(failed.pricing?.facts.kind).toBe("unmeasured");
       expect(failed.text.pricing).toBeNull();
     }
     const stored = { url: "https://cafe.example/menu", status: 404, html: "<h1>Oops</h1>", bytes: 13, readAt: AT.toISOString() };
     expect(storedFactsOf(stored, AT)).toEqual({ kind: "unmeasured", reason: "undeterminable", at: AT });
-    expect(measuredPagesOf({ tier: "deep", domain: "cafe.example", pricingUrl: null, pages: ["https://www.cafe.example/"] })).toEqual([]);
   });
 });
 
@@ -199,7 +196,7 @@ describe("a website that opens on one of its two names", () => {
       },
       readRobots: async (origin: string) => (robots.push(origin), { ok: false, reason: "timeout" }),
     } as unknown as MeasurePorts;
-    const read = await measureDomain(cost, { domain: "example.com", at: AT, tier: buys === undefined ? "deep" : "free" }, ports);
+    const read = await measureDomain(cost, { domain: "example.com", at: AT }, ports);
     return { read, asked, robots, rows, took: Date.now() - began };
   };
 
@@ -249,20 +246,20 @@ describe("a website that opens on one of its two names", () => {
       return { ...(await scanning), buys };
     };
 
-    it("is read on www in the free scan's own time, and everything is bought before the stage ends", async () => {
+    it("is read on www, and what the site's pages did not say is then bought", async () => {
       waiting = ["example.com"];
       const opened = await timed({ [BARE]: "waits" });
       expect([opened.read.openedAt, opened.buys, opened.took]).toEqual([WWW, ["ranked at 2500"], 3_500]);
       // Slow on www as well: the listing's report, no later than for any slow website.
       const slow = await timed({ [BARE]: "waits", [WWW]: "waits" });
-      expect([slow.read.homeTimedOut, slow.asked, slow.buys, slow.took]).toEqual([true, [BARE, WWW], ["render at 5000", "ranked at 5000"], 8_500]);
+      expect([slow.read.homeTimedOut, slow.asked, slow.buys, slow.took]).toEqual([true, [BARE, WWW], ["render at 10500", "ranked at 10500"], 14_000]);
     });
 
     it("ends as a slow website does where neither name is found, or the bare name is", async () => {
       for (const names of [["example.com", "www.example.com"], []]) {
         waiting = names;
         const { read, asked, buys, took } = await timed({ [BARE]: "waits" });
-        expect([read.homeTimedOut, asked, buys, took]).toEqual([true, [BARE], ["render at 5000", "ranked at 5000"], 8_500]);
+        expect([read.homeTimedOut, asked, buys, took]).toEqual([true, [BARE], ["render at 8000", "ranked at 8000"], 11_500]);
       }
     });
 

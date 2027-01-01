@@ -12,9 +12,7 @@
 // `@supabase/supabase-js` — the same mechanism `tests/db/rls.test.ts`
 // uses, for the same reason: `recordFetch`'s cap/reserve/settle/cache
 // behaviour is a claim about what a real transaction commits, which a
-// hand-written mock cannot discriminate from a correct implementation any
-// better than `tests/scan/free/admission-claim.test.ts`'s own header
-// argues for its one concurrency suite. `env.ts` parses `process.env` at
+// hand-written mock cannot discriminate from a correct implementation. `env.ts` parses `process.env` at
 // module load (BP-005), so `withCostContext` is imported dynamically,
 // after the fixture below populates `process.env` — the same pattern
 // `tests/db/rls.test.ts` uses for `db`/`dbAdmin`.
@@ -24,96 +22,12 @@
 // `tests/costs/fetches-schema.test.ts` — `vitest.config.ts` is outside this work order's file
 // plan, so the flag is stated here, exactly as those files' own headers
 // already do.
-import { execFileSync } from "node:child_process";
-import path from "node:path";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import {
-  ANON_KEY,
-  DB_HOST,
-  DB_NAME,
-  DB_PASSWORD,
-  DB_PORT,
-  DB_USER,
-  REST_URL,
-  SERVICE_ROLE_KEY,
-  psql,
-  psqlRows,
-  loopbackFetch,
-} from "../db/substrate";
+import { ANON_KEY, DB_HOST, DB_NAME, DB_PASSWORD, DB_PORT, DB_USER, REST_URL, SERVICE_ROLE_KEY, psql, psqlRows, loopbackFetch, resetSchema, applyMigrations, reloadRestSchema } from "../db/substrate";
 
 let withCostContext: (typeof import("../../src/lib/costs/index"))["withCostContext"];
 let readDaySpendCents: (typeof import("../../src/lib/costs/daily"))["readDaySpendCents"];
 let readSiteDaySpendCents: (typeof import("../../src/lib/costs/daily"))["readSiteDaySpendCents"];
-
-const REPO_ROOT = path.resolve(import.meta.dirname, "../..");
-const BASELINE_MIGRATION = path.join(REPO_ROOT, "supabase/migrations/00000000000001_baseline.sql");
-const FETCHES_MIGRATION = path.join(REPO_ROOT, "supabase/migrations/20260903080000_fetches.sql");
-const DAILY_SPEND_MIGRATION = path.join(
-  REPO_ROOT,
-  "supabase/migrations/20260909200000_fetches_daily_spend.sql"
-);
-// Issue #449 — the money unit. The ledger's two columns become
-// `numeric(12,4)` and `fetches_spend_since()` sums into `numeric`; the
-// scan roll-up this context writes at close follows the same unit, and
-// `withCostContext` reaches `scans.cost_cents` straight through PostgREST,
-// so both files belong in the schema this suite runs against.
-const FETCHES_MONEY_MIGRATION = path.join(
-  REPO_ROOT,
-  "supabase/migrations/20260910090000_fetches_money.sql"
-);
-const SCANS_MONEY_MIGRATION = path.join(
-  REPO_ROOT,
-  "supabase/migrations/20260910090100_scans_money.sql"
-);
-// The seam's third write of the same figure: a draft's context spends with
-// the scan roll-up off (`rollUp: "none"`, `src/lib/generate/cost.ts`) and
-// its total lands on `drafts.cost_cents` instead. One unit or none.
-const DRAFTS_MONEY_MIGRATION = path.join(
-  REPO_ROOT,
-  "supabase/migrations/20260910090200_drafts_money.sql"
-);
-
-const FETCHES_DURATION_MIGRATION = path.join(
-  REPO_ROOT,
-  // Issue 877: `duration_ms`, applied with the table it belongs to so these
-  // assertions are about the schema the product actually runs on.
-  "supabase/migrations/20260918090000_fetches_duration_ms.sql"
-);
-const FETCHES_BILLED_MIGRATION = path.join(
-  REPO_ROOT,
-  // Issue 1408: `billed_cents`, the vendor's own charge.
-  "supabase/migrations/20261011120000_fetches_billed_cents.sql"
-);
-
-// Issue 885: the per-site half of the daily ceiling. `readSiteDaySpendCents`
-// asks this one function, and every claim the per-site cap makes rests on
-// it existing, summing the right rows and being unreachable without the
-// service role — the same three things `fetches_spend_since` is held to
-// below.
-const FETCHES_SITE_SPEND_MIGRATION = path.join(
-  REPO_ROOT,
-  "supabase/migrations/20260918120000_fetches_site_spend.sql"
-);
-
-function resetAndApplySchema(): void {
-  psql([
-    "-v",
-    "ON_ERROR_STOP=1",
-    "-c",
-    "drop schema public cascade; create schema public; grant usage on schema public to anon, authenticated, service_role;",
-  ]);
-  psql(["-v", "ON_ERROR_STOP=1", "-f", BASELINE_MIGRATION]);
-  psql(["-v", "ON_ERROR_STOP=1", "-f", FETCHES_MIGRATION]);
-  psql(["-v", "ON_ERROR_STOP=1", "-f", DAILY_SPEND_MIGRATION]);
-  psql(["-v", "ON_ERROR_STOP=1", "-f", FETCHES_MONEY_MIGRATION]);
-  psql(["-v", "ON_ERROR_STOP=1", "-f", SCANS_MONEY_MIGRATION]);
-  psql(["-v", "ON_ERROR_STOP=1", "-f", DRAFTS_MONEY_MIGRATION]);
-  psql(["-v", "ON_ERROR_STOP=1", "-f", FETCHES_DURATION_MIGRATION]);
-  psql(["-v", "ON_ERROR_STOP=1", "-f", FETCHES_BILLED_MIGRATION]);
-  psql(["-v", "ON_ERROR_STOP=1", "-f", FETCHES_SITE_SPEND_MIGRATION]);
-  psql(["-c", "NOTIFY pgrst, 'reload schema';"]);
-  execFileSync("sleep", ["0.3"]); // PostgREST's schema-cache reload is async.
-}
 
 globalThis.fetch = loopbackFetch as unknown as typeof fetch;
 
@@ -145,16 +59,13 @@ beforeAll(async () => {
   for (const [key, value] of Object.entries(ENV_FIXTURE)) process.env[key] = value;
   ({ withCostContext } = await import("../../src/lib/costs/index"));
   ({ readDaySpendCents, readSiteDaySpendCents } = await import("../../src/lib/costs/daily"));
-  resetAndApplySchema();
+  resetSchema();
+  applyMigrations();
+  reloadRestSchema();
 });
 
 afterAll(() => {
-  psql([
-    "-v",
-    "ON_ERROR_STOP=1",
-    "-c",
-    "drop schema public cascade; create schema public; grant usage on schema public to anon, authenticated, service_role;",
-  ]);
+  resetSchema();
 });
 
 function freshScanId(label: string): string {
@@ -188,12 +99,12 @@ describe('BP-007 `## Error & edge behavior` — "Caps degrade, never throw."', (
     let secondResult: unknown;
     let sawThrow = false;
 
-    await withCostContext({ scanId, cap: "FREE", policyVersion: 1 }, async (cost) => {
+    await withCostContext({ scanId, cap: "FIRST_PAGE", policyVersion: 1 }, async (cost) => {
       firstResult = await cost.recordFetch({
         source: "cap-degrade-a",
         cacheKey: "k1",
         freshnessDays: 7,
-        costCents: 10,
+        costCents: 40,
         run: async () => ({ v: 1 }),
       });
       try {
@@ -201,7 +112,7 @@ describe('BP-007 `## Error & edge behavior` — "Caps degrade, never throw."', (
           source: "cap-degrade-b",
           cacheKey: "k2",
           freshnessDays: 7,
-          costCents: 5, // 10 + 5 > CAPS.FREE_C (12)
+          costCents: 6, // 40 + 6 > CAPS.FIRST_PAGE_C (45)
           run: async () => {
             throw new Error("run() must never be invoked once the cap is exceeded");
           },
@@ -212,12 +123,12 @@ describe('BP-007 `## Error & edge behavior` — "Caps degrade, never throw."', (
       expect(cost.degraded()).toBe(true);
       // The first, already-paid-for measurement is kept — spentCents()
       // still reflects it, not zero.
-      expect(cost.spentCents()).toBe(10);
+      expect(cost.spentCents()).toBe(40);
     });
 
     expect(sawThrow).toBe(false);
     expect(secondResult).toEqual({ skipped: "cap" });
-    expect(firstResult).toMatchObject({ fresh: true, costCents: 10 });
+    expect(firstResult).toMatchObject({ fresh: true, costCents: 40 });
   });
 });
 
@@ -227,21 +138,21 @@ describe('BP-007 decision 1 — "`capHit()` is re-checked between calls in any m
     const results: unknown[] = [];
     let capHitBetween2And3 = false;
 
-    await withCostContext({ scanId, cap: "FREE", policyVersion: 1 }, async (cost) => {
+    await withCostContext({ scanId, cap: "FIRST_PAGE", policyVersion: 1 }, async (cost) => {
       results.push(
-        await cost.recordFetch({ source: "multi-a", cacheKey: "k1", freshnessDays: 7, costCents: 5, run: async () => 1 })
+        await cost.recordFetch({ source: "multi-a", cacheKey: "k1", freshnessDays: 7, costCents: 20, run: async () => 1 })
       );
       results.push(
-        await cost.recordFetch({ source: "multi-b", cacheKey: "k2", freshnessDays: 7, costCents: 7, run: async () => 2 })
-      ); // 5 + 7 = 12 === CAPS.FREE_C — lands exactly on the cap
+        await cost.recordFetch({ source: "multi-b", cacheKey: "k2", freshnessDays: 7, costCents: 25, run: async () => 2 })
+      ); // 20 + 25 = 45 === CAPS.FIRST_PAGE_C — lands exactly on the cap
       capHitBetween2And3 = cost.capHit();
       results.push(
         await cost.recordFetch({ source: "multi-c", cacheKey: "k3", freshnessDays: 7, costCents: 1, run: async () => 3 })
       );
     });
 
-    expect(results[0]).toMatchObject({ fresh: true, costCents: 5 });
-    expect(results[1]).toMatchObject({ fresh: true, costCents: 7 });
+    expect(results[0]).toMatchObject({ fresh: true, costCents: 20 });
+    expect(results[1]).toMatchObject({ fresh: true, costCents: 25 });
     expect(capHitBetween2And3).toBe(true);
     expect(results[2]).toEqual({ skipped: "cap" });
   });
@@ -252,7 +163,7 @@ describe('BP-007 `## Error & edge behavior` — "Money already spent is always l
     const scanId = freshScanId("spend-then-fail");
     let threw = false;
     try {
-      await withCostContext({ scanId, cap: "FREE", policyVersion: 1 }, async (cost) => {
+      await withCostContext({ scanId, cap: "FIRST_PAGE", policyVersion: 1 }, async (cost) => {
         const result = await cost.recordFetch({
           source: "parse-fail",
           cacheKey: "k1",
@@ -277,7 +188,7 @@ describe('BP-007 `## Error & edge behavior` — "Money already spent is always l
 describe('BP-007 `## Error & edge behavior` — "The cache is keyed `source + key + policyVersion`. Bumping the policy version is how a changed derivation invalidates its cache; nothing is deleted."', () => {
   it("a bumped policy version misses; the old row still exists", async () => {
     const scanIdV1 = freshScanId("policy-v1");
-    await withCostContext({ scanId: scanIdV1, cap: "FREE", policyVersion: 1 }, async (cost) => {
+    await withCostContext({ scanId: scanIdV1, cap: "FIRST_PAGE", policyVersion: 1 }, async (cost) => {
       const first = await cost.recordFetch({
         source: "policy-bump",
         cacheKey: "same-key",
@@ -289,7 +200,7 @@ describe('BP-007 `## Error & edge behavior` — "The cache is keyed `source + ke
     });
 
     const scanIdV2 = freshScanId("policy-v2");
-    await withCostContext({ scanId: scanIdV2, cap: "FREE", policyVersion: 2 }, async (cost) => {
+    await withCostContext({ scanId: scanIdV2, cap: "FIRST_PAGE", policyVersion: 2 }, async (cost) => {
       const second = await cost.recordFetch({
         source: "policy-bump",
         cacheKey: "same-key",
@@ -316,7 +227,7 @@ describe(
       const cacheKey = "k1";
 
       const scan1 = freshScanId("empty-1");
-      await withCostContext({ scanId: scan1, cap: "FREE", policyVersion: 1 }, async (cost) => {
+      await withCostContext({ scanId: scan1, cap: "FIRST_PAGE", policyVersion: 1 }, async (cost) => {
         const first = await cost.recordFetch({
           source,
           cacheKey,
@@ -330,7 +241,7 @@ describe(
       // Next scan, same key: the empty payload is never served as a hit —
       // a second buy, a second ledgered row.
       const scan2 = freshScanId("empty-2");
-      await withCostContext({ scanId: scan2, cap: "FREE", policyVersion: 1 }, async (cost) => {
+      await withCostContext({ scanId: scan2, cap: "FIRST_PAGE", policyVersion: 1 }, async (cost) => {
         const second = await cost.recordFetch({
           source,
           cacheKey,
@@ -343,7 +254,7 @@ describe(
 
       // A non-empty row lands later on the same key.
       const scan3 = freshScanId("empty-3");
-      await withCostContext({ scanId: scan3, cap: "FREE", policyVersion: 1 }, async (cost) => {
+      await withCostContext({ scanId: scan3, cap: "FIRST_PAGE", policyVersion: 1 }, async (cost) => {
         const third = await cost.recordFetch({
           source,
           cacheKey,
@@ -356,7 +267,7 @@ describe(
 
       // A fourth scan now gets served the non-empty row as a hit.
       const scan4 = freshScanId("empty-4");
-      await withCostContext({ scanId: scan4, cap: "FREE", policyVersion: 1 }, async (cost) => {
+      await withCostContext({ scanId: scan4, cap: "FIRST_PAGE", policyVersion: 1 }, async (cost) => {
         const fourth = await cost.recordFetch({
           source,
           cacheKey,
@@ -393,7 +304,7 @@ describe("BP-007 `## NFR budget` — a close leaves `scans.status` to the report
     // stage that owned them was marked undeterminable, and the scan closed
     // `degraded` with `cost_cents 0`.
     const scanId = freshScanId("rollup-subcent");
-    await withCostContext({ scanId, cap: "FREE", policyVersion: 1 }, async (cost) => {
+    await withCostContext({ scanId, cap: "FIRST_PAGE", policyVersion: 1 }, async (cost) => {
       for (let i = 0; i < 12; i++) {
         await cost.recordFetch({
           source: "serpOrganic",
@@ -436,12 +347,12 @@ describe(
       const scanId = freshScanId("reservation-not-settlement");
       let runInvoked = false;
       let result: unknown;
-      await withCostContext({ scanId, cap: "FREE", policyVersion: 1 }, async (cost) => {
+      await withCostContext({ scanId, cap: "FIRST_PAGE", policyVersion: 1 }, async (cost) => {
         result = await cost.recordFetch<{ v: number }>({
           source: "reservation-check",
           cacheKey: "k1",
           freshnessDays: 7,
-          costCents: 20, // over CAPS.FREE_C (12) as a reservation
+          costCents: 46, // over CAPS.FIRST_PAGE_C (45) as a reservation
           settleCents: () => 1, // would easily fit under the cap if it were checked
           run: async () => {
             runInvoked = true;
@@ -462,7 +373,7 @@ describe(
       const scanId = freshScanId("no-settle-cents");
       let result: unknown;
       let spentAfter = -1;
-      await withCostContext({ scanId, cap: "FREE", policyVersion: 1 }, async (cost) => {
+      await withCostContext({ scanId, cap: "FIRST_PAGE", policyVersion: 1 }, async (cost) => {
         result = await cost.recordFetch({
           source: "no-settle",
           cacheKey: "k1",
@@ -539,12 +450,12 @@ describe(
       let afterFirstCall = -1;
       let secondResult: unknown;
 
-      await withCostContext({ scanId, cap: "FREE", policyVersion: 1 }, async (cost) => {
+      await withCostContext({ scanId, cap: "FIRST_PAGE", policyVersion: 1 }, async (cost) => {
         await cost.recordFetch<{ v: number }>({
           source: "headroom-a",
           cacheKey: "k1",
           freshnessDays: 7,
-          costCents: 8,
+          costCents: 41,
           settleCents: () => 2,
           run: async () => {
             duringRunSpent = cost.spentCents(); // reservation, not settlement
@@ -553,9 +464,9 @@ describe(
         });
         afterFirstCall = cost.spentCents(); // settlement, not reservation
 
-        // If the reservation (8) were still counted, 8 + 6 = 14 > 12
-        // (CAPS.FREE_C) and this would be skipped; the settlement (2)
-        // releases the headroom, 2 + 6 = 8 <= 12.
+        // If the reservation (41) were still counted, 41 + 6 = 47 > 45
+        // (CAPS.FIRST_PAGE_C) and this would be skipped; the settlement (2)
+        // releases the headroom, 2 + 6 = 8 <= 45.
         secondResult = await cost.recordFetch({
           source: "headroom-b",
           cacheKey: "k2",
@@ -565,7 +476,7 @@ describe(
         });
       });
 
-      expect(duringRunSpent).toBe(8);
+      expect(duringRunSpent).toBe(41);
       expect(afterFirstCall).toBe(2);
       expect(secondResult).toMatchObject({ fresh: true, costCents: 6 });
     });
@@ -608,8 +519,8 @@ describe("issue #449 — every column this seam's money reaches carries one unit
       `insert into scans (site_id, domain, tier, status) values ('${site?.[0]}', 'draft-money.example.com', 'deep', 'done') returning id;`
     );
     const [opportunity] = psqlRows(
-      `insert into opportunities (site_id, scan_id, type, family, target_query, proposed_slug, title) ` +
-        `values ('${site?.[0]}', '${scan?.[0]}', 'answer_page', 'write', 'a query', 'a-slug', 'A title') returning id;`
+      `insert into opportunities (site_id, scan_id, type, family, target_query, proposed_slug, title, target_ref, fit_band, effort, evidence, acceptance) ` +
+        `values ('${site?.[0]}', '${scan?.[0]}', 'answer_page', 'write', 'a query', 'a-slug', 'A title', 'a-ref', 'winnable', 0.5, '{"family":"write"}', '{"check":"c"}') returning id;`
     );
     const [draft] = psqlRows(
       `insert into drafts (opportunity_id, site_id, state, title, cost_cents) ` +
@@ -723,7 +634,6 @@ describe("issue #329 — fetches_spend_since, the day's ledger read", () => {
 // the function the per-site cap rests on: it exists and it sums the right
 // rows. The arithmetic on top of it is `tests/costs/site-cap.test.ts`'s.
 describe("issue 885 — fetches_site_spend_since, one site's day", () => {
-  let user = "";
   let siteA = "";
   let siteB = "";
 
@@ -735,15 +645,14 @@ describe("issue 885 — fetches_site_spend_since, one site's day", () => {
       "delete from fetches; delete from scans; delete from sites; delete from users;",
     ]);
     const suffix = Math.random().toString(36).slice(2);
-    user = psqlRows(
-      `insert into users (email, plan_status) values ('site-spend-${suffix}@example.com', 'active') returning id;`
-    )[0]?.[0] as string;
-    siteA = psqlRows(
-      `insert into sites (user_id, domain) values ('${user}', 'a-${suffix}.example.com') returning id;`
-    )[0]?.[0] as string;
-    siteB = psqlRows(
-      `insert into sites (user_id, domain) values ('${user}', 'b-${suffix}.example.com') returning id;`
-    )[0]?.[0] as string;
+    const siteOf = (name: string): string => {
+      const user = psqlRows(
+        `insert into users (email, plan_status) values ('${name}-${suffix}@example.com', 'active') returning id;`
+      )[0]?.[0];
+      return psqlRows(`insert into sites (user_id, domain) values ('${user}', '${name}-${suffix}.example.com') returning id;`)[0]?.[0] as string;
+    };
+    siteA = siteOf("a");
+    siteB = siteOf("b");
   });
 
   function scanFor(siteId: string | null, tier: "free" | "deep"): string {

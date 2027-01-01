@@ -1,4 +1,4 @@
-// What the website says instead of the free scan once the free page is open; `free-page/turn.ts` pairs each with the sentence it replaces.
+// What the website says around the free first page.
 import type { CopyPartition } from "../registry.ts";
 
 export const FREE_ASK_COPY = Object.freeze({
@@ -39,5 +39,5 @@ export const FREE_ASK_COPY = Object.freeze({
   "turn.privacy.note": "Then at most one a week, plus a mail if a checkout isn’t finished. They stop when you subscribe or opt out, by the link in each.",
   "legal.privacy.browser.body": "While you use the free page, your browser keeps your email address and your page’s private key until you close it.",
   /** The day the terms and the privacy notice change. */
-  "turn.legal.updated": "30 Dec 2026",
+  "turn.legal.updated": "1 Jan 2027",
 } as const satisfies CopyPartition);

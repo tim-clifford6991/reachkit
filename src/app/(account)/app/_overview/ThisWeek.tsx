@@ -6,13 +6,13 @@ import Link from "next/link";
 import { ChevronRight, Clock, RefreshCw } from "lucide-react";
 import { WEEK_PLAN } from "@/lib/config/constants";
 import { copy } from "@/lib/presentation/copy";
-import { SHELL_LOCALE } from "../_shell/format";
+import { LOCALE } from "@/lib/presentation/format";
 import { dayNumber, weekdayShort, type DayKey } from "../calendar/dates";
 import { cardLineFor, chipOf, stateLineOf } from "../calendar/card-lines";
 import { DayStateBadge, KindChip } from "../calendar/DayCard";
 import { dayWords } from "../calendar/words";
 import { dayStateOf, type DayCell } from "../calendar/month";
-import { CALENDAR_HREF } from "./week";
+import { DESTINATION_HREF } from "../_shell/destinations";
 
 export interface WeekDay {
   /** Plan's own cell for the day. */
@@ -36,15 +36,12 @@ export interface WeekList {
   chosen: DayKey | null;
   checked: DayKey | null;
   nextCheck: DayKey | null;
-  timeZone: string;
   days: readonly WeekDay[];
 }
 
 /** "26 Oct": a day as the week's foot names it. */
 const dayMonth = (day: DayKey): string =>
-  new Intl.DateTimeFormat(SHELL_LOCALE, { timeZone: "UTC", day: "numeric", month: "short" }).format(new Date(`${day}T12:00:00Z`));
-
-/** Overview draws the whole week: no stage filter narrows it. */
+  new Intl.DateTimeFormat(LOCALE, { timeZone: "UTC", day: "numeric", month: "short" }).format(new Date(`${day}T12:00:00Z`));
 
 function Day(p: { day: WeekDay }): React.JSX.Element {
   const { cell, time } = p.day;
@@ -92,7 +89,7 @@ export function ThisWeek(p: { week: WeekList }): React.JSX.Element | null {
   const title = week.pages === 1 ? copy("calendar.title.one") : copy("calendar.title", { n: String(week.pages) });
   return (
     <section className="card card-border min-w-0 bg-base-100" aria-label={title} data-testid="overview-week">
-      <Link className="card-body min-h-11 min-w-0 flex-row items-center gap-3 p-4 lg:hidden" href={CALENDAR_HREF}>
+      <Link className="card-body min-h-11 min-w-0 flex-row items-center gap-3 p-4 lg:hidden" href={DESTINATION_HREF.calendar}>
         <span className="flex min-w-0 flex-1 flex-col">
           <h2 className="text-base font-bold">{title}</h2>
           <span className="num text-sm text-base-content/70">{copy("overview.week.summary", { live: String(week.live), left: String(week.coming) })}</span>
@@ -102,7 +99,7 @@ export function ThisWeek(p: { week: WeekList }): React.JSX.Element | null {
       <div className="card-body hidden min-w-0 gap-3.5 p-6 lg:flex">
         <div className="flex min-w-0 items-center justify-between gap-4">
           <h2 className="text-xl font-bold tracking-tight">{title}</h2>
-          <Link className="link link-primary link-hover inline-flex min-h-11 items-center text-sm font-semibold" href={CALENDAR_HREF}>
+          <Link className="link link-primary link-hover inline-flex min-h-11 items-center text-sm font-semibold" href={DESTINATION_HREF.calendar}>
             {copy("overview.week.calendar-link")}
           </Link>
         </div>

@@ -2,7 +2,6 @@
 import { wordsOf } from "@/lib/presentation/copy";
 import type { Words } from "@/lib/presentation/copy/fill";
 import { BROKEN_LINE_KEY, LINE_KEY, STATE_KEY } from "@/lib/publish/destinations/view";
-import { QUESTION_COPY } from "./questions";
 import { HELD_KEYS } from "../../setup/words";
 import { DESTINATION_KEYS } from "../../_destination/words";
 import { ACCOUNT_NOTE_KEYS } from "@/lib/account/identity/notes";
@@ -17,7 +16,7 @@ import { WRITING_VOICE_OPTIONS } from "./voice-state";
 export const tabWords = () => wordsOf(["settings.tabs.label", ...Object.values(SETTINGS_TAB_COPY_KEY)]);
 export type TabWords = ReturnType<typeof tabWords>;
 
-const DIALOG = [
+export const DIALOG = [
   "settings.answer.refused", "settings.answer.saved", "settings.answer.saved-next-page", "settings.answer.saved-window", "settings.answer.saved-facts", "settings.close", "settings.save", "settings.cancel-edit",
   "settings.business.remove", "settings.dialog.add.placeholder", "settings.business.add", "settings.show", "settings.show.name", "settings.change",
   "settings.change.name",
@@ -31,7 +30,7 @@ export type ActionWords = Words<(typeof ACTION)[number]>;
 export const accountWords = () =>
   wordsOf([
     ...DIALOG, ...ACTION, ...ACCOUNT_NOTE_KEYS,
-    "settings.account.email-in-use", "settings.account.email-invalid", "settings.account.email-sent", "settings.account.email-change-unavailable", "setup.connect.send.limited",
+    "chrome.footer.contact.address", "settings.account.email-in-use", "settings.account.email-invalid", "settings.account.email-sent", "settings.account.email-change-unavailable", "setup.connect.send.limited",
     "settings.account.cancel-change", "settings.account.change-email", "settings.account.email", "settings.account.email-pending",
     "settings.account.email-pending-expires", "settings.account.name", "settings.account.new-email", "settings.account.pages",
     "settings.account.pages.count", "settings.account.pages.one", "settings.account.sign-out", "settings.account.title", "settings.content.export",
@@ -44,10 +43,10 @@ export const billingWords = () =>
     ...ACTION,
     "settings.billing.active", "settings.billing.cancelled", "settings.billing.cancelled.pages", "settings.billing.ended", "settings.billing.ended.pages", "settings.billing.ended.pages.past",
     "settings.billing.access-until", "settings.billing.next-invoice", "chrome.footer.contact.address", "offer.billing.checkin", "offer.billing.ends",
-    "offer.billing.lock", "offer.billing.place", "offer.billing.since", "offer.billing.spot", "offer.founder", "offer.setup.late", "plan.single",
+    "offer.billing.lock", "offer.billing.lock.site", "offer.billing.place", "offer.billing.since", "offer.billing.spot", "offer.founder", "offer.setup.late", "plan.single",
     "price.interval", "settings.billing.billed", "settings.billing.ended.line", "settings.billing.manage", "settings.billing.manage.note",
     "settings.billing.pay", "settings.billing.payment-failed", "settings.billing.plan", "settings.billing.resume", "settings.billing.route",
-    "settings.billing.start", "settings.billing.status", "settings.billing.title",
+    "plan.site", "settings.billing.site", "settings.billing.start", "settings.billing.start.unpriced", "settings.billing.status", "settings.billing.title",
   ]);
 export type BillingWords = ReturnType<typeof billingWords>;
 
@@ -71,9 +70,8 @@ const MARKET_REFUSALS = ["settings.locale.refused" as const, "settings.market.pl
 
 export const businessWords = () =>
   wordsOf([
-    ...LIST, ...Object.values(QUESTION_COPY), ...MARKET_REFUSALS, ...HELD_KEYS,
-    "settings.business.title", "settings.business.group.buyers", "settings.business.group.offer", "settings.business.job", "settings.knowledge.from-you",
-    "settings.knowledge.lead", "settings.knowledge.things.lead", "settings.market.domain", "settings.market.refused.held.yours",
+    ...LIST, ...MARKET_REFUSALS, ...HELD_KEYS,
+    "settings.tab.market", "settings.market.business-link", "shell.nav.business", "settings.market.domain", "settings.market.refused.held.yours",
     "settings.market.category.starts-now", "settings.market.domain.starts-now", "settings.market.domain.unchanged",
     "settings.market.category.unchanged", "settings.market.category.cleared", "settings.market.where.country", "settings.market.where.pages", "settings.market.where.lead",
     "settings.market.where.results", "settings.market.place.none", "settings.market.place.unchanged", "settings.market.overridden", "settings.market.consequence.market",

@@ -9,8 +9,8 @@
  * No colour is defined only in a dark block.
  *
  * Every colour spent as text clears 4.5:1 against the worst ground it is
- * drawn on — `--color-base-200` in light, `--color-base-100` in dark
- * (`tests/ui/design/contrast.test.ts`). Mail carries the same light values
+ * drawn on — `--color-base-200` in light, `--color-base-100` in dark;
+ * the axe sweep holds it. Mail carries the same light values
  * in `src/lib/mail/shell/tokens.ts`, held equal by
  * `tests/mail/shell/shell-tokens.test.ts`.
  */

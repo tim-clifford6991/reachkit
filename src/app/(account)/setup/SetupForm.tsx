@@ -15,7 +15,7 @@ import { localeFromKey } from "@/lib/locale/locales";
 import { fill } from "@/lib/presentation/copy/fill";
 import type { SetupWords } from "./words";
 import { SiteCard } from "./SiteCard";
-import { BAR, BAR_INNER, BODY, FRAME, PRIMARY, QUESTION, QUESTION_HEAD, REGION, SETUP_ARMS } from "./frame";
+import { BAR, BAR_INNER, BODY, FRAME, PRIMARY, QUESTION, QUESTION_HEAD, SETUP_ARMS } from "./frame";
 import { Refused, signedOut } from "./Refused";
 import { SetupHeader } from "./SetupHeader";
 import { MailLine, SetupHelp } from "./SetupHelp";
@@ -113,7 +113,6 @@ export function SetupForm(p: { model: SetupScreenModel; words: SetupWords }): Re
             id={FORM_ID}
             noValidate
             className={`${QUESTION} motion-safe:animate-rise`}
-            data-frame={REGION.columns}
             onSubmit={(event: FormEvent) => {
               event.preventDefault();
               if (busy) return;
@@ -172,7 +171,7 @@ export function SetupForm(p: { model: SetupScreenModel; words: SetupWords }): Re
       {/* A `<footer>`: it stands outside the `Surface`'s `<main>`, edge to edge and pinned, so the
           step's action is always on screen (SPEC §5). */}
       <footer className={BAR}>
-        <div className={BAR_INNER} data-frame={REGION.bar}>
+        <div className={BAR_INNER}>
           <button type="submit" form={FORM_ID} className={`${PRIMARY} ms-auto`} disabled={busy} aria-busy={busy} data-testid="setup-onwards">
             {busy ? <span className="loading loading-spinner loading-sm" aria-hidden /> : null}
             {w["setup.continue"]}

@@ -192,7 +192,6 @@ const noPlainAppLink = {
  */
 // `plannedTopic` is the day's own read, which a test write takes as the real day does; it commits nothing.
 const DAILY_READS = new Set(["pageForDay", "committedWeek", "plannedTopic"]);
-const DAILY_NEVER = new Set(["planWeek", "rankOpen", "rankScore", "rankedCountsOf"]);
 const DAILY_MESSAGE =
   "SPEC §7 (issue 1559): src/lib/generate reads the committed week — only pageForDay, committedWeek and plannedTopic from opportunities/plan, and nothing that ranks.";
 
@@ -200,13 +199,12 @@ const dailyReadsCommit = {
   meta: { type: "problem", docs: { description: DAILY_MESSAGE } },
   create(context) {
     const check = (node, spec, names) => {
-      if (/^@\/lib\/opportunities\/(rank|choose)(\/|$)/.test(spec)) return context.report({ node, message: DAILY_MESSAGE });
       const plan = /(^@\/lib\/opportunities|\/opportunities)\/plan$/.test(spec);
       const barrel = spec === "@/lib/opportunities";
       if (!plan && !barrel) return;
       // A namespace or default import from the plan could reach any of it.
       if (names === null) return plan ? context.report({ node, message: DAILY_MESSAGE }) : undefined;
-      if (names.some((name) => (plan ? !DAILY_READS.has(name) : DAILY_NEVER.has(name)))) context.report({ node, message: DAILY_MESSAGE });
+      if (names.some((name) => (plan ? !DAILY_READS.has(name) : name === "planWeek"))) context.report({ node, message: DAILY_MESSAGE });
     };
     return {
       ImportDeclaration(node) {
@@ -605,6 +603,9 @@ const ROOT_SECRET = {
   message: "Derive a key with keyFor or macFor (src/lib/crypto/keys.ts); only src/lib/crypto/ reads the root secret.",
 };
 
+// A later block replaces an earlier one's options for the same rule, so every block names it.
+const PARSE_MARKUP = { name: "node-html-parser", importNames: ["parse", "default", "valid"], message: "Parse markup with parseMarkup from @/lib/markup." };
+
 export default tseslint.config(
   ...nextConfig,
   ...tseslint.configs.recommended,
@@ -636,14 +637,14 @@ export default tseslint.config(
     rules: { "local/health-imports": ["error", { allow: ["../_adapter", "@/jobs/heartbeat", "@/jobs/schedule"] }] },
   },
   {
-    files: ["src/middleware.ts", "src/proxy.ts"],
+    files: ["src/middleware.ts"],
     plugins: { local: localImportRules },
     rules: {
       "local/no-network-in-middleware": ["error", {
         allow: [
           "next/server", "@/lib/config/constants/publish", "@/lib/config/env", "@/lib/config/now", "@/lib/publish/reads/count",
-          "@/app/(account)/setup/gate", "@/app/(public)/_seo/moved", "@/app/_root/csp", "@/lib/account/identity/addresses",
-          "@/lib/test-customer/mark", // pure, no import
+          "@/app/(account)/setup/gate", "@/app/(hosted)/host-name", "@/app/(public)/_seo/moved", "@/app/_root/csp", "@/lib/account/identity/addresses",
+          "@/lib/test-customer/mark", "@/lib/market/homepage", "@/lib/publish/destinations/hosted/address", // pure
           "@/lib/scan/report-cache", // the hour in the hosted cache key; no network
         ],
         lazy: {
@@ -812,32 +813,7 @@ export default tseslint.config(
     rules: {
       "no-restricted-imports": [
         "error",
-        { paths: [{ name: "node-html-parser", importNames: ["parse", "default", "valid"], message: "Parse markup with parseMarkup from @/lib/markup." }] },
-      ],
-    },
-  },
-  {
-    // (i) Plan shows the week the weekly pass committed and never ranks
-    // again, so a view cannot disagree with the job that writes the days.
-    files: ["src/app/(account)/app/calendar/**/*.{ts,tsx}"],
-    rules: {
-      "no-restricted-imports": [
-        "error",
-        {
-          paths: [
-            {
-              name: "@/lib/opportunities",
-              importNames: ["rankOpen", "rankScore", "rankedCountsOf"],
-              message: "Plan reads committedWeek and never ranks (SPEC §7, E5).",
-            },
-          ],
-          patterns: [
-            {
-              group: ["@/lib/opportunities/rank", "@/lib/opportunities/rank/*"],
-              message: "Plan reads committedWeek and never ranks (SPEC §7, E5).",
-            },
-          ],
-        },
+        { paths: [PARSE_MARKUP] },
       ],
     },
   },
@@ -847,7 +823,7 @@ export default tseslint.config(
     rules: {
       "no-restricted-imports": [
         "error",
-        { paths: [{ name: "lucide-react", message: "Hosted pages draw Glyph from ./chrome; lucide-react is a client component." }] },
+        { paths: [PARSE_MARKUP, { name: "lucide-react", message: "Hosted pages draw Glyph from ./chrome; lucide-react is a client component." }] },
       ],
     },
   },
@@ -860,6 +836,7 @@ export default tseslint.config(
         "error",
         {
           paths: [
+            PARSE_MARKUP,
             { name: "next/headers", message: "The report page is one copy for everyone: it reads no header or cookie." },
             { name: "@/lib/scan/admission", message: "The report page is one copy for everyone: admission is asked at the press." },
           ],

@@ -17,10 +17,7 @@
 import { dbAdmin } from "@/lib/db";
 import { identityAuth } from "./identity/auth";
 
-/** The four statuses a scan row can carry. `running` is the row's own
- *  `status`; `failed` is not a stored status in this schema (the column's
- *  check constraint admits three) and is included because the offer rule is
- *  written over four and a fourth may arrive. */
+/** The four statuses the column admits. */
 export type ScanStatus = "running" | "done" | "degraded" | "failed";
 
 /** A `users` row, as this path reads it. Narrow on purpose: a column not named here cannot be read

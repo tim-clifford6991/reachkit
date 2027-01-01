@@ -3,9 +3,8 @@
 // question only where the search is one, no year, no banned pattern, not another page's title, the business on
 // a page that compares products, an H1 that is the title, and a meta description that is there at all.
 //
-// A planned title stands, held only to its figures: one beside a rival no
-// owner holds, and a description figure the body never states. A row with none, or with such a figure, takes
-// its search (`../pipeline/title.ts`), held to these rules as a warning: no model judges a title. A founder's own edit is asked nothing.
+// A planned title stands, held only to a figure beside a rival that no owner holds. A row with none, or with such a figure, takes
+// its search (`../pipeline/title.ts`), held to these rules as a warning: no model judges a title.
 //
 // How code reads the rules (drafted, the owner may correct):
 //   * **The search's wording in the first 30 characters:** the first three non-filler words of the target query or a
@@ -34,8 +33,7 @@ import type { Language } from "@/lib/locale/locales";
 import { AI_ENGINES, TITLE } from "@/lib/config/constants";
 import type { WrittenType } from "@/lib/opportunities/content-type";
 import { escapeRegExp } from "@/lib/regexp";
-import { figuresOf, isStatedFigure, valuesStated } from "./figures";
-import { renderOf } from "./text";
+import { figuresOf } from "./figures";
 import type { RuleFailure } from "./types";
 
 /** What a title or its description failed, by handle. */
@@ -84,8 +82,6 @@ export interface TitleRuleInputs {
   holds: string;
   /** The row was planned with this title, which stands. */
   planned?: true;
-  /** The page's own year, which its description may state. */
-  year: number;
   /** Every title the site has published or planned. */
   titles: readonly string[];
   /** The page's meta description. */
@@ -94,8 +90,6 @@ export interface TitleRuleInputs {
   language?: Language;
   /** A page on a dated event in the market: its title says none of the language's news words. */
   hot?: true;
-  /** Set once the page has had its fix call: a title that lacks only its specific then goes on. */
-  settled?: boolean;
   /** The options a comparison counts, the business among them and an alternatives page's baseline not. Absent on any other page. */
   options?: number;
   /** On a page that counts no options, the question or step sections a leading count may be; empty where the top results do not count. Absent, a count is not read. */
@@ -377,33 +371,6 @@ function wordingFaults(title: string, a: TitleRuleInputs): TitleFault[] {
   return faults.filter((fault) => fault !== false);
 }
 
-/**
- * The figures a meta description states that the body does not (a description said "$1,597", AEO
- * Engine's price, on a page that never did). Both are read in the page's language, so "1.597 €" is
- * 1597 on a German page and "five" is 5. A year passes where it is the page's own — the year it was
- * published or updated. A single digit with no currency or percent beside it is a count the page
- * sets out, not a figure it states.
- */
-export function descriptionFiguresMissing(
-  description: string,
-  markdown: string,
-  a: { language?: Language; years?: readonly number[] } = {}
-): string[] {
-  const language = a.language ?? "en";
-  const body = valuesStated(renderOf(markdown), language, languagePack(language).numberWords);
-  const years = new Set((a.years ?? []).map(String));
-  return figuresOf(description, language)
-    .filter((figure) => {
-      if (/^(?:19|20)\d\d$/.test(figure.raw) && years.has(figure.raw)) return false;
-      return isStatedFigure(description, figure, language);
-    })
-    .filter((figure) => !figure.values.some((value) => body.has(value)))
-    .map((figure) => figure.raw);
-}
-
-/** How a page's figures are read: its language, and its own year. */
-const figureReading = (a: TitleRuleInputs): { language: Language; years: number[] } => ({ language: languageOf(a), years: [a.year] });
-
 /** What the title, the H1 and the description fail, in a fixed order. The
  *  H1 is the title: another wording passes only where it is the title's near
  *  twin and holds every rule the title holds. */
@@ -416,26 +383,10 @@ export function titleFaults(title: string, a: TitleRuleInputs, heading: string =
   ];
 }
 
-/** The figures the title or its description states that no source holds, each with what the fix call is told:
- *  `traceable_numerals` reads them beside the body's. */
-export function titleFigures(title: string, a: TitleRuleInputs, markdown: string): { figure: string; note: string }[] {
-  const owned = figureUnowned(title, a);
-  const missing = descriptionFiguresMissing(a.description, markdown, figureReading(a));
-  return [
-    ...(owned === null ? [] : [{ figure: owned, note: "title: a figure beside a product's name must be one that product's own pages state, or the business's own where the title names the business too; state no figure that belongs to another" }]),
-    ...missing.map((figure) => ({ figure, note: `description: every figure it states is one the body states; "${figure}" is not in the body` })),
-  ];
-}
-
-/** Whether a title lacks its specific and nothing else. */
-export const specificOnly = (faults: readonly TitleFault[]): boolean => faults.length === 1 && faults[0] === "specific";
-
 export function checkTitle(a: { title: string; heading?: string; rule: TitleRuleInputs | null }): RuleFailure | null {
   if (a.rule === null) return null;
   const rule = a.rule;
   // A planned title stands.
-  const all: TitleFault[] = rule.planned === true ? [] : titleFaults(a.title, rule, a.heading);
-  // The specific is tried for and never stops a page on its own.
-  const faults = rule.settled === true && specificOnly(all) ? [] : all;
+  const faults: TitleFault[] = rule.planned === true ? [] : titleFaults(a.title, rule, a.heading);
   return faults.length === 0 ? null : { rule: "title", detail: { rule: "title", faults } };
 }

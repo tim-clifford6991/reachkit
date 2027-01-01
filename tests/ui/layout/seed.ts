@@ -190,7 +190,7 @@ const EMAIL_OF: Readonly<Record<string, string>> = {
   "00000000-0000-0000-0000-0000000000a8": "layout-sweep-thin-market@example.com", // seed-thin-market.ts
   "00000000-0000-0000-0000-0000000000aa": "layout-sweep-unpaid@example.com", // seed-unpaid.ts
   "00000000-0000-0000-0000-0000000000ab": "layout-sweep-free-page@example.com", // seed-free-page.ts
-  "00000000-0000-0000-0000-0000000000ac": "layout-sweep-first-page@example.com", // seed-first-page.ts
+  "00000000-0000-0000-0000-0000000000ac": "layout-sweep-first-page@example.com", "00000000-0000-0000-0000-0000000000ad": "layout-sweep-homepage@example.com", // seed-first-page.ts, seed-homepage.ts
 };
 
 /**
@@ -771,46 +771,6 @@ export function seedLongReadAs(): void {
   const { scoreAndBand } = report.verdict;
   const score = scoreAndBand.kind === "measured" ? scoreAndBand.value.score : null;
   sql(`insert into scans (domain, tier, status, score, is_current, report) values ('${domain}', 'free', 'done', ${score}, true, '${quote(JSON.stringify(report))}'::jsonb);`);
-}
-
-/**
- * The ledger the owner's cost page reads: a week of the sweep account's calls, a free scan's, what the vendors billed,
- * and the publisher as a paying customer at a loss whose price Stripe never gives, so every table and that badge are drawn.
- */
-export function seedLedger(): void {
-  const [ownScan] = rows(`select id from scans where site_id = '${LIVE_ACCOUNT.siteId}' order by created_at limit 1;`);
-  const [freeScan] = rows(`select id from scans where tier = 'free' order by created_at limit 1;`);
-  const [ownDraft] = rows(`select id from drafts where site_id = '${LIVE_ACCOUNT.siteId}' and state = 'published' order by created_at limit 1;`);
-  const at = sweepNow().getTime();
-  const draftCents = (day: number) => (day === 5 ? 280 : day === 3 ? 190 : 4.1);
-  const calls: string[] = [];
-  for (let day = 0; day < 7; day++) {
-    const when = new Date(at - day * 24 * 60 * 60 * 1000 - 60 * 60 * 1000).toISOString();
-    for (const [scan, source, cents, billed, payload] of [
-      [ownScan, "serp/google/organic", 0.2, 0.2, "{}"],
-      [ownScan, "dataforseo_labs/google/ranked_keywords", 2.4, 2.2, "{}"],
-      [ownScan, "generate.write", draftCents(day), null, '{"parseOutcome":"success"}'],
-      [freeScan, "serp/google/organic", 0.2, null, '{"vendorFailure":"timeout","endpoint":"serp/google/organic","billed":true}'],
-      [freeScan, "question-phrasing", 0.31, null, '{"parseOutcome":"success"}'],
-    ] as const) {
-      if (scan === undefined) continue;
-      calls.push(
-        `('${scan}', '${source}', 'sweep-${day}-${source}', 1, ${cents}, ${cents}, ${billed ?? "null"}, '${payload}'::jsonb, timestamptz '${when}', ${source === "generate.write" && ownDraft !== undefined ? `'draft', '${ownDraft}'` : "null, null"})`
-      );
-    }
-  }
-  if (calls.length > 0) {
-    sql(`insert into fetches (scan_id, source, cache_key, policy_version, reserved_cents, cost_cents, billed_cents, payload, created_at, activity, draft_id) values ${calls.join(", ")};`);
-  }
-  const yesterday = new Date(at - 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
-  sql(
-    `insert into vendor_days (vendor, day, kind, billed_cents, currency, source) values ` +
-      `('dataforseo', '${yesterday}', 'usage', 21.4, 'usd', 'balance'), ` +
-      `('stripe', '2026-08-01', 'fixed', 99, 'eur', 'stripe_fees'), ` +
-      `('vercel', '2026-08-01', 'fixed', null, 'usd', 'not_reported');`
-  );
-  sql(`update users set stripe_subscription_id = 'sub_sweep_loss', created_at = '2026-08-01' where id = '${PUBLISHER_ACCOUNT.userId}'; update sites set created_at = '2026-08-01' where id = '${PUBLISHER_ACCOUNT.siteId}';
-    insert into fetches (scan_id, source, cache_key, policy_version, reserved_cents, cost_cents, payload, created_at, activity, draft_id) select id, 'generate.write', 'sweep-loss', 1, 6000, 6000, '{"parseOutcome":"success"}', '${new Date(at - 60 * 60 * 1000).toISOString()}', 'draft', '${PUBLISHER_PAGE.draftId}' from scans where site_id = '${PUBLISHER_ACCOUNT.siteId}';`);
 }
 
 /**

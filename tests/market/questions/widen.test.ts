@@ -84,7 +84,7 @@ describe("the pool and the steps", () => {
     expect(market).toEqual([{ keyword: "Onboarding Tool", volume: 30, rivals: ["appcues.com", "userpilot.com"] }]);
   });
 
-  it("steps the floor down only while short, and records the step on each question", () => {
+  it("steps the floor down only while short", () => {
     const suggestions = [
       { keyword: "user onboarding software", volume: 400 },
       { keyword: "onboarding checklist", volume: 20 },
@@ -92,14 +92,7 @@ describe("the pool and the steps", () => {
       { keyword: "walkthrough software", volume: 9 },
     ];
     const selected = selectWidened({ profile: PROFILE, ownRanked: OWN_RANKED, proven: PROVEN, suggestions, pool: [] });
-    expect(selected.map((s) => [s.keyword, s.floor])).toEqual(
-      expect.arrayContaining([
-        ["user onboarding software", 50],
-        ["onboarding checklist", 20],
-        ["product tour tool", 10],
-      ])
-    );
-    expect(selected.some((s) => s.keyword === "walkthrough software")).toBe(false);
+    expect(selected.map((s) => s.keyword).sort()).toEqual(["onboarding checklist", "product tour tool", "user onboarding software"]);
     expect(selected.length).toBeLessThan(BATTERY.QUESTIONS);
   });
 
@@ -116,7 +109,7 @@ describe("the pool and the steps", () => {
       pool: [],
     });
     expect(selected).toHaveLength(BATTERY.QUESTIONS);
-    expect(selected.find((s) => s.keyword === "tooltip software")?.floor).toBe(20);
+    expect(selected.some((s) => s.keyword === "tooltip software")).toBe(true);
     expect(selected.some((s) => s.keyword === "signup checklist")).toBe(false);
   });
 });

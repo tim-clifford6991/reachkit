@@ -38,10 +38,10 @@ import { comparisonTable, withTableSums } from "./table";
 import { targetOf, titleRuleFor } from "./title";
 import type { FaqEntry } from "./write";
 
-/** The site as the rules read it. The one name the product holds for the business is the brand the profile measured
+/** The site as the rules read it. The name the business gave itself, else the brand the profile measured
  *  off their own home page: what the site calls itself. */
-export function siteRulesOf(site: Pick<SiteFacts, "domain" | "doNotClaim" | "rivals" | "timeZone">, report: StoredReport, young = false): SiteRuleInputs {
-  const businessName = report.market.kind === "unmeasured" ? null : (report.market.value.profile.brandTokens[0] ?? null);
+export function siteRulesOf(site: Pick<SiteFacts, "businessName" | "domain" | "doNotClaim" | "rivals" | "timeZone">, report: StoredReport, young = false): SiteRuleInputs {
+  const businessName = site.businessName ?? (report.market.kind === "unmeasured" ? null : (report.market.value.profile.brandTokens[0] ?? null));
   return { businessName, domain: site.domain, doNotClaim: site.doNotClaim, rivals: site.rivals, timeZone: site.timeZone, ...(young ? { young } : {}) };
 }
 
@@ -74,9 +74,9 @@ export function batteryBasis(a: {
   const table = pack.type === "listicle" && whole.blocks.table !== undefined ? comparisonTable(pack, whole.blocks.table.rivals) : null;
   // The writer is handed the table, so a sentence that repeats one of its sums is as sourced as the table's own.
   pack = withTableSums(pack, table);
-  // A page's length follows the options or gaps it covers.
-  const covered = table !== null ? table.options.length + (table.baseline === null ? 0 : 1) : (pack.gaps?.length ?? 0);
-  // A kept page's own range ignores what it covers, but the room its pack fills counts its options (it has no gap sections).
+  // A page's length follows the options it covers.
+  const covered = table !== null ? table.options.length + (table.baseline === null ? 0 : 1) : 0;
+  // A kept page's own range ignores what it covers, but the room its pack fills counts its options.
   // The first page's own length already follows what its pages say.
   const rangeOf = (fitted: boolean) => pack.first !== undefined ? typeLength(whole) : lengthRangeFor(whole, { questions: pack.questions.length, covered: kept && (!fitted || table === null) ? 0 : covered, voice: voiceLength(pack.voice), kept, fitted });
   const held = rangeOf(false);
@@ -89,14 +89,11 @@ export function batteryBasis(a: {
   const roomless = fitted.ceiling < held.floor || held.ceiling <= held.floor;
   const noRoomFor = roomless || supported < held.floor ? held.floor : null;
   const short = noRoomFor !== null;
-  // The words the pack has room for against the floor the page is held to; a page written short is held to none.
-  const room = short ? null : { have: fitted.ceiling, need: held.floor };
-  // A page written short aims at what its claims support; one short of claims alone keeps its type's ceiling, so no page already written is newly over it.
-  const scale = Math.min(1, supported / Math.max(1, fitted.ceiling));
-  const length = short ? { ...(roomless ? fitted : held), floor: 0, target: Math.round(fitted.target * scale), each: Math.round((fitted.each ?? 0) * scale) } : held;
+  // One short of claims alone keeps its type's ceiling, so no page already written is newly over it.
+  const length = short ? { ...(roomless ? fitted : held), floor: 0 } : held;
   const target = targetOf(pack), searches = target.searches;
   const names = [site.businessName ?? "", site.domain.split(".")[0] ?? "", ...site.rivals];
-  const passages = [...pack.facts.map((fact) => fact.passage), ...packStatements(pack), ...(pack.profile?.knowledge?.hours ?? []).map((item) => item.text), ...(pack.fitFact === undefined ? [] : [pack.fitFact.passage])];
+  const passages = [...pack.facts.map((fact) => fact.passage), ...packStatements(pack), ...(pack.fitFact === undefined ? [] : [pack.fitFact.passage])];
   const cited = pack.claims.map((claim) => ({ ...claim, readAt: new Date(claim.readAt) }));
   const listAs = { language: pack.locale?.language ?? "en", tag: pack.locale === undefined ? PAGE_LOCALE : localeTag(pack.locale), timeZone: siteZone(site.timeZone) };
   const withList = (markdown: string): string => withSources(markdown, cited, listAs);
@@ -121,7 +118,7 @@ export function batteryBasis(a: {
         }),
   };
   const factPages = [...pack.facts, ...ownFacts].map((fact) => fact.url);
-  return { ...a, pack, factPages, template: whole, length, noRoomFor, short, room, pageType, table, searches, names, passages, withList, withStoredList, brief, citesMin, dated: pack.claims.flatMap((claim) => (claim.timeliness === "dated" && claim.ageAt !== undefined && (ageDays(claim.ageAt, new Date(pack.builtAt)) ?? 0) > DATED_AFTER_DAYS ? [{ url: claim.url, ageAt: claim.ageAt }] : [])) };
+  return { ...a, pack, factPages, template: whole, length, noRoomFor, short, pageType, table, searches, names, passages, withList, withStoredList, brief, citesMin, dated: pack.claims.flatMap((claim) => (claim.timeliness === "dated" && claim.ageAt !== undefined && (ageDays(claim.ageAt, new Date(pack.builtAt)) ?? 0) > DATED_AFTER_DAYS ? [{ url: claim.url, ageAt: claim.ageAt }] : [])) };
 }
 
 export type BatteryBasis = ReturnType<typeof batteryBasis>;
@@ -137,31 +134,15 @@ export interface CheckedPage {
 }
 
 /** What `required_blocks` reads of the page beside its body. */
-export function blockInputs(b: BatteryBasis, page: CheckedPage) {
-  const { pack, site } = b;
-  return {
-    template: b.template,
-    sections: page.sections,
-    length: b.length,
-    faq: page.faq,
-    questions: pack.questions,
-    domain: site.domain,
-    // The rivals the verdict may name as the better pick. Never the baseline, which no verdict may
-    // choose.
-    ...(b.table === null ? {} : { rivals: b.table.options.slice(1) }),
-    ...(b.table?.baseline == null ? {} : { baseline: b.table.baseline }),
-    // A step that names the business is its own.
-    businessName: site.businessName,
-  };
-}
+export const blockInputs = (b: BatteryBasis, page: CheckedPage) => ({ template: b.template, length: b.length, faq: page.faq, questions: b.pack.questions });
 
-/** The heading of the section whose table code lays out, where the page has one. */
+/** The heading of the section whose table code lays out, where the page has one: a comparison's first section where the writer named none. */
 export const tabledHeading = (template: BatteryBasis["template"], sections: readonly LaidSection[]): string | undefined =>
-  sections.find((section) => template.sections.find((slot) => slot.key === section.key)?.block === "table")?.heading;
+  (sections.find((section) => template.sections.find((slot) => slot.key === section.key)?.block === "table") ?? (template.type === "listicle" ? sections[0] : undefined))?.heading;
 
 /** Everything `runHardRules` is handed for one text of the page: the writer's words, and `laid`, the page code lays
- *  out of them. `settled` is the page after its fix call, whose title no longer stops it for want of a specific. */
-export function batteryInputs(b: BatteryBasis, page: CheckedPage, markdown: string, settled = false, fit?: FitVerdict, laid?: string) {
+ *  out of them. */
+export function batteryInputs(b: BatteryBasis, page: CheckedPage, markdown: string, fit?: FitVerdict, laid?: string) {
   const { pack, site } = b;
   return {
     ...(fit === undefined ? {} : { fit }),
@@ -181,22 +162,13 @@ export function batteryInputs(b: BatteryBasis, page: CheckedPage, markdown: stri
     brief: b.brief,
     factPages: b.factPages,
     blocks: blockInputs(b, page),
-    titleRule: { ...titleRuleFor(pack, { description: page.description, sections: page.sections }), settled },
-    // A Q&A's questions are each their own.
-    distinctHeadings: pack.type === "qa",
+    titleRule: titleRuleFor(pack, { description: page.description, sections: page.sections }),
     // A how-to or a Q&A links the outside pages it is built from. A list or comparison's number
     // counts only pages that are not a compared product's own.
     ...(b.citesMin > 0 ? { cites: { claimUrls: sourcingUrls(pack.type === "listicle" ? pack.claims.filter((claim) => claim.product === undefined && claim.tier !== "vendor" && claim.tier !== "wire") : pack.claims), min: b.citesMin } } : {}),
     heading: page.heading,
     ...(b.demoPhrases === undefined ? {} : { demoPhrases: b.demoPhrases }),
-    // How the page reads. A passage stated word for word is not the writer's, and the page's own
-    // subject may be said as often as it needs.
-    prose: {
-      language: pack.locale?.language ?? "en",
-      passages: [...pack.facts.map((fact) => fact.passage), ...pack.claims.map((claim) => claim.passage)],
-      dated: b.dated,
-      subjects: [...b.searches, ...b.names.filter((name) => name !== ""), ...pack.claims.map((claim) => claim.title), ...pack.links.map((link) => link.label)],
-    },
+    language: pack.locale?.language ?? "en",
   };
 }
 
@@ -205,8 +177,8 @@ export function batteryInputs(b: BatteryBasis, page: CheckedPage, markdown: stri
  * code can make edit the writer's words, which are laid out again, and are kept only where the
  * page then passes or fails fewer checks, or fewer that stop it, and no new one. A fit check that
  * could not run fails every business sentence, which its drop then removes. Each rule the first
- * check failed is added to `broken`. `mayRewrite`: the free first page has its fix call left, so a claim that goes too far is put
- * right there. Its short answer is never mended here, whichever check refused a sentence of it: that is the fix call's, and after it the page stops. After it, what still goes too far is left out, and a description that does is the short answer or none. What is
+ * check failed is added to `broken`.
+ * Of the free first page, whose short answer is never mended, what still goes too far is left out, and a description that does is the short answer or none. What is
  * left is judged once more, for words read otherwise where others are gone, and stands only if nothing in it is refused. A stored page has no parts: it is read as it stands, and a
  * repair lays its sources list again. */
 export async function checkPage(
@@ -214,24 +186,23 @@ export async function checkPage(
   b: BatteryBasis,
   given: CheckedPage,
   written: string,
-  at: { siteId: string; draftId: string; broken?: Set<HardRule>; fit?: FitVerdict; mayRewrite?: boolean; lay?: (writer: string) => string },
-  settled = false
+  at: { siteId: string; draftId: string; broken?: Set<HardRule>; fit?: FitVerdict; lay?: (writer: string) => string }
 ) {
   const lay = at.lay ?? b.withStoredList;
   let page = given;
-  const read = (text: string, laid: string, fit?: FitVerdict) => runHardRules(c, batteryInputs(b, page, text, settled, fit, laid));
+  const read = (text: string, laid: string, fit?: FitVerdict) => runHardRules(c, batteryInputs(b, page, text, fit, laid));
   let writer = written;
   let markdown = at.lay?.(written) ?? written;
   let outcome: BatteryOutcome = await read(writer, markdown, at.fit);
   for (const failure of outcome.failed) at.broken?.add(failure.rule);
   const repairs: RepairRecord[] = [];
-  const inputs = batteryInputs(b, page, writer, settled);
+  const inputs = batteryInputs(b, page, writer);
   const reading = (text: string) => ({ title: page.title, markdown: text, businessName: b.site.businessName, domain: b.site.domain, titleOwed: (inputs.titleRule.business?.length ?? 0) > 0, faq: page.faq, ...(b.pack.first === undefined ? {} : { description: page.description }) });
   const stopping = (o: BatteryOutcome): Set<HardRule> => new Set(o.failed.filter((failure) => stops(failure)).map((failure) => failure.rule));
   const first = b.pack.first !== undefined;
   const refused = first && outcome.fit.state === "failed" ? outcome.fit : null;
-  // The free first page is not mended by a judgement that never came, before the fix that is to rewrite it, or where its answer is what was refused.
-  const tried = refused !== null && (refused.notRun === true || at.mayRewrite === true || refused.unanswered === true) ? [] : repairable(outcome.failed);
+  // The free first page is not mended by a judgement that never came, or where its answer is what was refused.
+  const tried = refused !== null && (refused.notRun === true || refused.unanswered === true) ? [] : repairable(outcome.failed);
   if (tried.length > 0) {
     const named = stillAsked(outcome.fit, reading(writer));
     const mended = repairRecorded(writer, tried, {
@@ -240,7 +211,7 @@ export async function checkPage(
         rivals: b.site.rivals,
         domain: b.site.domain,
         products: [{ domain: b.site.domain, name: b.site.businessName }, ...namedRivals(b.site.rivals, b.pack.business.market), ...b.pack.products, ...b.pack.claims.flatMap((claim) => registrableDomain(claim.url) ?? []).map((domain) => ({ domain }))],
-        prose: inputs.prose,
+        language: inputs.language,
         doNotClaim: b.site.doNotClaim,
         tabled: tabledHeading(b.template, page.sections),
         // The sentences the fit check named.

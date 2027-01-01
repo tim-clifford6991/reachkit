@@ -8,9 +8,7 @@
 // are named in `unread`, and every panel that states one draws its error line while the tab's other
 // panels, and billing, still draw.
 //
-// **Every read is made concurrently**: ten sequential reads would be ten round trips deep on a
-// database that is slow. A read waits for its answer; only a real failure leaves its panel unread.
-import { now as clock } from "@/lib/config/now";
+// Every read is made concurrently: in turn they would be ten round trips deep.
 import { isDemoAccount, type AppAccount } from "../_session/account";
 import { ACCOUNT_NOTE_KEYS } from "@/lib/account/identity/notes";
 import { recorded } from "@/lib/ops/events";
@@ -42,10 +40,6 @@ async function read<M, T>(
   }
 }
 
-/** The one destination. A ReachKit address rather than a vendor one, so a stale portal session is
- * never baked into a page. */
-const BILLING_SURFACE = "/app/settings";
-
 /**
  * The billing facts, or the arm that says they could not be read.
  *
@@ -55,7 +49,7 @@ const BILLING_SURFACE = "/app/settings";
  */
 export async function readBilling(userId: string): Promise<BillingFacts> {
   const summary = await read("billing", () => import("@/lib/account/billing"), ({ billingSummary }) => billingSummary(userId));
-  if (!summary.ok || !summary.value.ok) return { readable: false, surfaceHref: BILLING_SURFACE };
+  if (!summary.ok || !summary.value.ok) return { readable: false };
   const { planOfUser } = await import("@/lib/account/billing");
   const plan = await planOfUser(userId);
   const founder = await import("@/lib/account/offer/places").then(({ founderPlaceOf }) => founderPlaceOf(userId, plan?.launch === true ? plan.startedAt : null)).catch(() => null);
@@ -65,7 +59,6 @@ export async function readBilling(userId: string): Promise<BillingFacts> {
     paidThrough: summary.value.summary.paidThrough,
     pagesOfflineOn: summary.value.summary.pagesOfflineOn,
     paymentFailed: paymentFailedOf(summary.value.summary.planStatus),
-    surfaceHref: BILLING_SURFACE,
     plan,
     founder,
   };
@@ -78,10 +71,6 @@ export async function readBilling(userId: string): Promise<BillingFacts> {
  * A read that fails leaves the card unrenderable — there is no honest arm for "we do not know your
  * address" — so it propagates and the card's own failure states it. It never falls back to a
  * fixture, which would show a real customer somebody else's address.
- *
- * Exported because it is the account half of this screen's read and is
- * asserted as one (`tests/app/settings/account-read.test.ts`); the other
- * nine reach modules with suites of their own.
  */
 export async function readAccountFacts(userId: string): Promise<AccountFacts> {
   const card = await logged(
@@ -109,7 +98,7 @@ export async function readAccountFacts(userId: string): Promise<AccountFacts> {
  * The reads, run together, each settling on its own. Each is the module that owns the fact —
  * `readPublishingSettings` for the four §9 settings, `isPublishingOn` for
  * the switch, the generation store for the voice and the claim list, the
- * notifications module for the three toggles — so no fact on this screen is
+ * notifications module for the toggles; no fact on this screen is
  * read by a query of its own that could disagree with the one the engine
  * uses.
  */
@@ -140,23 +129,19 @@ export async function readLiveSettingsFacts(
       settle("destinations", logged("destinations", () => import("@/lib/publish/destinations"), (m) => m.listDestinations(siteId), siteId)),
       settle("card", demo ? Promise.resolve(undefined) : readAccountFacts(userId)),
       concludedFor(siteId),
-      localeFor(siteId),
-      // A read that fails is "not chosen": the select then shows what ReachKit does, which is choose.
-      logged("writingVoice", () => import("@/lib/generate/store"), async (m) => m.generateStore().writingVoice(siteId), siteId).catch(spare(null)),
+      settle("locale", recorded(localeFor(siteId), "locale", siteId)),
+      settle("writingVoice", logged("writingVoice", () => import("@/lib/generate/store"), (m) => m.generateStore().writingVoice(siteId), siteId)),
       // The record's value, this site's own, as setup reads it.
       import("@/lib/publish/destinations/hosted/hostname").then((m) => m.siteEdgeOf(siteId)),
     ]);
 
   // A pending change is a computation, never a record: `pendingChanges` is the one place the difference is drawn.
   const { pendingChanges } = await import("@/lib/market/changes");
-  // Through the seam, so this screen's dates hold still under the sweep's frozen instant like every other surface's.
-  const now = clock();
   const pendingChange =
     answers !== undefined && measured !== undefined && pendingChanges({ declared: answers, measured }).some((change) => change.kind !== "rivals");
 
   return {
-    now,
-    // The three answers the site is measured as. The domain and the zone come from the session's
+    // The domain and the zone come from the session's
     // own row rather than a second read of it.
     domain: account.domain,
 
@@ -170,7 +155,7 @@ export async function readLiveSettingsFacts(
     competitors: answers?.rivals ?? [],
     measuredRivals: measured?.rivals ?? null,
     concluded,
-    ...locale,
+    locale,
 
     // §9's three publishing settings, and the switch; an unread one is never drawn.
     vetoHours: publishing?.vetoHours ?? 0,
@@ -192,33 +177,23 @@ export async function readLiveSettingsFacts(
   };
 }
 
-/** The stored pair, and the markets the newest pass read the site declaring. Fails soft: a read
- * that raised leaves the default pair. */
-async function localeFor(siteId: string): Promise<Pick<SettingsFacts, "locale">> {
-  try {
-    const [{ dbAdmin }, { DEFAULT_LOCALE, localeOf }] = await Promise.all([import("@/lib/db"), import("@/lib/locale/locales")]);
-    const [site, newest] = await Promise.all([
-      dbAdmin().from("sites").select("country, language").eq("id", siteId).limit(1),
-      dbAdmin().from("scans").select("id")
-        .eq("site_id", siteId)
-        .not("report", "is", null)
-        .order("created_at", { ascending: false })
-        .limit(1),
-    ]);
-    // The id first: a path sorted over a site's rows unpacks every stored report to answer from one.
-    const id = newest.data?.[0]?.id;
-    const read = id === undefined ? null : await dbAdmin().from("scans").select("alsoServes:report->locale->alsoServes").eq("id", id).limit(1);
-    const row = site.data?.[0];
-    const tags = read?.data?.[0]?.alsoServes;
-    return {
-      locale: {
-        current: localeOf(row?.country, row?.language) ?? DEFAULT_LOCALE,
-        alsoServes: Array.isArray(tags) ? tags.filter((tag): tag is string => typeof tag === "string") : [],
-      },
-    };
-  } catch (error) {
-    return spare({})(error);
-  }
+/** The pair the site is measured in, where a failed read throws, and the markets the newest pass read the site
+ * declaring, which only order the list. */
+async function localeFor(siteId: string): Promise<NonNullable<SettingsFacts["locale"]>> {
+  const [{ dbAdmin }, { writingLocale }] = await Promise.all([import("@/lib/db"), import("@/lib/locale/site")]);
+  const [current, newest] = await Promise.all([
+    writingLocale(siteId),
+    dbAdmin().from("scans").select("id")
+      .eq("site_id", siteId)
+      .not("report", "is", null)
+      .order("created_at", { ascending: false })
+      .limit(1),
+  ]);
+  // The id first: a path sorted over a site's rows unpacks every stored report to answer from one.
+  const id = newest.data?.[0]?.id;
+  const read = id === undefined ? null : await dbAdmin().from("scans").select("alsoServes:report->locale->alsoServes").eq("id", id).limit(1);
+  const tags = read?.data?.[0]?.alsoServes;
+  return { current, alsoServes: Array.isArray(tags) ? tags.filter((tag): tag is string => typeof tag === "string") : [] };
 }
 
 /** The market and rivals ReachKit concluded, with their reasons. Fails soft: a read that raised
@@ -230,8 +205,6 @@ async function concludedFor(siteId: string): Promise<SettingsFacts["concluded"]>
     const current = stored?.current ?? null;
     if (stored === null || current === null) return null;
     return {
-      category: current.category,
-      categoryReason: current.categoryReason,
       reasons: Object.fromEntries(current.rivals.map((rival) => [rival.domain, rival.reason])),
       categoryOverridden: stored.categoryOverridden,
       rivalsOverridden: stored.rivalsOverridden,

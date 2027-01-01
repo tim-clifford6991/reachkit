@@ -1,69 +1,7 @@
-// tests/costs/fetches-schema.test.ts
-//
-// WO-276 `## Test plan` — the rows carried verbatim from WO-021 (`fetches`
-// itself, `supabase/migrations/20260903080000_fetches.sql`), asserted
-// against a live, migrated scratch database (`structure.md` rule 4:
-// `tests/costs/**` is BP-007's).
-//
-// **Substrate note (owner ruling, 2026-09-03; Docker unavailable on this
-// host):** `supabase db reset`
-// cannot run. In its place this file resets and re-applies
-// `00000000000001_baseline.sql` and `20260903080000_fetches.sql` against
-// native PostgreSQL 18 at `127.0.0.1:5432`, database `reachkit_scratch`,
-// via `psql` spawned from `child_process` — the same mechanism
-// `tests/db/rls.test.ts` uses.
-// The RLS row below also needs PostgREST + a self-minted JWT (the same
-// mechanism `tests/db/rls.test.ts` uses) to exercise an actual anon-key
-// and authenticated-key read, not merely the policy catalogue —
-// `00000000000002_rls.sql` is not applied (it carries no `fetches`
-// policy of its own; this table's own migration is the one that enables
-// RLS on it, with no policy).
-//
-// **Run this file with `--no-file-parallelism`** alongside `tests/db/*`,
-// `tests/account/columns.test.ts`: all reset and
-// rebuild the same physical `public` schema on the one scratch database.
-// `vitest.config.ts` is outside this work order's file plan (`src/lib/
-// costs/`, `tests/costs/`, `supabase/migrations/` only — WO-276's own
-// dispatch), so the flag is stated here rather than forced in config,
-// exactly as those files' own headers already do for the same reason.
-import { execFileSync } from "node:child_process";
-import path from "node:path";
+// `fetches`: its columns, indexes, units and the absence of a unique key, against the whole schema on a live database.
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { createClient, type SupabaseClient } from "@supabase/supabase-js";
-import {
-  ANON_KEY,
-  REST_URL,
-  psql,
-  psqlRows,
-  signJwt,
-  loopbackFetch,
-} from "../db/substrate";
+import { psql, psqlRows, resetSchema, applyMigrations } from "../db/substrate";
 
-const REPO_ROOT = path.resolve(import.meta.dirname, "../..");
-const BASELINE_MIGRATION = path.join(REPO_ROOT, "supabase/migrations/00000000000001_baseline.sql");
-const FETCHES_MIGRATION = path.join(REPO_ROOT, "supabase/migrations/20260903080000_fetches.sql");
-// Issue #449 — the money unit. `cost_cents`/`reserved_cents` were created
-// `integer` above, which rejected every sub-cent price in the book; this
-// file is where they become `numeric(12,4)`, so it is applied with the
-// table it corrects and the assertions below are about the live schema
-// the product actually runs on.
-const FETCHES_MONEY_MIGRATION = path.join(
-  REPO_ROOT,
-  "supabase/migrations/20260910090000_fetches_money.sql"
-);
-const FETCHES_DURATION_MIGRATION = path.join(
-  REPO_ROOT,
-  // Issue 877: `duration_ms`, applied with the table it belongs to so these
-  // assertions are about the schema the product actually runs on.
-  "supabase/migrations/20260918090000_fetches_duration_ms.sql"
-);
-const FETCHES_BILLED_MIGRATION = path.join(
-  REPO_ROOT,
-  // Issue 1408: `billed_cents`, the vendor's own charge.
-  "supabase/migrations/20261011120000_fetches_billed_cents.sql"
-);
-
-/** One tuple-only row per line, `|`-separated columns. */
 /** Runs `sql` and returns whether it raised (never throws itself). */
 function raises(sql: string): boolean {
   try {
@@ -74,33 +12,13 @@ function raises(sql: string): boolean {
   }
 }
 
-function resetAndApplySchema(): void {
-  psql([
-    "-v",
-    "ON_ERROR_STOP=1",
-    "-c",
-    "drop schema public cascade; create schema public; grant usage on schema public to anon, authenticated, service_role;",
-  ]);
-  psql(["-v", "ON_ERROR_STOP=1", "-f", BASELINE_MIGRATION]);
-  psql(["-v", "ON_ERROR_STOP=1", "-f", FETCHES_MIGRATION]);
-  psql(["-v", "ON_ERROR_STOP=1", "-f", FETCHES_MONEY_MIGRATION]);
-  psql(["-v", "ON_ERROR_STOP=1", "-f", FETCHES_DURATION_MIGRATION]);
-  psql(["-v", "ON_ERROR_STOP=1", "-f", FETCHES_BILLED_MIGRATION]);
-  psql(["-c", "NOTIFY pgrst, 'reload schema';"]);
-  execFileSync("sleep", ["0.3"]); // PostgREST's schema-cache reload is async.
-}
-
 beforeAll(() => {
-  resetAndApplySchema();
+  resetSchema();
+  applyMigrations();
 });
 
 afterAll(() => {
-  psql([
-    "-v",
-    "ON_ERROR_STOP=1",
-    "-c",
-    "drop schema public cascade; create schema public; grant usage on schema public to anon, authenticated, service_role;",
-  ]);
+  resetSchema();
 });
 
 function freshScanId(): string {
@@ -145,32 +63,6 @@ function insertFetch(opts: {
 describe(
   'BP-007 `## Data model delta`: "`fetches` — `id, scan_id, source, cache_key, policy_version, cost_cents, reserved_cents, payload jsonb, created_at`" ... "Indexed `(source, cache_key, policy_version, created_at desc)` for the cache read and on `scan_id` for the ledger read."',
   () => {
-    it("carries exactly the nine named columns, and issue 877's tenth", () => {
-      const rows = psqlRows(
-        `select column_name from information_schema.columns where table_schema = 'public' and table_name = 'fetches' order by column_name;`
-      );
-      const names = rows.map((r) => r[0]).sort();
-      expect(names).toEqual(
-        [
-          "id",
-          "scan_id",
-          "source",
-          "cache_key",
-          "policy_version",
-          "cost_cents",
-          "reserved_cents",
-          "payload",
-          "created_at",
-          // Issue 877: how long the call took — the time waited where it
-          // was abandoned. BP-007's own list is the nine above; this is the
-          // one column added since, and the owner's next abort value is
-          // chosen from it.
-          "duration_ms",
-          // Issue 1408: what the vendor billed, beside our own estimate.
-          "billed_cents",
-        ].sort()
-      );
-    });
 
     it("`billed_cents` is nullable, so every older row and every call with no charge on its response stays valid (issue 1408)", () => {
       const rows = psqlRows(
@@ -276,58 +168,6 @@ describe(
         `select table_name from information_schema.columns where table_schema = 'public' and column_name = 'cost_cents' order by table_name;`
       );
       expect(rows.map((r) => r[0]).sort()).toEqual(["drafts", "fetches", "scans"]);
-    });
-
-    it("the migration created exactly one new table — `fetches` — no `cache` and no `spend_ledger`", () => {
-      const rows = psqlRows(
-        `select table_name from information_schema.tables where table_schema = 'public' order by table_name;`
-      );
-      const names = rows.map((r) => r[0]);
-      expect(names.sort()).toEqual(
-        ["users", "sites", "scans", "opportunities", "drafts", "publications", "destinations", "leads", "fetches"].sort()
-      );
-      expect(names).not.toContain("cache");
-      expect(names).not.toContain("spend_ledger");
-    });
-  }
-);
-
-describe(
-  'BP-002 `## Error & edge behavior`: "RLS is default-deny: a table with no policy is unreadable by anyone holding an anon or authenticated key."',
-  () => {
-        const AUTH_KEY = signJwt({
-      role: "authenticated",
-      sub: "00000000-0000-0000-0000-000000000000",
-      iss: "supabase",
-      exp: Math.floor(Date.now() / 1000) + 3600,
-    });
-    const SERVICE_ROLE_KEY = signJwt({ role: "service_role", iss: "supabase", exp: Math.floor(Date.now() / 1000) + 3600 });
-
-    function clientAs(jwt: string): SupabaseClient {
-      return createClient(REST_URL, jwt, {
-        auth: { persistSession: false, autoRefreshToken: false },
-        global: { fetch: loopbackFetch },
-      });
-    }
-
-    it("an anon-key select on `fetches` returns zero rows and no error", async () => {
-      const scanId = freshScanId();
-      insertFetch({ scanId });
-      const { data, error } = await clientAs(ANON_KEY).from("fetches").select("id, cost_cents, payload");
-      expect(error).toBeNull();
-      expect(data).toEqual([]);
-    });
-
-    it("an authenticated-key select on `fetches` returns zero rows and no error", async () => {
-      const { data, error } = await clientAs(AUTH_KEY).from("fetches").select("id, cost_cents, payload");
-      expect(error).toBeNull();
-      expect(data).toEqual([]);
-    });
-
-    it("the service-role client reads", async () => {
-      const { data, error } = await clientAs(SERVICE_ROLE_KEY).from("fetches").select("id");
-      expect(error).toBeNull();
-      expect((data ?? []).length).toBeGreaterThan(0);
     });
   }
 );

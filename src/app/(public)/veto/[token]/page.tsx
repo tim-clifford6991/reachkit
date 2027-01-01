@@ -46,10 +46,8 @@ import { HELD_COPY_KEY } from "@/lib/presentation/stopped";
 import { copy } from "@/lib/presentation/copy";
 import { previewVetoLink, redeemVetoLink, vetoLinkPath } from "@/lib/publish/publishable";
 import type { VetoPreview } from "@/lib/publish/publishable";
-import type { PlanReason } from "@/lib/opportunities/types";
-import { whyLineOf } from "@/app/(account)/app/calendar/card-lines";
-import { writtenDay } from "@/lib/opportunities/why";
-import { formatTime } from "@/app/(account)/app/_shell/format";
+import { whyLineOf, writtenDay } from "@/lib/opportunities/why";
+import { formatCount, formatShortDay, formatTime } from "@/lib/presentation/format";
 import { isPlannedStopToken, previewPlannedStop, stopPlannedPage, type PlannedPreview } from "@/lib/opportunities/stop";
 import { PUBLIC_ROUTE_SEO } from "../../_seo/routes";
 import { staticMetadata } from "../../_seo/metadata";
@@ -121,7 +119,7 @@ function asRead(read: PlannedPreview): Read {
   if (read.ok) {
     const { day, waitsFor, movedFrom, ...rest } = read.planned;
     // `Wed 21 Oct`, as the failed state writes its day; a stored date carries no zone.
-    const written = (on: string) => writeDay({ at: new Date(`${on}T00:00:00Z`), timeZone: "UTC" });
+    const written = (on: string) => formatShortDay(new Date(`${on}T00:00:00Z`), "UTC");
     return {
       ok: true,
       preview: {
@@ -168,13 +166,6 @@ const ARMS = {
  *  `?done=1` on a live link shows the ask saying it is not stopped yet, and stops nothing. */
 const DONE = "done";
 
-/** The locale this page writes its moment and its volume in. "MVP is US-English only: one
- * `SERP_LOCATION` constant" — spelled the way `Intl` spells it, the same derivation
- * `src/lib/mail/blocks/format.ts` and `_shell/format.ts` each make at their own boundary.
- * `src/lib` never imports `src/app` and this page is neither of theirs, so the pin is named once
- * more here rather than reached for across a seam it may not cross. */
-const PAGE_LOCALE = "en-US";
-
 /**
  * How the moment is written: `Mon 19 Oct, 4:00 PM`, as the board draws it —
  * weekday, day, short month, then the clock as the app writes it, in the
@@ -191,28 +182,7 @@ const PAGE_LOCALE = "en-US";
  * order the set draws is fixed, not the locale's to choose.
  */
 function writeMoment(publishes: { at: Date; timeZone: string }): string {
-  return `${writeDay(publishes)}, ${formatTime(publishes.at, publishes.timeZone)}`;
-}
-
-/** `Mon 19 Oct`: the day half of `writeMoment`. */
-function writeDay(at: { at: Date; timeZone: string }): string {
-  const parts = new Intl.DateTimeFormat(PAGE_LOCALE, {
-    timeZone: at.timeZone,
-    weekday: "short",
-    day: "numeric",
-    month: "short",
-  }).formatToParts(at.at);
-  const part = (type: Intl.DateTimeFormatPartTypes): string => parts.find((p) => p.type === type)?.value ?? "";
-  return `${part("weekday")} ${part("day")} ${part("month")}`;
-}
-
-/** The stored reason as the sentence's tail: its first letter lowered unless
- *  it opens an acronym ("AI answers…"), with a full stop. `null` states none. */
-function writeReason(reason: PlanReason | null): string | null {
-  const line = whyLineOf(reason);
-  if (line === null) return null;
-  const lowered = /^[A-Z][A-Z]/.test(line) ? line : line.charAt(0).toLowerCase() + line.slice(1);
-  return `${lowered}.`;
+  return `${formatShortDay(publishes.at, publishes.timeZone)}, ${formatTime(publishes.at, publishes.timeZone)}`;
 }
 
 /**
@@ -220,7 +190,7 @@ function writeReason(reason: PlanReason | null): string | null {
  * fall on one day, as the board draws it, and the day too where they do not.
  */
 function timeline(mailedAt: Date | null, publishes: { at: Date; timeZone: string }): { sent: string | null; live: string } {
-  const sameDay = mailedAt !== null && writeDay({ at: mailedAt, timeZone: publishes.timeZone }) === writeDay(publishes);
+  const sameDay = mailedAt !== null && formatShortDay(mailedAt, publishes.timeZone) === formatShortDay(publishes.at, publishes.timeZone);
   const write = (at: Date): string => (sameDay ? formatTime(at, publishes.timeZone) : writeMoment({ at, timeZone: publishes.timeZone }));
   return { sent: mailedAt === null ? null : write(mailedAt), live: write(publishes.at) };
 }
@@ -237,7 +207,7 @@ function writeSearch(query: string, volume: number | null): React.JSX.Element {
     <>
       <span className="font-mono">{query}</span>
       {volume === null ? null : (
-        <span className="ms-1">{copy("publish.veto.ask.row.volume", { volume: new Intl.NumberFormat(PAGE_LOCALE).format(volume) })}</span>
+        <span className="ms-1">{copy("publish.veto.ask.row.volume", { volume: formatCount(volume) })}</span>
       )}
     </>
   );
@@ -263,7 +233,7 @@ function Ask(p: { token: string; it: Omit<VetoPreview, "draftId">; failed?: bool
   const restated = p.failed === true && when !== null && p.it.title !== null;
   const eyebrow = restated ? null : (head ?? (p.it.title === null ? copy("publish.veto.ask.action") : null));
   const Head = p.it.title === null ? "h1" : "p";
-  const why = writeReason(p.it.reason);
+  const why = whyLineOf(p.it.reason);
   const span = publishes === null || restated ? null : timeline(p.it.mailedAt, publishes);
   const short = p.failed === true || p.planned === true;
   const stopForm = (

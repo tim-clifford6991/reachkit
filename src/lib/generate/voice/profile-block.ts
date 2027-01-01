@@ -27,14 +27,6 @@
 //   · `promises` — what it promises;
 //   · `vocabulary` — the words it uses.
 //
-// `claimsToKeep` and `claimsToAvoid` are deliberately **not** here, and both
-// omissions are load-bearing. A claim to avoid is the do-not-claim list,
-// which already reaches the prompt as `doNotClaim` and is enforced after
-// generation by the claim check — carrying it twice would be two places to
-// change one rule. A claim to keep is a promise the customer wants repeated,
-// which is what `promises` already is; a second list of the same sentences
-// would spend the block's budget saying them twice.
-//
 // **The knowledge base rides in it** (SPEC §5): the writer's `profile` "becomes the knowledge
 // base". `knowledge` is the offerings with their features, prices and uses, who the business
 // serves, the problems it solves, how it differs, its proof, its buyers' questions, integrations
@@ -49,7 +41,7 @@
 // is the only wording there is here.
 //
 // Pure. No database, no clock, no model call, so all of it can be asserted without a substrate.
-import { PROFILE_PROMPT_CAPS } from "@/lib/config/constants";
+import { KNOWLEDGE_BASE, PROFILE_PROMPT_CAPS } from "@/lib/config/constants";
 import type { BusinessProfile } from "@/lib/site-profile/business/types";
 import {
   KNOWLEDGE_LISTS,
@@ -161,7 +153,8 @@ function promptKnowledge(base: KnowledgeBase | null): PromptKnowledge | undefine
     ...(Object.fromEntries(
       KNOWLEDGE_LISTS.map((name) => [
         name,
-        base[name].slice(0, max).map((item) => ({ text: text(item.text), from: fromOf(item.source) })),
+        // The business's own answer reaches the writer whole.
+        base[name].slice(0, max).map((item) => ({ text: item.source.kind === "founder" ? cut(item.text, KNOWLEDGE_BASE.ITEM_CHARS + KNOWLEDGE_BASE.ANSWER_CHARS) : text(item.text), from: fromOf(item.source) })),
       ])
     ) as Record<KnowledgeList, PromptKnowledgeItem[]>),
     ...(base.hours.length === 0 ? {} : { hours: base.hours.slice(0, max).map((item) => ({ text: text(item.text), from: fromOf(item.source) })) }),
@@ -286,27 +279,4 @@ function fitBlock(p: PromptProfile): PromptProfile {
   // never dropped (it is what makes a page specific at all), and it is
   // already capped at `jobChars`, which is well inside `blockChars`.
   return out;
-}
-
-/** Which items this projection actually carried, as flat text — what the draft records so the
- * viewer can list what the page was written from ("Record on the draft which profile items and
- * facts were used"). A stable order, the projection's own, so two runs of the same profile record
- * the same list. */
-export function profileItemsUsed(p: PromptProfile | null): readonly string[] {
-  if (p === null) return [];
-  return [
-    ...(p.job === null ? [] : [p.job]),
-    ...p.products,
-    ...p.audience,
-    ...p.promises,
-    ...p.vocabulary,
-    // Of the knowledge base, what the business sells and what the founder
-    // said: the two a reader of "written from" can check at a glance.
-    ...(p.knowledge?.offerings.map((offering) => offering.name) ?? []),
-    ...(p.knowledge === undefined
-      ? []
-      : [...KNOWLEDGE_LISTS.flatMap((name) => p.knowledge![name]), ...p.knowledge.differentiators]
-          .filter((item) => item.from === "founder")
-          .map((item) => item.text)),
-  ];
 }

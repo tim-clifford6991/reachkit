@@ -3,6 +3,7 @@
 // nothing. A host is matched to a domain by the score's own `classifyReferences`.
 import { dbAdmin } from "@/lib/db";
 import { classifyReferences } from "@/lib/measure/drivers";
+import { normalised } from "@/lib/measure/page-reading";
 import type { StoredReport } from "@/lib/scan/report";
 import type { SerpResult } from "@/lib/vendors/dataforseo/types";
 import { readFirstWeek } from "@/lib/scan/weekly/store";
@@ -128,7 +129,7 @@ export function rowsOf(
   // The site's place below the first page comes from its own ranked rows, which reach 100.
   const ranked = new Map<string, number>();
   for (const row of report.ownRankedRows) {
-    const key = row.keyword.trim().toLowerCase();
+    const key = normalised(row.keyword);
     if (row.position <= OWN_PLACE_DEPTH && row.position < (ranked.get(key) ?? Infinity)) ranked.set(key, row.position);
   }
   const rows: RivalSearchRow[] = [];
@@ -137,7 +138,7 @@ export function rowsOf(
     if (serp === undefined || serp.kind === "unmeasured") return;
     const organic = resolvedRows(serp.value.organic);
     if (organic === null) return;
-    const key = question.search.keyword.trim().toLowerCase();
+    const key = normalised(question.search.keyword);
     const you = placeIn(serp.value, organic, ownDomain) ?? ranked.get(key) ?? null;
     const places: Record<string, number | "map"> = {};
     for (const rival of tracked) {
@@ -184,7 +185,7 @@ async function readStatuses(siteId: string): Promise<ReadonlyMap<string, RivalSe
   const statuses = new Map<string, RivalSearchStatus>();
   for (const row of data) {
     if (row.target_query === null) continue;
-    const key = row.target_query.trim().toLowerCase();
+    const key = normalised(row.target_query);
     const status = statusOf(row);
     const held = statuses.get(key);
     if (held === undefined || STATUS_ORDER[status] < STATUS_ORDER[held]) statuses.set(key, status);

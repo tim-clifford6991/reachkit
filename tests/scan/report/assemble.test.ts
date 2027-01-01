@@ -20,7 +20,6 @@ const REPORT_KEYS = [
   "tier",
   "complete",
   "stoppedReason",
-  "fromIncompleteRescan",
   // The screen's own sections (issue #13).
   "verdict",
   "blockedAgents",
@@ -46,8 +45,6 @@ const REPORT_KEYS = [
   "robots",
   // SPEC §9's technical-issue checks (#570).
   "siteIssues",
-  "coherence",
-  "correctionState",
   // The category the pass measured under (issue 866).
   "measuredCategory",
 ] as const;
@@ -112,7 +109,6 @@ describe("the composition computes nothing", () => {
     expect(report.rivals).toBe(sections.rivals);
     expect(report.onPage).toBe(sections.onPage);
     expect(report.robots).toBe(sections.robots);
-    expect(report.coherence).toBe(sections.coherence);
   });
 
   it("derives `complete` from the stop reason, not from the verdict", () => {

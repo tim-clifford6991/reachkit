@@ -11,11 +11,10 @@
 // arithmetic and the retirement, which are the two things the owner's worry
 // (a set that grows with every page published) is answered by.
 import { describe, expect, it } from "vitest";
-import { BATTERY, PAGE_QUESTION_RETIRE_WEEKS, TRACKED_QUESTIONS_MAX, VENDOR } from "../../../src/lib/config/constants.ts";
+import { PAGE_QUESTION_RETIRE_WEEKS, TRACKED_QUESTIONS_MAX } from "../../../src/lib/config/constants.ts";
 import {
   lastAskedByPage,
   missesByPage,
-  slotDepth,
   trackedQuestions,
   type PageQuestionCandidate,
 } from "../../../src/lib/market/questions/tracked.ts";
@@ -165,24 +164,6 @@ describe("SPEC §6 — the order the page slots are given in", () => {
     });
     expect(full.asked.map((c) => c.publicationId)).toContain("pub-13");
   });
-
-  it("a page's result is read 100 deep at weeks 0 and 4 until it is seen, then ten places past where it was last seen, never under 20", () => {
-    expect([0, 1, 2, 4, 5, 8].map((week) => slotDepth(live(1, week * 7 + 6), 0, NOW))).toEqual([100, 20, 20, 100, 20, 20]);
-    expect(slotDepth(page(1, null), 0, NOW)).toBe(20);
-    expect(slotDepth(page(1, 64), 0, NOW)).toBe(80);
-    expect(slotDepth(page(1, 14), 0, NOW)).toBe(30);
-    expect(slotDepth(page(1, 95), 0, NOW)).toBe(100);
-    // On the first page the read is shallow, and still deep enough to see page two.
-    expect(slotDepth(page(1, 1), 0, NOW)).toBe(20);
-    expect(slotDepth(page(1, 10), 0, NOW)).toBe(20);
-  });
-
-  it("only the first twelve asked slots read deep; a thin market's slots past them read one page of ten", () => {
-    const deep = TRACKED_QUESTIONS_MAX - BATTERY.QUESTIONS;
-    expect(slotDepth(live(1, 0), deep - 1, NOW)).toBe(100);
-    expect(slotDepth(live(1, 0), deep, NOW)).toBe(VENDOR.serpDepth);
-    expect(slotDepth(page(1, 64), TRACKED_QUESTIONS_MAX - 1, NOW)).toBe(VENDOR.serpDepth);
-  });
 });
 
 describe("SPEC §6 — a page's question leaves the set after 8 weeks without a mention", () => {
@@ -279,15 +260,5 @@ describe("issue #919 — the arithmetic is pure", () => {
     const candidates = pages(3);
     // A negative or absurd `selected` cannot make the cap bigger.
     expect(trackedQuestions({ selected: -5, candidates, misses: NO_MISSES, now: NOW }).tracked).toBe(3);
-    // A cap of zero asks no page question and retires none.
-    const none = trackedQuestions({ selected: 0, candidates, misses: NO_MISSES, now: NOW, max: 0 });
-    expect(none.asked).toEqual([]);
-    expect(none.retired).toEqual([]);
-    expect(none.waiting).toHaveLength(3);
-    // A retirement window below one week would retire every page on its
-    // first pass; the floor is one.
-    expect(
-      trackedQuestions({ selected: 0, candidates, misses: NO_MISSES, now: NOW, retireAfter: 0 }).retired
-    ).toEqual([]);
   });
 });

@@ -4,7 +4,7 @@
 import "../generate/env";
 import { describe, expect, it } from "vitest";
 import { servingEvidence } from "../../src/lib/locale/serving.ts";
-import { heldToEvidence } from "../../src/lib/market/infer/infer.ts";
+import { heldToEvidence } from "../../src/lib/market/infer/brief.ts";
 import type { MarketEvidence } from "../../src/lib/market/infer/evidence.ts";
 import { settleArea } from "../../src/lib/scan/market-conclusion.ts";
 
@@ -71,8 +71,6 @@ describe("the market conclusion is held to it", () => {
     measuredUnder: null,
     pages: AGENCY.pages,
     stated: AGENCY.stated,
-    products: [],
-    claims: [],
     answers: [],
     ownSearches: [],
     topTens: [],

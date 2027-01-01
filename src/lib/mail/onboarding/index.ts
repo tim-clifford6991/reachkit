@@ -2,9 +2,7 @@
 // connected. The first page's own mail brings both (`newsToJoin`); each is a mail of its own only where that one is not
 // coming, and the connected one also once it has waited `MAIL_JOIN_H`. Each trigger only asks; each mail is claimed on its `sites` stamp before the send, so a second delivery
 // of any trigger sends nothing, and one that waits or failed is the maintenance tick's (*Sent, or stores why*).
-import { hasEnded } from "@/lib/account/billing";
 import { MAIL_JOIN_H } from "@/lib/config/constants";
-import { env } from "@/lib/config/env";
 import { dbAdmin, type TablesUpdate } from "@/lib/db";
 import { trackedRivals } from "@/lib/market/rivals/tracked";
 import { committedWeek } from "@/lib/opportunities";
@@ -15,8 +13,12 @@ import { lastPass } from "@/lib/scan/deep/pass-end";
 import { passProgressFor } from "@/lib/scan/deep/progress";
 import { localDay, siteZone } from "@/lib/scan/weekly/week";
 import { sendOnce } from "../once";
+import { customerAddress } from "../recipient";
+import { appHref } from "../retention/mail";
 import { sendEmail } from "../send";
-import { buildConnected, buildSetupDone } from "../templates/account/onboarding";
+import { isBareName } from "@/lib/market/homepage";
+import { readHomepage } from "@/lib/market/homepage-store";
+import { buildConnected, buildHomepageLive, buildSetupDone } from "../templates/account/onboarding";
 import type { AccountMail } from "../templates/magic-link";
 import { holdMail, mailWaits, owedSince, oweMail } from "../unsent";
 
@@ -62,7 +64,7 @@ export async function tryOnboardingMail(mail: keyof typeof STAMPS, siteId: strin
     if (site === null || site[STAMPS[mail]] !== null) return null;
     if ((await mailWaits(`${mail}/${siteId}`)) === "stopped") return null;
     // Asked before what is due, so a mail held for somebody who has left is dropped, not kept waiting.
-    const to = await emailOf(site.user_id, now);
+    const to = await customerAddress(site.user_id, now);
     if (to === null) return null;
     const build = mail === "setup-done" ? await setupDoneDue(site, now) : await connectedDue(site, now);
     if (build === "waits") return "waits";
@@ -80,14 +82,6 @@ async function readSite(siteId: string): Promise<SiteRow | null> {
   const row = data?.[0];
   // Both mails name the address, so a site without one is due neither.
   return row === undefined || row.domain === null ? null : { ...row, domain: row.domain };
-}
-
-/** Where the mail goes; `null` once the customer has left, by deletion or because access ended with no plan running. */
-async function emailOf(userId: string, now: Date): Promise<string | null> {
-  const { data, error } = await dbAdmin().from("users").select("email, plan_status, paid_through, cancelled_at, stripe_subscription_id, deleted_at").eq("id", userId).limit(1);
-  if (error !== null) throw new Error(`sendOnboardingMails: ${error.message}`);
-  const user = data[0];
-  return !user || user.deleted_at || hasEnded(user, now) ? null : user.email;
 }
 
 /** Whether the site's first page-ready mail is still to come: its page is being researched or written, or waits to be told. */
@@ -115,6 +109,8 @@ async function setupDoneDue(site: SiteRow, now: Date): Promise<Due> {
 async function connectedDue(site: SiteRow, now: Date): Promise<Due> {
   const host = site.setup_completed_at === null ? null : await connectedHost(site);
   if (host === null) return null;
+  // Its homepage is news of its own, and no other mail brings it.
+  if (isBareName(host)) return () => connectedMail(site, host, now);
   if (await pageMailToCome(site, site.setup_completed_at!, now)) {
     const since = (await owedSince({ mail: "connected", id: site.id })) ?? now;
     if (now.getTime() - since.getTime() < JOIN_MS) return "waits";
@@ -134,7 +130,8 @@ export interface JoinedNews {
 export async function newsToJoin(siteId: string, now: Date): Promise<JoinedNews> {
   const site = await readSite(siteId);
   const setup = site !== null && site.setup_done_mail_sent_at === null;
-  const connected = site !== null && site.connected_mail_sent_at === null && (await connectedHost(site)) !== null;
+  const host = site !== null && site.connected_mail_sent_at === null ? await connectedHost(site) : null;
+  const connected = host !== null && !isBareName(host);
   const n = setup ? ((await searchesFound(siteId)).n ?? 0) : 0;
   return {
     found: site === null || n === 0 ? null : { domain: site.domain, n },
@@ -176,7 +173,7 @@ async function searchesFound(siteId: string): Promise<{ n: number | null; partia
 }
 
 async function setupDoneMail(site: SiteRow, now: Date): Promise<AccountMail> {
-  const [{ n, partial }, rivals, week, host] = await Promise.all([searchesFound(site.id), trackedRivals(site.id), committedWeek(site.id), connectedHost(site)]);
+  const [{ n, partial }, rivals, week, host, home] = await Promise.all([searchesFound(site.id), trackedRivals(site.id), committedWeek(site.id), connectedHost(site), readHomepage(site.id)]);
   return buildSetupDone({
     domain: site.domain,
     market: site.category?.trim() || null,
@@ -184,10 +181,11 @@ async function setupDoneMail(site: SiteRow, now: Date): Promise<AccountMail> {
     searches: n,
     partial,
     connected: host !== null,
+    homepage: home !== null,
     week: week.days.flatMap((day) =>
       day.opportunity.targetQuery === null ? [] : [{ date: day.date, search: day.opportunity.targetQuery }]
     ),
-    planHref: new URL("/app/calendar", env.NEXT_PUBLIC_APP_URL).toString(),
+    planHref: appHref("/app/calendar"),
     at: now,
   });
 }
@@ -201,5 +199,6 @@ async function connectedHost(site: SiteRow): Promise<string | null> {
 async function connectedMail(site: SiteRow, host: string, now: Date): Promise<AccountMail> {
   // Only a written page has a day of its own to name.
   const first = await firstWaiting(site.id, now).catch(() => null);
-  return buildConnected({ host, firstDay: first === null ? null : localDay(first.at, siteZone(site.timezone)) });
+  const firstDay = first === null ? null : localDay(first.at, siteZone(site.timezone));
+  return isBareName(host) ? buildHomepageLive({ host, firstDay, businessHref: appHref("/app/business") }) : buildConnected({ host, firstDay });
 }

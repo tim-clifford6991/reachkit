@@ -2,15 +2,8 @@
 // shape each.
 //
 // `fact.ts` holds the first of these records (hard rule 1's passage). This module holds the other
-// two, and it exists for the same reason: the pipeline writes them, the draft view states them to
-// the customer before they approve, and the two halves have to agree about where they are and what
-// they say.
-//
-// The draft store read `drafts.meta.claim` and `drafts.meta.hard_rules_passed`; §8's pipeline
-// writes the `drafts.claim_check` column (the verdict, hash and all) and `drafts.rule_failures`
-// (the battery's failure list), and no code in `src/` has ever written either `meta` key. So on
-// every generated draft the S16 claim badge said `outstanding` whatever the check had found, and
-// the Checks list was empty whatever the battery had passed.
+// two: the pipeline writes them and the draft view states them, so both agree where they are and
+// what they say.
 //
 // **A pass is read out of the failure list, never deduced from the state.**
 // `runHardRules` decides every rule but `do_not_claim` on every run and
@@ -152,7 +145,7 @@ const RENAMED: Readonly<Record<string, readonly [HardRule, Readonly<Record<strin
   honest_row: ["required_blocks", { block: "business_row" }], title_figure: ["traceable_numerals", {}],
 });
 
-const RETIRED: ReadonlySet<string> = new Set(["no_invented_people", "no_invented_test", "no_invented_provenance"]);
+const RETIRED: ReadonlySet<string> = new Set(["no_invented_people", "no_invented_test", "no_invented_provenance", "distinct_headings", "plain_prose", "standalone_lead"]);
 
 /** A failed rule's kind as the Checks list names it: a merged rule's `kind`, demo text, or a comparison's missing row. */
 function kindOf(failure: RuleFailure): [HardRule, string][] {

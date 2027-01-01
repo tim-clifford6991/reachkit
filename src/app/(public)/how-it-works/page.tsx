@@ -10,13 +10,12 @@ import type { Metadata } from "next";
 import { Sparkles } from "lucide-react";
 import { Surface } from "@/ui/layout";
 import { CARD_LIFT } from "@/ui/lift";
-import { turned } from "@/lib/free-page/turn";
 import { copy } from "@/lib/presentation/copy";
 import { measuredCountryLists } from "@/lib/locale/locales";
 import { PUBLIC_ROUTE_SEO } from "../_seo/routes";
 import { staticMetadata } from "../_seo/metadata";
 import { startCheckout } from "../pricing/actions";
-import { OWN_PAGES_URL } from "../_how/facts";
+import { INDEX } from "../_chrome/own-articles";
 import { CHAPTERS, Job, JOBS, SLOTS, type JobName } from "../_how/jobs";
 import { CARD, WhatToExpect, YourPart } from "../_how/visuals";
 import { FieldCta } from "../_landing/FieldCta";
@@ -67,7 +66,7 @@ function Section(p: {
   );
 }
 
-const ScanCta = (): React.JSX.Element => <FieldCta section={START_ID} label={turned("landing.submit.label")} className={`${SCAN_LOOK} btn-lg`} />;
+const ScanCta = (): React.JSX.Element => <FieldCta section={START_ID} label={copy("flow.site.button")} className={`${SCAN_LOOK} btn-lg`} />;
 
 /** The four steps, each card a link to its first job. */
 const Steps = (): React.JSX.Element => (
@@ -102,7 +101,7 @@ function Top(): React.JSX.Element {
                 </div>
                 <ScanCta />
               </div>
-              <p className={`${BODY} font-mono text-xs`}>{turned("landing.hero.assurance")}</p>
+              <p className={`${BODY} font-mono text-xs`}>{copy("flow.site.under")}</p>
             </>
           }
           aside={<Steps />}
@@ -191,7 +190,7 @@ export default function HowItWorksPage(): React.JSX.Element {
             <h2 id="value-h" className={SECTION_HEADING}>
               <PriceHeading />
             </h2>
-            <PricingCard startAction={START} scanFirst={`#${START_ID}`} firstPage={false} />
+            <PricingCard startAction={START} firstStep={`#${START_ID}`} firstPage={false} />
           </div>
         </section>
 
@@ -207,12 +206,17 @@ export default function HowItWorksPage(): React.JSX.Element {
                     .map((line) => (
                       <p key={line}>{line}</p>
                     ))}
+                  {id === "any" ? (
+                    <a href="/website-setup" className="link link-primary inline-flex min-h-6 items-center self-start">
+                      {copy("website.lead")}
+                    </a>
+                  ) : null}
                 </div>
               </details>
             ))}
           </div>
           {/* Proof sits after the questions, so nothing above leads away from Start. */}
-          <a href={OWN_PAGES_URL} className="link link-primary inline-flex min-h-6 items-center self-start">
+          <a href={INDEX} className="link link-primary inline-flex min-h-6 items-center self-start">
             {copy("offer.before.own")}
           </a>
         </Section>

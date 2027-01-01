@@ -1,14 +1,14 @@
 # R8: Setup-call checklist
 
 **Audience:** the owner, on the Founder Setup Call: 15 minutes, one of the founder's extras for the
-first 20 customers who start by 31 Dec 2026 (`offer.extras.call.*`, `src/lib/presentation/copy/keys/offer.ts:134-136`;
+first 20 customers who start by 15 Jan 2027 (`offer.extras.call.*`, `src/lib/presentation/copy/keys/offer.ts:134-136`;
 `OFFER_CALL_MINUTES`). A founder-place holder reads "Stuck? We'll set it up with you on a call." on
 `/setup` (`offer.setup.help`, `offer.ts:102`). Every other buyer reads "Stuck? Email us at
 hello@reachkit.app and we'll help you finish." (`offer.setup.help.all`, `offer.ts:99`); answer that
 mail the same day, by mail. **Message to them:** "We connect your site with you on a 15-minute
 call." **Outcome:** set up on the call;
 the site's setting entered (it can take a few hours to show); first page live within a week of
-setup (the playbook's pause rule).
+setup.
 
 Checked against the real flow on 2026-11-15: `src/app/(account)/setup/**` and
 `src/lib/presentation/copy/keys/setup.ts`. Quoted words are what the customer sees on screen.
@@ -44,7 +44,7 @@ paid). If they book first, start here; otherwise go to step 2.
 - [ ] Stripe Checkout asks for email and card, and a billing address only where Stripe needs it;
       no account first (SPEC §3 *Checkout asks for card and email*). Let them fill it; don't guess.
 - [ ] Stripe shows the amount before they pay: €49 a month if checkout starts by 23:59 UTC on
-      31 Dec 2026, €79 a month after (SPEC §3 *Two live Prices, one sold*). After paying they land
+      15 Jan 2027, €79 a month after (SPEC §3 *Two live Prices, one sold*). After paying they land
       on `/setup`, signed in (SPEC §3 *Checkout lands signed in*). A founder-place holder reads "You
       have founder place {place} of 20. Your price stays €49 a month." (`offer.setup.place`,
       `offer.ts:98`); a launch customer after the 20th reads "You're a launch customer: your price
@@ -103,7 +103,7 @@ ready or nearly ready. It goes live once your website is connected."
       for it." Don't book a follow-up: the product sends three setup reminders, 24, 72 and 168
       hours after paying, each with a signed-in link to connect, and stops once the site is live
       (`src/lib/mail/setup/reminders.ts:1–2`). If the
-      second reminder (day 3) hasn't got them connected (no live page in `/app/review`), message
+      second reminder (day 3) hasn't got them connected (no live page in `check-ins.md`'s query), message
       them once.
 
 **WordPress (skipped for now, D8; not on production; kept for later)**
@@ -139,7 +139,7 @@ Don't offer this path on a call until the flag is on.
 ### 6. Close (1 min)
 
 - [ ] "Where did you hear about ReachKit?" → `heard_from` in `leads.csv` (D7; the `?ref=` tag is
-      stored only with a scan started from the landing, #2692).
+      stored with the free page).
 - [ ] Book nothing else. Tell them the report video comes within a day and the day-14 check-in
       after that (`founderDates`; the owner's paid mail lists both dates).
 - [ ] Note the time each step took (table below).
@@ -154,11 +154,10 @@ Don't offer this path on a call until the flag is on.
       Settings." For a launch customer without a place, drop the
       place and the second sentence. Note "terms mailed {date}" in `notes` in the private
       `leads.csv`.
-- [ ] Within a week of setup: check `/app/review` › Pages for their first live page. The product's
+- [ ] Within a week of setup: run `check-ins.md`'s query for their first live page. The product's
       first-live email already carries the link, so a message from you is optional and must add
       something the email doesn't (e.g. "That's page one; the next lands {day}"). Not live within a
       week → call them and fix it together.
-- [ ] Update the Progress table in the README (paying; set up by themselves or on a founder call).
 - [ ] Mark `paid`, `set_up_by` (`self` or `call`) and `first_live_on` in the private `leads.csv`.
 
 ## When it goes wrong

@@ -8,7 +8,7 @@ import { HOW_FACTS } from "../_how/facts";
 
 export const PRICE_SLOT = "{price}";
 
-/** What a comparison says of the free page, once it is what a visitor gets. */
+/** What a comparison says of the free page. */
 export const FREE_FIRST = " To start, ReachKit writes one page for you free and asks for your email address.";
 
 export const PRODUCT = Object.freeze({
@@ -24,10 +24,6 @@ export const PRODUCT = Object.freeze({
   competitors: String(HOW_FACTS.rivals),
   /** New pages in a week at most: "7". */
   weekPages: String(HOW_FACTS.weekPages),
-  /** Hours before a written page goes live on its own: "24". */
-  windowHours: String(HOW_FACTS.windowHours),
   /** Pages of a site a paid pass reads at most: "100". */
   pages: String(SITE_PROFILE.MAX_PAGES),
-  /** Pages of a site the free scan reads at most: "20". */
-  freePages: String(SITE_PROFILE.FREE_MAX_PAGES),
 });

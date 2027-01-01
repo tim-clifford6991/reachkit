@@ -22,6 +22,9 @@ const PAID_RECEIVED = "mail.magicLink.paid.received" satisfies CopyKey;
 const PAID_PAGE_FIRST = "flow.paid.line" satisfies CopyKey;
 const PAID_REASON = "mail.reason.paid" satisfies CopyKey;
 const PAID_LINE = "mail.magicLink.paid.line" satisfies CopyKey;
+// A business with no website: we buy and connect its name, so it has no record to add.
+const PAID_SITE_PREHEADER = "mail.magicLink.paid.site.preheader" satisfies CopyKey;
+const PAID_SITE_LINE = "mail.magicLink.paid.site.line" satisfies CopyKey;
 const PAID_BODY = "mail.magicLink.paid.body" satisfies CopyKey;
 const PAID_ACTION = "mail.magicLink.paid.action" satisfies CopyKey;
 const PAID_PREHEADER = "mail.magicLink.paid.preheader" satisfies CopyKey;
@@ -45,7 +48,7 @@ export interface AccountMail {
   readonly preheader?: CopyKey;
   readonly preheaderVars?: CopyVars;
   readonly blocks: readonly MailBlock[];
-  /** S20's footer line; absent only on the kinds `tests/mail/shell/footer.test.ts` names. */
+  /** S20's footer line. */
   readonly reason?: CopyKey;
 }
 
@@ -112,19 +115,24 @@ function planRows(plan: PlanPrice | null): FactRow[] {
   if (plan === null) return rows;
   const price = euros(plan.cents);
   const value = plan.launch ? copy("offer.setup.place.line", { price }) : `${price} ${copy("price.interval")}`;
-  return [...rows, { label: "mail.paid.fact.price", value }];
+  return [
+    ...rows,
+    { label: "mail.paid.fact.price", value },
+    ...(plan.siteCents === undefined ? [] : [{ label: "settings.billing.site", value: `${copy("plan.site")}, ${euros(plan.siteCents)} ${copy("price.interval")}` } as const]),
+  ];
 }
 
 /** The same mail after a payment: it leads with the payment, since that is what the buyer is waiting to hear. `pageFirst`: bought from their free page. */
 export function buildPaidMagicLink(a: { href: string; address: string; place: number | null; plan: PlanPrice | null; pageFirst: boolean }): AccountMail {
+  const site = a.plan?.siteCents !== undefined;
   return {
     subject: PAID_SUBJECT,
-    preheader: PAID_PREHEADER,
+    preheader: site ? PAID_SITE_PREHEADER : PAID_PREHEADER,
     reason: PAID_REASON,
     blocks: [
       ...paidOpening(a.place),
       { block: "paragraph", text: PAID_RECEIVED },
-      { block: "paragraph", text: PAID_LINE },
+      { block: "paragraph", text: site ? PAID_SITE_LINE : PAID_LINE },
       ...(a.pageFirst ? [{ block: "paragraph", text: PAID_PAGE_FIRST } as const] : []),
       { block: "facts", items: planRows(a.plan), face: "body" },
       { block: "paragraph", text: PAID_BODY },

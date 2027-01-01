@@ -69,7 +69,7 @@ function anchorsOf(html: string | HTMLElement): readonly { href: string; followe
 
 /** The document's `<link rel="canonical">`, absolute; `null` where it
  *  declares none or one that is not an address. */
-function canonicalOf(html: string, url: string): string | null {
+export function canonicalOf(html: string, url: string): string | null {
   const link = (parseMarkup(html)?.querySelectorAll("link[rel]") ?? [])
     .find((tag) => /(?:^|\s)canonical(?:\s|$)/i.test(tag.getAttribute("rel") ?? ""));
   const value = (link?.getAttribute("href") ?? "").trim();

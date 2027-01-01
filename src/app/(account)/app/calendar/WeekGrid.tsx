@@ -4,15 +4,12 @@
 "use client";
 
 import type React from "react";
-import Link from "next/link";
 import { Quote, RefreshCw } from "lucide-react";
 import { DayStateBadge, KindChip } from "./DayCard";
 import type { DayKey } from "./dates";
 import { DAY_ROW, REGION, WEEK_LIST } from "./frame";
 import type { CardModel } from "./week-screen";
 import type { CalendarWords } from "./words";
-
-/** This Week draws every stage. */
 
 function DayRow(p: { card: CardModel; selected: boolean; onSelect: (day: DayKey) => void; words: CalendarWords }): React.JSX.Element {
   const { card } = p;
@@ -80,11 +77,6 @@ function DayRow(p: { card: CardModel; selected: boolean; onSelect: (day: DayKey)
           <RefreshCw aria-hidden className="mt-0.5 size-4 shrink-0 text-primary" />
           <span className="min-w-0">{card.check}</span>
         </p>
-      )}
-      {card.fix === null ? null : (
-        <Link href={`/app/issues?fix=${card.fix}`} className="link link-primary link-hover inline-flex min-h-11 items-center text-sm" data-testid="cell-fix-link">
-          {p.words["calendar.day.held-for-fix.link"]}
-        </Link>
       )}
     </li>
   );

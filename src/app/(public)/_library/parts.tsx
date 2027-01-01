@@ -19,7 +19,6 @@ import {
 import { Surface } from "@/ui/layout";
 import { CARD_LIFT } from "@/ui/lift";
 import { SITE_PROFILE } from "@/lib/config/constants";
-import { turned, turnedKey } from "@/lib/free-page/turn";
 import { copy, type CopyKey } from "@/lib/presentation/copy";
 import { parseDomain } from "@/lib/scan/domain";
 import { HOW_FACTS } from "../_how/facts";
@@ -86,7 +85,7 @@ export function Pick(p: { title: React.ReactNode; items: readonly string[]; Icon
     </div>
   );
 }
-/** The section holding a page's scan field. */
+/** The section asking for a page's website. */
 export const START_ID = "start";
 
 /** The reading column: an article's own text, narrower than the asks between its parts. */
@@ -159,19 +158,17 @@ export const CompareCard = (): React.JSX.Element => (
 /** Every figure a closing sentence states, read from the constants that run the product. */
 export const FIGURES = {
   weekPages: HOW_FACTS.weekPages,
-  windowHours: HOW_FACTS.windowHours,
-  searches: HOW_FACTS.searches,
   pages: SITE_PROFILE.MAX_PAGES,
 };
-/** The call under a page's opening: down to the scan field at the foot. */
+/** The call under a page's opening: down to the website field at the foot. */
 export function ScanJump(): React.JSX.Element {
   return (
     <div className="flex min-w-0 flex-col items-start gap-2">
       <Link href={`#${START_ID}`} className={SCAN_LOOK}>
-        {turned("landing.submit.label")}
+        {copy("flow.site.button")}
         <ArrowRight size={16} strokeWidth={1.75} aria-hidden />
       </Link>
-      <p className="text-base-content/70 font-mono text-xs">{turned("landing.hero.assurance")}</p>
+      <p className="text-base-content/70 font-mono text-xs">{copy("flow.site.under")}</p>
     </div>
   );
 }
@@ -244,7 +241,7 @@ function wordsOf(w: Weekly): WeeklyWords {
   };
 }
 
-/** The site a tool was just asked about, as the scan field would read it. */
+/** The site a tool was just asked about, as the website field would read it. */
 export function checkedDomain(value: string): string | undefined {
   const parsed = parseDomain(value);
   return parsed.ok ? parsed.domain : undefined;
@@ -281,12 +278,12 @@ const COMPARES = {
   },
   scans: {
     title: "library.close.scans.title",
-    them: turnedKey("library.close.scans.them"),
+    them: "turn.scans.them",
     us: "library.close.weekly",
     rows: [
-      [turnedKey("library.close.scans.1.them"), "library.close.scans.1.us"],
+      ["turn.scans.once", "library.close.scans.1.us"],
       ["library.close.scans.2.them", "library.close.scans.2.us"],
-      [turnedKey("library.close.scans.3.them"), "library.close.scans.3.us"],
+      ["turn.scans.score", "library.close.scans.3.us"],
     ],
   },
   teardown: {

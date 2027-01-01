@@ -142,6 +142,11 @@ export async function startWeeklyScan(
   const pass = { siteId, domain, zone, now, ...(a.early === true ? { early: true, weekStart } : {}) };
   // Each a step of its own: a retried step measures on the row its first attempt claimed, and each fits the function limit.
   const claim = await step(`claim-${siteId}`, () => claimWeekly(pass));
+  // Before the week is measured, so its proof and its topics stand on this week's reading. A step that dies for good costs its reading, never the week.
+  const google = await import("@/lib/google/connection");
+  if (!("ran" in claim) && google.connectionsPossible("search_console")) {
+    await step(`google-${siteId}`, () => google.readConnection({ siteId, domain, now })).catch((error) => google.log("google_connection_failed", { siteId, message: String(error) }));
+  }
   const scanned = "ran" in claim ? claim : { claim, measured: await step(`scan-${siteId}`, () => measureWeekly(pass, claim)) };
   // What the week says about the business is stored before its topics are judged on it; a week about to be released reads nothing more.
   // A read that died for good costs itself, never the week's topics.
@@ -176,17 +181,20 @@ export async function startWeeklyScan(
 
     // SPEC §7: the week judged, its best rows' own SERPs bought and their research checked, then committed before it is told.
     if (outcome.ran && outcome.status !== "failed") {
-      const [{ askWeekResearch, checkWeekResearch }, { commitWeek, judgeWeekRows }] = await Promise.all([import("@/lib/generate/research-queue"), import("@/lib/scan/weekly/commit")]);
+      const [{ askWeekResearch, checkWeekResearch, findWeekSources }, { commitWeek, judgedWeekRows, judgeWeekTopics }] = await Promise.all([import("@/lib/generate/research-queue"), import("@/lib/scan/weekly/commit")]);
       const week = { siteId: a.siteId, scanId: outcome.scanId, weekStart: a.weekStart, now: a.now };
       // With no scan named it is offered no news, whose outcome would reach the owner's digest as a customer's.
-      const { rows, ranking } = await step(`rank-${a.siteId}`, () => judgeWeekRows(isTestCustomer(domain) ? { siteId, weekStart, now } : week)), at = (n: number) => rows.slice(n * WEEK_RESEARCH.batch, (n + 1) * WEEK_RESEARCH.batch);
+      const judged = await step(`judge-${a.siteId}`, () => judgeWeekTopics(isTestCustomer(domain) ? { siteId, weekStart, now } : week));
+      const rows = await step(`judged-${a.siteId}`, () => judgedWeekRows({ siteId, now, judged })), at = (n: number) => rows.slice(n * WEEK_RESEARCH.batch, (n + 1) * WEEK_RESEARCH.batch);
       let left = await step(`research-post-${a.siteId}`, () => askWeekResearch({ ...week, rows, waitMs: RESEARCH_COLLECT.askMs }));
       for (let n = 1; left > 0 && n <= TIMING.weeklyCollectRounds; n++) left = await step(`research-collect-${a.siteId}-${n}`, () => askWeekResearch({ ...week, rows, waitMs: RESEARCH_COLLECT.stepMs }));
       const checks: Awaited<ReturnType<typeof checkWeekResearch>> = [];
       for (let n = 0; at(n).length > 0; n++) checks.push(...(await step(`research-check-${a.siteId}-${n}`, () => checkWeekResearch({ ...week, rows: at(n) }))));
-      await step(`commit-${a.siteId}`, () => commitWeek({ ...week, rows, ranking, checks }));
+      await step(`commit-${a.siteId}`, () => commitWeek({ ...week, rows, checks }));
       for (let n = 1, left = 1; left > 0 && n <= TIMING.weeklyCollectRounds; n++) left = (await step(`facts-${a.siteId}-${n}`, async () => (await import("@/lib/fact-changes")).correctChangedFacts({ siteId: a.siteId, pass: { domain: a.domain, scanId: week.scanId }, now: a.now, untilMs: Date.now() + TIMING.paidPassCeilingS * 1000 }))).left;
       await step(`links-${a.siteId}`, async () => (await import("@/lib/generate/unlink-gone")).unlinkGonePages({ siteId: a.siteId, domain: a.domain, since: a.now }));
+      // Last, on what the week's sum has left: a topic it does not reach has its sources found on its day.
+      for (let n = 1, still = 1; still > 0 && n <= TIMING.weeklyCollectRounds; n++) still = await step(`sources-${a.siteId}-${n}`, () => findWeekSources({ ...week, waitMs: n === 1 ? RESEARCH_COLLECT.askMs : RESEARCH_COLLECT.stepMs }));
     }
   } finally {
     // Also where a step above died for good, supply too: the week is measured, so its mail is owed whatever became of its plan.
@@ -246,7 +254,7 @@ async function startFirstPass(a: {
  * and a job that re-ran it because a first page could not be written would
  * spend a second paid pass.
  */
-async function kickOffFirstDraft(a: { readonly siteId: string; readonly step: StepRunner }): Promise<EngineResult> {
+export async function kickOffFirstDraft(a: { readonly siteId: string; readonly step: StepRunner }): Promise<EngineResult> {
   try {
     // Held in a step: every step after it is an invocation with a clock of its own.
     const day = await a.step("first-draft-day", async () => {
@@ -254,6 +262,9 @@ async function kickOffFirstDraft(a: { readonly siteId: string; readonly step: St
       return site === undefined ? null : { publishDate: await firstDate(now, site), now: now.toISOString() };
     });
     if (day === null) return { degraded: "first-draft:not-selected" };
+    const step: StepRunner = (name, body) => a.step(`first-draft-${name}`, body);
+    // The first judgement may have given no answer, and a first page is chosen only from judged topics.
+    await (await import("@/lib/opportunities/judge")).judgeWhereNone(a.siteId, new Date(day.now), step);
     const outcome = await generateDraft({
       siteId: a.siteId,
       publishDate: day.publishDate,
@@ -261,7 +272,7 @@ async function kickOffFirstDraft(a: { readonly siteId: string; readonly step: St
       // The write takes minutes, and the page's window is counted from its end.
       clock: () => new Date(),
       waits: false,
-      step: (name, body) => a.step(`first-draft-${name}`, body),
+      step,
     });
     return "degraded" in outcome ? { degraded: `first-draft:${outcome.degraded}` } : outcome;
   } catch (error) {

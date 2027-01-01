@@ -16,7 +16,7 @@ import { Clock } from "lucide-react";
 import { copy } from "@/lib/presentation/copy";
 import { HELD_COPY_KEY } from "@/lib/presentation/stopped";
 import { inDemo } from "../_session/demo";
-import { formatDateTime } from "./format";
+import { formatDateTime } from "@/lib/presentation/format";
 import type { WaitingPage } from "./model";
 
 export function WaitingCard(p: {

@@ -1,7 +1,7 @@
 // tests/generate/pipeline/own-figures.test.ts — SPEC §7 (owner, 2026-10-17,
 // issue 1490, amending 1163): the site's own measurements appear only on a
 // research page. Run on the dogfood site's stored report, as committed in
-// the evaluation snapshot, so the figures are a real pass's ("0 of the 12",
+// the fixture, so the figures are a real pass's ("0 of the 12",
 // "20 out of 100").
 import "../env";
 import { readFileSync } from "node:fs";
@@ -19,7 +19,7 @@ import { AT, FACTS, opportunity, report } from "../fixtures";
 const stored = readStoredReport(
   (
     JSON.parse(
-      readFileSync(path.resolve(__dirname, "../../../scripts/eval-content/snapshot/reachkit.app.json"), "utf8")
+      readFileSync(path.resolve(__dirname, "../fixtures/reachkit.app.json"), "utf8")
     ) as { report: unknown }
   ).report
 );
@@ -33,7 +33,8 @@ const REPORT_FACTS: SourcedFact[] = SENTENCES.map((passage) => ({
 const brief = (withheld: boolean) => ({
   facts: [...SENTENCES, "Answers cover 12 buyer searches every week."],
   queries: ["ai visibility tool"],
-  ...(withheld ? { reportPassages: SENTENCES } : {}),
+  // A pack stored before the score was left out still holds its sentence.
+  ...(withheld ? { reportPassages: [...SENTENCES, "reachkit.app has a Visibility Score of 20 out of 100."] } : {}),
 });
 
 describe("a page that is not research states none of the site's own measurements", () => {

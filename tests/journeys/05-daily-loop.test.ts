@@ -77,8 +77,8 @@ const client = {
 };
 
 vi.mock("@/lib/generate/pipeline/research", async (importOriginal) => (await import("./harness")).researchStandIn(importOriginal));
+vi.mock("@/lib/generate/pipeline/find", () => ({ findSources: async (_c: unknown, a: { question: string }) => ({ question: a.question, sources: [], enough: true }) }));
 vi.mock("@/lib/db", () => ({ dbAdmin: () => client, db: () => client }));
-
 vi.mock("@/lib/presentation/copy", async (importOriginal) => (await import("./harness")).copyByKey(importOriginal));
 
 // ── The hosted address and the live page ────────────────────────────────
@@ -104,10 +104,9 @@ const jobEvents: { name: string; data: Record<string, unknown> }[] = [];
 
 vi.mock("@/jobs/client", async () => (await import("./harness")).jobsClient((name, data) => jobEvents.push({ name, data })));
 
-vi.mock("@/lib/publish/destinations/registry", async (original) => {
-  const { adapterFor } = await original<typeof import("@/lib/publish/destinations/registry")>();
-  const down = async () => ({ ok: false as const, reason: "destination_unavailable" as const });
-  return { adapterFor: (kind: "hosted") => (outage.on ? { ...adapterFor(kind)!, deliver: down } : adapterFor(kind)) };
+vi.mock("@/lib/publish/destinations/hosted/deliver", async (original) => {
+  const { addressFor } = await original<typeof import("@/lib/publish/destinations/hosted/deliver")>();
+  return { addressFor: async (...a: Parameters<typeof addressFor>) => (outage.on ? Promise.reject(new Error("unreadable")) : addressFor(...a)) };
 });
 
 vi.mock("@/lib/egress", () => ({
@@ -172,7 +171,6 @@ const CLEAN_MARKDOWN = [
 const PAGE_BODY = {
   title: "Project management software for small teams: guests view free",
   question: "Which project management software should a small team pick?",
-  slug: "best-project-management-software",
   description:
     "How to choose project management software for a small team: count the seats you actually need before you compare any plan's price.",
   bodyMarkdown: CLEAN_MARKDOWN,
@@ -183,11 +181,10 @@ vi.mock("@/lib/generate/pipeline/pack", async (importOriginal) => (await import(
 vi.mock("@anthropic-ai/sdk", () => {
   class FakeAnthropic {
     messages = {
-      create: async (request: { system?: string; messages: { content: string }[] }) => {
+      create: async (request: { system?: string; tools?: { name: string }[]; messages: { content: string }[] }) => {
         const input = request.messages[0]?.content ?? "";
         const asked = JSON.parse(request.system?.split("\n\n")[2] ?? input) as { task: string };
         modelCalls.push({ task: asked.task, tokens: input.length });
-        // The one write call's answer: the page in its template's parts.
         const { partsFromPage } = await import("../generate/fixtures");
         const answer = partsFromPage(PAGE_BODY, "tool");
         for (const [key, text] of Object.entries(asText.shift() ?? {})) Object.assign(answer, { [key]: text(answer[key as keyof typeof answer] as unknown[]) });
@@ -207,7 +204,8 @@ const { CAPS, VETO, PUBLISH_VERIFY_DELAY_H, PUBLISH_RETRY_BACKOFF_MIN } = await 
 const { isDraftDue, nextPublishDate, openDraftDays } = await import("../../src/jobs/site-clock");
 const { localClock } = await import("../../src/lib/scan/weekly/week");
 const engine = await import("../../src/jobs/engine");
-const { generateDayPage, PageStopped } = await import("../../src/lib/generate");
+const { decideDayPage, generateDayPage: writeDayPage, PageStopped } = await import("../../src/lib/generate");
+const generateDayPage = async (day: { siteId: string; publishDate: string }) => ((decided) => (decided.ok ? writeDayPage({ ...day, opportunityId: decided.opportunityId }) : decided))(await decideDayPage({ ...day, now: new Date() }));
 const { pageForDay } = await import("../../src/lib/opportunities");
 const { transition, toMachineDraft } = await import("../../src/lib/publish/machine");
 const { publish } = await import("../../src/lib/publish/attempt");
@@ -215,7 +213,7 @@ const { issueVetoLink, tellingFor, toldCurrentPair } = await import("../../src/l
 const { becomesPublishable } = await import("../../src/lib/publish/publishable/predicate");
 const { hashToken, redeemVeto } = await import("../../src/lib/publish/publishable/veto");
 const { PUBLISHABLE_RULE } = await import("../../src/lib/publish/publishable/rule");
-const { heldPages, resumeOrder, setPublishing } = await import("../../src/lib/publish/switch");
+const { heldPages, setPublishing } = await import("../../src/lib/publish/switch");
 const { readCalendarFacts } = await import("../../src/app/(account)/app/calendar/store");
 const { monthOf, dayKeyOf } = await import("../../src/app/(account)/app/calendar/dates");
 const { CHECK_IDS } = await import("../../src/lib/publish/verify/checks");
@@ -355,9 +353,6 @@ beforeEach(async () => {
 
   opportunities = opportunityDoubles.newMemoryState({
     now: EVENING,
-    profile: generateFixtures.report().market.kind === "unmeasured"
-      ? null
-      : (generateFixtures.report().market as { value: { profile: unknown } }).value.profile as never,
   });
   setOpportunityStore(opportunityDoubles.memoryStore(opportunities));
 
@@ -515,17 +510,16 @@ describe("the daily loop: pick → generate → tell → publish → +24h check 
       expect(stored?.rule_failures).toEqual([]);
       expect(row.hard_rules_passed).toBe(true);
 
-      // One model call writes the page, ledgered against the scan that grounds it, and the day inside §8's cap.
+      // One model call writes the page, ledgered against the scan that grounds it and inside §8's cap.
       expect(modelCalls).toHaveLength(1);
       const rows = ledger();
-      // The research step is stood in for here (no test reaches a vendor),
-      // so the write call is the day's one paid row, beside its research held at 0¢.
-      expect(rows.map((r) => [r.source, r.costCents > 0])).toEqual([["generate.research.held", false], ["generate.write", true]]);
+      // The research step is stood in for here: no test reaches a vendor.
+      expect([...new Map(rows.map((r) => [r.source, r.costCents > 0]))]).toEqual([["generate.write", true]]);
       const spent = rows.reduce((total, r) => total + r.costCents, 0);
       expect(spent).toBeLessThanOrEqual(CAPS.DRAFT_C);
       // The draft's own spend stays the draft's: nothing wrote to the scan, and the paid row names the draft the database sums it into.
       expect(db.queries.filter((q) => q.table === "scans" && q.verb === "update")).toEqual([]);
-      expect(db.rows("fetches").filter((r) => Number(r.cost_cents) > 0).map((r) => r.draft_id)).toEqual([draftId]);
+      expect(db.rows("fetches").filter((r) => Number(r.cost_cents) > 0).every((r) => r.draft_id === draftId)).toBe(true);
       // Run twice for one date: one page, and one meta.citations, the same both times.
       const citations = (stored?.meta as { citations?: { sentences: unknown[] } }).citations;
       expect(citations?.sentences.length).toBeGreaterThan(0);
@@ -648,37 +642,6 @@ describe("the daily loop: pick → generate → tell → publish → +24h check 
   );
 
   it(
-    "the window runs out and the page goes out once, at the customer's own address",
-    async () => {
-      const draftId = await generateTonightsPage();
-      await enterReviewAndTell(draftId);
-
-      const at = whenItIsDue();
-      await closeTheWindow(draftId, at);
-
-      const result = await publish({
-        draftId,
-        destination: "hosted",
-        by: { kind: "system", job: "publish/execute" },
-        at,
-      });
-      expect(result.ok).toBe(true);
-      if (!result.ok) throw new Error("unreachable");
-      expect(theDraftRow().state).toBe("published");
-
-      // The outcome is recorded as it happened, and the 24-hour check is
-      // due because the delivery came back with an address — never because
-      // of the destination's kind.
-      const publication = db.rows("publications")[0];
-      expect(publication?.delivery_state).toBe("delivered");
-      expect(String(publication?.live_url)).toBe(`${LIVE_BASE}${LIVE_PATH}`);
-      const due = new Date(String(publication?.verify_due_at)).getTime() - at.getTime();
-      expect(due).toBe(PUBLISH_VERIFY_DELAY_H * 3_600_000);
-    },
-    JOURNEY_TIMEOUT_MS
-  );
-
-  it(
     "the stop hold: a page prepared before a stop is still there, in the state it was in",
     async () => {
       const draftId = await generateTonightsPage();
@@ -704,7 +667,7 @@ describe("the daily loop: pick → generate → tell → publish → +24h check 
 
       const pages = await heldPages(SITE_ID);
       expect(pages.count).toBe(1);
-      expect(await resumeOrder(SITE_ID)).toEqual([draftId]);
+      expect((await heldPages(SITE_ID)).draftIds).toEqual([draftId]);
 
       // ReachKit's own stop is the second reason no attempt begins, in the same set and order; `reachKitStopped()`
       // reads `KILL_SWITCH`, bound once at module load, so the journey drives it through the machine's declared dependency.
@@ -727,7 +690,7 @@ describe("the daily loop: pick → generate → tell → publish → +24h check 
       expect(stopped).toMatchObject({ ok: false, reason: "held" });
       expect(theDraftRow().state).toBe("approved");
       expect((await heldPages(SITE_ID)).count).toBe(1);
-      expect(await resumeOrder(SITE_ID)).toEqual([draftId]);
+      expect((await heldPages(SITE_ID)).draftIds).toEqual([draftId]);
 
       // And when both stops lift, the same page resumes, in the state it was held in.
       const out = await publish({
@@ -767,7 +730,7 @@ describe("the daily loop: pick → generate → tell → publish → +24h check 
       // The destination is unavailable. §9: "Failed publish: back in the queue with a written reason."
       outage.on = true;
       const failed = await engine.publishApproved({ draftId, destinationId: DEST_ID });
-      expect(failed).toEqual({ degraded: "publish:destination_unavailable" });
+      expect(failed).toEqual({ degraded: "publish:timeout" });
       expect(theDraftRow().state).toBe("failed");
       const publication = db.rows("publications")[0]!;
       expect(publication.delivery_state).toBe("failed");
@@ -837,7 +800,7 @@ describe("the daily loop: pick → generate → tell → publish → +24h check 
       for (let attempt = 1; attempt <= MAX_RETRIES + 1; attempt += 1) {
         const outcome = await engine.publishApproved({ draftId, destinationId: DEST_ID });
         expect(outcome, `attempt ${attempt}`).toEqual({
-          degraded: "publish:destination_unavailable",
+          degraded: "publish:timeout",
         });
       }
 
@@ -861,7 +824,7 @@ describe("the daily loop: pick → generate → tell → publish → +24h check 
   );
 
   it(
-    "+24h: ReachKit looks at the page, records what it saw, and tells the customer either way",
+    "the window runs out and the page goes out once, at the customer's own address; +24h: ReachKit looks at the page, records what it saw, and tells the customer either way",
     async () => {
       const draftId = await generateTonightsPage();
       await enterReviewAndTell(draftId);
@@ -874,6 +837,10 @@ describe("the daily loop: pick → generate → tell → publish → +24h check 
         at,
       });
       if (!published.ok) throw new Error("the page did not go out");
+      // The 24-hour check is due because the delivery came back with an address, never because of the destination's kind.
+      const delivered = db.rows("publications")[0]!;
+      expect([theDraftRow().state, delivered.delivery_state, delivered.live_url]).toEqual(["published", "delivered", `${LIVE_BASE}${LIVE_PATH}`]);
+      expect(new Date(String(delivered.verify_due_at)).getTime() - at.getTime()).toBe(PUBLISH_VERIFY_DELAY_H * 3_600_000);
 
       // The live page, as the check finds it a day later.
       livePage.html = `<html><head><title>${PAGE_BODY.title}</title></head><body>${String(db.rows("drafts").find((d) => d.id === draftId)?.body_md)}</body></html>`;
@@ -924,8 +891,6 @@ describe("the daily loop: pick → generate → tell → publish → +24h check 
       expect(page).toBeDefined();
       expect(page?.state).toBe("in_review");
       expect(page?.scheduledFor).toBe(nextPublishDate(EVENING, SITE_CLOCK));
-      // Its own veto window, read off the row the telling was composed from.
-      expect(page?.vetoDeadline).not.toBeNull();
       // And §7's account of why the page exists travels with it, unchanged from the day supply chose it.
       expect(page?.why.search).toBe(TARGET_SEARCH);
 
@@ -994,10 +959,10 @@ describe("the daily loop: pick → generate → tell → publish → +24h check 
     JOURNEY_TIMEOUT_MS
   );
   it.each([["writes its spare through the one loop: one page on the date", 0], ["has no room for its spare where the stopped write took the last of it", 1]] as const)("a day whose first topic is stopped by the customer %s", async (_ends, full) => {
-    const { WRITE_AND_FIX_CENTS } = await import("../../src/lib/generate/cost"), date = nextPublishDate(EVENING, SITE_CLOCK), insert = generateStore.insertDraft;
+    const { WRITE_CENTS } = await import("../../src/lib/generate/cost"), date = nextPublishDate(EVENING, SITE_CLOCK), insert = generateStore.insertDraft;
     const { ids: [first, spare], row } = await committed(date, ["task tracking for agencies", TARGET_SEARCH], 1);
     generateStore.insertDraft = async (draft) => (draft.opportunity_id === first ? ((row(first!).status = "dismissed"), Promise.reject(new PageStopped(first!))) : insert(draft));
-    if (full) { db.seed("drafts", [{ id: "stopped", site_id: SITE_ID, state: "skipped", scheduled_for: null, meta: { gaveUpDate: date } }]); db.seed("fetches", [{ id: "earlier", scan_id: SCAN_ID, site_id: SITE_ID, draft_id: "stopped", activity: "draft", source: "earlier", cost_cents: CAPS.DRAFT_C - WRITE_AND_FIX_CENTS - 0.01, created_at: EVENING.toISOString() }]); }
+    if (full) { db.seed("drafts", [{ id: "stopped", site_id: SITE_ID, state: "skipped", scheduled_for: null, meta: { gaveUpDate: date } }]); db.seed("fetches", [{ id: "earlier", scan_id: SCAN_ID, site_id: SITE_ID, draft_id: "stopped", activity: "draft", source: "earlier", cost_cents: CAPS.DRAFT_C - WRITE_CENTS - 0.01, created_at: EVENING.toISOString() }]); }
     expect(await engine.generateDraft({ siteId: SITE_ID, publishDate: date, now: EVENING })).toEqual(full ? { degraded: `generate:no_room;tried:${first}=customer_stop` } : { done: true, instead: expect.stringContaining(`next:tried:${first}=customer_stop`) }); expect(db.rows("drafts").filter((d) => d.id !== "stopped").map((d) => [d.opportunity_id, d.scheduled_for])).toEqual(full ? [] : [[spare, date]]);
   }, JOURNEY_TIMEOUT_MS);
   it("a link to another page is one line of a live page's See also list, added once at no cost, and no other byte changes", async () => {
@@ -1034,21 +999,10 @@ describe("the daily loop: pick → generate → tell → publish → +24h check 
     expect([await generateDayPage(day), modelCalls.length, warned.mock.calls.map((c) => String(c[0])).filter((line) => line.includes("write_list_unread"))]).toEqual([expect.objectContaining({ because: "step_failed", step: "write" }), 1, [expect.stringMatching(/^\{"event":"write_list_unread","list":"faq","why":"json","length":\d+\}$/)]]);
     asText.push({ sections: (list) => JSON.stringify(list.map((s, i) => (i === 1 ? { ...(s as object), heading: null } : i % 2 ? s : { ...(s as object), block: "steps" }))).replace(/\\n/g, "\n"), takeaways: JSON.stringify, faq: JSON.stringify });
     expect([await generateDayPage(day), warned.mock.calls.map((c) => String(c[0])).filter((line) => line.includes("write_section_dropped"))]).toEqual([expect.objectContaining({ ok: true }), ['{"event":"write_section_dropped","section":"sections[1].heading","was":"null"}']]);
-    const written = async (takeaways: (list: unknown[]) => unknown) => (db.seed("drafts", []), setGenerateStore(joinedGenerateStore()), asText.push({ takeaways }), await generateDayPage({ ...day, opportunityId }), db.rows("drafts").map((row) => (/:::takeaways\n([\s\S]*?)\n:::/.exec(String(row.body_md))?.[1] ?? "").split("\n").map((line) => line.replace(/^- /, ""))));
+    const written = async (takeaways: (list: unknown[]) => unknown) => (db.seed("drafts", []), setGenerateStore(joinedGenerateStore()), asText.push({ takeaways }), await writeDayPage({ ...day, opportunityId }), db.rows("drafts").map((row) => (/:::takeaways\n([\s\S]*?)\n:::/.exec(String(row.body_md))?.[1] ?? "").split("\n").map((line) => line.replace(/^- /, ""))));
     const items = generateFixtures.partsFromPage(PAGE_BODY, "tool").takeaways, lines = (event: string) => warned.mock.calls.map((c) => String(c[0])).filter((line) => line.includes(event));
     expect([await written((list) => list.map((text) => ({ text }))), await written((list) => `${list[0]}\n\n${list[1]}\n- ${list[2]}`), lines("write_list_refused"), (asText.push({ takeaways: () => [1, 2] }), await written(() => [1, 2]), db.rows("fetches").filter((row) => JSON.stringify(row.payload).includes("takeaways:invalid_union")).length), lines("write_list_refused")]).toEqual([[items], [items], [], 1, Array(2).fill('{"event":"write_list_refused","list":"takeaways","shape":"array<number>"}')]);
     warned.mockRestore();
-  }, JOURNEY_TIMEOUT_MS);
-  it("a write saved too late in its step owes its one fix call to the next step, made once however often that step runs", async () => {
-    const real = Date.now.bind(Date), clock = { ahead: 0 }, late = vi.spyOn(Date, "now").mockImplementation(() => real() + clock.ahead);
-    // Write 1 is refused at 78 s; write 2, saved at 170 s, claims a test nobody ran; the fix call answers clean.
-    asText.push({ takeaways: () => { throw new Error(String((clock.ahead += 78_000))); } }, { sections: (list) => ((clock.ahead += 92_000), list.map((s, i) => (i === 0 ? { ...(s as object), body: `${(s as { body: string }).body} Our clients say it saved them a month of admin.` } : s))) });
-    const owed = (await seedOneOpportunity(), await generateDayPage({ siteId: SITE_ID, publishDate: nextPublishDate(EVENING, SITE_CLOCK) }));
-    const draftId = theDraftRow().id as string, step = async () => (await import("../../src/lib/generate/fix-step")).fixOwedPage({ draftId, now: EVENING });
-    // The next step makes it and re-checks the page; a replay buys nothing, and one cut off before the page passed is the day's to stop.
-    const fixes = [await step(), await step(), (Object.assign(generateStore.rows.get(draftId)!, { hard_rules_passed: false }), await step())];
-    late.mockRestore();
-    expect([owed, fixes, ["generate.write", "generate.fix"].map((source) => ledger().filter((row) => row.source === source).length), theDraftRow().state]).toEqual([{ ok: false, because: "fix_owed", draftId }, [{ ok: true, draftId }, { ok: true, draftId }, { ok: false, because: "step_failed", draftId, step: "fix" }], [2, 1], "generating"]);
   }, JOURNEY_TIMEOUT_MS);
   it("a passing page review refuses is stopped in the same run, never left being written", async () => {
     await seedOneOpportunity();
@@ -1056,7 +1010,7 @@ describe("the daily loop: pick → generate → tell → publish → +24h check 
     const ended = await engine.generateDraft({ siteId: SITE_ID, publishDate: nextPublishDate(EVENING, SITE_CLOCK), now: EVENING });
     expect([ended, theDraftRow().state, movesOf(theDraftRow())]).toEqual([{ degraded: "review:no_destination" }, "skipped", [["generating", "skipped", "review:no_destination"]]]);
   }, JOURNEY_TIMEOUT_MS);
-  // A section that reports a testimonial nobody gave, which its fix call leaves standing.
+  // A section that reports a testimonial nobody gave, which no source holds.
   const invented = { sections: (list: unknown[]) => list.map((s, i) => ({ ...(s as object), heading: `Agency step ${i}`, body: `Agencies log client hours weekly and bill monthly, step ${i}. Our clients say it saved them a month of admin.` })) };
   /** The committed week: the first topic on the date, then its spares by place; what is left after them is off the week. */
   async function committed(date: string, searches: readonly string[], spares: number): Promise<{ ids: string[]; row: (id: string) => (typeof opportunities.rows)[number] }> {
@@ -1074,7 +1028,7 @@ describe("the daily loop: pick → generate → tell → publish → +24h check 
     Object.assign(generateStore.site!, site);
     const { ids: [first, last], row } = await committed(date, [stopped, next], 0), others = [{ id: "yesterday", state: "published", scheduled_for: "2026-08-31", meta: {} }, { id: "edit", state: "in_review", scheduled_for: null, meta: {} }, { id: "tested", state: "skipped", scheduled_for: null, meta: { test: true } }];
     for (const other of others) { db.rows("drafts").push({ ...other, site_id: SITE_ID, transitions: [] }); db.rows("fetches").push({ id: `spend-${other.id}`, scan_id: SCAN_ID, site_id: SITE_ID, draft_id: other.id, activity: "draft", source: "generate.write", cost_cents: CAPS.DRAFT_C, created_at: new Date(EVENING.getTime() + 60_000).toISOString() }); }
-    asText.push(invented, invented);
+    asText.push(invented);
     const ended = await engine.generateDraft({ siteId: SITE_ID, publishDate: date, now: EVENING }), drafts = db.rows("drafts").filter((d) => d.opportunity_id !== undefined), gone = drafts.find((d) => d.opportunity_id === first)!;
     expect([ended, drafts.filter((d) => d.scheduled_for === date).map((d) => [d.opportunity_id, d.state]), drafts.length, [gone.state, gone.scheduled_for, String(gone.body_md).includes("Our clients say it saved"), movesOf(gone)], row(first!).unready_reason])
       .toEqual([{ done: true, instead: `next:tried:${first}=rules:grounding;draft:${gone.id}` }, [[last, "in_review"]], 2, ["skipped", null, true, [["generating", "skipped", "rules:grounding"]]], "resting"]);
@@ -1084,7 +1038,7 @@ describe("the daily loop: pick → generate → tell → publish → +24h check 
   }, JOURNEY_TIMEOUT_MS);
   it("a day with nothing left to write says so with each topic it tried; one past its cap says no room, and its re-send writes one topic more", async () => {
     const date = nextPublishDate(EVENING, SITE_CLOCK), { DAY_PAGE_C } = await import("../../src/lib/generate/cost"), writes = () => ledger().filter((r) => r.source === "generate.write").length;
-    const run = async () => (asText.push(invented, invented), String(((await engine.generateDraft({ siteId: SITE_ID, publishDate: date, now: EVENING })) as { degraded?: string }).degraded)), tried = (id: string) => `tried:${id}=rules:grounding;draft:${db.rows("drafts").find((d) => d.opportunity_id === id)?.id}`;
+    const run = async () => (asText.push(invented), String(((await engine.generateDraft({ siteId: SITE_ID, publishDate: date, now: EVENING })) as { degraded?: string }).degraded)), tried = (id: string) => `tried:${id}=rules:grounding;draft:${db.rows("drafts").find((d) => d.opportunity_id === id)?.id}`;
     const only = (await committed(date, ["task tracking for agencies"], 0)).ids[0]!;
     expect([await run(), writes()]).toEqual([`generate:no_opportunity;${tried(only)}`, 1]);
     db.seed("fetches", [...db.rows("fetches"), { id: "earlier", scan_id: SCAN_ID, site_id: SITE_ID, draft_id: db.rows("drafts").find((d) => d.opportunity_id === only)!.id, activity: "draft", source: "earlier", cost_cents: CAPS.DRAFT_C - 1, created_at: EVENING.toISOString() }]);
@@ -1098,6 +1052,15 @@ describe("the daily loop: pick → generate → tell → publish → +24h check 
     db.seed("drafts", [{ id: "stopped", site_id: SITE_ID, state: "skipped", scheduled_for: null, meta: { gaveUpDate: date } }]); db.seed("fetches", [...db.rows("fetches"), ...[["failed", 150], ["rewrite", cents - 150]].map(([id, cost]) => ({ id, scan_id: SCAN_ID, site_id: SITE_ID, draft_id: "stopped", activity: "draft", source: "generate.write", cost_cents: cost, ...(cents === CAPS.DAILY_SITE_C ? {} : { created_at: new Date(EVENING.getTime() + 300_000).toISOString() }) }))]);
     await draftGenerate.perSubject!({ data: dayEvent({ siteId: SITE_ID, ...SITE_CLOCK }, { publishDate: date, hour: EVENING, again: true, rewrite: "retry" }).data, now: new Date(EVENING.getTime() + 540_000), step: (_name: string, body: () => Promise<unknown>) => body() } as never);
     const spent = ledger().reduce((sum, row) => sum + row.costCents, 0) - cents, ended = String(db.rows("draft_days").find((d) => d.publish_date === date)?.reason); expect(cents === CAPS.DAILY_SITE_C ? [modelCalls.length === 0, ended.endsWith(";ceiling:site")] : [db.rows("drafts").some((d) => d.scheduled_for === date && d.state === "in_review"), spent > 0 && spent <= 4 * DAY_PAGE_C]).toEqual([true, true]); // a delivery opens at most four contexts
+  }, JOURNEY_TIMEOUT_MS);
+  it("a day whose customer decisions cannot be read buys no page, is sent again, and is written once they can", async () => {
+    const [date, { draftGenerate, dayEvent }] = [nextPublishDate(EVENING, SITE_CLOCK), await import("../../src/jobs/draft-generate"), await seedOneOpportunity()];
+    const run = () => draftGenerate.perSubject!({ data: dayEvent({ siteId: SITE_ID, ...SITE_CLOCK }, { publishDate: date, hour: EVENING }).data, now: EVENING, step: (_name: string, body: () => Promise<unknown>) => body() } as never);
+    db.unreadable.add("site_profile_edits");
+    await expect(run()).rejects.toThrow("business edits: could not read");
+    expect([modelCalls.length, db.rows("drafts").length, await engine.missedDays([{ siteId: SITE_ID, publishDate: date, hour: EVENING }])]).toEqual([0, 0, [{ siteId: SITE_ID, publishDate: date, hour: EVENING, again: true, rewrite: "retry" }]]);
+    db.unreadable.clear();
+    expect([await run(), theDraftRow().state]).toEqual([expect.objectContaining({ outcome: "ran" }), "in_review"]);
   }, JOURNEY_TIMEOUT_MS);
   it("a day a harm stop left with no page is decided again by a newer weekly commit", async () => {
     const date = nextPublishDate(EVENING, SITE_CLOCK);

@@ -5,7 +5,7 @@
 // planner clock restarts, and enters review on today's battery's verdict like any other version,
 // never on the battery's repaired markdown.
 import { z } from "zod";
-import { CAPS, FACT_CORRECTION_CALL_C } from "@/lib/config/constants";
+import { CAPS, FACT_CORRECTION_CALL_C, FACT_CORRECTION_GROUP } from "@/lib/config/constants";
 import { withCostContext } from "@/lib/costs";
 import { DRAFT_POLICY_VERSION } from "@/lib/generate/cost";
 import { urlKey } from "@/lib/generate/links/select";
@@ -92,7 +92,22 @@ function resourced<T>(value: T, changes: readonly FactChange[], language: Langua
   return change === undefined ? value : { ...value, passage: change.now, url: change.url, readAt: change.readAt };
 }
 
-/** The places no swap fixed, rewritten to the new sentences by one Haiku call inside the page's `FACT_CORRECTION_CALL_C`; a
+/** The places in the groups one call each rewrites. */
+function groupsOf(spans: readonly string[]): { id: number; text: string }[][] {
+  const groups: { id: number; text: string }[][] = [];
+  let chars = 0;
+  spans.forEach((text, id) => {
+    if (id === 0 || groups.at(-1)!.length === FACT_CORRECTION_GROUP.places || chars + text.length > FACT_CORRECTION_GROUP.chars) {
+      groups.push([]);
+      chars = 0;
+    }
+    chars += text.length;
+    groups.at(-1)!.push({ id, text });
+  });
+  return groups;
+}
+
+/** The places no swap fixed, rewritten to the new sentences by one Haiku call a group, all inside the page's `FACT_CORRECTION_CALL_C`; a
  *  rewrite stating a figure of the changed kind that no new sentence states, or still naming a changed item, is not used.
  *  Of an ended offer, one still giving its price, its last day or an amount worked out from it is not used either, and a
  *  place comes back word for word only where the call says why it stays true, or where it only stands `beside` one. */
@@ -125,34 +140,37 @@ export async function rewritten(a: { scanId: string; draftId: string; priorCents
   const fits = (text: string, from: string): boolean => !ended(text, from) && paidAs(text, from) && (still.length > 0 && text.trim() === from.trim() || (text.trim() !== "" || over.length > 0) && !offerings.some((change) => namesOld(text, change)) && figuresIn(text, a.language, true).every((figure) => !changed.has(`${figure.kind}|${figure.key}`) || figure.values.some((value) => allowed.has(`${figure.kind}|${figure.key}|${value}`) || kept(from).has(`${figure.kind}|${figure.key}|${value}`))));
   return withCostContext({ scanId: a.scanId, cap: "DRAFT", policyVersion: DRAFT_POLICY_VERSION, rollUp: "none", draftId: a.draftId, priorCents: a.priorCents, holdBackCents: CAPS.DRAFT_C - FACT_CORRECTION_CALL_C }, async (cost) => {
     const { llm } = await import("@/lib/llm");
-    const written = await llm(cost, {
-      site: "generate.fact_correct",
-      tier: "haiku",
-      schema: z.strictObject({ spans: z.array(z.strictObject({ id: z.number().int(), text: z.string(), stays: z.enum(["holders", "other"]).optional() })) }),
-      locale: a.locale,
-      input: {
-        task: "Each span is from a live page of this business and states a figure the business has since changed on its own site. Rewrite each span so it states what `now` says instead: change only the figures and the words that qualify them, keep every other word, the Markdown and the links as they are, and state no figure `now` does not state. Where a span compares with or computes from the figure, state the comparison with the new figure, or state the new figure without the computed words. Return every span by its id." +
-          (offerings.length === 0 ? "" : " `dropped` lists what the business no longer offers or says: rewrite a span naming one so it no longer does, with what `now` says in its place or with nothing invented, and return an empty text where nothing true is left to say.") +
-          (still.length === 0 ? "" : " `still` are sentences other pages of the site state today with the old figure: where a span speaks of that other plan, product or tier and not of what `now` speaks of, return it unchanged. `row` is the table row a span stands in, which says what its figure is of.") +
-          (over.length === 0 ? "" : " Each of `over` is an offer that has ended: its `price` was open to new buyers up to and including `until`, and a new buyer now pays `now`. Rewrite a span so all of it is true after that day: give the new price, and take out whatever belonged to the offer alone, never moving it to the new price: its last day and any call to start by it, a promise to keep, lock or hold its price, what it saved, and any amount worked out from it. Name neither day. Give an empty text where nothing is left to say. Return a span word for word only with `stays`: `holders` where the old price or day is said only of customers who already have that price and the sentence is still true of them, `other` where its day or amount is not this offer's. A span marked `beside` stands next to one that tells of the offer: return it only where it leans on the offer, as in 'that price', and must change; leave it out otherwise. `row` is every table row a span stands in, each under its heading row: leave the span out where no one answer is right in all of them."),
-        now: a.changes.filter((change) => change.now !== "").map((change) => ({ sentence: nowOf(change), page: change.url })),
-        ...(offerings.length === 0 ? {} : { dropped: offerings.flatMap((change) => change.old) }),
-        ...(still.length === 0 ? {} : { still }),
-        ...(over.length === 0 ? {} : { over: [...new Map(over.map((change) => { const offer = { price: change.old.map((value) => `${change.unit}${value}`).join(" / "), until: change.until, now: nowOf(change) }; return [JSON.stringify(offer), offer]; })).values()] }),
-        spans: a.spans.map((text, id) => ({ id, text, ...(still.length + over.length > 0 && a.rows?.has(text) ? { row: a.rows.get(text) } : {}), ...(a.beside?.has(text) ? { beside: true } : {}) })),
-      },
-    });
-    const cents = cost.spentCents() - a.priorCents;
-    if (written.kind === "unmeasured") return { texts: new Map(), cents };
     const texts = new Map<string, string>();
-    for (const { id, text, stays: why } of written.value.spans) {
-      const from = a.spans[id];
-      if (from !== undefined && stays(text, from, why)) texts.set(from, from);
-      else if (from !== undefined && fits(text, from)) texts.set(from, text.trim());
+    for (const group of groupsOf(a.spans)) {
+      const written = await llm(cost, {
+        site: "generate.fact_correct",
+        tier: "haiku",
+        schema: z.strictObject({ spans: z.array(z.strictObject({ id: z.number().int(), text: z.string(), stays: z.enum(["holders", "other"]).optional() })) }),
+        locale: a.locale,
+        input: {
+          task: "Each span is from a live page of this business and states a figure the business has since changed on its own site. Rewrite each span so it states what `now` says instead: change only the figures and the words that qualify them, keep every other word, the Markdown and the links as they are, and state no figure `now` does not state. Where a span compares with or computes from the figure, state the comparison with the new figure, or state the new figure without the computed words. Return every span by its id." +
+            (offerings.length === 0 ? "" : " `dropped` lists what the business no longer offers or says: rewrite a span naming one so it no longer does, with what `now` says in its place or with nothing invented, and return an empty text where nothing true is left to say.") +
+            (still.length === 0 ? "" : " `still` are sentences other pages of the site state today with the old figure: where a span speaks of that other plan, product or tier and not of what `now` speaks of, return it unchanged. `row` is the table row a span stands in, which says what its figure is of.") +
+            (over.length === 0 ? "" : " Each of `over` is an offer that has ended: its `price` was open to new buyers up to and including `until`, and a new buyer now pays `now`. Rewrite a span so all of it is true after that day: give the new price, and take out whatever belonged to the offer alone, never moving it to the new price: its last day and any call to start by it, a promise to keep, lock or hold its price, what it saved, and any amount worked out from it. Name neither day. Give an empty text where nothing is left to say. Return a span word for word only with `stays`: `holders` where the old price or day is said only of customers who already have that price and the sentence is still true of them, `other` where its day or amount is not this offer's. A span marked `beside` stands next to one that tells of the offer: return it only where it leans on the offer, as in 'that price', and must change; leave it out otherwise. `row` is every table row a span stands in, each under its heading row: leave the span out where no one answer is right in all of them."),
+          now: a.changes.filter((change) => change.now !== "").map((change) => ({ sentence: nowOf(change), page: change.url })),
+          ...(offerings.length === 0 ? {} : { dropped: offerings.flatMap((change) => change.old) }),
+          ...(still.length === 0 ? {} : { still }),
+          ...(over.length === 0 ? {} : { over: [...new Map(over.map((change) => { const offer = { price: change.old.map((value) => `${change.unit}${value}`).join(" / "), until: change.until, now: nowOf(change) }; return [JSON.stringify(offer), offer]; })).values()] }),
+          spans: group.map(({ id, text }) => ({ id, text, ...(still.length + over.length > 0 && a.rows?.has(text) ? { row: a.rows.get(text) } : {}), ...(a.beside?.has(text) ? { beside: true } : {}) })),
+        },
+      });
+      // A page is corrected whole or not at all, so nothing more is bought for it.
+      if (written.kind === "unmeasured") break;
+      for (const { id, text: from } of group) {
+        const said = written.value.spans.filter((span) => span.id === id);
+        for (const { text, stays: why } of said) {
+          if (stays(text, from, why)) texts.set(from, from);
+          else if (fits(text, from)) texts.set(from, text.trim());
+        }
+        if (said.length === 0 && a.beside?.has(from)) texts.set(from, from);
+      }
     }
-    const answered = new Set(written.value.spans.map((span) => a.spans[span.id]));
-    for (const text of a.beside ?? []) if (!answered.has(text)) texts.set(text, text);
-    return { texts, cents };
+    return { texts, cents: cost.spentCents() - a.priorCents };
   });
 }
 
@@ -254,7 +272,7 @@ export async function correctPage(a: {
       await transition(draftId, "skipped", BY, { at: a.now, reason: "step_failed:fact_unchanged" });
       return { draftId, outcome: "left:unchanged", cents };
     }
-    const world = { ...a.world, now: a.now }, row = { ...a.live.draft, id: draftId, title: done.words.title, grounded_fact: grounded, rule_failures: null, hard_rule_attempts: 0 };
+    const world = { ...a.world, now: a.now }, row = { ...a.live.draft, id: draftId, title: done.words.title, grounded_fact: grounded, rule_failures: null };
     const kept = await stale(done.words, row), version = await judge(done.words, kept);
     if (version.why !== undefined) return aside(version.why);
     const { meta: judgedMeta, checked, added } = version, { words } = done;
@@ -287,7 +305,7 @@ export async function correctPage(a: {
       if (spans.some((span) => span.to !== "" && !["title", "heading", "description"].includes(span.place) && judged.split(span.to).length < ours.split(span.to).length)) return { why: "repair" };
       // Only a stop the correction adds holds back its true figure; one its live page fails today, on the same facts, is inherited.
       const stops = stoppedBy(checked);
-      const liveRun = stops.length === 0 ? null : await checkStoredAt0({ ...a.live.draft, rule_failures: null, hard_rule_attempts: 0, meta: { ...meta, ...("pack" in versionMeta ? { pack: versionMeta.pack } : {}) } }, a.words.body, world, a.words.title);
+      const liveRun = stops.length === 0 ? null : await checkStoredAt0({ ...a.live.draft, rule_failures: null, meta: { ...meta, ...("pack" in versionMeta ? { pack: versionMeta.pack } : {}) } }, a.words.body, world, a.words.title);
       const inherited = liveRun?.kind === "checked" ? stops.filter((rule) => stoppedBy(liveRun).includes(rule)) : [];
       return { checked, added: stops.filter((rule) => !inherited.includes(rule)), meta: { ...own, checks: (checked.patch.meta as { checks?: unknown }).checks, correction: { ...correction, ...(inherited.length === 0 ? {} : { inherited }) } } };
     }

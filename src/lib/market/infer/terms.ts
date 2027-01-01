@@ -26,11 +26,18 @@ export interface TermCandidate {
 
 const key = (term: string): string => term.toLowerCase().replace(/\s+/g, " ").trim();
 
+/** Adds a term once; said again, its later meaning stands. */
+function addOnce(out: TermCandidate[], term: string, polluted: boolean): void {
+  const held = out.find((each) => key(each.term) === key(term));
+  if (held === undefined) out.push({ term, polluted });
+  else held.polluted = polluted;
+}
+
 /**
  * The candidates one answer proposes, each once: never a rival's name or
  * the business's own, which are brands and not market words. `keep` is a
  * term the market already holds as searched, asked again so it is not lost
- * because the model did not repeat it.
+ * because the model did not repeat it; the newest answer says what it means.
  */
 export function candidateTerms(
   proposed: readonly { term: string; otherMeaning: boolean }[],
@@ -40,10 +47,8 @@ export function candidateTerms(
   const out: TermCandidate[] = [];
   const add = (term: string, polluted: boolean): void => {
     const text = term.replace(/\s+/g, " ").trim().replace(/[.?!]+$/, "");
-    if (text === "" || out.length >= MARKET_TERMS.MAX) return;
-    if (out.some((held) => key(held.term) === key(text))) return;
-    if (brands.some((brand) => ` ${key(text)} `.includes(` ${brand} `))) return;
-    out.push({ term: text, polluted });
+    if (text === "" || brands.some((brand) => ` ${key(text)} `.includes(` ${brand} `))) return;
+    addOnce(out, text, polluted);
   };
   for (const held of a.keep ?? []) if (held.volume > 0) add(held.term, held.polluted === true);
   for (const entry of proposed) add(entry.term, entry.otherMeaning);
@@ -57,10 +62,7 @@ export function candidateTerms(
  */
 export function localTerms(candidates: readonly TermCandidate[], place: Place): TermCandidate[] {
   const out: TermCandidate[] = [];
-  for (const candidate of candidates) {
-    const term = localSearch(candidate.term, place);
-    if (!out.some((held) => key(held.term) === key(term))) out.push({ term, polluted: candidate.polluted });
-  }
+  for (const candidate of candidates) addOnce(out, localSearch(candidate.term, place), candidate.polluted);
   return out;
 }
 
@@ -73,7 +75,7 @@ export function candidateNeeds(proposed: readonly string[], a: { brands: readonl
 }
 
 /**
- * The terms with their volume, most searched first, and the search term:
+ * The `MARKET_TERMS.MAX` most searched terms with their volume, in that order, and the search term:
  * the most-searched one no other meaning pollutes. `null` where none is
  * searched. A candidate the vendor returned no row for has no searches.
  */
@@ -90,7 +92,7 @@ export function searchedTerms(
     .sort((a, b) => b.term.volume - a.term.volume || a.order - b.order)
     .map((entry): MarketTerm => entry.term);
   const best = terms.find((t) => t.polluted !== true && t.volume > 0);
-  return { terms, searchTerm: best?.term ?? null };
+  return { terms: terms.slice(0, MARKET_TERMS.MAX), searchTerm: best?.term ?? null };
 }
 
 /** "AI visibility tool" as a template names it: the templates add "tools",
@@ -154,11 +156,15 @@ function buyerPhrase(answer: string): string {
   return titled ? text.toLowerCase() : text;
 }
 
+/** The buyer or the job where the site or the customer says it, else empty: an assumed one never reaches a page or its title. */
+export const borneOut = (market: MarketConclusion, field: "buyer" | "job"): string => (market.assumed?.includes(field) === true ? "" : market[field]);
+
 /** The market as a prompt, a question or a page names it: its searched words, and the founder's own
- * answer about who buys where they gave one — it outranks the inferred buyer. */
-export function spokenMarket<M extends MarketConclusion>(market: M, founderBuyer?: string | null): M {
-  const buyer = buyerPhrase(founderBuyer ?? "");
-  return { ...market, ...spoken(market), ...(buyer === "" ? {} : { buyer }) };
+ * answers about who buys and for what where they gave them — each outranks the inferred one, and is never assumed. */
+export function spokenMarket<M extends MarketConclusion>(market: M, founderBuyer?: string | null, founderJob?: string | null): M {
+  const buyer = buyerPhrase(founderBuyer ?? ""), job = (founderJob ?? "").trim();
+  const assumed = market.assumed?.filter((field) => (field === "buyer" ? buyer : job) === "");
+  return { ...market, ...spoken(market), ...(buyer === "" ? {} : { buyer }), ...(job === "" ? {} : { job }), ...(assumed === undefined ? {} : { assumed }) };
 }
 
 /** Whether a market's terms and needs are read now: either never read, or

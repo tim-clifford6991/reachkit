@@ -56,6 +56,8 @@ export const META_COPY = Object.freeze({
   "meta.how.description": "We learn your business and see who buyers find. We write your pages and put them live every week.",
   "meta.about.title": "About · ReachKit",
   "meta.about.description": "Your buyers ask AI who to choose. We write the pages that answer them.",
+  "meta.website.title": "We’ll Set Up Your Website · ReachKit",
+  "meta.website.description": "No website? We build your homepage on your own web address and write new pages every week.",
   // The pages Google still ranks from earlier versions. An article's own title and description are its data; the two slots below carry them.
   "meta.compare.title": "ReachKit vs {count} SEO and AI Tools",
   "meta.compare.description": "Tools show you the work, we do it. See what each does well, and which to pick.",
@@ -122,6 +124,7 @@ export const META_COPY = Object.freeze({
   // sentence, never as a sentence of ours. The key above stays the floor: a
   // draft with no title yet, and an id that resolves to nothing, read it.
   "meta.app.draft.title.page": "{title} · ReachKit",
+  "meta.app.business.title": "Your Business · ReachKit",
   "meta.app.settings.title": "Settings · ReachKit",
   "meta.app.setup.title": "Setup · ReachKit",
   // The DNS step after setup is its own address, so it says which screen it is
@@ -132,8 +135,6 @@ export const META_COPY = Object.freeze({
      screens may not announce the same thing (`tests/app/seo/account-title.test.ts`). */
   "meta.app.settings.pages.title": "Pages · Settings · ReachKit",
   "meta.app.settings.account.title": "Account · Settings · ReachKit",
-  // The owner's cost page.
-  "meta.app.costs.title": "Costs · ReachKit",
   // The owner's walk with one test customer.
   "meta.app.walk.title": "Test customer · ReachKit",
   // The owner's free pages for contacts.

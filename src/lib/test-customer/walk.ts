@@ -326,7 +326,6 @@ export async function deleteTestCustomer(now: Date): Promise<boolean> {
   gone(await db().from("site_profiles").delete().eq("domain", domain));
   gone(await db().from("ops_events").delete().eq("read", domain));
   // Last of these, since the scan is what a second press finds the rest by.
-  gone(await db().from("scans").update({ supersedes_scan_id: null }).eq("domain", domain));
   gone(await db().from("scans").delete().eq("domain", domain));
   (await import("@/lib/scan/report-cache")).invalidateReport(domain);
   // Once more: a payment event already past its checks may have written its account since.

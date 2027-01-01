@@ -21,8 +21,7 @@ import { FirstPageNotice, ReleaseNoticeLine } from "../../_shell/OnboardingStatu
 import { MARKET_TOO_SMALL, readSavedChange } from "../../_shell/remeasure";
 import { Failed, Part } from "../../_shell/Part";
 import { partWords } from "../../_shell/words";
-import { writtenLine } from "../../_shell/written";
-import { formatDate, formatDay, formatShortDay, formatTime } from "../../_shell/format";
+import { formatDate, formatDay, formatShortDay, formatTime } from "@/lib/presentation/format";
 import { copy } from "@/lib/presentation/copy";
 import { dayKeyOf } from "../../calendar/dates";
 import { readBlog } from "../../issues/provider";
@@ -35,7 +34,9 @@ import { WaitingPageCard } from "../../_overview/WaitingPageCard";
 import { WeekWaiting } from "../../_overview/WeekWaiting";
 import { HEAD, OVERVIEW, REGION } from "../../_overview/frame";
 import { TilesSkeleton } from "../../_overview/skeletons";
+import { requireSetUpAccount } from "../../_session/account";
 import { spare } from "../../_session/demo";
+import { hostedHostFor } from "@/lib/publish/destinations/store";
 
 export const metadata: Metadata = { title: copy("meta.app.overview.title") };
 
@@ -85,13 +86,29 @@ export default async function OverviewPage(): Promise<React.JSX.Element> {
     );
   }
 
+  // Until its homepage is live the work is ours, so the screen asks for nothing and names no day.
+  const { siteId, homepage } = await requireSetUpAccount();
+  if (homepage !== undefined && (await hostedHostFor(siteId))?.state !== "live") {
+    return (
+      <div className={OVERVIEW} data-testid="overview">
+        <section className="card card-border min-w-0 bg-base-100" data-testid="overview-site-waiting">
+          <div className="card-body min-w-0 gap-1 p-4 sm:p-5">
+            <h1 className="text-(length:--h3)">{copy("overview.site.title")}</h1>
+            <p className="text-sm text-base-content/70">{copy("overview.site.line")}</p>
+          </div>
+        </section>
+        {overview.waitingPage === null ? null : <WaitingPageCard page={overview.waitingPage} timeZone={timeZone} now={overview.today} />}
+      </div>
+    );
+  }
+
   // Only the first pass plans the week: a later re-check leaves the one there is.
   const first = firstPassOf(onboarding);
   const running = first !== null && first.waiting !== true;
   const thisWeek = running ? null : await thisWeekRead;
   const notice =
     onboarding.kind === "none" || onboarding.kind === "ended"
-      ? overviewNotice({ onboarding, notice: await noticeRead, weekZero: weeks.kind !== "counted" })
+      ? overviewNotice({ onboarding, notice: await noticeRead, weekZero: weeks.kind === "none" })
       : null;
   // The side panel's choice is the one request; the supply line below asks only where the panel is collapsed and the choice is not on screen.
   const panelAsks = onboarding.kind === "notice" && onboarding.key === MARKET_TOO_SMALL;
@@ -104,7 +121,7 @@ export default async function OverviewPage(): Promise<React.JSX.Element> {
   // The head. A page that cannot go out without the customer outranks "nothing needs you"; while a notice asks for a market the day alone is the heading.
   const today = formatDay(overview.today, timeZone);
   const eyebrow = weeks.kind === "counted" ? copy("overview.head.eyebrow", { n: String(weeks.week), day: today }) : today;
-  const needs = overview.alerts.find((alert) => alert.kind === "needs_you") ?? null;
+  const needs = overview.needsYou;
   // The lead names no Google figure: the tiles below are the one place for them. Before the first Monday check it names that check.
   const n = String(weekPages);
   const one = weekPages === 1;
@@ -130,23 +147,21 @@ export default async function OverviewPage(): Promise<React.JSX.Element> {
   // The week's supply line: under an empty week, or as today's line when supply left today empty.
   // A first check that did not finish is why nothing is planned, never the market; the panel that says it is not drawn on a phone or when collapsed.
   const unfinished = onboarding.kind === "notice" && onboarding.key === "setup.release.incomplete" ? copy(onboarding.key, { due: formatDate(nextDueOn, timeZone) }) : null;
-  const supplyLine = unfinished ?? (overview.supply == null ? null : writtenLine(overview.supply.key, overview.supply.vars));
+  const supplyLine = unfinished ?? (overview.supply.kind === "said" ? copy(overview.supply.key) : null);
   // In place of the today card: paused, or one quiet line about today.
   const paused = publishing.next === null && publishing.because === "publishing_paused";
-  const liveToday =
-    overview.lastLive !== null && dayKeyOf(overview.lastLive.at, timeZone) === dayKeyOf(overview.today, timeZone);
-  const quiet = liveToday
-    ? copy("overview.today.live", { time: formatTime(overview.lastLive!.at, timeZone) })
+  const { lastLive } = overview;
+  const quiet = lastLive !== null && dayKeyOf(lastLive, timeZone) === dayKeyOf(overview.today, timeZone)
+    ? copy("overview.today.live", { time: formatTime(lastLive, timeZone) })
     : week?.skippedToday === true && weekPages > 0
       ? supplyLine
       : null;
 
-  // The customer's own site: every check worth fixing, counted past the alert cap, and the missing blog link.
-  const fixes =
-    overview.alerts.filter((alert) => alert.kind === "site_issue").length + (overview.issuesOverflow?.remaining ?? 0) + (blog === null ? 0 : 1);
+  // The customer's own site: every check worth fixing, and the missing blog link.
+  const fixes = overview.siteIssues + (blog === null ? 0 : 1);
   const supply = weekPages === 0 ? supplyLine : null;
   // An unread week or supply count is never "every page is planned".
-  const weekUnread = unfinished === null && (week === null || (weekPages === 0 && overview.supply === null));
+  const weekUnread = unfinished === null && (week === null || (weekPages === 0 && overview.supply.kind === "unread"));
 
   return (
     <div className={OVERVIEW} data-testid="overview">
@@ -155,7 +170,7 @@ export default async function OverviewPage(): Promise<React.JSX.Element> {
         <ReleaseNoticeLine noticeKey={notice} saved={notice === MARKET_TOO_SMALL ? await readSavedChange().catch(spare(null)) : null} due={formatDate(nextDueOn, timeZone)} />
         <OverviewHead
           eyebrow={needs === null && asks ? null : eyebrow}
-          title={needs !== null ? copy(needs.key, needs.vars) : asks ? eyebrow : copy("overview.head.title")}
+          title={needs !== null ? copy("overview.alert.needs-you", { title: needs.title }) : asks ? eyebrow : copy("overview.head.title")}
           action={needs === null ? null : { label: copy(needs.actionKey), href: needs.href }}
           lead={lead}
         />

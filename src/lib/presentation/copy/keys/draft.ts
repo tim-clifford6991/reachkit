@@ -11,7 +11,6 @@ export const DRAFT_COPY = Object.freeze({
   // SPEC §7: screens and mail say *Stop this page*; the key, the command, the
   // column and the route are all `veto`. In full here: this control stands on
   // the page it acts on.
-  "draft.action.veto": "Stop This Page",
   "draft.action.put-live": "Put This Page Live",
 
   // SPEC §7, "every action answers": the two writes this screen offers say
@@ -22,33 +21,6 @@ export const DRAFT_COPY = Object.freeze({
   "draft.answer.put-live": "Done. This page now goes live on its own.",
   "draft.answer.refused": "That didn’t work, so the page is unchanged. Try again.",
 
-  // §9's copy-out, "always shown": its two controls and the chip that says
-  // whose the words are. The controls name only the format they produce; the
-  // card head above them says what the two buttons do.
-  /* ── The page as it publishes (SPEC §7) ─────────────
-     "The review screen shows the whole page exactly as readers and search
-     engines receive it, in the customer's own page frame, with beside it:
-     why this page; how it appears in search results; *written from your
-     business* … what gets published … the checks."
-
-     The rest are the row labels those four need to stand up.
-
-     The frame itself needs **no key of its own**: it draws the page's own title, the customer's own
-     name and their own address, and no hosted byline — `PublishedPageView` says why a review screen
-     holds no publication date to print. */
-  // What the profile items are, as against the quoted passages above them.
-  // They carry no address because their source is the customer: they
-  // confirmed every one on Settings › Your business.
-  // A page written before the source was recorded beside the passage. The
-  // sentence is still what the page stands on, so it is listed and said to be
-  // unsourced rather than dropped.
-  // SPEC §7: the context pack, readable under *Written from your business* —
-  // one fold, and a label for each group inside it. The business facts already
-  // list above the fold, so it holds the rest of what the writer was handed.
-  // SPEC §7: each fact's age, beside the fact — how long ago the page it stands
-  // on was read.
-  // SPEC §7: what the page says that neither the top results for its search nor
-  // the customer's own pages say.
   "draft.adds.lead": "Each line gives a new price or number. We read top Google pages and pages of yours, and didn’t find it there.",
   // Links on this page (SPEC §7).
   "draft.links.lead": "Links to your service pages and to your other live pages.",
@@ -150,10 +122,7 @@ export const DRAFT_COPY = Object.freeze({
   "draft.checks.rule.first-block-answers": "Answers its own question in the first lines",
   "draft.checks.rule.required-blocks": "Every section this kind of page needs is there",
   "draft.checks.rule.cites-market": "Links the outside sources it is built from",
-  "draft.checks.rule.distinct-headings": "Each heading asks a different question",
   "draft.checks.rule.no-demo-text": "No menu or sample text from your site",
-  "draft.checks.rule.standalone-lead": "Each section starts with a sentence that makes sense on its own",
-  "draft.checks.rule.plain-prose": "Reads like a person wrote it: no stock phrases, few dashes, varied sentences",
 
   // The edit arm. The back link, the two state badges the read view's claim
   // badge cannot say (`draft.claim.outstanding` is the third), the two save
@@ -286,7 +255,6 @@ export const DRAFT_COPY = Object.freeze({
   // The report's measurements, stated as facts a page may quote (SPEC §7). Each
   // is composed from stored figures only and is sourced to the report's own
   // address.
-  "fact.report.score": "ReachKit measured {domain} on {date} and gave it a Visibility Score of {score} out of 100.",
   "fact.report.answers": "On {date}, AI answers mentioned {domain} for {count} of the {total} buyer searches they answered in ReachKit's measurement.",
   "fact.report.rival": "On {date}, AI answers linked to {rival} for {count} of the {total} buyer searches they answered in ReachKit's measurement of {domain}.",
   "fact.report.method": "ReachKit's measurement of {domain} on {date} read Google's first page and the answers of {engines}; it does not measure Perplexity.",
@@ -340,7 +308,7 @@ export const DRAFT_COPY = Object.freeze({
   "draft.put-back.until": "You can put it back until {date}.",
   "draft.put-back.done": "It’s back on your site.",
   "draft.put-back.refused": "That didn’t work, so the page is still off your site. Try again.",
-  "draft.put-back.claimed": "This page stays off your site: “{entry}” is on your Never say list. To put it back, remove that in Settings › Your Business.",
+  "draft.put-back.claimed": "This page stays off your site: “{entry}” is on your Never say list. To put it back, remove that in Settings › Market.",
   // The draft screen.
   "draft.preview.caption": "Preview on your site",
   "draft.search-result.caption": "Google can choose other words.",

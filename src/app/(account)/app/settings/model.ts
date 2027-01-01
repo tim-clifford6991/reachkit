@@ -21,12 +21,13 @@ import { DEFAULT_LOCALE, SUPPORTED_LOCALES, isCountry, localeKey, localeOf, meas
 import type { DestinationView } from "@/lib/publish/types";
 import { recordForHost, type DnsRecord } from "@/lib/publish/setup/cards";
 import type { ACCOUNT_NOTE_KEYS } from "@/lib/account/identity/notes";
-import { formatDateTime, formatDayDate } from "../_shell/format";
+import { formatDateTime, formatDayDate } from "@/lib/presentation/format";
 import type { BillingSummary, PlanState } from "./billing";
-import { OFFER_CHECKIN_DAYS } from "@/lib/config/constants";
+import { OFFER_CHECKIN_DAYS, SITE_PRICE_EUR_CENTS } from "@/lib/config/constants";
 import type { PlanPrice } from "@/lib/account/billing";
-import { euros } from "@/lib/account/offer/launch";
-import { notificationRows, type NotificationRow, type NotifyKind } from "./notifications";
+import { euros, priceCentsAt } from "@/lib/account/offer/launch";
+import type { NotifyKind } from "@/lib/mail/kinds";
+import { notificationRows, type NotificationRow } from "./notifications";
 
 /** The destination read model, entire — **the registry's own `DestinationView`, not a narrower copy
  * of it**.
@@ -84,20 +85,15 @@ export type BillingFacts =
       pagesOfflineOn: Date | null;
       /** `users.plan_status` read as a failed payment, or `null` where it says nothing we know. */
       paymentFailed: boolean | null;
-      /** The one destination. */
-      surfaceHref: string;
       /** The customer's own price from Stripe; `null` where it could not be read. */
       plan: PlanPrice | null;
       /** The founder place this account holds, and whether it started just after the last went; `null` where it could not be read. */
       founder: { place: { place: number; takenAt: Date } | null; late: boolean } | null;
     }
-  | { readable: false; surfaceHref: string };
+  | { readable: false };
 
-/** ReachKit's conclusion, as Settings' *Market and rivals* states it — one line of reason for the
- * category and for each rival. */
+/** ReachKit's conclusion, as Settings' *Market* tab states it: why each rival is one, and what the founder set instead. */
 export interface MarketConcluded {
-  category: string;
-  categoryReason: string;
   reasons: Readonly<Record<string, string>>;
   categoryOverridden: boolean;
   rivalsOverridden: boolean;
@@ -116,12 +112,12 @@ export interface SettingsModel {
   competitors: readonly string[];
   /** The rivals the current scan measured against; `null` before any scan. */
   measuredRivals: readonly string[] | null;
-  /** What ReachKit concluded — the category's reason and each rival's — and whether the founder
-   * overrode either. `null` where ReachKit has concluded nothing for this site yet. */
+  /** What ReachKit concluded — each rival's reason — and whether the founder overrode the
+   * category or the rivals. `null` where ReachKit has concluded nothing for this site yet. */
   concluded: MarketConcluded | null;
-  /** The pair measured, as `localeKey` spells it, and every pair on the list, the ones the site
-   * declares first. */
-  locale: { current: string; options: readonly string[] };
+  /** The pair measured, as `localeKey` spells it, every pair on the list, the ones the site
+   * declares first, and how many other markets it declares. */
+  locale: { current: string; options: readonly string[]; alsoServes: number };
   domain: string;
   publishing: PublishingSettings;
   destinations: readonly SettingsDestination[];
@@ -161,18 +157,6 @@ export interface AccountCardView {
 
 /** Everything Settings reads, before it is a model. */
 export interface SettingsFacts {
-  /**
-   * The instant this screen is being read at.
-   *
-   * A fact like every other, and a parameter rather than a clock read inside `assembleSettings`.
-   * Two things follow from it. The function's own header says it is pure — facts in, model out —
-   * and a `new Date()` in the middle of it made that untrue: the same facts gave two different
-   * models on two different weeks. And the market card carries two dates that must mean the same
-   * moment, `pendingChange`'s and `wouldTakeEffectOn`'s; the store read the clock once for the
-   * first and the model read it again for the second, so a render that straddled the boundary
-   * between them would have stated two different weeks on one card.
-   */
-  now: Date;
   /** `sites` (§10). */
   domain: string;
   /** `pendingChanges()` names the website, the market, the country or the city. */
@@ -186,14 +170,14 @@ export interface SettingsFacts {
   /** From `sites.market`. */
   concluded: MarketConcluded | null;
   /** `sites.country` and `sites.language`, and the other markets the newest pass read the site
-   * declaring (`alsoServes`). Absent reads as the default pair, declaring none. */
+   * declaring (`alsoServes`). Absent only where unread. */
   locale?: { current: Locale; alsoServes: readonly string[] };
   vetoHours: number;
   publishTime: string;
   timeZone: string;
   publishingEnabled: boolean;
   voiceText: string;
-  /** `sites.writing_voice`. Absent reads as not chosen. */
+  /** `sites.writing_voice`; `null` is not chosen. Absent only where unread. */
   writingVoice?: WritingVoice | null;
   doNotClaim: readonly string[];
   /** `destinations` (§10), health included — read as a state. */
@@ -219,7 +203,7 @@ export interface SettingsFacts {
 }
 
 /** The reads with no honest degraded arm, named so a panel can say which ones it states. */
-export type SettingsRead = "answers" | "measured" | "publishing" | "publishingOn" | "site" | "notify" | "card" | "destinations";
+export type SettingsRead = "answers" | "measured" | "publishing" | "publishingOn" | "site" | "notify" | "card" | "destinations" | "locale" | "writingVoice";
 
 /** The model when every read a panel states landed; else it throws, and the panel's boundary draws its error. */
 export function readsLanded(settings: SettingsModel, ...reads: readonly SettingsRead[]): SettingsModel {
@@ -271,15 +255,16 @@ export function billingSummaryOf(billing: BillingFacts, timeZone: string, now: D
         accessUntil: formatDayDate(billing.paidThrough, timeZone),
         pagesOffline: billing.pagesOfflineOn === null ? null : { on: formatDayDate(billing.pagesOfflineOn, timeZone), past: billing.pagesOfflineOn.getTime() <= now.getTime() },
         paymentFailed: billing.paymentFailed,
-        surfaceHref: billing.surfaceHref,
         // Ended draws no amount: Start Again states the day's price.
         price: plan === null || !live ? null : euros(plan.cents),
+        site: plan?.siteCents === undefined || !live ? null : euros(plan.siteCents),
+        startPrice: plan === null || live ? null : euros(priceCentsAt(now) + (plan.siteCents === undefined ? 0 : SITE_PRICE_EUR_CENTS)),
         customerSince: taken === null ? null : formatDayDate(taken, timeZone),
         place: place?.place ?? null,
         late: taken !== null && billing.founder?.late === true,
         nextCheckIn: checkIn === undefined || billing.state !== "active" ? null : formatDayDate(checkIn, timeZone),
       }
-    : { readable: false, surfaceHref: billing.surfaceHref };
+    : { readable: false };
 }
 
 /** The account card from its facts alone, so the account tab needs no other settings read. */
@@ -297,6 +282,7 @@ export function assembleSettings(facts: SettingsFacts): SettingsModel {
     locale: {
       current: localeKey(facts.locale?.current ?? DEFAULT_LOCALE),
       options: localeChoices(facts.locale?.current ?? DEFAULT_LOCALE, facts.locale?.alsoServes ?? []),
+      alsoServes: facts.locale?.alsoServes.length ?? 0,
     },
     domain: facts.domain,
     publishing: {

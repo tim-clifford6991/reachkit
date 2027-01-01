@@ -73,7 +73,7 @@ const ownPassages = (pack: ContextPack | null): { url: string; text: string }[] 
 /** The code's answers, from the row alone: the same row always gives the same answers. */
 export function counted(row: ScoredRow): { strong: Answer; sourced: Answer; pairs: Answer; readable: Answer; best: Answer } {
   const meta = (row.meta ?? {}) as Record<string, unknown>, pack = readPack(row.meta), citations = readCitations(row.meta);
-  // The pipeline's own count (`meta.pack.mix.independent`): no source is refused for its date alone (SPEC §7).
+  // No source is refused for its date alone (SPEC §7).
   const cited = new Set((citations?.entries ?? []).filter((entry) => entry.used > 0).map((entry) => urlKey(entry.url)));
   const texts = sentencesOf(row.body_md);
   // A free first page has no outside source, question pair or weekly plan by design, and states its own pages' figures without a link to each.
@@ -98,8 +98,7 @@ export function readable(row: ScoredRow, meta: Record<string, unknown>): boolean
   const at = new Date(`${row.published_day ?? row.scheduled_for}T00:00:00Z`), canonical = row.live_url ?? `https://${row.domain}/${row.id}`;
   const business = { ...identityOfRows({ domain: row.domain, profile: row.profile ?? undefined, market: row.market, removedClaims: row.removed_claims ?? [], mainSite: mainSiteOf(row.main_site) }), domain: row.domain };
   const faq = readFaq(meta), place = servesOf(business);
-  const record = { opportunityId: row.id, targetQuery: row.title ?? "", measuredOn: null, liveUrl: canonical };
-  const page: HostedPage = { publicationId: row.id, siteId: row.id, slug: row.id, title: row.title ?? "", heading: readHeading(meta), locale: measuredLocale(meta.pack ?? {}), description: readDescription(meta), publisher: { name: row.domain, category: null, timeZone: "UTC" }, byline: null, offering: meta.contentType === "offering", publishedAt: at, firstPublishedAt: at, liveUrl: canonical, record, bodyMd: row.body_md, faq, grounded: null, made: null };
+  const page: HostedPage = { publicationId: row.id, siteId: row.id, slug: row.id, title: row.title ?? "", heading: readHeading(meta), locale: measuredLocale(meta.pack ?? {}), description: readDescription(meta), publisher: { name: row.domain, category: null, timeZone: "UTC" }, byline: null, offering: meta.contentType === "offering", publishedAt: at, firstPublishedAt: at, liveUrl: canonical, targetQuery: row.title ?? "", bodyMd: row.body_md, faq, grounded: null, made: null };
   const resolved: Resolved = { page, canonical, others: [], business };
   const html = readingIn(() => renderToStaticMarkup(createElement(Fragment, null, createElement(ArticleHead, { resolved }), createElement(HostedArticle, { resolved }))));
   try {

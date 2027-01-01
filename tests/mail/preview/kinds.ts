@@ -2,7 +2,7 @@
 // tests/mail/preview/kinds.ts
 //
 // One place that builds them, so a preview and a test look at the same
-// mails. The seven UI-SPEC S20 draws come first and all seven compose
+// mails. The six UI-SPEC S20 draws that still go out come first and all six compose
 // (issue #388), and the switch below is
 // exhaustive over `PREVIEW_KINDS`, so a kind cannot join the list without a
 // fixture. SPEC §8's five retention mails and the four kinds the set does
@@ -16,7 +16,6 @@
 // Hard to find, 0 of 12 on the report, and the digest's ▲8, ▲1 and
 // its two judged pages — because a preview that showed different numbers
 // from the screen it is checked against would be checking nothing.
-import { measured } from "../../../src/lib/measure/measured";
 import type { ReactNode } from "react";
 import type { MailKind } from "../../../src/lib/mail/kinds";
 import type { ComposedMail, ComposeInput } from "../../../src/lib/mail/shell/compose";
@@ -26,7 +25,6 @@ import type {
 } from "../../../src/lib/mail/templates/draft-ready";
 import type { Tile } from "../../../src/lib/measure/results";
 import type { WeeklyDid, WeeklyNeedsYou } from "../../../src/lib/mail/templates/weekly";
-import type { NoteFacts } from "../../../src/lib/mail/templates/nurture";
 import { COPY, type CopyKey } from "../../../src/lib/presentation/copy";
 import type { PublishedTelling } from "../../../src/lib/publish/verify/telling";
 
@@ -116,7 +114,7 @@ const WEEKLY_CALENDAR = { today: WEEK_DAYS[0]!, time: "4:00 PM", planHref: `${AP
 const WEEKLY_NEXT = [
   ["emergency plumber austin", "calendar.reason.ai-gap"],
   ["toilet repair austin", "calendar.reason.linked-by-ai"],
-  ["slab leak repair cost austin", "calendar.reason.asked"],
+  ["slab leak repair cost austin", "calendar.reason.searched"],
   ["water heater installation austin", null],
   ["drain cleaning austin", null],
   ["sewer line repair cost austin", null],
@@ -143,10 +141,9 @@ const WEEKLY_FOOTER = [
   { label: "mail.weekly.footer.settings", href: `${APP}/app/settings/pages#mail` },
 ] as const;
 
-/** The seven the set draws, in its own order. */
+/** The six the set draws that still go out, in its own order. */
 export const PREVIEW_KINDS = [
   "magic-link",
-  "report",
   "first-page",
   "draft-ready",
   "published",
@@ -167,50 +164,8 @@ export async function composePreview(kind: PreviewKind): Promise<PreviewMail> {
       const mail = buildMagicLink({ href: `${APP}/signin?t=preview`, address: "you@example.com" });
       return composeMail({ kind, subject: mail.subject, preheader: mail.preheader, blocks: mail.blocks, reason: mail.reason });
     }
-    case "report": {
-      const { buildReport } = await import("../../../src/lib/mail/templates/report");
-      const mail = buildReport({
-        facts: {
-          domain: "example.com",
-          score: measured(62, AT),
-          band: "band.score.hard-to-find",
-          google: { n: 0, of: 12 },
-          rival: { domain: "rival.example", links: 5, ownLinks: 0, siteUnseen: true },
-          missing: NOTE_FACTS.missing,
-          freeSearch: NOTE_FACTS.page.search,
-        },
-        href: `${APP}/scan/example.com`,
-        removalAddress: "remove@reachkit.app",
-      });
-      return composeMail({
-        kind,
-        subject: mail.subject,
-        subjectVars: mail.subjectVars,
-        preheader: mail.preheader,
-        preheaderVars: mail.preheaderVars,
-        blocks: mail.blocks,
-        reason: mail.reason,
-        reasonVars: mail.reasonVars,
-      });
-    }
-    case "first-page": {
-      const { buildFirstPage } = await import("../../../src/lib/mail/templates/first-page");
-      const mail = buildFirstPage({
-        leadId: "00000000-0000-4000-8000-000000000000", email: "you@example.com", domain: "example.com",
-        pageTitle: "How to choose onboarding software",
-        markdown: "# How to choose onboarding software\n\nThe complete page, as written.\n\n## What to look for\n\nOne part.\n\n## Questions buyers ask\n\nAnother.",
-        section: { opportunityId: "preview", title: { source: "model", text: "How to choose onboarding software" }, slug: { source: "model", text: "onboarding-software" }, target: { keyword: "best onboarding tools", volume: 2400 }, beats: "rival.example", format: "comparison_page", totalPages: 14, counts: { pagesRead: 23 } },
-        pagesFound: 14,
-      });
-      return composeMail({
-        kind,
-        subject: mail.subject, subjectVars: mail.subjectVars,
-        preheader: mail.preheader, preheaderVars: mail.preheaderVars,
-        blocks: mail.blocks,
-        reason: mail.reason,
-        optOut: mail.optOut,
-      });
-    }
+    case "first-page":
+      return composeFlow("page");
     case "draft-ready": {
       const { buildDraftReady } = await import("../../../src/lib/mail/templates/draft-ready");
       const mail = buildDraftReady({
@@ -238,29 +193,15 @@ export async function composePreview(kind: PreviewKind): Promise<PreviewMail> {
     case "weekly":
       return composeWeekly();
     case "nurture":
-      return composeNurture(1);
+      return composeFlow("note-1");
   }
-}
-
-/** A lead whose report holds every reason: a written page, a competitor AI links more, and six missing searches. */
-const NOTE_FACTS = {
-  page: { leadId: "00000000-0000-4000-8000-000000000000", title: "How to Choose Onboarding Software", markdown: "# How to Choose Onboarding Software\n\nThe complete page, as written.\n\n## What to look for\n\nOne part.", search: "best onboarding tools", volume: 2400 },
-  rival: { domain: "rival.example", links: 5, mentions: 1, of: 9 },
-  missing: ["best onboarding tools", "employee onboarding checklist", "onboarding software pricing", "remote onboarding ideas", "hr onboarding app", "onboarding email template"].map((search, i) => ({ search, volume: i === 3 ? null : 2400 - i * 300, written: i === 0 })),
-} as const;
-
-/** A follow-up note on `at`, from `facts`. */
-export async function composeNurture(touch: 1 | 2 | 3, facts: NoteFacts = NOTE_FACTS, at = SELLING_AT): Promise<PreviewMail> {
-  const composeMail = await composer();
-  const { buildNurture } = await import("../../../src/lib/mail/templates/nurture");
-  return composeMail({ kind: "nurture", ...buildNurture({ email: "you@example.com", domain: "example.com", touch, at, facts })! });
 }
 
 /** The mail an unpaid checkout gets, for a lead whose free page was written. */
 export async function composeCheckout(): Promise<PreviewMail> {
   const composeMail = await composer();
   const { buildCheckout } = await import("../../../src/lib/mail/templates/nurture/checkout");
-  return composeMail({ kind: "nurture", ...buildCheckout({ email: "you@example.com", domain: "example.com", at: SELLING_AT, search: NOTE_FACTS.page.search }) });
+  return composeMail({ kind: "nurture", ...buildCheckout({ email: "you@example.com", domain: "example.com", at: SELLING_AT, search: "onboarding software for small teams" }) });
 }
 
 /** A payment on an address that already had an account: what it brought back, a second one beside a cancelled plan, or one for a deleted account. */
@@ -360,7 +301,7 @@ export async function composeWeekly(week: keyof typeof SAMPLE_WEEKS = "gains"): 
     ...(week === "page" ? { menuLink: "blog.harborplumbing.example" } : {}),
     did: sample.did,
     results: { tiles: sample.tiles, at: AT, due: DUE, goLive: null, firstPage: false },
-    next: measured(WEEKLY_NEXT.slice(0, sample.days ?? WEEKLY_NEXT.length), AT),
+    next: WEEKLY_NEXT.slice(0, sample.days ?? WEEKLY_NEXT.length),
   });
   return composeMail({
     kind: "weekly",
@@ -451,6 +392,12 @@ export async function composeLeaving(sample: "ended" | "ended-unpaid" | "ended-n
   return composeMail({ kind: "account", ...(sample === "offline-soon" ? buildHostingEnd({ occasion: "seven_days", stopsOn, daysLeft: 7 }) : buildHostingEnd({ occasion: "access_ended", stopsOn, unpaid: sample === "ended-unpaid" })) });
 }
 
+/** The bank confirmation a name's yearly charge may need. */
+export async function composeNameYear(): Promise<PreviewMail> {
+  const { buildNameYear } = await import("../../../src/lib/mail/templates/account");
+  return (await composer())({ kind: "account", ...buildNameYear({ name: "example.com", price: "€23", by: "Dec 27, 2027", href: "https://invoice.stripe.com/i/example" }) });
+}
+
 export async function composeRetentionPreview(
   kind: (typeof RETENTION_PREVIEW_KINDS)[number]
 ): Promise<PreviewMail> {
@@ -471,7 +418,7 @@ export async function composeRetentionPreview(
 }
 
 // ---------------------------------------------------------------------------
-// Issue #339 — the four kinds outside the set's seven and the retention five.
+// Issue #339 — the four kinds outside the set's six and the retention five.
 //
 // "Each kind seen in Gmail and Apple Mail" is a statement about the
 // register, not about the approved set: a kind the set does not draw still
@@ -491,33 +438,14 @@ export const REMAINING_PREVIEW_KINDS = [
   "web-person",
 ] as const;
 
-/** The cause the unavailable notice states, as the already-resolved key its
- *  template takes. Named here rather than read from
- *  `FIRST_PAGE_UNAVAILABLE_COPY`: that map lives in `leads/giveaway.ts`,
- *  which imports the lead store and the send seam, and a renderer that
- *  takes no database is the whole point of this module. */
-const PREVIEW_CAUSE = "mail.firstPageUnavailable.writing-refused" satisfies CopyKey;
-
 export async function composeRemainingPreview(
   kind: (typeof REMAINING_PREVIEW_KINDS)[number]
 ): Promise<PreviewMail> {
   const composeMail = await composer();
 
   switch (kind) {
-    case "first-page-unavailable": {
-      const { buildFirstPageUnavailable } = await import(
-        "../../../src/lib/mail/templates/first-page-unavailable"
-      );
-      const mail = buildFirstPageUnavailable({ email: "you@example.com", domain: "example.com", causeLine: PREVIEW_CAUSE, missing: NOTE_FACTS.missing });
-      return composeMail({
-        kind,
-        subject: mail.subject, subjectVars: mail.subjectVars,
-        preheader: mail.preheader,
-        blocks: mail.blocks,
-        reason: mail.reason,
-        optOut: mail.optOut,
-      });
-    }
+    case "first-page-unavailable":
+      return composeFlow("failed");
     case "setup-reminder": {
       const { buildSetupReminder } = await import("../../../src/lib/mail/templates/setup-reminder");
       const mail = buildSetupReminder({ signInHref: `${APP}/signin?t=preview&next=/app/setup`, at: new Date() });

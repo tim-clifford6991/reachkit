@@ -1,7 +1,7 @@
 // SPEC §7 *Two pools of facts* — the one reader of outside pages: the ledger first, then the network, at 0¢. What it
 // reads is kept whole, so a page read once is used until `RESEARCH.freshnessDays` pass, whether or not it still answers.
 import { parseMarkup } from "@/lib/markup";
-import { HEADING_GAPS, RESEARCH, RESEARCH_READ } from "@/lib/config/constants";
+import { HEADINGS_PER_PAGE, RESEARCH, RESEARCH_READ } from "@/lib/config/constants";
 import type { CostContext } from "@/lib/costs";
 import { safeFetch } from "@/lib/egress";
 import { hostOf } from "@/lib/host";
@@ -10,7 +10,7 @@ import { brandOf } from "@/lib/market/questions/select";
 import { elementsOf, visibleText, withoutElements } from "@/lib/measure/parse";
 import { openSite } from "@/lib/site-address";
 import { datedOf, datesOf, type PageDates } from "./dated";
-import { reportedPages, sourcedBlocks, type ReportedPage, type SourcedBlock } from "./original";
+import { reportedPages, sourcedBlocks, type SourcedBlock } from "./original";
 
 /** The `fetches.source` of every outside page read. */
 export const RESEARCH_READ_SOURCE = "generate.research.read";
@@ -18,17 +18,17 @@ export const RESEARCH_READ_SOURCE = "generate.research.read";
 export interface ReadPage extends PageDates {
   url: string;
   title: string;
-  /** Its first `RESEARCH.readWords` words: what a model call is sent. */
+  /** Its first `RESEARCH.readWords` words. */
   text: string;
-  /** The words after them, searched for a figure and never sent. */
+  /** The words after them. */
   rest?: string;
   readAt: string;
   /** Its H2 and H3 headings. */
   headings?: string[];
   /** Its passages that state a figure and link another site. */
   sourced?: SourcedBlock[];
-  /** The pages of other publishers it reports on. */
-  reports?: ReportedPage[];
+  /** The pages of other publishers it reports on, by address; a stored row may still hold each as an object. */
+  reports?: (string | { url: string })[];
   /** The products it links by name. */
   links?: ProductLink[];
 }
@@ -76,7 +76,7 @@ function headingsOf(html: string): string[] {
     if (text === "" || text.length > 120 || seen.has(key)) continue;
     seen.add(key);
     headings.push(text);
-    if (headings.length >= HEADING_GAPS.headingsPerPage) break;
+    if (headings.length >= HEADINGS_PER_PAGE) break;
   }
   return headings;
 }

@@ -25,7 +25,7 @@ const RUNS_A_TICK = 10;
 
 /** A line in the owner's digest, with no address or website, once a lead and day: two runs may tell one lead. The test customer's page is never counted. */
 const count = async (lead: LeadRow, what: "delivered" | "failed" | "kept", why?: string): Promise<void> => {
-  if (!isTestCustomer(lead.domain)) await tellOnce(`free-page-${what}`, lead.id, () => tellOwner(`free-page-${what}`, why === undefined ? [] : [why]));
+  if (!isTestCustomer(lead.domain)) await tellOnce(`free-page-${what}`, lead.id, (event) => tellOwner(`free-page-${what}`, why === undefined ? [] : [why], undefined, event));
 };
 
 const visitOfLead = (lead: LeadRow) => ({ id: lead.scan_id, domain: lead.domain });

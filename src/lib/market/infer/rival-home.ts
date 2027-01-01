@@ -21,7 +21,7 @@ function ownsListed(rival: { domain: string; name: string }): boolean {
  * Where a named product is kept: at its own domain, a listed one too where the company is the
  * listing itself, or — named at a store page, a directory entry or a platform — at the site the
  * evidence gives it (`ownSiteOf`), else nowhere (`null`). The conclusion reads it for each
- * candidate, and the re-score for each rival already stored.
+ * candidate.
  */
 export function rivalHome(rival: { domain: string; name: string }, evidence: MarketEvidence): string | null {
   return isListed(rival.domain) && !ownsListed(rival) ? ownSiteOf(rival.name, evidence) : registrableDomain(rival.domain);

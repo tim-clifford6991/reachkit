@@ -11,6 +11,7 @@ import { OVERVIEW_COPY } from "./keys/overview.ts";
 import { OVERVIEW_PAGES_COPY } from "./keys/overview-pages.ts";
 import { CALENDAR_COPY } from "./keys/calendar.ts";
 import { DRAFT_COPY } from "./keys/draft.ts";
+import { BUSINESS_COPY } from "./keys/business.ts";
 import { SETTINGS_COPY } from "./keys/settings.ts";
 import { SETUP_COPY } from "./keys/setup.ts";
 import { PUBLISH_COPY } from "./keys/publish.ts";
@@ -31,6 +32,7 @@ import { FIRST_PAGE_COPY } from "./keys/first-page.ts";
 import { FREE_PAGE_COPY } from "./keys/free-page.ts";
 import { FREE_ASK_COPY } from "./keys/free-ask.ts";
 import { MAIL_STATUS_COPY } from "./keys/mail-status.ts";
+import { HOMEPAGE_COPY } from "./keys/homepage.ts";
 
 export type CopyPartition = Readonly<Record<string, string>>;
 
@@ -41,6 +43,7 @@ const ENTRIES = {
   ...OVERVIEW_PAGES_COPY,
   ...CALENDAR_COPY,
   ...DRAFT_COPY,
+  ...BUSINESS_COPY,
   ...SETTINGS_COPY,
   ...SETUP_COPY,
   ...PUBLISH_COPY,
@@ -61,6 +64,7 @@ const ENTRIES = {
   ...FREE_PAGE_COPY,
   ...FREE_ASK_COPY,
   ...MAIL_STATUS_COPY,
+  ...HOMEPAGE_COPY,
 };
 
 export type CopyKey = keyof typeof ENTRIES;

@@ -68,27 +68,33 @@ export const KNOWLEDGE_BASE = Object.freeze({
   RENDER_MS: 60_000,
 } as const);
 
+/** The longest each line a business gives on Your Business may be. Its own offers and answers stop where the writer's lists do:
+ *  12 offerings, and 12 lines of proof less the founder's two. `LINES` bounds one save. */
+export const OWN_FACTS = Object.freeze({
+  NAME_CHARS: 80,
+  JOB_CHARS: 200,
+  LINE_CHARS: 200,
+  PHONE_CHARS: 40,
+  OFFERS: 12,
+  ANSWERS: 10,
+  LINES: 200,
+} as const);
+
 /** SPEC §2: how long a pass waits for the vendor's rendered read of a home
- *  page whose plain read was a bot-protection page. One ask, inside
- *  `reading_your_site`'s own ten seconds on the free path. */
+ *  page whose plain read was a bot-protection page. One ask. */
 export const CHALLENGE_RENDER_MS = 5_000;
 
-/** Drafted defaults the owner may correct: a free pass's plain read of the
- *  home page gives up after `FREE_READ_MS`, and a home page that did not
- *  answer by then is asked once of the vendor's browser, waited on for
- *  `RENDER_MS` beside the ranked rows — so a slow site's rendered read and
- *  its listing in search both fit inside `reading_your_site`'s ten seconds.
- *  A paid pass keeps the fetcher's own eight seconds. */
+/** A drafted default the owner may correct: a home page that did not answer
+ *  in the fetcher's own time is asked once of the vendor's browser, waited on
+ *  for `RENDER_MS` beside the ranked rows. */
 export const SLOW_HOME = Object.freeze({
-  FREE_READ_MS: 5_000,
   RENDER_MS: 3_500,
 } as const);
 
 /** SPEC §2: the one second read of a home page that answered with an error
  *  or a rate limit. It waits what the server's `Retry-After` asks, or
  *  `WAIT_MS` where it asks nothing, and is not made where the server asks for
- *  more than `MAX_WAIT_MS`: the wait is spent inside `reading_your_site`'s
- *  own ten seconds on the free path. */
+ *  more than `MAX_WAIT_MS`: the wait is the pass's own time. */
 export const HOME_RETRY = Object.freeze({
   WAIT_MS: 1_000,
   MAX_WAIT_MS: 3_000,
@@ -115,44 +121,21 @@ export const SEARCH_FOOTPRINT = Object.freeze({
  *  baeckerei-hinkel.de holds 46. */
 export const HOME_TEXT_FLOOR_CHARS = 20;
 
-/** The most of the customer's own page text one `profile` call may carry,
- *  in characters of the prompt it is serialised into — home first, the
- *  pricing page in what remains, cut at a word boundary
- *  (`src/lib/market/questions/profile.ts`). An own document may be up to
- *  `OWN_DOCUMENT_MAX_BYTES`, so without this a large marketing site's
- *  reservation alone could pass `CAPS.FREE_C` (or the model's context window)
- *  and leave the profile, the market, the twelve and the AI answers
- *  unmeasured. 20 000 is ~5.3k tokens with the fixed instruction, at ~4 chars
- *  a token; `tests/scan/free/cost-bound.test.ts` adds the free pass up from
- *  the pins with it and holds the sum under `CAPS.FREE_C`. Only the prompt is
- *  bounded — the measurement reads the whole document. */
-export const PROFILE_INPUT_MAX_CHARS = 20_000 as const;
-
-/** The site profile's bounds — SPEC §2: up to 100 pages (20 on a free pass) read from the
+/** The site profile's bounds — SPEC §2: up to 100 pages read from the
  *  sitemap and internal links, one run per scan, inside the existing egress
- *  caps and the 12¢ ceiling.
+ *  caps.
  *
  *  `MAX_PAGES` is the only place that number is written. `CRAWL_MS` is the
- *  crawl's share of the pass: the free pass runs under
- *  `TIMING.reportCeilingS`, and a crawl that spent the whole of it would leave
+ *  crawl's share of the pass: a crawl that spent the whole of it would leave
  *  the market, the twelve and the score unmeasured — so the crawl stops at its
  *  budget and records what it has. `CONCURRENCY` is what makes 100 documents
  *  fit that budget at all (one at a time at the fetcher's own 8 s timeout
  *  could not); it is small enough that the crawl is never the reason a
  *  customer's own server is slow. `PAGE_SAMPLE_CHARS` bounds what each page
- *  contributes to the voice prompt, the way `PROFILE_INPUT_MAX_CHARS` bounds
- *  the profile's: the prompt is bounded, the inventory reads every page it
- *  fetched.
- *
- *  `VOICE_INPUT_MAX_CHARS` is 4 000 and not the profile call's 20 000 because
- *  of the 12¢ ceiling: `llm()` reserves twice the estimated input plus the
- *  output pin, so a 20 000-character prompt alone would put the free pass
- *  over it. Four thousand characters is several pages of the customer's own
- *  prose, which is what reading a voice takes. */
+ *  contributes to the brief: the prompt is bounded, the inventory reads
+ *  every page it fetched. */
 export const SITE_PROFILE = Object.freeze({
   MAX_PAGES: 100,
-  /** A free pass's crawl, most informative first: the knowledge read's twenty. */
-  FREE_MAX_PAGES: KNOWLEDGE_BASE.MAX_PAGES,
   CRAWL_MS: 12_000,
   /** SPEC §5: the crawl holds at most 8 MB in total, and a site's
    *  `Crawl-delay` is honoured up to 1 s between reads — a longer one is
@@ -162,7 +145,6 @@ export const SITE_PROFILE = Object.freeze({
   CRAWL_DELAY_MAX_MS: 1_000,
   CONCURRENCY: 6,
   PAGE_SAMPLE_CHARS: 600,
-  VOICE_INPUT_MAX_CHARS: 4_000,
   /** How much of an about or team page's visible text is kept, and how many
    *  such pages, to tell whether one names a page's author. */
   ABOUT_TEXT_CHARS: 6_000,
@@ -206,35 +188,11 @@ export const SITE_ISSUES = Object.freeze({
 } as const);
 
 export const BATTERY = Object.freeze({
-  QUESTIONS: 12, MEASURED_PAGES_MAX: 25, COMPETITORS_MAX: 5,
+  QUESTIONS: 12, COMPETITORS_MAX: 5,
   /** The market's buyer prompts a deep pass asks AI Mode beside the twelve,
    *  so the rivals are concluded from answers in the market it measures
    *  (drafted default, the owner may correct it; 3.2¢ live). */
   MARKET_PROMPTS: 8,
-} as const);
-
-/** BUILD §11's free-path bounds, plus two that stop a script walking past
- *  them.
- *
- *  `scansPerIpPerHour` and `scansPerDay` alone would let one
- *  network run 5 scans an hour for 24 hours — 120 scans, 1440¢ — and let one
- *  domain be claimed over and over from different networks, because the
- *  stored report that makes a repeat free is read at the report address and
- *  not by the admission order the API route calls.
- *
- *  The other two are drafted defaults the owner corrects:
- *   - **`scansPerIpPerDay: 20`.** Four hours at the hourly bound: 240¢,
- *     about a quarter of `DAILY_PRODUCT_CEILING.baseC` with no paying site.
- *     A visitor scanning their own site and a few rivals is in single digits.
- *   - **`scansPerDomainPerDay: 3`.** One domain's first scan, one
- *     "measure what's missing" and one "measure again" is every route the
- *     product itself offers into a fresh measurement of one address in a
- *     day; at 12¢ a scan the domain costs at most 36¢ however many
- *     networks ask for it. A correction re-measures inside the report and
- *     never through admission, so it does not spend one of the three. */
-export const FREE_BOUNDS = Object.freeze({
-  scansPerIpPerHour: 5, scansPerDay: 200,
-  scansPerIpPerDay: 20, scansPerDomainPerDay: 3,
 } as const);
 
 /** Every abuse limit, counted in Postgres by `src/lib/limits`: at most `max` tries per `key` in `windowS` seconds. */
@@ -247,7 +205,6 @@ export const ABUSE_LIMITS = Object.freeze({
   lead: [
     { key: "email", windowS: 86_400, max: 3 },
     { key: "network", windowS: 3600, max: 10 },
-    { key: "scanId", windowS: 86_400, max: 5 },
   ],
   email_change: [{ key: "user", windowS: 86_400, max: 10 }],
   /** Towns listed while a founder types, one a pause. */
@@ -265,17 +222,10 @@ export const ABUSE_LIMITS = Object.freeze({
   ],
   /** New free first pages written the same day; one more is written the next. */
   first_page: [{ key: "network", windowS: 86_400, max: 2 }],
-  free_scan: [
-    { key: "product", windowS: 86_400, max: FREE_BOUNDS.scansPerDay },
-    { key: "network", windowS: 3600, max: FREE_BOUNDS.scansPerIpPerHour },
-    { key: "network", windowS: 86_400, max: FREE_BOUNDS.scansPerIpPerDay },
-    { key: "domain", windowS: 86_400, max: FREE_BOUNDS.scansPerDomainPerDay },
-  ],
 } as const);
 
-/** The free first page around its writing (SPEC §2). `open` is the switch: off, only the owner and the test customer reach the flow. */
+/** The free first page around its writing (SPEC §2). */
 export const FREE_PAGE = Object.freeze({
-  open: true as boolean,
   /** Pages kept for a later day start only while the day's free spend is under this share, so the rest stays for that day's visitors. */
   keptShare: 0.5,
   /** Kept pages that surely fit one day's share: only these are told a day. */
@@ -294,38 +244,15 @@ export const FREE_PAGE = Object.freeze({
 } as const);
 
 export const TIMING = Object.freeze({
-  // The design ceiling fires before the platform's, with margin to write the
-  // partial report. The free pass runs inside the `POST /api/scan`
-  // invocation, which the platform freezes at `platformCeilingS`; a design
-  // ceiling above it could never fire, and the reader would see a failed scan
-  // instead of the partial report. `tests/scan/ceilings-pins.test.ts` holds
-  // the two in that order.
-  //
-  // 50 leaves ten seconds under the platform bound for the ending to be
-  // decided and the partial report stored, and still clears the free pass's
-  // two Haiku calls with room. `reportTargetS` is the p95 the pass aims at:
-  // ten seconds under the ceiling, the same margin the ceiling keeps under
-  // the platform's.
-  reportTargetS: 40, reportCeilingS: 50, deepReleaseMin: 10, progressHeartbeatS: 30,
-  /** The platform's own ceiling on the `POST /api/scan` invocation, in
-   *  seconds — `export const maxDuration` on that route, which must stay a
-   *  literal there because Next reads route segment config out of the
-   *  source at build time. This is the same number, pinned where the engine
-   *  can read it; `tests/scan/ceilings-pins.test.ts` reads the route source
-   *  and fails if the two ever disagree. 60 is the plan this product
-   *  deploys to (Hobby). */
-  platformCeilingS: 60,
+  deepReleaseMin: 10,
   /** The ceiling on one invocation of a job step on `/api/jobs`, in
    *  seconds — `export const maxDuration` on that route, a literal there
-   *  for the same reason as above. Not `platformCeilingS`: the project runs
-   *  fluid compute, whose default and plan ceiling is 300, and the onboarding
-   *  pass's measurement step (every question's SERPs, ChatGPT and AI Mode
-   *  reads, rival sizing, the extra seeds) runs in one invocation and does
-   *  not fit in the free request path's 60. */
+   *  because Next reads route segment config out of the source at build time.
+   *  The onboarding pass's measurement step (every question's SERPs, ChatGPT
+   *  and AI Mode reads, rival sizing, the extra seeds) runs in one invocation. */
   jobsCeilingS: 300,
   /** The time ceiling on a paid pass's measurement (deep and weekly), in
-   *  seconds — its own, never the free report's `reportCeilingS`, which is
-   *  too short for twelve SERPs. The measurement step runs in one
+   *  seconds. The measurement step runs in one
    *  `/api/jobs` invocation, so the ceiling sits inside `jobsCeilingS` with
    *  room to compose and store the report before the platform freezes the
    *  invocation. */
@@ -344,37 +271,6 @@ export const TIMING = Object.freeze({
   weeklyCollectRounds: 3,
   /** Longer than any weekly pass, its step retries included, takes to end: a row `running` past it is dead, and a finished one is planned. */
   weeklyPassEndsWithinS: 3 * 3_600,
-  /** How long before `reportCeilingS` a free scan stops waiting for a
-   *  queued Google read (SPEC §6): the time it keeps to score, compose and
-   *  store the report inside its ceiling. A read still queued then is that
-   *  search's unmeasured cell. */
-  freePassAskReserveS: 5,
-  /** How long a free report says it is still reading the searches its pass left unread (SPEC §2,
-   * the owner may correct it). The `scan/finish-reads` job is delivered in seconds and reads
-   * inside `paidPassCeilingS`; a line past this window would be a promise nothing is keeping, so
-   * it goes and the report stands. */
-  finishReadsNoticeS: 600,
-  /** How long before `platformCeilingS` a free pass still running in its
-   *  request marks its own row `failed`. Past the design ceiling a pass is
-   *  only storing its partial report; one still going here is about to be
-   *  frozen, and its `running` row would refuse the visitor's network until
-   *  the sweep came round. The margin is the time that one guarded write
-   *  needs; a report stored after it overwrites the failure with the truth. */
-  requestBudgetMarginS: 3,
-  /** How long past the platform's ceiling a free row still `running` has to
-   *  be before the sweep (`src/lib/scan/stuck.ts`) calls it a ghost. The
-   *  sweep keys on the platform bound, not the design one: a row at 50 s
-   *  may be writing its partial report, while a row past the platform bound
-   *  is frozen and nothing is coming back for it.
-   *
-   *  The margin covers what sits between the row's own clock and that
-   *  freeze — `created_at` is written at admission, before the response and
-   *  before `after()` hands the pass over — plus a partial-report write in
-   *  flight at the moment of freezing. 30 s covers all of it, and costs
-   *  nothing: the sweep runs on the maintenance tick
-   *  (`MAINTENANCE_TICK_MINUTES`), so a wider margin never delays a row by
-   *  more than the tick it would have waited for anyway. */
-  sweepMarginS: 30,
 } as const);
 
 /** BUILD §5's four score bands, as lower bounds on a 0–100 score:
@@ -397,19 +293,6 @@ export const SCORING = Object.freeze({                    // BUILD §5
   answerabilityFloor: 1,
 } as const);
 
-/** The guard an automatic re-score's dry run must hold before the tick asks for the apply (SPEC §2,
- * the owner may correct it). A score that moves further than this, or a scored scan that loses its
- * number, is a move nobody expected; the dry run is held for the master session to read, and
- * nothing is written. */
-export const RESCORE_GUARD = Object.freeze({
-  maxScoreMove: 15,
-  /** A report with at least this many measured rivals that a re-score leaves with none. */
-  rivalsLostFrom: 3,
-} as const);
-
-/** How long an answered re-score run is kept; the runs the next one reads are kept past it. */
-export const RESCORE_RUNS_KEPT_DAYS = 30;
-
 /** SPEC §0 and §2: how a score says how sure it is, and how Presence weighs its two halves. `z` is
  * the Wilson interval's (95%) over the AI answers each rate is read from; a score whose range is
  * wider than `roughWidth` points, or read from fewer than `closeMinReads` Google results, is a
@@ -428,7 +311,6 @@ export const SCORE_ESTIMATE = Object.freeze({
 
 export const SEVERITY_THRESHOLDS = Object.freeze({
   blocked_readers: Object.freeze({ mid: 1, high: 3 } as const),   // 0 = low; 1–2 mid; >= 3 high
-  missing_pages: Object.freeze({ mid: 1, high: 10 } as const),
 } as const);
 
 /** The answer readers (SPEC §9): the crawlers an AI answer is drawn from. Googlebot is one of them
@@ -440,11 +322,6 @@ export const SEVERITY_THRESHOLDS = Object.freeze({
 export const AI_READER_AGENTS = Object.freeze([              // SPEC §9
   "Googlebot", "OAI-SearchBot", "Claude-SearchBot", "PerplexityBot",
 ] as const);
-
-// The free path's own bounds — BUILD §6.4 and §11
-export const FREE_RESCAN_WINDOW_D = 7 as const;              // BUILD §6.4
-export const FAILURE_COOLDOWN_H = 24 as const;               // BUILD §6.4
-export const MARKET_REMEASURE_H = 24 as const;               // an unread market on a ranked site, measured again at most this often
 
 /** A customer's change of website or market starts at most one paid check in
  *  `changeDays` days (SPEC §4); a later one is measured on Monday. `runningHoldMin` is
@@ -492,25 +369,7 @@ export const OWN_DOCUMENT_MAX_BYTES = 6_000_000 as const;     // BUILD §6.4
  *  brings it back. */
 export const REPORT_REMOVED_STATUS = 410 as const;
 
-/** The free pass's seconds and cents per stage. Rows run in `STAGES` order: deadlines sum them in this order.
- *  The market's row holds two profile calls and a keyword read asked twice; the twelve go out at once and are waited for past their row. */
-export const STAGE_BUDGETS = Object.freeze({
-  reading_your_site: Object.freeze({ seconds: 10, cents: 2.0 }),
-  reading_access_rules: Object.freeze({ seconds: 1, cents: 0 }),
-  reading_your_market: Object.freeze({ seconds: 22, cents: 5.0 }),
-  checking_your_presence: Object.freeze({ seconds: 1, cents: 0 }),
-  asking_the_twelve: Object.freeze({ seconds: 5, cents: 5.0 }),
-  scoring: Object.freeze({ seconds: 1, cents: 0 }),
-});
-
-/** How long a profile call waits alone before a second is sent beside it, and the least time a further reading needs left. */
-export const PROFILE_HEDGE_MS = 7_000;
-
-/** The most the phrasing call can bill, rounded up: two attempts at Haiku's price, 2 × 700 tokens out (0.70¢) and
- *  2 × ~1,420 in (~0.28¢, estimated for twelve 80-character searches in the longest locale), ~0.98¢. */
-export const PHRASING_RESERVE_C = 1.0;
-
-/** All twelve at once: a paid question is three calls and waves of four overrun an invocation's ceiling; queued free reads would start late waves after the scan's time.
+/** All twelve at once: a paid question is three calls and waves of four overrun an invocation's ceiling.
  *  The cap is still checked against every reservation in flight. */
 export const PAID_SERP_FANOUT = 12;
 
@@ -528,10 +387,6 @@ export const CACHE_CEILING_S = 3600;
 
 /** A targeted noindex (a reader named, not every reader) halves the gate. */
 export const TARGETED_NOINDEX_GATE_FACTOR = 0.5;
-
-/** Where the saturating log curve reads the full scale: this many evidence
- *  tokens per 1k visible chars, or more, is "dense". */
-export const EVIDENCE_SATURATION_PER_1K = 20;
 
 /** AIPresence is `max(1, 100 × answers naming or linking the site ÷ answers
  *  read)`; the floor is §5's. */

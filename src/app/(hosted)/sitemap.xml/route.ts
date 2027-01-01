@@ -31,26 +31,14 @@
 // after a TTL.
 import { env } from "@/lib/config/env";
 import { livePagesForSite } from "@/lib/publish/destinations/hosted";
-import { appSitemapDocument } from "@/app/(public)/_seo/policies";
+import { GUIDES_PATH } from "@/lib/publish/destinations/hosted/address";
+import { appSitemapDocument, sitemapDocument } from "@/app/(public)/_seo/policies";
 import { isAppHost, resolveHost, unavailableResponse } from "../resolve-host";
 
 const XML = "application/xml; charset=utf-8";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
-
-/** The five characters XML reserves. A live URL is composed from a domain
- *  and a slug and should carry none of them; escaping is not a promise
- *  about the input, it is what keeps a malformed one from producing a
- *  malformed document. */
-function xmlEscape(value: string): string {
-  return value
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&apos;");
-}
 
 export async function GET(request: Request): Promise<Response> {
   const host = request.headers.get("host") ?? "";
@@ -76,25 +64,15 @@ export async function GET(request: Request): Promise<Response> {
   const [newest] = pages;
   // The index first (SPEC §7), dated by the newest page on it — and only for a site that has one:
   // an index that says nothing has been published is not a page to send a crawler to.
-  const listed =
-    newest === undefined
-      ? []
-      : [{ liveUrl: `https://${disposition.host}/`, publishedAt: newest.publishedAt }, ...pages];
-  const entries = listed
-    .map(
-      (page) =>
-        `  <url><loc>${xmlEscape(page.liveUrl)}</loc>` +
-        `<lastmod>${page.publishedAt.toISOString()}</lastmod></url>`
-    )
-    .join("\n");
+  const root = `https://${disposition.host}`, own = disposition.host === disposition.domain;
+  const listed: { url: string; at?: Date }[] = [
+    // A homepage stands from its first day, whatever has been published.
+    ...(own ? [{ url: `${root}/` }] : []),
+    ...(newest === undefined ? [] : [{ url: `${root}${own ? GUIDES_PATH : "/"}`, at: newest.publishedAt }]),
+    ...pages.map((page) => ({ url: page.liveUrl, at: page.publishedAt })),
+  ];
 
-  const document =
-    '<?xml version="1.0" encoding="UTF-8"?>\n' +
-    '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' +
-    (entries === "" ? "" : `${entries}\n`) +
-    "</urlset>\n";
-
-  return new Response(document, {
+  return new Response(sitemapDocument(listed), {
     status: 200,
     headers: { "Cache-Control": "no-store", "Content-Type": XML },
   });

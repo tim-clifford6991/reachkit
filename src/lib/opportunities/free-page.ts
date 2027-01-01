@@ -1,42 +1,23 @@
-// SPEC §2 · §6 — the free report's one first page.
+// The Write targets a report measured, best first (SPEC §2): what its buyers are read from, and who holds the search of a page a report was stored with.
 //
-// The report offers the page the paid engine would write first, chosen from
-// what the scan already measured. It spends nothing and calls no model: the
-// candidates are `writeCandidates`' — the same Write derivation, which keeps
-// an outsized search with its band; the one first page is never one.
-//
-// **The order.** A search that is only a rival's brand or own price last (the paid path drops it;
-// here it stays only where nothing else is), then the owner's Write type order
-// (`comparePrecedence`), the search's right-sized band and §7's points. The free path sizes no
-// rival (§6.4), so its band is the demand band, the search against the site's own footprint; a paid
-// report's band is the full one the derivation recorded.
-//
-// **One candidate per search, and the count is of those.** "Page 1 of N" is
-// N searches with a page worth writing, never N rows for the same search.
+// The candidates are `writeCandidates`', the same derivation the paid engine plans from. A search that is only a rival's brand or own price
+// comes last, then the owner's Write type order (`comparePrecedence`), the search's right-sized band and how often it is searched. A report that sized no
+// rival takes the demand band, the search against the site's own footprint.
 import { ownOf } from "@/lib/host";
 import { localTo } from "@/lib/market/questions/measured";
 import { brandOf } from "@/lib/market/questions/select";
 import { isSourceRow } from "@/lib/market/rivals/domains";
-import { fromStored } from "@/lib/presentation/generated";
-import type { FreePageSection, StoredReport } from "@/lib/scan/report";
+import type { StoredReport } from "@/lib/scan/report";
 import { comparePrecedence } from "./cluster";
 import type { Candidate } from "./derive/candidate";
 import { rivalBrandOnly, rivalPriceOf } from "./derive/topics";
 import { holderOf, sourceReadingOf, writeCandidates } from "./derive/write";
-import { OUTSIZED, type Opportunity, type Winnability } from "./types";
-import { pointsOf, volumeOrder } from "./rank/points";
+import { OUTSIZED, type Winnability } from "./types";
 import { demandBand } from "./winnability/band";
 import { ownSizeOf, proofOf } from "./winnability/bars";
 import { rankedCountsFromSizes } from "./winnability/counts";
 
 const BAND_ORDER: Readonly<Record<Winnability, number>> = Object.freeze({ winnable: 0, reach: 1, "not-yet": 2 });
-
-export interface FreePagePick {
-  readonly candidate: Candidate;
-  /** The question the page answers — its wording is the card's title. */
-  readonly question: { readonly text: string };
-  readonly total: number;
-}
 
 const volumeOf = (candidate: Candidate): number => (candidate.volume === null || candidate.volume.kind === "unmeasured" ? 0 : candidate.volume.value);
 
@@ -63,61 +44,17 @@ export function rankedFreePages(report: Omit<StoredReport, "freePage">): Candida
       // A keyword page over a top ten no one sized is not offered, nor is an outsized search.
       const unsized = candidate.evidence.family === "write" && candidate.evidence.target?.topTen?.kind === "unmeasured";
       const band: Winnability = unsized && candidate.type === "keyword_page" ? OUTSIZED : sized || candidate.fitBand === OUTSIZED ? (candidate.fitBand ?? OUTSIZED) : demandBand({ volume: volumeOf(candidate), proven: proofOf(report) });
-      const { points } = pointsOf(candidate);
-      return { candidate, band, points, rival: rivalsOnly(candidate.targetQuery) };
+      return { candidate, band, rival: rivalsOnly(candidate.targetQuery) };
     })
     .filter((entry) => entry.band !== "not-yet")
     .sort(
       (a, b) =>
         a.rival - b.rival || comparePrecedence(a.candidate, b.candidate) ||
         BAND_ORDER[a.band] - BAND_ORDER[b.band] ||
-        b.points - a.points ||
-        volumeOrder(b.candidate) - volumeOrder(a.candidate)
+        volumeOf(b.candidate) - volumeOf(a.candidate)
     );
 
   return ranked.map((entry) => entry.candidate);
-}
-
-function pickOf(report: Omit<StoredReport, "freePage">, candidate: Candidate | undefined, total: number): FreePagePick | null {
-  if (candidate === undefined || report.questions.kind === "unmeasured") return null;
-  const question = report.questions.value.find((q) => q.search.keyword === candidate.targetQuery);
-  return question === undefined ? null : { candidate, question, total };
-}
-
-/** The re-score's rewrite of a stored free page. It never picks one: only the pass's walk does. A stored card stands while it is still a
- *  candidate, or while what it was read from is unmeasured, and one that is no longer a candidate becomes none. */
-export function freePageChanges(report: StoredReport): { path: string[]; value: unknown }[] {
-  const page = report.freePage;
-  if (page === null || report.questions.kind === "unmeasured" || report.market.kind === "unmeasured") return [];
-  return rankedFreePages(report).some((candidate) => freePageId(report.scanId, candidate.targetRef) === page.opportunityId) ? [] : [{ path: ["freePage"], value: null }];
-}
-
-/** The picks in the order the free page is tried: the stored card first while it is still a candidate. Pure. */
-export function freePagePicks(report: StoredReport): FreePagePick[] {
-  const ranked = rankedFreePages(report);
-  const stored = (candidate: Candidate) => freePageId(report.scanId, candidate.targetRef) === report.freePage?.opportunityId;
-  return [...ranked.filter(stored), ...ranked.filter((candidate) => !stored(candidate))].flatMap((candidate) => pickOf(report, candidate, ranked.length) ?? []);
-}
-
-/** The best right-sized Write target as the report's card reads it, or `null`
- *  where it measured none. The id is the scan's and the slug's: a free report
- *  persists no opportunity row, and the card needs one identity per page. */
-export function freePageOf(report: Omit<StoredReport, "freePage">, pick = freePagePicks({ ...report, freePage: null })[0]): FreePageSection | null {
-  if (pick === undefined) return null;
-  const { candidate } = pick;
-  const evidence = candidate.evidence;
-  return {
-    opportunityId: freePageId(report.scanId, candidate.targetRef),
-    title: fromStored("questions.wording", pick.question.text),
-    slug: fromStored("opportunities.proposed_slug", candidate.targetRef),
-    target: {
-      keyword: candidate.targetQuery ?? "",
-      volume: volumeOf(candidate),
-    },
-    beats: evidence.family === "write" ? (evidence.rival?.domain ?? null) : null,
-    format: candidate.type,
-    totalPages: pick.total,
-  };
 }
 
 /** The business holding a stored free page's search, read off its stored
@@ -130,24 +67,4 @@ export function beatsOf(report: StoredReport): string | null {
   const reading = sourceReadingOf(report, report.rivals.kind === "unmeasured" ? [] : report.rivals.value.map((rival) => rival.domain));
   if (serp === undefined || serp.kind === "unmeasured") return isSourceRow({ domain: page.beats }, reading) ? null : page.beats;
   return holderOf(serp.value, ownOf(report), reading, report.verdict.measuredAt)?.domain ?? null;
-}
-
-export function freePageId(scanId: string, slug: string): string {
-  return `${scanId}:${slug}`;
-}
-
-/** The pick as the draft pipeline's steps read an opportunity: open, ready,
- *  unclustered, dated by the scan that measured it. */
-export function freePageOpportunity(report: StoredReport, pick: FreePagePick): Opportunity {
-  return {
-    ...pick.candidate,
-    id: freePageId(report.scanId, pick.candidate.targetRef),
-    title: pick.question.text,
-    status: "open",
-    clusterKey: null,
-    absorbedQueries: [],
-    ready: true,
-    unreadyReason: null,
-    createdAt: report.verdict.measuredAt,
-  };
 }

@@ -79,10 +79,10 @@ export function panelSite(domain: string): PanelSite {
     if (site?.market == null || (site.topics ?? []).length === 0) continue;
     const serps = storedSerps(domain);
     const business = businessOf(domain);
-    const rows = site.topics!.filter((topic) => malformedSearch(topic.query, site.market!.rivals) === null).map((topic, n) => rowOf(domain, topic, n)).map((row) => {
+    const rows = site.topics!.filter((topic) => FAMILY_OF[topic.type] !== "improve" && malformedSearch(topic.query, site.market!.rivals) === null).map((topic, n) => rowOf(domain, topic, n)).map((row) => {
       const read = freshRead(serps.get(queryKey(row.target_query ?? "")), AT);
       const o = { ...readOpportunity(row), evidence: shapedEvidence(readOpportunity(row), read, business) }; // Today's readiness.
-      return { ...row, evidence: o.evidence, ready: eligible(o, { now: AT, canUpdate: () => true, covered: () => false }) === null };
+      return { ...row, evidence: o.evidence, ready: eligible(o, AT) === null };
     });
     return { domain, run, profile: profileOf(site), market: site.market, rows };
   }
@@ -151,10 +151,7 @@ function profileOf(site: StoredSite): Profile {
 export function rowOf(domain: string, topic: StoredTopic, n: number): OpportunityRow {
   const family = FAMILY_OF[topic.type];
   const volume = topic.volume === null ? unmeasured<number>("not_attempted", AT) : measured(topic.volume, AT);
-  const evidence =
-    family === "improve"
-      ? { family, query: topic.query, volume, shortfall: { kind: "thin", words: unmeasured<number>("not_attempted", AT) } }
-      : { family, query: topic.query, volume };
+  const evidence = { family, query: topic.query, volume };
   const id = `${domain}#${String(n).padStart(2, "0")}`;
   return {
     id,

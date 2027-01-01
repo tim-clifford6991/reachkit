@@ -3,7 +3,7 @@ import type React from "react";
 import { Fragment } from "react";
 import { copy } from "@/lib/presentation/copy";
 import type { MonthGot } from "@/lib/account/billing";
-import { SHELL_LOCALE } from "../../_shell/format";
+import { formatDayMonth } from "@/lib/presentation/format";
 import { CARD, CARD_BODY, CARD_LEAD, CARD_TITLE } from "../frame";
 
 const INK = "text-base-content/70";
@@ -33,12 +33,6 @@ function Tile(p: { value: number | null; label: string; cap?: string | null; tes
   );
 }
 
-/** "7 Oct", as the board writes a period's ends, in the site's zone. */
-function dayMonth(at: Date, timeZone: string): string {
-  const parts = new Intl.DateTimeFormat(SHELL_LOCALE, { timeZone, day: "numeric", month: "short" }).formatToParts(at);
-  return `${parts.find((x) => x.type === "day")?.value ?? ""} ${parts.find((x) => x.type === "month")?.value ?? ""}`;
-}
-
 export function MonthPanel(p: { got: MonthGot | null; context: MonthContext }): React.JSX.Element {
   const { got, context } = p;
   const title = <h2 className={CARD_TITLE}>{copy("settings.month.title")}</h2>;
@@ -55,7 +49,7 @@ export function MonthPanel(p: { got: MonthGot | null; context: MonthContext }): 
       </section>
     );
   }
-  const ends = [dayMonth(got.from, context.timeZone), dayMonth(got.to, context.timeZone)];
+  const ends = [formatDayMonth(got.from, context.timeZone), formatDayMonth(got.to, context.timeZone)];
   // The period's two ends are dates, so they alone are mono.
   const period = copy("settings.month.period", { from: "\u0000", to: "\u0000" }).split("\u0000");
 

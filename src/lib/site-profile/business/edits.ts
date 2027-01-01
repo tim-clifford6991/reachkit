@@ -18,11 +18,12 @@
 // Nothing here is a sentence the product speaks, and nothing here decides
 // anything: the decisions are applied by `./confirm.ts`, which is pure. This
 // file moves rows.
-import { dbAdmin } from "@/lib/db";
+import { dbAdmin, type Json } from "@/lib/db";
+import { ownFacts } from "../knowledge/own";
 import { founderAnswers } from "../knowledge/types";
 import { BUSINESS_LISTS, NO_EDITS, type BusinessEdits, type BusinessList } from "./types";
 
-const COLUMNS = "site_id, removed, added, job, seen, facts_off, answers";
+const COLUMNS = "site_id, removed, added, job, facts_off, answers";
 
 /** A JSON array of strings, or nothing. A column that holds anything else is
  *  a bug in a writer, and reading it as "no decisions" would silently
@@ -33,9 +34,9 @@ function stringList(value: unknown): readonly string[] {
   return value.filter((entry): entry is string => typeof entry === "string");
 }
 
-/** A field-keyed record of string lists, narrowed to the six fields the
+/** A field-keyed record of string lists, narrowed to the fields the
  *  tuple names. A key that is not one of them is ignored — the column is
- *  JSON and a stale key from an older shape must not become a seventh
+ *  JSON and a stale key from an older shape must not become a
  *  list. */
 function listRecord(value: unknown): Readonly<Partial<Record<BusinessList, readonly string[]>>> {
   if (value === null || typeof value !== "object" || Array.isArray(value)) return {};
@@ -70,25 +71,18 @@ export async function readBusinessEdits(siteId: string): Promise<BusinessEdits> 
     removed: listRecord(row.removed),
     added: listRecord(row.added),
     job: row.job,
-    seen: listRecord(row.seen),
     factsOff: stringList(row.facts_off),
     answers: founderAnswers(row.answers),
+    own: ownFacts((row.answers as { own?: unknown } | null)?.own),
   };
 }
 
-/**
- * Writes the whole row.
- *
- * `seen` is passed in rather than computed here, because what the customer
- * has been shown is a fact about the screen they were looking at and this
- * module has not read the profile. `./confirm.ts`'s `seenNow` is what
- * produces it, from the same derived reading the screen drew.
- */
+/** Writes the whole row. */
 export async function writeBusinessEdits(a: {
   siteId: string;
   edits: BusinessEdits;
-  seen: Readonly<Record<BusinessList, readonly string[]>>;
 }): Promise<void> {
+  const own = ownFacts(a.edits.own);
   const { error } = await dbAdmin()
     .from("site_profile_edits")
     .upsert(
@@ -101,9 +95,8 @@ export async function writeBusinessEdits(a: {
           BUSINESS_LISTS.map((list) => [list, [...(a.edits.added[list] ?? [])]])
         ),
         job: a.edits.job,
-        seen: Object.fromEntries(BUSINESS_LISTS.map((list) => [list, [...(a.seen[list] ?? [])]])),
         facts_off: [...a.edits.factsOff],
-        answers: founderAnswers(a.edits.answers),
+        answers: { ...founderAnswers(a.edits.answers), ...(Object.keys(own).length === 0 ? {} : { own: own as unknown as Json }) },
         edited_at: new Date().toISOString(),
       },
       { onConflict: "site_id" }

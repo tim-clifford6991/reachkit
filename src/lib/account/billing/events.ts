@@ -11,8 +11,8 @@
 // paid. This module writes those two and **nothing else**.
 //
 // **It invents no behaviour for a failed renewal, and refunds nothing.**
-// The plan is month to month with no money-back guarantee
-// (`docs/SPEC.md §3 Nothing refunded by itself`). So
+// The 30-day money back is given by hand; the one refund the app makes is a
+// name's year that could not be renewed (`name-year.ts`). So
 // `invoice.payment_failed` records `plan_status = past_due` and returns:
 // no retry, no dunning, no downgrade, no revocation, and no
 // mail to the customer: Stripe's own retries and mails recover the payment.
@@ -35,10 +35,11 @@
 // event that slipped past the id check would leave the same row.
 import { stripe, type Stripe, type StripeMode } from "../stripe/client";
 import { accountMode, crossesMode } from "../stripe/mode";
-import { isTransient, redeliver } from "../stripe/transient";
+import { isResourceMissing, isTransient, redeliver } from "../stripe/transient";
 import { isOwnerEmail } from "@/lib/account/owner";
 import { reportCustomer } from "@/lib/mail/ops/paid";
 import { ownerOf } from "./hosting-end";
+import { isNameYear } from "./name-year";
 import { endsAt, invoicePaidThrough, paidThroughOf } from "./period";
 import { accessEndedAt, hasEnded, recordedStatus, renews } from "./status";
 import { billingStore, type BillingRow } from "./store";
@@ -47,7 +48,7 @@ export type SubscriptionEventOutcome =
   | { applied: true }
   /** Received, understood, and correctly nothing: a replay, an event about a
    *  subscription no account here owns, or one from the mode the account is not in. None is a failure. */
-  | { applied: false; because: "replay" | "no_account" | "test_mode" };
+  | { applied: false; because: "replay" | "no_account" | "test_mode" | "name_year" };
 
 /** The subscription an event is about, as the vendor holds it now.
  *  `customer.subscription.*` carries a snapshot; the two invoice events
@@ -96,8 +97,10 @@ async function accountOf(subscription: Stripe.Subscription, paid: boolean): Prom
 }
 
 export async function onSubscriptionEvent(event: Stripe.Event, mode: StripeMode = "main"): Promise<SubscriptionEventOutcome> {
+  // A name's yearly invoice is the daily check's to settle, and no subscription stands on it.
+  if (isNameYear(event.data.object)) return { applied: false, because: "name_year" };
   const read = await subscriptionOf(event, mode);
-  // Every invoice here is a subscription's, so one naming none is a payload shape or read gone wrong, not an answer.
+  // Every other invoice here is a subscription's, so one naming none is a payload shape or read gone wrong, not an answer.
   if (read === null) redeliver("invoice_subscription");
   const { subscription, current } = read;
 
@@ -178,7 +181,7 @@ export async function renewFromStripe(userId: string): Promise<boolean> {
   } catch (error) {
     // A test-mode subscription asked for with the live key is not there, and nothing was charged for it.
     // The test customer never holds up the job that asks this for every account.
-    if (mode === "test" || (error as { code?: unknown }).code === "resource_missing") return false;
+    if (mode === "test" || isResourceMissing(error)) return false;
     throw error;
   }
   if (await crossesMode(mode, subscription.livemode, account)) return false;

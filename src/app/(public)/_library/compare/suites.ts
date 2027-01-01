@@ -1,15 +1,11 @@
 // Comparisons of ReachKit with SEO suites, rank trackers and competitor analysis tools, ported from
 // the v2 pages at the same addresses. Every fact about another company was read on its own site on
 // 2026-10-15.
-import { turnedTo } from "@/lib/free-page/turn";
-import type { Comparison, ComparisonRow } from "../types";
+import type { Comparison } from "../types";
 import { FREE_FIRST, PRODUCT as P } from "../product";
 
 /** What a reader gets with no account and no payment. */
-const FREE_START = turnedTo<Pick<ComparisonRow, "label" | "reachkit">>(
-  { label: "Free scan with no account", reachkit: true },
-  { label: "Free with no account", reachkit: "partly: one page written, sent by email" }
-);
+const FREE_START = { label: "Free with no account", reachkit: "partly: one page written, sent by email" };
 
 const CHECKED = "2026-10-15";
 
@@ -68,10 +64,7 @@ export const SUITES: readonly Comparison[] = [
       "Semrush's free SEO Checker grades a site once a day. ReachKit's free scan shows who Google and AI send buyers to, then puts pages live.",
     summary: "Semrush checks hundreds of site issues. ReachKit shows who wins your buyers and puts pages live to change it.",
     intro:
-      `Semrush offers a free SEO Checker at semrush.com/siteaudit, powered by its Site Audit, which checks hundreds of technical and on-page issues. ${turnedTo(
-        "ReachKit's free scan looks at something else as well: the Google searches buyers in your market make, who is on the first page, and whether AI answers mention you.",
-        `ReachKit looks at something else: the Google searches buyers in your market make, who is on the first page, and whether AI answers mention you.${FREE_FIRST}`
-      )} If you want the widest audit of what is wrong with a site, pick Semrush. If you want pages put live to win those searches, pick ReachKit.`,
+      `Semrush offers a free SEO Checker at semrush.com/siteaudit, powered by its Site Audit, which checks hundreds of technical and on-page issues. ReachKit looks at something else: the Google searches buyers in your market make, who is on the first page, and whether AI answers mention you.${FREE_FIRST} If you want the widest audit of what is wrong with a site, pick Semrush. If you want pages put live to win those searches, pick ReachKit.`,
     theirs: {
       heading: "What Semrush does well",
       paragraphs: [
@@ -283,10 +276,7 @@ export const SUITES: readonly Comparison[] = [
       "Moz finds your true search competitors and compares up to 3 in Keyword Gap. ReachKit shows who wins your searches, then puts pages live.",
     summary: "Moz gives you deep competitor data. ReachKit shows who wins your buyers and puts pages live to win them back.",
     intro:
-      `Moz's competitive research page is titled Free SEO Competitive Analysis Tool, and it lets you enter any domain. ${turnedTo(
-        "ReachKit's free scan also shows the competitors Google puts on the first page instead of you.",
-        `ReachKit's paid plan also shows the competitors Google puts on the first page instead of you.${FREE_FIRST}`
-      )} If you want to study competitors' keywords, content and links, pick Moz. If you want pages put live to win the searches they win, pick ReachKit.`,
+      `Moz's competitive research page is titled Free SEO Competitive Analysis Tool, and it lets you enter any domain. ReachKit's paid plan also shows the competitors Google puts on the first page instead of you.${FREE_FIRST} If you want to study competitors' keywords, content and links, pick Moz. If you want pages put live to win the searches they win, pick ReachKit.`,
     theirs: {
       heading: "What Moz does well",
       paragraphs: [
@@ -298,7 +288,7 @@ export const SUITES: readonly Comparison[] = [
     does: ["choose", "results"],
     rows: [
       { label: "Competitors found from search results", reachkit: true, them: true },
-      { label: "Free with no account", reachkit: true, them: "partly: deeper tools in Moz Pro" },
+      { ...FREE_START, them: "partly: deeper tools in Moz Pro" },
       { label: "Competitors tracked weekly", reachkit: `partly: up to ${P.competitors}, paid`, them: "partly: up to 3 in Campaigns" },
       { label: "Keyword gap report", reachkit: false, them: true },
       { label: "Domain Authority and links", reachkit: false, them: true },
@@ -330,10 +320,7 @@ export const SUITES: readonly Comparison[] = [
       "Seobility's free Basic plan tracks 3 competitors and 10 keywords weekly. ReachKit shows who wins your searches, then puts pages live.",
     summary: "Seobility monitors competitors for free. ReachKit shows who wins your buyers and puts pages live to change it.",
     intro:
-      `Seobility's free Basic plan tracks 3 competitors and their rankings for 10 keywords, updated weekly. ${turnedTo(
-        "ReachKit's free scan shows the competitors on the first page of your market's searches, and its paid plan puts pages live.",
-        `ReachKit's paid plan shows the competitors on the first page of your market's searches, and puts pages live.${FREE_FIRST}`
-      )} If you want to monitor competitors' rankings and backlinks, pick Seobility. If you want the work that changes them done for you, pick ReachKit.`,
+      `Seobility's free Basic plan tracks 3 competitors and their rankings for 10 keywords, updated weekly. ReachKit's paid plan shows the competitors on the first page of your market's searches, and puts pages live.${FREE_FIRST} If you want to monitor competitors' rankings and backlinks, pick Seobility. If you want the work that changes them done for you, pick ReachKit.`,
     theirs: {
       heading: "What Seobility does well",
       paragraphs: [
@@ -344,7 +331,7 @@ export const SUITES: readonly Comparison[] = [
     },
     does: ["choose", "results"],
     rows: [
-      { label: "Free competitor view", reachkit: turnedTo(true, false), them: "partly: 3 competitors, 10 keywords" },
+      { label: "Free competitor view", reachkit: false, them: "partly: 3 competitors, 10 keywords" },
       { label: "Competitors tracked weekly", reachkit: `partly: up to ${P.competitors}, paid`, them: "partly: 3 free, 20 on Premium" },
       { label: "Competitor backlinks", reachkit: false, them: "partly: on Premium" },
       { label: "Daily ranking changes", reachkit: false, them: "partly: on Premium" },

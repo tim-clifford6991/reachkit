@@ -10,7 +10,7 @@ One run a week. It measures, it reads, it classifies, it reports to the owner, i
 ## Rules (each one ends the run if it would be broken)
 
 - **Read-only.** The drafts of section 5 are built and opened by the wrapper, not by this run. Never edit, commit, push, merge or deploy. Never run a migration, `redeploy.sh`, `smoke.sh`, or a command that writes to production. The only file written is under `.review/weekly/` (ignored by git).
-- **0¢.** No paid vendor or model API call. Never run `npm run panel` (other than `--recheck`), `scripts/page.mjs`, `pass.mjs`, `free-scan.mjs`, `eval-content.mjs`, or `npm run costs` without `--stored`. Do not use DataForSEO, Anthropic, Resend or Stripe. The run's own model use is the box's Claude subscription; `ANTHROPIC_API_KEY` is unset by the wrapper (README).
+- **0¢.** No paid vendor or model API call. Never run `npm run panel` (other than `--recheck`), `scripts/page.mjs`, `pass.mjs`, `free-scan.mjs`, or `npm run costs` without `--stored`. Do not use DataForSEO, Anthropic, Resend or Stripe. The run's own model use is the box's Claude subscription; `ANTHROPIC_API_KEY` is unset by the wrapper (README).
 - **No issues.** The run never files or comments on an issue; its findings go to the owner in its report (owner, 2026-11-23, #2722 ruling 99). This run never starts an engineer.
 - **Not measured is never shown as 0.** A source that cannot be read is written as not read, with why.
 - **Every customer.** A finding is a general condition that holds for SaaS and local sites alike, never a tune for reachkit.app.
@@ -48,7 +48,7 @@ Read every lens yourself; no subagent is started. Run the commands in the table,
 
 1. **Already filed?** `gh issue list --state open --search "<key words>"`. If an open issue covers it, the report names that issue.
 2. **An example of a registry parent** (#1454 scan, #1127 content, #1457 app, #1458 public): the report names that parent.
-3. **A word, a label or a screen** against the strategy in `docs/DESIGN.md`: a proposed issue that extends `tests/ui/design/strategy.test.ts` or the layout gate.
+3. **A word, a label or a screen** against the strategy in `docs/DESIGN.md`: a proposed issue that extends the copy check in `audit` or the layout gate.
 4. **A new condition**: a proposed issue with root cause, change, Deletes, Conditions and Overlaps.
 5. **A production failure on the paying path**: a proposed issue labelled `P0`.
 

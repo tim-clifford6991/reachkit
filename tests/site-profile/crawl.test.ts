@@ -79,7 +79,7 @@ function fakeCost(opts: { capped?: boolean } = {}): CostContext & { ledgered: Le
   let inFlight = 0;
   const context = {
     ledgered,
-    cap: "FREE",
+    cap: "WEEK",
     async recordFetch<P>(call: { source: string; cacheKey: string; costCents: number; run: () => Promise<P> }) {
       if (inFlight > 0) throw new Error("recordFetch was called concurrently");
       inFlight++;
@@ -264,7 +264,6 @@ describe("crawlSite", () => {
     );
 
     expect(out.pages).toEqual([]);
-    expect(out.discovered).toBe(0);
   });
 
   it("reads one page once, however many ways the site links to it", async () => {
@@ -389,7 +388,6 @@ describe("crawlSite", () => {
 
     expect(out.pages).toHaveLength(SITE_PROFILE.MAX_PAGES);
     expect(out.stoppedBy).toBe("page_cap");
-    expect(out.discovered).toBeGreaterThan(SITE_PROFILE.MAX_PAGES);
   });
 
   it("stops when its time budget is spent, recording what it read and nothing more", async () => {

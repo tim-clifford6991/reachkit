@@ -1,6 +1,6 @@
 // SPEC §0 "Knowledge base" — the base for one site, read whole: what the pages were read to say,
 // with the founder's answers over it.
-import { knowledgeBase, knowledgeIsEmpty } from "./merge";
+import { knowledgeIsEmpty, knowledgeOf } from "./merge";
 import type { KnowledgeBase, KnowledgeItem, KnowledgeSource } from "./types";
 
 /** The site's knowledge base, or `null` where nothing has been read or
@@ -10,7 +10,7 @@ export async function readKnowledgeBase(a: { siteId: string; domain: string }): 
     const { readStoredKnowledge } = await import("./store");
     const { readBusinessEdits } = await import("../business/edits");
     const [stored, edits] = await Promise.all([readStoredKnowledge(a.domain), readBusinessEdits(a.siteId)]);
-    const base = knowledgeBase({ stored, answers: edits.answers, removed: edits.removed.products });
+    const base = knowledgeOf(stored, edits);
     return knowledgeIsEmpty(base) ? null : base;
   } catch {
     return null;
@@ -51,7 +51,7 @@ export function knowledgeDigest(base: KnowledgeBase): KnowledgeDigest {
 }
 
 /** Keeps a fit fact only where its page's stored read says it (hard rule 1's check, once, where a fit fact is stored). */
-export async function fitFactsQuoted(siteId: string): Promise<(fit: FitFact | null | undefined) => FitFact | null> {
+async function fitFactsQuoted(siteId: string): Promise<(fit: FitFact | null | undefined) => FitFact | null> {
   const { readAllFacts, fitFactRead } = await import("@/lib/generate/pipeline/grounding");
   // The latest scans' capped reads, so it does not grow with the site's history; a fact only an older pass read is none.
   const facts = await readAllFacts({ siteId, latest: true });

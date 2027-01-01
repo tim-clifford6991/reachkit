@@ -11,11 +11,6 @@ import type { MailBlock } from "./types";
 /** Blocks are separated by a blank line, rows within a block by one newline. */
 const BLOCK_SEPARATOR = "\n\n";
 
-function statLines(labelText: string, value: string, note: string | null): string {
-  const head = `${labelText}: ${value}`;
-  return note === null ? head : `${head}\n${note}`;
-}
-
 function rowLines(labelText: string | null, rows: readonly RenderedRow[], emptyLine: string | null): string {
   const head = labelText === null ? [] : [labelText];
   if (emptyLine !== null) return [...head, emptyLine].join("\n");
@@ -54,16 +49,11 @@ export function renderBlocksText(blocks: readonly MailBlock[]): {
         parts.push(copy(block.text, block.vars));
         break;
       case "paragraph":
-        parts.push([block, ...(block.more ?? [])].map((line) => copy(line.text, line.vars)).join("\n"));
+        parts.push(copy(block.text, block.vars));
         break;
       case "stat":
-        parts.push(
-          statLines(
-            copy(block.label),
-            formatStat(block.value, block.format),
-            block.note === undefined ? null : copy(block.note)
-          )
-        );
+      case "hero":
+        parts.push(`${copy(block.label)}: ${formatStat(block.value, block.format)}`);
         break;
       case "list":
         parts.push(
@@ -75,9 +65,6 @@ export function renderBlocksText(blocks: readonly MailBlock[]): {
       case "facts":
         // The `dl`'s twin: one `label: value` per line, in the same order.
         parts.push(factRowsOf(block).map((item) => `${item.label}: ${item.value}`).join("\n"));
-        break;
-      case "hero":
-        parts.push(statLines(copy(block.label), formatStat(block.value, block.format), null));
         break;
       case "stats":
         // One number per line, from the builder the HTML grid reads.
@@ -100,7 +87,7 @@ export function renderBlocksText(blocks: readonly MailBlock[]): {
             ...(block.address === undefined ? [] : [block.address]),
             ...(block.badge === undefined ? [] : [copy(block.badge)]),
             ...(block.pageHref === undefined ? [] : [actionLine(block.pageTitle, block.pageHref)]),
-            generatedLabel({ pageTitle: block.pageTitle, written: block.written }).label,
+            generatedLabel({ written: block.written }),
             block.markdown,
           ].join("\n")
         );
@@ -109,7 +96,7 @@ export function renderBlocksText(blocks: readonly MailBlock[]): {
         parts.push(copy(block.text, block.vars));
         break;
       case "founder":
-        parts.push([...(block.name == null ? [] : [copy("mail.founder.byline", { name: block.name })]), copy(block.text, block.vars)].join("\n"));
+        parts.push([...(block.name == null ? [] : [copy("mail.founder.byline", { name: block.name })]), copy(block.text)].join("\n"));
         break;
       case "priceBlock": {
         // The same order the block is read in, the standard price and the price as one sentence.
@@ -120,7 +107,7 @@ export function renderBlocksText(blocks: readonly MailBlock[]): {
             standard === null ? lines.price : `${standard} ${lines.price}`,
             lines.tag,
             lines.lock,
-            actionLine(copy(block.action.label, block.action.labelVars), block.action.href),
+            actionLine(copy(block.action.label), block.action.href),
           ]
             .filter((line): line is string => line !== null)
             .join("\n")

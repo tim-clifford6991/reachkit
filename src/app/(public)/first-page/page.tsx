@@ -2,8 +2,6 @@
 import type React from "react";
 import type { Metadata } from "next";
 import { headers } from "next/headers";
-import { isExample } from "@/lib/free-page/example";
-import { flowOnly } from "@/lib/free-page/switch";
 import { visitOf } from "@/lib/free-page/store";
 import { copy } from "@/lib/presentation/copy";
 import { env } from "@/lib/config/env";
@@ -34,7 +32,6 @@ export default async function WebsitePage(p: { searchParams: Promise<Record<stri
   // *Change* on the next step leads back here with the website still in its field, and with what the visit was tagged with.
   const visit = typeof query.visit === "string" ? await visitOf(query.visit) : null;
   const website = visit?.domain ?? (typeof query.website === "string" ? query.website.slice(0, 300) : "");
-  if (!isExample(query.example)) await flowOnly(website);
   if (query.said === "none") {
     return <NoneHere />;
   }

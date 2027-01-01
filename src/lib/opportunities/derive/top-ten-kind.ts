@@ -1,4 +1,4 @@
-// SPEC §6 *Topics by business fit*: a search's stored top ten, and whether it asks for a provider's own page. The reading
+// SPEC §6 *Where topics come from*: a search's stored top ten, and whether it asks for a provider's own page. The reading
 // of each result is the rivals' own (`market/rivals/domains`). Pure, and stored evidence only: it buys nothing.
 import { OFFERING_TOP_TEN, TOP_TEN_MAX_AGE_DAYS } from "@/lib/config/constants";
 import { SHAPES } from "@/lib/locale/language";

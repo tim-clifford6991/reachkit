@@ -1,7 +1,7 @@
 // tests/publish/attempt/hosted-update.test.ts — issue 781, SPEC §7.
 //
 // A hosted site's update, through the real `publish()` and the real hosted
-// adapter the registry resolves: an Improve of a page ReachKit published on
+// address: an Improve of a page ReachKit published on
 // the host is delivered as a new version at the same address, and the edge
 // serves that version in the old one's place; an Improve of a page outside
 // ReachKit is refused. Only the database is doubled.
@@ -12,11 +12,12 @@ const db = fakeDb();
 vi.mock("@/lib/db", () => ({ dbAdmin: () => db.client, db: () => db.client }));
 vi.mock("next/cache", () => ({ revalidateTag: () => undefined }));
 
+import { slugify } from "@/lib/opportunities/derive/candidate";
 import { ownLivePages } from "@/lib/opportunities/refresh";
 import { publish } from "@/lib/publish/attempt";
+import { deliverApproved } from "@/lib/publish/attempt/deliver";
 import { takeDown } from "@/lib/publish/attempt/take-down";
 import { livePageBySlug, livePagesForSite } from "@/lib/publish/destinations/hosted";
-import { hostedOwnPagesOfSite } from "@/lib/publish/destinations/hosted/store";
 import type { GuardDeps } from "@/lib/publish/machine";
 import type { Actor } from "@/lib/publish/types";
 
@@ -85,10 +86,6 @@ async function publishUpdate(): Promise<Awaited<ReturnType<typeof publish>>> {
 describe("a hosted site updates a page ReachKit published there", () => {
   beforeEach(() => seed(OWN_PAGE));
 
-  it("the site's own pages are its host and the slugs live on it", async () => {
-    expect(await hostedOwnPagesOfSite("s1")).toEqual({ host: "blog.example.com", slugs: ["onboarding-checklist"] });
-  });
-
   it("is delivered as a new version at the same address", async () => {
     const result = await publishUpdate();
 
@@ -116,6 +113,41 @@ describe("a hosted site updates a page ReachKit published there", () => {
   });
 });
 
+describe("two searches that share one slug", () => {
+  const liveAt = () => db.rows("publications").filter((row) => row.unpublished_at == null).map((row) => [row.draft_id, row.live_url]);
+  /** The page waiting to go out, as the topic and meta given. */
+  function seedNew(topic: Row, meta: Row = {}): void {
+    seed(OWN_PAGE);
+    Object.assign(db.rows("opportunities")[1]!, { family: "write", target_ref: "x", proposed_slug: slugify("Onboarding checklist++"), ...topic });
+    db.rows("drafts")[1]!.meta = meta;
+  }
+
+  it("a new page takes the next free address, and the live one stays", async () => {
+    seedNew({});
+    expect(await publishUpdate()).toMatchObject({ ok: true, liveUrl: `${OWN_PAGE}-2` });
+    expect(liveAt()).toEqual([["d0", OWN_PAGE], ["d1", `${OWN_PAGE}-2`]]);
+  });
+
+  it.each([
+    ["a correction", {}, { correction: { at: OWN_PAGE, from: "d0" } }],
+    ["a link", {}, { correction: { at: OWN_PAGE, from: "d0", link: "https://blog.example.com/b" } }],
+    ["a customer's edit", { family: "improve", proposed_slug: null, target_ref: OWN_PAGE }, { first_edited_at: "2026-09-16T00:00:00.000Z" }],
+  ])("%s still replaces the live version", async (_what, topic, meta) => {
+    seedNew(topic, meta);
+    expect(await publishUpdate()).toMatchObject({ ok: true, liveUrl: OWN_PAGE });
+    expect(liveAt()).toEqual([["d1", OWN_PAGE]]);
+  });
+
+  it("a retry keeps its address, its own row left out", async () => {
+    seedNew({ proposed_slug: "pricing" });
+    db.rows("drafts")[1]!.state = "failed";
+    const own = { ...db.rows("publications")[0], id: "pub-1", draft_id: "d1", delivery_state: "failed", live_url: "https://blog.example.com/pricing" };
+    db.seed("publications", [...db.rows("publications"), own]);
+    expect(await publishUpdate()).toMatchObject({ ok: true, liveUrl: "https://blog.example.com/pricing" });
+    expect(liveAt()).toHaveLength(2);
+  });
+});
+
 describe("the list of live pages we wrote, after an update publishes", () => {
   it("keeps our page at its new version until the customer takes it down, and never holds a page of theirs", async () => {
     seed(OWN_PAGE);
@@ -135,12 +167,13 @@ describe("a hosted site cannot update a page outside ReachKit", () => {
     ["the customer's own site", "https://example.com/onboarding-checklist"],
     ["an address on the host that serves nothing", "https://blog.example.com/never-published"],
   ] as const) {
-    it(`refuses ${why} as destination_rejected, and publishes nothing beside it`, async () => {
+    it(`refuses ${why} and ends the page, and publishes nothing beside it`, async () => {
       seed(url);
 
-      const result = await publishUpdate();
+      const result = await deliverApproved({ draftId: "d1", destinationId: "dest-1", at: AT, deps: openDeps() });
 
-      expect(result).toMatchObject({ ok: false, reason: "destination_rejected" });
+      expect(result).toMatchObject({ kind: "failed", reason: "page_refused" });
+      expect(db.rows("drafts")[1]).toMatchObject({ state: "skipped", transitions: expect.arrayContaining([expect.objectContaining({ to: "skipped", reason: "step_failed:page_refused" })]) });
       expect((await livePagesForSite("s1", "blog.example.com")).map((page) => page.title)).toEqual(["The Checklist"]);
     });
   }

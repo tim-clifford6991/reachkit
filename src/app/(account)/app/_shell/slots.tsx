@@ -32,7 +32,7 @@ import type React from "react";
 import { Send } from "lucide-react";
 import { copy } from "@/lib/presentation/copy";
 import { DomainBlock } from "./DomainBlock";
-import { formatDate } from "./format";
+import { formatDate } from "@/lib/presentation/format";
 import { OnboardingStatus } from "./OnboardingStatus";
 import { PublishingCard, publishingOn, publishingStatement } from "./PublishingCard";
 import { StoppedNotice } from "./StoppedNotice";
@@ -64,7 +64,7 @@ export async function WaitingCardSlot(p: Reading): Promise<React.JSX.Element | n
 
 export async function StoppedNoticeSlot(p: Reading): Promise<React.JSX.Element | null> {
   const shell = await p.shell;
-  return <StoppedNotice stopped={shell.stopped} timeZone={shell.timeZone} />;
+  return <StoppedNotice stopped={shell.stopped} />;
 }
 
 export async function PublishingSlot(p: Reading): Promise<React.JSX.Element> {
@@ -107,22 +107,12 @@ export async function OnboardingSlot(p: Reading): Promise<React.JSX.Element | nu
   );
 }
 
-/**
- * The waiting count, as a promise.
- *
- * **Handed to the nav rather than awaited for it.** The three menu items
- * are the shell: they have no read behind them and they must be on screen
- * in the first response. Only the badge beside *Overview* needs the count,
- * so the count travels down as a promise and `SidebarNav` reads it with
- * `use()` inside a boundary of its own — the nav paints at once and the
- * number lands on it. One DOM, one nav, no second copy of the menu.
- */
-/** The one read, started once. Exported so the layout can hold it and
- *  hand it to every slot. */
+/** The one read, started once, for the layout to hand to every slot. */
 export function readingShell(): Promise<ShellModel> {
   return readShell();
 }
 
+/** A promise, so the nav paints at once and the number lands on it. */
 export function waitingCount(shell: Promise<ShellModel>): Promise<number | null> {
   return shell.then((model) => model.waiting);
 }

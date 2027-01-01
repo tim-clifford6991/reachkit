@@ -6,14 +6,11 @@
 // shown a map on some of its searches too.
 //
 // Pure: no I/O, no clock. It reads what a pass, or a stored report, holds.
-import type { Place } from "@/lib/locale/locales";
-import type { PlaceSignals } from "@/lib/locale/place";
-import { servingEvidence, type ServingPage } from "@/lib/locale/serving";
 import { BUSINESS_KINDS, isBusinessKind } from "../kinds";
 import { IN_PERSON_TYPES } from "@/lib/business/identity";
 import type { MarketSerp } from "../views";
 
-/** What the free pass's profile read says of the business, as far as reach goes. `town` is `""`
+/** What the profile says of the business, as far as reach goes. `town` is `""`
  * where the pages name none, and absent on a profile read before it was asked. */
 export interface ReachProfile {
   town?: string;
@@ -24,6 +21,11 @@ export interface ReachProfile {
   kind?: unknown;
 }
 
+/** A business the profile reads as selling beyond one town, or as a kind bought from anywhere. */
+function sellsBeyondTown({ reach, kind }: ReachProfile): boolean {
+  return (reach !== undefined && reach !== "local") || (isBusinessKind(kind) && !BUSINESS_KINDS[kind].placed);
+}
+
 /**
  * The town a profile read, where it is the business's market: none for a business the profile reads
  * as selling across a country or beyond, or as software or teaching, which are bought from
@@ -32,45 +34,11 @@ export interface ReachProfile {
  */
 export function profileTown(profile: ReachProfile): string | undefined {
   if (profile.town === undefined) return undefined;
-  const town = profile.town.trim();
-  if (profile.reach !== undefined && profile.reach !== "local") return "";
-  if (isBusinessKind(profile.kind) && !BUSINESS_KINDS[profile.kind].placed) return "";
-  return town;
+  return sellsBeyondTown(profile) ? "" : profile.town.trim();
 }
 
 function inPersonType(type: string | undefined): boolean {
   return type !== undefined && IN_PERSON_TYPE.has(type.toLowerCase());
-}
-
-/**
- * Whether a free pass measures in `place`: by the rule a paid pass holds its place to
- * (`servingEvidence`), so the two read one place for one site. A business the profile reads as
- * selling beyond one town, or as software, has none. Otherwise the site has to say it serves the
- * place: an area it lists as served, a page or a sentence that says the service with the place, or
- * a kind carried out in person and the place named at all. An address in a footer is where a
- * business is, not whom it serves. A profile that read no kind keeps the town it named.
- */
-export function townHolds(a: {
-  place: Place;
-  profile: ReachProfile & { offerings?: readonly { category: string }[] };
-  stated?: PlaceSignals;
-  /** The home page as the free pass read it. */
-  home: ServingPage | null;
-}): boolean {
-  const { profile } = a;
-  if (profileTown({ ...profile, town: a.place.name }) === "") return false;
-  const service = [profile.category ?? "", ...(profile.offerings ?? []).map((o) => o.category)].filter((name) => name.trim() !== "");
-  const inPerson = !isBusinessKind(profile.kind) || BUSINESS_KINDS[profile.kind].inPerson || inPersonType(a.stated?.type);
-  return (
-    servingEvidence({
-      place: a.place,
-      ...(a.stated === undefined ? {} : { stated: a.stated }),
-      pages: a.home === null ? [] : [a.home],
-      service,
-      localPack: false,
-      inPerson,
-    }) !== null
-  );
 }
 
 /** schema.org's in-person types, as `parse.ts` keeps them (lower case). */
@@ -101,11 +69,12 @@ const IN_PERSON_OFFERING = new RegExp(
  *    (`profileTown`), or structured data of a business carried out in
  *    person: local.
  * 2. A profile that read no town: national, whatever the map shows.
- * 3. A report stored before the profile asked for a town: local only where
+ * 3. A profile never asked for a town, as the brief's is not: what it reads of the business's reach.
+ * 4. A report stored before the profile read either: local only where
  *    the profile reads the business as one carried out or sold in person,
  *    and a map on its searches bears that out. The map is corroboration,
  *    never the reason on its own.
- * 4. No profile at all: national.
+ * 5. No profile at all: national.
  */
 export function readsLocal(a: {
   /** The pass measured in a town (`locale.place`). */
@@ -120,6 +89,7 @@ export function readsLocal(a: {
   if (town !== undefined && town !== "") return true;
   if (a.schemaTypes.some((type) => inPersonType(type))) return true;
   if (a.profile === null || town !== undefined) return false;
+  if (a.profile.reach !== undefined) return !sellsBeyondTown(a.profile);
   const offering = `${a.profile.offeringType ?? ""} ${a.profile.category ?? ""}`;
   if (ONLINE_OFFERING.test(offering) || !IN_PERSON_OFFERING.test(offering)) return false;
   return a.serps.some((serp) => (serp.localPack?.length ?? 0) > 0);

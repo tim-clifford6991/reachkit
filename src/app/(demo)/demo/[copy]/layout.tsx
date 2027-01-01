@@ -2,14 +2,13 @@
 import type React from "react";
 import type { Metadata } from "next";
 import { NuqsAdapter } from "nuqs/adapters/next/app";
-import { turned } from "@/lib/free-page/turn";
 import { copy } from "@/lib/presentation/copy";
 import { now } from "@/lib/config/now";
 import { SCAN_LOOK } from "@/app/(public)/_landing/sections";
 import ReachKitDocument from "@/app/_root/document";
 import { Frame } from "@/app/(account)/app/_shell/Frame";
 import { readingShell } from "@/app/(account)/app/_shell/slots";
-import { formatCount, formatShortDay } from "@/app/(account)/app/_shell/format";
+import { formatCount, formatShortDay } from "@/lib/presentation/format";
 import { ReadOnly } from "@/app/(account)/app/_shell/writable";
 import { enterDemo, requireSetUpAccount } from "@/app/(account)/app/_session/account";
 import { readTiles } from "@/app/(account)/app/_overview/tiles-provider";
@@ -70,8 +69,8 @@ export default async function DemoLayout({ children }: { children: React.ReactNo
                 <p className="max-sm:hidden">{copy("demo.bar.line", { asOf })}</p>
                 {since.map((line) => <p key={line} data-testid="demo-since">{line}</p>)}
               </div>
-              <a href="/scan" className={`${SCAN_LOOK} whitespace-nowrap in-data-framed:hidden`}>
-                {turned("landing.submit.label")}
+              <a href="/first-page" className={`${SCAN_LOOK} whitespace-nowrap in-data-framed:hidden`}>
+                {copy("flow.site.button")}
               </a>
             </div>
             {children}

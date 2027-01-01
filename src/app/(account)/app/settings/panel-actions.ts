@@ -1,5 +1,4 @@
-// SPEC §4 — the Server Functions behind seven Settings controls: the veto stepper, the publish
-// time, the time zone, the publishing switch, the three mail switches and the never-claim list.
+// SPEC §4 — the Server Functions behind the publishing, mail and never-claim controls.
 //
 // **This file decides nothing.** Which veto windows are legal, what a
 // publish-time change does to the drafts already in review, whether a zone
@@ -42,6 +41,7 @@ import {
   VETO_HOURS_FIELD,
   type SettingAnswer,
 } from "./panel-state";
+import { entries, typed } from "./form-fields";
 
 /** The signed-in account, or §4.3's refusal. */
 async function actor(): Promise<{ siteId: string; userId: string; by: Actor }> {
@@ -53,14 +53,6 @@ async function actor(): Promise<{ siteId: string; userId: string; by: Actor }> {
     userId: account.account.userId,
     by: { kind: "customer", userId: account.account.userId },
   };
-}
-
-/** One field, as a string. A missing or file-valued field reads as the
- *  empty string and is refused by the engine like any other value that is
- *  not a setting — never guessed at. */
-function typed(form: FormData, field: string): string {
-  const raw = form.get(field);
-  return typeof raw === "string" ? raw : "";
 }
 
 /** The screen re-reads, so every card states the stored value rather than
@@ -137,18 +129,18 @@ export async function setPublishingAction(form: FormData): Promise<SettingAnswer
 }
 
 /**
- * §4.7's three mail switches — one stoppable mail each (they never touch address-wide suppression).
+ * §4.7's mail switches — one stoppable mail each (they never touch address-wide suppression).
  *
  * The kind is checked against the register rather than trusted: this is an
- * addressable endpoint, and a kind outside `TOGGLABLE_KINDS` is a mail the
+ * addressable endpoint, and a kind outside `TOGGLE_KINDS` is a mail the
  * customer may not stop — the sign-in mail among them.
  */
 export async function setNotificationAction(form: FormData): Promise<SettingAnswer> {
   const kind = typed(form, NOTIFY_KIND_FIELD);
   const on = typed(form, NOTIFY_ON_FIELD) === ON;
   const { userId } = await actor();
-  const { TOGGLABLE_KINDS, setNotifyPref } = await import("@/lib/mail/notifications");
-  const togglable = TOGGLABLE_KINDS.find((candidate) => candidate === kind);
+  const [{ TOGGLE_KINDS }, { setNotifyPref }] = await Promise.all([import("@/lib/mail/kinds"), import("@/lib/mail/notifications")]);
+  const togglable = TOGGLE_KINDS.find((candidate) => candidate === kind);
   if (togglable === undefined) return REFUSED;
   try {
     await setNotifyPref({ userId, kind: togglable, on });
@@ -185,9 +177,7 @@ async function writeClaims(change: (stored: readonly string[]) => readonly strin
 }
 
 export async function saveClaimsAction(form: FormData): Promise<SettingAnswer> {
-  const entries = (field: string): string[] =>
-    form.getAll(field).map((value) => (typeof value === "string" ? value.trim() : "")).filter((value) => value !== "");
-  const added = entries(CLAIM_FIELD);
-  const removed = entries(CLAIM_REMOVED_FIELD);
+  const added = entries(form, CLAIM_FIELD);
+  const removed = entries(form, CLAIM_REMOVED_FIELD);
   return writeClaims((stored) => [...stored.filter((claim) => !removed.includes(claim)), ...added]);
 }

@@ -25,23 +25,14 @@ const SIGNED_IN = signedInCookie(AUTH, "user-1");
 beforeEach(() => setIdentityAuth(fakeIdentityAuth(AUTH)));
 afterEach(() => setIdentityAuth(null));
 
-const PAID_AT = new Date(Date.UTC(2026, 8, 5, 9, 30, 0));
-
-const INCOMPLETE: SetupProgressState = { complete: false, siteId: "site-1", paidAt: PAID_AT };
-const COMPLETE: SetupProgressState = { complete: true, siteId: "site-1", completedAt: PAID_AT };
+const INCOMPLETE: SetupProgressState = { complete: false, siteId: "site-1" };
+const COMPLETE: SetupProgressState = { complete: true, siteId: "site-1" };
 
 /** Every app path this product has on disk that is **not** a way out. */
-const GATED_PATHS = ["/app", "/app/settings", "/app/settings/pages", "/app/calendar", "/app/draft/abc", "/api/report/x"] as const;
+const GATED_PATHS = ["/app", "/app/business", "/app/settings", "/app/settings/pages", "/app/calendar", "/app/draft/abc", "/api/report/x"] as const;
 
-/** REQ-025 c5's exception, as concrete paths. */
-const WAY_OUT = [
-  "/app/settings/account",
-  "/api/settings",
-  "/api/export",
-  "/api/account/session",
-  "/api/account/delete",
-  "/api/stripe/portal",
-] as const;
+/** Where cancelling, exporting, signing out and deleting all live. */
+const WAY_OUT = ["/app/settings/account"] as const;
 
 describe("REQ-025 c5 — an incomplete founder is returned to /setup from every app path except the allow-list", () => {
   it.each(GATED_PATHS)("%s redirects to /setup", (path) => {
@@ -54,8 +45,8 @@ describe("REQ-025 c5 — an incomplete founder is returned to /setup from every 
     ).toBe(SETUP_PATH);
   });
 
-  it("setup's own screens and endpoints are never gated — a gate on the submit would be a loop", () => {
-    for (const path of ["/setup", "/setup/waiting", "/api/setup", "/api/setup/progress"]) {
+  it("setup's own screens are never gated, which would be a loop", () => {
+    for (const path of ["/setup", "/setup/connect"]) {
       expect(setupRedirectFor({ setup: INCOMPLETE, path })).toBeNull();
     }
   });
@@ -71,7 +62,7 @@ describe('REQ-025 c5 — "no customer who has paid is ever required to complete 
     // The discriminating assertion: the gate's answer for the cancel path
     // is the *same value* in both states, so nothing downstream of it can
     // branch on setup at all.
-    const path = "/api/stripe/portal";
+    const path = "/app/settings/account";
     expect(setupRedirectFor({ setup: INCOMPLETE, path })).toBe(
       setupRedirectFor({ setup: COMPLETE, path })
     );
@@ -90,8 +81,8 @@ describe("REQ-025 c4 — a complete founder is taken onward and never re-asked t
     }
   });
 
-  it("/setup/waiting is not redirected — the release decision there is the waiting screen's, not the gate's", () => {
-    expect(setupRedirectFor({ setup: COMPLETE, path: "/setup/waiting" })).toBeNull();
+  it("/setup/connect stays open to them until the address is live", () => {
+    expect(setupRedirectFor({ setup: COMPLETE, path: "/setup/connect" })).toBeNull();
   });
 });
 
@@ -103,8 +94,8 @@ describe("an account the process cannot name is let through, never guessed at", 
 
 describe("the allow-list is data, not an `if` repeated per route", () => {
   it("a `/*` entry matches beneath its prefix and never the sibling that merely starts with the same letters", () => {
-    expect(isAllowedWhileIncomplete("/api/account/anything/deeper")).toBe(true);
-    expect(isAllowedWhileIncomplete("/api/accounts-elsewhere")).toBe(false);
+    expect(isAllowedWhileIncomplete("/setup/anything/deeper")).toBe(true);
+    expect(isAllowedWhileIncomplete("/setups-elsewhere")).toBe(false);
   });
 
   it("every entry is an absolute path and none carries a query or a wildcard in the middle", () => {
@@ -134,7 +125,7 @@ describe("src/middleware.ts forwards the path the layout cannot ask for", () => 
     expect(forwardedPath(res)).toBe("/app");
   });
 
-  it.each([...GATED_PATHS, ...WAY_OUT, SETUP_PATH, "/setup/waiting"])(
+  it.each([...GATED_PATHS, ...WAY_OUT, SETUP_PATH, "/setup/connect"])(
     "%s is forwarded as itself",
     async (path) => {
       expect(forwardedPath(await middleware(requestTo(path)))).toBe(path);
@@ -171,7 +162,7 @@ describe("every middleware rule matches the path as the CDN routes it, however i
   });
 
   it("finds a nonce route under an encoded spelling", async () => {
-    expect((await signedOut("/scan%2Frefused")).headers.get("content-security-policy")).toContain("'nonce-");
+    expect((await signedOut("/first-page%2Fexample")).headers.get("content-security-policy")).toContain("'nonce-");
   });
 
   it("a signed-in path the decode leaves outside a header's bytes is still served", async () => {

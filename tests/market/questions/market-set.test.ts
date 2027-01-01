@@ -35,7 +35,7 @@ function vendorRows(...rows: [string, number][]): Measured<VendorRow[]> {
 
 function fakeCostContext(): CostContext {
   return {
-    cap: "FREE",
+    cap: "WEEK",
     async recordFetch() {
       throw new Error("deriveMarketSet must call keywordSuggestions(), not CostContext.recordFetch directly");
     },

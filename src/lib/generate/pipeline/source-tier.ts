@@ -103,25 +103,30 @@ export function belongs(question: string, target: string, language: Language, pl
 }
 export const holds = (topic: ReadonlySet<string>, text: string, language: Language, said = topicStems(text, language)): boolean => topic.size > 0 && [...topic].filter((word) => said.has(word)).length * 2 >= topic.size;
 
-/** Each site's first page before any site's second, otherwise in their order: two slots go to two sites wherever two are read. */
-export function bySite<T extends { url: string }>(pages: readonly T[], seen = new Map<string, number>()): T[] {
-  return pages.map((page) => ({ page, nth: seen.set(siteOf(page.url), (seen.get(siteOf(page.url)) ?? -1) + 1).get(siteOf(page.url))! })).sort((x, y) => x.nth - y.nth).map(({ page }) => page);
+/** The sources with each owner once, by its site and by its name. */
+export function byOwner<T extends { url: string; owner: string }>(sources: readonly T[]): T[] {
+  const seen = new Set<string>();
+  return sources.filter((source) => {
+    const marks = [siteOf(source.url), nameLetters(source.owner)].filter((mark) => mark !== "");
+    const known = marks.some((mark) => seen.has(mark));
+    for (const mark of marks) seen.add(mark);
+    return !known;
+  });
 }
 
 /** The tier the claims call's label gives a page's claim; a study is `original` only for the page's own finding. */
 const LABELED: Record<SourceLabel, SourceTier> = { official: "primary", publication: "publication", study: "other", seller: "vendor", list: "review", other: "other" };
 
 /** Each claim with its tier, `capped` where its site already fills the week and `offSubject` where the call judged its page off the
- *  page's subject; a rival's own page is neither. A claim with no label keeps the tier it was stored with. */
+ *  page's subject; a rival's own page is neither. A claim with no label is `other`. */
 export function tiered(facts: readonly MarketFact[], a: { rivals: readonly string[]; products: readonly string[]; pages: readonly { url: string; text: string }[]; capped: ReadonlySet<string> }): MarketFact[] {
   const wire = new Set(a.pages.filter((page) => pressWire(page.url, page.text)).map((page) => page.url));
   const tierOf = (fact: MarketFact): SourceTier => {
     const host = hostOf(fact.url), judged = fact.judged;
     if (fact.product !== undefined || [...a.rivals, ...a.products].some((each) => sameSite(host, each))) return "vendor";
     if (wire.has(fact.url) || pressWire(fact.url)) return "wire";
-    if (fact.kind === "primary") return "primary";
     if (fact.via !== undefined) return "original";
-    if (judged?.source === undefined) return fact.tier ?? "other";
+    if (judged?.source === undefined) return "other";
     return judged.source === "study" && judged.ownFinding === true ? "original" : LABELED[judged.source];
   };
   const own = (fact: MarketFact): boolean => fact.product === undefined;
@@ -171,23 +176,4 @@ export async function cappedSites(siteId: string, own: string, day: string): Pro
     for (const site of sites) if (!sameSite(site, own)) pages.set(site, (pages.get(site) ?? 0) + 1);
   }
   return new Set([...pages].filter(([, count]) => count >= OUTSIDE_SITE_PAGES_A_WEEK).map(([site]) => site));
-}
-
-/** What a draft's research cites, by tier (`meta.research.mix`). */
-export interface SourceMix {
-  tiers: Record<SourceTier, number>;
-  domains: number;
-  /** Distinct sites cited first-hand on the page's subject. */
-  independent: number;
-  rivalClaims: number;
-  cappedSkipped: number;
-}
-
-/** The mix of `facts`, warned on (never stopped on) below the page's minimum of independent sites. */
-export function mixOf(facts: readonly MarketFact[], a: { siteId: string; cappedSkipped: number; minimum: number }): SourceMix {
-  const tiers = Object.fromEntries(TIERS.map((tier) => [tier, facts.filter((fact) => (fact.tier ?? "other") === tier).length])) as Record<SourceTier, number>;
-  const independent = new Set(facts.filter(firstHand).map((fact) => siteOf(fact.url))).size;
-  const mix = { tiers, domains: new Set(facts.map((fact) => siteOf(fact.url))).size, independent, rivalClaims: facts.filter((fact) => fact.product !== undefined).length, cappedSkipped: a.cappedSkipped };
-  if (independent < a.minimum) console.warn(JSON.stringify({ event: "draft_sources_few", siteId: a.siteId, independent, minimum: a.minimum }));
-  return mix;
 }

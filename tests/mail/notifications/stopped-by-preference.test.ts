@@ -14,7 +14,8 @@ vi.mock("@/lib/db", () => ({
 }));
 const fakeDbRef = { current: fakeDb(state) };
 
-const { stoppedByPreference, TOGGLABLE_KINDS } = await import(
+const { TOGGLE_KINDS } = await import("../../../src/lib/mail/kinds");
+const { stoppedByPreference } = await import(
   "../../../src/lib/mail/notifications/index"
 );
 
@@ -42,14 +43,10 @@ describe("BUILD §4.7 — a switched-off mail is stopped, and nothing else is", 
   });
 
   it("every kind outside the three answers 'send' without reading the store at all", async () => {
-    // Eight since the owner's own `ops` alert joined the register (issue
-    // #329) — an alert nobody can switch off, for the same reason the
-    // sign-in mail cannot be — and thirteen since SPEC §8's five retention
-    // kinds (issue #569), none of which is one of the three switches.
     const outside = (Object.keys(MAIL_KINDS) as MailKind[]).filter(
-      (kind) => !(TOGGLABLE_KINDS as readonly string[]).includes(kind)
+      (kind) => !(TOGGLE_KINDS as readonly string[]).includes(kind)
     );
-    expect(outside).toHaveLength(11);
+    expect(outside).toHaveLength(10);
     for (const kind of outside) {
       state.reads = [];
       await expect(stoppedByPreference({ userId: "u1", kind }), kind).resolves.toBe("send");

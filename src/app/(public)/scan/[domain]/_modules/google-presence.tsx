@@ -4,28 +4,17 @@
 import type React from "react";
 import { Search } from "lucide-react";
 import { copy } from "@/lib/presentation/copy";
+import { formatCount } from "@/lib/presentation/format";
 import type { PresenceSection } from "@/lib/scan/report";
 import { presenceFigureOf } from "@/lib/scan/sections";
-import type { CanonicalDomain } from "@/lib/scan/domain";
-import type { RetryPart } from "@/lib/scan/retry";
 import { LinkSummary } from "../_address/link-summary";
 import { MonoIn, Num, SLOT } from "../_address/measured";
-import { RetryPartControl } from "../_address/retry-part";
-import { retryPartWords } from "../_address/words";
-
-/** This part's retry, bound rather than inline — see `ai-answers.tsx` for why the sweep requires it. */
-const PRESENCE_PART: RetryPart = "presence";
 
 /** A column head, repeated beside its value in the stacked shape and hidden from `sm` where the
  * real head row takes over. It writes no sentence of its own — the caller passes the same
  * `presence.absent-from. column.*` key the `<th>` above it uses. */
 function Label(p: { children: React.ReactNode }): React.JSX.Element {
   return <span className="text-base-content/70 text-xs sm:hidden">{p.children}</span>;
-}
-
-/** A count as the report writes a volume: grouped, in its one locale. */
-function volumeOf(n: number): string {
-  return n.toLocaleString("en-US");
 }
 
 /** Where the sentence's competitor sits; the search takes `SLOT`. */
@@ -35,7 +24,7 @@ const HOLDER = "\u0001";
  *  search is mono; the competitor is a domain, mono and broken anywhere so it
  *  never splits at its hyphen in the UI face. */
 function MostSearched(p: { most: NonNullable<PresenceSection["mostSearched"]>; you: string }): React.JSX.Element {
-  const slots = { search: SLOT, volume: volumeOf(p.most.volume) };
+  const slots = { search: SLOT, volume: formatCount(p.most.volume) };
   const holder = p.most.topHolder === p.you ? null : p.most.topHolder;
   const none = p.most.topHolder === p.you ? "report.google.most.you" : "report.google.most.none";
   const [sentence = "", after = ""] = (holder === null ? copy(none, slots) : copy("report.google.most", { ...slots, holder: HOLDER })).split(HOLDER);
@@ -143,7 +132,7 @@ export function GooglePresenceDetail(p: { section: PresenceSection }): React.JSX
                       </td>
                       <td className="col-span-2 grid grid-cols-subgrid items-baseline max-sm:border-0 max-sm:py-0 sm:table-cell">
                         <Label>{copy("presence.absent-from.column.volume")}</Label>
-                        <Num>{volumeOf(row.volume)}</Num>
+                        <Num>{formatCount(row.volume)}</Num>
                       </td>
                       <td className="col-span-2 grid grid-cols-subgrid items-baseline max-sm:border-0 max-sm:pt-0 max-sm:pb-2 sm:table-cell">
                         <Label>{copy("presence.absent-from.column.holder")}</Label>
@@ -171,12 +160,6 @@ export function GooglePresenceDetail(p: { section: PresenceSection }): React.JSX
 }
 
 /** Named as absent in one written line; the rest of the report stays usable. */
-export function GooglePresenceAbsent(p: { retry?: CanonicalDomain }): React.JSX.Element {
-  return (
-    <div className="flex min-w-0 flex-col items-start gap-3">
-      <p className="text-sm">{copy("presence.absent")}</p>
-      {/* The same control the AI part draws; both are counted over the same SERPs, so the missing part is that stage's. */}
-      {p.retry !== undefined ? <RetryPartControl domain={p.retry} part={PRESENCE_PART} words={retryPartWords()} /> : null}
-    </div>
-  );
+export function GooglePresenceAbsent(): React.JSX.Element {
+  return <p className="text-sm">{copy("presence.absent")}</p>;
 }

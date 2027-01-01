@@ -13,18 +13,15 @@ import { useWritable } from "../../_shell/writable";
 import { SettingLine } from "./SettingRow";
 import { EditDialog, TextField, type DialogAnswer } from "../EditDialog";
 import { beginEmailChangeAction, cancelEmailChangeAction } from "../account-actions";
-import { EMAIL_CHANGE_INITIAL, NEW_EMAIL_FIELD, refusalKeyOf } from "../account-state";
+import { NEW_EMAIL_FIELD } from "../account-state";
 import { CARD, CARD_BODY, CARD_FOOT, CARD_LEAD, CARD_TITLE, SOFT, TARGET } from "../frame";
 import type { SettingsModel } from "../model";
 import type { AccountWords } from "../words";
 
 const GHOST = `btn btn-ghost ${TARGET}`;
-// The mailbox the product's own sentences already send people to.
-const HELP_MAILTO = "mailto:hello@reachkit.app";
 
 async function changeEmail(form: FormData, w: AccountWords): Promise<DialogAnswer> {
-  const state = await beginEmailChangeAction(EMAIL_CHANGE_INITIAL, form);
-  const refusal = refusalKeyOf(state);
+  const refusal = await beginEmailChangeAction(form);
   return refusal === null ? { ok: true, said: w["settings.account.email-sent"] } : { ok: false, line: w[refusal] };
 }
 
@@ -122,7 +119,7 @@ export function AccountPanel(p: { account: SettingsModel["account"]; pages: numb
                 {w["shell.shortcut.blog"]}
               </a>
             )}
-            <a className={GHOST} href={HELP_MAILTO}>
+            <a className={GHOST} href={`mailto:${w["chrome.footer.contact.address"]}`}>
               <CircleQuestionMark size={16} strokeWidth={1.75} aria-hidden />
               {w["shell.shortcut.help"]}
             </a>

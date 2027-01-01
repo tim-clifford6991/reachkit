@@ -4,8 +4,8 @@
 // own words safe from a refresh.
 //
 // **Two rows, two owners.** `site_profiles` is derived and domain-keyed:
-// every field is what a crawl and one model call read, and the weekly pass
-// overwrites all of it. `sites.voice_text` is the customer's — what they
+// every field is what the crawl and the brief read, and a pass may
+// overwrite any of it. `sites.voice_text` is the customer's — what they
 // confirmed or edited at setup and in settings — and `sites.voice_edited_at`
 // is the stamp that says so. `adoptVoiceText` seeds the customer's field
 // from the derived one **only while that stamp is null**, which is how §5's
@@ -19,10 +19,9 @@
 // through). Seeding that one field is therefore the whole of what "the
 // stored text is what drafting reads" requires — no new path into a
 // prompt, and the promise stays checkable by reading that type.
-import { dbAdmin, type Json, type TablesInsert } from "@/lib/db";
+import { dbAdmin, type Json, type TablesInsert, type TablesUpdate } from "@/lib/db";
 import type { InventoryRow, SiteProfile, VoiceSummary } from "./types";
 import { LOGO_TYPES, type LogoType, type SiteLogo } from "./logo";
-import type { FullLogo } from "./full-logo";
 import { storedSiteName } from "./site-name";
 import { mainSiteOf, type MainSite } from "./main-site-row";
 import { invalidateReport } from "@/lib/scan/report-cache";
@@ -60,8 +59,6 @@ function voiceOf(value: unknown): VoiceSummary | null {
     tone: v.tone,
     person: v.person,
     vocabulary: stringList(v.vocabulary),
-    claimsToKeep: stringList(v.claimsToKeep),
-    claimsToAvoid: stringList(v.claimsToAvoid),
   };
 }
 
@@ -96,27 +93,16 @@ export async function readSiteProfile(domain: string): Promise<SiteProfile | nul
  * the derived facts rather than accumulating them: §12's profile is what the site says *now*, and a
  * merge would leave a page that has since been deleted in the inventory drafting links from.
  *
- * **What a pass did not read, it does not erase.** The free pass crawls
- * but does not infer (`index.ts` says why), so it arrives here with no
- * voice, no products and no claims — and a free re-scan of a domain that
- * a paid pass has already read would otherwise write three nulls over a
- * real reading, taking the customer's voice summary off their own setup
- * screen. So a write carrying none of the three omits those columns
- * entirely: PostgREST's merge-duplicates upsert updates exactly the
- * columns the payload names, so an omitted column keeps the value the
- * richer pass stored, and on a first insert takes the table's own default
- * (`'[]'`, `null`) — which is the same honest empty. A pass that *did*
- * infer names all three and overwrites them, which is what a refresh is
- * for.
+ * **What a pass did not read, it does not erase.** The crawl reads the
+ * pages, and the brief reads the business off them (`writeSiteReading`), so
+ * the products, the claims and the voice are not among the columns named
+ * here: the upsert leaves them as they are stored.
  *
  * The inventory, the count, the name and the timestamp are always
  * written: every pass reads them, so every pass has the newest truth
  * about them.
  */
-export async function writeSiteProfile(p: SiteProfile): Promise<void> {
-  const inferred =
-    p.voice !== null || p.products.length > 0 || p.claims.length > 0;
-
+export async function writeSiteProfile(p: Pick<SiteProfile, "domain" | "siteName" | "inventory" | "pagesRead" | "refreshedAt">): Promise<void> {
   const values: TablesInsert<"site_profiles"> = {
     domain: p.domain,
     site_name: p.siteName,
@@ -124,25 +110,25 @@ export async function writeSiteProfile(p: SiteProfile): Promise<void> {
     pages_read: p.pagesRead,
     refreshed_at: p.refreshedAt.toISOString(),
   };
-  if (inferred) {
-    values.products = [...p.products];
-    values.claims = [...p.claims];
-    values.voice =
-      p.voice === null
-        ? null
-        : {
-            ...p.voice,
-            vocabulary: [...p.voice.vocabulary],
-            claimsToKeep: [...p.voice.claimsToKeep],
-            claimsToAvoid: [...p.voice.claimsToAvoid],
-          };
-  }
-
   const { error } = await dbAdmin()
     .from("site_profiles")
     .upsert(values, { onConflict: "domain" });
   if (error) throw new Error(`site profile: could not write ${p.domain}: ${error.message}`);
   invalidateReport(p.domain);
+}
+
+/** What was read of the business itself: a part not handed over stays as it is stored. */
+export async function writeSiteReading(domain: string, read: { siteName?: string | null; products?: readonly string[]; claims?: readonly string[]; voice?: VoiceSummary }): Promise<void> {
+  const { siteName, products, claims, voice } = read;
+  const values: TablesUpdate<"site_profiles"> = {
+    ...(siteName === undefined ? {} : { site_name: siteName }),
+    ...(products === undefined ? {} : { products: [...products] }),
+    ...(claims === undefined ? {} : { claims: [...claims] }),
+    ...(voice === undefined ? {} : { voice: { ...voice, vocabulary: [...voice.vocabulary] } }),
+  };
+  const { error } = await dbAdmin().from("site_profiles").update(values).eq("domain", domain);
+  if (error) throw new Error(`site profile: could not write the reading of ${domain}: ${error.message}`);
+  invalidateReport(domain);
 }
 
 /** The site's pages were read again just now, whether or not any had changed. */
@@ -210,25 +196,6 @@ export async function writeSiteLogo(domain: string, logo: SiteLogo): Promise<voi
     })
     .eq("domain", domain);
   if (error) throw new Error(`site profile: could not write the logo of ${domain}: ${error.message}`);
-  invalidateReport(domain);
-}
-
-/**
- * The full logo a pass judged, beside the mark and never touching it: kept, or cleared where the pass found
- * definitely none, because a full logo that now reads wrong must not keep showing. A read that timed out never
- * comes here.
- */
-export async function writeFullLogo(domain: string, logo: FullLogo | null): Promise<void> {
-  const { error } = await dbAdmin()
-    .from("site_profiles")
-    .update({
-      logo_full_image: logo === null ? null : `\\x${logo.bytes.toString("hex")}`,
-      logo_full_type: logo?.type ?? null,
-      logo_full_source: logo?.source ?? null,
-      logo_full_tone: logo?.tone ?? null,
-    })
-    .eq("domain", domain);
-  if (error) throw new Error(`site profile: could not write the full logo of ${domain}: ${error.message}`);
   invalidateReport(domain);
 }
 

@@ -5,8 +5,6 @@
 // often the vendor is asked. Only the domain list's verification and a record
 // naming the site's edge read "live"; `verified` alone is ownership.
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { readFileSync } from "node:fs";
-import path from "node:path";
 import { fakeDb } from "../../harness";
 
 const db = fakeDb();
@@ -270,41 +268,6 @@ describe("§5 — the hostname is attached, and the customer reads one of two wo
     expect(Object.keys(row)).not.toContain("vendor");
     expect(JSON.stringify(row)).not.toContain("verified");
     expect(typeof row.hostname_checked_at).toBe("string");
-  });
-});
-
-// The schema half. `vitest.config.ts`'s `LIVE_SCHEMA_TESTS` list is the
-// owner's, so a feature PR cannot add a live-schema suite; what it can do
-// is assert the migration states what this module relies on, and verify it
-// by hand against a scratch database (recorded in the PR).
-describe("the migration this module reads and writes through", () => {
-  const source = readFileSync(
-    path.resolve(
-      import.meta.dirname,
-      "../../../../supabase/migrations/20260912120000_destinations_hostname.sql"
-    ),
-    "utf8"
-  );
-
-  it("a host is claimed by at most one live destination, in the database and not only here", () => {
-    expect(source).toMatch(/create unique index destinations_one_live_hostname/);
-    expect(source).toMatch(/where deleted_at is null and hostname is not null/);
-  });
-
-  it("the state column holds exactly the two words the customer reads", () => {
-    expect(source).toMatch(/hostname_state in \('pending_dns', 'live'\)/);
-  });
-
-  it("the host commits in the same transaction as the mode and the destination", () => {
-    expect(source).toMatch(/create or replace function apply_setup_choice\(/);
-    expect(source).toMatch(/p_hostname text default null/);
-    expect(source).toMatch(
-      /insert into public\.destinations \(site_id, kind, config, health, hostname, hostname_state\)/
-    );
-    // Issue #384's hardening survives the redefinition: a function that
-    // handed its path back to its caller is the advisor finding that
-    // migration closed.
-    expect(source).toMatch(/set search_path = ''/);
   });
 });
 

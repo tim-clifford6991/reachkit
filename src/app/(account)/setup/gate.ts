@@ -1,21 +1,11 @@
-// BUILD §4.3 — the incomplete-setup gate: one allow-list, and the way out
-// is never gated.
-//
-// "Setup `/setup` — post-payment, once." A founder who has paid and has
-// not answered the three questions belongs on `/setup`, and a founder who
-// has answered them is never asked again. Both halves are this file, and
-// this file is the only place either is decided: `setupRedirectFor` holds
-// no per-route branch, and the enforcement point holds no setup knowledge
-// beyond calling it.
+// SPEC §5 — the incomplete-setup gate: one allow-list, so the way out is never gated. A founder who has paid and has not
+// finished setup belongs on `/setup`; one who has finished is never asked again.
 //
 // The gate is enforced in `src/app/(account)/layout.tsx`, not in
 // `src/middleware.ts`: it names the asking account (`currentSession()` and
 // a `sites` read), and a database round trip in front of every request is
-// the cost the layout avoids, since it runs once per account screen.
-//
-// `src/app/api/**` is outside that layout, so no API route is gated; the
-// allow-list's four `/api/*` rows record the promise a future enforcement
-// point must honour, and every route handler authenticates on its own.
+// the cost the layout avoids, since it runs once per account screen. No
+// API route is under that layout; each authenticates on its own.
 //
 // A layout is not told its own path, so the path arrives as one request
 // header the boundary sets — `GATE_PATH_HEADER`, below.
@@ -39,6 +29,8 @@ import type { SetupProgressState } from "./submit";
  *  strings. */
 export const SETUP_PATH = "/setup";
 export const APP_PATH = "/app";
+/** Where a homepage's facts are filled in, which is what its setup opens onto. */
+export const BUSINESS_PATH = "/app/business";
 
 /**
  * The header the authorisation boundary writes the request's own path
@@ -57,7 +49,7 @@ export const GATE_PATH_HEADER = "x-rk-path";
 
 /**
  * The one allow-list. Everything a paid customer needs in order to leave,
- * plus setup's own screens and the endpoints that complete it.
+ * plus setup's own screens.
  *
  * A trailing `/*` matches that prefix and every path beneath it; every
  * other entry matches exactly. Anything not matched here is gated while
@@ -66,26 +58,14 @@ export const GATE_PATH_HEADER = "x-rk-path";
  * escape the gate by omission the way it cannot escape the session check
  * in `src/middleware.ts`.
  *
- * The four `/api/*` rows name endpoints that do not exist on disk yet (§13). They are declared here
- * rather than added later on purpose: the promise is that leaving never requires finishing setup,
- * and a list that acquires that property one route at a time would have been wrong on the day each
- * route landed.
  */
 export const SETUP_INCOMPLETE_ALLOWLIST: readonly string[] = Object.freeze([
-  // Setup itself — the screen, the waiting screen, and the three
-  // endpoints they call. A gate that redirected the submit to the screen
-  // that posts it would be a loop no founder could leave.
+  // Setup's own screens.
   "/setup",
   "/setup/*",
-  "/api/setup",
-  "/api/setup/*",
   // The way out. Settings › Account is where cancelling, resuming, exporting, invoices, sign-out
   // and deletion all live.
   "/app/settings/account",
-  "/api/settings",
-  "/api/export",
-  "/api/account/*",
-  "/api/stripe/portal",
 ]);
 
 /** First match over the allow-list. Exact, or a prefix where the entry
@@ -101,9 +81,10 @@ export function isAllowedWhileIncomplete(path: string): boolean {
 /**
  * Where this request should go instead, or `null` to let it through.
  *
- * Three arms and no fourth:
+ * Three arms:
  *   - setup unfinished, path not allow-listed → `/setup`
- *   - setup finished, path is setup           → `/app`
+ *   - setup finished, path is setup           → `/app`, or for a homepage,
+ *     which has nothing to connect, Your Business from either step
  *   - anything else                           → `null`
  *
  * `setup: null` means "which account this is, is not knowable here" —
@@ -119,9 +100,8 @@ export function setupRedirectFor(a: {
   if (a.setup === null) return null;
 
   if (a.setup.complete) {
-    // "when they return to it, then they are not asked the three decisions again and are taken
-    // onward". Only `/setup` itself is redirected — `/setup/waiting` now sends everyone to the app
-    // on its own.
+    if (a.setup.homepage === true) return a.path === SETUP_PATH || a.path === `${SETUP_PATH}/connect` ? BUSINESS_PATH : null;
+    // Only `/setup` itself: Connect stays open to them until the address is live.
     return a.path === SETUP_PATH ? APP_PATH : null;
   }
 

@@ -11,14 +11,14 @@ export { writePageDate as writeDate } from "@/lib/publish/render/byline";
 /** The feed, on the customer's own host (`../rss.xml`). */
 export const FEED_PATH = "/rss.xml";
 
-/** The index's own address for one page of one search. The first page of
- *  no search is the bare root. */
-export function indexHref(query: string, page: number): string {
+/** The index's own address for one page of one search, under `root`, which
+ *  the first page of no search is. */
+export function indexHref(query: string, page: number, root = "/"): string {
   const params = new URLSearchParams();
   if (query !== "") params.set("q", query);
   if (page > 1) params.set("page", String(page));
   const search = params.toString();
-  return search === "" ? "/" : `/?${search}`;
+  return search === "" ? root : `${root}?${search}`;
 }
 
 /** A standalone link a thumb can hit: 44px tall. */

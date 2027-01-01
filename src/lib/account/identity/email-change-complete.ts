@@ -20,7 +20,7 @@
 //    link still live from before the move is spent the same way: one is minted and sent to nobody,
 //    which Supabase's one-token-per-type rule makes the end of the old one.
 // 4. **One `account` mail goes to the old address.** If it fails, the change still stands and the
-//    failure is recorded loudly and carried back in the outcome: "reverting an address the customer
+//    failure is recorded loudly: "reverting an address the customer
 //    has already proved would lock them out of the account they just moved."
 import { sendEmail } from "@/lib/mail/send";
 import { buildAddressMoved } from "@/lib/mail/templates/account";
@@ -32,7 +32,6 @@ import { identityStore, type IdentityAccountRow } from "./store";
 export async function completeEmailChange(a: {
   account: IdentityAccountRow;
   verified: { userId: string; email: string | null; accessToken: string };
-  now: Date;
 }): Promise<RedeemedLink> {
   const { account, verified } = a;
   const purpose = "email_change" as const;
@@ -108,6 +107,5 @@ export async function completeEmailChange(a: {
     // Never a first sign-in: an account cannot begin an email change from a
     // screen it has not signed in to reach.
     firstSignIn: false,
-    noticeToOldAddress: notice.sent ? "sent" : "failed",
   };
 }

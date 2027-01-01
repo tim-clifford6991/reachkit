@@ -6,6 +6,7 @@
 // Absent bindings are an answer, not a throw: the destination stays "waiting for DNS" instead of failing the submit.
 import { env } from "@/lib/config/env";
 import { safeFetch } from "@/lib/egress";
+import { isBareName } from "@/lib/market/homepage";
 
 /** Declared beside its one caller: an address a vendor owns is not one of this product's pins. */
 const VERCEL_API = "https://api.vercel.com";
@@ -18,6 +19,9 @@ const ADD_PATH = (projectId: string): string => `/v10/projects/${projectId}/doma
  *  current revision of both single-domain calls. */
 const READ_PATH = (projectId: string, hostname: string): string =>
   `/v9/projects/${projectId}/domains/${hostname}`;
+
+/** Whether a domain's records point at Vercel; the domain's own, whatever project lists it. */
+const CONFIG_PATH = (hostname: string): string => `/v6/domains/${hostname}/config`;
 
 /** Asking Vercel to look for the ownership record now; nothing else makes it look. */
 const VERIFY_PATH = (projectId: string, hostname: string): string => `${READ_PATH(projectId, hostname)}/verify`;
@@ -117,9 +121,9 @@ async function verifyListed(hostname: string, listed: Extract<DomainState, { ok:
 
 /**
  * Adds the hostname to this project's domain list, idempotently: a repeat is Vercel's 409, which the read turns into the
- * same `attached` answer. One listed and unverified is verified in the same call. Vercel issues the certificate itself once the customer's record resolves to it.
+ * same `attached` answer. With `redirect`, the host only sends its visitors there. One listed and unverified is verified in the same call. Vercel issues the certificate itself once the customer's record resolves to it.
  */
-export async function addProjectDomain(hostname: string): Promise<DomainState> {
+export async function addProjectDomain(hostname: string, redirect?: string): Promise<DomainState> {
   const held = credentials();
   if (held === null) return { ok: false, because: "not_configured" };
 
@@ -131,7 +135,7 @@ export async function addProjectDomain(hostname: string): Promise<DomainState> {
       Accept: "application/json",
       "Content-Type": "application/json",
     },
-    body: JSON.stringify({ name: hostname }),
+    body: JSON.stringify({ name: hostname, ...(redirect === undefined ? {} : { redirect, redirectStatusCode: 308 }) }),
   });
 
   if (!outcome.ok) return { ok: false, because: "no_answer" };
@@ -161,11 +165,25 @@ export async function projectDomainState(hostname: string): Promise<DomainState>
   return { ok: false, because: outcome.status === NOT_FOUND ? "elsewhere" : "no_answer" };
 }
 
+/** Whether the domain's records point here; `null` where the vendor did not say. */
+export async function domainPointsHere(hostname: string): Promise<boolean | null> {
+  const held = credentials();
+  if (held === null) return null;
+  const outcome = await safeFetch(urlFor(CONFIG_PATH(hostname), held.teamId), {
+    respectRobots: false,
+    headers: { Authorization: authorization(held.token), Accept: "application/json" },
+  });
+  if (!outcome.ok || outcome.status < 200 || outcome.status >= 300) return null;
+  const { misconfigured } = (parseJson(outcome.html) ?? {}) as { misconfigured?: unknown };
+  return typeof misconfigured === "boolean" ? !misconfigured : null;
+}
+
 /** Takes the hostname off this project's list, so it no longer serves here; a hostname already off it is the same done. */
 export async function removeProjectDomain(hostname: string): Promise<{ ok: boolean }> {
   const held = credentials();
   // A deployment with no token never added a hostname, so it has none to take off.
   if (held === null) return { ok: true };
+  if (isBareName(hostname) && !(await removeProjectDomain(`www.${hostname}`)).ok) return { ok: false };
 
   const outcome = await safeFetch(urlFor(READ_PATH(held.projectId, hostname), held.teamId), {
     method: "DELETE",
@@ -175,4 +193,18 @@ export async function removeProjectDomain(hostname: string): Promise<{ ok: boole
 
   if (!outcome.ok) return { ok: false };
   return { ok: (outcome.status >= 200 && outcome.status < 300) || outcome.status === NOT_FOUND };
+}
+
+/** One call to Vercel's API for the team, for `registrar.ts`: the status and the parsed body, or `null` where no answer came. Throws with no token bound. */
+export async function vercelAnswer(method: "GET" | "POST" | "PATCH", path: string, body?: Record<string, unknown>): Promise<{ status: number; body: unknown } | null> {
+  const held = credentials();
+  if (held === null) throw new Error("vercel: no token is bound");
+  const outcome = await safeFetch(urlFor(path, held.teamId), {
+    method,
+    respectRobots: false,
+    timeoutMs: 15_000,
+    headers: { Authorization: authorization(held.token), Accept: "application/json", ...(body === undefined ? {} : { "Content-Type": "application/json" }) },
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+  });
+  return outcome.ok ? { status: outcome.status, body: parseJson(outcome.html) } : null;
 }

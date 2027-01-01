@@ -10,6 +10,8 @@ The design notes the hosted boards (`HostedIndex`, `HostedArticle`, `HostedServi
 
 - E8. The index closes with the full business block (`AboutCard`), so a stored phone is asked for once under the guides.
 
+- A homepage we keep. It lists the hours, phone, address and area the business gave, beside its offers and questions, and has no visit link, since it is the website. The rules below that leave hours out are the article's.
+
 ## HostedArticle
 
 - Design note. Browser tab title: “How to shut off water to a house in an emergency: 3 steps”. Q&A template. Every name, figure, date, count and source here is a sample for the fictional Harbor Plumbing; the 555 number is fictional. Canonical https://help.harborplumbing.com/how-to-shut-off-water-to-a-house. Markup: BlogPosting, BreadcrumbList, FAQPage (visible questions only); the Organization node carries telephone only because the page shows it.

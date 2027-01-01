@@ -6,7 +6,7 @@
 // cap of the next. The row's `cost_cents` is the ledger triggers' alone.
 import "../generate/env";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { CAPS, TYPING_RESERVE_C } from "@/lib/config/constants";
+import { CAPS, PRICING_RESERVE_C } from "@/lib/config/constants";
 
 const { rowCents, updates } = vi.hoisted(() => ({
   rowCents: { value: 0 as unknown },
@@ -111,14 +111,14 @@ describe("a week of drafts ledgered under the weekly pass's row", () => {
   });
 });
 
-// Owner W1: a weekly pass's stages leave the typing reserve unspent, and the
-// context the typing runs in after the stored report spends it, never past the cap.
-describe("the typing reserve a weekly pass's measurement holds back", () => {
+// Owner W1: a weekly pass's stages leave the pricing reserve unspent, and the
+// context the pricing runs in after the stored report spends it, never past the cap.
+describe("the pricing reserve a weekly pass's measurement holds back", () => {
   it("refuses the stages at the cap less the reserve, then admits the reserve and nothing past the cap", async () => {
     const { withStoredPassSpend } = await import("../../src/lib/scan/ceilings");
-    const stageCap = CAPS.WEEK_C - TYPING_RESERVE_C;
+    const stageCap = CAPS.WEEK_C - PRICING_RESERVE_C;
     await withCostContext(
-      { scanId: "scan-1", cap: "WEEK", policyVersion: 1, holdBackCents: TYPING_RESERVE_C },
+      { scanId: "scan-1", cap: "WEEK", policyVersion: 1, holdBackCents: PRICING_RESERVE_C },
       async (cost) => {
         await cost.recordFetch(call(stageCap - 2, "serpOrganic"));
         expect(await cost.recordFetch(call(3, "serpOrganic"))).toEqual({ skipped: "cap" });
@@ -128,15 +128,15 @@ describe("the typing reserve a weekly pass's measurement holds back", () => {
     );
     expect(rowCents.value).toBeCloseTo(stageCap, 6);
 
-    const typing = vi.fn(async () => ({}));
+    const pricing = vi.fn(async () => ({}));
     await withStoredPassSpend({ scanId: "scan-1", cap: "WEEK" }, async (cost) => {
       expect(cost.capHit()).toBe(false);
-      expect(await cost.recordFetch({ ...call(TYPING_RESERVE_C, "llm.topic-fit"), run: typing })).not.toEqual({
+      expect(await cost.recordFetch({ ...call(PRICING_RESERVE_C, "llm.topic-judge"), run: pricing })).not.toEqual({
         skipped: "cap",
       });
-      expect(await cost.recordFetch({ ...call(0.1, "llm.opportunity-type"), run: typing })).toEqual({ skipped: "cap" });
+      expect(await cost.recordFetch({ ...call(0.1, "llm.opportunity-type"), run: pricing })).toEqual({ skipped: "cap" });
     });
-    expect(typing).toHaveBeenCalledTimes(1);
+    expect(pricing).toHaveBeenCalledTimes(1);
     expect(rowCents.value).toBeCloseTo(CAPS.WEEK_C, 6);
   });
 });

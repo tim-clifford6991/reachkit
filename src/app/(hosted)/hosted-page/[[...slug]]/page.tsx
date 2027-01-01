@@ -72,7 +72,7 @@ import type React from "react";
 import { livePagesForSite } from "@/lib/publish/destinations/hosted";
 import { resolveHost } from "../../resolve-host";
 import { businessOf } from "./article";
-import type { HostedBusiness } from "./chrome";
+import { indexPathOf, type HostedBusiness } from "./chrome";
 import { HostedIndex, indexPageCount, pageOf, queryOf, shownOn, type IndexedPage } from "./listing";
 import { indexMetadata } from "./seo";
 
@@ -107,7 +107,7 @@ const loadIndex = cache(async (search: boolean): Promise<IndexResolved | null> =
     businessOf(disposition),
     search ? livePagesForSite(disposition.siteId, disposition.host, { withBody: true }) : livePagesForSite(disposition.siteId, disposition.host),
   ]);
-  return { business, canonical: `https://${disposition.host}/`, pages, site: { siteId: disposition.siteId, host: disposition.host } };
+  return { business, canonical: `https://${disposition.host}${indexPathOf(business)}`, pages, site: { siteId: disposition.siteId, host: disposition.host } };
 });
 
 type Search = Promise<Record<string, string | string[] | undefined>> | undefined;

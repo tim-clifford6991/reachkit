@@ -65,8 +65,6 @@ for (const [r, file] of [...specRoutes].sort(([a], [b]) => a.localeCompare(b))) 
 // means editing this one (this file is CODEOWNERS-owned, so that is an owner
 // change).
 const JOURNEYS = [
-  ["01-landing-to-report", "/ → /scan/{domain}: scan runs, report renders (JN-001, JN-006)"],
-  ["02-report-to-lead", "Email me the page → lead captured → first-page mail (JN-001)"],
   ["03-report-to-paid", "Start → Checkout → webhook → magic link → /setup (JN-002)"],
   ["04-setup-to-first-draft", "three decisions → deep pass → first draft in calendar (JN-002)"],
   ["05-daily-loop", "draft-ready → veto window → publish → +24h verify (JN-003)"],
@@ -151,7 +149,6 @@ for (const [rel, needles] of [
   [".github/ISSUE_TEMPLATE/feature.md", ["## Root cause", "## Change", "## Deletes", "## Conditions"]],
   [".github/ISSUE_TEMPLATE/bug.md", ["## Root cause", "## Change", "## Deletes", "## Conditions"]],
   ["CLAUDE.md", ["Coherence"]],
-  ["docs/DESIGN.md", ["tests/ui/design/strategy.test.ts"]],
 ]) {
   const text = read(rel);
   if (text == null) {
@@ -161,10 +158,6 @@ for (const [rel, needles] of [
   const absent = needles.filter((needle) => !text.includes(needle));
   if (absent.length) add("coherence", "MISSING", rel, `does not name ${absent.join(", ")}`, true);
   else add("coherence", "OK", rel, needles.join(", "));
-}
-
-if (!existsSync(path.join(ROOT, "tests/ui/design/strategy.test.ts"))) {
-  add("coherence", "MISSING", "tests/ui/design/strategy.test.ts", "the UI strategy check is not in the tree", true);
 }
 
 if (process.argv.includes("--require-pr-body")) {

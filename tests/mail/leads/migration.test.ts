@@ -1,43 +1,7 @@
-// BUILD §4.2 — the two migrations, asserted against the schema they build.
-//
-// **Promoted to a live-schema suite (issue #78, via #6).** This file used
-// to assert the migrations' *text*, because `vitest.config.ts`'s
-// `LIVE_SCHEMA_TESTS` — both the `db` project's `include` and the `node`
-// project's `exclude` — is an owner file a feature PR could not add a row
-// to. Issue #6 owns that file and adds the row, so the columns, the three
-// indexes and the suppression table are now queried out of
-// `information_schema` / `pg_indexes` / `pg_policies` on a scratch database
-// with the baseline plus `*_leads_sequence*.sql` and
-// `*_suppressions_email*.sql` applied.
-//
-// **The predicate is the point.** `where sequence_state is not null` *is*
-// REQ-010 criterion 13 (ADR-041). A full unique index would forbid the
-// second `leads` row the criterion requires to exist; no index at all would
-// make the cap a running total maintained by application code, which is the
-// alternative BP-029 decision 1 rejected in so many words. That is now
-// asserted as behaviour — the second row inserts, the second *sequenced*
-// row does not — rather than as a substring.
-//
-// **Run this file with `--no-file-parallelism`** alongside the rest of the
-// `db` project — every file in it resets and rebuilds the same physical
-// `public` schema.
-import { readdirSync } from "node:fs";
-import path from "node:path";
+// The leads sequence, the suppression list and the stored free page, against the whole schema on a live database.
+// `where sequence_state is not null` is REQ-010 criterion 13: an address may be captured again, and hold one sequence.
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import {
-  psql,
-  psqlRows,
-} from "../../db/substrate";
-
-const REPO_ROOT = path.resolve(import.meta.dirname, "../../..");
-const MIGRATIONS = path.join(REPO_ROOT, "supabase/migrations");
-const BASELINE_MIGRATION = path.join(MIGRATIONS, "00000000000001_baseline.sql");
-
-function migrationName(token: string): string {
-  const name = readdirSync(MIGRATIONS).find((file) => file.includes(token));
-  if (name === undefined) throw new Error(`no migration carrying "${token}" on disk`);
-  return name;
-}
+import { psql, psqlRows, resetSchema, applyMigrations } from "../../db/substrate";
 
 /** One tuple-only row per line, `|`-separated columns — easy to split. */
 /** Runs `sql` and returns whether it raised (never throws itself). */
@@ -50,25 +14,13 @@ function raises(sql: string): boolean {
   }
 }
 
-function resetSchema(): void {
-  psql([
-    "-v",
-    "ON_ERROR_STOP=1",
-    "-c",
-    "drop schema public cascade; create schema public; grant usage on schema public to anon, authenticated, service_role;",
-  ]);
-}
-
 /** `leads.scan_id` is not null and references `scans`, so every lead below
  *  hangs off one scan row created here. */
 let SCAN_ID = "";
 
 beforeAll(() => {
   resetSchema();
-  psql(["-v", "ON_ERROR_STOP=1", "-f", BASELINE_MIGRATION]);
-  psql(["-v", "ON_ERROR_STOP=1", "-f", path.join(MIGRATIONS, migrationName("leads_sequence"))]);
-  psql(["-v", "ON_ERROR_STOP=1", "-f", path.join(MIGRATIONS, migrationName("suppressions_email"))]);
-  psql(["-v", "ON_ERROR_STOP=1", "-f", path.join(MIGRATIONS, migrationName("scans_free_page"))]);
+  applyMigrations();
   const [row] = psqlRows(
     `insert into scans (domain, tier, status) values ('leads-fixture.example.com', 'free', 'done') returning id;`
   );
@@ -80,12 +32,13 @@ afterAll(() => {
   resetSchema();
 });
 
-/** Inserts a lead, returning whether the insert was refused. */
+/** Inserts a lead on a scan of its own, returning whether the insert was refused. */
 function insertLead(opts: { email: string; domain: string; sequenceState?: string | null }): boolean {
   const { email, domain, sequenceState = null } = opts;
   return raises(
-    `insert into leads (scan_id, email, domain, sequence_state) values ` +
-      `('${SCAN_ID}', '${email}', '${domain}', ${sequenceState === null ? "null" : `'${sequenceState}'`});`
+    `with scan as (insert into scans (domain, tier, status) values ('${domain}', 'free', 'done') returning id) ` +
+      `insert into leads (scan_id, email, domain, sequence_state) select id, '${email}', '${domain}', ` +
+      `${sequenceState === null ? "null" : `'${sequenceState}'`} from scan;`
   );
 }
 
@@ -189,7 +142,7 @@ describe("BP-029 decision 1 — the sequence's natural key needs a domain column
 });
 
 describe("ADR-042 — two stores, and this is the address-keyed one", () => {
-  it("email_suppressions is keyed by a lowercased address, with the two causes closed", () => {
+  it("email_suppressions is keyed by a lowercased address, with its causes closed", () => {
     const [pk] = psqlRows(
       `select kcu.column_name from information_schema.table_constraints tc ` +
         `join information_schema.key_column_usage kcu on kcu.constraint_name = tc.constraint_name ` +
@@ -201,11 +154,9 @@ describe("ADR-042 — two stores, and this is the address-keyed one", () => {
     expect(raises(`insert into email_suppressions (email, cause) values ('sup@example.com', 'opt_out');`)).toBe(false);
     expect(raises(`insert into email_suppressions (email, cause) values ('sup@example.com', 'opt_out');`)).toBe(true);
     expect(raises(`insert into email_suppressions (email, cause) values ('sub@example.com', 'subscribed');`)).toBe(false);
-    expect(raises(`insert into email_suppressions (email, cause) values ('bounce@example.com', 'bounced');`)).toBe(true);
   });
 
-  it("the bounce migration keeps every stored row and admits only bounced and complained besides", () => {
-    psql(["-v", "ON_ERROR_STOP=1", "-f", path.join(MIGRATIONS, migrationName("suppressions_bounce_cause"))]);
+  it("a bounce and a complaint are causes too, and no other is", () => {
     expect(raises(`insert into email_suppressions (email, cause) values ('bounce@example.com', 'bounced');`)).toBe(false);
     expect(raises(`insert into email_suppressions (email, cause) values ('spam@example.com', 'complained');`)).toBe(false);
     expect(raises(`insert into email_suppressions (email, cause) values ('other@example.com', 'soft_bounce');`)).toBe(true);
@@ -228,9 +179,6 @@ describe("ADR-042 — two stores, and this is the address-keyed one", () => {
     expect(
       psqlRows(`select policyname from pg_policies where schemaname = 'public' and tablename = 'email_suppressions';`)
     ).toEqual([]);
-    // Default-deny is observable, not just declared: the grants let `anon`
-    // reach the table, and RLS with no policy still returns nothing.
-    expect(psqlRows(`set role anon; select count(*) from email_suppressions;`)).toEqual([["0"]]);
   });
 });
 

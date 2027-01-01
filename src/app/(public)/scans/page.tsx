@@ -1,9 +1,9 @@
 // SPEC §2 Gallery lists every report — the free-scans
 // gallery: the heading with the count → the reports, filtered by kind of
-// business, searched and sorted → the compare rows → the Score Teaser.
+// business, searched and sorted → the compare rows → the free page's ask.
 //
 // **On a phone the first card is on screen on load** (SPEC §2 Gallery board):
-// the sticky toolbar is two rows and the Score Teaser follows the reports.
+// the sticky toolbar is two rows and the free page's ask follows the reports.
 //
 // **Server-rendered and paged, with no client state.** Every control is a
 // link or a GET form over this page's own address — `q`, `kind`, `sort`,
@@ -28,7 +28,6 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { Surface } from "@/ui/layout";
-import { turned } from "@/lib/free-page/turn";
 import { copy, type CopyKey } from "@/lib/presentation/copy";
 import { BUSINESS_KIND_NAMES, isBusinessKind, type BusinessKind } from "@/lib/market/kinds";
 import {
@@ -253,7 +252,7 @@ export default async function ScansPage(props: {
 
         <section aria-labelledby="list" className="flex flex-col">
           <h2 id="list" className="mx-auto w-full max-w-6xl px-4 pb-3 text-2xl">
-            {turned("gallery.list.heading")}
+            {copy("turn.gallery.list")}
           </h2>
           <div
             data-testid="gallery-toolbar"
@@ -337,13 +336,13 @@ export default async function ScansPage(props: {
               {shown === 0 ? (
                 <div className="flex flex-col items-center gap-2 py-12 text-center" data-testid="gallery-empty">
                   <h3 className="text-lg font-semibold">
-                    {turned("gallery.empty.heading")}
+                    {copy("turn.gallery.heading")}
                   </h3>
                   <p className="text-base-content/70">
-                    {turned("gallery.empty.body")}
+                    {copy("turn.gallery.body")}
                   </p>
                   <Link href="/" className={`${SCAN_LOOK} mt-2`}>
-                    {turned("gallery.empty.cta")}
+                    {copy("flow.site.button")}
                   </Link>
                 </div>
               ) : (

@@ -1,20 +1,13 @@
 // SPEC §7 — `cites_market`: a how-to or a Q&A is built from cited outside facts.
 //
-// Found by the content review of 17 October: page D's pack held 24 claims
-// read off six public pages, and its body linked none of them; seven of its
-// ten steps were the business's own features. The template now asks the pack
-// for claims off `sourcesNeed` pages (`../templates`), and this rule
+// The template asks the pack for claims off `sourcesNeed` pages (`../templates`), and this rule
 // holds the body to linking at least that many of them, in its own words —
 // the *Sources* list is code's and is read off the links (`../pipeline/
 // sources.ts`), so the rules read the page without it.
 //
 // A page is distinct by its address as `urlKey` compares it, and only a page
 // the pack holds a claim from counts: an address the writer reached for on
-// its own sources nothing.
-//
-// **It binds what ReachKit generates.** A caller that passes no `cites` — a
-// founder's own edit, or a type not built from outside facts — is asked
-// nothing.
+// its own sources nothing. A type not built from outside facts is asked nothing.
 import { urlKey } from "../links/select";
 import { linksOf } from "./text";
 import type { RuleFailure } from "./types";

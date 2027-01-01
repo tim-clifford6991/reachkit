@@ -10,27 +10,15 @@
 //
 // **This module writes nothing.** There is no code path here that creates a draft, and there must
 // not be: supply is the cap, and the calendar is never padded.
-import type { SiteCheck } from "@/lib/site-issues/types";
 import type { ContentType } from "@/lib/opportunities/content-type";
 import type { Evidence, PlanReason } from "@/lib/opportunities/types";
 import type { TargetFacts } from "./target";
-import type { DestinationKind } from "@/lib/publish/types";
 import type { NeedsYouCause } from "@/lib/publish/record/needs-you";
-import type { DayEnding } from "@/lib/publish/daily/day-reason";
-import { accountFor, isLawCause, isSupplyCause, type EmptyAccount, type EmptyFacts } from "./empty";
-import type { PageHold, SiteHold, WorkStop } from "@/lib/presentation/stopped";
+import type { DayReason } from "@/lib/publish/daily/day-reason";
+import { accountFor, isSupplyCause, type EmptyAccount, type EmptyFacts } from "./empty";
+import type { PageHold, SiteHold } from "@/lib/presentation/stopped";
 import { stageOf, type DayState, type State, type Stage } from "./stages";
 import { addDays, dayKeyOf, gridDays, monthOf, planHorizonEnd, type DayKey, type MonthKey } from "./dates";
-
-/** The evidence behind a page, and §7's day-panel rows.
- *
- * **One name and one shape**: `TargetFacts` is the single projection the day panel and the draft
- * screen both read, and This Week's model (`week-screen.ts`) is the single reader of it.
- *
- * Kept as an alias rather than deleted: `WhyThisPage` is the name §4.6
- * gives these rows and the name the store and four suites
- * call them by. */
-export type WhyThisPage = TargetFacts;
 
 /** One draft, on the site-local date it is scheduled for. */
 export interface DraftOnDay {
@@ -51,12 +39,10 @@ export interface DraftOnDay {
   type?: ContentType | null;
   state: State;
   scheduledFor: DayKey;
-  why: WhyThisPage;
+  why: TargetFacts;
   /** Where the page went, for a page ReachKit has delivered. `null`
    *  otherwise — never an empty string, which would read as an address. */
   liveUrl: string | null;
-  /** BUILD §9's veto window, for a page in review. */
-  vetoDeadline: Date | null;
   /** When it goes live, or what holds it, as `goesLive` answers. */
   publishAt: Date | null;
   /** The customer's first page: its moment is its own, not the week's hour. */
@@ -111,10 +97,8 @@ export type DayWhen = "past" | "plan" | "after";
 export interface DayCell {
   day: DayKey;
   when: DayWhen;
-  /** Whether the grid cell states its account's line. A supply cause never does (the calendar
-   * states supply once, at its top), and a law cause or an unexplained day is stated on the first
-   * such day in the plan only — never repeated per cell. The day panel still gives a selected
-   * day's account. */
+  /** Whether the card states its account's line. A supply cause never does (the calendar states supply once, at its
+   * top), and an unexplained day is stated on the first such day in the plan only. */
   statesLine: boolean;
   /** The one quiet marker at the horizon: the first date of this month after it that holds no page. */
   horizonMarker: boolean;
@@ -130,19 +114,12 @@ export interface DayCell {
   /** How the day's page left it, where nothing is live in its place. */
   ended?: DayEnd;
   /** A past day with no page: how its due hour ended, as the day states it. */
-  ending?: DayEnding;
+  ending?: DayReason;
 }
 
 export interface MonthModel {
   month: MonthKey;
   timeZone: string;
-  /** The fact that ReachKit stopped its own work, or `null`. Carried on the model rather than read
-   * by a view, because both of the screen's law statements — the day panel's publish line and a
-   * stopped day's account — turn on it and must turn on the same one. */
-  stopped: WorkStop | null;
-  /** What the site publishes to, and whether it is working. Carried on the model because the
-   * controls a page earns turn on it. */
-  destination: { kind: DestinationKind; healthy: boolean } | null;
   /** What holds every page of the site, or `null`: no go-live time is promised under it. */
   held: SiteHold | null;
   /** The site-local today — the day the panel opens on. */
@@ -160,34 +137,24 @@ export interface MonthModel {
 /** Everything the calendar reads, before it is a model. */
 export interface CalendarFacts extends Pick<MonthModel, "unread" | "behind"> {
   timeZone: string;
-  /** §11's stop for this account, read once (`_shell/stop.ts`). */
-  stop: WorkStop | null;
   /** The instant "today" is resolved from, in the site's zone. A parameter, never `Date.now()` read
    * inside the assembly: a model that reads a clock cannot be tested for a customer in UTC+13. */
   now: Date;
   drafts: readonly DraftOnDay[];
   /** The committed week's spares: the search each targets, in place order. */
   spares: readonly string[];
-  /** The outstanding instructions, by the date each stands against: the site check whose fix only
-   * the customer can make. */
-  instructions: Readonly<Record<DayKey, SiteCheck>>;
-  /** The dates on which ReachKit stopped its own work. */
-  stoppedDays: readonly DayKey[];
   /**
    * The dates whose planned page did not go live on them because it was held, and which no stronger
    * cause accounts for.
    *
-   * A date, not a draft: the page is still there — it kept its state and its place in `resumeOrder`
-   * (`src/lib/publish/switch`) — and it goes out on a later date, so it is not on this one to be
+   * A date, not a draft: the page is still there — it kept its state — and it goes out on a later date, so it is not on this one to be
    * read off. What the calendar has left of it is the date it vacated, and that date must not
    * inherit "there was nothing worth publishing".
    */
   heldDays: readonly DayKey[];
   /** How each date a due hour left with no page ended (SPEC §7); absent where unread, so no past day claims one. */
-  endings?: ReadonlyMap<DayKey, DayEnding>;
+  endings?: ReadonlyMap<DayKey, DayReason>;
   customerChangeHoldsPages: SiteHold | null;
-  /** What the site publishes to, and whether it is working. */
-  destination: { kind: DestinationKind; healthy: boolean } | null;
   /** `0` where no ready row is left, **read** — else `null`, which states no supply. The exhausted
    * arm turns on this distinction. */
   unusedSupply: number | null;
@@ -204,7 +171,7 @@ export class TwoPagesOnOneDateError extends Error {
   }
 }
 
-/** A past date's account is what happened on it: an instruction, a stop, a page stopped or held.
+/** A past date's account is what happened on it: a page stopped or held.
  * What the site is doing now — its settings, its supply — is not history, and a past date nothing
  * is recorded against says nothing. */
 function pastAccount(facts: EmptyFacts): EmptyAccount | null {
@@ -219,10 +186,7 @@ function pastAccount(facts: EmptyFacts): EmptyAccount | null {
 
 function emptyFactsFor(day: DayKey, facts: CalendarFacts, draft: DraftOnDay | undefined): EmptyFacts {
   const cannotGoLive: State | null = draft?.state ?? null;
-  const instruction = facts.instructions[day];
   return {
-    instruction: instruction === undefined ? null : { check: instruction },
-    reachkitStopped: facts.stoppedDays.includes(day),
     // Only the two states `STAGE_OF` sends to `null` reach here, and the
     // narrowing is by that table rather than by a second list of state
     // names this file would have to keep in step.
@@ -274,15 +238,15 @@ export function assembleMonth(facts: CalendarFacts, month: MonthKey, planEnd?: D
     return { ...base, page: null, empty: free ? null : empty, ...(draft?.ended === undefined ? {} : { ended: draft.ended }), ...(ending === undefined ? {} : { ending }) };
   });
 
-  // Each site-wide statement once: supply at the calendar's top and in no cell; a law cause, or a
-  // day nobody can explain, on the first such day in the plan.
-  let lawStated = false;
+  // Each site-wide statement once: supply at the calendar's top and in no cell; a day nobody can
+  // explain, on the first such day in the plan.
+  let unexplained = false;
   for (const cell of cells) {
     if (cell.empty === null) continue;
     if (isSupplyCause(cell.empty.cause)) continue;
-    if (cell.when === "plan" && (isLawCause(cell.empty.cause) || cell.empty.cause === "unattributed")) {
-      if (lawStated) continue;
-      lawStated = true;
+    if (cell.when === "plan" && cell.empty.cause === "unattributed") {
+      if (unexplained) continue;
+      unexplained = true;
     }
     cell.statesLine = true;
   }
@@ -292,8 +256,6 @@ export function assembleMonth(facts: CalendarFacts, month: MonthKey, planEnd?: D
   return {
     month,
     timeZone: facts.timeZone,
-    stopped: facts.stop,
-    destination: facts.destination,
     held: facts.customerChangeHoldsPages,
     today,
     horizonEnd,
@@ -305,7 +267,7 @@ export function assembleMonth(facts: CalendarFacts, month: MonthKey, planEnd?: D
 }
 
 /** Plan (SPEC §7, E5): the site's week that holds today, and its spares. */
-export interface WeekModel extends Pick<MonthModel, "timeZone" | "stopped" | "destination" | "held" | "today" | "spares" | "unread" | "behind"> {
+export interface WeekModel extends Pick<MonthModel, "timeZone" | "held" | "today" | "spares" | "unread" | "behind"> {
   cells: readonly DayCell[];
   /** After the week's Sunday: each day holding a page, and the next Monday, whose weekly check plans the days ahead. */
   after: readonly DayCell[];
@@ -324,21 +286,17 @@ const bare = (cell: DayCell, today: DayKey): boolean =>
  * (SPEC §7), from the day the account was set up where that falls inside it.
  *
  * A week can lie across two months, and a month's model speaks only for its own dates, so the caller hands in the
- * model of every month the week touches. A day here is the very cell its month drew. A law cause is stated once per
- * plan, and each month states its own first, so across a month's end the second is dropped here.
+ * model of every month the week touches. A day here is the very cell its month drew.
  */
 export function weekOf(months: readonly MonthModel[], a: { today: DayKey; weekStart: DayKey; setupDay: DayKey | null }): WeekModel {
   const { today, weekStart } = a;
   const from = [weekStart, a.setupDay ?? weekStart].sort().at(-1)!;
   const start = from > today ? today : from;
-  let lawStated = false;
   const cells: DayCell[] = [];
   for (let day = start; day <= addDays(weekStart, 6); day = addDays(day, 1)) {
     const cell = months.map((model) => cellFor(model, day)).find((found) => found !== undefined);
     if (cell === undefined) continue;
-    const law = cell.statesLine && cell.when === "plan" && cell.empty !== null && isLawCause(cell.empty.cause);
-    cells.push(law && lawStated ? { ...cell, statesLine: false } : cell);
-    lawStated ||= law;
+    cells.push(cell);
   }
   // No run of empty cards waits at the week's end for a pass that has not run.
   while (cells.length > 0 && bare(cells.at(-1)!, today)) cells.pop();
@@ -350,8 +308,8 @@ export function weekOf(months: readonly MonthModel[], a: { today: DayKey; weekSt
     .sort((x, y) => x.day.localeCompare(y.day));
   // The month today falls in carries the site's facts; the first week of a month starts in the month before it.
   const home = months.find((model) => cellFor(model, today) !== undefined) ?? months[0]!;
-  const { timeZone, stopped, destination, held, spares, behind } = home;
-  return { cells, after, days: cells.map((cell) => cell.day), weekStart, timeZone, stopped, destination, held, behind, today, spares, unread: months.some((model) => model.unread) };
+  const { timeZone, held, spares, behind } = home;
+  return { cells, after, days: cells.map((cell) => cell.day), weekStart, timeZone, held, behind, today, spares, unread: months.some((model) => model.unread) };
 }
 
 /** "Pages this week", as This Week and Overview both state it: the drawn days that hold a page. */
@@ -371,10 +329,10 @@ export function cellFor(model: MonthModel, day: DayKey): DayCell | undefined {
 }
 
 /** Whether a day is empty as planned around the site's first page, which is no skipped day. */
-export const isFree = (ending: DayEnding | undefined): boolean => ending === "after-first" || ending === "setup-day";
+export const isFree = (ending: DayReason | undefined): boolean => ending === "after-first" || ending === "setup-day";
 
 /** A day's state, or `null` where its own line says more (a page held, a
- *  day waiting on the customer's fix, a day no commit covers yet). Only a page the customer stopped or took down is
+ *  day no commit covers yet). Only a page the customer stopped or took down is
  *  `stopped`; a day ReachKit left empty is `skipped`, and so is every other past day. */
 export function dayStateOf(cell: DayCell): DayState | null {
   if (cell.page !== null) {

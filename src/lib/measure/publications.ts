@@ -1,4 +1,4 @@
-// SPEC §4 — a site's pages ever published, read once per request: the tabs, the tiles and each page's ladder all count
+// SPEC §4 — a site's pages ever published, read once per request: the tabs, the tiles and each page's reading all count
 // over these rows, so one screen never holds two answers about one page. A job reads afresh each time.
 import { cache } from "react";
 import { dbAdmin } from "@/lib/db";

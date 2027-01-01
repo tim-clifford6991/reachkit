@@ -16,16 +16,3 @@ describe("every CI job runs GitHub-hosted", () => {
     expect(text).not.toMatch(/vars\.CI_/);
   });
 });
-
-const doc = (name: string) => readFileSync(path.resolve(__dirname, "../../docs", name), "utf8");
-const BOX_RUNNER = /reachkit-box|reachkit-light|self-hosted/;
-
-describe("the documents never offer a box runner", () => {
-  it("RUNBOOK names no box runner as stopped, a fallback or a switch", () => {
-    const runbook = doc("RUNBOOK.md");
-    expect(runbook).not.toContain("fallback only");
-    expect(runbook).not.toContain("Those are stopped");
-    const offers = runbook.split("\n").filter((l) => BOX_RUNNER.test(l) && /fallback/i.test(l));
-    expect(offers).toEqual([]);
-  });
-});

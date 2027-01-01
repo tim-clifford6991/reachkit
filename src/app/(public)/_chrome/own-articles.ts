@@ -23,7 +23,7 @@ export interface OwnArticles {
 
 // By the stored host, which exactly one live destination holds.
 const HOST = `${HOSTED_SUBDOMAIN_LABEL}.${PREVIEW_HOST_SUFFIX}`;
-const INDEX = `https://${HOST}${INDEX_PATH}`;
+export const INDEX = `https://${HOST}${INDEX_PATH}`;
 
 /** Google already follows these links, so they stay while the article is live. The titles are drawn only when the read fails. */
 const KEPT: readonly { slug: string; title: string }[] = [

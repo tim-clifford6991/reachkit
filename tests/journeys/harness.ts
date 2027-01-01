@@ -106,29 +106,22 @@ export function envelope(result: unknown): unknown {
   return { tasks: [{ id: "task-fixture", status_code: 20000, status_message: "Ok.", result: [result] }] };
 }
 
-/** Anthropic's SDK client for a scan: the profile of the home page, the
- *  question phrasing (as the vendor answers under a forced tool, issue
- *  512) and the fit judgement. Every input is recorded in `calls`. */
-export function anthropicForScan(a: { profile: object; calls: string[] }) {
+/** Anthropic's SDK client for a scan: the brief of the site and
+ *  the week's judgement (as the vendor answers under a forced tool). Every input is recorded in `calls`. */
+export function anthropicForScan(a: { profile: Parameters<typeof import("../llm/fixtures").briefAnswer>[0]; calls: string[] }) {
   class FakeAnthropic {
     messages = {
       create: async (request: { system?: string; messages: { content: string }[] }) => {
         const input = (await import("../llm/fixtures")).askedOf(request);
         a.calls.push(input);
-        if (input.includes('"home"')) {
-          return { content: [{ type: "text", text: JSON.stringify(a.profile) }], usage: { input_tokens: 900, output_tokens: 220 } };
-        }
-        const { toolUseMessage } = await import("../llm/fixtures");
-        // The fit judgement scores every search it is shown, naming the first knowledge passage.
-        const fit = JSON.parse(input) as { task?: string; searches?: { i: number }[] };
-        if (fit.task?.startsWith("Score each search's business fit")) return toolUseMessage({ scores: fit.searches!.map(({ i }) => ({ i, fit: 3, fact: 0, angles: [] })) }, 900, 220, "topic-fit");
-        const keywords = (JSON.parse(input) as { keywords: { id: string; keyword: string }[] }).keywords;
-        return toolUseMessage(
-          { questions: keywords.map((row) => ({ id: row.id, text: `What's the best ${row.keyword}?` })) },
-          900,
-          220,
-          "question-phrasing"
-        );
+        const { briefAnswer, toolUseMessage } = await import("../llm/fixtures");
+        if (input.includes('"evidence"')) return toolUseMessage(briefAnswer(a.profile), 900, 900, "brief");
+        const { task, topics, searches } = JSON.parse(input) as { task?: string; topics?: { i: number }[]; searches?: string[] };
+        // Every search a pass is about to measure is on its market.
+        if (task?.startsWith("You judge Google searches")) return toolUseMessage({ searches: searches!.map((search) => ({ search, verdict: "on_market" })) }, 900, 220, "market-searches");
+        // The week's judgement keeps every topic it is shown, in the order shown.
+        if (topics !== undefined) return toolUseMessage({ order: topics.map(({ i }) => i), pages: [], repeats: [], not_ours: [], missing: [] }, 900, 220, "topic-judge");
+        throw new Error("journey: a model call with no scripted answer");
       },
     };
   }

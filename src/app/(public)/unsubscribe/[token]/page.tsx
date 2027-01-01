@@ -6,10 +6,12 @@ import type React from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { Check, CircleCheck, CircleStop, FileText, Lock, MailX, TriangleAlert } from "lucide-react";
+import { CircleCheck, MailX, TriangleAlert } from "lucide-react";
 import { copy, type CopyKey } from "@/lib/presentation/copy";
-import { stoppedByPreference, type NotifyKind } from "@/lib/mail/notifications";
+import type { NotifyKind } from "@/lib/mail/kinds";
+import { stoppedByPreference } from "@/lib/mail/notifications";
 import { applyUnsubscribeToken, readUnsubscribeToken } from "@/lib/mail/notifications/unsubscribe";
+import { Changes } from "@/app/_quiet/Changes";
 import { QuietPage } from "@/app/_quiet/QuietCard";
 import { PUBLIC_ROUTE_SEO } from "../../_seo/routes";
 import { staticMetadata } from "../../_seo/metadata";
@@ -25,31 +27,6 @@ const NAME: Readonly<Record<NotifyKind, CopyKey>> = {
 };
 
 const SETTINGS = "/app/settings/pages#mail";
-
-function Changes(p: { kind: NotifyKind }): React.JSX.Element {
-  const rows = [
-    { label: NAME[p.kind], icon: MailX, kept: false },
-    { label: "optout.changes.signin", icon: Lock, kept: true },
-    { label: "optout.changes.account", icon: FileText, kept: true },
-  ] as const satisfies readonly { label: CopyKey; icon: unknown; kept: boolean }[];
-  return (
-    <section className="text-start">
-      <h2 className="eyebrow mb-1">{copy("optout.changes.title")}</h2>
-      <ul className="list">
-        {rows.map((row) => (
-          <li key={row.label} className="list-row items-center px-0">
-            <row.icon size={20} strokeWidth={1.75} aria-hidden />
-            <span className="list-col-grow text-base-content min-w-0 font-semibold">{copy(row.label)}</span>
-            <span className={`badge badge-sm badge-soft h-auto ${row.kept ? "badge-success" : ""}`}>
-              {row.kept ? <Check size={14} aria-hidden /> : <CircleStop size={14} aria-hidden />}
-              {copy(row.kept ? "unsubscribe.changes.still" : "optout.changes.stopped")}
-            </span>
-          </li>
-        ))}
-      </ul>
-    </section>
-  );
-}
 
 /** `noindex` and no canonical: the path is the credential. */
 export const metadata: Metadata = staticMetadata(PUBLIC_ROUTE_SEO.unsubscribe);
@@ -81,7 +58,7 @@ export default async function UnsubscribePage(p: {
         tone="ok"
         testId="unsubscribe-card"
         heading={copy("unsubscribe.head")}
-        lines={[<p key="line">{copy("unsubscribe.done", { mail })}</p>, <Changes key="changes" kind={read.kind} />]}
+        lines={[<p key="line">{copy("unsubscribe.done", { mail })}</p>, <Changes key="changes" stopped={mail} />]}
         actions={settings}
       />
     );

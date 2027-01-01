@@ -16,7 +16,6 @@
 export const LIVE_SCHEMA_TESTS = [
   "tests/db/rls.test.ts",
   "tests/db/clients.test.ts",
-  "tests/scan/free/admission-claim.test.ts",
   "tests/account/columns.test.ts",
   "tests/costs/fetches-schema.test.ts",
   "tests/costs/context.test.ts",
@@ -44,18 +43,16 @@ export const LIVE_SCHEMA_TESTS = [
   // Issue #1069: `free_scan_listing` — what the gallery and the landing's
   // strip may show (never a removed or refused site) — and the logo checks.
   "tests/scan/gallery/listing.test.ts",
-  // Issue 1433: `rescore_runs`, `report_md5` and the guarded `rescore_scan`.
+  // `report_md5` and the guarded `rescore_scan`.
   "tests/scan/report/rescore-schema.test.ts",
   // Issue 1455: every draft day, per site, and its once-a-date alert.
   "tests/publish/daily/days-schema.test.ts",
   // Issue 1958: one owner mail per failing job, error class and Berlin day.
   "tests/jobs/error-mails-schema.test.ts",
-  // The durable count of failed Settings reads the daily check reads.
+  // `ops_events`: who may write it, its claims, and the box trigger's caps.
   "tests/db/ops-events.test.ts",
   // Each job's invocations and CPU per day and site, added atomically.
   "tests/db/job-days.test.ts",
-  // The daily check's runway query, run on seeded rows.
-  "tests/db/runway.test.ts",
   // Every table that refers to a purged table is purged before it, no delete cascades, one draft a date, the sealed sign-in link out of reach.
   "tests/db/purge-order.test.ts",
   // Issue 1478: every ledger row's site, activity, draft and outcome, the
@@ -63,13 +60,10 @@ export const LIVE_SCHEMA_TESTS = [
   "tests/costs/attribution-schema.test.ts",
   // The shared abuse-limit count, its windows, sweep and grants.
   "tests/db/rate-limits.test.ts",
-  "tests/db/known-content-replace.test.ts",
   "tests/opportunities/asked-beside.test.ts",
   "tests/scan/report/challenged-facts.test.ts",
   // The html prune's listing and prune cost the same at N and 4N reads.
   "tests/scan/report/fetches-cost.test.ts",
-  // The panel's evidence, loaded with the attribution trigger off.
-  "tests/scripts/panel-evidence-load.test.ts",
   // The test customer walked start to delete, every purchase refused.
   "tests/db/test-customer-walk.test.ts",
   // A customer whose account ended or whose card failed gets it back by paying again; one running or deleted does not.

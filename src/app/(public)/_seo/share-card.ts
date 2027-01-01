@@ -14,6 +14,7 @@ const HOME = `${copy("landing.headline")} AI`;
 const HEADLINES: ReadonlyMap<string, string> = new Map([
   ["/pricing", copy("pricing.title")],
   ["/how-it-works", copy("how.headline")],
+  ["/website-setup", copy("website.title")],
   ["/scans", copy("gallery.heading")],
   ["/tools", copy("tools.title")],
   ...TOOLS.map((t) => [t.path, copy(t.name)] as const),

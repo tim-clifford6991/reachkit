@@ -50,3 +50,12 @@ async function everyPage<T, E>(query: () => Paged<T, E>): Promise<Read<T, E>> {
   }
   return { data: null, error: new Error("the list changed each time it was read") };
 }
+
+/** Postgres's code for a row that is already there. */
+export const UNIQUE_VIOLATION = "23505";
+
+/** A read's rows, or a throw that names what could not be read. */
+export function rowsOf<T>(result: { data: T[] | null; error: { message: string } | null }, what: string): T[] {
+  if (result.error !== null) throw new Error(`could not read ${what}: ${result.error.message}`);
+  return result.data ?? [];
+}

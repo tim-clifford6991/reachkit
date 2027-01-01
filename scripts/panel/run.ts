@@ -358,8 +358,6 @@ export async function collect(a: { site: PanelSite; bought: readonly FetchRow[];
         ...(report?.marketPrompts ?? []).flatMap((prompt) => prompt.citedDomains),
       ]),
     ],
-    // The panel the pass asked; a first pass asks none.
-    prompts: (report?.prompts?.asked ?? []).map((prompt) => ({ kind: prompt.kind, text: prompt.text })),
   };
   const health = (parseHealth(stored.scan?.health)?.checks ?? []).map((check) => ({ check: check.check, pass: check.pass, detail: check.detail }));
   const telling = /unmeasured|failed|undeterminable|skipped|threw|too_small|refus|not_stored/;
@@ -441,7 +439,6 @@ function markdown(a: { o: Options; runs: readonly SiteRun[]; notRun: readonly Pa
     out.push(`- **Kind of business:** ${market?.kind ?? "not recorded"}`);
     out.push(`- **Serves:** ${result.area === undefined ? "not recorded" : result.area === null || result.area.place === null ? "nationally or online" : `${result.area.place}${result.area.location === null ? " (the vendor lists no such city)" : `, read from ${result.area.location}`}${result.area.because === undefined ? "" : `; the site says so by ${result.area.because}`}`}`);
     out.push(`- **Rivals:** ${(market?.rivals ?? []).map((rival) => `${rival.name} (${rival.domain}, ${rival.volume ?? "unread"}/mo, ${rival.basis}${rival.national === true ? ", national" : ""})`).join("; ") || "none"}`);
-    out.push(`- **Tracked prompts (${result.prompts?.length ?? 0}):** ${(result.prompts ?? []).map((prompt) => prompt.text).join(" · ") || "none"}`);
     out.push(`- **Measured searches (${result.searches.length}):** ${result.searches.join("; ") || "none"}`);
     out.push(`- **Knowledge base:** ${result.knowledgePages === null ? "pages read not recorded" : `read from ${result.knowledgePages} pages`}`);
     out.push(`- **Knowledge-base audience (${result.audience.length}):** ${result.audience.slice(0, 8).join("; ") || "none"}`);
@@ -500,7 +497,6 @@ function storedRuns(file: string, panel: readonly PanelSite[]): { runs: SiteRun[
       costBySource: rest.costBySource,
       ...(rest.area === undefined ? {} : { area: rest.area }),
       ...(rest.resultDomains === undefined ? {} : { resultDomains: rest.resultDomains }),
-      ...(rest.prompts === undefined ? {} : { prompts: rest.prompts }),
       ...(rest.asked === undefined ? {} : { asked: rest.asked }),
     };
     runs.push({ result, checks: checkSite(result), health: health ?? [], events: events ?? [], seconds: seconds ?? 0, evidenceLoaded: evidenceLoaded ?? 0 });

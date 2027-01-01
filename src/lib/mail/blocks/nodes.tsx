@@ -8,7 +8,7 @@ import { generatedLabel } from "@/lib/presentation/generated";
 import { token } from "../shell/tokens";
 import { formatStat } from "./format";
 import { isMeasuredEmpty, omittedIndexes } from "./omit";
-import { BOX_RADIUS, Bars, Eyebrow, FULL, GAP, Mono, PRESENTATION, RIGHT, SMALL_SIZE, Tiles } from "./figures";
+import { BOX_RADIUS, Eyebrow, FULL, GAP, Mono, PRESENTATION, RIGHT, SMALL_SIZE, Tiles } from "./figures";
 import { Founder, PageFrame, Pill, PriceBlock, SolidButton, safeHref } from "./parts";
 import { factRowsOf, rowsOf, statRowsOf, type RenderedRow } from "./rows";
 import type { MailBlock } from "./types";
@@ -74,15 +74,6 @@ function TintBox({ tone, children }: { tone: keyof typeof TINTS; children: React
         </tr>
       </tbody>
     </table>
-  );
-}
-
-/** The line under a number, where one travels with it. */
-function Note({ children }: { children: string }): ReactNode {
-  return (
-    <div style={{ fontSize: token("--t-sm"), color: token("--ink-3"), paddingTop: "4px" }}>
-      {children}
-    </div>
   );
 }
 
@@ -271,9 +262,7 @@ function arm(block: MailBlock): ReactNode {
         </Text>
       ) : (
         <TintBox tone={block.tone}>
-          {[block, ...(block.more ?? [])].map((line, at) => (
-            <div key={at} style={at === 0 && block.more !== undefined ? { fontWeight: 700 } : {}}>{copy(line.text, line.vars)}</div>
-          ))}
+          <div>{copy(block.text, block.vars)}</div>
         </TintBox>
       );
     case "stat":
@@ -283,8 +272,6 @@ function arm(block: MailBlock): ReactNode {
           <div style={{ fontSize: token("--h2"), fontWeight: 700, color: token("--color-base-content") }}>
             <Mono>{formatStat(block.value, block.format)}</Mono>
           </div>
-          {/* The note travels with its value: this arm is reached only when the value was kept. */}
-          {block.note === undefined ? null : <Note>{copy(block.note)}</Note>}
         </>
       );
     case "list": {
@@ -300,7 +287,7 @@ function arm(block: MailBlock): ReactNode {
     case "hero":
       return <Hero label={copy(block.label)} value={formatStat(block.value, block.format)} />;
     case "stats":
-      return block.shape === "tiles" ? <Tiles items={statRowsOf(block)} /> : <Bars items={statRowsOf(block)} />;
+      return <Tiles items={statRowsOf(block)} />;
     case "action":
       return (
         <Action label={copy(block.label, block.labelVars)} href={block.href} variant={block.variant ?? "primary"} />
@@ -310,11 +297,10 @@ function arm(block: MailBlock): ReactNode {
     case "pageBody":
       return (
         <PageFrame
-          label={generatedLabel({ pageTitle: block.pageTitle, written: block.written }).label}
+          label={generatedLabel({ written: block.written })}
           markdown={block.markdown}
           address={block.address === undefined ? null : block.address}
           badge={block.badge === undefined ? null : copy(block.badge)}
-          lang={block.lang ?? null}
           title={block.pageHref === undefined ? null : { text: block.pageTitle, href: safeHref(block.pageHref) }}
         />
       );
@@ -325,12 +311,12 @@ function arm(block: MailBlock): ReactNode {
       return (
         <Founder
           byline={name === null ? null : copy("mail.founder.byline", { name })}
-          line={copy(block.text, block.vars)}
+          line={copy(block.text)}
         />
       );
     }
     case "priceBlock":
-      return <PriceBlock at={block.at} label={copy(block.action.label, block.action.labelVars)} href={safeHref(block.action.href)} />;
+      return <PriceBlock at={block.at} label={copy(block.action.label)} href={safeHref(block.action.href)} />;
   }
 }
 

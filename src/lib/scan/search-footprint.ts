@@ -2,6 +2,7 @@
 // title and snippet, rows the pass already buys (`ranked_keywords`). This turns them into the text the profile call reads, or says they are too thin.
 // No domain list and no per-site rule: the brand is the domain's own label.
 import { SEARCH_FOOTPRINT } from "@/lib/config/constants";
+import { cutAtWord } from "@/lib/presentation/cut";
 import { domainBrand } from "@/lib/site-profile/site-name";
 import type { RankedRow } from "@/lib/vendors/dataforseo/types";
 
@@ -48,13 +49,7 @@ function isDescriptive(keyword: string, brand: { label: string; words: ReadonlyS
   return words.some((word, i) => kept[i] === true && !brand.words.has(word) && /\p{L}{3}/u.test(word));
 }
 
-function cut(text: string, max: number): string {
-  const flat = text.replace(/\s+/g, " ").trim();
-  if (flat.length <= max) return flat;
-  const head = flat.slice(0, max);
-  const at = head.lastIndexOf(" ");
-  return `${(at > max / 2 ? head.slice(0, at) : head).trimEnd()}…`;
-}
+const cut = (text: string, max: number): string => cutAtWord(text.replace(/\s+/g, " ").trim(), max);
 
 function pathOf(url: string): string {
   try {

@@ -130,6 +130,7 @@ describe("after a restart, only the live subscription's own charge ends it", () 
 
 describe("Start Again opens one Checkout on the account's customer at the day's price", () => {
   const back = () => new URL("/app/settings/account", env.NEXT_PUBLIC_APP_URL).toString();
+  beforeEach(() => void vendor.subscriptions.set("sub_old", subscriptionDouble({ id: "sub_old", customer: "cus_u1", periodEnd: NOW, status: "canceled" })));
 
   it.each([
     ["launch", NOW, [{ coupon: "launch-offer" }]],
@@ -139,6 +140,15 @@ describe("Start Again opens one Checkout on the account's customer at the day's 
     expect((await startAgain("u1", back())).kind).toBe("checkout");
     expect(vendor.created).toEqual([expect.objectContaining({ customer: "cus_u1", line_items: [{ price: env.STRIPE_LIST_PRICE_ID, quantity: 1 }], metadata: { originKind: "restart", userId: "u1" }, success_url: `${back()}?restarted=1`, cancel_url: back() })]);
     expect((vendor.created[0] as { discounts?: unknown }).discounts).toEqual(discounts);
+  });
+
+  it("brings both lines back where the ended subscription had the site, and sells nothing while Stripe cannot say", async () => {
+    vendor.subscriptions.set("sub_old", { ...subscriptionDouble({ id: "sub_old", customer: "cus_u1", periodEnd: NOW, status: "canceled" }), items: { data: [{ price: { product: { metadata: { line: "site" } } } }, { price: { product: { metadata: {} } } }] } });
+    expect((await startAgain("u1", back())).kind).toBe("checkout");
+    expect(vendor.created).toEqual([expect.objectContaining({ line_items: [{ price: env.STRIPE_LIST_PRICE_ID, quantity: 1 }, expect.objectContaining({ price_data: expect.objectContaining({ unit_amount: 2900 }) })] })]);
+    vendor.subscriptionRetrieveError = stripeErrors.refused();
+    expect(await startAgain("u1", back())).toEqual({ kind: "failed" });
+    expect(vendor.created).toHaveLength(1);
   });
 
   it("back on Settings after paying, the paid restart is applied on the account's own customer, and only there", async () => {

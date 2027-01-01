@@ -19,11 +19,6 @@ export const NURTURE_MAX_TOUCHES = 3 as const;
 export const FREE_PAGE_MAIL_EVERY_DAYS = 7 as const;
 export const SEQUENCE_START_DEADLINE_DAYS = 7 as const;
 export const FIRST_PAGE_RETRY_WINDOW_H = 24 as const;
-export const FIRST_PAGE_RETRY_MINUTES = Object.freeze([5, 30, 120, 360, 720, 1440] as const);
-/** A writer's claim on a report's free page older than this never finished (its
- *  invocation died): the next lead may take the scan and write it. Longer than
- *  any one job invocation can live. SPEC §2. */
-export const FIRST_PAGE_CLAIM_STALE_MINUTES = 30 as const;
 
 /** How long a failing mail is tried from its first try before it stops and the owner is told, so two days without mail lose nothing. */
 export const MAIL_TRY_DAYS = 3 as const;

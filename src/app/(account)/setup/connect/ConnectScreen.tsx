@@ -11,6 +11,7 @@
 
 import type React from "react";
 import { useState } from "react";
+import { RefreshCcw } from "lucide-react";
 import { Surface } from "@/ui/layout";
 import { fill } from "@/lib/presentation/copy/fill";
 import { ENTER_PUBLIC } from "@/ui/motion";
@@ -21,14 +22,16 @@ import { BAR, BODY, CONNECT_ARMS, FRAME, PRIMARY, QUESTION_HEAD } from "../frame
 import { SetupHeader } from "../SetupHeader";
 import { PassStatusLine } from "../PassStatusLine";
 import type { ConnectModel } from "../_setup/connect";
-import { CHECK_KEYS, ConnectBar, DnsCard, WeekCard } from "./parts";
+import { ConnectBar, DnsCard, WeekCard } from "./parts";
 import type { ConnectWords } from "../words";
 
 /** The step this screen belongs to: a step handle, not a sentence. */
 const STEP = "publishing" as const;
+/** What the check says once the address is live. */
+const CONNECTED = "setup.connect.connected" as const;
 
 /** Setup's second step, and where a founder comes back to from Overview or Settings until the address is live. */
-export function ConnectScreen(p: { hostname: string; record: DnsRecord; added: boolean; publishTime: string | null; pass: ConnectModel["pass"]; freePage: ConnectModel["freePage"]; words: ConnectWords }): React.JSX.Element {
+export function ConnectScreen(p: { hostname: string; record: DnsRecord; added: boolean; publishTime: string | null; pass: ConnectModel["pass"]; freePage: ConnectModel["freePage"]; google: React.ReactNode; words: ConnectWords }): React.JSX.Element {
   const w = p.words;
   // What the founder's own press last said; `undefined` is "not asked".
   const [state, setState] = useState<HostnameState | undefined>(undefined);
@@ -49,7 +52,10 @@ export function ConnectScreen(p: { hostname: string; record: DnsRecord; added: b
             </div>
             <DnsCard record={p.record} added={added} {...(state === undefined ? {} : { state })} words={w} />
           </div>
-          <WeekCard time={p.publishTime} words={w} />
+          <div className="grid min-w-0 content-start gap-6">
+            <WeekCard time={p.publishTime} words={w} />
+            {p.google}
+          </div>
         </main>
       </Surface>
 
@@ -57,7 +63,8 @@ export function ConnectScreen(p: { hostname: string; record: DnsRecord; added: b
       <footer className={BAR}>
         <ConnectBar live={live} words={w}>
           <CheckConnection
-            keys={CHECK_KEYS}
+            live={CONNECTED}
+            icon={RefreshCcw}
             words={w}
             pressClass={live ? "hidden" : PRIMARY}
             onAnswer={(answer) => {

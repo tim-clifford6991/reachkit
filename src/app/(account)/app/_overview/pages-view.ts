@@ -8,7 +8,7 @@ import type { Label } from "@/lib/opportunities/verdicts/types";
 import type { PageResult, Tile, TileKey, TileWeek } from "@/lib/measure/results";
 import { besideWords, lineWords, reasonWords, type Said } from "@/lib/measure/results-words";
 import type { GrowthWeek } from "@/ui/charts/GrowthLine";
-import { formatCount, formatDayMonth, formatShortDay } from "../_shell/format";
+import { formatCount, formatDayMonth, formatShortDay } from "@/lib/presentation/format";
 import type { AiMark } from "./ai-mark";
 import type { AiQuestionRow } from "./ai-pages";
 import type { PageColumn } from "./frame";
@@ -89,13 +89,13 @@ function answersOf(row: PageResult, asked: AiQuestionRow | null, title: string, 
   if (asked === null || asked.lastAsked === null || asked.best === "unchecked")
     return [...read, due === null ? copy("pages.answer.unasked", { weeks: formatCount(ANSWER_RATE_WEEKS) }) : copy("pages.answer.due", { date: due })];
   const date = formatShortDay(asked.lastAsked, timeZone);
-  if (asked.wording === null) return [...read, copy(MARKED[asked.best], { question: asked.search }), copy("pages.answer.asked", { date })];
+  if (asked.wording === null || asked.wording.text === asked.search) return [...read, copy(MARKED[asked.best], { question: asked.search }), copy("pages.answer.asked", { date })];
   const [question, from] = renderQuestion({ wording: asked.wording, provenance: copy("pages.answer.asked.from", { date, search: asked.search }) });
   return [...read, copy(MARKED[asked.best], { question: ownCased(question.text, [title]) }), from.text];
 }
 
 function stateOf(google: GooglePageRow | undefined, due: string): string {
-  if (google?.state.checked !== true) return google?.takesTurns === true ? copy("overview.google.line.turns") : copy("pages.state.due", { date: due });
+  if (google?.state.checked !== true) return google?.undated === true ? copy("overview.google.line.unread") : copy("pages.state.due", { date: due });
   return copy(google.state.on ? "overview.tile.google.name" : "pages.state.not-yet");
 }
 

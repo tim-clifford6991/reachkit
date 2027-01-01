@@ -17,7 +17,7 @@ import { generateStore, type SiteFacts } from "./store";
 
 /** `value` without each listed text, or item by its text, that `lasts` refuses. */
 function lastingOnly<T>(value: T, lasts: (text: string) => boolean): T {
-  if (Array.isArray(value)) return value.filter((item) => lasts(typeof item === "string" ? item : String((item as { text?: unknown } | null)?.text ?? ""))).map((item) => lastingOnly(item, lasts)) as T;
+  if (Array.isArray(value)) return value.filter((item) => lasts(typeof item === "string" ? item : String((item as { text?: unknown; name?: unknown } | null)?.text ?? (item as { name?: unknown } | null)?.name ?? ""))).map((item) => lastingOnly(item, lasts)) as T;
   return typeof value === "object" && value !== null ? (Object.fromEntries(Object.entries(value).map(([key, held]) => [key, lastingOnly(held, lasts)])) as T) : value;
 }
 
@@ -27,15 +27,18 @@ export async function dayInputs(a: { siteId: string; site: SiteFacts; report: St
 
   const ruleInputs = siteRulesOf(site, report, await newSite(a.siteId, new Date()));
   // The confirmed business profile, the customer's corrections over the crawl, as both screens read it, once for the day.
-  const said = await confirmedForWriting({ siteId: a.siteId, domain: site.domain, market: site.market?.current ?? null });
+  const said = await confirmedForWriting({ siteId: a.siteId, domain: site.domain });
   // The page is researched and written in the site's own country and language.
   const locale = await writingLocale(a.siteId);
-  // A price that ends this week is given to no new page: it would be wrong within days.
+  // A price that ends this week is given to no new page: it would be wrong within days. Nor is a free offer that may be over.
   const ending = await endingPrices(a.siteId, new Date());
-  const lasting = (text: string) => !ending.some((change) => undatedPrice(text, change, locale.language));
+  const lasting = (text: string) => !ending.some((change) => undatedPrice(text, change, locale.language)) && !said.lapsed.some((offer) => offer.test(text));
   const confirmed = { ...said, profile: lastingOnly(said.profile, lasting) };
-  // The voice the customer fixed in Settings, where they did.
-  const writingVoice = await store.writingVoice(a.siteId);
+  // The voice the customer fixed in Settings, where they did. A failed read never stops the day's page.
+  const writingVoice = await store.writingVoice(a.siteId).catch((error: unknown) => {
+    console.warn(JSON.stringify({ event: "writing_voice_unread", siteId: a.siteId, error: String(error).slice(0, 200) }));
+    return null;
+  });
 
   // SPEC §7: the page is written for the site's market in force (`sites.market`) — the report's
   // category is the one that pass was bought under, and stands in only where no market is stored.
@@ -47,7 +50,7 @@ export async function dayInputs(a: { siteId: string; site: SiteFacts; report: St
   const inventory = await store.siteInventory(site.domain);
   const earlier =
     opportunity.clusterKey === null ? [] : await store.clusterPages(a.siteId, opportunity.clusterKey);
-  const known = await store.knownPages(a.siteId);
+  const known = await store.knownPages(a.siteId, inventory);
   const linksFor = (o: Opportunity): LinkTarget[] => {
     const selfUrl = o.family === "improve" ? o.targetRef : null;
     // The town a local business serves is on most of its pages: sharing it brings no page near the topic.
@@ -62,8 +65,8 @@ export async function dayInputs(a: { siteId: string; site: SiteFacts; report: St
       ...knownContentTargets(known, { domain: site.domain, query, selfUrl, already: chosen }),
     ];
   };
-  // SPEC §7: every page the site has published or planned, each with its address where the index
-  // knows it.
+  // SPEC §7: every page the site has published or planned, each with its address where it
+  // is live.
   const sitePages = (await sitePagesFor(a.siteId, { except: opportunity.id })).map((page) => ({
     ...page,
     url: page.title === null ? null : (known.find((held) => held.title === page.title)?.url ?? null),
@@ -86,5 +89,5 @@ export async function dayInputs(a: { siteId: string; site: SiteFacts; report: St
   // that fails (`null`) offers them as before.
   const livePages = await store.livePages(a.siteId).catch(() => null);
 
-  return { ruleInputs, confirmed, locale, writingVoice, writingFor, category, known, linksFor, sitePages, facts, demoPhrases, livePages };
+  return { ruleInputs, confirmed, locale, writingVoice, writingFor, category, known, linksFor, sitePages, facts, demoPhrases, livePages, lasting };
 }

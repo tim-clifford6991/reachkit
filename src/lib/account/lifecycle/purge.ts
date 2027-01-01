@@ -92,10 +92,10 @@ const PURGE_ORDER: readonly {
   { table: "ops_events", column: "site_id", from: "siteIds" },
   // Each job's invocations and CPU for the site a day; no foreign key, so it goes by value.
   { table: "job_days", column: "site_id", from: "siteIds" },
-  // The site's own pages, indexed so a new page does not repeat one.
-  { table: "known_content", column: "site_id", from: "siteIds" },
   // The hosted addresses, released at Search Console and at the host while the rows that name them still stand, so a failed release is retried.
   { table: HOSTED_HOSTS_TABLE, column: "hostname", from: "hostedHosts" },
+  // The founder's access to their own Google account, and what it last read.
+  { table: "google_connections", column: "site_id", from: "siteIds" },
   // Destination credentials.
   { table: "destinations", column: "site_id", from: "siteIds" },
   { table: "sites", column: "user_id", from: "userIds" },
@@ -120,8 +120,7 @@ export class PurgeIncomplete extends Error {
 
 /** Every tombstoned account whose promised date has arrived. One indexed
  *  scan on `purge_due_at`; an account with `deleted_at` and no
- *  `purge_due_at` is never returned, and is reported, because a tombstone
- *  with no promised date is a fault rather than a state. */
+ *  `purge_due_at` is never returned. */
 export async function accountsDueForPurge(now: Date): Promise<readonly string[]> {
   const read = await lifecycleStore().accountsDueForPurge(now);
   if (!read.ok) {
@@ -147,7 +146,7 @@ export async function purgeAccount(userId: string): Promise<{ purged: true }> {
   };
 
   for (const step of PURGE_ORDER) {
-    // A free correction or retry outside the account may name one of its scans, and would refuse the delete.
+    // A retry outside the account may name one of its scans, and would refuse the delete.
     const unlinked = step.table === "scans" ? await store.unlinkScans(scope.scope) : { ok: true as const };
     const pages = async (act: typeof forgetAccountPages) => act(scope.scope.pages).then(() => ({ ok: true as const }), (error: unknown) => ({ ok: false as const, message: String(error) }));
     let done = step.from === "pageLeadIds" ? await pages(emptyAccountPages) : unlinked;

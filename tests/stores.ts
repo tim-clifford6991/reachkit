@@ -15,7 +15,6 @@ import type { VerdictStore } from "../src/lib/opportunities/verdicts/store";
 import type { IdentityAuth } from "../src/lib/account/identity/auth";
 import type { Stripe } from "../src/lib/account/stripe/client";
 import type { SiteLocaleStore } from "../src/lib/locale/site-store";
-import type { DraftWriter, OfferReader } from "../src/lib/mail/leads/ports";
 
 /** A double's slot and its setter; `null` puts the real store back. */
 function slot<T>() {
@@ -37,8 +36,6 @@ const auth = slot<IdentityAuth>();
 const vendor = slot<Stripe>();
 const testVendor = slot<Stripe>();
 const siteLocale = slot<SiteLocaleStore>();
-const offerReader = slot<OfferReader>();
-const draftWriter = slot<DraftWriter>();
 
 export const setAccountStore = account.set;
 export const setBillingStore = billing.set;
@@ -56,8 +53,6 @@ export const setStripe = vendor.set;
 /** Stripe's test mode, for the test customer alone. */
 export const setTestStripe = testVendor.set;
 export const setSiteLocaleStore = siteLocale.set;
-export const setOfferReader = offerReader.set;
-export const setDraftWriter = draftWriter.set;
 
 vi.mock(import("../src/lib/account/store"), async (original) => {
   const real = await original();
@@ -106,10 +101,6 @@ vi.mock(import("../src/lib/account/stripe/client"), async (original) => {
 vi.mock(import("../src/lib/locale/site-store"), async (original) => {
   const real = await original();
   return { ...real, siteLocaleStore: () => siteLocale.now ?? real.siteLocaleStore() };
-});
-vi.mock(import("../src/lib/mail/leads/ports"), async (original) => {
-  const real = await original();
-  return { ...real, readOffer: (scanId) => (offerReader.now ?? real.readOffer)(scanId), writeDraft: (a) => (draftWriter.now ?? real.writeDraft)(a) };
 });
 // These two also run code of their own over the store, so the double is read through the real module's scope.
 vi.mock(import("../src/lib/generate/store"), async (original) => {

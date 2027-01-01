@@ -5,16 +5,17 @@
 // Footer links are the caller's: each carries a token only it can sign. A page and an opportunity
 // are named by their search: titles are model text, which mails keep out (§8).
 import { MAIL_PACE_WEEKS } from "@/lib/config/constants";
-import { env } from "@/lib/config/env";
-import { measured, unmeasured, type Measured } from "@/lib/measure/measured";
+import { formatCount } from "@/lib/presentation/format";
+import { measured, unmeasured } from "@/lib/measure/measured";
 import type { Tile } from "@/lib/measure/results";
 import { besideWords, changeWords, clicksWords, lineWords, TILE_NAME, type TileFormat } from "@/lib/measure/results-words";
 import { copy, type CopyKey } from "@/lib/presentation/copy";
 import { HELD_COPY_KEY, type SiteHold } from "@/lib/presentation/stopped";
 import { feedAddress, pasteLink } from "@/lib/site-profile/blog-link";
 import type { weekSupply } from "@/lib/opportunities";
-import { formatCount, formatMailDayMonth, formatMailWeekday } from "../../blocks/format";
+import { formatMailDayMonth, formatMailWeekday } from "../../blocks/format";
 import type { CopyVars, ListRow, MailBlock, StatRow } from "../../blocks/types";
+import { appHref } from "../../retention/mail";
 
 const ACTION = "mail.weekly.action" satisfies CopyKey;
 const REASON = "mail.reason.weekly" satisfies CopyKey;
@@ -37,7 +38,6 @@ const DID_CHECKED = "mail.weekly.did.checked" satisfies CopyKey;
 const FACT = {
   said: { competitor: "mail.weekly.fact.competitor", now: "mail.weekly.fact.now", gone: "mail.weekly.fact.gone", settings: "mail.weekly.fact.settings" },
   example: "mail.weekly.fact.example",
-  rival: { one: "mail.weekly.fact.rival.done.one", many: "mail.weekly.fact.rival.done", example: "mail.weekly.fact.rival.example" },
   pending: { one: "mail.weekly.fact.pending.one", many: "mail.weekly.fact.pending" },
   paused: { one: "mail.weekly.fact.paused.one", many: "mail.weekly.fact.paused" },
   done: { one: "mail.weekly.fact.done.one", many: "mail.weekly.fact.done" },
@@ -55,7 +55,7 @@ type WeekSupply = NonNullable<Awaited<ReturnType<typeof weekSupply>>>;
 const NEXT_EMPTY = { measuring: "mail.weekly.next.measuring", exhausted: "mail.weekly.next.exhausted", short: "mail.weekly.next.short", shortOne: "mail.weekly.next.short.one", unmeasured: "mail.weekly.next.unmeasured" } as const satisfies Record<string, CopyKey>;
 const NEXT_ITEM = "mail.weekly.next.item" satisfies CopyKey;
 const NEXT_WHY = "mail.weekly.next.why" satisfies CopyKey;
-const NEXT_STOP = "mail.weekly.next.stop" satisfies CopyKey;
+const NEXT_STOP = "publish.veto.ask.action" satisfies CopyKey;
 const NEXT_EDIT = "mail.weekly.next.edit" satisfies CopyKey;
 const NEXT_ALL = "mail.weekly.next.all" satisfies CopyKey;
 const NEXT_FEW = { one: "mail.weekly.next.few.one", many: "mail.weekly.next.few" } as const satisfies Record<string, CopyKey>;
@@ -94,16 +94,15 @@ const WRITTEN_OUT = 3;
 /** A week planned in full: fewer is said as the pages the business can answer well, never as days without one. */
 const FULL_WEEK = 7;
 
-/** A page the week planned: its search and, once its day is committed,
- *  that day, why it was chosen and its two links. */
+/** A page the week planned: its search, its day, why it was chosen and its two links. */
 export interface WeeklyNext {
   readonly targetQuery: string;
   /** `YYYY-MM-DD`, site-local. */
-  readonly day?: string;
+  readonly day: string;
   /** Why the week chose it, as Plan says it; absent where nothing is stored. */
   readonly why?: string;
-  readonly stopHref?: string;
-  readonly editHref?: string;
+  readonly stopHref: string;
+  readonly editHref: string;
 }
 
 /** The mail's own date, the site's publish time as the clock writes it, and Plan's address. */
@@ -216,9 +215,9 @@ export function buildWeekly(a: {
   did: WeeklyDid;
   /** Absent where the tiles' rows could not be read. */
   results?: WeeklyResults;
-  /** In date order. `unmeasured` omits the section; measured-empty states the supply's empty line, never padded. */
-  next: Measured<readonly WeeklyNext[]>;
-  /** The week's supply, read only where its pages are measured and none; absent, an empty week states no line. */
+  /** In date order; none states the supply's empty line, never padded. */
+  next: readonly WeeklyNext[];
+  /** The week's supply, read only where no page is planned; absent, an empty week states no line. */
   supply?: WeekSupply | null;
   /** An earlier page is overdue, so no later one has a time. */
   untimed?: boolean;
@@ -272,10 +271,10 @@ export function buildWeekly(a: {
             { block: "facts", items: [{ label: FEED_FIELD, value: feedAddress(menuLink) }] },
           ] as const)),
       ...(a.results === undefined ? [] : resultBlocks(held ? { ...a.results, goLive: null } : a.results)),
-      ...weekBlocks(a.next, a.calendar, a.supply, held),
+      ...weekBlocks(a.next, a.did.at, a.calendar, a.supply, held),
       ...(g.week <= MAIL_PACE_WEEKS ? [{ block: "paragraph", text: PACE, tone: "quiet" } as const] : []),
       // S20's one solid button unless the week needs the customer, absolute: an inbox resolves no relative path.
-      { block: "action", label: ACTION, href: new URL("/app", env.NEXT_PUBLIC_APP_URL).toString(), variant: solid === "overview" ? "primary" : "secondary" },
+      { block: "action", label: ACTION, href: appHref("/app"), variant: solid === "overview" ? "primary" : "secondary" },
     ],
   };
 }
@@ -331,7 +330,6 @@ function didBlocks(did: WeeklyDid, calendar: WeeklyCalendar | undefined): readon
   else if (aside !== undefined && aside.n > 1) lines.push({ block: "paragraph", text: SET_ASIDE[aside.arm].many, vars: { n: String(aside.n) } });
   for (const change of did.market ?? []) lines.push({ block: "paragraph", text: change.line, vars: change.vars });
   for (const fact of did.facts ?? []) lines.push({ block: "list", items: measured(factRows(fact), did.at), emptyLine: DID });
-  if (did.rival !== undefined) lines.push({ block: "list", items: measured(rivalRows(did.rival), did.at), emptyLine: DID });
   if (did.checked !== undefined) {
     lines.push({ block: "paragraph", text: DID_CHECKED, vars: { searches: formatCount(did.checked.searches), questions: formatCount(did.checked.questions) } });
   }
@@ -357,12 +355,6 @@ function factRows(f: WeeklyFact): ListRow[] {
   ];
 }
 
-/** The competitor claims removed: how many pages, and one page's removed sentence. */
-const rivalRows = (r: NonNullable<WeeklyDid["rival"]>): ListRow[] => [
-  { label: r.n === 1 ? FACT.rival.one : FACT.rival.many, vars: { n: String(r.n) } },
-  ...(r.example === undefined ? [] : [{ label: FACT.rival.example, vars: { title: r.example.title, before: r.example.before } }]),
-];
-
 /** Overview's four tiles, each with its figure, what it is read against and its lines, in the tile's own words. */
 function resultBlocks(r: WeeklyResults): readonly MailBlock[] {
   const f = TILE_FORMAT;
@@ -376,17 +368,16 @@ function resultBlocks(r: WeeklyResults): readonly MailBlock[] {
     return { label: TILE_NAME[tile.key], value: measured(tile.n, r.at), format: "integer", ...(beside === null ? {} : { note: beside }), ...(lines.length === 0 ? {} : { detail: lines }) };
   };
   const items = r.tiles.map(row);
-  return items.length === 0 ? [] : [{ block: "heading", level: 2, text: RESULTS }, { block: "stats", shape: "tiles", items }];
+  return items.length === 0 ? [] : [{ block: "heading", level: 2, text: RESULTS }, { block: "stats", items }];
 }
 
 /** "This week's pages": title, the first pages with why and two links, a link to Plan, and a short week said as such. */
-function weekBlocks(next: Measured<readonly WeeklyNext[]>, calendar: WeeklyCalendar | undefined, supply: WeekSupply | null | undefined, held: boolean): readonly MailBlock[] {
-  if (next.kind === "unmeasured") return [];
-  const n = next.value.length;
+function weekBlocks(next: readonly WeeklyNext[], at: Date, calendar: WeeklyCalendar | undefined, supply: WeekSupply | null | undefined, held: boolean): readonly MailBlock[] {
+  const n = next.length;
   const empty = supply?.kind === "short" && supply.days === 1 ? NEXT_EMPTY.shortOne : supply != null && supply.kind in NEXT_EMPTY ? NEXT_EMPTY[supply.kind as keyof typeof NEXT_EMPTY] : null;
   return [
     { block: "heading", level: 2, text: NEXT },
-    ...(n === 0 && empty === null ? [] : [{ block: "list", items: { ...next, value: nextRows(next.value, calendar, held) }, emptyLine: empty ?? NEXT /* never drawn: the list has rows */, ...(supply?.kind === "short" ? { emptyVars: { days: String(supply.days) } } : {}) } as const]),
+    ...(n === 0 && empty === null ? [] : [{ block: "list", items: measured(nextRows(next, calendar, held), at), emptyLine: empty ?? NEXT /* never drawn: the list has rows */, ...(supply?.kind === "short" ? { emptyVars: { days: String(supply.days) } } : {}) } as const]),
     ...(n === 0 || n >= FULL_WEEK ? [] : [{ block: "paragraph", text: n === 1 ? NEXT_FEW.one : NEXT_FEW.many, vars: { n: String(n) } } as const]),
   ];
 }
@@ -395,7 +386,7 @@ function weekBlocks(next: Measured<readonly WeeklyNext[]>, calendar: WeeklyCalen
 function nextRows(next: readonly WeeklyNext[], calendar: WeeklyCalendar | undefined, held: boolean): readonly ListRow[] {
   const shown = calendar === undefined ? next : next.slice(0, WRITTEN_OUT);
   const rows = shown.map((page): ListRow => {
-    if (page.day === undefined || calendar === undefined) return { label: NEXT_ITEM, vars: { search: page.targetQuery } };
+    if (calendar === undefined) return { label: NEXT_ITEM, vars: { search: page.targetQuery } };
     const goes = calendar.first?.day === page.day ? calendar.first : { date: page.day, time: calendar.time };
     const today = goes.date === calendar.today;
     return {
@@ -407,8 +398,8 @@ function nextRows(next: readonly WeeklyNext[], calendar: WeeklyCalendar | undefi
       vars: { search: page.targetQuery },
       ...(page.why === undefined ? {} : { detail: [{ text: NEXT_WHY, vars: { reason: page.why } }] }),
       links: [
-        ...(page.stopHref === undefined ? [] : [{ label: NEXT_STOP as CopyKey, href: page.stopHref }]),
-        ...(page.editHref === undefined ? [] : [{ label: NEXT_EDIT as CopyKey, href: page.editHref }]),
+        { label: NEXT_STOP, href: page.stopHref },
+        { label: NEXT_EDIT, href: page.editHref },
       ],
     };
   });

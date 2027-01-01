@@ -6,18 +6,13 @@
 // still `src/middleware.ts`'s: a signed-out request never reaches this file. It holds no shell
 // chrome of its own — that is `src/app/(account)/app/layout.tsx`.
 //
-// **What it does hold, is the setup gate** — "a founder who has paid and has not answered the three
-// questions belongs on `/setup`, and a founder who has answered them is never asked again". The
-// policy is `setup/gate.ts`'s and the read is `setup/gate-state.ts`'s; this file contributes the
+// **What it does hold is the setup gate**: the policy is `setup/gate.ts`'s and the read is `setup/gate-state.ts`'s; this file contributes the
 // place they meet and no setup knowledge of its own, which is why there is no per-route branch here
 // to keep in step with the allow-list there.
 //
 // **Why here and not in `src/middleware.ts`:** the gate has to name the asking account, and
 // `currentSession()` needs `next/headers`, `node:crypto` and a database read — none of them
 // reachable from a file bundled for the Edge runtime, which `src/middleware.ts` still is.
-// `setup/gate.ts`'s header states the three candidate answers and why this is the one. The
-// consequence for this file is that it is a **server component**, so it runs on Node and can read
-// both facts as written.
 //
 // Next does not tell a layout its own path, so the path arrives as
 // `GATE_PATH_HEADER`, which the authorisation boundary sets on the
@@ -81,7 +76,7 @@ export default async function AccountLayout({
 
   // **`NuqsAdapter` is mounted here and not on the document**. Every `useQueryState` in this
   // product is under this group — the calendar's month and day, the Rivals and Search tables'
-  // filters, setup's step — and none is outside it. On the root layout the adapter shipped to every
+  // filters — and none is outside it. On the root layout the adapter shipped to every
   // public route as well, which is 17.8 kB of script a stranger reading the landing page downloaded
   // for URL state that page does not have. It still wraps every screen that reads one, which is
   // what the adapter is for. A root layout, so it renders ReachKit's document.

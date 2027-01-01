@@ -1,13 +1,10 @@
-// src/lib/scan/pass/compose.ts — the score and the stored report, composed from the sections.
+// src/lib/scan/pass/compose.ts — the cards and the stored report, composed from the sections. A paid pass is given no Visibility Score.
 import { ownOf } from "@/lib/host";
 import type { AccessRules } from "@/lib/egress/types";
-import type { CorrectionState } from "@/lib/market/coherence/state";
 import type { MarketSerp } from "@/lib/market/views";
 import { statedPlace as statedPlaceOf } from "@/lib/locale/place";
-import { aiPresenceOf, aiSampleOf, searchPresenceOf } from "@/lib/measure";
-import { aiPresenceRangeOf, searchPresenceRangeOf } from "@/lib/measure/drivers";
 import { mapMeasured, measured, unmeasured, type Measured } from "@/lib/measure/measured";
-import { foldSerps, outcomeOf, type InputOutcome, type ScanInput } from "@/lib/measure/partition";
+import type { ScanInput } from "@/lib/measure/partition";
 import type { OnPageFacts } from "@/lib/measure/parse";
 import type { Drivers } from "@/lib/measure/score";
 import { verdictOf, type Verdict } from "@/lib/measure/verdict";
@@ -21,14 +18,7 @@ import { assembleReport } from "../store";
 import { marketOf, type Sections, type StageArgs } from "./sections";
 import { reportLocale } from "./place";
 
-/** The scoring, run again over a section that arrived late: `score` reads only `sections` and buys nothing (§6.6's "zero extra cost"),
- *  so the cards, rivals and coherence verdict keep agreeing with the SERPs stored. Skipped before the scoring stage has run. */
-export function rescore(a: StageArgs): void {
-  if (a.sections.sealed || a.sections.presence === null) return;
-  score(a);
-}
-
-export function score(a: Pick<StageArgs, "domain" | "sections" | "parameters" | "correction">): void {
+export function score(a: Pick<StageArgs, "domain" | "sections">): void {
   const { domain, sections } = a;
   const own = ownOf({ domain, answersAt: sections.measurement?.answersAt });
   const serps = sections.serps as readonly Measured<MarketSerp>[];
@@ -46,7 +36,7 @@ export function score(a: Pick<StageArgs, "domain" | "sections" | "parameters" | 
     },
     siteName: sections.siteName,
     town: sections.measurement?.locale.place?.name,
-    coverage: a.parameters.asyncAiOverview && !a.correction ? "async_included" : "cached_only",
+    coverage: "async_included",
   });
   sections.rivals = measured(cards.rivals, sections.questions.at);
   sections.sources = cards.sources;
@@ -59,10 +49,9 @@ export function score(a: Pick<StageArgs, "domain" | "sections" | "parameters" | 
     measuredAt: sections.questions.at,
   });
 
-  // Beside the card, never inside it: the page questions are composed from their own three arrays, and the score's AI Presence reads their cells beside the twelve's.
+  // Beside the card, never inside it: the page questions are composed from their own two arrays, and the score's AI Presence reads their cells beside the twelve's.
   sections.pageQuestions = pageQuestionsSectionOf({
     asked: sections.pageAsked,
-    serps: sections.pageSerps as readonly Measured<MarketSerp>[],
     battery: sections.pageBattery,
     retired: sections.pageRetired,
     rivals: sections.pageRivals,
@@ -72,8 +61,6 @@ export function score(a: Pick<StageArgs, "domain" | "sections" | "parameters" | 
     town: sections.measurement?.locale.place?.name,
     measuredAt: sections.questions.at,
   });
-
-  sections.coherence = cards.coherence;
 }
 
 // ── Composition ─────────────────────────────────────────────────────────
@@ -83,10 +70,6 @@ function UNMEASURED_SUPPLY(at: Date): SupplySection {
   return { missingPages: unmeasured("not_attempted", at) };
 }
 
-/** A read that found nothing to read: a home document that links to no
- *  pricing page is a fact about the home document, not a failed fetch. */
-const READ_AND_EMPTY: InputOutcome = { read: true, empty: true };
-
 export function composeReport(a: {
   scanId: string;
   /** `RunScanArgs.category`: the category this pass measured under, kept on the record. */
@@ -94,13 +77,8 @@ export function composeReport(a: {
   domain: CanonicalDomain;
   tier: Tier;
   stoppedReason: StoppedReason;
-  fromIncompleteRescan: boolean;
   sections: Sections;
   startedAt: Date;
-  correctionState: CorrectionState;
-  /** The report a retry started from: a section this pass did not produce falls back to the earlier report's, so a retry only ever adds to a report.
-   *  Absent on an ordinary pass, where `null` is the truth about a section nothing produced. */
-  carried?: StoredReport;
 }): {
   report: StoredReport;
   drivers: Drivers;
@@ -111,63 +89,19 @@ export function composeReport(a: {
 } {
   const s = a.sections;
   const m = s.measurement;
-  const ownDomain = ownOf({ domain: a.domain, answersAt: m?.answersAt });
-  // What a retry carries forward, read once; `undefined` and `null` both mean nothing carried.
-  const carried = a.carried ?? null;
-  const carriedSiteIssues = carried === null ? null : carried.siteIssues;
-  // The page questions' AI Overviews count toward AI presence beside the twelve's, read as stored.
-  const pageCells = (s.pageQuestions ?? carried?.pageQuestions)?.rows.map((row) => row.cell) ?? [];
 
   // One date: the moment the pass started, which every `Measured` under the verdict carries (`verdictOf` asserts it). A stored home read does not date it.
-  const measuredAt = m === null ? a.startedAt : m.drivers.foundations.at;
+  const measuredAt = m === null ? a.startedAt : m.robots.at;
 
   const onPage: Measured<OnPageFacts> = m === null ? unmeasured("not_attempted", measuredAt) : m.onPage;
   const robots: Measured<AccessRules> = m === null ? unmeasured("not_attempted", measuredAt) : mapMeasured(m.robots, accessRulesOf);
 
-  const searchCard = s.presence ?? carried?.presence ?? null;
-  const drivers: Drivers =
-    m === null
-      ? {
-          foundations: unmeasured("not_attempted", measuredAt),
-          answerability: unmeasured("not_attempted", measuredAt),
-          searchPresence: unmeasured("not_attempted", measuredAt),
-          aiPresence: unmeasured("not_attempted", measuredAt),
-        }
-      : {
-          ...m.drivers,
-          searchPresence: searchPresenceOf({ card: searchCard, serps: s.serps, at: measuredAt }),
-          aiPresence: aiPresenceOf({ serps: s.serps, pageCells, ownDomain, siteName: s.siteName, town: m?.locale.place?.name, at: measuredAt }),
-        };
+  const unscored = unmeasured<number>("not_attempted", measuredAt);
+  const drivers: Drivers = { foundations: unscored, answerability: unscored, searchPresence: unscored, aiPresence: unscored };
 
   const market = marketOf(s, measuredAt);
 
-  const inputs: Readonly<Record<ScanInput, InputOutcome>> = {
-    home_document: outcomeOf(onPage),
-    pricing_document:
-      m === null
-        ? { read: false, because: "not_attempted" }
-        : m.pricing === null
-          ? READ_AND_EMPTY
-          : outcomeOf(m.pricing.facts),
-    access_rules: outcomeOf(robots),
-    business_profile: outcomeOf(s.profile),
-    // A market chosen from the ranked pool, where the suggestions did not answer, is a market read.
-    market_suggestions: outcomeOf(s.marketRows.kind === "unmeasured" && market.kind !== "unmeasured" ? market : s.marketRows),
-    own_ranked_rows: m === null ? { read: false, because: "not_attempted" } : outcomeOf(m.ownRanked),
-    question_serps: outcomeOf(foldSerps(s.serps, measuredAt)),
-  };
-
-  const aiSample = aiSampleOf({ serps: s.serps, pageCells, ownDomain, siteName: s.siteName, town: m?.locale.place?.name });
-  const verdict: Verdict = verdictOf({
-    domain: a.domain,
-    measuredAt,
-    drivers,
-    inputs,
-    robots,
-    aiRange: aiPresenceRangeOf(aiSample),
-    searchRange: searchPresenceRangeOf(searchCard),
-    searchesRead: aiSample.read,
-  });
+  const verdict: Verdict = verdictOf({ domain: a.domain, measuredAt, drivers, robots });
 
   // Which step left the pass with no market, read once so the log and the report cannot disagree.
   const marketUnread: MarketUnread =
@@ -182,15 +116,14 @@ export function composeReport(a: {
     domain: a.domain,
     tier: a.tier,
     stoppedReason: a.stoppedReason,
-    fromIncompleteRescan: a.fromIncompleteRescan,
     verdict,
     blockedAgents: blockedAgentsOf(robots),
-    aiAnswers: s.aiAnswers ?? carried?.aiAnswers ?? null,
-    pageQuestions: s.pageQuestions ?? carried?.pageQuestions ?? null,
+    aiAnswers: s.aiAnswers,
+    pageQuestions: s.pageQuestions,
     // A pass that never bought a SERP has no card to show, and an empty
     // one would read as "we looked and nobody is there". `null` is the
     // screen's own named-absent arm.
-    presence: s.presence ?? carried?.presence ?? null,
+    presence: s.presence,
     supply: UNMEASURED_SUPPLY(measuredAt),
     freePage: null,
     market,
@@ -203,13 +136,7 @@ export function composeReport(a: {
     sources: s.sources,
     onPage,
     robots,
-    // A retry whose crawl did not run again keeps the checks already carried: `checkSite` over a `null` crawl would lose nine measurements to gain one.
-    siteIssues:
-      s.siteCrawl === null && carriedSiteIssues !== null
-        ? carriedSiteIssues
-        : checkSite({ crawl: s.siteCrawl, robots, blockedAgents: blockedAgentsOf(robots) }),
-    coherence: s.coherence,
-    correctionState: a.correctionState,
+    siteIssues: checkSite({ crawl: s.siteCrawl, robots, blockedAgents: blockedAgentsOf(robots) }),
     // The category the pass was handed, so a category change and its clearing are visible; `null` where it seeded from the profile.
     measuredCategory: a.category ?? null,
     marketPrompts: s.marketPrompts,
@@ -221,9 +148,7 @@ export function composeReport(a: {
   const report: StoredReport = {
     ...assembled,
     ...(m?.answersAt === undefined ? {} : { answersAt: m.answersAt }),
-    // The pass works out a measured report's card from the site's text (`offeredCard`); an unmeasured one keeps the card it carries.
-    freePage: carried?.freePage ?? null,
-    ...(measuredIn === null ? {} : { locale: s.placeFrom === null ? measuredIn : { ...measuredIn, placeFrom: s.placeFrom } }),
+    ...(measuredIn === null ? {} : { locale: measuredIn }),
     ...(statedPlace === null ? {} : { statedPlace }),
     ...(s.marketFrom === null || market.kind === "unmeasured" ? {} : { marketFrom: s.marketFrom }),
   };
@@ -231,7 +156,6 @@ export function composeReport(a: {
   // A market read and found too small buys no SERP, so presence is the market's answer, not a missing section; never for a pass a ceiling stopped.
   // A pass whose own ranked read failed is still named missing here.
   const tooSmall = marketTooSmall(s.questions) && !stoppedOnCeiling(a.stoppedReason);
-  // Read off the composed report, not `sections`: a retry that carried a card forward has it.
   const sectionMissing = sectionMissingOf(report);
 
   return { report, drivers, sectionMissing, marketTooSmall: tooSmall, marketUnread };

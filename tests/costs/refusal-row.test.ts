@@ -57,7 +57,7 @@ function fetchInserts(): Record<string, unknown>[] {
 }
 
 async function inContext<T>(body: Parameters<typeof withCostContext<T>>[1]): Promise<T> {
-  return withCostContext({ scanId: "scan-479", cap: "FREE", policyVersion: 1, rollUp: "none" }, body);
+  return withCostContext({ scanId: "scan-479", cap: "FIRST_PAGE", policyVersion: 1, rollUp: "none" }, body);
 }
 
 beforeEach(() => {
@@ -114,7 +114,7 @@ describe("issue #479 — a refusal is a row, never a null payload", () => {
       const result = await inContext(async (c) =>
         measureDomain(
           c,
-          { domain: "cal.com", at: new Date("2026-09-05T09:30:00.000Z"), tier: "free" },
+          { domain: "cal.com", at: new Date("2026-09-05T09:30:00.000Z") },
           {
             fetchDocument: async () => refused(reason),
             readRobots: robots,

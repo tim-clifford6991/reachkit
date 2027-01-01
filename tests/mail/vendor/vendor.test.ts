@@ -4,11 +4,12 @@ import { ENV_FIXTURE, applyEnvFixture } from "../env-fixture";
 
 applyEnvFixture();
 
-const { recipientDigest, sendViaVendor } = await import("../../../src/lib/mail/vendor/resend");
+const { digestOf } = await import("../../../src/lib/crypto/keys");
+const { sendViaVendor } = await import("../../../src/lib/mail/vendor/resend");
 const { __setVendorTransportForTesting } = await import("../resend-stub");
 
 const SEND = {
-  kind: "report", event: "scan-1",
+  kind: "first-page", event: "scan-1",
   to: "Reader@Example.com",
   subject: "A subject, already rendered",
   html: "<p>the html body</p>",
@@ -175,8 +176,8 @@ describe("BUILD §12 — the log carries no address and no body", () => {
     const record = JSON.parse(line) as Record<string, unknown>;
     expect(record).toEqual({
       event: "mail_send",
-      kind: "report",
-      recipient: recipientDigest(SEND.to),
+      kind: "first-page",
+      recipient: digestOf(SEND.to),
       key: expect.stringMatching(/^[0-9a-f]{12}$/),
       outcome: "sent",
       status: 200,
@@ -185,9 +186,9 @@ describe("BUILD §12 — the log carries no address and no body", () => {
   });
 
   it("the digest is stable under case and whitespace, and is not the address", () => {
-    expect(recipientDigest("Reader@Example.com ")).toBe(recipientDigest("reader@example.com"));
-    expect(recipientDigest("reader@example.com")).not.toContain("@");
-    expect(recipientDigest("reader@example.com")).toHaveLength(12);
+    expect(digestOf("Reader@Example.com ")).toBe(digestOf("reader@example.com"));
+    expect(digestOf("reader@example.com")).not.toContain("@");
+    expect(digestOf("reader@example.com")).toHaveLength(12);
   });
 
   it("a failure logs no address either", async () => {

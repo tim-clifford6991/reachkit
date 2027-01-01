@@ -1,32 +1,8 @@
-// BUILD §4.6, §7 — the calendar's facts, read from the opportunity engine.
+// SPEC §7 — the calendar's facts, read from rows the engine already wrote: this file measures nothing, buys nothing and
+// creates nothing. The day list stops when the committed week does, so the calendar is never padded.
 //
-// The other half of `provider.ts`: what `readMonth` assembles from. Everything here is a projection
-// of rows §7 already wrote — this file measures nothing, buys nothing, and **creates nothing**.
-// "Supply is the cap: never invent an opportunity to fill a day; the calendar is never padded" is
-// kept the only way a read can keep it: the day list stops when the ranked list does.
-//
-// **Two engine calls and no third.** `committedWeek` is the week the
-// weekly pass committed: each row lands on the date it was committed for,
-// and its spares are listed under the week. Plan never ranks (SPEC §7, E5).
-// `choiceOf` fills the day panel's "Why
-// this page" rows from the evidence stored at creation — never
-// re-measured, so the panel still reads correctly after the next Monday
-// has moved every number.
-//
-// **What is honestly absent, and whose it is.** A date carries a *page* when §9's publishing puts a
-// draft on it; until then every date this file fills is `planned`, with no draft id — §8 generates
-// the draft on the morning the date is due. So `drafts` here are planned pages and nothing else,
-// and the four facts that are not §7's are their honest empty rather than a fixture value:
-//
-//   instructions                  The dated instruction
-//   stoppedDays                   §11's stopped-work record
-//   heldDays                      §9's held set
-//   customerChangeHoldsPages      §4.7's saved settings
-//
-// **A planned page speaks its search.** Its `title` is the search it targets; a written page's own
-// title replaces it, labelled. Its `askedAs` is `templateQuestion`, the deterministic question
-// form, which is code and not copy.
-import { templateQuestion } from "@/lib/market/questions/phrase";
+// Plan never ranks: `committedWeek` is the week the weekly pass committed, each row on the date it was committed for.
+// The pane's rows come from the evidence stored at creation, so they still read correctly once Monday has moved every number.
 import { unmeasured, type Measured } from "@/lib/measure/measured";
 import { cache } from "react";
 import {
@@ -40,11 +16,9 @@ import { fromStored, renderGenerated } from "@/lib/presentation/generated";
 import { pageTitle, writtenTitle } from "@/lib/presentation/page-title";
 import { siteLocale } from "@/lib/locale/site";
 import type { Language } from "@/lib/locale/locales";
-import { writtenLine } from "../_shell/written";
-import { whyLineOf, whySentenceOf } from "./card-lines";
+import { newsOf, whyLineOf } from "@/lib/opportunities/why";
 import { pageTargetOf } from "../_shell/page-target";
 import { dayKeyOf, daysOfMonth, planHorizonEnd, type DayKey, type MonthKey } from "./dates";
-import { readStop } from "../_shell/stop";
 import { plannedByDay } from "@/lib/opportunities/days";
 import { plannedStopPath } from "@/lib/opportunities/stop";
 import { readOpportunity } from "@/lib/opportunities/row";
@@ -53,8 +27,8 @@ import { readPublishingFacts, type ScheduledPage } from "./drafts-read";
 import { dbAdmin } from "@/lib/db";
 import { urlKey } from "@/lib/generate/links/select";
 import type { GoesLive } from "@/lib/publish/publishable/goes-live";
-import type { BestRival } from "./target";
-import type { CalendarFacts, DayEnd, DraftOnDay, WhyThisPage } from "./month";
+import type { BestRival, TargetFacts } from "./target";
+import type { CalendarFacts, DayEnd, DraftOnDay } from "./month";
 import type { Opportunity } from "@/lib/opportunities/types";
 import { contentTypeOf, type ContentType } from "@/lib/opportunities/content-type";
 import { inDemo, spare } from "../_session/demo";
@@ -110,34 +84,6 @@ function youStand(choice: Choice, at: Date): Measured<number> {
   return unmeasured<number>("undeterminable", at);
 }
 
-/** §4.6's `asked`. The acceptance test carries the question where the
- *  target was chosen against one; otherwise it is the search's own
- *  question form — `templateQuestion`, the deterministic shape, which is
- *  code and not a sentence the product speaks. */
-export function askedAs(choice: Choice, search: string): string {
-  return choice.acceptance.form === "named_on" ? choice.acceptance.question : templateQuestion(search);
-}
-
-/** §4.6's `done-when`: the acceptance test recorded at creation, in the owner's words. Owner-owed,
- * so it renders as nothing until written — never as a placeholder and never as a sentence this
- * file composes. `gate_cleared` is unreachable on the calendar: the Fix family is excluded from
- * the ranked list by the store, once, and is never a page on a date. It is reachable from the
- * draft screen, which reads any draft's own opportunity, and the arm answers it.
- *
- * Exported for that screen: both this and `askedAs` word a fact the draft
- * screen states too, and one wording of one fact is the rule this whole
- * projection follows. */
-export function doneWhen(choice: Choice): string {
-  const acceptance = choice.acceptance;
-  if (acceptance.form === "top20") {
-    return writtenLine("calendar.done-when.top20", { query: acceptance.query }) ?? "";
-  }
-  if (acceptance.form === "named_on") {
-    return writtenLine("calendar.done-when.named-on", { question: acceptance.question }) ?? "";
-  }
-  return writtenLine("calendar.done-when.gate-cleared") ?? "";
-}
-
 /** The date the evidence under this choice was measured on — the panel's one provenance line. The
  * stored value's own date, never today's. */
 function measuredAtOf(choice: Choice, fallback: Date): Date {
@@ -145,25 +91,10 @@ function measuredAtOf(choice: Choice, fallback: Date): Date {
   return evidence.family === "fix" ? fallback : evidence.volume.at;
 }
 
-function whyOf(choice: Choice, at: Date): WhyThisPage {
-  const search = choice.evidence.family === "fix" ? "" : choice.evidence.query;
-  // The rows the draft screen states too, from the one projection. A Fix choice has no target at
-  // all — the ranked list excludes the family, so this is the defensive arm and not a state a panel
-  // draws.
-  const target = pageTargetOf({ choice, askedAs: askedAs(choice, search), doneWhen: doneWhen(choice), at });
+function whyOf(choice: Choice, at: Date): TargetFacts {
   return {
-    ...(target ?? {
-      search,
-      askedAs: askedAs(choice, search),
-      volume: unmeasured<number>("undeterminable", at),
-      difficulty: unmeasured<number>("undeterminable", at),
-      ceiling: null,
-      // Non-null for everything the ranked list can hold: `fit_band` is null
-      // for exactly the Fix family, which the list excludes.
-      winnability: choice.fitBand ?? "not-yet",
-      engines: [],
-      doneWhen: doneWhen(choice),
-    }),
+    // A Fix has no target: an old row of that family draws its page and no search.
+    ...(pageTargetOf(choice) ?? { search: "", volume: unmeasured<number>("undeterminable", at), engines: [] }),
     bestRival: bestRival(choice, at),
     youStand: youStand(choice, at),
   };
@@ -191,9 +122,7 @@ function pageOn(a: {
   const search = a.choice.evidence.family === "fix" ? "" : a.choice.evidence.query;
   // Model-written, so it reaches the screen only with its label; a draft still being written keeps its search.
   const stored = a.page.state === "generating" || search === "" ? "" : writtenTitle({ title: a.page.title?.trim() ?? "", written: a.page.written, sites: { language: a.language } });
-  const title = fromStored("drafts.title", stored);
-  const written =
-    stored === "" ? null : renderGenerated(title, { state: "written", pageId: a.page.draftId, title, edited: a.page.edited });
+  const written = stored === "" ? null : renderGenerated(fromStored(stored), { written: true, edited: a.page.edited });
   return {
     draftId: a.page.draftId,
     title: written?.text ?? pageTitle(search, a.language),
@@ -202,7 +131,6 @@ function pageOn(a: {
     scheduledFor: a.page.scheduledFor as DayKey,
     why: whyOf(a.choice, at),
     liveUrl: a.page.liveUrl,
-    vetoDeadline: a.page.vetoDeadline,
     publishAt: a.goes?.at ?? null,
     first: a.page.first,
     freePage: a.page.freePage,
@@ -211,7 +139,7 @@ function pageOn(a: {
     needsYou: a.page.needsYou,
     update: isUpdate(a.choice),
     type: typeOf(a.choice, a.writeAs),
-    whyLine: whySentenceOf(a.choice.planReason),
+    whyLine: whyLineOf(a.choice.planReason),
     ...hotOf(a.choice),
     startedAt: a.startedAt,
     ...endOf(a.page.ended, a.timeZone, a.language),
@@ -222,7 +150,7 @@ function pageOn(a: {
 function endOf(end: ScheduledPage["ended"], timeZone: string, language: Language): { ended?: DayEnd } {
   if (end === null) return {};
   const on = dayKeyOf(end.at, timeZone);
-  return { ended: "into" in end ? { kind: end.kind, on, into: { url: end.into.url, title: pageTitle(end.into.title?.trim() ?? "", language) || end.into.url } } : { kind: end.kind, on } };
+  return { ended: "into" in end ? { kind: end.kind, on, into: { url: end.into.url, title: writtenTitle({ title: end.into.title?.trim() ?? "", written: end.into.written, sites: { language } }) || end.into.url } } : { kind: end.kind, on } };
 }
 
 /** One planned date. `draftId` is null and every §9 field is null: nothing
@@ -234,8 +162,7 @@ function plannedOn(day: DayKey, row: Opportunity, language: Language, now: Date)
   const search = choice.evidence.family === "fix" ? "" : choice.evidence.query;
   // Model-written, so it reaches the card only through `renderGenerated`, with its label.
   const stored = row.title === null || search === "" ? "" : pageTitle(row.title.trim(), language);
-  const title = fromStored("opportunities.proposed_title", stored);
-  const proposed = stored === "" ? null : renderGenerated(title, { state: "proposed", opportunityId: row.id, title, slug: fromStored("opportunities.proposed_slug", row.targetRef) });
+  const proposed = stored === "" ? null : renderGenerated(fromStored(stored), { written: false });
   return {
     draftId: null,
     title: pageTitle(search, language),
@@ -244,20 +171,19 @@ function plannedOn(day: DayKey, row: Opportunity, language: Language, now: Date)
     scheduledFor: day,
     why: whyOf(choice, at),
     liveUrl: null,
-    vetoDeadline: null,
     publishAt: null,
     // A planned date has no draft, so nothing is wanted of the founder for it.
     needsYou: null,
     update: isUpdate(choice),
     type: typeOf(choice, row.writeAs),
-    whyLine: whySentenceOf(choice.planReason),
+    whyLine: whyLineOf(choice.planReason),
     ...hotOf(choice),
   };
 }
 
 /** What a hot page, and a page one moved, carry to the card and the pane, as their reasons stored it; and the stored reason and evidence. */
 function hotOf({ planReason: reason, evidence }: Choice): Pick<DraftOnDay, "hotLine" | "moved" | "movedOut" | "plan"> {
-  return { plan: { reason: reason ?? null, evidence }, ...(reason?.hot === undefined ? {} : { hotLine: whyLineOf(reason) }), ...(reason?.moved === undefined ? {} : { moved: reason.moved }), ...(reason?.movedOut === undefined ? {} : { movedOut: reason.movedOut }) };
+  return { plan: { reason: reason ?? null, evidence }, ...(reason?.hot === undefined ? {} : { hotLine: newsOf(reason)?.label ?? null }), ...(reason?.moved === undefined ? {} : { moved: reason.moved }), ...(reason?.movedOut === undefined ? {} : { movedOut: reason.movedOut }) };
 }
 
 // ── The month ───────────────────────────────────────────────────────────
@@ -280,15 +206,9 @@ export function fillableDates(a: { month: MonthKey; today: DayKey; last?: DayKey
 /** What puts a page on a date, read once per request: the committed week and the language its titles are cased in. */
 const pageFacts = cache((siteId: string) => Promise.all([committedWeek(siteId), siteLocale(siteId)]));
 
-/** The site's facts every month of a week shares, read once per request. */
-const siteFacts = cache((siteId: string) =>
-  Promise.all([
-    // The week never waits on the ranking: no ready row left is the one zero it can prove cheaply, and anything else states no supply.
-    opportunityStore().countUnused(siteId).then((n) => (n === 0 ? 0 : null), spare(null)),
-    // §11's stop, read where the shell reads it. A read that throws claims neither way: the day falls to `unattributed`.
-    readStop().catch(spare(null)),
-  ])
-);
+/** The week never waits on the ranking: no ready row left is the one zero it can prove cheaply, and anything else states
+ *  no supply. Read once per request. */
+const provenZero = cache((siteId: string) => opportunityStore().countUnused(siteId).then((n) => (n === 0 ? 0 : null), spare(null)));
 
 /** Supply depth for the supply statement, read once per request: it ranks every open row, so the week does not ask. */
 export const siteDepth = cache((siteId: string) => supplyDepth(siteId, !inDemo()));
@@ -320,23 +240,27 @@ export async function bodiesOf(siteId: string, draftIds: readonly string[]): Pro
   if (error !== null || data === null) throw new Error(`bodiesOf(${siteId}): could not read the week's bodies`);
   const rows = data.filter((row) => row.body_md !== null && row.body_md.trim() !== "");
   const targets = new Set(rows.flatMap((row) => urlKey(row.opportunities?.target_ref ?? "") ?? []));
-  // The earlier versions are extra: unreadable, a kept link is a plain link.
-  const versions =
+  // The earlier versions are extra: unreadable, a kept link is a plain link. `meta` holds a whole source pack, so it is
+  // read for the pages at these addresses alone.
+  const published =
     targets.size === 0
       ? []
       : ((
           await dbAdmin()
             .from("publications")
-            .select("live_url, published_at, drafts(id, meta)")
+            .select("draft_id, live_url, published_at")
             .eq("site_id", siteId)
             .not("published_at", "is", null)
             .order("published_at", { ascending: false })
         ).data ?? []);
+  const versions = published.filter((v) => targets.has(urlKey(v.live_url ?? "") ?? ""));
+  const metas = versions.length === 0 ? [] : ((await dbAdmin().from("drafts").select("id, meta").eq("site_id", siteId).in("id", versions.map((v) => v.draft_id))).data ?? []);
+  const metaOf = new Map(metas.map((draft) => [draft.id, draft.meta]));
   return new Map(
     rows.map((row) => {
       const target = urlKey(row.opportunities?.target_ref ?? "");
       const earlier = versions.flatMap((v) =>
-        target === null || v.drafts === null || v.drafts.id === row.id || v.published_at === null || urlKey(v.live_url ?? "") !== target ? [] : [{ meta: v.drafts.meta, at: v.published_at }]
+        target === null || !metaOf.has(v.draft_id) || v.draft_id === row.id || v.published_at === null || urlKey(v.live_url ?? "") !== target ? [] : [{ meta: metaOf.get(v.draft_id), at: v.published_at }]
       );
       return [row.id, { bodyMd: row.body_md!, meta: row.meta, groundedFact: row.grounded_fact, writtenAt: row.created_at, earlier }] as const;
     })
@@ -352,9 +276,9 @@ export async function readCalendarFacts(a: {
 }): Promise<CalendarFacts> {
   const today = dayKeyOf(a.now, a.site.timeZone);
   // §9's facts are this month's; the rest are the site's.
-  const [[week, locale], [depth, stop], publishing] = await Promise.all([
+  const [[week, locale], depth, publishing] = await Promise.all([
     pageFacts(a.site.siteId),
-    siteFacts(a.site.siteId),
+    provenZero(a.site.siteId),
     readPublishingFacts({ siteId: a.site.siteId, month: a.month, today }),
   ]);
 
@@ -410,20 +334,11 @@ export async function readCalendarFacts(a: {
   return {
     timeZone: a.site.timeZone,
     now: a.now,
-    stop,
     drafts,
     // The search each spare targets, as a planned date's title is.
     spares: week.spares.flatMap((spare) => (spare.targetQuery === null ? [] : [spare.targetQuery])),
-    // The dated instruction and §11's stopped-work record are still other subsystems' rows. Empty
-    // here is what is true of them: neither is read, so neither is claimed.
-    instructions: {},
-    stoppedDays: [],
-    // §9's, read.
     heldDays: publishing.heldDays,
     ...(publishing.endings === undefined ? {} : { endings: publishing.endings }),
-    // §9's, read: what the site publishes to and whether it works, which decides the control a page
-    // waiting on it earns.
-    destination: publishing.destination,
     customerChangeHoldsPages: publishing.held,
     // A month whose §9 facts are unreadable states no supply either: the exhausted arm is a proven
     // claim and a depth read beside pages nobody could see is not one.

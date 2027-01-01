@@ -9,7 +9,7 @@
 import { SERP_TIMEOUT_SHARE } from "@/lib/config/constants";
 import { brandKeywords } from "@/lib/market/infer/demand";
 import type { MarketConclusion } from "@/lib/market/infer/types";
-import { measurePrompts, type PromptSample } from "@/lib/market/prompts/rate";
+import { rateOf, type PromptSample } from "@/lib/market/prompts/rate";
 
 export const HEALTH_CHECKS = ["brand_volume", "market_terms", "mention_rate", "serp_timeouts", "knowledge_base"] as const;
 
@@ -80,7 +80,7 @@ function marketTerms(market: MarketConclusion | null): HealthResult {
  *  that asks no prompts states no rate, and that is not a failure. */
 function mentionRate(samples: readonly PromptSample[] | null): HealthResult {
   if (samples === null) return result("mention_rate", [], "this pass asked no prompts");
-  const rate = measurePrompts(samples).rate;
+  const rate = rateOf(samples);
   const stated =
     rate !== null && rate.samples > 0 && [rate.low, rate.high].every(Number.isFinite) && rate.low <= rate.rate && rate.rate <= rate.high;
   if (rate === null || !stated) return result("mention_rate", ["no sample"], "no unbranded answer was read: no sample and no margin to state");

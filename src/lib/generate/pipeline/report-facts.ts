@@ -1,7 +1,7 @@
 // SPEC §7 — the report's measurements as business facts.
 //
 // What ReachKit measured about a site is a first-party fact about that
-// site: its score, which AI answers named it, which named a rival, and how
+// site: which AI answers named it, which named a rival, and how
 // the measurement was made. Until this issue none of it reached a brief;
 // the knowledge base was the site's own prose and nothing else.
 //
@@ -10,19 +10,18 @@
 // read as a page whose address is the report's own public address and
 // whose read date is the measurement's. Everything downstream is unchanged:
 // the passages are taken in turn with the site's pages, the customer can
-// switch one off on Settings › Your business, and the grounding rule
+// switch one off on a live page, and the grounding rule
 // re-verifies a recorded passage against this text word for word.
 //
 // **Only on a research page** (SPEC §7, amending 1163): *"Only on research pages."* A page built on
 // the site's own measurements is a research page, which aggregates them by design; every other type
-// would publish the customer's weakness ("0 of 12", "18/100"). `reportFactsAllowed` (in
+// would publish the customer's weakness ("0 of 12"). `reportFactsAllowed` (in
 // `report-scope.ts`, a leaf with no db) is the one place that decides it: the pack holds these
 // sentences only where it says so, and the numeral rule withholds their measurements from every
 // other page.
 //
 // **Only a complete report, and only what it measured.** A pass that
-// stopped early is not quoted, an unmeasured score yields no score
-// sentence, and a rival no answer cited yields no rival sentence. No figure
+// stopped early is not quoted, and a rival no answer cited yields no rival sentence. No figure
 // is estimated and no model is asked.
 import { MAX_RIVAL_FACTS } from "@/lib/config/constants";
 import { env } from "@/lib/config/env";
@@ -32,14 +31,7 @@ import type { CopyKey } from "@/lib/presentation/copy";
 import { copyIn } from "@/lib/presentation/copy/translated";
 import { ENGINE_LABEL } from "@/lib/presentation/engine-label";
 import { localeOfReport, readStoredReport, type StoredReport } from "@/lib/scan/report";
-
-const DAY = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
-
-/** "A", "A and B", "A, B and C". */
-function listed(names: readonly string[]): string {
-  if (names.length <= 1) return names.join("");
-  return `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
-}
+import { dayIn } from "../rules/when-said";
 
 /** The report's public address: where a reader can check the figure. */
 export function reportAddress(domain: string): string {
@@ -56,16 +48,8 @@ export function reportSentences(report: StoredReport): string[] {
   // A German site's own figures are stated in German, as its page is.
   const language = localeOfReport(report).language;
   const copy = (key: CopyKey, vars?: Record<string, string | number>): string => copyIn(language, key, vars);
-  const date =
-    language === "de"
-      ? new Intl.DateTimeFormat("de-DE", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(report.verdict.measuredAt))
-      : DAY.format(new Date(report.verdict.measuredAt));
+  const date = dayIn(language, new Date(report.verdict.measuredAt));
   const out: string[] = [];
-
-  const score = report.verdict.scoreAndBand;
-  if (score.kind !== "unmeasured") {
-    out.push(copy("fact.report.score", { domain, date, score: score.value.score }));
-  }
 
   const rows = report.aiAnswers?.rows ?? [];
   // A question counts once, over every engine that answered it.
@@ -96,7 +80,8 @@ export function reportSentences(report: StoredReport): string[] {
   );
   if (asked.length > 0) {
     const names = asked.map((engine) => copy(ENGINE_LABEL[engine]));
-    const engines = language === "en" ? listed(names) : new Intl.ListFormat(language, { type: "conjunction" }).format(names);
+    // Plain "en" adds a comma before "and".
+    const engines = new Intl.ListFormat(language === "en" ? "en-GB" : language, { type: "conjunction" }).format(names);
     out.push(copy("fact.report.method", { domain, date, engines }));
   }
   return out;

@@ -48,10 +48,24 @@ export const PAGE_COPY_DE = {
   "body.guides.heading": "Weitere Ratgeber von {publisher}",
 
   // Facts from the site's own measurement
-  "fact.report.score": "ReachKit hat {domain} am {date} gemessen und mit einem Auffindbarkeits-Score von {score} von 100 bewertet.",
   "fact.report.answers": "Am {date} nannten KI-Antworten {domain} bei {count} von {total} Käuferfragen, die sie in der Messung von ReachKit beantworteten.",
   "fact.report.rival": "Am {date} zitierten KI-Antworten {rival} bei {count} von {total} Käuferfragen, die sie in der Messung von {domain} durch ReachKit beantworteten.",
   "fact.report.method": "Für die Messung von {domain} am {date} hat ReachKit die zehn obersten Google-Ergebnisse und die Antworten von {engines} gelesen; Perplexity wird nicht gemessen.",
+
+  // The homepage we keep for a business with no website
+  "hosted.home.title": "{publisher} in {place}",
+  "hosted.home.reach": "So erreichen Sie uns",
+  "hosted.action.directions": "Route planen",
+  "hosted.home.address": "Adresse",
+  "hosted.home.area": "Unser Einsatzgebiet",
+  "hosted.home.hours": "Öffnungszeiten",
+  "hosted.home.offer.shop": "Unser Sortiment",
+  "hosted.home.offer.hospitality": "Das gibt es bei uns",
+  "hosted.home.offer.service": "Unsere Leistungen",
+  "hosted.home.offer.other": "Unser Angebot",
+  "hosted.home.asks": "Häufige Fragen",
+  "hosted.made.own": "Mit KI geschrieben, aus {facts} Fakten von {publisher}, und vor der Veröffentlichung geprüft.",
+  "hosted.made.own.one": "Mit KI geschrieben, aus einem Fakt von {publisher}, und vor der Veröffentlichung geprüft.",
 
   // The hosted blog
   "hosted.published": "veröffentlicht am {date} · von {publisher}",

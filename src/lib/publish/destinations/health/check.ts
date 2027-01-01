@@ -4,6 +4,7 @@
 import { siteEdgeOf, syncHostname, type HostnameCheck } from "../hosted/hostname";
 import { checkPublicDns, type PublicDns } from "../hosted/dns-check";
 import { httpsRead } from "@/lib/egress";
+import { isBareName } from "@/lib/market/homepage";
 import type { DestinationHealth, HealthReason } from "../../types";
 import { alertStillSecuring } from "./securing";
 import { isTestCustomer } from "@/lib/test-customer/mark";
@@ -49,7 +50,8 @@ async function hostedHealth(row: DestinationRecord): Promise<{ health: Destinati
   const synced = row.hostname_state === "live" ? null : await syncHostname({ destinationId: row.id, hostname: host });
   // A fresh live answer has just read DNS and HTTPS.
   if (synced?.asked === true && synced.state === "live") return { health: "ok", reason: null };
-  const dns = synced?.dns ?? (await checkPublicDns({ hostname: host, edge: await siteEdgeOf(row.site_id) }));
+  // A bought name has no record of the customer's, so its own answer decides.
+  const dns: PublicDns = synced?.dns ?? (isBareName(host) ? { state: "unknown" } : await checkPublicDns({ hostname: host, edge: await siteEdgeOf(row.site_id) }));
   if (synced === null || synced.state === "live") {
     if (dns.state === "not_yet" || dns.state === "points_elsewhere") return reason(dns.state === "not_yet" ? "dns_unset" : "dns_elsewhere");
     const https = await httpsRead(host);

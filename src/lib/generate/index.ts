@@ -14,7 +14,7 @@
 //   2. **context pack** — the knowledge base and the founder's answers, the
 //      market, the site's pages, its own passages and what the research step
 //      read (`pipeline/pack.ts`), inside the one `CAP_DRAFT` context;
-//   3–4. **write** and **check**, with the one fix call (`pipeline/index.ts`);
+//   3–4. **write** and **check** (`pipeline/index.ts`);
 //   5. **publish** is the publishing engine's, behind the veto window.
 //
 //   * a draft the checks stopped is skipped in one move (`stopPage`) and its
@@ -24,7 +24,7 @@
 //     topic's;
 //   * a short pack writes the planned page with what it holds.
 import { isTestCustomer } from "@/lib/test-customer/mark";
-import { committedWeek, plannedTopic } from "@/lib/opportunities/plan";
+import { plannedTopic } from "@/lib/opportunities/plan";
 import {
   opportunityById,
   pageForDay,
@@ -36,21 +36,23 @@ import type { StoredReport } from "@/lib/scan/report";
 import type { CostContext } from "@/lib/costs";
 import { ownLanguage } from "@/lib/locale/locales";
 import { MAX_AUTOMATIC_ATTEMPTS, PIPELINE } from "@/lib/config/constants";
+import { opportunityStore } from "@/lib/opportunities/store";
 import { pageTypeOf } from "@/lib/opportunities/page-type";
-import { heldByOlder, isNewPage, liveStanding, repeatsLivePage, type LiveAnswer } from "@/lib/opportunities/derive/same-question";
+import { isNewPage, liveStanding, repeatsLivePage, type LiveAnswer } from "@/lib/opportunities/derive/same-question";
 import { intentFor } from "@/lib/opportunities/intent";
 import { GAVE_UP, openDayCost } from "./cost";
 import { readRecordedRules, stops } from "./record";
 import { dayTypes, researchFor } from "./research-queue";
 import { dayInputs } from "./day-inputs";
 import type { LinkTarget } from "./links/select";
-import { generateDraft, type GenerateOutcome } from "./pipeline";
+import { generateDraft, targetSearches } from "./pipeline";
 import { pageAdds } from "./pipeline/adds";
 import { readPage } from "./pipeline/read-page";
 import { buildPack, readPack, type ContextPack, type PackMeasurements } from "./pipeline/pack";
-import { meetsStandard, researchedAs } from "./standard";
+import { researchedAs } from "./standard";
 import type { MarketResearch } from "./pipeline/research";
 import { localDay, siteZone } from "@/lib/scan/weekly/week";
+import { INTERRUPTED } from "@/lib/publish/record/needs-you";
 import { DraftDateTaken, PageStopped, generateStore, type LeftPage, type SiteFacts } from "./store";
 import { inTest } from "./test-draft";
 import { recentFacts, storedChanges } from "@/lib/hot/detect";
@@ -63,7 +65,6 @@ export { type ClaimVerdict } from "./claims/check";
 export { claimRecheckOutstanding, outstandingMatch } from "./claims/outstanding";
 
 export { type GenerateOutcome } from "./pipeline";
-export { type PipelineStep } from "./pipeline";
 export { type ContextPack } from "./pipeline/pack";
 export { type Template } from "./templates";
 export { PageStopped, type GenerateStore, type LeftPage } from "./store";
@@ -84,21 +85,16 @@ export type DayPageOutcome =
   /** The duplicate check gave no answer for a topic, and no other was left to write. */
   | { ok: false; because: "unread" }
   | { ok: false; because: "customer_stop"; cents?: number } // The customer stopped the page while it was written: nothing was saved. `cents`: what a topic with no row spent, which no draft names.
-  /** A page owed its fix whose row, site, report or topic is gone. */
-  | { ok: false; because: "no_draft" }
   | {
       ok: false;
       because: "rules";
       draftId: string | null;
-      /** Why it had no fix call, where the budget or the clock is why. */
-      stop?: Extract<GenerateOutcome, { reason: "rules" }>["stop"];
     }
   | { ok: false; because: "step_failed"; draftId: string | null; step: string; cents?: number }
   /** Its research is still on the vendor's queue: no row and no rest, and the next tick asks again. */
   | { ok: false; because: "research_pending" }
   /** A vendor refused the page's research or a model call for lack of credit. */
-  | { ok: false; because: "vendor_funds" }
-  | { ok: false; because: "fix_owed"; draftId: string }; // Its write step had no room for its fix call (`fixOwedPage`).
+  | { ok: false; because: "vendor_funds" };
 
 type NoPage = Extract<DayPageOutcome, { because: "no_site" | "no_scan" | "already_drafted" | "no_opportunity" | "unread" }>;
 
@@ -139,16 +135,8 @@ export async function decideDayPage(a: { siteId: string; publishDate: string; no
     unread ||= asked.answer === "unread";
     return asked.answer;
   };
-  // Before the pick, which would pass these over; it reads readiness again, so one freed here is taken.
-  const week = asks ? await committedWeek(a.siteId) : { days: [], spares: [] };
-  for (const topic of [...week.days.flatMap((day) => (day.date === a.publishDate ? [day.opportunity] : [])), ...week.spares]) {
-    if (topic.family === "fix" || passed.includes(topic.id) || (!topic.ready && topic.unreadyReason !== "destination_cannot_address")) continue;
-    if (heldByOlder(topic).length > 0) {
-      if ((await answerOf(topic)) === "apart") break;
-    } else if (topic.ready) break;
-  }
   for (;;) {
-    const next = inTest() ? (await plannedTopic(a.siteId, a.publishDate, a.now)).topic : await pageForDay(a.siteId, a.publishDate, a.now, passed);
+    const next = inTest() ? await plannedTopic(a.siteId, a.publishDate) : await pageForDay(a.siteId, a.publishDate, a.now, passed);
     if (next === null || late()) return { ok: false, because: unread ? "unread" : "no_opportunity" };
     const answer = asks && isNewPage(next) ? await answerOf(next) : "apart";
     if (answer === "apart") return { ok: true, opportunityId: next.id, cents };
@@ -181,8 +169,8 @@ export async function generateDayPage(a: {
   now?: Date;
   /** Set where it is not the attempt's first topic, so it has only what the date's cap has left (`openDayCost`). */
   further?: number | undefined;
-  /** The day's topic as `decideDayPage` chose it, where a step of its own did. */
-  opportunityId?: string;
+  /** The day's topic as `decideDayPage` chose it. */
+  opportunityId: string;
 }): Promise<DayPageOutcome> {
   const now = a.now ?? new Date();
   const startedAt = Date.now();
@@ -190,8 +178,7 @@ export async function generateDayPage(a: {
   if (!ready.ok) return ready;
   const { site, report } = ready;
 
-  // The week's page for the date, after a 0¢ check that it still stands — never a re-ranking of the open pool.
-  const opportunity = a.opportunityId === undefined ? await pageForDay(a.siteId, a.publishDate, now) : await opportunityById(a.opportunityId);
+  const opportunity = await opportunityById(a.opportunityId);
   if (opportunity === null) return { ok: false, because: "no_opportunity" };
 
   try {
@@ -201,7 +188,7 @@ export async function generateDayPage(a: {
       let outcome: DayPageOutcome;
       try {
         const stored = inTest() ? null : await (await import("@/lib/free-page/live")).draftOwed(page);
-        outcome = stored !== null ? { ok: true, draftId: stored } : isTestCustomer(site.domain) ? await (await import("@/lib/test-customer/stored")).storedPage(page) : await writePage({ ...page, attempts: MAX_AUTOMATIC_ATTEMPTS, startedAt, fixStep: "owe" }, own);
+        outcome = stored !== null ? { ok: true, draftId: stored } : isTestCustomer(site.domain) ? await (await import("@/lib/test-customer/stored")).storedPage(page) : await writePage({ ...page, attempts: MAX_AUTOMATIC_ATTEMPTS, startedAt }, own);
       } catch (error) {
         if (!(error instanceof PageStopped)) throw error;
         outcome = { ok: false, because: "customer_stop" };
@@ -241,16 +228,9 @@ export async function leftPages(siteIds: readonly string[], now: Date): Promise<
 export async function stopLeftPage(page: LeftPage, now: Date): Promise<void> {
   if (page.interrupted && page.scheduledFor !== null) {
     const site = await generateStore().siteFacts(page.siteId);
-    if (page.scheduledFor >= localDay(now, siteZone(site?.timeZone))) await (await import("@/lib/publish/daily")).reopenDraftDay(page.siteId, page.scheduledFor);
+    if (page.scheduledFor >= localDay(now, siteZone(site?.timeZone))) await (await import("@/lib/publish/daily")).reopenDraftDay(page.siteId, page.scheduledFor, page.why === INTERRUPTED ? undefined : page.why);
   }
   await stopPage(page.draftId, page.why, now);
-}
-
-/** A row's owed fix, written in the date's one cost context. Its one fix call is the pipeline's own. `now` is the run's due hour. */
-export async function writeFallback(page: PageInput, now: Date, further?: number): Promise<DayPageOutcome> {
-  const outcome = await openDayCost({ scanId: page.report.scanId, siteId: page.siteId, publishDate: page.publishDate, further }, (cost) => writePage({ ...page, attempts: 1 }, cost));
-  await settle(outcome, page.opportunity.id);
-  return outcome;
 }
 
 interface PageInput {
@@ -259,9 +239,6 @@ interface PageInput {
   report: StoredReport;
   opportunity: Opportunity;
   publishDate: string | null;
-  /** The date's row, where one is already written. */
-  draftId?: string;
-  fixStep?: "owe" | "owed"; // `GenerateInputs.fixStep`
 }
 
 /** A written draft queues its opportunity (SPEC §7); a test draft moves no topic. The row itself is ended by `stopPage`, in the caller's own step. */
@@ -298,24 +275,24 @@ async function writePage(a: PageInput & { attempts: number; startedAt?: number }
   const startedAt = a.startedAt ?? Date.now();
   const opportunity = a.opportunity;
 
-  const { ruleInputs, confirmed, locale, writingVoice, writingFor, category, linksFor, sitePages, facts, demoPhrases, livePages } = await dayInputs(a);
+  const { ruleInputs, confirmed, locale, writingVoice, writingFor, category, linksFor, sitePages, facts, demoPhrases, livePages, lasting } = await dayInputs(a);
 
   /** Stages 1 and 2 for one opportunity: its type, then its context pack. */
-  const packFor = async (o: Opportunity): Promise<{ pack: ContextPack; links: LinkTarget[]; adds: ReturnType<typeof pageAdds>; pending?: true } | null> => {
+  const packFor = async (o: Opportunity): Promise<{ topic: Opportunity; pack: ContextPack; links: LinkTarget[]; adds: ReturnType<typeof pageAdds>; unready?: "pending" | "lost" | "unsupported" } | null> => {
     // 1. Decide (code only): which of the seven types.
     // The commit's stored type stands; a row with none takes the type its cached research fills, read at 0¢.
-    const { type, own } = await dayTypes(a.siteId, o, new Date(), cost);
-    // A live page's edit whose version was never saved leaves its row open, and a day can be handed it.
+    const { type, own } = await dayTypes(a.siteId, o, cost);
+    // An update of a live page is written as no type.
     if (type === null) return null;
     const as = researchedAs(type, own);
     const links = linksFor(o).filter((link) => link.url !== o.targetRef);
     const previousResearch = type === "research" ? await previousResearchOf(a.siteId) : null;
     // SPEC §7: the stored market changes on its topic, read at 0¢; an unreadable store cites only the page's own event.
     const day = a.publishDate ?? new Date().toISOString().slice(0, 10), recent = recentFacts(o, await storedChanges(a.siteId, day).catch(() => []), day);
-    const packOf = (research: MarketResearch): ContextPack =>
+    const packOf = (topic: Opportunity, research: MarketResearch): ContextPack =>
       buildPack({
         type, ...(own === undefined ? {} : { own }),
-        opportunity: o,
+        opportunity: topic,
         site: ruleInputs,
         category,
         // The market the page is written for, and whether it is the site's own or the stored
@@ -337,35 +314,39 @@ async function writePage(a: PageInput & { attempts: number; startedAt?: number }
         now: new Date(),
         locale,
         livePages: livePages ?? [],
+        lasting,
       });
     // 2. Research, for the types that read public pages (`researchFor`).
     const market = await researchFor(cost, { ...a, o, type, as, own, locale, writingFor });
     // Each top result whole, from the ledger: a stored research row holds only its address, and no request carries its words.
     const adds = pageAdds(async () => {
-      const top = await Promise.all((market.topResults ?? []).map((page) => readPage(cost, page.url)));
+      const top = await Promise.all((market.topResults ?? []).map((url) => readPage(cost, url)));
       return { top: top.every((page) => page !== null) ? top : null, livePages, facts, knowledge: confirmed.profile?.knowledge, language: locale.language, spoken: ownLanguage(locale.country) };
     });
-    return { pack: packOf(market), links, adds, ...(market.pending === true ? { pending: true as const } : {}) };
+    // A page on the wider question its sources answer still answers the topic's own search, so the row keeps its target.
+    // The angle was the narrower question's promise.
+    const evidence = "angle" in o.evidence ? { ...o.evidence, angle: null } : o.evidence;
+    const topic = market.wider === undefined ? o : { ...o, targetQuery: market.wider.question, absorbedQueries: targetSearches(o), title: market.wider.title, evidence };
+    const unready = (["pending", "lost", "unsupported"] as const).find((why) => market[why] === true);
+    // Only a topic that is written takes the wider title.
+    if (market.wider !== undefined && unready === undefined && !inTest()) await opportunityStore().setEvidence(o.id, evidence, market.wider.title);
+    return { topic, pack: packOf(topic, market), links, adds, ...(unready === undefined ? {} : { unready }) };
   };
 
-  // One row for the date across every attempt.
-  let draftId = a.draftId;
-  // The pack is built once for an opportunity: a write call tried again is written from the pack
-  // the first one was.
-  const packs = new Map<string, Awaited<ReturnType<typeof packFor>>>();
+  const built = await packFor(opportunity);
+  // Research the vendor refused for credit is unmeasured, and no page is written from it.
+  if (cost.fundsRefused?.() === true) return { ok: false, because: "vendor_funds" };
+  if (built === null) return { ok: false, because: "step_failed", draftId: null, step: "pack" };
+  // Research still on the queue, or whose claims calls were all lost, is not measured: no row and no rest, and the topic is tried again.
+  if (built.unready === "pending") return { ok: false, because: "research_pending" };
+  if (built.unready === "lost") return { ok: false, because: "step_failed", draftId: null, step: "research" };
+  // No stored source supports an answer to its question, or to a wider one: the topic rests and the day takes the next.
+  if (built.unready === "unsupported") return { ok: false, because: "step_failed", draftId: null, step: "pack" };
   let retry: { shorter?: true } = {};
   for (let attempt = 1; ; attempt++) {
-    const key = `${opportunity.id}:${opportunity.type}`;
-    if (!packs.has(key)) packs.set(key, await packFor(opportunity));
-    // Research the vendor refused for credit is unmeasured, and no page is written from it.
-    if (cost.fundsRefused?.() === true) return { ok: false, because: "vendor_funds" };
-    const built = packs.get(key) ?? null;
-    if (built === null) return { ok: false, because: "step_failed", draftId: draftId ?? null, step: "pack" };
-    // A short pack whose search is still on the queue, or whose claims calls were all lost, is not measured: no row and no rest, and the topic is tried again.
-    if (meetsStandard({ pack: built.pack, pending: built.pending === true }).pending) return { ok: false, because: "research_pending" };
-    const last: GenerateOutcome = await generateDraft(cost, {
+    const last = await generateDraft(cost, {
       siteId: a.siteId,
-      opportunity,
+      opportunity: built.topic,
       scheduledFor: a.publishDate,
       site: ruleInputs,
       pack: built.pack,
@@ -374,30 +355,20 @@ async function writePage(a: PageInput & { attempts: number; startedAt?: number }
       links: built.links,
       demoPhrases,
       intent: intentFor({ query: opportunity.targetQuery, volume: opportunity.volume }, site.prompts ?? []),
-      startedAt,
-      ...(draftId === undefined ? {} : { draftId }), ...(a.fixStep === undefined ? {} : { fixStep: a.fixStep }), ...retry,
+      ...retry,
     });
-    if (last.draftId !== null) draftId = last.draftId;
     if (last.ok) return { ok: true, draftId: last.draftId };
     if (cost.fundsRefused?.() === true) return { ok: false, because: "vendor_funds" };
-    if ("owed" in last && last.draftId !== null) return { ok: false, because: "fix_owed", draftId: last.draftId };
-    if (last.reason === "rules") {
-      return { ok: false, because: "rules", draftId: draftId ?? null, ...(last.stop === undefined ? {} : { stop: last.stop }) };
-    }
+    if (last.reason === "rules") return { ok: false, because: "rules", draftId: last.draftId };
     // A write call that did not answer is tried once more, its one flag asking a page cut off at its cap for a shorter one,
     // never the same input again; a refused answer is not. The ceiling and the job's clock would stop it too.
-    if (last.step === "write" && last.answered !== true && attempt < a.attempts && !cost.capHit() && Date.now() - startedAt < PIPELINE.fixBeforeMs) {
+    if (last.answered !== true && attempt < a.attempts && !cost.capHit() && Date.now() - startedAt < PIPELINE.writeAgainBeforeMs) {
       retry = last.answered === "cut_off" ? { shorter: true } : {};
       continue;
     }
     // A step that did not run before any row was written leaves nothing to
     // rest: the opportunity stays open for the next evening.
-    return {
-      ok: false,
-      because: "step_failed",
-      draftId: draftId ?? null,
-      step: last.step,
-    };
+    return { ok: false, because: "step_failed", draftId: null, step: "write" };
   }
 }
 

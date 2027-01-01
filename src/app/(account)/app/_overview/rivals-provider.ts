@@ -1,9 +1,7 @@
 // SPEC §4 — the one read the Rivals tab makes of its own.
 //
 // The typed seam behind which this screen's counting cards and its table
-// sit, built exactly like `search-provider.ts` and `answers-provider.ts`
-// and for the same two reasons: the session decides which account, and no
-// module fetches for itself.
+// sit: the session decides which account, and no module fetches for itself.
 //
 // `rivals-store.ts` is imported **at the call**, never at the top: it
 // resolves `@/lib/db`, which parses the deployment's own bindings at module

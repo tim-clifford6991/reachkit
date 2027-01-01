@@ -109,7 +109,7 @@ export interface LifecycleStore {
 
   /** Ends every session the account holds — Supabase Auth's `admin.signOut(token, "global")` with
    * the asking session's own token. */
-  endSessions(userId: string, at: Date): Promise<Ok>;
+  endSessions(userId: string): Promise<Ok>;
 
   /** The churn list's row for this address, which the purge never removes. */
   keepChurnedContact(a: { email: string; name: string | null; at: Date }): Promise<Ok>;
@@ -125,7 +125,7 @@ export interface LifecycleStore {
     values: readonly string[];
   }): Promise<{ ok: true } | { ok: false; message: string }>;
 
-  /** Clears the link from each scan outside these sites to these scans, so a free correction or retry of one does not hold it. */
+  /** Clears the link from each scan outside these sites to these scans, so a retry of one does not hold it. */
   unlinkScans(a: { siteIds: readonly string[]; scanIds: readonly string[] }): Promise<{ ok: true } | { ok: false; message: string }>;
 
   /** The ids a purge needs to reach the rows that hang off them. Each domain's public report is stored as it reads now first, since it may rest on one of those rows. */
@@ -258,6 +258,11 @@ export function supabaseLifecycleStore(): LifecycleStore {
         }
         return { ok: true };
       }
+      if (a.table === "google_connections") {
+        const { disconnect } = await import("@/lib/google/connection");
+        for (const siteId of a.values) if (!(await disconnect(siteId, "all"))) return { ok: false, message: "a Google connection could not be deleted" };
+        return { ok: true };
+      }
       if (a.table === "site_profiles") {
         for (const domain of a.values) {
           const free = await dbAdmin().from("scans").select("id").eq("domain", domain).is("site_id", null).limit(1);
@@ -289,15 +294,13 @@ export function supabaseLifecycleStore(): LifecycleStore {
     },
 
     async unlinkScans(a) {
-      for (const column of ["supersedes_scan_id", "remeasure_of"]) {
-        for (let i = 0; i < a.scanIds.length; i += IDS_PER_DELETE) {
-          const { error } = await dbAdmin()
-            .from("scans")
-            .update({ [column]: null } as TablesUpdate<"scans">)
-            .in(column, a.scanIds.slice(i, i + IDS_PER_DELETE))
-            .or(`site_id.is.null,site_id.not.in.(${a.siteIds.join(",")})`);
-          if (error !== null) return { ok: false, message: error.message };
-        }
+      for (let i = 0; i < a.scanIds.length; i += IDS_PER_DELETE) {
+        const { error } = await dbAdmin()
+          .from("scans")
+          .update({ remeasure_of: null })
+          .in("remeasure_of", a.scanIds.slice(i, i + IDS_PER_DELETE))
+          .or(`site_id.is.null,site_id.not.in.(${a.siteIds.join(",")})`);
+        if (error !== null) return { ok: false, message: error.message };
       }
       return { ok: true };
     },

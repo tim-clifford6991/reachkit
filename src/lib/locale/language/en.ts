@@ -1,18 +1,11 @@
 // src/lib/locale/language/en.ts — English (SPEC §6). The US English words and templates.
 import { TITLE } from "@/lib/config/constants";
 import { EN_PROMPTS } from "./prompts/en";
+import { clean, lowerFirst } from "./text";
 import type { LanguagePack } from "./types";
 
 function sentenceCase(text: string): string {
   return text.charAt(0).toUpperCase() + text.slice(1);
-}
-
-function lowerFirst(text: string): string {
-  return /^[A-Z][a-z]/.test(text) ? text[0]!.toLowerCase() + text.slice(1) : text;
-}
-
-function clean(text: string): string {
-  return text.replace(/\s+/g, " ").trim().replace(/[.?!]+$/, "");
 }
 
 /** Whether the thing asked about, before its "for …" or "in …", is more than one: "ai tools for shops", not "service for shops". */
@@ -21,8 +14,7 @@ function many(thing: string): boolean {
 }
 
 /** The keyword shapes BUILD §6.7 step 4 names, plus the bare fallback that
- *  makes the template form total — every keyword has one, which is why a
- *  phrasing failure can never remove a question. */
+ *  makes the template form total: every keyword has one. */
 const QUESTIONS: ReadonlyArray<readonly [RegExp, (m: RegExpMatchArray) => string]> = Object.freeze([
   [/^best (.+)$/, (m) => `${many(m[1]!) ? "What are" : "What's"} the best ${m[1]}?`],
   [/^(.+?) (?:vs|versus) (.+)$/, (m) => `${sentenceCase(m[1] ?? "")} or ${m[2]} — which should I pick?`],
@@ -43,28 +35,6 @@ const CREDITS = [
 
 export const EN: LanguagePack = {
   language: "en",
-  machine: {
-    tells: [
-      { pattern: "this-matters", re: /\b(?:(?:why|here(?:'|’)s why) (?:this|it|that) matters|this matters|that matters because)\b/gi },
-      { pattern: "more-than", re: /\b(?:is|are|was) (?:far |much |so much )?more than (?:just )?(?:an? |the )?[^.!?;]{2,60}?[,;—–-]+\s*(?:it|they|this)(?:'|’)?(?: is|s| are|re)\b/gi },
-      { pattern: "less-more", re: /\bless (?:like |of |about )?[^.!?,;]{2,40}(?:,| and| —| –) (?:and )?more (?:like |of |about )?\b/gi },
-      { pattern: "looking-ahead", re: /\b(?:looking ahead|moving forward|going forward|in the years to come)\b/gi },
-      { pattern: "serves-as", re: /\b(?:serves?|stands?) as (?:an? |the )|\ba testament to\b/gi },
-    ],
-    avoid: [
-      '"this matters", "why it matters", "here\'s why"',
-      '"is more than a …, it is …"',
-      '"less X, more Y"',
-      '"not X, it\'s Y", "isn\'t just X — it\'s Y", "not only … but also"',
-      '"looking ahead", "moving forward"',
-      '"serves as", "stands as", "a testament to"',
-      'an ending that sums up: "in summary", "in conclusion", "ultimately", "the bottom line", "at the end of the day"',
-      'signposting: "let\'s dive in", "here\'s what you need to know", "in this guide", "it\'s worth noting", "when it comes to"',
-      '"delve", "tapestry", "landscape", "realm", "leverage", "seamless", "robust", "pivotal", "crucial", "elevate", "unlock", "empower", "harness", "streamline", "game-changer", "cutting-edge"',
-      "three items in a row where one or two would do",
-      "a label repeated down a list (\"— result:\", \"Why it matters:\")",
-    ],
-  },
   // The English words are where they always were, beside the code that
   // reads an address: every site may use them.
   pages: { paths: {}, headings: {} },
@@ -95,7 +65,6 @@ export const EN: LanguagePack = {
     homeSection: "(?:for )?(?:homeowners?|households?|consumers?|individuals?)(?: customers?)?|(?:residential|domestic)(?: [\\p{L}\\d]+)*",
     tradeBuyers: "business(?:es)?|b2b|saas|trade (?:customers?|accounts?|buyers?|prices?)|wholesale|offices?|workplaces?|companies|firms|commercial|corporate|agencies|startups?|founders?|teams|retailers|for (?:restaurants|cafes|cafés|hotels|landlords|schools)",
     homeBuyers: "homes?(?! (?:services?|care|improvement|builders?|office))|homeowners?|households?|consumers?|residential|domestic|famil(?:y|ies)|individuals",
-    agency: "agency|agencies|consultants?|consultancy|consultancies|consulting|services|service providers?|companies|firms?",
     wordSense: "synonyms?|antonyms?|another word|other words?|word for|words?|meaning|define|definition|pronounce|pronunciation|thesaurus|dictionary|crossword",
     appended: "and|plus|including|but|or|instead",
     addedOn: "also|too|instead|not just|not only|rather than|more than",

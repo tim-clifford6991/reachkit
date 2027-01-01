@@ -35,12 +35,11 @@ export const OFFERINGS = Object.freeze({
 } as const);
 
 /**
- * A market's search terms (SPEC §6). `MAX` is how many candidate terms, and `NEEDS` how many of the
- * buyer's needs around them, one keyword-overview call reads. Volumes move slowly, so those of a
- * market that still stands are read again only after `REFRESH_DAYS`. One pass buys the keyword rows
- * of at most `NEEDS_BOUGHT` needs, so all of them are read inside that window.
+ * A market's search terms (SPEC §6). `MAX` is how many terms a brief proposes and a market keeps, and
+ * `NEEDS` how many of the buyer's needs around them; one keyword-overview call reads them all. Volumes move slowly, so those of a
+ * market that still stands are read again only after `REFRESH_DAYS`.
  */
-export const MARKET_TERMS = Object.freeze({ MAX: 10, NEEDS: 8, NEEDS_BOUGHT: 2, REFRESH_DAYS: 30 } as const);
+export const MARKET_TERMS = Object.freeze({ MAX: 10, NEEDS: 8, REFRESH_DAYS: 30 } as const);
 
 /**
  * Rivals and comparison targets need search demand (SPEC §6). A brand is searched at `MIN_VOLUME`
@@ -99,25 +98,12 @@ export const TRACKED_PROMPTS = Object.freeze({
 export const TRACKED_QUESTIONS_MAX = 24 as const;             // SPEC §6
 export const PAGE_QUESTION_RETIRE_WEEKS = 8 as const;         // SPEC §6
 
-/**
- * How a page question's Google result is read (SPEC §6). A page is due on its
- * first Monday and in its `DUE_WEEKS`; until it is first seen its result is
- * read `DEPTH_MAX` deep in its `DEEP_WEEKS` and `DEPTH_MIN` deep in any other,
- * then `DEPTH_PAST` places past where it was last seen, never under
- * `DEPTH_MIN`. `CLIMBING` is the band of places a slot is
- * given to ahead of the other due pages, once the new pages have theirs.
- * `CONSOLE_MAX_AGE_D` is how old a page's stored
- * Search Console place may be to stand in for its paid read: the last weekly
- * reading, and a day for a pass that starts later in its day than the last.
- */
+/** Which pages' questions go first (SPEC §6). A page is due on its first Monday and in its `DUE_WEEKS`. `CLIMBING` is the band of places a slot
+ *  is given to ahead of the other due pages, once the new pages have theirs; one seen past it and up to `SEEN_TO` leads the rest. */
 export const PAGE_QUESTION_READ = Object.freeze({
   DUE_WEEKS: Object.freeze([0, 2, 4, 8] as const),
-  DEEP_WEEKS: Object.freeze([0, 4] as const),
-  DEPTH_MAX: 100,
-  DEPTH_MIN: 20,
-  DEPTH_PAST: 10,
   CLIMBING: Object.freeze({ from: 11, to: 30 }),
-  CONSOLE_MAX_AGE_D: 8,
+  SEEN_TO: 100,
 } as const);
 
 /** SPEC §6, right-sizing law: a target is offered only if it is winnable *for
@@ -157,24 +143,15 @@ export const RIVAL_SIZE_BANDS = Object.freeze({
  *  first pass therefore spends at most 28.8¢ on this, well inside
  *  `CAPS.DEEP_C`; every later pass re-reads the same domains inside the
  *  30-day rival window, where a cache hit is free. A candidate
- *  `TYPING_RESERVE_C` leaves no room for is recorded `unsized` with
+ *  `PRICING_RESERVE_C` leaves no room for is recorded `unsized` with
  *  `budget_reached`, never guessed at. */
 export const SERP_RIVAL_SIZING = Object.freeze({
   candidatesMax: 12,
 } as const);
 
-/** What a paid pass's measurement may not spend of its cap (SPEC §0): the
- *  stages stop at the cap less this, and the derivation after the stored
- *  report spends from it. Sized to reservations, since the cap checks
- *  reservations. A pass judges its topics out of the same cap after its
- *  report is stored. The peak is the fit judgement's one-attempt
- *  reservation (`INFERENCE_ATTEMPTS`): its input plus
- *  `INFERENCE_MAX_OUTPUT_TOKENS["topic-fit"]` at the Sonnet price, 5.1¢ of
- *  output, after the buyer searches have settled about 0.2¢.
- *  Eight covers a fit input, each search's top titles included, of up to
- *  about 12k tokens. The same-question call after it needs room the
- *  measurement left; without it, its searches are asked on their day. */
-export const TYPING_RESERVE_C = 8;
+/** What a paid pass's measurement may not spend of its cap (SPEC §0): the derivation after the stored report prices every
+ *  search nobody has priced, in one call of 1¢ and 0.01¢ a search. */
+export const PRICING_RESERVE_C = 3;
 
 /** SPEC §6 (a drafted default the owner may correct): how many of a site's rivals one weekly pass
  * sizes again. A sizing is kept 30 days, and a site's five rivals are usually first sized on one
@@ -182,14 +159,6 @@ export const TYPING_RESERVE_C = 8;
  * ordinary week. One a week keeps that room for the later steps; the others keep the size they
  * had, dated, until their week. A deep pass and a re-measure size every rival that is due. */
 export const WEEKLY_RIVAL_RESIZES = 1 as const;
-
-export const COHERENCE = Object.freeze({                    // BUILD §6.7 step 5
-  minMeasuredSearches: 3, shareDivisor: 4, minAppearances: 2,
-} as const);
-
-export const CORRECTION = Object.freeze({
-  retries: 1, offerMaxAgeDays: 7,
-} as const);
 
 // ── Rival derivation and the presence card — BUILD §6.6
 /** The price book's `RIVAL_SCORE` row: "top10Appearances + 2×aiCitations".
@@ -225,15 +194,19 @@ export const RANKED_PLACE_MAX = 20;
 export const EVIDENCE_BOUNDS = Object.freeze({
   pages: 12,
   pageChars: 900,
-  allPageChars: 7000,
+  /** The home page says most of what a business is, so it is sent further than the rest. */
+  homeChars: 5000,
+  allPageChars: 11_000,
   answers: 24,
   domainsPerAnswer: 10,
   excerptChars: 600,
   ownSearches: 25,
   topTens: 25,
-  listItems: 8,
   itemChars: 160,
 });
+
+/** The brief: how many bodies that set the industry's facts it names. */
+export const BRIEF = Object.freeze({ industry: 4 } as const);
 
 /** How many searches one judgement reads: the twelve and their runners-up. */
 export const JUDGED_SEARCHES_MAX = 24;
@@ -262,6 +235,3 @@ export const LANGUAGE_WORDS_TO_DECIDE = 12;
 /** A text of this many words is in none of our languages where fewer than this share are common words of one: English and
  *  German pages show 4.5% and more, menus and price lists too, and Dutch and Danish ones, which share a few, at most 3.1%. */
 export const OTHER_LANGUAGE = Object.freeze({ words: 100, share: 0.035 } as const);
-
-/** How far back a scan's stored page-question answers are read for the rivals they name. */
-export const PAGE_RIVALS_WINDOW_D = 28;

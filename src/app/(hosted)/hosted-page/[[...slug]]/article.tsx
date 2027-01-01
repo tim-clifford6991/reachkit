@@ -2,8 +2,8 @@
 // route reaches it.
 //
 // `hosted-live/[host]/[hour]/[slug]` answers the static string `articleDocument`
-// returns, cached per host and slug; it resolves that host here, through
-// `resolveHost`, so it never serves a page its host does not serve now.
+// returns, cached per host and slug, for the site it resolved the host to;
+// the draft screen draws the same article in its frame (`FramedArticle`).
 //
 // What the page holds and why is `page.tsx`'s header, beside this file.
 import type React from "react";
@@ -32,18 +32,18 @@ import {
 import {
   hostedIdentity,
   livePageBySlug,
-  retiredSlugsForSite,
+  type HostedAnswerRow,
   type HostedListing,
   type HostedPage,
 } from "@/lib/publish/destinations/hosted";
 import { slugOf } from "@/lib/publish/destinations/hosted/moved";
 import { unlinkedHere } from "@/lib/publish/render/anchor-guard";
-import { movedSlugsForSite } from "@/lib/publish/destinations/hosted/store";
 import { topicSimilarity } from "@/lib/known-content/similarity";
 import { Surface } from "@/ui/layout";
 import { hostedHtml } from "../../document";
-import { resolveHost } from "../../resolve-host";
-import { AboutCard, actionsOf, CompactAction, Glyph, HostedFooter, HostedHeader, INDEX_PATH, mainSiteOf, type HostedBusiness } from "./chrome";
+import type { HostDisposition } from "../../resolve-host";
+import { AboutCard, actionsOf, CompactAction, Glyph, HostedFooter, HostedHeader, indexPathOf, mainSiteOf, type HostedBusiness } from "./chrome";
+import { cutAtWord } from "@/lib/presentation/cut";
 import { bylineLine, datedLine } from "@/lib/publish/render/byline";
 import { withFaq, type FaqEntry } from "@/lib/publish/render/faq";
 import { isSourcesHeading, madeLine } from "@/lib/publish/render/made";
@@ -76,7 +76,7 @@ export interface Resolved {
 }
 
 /** The business a resolved host belongs to, as its pages draw it. */
-export async function businessOf(site: { siteId: string; domain: string }, written?: Locale): Promise<HostedBusiness> {
+export async function businessOf(site: { siteId: string; domain: string; host?: string }, written?: Locale): Promise<HostedBusiness> {
   // A page is read in the pair it was written for, the listing in its site's. Said here, where the
   // host is resolved, so the screen and its metadata both read it.
   const locale = written ?? (await siteLocale(site.siteId));
@@ -84,31 +84,22 @@ export async function businessOf(site: { siteId: string; domain: string }, writt
   return { ...(await hostedIdentity(site)), domain: site.domain };
 }
 
-/** The page this host serves at this slug now, with what its render draws beside it, or `null`. */
-async function loadArticle(host: string, slug: string): Promise<Resolved | null> {
-  const disposition = await resolveHost(host);
-  // Every other disposition is somebody else's answer, the 404 or the 410
-  // the article route gives. A host that could not be read is neither, so
-  // it throws rather than reading as none.
-  if (disposition.kind === "unavailable") throw new Error("hosted site read failed");
-  if (disposition.kind !== "site") return null;
+/** A site this host serves now. */
+type HostedSiteNow = Omit<Extract<HostDisposition, { kind: "site" }>, "kind">;
 
+/** The page this site serves at this slug now, with what its render draws beside it, or `null`. */
+async function loadArticle(site: HostedSiteNow, row: HostedAnswerRow, slug: string): Promise<Resolved | null> {
   // The sitemap's list, which the page and its related guides come from, and this page's body alone.
-  const found = await livePageBySlug(disposition.siteId, slug, disposition.host);
+  const found = await livePageBySlug(site.siteId, slug, site.host);
   if (found === null) return null;
-  const { page, others } = found;
   return {
-    page,
-    others,
-    business: await businessOf(disposition, page.locale),
-    retired: await retiredSlugsForSite(disposition.siteId),
-    moved: await movedSlugsForSite(disposition.siteId),
+    ...found,
+    business: await businessOf(site, found.page.locale),
+    ...row.links(),
     // Always the customer's own domain, and always the page's own address:
     // the store composed it from the host that resolved (`liveUrlOnHost`), so the canonical,
-    // the sitemap entry and §9's record are one string rather than three
-    // compositions that can disagree. There is no
-    // argument to it that yields a ReachKit address.
-    canonical: page.liveUrl,
+    // the sitemap entry and the recorded address are one string.
+    canonical: found.page.liveUrl,
   };
 }
 
@@ -125,17 +116,13 @@ function descriptionOf(page: HostedPage): string | undefined {
     (block): block is Extract<Block, { kind: "paragraph" }> => block.kind === "paragraph"
   );
   const text = first === undefined ? "" : inlineText(first.children).replace(/\s+/g, " ").trim();
-  if (text === "") return undefined;
-  if (text.length <= RESULT_DESCRIPTION_MAX) return text;
-  const cut = text.slice(0, RESULT_DESCRIPTION_MAX);
-  const space = cut.lastIndexOf(" ");
-  return `${(space > 0 ? cut.slice(0, space) : cut).trimEnd()}…`;
+  return text === "" ? undefined : cutAtWord(text, RESULT_DESCRIPTION_MAX);
 }
 
 /** `FAQPage` from the questions the page draws (SPEC §7), or nothing at all: `withFaq`'s pairs are
  * the visible text of the blocks the body renders, so the data states nothing the reader cannot
  * see. */
-function faqSchema(shown: readonly FaqEntry[], canonical: string): string | null {
+export function faqSchema(shown: readonly FaqEntry[], canonical: string): string | null {
   if (shown.length === 0) return null;
   return jsonLd({
     "@context": "https://schema.org",
@@ -188,7 +175,7 @@ const RELATED_GUIDES = 3;
 /** The site's other live pages closest to this one's topic, then newest —
  *  `others` is already newest first and the sort is stable. */
 function relatedGuides(page: HostedPage, others: readonly HostedListing[]): HostedListing[] {
-  const about = `${page.title} ${page.record.targetQuery}`;
+  const about = `${page.title} ${page.targetQuery}`;
   return others
     .map((other) => ({ other, score: topicSimilarity(about, other.title) }))
     .sort((a, b) => b.score - a.score)
@@ -226,17 +213,18 @@ function metaTags(tags: readonly MetaTag[]): React.ReactNode[] {
   );
 }
 
-/** The article's `<head>`: its own description, canonical, feed link and share tags; `hostedHtml` writes the title. */
-export function ArticleHead({ resolved }: { resolved: Resolved }): React.JSX.Element {
-  const { page, canonical, business } = resolved;
-  const description = descriptionOf(page);
-  const { openGraph: og, twitter } = shareTags({
-    canonical,
-    title: page.title,
-    description,
-    business,
-    image: shareImageUrl(originOf(canonical), page.slug, page.title),
-  });
+/** A route-drawn page's `<head>`: its own description, canonical, feed link and share tags; `hostedHtml` writes the title. */
+export function HeadTags(a: {
+  canonical: string;
+  title: string;
+  description: string | undefined;
+  business: HostedBusiness;
+  image: string;
+  /** What kind of page it is, and its dates where it has them. */
+  typed: readonly MetaTag[];
+}): React.JSX.Element {
+  const { canonical, description, business } = a;
+  const { openGraph: og, twitter } = shareTags(a);
   const robots = Object.entries(HEAD_SIGNALS.robots).map((pair) => pair.join(":")).join(", ");
   return (
     <>
@@ -260,9 +248,7 @@ export function ArticleHead({ resolved }: { resolved: Resolved }): React.JSX.Ele
           ["property", "og:image:height", String(image.height)],
           ["property", "og:image:alt", image.alt],
         ]),
-        ["property", "og:type", "article"],
-        ["property", "article:published_time", page.firstPublishedAt.toISOString()],
-        ["property", "article:modified_time", page.publishedAt.toISOString()],
+        ...a.typed,
         ["name", "twitter:card", twitter.card],
         ["name", "twitter:title", twitter.title],
         ["name", "twitter:description", twitter.description],
@@ -273,10 +259,29 @@ export function ArticleHead({ resolved }: { resolved: Resolved }): React.JSX.Ele
   );
 }
 
+/** The article's own head. */
+export function ArticleHead({ resolved }: { resolved: Resolved }): React.JSX.Element {
+  const { page, canonical, business } = resolved;
+  return (
+    <HeadTags
+      canonical={canonical}
+      title={page.title}
+      description={descriptionOf(page)}
+      business={business}
+      image={shareImageUrl(originOf(canonical), page.slug, page.title)}
+      typed={[
+        ["property", "og:type", "article"],
+        ["property", "article:published_time", page.firstPublishedAt.toISOString()],
+        ["property", "article:modified_time", page.publishedAt.toISOString()],
+      ]}
+    />
+  );
+}
+
 /** The cached article as its route answers it, or `null` where the host serves no such page now; a failed read throws. */
-export async function articleDocument(host: string, slug: string): Promise<string | null> {
+export async function articleDocument(site: HostedSiteNow, row: HostedAnswerRow, slug: string): Promise<string | null> {
   return readingIn(async () => {
-    const resolved = await loadArticle(host, slug);
+    const resolved = await loadArticle(site, row, slug);
     if (resolved === null) return null;
     return hostedHtml({
       lang: readerTag(),
@@ -304,7 +309,8 @@ function redrawn(href: string, canonical: string, moved: ReadonlyMap<string, str
   }
 }
 
-export function HostedArticle({ resolved }: { resolved: Resolved }): React.JSX.Element {
+/** `framed`: on the draft screen, which is no visit and has its own landmarks, and whose frame is never as wide as the page's two columns. */
+export function HostedArticle({ resolved, framed = false }: { resolved: Resolved; framed?: boolean }): React.JSX.Element {
   const { page, canonical, others, business } = resolved;
   // The one Markdown renderer (`markdown.ts`), which escapes every text node on the way out — so a
   // body cannot introduce markup and this string is safe to set as HTML by construction rather than
@@ -321,7 +327,10 @@ export function HostedArticle({ resolved }: { resolved: Resolved }): React.JSX.E
   // page that moved is drawn at its address now, so no link waits on a redirect.
   const levelled = withLinksMoved(
     withoutLinksTo(headingsUnderTitle(asked.blocks), (href, text) => unlinkedHere(href, text, { canonical, retired: resolved.retired, domain: business.domain })),
-    (href) => redrawn(href, canonical, resolved.moved, business.domain)
+    (href) => {
+      const to = redrawn(href, canonical, resolved.moved, business.domain);
+      return framed && to?.href === undefined ? null : to;
+    }
   );
   const offering = page.offering === true;
   const grounded = page.grounded;
@@ -368,8 +377,8 @@ export function HostedArticle({ resolved }: { resolved: Resolved }): React.JSX.E
   const cards = offering ? (page.carded ?? []).flatMap((heading) => sectionAt(blocks, heading) ?? []) : [];
   const cardOf = (i: number): number => cards.findIndex((card) => i >= card.from && i < card.to);
   const inserts: { after: number; node: React.ReactNode }[] = [
-    ...(stored && offering && answerAt >= 0 ? [{ after: answerAt, node: <AboutCard key="full" business={business} ping /> }] : []),
-    ...(compactAt >= 0 ? [{ after: compactAt, node: <CompactAction key="compact" business={business} ping /> }] : []),
+    ...(stored && offering && answerAt >= 0 ? [{ after: answerAt, node: <AboutCard key="full" business={business} ping={!framed} /> }] : []),
+    ...(compactAt >= 0 ? [{ after: compactAt, node: <CompactAction key="compact" business={business} ping={!framed} /> }] : []),
     ...whereParts,
     ...cards.flatMap((card) => [{ after: card.from - 1, node: null }, { after: card.to - 1, node: null }]).filter((split) => split.after >= 0),
   ].sort((a, b) => a.after - b.after);
@@ -398,7 +407,7 @@ export function HostedArticle({ resolved }: { resolved: Resolved }): React.JSX.E
   const listedContents = contentsOf(headings);
   const contents = offering ? [] : drawn === null || listedContents.length === 0 ? listedContents : [...listedContents, drawn];
   // SPEC §7: how the page was made, and the way to its sources.
-  const madeText = page.made === null ? null : madeLine({ counts: page.made, site: business.domain, say: copy });
+  const madeText = page.made === null ? null : madeLine({ counts: page.made, site: business.domain, ...(business.own === undefined ? {} : { publisher: business.name }), say: copy });
   // The space before the link is text, so the two sentences are two to a
   // reader that takes the page's words without its styles.
   const made = madeText === null || sources === undefined ? madeText : `${madeText} `;
@@ -426,6 +435,109 @@ export function HostedArticle({ resolved }: { resolved: Resolved }): React.JSX.E
     tag: readerTag(),
   };
 
+  const article = (
+    <article className="mx-auto w-full max-w-2xl min-w-0">
+      {page.publisher.category === null ? null : (
+        <span className="text-base-content/70 text-xs font-semibold tracking-wide uppercase">
+          {page.publisher.category}
+        </span>
+      )}
+      <h1 className="text-base-content my-3 text-4xl font-extrabold tracking-tight text-balance">
+        {page.heading ?? page.title}
+      </h1>
+      {/* SPEC §7: the text face, not mono. The byline setup recorded, else the business's name;
+          the day the address first carried a page, and the day it was last refreshed where it
+          has been; and the reading time. */}
+      {/* Owner R1: an offering page states its dates only. */}
+      <p className="text-base-content/70 text-sm">
+        <time dateTime={page.firstPublishedAt.toISOString().slice(0, 10)}>
+          {offering ? datedLine(dates) : bylineLine({ ...dates, byline: page.byline ?? business.name })}
+        </time>
+        {offering ? null : (
+          <span className="before:mx-1.5 before:content-['·']">
+            {copy("hosted.readingTime", { minutes: String(readingMinutes(page.bodyMd)) })}
+          </span>
+        )}
+      </p>
+      {made === null ? null : (
+        <p className="text-base-content/70 mt-2 text-sm wrap-anywhere">
+          {made}
+          {sources === undefined ? null : (
+            <a href={`#${sources.id}`} className="link">
+              {copy("hosted.made.sources")}
+            </a>
+          )}
+        </p>
+      )}
+
+      <hr className="border-base-300 my-6" />
+
+      {/* Below `lg` the table of contents is a block that opens: a
+          `<details>`, so it works with no script. */}
+      {contents.length === 0 ? null : (
+        <details className={`collapse-arrow border-base-300 collapse mb-6 border ${framed ? "" : "lg:hidden"}`}>
+          <summary className="collapse-title font-semibold">{tocLabel}</summary>
+          <nav className="collapse-content" aria-label={tocLabel}>
+            <Contents headings={contents} />
+          </nav>
+        </details>
+      )}
+
+      {/* The body, with §8's recorded passage marked where it is still
+          in the text. `markPassage` is the same call the draft screen
+          makes, so what the customer approved and what a visitor reads
+          are marked alike; a passage that no longer occurs marks
+          nothing rather than marking the nearest thing to it. */}
+      {/* SPEC §7: `prose` — the article typography `docs/DESIGN.md` admits for exactly this.
+          `max-w-none` because the column's measure is the article's already, and a second one
+          would narrow it again. */}
+      {bodyParts}
+      {/* The text face, not mono: it is a sentence, and the address
+          in it is a host and a path rather than a URL to copy. */}
+      {sourceLine === null ? null : (
+        <section className="prose prose-lg mt-8 max-w-none" aria-labelledby={drawn?.id}>
+          {drawn === null ? null : <h2 id={drawn.id}>{drawn.text}</h2>}
+          <p className="text-base-content/70 text-sm wrap-anywhere">
+            {sourceLine.href === null ? sourceLine.text : (
+              <a href={sourceLine.href} className="link">
+                {sourceLine.text}
+              </a>
+            )}
+          </p>
+        </section>
+      )}
+
+      <AboutCard business={business} author={offering ? null : pageAuthorOf(page.byline, business)} ping={!framed} />
+
+      {guides === "" ? null : <div dangerouslySetInnerHTML={{ __html: guides }} />}
+
+      {/* The site, the blog and the page. The list wraps, so a long
+          title folds under the other two instead of scrolling. */}
+      <nav className="breadcrumbs mt-10 overflow-visible text-sm" aria-label={copy("hosted.breadcrumb")}>
+        <ul className="flex-wrap whitespace-normal">
+          <li>
+            <a href={mainSiteOf(business)} className={TARGET}>{business.name}</a>
+          </li>
+          <li>
+            <a href={indexPathOf(business)} className={TARGET}>{copy("hosted.index.heading")}</a>
+          </li>
+          <li aria-current="page" className="text-base-content/70 min-w-0">
+            {page.title}
+          </li>
+        </ul>
+      </nav>
+    </article>
+  );
+  if (framed) {
+    return (
+      <div lang={readerLanguage()}>
+        <HostedHeader business={business} />
+        <div className="px-4 py-10">{article}</div>
+        <HostedFooter business={business} />
+      </div>
+    );
+  }
+
   return (
     <Surface
       arms={{
@@ -445,97 +557,7 @@ export function HostedArticle({ resolved }: { resolved: Resolved }): React.JSX.E
       <HostedHeader business={business} ping />
 
       <main lang={readerLanguage()} className="mx-auto w-full max-w-5xl px-4 py-10 lg:grid lg:grid-cols-[minmax(0,1fr)_14rem] lg:gap-10">
-        <article className="mx-auto w-full max-w-2xl min-w-0">
-          {page.publisher.category === null ? null : (
-            <span className="text-base-content/70 text-xs font-semibold tracking-wide uppercase">
-              {page.publisher.category}
-            </span>
-          )}
-          <h1 className="text-base-content my-3 text-4xl font-extrabold tracking-tight text-balance">
-            {page.heading ?? page.title}
-          </h1>
-          {/* SPEC §7: the text face, not mono. The byline setup recorded, else the business's name;
-              the day the address first carried a page, and the day it was last refreshed where it
-              has been; and the reading time. */}
-          {/* Owner R1: an offering page states its dates only. */}
-          <p className="text-base-content/70 text-sm">
-            <time dateTime={page.firstPublishedAt.toISOString().slice(0, 10)}>
-              {offering ? datedLine(dates) : bylineLine({ ...dates, byline: page.byline ?? business.name })}
-            </time>
-            {offering ? null : (
-              <span className="before:mx-1.5 before:content-['·']">
-                {copy("hosted.readingTime", { minutes: String(readingMinutes(page.bodyMd)) })}
-              </span>
-            )}
-          </p>
-          {made === null ? null : (
-            <p className="text-base-content/70 mt-2 text-sm wrap-anywhere">
-              {made}
-              {sources === undefined ? null : (
-                <a href={`#${sources.id}`} className="link">
-                  {copy("hosted.made.sources")}
-                </a>
-              )}
-            </p>
-          )}
-
-          <hr className="border-base-300 my-6" />
-
-          {/* Below `lg` the table of contents is a block that opens: a
-              `<details>`, so it works with no script. */}
-          {contents.length === 0 ? null : (
-            <details className="collapse-arrow border-base-300 collapse mb-6 border lg:hidden">
-              <summary className="collapse-title font-semibold">{tocLabel}</summary>
-              <nav className="collapse-content" aria-label={tocLabel}>
-                <Contents headings={contents} />
-              </nav>
-            </details>
-          )}
-
-          {/* The body, with §8's recorded passage marked where it is still
-              in the text. `markPassage` is the same call the draft screen
-              makes, so what the customer approved and what a visitor reads
-              are marked alike; a passage that no longer occurs marks
-              nothing rather than marking the nearest thing to it. */}
-          {/* SPEC §7: `prose` — the article typography `docs/DESIGN.md` admits for exactly this.
-              `max-w-none` because the column's measure is the article's already, and a second one
-              would narrow it again. */}
-          {bodyParts}
-          {/* The text face, not mono: it is a sentence, and the address
-              in it is a host and a path rather than a URL to copy. */}
-          {sourceLine === null ? null : (
-            <section className="prose prose-lg mt-8 max-w-none" aria-labelledby={drawn?.id}>
-              {drawn === null ? null : <h2 id={drawn.id}>{drawn.text}</h2>}
-              <p className="text-base-content/70 text-sm wrap-anywhere">
-                {sourceLine.href === null ? sourceLine.text : (
-                  <a href={sourceLine.href} className="link">
-                    {sourceLine.text}
-                  </a>
-                )}
-              </p>
-            </section>
-          )}
-
-          <AboutCard business={business} author={offering ? null : pageAuthorOf(page.byline, business)} ping />
-
-          {guides === "" ? null : <div dangerouslySetInnerHTML={{ __html: guides }} />}
-
-          {/* The site, the blog and the page. The list wraps, so a long
-              title folds under the other two instead of scrolling. */}
-          <nav className="breadcrumbs mt-10 overflow-visible text-sm" aria-label={copy("hosted.breadcrumb")}>
-            <ul className="flex-wrap whitespace-normal">
-              <li>
-                <a href={mainSiteOf(business)} className={TARGET}>{business.name}</a>
-              </li>
-              <li>
-                <a href={INDEX_PATH} className={TARGET}>{copy("hosted.index.heading")}</a>
-              </li>
-              <li aria-current="page" className="text-base-content/70 min-w-0">
-                {page.title}
-              </li>
-            </ul>
-          </nav>
-        </article>
+        {article}
 
         {contents.length === 0 ? null : (
           <nav className="sticky top-6 hidden self-start lg:block" aria-label={tocLabel}>

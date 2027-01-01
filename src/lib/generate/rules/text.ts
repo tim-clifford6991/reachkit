@@ -235,8 +235,25 @@ export function blocksOf(markdown: string): TextBlock[] {
   }));
 }
 
+/** A line of a table. */
+export const TABLE_ROW_RE = /^[ \t]*\|.*\|[ \t]*$/;
+/** The block markers a sentence edit keeps: a quote, a heading, a list item. */
+export const MARKER_RE = /^[ \t]*(?:>[ \t]?|#{1,6}[ \t]+|(?:[-*+]|\d+[.)])[ \t]+)/;
+
+export interface Edit { from: number; to: number; text: string }
+
+/** `markdown` with each span replaced, and no blank lines left where one went. */
+export function applyEdits(markdown: string, edits: readonly Edit[]): string {
+  let out = markdown;
+  for (const edit of [...edits].sort((x, y) => y.from - x.from)) {
+    out = out.slice(0, edit.from) + edit.text + out.slice(edit.to);
+  }
+  return out.replace(/\n{3,}/g, "\n\n").replace(/^\n+/, "");
+}
+
 const HEADING_LINE_RE = /^[ \t]*#{1,6}[ \t]+/;
-const LIST_ITEM_RE = /^[ \t]*(?:[-*+]|\d+[.)])[ \t]+/;
+/** A list item's marker. */
+export const LIST_ITEM_RE = /^[ \t]*(?:[-*+]|\d+[.)])[ \t]+/;
 
 /** The words of every heading in the draft, in document order. */
 export function headingsOf(markdown: string): string[] {

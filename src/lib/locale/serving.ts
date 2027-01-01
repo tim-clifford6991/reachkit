@@ -10,7 +10,7 @@
 //
 // Pure: it reads the text it is handed. No fetch, no model call, no clock.
 import type { Place } from "./locales";
-import { folded, namesPlace, type PlaceSignals, type ServingEvidence } from "./place";
+import { folded, forms, namesPlace, type PlaceSignals, type ServingEvidence } from "./place";
 
 /** One page of the site, as the crawl read it. */
 export interface ServingPage {
@@ -83,8 +83,7 @@ function isService(word: string, roots: readonly string[]): boolean {
 /** The place's spellings, each as the words it is written in; and as a
  *  German adjective ("Düsseldorfer"). */
 function placeForms(place: Place): string[][] {
-  const written = folded(place.name.replace(/ä/gi, "ae").replace(/ö/gi, "oe").replace(/ü/gi, "ue"));
-  return [...new Set([folded(place.name), written])].filter((form) => form.length >= 2).map((form) => form.split(" "));
+  return forms(place).map((form) => form.split(" "));
 }
 
 /** Where each naming of the place starts and ends in a page's words. One

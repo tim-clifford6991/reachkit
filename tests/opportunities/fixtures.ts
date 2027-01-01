@@ -10,7 +10,7 @@ import type { StoredReport } from "../../src/lib/scan/report";
 import type { ReportSections } from "../../src/lib/scan/store";
 import { answersSectionOf } from "../../src/lib/scan/sections";
 import { buildAiAnswersCard } from "../../src/lib/market/questions/matrix";
-import type { Question } from "../../src/lib/market/questions/phrase";
+import type { Question } from "../../src/lib/market/questions/template";
 import type { SelectedSearch } from "../../src/lib/market/questions/select";
 import { measured, unmeasured, type Measured } from "../../src/lib/measure/measured";
 import type { RankedCounts } from "../../src/lib/opportunities/winnability/counts";
@@ -38,7 +38,6 @@ export function question(over: Partial<Question> = {}): Question {
     id: "q1",
     text: "What's the best user onboarding software?",
     search: search(),
-    phrasing: "template",
     ...over,
   };
 }

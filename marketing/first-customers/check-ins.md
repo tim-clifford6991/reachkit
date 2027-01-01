@@ -1,20 +1,20 @@
 # R12: Day-14 and day-30 check-ins and the referral ask
 
-**Audience:** a founder-place holder (one of the first 20 customers to start by 23:59 UTC on 31 Dec
-2026), 14 and 30 days after paying. The check-ins are a founder's extra ("Founder Check-ins",
+**Audience:** a founder-place holder (one of the first 20 customers to start by 23:59 UTC on 15 Jan
+2027), 14 and 30 days after paying. The check-ins are a founder's extra ("Founder Check-ins",
 `offer.extras.checkins.*`, `src/lib/presentation/copy/keys/offer.ts:140-142`; due dates from
 `founderDates`, `OFFER_CHECKIN_DAYS` = 14 and 30). **Message:** "Here's what went live
 on your site, and I'm here." **Call to action:** day 14, reply with one thing to change; day 30,
-introduce one owner who should see their own report. Sent by the owner, one to one (WhatsApp,
+introduce one owner who should see a page written for them. Sent by the owner, one to one (WhatsApp,
 LinkedIn or email, whichever they used to reach you).
 
 Reviewed by customer-success on #2693; its changes are applied here (#2698).
 
 ## Owner to do
 
-- [ ] Before each message, open `/app/review` (owner only) and the customer's live pages, and fill
+- [ ] Before each message, run the query below, open the customer's live pages, and fill
       the braces with what they show. If a number isn't there, use the "nothing measured yet"
-      variant. Never estimate, and never quote a number `/app/review` doesn't show.
+      variant. Never estimate, and never quote a number the query doesn't show.
 - [ ] Send day 14 on the first weekday after a Monday email, on or after day 14, so your numbers
       match the email they last read.
 - [ ] Ask for a quote only with their written yes to use it, and say where it will appear. A quote
@@ -24,19 +24,24 @@ Reviewed by customer-success on #2693; its changes are applied here (#2698).
 
 ## Where to read their numbers (owner only, never in a public post)
 
-You cannot open a customer's own `/app` (Overview, Google, AI or Competitors tabs): only
-`/app/costs` and `/app/review` let the owner in (`src/app/(account)/app/review/page.tsx:18`). So read
-only these:
+You cannot open a customer's own `/app` (Overview, Google, AI or Competitors tabs). Read only what this
+query gives, in the Supabase SQL editor, with their domain in the first line, and each page at its own link:
 
-| Number | Where | Evidence |
-|---|---|---|
-| Pages live, with links | `/app/review` › Pages | `review.tab.pages` (`src/lib/presentation/copy/keys/review.ts:14`) |
-| Pages planned this week | `/app/review` › Week | `review.tab.week` (`review.ts:13`) |
-| Each page's reading | `/app/review` › Pages label: *Too early*, *Climbing*, *Working*, *Not moving* or *not measured* | `review.label.*` (`review.ts:42–46`) |
-| The page itself | Open `{label}.{domain}/…` | — |
+```sql
+with their as (select id from sites where domain = 'their-domain.com')
+select p.published_at::date as live_since, d.title, p.live_url,
+       p.search_reading->'place'->>'value' as google_place, null::date as planned_for
+  from publications p join drafts d on d.id = p.draft_id
+ where p.site_id in (select id from their) and p.published_at is not null and p.live_url is not null and p.unpublished_at is null
+union all
+select null, title, null, null, planned_for
+  from opportunities where site_id in (select id from their) and planned_for >= current_date
+ order by live_since, planned_for;
+```
 
-`/app/review` has no "found by Google", "in results" or "first page" count, so these messages never
-say one. *Too early* is the honest state in week 2; it never reads as failure.
+A row with a link is a live page; one with `planned_for` is still to come. `google_place` is this week's place for the
+page's own search, empty where Google showed none or nothing is measured yet. Empty is the honest state in week 2; it never reads as
+failure, and these messages never say "first page".
 
 ---
 
@@ -49,7 +54,7 @@ say one. *Too early* is the honest state in week 2; it never reads as failure.
 > So far {n} pages are live on {label}.{domain}, and {m} more are planned this week. The one I'd
 > read first: "{page title}" ({link}).
 >
-> {Where every label is *Too early* or *not measured*: "Pages go live in week 1. Google takes
+> {Where every `google_place` is empty: "Pages go live in week 1. Google takes
 > weeks to months; each Monday email shows how your pages are doing."}
 >
 > One question: is there anything in the pages that doesn't sound like you? Tell me and I'll show
@@ -72,14 +77,14 @@ Stopping a page also keeps that topic away for four weeks (`TOPIC_REST_DAYS` = 2
 **Goal:** a referral (a lead getter, Hormozi) and, if they offer it, a quote.
 
 > Hi {name}, a month of ReachKit today. {n} pages are live on your site now. {Only where
-> `/app/review` labels them so: "{w} of them are already Working in Google."} {Otherwise: "Pages go
+> `google_place` is 20 or better: "{w} of them are already Working in Google."} {Otherwise: "Pages go
 > live in week 1. Google takes weeks to months; each Monday email shows how your pages are doing."}
 >
 > Thanks for being one of the first. A quick favour: who else do you know who owns a business
 > website and never has time for marketing? Could you send them this link, or introduce us:
-> https://reachkit.app/?ref=referral {Only until 23:59 UTC on 31 Dec 2026: "If they start by
-> 31 Dec, they get the launch price too."} {After that: "They can run the free scan on their own
-> site and see what you saw."}
+> https://reachkit.app/?ref=referral {Only until 23:59 UTC on 15 Jan 2027: "If they start by
+> 15 Jan, they get the launch price too."} {After that: "ReachKit writes their first page
+> free, so they can read it before paying."}
 
 **If they say something good**, ask once:
 
@@ -113,16 +118,16 @@ Evidence: `landing.faq.stop.short` (`report.ts:678`); Terms §4 and §6 (`legal.
 `src/lib/account/billing/hosting-notices.ts`. Apart from the first payment's 30-Day Worth-It Guarantee,
 payments aren't refunded unless the law requires it (Terms §4). A launch customer who cancels and
 later restarts pays the price current then, so say it if they ask: "Cancel and come back after
-31 Dec, and it's €79." (Terms §4 *Launch price lock*).
+15 Jan, and it's €79." (Terms §4 *Launch price lock*).
 
 ## The referral itself
 
 | Step | What |
 |---|---|
 | They want to refer someone | Thank them. An introduction (a message to both of you) or the link `https://reachkit.app/?ref=referral` works best. If they give you a name instead, ask: "Can I say you sent me?" |
-| You write to the person | Warm opener (`scripts.md` §1), first line: "{customer} said you might like this." Link with `?ref=referral` |
-| The person runs a scan | Same path as everyone: walkthrough, offer, call |
-| They pay | Tell the customer who referred them: "{name} joined, thank you." No reward exists: one plan, no credits or add-ons (SPEC §1 *One plan*; D6 defers any partner or affiliate scheme). Until 23:59 UTC on 31 Dec 2026 they lock in €49 a month like everyone else, and get a founder place if one is left |
+| You write to the person | First line: "{customer} said you might like this." Link with `?ref=referral` |
+| The person gets their free first page | Same path as everyone: the page, the offer, the call |
+| They pay | Tell the customer who referred them: "{name} joined, thank you." No reward exists: one plan, no credits or add-ons (SPEC §1 *One plan*; D6 defers any partner or affiliate scheme). Until 23:59 UTC on 15 Jan 2027 they lock in €49 a month like everyone else, and get a founder place if one is left |
 
 ## What to measure
 
@@ -130,8 +135,5 @@ later restarts pays the price current then, so say it if they ask: "Cancel and c
 |---|---|
 | Day 14 sent on time | Private tracker |
 | Still paying at day 30 | `paid` event exists; renewal is in Stripe |
-| Pages live by day 30 | `/app/review` › Pages; `draft_published` events for their site |
-| Referred people who scanned and paid | `?ref=referral` is stored with the scan (#2692; `docs/RUNBOOK.md` §8 queries), and by hand: `heard_from` = "referral: {customer}" in the tracker |
-
-The three analytics events are `scan_started`, `paid` and `draft_published`
-(`src/lib/analytics/index.ts:35`). A fourth event is an owner ruling; none is asked for here.
+| Pages live by day 30 | The query above; `draft_published` events for their site |
+| Referred people who asked for a page and paid | `?ref=referral` is stored with the free page (`docs/RUNBOOK.md` §8 queries), and by hand: `heard_from` = "referral: {customer}" in the tracker |

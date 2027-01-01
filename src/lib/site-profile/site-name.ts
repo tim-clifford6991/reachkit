@@ -2,11 +2,7 @@
 //
 // The company's name: its brand, never its page title's tagline.
 //
-// **Why this is not the model's job on the free path.** The profile is built in the free scan, and
-// the free pass's inference budget is spent: two Haiku calls already hold half the invocation the
-// platform allows it (`INFERENCE_TIMEOUT_MS`). A site's name is not an inference anyway — it is a
-// value the site publishes about itself. So it is read, not asked for, and a free scan stores a
-// name like every other page fact.
+// It is a value the site publishes about itself, so it is read, never asked for.
 //
 // **The sources, in the order a site means them.** `og:site_name`, then
 // `application-name`, then the `name` of the Organization or WebSite its
@@ -40,7 +36,7 @@
 // Deterministic and total: any string answers, and a document that names
 // itself nowhere answers `null` rather than a guess.
 import { domainToUnicode } from "node:url";
-import { parseMarkup } from "@/lib/markup";
+import { jsonLdOf, parseMarkup } from "@/lib/markup";
 import { parse as pslParse } from "psl";
 import { isProtectionName } from "@/lib/measure/challenge";
 import { isPlaceholder } from "@/lib/measure/placeholder";
@@ -227,20 +223,6 @@ export function storedSiteName(row: { domain: string; site_name: string | null }
   return brandName([row.site_name], row.domain, [homeTitle]);
 }
 
-/**
- * The name the re-score writes over a stored one: the name the row reads as, where the column still
- * holds something else — a whole page title, a call to action, a placeholder or a protection page's
- * name. `null` where the stored name already reads as itself.
- */
-export function rewrittenSiteName(
-  row: { domain: string; site_name: string | null },
-  homeTitle?: string | null,
-): { from: string; to: string | null } | null {
-  if (row.site_name === null) return null;
-  const to = storedSiteName(row, homeTitle);
-  return to === row.site_name ? null : { from: row.site_name, to };
-}
-
 function schemaNames(node: unknown, found: string[]): void {
   if (Array.isArray(node)) {
     for (const item of node) schemaNames(item, found);
@@ -269,13 +251,7 @@ export function publishedNames(html: string): string[] {
   if (root === null) return [];
   const meta = (selector: string) => root.querySelectorAll(selector).map((element) => element.getAttribute("content") ?? "");
   const schema: string[] = [];
-  for (const script of root.querySelectorAll('script[type="application/ld+json"]')) {
-    try {
-      schemaNames(JSON.parse(script.rawText), schema);
-    } catch {
-      // A schema that is not JSON says nothing.
-    }
-  }
+  schemaNames(jsonLdOf(root), schema);
   return [
     ...meta('meta[property="og:site_name"], meta[name="og:site_name"]'),
     ...meta('meta[name="application-name"]'),

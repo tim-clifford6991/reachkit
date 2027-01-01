@@ -22,7 +22,7 @@ import type { HostedListing } from "@/lib/publish/destinations/hosted";
 import { speaksAsBusiness } from "@/lib/publish/destinations/hosted/page-fields";
 import { Surface } from "@/ui/layout";
 import { readingMinutes } from "./body";
-import { AboutCard, BusinessLine, Glyph, HostedFooter, HostedHeader, type HostedBusiness } from "./chrome";
+import { AboutCard, BusinessLine, Glyph, HostedFooter, HostedHeader, indexPathOf, type HostedBusiness } from "./chrome";
 import { TARGET, indexHref, writeDate } from "./present";
 import { blogSchema } from "./seo";
 
@@ -190,6 +190,24 @@ function CardTitle({ page, lead = false, className }: { page: IndexedPage; lead?
   );
 }
 
+/** One card a guide; the homepage draws its newest the same way. */
+export function GuideCards({ pages }: { pages: readonly IndexedPage[] }): React.JSX.Element {
+  return (
+    <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      {pages.map((entry) => (
+        <li key={entry.publicationId} className="card card-border bg-base-100">
+          <div className="card-body gap-2 p-5">
+            <CardMeta page={entry} />
+            <CardTitle page={entry} className="text-base font-bold" />
+            {entry.description === null ? null : <p className="text-base-content/80 line-clamp-3 text-sm">{entry.description}</p>}
+            <p className="text-base-content mt-auto grow-0 pt-2 text-sm font-semibold">{copy("hosted.index.read")}</p>
+          </div>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 /** The three newest: the newest large with its description and a button, the next two compact beside it. */
 function Featured({ pages }: { pages: readonly IndexedPage[] }): React.JSX.Element {
   const [lead, ...next] = pages;
@@ -225,11 +243,11 @@ function Featured({ pages }: { pages: readonly IndexedPage[] }): React.JSX.Eleme
 }
 
 /** Previous, the numbers and Next; on a phone only the current number sits between the two. */
-function Paging({ query, current, count }: { query: string; current: number; count: number }): React.JSX.Element {
+function Paging({ query, current, count, root }: { query: string; current: number; count: number; root: string }): React.JSX.Element {
   return (
     <nav className="join mx-auto mt-10 flex w-fit" aria-label={copy("hosted.index.pages")}>
       {current === 1 ? null : (
-        <a href={indexHref(query, current - 1)} rel="prev" className="btn btn-outline join-item">
+        <a href={indexHref(query, current - 1, root)} rel="prev" className="btn btn-outline join-item">
           {copy("hosted.index.newer")}
         </a>
       )}
@@ -240,7 +258,7 @@ function Paging({ query, current, count }: { query: string; current: number; cou
         ) : (
           <a
             key={n}
-            href={indexHref(query, n)}
+            href={indexHref(query, n, root)}
             aria-label={copy("hosted.index.page", { page: String(n) })}
             aria-current={n === current ? "page" : undefined}
             className={`btn join-item min-w-11 ${n === current ? FILLED : "btn-outline hidden sm:inline-flex"}`}
@@ -250,7 +268,7 @@ function Paging({ query, current, count }: { query: string; current: number; cou
         )
       )}
       {current === count ? null : (
-        <a href={indexHref(query, current + 1)} rel="next" className="btn btn-outline join-item">
+        <a href={indexHref(query, current + 1, root)} rel="next" className="btn btn-outline join-item">
           {copy("hosted.index.older")}
         </a>
       )}
@@ -317,7 +335,7 @@ export function HostedIndex({
             {copy("hosted.index.title", { publisher: business.name })}
           </h1>
           <BusinessLine business={business} line={openingLine(business)} className="text-base-content/70 max-w-2xl text-lg" />
-          <form method="get" action="/" role="search" className="mt-5 w-full max-w-2xl">
+          <form method="get" action={indexPathOf(business)} role="search" className="mt-5 w-full max-w-2xl">
             <label htmlFor="q" className="sr-only">
               {label}
             </label>
@@ -345,22 +363,11 @@ export function HostedIndex({
                   <h2 id="articles" className="mb-4 text-xl font-bold tracking-tight">
                     {heading}
                   </h2>
-                  <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                    {grid.map((entry) => (
-                      <li key={entry.publicationId} className="card card-border bg-base-100">
-                        <div className="card-body gap-2 p-5">
-                          <CardMeta page={entry} />
-                          <CardTitle page={entry} className="text-base font-bold" />
-                          {entry.description === null ? null : <p className="text-base-content/80 line-clamp-3 text-sm">{entry.description}</p>}
-                          <p className="text-base-content mt-auto grow-0 pt-2 text-sm font-semibold">{copy("hosted.index.read")}</p>
-                        </div>
-                      </li>
-                    ))}
-                  </ul>
+                  <GuideCards pages={grid} />
                 </section>
               )}
 
-              {pageCount === 1 ? null : <Paging query={query} current={current} count={pageCount} />}
+              {pageCount === 1 ? null : <Paging query={query} current={current} count={pageCount} root={indexPathOf(business)} />}
 
               {/* With twelve or fewer, page 1 already links every guide; a search is a list of matches. */}
               {query === "" && pages.length > INDEX_PAGE_SIZE ? <AllGuides pages={pages} /> : null}

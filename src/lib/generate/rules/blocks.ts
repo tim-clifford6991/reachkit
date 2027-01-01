@@ -1,31 +1,21 @@
 // SPEC §7 (*What every page carries*, *Blocks*) — the one structure rule, `required_blocks`.
 //
-// The hard rules are "to guard the content for obvious violations, and sticking to a structure."
-// This is the structure half: the structure is the type's template: a generated page carries the
-// short-answer box, three to five key takeaways, the template's sections in the template's order —
-// each headed as the question a reader asks and opening with its own answer — the block the
-// template requires (a table, numbered steps, a dated source on each change), a link to the
-// business's own site, the buyer questions stored beside it, a closing line that points at one
-// action, and a body inside the template's length. A page never carries a prompt's own fact label.
+// The writer makes a page's outline itself, so this asks only what every page of the type owes its reader: the
+// short-answer box, the takeaways, headings that run H2 then H3, the table a comparison is, the steps a how-to is, the
+// buyer questions stored beside it, a closing line that points at one action, and a body inside the type's length. Each
+// is a warning.
 //
 // The page is laid out in code (`../pipeline/compose.ts`), so this rule is
 // what holds where the writer returned something else. The 40–60 words of the
 // answer box are `first_block_answers`'s.
 //
-// **It binds what ReachKit generates.** A caller that passes no `blocks` —
-// the customer's own edit — is asked nothing here: a founder who rewrites
-// their page into five sections has not broken a rule.
-//
 // Lexical and deterministic, like every rule beside it: it reads lines, not
 // a tree, so the editor's bundle never has to carry a Markdown parser for it.
 import { PAGE_BLOCKS } from "@/lib/config/constants";
-import { hostOf } from "@/lib/host";
 import { bodyWords, type LengthRange } from "../length";
-import { statesDate } from "../pipeline/dated";
 import type { Template } from "../templates";
-import { namesBrand } from "./brand";
 import { alikeHeadings } from "./headings";
-import { hasLink, headingKey, linksOf, renderOf, sourceBlocksOf, splitSentences, type SourceBlock } from "./text";
+import { LIST_ITEM_RE, hasLink, headingKey, sourceBlocksOf, splitSentences, type SourceBlock } from "./text";
 import type { RuleFailure } from "./types";
 
 /** The blocks a page can be stopped for, in the order they are checked. */
@@ -38,18 +28,12 @@ export type RequiredBlock =
   | "h1"
   | "answer_box"
   | "takeaways"
+  /** Headings out of order, or none. */
   | "sections"
-  | "question_headings"
-  | "section_opening"
   | "table"
   | "steps"
   /** A numbered list runs 1, 2, 3 with no number skipped. */
   | "steps_order"
-  /** More of a how-to's steps are the business's own than its template allows. */
-  | "own_steps"
-  | "dated_sources"
-  | "verdict"
-  | "business_section"
   /** A market comparison's table without the business's own row (`./honest.ts`). */
   | "business_row"
   | "faq"
@@ -57,11 +41,8 @@ export type RequiredBlock =
   | "length";
 
 export interface BlockRuleInputs {
-  /** The type's template: the page's sections, blocks and length. */
+  /** The type's template: its blocks and length. */
   template: Template;
-  /** The sections as the page was laid out, each with the template key it
-   *  fills (`drafts.meta.sections`). */
-  sections: readonly { key: string; heading: string }[];
   /** The words of body text the page is held to; `null` where it has no
    *  range. */
   length: LengthRange | null;
@@ -69,16 +50,6 @@ export interface BlockRuleInputs {
   faq: readonly { question: string; answer: string }[];
   /** The questions buyers asked about the target (`pack.questions`): each FAQ question is one of them. Absent, not read. */
   questions?: readonly string[];
-  /** The business's own domain: what makes a link "to its product". */
-  domain: string;
-  /** A listicle's rivals, as its table names them: the verdict names one. Absent, the verdict is
-   * not read. */
-  rivals?: readonly string[];
-  /** The product a page of alternatives is about, where its table has its row. The page then
-   * carries its section once; never otherwise. It is not among `rivals`. */
-  baseline?: string;
-  /** The business's name: a step that names it, or links its home page, is the business's own. */
-  businessName?: string | null;
 }
 
 /** A prompt's label for a fact — `[F7]`, `[M39]`, `[F7, F8]` — which is the writer's bookkeeping
@@ -87,11 +58,7 @@ export const FACT_LABEL_RE = /\[\s*[FM]\d+(?:\s*,\s*[FM]\d+)*\s*\]/;
 
 const FENCE_RE = /^[ \t]*:::[ \t]*([\w-]*)[ \t]*$/;
 const HEADING_RE = /^[ \t]*(#{1,6})[ \t]+(.*)$/;
-const LIST_ITEM_RE = /^[ \t]*(?:[-*+]|\d+[.)])[ \t]+/;
 const TABLE_DELIMITER_RE = /^[ \t]*\|?[ \t]*:?-{3,}:?[ \t]*(?:\|[ \t]*:?-{3,}:?[ \t]*)*\|?[ \t]*$/;
-/** The one heading that is not a question: the list of market sources. */
-const SOURCES_RE = /^(?:sources|references)$/i;
-
 const NUMBERED_RE = /^[ \t]*\d+[.)][ \t]+/;
 
 /** The page's lines, each with whether it stands inside a code fence. */
@@ -255,48 +222,9 @@ export function answerBoxOf(markdown: string): string | null {
   return box === undefined ? null : box.lines.join(" ").replace(/\s+/g, " ").trim();
 }
 
-interface Section {
-  heading: string;
-  blocks: SourceBlock[];
-}
-
-/** The page's H2 sections, each with the blocks under it. */
-function sectionsOf(markdown: string): Section[] {
-  const out: Section[] = [];
-  for (const block of sourceBlocksOf(markdown)) {
-    const heading = HEADING_RE.exec(block.raw);
-    if (heading !== null && heading[1]!.length === 2) {
-      out.push({ heading: heading[2]!.trim(), blocks: [] });
-    } else {
-      out[out.length - 1]?.blocks.push(block);
-    }
-  }
-  return out;
-}
-
 function isParagraph(block: SourceBlock | undefined): boolean {
   if (block === undefined || block.quoted) return false;
   return !HEADING_RE.test(block.raw) && !LIST_ITEM_RE.test(block.raw) && !block.raw.trimStart().startsWith("|");
-}
-
-function linksOwnSite(raw: string, domain: string): boolean {
-  const own = hostOf(domain);
-  return [...raw.matchAll(/\]\((https?:\/\/[^)\s]+)\)/g)].some((match) => {
-    const host = hostOf(match[1]!);
-    return host === own || host.endsWith(`.${own}`);
-  });
-}
-
-/** The steps that offer the business instead of doing the task: each names it or links its home page, on a page whose title does not. */
-const ownSteps = (steps: readonly SourceBlock[], title: string, a: { businessName: string | null; domain: string }): SourceBlock[] =>
-  namesBrand(title, a) ? [] : steps.filter((step) => namesBrand(renderOf(step.raw), a) || linksOf(step.raw).some((url) => URL.canParse(url) && hostOf(url) === hostOf(a.domain) && new URL(url).pathname === "/"));
-
-/** A steps section without the steps its template does not allow the business, where enough others are left. */
-export function withoutOwnSteps(body: string, title: string, a: { template: Pick<Template, "blocks">; businessName: string | null; domain: string }): string {
-  const { min, own: allowed } = a.template.blocks.steps ?? { min: 0 };
-  const steps = sourceBlocksOf(body).filter((block) => NUMBERED_RE.test(block.raw)), own = ownSteps(steps, title, a);
-  if (allowed === undefined || own.length <= allowed || steps.length - own.length < min) return body;
-  return own.reduceRight((text, step) => text.slice(0, step.from).trimEnd() + text.slice(step.to), body);
 }
 
 /** The first required block the page lacks, or `null` where it has all. */
@@ -322,29 +250,10 @@ export function missingBlock(a: { markdown: string; title: string; blocks: Block
     const heading = HEADING_RE.exec(line);
     return heading === null ? [] : [heading[1]!.length];
   });
-  const { template } = blocks;
-  const asked = sectionsOf(markdown).filter((section) => !SOURCES_RE.test(section.heading));
-  // The page's sections are the ones it was laid out with, each filling a
-  // slot of the template, inside its repeats.
-  if (asked.length !== blocks.sections.length) return "sections";
-  if (asked.some((section, index) => headingKey(section.heading) !== headingKey(blocks.sections[index]!.heading))) return "sections";
-  let placed = 0;
-  // Code lays the sections in the template's order, so each is counted by its key: a page stored in an earlier order still holds them.
-  for (const slot of template.sections) {
-    const count = blocks.sections.filter((section) => section.key === slot.key).length;
-    placed += count;
-    // The baseline's section is the page's where it has one.
-    const range = slot.when === "alternatives" ? (blocks.baseline === undefined ? { min: 0, max: 0 } : { min: 1, max: 1 }) : slot.repeat;
-    if (count < (range?.min ?? 1) || count > (range?.max ?? 1)) return "sections";
-  }
-  // A list page stored before its verdict closed it still ends on its business section.
-  if (blocks.sections.length - placed !== (template.type === "listicle" ? blocks.sections.filter((section) => section.key === "business").length : 0)) return "sections";
   // H2 then H3, in order: nothing above an H2, nothing below an H3.
   if (levels.some((level) => level < 2 || level > 3) || levels[0] !== 2) return "sections";
-  if (asked.some((section) => !section.heading.endsWith("?"))) return "question_headings";
-  if (asked.some((section) => !isParagraph(section.blocks[0]))) return "section_opening";
 
-  const keyed = asked.map((section, index) => ({ ...section, key: blocks.sections[index]!.key }));
+  const { template } = blocks;
   if (template.blocks.table !== undefined) {
     // The customer and the template's rivals, down the side or across the
     // top: that many rows under the header, or that many columns beside the
@@ -355,41 +264,17 @@ export function missingBlock(a: { markdown: string; title: string; blocks: Block
     );
     if (!holds) return "table";
   }
-  const stepSections = keyed.filter((section) => template.sections.find((slot) => slot.key === section.key)?.block === "steps");
-  // E10: a page whose steps section may be left out and was holds no steps to count.
-  const stepsLeftOut = stepSections.length === 0 && template.sections.some((slot) => slot.block === "steps" && slot.repeat?.min === 0);
-  if (template.blocks.steps !== undefined && !stepsLeftOut) {
-    const steps = stepSections
-      .flatMap((section) => section.blocks)
-      .filter((block) => NUMBERED_RE.test(block.raw));
-    if (steps.length < template.blocks.steps.min || steps.length > template.blocks.steps.max) return "steps";
-    const own = template.blocks.steps.own;
-    if (own !== undefined && ownSteps(steps, a.title, { businessName: blocks.businessName ?? null, domain: blocks.domain }).length > own) return "own_steps";
+  if (template.blocks.steps !== undefined) {
+    const steps = sourceBlocksOf(markdown).filter((block) => NUMBERED_RE.test(block.raw)).length;
+    if (steps < template.blocks.steps.min || steps > template.blocks.steps.max) return "steps";
   }
   // Any numbered list, steps or not, counts 1, 2, 3.
   if (!stepsInOrder(markdown)) return "steps_order";
-  for (const section of keyed.filter((each) => each.key === template.blocks.dated)) {
-    const raw = section.blocks.map((block) => block.raw).join("\n");
-    if (!hasLink(raw) || !statesDate(raw)) return "dated_sources";
-  }
-  // A self-promoting page's verdict names a rival — the case where it is the better pick. That it
-  // says so is asked of the writer; a verdict that names none cannot have.
-  if (blocks.rivals !== undefined) {
-    const verdict = keyed
-      .filter((section) => section.key === "which_to_choose")
-      .flatMap((section) => section.blocks.map((block) => block.raw))
-      .join("\n")
-      .toLowerCase();
-    if (!blocks.rivals.some((rival) => rival.trim() !== "" && verdict.includes(rival.trim().toLowerCase()))) return "verdict";
-  }
-  if (!asked.some((section) => section.blocks.some((block) => linksOwnSite(block.raw, blocks.domain)))) {
-    return "business_section";
-  }
 
   if (template.blocks.faq !== null) {
     if (blocks.faq.length > template.blocks.faq.max) return "faq";
-    const asked = blocks.questions;
-    if (asked !== undefined && blocks.faq.some((entry) => !asked.some((question) => alikeHeadings(entry.question, question)))) return "faq";
+    const { questions } = blocks;
+    if (questions !== undefined && blocks.faq.some((entry) => !questions.some((question) => alikeHeadings(entry.question, question)))) return "faq";
   }
 
   const last = [...sourceBlocksOf(markdown)].reverse().find(isParagraph);

@@ -2,25 +2,20 @@
 // scripts/box.mjs — the ReachKit box, checked by hand.
 //
 // Default: print findings and exit 1 when any remain. It does not edit.
-// --clean removes only leftovers that are not a git worktree and not the
-// main checkout: a loadgen folder whose only content is a Next cache, and
-// a closed-sessions spreadsheet.
 // A dirty worktree, a worktree with no pull request, and a worktree behind
 // its remote are reported and left in place.
 //
 // This is not a merge gate. GitHub's runners do not have this box. Run it
 // on the box when the folders look crowded: `node scripts/box.mjs`.
 import { spawnSync } from "node:child_process";
-import { existsSync, lstatSync, readdirSync, rmSync, unlinkSync } from "node:fs";
+import { existsSync, readdirSync } from "node:fs";
 import path from "node:path";
 
 const MAIN = "/root/projects/reachkit";
 const WT = "/root/projects/reachkit/.wt";
 const REPO = "tim-clifford6991/reachkit";
 
-const clean = process.argv.includes("--clean");
 const findings = [];
-const removed = [];
 
 function add(detail) {
   findings.push(detail);
@@ -89,12 +84,6 @@ function openPr(branch) {
   }
 }
 
-function onlyNextCache(dir) {
-  if (!existsSync(dir)) return false;
-  const names = readdirSync(dir);
-  return names.length > 0 && names.every((name) => name === ".next");
-}
-
 function checkMain(rows) {
   if (!existsSync(MAIN)) {
     add(`main checkout missing at ${MAIN}`);
@@ -135,25 +124,7 @@ function checkWorktrees(rows) {
   const known = new Set(rows.map((row) => row.path));
   for (const name of readdirSync(WT)) {
     const abs = path.join(WT, name);
-    if (known.has(abs)) continue;
-    const st = lstatSync(abs);
-    if (st.isFile() && name.startsWith("closed-sessions-") && name.endsWith(".tsv")) {
-      add(`leftover spreadsheet ${abs}`);
-      if (clean) {
-        unlinkSync(abs);
-        removed.push(abs);
-      }
-      continue;
-    }
-    if (st.isDirectory() && name.startsWith("loadgen-") && onlyNextCache(abs)) {
-      add(`leftover cache ${abs}`);
-      if (clean) {
-        rmSync(abs, { recursive: true });
-        removed.push(abs);
-      }
-      continue;
-    }
-    add(`unlisted path ${abs}`);
+    if (!known.has(abs)) add(`unlisted path ${abs}`);
   }
 }
 
@@ -166,15 +137,10 @@ const rows = worktrees();
 checkMain(rows);
 checkWorktrees(rows);
 
-const left = findings.filter((line) => !removed.some((pathRemoved) => line.includes(pathRemoved)));
-if (removed.length) {
-  console.log(`box: removed ${removed.length}`);
-  for (const line of removed) console.log(`- removed ${line}`);
-}
-if (left.length === 0) {
+if (findings.length === 0) {
   console.log("box: clean");
   process.exit(0);
 }
-console.log(`box: ${left.length} finding${left.length === 1 ? "" : "s"} left in place`);
-for (const line of left) console.log(`- ${line}`);
+console.log(`box: ${findings.length} finding${findings.length === 1 ? "" : "s"} left in place`);
+for (const line of findings) console.log(`- ${line}`);
 process.exit(1);

@@ -29,26 +29,17 @@
 // rather than a delete: the rows are present and hidden, and `dbAdmin()` is the one client that
 // still reaches them.
 import { ERASURE_DAYS } from "@/lib/config/constants";
-import { formatMailDate } from "@/lib/mail/blocks/format";
+import { formatDate } from "@/lib/presentation/format";
 import { oweMail } from "@/lib/mail/unsent";
 import { invalidateHosted } from "@/lib/publish/destinations/hosted/cache";
 import { DAY_MS } from "@/lib/scan/weekly/week";
 import { endSubscriptionNow } from "../billing";
 import { sendGoodbye } from "./goodbye";
 import { lifecycleStore } from "./store";
-import { unpublishEverything, type UnpublishAllResult } from "./unpublish-all";
-
-export interface DeleteAccountResult {
-  readonly signedOut: true;
-  readonly subscriptionEndedAt: Date;
-  readonly stillLive: UnpublishAllResult["stillLive"];
-  readonly purgeDueAt: Date;
-  /** Whether the Goodbye went now; where it could not, its reason is stored and the maintenance tick tries again. */
-  readonly mailSent: boolean;
-}
+import { unpublishEverything } from "./unpublish-all";
 
 export type DeleteAccount =
-  | { ok: true; result: DeleteAccountResult }
+  | { ok: true }
   | { ok: false; reason: "store" | "no_site" | "unpublish" | "subscription" | "already_deleted" };
 
 export async function deleteAccount(a: {
@@ -87,8 +78,11 @@ export async function deleteAccount(a: {
   // Every cached address on the site answers 410 from the next request.
   invalidateHosted({ siteId: a.siteId });
 
+  // The access to their Google account goes now; where it cannot, the purge takes it.
+  await import("@/lib/google/connection").then(({ disconnect }) => disconnect(a.siteId, "all")).catch(() => false);
+
   // 4 — every session, not this one alone.
-  const sessions = await store.endSessions(userId, now);
+  const sessions = await store.endSessions(userId);
   if (!sessions.ok) console.error(JSON.stringify({ event: "deleted_account_sessions_unended", userId }));
 
   // 5 — the churn list, kept past the purge; a failure is logged and never undoes the deletion.
@@ -107,19 +101,10 @@ export async function deleteAccount(a: {
     ...(host == null ? {} : { host }),
     ...((await store.freeReportStays(a.siteId)) ? { freeReport: true as const } : {}),
     stillLive: stillLive.reduce((sum, row) => sum + row.liveUrls.length, 0),
-    erasedBy: formatMailDate(purgeDueAt, read.site.timezone),
+    erasedBy: formatDate(purgeDueAt, read.site.timezone),
   };
   const unsent = await sendGoodbye(userId, facts);
   if (unsent !== null) await oweMail({ mail: "goodbye", id: userId, facts }, unsent, a.siteId);
 
-  return {
-    ok: true,
-    result: {
-      signedOut: true,
-      subscriptionEndedAt: ended.endedAt,
-      stillLive,
-      purgeDueAt,
-      mailSent: unsent === null,
-    },
-  };
+  return { ok: true };
 }

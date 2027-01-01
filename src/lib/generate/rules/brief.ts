@@ -6,19 +6,17 @@
 // them:
 //
 //   traceable_numerals       a figure no fact, no target search and no page it links carries;
-//   first_block_answers      an opening that does not answer: a short-answer
-//                            box outside 40–60 words, or — on a page with no
-//                            box — an opening block that is not a paragraph
-//                            inside the older bound, or that asks.
+//   first_block_answers      a short-answer box that asks, or is outside 40–60
+//                            words; a page with no box is `required_blocks`'s.
 //
 // Deterministic, no I/O.
-import { ANSWER_FIRST_BLOCK_CHARS, PAGE_BLOCKS } from "@/lib/config/constants";
+import { PAGE_BLOCKS } from "@/lib/config/constants";
 import { LANGUAGE_PACKS } from "@/lib/locale/language";
 import { escapeRegExp } from "@/lib/regexp";
 import { urlKey } from "../links/select";
 import { answerBoxOf } from "./blocks";
 import { acceptedValues, backedBy, figuresOf, isStatedFigure, measurementsIn, ownMeasurementIn } from "./figures";
-import { blocksOf, sentencesOf } from "./text";
+import { sentencesOf } from "./text";
 import type { RuleFailure } from "./types";
 
 /** What the brief handed the model, as the rules read it. */
@@ -150,25 +148,8 @@ export function checkFirstBlockAnswers(a: { markdown: string }): RuleFailure | n
   // SPEC §7: "a short-answer box of 40–60 words that answers the target plainly". Counted here, in
   // words, on the page as it stands — so after the writer and after every pass that follows it.
   const box = answerBoxOf(a.markdown);
-  if (box !== null) {
-    const words = (box.match(/\S+/g) ?? []).length;
-    const answers =
-      !box.endsWith("?") && words >= PAGE_BLOCKS.answerWords.min && words <= PAGE_BLOCKS.answerWords.max;
-    return answers ? null : { rule: "first_block_answers" };
-  }
-  const first = blocksOf(a.markdown).find((block) => !block.heading);
-  if (first === undefined) return { rule: "first_block_answers" };
-  const length = first.text.length;
-  // Sixty words run to about 380 characters, past the older 320-character bound, so an opening
-  // inside either answers: a 55-word, one-sentence answer of 335 characters was stopped for fifteen
-  // of them, with no sentence to split it at.
-  const short =
-    length <= ANSWER_FIRST_BLOCK_CHARS.max || first.text.split(/\s+/).length <= PAGE_BLOCKS.answerWords.max;
-  const answers =
-    !first.quoted &&
-    !first.listItem &&
-    !first.text.endsWith("?") &&
-    length >= ANSWER_FIRST_BLOCK_CHARS.min &&
-    short;
+  if (box === null) return null;
+  const words = (box.match(/\S+/g) ?? []).length;
+  const answers = !box.endsWith("?") && words >= PAGE_BLOCKS.answerWords.min && words <= PAGE_BLOCKS.answerWords.max;
   return answers ? null : { rule: "first_block_answers" };
 }

@@ -1,58 +1,7 @@
-// tests/scan/weekly/schema.test.ts — BUILD §11, REQ-065 c1 (issue #41)
-//
-// `scans.week_start` and the partial unique index that makes a second
-// measurement of one site's week unrepresentable.
-//
-// **Promoted to a live-schema suite (issue #78, via #6).** This file used
-// to assert the migration's *text* and record a hand-run transcript in the
-// PR body, because `vitest.config.ts`'s `LIVE_SCHEMA_TESTS` — both the `db`
-// project's `include` and the `node` project's `exclude` — was an owner
-// file a feature PR could not add a row to. Issue #6 owns that file and
-// adds the row: the same claims a person typed at `psql` are the
-// assertions below, run every time CI runs.
-//
-// The behaviour that rests on the index — a second claim resolving to
-// `already_measured` rather than a second measurement — is asserted
-// against the module in `run.test.ts`, with the violation planted at the
-// seam. This file is about the constraint itself.
-//
-// **Run this file with `--no-file-parallelism`** alongside the rest of the
-// `db` project — every file in it resets and rebuilds the same physical
-// `public` schema.
-import path from "node:path";
+// One weekly measurement a site a week, and which sites are due one, against the whole schema on a live database.
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import {
-  REST_URL,
-  psql,
-  reloadRestSchema,
-  psqlRows,
-  signJwt,
-  loopbackFetch,
-} from "../../db/substrate";
+import { REST_URL, psql, reloadRestSchema, psqlRows, signJwt, loopbackFetch, resetSchema, applyMigrations } from "../../db/substrate";
 
-const REPO_ROOT = path.resolve(import.meta.dirname, "../../..");
-const MIGRATION_NAME = "20260906120000_scans_weekly.sql";
-const MIGRATIONS = path.join(REPO_ROOT, "supabase/migrations");
-const BASELINE_MIGRATION = path.join(MIGRATIONS, "00000000000001_baseline.sql");
-const FLIP_MIGRATION = path.join(MIGRATIONS, "20260905120000_scans_current_flip.sql");
-const FREEPATH_MIGRATION = path.join(MIGRATIONS, "00000000000005_scans_freepath.sql");
-const CURRENT_MIGRATION = path.join(MIGRATIONS, "20260904110000_scans_current.sql");
-const VERDICT_MIGRATION = path.join(MIGRATIONS, "20260904100000_scans_verdict.sql");
-const WEEKLY_MIGRATION = path.join(MIGRATIONS, MIGRATION_NAME);
-// The selection below reads two more columns than the index does:
-// `sites.timezone` (whose Monday it is) and `users.paid_through` (ADR-050's
-// gate). Both are applied so the whole four-predicate selection can run,
-// not just the index it rests on.
-const TIMEZONE_MIGRATION = path.join(MIGRATIONS, "00000000000004_sites_timezone_column.sql");
-const SUBSCRIPTION_MIGRATION = path.join(MIGRATIONS, "20260906120000_users_subscription_columns.sql");
-// The week's market changes are claimed on their own row; its policy reads `users.deleted_at`, which the RLS migration adds.
-const RLS_MIGRATION = path.join(MIGRATIONS, "00000000000002_rls.sql");
-const MARKET_MIGRATION = path.join(MIGRATIONS, "20261122200000_scans_market_changes.sql");
-const OPS_MIGRATION = path.join(MIGRATIONS, "20261103150000_jobs_ops_events.sql");
-// The paying-site count reads the test-site mark.
-const TEST_SITE_MIGRATION = path.join(MIGRATIONS, "20261205120000_sites_is_test.sql");
-
-/** One tuple-only row per line, `|`-separated columns — easy to split. */
 /** Runs `sql` and returns whether it raised (never throws itself). */
 function raises(sql: string): boolean {
   try {
@@ -63,37 +12,11 @@ function raises(sql: string): boolean {
   }
 }
 
-function resetSchema(): void {
-  psql([
-    "-v",
-    "ON_ERROR_STOP=1",
-    "-c",
-    "drop schema public cascade; create schema public; grant usage on schema public to anon, authenticated, service_role;",
-  ]);
-}
-
 let SITE_ID = "";
 
 beforeAll(() => {
   resetSchema();
-  // The flip migration replaces `store_current_report`, so the migrations
-  // it is built on come with it; `week_start` is the last thing applied.
-  for (const file of [
-    BASELINE_MIGRATION,
-    RLS_MIGRATION,
-    TIMEZONE_MIGRATION,
-    SUBSCRIPTION_MIGRATION,
-    FREEPATH_MIGRATION,
-    CURRENT_MIGRATION,
-    VERDICT_MIGRATION,
-    FLIP_MIGRATION,
-    WEEKLY_MIGRATION,
-    MARKET_MIGRATION,
-    OPS_MIGRATION,
-    TEST_SITE_MIGRATION,
-  ]) {
-    psql(["-v", "ON_ERROR_STOP=1", "-f", file]);
-  }
+  applyMigrations();
   const [user] = psqlRows(
     `insert into users (email, plan_status) values ('weekly@example.com', 'active') returning id;`
   );
@@ -180,7 +103,7 @@ describe("the index, not the schedule, is what makes it once a week (ADR-060)", 
 });
 
 describe("the week is written once and never recomputed", () => {
-  it("the migration adds no writer of its own — the claim insert is the only one", () => {
+  it("the schema has no writer of its own — the claim insert is the only one", () => {
     const touching = psqlRows(
       `select tgname from pg_trigger t where t.tgrelid = 'public.scans'::regclass and not t.tgisinternal ` +
         `and pg_get_triggerdef(t.oid) like '%week_start%';`
@@ -206,8 +129,7 @@ describe("the week is written once and never recomputed", () => {
 // stated zone, the site-local Monday hour, no row for the week it is in,
 // and **active access**. The fourth is ADR-050's, asked of billing's gate. The
 // gate reaches `users.paid_through` through `sites.user_id`, which is why
-// this suite applies the subscription columns above; nothing here writes a
-// second expression of "active".
+// nothing here writes a second expression of "active".
 //
 // **`fetch` is replaced with a loopback-only stand-in**, exactly as
 // `tests/db/rls.test.ts` documents: `tests/setup.ts` refuses the real
@@ -327,15 +249,15 @@ describe("ADR-050 · issue #180 — the weekly selection decides who pays, throu
     reloadRestSchema();
     const { storeWeek } = await import("../../../src/lib/scan/weekly/market-changes"), { readHotEvents } = await import("../../../src/lib/hot/detect");
     await (await import("../../../src/lib/scan/weekly/store")).claimMarketWeek({ siteId: site, weekStart: "2026-11-23", scanId });
-    const { hotRow } = await import("../../../src/lib/hot/offer"), { timelyOf } = await import("../../../src/lib/hot/timely");
+    const { hotRow } = await import("../../../src/lib/hot/offer"), { timelyReason } = await import("../../../src/lib/hot/timely");
     const claims = ["a.com", "b.com"].map((host) => ({ url: `https://${host}/s`, publisher: host, publishedAt: "2026-11-24", quote: "AI answers cut clicks by 40%." }));
     const change = { title: "AI answers cut clicks by 40%, a study finds", names: null, weak: "not_named" as const, reportedOn: "2026-11-24", words: ["ai", "answers", "clicks", "study"], claims };
     await storeWeek({ siteId: site, weekStart: "2026-11-23", now, scanId }, { changes: [change], stories: [] });
     const events = await readHotEvents(site, "2026-11-27");
-    expect(events.map((e) => [e.event, e.weak])).toEqual([[change.title, "not_named"]]);
-    const angle = { search: "ai answers clicks", title: null, angle: null, fact: null, fit: null, changes: true, angles: [] };
+    expect(events.map((e) => e.event)).toEqual([change.title]);
+    const angle = { search: "ai answers clicks", changes: true, angles: [] };
     const row = hotRow({ siteId: site, scanId, language: "en", angle, event: events[0]!, reason: { ...events[0]!, detectedOn: "2026-11-27" }, now });
-    expect(timelyOf({ evidence: row.evidence }, new Date("2026-11-27T00:00:00Z"))).toBe(2);
+    expect(timelyReason({ evidence: row.evidence }, new Date("2026-11-27T00:00:00Z")).hot?.event).toBe(change.title);
     psql(["-c", "delete from market_changes; delete from ops_events;"]);
   });
 });

@@ -5,7 +5,8 @@
 // reached by the page's button and RFC 8058's POST, is the only writer and is idempotent. The key
 // is `keyFor` a label no other token uses.
 import { readToken, signToken } from "@/lib/crypto/keys";
-import { TOGGLABLE_KINDS, setNotifyPref, type NotifyKind } from "./index";
+import { TOGGLE_KINDS, type NotifyKind } from "../kinds";
+import { setNotifyPref } from "./index";
 
 const HKDF_INFO = "reachkit/unsubscribe-token/v1";
 
@@ -19,7 +20,7 @@ export function unsubscribeTokenFor(a: { userId: string; kind: NotifyKind }): st
 }
 
 function isNotifyKind(value: string): value is NotifyKind {
-  return (TOGGLABLE_KINDS as readonly string[]).includes(value);
+  return (TOGGLE_KINDS as readonly string[]).includes(value);
 }
 
 /** Pure: verifies the signature and returns what the token names, or invalid. */

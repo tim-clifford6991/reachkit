@@ -12,7 +12,6 @@ export type AccountStamp =
   | "winback_sent_at";
 
 export interface RetentionSite {
-  readonly siteId: string;
   readonly timezone: string | null;
 }
 
@@ -85,7 +84,7 @@ export function supabaseRetentionStore(): RetentionStore {
         dbAdmin().from("sites").select("id, timezone").eq("user_id", userId).limit(1),
         "site"
       );
-      return found[0] === undefined ? null : { siteId: found[0].id, timezone: found[0].timezone };
+      return found[0] === undefined ? null : { timezone: found[0].timezone };
     },
 
     async lastPage(userId, now) {

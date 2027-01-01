@@ -62,7 +62,6 @@ export function liveSiteIssues(domain: string): SiteIssuesSection {
   return {
     pagesChecked: 40,
     checkedPages: own,
-    stoppedBy: "complete",
     issues: [
       { ...fix, check: "slow_pages", count: 2, over: 38, unit: "pages", pages: own.slice(0, 2), ms: [4_210, 5_380] },
       { ...fix, check: "broken_links", count: 1, over: 61, unit: "links", pages: [page("/blog/old-post")], from: [page("/pricing")] },
@@ -202,9 +201,8 @@ export function writeEvidence(index: number): string {
   }).replaceAll("'", "''");
 }
 
-/** §7's acceptance test for the same row. `{"check": "..."}` was not one of
- *  the three forms either: `doneWhen` fell through both named arms to
- *  `gate_cleared`, which is the one form a Write row can never carry. */
+/** §7's acceptance test for the same row. `{"check": "..."}` is neither
+ *  of the two forms. */
 export function acceptanceFor(index: number): string {
   return JSON.stringify({ form: "top20", query: `onboarding tools ${index}` }).replaceAll("'", "''");
 }

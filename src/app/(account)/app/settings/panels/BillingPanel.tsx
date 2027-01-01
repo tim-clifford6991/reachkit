@@ -16,7 +16,6 @@ import { UNREACHABLE_BILLING_KEYS, type BillingSummary } from "../billing";
 import type { BillingWords } from "../words";
 import { CARD, CARD_BODY, CARD_FOOT, CARD_LEAD, CARD_TITLE, TARGET } from "../frame";
 import { GUARANTEE_DAYS, OFFER_PLACES, WEEK_PLAN } from "@/lib/config/constants";
-import { priceAt } from "@/lib/account/offer/launch";
 
 export function BillingPanel(p: { billing: BillingSummary; restarted?: boolean; words: BillingWords }): React.JSX.Element | null {
   const { billing } = p;
@@ -43,6 +42,8 @@ export function BillingPanel(p: { billing: BillingSummary; restarted?: boolean; 
   // A price that could not be read is left out, never guessed.
   const amount = billing.readable ? billing.price : null;
   const price = [fill(w["plan.single"], { weekPages: String(WEEK_PLAN.days) }), ...(amount === null ? [] : [`${amount} ${w["price.interval"]}`])].join(" · ");
+  const site = billing.readable ? billing.site : null;
+  const startPrice = billing.readable ? billing.startPrice : null;
   // Active only where the status was read and is paid: an unread status makes no claim.
   const badge = !billing.readable ? null : billing.state !== "active" ? billing.state : billing.paymentFailed === false ? "active" : null;
   const since = billing.readable ? billing.customerSince : null;
@@ -57,7 +58,7 @@ export function BillingPanel(p: { billing: BillingSummary; restarted?: boolean; 
       </span>
       <span className="text-sm wrap-anywhere">
         {/* `customerSince` is set only on the launch Price, so a cancelled standing subscriber is told no launch price to lose. */}
-        {cancelled && billing.readable ? (billing.customerSince === null ? null : fill(w["offer.billing.ends"], { price: amount ?? "", date: billing.accessUntil })) : ended ? null : fill(w["offer.billing.lock"], { price: amount ?? "" })}
+        {cancelled && billing.readable ? (billing.customerSince === null ? null : fill(w["offer.billing.ends"], { price: amount ?? "", date: billing.accessUntil })) : ended ? null : fill(w[site === null ? "offer.billing.lock" : "offer.billing.lock.site"], { price: amount ?? "" })}
         {billing.readable && billing.late && !cancelled && !ended ? ` ${fill(w["offer.setup.late"], { price: amount ?? "", guaranteeDays: String(GUARANTEE_DAYS) })}` : null}
       </span>
     </>
@@ -104,6 +105,9 @@ export function BillingPanel(p: { billing: BillingSummary; restarted?: boolean; 
             />
           )}
           <SettingLine label={w["settings.billing.plan"]} testId="billing-row-plan" value={{ kind: "text", text: price, full: price }} />
+          {site === null ? null : (
+            <SettingLine label={w["settings.billing.site"]} testId="billing-row-site" value={{ kind: "text", text: `${w["plan.site"]} · ${site} ${w["price.interval"]}`, full: `${w["plan.site"]} · ${site} ${w["price.interval"]}` }} />
+          )}
           <div className={`${CARD_LEAD} flex min-w-0 flex-col pb-1`}>
             {planLine === null ? null : <p data-testid={ended ? "billing-ended" : "billing-billed"}>{planLine}</p>}
             {offline === null ? null : <p data-testid="billing-offline">{offline}</p>}
@@ -152,10 +156,10 @@ export function BillingPanel(p: { billing: BillingSummary; restarted?: boolean; 
             {ended ? (
               <>
                 <span className="flex min-w-0" data-testid="action-start">
-                  {/* The day's price at render; Stripe shows the price at the press before anything is paid. */}
+                  {/* The day's price at render, left off where it could not be read; Stripe shows the price at the press before anything is paid. */}
                   <button type="button" className={`btn btn-primary ${TARGET}`} onClick={() => action.run("resume")} disabled={action.pending !== null}>
                     {busy("resume")}
-                    {fill(w["settings.billing.start"], { price: priceAt(new Date()) })}
+                    {startPrice === null ? w["settings.billing.start.unpriced"] : fill(w["settings.billing.start"], { price: startPrice })}
                   </button>
                 </span>
                 <span className="flex min-w-0" data-testid="action-invoices">{manage}</span>
@@ -171,9 +175,7 @@ export function BillingPanel(p: { billing: BillingSummary; restarted?: boolean; 
                 <span className="flex min-w-0" data-testid="action-invoices">{manage}</span>
               </>
             ) : (
-              <span className="flex min-w-0" data-testid="action-cancel">
-                <span className="flex min-w-0" data-testid="action-invoices">{manage}</span>
-              </span>
+              <span className="flex min-w-0" data-testid="action-invoices">{manage}</span>
             )}
           </span>
         </div>

@@ -23,7 +23,7 @@ export type State =
 /** Who moved a page; a transition is never anonymous, and some edges are open to the customer only. */
 export type Actor =
   | { kind: "customer"; userId: string }
-  | { kind: "system"; job: "draft/generate" | "draft/links" | "draft/test" | "publish/execute" | "publish/retry" | "content/recheck" | "weekly/refresh" | "weekly/facts" };
+  | { kind: "system"; job: "draft/generate" | "draft/links" | "draft/test" | "publish/execute" | "publish/retry" | "weekly/refresh" | "weekly/facts" };
 
 /** One entry of `drafts.transitions`, append-only: one per move, never rewritten, rendered by no surface. */
 export interface TransitionRecord {
@@ -36,29 +36,15 @@ export interface TransitionRecord {
 
 // ── Failure, delivery, unpublish ────────────────────────────────────────
 
-/** Here because `DeliveryResult.reason` names it; `RETRYABLE` is policy and stays in `attempt/`. */
+/** Why a page did not go live; `RETRYABLE` is policy and stays in `attempt/`. */
 export type FailureReason =
   // repeated attempt could clear it — retried, at most three times (§9)
   | "network"
   | "timeout"
-  | "destination_unavailable"
-  | "rate_limited"
-  // repeated attempt could not clear it — straight to needs_attention
-  | "dns_not_pointed"
+  // the site has no address of its own — straight to needs_attention
   | "destination_rejected"
-  | "no_destination";
-
-export interface DeliveryResult {
-  ok: boolean;
-  /** The public address, set on every successful delivery; optional only because a failure has none. */
-  liveUrl?: string;
-  reason?: FailureReason;
-}
-
-/** What a put-back's write at the destination answered. */
-export type RestoreResult = { ok: true } | { ok: false; reason: FailureReason };
-
-export type UnpublishResult = { ok: true; outcome: UnpublishOutcome } | { ok: false; reason: FailureReason };
+  // the address stands and this page can never go to it: no slug, or an update of a page no longer live — ended
+  | "page_refused";
 
 /** `publications.unpublish_outcome`: the page is off the hosted subdomain. */
 export type UnpublishOutcome = "removed";
@@ -137,42 +123,27 @@ export interface DestinationView {
   };
 }
 
-/** What an adapter is handed, rendered by `render/markdown.ts`, the one renderer every surface shares. */
+/** A page as it goes out. */
 export interface RenderedPage {
   title: string;
   slug: string;
   bodyMd: string;
   meta: Readonly<Record<string, unknown>>;
-  /** The existing page this updates (§7's third asset kind); an adapter changes that address and never mints a second. */
+  /** The live page this updates: it goes out at that address, never a second. */
   updateOf?: string;
 }
 
-export interface DestinationAdapter {
-  kind: DestinationKind;
-  /** MUST be idempotent on `idempotencyKey` (the draft id): a repeat finds the existing page, never a second. */
-  deliver(page: RenderedPage, idempotencyKey: string): Promise<DeliveryResult>;
-  unpublish(pub: PublicationRef): Promise<UnpublishResult>;
-  /** SPEC §7: the customer's put-back of a page their take-down left `removed`. */
-  restore(pub: PublicationRef): Promise<RestoreResult>;
-}
-
-/** The one publication an adapter takes down or puts back. */
-export interface PublicationRef {
-  id: string;
-  siteId: string;
-}
-
-// ── The draft, as the machine sees it ───────────────────────────────────
-
-/** The governing pair: three members, since the change is "veto window, publish time or time zone"
- * and the last two decide when a page goes out. No fourth: destination health is not one. */
-export interface GoverningPair {
+/** The three values the customer sets, which decide when a page goes out. */
+export interface PublishingSettings {
+  /** 0..168, always a whole multiple of 24. */
   vetoHours: number;
   /** `HH:mm`, 24-hour, read in `timezone`. */
   publishTime: string;
-  /** IANA name, or `null` where none is stated: such a page is held, never published in a zone nobody chose. */
+  /** IANA name, or `null` where the customer has stated none. */
   timezone: string | null;
 }
+
+// ── The draft, as the machine sees it ───────────────────────────────────
 
 /** The stop link a telling carries, here since `veto.ts` imports `transition()` and would close a
  * cycle. `expiresAt` is `null` where no window is left, so none is issued. */
@@ -185,9 +156,8 @@ export interface VetoLink {
  * `pair` is compared; `kind` and `publishesAt` are what was said; the destination clause is not
  * compared. */
 export interface ToldRecord {
-  pair: GoverningPair;
-  /** `no_interval` and `approval_only` are only held by older rows; nothing writes them. */
-  kind: "interval" | "no_interval" | "approval_only";
+  pair: PublishingSettings;
+  kind: "interval";
   publishesAt: string | null;
   sentAt: string;
   /** Whether a mail left with it; `false` with the mail off, absent on older rows. */
@@ -210,5 +180,5 @@ export interface DraftView {
   first?: boolean;
   /** It goes out as its window ends, not at the publish time: the correction of a price that has just ended. */
   atOnce?: true;
-  governing: GoverningPair;
+  governing: PublishingSettings;
 }

@@ -18,7 +18,6 @@ import Link from "next/link";
 import { CalendarClock, Gift, Globe, ShieldCheck, TrendingUp, type LucideIcon } from "lucide-react";
 import { Surface } from "@/ui/layout";
 import { WEEK_PLAN } from "@/lib/config/constants";
-import { turnedKey } from "@/lib/free-page/turn";
 import { copy, type CopyKey } from "@/lib/presentation/copy";
 import { PricingCard, REFUSED_IN_QUERY } from "../scan/[domain]/_modules/pricing";
 import { ThreeWays } from "../_how/compare";
@@ -83,7 +82,7 @@ function phased(): readonly Question[] {
 /** The questions about money, refund and the plan; those about the work are answered on How it works. */
 function questions(): readonly Question[] {
   return [
-    { q: "landing.faq.trial.q", a: turnedKey("landing.faq.trial.a"), icon: Gift },
+    { q: "landing.faq.trial.q", a: "turn.trial", icon: Gift },
     { q: "pricing.faq.sites.q", a: "pricing.faq.sites.a", icon: Globe, vars: weekPages },
     ...phased(),
     { q: "pricing.faq.refund.q", a: "pricing.faq.refund.a", icon: ShieldCheck, vars: offerSlots(now()) },
@@ -113,7 +112,7 @@ export default function PricingPage(): React.JSX.Element {
           />
           {/* Full width under the head, so Start sits near the top of the page at every width. */}
           <div className="mt-8 lg:mt-6">
-            <PricingCard startAction={startCheckout.bind(null, "pricing")} refused={REFUSED_IN_QUERY} scanFirst={`#${START_ID}`} firstPage={false} />
+            <PricingCard startAction={startCheckout.bind(null, "pricing")} refused={REFUSED_IN_QUERY} firstStep={`#${START_ID}`} firstPage={false} />
           </div>
         </section>
 

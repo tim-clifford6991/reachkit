@@ -30,21 +30,16 @@ async function write(a: { siteId: string; publishDate: string; now: Date }, test
   const { decideDayPage, generateDayPage } = await import(".");
   const { askDayResearch } = await import("./research-queue");
   const day = { siteId: a.siteId, publishDate: a.publishDate, now: a.now };
-  // As the date's run does, the week is titled first, so the page's own searches exist before its research is asked.
-  await testing("titles", async () => (await import("@/lib/scan/weekly/titles")).titleWeek(a.siteId));
   const decided = await testing("select", () => decideDayPage(day));
   if (!decided.ok) return { outcome: decided.because, draftId: null };
   const research = { ...day, opportunityId: decided.opportunityId };
   let left = await testing("research-post", () => askDayResearch({ ...research, waitMs: RESEARCH_COLLECT.askMs }));
   for (let round = 1; left > 0 && round <= RESEARCH_COLLECT.rounds; round++) left = await testing(`research-collect-${round}`, () => askDayResearch({ ...research, waitMs: RESEARCH_COLLECT.stepMs }));
   if (left > 0) return { outcome: "research_pending", draftId: null };
-  const wrote = await testing("write", () => generateDayPage({ ...day, opportunityId: decided.opportunityId }));
-  // A write with no room left for its fix owes it, and makes it in its own step, as the date's run does.
-  const written = !wrote.ok && wrote.because === "fix_owed" ? await testing("fix", async () => (await import("./fix-step")).fixOwedPage({ draftId: wrote.draftId, now: a.now, publishDate: a.publishDate })) : wrote;
+  const written = await testing("write", () => generateDayPage({ ...day, opportunityId: decided.opportunityId }));
   const draftId = "draftId" in written ? written.draftId : null;
-  // A short pack reads as one, with the step that names what it lacked, never as a failed step.
   const step = "step" in written ? written.step : undefined;
-  if (draftId === null) return { outcome: written.ok ? "in_review" : step?.startsWith("pack:") ? "pack:short" : written.because, draftId, ...(step === undefined ? {} : { step }) };
+  if (draftId === null) return { outcome: written.ok ? "in_review" : written.because, draftId, ...(step === undefined ? {} : { step }) };
   return { outcome: await testing("end", () => end(draftId)), draftId };
 }
 

@@ -7,7 +7,7 @@ import { pageQuestionsSectionOf } from "../../src/lib/scan/sections";
 import type { StoredReport } from "../../src/lib/scan/report";
 import type { CanonicalDomain } from "../../src/lib/scan/domain";
 import type { RankedRow } from "../../src/lib/vendors/dataforseo/types";
-import { AT, reportOf, serp } from "../opportunities/fixtures";
+import { AT, reportOf } from "../opportunities/fixtures";
 
 export { AT };
 
@@ -28,8 +28,8 @@ export const SAAS = { domain: "content.example.com", page: "https://content.exam
 export const LOCAL = { domain: "harborplumbing.example.com", page: "https://harborplumbing.example.com/water-heater-repair-austin", search: "water heater repair austin" };
 
 export function weekWith(a: { domain: string; asked: readonly AskedPage[]; ranked?: readonly RankedRow[] }): StoredReport {
-  const rival = { position: 1, domain: "rotorooter.com", url: "https://rotorooter.com/a", title: "Rival" };
-  const pageQuestions = pageQuestionsSectionOf({
+  const rival = { position: 1, url: "https://rotorooter.com/a", title: "Rival" };
+  const section = pageQuestionsSectionOf({
     asked: a.asked.map((page) => ({
       publicationId: page.publicationId,
       liveUrl: page.liveUrl,
@@ -38,28 +38,28 @@ export function weekWith(a: { domain: string; asked: readonly AskedPage[]; ranke
       position: null,
       publishedAt: null,
       linked: false,
-      depth: page.depth ?? 100,
     })),
-    serps: a.asked.map((page) =>
-      measured(
-        serp({
-          organic: page.place === null ? [rival] : [rival, { position: page.place, domain: a.domain, url: page.liveUrl, title: "Ours" }],
-          aiOverview: {
-            present: true,
-            asynchronousAiOverview: true,
-            referenceDomains: page.linked === true ? [a.domain] : ["rotorooter.com"],
-            referenceUrls: page.linked === true ? [page.liveUrl] : ["https://rotorooter.com/a"],
-          },
-        }),
-        AT
-      )
-    ),
     battery: [],
     retired: [],
     selected: 0,
     ownDomain: a.domain,
     measuredAt: AT,
   });
+  const pageQuestions = section && {
+    ...section,
+    rows: section.rows.map((row, i) => {
+      const page = a.asked[i]!;
+      const linked = page.linked === true;
+      const cell = { kind: "answered" as const, citedDomains: [linked ? a.domain : "rotorooter.com"], namesCustomer: linked, ownUrls: linked ? [page.liveUrl] : [], ...(linked ? { named: true as const } : {}) };
+      return {
+        ...row,
+        cell,
+        engines: row.engines.map((engine) => (engine.engine === "ai_overview" ? { engine: engine.engine, cell } : engine)),
+        organic: page.place === null ? [rival] : [rival, { position: page.place, url: page.liveUrl, title: "Ours" }],
+        depth: page.depth ?? 100,
+      };
+    }),
+  };
   const ranked = a.ranked ?? [];
   return reportOf({ questions: [], serps: [] }, { domain: a.domain as CanonicalDomain, pageQuestions, ownRanked: measured(Math.max(ranked.length, 1), AT), ownRankedRows: ranked });
 }

@@ -6,12 +6,8 @@
 //
 // A `db`-project suite (`vitest.config.ts`'s `LIVE_SCHEMA_TESTS`), run
 // against `scripts/db-substrate/` in CI's `schema · RLS` gate.
-import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { psql, psqlRows } from "../db/substrate";
-
-const MIGRATIONS = path.resolve(import.meta.dirname, "../../supabase/migrations");
-const APPLIED = ["00000000000001_baseline.sql", "00000000000002_rls.sql", "20261024150000_jobs_error_mails.sql"];
+import { psql, psqlRows, resetSchema, applyMigrations } from "../db/substrate";
 
 function run(sql: string): void {
   psql(["-v", "ON_ERROR_STOP=1", "-c", sql]);
@@ -19,10 +15,6 @@ function run(sql: string): void {
 
 function value(sql: string): string | undefined {
   return psqlRows(sql)[0]?.[0];
-}
-
-function resetSchema(): void {
-  run("drop schema public cascade; create schema public; grant usage on schema public to anon, authenticated, service_role;");
 }
 
 /** The store's claim, as PostgREST's ignore-duplicates upsert sends it. */
@@ -36,7 +28,7 @@ function claim(jobId: string, errorName: string, day: string): boolean {
 
 beforeAll(() => {
   resetSchema();
-  for (const file of APPLIED) psql(["-v", "ON_ERROR_STOP=1", "-f", path.join(MIGRATIONS, file)]);
+  applyMigrations();
 });
 
 afterAll(() => {

@@ -20,7 +20,7 @@ import type { Language } from "@/lib/locale/locales";
 import { namesBrand } from "../rules/brand";
 import type { MarketFactRead } from "../rules/brief";
 import { rivalsNamedIn } from "../rules/rivals";
-import { headingsOf, renderOf, sentencesOf, sourceBlocksOf } from "../rules/text";
+import { TABLE_ROW_RE, headingsOf, renderOf, sentencesOf, sourceBlocksOf } from "../rules/text";
 import type { PromptProfile } from "../voice/profile-block";
 
 /** `notRun`: the judgement never answered, and code's reading of the business's own sentences stands in for it. `unanswered`: on
@@ -34,7 +34,7 @@ export type FitVerdict =
 /** The one call site this module reaches the model at. */
 export const FIT_CHECK_CALL_SITE = "generate.fit_check";
 
-/** The one wording the fit check judges by and the writer is told, so what is written and what is checked cannot drift. */
+/** The one wording the fit check judges by and the free first page's writer is told, so what is written and what is checked cannot drift. */
 export const UNSUPPORTED_CLAIM =
   "An unsupported claim states as fact something that what is known does not support. Of the business: what it is, " +
   "sells or costs, on what terms, for which use, audience or market, or a step, a timeline or a result it promises, " +
@@ -103,7 +103,7 @@ const EACH_CLAIM_TASK =
 /** The short answer's sentences and table rows, split as the page's own are, however many lines they stand on; none where it holds no word. */
 export function answerOf(markdown: string): string[] {
   const [, from = ""] = markdown.split(/^:::answer[ \t]*$/m, 2);
-  const said = sourceBlocksOf(from.split(/^:::[ \t]*$/m, 1)[0]!).flatMap(({ raw }) => [...sentencesOf(TABLE_LINE_RE.test(raw.split("\n")[0]!) ? raw.split("\n").filter((line) => !TABLE_LINE_RE.test(line)).join("\n") : raw).map(({ text }) => text), ...rowsOf(raw)]).filter((text) => text !== "");
+  const said = sourceBlocksOf(from.split(/^:::[ \t]*$/m, 1)[0]!).flatMap(({ raw }) => [...sentencesOf(TABLE_ROW_RE.test(raw.split("\n")[0]!) ? raw.split("\n").filter((line) => !TABLE_ROW_RE.test(line)).join("\n") : raw).map(({ text }) => text), ...rowsOf(raw)]).filter((text) => text !== "");
   return said.some((text) => /\p{L}/u.test(text)) ? said : [];
 }
 
@@ -113,7 +113,7 @@ function placedSentences(a: FitPage, question: string): { under: string; sentenc
   let above = question;
   for (const block of sourceBlocksOf(a.markdown)) {
     const heading = /^#{1,6}\s/.test(block.raw);
-    if (!TABLE_LINE_RE.test(block.raw.split("\n")[0]!)) for (const { text } of sentencesOf(block.raw)) if (text !== "") body.push({ under: heading ? question : above, sentence: text });
+    if (!TABLE_ROW_RE.test(block.raw.split("\n")[0]!)) for (const { text } of sentencesOf(block.raw)) if (text !== "") body.push({ under: heading ? question : above, sentence: text });
     if (heading) above = renderOf(block.raw).replace(/\s+/g, " ").trim();
   }
   const held = new Set(body.map(({ sentence }) => sentence));
@@ -121,10 +121,9 @@ function placedSentences(a: FitPage, question: string): { under: string; sentenc
   return all.filter((each, at) => all.findIndex((other) => other.sentence === each.sentence && other.under === each.under) === at);
 }
 
-const TABLE_LINE_RE = /^[ \t]*\|.*\|[ \t]*$/;
 const TABLE_RULE_RE = /^[ \t|:-]+$/;
 /** A table's rows as the judgement reads them: each a line, without the one that rules it. */
-const rowsOf = (markdown: string): string[] => markdown.split("\n").filter((line) => TABLE_LINE_RE.test(line) && !TABLE_RULE_RE.test(line)).map((line) => renderOf(line).replace(/\s+/g, " ").trim());
+const rowsOf = (markdown: string): string[] => markdown.split("\n").filter((line) => TABLE_ROW_RE.test(line) && !TABLE_RULE_RE.test(line)).map((line) => renderOf(line).replace(/\s+/g, " ").trim());
 const LINK_LINE_RE = /^[ \t]*(?:[-*+]|\d+\.)?[ \t]*\[[^\]]+\]\([^)]+\)[ \t]*$/;
 
 /** What a page is read as: its title, its words and the FAQ stored beside it. */
@@ -144,7 +143,7 @@ export interface FitPage {
  *  each, in order. A line that is only a link claims nothing, and neither does a heading that asks. */
 export function pageSentences(a: FitPage): string[] {
   const lines = a.markdown.split("\n");
-  const prose = lines.filter((line) => !TABLE_LINE_RE.test(line) && (a.description !== undefined || !LINK_LINE_RE.test(line))).join("\n");
+  const prose = lines.filter((line) => !TABLE_ROW_RE.test(line) && (a.description !== undefined || !LINK_LINE_RE.test(line))).join("\n");
   const rows = rowsOf(a.markdown);
   const faq = (a.faq ?? []).flatMap((entry) => sentencesOf(entry.answer).map((sentence) => sentence.text));
   const all = [...(a.titleOwed === true ? [] : [a.title]), ...sentencesOf(a.description ?? "").map((sentence) => sentence.text), ...sentencesOf(prose).map((sentence) => sentence.text), ...rows, ...faq];

@@ -6,6 +6,8 @@ export const FOUNDING_ENDS_AT = "2027-01-16T00:00:00Z" as const;
 export const LIST_PRICE_EUR_CENTS = 7900 as const;
 /** The Stripe coupon, 3000 cents off forever, that sells the list Price at `PRICE_EUR_CENTS` in the launch; made by hand in both modes, its name is the line Stripe's page shows. */
 export const LAUNCH_COUPON_ID = "launch-offer" as const;
+/** What a business with no website pays a month for the site, beside its pages plan; the launch coupon never touches it. */
+export const SITE_PRICE_EUR_CENTS = 2900 as const;
 /** Every buyer may ask for their first payment back this many days after it, refunded by hand. */
 export const GUARANTEE_DAYS = 30 as const;
 /** The founder's extras go to this many live paid checkouts started before `FOUNDING_ENDS_AT`; never raised, never freed. */
@@ -21,3 +23,7 @@ export const OFFER_VIDEO_DAYS = 1 as const;
 
 /** A sale's last hours: the offer card's clock icon turns to the warning colour. */
 export const LAST_HOURS_MS = 72 * 3_600_000;
+
+/** A customer's own name: renewed from `windowDays` before it expires, told to us every day from `urgentDays` before, and
+ *  never charged where the registry asks more than `registryCapEur` for the year. */
+export const NAME_YEAR = { windowDays: 30, urgentDays: 7, registryCapEur: 40 } as const;

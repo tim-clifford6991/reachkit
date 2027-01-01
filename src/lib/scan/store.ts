@@ -1,4 +1,4 @@
-// BUILD §4.1, §6.5: the composition that omits no section, and the one transaction that flips the current-report pointer.
+// BUILD §4.1, §6.5: the composition that omits no section, and the one transaction that stores a pass's report.
 // `assembleReport` is pure and total: one required member per section, so a missing section is a compile error. It computes and re-shapes nothing,
 // deriving only `complete` and `version`, and reads no clock: the report's one date is the caller's `verdict.measuredAt`.
 // `storeCurrentReport` writes the row and flips the pointer in one transaction (`store_current_report`), since the partial unique index forces
@@ -6,10 +6,8 @@
 // Every change to `scans.status` or `scans.report` on a standing row is written here: `setScanStatus`, `writeReport`, and the two
 // functions that move both in one transaction (`store_current_report`, `rescore_scan`).
 import { dbAdmin, type Database, type Json } from "@/lib/db";
-import type { CoherenceVerdict } from "@/lib/market/coherence/check";
-import type { CorrectionState } from "@/lib/market/coherence/state";
 import type { MarketSet } from "@/lib/market/questions/market-set";
-import type { Question } from "@/lib/market/questions/phrase";
+import type { Question } from "@/lib/market/questions/template";
 import type { RivalCandidate } from "@/lib/market/rivals/derive";
 import type { RivalSize } from "@/lib/market/rivals/size";
 import type { Measured } from "@/lib/measure/measured";
@@ -26,7 +24,6 @@ import { challengedHomesOrThrow, unreadByProtection } from "./challenged";
 import { oneScan, readStoredReport, REPORT_VERSION } from "./report";
 import { invalidateReport } from "./report-cache";
 import type { ScanWrite } from "./rescore-port";
-import { withoutRawRules } from "./sections";
 import { shownScore } from "./shown-score";
 import type {
   AiAnswersSection,
@@ -48,7 +45,6 @@ export interface ReportSections {
   domain: CanonicalDomain;
   tier: Tier;
   stoppedReason: StoppedReason;
-  fromIncompleteRescan: boolean;
   /** The one date governing the whole blob, `verdict.measuredAt`; there is no second, so they cannot drift. */
   verdict: Verdict;
   blockedAgents: readonly (typeof AI_READER_AGENTS)[number][];
@@ -69,8 +65,6 @@ export interface ReportSections {
   onPage: Measured<OnPageFacts>;
   robots: Measured<AccessRules>;
   siteIssues: SiteIssuesSection | null;
-  coherence: CoherenceVerdict;
-  correctionState: CorrectionState;
   /** The category the pass was handed, or `null` where it seeded from the profile. */
   measuredCategory: string | null;
   /** The buyer prompts a pass asked, empty where none; the blob omits the member then. */
@@ -90,7 +84,6 @@ export function assembleReport(s: ReportSections): StoredReport {
     tier: s.tier,
     complete: s.stoppedReason === "complete",
     stoppedReason: s.stoppedReason,
-    fromIncompleteRescan: s.fromIncompleteRescan,
     verdict: s.verdict,
     blockedAgents: s.blockedAgents,
     aiAnswers: s.aiAnswers,
@@ -109,8 +102,6 @@ export function assembleReport(s: ReportSections): StoredReport {
     onPage: s.onPage,
     robots: s.robots,
     siteIssues: s.siteIssues,
-    coherence: s.coherence,
-    correctionState: s.correctionState,
     measuredCategory: s.measuredCategory,
     ...(s.marketPrompts.length === 0 ? {} : { marketPrompts: s.marketPrompts }),
     ...(s.prompts === null ? {} : { prompts: s.prompts }),
@@ -167,22 +158,12 @@ export async function storePublicReportAsRead(domain: string): Promise<void> {
   if (error) throw new Error(`storePublicReportAsRead: could not write ${row.id}: ${error.message}`);
 }
 
-/** Rewrites a stored report without its raw robots rules, under the checksum it was read with; its new checksum, or `null` where the report changed since. */
-async function dropRawRules(client: ReturnType<typeof dbAdmin>, w: ScanWrite): Promise<string | null> {
-  const [row] = checked(await client.from("scans").select("report").eq("id", w.id)) ?? [];
-  if (row === undefined) return null;
-  const report = withoutRawRules(row.report as Record<string, unknown>) as Json;
-  return checked(await client.from("scans").update({ report }).eq("id", w.id).eq("report_md5", w.md5).select("report_md5"))?.[0]?.report_md5 ?? null;
-}
-
 /** The re-score's write, through the run's own client: `false` where the report changed after it was read. */
 export async function writeRescored(client: ReturnType<typeof dbAdmin>, w: ScanWrite): Promise<boolean> {
-  const md5 = w.rawRules === true ? await dropRawRules(client, w) : w.md5;
-  if (md5 === null) return false;
   const ok = checked(
     await client.rpc("rescore_scan", {
       p_id: w.id,
-      p_md5: md5,
+      p_md5: w.md5,
       p_changes: w.changes.map((c) => ({ path: c.path.map(String), value: c.value as Json })),
       // A null score is stored as null; the generated argument types leave null out.
       p_score: w.score as number,
@@ -215,8 +196,7 @@ export function statusOf(a: { stoppedReason: StoppedReason; degraded: boolean })
  */
 export async function storeCurrentReport(a: {
   report: StoredReport;
-  siteId?: string;
-  supersedesScanId?: string;
+  siteId: string;
   /** The four measured quantities the score was composed from. Stored on
    *  the row, never in the blob and never on a surface. */
   drivers: Drivers;
@@ -233,19 +213,20 @@ export async function storeCurrentReport(a: {
   const { error } = await dbAdmin().rpc("store_current_report", {
     p_scan_id: a.report.scanId,
     p_domain: a.report.domain,
-    // The function takes null for these three; the generated argument types leave null out.
-    p_site_id: (a.siteId ?? null) as string,
+    p_site_id: a.siteId,
     p_tier: a.report.tier,
     p_status: status,
+    // The function takes null here and below; the generated argument types leave null out.
     p_score: shownScore(a.report) as number,
     p_drivers: a.drivers as unknown as Json,
     p_report: a.report as unknown as Json,
     // The figure the seam settled, not rounded to a cent: `cost_cents` is `numeric(12,4)`.
     p_cost_cents: a.costCents,
     p_stopped_reason: a.report.stoppedReason,
-    p_correction_state: a.report.correctionState,
-    p_supersedes_scan_id: (a.supersedesScanId ?? null) as string,
-    p_make_current: a.report.tier === "free" && status !== "failed",
+    // The function ignores these two and still asks for them.
+    p_correction_state: "none",
+    p_supersedes_scan_id: null as unknown as string,
+    p_make_current: false,
   });
   if (error) throw new Error(`storeCurrentReport: ${error.message}`);
 

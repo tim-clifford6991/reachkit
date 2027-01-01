@@ -2,6 +2,7 @@
 // page; every other row is one we write, a badge that opens nothing.
 import type React from "react";
 import { copy } from "@/lib/presentation/copy";
+import { formatCount } from "@/lib/presentation/format";
 import { Num } from "../_address/measured";
 import { FIRST_PAGE_ANCHOR } from "../_problems/cards";
 import { freeFirst, type MissingPage } from "@/lib/scan/buyers";
@@ -20,7 +21,7 @@ function Row(p: { page: MissingPage; n: number; free: boolean; here?: string }):
         <span className="font-semibold wrap-anywhere">{p.page.search}</span>
         {p.page.volume === null ? null : (
           <span className="text-base-content/70 text-xs">
-            <Num>{copy("report.missing.volume", { volume: p.page.volume.toLocaleString("en-US") })}</Num>
+            <Num>{copy("report.missing.volume", { volume: formatCount(p.page.volume) })}</Num>
           </span>
         )}
       </span>

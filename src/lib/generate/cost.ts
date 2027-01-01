@@ -2,7 +2,7 @@
 // is `not null`, with the roll-up off: the draft's cost is `drafts.cost_cents`, and on the scan it would overstate the scan.
 import { withCostContext, type CostContext } from "@/lib/costs";
 import { dbAdmin } from "@/lib/db";
-import { CAPS, INFERENCE_MAX_OUTPUT_TOKENS, RESEARCH } from "@/lib/config/constants";
+import { CAPS, INFERENCE_MAX_OUTPUT_TOKENS, RESEARCH, SOURCES } from "@/lib/config/constants";
 import { costCentsFor } from "@/lib/llm/tiers";
 import { testSpend } from "./test-draft";
 
@@ -45,11 +45,12 @@ async function daySpent(siteId: string, publishDate: string | null): Promise<num
   return null;
 }
 
-/** The least a page's write and its one fix reserve, then the whole page with its research and fit check: their output budgets on their tiers. */
-export const WRITE_AND_FIX_CENTS = costCentsFor("writer", 0, INFERENCE_MAX_OUTPUT_TOKENS["generate.write"] + INFERENCE_MAX_OUTPUT_TOKENS["generate.fix"]);
-export const DAY_PAGE_C = RESEARCH.calls * costCentsFor("research", 0, INFERENCE_MAX_OUTPUT_TOKENS["generate.research"]) + WRITE_AND_FIX_CENTS + costCentsFor("haiku", 0, INFERENCE_MAX_OUTPUT_TOKENS["generate.fit_check"]);
+/** The most a page's write comes to, then the whole page with its sources, research and fit check. */
+export const WRITE_CENTS = costCentsFor("writer", 0, INFERENCE_MAX_OUTPUT_TOKENS["generate.write"]);
+const SOURCES_CENTS = costCentsFor("sonnet", 0, 2 * SOURCES.rounds * (INFERENCE_MAX_OUTPUT_TOKENS["generate.source_search"] + INFERENCE_MAX_OUTPUT_TOKENS["generate.source_judge"]) + INFERENCE_MAX_OUTPUT_TOKENS["generate.source_wider"]);
+export const DAY_PAGE_C = SOURCES_CENTS + RESEARCH.calls * costCentsFor("research", 0, INFERENCE_MAX_OUTPUT_TOKENS["generate.research"]) + WRITE_CENTS + costCentsFor("haiku", 0, INFERENCE_MAX_OUTPUT_TOKENS["generate.fit_check"]);
 
-/** Whether the date can still pay for a page and its fix, so a further topic is never written unrepairable; unread, it cannot. */
+/** Whether the date can still pay for a page, so a further topic is never written unread; unread, it cannot. */
 export async function roomForTopic(siteId: string, publishDate: string, rowless: number): Promise<boolean> {
-  return CAPS.DRAFT_C - rowless - ((await daySpent(siteId, publishDate)) ?? CAPS.DRAFT_C) >= WRITE_AND_FIX_CENTS;
+  return CAPS.DRAFT_C - rowless - ((await daySpent(siteId, publishDate)) ?? CAPS.DRAFT_C) >= WRITE_CENTS;
 }

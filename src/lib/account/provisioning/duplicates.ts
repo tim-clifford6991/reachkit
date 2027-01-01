@@ -28,7 +28,7 @@
 // the one outcome worse than saying nothing.
 import { sendEmail } from "@/lib/mail/send";
 import { reportIncident, tellOnce } from "@/lib/mail/ops/incident";
-import { formatMailDate } from "@/lib/mail/blocks/format";
+import { formatDate } from "@/lib/presentation/format";
 import { buildClosedPayment, buildSecondPurchase } from "@/lib/mail/templates/account";
 import { siteZone } from "@/lib/scan/weekly/week";
 import { stripe, type StripeMode } from "../stripe/client";
@@ -80,5 +80,5 @@ async function endsOn(userId: string): Promise<string | null> {
   const { billingStore, billingSummary } = await import("@/lib/account/billing");
   const [read, sites] = await Promise.all([billingSummary(userId), billingStore().hostingForAccount(userId)]);
   if (!read.ok || read.summary.state !== "cancelled") return null;
-  return formatMailDate(read.summary.paidThrough, siteZone(sites.ok ? sites.sites[0]?.timezone : null));
+  return formatDate(read.summary.paidThrough, siteZone(sites.ok ? sites.sites[0]?.timezone : null));
 }

@@ -81,7 +81,7 @@ export function contentSecurityPolicy(script: ScriptRule, isDev: boolean, siteIc
 /** The pages that echo what a visitor typed, carry a single-use token or insert model-written HTML raw
  *  (the lead's free page): only they keep the nonce. */
 const NONCE_ROUTE = new RegExp(
-  `^/(?:(?:app|setup)(?:/.*)?|(?:veto|opt-out|pause|unsubscribe)/.+|first-page(?:/[^/]+)?|tools/(?:${Object.keys(TOOL_TAGS).join("|")})|scan/refused|scans)$`
+  `^/(?:(?:app|setup)(?:/.*)?|(?:veto|opt-out|pause|unsubscribe)/.+|first-page(?:/[^/]+)?|tools/(?:${Object.keys(TOOL_TAGS).join("|")})|scans)$`
 );
 
 export function nonceRoute(pathname: string): boolean {
@@ -90,7 +90,7 @@ export function nonceRoute(pathname: string): boolean {
 
 /** The prerendered public pages. `src/middleware.ts`'s `matcher` restates these two lists as literals,
  *  because Next reads that `config` from source. */
-const PAGES = "pricing|about|how-it-works|privacy|terms|imprint|dpa|compare|teardowns|tools|ai-search-statistics";
+const PAGES = "pricing|about|how-it-works|website-setup|privacy|terms|imprint|dpa|compare|teardowns|tools|ai-search-statistics";
 const PAGES_UNDER = "compare|teardowns|answers";
 
 /** The static pages as a `headers()` source. */

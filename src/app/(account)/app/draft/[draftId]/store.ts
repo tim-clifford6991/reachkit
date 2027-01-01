@@ -68,7 +68,6 @@ import { readPublications, wentLiveAt } from "@/lib/measure/publications";
 import { readVisits } from "@/lib/publish/reads/visits";
 import { verdict } from "@/lib/opportunities/verdicts/verdict";
 import { takeDownStanding } from "@/lib/publish/take-down/standing";
-import { askedAs, doneWhen } from "../../calendar/store";
 import type { Choice } from "@/lib/opportunities/derive/explain";
 import type { Opportunity } from "@/lib/opportunities/types";
 import { pageTargetOf } from "../../_shell/page-target";
@@ -162,21 +161,12 @@ function stringAt(meta: Record<string, unknown> | null, key: string): string | n
   return typeof value === "string" && value.trim() !== "" ? value : null;
 }
 
-/** The facts a page was written from, each with the page it was read from.
- *
- * **Two shapes are read, and only one is written**: `{ passage, url }`. An older draft carries
- * plain passages, and its facts are still the facts this page was written from. So a bare string
- * is read as a passage whose source is unknown, and the card says so rather than dropping the
- * sentence — a fact with no address is exactly what the card exists to surface. */
+/** The facts a page was written from, each with the page it was read from. */
 function factsUsedAt(meta: Record<string, unknown> | null): readonly { passage: string; url: string | null }[] {
   const value = meta?.factsUsed;
   if (!Array.isArray(value)) return [];
   const out: { passage: string; url: string | null }[] = [];
   for (const entry of value) {
-    if (typeof entry === "string" && entry.trim() !== "") {
-      out.push({ passage: entry, url: null });
-      continue;
-    }
     if (entry === null || typeof entry !== "object") continue;
     const row = entry as { passage?: unknown; url?: unknown };
     if (typeof row.passage !== "string" || row.passage.trim() === "") continue;
@@ -234,14 +224,6 @@ async function readOpportunity(opportunityId: string | null): Promise<{ opportun
   }
 }
 
-/** The search this page targets, or `""` for a row that targets none (a Fix) or one that could not
- * be read. The coverage check is about a topic, and a page with no topic is compared against
- * nothing. */
-function targetQueryOf(choice: Choice | null): string {
-  if (choice === null || choice.evidence.family === "fix") return "";
-  return choice.evidence.query;
-}
-
 /**
  * What this page is for: the opportunity §7 chose, read as the same `Choice` the day panel reads,
  * and projected by the same `pageTargetOf`. The draft screen and the calendar therefore state one
@@ -255,15 +237,7 @@ function targetQueryOf(choice: Choice | null): string {
  */
 function targetOf(choice: Choice | null): DraftTarget {
   if (choice === null) return { kind: "unknown" };
-  const search = targetQueryOf(choice);
-  const target = pageTargetOf({
-    choice,
-    askedAs: askedAs(choice, search),
-    doneWhen: doneWhen(choice),
-    // The evidence's own measurement date, never today's: an unmeasured
-    // value carries the date the pass could not read it on.
-    at: choice.evidence.family === "fix" ? new Date(0) : choice.evidence.volume.at,
-  });
+  const target = pageTargetOf(choice);
   if (target === null) return { kind: "fix" };
   const evidence = choice.evidence;
   return {
@@ -300,17 +274,15 @@ async function ruleFactsOf(siteId: string, read: Promise<{ opportunity: Opportun
     if (site === null) return NO_RULE_FACTS;
 
     if (opportunity === null) {
-      return { doNotClaim: site.doNotClaim, rivals: site.rivals, queries: [], pageType: null };
+      return { doNotClaim: site.doNotClaim, rivals: site.rivals, queries: [] };
     }
     const { targetSearches } = await import("@/lib/generate/pipeline");
-    const { pageTypeOf } = await import("@/lib/opportunities/page-type");
     return {
       doNotClaim: site.doNotClaim,
       rivals: site.rivals,
       // The battery's own projection of "the searches this row targets",
       // not a second reading of the same columns.
       queries: targetSearches(opportunity.opportunity),
-      pageType: pageTypeOf(opportunity.opportunity),
     };
   } catch (error) {
     spare(null)(error);

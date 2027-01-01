@@ -7,7 +7,6 @@
 //
 //   npm run page -- --site reachkit.app --type listicle
 //   npm run page -- --site reachkit.app --type how_to --topic "how to get cited by chatgpt"
-//   npm run page -- --site reachkit.app --type qa --look "a search|another"   # the source searches the title call stores
 //   npm run page -- --site reachkit.app --type qa --fresh           # rebuild the pack
 //   npm run page -- --site reachkit.app --type qa --pack-only       # stage 2 only, no write call
 //   npm run page -- --site reachkit.app --type qa --out .review/page
@@ -36,7 +35,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import process from "node:process";
-import { createServer } from "vite";
+import { loadTs } from "./local-run.mjs";
 
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), "..");
 const argv = process.argv.slice(2);
@@ -73,35 +72,24 @@ async function main() {
     throw new Error("ANTHROPIC_API_KEY is not set to a real key; put it in the env file.");
   }
 
-  const server = await createServer({
-    configFile: false,
-    root: ROOT,
-    appType: "custom",
-    logLevel: "error",
-    server: { middlewareMode: true, hmr: false, watch: null },
-    resolve: {
-      alias: [
-        { find: "@/lib/measure/text", replacement: path.join(ROOT, "scripts/page/measured-text.ts") },
-        { find: /^\.\/site-store$/, replacement: path.join(ROOT, "scripts/page/measured-text.ts") },
-        { find: /^@\//, replacement: `${path.join(ROOT, "src")}/` },
-      ],
-    },
-  });
+  const measured = path.join(ROOT, "scripts/page/measured-text.ts");
+  const { module: run, close } = await loadTs(ROOT, "/scripts/page/run.ts", [
+    { find: "@/lib/measure/text", replacement: measured },
+    { find: /^\.\/site-store$/, replacement: measured },
+  ]);
   try {
-    const run = await server.ssrLoadModule("/scripts/page/run.ts");
     return await run.main({
       root: ROOT,
       site,
       type,
       topic: flag("--topic", null),
-      look: flag("--look", "").split("|").map((search) => search.trim()).filter(Boolean),
       fresh: argv.includes("--fresh"),
       packOnly: argv.includes("--pack-only"),
       outDir: path.resolve(ROOT, flag("--out", ".review/page")),
       capCents,
     });
   } finally {
-    await server.close();
+    await close();
   }
 }
 

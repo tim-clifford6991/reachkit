@@ -32,10 +32,10 @@ export async function backstopProvision(sessionId: string): Promise<BackstopOutc
 /** Never throws: a mail that fails must not undo or hide the provisioning it reports. */
 async function tellUnprovisioned(checkoutId: string, cause: string, open: boolean): Promise<void> {
   try {
-    await oncePerCheckout("payment/unprovisioned", checkoutId, async () =>
-      (await reportIncident({ occasion: "payment-unprovisioned", checkoutId, cause, open }, checkoutId)) ||
+    await oncePerCheckout("payment/unprovisioned", checkoutId, async (event) =>
+      (await reportIncident({ occasion: "payment-unprovisioned", checkoutId, cause, open }, checkoutId, event)) ||
       // An open account is not due again, so its line waits for the digest; any other is told on the next tick.
-      (open && (await tellOwner("payment-unprovisioned", [`${cause} …${checkoutId.slice(-6)}`])))
+      (open && (await tellOwner("payment-unprovisioned", [`${cause} …${checkoutId.slice(-6)}`], undefined, event)))
     );
   } catch (error) {
     console.warn(JSON.stringify({ event: "payment_unprovisioned_alert_failed", error: errorNameOf(error) }));

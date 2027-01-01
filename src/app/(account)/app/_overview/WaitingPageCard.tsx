@@ -5,8 +5,7 @@ import Link from "next/link";
 import { Clock4, Eye } from "lucide-react";
 import { copy, type CopyKey } from "@/lib/presentation/copy";
 import { HELD_COPY_KEY } from "@/lib/presentation/stopped";
-import { formatDateTime, formatShortDay, formatTime } from "../_shell/format";
-import { writtenLine } from "../_shell/written";
+import { formatDateTime, formatShortDay, formatTime } from "@/lib/presentation/format";
 import { addDays, dayKeyOf } from "../calendar/dates";
 import { KindChip } from "../calendar/DayCard";
 import { StopThisPage } from "./StopThisPage";
@@ -23,10 +22,10 @@ function When(p: { goesLiveAt: Date; timeZone: string; now: Date }): React.JSX.E
   const today = dayKeyOf(p.now, p.timeZone);
   const line =
     day === today
-      ? writtenLine("overview.today.eyebrow", { time })
+      ? copy("overview.today.eyebrow", { time })
       : day === addDays(today, 1)
-        ? writtenLine("overview.today.eyebrow.tomorrow", { time })
-        : writtenLine("overview.today.eyebrow.on", { day: formatShortDay(p.goesLiveAt, p.timeZone), time });
+        ? copy("overview.today.eyebrow.tomorrow", { time })
+        : copy("overview.today.eyebrow.on", { day: formatShortDay(p.goesLiveAt, p.timeZone), time });
   return (
     <time dateTime={p.goesLiveAt.toISOString()} title={formatDateTime(p.goesLiveAt, p.timeZone)}>
       {line}

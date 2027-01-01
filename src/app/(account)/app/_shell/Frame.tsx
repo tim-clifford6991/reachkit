@@ -80,7 +80,7 @@ export function Frame({
   shell: Promise<ShellModel>;
   children: React.ReactNode;
 }): React.JSX.Element {
-  // The count the menu badges carry. The three menu items have no read
+  // The count the menu badges carry. The menu items have no read
   // behind them and must be on screen at once; `SidebarNav` and `AppDock`
   // read this with `use()` inside a boundary around the badge alone.
   const waiting = waitingCount(shell);

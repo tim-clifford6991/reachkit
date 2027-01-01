@@ -4,7 +4,6 @@
 import { addressOf, type PlaceReport } from "@/lib/measure/page-reading";
 import type { PublishedPage } from "@/lib/measure/published";
 import type { GeneratedText } from "@/lib/presentation/generated";
-import type { AnswerQuestion } from "./answers-model";
 import { bestMark, type AiMark } from "./ai-mark";
 import { inAiWindow, liveAt, namesSite, readRowsOf, type AiWindow, type TilePage, type TilePass } from "@/lib/measure/results";
 
@@ -12,8 +11,6 @@ export interface AiPageRow {
   id: string;
   title: string;
   address: string;
-  /** The page's own question as the pass asked it; `null` where the pass kept none for its address. */
-  question: AnswerQuestion | null;
   /** What the answers did with it over the window; "unchecked" where an AI app read it but its question was not asked. */
   mark: AiMark;
 }
@@ -23,7 +20,7 @@ export interface AiPages {
 }
 
 /** The window's pages and those an AI app read (`read`, publication ids), one row per address; `null` where there are none. */
-export function aiPagesFor(all: readonly PublishedPage[], pageQuestions: readonly AnswerQuestion[], now: Date, window: AiWindow, read: readonly string[]): AiPages | null {
+export function aiPagesFor(all: readonly PublishedPage[], now: Date, window: AiWindow, read: readonly string[]): AiPages | null {
   const asked = new Set(window.asked);
   const opened = new Set(read);
   const one = new Map<string, PublishedPage>();
@@ -35,12 +32,10 @@ export function aiPagesFor(all: readonly PublishedPage[], pageQuestions: readonl
   const answered = new Set(window.answered);
   const linked = new Set(window.linked);
   const mentioned = new Set(window.mentioned);
-  const byAddress = new Map(pageQuestions.flatMap((q) => (q.page === null ? [] : [[addressOf(q.page.url), q] as const])));
   const rows = [...one].map(([address, page]): AiPageRow => ({
     id: page.id,
     title: page.title,
     address,
-    question: byAddress.get(address) ?? null,
     mark: linked.has(address) ? "links" : mentioned.has(address) ? "mentions" : answered.has(address) ? "none" : asked.has(address) ? "no_answer" : "unchecked",
   }));
   return { rows };
@@ -90,13 +85,12 @@ export function aiQuestionsOf(pages: AiPages | null, passes: readonly TilePass[]
         marks.push(...cellsOf(row).map((cell) => markOf(cell, page.address)));
       }
     }
-    if (latest === null) return page.mark === "unchecked" ? [{ page, wording: null, search: page.question?.search ?? page.title, lastAsked: null, best: "unchecked" }] : [];
-    const stored = (latest.row.question as { wording?: GeneratedText }).wording;
+    if (latest === null) return page.mark === "unchecked" ? [{ page, wording: null, search: page.title, lastAsked: null, best: "unchecked" }] : [];
     return [
       {
         page,
-        wording: page.question?.wording ?? stored ?? null,
-        search: page.question?.search ?? latest.row.question.search,
+        wording: (latest.row.question as { wording?: GeneratedText }).wording ?? null,
+        search: latest.row.question.search,
         lastAsked: latest.at,
         best: bestMark(marks),
       },

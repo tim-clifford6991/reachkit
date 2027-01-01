@@ -6,8 +6,7 @@ import { revalidatePath } from "next/cache";
 import { SIGNIN_PATH } from "@/lib/account/identity/addresses";
 import { copy } from "@/lib/presentation/copy";
 import { CONFIRM_WORD_KEY, matchesConfirmWord, type DangerActionKey, type DangerOutcome } from "./danger-state";
-
-const SETTINGS_PATH = "/app/settings";
+import { SETTINGS_TAB_HREF } from "./tabs";
 
 const NOT_FINISHED = { ran: false, lineKey: "danger.not-finished" } as const;
 /** A full navigation, so the middleware reads the cookies as they now are. */
@@ -31,7 +30,7 @@ export async function runDangerAction(action: DangerActionKey, typedWord: string
 
   const run = await unpublishEverything({ siteId: session.siteId, userId: session.userId });
   if (!run.ok) return NOT_FINISHED;
-  revalidatePath(SETTINGS_PATH);
+  revalidatePath(SETTINGS_TAB_HREF.account);
   return {
     ran: true,
     action: "unpublish_all",

@@ -1,64 +1,10 @@
-// BUILD §7, §10 — the invariants the schema holds, asserted against the
-// applied schema.
-//
-// **Promoted to a live-schema suite (issue #78, via #6).** These were
-// ordinarily database tests — create a row, watch the constraint refuse it
-// — written as substring assertions over the migration text only because
-// `vitest.config.ts`'s `LIVE_SCHEMA_TESTS` was an owner file a feature PR
-// could not add a row to. Issue #6 owns that file and adds the row, so the
-// baseline plus `*_opportunities_core*.sql` and `*_opportunities_supply*.sql`
-// are applied to the scratch database and every invariant below is now
-// proved by Postgres refusing the row, not by the constraint being spelled
-// somewhere.
-//
-// **Run this file with `--no-file-parallelism`** alongside the rest of the
-// `db` project — every file in it resets and rebuilds the same physical
-// `public` schema.
+// The topic invariants the schema holds, each proved by Postgres refusing the row, on a live database.
 // The substrate first: it reads this run's REST URL before `./env` sets a fixture one.
-import { ANON_KEY, REST_URL, SERVICE_ROLE_KEY, loopbackFetch, psql, psqlRows } from "../db/substrate";
+import { ANON_KEY, REST_URL, SERVICE_ROLE_KEY, loopbackFetch, psql, psqlRows, resetSchema, applyMigrations } from "../db/substrate";
 import "./env";
-import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { FAMILY_OF, type UnreadyReason } from "../../src/lib/opportunities/types";
 
-const REPO_ROOT = path.resolve(import.meta.dirname, "../..");
-const MIGRATIONS = path.join(REPO_ROOT, "supabase/migrations");
-const CORE = "20260906090000_opportunities_core.sql";
-const SUPPLY = "20260906090100_opportunities_supply.sql";
-const READINESS = "20260912120000_opportunities_readiness.sql";
-const FIX_PAGE = "20260914130000_opportunities_fix_page.sql";
-/** issue 884: `outsized` joins the closed reason set. The list below is
- *  applied in file order, and a migration missing from it leaves this suite
- *  testing a constraint the product no longer writes against — which is
- *  exactly what the gate caught for this one. */
-const OUTSIZED_REASON = "20260918120000_opportunities_outsized_reason.sql";
-/** #928: `already_covered` joins it in turn, for the same reason a check
- *  constraint has no ALTER. Its own file, beside the known-content index's:
- *  one topic per migration, and this suite applies the `opportunities` one
- *  alone. */
-const ALREADY_COVERED = "20260921150100_opportunities_already_covered.sql";
-/** Issue 1134: business fit, the topic's source and `low_fit`. */
-const BUSINESS_FIT = "20261003120000_opportunities_business_fit.sql";
-/** Issue 1179: a topic's rest and `resting`. */
-const REST = "20261003130000_opportunities_rest.sql";
-/** Issue 1136: the page's type. */
-const PAGE_TYPE = "20261003140000_opportunities_page_type.sql";
-/** Issue 1288: `no_intent`. */
-const NO_INTENT = "20261006130000_opportunities_no_intent.sql";
-/** Issue 1559: the week a weekly pass commits. */
-const WEEK_PLAN = "20261019160000_opportunities_week_plan.sql";
-const PLAN_REASON = "20261020120000_opportunities_plan_reason.sql";
-const STOPPED = "20261021120000_opportunities_stopped.sql";
-/** Issue 2773: `out_of_reach`. */
-const OUT_OF_REACH = "20261117130000_opportunities_out_of_reach.sql";
-const FIT_UNSCORED = "20261118140000_opportunities_fit_unscored.sql";
-const OPS_EVENTS = "20261103150000_jobs_ops_events.sql";
-const UNREST_RULE_STOPS = "20261031150000_opportunities_unrest_rule_stops.sql";
-/** The drafts' move record, which the stop backfill reads. */
-const DRAFTS_PUBLISHING = "20260906120100_drafts_publishing.sql";
-const BASELINE_MIGRATION = path.join(MIGRATIONS, "00000000000001_baseline.sql");
-
-/** One tuple-only row per line, `|`-separated columns — easy to split. */
 /** Runs `sql` and returns whether it raised (never throws itself). */
 function raises(sql: string): boolean {
   try {
@@ -69,38 +15,12 @@ function raises(sql: string): boolean {
   }
 }
 
-function resetSchema(): void {
-  psql([
-    "-v",
-    "ON_ERROR_STOP=1",
-    "-c",
-    "drop schema public cascade; create schema public; grant usage on schema public to anon, authenticated, service_role;",
-  ]);
-}
-
 let SITE_ID = "";
 let SCAN_ID = "";
 
 beforeAll(() => {
   resetSchema();
-  psql(["-v", "ON_ERROR_STOP=1", "-f", BASELINE_MIGRATION]);
-  psql(["-v", "ON_ERROR_STOP=1", "-f", path.join(MIGRATIONS, CORE)]);
-  psql(["-v", "ON_ERROR_STOP=1", "-f", path.join(MIGRATIONS, SUPPLY)]);
-  psql(["-v", "ON_ERROR_STOP=1", "-f", path.join(MIGRATIONS, READINESS)]);
-  psql(["-v", "ON_ERROR_STOP=1", "-f", path.join(MIGRATIONS, FIX_PAGE)]);
-  psql(["-v", "ON_ERROR_STOP=1", "-f", path.join(MIGRATIONS, OUTSIZED_REASON)]);
-  psql(["-v", "ON_ERROR_STOP=1", "-f", path.join(MIGRATIONS, ALREADY_COVERED)]);
-  psql(["-v", "ON_ERROR_STOP=1", "-f", path.join(MIGRATIONS, BUSINESS_FIT)]);
-  psql(["-v", "ON_ERROR_STOP=1", "-f", path.join(MIGRATIONS, REST)]);
-  psql(["-v", "ON_ERROR_STOP=1", "-f", path.join(MIGRATIONS, PAGE_TYPE)]);
-  psql(["-v", "ON_ERROR_STOP=1", "-f", path.join(MIGRATIONS, NO_INTENT)]);
-  psql(["-v", "ON_ERROR_STOP=1", "-f", path.join(MIGRATIONS, WEEK_PLAN)]);
-  psql(["-v", "ON_ERROR_STOP=1", "-f", path.join(MIGRATIONS, PLAN_REASON)]);
-  psql(["-v", "ON_ERROR_STOP=1", "-f", path.join(MIGRATIONS, DRAFTS_PUBLISHING)]);
-  psql(["-v", "ON_ERROR_STOP=1", "-f", path.join(MIGRATIONS, STOPPED)]);
-  psql(["-v", "ON_ERROR_STOP=1", "-f", path.join(MIGRATIONS, OUT_OF_REACH)]);
-  psql(["-v", "ON_ERROR_STOP=1", "-f", path.join(MIGRATIONS, FIT_UNSCORED)]);
-  psql(["-v", "ON_ERROR_STOP=1", "-f", path.join(MIGRATIONS, OPS_EVENTS)]);
+  applyMigrations();
   const [user] = psqlRows(
     `insert into users (email, plan_status) values ('opps@example.com', 'active') returning id;`
   );
@@ -296,7 +216,7 @@ describe("de-duplication is the index's, and it survives a null search", () => {
   });
 });
 
-describe("the supply migration adds one column and no counter", () => {
+describe("supply is dated by one column and no counter", () => {
   it("`status_changed_at` and its trigger, and nothing else", () => {
     const [row] = psqlRows(
       `select data_type, is_nullable from information_schema.columns ` +
@@ -397,12 +317,12 @@ describe("SPEC §6: at most one open row per cluster — the calendar's unit is 
 });
 
 describe("SPEC §7 (issue 1559): a row's place in the committed week", () => {
-  it("a day has a place and a date, a spare a place alone, and only a Q&A is a written-as type", () => {
+  it("a day has a place and a date, a spare a place alone, and a written-as type is a known one", () => {
     const id = insert(familyRow("answer_page", { targetRef: "week-plan" }));
     expect(raises(`update opportunities set plan_place = 0, planned_for = '2026-10-20' where id = '${id}';`)).toBe(false);
     expect(raises(`update opportunities set plan_place = 7, planned_for = null, plan_write_as = 'qa' where id = '${id}';`)).toBe(false);
     expect(raises(`update opportunities set plan_place = null, planned_for = '2026-10-20' where id = '${id}';`)).toBe(true);
-    expect(raises(`update opportunities set plan_place = 1, plan_write_as = 'listicle' where id = '${id}';`)).toBe(true);
+    expect(raises(`update opportunities set plan_place = 1, plan_write_as = 'poem' where id = '${id}';`)).toBe(true);
   });
 
   it("a committed row stores why it was placed; a row outside the week stores none", () => {
@@ -463,25 +383,6 @@ describe("a topic the customer stopped is told apart from one a gate dismissed",
     ]);
   });
 
-  it("the backfill marks a customer's skipped draft, never a generator-stopped one, and a second run changes nothing", () => {
-    const draftOf = (opportunityId: string, moves: [string, string][]) => {
-      const transitions = JSON.stringify(moves.map(([from, to]) => ({ from, to })));
-      psql(["-v", "ON_ERROR_STOP=1", "-c",
-        `insert into drafts (opportunity_id, site_id, state, title, transitions) values ('${opportunityId}', '${SITE_ID}', 'skipped', 't', '${transitions}');`]);
-    };
-    const customer = insert(familyRow("answer_page", { targetRef: "backfill-customer", status: "dismissed" }));
-    const rested = insert(familyRow("answer_page", { targetRef: "backfill-rested", status: "dismissed" }));
-    const gate = insert(familyRow("answer_page", { targetRef: "backfill-gate", status: "dismissed" }));
-    draftOf(customer, [["generating", "in_review"], ["in_review", "skipped"]]);
-    draftOf(rested, [["generating", "needs_attention"], ["needs_attention", "skipped"]]);
-    psql(["-v", "ON_ERROR_STOP=1", "-f", path.join(MIGRATIONS, STOPPED)]);
-    expect([customer, rested, gate].map((id) => stoppedOf(id)?.[1])).toEqual(["t", "f", "f"]);
-    const marked = () => psqlRows("select count(*) from opportunities where stopped;")[0]?.[0];
-    const before = marked();
-    psql(["-v", "ON_ERROR_STOP=1", "-f", path.join(MIGRATIONS, STOPPED)]);
-    expect(marked()).toBe(before);
-  });
-
   it("RLS still denies anon", () => {
     expect(psqlRows("select relrowsecurity from pg_class where relname = 'opportunities';")).toEqual([["t"]]);
     expect(psqlRows("select count(*) from pg_policies where tablename = 'opportunities' and 'anon' = any(roles);")).toEqual([["0"]]);
@@ -489,7 +390,7 @@ describe("a topic the customer stopped is told apart from one a gate dismissed",
 
   it("a hot topic's row is stored, its slug passing the write family's check", async () => {
     const { hotRow } = await import("../../src/lib/hot/offer");
-    const angle = { search: "ai overviews website clicks", title: "What AI Overviews mean for your clicks", angle: null, fact: null, fit: 2 as const, changes: true, angles: [] };
+    const angle = { search: "ai overviews website clicks", changes: true, angles: [] };
     const reason = { signal: "news" as const, event: "AI Overviews", date: "2026-11-20", a: "a.com", b: "b.com", key: "news:k", detectedOn: "2026-11-24" };
     expect((await store.insert(hotRow({ siteId: SITE_ID, scanId: SCAN_ID, language: "en", angle, event: { claims: [] }, reason, now: new Date() }))).outcome).toBe("created");
   });
@@ -500,62 +401,5 @@ describe("a topic the customer stopped is told apart from one a gate dismissed",
     psql(["-v", "ON_ERROR_STOP=1", "-c", `insert into ops_events (kind, read, site_id, code) values ('hot_topic', ${claim}, '${SITE_ID}', 'news:k'), ('hot_topic', ${claim}, '${SITE_ID}', 'news:lost');`]);
     const held = await (await import("../../src/lib/hot/offer")).releaseUnlanded(SITE_ID, new Date("2026-11-30T08:00:00Z"));
     expect([[...held.keys()], psqlRows("select code from ops_events where kind = 'hot_topic';")]).toEqual([["news:k"], [["news:k"]]]);
-  });
-});
-
-describe("a topic a rule stop rested since 2026-10-17 is offered again, and no other row moves", () => {
-  // The migration's window is fixed and it reads now(), so seeds and migration share one pinned instant.
-  const NOW = "timestamptz '2026-11-01 12:00:00+00'";
-  const unrest = () =>
-    psql(["-v", "ON_ERROR_STOP=1",
-      "-c", `create schema if not exists test_clock; create or replace function test_clock.now() returns timestamptz language sql as $$ select ${NOW} $$;`,
-      "-c", "set search_path = test_clock, public, pg_catalog",
-      "-f", path.join(MIGRATIONS, UNREST_RULE_STOPS),
-      "-c", "drop schema test_clock cascade"]);
-  const restOf = (id: string) => psqlRows(`select rest_until is null from opportunities where id = '${id}';`)[0]?.[0];
-  /** Every row the migration may not change, as one digest. */
-  const untouched = (except: string) =>
-    psqlRows(
-      `select (select md5(string_agg(o::text, ',' order by o.id)) from opportunities o where o.id::text <> '${except}'), ` +
-        `(select md5(string_agg(d::text, ',' order by d.id)) from drafts d), (select count(*) from publications), ` +
-        `(select count(*) from opportunities), (select count(*) from drafts);`
-    )[0];
-  /** A topic rested until `until` by a move into `needs_attention` at `at`, for `reason` (both SQL timestamps). */
-  const rested = (ref: string, a: { reason: string; at?: string; until?: string; status?: string }) => {
-    const at = a.at ?? `${NOW} - interval '2 days'`;
-    const id = insert(familyRow("answer_page", { targetRef: ref, targetQuery: `search ${ref}`, status: a.status ?? "open" }));
-    psql(["-v", "ON_ERROR_STOP=1", "-c",
-      `update opportunities set ready = false, unready_reason = 'resting', rest_until = ${a.until ?? `${NOW} + interval '26 days'`} where id = '${id}';`]);
-    const [draft] = psqlRows(
-      `insert into drafts (opportunity_id, site_id, state, title, transitions) values ('${id}', '${SITE_ID}', 'needs_attention', 't', ` +
-        `jsonb_build_array(jsonb_build_object('from', 'generating', 'to', 'needs_attention', 'reason', '${a.reason}', ` +
-        `'at', to_char(${at}, 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')))) returning id;`
-    );
-    return { id, draft: draft?.[0] ?? "" };
-  };
-
-  it("clears the rest a rules stop set, leaves every other rest, dismissed and done row, draft and publication as it was, and a second run changes nothing", () => {
-    const ruled = rested("unrest-ruled", { reason: "rules:no_demo_text,title" });
-    const step = rested("unrest-step", { reason: "step_failed:write" });
-    const reRested = rested("unrest-skipped-later", { reason: "rules:title", until: `${NOW} + interval '28 days'` });
-    const before17 = "timestamptz '2026-10-16 18:00:00+00'";
-    const early = rested("unrest-before-17", { reason: "rules:title", at: before17, until: `${before17} + interval '28 days'` });
-    const afterFix = "timestamptz '2026-10-31 14:30:00+00'";
-    const genuine = rested("unrest-after-fix", { reason: "rules:title", at: afterFix, until: `${afterFix} + interval '28 days'` });
-    const stopped = rested("unrest-stopped", { reason: "rules:title" });
-    psql(["-v", "ON_ERROR_STOP=1", "-c", `update opportunities set stopped = true where id = '${stopped.id}';`]);
-    const dismissed = rested("unrest-dismissed", { reason: "rules:title", status: "dismissed" });
-    const done = rested("unrest-done", { reason: "rules:title", status: "done" });
-    psql(["-v", "ON_ERROR_STOP=1", "-c",
-      `insert into publications (draft_id, site_id, destination, mode) values ('${done.draft}', '${SITE_ID}', 'hosted', 'autopilot');`]);
-    const before = untouched(ruled.id);
-    unrest();
-    expect([ruled, step, reRested, early, genuine, stopped, dismissed, done].map(({ id }) => restOf(id))).toEqual(
-      ["t", "f", "f", "f", "f", "f", "f", "f"]
-    );
-    expect(untouched(ruled.id)).toEqual(before);
-    const once = untouched("");
-    unrest();
-    expect(untouched("")).toEqual(once);
   });
 });

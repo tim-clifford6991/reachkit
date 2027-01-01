@@ -1,5 +1,5 @@
 // SPEC §5 — *Did We Get Your Business Right?*: what the first check read, one press to confirm it, and each line's way to
-// the place in Settings that changes it. Nothing waits for the answer.
+// the place that changes it. Nothing waits for the answer.
 import type React from "react";
 import Link from "next/link";
 import { copy, type CopyKey } from "@/lib/presentation/copy";
@@ -7,13 +7,14 @@ import { listValue, textValue } from "../settings/business-screen";
 import { CARD, CARD_BODY, CARD_LEAD, CARD_TITLE, TARGET } from "../settings/frame";
 import { SettingLine } from "../settings/panels/SettingRow";
 import { SETTINGS_ANCHOR, SETTINGS_TAB_HREF } from "../settings/tabs";
+import { DESTINATION_HREF } from "../_shell/destinations";
 import type { BusinessCheckModel } from "./business-check";
 import { ConfirmBusiness } from "./ConfirmBusiness";
 import type { WaitingPage } from "./waiting";
 import { confirmWords } from "./words";
 
 const TITLE_ID = "business-check";
-const SETTINGS = SETTINGS_TAB_HREF.business;
+const SETTINGS = SETTINGS_TAB_HREF.market;
 
 /** `add` names the link where the line holds nothing yet. */
 function Correct(p: { href: string; label: string; add: string | null }): React.JSX.Element {
@@ -42,7 +43,7 @@ export function BusinessCheck(p: { check: BusinessCheckModel; page: WaitingPage 
             label={sells}
             value={noSells ? { kind: "empty", text: copy("overview.business.sells.none") } : listValue(check.sells)}
             testId="business-check-sells"
-            action={<Correct href={SETTINGS} label={sells} add={noSells ? copy("settings.business.add.label", { group: sells }) : null} />}
+            action={<Correct href={DESTINATION_HREF.business} label={sells} add={noSells ? copy("settings.business.add.label", { group: sells }) : null} />}
           />
           <SettingLine
             label={competitors}

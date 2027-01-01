@@ -1,7 +1,7 @@
 // tests/generate/pipeline/report-facts.test.ts — SPEC §7 (2026-10-03,
 // issue 1163): the latest complete report's measurements are dated business
 // facts. Run against the stored report of the dogfood site, as committed in
-// the evaluation snapshot, so the figures are a real pass's.
+// the fixture, so the figures are a real pass's.
 import "../env";
 import { readFileSync } from "node:fs";
 import path from "node:path";
@@ -14,16 +14,13 @@ import { readStoredReport } from "@/lib/scan/report";
 const blob = (): unknown =>
   (
     JSON.parse(
-      readFileSync(path.resolve(__dirname, "../../../scripts/eval-content/snapshot/reachkit.app.json"), "utf8")
+      readFileSync(path.resolve(__dirname, "../fixtures/reachkit.app.json"), "utf8")
     ) as { report: unknown }
   ).report;
 
 describe("a complete report states what it measured", () => {
-  it("dates the score, who AI answers named, and the engines it asked — Perplexity not among them", () => {
+  it("says who AI answers named, and the engines it asked — Perplexity not among them", () => {
     const sentences = reportSentences(readStoredReport(blob()));
-    expect(sentences[0]).toBe(
-      "ReachKit measured reachkit.app on 17 September 2026 and gave it a Visibility Score of 20 out of 100."
-    );
     expect(sentences).toContain(
       "On 17 September 2026, AI answers mentioned reachkit.app for 0 of the 12 buyer searches they answered in ReachKit's measurement."
     );

@@ -31,10 +31,13 @@ import type { NextFetchEvent, NextRequest } from "next/server";
 import { PREVIEW_HOST_SUFFIX } from "@/lib/config/constants/publish";
 import { env } from "@/lib/config/env";
 import { isProduction } from "@/lib/config/now";
+import { isBareName } from "@/lib/market/homepage";
+import { GUIDES_PATH } from "@/lib/publish/destinations/hosted/address";
 import { countHostedRequest } from "@/lib/publish/reads/count";
 import { ceilingHour } from "@/lib/scan/report-cache";
 import { testPageTarget } from "@/lib/test-customer/mark";
 import { GATE_PATH_HEADER } from "@/app/(account)/setup/gate";
+import { appHost, normaliseHost } from "@/app/(hosted)/host-name";
 import { movedAnswer } from "@/app/(public)/_seo/moved";
 import { contentSecurityPolicy, nonceRoute, type ScriptRule } from "@/app/_root/csp";
 // Three names, one home. `src/lib/account/identity/addresses.ts` imports nothing at all — precisely
@@ -99,12 +102,7 @@ const GONE_PATH = "/gone";
  *  A leading `:` matches exactly one non-empty segment. `scripts/hygiene.mjs` fails `audit` when a public screen asks an address missing here. */
 export const PUBLIC_PATHS: readonly string[] = [
   "/api/scan",
-  "/api/scan/:scanId/progress",
-  "/api/scan/:scanId/reads",
-  "/api/report/:domain/correct",
-  "/api/report/:domain/retry",
   "/api/first-page/:leadId",
-  "/api/lead",
   // The outside uptime monitor has no session; the route reads job_runs only.
   "/api/health",
   // RFC 8058 one-click unsubscribe: the request comes from a mail client with no session.
@@ -147,35 +145,8 @@ const OWN_NAMES: ReadonlySet<string> = new Set(["", "www.", "dev."].map((label) 
 const PLATFORM_SUFFIX = ".vercel.app";
 const LOCAL_HOSTS: ReadonlySet<string> = new Set(["localhost", "127.0.0.1", "::1", "[::1]"]);
 
-/** This deployment's own address, from the one binding that carries it.
- *  Computed per call rather than memoised: the suites that drive this file
- *  rebind the environment between cases, and the parse is one `URL`. An
- *  unparseable binding yields the empty string, which matches nothing —
- *  and a Host that matches nothing is decided by `resolveHost`, which
- *  answers `unknown` for every address that is not a customer's. */
-function appHost(): string {
-  try {
-    return new URL(env.NEXT_PUBLIC_APP_URL).hostname.toLowerCase();
-  } catch {
-    return "";
-  }
-}
-
-/** The Host header as a hostname: lower-cased, port and trailing dot
- * removed. `@/app/(hosted)/resolve-host` normalises the same way and is
- * the module that then decides; it is not imported here because this file
- * runs before routing on every request and that module reaches the
- * database. The suite pins the pair.
- *
- * A bracketed IPv6 literal keeps its brackets and loses its port: `[::1]:3000` is `[::1]`, which
- * is local. Left whole, it matched nothing of ours and the entire app was rewritten into the
- * hosted group. */
 function hostnameOf(req: NextRequest): string {
-  const raw = (req.headers.get("host") ?? "").trim().toLowerCase();
-  const withoutPort = raw.startsWith("[")
-    ? raw.slice(0, raw.indexOf("]") + 1 || raw.length)
-    : (raw.split(":")[0] ?? "");
-  return withoutPort.endsWith(".") ? withoutPort.slice(0, -1) : withoutPort;
+  return normaliseHost(req.headers.get("host") ?? "");
 }
 
 /** The two destinations a hosted request is rewritten to: an address that can name a page, by its host and slug, which
@@ -230,6 +201,13 @@ function hostedRewrite(
 
   // The root is the hosted index, which the optional catch-all serves at the prefix itself (SPEC §7).
   let area = HOSTED_PAGE_PREFIX;
+  const destination = req.nextUrl.clone();
+  // On a bare name the root is the business's homepage, and that list has its own address.
+  const beside = isBareName(hostnameOf(req)) ? { "/": `${HOSTED_PAGE_PREFIX}/home.html`, [GUIDES_PATH]: HOSTED_PAGE_PREFIX }[pathname] : undefined;
+  if (beside !== undefined) {
+    destination.pathname = beside;
+    return NextResponse.rewrite(destination, { request: { headers: forwarded } });
+  }
   if (/^\/[^/.]+$/.test(pathname)) {
     const host = hostnameOf(req);
     // A click report gets an empty answer, never the page; counting itself runs after the response.
@@ -237,7 +215,6 @@ function hostedRewrite(
     // The hour is in the cached route's key, so no copy outlives it, and none is served stale past it.
     area = `/${HOSTED_LIVE_SEGMENT}/${host}/${ceilingHour()}`;
   }
-  const destination = req.nextUrl.clone();
   destination.pathname = pathname === "/" ? area : `${area}${pathname}`;
   // Read back as the URL resolved it: a customer's host is answered from its own area and nowhere else.
   if (destination.pathname !== area && !destination.pathname.startsWith(`${area}/`)) return new NextResponse(null, { status: 404 });
@@ -524,11 +501,11 @@ export const config = {
   // hosted edge answers. The live demo's host never runs it: `next.config.ts` answers that host whole.
   matcher: [
     {
-      source: "/((?!_next/static|_next/image|favicon.ico|api/jobs(?:/|$)|api/stripe/webhook$|api/health$|(?:pricing|about|how-it-works|privacy|terms|imprint|dpa|compare|teardowns|tools|ai-search-statistics)?$|(?:compare|teardowns|answers)/[^/]+$|scans/logo/).*)",
+      source: "/((?!_next/static|_next/image|favicon.ico|api/jobs(?:/|$)|api/stripe/webhook$|api/health$|(?:pricing|about|how-it-works|website-setup|privacy|terms|imprint|dpa|compare|teardowns|tools|ai-search-statistics)?$|(?:compare|teardowns|answers)/[^/]+$|scans/logo/).*)",
       missing: [{ type: "host", value: "demo\\.(?:(?:dev\\.)?reachkit\\.app|localhost)" }],
     },
     { source: "/api/(jobs|jobs/.*|stripe/webhook|health)", missing: [{ type: "host", value: "(?:dev\\.)?reachkit\\.app" }] },
-    { source: "/((?:pricing|about|how-it-works|privacy|terms|imprint|dpa|compare|teardowns|tools|ai-search-statistics)?|(?:compare|teardowns|answers)/[^/]+|scans/logo/.+)", missing: [{ type: "host", value: "(?:dev\\.)?reachkit\\.app" }] },
+    { source: "/((?:pricing|about|how-it-works|website-setup|privacy|terms|imprint|dpa|compare|teardowns|tools|ai-search-statistics)?|(?:compare|teardowns|answers)/[^/]+|scans/logo/.+)", missing: [{ type: "host", value: "(?:dev\\.)?reachkit\\.app" }] },
   ],
   // **Node.js, not Edge**: `proxy.ts`, this convention's successor, defaults to Node and refuses
   // the option (`proxy.md`, "Runtime"); setting it here gets there without the rename. What forces

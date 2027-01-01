@@ -7,7 +7,6 @@ import { unmeasured } from "@/lib/measure/measured";
 import { holdsHtml, isStoredDocument, OWN_FETCH_SOURCE, RENDERED_FETCH_SOURCE, renderedDocumentOf } from "@/lib/measure/own-fetch";
 import { computeScore, limitingFactorOf, type ScoreFactors } from "@/lib/measure/score";
 import { checkSite } from "@/lib/site-issues/checks";
-import { deployedFactsVersion } from "./derivation";
 import type { PageFacts } from "./page-facts";
 import type { StoredReport } from "./report";
 
@@ -47,7 +46,13 @@ async function rowsOf<T>(query: PromiseLike<QueryResult<T>>): Promise<T[]> {
   return data ?? [];
 }
 
-/** Each read's `fact`, as the re-score derived it at the deployed facts
+/** The deployed facts version (`fetch_facts.facts_version`); `null` where the build carried none, which keeps no facts. */
+export function deployedFactsVersion(): string | null {
+  const value = process.env.RK_FACTS_VERSION;
+  return value === undefined || value === "" ? null : value;
+}
+
+/** Each read's `fact`, as it was derived at the deployed facts
  *  version, else as `judge` reads it off the payload, else, where the
  *  payload's html was pruned, as it was derived at any version. */
 async function judged(db: Awaited<ReturnType<typeof database>>, ids: readonly string[], fact: "protection" | "drawn", judge: (payload: unknown) => boolean): Promise<Map<string, boolean>> {

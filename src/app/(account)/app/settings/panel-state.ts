@@ -7,11 +7,8 @@
 // the panels write the names into their forms, the actions read them out.
 //
 // **One answer for every control on this screen, and it has three arms.**
-// The veto window, the publish time, the zone, the publishing switch, the
-// three mail switches and the never-claim list are seven different writes
-// with one thing in common: the customer pressed something and is owed a
-// statement about whether it stuck. A union per control would be seven
-// copies of that statement.
+// The customer pressed something and is owed a statement about whether it
+// stuck; a union per control would be a copy of that statement each.
 //
 // `effect` is the one thing the arms differ by, and it is not cosmetic:
 // every setting here bites the moment it is written **except** the publish
@@ -37,10 +34,7 @@ export const BUSINESS_LIST_FIELD = "business_list";
 export const BUSINESS_ITEM_FIELD = "business_item";
 /** An item a list dialog took out; `BUSINESS_ITEM_FIELD` carries the ones it added. */
 export const BUSINESS_REMOVED_FIELD = "business_removed";
-export const BUSINESS_JOB_FIELD = "business_job";
 export const BUSINESS_FACT_FIELD = "business_fact";
-/** The five answers' fields are this prefix and the question's name. */
-export const BUSINESS_ANSWER_FIELD = "business_answer_";
 
 /** The value a boolean field carries. A checkbox's own `"on"` is not used:
  *  these controls send the state they are asking *for*, which is the
@@ -64,7 +58,7 @@ export type SettingAnswer =
    * Refused, and nothing was written.
    *
    * It carries no reason, and that is deliberate. Every refusal these
-   * seven writes can produce is the same event from the customer's side —
+   * writes can produce is the same event from the customer's side —
    * a value the engine would not store, or a write that did not land — and
    * the product owes them the fact, not the engine's word for it. A
    * refusal that a customer can *act* on has its own sentence beside its

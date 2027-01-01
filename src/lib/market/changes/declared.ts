@@ -26,17 +26,20 @@ import { dbAdmin } from "@/lib/db";
 import { siteScan } from "@/lib/scan/report";
 import { websiteResolves } from "@/lib/site-address";
 import type { RivalSet } from "../setup/rivals";
+import { homepageOf } from "../homepage";
+import type { BusinessKind } from "../kinds";
 import { registrableDomain } from "../rivals/domains";
 import { DEFAULT_LOCALE, isCountry, isLanguage, localeKey, type Country, type Language, type Locale, type Place } from "@/lib/locale/locales";
 import { areaOf, placeOf, placeText, type ServingArea } from "@/lib/locale/place";
 import { readStoredLocale } from "@/lib/locale/site";
-import { answeredArea, markRivalsOverridden, readSiteMarket, sameName, writeSiteMarket, type SiteMarket } from "../infer/stored";
+import { answeredArea, domainsOf, markRivalsOverridden, readSiteMarket, sameName, writeSiteMarket, type SiteMarket } from "../infer/stored";
 
 /** The answers every number is a measurement *of*; the publishing settings are not — they decide when a
  *  page goes out, not what the numbers mean. */
 export type ChangeKind = "domain" | "category" | "rivals" | "country" | "language" | "place";
 
 export interface DeclaredAnswers {
+  /** Empty for a homepage whose name is not bought yet. */
   domain: string;
   /** `null` where setup has not settled one — a site can exist before its
    *  market is named, and an empty string would be a category. */
@@ -72,22 +75,6 @@ export interface MeasuredAnswers {
   scanId: string;
 }
 
-/** The stored list, read defensively. The column is `not null default
- *  '[]'::jsonb`, so anything else is a value the schema does not admit —
- *  read as the empty list rather than guessed at, exactly as
- *  `trackedRivals` reads the same column. */
-export function storedDomains(stored: unknown): readonly string[] {
-  if (!Array.isArray(stored)) return [];
-  const domains: string[] = [];
-  for (const entry of stored) {
-    if (typeof entry !== "string") continue;
-    const domain = registrableDomain(entry);
-    if (domain === null || domains.includes(domain)) continue;
-    domains.push(domain);
-  }
-  return Object.freeze(domains) as readonly string[];
-}
-
 export class NoSuchSiteError extends Error {
   constructor(siteId: string) {
     super(`src/lib/market/changes: no site ${siteId}`);
@@ -111,13 +98,13 @@ export async function declaredAnswers(siteId: string): Promise<DeclaredAnswers> 
     .limit(1);
   if (error !== null) throw new Error(`declaredAnswers: ${error.message}`);
   const row = data?.[0];
-  if (row === undefined || row.domain === null) throw new NoSuchSiteError(siteId);
+  if (row === undefined || (row.domain === null && homepageOf(row.market) === null)) throw new NoSuchSiteError(siteId);
   const area = areaOf((row.market as { area?: unknown } | null)?.area);
   return {
-    domain: row.domain,
+    domain: row.domain ?? "",
     // A cleared market is none, not a market with an empty name.
     category: sameName(row.category, "") ? null : row.category,
-    rivals: storedDomains(row.competitors),
+    rivals: domainsOf(row.competitors),
     ...(isCountry(row.country) ? { country: row.country } : {}),
     ...(isLanguage(row.language) ? { language: row.language } : {}),
     ...(area === null ? {} : { area }),
@@ -217,6 +204,8 @@ function unconcluded(site: SiteMarket, area: ServingArea | undefined): SiteMarke
 /** Puts the website on the site and takes a waiting address along. One that has another customer, or no free address, leaves the site as it was. */
 async function claimWebsite(siteId: string, site: SiteMarket, domain: string): Promise<"held" | "moved" | "stands" | "none_free"> {
   const [{ accountStore }, { keepsWebsite, putWebsiteBack, tellHeld }, { heldHost, moveWaitingHost }] = await Promise.all([import("@/lib/account/store"), import("@/lib/account/website"), import("@/lib/publish/setup/free-host")]);
+  // The name of a homepage we keep is changed by us, never here.
+  if (site.stored.homepage !== undefined) return "held";
   const { data, error } = await dbAdmin().from("sites").select("user_id, domain, category, country, language, competitors, market").eq("id", siteId).limit(1);
   if (error !== null || data[0] === undefined) throw new Error(`claimWebsite: could not read ${siteId}`);
   const { user_id: userId, ...was } = data[0];
@@ -227,6 +216,8 @@ async function claimWebsite(siteId: string, site: SiteMarket, domain: string): P
   const waits = host !== null && host.hostname !== null && !host.live;
   const { area, categoryOverridden, rivalsOverridden } = site.stored;
   const stored = unconcluded(site, area?.by === "founder" ? area : undefined);
+  // What was read of the old website goes; the customer's own answers are kept apart and stand.
+  delete stored.brief;
   const cleared = { ...(waits && !categoryOverridden ? { category: null } : {}), ...(waits && !rivalsOverridden ? { competitors: [] } : {}) };
   let address: Awaited<ReturnType<typeof claimWebsite>> | null = null;
   try {
@@ -299,6 +290,16 @@ export async function savePlace(a: { siteId: string; place: string | null }): Pr
   const answer = a.place === null ? null : await answeredArea(site, a.place);
   if (answer?.same === true) return { ok: true, changed: false };
   await writeSiteMarket(a.siteId, { stored: unconcluded(site, answer?.area) });
+  return { ok: true, changed: true };
+}
+
+/** The kind of a business with no website. It goes on the market already concluded too, so the next check asks by it whether or not it reads the market again. */
+export async function saveKind(a: { siteId: string; kind: BusinessKind }): Promise<Saved> {
+  const { stored } = await siteMarketOf(a.siteId);
+  const { current, homepage } = stored;
+  if (homepage === undefined) throw new Error(`saveKind: ${a.siteId} has a website, which its kind is read from`);
+  if (homepage.kind === a.kind) return { ok: true, changed: false };
+  await writeSiteMarket(a.siteId, { stored: { ...stored, current: current === null ? null : { ...current, kind: a.kind }, homepage: { ...homepage, kind: a.kind } } });
   return { ok: true, changed: true };
 }
 

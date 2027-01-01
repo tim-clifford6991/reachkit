@@ -3,12 +3,13 @@
 import type React from "react";
 import { Fragment, Suspense } from "react";
 import { FIRST_PAGE_PLACES } from "@/lib/config/constants";
+import { formatCount } from "@/lib/presentation/format";
 import { copy } from "@/lib/presentation/copy";
 import { rowClass } from "./frame";
-import { formatCount } from "./present";
 import type { PresenceRow, RivalSearchRow, RivalsModel } from "./rivals-model";
 import { RIVAL_STATUS_COPY_KEY } from "./rivals-words";
-import { searchKey, type Planned } from "./search-model";
+import type { Planned } from "./google-pages";
+import { normalised } from "@/lib/measure/page-reading";
 import { ShowAll } from "./ShowAll";
 
 const INK = "text-base-content/70";
@@ -49,7 +50,7 @@ function Domain(p: { domain: string }): React.JSX.Element {
 }
 
 function doing(row: RivalSearchRow, planned: ReadonlyMap<string, Planned>): string {
-  const week = planned.get(searchKey(row.search));
+  const week = planned.get(normalised(row.search));
   if (week === undefined) return copy(RIVAL_STATUS_COPY_KEY[row.status]);
   if (week.today) return copy("overview.search.doing.today");
   return copy("overview.search.doing.page", { day: week.day });

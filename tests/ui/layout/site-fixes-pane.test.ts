@@ -1,4 +1,4 @@
-// SPEC *Site fixes and Costs* (WCAG 2.4.3, 4.1.3): at 1280×800 Site Fixes fits with no page scroll, a chosen fix is
+// SPEC *Site fixes* (WCAG 2.4.3, 4.1.3): at 1280×800 Site Fixes fits with no page scroll, a chosen fix is
 // announced and marked current; on a phone a row's fix takes the list's place, takes the focus, and Back returns it.
 import type { Page } from "playwright";
 import { expect, it } from "vitest";

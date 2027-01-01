@@ -1,6 +1,6 @@
 // The owner's spend alert — §6.5's ceilings and §11's switch: four fifths of the day's ceiling, the ceiling, a site's own cap,
-// a free-path bound, the kill switch engaged, or a ledger nobody could read. A refused spend is one send per `OWNER_EMAILS` address
-// (BUILD §15), so one failure does not hide another; a warning and a free-path bound are rows in the owner's daily digest.
+// the kill switch engaged, or a ledger nobody could read. A refused spend is one send per `OWNER_EMAILS` address
+// (BUILD §15), so one failure does not hide another; a warning is a row in the owner's daily digest.
 // An unwritten line makes `sendEmail` answer `not-composable`; the ceiling guard holds at the door whether or not anybody is told.
 // Nothing here throws: a failing report must not become a second failure of what it reports on.
 import { now } from "@/lib/config/now";
@@ -16,22 +16,22 @@ function log(occasion: OpsOccasion, outcome: string): void {
 
 const figures = (a: { spentCents: number; ceilingCents: number }): string => `${Math.round(a.spentCents)} of ${Math.round(a.ceilingCents)} cents`;
 
-/** Sends a refused spend to every owner address, or stores a warning or a free-path bound for the digest; each result is logged,
+/** Sends a refused spend to every owner address, or stores a warning for the digest; each result is logged,
  *  never raised. True when at least one address was accepted, or the row was stored. */
-export async function sendOpsAlert(a: SpendAlertInput): Promise<boolean> {
+export async function sendOpsAlert(a: SpendAlertInput, event?: string): Promise<boolean> {
   const mail = buildSpendCeilingAlert(a);
   if (mail === null) {
-    const code = a.occasion === "ledger-unreadable" ? a.reason : a.subject?.kind === "free-scan" ? a.subject.bound : figures(a);
-    return tellOwner(a.occasion, [code]);
+    const code = a.occasion === "ledger-unreadable" ? a.reason : figures(a);
+    return tellOwner(a.occasion, [code], undefined, event);
   }
-  return mailOwners(mail, `${new Date().toISOString().slice(0, 10)}/${JSON.stringify(a)}`, (outcome) => log(a.occasion, outcome));
+  return mailOwners(mail, event ?? `${new Date().toISOString().slice(0, 10)}/${JSON.stringify(a)}`, (outcome) => log(a.occasion, outcome));
 }
 
 /** Keys this process has settled, so a database that cannot answer the claim costs one mail per process, never one per read. */
 const settled = new Set<string>();
 
 /** Once per reason and UTC day, decided by the same `job_error_mails` claim a failing job uses: it needs no job runtime,
- *  so a free-scan admission on the request path is counted with every job. Never throws. */
+ *  so a refusal on the request path is counted with every job. Never throws. */
 export async function reportLedgerUnreadable(unreadable: LedgerUnreadable): Promise<void> {
   const reason = `${unreadable.ledger}/${unreadable.cause}`;
   const key = { jobId: "spend-ledger", errorName: reason, day: unreadable.at.toISOString().slice(0, 10) };
@@ -75,7 +75,7 @@ export async function reportKillSwitchEngaged(): Promise<void> {
 async function tellDayCeiling(a: Exclude<SpendAlertInput, { occasion: "ledger-unreadable" }>): Promise<void> {
   await tellOnce("day-ceiling", String(a.ceilingCents), async () => {
     let mailed: boolean | null = null;
-    await tellOnce("day-ceiling", "mail", async () => (mailed = await sendOpsAlert(a)));
+    await tellOnce("day-ceiling", "mail", async (event) => (mailed = await sendOpsAlert(a, event)));
     return mailed ?? tellOwner(a.occasion, [figures(a)]);
   });
 }
@@ -98,8 +98,5 @@ function occasionOf(alert: SpendAlert): { occasion: Exclude<OpsOccasion, "ledger
   if (subject === undefined || subject.kind === "product") {
     return { occasion: alert.crossed === "ceiling" ? "reached" : "warn" };
   }
-  if (subject.kind === "site") {
-    return { occasion: "site-reached", subject: { kind: "site", siteId: subject.siteId } };
-  }
-  return { occasion: "free-scan-bound", subject: { kind: "free-scan", bound: subject.bound } };
+  return { occasion: "site-reached", subject: { kind: "site", siteId: subject.siteId } };
 }

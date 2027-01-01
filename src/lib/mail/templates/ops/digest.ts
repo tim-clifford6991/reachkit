@@ -5,6 +5,7 @@ import type { FounderDue } from "@/lib/account/offer/due";
 import { measured } from "@/lib/measure/measured";
 import { COPY, copy, type CopyKey } from "@/lib/presentation/copy";
 import type { CheckId } from "@/lib/publish/verify/checks";
+import { formatMailLongDay } from "../../blocks/format";
 import type { CopyVars, FactRow, ListRow, MailBlock } from "../../blocks/types";
 import type { DayFigures, Figure, Work } from "../../ops/day";
 import type { OpsAlertMail } from ".";
@@ -59,8 +60,6 @@ const JOB: Readonly<Record<JobId, CopyKey>> = Object.freeze({
   "lead/first-page": "ops.digest.job.lead-first-page",
   "account/maintenance": "ops.digest.job.maintenance",
   "account/daily": "ops.digest.job.daily",
-  "scan/rescore": "ops.digest.job.rescore",
-  "scan/finish-reads": "ops.digest.job.finish-reads",
 });
 
 const said = (detail: string): Line => ({ text: DETAIL, vars: { detail } });
@@ -78,15 +77,14 @@ const EVENTS: Readonly<Record<string, (code: string) => Line[]>> = Object.freeze
   "dead-lettered": jobIn,
   "job-stale": jobIn,
   "market-too-small": nothing,
-  "replan-committed": domainIn,
   "serp-unreadable": nothing,
   "page-not-stored": (code: string) => [said(code)],
   "mail-unsent": nothing,
   "step-retried": nothing,
-  "weekly-failed": (code: string) => (/^\d{4}-\d{2}-\d{2}/.test(code) ? [{ text: WEEK_OF, vars: { day: dayMonth(code.slice(0, 10)) } } as const] : []),
+  "weekly-failed": (code: string) => (/^\d{4}-\d{2}-\d{2}/.test(code) ? [{ text: WEEK_OF, vars: { day: formatMailLongDay(code.slice(0, 10)) } } as const] : []),
   hot: nothing,
   "box-trigger": nothing,
-  "fit-unscored": (code: string) => domainIn(code.split(" ").at(-1)!),
+  "topics-unjudged": (code: string) => domainIn(code.split(" ").at(-1)!),
   "model-call-failed": nothing,
   "free-page-asked": nothing,
   "free-page-delivered": nothing,
@@ -98,7 +96,6 @@ const EVENTS: Readonly<Record<string, (code: string) => Line[]>> = Object.freeze
   "card-failed": (code: string) => [said(code)],
   warn: nothing,
   reached: nothing,
-  "free-scan-bound": nothing,
 });
 
 const STOPPED: Readonly<Record<string, CopyKey>> = { bounced: "ops.digest.needs.bounced", complained: "ops.digest.needs.complained", "sign-in-blocked": "ops.digest.needs.sign-in-blocked" };
@@ -143,10 +140,6 @@ const NEEDS: Readonly<Record<string, { readonly does: CopyKey; readonly names: (
 const dollars = (cents: number): string => `$${(cents / 100).toFixed(2)}`;
 const plain = (n: number): string => String(Math.round(n * 10) / 10);
 
-function dayMonth(day: string): string {
-  return new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", day: "numeric", month: "long" }).format(new Date(`${day}T00:00:00Z`));
-}
-
 const withUsual = (figure: Figure, as: (n: number) => string = plain): string => copy("ops.digest.figure", { n: as(figure.day), usual: as(figure.usual) });
 /** A figure at 0 whose average is 0 too says nothing, so its line is left out; one not read is kept and says so. */
 const spoken = (figure: Figure | null): boolean => figure === null || plain(figure.day) !== "0" || plain(figure.usual) !== "0";
@@ -186,7 +179,7 @@ function peopleBlocks(f: DayFigures): MailBlock[] {
   ];
 }
 
-/** A vendor's or a kind of work's name from the owner's cost page. */
+/** A vendor's or a kind of work's name in the owner's words. */
 function costName(of: "vendor" | "activity" | "segment", name: string): CopyKey {
   const key = `overview.costs.${of}.${name}`;
   return key in COPY ? (key as CopyKey) : "ops.digest.spend.other";
@@ -244,7 +237,7 @@ const doneBlocks = (f: DayFigures): MailBlock[] => [
 
 /** One founder's extra the owner owes, and who to: the founder place where no site is held yet. */
 function dueRow({ place, domain, days, by }: FounderDue): ListRow {
-  const on = dayMonth(by.toISOString().slice(0, 10));
+  const on = formatMailLongDay(by.toISOString().slice(0, 10));
   const detail = [said(domain === null ? `founder place ${count(place)}` : closedDomain(domain))];
   return days === null ? { label: "ops.digest.due.video", vars: { on, time: by.toISOString().slice(11, 16) }, detail } : { label: "ops.digest.due.check-in", vars: { day: count(days), on }, detail };
 }
@@ -275,7 +268,7 @@ export const countedAbove = (f: DayFigures): ReadonlySet<string> =>
 /** The day's one mail, sent on a quiet day too. */
 export function buildOwnerDigest({ figures: f, lines, due, week }: DigestInput): OpsAlertMail {
   const needs = [...(due ?? []).map(dueRow), ...(lines ?? []).filter(isNeed).map(needRow)];
-  const day = dayMonth(f.day), or = (value: string | undefined) => value ?? copy(UNREAD);
+  const day = formatMailLongDay(f.day), or = (value: string | undefined) => value ?? copy(UNREAD);
   return {
     subject: SUBJECT,
     ...(due === null || lines === null ? { preheader: PREHEADER_UNREAD, preheaderVars: { n: needs.length } } : needs.length === 0 ? { preheader: NEEDS_NONE } : { preheader: PREHEADER, preheaderVars: { n: needs.length } }),

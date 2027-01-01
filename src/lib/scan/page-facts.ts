@@ -1,5 +1,5 @@
-// What the re-score reads off one stored page read (`fetches.payload`), derived once and kept in `fetch_facts`, so a scoring deploy downloads no page twice.
-// Each value is what `rescore.ts`, `own-reads.ts` and `challenged.ts` would derive from the `html`; `scripts/derivation.mjs` fingerprints this module
+// What a stored page read says (`fetches.payload`), derived once and kept in `fetch_facts`, so no page is downloaded twice.
+// Each value is what `rescore.ts` and `challenged.ts` would derive from the `html`; `scripts/derivation.mjs` fingerprints this module
 // as `RK_FACTS_VERSION`, so a change here reads the pages again.
 import { servedSignalsOf, type ServedSignals } from "@/lib/locale/read";
 import type { Measured } from "@/lib/measure/measured";
@@ -70,9 +70,4 @@ export function pageFactsOf(key: string, payload: unknown): PageFacts {
     pricingUrl: document ? detectPricingUrl(payload.html, key) : null,
     served: document && host !== null ? servedSignalsOf({ domain: host, html: payload.html }) : null,
   };
-}
-
-/** The read's on-page facts, dated `at` as `storedFactsOf` dates them. */
-export function onPageOf(facts: PageFacts, at: Date): Measured<OnPageFacts> {
-  return { ...facts.onPage, at } as Measured<OnPageFacts>;
 }

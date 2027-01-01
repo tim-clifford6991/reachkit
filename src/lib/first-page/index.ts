@@ -27,10 +27,11 @@ interface Kept {
 
 /** One website, its best open question and one finished page for it. Safe to call again with what it saved. */
 export async function firstPage(a: FirstPageInput): Promise<FirstPageResult> {
+  const startedAt = Date.now();
   const parsed = parseDomain(a.website);
   if (!parsed.ok) return failure("site_unreadable", "That is not a website's address.", "no", 0);
   if (isTestCustomer(parsed.domain)) return (await import("@/lib/test-customer/stored")).storedFirstPage(a, parsed.domain);
-  return withCostContext({ scanId: a.scanId, cap: "FIRST_PAGE", policyVersion: DRAFT_POLICY_VERSION, rollUp: "add" }, (c) => run(c, a, parsed.domain));
+  return withCostContext({ scanId: a.scanId, cap: "FIRST_PAGE", policyVersion: DRAFT_POLICY_VERSION, rollUp: "add" }, (c) => run(c, a, parsed.domain, startedAt));
 }
 
 const failure = (reason: FirstPageFailure["reason"], why: string, retry: FirstPageFailure["retry"], cents: number): FirstPageFailure => ({ kind: "failed", reason, why, retry, cents });
@@ -44,7 +45,7 @@ async function unanswered(c: CostContext, refused: boolean): Promise<FirstPageFa
   return failure("page_budget_used", "This page's own budget is used.", "no", c.spentCents());
 }
 
-async function run(c: CostContext, a: FirstPageInput, domain: string): Promise<FirstPageResult> {
+async function run(c: CostContext, a: FirstPageInput, domain: string, startedAt: number): Promise<FirstPageResult> {
   // What was kept for the site is not the visitor's own words, nor the other way round.
   const before = (a.saved ?? {}) as Kept;
   const told = a.sentence !== undefined && a.sentence.trim() !== "";
@@ -103,13 +104,11 @@ async function run(c: CostContext, a: FirstPageInput, domain: string): Promise<F
     // Whether the writing's last call was refused for money: a call of the ChatGPT step that was is not why this one ended.
     let refused = false;
     const own: CostContext = { ...c, recordFetch: async (call) => c.recordFetch(call).then((got) => ((refused = "skipped" in got), got)) };
-    const written = await writeFirstPage(own, { scanId: a.scanId, site, chosen, brief: kept.brief!, onWritten: () => tell({ done: "written" }) });
+    const written = await writeFirstPage(own, { scanId: a.scanId, site, chosen, brief: kept.brief!, startedAt, onWritten: () => tell({ done: "written" }) });
     if ("unjudged" in written) return unanswered(c, refused || c.capHit());
     if ("page" in written) return keep({ page: written.page }).then(() => null);
     const { outcome } = written;
     if (outcome.reason === "step_failed") return unanswered(c, refused || c.capHit());
-    // A fix there was no time for is made by the next run, which is served the write it has.
-    if (outcome.stop !== undefined) return unanswered(c, outcome.stop === "budget");
     return failure("stopped_by_check", `The page was stopped by: ${outcome.failed.map((each) => each.rule).join(", ")}.`, "no", c.spentCents());
   };
   const [failed, chatgpt] = await Promise.all([writing(), asking]);

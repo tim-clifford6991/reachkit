@@ -7,21 +7,26 @@ import { sendOnboardingMails } from "@/lib/mail/onboarding";
 import { websiteResolves } from "@/lib/site-address";
 import { applySetupChoice } from "@/lib/publish/setup/apply";
 import { attach, heldHost } from "@/lib/publish/setup/free-host";
+import type { Locale } from "@/lib/locale/locales";
+import { shownPlace } from "@/lib/locale/place";
+import { writeSiteLocale } from "@/lib/locale/site";
+import { saveKind } from "@/lib/market/changes";
+import type { BusinessKind } from "@/lib/market/kinds";
 import { readSiteMarket, writePlace, writeSiteMarket } from "@/lib/market/infer/stored";
 import { EMPTY_STORED_MARKET } from "@/lib/market/infer/types";
+import { homepageOf } from "@/lib/market/homepage";
 import { BATTERY } from "@/lib/config/constants";
 import type { SetupProgressState, SetupStore, SetupSubmission } from "../submit";
-import type { BusinessList } from "@/lib/site-profile/business/types";
 
 interface SiteSetupRow {
   id: string;
   /** `null` until setup names it, for a purchase with no report. */
   domain: string | null;
-  created_at: string;
   setup_completed_at: string | null;
+  homepage?: unknown;
 }
 
-const SITE_COLUMNS = "id, domain, created_at, setup_completed_at";
+const SITE_COLUMNS = "id, domain, setup_completed_at, homepage:market->homepage";
 
 /** The founder's site row, or `null` where provisioning has not written it; a read that failed throws, so it never reads as no site. */
 async function findSite(userId: string): Promise<SiteSetupRow | null> {
@@ -77,13 +82,11 @@ async function updateSite(siteId: string, values: TablesUpdate<"sites">): Promis
  *  Swallowed, since the address itself is saved, and logged so a deployment keeping them can be seen keeping them. */
 async function forgetDescription(siteId: string): Promise<void> {
   try {
-    const [{ writeBusinessEdits }, { BUSINESS_LISTS, NO_EDITS }] = await Promise.all([
+    const [{ writeBusinessEdits }, { NO_EDITS }] = await Promise.all([
       import("@/lib/site-profile/business/edits"),
       import("@/lib/site-profile/business/types"),
     ]);
-    const seen = {} as Record<BusinessList, readonly string[]>;
-    for (const list of BUSINESS_LISTS) seen[list] = [];
-    await writeBusinessEdits({ siteId, edits: NO_EDITS, seen });
+    await writeBusinessEdits({ siteId, edits: NO_EDITS });
     await updateSite(siteId, { voice_text: null, voice_edited_at: null });
   } catch (error) {
     console.log(JSON.stringify({ event: "setup_description_kept", siteId, detail: String(error) }));
@@ -124,21 +127,20 @@ async function writeSite(siteId: string, a: SetupSubmission): Promise<void> {
 
 /** The founder's country and language (SPEC §6), else what is read of a new address. Where nothing is read, none is stored: the first pass reads the home page. */
 async function writeLocale(siteId: string, a: { domain: string; asked: string | undefined }): Promise<void> {
-  const [{ localeFromKey }, { readStoredLocale, writeSiteLocale }] = await Promise.all([import("@/lib/locale/locales"), import("@/lib/locale/site")]);
+  const [{ localeFromKey }, { readStoredLocale }] = await Promise.all([import("@/lib/locale/locales"), import("@/lib/locale/site")]);
   let locale = localeFromKey(a.asked);
   if (locale === null && (await readStoredLocale(siteId)) === null) locale = localeFromKey(await (await import("./provider")).readLocaleFor(a.domain));
   if (locale !== null) await writeSiteLocale(siteId, locale);
 }
 
-/** The market and competitors the site's own report found, for a site that holds none: the first pass concludes them again.
- *  A market corrected on the free report is the founder's, and stands. */
+/** The market and competitors the site's own report found, for a site that holds none: the first pass concludes them again. */
 async function adoptReport(siteId: string, domain: string): Promise<void> {
   const site = await readSiteMarket(siteId);
   if (site === null || site.category !== null) return;
   const report = await (await import("./provider")).readReportFor(domain);
   if (report === null || report.category === null) return;
   await writeSiteMarket(siteId, {
-    stored: { ...site.stored, categoryOverridden: report.corrected },
+    stored: site.stored,
     category: report.category,
     ...(site.competitors.length > 0 ? {} : { competitors: report.rivals.slice(0, BATTERY.COMPETITORS_MAX) }),
   });
@@ -157,16 +159,39 @@ async function adoptReport(siteId: string, domain: string): Promise<void> {
  */
 export async function siteAddressFor(
   userId: string
-): Promise<{ siteId: string; domain: string } | null> {
+): Promise<{ siteId: string; domain: string; homepage: boolean } | null> {
   const site = await findSite(userId);
-  return site === null ? null : { siteId: site.id, domain: site.domain ?? "" };
+  return site === null ? null : { siteId: site.id, domain: site.domain ?? "", homepage: homepageOf(site) !== null };
 }
 
-/** The one setup predicate, never complete without an address: the gate maps the session's site row through it, as `readProgress` does. */
-export function progressOf(site: Pick<SiteSetupRow, "id" | "domain" | "created_at" | "setup_completed_at">): SetupProgressState {
-  return site.setup_completed_at === null || site.domain === null
-    ? { complete: false, siteId: site.id, paidAt: new Date(site.created_at) }
-    : { complete: true, siteId: site.id, completedAt: new Date(site.setup_completed_at) };
+export interface HomepageAnswers {
+  name: string;
+  kind: BusinessKind;
+  locale: Locale;
+  /** Empty is nationwide or online; `null` is no answer. */
+  place: string | null;
+  timezone: string | null;
+}
+
+/** What setup asks of a business with no website, then the stamp: no address, no crawl and no pass, which waits for its name. */
+export async function commitHomepage(siteId: string, a: HomepageAnswers): Promise<void> {
+  const { readBusinessEdits, writeBusinessEdits } = await import("@/lib/site-profile/business/edits");
+  // The country first: a town is looked up in it.
+  await writeSiteLocale(siteId, a.locale);
+  const area = await writePlace(siteId, a.place ?? undefined);
+  await saveKind({ siteId, kind: a.kind });
+  const edits = await readBusinessEdits(siteId);
+  await writeBusinessEdits({ siteId, edits: { ...edits, own: { ...edits.own, name: a.name, ...(area?.place == null ? {} : { place: shownPlace(area.place) }) } } });
+  await writeTimezone(siteId, a.timezone);
+  await updateSite(siteId, { setup_completed_at: new Date().toISOString(), setup_step: null });
+}
+
+/** The one setup predicate, complete without an address only for a homepage, whose name we buy after setup: the gate maps the session's site row through it, as `readProgress` does. */
+export function progressOf(site: Pick<SiteSetupRow, "id" | "domain" | "setup_completed_at" | "homepage">): SetupProgressState {
+  const homepage = homepageOf(site) !== null;
+  return site.setup_completed_at === null || (site.domain === null && !homepage)
+    ? { complete: false, siteId: site.id }
+    : { complete: true, siteId: site.id, ...(homepage ? { homepage } : {}) };
 }
 
 export function liveSetupStore(): SetupStore {
@@ -174,6 +199,8 @@ export function liveSetupStore(): SetupStore {
     resolvesInDns: (host) => websiteResolves(host),
 
     async claimWebsite({ userId, siteId, domain }): Promise<boolean> {
+      // A new website clears the facts, which a homepage is written from.
+      if (homepageOf(await siteById(siteId)) !== null) throw new Error(`setup store: ${siteId} is a homepage and has no website to claim`);
       const held = await accountStore().domainHeld(domain, userId);
       if (!held.ok) throw new Error(`setup store: could not read who holds the website of ${siteId}`);
       let kept: boolean | null = held.by.length === 0;
@@ -202,7 +229,7 @@ export function liveSetupStore(): SetupStore {
     /** The stamp last: a finish that failed before it is finished by the next press, which writes the same rows again. */
     async commitSetup(a): Promise<void> {
       await writeSite(a.siteId, a.submission);
-      await attach((await applySetupChoice({ siteId: a.siteId, hostname: a.hostname })).destinationId);
+      await attach(await applySetupChoice({ siteId: a.siteId, hostname: a.hostname }));
       await updateSite(a.siteId, { setup_completed_at: new Date().toISOString(), setup_step: null });
     },
 

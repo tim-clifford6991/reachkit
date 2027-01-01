@@ -11,12 +11,13 @@ import type { CopyPartition } from "../registry.ts";
 export const LAWS_COPY = Object.freeze({
   "stopped.work.line": "We stopped our own work today, so no page was written. Your market didn’t change.",
   "stopped.work.needs-nothing": "Nothing is needed from you. We start again on our own.",
-  "stopped.work.resumes-on": "We expect to start again on {date}.",
   "stopped.work.no-time-promised": "We can’t say yet when we’ll resume.",
   "next-publish.stopped": "We stopped our own work, so no page goes live yet. Nothing is needed from you.",
   "next-publish.scheduled": "Next page goes live {at}",
   // The hosted address is not connected yet, so no page can go live.
   "next-publish.address-waiting": "No page goes live until your website is connected.",
+  // A homepage we keep is ours to put live, so nothing is asked.
+  "next-publish.homepage-waiting": "We’re setting up your website. Your pages go live after that.",
   // `docs/DESIGN.md`'s one sentence for a paused site, on every screen and in every mail.
   "next-publish.paused": "Publishing is paused. Nothing goes live until you turn it on in Settings › Pages.",
   "next-publish.destination-broken": "The address your pages go live at isn’t working, so no page goes live.",
@@ -32,25 +33,23 @@ export const LAWS_COPY = Object.freeze({
   "next-publish.ready": "Next page, {on}. Ready.",
   "next-publish.topic": "Next page planned for {on}",
   "next-publish.monday-check": "The Monday check on {on} plans the next pages.",
-  // The label that rides with a written page's body wherever it is shown; it declares no slot, so a passed title is ignored.
+  // The label that rides with a written page's body wherever it is shown.
   "generated.page.written": "Written by ReachKit",
   // A written page the customer has saved an edit to credits them.
   "generated.page.edited": "Written by ReachKit · edited by you",
-  // The free report's free-page card (`BUILD.md` §4.1 module 5) renders a
-  // proposed page's title, which is model text and therefore reaches the
-  // screen only through `renderGenerated`, which resolves this key for the
-  // label that must ride with it.
+  // The label that rides with a planned page's proposed title.
   "generated.page.proposed": "proposed by ReachKit · not yet written",
-  "generated.page.offered": "free · written by ReachKit when you ask · {pageTitle}",
   "unmeasured.undeterminable": "We couldn’t check {what} this time.",
   "unmeasured.not-attempted": "We didn’t check {what}, because the check stopped early.",
-  "unmeasured.not-yet": "We couldn’t check this yet.",
   "unmeasured.dash": "—",
-  // The label over the three nav rows; the uppercase is the eyebrow role's, not the string's.
+  // The label over the nav rows; the uppercase is the eyebrow role's, not the string's.
   "shell.workspace": "Workspace",
   "shell.nav.overview": "Overview",
   // The page's one name to a customer; its route stays `/app/calendar`.
   "shell.nav.week": "This Week",
+  "shell.nav.business": "Your Business",
+  // The phone bar has a quarter of the screen for it; its accessible name is the whole one.
+  "shell.nav.business.short": "Business",
   "shell.nav.settings": "Settings",
   /** SPEC §4 — the side panel that "collapses to an icon rail". The checkbox
    *  that holds that choice is the one control keyboard and screen readers

@@ -1,4 +1,4 @@
-// The box's one way to add or forget a test site, start a test write for a named test site or the owner's, start the re-score after a deploy, say a build failed twice, clear reports after a hand edit, or delete what one person gave the free page: its own secret, the owner's daily caps, and a payload no caller composes.
+// The box's one way to add or forget a test site, start a test write for a named test site or the owner's, say a build failed twice, open the checkout of a business with no website or take it one step on, clear reports after a hand edit, or delete what one person gave the free page: its own secret, the owner's daily caps, and a payload no caller composes.
 import { createHash, timingSafeEqual } from "node:crypto";
 import { z } from "zod";
 import { killSwitchEngaged } from "@/jobs/kill-switch";
@@ -9,6 +9,8 @@ import { parseDomain } from "@/lib/scan/domain";
 import { invalidateReport } from "@/lib/scan/report-cache";
 import { addDays, localDay, siteZone } from "@/lib/scan/weekly/week";
 import { claimBoxTrigger, opsEvents, writeOpsEvents } from "./events";
+import { HomepageBody, homepageStep } from "./homepage";
+import { SiteCheckoutBody, siteCheckout } from "./site-checkout";
 import { addTestSite, boxMayRun, ForgetBody, forgetTestSite, SiteBody } from "./test-site";
 
 const CLAIM = "box_trigger";
@@ -17,11 +19,12 @@ const OCCASION = "box-trigger";
 const Body = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("test"), domain: z.string().min(1), date: z.iso.date().optional() }),
   z.strictObject({ kind: z.literal("revalidate"), domains: z.array(z.string().min(1)).min(1).max(50) }),
-  z.strictObject({ kind: z.literal("rescore"), sha: z.string().min(1).optional() }),
   z.strictObject({ kind: z.literal("build_failed"), sha: z.string().regex(/^[0-9a-f]{40}$/) }),
   z.strictObject({ kind: z.literal("forget_person"), email: z.email(), confirm: z.boolean().optional() }),
+  SiteCheckoutBody,
   SiteBody,
   ForgetBody,
+  HomepageBody,
 ]);
 
 export type Send = (jobId: "weekly/refresh" | "draft/generate", events: readonly { key: string; data: Record<string, unknown> }[]) => Promise<void>;
@@ -62,16 +65,18 @@ export async function boxTrigger(a: { authorization: string | null; secret: stri
 async function accepted(body: z.infer<typeof Body>, now: Date, send: Send): Promise<Answer> {
   // Before the switch and the window: it spends and sends nothing, and a takedown must not wait an hour.
   if (body.kind === "revalidate") return revalidate(body.domains, now);
-  if (body.kind === "rescore") return rescore(body.sha);
   // Before the switch and the window: it only adds the owner's digest line, and a held deploy must not go unsaid.
   if (body.kind === "build_failed") return (await tellOwner("production-build-failed-twice", [body.sha])) ? { status: 200, body: { kind: body.kind } } : { status: 503, body: { error: "untold" } };
   // Before the switch and the window: a person's request spends and sends nothing. Counts only, so no address reaches the digest.
   if (body.kind === "forget_person") return forgetOnRequest(body, now);
+  // Before the switch and the window: it sends nothing and charges nothing, and the customer is on the call.
+  if (body.kind === "checkout") return siteCheckout(body);
   if (killSwitchEngaged()) return { status: 423, body: { error: "kill_switch" } };
   const minute = now.getUTCHours() * 60 + now.getUTCMinutes();
   if (minute >= BOX_TRIGGER_QUIET.from && minute < BOX_TRIGGER_QUIET.until) return { status: 409, body: { error: "quiet_window" } };
   if (body.kind === "site") return addTestSite(body, now, send);
   if (body.kind === "forget") return forgetTestSite(body, now);
+  if (body.kind === "homepage") return homepageStep(body);
   const db = dbAdmin();
   const sites = await db.from("sites").select("id, domain, timezone").eq("domain", body.domain);
   if (sites.error !== null) throw new Error(`box trigger: could not read the site: ${sites.error.message}`);
@@ -98,14 +103,6 @@ async function accepted(body: z.infer<typeof Body>, now: Date, send: Send): Prom
     return { status: 502, body: { error: "unsent", code } };
   }
   return { status: 202, body: { kind: body.kind, key, code, cap } };
-}
-
-/** Starts one `scan/rescore` run. The deployer names the build it shipped, refused until that build answers, so the last build never re-scores in its place. */
-async function rescore(shipped: string | undefined): Promise<Answer> {
-  if (shipped !== undefined && shipped !== process.env.VERCEL_GIT_COMMIT_SHA) return { status: 409, body: { error: "not_serving" } };
-  const { sendJobEvent } = await import("@/jobs/client");
-  await sendJobEvent("scan/rescore", {});
-  return { status: 202, body: { kind: "rescore" } };
 }
 
 /** Counts what one person gave the free page; deletes it only with `confirm`, and not while a checkout may still become an account. An account's own goes with the account. */

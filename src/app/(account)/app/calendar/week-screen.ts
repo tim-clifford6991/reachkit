@@ -1,25 +1,23 @@
 // SPEC §7 *This week* — the one model This Week renders from: the head, every
 // card's words and the pane each card opens, all read from the week at 0¢.
 // No component writes a line, a count or a date of its own.
-import type { SiteCheck } from "@/lib/site-issues/types";
 import { WEEK_PLAN } from "@/lib/config/constants";
 import { copy } from "@/lib/presentation/copy";
 import { writtenDay } from "@/lib/opportunities/why";
 import { needsYouLine } from "@/lib/publish/record/lines";
-import { HELD_COPY_KEY, stoppedWorkStatement } from "@/lib/presentation/stopped";
+import { HELD_COPY_KEY } from "@/lib/presentation/stopped";
 import type { PublishedPage, PublishedRead } from "@/lib/measure/published";
 import type { AnswerEngine } from "@/lib/opportunities/types";
 import type { CitationEntry, PageCitations } from "@/lib/generate/citations";
-import { whenSaid } from "@/lib/generate/rules/prose";
+import { whenSaid } from "@/lib/generate/rules/when-said";
 import { hostOf } from "@/lib/host";
 import { mondayOf } from "@/lib/scan/weekly/week";
-import { formatCount, formatDate, formatShortDay, formatTime } from "../_shell/format";
-import { writtenLine } from "../_shell/written";
+import { formatCount, formatShortDay, formatTime } from "@/lib/presentation/format";
 import { ENGINE_LABEL, ENGINE_STANDING } from "../_shell/page-target-words";
 import { briefOf, type Brief, type ReasonRow } from "./brief";
 import { cardLineFor, chipOf, LED_TO, named, stateLineOf, typeOf } from "./card-lines";
 import { addDays, dayKeyOf, dayNumber, fullDate, weekdayShort, type DayKey } from "./dates";
-import { EMPTY_ACCOUNT_COPY_KEY, isLawCause, isSupplyCause, stopForEmptyDay, type OneLineCause } from "./empty";
+import { EMPTY_COPY_KEY, isSupplyCause } from "./empty";
 import { dayStateOf, isFree, pagesThisWeek, pagesToComeThisWeek, type DayCell, type DayEnd, type PageOnDay, type WeekModel } from "./month";
 import type { PlanHeadFacts } from "./provider";
 import { type DayState } from "./stages";
@@ -121,7 +119,6 @@ export interface CardModel {
   stateLine: string | null;
   /** The quiet two words a day with no page says, where it says them. */
   emptyLine: string | null;
-  fix: SiteCheck | null;
   /** On a planned page after the next check: that check may change it. */
   afterCheck: string | null;
   /** On the next check's own day: what the weekly check does. */
@@ -234,7 +231,7 @@ function plannedFacts(page: PageOnDay): { lines: string[]; facts: PaneFact[] } {
     facts.push({ label: copy("calendar.why.answered-today-by"), value: rivalLine });
   }
   const yours = page.why.youStand;
-  if (page.update && yours !== null && yours.kind !== "unmeasured" && yours.value > 0) {
+  if (page.update && yours.kind !== "unmeasured" && yours.value > 0) {
     const n = formatCount(yours.value);
     lines.push(copy("calendar.card.yours", { n }));
     facts.push({ label: copy("calendar.pane.yours"), value: copy("calendar.card.place.now", { n }) });
@@ -244,22 +241,12 @@ function plannedFacts(page: PageOnDay): { lines: string[]; facts: PaneFact[] } {
   return { lines, facts };
 }
 
-/** A day with no page, in full: its own account, or the three lines a stop by ReachKit owes. */
-function emptyAccount(cell: DayCell, week: WeekModel): string[] {
+/** A day with no page, in full. Supply is said once, at the top of the screen. */
+function emptyAccount(cell: DayCell): string[] {
   const empty = cell.empty;
-  if (empty === null) return cell.horizonMarker ? [writtenLine("calendar.horizon.marker")].filter((line) => line !== null) : [];
-  if (isLawCause(empty.cause)) {
-    const law = stoppedWorkStatement(stopForEmptyDay({ stop: week.stopped, since: new Date(`${cell.day}T00:00:00.000Z`) }), {
-      formatDate: (on) => formatDate(on, week.timeZone),
-    });
-    return [law.line, law.needsLine, law.resumesLine];
-  }
-  if (isSupplyCause(empty.cause)) return [];
-  const line =
-    empty.cause === "customer_change_holds_pages"
-      ? copy(HELD_COPY_KEY[empty.setting])
-      : writtenLine(EMPTY_ACCOUNT_COPY_KEY[empty.cause as OneLineCause]);
-  return line === null ? [] : [line];
+  if (empty === null) return cell.horizonMarker ? [copy("calendar.horizon.marker")] : [];
+  if (empty.cause === "customer_change_holds_pages") return [copy(HELD_COPY_KEY[empty.setting])];
+  return isSupplyCause(empty.cause) ? [] : [copy(EMPTY_COPY_KEY[empty.cause])];
 }
 
 /** "4 Oct", a read date as the list states it. */
@@ -337,7 +324,6 @@ function cardOf(
     state,
     stateLine,
     emptyLine,
-    fix: emptyLine !== null && cell.empty?.cause === "instruction" ? cell.empty.check : null,
     chip,
     afterCheck: state === "planned" && cell.day > a.check ? copy("calendar.card.after-check", { day: checkDay }) : null,
     check: cell.day === a.check ? copy("calendar.card.check", { n: formatCount(WEEK_PLAN.days) }) : null,
@@ -350,7 +336,7 @@ function cardOf(
         ? [stateLine, ...(cell.day < week.today ? [] : [copy("calendar.pane.stopped.next", { weekday: weekdayLong(cell.day) })])]
         : (state === "skipped" || isFree(cell.ending)) && stateLine !== null
           ? [stateLine]
-          : emptyAccount(cell, week);
+          : emptyAccount(cell);
     return { ...base, kind: null, title: null, lines: [], pane: { kind: "lines", date, lines } };
   }
 

@@ -9,14 +9,6 @@
 // state these four hand back, the fields' wire names and the two refusal
 // maps live in `./market-state`, where the panels can name them too.
 //
-// **One argument, and it is the form.** Not `useActionState`'s
-// `(previous, form)` pair, which `../account-actions.ts` takes: the
-// panel holds that answer itself so that pressing Edit again is a fresh
-// question rather than a form still showing the last one. One argument is
-// also the site-id guarantee stated as a signature — there is one
-// parameter, it is a `FormData`, and the only names read out of it are the
-// three wire names below.
-//
 // **Which account.** The session's, through `_session/account.ts` — never a
 // value the browser sent. A Server Function is an addressable endpoint: a
 // site id in the request would let any signed-in customer rewrite another
@@ -43,9 +35,11 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { SIGNIN_PATH } from "@/lib/account/identity/addresses";
+import { copy } from "@/lib/presentation/copy";
 import type { RivalSet } from "@/lib/market/setup/rivals";
 import { DESTINATION_HREF } from "../_shell/destinations";
 import { VOICE_FIELD, WRITING_VOICE_FIELD } from "./voice-state";
+import { typed } from "./form-fields";
 import { afterSave, readAgainRefusal, readingAgain } from "../_shell/written";
 import {
   DOMAIN_REFUSAL_KEY,
@@ -73,17 +67,11 @@ async function site(): Promise<{ siteId: string; domain: string; timeZone: strin
   return { siteId: id, domain, timeZone };
 }
 
-/** The one field each form carries, as a string. A missing or file-valued
- *  field reads as the empty string and is refused by the engine like any
- *  other value that is not a domain — never guessed at. */
-function typed(form: FormData, field: string): string {
-  const raw = form.get(field);
-  return typeof raw === "string" ? raw : "";
-}
-
 /** A changed answer is measured at once, one change a week; a refused start says the change is saved and what to do next. The screen re-reads the stored answers either way. */
 async function measureNow(account: { siteId: string; domain: string; timeZone: string | null }, moved = false): Promise<MarketChangeState> {
   revalidatePath(DESTINATION_HREF.settings);
+  // Before its name is bought there is nothing to check: the first pass measures it as it then stands.
+  if (account.domain === "") return { answer: "saved", said: copy("settings.answer.saved") };
   const { startRemeasure } = await import("@/lib/scan/deep/remeasure");
   const started = await startRemeasure({ siteId: account.siteId, domain: account.domain });
   // The whole app re-reads on a start: the shell's panel names the pass's step.
@@ -97,9 +85,12 @@ export async function saveDomainAction(form: FormData): Promise<MarketChangeStat
   const { declaredAnswers, saveDomain } = await import("@/lib/market/changes");
   const account = await site();
   const result = await saveDomain({ siteId: account.siteId, domain: value });
-  if (!result.ok) return { answer: "refused", lineKey: DOMAIN_REFUSAL_KEY[result.because], value };
+  if (!result.ok) return { answer: "refused", lineKey: DOMAIN_REFUSAL_KEY[result.because] };
   if (!result.changed) return { answer: "saved", note: "unchanged" };
-  return measureNow({ ...account, domain: (await declaredAnswers(account.siteId)).domain }, result.moved);
+  const changed = { ...account, domain: (await declaredAnswers(account.siteId)).domain };
+  // The connected Google account may not hold the new website, and the next line says so.
+  await (await import("@/lib/google/connection")).readConnection({ siteId: account.siteId, domain: changed.domain, now: new Date() });
+  return measureNow(changed, result.moved);
 }
 
 /** The market: any word a customer uses for theirs is one. */
@@ -120,8 +111,8 @@ export async function saveWhereAction(form: FormData): Promise<MarketChangeState
   const pair = typed(form, MARKET_LOCALE_FIELD);
   const place = form.has(MARKET_PLACE_FIELD) ? typed(form, MARKET_PLACE_FIELD) : null;
   const locale = localeFromKey(pair);
-  if (locale === null) return { answer: "refused", lineKey: "settings.locale.refused", value: pair };
-  if (place !== null && namesNoPlace(place)) return { answer: "refused", lineKey: "settings.market.place.refused", value: place };
+  if (locale === null) return { answer: "refused", lineKey: "settings.locale.refused" };
+  if (place !== null && namesNoPlace(place)) return { answer: "refused", lineKey: "settings.market.place.refused" };
   const moved = await saveLocale({ siteId: account.siteId, locale });
   const placed = await savePlace({ siteId: account.siteId, place });
   return moved.changed || placed.changed ? measureNow(account) : { answer: "saved", note: "unchanged" };
@@ -133,7 +124,7 @@ export async function readAgainAction(): Promise<ReadAgainState> {
   const { readSiteAgain } = await import("@/lib/site-profile/read-again");
   const read = await readSiteAgain(account);
   if (!read.started) return { answer: "refused", line: readAgainRefusal(read, account.timeZone) };
-  revalidatePath(DESTINATION_HREF.settings);
+  revalidatePath(DESTINATION_HREF.business);
   return { answer: "started", said: readingAgain(account.timeZone) };
 }
 
@@ -175,7 +166,7 @@ export async function saveWritingVoiceAction(form: FormData): Promise<void> {
  * carries no origin, and origin is setup's fact — the suggestion-clearing on a domain change — not
  * a settings one. A rival added here was typed here, so nothing is invented by saying so. */
 function editable(rivals: readonly string[]): RivalSet {
-  return rivals.map((domain) => ({ domain, origin: "typed" as const }));
+  return rivals.map((domain) => ({ domain }));
 }
 
 /**
@@ -204,11 +195,10 @@ export async function addRivalAction(form: FormData): Promise<MarketChangeState>
   const domain = registrableDomain(value);
   const added = addRival(editable(answers.rivals), {
     domain,
-    origin: "typed",
     ownDomain: registrableDomain(answers.domain),
     resolves: domain === null ? false : await websiteResolves(domain),
   });
-  if (!added.ok) return { answer: "refused", lineKey: RIVAL_REFUSAL_KEY[added.because], value };
+  if (!added.ok) return { answer: "refused", lineKey: RIVAL_REFUSAL_KEY[added.because] };
 
   await saveRivals({ siteId: site, rivals: added.set });
   revalidatePath(DESTINATION_HREF.settings);

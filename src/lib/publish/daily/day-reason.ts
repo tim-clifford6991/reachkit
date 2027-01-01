@@ -1,10 +1,13 @@
 // SPEC §7 *No day is silent*: a day a due hour left with no page states its stored reason in one fixed sentence.
 import type { HardRule } from "@/lib/generate/rules/types";
 import { dbAdmin } from "@/lib/db";
+import { readHomepage } from "@/lib/market/homepage-store";
 import { addDays, localDay, siteZone } from "@/lib/scan/weekly/week";
 
 /** What a day with no page can have ended on; each is the key `calendar.day.reason.<ending>`. */
 export type DayEnding = "unsupported" | "harm" | "cap" | "not-connected" | "none-left" | "fault" | "stopped" | "after-first" | "setup-day";
+/** What a screen says of a day: a homepage we keep is never the customer's to connect. */
+export type DayReason = DayEnding | "homepage-waiting";
 
 /** A stored reason's first segment, to its first two `:` parts, as the day's writer composes it. */
 const BY_SEGMENT: Readonly<Record<string, DayEnding>> = { waiting_for_address: "not-connected", "review:no_destination": "not-connected", "generate:no_opportunity": "none-left", "generate:no_room": "cap" };
@@ -51,18 +54,20 @@ async function daysAroundFirst(siteId: string): Promise<[string, DayEnding][]> {
 
 /** Each of the site's dates `from`…`to` a due hour left with no page, with its ending, and each empty day around the
  *  first page, which no hour records. Throws when unreadable. */
-export async function dayEndingsBetween(siteId: string, from: string, to: string): Promise<ReadonlyMap<string, DayEnding>> {
+export async function dayEndingsBetween(siteId: string, from: string, to: string): Promise<ReadonlyMap<string, DayReason>> {
   const [{ data, error }, around] = await Promise.all([
     dbAdmin().from("draft_days").select("publish_date, outcome, reason").eq("site_id", siteId).gte("publish_date", from).lte("publish_date", to).in("outcome", ["no_page", "failed"]),
     daysAroundFirst(siteId),
   ]);
   if (error !== null) throw new Error(error.message);
   const joined = around.find(([, why]) => why === "setup-day")?.[0];
-  const endings = new Map(around.filter(([day]) => day >= from && day <= to));
+  const endings = new Map<string, DayReason>(around.filter(([day]) => day >= from && day <= to));
   for (const row of data ?? []) {
     const ending = dayEndingOf(row.outcome!, row.reason);
     // A recorded ending is what happened, and wins; but on the day a customer joined, a website not yet connected is setup.
     if (row.publish_date !== joined || ending !== "not-connected") endings.set(row.publish_date, ending);
   }
+  const unconnected = [...endings].filter(([, why]) => why === "not-connected");
+  if (unconnected.length > 0 && (await readHomepage(siteId)) !== null) for (const [day] of unconnected) endings.set(day, "homepage-waiting");
   return endings;
 }

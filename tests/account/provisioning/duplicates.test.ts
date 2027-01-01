@@ -257,3 +257,23 @@ describe("founder places: a live paid checkout started before the end takes the 
     }
   });
 });
+
+describe("the checkout we open for a business with no website marks its site, so setup never asks for an address", () => {
+  const marks = () => db.queries.filter((query) => query.table === "sites" && query.verb === "update").map((query) => query.values?.market);
+
+  it("on the next delivery where the first could not read the site, once; a public payment marks none", async () => {
+    vendor.sessions.set("cs_site", session("cs_site", { customer_details: { email: "cafe@example.com" }, metadata: { originKind: "site" } }));
+    expect(await provisionFromPayment("cs_site")).toMatchObject({ created: true, retry: true });
+    db.singles.set("sites", { market: null });
+    expect(await provisionFromPayment("cs_site")).toMatchObject({ duplicate: "replay", retry: false });
+    expect(marks()).toEqual([expect.objectContaining({ homepage: {} })]);
+    db.singles.set("sites", { market: { homepage: { kind: "cafe" } } });
+    await provisionFromPayment("cs_site");
+    await provisionFromPayment("cs_one");
+    // A late replay, once the site has a website of its own.
+    db.singles.set("sites", { market: null });
+    accounts.sites = accounts.sites.map((site) => ({ ...site, domain: "cafe.example" }));
+    expect(await provisionFromPayment("cs_site")).toMatchObject({ duplicate: "replay", retry: false });
+    expect(marks()).toHaveLength(1);
+  });
+});

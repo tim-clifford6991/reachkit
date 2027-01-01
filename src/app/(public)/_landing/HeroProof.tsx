@@ -1,4 +1,4 @@
-// The hero's one proof: how many sites the free scan has read, drawn only from
+// The hero's one proof: how many sites ReachKit has read, drawn only from
 // 100 distinct sites scanned (docs/SPEC.md §1 Sites scanned from 100). Below that it is no
 // row, never a placeholder or a 0. From 8 sites with a logo at build, the count is the
 // logo band's label under the hero instead (§1 Our own report only).
@@ -6,7 +6,6 @@ import type React from "react";
 import { cache } from "react";
 import { ScanSearch } from "lucide-react";
 import { SCANNED_SHOWN_FROM } from "@/lib/config/constants";
-import { turned } from "@/lib/free-page/turn";
 import { copy } from "@/lib/presentation/copy";
 import { LogoBand } from "./LogoBand";
 import { LOGO_BAND } from "./sections";
@@ -30,7 +29,7 @@ export async function HeroProof(): Promise<React.JSX.Element | null> {
       </span>
       <span className="flex min-w-0 flex-col gap-0.5">
         <span className="text-lg font-bold">{copy("landing.hero.proof.scanned", { count })}</span>
-        <span className="text-base-content/70 text-sm">{turned("landing.hero.proof.scanned.line")}</span>
+        <span className="text-base-content/70 text-sm">{copy("turn.scanned")}</span>
       </span>
     </div>
   );

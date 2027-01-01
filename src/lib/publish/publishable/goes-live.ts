@@ -6,9 +6,10 @@ import { claimNow } from "@/lib/generate/claims/outstanding";
 import { listHash } from "@/lib/generate/claims/hash";
 import { readRecordedVerdict } from "@/lib/generate/record";
 import { generateStore, type DraftRow } from "@/lib/generate/store";
+import { readHomepage } from "@/lib/market/homepage-store";
 import { ceilingRoom } from "../ceilings";
 import { addressWaiting, readLiveDestinations } from "../destinations/store";
-import type { PublishingSettings } from "../settings/settings";
+import type { PublishingSettings } from "../types";
 import { publishingSwitch } from "../switch";
 import type { State } from "../types";
 import { nextHour, publishMoment } from "./predicate";
@@ -107,14 +108,17 @@ export async function siteHold(siteId: string): Promise<SiteHold | null> {
   ]);
   const rows = destinations.error === null ? destinations.data : null;
   const waiting = rows !== null && rows.every(addressWaiting);
+  // By its mark, since a homepage has no name at first; `undefined` is unread, and never told as theirs to connect.
+  const home = waiting ? await readHomepage(siteId).catch(() => undefined) : null;
   const holds: Record<SiteHold, boolean> = {
     reachkit_stopped: stop,
     unpaid: access === "past_due",
     ended: access === "ended",
-    address_waiting: waiting,
+    homepage_waiting: waiting && home != null,
+    address_waiting: waiting && home === null,
     publishing_paused: on === false,
     destination_broken: rows !== null && !waiting && !rows.some((row) => row.health === "ok"),
-    unread: access === "unreadable" || rows === null || on === null,
+    unread: access === "unreadable" || rows === null || on === null || home === undefined,
   };
   return SITE_HOLDS.find((hold) => holds[hold]) ?? null;
 }

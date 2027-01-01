@@ -13,7 +13,6 @@
 import type React from "react";
 import { Suspense } from "react";
 import Link from "next/link";
-import { turned } from "@/lib/free-page/turn";
 import { copy } from "@/lib/presentation/copy";
 import { Brand } from "@/app/_brand/Brand";
 import { priced } from "../_library/priced";
@@ -80,14 +79,14 @@ export function Footer(): React.JSX.Element {
 
         <nav aria-label={copy("chrome.footer.product")}>
           <div className="footer-title opacity-70">{copy("chrome.footer.product")}</div>
-          {/* The board's Product column opens with the free scan itself — the one thing on this site
-              a stranger came for, and the only column entry that was missing. Its word is the header
-              CTA's own key, not a second spelling of it. */}
           <Link href="/" className={LINK}>
-            {turned("landing.submit.label")}
+            {copy("flow.site.button")}
           </Link>
           <Link href="/how-it-works" className={LINK}>
             {copy("chrome.nav.works")}
+          </Link>
+          <Link href="/website-setup" className={LINK}>
+            {copy("website.eyebrow")}
           </Link>
           <Link href="/pricing" className={LINK}>
             {copy("chrome.nav.pricing")}

@@ -2,29 +2,20 @@
 // week, how it got there and its label, read from stored rows.
 // Pure. A page no reading reached is not measured, never a place of 0.
 import { googleStateOf, type GoogleState } from "@/lib/measure/ladder";
-import type { PageReading } from "@/lib/measure/page-reading";
+import { normalised, type PageReading } from "@/lib/measure/page-reading";
 import { verdict } from "@/lib/opportunities/verdicts/verdict";
 import type { Label } from "@/lib/opportunities/verdicts/types";
 import type { PublishedPage } from "@/lib/measure/published";
 import { dayNumber, weekdayShort } from "../calendar/dates";
 import type { WeekModel } from "../calendar/month";
-import { searchKey, type Planned } from "./search-model";
 import type { GoogleConsole } from "@/lib/measure/results";
 import { WEEK_MS } from "@/lib/scan/weekly/week";
 import { spare } from "../_session/demo";
 
-/** The one line under a page's search, as facts; the screen speaks them. */
-export type PlaceLine =
-  | { kind: "up"; place: number; search: string; gain: number; since: string }
-  | { kind: "flat"; place: number; search: string; weeks: number }
-  | { kind: "now"; place: number; search: string }
-  | { kind: "found"; at: string }
-  | { kind: "unseen" }
-  | { kind: "unread" };
-
 export interface GooglePageRow {
   id: string;
-  line: PlaceLine;
+  /** Weeks at its best place, two or more and not moved up since its first; `null` otherwise. */
+  heldWeeks: number | null;
   label: Label | null;
   place: number | null;
   reading: PageReading | null;
@@ -32,24 +23,19 @@ export interface GooglePageRow {
   state: GoogleState;
   /** Live since the newest pass, so the next one reads it. */
   isNew: boolean;
-  /** Search Console reads every page weekly; without it an older page is read only in its turn, so no date is promised. */
-  takesTurns: boolean;
+  /** Only Search Console reads a page on Google, so one without it past its first check is promised no date. */
+  undated: boolean;
 }
 
 export interface GooglePages {
   rows: readonly GooglePageRow[];
 }
 
-function lineOf(page: PublishedPage, now: Date): PlaceLine {
-  const reading = page.reading;
-  if (reading == null) return { kind: "unread" };
-  const { place, first, best } = reading;
-  if (place === null) return reading.reached.found === undefined ? { kind: "unseen" } : { kind: "found", at: reading.reached.found };
-  if (first !== null && first.place > place.value) {
-    return { kind: "up", place: place.value, search: place.query, gain: first.place - place.value, since: first.at };
-  }
-  const weeks = best === null ? 0 : Math.round((now.getTime() - Date.parse(best.at)) / WEEK_MS);
-  return weeks >= 2 ? { kind: "flat", place: place.value, search: place.query, weeks } : { kind: "now", place: place.value, search: place.query };
+function heldWeeksOf({ reading }: PublishedPage, now: Date): number | null {
+  if (reading == null || reading.place === null || reading.best === null) return null;
+  if (reading.first !== null && reading.first.place > reading.place.value) return null;
+  const weeks = Math.round((now.getTime() - Date.parse(reading.best.at)) / WEEK_MS);
+  return weeks >= 2 ? weeks : null;
 }
 
 export function googlePagesOf(all: readonly PublishedPage[], now: Date, serpRead: ReadonlySet<string>, gsc: GoogleConsole | null, isNew: (publishedAt: Date) => boolean): GooglePages {
@@ -58,16 +44,22 @@ export function googlePagesOf(all: readonly PublishedPage[], now: Date, serpRead
     const reading = page.reading ?? null;
     return {
       id: page.id,
-      line: lineOf(page, now),
+      heldWeeks: heldWeeksOf(page, now),
       label: reading === null ? null : verdict(reading, now),
       place: reading?.place?.value ?? null,
       reading,
       state: googleStateOf(reading, serpRead.has(page.id)),
       isNew: isNew(page.publishedAt),
-      takesTurns: gsc?.sitemapAt == null && !isNew(page.publishedAt),
+      undated: gsc?.sitemapAt == null && !isNew(page.publishedAt),
     };
   });
   return { rows };
+}
+
+/** A page on a day of Plan's week, by the search it targets. `day` is the day as the cell names it ("Tue 20"). */
+export interface Planned {
+  day: string;
+  today: boolean;
 }
 
 /** Plan's pages still to go live this week, by the search each targets. */
@@ -76,7 +68,7 @@ export function plannedOf(week: Pick<WeekModel, "cells" | "today">): ReadonlyMap
   for (const cell of week.cells) {
     const page = cell.page;
     if (page === null || page.stage === "live" || cell.day < week.today) continue;
-    const key = searchKey(page.why.search);
+    const key = normalised(page.why.search);
     if (!out.has(key)) out.set(key, { day: `${weekdayShort(cell.day)} ${dayNumber(cell.day)}`, today: cell.day === week.today });
   }
   return out;

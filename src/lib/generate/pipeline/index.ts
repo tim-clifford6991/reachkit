@@ -6,27 +6,17 @@
 //       `pack_short`;
 //   3.  **write** — one call, the type's template filled from the pack only
 //       (`./write.ts`), laid out in code (`./compose.ts`);
-//   4.  **check** — code only (`../rules`): the five checks and the guards,
-//       on the writer's words before code lays out its table, sources and
-//       links, after the repairs code can make without writing a word
-//       (`./repair.ts`). A page a harm check still fails takes **one
-//       fix call**, told each check it failed, and is checked again. A page
-//       that still fails a harm check is stopped; a warning never stops one;
+//   4.  **check** — code (`../rules`) reads the
+//       writer's words before its table, sources and links are laid, after the
+//       repairs it can make without writing a word (`./repair.ts`). A page that
+//       still fails a harm check is stopped; a warning never stops one;
 //   5.  `passed: true` and nothing else lets the page move toward review —
 //       the veto window and publishing are the publishing engine's.
-//
-// At most four model calls a page — two for research, one to write, one to fix — and, on a listicle
-// or comparison, one small fit check after each of the last two; on *current insights*, one small
-// call that holds its news results to the market.
 //
 // **A failing draft is never queued and takes no day.** The row is written
 // before the checks because the failure has to have somewhere to live, and it
 // stays in `generating`, which is not a state anything publishes from, until
 // the caller rests it (`../index.ts`).
-//
-// **A date has one row across every attempt.** A rewrite is handed the row the earlier attempt
-// wrote and rewrites it in place. The row's recorded passage is frozen by a trigger, so a rewrite
-// is grounded on that passage.
 //
 // **A step that failed is not a rule that failed.** A model that did not
 // answer, the ceiling stopping a call, and a short pack all give
@@ -34,82 +24,62 @@
 //
 // **The hard rules bind what ReachKit generates, never what the customer
 // writes.** An edit the customer saves does not come through here.
-import { FIRST_PAGE, MAX_AUTOMATIC_ATTEMPTS, PAGE_BLOCKS } from "@/lib/config/constants";
 import type { CostContext } from "@/lib/costs";
-import type { Tier } from "@/lib/llm/tiers";
 import type { Opportunity } from "@/lib/opportunities";
 import type { PageIntent } from "@/lib/opportunities/intent";
-import { readRecordedFact, recordedFactValue } from "../fact";
+import { recordedFactValue } from "../fact";
 import { bodyWords } from "../length";
-import { answerBoxOf } from "../rules/blocks";
 import { applyLinks } from "../links/apply";
 import { neverASource } from "./original";
 import type { LinkTarget } from "../links/select";
 import { actionUrl, urlKey } from "../links/select";
 import { recordedRulesValue, recordedRunValue, recordedVerdictValue } from "../record";
 import { deployedStandard, meetsStandard } from "../standard";
-import { batteryCleared, type BatteryOutcome } from "../rules";
-import { renumberSteps, withoutBrokenLinks, withoutOwnSteps } from "../rules/blocks";
-import { proseNotes } from "../rules/prose";
+import type { BatteryOutcome } from "../rules";
+import { renumberSteps, withoutBrokenLinks } from "../rules/blocks";
 import { linksOf } from "../rules/text";
-import { titleFigures } from "../rules/title";
 import { namesBrand } from "../rules/brand";
-import type { GroundedFact, HardRule, RuleFailure, SiteRuleInputs } from "../rules/types";
-import { generateStore, type DraftRow } from "../store";
-import { profileItemsUsed } from "../voice/profile-block";
+import type { HardRule, RuleFailure, SiteRuleInputs } from "../rules/types";
+import { generateStore } from "../store";
 import { layoutPage, withClosing, type LaidPage } from "./compose";
-import { recordedRead, type SourcedFact } from "./grounding";
+import type { SourcedFact } from "./grounding";
 import type { AddsRecord } from "./adds";
-import { packStatements, type ContextPack } from "./pack";
-import type { FitVerdict } from "../claims/fit";
+import { offPage, type ContextPack } from "./pack";
 import { batteryBasis, checkPage, storedClaim, tabledHeading } from "./battery";
-import { FIX_OWED, owedParts, tryFix, type FixStop } from "./fix-call";
-import { fixNotes, offPage, onTopicFacts, withFitFact, withNamedSourcesLinked, withoutBusiness, withoutWriterNotes, type FixNote, type RepairRecord } from "./repair";
+import { onTopicFacts, withFitFact, withNamedSourcesLinked, withoutBusiness, withoutWriterNotes, type RepairRecord } from "./repair";
 import { openedHome } from "@/lib/site-address";
 import { copyIn } from "@/lib/presentation/copy/translated";
 import { completeTables } from "./sources";
 import { comparisonTable, withTable, withTableSums } from "./table";
-import { titleOf, titleRuleFor, unclaimedSuperlatives } from "./title";
-import { competitorOf, fixPage, writePage, type PageParts } from "./write";
-
-/** The stages a page can stop at without a rule failing. */
-export type PipelineStep = "write" | "fix";
+import { titleOf, unclaimedSuperlatives } from "./title";
+import { competitorOf, writePage, type PageParts } from "./write";
 
 /** The state a row this function writes is left in. The edge into
  *  `in_review` — with the veto clock it starts — is the publishing engine's. */
 const GENERATING = "generating";
 
 export type GenerateOutcome =
-  | { ok: true; draftId: string; grounded: GroundedFact | null }
+  | { ok: true; draftId: string }
   | {
       ok: false;
       reason: "rules";
-      draftId: string | null;
+      draftId: string;
       failed: RuleFailure[];
-      /** `drafts.hard_rule_attempts` after this run: 1 where the page was
-       *  stopped as written, 2 where its fix call did not clear it. */
-      attempt: number;
-      /** Why it had no fix call, where the budget or the clock is why (`./fix-call.ts`). */
-      stop?: FixStop;
     }
   | {
       ok: false;
       reason: "step_failed";
-      draftId: string | null;
-      step: PipelineStep;
-      /** On `write`: the writer answered and its answer was refused, so buying it again would fail the same way; `cut_off`, it ran past its output cap and is asked again only for a shorter page. */
+      /** The writer answered and its answer was refused, so buying it again would fail the same way; `cut_off`, it ran past its output cap and is asked again only for a shorter page. */
       answered?: true | "cut_off";
-      /** On `fix`: the step had no room left for the page's one fix call; the row holds the write, and the run's next step makes it. */
-      owed?: true;
     };
 
-/** Observability: per-step outcome, which rules failed, the attempt number.
+/** Observability: per-step outcome and which rules failed.
  *  **Never** the prompt, the voice text, the draft body or a passage. */
 function logRun(detail: Record<string, string | number | boolean | null | string[]>): void {
   console.log(JSON.stringify({ event: "draft_generated", ...detail }));
 }
 
-export { competitorOf, packStatements };
+export { competitorOf };
 
 /** The target search and every search the row absorbed — what the page is
  *  written for, as the pack and the checks read it. */
@@ -123,8 +93,8 @@ export interface GenerateInputs {
    *  the caller already holds it, and a second read could return a row the
    *  ranking has since moved. */
   opportunity: Opportunity;
-  /** The site-local calendar date this page is for. `null` only for a stopped row that gave up its
-   * date, which is rewritten and never inserted. */
+  /** The site-local calendar date this page is for. `null` is the free first page, which
+   * is for no date. */
   scheduledFor: string | null;
   site: SiteRuleInputs;
   /** Where the website opened, where the caller knows it and no stored read does. */
@@ -143,16 +113,8 @@ export interface GenerateInputs {
   demoPhrases?: readonly string[];
   /** What the page is for, recorded on its row. */
   intent?: PageIntent | null;
-  /** The row an earlier attempt wrote for this date, to rewrite. */
-  draftId?: string;
-  /** The writer's tier, where a caller has another ceiling than a customer's
-   *  page. */
-  tier?: Tier;
-  /** When the page's making began, so the fix call stays inside the job's invocation (`PIPELINE.fixBeforeMs`). `owe`:
-   *  the run has a `fix` step, which a fix call this step has no room for is left to; `owed`: this is that step. */
-  startedAt?: number;
-  fixStep?: "owe" | "owed";
   /** The last write ran past its output cap: this one is asked for a shorter page, never the same input again. */ shorter?: true;
+  /** Why the last draft of this page was refused. */ refused?: readonly RuleFailure[];
 }
 
 interface Finished {
@@ -172,32 +134,20 @@ interface Finished {
 
 export async function generateDraft(c: CostContext, a: GenerateInputs): Promise<GenerateOutcome> {
   const store = generateStore();
-  const startedAt = a.startedAt ?? Date.now();
   const { pack } = a;
 
   // The ceiling, before anything runs.
   if (c.capHit()) {
     logRun({ siteId: a.siteId, step: "write", outcome: "cap" });
-    return { ok: false, reason: "step_failed", draftId: a.draftId ?? null, step: "write" };
+    return { ok: false, reason: "step_failed" };
   }
 
   // §8 hard rule 1: a page stands on a passage of the customer's own, else on
-  // research alone and says nothing of the business. A rewrite stands on the
-  // passage its row already records — the trigger refuses any other.
-  const existing = a.draftId === undefined ? null : await store.draftById(a.draftId);
-  // A rewrite's calls are its row's from the first one.
-  if (existing !== null) await c.forDraft?.(existing.id);
-  const recorded = existing === null ? null : readRecordedFact(existing.grounded_fact);
-  const pinned = recorded === null ? undefined : await recordedRead(a.siteId, recorded, a.facts);
-  if (existing !== null && recorded !== null && pinned === undefined) return lostFact(a.siteId, existing);
-  // The `fix` step writes nothing: it fixes the write its row holds, and with none held it buys none.
-  const owed = a.fixStep === "owed" ? owedParts(existing?.meta) : null;
-  if (a.fixStep === "owed" && owed === null) return stepFailed(a.siteId, "fix", a.draftId);
+  // research alone and says nothing of the business.
   // On the page's subject, else the fit fact its business section carries; never off a page comparing a product it does not name.
   const ownFact = (passage?: string) => a.facts.find((each) => each.fact.passage === passage && !offPage(pack, each.fact.url));
-  const grounding = pinned ?? ownFact(onTopicFacts(pack)[0]?.passage) ?? ownFact(pack.fitFact?.passage) ?? ownFact(pack.facts.find((fact) => !offPage(pack, fact.url))?.passage) ?? a.facts.find((each) => !offPage(pack, each.fact.url));
+  const grounding = ownFact(onTopicFacts(pack)[0]?.passage) ?? ownFact(pack.fitFact?.passage) ?? ownFact(pack.facts.find((fact) => !offPage(pack, fact.url))?.passage) ?? a.facts.find((each) => !offPage(pack, each.fact.url));
 
-  const priorRepairs = recordedRepairs(existing?.meta);
   const baseMeta = {
     // The pack, whole: what the page was written from, read back by the draft screen's *written
     // from your business* and by an edit's checks.
@@ -205,24 +155,18 @@ export async function generateDraft(c: CostContext, a: GenerateInputs): Promise<
     contentType: pack.type,
     // The market the page was written for.
     ...(pack.business.market === null || pack.business.market === undefined ? {} : { market: pack.business.market }),
-    ...(pack.profile === null ? {} : { profileItems: profileItemsUsed(pack.profile) }),
     // The search the page should rank for and the prompt it should be cited for, as decided with
     // its topic.
     ...(a.intent === undefined || a.intent === null ? {} : { intent: a.intent }),
     // Why the week committed the slot this page fills.
     ...(a.opportunity.planReason == null ? {} : { why: a.opportunity.planReason }),
-    ...(priorRepairs.length === 0 ? {} : { repairs: priorRepairs }),
   };
-  /** The date's row, written or rewritten. `attribution` is the byline the caller read (SPEC §7),
+  /** The page's row. `attribution` is the byline the caller read (SPEC §7),
    * never what a model wrote. */
   const writeRow = async (fields: { title: string | null; body_md: string | null; meta: Record<string, unknown> }): Promise<string> => {
-    const row = { ...fields, grounded_fact: grounding === undefined ? null : recordedFactValue(grounding.fact) };
-    if (existing !== null) {
-      await store.patchDraft(existing.id, row);
-      return existing.id;
-    }
     const id = await store.insertDraft({
-      ...row,
+      ...fields,
+      grounded_fact: grounding === undefined ? null : recordedFactValue(grounding.fact),
       site_id: a.siteId,
       opportunity_id: a.opportunity.id,
       state: GENERATING,
@@ -236,7 +180,7 @@ export async function generateDraft(c: CostContext, a: GenerateInputs): Promise<
 
   // 2b. A shortfall is written with what the pack holds.
   const basis = batteryBasis({ pack, opportunity: a.opportunity, site: a.site, facts: a.facts, grounding, ...(a.demoPhrases === undefined ? {} : { demoPhrases: a.demoPhrases }) });
-  const { template, length, pageType, table, names, passages, withList, brief: briefRead } = basis;
+  const { template, length, table, names, passages, withList } = basis;
   // What the page is written without, recorded as next week's ranking input.
   const packShort = pack.missing;
   const shortfall: Record<string, string[]> = packShort.length === 0 ? {} : { pack_short: [...packShort] };
@@ -244,17 +188,18 @@ export async function generateDraft(c: CostContext, a: GenerateInputs): Promise<
   const writing = {
     template,
     pack,
-    pageType,
     length,
-    ...(a.tier === undefined ? {} : { tier: a.tier }), ...(a.shorter === true ? { shorter: true as const } : {}),
+    ...(a.shorter === true ? { shorter: true as const } : {}), ...(a.refused === undefined ? {} : { refused: a.refused }),
     ...(a.demoPhrases === undefined ? {} : { demoPhrases: a.demoPhrases }),
     ...(competitorOf(a.opportunity) === null ? {} : { competitor: competitorOf(a.opportunity)! }),
   };
 
-  // 3. Write: one call, whose start the fix call's time runs from.
-  const writtenAt = Date.now();
-  const written = owed ?? (await writePage(c, writing));
-  if (written.kind === "unmeasured") return stepFailed(a.siteId, "write", a.draftId, written.because === "cut_off" ? "cut_off" : written.because === "list_unread");
+  // 3. Write: one call.
+  const written = await writePage(c, writing);
+  if (written.kind === "unmeasured") {
+    logRun({ siteId: a.siteId, step: "write", outcome: "step_failed" });
+    return { ok: false, reason: "step_failed", ...(written.because === "cut_off" ? { answered: "cut_off" } : written.because === "list_unread" ? { answered: true } : {}) };
+  }
 
   const tidy = {
     title: titleOf(pack),
@@ -281,8 +226,7 @@ export async function generateDraft(c: CostContext, a: GenerateInputs): Promise<
   const finish = (asWritten: PageParts): Finished => {
     // The row's fit fact stands in the business section, added in code at 0¢.
     const parts = grounding === undefined ? asWritten : withFitFact(asWritten, { pack, template, businessName: a.site.businessName });
-    const doing = parts.sections.map((section) => (section.key === "steps" ? { ...section, body: withoutOwnSteps(section.body, tidy.title, { template, businessName: a.site.businessName, domain: a.site.domain }) } : section));
-    const shaped = layoutPage({ ...parts, sections: doing }, template, tidy);
+    const shaped = layoutPage(parts, template, tidy);
     // With no passage of its own, the page names the business nowhere: not in its body, its FAQ or its closing line. The free first page is the business's own.
     const saysName = grounding !== undefined || pack.first !== undefined;
     const quiet = (text: string): boolean => saysName || !namesBrand(text, a.site);
@@ -292,7 +236,7 @@ export async function generateDraft(c: CostContext, a: GenerateInputs): Promise<
     const box = pack.first === undefined ? "" : `${shaped.body.bodyMarkdown.split("\n:::", 1)[0]!}\n:::`;
     const notes = withoutWriterNotes(shaped.body.bodyMarkdown.slice(box.length), shaped.faq, pack.locale?.language ?? "en", glance);
     const laid = { ...shaped, body: { ...shaped.body, bodyMarkdown: withNamedSourcesLinked(box === "" ? notes.markdown : `${box}\n\n${notes.markdown.trimStart()}`, pack.claims, pack.locale?.language ?? "en", glance) }, faq: notes.faq.filter((entry) => quiet(`${entry.question} ${entry.answer}`)), closing: quiet(shaped.closing) ? shaped.closing : "" };
-    const own = laid.sections.find((section) => ["business", "next_step"].includes(section.key))?.heading;
+    const own = laid.sections.find((section) => section.key === "business")?.heading;
     // A stray bracket goes and a numbered list counts from 1, in code, before stage 4 reads the page.
     const tidied = renumberSteps(withoutBrokenLinks(laid.body.bodyMarkdown));
     const written = completeTables(applyLinks(saysName ? tidied : withoutBusiness(tidied, a.site, pack.locale?.language ?? "en", glance).markdown, { ...linking, appendMissing: false }));
@@ -335,8 +279,8 @@ export async function generateDraft(c: CostContext, a: GenerateInputs): Promise<
       // The pages code chose for this page to link, each with why — what the draft screen's *Links
       // on this page* reads.
       links: a.links.map((link) => ({ url: link.url, label: link.label, source: link.source, why: link.why ?? null })),
-      length: { words: bodyWords(page.markdown), floor: length.floor, target: length.target, ceiling: length.ceiling, ...(basis.short ? { typeFloor: basis.noRoomFor } : {}) },
-      ...(repairs.length === 0 ? {} : { repairs: [...priorRepairs, ...repairs] }),
+      length: { words: bodyWords(page.markdown), floor: length.floor, ceiling: length.ceiling, ...(basis.short ? { typeFloor: basis.noRoomFor } : {}) },
+      ...(repairs.length === 0 ? {} : { repairs }),
       // The rules this run asked of the page and the ones it failed first and then cleared, for the
       // draft screen's Checks list.
       ...(outcome === undefined ? {} : { checks: recordedRunValue(outcome, broken, a.site.young), standard: (({ parts, met }) => ({ parts, met, version: deployedStandard(), ...(packShort.length === 0 ? {} : { packShort }) }))(standardOf(page, outcome)) }),
@@ -345,20 +289,20 @@ export async function generateDraft(c: CostContext, a: GenerateInputs): Promise<
 
   const standardOf = (page: Finished, outcome: BatteryOutcome) => meetsStandard({ failed: outcome.failed, markdown: page.markdown, sections: page.laid.sections.length, basis, notes: page.notes });
 
-  /** Every rule a check of this run failed, before any repair or fix. */
+  /** Every rule a check of this run failed, before any repair. */
   const broken = new Set<HardRule>();
   const page = finish(written.value);
   const draftId = await writeRow({ title: page.laid.body.title, body_md: page.markdown, meta: metaOf(page, []) });
 
   // 4. Check: code only.
-  const check = async (candidate: Finished, mayRewrite = false, fit?: FitVerdict) => {
+  const check = async (candidate: Finished) => {
     const { laid } = candidate;
     const page = { title: laid.body.title, heading: laid.body.heading, description: laid.body.description, sections: laid.sections, faq: laid.faq };
-    const checked = await checkPage(c, basis, page, candidate.writer, { siteId: a.siteId, draftId, broken, mayRewrite, ...(fit === undefined ? {} : { fit }), lay: candidate.lay });
+    const checked = await checkPage(c, basis, page, candidate.writer, { siteId: a.siteId, draftId, broken, lay: candidate.lay });
     return { ...checked, page: { ...candidate, laid: { ...laid, body: { ...laid.body, description: checked.description } }, writer: checked.writer, markdown: checked.markdown } };
   };
 
-  const record = async (checked: Awaited<ReturnType<typeof check>>, repairs: readonly RepairRecord[], attempts: number | null): Promise<AddsRecord | null> => {
+  const record = async (checked: Awaited<ReturnType<typeof check>>, repairs: readonly RepairRecord[]): Promise<AddsRecord | null> => {
     const adds = await a.adds(checked.page.writer);
     await store.patchDraft(draftId, {
       title: checked.page.laid.body.title,
@@ -371,104 +315,27 @@ export async function generateDraft(c: CostContext, a: GenerateInputs): Promise<
       // The publishing engine's guard on `generating → in_review`, written
       // here and nowhere else. An unrun fit check leaves it false: "we could
       // not check" is not "it passed".
-      hard_rules_passed: batteryCleared(checked.outcome),
-      ...(attempts === null ? {} : { hard_rule_attempts: Math.min(attempts, MAX_AUTOMATIC_ATTEMPTS) }),
+      hard_rules_passed: checked.outcome.passed,
+      ...(checked.outcome.passed ? {} : { hard_rule_attempts: 1 }),
     });
     return adds;
   };
 
-  /** What the fix call is told: each check failed and what failed it. A page no stop holds is told nothing. */
-  const notesFor = (stopped: Awaited<ReturnType<typeof check>>): FixNote[] => {
-    if (stopped.outcome.passed) return [];
-    return fixNotes(stopped.page.writer, stopped.outcome.failed, briefRead, stopped.page.laid.body.title, stopped.page.laid.faq).map((note) => {
-      const body = stopped.page.laid.body;
-      const titleRule = () => titleRuleFor(pack, { description: body.description, sections: stopped.page.laid.sections });
-      // A figure the title or description states that no source holds is told as the title brief words it.
-      if (note.rule === "traceable_numerals") return { ...note, sentences: [...note.sentences, ...titleFigures(body.title, titleRule(), stopped.page.markdown).map((each) => each.note)] };
-      if (note.rule === "distinct_headings") {
-        return { ...note, sentences: [`headings: ${note.sentences.map((heading) => `"${heading}"`).join(" and ")} ask almost the same thing; each section must ask a different question, in different words`] };
-      }
-      if (note.rule === "fit_claim" && note.sentences.length === 0) return { ...note, sentences: ["`answer` is missing: write the short answer to `pack.target.question`"] };
-      const prose = stopped.outcome.failed.find((failure) => failure.rule === "plain_prose")?.detail;
-      if (note.rule === "plain_prose" && prose !== undefined && prose.rule === "plain_prose") {
-        return { ...note, sentences: proseNotes(prose.faults) };
-      }
-      return note;
-    });
-  };
-
-  const attemptsBefore = existing?.hard_rule_attempts ?? 0;
-  let checked = await check(page, pack.first !== undefined);
-  let repairs = checked.repairs;
-  let fixed = false;
-
-  // The one fix call, only for a stop code's repairs left: each check the page failed, and the sentences that failed it.
-  // A page short on sections, sources or words is a warning and buys none. Not started without the money or the time.
-  // The free first page's short answer far over its words buys it too, and is never the reason a page is lost.
-  const long = pack.first !== undefined && bodyWords(answerBoxOf(checked.page.writer) ?? "") > FIRST_PAGE.answerWords;
-  if (!checked.outcome.passed || long) {
-    await record(checked, repairs, attemptsBefore + 1);
-    // The free first page is judged before its fix is bought: a check that never answered names nothing to put right.
-    if (pack.first !== undefined && "notRun" in checked.outcome.fit) return stepFailed(a.siteId, "fix", draftId);
-    const { min, max } = PAGE_BLOCKS.answerWords;
-    const notes = [...notesFor(checked).filter((note) => !long || note.rule !== "first_block_answers"), ...(long ? [{ rule: "first_block_answers" as const, sentences: [`\`answer\` is far too long: say it in ${min} to ${max} words, with every condition it states kept`] }] : [])];
-    const { again, stop, owed: later } = await tryFix(c, { startedAt, writtenAt, owe: a.fixStep === "owe", call: () => fixPage(c, { ...writing, parts: written.value, fix: notes }) });
-    // The `fix` step reads the row as this run found it, with the write's parts beside it.
-    if (later) return (await store.patchDraft(draftId, { meta: { ...baseMeta, [FIX_OWED]: written.value }, hard_rule_attempts: attemptsBefore }), logRun({ siteId: a.siteId, draftId, step: "fix", outcome: "owed" }), { ok: false, reason: "step_failed", draftId, step: "fix", owed: true });
-    const answered = again !== null && again.kind !== "unmeasured";
-    // The free first page whose fix never came is still given without what goes too far: the verdict is in hand, so nothing is bought.
-    const mended = answered ? await check(finish(again.value)) : pack.first === undefined ? null : await check(checked.page, false, checked.outcome.fit);
-    if (checked.outcome.passed && mended?.outcome.passed !== true) {
-      // The page was good before its answer was shortened.
-    } else if (mended === null || (!answered && !mended.outcome.passed)) {
-      if (pack.first !== undefined && stop === null) return stepFailed(a.siteId, "fix", draftId);
-      logRun({ siteId: a.siteId, draftId, step: "fix", outcome: stop ?? (again === null ? "not_started" : "step_failed") });
-      return { ok: false, reason: "rules", draftId, failed: checked.outcome.failed, attempt: attemptsBefore + 1, ...(stop === null ? {} : { stop }) };
-    } else {
-      [checked, repairs, fixed] = [mended, [...repairs, ...mended.repairs], answered];
-    }
-  }
-
-  const failedNow = !checked.outcome.passed;
-  const adds = await record(checked, repairs, fixed && failedNow ? attemptsBefore + 2 : null);
+  const checked = await check(page), { repairs } = checked;
+  const adds = await record(checked, repairs);
 
   if (checked.outcome.passed) {
     const short = standardOf(checked.page, checked.outcome).parts.filter((part) => part.state === "short").map((part) => `${part.part}:${part.have}/${part.need}`);
-    logRun({ siteId: a.siteId, draftId, outcome: "passed", type: pack.type, fixed, short, adds: adds?.specifics.length ?? null, ...shortfall, costCents: Math.round(c.spentCents()) });
-    return { ok: true, draftId, grounded: grounding?.fact ?? null };
+    logRun({ siteId: a.siteId, draftId, outcome: "passed", type: pack.type, short, adds: adds?.specifics.length ?? null, ...shortfall, costCents: Math.round(c.spentCents()) });
+    return { ok: true, draftId };
   }
 
-  // A page its fix call did not clear is stopped: never queued, no day taken.
-  const attempt = attemptsBefore + 2;
-  logRun({ siteId: a.siteId, draftId, outcome: "rules", attempt, type: pack.type, ...shortfall });
+  // A page that still fails is stopped: never queued, no day taken.
+  logRun({ siteId: a.siteId, draftId, outcome: "rules", type: pack.type, ...shortfall });
   return {
     ok: false,
     reason: "rules",
     draftId,
     failed: checked.outcome.failed,
-    attempt,
   };
-}
-
-/** The repairs an earlier attempt recorded on this row. */
-function recordedRepairs(meta: unknown): RepairRecord[] {
-  const value = (meta as { repairs?: unknown } | null)?.repairs;
-  return Array.isArray(value) ? (value as RepairRecord[]) : [];
-}
-
-/** Hard rule 1 on a rewrite: the passage the row records is no longer on its page, and the trigger will not let the row
- *  stand on another. Recorded on that row and counted like any other, so the caller stops it with why. */
-async function lostFact(siteId: string, row: DraftRow): Promise<Extract<GenerateOutcome, { reason: "rules" }>> {
-  const failed: RuleFailure[] = [{ rule: "grounding" }];
-  const attempt = row.hard_rule_attempts + 1;
-  await generateStore().patchDraft(row.id, { rule_failures: failed, hard_rule_attempts: Math.min(attempt, MAX_AUTOMATIC_ATTEMPTS), hard_rules_passed: false });
-  logRun({ siteId, draftId: row.id, outcome: "rules", failed: "grounding", attempt });
-  return { ok: false, reason: "rules", draftId: row.id, failed, attempt };
-}
-
-/** A step that did not run. On a rewrite the date's row already exists, and the failure names it so
- * the caller can rest it. */
-function stepFailed(siteId: string, step: PipelineStep, draftId: string | undefined, answered: boolean | "cut_off" = false): GenerateOutcome {
-  logRun({ siteId, step, outcome: "step_failed" });
-  return { ok: false, reason: "step_failed", draftId: draftId ?? null, step, ...(answered === false ? {} : { answered }) };
 }

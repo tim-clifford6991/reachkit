@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { languagePack } from "../../../src/lib/locale/language";
 import { toOriginals } from "../../../src/lib/generate/pipeline/original";
 import type { MarketFact } from "../../../src/lib/generate/pipeline/research";
-import { bySite, byTier, citedIndependent, mixOf, tiered, withRoom } from "../../../src/lib/generate/pipeline/source-tier";
+import { byOwner, byTier, citedIndependent, tiered, withRoom } from "../../../src/lib/generate/pipeline/source-tier";
 
 const rivals = ["otterly.ai", "peec.ai", "tryprofound.com", "tryanalyze.ai"];
 const fact = (url: string, at: number, product?: string) => ({ url, passage: `claim ${at}`, kind: product === undefined ? "study" : "rival_pricing", ...(product === undefined ? {} : { product }) }) as unknown as MarketFact;
@@ -23,11 +23,11 @@ describe("a list of alternatives keeps room for independent sources", () => {
 });
 
 describe("a page's tier and the strong count follow the claims call's label, after the address checks", () => {
-  it("maps each label, counts strong on-subject sites only, ranks an off-subject page last, and keeps an unlabelled claim's stored tier", () => {
-    const labelled = [["https://council.example/rules", judged("official")], ["https://paper.example/a", judged("publication")], ["https://survey.example/s", judged("study")], ["https://blog.example/b", judged("study", { ownFinding: false })], ["https://shop.example/c", judged("seller")], ["https://dir.example/d", judged("list")], ["https://news.example/e", judged("publication", { onSubject: false })], ["https://uni.example/f", { kind: "primary" }], ["https://old.example/g", { tier: "publication" }]] as const;
+  it("maps each label, counts strong on-subject sites only, and ranks an off-subject page last", () => {
+    const labelled = [["https://council.example/rules", judged("official")], ["https://paper.example/a", judged("publication")], ["https://survey.example/s", judged("study")], ["https://blog.example/b", judged("study", { ownFinding: false })], ["https://shop.example/c", judged("seller")], ["https://dir.example/d", judged("list")], ["https://news.example/e", judged("publication", { onSubject: false })]] as const;
     const facts = tiered(labelled.map(([url, more], at) => ({ ...fact(url, at), ...more, publishedAt: "2026-10-19" }) as MarketFact), { rivals: [], products: rivals, pages: [], capped: new Set() });
-    expect(facts.map((each) => [each.tier, each.secondHand, each.publishedAt, each.offSubject])).toEqual([["primary", undefined, "2026-10-19", undefined], ["publication", undefined, "2026-10-19", undefined], ["original", undefined, "2026-10-19", undefined], ["other", true, undefined, undefined], ["vendor", undefined, "2026-10-19", undefined], ["review", undefined, "2026-10-19", undefined], ["publication", undefined, "2026-10-19", true], ["primary", undefined, "2026-10-19", undefined], ["publication", undefined, "2026-10-19", undefined]]);
-    expect([mixOf(facts, { siteId: "s", cappedSkipped: 0, minimum: 0 }).independent, citedIndependent(facts, (url) => !url.includes("old."))]).toEqual([7, 6]);
+    expect(facts.map((each) => [each.tier, each.secondHand, each.publishedAt, each.offSubject])).toEqual([["primary", undefined, "2026-10-19", undefined], ["publication", undefined, "2026-10-19", undefined], ["original", undefined, "2026-10-19", undefined], ["other", true, undefined, undefined], ["vendor", undefined, "2026-10-19", undefined], ["review", undefined, "2026-10-19", undefined], ["publication", undefined, "2026-10-19", true]]);
+    expect(citedIndependent(facts, () => true)).toBe(5);
     expect(byTier(facts).at(-1)?.url).toBe("https://news.example/e");
   });
   it("gives a repeated figure to the page that measured it, else leaves it out, in any trade or language (production, 5 and 23 Dec: sellers' blogs quoting someone else's figure)", async () => {
@@ -44,8 +44,8 @@ describe("a page's tier and the strong count follow the claims call's label, aft
     expect(await read("en", 'The guild says dough "must rest overnight before baking".', "Nothing here.")).toEqual([[from, "other"]]);
     expect(await read("en", "The guild says sourdough needs a long rise.", "Nothing here.")).toEqual([[from, "other"]]);
   });
-  it("fills the two study slots from two sites when another site's story is read (production, 5 Dec: one site could fill both)", () => {
-    const pages = ["https://www.techrepublic.com/a", "https://techrepublic.com/b", "https://www.theverge.com/c"].map((url) => ({ url }));
-    expect(bySite(pages).slice(0, 2).map((page) => page.url)).toEqual(["https://www.techrepublic.com/a", "https://www.theverge.com/c"]);
+  it("counts one owner once, by its site or its name (production, 5 Dec: one site could fill both)", () => {
+    const pages = [["https://www.techrepublic.com/a", "TechRepublic"], ["https://techrepublic.com/b", "Staff"], ["https://blog.theverge.com/c", "The Verge"], ["https://theverge.example/d", "the verge"]].map(([url, owner]) => ({ url: url!, owner: owner! }));
+    expect(byOwner(pages).map((page) => page.url)).toEqual(["https://www.techrepublic.com/a", "https://blog.theverge.com/c"]);
   });
 });

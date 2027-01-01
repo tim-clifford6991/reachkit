@@ -6,15 +6,10 @@
 export type SpendCrossing = "warn" | "ceiling";
 
 /** Whose ceiling an alert is about; absent is the product's. `site` carries
- *  the id so the owner can act; `free-scan` names the bound, never the
- *  network key or the domain (`src/lib/mail/templates/ops/`). */
+ *  the id so the owner can act. */
 export type SpendSubject =
   | { readonly kind: "product" }
-  | { readonly kind: "site"; readonly siteId: string }
-  | { readonly kind: "free-scan"; readonly bound: FreeScanBound };
-
-/** Which free-path bound reached its figure: one network's day, or one domain's. */
-export type FreeScanBound = "network-day" | "domain-day";
+  | { readonly kind: "site"; readonly siteId: string };
 
 export interface SpendAlert {
   readonly crossed: SpendCrossing;

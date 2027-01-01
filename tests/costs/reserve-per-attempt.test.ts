@@ -19,10 +19,9 @@ vi.mock("@anthropic-ai/sdk", () => ({ default: class { messages = { create: crea
 const { withCostContext } = await import("../../src/lib/costs/index");
 const { registerVendorCreditSink } = await import("../../src/lib/costs/sinks");
 const { llm } = await import("../../src/lib/llm/index");
-const { tryFix } = await import("../../src/lib/generate/pipeline/fix-call");
 const { CAPS, FACT_CORRECTION_CALL_C, INFERENCE_MAX_OUTPUT_TOKENS } = await import("../../src/lib/config/constants");
 const { corrected, rewritten } = await import("../../src/lib/fact-changes/correct");
-const { asEndedOffer, changedPages, factChanges, lastTwoReads } = await import("../../src/lib/fact-changes/detect");
+const { askedChanges, asEndedOffer, changedPages, factChanges, lastTwoReads } = await import("../../src/lib/fact-changes/detect");
 const { mentionsOn } = await import("../../src/lib/fact-changes/match");
 
 const DRAFT_C = CAPS.DRAFT_C;
@@ -32,19 +31,19 @@ const SCHEMA = z.object({ page: z.string() });
 /** A fix call's input the size of 11-04's, about 12,000 tokens. */
 const INPUT = { page: "x".repeat(48_000) };
 createMock.mockResolvedValueOnce(toolUseMessage({ page: "" }));
-await llm({ cap: "DRAFT", recordFetch: async (call: { run: () => Promise<unknown> }) => ({ payload: await call.run(), costCents: 0 }) } as never, { site: "generate.fix", tier: "writer", input: INPUT, schema: SCHEMA });
+await llm({ cap: "DRAFT", recordFetch: async (call: { run: () => Promise<unknown> }) => ({ payload: await call.run(), costCents: 0 }) } as never, { site: "site-knowledge", tier: "writer", input: INPUT, schema: SCHEMA });
 const SENT = createMock.mock.calls[0]![0] as { system: string; messages: { content: string }[] };
 const INPUT_TOKENS = Math.ceil(`${SENT.system}\n${SENT.messages[0]!.content}`.length / 4);
-const FIX_OUT = INFERENCE_MAX_OUTPUT_TOKENS["generate.fix"];
+const FIX_OUT = INFERENCE_MAX_OUTPUT_TOKENS["site-knowledge"];
 /** One attempt at the writer's list price, Opus 5.5's 400¢ in and 2000¢ out per million, recomputed here. */
 const ONE_ATTEMPT = (INPUT_TOKENS / 1e6) * 400 + (FIX_OUT / 1e6) * 2000;
 
 const rows = () => writeFetchRowMock.mock.calls.map(([row]) => row as { source: string; reservedCents: number; costCents: number });
-const fix = (cost: Parameters<typeof llm>[0]) => llm(cost, { site: "generate.fix", tier: "writer", input: INPUT, schema: SCHEMA });
+const fix = (cost: Parameters<typeof llm>[0]) => llm(cost, { site: "site-knowledge", tier: "writer", input: INPUT, schema: SCHEMA });
 const draftDay = <T>(priorCents: number, body: (cost: Parameters<typeof llm>[0]) => Promise<T>) =>
   withCostContext({ scanId: "scan-1", cap: "DRAFT", policyVersion: 1, rollUp: "none", priorCents }, body);
 /** An answer that misses the schema at the most an attempt may cost, so its settlement equals its reservation. */
-const fullMiss = () => toolUseMessage({}, INPUT_TOKENS, FIX_OUT, "generate_fix");
+const fullMiss = () => toolUseMessage({}, INPUT_TOKENS, FIX_OUT, "site-knowledge");
 
 beforeEach(() => {
   Object.assign(siteDay, { siteId: null, spent: 0 });
@@ -62,7 +61,7 @@ afterEach(() => {
 describe("a model call reserves one attempt at a time", () => {
   it("a day whose earlier attempts left room for one fix attempt, though not two, is still admitted the fix", async () => {
     const prior = DRAFT_C - 1.5 * ONE_ATTEMPT;
-    createMock.mockResolvedValueOnce(toolUseMessage({ page: "fixed" }, INPUT_TOKENS, 2700, "generate_fix"));
+    createMock.mockResolvedValueOnce(toolUseMessage({ page: "fixed" }, INPUT_TOKENS, 2700, "site-knowledge"));
 
     const result = await draftDay(prior, fix);
 
@@ -73,7 +72,7 @@ describe("a model call reserves one attempt at a time", () => {
   });
 
   it("a retry that fits is reserved when it is due, and the one row carries both attempts", async () => {
-    createMock.mockResolvedValueOnce(fullMiss()).mockResolvedValueOnce(toolUseMessage({ page: "fixed" }, INPUT_TOKENS, 100, "generate_fix"));
+    createMock.mockResolvedValueOnce(fullMiss()).mockResolvedValueOnce(toolUseMessage({ page: "fixed" }, INPUT_TOKENS, 100, "site-knowledge"));
 
     const result = await draftDay(0, fix);
 
@@ -99,10 +98,10 @@ describe("a model call reserves one attempt at a time", () => {
     expect(prior + rows().reduce((sum, row) => sum + row.reservedCents, 0)).toBeLessThanOrEqual(DRAFT_C);
   });
 
-  it("market inference is sent the sonnet tier's fixed request and ledgered at Sonnet 5's price inside WEEK_C", async () => {
-    createMock.mockResolvedValueOnce(toolUseMessage({ page: "market" }, INPUT_TOKENS, 600, "market-inference"));
+  it("the brief is sent the sonnet tier's fixed request and ledgered at Sonnet 5's price inside WEEK_C", async () => {
+    createMock.mockResolvedValueOnce(toolUseMessage({ page: "market" }, INPUT_TOKENS, 600, "brief"));
     await withCostContext({ scanId: "scan-1", cap: "WEEK", policyVersion: 1, rollUp: "none", priorCents: 0 }, (cost) =>
-      llm(cost, { site: "market-inference", tier: "sonnet", input: INPUT, schema: SCHEMA }));
+      llm(cost, { site: "brief", tier: "sonnet", input: INPUT, schema: SCHEMA }));
 
     expect(createMock.mock.calls[0]?.[0]).toMatchObject({ model: "claude-sonnet-5", thinking: { type: "disabled" } });
     expect(createMock.mock.calls[0]?.[0]).not.toHaveProperty("temperature");
@@ -120,29 +119,25 @@ describe("a model call reserves one attempt at a time", () => {
     expect(vi.mocked(console.warn).mock.calls.map(([line]) => String(line))).not.toContainEqual(expect.stringContaining("cost_settlement_clamped"));
   });
 
-  it("a retry that does not fit is refused, its first attempt is ledgered, and the fix records the budget as its stop", async () => {
+  it("a retry that does not fit is refused, its first attempt is ledgered, and the call says it was not attempted", async () => {
     createMock.mockResolvedValue(fullMiss());
 
-    const { again, stop, degraded } = await draftDay(DRAFT_C - 1.5 * ONE_ATTEMPT, async (cost) => ({
-      ...(await tryFix(cost, { startedAt: Date.now(), call: () => fix(cost) })),
-      degraded: cost.degraded(),
-    }));
+    const { again, degraded } = await draftDay(DRAFT_C - 1.5 * ONE_ATTEMPT, async (cost) => ({ again: await fix(cost), degraded: cost.degraded() }));
 
     expect(createMock).toHaveBeenCalledTimes(1);
     expect(again).toMatchObject({ kind: "unmeasured", reason: "not_attempted" });
-    expect(stop).toBe("budget");
     expect(degraded).toBe(true);
     expect(rows()).toHaveLength(1);
-    expect(rows()[0]).toMatchObject({ source: "generate.fix" });
+    expect(rows()[0]).toMatchObject({ source: "site-knowledge" });
     expect(rows()[0]?.costCents).toBeCloseTo(ONE_ATTEMPT, 6);
     const logged = vi.mocked(console.log).mock.calls.map(([line]) => JSON.parse(String(line)) as Record<string, unknown>);
-    expect(logged).toContainEqual(expect.objectContaining({ site: "generate.fix", failure: "parse", retryExhausted: "cap" }));
+    expect(logged).toContainEqual(expect.objectContaining({ site: "site-knowledge", failure: "parse", retryExhausted: "cap" }));
   });
 
   it("an attempt that times out, drops or is given up is ledgered at its reservation, after the answer already paid for; a failed request is 0¢", async () => {
     const timedOut = new Error("Request timed out.");
     createMock.mockRejectedValueOnce(timedOut).mockRejectedValueOnce(lost("ECONNRESET")).mockRejectedValueOnce(Object.assign(new Error("Overloaded"), { status: 529 }));
-    createMock.mockResolvedValueOnce(toolUseMessage({}, INPUT_TOKENS, 100, "generate_fix")).mockRejectedValueOnce(timedOut);
+    createMock.mockResolvedValueOnce(toolUseMessage({}, INPUT_TOKENS, 100, "site-knowledge")).mockRejectedValueOnce(timedOut);
     await draftDay(0, async (cost) => { for (let call = 0; call < 4; call++) await fix(cost); });
     const reserved = rows()[0]!.reservedCents;
     expect(reserved).toBeGreaterThanOrEqual(ONE_ATTEMPT);
@@ -154,7 +149,7 @@ describe("a model call reserves one attempt at a time", () => {
     createMock.mockRejectedValueOnce(lost("ENOTFOUND")).mockRejectedValueOnce(lost("ECONNREFUSED")).mockRejectedValueOnce(new TypeError("x is not a function")).mockRejectedValueOnce(new APIUserAbortError());
     await draftDay(0, async (cost) => {
       for (let call = 0; call < 3; call++) await fix(cost);
-      await llm(cost, { site: "generate.fix", tier: "writer", input: INPUT, schema: SCHEMA, signal: AbortSignal.abort() });
+      await llm(cost, { site: "site-knowledge", tier: "writer", input: INPUT, schema: SCHEMA, signal: AbortSignal.abort() });
     });
     expect(rows().map((row) => row.costCents)).toEqual([0, 0, rows()[2]!.reservedCents, 0]);
   });
@@ -184,6 +179,31 @@ describe("a fact's correction call", () => {
     siteDay.spent = 0;
     const made = await correct(0);
     expect([made.texts.size, createMock.mock.calls.length, made.cents <= FACT_CORRECTION_CALL_C]).toEqual([1, 1, true]);
+  });
+
+  it("rewrites thirty places in groups of twelve inside the page's 2¢, and buys no more once a group has no answer", async () => {
+    const spans = Array.from({ length: 30 }, (_, n) => `Plan ${n} stays €49 a month.`), asked: number[] = [];
+    const ask = async (cutAt: number) => {
+      asked.length = 0;
+      createMock.mockImplementation(async (request: { messages: { content: string }[] }) => {
+        const sent = (JSON.parse(request.messages[0]!.content) as { spans: { id: number; text: string }[] }).spans;
+        return { ...toolUseMessage({ spans: sent.map(({ id, text }) => ({ id, text: text.replace("€49", "€79") })) }, 900, 700, "generate_fact_correct"), ...(asked.push(sent.length) === cutAt ? { stop_reason: "max_tokens" } : {}) };
+      });
+      return rewritten({ scanId: "scan-1", draftId: "d1", priorCents: 0, spans, changes: [change], language: "en", locale: { country: "IE", language: "en" } });
+    };
+    const made = await ask(0);
+    expect([asked, [...made.texts.values()], made.cents <= FACT_CORRECTION_CALL_C]).toEqual([[12, 12, 6], spans.map((text) => text.replace("€49", "€79")), true]);
+    expect([(await ask(2)).texts.size, asked]).toEqual([12, [12, 12]]);
+  });
+
+  it("a changed-fact call that runs out of time is asked again as halves", async () => {
+    const pages = ["a", "b"].map((name) => ({ after: { url: `https://shop.example.com/${name}`, text: "Open daily.", at: new Date() }, gone: [{ text: "Rolls cost €2.", figures: [] }], now: ["Open daily."], said: [] })), asked: number[] = [];
+    createMock.mockImplementation(async (request: { messages: { content: string }[] }) => {
+      if (asked.push((JSON.parse(request.messages[0]!.content) as { pages: object[] }).pages.length) === 1) throw new Error("Request timed out.");
+      return toolUseMessage({ changes: [] }, 300, 20, "generate_fact_change");
+    });
+    const got = await draftDay(0, (cost) => askedChanges(cost, { siteId: "s1", pages, last: null, settled: new Set(), locale: { country: "IE", language: "en" }, mayBuy: () => true }));
+    expect([asked, got.judged.length, got.failed]).toEqual([[2, 1, 1], 2, []]);
   });
 
   it("takes a place back unchanged where it speaks of another plan, and never an undated one of a price about to end", async () => {
