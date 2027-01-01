@@ -14,9 +14,9 @@ import { literalClaimMatch } from "@/lib/generate/claims/literal";
 import { checkFirstBlockAnswers, checkTraceableNumerals, type BriefRuleInputs } from "@/lib/generate/rules/brief";
 import { checkHiddenText, checkMachineAddress } from "@/lib/generate/rules/hidden";
 import { checkUnsourcedTestimonial } from "@/lib/generate/rules/people";
-import { checkRivalSource } from "@/lib/generate/rules/rivals";
+import { checkRivalSource, outsideSources } from "@/lib/generate/rules/rivals";
 import { renderOf, sourceBlocksOf, withoutLaid, withoutReferenceLists, type SourceBlock } from "@/lib/generate/rules/text";
-import type { HardRule, RuleFailure } from "@/lib/generate/rules/types";
+import { warnsOnly, type HardRule, type RuleFailure } from "@/lib/generate/rules/types";
 
 /** Every site-scoped fact the live rules read, and no more: all of them are already on this screen. */
 export interface MarkInputs {
@@ -70,6 +70,8 @@ export interface Break {
   entry?: string;
   /** The numeral as it appears in the draft, where the rule named one. */
   figure?: string;
+  /** Whether it only warns and holds nothing (`warnsOnly`). */
+  warns: boolean;
 }
 
 /** Whether a break points at a span a reader can be shown. */
@@ -185,7 +187,7 @@ export function liveBreaks(source: string, inputs: MarkInputs): Break[] {
 
   // The battery's own order (`HARD_RULES`), so a break list reads the way a recorded failure list reads.
   push(checkUnsourcedTestimonial({ markdown: body }));
-  push(checkRivalSource({ markdown: body, rivals: [...inputs.rivals] }));
+  push(checkRivalSource({ markdown: body, rivals: inputs.rivals, sources: outsideSources(inputs.brief), language: inputs.brief.language }));
   push(checkHiddenText({ markdown: body }) ?? checkMachineAddress({ rendered }));
   // The rule that reads the brief's **passages** runs only where the brief
   // was recorded. Empty is "not recorded", never "no facts": against an
@@ -204,7 +206,7 @@ export function liveBreaks(source: string, inputs: MarkInputs): Break[] {
   const matched = literalClaimMatch(body, inputs.doNotClaim);
   if (matched !== null) {
     const at = placeValue(body, matched);
-    breaks.push({ rule: "do_not_claim", key: BREAK_COPY_KEY.do_not_claim, entry: matched, from: at?.from ?? 0, to: at?.to ?? 0 });
+    breaks.push({ rule: "do_not_claim", key: BREAK_COPY_KEY.do_not_claim, entry: matched, warns: false, from: at?.from ?? 0, to: at?.to ?? 0 });
   }
   return breaks;
 }
@@ -224,5 +226,5 @@ function place(markdown: string, failure: RuleFailure, inputs: MarkInputs): Brea
           (sourceBlocksOf(markdown).find((block) => !/^[ \t]*#{1,6}[ \t]+/.test(block.raw)) ?? null)
         : placeByAsking(markdown, kind ?? failure.rule, inputs);
   const rule = failure.rule as LiveRule;
-  return { rule, key: KIND_BREAK_KEY[kind ?? ""] ?? BREAK_COPY_KEY[rule], figure, from: at?.from ?? 0, to: at?.to ?? 0 };
+  return { rule, key: KIND_BREAK_KEY[kind ?? ""] ?? BREAK_COPY_KEY[rule], figure, warns: warnsOnly(rule, kind), from: at?.from ?? 0, to: at?.to ?? 0 };
 }

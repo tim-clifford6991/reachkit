@@ -10,6 +10,7 @@ import { describe, expect, it } from "vitest";
 import { checkGrounding } from "../../../src/lib/generate/rules/grounding";
 import { fitFactRead, newestReads } from "../../../src/lib/generate/pipeline/grounding";
 import { checkRivalSource } from "../../../src/lib/generate/rules/rivals";
+import { stops } from "../../../src/lib/generate/record";
 import { GROUNDED, SOURCE_TEXT } from "../fixtures";
 
 describe("§8 hard rule 1 — grounded in the customer's own live page", () => {
@@ -66,6 +67,14 @@ describe("§8 hard rule 6 — every rival claim links its public source", () => 
     const failure = checkRivalSource({ markdown, rivals });
     expect(failure?.rule).toBe("rival_claim");
     expect(failure?.detail).toEqual({ rule: "rival_claim", kind: "source", figure: "400" });
+  });
+
+  it("a figure its source holds two lines from the link only warns; one no source of that rival holds stops the page", () => {
+    const sources = [{ url: "https://rival.example/about", text: "400 teams work with us." }, { url: "https://acme.test/pricing", text: "Acme costs €49." }];
+    const page = (figure: string) => `Rival.example ${figure}.\n\nIt is an older product.\n\nSee [their about page](https://rival.example/about).`;
+    const held = checkRivalSource({ markdown: page("serves 400 teams"), rivals, sources }), invented = ["serves 900 teams", "costs €49", "starts at SEK199"].map((figure) => checkRivalSource({ markdown: page(figure), rivals, sources }));
+    expect([held?.detail, stops(held!)]).toEqual([{ rule: "rival_claim", kind: "unlinked", figure: "400" }, false]);
+    expect(invented.map((failure) => [failure?.detail, stops(failure!)])).toEqual(["900", "€49", "199"].map((figure) => [{ rule: "rival_claim", kind: "source", figure }, true]));
   });
 
   it("a rival named by its name, not its domain, is still a rival", () => {

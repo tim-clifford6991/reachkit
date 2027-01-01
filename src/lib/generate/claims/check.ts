@@ -14,12 +14,9 @@
 import { listHash } from "./hash";
 import { literalClaimMatch } from "./literal";
 
-/** `unrun` is no longer reached by this check; it stays in the type because rows written before
- * record it, and a reader must still read them. */
 export type ClaimVerdict =
   | { state: "passed"; listHash: string; at: Date }
-  | { state: "failed"; listHash: string; at: Date; matchedEntry: string }
-  | { state: "unrun"; reason: "llm_unavailable" | "cap_hit"; at: Date };
+  | { state: "failed"; listHash: string; at: Date; matchedEntry: string };
 
 export function claimCheck(a: { text: string; list: readonly string[] }): ClaimVerdict {
   const at = new Date();

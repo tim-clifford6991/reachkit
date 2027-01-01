@@ -31,7 +31,7 @@ import { checkHonestRow } from "./honest";
 import { checkGrounding } from "./grounding";
 import { checkHiddenText, checkMachineAddress } from "./hidden";
 import { checkUnsourcedTestimonial } from "./people";
-import { checkRivalSource } from "./rivals";
+import { checkRivalSource, outsideSources } from "./rivals";
 import { pageText, renderOf, withoutLaid, withoutReferenceLists, type PageWords } from "./text";
 import { checkTitle, figureUnowned, type TitleRuleInputs } from "./title";
 import { stops } from "../record";
@@ -49,7 +49,7 @@ export interface BatteryOutcome {
   asked: HardRule[];
   failed: RuleFailure[];
   claim: ClaimVerdict;
-  fit: FitVerdict;
+  fit: Exclude<FitVerdict, { state: "unrun" }>;
 }
 
 /**
@@ -160,6 +160,8 @@ export function runDeterministicRules(
       ...(a.brief.marketFacts === undefined
         ? {}
         : { factPages: [...(a.factPages ?? []), ...a.brief.marketFacts.map((fact) => fact.url)] }),
+      sources: outsideSources({ ...a.brief, domain: a.site.domain }),
+      language: a.brief.language,
     }),
     unsafe_markup: checkHiddenText({ markdown: drawn }) ?? checkMachineAddress({ rendered: renderOf(drawn) }),
     traceable_numerals: checkTraceableNumerals({ markdown: pageText(a), brief: a.brief }) ?? titleFigure(a),
@@ -230,7 +232,7 @@ export async function runHardRules(
   const verdict = given.fit ?? await fitCheck(c, { ...asking, facts: a.brief.facts, knowledge: a.knowledge, market: given.market, ...(given.question === undefined ? {} : { question: given.question }) });
   // A business sentence the check could not read is never kept as if it had passed.
   const unread = verdict.state === "unrun" ? brandSentences(asking) : [];
-  const fit: FitVerdict = verdict.state !== "unrun" ? verdict : unread.length === 0 ? { state: "passed", notRun: true } : { state: "failed", sentences: unread, notRun: true };
+  const fit: BatteryOutcome["fit"] = verdict.state !== "unrun" ? verdict : unread.length === 0 ? { state: "passed", notRun: true } : { state: "failed", sentences: unread, notRun: true };
   const drawn = drawnText(a);
   // A literal match of the list's own words, anywhere on the page.
   const claim = claimCheck({ text: drawn, list: a.site.doNotClaim });

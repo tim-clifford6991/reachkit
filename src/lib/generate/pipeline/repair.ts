@@ -5,17 +5,18 @@
 // used here, so a repair and the check that reads it cannot disagree about where a sentence ends.
 import { literalClaimMatch } from "../claims/literal";
 import { widenNumberLinks } from "../links/text";
-import { isYear, pageTraceableNumerals, untraceableIn, withheldMeasurements, type BriefRuleInputs } from "../rules/brief";
-import { figuresOf, isStatedFigure, ownMeasurementIn } from "../rules/figures";
+import { pageTraceableNumerals, untraceableIn, withheldMeasurements, type BriefRuleInputs } from "../rules/brief";
+import { figuresOf, ownMeasurementIn, statedFigures } from "../rules/figures";
 import { urlKey } from "../links/select";
 import { hostOf } from "@/lib/host";
 import { renumberSteps } from "../rules/blocks";
 import { namesBrand } from "../rules/brand";
 import { quotable, quotationsIn } from "../rules/people";
 import { leansBack } from "../rules/standalone";
-import { checkRivalSource, factPageKeys, hostToken, labelOf, unsourcedRivalFigure } from "../rules/rivals";
+import { checkRivalSource, hostToken, labelOf, outsideSources, unlinkedRivalFigure, type RivalReading } from "../rules/rivals";
 import { MARKER_RE, TABLE_ROW_RE, applyEdits, hasLink, laidWords, linksOf, pageText, renderOf, sentencesOf, sourceBlocksOf, splitSentences, type Edit, type PageWords } from "../rules/text";
 import type { HardRule, RuleFailure } from "../rules/types";
+import { stops } from "../record";
 import { languagePack, speaksAsWe } from "@/lib/locale/language";
 import type { Language } from "@/lib/locale/locales";
 import { GENERIC_TOKENS } from "@/lib/market/questions/select";
@@ -30,8 +31,8 @@ import type { PageParts } from "./write";
 /** The rules a repair in code is tried for, in the order it is applied. */
 export const MECHANICAL_RULES: readonly HardRule[] = Object.freeze([
   "traceable_numerals",
-  // A rival's figure left without its page is linked to the fact's page that states it; a sentence still unsourced is
-  // dropped.
+  // A rival's figure left without its page is linked to the page that is certainly its source; a sentence whose figure
+  // no source holds is dropped.
   "rival_claim",
   // A sentence the fit check named, or every business sentence where it could not run, is dropped unless it is the
   // whole short answer. No word is written.
@@ -174,8 +175,8 @@ function sourceOf(raw: string, words: string, sources: RepairInputs["sources"]):
   const after = /^\s*(%|\p{L}+)/u.exec(words.slice(at.index + raw.length))?.[1];
   const before = /(\p{L}+)\s*$/u.exec(words.slice(0, at.index))?.[1];
   const needle = after === "%" ? `${raw}%` : after !== undefined ? `${raw} ${after}` : before !== undefined ? `${before} ${raw}` : null;
-  // A price in its currency is specific alone: "€29 a month" is what "Lite €29 /month" states.
-  for (const each of [needle, /^[$€£]/.test(raw) ? raw : null]) {
+  // A price in its currency or a share is specific alone: "€29 a month" is what "Lite €29 /month" states.
+  for (const each of [needle, /^[$€£]|%$/.test(raw) ? raw : null]) {
     // On number boundaries, so "4 of" is never read off "14 of".
     const states = each === null ? null : new RegExp(`(?<![\\p{L}\\d.,])${escapeRegExp(each.toLowerCase())}(?![\\p{L}\\d])`, "u");
     const url = states === null ? undefined : sources.find((source) => states.test(collapse(source.text).toLowerCase()))?.url;
@@ -223,30 +224,31 @@ function repairNumerals(markdown: string, inputs: RepairInputs): string {
   }, inputs.tabled, false, (piece) => leansBack("", wordsOf(piece), language), inputs.products);
 }
 
-/** A rival's figure with no fact's page beside it, linked to the page among the facts' that states it as the sentence
- *  uses it, the named rival's own first. One no page states is left for the battery; a table is left whole. */
-function repairRivalFigures(markdown: string, inputs: RepairInputs): string {
-  const rivals = inputs.rivals ?? [], pages = factPageKeys(inputs.sources.map((source) => source.url));
-  if (rivals.length === 0) return markdown;
+/** What the rival rule reads, off the repair's own inputs. */
+const rivalReading = (inputs: RepairInputs): RivalReading => ({
+  rivals: inputs.rivals ?? [],
+  factPages: [...inputs.sources, ...(inputs.brief.marketFacts ?? [])].map((source) => source.url),
+  sources: outsideSources({ sources: inputs.sources, marketFacts: inputs.brief.marketFacts, domain: inputs.domain }),
+  language: inputs.language,
+});
+
+/** A rival's figure with no fact's page beside it, linked to the page that is certainly its source, where that states it
+ *  as the sentence uses it. Any other is left for the battery; a table is left whole. */
+function repairRivalFigures(markdown: string, inputs: RepairInputs, reading: RivalReading): string {
   return mapSentences(markdown, inputs.language ?? "en", (piece) => {
-    const text = wordsOf(piece);
-    const figure = unsourcedRivalFigure({ text, hasLink: hasLink(piece), links: linksOf(piece) }, rivals, pages);
-    if (figure === null) return piece;
-    const named = rivals.map((rival) => rival.trim().toLowerCase().split(/[.\s]/)[0] ?? "").filter((label) => label.length > 2 && text.toLowerCase().includes(label));
-    const own = (url: string) => named.some((label) => hostOf(url).includes(label));
-    const d = inputs.domain === undefined ? undefined : hostOf(inputs.domain);
-    const theirs = inputs.sources.filter((source) => d === undefined || (hostOf(source.url) !== d && !hostOf(source.url).endsWith(`.${d}`)));
-    const url = sourceOf(figure, text, theirs.sort((a, b) => Number(own(b.url)) - Number(own(a.url))));
-    return url === null ? piece : piece.replace(numeralRe(figure), `[${figure}](${url})`);
+    const text = wordsOf(piece), found = unlinkedRivalFigure({ text, hasLink: hasLink(piece), links: linksOf(piece) }, reading);
+    const url = found === null ? null : sourceOf(found.figure, text, found.certain);
+    return url === null ? piece : piece.replace(numeralRe(found!.figure), `[${found!.figure}](${url})`);
   });
 }
 
-/** The page without each sentence whose rival figure `rival_claim` still fails when handed it alone; a table keeps its
- *  block and loses only such a row. */
-function withoutUnsourcedRivals(markdown: string, inputs: RepairInputs): string {
-  const factPages = [...inputs.sources.map((source) => source.url), ...(inputs.brief.marketFacts ?? []).map((fact) => fact.url)];
+/** The page without each sentence whose rival figure no source holds; a table keeps its block and loses only such a row. */
+function withoutUnsourcedRivals(markdown: string, inputs: RepairInputs, reading: RivalReading): string {
   const laid = laidWords(inputs.brief.answerCounts);
-  const fails = (piece: string): boolean => !laid(piece) && checkRivalSource({ markdown: piece, rivals: [...(inputs.rivals ?? [])], factPages }) !== null;
+  const fails = (piece: string): boolean => {
+    const failure = laid(piece) ? null : checkRivalSource({ markdown: piece, ...reading });
+    return failure !== null && stops(failure);
+  };
   return mapSentences(withoutRows(markdown, (_, raw) => fails(raw)).markdown, inputs.language ?? "en", (piece) => (fails(piece) ? null : piece), inputs.tabled, false, undefined, inputs.products);
 }
 
@@ -267,7 +269,8 @@ export function repairRecorded(markdown: string, rules: readonly HardRule[], inp
     if (rule === "traceable_numerals") {
       out = repairNumerals(out, inputs);
     } else if (rule === "rival_claim") {
-      out = withoutUnsourcedRivals(repairRivalFigures(out, inputs), inputs);
+      const reading = rivalReading(inputs);
+      out = withoutUnsourcedRivals(repairRivalFigures(out, inputs, reading), inputs, reading);
     } else if (rule === "fit_claim") {
       const named = inputs.fit ?? [];
       const unfit = inputs.judgedAgain === true ? withoutUnfit(out, withSections(out, named), language, inputs.tabled, inputs.products, () => false) : withoutUnfit(out, named, language, inputs.tabled, inputs.products);
@@ -296,7 +299,7 @@ function namesOf(claim: { url: string; title: string }): RegExp[] {
 /** The page with each sentence that names an outside source beside its figure or quotation linked to it on that name, and
  *  each that reports another of its facts as its word (`credits`). One that credits it with a quotation no claim holds goes. No word is written. */
 export function withNamedSourcesLinked(markdown: string, claims: readonly Pick<ContextPack["claims"][number], "url" | "title" | "passage" | "product">[], language: Language, tabled?: string): string {
-  const sources = claims.filter((claim) => claim.product === undefined).map((claim) => ({ ...claim, names: namesOf(claim), words: topicWords(`${claim.title} ${claim.passage}`), quote: quotable(claim.passage), values: new Set(figuresOf(claim.passage, language).filter((figure) => isStatedFigure(claim.passage, figure, language) && !isYear(figure.raw)).flatMap((figure) => figure.values)) }));
+  const sources = claims.filter((claim) => claim.product === undefined).map((claim) => ({ ...claim, names: namesOf(claim), words: topicWords(`${claim.title} ${claim.passage}`), quote: quotable(claim.passage), values: new Set(statedFigures(claim.passage, language).flatMap((figure) => figure.values)) }));
   const { credits } = languagePack(language), held = claims.map((claim) => quotable(`${claim.title} ${claim.passage}`));
   return mapSentences(markdown, language, (piece, heading) => {
     const text = wordsOf(piece);

@@ -31,7 +31,10 @@ export function ownMeasurementIn(sentence: string, own: ReadonlySet<string>): st
 // number; so are "5" and "five". The separators are `Intl`'s for the language, and a figure whose
 // separators each stand before three digits is also read with them as grouping — a page in one
 // language quoting a price in another's format.
-const FIGURE_RE = /(?<![\p{L}\d.,])\d+(?:[.,\u00a0\u202f]\d+)*/gu;
+// A currency's code joined to its amount is no name: "SEK199" states 199, "B2B" states nothing.
+const CODES = [...(Intl.supportedValuesOf?.("currency") ?? ["USD", "EUR", "GBP"]), "Rs", "kr"].join("|");
+const FIGURE_RE = new RegExp(`(?:(?<![\\p{L}\\d.,])|(?<=(?<![\\p{L}\\d])(?:${CODES})))\\d+(?:[.,\\u00a0\\u202f]\\d+)*`, "gu");
+const CODE_BEFORE_RE = new RegExp(`(?<![\\p{L}\\d])(?:${CODES})\\s?$`, "u"), CODE_AFTER_RE = new RegExp(`^\\s?(?:${CODES})(?![\\p{L}])`, "u");
 
 function separatorsOf(language: string): { group: string; decimal: string } {
   const parts = new Intl.NumberFormat(language).formatToParts(12345.6);
@@ -87,7 +90,17 @@ export function isStatedFigure(text: string, figure: { raw: string; at: number; 
 }
 
 const isPriceOrShare = (before: string, after: string): boolean =>
-  /[$€£¥]\s*$/u.test(before) || /^\s*(?:[%€$£¥]|(?:usd|eur|euros?|gbp)(?![\p{L}]))/iu.test(after);
+  /[$€£¥]\s*$/u.test(before) || /^\s*(?:[%€$£¥]|(?:usd|eur|euros?|gbp|percent|prozent)(?![\p{L}]))/iu.test(after) || CODE_BEFORE_RE.test(before) || CODE_AFTER_RE.test(after);
+
+/** A year is not a number for the figure rules (SPEC §7). */
+export function isYear(raw: string): boolean {
+  return /^(?:19|20)\d{2}$/.test(raw);
+}
+
+/** The figures a text states: the one definition `traceable_numerals` and `rival_claim` read. A bare year is none; a price that reads as one is. */
+export function statedFigures(text: string, language: string = "en"): ReturnType<typeof figuresOf> {
+  return figuresOf(text, language).filter((figure) => isStatedFigure(text, figure, language) && (!isYear(figure.raw) || isPriceOrShare(text.slice(0, figure.at), text.slice(figure.at + figure.raw.length))));
+}
 
 /** Each price a passage states, less each percentage off it states beside it ("£10 a bag, 20% off" settles £8). */
 export function pricesAfterSaving(text: string, language: string = "en"): string[] {
@@ -107,6 +120,14 @@ export function acceptedValues(text: string, language: string = "en"): string[] 
     if (!hour && !(/^\d\d$/.test(raw) && /(?<!\d)\d{1,2}:$/.test(text.slice(0, at)))) return values;
     return [...values, ...(hour ? [String(Number(raw) % 12 || 12)] : [])].map((value) => `${CLOCK}${value}`);
   });
+}
+
+/** Every value the figures of these texts may be read as: in the page's language and, since a source may write its
+ *  prices another way ("49.90 €" on a German page), in English. */
+export function valuesIn(texts: readonly string[], language: string): Set<string> {
+  // A page's markup can split a price into spans, read back as "$ 117 . 33".
+  const whole = texts.map((text) => text.replace(/(\d) ([.,]) (?=\d)/g, "$1$2"));
+  return new Set(whole.flatMap((text) => [...new Set([language, "en"])].flatMap((each) => acceptedValues(text, each))));
 }
 
 /** What backs a figure a text states, as values to accept in turn; none where nothing does. A clock's number backs any

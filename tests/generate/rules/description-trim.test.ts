@@ -6,20 +6,6 @@ import { describe, expect, it } from "vitest";
 import fixture from "../fixtures/dogfood-stopped-2026-10.json";
 import stored from "../fixtures/dogfood-drafts-2026-10.min.json";
 import { fitDescription } from "../../../src/lib/generate/pipeline/compose";
-import { checkTitle, type TitleRuleInputs } from "../../../src/lib/generate/rules/title";
-
-const TITLE = "7 best AI visibility tools for small businesses";
-const rule = (description: string): TitleRuleInputs => ({
-  type: "listicle",
-  terms: ["ai visibility tool"],
-  follow: [],
-  asks: false,
-  rivals: ["Profound"],
-  places: [],
-  holds: "7",
-  titles: [],
-  description,
-});
 
 const storedDescriptions = stored.drafts.map((draft) => (draft.meta as { description?: string }).description ?? "");
 
@@ -33,7 +19,6 @@ describe("a meta description is fitted in code (R-A)", () => {
       expect(fitted).toMatch(/[.!?]$/);
       // Whole sentences, or a cut at a clause mark: never a bare word.
       if (!written.startsWith(fitted)) expect(written.slice(fitted.length - 1)).toMatch(/^\s?[,;:–—]\s/u);
-      expect(checkTitle({ title: TITLE, rule: rule(fitted) })).toBeNull();
     }
   });
 
@@ -79,6 +64,5 @@ describe("a meta description is fitted in code (R-A)", () => {
   it("publishes a short description rather than stopping it", () => {
     const short = fitDescription("Four AI visibility tools compared on price.", "");
     expect(short).toBe("Four AI visibility tools compared on price.");
-    expect(checkTitle({ title: TITLE, rule: rule(short) })).toBeNull();
   });
 });

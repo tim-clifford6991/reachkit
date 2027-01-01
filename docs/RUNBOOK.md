@@ -539,7 +539,7 @@ not a later page is going out (*"A site's publish time passed with no page for t
 row's reason, or, where the page is written and waiting, with its title and the guard holding it, and `missing_alerted_at` records it. A row with only `missing_alerted_at` set is a date
 whose due hour never ran for that site, for example a tick that did not fire or a site not selected
 then. `no_page` with `generate:no_opportunity` and open, ready rows on file means the ranking left
-nothing for the day: read `opportunities` for the site and SPEC §7's *Every day has a new page*. `;tried:` then lists each topic tried as `<topic>=<what ended it>`, and `generate:no_room` means the date's `CAPS.DRAFT_C` had no room for another in that attempt; a page kept after others stopped is `drafted` with `next:tried:`. A reason ending `;ceiling:site` or `;ceiling:product` names the daily ceiling that refused the day's calls.
+nothing for the day: read `opportunities` for the site and SPEC §7's *Every day has a new page*. `;tried:` then lists each topic tried as `<topic>=<what ended it>`, and `generate:no_room` means the site's day or the product's was spent, or could not be read, so no other was tried; a page kept after others stopped is `drafted` with `next:tried:`. A reason ending `;ceiling:site` or `;ceiling:product` names the daily ceiling that refused the day's calls.
 
 A paying customer with no page written two hours after setup is mailed to `OWNER_EMAILS` once, by the same tick, with the
 step it stands at and its stored code (*"A paying customer finished setup more than two hours ago and has no first page."*).

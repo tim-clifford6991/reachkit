@@ -26,7 +26,7 @@
 //                    head of the card already carries. It is re-run after
 //                    generation, so the battery's record of it is stale.
 import type { CopyKey } from "@/lib/presentation/copy";
-import { HARD_RULES, type HardRule, type RecordedChecks } from "@/lib/generate/rules/types";
+import { HARD_RULES, warnsOnly, type HardRule, type RecordedChecks } from "@/lib/generate/rules/types";
 import type { ClaimState } from "./model";
 
 /** Every rule's sentence. Total over `HardRule`. */
@@ -46,6 +46,7 @@ export const CHECKS = Object.freeze({
 /** A merged rule's failed row says the kind that fired (`RecordedChecks.kinds`). */
 const KIND_KEYS = Object.freeze({
   source: "draft.checks.rule.rival-source",
+  unlinked: "draft.checks.rule.rival-source",
   negative: "draft.checks.rule.rival-negative",
   testimonial: "draft.checks.rule.no-unsourced-testimonial",
   hidden: "draft.checks.rule.no-hidden-text",
@@ -66,6 +67,8 @@ export interface CheckRow {
   rule: HardRule;
   status: CheckStatus;
   key: (typeof CHECK_KEYS)[number];
+  /** Failed, and only a warning (`warnsOnly`). Absent reads as not. */
+  warned?: true;
 }
 
 /** The list, and how many slips the run fixed: `null` where it did not record which rules it asked. */
@@ -92,7 +95,8 @@ export function checkList(a: {
   for (const rule of HARD_RULES) {
     const status = statusOf(rule, a);
     if (status === null) continue;
-    rows.push({ rule, status, key: (status === "failed" ? KIND_KEY[a.recorded.kinds?.[rule] ?? ""] : undefined) ?? CHECKS[rule].key });
+    const kind = a.recorded.kinds?.[rule];
+    rows.push({ rule, status, ...(status === "failed" && warnsOnly(rule, kind) ? { warned: true as const } : {}), key: (status === "failed" ? KIND_KEY[kind ?? ""] : undefined) ?? CHECKS[rule].key });
   }
   return { rows, fixed: a.recorded.skipped === null ? null : a.recorded.fixed };
 }

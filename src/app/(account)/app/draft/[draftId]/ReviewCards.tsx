@@ -6,7 +6,6 @@
 // (`src/ui/type.css` states that rule and why).
 import type React from "react";
 import { Check, Info, LoaderCircle, Minus, X } from "lucide-react";
-import { WARNING_RULES } from "@/lib/generate/rules/types";
 import { hostAndPath } from "@/lib/host";
 import { fill } from "@/lib/presentation/copy/fill";
 import type { CheckList, CheckRow, CheckStatus } from "./checks";
@@ -228,7 +227,7 @@ function statusLine(status: CheckStatus, w: DraftWords): string | null {
 
 function CheckItem(p: { row: CheckRow; words: DraftWords }): React.JSX.Element {
   // A warning failed is not a stop: its glyph and its line say so, not its colour alone.
-  const warned = p.row.status === "failed" && WARNING_RULES.has(p.row.rule);
+  const warned = p.row.warned === true;
   const { ring, Icon } = warned ? { ring: QUIET, Icon: Info } : MARK[p.row.status];
   const status = warned ? p.words["draft.checks.status.warned"] : statusLine(p.row.status, p.words);
   return (

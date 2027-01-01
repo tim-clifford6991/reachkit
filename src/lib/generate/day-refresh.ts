@@ -16,20 +16,18 @@ export async function newSite(siteId: string, at: Date): Promise<boolean> {
   return pages !== null && !pages.some((page) => page.held !== "taken_down" && pastRefreshFloor(page.publishedAt, at));
 }
 
-/** Reads the business's pages again before the day's write, on the draft's cap; the cents it spent, which the date's later
- *  topics count. Never throws: a site that cannot be read is written from the facts it has. */
-export async function refreshDayFacts(siteId: string): Promise<number> {
+/** Reads the business's pages again before the day's write, on the draft's cap. Never throws: a site that cannot be
+ *  read is written from the facts it has. */
+export async function refreshDayFacts(siteId: string): Promise<void> {
   try {
     const store = generateStore(), [site, report] = await Promise.all([store.siteFacts(siteId), store.latestReport(siteId)]);
-    if (site === null || report === null || isTestCustomer(site.domain)) return 0;
+    if (site === null || report === null || isTestCustomer(site.domain)) return;
     const { refreshKnowledge } = await import("@/lib/site-profile/knowledge/refresh");
-    return await withCostContext({ scanId: report.scanId, cap: "DRAFT", policyVersion: FACTS_POLICY_VERSION, rollUp: "none" }, async (cost) => {
+    await withCostContext({ scanId: report.scanId, cap: "DRAFT", policyVersion: FACTS_POLICY_VERSION, rollUp: "none" }, async (cost) => {
       await refreshKnowledge(cost, { siteId, domain: site.domain }).catch((error: unknown) => unread(siteId, error));
-      return cost.spentCents();
     });
   } catch (error) {
     unread(siteId, error);
-    return 0;
   }
 }
 

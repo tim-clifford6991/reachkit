@@ -48,8 +48,8 @@ export const CAPS = Object.freeze({
   /** A day's pages on Opus 5.5, reserved at the vendor's own input count (`INFERENCE_INPUT_RESERVE`): research on
    *  Sonnet 5.5 (two calls of ~7.3¢ reserved, ~13¢ billed), a write reserved at its 12 288-token cap (~36¢, ~23¢
    *  billed), its one retry (~36¢), and a list page's fit check (~1.3¢) come to ~87¢.
-   *  The owner set 250¢: two failed attempts plus one more page. It paces a day's
-   *  pages and is never why a day has none: past it, each attempt of a date with no page opens with one page's room. */
+   *  The owner set 250¢. It bounds one topic's calls, which open at what the date's drafts spent and with at least one
+   *  page's room; whether a day tries a next topic is `DAILY_SITE_C`'s alone. */
   DRAFT_C: 250,
   /** One website's free first page (SPEC §2), summed over every retry on its scan row. Reserved: the read ~13¢, its judgement
    *  ~4¢, ChatGPT 0.12¢, a write ~15¢ and each check ~5¢; billed, about 20¢, and 4¢ more with a last look. */

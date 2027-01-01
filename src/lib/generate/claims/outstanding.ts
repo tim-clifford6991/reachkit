@@ -19,7 +19,7 @@ function storedText(draft: Pick<DraftRow, "title" | "body_md" | "meta">): string
  *  matched now. `null` where no check was ever recorded, which is a page still being written or checked. */
 export function claimNow(draft: Pick<DraftRow, "title" | "body_md" | "meta" | "claim_check">, list: readonly string[]): ClaimVerdict | null {
   const recorded = readRecordedVerdict(draft.claim_check);
-  if (recorded === null || (recorded.state !== "unrun" && recorded.listHash === listHash(list))) return recorded;
+  if (recorded === null || recorded.listHash === listHash(list)) return recorded;
   return claimCheck({ text: storedText(draft), list });
 }
 

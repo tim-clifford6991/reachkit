@@ -155,19 +155,13 @@ export const VOICE = Object.freeze({
   short: { words: { floor: 600, ceiling: 900 }, questionWords: 10 },
 } as const);                                                   // §7
 
-/** SPEC §7 — what the stage-4 `title` check holds a page's `<title>` and its meta description to.
- * The engine names and the first three words of a search term are how code reads "an engine" and
- * "the search term". */
+/** SPEC §7 — what a planned title is held to, and the length a meta description is fitted to. The first three words of a
+ * search term are how code reads "the search term". */
 export const TITLE = Object.freeze({
-  chars: { min: 30, max: 65 },
   /** The search's wording starts within this many characters of the title. */
   headChars: 30,
-  /** The least token overlap at which an H1 is its title's near twin. */
-  headingMin: 0.8,
   /** How many of a search term's leading words the title must carry. */
   termWords: 3,
-  /** Token overlap with a title the site has published or planned. */
-  overlapMax: 0.8,
   description: { min: 120, max: 155 },
   banned: [
     "questions, answered",
@@ -186,8 +180,6 @@ export const TITLE = Object.freeze({
     "revolutionary",
     "skyrocket",
   ],
-  /** Named beside every one of `AI_ENGINES`. */
-  engines: ["google", "ai overviews"],
 } as const);                                                   // §7
 
 

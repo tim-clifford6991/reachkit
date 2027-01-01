@@ -72,21 +72,21 @@ export async function generateDraft(a: {
   readonly waits?: boolean;
 }): Promise<EngineResult> {
   const step: StepRunner = a.step ?? ((_name, body) => body());
-  const [{ decideDayPage, generateDayPage, stopPage }, { roomForTopic }, { askDayResearch }, { startDay }] = await Promise.all([import("@/lib/generate"), import("@/lib/generate/cost"), import("@/lib/generate/research-queue"), import("@/lib/publish/daily")]);
+  const [{ decideDayPage, generateDayPage, stopPage }, { askDayResearch }, { startDay }] = await Promise.all([import("@/lib/generate"), import("@/lib/generate/research-queue"), import("@/lib/publish/daily")]);
   // Before the plan is read: deciding a day's page writes the week's plan.
   const held = await step("hold", () => startDay(a.siteId, a.publishDate));
   if (held !== null) return { degraded: held };
-  const ceiling = async () => { const daily = await import("@/lib/costs/daily"), at = new Date(), [site, product, cents] = await Promise.all([daily.readSiteDaySpendCents(a.siteId, at), daily.readDaySpendCents(at), daily.readDayCeilingCents(at)]); return site !== null && daily.siteCeilingReached(site) ? ";ceiling:site" : product !== null && daily.ceilingReached(product, cents) ? ";ceiling:product" : ""; };
+  // The ceiling reached, "" where there is room, `null` where the day's spend cannot be read, which buys no further topic.
+  const ceiling = async () => { const daily = await import("@/lib/costs/daily"), at = new Date(), [site, product, cents] = await Promise.all([daily.readSiteDaySpendCents(a.siteId, at), daily.readDaySpendCents(at), daily.readDayCeilingCents(at)]); return site !== null && daily.siteCeilingReached(site) ? ";ceiling:site" : product !== null && daily.ceilingReached(product, cents) ? ";ceiling:product" : site === null || product === null ? null : ""; };
   const tried: string[] = [], trail: string[] = [], told = () => (trail.length === 0 ? [] : [`tried:${trail.join(",")}`]);
   const written = (): EngineResult => ({ done: true, ...(trail.length === 0 ? {} : { instead: `next:${told()[0]}` }) });
   // A day with no page ends with why, each topic tried, and whether a spend ceiling was reached.
-  const ended = async (why: string, topic = ""): Promise<EngineResult> => ({ degraded: `${[why, ...told()].join(";")}${topic}${await step("ceiling", ceiling)}` });
-  for (let turn = 1, rowless = 0, factsRead = a.waits === false; ; turn++) { // `rowless`: what this attempt spent that left no row; `factsRead`: the site's facts are today's, as a first draft's are
+  const ended = async (why: string, topic = ""): Promise<EngineResult> => ({ degraded: `${[why, ...told()].join(";")}${topic}${(await step("ceiling", ceiling)) ?? ""}` });
+  for (let turn = 1, factsRead = a.waits === false; ; turn++) { // `factsRead`: the site's facts are today's, as a first draft's are
     const named = (name: string) => (turn === 1 ? name : `${name}-${turn}`);
-    const day = { siteId: a.siteId, publishDate: a.publishDate, now: a.now, further: turn > 1 ? rowless : undefined };
+    const day = { siteId: a.siteId, publishDate: a.publishDate, now: a.now };
     const decided = await step(named("select"), () => decideDayPage({ ...day, tried }));
     if (!decided.ok) return decided.because === "already_drafted" ? written() : ended(`generate:${decided.because}`);
-    rowless += decided.cents ?? 0;
     // Research SERPs are queued before the write, which reads them at 0¢; a page already written needs none.
     const topic = { ...day, opportunityId: decided.opportunityId };
     let left = decided.stored === true ? 0 : await step(named("research-post"), () => askDayResearch({ ...topic, waitMs: RESEARCH_COLLECT.askMs, last: a.waits === false }));
@@ -94,7 +94,10 @@ export async function generateDraft(a: {
     // The write never waits on the queue: research still out is no page today and no rest, and the next tick asks again.
     if (left > 0) return ended("generate:research_pending", `;topic:${topic.opportunityId}`);
     // Last before the write, once a run: a page kept as written needs no facts.
-    if (!factsRead && decided.stored !== true) rowless += (factsRead = true, await step("facts", async () => (await import("@/lib/generate/day-refresh")).refreshDayFacts(a.siteId)));
+    if (!factsRead && decided.stored !== true) {
+      factsRead = true;
+      await step("facts", async () => (await import("@/lib/generate/day-refresh")).refreshDayFacts(a.siteId));
+    }
     const outcome = await step(named("write"), () => generateDayPage(topic));
     if (!outcome.ok && outcome.because === "already_drafted") return written();
     // Read in a step of its own, so a retried review keeps the window it opened.
@@ -106,9 +109,9 @@ export async function generateDraft(a: {
     if (!reviewed.degraded.startsWith("generate:")) return (draftId !== null && (await stop(reviewed.degraded)), reviewed);
     if (ENDS_ATTEMPT.test(reviewed.degraded)) return ended(reviewed.degraded, `;topic:${topic.opportunityId}`);
     const why = reviewed.degraded.slice("generate:".length);
-    tried.push(topic.opportunityId); rowless += "cents" in outcome ? (outcome.cents ?? 0) : 0;
+    tried.push(topic.opportunityId);
     trail.push(`${topic.opportunityId}=${draftId === null ? why.replaceAll(",", "+") : `${await stop(why)};draft:${draftId}`}`);
-    if (!(await step(named("room"), async () => (await ceiling()) === "" && roomForTopic(a.siteId, a.publishDate, rowless)))) return ended("generate:no_room");
+    if (!(await step(named("room"), async () => (await ceiling()) === ""))) return ended("generate:no_room");
   }
 }
 
@@ -140,7 +143,7 @@ export async function settleRepeats(siteIds: readonly string[], now: Date): Prom
   return settled.flatMap((one): FanOutResult<EngineResult>[] => (!one.ok ? [{ ok: true, value: { degraded: "repeat:failed" } }] : one.value === "apart" ? [] : [{ ok: true, value: one.value === "unread" ? { degraded: "repeat:unread" } : { done: true } }]));
 }
 
-async function reviewWritten(outcome: DayPageOutcome, a: { now: Date; clock?: Date | undefined; further?: number | undefined }): Promise<EngineResult> {
+async function reviewWritten(outcome: DayPageOutcome, a: { now: Date; clock?: Date | undefined }): Promise<EngineResult> {
   // A step names itself, and a short pack what it lacked, so the day's kept reason says which stage left it without a page.
   if (!outcome.ok) return { degraded: outcome.because === "step_failed" ? `generate:${outcome.because}:${outcome.step}` : `generate:${outcome.because}` };
   const { enterReview } = await import("@/lib/publish/attempt/window");

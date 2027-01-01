@@ -180,8 +180,8 @@ function factsUsedAt(meta: Record<string, unknown> | null): readonly { passage: 
  * matched again first where the list has changed since (`claimNow`), so the
  * badge states what publishing will answer.
  *
- * `outstanding` where no verdict has been recorded and where one records that the check could not
- * run: a badge the screen leaves without an outcome, never a pass it did not earn.
+ * `outstanding` where no verdict has been recorded: a badge the screen leaves without an outcome, never a pass it did
+ * not earn.
  * `nothing_to_check` is a verdict reached against a list with nothing in it — the fourth case,
  * which `record.ts` reads out of the verdict's own hash so that an empty do-not-claim list is never
  * stated as a silent pass. A `failed` verdict carries the entry it matched, because the arm is
@@ -189,7 +189,7 @@ function factsUsedAt(meta: Record<string, unknown> | null): readonly { passage: 
  */
 export function claimStateOf(claimCheck: unknown): ClaimState {
   const verdict = readRecordedVerdict(claimCheck);
-  if (verdict === null || verdict.state === "unrun") return { state: "outstanding" };
+  if (verdict === null) return { state: "outstanding" };
   if (verdict.state === "failed") {
     return { state: "failed", matchedEntry: verdict.matchedEntry, at: verdict.at };
   }

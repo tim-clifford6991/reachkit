@@ -4,8 +4,7 @@
 import { ADDS } from "@/lib/config/constants";
 import { languagePack } from "@/lib/locale/language";
 import type { Language } from "@/lib/locale/locales";
-import { isYear } from "../rules/brief";
-import { figuresOf, isStatedFigure, valuesStated } from "../rules/figures";
+import { figuresOf, isStatedFigure, isYear, valuesStated } from "../rules/figures";
 import { renderOf, sentencesOf } from "../rules/text";
 import type { PromptKnowledge } from "../voice/profile-block";
 import type { SourcedFact } from "./grounding";

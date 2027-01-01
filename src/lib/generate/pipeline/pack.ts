@@ -20,7 +20,6 @@ import type { Language, Locale } from "@/lib/locale/locales";
 import { PACK } from "@/lib/config/constants";
 import { misstatedFacts, siteFactsOf } from "@/lib/market/prompts/misstated";
 import { GENERIC_TOKENS, brandOf } from "@/lib/market/questions/select";
-import { hotFacts } from "@/lib/hot/facts";
 import { explainsTopic, type WrittenType } from "@/lib/opportunities/content-type";
 import type { SitePage } from "@/lib/opportunities/site-pages";
 import type { Opportunity, PageType } from "@/lib/opportunities/types";
@@ -96,9 +95,8 @@ export interface ContextPack {
   neverClaim: string[];
   /** Business facts: passages of the site's own pages, word for word. */
   facts: PackFact[];
-  /** The business passage a new topic's fit was judged on (§6), which its business section states; `url` is `null` for the founder's. A
-   *  page on a dated event in the market (`src/lib/hot`) is `hot`, and its title never says news words. */
-  fitFact?: { passage: string; url: string | null }; hot?: true;
+  /** The business passage a new topic's fit was judged on (§6), which its business section states; `url` is `null` for the founder's. */
+  fitFact?: { passage: string; url: string | null };
   /** Market facts: claims read off public pages, word for word. */
   claims: PackClaim[];
   /** The rivals whose own pages yielded a claim, with the amounts those pages state where they state any. */
@@ -528,7 +526,7 @@ export function buildPack(given: PackInputs): ContextPack {
     profile,
     neverClaim: [...a.site.doNotClaim],
     facts,
-    ...(fit == null ? {} : { fitFact: { passage: fit.text, url: fit.source.kind === "page" ? fit.source.url : null } }), ...(hotFacts(a.opportunity).length === 0 ? {} : { hot: true as const }),
+    ...(fit == null ? {} : { fitFact: { passage: fit.text, url: fit.source.kind === "page" ? fit.source.url : null } }),
     claims,
     products: rival === null ? products : products.filter((product) => product.domain === rival),
     ...(a.research.baseline === undefined || a.type !== "listicle" ? {} : { baseline: a.research.baseline }),

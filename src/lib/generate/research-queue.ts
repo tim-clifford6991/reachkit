@@ -48,7 +48,7 @@ import { siteWritingMarket, type WritingMarket } from "./voice/market";
 /** Asks for the day's research reads inside the day's draft cap, each waiting `waitMs`. Returns how much is still to
  *  come; a type that reads no research has none. An answer lost is asked again like one still out, but on the `last` ask:
  *  the write then ends the topic as lost, never as one no source supports. */
-export async function askDayResearch(a: { siteId: string; opportunityId: string; publishDate: string | null; further?: number | undefined; waitMs: number; last?: boolean }): Promise<number> {
+export async function askDayResearch(a: { siteId: string; opportunityId: string; publishDate: string | null; waitMs: number; last?: boolean }): Promise<number> {
   const [o, report, site] = await Promise.all([opportunityById(a.opportunityId), generateStore().latestReport(a.siteId), generateStore().siteFacts(a.siteId)]);
   const { type, own } = o === null ? { type: null, own: undefined } : await dayTypes(a.siteId, o);
   const target = o === null ? undefined : targetSearches(o)[0];
@@ -59,7 +59,7 @@ export async function askDayResearch(a: { siteId: string; opportunityId: string;
   // A resolved news read takes minutes, so the day's first ask buys it in its own step and the write reads it from the cache; a collect round never buys it again.
   const news = as !== "insights" || writingFor === null || a.waitMs !== RESEARCH_COLLECT.askMs ? [] : newsReads({ siteId: a.siteId, locale, recent: { searches: recentTerms(o!, writingFor) } });
   if (o === null || site === null || writingFor === null || as === null || !TEMPLATES[as].research || target === undefined) return 0;
-  return openDayCost({ scanId: report.scanId, siteId: a.siteId, publishDate: a.publishDate, further: a.further }, async (cost) => {
+  return openDayCost({ scanId: report.scanId, siteId: a.siteId, publishDate: a.publishDate }, async (cost) => {
     const [found] = await Promise.all([topicSources(cost, { siteId: a.siteId, site, o, as, locale, writingFor, day: a.publishDate, waitMs: a.waitMs }), ...news.map((read) => serpNews(cost, read))]);
     return "waiting" in found && (found.lost !== true || a.last !== true || cost.capHit()) ? found.waiting : 0;
   });
