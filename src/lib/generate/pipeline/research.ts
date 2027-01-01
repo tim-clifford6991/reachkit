@@ -18,7 +18,8 @@
 // product's own pricing and feature pages, never to a listicle about it. **The rival says where
 // those pages are**: its home page's links and its sitemap are read, and the pricing page and the
 // product or features page they name are the ones read — no address is guessed. A rival that names
-// neither is not offered to the table.
+// neither is not offered to the table. Of the one competitor a comparison is with, its home page is read too, and where
+// it has no product page, its services or shop pages and its about page (`./rival-pages.ts`).
 //
 // **What a rival's claim is, is the claim's own**: the claims call says of each whether it states
 // the product's price, says what the product does, or neither. A rival's claim is kept as a pricing
@@ -66,7 +67,7 @@ import { readClaims, type SourceLabel } from "./claims-read";
 import type { FoundSource, FoundSources } from "./find";
 import { toOriginals } from "./original";
 import { readPage, type ReadPage } from "./read-page";
-import { beforePaying, priceArticle, RIVAL_PAGE_KINDS, rivalPage, rivalSite } from "./rival-pages";
+import { mainPages, priceArticle, rivalSite } from "./rival-pages";
 import type { ClaimDates } from "./dated";
 import { keywordOverview, serpOrganic } from "@/lib/vendors/dataforseo";
 import { cachedNews } from "@/lib/vendors/dataforseo/news";
@@ -378,13 +379,11 @@ export async function researchMarket(
   const readRival = async (domain: string) => {
     // The rival's own links and sitemap say where its pages are.
     const [home, sitemap] = await rivalSite(domain);
-    const named = RIVAL_PAGE_KINDS.map((kind) => ({ kind, url: rivalPage(kind, domain, home, sitemap) }));
-    // One page that is both is read once.
-    const wanted = named.filter((page, index) => page.url !== null && named.findIndex((other) => other.url === page.url) === index);
-    const more = domain === a.paired ? beforePaying(domain, home, sitemap).filter((url) => !wanted.some((page) => page.url === url)) : [];
-    const rows = await Promise.all([...wanted, ...more.map((url) => ({ kind: "rival_features" as const, url }))].map(async (page) => ({ domain, kind: page.kind, read: await readPage(c, page.url!) })));
-    // A price its own article states stands where no page read so far states one.
-    const article = rows.some((row) => PRICE_RE.test(row.read?.text ?? "")) ? null : priceArticle(domain, home, sitemap, [...inForce.map((rival) => ({ domain: rival })), ...(a.rivalNames ?? [])].filter((rival) => rival.domain !== domain));
+    const wanted = mainPages(domain, home, sitemap, domain === a.paired ? (a.marketWords ?? []) : null);
+    const rows = await Promise.all(wanted.map(async (page) => ({ domain, kind: page.kind, read: await readPage(c, page.url) })));
+    // A price its own article states stands where no page read so far states one; a sum on its home page may be anything's.
+    const stated = rows.some(({ read }) => read !== null && read.url !== home?.url && PRICE_RE.test(read.text));
+    const article = stated ? null : priceArticle(domain, home, sitemap, [...inForce.map((rival) => ({ domain: rival })), ...(a.rivalNames ?? [])].filter((rival) => rival.domain !== domain));
     if (article !== null) rows.push({ domain, kind: "rival_pricing", read: await readPage(c, article) });
     return { domain, home: home === null ? "" : visibleText(home.html), rows };
   };
@@ -467,7 +466,8 @@ export async function researchMarket(
   // The recent pages lead: they are what a *current insights* page is written from, and the claim calls read the first pages only.
   const pages: (ReadPage & Wanted)[] = [
     ...news,
-    ...studied,
+    // A competitor's page that was also found as a source is read once, as its own.
+    ...studied.filter((page) => !rivalReads.some((row) => row.domain === a.paired && row.read?.url === page.url)),
     ...rivalReads.flatMap((row) => (row.read === null ? [] : [{ ...row.read, kind: row.kind, product: row.domain }])),
   ];
 

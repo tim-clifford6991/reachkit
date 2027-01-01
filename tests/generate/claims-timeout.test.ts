@@ -10,7 +10,8 @@ import { opportunity, pack, report, SITE_ID } from "./fixtures";
 const { createMock } = vi.hoisted(() => ({ createMock: vi.fn() }));
 vi.mock("@anthropic-ai/sdk", () => ({ default: class { messages = { create: createMock }; } }));
 // A rival's home page links its prices, so its own pages are found without a network.
-vi.mock("../../src/lib/generate/pipeline/read-page", async (actual) => ({ ...(await actual<object>()), fetchBody: async (url: string) => (/\.(?:xml|txt)$/.test(url) ? null : { url, html: '<a href="/pricing">Pricing</a>', readAt: new Date() }) }));
+const site = vi.hoisted(() => ({ links: '<a href="/pricing">Pricing</a>', sitemap: null as string | null }));
+vi.mock("../../src/lib/generate/pipeline/read-page", async (actual) => ({ ...(await actual<object>()), fetchBody: async (url: string) => (/\.(?:xml|txt)$/.test(url) ? (site.sitemap === null ? null : { url, html: site.sitemap, readAt: new Date() }) : { url, html: site.links, readAt: new Date() }) }));
 // The sources a question is answered from are found before it is researched.
 const found = vi.hoisted(() => ({ urls: [] as string[], real: false }));
 vi.mock("../../src/lib/generate/pipeline/find", async (original) => ({ findSources: async (c: CostContext, a: { question: string }) => found.real ? (await original<typeof import("../../src/lib/generate/pipeline/find")>()).findSources(c, a as never) : ({ question: a.question, sources: found.urls.map((url) => ({ url, title: "", owner: url, standing: "owns" })), enough: true }) }));
@@ -98,6 +99,19 @@ it.each([["acme.app", "Acme", "acme.ai", "acme vs globex", "globex.com"], ["rosa
   expect([await hosts([rival]), await hosts([rival, namesake])]).toEqual([[rival, "reviews.example"].sort(), [rival, "reviews.example", namesake].sort()]);
   const own = { domain, name }, listed = [{ domain: namesake, name }, { domain: rival }];
   expect([pairedRival(targetQuery, own, listed), pairedRival(`${name} vs ${namesake}`, own, listed), pairedRival(`${name} vs ${name}`, own, listed), pairedRival(`${name} vs unheard`, own, listed)]).toEqual([rival, namesake, namesake, null]);
+});
+
+it.each([
+  ["an agency with no product page", ["/blog", "/product-led-content", "/careers"], ["/product-led-content", "/services/web-design", "/services/plan-pricing-advice", "/services/print", "/about"], ["/", "/about", "/services/plan-pricing-advice", "/services/web-design"]],
+  ["a bakery's shop", ["/collections/bread", "/pages/about-us", "/pages/product-recall"], [], ["/", "/collections/bread", "/pages/about-us"]],
+  ["a software site", ["/solutions/agencies", "/features", "/pricing", "/about"], ["/features/reports"], ["/", "/features", "/pricing"]],
+])("a comparison with %s reads its home page and main pages (production, 1 Jan: one wrong page)", async (_, links, sitemap, reads) => {
+  Object.assign(site, { links: links.map((path) => `<a href="${path}">Read</a>`).join(""), sitemap: `<urlset>${sitemap.map((path) => `<loc>https://globex.example${path}</loc>`).join("")}</urlset>` });
+  createMock.mockReset().mockImplementation(async () => toolUseMessage({ claims: [], pages: [] }));
+  const read = new Set<string>();
+  const ledger = { ...cost, recordFetch: async (call: { source: string; cacheKey: string; run: () => Promise<unknown> }) => ({ payload: call.source === "generate.research.read" ? (read.add(call.cacheKey), { ...pages[0]!, url: call.cacheKey, links: [] }) : /serp|dataforseo/.test(call.source) ? { organic: [], peopleAlsoAsk: [], relatedSearches: [] } : await call.run(), fresh: true, costCents: 0, storedAt: null }) } as unknown as CostContext;
+  await researchFor(ledger, { siteId: SITE_ID, site: { domain: "acme.example", category: "plan pricing", rivals: ["globex.example"] } as never, report: report(), publishDate: "2027-01-01", o: opportunity({ targetQuery: "acme vs globex" }), type: "listicle", as: "listicle", locale: { country: "US", language: "en" }, writingFor: { category: "plan pricing", synonyms: [], market: null } as never });
+  expect([...read].filter((url) => new URL(url).hostname === "globex.example").map((url) => new URL(url).pathname).sort()).toEqual(reads);
 });
 
 it.each([
