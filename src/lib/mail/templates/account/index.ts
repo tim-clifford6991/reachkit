@@ -189,7 +189,7 @@ export function buildNameYear(a: { name: string; price: string; by: string; href
       { block: "pill", text: NEEDS_YOU },
       { block: "heading", text: NAME_YEAR_HEADING },
       { block: "paragraph", text: NAME_YEAR_BODY, vars: { name: a.name, price: a.price } },
-      { block: "paragraph", text: NAME_YEAR_NEXT, vars: { date: a.by } },
+      { block: "paragraph", text: NAME_YEAR_NEXT, vars: { date: a.by, name: a.name } },
       { block: "action", label: NAME_YEAR_ACTION, href: a.href, variant: "primary" },
       { block: "notice", text: REACH_A_PERSON },
     ],

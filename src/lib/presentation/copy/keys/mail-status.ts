@@ -32,7 +32,7 @@ export const MAIL_STATUS_COPY = Object.freeze({
   "mail.account.name_year.preheader": "Your bank asks for your OK before we renew it.",
   "mail.account.name_year.heading": "Confirm Your Yearly Payment",
   "mail.account.name_year.body": "It’s time to renew {name} for another year. That costs {price}, and your bank asks you to confirm the payment first.",
-  "mail.account.name_year.next": "Please confirm by {date}. We then renew the name for you.",
+  "mail.account.name_year.next": "Please confirm by {date}. Without it, we can’t renew {name}, and your website goes offline.",
   "mail.account.name_year.action": "Confirm the Payment",
   "mail.account.destinationBroken.heading": "Visitors Can’t Open Your Pages",
   "mail.account.address_moved.heading": "Your Sign-In Address Changed",
