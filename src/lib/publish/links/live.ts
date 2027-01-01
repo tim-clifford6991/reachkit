@@ -3,7 +3,7 @@
 // Gone is 404 or 410 and nothing else: a timeout, a 403 or a 500 is about the asking, so the link stays `unchecked`.
 // One bounded `GET` through `safeFetch`, which has no `HEAD`.
 import { CROSS_LINKS } from "@/lib/config/constants";
-import { linksOf, renderOf } from "@/lib/generate/rules/text";
+import { HREF, linksOf, renderOf } from "@/lib/generate/rules/text";
 import { urlKey } from "@/lib/generate/links/select";
 
 export type LinkStatus = "live" | "gone" | "unchecked";
@@ -74,7 +74,7 @@ export async function checkLinks(urls: readonly string[], ask: AskAddress = askO
 }
 
 /** A link with its words, its title where it has one, or an address in angle brackets. */
-const LINK_RE = /\[([^\]\n]*)\]\(([^)\s]+)(?:[ \t]+"[^"\n]*")?\)|<(https?:\/\/[^\s<>]+)>/g;
+const LINK_RE = new RegExp(String.raw`\[([^\]\n]*)\]\((${HREF})(?:[ \t]+"[^"\n]*")?\)|<(https?://[^\s<>]+)>`, "g");
 
 /** The page with each gone link unwrapped to its words, and no other byte moved; `gone` is the set of `urlKey`s answered gone. */
 export function withoutGoneLinks(markdown: string, gone: ReadonlySet<string>): { markdown: string; removed: RemovedLink[] } {

@@ -52,6 +52,14 @@ describe("the live check at publish", () => {
     expect(checked.record.removed.map((link) => link.text)).toEqual(["$99 a month", "$99", "Our old guide", "Rival A pricing", "the plan", gone[0]]);
   });
 
+  it("an address holding a closing bracket is asked whole: live it stays, gone it leaves only its words", async () => {
+    const url = "https://en.wikipedia.org/wiki/Mercury_(planet)", markdown = `See [Mercury](${url}) (or ${url}).`;
+    const ask = (status: number): AskAddress => async (asked) => ({ status: asked === url ? status : 404 });
+    expect((await checkPageLinks({ markdown, at: AT, ask: ask(200) })).markdown).toBe(markdown);
+    const gone = await checkPageLinks({ markdown, at: AT, ask: ask(404) });
+    expect([gone.markdown, gone.record.links.map((link) => link.url)]).toEqual([`See Mercury (or ${url}).`, [url]]);
+  });
+
   it("a timeout, a bot wall and a server error are not gone: the link stays, recorded unchecked", async () => {
     const checked = await checkPageLinks({
       markdown: BODY,
