@@ -1,10 +1,10 @@
 // BUILD §9 — the hosted edge's one read: a host's destination, site, owner and addresses together.
 import { dbAdmin } from "@/lib/db";
-import { addressOf, type AddressRow, type HostedAddress } from "./moved";
+import { addressOf, slugOf, type AddressRow, type HostedAddress } from "./moved";
 import type { HostedSite } from "./store";
 
 /** A publication as `addressOf` reads it, and the columns that read selects. */
-export type AddressJoin = {
+type AddressJoin = {
   id: string;
   live_url: string | null;
   published_at: string | null;
@@ -12,9 +12,9 @@ export type AddressJoin = {
   merged_into: string | null;
   drafts: { opportunities: { family: string | null; target_ref: string | null } | null } | null;
 };
-export const ADDRESS_COLUMNS = "id, live_url, published_at, unpublished_at, merged_into, drafts(opportunities(family, target_ref))";
+const ADDRESS_COLUMNS = "id, live_url, published_at, unpublished_at, merged_into, drafts(opportunities(family, target_ref))";
 
-export function toAddressRow(row: AddressJoin): AddressRow {
+function toAddressRow(row: AddressJoin): AddressRow {
   const opportunity = row.drafts?.opportunities ?? null;
   return {
     id: row.id,
@@ -32,6 +32,20 @@ export interface HostedAnswerRow extends HostedSite {
   serving: { owner_deleted_at: string | null; hosted_serving_ends_at: string | null } | null;
   /** The state of one slug on this site, by `addressOf`. */
   addressAt(slug: string): HostedAddress;
+  /** What a page's links into this host are drawn by: the slugs answering 410, and those answering 301 with where each answers now. */
+  links(): { retired: ReadonlySet<string>; moved: ReadonlyMap<string, string> };
+}
+
+function linksOf(rows: readonly AddressRow[]): ReturnType<HostedAnswerRow["links"]> {
+  const retired = new Set<string>(), moved = new Map<string, string>();
+  for (const url of rows.flatMap((row) => [row.live_url, row.updates])) {
+    const slug = url === null ? null : slugOf(url);
+    if (slug === null) continue;
+    const address = addressOf(rows, slug);
+    if (address.state === "retired") retired.add(slug);
+    if (address.state === "moved" && address.slug !== slug) moved.set(slug, address.slug);
+  }
+  return { retired, moved };
 }
 
 /** The destination, its site, the owner's deletion and the hosted publications, in one embedded select, because the
@@ -59,5 +73,6 @@ export async function hostedAnswerRow(host: string): Promise<HostedAnswerRow | n
     host: name,
     serving: site.users === null ? null : { owner_deleted_at: site.users.deleted_at ?? null, hosted_serving_ends_at: site.hosted_serving_ends_at ?? null },
     addressAt: (slug) => addressOf(rows, slug),
+    links: () => linksOf(rows),
   };
 }

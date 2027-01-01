@@ -16,6 +16,7 @@
 // the one place this screen shortens a customer's own words, and the card
 // says what it is a view of. A body that has not been written yet has no
 // lead, and the card shows the title alone rather than an empty box.
+import { cutAtWord } from "@/lib/presentation/cut";
 import { parseMarkdown, type Block, type Inline } from "@/lib/publish/render/markdown";
 
 /** How much of the opening the card shows. A preview, not the page: the
@@ -25,7 +26,6 @@ export const LEAD_MAX_CHARS = 220;
 
 /** The character a cut lead ends on. A value, not a sentence — the same
  *  standing as the dash `unmeasured` renders as. */
-const ELLIPSIS = "…";
 
 /** The first paragraph of a body, flattened to text and cut to length.
  *  Empty for a body that holds no paragraph at all, which is what an
@@ -34,7 +34,7 @@ export function leadOf(bodyMd: string | null | undefined): string {
   if (typeof bodyMd !== "string" || bodyMd.trim() === "") return "";
   const paragraph = parseMarkdown(bodyMd).find((block) => block.kind === "paragraph");
   if (paragraph === undefined) return "";
-  return cut(textOf(paragraph).replace(/\s+/g, " ").trim());
+  return cutAtWord(textOf(paragraph).replace(/\s+/g, " ").trim(), LEAD_MAX_CHARS);
 }
 
 /** A block's own text, with every inline resolved to the characters a reader
@@ -76,11 +76,3 @@ function inlineOf(inline: Inline): string {
   return inline.kind === "text" || inline.kind === "code" ? inline.text : inlinesOf(inline.children);
 }
 
-/** At most `LEAD_MAX_CHARS`, ending on a word. A cut mid-word reads as a
- *  typo; a cut at a space reads as a preview. */
-function cut(text: string): string {
-  if (text.length <= LEAD_MAX_CHARS) return text;
-  const clipped = text.slice(0, LEAD_MAX_CHARS);
-  const lastSpace = clipped.lastIndexOf(" ");
-  return `${(lastSpace > 0 ? clipped.slice(0, lastSpace) : clipped).trimEnd()}${ELLIPSIS}`;
-}

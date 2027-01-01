@@ -102,7 +102,8 @@ const FIXTURES: Readonly<Record<string, () => FirstPageState>> = {
 async function removed(domain: string): Promise<boolean> {
   try {
     return await isDomainRemoved(domain);
-  } catch {
+  } catch (error) {
+    console.error(JSON.stringify({ event: "first_page_takedown_unreadable", domain, detail: String(error) }));
     return false;
   }
 }

@@ -20,7 +20,7 @@ import { FirstScreen, nothingMeasured } from "../_modules/first-screen";
 import { fixesOf, FixRows } from "../_problems/cards";
 import { reportChecksOf } from "../_problems/checks";
 import { MethodSections } from "../_problems/method";
-import { answerReadersOf, cardsOf, missingPagesOf, PROBLEM_ORDER, type ProblemCard, type ProblemName } from "../_problems/model";
+import { answerReadersOf, blockedReadersCard, missingPagesOf, PROBLEM_ORDER } from "../_problems/model";
 import { unblockLines } from "../_problems/unblock";
 import type { AddressNotice, WrittenPage } from "./state";
 import { ReadAsBlock, type ReadAsChip } from "./verdict";
@@ -77,8 +77,6 @@ function noticeOf(notice: AddressNotice): string {
       return copy("notice.market-unread");
     case "market_not_named":
       return copy("notice.market-not-named");
-    case "measurement_failed":
-      return copy("notice.measurement-failed");
     case "correction_failed":
       return copy("notice.correction-failed");
     default: {
@@ -237,12 +235,6 @@ function NoticeLine(p: { notice: AddressNotice }): React.JSX.Element {
   );
 }
 
-/** The lines a problem's fix carries — the paste arm's, and no other. */
-function pasteLinesOf(cards: readonly ProblemCard[], problem: ProblemName): readonly string[] | undefined {
-  const fix = cards.find((card) => card.problem === problem)?.fix;
-  return fix?.kind === "paste" ? fix.lines : undefined;
-}
-
 /** What the scan read the business as, one badge each: what it is, who
  *  buys, where, and the market it was measured in. A field nothing was read
  *  for draws no badge. */
@@ -278,13 +270,12 @@ export function ReportView(p: {
   const measuredOn = writePageDate(report.verdict.measuredAt, "UTC");
   const stands = marketStands(report);
   const rescored = rescoredOf(report);
-  const cards = cardsOf(report, unblockLines(report.blockedAgents));
+  const blocked = blockedReadersCard(report, unblockLines(report.blockedAgents));
   const aiAnswers = stands ? report.aiAnswers : null;
   const presence = stands ? report.presence : null;
   const missingPages = missingPagesOf(report);
   const unread = nothingMeasured({ aiAnswers, presence }, missingPages);
-  // A page we write is a row of the first screen's list, so it is not a fix here.
-  const fixes = fixesOf(cards.filter((card) => card.fix.kind !== "we_write"), reportChecksOf(report));
+  const fixes = fixesOf(blocked, reportChecksOf(report));
   const profile = profileOfReport(report);
   const understanding =
     profile === null ? null : understandBusiness({ domain: report.domain, profile, locale: measuredLocale(report) });
@@ -360,14 +351,14 @@ export function ReportView(p: {
               </h2>
               <p className="text-base-content/70 text-sm">{fixes.line}</p>
             </div>
-            <FixRows cards={fixes.cards} checks={fixes.checks} notRun={unread ? null : fixes.notRun} />
+            <FixRows problem={fixes.problem} checks={fixes.checks} notRun={unread ? null : fixes.notRun} />
           </section>
         )}
         {/* The method, closed: one row per problem; a link into a step opens it. */}
         <div className="col-span-full">
           <MethodSections
             for={PROBLEM_ORDER}
-            lines={{ blocked_readers: pasteLinesOf(cards, "blocked_readers") }}
+            lines={blocked.fix.kind === "paste" ? { blocked_readers: blocked.fix.lines } : {}}
             readers={{
               snippetPages: answerReadersOf(report).snippetPages,
               trainingOptOut: trainingOptOutOf(report.robots),

@@ -34,7 +34,7 @@ export function OneField(p: {
         <textarea key={said.typed} {...shared} rows={rows} className={`textarea w-full text-base ${wrong ? "textarea-error" : ""}`} />
       )}
       {wrong ? <p id={`${id}-wrong`} role="alert" className="text-error text-sm">{said.problem}</p> : null}
-      <StartButton label={p.button} className="btn-lg" submit />
+      <StartButton label={p.button} className="btn-lg" />
     </form>
   );
 }

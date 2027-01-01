@@ -288,7 +288,7 @@ export const SUITES: readonly Comparison[] = [
     does: ["choose", "results"],
     rows: [
       { label: "Competitors found from search results", reachkit: true, them: true },
-      { label: "Free with no account", reachkit: true, them: "partly: deeper tools in Moz Pro" },
+      { ...FREE_START, them: "partly: deeper tools in Moz Pro" },
       { label: "Competitors tracked weekly", reachkit: `partly: up to ${P.competitors}, paid`, them: "partly: up to 3 in Campaigns" },
       { label: "Keyword gap report", reachkit: false, them: true },
       { label: "Domain Authority and links", reachkit: false, them: true },

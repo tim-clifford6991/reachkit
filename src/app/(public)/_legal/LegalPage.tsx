@@ -324,7 +324,7 @@ export function LegalPage(p: { document: LegalDocument }): React.JSX.Element {
           <div className="card bg-base-100 w-full min-w-0 max-w-(--w-read) shadow-(--shadow-card)">
             <div className="card-body">
               <div className="text-base-content/80 min-w-0 leading-relaxed" data-testid="legal-document">
-                {legalSections(blocks, LEGAL_BODY_CLASSES).map((section, i) => (
+                {legalSections(blocks, headings, LEGAL_BODY_CLASSES).map((section, i) => (
                   <Section
                     key={section.heading?.id ?? i}
                     section={section}

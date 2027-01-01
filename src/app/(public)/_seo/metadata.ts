@@ -1,6 +1,6 @@
 // BUILD §3 — the one composer of a public route's <head>. src/app/(public)/_seo/metadata.ts
 //
-// Nine routes, one shape. Every `(public)` surface's `metadata` export is
+// One shape. Every `(public)` surface's `metadata` export is
 // this function's return value and nothing else, so a route cannot ship
 // with a title and no description, an Open Graph block that disagrees with
 // the title above it, or a canonical address composed by hand.
@@ -15,12 +15,8 @@
 // **`metadataBase` is set on every route rather than at the root.** Next
 // resolves a relative `og:image` against it, and warns and falls back to
 // `http://localhost:3000` in production when it is unset
-// (`next/dist/esm/lib/metadata/resolvers/resolve-opengraph.js`). It cannot
-// be set once in `(public)/layout.tsx`: that file is a Client Component
-// (it reads the pathname to decide the header's arm) and Next reads
-// `metadata` only from a Server Component. Setting it in the root layout
-// would put it on `(hosted)` too, where a page's canonical is the
-// customer's own domain and ours has no business being the base.
+// (`next/dist/esm/lib/metadata/resolvers/resolve-opengraph.js`). Every
+// route's metadata is built here, so the base is set here with it.
 //
 // **`robots` is the table's `indexable` flag and nothing else** — see `routes.ts` for why each of
 // the four negative rows is negative. The two noindex routes that already carried the directive on

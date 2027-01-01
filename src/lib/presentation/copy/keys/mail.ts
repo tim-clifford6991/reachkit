@@ -40,7 +40,6 @@ export const MAIL_COPY = Object.freeze({
   // The pages behind the Monday mail's Unsubscribe and Pause publishing links.
   "unsubscribe.head": "Unsubscribed",
   "unsubscribe.done": "You won’t get this mail any more: {mail}. Turn it back on in Settings › Pages.",
-  "unsubscribe.changes.still": "Still sent",
   "unsubscribe.invalid": "That link isn’t valid, so nothing has changed. You can switch any ReachKit mail off in Settings › Pages.",
   "unsubscribe.unavailable": "That couldn’t go through just now, so nothing has changed. Try the link again in a few minutes, or switch the mail off in Settings › Pages.",
   "unsubscribe.settings": "Mail Settings",

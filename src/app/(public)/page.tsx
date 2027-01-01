@@ -1,4 +1,4 @@
-// The landing (docs/DESIGN.md *Landing order*, board PubLanding): the hero's scan and Start, one week of the work,
+// The landing (docs/DESIGN.md *Landing order*, board PubLanding): the hero's free first page and Start, one week of the work,
 // the score, the four chapters, the guarantee, the three bills, the to-do list and the offer card it ends on. The hero's Start and the card's both open the checkout.
 //
 // A Server Component, served static: it reads no session, no cookie and no query.
@@ -225,7 +225,7 @@ export default function LandingPage(props: {
             <h2 className={SECTION_HEADING}>
               <PriceHeading />
             </h2>
-            <PricingCard startAction={START} scanFirst={`#${START_ID}`} firstPage={false} />
+            <PricingCard startAction={START} firstStep={`#${START_ID}`} firstPage={false} />
           </div>
         </section>
       </main>

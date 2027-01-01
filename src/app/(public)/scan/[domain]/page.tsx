@@ -48,21 +48,16 @@ import { publicMetadata } from "../../_seo/metadata";
 import { reportPicture } from "../../_seo/share-card";
 import { shownReading } from "@/lib/scan/shown-score";
 import { REFUSED_IN_QUERY } from "./_modules/pricing";
-import { placesTaken } from "@/lib/account/offer/places";
+import { keptPlaces } from "@/lib/account/offer/places";
 import { phaseAt } from "@/lib/account/offer/launch";
 import { now } from "@/lib/config/now";
-import { offerCached, taggedForReport } from "@/lib/scan/report-cache";
+import { taggedForReport } from "@/lib/scan/report-cache";
 
 /** The founder places taken, kept under the offer's tag; none is read once the Founding 20 Launch has ended. An unread count
  *  is not kept: it is left out, so the browser reads `/offer/spots` itself rather than the copy drawing none for an hour. */
 async function takenNow(): Promise<number | null | undefined> {
   if (phaseAt(now()).phase !== "launch") return null;
-  const read = async (): Promise<number> => {
-    const places = await placesTaken();
-    if (places === null) throw new Error("places unread");
-    return places.taken;
-  };
-  return offerCached("places-taken", read).catch(() => undefined);
+  return keptPlaces().then(({ taken }) => taken, () => undefined);
 }
 
 export const dynamic = "force-static";
@@ -135,9 +130,7 @@ export default async function ScanAddressPage({ params }: { params: Promise<{ do
 
   // Each read starts at once, so the report waits on the slowest, never on their sum.
   const [state, taken] = await Promise.all([resolve(raw), takenNow()]);
-  // No `Surface` here. A band root goes at every *screen* root, and seven arms are seven screens
-  // with seven different band behaviours — a long report that goes two columns at `medium`, and six
-  // short panes that never do. `view.tsx` declares each arm's own arms, and the `removed` arm
+  // No `Surface` here. A band root goes at every *screen* root, and each arm is its own screen. `view.tsx` declares each arm's own arms, and the `removed` arm
   // brings its own from `_address/removal.tsx`, so a wrapper here would make two `[data-surface]`
   // roots on that one arm. A refused checkout comes back with its marker in the address, which the
   // browser reads, so the copy stays one for everyone.

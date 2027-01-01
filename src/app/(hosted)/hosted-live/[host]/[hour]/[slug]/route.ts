@@ -39,9 +39,9 @@ export async function GET(
 
   // A customer whose access ended or whose account was deleted: every address on the host is gone, with nothing of theirs.
   if (disposition.kind === "gone") return new Response(await emptyDocument(host), GONE);
-  if (site === null || address === null) return new Response(await emptyDocument(host), NOT_FOUND);
+  if (site === null || row === null || address === null) return new Response(await emptyDocument(host), NOT_FOUND);
   if (address.state === "moved") return new Response(null, { status: 301, headers: { Location: `https://${site.host}/${address.slug}` } });
-  const html = address.state === "live" ? await articleDocument(site.host, slug) : null;
+  const html = address.state === "live" ? await articleDocument(site, row, slug) : null;
   // The test customer's page stands under a path of the app's host, so what it loads and links to does as well.
   if (html !== null) return new Response(isTestCustomer(host) ? html.replaceAll(/(href|src)="\//g, `$1="${testPagePath(host, "")}`) : html, { headers: HTML });
   // A live site's address with no page now: its own short note, 410 where a page was taken down and 404 where none was.

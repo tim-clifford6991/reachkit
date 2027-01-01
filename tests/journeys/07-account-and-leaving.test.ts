@@ -60,7 +60,7 @@ const { ERASURE_DAYS, HOSTED_GONE_STATUS } = await import(
 const billingApi = await import("../../src/lib/account/billing");
 const exportApi = await import("../../src/lib/account/export");
 const { deleteAccount } = await import("../../src/lib/account/lifecycle/delete-account");
-const { resolveHost, normaliseHost } = await import("../../src/app/(hosted)/resolve-host");
+const { resolveHost } = await import("../../src/app/(hosted)/resolve-host");
 const articleRoute = await import("../../src/app/(hosted)/hosted-live/[host]/[hour]/[slug]/route");
 const { COPY } = await import("../../src/lib/presentation/copy/registry");
 const { copy } = await import("../../src/lib/presentation/copy");
@@ -310,7 +310,6 @@ describe("settings → cancel → export → erasure, and the pages stop being s
       ]);
 
       const host = `content.${DOMAIN}`;
-      expect(normaliseHost(`${host}:443.`)).toBe(host);
       const served = (slug: string) => articleRoute.GET(new Request(`https://${host}/${slug}`), { params: Promise.resolve({ host, hour: "0", slug }) });
 
       // While the account stands and the window is open, the host is the

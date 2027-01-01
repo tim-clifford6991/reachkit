@@ -9,5 +9,5 @@ export type Band = (typeof BANDS)[number];
  *  someone made rather than a field someone forgot. */
 export type Arm =
   | { kind: "same-as-below" }
-  | { kind: "columns"; count: 1 | 2 | 3 }
+  | { kind: "columns"; count: 1 | 2 }
   | { kind: "declared"; note: string };

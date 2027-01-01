@@ -22,7 +22,7 @@ const ShortGuarantee = (): React.JSX.Element => <p className="text-sm">{copy("as
 
 /** A page head's Start: its press opens the checkout at the day's price. */
 export const Start = (p: { action: () => Promise<void> }): React.JSX.Element => (
-  <form action={p.action}>{phased((arm) => <StartButton label={copy("offer.start.priced", slotsOf(arm))} className="btn-lg" submit />)}</form>
+  <form action={p.action}>{phased((arm) => <StartButton label={copy("offer.start.priced", slotsOf(arm))} className="btn-lg" />)}</form>
 );
 
 /** The landing hero's paid offer: what is bought, the day's price, and the button that opens the checkout. */
@@ -33,7 +33,7 @@ export function HeroOffer(p: { action: () => Promise<void> }): React.JSX.Element
         <p className="text-lg font-bold text-balance">{copy("landing.hero.paid", { weekPages: HOW_FACTS.weekPages })}</p>
         {phased((arm) => (arm.ends === null ? <PlainPrice s={slotsOf(arm)} small /> : <StruckPrice s={slotsOf(arm)} small />))}
         <form action={p.action} className="w-full">
-          <StartButton label={copy("landing.hero.paid.start")} className="btn-lg" submit arrow />
+          <StartButton label={copy("landing.hero.paid.start")} className="btn-lg" arrow />
         </form>
         {phased((arm) => (arm.ends === null ? null : <p className="text-sm font-semibold">{copy("offer.locked.ends", slotsOf(arm))}</p>))}
         <ShortGuarantee />

@@ -272,9 +272,6 @@ export function liveEditFor(waiting: { id: string; state: State } | null | "not_
 }
 
 export interface Publisher {
-  /** What the frame calls them. The domain today — see `publisherOf` for
-   *  why, and for what would change it. */
-  readonly name: string;
   /** The address this page is or will be readable at. */
   readonly url: string;
   /** Whether that address is the **recorded** one a delivery made live, or
@@ -418,19 +415,10 @@ export function assembleDraft(facts: DraftFacts): DraftView {
  * — so the frame shows the site's own origin, which is where it will be.
  * Never a composed slug: a guessed path in a browser bar would be a
  * statement about an address nothing has recorded.
- *
- * **The name is the domain**, and that is a decision worth stating. What the
- * hosted page shows is the *publication's* publisher name, and a draft has
- * no publication; the crawl's `site_profiles.siteName` would be a second
- * database read on a screen the customer opens to read one page. A domain is
- * what a reader sees in a browser bar in any case, so the frame is honest
- * with the fact in hand rather than accurate at the price of a query. The
- * issue that gives this screen a profile read can put the name in.
  */
 function publisherOf(facts: DraftFacts): Publisher {
   const recorded = facts.record?.address;
   return {
-    name: facts.domain,
     url:
       recorded !== undefined && recorded.offered
         ? recorded.url

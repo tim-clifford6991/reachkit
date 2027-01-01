@@ -17,9 +17,7 @@ export const REPORT_COPY = Object.freeze({
   "verdict.limiting.presence": "Biggest gap: AI and Google",
   "verdict.limiting.presence.line": "Buyers rarely find you on Google or in AI answers.",
   "removal.address": "remove@reachkit.app",
-  "removal.line.removed": "The site’s owner asked us to remove this report. To scan {domain} again, write to {address}.",
   "notice.incomplete": "We couldn’t scan {what}, so this report is incomplete.",
-  "notice.measurement-failed": "The last scan didn’t finish, so nothing changed.",
   "notice.correction-failed": "The correction didn’t finish. This is the report from before.",
   // The pass could not read the site's own home page — the fetcher refused it (too large, no
   // answer, blocked) — so nothing after it was attempted and the report stops there.
@@ -82,12 +80,10 @@ export const REPORT_COPY = Object.freeze({
    * answer is fresher than it is. */
   "ai-answers.reused-from": "Reused from {date}",
   // The one line under the card's figure: the answers that mention the customer, of those that appeared.
-  "ai-answers.finding": "AI answers that mention you",
   // AI answered none of the searches read, so AI presence is not judged and the score counts search
   // alone. Short, as titles are.
   "ai-answers.finding.unanswered": "AI doesn't answer these searches yet.",
   // What was measured, and no second engine named anywhere on the card.
-  "ai-answers.questions.title": "The {total} searches",
   // What this report measured, in one line, so a founder does not count rows to find out.
   "ai-answers.questions.measured": "We scanned {measured} of these {total} searches.",
   // A pass that found more questions than its purse or its 50 s could measure lists them all, so
@@ -117,7 +113,6 @@ export const REPORT_COPY = Object.freeze({
   "presence.source": "Out of {measured} searches buyers in your market make.",
   // The card's figure is `{count} of {total}` — the searches the customer is on the first page for,
   // of those measured — and this is the one line under it. The competitors' counts are the bars.
-  "presence.finding": "Searches where you’re on Google’s first page",
   // A figure: one count out of another, as each card's head states it.
   "report.figure.of": "{count} of {total}",
   "presence.no-rivals": "No competitor showed up in these searches.",
@@ -133,22 +128,19 @@ export const REPORT_COPY = Object.freeze({
   // One title and one doer per problem; the severity words are BANDS_COPY's `severity.*`.
   "problem.blocked-readers.title": "AI Shut Out of Your Site",
   "problem.blocked-readers.doer": "Free fix · 10 min",
-  "problem.missing-pages.title": "Missing Pages",
-  "problem.missing-pages.doer": "ReachKit writes",
   // The one control any fix carries, on the paste arm only.
   "problem.paste.label": "Copy the Lines",
   // The fixes' heads, each card's one-line cause, and the *show me* link it opens.
   "problem.section.title": "Site Fixes",
-  "problem.section.sub": "The {problems} that cost you most, then {checks} quick checks",
-  "problem.section.sub.one-check": "The {problems} that cost you most, then {checks} quick check",
-  "problem.section.sub.problems": "The {problems} that cost you most",
+  "problem.section.sub": "The one that costs you most, then {checks} quick checks",
+  "problem.section.sub.one-check": "The one that costs you most, then {checks} quick check",
+  "problem.section.sub.problems": "The one that costs you most",
   "problem.section.sub.checks": "{checks} quick checks",
   "problem.section.sub.checks.one": "{checks} quick check",
   // With nothing to list: the problems measured and the checks that ran, all passed.
   "problem.section.none": "All {n} checks passed.",
   "problem.section.none.one": "The one check we ran passed.",
   "problem.blocked-readers.cause": "Your site blocks AI, or asks Google and AI to skip pages.",
-  "problem.missing-pages.cause": "Questions your buyers ask that no page on your site answers.",
 
   // ── Module 3, the technical checks (SPEC §9) ──────────────
   "check.doer.free-fix": "Free fix · 10 min",
@@ -239,7 +231,7 @@ export const REPORT_COPY = Object.freeze({
   /** The questions owners ask, each a question and its answer; a line break is a paragraph. Pricing draws only `trial`. */
   "landing.faq.heading": "Questions Owners Ask",
   "landing.faq.any.q": "Will it work for my business?",
-  "landing.faq.any.a": "Yes, if you have a website and buyers who search online or ask AI.\nPlumbers, cafés, shops, firms and software companies all fit. If your site says you serve one town, we check searches there.\nYou need a website, and someone who can change its domain settings.",
+  "landing.faq.any.a": "Yes, if your buyers search online or ask AI.\nPlumbers, cafés, shops, firms and software companies all fit. If your site says you serve one town, we check searches there.",
   "landing.faq.start.q": "What do I need to do, and how long does it take?",
   "landing.faq.start.a": "Check what we read about you, then paste one line into your domain settings. A few domains need a second line, and we show you both.\nConnecting usually takes under an hour, sometimes up to two days. We can email the steps to whoever looks after your website.",
   "landing.faq.where.q": "Where do my pages live, and what happens to my website?",

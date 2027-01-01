@@ -137,7 +137,7 @@ export function Start(p: { mine: Mine; label: string; id?: string }): React.JSX.
   return (
     <form action={startFreePage.bind(null, p.mine.leadId)}>
       <input type="hidden" name="m" value={own?.own ?? ""} />
-      <StartButton label={p.label} className="h-auto min-h-12 py-2 whitespace-normal" submit />
+      <StartButton label={p.label} className="h-auto min-h-12 py-2 whitespace-normal" />
     </form>
   );
 }

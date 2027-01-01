@@ -69,7 +69,6 @@ const PLUMBER = Object.freeze({
     too_early: "Why a water heater pops, and when to call",
     not_moving: "Toilet repair in Austin: running, leaking or clogged",
   },
-  report: { score: 27 },
   /** Its homepage's parts that no fact above holds; the phone is a number reserved for examples. */
   home: {
     phone: "(512) 555-0100",
@@ -112,9 +111,6 @@ export function weekDays(): readonly string[] {
 export const AGENCY_BENCHMARK = Object.freeze({
   /** Word joiners round the dash, so the figure never breaks across lines. */
   fee: "US$501\u2060–\u20601,000",
-  /** The same fee on the cost chart's scale, in dollars a month. */
-  low: 501,
-  high: 1000,
   providers: 439,
   year: 2024,
   url: "https://ahrefs.com/blog/seo-pricing/",

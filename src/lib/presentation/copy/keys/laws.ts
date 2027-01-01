@@ -46,7 +46,6 @@ export const LAWS_COPY = Object.freeze({
   "generated.page.offered": "free · written by ReachKit when you ask · {pageTitle}",
   "unmeasured.undeterminable": "We couldn’t check {what} this time.",
   "unmeasured.not-attempted": "We didn’t check {what}, because the check stopped early.",
-  "unmeasured.not-yet": "We couldn’t check this yet.",
   "unmeasured.dash": "—",
   // The label over the nav rows; the uppercase is the eyebrow role's, not the string's.
   "shell.workspace": "Workspace",

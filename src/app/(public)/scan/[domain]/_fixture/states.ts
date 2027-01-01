@@ -11,9 +11,9 @@ import type { CanonicalDomain } from "@/lib/scan/domain";
 import type { Question } from "@/lib/market/questions/phrase";
 import type { AnswerCell, EngineCell, StoredQuestion, StoredReport } from "@/lib/scan/report";
 import type { AddressState } from "../_address/state";
-import { isFixtureDomain } from "./domains";
 
-export { isFixtureDomain };
+/** Every fixture arm hangs under this reserved name, never under one that merely ends with the same characters. */
+const isFixtureDomain = (domain: string): boolean => domain === OWN_DOMAIN || domain.endsWith(`.${OWN_DOMAIN}`);
 
 const MEASURED_AT = new Date("2026-09-05T09:00:00.000Z");
 
@@ -64,18 +64,8 @@ function cellFor(index: number): AnswerCell {
 }
 
 /** §6.2's three answer columns for a **free** report: Google's AI answer,
- *  and the two engines the free path never asks (§6.2 — "The free path
- *  makes **zero** AI Optimization API calls"), which read `not_attempted`
- *  and never as a miss.
- *
- *  Written as literals rather than through `matrix.ts`'s `engineColumns`,
- *  and that is not taste: this file is reachable from `src/middleware.ts`,
- *  a **runtime** import of the market leaf pulls `rivals/domains` →
- *  `scan/domain` → `node:net` into the Edge bundle, and the build fails
- *  with "A Node.js module is loaded which is not supported in the Edge
- *  Runtime". A fixture describes a fixed shape; the order it describes is
- *  asserted against `BATTERY_ENGINES` in `tests/market/questions/
- *  matrix.test.ts`. */
+ *  and the two engines the free path never asks, which read `not_attempted`
+ *  and never as a miss. */
 const NOT_ASKED = { kind: "unmeasured", reason: "not_attempted" } as const;
 
 function enginesFor(index: number): readonly EngineCell[] {
@@ -129,17 +119,9 @@ function serpFor(index: number): StoredReport["serps"][number] {
   );
 }
 
-/** What the *pipeline* recorded, beside what the screen renders. The screen reads none of it — the
- * correction, the paid pass's reuse of a fresh free scan and anyone asked to reproduce a report do
- * — so it is spread into both fixture reports rather than written out twice. Invented, like every
- * figure in this file, and it goes when the fixture does. */
+/** What the *pipeline* recorded, which the screen does not read, spread into every fixture report. Invented, like every figure here. */
 const FIXTURE_RECORD = {
-  // The version this file's shape actually is. Written as a literal and not as `REPORT_VERSION`:
-  // this file is reachable from `src/middleware.ts`, and a **runtime** import of
-  // `@/lib/scan/report` pulls the db and env chain into the Edge bundle and fails the build — the
-  // same edge its header records for `matrix.ts`. Pinned against the constant in
-  // `tests/app/scan-address/report-view.test.tsx`, which runs in node and may import it, so the two
-  // cannot drift (the label had been left at 3 through two migrations).
+  // This file's own shape, a literal so a fixture never follows `REPORT_VERSION` unread.
   version: 15,
   scanId: "fixture-scan-1",
   domain: OWN_DOMAIN as CanonicalDomain,
@@ -452,36 +434,6 @@ export const FIXTURE_COLD_START_REPORT: StoredReport = {
   freePage: null,
 };
 
-/**
- * The two arms SPEC §2's measurement, reuse and retry rules are reviewed on.
- *
- * `reused.example.com` is a second scan of a domain inside §6.4's SERP
- * window: the answers came back out of `fetches` and cost nothing, and the
- * card says when they were bought. Nothing else about it differs from the
- * complete report, which is the point — a reused answer is still a
- * measurement.
- *
- * `cut-off.example.com` is the ceiling arm §2 describes: the pass stopped
- * at one of its two ceilings, so the score is "—", the cards it never
- * reached are absent, and each of those cards offers "Retry this part".
- * The degraded arm above is *not* this: it ends `complete` with sections
- * missing for their own reasons, and a card missing for its own reason is
- * not a card a ceiling cut off.
- */
-const FIXTURE_REUSED_REPORT: StoredReport = {
-  ...FIXTURE_REPORT,
-  aiAnswers:
-    FIXTURE_REPORT.aiAnswers === null
-      ? null
-      : { ...FIXTURE_REPORT.aiAnswers, reusedFrom: "2026-09-02T09:00:00.000Z" },
-};
-
-const FIXTURE_CUT_OFF_REPORT: StoredReport = {
-  ...FIXTURE_DEGRADED_REPORT,
-  complete: false,
-  stoppedReason: "time_ceiling",
-};
-
 /** `unread.example.com`: the site read and its market did not, so no searches, no competitors and no result card: the nothing-measured screen. */
 const UNREAD = { kind: "unmeasured", reason: "undeterminable", at: MEASURED_AT } as const;
 const FIXTURE_UNREAD_REPORT: StoredReport = { ...FIXTURE_DEGRADED_REPORT, market: UNREAD, questions: UNREAD };
@@ -491,21 +443,6 @@ const FIXTURE_UNREAD_REPORT: StoredReport = { ...FIXTURE_DEGRADED_REPORT, market
  *  owner reviews first is the one a stranger actually lands on. */
 const FIXTURE_ARMS: Readonly<Record<string, (domain: CanonicalDomain) => AddressState>> =
   Object.freeze<Record<string, (domain: CanonicalDomain) => AddressState>>({
-    "degraded.example.com": () => ({
-      kind: "report",
-      report: FIXTURE_DEGRADED_REPORT,
-      notice: { kind: "incomplete", unmeasured: ["foundations", "presence"] },
-    }),
-    "reused.example.com": () => ({
-      kind: "report",
-      report: FIXTURE_REUSED_REPORT,
-      notice: null,
-    }),
-    "cut-off.example.com": () => ({
-      kind: "report",
-      report: FIXTURE_CUT_OFF_REPORT,
-      notice: { kind: "incomplete", unmeasured: ["foundations", "presence"] },
-    }),
     "unread.example.com": () => ({
       kind: "report",
       report: FIXTURE_UNREAD_REPORT,

@@ -1,11 +1,11 @@
 # R12: Day-14 and day-30 check-ins and the referral ask
 
-**Audience:** a founder-place holder (one of the first 20 customers to start by 23:59 UTC on 31 Dec
-2026), 14 and 30 days after paying. The check-ins are a founder's extra ("Founder Check-ins",
+**Audience:** a founder-place holder (one of the first 20 customers to start by 23:59 UTC on 15 Jan
+2027), 14 and 30 days after paying. The check-ins are a founder's extra ("Founder Check-ins",
 `offer.extras.checkins.*`, `src/lib/presentation/copy/keys/offer.ts:140-142`; due dates from
 `founderDates`, `OFFER_CHECKIN_DAYS` = 14 and 30). **Message:** "Here's what went live
 on your site, and I'm here." **Call to action:** day 14, reply with one thing to change; day 30,
-introduce one owner who should see their own report. Sent by the owner, one to one (WhatsApp,
+introduce one owner who should see a page written for them. Sent by the owner, one to one (WhatsApp,
 LinkedIn or email, whichever they used to reach you).
 
 Reviewed by customer-success on #2693; its changes are applied here (#2698).
@@ -82,9 +82,9 @@ Stopping a page also keeps that topic away for four weeks (`TOPIC_REST_DAYS` = 2
 >
 > Thanks for being one of the first. A quick favour: who else do you know who owns a business
 > website and never has time for marketing? Could you send them this link, or introduce us:
-> https://reachkit.app/?ref=referral {Only until 23:59 UTC on 31 Dec 2026: "If they start by
-> 31 Dec, they get the launch price too."} {After that: "They can run the free scan on their own
-> site and see what you saw."}
+> https://reachkit.app/?ref=referral {Only until 23:59 UTC on 15 Jan 2027: "If they start by
+> 15 Jan, they get the launch price too."} {After that: "ReachKit writes their first page
+> free, so they can read it before paying."}
 
 **If they say something good**, ask once:
 
@@ -118,16 +118,16 @@ Evidence: `landing.faq.stop.short` (`report.ts:678`); Terms §4 and §6 (`legal.
 `src/lib/account/billing/hosting-notices.ts`. Apart from the first payment's 30-Day Worth-It Guarantee,
 payments aren't refunded unless the law requires it (Terms §4). A launch customer who cancels and
 later restarts pays the price current then, so say it if they ask: "Cancel and come back after
-31 Dec, and it's €79." (Terms §4 *Launch price lock*).
+15 Jan, and it's €79." (Terms §4 *Launch price lock*).
 
 ## The referral itself
 
 | Step | What |
 |---|---|
 | They want to refer someone | Thank them. An introduction (a message to both of you) or the link `https://reachkit.app/?ref=referral` works best. If they give you a name instead, ask: "Can I say you sent me?" |
-| You write to the person | Warm opener (`scripts.md` §1), first line: "{customer} said you might like this." Link with `?ref=referral` |
-| The person runs a scan | Same path as everyone: walkthrough, offer, call |
-| They pay | Tell the customer who referred them: "{name} joined, thank you." No reward exists: one plan, no credits or add-ons (SPEC §1 *One plan*; D6 defers any partner or affiliate scheme). Until 23:59 UTC on 31 Dec 2026 they lock in €49 a month like everyone else, and get a founder place if one is left |
+| You write to the person | First line: "{customer} said you might like this." Link with `?ref=referral` |
+| The person gets their free first page | Same path as everyone: the page, the offer, the call |
+| They pay | Tell the customer who referred them: "{name} joined, thank you." No reward exists: one plan, no credits or add-ons (SPEC §1 *One plan*; D6 defers any partner or affiliate scheme). Until 23:59 UTC on 15 Jan 2027 they lock in €49 a month like everyone else, and get a founder place if one is left |
 
 ## What to measure
 
@@ -136,7 +136,4 @@ later restarts pays the price current then, so say it if they ask: "Cancel and c
 | Day 14 sent on time | Private tracker |
 | Still paying at day 30 | `paid` event exists; renewal is in Stripe |
 | Pages live by day 30 | The query above; `draft_published` events for their site |
-| Referred people who scanned and paid | `?ref=referral` is stored with the scan (#2692; `docs/RUNBOOK.md` §8 queries), and by hand: `heard_from` = "referral: {customer}" in the tracker |
-
-The three analytics events are `scan_started`, `paid` and `draft_published`
-(`src/lib/analytics/index.ts:35`). A fourth event is an owner ruling; none is asked for here.
+| Referred people who asked for a page and paid | `?ref=referral` is stored with the free page (`docs/RUNBOOK.md` §8 queries), and by hand: `heard_from` = "referral: {customer}" in the tracker |
