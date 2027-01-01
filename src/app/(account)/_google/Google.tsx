@@ -199,7 +199,7 @@ function GoogleDialog(p: Props & { kind: Place; empty: boolean; choosing: boolea
       ))}
       {connected ? <p className="text-sm wrap-anywhere">{model.line ?? model.read}</p> : null}
       {choice === undefined ? null : (
-        <Suspense fallback={<span className="loading loading-spinner loading-sm" aria-hidden />}>
+        <Suspense fallback={<span className="loading loading-spinner loading-sm" role="status" aria-label={w["settings.google.choose.loading"]} />}>
           <Choice model={model} words={w} choice={choice} />
         </Suspense>
       )}

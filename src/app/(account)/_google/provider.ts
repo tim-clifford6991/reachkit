@@ -93,6 +93,8 @@ const closedModel = (model: GoogleModel): GoogleModel => ({ ...model, line: null
 function modelOf(kind: ConnectionKind, account: AppAccount, { state, checked_at, read_at }: Omit<ConnectionStanding, "chosen">): GoogleModel {
   const { domain } = account, zone = siteZone(account.timeZone), now = new Date();
   const day = (at: string | null): string => (at === null ? "" : formatShortDay(new Date(at), zone));
+  // A choice still to be made has been checked only where the one before it was lost.
+  const unchosen = (first: "settings.google.choose" | "settings.profile.choose"): string => copy(checked_at === null ? first : "settings.google.choose.gone");
   const date = day(checked_at), ended = state === "ended" ? copy("settings.google.ended", { date }) : null;
   if (kind === "business_profile") {
     const held = state === "connected" || state === "choose";
@@ -104,7 +106,7 @@ function modelOf(kind: ConnectionKind, account: AppAccount, { state, checked_at,
       access: [...(held ? [] : [copy("settings.profile.access")]), copy("settings.profile.access.ours")],
       leaving: copy("settings.profile.disconnect.line"),
       empty: copy("settings.profile.empty"),
-      line: state === "choose" ? copy("settings.profile.choose") : ended,
+      line: state === "choose" ? unchosen("settings.profile.choose") : ended,
       read: read_at === null ? copy("settings.profile.connected") : copy("settings.profile.read", { date: day(read_at) }),
       choose: { open: copy("settings.profile.choose.open"), label: copy("settings.profile.choose.label"), save: copy("settings.profile.choose.save") },
     };
@@ -119,7 +121,7 @@ function modelOf(kind: ConnectionKind, account: AppAccount, { state, checked_at,
     access: [copy("settings.google.access", { domain })],
     leaving: copy("settings.google.disconnect.line"),
     empty: copy("settings.google.empty"),
-    line: state === "choose" ? copy("settings.google.choose") : state === "no_match" ? copy("settings.google.no-match", { domain }) : unread ? copy("settings.google.unread", { date, next }) : ended,
+    line: state === "choose" ? unchosen("settings.google.choose") : state === "no_match" ? copy("settings.google.no-match", { domain }) : unread ? copy("settings.google.unread", { date, next }) : ended,
     read: read_at === null ? copy("settings.google.connected", { date: next }) : copy("settings.google.read", { date: day(read_at), next }),
     choose: { open: copy("settings.google.choose.open"), label: copy("settings.google.choose.label"), save: copy("settings.google.choose.save") },
   };
