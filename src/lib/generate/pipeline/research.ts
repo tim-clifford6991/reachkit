@@ -18,8 +18,9 @@
 // product's own pricing and feature pages, never to a listicle about it. **The rival says where
 // those pages are**: its home page's links and its sitemap are read, and the pricing page and the
 // product or features page they name are the ones read — no address is guessed. A rival that names
-// neither is not offered to the table. Of the one competitor a comparison is with, its home page is read too, and where
-// it has no product page, its services or shop pages and its about page (`./rival-pages.ts`).
+// neither is read, on a page that compares options, from one services or shop page, else its home page. Of the one
+// competitor a comparison is with, its home page is read too, and where it has no product page, its services or shop
+// pages and its about page (`./rival-pages.ts`).
 //
 // **What a rival's claim is, is the claim's own**: the claims call says of each whether it states
 // the product's price, says what the product does, or neither. A rival's claim is kept as a pricing
@@ -379,7 +380,7 @@ export async function researchMarket(
   const readRival = async (domain: string) => {
     // The rival's own links and sitemap say where its pages are.
     const [home, sitemap] = await rivalSite(domain);
-    const wanted = mainPages(domain, home, sitemap, domain === a.paired ? (a.marketWords ?? []) : null);
+    const wanted = mainPages(domain, home, sitemap, a.options === true || domain === a.paired ? (a.marketWords ?? []) : null, domain === a.paired);
     const rows = await Promise.all(wanted.map(async (page) => ({ domain, kind: page.kind, read: await readPage(c, page.url) })));
     // A price its own article states stands where no page read so far states one; a sum on its home page may be anything's.
     const stated = rows.some(({ read }) => read !== null && read.url !== home?.url && PRICE_RE.test(read.text));
@@ -466,8 +467,8 @@ export async function researchMarket(
   // The recent pages lead: they are what a *current insights* page is written from, and the claim calls read the first pages only.
   const pages: (ReadPage & Wanted)[] = [
     ...news,
-    // A competitor's page that was also found as a source is read once, as its own.
-    ...studied.filter((page) => !rivalReads.some((row) => row.domain === a.paired && row.read?.url === page.url)),
+    // A page of the compared competitor or the alternatives' subject that was also found as a source is read once, as its own.
+    ...studied.filter((page) => !rivalReads.some((row) => (row.domain === a.paired || row.domain === baseline) && row.read?.url === page.url)),
     ...rivalReads.flatMap((row) => (row.read === null ? [] : [{ ...row.read, kind: row.kind, product: row.domain }])),
   ];
 
