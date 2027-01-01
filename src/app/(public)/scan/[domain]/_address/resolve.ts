@@ -39,7 +39,6 @@ function noticeFor(a: { report: StoredReport }): AddressNotice | null {
   if (a.report.onPage.kind === "unmeasured" && a.report.onPage.because === BOT_PROTECTION) {
     return { kind: "bot_protected" };
   }
-  if (a.report.correctionState === "failed_once" || a.report.correctionState === "exhausted") return { kind: "correction_failed" };
   if (a.report.stoppedReason === "site_unreadable") return { kind: "site_unreadable" };
   // The site read and its market did not, so there is no question, no answer card and no band to be
   // incomplete *about*. Falling through to `incomplete` would name whichever driver the empty

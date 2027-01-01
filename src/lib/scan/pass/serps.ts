@@ -4,7 +4,7 @@ import { unmeasured, type Measured } from "@/lib/measure/measured";
 import { serpOrganic } from "@/lib/vendors/dataforseo";
 import { worthAskingAgain } from "@/lib/vendors/dataforseo/envelope";
 import type { SerpResult } from "@/lib/vendors/dataforseo/types";
-import { attempt, cacheScope, failed, localeOfPass, noBattery, queueOf, serpAbortFor, serpWindowOf, type StageArgs, type StageFailure, untilCeiling } from "./sections";
+import { attempt, cacheScope, failed, localeOfPass, noBattery, serpAbortFor, serpWindowOf, type StageArgs, type StageFailure, untilCeiling } from "./sections";
 import { askTheBattery, newEngineWatch } from "./battery";
 
 /**
@@ -36,8 +36,7 @@ export async function askTheTwelve(a: StageArgs): Promise<void> {
         query: keyword,
         locale: localeOfPass(a),
         mode: "std",
-        ...queueOf(parameters),
-        loadAsyncAiOverview: parameters.asyncAiOverview,
+        loadAsyncAiOverview: true,
         scope: cacheScope(a),
         freshnessDays: serpWindowOf(a),
         abortMs: serpAbortFor(bounds, parameters),

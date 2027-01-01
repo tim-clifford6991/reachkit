@@ -30,7 +30,7 @@ import { registrableDomain } from "../rivals/domains";
 import { DEFAULT_LOCALE, isCountry, localeKey, type Country, type Locale, type Place } from "@/lib/locale/locales";
 import { areaOf, placeOf, type ServingArea } from "@/lib/locale/place";
 import { readStoredLocale } from "@/lib/locale/site";
-import { answeredArea, markRivalsOverridden, readSiteMarket, sameName, writeSiteMarket, type SiteMarket } from "../infer/stored";
+import { answeredArea, domainsOf, markRivalsOverridden, readSiteMarket, sameName, writeSiteMarket, type SiteMarket } from "../infer/stored";
 
 /** The answers every number is a measurement *of*; the publishing settings are not — they decide when a
  *  page goes out, not what the numbers mean. */
@@ -69,22 +69,6 @@ export interface MeasuredAnswers {
   scanId: string;
 }
 
-/** The stored list, read defensively. The column is `not null default
- *  '[]'::jsonb`, so anything else is a value the schema does not admit —
- *  read as the empty list rather than guessed at, exactly as
- *  `trackedRivals` reads the same column. */
-export function storedDomains(stored: unknown): readonly string[] {
-  if (!Array.isArray(stored)) return [];
-  const domains: string[] = [];
-  for (const entry of stored) {
-    if (typeof entry !== "string") continue;
-    const domain = registrableDomain(entry);
-    if (domain === null || domains.includes(domain)) continue;
-    domains.push(domain);
-  }
-  return Object.freeze(domains) as readonly string[];
-}
-
 export class NoSuchSiteError extends Error {
   constructor(siteId: string) {
     super(`src/lib/market/changes: no site ${siteId}`);
@@ -114,7 +98,7 @@ export async function declaredAnswers(siteId: string): Promise<DeclaredAnswers> 
     domain: row.domain,
     // A cleared market is none, not a market with an empty name.
     category: sameName(row.category, "") ? null : row.category,
-    rivals: storedDomains(row.competitors),
+    rivals: domainsOf(row.competitors),
     ...(isCountry(row.country) ? { country: row.country } : {}),
     ...(area === null ? {} : { area }),
   };

@@ -1,9 +1,9 @@
 // The Write targets a report measured, right-sized to the site, and the page an older report was stored with.
 import "./env";
 import { describe, expect, it } from "vitest";
-import { beatsOf, freePageChanges, rankedFreePages } from "../../src/lib/opportunities/free-page";
+import { beatsOf, rankedFreePages } from "../../src/lib/opportunities/free-page";
 import { qualifyingDemand, winnableDemand } from "../../src/lib/opportunities/winnability/bars";
-import { measured, unmeasured } from "../../src/lib/measure/measured";
+import { measured } from "../../src/lib/measure/measured";
 import type { SerpResult } from "../../src/lib/vendors/dataforseo/types";
 import { AT, question, reportOf, search, serp } from "./fixtures";
 import { storedPageOf } from "./stored-page";
@@ -82,13 +82,5 @@ describe("a stored free page names the business holding its search, as the missi
 
   it("a job page stored over a top ten of sources reads as none", () => {
     expect(beatsOf(storedWith("bakingcareer.com.au", [row(1, "bakingcareer.com.au", "Baking Career - Everything you need to know"), row(2, "www.yelp.com", "Bakers")]))).toBeNull();
-  });
-});
-
-describe("a stored free page is kept while what it was read from is not measured again", () => {
-  it("a report whose market is unmeasured keeps its stored page: not measured is never none", () => {
-    const report = reportOf({ questions: [question()], serps: [serp()] });
-    const page = storedPageOf(report)!;
-    expect(freePageChanges({ ...report, market: unmeasured("not_attempted", AT), freePage: page })).toEqual([]);
   });
 });

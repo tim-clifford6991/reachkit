@@ -579,17 +579,15 @@ apply to this tier (`TIER_PARAMETERS.weekly.deadlineApplies` is `false`) and the
 at `TIMING.deepReleaseMin` = 10 minutes whatever the pass is still doing. A cap degrades and never
 throws (§8).
 
-**The spend is ledgered per call, not per stage.** `fetches` has no stage column, and a paid pass
-appends nothing to `scans.stage_events` — the two paid tiers insert their `scans` row only when
-they store a report — so a stage's cost is read back through `fetches.source`:
+**The spend is ledgered per call, not per stage.** `fetches` has no stage column, so a stage's cost is read back through `fetches.source`:
 
 | Stage | Buys | `fetches.source` |
 |---|---|---|
 | `reading_your_site` | the home and pricing documents | `egress.safeFetch` |
 | `reading_access_rules` | nothing | — |
-| `reading_your_market` | the profile, the twelve's wording, seed suggestions | `profile`, `question-phrasing`, `dataforseo_labs/google/keyword_suggestions` |
+| `reading_your_market` | the profile, seed suggestions | `profile`, `dataforseo_labs/google/keyword_suggestions` |
 | `checking_your_presence` | the customer at 300 rows, then each tracked rival at 100 | `dataforseo_labs/google/ranked_keywords` |
-| `asking_the_twelve` | twelve queued SERPs (high priority on a free scan and a first pass, #1352) and the paid battery | `serp/google/organic`, `serp/google/ai_mode`, `ai_optimization/chat_gpt/llm_scraper` |
+| `asking_the_twelve` | twelve queued SERPs and the paid battery | `serp/google/organic`, `serp/google/ai_mode`, `ai_optimization/chat_gpt/llm_scraper` |
 | `scoring` | nothing | — |
 
 Per-stage *timing* is `sites.setup_stage_times`, one instant per stage, written by

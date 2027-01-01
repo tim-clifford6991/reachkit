@@ -13,22 +13,10 @@
 import type { RivalSizeBand } from "./band";
 
 /**
- * Why a rival carries no count.
- *
- * `awaiting_deep_pass` and `added_since_last_sizing` are what the tracked-rival sizing decides from
- * the last pass's own entries (`size.ts`). `budget_reached`: a pass sizes the domains its own
- * twelve top tens hold, and where the money for that ran out the report says the candidate is
- * unsized rather than borrowing a reason about a customer's choices it is not about.
- * `not_in_database` is a rival the keyword database answered for with no row. No surface renders
- * any of the four — they are a state's reason.
- */
-export type RivalUnsizedReason = "awaiting_deep_pass" | "added_since_last_sizing" | "budget_reached" | "not_in_database";
-
-/**
- * One tracked rival's size, or the named reason it has none.
+ * One tracked rival's size, or that it has none.
  *
  * The `unsized` arm carries **no** band and **no** count, so no surface can print a band for a
- * rival that has not been measured — the arm is a state with a reason on it, never a `null`, an
+ * rival that has not been measured — the arm is a state, never a `null`, an
  * `undefined` or an omitted element.
  *
  * `current` is required on the `sized` arm: a surface cannot omit the
@@ -58,5 +46,4 @@ export type RivalSize =
   | {
       domain: string;
       state: "unsized";
-      because: RivalUnsizedReason;
     };

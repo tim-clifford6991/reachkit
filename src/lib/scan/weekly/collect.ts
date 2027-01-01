@@ -5,7 +5,7 @@ import { ownOf } from "@/lib/host";
 import { PROMPT_ENGINES } from "@/lib/config/constants";
 import { dbAdmin } from "@/lib/db";
 import { askedIn } from "@/lib/locale/place";
-import { askedWords, readPromptAnswer } from "@/lib/market/prompts/answer";
+import { askedWords, readPromptAnswer, storedAnswerOf } from "@/lib/market/prompts/answer";
 import { promptSiteName } from "@/lib/market/prompts/names";
 import type { MarketAiAnswer } from "@/lib/market/views";
 import { WRITE_ATTEMPTS } from "../finish-reads";
@@ -190,19 +190,7 @@ export async function collectLateAnswers(a: {
           town: place?.name,
           pages,
         });
-        late.push({
-          promptId: ask.promptId,
-          engine: ask.engine,
-          run: ask.run,
-          named: reading.named,
-          linked: reading.linked,
-          ownUrls: reading.ownUrls,
-          rivals: reading.rivals,
-          ...(reading.alternatives.length === 0 ? {} : { alternatives: reading.alternatives }),
-          ...(reading.cited.length === 0 ? {} : { cited: reading.cited }),
-          ...(reading.states.length === 0 ? {} : { states: reading.states }),
-          ...(reading.possiblyOther ? { possiblyOther: true as const } : {}),
-        });
+        late.push(storedAnswerOf(ask, reading));
       })
     );
 

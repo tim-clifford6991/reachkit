@@ -1,12 +1,10 @@
 // BUILD §9 — one week's stored report, read as the place each page's row
-// records, what each tracked prompt's answers cited, and the gates and site
-// checks a fix page is decided from. A projection: nothing is measured or
-// re-counted, and a reading the week did not reach stays `unmeasured`.
+// records, and what each tracked prompt's answers cited. A projection: nothing is
+// measured or re-counted, and a reading the week did not reach stays `unmeasured`.
 import { measured, measuredZero, unmeasured, type Measured } from "@/lib/measure/measured";
 import { knownPlaces } from "@/lib/measure/known-places";
 import { searchRowsFor, type SearchRows } from "@/lib/measure/page-reading";
 import type { StoredReport } from "@/lib/scan/report";
-import type { Barrier } from "../types";
 import type { WeekMeasurements, WeekStart } from "./types";
 
 /** One site-local week's readings, keyed as the judgement reads them. */
@@ -69,45 +67,9 @@ export function weekMeasurementsFrom(a: {
     domain: report.domain,
     positions,
     promptCitations,
-    gatesCleared: gatesFrom(report, at),
-    siteIssues: report.siteIssues,
   };
 }
 
 function normalised(query: string): string {
   return query.trim().toLowerCase().replace(/\s+/g, " ");
-}
-
-/**
- * Whether each barrier the scan can observe is cleared this week.
- *
- * Three of the five are measured today, and they are read off exactly the
- * facts `derive/fix.ts` derives an `unblock` from — one reading of the
- * robots policy and the home document, not a second parse of either.
- * `login_wall` and `js_only` are storable members of the closed set that
- * nothing produces (there is no headless browser, §6), so they get no key:
- * a gate the product does not look at is `not_measured`, and a page whose
- * test names one is never judged on a guess.
- */
-function gatesFrom(report: StoredReport, at: Date): ReadonlyMap<Barrier, Measured<boolean>> {
-  const gates = new Map<Barrier, Measured<boolean>>();
-
-  if (report.robots.kind === "unmeasured") {
-    gates.set("robots_disallow", unmeasured<boolean>(report.robots.reason, at));
-    gates.set("blocked_ai_agent", unmeasured<boolean>(report.robots.reason, at));
-  } else {
-    gates.set("robots_disallow", measured(!report.robots.value.disallowsAll, at));
-    // The same closed list of readers the report's own `blockedAgents` is
-    // derived from, read once and not recounted here.
-    gates.set("blocked_ai_agent", measured(report.blockedAgents.length === 0, at));
-  }
-
-  if (report.onPage.kind === "unmeasured") {
-    gates.set("noindex", unmeasured<boolean>(report.onPage.reason, at));
-  } else {
-    const facts = report.onPage.value;
-    gates.set("noindex", measured(!(facts.noindex && facts.noindexAppliesToEveryReader), at));
-  }
-
-  return gates;
 }

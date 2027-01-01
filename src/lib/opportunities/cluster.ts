@@ -83,13 +83,13 @@ export function clusterKey(query: string | null, brandTokens: readonly string[],
   return topic.sort().join(" ");
 }
 
-/** SPEC §6: Improve of an owned URL, then an Earn asset, then new writing. */
+/** An update of a live page, then an Earn asset, then new writing. */
 const FAMILY_ORDER: Readonly<Record<Family, number>> = Object.freeze({ improve: 0, earn: 1, write: 2, fix: 3 });
 
 /** `answer_page` > `comparison_page` > `format_page` > `keyword_page`; types outside the Write family share one place. */
 const WRITE_TYPE_ORDER: Readonly<Partial<Record<OpportunityType, number>>> = Object.freeze({ answer_page: 0, comparison_page: 1, format_page: 2, keyword_page: 3 });
 
-/** Negative where `a` goes first: family, then Write type; score and age are the ranking's to add. */
+/** Negative where `a` goes first: family, then Write type. */
 export function comparePrecedence(a: { family: Family; type: OpportunityType }, b: { family: Family; type: OpportunityType }): number {
   return FAMILY_ORDER[a.family] - FAMILY_ORDER[b.family] || (WRITE_TYPE_ORDER[a.type] ?? 0) - (WRITE_TYPE_ORDER[b.type] ?? 0);
 }

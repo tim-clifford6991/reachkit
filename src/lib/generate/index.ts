@@ -285,7 +285,7 @@ async function writePage(a: PageInput & { attempts: number; startedAt?: number }
     // 1. Decide (code only): which of the seven types.
     // The commit's stored type stands; a row with none takes the type its cached research fills, read at 0¢.
     const { type, own } = await dayTypes(a.siteId, o, new Date(), cost);
-    // A live page's edit whose version was never saved leaves its row open, and a day can be handed it.
+    // An update of a live page is written as no type.
     if (type === null) return null;
     const as = researchedAs(type, own);
     const links = linksFor(o).filter((link) => link.url !== o.targetRef);

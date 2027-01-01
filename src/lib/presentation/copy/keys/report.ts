@@ -18,7 +18,6 @@ export const REPORT_COPY = Object.freeze({
   "verdict.limiting.presence.line": "Buyers rarely find you on Google or in AI answers.",
   "removal.address": "remove@reachkit.app",
   "notice.incomplete": "We couldn’t scan {what}, so this report is incomplete.",
-  "notice.correction-failed": "The correction didn’t finish. This is the report from before.",
   // The pass could not read the site's own home page — the fetcher refused it (too large, no
   // answer, blocked) — so nothing after it was attempted and the report stops there.
   "notice.site-unreadable": "We couldn’t read this site’s home page. Check that the address is right.",
@@ -97,6 +96,8 @@ export const REPORT_COPY = Object.freeze({
   // `{vol}/mo` slot: `StoredQuestion` has no member to render a volume from.
   "ai-answers.question.provenance": "from: {search} · linked: {sites}",
   "ai-answers.question.provenance.unlinked": "from: {search}",
+  // A search asked as typed is its own wording, so the line under it does not say it again.
+  "ai-answers.question.linked": "linked: {sites}",
   // §6.2's three answer columns.
   "ai-answers.engine.ai-overview": "Google AI Overview",
   "ai-answers.engine.ai-mode": "Google AI Mode",

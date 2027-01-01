@@ -47,10 +47,12 @@ function QuestionRow(p: { row: { question: StoredQuestion; cell: AnswerCell } })
   const namesCustomer = cell.kind === "answered" && namesOrLinks(cell);
   // The sites the answer linked, sources included; a link is not a mention.
   const sites = cell.kind === "answered" ? cell.citedDomains.join(", ") : "";
+  const asTyped = question.wording.text === question.search;
   const [wording, provenance] = renderQuestion({
     wording: question.wording,
-    provenance:
-      sites === ""
+    provenance: asTyped
+      ? sites === "" ? "" : copy("ai-answers.question.linked", { sites })
+      : sites === ""
         ? copy("ai-answers.question.provenance.unlinked", { search: question.search })
         : copy("ai-answers.question.provenance", { search: question.search, sites }),
   });
@@ -71,9 +73,11 @@ function QuestionRow(p: { row: { question: StoredQuestion; cell: AnswerCell } })
           <span className="badge badge-error badge-sm">{copy("ai-answers.question.not-you")}</span>
         )}
       </div>
-      <p className="text-base-content/70 text-xs">
-        <Num phrase>{provenance.text}</Num>
-      </p>
+      {provenance.text === "" ? null : (
+        <p className="text-base-content/70 text-xs">
+          <Num phrase>{provenance.text}</Num>
+        </p>
+      )}
     </li>
   );
 }

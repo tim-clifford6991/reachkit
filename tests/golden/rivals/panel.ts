@@ -8,7 +8,7 @@
 // rivals, as on a free pass, and its category is its newest run's. 0¢: nothing is measured.
 import { marketSetOf } from "@/lib/market/questions/market-set";
 import { buildAiAnswersCard } from "@/lib/market/questions/matrix";
-import type { Question } from "@/lib/market/questions/phrase";
+import type { Question } from "@/lib/market/questions/template";
 import { deriveRivals, type RivalCandidate } from "@/lib/market/rivals/derive";
 import { measured } from "@/lib/measure/measured";
 import type { StoredReport } from "@/lib/scan/report";
@@ -41,7 +41,7 @@ export function panelReport(domain: string): PanelReport {
     const read = reads.get(search);
     const difficulty = read?.difficulty ?? undefined;
     const selected = { keyword: search, volume: read?.searchVolume ?? 0, intent: "decision" as const, score: 0, rank: n + 1 };
-    return { id: `q${n + 1}`, text: search, search: difficulty === undefined ? selected : { ...selected, difficulty }, phrasing: "template" };
+    return { id: `q${n + 1}`, text: search, search: difficulty === undefined ? selected : { ...selected, difficulty } };
   });
   const serps = stored.map(({ at, serp }) => measured(serp, at));
   const serves = businessOf(domain).serves as { name: string } | null;

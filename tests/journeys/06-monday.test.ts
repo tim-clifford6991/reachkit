@@ -287,10 +287,9 @@ interface ScanRow {
   tier: string;
   week_start: string | null;
   status: string;
+  cost_cents: number;
   report: unknown;
-  /** #181's stamp: when the digest for this site-week was accepted by the
-   *  send seam. Null until it was — including for a send the seam refused,
-   *  which is what leaves the week open for the next tick. */
+  /** When the digest for this site-week was accepted; null leaves the week open for the next tick. */
   digest_sent_at?: string | null;
 }
 
@@ -338,6 +337,7 @@ function answerQuery(query: DbQuery): unknown[] | typeof UNIQUE_VIOLATION | null
       week_start: (values.week_start as string | null) ?? null,
       digest_sent_at: (values.digest_sent_at as string | null) ?? null,
       status: String(values.status ?? "running"),
+      cost_cents: 0,
       report: null,
     });
     return [{ id: values.id }];
@@ -426,7 +426,7 @@ beforeEach(() => {
   scans = [];
   statusWrites = [];
 
-  opportunities = opportunityDoubles.newMemoryState({ now: MONDAY, profile: PROFILE_ANSWER });
+  opportunities = opportunityDoubles.newMemoryState({ now: MONDAY });
   setOpportunityStore(opportunityDoubles.memoryStore(opportunities));
 
   // Everyone pays: the flow under test is Monday's, not billing's.
@@ -598,7 +598,7 @@ describe("Monday: the week is re-measured, judged, and told (JN-005)", () => {
   it("a pass reads Search Console before its supply, and one whose supply throws fails that step alone, owes its mail, and tells no failure", async () => {
     const told = () => db.queries.filter((q) => (q.table === "ops_events" && q.verb === "insert" && JSON.stringify(q.values).includes("weekly-failed")) || (q.table === "scans" && q.verb === "update" && q.values?.status === "failed"));
     db.answer = (q) => (["domain_blocks", "fetches"].includes(q.table) ? [] : null);
-    setOpportunityStore({ ...opportunityDoubles.memoryStore(opportunities), hostedHostFor: () => Promise.reject(new Error("supply")) });
+    setOpportunityStore({ ...opportunityDoubles.memoryStore(opportunities), inventoryFor: () => Promise.reject(new Error("supply")) });
     const { startWeeklyScan } = await import("../../src/jobs/weekly-refresh"), report = () => db.rpcCalls.find((c) => c.fn === "store_current_report")?.args.p_report;
     // The journey's scans row keeps no report, so the supply step reads the stored one; the owed mail is a step called, not a write.
     const ran: string[] = [], once = async <T,>(name: string, body: () => Promise<T>) => (ran.push(name), name.startsWith("mail-owed-") ? (null as T) : name.startsWith("supply-") ? ((scans.at(-1)!.report = report()), body()) : body());
@@ -720,7 +720,7 @@ describe("Monday: the week is re-measured, judged, and told (JN-005)", () => {
 
   it("the digest is told once", async () => {
     // Through the sender the tick calls: the row `claimWeek` writes, with no report, reads back as a partial week, which still sends.
-    scans.push({ id: "scan-told", site_id: SITE_ID, tier: "weekly", week_start: "2026-08-31", status: "done", report: null, digest_sent_at: null });
+    scans.push({ id: "scan-told", site_id: SITE_ID, tier: "weekly", week_start: "2026-08-31", status: "done", cost_cents: 0, report: null, digest_sent_at: null });
 
     // The digest's lines are written, so the mail composes: the vendor is handed it once, and the week is stamped so the next tick does not tell it again.
     for (const key of DIGEST_KEYS) expect(COPY[key].trim(), key).not.toBe("");

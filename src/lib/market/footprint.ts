@@ -132,23 +132,22 @@ export const proofStore = async (): Promise<ProofStore> => {
   return { refreshPages: (siteId) => store.refreshPages(siteId), storedProven };
 };
 
-/** This pass's proof over its report and the site's live pages, never below the site's stored proof; logged. A free scan has no
- *  site, so its report's rows decide alone. `undefined` where the stored proof could not be read: nothing lower is stored over it. */
-export async function provenForPass(store: ProofStore, a: { siteId?: string; report: StoredReport; market: MarketConclusion | null }): Promise<Proven | undefined> {
+/** This pass's proof over its report and the site's live pages, never below the site's stored proof; logged. `undefined` where the stored proof could not be read: nothing lower is stored over it. */
+export async function provenForPass(store: ProofStore, a: { siteId: string; report: StoredReport; market: MarketConclusion | null }): Promise<Proven | undefined> {
   const siteId = a.siteId;
-  const earlier = siteId === undefined ? null : await store.storedProven(siteId).catch(() => undefined);
+  const earlier = await store.storedProven(siteId).catch(() => undefined);
   if (earlier === undefined) return undefined;
   // Unreadable pages leave the report's rows to decide.
-  const pages = siteId === undefined ? [] : await store.refreshPages(siteId).catch(() => []);
+  const pages = await store.refreshPages(siteId).catch(() => []);
   const proven = provenOf(footprintRows({ report: a.report, market: a.market, readings: pages.map((page) => page.reading) }), earlier);
-  console.log(JSON.stringify({ event: "proven_demand", siteId: siteId ?? null, ...proven }));
+  console.log(JSON.stringify({ event: "proven_demand", siteId, ...proven }));
   return proven;
 }
 
 /** What a purchase reads before the market is bought: the site's stored proof, raised by this pass's ranked rows. */
-export async function provenBeforeBuying(a: { siteId?: string; domain: StoredReport["domain"]; profile: Profile; market: MarketConclusion | null; ranked: readonly RankedRow[]; at: Date }): Promise<Proof> {
-  const earlier = a.siteId === undefined ? null : await storedProven(a.siteId).catch(() => null);
-  const report = { domain: a.domain, market: measuredAs({ profile: a.profile, suggestions: [], totalVolume: 0 }, a.at), questions: unmeasured<never[]>("not_attempted", a.at), serps: [], ownRankedRows: a.ranked, pageQuestions: null };
+export async function provenBeforeBuying(a: { siteId: string; domain: StoredReport["domain"]; profile: Profile; market: MarketConclusion | null; ranked: readonly RankedRow[]; at: Date }): Promise<Proof> {
+  const earlier = await storedProven(a.siteId).catch(() => null);
+  const report = { domain: a.domain, market: measuredAs({ profile: a.profile, suggestions: [] }, a.at), questions: unmeasured<never[]>("not_attempted", a.at), serps: [], ownRankedRows: a.ranked, pageQuestions: null };
   const { volume, count } = provenOf(footprintRows({ report, market: a.market, readings: [] }), earlier);
   return { volume, count };
 }

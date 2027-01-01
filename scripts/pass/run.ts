@@ -426,7 +426,7 @@ export async function main(o: Options): Promise<number> {
     const sized = await sizeRivals(cost, { rivals: tracked, ownRanked, at, locale });
     const alreadySized = new Set(sized.kind === "unmeasured" ? [] : sized.value.flatMap((size) => (size.state === "sized" && size.current ? [size.domain] : [])));
     topTens = serpDomainsToSize({ serps, ownDomain: o.site, market: marketBefore, answers: report.marketPrompts ?? [], alreadySized, max: SERP_RIVAL_SIZING.candidatesMax });
-    await sizeRivals(cost, { rivals: topTens.domains, ownRanked, at, neverSizedBecause: "budget_reached", locale });
+    await sizeRivals(cost, { rivals: topTens.domains, ownRanked, at, locale });
   });
 
   // 2. After the report: rivals, prompts, topics and prune, health.

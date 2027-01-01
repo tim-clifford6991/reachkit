@@ -111,7 +111,6 @@ export const CALENDAR_COPY = Object.freeze({
   // SPEC §4: the page is credited only where the answer cites the page
   // itself.
   "calendar.done-when.named-on": "an AI answer to “{question}” links this page",
-  "calendar.done-when.gate-cleared": "the access check passes",
 
   // ── The day card and the day panel (SPEC §7) ─────────────────────────────
   //

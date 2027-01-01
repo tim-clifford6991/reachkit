@@ -38,8 +38,6 @@ export interface HotEvent {
   b: string;
   title: string;
   claims: HotClaim[];
-  /** Why it ranks lower, where its change is weak. */
-  weak?: MarketChange["weak"];
 }
 
 const STOP_WORDS = new Set(LANGUAGE_PACKS.flatMap((pack) => [...pack.stopWords]));
@@ -85,7 +83,7 @@ export function hotEvents(changes: readonly Partial<MarketChange>[], day: string
     if (publishers.length < HOT.sources || (typeof change.names === "string" && !said.includes(change.names.trim().toLowerCase()))) continue;
     const key = `news:${createHash("sha256").update([...change.words].sort().join(" ")).digest("hex").slice(0, 32)}`;
     const date = claims.map((claim) => claim.publishedAt).sort()[0]!;
-    if (!events.has(key)) events.set(key, { key, signal: "news", event: happened(change.title ?? "", named, claims.map((claim) => claim.quote)), names: cutAtWord(named, HOT.eventChars), date, a: publishers[0]!, b: publishers[1]!, title: change.title ?? "", claims, ...(change.weak === undefined ? {} : { weak: change.weak }) });
+    if (!events.has(key)) events.set(key, { key, signal: "news", event: happened(change.title ?? "", named, claims.map((claim) => claim.quote)), names: cutAtWord(named, HOT.eventChars), date, a: publishers[0]!, b: publishers[1]!, title: change.title ?? "", claims });
   }
   return [...events.values()].sort((x, y) => y.date.localeCompare(x.date));
 }

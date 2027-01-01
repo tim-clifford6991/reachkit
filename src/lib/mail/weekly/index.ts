@@ -226,7 +226,7 @@ async function measuredWeek(a: {
   const { siteId, weekStart, zone, now } = a;
   // Overview's own reads over the same rows, read at the send; a failed read draws no results, never zeros.
   const week = weekStartFor({ at: now, zone });
-  const [rows, published, pages, setAside, market, next, firsts, facts, rival] = await Promise.all([
+  const [rows, published, pages, setAside, market, next, firsts, facts] = await Promise.all([
     readTileRows({ siteId, domain: a.domain, week }).catch(() => null),
     readPublishedPages(siteId, now).catch(() => null),
     pagesLiveLastWeek(siteId, weekStart, zone).catch(() => null),
@@ -235,7 +235,6 @@ async function measuredWeek(a: {
     theWeek(siteId, weekStart, now),
     firstsIn({ siteId, from: addDays(weekStart, -7), to: weekStart }).catch(() => null),
     factsOf(siteId, a.scanId, a.held).catch((): WeeklyFact[] => []),
-    rivalOf(siteId, a.scanId),
   ]);
   const pass = rows?.passes.find((each) => each.weekStart === weekStart);
   const asked = pass === undefined ? null : askedOf(pass);
@@ -246,7 +245,6 @@ async function measuredWeek(a: {
     market,
     ...(asked === null || asked.searches === 0 || asked.questions === 0 ? {} : { checked: asked }),
     ...(facts.length === 0 ? {} : { facts }),
-    ...rival,
   };
   const firstDay = next.kind === "unmeasured" ? undefined : next.value[0]?.day;
   // Only an empty week reads its supply, by the same read This week's supply line makes; unread, it states no line.
@@ -308,13 +306,6 @@ async function pagesLiveLastWeek(siteId: string, weekStart: string, zone: string
 
 /** An example's three words, its sentences cut short for the mail around the first changed word. */
 const exampleVars = ({ title, before, after, word }: Example, clip: (text: string, at: number) => string) => ({ title, before: clip(before, word), after: clip(after, word) });
-
-/** The competitor claims removed since the last mail. */
-async function rivalOf(siteId: string, scanId: string): Promise<Pick<WeeklyDid, "rival">> {
-  const { clip, rivalNotice } = await import("@/lib/fact-changes/stop"), told = await rivalNotice(siteId, scanId);
-  const example = told?.changed.find((page) => page.before !== "");
-  return told === null ? {} : { rival: { n: told.n, ...(example === undefined ? {} : { example: exampleVars(example, clip) }) } };
-}
 
 /** This week's changed facts, each at its first go-live in the site's own day and clock. Fails soft: no line, not no mail. */
 async function factsOf(siteId: string, scanId: string, held: SiteHold | null): Promise<WeeklyFact[]> {

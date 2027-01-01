@@ -88,11 +88,7 @@ export interface AnswerQuestion {
 
 
 export interface AnswersModel {
-  /** The latest measured pass's **twelve**, in the pass's own order. Empty
-   *  where no pass has stored an AI-answers section yet. */
-  questions: readonly AnswerQuestion[];
-  /** SPEC §6 — the published pages' own questions from that same pass, beside the twelve and never
-   * mixed into them. */
+  /** SPEC §6 — the published pages' own questions from the latest measured pass. */
   pageQuestions: readonly AnswerQuestion[];
   engines: readonly AnswerEngine[];
   /** The date the latest pass measured; `null` where no pass has. */
@@ -119,7 +115,6 @@ export interface AnswersFacts {
 export function assembleAnswers(facts: AnswersFacts): AnswersModel {
   const latest = facts.weeks.at(-1);
   return {
-    questions: latest?.questions ?? [],
     pageQuestions: latest?.pageQuestions ?? [],
     engines: ANSWER_ENGINES,
     measuredAt: facts.measuredAt,

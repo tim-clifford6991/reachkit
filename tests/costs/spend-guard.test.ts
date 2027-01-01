@@ -112,7 +112,7 @@ describe("the test customer buys nothing, and neither does a scan nobody can say
   ])("%s: every kind of pass is refused every call, however often it is tried", async (_name, held) => {
     Object.assign(scan, held);
     const ran: string[] = [], got: unknown[] = [];
-    for (const cap of ["FREE", "DEEP", "DRAFT"] as const) {
+    for (const cap of ["FIRST_PAGE", "DEEP", "DRAFT"] as const) {
       await withCostContext({ ...CTX, cap, rollUp: "none" }, async (cost) => {
         for (const cents of [0, 1, 1]) got.push(await call(cost, cents, ran));
       });
@@ -172,7 +172,7 @@ describe("a day with headroom spends normally, until this pass takes the last of
     expect(updates).toEqual([]);
   });
 
-  it.each(["FREE", "DEEP", "WEEK", "DRAFT"] as const)(
+  it.each(["FIRST_PAGE", "DEEP", "WEEK", "DRAFT"] as const)(
     "%s — a call of exactly its CAPS value runs; one cent more is skipped",
     async (cap) => {
       const capValue = CAPS[`${cap}_C`];
@@ -239,16 +239,16 @@ describe("the day's ceiling outranks the pass's own cap, and is recorded as its 
 
       warned.mockClear();
       ledgerHolds(0);
-      await withCostContext({ ...CTX, cap: "FREE" }, async (cost) => {
-        // 13¢ against a 12¢ free cap, on a day that has spent nothing.
-        await call(cost, CAPS.FREE_C + 1, []);
+      await withCostContext({ ...CTX, cap: "FIRST_PAGE" }, async (cost) => {
+        // 46¢ against the 45¢ first-page cap, on a day that has spent nothing.
+        await call(cost, CAPS.FIRST_PAGE_C + 1, []);
       });
       const capLine = warned.mock.calls.map((c) => String(c[0])).find((l) => l.includes("cap_hit"));
       expect(JSON.parse(capLine as string)).toMatchObject({
         event: "cap_hit",
         reason: "scan_cap",
-        cap: "FREE",
-        ceilingCents: CAPS.FREE_C,
+        cap: "FIRST_PAGE",
+        ceilingCents: CAPS.FIRST_PAGE_C,
       });
     } finally {
       warned.mockRestore();
@@ -348,8 +348,8 @@ describe("the cap holds when several calls are in flight at once (issue #539)", 
 
     const ran: string[] = [];
     let second: unknown;
-    await withCostContext({ ...CTX, cap: "FREE" }, async (cost) => {
-      const first = call(cost, CAPS.FREE_C, ran);
+    await withCostContext({ ...CTX, cap: "FIRST_PAGE" }, async (cost) => {
+      const first = call(cost, CAPS.FIRST_PAGE_C, ran);
       // Let the first call get past its vendor call and into the held write.
       await new Promise((resolve) => setTimeout(resolve, 0));
       second = await call(cost, 1, ran);
@@ -366,7 +366,7 @@ describe("the cap holds when several calls are in flight at once (issue #539)", 
 });
 
 describe("the kill switch refuses every paid call at the seam", () => {
-  it.each(["FREE", "DEEP", "WEEK", "DRAFT"] as const)("a %s context reaches no vendor and writes no fetches row", async (cap) => {
+  it.each(["FIRST_PAGE", "DEEP", "WEEK", "DRAFT"] as const)("a %s context reaches no vendor and writes no fetches row", async (cap) => {
     vi.stubEnv("KILL_SWITCH", "true");
     vi.resetModules();
     const killed = (await import("../../src/lib/costs/index")).withCostContext;

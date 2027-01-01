@@ -353,9 +353,6 @@ beforeEach(async () => {
 
   opportunities = opportunityDoubles.newMemoryState({
     now: EVENING,
-    profile: generateFixtures.report().market.kind === "unmeasured"
-      ? null
-      : (generateFixtures.report().market as { value: { profile: unknown } }).value.profile as never,
   });
   setOpportunityStore(opportunityDoubles.memoryStore(opportunities));
 

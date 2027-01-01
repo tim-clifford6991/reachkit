@@ -202,10 +202,6 @@ export function acceptance(form: Acceptance["form"]): Acceptance {
       return { form: "top20", query: "best user onboarding software" };
     case "named_on":
       return { form: "named_on", question: question().text };
-    case "gate_cleared":
-      return { form: "gate_cleared", gate: "noindex" };
-    case "issues_cleared":
-      return { form: "issues_cleared", issues: ["page_titles"], pageUrl: "https://example.com/pricing" };
   }
 }
 

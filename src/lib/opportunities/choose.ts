@@ -30,19 +30,19 @@ export interface Choice {
 
 const TIERS = ["met", "at_margin", "queued", "short"] as const;
 
-/** The judgement's order, the newest first: one judged before it was stored comes after, by its fit, its searches and its age, and an update of a live page last. */
+/** The judgement's order, the newest first: one judged before it was stored comes after, by its fit, its searches and its age. */
 function byJudgement(a: Opportunity, b: Opportunity): number {
-  const key = (o: Opportunity) => [Number(o.family === "improve"), -(o.evidence.choice?.at.getTime() ?? 0), o.evidence.choice?.rank ?? 0, -(o.businessFit ?? 0), -(measuredVolume(o.volume) ?? -1), o.createdAt.getTime()];
+  const key = (o: Opportunity) => [-(o.evidence.choice?.at.getTime() ?? 0), o.evidence.choice?.rank ?? 0, -(o.businessFit ?? 0), -(measuredVolume(o.volume) ?? -1), o.createdAt.getTime()];
   const [x, y] = [key(a), key(b)], n = x.findIndex((value, i) => value !== y[i]);
   return n >= 0 ? x[n]! - y[n]! : a.id < b.id ? -1 : 1;
 }
 
 export function choose(input: ChooseInput): Choice {
   const rows = input.rows.map(readOpportunity), ready = rows.filter((o) => o.ready).sort(byJudgement);
-  const lead = input.carry === undefined ? undefined : carriedRow([...ready, ...rows.filter((o) => o.family !== "fix")], input.carry);
+  const lead = input.carry === undefined ? undefined : carriedRow([...ready, ...rows], input.carry);
   const ranked = byResearch((lead?.ready ? [lead, ...ready.filter((o) => o !== lead)] : ready).map((o) => ({ o, entry: { opportunityId: o.id, reason: { reader: o.evidence.choice?.reader, adds: o.evidence.choice?.adds, ...timelyReason(o, input.at) } } })), input);
   const carried = ranked.find((entry) => entry.opportunityId === lead?.id);
-  const why = lead === undefined ? "not_a_candidate" : lead.family === "improve" ? "improve" : carried === undefined ? "unready" : carried.reason.research?.state === "short" ? "short" : null;
+  const why = lead === undefined ? "not_a_candidate" : carried === undefined ? "unready" : carried.reason.research?.state === "short" ? "short" : null;
   // A row it cannot lift leaves the week exactly as without it: readiness and the standard win.
   if (input.carry !== undefined && why !== null) return { ...choose({ ...input, carry: undefined }), carried: { reason: why } };
   const dates = Array.from({ length: input.days ?? WEEK_PLAN.days }, (_, place) => addDays(input.from, place));

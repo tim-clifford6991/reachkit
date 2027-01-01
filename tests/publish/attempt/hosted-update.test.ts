@@ -18,7 +18,6 @@ import { publish } from "@/lib/publish/attempt";
 import { deliverApproved } from "@/lib/publish/attempt/deliver";
 import { takeDown } from "@/lib/publish/attempt/take-down";
 import { livePageBySlug, livePagesForSite } from "@/lib/publish/destinations/hosted";
-import { hostedOwnPagesOfSite } from "@/lib/publish/destinations/hosted/store";
 import type { GuardDeps } from "@/lib/publish/machine";
 import type { Actor } from "@/lib/publish/types";
 
@@ -86,10 +85,6 @@ async function publishUpdate(): Promise<Awaited<ReturnType<typeof publish>>> {
 
 describe("a hosted site updates a page ReachKit published there", () => {
   beforeEach(() => seed(OWN_PAGE));
-
-  it("the site's own pages are its host and the slugs live on it", async () => {
-    expect(await hostedOwnPagesOfSite("s1")).toEqual({ host: "blog.example.com", slugs: ["onboarding-checklist"] });
-  });
 
   it("is delivered as a new version at the same address", async () => {
     const result = await publishUpdate();

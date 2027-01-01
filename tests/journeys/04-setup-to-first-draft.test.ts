@@ -306,7 +306,7 @@ function answerScans(query: DbQuery): unknown[] {
   const matches = scanRows.filter((row) => query.filters.every(([column, value]) => row[column] === value));
   if (query.verb === "insert") {
     if (!scanRows.some((row) => row.id === query.values?.id)) {
-      scanRows.push({ ...query.values, fromIncompleteRescan: false });
+      scanRows.push({ ...query.values });
     }
     return [];
   }
@@ -400,11 +400,6 @@ beforeEach(() => {
 
   opportunities = newOpportunityState({
     now: new Date("2026-09-06T12:00:00.000Z"),
-    // The site's profile, as the scan that just ran derived it. §7's
-    // ranking takes its intent term from it and ranks nothing without one
-    // — an order derived from a classification we could not make is
-    // exactly what `rankOpen` refuses to produce.
-    profile: PROFILE_ANSWER,
   });
   setOpportunityStore({ ...opportunityMemoryStore(opportunities), currentReport: async () => (scanRows.at(-1)?.report ?? null) as never });
   setBillingStore(payingStore(() => true, supabaseBillingStore()));
@@ -644,8 +639,6 @@ describe("the website → deep pass → the first page already on the calendar (
       expect(ranked.some((row) => row.costCents === PRICE_BOOK.RANKED_PAID_COST_C)).toBe(true);
       expect(ranked.filter((row) => row.costCents === PRICE_BOOK.RANKED_RIVAL_COST_C).length)
         .toBeGreaterThan(0);
-      // Never the free path's own 50-row read: this pass buys 300.
-      expect(ranked.some((row) => row.costCents === PRICE_BOOK.RANKED_FREE_COST_C)).toBe(false);
 
       // One SERP per question the market yielded, on the normal queue: the
       // high-priority one hides each result's address. Each loads its

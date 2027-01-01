@@ -1,6 +1,7 @@
 // Who is asking, as a key: every per-network bound counts by it.
 import { isIP } from "node:net";
 import { rootMac } from "@/lib/crypto/keys";
+import { stripBrackets } from "./domain";
 
 /** Opaque, salted, non-reversible: no raw address is stored or logged anywhere. */
 export type NetworkKey = string & { readonly __networkKey: unique symbol };
@@ -36,10 +37,6 @@ function addressSeed(candidate: string): string {
   if (kind === 4) return stripped;
   if (kind === 6) return ipv6Prefix64(stripped) ?? UNKNOWN_NETWORK_SEED;
   return UNKNOWN_NETWORK_SEED;
-}
-
-function stripBrackets(host: string): string {
-  return host.startsWith("[") && host.endsWith("]") ? host.slice(1, -1) : host;
 }
 
 /** The first four of eight expanded groups; `null` if it does not expand to eight. */

@@ -8,7 +8,7 @@ import { buildAiAnswersCard } from "../../../src/lib/market/questions/matrix";
 import { buildPresenceCard } from "../../../src/lib/market/rivals/presence";
 import { answersSectionOf } from "../../../src/lib/scan/sections";
 import type { Profile } from "../../../src/lib/market/questions/profile";
-import type { Question } from "../../../src/lib/market/questions/phrase";
+import type { Question } from "../../../src/lib/market/questions/template";
 import type { SelectedSearch } from "../../../src/lib/market/questions/select";
 import { marketSetOf } from "../../../src/lib/market/questions/market-set";
 import { measured, measuredZero, unmeasured, type Measured } from "../../../src/lib/measure/measured";
@@ -44,7 +44,6 @@ export const QUESTION: Question = {
   id: "q1",
   text: "What's the best user onboarding software?",
   search: SELECTED,
-  phrasing: "template",
 };
 
 export const SERP: SerpResult = {
@@ -116,7 +115,6 @@ export function fullSections(over: Partial<ReportSections> = {}): ReportSections
     domain: DOMAIN,
     tier: "free",
     stoppedReason: "complete",
-    fromIncompleteRescan: false,
     verdict: VERDICT,
     // What `ROBOTS` says: it blocks nobody.
     blockedAgents: [],
@@ -138,8 +136,6 @@ export function fullSections(over: Partial<ReportSections> = {}): ReportSections
     onPage: measured(ON_PAGE, AT),
     robots: measured(ROBOTS, AT),
     siteIssues: null,
-    coherence: { verdict: "unjudgeable", measuredCount: 1 },
-    correctionState: "none",
     // Issue 866: the category this pass was handed. The fixture pass seeded
     // from the profile, so it recorded none.
     measuredCategory: null,
