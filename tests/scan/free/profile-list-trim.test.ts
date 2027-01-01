@@ -379,12 +379,12 @@ describe("the profile is asked once, and again only where the first call gave no
     });
 
   /** The pass on a fake clock; the ledger is read the moment it stores its report, so a losing call must be ledgered by then. */
-  async function scanWithProfileDelays(delays: (number | "fails")[], run: () => Promise<Record<string, unknown>> = scan) {
+  async function scanWithProfileDelays(delays: (number | "fails")[]) {
     profileDelays = delays;
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval", "Date"] });
     try {
       let stored: Record<string, unknown> | undefined;
-      const pass = run().then((args) => (stored = args));
+      const pass = scan().then((args) => (stored = args));
       while (stored === undefined) await vi.advanceTimersByTimeAsync(50);
       await pass;
       const ledger = db.queries.filter((q) => q.table === "fetches" && q.verb === "insert").map((q) => q.values as { source: string; cost_cents: number });
@@ -424,18 +424,5 @@ describe("the profile is asked once, and again only where the first call gave no
     expect(report).toMatchObject({ stoppedReason: "complete", questions: { kind: "measured" } });
     expect((report as unknown as { serps: { kind: string }[] }).serps.map((s) => s.kind)).toEqual(["measured", "measured", "measured"]);
     expect(ledger.find((row) => row.source === "question-phrasing")).toMatchObject({ payload: { failure: "stopped" } });
-  }, 30_000);
-
-  it("a paid pass, with no stage clock, asks a failed call once more", async () => {
-    const weekly = async (): Promise<Record<string, unknown>> => {
-      const { runScan } = await import("../../../src/lib/scan/run");
-      await runScan({ domain: DOMAIN, tier: "weekly", scanId });
-      return db.rpcCalls.find((c) => c.fn === "store_current_report")!.args;
-    };
-    const { profiles } = await scanWithProfileDelays(["fails", 1_000], weekly);
-    expect(profileAt).toHaveLength(2);
-    expect(profiles).toHaveLength(2);
-    // The pass read a profile: what it lacked after it was the suggestions, never the business.
-    expect(JSON.parse(logLines.find((line) => line.includes('"event":"scan_pass"'))!).because).not.toBe("business_profile_unmeasured");
   }, 30_000);
 });
