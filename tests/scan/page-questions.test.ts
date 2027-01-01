@@ -104,6 +104,15 @@ describe("the candidates — §9's live pages, each with its own question", () =
     expect(candidates).toHaveLength(1);
   });
 
+  it("asks only about this site, and only about pages that went live", async () => {
+    db.answer = () => ({ data: [], error: null });
+    await pageQuestionCandidates({ siteId: SITE_ID, ownRankedRows: [] });
+    const query = db.queries.at(-1);
+    expect(query?.table).toBe("publications");
+    expect(query?.filters).toContainEqual(["site_id", SITE_ID]);
+    expect(query?.filters).toContainEqual(["published_at", null]);
+  });
+
   it("answers nothing where the read failed — a measurement is never taken down by it", async () => {
     db.answer = () => ({ data: null, error: { message: "connection refused" } });
     await expect(pageQuestionCandidates({ siteId: SITE_ID, ownRankedRows: [] })).resolves.toEqual([]);

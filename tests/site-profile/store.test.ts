@@ -71,7 +71,7 @@ vi.mock("@/lib/db", () => ({
   db: () => db as unknown,
 }));
 
-const { adoptVoiceText, readSiteProfile, writeSiteProfile, writeSiteReading } = await import(
+const { adoptVoiceText, readSiteProfile, saveVoiceText, writeSiteProfile, writeSiteReading } = await import(
   "../../src/lib/site-profile/store"
 );
 
@@ -175,5 +175,14 @@ describe("a customer edit to the voice survives every later refresh", () => {
 
     expect(await adoptVoiceText({ siteId: SITE, domain: DOMAIN })).toBe(false);
     expect(db.tables.sites?.[0]?.voice_text).toBe("We say “customers”, never “users”.");
+  });
+
+  it("an edit stores the text and stamps it in the same statement", async () => {
+    db = fakeProfileDb({ sites: [{ id: SITE, voice_text: null, voice_edited_at: null }] });
+
+    await saveVoiceText({ siteId: SITE, text: "Short sentences. No hype." });
+
+    expect(db.tables.sites?.[0]?.voice_text).toBe("Short sentences. No hype.");
+    expect(db.tables.sites?.[0]?.voice_edited_at).not.toBeNull();
   });
 });
