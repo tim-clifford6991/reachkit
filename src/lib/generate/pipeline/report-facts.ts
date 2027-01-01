@@ -10,7 +10,7 @@
 // read as a page whose address is the report's own public address and
 // whose read date is the measurement's. Everything downstream is unchanged:
 // the passages are taken in turn with the site's pages, the customer can
-// switch one off on Settings › Your business, and the grounding rule
+// switch one off on a live page, and the grounding rule
 // re-verifies a recorded passage against this text word for word.
 //
 // **Only on a research page** (SPEC §7, amending 1163): *"Only on research pages."* A page built on

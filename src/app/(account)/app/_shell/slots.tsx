@@ -110,7 +110,7 @@ export async function OnboardingSlot(p: Reading): Promise<React.JSX.Element | nu
 /**
  * The waiting count, as a promise.
  *
- * **Handed to the nav rather than awaited for it.** The three menu items
+ * **Handed to the nav rather than awaited for it.** The menu items
  * are the shell: they have no read behind them and they must be on screen
  * in the first response. Only the badge beside *Overview* needs the count,
  * so the count travels down as a promise and `SidebarNav` reads it with

@@ -266,7 +266,7 @@ export const OVERVIEW_COPY = Object.freeze({
   "overview.business.title": "Did We Get Your Business Right?",
   "overview.business.lead": "We write your next pages from this.",
   "overview.business.confirm": "Yes, That’s Right",
-  "overview.business.confirmed": "Saved. Change it any time in Settings › Your Business.",
+  "overview.business.confirmed": "Saved. Change it any time in Your Business or Settings › Market.",
   "overview.business.sells.none": "We couldn’t tell from your website.",
   "overview.business.competitors.none": "We found none. Add one if you know its website.",
   "overview.business.competitors.unchecked": "Not checked yet. We look again on {due}.",

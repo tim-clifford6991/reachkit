@@ -102,7 +102,7 @@ export const FREE_PAGE_COPY = Object.freeze({
   "flow.locked.title": "{name} Opens When You Start",
   "flow.locked.overview": "See which pages are live, and how Google and AI use them.",
   "flow.locked.calendar": "See each page we plan. Edit or stop any of them.",
-  "flow.locked.settings": "Change your business details, your publishing and your plan.",
+  "flow.locked.settings": "Change your market, your publishing and your plan.",
   "flow.locked.back": "Back to My Page",
 
   "flow.ask.title": "We Couldn’t Read Your Website",

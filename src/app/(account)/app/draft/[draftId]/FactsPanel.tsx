@@ -1,5 +1,5 @@
 // SPEC §7 — the facts ReachKit may quote, on the live page's detail beside what the page says
-// (`docs/SPEC.md §4 Your business`).
+// (`docs/SPEC.md §5 The knowledge base`).
 //
 // "Facts we can quote: the grounding passages (`src/lib/generate/pipeline/grounding.ts`) with
 // source page and how many pages used each; a fact can be switched off."

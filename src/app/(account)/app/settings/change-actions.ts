@@ -133,7 +133,7 @@ export async function readAgainAction(): Promise<ReadAgainState> {
   const { readSiteAgain } = await import("@/lib/site-profile/read-again");
   const read = await readSiteAgain(account);
   if (!read.started) return { answer: "refused", line: readAgainRefusal(read, account.timeZone) };
-  revalidatePath(DESTINATION_HREF.settings);
+  revalidatePath(DESTINATION_HREF.business);
   return { answer: "started", said: readingAgain(account.timeZone) };
 }
 

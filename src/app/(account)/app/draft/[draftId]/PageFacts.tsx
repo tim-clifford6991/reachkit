@@ -1,4 +1,4 @@
-// Facts we can quote on a live page's detail (`docs/SPEC.md §4 Your business`): the Settings read it
+// Facts we can quote on a live page's detail (`docs/SPEC.md §5 The knowledge base`): the Settings read it
 // always had, in a boundary of its own, so a failed read leaves only this card on the error line.
 import type React from "react";
 import { Suspense } from "react";

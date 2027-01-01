@@ -1,4 +1,4 @@
-// SPEC §4 *How your pages sound*: Write as, Words you use, Your note and Never say, one line each, changed in a dialog.
+// SPEC §4 *How your pages sound*: Write as, Words you use, What you promise and Never say, one line each, changed in a dialog.
 // Never say is a hard filter: a page that says one of them does not go live. Neither is an engine parameter.
 "use client";
 
@@ -15,12 +15,12 @@ import { CLAIM_FIELD, CLAIM_REMOVED_FIELD } from "../panel-state";
 import { VOICE_FIELD, WRITING_VOICE_FIELD, WRITING_VOICE_OPTIONS } from "../voice-state";
 import type { WritingVoice } from "@/lib/generate/voice/register";
 import type { BusinessList } from "@/lib/site-profile/business/types";
-import { ListDialog } from "./BusinessPanel";
+import { ListDialog } from "./MarketPanel";
 import { SettingLine } from "./SettingRow";
 import type { VoiceWords } from "../words";
 
-/** The business list this card edits. */
-const WORDS: BusinessList = "vocabulary";
+/** The business lists this card edits. */
+const WORDS: BusinessList = "vocabulary", CLAIMS: BusinessList = "claims";
 
 /** A write that answers nothing of its own: saved when it returns, refused when it throws. */
 async function plain(write: () => Promise<void>, w: VoiceWords): Promise<DialogAnswer> {
@@ -75,6 +75,8 @@ export function VoicePanel(p: {
   never: readonly string[];
   /** Words you use, the business list; `null` where that read failed. */
   vocabulary: readonly string[] | null;
+  /** What you promise, the business list; `null` where that read failed. */
+  claims: readonly string[] | null;
   /** The name the guide voice's example uses; the domain where the site has none. */
   business: string;
   words: VoiceWords;
@@ -108,6 +110,8 @@ export function VoicePanel(p: {
         );
       case "vocabulary":
         return p.vocabulary === null ? null : <ListDialog list={WORDS} label={line.label} items={p.vocabulary} lead={w["settings.voice.lead"]} words={w} />;
+      case "claims":
+        return p.claims === null ? null : <ListDialog list={CLAIMS} label={line.label} items={p.claims} words={w} />;
       case "never":
         return (
           <EditDialog

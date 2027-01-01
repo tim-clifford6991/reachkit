@@ -340,7 +340,7 @@ export const DRAFT_COPY = Object.freeze({
   "draft.put-back.until": "You can put it back until {date}.",
   "draft.put-back.done": "It’s back on your site.",
   "draft.put-back.refused": "That didn’t work, so the page is still off your site. Try again.",
-  "draft.put-back.claimed": "This page stays off your site: “{entry}” is on your Never say list. To put it back, remove that in Settings › Your Business.",
+  "draft.put-back.claimed": "This page stays off your site: “{entry}” is on your Never say list. To put it back, remove that in Settings › Market.",
   // The draft screen.
   "draft.preview.caption": "Preview on your site",
   "draft.search-result.caption": "Google can choose other words.",

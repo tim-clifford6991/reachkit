@@ -49,7 +49,7 @@
 // is the only wording there is here.
 //
 // Pure. No database, no clock, no model call, so all of it can be asserted without a substrate.
-import { PROFILE_PROMPT_CAPS } from "@/lib/config/constants";
+import { KNOWLEDGE_BASE, PROFILE_PROMPT_CAPS } from "@/lib/config/constants";
 import type { BusinessProfile } from "@/lib/site-profile/business/types";
 import {
   KNOWLEDGE_LISTS,
@@ -161,7 +161,8 @@ function promptKnowledge(base: KnowledgeBase | null): PromptKnowledge | undefine
     ...(Object.fromEntries(
       KNOWLEDGE_LISTS.map((name) => [
         name,
-        base[name].slice(0, max).map((item) => ({ text: text(item.text), from: fromOf(item.source) })),
+        // The business's own answer reaches the writer whole.
+        base[name].slice(0, max).map((item) => ({ text: item.source.kind === "founder" ? cut(item.text, KNOWLEDGE_BASE.ITEM_CHARS + KNOWLEDGE_BASE.ANSWER_CHARS) : text(item.text), from: fromOf(item.source) })),
       ])
     ) as Record<KnowledgeList, PromptKnowledgeItem[]>),
     ...(base.hours.length === 0 ? {} : { hours: base.hours.slice(0, max).map((item) => ({ text: text(item.text), from: fromOf(item.source) })) }),

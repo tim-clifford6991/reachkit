@@ -31,7 +31,7 @@ const INCOMPLETE: SetupProgressState = { complete: false, siteId: "site-1", paid
 const COMPLETE: SetupProgressState = { complete: true, siteId: "site-1", completedAt: PAID_AT };
 
 /** Every app path this product has on disk that is **not** a way out. */
-const GATED_PATHS = ["/app", "/app/settings", "/app/settings/pages", "/app/calendar", "/app/draft/abc", "/api/report/x"] as const;
+const GATED_PATHS = ["/app", "/app/business", "/app/settings", "/app/settings/pages", "/app/calendar", "/app/draft/abc", "/api/report/x"] as const;
 
 /** REQ-025 c5's exception, as concrete paths. */
 const WAY_OUT = [

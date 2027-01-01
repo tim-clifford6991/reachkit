@@ -68,6 +68,16 @@ export const KNOWLEDGE_BASE = Object.freeze({
   RENDER_MS: 60_000,
 } as const);
 
+/** The longest each line a business gives on Your Business may be, and the most a block holds. */
+export const OWN_FACTS = Object.freeze({
+  NAME_CHARS: 80,
+  JOB_CHARS: 200,
+  LINE_CHARS: 200,
+  PHONE_CHARS: 40,
+  OFFERS: 40,
+  ASKS: 40,
+} as const);
+
 /** SPEC §2: how long a pass waits for the vendor's rendered read of a home
  *  page whose plain read was a bot-protection page. One ask, inside
  *  `reading_your_site`'s own ten seconds on the free path. */

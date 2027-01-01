@@ -100,6 +100,8 @@ export interface DraftPatch {
 export interface SiteFacts {
   id: string;
   domain: string;
+  /** The name the business gave itself; absent, the brand its pages use stands. */
+  businessName?: string;
   category: string | null;
   voiceText: string | null;
   doNotClaim: string[];
@@ -241,9 +243,11 @@ export function supabaseGenerateStore(): GenerateStore {
       if (result.error) throw new Error(`generate/store: read from sites failed: ${result.error.message}`);
       const row = (result.data ?? [])[0];
       if (row === undefined) return null;
+      const own = await import("@/lib/site-profile/business/edits").then((m) => m.readBusinessEdits(siteId)).then((edits) => edits.own.name, () => undefined);
       return {
         id: row.id,
         domain: row.domain ?? "",
+        ...(own === undefined ? {} : { businessName: own }),
         category: row.category,
         voiceText: row.voice_text,
         doNotClaim: stringsOf(row.do_not_claim),

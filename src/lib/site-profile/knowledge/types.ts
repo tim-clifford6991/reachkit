@@ -13,16 +13,16 @@
 // reader sees.
 import { KNOWLEDGE_BASE } from "@/lib/config/constants";
 
-/** §5's five optional questions, in the order the step asks them. */
-export const FOUNDER_QUESTIONS = ["buyers", "edge", "asked", "result", "byline"] as const;
+/** Every question a founder's answer is stored under, asked today or not: an answer once given stays theirs. */
+export const FOUNDER_QUESTIONS = ["buyers", "edge", "asked", "result", "wrong", "byline"] as const;
 
 export type FounderQuestion = (typeof FOUNDER_QUESTIONS)[number];
 
 /** The founder's answers. A question with no answer has no key. */
 export type FounderAnswers = Readonly<Partial<Record<FounderQuestion, string>>>;
 
-/** The five answers, each trimmed and bounded; a blank one is no answer,
- *  and a key that is not one of the five is ignored. */
+/** The answers, each trimmed and bounded; a blank one is no answer,
+ *  and a key that is not one of the questions is ignored. */
 export function founderAnswers(value: unknown): FounderAnswers {
   if (value === null || typeof value !== "object" || Array.isArray(value)) return {};
   const source = value as Record<string, unknown>;

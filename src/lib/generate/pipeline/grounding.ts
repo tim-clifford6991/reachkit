@@ -308,7 +308,7 @@ export async function readDemoPhrases(a: { siteId: string }): Promise<string[]> 
 }
 
 /**
- * The same passages, minus the ones the customer switched off on Settings › Your business: a passage they refused is
+ * The same passages, minus the ones the customer switched off on a live page: a passage they refused is
  * never quoted. A pure filter: the caller reads the refusals once (`../voice/confirmed.ts`), so the writer, an edit,
  * the opportunities store and Settings put no database behind this module. `tests/build/grounding-callers.test.ts`
  * holds every quoting path to it.

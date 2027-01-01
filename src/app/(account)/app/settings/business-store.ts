@@ -1,4 +1,4 @@
-// The reads behind Settings › Your business.
+// The reads behind Your Business and Settings › Market.
 //
 // Three of them are not this screen's: the derived reading (`site_profiles`, keyed by domain), the
 // market reading (the newest deep report's own `market.profile`) and the customer's corrections
@@ -24,7 +24,6 @@ export interface BusinessFacts {
   readonly market: MarketReading | null;
   readonly edits: BusinessEdits;
   readonly knowledge: StoredKnowledge;
-  readonly edited: boolean;
 }
 
 export async function readBusinessFacts(
@@ -33,20 +32,11 @@ export async function readBusinessFacts(
   const { readConfirmedBusiness } = await import("@/lib/site-profile/business/confirmed");
   const readings = await readConfirmedBusiness({ siteId: account.siteId, domain: account.domain });
 
-  const stored = readings.edits;
   return {
     profile: readings.profile,
     market: readings.market,
-    edits: stored,
+    edits: readings.edits,
     knowledge: readings.knowledge,
-    // Whether they have ever corrected anything — any decision at all,
-    // including a fact switched off.
-    edited:
-      stored.job !== null ||
-      stored.factsOff.length > 0 ||
-      Object.keys(stored.answers).length > 0 ||
-      Object.values(stored.removed).some((entry) => (entry ?? []).length > 0) ||
-      Object.values(stored.added).some((entry) => (entry ?? []).length > 0),
   };
 }
 

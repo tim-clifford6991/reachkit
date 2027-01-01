@@ -1,4 +1,4 @@
-// Settings › Your business asks this while the website is being read again; the site is the session's, never the request's.
+// Your Business asks this while the website is being read again; the site is the session's, never the request's.
 import { appAccount } from "@/app/(account)/app/_session/account";
 import { adapter } from "../_adapter";
 

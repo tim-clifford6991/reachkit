@@ -19,7 +19,7 @@ import type { ConnectWords } from "../words";
 /** Where doing it later leads. An internal route name, not a sentence. */
 const APP_PATH = "/app";
 /** The card in Settings where the website is changed. */
-const WEBSITE_PATH = `${SETTINGS_TAB_HREF.business}#${SETTINGS_ANCHOR.market}`;
+const WEBSITE_PATH = `${SETTINGS_TAB_HREF.market}#${SETTINGS_ANCHOR.market}`;
 
 const ICON = { strokeWidth: 1.75, "aria-hidden": true } as const;
 const BOX = "card border border-base-300 bg-base-100 shadow-(--shadow-card)";
