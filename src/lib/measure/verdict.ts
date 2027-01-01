@@ -2,10 +2,10 @@
 //
 // What the top of the report is made of. There is no tier field and no `forFree` parameter anywhere
 // in this file, so nothing can be hidden, blurred or locked by payment.
-import { AI_READER_AGENTS } from "@/lib/config/constants";
 import type { AccessRules } from "@/lib/egress/types";
 import type { CanonicalDomain } from "@/lib/scan/domain";
 import type { Measured, UnmeasuredReason } from "./measured";
+import { blockedAgents } from "./drivers";
 import { FEEDS, type InputOutcome, type ScanInput } from "./partition";
 import {
   computeScore,
@@ -77,13 +77,8 @@ export function shownLimitingOf(v: Pick<Verdict, "limiting" | "halves">): ShownF
 // preserve the arm it was given. Written as its own function instead.
 function robotsCount(robots: Measured<AccessRules>): Measured<number> {
   if (robots.kind === "unmeasured") return robots;
-  const policy = robots.value;
-  // `policy.absent === true` is a read with nothing in it: a measured 0, never `unmeasured`.
-  const count = policy.absent
-    ? 0
-    : policy.disallowsAll
-      ? AI_READER_AGENTS.length
-      : AI_READER_AGENTS.filter((token) => policy.disallowedAgents[token] === true).length;
+  // An absent policy is a read with nothing in it: a measured 0, never `unmeasured`.
+  const count = blockedAgents(robots.value).length;
   return count === 0 ? { kind: "zero", value: 0, at: robots.at } : { kind: "measured", value: count, at: robots.at };
 }
 
@@ -103,7 +98,8 @@ export function verdictOf(a: {
   domain: CanonicalDomain;
   measuredAt: Date;
   drivers: Drivers;
-  inputs: Readonly<Record<ScanInput, InputOutcome>>;
+  /** What the score was worked out from; absent where none is. */
+  inputs?: Readonly<Record<ScanInput, InputOutcome>>;
   robots: Measured<AccessRules>;
   /** A stored report's Presence, where its two sub-measures were not both kept and the stored
    * factor stands (the re-score). */
@@ -138,8 +134,7 @@ export function verdictOf(a: {
   const missingFactors = new Set(missing.map((m) => m.factor));
 
   const unmeasuredElsewhere: { input: ScanInput; reason: UnmeasuredReason }[] = [];
-  for (const input of Object.keys(a.inputs) as ScanInput[]) {
-    const outcome = a.inputs[input];
+  for (const [input, outcome] of Object.entries(a.inputs ?? {}) as [ScanInput, InputOutcome][]) {
     if (outcome.read) continue;
     const feeds = FEEDS[input];
     const dependsOnMissing = feeds.some((factor) => missingFactors.has(factor));

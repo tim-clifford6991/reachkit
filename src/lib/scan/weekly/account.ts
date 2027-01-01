@@ -6,11 +6,11 @@
 import { hasActiveAccess } from "@/lib/account/billing";
 import { readSiteZone, readWeekScan } from "./store";
 import type { StoredReport } from "../report";
+import { outcomeOf } from "@/lib/measure/partition";
 import { nextDueAfter } from "./week";
 
-/** What a partly measured week did not reach, named as the surfaces name the sections. `score`, not `verdicts`: the page verdicts are judged
- *  from this measurement, not part of it. */
-export type UnmeasuredPart = "on_page" | "market" | "rankings" | "ai_answers" | "rivals" | "score";
+/** What a partly measured week did not reach, named as the surfaces name the sections. */
+export type UnmeasuredPart = "on_page" | "market" | "rankings" | "ai_answers" | "rivals";
 
 /** The declaration order, which is the order the parts are named in. */
 const PARTS: readonly UnmeasuredPart[] = Object.freeze([
@@ -19,7 +19,6 @@ const PARTS: readonly UnmeasuredPart[] = Object.freeze([
   "rankings",
   "ai_answers",
   "rivals",
-  "score",
 ] as const);
 
 export type WeekAccount =
@@ -42,7 +41,6 @@ export function unmeasuredPartsOf(report: StoredReport): readonly UnmeasuredPart
   if (report.onPage.kind === "unmeasured") missing.add("on_page");
   if (report.market.kind === "unmeasured") missing.add("market");
   if (report.rivals.kind === "unmeasured") missing.add("rivals");
-  if (report.verdict.scoreAndBand.kind === "unmeasured") missing.add("score");
   // The twelve question-SERPs are the customer's own presence *and* the AI
   // answers: one purchase, two readings (§6.2). A pass that read none of
   // them reached neither.
@@ -53,9 +51,7 @@ export function unmeasuredPartsOf(report: StoredReport): readonly UnmeasuredPart
     missing.add("ai_answers");
     missing.add("rankings");
   }
-  if (report.verdict.unmeasuredElsewhere.some((row) => row.input === "own_ranked_rows")) {
-    missing.add("rankings");
-  }
+  if (!outcomeOf(report.ownRanked).read) missing.add("rankings");
   return PARTS.filter((part) => missing.has(part));
 }
 

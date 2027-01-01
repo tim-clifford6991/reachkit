@@ -28,7 +28,6 @@ export interface ListRow {
 /** One row of the shell's mono `dl` between the short line and the button (UI-SPEC S20). */
 export interface FactRow {
   readonly label: CopyKey;
-  readonly labelVars?: CopyVars;
   /** Already written (a domain, a `formatStat` number, a `copy()` band word): a datum, not a sentence, so not a key. */
   readonly value: string;
 }
@@ -39,7 +38,6 @@ export type StatFormat = "integer" | "perMonth";
 /** One number in a `stats` group; an unmeasured number omits its row, never the group (SPEC §8). */
 export interface StatRow {
   readonly label: CopyKey;
-  readonly labelVars?: CopyVars;
   readonly value: Measured<number>;
   readonly format: StatFormat;
   /** What the figure is read against (range, sample, window); it travels with the figure. */
@@ -49,8 +47,6 @@ export interface StatRow {
   /** SPEC §8: an unmeasured row with this line is kept and says so; without it the row is omitted. Never a zero. */
   readonly unmeasuredLine?: CopyKey;
   readonly unmeasuredVars?: CopyVars;
-  /** The whole a `bars` row is drawn against. */
-  readonly of?: number;
 }
 
 export type MailBlock =
@@ -67,16 +63,12 @@ export type MailBlock =
       readonly vars?: CopyVars;
       /** A tinted box: `quiet` for a line to keep in mind. The text twin ignores it. */
       readonly tone?: "quiet";
-      /** Lines under the first, in the same box. */
-      readonly more?: readonly { readonly text: CopyKey; readonly vars?: CopyVars }[];
     }
   | {
       readonly block: "stat";
       readonly label: CopyKey;
       readonly value: Measured<number>;
       readonly format: StatFormat;
-      /** Omitted with its value, so no disclosure stands beside a dropped number. */
-      readonly note?: CopyKey;
     }
   | {
       readonly block: "list";
@@ -103,11 +95,9 @@ export type MailBlock =
       readonly format: StatFormat;
     }
   | {
-      /** SPEC §8's numbers as one group, so a dropped number leaves no gap. */
+      /** SPEC §8's numbers as one group, each in its own tinted box, so a dropped number leaves no gap. */
       readonly block: "stats";
       readonly items: readonly StatRow[];
-      /** `tiles` draws each number in its own tinted box; `bars` draws each against its `of`. The text twin ignores it. */
-      readonly shape: "tiles" | "bars";
     }
   | {
       readonly block: "action";
@@ -126,8 +116,6 @@ export type MailBlock =
       readonly markdown: string;
       readonly address?: string;
       readonly badge?: CopyKey;
-      /** The page's own language, set on its lines, since a German page's lines sit inside an English mail. */
-      readonly lang?: string;
       /** Where the page itself is read: the frame then draws its title, linked there. */
       readonly pageHref?: string;
     }
@@ -141,14 +129,13 @@ export type MailBlock =
       /** The founder's photo, name and one line. `name` is the stored byline's, filled in at the send; unread draws the line alone. */
       readonly block: "founder";
       readonly text: CopyKey;
-      readonly vars?: CopyVars;
       readonly name?: string | null;
     }
   | {
       /** The price at `at` on the offer's fill, with the mail's one button inside it: struck standard price and tag only in a sale. */
       readonly block: "priceBlock";
       readonly at: Date;
-      readonly action: { readonly label: CopyKey; readonly labelVars?: CopyVars; readonly href: string };
+      readonly action: { readonly label: CopyKey; readonly href: string };
     };
 
 /** The arms that depend on a measurement; `shell/compose.ts`'s nothing-to-report line counts over these.

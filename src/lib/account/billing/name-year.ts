@@ -61,7 +61,7 @@ export async function namesDue(now: Date): Promise<readonly string[]> {
   });
 }
 
-function tell(n: HeldName, because: Extract<OpsIncident, { occasion: "name-renewal" }>["because"]): Promise<void> {
+function tell(n: HeldName, because: Extract<OpsIncident, { occasion: "name-renewal" }>["because"]): Promise<boolean> {
   return tellOnce("name-renewal", `${n.name}/${because}`, () => reportIncident({ occasion: "name-renewal", name: n.name, expires: n.expires, because }));
 }
 

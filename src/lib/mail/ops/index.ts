@@ -7,4 +7,4 @@ export {
 } from "./spend-ceiling";
 // The owner's incident alert: a job failed or was dead-lettered, or a deploy refused to boot.
 export { vendorCreditSink } from "./vendor-credit";
-export { claimOwnerMail, errorNameOf, releaseOwnerMail, reportIncident } from "./incident";
+export { claimOwnerMail, errorNameOf, EVER, releaseOwnerMail, reportIncident, tellOnce } from "./incident";

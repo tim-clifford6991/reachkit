@@ -35,7 +35,9 @@ export const MAIL_KINDS = Object.freeze({
 
 export type MailKind = keyof typeof MAIL_KINDS;
 
-/** The kinds the three switches reach, derived from the register; `TOGGLABLE_KINDS` is asserted equal to it. */
-export const TOGGLE_KINDS: readonly MailKind[] = Object.freeze(
-  (Object.keys(MAIL_KINDS) as MailKind[]).filter((kind) => MAIL_KINDS[kind].stoppable === "toggle")
+/** The kinds the three switches reach, derived from the register. */
+export type NotifyKind = { [K in MailKind]: (typeof MAIL_KINDS)[K]["stoppable"] extends "toggle" ? K : never }[MailKind];
+
+export const TOGGLE_KINDS: readonly NotifyKind[] = Object.freeze(
+  (Object.keys(MAIL_KINDS) as MailKind[]).filter((kind): kind is NotifyKind => MAIL_KINDS[kind].stoppable === "toggle")
 );

@@ -89,8 +89,6 @@ const VOICE = {
   tone: "plain",
   person: "second",
   vocabulary: ["payouts"],
-  claimsToKeep: ["SEPA-native since 2019"],
-  claimsToAvoid: ["the leading"],
 };
 
 function profileRow(overrides: Row = {}): Row {
@@ -120,7 +118,7 @@ describe("the stored profile is what the screens read", () => {
     expect(profile?.siteName).toBe("Example Payments");
     expect(profile?.pagesRead).toBe(1);
     expect(profile?.inventory[0]?.purpose).toBe("pricing");
-    expect(profile?.voice?.claimsToAvoid).toEqual(["the leading"]);
+    expect(profile?.voice?.vocabulary).toEqual(["payouts"]);
   });
 
   it("says whether a pass kept the site's logo, in the same one read", async () => {

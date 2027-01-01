@@ -74,7 +74,7 @@ describe("a week that ran but could not measure everything is never complete", (
     expect(account.kind).toBe("partial");
     if (account.kind !== "partial") throw new Error("unreachable");
     expect(account.measuredAt).toEqual(AT);
-    expect(account.unmeasured).toEqual(["on_page", "market", "rankings", "ai_answers", "rivals", "score"]);
+    expect(account.unmeasured).toEqual(["on_page", "market", "rankings", "ai_answers", "rivals"]);
   });
 
   it("a row stored as done whose blob is missing a section is partial, not complete", async () => {

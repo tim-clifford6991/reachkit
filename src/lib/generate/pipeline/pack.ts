@@ -63,7 +63,6 @@ export type PackClaim = Omit<MarketFact, "readAt"> & { readAt: string } & Pick<M
 /** What the latest complete pass measured, as a research page states it. */
 export interface PackMeasurements {
   measuredAt: string;
-  score: number | null;
   engines: string[];
   /** One row a measured question: whether an AI answer appeared, whether it
    *  named the business, and how many other sites — or, for a tracked buyer
@@ -163,7 +162,7 @@ export function packStatements(pack: ContextPack): string[] {
     ...(measured === null
       ? []
       : [
-          `${measured.score ?? ""} ${measured.questions.length} ${measured.questions.filter((q) => q.answered).length} ` +
+          `${measured.questions.length} ${measured.questions.filter((q) => q.answered).length} ` +
             `${measured.questions.filter((q) => q.namesBusiness).length} ${measured.engines.length} ` +
             measured.questions.map((q) => `${q.search} ${q.citedSites}`).join(" "),
         ]),
@@ -202,14 +201,12 @@ export function knowledgeTexts(knowledge: PromptKnowledge | undefined): string[]
 /** What the latest complete pass measured, or `null` where none is. */
 export function measurementsOf(report: StoredReport): PackMeasurements | null {
   if (!report.complete) return null;
-  const score = report.verdict.scoreAndBand;
   // The tracked buyer prompts are the weekly AI measure (SPEC §6): where the pass asked them, they
   // are what it measured.
   const prompts = report.prompts;
   if (prompts !== undefined && prompts.asked.length > 0) {
     return {
       measuredAt: new Date(report.verdict.measuredAt).toISOString(),
-      score: score.kind === "unmeasured" ? null : score.value.score,
       engines: [...new Set(prompts.answers.map((answer) => answer.engine))],
       questions: prompts.asked.map((asked) => {
         const answers = prompts.answers.filter((answer) => answer.promptId === asked.id);
@@ -229,7 +226,6 @@ export function measurementsOf(report: StoredReport): PackMeasurements | null {
   ];
   return {
     measuredAt: new Date(report.verdict.measuredAt).toISOString(),
-    score: score.kind === "unmeasured" ? null : score.value.score,
     engines,
     questions: rows.map((row) => {
       const answered = row.engines.map((engine) => engine.cell).filter((cell) => cell.kind === "answered");

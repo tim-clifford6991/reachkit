@@ -27,14 +27,6 @@
 //   · `promises` — what it promises;
 //   · `vocabulary` — the words it uses.
 //
-// `claimsToKeep` and `claimsToAvoid` are deliberately **not** here, and both
-// omissions are load-bearing. A claim to avoid is the do-not-claim list,
-// which already reaches the prompt as `doNotClaim` and is enforced after
-// generation by the claim check — carrying it twice would be two places to
-// change one rule. A claim to keep is a promise the customer wants repeated,
-// which is what `promises` already is; a second list of the same sentences
-// would spend the block's budget saying them twice.
-//
 // **The knowledge base rides in it** (SPEC §5): the writer's `profile` "becomes the knowledge
 // base". `knowledge` is the offerings with their features, prices and uses, who the business
 // serves, the problems it solves, how it differs, its proof, its buyers' questions, integrations

@@ -1,12 +1,10 @@
-// src/lib/scan/pass/compose.ts — the score and the stored report, composed from the sections.
+// src/lib/scan/pass/compose.ts — the cards and the stored report, composed from the sections. A paid pass is given no Visibility Score.
 import { ownOf } from "@/lib/host";
 import type { AccessRules } from "@/lib/egress/types";
 import type { MarketSerp } from "@/lib/market/views";
 import { statedPlace as statedPlaceOf } from "@/lib/locale/place";
-import { aiPresenceOf, aiSampleOf, searchPresenceOf } from "@/lib/measure";
-import { aiPresenceRangeOf, searchPresenceRangeOf } from "@/lib/measure/drivers";
 import { mapMeasured, measured, unmeasured, type Measured } from "@/lib/measure/measured";
-import { foldSerps, outcomeOf, type InputOutcome, type ScanInput } from "@/lib/measure/partition";
+import type { ScanInput } from "@/lib/measure/partition";
 import type { OnPageFacts } from "@/lib/measure/parse";
 import type { Drivers } from "@/lib/measure/score";
 import { verdictOf, type Verdict } from "@/lib/measure/verdict";
@@ -74,10 +72,6 @@ function UNMEASURED_SUPPLY(at: Date): SupplySection {
   return { missingPages: unmeasured("not_attempted", at) };
 }
 
-/** A read that found nothing to read: a home document that links to no
- *  pricing page is a fact about the home document, not a failed fetch. */
-const READ_AND_EMPTY: InputOutcome = { read: true, empty: true };
-
 export function composeReport(a: {
   scanId: string;
   /** `RunScanArgs.category`: the category this pass measured under, kept on the record. */
@@ -97,60 +91,19 @@ export function composeReport(a: {
 } {
   const s = a.sections;
   const m = s.measurement;
-  const ownDomain = ownOf({ domain: a.domain, answersAt: m?.answersAt });
-  // The page questions' AI Overviews count toward AI presence beside the twelve's, read as stored.
-  const pageCells = s.pageQuestions?.rows.map((row) => row.cell) ?? [];
 
   // One date: the moment the pass started, which every `Measured` under the verdict carries (`verdictOf` asserts it). A stored home read does not date it.
-  const measuredAt = m === null ? a.startedAt : m.drivers.foundations.at;
+  const measuredAt = m === null ? a.startedAt : m.robots.at;
 
   const onPage: Measured<OnPageFacts> = m === null ? unmeasured("not_attempted", measuredAt) : m.onPage;
   const robots: Measured<AccessRules> = m === null ? unmeasured("not_attempted", measuredAt) : mapMeasured(m.robots, accessRulesOf);
 
-  const searchCard = s.presence;
-  const drivers: Drivers =
-    m === null
-      ? {
-          foundations: unmeasured("not_attempted", measuredAt),
-          answerability: unmeasured("not_attempted", measuredAt),
-          searchPresence: unmeasured("not_attempted", measuredAt),
-          aiPresence: unmeasured("not_attempted", measuredAt),
-        }
-      : {
-          ...m.drivers,
-          searchPresence: searchPresenceOf({ card: searchCard, serps: s.serps, at: measuredAt }),
-          aiPresence: aiPresenceOf({ serps: s.serps, pageCells, ownDomain, siteName: s.siteName, town: m?.locale.place?.name, at: measuredAt }),
-        };
+  const unscored = unmeasured<number>("not_attempted", measuredAt);
+  const drivers: Drivers = { foundations: unscored, answerability: unscored, searchPresence: unscored, aiPresence: unscored };
 
   const market = marketOf(s, measuredAt);
 
-  const inputs: Readonly<Record<ScanInput, InputOutcome>> = {
-    home_document: outcomeOf(onPage),
-    pricing_document:
-      m === null
-        ? { read: false, because: "not_attempted" }
-        : m.pricing === null
-          ? READ_AND_EMPTY
-          : outcomeOf(m.pricing.facts),
-    access_rules: outcomeOf(robots),
-    business_profile: outcomeOf(s.profile),
-    // A market chosen from the ranked pool, where the suggestions did not answer, is a market read.
-    market_suggestions: outcomeOf(s.marketRows.kind === "unmeasured" && market.kind !== "unmeasured" ? market : s.marketRows),
-    own_ranked_rows: m === null ? { read: false, because: "not_attempted" } : outcomeOf(m.ownRanked),
-    question_serps: outcomeOf(foldSerps(s.serps, measuredAt)),
-  };
-
-  const aiSample = aiSampleOf({ serps: s.serps, pageCells, ownDomain, siteName: s.siteName, town: m?.locale.place?.name });
-  const verdict: Verdict = verdictOf({
-    domain: a.domain,
-    measuredAt,
-    drivers,
-    inputs,
-    robots,
-    aiRange: aiPresenceRangeOf(aiSample),
-    searchRange: searchPresenceRangeOf(searchCard),
-    searchesRead: aiSample.read,
-  });
+  const verdict: Verdict = verdictOf({ domain: a.domain, measuredAt, drivers, robots });
 
   // Which step left the pass with no market, read once so the log and the report cannot disagree.
   const marketUnread: MarketUnread =

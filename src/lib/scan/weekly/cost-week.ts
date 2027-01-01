@@ -1,5 +1,5 @@
 // What a week cost, for the Monday owner digest: the seven dates before `week_start`, which every zone has finished. Three stores, none recomputed:
-//   * `scans`: each pass's `cost_cents`, free ones split from smoke tests by `scans.smoke`; a scan is in the week by its UTC creation instant.
+//   * `scans`: each pass's `cost_cents`, free first pages apart; a scan is in the week by its UTC creation instant.
 //   * `drafts`: each page's `cost_cents` for the week's dates, stopped or not.
 //   * `fetches`: the ledger's product-wide total; the week's Google SERP reads, how many met our request bound and what timed-out ones were billed;
 //     and each source's priced rows, billed beside estimated, so price-book drift reaches the owner.
@@ -29,8 +29,7 @@ export interface CostWeek {
   weekStart: string;
   /** Most expensive first. A site is named by its domain. */
   sites: readonly { domain: string; measurements: CostLine; pages: CostLine }[];
-  freeScans: CostLine;
-  smokeTests: CostLine;
+  freeFirstPages: CostLine;
   /** The `fetches` ledger's total for the week; `null` where it could not be
    *  read, which leaves the line out. */
   totalCents: number | null;
@@ -58,7 +57,6 @@ export interface CostFetchRow {
 export interface CostScanRow {
   domain: string;
   tier: string;
-  smoke: boolean | null;
   cost_cents: number | string | null;
 }
 
@@ -122,18 +120,15 @@ export function costWeek(a: {
 
   const sites = new Map<string, { measurements: CostLine; pages: CostLine }>();
   const siteOf = (domain: string) => sites.get(domain) ?? { measurements: NONE, pages: NONE };
-  let freeScans = NONE;
-  let smokeTests = NONE;
+  let freeFirstPages = NONE;
 
   for (const scan of a.scans) {
     const cents = centsOf(scan.cost_cents);
-    if (scan.tier !== "free" && scan.tier !== "first_page") {
+    if (scan.tier === "first_page") {
+      freeFirstPages = add(freeFirstPages, cents);
+    } else {
       const site = siteOf(scan.domain);
       sites.set(scan.domain, { ...site, measurements: add(site.measurements, cents) });
-    } else if (scan.smoke === true) {
-      smokeTests = add(smokeTests, cents);
-    } else {
-      freeScans = add(freeScans, cents);
     }
   }
   for (const draft of a.drafts) {
@@ -147,8 +142,7 @@ export function costWeek(a: {
     sites: [...sites]
       .map(([domain, site]) => ({ domain, ...site }))
       .sort((x, y) => y.measurements.cents + y.pages.cents - (x.measurements.cents + x.pages.cents) || x.domain.localeCompare(y.domain)),
-    freeScans,
-    smokeTests,
+    freeFirstPages,
     totalCents: a.totalCents,
     serp: a.serp === undefined || a.serp === null || a.serp.reads === 0 ? null : a.serp,
     drift: drifting.length === 0 ? null : { over: BILLED_DRIFT, sources: drifting },
@@ -214,7 +208,7 @@ export async function readCostWeek(from: string): Promise<CostWeek | null> {
   const lastDate = addDays(from, 6);
 
   const [scans, drafts, sinceStart, sinceEnd, serp, billed] = await Promise.all([
-    everyRow(() => dbAdmin().from("scans").select("id, domain, tier, smoke, cost_cents").gte("created_at", start).lt("created_at", end).order("id")),
+    everyRow(() => dbAdmin().from("scans").select("id, domain, tier, cost_cents").gte("created_at", start).lt("created_at", end).order("id")),
     everyRow(() => dbAdmin().from("drafts").select("id, site_id, cost_cents").gte("scheduled_for", from).lte("scheduled_for", lastDate).order("id")),
     spentSince(start),
     spentSince(end),

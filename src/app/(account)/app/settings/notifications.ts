@@ -17,14 +17,8 @@
 // seam that re-exports it reaches Resend and the database. §4.7's screen wants
 // the register and none of the machinery, and importing the leaf is how it
 // gets exactly that.
-import { MAIL_KINDS, TOGGLE_KINDS, type MailKind } from "@/lib/mail/kinds";
+import { TOGGLE_KINDS, type NotifyKind } from "@/lib/mail/kinds";
 import type { CopyKey } from "@/lib/presentation/copy";
-
-/** The kinds a customer's own switches reach — the `stoppable: 'toggle'`
- *  rows of the register, read off the register itself. */
-export type NotifyKind = {
-  [K in MailKind]: (typeof MAIL_KINDS)[K]["stoppable"] extends "toggle" ? K : never;
-}[MailKind];
 
 /** The registry key each switch is named from. Total over `NotifyKind`, so a
  *  fourth togglable mail cannot ship without a word for its switch. */
@@ -41,10 +35,6 @@ export interface NotificationRow {
   copyKey: (typeof NOTIFICATION_COPY_KEY)[NotifyKind];
 }
 
-function isNotifyKind(kind: MailKind): kind is NotifyKind {
-  return MAIL_KINDS[kind].stoppable === "toggle";
-}
-
 /**
  * The switches the Mail board draws, the Monday mail first; page 1's published mail is told once
  * and has no switch. Each carries the customer's stored preference. A kind absent from `prefs`
@@ -52,8 +42,7 @@ function isNotifyKind(kind: MailKind): kind is NotifyKind {
  */
 export function notificationRows(prefs: Partial<Record<NotifyKind, boolean>>): readonly NotificationRow[] {
   return Object.freeze(
-    TOGGLE_KINDS.filter(isNotifyKind)
-      .filter((kind) => kind !== "published")
+    TOGGLE_KINDS.filter((kind) => kind !== "published")
       .sort((a, b) => Number(b === "weekly") - Number(a === "weekly"))
       .map((kind) =>
       Object.freeze({ kind, on: prefs[kind] ?? true, copyKey: NOTIFICATION_COPY_KEY[kind] })

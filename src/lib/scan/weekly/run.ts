@@ -153,7 +153,7 @@ export async function finishWeekly(a: WeeklyPass, claim: WeeklyClaim, measured: 
   if (measured.status === "failed" || marketUnanswered) {
     await releaseWeek(claim.scanId);
     logWeekly({ siteId: a.siteId, weekStart, outcome: "failed" });
-    await tellWeekFailed(a, claim, marketUnanswered ? "market_unanswered" : "failed");
+    await tellWeekFailed(claim, marketUnanswered ? "market_unanswered" : "failed");
     return { ran: true, scanId: claim.scanId, status: "failed" };
   }
 
@@ -167,11 +167,9 @@ export async function finishWeekly(a: WeeklyPass, claim: WeeklyClaim, measured: 
 }
 
 /** One digest line per attempt: the claim on its scan row makes a retried or re-delivered step tell nothing more. Never throws. */
-async function tellWeekFailed(a: WeeklyPass, claim: WeeklyClaim, reason: "failed" | "market_unanswered"): Promise<void> {
-  const { claimOwnerMail, reportIncident } = await import("@/lib/mail/ops");
-  // A claim that cannot be written still tells: a second line is better than none.
-  if (!(await claimOwnerMail({ jobId: "weekly-failed", errorName: claim.scanId, day: claim.weekStart }, a.now).catch(() => true))) return;
-  await reportIncident({ occasion: "weekly-failed", weekStart: claim.weekStart, reason });
+async function tellWeekFailed(claim: WeeklyClaim, reason: "failed" | "market_unanswered"): Promise<void> {
+  const { reportIncident, tellOnce } = await import("@/lib/mail/ops");
+  await tellOnce("weekly-failed", claim.scanId, () => reportIncident({ occasion: "weekly-failed", weekStart: claim.weekStart, reason }), claim.weekStart);
 }
 
 /** No re-check has concluded yet in the site-local month the week starts in. */

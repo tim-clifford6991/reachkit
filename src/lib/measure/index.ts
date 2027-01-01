@@ -1,7 +1,7 @@
 // BUILD §5
 // src/lib/measure/index.ts — `measureDomain`: one domain, read end to end
-// and turned into the four measured quantities plus the on-page facts and
-// the robots policy the verdict rests on. This file orchestrates and maps
+// and turned into the on-page facts, the ranked rows and the robots policy
+// the report rests on. This file orchestrates and maps
 // outcomes to the trichotomy; it computes no formula (`drivers.ts`) and
 // parses no HTML (`parse.ts`).
 //
@@ -13,26 +13,12 @@
 // made once the ceiling is hit: `not_attempted`, never a 0, never an
 // estimate.
 //
-// **Tier changes parameters, never arithmetic.** `tier` is read
-// once, as a table lookup: how many measured pages Content reads beyond the home and pricing page. No formula, parser or driver differs by
-// tier — the free and paid readings of the same bytes are identical.
-//
 // **No clock.** Every figure this file computes carries one date, the caller's `at`: the moment the
 // pass started. It was the home document's `readAt`, so a pass served a stored read wore the day of
 // that read, not its own. The same bytes measured twice under one `at` still serialise
 // byte-identically, and every value under one verdict shares one `at` (`verdict.ts` asserts exactly
 // that). The home page's own facts keep the date the page was read. The only `new Date(…)` calls
 // here revive an ISO string a stored outcome carried.
-//
-// **`searchPresence` and `aiPresence` are `not_attempted` here, by design.**
-// SearchPresence is the presence card's page-one share, so it waits for the
-// same SERPs. BUILD §5's AIPresence
-// is a rate over the twelve questions' SERPs, and the twelve are derived
-// (§6.7) from the profile of the text this call has only just read — no
-// arm of this signature reaches them. The pipeline fills the field from
-// `aiPresenceOf` (`drivers.ts`) over SERPs it has already bought, then
-// hands the completed `Drivers` to `verdictOf`. Buying a SERP here would
-// spend the free path's ceiling twice on the same rows (§6.4).
 import { marketsServed, readLocale, type Locale, type ResolvedLocale } from "@/lib/locale";
 import { listingLocaleOf } from "@/lib/locale/listing";
 import { readPlaceSignals, type PlaceSignals } from "@/lib/locale/place";
@@ -48,27 +34,18 @@ import { rankedKeywords } from "@/lib/vendors/dataforseo";
 import type { RankedResult, RankedRow } from "@/lib/vendors/dataforseo/types";
 import { blankHomeOf, listingWanted, type BlankHome } from "./blank-page";
 import { BOT_PROTECTION, challengeOf, HOME_TIMEOUT, notTheSiteOf, type ProtectionVendor } from "./challenge";
-import { answerabilityOf, foundationsOf, ownRankedOf } from "./drivers";
+import { ownRankedOf } from "./drivers";
 import { measured, measuredZero, unmeasured, type Measured } from "./measured";
 import { OWN_FETCH_OPTS, isStoredDocument, recordOwnPage, toStoredDocument, type StoredDocument } from "./own-fetch";
 import type { OnPageFacts } from "./parse";
 import { outcomeOf } from "./partition";
 import { pageTextWithoutExamples } from "./prose";
-import { contentOf, detectPricingUrl, homeUrlOf, measuredPagesOf, readOf, stampedAt, type Tier } from "./pages";
-import type { Drivers } from "./score";
+import { detectPricingUrl, homeUrlOf, readOf, stampedAt } from "./pages";
 
-export type { Drivers } from "./score";
-export {
-  aiPresenceOf,
-  aiSampleOf,
-  classifyReferences,
-  searchPresenceOf,
-} from "./drivers";
+export { classifyReferences } from "./drivers";
 export { type OnPageFacts } from "./parse";
 export type { Measured } from "./measured";
 export { type ProtectionVendor } from "./challenge";
-
-export type { Tier } from "./pages";
 
 /** The three seams this file crosses, as a port record so a test can
  * double them at the module boundary without a network, a database or a
@@ -232,7 +209,6 @@ export interface DomainMeasurement extends BlankHome {
   answersAt?: string;
   /** The home address on the website's other name, where that alone answered (`openSite`). */
   openedAt?: string;
-  drivers: Drivers;
   /** The rendered text of the documents this call read. Handed over rather than re-fetched: BUILD
    * §6.7 step 1 derives the business profile "from the fetched home + pricing pages", and this
    * call is the one that fetched them — a second read of the customer's own server for text
@@ -292,8 +268,7 @@ export interface DomainMeasurement extends BlankHome {
 }
 
 /** Reads a domain — home document, detected pricing page, robots policy, the customer's own ranked
- * rows — and returns BUILD §5's four measured quantities with the facts
- * the verdict rests on. Never throws for a domain that cannot be read:
+ * rows — and returns the facts the verdict rests on. Never throws for a domain that cannot be read:
  * every failure is an `unmeasured` arm with its reason.
  *
  * The home document is read first and alone — everything else depends on whether it could be read
@@ -305,9 +280,8 @@ export async function measureDomain(
     /** The date of the pass, which every figure it computes carries: the moment it started, never
      * the age of a stored read. */
     at: Date;
-    tier: Tier;
     /** The site's stored country and language: the founder's answer at setup, which wins over
-     * anything read. Absent on a free scan and on a site that has not answered, which are read
+     * anything read. Absent on a site that has not answered, which is read
      * from the address and the home document. */
     locale?: Locale;
     /** SPEC §6: how old a stored read may be and still be this pass's own, so a weekly pass is
@@ -365,12 +339,6 @@ export async function measureDomain(
     logDriver("home_refused", { domain: a.domain, refusal: home.refusal });
     const robots = unmeasured<RobotsPolicy>("not_attempted", at);
     return {
-      drivers: {
-        foundations: foundationsOf({ onPage, robots, at }),
-        answerability: answerabilityOf({ pages: [onPage], at }),
-        searchPresence: unmeasured("not_attempted", at),
-        aiPresence: unmeasured("not_attempted", at),
-      },
       text: { home: null, pricing: null },
       onPage,
       pricing: null,
@@ -454,8 +422,6 @@ export async function measureDomain(
   // of the four is the ranked rows, the other three being own-document
   // reads ledgered at zero cents, which cannot move a cap whatever order
   // they run in.
-  //
-  // The site's measured pages are read after its crawl (`withMeasuredPages`).
   const [pricingRead, robots, presence] = await Promise.all([
     pricingUrl === null ? Promise.resolve(null) : readDocument(c, ports, pricingUrl, windowDays),
 
@@ -518,23 +484,7 @@ export async function measureDomain(
     }
   }
 
-  // 6. The four measured quantities.
-  const drivers: Drivers = {
-    foundations: foundationsOf({ onPage, robots, at }),
-    answerability: contentOf({ onPage, pricing: pricing?.facts ?? null, pages: [], at }),
-    searchPresence: unmeasured("not_attempted", at), // filled by the pipeline from the presence card
-    aiPresence: unmeasured("not_attempted", at), // filled by the pipeline from `aiPresenceOf` — see the header
-  };
-  logDriver("drivers_measured", {
-    domain: a.domain,
-    foundations: drivers.foundations.kind,
-    answerability: drivers.answerability.kind,
-    searchPresence: drivers.searchPresence.kind,
-    aiPresence: drivers.aiPresence.kind,
-  });
-
   return {
-    drivers,
     text: { home: home.html === null ? null : pageTextWithoutExamples(home.html), pricing: pricingHtml === null ? null : pageTextWithoutExamples(pricingHtml) },
     onPage,
     pricing,
@@ -552,26 +502,4 @@ export async function measureDomain(
     ...guarded,
     ...blankHomeOf(home.html),
   };
-}
-
-/** The measurement with Content read again over its site's measured pages:
- *  `pages` as `measuredPagesOf` caps them, read one at a time, because they
- *  are one server and twenty-five at once is no load to put on it. A site
- *  whose home was not read, or a tier that measures no page beyond it, is
- *  returned as it was. */
-export async function withMeasuredPages(
-  c: CostContext,
-  a: { measurement: DomainMeasurement; domain: string; tier: Tier; at: Date; pages: readonly string[]; ownWindowDays?: number },
-  ports: MeasurePorts = DEFAULT_PORTS
-): Promise<DomainMeasurement> {
-  const m = a.measurement;
-  if (m.homeRefusal !== null || m.onPage.kind === "unmeasured") return m;
-  const urls = measuredPagesOf({ tier: a.tier, domain: a.domain, pricingUrl: m.pricing?.url ?? null, pages: a.pages });
-  if (urls.length === 0) return m;
-  const windowDays = a.ownWindowDays === undefined ? CACHE_WINDOWS_D.own : Math.min(CACHE_WINDOWS_D.own, a.ownWindowDays);
-  const pages: Measured<OnPageFacts>[] = [];
-  for (const url of urls) pages.push(stampedAt((await readDocument(c, ports, url, windowDays)).facts, a.at));
-  const answerability = contentOf({ onPage: m.onPage, pricing: m.pricing?.facts ?? null, pages, at: a.at });
-  logDriver("measured_pages", { domain: a.domain, pages: urls.length, read: pages.filter((p) => p.kind !== "unmeasured").length });
-  return { ...m, drivers: { ...m.drivers, answerability } };
 }

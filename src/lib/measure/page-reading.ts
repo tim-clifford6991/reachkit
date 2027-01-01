@@ -155,8 +155,8 @@ export function searchRowsFor(report: PlaceReport, query: string, opts: { tracke
   return measured<SearchRows>({ serp, ranked: rankedRowsFor(report, query), complete: deep || (opts.tracked && rankedComplete(report)) }, at);
 }
 
-/** The page's best row on its own result, with the title Google showed there, else in the ranked rows. */
-export function ownPlaceIn(rows: SearchRows, addresses: readonly string[]): { value: number; source: "serp" | "labs"; shownAs?: string } | null {
+/** The page's best row on its own result, else in the ranked rows. */
+export function ownPlaceIn(rows: SearchRows, addresses: readonly string[]): { value: number; source: "serp" | "labs" } | null {
   const own = new Set(addresses.map(addressOf));
   const best = (list: readonly PlacedUrl[]): PlacedUrl | null => {
     let found: PlacedUrl | null = null;
@@ -164,7 +164,7 @@ export function ownPlaceIn(rows: SearchRows, addresses: readonly string[]): { va
     return found;
   };
   const serp = best(rows.serp ?? []);
-  if (serp !== null) return { value: serp.position, source: "serp", ...(serp.title ? { shownAs: serp.title } : {}) };
+  if (serp !== null) return { value: serp.position, source: "serp" };
   const labs = best(rows.ranked);
   return labs === null ? null : { value: labs.position, source: "labs" };
 }
@@ -193,8 +193,6 @@ export interface Place {
   value: number;
   source: PlaceSource;
   query: string;
-  /** The title Google showed for the page there; absent where the row kept none. */
-  shownAs?: string;
 }
 
 /** Another search the page was seen on. */
@@ -234,10 +232,8 @@ export interface Inspection {
   indexed: boolean;
   lastCrawl: string | null;
   coverageState?: string;
-  googleCanonical?: string;
-  userCanonical?: string;
 }
-const INSPECTION_FIELDS = ["coverageState", "googleCanonical", "userCanonical"] as const;
+const INSPECTION_FIELDS = ["coverageState"] as const;
 type Stated = Partial<Pick<Inspection, (typeof INSPECTION_FIELDS)[number]>>;
 
 /** The fields of `value` URL Inspection stated, each a non-empty string. */
@@ -405,7 +401,7 @@ export function readingOf(value: unknown): PageReading | null {
     googlebot: typeof r.googlebot === "boolean" ? r.googlebot : null,
     place:
       place != null && isNumber(place.value) && PLACE_SOURCES.includes(place.source as PlaceSource) && isText(place.query)
-        ? { value: place.value, source: place.source as PlaceSource, query: place.query, ...(isText(place.shownAs) ? { shownAs: place.shownAs } : {}) }
+        ? { value: place.value, source: place.source as PlaceSource, query: place.query }
         : null,
     first: first != null && isText(first.at) && isNumber(first.place) ? { at: first.at, place: first.place } : null,
     best: best != null && isText(best.at) && isNumber(best.place) ? { place: best.place, at: best.at } : null,
@@ -539,7 +535,7 @@ export function assembleReading(a: { before: PageReading | null; report: PlaceRe
   if (report !== null && page.search !== null) {
     const rows = searchRowsFor(report, page.search, { tracked: false });
     const own = rows.kind === "unmeasured" ? null : ownPlaceIn(rows.value, [page.liveUrl]);
-    if (own !== null) place = { value: own.value, source: own.source, query: page.search, ...(own.shownAs === undefined ? {} : { shownAs: own.shownAs }) };
+    if (own !== null) place = { value: own.value, source: own.source, query: page.search };
   }
   const google = googleRead(page.google);
   // Search Console's place counts only on the page's own search, and before the keyword database's estimate.

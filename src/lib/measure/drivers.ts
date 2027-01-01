@@ -1,5 +1,5 @@
 // BUILD §5
-// src/lib/measure/drivers.ts — the four measured quantities, as four pure
+// src/lib/measure/drivers.ts — the measured quantities, as pure
 // functions. BUILD §5's formulas are the whole of the arithmetic: no
 // fetch, no vendor call, no clock (`at` is always the caller's), no
 // persistence. Every function returns `Measured<number>` and no branch
@@ -14,11 +14,9 @@
 // AIPresence is the other: the share of AI answers that name or link the
 // site, so the AI bar counts what the AI-answers card counts.
 //
-// The coefficients that BUILD §5 states as numbers of formula *shape*
-// (the "/ 3") live here beside the sentence they transcribe. The two that are pins — the direct-answer window and
-// the answerability floor — are read from `SCORING`; the closed reader
-// list is `AI_READER_AGENTS`. Nothing here is customer-visible.
-import { AI_PRESENCE_FLOOR, AI_READER_AGENTS, EVIDENCE_SATURATION_PER_1K, SCORE_ESTIMATE, SCORING, TARGETED_NOINDEX_GATE_FACTOR } from "@/lib/config/constants";
+// Content is not worked out here: a stored report keeps the value it was given.
+// The closed reader list is `AI_READER_AGENTS`. Nothing here is customer-visible.
+import { AI_PRESENCE_FLOOR, AI_READER_AGENTS, SCORE_ESTIMATE, TARGETED_NOINDEX_GATE_FACTOR } from "@/lib/config/constants";
 import type { AccessRules } from "@/lib/egress/types";
 import { addressesOf, domainOf, hostOf, withinSite, type Own } from "@/lib/host";
 import { escapeRegExp } from "@/lib/regexp";
@@ -70,13 +68,11 @@ const FOUNDATIONS_HALVES = 2;
 /** The four clarity signals, each worth a quarter of the scale. */
 const CLARITY_SIGNALS = 4;
 
-/** The same reading of `AccessRules` as `verdict.ts`'s blocked-readers
- *  count — one lookup shape, so the gate here and the count there can
- *  never disagree about which readers a document blocks. */
-function blockedReaderCount(policy: AccessRules): number {
-  if (policy.absent) return 0;
-  if (policy.disallowsAll) return AI_READER_AGENTS.length;
-  return AI_READER_AGENTS.filter((token) => policy.disallowedAgents[token] === true).length;
+/** The AI readers an access policy turns away, in the pinned list's order. */
+export function blockedAgents(policy: AccessRules): readonly (typeof AI_READER_AGENTS)[number][] {
+  if (policy.absent) return [];
+  if (policy.disallowsAll) return AI_READER_AGENTS;
+  return AI_READER_AGENTS.filter((token) => policy.disallowedAgents[token] === true);
 }
 
 function gatesOf(facts: OnPageFacts, policy: AccessRules): number {
@@ -84,7 +80,7 @@ function gatesOf(facts: OnPageFacts, policy: AccessRules): number {
   // `tests/config/constants.test.ts`), so the denominator cannot be 0 — its
   // length is a literal type, which is why no empty-list guard is written here.
   const readers = AI_READER_AGENTS.length;
-  const openShare = (readers - blockedReaderCount(policy)) / readers;
+  const openShare = (readers - blockedAgents(policy).length) / readers;
   const gates = openShare * SCALE;
   return facts.noindex ? gates * TARGETED_NOINDEX_GATE_FACTOR : gates;
 }
@@ -128,69 +124,6 @@ export function foundationsOf(a: {
   const policy = (a.robots as { value: AccessRules }).value;
   const value = (gatesOf(facts, policy) + clarityOf(facts)) / FOUNDATIONS_HALVES;
   return ofValue(value, a.at);
-}
-
-// ── Answerability ───────────────────────────────────────────────────────
-
-/** BUILD §5: "shape = (questionShaped + directAnswers + evidenceDensity) / 3". */
-const SHAPE_TERMS = 3;
-/** BUILD §5: "… per 1k chars". */
-const EVIDENCE_PER_CHARS = 1000;
-
-/** BUILD §5: "`evidenceDensity` = saturating log curve over (numerals +
- *  dates + outbound citations per 1k chars)". A log curve through the
- *  origin, saturating at `EVIDENCE_SATURATION_PER_1K`; zero visible chars
- *  is an empty denominator and reads 0. */
-function evidenceDensityOf(tokens: number, chars: number): number {
-  if (chars === 0) return 0;
-  const perThousand = tokens / (chars / EVIDENCE_PER_CHARS);
-  const curve = Math.log10(1 + perThousand) / Math.log10(1 + EVIDENCE_SATURATION_PER_1K);
-  return Math.min(1, curve) * SCALE;
-}
-
-/** BUILD §5: "Answerability = shape of the home + measured pages, 0–100,
- *  floored at 1 · shape = (questionShaped + directAnswers +
- *  evidenceDensity) / 3", where `questionShaped` = question-shaped headings
- *  ÷ all headings × 100 and `directAnswers` = direct-answer headings ÷ all
- *  headings × 100. Counts are pooled across every page that was read —
- *  one shape for the site's measured text, so a page we could not read
- *  neither counts for nor against it. Empty denominators read 0, never
- *  null: a read page set with no headings is the `zero` arm (carrying the
- *  floor). No page read at all is `unmeasured` — with the fold of the
- *  reads' reasons, or `undeterminable` when nothing was even handed in. */
-export function answerabilityOf(a: { pages: readonly Measured<OnPageFacts>[]; at: Date }): Measured<number> {
-  const read: OnPageFacts[] = [];
-  for (const page of a.pages) {
-    if (page.kind !== "unmeasured") read.push(page.value);
-  }
-  if (read.length === 0) {
-    return unmeasured(unmeasuredReasonOf(a.pages) ?? "undeterminable", a.at);
-  }
-
-  let headings = 0;
-  let questionShaped = 0;
-  let directAnswers = 0;
-  let evidenceTokens = 0;
-  let chars = 0;
-  for (const facts of read) {
-    headings += facts.headings;
-    questionShaped += facts.questionShapedHeadings;
-    directAnswers += facts.directAnswerHeadings;
-    evidenceTokens += facts.numerals + facts.dates + facts.outboundCitations;
-    chars += facts.visibleChars;
-  }
-
-  const questionShapedPct = headings === 0 ? 0 : (questionShaped / headings) * SCALE;
-  const directAnswersPct = headings === 0 ? 0 : (directAnswers / headings) * SCALE;
-  const evidenceDensity = evidenceDensityOf(evidenceTokens, chars);
-  const shape = (questionShapedPct + directAnswersPct + evidenceDensity) / SHAPE_TERMS;
-
-  // The floor applies only to a value that exists — this line is below the
-  // `unmeasured` return above, so an unmeasured answerability can never
-  // surface as 1. A shape of 0 keeps the `zero` arm and carries the floor,
-  // the same reading `score.ts`'s `floorAt` gives it.
-  const floored = Math.max(SCORING.answerabilityFloor, shape);
-  return shape === 0 ? measuredZero(floored, a.at) : measured(floored, a.at);
 }
 
 // ── SearchPresence ──────────────────────────────────────────────────────

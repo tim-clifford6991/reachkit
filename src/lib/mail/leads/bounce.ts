@@ -6,7 +6,7 @@ import { Resend, type WebhookEventPayload } from "resend";
 import { env } from "@/lib/config/env";
 import { dbAdmin } from "@/lib/db";
 import { sitesWithActiveAccess } from "@/lib/account/billing";
-import { claimOwnerMail, releaseOwnerMail, reportIncident } from "../ops";
+import { EVER, reportIncident, tellOnce } from "../ops";
 import { normaliseAddress, suppressAddress } from "./suppress";
 
 export interface WebhookHeaders {
@@ -62,10 +62,7 @@ export async function tellOwnerIfPaying(email: string, cause: Stop["cause"] | "s
     const domains = await payingDomainsOf(address);
     if (domains.length === 0) return;
     const once = `${address}/${cause}`;
-    const key = { jobId: "mail/stopped", errorName: once, day: "1970-01-01" };
-    if (!(await claimOwnerMail(key, new Date()))) return;
-    const told = await reportIncident({ occasion: "mail-stopped", domains, cause }, once);
-    if (!told) await releaseOwnerMail(key);
+    await tellOnce("mail/stopped", once, () => reportIncident({ occasion: "mail-stopped", domains, cause }, once), EVER);
   } catch {
     // A failed alert is logged and does not make the vendor redeliver.
     console.warn(JSON.stringify({ event: "mail_webhook", outcome: "owner-alert-failed" }));

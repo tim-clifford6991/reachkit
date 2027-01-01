@@ -79,15 +79,21 @@ export async function mailOwners(mail: OpsAlertMail, event: string, logOutcome: 
 const DIGEST = "owner-digest";
 const today = () => new Date().toISOString().slice(0, 10);
 
-/** Tells the owner once per cause and UTC day. A claim the database could not answer still tells, and one not told is given back. */
-export async function tellOnce(jobId: string, cause: string, tell: () => Promise<boolean>): Promise<void> {
-  const key = { jobId, errorName: cause, day: today() };
+/** The `day` of a claim that holds for ever. */
+export const EVER = "1970-01-01";
+
+/** Tells once per cause and `day`, by default the UTC day; true where this one went out. A claim the database could not answer still tells, and one not told is given back. */
+export async function tellOnce(jobId: string, cause: string, tell: () => Promise<boolean>, day = today()): Promise<boolean> {
+  const key = { jobId, errorName: cause, day };
   try {
     const claimed = await claimOwnerMail(key, new Date()).catch(() => null);
-    if (claimed === false) return;
-    if (!(await tell()) && claimed === true) await releaseOwnerMail(key);
+    if (claimed === false) return false;
+    const told = await tell();
+    if (!told && claimed === true) await releaseOwnerMail(key);
+    return told;
   } catch {
     log(jobId, "threw");
+    return false;
   }
 }
 

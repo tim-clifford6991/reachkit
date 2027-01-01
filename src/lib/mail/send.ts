@@ -9,13 +9,10 @@ import { isOwnerAlias } from "@/lib/account/owner";
 import { recordOpsEvent } from "@/lib/ops/events";
 import type { CopyKey } from "@/lib/presentation/copy";
 import type { CopyVars, MailBlock } from "./blocks/types";
-import { MAIL_KINDS, type MailKind } from "./kinds";
+import { MAIL_KINDS, type MailKind, type NotifyKind } from "./kinds";
 import { stoppedByPreference } from "./notifications";
 import { composeMail, type MeasurementState, type OptOutControl } from "./shell/compose";
 import { recipientDigest, sendViaVendor } from "./vendor/resend";
-
-/** The `'toggle'` kinds at the type level, so `userId` becomes required the moment a row changes. */
-type ToggleKind = { [K in MailKind]: (typeof MAIL_KINDS)[K]["stoppable"] extends "toggle" ? K : never }[MailKind];
 
 interface SendCommon {
   to: string;
@@ -42,8 +39,8 @@ interface SendCommon {
 
 export type SendInput =
   | (SendCommon & { kind: "weekly"; measurement: MeasurementState; userId: string })
-  | (SendCommon & { kind: Exclude<ToggleKind, "weekly">; measurement?: never; userId: string })
-  | (SendCommon & { kind: Exclude<MailKind, ToggleKind>; measurement?: never; userId?: string });
+  | (SendCommon & { kind: Exclude<NotifyKind, "weekly">; measurement?: never; userId: string })
+  | (SendCommon & { kind: Exclude<MailKind, NotifyKind>; measurement?: never; userId?: string });
 
 export type SendResult =
   | { sent: true; id: string }
@@ -105,11 +102,11 @@ async function withFounderName(blocks: readonly MailBlock[]): Promise<readonly M
 export async function sendEmail(input: SendInput): Promise<SendResult> {
   const founder = input.blocks.some((block) => block.block === "founder");
   const m: SendInput = founder ? { ...input, blocks: await withFounderName(input.blocks) } : input;
-  const recipientEarly = recipientDigest(m.to);
+  const recipient = recipientDigest(m.to);
 
   let composed: Awaited<ReturnType<typeof composeMail>>;
   try {
-    composed = await compose(m);
+    composed = await composeMail(m);
     // SPEC §8, "unwritten keys send nothing": a mail sent once must not go out with an empty part.
     if ([composed.subject, composed.html, composed.text].some((part) => part.trim() === "")) {
       throw new Error("sendEmail: the mail has an empty subject or body.");
@@ -118,7 +115,7 @@ export async function sendEmail(input: SendInput): Promise<SendResult> {
     // Reported as its own reason, not thrown: an unwritten line must not fail the job, and is never papered over with an empty line.
     log({
       kind: m.kind,
-      recipient: recipientEarly,
+      recipient,
       outcome: "not-composable",
       omitted: 0,
       vendorId: null,
@@ -129,7 +126,6 @@ export async function sendEmail(input: SendInput): Promise<SendResult> {
     return { sent: false, reason: "not-composable" };
   }
 
-  const recipient = recipientEarly;
   const omitted = composed.omitted.length;
 
   const consulted = await consultOneStore(m);
@@ -160,37 +156,6 @@ export async function sendEmail(input: SendInput): Promise<SendResult> {
 
   log({ kind: m.kind, recipient, outcome: "vendor", omitted, vendorId: null });
   return { sent: false, reason: "vendor", retriable: result.retriable };
-}
-
-/** The compose call, so `sendEmail` reads as one path. `measurement` is required for `'weekly'` only, so the arms are written out.
- *  Async only for React Email's renderer; nothing here reaches the vendor. */
-function compose(m: SendInput): ReturnType<typeof composeMail> {
-  return m.kind === "weekly"
-    ? composeMail({
-        kind: m.kind,
-        subject: m.subject,
-        subjectVars: m.subjectVars,
-        preheader: m.preheader,
-        preheaderVars: m.preheaderVars,
-        blocks: m.blocks,
-        reason: m.reason,
-        reasonVars: m.reasonVars,
-        optOut: m.optOut,
-        footerLinks: m.footerLinks,
-        measurement: m.measurement,
-      })
-    : composeMail({
-        kind: m.kind,
-        subject: m.subject,
-        subjectVars: m.subjectVars,
-        preheader: m.preheader,
-        preheaderVars: m.preheaderVars,
-        blocks: m.blocks,
-        reason: m.reason,
-        reasonVars: m.reasonVars,
-        optOut: m.optOut,
-        footerLinks: m.footerLinks,
-      });
 }
 
 /** One import for the seam. `copy` is not re-exported: callers compose with keys, never sentences. */

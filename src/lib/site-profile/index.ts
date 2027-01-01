@@ -21,23 +21,24 @@
 // and its account are known.
 import type { Locale } from "@/lib/locale/locales";
 import type { CostContext } from "@/lib/costs";
-import type { Tier } from "@/lib/measure";
 import { SITE_PROFILE } from "@/lib/config/constants";
 import { crawlSite, type CrawlOutcome } from "./crawl";
 import { asItStands } from "./crawl-reader";
 import { derivePurpose } from "./purpose";
 import { brandName, imageAlts, publishedNames } from "./site-name";
-import { writeFullLogo, writeMainSite, writeSiteLogo, writeSiteProfile } from "./store";
+import { writeMainSite, writeSiteLogo, writeSiteProfile } from "./store";
 import { readMainSite } from "./main-site";
 import type { OurPages } from "@/lib/known-content/ours";
 import { captureLogo } from "./logo";
-import { captureFullLogo } from "./full-logo";
-import type { InventoryRow, SiteProfile } from "./types";
+import type { InventoryRow } from "./types";
 
 export { readSiteProfile, writeSiteReading, adoptVoiceText, saveVoiceText, saveWritingVoice, readSiteLogo } from "./store";
 export { iconWorthy } from "./logo";
 export { type CrawlOutcome } from "./crawl";
 export { type SiteProfile } from "./types";
+
+/** What a crawl reads of a site; the rest of its profile is the brief's. */
+type CrawledProfile = Parameters<typeof writeSiteProfile>[0];
 
 interface ProfileArgs {
   domain: string;
@@ -46,7 +47,7 @@ interface ProfileArgs {
   openedAt?: string;
   homeHtml: string | null;
   sitemaps: readonly string[];
-  tier: Tier;
+  tier: "deep" | "weekly";
   /** The site's country and language: what was read of the site is recorded in its own language.
    * Absent is the United States in English. */
   locale?: Locale;
@@ -72,7 +73,7 @@ async function oursOn(domain: string): Promise<OurPages | null> {
 export async function buildSiteProfileWithCrawl(
   c: CostContext,
   a: ProfileArgs
-): Promise<{ profile: SiteProfile | null; crawl: CrawlOutcome }> {
+): Promise<{ profile: CrawledProfile | null; crawl: CrawlOutcome }> {
   // The hosts ReachKit serves pages at are ours, so the crawl records links to them and does not
   // spend the site's pages reading them.
   const ours = await oursOn(a.domain);
@@ -105,16 +106,13 @@ export async function buildSiteProfileWithCrawl(
   // read — and otherwise the home page's own title, which the crawl always has as row one.
   const published = [...publishedNames(a.homeHtml ?? ""), ...publishedNames(crawl.homeHtml ?? ""), crawl.pages[0]?.title];
 
-  const profile: SiteProfile = {
+  const profile: CrawledProfile = {
     domain: a.domain,
     // The brand, never a title's tagline; where it is the domain's label, cased as the site's logo and titles case it.
     siteName: brandName(published, a.domain, [
       ...imageAlts(a.homeHtml ?? ""),
       ...imageAlts(crawl.homeHtml ?? ""),
     ]),
-    products: [],
-    claims: [],
-    voice: null,
     inventory,
     pagesRead: inventory.length,
     refreshedAt: new Date(),
@@ -135,19 +133,14 @@ export async function buildSiteProfileWithCrawl(
     }
   }
 
-  // The site's own mark for the gallery and the landing's strip, and its full logo beside it, read
-  // together off the same home document: 0¢ and inside one `SITE_LOGO.BUDGET_MS`. A logo that could
+  // The site's own mark, read off the same home document: 0¢ and inside one `SITE_LOGO.BUDGET_MS`. A logo that could
   // not be stored is not the profile's failure.
   const homeHtml = a.homeHtml ?? crawl.homeHtml;
   if (homeHtml !== null && homeHtml !== "") {
     const unstored = (error: unknown): void =>
       console.log(JSON.stringify({ event: "site_logo_unstored", because: error instanceof Error ? error.message : String(error) }));
-    const [logo, full] = await Promise.all([
-      captureLogo({ html: homeHtml, homeUrl: a.openedAt ?? a.homeUrl }),
-      captureFullLogo({ html: homeHtml, homeUrl: a.openedAt ?? a.homeUrl, company: profile.siteName ?? a.domain, domain: a.domain }),
-    ]);
+    const logo = await captureLogo({ html: homeHtml, homeUrl: a.openedAt ?? a.homeUrl });
     if (logo !== null) await writeSiteLogo(a.domain, logo).catch(unstored);
-    if (full !== null) await writeFullLogo(a.domain, full.kept).catch(unstored);
   }
   return { profile, crawl };
 }

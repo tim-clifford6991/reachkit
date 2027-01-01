@@ -88,7 +88,7 @@ async function name(siteId: string, userId: string, held: HomepageSite, body: z.
   await attach(destinationId);
   if (logo !== null && type !== null) {
     const profiles = await import("@/lib/site-profile/store");
-    if ((await profiles.readSiteProfile(domain)) === null) await profiles.writeSiteProfile({ domain, siteName: null, products: [], claims: [], voice: null, inventory: [], pagesRead: 0, refreshedAt: new Date() });
+    if ((await profiles.readSiteProfile(domain)) === null) await profiles.writeSiteProfile({ domain, siteName: null, inventory: [], pagesRead: 0, refreshedAt: new Date() });
     await profiles.writeSiteLogo(domain, { bytes: logo, type, source: "customer" });
   }
   (await import("@/lib/publish/destinations/hosted/cache")).invalidateHosted({ siteId });

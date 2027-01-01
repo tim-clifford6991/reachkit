@@ -57,7 +57,7 @@ import { readRecordedRules, readRecordedVerdict } from "@/lib/generate/record";
 import { HARD_RULES } from "@/lib/generate/rules/types";
 import { storeScope, type DraftInsert, type DraftPatch, type DraftRow, type GenerateStore } from "@/lib/generate/store";
 import { TEMPLATES } from "@/lib/generate/templates";
-import { readingInForce, writingMarket } from "@/lib/generate/voice/market";
+import { writingMarket } from "@/lib/generate/voice/market";
 import { promptProfile } from "@/lib/generate/voice/profile-block";
 import { parseStoredMarket } from "@/lib/market/infer/stored";
 import { measured } from "@/lib/measure/measured";
@@ -65,6 +65,7 @@ import { CONTENT_TYPES, type WrittenType } from "@/lib/opportunities/content-typ
 import type { Opportunity, OpportunityType } from "@/lib/opportunities/types";
 import { readStoredReport } from "@/lib/scan/report";
 import { confirmedProfile } from "@/lib/site-profile/business/confirm";
+import { marketReadingOf } from "@/lib/site-profile/business/confirmed";
 import { NO_EDITS } from "@/lib/site-profile/business/types";
 import { knowledgeBase, knowledgeIsEmpty } from "@/lib/site-profile/knowledge/merge";
 import type { FounderAnswers, StoredKnowledge } from "@/lib/site-profile/knowledge/types";
@@ -324,7 +325,7 @@ export async function main(opts: Options): Promise<number> {
                     pagesRead: inventory.length,
                     refreshedAt: new Date(snapshot.scan.finishedAt),
                   },
-            market: readingInForce(profile, snapshot.market === undefined ? null : parseStoredMarket(snapshot.market).current, snapshot.knowledge?.answers.buyers ?? null),
+            market: snapshot.market === undefined ? profile : marketReadingOf(parseStoredMarket(snapshot.market), snapshot.knowledge?.answers.buyers),
             edits: NO_EDITS,
           }),
           snapshot.knowledge === undefined ? null : knowledgeBase(snapshot.knowledge)

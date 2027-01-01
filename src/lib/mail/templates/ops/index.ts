@@ -40,7 +40,6 @@ const ROUTE: Readonly<Record<OpsOccasion, CopyKey | "digest">> = Object.freeze({
 /** A non-product occasion's subject: a site UUID or `unknown`. */
 export type OpsSubject = { readonly kind: "site"; readonly siteId: string };
 
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export interface OpsAlertMail {
   readonly subject: CopyKey;
@@ -67,7 +66,7 @@ export function buildSpendCeilingAlert(a: SpendAlertInput): OpsAlertMail | null 
   if (line === "digest") return null;
   const heading = { block: "heading", text: HEADING } as const;
   if (a.occasion === "ledger-unreadable") return { subject: SUBJECT, blocks: [PILL, heading, { block: "paragraph", text: line, vars: { reason: a.reason } }] };
-  const site: FactRow[] = a.subject?.kind === "site" ? [{ label: FACT_SITE, value: UUID_RE.test(a.subject.siteId) ? a.subject.siteId : "unknown" }] : [];
+  const site: FactRow[] = a.subject?.kind === "site" ? [{ label: FACT_SITE, value: closedId(a.subject.siteId) }] : [];
   const now = new Date();
   return {
     subject: SUBJECT,
@@ -77,7 +76,6 @@ export function buildSpendCeilingAlert(a: SpendAlertInput): OpsAlertMail | null 
       { block: "paragraph", text: line },
       {
         block: "stats",
-        shape: "tiles",
         items: [
           { label: FACT_SPENT, value: measured(Math.round(a.spentCents), now), format: "integer" },
           { label: FACT_CEILING, value: measured(Math.round(a.ceilingCents), now), format: "integer" },

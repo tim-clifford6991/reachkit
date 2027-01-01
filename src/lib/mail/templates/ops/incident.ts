@@ -29,8 +29,8 @@ export type OpsIncident =
   | { occasion: "name-renewal"; name: string; expires: string; because: "card" | "price" | "refunded" | "unclear" | "auto-renew" | "last-week" }
   // A model or data vendor refused a paid call for lack of credit.
   | { occasion: "vendor-credit"; vendor: string }
-  // No error: the market was read and was too small. The scan's id and tier, never the domain.
-  | { occasion: "market-too-small"; scanId: string; tier: string }
+  // No error: the market was read and was too small. The scan's tier, never the domain.
+  | { occasion: "market-too-small"; tier: string }
   // No error: a scheduled job has not run for twice its interval. Job id, last run and interval in minutes.
   | { occasion: "job-stale"; jobId: string; lastRunAt: string; intervalMinutes: number }
   // No error: a paying site's publish time passed with no page. Owner-only, so the site is named; the reason is its `draft_days` code. `waiting`: the title of the page written for the day and not out.
@@ -48,7 +48,7 @@ export type OpsIncident =
   // No error: a Google result bought on the normal queue read as nothing. `wrapped`: its links are Google redirects; `empty`: no result where the last read had some.
   | { occasion: "serp-unreadable"; cause: "wrapped" | "empty" }
   // No error: DataForSEO credit runs out within a week. Days left is null where last week's spend was not measured.
-  | { occasion: "vendor-low"; balanceCents: number; daysLeft: number | null; dashboard: string }
+  | { occasion: "vendor-low"; balanceCents: number; daysLeft: number | null }
   // No error: a paying account's address bounced or complained, and its follow-up mail stopped, or it asked to sign in while stopped. Owner-only, so each paying site is named.
   | { occasion: "mail-stopped"; domains: readonly string[]; cause: "bounced" | "complained" | "sign-in-blocked" }
   // No error: a page's window closed and its page-ready mail never left, and why.
@@ -89,7 +89,7 @@ export interface MarketWeek {
   visits?: { weekStart: string; sites: readonly { domain: string; visits: readonly { source: string; visits: number }[] | null; clicks: number | null }[] };
   // Each site's market changes its week's pass recorded, and how many of them that week's drafts use.
   changes?: { weekStart: string; sites: readonly { domain: string; recorded: number; used: number }[] };
-  // What the week cost: per site a measurement and a page, then free scans and smoke tests, then the ledger total, in cents.
+  // What the week cost: per site a measurement and a page, then the free first pages, then the ledger total, in cents.
   costs?: {
     weekStart: string;
     sites: readonly {
@@ -97,8 +97,7 @@ export interface MarketWeek {
       measurements: { count: number; cents: number };
       pages: { count: number; cents: number };
     }[];
-    freeScans: { count: number; cents: number };
-    smokeTests: { count: number; cents: number };
+    freeFirstPages: { count: number; cents: number };
     totalCents: number | null;
     // The week's Google SERP reads, how many timed out, and what those were billed.
     serp?: { reads: number; timeouts: number; wastedCents: number } | null;
@@ -165,9 +164,11 @@ export function closedDomain(value: string): string {
   return /^[a-z0-9](?:[a-z0-9.-]{0,251}[a-z0-9])?$/i.test(value) ? value : "unknown";
 }
 
-/** A scan id is a UUID (which `closedName` refuses when it starts with a digit); anything else is `unknown`. */
-function closedId(value: string): string {
-  return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value) ? value : "unknown";
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** A scan or site id is a UUID (which `closedName` refuses when it starts with a digit); anything else is `unknown`. */
+export function closedId(value: string): string {
+  return UUID_RE.test(value) ? value : "unknown";
 }
 
 /** A class name is letters, digits and underscores; anything else could be a message, so it is `Error`. */
@@ -183,7 +184,7 @@ function closedDate(value: string): string {
 /** A stored date in words, `21 December`, or `unknown`. */
 function spokenDate(value: string): string {
   const at = new Date(`${value}T00:00:00Z`);
-  return closedDate(value) === "unknown" || Number.isNaN(at.getTime()) ? "unknown" : new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", day: "numeric", month: "long" }).format(at);
+  return closedDate(value) === "unknown" || Number.isNaN(at.getTime()) ? "unknown" : formatMailLongDay(value);
 }
 
 /** A page address on one line, or `unknown`. */
@@ -349,8 +350,7 @@ function costFacts(costs: WeekCosts): FactRow[] {
       ...(site.pages.count > 0 ? [{ label: "mail.ops.incident.fact.cost-page", value: each(site.pages) } as const] : []),
       { label: "mail.ops.incident.fact.cost-site", value: money(site.measurements.cents + site.pages.cents) },
     ]),
-    { label: "mail.ops.incident.fact.cost-free-scans", value: `${money(costs.freeScans.cents)} × ${count(costs.freeScans.count)}` },
-    { label: "mail.ops.incident.fact.cost-smoke-tests", value: `${money(costs.smokeTests.cents)} × ${count(costs.smokeTests.count)}` },
+    { label: "mail.ops.incident.fact.cost-free-first-pages", value: `${money(costs.freeFirstPages.cents)} × ${count(costs.freeFirstPages.count)}` },
     ...(costs.totalCents === null ? [] : [{ label: "mail.ops.incident.fact.cost-total", value: money(costs.totalCents) } as const]),
     ...(costs.serp === undefined || costs.serp === null || costs.serp.reads <= 0
       ? []

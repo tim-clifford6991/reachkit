@@ -18,7 +18,6 @@
 // is what lets the whole behaviour be asserted without a substrate.
 import { saysAny } from "@/lib/generate/rules/text";
 import type { SiteProfile } from "../types";
-import { purposeCounts } from "../types";
 import {
   BUSINESS_LISTS,
   type BusinessEdits,
@@ -33,12 +32,10 @@ import {
  * **Declared here rather than imported from `@/lib/market/questions/profile` on purpose.** That
  * module reaches the language-model seam, and a `import type` from it is still an edge in the
  * module graph that `tests/app/overview/page.test.tsx`'s guard counts — the Overview's own screen
- * was broken that way once. Settings has no business reaching the model either. Four fields, and
- * the reader that fills them (`../../../app/(account)/app/settings/ business-store.ts`) takes them
- * off the stored report blob. */
+ * was broken that way once. Settings has no business reaching the model either. Three fields,
+ * and `./confirmed.ts` fills them off the market in force. */
 export interface MarketReading {
   readonly job: string;
-  readonly offeringType: string;
   readonly audienceTerms: readonly string[];
   readonly vocabulary: readonly string[];
 }
@@ -90,10 +87,6 @@ function derivedList(
       return clean(market?.audienceTerms ?? []);
     case "vocabulary":
       return unique(clean([...(profile?.voice?.vocabulary ?? []), ...(market?.vocabulary ?? [])]));
-    case "claimsToKeep":
-      return clean(profile?.voice?.claimsToKeep ?? []);
-    case "claimsToAvoid":
-      return clean(profile?.voice?.claimsToAvoid ?? []);
   }
 }
 
@@ -108,7 +101,7 @@ function stated(value: string | null | undefined): string | null {
  * The confirmed profile: the derived reading with the customer's decisions
  * over it.
  *
- * Three rules:
+ * Two rules:
  *
  *   1. **A removed item stays removed.** It is subtracted from the derived
  *      list every time this runs, so no refresh can restore it.
@@ -117,9 +110,6 @@ function stated(value: string | null | undefined): string | null {
  *      that the crawl later reads off the site too is one item, not two —
  *      matched case-insensitively, and shown as the site's, because by then
  *      the site does say it.
- *   3. **A new finding is a suggestion.** A derived item the customer has
- *      never been shown (`seen`) is marked `isNew`, so Monday's additions
- *      arrive visible rather than folded into a list they curated.
  */
 export function confirmedProfile(a: {
   profile: SiteProfile | null;
@@ -131,26 +121,17 @@ export function confirmedProfile(a: {
   const lists = Object.fromEntries(
     BUSINESS_LISTS.map((list) => {
       const removed = takenOut(edits.removed[list]);
-      const seen = new Set(clean(edits.seen[list] ?? []).map((v) => v.toLocaleLowerCase()));
       const derived = derivedList(list, profile, market).filter((text) => !removed(text));
       const derivedKeys = new Set(derived.map((text) => text.toLocaleLowerCase()));
 
-      const fromSite: BusinessItem[] = derived.map((text) => ({
-        text,
-        source: "site",
-        // Rule 3. A profile that has never been read has no `seen` list and
-        // no customer decisions either; marking its every item as new would
-        // greet a first-time reader with a screen of suggestions, so newness
-        // only exists once they have been shown something.
-        isNew: seen.size > 0 && !seen.has(text.toLocaleLowerCase()),
-      }));
+      const fromSite: BusinessItem[] = derived.map((text) => ({ text, source: "site" }));
 
       // Rule 2, and its one subtlety: an added item the site now states
       // itself is already above, so it is not repeated here.
       const ours: BusinessItem[] = clean(edits.added[list] ?? [])
         .filter((text) => !removed(text))
         .filter((text) => !derivedKeys.has(text.toLocaleLowerCase()))
-        .map((text) => ({ text, source: "yours", isNew: false }));
+        .map((text) => ({ text, source: "yours" }));
 
       return [list, [...fromSite, ...ours]] as const;
     })
@@ -167,30 +148,10 @@ export function confirmedProfile(a: {
 
   return {
     job,
-    offeringType: stated(market?.offeringType),
-    tone: stated(profile?.voice?.tone),
-    person: stated(profile?.voice?.person),
     lists,
-    purposes: purposeCounts(profile?.inventory ?? []),
     pagesRead: profile === null ? null : profile.pagesRead,
     readAt: profile === null ? null : profile.refreshedAt,
   };
-}
-
-/** Whether the confirmed profile says anything at all.
- *
- * A site whose crawl has not run and whose market has not been measured has every field empty, and
- * the screen states *that* — one written line — in place of nine empty groups. Never a placeholder
- * for a field the crawl does not have. */
-export function profileIsEmpty(p: BusinessProfile): boolean {
-  return (
-    p.job === null &&
-    p.offeringType === null &&
-    p.tone === null &&
-    p.person === null &&
-    p.purposes.length === 0 &&
-    BUSINESS_LISTS.every((list) => p.lists[list].length === 0)
-  );
 }
 
 /**
@@ -229,21 +190,4 @@ export function quotableFacts(a: {
     });
   }
   return out;
-}
-
-/** Every derived item of every list, as the `seen` record to store.
- *
- *  Written on every edit, which is what keeps rule 3 honest: the customer
- *  has just been shown this screen, so everything on it has been in front of
- *  them, and only what arrives *after* is new. Taken from the derived
- *  reading and not from the confirmed one — a removed item is still an item
- *  they have seen, and leaving it out would make it new again if the crawl
- *  read it twice. */
-export function seenNow(a: {
-  profile: SiteProfile | null;
-  market: MarketReading | null;
-}): Record<BusinessList, string[]> {
-  return Object.fromEntries(
-    BUSINESS_LISTS.map((list) => [list, derivedList(list, a.profile, a.market)] as const)
-  ) as Record<BusinessList, string[]>;
 }

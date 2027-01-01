@@ -93,7 +93,7 @@ describe("issue 1408 — the row keeps what the vendor billed beside what we est
 
   it("the owner's digest names a source billed over what its calls reserve, though each row is ledgered at the bill", () => {
     const billed = [{ source: "serp", reserved_cents: "0.2000", billed_cents: "0.4000" }, { source: "labs", reserved_cents: "1.8000", billed_cents: "1.8000" }];
-    const week = costWeek({ weekStart: "2026-12-14", scans: [{ domain: "bakery.example", tier: "weekly", smoke: null, cost_cents: 2.2 }], drafts: [], domains: new Map(), totalCents: 2.2, billed });
+    const week = costWeek({ weekStart: "2026-12-14", scans: [{ domain: "bakery.example", tier: "weekly", cost_cents: 2.2 }], drafts: [], domains: new Map(), totalCents: 2.2, billed });
     expect(week?.drift?.sources).toEqual([{ source: "serp", billedCents: 0.4, estimatedCents: 0.2 }]);
   });
 

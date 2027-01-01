@@ -17,7 +17,7 @@ export interface DocumentParts {
   /** The line for a mail with nothing to report or an unmeasured week; `null` otherwise. */
   wholeMailLine: string | null;
   /** S20's footer: the reason, the stop control, then wordmark · imprint.
-   *  `reason` is `null` on the kinds `tests/mail/shell/footer.test.ts` names; `imprint` until it is written. */
+   *  `reason` is `null` where the template names none; `imprint` until it is written. */
   reason: string | null;
   imprint: string | null;
   /** The stop control, labelled by its mechanism in `compose.ts`, never by a template. */

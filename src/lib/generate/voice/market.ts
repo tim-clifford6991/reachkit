@@ -9,9 +9,8 @@
 // Plain data and a pure projection: the read is the caller's
 // (`@/lib/market/infer/stored`).
 import { borneOut, spoken, unsearched } from "@/lib/market/infer/terms";
-import type { MarketConclusion, StoredMarket } from "@/lib/market/infer/types";
+import type { StoredMarket } from "@/lib/market/infer/types";
 import type { StoredReport } from "@/lib/scan/report";
-import type { MarketReading } from "@/lib/site-profile/business/confirm";
 
 /** The caps a prompt holds the market to — a founder cannot lengthen it. */
 const MARKET_PROMPT = { rivals: 5, notOurMarket: 6, chars: 200 } as const;
@@ -114,11 +113,4 @@ export function siteWritingMarket(site: { category: string | null; rivals: reado
     founderBuyer: founder.buyers,
     founderJob: founder.job,
   });
-}
-
-/** The market reading the writer's profile is made of: the job and the buyer of the market in force, as the report's own are not kept current. */
-export function readingInForce(reading: MarketReading | null, current: MarketConclusion | null, founderBuyer: string | null): MarketReading | null {
-  if (current === null) return reading;
-  const buyer = bounded(founderBuyer ?? "") ?? borneOut(current, "buyer");
-  return { offeringType: reading?.offeringType ?? "", vocabulary: reading?.vocabulary ?? [], job: borneOut(current, "job"), audienceTerms: buyer === "" ? [] : [buyer] };
 }

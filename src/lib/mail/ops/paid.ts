@@ -15,4 +15,4 @@ export async function reportPaid(a: { place: number | null; subscriptionId: stri
 }
 
 /** Named by the id Stripe finds them by. Once a customer and day: Stripe sends one change as several events, at the same moment. */
-export const reportCustomer = (what: "cancelled" | "card-failed", customerId: string): Promise<void> => tellOnce(what, customerId, () => tellOwner(what, [customerId]));
+export const reportCustomer = (what: "cancelled" | "card-failed", customerId: string): Promise<boolean> => tellOnce(what, customerId, () => tellOwner(what, [customerId]));

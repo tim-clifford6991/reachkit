@@ -202,7 +202,7 @@ function holds(requirement: PackRequirement, pack: Omit<ContextPack, "missing">,
       if (now === null) return false;
       if (previousResearch === null) return true;
       const named = (m: PackMeasurements) => m.questions.filter((question) => question.namesBusiness).length;
-      return now.measuredAt > previousResearch.measuredAt && (now.score !== previousResearch.score || named(now) !== named(previousResearch));
+      return now.measuredAt > previousResearch.measuredAt && named(now) !== named(previousResearch);
     }
     case "recent_results":
       return new Set(pack.claims.filter((claim) => claim.kind === "recent").map((claim) => claim.url)).size >= requirement.min;

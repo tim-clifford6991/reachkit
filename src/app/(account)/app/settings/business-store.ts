@@ -1,7 +1,7 @@
 // The reads behind Your Business and Settings › Market.
 //
 // Three of them are not this screen's: the derived reading (`site_profiles`, keyed by domain), the
-// market reading (the newest deep report's own `market.profile`) and the customer's corrections
+// market reading (the market in force, `sites.market`) and the customer's corrections
 // (`site_profile_edits`, keyed by site) are the confirmed business profile itself, and they are
 // read by `@/lib/site-profile/business/confirmed` for **both** screens that edit it — this one and
 // setup's step two. What is added here is the fourth: the passages a brief may quote, which only
@@ -11,7 +11,7 @@
 // applies the decisions, and this file fetches.
 //
 // **Each read fails alone**: a site whose market has never been measured
-// has no report; one whose crawl has not run has no profile; and the
+// has no job; one whose crawl has not run has no profile; and the
 // passages are their own panel read, so a slow parse blanks only their card.
 import type { AppAccount } from "../_session/account";
 import type { SiteProfile } from "@/lib/site-profile/types";

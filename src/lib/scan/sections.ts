@@ -1,6 +1,6 @@
 // BUILD §4.1: the screen's sections, built from the engine's own values, kept out of `store.ts` (a plain copy) and `run.ts` (an ordering of calls).
 // Nothing here measures: it re-shapes, filters and labels, and a missing input is `null` or an empty list, never a zero.
-import { AI_READER_AGENTS, AI_TRAINING_CRAWLERS, TRACKED_QUESTIONS_MAX } from "@/lib/config/constants";
+import { type AI_READER_AGENTS, AI_TRAINING_CRAWLERS, TRACKED_QUESTIONS_MAX } from "@/lib/config/constants";
 import { addressesOf, domainOf, ownOf, type Own } from "@/lib/host";
 import {
   cellForAnswer,
@@ -19,7 +19,6 @@ import type { AccessRules } from "@/lib/egress/types";
 import { measured, type Measured } from "@/lib/measure/measured";
 import { CONSOLE_READ } from "@/lib/measure/page-reading";
 import { outcomeOf } from "@/lib/measure/partition";
-import type { Verdict } from "@/lib/measure/verdict";
 import { isPlaceholder } from "@/lib/measure/placeholder";
 import { copy } from "@/lib/presentation/copy";
 import { fromStored } from "@/lib/presentation/generated";
@@ -54,11 +53,7 @@ export function accessRulesOf({ origin, absent, disallowsAll, disallowedAgents }
 export function blockedAgentsOf(
   robots: Measured<AccessRules>
 ): readonly (typeof AI_READER_AGENTS)[number][] {
-  if (robots.kind === "unmeasured") return [];
-  const policy = robots.value;
-  if (policy.absent) return [];
-  if (policy.disallowsAll) return [...AI_READER_AGENTS];
-  return AI_READER_AGENTS.filter((token) => policy.disallowedAgents[token] === true);
+  return robots.kind === "unmeasured" ? [] : blockedAgents(robots.value);
 }
 
 /** The training crawlers the access rules turn away by name: a founder's choice, shown and never counted. A blanket `Disallow` names nobody. */
@@ -351,11 +346,11 @@ export function answerQuoteOf(
   return null;
 }
 
-/** Whether a section or a factor of a stored report is missing. The twelve are a battery, not a section: they miss only when none was measured.
+/** Whether a section of a stored report is missing. The twelve are a battery, not a section: they miss only when none was measured.
  *  The late reads decide a stored pass's status again with this. */
 export function sectionMissingOf(
-  r: Pick<StoredReport, "ownRanked" | "market" | "questions" | "serps"> & { aiAnswers: unknown; presence: unknown; verdict: Pick<Verdict, "missing"> }
+  r: Pick<StoredReport, "onPage" | "ownRanked" | "market" | "questions" | "serps"> & { aiAnswers: unknown; presence: unknown }
 ): boolean {
   const noQuestionMeasured = r.serps.length > 0 && r.serps.every((serp) => serp.kind === "unmeasured");
-  return r.aiAnswers === null || r.presence === null || r.verdict.missing.length > 0 || !outcomeOf(r.ownRanked).read || r.market.kind === "unmeasured" || r.questions.kind === "unmeasured" || noQuestionMeasured;
+  return r.aiAnswers === null || r.presence === null || r.onPage.kind === "unmeasured" || !outcomeOf(r.ownRanked).read || r.market.kind === "unmeasured" || r.questions.kind === "unmeasured" || noQuestionMeasured;
 }
