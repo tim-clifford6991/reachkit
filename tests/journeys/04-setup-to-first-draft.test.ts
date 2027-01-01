@@ -406,7 +406,7 @@ beforeEach(() => {
     // exactly what `rankOpen` refuses to produce.
     profile: PROFILE_ANSWER,
   });
-  setOpportunityStore(opportunityMemoryStore(opportunities));
+  setOpportunityStore({ ...opportunityMemoryStore(opportunities), currentReport: async () => (scanRows.at(-1)?.report ?? null) as never });
   setBillingStore(payingStore(() => true, supabaseBillingStore()));
 
   // Step 2's own outcome, as a value: the founder followed their sign-in

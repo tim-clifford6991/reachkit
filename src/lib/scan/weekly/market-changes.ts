@@ -4,7 +4,7 @@
 // and the judgement holds it to be in the market; each is read for claims, so nothing is
 // speculated. The week's row is inserted before any spend, so a second run of the week buys
 // nothing.
-import { CACHE_WINDOWS_D, RESEARCH } from "@/lib/config/constants";
+import { CACHE_WINDOWS_D, RESEARCH, WEEK_AFTER_C } from "@/lib/config/constants";
 import { withCostContext, type CostContext } from "@/lib/costs";
 import { DRAFT_POLICY_VERSION } from "@/lib/generate/cost";
 import { readClaims } from "@/lib/generate/pipeline/claims-read";
@@ -194,7 +194,7 @@ async function recordWeek(a: { scanId: string; siteId: string; weekStart: string
   if (site === null || report === null) return null;
   const market = siteWritingMarket({ category: site.category, rivals: site.competitors, market: site.stored }, report);
   const notOurs = new Set([site.domain, ...site.competitors, ...market.concluded.map((rival) => rival.domain)].flatMap((host) => registrableDomain(host) ?? []));
-  const found = await withCostContext({ scanId: a.scanId, cap: "WEEK", policyVersion: DRAFT_POLICY_VERSION, rollUp: "none", activity: "weekly" }, (c) =>
+  const found = await withCostContext({ scanId: a.scanId, cap: "WEEK", policyVersion: DRAFT_POLICY_VERSION, rollUp: "none", activity: "weekly", holdBackCents: WEEK_AFTER_C }, (c) =>
     buyMarketChanges(c, { siteId: a.siteId, locale, terms: newsQueries(site.stored, market.category), notOurs, market, today: a.now })
   );
   return storeWeek(a, found);

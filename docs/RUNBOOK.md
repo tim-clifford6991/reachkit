@@ -596,9 +596,9 @@ Per-stage *timing* is `sites.setup_stage_times`, one instant per stage, written 
 1. the job line — `{"event":"job","jobId":"weekly/refresh","outcome":…}`: `ran`, or `degraded` naming the
    step it stopped at;
 2. the supply row — `select read from ops_events where kind = 'supply_pass' and code = '<scan id>'`:
-   `{ tier, added, derived, sources, have, short, dry, unworded, topUp }`. `have` is the writable
+   `{ tier, added, derived, sources, have, short, dry, unworded }`. `have` is the writable
    days out of `PLAN_DEPTH` (a week of seven and three spares); below it, the evidence and the
-   stored questions ran out first, and `sources` and `topUp` say which ran dry. The week
+   stored questions ran out first, and `sources` says which ran dry. The week
    itself is committed at the end of that pass (`{"event":"week_planned",…}`) and, after that,
    every Monday;
 3. `sites.setup_released_reason` — `completed`, `degraded`, `failed` or `deadline`;
@@ -661,7 +661,7 @@ It costs 0¢ and reaches neither production nor a vendor. It prints the measured
 stored one is no longer measured, the rivals with any left out or waiting, the sizings, the cost
 against the stored pass, the checks, the topics and the prompts, and exits 0 when the acceptance
 list holds. A stored weekly pass runs production's own step after the report (`finishWeekly`): the
-topics and their top-up, the rivals' monthly re-check where it is due, and the health checks.
+topics, the rivals' monthly re-check where it is due, and the health checks.
 
 The pass is read from `scripts/pass/snapshot/<first 8 of the scan id>.json`. To add one, run the
 statement in `scripts/pass/export.sql` through the Supabase connector, read-only, in the checked

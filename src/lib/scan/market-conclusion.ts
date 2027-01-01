@@ -117,11 +117,9 @@ function sameArea(a: ServingArea | undefined, b: ServingArea | undefined): boole
   return JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 }
 
-/** A market concluded where none stood asks its own questions and scores the open topics again: the ones held were chosen for the market before it. */
+/** A market concluded where none stood asks its own questions; the topics judged for the market before it are judged again by the week's one judgement, which reads when it was adopted. */
 async function startOver(siteId: string, at: Date): Promise<void> {
-  const [{ restartPromptSet }, { opportunityStore }] = await Promise.all([import("@/lib/market/prompts/store"), import("@/lib/opportunities/store")]);
-  await restartPromptSet(siteId, at);
-  await opportunityStore().rejudgeOpen?.(siteId);
+  await (await import("@/lib/market/prompts/store")).restartPromptSet(siteId, at);
 }
 
 /**

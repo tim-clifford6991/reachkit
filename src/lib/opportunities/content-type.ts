@@ -1,7 +1,7 @@
 // SPEC §7 — the content types, read off what the row stores, so no model decides one. An update is `ASSET_KIND_OF`'s; a
 // hot page is current insights; then an offering shape, the search's first shape below, a rising search, the type's own.
+import { RISING_QUARTERLY_PCT } from "@/lib/config/constants";
 import { SHAPES } from "@/lib/locale/language";
-import { isRising } from "./rank/points";
 import { ASSET_KIND_OF, isRetarget, type Opportunity, type OpportunityType } from "./types";
 
 export type ContentType = "listicle" | "how_to" | "documentation" | "research" | "qa" | "insights" | "update" | "offering";
@@ -56,6 +56,14 @@ export function explainsTopic(o: Parameters<typeof comparesIdeas>[0]): boolean {
   if (comparesIdeas(o) || (SHAPES.methods.test(text) && !SHAPES.comparison.test(text) && !SHAPES.howTo.test(text))) return true;
   // A price alone makes a row's source `product`: what a thing costs is the market's, not the site's documentation.
   return DOCUMENTATION_SHAPES.test(text) && !OTHER_SHAPES.some((shape) => shape.test(text)) && (o.source !== "product" || SHAPES.price.test(text));
+}
+
+/** A search up by `RISING_QUARTERLY_PCT` or more on the quarter, or a question first seen this week. Stored jsonb: a
+ *  missing field is not rising. */
+export function isRising(evidence: Opportunity["evidence"] | null | undefined): boolean {
+  if (evidence?.family !== "write" && evidence?.family !== "earn") return false;
+  const quarterly = evidence.trend?.quarterly;
+  return (typeof quarterly === "number" && quarterly >= RISING_QUARTERLY_PCT) || (evidence.family === "write" && evidence.askedBeside?.newSince != null);
 }
 
 /** `null` only for an `unblock`, which publishes no asset. A live page rewritten for a new search

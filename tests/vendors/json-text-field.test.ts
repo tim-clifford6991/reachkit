@@ -16,11 +16,11 @@ it.each([
   [{ scores: '[{"i":"zero"}]', strongest: "[0]" }, { kind: "unmeasured", reason: "undeterminable" }],
 ])("answer %j", async (answer, want) => {
   const log = vi.spyOn(console, "log").mockImplementation(() => {});
-  createMock.mockReset().mockResolvedValue(toolUseMessage(answer, 100, 50, "topic-fit"));
+  createMock.mockReset().mockResolvedValue(toolUseMessage(answer, 100, 50, "topic-judge"));
   const [fake, rows] = [fakeCostContext(), [] as unknown[]];
   const record = fake.ctx.recordFetch.bind(fake.ctx);
   fake.ctx.recordFetch = async (call) => { const r = await record(call); if ("payload" in r) rows.push(r.payload); return r; };
-  expect(await llm(fake.ctx, { site: "topic-fit", tier: "sonnet", input: {}, schema })).toMatchObject(want);
+  expect(await llm(fake.ctx, { site: "topic-judge", tier: "sonnet", input: {}, schema })).toMatchObject(want);
   expect(createMock).toHaveBeenCalledTimes(1);
   if (want.kind === "measured") expect([rows[0], JSON.parse(String(log.mock.calls.at(-1)?.[0]))]).toMatchObject([{ coerced: ["scores", "strongest"] }, { coerced: ["scores", "strongest"] }]);
   else expect(rows[0]).not.toHaveProperty("coerced");

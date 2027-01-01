@@ -1,7 +1,7 @@
 // The Write targets a report measured, best first (SPEC §2): what its buyers are read from, and whether a page a report was stored with still stands.
 //
 // The candidates are `writeCandidates`', the same derivation the paid engine plans from. A search that is only a rival's brand or own price
-// comes last, then the owner's Write type order (`comparePrecedence`), the search's right-sized band and §7's points. A report that sized no
+// comes last, then the owner's Write type order (`comparePrecedence`), the search's right-sized band and how often it is searched. A report that sized no
 // rival takes the demand band, the search against the site's own footprint.
 import { ownOf } from "@/lib/host";
 import { localTo } from "@/lib/market/questions/measured";
@@ -13,7 +13,6 @@ import type { Candidate } from "./derive/candidate";
 import { rivalBrandOnly, rivalPriceOf } from "./derive/topics";
 import { holderOf, sourceReadingOf, writeCandidates } from "./derive/write";
 import { OUTSIZED, type Winnability } from "./types";
-import { pointsOf, volumeOrder } from "./rank/points";
 import { demandBand } from "./winnability/band";
 import { ownSizeOf, proofOf } from "./winnability/bars";
 import { rankedCountsFromSizes } from "./winnability/counts";
@@ -45,16 +44,14 @@ export function rankedFreePages(report: Omit<StoredReport, "freePage">): Candida
       // A keyword page over a top ten no one sized is not offered, nor is an outsized search.
       const unsized = candidate.evidence.family === "write" && candidate.evidence.target?.topTen?.kind === "unmeasured";
       const band: Winnability = unsized && candidate.type === "keyword_page" ? OUTSIZED : sized || candidate.fitBand === OUTSIZED ? (candidate.fitBand ?? OUTSIZED) : demandBand({ volume: volumeOf(candidate), proven: proofOf(report) });
-      const { points } = pointsOf(candidate);
-      return { candidate, band, points, rival: rivalsOnly(candidate.targetQuery) };
+      return { candidate, band, rival: rivalsOnly(candidate.targetQuery) };
     })
     .filter((entry) => entry.band !== "not-yet")
     .sort(
       (a, b) =>
         a.rival - b.rival || comparePrecedence(a.candidate, b.candidate) ||
         BAND_ORDER[a.band] - BAND_ORDER[b.band] ||
-        b.points - a.points ||
-        volumeOrder(b.candidate) - volumeOrder(a.candidate)
+        volumeOf(b.candidate) - volumeOf(a.candidate)
     );
 
   return ranked.map((entry) => entry.candidate);

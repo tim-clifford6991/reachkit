@@ -113,7 +113,10 @@ export async function findWeekSources(a: { siteId: string; scanId: string; now: 
       const { type, own } = await dayTypes(a.siteId, o, a.now);
       if (type === null || !TEMPLATES[researchedAs(type, own)].research || cost.capHit()) return 0;
       const found = await topicSources(cost, { siteId: a.siteId, site, o, as: researchedAs(type, own), locale, writingFor, day: null, waitMs: a.waitMs });
-      return "waiting" in found && found.lost !== true ? found.waiting : 0;
+      if ("waiting" in found) return found.lost === true ? 0 : found.waiting;
+      // The mail and This Week show the title the page will have.
+      if (found.broadened === true && found.title !== undefined) await opportunityStore().setEvidence(o.id, o.evidence, found.title);
+      return 0;
     }));
     return left.reduce((sum, each) => sum + each, 0);
   });
@@ -250,7 +253,7 @@ export async function researchHeld(siteId: string, rows: readonly WeekRow[], now
 
 // The Monday commit's research (SPEC §7 *The week is committed on Monday*), a job step each: each of the week's best rows'
 // own target SERP on the normal queue from the week's one sum, `CAPS.WEEK_C`, then the rows checked a batch a step from free reads.
-export type WeekRow = Pick<OpportunityRow, "id" | "target_query"> & { topUp?: boolean };
+export type WeekRow = Pick<OpportunityRow, "id" | "target_query">;
 export type Checks = [string, ResearchRead | null][];
 const weekCost = <T>(scanId: string, body: (cost: CostContext) => Promise<T>): Promise<T> =>
   withCostContext({ scanId, cap: "WEEK", policyVersion: DRAFT_POLICY_VERSION, rollUp: "none", activity: "weekly" }, body);

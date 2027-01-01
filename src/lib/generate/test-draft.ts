@@ -30,8 +30,6 @@ async function write(a: { siteId: string; publishDate: string; now: Date }, test
   const { decideDayPage, generateDayPage } = await import(".");
   const { askDayResearch } = await import("./research-queue");
   const day = { siteId: a.siteId, publishDate: a.publishDate, now: a.now };
-  // As the date's run does, the week is titled first, so the page's own searches exist before its research is asked.
-  await testing("titles", async () => (await import("@/lib/scan/weekly/titles")).titleWeek(a.siteId));
   const decided = await testing("select", () => decideDayPage(day));
   if (!decided.ok) return { outcome: decided.because, draftId: null };
   const research = { ...day, opportunityId: decided.opportunityId };

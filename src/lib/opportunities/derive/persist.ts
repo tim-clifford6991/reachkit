@@ -14,8 +14,10 @@ import { readOpportunity, type OpportunityInsert } from "../row";
 import { opportunityStore } from "../store";
 import { pageTypeOf } from "../page-type";
 import type { Opportunity } from "../types";
-import type { ClusteredCandidate } from "../cluster";
 import type { Candidate } from "./candidate";
+
+/** A candidate with its words' key, which the database keeps one open topic for. */
+type ClusteredCandidate = Candidate & Pick<Opportunity, "clusterKey" | "absorbedQueries">;
 
 export function insertFor(candidate: Candidate | ClusteredCandidate): OpportunityInsert {
   return {
@@ -44,7 +46,6 @@ export function insertFor(candidate: Candidate | ClusteredCandidate): Opportunit
     source: candidate.source ?? null,
     // SPEC §7: written last, after the type was refined, so the page's type is the stored row's own.
     page_type: pageTypeOf(candidate),
-    // SPEC §6: the parent topic and the siblings it absorbed, where the collapse gave the row one.
     ...("clusterKey" in candidate
       ? { cluster_key: candidate.clusterKey, absorbed_queries: candidate.absorbedQueries }
       : {}),

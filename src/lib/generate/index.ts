@@ -24,7 +24,7 @@
 //     topic's;
 //   * a short pack writes the planned page with what it holds.
 import { isTestCustomer } from "@/lib/test-customer/mark";
-import { committedWeek, plannedTopic } from "@/lib/opportunities/plan";
+import { plannedTopic } from "@/lib/opportunities/plan";
 import {
   opportunityById,
   pageForDay,
@@ -37,7 +37,7 @@ import type { CostContext } from "@/lib/costs";
 import { MAX_AUTOMATIC_ATTEMPTS, PIPELINE } from "@/lib/config/constants";
 import { opportunityStore } from "@/lib/opportunities/store";
 import { pageTypeOf } from "@/lib/opportunities/page-type";
-import { heldByOlder, isNewPage, liveStanding, repeatsLivePage, type LiveAnswer } from "@/lib/opportunities/derive/same-question";
+import { isNewPage, liveStanding, repeatsLivePage, type LiveAnswer } from "@/lib/opportunities/derive/same-question";
 import { intentFor } from "@/lib/opportunities/intent";
 import { GAVE_UP, openDayCost } from "./cost";
 import { readRecordedRules, stops } from "./record";
@@ -134,16 +134,8 @@ export async function decideDayPage(a: { siteId: string; publishDate: string; no
     unread ||= asked.answer === "unread";
     return asked.answer;
   };
-  // Before the pick, which would pass these over; it reads readiness again, so one freed here is taken.
-  const week = asks ? await committedWeek(a.siteId) : { days: [], spares: [] };
-  for (const topic of [...week.days.flatMap((day) => (day.date === a.publishDate ? [day.opportunity] : [])), ...week.spares]) {
-    if (topic.family === "fix" || passed.includes(topic.id) || (!topic.ready && topic.unreadyReason !== "destination_cannot_address")) continue;
-    if (heldByOlder(topic).length > 0) {
-      if ((await answerOf(topic)) === "apart") break;
-    } else if (topic.ready) break;
-  }
   for (;;) {
-    const next = inTest() ? (await plannedTopic(a.siteId, a.publishDate, a.now)).topic : await pageForDay(a.siteId, a.publishDate, a.now, passed);
+    const next = inTest() ? (await plannedTopic(a.siteId, a.publishDate)).topic : await pageForDay(a.siteId, a.publishDate, a.now, passed);
     if (next === null || late()) return { ok: false, because: unread ? "unread" : "no_opportunity" };
     const answer = asks && isNewPage(next) ? await answerOf(next) : "apart";
     if (answer === "apart") return { ok: true, opportunityId: next.id, cents };

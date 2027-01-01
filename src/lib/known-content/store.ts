@@ -1,6 +1,6 @@
 // SPEC §7 — the known-content index's rows.
 //
-// Three reads and one write, and every one of them takes a site id: nothing
+// Two reads and one write, and every one of them takes a site id: nothing
 // in this file can reach another customer's pages, which is the property the
 // whole index rests on.
 //
@@ -8,18 +8,9 @@
 //                       refresh is the same fact re-read, not a second fact:
 //                       a page deleted on the customer's site must leave the
 //                       index, so the rows the refresh did not see go.
-//   `readKnownContent`  the site's whole index, for the readers that do no
-//                       matching — the link candidates and the count.
-//   `nearKnownContent`  the rows worth scoring against one planned topic,
-//                       narrowed by the database's own full-text and trigram
-//                       indexes (`known_content_near`).
-//
-// **Nothing here scores and nothing here decides.** The threshold lives in
-// `KNOWN_CONTENT.COVERED_MIN` and the measure in `./similarity.ts`; this file
-// moves rows. That is what lets the whole net-new rule be asserted with no
-// database at all.
+//   `readKnownContent`  the site's whole index, for the link candidates and
+//                       the count.
 import { dbAdmin, type TablesInsert } from "@/lib/db";
-import { KNOWN_CONTENT } from "@/lib/config/constants";
 import type { KnownPage, KnownSource } from "./types";
 
 interface KnownRow {
@@ -117,25 +108,6 @@ export async function readKnownContent(siteId: string): Promise<KnownPage[]> {
     .eq("site_id", siteId)
     .order("published_at", { ascending: false, nullsFirst: false });
   if (error) throw new Error(`known content: reading ${siteId}: ${error.message}`);
-  return (data ?? []).map(pageOf).filter((page): page is KnownPage => page !== null);
-}
-
-/**
- * The rows worth scoring against one planned topic.
- *
- * The narrowing is the database's — full text for a shared word, trigram for
- * a title spelled almost the same — and the scoring is the caller's. An
- * empty query narrows to nothing rather than to everything: a planned page
- * with no topic is not a repeat of every page the site has.
- */
-export async function nearKnownContent(a: { siteId: string; query: string }): Promise<KnownPage[]> {
-  if (a.query.trim() === "") return [];
-  const { data, error } = await dbAdmin().rpc("known_content_near", {
-    p_site_id: a.siteId,
-    p_query: a.query,
-    p_limit: KNOWN_CONTENT.NEAR_ROWS,
-  });
-  if (error) throw new Error(`known content: matching ${a.siteId}: ${error.message}`);
   return (data ?? []).map(pageOf).filter((page): page is KnownPage => page !== null);
 }
 

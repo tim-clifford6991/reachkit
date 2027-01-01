@@ -1,8 +1,7 @@
 // SPEC §7 — "Known content", as the rest of the product reaches it.
 //
-// One façade over the four parts: the index's rows (`store.ts`), what the
-// two sources say (`refresh.ts`), how close two topics are
-// (`similarity.ts`) and whether one is already covered (`match.ts`).
+// One façade over the index's rows (`store.ts`) and what the two sources say
+// (`refresh.ts`).
 //
 // **Every import below the façade is made at the call.** The store reaches
 // `@/lib/db`, which parses environment bindings the moment it is evaluated, and the derivation and
@@ -19,13 +18,6 @@ export { type KnownRefresh } from "./refresh";
 export async function knownContentFor(siteId: string): Promise<KnownPage[]> {
   const { readKnownContent } = await import("./store");
   return readKnownContent(siteId);
-}
-
-/** The rows worth scoring against one planned topic — the database's own
- *  narrowing (full text, then trigram). */
-export async function knownContentNear(a: { siteId: string; query: string }): Promise<KnownPage[]> {
-  const { nearKnownContent } = await import("./store");
-  return nearKnownContent(a);
 }
 
 /**

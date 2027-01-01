@@ -108,7 +108,7 @@ export function envelope(result: unknown): unknown {
 
 /** Anthropic's SDK client for a scan: the profile of the home page, the
  *  question phrasing (as the vendor answers under a forced tool, issue
- *  512) and the fit judgement. Every input is recorded in `calls`. */
+ *  512) and the week's judgement. Every input is recorded in `calls`. */
 export function anthropicForScan(a: { profile: object; calls: string[] }) {
   class FakeAnthropic {
     messages = {
@@ -119,9 +119,9 @@ export function anthropicForScan(a: { profile: object; calls: string[] }) {
           return { content: [{ type: "text", text: JSON.stringify(a.profile) }], usage: { input_tokens: 900, output_tokens: 220 } };
         }
         const { toolUseMessage } = await import("../llm/fixtures");
-        // The fit judgement scores every search it is shown, naming the first knowledge passage.
-        const fit = JSON.parse(input) as { task?: string; searches?: { i: number }[] };
-        if (fit.task?.startsWith("Score each search's business fit")) return toolUseMessage({ scores: fit.searches!.map(({ i }) => ({ i, fit: 3, fact: 0, angles: [] })) }, 900, 220, "topic-fit");
+        // The week's judgement keeps every topic it is shown, in the order shown.
+        const topics = (JSON.parse(input) as { topics?: { i: number }[] }).topics;
+        if (topics !== undefined) return toolUseMessage({ order: topics.map(({ i }) => i), pages: [], repeats: [], not_ours: [], missing: [] }, 900, 220, "topic-judge");
         const keywords = (JSON.parse(input) as { keywords: { id: string; keyword: string }[] }).keywords;
         return toolUseMessage(
           { questions: keywords.map((row) => ({ id: row.id, text: `What's the best ${row.keyword}?` })) },

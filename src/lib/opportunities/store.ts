@@ -2,24 +2,20 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import { readingOf } from "@/lib/measure/page-reading";
 import { reportOrNone, siteScan, type StoredReport } from "@/lib/scan/report";
-import { linkBackOf, type Evidence, type Opportunity, type OpportunityType, type PlanReason } from "./types";
+import { linkBackOf, type Evidence, type Opportunity, type PlanReason } from "./types";
 import { REPLACED } from "@/lib/publish/destinations/hosted/moved";
 import { DAY_MS, siteZone } from "@/lib/scan/weekly/week";
-import { dbAdmin, type Json, type TablesInsert, type TablesUpdate } from "@/lib/db";
+import { dbAdmin, type Json, type TablesInsert } from "@/lib/db";
 import { everyRow } from "@/lib/db/rows";
 import { moveRow, supplyChanged, updateRow } from "./client";
 import { topTenRowsOf, topTensOf } from "./cluster";
-import type { OpportunityStore } from "./port";
-import type { JudgedVersion } from "./rank/kinds";
+import type { JudgedVersion, OpportunityStore } from "./port";
 import { fell } from "./verdicts/verdict";
 import { COLUMNS, dismissedSearchesOf, readOpportunity, storedRow, type OpportunityRow } from "./row";
 
 /** Postgres' unique-violation class. The partial unique index raises it,
  *  and it is the one error this module reports as an outcome. */
 const UNIQUE_VIOLATION = "23505";
-
-/** The passes read for the kinds of buyer asked: every kind a digest holds comes up well inside them. */
-const KINDS_PASSES = 12;
 
 /** The engine's own record as the column takes it: its dates are stored as ISO strings, which `Json` cannot say. */
 const asJson = (record: Evidence | PlanReason) => record as unknown as NonNullable<Json>;
@@ -71,13 +67,6 @@ export function supabaseOpportunityStore(): OpportunityStore {
       const { data, error } = await dbAdmin().from("drafts").select("opportunity_id").eq("site_id", siteId);
       if (error) throw new Error(`opportunities.draftedOpportunityIds: ${error.message}`);
       return new Set((data ?? []).flatMap((draft) => draft.opportunity_id ?? []));
-    },
-
-    async liveOpportunityIds(siteId) {
-      const { data, error } = await dbAdmin().from("publications").select("published_at, drafts(opportunity_id)")
-        .eq("site_id", siteId).not("published_at", "is", null).not("live_url", "is", null).is("unpublished_at", null).order("published_at", { ascending: false });
-      if (error) throw new Error(`opportunities.liveOpportunityIds: ${error.message}`);
-      return new Map((data ?? []).flatMap((page) => (page.drafts?.opportunity_id == null ? [] : [[page.drafts.opportunity_id, new Date(page.published_at)] as const])));
     },
 
     async siteZone(siteId) {
@@ -137,21 +126,10 @@ export function supabaseOpportunityStore(): OpportunityStore {
       });
     },
 
-    async kindsAsked(siteId) {
-      const { opsEvents } = await import("@/lib/ops/events");
-      const passes = await opsEvents("supply_pass", { siteId }, { newest: true, limit: KINDS_PASSES });
-      return passes.reverse().flatMap((pass) => pass.read?.kinds ?? []);
-    },
-
     async dismissedSearches(siteId) {
-      const { opsEvents } = await import("@/lib/ops/events");
-      const [{ data, error }, passes] = await Promise.all([
-        everyRow(() => dbAdmin().from("opportunities").select("id, target_query, volume, stopped, absorbed_queries, business_fit, family, title, subject:evidence->subject, apart:evidence->apart, uncovered:evidence->uncovered").eq("site_id", siteId).eq("status", "dismissed").neq("family", "fix").order("id")),
-        // Each pass's ledger names what it merged and into what; one that cannot be read leaves every topic dismissed.
-        opsEvents("supply_pass", { siteId }).catch(() => []),
-      ]);
+      const { data, error } = await everyRow(() => dbAdmin().from("opportunities").select("id, target_query, stopped, absorbed_queries, business_fit, title").eq("site_id", siteId).eq("status", "dismissed").neq("family", "fix").order("id"));
       if (error) throw new Error(`opportunities.dismissedSearches: ${error.message}`);
-      return dismissedSearchesOf((data ?? []).map(({ subject, apart, uncovered, ...row }) => ({ ...row, evidence: { subject: subject ?? undefined, apart: apart ?? undefined, uncovered: uncovered ?? undefined } })), passes.flatMap((pass) => pass.read ?? []));
+      return dismissedSearchesOf(data ?? []);
     },
 
     setCluster: (opportunityId, clusterKey, absorbedQueries) => updateRow("setCluster", opportunityId, { cluster_key: clusterKey, absorbed_queries: [...absorbedQueries] }),
@@ -188,11 +166,6 @@ export function supabaseOpportunityStore(): OpportunityStore {
 
     setEvidence: (opportunityId, evidence, title) => updateRow("setEvidence", opportunityId, { evidence: asJson(evidence), ...(title === undefined ? {} : { title }) }),
 
-    async rejudgeOpen(siteId) {
-      const { error } = await dbAdmin().from("opportunities").update({ business_fit: null }).eq("site_id", siteId).eq("status", "open").neq("family", "fix");
-      if (error) throw new Error(`opportunities.rejudgeOpen: ${error.message}`);
-    },
-
     setBusinessFit: (opportunityId, fit, source, pageType) => updateRow("setBusinessFit", opportunityId, { business_fit: fit, source, page_type: pageType }),
 
     async marketFor(siteId, a) {
@@ -224,7 +197,7 @@ export function supabaseOpportunityStore(): OpportunityStore {
       for (const entry of entries) {
         const { error } = await dbAdmin()
           .from("opportunities")
-          .update({ plan_place: entry.place, planned_for: entry.plannedFor, plan_write_as: entry.writeAs, plan_reason: asJson(entry.reason), ...(entry.set as unknown as TablesUpdate<"opportunities"> | undefined) })
+          .update({ plan_place: entry.place, planned_for: entry.plannedFor, plan_write_as: entry.writeAs, plan_reason: asJson(entry.reason) })
           .eq("id", entry.opportunityId)
           .eq("site_id", siteId);
         if (error) throw new Error(`opportunities.commitPlan: ${error.message}`);
@@ -244,7 +217,6 @@ export function supabaseOpportunityStore(): OpportunityStore {
       return data?.[0]?.week_start ?? null;
     },
     claimRecommit: async (siteId, date) => (await import("@/lib/ops/events")).claimOpsEvent("week_recommitted", siteId, date, date),
-    footprintOpened: async (siteId) => (await import("@/lib/ops/events")).opsEventHeld("market_footprint", siteId, "open"),
     researchHeld: async (siteId, rows, now) => (await import("@/lib/generate/research-queue")).researchHeld(siteId, rows, now),
     freePageSearch: async (siteId) => (await import("@/lib/mail/leads/store")).freePageSearch(siteId),
     async freePageLive(siteId) {
@@ -254,14 +226,13 @@ export function supabaseOpportunityStore(): OpportunityStore {
       // Under the title it was written with: the customer may have given theirs another.
       return row === undefined ? null : { url: "", publishedAt: new Date(row.created_at), row: readOpportunity(row), title: held.page.title, markdown: held.page.draft.body_md ?? "" };
     },
-    openFootprint: async (siteId, row) => void (await (await import("@/lib/ops/events")).claimOpsEvent("market_footprint", siteId, "open", row)),
 
     setReadiness: (opportunityId, reason) => updateRow("setReadiness", opportunityId, { ready: reason === null, unready_reason: reason }),
 
     async judgedVersions(siteId) {
       const [live, judged] = await Promise.all([
         everyRow(() => dbAdmin().from("publications")
-          .select("id, live_url, published_at, unpublished_at, search_reading, drafts(written_as:meta->>contentType, opportunities(id, type, target_query, evidence))")
+          .select("id, live_url, published_at, unpublished_at, search_reading")
           .eq("site_id", siteId).not("published_at", "is", null).not("live_url", "is", null).or(`unpublished_at.is.null,unpublish_outcome.eq.${REPLACED}`).order("published_at", { ascending: true }).order("id")),
         everyRow(() => dbAdmin().from("page_verdicts").select("id, publication_id, week_start, verdict").eq("site_id", siteId).order("week_start", { ascending: false }).order("id")),
       ]);
@@ -271,9 +242,9 @@ export function supabaseOpportunityStore(): OpportunityStore {
       const latest = new Map<string, JudgedVersion["latest"]>();
       for (const row of judged.data ?? []) if (!latest.has(row.publication_id)) latest.set(row.publication_id, { week: row.week_start, verdict: row.verdict } as JudgedVersion["latest"]);
       const served = new Set((live.data ?? []).flatMap((row) => (row.unpublished_at === null ? [row.live_url] : [])));
-      return (live.data ?? []).flatMap(({ id, live_url: url, published_at: publishedAt, unpublished_at: downAt, search_reading, drafts }) => {
-        const o = drafts?.opportunities, reading = readingOf(search_reading);
-        return o == null || !served.has(url) ? [] : [{ url: url!, opportunityId: o.id, row: { type: o.type as OpportunityType, targetQuery: o.target_query, evidence: o.evidence as Evidence | null }, latest: latest.get(id) ?? null, publishedAt, writtenAs: drafts?.written_as ?? null, ...(downAt === null ? {} : { replaced: true as const }), ...(reading === null ? {} : { fell: fell(reading) !== null }) }];
+      return (live.data ?? []).flatMap(({ id, live_url: url, search_reading }) => {
+        const reading = readingOf(search_reading);
+        return url === null || !served.has(url) ? [] : [{ url, latest: latest.get(id) ?? null, ...(reading === null ? {} : { fell: fell(reading) !== null }) }];
       });
     },
 
@@ -302,17 +273,6 @@ export function supabaseOpportunityStore(): OpportunityStore {
     },
 
     hostedOwnPages: (siteId) => import("@/lib/publish/destinations/hosted/store").then((m) => m.hostedOwnPagesOfSite(siteId)).catch(() => ({ host: "", slugs: [] })),
-
-    async knownContentNear(a) {
-      try {
-        const { knownContentNear } = await import("@/lib/known-content");
-        return await knownContentNear(a);
-      } catch {
-        // Nothing is covered, rather than everything refused: see the
-        // interface's own note.
-        return [];
-      }
-    },
 
     async refreshKnownContent(a) {
       try {

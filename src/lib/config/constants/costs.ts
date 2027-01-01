@@ -47,7 +47,7 @@ export const PRICE_BOOK = Object.freeze({
  *  different windows inside a single refusal. */
 export const CAPS = Object.freeze({
   FREE_C: 12, DEEP_C: 150,
-  /** SPEC §6 *Weekly cap*: everything a site's week buys (the pass, its top-up, the Monday research, market changes and
+  /** SPEC §6 *Weekly cap*: everything a site's week buys (the pass, the judgement of its topics, the Monday research, market changes and
    *  the hot offer) spends from this one sum; only `WEEK_AFTER_C` is held for the steps after the pass. */
   WEEK_C: 75,
   /** A day's pages on Opus 5.5, reserved at the vendor's own input count (`INFERENCE_INPUT_RESERVE`): research on
@@ -68,10 +68,10 @@ export const CAPS = Object.freeze({
   TEST_DAY_C: 1000,
 } as const);
 
-/** Cents of `CAPS.WEEK_C` the weekly pass, its typing and its top-up leave unspent for the steps that must run
- *  after them: the week's titles (~3¢ reserved) and the Monday commit's target SERPs (2.4¢) always find room, and the changed-fact
+/** Cents of `CAPS.WEEK_C` the weekly pass leaves unspent for the steps that must run
+ *  after it: the one judgement of the week's topics (~12¢ reserved) and the Monday commit's target SERPs (2.4¢) always find room, and the changed-fact
  *  calls, last of the three, the ~1.6¢ left: reachkit.app's fullest pass is ~2.5¢, and a page whose call is refused waits for the next. */
-export const WEEK_AFTER_C = 7;
+export const WEEK_AFTER_C = 16;
 
 /** The product-wide ceiling for one UTC day, in cents: `baseC` plus
  *  `perPayingSiteC` for each site with active access now, counted hourly, so
@@ -202,7 +202,7 @@ export const WRITE_AIM_MAX_WORDS = 2400;
  * finer. Measured writes billed 22,089 and 22,131 tokens against ~14,150 estimated (1.56), its
  * research calls 21,656 and 24,831 against 15,750 and 16,750 (1.48 at most), and the same-question
  * call about 1.5. Reserving under the bill let the ledger settle 56.10¢ for 63.55¢ billed. */
-export const INFERENCE_INPUT_RESERVE: Readonly<Partial<Record<string, number>>> = Object.freeze({ "generate.write": 1.6, "generate.research": 1.5, "topic-same-question": 1.6 });
+export const INFERENCE_INPUT_RESERVE: Readonly<Partial<Record<string, number>>> = Object.freeze({ "generate.write": 1.6, "generate.research": 1.5, "topic-same-question": 1.6, "topic-judge": 1.3 });
 
 /** The same for each call of the free first page and the FAQ tool, whose small inputs the tool's schema outweighs: `schema` tokens for it, and
  *  `perChar` for the text. Its measured calls billed at most 0.4 a character beside about 1,500. */
@@ -225,23 +225,12 @@ export const INFERENCE_MAX_OUTPUT_TOKENS = Object.freeze({
   /** Five questions of ~120 with their passages and pages and three open ones, more in German. */
   "tool.faq": 1600,
   "question-phrasing": 700,
-  /** `{ pairs, apart }`, ~14 an entry and up to ~1.4 entries for each topic listed, asked or not: ~3,000 at 150 topics.
-   *  One cut off all the same is asked again as halves (`judgeSameQuestion`). 4.1¢ of output reserved at the Sonnet price:
-   *  where the week has no room for a call its searches stay unread, and each is asked on its day. */
-  "topic-same-question": 4096,
-  /** `{ scores: { i, fit, fact, angles }[], subjects }` over at
-   *  most `TOPIC_FIT.maxCandidates` searches: ~21 a score as the model writes
-   *  it, and ~60 an angle, two on at most `TOPIC_FIT.titled` 3s, so
-   *  about 4,300 at 80, and ~3 an index in `subjects`, ~500 with its names. A business of one
-   *  place is answered at ~50 a score, `TOPIC_FIT.placedCandidates` at a time. Bounded by `TYPING_RESERVE_C`. */
-  "topic-fit": 5120,
-  /** `{ titles: { i, angles }[] }` over a committed week's untitled new pages, at most `PLAN_DEPTH` (10): ~60 an
-   *  angle, two each, ~1,300 at 10. About 3¢ reserved at the Sonnet price, under `CAPS.WEEK_C`. */
-  "topic-title": 2048,
-  /** `{ problems: string[], decisions: string[] }`, at most
-   *  `BUYER_SEARCHES.max` searches: ~15 each, ~30 for a long one.
-   *  A kind of buyer's `{ differs, searches }` takes at most ~310. */
-  "topic-buyer-searches": 700,
+  /** One topic asked against the live pages: `{ pairs }`, ~14 an entry. */
+  "topic-same-question": 300,
+  /** The week's one judgement of at most `TOPIC_JUDGE.shown` topics: their order (~300), ~180 for each of the `TOPIC_JUDGE.detailed`
+   *  best with its two sentences and its angle, ~14 a repeat, ~13 one that is not ours, and the searches missing (~150):
+   *  ~5,200 at its fullest. About 7¢ reserved, and ~5¢ of input, inside `WEEK_AFTER_C`. */
+  "topic-judge": 7000,
   /** SPEC §7 (stage 3): the whole page in one call — its title, short answer, takeaways, every
    * section, closing line and buyer questions. A list page's body word costs up to 3.25 output
    * tokens with its links, FAQ and parts' framing (7,520 tokens for 2,311 words), and the same
@@ -311,7 +300,6 @@ export const INFERENCE_MAX_OUTPUT_TOKENS = Object.freeze({
  *  temperature, so the sonnet tier's sites carry none. */
 export const INFERENCE_TEMPERATURE: Readonly<Partial<Record<keyof typeof INFERENCE_MAX_OUTPUT_TOKENS, number>>> =
   Object.freeze({
-    "topic-buyer-searches": 0,
     // The same page read twice says the same thing about the business.
     "site-knowledge": 0,
   });
@@ -319,7 +307,7 @@ export const INFERENCE_TEMPERATURE: Readonly<Partial<Record<keyof typeof INFEREN
 /** A call site whose whole call may outlast its tier's `INFERENCE_TIMEOUT_MS`, in milliseconds; none is on the free scan's path. */
 export const INFERENCE_SITE_TIMEOUT_MS: Readonly<Partial<Record<keyof typeof INFERENCE_MAX_OUTPUT_TOKENS, number>>> = Object.freeze({
   "tool.faq": 25_000,
-  "topic-buyer-searches": 20_000,
+  "topic-judge": 120_000,
   "generate.news_fit": 20_000,
   // Up to seven sources of 5,000 words each.
   "generate.research": 40_000,
@@ -328,11 +316,10 @@ export const INFERENCE_SITE_TIMEOUT_MS: Readonly<Partial<Record<keyof typeof INF
 /** A call site asked fewer times than the seam's two, where a retry buys
  *  nothing: what it missed is asked again next pass. */
 export const INFERENCE_ATTEMPTS: Readonly<Partial<Record<keyof typeof INFERENCE_MAX_OUTPUT_TOKENS, 1>>> = Object.freeze({
-  "topic-fit": 1,
+  // Asked once more by the judgement itself, never where the first was cut off.
+  "topic-judge": 1,
   // A visitor's one free use is one call, whatever came of it.
   "tool.faq": 1,
-  // Missed titles are asked again at the site's next daily run.
-  "topic-title": 1,
   // A page whose answer was missed waits for the next pass.
   "generate.fact_change": 1,
   "rival-inference": 1,
@@ -351,7 +338,6 @@ export const INFERENCE_REUSE_D: Readonly<Partial<Record<keyof typeof INFERENCE_M
   profile: 30,
   "site-profile": 30,
   "question-phrasing": 30,
-  "topic-buyer-searches": 30,
 });
 
 export const CACHE_WINDOWS_D = Object.freeze({

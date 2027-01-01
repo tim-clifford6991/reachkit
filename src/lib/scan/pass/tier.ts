@@ -1,5 +1,5 @@
 // src/lib/scan/pass/tier.ts — the tier's parameters: one frozen table, so the pass never branches on tier.
-import { BATTERY, CACHE_WINDOWS_D, PAID_SERP_FANOUT, SELECTION, TIMING, TYPING_RESERVE_C, VENDOR, WEEKLY_RIVAL_RESIZES, WEEK_AFTER_C } from "@/lib/config/constants";
+import { BATTERY, CACHE_WINDOWS_D, PAID_SERP_FANOUT, SELECTION, TIMING, PRICING_RESERVE_C, VENDOR, WEEKLY_RIVAL_RESIZES, WEEK_AFTER_C } from "@/lib/config/constants";
 import type { CapName } from "@/lib/costs";
 import type { Tier } from "../report";
 
@@ -65,7 +65,7 @@ export interface TierParameters {
    *  the one that stands, in the place that conclusion settled; a founder's category stands. */
   measuresStatedPlace: boolean;
   /** The cents of the cap the stages leave for the typing after the stored report. */
-  typingReserveC: number;
+  pricingReserveC: number;
   /** The cents of the cap the pass and the spend on its stored report leave for the week's steps after them (`WEEK_AFTER_C`). */
   afterC: number;
 }
@@ -98,7 +98,7 @@ export const TIER_PARAMETERS: Readonly<Record<PassTier, TierParameters>> = Objec
     batteryOnTheTwelve: false,
     trackedPrompts: true,
     measuresStatedPlace: false,
-    typingReserveC: TYPING_RESERVE_C,
+    pricingReserveC: PRICING_RESERVE_C,
     afterC: WEEK_AFTER_C,
   }),
 } as const);

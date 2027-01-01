@@ -40,11 +40,3 @@ export interface KnownPage {
   live: boolean;
   publishedAt: Date | null;
 }
-
-/** A page the index offered, with how close it is to the topic asked
- *  about. `score` is `topicSimilarity`'s, recorded so the row that acted on
- *  it carries the number it acted on. */
-export interface KnownMatch {
-  page: KnownPage;
-  score: number;
-}

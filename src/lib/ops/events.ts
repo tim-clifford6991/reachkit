@@ -29,6 +29,8 @@ interface OpsEvents {
   serp_unreadable: { code: "wrapped" | "empty"; read: `${string}/${string}` };
   research_claims_dropped: { code: Reason; read: { page: string; lost: string[] } };
   supply_pass: { code: ScanId; read: { tier: "deep" | "weekly"; added: number; derived: number | "not_run"; because?: string; spentCents?: number } & Partial<SupplyLedger> };
+  /** The searches the week's judgement found nothing planned for: the next pass proposes them. */
+  topics_missing: { code: ScanId; read: { searches: string[] } };
   /** `code` counts the days short; `read` names the sources that came up short. */
   supply_short: { code: string; read: string };
   draft_test: { code: Day; read: { key: string; publishDate: Day; outcome: string; draftId: DraftId | null; step?: string; cents: number } };
@@ -86,7 +88,6 @@ export interface WeekResearch {
   queued: number;
   /** The rows short, and how many lacked each part. */
   short: { rows: number; [part: string]: number };
-  top_up: { offered: number; kept: number } | null;
   spares_met: number;
   spares_unchecked: number;
   spares_of: number;
@@ -101,7 +102,7 @@ type JsonKind = { [K in OpsKind]: Read<K> extends string ? never : K }[OpsKind];
 type Held<K extends OpsKind> = K extends JsonKind ? Partial<Read<K>> | null : Read<K>;
 
 const JSON_KINDS: Record<JsonKind, true> = {
-  research_claims_dropped: true, supply_pass: true, draft_test: true, hot_topic: true, hot_topic_failed: true,
+  research_claims_dropped: true, supply_pass: true, topics_missing: true, draft_test: true, hot_topic: true, hot_topic_failed: true,
   market_footprint: true, week_research: true, box_trigger: true, market_changes_pass: true, mail_owed: true, facts_judged: true, rival_change_held: true,
 };
 

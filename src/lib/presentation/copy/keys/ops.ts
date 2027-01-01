@@ -173,7 +173,7 @@ export const OPS_COPY = Object.freeze({
   "ops.digest.event.weekly-failed": "Weekly scans that failed and will run again: {n}",
   "ops.digest.event.hot": "News checks for new topics: {n}",
   "ops.digest.event.box-trigger": "Runs asked for from our own server: {n}",
-  "ops.digest.event.fit-unscored": "Scans with topics left unscored: {n}",
+  "ops.digest.event.topics-unjudged": "Weeks planned from earlier topics because the choice failed: {n}",
   "ops.digest.event.model-call-failed": "AI calls that failed: {n}",
   "ops.digest.event.free-page-asked": "Free pages asked for: {n}",
   "ops.digest.event.free-page-delivered": "Free pages sent: {n}",

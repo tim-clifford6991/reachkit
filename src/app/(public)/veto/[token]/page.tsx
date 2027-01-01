@@ -46,9 +46,7 @@ import { HELD_COPY_KEY } from "@/lib/presentation/stopped";
 import { copy } from "@/lib/presentation/copy";
 import { previewVetoLink, redeemVetoLink, vetoLinkPath } from "@/lib/publish/publishable";
 import type { VetoPreview } from "@/lib/publish/publishable";
-import type { PlanReason } from "@/lib/opportunities/types";
-import { whyLineOf } from "@/app/(account)/app/calendar/card-lines";
-import { writtenDay } from "@/lib/opportunities/why";
+import { whyLineOf, writtenDay } from "@/lib/opportunities/why";
 import { formatTime } from "@/app/(account)/app/_shell/format";
 import { isPlannedStopToken, previewPlannedStop, stopPlannedPage, type PlannedPreview } from "@/lib/opportunities/stop";
 import { PUBLIC_ROUTE_SEO } from "../../_seo/routes";
@@ -206,15 +204,6 @@ function writeDay(at: { at: Date; timeZone: string }): string {
   return `${part("weekday")} ${part("day")} ${part("month")}`;
 }
 
-/** The stored reason as the sentence's tail: its first letter lowered unless
- *  it opens an acronym ("AI answers…"), with a full stop. `null` states none. */
-function writeReason(reason: PlanReason | null): string | null {
-  const line = whyLineOf(reason);
-  if (line === null) return null;
-  const lowered = /^[A-Z][A-Z]/.test(line) ? line : line.charAt(0).toLowerCase() + line.slice(1);
-  return `${lowered}.`;
-}
-
 /**
  * The window between the mail and the moment: the clock alone where both
  * fall on one day, as the board draws it, and the day too where they do not.
@@ -263,7 +252,7 @@ function Ask(p: { token: string; it: Omit<VetoPreview, "draftId">; failed?: bool
   const restated = p.failed === true && when !== null && p.it.title !== null;
   const eyebrow = restated ? null : (head ?? (p.it.title === null ? copy("publish.veto.ask.action") : null));
   const Head = p.it.title === null ? "h1" : "p";
-  const why = writeReason(p.it.reason);
+  const why = whyLineOf(p.it.reason);
   const span = publishes === null || restated ? null : timeline(p.it.mailedAt, publishes);
   const short = p.failed === true || p.planned === true;
   const stopForm = (

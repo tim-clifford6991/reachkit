@@ -210,12 +210,10 @@ function entriesOf(text, start) {
   return [...body.matchAll(/"([^"]+)"/g)].map((m) => m[1]);
 }
 
-// The literals that can stop a topic or a page before it is written: readiness, the commit and the top-up.
+// The literals that can stop a topic or a page before it is written: readiness and the commit.
 export const PLAN_STOPS = [
   ["src/lib/opportunities/types.ts", "export type UnreadyReason", ";"],
-  ["src/lib/opportunities/rank/open.ts", "export type Rejection", ";"],
-  ["src/lib/opportunities/choose.ts", "reason: Rejection", ";"],
-  ["src/lib/opportunities/derive/top-up.ts", "const REASONS", "]"],
+  ["src/lib/opportunities/choose.ts", 'reason: "unready"', ";"],
 ];
 
 // The quoted literals from `start` to the first `close` after it, comments aside; null where `start` is gone.
