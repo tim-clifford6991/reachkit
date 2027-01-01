@@ -31,7 +31,8 @@ export function CopyLink(p: { canonicalUrl: string; label: string; className?: s
       }}
     >
       <Copy size={16} strokeWidth={1.75} aria-hidden />
-      {p.label}
+      {/* The icon alone where the full nav shares a narrow bar. */}
+      <span className="lg:max-xl:sr-only">{p.label}</span>
     </button>
   );
 }

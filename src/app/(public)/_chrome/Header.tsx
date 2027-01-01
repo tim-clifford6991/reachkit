@@ -4,7 +4,7 @@
 // Board `PubLanding`:
 //
 //   · **The header** — sticky in one block with the offer banner above it, a 78% surface ground under a 12px blur. The
-//     mark and *How it works · Pricing · About · Free tools* on the left; on the right the one theme
+//     mark and *How It Works · Website Setup · Pricing · About · Free Tools* on the left; on the right the one theme
 //     button, *Sign in* as a ghost, the free first page outlined and *Start Now* solid.
 //     The link to the page the reader is on is in the primary ink, with
 //     `aria-current` (`NavLink`). The `/app` shell keeps its three-way dropdown.
@@ -49,6 +49,7 @@ const PLACE = { bar: "bar", menu: "menu" } as const;
  *  it. One list, so the bar and the drawer never offer different places. */
 const LINKS: readonly { href: string; key: CopyKey }[] = [
   { href: "/how-it-works", key: "chrome.nav.works" },
+  { href: "/website-setup", key: "website.eyebrow" },
   { href: "/pricing", key: "chrome.nav.pricing" },
   { href: "/about", key: "chrome.nav.about" },
   { href: "/tools", key: "chrome.nav.tools" },
@@ -147,19 +148,19 @@ export function Header(): React.JSX.Element {
             one that chose. What does not fit is in the drawer. Below `sm` the
             gaps close up so the whole wordmark fits even in the fallback font. */}
         <nav className="navbar mx-auto max-w-6xl gap-1 px-4 sm:gap-2">
-          <div className="flex min-w-0 flex-1 items-center gap-6">
+          <div className="flex min-w-0 flex-1 items-center gap-6 lg:max-xl:gap-4">
             <Brand href="/" name={copy("chrome.wordmark")} testId="public-brand" />
-            <ul className="hidden items-center gap-1 lg:flex">
+            <ul className="hidden items-center lg:flex xl:gap-1">
               {LINKS.map((link) => (
                 <li key={link.href}>
-                  <NavLink href={link.href} className={`btn btn-ghost btn-sm font-medium ${CURRENT_GROUND}`}>
+                  <NavLink href={link.href} className={`btn btn-ghost btn-sm px-2 font-medium ${CURRENT_GROUND}`}>
                     {copy(link.key)}
                   </NavLink>
                 </li>
               ))}
             </ul>
           </div>
-          <div className="flex flex-none items-center gap-1 sm:gap-2">
+          <div className="flex flex-none items-center gap-1 sm:gap-2 lg:max-xl:gap-1">
             <HeaderCopyLink place={PLACE.bar} label={copy("copy-link.label")} />
             <span className="hidden sm:inline-flex" data-testid="public-header-theme">
               <ThemeSwitch names={switchNames()} />
