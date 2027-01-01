@@ -25,6 +25,9 @@ import {
   toldCurrentPair,
   vetoLinkPath,
 } from "@/lib/publish/publishable";
+import { formatMailMoment } from "../blocks/format";
+import { customerAddress } from "../recipient";
+import { appHref } from "../retention/mail";
 import { sendEmail, type SendResult } from "../send";
 import { pairKeyOf, settingsOf } from "@/lib/publish/settings/pair";
 import { siteZone } from "@/lib/scan/weekly/week";

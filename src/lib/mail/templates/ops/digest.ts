@@ -5,6 +5,7 @@ import type { FounderDue } from "@/lib/account/offer/due";
 import { measured } from "@/lib/measure/measured";
 import { COPY, copy, type CopyKey } from "@/lib/presentation/copy";
 import type { CheckId } from "@/lib/publish/verify/checks";
+import { formatMailLongDay } from "../../blocks/format";
 import type { CopyVars, FactRow, ListRow, MailBlock } from "../../blocks/types";
 import type { DayFigures, Figure, Work } from "../../ops/day";
 import type { OpsAlertMail } from ".";

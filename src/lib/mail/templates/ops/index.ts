@@ -8,6 +8,7 @@
 import { measured } from "@/lib/measure/measured";
 import type { CopyKey } from "@/lib/presentation/copy";
 import type { CopyVars, FactRow, MailBlock } from "../../blocks/types";
+import { closedId } from "./incident";
 
 const OWNER_ALERT = "mail.ops.pill" satisfies CopyKey;
 const PILL = { block: "pill", text: OWNER_ALERT } as const satisfies MailBlock;

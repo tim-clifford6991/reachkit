@@ -8,6 +8,7 @@ import type { PublishedTelling } from "@/lib/publish/verify/telling";
 import { CHECK_IDS, type CheckId } from "@/lib/publish/verify/checks";
 import type { SiteConditionKind, VerifyChecks, VerifyOutcome } from "@/lib/publish/types";
 import { measured } from "@/lib/measure/measured";
+import { formatMailMoment } from "../../blocks/format";
 import type { ListRow, MailBlock } from "../../blocks/types";
 
 /** One subject per outcome, so a page nobody found is never announced as live. */

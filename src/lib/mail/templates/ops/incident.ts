@@ -3,6 +3,7 @@
 // rule's sentence, for the owner alone. No payload, error message or subject id reaches it, save the checkout id the owner looks a payment up by. Every other occasion is one line of `./digest`.
 import { CAPS, SEARCH_READING_WINDOW_D, WEEK_PLAN } from "@/lib/config/constants";
 import { copy, type CopyKey } from "@/lib/presentation/copy";
+import { formatMailLongDay } from "../../blocks/format";
 import type { FactRow, ListRow, MailBlock } from "../../blocks/types";
 import { measured } from "@/lib/measure/measured";
 import { dayEndingOf, type DayEnding } from "@/lib/publish/daily/day-reason";

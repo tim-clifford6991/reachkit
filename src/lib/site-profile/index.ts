@@ -29,6 +29,7 @@ import { brandName, imageAlts, publishedNames } from "./site-name";
 import { writeMainSite, writeSiteLogo, writeSiteProfile } from "./store";
 import { readMainSite } from "./main-site";
 import type { OurPages } from "@/lib/known-content/ours";
+import type { Tier } from "@/lib/scan/report";
 import { captureLogo } from "./logo";
 import type { InventoryRow } from "./types";
 
@@ -47,7 +48,7 @@ interface ProfileArgs {
   openedAt?: string;
   homeHtml: string | null;
   sitemaps: readonly string[];
-  tier: "deep" | "weekly";
+  tier: Tier;
   /** The site's country and language: what was read of the site is recorded in its own language.
    * Absent is the United States in English. */
   locale?: Locale;

@@ -42,10 +42,6 @@ export type { CrawlPorts };
 
 export interface CrawlOutcome {
   pages: readonly CrawledPage[];
-  /** In-scope addresses found, whether or not they were read. The screen
-   *  never shows this; it is what tells a reader of the ledger that a stop
-   *  at the cap left pages behind rather than exhausting the site. */
-  discovered: number;
   stoppedBy: "complete" | "page_cap" | "byte_cap" | "time_budget";
   /** Every in-scope address this crawl fetched, read or not, by identity. */
   fetched: readonly string[];

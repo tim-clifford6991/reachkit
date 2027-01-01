@@ -15,6 +15,7 @@ import type { MarketSet } from "@/lib/market/questions/market-set";
 import type { RivalCandidate } from "@/lib/market/rivals/derive";
 import { isOwnDomain, registrableDomain } from "@/lib/market/rivals/domains";
 import type { AccessRules } from "@/lib/egress/types";
+import { blockedAgents } from "@/lib/measure/drivers";
 import { measured, type Measured } from "@/lib/measure/measured";
 import { CONSOLE_READ } from "@/lib/measure/page-reading";
 import { outcomeOf } from "@/lib/measure/partition";
