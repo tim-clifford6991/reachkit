@@ -240,7 +240,7 @@ function Ask(p: { token: string; it: Omit<VetoPreview, "draftId">; failed?: bool
     <form action={stop} className="flex flex-col gap-2">
       {/* The screen's one solid button. */}
       <StopButton label={copy("publish.veto.ask.action")} block={!short} />
-      {short ? null : <p className="text-base-content/70 text-sm">{copy("publish.veto.consequence")}</p>}
+      {short ? null : <p className="text-base-content/70 text-sm">{copy(p.it.update ? "overview.today.stop-note.update" : "publish.veto.consequence")}</p>}
     </form>
   );
 
@@ -340,16 +340,17 @@ export default async function VetoPage(p: {
           head={copy("publish.veto.done.head")}
           page={{ title: result.title, domain: result.domain, excerpt: result.excerpt }}
           message={copy("publish.veto.stopped")}
+          update={result.update}
         />
       </Surface>
     );
   }
 
   if (!result.ok) {
-    const { head, line, icon } = refusal(result.reason);
+    const { head, line, icon } = refusal(result.reason), changed = result.reason === "used" && result.update;
     return (
       <Surface arms={ARMS}>
-        <Told head={head} page={null} message={line} icon={icon} retry={result.reason === "failed" ? retryPath(token, query[DONE] !== undefined) : undefined} />
+        <Told head={head} page={null} message={changed ? copy("publish.veto.fact.used") : line} icon={icon} retry={result.reason === "failed" ? retryPath(token, query[DONE] !== undefined) : undefined} />
       </Surface>
     );
   }

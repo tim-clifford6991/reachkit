@@ -12,6 +12,7 @@ import { PAGES_LANDING_PATH } from "@/lib/account/identity/addresses";
 import type { CopyKey } from "@/lib/presentation/copy";
 import type { SiteHold } from "@/lib/presentation/stopped";
 import { pagesLive } from "@/lib/measure/publications";
+import { outsideOf } from "@/lib/publish/ceilings";
 import { GAVE_UP } from "@/lib/generate/cost";
 import { readPublishedPages } from "@/lib/measure/published-store";
 import { pageTitle, writtenTitle } from "@/lib/presentation/page-title";
@@ -287,14 +288,19 @@ async function pagesLiveLastWeek(siteId: string, weekStart: string, zone: string
   const wentLive = (row: { published_at: string }) => weekStartFor({ at: new Date(row.published_at), zone }) === lastWeek;
   const pages = pagesLive(data).filter(({ page, standing }) => standing.live_url !== null && wentLive(page));
   if (pages.length === 0 && data.some((row) => row.unpublished_at !== null && wentLive(row))) return null;
-  return pages
-    .reverse()
+  // A live page written again is told as the update it is, by the version standing there now.
+  const listed = new Set(pages.map(({ standing }) => standing.live_url));
+  const again = data.filter((row) => wentLive(row) && outsideOf(row.drafts ?? {}) === "research" && !listed.has(row.live_url)).flatMap((page) => {
+    const standing = data.find((row) => row.live_url !== null && row.live_url === page.live_url && row.unpublished_at === null);
+    return standing === undefined ? [] : [{ page, standing }];
+  });
+  return [...pages.reverse(), ...again]
     .map(({ page, standing: row }) => {
       const opportunity = page.drafts?.opportunities ?? null;
       return {
         search: writtenTitle({ ...row.drafts, title: row.drafts?.title?.trim() || nameOf(opportunity?.target_query, row.live_url!) }),
         liveUrl: row.destination === "hosted" ? fromMail(row.live_url!) : row.live_url!,
-        update: opportunity?.family === "improve" || opportunity?.family === "fix",
+        update: opportunity?.family === "improve" || opportunity?.family === "fix" || outsideOf(page.drafts ?? {}) !== undefined,
       };
     });
 }

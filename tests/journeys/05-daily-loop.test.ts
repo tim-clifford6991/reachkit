@@ -204,7 +204,7 @@ const { CAPS, VETO, PUBLISH_VERIFY_DELAY_H, PUBLISH_RETRY_BACKOFF_MIN } = await 
 const { isDraftDue, nextPublishDate, openDraftDays } = await import("../../src/jobs/site-clock");
 const { localClock } = await import("../../src/lib/scan/weekly/week");
 const engine = await import("../../src/jobs/engine");
-const { decideDayPage, generateDayPage: writeDayPage, PageStopped } = await import("../../src/lib/generate");
+const { decideDayPage, generateDayPage: writeDayPage, rewriteLivePage, PageStopped } = await import("../../src/lib/generate");
 const generateDayPage = async (day: { siteId: string; publishDate: string }) => ((decided) => (decided.ok ? writeDayPage({ ...day, opportunityId: decided.opportunityId }) : decided))(await decideDayPage({ ...day, now: new Date() }));
 const { pageForDay } = await import("../../src/lib/opportunities");
 const { transition, toMachineDraft } = await import("../../src/lib/publish/machine");
@@ -963,6 +963,13 @@ describe("the daily loop: pick → generate → tell → publish → +24h check 
     const { ids: [first, spare], row } = await committed(date, ["task tracking for agencies", TARGET_SEARCH], 1);
     generateStore.insertDraft = async (draft) => (draft.opportunity_id === first ? ((row(first!).status = "dismissed"), Promise.reject(new PageStopped(first!))) : insert(draft));
     expect([await engine.generateDraft({ siteId: SITE_ID, publishDate: date, now: EVENING }), db.rows("drafts").map((d) => [d.opportunity_id, d.scheduled_for])]).toEqual([{ done: true, instead: expect.stringContaining(`next:tried:${first}=customer_stop`) }, [[spare, date]]]);
+  }, JOURNEY_TIMEOUT_MS);
+  it("a live page taken down while it is written again ends as the customer's stop, its write paid once and no row kept", async () => {
+    const live = generateStore.rows.get(await generateTonightsPage())!, insert = generateStore.insertDraft, before = db.rows("drafts").length, tries: unknown[] = [];
+    generateStore.insertDraft = async (draft) => (tries.push((draft.meta as { correction?: unknown }).correction), Promise.reject(new PageStopped(draft.opportunity_id)));
+    const at = `https://${SITE_DOMAIN}/live`, written = await rewriteLivePage({ siteId: SITE_ID, live: { opportunityId: live.opportunity_id, url: at, from: live.id, title: live.title, type: "how_to" } });
+    generateStore.insertDraft = insert;
+    expect([written, tries, db.rows("drafts").length]).toEqual([{ ok: false, because: "customer_stop" }, [{ at, from: live.id, research: true }], before]);
   }, JOURNEY_TIMEOUT_MS);
   it("a link to another page is one line of a live page's See also list, added once at no cost, and no other byte changes", async () => {
     const { addLinkBacks } = await import("../../src/lib/generate/link-back"), liveId = await generateTonightsPage(), live = generateStore.rows.get(liveId)!, at = `https://${SITE_DOMAIN}/live`, url = `https://${SITE_DOMAIN}/newer`;

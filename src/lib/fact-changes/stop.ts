@@ -206,18 +206,18 @@ export async function editWins(siteId: string, liveDraftId: string, by: Actor, a
   await stopVersions(siteId, versions, by, "left:edited", at);
 }
 
-/** A changed fact goes before new research on its page, which may have been written from the old one: that version is ended
- *  while in review. `false` where it is already on its way out, so the page is left to it. */
-export async function researchGivesWay(siteId: string, liveDraftId: string, at: Date): Promise<boolean> {
-  const { data, error } = await dbAdmin().from("drafts").select("id, state, correction:meta->correction").eq("site_id", siteId).in("state", ["in_review", "approved", "publishing", "failed"]);
+/** Ends the new research of a live page, written or still being written: a changed fact goes before it, as it may be from the
+ *  old one, and a page taken down has none. `false` where one is already on its way out, so the page is left to it. */
+export async function endResearch(a: { siteId: string; from: readonly string[]; by: Actor; at: Date; reason: string }): Promise<boolean> {
+  const { data, error } = await dbAdmin().from("drafts").select("id, correction:meta->correction").eq("site_id", a.siteId).in("state", ["generating", "in_review", "approved", "publishing", "failed", "needs_attention"]);
   if (error) throw new Error(`fact-changes: could not read the page's new research: ${error.message}`);
   const { transition } = await import("@/lib/publish/machine");
+  let ended = true;
   for (const row of data ?? []) {
     const made = row.correction as { from?: unknown; research?: unknown } | null;
-    if (made?.research !== true || made.from !== liveDraftId) continue;
-    if (!(await transition(row.id, "skipped", { kind: "system", job: "weekly/facts" }, { at, reason: "fact_changed" })).ok) return false;
+    if (made?.research === true && a.from.includes(String(made.from))) ended = (await transition(row.id, "skipped", a.by, { at: a.at, reason: a.reason })).ok && ended;
   }
-  return true;
+  return ended;
 }
 
 async function stopVersions(siteId: string, versions: readonly Version[], by: Actor, outcome: "left:stopped" | "left:edited", at = new Date(), pressed?: string): Promise<void> {

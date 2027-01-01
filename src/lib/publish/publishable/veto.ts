@@ -15,6 +15,7 @@ import type { PlanReason } from "@/lib/opportunities/types";
 import { dbAdmin } from "@/lib/db";
 import { cutAtWord } from "@/lib/presentation/cut";
 import type { PageHold } from "@/lib/presentation/stopped";
+import { outsideOf } from "../ceilings";
 import { transition } from "../machine";
 import { readPublishingSettings } from "../settings";
 import type { DraftRow } from "@/lib/generate/store";
@@ -141,6 +142,8 @@ export interface VetoPreview {
   readonly held: PageHold | null;
   /** Why the week chose the page (`opportunities.plan_reason`); `null` states no reason. */
   readonly reason: PlanReason | null;
+  /** It is a new version of a page already live. */
+  readonly update?: true;
   /** When the mail carrying this link left (`drafts.told.sentAt`), or `null`. */
   readonly mailedAt: Date | null;
 }
@@ -161,6 +164,7 @@ export type PreviewResult =
       title: string | null;
       domain: string | null;
       excerpt: string | null;
+      readonly update?: true;
       /** Mon–Sun around the stopped page's day; `null` where it cannot be read. */
       week: readonly WeekDay[] | null;
     }
@@ -206,6 +210,7 @@ export async function previewVetoLink(
       title: titleOf(row),
       domain: row.sites?.domain ?? null,
       excerpt: excerptOf(row.body_md),
+      ...updateOf(row),
       week: row.scheduled_for === null ? null : await weekOf(row.site_id, row.scheduled_for),
     };
   }
@@ -235,9 +240,12 @@ export async function previewVetoLink(
       held: goes.held,
       reason: row.opportunities?.plan_reason ?? null,
       mailedAt: mailedAtOf(row.told),
+      ...updateOf(row),
     },
   };
 }
+
+const updateOf = (row: PreviewRow): { update?: true } => (outsideOf({ ...row, correction: (row.meta as { correction?: unknown } | null)?.correction }) === undefined ? {} : { update: true });
 
 /** The told record's send time, where a mail left with it and the time reads. */
 function mailedAtOf(told: ToldRecord | null): Date | null {

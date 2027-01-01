@@ -80,7 +80,10 @@ export async function researchLiveArticle(siteId: string, step: StepRunner = (_n
     if (picked === null) return;
     const { rewriteLivePage, stopPage } = await import("@/lib/generate"), { live } = picked;
     const left = await sourcesLeft({ siteId, opportunityId: live.opportunityId, publishDate: null, live }, step, named);
-    const outcome: DayPageOutcome = left > 0 ? { ok: false, because: "research_pending" } : await step(named("write"), () => rewriteLivePage({ siteId, live }));
+    const outcome: DayPageOutcome = left > 0 ? { ok: false, because: "research_pending" } : await step(named("write"), async () => {
+      const because = await again.overtaken(siteId, live);
+      return because === null ? rewriteLivePage({ siteId, live }) : { ok: false, because };
+    });
     const reviewed = await step(named("review"), () => reviewWritten(outcome, { now: new Date() }));
     await step(named("end"), async () => {
       const now = new Date(), draftId = "draftId" in outcome ? outcome.draftId : null;

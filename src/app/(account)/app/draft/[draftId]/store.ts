@@ -53,6 +53,7 @@ import {
 import { claimNow } from "@/lib/generate/claims/outstanding";
 import { SHORT_OF_HAND_OFF } from "@/lib/generate/store";
 import type { State } from "../../calendar/stages";
+import { outsideOf } from "@/lib/publish/ceilings";
 import { checksPassed, firstPage, goesLive } from "@/lib/publish/publishable/goes-live";
 import { pageRecordFor } from "@/lib/publish/record";
 import { storedFaq } from "@/lib/publish/render/faq";
@@ -235,7 +236,7 @@ async function readOpportunity(opportunityId: string | null): Promise<{ opportun
  * block of blanks: this block explains a page, and a page is still readable
  * without it.
  */
-function targetOf(choice: Choice | null): DraftTarget {
+function targetOf(choice: Choice | null, again: boolean): DraftTarget {
   if (choice === null) return { kind: "unknown" };
   const target = pageTargetOf(choice);
   if (target === null) return { kind: "fix" };
@@ -248,7 +249,7 @@ function targetOf(choice: Choice | null): DraftTarget {
       rival: evidence.family === "write" || evidence.family === "earn" ? (evidence.rival?.domain ?? null) : null,
       planReason: choice.planReason ?? null,
     },
-    update: evidence.family === "improve",
+    update: again || evidence.family === "improve",
   };
 }
 
@@ -341,7 +342,7 @@ export async function readDraftRow(a: {
     readHold(a.site.siteId),
     readOverdue(a.site.siteId),
     readPublishingSettings(a.site.siteId),
-    choice.then(targetOf),
+    choice.then((read) => targetOf(read, outsideOf({ ...row, correction: (row.meta as { correction?: unknown } | null)?.correction }) === "research")),
     ruleFactsOf(a.site.siteId, opportunity),
   ]);
   const neverClaim = ruleFacts === NO_RULE_FACTS ? null : ruleFacts.doNotClaim;

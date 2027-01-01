@@ -46,9 +46,9 @@ import { TEMPLATES } from "./templates";
 import { siteWritingMarket, type WritingMarket } from "./voice/market";
 
 /** A live page to research and write again: its topic, its address, the version live there, and the title and type it keeps. */
-export interface LiveArticle { opportunityId: string; url: string; from: string; title: string | null; type?: WrittenType }
+export interface LiveArticle { opportunityId: string; url: string; from: string; title: string | null; type: WrittenType }
 /** The topic of a live page, held to the title and the type it is live as. */
-export const asLive = (o: Opportunity, live: LiveArticle | undefined): Opportunity => (live === undefined ? o : { ...o, title: live.title ?? o.title, ...(live.type === undefined ? {} : { writeAs: live.type }) });
+export const asLive = (o: Opportunity, live: LiveArticle | undefined): Opportunity => (live === undefined ? o : { ...o, title: live.title ?? o.title, writeAs: live.type });
 
 /** Asks for the day's research reads inside the day's draft cap, each waiting `waitMs`. Returns how much is still to
  *  come; a type that reads no research has none. An answer lost is asked again like one still out, but on the `last` ask:

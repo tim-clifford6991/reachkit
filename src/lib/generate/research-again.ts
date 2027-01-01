@@ -9,6 +9,7 @@ import { setsHeld } from "@/lib/fact-changes/store";
 import { googleRead } from "@/lib/measure/page-reading";
 import { opportunityById } from "@/lib/opportunities";
 import { isNewPage } from "@/lib/opportunities/derive/same-question";
+import type { WrittenType } from "@/lib/opportunities/content-type";
 import type { OwnLivePage } from "@/lib/opportunities/refresh";
 import { opportunityStore } from "@/lib/opportunities/store";
 import { opsEvents, replaceOpsEvent } from "@/lib/ops/events";
@@ -18,6 +19,7 @@ import { waitingVersion } from "./edit-live";
 import { readPack } from "./pipeline/pack";
 import type { LiveArticle } from "./research-queue";
 import { generateStore } from "./store";
+import { TEMPLATES } from "./templates";
 import { waitingFrom } from "./unlink-gone";
 
 export interface Picked { live: LiveArticle; day: string; tries: number }
@@ -35,10 +37,27 @@ async function room(siteId: string, now: Date): Promise<boolean> {
   return site !== null && day !== null && site + 2 * DAY_PAGE_C <= CAPS.DAILY_SITE_C && day + DAY_PAGE_C + Math.max(CAPS.DRAFT_C, ceiling - DAILY_PRODUCT_CEILING.baseC) <= ceiling;
 }
 
+/** The type a live page was written as; `null` where it is not stored. */
+function typeOf(meta: unknown): WrittenType | null {
+  const type = readPack(meta)?.type ?? (meta as { contentType?: unknown } | null)?.contentType;
+  return typeof type === "string" && Object.hasOwn(TEMPLATES, type) ? (type as WrittenType) : null;
+}
+
+const otherWaits = async (siteId: string, draft: { id: string; opportunity_id: string }): Promise<boolean> =>
+  (await waitingVersion(siteId, draft.id)) !== null || (await setsHeld(siteId, draft.opportunity_id)).open;
+
+/** Asked again before the write is paid for, as the research took minutes: the page was taken down, or another version of it
+ *  came first; `null` where it is still to be written. */
+export async function overtaken(siteId: string, live: LiveArticle): Promise<"customer_stop" | "already_drafted" | null> {
+  const now = await generateStore().liveVersionAt(siteId, live.url);
+  if (now === null) return "customer_stop";
+  return now.draft.id !== live.from || (await waitingFrom(siteId)).has(live.from) || (await otherWaits(siteId, now.draft)) ? "already_drafted" : null;
+}
+
 /** The site's next article to research again, marked as tried today before anything is bought, or `null`. */
 export async function nextArticle(siteId: string, now: Date, open: readonly string[] = env.RESEARCH_AGAIN_SITES ?? []): Promise<Picked | null> {
   const store = generateStore(), domain = (await store.siteFacts(siteId))?.domain ?? "";
-  if (isTestCustomer(domain) || !(open.includes("all") || open.includes(domain.toLowerCase()))) return null;
+  if (isTestCustomer(domain) || !open.includes(domain.toLowerCase())) return null;
   const day = now.toISOString().slice(0, 10), tried = await opsEvents("article_researched", { siteId }, { whole: true });
   if (tried.some((row) => row.read?.day === day) || !(await room(siteId, now))) return null;
   const before = new Map(tried.map((row) => [row.code, row.read?.ended === true ? MAX_AUTOMATIC_ATTEMPTS : (row.read?.tries ?? 0)]));
@@ -51,10 +70,12 @@ export async function nextArticle(siteId: string, now: Date, open: readonly stri
     if (topic === null || version === null || !isNewPage(topic) || topic.status === "dismissed") continue;
     const { draft } = version;
     // Another version of it still on its way goes first.
-    if (versioned.has(draft.id) || (await waitingVersion(siteId, draft.id)) !== null || (await setsHeld(siteId, draft.opportunity_id)).open) continue;
-    const type = readPack(draft.meta)?.type, tries = (before.get(topic.id) ?? 0) + 1;
+    if (versioned.has(draft.id) || (await otherWaits(siteId, draft))) continue;
+    // A type written from no public source gains nothing from new research.
+    const type = typeOf(draft.meta), tries = (before.get(topic.id) ?? 0) + 1;
+    if (type === null || !TEMPLATES[type].research) continue;
     await replaceOpsEvent("article_researched", siteId, topic.id, { url, day, tries, outcome: "started" });
-    return { live: { opportunityId: topic.id, url, from: draft.id, title: draft.title, ...(type === undefined ? {} : { type }) }, day, tries };
+    return { live: { opportunityId: topic.id, url, from: draft.id, title: draft.title, type }, day, tries };
   }
   return null;
 }

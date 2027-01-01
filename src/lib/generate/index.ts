@@ -213,7 +213,11 @@ export async function rewriteLivePage(a: { siteId: string; live: LiveArticle }):
   if (report === null) return { ok: false, because: "no_scan" };
   if (topic === null) return { ok: false, because: "no_opportunity" };
   return openDayCost({ scanId: report.scanId, siteId: a.siteId, publishDate: null }, (cost) =>
-    writePage({ siteId: a.siteId, site, report, opportunity: asLive(topic, a.live), publishDate: null, live: a.live, attempts: MAX_AUTOMATIC_ATTEMPTS, startedAt }, cost)
+    writePage({ siteId: a.siteId, site, report, opportunity: asLive(topic, a.live), publishDate: null, live: a.live, attempts: MAX_AUTOMATIC_ATTEMPTS, startedAt }, cost).catch((error: unknown): DayPageOutcome => {
+      // Taken down while it was written: an ending, never an error a retry would pay for again.
+      if (!(error instanceof PageStopped)) throw error;
+      return { ok: false, because: "customer_stop" };
+    })
   );
 }
 
