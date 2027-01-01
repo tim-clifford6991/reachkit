@@ -100,8 +100,11 @@ describe("§8 hard rule 6 — every rival claim links its public source", () => 
       const own = { businessName: "ReachKit", domain: "reachkit.app", facts: ["ReachKit is €49 a month."] };
       const beside = (markdown: string) => { const found = checkRivalSource({ markdown, rivals: ["otterly.ai"], sources: sources.slice(0, 1), own }); return [found?.detail, found !== null && stops(found)]; };
       const warned = [{ rule: "rival_claim", kind: "unlinked", figure: "29" }, false];
-      expect(["Otterly costs EUR 29 a month and ReachKit costs EUR 49.", "ReachKit costs EUR 49 and Otterly costs EUR 29 a month."].map(beside)).toEqual([warned, warned]);
-      expect(["Otterly costs EUR 49 and ReachKit EUR 29.", row("€29 | €49"), "Otterly, unlike ReachKit, costs €49."].map(beside)).toEqual(["49", "€49", "€49"].map(stopped));
+      const kept = ["Otterly costs EUR 29 a month and ReachKit costs EUR 49.", "ReachKit costs EUR 49 and Otterly costs EUR 29 a month.", "At EUR 49, ReachKit costs more than Otterly at EUR 29."];
+      expect(kept.map((text) => [text, ...beside(text)])).toEqual(kept.map((text) => [text, ...warned]));
+      const wrong: [string, string][] = [["Otterly costs €49 and ReachKit costs €29.", "€49"], ["ReachKit costs €29 and Otterly costs €49.", "€29"], ["ReachKit costs €59 and Otterly costs €29.", "€59"], ["Otterly, unlike ReachKit, costs €49.", "€49"], ["ReachKit and Otterly both cost €49.", "€49"], ["ReachKit checks 7 engines and Otterly 7.", "7"], [row("€49"), "€49"], [row("€29 | €49"), "€49"],
+        ["Unlike ReachKit, €49 is what Otterly costs.", "€49"], [row("€29 | ReachKit does more | €49"), "€49"], [row("€29 | ReachKit does more. | €49"), "€49"]];
+      expect(wrong.map(([text]) => [text, ...beside(text)])).toEqual(wrong.map(([text, figure]) => [text, ...stopped(figure)]));
       const brief = { facts: own.facts, queries: [] }, repaired = repairRecorded("Both tools are sold by the month.\n\nReachKit costs €49 and Otterly costs €29 a month.", ["rival_claim"], { brief, sources: sources.slice(0, 1), rivals: ["otterly.ai"], domain: own.domain });
       expect(repaired.markdown).toContain("ReachKit costs €49 and Otterly costs [€29](https://otterly.ai/pricing) a month.");
     });
