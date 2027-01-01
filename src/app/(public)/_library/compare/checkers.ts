@@ -13,7 +13,7 @@ export const CHECKERS: readonly Comparison[] = [
     group: "checker",
     title: "ReachKit vs Rank Math",
     description:
-      "Rank Math checks a page and puts the checklist inside WordPress. ReachKit scans your market free, then puts pages live every week.",
+      "Rank Math checks a page and puts the checklist inside WordPress. Your first page from ReachKit is free, and its plan puts new ones live every week.",
     summary: "A WordPress add-on for Google, with a free page checker. ReachKit shows who gets your buyers and puts pages live.",
     intro:
       `Rank Math is two things: a free SEO Analyzer that checks any URL, and a WordPress plugin that brings those checks into your editor. It is very good at showing what a page is missing while you write it. ReachKit starts from another question: which searches do buyers in your market make, and who shows up instead of you. Its paid plan lists your technical issues too, and writes up to ${P.weekPages} new pages a week to close the gap.${FREE_FIRST}`,
