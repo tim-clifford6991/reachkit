@@ -526,7 +526,7 @@ export function buildPack(given: PackInputs): ContextPack {
   // Chosen before a price about to end is left out, so no other price of the business stands in its place; for its search alone, since a title's words may name another offer.
   const ownPriceNow = (): { ownPrice: ContextPack["ownPrice"] } => {
     const offers = forItsBuyers({ facts: given.facts, profile: given.offered ?? given.profile }, pageBuyers(given)).profile?.knowledge?.offerings.filter((offering) => !offPage(subject, offering.from)) ?? [];
-    const charged = ownPriceOf({ business, target: { question: searches[0] ?? question, searches } }, offers);
+    const charged = ownPriceOf({ business, target: { question: searches[0] ?? question, searches }, products, ...pair }, offers);
     return { ownPrice: charged !== null && a.lasting?.(charged.text) === false ? null : charged };
   };
   const pack: Omit<ContextPack, "missing"> = {

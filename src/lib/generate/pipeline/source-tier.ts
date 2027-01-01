@@ -55,6 +55,13 @@ export function pairedRival(search: string, own: Product, products: readonly Pro
 const spellingsOf = (product: { domain: string; name?: string | null }): string[] =>
   [brandOf(product.domain), nameLetters(product.domain), nameLetters(product.domain.replace(/^(?:try|get|use)(?=[a-z0-9-]{3,}\.)/i, "")), nameLetters(product.name ?? "")].filter((spelled) => spelled.length >= 3);
 
+/** A search without the words that spell one of these products. */
+export function withoutNames(search: string, products: readonly Product[]): string {
+  const words = said(search).split(" "), spelled = products.flatMap(spellingsOf);
+  const named = new Set(words.flatMap((_, from) => [1, 2, 3, 4].flatMap((size) => (from + size <= words.length && spelled.includes(nameLetters(words.slice(from, from + size).join(" "))) ? [...Array(size).keys()].map((at) => from + at) : []))));
+  return words.filter((_, at) => !named.has(at)).join(" ");
+}
+
 // "ReachKit does both", "Omnius macht das": what it does was said in the sentence before.
 const SAID_BEFORE_RE = /\b(?:does|do) (?:this|that|it|both|the same|all of)\b|\bmacht (?:das|es|beides)\b/i;
 // An article or an instruction: a name after any other word ("Unlike Omnius, it…") is not what the sentence is about.
