@@ -7,7 +7,7 @@ const held: R = { ok: true, value: { degraded: "held:unpaid" } };
 describe("settle", () => {
   it("decides the tick by the pages that were not held", () => {
     expect(settle([held, { ok: true, value: { done: true } }], null).outcome).toBe("ran");
-    expect(settle([held, { ok: true, value: { degraded: "publish:destination_unavailable" } }], null)).toMatchObject({ outcome: "degraded", step: "publish:destination_unavailable" });
+    expect(settle([held, { ok: true, value: { degraded: "publish:timeout" } }], null)).toMatchObject({ outcome: "degraded", step: "publish:timeout" });
   });
   it("rethrows a page's error over a hold", () => {
     expect(() => settle([held, { ok: false, error: new Error("boom") }], null)).toThrow("boom");

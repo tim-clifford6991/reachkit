@@ -77,7 +77,7 @@ async function name(siteId: string, userId: string, held: HomepageSite, body: z.
   let destinationId: string;
   try {
     // The host first: where another site holds it nothing is written, so the next name is free to try.
-    destinationId = (await applySetupChoice({ siteId, hostname: domain })).destinationId;
+    destinationId = await applySetupChoice({ siteId, hostname: domain });
   } catch (failure) {
     if (failure instanceof HostnameTakenError) return refused("taken");
     throw failure;

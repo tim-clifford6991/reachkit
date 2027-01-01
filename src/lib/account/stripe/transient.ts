@@ -12,6 +12,16 @@ export function isTransient(error: unknown): boolean {
   return typeof statusCode === "number" && (statusCode >= 500 || statusCode === 429);
 }
 
+/** Whether Stripe answered "there is no such object", by the error's documented `code`. */
+export function isResourceMissing(error: unknown): boolean {
+  return (error as { code?: unknown } | null | undefined)?.code === "resource_missing";
+}
+
+/** What has already ended, or a customer Stripe no longer holds: there is nothing left to stop. */
+export function unlessMissing(error: unknown): void {
+  if (!isResourceMissing(error)) throw error;
+}
+
 /** Fails the webhook so the route answers 500; `step` is logged, never sent. */
 export function redeliver(step: string): never {
   console.warn(JSON.stringify({ event: "billing_redeliver", step }));

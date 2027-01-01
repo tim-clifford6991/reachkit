@@ -35,7 +35,7 @@ export const OFFER_COPY = Object.freeze({
   "offer.banner.lead": "Get found and mentioned by AI for",
   "offer.banner.line": "{price} a month, not {listPrice}:",
   "offer.banner.claim": "Claim your place",
-  "offer.banner.standard": "Standard price {standardPrice}, now",
+  "offer.banner.standard": "Standard price {listPrice}, now",
   "offer.banner.price": "{price} a month.",
   "offer.banner.timer": "Ends {endsOn}, 23:59 UTC",
   "offer.banner.act": "Enter Your Website",
@@ -110,7 +110,7 @@ export const OFFER_COPY = Object.freeze({
   "offer.free.link": "first page",
   // Pricing's questions, drawn in the launch only.
   "pricing.faq.rise.q": "Why does the price go up?",
-  "pricing.faq.rise.a.launch": "{standardPrice} is the standard price. We’re new, so early customers pay less and keep it.",
+  "pricing.faq.rise.a.launch": "{listPrice} is the standard price. We’re new, so early customers pay less and keep it.",
   "pricing.faq.return.q": "When does the {price} offer end?",
   "pricing.faq.return.a": "On {endsOn}.\nStart by then and keep {price} while you stay.",
   // Under Pricing's questions: the way to the ones about the work, which How it works answers.

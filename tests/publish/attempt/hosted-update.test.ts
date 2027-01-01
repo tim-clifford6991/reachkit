@@ -1,7 +1,7 @@
 // tests/publish/attempt/hosted-update.test.ts — issue 781, SPEC §7.
 //
 // A hosted site's update, through the real `publish()` and the real hosted
-// adapter the registry resolves: an Improve of a page ReachKit published on
+// address: an Improve of a page ReachKit published on
 // the host is delivered as a new version at the same address, and the edge
 // serves that version in the old one's place; an Improve of a page outside
 // ReachKit is refused. Only the database is doubled.
@@ -15,6 +15,7 @@ vi.mock("next/cache", () => ({ revalidateTag: () => undefined }));
 import { slugify } from "@/lib/opportunities/derive/candidate";
 import { ownLivePages } from "@/lib/opportunities/refresh";
 import { publish } from "@/lib/publish/attempt";
+import { deliverApproved } from "@/lib/publish/attempt/deliver";
 import { takeDown } from "@/lib/publish/attempt/take-down";
 import { livePageBySlug, livePagesForSite } from "@/lib/publish/destinations/hosted";
 import { hostedOwnPagesOfSite } from "@/lib/publish/destinations/hosted/store";
@@ -171,12 +172,13 @@ describe("a hosted site cannot update a page outside ReachKit", () => {
     ["the customer's own site", "https://example.com/onboarding-checklist"],
     ["an address on the host that serves nothing", "https://blog.example.com/never-published"],
   ] as const) {
-    it(`refuses ${why} as destination_rejected, and publishes nothing beside it`, async () => {
+    it(`refuses ${why} and ends the page, and publishes nothing beside it`, async () => {
       seed(url);
 
-      const result = await publishUpdate();
+      const result = await deliverApproved({ draftId: "d1", destinationId: "dest-1", at: AT, deps: openDeps() });
 
-      expect(result).toMatchObject({ ok: false, reason: "destination_rejected" });
+      expect(result).toMatchObject({ kind: "failed", reason: "page_refused" });
+      expect(db.rows("drafts")[1]).toMatchObject({ state: "skipped", transitions: expect.arrayContaining([expect.objectContaining({ to: "skipped", reason: "step_failed:page_refused" })]) });
       expect((await livePagesForSite("s1", "blog.example.com")).map((page) => page.title)).toEqual(["The Checklist"]);
     });
   }

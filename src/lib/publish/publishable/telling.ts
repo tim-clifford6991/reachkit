@@ -5,7 +5,7 @@
 // `destination_working` holds such a page.
 import { dbAdmin, type Json } from "@/lib/db";
 import { isBareName } from "@/lib/market/homepage";
-import type { DraftView, GoverningPair, ToldRecord, VetoLink } from "../types";
+import type { DraftView, PublishingSettings, ToldRecord, VetoLink } from "../types";
 import { samePair } from "../settings/pair";
 import { becomesPublishable, type NotPublishable } from "./predicate";
 
@@ -68,7 +68,7 @@ export function toldCurrentPair(d: DraftView): ToldAnswer {
 export async function recordTold(
   draftId: string,
   t: Telling,
-  pair: GoverningPair,
+  pair: PublishingSettings,
   sentAt: Date = new Date(),
   mailed?: boolean
 ): Promise<void> {

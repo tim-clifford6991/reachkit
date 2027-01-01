@@ -121,7 +121,7 @@ function endRecord(count: number, size: number, offset: number): Uint8Array {
  *  something to lose: a stream that computed its own trailer could be
  *  cancelled between the last entry and the central directory, which is
  *  precisely the short-archive-wearing-a-valid-trailer case. */
-export function zipBytes(entries: readonly ZipEntry[]): Uint8Array {
+export function zipBytes(entries: readonly ZipEntry[]): Uint8Array<ArrayBuffer> {
   const parts: Uint8Array[] = [];
   const central: Uint8Array[] = [];
   let offset = 0;
@@ -147,24 +147,3 @@ export function zipBytes(entries: readonly ZipEntry[]): Uint8Array {
   }
   return out;
 }
-
-/** The archive as the response body. One chunk per entry-sized slice so a
- *  large archive is handed to the transport in pieces rather than as one
- *  allocation the runtime has to copy again. */
-export function zipStream(entries: readonly ZipEntry[]): ReadableStream<Uint8Array> {
-  const bytes = zipBytes(entries);
-  let sent = 0;
-  return new ReadableStream<Uint8Array>({
-    pull(controller) {
-      if (sent >= bytes.length) {
-        controller.close();
-        return;
-      }
-      const end = Math.min(sent + ZIP_CHUNK_BYTES, bytes.length);
-      controller.enqueue(bytes.subarray(sent, end));
-      sent = end;
-    },
-  });
-}
-
-const ZIP_CHUNK_BYTES = 64 * 1024;

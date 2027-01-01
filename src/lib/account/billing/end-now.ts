@@ -20,7 +20,8 @@ import { reportIncident, tellOnce } from "@/lib/mail/ops/incident";
 import { reportCustomer } from "@/lib/mail/ops/paid";
 import { stripe, type Stripe, type StripeMode } from "../stripe/client";
 import { accountMode, crossesMode } from "../stripe/mode";
-import { isTransient, redeliver } from "../stripe/transient";
+import { isTransient, redeliver, unlessMissing } from "../stripe/transient";
+import { isNameYear } from "./name-year";
 import { invoicePaidThrough } from "./period";
 import { hasEnded } from "./status";
 import { billingStore } from "./store";
@@ -76,11 +77,6 @@ export async function endSubscriptionNow(
   return { ok: true, endedAt: at };
 }
 
-/** Stripe answers what has already ended, or a customer it no longer holds, as missing: there is nothing left to stop. */
-export function unlessMissing(error: unknown): void {
-  if ((error as { code?: unknown }).code !== "resource_missing") throw error;
-}
-
 /** Every subscription on this customer that has not ended; with no status asked, Stripe leaves out the cancelled ones alone. */
 async function liveOn(customer: string, mode: StripeMode): Promise<string[]> {
   const live: string[] = [];
@@ -130,25 +126,27 @@ export async function onRefundOrDispute(event: Stripe.Event, mode: StripeMode = 
   // A restart shares the customer with its old charges and any cancelled duplicate: only the held subscription's charge ends it.
   const paid = await invoiceOfCharge(charge, mode);
   const paidFor = paid?.subscription ?? null;
-  if (paid === null || paidFor !== account.stripe_subscription_id) {
+  // The daily check gives a name's year back itself and tells us there, so nothing is left to do by hand.
+  if (event.type === "charge.refunded" && paid !== null && isNameYear(paid.invoice)) return { ended: false };
+  if (paid === null || paidFor === null || paidFor !== account.stripe_subscription_id) {
     // Unresolved is never taken for the held subscription: a person decides, and access stays on meanwhile.
     console.warn(JSON.stringify({ event: "billing_refund_not_held", resolved: paidFor !== null, needsPerson: paidFor === null }));
     const customerId = account.stripe_customer_id;
     if (paidFor === null && mode === "main" && customerId !== null) await tellOnce("refund-by-hand", charge.id, () => reportIncident({ occasion: "refund-by-hand", because: "unmatched", customerId }));
     return { ended: false };
   }
-  if (event.type === "charge.refunded" && (await laterMonthPaid(paid, mode))) {
+  if (event.type === "charge.refunded" && (await laterMonthPaid(paid.invoice, paidFor, mode))) {
     console.log(JSON.stringify({ event: "billing_refund_earlier_month" }));
     return { ended: false };
   }
-  const ended = await endSubscriptionNow(account.id, undefined, { subscription: paid.subscription });
+  const ended = await endSubscriptionNow(account.id, undefined, { subscription: paidFor });
   if (!ended.ok) redeliver(`end_now_${ended.reason}`);
   return { ended: true };
 }
 
-interface PaidInvoice { invoice: Stripe.Invoice; subscription: string }
+interface PaidInvoice { invoice: Stripe.Invoice; subscription: string | null }
 
-/** The subscription invoice a charge paid; `null` where Stripe names none. A passing failure redelivers. */
+/** The invoice a charge paid and the subscription it is for; `null` where Stripe names none. A passing failure redelivers. */
 async function invoiceOfCharge(charge: Stripe.Charge, mode: StripeMode): Promise<PaidInvoice | null> {
   const intent = charge.payment_intent;
   if (intent === null) return null;
@@ -158,7 +156,7 @@ async function invoiceOfCharge(charge: Stripe.Charge, mode: StripeMode): Promise
     const invoice = paid.data[0]?.invoice;
     if (typeof invoice !== "object" || invoice === null || !("parent" in invoice)) return null;
     const subscription = invoice.parent?.type === "subscription_details" ? (invoice.parent.subscription_details?.subscription ?? null) : null;
-    return subscription === null ? null : { invoice, subscription: typeof subscription === "string" ? subscription : subscription.id };
+    return { invoice, subscription: typeof subscription === "string" ? subscription : (subscription?.id ?? null) };
   } catch (error) {
     if (isTransient(error)) redeliver("refund_subscription");
     return null;
@@ -167,7 +165,7 @@ async function invoiceOfCharge(charge: Stripe.Charge, mode: StripeMode): Promise
 
 /** Whether Stripe holds a paid invoice for a later period than this one's. Periods are compared, not invoices: a renewal
  *  still open or failed is no paid month, and a second invoice in the same period is no later one. */
-async function laterMonthPaid({ invoice, subscription }: PaidInvoice, mode: StripeMode): Promise<boolean> {
+async function laterMonthPaid(invoice: Stripe.Invoice, subscription: string, mode: StripeMode): Promise<boolean> {
   const end = invoicePaidThrough(invoice);
   if (end === null) redeliver("refund_period");
   const paid = await stripe(mode).invoices.list({ subscription, status: "paid", limit: 100 }, { timeout: 10_000 }).catch(() => redeliver("refund_period"));

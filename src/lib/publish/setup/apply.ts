@@ -3,8 +3,7 @@
 // Zero network calls, a budget: a DNS lookup would put a third party's timeout between the founder's press and the pass.
 // The destination is created deferred (`health = 'expired'`), an ordinary broken destination, so setup
 // completes with no DNS record and the first page is held as a draft by §9's guard.
-// No fallback destination, which would be the bug: pages never appear somewhere the founder did not choose, and
-// `connected` is `false` by type.
+// No fallback destination, which would be the bug: pages never appear somewhere the founder did not choose.
 import { dbAdmin } from "@/lib/db";
 import { HostnameTakenError } from "@/lib/publish/destinations/hosted/label";
 import { HOSTNAME_INDEX } from "./free-host";
@@ -15,15 +14,8 @@ export interface SetupChoice {
   hostname: string;
 }
 
-/** `connected` is a literal: setup never connects a destination. */
-export interface SetupChoiceApplied {
-  ok: true;
-  destinationId: string;
-  connected: false;
-}
-
-/** Creates the deferred destination in one transaction. Throws: "half worked" helps no caller. */
-export async function applySetupChoice(a: SetupChoice): Promise<SetupChoiceApplied> {
+/** Creates the deferred destination in one transaction and returns its id. Throws: "half worked" helps no caller. */
+export async function applySetupChoice(a: SetupChoice): Promise<string> {
   const { data, error } = await dbAdmin().rpc(
     "apply_setup_choice",
     {
@@ -43,5 +35,5 @@ export async function applySetupChoice(a: SetupChoice): Promise<SetupChoiceAppli
     throw new Error("applySetupChoice: the transaction returned no destination id");
   }
 
-  return { ok: true, destinationId: data, connected: false };
+  return data;
 }

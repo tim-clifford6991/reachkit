@@ -51,6 +51,7 @@ import { buildPack, readPack, type ContextPack, type PackMeasurements } from "./
 import { researchedAs } from "./standard";
 import type { MarketResearch } from "./pipeline/research";
 import { localDay, siteZone } from "@/lib/scan/weekly/week";
+import { INTERRUPTED } from "@/lib/publish/record/needs-you";
 import { DraftDateTaken, PageStopped, generateStore, type LeftPage, type SiteFacts } from "./store";
 import { inTest } from "./test-draft";
 import { recentFacts, storedChanges } from "@/lib/hot/detect";
@@ -228,7 +229,7 @@ export async function leftPages(siteIds: readonly string[], now: Date): Promise<
 export async function stopLeftPage(page: LeftPage, now: Date): Promise<void> {
   if (page.interrupted && page.scheduledFor !== null) {
     const site = await generateStore().siteFacts(page.siteId);
-    if (page.scheduledFor >= localDay(now, siteZone(site?.timeZone))) await (await import("@/lib/publish/daily")).reopenDraftDay(page.siteId, page.scheduledFor);
+    if (page.scheduledFor >= localDay(now, siteZone(site?.timeZone))) await (await import("@/lib/publish/daily")).reopenDraftDay(page.siteId, page.scheduledFor, page.why === INTERRUPTED ? undefined : page.why);
   }
   await stopPage(page.draftId, page.why, now);
 }

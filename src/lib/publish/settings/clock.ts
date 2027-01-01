@@ -5,7 +5,7 @@
 import { TZDate, tzOffset } from "@date-fns/tz";
 import { format } from "date-fns";
 import { addDays, inZone, siteZone } from "@/lib/scan/weekly/week";
-import type { PublishingSettings } from "./settings";
+import type { PublishingSettings } from "../types";
 
 const MS_PER_MINUTE = 60_000;
 /** Local days the search may walk; a publish time occurs on every local day, so three is ample. */
@@ -41,7 +41,7 @@ export function publishTimeOn(date: string, s: PublishingSettings): Date {
 /** The first publish time at or after `instant` in the customer's zone, else UTC, inclusive at the boundary. The days
  *  are walked as calendar dates, since the day the clocks go forward is 23 hours long. */
 export function nextPublishTimeAtOrAfter(instant: Date, s: PublishingSettings): Date {
-  if (!resolvable(siteZone(s.timezone))) {
+  if (!isResolvableZone(siteZone(s.timezone))) {
     throw new Error("nextPublishTimeAtOrAfter: the site's time zone is not resolvable.");
   }
   const today = localDateOf(instant, s);
@@ -82,7 +82,9 @@ export function reviewDeadline(at: Date, hours: number, date: string | null, s: 
   return new Date(Math.max(at.getTime(), Math.min(full, publishTimeOn(date, s).getTime())));
 }
 
-function resolvable(zone: string): boolean {
+/** Does the runtime resolve this IANA zone? Its database is the only source, with no second list to go stale. */
+export function isResolvableZone(zone: unknown): zone is string {
+  if (typeof zone !== "string" || zone.length === 0) return false;
   try {
     new Intl.DateTimeFormat("en-US", { timeZone: zone });
     return true;

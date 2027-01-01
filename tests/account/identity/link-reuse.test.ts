@@ -101,7 +101,7 @@ describe("REQ-024 c4 (O2) — a sign-in link asked for again within 15 minutes i
     const user = account();
     const first = await ask(user.id, NOW);
     const moving = { ...user, pending_email: "next@example.com" };
-    await completeEmailChange({ account: moving, verified: { userId: user.id, email: "next@example.com", accessToken: "t" }, now: minutes(1) });
+    await completeEmailChange({ account: moving, verified: { userId: user.id, email: "next@example.com", accessToken: "t" } });
     expect(await ask(user.id, minutes(2))).not.toBe(first);
   });
 

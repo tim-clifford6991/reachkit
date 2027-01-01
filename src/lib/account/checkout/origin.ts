@@ -31,7 +31,7 @@ export type CheckoutOrigin =
   | { kind: "test"; scanId: string; email: string; title: string };
 
 export type ResolvedOrigin =
-  | { ok: true; scanId: string | null; domain: string | null }
+  | { ok: true; scanId: string | null }
   | { ok: false; reason: "origin_scan_incomplete" | "sold" };
 
 /** The statuses that mean a report exists to buy from. Written as a set
@@ -55,11 +55,11 @@ export async function resolveOrigin(origin: CheckoutOrigin): Promise<ResolvedOri
     const read = await accountStore().scan(origin.scanId), domain = read.ok ? read.scan?.domain : undefined;
     // Test mode is the running test customer's alone, and no live checkout is ever for one, nor for a website that was taken down.
     const allowed = domain !== undefined && (origin.kind === "test" ? await isRunningTest(domain) : !isTestCustomer(domain) && !(await isDomainRemoved(domain).catch(() => true)));
-    return allowed ? ((await soldOr(domain)) ?? { ok: true, scanId: origin.scanId, domain: null }) : { ok: false, reason: "origin_scan_incomplete" };
+    return allowed ? ((await soldOr(domain)) ?? { ok: true, scanId: origin.scanId }) : { ok: false, reason: "origin_scan_incomplete" };
   }
   // A price surface resolves with no read at all: there is nothing to check
   // and nothing a read could supply.
-  if (origin.kind !== "report") return { ok: true, scanId: null, domain: null };
+  if (origin.kind !== "report") return { ok: true, scanId: null };
 
   const read = await accountStore().scan(origin.scanId);
   // An unreadable store and a missing scan are both "no report we can see",
@@ -68,5 +68,5 @@ export async function resolveOrigin(origin: CheckoutOrigin): Promise<ResolvedOri
   // No live card is ever taken for the test customer.
   if (!HAS_REPORT[read.scan.status] || isTestCustomer(read.scan.domain)) return { ok: false, reason: "origin_scan_incomplete" };
 
-  return (await soldOr(read.scan.domain)) ?? { ok: true, scanId: origin.scanId, domain: read.scan.domain };
+  return (await soldOr(read.scan.domain)) ?? { ok: true, scanId: origin.scanId };
 }

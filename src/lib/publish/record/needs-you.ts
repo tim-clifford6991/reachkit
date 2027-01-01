@@ -3,8 +3,6 @@
 // The cause is the `reason` on the move that stopped it, parsed here and nowhere else:
 //   `rules:<rule,rule>`             §8 rule 4, the hard rules stopped the writing (`generate`'s `rulesReason`)
 //   `step_failed:<step>`            a step could not run, twice
-//   `step_failed:adds`              the page adds too little
-//   `step_failed:elsewhere`         too close to a page elsewhere
 //   `step_failed:pack:<need,need>`  the context pack was short of what the template asks, so nothing was written
 //   `reason_needs_customer`         §9, a publish failure no retry could clear (`decideRetry`)
 //   `retries_exhausted`             §9, the publish was tried ×3 and did not go
@@ -35,10 +33,6 @@ export type NeedsYouCause =
   | { kind: "rules"; rules: readonly string[] }
   /** A step of the pipeline could not run, twice. */
   | { kind: "step"; step: string }
-  /** The page adds too little the web and the site do not already say (SPEC §7); it waits on a founder's fact. */
-  | { kind: "adds" }
-  /** Twice written, it still reads almost the same as a page for another site (SPEC §7); it carries nothing about that page. */
-  | { kind: "elsewhere" }
   /** The context pack was short of what the template asks (SPEC §7), so nothing was written.
    * `missing` is the pack's handles (`options`, `own_price`, …), never sentences. */
   | { kind: "pack"; missing: string[] }
@@ -94,8 +88,6 @@ export function needsYouCauseOf(reason: string | null): NeedsYouCause {
   }
   if (reason.startsWith("step_failed:")) {
     const step = reason.slice("step_failed:".length).trim();
-    if (step === "adds") return { kind: "adds" };
-    if (step === "elsewhere") return { kind: "elsewhere" };
     if (step === "pack" || step.startsWith("pack:")) {
       const missing = step
         .slice("pack:".length)
@@ -113,7 +105,7 @@ export function needsYouCauseOf(reason: string | null): NeedsYouCause {
 }
 
 /** The causes the writing stops a page with, which the day's loop skips and moves on from. */
-const WRITING_STOPS: ReadonlySet<NeedsYouKind> = new Set(["rules", "step", "adds", "elsewhere", "pack"]);
+const WRITING_STOPS: ReadonlySet<NeedsYouKind> = new Set(["rules", "step", "pack"]);
 
 /** The cause for a page resting in `needs_attention`; `null` in any other state. A stopped page the customer edited
  *  holds their words, so it is theirs to act on. */
@@ -177,8 +169,6 @@ export function critical(cause: NeedsYouCause | null, now: Date): boolean {
       return cause.since === undefined || now.getTime() - Date.parse(cause.since) > DELIVERY_REATTEMPT_DAYS * DAY_MS;
     case "rules":
     case "step":
-    case "adds":
-    case "elsewhere":
     case "pack":
       return false;
   }

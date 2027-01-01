@@ -4,27 +4,19 @@
 // marked replaced, so none comes back. Setting `unpublished_at` is what makes the hosted row answer
 // 410 and drops it from the sitemap, feed and links. Its topic is dropped for good and an unsent
 // refresh of the address is stopped: the system never puts the page back. Put back is §9's
-// `unpublished → published`: the customer only, after their own take-down. The destination is asked
-// first, then the row's `unpublished_at` is cleared and every draft the take-down stopped takes the
-// edge, from any of them. No row is deleted and no text edited.
+// `unpublished → published`: the customer only, after their own take-down. The row's
+// `unpublished_at` is cleared and every draft the take-down stopped takes the edge, from any of them. No row is deleted and no text edited.
 import { after } from "next/server";
 import { dbAdmin } from "@/lib/db";
-import { adapterFor as defaultAdapterFor } from "../destinations";
 import type { AnnounceSend } from "../destinations/hosted/announce";
 import { transition } from "../machine";
 import { canPutBack, PUT_BACK_REASON, TAKE_DOWN_REASON } from "../take-down/standing";
-import type {
-  Actor,
-  DestinationAdapter,
-  DestinationKind,
-  State,
-} from "../types";
+import type { Actor, State } from "../types";
 import { invalidateHosted } from "../destinations/hosted/cache";
 import { REPLACED } from "../destinations/hosted/moved";
 import { liveVersionsAt, PUBLICATION_COLUMNS, unpublish, type PublicationRow } from "./unpublish";
 
 export interface TakeDownDeps {
-  adapterFor?: (destination: DestinationKind) => DestinationAdapter | null;
   announce?: AnnounceSend;
 }
 
@@ -56,11 +48,11 @@ async function stop(a: Press): Promise<TakeDownResult> {
   const at = a.at ?? new Date();
   const by: Actor = { kind: "customer", userId: a.userId };
   // A retry after a partial take-down starts from the draft's own row even when that one is already down.
-  const drafted = await publicationsOf("draft_id", a.draftId);
+  const drafted = await publicationsOf(a.draftId);
   const row = drafted.find(isLive) ?? drafted.find((each) => each.published_at !== null && each.live_url !== null);
   if (row === undefined || row.live_url === null) return { ok: false, refused: "not_live" };
 
-  const versions = await liveVersionsAt({ siteId: row.site_id, destination: row.destination, liveUrl: row.live_url });
+  const versions = await liveVersionsAt({ siteId: row.site_id, liveUrl: row.live_url });
   if (versions === null) return { ok: false, refused: "failed" };
   const [live, ...older] = versions;
   const atAddress = await publicationsAt(row.site_id, row.live_url);
@@ -74,11 +66,10 @@ async function stop(a: Press): Promise<TakeDownResult> {
     if (stopped.error !== null) return { ok: false, refused: "failed" };
   }
   if (live !== undefined) {
-    const own = { draftId: live.draft_id, publicationId: live.id, by, at, reason: TAKE_DOWN_REASON, announceAddress: false };
-    const result = await unpublish({ ...own, ...(a.deps?.adapterFor === undefined ? {} : { adapterFor: a.deps.adapterFor }) });
+    const result = await unpublish({ draftId: live.draft_id, publicationId: live.id, by, at, reason: TAKE_DOWN_REASON, announceAddress: false });
     if (!result.ok) return { ok: false, refused: "failed" };
   }
-  if (row.destination === "hosted") await announceAfterResponse(row.site_id, row.live_url, a.deps?.announce);
+  await announceAfterResponse(row.site_id, row.live_url, a.deps?.announce);
 
   // A draft left behind is answered as failed, so the next press finishes it.
   const settled = await moveAll([down.draft_id, ...replaced], "unpublished", by, { at, reason: TAKE_DOWN_REASON });
@@ -114,12 +105,12 @@ async function restore(a: Press): Promise<PutBackResult> {
   }
   const restorable = (each: PublicationRow): boolean =>
     each.live_url !== null && each.unpublished_at !== null && each.unpublish_outcome === "removed";
-  const own = await publicationsOf("draft_id", a.draftId);
+  const own = await publicationsOf(a.draftId);
   const mine = own.find(restorable) ?? own.find(isLive) ?? own.find((each) => each.live_url !== null && each.unpublish_outcome === REPLACED);
   if (mine === undefined || mine.live_url === null) return { ok: false, refused: "not_open" };
 
   const atAddress = await publicationsAt(mine.site_id, mine.live_url);
-  const live = await liveVersionsAt({ siteId: mine.site_id, destination: mine.destination, liveUrl: mine.live_url });
+  const live = await liveVersionsAt({ siteId: mine.site_id, liveUrl: mine.live_url });
   if (live === null) return { ok: false, refused: "failed" };
   const replaced = atAddress.filter((each) => each.unpublish_outcome === REPLACED).map((each) => each.draft_id);
   /** The drafts this put-back moves, the live version's own last: while it waits, a later press can still finish. */
@@ -138,21 +129,17 @@ async function restore(a: Press): Promise<PutBackResult> {
   const open = await toMove(row.draft_id);
   if (!open.includes(row.draft_id)) return { ok: false, refused: "not_open" };
 
-  const destination = row.destination as DestinationKind;
-  const adapter = (a.deps?.adapterFor ?? defaultAdapterFor)(destination);
-  // Before the destination is asked: a page the list now forbids never answers, even for a moment.
+  // Before the row is written: a page the list now forbids never answers, even for a moment.
   const { claimRecheckOutstanding, outstandingMatch } = await import("@/lib/generate");
   if (await claimRecheckOutstanding(row.draft_id)) return { ok: false, refused: "claim_recheck", ...(await outstandingMatch(row.draft_id)) };
-  const restored = await adapter?.restore({ id: row.id, siteId: row.site_id });
-  if (restored?.ok !== true) return { ok: false, refused: "failed" };
 
   const written = await dbAdmin().from("publications").update({ unpublished_at: null, unpublish_outcome: null }).eq("id", row.id);
   // Unrecorded, the address still answers 410: the drafts stay put, so a later try finishes it.
   if (written.error !== null) return { ok: false, refused: "failed" };
-  if (destination === "hosted") invalidateHosted({ siteId: row.site_id, publicationId: row.id });
+  invalidateHosted({ siteId: row.site_id, publicationId: row.id });
   const settled = await moveAll(open, "published", by, { at, reason: PUT_BACK_REASON });
 
-  if (destination === "hosted") await announceAfterResponse(row.site_id, row.live_url, a.deps?.announce);
+  await announceAfterResponse(row.site_id, row.live_url, a.deps?.announce);
   return settled ? { ok: true } : { ok: false, refused: "failed" };
 }
 
@@ -171,8 +158,8 @@ function isLive(row: PublicationRow): boolean {
   return row.live_url !== null && row.published_at !== null && row.unpublished_at === null;
 }
 
-async function publicationsOf(column: "draft_id", value: string): Promise<PublicationRow[]> {
-  const { data, error } = await dbAdmin().from("publications").select(PUBLICATION_COLUMNS).eq(column, value);
+async function publicationsOf(draftId: string): Promise<PublicationRow[]> {
+  const { data, error } = await dbAdmin().from("publications").select(PUBLICATION_COLUMNS).eq("draft_id", draftId).eq("destination", "hosted");
   if (error !== null) throw new Error(`take-down: publications: ${error.message}`);
   return data;
 }
@@ -183,6 +170,7 @@ async function publicationsAt(siteId: string, liveUrl: string): Promise<Publicat
     .from("publications")
     .select(PUBLICATION_COLUMNS)
     .eq("site_id", siteId)
+    .eq("destination", "hosted")
     .eq("live_url", liveUrl);
   if (error !== null) throw new Error(`take-down: the address: ${error.message}`);
   return [...data].sort((x, y) => (y.published_at ?? "").localeCompare(x.published_at ?? ""));
