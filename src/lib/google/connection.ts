@@ -6,9 +6,10 @@ import { createHash, randomBytes } from "node:crypto";
 import { domainToASCII } from "node:url";
 import { GOOGLE_CONNECTION, SEARCH_READING_WINDOW_D } from "@/lib/config/constants";
 import { env } from "@/lib/config/env";
-import { macFor } from "@/lib/crypto/keys";
+import { isRotating, macFor } from "@/lib/crypto/keys";
 import { sealer } from "@/lib/crypto/seal";
 import { dbAdmin, type Json, type Tables, type TablesUpdate } from "@/lib/db";
+import { everyRow } from "@/lib/db/rows";
 import { withinSite } from "@/lib/host";
 import { normalised } from "@/lib/measure/page-reading";
 import { DAY_MS } from "@/lib/scan/weekly/week";
@@ -45,8 +46,8 @@ function signInClient(): SignInClient | null {
 /** Whether a kind is open to customers, each by its own setting. */
 const isOpen = (kind: ConnectionKind): boolean => (kind === "search_console" ? env.GOOGLE_SEARCH_CONSOLE_OPEN : env.GOOGLE_BUSINESS_PROFILE_OPEN) === true;
 
-/** Whether anyone at all may connect. */
-const connectionsPossible = (kind: ConnectionKind): boolean => signInClient() !== null && (isOpen(kind) || env.GOOGLE_REVIEW_ACCOUNT !== undefined);
+/** Whether anyone at all may connect, so a closed deployment's Monday asks nothing of the database. */
+export const connectionsPossible = (kind: ConnectionKind): boolean => signInClient() !== null && (isOpen(kind) || env.GOOGLE_REVIEW_ACCOUNT !== undefined);
 
 /** Whether this account may connect: everyone once open, until then only the one named for Google's review. */
 export const openFor = (email: string, kind: ConnectionKind): boolean =>
@@ -72,6 +73,15 @@ async function rowOf(siteId: string, kind: ConnectionKind): Promise<Row | null> 
   if (row === null || row.connected_at === null || sealed === null) return row;
   await writeHeld(siteId, kind, row.connected_at, { sealed }).catch((failed) => log("google_connection_reseal_failed", { siteId, kind, message: String(failed) }));
   return { ...row, sealed };
+}
+
+/** Reads every connection that holds access while a key is being changed, which seals it again: closed, or never opened by its
+ *  customer, none waits for a read of its own. With no previous key there is nothing to do. */
+export async function resealAll(): Promise<void> {
+  if (!isRotating()) return;
+  const { data, error } = await everyRow(() => dbAdmin().from("google_connections").select("site_id, kind").eq("state", "connected").order("site_id").order("kind"));
+  if (error !== null) throw new Error(`google connections: ${error.message}`);
+  for (const { site_id, kind } of data) await rowOf(site_id, kind as ConnectionKind);
 }
 
 /** How the connection stands, whether or not its kind is open. Throws where unreadable. */
@@ -247,8 +257,6 @@ export async function heldAccess(a: { siteId: string; kind: ConnectionKind; now:
  *  measured; an ended or unmatched one drops the access. Never throws. */
 export async function readConnection(a: { siteId: string; domain: string; now: Date; send?: GscSend }): Promise<void> {
   try {
-    // A profile is read only when its screen opens, and a closed kind never: each week's look keeps both under the current key.
-    await Promise.all((["search_console", "business_profile"] as const).map((kind) => rowOf(a.siteId, kind)));
     const connection = await heldAccess({ ...a, kind: KIND });
     if (connection === null) return;
     const { write, end } = connection, checked_at = a.now.toISOString();

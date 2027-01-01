@@ -340,11 +340,12 @@ describe("a founder's own Google connection", () => {
     expect(logs.join()).not.toMatch(/founder-refresh-token|fixture-access|client-secret|one-time/);
   });
 
-  it("closed, it opens for the one account under review and asks Google for no one", async () => {
+  it("closed, it opens for the one account under review and asks neither Google nor the database for anyone", async () => {
     const closed = await load({});
-    expect(closed.openFor("founder@example.com", "search_console")).toBe(false);
+    expect([closed.connectionsPossible("search_console"), closed.openFor("founder@example.com", "search_console")]).toEqual([false, false]);
+    db.queries.length = 0;
     await monday(closed);
-    expect([await closed.shownSearches("s1"), sent]).toEqual([[], []]);
+    expect([await closed.shownSearches("s1"), sent, db.queries]).toEqual([[], [], []]);
     const review = await load({ GOOGLE_REVIEW_ACCOUNT: "review@example.com" });
     expect([review.openFor("founder@example.com", "search_console"), review.openFor("Review@example.com", "search_console")]).toEqual([false, true]);
     const one = await load({ GOOGLE_SEARCH_CONSOLE_OPEN: "true" });
@@ -447,10 +448,9 @@ describe("a founder's own Google connection", () => {
     await back(await load(), OURS);
     await back(await load());
     const closed = { GOOGLE_SEARCH_CONSOLE_OPEN: "false", GOOGLE_BUSINESS_PROFILE_OPEN: "false" }, [first, second, third] = [process.env.IP_HASH_SALT!, "b".repeat(32), "c".repeat(32)];
-    await monday(await load({ ...closed, IP_HASH_SALT: second, IP_HASH_SALT_PREVIOUS: first }));
+    await (await load({ ...closed, IP_HASH_SALT: second, IP_HASH_SALT_PREVIOUS: first })).resealAll();
     sent = [];
     const engine = await load({ ...closed, IP_HASH_SALT: third, IP_HASH_SALT_PREVIOUS: second });
-    await monday(engine);
     expect([(await engine.standingOf("s1", "search_console")).state, (await engine.standingOf("s1", "business_profile")).state, sent]).toEqual(["connected", "connected", []]);
     // Ending the grant at Google takes the token itself, so it shows the access still opens.
     expect([await engine.disconnect("s1", "all", founders()), revoked()]).toEqual([true, true]);

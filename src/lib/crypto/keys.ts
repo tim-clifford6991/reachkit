@@ -4,6 +4,9 @@ import { env } from "@/lib/config/env";
 
 const KEY_BYTES = 32;
 
+/** Whether the root was changed and the one before it still opens what it sealed. */
+export const isRotating = (): boolean => env.IP_HASH_SALT_PREVIOUS !== undefined;
+
 /** `label`'s key under each root, current first: the previous root only opens and verifies, it never signs or seals. */
 export function keysFor(label: string): Buffer[] {
   const roots = env.IP_HASH_SALT_PREVIOUS === undefined ? [env.IP_HASH_SALT] : [env.IP_HASH_SALT, env.IP_HASH_SALT_PREVIOUS];
