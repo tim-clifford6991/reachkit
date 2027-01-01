@@ -20,7 +20,7 @@
 import { cache } from "react";
 import { requireSetUpAccount } from "../../_session/account";
 import { assembleDraft, type DraftView } from "./model";
-import { pageTitle } from "@/lib/presentation/page-title";
+import { writtenTitle } from "@/lib/presentation/page-title";
 
 export const readDraft = cache(async function readDraft(
   draftId: string
@@ -49,5 +49,5 @@ export async function readDraftTitle(draftId: string): Promise<string | null> {
   const account = await requireSetUpAccount();
   const { ownedDraftRow } = await import("./store");
   const row = await ownedDraftRow(draftId, account.siteId);
-  return row === null ? null : pageTitle(row.title, row.sites?.language);
+  return row === null ? null : writtenTitle(row);
 }

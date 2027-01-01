@@ -246,7 +246,7 @@ export const REPORT_COPY = Object.freeze({
   "landing.faq.results.q": "When will I see results?",
   "landing.faq.results.a": "Your first pages go live in week 1, once your site is connected. Google can take weeks to show them.\nAfter a few months, you can tell which pages work. Searches too big for a site your size come later.\nEvery Monday we email you how your pages are doing.",
   "landing.faq.languages.q": "Which languages do you write in?",
-  "landing.faq.languages.a": "English and German, set by the country your buyers are in.\nGerman: {germanCountries}.\nEnglish: {englishCountries}, plus everywhere else.\nWe read the country from your website. Change it during setup, or later in Settings.",
+  "landing.faq.languages.a": "English and German, whichever your website is in.\nGerman: {germanCountries}.\nEnglish: {englishCountries}, plus everywhere else.\nWe read the country and language from your website. Change them during setup, or later in Settings.",
   "landing.faq.mentions.q": "How do you know whether AI mentions me?",
   "landing.faq.mentions.a": "We ask what your buyers would ask, without naming you, and read every answer. You count as mentioned when an answer names you or links to your site.\nAnswers change from week to week, so we count the last {answerWeeks} weeks together.",
   "landing.faq.stop.q": "What happens if I stop?",
@@ -289,6 +289,7 @@ export const REPORT_COPY = Object.freeze({
   // A country or language on the list is never called unmeasured: the line names the pair the site
   // read as and what ReachKit measures instead.
   "report.locale.pair-fell-back": "Searched on Google in {country}, in {language}. Your site is in {readLanguage}, and we scan {readCountry} in {ownLanguage}.",
+  "report.locale.pair-offered": "Searched on Google in {country}, in {language}. Your site is in {readLanguage}, and you can choose pages in {readLanguage} at setup.",
   // A site that declares other markets: one is measured, chosen at setup.
   "report.locale.also-serves": "Your site serves {n} more markets. You can choose another at setup.",
   "report.locale.also-serves.one": "Your site serves one more market. You can choose it at setup.",

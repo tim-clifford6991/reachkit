@@ -4,10 +4,9 @@
 
 import type React from "react";
 import { useState } from "react";
-import { LocaleOptions } from "@/app/_business/LocaleOptions";
 import { PlaceField } from "@/app/_business/PlaceField";
 import { AlsoServesNote } from "@/app/_business/WhatWeRead";
-import { localeFromKey } from "@/lib/locale/locales";
+import { COUNTRIES, LANGUAGES, localeFromKey, localeKey, measuredPair, type Country } from "@/lib/locale/locales";
 import { Held } from "../../../setup/Refused";
 import { saveDomainAction, saveMarketAction, saveWhereAction } from "../change-actions";
 import { EditDialog, TextField, type DialogAnswer } from "../EditDialog";
@@ -34,31 +33,49 @@ async function answered(save: Promise<MarketChangeState>, unchanged: string, w: 
   return { ok: true, said: state.said ?? (state.note === "cleared" ? w["settings.market.category.cleared"] : unchanged) };
 }
 
-/** The country and the place of *Where you sell*. A place belongs to its country, so a changed country takes it back to unread, never to nationwide. */
+/** The country, the language of the pages and the place of *Where you sell*, saved as one pair. A place belongs to its country, so a changed
+ *  country takes it back to unread, never to nationwide; the language stays where the new country offers it. */
 function WhereFields(p: { place: string | null; locale: SettingsModel["locale"]; unplaced: string | null; words: BusinessWords }): React.JSX.Element {
   const w = p.words;
   const [locale, setLocale] = useState(p.locale.current);
   const [place, setPlace] = useState(p.place);
+  const pairs = p.locale.options.flatMap((key) => localeFromKey(key) ?? []);
+  const chosen = localeFromKey(locale), held = localeFromKey(p.locale.current)?.country;
   return (
     <>
+      <input type="hidden" name={MARKET_LOCALE_FIELD} value={locale} />
       <label className="flex min-w-0 flex-col gap-1">
         <span className={LABEL}>{w["settings.market.where.country"]}</span>
         <select
-          name={MARKET_LOCALE_FIELD}
           className="select w-full min-w-0"
-          value={locale}
+          value={chosen?.country}
           onChange={(event) => {
-            setLocale(event.target.value);
-            setPlace(event.target.value === p.locale.current ? p.place : null);
+            const country = event.target.value as Country;
+            setLocale(country === held ? p.locale.current : localeKey(measuredPair(country, chosen?.language)));
+            setPlace(country === held ? p.place : null);
           }}
         >
-          <LocaleOptions keys={p.locale.options} words={w} />
+          {[...new Set(pairs.map((pair) => pair.country))].map((country) => (
+            <option key={country} value={country}>
+              {COUNTRIES[country].location}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label className="flex min-w-0 flex-col gap-1">
+        <span className={LABEL}>{w["settings.market.where.pages"]}</span>
+        <select className="select w-full min-w-0" value={locale} onChange={(event) => setLocale(event.target.value)}>
+          {pairs.filter((pair) => pair.country === chosen?.country).map((pair) => (
+            <option key={pair.language} value={localeKey(pair)}>
+              {LANGUAGES[pair.language].name}
+            </option>
+          ))}
         </select>
       </label>
       <PlaceField
         value={place}
         onValue={setPlace}
-        country={localeFromKey(locale)?.country ?? null}
+        country={chosen?.country ?? null}
         name={MARKET_PLACE_FIELD}
         labelClass={LABEL}
         inputClass={INPUT}

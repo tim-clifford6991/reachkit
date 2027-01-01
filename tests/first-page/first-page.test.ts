@@ -549,13 +549,13 @@ describe("the free first page", () => {
     expect([...world.signals]).toEqual([expect.any(AbortSignal)]);
   });
 
-  it("writes in the website's language, whatever country the model reads, and asks ChatGPT in the pair that country is measured in", async () => {
+  it("writes in the website's language, whatever country the model reads, and asks ChatGPT in that language too", async () => {
     SITE["https://tann-beispiel.com/"] = `<html lang="de"><head><title>Tann</title></head><body><p>${"We bake bread for the town, and you can order your cakes from our shop. ".repeat(6)}${LAST}</p></body></html>`;
     const found = await run({ website: "tann-beispiel.com", upTo: "question" });
     if (found.kind !== "question") throw new Error(JSON.stringify(found));
     expect(found.business).toMatchObject({ country: "DE", language: "en" });
     await (await import("@/lib/first-page/chatgpt")).askChatGpt({ recordFetch: async () => ({ skipped: true }) } as unknown as CostContext, QUESTION, found.business);
-    expect(world.market).toEqual({ country: "DE", language: "de" });
+    expect(world.market).toEqual({ country: "DE", language: "en" });
   });
 
   it("writes from the visitor's own words where the website cannot be read", async () => {

@@ -2,7 +2,7 @@
 // Due reads narrow by cheap indexed conditions; the rest of each rule is `rules.ts`'s, re-asked against a fresh read.
 import { servingStateOf, type AccessAccount } from "@/lib/account/billing";
 import { dbAdmin, type TablesUpdate } from "@/lib/db";
-import { pageTitle } from "@/lib/presentation/page-title";
+import { writtenTitle } from "@/lib/presentation/page-title";
 import { firstLinesText } from "../templates/first-page";
 import type { WinbackPage } from "../templates/win-back";
 import type { RetentionAccount } from "./rules";
@@ -106,12 +106,12 @@ export function supabaseRetentionStore(): RetentionStore {
         "last page"
       );
       if (live === undefined) return null;
-      const [draft] = await rows(dbAdmin().from("drafts").select("title, body_md").eq("id", live.draft_id).limit(1), "page draft");
+      const [draft] = await rows(dbAdmin().from("drafts").select("title, body_md, written:meta->pack->locale->language").eq("id", live.draft_id).limit(1), "page draft");
       if (draft?.title == null || draft.title === "") return null;
       const offline = live.destination === "hosted" && !servingStateOf({ owner_deleted_at: null, hosted_serving_ends_at: site.hosted_serving_ends_at }, now).serve;
       return {
         draftId: live.draft_id,
-        title: pageTitle(draft.title, site.language),
+        title: writtenTitle({ ...draft, sites: site }),
         markdown: firstLinesText(draft.body_md ?? ""),
         liveUrl: live.live_url!,
         offline,

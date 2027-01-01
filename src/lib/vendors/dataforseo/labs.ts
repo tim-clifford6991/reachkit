@@ -7,13 +7,13 @@ import { CACHE_WINDOWS_D, PRICE_BOOK, VENDOR } from "@/lib/config/constants";
 import type { Locale } from "@/lib/locale/locales";
 import { measuredZero, type Measured } from "@/lib/measure/measured";
 import { asArray, asNumber, asString, callEndpoint, isRecord, ledgered, ledgeredWithTotal, type OnVendorFailure } from "./envelope";
-import { localeCacheKey } from "./transport";
+import { volumeCacheKey } from "./transport";
 import type { KeywordVolumeRow, RankedResult, RankedRow, SearchTrend, SuggestionRow, VolumeWindow } from "./types";
 
 const LABS = "/v3/dataforseo_labs/google";
 const RANKED_SOURCE = "dataforseo_labs/google/ranked_keywords";
 const rankedKey = (domain: string, rows: RankedRows, locale: Locale, listing: boolean): string =>
-  `${domain}|${rows}|${localeCacheKey(locale)}|p${VENDOR.rankedPayloadVersion}|etv${listing ? "|listing" : ""}`;
+  `${domain}|${rows}|${volumeCacheKey(locale)}|p${VENDOR.rankedPayloadVersion}|etv${listing ? "|listing" : ""}`;
 
 export type RankedRows = typeof PRICE_BOOK.RANKED_RIVAL_ROWS | typeof PRICE_BOOK.RANKED_PAID_ROWS;
 
@@ -156,7 +156,7 @@ export async function keywordSuggestions(
   const bought = await ledgered<SuggestionRow>(c, {
     source: "dataforseo_labs/google/keyword_suggestions",
     // The window is not in the key: it moves with every check, and would buy the same seed again each time.
-    cacheKey: `${a.seed}|${a.rows}|${localeCacheKey(a.locale)}`,
+    cacheKey: `${a.seed}|${a.rows}|${volumeCacheKey(a.locale)}`,
     freshnessDays: CACHE_WINDOWS_D.suggestions,
     costCents: PRICE_BOOK.SUGGESTIONS_COST_C,
     // A full answer bought for a much larger site is mostly searches this one cannot win, and hides the ones it can.
@@ -219,7 +219,7 @@ export async function keywordOverview(
   const keywords = [...new Set(a.keywords.map((k) => k.trim().toLowerCase()).filter(Boolean))].sort();
   return ledgered<KeywordVolumeRow>(c, {
     source: "dataforseo_labs/google/keyword_overview",
-    cacheKey: `${keywords.join(",")}|${localeCacheKey(a.locale)}`,
+    cacheKey: `${keywords.join(",")}|${volumeCacheKey(a.locale)}`,
     freshnessDays: CACHE_WINDOWS_D.suggestions,
     costCents: PRICE_BOOK.KEYWORD_OVERVIEW_REQUEST_C + keywords.length * PRICE_BOOK.KEYWORD_OVERVIEW_KEYWORD_C,
     fetch: () => callEndpoint({ live: `${LABS}/keyword_overview/live` }, "live", a.locale, { keywords }),

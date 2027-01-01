@@ -14,7 +14,7 @@ const NAMES_TASK =
 
 /** The answer, or `null` where none came in time: the page never waits longer, and a later run asks for the same answer unpaid. */
 export async function askChatGpt(c: CostContext, question: string, business: FirstPageBusiness): Promise<ChatGptAnswer | null> {
-  const got = await llmScraper(c, { query: question, mode: "std", scope: { domain: business.domain }, locale: measuredPair(business.country), untilMs: Date.now() + FIRST_PAGE.chatGptMs });
+  const got = await llmScraper(c, { query: question, mode: "std", scope: { domain: business.domain }, locale: measuredPair(business.country, business.language), untilMs: Date.now() + FIRST_PAGE.chatGptMs });
   if (got.kind === "unmeasured" || !got.value.answered || got.value.text.trim() === "") return null;
   const { text, citedDomains } = got.value;
   const read = await llm(c, { site: "first-page.names", tier: "haiku", schema: z.strictObject({ names: z.array(z.string()) }), input: { task: NAMES_TASK, question, answer: text } });

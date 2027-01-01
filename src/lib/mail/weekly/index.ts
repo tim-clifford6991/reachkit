@@ -14,7 +14,7 @@ import type { SiteHold } from "@/lib/presentation/stopped";
 import { pagesLive } from "@/lib/measure/publications";
 import { GAVE_UP } from "@/lib/generate/cost";
 import { readPublishedPages } from "@/lib/measure/published-store";
-import { pageTitle } from "@/lib/presentation/page-title";
+import { pageTitle, writtenTitle } from "@/lib/presentation/page-title";
 import { readStoredLocale } from "@/lib/locale/site";
 import { questionsAsked } from "@/lib/market/prompts/rate";
 import { resultsOf, type TilePass } from "@/lib/measure/results";
@@ -279,7 +279,7 @@ async function pagesLiveLastWeek(siteId: string, weekStart: string, zone: string
   const lastWeek = addDays(weekStart, -7);
   const { data, error } = await dbAdmin()
     .from("publications")
-    .select("id, live_url, destination, published_at, unpublished_at, drafts(title, meta, scheduled_for, transitions, correction:meta->correction, sites(language), opportunities(target_query, family))")
+    .select("id, live_url, destination, published_at, unpublished_at, drafts(title, meta, scheduled_for, transitions, correction:meta->correction, written:meta->pack->locale->language, sites(language), opportunities(target_query, family))")
     .eq("site_id", siteId)
     .not("published_at", "is", null)
     .gte("published_at", `${addDays(lastWeek, -1)}T00:00:00Z`);
@@ -292,7 +292,7 @@ async function pagesLiveLastWeek(siteId: string, weekStart: string, zone: string
     .map(({ page, standing: row }) => {
       const opportunity = page.drafts?.opportunities ?? null;
       return {
-        search: pageTitle(row.drafts?.title?.trim() || nameOf(opportunity?.target_query, row.live_url!), row.drafts?.sites?.language),
+        search: writtenTitle({ ...row.drafts, title: row.drafts?.title?.trim() || nameOf(opportunity?.target_query, row.live_url!) }),
         liveUrl: row.destination === "hosted" ? fromMail(row.live_url!) : row.live_url!,
         update: opportunity?.family === "improve" || opportunity?.family === "fix" || becameUpdate(page.drafts?.meta),
       };
@@ -317,7 +317,7 @@ async function factsOf(siteId: string, scanId: string, held: SiteHold | null): P
       paused: held === "publishing_paused",
       done: fact.done,
       ...(fact.stopPath === null ? {} : { stopHref: appHref(fact.stopPath) }),
-      left: fact.left.slice(0, 3).map((page) => ({ search: pageTitle(page.title?.trim() || nameOf(null, page.url), locale?.language), href: appHref(`/app/draft/${encodeURIComponent(page.live)}`) })),
+      left: fact.left.slice(0, 3).map((page) => ({ search: writtenTitle({ ...page, title: page.title?.trim() || nameOf(null, page.url), sites: locale }), href: appHref(`/app/draft/${encodeURIComponent(page.live)}`) })),
       k: fact.left.length,
     };
   });
@@ -472,13 +472,13 @@ async function oneNeedsYou(siteId: string, now: Date): Promise<WeeklyNeedsYou | 
   try {
     const { data, error } = await dbAdmin()
       .from("drafts")
-      .select("id, title, transitions, meta, sites(language), opportunities(target_query)")
+      .select("id, title, transitions, meta, written:meta->pack->locale->language, sites(language), opportunities(target_query)")
       .eq("site_id", siteId)
       .eq("state", "needs_attention");
     if (error !== null) return undefined;
     const row = data?.find((each) => critical(needsYouOf({ state: "needs_attention", transitions: each.transitions, meta: each.meta }), now));
     if (row === undefined) return undefined;
-    const title = pageTitle((row.title ?? "").trim() || (row.opportunities?.target_query ?? ""), row.sites?.language);
+    const title = writtenTitle({ ...row, title: (row.title ?? "").trim() || (row.opportunities?.target_query ?? "") });
     if (title === "") return undefined;
     return {
       line: "mail.weekly.needsYou",

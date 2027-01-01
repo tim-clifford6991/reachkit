@@ -3,7 +3,7 @@
 // finding naming both; a matching figure yields none.
 import { describe, expect, it } from "vitest";
 import { readPromptAnswer } from "@/lib/market/prompts/answer";
-import { misstatedFacts, statementsOf, type SiteFacts } from "@/lib/market/prompts/misstated";
+import { figuresIn, misstatedFacts, statementsOf, type SiteFacts } from "@/lib/market/prompts/misstated";
 
 const SITE = { siteName: "Acme", ownDomain: "acme.example", rivals: [{ name: "Rivalo", domain: "rivalo.example" }] };
 const PRICING = "https://acme.example/pricing";
@@ -28,6 +28,8 @@ describe("an AI answer that misstates the business (issue 1539)", () => {
   it("a matching price, written another way, is none", () => {
     expect(findings("Acme costs 49 EUR a month.")).toEqual([]);
     expect(findings("Acme kostet 49,00 € im Monat.", "de")).toEqual([]);
+    // A German website is read under English pages too.
+    expect((["en", "de"] as const).map((language) => figuresIn("49,90 € statt 1.490,00 € im Monat", language).flatMap((figure) => figure.values))).toEqual([["49.9", "1490"], ["49.9", "1490"]]);
   });
 
   it("a price in a line about a rival, or in a currency the site never prices in, is none", () => {

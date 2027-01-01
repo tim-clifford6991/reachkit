@@ -13,7 +13,7 @@ import {
   type Choice,
 } from "@/lib/opportunities";
 import { fromStored, renderGenerated } from "@/lib/presentation/generated";
-import { pageTitle } from "@/lib/presentation/page-title";
+import { pageTitle, writtenTitle } from "@/lib/presentation/page-title";
 import { siteLocale } from "@/lib/locale/site";
 import type { Language } from "@/lib/locale/locales";
 import { newsOf, whyLineOf } from "@/lib/opportunities/why";
@@ -121,7 +121,7 @@ function pageOn(a: {
   const at = measuredAtOf(a.choice, a.now);
   const search = a.choice.evidence.family === "fix" ? "" : a.choice.evidence.query;
   // Model-written, so it reaches the screen only with its label; a draft still being written keeps its search.
-  const stored = a.page.state === "generating" || search === "" ? "" : pageTitle(a.page.title?.trim() ?? "", a.language);
+  const stored = a.page.state === "generating" || search === "" ? "" : writtenTitle({ title: a.page.title?.trim() ?? "", written: a.page.written, sites: { language: a.language } });
   const written = stored === "" ? null : renderGenerated(fromStored(stored), { written: true, edited: a.page.edited });
   return {
     draftId: a.page.draftId,
@@ -150,7 +150,7 @@ function pageOn(a: {
 function endOf(end: ScheduledPage["ended"], timeZone: string, language: Language): { ended?: DayEnd } {
   if (end === null) return {};
   const on = dayKeyOf(end.at, timeZone);
-  return { ended: "into" in end ? { kind: end.kind, on, into: { url: end.into.url, title: pageTitle(end.into.title?.trim() ?? "", language) || end.into.url } } : { kind: end.kind, on } };
+  return { ended: "into" in end ? { kind: end.kind, on, into: { url: end.into.url, title: writtenTitle({ title: end.into.title?.trim() ?? "", written: end.into.written, sites: { language } }) || end.into.url } } : { kind: end.kind, on } };
 }
 
 /** One planned date. `draftId` is null and every §9 field is null: nothing
