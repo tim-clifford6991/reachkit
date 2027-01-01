@@ -393,6 +393,12 @@ export async function composeLeaving(sample: "ended" | "ended-unpaid" | "ended-n
   return composeMail({ kind: "account", ...(sample === "offline-soon" ? buildHostingEnd({ occasion: "seven_days", stopsOn, daysLeft: 7 }) : buildHostingEnd({ occasion: "access_ended", stopsOn, unpaid: sample === "ended-unpaid" })) });
 }
 
+/** The bank confirmation a name's yearly charge may need. */
+export async function composeNameYear(): Promise<PreviewMail> {
+  const { buildNameYear } = await import("../../../src/lib/mail/templates/account");
+  return (await composer())({ kind: "account", ...buildNameYear({ name: "example.com", price: "€23", by: "Dec 27, 2027", href: "https://invoice.stripe.com/i/example" }) });
+}
+
 export async function composeRetentionPreview(
   kind: (typeof RETENTION_PREVIEW_KINDS)[number]
 ): Promise<PreviewMail> {

@@ -46,7 +46,7 @@ export type SafeFetchOpts = {
   userAgent?: "reachkit-measure" | "reachkit-verify";
   /** The verb. Omitted is `GET`, which is every measurement caller — this module's original and
    * still principal use. */
-  method?: "GET" | "POST" | "PUT" | "DELETE";
+  method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
   /** Request headers the caller needs the destination to see: an
    *  `Authorization` for an API the site's own administrator authorised, a
    *  `Content-Type` for a body. **They are never logged** — `logFetch`
@@ -202,7 +202,7 @@ function performRequest(
   userAgentValue: string,
   remainingMs: number,
   maxBytes: number,
-  request: { method: "GET" | "POST" | "PUT" | "DELETE"; headers: Readonly<Record<string, string>>; body: string | null },
+  request: { method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE"; headers: Readonly<Record<string, string>>; body: string | null },
   signal: AbortSignal | undefined
 ): Promise<HopResult> {
   return new Promise((resolve) => {

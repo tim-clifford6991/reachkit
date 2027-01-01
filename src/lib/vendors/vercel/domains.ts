@@ -194,3 +194,17 @@ export async function removeProjectDomain(hostname: string): Promise<{ ok: boole
   if (!outcome.ok) return { ok: false };
   return { ok: (outcome.status >= 200 && outcome.status < 300) || outcome.status === NOT_FOUND };
 }
+
+/** One call to Vercel's API for the team, for `registrar.ts`: the status and the parsed body, or `null` where no answer came. Throws with no token bound. */
+export async function vercelAnswer(method: "GET" | "POST" | "PATCH", path: string, body?: Record<string, unknown>): Promise<{ status: number; body: unknown } | null> {
+  const held = credentials();
+  if (held === null) throw new Error("vercel: no token is bound");
+  const outcome = await safeFetch(urlFor(path, held.teamId), {
+    method,
+    respectRobots: false,
+    timeoutMs: 15_000,
+    headers: { Authorization: authorization(held.token), Accept: "application/json", ...(body === undefined ? {} : { "Content-Type": "application/json" }) },
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+  });
+  return outcome.ok ? { status: outcome.status, body: parseJson(outcome.html) } : null;
+}

@@ -81,6 +81,12 @@ const HOSTING_END_EXPORT_STAYS = "mail.account.hosting_end.export_stays" satisfi
 const HOSTING_END_UNPAID = "mail.account.hosting_end.unpaid" satisfies CopyKey;
 const NOTHING_CHARGED = "mail.cancellation.preheader" satisfies CopyKey;
 const START_AGAIN = "mail.winback.action" satisfies CopyKey;
+const NAME_YEAR_SUBJECT = "mail.account.name_year.subject" satisfies CopyKey;
+const NAME_YEAR_PREHEADER = "mail.account.name_year.preheader" satisfies CopyKey;
+const NAME_YEAR_HEADING = "mail.account.name_year.heading" satisfies CopyKey;
+const NAME_YEAR_BODY = "mail.account.name_year.body" satisfies CopyKey;
+const NAME_YEAR_NEXT = "mail.account.name_year.next" satisfies CopyKey;
+const NAME_YEAR_ACTION = "mail.account.name_year.action" satisfies CopyKey;
 const BROKEN_SUBJECT = "mail.account.destinationBroken.subject" satisfies CopyKey;
 const BROKEN_PREHEADER = "mail.account.destinationBroken.preheader" satisfies CopyKey;
 const BROKEN_LINE = "publish.destination.line.broken" satisfies CopyKey;
@@ -168,6 +174,23 @@ export function buildHostingEnd(a: {
         { block: "paragraph", text: HOSTING_END_EXPORT_STAYS } as const,
       ]),
       { block: "action", label: START_AGAIN, href: appHref("/app/settings/account#billing"), variant: "primary" },
+      { block: "notice", text: REACH_A_PERSON },
+    ],
+  };
+}
+
+/** The customer's bank wants the year's charge confirmed before we renew their name; `href` is Stripe's own page for that invoice. */
+export function buildNameYear(a: { name: string; price: string; by: string; href: string }): AccountMail {
+  return {
+    subject: NAME_YEAR_SUBJECT,
+    subjectVars: { name: a.name },
+    preheader: NAME_YEAR_PREHEADER,
+    blocks: [
+      { block: "pill", text: NEEDS_YOU },
+      { block: "heading", text: NAME_YEAR_HEADING },
+      { block: "paragraph", text: NAME_YEAR_BODY, vars: { name: a.name, price: a.price } },
+      { block: "paragraph", text: NAME_YEAR_NEXT, vars: { date: a.by, name: a.name } },
+      { block: "action", label: NAME_YEAR_ACTION, href: a.href, variant: "primary" },
       { block: "notice", text: REACH_A_PERSON },
     ],
   };
