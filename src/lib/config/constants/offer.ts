@@ -23,3 +23,7 @@ export const OFFER_VIDEO_DAYS = 1 as const;
 
 /** A sale's last hours: the offer card's clock icon turns to the warning colour. */
 export const LAST_HOURS_MS = 72 * 3_600_000;
+
+/** A customer's own name: renewed from `windowDays` before it expires, told to us every day from `urgentDays` before, and
+ *  never charged where the registry asks more than `registryCapEur` for the year. */
+export const NAME_YEAR = { windowDays: 30, urgentDays: 7, registryCapEur: 40 } as const;

@@ -147,6 +147,7 @@ const ROUTE: Route = {
   "price-ending": buildIncidentAlert,
   "payment-dispute": buildIncidentAlert,
   "refund-by-hand": buildIncidentAlert,
+  "name-renewal": buildIncidentAlert,
   "vendor-credit": buildIncidentAlert,
   "market-too-small": (i) => [i.tier],
   "job-stale": (i) => i.jobId.startsWith("publish/") || i.jobId.startsWith("account/") ? buildIncidentAlert(i) : [i.jobId],

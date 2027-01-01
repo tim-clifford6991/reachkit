@@ -25,6 +25,8 @@ export type OpsIncident =
   | { occasion: "payment-dispute"; disputeId: string; dueBy: string | null }
   // Money a person must look at: a second payment for a running plan, or a refund or dispute no subscription was found for.
   | { occasion: "refund-by-hand"; customerId: string; because: "second-payment" | "shared-website" | "unmatched"; subscription?: string; website?: string }
+  // A customer's own name was not renewed, or may renew on our card, and a person must act before `expires`. Owner-only, so the name is given.
+  | { occasion: "name-renewal"; name: string; expires: string; because: "card" | "price" | "refunded" | "unclear" | "auto-renew" | "last-week" }
   // A model or data vendor refused a paid call for lack of credit.
   | { occasion: "vendor-credit"; vendor: string }
   // No error: the market was read and was too small. The scan's id and tier, never the domain.
@@ -59,7 +61,7 @@ export type OpsIncident =
   | { occasion: "hot"; stories: number | null; events: number; offered: readonly string[]; because: string | null };
 
 /** The occasions told at once: a page failed to publish, a payment or sign-in path is down, an address is stuck on us, a price ends on pages not ready for it, money or credit needs a person. */
-export type AtOnce = Extract<OpsIncident, { occasion: "job-failed" | "dead-lettered" | "boot-refused" | "sign-in-unsent" | "payment-unprovisioned" | "no-draft-at-publish" | "no-first-page" | "autopilot-stalled" | "job-stale" | "address-securing" | "price-ending" | "payment-dispute" | "refund-by-hand" | "vendor-credit" }>;
+export type AtOnce = Extract<OpsIncident, { occasion: "job-failed" | "dead-lettered" | "boot-refused" | "sign-in-unsent" | "payment-unprovisioned" | "no-draft-at-publish" | "no-first-page" | "autopilot-stalled" | "job-stale" | "address-securing" | "price-ending" | "payment-dispute" | "refund-by-hand" | "name-renewal" | "vendor-credit" }>;
 
 /** One weekly read of the market, the promise, visits, changes and cost, a section of the first digest after the week has ended.
  *  Each paying site's daily promise: last week's days kept, missed with their reason, the standard met, and the coming week's
@@ -137,7 +139,7 @@ const VISITS_SOURCE = "ops.visits.source" satisfies CopyKey;
 const CHANGES_WEEK = "ops.changes.week" satisfies CopyKey;
 const TOO_SMALL_WEEK = "mail.ops.incident.market-too-small-week" satisfies CopyKey;
 
-const BODY: Readonly<Record<Exclude<AtOnce["occasion"], "payment-unprovisioned" | "price-ending" | "refund-by-hand">, CopyKey>> = Object.freeze({
+const BODY: Readonly<Record<Exclude<AtOnce["occasion"], "payment-unprovisioned" | "price-ending" | "refund-by-hand" | "name-renewal">, CopyKey>> = Object.freeze({
   "job-failed": "mail.ops.incident.job-failed",
   "dead-lettered": "mail.ops.incident.dead-lettered",
   "boot-refused": "mail.ops.incident.boot-refused",
@@ -257,6 +259,11 @@ function factsOf(incident: AtOnce): FactRow[] {
         { label: "mail.ops.incident.fact.customer", value: closedStripeId(incident.customerId) },
         ...(incident.website === undefined ? [] : [{ label: "mail.ops.incident.fact.site", value: closedDomain(incident.website) } as const]),
         ...(incident.subscription === undefined ? [] : [{ label: "mail.ops.incident.fact.second-subscription", value: incident.subscription } as const]),
+      ];
+    case "name-renewal":
+      return [
+        { label: "mail.ops.incident.fact.name", value: closedDomain(incident.name) },
+        { label: "mail.ops.incident.fact.expires", value: closedDate(incident.expires) },
       ];
     case "vendor-credit":
       return [{ label: "mail.ops.incident.fact.vendor", value: closedName(incident.vendor) }];
@@ -498,6 +505,7 @@ export function weekBlocks(incident: MarketWeek): MailBlock[] {
 
 function bodyOf(incident: AtOnce): CopyKey {
   if (incident.occasion === "refund-by-hand") return `mail.ops.incident.refund-by-hand.${incident.because}`;
+  if (incident.occasion === "name-renewal") return `mail.ops.incident.name-renewal.${incident.because}`;
   if (incident.occasion === "price-ending") return `mail.ops.incident.price-ending.${incident.cause}`;
   if (incident.occasion === "no-draft-at-publish" && incident.waiting !== undefined) return "mail.ops.incident.page-waiting";
   if (incident.occasion !== "payment-unprovisioned") return BODY[incident.occasion];
@@ -507,7 +515,7 @@ function bodyOf(incident: AtOnce): CopyKey {
 
 function subjectOf(incident: AtOnce): CopyKey {
   if (incident.occasion === "payment-unprovisioned") return "mail.ops.incident.subject.payment";
-  if (incident.occasion === "payment-dispute" || incident.occasion === "refund-by-hand" || incident.occasion === "vendor-credit" || incident.occasion === "price-ending") return `mail.ops.incident.subject.${incident.occasion}`;
+  if (incident.occasion === "payment-dispute" || incident.occasion === "refund-by-hand" || incident.occasion === "name-renewal" || incident.occasion === "vendor-credit" || incident.occasion === "price-ending") return `mail.ops.incident.subject.${incident.occasion}`;
   return "down" in incident && incident.down ? "mail.ops.incident.subject.down" : SUBJECT;
 }
 
