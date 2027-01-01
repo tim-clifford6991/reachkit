@@ -151,7 +151,6 @@ for (const [rel, needles] of [
   [".github/ISSUE_TEMPLATE/feature.md", ["## Root cause", "## Change", "## Deletes", "## Conditions"]],
   [".github/ISSUE_TEMPLATE/bug.md", ["## Root cause", "## Change", "## Deletes", "## Conditions"]],
   ["CLAUDE.md", ["Coherence"]],
-  ["docs/DESIGN.md", ["tests/ui/design/strategy.test.ts"]],
 ]) {
   const text = read(rel);
   if (text == null) {
@@ -161,10 +160,6 @@ for (const [rel, needles] of [
   const absent = needles.filter((needle) => !text.includes(needle));
   if (absent.length) add("coherence", "MISSING", rel, `does not name ${absent.join(", ")}`, true);
   else add("coherence", "OK", rel, needles.join(", "));
-}
-
-if (!existsSync(path.join(ROOT, "tests/ui/design/strategy.test.ts"))) {
-  add("coherence", "MISSING", "tests/ui/design/strategy.test.ts", "the UI strategy check is not in the tree", true);
 }
 
 if (process.argv.includes("--require-pr-body")) {

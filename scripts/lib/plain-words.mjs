@@ -1,5 +1,5 @@
 // The plain-words standard as code: one parser for the copy registry, read by
-// tests/ui/design/strategy.test.ts and the copy scripts. No dependencies.
+// scripts/hygiene.mjs. No dependencies.
 // docs/SPEC.md §0 Plain words holds the rules this counts.
 
 export const LIMITS = { sentence: 15, heading: 6, paragraph: 2 };
@@ -219,6 +219,15 @@ export function violations(text, { key = "", heading = false } = {}) {
 export function retiredIn(text) {
   const words = text.replace(/\{[\w$.-]+\}/g, " ");
   return RETIRED.find((retired) => retired.pattern.test(retired.except ? words.replace(retired.except, " ") : words))?.name;
+}
+
+/** Each value that uses a retired name, and each title over its words or with an em-dash. */
+export function namingFindings(files) {
+  return files.flatMap(({ source }) => entries(source).flatMap(({ key, value }) => {
+    const retired = retiredIn(value);
+    const long = TITLE_KEY.test(key) && (value.includes("—") || violations(value, { key, heading: true }).some((v) => v.rule === "heading"));
+    return [...(retired ? [`copy key "${key}" uses the retired name "${retired}"`] : []), ...(long ? [`copy key "${key}" is a title over its words, or with an em-dash`] : [])];
+  }));
 }
 
 /**

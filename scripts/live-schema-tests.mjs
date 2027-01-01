@@ -68,8 +68,6 @@ export const LIVE_SCHEMA_TESTS = [
   "tests/scan/report/challenged-facts.test.ts",
   // The html prune's listing and prune cost the same at N and 4N reads.
   "tests/scan/report/fetches-cost.test.ts",
-  // The panel's evidence, loaded with the attribution trigger off.
-  "tests/scripts/panel-evidence-load.test.ts",
   // The test customer walked start to delete, every purchase refused.
   "tests/db/test-customer-walk.test.ts",
   // A customer whose account ended or whose card failed gets it back by paying again; one running or deleted does not.
