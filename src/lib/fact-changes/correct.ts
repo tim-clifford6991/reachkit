@@ -188,7 +188,7 @@ function isOld(fact: unknown, facts: RecheckWorld["facts"], language: Language):
 
 /** The pack with the business as it stands today: its confirmed profile, without the terms it gives only
  *  its other buyers, and no passage its page no longer states, and each sum `spans` ran again in place of the old one. */
-export function packToday(pack: unknown, world: Pick<RecheckWorld, "facts" | "profile" | "site" | "opportunity">, language: Language, spans: readonly Pick<Span, "from" | "to">[] = []): { facts: unknown[] } | undefined {
+export function packToday(pack: unknown, world: Pick<RecheckWorld, "facts" | "profile" | "site" | "opportunity">, language: Language, spans: readonly Pick<Span, "from" | "to">[] = []): { facts: unknown[]; ownPrice?: undefined } | undefined {
   if (!Array.isArray((pack as { facts?: unknown } | undefined)?.facts)) return undefined;
   const { fitFact, worked, ...held } = pack as { facts: unknown[]; fitFact?: unknown; worked?: string[]; business?: { market?: Record<string, unknown> | null } };
   const profile = world.profile == null ? null : forItsBuyers({ facts: world.facts, profile: world.profile }, pageBuyers({ site: world.site, opportunity: world.opportunity, market: (held.business?.market ?? null) as PackInputs["market"], profile: world.profile })).profile;
