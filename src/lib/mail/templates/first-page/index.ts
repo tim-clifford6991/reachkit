@@ -1,7 +1,7 @@
 // What every lead mail shares: the opt-out each one carries, its links, and the price and guarantee beside a Start.
 // `optOut` is a required field, so a lead mail without one is unrepresentable.
 import { launchState, offerSlots, priceAt } from "@/lib/account/offer/launch";
-import { env } from "@/lib/config/env";
+import { appHref } from "../../retention/mail";
 import { copy, type CopyKey } from "@/lib/presentation/copy";
 import { firstLinesOf } from "@/lib/presentation/first-lines";
 import type { CopyVars, MailBlock } from "../../blocks/types";
@@ -29,12 +29,12 @@ export interface LeadMail {
 
 /** The public `/opt-out/{token}` page, absolute from the boot-validated binding: an inbox resolves no relative path. */
 export function optOutHref(email: string): string {
-  return new URL(`/opt-out/${optOutTokenFor(email)}`, env.NEXT_PUBLIC_APP_URL).toString();
+  return appHref(`/opt-out/${optOutTokenFor(email)}`);
 }
 
 /** The same stop as the RFC 8058 address a mail client POSTs to; its own address, since Next cannot serve a page and a handler from one segment. */
 export function oneClickOptOutHref(email: string): string {
-  return new URL(`/api/opt-out/${optOutTokenFor(email)}`, env.NEXT_PUBLIC_APP_URL).toString();
+  return appHref(`/api/opt-out/${optOutTokenFor(email)}`);
 }
 
 export function optOutControlFor(email: string): OptOutControl {
@@ -48,7 +48,7 @@ export function optOutControlFor(email: string): OptOutControl {
 
 /** The reader's own report, absolute: an inbox resolves no relative path. */
 export function reportHref(domain: string, hash = ""): string {
-  return new URL(`/scan/${encodeURIComponent(domain)}${hash}`, env.NEXT_PUBLIC_APP_URL).toString();
+  return appHref(`/scan/${encodeURIComponent(domain)}${hash}`);
 }
 
 /** The day's price as its own line: the sale's price and its end while one runs, the list price after. */

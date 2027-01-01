@@ -29,7 +29,7 @@ export async function sizeTrackedRivals(a: StageArgs): Promise<void> {
   if (failed(rivals) || rivals === null) return;
 
   const measurement = a.sections.measurement;
-  const at = measurement === null ? a.startedAt : measurement.drivers.foundations.at;
+  const at = a.startedAt;
   const ownRanked = measurement === null ? 0 : ownSizeOf(measurement.ownRanked, a.sections.proven);
 
   const previous = await attempt("checking_your_presence", () => previousSizes({ siteId, domain: a.domain }));
@@ -91,7 +91,7 @@ export async function sizeSerpRivals(a: StageArgs): Promise<void> {
   if (candidates.length === 0) return;
 
   const measurement = sections.measurement;
-  const at = measurement === null ? a.startedAt : measurement.drivers.foundations.at;
+  const at = a.startedAt;
   const ownRanked = measurement === null ? 0 : ownSizeOf(measurement.ownRanked, a.sections.proven);
   const purse = Math.min(
     SERP_RIVAL_SIZING.candidatesMax * PRICE_BOOK.RANKED_RIVAL_COST_C,

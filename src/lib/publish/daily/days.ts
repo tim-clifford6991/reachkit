@@ -286,7 +286,7 @@ async function alertFirstPage(site: { id: string; domain: string | null; setup_s
   const stands = await firstPageStep(site.id, site.setup_stage);
   if (stands === null) return;
   const [{ reportIncident }, { oncePerCheckout }] = await Promise.all([import("@/lib/mail/ops"), import("@/lib/account/provisioning/once")]);
-  await oncePerCheckout("site/no-first-page", site.id, () => reportIncident({ occasion: "no-first-page", domain: site.domain ?? "unknown", ...stands }));
+  await oncePerCheckout("site/no-first-page", site.id, (event) => reportIncident({ occasion: "no-first-page", domain: site.domain ?? "unknown", ...stands }, undefined, event));
 }
 
 /** The recorded days over `from`…`to` (both inclusive) with no page accounted for that the owner was not mailed about,

@@ -53,7 +53,6 @@ const ran = (check: SiteIssue["check"], count: number, over: Partial<SiteIssue> 
 const section = (issues: SiteIssue[]): SiteIssuesSection => ({
   pagesChecked: 40,
   checkedPages: null,
-  stoppedBy: "complete",
   issues,
 });
 const MONDAY = { measuredAt: AT };

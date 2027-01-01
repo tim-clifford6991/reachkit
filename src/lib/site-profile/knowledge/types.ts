@@ -72,9 +72,6 @@ export interface KnowledgeBase extends Readonly<Record<KnowledgeList, readonly K
   readonly differentiators: readonly Differentiator[];
   /** The founder's name and line, for §7's byline. Theirs alone. */
   readonly byline: string | null;
-  /** How many pages the base was read from, and when. */
-  readonly pagesRead: number;
-  readonly readAt: Date | null;
 }
 
 /** What one call read off one page, before any address is attached. */

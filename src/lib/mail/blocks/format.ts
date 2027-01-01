@@ -27,6 +27,10 @@ export function formatStat(value: Measured<number>, format: StatFormat): string 
   return plain(value.value, format);
 }
 
+/** A stored `YYYY-MM-DD` as the owner's mails write it: `21 December`. */
+export const formatMailLongDay = (date: string): string =>
+  new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", day: "numeric", month: "long" }).format(new Date(`${date}T00:00:00Z`));
+
 /** A planned `YYYY-MM-DD` as `Tue, Oct 20`; a date carries no zone, so it is read in UTC. */
 export function formatMailDay(date: string): string {
   return new Intl.DateTimeFormat(LOCALE, { timeZone: "UTC", weekday: "short", month: "short", day: "numeric" }).format(

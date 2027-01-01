@@ -4,8 +4,8 @@
 // own words safe from a refresh.
 //
 // **Two rows, two owners.** `site_profiles` is derived and domain-keyed:
-// every field is what a crawl and one model call read, and the weekly pass
-// overwrites all of it. `sites.voice_text` is the customer's — what they
+// every field is what the crawl and the brief read, and a pass may
+// overwrite any of it. `sites.voice_text` is the customer's — what they
 // confirmed or edited at setup and in settings — and `sites.voice_edited_at`
 // is the stamp that says so. `adoptVoiceText` seeds the customer's field
 // from the derived one **only while that stamp is null**, which is how §5's
@@ -22,7 +22,6 @@
 import { dbAdmin, type Json, type TablesInsert, type TablesUpdate } from "@/lib/db";
 import type { InventoryRow, SiteProfile, VoiceSummary } from "./types";
 import { LOGO_TYPES, type LogoType, type SiteLogo } from "./logo";
-import type { FullLogo } from "./full-logo";
 import { storedSiteName } from "./site-name";
 import { mainSiteOf, type MainSite } from "./main-site-row";
 import { invalidateReport } from "@/lib/scan/report-cache";
@@ -60,8 +59,6 @@ function voiceOf(value: unknown): VoiceSummary | null {
     tone: v.tone,
     person: v.person,
     vocabulary: stringList(v.vocabulary),
-    claimsToKeep: stringList(v.claimsToKeep),
-    claimsToAvoid: stringList(v.claimsToAvoid),
   };
 }
 
@@ -105,7 +102,7 @@ export async function readSiteProfile(domain: string): Promise<SiteProfile | nul
  * written: every pass reads them, so every pass has the newest truth
  * about them.
  */
-export async function writeSiteProfile(p: SiteProfile): Promise<void> {
+export async function writeSiteProfile(p: Pick<SiteProfile, "domain" | "siteName" | "inventory" | "pagesRead" | "refreshedAt">): Promise<void> {
   const values: TablesInsert<"site_profiles"> = {
     domain: p.domain,
     site_name: p.siteName,
@@ -127,7 +124,7 @@ export async function writeSiteReading(domain: string, read: { siteName?: string
     ...(siteName === undefined ? {} : { site_name: siteName }),
     ...(products === undefined ? {} : { products: [...products] }),
     ...(claims === undefined ? {} : { claims: [...claims] }),
-    ...(voice === undefined ? {} : { voice: { ...voice, vocabulary: [...voice.vocabulary], claimsToKeep: [...voice.claimsToKeep], claimsToAvoid: [...voice.claimsToAvoid] } }),
+    ...(voice === undefined ? {} : { voice: { ...voice, vocabulary: [...voice.vocabulary] } }),
   };
   const { error } = await dbAdmin().from("site_profiles").update(values).eq("domain", domain);
   if (error) throw new Error(`site profile: could not write the reading of ${domain}: ${error.message}`);
@@ -199,25 +196,6 @@ export async function writeSiteLogo(domain: string, logo: SiteLogo): Promise<voi
     })
     .eq("domain", domain);
   if (error) throw new Error(`site profile: could not write the logo of ${domain}: ${error.message}`);
-  invalidateReport(domain);
-}
-
-/**
- * The full logo a pass judged, beside the mark and never touching it: kept, or cleared where the pass found
- * definitely none, because a full logo that now reads wrong must not keep showing. A read that timed out never
- * comes here.
- */
-export async function writeFullLogo(domain: string, logo: FullLogo | null): Promise<void> {
-  const { error } = await dbAdmin()
-    .from("site_profiles")
-    .update({
-      logo_full_image: logo === null ? null : `\\x${logo.bytes.toString("hex")}`,
-      logo_full_type: logo?.type ?? null,
-      logo_full_source: logo?.source ?? null,
-      logo_full_tone: logo?.tone ?? null,
-    })
-    .eq("domain", domain);
-  if (error) throw new Error(`site profile: could not write the full logo of ${domain}: ${error.message}`);
   invalidateReport(domain);
 }
 

@@ -5,12 +5,8 @@
 // Overview's Content tile, Plan's *Published* list and Settings' page count
 // all read `contentOf`, so the tile's numbers are the list's rows.
 //
-// Each page also carries how far it has got toward being found (`@/lib/measure/ladder`), and the
-// tile counts the pages at each step. A step no page can be read on is absent, never a zero.
-//
 // **This file is pure.** Reading the pages is `published-store.ts`'s.
 import { CONTENT_RECENT_WEEKS } from "@/lib/config/constants";
-import { ladderTotals, type Ladder, type LadderTotals } from "@/lib/measure/ladder";
 import { addressOf, type PageReading } from "@/lib/measure/page-reading";
 import { WEEK_MS } from "@/lib/scan/weekly/week";
 
@@ -24,10 +20,7 @@ export interface PublishedPage {
   publishedAt: Date;
   /** The draft it is a version of, which *Take down* acts on. */
   draftId?: string;
-  /** Published → crawled → indexed → impressions → best place → cited; absent where it could not be
-   * read. */
-  ladder?: Ladder;
-  /** The stored weekly reading, read with the ladder; `null` for a page never read. */
+  /** The stored weekly reading; `null` for a page never read. */
   reading?: PageReading | null;
 }
 
@@ -57,8 +50,6 @@ export interface ContentModel {
   /** Those published in the last `CONTENT_RECENT_WEEKS` weeks. */
   recent: readonly PublishedPage[];
   last: PublishedPage | null;
-  /** The pages at each step of the ladder; `null` where no page has one. */
-  found: LadderTotals | null;
 }
 
 export function contentOf(read: PublishedRead): ContentModel | null {
@@ -68,11 +59,9 @@ export function contentOf(read: PublishedRead): ContentModel | null {
   const seen = new Set<string>();
   const pages = newest.filter((page) => !seen.has(countedBy(page)) && seen.add(countedBy(page)));
   const since = read.now.getTime() - CONTENT_RECENT_WEEKS * WEEK_MS;
-  const ladders = pages.flatMap((page) => (page.ladder === undefined ? [] : [page.ladder]));
   return {
     pages,
     recent: pages.filter((page) => page.publishedAt.getTime() > since && page.publishedAt <= read.now),
     last: pages[0] ?? null,
-    found: ladders.length === 0 ? null : ladderTotals(ladders),
   };
 }

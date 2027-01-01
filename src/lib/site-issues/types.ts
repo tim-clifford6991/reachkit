@@ -88,8 +88,6 @@ export interface SiteIssuesSection {
    *  absence from `pages` means anything about. `null` on a report written
    *  before they were recorded (version ≤ 7). */
   checkedPages: readonly string[] | null;
-  /** Why the crawl ended — so "100 pages" reads as a cap, not a whole site. */
-  stoppedBy: "complete" | "page_cap" | "byte_cap" | "time_budget" | "not_run";
   issues: readonly SiteIssue[];
   /** The first crawled page whose structured data says who runs the site, `null` where none does.
    * Absent where it was not measured: the crawl did not run, or the report is an older one. Not a

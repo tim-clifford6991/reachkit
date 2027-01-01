@@ -10,7 +10,6 @@ import { contentOf } from "@/lib/measure/published";
 import { copy } from "@/lib/presentation/copy";
 import { recorded } from "@/lib/ops/events";
 import { hostedHostFor } from "@/lib/publish/destinations/store";
-import { profileIsEmpty } from "@/lib/site-profile/business/confirm";
 import { SiteMark } from "@/ui/SiteMark";
 import { readPublished } from "../_overview/content-provider";
 import { readUnderstanding } from "../_overview/understanding-provider";
@@ -113,7 +112,7 @@ async function Basics(): Promise<React.JSX.Element> {
         <p className="min-w-0 grow font-mono text-sm break-all text-base-content/70">{domain}</p>
         {own.name === undefined ? null : <Told />}
       </div>
-      {job !== "" ? <Said yours={profile.job?.source === "yours"}>{job}</Said> : home ? <Empty>{copy("business.home.job.empty")}</Empty> : profileIsEmpty(profile) && profile.readAt === null ? <Empty>{copy("settings.business.unread")}</Empty> : null}
+      {job !== "" ? <Said yours={profile.job?.source === "yours"}>{job}</Said> : home ? <Empty>{copy("business.home.job.empty")}</Empty> : profile.readAt === null ? <Empty>{copy("settings.business.unread")}</Empty> : null}
       {place === "" ? null : <Said yours={own.place !== undefined}>{place}</Said>}
     </Block>
   );

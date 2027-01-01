@@ -18,6 +18,17 @@ const MOST_DEPTH = 1_000;
 const verdicts = new Map<string, Map<string, boolean>>();
 const REMEMBERED = 8;
 
+/** What each JSON-LD script of a document holds; one that is not JSON says nothing. */
+export function jsonLdOf(root: HTMLElement | null): unknown[] {
+  return (root?.querySelectorAll('script[type="application/ld+json"]') ?? []).flatMap((script) => {
+    try {
+      return [JSON.parse(script.rawText) as unknown];
+    } catch {
+      return [];
+    }
+  });
+}
+
 /** `html` parsed with `options`; `null` where it is past the budget and was not read, so a caller gives its own
  *  could-not-read answer and never reads it as a page with nothing in it. */
 export function parseMarkup(html: string, options: Partial<Options> = {}): HTMLElement | null {

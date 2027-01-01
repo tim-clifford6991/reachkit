@@ -255,7 +255,6 @@ export const DRAFT_COPY = Object.freeze({
   // The report's measurements, stated as facts a page may quote (SPEC §7). Each
   // is composed from stored figures only and is sourced to the report's own
   // address.
-  "fact.report.score": "ReachKit measured {domain} on {date} and gave it a Visibility Score of {score} out of 100.",
   "fact.report.answers": "On {date}, AI answers mentioned {domain} for {count} of the {total} buyer searches they answered in ReachKit's measurement.",
   "fact.report.rival": "On {date}, AI answers linked to {rival} for {count} of the {total} buyer searches they answered in ReachKit's measurement of {domain}.",
   "fact.report.method": "ReachKit's measurement of {domain} on {date} read Google's first page and the answers of {engines}; it does not measure Perplexity.",

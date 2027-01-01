@@ -5,14 +5,12 @@
 // reports the week it announces.
 import { dbAdmin } from "@/lib/db";
 import { formatTime } from "@/lib/presentation/format";
-import { env } from "@/lib/config/env";
 import { hostOf } from "@/lib/host";
 import type { Example } from "@/lib/fact-changes/stop";
 import { accessCause } from "@/lib/account/billing";
 import { PAGES_LANDING_PATH } from "@/lib/account/identity/addresses";
 import type { CopyKey } from "@/lib/presentation/copy";
 import type { SiteHold } from "@/lib/presentation/stopped";
-import { measured, type Measured } from "@/lib/measure/measured";
 import { pagesLive } from "@/lib/measure/publications";
 import { GAVE_UP } from "@/lib/generate/cost";
 import { readPublishedPages } from "@/lib/measure/published-store";
@@ -42,6 +40,7 @@ import { formatMailClock, formatMailDayMonth } from "../blocks/format";
 import { unsubscribeTokenFor } from "../notifications/unsubscribe";
 import type { MeasurementState } from "../shell/compose";
 import { sendOnce } from "../once";
+import { appHref } from "../retention/mail";
 import { sendEmail } from "../send";
 import {
   buildWeekly,
@@ -70,7 +69,6 @@ const SECTION_NAME: Readonly<Record<UnmeasuredPart, CopyKey>> = Object.freeze({
   rankings: "mail.section.rankings",
   ai_answers: "mail.section.ai_answers",
   rivals: "mail.section.rivals",
-  score: "mail.section.score",
 });
 
 interface WeekRow {
@@ -164,10 +162,6 @@ export async function sendWeeklyDigest(a: {
 
 type Connect = { host: string; href: string; broken?: true; text?: CopyKey };
 
-function appHref(path: string): string {
-  return new URL(path, env.NEXT_PUBLIC_APP_URL).toString();
-}
-
 /** Monday to Sunday of the week that starts on `weekStart`. */
 function weekDates(weekStart: string): string[] {
   return Array.from({ length: 7 }, (_, i) => addDays(weekStart, i));
@@ -189,7 +183,7 @@ async function addressToConnect(siteId: string): Promise<Connect | undefined> {
     if (host === null || (host.state === "live" && host.ok) || host.hostname === "" || isBareName(host.hostname) || addressSecuring(host.state, host.reason)) return undefined;
     if (host.state === "live") return { host: host.hostname, href: appHref(PAGES_LANDING_PATH), broken: true };
     const text = host.reason === "dns_elsewhere" ? lineFor(host.state, host.reason) : (await firstPageWritten(siteId)) ? undefined : NOT_CONNECTED;
-    return { host: host.hostname, href: new URL("/setup/connect", env.NEXT_PUBLIC_APP_URL).toString(), ...(text === undefined ? {} : { text }) };
+    return { host: host.hostname, href: appHref("/setup/connect"), ...(text === undefined ? {} : { text }) };
   } catch {
     return undefined;
   }
@@ -223,7 +217,7 @@ async function measuredWeek(a: {
   held: SiteHold | null;
   zone: string;
   now: Date;
-}): Promise<{ did: WeeklyDid; results?: WeeklyResults; next: Measured<readonly WeeklyNext[]>; supply?: Awaited<ReturnType<typeof weekSupply>> }> {
+}): Promise<{ did: WeeklyDid; results?: WeeklyResults; next: readonly WeeklyNext[]; supply?: Awaited<ReturnType<typeof weekSupply>> }> {
   const { siteId, weekStart, zone, now } = a;
   // Overview's own reads over the same rows, read at the send; a failed read draws no results, never zeros.
   const week = weekStartFor({ at: now, zone });
@@ -233,7 +227,7 @@ async function measuredWeek(a: {
     pagesLiveLastWeek(siteId, weekStart, zone).catch(() => null),
     setAsideLastWeek(siteId, weekStart).catch(() => undefined),
     marketChangesSince(siteId, weekStart, zone),
-    theWeek(siteId, weekStart, now),
+    theWeek(siteId, weekStart),
     firstsIn({ siteId, from: addDays(weekStart, -7), to: weekStart }).catch(() => null),
     factsOf(siteId, a.scanId, a.held).catch((): WeeklyFact[] => []),
   ]);
@@ -247,9 +241,9 @@ async function measuredWeek(a: {
     ...(asked === null || asked.searches === 0 || asked.questions === 0 ? {} : { checked: asked }),
     ...(facts.length === 0 ? {} : { facts }),
   };
-  const firstDay = next.kind === "unmeasured" ? undefined : next.value[0]?.day;
+  const firstDay = next[0]?.day;
   // Only an empty week reads its supply, by the same read This week's supply line makes; unread, it states no line.
-  const empty = next.kind === "measured" && next.value.length === 0;
+  const empty = next.length === 0;
   const supply = empty ? await weekSupply(siteId).catch(() => null) : undefined;
   if (empty && supply == null) console.warn(JSON.stringify({ event: "weekly_empty_week_unexplained", siteId, supply: null }));
   if (rows === null || published === null) return { did, next, supply };
@@ -383,7 +377,7 @@ async function weekEntries(
 }
 
 /** The week's pages with day, why and links. An empty week is one stated line, never padded. */
-async function theWeek(siteId: string, weekStart: string, at: Date): Promise<Measured<readonly WeeklyNext[]>> {
+async function theWeek(siteId: string, weekStart: string): Promise<readonly WeeklyNext[]> {
   const [{ entries, committed }, locale] = await Promise.all([weekEntries(siteId, weekStart), readStoredLocale(siteId).catch(() => null)]);
   const open = new Map(committed.days.map(({ opportunity }) => [opportunity.id, opportunity]));
   const days: WeeklyNext[] = [];
@@ -403,7 +397,7 @@ async function theWeek(siteId: string, weekStart: string, at: Date): Promise<Mea
       editHref: draftHref ?? appHref(`/app/calendar?day=${entry.day}`),
     });
   }
-  return measured(days, at);
+  return days;
 }
 
 /** The account as the shell states it: complete carries no line, partial names its missing sections. */
@@ -478,18 +472,19 @@ async function oneNeedsYou(siteId: string, now: Date): Promise<WeeklyNeedsYou | 
   try {
     const { data, error } = await dbAdmin()
       .from("drafts")
-      .select("id, title, transitions, meta, sites(language)")
+      .select("id, title, transitions, meta, sites(language), opportunities(target_query)")
       .eq("site_id", siteId)
       .eq("state", "needs_attention");
     if (error !== null) return undefined;
     const row = data?.find((each) => critical(needsYouOf({ state: "needs_attention", transitions: each.transitions, meta: each.meta }), now));
     if (row === undefined) return undefined;
-    const title = pageTitle((row.title ?? "").trim(), row.sites?.language);
+    const title = pageTitle((row.title ?? "").trim() || (row.opportunities?.target_query ?? ""), row.sites?.language);
+    if (title === "") return undefined;
     return {
       line: "mail.weekly.needsYou",
-      // The title is model text, so it reaches the reader in a slot, never as our sentence; with none, the slot carries the app address.
-      vars: { page: title === "" ? row.id : title },
-      href: new URL(`/app/draft/${encodeURIComponent(row.id)}`, env.NEXT_PUBLIC_APP_URL).toString(),
+      // The title is model text, so it reaches the reader in a slot, never as our sentence; with none, its search.
+      vars: { page: title },
+      href: appHref(`/app/draft/${encodeURIComponent(row.id)}`),
     };
   } catch {
     return undefined;

@@ -16,7 +16,7 @@ export interface TextFrameParts {
   actions: string;
   /** The line for a mail with nothing to report or an unmeasured week. */
   wholeMailLine: string | null;
-  /** Why this mail arrived; `null` on the kinds `tests/mail/shell/footer.test.ts` names. */
+  /** Why this mail arrived; `null` where the template names no reason. */
   reason: string | null;
   /** `null` until the imprint is written. */
   imprint: string | null;

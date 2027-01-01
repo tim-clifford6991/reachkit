@@ -22,7 +22,8 @@ vi.mock("@/lib/db", () => ({
 }));
 const fakeDbRef = { current: fakeDb(state) };
 
-const { readNotifyPrefs, setNotifyPref, TOGGLABLE_KINDS } = await import(
+const { TOGGLE_KINDS } = await import("../../../src/lib/mail/kinds");
+const { readNotifyPrefs, setNotifyPref } = await import(
   "../../../src/lib/mail/notifications/index"
 );
 
@@ -91,6 +92,6 @@ describe("BUILD §4.7 — the notification toggles", () => {
   });
 
   it("reaches exactly three kinds", () => {
-    expect([...TOGGLABLE_KINDS].sort()).toEqual(["draft-ready", "published", "weekly"]);
+    expect([...TOGGLE_KINDS].sort()).toEqual(["draft-ready", "published", "weekly"]);
   });
 });

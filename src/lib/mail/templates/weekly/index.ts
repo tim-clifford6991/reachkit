@@ -6,8 +6,7 @@
 // are named by their search: titles are model text, which mails keep out (§8).
 import { MAIL_PACE_WEEKS } from "@/lib/config/constants";
 import { formatCount } from "@/lib/presentation/format";
-import { env } from "@/lib/config/env";
-import { measured, unmeasured, type Measured } from "@/lib/measure/measured";
+import { measured, unmeasured } from "@/lib/measure/measured";
 import type { Tile } from "@/lib/measure/results";
 import { besideWords, changeWords, clicksWords, lineWords, TILE_NAME, type TileFormat } from "@/lib/measure/results-words";
 import { copy, type CopyKey } from "@/lib/presentation/copy";
@@ -16,6 +15,7 @@ import { feedAddress, pasteLink } from "@/lib/site-profile/blog-link";
 import type { weekSupply } from "@/lib/opportunities";
 import { formatMailDayMonth, formatMailWeekday } from "../../blocks/format";
 import type { CopyVars, ListRow, MailBlock, StatRow } from "../../blocks/types";
+import { appHref } from "../../retention/mail";
 
 const ACTION = "mail.weekly.action" satisfies CopyKey;
 const REASON = "mail.reason.weekly" satisfies CopyKey;
@@ -94,16 +94,15 @@ const WRITTEN_OUT = 3;
 /** A week planned in full: fewer is said as the pages the business can answer well, never as days without one. */
 const FULL_WEEK = 7;
 
-/** A page the week planned: its search and, once its day is committed,
- *  that day, why it was chosen and its two links. */
+/** A page the week planned: its search, its day, why it was chosen and its two links. */
 export interface WeeklyNext {
   readonly targetQuery: string;
   /** `YYYY-MM-DD`, site-local. */
-  readonly day?: string;
+  readonly day: string;
   /** Why the week chose it, as Plan says it; absent where nothing is stored. */
   readonly why?: string;
-  readonly stopHref?: string;
-  readonly editHref?: string;
+  readonly stopHref: string;
+  readonly editHref: string;
 }
 
 /** The mail's own date, the site's publish time as the clock writes it, and Plan's address. */
@@ -216,9 +215,9 @@ export function buildWeekly(a: {
   did: WeeklyDid;
   /** Absent where the tiles' rows could not be read. */
   results?: WeeklyResults;
-  /** In date order. `unmeasured` omits the section; measured-empty states the supply's empty line, never padded. */
-  next: Measured<readonly WeeklyNext[]>;
-  /** The week's supply, read only where its pages are measured and none; absent, an empty week states no line. */
+  /** In date order; none states the supply's empty line, never padded. */
+  next: readonly WeeklyNext[];
+  /** The week's supply, read only where no page is planned; absent, an empty week states no line. */
   supply?: WeekSupply | null;
   /** An earlier page is overdue, so no later one has a time. */
   untimed?: boolean;
@@ -272,10 +271,10 @@ export function buildWeekly(a: {
             { block: "facts", items: [{ label: FEED_FIELD, value: feedAddress(menuLink) }] },
           ] as const)),
       ...(a.results === undefined ? [] : resultBlocks(held ? { ...a.results, goLive: null } : a.results)),
-      ...weekBlocks(a.next, a.calendar, a.supply, held),
+      ...weekBlocks(a.next, a.did.at, a.calendar, a.supply, held),
       ...(g.week <= MAIL_PACE_WEEKS ? [{ block: "paragraph", text: PACE, tone: "quiet" } as const] : []),
       // S20's one solid button unless the week needs the customer, absolute: an inbox resolves no relative path.
-      { block: "action", label: ACTION, href: new URL("/app", env.NEXT_PUBLIC_APP_URL).toString(), variant: solid === "overview" ? "primary" : "secondary" },
+      { block: "action", label: ACTION, href: appHref("/app"), variant: solid === "overview" ? "primary" : "secondary" },
     ],
   };
 }
@@ -369,17 +368,16 @@ function resultBlocks(r: WeeklyResults): readonly MailBlock[] {
     return { label: TILE_NAME[tile.key], value: measured(tile.n, r.at), format: "integer", ...(beside === null ? {} : { note: beside }), ...(lines.length === 0 ? {} : { detail: lines }) };
   };
   const items = r.tiles.map(row);
-  return items.length === 0 ? [] : [{ block: "heading", level: 2, text: RESULTS }, { block: "stats", shape: "tiles", items }];
+  return items.length === 0 ? [] : [{ block: "heading", level: 2, text: RESULTS }, { block: "stats", items }];
 }
 
 /** "This week's pages": title, the first pages with why and two links, a link to Plan, and a short week said as such. */
-function weekBlocks(next: Measured<readonly WeeklyNext[]>, calendar: WeeklyCalendar | undefined, supply: WeekSupply | null | undefined, held: boolean): readonly MailBlock[] {
-  if (next.kind === "unmeasured") return [];
-  const n = next.value.length;
+function weekBlocks(next: readonly WeeklyNext[], at: Date, calendar: WeeklyCalendar | undefined, supply: WeekSupply | null | undefined, held: boolean): readonly MailBlock[] {
+  const n = next.length;
   const empty = supply?.kind === "short" && supply.days === 1 ? NEXT_EMPTY.shortOne : supply != null && supply.kind in NEXT_EMPTY ? NEXT_EMPTY[supply.kind as keyof typeof NEXT_EMPTY] : null;
   return [
     { block: "heading", level: 2, text: NEXT },
-    ...(n === 0 && empty === null ? [] : [{ block: "list", items: { ...next, value: nextRows(next.value, calendar, held) }, emptyLine: empty ?? NEXT /* never drawn: the list has rows */, ...(supply?.kind === "short" ? { emptyVars: { days: String(supply.days) } } : {}) } as const]),
+    ...(n === 0 && empty === null ? [] : [{ block: "list", items: measured(nextRows(next, calendar, held), at), emptyLine: empty ?? NEXT /* never drawn: the list has rows */, ...(supply?.kind === "short" ? { emptyVars: { days: String(supply.days) } } : {}) } as const]),
     ...(n === 0 || n >= FULL_WEEK ? [] : [{ block: "paragraph", text: n === 1 ? NEXT_FEW.one : NEXT_FEW.many, vars: { n: String(n) } } as const]),
   ];
 }
@@ -388,7 +386,7 @@ function weekBlocks(next: Measured<readonly WeeklyNext[]>, calendar: WeeklyCalen
 function nextRows(next: readonly WeeklyNext[], calendar: WeeklyCalendar | undefined, held: boolean): readonly ListRow[] {
   const shown = calendar === undefined ? next : next.slice(0, WRITTEN_OUT);
   const rows = shown.map((page): ListRow => {
-    if (page.day === undefined || calendar === undefined) return { label: NEXT_ITEM, vars: { search: page.targetQuery } };
+    if (calendar === undefined) return { label: NEXT_ITEM, vars: { search: page.targetQuery } };
     const goes = calendar.first?.day === page.day ? calendar.first : { date: page.day, time: calendar.time };
     const today = goes.date === calendar.today;
     return {
@@ -400,8 +398,8 @@ function nextRows(next: readonly WeeklyNext[], calendar: WeeklyCalendar | undefi
       vars: { search: page.targetQuery },
       ...(page.why === undefined ? {} : { detail: [{ text: NEXT_WHY, vars: { reason: page.why } }] }),
       links: [
-        ...(page.stopHref === undefined ? [] : [{ label: NEXT_STOP as CopyKey, href: page.stopHref }]),
-        ...(page.editHref === undefined ? [] : [{ label: NEXT_EDIT as CopyKey, href: page.editHref }]),
+        { label: NEXT_STOP, href: page.stopHref },
+        { label: NEXT_EDIT, href: page.editHref },
       ],
     };
   });

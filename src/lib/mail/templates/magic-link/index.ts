@@ -48,7 +48,7 @@ export interface AccountMail {
   readonly preheader?: CopyKey;
   readonly preheaderVars?: CopyVars;
   readonly blocks: readonly MailBlock[];
-  /** S20's footer line; absent only on the kinds `tests/mail/shell/footer.test.ts` names. */
+  /** S20's footer line. */
   readonly reason?: CopyKey;
 }
 

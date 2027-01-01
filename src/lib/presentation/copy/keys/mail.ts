@@ -35,7 +35,6 @@ export const MAIL_COPY = Object.freeze({
   "mail.section.rankings": "Google",
   "mail.section.ai_answers": "AI",
   "mail.section.rivals": "competitors",
-  "mail.section.score": "Visibility Score",
   "mail.unsubscribe.label": "Unsubscribe",
   // The pages behind the Monday mail's Unsubscribe and Pause publishing links.
   "unsubscribe.head": "Unsubscribed",

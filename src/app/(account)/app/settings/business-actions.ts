@@ -4,10 +4,6 @@
 // fields its dialog named and writes the row back, so saving one block never
 // clears another.
 //
-// **Every one of them records what the customer has seen.** They are looking at the screen as they
-// press, so everything on it has been in front of them, and only what a later pass finds is new.
-// `seenNow` takes that list off the same derived reading the screen drew.
-//
 // **`revalidatePath` on the two screens that draw it** (a fact's, the page
 // detail too), and nothing wider.
 //
@@ -54,8 +50,7 @@ function listOf(form: FormData): BusinessList | undefined {
 }
 
 /**
- * Read the decisions, change them, write them back — with the derived
- * reading recorded as seen.
+ * Read the decisions, change them, write them back.
  *
  * The account is resolved here and not passed in: a Server Function is a
  * public entry point, and the site it writes to must come from the session
@@ -73,18 +68,13 @@ async function write(change: (stored: BusinessEdits) => BusinessEdits, answersOv
     const { readBusinessEdits, writeBusinessEdits } = await import(
       "@/lib/site-profile/business/edits"
     );
-    const { seenNow } = await import("@/lib/site-profile/business/confirm");
     const { readConfirmedBusiness } = await import("@/lib/site-profile/business/confirmed");
 
     const facts = await readConfirmedBusiness({ siteId: account.siteId, domain: account.domain });
     const stored = await readBusinessEdits(account.siteId);
     const edits = change(stored);
     if (!withinLimits(edits) && withinLimits(stored)) return REFUSED;
-    await writeBusinessEdits({
-      siteId: account.siteId,
-      edits,
-      seen: seenNow({ profile: facts.profile, market: facts.market }),
-    });
+    await writeBusinessEdits({ siteId: account.siteId, edits });
     // Corrected here, so Overview does not ask again. The change is stored whatever becomes of the mark.
     if (answersOverview) await (await import("@/lib/market/infer/stored")).confirmMarket(account.siteId).catch(() => false);
     const { recordSettingsChanges } = await import("@/lib/fact-changes/settings");

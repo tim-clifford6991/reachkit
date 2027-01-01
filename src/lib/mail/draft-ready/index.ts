@@ -7,11 +7,9 @@
 // that key. A first page is told once: no setting moves it. It refuses a draft not `in_review`, since a mail at the wrong moment is a false
 // statement the caller is least able to see. It lives here, not in the veto leaf, so publishing
 // does not import the mail seam for one occasion.
-import { hasEnded } from "@/lib/account/billing";
 import { formatDateTime } from "@/lib/presentation/format";
 import { dbAdmin } from "@/lib/db";
 import { newsToJoin, sendOnboardingMails } from "../onboarding";
-import { env } from "@/lib/config/env";
 import { readRecordedFact } from "@/lib/generate/fact";
 import { neverSized } from "@/lib/opportunities/intent";
 import type { TargetEngine } from "@/lib/opportunities/types";
@@ -28,6 +26,8 @@ import {
   toldCurrentPair,
   vetoLinkPath,
 } from "@/lib/publish/publishable";
+import { customerAddress } from "../recipient";
+import { appHref } from "../retention/mail";
 import { sendEmail, type SendResult } from "../send";
 import { pairKeyOf } from "@/lib/publish/settings/pair";
 import { siteZone } from "@/lib/scan/weekly/week";
@@ -58,7 +58,7 @@ export type DraftReadyOutcome =
 
 /** The stop link's absolute address (`GET /veto/{token}`): a mail has no host, so the origin comes from the binding; `vetoLinkPath` owns the path. */
 function stopHref(token: string): string {
-  return new URL(vetoLinkPath(token), env.NEXT_PUBLIC_APP_URL).toString();
+  return appHref(vetoLinkPath(token));
 }
 
 /** Tells the customer their page is in review, called right after the `generating → in_review` move, never before. */
@@ -185,7 +185,7 @@ async function readPage(
 
 /** The page's address in the app, off the deployment's binding as the stop link is. */
 function readHref(draftId: string): string {
-  return new URL(`/app/draft/${encodeURIComponent(draftId)}`, env.NEXT_PUBLIC_APP_URL).toString();
+  return appHref(`/app/draft/${encodeURIComponent(draftId)}`);
 }
 
 /** SPEC §8: who answers this search today, in one word, from the engines stored on the row (`TargetFacts.engines`).
@@ -226,17 +226,7 @@ async function recipient(
   const site = sites?.[0];
   if (site === undefined) return null;
 
-  const { data: users, error: userError } = await dbAdmin()
-    .from("users")
-    .select("email, plan_status, paid_through, cancelled_at, stripe_subscription_id, deleted_at")
-    .eq("id", site.user_id)
-    .limit(1);
-  if (userError !== null) {
-    throw new Error(`sendDraftReadyMail(${draftId}): ${userError.message}`);
-  }
-  const user = users[0];
   // Asked of the time now: the caller's can be from before the page was written, and so before a refund.
-  if (!user || user.deleted_at || hasEnded(user, new Date())) return null;
-
-  return { email: user.email, userId: site.user_id, timeZone: siteZone(site.timezone) };
+  const email = await customerAddress(site.user_id, new Date());
+  return email === null ? null : { email, userId: site.user_id, timeZone: siteZone(site.timezone) };
 }

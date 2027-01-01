@@ -15,7 +15,6 @@ import { EMPTY_STORED_MARKET } from "@/lib/market/infer/types";
 import { homepageOf } from "@/lib/market/homepage";
 import { BATTERY } from "@/lib/config/constants";
 import type { SetupProgressState, SetupStore, SetupSubmission } from "../submit";
-import type { BusinessList } from "@/lib/site-profile/business/types";
 
 interface SiteSetupRow {
   id: string;
@@ -81,13 +80,11 @@ async function updateSite(siteId: string, values: TablesUpdate<"sites">): Promis
  *  Swallowed, since the address itself is saved, and logged so a deployment keeping them can be seen keeping them. */
 async function forgetDescription(siteId: string): Promise<void> {
   try {
-    const [{ writeBusinessEdits }, { BUSINESS_LISTS, NO_EDITS }] = await Promise.all([
+    const [{ writeBusinessEdits }, { NO_EDITS }] = await Promise.all([
       import("@/lib/site-profile/business/edits"),
       import("@/lib/site-profile/business/types"),
     ]);
-    const seen = {} as Record<BusinessList, readonly string[]>;
-    for (const list of BUSINESS_LISTS) seen[list] = [];
-    await writeBusinessEdits({ siteId, edits: NO_EDITS, seen });
+    await writeBusinessEdits({ siteId, edits: NO_EDITS });
     await updateSite(siteId, { voice_text: null, voice_edited_at: null });
   } catch (error) {
     console.log(JSON.stringify({ event: "setup_description_kept", siteId, detail: String(error) }));
@@ -176,15 +173,14 @@ export interface HomepageAnswers {
 
 /** What setup asks of a business with no website, then the stamp: no address, no crawl and no pass, which waits for its name. */
 export async function commitHomepage(siteId: string, a: HomepageAnswers): Promise<void> {
-  const [{ readBusinessEdits, writeBusinessEdits }, { BUSINESS_LISTS }] = await Promise.all([import("@/lib/site-profile/business/edits"), import("@/lib/site-profile/business/types")]);
+  const { readBusinessEdits, writeBusinessEdits } = await import("@/lib/site-profile/business/edits");
   const { data, error } = await dbAdmin().from("sites").select("market").eq("id", siteId).limit(1);
   if (error !== null) throw new Error(`setup store: could not read the market of ${siteId}: ${error.message}`);
   const stored = parseStoredMarket(data[0]?.market);
   const site = { domain: "", category: null, country: a.locale.country, language: a.locale.language, competitors: [], stored };
   const area = a.place === null ? undefined : (await answeredArea(site, a.place)).area;
   const edits = await readBusinessEdits(siteId);
-  const seen = Object.fromEntries(BUSINESS_LISTS.map((list) => [list, edits.seen[list] ?? []])) as Record<BusinessList, readonly string[]>;
-  await writeBusinessEdits({ siteId, seen, edits: { ...edits, own: { ...edits.own, name: a.name, ...(area?.place == null ? {} : { place: shownPlace(area.place) }) } } });
+  await writeBusinessEdits({ siteId, edits: { ...edits, own: { ...edits.own, name: a.name, ...(area?.place == null ? {} : { place: shownPlace(area.place) }) } } });
   await writeTimezone(siteId, a.timezone);
   await writeSiteMarket(siteId, { stored: { ...stored, ...(area === undefined ? {} : { area }), homepage: { ...stored.homepage, kind: a.kind } }, locale: a.locale });
   await updateSite(siteId, { setup_completed_at: new Date().toISOString(), setup_step: null });

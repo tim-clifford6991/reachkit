@@ -8,9 +8,6 @@ import { dbAdmin } from "@/lib/db";
 import { everyRow } from "@/lib/db/rows";
 import { BLOG_READS_RETENTION_W } from "@/lib/config/constants";
 import type { BlogEngine, BlogRead, BlogReadKind } from "./classify";
-import { ladderOf, type Ladder } from "@/lib/measure/ladder";
-import { readingOf, type PageReading } from "@/lib/measure/page-reading";
-import { readPublications } from "@/lib/measure/publications";
 
 /** So the retention pin stays in weeks, as §6 states every window here. */
 const DAYS_PER_WEEK = 7;
@@ -69,7 +66,7 @@ interface ReadRow {
   hits: number;
 }
 
-/** Every cell a site holds, once per request: its visits, its pages' ladders and its AI reads are all counted from these. */
+/** Every cell a site holds, once per request: its visits and its AI reads are all counted from these. */
 export const readCells = cache((siteId: string): Promise<QueryResult<ReadRow>> =>
   everyRow(() => dbAdmin().from("publication_reads").select("publication_id, day, engine, kind, hits").eq("site_id", siteId).order("publication_id").order("day").order("engine").order("kind"))
 );
@@ -103,34 +100,4 @@ export async function readBlogReads(a: {
     });
   }
   return rows;
-}
-
-/** One live page's ladder, keyed by publication and draft. */
-export interface PageLadder {
-  publicationId: string;
-  draftId: string | null;
-  ladder: Ladder;
-  reading: PageReading | null;
-}
-
-/**
- * The ladder of every live page of one site, from its stored weekly
- * reading and the verified Googlebot hits counted on it; `null` where the
- * pages could not be read. Where the hits could not be read, the
- * crawled step stands on the engines alone.
- */
-export async function readLadders(siteId: string): Promise<readonly PageLadder[] | null> {
-  const [pages, cells] = await Promise.all([readPublications(siteId), readCells(siteId)]);
-  if (pages.error !== null) return null;
-  const hits = new Map<string, number>();
-  for (const row of cells.data ?? []) if (row.engine === "google" && row.kind === "crawl") hits.set(row.publication_id, (hits.get(row.publication_id) ?? 0) + row.hits);
-  return (pages.data ?? []).filter((row) => row.unpublished_at === null).map((row) => {
-    const reading = readingOf(row.search_reading);
-    return {
-      publicationId: row.id,
-      draftId: row.draft_id,
-      ladder: ladderOf(reading, cells.error === null ? (hits.get(row.id) ?? 0) : null),
-      reading,
-    };
-  });
 }

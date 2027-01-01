@@ -3,8 +3,8 @@
 // `content-provider.ts` at the call, and the Monday mail reads it the same way.
 import { fromStored, renderGenerated } from "@/lib/presentation/generated";
 import { pageTitle } from "@/lib/presentation/page-title";
+import { readingOf } from "@/lib/measure/page-reading";
 import { readPublications, wentLiveAt, type PublicationRow } from "@/lib/measure/publications";
-import { readLadders } from "@/lib/publish/reads/store";
 import { listedName, standingAt, type PublishedPage } from "./published";
 
 /** The pages, or `null` where they could not be read — never an empty
@@ -17,8 +17,6 @@ export async function readPublishedPages(siteId: string, at: Date = new Date()):
     return null;
   }
   if (read.error !== null || read.data === null) return null;
-  // Each page's ladder. Pages whose ladder could not be read are listed without one.
-  const ladders = new Map((await readLadders(siteId).catch(() => null))?.map((row) => [row.publicationId, row]) ?? []);
   const pages: PublishedPage[] = [];
   const wentLive = wentLiveAt(read.data);
   for (const row of read.data) {
@@ -31,7 +29,6 @@ export async function readPublishedPages(siteId: string, at: Date = new Date()):
     if (Number.isNaN(publishedAt.getTime()) || title === "") continue;
     // Model-written, so it is listed only with its label.
     const written = stored === "" ? null : renderGenerated(fromStored(stored), { written: true, edited: typeof row.drafts?.first_edited_at === "string" });
-    const ladder = ladders.get(row.id);
     pages.push({
       id: row.id,
       title: written?.text ?? title,
@@ -39,7 +36,7 @@ export async function readPublishedPages(siteId: string, at: Date = new Date()):
       url: row.live_url,
       publishedAt,
       ...(typeof row.draft_id === "string" ? { draftId: row.draft_id } : {}),
-      ...(ladder === undefined ? {} : { ladder: ladder.ladder, reading: ladder.reading }),
+      ...(row.unpublished_at === null ? { reading: readingOf(row.search_reading) } : {}),
     });
   }
   return pages;

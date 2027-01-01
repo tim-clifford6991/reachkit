@@ -132,15 +132,15 @@ export async function setPublishingAction(form: FormData): Promise<SettingAnswer
  * §4.7's mail switches — one stoppable mail each (they never touch address-wide suppression).
  *
  * The kind is checked against the register rather than trusted: this is an
- * addressable endpoint, and a kind outside `TOGGLABLE_KINDS` is a mail the
+ * addressable endpoint, and a kind outside `TOGGLE_KINDS` is a mail the
  * customer may not stop — the sign-in mail among them.
  */
 export async function setNotificationAction(form: FormData): Promise<SettingAnswer> {
   const kind = typed(form, NOTIFY_KIND_FIELD);
   const on = typed(form, NOTIFY_ON_FIELD) === ON;
   const { userId } = await actor();
-  const { TOGGLABLE_KINDS, setNotifyPref } = await import("@/lib/mail/notifications");
-  const togglable = TOGGLABLE_KINDS.find((candidate) => candidate === kind);
+  const [{ TOGGLE_KINDS }, { setNotifyPref }] = await Promise.all([import("@/lib/mail/kinds"), import("@/lib/mail/notifications")]);
+  const togglable = TOGGLE_KINDS.find((candidate) => candidate === kind);
   if (togglable === undefined) return REFUSED;
   try {
     await setNotifyPref({ userId, kind: togglable, on });

@@ -16,7 +16,6 @@
 // Hard to find, 0 of 12 on the report, and the digest's ▲8, ▲1 and
 // its two judged pages — because a preview that showed different numbers
 // from the screen it is checked against would be checking nothing.
-import { measured } from "../../../src/lib/measure/measured";
 import type { ReactNode } from "react";
 import type { MailKind } from "../../../src/lib/mail/kinds";
 import type { ComposedMail, ComposeInput } from "../../../src/lib/mail/shell/compose";
@@ -302,7 +301,7 @@ export async function composeWeekly(week: keyof typeof SAMPLE_WEEKS = "gains"): 
     ...(week === "page" ? { menuLink: "blog.harborplumbing.example" } : {}),
     did: sample.did,
     results: { tiles: sample.tiles, at: AT, due: DUE, goLive: null, firstPage: false },
-    next: measured(WEEKLY_NEXT.slice(0, sample.days ?? WEEKLY_NEXT.length), AT),
+    next: WEEKLY_NEXT.slice(0, sample.days ?? WEEKLY_NEXT.length),
   });
   return composeMail({
     kind: "weekly",

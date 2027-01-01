@@ -155,8 +155,6 @@ export function knowledgeBase(a: { whole?: boolean; stored: StoredKnowledge; ans
       KnowledgeItem[]
     >),
     byline: stated(a.answers.byline),
-    pagesRead: a.stored.pages.length,
-    readAt: a.stored.readAt === null ? null : new Date(a.stored.readAt),
   };
 }
 

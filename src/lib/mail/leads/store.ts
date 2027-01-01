@@ -38,7 +38,7 @@ export interface LeadRow {
   readonly first_page_first_attempt_at: string | null;
   readonly first_page_attempts: number;
   readonly first_page_failure: string | null;
-  /** Each deadline mail sent to this lead, with when: `{ open: "<iso>" }`; each touch skipped unsent, as `skip2`; each weekly mail, as `weekchatgpt`; and each checkout mail, as `checkout<opened ms>`. */
+  /** Each deadline mail sent to this lead, with when: `{ last: "<iso>" }`; each touch skipped unsent, as `skip2`; each weekly mail, as `weekchatgpt`; and each checkout mail, as `checkout<opened ms>`. */
   readonly deadline_mails: Readonly<Record<string, string>>;
   /** Captured by the free first page's own flow (`src/lib/free-page`): its page and its mails are that flow's. */
   readonly flow?: true;

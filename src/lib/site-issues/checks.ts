@@ -46,7 +46,6 @@ export interface CrawlReading {
   /** Every in-scope address the crawl fetched, read or broken. */
   fetchedKeys: ReadonlySet<string>;
   sitemap: "found" | "absent" | "unreadable";
-  stoppedBy: "complete" | "page_cap" | "byte_cap" | "time_budget";
 }
 
 type Blocked = readonly string[];
@@ -66,7 +65,6 @@ export function readingOf(crawl: {
   fetched: readonly string[];
   broken: readonly string[];
   sitemap: CrawlReading["sitemap"];
-  stoppedBy: CrawlReading["stoppedBy"];
 }): CrawlReading {
   return {
     pages: crawl.pages.map((page) => ({
@@ -81,7 +79,6 @@ export function readingOf(crawl: {
     fetchedKeys: new Set(crawl.fetched),
     brokenKeys: new Set(crawl.broken),
     sitemap: crawl.sitemap,
-    stoppedBy: crawl.stoppedBy,
   };
 }
 
@@ -222,7 +219,6 @@ export function checkSite(a: {
     return {
       pagesChecked: 0,
       checkedPages: [],
-      stoppedBy: a.crawl === null ? "not_run" : a.crawl.stoppedBy,
       issues: SITE_CHECKS.map((check) => (check === "ai_readers_blocked" ? readers : couldNot(check, because))),
     };
   }
@@ -297,7 +293,6 @@ export function checkSite(a: {
   return {
     pagesChecked: total,
     checkedPages: pages.map((p) => p.key),
-    stoppedBy: a.crawl.stoppedBy,
     issues: SITE_CHECKS.map((check) => issues[check]),
     ...siteIdentity(pages),
   };
