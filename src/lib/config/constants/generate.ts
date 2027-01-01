@@ -341,6 +341,9 @@ export const RESEARCH_COLLECT = Object.freeze({ rounds: 11, stepMs: 240_000, ask
 /** When the last change of how sources are found reached production: research stored before it predates the present rules. */
 export const SOURCE_RULES_FROM = "2027-01-01T12:35:00.000Z";
 
+/** How long before its publish time a waiting page may still be ended to be written again: all its research rounds, then the write's own steps. */
+export const WRITE_AGAIN_MS = RESEARCH_COLLECT.askMs + RESEARCH_COLLECT.rounds * RESEARCH_COLLECT.stepMs + 30 * 60_000;
+
 /** How an article's sources are found (`pipeline/find.ts`): the searches a round asks beside the question's own, the
  *  results read and the pages judged a round on their first `judgeWords`, the rounds a question gets, the sources kept,
  *  and the pages a wider question is told are taken. `roundMs`: past this much of a step, the rest is the next step's,

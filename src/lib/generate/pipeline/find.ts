@@ -2,7 +2,7 @@
 // every result is judged on its page as read, never on its snippet. Too few: search again. Still too few: a wider
 // question the same buyer asks. Each paid answer is held, so a later step or the day carries on where this one stopped.
 import { z } from "zod";
-import { RESEARCH, SOURCES } from "@/lib/config/constants";
+import { RESEARCH, SOURCE_RULES_FROM, SOURCES } from "@/lib/config/constants";
 import type { CostContext } from "@/lib/costs";
 import { hostOf } from "@/lib/host";
 import { llm } from "@/lib/llm";
@@ -87,11 +87,11 @@ const WIDER_TASK =
 /** A search operator, which the vendor's seam refuses. */
 const OPERATOR_RE = /\b(?:[a-z]+:(?=\S)|(?:site|link|cache|define|filetype|id|info|(?:all)?in(?:anchor|text|title|url)):\s*)/gi;
 
-/** One paid answer, held for the topic so no later step buys it again; `null` where it did not come. */
+/** One paid answer, held for the topic so no later step buys it again under the same source rules; `null` where it did not come. */
 async function once<T>(c: CostContext, key: string, ask: () => Promise<T | null>): Promise<T | null> {
   const held = await c.recordFetch<{ value: T | null }>({
     source: "generate.sources",
-    cacheKey: key,
+    cacheKey: `${SOURCE_RULES_FROM}:${key}`,
     freshnessDays: RESEARCH.freshnessDays,
     costCents: 0,
     unusable: (payload) => (payload as { value: unknown }).value === null,

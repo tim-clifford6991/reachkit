@@ -139,7 +139,7 @@ const schema = z.object({
   GOOGLE_BUSINESS_PROFILE_OPEN: z.stringbool().optional(),
   // The one account of ours that may connect while either is closed, for Google's review.
   GOOGLE_REVIEW_ACCOUNT: z.email().optional(),
-  // The sites whose live articles on old research are researched again: domains, comma-separated, never every site, as each holds a writing slot while it reads. `.optional()`: absent, none is and nothing is spent.
+  // The sites whose live and waiting articles on old research are researched again: domains, comma-separated, never every site, as each holds a writing slot while it reads. `.optional()`: absent, none is and nothing is spent.
   RESEARCH_AGAIN_SITES: z
     .string()
     .min(1)

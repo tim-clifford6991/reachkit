@@ -1,25 +1,29 @@
 // SPEC §7 *A live page changes five ways only*: a live article whose research predates the present source rules
 // (`SOURCE_RULES_FROM`) is researched and written again, once, on its own topic and at its own address. Only one Google
-// does not hold and has not shown, so there is nothing to lose, the fewest sources first. Closed unless
-// `RESEARCH_AGAIN_SITES` names the site.
+// does not hold and has not shown, so there is nothing to lose, the fewest sources first. A page still waiting to go live
+// on such research is written again on its date (`waitsOnOldResearch`). Closed unless `RESEARCH_AGAIN_SITES` names the site.
 import { env } from "@/lib/config/env";
-import { CAPS, DAILY_PRODUCT_CEILING, MAX_AUTOMATIC_ATTEMPTS, SOURCE_RULES_FROM } from "@/lib/config/constants";
+import { CAPS, DAILY_PRODUCT_CEILING, MAX_AUTOMATIC_ATTEMPTS, SOURCE_RULES_FROM, WRITE_AGAIN_MS } from "@/lib/config/constants";
 import { readDayCeilingCents, readDaySpendCents, readSiteDaySpendCents } from "@/lib/costs/daily";
 import { setsHeld } from "@/lib/fact-changes/store";
 import { googleRead } from "@/lib/measure/page-reading";
-import { opportunityById } from "@/lib/opportunities";
+import { opportunityById, type Opportunity } from "@/lib/opportunities";
 import { isNewPage } from "@/lib/opportunities/derive/same-question";
 import type { WrittenType } from "@/lib/opportunities/content-type";
 import type { OwnLivePage } from "@/lib/opportunities/refresh";
+import { plannedTopic } from "@/lib/opportunities/plan";
+import { eligible } from "@/lib/opportunities/readiness";
 import { opportunityStore } from "@/lib/opportunities/store";
 import { opsEvents, replaceOpsEvent } from "@/lib/ops/events";
+import type { DailySite } from "@/lib/publish/daily/sites";
+import { publishTimeOn } from "@/lib/publish/settings/clock";
 import { isTestCustomer } from "@/lib/test-customer/mark";
 import { DAY_PAGE_C } from "./cost";
 import { waitingVersion } from "./edit-live";
 import { readPack } from "./pipeline/pack";
 import type { LiveArticle } from "./research-queue";
 import { ownTypeOf } from "./standard";
-import { generateStore } from "./store";
+import { generateStore, type DraftRow } from "./store";
 import { TEMPLATES } from "./templates";
 import { waitingFrom } from "./unlink-gone";
 
@@ -38,10 +42,35 @@ async function room(siteId: string, now: Date): Promise<boolean> {
   return site !== null && day !== null && site + 2 * DAY_PAGE_C <= CAPS.DAILY_SITE_C && day + DAY_PAGE_C + Math.max(CAPS.DRAFT_C, ceiling - DAILY_PRODUCT_CEILING.baseC) <= ceiling;
 }
 
-/** The type a live page was written as; `null` where it is not stored. */
-function typeOf(meta: unknown): WrittenType | null {
-  const type = readPack(meta)?.type ?? (meta as { contentType?: unknown } | null)?.contentType;
-  return typeof type === "string" && Object.hasOwn(TEMPLATES, type) ? (type as WrittenType) : null;
+/** A date whose due hour has passed and whose publish time is to come, as the tick's `missedDays` is asked of it. */
+export interface OpenDay { readonly siteId: string; readonly publishDate: string; readonly hour: Date; readonly site: DailySite }
+
+/** Whether a waiting page stands on research from before the present rules and its date will be written again on the same
+ *  topic once it ends: time and money for it, the date's one re-send unused, and the topic still the date's first choice. */
+export async function waitsOnOldResearch(draft: DraftRow, topic: Opportunity, days: readonly OpenDay[], now: Date): Promise<boolean> {
+  const pack = readPack(draft.meta), domain = (await generateStore().siteFacts(draft.site_id))?.domain.toLowerCase() ?? "";
+  if (env.RESEARCH_AGAIN_SITES?.includes(domain) !== true || pack === null || typeAgain(draft.meta, topic) === null || !(pack.builtAt < SOURCE_RULES_FROM)) return false;
+  const kept = await keptBecause(draft, topic, days, now);
+  if (kept !== null) console.log(JSON.stringify({ event: "old_research_kept", draftId: draft.id, because: kept }));
+  return kept === null;
+}
+
+/** Why its date would not be written again on its topic, so the page stays as it is; `null` where it will be. */
+async function keptBecause(draft: DraftRow, topic: Opportunity, days: readonly OpenDay[], now: Date): Promise<string | null> {
+  const day = days.find((each) => each.siteId === draft.site_id && each.publishDate === draft.scheduled_for);
+  if (day === undefined || publishTimeOn(day.publishDate, { ...day.site, timezone: day.site.timeZone }).getTime() - now.getTime() < WRITE_AGAIN_MS) return "no_time";
+  const { sendsAgain, startDay } = await import("@/lib/publish/daily");
+  if (!(await sendsAgain(day))) return "sent_again_before";
+  if (eligible(topic, now) !== null || (await plannedTopic(day.siteId, day.publishDate, [], topic.id))?.id !== topic.id) return "another_topic";
+  return (await room(day.siteId, now)) ? startDay(day.siteId, day.publishDate) : "no_room";
+}
+
+/** The type a page is written again as: the one it was written as, or its topic's own where that was documentation; `null`
+ *  where it is not stored, or is written from no public source and gains nothing from new research. */
+function typeAgain(meta: unknown, topic: Opportunity): WrittenType | null {
+  const stored = readPack(meta)?.type ?? (meta as { contentType?: unknown } | null)?.contentType;
+  const type = stored === "documentation" ? ownTypeOf(topic, null) : typeof stored === "string" && Object.hasOwn(TEMPLATES, stored) ? (stored as WrittenType) : null;
+  return type !== null && TEMPLATES[type].research ? type : null;
 }
 
 const otherWaits = async (siteId: string, draft: { id: string; opportunity_id: string }): Promise<boolean> =>
@@ -73,9 +102,8 @@ export async function nextArticle(siteId: string, now: Date, open: readonly stri
     const { draft } = version;
     // Another version of it still on its way goes first.
     if (versioned.has(draft.id) || (await otherWaits(siteId, draft))) continue;
-    // A type written from no public source gains nothing from new research; documentation is written again as its topic's own type.
-    const stored = typeOf(draft.meta), type = stored === "documentation" ? ownTypeOf(topic, null) : stored, tries = (before.get(topic.id) ?? 0) + 1;
-    if (type === null || !TEMPLATES[type].research) continue;
+    const type = typeAgain(draft.meta, topic), tries = (before.get(topic.id) ?? 0) + 1;
+    if (type === null) continue;
     await replaceOpsEvent("article_researched", siteId, topic.id, { url, day, tries, outcome: "started" });
     return { live: { opportunityId: topic.id, url, from: draft.id, title: draft.title, type }, day, tries };
   }
