@@ -226,10 +226,6 @@ export async function callEndpoint(
    *  poll, which otherwise runs to `VENDOR.stdQueueDeadlineMin`, far past any pass's ceiling. Past it the charged task is
    *  left and only the wait is abandoned. Already past, nothing is posted: a task nobody collects buys no answer. */
   untilMs?: number,
-  /** How long the queue's poll waits between asks — the
-   *  caller's, where somebody is waiting on it. Absent is
-   *  `VENDOR.stdQueuePollIntervalS`. */
-  pollMs?: number,
   /** How deep a SERP is read; absent is the transport's default. */
   depth?: SerpDepth
 ): Promise<VendorOutcome> {
@@ -270,7 +266,7 @@ export async function callEndpoint(
 
   // A slow task never holds a caller past its own ceiling.
   const deadline = Math.min(Date.now() + VENDOR.stdQueueDeadlineMin * MS_PER_MIN, untilMs ?? Number.POSITIVE_INFINITY);
-  return withCharge(await awaitTask(std.taskGet, id, deadline, timeoutMs, pollMs), posted.payload);
+  return withCharge(await awaitTask(std.taskGet, id, deadline, timeoutMs), posted.payload);
 }
 
 /** Polls one accepted task until it completes or `deadline` passes. Every
@@ -279,10 +275,9 @@ async function awaitTask(
   taskGet: (id: string) => string,
   id: string,
   deadline: number,
-  timeoutMs?: number,
-  pollMs?: number
+  timeoutMs?: number
 ): Promise<VendorOutcome> {
-  const interval = pollMs ?? VENDOR.stdQueuePollIntervalS * MS_PER_S;
+  const interval = VENDOR.stdQueuePollIntervalS * MS_PER_S;
   for (;;) {
     // The last look is at the deadline, not an interval and a request's whole bound after it.
     const left = deadline - Date.now();

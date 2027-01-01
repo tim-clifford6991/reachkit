@@ -29,8 +29,8 @@ describe("d149c119 (bakersdelight.com.au) stored bakingcareer.com.au as a rival;
       kind: "measured",
       at: scan.report.questions.at,
       value: [
-        { id: "q1", text: "Who is a baker near me?", search: { keyword: "baker near me", volume: 40 }, phrasing: "model" },
-        { id: "q2", text: "Which baker should I choose?", search: { keyword: "baker", volume: 40 }, phrasing: "model" },
+        { id: "q1", text: "Who is a baker near me?", search: { keyword: "baker near me", volume: 40 } },
+        { id: "q2", text: "Which baker should I choose?", search: { keyword: "baker", volume: 40 } },
       ],
     },
     serps: [0, 1].map(() => ({ kind: "measured", at, value: { organic, aiOverview: { present: true, referenceDomains: ["bakingcareer.com.au"], referenceUrls: [guide] } } })),

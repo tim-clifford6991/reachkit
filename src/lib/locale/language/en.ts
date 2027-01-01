@@ -21,8 +21,7 @@ function many(thing: string): boolean {
 }
 
 /** The keyword shapes BUILD §6.7 step 4 names, plus the bare fallback that
- *  makes the template form total — every keyword has one, which is why a
- *  phrasing failure can never remove a question. */
+ *  makes the template form total: every keyword has one. */
 const QUESTIONS: ReadonlyArray<readonly [RegExp, (m: RegExpMatchArray) => string]> = Object.freeze([
   [/^best (.+)$/, (m) => `${many(m[1]!) ? "What are" : "What's"} the best ${m[1]}?`],
   [/^(.+?) (?:vs|versus) (.+)$/, (m) => `${sentenceCase(m[1] ?? "")} or ${m[2]} — which should I pick?`],

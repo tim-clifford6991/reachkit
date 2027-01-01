@@ -1,5 +1,6 @@
 // src/lib/scan/pass/row.ts — the scans row a pass writes to: adopted or claimed.
 import { dbAdmin } from "@/lib/db";
+import { UNIQUE_VIOLATION } from "@/lib/db/rows";
 import { parseDomain, type CanonicalDomain } from "../domain";
 import type { Tier } from "../report";
 
@@ -9,34 +10,30 @@ interface RunningScanRow {
   costCents?: number | string | null;
 }
 
-/** The running row already claimed for this pass, or `null`: by its id, or a site's first pass by its site. Never by domain. */
+/** The running row already claimed for this pass, or `null`: a site's first pass, by its site. Never by domain. */
 export async function adoptClaimedRow(a: {
   tier: Tier;
-  scanId?: string;
-  siteId?: string;
+  siteId: string;
 }): Promise<RunningScanRow | null> {
-  const [column, held] = a.siteId === undefined ? ["id", a.scanId] : ["site_id", a.siteId];
-  if (held === undefined) return null;
   const { data, error } = await dbAdmin()
     .from("scans")
     .select("id, costCents:cost_cents")
     .eq("tier", a.tier)
     .eq("status", "running")
-    .eq(column, held)
+    .eq("site_id", a.siteId)
     .order("created_at", { ascending: false })
     .limit(1);
   if (error) throw new Error(`runScan: could not read the claimed scan row: ${error.message}`);
   return data?.[0] ?? null;
 }
 
-/** Inserts the `running` row a paid pass writes to, before any spend: `fetches.scan_id` and `opportunities.scan_id` reference it.
- *  The first pass and weekly pass adopt or claim their own rows; every other pass claims here, and `store_current_report` updates it.
+/** Inserts the `running` row a site's first pass writes to, before any spend: `fetches.scan_id` and `opportunities.scan_id` reference it.
  *  No `week_start`, `is_current` or cost: this is the row, not the report. */
-export async function claimPassRow(a: {
+async function claimPassRow(a: {
   scanId: string;
   domain: CanonicalDomain;
   tier: Tier;
-  siteId?: string;
+  siteId: string;
 }): Promise<{ claimed: boolean }> {
   const { error } = await dbAdmin()
     .from("scans")
@@ -45,15 +42,13 @@ export async function claimPassRow(a: {
       domain: a.domain,
       tier: a.tier,
       status: "running",
-      ...(a.siteId === undefined ? {} : { site_id: a.siteId }),
+      site_id: a.siteId,
     });
   // The row already exists: a claim made earlier under the same id.
   if (error?.code === UNIQUE_VIOLATION) return { claimed: false };
   if (error) throw new Error(`runScan: could not claim the scan row: ${error.message}`);
   return { claimed: true };
 }
-
-const UNIQUE_VIOLATION = "23505";
 
 /** Claims one site's onboarding row before anything is spent and answers its id: setup calls it on accepting the address, so its rival suggestion
  *  ledgers against a row that exists, and the deep pass calls it again and adopts it. The id derives from the site id, so a second claim conflicts

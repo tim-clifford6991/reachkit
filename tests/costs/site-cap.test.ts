@@ -196,7 +196,7 @@ describe("one site's cap is one site's — the property the product-wide ceiling
   it("a free scan carries no site, so no per-site cap applies and no site read is made", async () => {
     const ran: string[] = [];
     await withCostContext(
-      { scanId: scanFor(null, "scan-free"), cap: "FREE", policyVersion: 1 },
+      { scanId: scanFor(null, "scan-free"), cap: "FIRST_PAGE", policyVersion: 1 },
       async (cost) => {
         await call(cost, 1, ran);
       }
@@ -276,7 +276,7 @@ it.each([[0, 50, true], [FREE_DAY_C - 2, 900, true], [FREE_DAY_C, FREE_DAY_C, fa
   async (free, product, freeServed) => {
     [freeSpend, productSpend] = [free, product];
     const served: boolean[] = [];
-    for (const [siteId, cap] of [[null, "FREE"], [SITE_A, "DEEP"]] as const) {
+    for (const [siteId, cap] of [[null, "FIRST_PAGE"], [SITE_A, "DEEP"]] as const) {
       await withCostContext({ scanId: scanFor(siteId, `scan-${cap}`), cap, policyVersion: 1 }, async (cost) => {
         served.push(!("skipped" in (await call(cost, 1, []))) && !(siteId === null && cost.capHit()));
       });

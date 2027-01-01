@@ -55,10 +55,10 @@ vi.mock("@/lib/market/questions/market-set", async (importOriginal) => ({
   deriveMarketSet: (...a: unknown[]) => deriveMarketSet(...a),
 }));
 
-const phraseQuestions = vi.fn();
-vi.mock("@/lib/market/questions/phrase", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../../../src/lib/market/questions/phrase")>()),
-  phraseQuestions: (...a: unknown[]) => phraseQuestions(...a),
+const templateQuestions = vi.fn();
+vi.mock("@/lib/market/questions/template", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../../src/lib/market/questions/template")>()),
+  templateQuestions: (...a: unknown[]) => templateQuestions(...a),
 }));
 
 const serpOrganic = vi.fn();
@@ -206,11 +206,11 @@ beforeEach(() => {
   anthropicCreate.mockReset();
   anthropicCreate.mockRejectedValue(new Error("no model in this suite"));
   db.reset();
-  db.rows.set("scans", [{ id: CLAIMED_ID, fromIncompleteRescan: false }]);
+  db.rows.set("scans", [{ id: CLAIMED_ID, cost_cents: 0 }]);
   measureDomain.mockResolvedValue(MEASUREMENT);
   db.rows.set("sites", [{ domain: DOMAIN, category: null, competitors: [], tracked_prompts: null, market: { brief: BRIEF } }]);
   deriveMarketSet.mockResolvedValue(measured([{ keyword: SELECTED.keyword, volume: SELECTED.volume }], AT));
-  phraseQuestions.mockResolvedValue(measured(TWELVE, AT));
+  templateQuestions.mockReturnValue(TWELVE);
   serpOrganic.mockResolvedValue(measured(SERP, AT));
   aiMode.mockResolvedValue(measured(answered(["appcues.com"]), AT));
   llmScraper.mockResolvedValue(measured(answered(["example.com"]), AT));
@@ -345,7 +345,7 @@ describe("the weekly pass at production's measured queue waits (issue 1160)", ()
   // Google searches alone. Twenty-four asks cost the pass the same wait as one.
   it("ends `complete` inside its ceiling, each panel item asked once on both engines, and its rivals sized", async () => {
     db.rows.set("sites", [SITE_WITH_A_MARKET]);
-    await loadedOnce({ domain: DOMAIN, siteId: "site-1160", tier: "weekly" });
+    await loadedOnce({ domain: DOMAIN, siteId: "site-1160", scanId: CLAIMED_ID, tier: "weekly" });
     serpOrganic.mockImplementation(answersAfter(177, measured(SERP, AT)));
     llmScraper.mockImplementation(answersAfter(166, measured(answered(["example.com"]), AT)));
     aiMode.mockImplementation(answersAfter(187, measured({ ...answered(["appcues.com"]), citedUrls: [TOURS] }, AT)));
@@ -354,7 +354,7 @@ describe("the weekly pass at production's measured queue waits (issue 1160)", ()
     try {
       const startedMs = Date.now();
       let settledMs = -1;
-      const pass = runScan({ domain: DOMAIN, siteId: "site-1160", tier: "weekly" }).then((result) => {
+      const pass = runScan({ domain: DOMAIN, siteId: "site-1160", scanId: CLAIMED_ID, tier: "weekly" }).then((result) => {
         settledMs = Date.now();
         return result;
       });
@@ -435,7 +435,7 @@ describe("Measure again now asks the tracked prompts too (owner, 2026-10-03, iss
     expect(tracked.every((call) => call.mode === "std" && /^\d{4}-\d{2}-\d{2}$/.test(call.asOf ?? ""))).toBe(true);
 
     vi.clearAllMocks();
-    db.rows.set("scans", [{ id: CLAIMED_ID, fromIncompleteRescan: false }]);
+    db.rows.set("scans", [{ id: CLAIMED_ID, cost_cents: 0 }]);
     storeCurrentReport.mockImplementation(async (a: { report: StoredReport }) => ({
       scanId: a.report.scanId,
       status: "done" as const,

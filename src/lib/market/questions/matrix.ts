@@ -14,10 +14,9 @@
 //
 // **Which answers this card could see** is `coverage`, decided by the caller and carried on the
 // card as a state, never as a sentence. Every pass's question-SERPs are bought with
-// `loadAsyncAiOverview: true` (the paid passes') and count Google's actual AI answers —
-// `async_included`. A market correction's re-run does not buy them: the free scan's 12¢ cap stands
-// and a correction spends no second allowance, so the corrected card counts only what Google had
-// already cached — `cached_only`, and the report's disclosure line is rendered from that state.
+// `loadAsyncAiOverview: true` and count Google's actual AI answers — `async_included`. An older
+// report may count only what Google had already cached — `cached_only`, and the report's disclosure
+// line is rendered from that state.
 //
 // **Three engine columns, one cell shape** (§6.2). §6.2 rules the paid weekly battery as "ChatGPT
 // std + AI Mode std + AI-Overview piggyback … rendered as three answer columns", so every row
@@ -25,9 +24,8 @@
 // three-armed `AnswerCell` the AI-Overview column already uses. The AI-Overview column *is* the
 // row's own `cell`: one measurement, two readings, never a second copy of it.
 //
-// The free path buys no battery (§6.2: "The free path makes **zero** AI
-// Optimization API calls"), and a free card's two battery columns are
-// therefore `unmeasured / not_attempted` — "we did not get to it", which
+// A pass that bought no battery for the twelve leaves the two battery columns
+// `unmeasured / not_attempted` — "we did not get to it", which
 // is exactly what is true of them, and which lowers no denominator and
 // reads as no miss.
 //
@@ -100,7 +98,6 @@ export interface EngineCell {
 export interface AnswerRow {
   questionId: string;
   text: string;
-  phrasing: "template" | "model";
   keyword: string;
   /** The AI-Overview column — Google's own answer on the SERP this
    *  question's search bought. Also `engines[0].cell`: the same value,
@@ -167,11 +164,7 @@ function unmeasuredCell(m: { reason: "undeterminable" | "not_attempted"; because
   return { kind: "unmeasured", reason: m.reason, ...(m.because === undefined ? {} : { because: m.because }) };
 }
 
-/** Exported for `src/lib/scan/sections.ts`, which reads the same AI-Overview cell off a page
- * question's own SERP. One implementation, so a page question's column and a tracked question's
- * column can never come to mean two different things — the same reason `engineColumns` below is
- * exported. */
-export function overviewCellFor(measured: Measured<MarketSerp> | undefined, ownDomain: Own, siteName: string | null = null, town?: string): AnswerCell {
+function overviewCellFor(measured: Measured<MarketSerp> | undefined, ownDomain: Own, siteName: string | null = null, town?: string): AnswerCell {
   if (measured === undefined) return { kind: "unmeasured", reason: "not_attempted" };
   // The reason the measurement heard travels with the cell.
   if (measured.kind === "unmeasured") return unmeasuredCell(measured);
@@ -236,7 +229,7 @@ function ownUrlsOf(urls: readonly string[], ownDomain: Own): string[] {
  * AI Overview — so the three columns are the same three kinds and a
  * renderer needs one cell component, not two.
  *
- *  - no answer was bought (the free path, or a ceiling) → `unmeasured`,
+ *  - no answer was bought (the pass asks none, or a ceiling) → `unmeasured`,
  *    carrying the reason the measurement itself gave.
  *  - the engine answered nothing → `no_answer`. §6.2's own denominator
  *    rule applied to an engine: an engine that gave no answer is not a
@@ -272,7 +265,7 @@ export function cellForAnswer(answer: Measured<MarketAiAnswer> | undefined, ownD
  * rides on the SERP the question already bought, and deriving it twice
  * would be two readings of one measurement.
  *
- * `battery` absent is the free path and every pass a ceiling stopped
+ * `battery` absent is a pass that buys none and every pass a ceiling stopped
  * before the battery — both give `not_attempted` for the two engines,
  * which is the honest arm and not a zero.
  *
@@ -319,8 +312,7 @@ export function buildAiAnswersCard(a: {
   questions: readonly QuestionView[];
   serps: readonly Measured<MarketSerp>[];
   /** §6.2's paid battery, one entry per question in question order, or
-   *  absent where no battery was bought — the free path, which makes zero
-   *  AI Optimization calls. Absent and a short array read the same way at
+   *  absent where no battery was bought. Absent and a short array read the same way at
    *  every index they do not cover: `not_attempted`. */
   battery?: readonly BatteryAnswers[];
   ownDomain: Own;
@@ -337,7 +329,6 @@ export function buildAiAnswersCard(a: {
     return {
       questionId: question.id,
       text: question.text,
-      phrasing: question.phrasing,
       keyword: question.search.keyword,
       cell,
       engines: engineColumns({

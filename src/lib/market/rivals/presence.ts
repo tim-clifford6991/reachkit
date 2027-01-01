@@ -102,17 +102,6 @@ function ownPresenceOf(topTens: readonly { pair: MeasuredPair; domains: Set<stri
   return topTens.map(({ pair, domains }) => ({ pair, present: [...domains].some((domain) => isOwnDomain(domain, ownDomain)) }));
 }
 
-/** Per measured search, in battery order, whether the site holds a top-ten
- *  place: the count the card's `you.top10Count` is made of. */
-export function ownPresenceBySearch(a: {
-  serps: readonly Measured<MarketSerp>[];
-  selected: readonly SelectedSearchView[];
-  ownDomain: Own;
-}): { keyword: string; present: boolean }[] {
-  const topTens = measuredPairs(a.serps, a.selected, a.ownDomain).map((pair) => ({ pair, domains: topTenDomains(pair.serp) }));
-  return ownPresenceOf(topTens, a.ownDomain).map(({ pair, present }) => ({ keyword: pair.search.keyword, present }));
-}
-
 /**
  * The rivals card, assembled from SERPs the scan already bought.
  *

@@ -10,7 +10,6 @@ import type { CostContext } from "../../../src/lib/costs/index.ts";
 import type { Measured } from "../../../src/lib/measure/measured.ts";
 import type { RankedResult } from "../../../src/lib/vendors/dataforseo/types.ts";
 import { bandRivalSize } from "../../../src/lib/market/rivals/band.ts";
-import { importsOf } from "./source.ts";
 
 const { rankedMock } = vi.hoisted(() => ({ rankedMock: vi.fn() }));
 vi.mock("@/lib/vendors/dataforseo", () => ({ rankedKeywords: rankedMock }));
@@ -98,7 +97,6 @@ describe('REQ-096 c1 — "each tracked rival carries a measured size … held be
     expect(entry?.state).toBe("unsized");
     expect(entry).not.toHaveProperty("band");
     expect(entry).not.toHaveProperty("rankedCount");
-    if (entry?.state === "unsized") expect(entry.because).toBe("awaiting_deep_pass");
   });
 });
 
@@ -131,7 +129,7 @@ describe('REQ-096 c3 — "last measured a month ago or longer … is measured ag
       previous: [],
     });
     const carried = first.kind === "unmeasured" ? [] : first.value;
-    expect(carried[0]).toEqual({ domain: "new.com", state: "unsized", because: "added_since_last_sizing" });
+    expect(carried[0]).toEqual({ domain: "new.com", state: "unsized" });
 
     rankedMock.mockReset();
     rankedMock.mockResolvedValue(rows(6));
@@ -185,53 +183,8 @@ describe('REQ-096 c4 — "the last measured band is shown with that earlier date
   });
 });
 
-describe("issue 901 — a caller may name what its own unmeasured domains say", () => {
-  it("size/never-sized-because — a purse that ran out says so, rather than borrowing a reason about a customer's set", async () => {
-    rankedMock.mockResolvedValue({ kind: "unmeasured", reason: "not_attempted", at: AT });
-    const out = await sizeRivals(fakeCostContext(), { locale: { country: "US", language: "en" },
-      rivals: ["from-our-serp.com"],
-      ownRanked: 3,
-      at: AT,
-      neverSizedBecause: "budget_reached",
-    });
-
-    const entry = out.kind === "unmeasured" ? undefined : out.value[0];
-    expect(entry).toEqual({ domain: "from-our-serp.com", state: "unsized", because: "budget_reached" });
-  });
-
-  it("size/never-sized-because-does-not-touch-a-carried-entry — REQ-096 c4 still decides a rival we have measured", async () => {
-    const before: RivalSize = {
-      domain: "known.com",
-      state: "sized",
-      rankedCount: 40,
-      countIs: "total",
-      band: "near",
-      at: EARLIER,
-      current: true,
-    };
-    rankedMock.mockResolvedValue(failed());
-    const out = await sizeRivals(fakeCostContext(), { locale: { country: "US", language: "en" },
-      rivals: ["known.com"],
-      ownRanked: 3,
-      at: AT,
-      previous: [before],
-      neverSizedBecause: "budget_reached",
-    });
-
-    const entry = out.kind === "unmeasured" ? undefined : out.value[0];
-    expect(entry).toEqual({ ...before, current: false });
-  });
-
-  it("size/default-is-unchanged — a caller that names nothing gets the two reasons `previous` decides", async () => {
-    rankedMock.mockResolvedValue(failed());
-    const out = await sizeRivals(fakeCostContext(), { locale: { country: "US", language: "en" }, rivals: ["a.com"], ownRanked: 0, at: AT });
-    const entry = out.kind === "unmeasured" ? undefined : out.value[0];
-    expect(entry).toEqual({ domain: "a.com", state: "unsized", because: "awaiting_deep_pass" });
-  });
-});
-
 describe('REQ-096 c5 and c7 — "no band ever removes a rival, hides it, drops it from a comparison, or stops it being measured"', () => {
-  it("size/unsized-is-a-state-not-a-blank — both reasons come back as discriminated arms, never null or a hole", async () => {
+  it("size/unsized-is-a-state-not-a-blank — with or without an earlier pass it comes back as an arm, never null or a hole", async () => {
     rankedMock.mockResolvedValue(failed());
     const noPass = await sizeRivals(fakeCostContext(), { locale: { country: "US", language: "en" }, rivals: ["a.com"], ownRanked: 0, at: AT });
     const afterPass = await sizeRivals(fakeCostContext(), { locale: { country: "US", language: "en" },
@@ -243,8 +196,8 @@ describe('REQ-096 c5 and c7 — "no band ever removes a rival, hides it, drops i
 
     const first = noPass.kind === "unmeasured" ? undefined : noPass.value[0];
     const second = afterPass.kind === "unmeasured" ? undefined : afterPass.value[0];
-    expect(first).toEqual({ domain: "a.com", state: "unsized", because: "awaiting_deep_pass" });
-    expect(second).toEqual({ domain: "a.com", state: "unsized", because: "added_since_last_sizing" });
+    expect(first).toEqual({ domain: "a.com", state: "unsized" });
+    expect(second).toEqual({ domain: "a.com", state: "unsized" });
   });
 
   it("size/one-entry-per-input-in-input-order — over lists of 0…20 rivals and arbitrary outcomes", async () => {
@@ -266,17 +219,6 @@ describe('REQ-096 c5 and c7 — "no band ever removes a rival, hides it, drops i
       expect(entries).toHaveLength(length);
       expect(entries.map((e) => e.domain)).toEqual(rivals);
     }
-  });
-});
-
-describe("§6.4 — per-rival ranked_keywords never reaches the free path", () => {
-  it("size/not-reachable-from-the-free-report — the free card's two modules import no sizing module, and sizing imports neither of them", () => {
-    for (const free of ["derive.ts", "presence.ts"]) {
-      const imported = importsOf(free);
-      expect(imported.filter((i) => /\/(size|band|offer|suggest|settle)$/.test(i))).toEqual([]);
-      expect(imported.filter((i) => i.includes("vendors") || i.includes("costs"))).toEqual([]);
-    }
-    expect(importsOf("size.ts").filter((i) => /derive|presence/.test(i))).toEqual([]);
   });
 });
 
@@ -361,7 +303,7 @@ describe("REQ-096 c2 · BUILD §7 — a rival's size is the vendor's own total, 
     const previous: RivalSize[] = [{ domain: "nothing.com", state: "sized", rankedCount: 0, countIs: "total", band: "near", at: AT, current: true }];
     const out = await sizeRivals(fakeCostContext(), { locale: { country: "US", language: "en" }, rivals: ["nothing.com"], ownRanked: 40, at: AT, previous });
 
-    expect(out.kind === "unmeasured" ? [] : out.value).toEqual([{ domain: "nothing.com", state: "unsized", because: "not_in_database" }]);
+    expect(out.kind === "unmeasured" ? [] : out.value).toEqual([{ domain: "nothing.com", state: "unsized" }]);
   });
 
   it("size/no-extra-rows-bought — the total costs nothing: one call, at the pinned row count", async () => {

@@ -4,6 +4,7 @@
 import type { AccessCause } from "@/lib/account/billing";
 import { REMEASURE, TIMING } from "@/lib/config/constants";
 import { dbAdmin, type Database } from "@/lib/db";
+import { UNIQUE_VIOLATION } from "@/lib/db/rows";
 import { DEFAULT_LOCALE } from "@/lib/locale/locales";
 import type { SiteMarket } from "@/lib/market/infer/stored";
 import { parseDomain } from "../domain";
@@ -23,9 +24,6 @@ export type RemeasureStart =
   | { started: false; because: "weekly_limit" };
 
 type PassRow = Pick<Database["public"]["Tables"]["scans"]["Row"], "id" | "status" | "created_at" | "stopped_reason" | "remeasure_of">;
-
-/** Postgres's unique violation, as PostgREST hands it back. */
-const UNIQUE_VIOLATION = "23505";
 
 /** The site's deep passes claimed after `since`, or all of them. */
 async function passesSince(siteId: string, since: Date = new Date(0)): Promise<PassRow[]> {

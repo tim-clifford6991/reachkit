@@ -15,12 +15,11 @@
 // that the page heads none with, each with the claims of the pack it may be written from, or not carried.
 //
 // Pure. The reads are the caller's (`../index.ts`, `scripts/page/`).
-import { SHAPES, modelInstruction } from "@/lib/locale/language";
+import { SHAPES, languagePack, modelInstruction } from "@/lib/locale/language";
 import type { Language, Locale } from "@/lib/locale/locales";
 import { PACK } from "@/lib/config/constants";
 import { misstatedFacts, siteFactsOf } from "@/lib/market/prompts/misstated";
 import { GENERIC_TOKENS, brandOf } from "@/lib/market/questions/select";
-import { templateQuestion } from "@/lib/market/questions/template";
 import { hotFacts } from "@/lib/hot/facts";
 import { explainsTopic, type WrittenType } from "@/lib/opportunities/content-type";
 import type { SitePage } from "@/lib/opportunities/site-pages";
@@ -361,7 +360,7 @@ function buyerQuestions(a: {
   }
   // A related search is worded as the question it asks. One of a word or two is a name or a topic ("hubspot"), which
   // nobody is asking anything by.
-  const related = (a.asked?.related ?? []).filter((row) => row.search.trim().split(/\s+/).length >= RELATED_MIN_WORDS).map((row) => templateQuestion(row.search, a.language));
+  const related = (a.asked?.related ?? []).filter((row) => row.search.trim().split(/\s+/).length >= RELATED_MIN_WORDS).map((row) => languagePack(a.language).question(row.search));
   // SPEC §6: a label of the market nobody searches is never printed.
   const labels = (a.market?.unsearched ?? []).map(flat);
   const tracked = new Set((a.report.prompts?.asked ?? []).map((asked) => flat(asked.text)));
@@ -512,7 +511,7 @@ export function buildPack(given: PackInputs): ContextPack {
     .filter((product) => product.pages.length > 0);
   const held = a.opportunity.evidence?.family === "write" || a.opportunity.evidence?.family === "earn" ? (a.opportunity.evidence.fitFact ?? null) : null, fit = held !== null && ((held.source.kind === "page" && offPage(subject, held.source.url)) || a.lasting?.(held.text) === false) ? null : held;
   const business = { name: a.site.businessName, domain: a.site.domain, category: a.category, byline: a.byline, voice: a.voice, market: a.market ?? null, rivals: [...a.site.rivals] };
-  const theirs = a.sitePages.map((page) => ({ url: page.status === "published" ? (page.url ?? null) : null, answers: page.question === null ? [] : [page.question, templateQuestion(page.question, language)] }));
+  const theirs = a.sitePages.map((page) => ({ url: page.status === "published" ? (page.url ?? null) : null, answers: page.question === null ? [] : [page.question, languagePack(language).question(page.question)] }));
   const { questions, elsewhere } = buyerQuestions({
     report: a.report,
     asked: a.research.asked,

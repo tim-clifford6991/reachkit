@@ -16,6 +16,7 @@
 //  - a failed read retiring anything, which is permanent.
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { PAGE_QUESTION_RETIRE_WEEKS } from "../../src/lib/config/constants";
+import { templateQuestion } from "../../src/lib/market/questions/template";
 import "../generate/env";
 
 interface Query {
@@ -103,10 +104,9 @@ describe("the candidates — §9's live pages, each with its own question", () =
       error: null,
     });
     const [candidate] = await pageQuestionCandidates({ siteId: SITE_ID, ownRankedRows: [] });
-    // `templateQuestion`'s own deterministic shape — code, not a sentence
-    // this file speaks, and the same form the calendar states for the page.
-    expect(candidate?.question).toContain("best crm for small teams");
-    expect(candidate?.question.endsWith("?")).toBe(true);
+    expect(candidate?.question).toBe(templateQuestion("best crm for small teams"));
+    // A bare search stays as buyers type it, and one that already asks reads as the question it is.
+    expect(["ai tool seo", "do to do list app", "how much does seo cost"].map((search) => templateQuestion(search))).toEqual(["ai tool seo", "do to do list app", "How much does seo cost?"]);
   });
 
   it("carries the place each target search holds, from the rows the pass already bought", async () => {

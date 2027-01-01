@@ -44,7 +44,8 @@ function toUrlString(trimmed: string): string {
   return "http://" + trimmed;
 }
 
-function stripBrackets(host: string): string {
+/** An IPv6 address out of the brackets a URL writes it in. */
+export function stripBrackets(host: string): string {
   return host.startsWith("[") && host.endsWith("]") ? host.slice(1, -1) : host;
 }
 

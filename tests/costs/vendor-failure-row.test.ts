@@ -101,7 +101,7 @@ describe("issue #504 — a failed vendor call is a row, never a null payload", (
     stubVendorFetch(answer as () => unknown);
     const heard: unknown[] = [];
     const result = await inContext((c) =>
-      rankedKeywords(c, { locale: { country: "US", language: "en" }, domain: "example.com", rows: 50, onFailure: (f) => heard.push(f) })
+      rankedKeywords(c, { locale: { country: "US", language: "en" }, domain: "example.com", rows: 100, onFailure: (f) => heard.push(f) })
     );
 
     expect(result).toMatchObject({ kind: "unmeasured", reason: "undeterminable" });
@@ -122,7 +122,7 @@ describe("issue #504 — a failed vendor call is a row, never a null payload", (
 
   it("a 2xx body that is not JSON is `unparseable`, billed at the reservation", async () => {
     stubNonJsonBody();
-    await inContext((c) => rankedKeywords(c, { locale: { country: "US", language: "en" }, domain: "example.com", rows: 50 }));
+    await inContext((c) => rankedKeywords(c, { locale: { country: "US", language: "en" }, domain: "example.com", rows: 100 }));
     const row = fetchInserts()[0]!;
     expect(row.payload).toEqual({ vendorFailure: "unparseable", endpoint: RANKED, billed: true });
     expect(row.cost_cents).toBe(row.reserved_cents);
@@ -211,7 +211,7 @@ describe("issue #504 — a failed vendor call is a row, never a null payload", (
       if (typeof line === "string") lines.push(JSON.parse(line) as Record<string, unknown>);
     });
     stubVendorFetch(() => ({ status: 503, statusText: "Service Unavailable" }));
-    await inContext((c) => rankedKeywords(c, { locale: { country: "US", language: "en" }, domain: "example.com", rows: 50 }));
+    await inContext((c) => rankedKeywords(c, { locale: { country: "US", language: "en" }, domain: "example.com", rows: 100 }));
     expect(lines.filter((l) => l.event === "vendor_call")).toEqual([
       expect.objectContaining({ source: RANKED, outcome: "failed", failure: "http_503", billed: false, costCents: 0 }),
     ]);
@@ -232,7 +232,7 @@ describe("a refusal for lack of credit is named and never billed", () => {
     ["a top-level 40200 with no task", "task_40200", () => ({ ...(fundsFixture("funds-refused-top-level") as object), status_code: 40200, status_message: "Payment Required." })],
   ] as const)("%s is ledgered at 0¢ as `%s`", async (_name, kind, answer) => {
     stubVendorFetch(answer as () => unknown);
-    const result = await inContext((c) => rankedKeywords(c, { locale: { country: "US", language: "en" }, domain: "example.com", rows: 50 }));
+    const result = await inContext((c) => rankedKeywords(c, { locale: { country: "US", language: "en" }, domain: "example.com", rows: 100 }));
 
     expect(result).toMatchObject({ kind: "unmeasured", reason: "undeterminable" });
     const row = fetchInserts()[0]!;
@@ -261,7 +261,7 @@ describe("a refusal for lack of credit is named and never billed", () => {
 
   it("a top-level 50001 is the vendor's own fault, not funds: it stays an ordinary unparseable answer", async () => {
     stubVendorFetch(() => ({ ...(fundsFixture("funds-refused-top-level") as object), status_code: 50001, status_message: "Error while checking the balance." }));
-    await inContext((c) => rankedKeywords(c, { locale: { country: "US", language: "en" }, domain: "example.com", rows: 50 }));
+    await inContext((c) => rankedKeywords(c, { locale: { country: "US", language: "en" }, domain: "example.com", rows: 100 }));
     const row = fetchInserts()[0]!;
     expect(row.payload).toEqual({ vendorFailure: "unparseable", endpoint: RANKED, billed: true });
   });

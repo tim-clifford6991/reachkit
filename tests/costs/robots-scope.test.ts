@@ -65,7 +65,7 @@ function installTransport() {
 /** A context on the arm that writes nothing. */
 function pass<T>(body: () => Promise<T>): Promise<T> {
   return withCostContext(
-    { scanId: "scan-1", cap: "FREE", policyVersion: 1, rollUp: "none" },
+    { scanId: "scan-1", cap: "FIRST_PAGE", policyVersion: 1, rollUp: "none" },
     async () => body()
   );
 }

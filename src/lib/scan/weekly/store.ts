@@ -5,7 +5,7 @@
 // readers treat `failed` as no week. A `done` or `degraded` row is never retried.
 import { cache } from "react";
 import { dbAdmin } from "@/lib/db";
-import { everyRow } from "@/lib/db/rows";
+import { everyRow, UNIQUE_VIOLATION } from "@/lib/db/rows";
 import { reportOrNone, type StoredReport } from "../report";
 import { setScanStatus } from "../store";
 
@@ -62,8 +62,6 @@ function isAWeek(row: { status?: string }): boolean {
 /** Postgres' unique-violation, which PostgREST passes through as its own
  *  code. The one rejection this module reads as an answer rather than a
  *  fault. */
-const UNIQUE_VIOLATION = "23505";
-
 export type Claim = { readonly claimed: true; readonly scanId: string; readonly retaken?: true } | { readonly claimed: false };
 
 /** Inserts the `running` row for one site's week before any spend; `runScan` writes its report to this row, so a pass never inserts a second. */
