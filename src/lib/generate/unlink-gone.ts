@@ -12,7 +12,7 @@ import type { Actor, State } from "@/lib/publish/types";
 import { openedHome } from "@/lib/site-address";
 import { readSiteProfile } from "@/lib/site-profile";
 import { DAY_MS } from "@/lib/scan/weekly/week";
-import { waitingVersion } from "./edit-live";
+import { enterVersion, waitingVersion } from "./edit-live";
 import { onSite, urlKey } from "./links/select";
 import { siteSets, versionAt0, type RecheckWorld } from "./recheck";
 import { linksOf } from "./rules/text";
@@ -99,23 +99,8 @@ async function unlinkPage(a: { siteId: string; domain: string; url: string; now:
   if (judged.added.length > 0) return skip(`rules:${judged.added.join(",")}`);
   const unlinked = removed.map((link) => link.url), { checked } = judged;
   const links = Array.isArray(meta.links) ? (meta.links as { url?: unknown }[]).filter((link) => !a.gone.has(urlKey(String(link.url)) ?? "")) : meta.links;
-  const draftId = await store.insertDraft({
-    site_id: a.siteId, opportunity_id: live.draft.opportunity_id, state: "generating", title: live.draft.title, body_md, grounded_fact: live.draft.grounded_fact, attribution: live.draft.attribution, scheduled_for: null,
-    meta: { ...meta, links, datedAs: typeof meta.datedAs === "string" ? meta.datedAs : live.publishedAt.toISOString(), checks: (checked.patch.meta as { checks?: unknown }).checks, correction: { at: a.url, from: live.draft.id, unlinked } },
-  });
-  const { transition } = await import("@/lib/publish/machine");
-  const ended = async (why: string): Promise<null> => {
-    await transition(draftId, "skipped", BY, { at: a.now, reason: `step_failed:unlink_${why}` });
-    return skip(why);
-  };
-  try {
-    await store.patchDraft(draftId, { claim_check: checked.patch.claim_check, rule_failures: checked.patch.rule_failures, hard_rules_passed: true });
-    const { enterReview } = await import("@/lib/publish/attempt/window");
-    const entry = await enterReview({ draftId, at: a.now });
-    if (entry.kind !== "entered") return ended(entry.reason);
-  } catch {
-    return ended("error");
-  }
-  log("live_link_removed", { siteId: a.siteId, url: a.url, draftId, removed: unlinked });
-  return draftId;
+  const version = await enterVersion({ siteId: a.siteId, opportunityId: live.draft.opportunity_id, url: a.url, live, body: body_md, links, checked, correction: { unlinked }, step: "unlink", by: BY, now: a.now });
+  if ("why" in version) return skip(version.why);
+  log("live_link_removed", { siteId: a.siteId, url: a.url, draftId: version.draftId, removed: unlinked });
+  return version.draftId;
 }

@@ -6,10 +6,11 @@ import { copy } from "@/lib/presentation/copy";
 import { copyIn } from "@/lib/presentation/copy/translated";
 import { writePageDate } from "@/lib/publish/render/byline";
 import { isSourcesHeading } from "@/lib/publish/render/made";
+import { safeHref } from "../links/apply";
 import { urlKey } from "../links/select";
 import { isPlaceholderCell } from "../rules/cells";
 import { whenSaid } from "../rules/when-said";
-import { linksOf, renderOf } from "../rules/text";
+import { TABLE_ROW_RE, linksOf, renderOf } from "../rules/text";
 import { sourceDate, type ClaimDates } from "./dated";
 
 export interface CitedSource extends ClaimDates {
@@ -57,10 +58,6 @@ function linkTexts(sources: readonly Pick<CitedSource, "url" | "title">[]): stri
   });
 }
 
-function safeHref(url: string): string {
-  return url.replace(/\(/g, "%28").replace(/\)/g, "%29").replace(/\s/g, "%20");
-}
-
 const HEADING_RE = /^[ \t]*#{1,6}[ \t]+(.*?)[ \t]*#*[ \t]*$/;
 const ITEM_RE = /^[ \t]*[-*][ \t]+\[(.*)\]\(([^)\s]+)\)(.*)$/;
 
@@ -105,7 +102,6 @@ export function withSources(markdown: string, sources: readonly CitedSource[], a
 
 // ── Tables ──────────────────────────────────────────────────────────────
 
-const ROW_RE = /^[ \t]*\|.*\|[ \t]*$/;
 const DELIMITER_RE = /^[ \t]*\|(?:[ \t]*:?-{1,}:?[ \t]*\|)+[ \t]*$/;
 
 const CURRENCY_RE = /[$€£¥]|\b(?:USD|EUR|GBP|CAD|AUD)\b/g;
@@ -170,9 +166,9 @@ export function completeTables(markdown: string): string {
   const lines = markdown.split("\n");
   const out: string[] = [];
   for (let at = 0; at < lines.length; ) {
-    if (ROW_RE.test(lines[at]!) && DELIMITER_RE.test(lines[at + 1] ?? "")) {
+    if (TABLE_ROW_RE.test(lines[at]!) && DELIMITER_RE.test(lines[at + 1] ?? "")) {
       let end = at + 2;
-      while (end < lines.length && ROW_RE.test(lines[end]!)) end++;
+      while (end < lines.length && TABLE_ROW_RE.test(lines[end]!)) end++;
       const table = lines.slice(at, end);
       const done = completeTable(table);
       if (done !== null) out.push(...done);

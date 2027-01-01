@@ -4,7 +4,7 @@
 // a page that compares products, an H1 that is the title, and a meta description that is there at all.
 //
 // A planned title stands, held only to a figure beside a rival that no owner holds. A row with none, or with such a figure, takes
-// its search (`../pipeline/title.ts`), held to these rules as a warning: no model judges a title. A founder's own edit is asked nothing.
+// its search (`../pipeline/title.ts`), held to these rules as a warning: no model judges a title.
 //
 // How code reads the rules (drafted, the owner may correct):
 //   * **The search's wording in the first 30 characters:** the first three non-filler words of the target query or a
@@ -90,8 +90,6 @@ export interface TitleRuleInputs {
   language?: Language;
   /** A page on a dated event in the market: its title says none of the language's news words. */
   hot?: true;
-  /** Set once the page has had its fix call: a title that lacks only its specific then goes on. */
-  settled?: boolean;
   /** The options a comparison counts, the business among them and an alternatives page's baseline not. Absent on any other page. */
   options?: number;
   /** On a page that counts no options, the question or step sections a leading count may be; empty where the top results do not count. Absent, a count is not read. */
@@ -385,15 +383,10 @@ export function titleFaults(title: string, a: TitleRuleInputs, heading: string =
   ];
 }
 
-/** Whether a title lacks its specific and nothing else. */
-export const specificOnly = (faults: readonly TitleFault[]): boolean => faults.length === 1 && faults[0] === "specific";
-
 export function checkTitle(a: { title: string; heading?: string; rule: TitleRuleInputs | null }): RuleFailure | null {
   if (a.rule === null) return null;
   const rule = a.rule;
   // A planned title stands.
-  const all: TitleFault[] = rule.planned === true ? [] : titleFaults(a.title, rule, a.heading);
-  // The specific is tried for and never stops a page on its own.
-  const faults = rule.settled === true && specificOnly(all) ? [] : all;
+  const faults: TitleFault[] = rule.planned === true ? [] : titleFaults(a.title, rule, a.heading);
   return faults.length === 0 ? null : { rule: "title", detail: { rule: "title", faults } };
 }

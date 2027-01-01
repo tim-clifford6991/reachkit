@@ -10,7 +10,7 @@ import { brandOf } from "@/lib/market/questions/select";
 import { elementsOf, visibleText, withoutElements } from "@/lib/measure/parse";
 import { openSite } from "@/lib/site-address";
 import { datedOf, datesOf, type PageDates } from "./dated";
-import { reportedPages, sourcedBlocks, type ReportedPage, type SourcedBlock } from "./original";
+import { reportedPages, sourcedBlocks, type SourcedBlock } from "./original";
 
 /** The `fetches.source` of every outside page read. */
 export const RESEARCH_READ_SOURCE = "generate.research.read";
@@ -27,8 +27,8 @@ export interface ReadPage extends PageDates {
   headings?: string[];
   /** Its passages that state a figure and link another site. */
   sourced?: SourcedBlock[];
-  /** The pages of other publishers it reports on. */
-  reports?: ReportedPage[];
+  /** The pages of other publishers it reports on, by address; a stored row may still hold each as an object. */
+  reports?: (string | { url: string })[];
   /** The products it links by name. */
   links?: ProductLink[];
 }

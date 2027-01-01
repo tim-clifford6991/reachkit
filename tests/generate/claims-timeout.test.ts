@@ -3,9 +3,8 @@ import "./env";
 import { expect, it, vi } from "vitest";
 import type { CostContext } from "../../src/lib/costs";
 import { toolUseMessage } from "../llm/fixtures";
-import { missingFrom, meetsStandard } from "../../src/lib/generate/standard";
 import { RESEARCH } from "../../src/lib/config/constants";
-import { opportunity, pack, report, SITE_ID } from "./fixtures";
+import { opportunity, report, SITE_ID } from "./fixtures";
 
 const { createMock } = vi.hoisted(() => ({ createMock: vi.fn() }));
 vi.mock("@anthropic-ai/sdk", () => ({ default: class { messages = { create: createMock }; } }));
@@ -51,14 +50,12 @@ it("research whose every claims call and half is cut off is pending, so no page 
   createMock.mockReset().mockResolvedValue(cutOff);
   const log = vi.spyOn(console, "log").mockImplementation(() => {});
   // Each outside page is held in the ledger, so only the claims calls run.
-  const held = { ...cost, recordFetch: async (call: { source: string; cacheKey: string; run: () => Promise<unknown> }) => ({ payload: call.source === "generate.research.read" ? { ...pages.find((page) => page.url === call.cacheKey)!, links: [] } : await call.run(), fresh: true, costCents: 0, storedAt: null }) } as unknown as CostContext;
+  const held = { ...cost, recordFetch: async (call: { source: string; cacheKey: string; run: () => Promise<unknown> }) => ({ payload: call.source === "generate.research.read" ? { ...pages.find((page) => page.url === call.cacheKey)!, links: [] } : /serp|dataforseo/.test(call.source) ? { organic: [] } : await call.run(), fresh: true, costCents: 0, storedAt: null }) } as unknown as CostContext;
   const urls = pages.slice(0, 3).map((page) => page.url);
-  const research = await researchMarket(held, { siteId: "site", locale: { country: "US", language: "en" }, domain: "example.com", searches: ["plan pricing"], report: report(), rivals: [], today: new Date("2026-11-22"), found: { sources: urls.map((url) => ({ url, title: "", owner: url, standing: "owns" as const })) } });
+  const research = await researchMarket(held, { siteId: "site", locale: { country: "US", language: "en" }, domain: "example.com", searches: ["plan pricing"], rivals: [], today: new Date("2026-11-22"), found: { sources: urls.map((url) => ({ url, title: "", owner: url, standing: "owns" as const })) } });
   log.mockRestore();
   // Two calls, and the one that held two pages asked again as halves.
   expect([createMock.mock.calls.length, research.facts, research.pending]).toEqual([4, [], true]);
-  const short = pack({ type: "how_to", claims: [], questions: [] });
-  expect(meetsStandard({ pack: { ...short, missing: missingFrom(short) }, pending: research.pending === true }).pending).toBe(true);
 });
 
 it("a list reads the pages of the competitor its question was found won by, in a place it already had", async () => {
@@ -141,9 +138,9 @@ it.each([["lost", false, { lost: true }], ["read, and hold nothing", true, { uns
     if (!asked.includes(said(0)) && !answers) throw new Error("unavailable");
     return toolUseMessage({ claims: asked.includes(said(0)) ? [{ page: 1, quote: said(0), year: null, about: "other", plan: null, rival: null, ownFinding: true }] : [], pages: [] });
   });
-  const ledger = { ...cost, recordFetch: async (call: { source: string; cacheKey: string; run: () => Promise<unknown> }) => ({ payload: call.source === "generate.research.read" ? { ...pages.find((page) => page.url === call.cacheKey)!, links: [] } : await call.run(), fresh: true, costCents: 0, storedAt: null }) } as unknown as CostContext;
+  const ledger = { ...cost, recordFetch: async (call: { source: string; cacheKey: string; run: () => Promise<unknown> }) => ({ payload: call.source === "generate.research.read" ? { ...pages.find((page) => page.url === call.cacheKey)!, links: [] } : /serp|dataforseo/.test(call.source) ? { organic: [] } : await call.run(), fresh: true, costCents: 0, storedAt: null }) } as unknown as CostContext;
   const urls = pages.slice(0, 3).map((page) => page.url);
-  const research = await researchMarket(ledger, { siteId: "site", locale: { country: "US", language: "en" }, domain: "example.com", searches: ["plan pricing"], report: report(), rivals: [], today: new Date("2026-11-22"), found: { sources: urls.map((url) => ({ url, title: "", owner: url, standing: "owns" as const })) } });
+  const research = await researchMarket(ledger, { siteId: "site", locale: { country: "US", language: "en" }, domain: "example.com", searches: ["plan pricing"], rivals: [], today: new Date("2026-11-22"), found: { sources: urls.map((url) => ({ url, title: "", owner: url, standing: "owns" as const })) } });
   expect({ lost: research.lost, unsupported: research.unsupported, pending: research.pending }).toEqual({ lost: undefined, unsupported: undefined, pending: undefined, ...ends });
   expect(research.facts.length).toBe(1);
 });

@@ -9,17 +9,13 @@
 // what holds where the writer returned something else. The 40–60 words of the
 // answer box are `first_block_answers`'s.
 //
-// **It binds what ReachKit generates.** A caller that passes no `blocks` —
-// the customer's own edit — is asked nothing here: a founder who rewrites
-// their page into five sections has not broken a rule.
-//
 // Lexical and deterministic, like every rule beside it: it reads lines, not
 // a tree, so the editor's bundle never has to carry a Markdown parser for it.
 import { PAGE_BLOCKS } from "@/lib/config/constants";
 import { bodyWords, type LengthRange } from "../length";
 import type { Template } from "../templates";
 import { alikeHeadings } from "./headings";
-import { hasLink, headingKey, sourceBlocksOf, splitSentences, type SourceBlock } from "./text";
+import { LIST_ITEM_RE, hasLink, headingKey, sourceBlocksOf, splitSentences, type SourceBlock } from "./text";
 import type { RuleFailure } from "./types";
 
 /** The blocks a page can be stopped for, in the order they are checked. */
@@ -62,7 +58,6 @@ export const FACT_LABEL_RE = /\[\s*[FM]\d+(?:\s*,\s*[FM]\d+)*\s*\]/;
 
 const FENCE_RE = /^[ \t]*:::[ \t]*([\w-]*)[ \t]*$/;
 const HEADING_RE = /^[ \t]*(#{1,6})[ \t]+(.*)$/;
-const LIST_ITEM_RE = /^[ \t]*(?:[-*+]|\d+[.)])[ \t]+/;
 const TABLE_DELIMITER_RE = /^[ \t]*\|?[ \t]*:?-{3,}:?[ \t]*(?:\|[ \t]*:?-{3,}:?[ \t]*)*\|?[ \t]*$/;
 const NUMBERED_RE = /^[ \t]*\d+[.)][ \t]+/;
 

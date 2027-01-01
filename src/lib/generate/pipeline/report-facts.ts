@@ -32,14 +32,7 @@ import type { CopyKey } from "@/lib/presentation/copy";
 import { copyIn } from "@/lib/presentation/copy/translated";
 import { ENGINE_LABEL } from "@/lib/presentation/engine-label";
 import { localeOfReport, readStoredReport, type StoredReport } from "@/lib/scan/report";
-
-const DAY = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
-
-/** "A", "A and B", "A, B and C". */
-function listed(names: readonly string[]): string {
-  if (names.length <= 1) return names.join("");
-  return `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
-}
+import { dayIn } from "../rules/when-said";
 
 /** The report's public address: where a reader can check the figure. */
 export function reportAddress(domain: string): string {
@@ -56,10 +49,7 @@ export function reportSentences(report: StoredReport): string[] {
   // A German site's own figures are stated in German, as its page is.
   const language = localeOfReport(report).language;
   const copy = (key: CopyKey, vars?: Record<string, string | number>): string => copyIn(language, key, vars);
-  const date =
-    language === "de"
-      ? new Intl.DateTimeFormat("de-DE", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(report.verdict.measuredAt))
-      : DAY.format(new Date(report.verdict.measuredAt));
+  const date = dayIn(language, new Date(report.verdict.measuredAt));
   const out: string[] = [];
 
   const score = report.verdict.scoreAndBand;
@@ -96,7 +86,8 @@ export function reportSentences(report: StoredReport): string[] {
   );
   if (asked.length > 0) {
     const names = asked.map((engine) => copy(ENGINE_LABEL[engine]));
-    const engines = language === "en" ? listed(names) : new Intl.ListFormat(language, { type: "conjunction" }).format(names);
+    // Plain "en" adds a comma before "and".
+    const engines = new Intl.ListFormat(language === "en" ? "en-GB" : language, { type: "conjunction" }).format(names);
     out.push(copy("fact.report.method", { domain, date, engines }));
   }
   return out;

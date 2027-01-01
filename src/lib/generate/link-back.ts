@@ -14,7 +14,7 @@ import { opportunityStore } from "@/lib/opportunities/store";
 import { isOwnRefresh, linkBackOf, type Opportunity } from "@/lib/opportunities/types";
 import { holdsOf } from "@/lib/publish/take-down/standing";
 import type { Actor } from "@/lib/publish/types";
-import { waitingVersion } from "./edit-live";
+import { enterVersion, waitingVersion } from "./edit-live";
 import { linkPlan, withLink } from "./link-plan";
 import { siteSets, versionAt0, type RecheckWorld } from "./recheck";
 import { linksOf } from "./rules/text";
@@ -80,18 +80,8 @@ async function addLink(a: { siteId: string; now: Date; row: Opportunity; pages: 
   if (!(checked.patch.body_md ?? "").includes(linked.added)) return ended("repair");
   if (judged.added.length > 0) return ended(`rules:${judged.added.join(",")}`);
   const links = [...(Array.isArray(meta.links) ? meta.links : []), { url: link.url, label: link.title, source: "known", why: { kind: "newer" } }];
-  const draftId = await store.insertDraft({
-    site_id: a.siteId, opportunity_id: a.row.id, state: "generating", title: live.draft.title, body_md: linked.markdown, grounded_fact: live.draft.grounded_fact, attribution: live.draft.attribution, scheduled_for: null,
-    meta: { ...meta, links, datedAs: typeof meta.datedAs === "string" ? meta.datedAs : live.publishedAt.toISOString(), checks: (checked.patch.meta as { checks?: unknown }).checks, correction: { at: url, from: live.draft.id, link: link.url } },
-  });
-  await store.patchDraft(draftId, { claim_check: checked.patch.claim_check, rule_failures: checked.patch.rule_failures, hard_rules_passed: true });
-  const { enterReview } = await import("@/lib/publish/attempt/window");
-  const entry = await enterReview({ draftId, at: a.now, by: BY });
-  if (entry.kind !== "entered") {
-    log(a.siteId, a.row, entry.reason);
-    await transition(draftId, "needs_attention", BY, { at: a.now, reason: `step_failed:link_${entry.reason}` });
-    return null;
-  }
-  console.log(JSON.stringify({ event: "link_added", siteId: a.siteId, url, draftId }));
-  return draftId;
+  const version = await enterVersion({ siteId: a.siteId, opportunityId: a.row.id, url, live, body: linked.markdown, links, checked, correction: { link: link.url }, step: "link", by: BY, now: a.now });
+  if ("why" in version) return ended(version.why);
+  console.log(JSON.stringify({ event: "link_added", siteId: a.siteId, url, draftId: version.draftId }));
+  return version.draftId;
 }

@@ -106,7 +106,7 @@ describe("the outcome names the rules it asked (issue 1394)", () => {
 describe("every rule runs, and the list carries all of them in `HARD_RULES` order", () => {
   it("a draft failing two rules reports both, in order", async () => {
     const markdown = [
-      "Acme is the answer.",
+      "Acme saves teams 4217 hours.",
       "",
       "<!-- a note for the crawler -->",
       "",
@@ -116,12 +116,12 @@ describe("every rule runs, and the list carries all of them in `HARD_RULES` orde
     expect(outcome.passed).toBe(false);
     expect(outcome.passed === false && outcome.failed.map((failure) => failure.rule)).toEqual([
       "unsafe_markup",
-      "first_block_answers",
+      "traceable_numerals",
     ]);
   });
 
   it("a rule that failed is reported even when an earlier one also failed — no short-circuit", async () => {
-    const outcome = await run("Acme wins.\n\n<!-- hidden -->");
+    const outcome = await run("Acme saves teams 4217 hours.\n\n<!-- hidden -->");
     expect(outcome.passed === false && outcome.failed).toHaveLength(2);
   });
 });

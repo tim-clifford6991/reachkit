@@ -1,10 +1,6 @@
 // BUILD §8 · SPEC §7 — the closed hard-rule vocabulary.
 //
-// Stage 4 is four checks — blocks, numbers, no placeholder cell, no near-repeat — and `title`,
-// beside two guards: no unsafe markup, and the never-claim list matched by its own words, which
-// holds the site's demo text too. Every one is code. The one rule a model decides is `fit_claim`,
-// SPEC §0's one judgement of "unsupported". `no_new_question_heading` retired with the outline it
-// guarded. There is no `no_private_figure`: `./figures.ts` says why.
+// Every rule is code but one: `fit_claim`, SPEC §0's one judgement of "unsupported", is a model's.
 //
 // **What a rule is for**: to stop an obvious violation — an invented fact, person or review; a
 // false claim about the business; an advert posing as an answer; unsafe markup — or to hold the

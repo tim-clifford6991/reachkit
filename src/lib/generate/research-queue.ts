@@ -48,9 +48,9 @@ import { siteWritingMarket, type WritingMarket } from "./voice/market";
 /** Asks for the day's research reads inside the day's draft cap, each waiting `waitMs`. Returns how much is still to
  *  come; a type that reads no research has none. An answer lost is asked again like one still out, but on the `last` ask:
  *  the write then ends the topic as lost, never as one no source supports. */
-export async function askDayResearch(a: { siteId: string; opportunityId: string; publishDate: string | null; now: Date; further?: number | undefined; waitMs: number; last?: boolean }): Promise<number> {
+export async function askDayResearch(a: { siteId: string; opportunityId: string; publishDate: string | null; further?: number | undefined; waitMs: number; last?: boolean }): Promise<number> {
   const [o, report, site] = await Promise.all([opportunityById(a.opportunityId), generateStore().latestReport(a.siteId), generateStore().siteFacts(a.siteId)]);
-  const { type, own } = o === null ? { type: null, own: undefined } : await dayTypes(a.siteId, o, a.now);
+  const { type, own } = o === null ? { type: null, own: undefined } : await dayTypes(a.siteId, o);
   const target = o === null ? undefined : targetSearches(o)[0];
   if (report === null) return 0;
   const locale = await writingLocale(a.siteId);
@@ -101,7 +101,7 @@ async function topicSources(cost: CostContext, a: { siteId: string; site: SiteFa
 
 /** The committed rows' sources, found on Monday inside the week's one sum, so the day only reads them; how much is still
  *  to come. A topic the sum does not reach is found on its day. */
-export async function findWeekSources(a: { siteId: string; scanId: string; now: Date; waitMs: number }): Promise<number> {
+export async function findWeekSources(a: { siteId: string; scanId: string; waitMs: number }): Promise<number> {
   const [report, site, locale] = await Promise.all([generateStore().latestReport(a.siteId), generateStore().siteFacts(a.siteId), writingLocale(a.siteId)]);
   if (report === null || site === null) return 0;
   const writingFor = siteWritingMarket(site, report);
@@ -110,7 +110,7 @@ export async function findWeekSources(a: { siteId: string; scanId: string; now: 
     const left = await Promise.all(rows.map(async (row) => {
       const o = await opportunityById(row.id);
       if (o === null || targetSearches(o)[0] === undefined) return 0;
-      const { type, own } = await dayTypes(a.siteId, o, a.now);
+      const { type, own } = await dayTypes(a.siteId, o);
       if (type === null || !TEMPLATES[researchedAs(type, own)].research || cost.capHit()) return 0;
       const found = await topicSources(cost, { siteId: a.siteId, site, o, as: researchedAs(type, own), locale, writingFor, day: null, waitMs: a.waitMs });
       if ("waiting" in found) return found.lost === true ? 0 : found.waiting;
@@ -128,8 +128,8 @@ const recentTerms = (o: Opportunity, writingFor: Pick<WritingMarket, "category" 
 /** A day's page type, its stored one else the one its cached research fills, and its query's own type where the ladder
  *  fell from it. A stored type never stands over a search whose topic is explained. A stored type reads no research: at most its cached results page, for that own type, and none where it is its shape's own.
  *  A live page's row has none: it is never written again. An offering is never fallen to, so one whose cached results page is not held keeps no other type's needs. */
-export async function dayTypes(siteId: string, o: Opportunity, now: Date, cost?: CostContext): Promise<{ type: WrittenType | null; own?: WrittenType }> {
-  const read = o.writeAs === undefined ? ((await researchHeld(siteId, [{ id: o.id, target_query: o.targetQuery }], now, cost)).get(o.id) ?? null) : null;
+export async function dayTypes(siteId: string, o: Opportunity, cost?: CostContext): Promise<{ type: WrittenType | null; own?: WrittenType }> {
+  const read = o.writeAs === undefined ? ((await researchHeld(siteId, [{ id: o.id, target_query: o.targetQuery }], cost)).get(o.id) ?? null) : null;
   const serp = o.writeAs === undefined || o.writeAs === contentTypeOf(o) || o.targetQuery === null ? null : await cachedSerp(researchSerps({ siteId, locale: await writingLocale(siteId), target: o.targetQuery }, 0)[0]!, DRAFT_POLICY_VERSION);
   const own = ASSET_KIND_OF[o.type] === "update" ? null : ownTypeOf(o, serp === null ? read : { top: topOf(serp) }), type = own === null ? null : explainsTopic(o) ? own : (o.writeAs ?? typeTheResearchFills(o, read));
   return { type, ...(type !== null && fellTo(type, own) ? { own } : {}) };
@@ -140,13 +140,13 @@ export async function dayTypes(siteId: string, o: Opportunity, now: Date, cost?:
  * does not read is left out; every claims call lost is `pending`, never a subject with no sources. */
 export async function researchFor(
   cost: CostContext,
-  a: { siteId: string; site: SiteFacts; report: StoredReport; draftId?: string; publishDate: string | null; o: Opportunity; type: WrittenType; as: WrittenType; own?: WrittenType; locale: Locale; writingFor: WritingMarket }
+  a: { siteId: string; site: SiteFacts; report: StoredReport; publishDate: string | null; o: Opportunity; type: WrittenType; as: WrittenType; own?: WrittenType; locale: Locale; writingFor: WritingMarket }
 ): Promise<MarketResearch> {
   const { site, report, o, type, as, locale, writingFor } = a;
   const category = writingFor.category;
   const own = { domain: site.domain, name: report.market.kind === "unmeasured" ? null : (report.market.value.profile.brandTokens[0] ?? null) };
   const paired = as === "listicle" ? pairedRival(targetSearches(o)[0] ?? "", own, namedRivals(site.rivals, writingFor.market)) : null;
-  const line = { site: a.siteId, draft: a.draftId ?? null, opportunity: o.id, type };
+  const line = { site: a.siteId, opportunity: o.id, type };
   const buy = async (): Promise<MarketResearch> => {
     const found = await topicSources(cost, { siteId: a.siteId, site, o, as, locale, writingFor, day: a.publishDate, waitMs: 0 });
     if ("waiting" in found) return { ...NO_RESEARCH, ...(found.lost === true && !cost.capHit() ? { lost: true } : { pending: true }) };
@@ -158,7 +158,6 @@ export async function researchFor(
           ...own,
           searches,
           found,
-          report,
           rivals: [...[competitorOf(o) ?? []].flat(), ...site.rivals],
           // A listicle counts its top results' options, and an alternatives search's product is its baseline.
           rivalNames: namedRivals(site.rivals, writingFor.market),
@@ -191,7 +190,7 @@ const showsSteps = ({ title, headings = [] }: Pick<ReadPage, "title" | "headings
 /** Each row's research as the cache holds it, at 0¢ and with no vendor call: the commit's row check (SPEC §7 *The week is
  *  committed on Monday*). A row whose target SERP, or any eligible result's read, is not cached reads `null`: not measured.
  *  Given `cost`, a result not yet held is read off the network, together, and ledgered at 0¢; one that does not read is no result. */
-export async function researchHeld(siteId: string, rows: readonly WeekRow[], now: Date, cost?: CostContext): Promise<Map<string, ResearchRead | null>> {
+export async function researchHeld(siteId: string, rows: readonly WeekRow[], cost?: CostContext): Promise<Map<string, ResearchRead | null>> {
   const [site, locale, report] = await Promise.all([generateStore().siteFacts(siteId), writingLocale(siteId), generateStore().latestReport(siteId)]);
   // The site's own facts, which documentation and an offering are written from; unreadable, they are not measured.
   const own = report === null ? null : await (await import("./voice/confirmed")).listicleHeldOf({ siteId, scanId: report.scanId }).catch(() => null);
@@ -273,6 +272,6 @@ export async function askWeekResearch(a: { siteId: string; scanId: string; rows:
 }
 
 /** One batch's row checks, from the cached SERPs and the free reads of their results. */
-export async function checkWeekResearch(a: { siteId: string; scanId: string; rows: readonly WeekRow[]; now: Date }): Promise<Checks> {
-  return [...(await weekCost(a.scanId, (cost) => researchHeld(a.siteId, a.rows, a.now, cost)))];
+export async function checkWeekResearch(a: { siteId: string; scanId: string; rows: readonly WeekRow[] }): Promise<Checks> {
+  return [...(await weekCost(a.scanId, (cost) => researchHeld(a.siteId, a.rows, cost)))];
 }

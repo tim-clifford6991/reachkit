@@ -39,17 +39,8 @@ describe("first_block_answers", () => {
     expect(checkFirstBlockAnswers({ markdown }) === null).toBe(answers);
   });
 
-  it("passes an opening paragraph inside the bound", () => {
-    expect(checkFirstBlockAnswers({ markdown: `## Which tool?\n\n${OPENING}` })).toBeNull();
-  });
-
-  it.each([
-    ["too short", "## Which tool?\n\nIt depends."],
-    ["a question", `## Which tool?\n\n${OPENING.slice(0, -1)}?`],
-    ["a list", `## Which tool?\n\n- ${OPENING}`],
-    ["too long", `## Which tool?\n\n${"word ".repeat(80)}`],
-  ])("fails an opening that is %s", (_why, markdown) => {
-    expect(checkFirstBlockAnswers({ markdown })).toEqual({ rule: "first_block_answers" });
+  it("asks nothing of a page with no box, which required_blocks names", () => {
+    expect(checkFirstBlockAnswers({ markdown: "## Which tool?\n\nIt depends." })).toBeNull();
   });
 });
 

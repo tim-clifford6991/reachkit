@@ -39,12 +39,12 @@ import { chooseVoice, type PageVoice, type WritingVoice } from "../voice/registe
 import { forItsBuyers, pageBuyers } from "./buyers";
 import { withoutMovedDays } from "./dated";
 import type { SourcedFact } from "./grounding";
-import { agesOf, buyingFacts, newestCredible, type SourceAges } from "./claims";
-import { belongs, byTier, pairedRival, subjectStems, type SourceMix } from "./source-tier";
+import { buyingFacts, newestCredible } from "./claims";
+import { belongs, byTier, pairedRival, subjectStems } from "./source-tier";
 import { neverASource, staleRivalPrice } from "./original";
 import { answerCounts } from "./answer-counts";
 import { ownDataFact, type OwnDataFact } from "./own-data";
-import type { BuyersAsk, JudgedResult, MarketFact, MarketResearch, ResearchedProduct } from "./research";
+import type { BuyersAsk, MarketFact, MarketResearch, ResearchedProduct } from "./research";
 import { reportFactsAllowed } from "./report-scope";
 import { comparisonTable } from "./table";
 import { packSums, withSums, type PackSum } from "./sums";
@@ -106,10 +106,6 @@ export interface ContextPack {
   products: (ResearchedProduct & { prices?: string[] })[];
   /** On a page of alternatives to one product, its domain. It has a row in the table, marked, and is not one of the options. */
   baseline?: string;
-  /** *Current insights*: each dated news result that was read, and whether it was judged to be about the market. Only one that was has a claim in `claims`. */
-  news?: JudgedResult[];
-  /** What the research cites, by tier and by age: stored with the pack at `meta.pack.mix` and `meta.pack.ages`. */
-  mix?: SourceMix; ages?: SourceAges;
   /** Every published and planned page of the site. */
   pages: SitePage[];
   /** The site's own pages this page links. */
@@ -145,20 +141,10 @@ export interface PackCorrection {
  *  repeat a figure or a phrase from: the knowledge base's own words, and what
  *  the pass measured on a research page. */
 export function packStatements(pack: ContextPack): string[] {
-  const knowledge = pack.profile?.knowledge;
   const measured = pack.measurements;
   return [
     ...(pack.profile === null ? [] : [pack.profile.job ?? "", ...pack.profile.products, ...pack.profile.promises]),
-    ...(knowledge === undefined
-      ? []
-      : [
-          ...knowledge.offerings.flatMap((offering) => [offering.name, ...offering.features, ...offering.prices, ...offering.uses]),
-          ...knowledge.differentiators.map((item) => item.text),
-          ...knowledge.proof.map((item) => item.text),
-          ...knowledge.audience.map((item) => item.text),
-          ...knowledge.problems.map((item) => item.text),
-          ...knowledge.questions.map((item) => item.text),
-        ]),
+    ...knowledgeTexts(pack.profile?.knowledge),
     ...(measured === null
       ? []
       : [
@@ -294,7 +280,7 @@ function answerable(
   const words = subjectWords(question);
   if (words.size === 0) return false;
   // A question in two of the target's own words is the target's: its own research answers it in its own words.
-  if ([...words].filter((word) => subjectWords(a.target).has(word)).length >= 2 && a.claims.some((claim) => ["top_result", "study", "primary"].includes(claim.kind) && shares(words, claim.passage))) return true;
+  if ([...words].filter((word) => subjectWords(a.target).has(word)).length >= 2 && a.claims.some((claim) => ["top_result", "study"].includes(claim.kind) && shares(words, claim.passage))) return true;
   const need = Math.min(2, words.size);
   const asked = new Set((a.knowledge?.questions ?? []).map((item) => item.text));
   const held = [
@@ -360,7 +346,7 @@ function buyerQuestions(a: {
   }
   // A related search is worded as the question it asks. One of a word or two is a name or a topic ("hubspot"), which
   // nobody is asking anything by.
-  const related = (a.asked?.related ?? []).filter((row) => row.search.trim().split(/\s+/).length >= RELATED_MIN_WORDS).map((row) => languagePack(a.language).question(row.search));
+  const related = (a.asked?.related ?? []).filter((search) => search.trim().split(/\s+/).length >= RELATED_MIN_WORDS).map((search) => languagePack(a.language).question(search));
   // SPEC §6: a label of the market nobody searches is never printed.
   const labels = (a.market?.unsearched ?? []).map(flat);
   const tracked = new Set((a.report.prompts?.asked ?? []).map((asked) => flat(asked.text)));
@@ -550,8 +536,6 @@ export function buildPack(given: PackInputs): ContextPack {
     claims,
     products: rival === null ? products : products.filter((product) => product.domain === rival),
     ...(a.research.baseline === undefined || a.type !== "listicle" ? {} : { baseline: a.research.baseline }),
-    ...(a.research.news === undefined ? {} : { news: a.research.news }),
-    ...(a.research.mix === undefined ? {} : { mix: a.research.mix }), ages: agesOf(claims, a.now),
     pages: a.sitePages.filter((page) => typeof page.url !== "string" || !neverASource(page.url)).slice(0, PACK.pages).map((page) => {
       const answers = elsewhere.filter((each) => each.url === page.url).map((each) => each.question);
       return answers.length === 0 ? page : { ...page, answers };

@@ -40,14 +40,14 @@ it("the day writes a committed row as its stored type, reading only its cached r
   const row = { ...storedWriteRow("bulle-baeckerei.de"), plan_write_as: "how_to" as const }, asked: string[] = [];
   vi.stubGlobal("fetch", async (url: unknown) => (asked.push(new URL(String(url)).pathname), Response.json([])));
   const topic = (await storeScope.run({ byId: async () => row } as never, () => opportunityById(row.id)))!;
-  expect([topic.writeAs, (await dayTypes(row.site_id, topic, new Date(AT))).type, asked]).toEqual(["how_to", "how_to", ["/rest/v1/fetches"]]);
+  expect([topic.writeAs, (await dayTypes(row.site_id, topic)).type, asked]).toEqual(["how_to", "how_to", ["/rest/v1/fetches"]]);
 });
 
 it.each(["why doesn't google show my website", "why is my boiler losing pressure"])("%s, stored as documentation, is researched as its own type and records what research did not find", async (query) => {
   const stored = storedWriteRow("bulle-baeckerei.de");
   const row = { ...stored, type: "keyword_page", target_query: query, page_type: "product", evidence: { ...(stored.evidence as object), query }, plan_write_as: "documentation" as const };
   vi.stubGlobal("fetch", async () => Response.json([]));
-  const { type, own } = await dayTypes(row.site_id, readOpportunity(row), new Date(AT));
+  const { type, own } = await dayTypes(row.site_id, readOpportunity(row));
   expect(type).toBe("qa");
   expect(TEMPLATES[researchedAs(type!, own)].research).toBe(true);
   expect(missingFrom(pack({ type: type!, claims: [] }))).toContain("outside_sources");

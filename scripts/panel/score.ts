@@ -72,7 +72,7 @@ const ownPassages = (pack: ContextPack | null): { url: string; text: string }[] 
 /** The code's answers, from the row alone: the same row always gives the same answers. */
 export function counted(row: ScoredRow): { strong: Answer; sourced: Answer; pairs: Answer; readable: Answer; best: Answer } {
   const meta = (row.meta ?? {}) as Record<string, unknown>, pack = readPack(row.meta), citations = readCitations(row.meta);
-  // The pipeline's own count (`meta.pack.mix.independent`): no source is refused for its date alone (SPEC §7).
+  // No source is refused for its date alone (SPEC §7).
   const cited = new Set((citations?.entries ?? []).filter((entry) => entry.used > 0).map((entry) => urlKey(entry.url)));
   const texts = sentencesOf(row.body_md);
   // A free first page has no outside source, question pair or weekly plan by design, and states its own pages' figures without a link to each.

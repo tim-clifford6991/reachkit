@@ -272,7 +272,7 @@ export async function correctPage(a: {
       await transition(draftId, "skipped", BY, { at: a.now, reason: "step_failed:fact_unchanged" });
       return { draftId, outcome: "left:unchanged", cents };
     }
-    const world = { ...a.world, now: a.now }, row = { ...a.live.draft, id: draftId, title: done.words.title, grounded_fact: grounded, rule_failures: null, hard_rule_attempts: 0 };
+    const world = { ...a.world, now: a.now }, row = { ...a.live.draft, id: draftId, title: done.words.title, grounded_fact: grounded, rule_failures: null };
     const kept = await stale(done.words, row), version = await judge(done.words, kept);
     if (version.why !== undefined) return aside(version.why);
     const { meta: judgedMeta, checked, added } = version, { words } = done;
@@ -305,7 +305,7 @@ export async function correctPage(a: {
       if (spans.some((span) => span.to !== "" && !["title", "heading", "description"].includes(span.place) && judged.split(span.to).length < ours.split(span.to).length)) return { why: "repair" };
       // Only a stop the correction adds holds back its true figure; one its live page fails today, on the same facts, is inherited.
       const stops = stoppedBy(checked);
-      const liveRun = stops.length === 0 ? null : await checkStoredAt0({ ...a.live.draft, rule_failures: null, hard_rule_attempts: 0, meta: { ...meta, ...("pack" in versionMeta ? { pack: versionMeta.pack } : {}) } }, a.words.body, world, a.words.title);
+      const liveRun = stops.length === 0 ? null : await checkStoredAt0({ ...a.live.draft, rule_failures: null, meta: { ...meta, ...("pack" in versionMeta ? { pack: versionMeta.pack } : {}) } }, a.words.body, world, a.words.title);
       const inherited = liveRun?.kind === "checked" ? stops.filter((rule) => stoppedBy(liveRun).includes(rule)) : [];
       return { checked, added: stops.filter((rule) => !inherited.includes(rule)), meta: { ...own, checks: (checked.patch.meta as { checks?: unknown }).checks, correction: { ...correction, ...(inherited.length === 0 ? {} : { inherited }) } } };
     }

@@ -209,7 +209,7 @@ export function supabaseOpportunityStore(): OpportunityStore {
       if (error) throw new Error(`opportunities.weeklyCommit: ${error.message}`);
       return data?.[0]?.week_start ?? null;
     },
-    researchHeld: async (siteId, rows, now) => (await import("@/lib/generate/research-queue")).researchHeld(siteId, rows, now),
+    researchHeld: async (siteId, rows) => (await import("@/lib/generate/research-queue")).researchHeld(siteId, rows),
     freePageSearch: async (siteId) => (await import("@/lib/mail/leads/store")).freePageSearch(siteId),
     async freePageLive(siteId) {
       const held = await (await import("@/lib/free-page/live")).pageOnOwnSite(siteId);

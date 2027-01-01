@@ -46,8 +46,6 @@ export interface SourceAsk {
   topic: string;
   question: string;
   title?: string | null;
-  /** Who the page is for, where the topic says. */
-  reader?: string | null;
   locale: Locale;
   market: Pick<WritingMarket, "category" | "market">;
   /** Who sets the trade's facts, as the brief names them: looked at first, and judged like any other. */
@@ -115,7 +113,7 @@ export async function judgePages(c: CostContext, a: { locale: Locale; question: 
     const page = a.pages[at - 1];
     if (page === undefined) return [];
     const held = { url: page.url, title: page.read.title, owner };
-    return [answers && standing !== "repeats" ? { ...held, standing } : { ...held, standing: standing === "repeats" ? "repeats" : "off", reports: (page.read.reports ?? []).map((report) => report.url) }];
+    return [answers && standing !== "repeats" ? { ...held, standing } : { ...held, standing: standing === "repeats" ? "repeats" : "off", reports: (page.read.reports ?? []).map((report) => (typeof report === "string" ? report : report.url)) }];
   });
 }
 
@@ -133,7 +131,7 @@ export async function findSources(c: CostContext, a: SourceAsk): Promise<Finding
       const key = `${a.siteId}:${a.topic}:${question}:${round}`;
       const weak = judged.map(({ owner, standing }) => ({ owner, standing }));
       const plan = await once(c, `search:${key}`, async () => {
-        const answer = await llm(c, { site: "generate.source_search", tier: "sonnet", locale: a.locale, schema: PLAN, input: { task: SEARCH_TASK + (a.industry.length > 0 ? INDUSTRY_TASK : "") + (round > 1 ? AGAIN_TASK : ""), question, ...(a.industry.length > 0 ? { industry: a.industry } : {}), ...(a.reader ? { reader: a.reader } : {}), ...(round > 1 ? { weak } : {}) } });
+        const answer = await llm(c, { site: "generate.source_search", tier: "sonnet", locale: a.locale, schema: PLAN, input: { task: SEARCH_TASK + (a.industry.length > 0 ? INDUSTRY_TASK : "") + (round > 1 ? AGAIN_TASK : ""), question, ...(a.industry.length > 0 ? { industry: a.industry } : {}), ...(round > 1 ? { weak } : {}) } });
         return answer.kind === "unmeasured" ? null : answer.value.searches.map((each) => each.search.replace(OPERATOR_RE, "").trim()).filter((search) => search !== "").slice(0, SOURCES.searches);
       });
       if (plan === null) return LOST;

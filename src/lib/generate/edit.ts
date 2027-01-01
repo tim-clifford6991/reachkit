@@ -34,7 +34,7 @@ import { isEditableDraft } from "@/lib/publish/machine/table";
 import { readFaq, sameFaq, storedFaq, type FaqEntry } from "@/lib/publish/render/faq";
 import type { State } from "@/lib/publish/types";
 import { withDraftCost } from "./cost";
-import { claimCheck, type ClaimVerdict } from "./claims/check";
+import type { ClaimVerdict } from "./claims/check";
 import { claimNow } from "./claims/outstanding";
 import { readRecordedFact } from "./fact";
 import { onSite } from "./links/select";
@@ -123,13 +123,6 @@ function packOf(meta: Meta, inputs: Omit<PackInputs, "type" | "category" | "byli
   return { ...pack, claims: [...pack.claims, ...kept] };
 }
 
-/** A `fix_page` draft records what the update carries in `meta.fix`, and delivery reads it from
- * there. */
-function fixOf(meta: Meta): Meta | null {
-  const fix = meta.fix;
-  return typeof fix === "object" && fix !== null ? (fix as Meta) : null;
-}
-
 function logEdit(detail: Record<string, string | number | boolean | null>): void {
   // Never the title, the body or the description.
   console.log(JSON.stringify({ event: "draft_edit_saved", ...detail }));
@@ -151,7 +144,6 @@ export async function saveDraftEdit(typed: DraftEdit): Promise<DraftEditOutcome>
   }
 
   const meta = metaOf(row);
-  const fix = fixOf(meta);
   const before = { title: row.title ?? "", bodyMd: row.body_md ?? "", description: stringAt(meta, "description") ?? "" };
   const asked = a.faq !== undefined && !sameFaq(a.faq, storedFaq(meta));
   const changed =
@@ -179,14 +171,6 @@ export async function saveDraftEdit(typed: DraftEdit): Promise<DraftEditOutcome>
   if (a.title !== before.title) delete nextMeta.heading;
   // The last run's record spoke for other words.
   delete nextMeta.checks;
-  if (fix !== null) {
-    nextMeta.fix = {
-      ...fix,
-      ...(fix.title === null || fix.title === undefined ? {} : { title: a.title }),
-      ...(fix.description === null || fix.description === undefined ? {} : { description: a.description }),
-    };
-  }
-
   await store.patchDraft(a.draftId, {
     title: a.title,
     body_md: a.bodyMd,
@@ -196,7 +180,7 @@ export async function saveDraftEdit(typed: DraftEdit): Promise<DraftEditOutcome>
     hard_rules_passed: false,
   });
 
-  const checked = await recheck(row, a, nextMeta, fix !== null).catch((error: unknown) => {
+  const checked = await recheck(row, a, nextMeta).catch((error: unknown) => {
     logEdit({ siteId: a.siteId, draftId: a.draftId, recheck: "threw", detail: String(error) });
     return null;
   });
@@ -238,8 +222,7 @@ function recorded(row: DraftRow, claim: ClaimVerdict | null): { claim: ClaimVerd
 async function recheck(
   row: DraftRow,
   a: DraftEdit,
-  meta: Meta,
-  isFix: boolean
+  meta: Meta
 ): Promise<{ claim: ClaimVerdict; failed: RuleFailure[]; run: RecordedRun | null } | null> {
   const store = generateStore(), at = new Date();
   const site = await store.siteFacts(a.siteId);
@@ -250,18 +233,6 @@ async function recheck(
 
   const words = { title: a.title, heading: stringAt(meta, "heading") ?? a.title, description: a.description, markdown: a.bodyMd, faq: readFaq(meta) };
   return withDraftCost({ scanId: report.scanId, draftId: a.draftId }, async (cost) => {
-    if (isFix) {
-      // A metadata-only fix has no body; the claim check over what it
-      // changes is the one rule it has.
-      const claim = claimCheck({
-        text: pageText(words),
-        list: site.doNotClaim,
-      });
-      const failed: RuleFailure[] =
-        claim.state === "failed" ? [{ rule: "do_not_claim", detail: { rule: "do_not_claim", matchedEntry: claim.matchedEntry } }] : [];
-      return { claim, failed, run: null };
-    }
-
     const { opportunityById } = await import("@/lib/opportunities");
     const opportunity = await opportunityById(row.opportunity_id);
     // Without its topic there is nothing to judge the page by, so it stays held.
@@ -273,7 +244,7 @@ async function recheck(
     const says = (sourceText: string): boolean => recorded !== null && checkGrounding({ grounded: { ...recorded, readAt: at }, sourceText }) === null;
     const basis = await storedBasis(says(said) || says(renderOf(said)) ? row : { ...row, grounded_fact: null }, pack, { ...sets, opportunity }, true);
     const page = { ...words, sections: Array.isArray(meta.sections) ? (meta.sections as LaidSection[]) : [] };
-    const judge = (b: BatteryBasis) => runHardRules(cost, batteryInputs(b, page, a.bodyMd, row.hard_rule_attempts >= 2));
+    const judge = (b: BatteryBasis) => runHardRules(cost, batteryInputs(b, page, a.bodyMd));
     let outcome = await judge(basis);
     // The stored reads can be a week old, and the customer corrects the page once their site has changed.
     if (outcome.failed.some((failure) => failure.rule === "grounding" || failure.rule === "traceable_numerals")) {

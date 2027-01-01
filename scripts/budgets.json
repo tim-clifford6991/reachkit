@@ -8,7 +8,7 @@
     "tests": { "share": 0.3333, "floor": 200 }
   },
   "ratchets": { "dbAdminCasts": 0, "minimalClients": 0, "timeoutCopies": 3 },
-  "lists": { "hardRules": 10, "stoppingRules": 6, "mechanicalRules": 4, "pipelineSteps": 3, "planStops": 7 },
+  "lists": { "hardRules": 10, "stoppingRules": 6, "mechanicalRules": 4, "planStops": 7 },
   "oneCheck": {
     "floor": {},
     "holds": { "src/lib/fact-changes/index.ts": 1, "src/lib/generate/edit.ts": 1, "src/lib/generate/recheck.ts": 1, "src/lib/publish/record/index.ts": 2, "src/lib/publish/record/needs-you.ts": 2 },

@@ -31,16 +31,6 @@ export interface SourcedBlock {
 /** A page read at 0¢, cache first, with its own dates; `null` where it does not read. */
 export type ReadOriginal = (url: string) => Promise<ReadPage | null>;
 
-/** A page another party published, as the page that reports it links it. */
-export interface ReportedPage {
-  url: string;
-  label: string;
-  /** What the reporting page says where it links it, so the picking call sees which fact it holds. */
-  said?: string;
-  /** The reporting page is about it: its title names the publisher, and the link says what the title says. */
-  subject: boolean;
-}
-
 /** A host where a platform itself speaks ("developers.google.com"), never its users or its listings. */
 const OWN_VOICE_RE = /^(?:about|blog|business|developers?|engineering|help|news|newsroom|press|status|support|transparency)\./i;
 /** Whether an address is somebody's profile, post or listing on a platform, which publishes nothing of its own. */
@@ -78,9 +68,9 @@ export function sourcedBlocks(html: string, pageUrl: string): SourcedBlock[] {
 }
 
 /** The outside pages this one reports on: linked beside their publisher's name, the nearest to its title first. */
-export function reportedPages(html: string, page: { url: string; title: string }): ReportedPage[] {
+export function reportedPages(html: string, page: { url: string; title: string }): string[] {
   const own = registrableDomain(page.url), about = topicWords(page.title);
-  const found = new Map<string, ReportedPage & { shared: number }>();
+  const found = new Map<string, { subject: boolean; shared: number }>();
   let read = 0;
   for (const block of parseMarkup(html)?.querySelectorAll(BLOCKS) ?? []) {
     const inner = block.innerHTML;
@@ -99,10 +89,11 @@ export function reportedPages(html: string, page: { url: string; title: string }
       if (found.has(url.href) || (!titled.has(domain) && !said.has(domain))) continue;
       const label = squash(visibleText(a.innerHTML));
       const shared = [...topicWords(`${label} ${url.pathname.replace(/[^\p{L}\p{N}]+/gu, " ")}`)].filter((word) => about.has(word)).length;
-      if (shared > 0) found.set(url.href, { url: url.href, label, said: words.slice(Math.max(0, words.indexOf(label) - 120)), subject: titled.has(domain) && shared >= 2, shared });
+      if (shared > 0) found.set(url.href, { subject: titled.has(domain) && shared >= 2, shared });
     }
   }
-  return [...found.values()].sort((x, y) => Number(y.subject) - Number(x.subject) || y.shared - x.shared).slice(0, RESEARCH.reported).map(({ url, label, said, subject }) => ({ url, label, said, subject }));
+  // First a page this one is about: its title names the publisher, and the link says what the title says.
+  return [...found].sort(([, x], [, y]) => Number(y.subject) - Number(x.subject) || y.shared - x.shared).slice(0, RESEARCH.reported).map(([url]) => url);
 }
 
 /** The most pages followed from the repeating one toward the publisher. */

@@ -3,7 +3,7 @@
 // stands for the sentences today's reading still asks about. First code mends what it can from the
 // row's own words: the planned title stands, held where it carries the business's promise figure
 // (OR4); the description is fitted; a do-not-claim sentence the rules fail is dropped, and so is a
-// sentence the stored fit verdict named. A title's want of a specific alone never fails it.
+// sentence the stored fit verdict named.
 import type { CostContext } from "@/lib/costs";
 import type { Opportunity } from "@/lib/opportunities";
 import { stillAsked, type FitVerdict } from "./claims/fit";
@@ -15,7 +15,6 @@ import { readPack, type ContextPack } from "./pipeline/pack";
 import { withoutClaimed, withoutUnfit, withoutWriterNotes } from "./pipeline/repair";
 import { promiseFigures, titleRuleFor } from "./pipeline/title";
 import { readRecordedRules, readRecordedRun, recordedRulesValue, recordedRunValue, recordedVerdictValue, stops } from "./record";
-import { batteryCleared } from "./rules";
 import { answerBoxOf } from "./rules/blocks";
 import type { HardRule, RuleFailure, SiteRuleInputs } from "./rules/types";
 import type { StoredReport } from "@/lib/scan/report";
@@ -47,13 +46,6 @@ export type RecheckOutcome =
   | { kind: "held"; reason: "title_promise_figure"; figures: string[] }
   | { kind: "checked"; passed: boolean; failed: RuleFailure[]; cleared: HardRule[]; fit: FitVerdict["state"]; spentCents: number; patch: DraftPatch };
 
-/** What the re-check mended, as the row records it (`drafts.meta.recheck`). */
-export interface RecheckFixes {
-  descriptionBefore?: string;
-  description?: string;
-  sentenceDropped?: string[];
-}
-
 type Meta = Record<string, unknown>;
 const metaOf = (row: DraftRow): Meta => (typeof row.meta === "object" && row.meta !== null ? (row.meta as Meta) : {});
 
@@ -74,18 +66,17 @@ export async function checkStoredAt0(row: DraftRow, body: string, world: Recheck
   const meta = metaOf(row);
   const basis = await storedBasis(row, pack, world);
   const stopped = readRecordedRules(row.rule_failures) ?? [];
-  const { page, markdown, fixes } = mend(row, body, pack, basis, stopped);
+  const { page, markdown } = mend(row, body, pack, basis, stopped);
   const { title } = page;
   const carried = was === undefined ? [] : promiseFigures(was, pack), figures = promiseFigures(title, pack).filter((figure) => !carried.includes(figure));
   if (figures.length > 0) return { kind: "held", reason: "title_promise_figure", figures };
   const fit = storedFit(row, stopped, { title, markdown, site: world.site, titleOwed: (titleRuleFor(pack, page).business?.length ?? 0) > 0 });
   const broken = new Set<HardRule>();
   const at = { siteId: row.site_id, draftId: row.id, broken, ...(fit === undefined ? {} : { fit }) };
-  const settled = row.hard_rule_attempts >= 2;
-  const checked = await checkPage(REFUSED, basis, page, markdown, at, settled);
+  const checked = await checkPage(REFUSED, basis, page, markdown, at);
 
   const failed = recordedRulesValue(checked.outcome);
-  const passed = batteryCleared(checked.outcome);
+  const { passed } = checked.outcome;
   const priorRepairs = Array.isArray(meta.repairs) ? meta.repairs : [];
   return {
     kind: "checked",
@@ -100,7 +91,6 @@ export async function checkStoredAt0(row: DraftRow, body: string, world: Recheck
         ...meta,
         description: page.description,
         faq: page.faq,
-        ...(Object.keys(fixes).length === 0 ? {} : { recheck: { ...(meta.recheck as RecheckFixes | undefined), ...fixes } }),
         checks: recordedRunValue(checked.outcome, broken, world.site.young),
         ...(checked.repairs.length === 0 ? {} : { repairs: [...priorRepairs, ...checked.repairs] }),
       },
@@ -114,7 +104,7 @@ export async function checkStoredAt0(row: DraftRow, body: string, world: Recheck
 /** The stored page with what code mends from its own words, no word added: its planned title, the description fitted
  *  (the short answer's where none was written), and the writer's notes and the do-not-claim sentences the rules fail
  *  dropped. */
-function mend(row: DraftRow, written: string, pack: ContextPack, basis: BatteryBasis, stopped: readonly RuleFailure[]): { page: CheckedPage; markdown: string; fixes: RecheckFixes } {
+function mend(row: DraftRow, written: string, pack: ContextPack, basis: BatteryBasis, stopped: readonly RuleFailure[]): { page: CheckedPage; markdown: string } {
   const meta = metaOf(row);
   const language = pack.locale?.language ?? "en";
   const noted = withoutWriterNotes(written, Array.isArray(meta.faq) ? meta.faq : [], language);
@@ -132,16 +122,7 @@ function mend(row: DraftRow, written: string, pack: ContextPack, basis: BatteryB
     { state: "failed", sentences: storedFitSentences(stopped) },
     { title, markdown: claimed.markdown, businessName: basis.site.businessName, domain: basis.site.domain, titleOwed: (titleRuleFor(pack, page).business?.length ?? 0) > 0 }
   );
-  const unfit = withoutUnfit(claimed.markdown, named.state === "failed" ? named.sentences : [], language);
-  const dropped = [...claimed.dropped, ...unfit.dropped];
-  return {
-    page,
-    markdown: unfit.markdown,
-    fixes: {
-      ...(description === before ? {} : { descriptionBefore: before, description }),
-      ...(dropped.length === 0 ? {} : { sentenceDropped: dropped }),
-    },
-  };
+  return { page, markdown: withoutUnfit(claimed.markdown, named.state === "failed" ? named.sentences : [], language).markdown };
 }
 
 /** The sentences the fit check named when the page was stopped. */
@@ -158,7 +139,7 @@ export function stoppedBy(outcome: Extract<RecheckOutcome, { kind: "checked" }>)
 
 /** `body` as a new version of a live row under its own title, judged at 0¢, with the stops it fails that the live words do not. */
 export async function versionAt0(live: DraftRow, before: string, body: string, world: RecheckWorld): Promise<{ checked: Extract<RecheckOutcome, { kind: "checked" }>; added: string[] } | { reason: string }> {
-  const row = { ...live, rule_failures: null, hard_rule_attempts: 0 }, checked = await checkStoredAt0(row, body, world, live.title ?? "");
+  const row = { ...live, rule_failures: null }, checked = await checkStoredAt0(row, body, world, live.title ?? "");
   if (checked.kind !== "checked") return { reason: checked.reason };
   const stops = stoppedBy(checked), was = stops.length === 0 ? null : await checkStoredAt0(row, before, world, live.title ?? "");
   return { checked, added: stops.filter((rule) => was?.kind !== "checked" || !stoppedBy(was).includes(rule)) };
