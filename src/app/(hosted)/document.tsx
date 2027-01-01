@@ -36,7 +36,8 @@ import { renderMailHtml } from "@/lib/mail/shell/render";
 import { DEFAULT_LOCALE, localeTag } from "@/lib/locale/locales";
 import { siteLocale } from "@/lib/locale/site";
 import { FONT_PATH, PRELOADED_FACES, STYLE_PATH } from "./hosted-page/font/faces";
-import { normaliseHost, resolveHost } from "./resolve-host";
+import { normaliseHost } from "./host-name";
+import { resolveHost } from "./resolve-host";
 
 /** The language a host's pages are written in, as `<html lang>` states it: its site's tag, and the
  * default for a host that serves no site, whose 404 says nothing in any language. Once per render. */

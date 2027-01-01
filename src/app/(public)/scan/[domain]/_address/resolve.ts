@@ -1,6 +1,6 @@
 // BUILD §4.1 — what one visit to /scan/{domain} resolves to, from the store
 //
-// The eight-row first-match order that turns a written domain into exactly one arm of
+// The first-match order that turns a written domain into exactly one arm of
 // `AddressState`. It composes `parseDomain`, the removal list and `readCurrentReport` and holds no
 // SQL, no vendor call and no measurement of its own (`ARCHITECTURE.md` rule 1).
 //

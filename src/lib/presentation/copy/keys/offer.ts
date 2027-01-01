@@ -71,9 +71,8 @@ export const OFFER_COPY = Object.freeze({
   "offer.setup.book": "Book My Setup Call",
   // The price a lead or former customer is offered at send time: the launch price before the end, the plain one after.
   // The offer card (boards OfferCard, OfferCardStates): the sale's name, what we do, the founder bonuses, then the price panel.
-  // `{avatar}` is the one part a segment page sets, with its trailing space; `{days}` is the guarantee's month.
-  "offer.band.launch": "The Founding {places} {avatar}Get Found Launch",
-  "offer.band.standing": "{avatar}Get Found Autopilot",
+  "offer.band.launch": "The Founding {places} Get Found Launch",
+  "offer.band.standing": "Get Found Autopilot",
   "offer.week": "First Pages in Week 1, Once Your Site Is Connected.",
   /** Under Start: what follows payment, true with a scan behind it or none. */
   "offer.next": "After you pay, confirm your website and paste one line into your domain settings.",

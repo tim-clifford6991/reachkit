@@ -8,6 +8,7 @@ import { REACHES_NO_FURTHER } from "@/lib/generate/claims/fit";
 import { llm } from "@/lib/llm";
 import { isCountry } from "@/lib/locale/locales";
 import { measured, type Measured } from "@/lib/measure/measured";
+import { escapeRegExp } from "@/lib/regexp";
 import { aboutPages, fitted, type ReadPage, type SiteRead } from "./read";
 import type { FirstPage, FirstPageBusiness } from "./types";
 
@@ -102,7 +103,7 @@ export function found(passage: Passage, pages: readonly Pick<ReadPage, "url" | "
   const wanted = fold(passage.words);
   if (wanted.length < 3) return null;
   // The page's own characters, so every later check finds the passage as it stands.
-  const words = passage.words.trim().split(/\s+/).map((word) => word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/[‘’']/g, "[‘’']").replace(/[“”„"]/g, '[“”„"]').replace(/[–—-]/g, "[–—-]"));
+  const words = passage.words.trim().split(/\s+/).map((word) => escapeRegExp(word).replace(/[‘’']/g, "[‘’']").replace(/[“”„"]/g, '[“”„"]').replace(/[–—-]/g, "[–—-]"));
   const exactOn = ({ text }: { text: string }) => (whole ? [...text.matchAll(new RegExp(words.join("\\s+"), "giu"))].find((match) => isEdge(text, match.index) && isEdge(text, match.index + match[0].length)) : new RegExp(words.join("\\s+"), "iu").exec(text))?.[0];
   const has = (page: { text: string }) => fold(page.text).includes(wanted) && (!whole || exactOn(page) !== undefined);
   const page = pages.find((each) => each.url === passage.url && has(each)) ?? pages.find(has);

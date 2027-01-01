@@ -26,6 +26,7 @@ import { siteLocale } from "@/lib/locale/site";
 import { copyInto } from "@/lib/presentation/copy/reader";
 import { token } from "@/lib/mail/shell/tokens";
 import { hostedIdentity, livePagesForSite } from "@/lib/publish/destinations/hosted";
+import { cutAtWord } from "@/lib/presentation/cut";
 import { readSiteLogo } from "@/lib/site-profile";
 import { FONT_FAMILY, Headline, drawn, fitted } from "@/app/(public)/_seo/og-card";
 import { resolveHost } from "../../../resolve-host";
@@ -59,13 +60,7 @@ async function logoFor(domain: string): Promise<string | null> {
 /** The most of a title the card sets. */
 const TITLE_CHARS = 110;
 
-function cut(text: string): string {
-  const words = text.replace(/\s+/g, " ").trim();
-  if (words.length <= TITLE_CHARS) return words;
-  const head = words.slice(0, TITLE_CHARS);
-  const space = head.lastIndexOf(" ");
-  return `${(space > 0 ? head.slice(0, space) : head).trimEnd()}…`;
-}
+const cut = (text: string): string => cutAtWord(text.replace(/\s+/g, " ").trim(), TITLE_CHARS);
 
 const PAD = 72;
 const MARK = 80;

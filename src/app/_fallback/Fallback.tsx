@@ -1,10 +1,6 @@
 // UI-SPEC S8 — the not-found and error screen, one shape for both.
 // src/app/_fallback/Fallback.tsx
 //
-// S8, whole: "Eyebrow 404 · 'There is no page at this address.' · 'Reports
-// live at reachkit.app/scan/yourdomain.com' · the Score Teaser · footer. The
-// error page is the same shape with one written line" and no ask.
-//
 // **One shape, five mounts, one file.** `(public)` and `(account)` each
 // carry a `not-found.tsx` and an `error.tsx`, and `src/app/global-error.tsx`
 // is the fifth; what differs between them is the line and the one control,
@@ -48,7 +44,7 @@ interface FallbackProps {
    *  the set draws it in the mono face, so the line is composed by its
    *  caller rather than handed over as a string. */
   line: React.ReactNode;
-  /** What the screen offers: the score ask on a public address, the quiet
+  /** What the screen offers: the way to a free page on a public address, the quiet
    *  way back inside the app, nothing on the public error page. */
   action?: React.ReactNode;
   /** The public 404's ask takes the reading width. */

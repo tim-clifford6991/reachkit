@@ -41,7 +41,7 @@
   include: properties, rootcolor, rootscrollgutter, rootscrolllock, scrollbar, svg, join, radius, typography,
     alert, avatar, badge, breadcrumbs, button, card, carousel, collapse, divider, dock, drawer, dropdown, fieldset, footer,
     filter, input, label, link, list, loading, menu, mockup, modal, navbar, progress, radialprogress, radio, select, skeleton,
-    stat, status, steps, tab, table, textarea, timeline, toggle, tooltip;
+    status, steps, tab, table, textarea, timeline, toggle, tooltip;
 }
 
 /* The theme. `default: true` applies it at bare `:root` with no
@@ -103,7 +103,7 @@
  * preflight leaves the document white in both themes.
  *
  * And room between words (the calm layer, `docs/DESIGN.md`): Plus Jakarta Sans ships a 0.17em space
- * where Arial's is 0.28em, so *Sign in* and *Scan my site* read as one word. `.06em` more brings it
+ * where Arial's is 0.28em, so *Sign in* reads as one word. `.06em` more brings it
  * to about 0.23em; headings take `.04em` in `type.css`. On `body` an `em` would inherit as pixels,
  * so each element works it out at its own size. */
 @layer base {
@@ -199,7 +199,6 @@ body {
  *   tab underline, chevron          250ms — below
  *   screen enter                    600ms — `animate-rise`, 60ms apart
  *   chart draw                      1.4s  — `SERIES_DRAW` in `src/ui/motion.ts`
- *   the Score Teaser's ring         1.4s  — `animate-ring`, the same draw
  *   *Live* / *Your review* dot      2.4s  — `animate-beacon`
  *   the landing's logo band         5s a site, linear — `animate-logos`
  *   the public pages' asks, bar, clock and sections — `(public)/_chrome/Motion.tsx`
@@ -218,10 +217,6 @@ body {
    * so a card's hover lift is not overridden by a finished entrance. */
   --animate-rise: rise 600ms var(--ease-calm) backwards;
   --animate-beacon: beacon 2.4s var(--ease-calm) infinite;
-  /* daisyUI's `radial-progress` fills from `--radialprogress`, which it
-   * registers as a `<percentage>`, so the fill can be drawn from nothing.
-   * `backwards`, like `rise`: once drawn it lets go. */
-  --animate-ring: ring 1.4s var(--ease-calm) backwards;
   /* The track holds its set twice, so half its width is one seamless lap. */
   --animate-logos: logos 40s linear infinite;
 
@@ -229,12 +224,6 @@ body {
     from {
       opacity: 0;
       translate: 0 8px;
-    }
-  }
-
-  @keyframes ring {
-    from {
-      --radialprogress: 0%;
     }
   }
 

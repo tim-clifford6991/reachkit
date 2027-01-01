@@ -5,15 +5,14 @@
 //
 //   · **The header** — sticky in one block with the offer banner above it, a 78% surface ground under a 12px blur. The
 //     mark and *How it works · Pricing · About · Free tools* on the left; on the right the one theme
-//     button, *Sign in* as a ghost, *Scan My Site* outlined (the free page's button once it is open,
-//     so no link beside it names that page again) and *Start Now* solid.
+//     button, *Sign in* as a ghost, the free first page outlined and *Start Now* solid.
 //     The link to the page the reader is on is in the primary ink, with
 //     `aria-current` (`NavLink`). The `/app` shell keeps its three-way dropdown.
 //   · **Below `lg`** the links move into a daisyUI `drawer` from the right;
-//     with the scan, which leaves the bar below `md`; below `sm` the switch follows, and *Sign in*
+//     with the free first page, which leaves the bar below `md`; below `sm` the switch follows, and *Sign in*
 //     below 360. *Start Now* never leaves the bar, and the bar never wraps.
 //
-// On the landing the scan brings the hero's field into view (`HeaderArm.tsx`), so the page keeps
+// On the landing the free first page brings the hero's field into view (`HeaderArm.tsx`), so the page keeps
 // exactly one submit control; elsewhere it links to it. SPEC §1: the same chrome on every public
 // route, the report adding its copy control.
 //
@@ -21,7 +20,7 @@
 // click are client leaves in `./HeaderArm.tsx` and hold no copy key; every `copy()` call below runs
 // on the server, and each leaf is handed its sentence already written.
 //
-// **Signed in** *Sign in*, the scan and *Start Now* give way to one solid *Dashboard* into `/app`,
+// **Signed in** *Sign in*, the free first page and *Start Now* give way to one solid *Dashboard* into `/app`,
 // in the bar and never in the drawer. The page is static, so it paints signed out and `SignedIn`
 // switches it after hydration; `/app`'s own gate sends a site-less account on to `/setup`.
 //

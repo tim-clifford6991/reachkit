@@ -4,13 +4,14 @@
 // asks.
 import type React from "react";
 import type { Metadata } from "next";
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { CircleCheck, CircleX, Contrast, MessageSquare, Scale, Sparkles, User } from "lucide-react";
 import { copy, type CopyKey } from "@/lib/presentation/copy";
 import { PUBLIC_ROUTE_SEO } from "../../_seo/routes";
 import { publicMetadata } from "../../_seo/metadata";
 import { JsonLd, articleSchemas, homeCrumb } from "../../_seo/structured";
-import { COMPARISONS, COMPARISON_GROUPS, comparisonOf, JOBS, nextComparisons, type Cell, type Comparison, type Job } from "../../_library";
+import { ANSWERS, COMPARISONS, COMPARISON_GROUPS, comparisonOf, JOBS, nextComparisons, type Cell, type Comparison, type Job } from "../../_library";
 import {
   BackLink,
   BAND,
@@ -28,7 +29,6 @@ import {
 } from "../../_library/parts";
 import { ScoreTeaser } from "../../_offer/asks";
 import { CheckedLine } from "../../_library/sources";
-import { readOwnArticles } from "../../_chrome/own-articles";
 import { priced } from "../../_library/priced";
 
 /** Every comparison is known at build; any other address is a 404. */
@@ -209,9 +209,7 @@ export default async function ComparisonPage({ params }: Params): Promise<React.
   const group = COMPARISON_GROUPS.find((g) => g.group === c.group);
   const yours = JOBS.filter((job) => !c.does.includes(job));
   const wordmark = copy("chrome.wordmark");
-  // Our article about the same tool: the first whose title names it.
-  const named = new RegExp(`\\b${c.name}\\b`, "i");
-  const article = (await readOwnArticles())?.articles.find(({ title }) => named.test(title));
+  const answer = ANSWERS.find((a) => a.sources.some(({ href }) => href === `${INDEX}/${c.slug}`));
 
   return (
     <LibraryPage
@@ -310,11 +308,11 @@ export default async function ComparisonPage({ params }: Params): Promise<React.
       </div>
       <div className={READ}>
         <Trademarks />
-        {article === undefined ? null : (
+        {answer === undefined ? null : (
           <p>
-            <a href={article.url} className="link link-primary">
-              {priced(article.title)}
-            </a>
+            <Link href={`/answers/${answer.slug}`} className="link link-primary">
+              {answer.title}
+            </Link>
           </p>
         )}
         <BackLink href={INDEX} label={MORE} next={nextComparisons(c).map((n) => ({ ...n, line: n.summary }))} />

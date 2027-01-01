@@ -31,11 +31,7 @@ export const DRAFT_COPY = Object.freeze({
      why this page; how it appears in search results; *written from your
      business* … what gets published … the checks."
 
-     The rest are the row labels those four need to stand up.
-
-     The frame itself needs **no key of its own**: it draws the page's own title, the customer's own
-     name and their own address, and no hosted byline — `PublishedPageView` says why a review screen
-     holds no publication date to print. */
+     The rest are the row labels those four need to stand up; the frame draws the hosted page itself. */
   // What the profile items are, as against the quoted passages above them.
   // They carry no address because their source is the customer: they
   // confirmed every one on Settings › Your business.

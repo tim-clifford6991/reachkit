@@ -37,6 +37,7 @@ import { countHostedRequest } from "@/lib/publish/reads/count";
 import { ceilingHour } from "@/lib/scan/report-cache";
 import { testPageTarget } from "@/lib/test-customer/mark";
 import { GATE_PATH_HEADER } from "@/app/(account)/setup/gate";
+import { appHost, normaliseHost } from "@/app/(hosted)/host-name";
 import { movedAnswer } from "@/app/(public)/_seo/moved";
 import { contentSecurityPolicy, nonceRoute, type ScriptRule } from "@/app/_root/csp";
 // Three names, one home. `src/lib/account/identity/addresses.ts` imports nothing at all — precisely
@@ -144,35 +145,8 @@ const OWN_NAMES: ReadonlySet<string> = new Set(["", "www.", "dev."].map((label) 
 const PLATFORM_SUFFIX = ".vercel.app";
 const LOCAL_HOSTS: ReadonlySet<string> = new Set(["localhost", "127.0.0.1", "::1", "[::1]"]);
 
-/** This deployment's own address, from the one binding that carries it.
- *  Computed per call rather than memoised: the suites that drive this file
- *  rebind the environment between cases, and the parse is one `URL`. An
- *  unparseable binding yields the empty string, which matches nothing —
- *  and a Host that matches nothing is decided by `resolveHost`, which
- *  answers `unknown` for every address that is not a customer's. */
-function appHost(): string {
-  try {
-    return new URL(env.NEXT_PUBLIC_APP_URL).hostname.toLowerCase();
-  } catch {
-    return "";
-  }
-}
-
-/** The Host header as a hostname: lower-cased, port and trailing dot
- * removed. `@/app/(hosted)/resolve-host` normalises the same way and is
- * the module that then decides; it is not imported here because this file
- * runs before routing on every request and that module reaches the
- * database. The suite pins the pair.
- *
- * A bracketed IPv6 literal keeps its brackets and loses its port: `[::1]:3000` is `[::1]`, which
- * is local. Left whole, it matched nothing of ours and the entire app was rewritten into the
- * hosted group. */
 function hostnameOf(req: NextRequest): string {
-  const raw = (req.headers.get("host") ?? "").trim().toLowerCase();
-  const withoutPort = raw.startsWith("[")
-    ? raw.slice(0, raw.indexOf("]") + 1 || raw.length)
-    : (raw.split(":")[0] ?? "");
-  return withoutPort.endsWith(".") ? withoutPort.slice(0, -1) : withoutPort;
+  return normaliseHost(req.headers.get("host") ?? "");
 }
 
 /** The two destinations a hosted request is rewritten to: an address that can name a page, by its host and slug, which

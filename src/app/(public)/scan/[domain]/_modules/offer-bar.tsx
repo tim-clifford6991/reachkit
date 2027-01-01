@@ -10,10 +10,10 @@ import { Clock, useSecond, type ClockUnits } from "../../../_chrome/launch-leaf"
 const CARD_CHIP = "bg-base-200 rounded-box py-2 text-center text-xl font-bold max-sm:text-lg";
 
 /** Start: busy while its checkout opens, at its label's width. */
-export function StartButton(p: { label: string; className: string; submit: boolean; arrow?: boolean }): React.JSX.Element {
+export function StartButton(p: { label: string; className: string; arrow?: boolean }): React.JSX.Element {
   const { pending } = useFormStatus();
   return (
-    <button data-ask type={p.submit ? "submit" : "button"} className={`btn btn-primary btn-block relative ${p.className}`} disabled={pending} aria-busy={pending || undefined}>
+    <button data-ask type="submit" className={`btn btn-primary btn-block relative ${p.className}`} disabled={pending} aria-busy={pending || undefined}>
       {/* Transparent, not invisible: the label stays the button's name while it is busy. */}
       <span className={pending ? "opacity-0" : undefined}>{p.label}</span>
       {p.arrow && <ArrowRight aria-hidden size={20} strokeWidth={1.75} className={`shrink-0 ${pending ? "opacity-0" : ""}`} />}

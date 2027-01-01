@@ -3,6 +3,7 @@
 import { BATTERY } from "@/lib/config/constants";
 import { nextDueAfter } from "@/lib/scan/weekly/week";
 import { copy } from "@/lib/presentation/copy";
+import { cutAtWord } from "@/lib/presentation/cut";
 import type { BusinessItem, BusinessList, BusinessProfile } from "@/lib/site-profile/business/types";
 import { COUNTRIES, localeFromKey } from "@/lib/locale/locales";
 import { shownPlace } from "@/lib/locale/place";
@@ -86,12 +87,7 @@ export interface BusinessScreenInput {
 const LINE_CHARS = 60;
 const SEP = " · ";
 
-function clipped(text: string): string {
-  if (text.length <= LINE_CHARS) return text;
-  const cut = text.slice(0, LINE_CHARS);
-  const space = cut.lastIndexOf(" ");
-  return `${(space > LINE_CHARS / 2 ? cut.slice(0, space) : cut).trimEnd()}…`;
-}
+const clipped = (text: string): string => cutAtWord(text, LINE_CHARS);
 
 const EMPTY: LineValue = { kind: "empty", text: copy("settings.line.empty") };
 /** For a list the customer types: nothing was ever going to be read. */

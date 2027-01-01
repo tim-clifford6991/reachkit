@@ -10,8 +10,8 @@
 // It stays a Client Component, because it is rendered from one: a dynamic
 // import does not cross back to the server.
 //
-// **It takes no props, and carries no ask**: if the site is failing, the scan
-// may fail too, so the line says to try again and the header is the way on.
+// **It takes no props, and carries no ask**: if the site is failing, the free
+// first page may fail too, so the line says to try again and the header is the way on.
 "use client";
 
 import type React from "react";

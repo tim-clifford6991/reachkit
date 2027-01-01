@@ -10,8 +10,7 @@ import { dbAdmin } from "@/lib/db";
 import { everyRow } from "@/lib/db/rows";
 import { hostedHostIn, readLiveDestinations } from "../store";
 import { liveUrlOnHost } from "./address";
-import { addressOf, REPLACED, slugOf as addressSlug, type AddressRow } from "./moved";
-import { ADDRESS_COLUMNS, toAddressRow } from "./answer";
+import { REPLACED } from "./moved";
 import type { OwnPage } from "./home";
 import type { HostedOwnPages } from "./own-page";
 import { storedSiteName } from "@/lib/site-profile/site-name";
@@ -32,15 +31,6 @@ export interface HostedSite {
   domain: string;
   /** `<label>.<domain>` (SPEC §5): the stored host. */
   host: string;
-}
-
-/** §9: "Every published page records: opportunity id, target query, measurement date, live URL",
- *  checkable as a type. `measuredOn` is null where the scan row was purged, never a fabricated date. */
-export interface PublishedPageRecord {
-  opportunityId: string;
-  targetQuery: string;
-  measuredOn: Date | null;
-  liveUrl: string;
 }
 
 /** Who the page is published by (UI-SPEC S19; §14.6: "Customer is publisher of record: their
@@ -86,7 +76,8 @@ export interface HostedListing {
   /** When the address first carried a page: the oldest live publication at the slug, as an update is a new one. */
   firstPublishedAt: Date;
   liveUrl: string;
-  record: PublishedPageRecord;
+  /** The search the page was written for. */
+  targetQuery: string;
 }
 
 /** One live hosted page whole, as its article renders it. */
@@ -121,21 +112,20 @@ interface PublicationRow {
     corrected_at?: string | null;
     content_type: string | null;
     body_md?: string | null;
-    opportunity_id: string;
     opportunities: {
-      id: string;
       target_query: string;
       business_fit: number | null;
-      scans: { created_at: string } | null;
     } | null;
   } | null;
 }
 
-/** The list's one select, through the two relationships §9's record needs: only the meta fields a list draws, never a
+/** The list's one select: only the meta fields a list draws, never a
  *  body, the grounded fact or the whole meta, since every list read would carry each page's text. */
-const LIST_HEAD =
-  "id, site_id, live_url, published_at, unpublished_at, sites!inner(domain, category, timezone, language), drafts!inner(title, attribution, opportunity_id, heading:meta->>heading, description:meta->>description, dated_as:meta->>datedAs, corrected_at:meta->>correctedAt, content_type:meta->>contentType, ";
-const LIST_TAIL = "opportunities!inner(id, target_query, business_fit, scans(created_at)))";
+const SITE_COLUMNS = "sites!inner(domain, category, timezone, language)";
+const DRAFT_COLUMNS =
+  "title, attribution, heading:meta->>heading, description:meta->>description, dated_as:meta->>datedAs, corrected_at:meta->>correctedAt, content_type:meta->>contentType";
+const LIST_HEAD = `id, site_id, live_url, published_at, unpublished_at, ${SITE_COLUMNS}, drafts!inner(${DRAFT_COLUMNS}, ` as const;
+const LIST_TAIL = "opportunities!inner(target_query, business_fit))";
 const LIST_COLUMNS = `${LIST_HEAD}${LIST_TAIL}` as const;
 const LIST_COLUMNS_WITH_BODY = `${LIST_HEAD}body_md, ${LIST_TAIL}` as const;
 
@@ -176,7 +166,6 @@ function toListing(row: PublicationRow, host: string): HostedListing | null {
   const slug = slugOf(row.live_url);
   if (slug === null) return null;
 
-  const measured = opportunity.scans?.created_at ?? null;
   const domain = row.sites?.domain ?? null;
   // No domain, no publisher and no address: `null`, never a page with a blank for the customer's name.
   if (domain === null || domain.trim() === "") return null;
@@ -206,12 +195,7 @@ function toListing(row: PublicationRow, host: string): HostedListing | null {
     // A version dated later than it went live first went live then.
     firstPublishedAt: new Date(Math.min(datedAt(meta)?.getTime() ?? Infinity, Date.parse(row.published_at))),
     liveUrl,
-    record: {
-      opportunityId: opportunity.id,
-      targetQuery: opportunity.target_query,
-      measuredOn: measured === null ? null : new Date(measured),
-      liveUrl,
-    },
+    targetQuery: opportunity.target_query,
   };
 }
 
@@ -354,8 +338,13 @@ export async function livePageBySlug(
   if (error !== null) throw new Error("hosted page read failed");
   const draft = data?.[0]?.drafts ?? null;
   if (draft === null) return null;
+  return { page: wholePage(listing, draft), others: pages.filter((other) => other !== listing) };
+}
+
+/** A listing with what only its own article draws. */
+function wholePage(listing: HostedListing, draft: { body_md: string | null; meta: unknown; grounded_fact: unknown }): HostedPage {
   const meta = draft.meta as Record<string, unknown> | null;
-  const page: HostedPage = {
+  return {
     ...listing,
     bodyMd: draft.body_md ?? "",
     faq: readFaq(meta),
@@ -364,42 +353,49 @@ export async function livePageBySlug(
     whereWhen: readSectionHeading(meta, "where_when"),
     carded: CARDED.flatMap((key) => readSectionHeading(meta, key) ?? []),
   };
-  return { page, others: pages.filter((other) => other !== listing) };
 }
 
-/** Every hosted publication of a site, as `addressOf` reads them;
- *  `null` where the read failed. */
-async function addressRows(siteId: string): Promise<AddressRow[] | null> {
-  const { data, error } = await dbAdmin().from("publications")
-    .select(ADDRESS_COLUMNS).eq("site_id", siteId).eq("destination", "hosted");
-  if (error !== null || data === null) return null;
-  return data.map(toAddressRow);
-}
-
-/** The slugs answering 410, by `addressOf`; moved and merged ones answer 301. A failed read is none, never unwrapping on a guess. */
-export async function retiredSlugsForSite(siteId: string): Promise<ReadonlySet<string>> {
-  const rows = await addressRows(siteId);
-  if (rows === null) return new Set();
-  const slugs = new Set(rows.flatMap((row) => (row.live_url === null ? [] : [addressSlug(row.live_url)])).filter((slug): slug is string => slug !== null));
-  return new Set([...slugs].filter((slug) => addressOf(rows, slug).state === "retired"));
-}
-
-/** The slugs answering 301 and where (SPEC §7), so a link is drawn at the final address before its refresh lands. By
- *  `addressOf`, as the edge reads it. Never throws; a failed read draws links as written, which still redirect. */
-export async function movedSlugsForSite(siteId: string): Promise<ReadonlyMap<string, string>> {
-  try {
-    const rows = await addressRows(siteId);
-    if (rows === null) return new Map();
-    const slugs = new Set(rows.flatMap((row) => [row.live_url, row.updates]).map((url) => (url === null ? null : addressSlug(url))).filter((slug): slug is string => slug !== null));
-    const moved = new Map<string, string>();
-    for (const slug of slugs) {
-      const address = addressOf(rows, slug);
-      if (address.state === "moved" && address.slug !== slug) moved.set(slug, address.slug);
-    }
-    return moved;
-  } catch {
-    return new Map();
-  }
+/** A draft as its page reads on `host`, for its own customer's screen: a live one at its `address`, any other as if it went
+ *  live at `at`. A failed read throws. */
+export async function draftAsPage(a: {
+  draftId: string;
+  siteId: string;
+  host: string;
+  address: string | null;
+  at: Date;
+}): Promise<{ page: HostedPage; others: HostedListing[] } | null> {
+  const [{ data, error }, pages] = await Promise.all([
+    dbAdmin()
+      .from("drafts")
+      .select(`id, site_id, body_md, meta, grounded_fact, ${DRAFT_COLUMNS}, ${SITE_COLUMNS}, opportunities(target_query, target_ref, family, business_fit)`)
+      .eq("id", a.draftId)
+      .eq("site_id", a.siteId)
+      .limit(1),
+    livePagesForSite(a.siteId, a.host),
+  ]);
+  if (error !== null) throw new Error("draft page read failed");
+  const draft = data?.[0];
+  if (draft === undefined) return null;
+  const { target_ref: updates, family } = draft.opportunities ?? { target_ref: null, family: null };
+  // The draft's id stands in for a slug not decided yet, which nothing draws.
+  const address = a.address ?? (family === "improve" ? updates : null) ?? liveUrlOnHost({ host: a.host, slug: a.draftId });
+  const standing = pages.find((page) => page.slug === slugOf(address));
+  const at = (a.address === null ? undefined : standing?.publishedAt) ?? a.at;
+  const listing = toListing(
+    {
+      id: draft.id,
+      site_id: draft.site_id,
+      live_url: address,
+      published_at: at.toISOString(),
+      unpublished_at: null,
+      sites: draft.sites,
+      drafts: { ...draft, opportunities: { target_query: draft.opportunities?.target_query ?? "", business_fit: draft.opportunities?.business_fit ?? null } },
+    },
+    a.host
+  );
+  if (listing === null) return null;
+  const firstPublishedAt = new Date(Math.min(listing.firstPublishedAt.getTime(), standing?.firstPublishedAt.getTime() ?? Infinity));
+  return { page: wholePage({ ...listing, firstPublishedAt }, draft), others: pages.filter((other) => other !== standing) };
 }
 
 /** The draft's site and its host, since `deliver` is handed neither. No host is `null`: a destination with no hostname has

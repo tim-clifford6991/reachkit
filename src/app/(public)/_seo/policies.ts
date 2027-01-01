@@ -11,7 +11,7 @@
 // statements about ReachKit's own public routes; `(hosted)/policies.ts` is
 // a statement about a customer's site, and a merged, parameterised
 // template is one tidy-up away from serving the wrong policy on the wrong
-// host. It takes no helper from that file.
+// host. It takes no helper from that file; a customer's sitemap takes its XML from here.
 //
 // **The app policy keeps pages out of the index with `noindex`, not
 // `Disallow`.** Every public route that must not be indexed says so twice
@@ -22,8 +22,8 @@
 // The account container needs no line either — every path under it answers
 // a redirect to `/signin` without a session. The two `Disallow`s are crawl
 // rules, not index rules: every `/scans?…` filter variant canonicalises to
-// `/scans`, and fetching each one only loads the database; `/api/` is where
-// a report page's script starts a paid scan, and a crawler runs scripts.
+// `/scans`, and fetching each one only loads the database; nothing under
+// `/api/` is a page.
 //
 // **The sitemap names the indexable rows and nothing else** — no report address ever ("no sitemap
 // the product publishes lists any report address"), no `(account)` path, no `(hosted)` or preview
@@ -44,11 +44,7 @@ export function appRobotsDocument(sitemapUrl: string): string {
   return `User-agent: *\nAllow: /\nDisallow: /scans?\nDisallow: /api/\n\nSitemap: ${sitemapUrl}\n`;
 }
 
-/** The five characters XML reserves. Every entry below is composed from a
- *  closed table of static paths and one parsed origin, so none of them
- *  should carry one; escaping is not a promise about the input, it is what
- *  keeps a malformed one from producing a malformed document — the same
- *  reason `(hosted)/sitemap.xml/route.ts` escapes its own live URLs. */
+/** The five characters XML reserves, so a malformed address never makes a malformed document. */
 function xmlEscape(value: string): string {
   return value
     .replace(/&/g, "&amp;")
@@ -56,6 +52,19 @@ function xmlEscape(value: string): string {
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;")
     .replace(/'/g, "&apos;");
+}
+
+/** A sitemap of these addresses, in order; a dated one carries its `lastmod`. */
+export function sitemapDocument(pages: readonly { url: string; at?: Date }[]): string {
+  const entries = pages.map(
+    ({ url, at }) => `  <url><loc>${xmlEscape(url)}</loc>${at === undefined ? "" : `<lastmod>${at.toISOString()}</lastmod>`}</url>\n`
+  );
+  return (
+    '<?xml version="1.0" encoding="UTF-8"?>\n' +
+    '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' +
+    entries.join("") +
+    "</urlset>\n"
+  );
 }
 
 /**
@@ -67,13 +76,5 @@ function xmlEscape(value: string): string {
  * be a claim rather than a fact.
  */
 export function appSitemapDocument(origin: string): string {
-  const entries = sitemapPaths()
-    .map((path) => `  <url><loc>${xmlEscape(new URL(path, origin).toString())}</loc></url>`)
-    .join("\n");
-  return (
-    '<?xml version="1.0" encoding="UTF-8"?>\n' +
-    '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' +
-    (entries === "" ? "" : `${entries}\n`) +
-    "</urlset>\n"
-  );
+  return sitemapDocument(sitemapPaths().map((path) => ({ url: new URL(path, origin).toString() })));
 }

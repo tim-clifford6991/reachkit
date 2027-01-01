@@ -2,8 +2,7 @@
 // src/app/(public)/scan/[domain]/loading.tsx
 //
 // `/scan/{domain}` resolves an address before it can draw anything: it
-// reads the stored report, the scan in flight, the cooldown and the removal
-// list (`_address/resolve.ts`), and until that read returns the visitor has
+// reads the stored report and the removal list (`_address/resolve.ts`), and until that read returns the visitor has
 // a blank document. This is the Suspense fallback Next mounts in its place
 // (`loading.md`: "an instant loading state from the server while the
 // content of a route segment streams in").
@@ -15,10 +14,10 @@
 // as it runs*): the header row, the title, the score strip, then the free
 // page, the list, the tiles and the price on `first-screen.tsx`'s grid, as
 // daisyUI `skeleton` boxes. Boxes only: no words, each `aria-hidden`, and
-// the region announces the wait once. The address may resolve to one of the six short arms
+// the region announces the wait once. The address may resolve to one of the short arms
 // instead; the report is the arm a shared address most often is.
 //
-// **It is a screen root, and declares its arms.** The route's seven arms each declare their own
+// **It is a screen root, and declares its arms.** The route's arms each declare their own
 // `Surface` in `_address/view.tsx` rather than sharing one from the page, so the fallback that
 // stands in for them must bring its own or the document would have none (the sweep asserts exactly
 // one `[data-surface]` per document). The arms are the report's own.

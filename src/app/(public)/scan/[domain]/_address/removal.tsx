@@ -5,7 +5,7 @@
 // footer's (`_chrome/Footer.tsx`):
 //
 //   `removal.address`         the one address, written once, nowhere else
-//   `removal.line.removed`    the whole of a removed address
+//   `turn.removed`            the whole of a removed address
 //
 // **One address, from one key.** `removalAddress()` below is the single call site of
 // `removal.address` in this module, and the footer resolves the same key. The address on a live

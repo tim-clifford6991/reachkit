@@ -97,8 +97,7 @@ export function readable(row: ScoredRow, meta: Record<string, unknown>): boolean
   const at = new Date(`${row.published_day ?? row.scheduled_for}T00:00:00Z`), canonical = row.live_url ?? `https://${row.domain}/${row.id}`;
   const business = { ...identityOfRows({ domain: row.domain, profile: row.profile ?? undefined, market: row.market, removedClaims: row.removed_claims ?? [], mainSite: mainSiteOf(row.main_site) }), domain: row.domain };
   const faq = readFaq(meta), place = servesOf(business);
-  const record = { opportunityId: row.id, targetQuery: row.title ?? "", measuredOn: null, liveUrl: canonical };
-  const page: HostedPage = { publicationId: row.id, siteId: row.id, slug: row.id, title: row.title ?? "", heading: readHeading(meta), description: readDescription(meta), publisher: { name: row.domain, category: null, timeZone: "UTC" }, byline: null, offering: meta.contentType === "offering", publishedAt: at, firstPublishedAt: at, liveUrl: canonical, record, bodyMd: row.body_md, faq, grounded: null, made: null };
+  const page: HostedPage = { publicationId: row.id, siteId: row.id, slug: row.id, title: row.title ?? "", heading: readHeading(meta), description: readDescription(meta), publisher: { name: row.domain, category: null, timeZone: "UTC" }, byline: null, offering: meta.contentType === "offering", publishedAt: at, firstPublishedAt: at, liveUrl: canonical, targetQuery: row.title ?? "", bodyMd: row.body_md, faq, grounded: null, made: null };
   const resolved: Resolved = { page, canonical, others: [], business };
   const html = readingIn(() => renderToStaticMarkup(createElement(Fragment, null, createElement(ArticleHead, { resolved }), createElement(HostedArticle, { resolved }))));
   try {

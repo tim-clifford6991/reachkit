@@ -1,5 +1,5 @@
 // The six kinds of business, each with its word and icon: one vocabulary for
-// the Free scans filter and the landing's "any business" row.
+// the reports list's filter and the landing's "any business" row.
 import { Briefcase, Laptop, Store, Utensils, Video, Wrench, type LucideIcon } from "lucide-react";
 import type { CopyKey } from "@/lib/presentation/copy";
 import type { BusinessKind } from "@/lib/market/kinds";

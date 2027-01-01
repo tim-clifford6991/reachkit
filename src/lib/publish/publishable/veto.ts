@@ -13,6 +13,7 @@ import { macFor } from "@/lib/crypto/keys";
 import { addDays, mondayOf } from "@/lib/scan/weekly/week";
 import type { PlanReason } from "@/lib/opportunities/types";
 import { dbAdmin } from "@/lib/db";
+import { cutAtWord } from "@/lib/presentation/cut";
 import type { PageHold } from "@/lib/presentation/stopped";
 import { transition } from "../machine";
 import { readPublishingSettings } from "../settings";
@@ -292,11 +293,7 @@ function excerptOf(body: string | null): string | null {
     .replace(/[*_`]/g, "")
     .replace(/\s+/g, " ")
     .trim();
-  if (text === "") return null;
-  if (text.length <= EXCERPT_CHARS) return text;
-  const cut = text.slice(0, EXCERPT_CHARS);
-  const lastSpace = cut.lastIndexOf(" ");
-  return `${(lastSpace > 0 ? cut.slice(0, lastSpace) : cut).trimEnd()}…`;
+  return text === "" ? null : cutAtWord(text, EXCERPT_CHARS);
 }
 
 /** The page's title, or `null`: an empty string would draw an empty heading. */

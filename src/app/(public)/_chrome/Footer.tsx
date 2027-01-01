@@ -79,9 +79,6 @@ export function Footer(): React.JSX.Element {
 
         <nav aria-label={copy("chrome.footer.product")}>
           <div className="footer-title opacity-70">{copy("chrome.footer.product")}</div>
-          {/* The board's Product column opens with the free scan itself — the one thing on this site
-              a stranger came for, and the only column entry that was missing. Its word is the header
-              CTA's own key, not a second spelling of it. */}
           <Link href="/" className={LINK}>
             {copy("flow.site.button")}
           </Link>

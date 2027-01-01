@@ -104,12 +104,16 @@ export const INDEX_PATH = "/";
 /** Where "How to reach us" stands on a homepage. */
 export const REACH_ID = "reach";
 /** The index's address: under the homepage where there is one. */
-export const indexPathOf = (business: HostedIdentity): string => (business.own === undefined ? INDEX_PATH : GUIDES_PATH);
+export const indexPathOf = (business: HostedBusiness): string => onHost(business, business.own === undefined ? INDEX_PATH : GUIDES_PATH);
+/** A path of the customer's host: whole where the page is drawn off it. */
+const onHost = (business: HostedBusiness, path: string): string => (business.off === undefined ? path : `https://${business.off.host}${path}`);
 
 /** Who the page is drawn for: the identity, and their main site. */
 export interface HostedBusiness extends HostedIdentity {
   /** The customer's domain, which is the address of their main site. */
   domain: string;
+  /** Drawn off its own host, on the customer's draft screen: that host, and where the logo is served instead. */
+  off?: { host: string; logo: string };
 }
 
 /** The main site's home: the canonical one the scan read — after its redirects, a `www.` or a
@@ -126,7 +130,7 @@ function mainSiteName(business: HostedBusiness): string {
 }
 
 /** The kept logo from the customer's own host, or the name's first letter on a tile in no colour of ours. */
-export function Logo({ business, large = false, src = LOGO_PATH }: { business: HostedBusiness; large?: boolean; src?: string }): React.JSX.Element {
+export function Logo({ business, large = false, src = business.off?.logo ?? LOGO_PATH }: { business: HostedBusiness; large?: boolean; src?: string }): React.JSX.Element {
   return (
     <SiteMark
       domain={business.domain}
@@ -215,7 +219,7 @@ export function HostedHeader({ business, ping = false }: { business: HostedBusin
   return (
     <header className="border-base-300 border-b">
       <div className="navbar mx-auto w-full max-w-5xl gap-3 px-4">
-        <a href={INDEX_PATH} className="text-base-content flex min-h-11 min-w-0 flex-1 items-center gap-2 font-extrabold tracking-tight">
+        <a href={onHost(business, INDEX_PATH)} className="text-base-content flex min-h-11 min-w-0 flex-1 items-center gap-2 font-extrabold tracking-tight">
           <Logo business={business} />
           <span className="line-clamp-2 leading-tight">{business.name}</span>
         </a>
@@ -303,7 +307,7 @@ export function AboutCard({
   const written = author === null ? null : copy("hosted.about.author", { author: author.name });
   const { primary, quiet: offered } = actionsOf(business);
   const own = business.own;
-  const quiet: Action[] = own === undefined || !reachable(own) ? offered : [{ kind: "reach", href: `${INDEX_PATH}#${REACH_ID}`, label: copy("hosted.home.reach"), short: "", glyph: "map-pin" }];
+  const quiet: Action[] = own === undefined || !reachable(own) ? offered : [{ kind: "reach", href: onHost(business, `${INDEX_PATH}#${REACH_ID}`), label: copy("hosted.home.reach"), short: "", glyph: "map-pin" }];
   return (
     <aside className="card card-border bg-base-100 mt-10" aria-label={copy("hosted.about", { publisher: business.name })}>
       <div className="card-body flex-row flex-wrap items-center gap-4">
@@ -359,7 +363,7 @@ export function HostedFooter({ business, feed = true }: { business: HostedBusine
         )}
         {!feed ? null : (
           <span className={FOOTER_PART}>
-            <a href={FEED_PATH} className={`link link-hover gap-1.5 ${TARGET}`}>
+            <a href={onHost(business, FEED_PATH)} className={`link link-hover gap-1.5 ${TARGET}`}>
               <Glyph name="rss" />
               {copy("hosted.footer.rss")}
             </a>

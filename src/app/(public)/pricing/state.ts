@@ -6,7 +6,7 @@
 
 import { CHECKOUT_QUERY_KEY, LIMITED_MARKER, REFUSED_MARKER, SOLD_MARKER } from "@/lib/account/identity/addresses";
 
-export { CHECKOUT_QUERY_KEY, LIMITED_MARKER, REFUSED_MARKER };
+export { CHECKOUT_QUERY_KEY };
 
 export type CheckoutRefusal = typeof REFUSED_MARKER | typeof LIMITED_MARKER | typeof SOLD_MARKER;
 

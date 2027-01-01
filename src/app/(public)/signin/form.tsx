@@ -213,7 +213,7 @@ function SignInScreen(props: ScreenProps & { arrival: SignInArrival | undefined 
               ) : null}
               <p className={LEAD}>{linkOpen ? w.linkOpen : w.body}</p>
               {askForLink(w.fieldLabel, w.submit)}
-              {/* A visitor who never paid has no account: the way in is the free scan. A buyer back from checkout would read it as "pay again". */}
+              {/* A visitor who never paid has no account: the way in is the free first page. A buyer back from checkout would read it as "pay again". */}
               {afterPayment ? null : (
                 <Link href={`/#${FIELD_SECTION_ID}`} className={`link link-hover inline-flex min-h-11 items-center self-start text-sm ${QUIET}`}>
                   {w.new}

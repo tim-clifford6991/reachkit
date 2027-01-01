@@ -24,8 +24,7 @@ const ALLOW_ALL_PATH = "/";
 
 /** One directive pair per blocked member, in `AI_READER_AGENTS` order,
  *  with a blank line between records — the shape a robots.txt parser
- *  requires. Total: an empty input returns an empty array, even though
- *  `cardsOf` never reaches this function on a zero or unmeasured count. */
+ *  requires. Total: an empty input returns an empty array. */
 export function unblockLines(blocked: readonly AiReaderAgent[]): readonly string[] {
   const wanted = new Set<string>(blocked);
   const lines: string[] = [];

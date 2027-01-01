@@ -15,7 +15,7 @@ import { measuredCountryLists } from "@/lib/locale/locales";
 import { PUBLIC_ROUTE_SEO } from "../_seo/routes";
 import { staticMetadata } from "../_seo/metadata";
 import { startCheckout } from "../pricing/actions";
-import { OWN_PAGES_URL } from "../_how/facts";
+import { INDEX } from "../_chrome/own-articles";
 import { CHAPTERS, Job, JOBS, SLOTS, type JobName } from "../_how/jobs";
 import { CARD, WhatToExpect, YourPart } from "../_how/visuals";
 import { FieldCta } from "../_landing/FieldCta";
@@ -190,7 +190,7 @@ export default function HowItWorksPage(): React.JSX.Element {
             <h2 id="value-h" className={SECTION_HEADING}>
               <PriceHeading />
             </h2>
-            <PricingCard startAction={START} scanFirst={`#${START_ID}`} firstPage={false} />
+            <PricingCard startAction={START} firstStep={`#${START_ID}`} firstPage={false} />
           </div>
         </section>
 
@@ -206,12 +206,17 @@ export default function HowItWorksPage(): React.JSX.Element {
                     .map((line) => (
                       <p key={line}>{line}</p>
                     ))}
+                  {id === "any" ? (
+                    <a href="/website-setup" className="link link-primary inline-flex min-h-6 items-center self-start">
+                      {copy("website.lead")}
+                    </a>
+                  ) : null}
                 </div>
               </details>
             ))}
           </div>
           {/* Proof sits after the questions, so nothing above leads away from Start. */}
-          <a href={OWN_PAGES_URL} className="link link-primary inline-flex min-h-6 items-center self-start">
+          <a href={INDEX} className="link link-primary inline-flex min-h-6 items-center self-start">
             {copy("offer.before.own")}
           </a>
         </Section>
