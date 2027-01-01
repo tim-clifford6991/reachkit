@@ -38,52 +38,23 @@ function answering(statuses: Record<string, number | null>): AskAddress {
 
 describe("the live check at publish", () => {
   it("a page whose links all answer goes out as written, each recorded live", async () => {
-    const checked = await checkPageLinks({ markdown: BODY, domain: "example.com", at: AT, ask: answering({}) });
+    const checked = await checkPageLinks({ markdown: BODY, at: AT, ask: answering({}) });
     expect(checked.markdown).toBe(BODY);
     expect(checked.record.removed).toEqual([]);
     expect(checked.record.links.map((link) => link.status)).toEqual(["live", "live", "live", "live"]);
   });
 
-  it("a gone page of the customer's is unwrapped — the sentence stays — and a listed one leaves its line", async () => {
-    const checked = await checkPageLinks({
-      markdown: BODY,
-      domain: "example.com",
-      at: AT,
-      ask: answering({ "https://example.com/pricing": 404, "https://content.example.com/old-guide": 410 }),
-    });
-    expect(checked.markdown).toContain("Plans are on our pricing page. Rival A charges");
-    expect(checked.markdown).toContain("| Us | €49 |");
-    expect(checked.markdown).not.toContain("old guide");
-    expect(checked.markdown).toContain("- [Features](https://example.com/features)");
-    expect(checked.record.removed.map((link) => link.kind)).toEqual(["site", "site", "site"]);
-  });
-
-  it("a gone source takes its claim with it: the sentence, the table row and the sources entry", async () => {
-    const checked = await checkPageLinks({
-      markdown: BODY,
-      domain: "example.com",
-      at: AT,
-      ask: answering({ "https://rival-a.example/pricing": 404 }),
-    });
-    expect(checked.markdown).not.toContain("rival-a.example");
-    expect(checked.markdown).not.toContain("$99");
-    expect(checked.markdown).toContain("Plans are on [our pricing page](https://example.com/pricing). It also has a free tier.");
-    expect(checked.markdown).toContain("| Us | [€49](https://example.com/pricing) |");
-    expect(checked.markdown).not.toContain("## Sources");
-    expect(checked.record.removed.every((link) => link.kind === "source")).toBe(true);
-  });
-
-  it("a section whose only sentence cited a gone source goes with its heading, and its neighbours stay", async () => {
-    const gone = "Rival A charges [$99](https://rival-a.example/pricing).";
-    const markdown = `## A\n\nKept.\n\n## B\n\n:::answer\n${gone}\n:::\n\n### B1\n\n${gone}\n\n## C\n\nKept too.\n`;
-    const checked = await checkPageLinks({ markdown, domain: "example.com", at: AT, ask: answering({ "https://rival-a.example/pricing": 404 }) });
-    expect(checked.markdown).toBe("## A\n\nKept.\n\n## C\n\nKept too.\n");
+  it("a gone link is unwrapped, outside or the customer's own, and every sentence, row, list line and source stays", async () => {
+    const gone = ["https://rival-a.example/pricing", "https://content.example.com/old-guide"], titled = '[the plan](https://rival-a.example/pricing "Plans"), <https://rival-a.example/pricing>.\n';
+    const checked = await checkPageLinks({ markdown: BODY + titled, at: AT, ask: answering({ [gone[0]!]: 404, [gone[1]!]: 410 }) });
+    const words = (BODY + titled).replace(/\[([^\]]+)\]\((?:https:\/\/rival-a|https:\/\/content)[^)]*\)/g, "$1").replace(/[<>]/g, "");
+    expect(checked.markdown).toBe(words);
+    expect(checked.record.removed.map((link) => link.text)).toEqual(["$99 a month", "$99", "Our old guide", "Rival A pricing", "the plan", gone[0]]);
   });
 
   it("a timeout, a bot wall and a server error are not gone: the link stays, recorded unchecked", async () => {
     const checked = await checkPageLinks({
       markdown: BODY,
-      domain: "example.com",
       at: AT,
       ask: answering({ "https://rival-a.example/pricing": 403, "https://example.com/pricing": null, "https://example.com/features": 503 }),
     });

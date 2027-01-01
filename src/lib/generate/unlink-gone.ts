@@ -90,7 +90,7 @@ async function unlinkPage(a: { siteId: string; domain: string; url: string; now:
   const meta = (live.draft.meta ?? {}) as Record<string, unknown>, body = live.draft.body_md ?? "";
   if (a.holdAt({ meta, transitions: live.draft.transitions, url: a.url }) !== null) return skip("held");
   if (a.waiting.has(live.draft.id) || (await waitingVersion(a.siteId, live.draft.id)) !== null || (await setsHeld(a.siteId, live.draft.opportunity_id)).open) return skip("waiting");
-  const { markdown: body_md, removed } = withoutGoneLinks(body, { domain: a.domain, gone: a.gone });
+  const { markdown: body_md, removed } = withoutGoneLinks(body, a.gone);
   if (removed.length === 0) return null;
   const opportunity = await opportunityById(live.draft.opportunity_id);
   if (opportunity === null) return skip("no_topic");

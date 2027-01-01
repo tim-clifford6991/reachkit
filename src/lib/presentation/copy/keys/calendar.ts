@@ -148,7 +148,6 @@ export const CALENDAR_COPY = Object.freeze({
   "calendar.day.writing.line": "Being written now, started {time}",
   "calendar.day.merged.line": "We moved this page into “{title}”, and its old link leads there. Nothing is needed from you.",
   "calendar.day.moved-address.line": "We gave “{title}” a new address, and its old link leads there. Nothing is needed from you.",
-  "calendar.day.restored.line": "It did worse on Google, so we undid this update on {day}. Your earlier version is live at the same address.",
   "calendar.day.withdrawn.line": "We took this page down on {day}. Nothing is needed from you.",
   "calendar.day.held.line": "This page was held back, so it did not go live on its day.",
   // The week's pages by type, in This Week's head.

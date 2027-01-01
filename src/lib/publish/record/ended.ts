@@ -4,24 +4,21 @@ import { ADDRESS_COLUMNS, toAddressRow } from "../destinations/hosted/answer";
 import { addressOf, slugOf } from "../destinations/hosted/moved";
 import type { State, TransitionRecord } from "../types";
 
-/** The reason older records hold for a version the system undid; nothing writes it any more. */
-const RESTORE_EARNING = "restore:earning";
-
 /** `into` is the live page the address leads to; `version` is another version live at the same address. */
-export type PageEnd = { at: Date } & ({ kind: "stopped" | "withdrawn" } | { kind: "merged" | "moved" | "restored" | "version"; into: { title: string | null; url: string } });
+export type PageEnd = { at: Date } & ({ kind: "stopped" | "withdrawn" } | { kind: "merged" | "moved" | "version"; into: { title: string | null; url: string } });
 interface Ending { draftId: string; state: State; transitions: unknown; publicationId: string | null }
 
 /** How each page that left its day ended; one the system stopped before it was live has none. */
 export async function endsOf(siteId: string, pages: readonly Ending[]): Promise<ReadonlyMap<string, PageEnd>> {
   const ends = new Map<string, PageEnd>();
-  const down: { page: Ending; at: Date; reason: string | undefined }[] = [];
+  const down: { page: Ending; at: Date }[] = [];
   for (const page of pages) {
     const last = page.state !== "skipped" && page.state !== "unpublished" ? undefined : (Array.isArray(page.transitions) ? (page.transitions as Partial<TransitionRecord>[]) : []).filter((move) => move?.to === page.state).at(-1);
     if (last?.at === undefined) continue;
     const at = new Date(last.at);
     // A merge the customer approved carries their name, and is no stop of theirs.
     if (last.actor?.kind === "customer" && last.reason !== "moved") ends.set(page.draftId, { kind: "stopped", at });
-    else if (page.state === "unpublished") down.push({ page, at, reason: last.reason });
+    else if (page.state === "unpublished") down.push({ page, at });
   }
   if (down.length === 0) return ends;
   const { data, error } = await dbAdmin().from("publications").select(ADDRESS_COLUMNS).eq("site_id", siteId).eq("destination", "hosted").order("published_at", { ascending: false });
@@ -33,10 +30,9 @@ export async function endsOf(siteId: string, pages: readonly Ending[]): Promise<
     return { ...end, own, state: address?.state, to: address?.state === "live" || address?.state === "moved" ? rows.find((row) => row.id === address.publicationId) : undefined };
   });
   const titles = await dbAdmin().from("publications").select("id, drafts(title)").in("id", led.flatMap((end) => end.to?.id ?? []));
-  for (const { page, at, reason, own, state, to } of led) {
-    const undone = reason === RESTORE_EARNING && (to?.published_at ?? "") < (own?.published_at ?? "");
+  for (const { page, at, own, state, to } of led) {
     const into = { title: titles.data?.find((row) => row.id === to?.id)?.drafts?.title ?? null, url: to?.live_url ?? "" };
-    ends.set(page.draftId, to === undefined ? { kind: "withdrawn", at } : { kind: state === "live" ? (undone ? "restored" : "version") : own?.merged_into != null ? "merged" : "moved", at, into });
+    ends.set(page.draftId, to === undefined ? { kind: "withdrawn", at } : { kind: state === "live" ? "version" : own?.merged_into != null ? "merged" : "moved", at, into });
   }
   return ends;
 }
