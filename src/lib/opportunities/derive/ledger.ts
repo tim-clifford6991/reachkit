@@ -21,12 +21,13 @@ export interface SupplyLedger {
   priced?: number | "unmeasured";
 }
 
-/** The ledger's class of a topic: an answer that gave a rival and not the site, where buyers were seen asking it, the rival page an answer cited, a search the judgement asked for, else its own source. */
-export function ledgerSourceOf(topic: { source?: TopicSource | null; asked?: unknown; cited?: unknown; written?: boolean }): LedgerSource {
+/** The ledger's class of a topic: an answer that gave a rival and not the site, where buyers were seen asking it, the rival page an answer cited, a search the judgement asked for, one Google already shows the website for, else its own source. */
+export function ledgerSourceOf(topic: { source?: TopicSource | null; asked?: unknown; cited?: unknown; written?: boolean; shown?: unknown }): LedgerSource {
   if (topic.source === "ai_gap") return "ai_gap";
   if (topic.cited !== undefined) return "cited";
   if (topic.asked !== undefined) return "asked";
   if (topic.written === true) return "written";
+  if (topic.shown !== undefined) return "earned";
   return topic.source ?? "category";
 }
 

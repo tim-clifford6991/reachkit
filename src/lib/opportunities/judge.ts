@@ -135,8 +135,8 @@ function inputOf(g: Gathered): Record<string, unknown> & { task: string } {
     ...(place === undefined ? {} : { place: { name: place.name, ...(region === undefined ? {} : { region }), country: COUNTRIES[locale.country].location } }),
     pages: g.taken.map(({ title, search, opens, doing, refused }, p) => ({ p, title, search, opens, doing, refused })),
     topics: g.topics.map((o, i) => {
-      const evidence = o.evidence, search = o.targetQuery!, volume = measuredVolume(o.volume) ?? 0, news = newsOf(o), ranks = (g.ranks.get(queryKey(search)) ?? []).slice(0, 3), we = at.get(queryKey(search));
-      const after = place === undefined ? "" : afterPlace(search, place, locale.country), write = evidence.family === "write" ? evidence : null;
+      const evidence = o.evidence, search = o.targetQuery!, volume = measuredVolume(o.volume) ?? 0, news = newsOf(o), ranks = (g.ranks.get(queryKey(search)) ?? []).slice(0, 3), write = evidence.family === "write" ? evidence : null, we = at.get(queryKey(search)) ?? (write?.shown === undefined ? undefined : Math.round(write.shown.place));
+      const after = place === undefined ? "" : afterPlace(search, place, locale.country);
       return {
         i, search,
         ...(volume > 0 ? { searches: volume } : {}),

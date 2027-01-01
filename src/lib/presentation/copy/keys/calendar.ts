@@ -119,6 +119,8 @@ export const CALENDAR_COPY = Object.freeze({
   "calendar.reason.fit": "A close fit for what your business offers.",
   "calendar.reason.fit.helps": "What your business offers helps with this search.",
   "calendar.reason.fit-fact": "Your site says: “{passage}”. This page builds on it.",
+  // Where the founder's own Search Console holds the search.
+  "calendar.reason.shown": "Google already shows your website for this search.",
   "calendar.day.stopped.line": "Stopped by you on {day}. Other days are not affected.",
   // A past day's stored reason, one sentence per ending (`src/lib/publish/daily/day-reason.ts`).
   "calendar.day.reason.unsupported": "No page this day: it made a claim we could not prove from a source.",

@@ -241,6 +241,10 @@ export const SETUP_COPY = Object.freeze({
   "setup.connect.week.2": "After your first page, each goes live at {time} on its day, by itself.",
   "setup.connect.week.3": "You can edit or stop any page first. You never have to.",
 
+  // The optional card under the week's: a row a Google connection, whose Connect opens Settings' own dialog.
+  "setup.google.title": "Already on Google?",
+  "setup.google.optional": "This is optional, and your pages don’t wait for it. You can connect later in Settings › Market.",
+
   // SPEC §6: the site step's one question — where the site's buyers are and the language they
   // search in, filled with what was read of the site.
   "setup.locale.label": "Where your buyers are",

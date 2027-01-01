@@ -1,12 +1,14 @@
 // SPEC §6 *Where topics come from*: every search the pass could write a page for, pruned of what no page may answer, priced, and
 // stored unjudged for the week's one judgement (`judge.ts`). Nothing here says what a topic is worth.
 // An empty `created` is a success with counts, never a throw: the counters tell "supply ran out" from "unreadable".
-import { ASKED_TOPICS, PRICED_SEARCH, TOPIC_JUDGE } from "@/lib/config/constants";
+import { ASKED_TOPICS, EARNING, FIRST_PAGE_PLACES, PRICED_SEARCH, TOPIC_JUDGE } from "@/lib/config/constants";
 import type { CostContext } from "@/lib/costs";
 import { SHAPES } from "@/lib/locale/language";
 import type { Locale } from "@/lib/locale/locales";
 import { siteLocale } from "@/lib/locale/site";
+import type { ShownSearch } from "@/lib/google/connection";
 import { competitorWins } from "@/lib/market/competitor-wins";
+import { footprintRows } from "@/lib/market/footprint";
 import { ownSearched } from "@/lib/market/infer/demand";
 import type { MarketConclusion } from "@/lib/market/infer/types";
 import { brandOf } from "@/lib/market/questions/select";
@@ -53,6 +55,8 @@ export interface DeriveInput {
   rivalRows?: ReadonlyMap<string, readonly RankedRow[]>;
   /** The customer questions shown beside the free page the site was bought from; absent, it has none. */
   shown?: readonly string[];
+  /** The searches the founder's own Search Console shows the website for; absent reads as none read. */
+  onGoogle?: readonly ShownSearch[];
 }
 
 export interface DeriveOutcome {
@@ -147,7 +151,10 @@ export async function deriveOpportunities(c: CostContext, a: DeriveInput): Promi
   const searchRivals = report.rivals.kind === "measured" ? report.rivals.value.map((rival) => rival.domain) : [];
   const max = Math.max(0, TOPIC_JUDGE.gathered - mine.length);
   const gaps = competitorWins({ section: answers, competitors: [...business, ...searchRivals], ranked: a.rivalRows ?? new Map(), report, asked: everyAsked, taken: [...known], market, ...named, max });
-  const topics = [...gaps, ...proposedTopics({ report, market, taken: [...known, ...gaps.map((gap) => gap.query)], ownRanked, max: max - gaps.length, comparisons, written, language: locale.language, asked })];
+  // One its own page already holds on the first page needs no second page.
+  const offeredByGoogle = (a.onGoogle ?? []).filter((search) => search.impressions >= EARNING.offered.impressions && search.position > FIRST_PAGE_PLACES);
+  const shown = offeredByGoogle.length === 0 ? [] : footprintRows({ report, market, readings: [], shown: offeredByGoogle }).filter((row) => row.from === "console" && row.onMarket && !row.branded);
+  const topics = [...gaps, ...proposedTopics({ report, market, taken: [...known, ...gaps.map((gap) => gap.query)], ownRanked, max: max - gaps.length, comparisons, written, language: locale.language, asked, shown })];
   const sourceFor = (row: Pick<Candidate, "targetQuery" | "source">) => row.source ?? sourceOf(row.targetQuery ?? "", { brands, products: Object.keys(market?.demand?.brands ?? {}) });
   const classes = new Map<string, LedgerSource>(), writtenKeys = new Set(written.map(queryKey));
   const classed = (topic: Parameters<typeof ledgerSourceOf>[0], query: string | null): LedgerSource => {

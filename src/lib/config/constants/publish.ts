@@ -154,6 +154,9 @@ export const GSC_INSPECT = Object.freeze({ atOnce: 5, askMs: 200_000 } as const)
  *  which a sum over four weeks absorbs. */
 export const SEARCH_READING_WINDOW_D = 28 as const;
 
+/** A founder's own Search Console: how long a sign-in may take, the page × query rows asked of one property, and the searches kept. */
+export const GOOGLE_CONNECTION = Object.freeze({ attemptMs: 15 * 60_000, rows: 5000, kept: 200 } as const);
+
 /** The dates up to and including the reading's own in which Search Console must have shown a page for its own search before its
  *  place is this week's. Google's newest 2–3 are still filling. */
 export const SEARCH_SHOWN_LATELY_D = 7 as const;

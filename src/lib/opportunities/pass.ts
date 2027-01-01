@@ -63,8 +63,10 @@ export async function deriveForPass(
   const { report } = a, searchRivals = report.rivals.kind === "measured" ? report.rivals.value.map((rival) => rival.domain) : [];
   const rivalRows = await a.rivalRows?.([...(market?.rivals.map((rival) => rival.domain) ?? []), ...competitors, ...searchRivals]).catch(() => undefined);
 
+  const onGoogle = await import("@/lib/google/connection").then(({ shownSearches }) => shownSearches(a.siteId)).catch(() => []);
+
   // One derivation over fixed measurements; a pass with no money left spends none.
-  const derived = c.capHit() ? null : await deriveOpportunities(c, { siteId: a.siteId, scanId: report.scanId, report, ownRanked: report.ownRanked, rankedCounts: rankedCountsOf(report), inventory, market, competitors, ...(a.tier === "weekly" ? {} : { shown: await shownBeside(a.siteId) }), ...(rivalRows === undefined ? {} : { rivalRows }) });
+  const derived = c.capHit() ? null : await deriveOpportunities(c, { siteId: a.siteId, scanId: report.scanId, report, ownRanked: report.ownRanked, rankedCounts: rankedCountsOf(report), inventory, market, competitors, onGoogle, ...(a.tier === "weekly" ? {} : { shown: await shownBeside(a.siteId) }), ...(rivalRows === undefined ? {} : { rivalRows }) });
   // A deep pass changed what the site holds, so its next evening commits the week again.
   if (a.tier === "deep") await store.commitPlan(a.siteId, []);
   const added = derived?.created.length ?? 0;

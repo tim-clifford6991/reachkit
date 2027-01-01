@@ -50,6 +50,8 @@ export function MarketPanel(p: {
   serves: readonly string[] | null;
   /** Whether the website is the homepage we keep: its name is not changed here, and nothing was read from it. */
   ours: boolean;
+  /** The Google connection's line; absent where it is closed. */
+  google?: React.ReactNode;
   words: BusinessWords;
 }): React.JSX.Element {
   const w = p.words;
@@ -72,6 +74,7 @@ export function MarketPanel(p: {
           {business.domain === "" ? null : (
             <SettingLine label={w["settings.market.domain"]} value={{ kind: "address", text: business.domain }} testId="business-domain" action={p.ours ? null : <DomainDialog domain={business.domain} words={w} />} />
           )}
+          {p.google}
           {business.lines.map((line) => (
             <Fragment key={line.id}>
               <SettingLine label={line.label} value={line.value} testId={`business-${line.id}`} action={action(line)} />
