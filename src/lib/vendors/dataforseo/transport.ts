@@ -9,7 +9,7 @@
 // queue (BUILD §6.4 "everything scheduled = standard queue") adds `sendGet` for `task_get`.
 import { env } from "@/lib/config/env";
 import { VENDOR } from "@/lib/config/constants";
-import { COUNTRIES, localeOf, type Locale } from "@/lib/locale/locales";
+import { COUNTRIES, localeOf, measuredPair, type Locale } from "@/lib/locale/locales";
 
 const DATAFORSEO_BASE_URL = "https://api.dataforseo.com";
 
@@ -50,6 +50,9 @@ const NO_LOCALE_PATH_PREFIXES = ["/v3/on_page/"] as const;
  * alone and the ChatGPT scraper is asked by country, so on every other family a place's read is
  * made in its country. */
 const PLACE_PATH_PREFIXES = ["/v3/serp/google/organic/", "/v3/serp/google/ai_mode/"] as const;
+
+/** Labs holds a country's rankings and volumes in the country's own language alone, whatever language the site's pages are in. */
+const VOLUME_PATH_PREFIX = "/v3/dataforseo_labs/";
 
 /** The vendor's name for where a read is made: the place's own where the
  *  site serves one, the vendor lists it and the path is read by city; else
@@ -102,6 +105,9 @@ export function localeCacheKey(locale: Locale): string {
   return `${COUNTRIES[locale.country].location}|${locale.language}`;
 }
 
+/** The same for a read of volumes: one country's are bought once, for its sites in either language. */
+export const volumeCacheKey = (locale: Locale): string => localeCacheKey(measuredPair(locale.country));
+
 export interface DataForSeoRequest {
   url: string;
   method: "POST";
@@ -133,7 +139,7 @@ export function buildRequest(spec: DataForSeoRequestSpec): DataForSeoRequest {
     const locale = spec.locale === null ? null : localeOf(spec.locale.country, spec.locale.language);
     if (locale === null) throw new Error(`dataforseo: ${spec.path} was asked for in a locale that is not on the list`);
     task.location_name = locationName(spec.path, { ...locale, ...(spec.locale?.place === undefined ? {} : { place: spec.locale.place }) });
-    task.language_code = locale.language;
+    task.language_code = spec.path.startsWith(VOLUME_PATH_PREFIX) ? measuredPair(locale.country).language : locale.language;
   }
   if (DEPTH_PATH_PREFIXES.some((prefix) => spec.path.startsWith(prefix))) task.depth = spec.depth ?? VENDOR.serpDepth;
 

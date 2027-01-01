@@ -8,7 +8,7 @@
 //
 // Pure: no fetch, no model call, no clock.
 import { LISTING_LEAD, LISTING_MIN_ROWS } from "@/lib/config/constants";
-import { COUNTRIES, isCountry, type Country, type Locale } from "./locales";
+import { COUNTRIES, isCountry, measuredPair, type Country, type Locale } from "./locales";
 import { countryOfCurrency, countryOfDomain, countryOfPhone, countryOfPostcode } from "./read";
 import { hostOf } from "@/lib/host";
 import { escapeRegExp } from "@/lib/regexp";
@@ -53,5 +53,5 @@ export function listingLocaleOf(rows: readonly { url: string; title?: string; de
   if (first === undefined || first[1] < LISTING_MIN_ROWS) return null;
   if (second !== undefined && first[1] < LISTING_LEAD * second[1]) return null;
   const country = first[0];
-  return isCountry(country) ? { country, language: COUNTRIES[country].language } : null;
+  return isCountry(country) ? measuredPair(country) : null;
 }

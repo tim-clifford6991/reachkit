@@ -263,7 +263,8 @@ export function readLocaleSignals(a: { domain: string; html: string | null }): L
     inLanguage(countryOfAddress(text)) ??
     (langHolds ? lang.country : null) ??
     inLanguage(countryOfCurrency(text));
-  return { country, language };
+  const tagOnly = language !== null && !declared?.language && written === null;
+  return { country, language, ...(tagOnly ? { tagOnly } : {}) };
 }
 
 /** The supported locale a site is measured in, read from its address and

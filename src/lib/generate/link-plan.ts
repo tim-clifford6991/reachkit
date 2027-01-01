@@ -89,7 +89,9 @@ interface Known {
   links: Map<string, string[]>;
 }
 
-function knownOf(pages: readonly OwnLivePage[], language: Language): Known[] {
+const languageOf = (page: OwnLivePage): Language => page.language ?? "en";
+
+function knownOf(pages: readonly OwnLivePage[]): Known[] {
   const keys = new Set(pages.map((page) => addressKey(page.url)));
   return pages.map((page) => {
     const key = addressKey(page.url), search = page.row.targetQuery ?? "", title = (page.title ?? "").trim() || search;
@@ -98,16 +100,16 @@ function knownOf(pages: readonly OwnLivePage[], language: Language): Known[] {
       const link = addressKey(href!);
       if (link !== key && keys.has(link)) links.set(link, [...(links.get(link) ?? []), label!.toLowerCase()]);
     }
-    return { page, key, title, subject: subjectOf(search, language), links };
+    return { page, key, title, subject: subjectOf(search, languageOf(page)), links };
   });
 }
 
 /** How near two pages are in meaning: the angle between their words, each weighed by how often the page says it and how
  *  few of the site's pages do. */
-function nearness(pages: readonly OwnLivePage[], language: Language): (from: OwnLivePage, to: OwnLivePage) => number {
-  const { stem, stopWords } = languagePack(language), counted = new Map<OwnLivePage, Map<string, number>>(), carriers = new Map<string, number>();
+function nearness(pages: readonly OwnLivePage[]): (from: OwnLivePage, to: OwnLivePage) => number {
+  const counted = new Map<OwnLivePage, Map<string, number>>(), carriers = new Map<string, number>();
   for (const page of pages) {
-    const counts = new Map<string, number>(), text = `${`${page.title ?? ""} ${page.row.targetQuery ?? ""} `.repeat(3)}${renderOf(page.markdown ?? "")}`;
+    const { stem, stopWords } = languagePack(languageOf(page)), counts = new Map<string, number>(), text = `${`${page.title ?? ""} ${page.row.targetQuery ?? ""} `.repeat(3)}${renderOf(page.markdown ?? "")}`;
     for (const word of text.toLowerCase().match(WORD_RE) ?? []) if (!stopWords.has(word)) counts.set(stem(word), (counts.get(stem(word)) ?? 0) + 1);
     for (const word of counts.keys()) carriers.set(word, (carriers.get(word) ?? 0) + 1);
     counted.set(page, counts);
@@ -122,28 +124,28 @@ function nearness(pages: readonly OwnLivePage[], language: Language): (from: Own
 
 const labelsIn = (known: readonly Known[], key: string): Set<string> => new Set(known.flatMap((each) => each.links.get(key) ?? []));
 
-const listedIn = (markdown: string, link: { url: string; title: string }, language: Language) => withListed(markdown, copyIn(language, "body.related.lead"), { url: link.url, label: link.title });
+const listedIn = (page: OwnLivePage, link: { url: string; title: string }) => withListed(page.markdown ?? "", copyIn(languageOf(page), "body.related.lead"), { url: link.url, label: link.title });
 
 /** `source`'s body with one link to the live page at `link`, and the words added: on words that already name it, else as a
  *  line of its See also list; `null` where neither can take it. */
-export function withLink(pages: readonly OwnLivePage[], source: OwnLivePage, link: { url: string; title: string }, language: Language): { markdown: string; added: string } | null {
-  const known = knownOf(pages, language), key = addressKey(link.url), target = known.find((each) => each.key === key), body = source.markdown ?? "";
-  const named = target === undefined ? null : mentionIn(known, source, target, labelsIn(known, key), language);
-  if (named === null) return listedIn(body, link, language);
+export function withLink(pages: readonly OwnLivePage[], source: OwnLivePage, link: { url: string; title: string }): { markdown: string; added: string } | null {
+  const known = knownOf(pages), key = addressKey(link.url), target = known.find((each) => each.key === key), body = source.markdown ?? "";
+  const named = target === undefined ? null : mentionIn(known, source, target, labelsIn(known, key));
+  if (named === null) return listedIn(source, link);
   const added = `[${body.slice(named.from, named.to)}](${link.url})`;
   return { markdown: `${body.slice(0, named.from)}${added}${body.slice(named.to)}`, added };
 }
 
-function mentionIn(known: readonly Known[], source: OwnLivePage, target: Known, used: ReadonlySet<string>, language: Language): Named | null {
+function mentionIn(known: readonly Known[], source: OwnLivePage, target: Known, used: ReadonlySet<string>): Named | null {
   if (target.subject.length === 0) return null;
   const longer = known.filter((each) => each !== target && target.subject.every((word) => each.subject.some((other) => sameWord(other, word)))).flatMap((each) => each.subject.filter((word) => !target.subject.some((own) => sameWord(own, word))));
-  return namedIn(source.markdown ?? "", { subject: target.subject, longer, used, language });
+  return namedIn(source.markdown ?? "", { subject: target.subject, longer, used, language: languageOf(source) });
 }
 
 /** The links one run adds. `busy` holds each page with an update open and the page that update links, `tried` the `from>to` pairs a run ended without a link. */
-export function linkPlan(pages: readonly OwnLivePage[], a: { at: Date; language: Language; busy: ReadonlyMap<string, string | null>; tried: ReadonlySet<string> }): Candidate[] {
-  const known = knownOf(pages, a.language), plan: Candidate[] = [], spent = new Set(a.busy.keys()), awaited = new Set(a.busy.values());
-  const near = nearness(pages, a.language);
+export function linkPlan(pages: readonly OwnLivePage[], a: { at: Date; busy: ReadonlyMap<string, string | null>; tried: ReadonlySet<string> }): Candidate[] {
+  const known = knownOf(pages), plan: Candidate[] = [], spent = new Set(a.busy.keys()), awaited = new Set(a.busy.values());
+  const near = nearness(pages);
   const linksIn = new Map(known.map((to) => [to, known.filter((from) => from.links.has(to.key)).length]));
   for (const to of [...known].sort((x, y) => linksIn.get(x)! - linksIn.get(y)! || y.page.publishedAt.getTime() - x.page.publishedAt.getTime())) {
     if (plan.length >= LINK_BACKS_A_RUN) break;
@@ -155,7 +157,7 @@ export function linkPlan(pages: readonly OwnLivePage[], a: { at: Date; language:
       .map((each) => ({ each, near: near(each.page, to.page) }))
       .filter((each) => each.near >= NEAR_MIN)
       .sort((x, y) => y.near - x.near);
-    const source = from.slice(0, MENTION_PAGES).find(({ each }) => mentionIn(known, each.page, to, used, a.language) !== null) ?? (linksIn.get(to)! < CROSS_LINKS.BACK_PAGES_MAX ? from.find(({ each }) => listedIn(each.page.markdown ?? "", { url: to.page.url, title: to.title }, a.language) !== null) : undefined);
+    const source = from.slice(0, MENTION_PAGES).find(({ each }) => mentionIn(known, each.page, to, used) !== null) ?? (linksIn.get(to)! < CROSS_LINKS.BACK_PAGES_MAX ? from.find(({ each }) => listedIn(each.page, { url: to.page.url, title: to.title }) !== null) : undefined);
     if (source === undefined) continue;
     spent.add(source.each.key);
     plan.push(refreshOfPage(source.each.page, "link", a.at, { url: to.page.url, title: to.title }));

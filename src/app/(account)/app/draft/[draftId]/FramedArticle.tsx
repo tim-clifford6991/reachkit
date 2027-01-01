@@ -12,7 +12,7 @@ import type { DraftView } from "./model";
 export async function FramedArticle({ view }: { view: DraftView }): Promise<React.JSX.Element | null> {
   const { siteId, domain } = await requireSetUpAccount();
   const host = (await hostedHostFor(siteId))?.hostname ?? hostFor({ label: null, domain });
-  const [drawn, business, row] = await Promise.all([
+  const [drawn, row] = await Promise.all([
     draftAsPage({
       draftId: view.draftId,
       siteId,
@@ -21,10 +21,11 @@ export async function FramedArticle({ view }: { view: DraftView }): Promise<Reac
       // Dated the day it went live, else the day it is to, else today.
       at: view.live?.since ?? view.doNothing.publishesAt ?? now(),
     }),
-    businessOf({ siteId, domain, host }),
     hostedAnswerRow(host),
   ]);
   if (drawn === null) return null;
+  // Read in the page's own language, as its readers get it, whatever its site's is now.
+  const business = await businessOf({ siteId, domain, host }, drawn.page.locale);
   return (
     <HostedArticle
       framed

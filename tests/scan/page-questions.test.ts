@@ -65,6 +65,7 @@ function publication(a: {
   n: number;
   search?: string | null;
   acceptance?: unknown;
+  locale?: unknown;
   unpublishedAt?: string | null;
   liveUrl?: string | null;
 }): Record<string, unknown> {
@@ -73,6 +74,7 @@ function publication(a: {
     live_url: a.liveUrl === undefined ? `https://content.example.com/page-${a.n}` : a.liveUrl,
     unpublished_at: a.unpublishedAt ?? null,
     drafts: {
+      locale: a.locale,
       opportunities:
         a.search === null
           ? null
@@ -107,6 +109,13 @@ describe("the candidates — §9's live pages, each with its own question", () =
     expect(candidate?.question).toBe(templateQuestion("best crm for small teams"));
     // A bare search stays as buyers type it, and one that already asks reads as the question it is.
     expect(["ai tool seo", "do to do list app", "how much does seo cost"].map((search) => templateQuestion(search))).toEqual(["ai tool seo", "do to do list app", "How much does seo cost?"]);
+  });
+
+  it("words a German page's question in German", async () => {
+    db.answer = () => ({ data: [publication({ n: 2, search: "was kostet ein klempner", locale: { country: "DE", language: "de" } })], error: null });
+    const [candidate] = await pageQuestionCandidates({ siteId: SITE_ID, ownRankedRows: [] });
+    expect([candidate?.question, candidate?.search]).toEqual([templateQuestion("was kostet ein klempner", "de"), "was kostet ein klempner"]);
+    expect(candidate?.question).toMatch(/\?$/);
   });
 
   it("carries the place each target search holds, from the rows the pass already bought", async () => {

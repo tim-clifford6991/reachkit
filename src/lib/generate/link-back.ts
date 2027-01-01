@@ -3,8 +3,7 @@
 // version enters review undated, as a fact's correction does.
 import { LINK_BACKS_A_RUN } from "@/lib/config/constants";
 import { setsHeld } from "@/lib/fact-changes/store";
-import type { Language } from "@/lib/locale/locales";
-import { writingLocale } from "@/lib/locale/site";
+import { measuredLocale } from "@/lib/locale/locales";
 import { opportunityById } from "@/lib/opportunities";
 import { pastRefreshFloor } from "@/lib/opportunities/derive/known";
 import { persist } from "@/lib/opportunities/derive/persist";
@@ -27,14 +26,14 @@ const BY: Actor = { kind: "system", job: "draft/links" };
  *  later run; a pair ended without a link rests for §6's floor. */
 export async function addLinkBacks(a: { siteId: string; now: Date }): Promise<string[]> {
   const store = generateStore(), opportunities = opportunityStore();
-  const [pages, locale] = await Promise.all([opportunities.refreshPages(a.siteId), writingLocale(a.siteId)]);
+  const pages = await opportunities.refreshPages(a.siteId);
   // An update whose version is live is finished; a queued one would hold the page's one open place forever.
   for (const { row } of pages) if (row.status === "queued" && isOwnRefresh(row)) await opportunities.markDone(row.id);
   const held = (await opportunities.clusterable(a.siteId)).filter((row) => row.type === "refresh_page").map(readOpportunity);
   const waiting = held.filter((row) => row.status === "open" || row.status === "queued").filter((row) => !pages.some((page) => page.row.id === row.id));
   const linkOf = (row: Opportunity): string | null => (linkBackOf(row) === null ? null : addressKey(linkBackOf(row)!.url));
   const tried = held.flatMap((row) => (linkOf(row) === null || pastRefreshFloor(row.createdAt, a.now) ? [] : [`${addressKey(row.targetRef)}>${linkOf(row)}`]));
-  const { created } = await persist({ candidates: linkPlan(pages, { at: a.now, language: locale.language, busy: new Map(waiting.map((row) => [addressKey(row.targetRef), linkOf(row)])), tried: new Set(tried) }) });
+  const { created } = await persist({ candidates: linkPlan(pages, { at: a.now, busy: new Map(waiting.map((row) => [addressKey(row.targetRef), linkOf(row)])), tried: new Set(tried) }) });
   const rows = [...waiting.filter((row) => linkBackOf(row) !== null), ...created];
   if (rows.length === 0) return [];
   const [site, report, holdAt] = await Promise.all([store.siteFacts(a.siteId), store.latestReport(a.siteId), holdsOf(a.siteId)]);
@@ -42,7 +41,7 @@ export async function addLinkBacks(a: { siteId: string; now: Date }): Promise<st
   const sets = await siteSets(a.siteId, site, report);
   const entered: string[] = [];
   for (const row of rows.slice(0, LINK_BACKS_A_RUN)) {
-    const draftId = await addLink({ ...a, row, pages, language: locale.language, holdAt, sets }).catch((error: unknown) => (log(a.siteId, row, error instanceof Error ? error.message : "error"), null));
+    const draftId = await addLink({ ...a, row, pages, holdAt, sets }).catch((error: unknown) => (log(a.siteId, row, error instanceof Error ? error.message : "error"), null));
     if (draftId !== null) entered.push(draftId);
   }
   return entered;
@@ -50,7 +49,7 @@ export async function addLinkBacks(a: { siteId: string; now: Date }): Promise<st
 
 const log = (siteId: string, row: Opportunity, why: string): void => console.log(JSON.stringify({ event: "link_not_added", siteId, opportunityId: row.id, url: row.targetRef, why }));
 
-async function addLink(a: { siteId: string; now: Date; row: Opportunity; pages: readonly OwnLivePage[]; language: Language; holdAt: Awaited<ReturnType<typeof holdsOf>>; sets: Omit<RecheckWorld, "opportunity" | "now"> }): Promise<string | null> {
+async function addLink(a: { siteId: string; now: Date; row: Opportunity; pages: readonly OwnLivePage[]; holdAt: Awaited<ReturnType<typeof holdsOf>>; sets: Omit<RecheckWorld, "opportunity" | "now"> }): Promise<string | null> {
   const store = generateStore(), opportunities = opportunityStore(), url = a.row.targetRef, link = linkBackOf(a.row)!;
   const ended = async (why: string): Promise<null> => (log(a.siteId, a.row, why), await opportunities.markDone(a.row.id), null);
   const [live, newer] = await Promise.all([store.liveVersionAt(a.siteId, url), store.liveVersionAt(a.siteId, link.url)]);
@@ -71,7 +70,7 @@ async function addLink(a: { siteId: string; now: Date; row: Opportunity; pages: 
   if ((await setsHeld(a.siteId, live.draft.opportunity_id)).open) return null;
   const opportunity = await opportunityById(live.draft.opportunity_id);
   if (opportunity === null) return ended("no_topic");
-  const linked = withLink(a.pages, { url, publishedAt: live.publishedAt, row: a.row, markdown: body }, link, a.language);
+  const linked = withLink(a.pages, { url, publishedAt: live.publishedAt, row: a.row, markdown: body, language: measuredLocale(meta.pack ?? {}).language }, link);
   if (linked === null) return ended("no_room");
   const judged = await versionAt0(live.draft, body, linked.markdown, { ...a.sets, opportunity, now: a.now });
   if ("reason" in judged) return ended(judged.reason);

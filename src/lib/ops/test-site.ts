@@ -7,7 +7,7 @@ import { isOwnerSite, ownerAlias } from "@/lib/account/owner";
 import { accountStore } from "@/lib/account/store";
 import { BOX_TRIGGER_CAP, CAPS, RUN_MAX_C, TEST_SITES_MAX } from "@/lib/config/constants";
 import { dbAdmin } from "@/lib/db";
-import { SUPPORTED_LOCALES, type Country } from "@/lib/locale/locales";
+import { COUNTRIES, measuredPair, type Country } from "@/lib/locale/locales";
 import { writeSiteLocale } from "@/lib/locale/site";
 import { writePlace } from "@/lib/market/infer/stored";
 import { parseDomain } from "@/lib/scan/domain";
@@ -23,7 +23,7 @@ export const SiteBody = z.strictObject({
   kind: z.literal("site"),
   // The walk's test customer is started by the owner's page alone.
   domain: z.string().refine((domain) => { const parsed = parseDomain(domain); return parsed.ok && !isTestCustomer(parsed.domain); }),
-  country: z.enum(SUPPORTED_LOCALES.map((locale) => locale.country) as [Country, ...Country[]]),
+  country: z.enum(Object.keys(COUNTRIES) as [Country, ...Country[]]),
   zone: z.string().refine(validZone),
   place: z.string().trim().min(1).optional(),
 });
@@ -90,7 +90,7 @@ interface Start { domain: string; body: z.infer<typeof SiteBody>; code: string; 
 
 /** The site's place, then its first pass, claimed once; a send that fails gives the claim back, so the same call tries again. */
 async function startFirstPass(siteId: string, { domain, body, code, now, send }: Start): Promise<Answer> {
-  await writeSiteLocale(siteId, SUPPORTED_LOCALES.find((locale) => locale.country === body.country)!);
+  await writeSiteLocale(siteId, measuredPair(body.country));
   await writePlace(siteId, body.place);
 
   const claim = await claimBoxTrigger({ siteId, code, key: `first:${siteId}`, at: now, cap: BOX_TRIGGER_CAP.site });

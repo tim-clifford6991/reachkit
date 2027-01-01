@@ -224,7 +224,7 @@ export async function correctPage(a: {
   mentions: readonly Mention[];
   changes: readonly FactChange[];
   world: RecheckWorld;
-  language: Language;
+  /** The pair the page was written for. */
   locale: Locale;
   now: Date;
   /** What this page's earlier tries spent, so its calls never pass `FACT_CORRECTION_CALL_C` in all. */
@@ -238,13 +238,13 @@ export async function correctPage(a: {
   const ends = a.changes.find((change) => change.until !== undefined && change.offer === undefined)?.until;
   // An offer's end stands under the offer's own set too, so one stop holds for both.
   const marker = { sets: [...new Set(a.changes.flatMap((change) => (change.offer === undefined ? [change.key] : [change.key, change.offer])))], at: a.url, from: a.live.draft.id, changes: a.changes.map(({ old, was, now, url, readAt, until, offer }) => ({ old, was, now, url, readAt, ...(until === undefined || offer !== undefined ? {} : { until }) })), ...(ends === undefined ? {} : { until: ends }) };
-  const factsUsed = Array.isArray(meta.factsUsed) ? meta.factsUsed.map((fact) => resourced(fact, a.changes, a.language)).filter((fact) => !isOld(fact, a.world.facts, a.language)) : meta.factsUsed;
+  const factsUsed = Array.isArray(meta.factsUsed) ? meta.factsUsed.map((fact) => resourced(fact, a.changes, a.locale.language)).filter((fact) => !isOld(fact, a.world.facts, a.locale.language)) : meta.factsUsed;
   // A competitor's words are read again in the competitors' pool, never among the business's own facts.
   const theirs = a.changes.filter((change) => change.kind === "rival" && change.now !== "");
   // The new sentence joins what the page was written from, so the figure check can trace the price it brings.
-  const pack = packToday(meta.pack, a.world, a.language, first.spans), read = a.changes.filter((change) => change.kind !== "rival" && change.now !== "" && !change.url.startsWith("/")).map(({ now, url, readAt }) => ({ passage: now, url, readAt }));
+  const pack = packToday(meta.pack, a.world, a.locale.language, first.spans), read = a.changes.filter((change) => change.kind !== "rival" && change.now !== "" && !change.url.startsWith("/")).map(({ now, url, readAt }) => ({ passage: now, url, readAt }));
   const versionMeta = { ...meta, ...(pack === undefined ? {} : { pack: { ...pack, facts: [...pack.facts, ...read], ...(theirs.length === 0 ? {} : { claims: poolToday((pack as { claims?: unknown }).claims, theirs) }) } }), ...(theirs.length === 0 ? {} : { marketFacts: poolToday(meta.marketFacts, theirs) }), heading: first.words.heading, description: first.words.description, faq: first.words.faq, factsUsed, datedAs: typeof meta.datedAs === "string" ? meta.datedAs : a.live.publishedAt.toISOString(), correction: marker };
-  const grounded = resourced(a.live.draft.grounded_fact, a.changes, a.language);
+  const grounded = resourced(a.live.draft.grounded_fact, a.changes, a.locale.language);
   // The row is saved before any call, so a retried step finds it and buys nothing twice.
   const draftId = await store.insertDraft({ site_id: a.siteId, opportunity_id: a.live.draft.opportunity_id, state: "generating", title: first.words.title, body_md: first.words.body, grounded_fact: grounded, attribution: a.live.draft.attribution, scheduled_for: null, meta: versionMeta });
   let cents = 0, entered = false;
@@ -257,14 +257,14 @@ export async function correctPage(a: {
   // A version that throws before review is set aside, so it never holds its page as `generating`.
   return corrects().catch((error: unknown) => (entered ? Promise.reject(error) : aside("error")));
   async function corrects(): Promise<PageOutcome> {
-    const call = await rewritten({ scanId: a.scanId, draftId, priorCents: a.priorCents, spans: [...new Set(first.left.map((mention) => mention.text))], rows: new Map(first.left.flatMap((mention) => (mention.row === undefined ? [] : [[mention.text, mention.row]]))), beside: new Set(first.left.flatMap((mention) => (mention.beside === true ? [mention.text] : []))), worked: new Map(first.left.flatMap((mention) => (mention.worked === undefined ? [] : [[mention.text, mention.worked]]))), changes: a.changes, language: a.language, locale: a.locale });
+    const call = await rewritten({ scanId: a.scanId, draftId, priorCents: a.priorCents, spans: [...new Set(first.left.map((mention) => mention.text))], rows: new Map(first.left.flatMap((mention) => (mention.row === undefined ? [] : [[mention.text, mention.row]]))), beside: new Set(first.left.flatMap((mention) => (mention.beside === true ? [mention.text] : []))), worked: new Map(first.left.flatMap((mention) => (mention.worked === undefined ? [] : [[mention.text, mention.worked]]))), changes: a.changes, language: a.locale.language, locale: a.locale });
     cents = call.cents;
     const done = corrected(a.words, a.mentions, call.texts);
     if (done.left.length > 0 || !done.whole) return aside(done.whole ? [...new Set(done.left.map((mention) => mention.place))].join(",") : "spans");
     // An offer that has ended is told nowhere on the page but where the call said why it stays true.
     const over = a.changes.filter((change) => change.until !== undefined);
     if (over.length > 0 && emptied(a.words, done.words)) return aside("emptied");
-    if (over.length > 0 && mentionsOn(done.words, over, a.whose, a.language).some((mention) => mention.beside !== true && call.texts.get(mention.text) !== mention.text)) return aside("offer");
+    if (over.length > 0 && mentionsOn(done.words, over, a.whose, a.locale.language).some((mention) => mention.beside !== true && call.texts.get(mention.text) !== mention.text)) return aside("offer");
     if (structureOf(done.words) !== structureOf(a.words)) return aside("structure");
     const spans = done.spans.filter((span) => span.from !== span.to);
     // Each place speaks of what the site still states elsewhere: the live page is right as it is.
