@@ -74,7 +74,7 @@ export async function askDayResearch(a: { siteId: string; opportunityId: string;
 /** One topic's sources, as far as they are found: every answer already bought is read from the ledger. */
 async function topicSources(cost: CostContext, a: { siteId: string; site: SiteFacts; report: StoredReport; o: Pick<Opportunity, "id" | "targetQuery" | "absorbedQueries" | "title">; as: WrittenType; locale: Locale; writingFor: WritingMarket; day: string | null; waitMs: number; fixed?: boolean }): Promise<Finding> {
   const target = targetSearches(a.o)[0]!, day = a.day ?? new Date().toISOString().slice(0, 10), store = opportunityStore();
-  const paired = a.as === "listicle" ? pairedRival(target, { domain: a.site.domain }, namedRivals(a.site.rivals, a.writingFor.market)) : null;
+  const rivals = namedRivals(a.site.rivals, a.writingFor.market), paired = a.as === "listicle" ? pairedRival(target, { domain: a.site.domain }, rivals) : null;
   const capped = await cappedSites(a.siteId, a.site.domain, day);
   // Read only where the question has to be widened.
   let read: ReturnType<typeof known> | undefined;
@@ -88,7 +88,7 @@ async function topicSources(cost: CostContext, a: { siteId: string; site: SiteFa
   };
   return findSources(cost, {
     siteId: a.siteId, topic: a.o.id, question: target, title: a.o.title, locale: a.locale, market: a.writingFor, industry: a.site.market?.brief?.industry ?? [],
-    own: a.site.domain, rivals: a.site.rivals, capped, waitMs: a.waitMs, fixed: a.fixed === true,
+    own: a.site.domain, rivals: a.site.rivals, capped, waitMs: a.waitMs, fixed: a.fixed === true, competitor: rivals.find((rival) => rival.domain === paired),
     need: ownersNeeded({ target, options: a.as === "listicle" && paired === null, ofOwn: asksOfOwn(target, a.report) }),
     taken: async () => { const { live, week } = await (read ??= known()); return [...(live ?? []).map((page) => page.title || (page.row.targetQuery ?? "")), ...week]; },
     // The one check for a page we already have, asked of the wider question; an unread list of live pages frees nothing.
