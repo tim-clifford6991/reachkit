@@ -23,7 +23,7 @@ No artifact means the job found no path that can change a screen. A state the se
 
 ## A job or a written page
 
-Replay stored data, 0¢: RUNBOOK §4 › *Checking a stored pass again*. `npm run page` and `--live` spend; rule 5 decides those.
+Replay a stored weekly pass, 0¢: RUNBOOK §4 › *Checking a stored pass again*. `npm run page` and `--live` spend; rule 5 decides those.
 
 ## A mail
 

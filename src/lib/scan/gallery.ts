@@ -3,7 +3,7 @@
 // /scans and the logo band read through `galleryCached`: tagged `gallery`, which every writer clears, so a warm request reads no row.
 import { unstable_cache } from "next/cache";
 import nlp from "compromise";
-import { kindOfProfile } from "@/lib/business/retrofit";
+import { kindNamedBy } from "@/lib/business/retrofit";
 import { CACHE_CEILING_S, PREVIEW_HOST_SUFFIX } from "@/lib/config/constants";
 import { dbAdmin } from "@/lib/db";
 import { everyRow } from "@/lib/db/rows";
@@ -83,10 +83,9 @@ export function listedCategory(raw: string | null | undefined): string | null {
   return isPlaceholder(category) ? null : category;
 }
 
-/** The kind a stored category names on its own, read as the profile's kind
- *  is (`kindOfProfile`): a category that decides none is listed under none. */
+/** The kind a stored category names on its own (`kindNamedBy`): a category that decides none is listed under none. */
 export function kindOfCategory(category: string | null): BusinessKind | null {
-  return category === null ? null : kindOfProfile(category, "", false);
+  return category === null ? null : kindNamedBy(category);
 }
 
 /** The stored name as a card shows it: the brand, never a page title's tagline, a bot-protection page's name, a call to action or a category.

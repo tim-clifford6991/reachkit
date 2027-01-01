@@ -85,7 +85,7 @@ it("a database outage over hourly runs and many customers mails each owner addre
 const DAY = "2026-12-27", ON = `${DAY}T10:00:00+00:00`, BEFORE = "2026-12-24T10:00:00+00:00", AFTER = "2026-12-28T01:00:00+00:00";
 const user = (id: string, created_at: string, email = `${id}@example.org`) => ({ id, email, created_at, plan_status: "active", paid_through: "2099-01-01T00:00:00Z", cancelled_at: null, deleted_at: null, stripe_subscription_id: `sub_${id}`, stripe_customer_id: `cus_${id}` });
 const site = (id: string, domain: string, is_test = false) => ({ id, user_id: id, domain, is_test, users: user(id, BEFORE) });
-const lead = (id: string, domain: string, created_at: string, email = "a@example.org") => ({ id, email, domain, first_page_state: "sent", page_delivered_at: created_at, scans: { created_at, tier: "first_page", smoke: false } });
+const lead = (id: string, domain: string, created_at: string, email = "a@example.org") => ({ id, email, domain, first_page_state: "sent", page_delivered_at: created_at, scans: { created_at, tier: "first_page" } });
 const cost = (day: string, site_id: string, vendor: string, estimated_cents: string) => ({ day, site_id, segment: null, vendor, activity: "draft", estimated_cents });
 const event = (id: number, read: string, code: string, at = ON) => ({ id, at, site_id: null, kind: "owner-digest", read, code });
 const visit = (site_id: string, engine: string, hits: number, day = DAY) => ({ publication_id: site_id, day, site_id, engine, kind: "referral", hits });

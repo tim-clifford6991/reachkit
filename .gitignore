@@ -17,7 +17,6 @@ zz-shots/
 
 # Exported passes: a site's own production rows, never a commit.
 scripts/pass/snapshot/*
-!scripts/pass/snapshot/reachkit.app.weekly.json
 
 # The LLM Mentions pilot's raw vendor responses (issue #920): bought evidence
 # for a spike report, re-readable without paying again, never a commit.

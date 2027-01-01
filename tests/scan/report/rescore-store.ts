@@ -2,7 +2,7 @@
 // scoring suites share. Not a suite of its own: vitest collects `*.test.ts`.
 import { readFileSync } from "node:fs";
 import { pageFactsOf } from "../../../src/lib/scan/page-facts";
-import type { StoredScanRow } from "../../../src/lib/scan/rescore-port";
+import type { StoredScanRow } from "../../../src/lib/scan/rescore";
 import type { StoredRead } from "../../../src/lib/scan/home-reads";
 
 export const read = (path: string): unknown => JSON.parse(readFileSync(new URL(path, import.meta.url), "utf8"));

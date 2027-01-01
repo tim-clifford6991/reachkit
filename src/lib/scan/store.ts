@@ -23,7 +23,7 @@ import { checked } from "./fetch-facts";
 import { challengedHomesOrThrow, unreadByProtection } from "./challenged";
 import { oneScan, readStoredReport, REPORT_VERSION } from "./report";
 import { invalidateReport } from "./report-cache";
-import type { ScanWrite } from "./rescore-port";
+import type { ScanWrite } from "./rescore";
 import { shownScore } from "./shown-score";
 import type {
   AiAnswersSection,

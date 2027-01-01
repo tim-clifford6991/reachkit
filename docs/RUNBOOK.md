@@ -384,7 +384,7 @@ Otherwise the way to run one by hand is **the Inngest dashboard**, on the `reach
 Each step is one box trigger call, `{"kind":"homepage","email":"<their sign-in address>","step":"<step>"}`, sent as above.
 It answers 200, or a 4xx with a reason and changes nothing. After a 5xx, send the same call again.
 
-1. The customer pays through the checkout we open (*Stripe dashboard*, above), and setup asks for its name, kind and place. Only one who paid another way needs `start`, before they open setup: an account with a website answers `has_website`.
+1. The customer pays through the checkout we open (*Stripe dashboard*, above), and setup asks for its name, kind and place. One who paid on a public page, such as Pricing, needs `start` before they open setup, since only the checkout we open marks their site as having no website: an account with a website answers `has_website`.
 2. After setup, buy the name by hand in Vercel, with the customer as the registrant and auto-renew off. Then `name` with `"domain"`, and optionally
    `"colour":"#rrggbb"` and `"logo"` (base64, at most 500 KB). It puts the name on the site, starts the first pass once, and serves nothing yet. Send it again to change the colour or the logo. A `taken` or mistyped name is put right the same way, with the right `"domain"` and the logo again,
    and the first pass then runs for that name. After `live` another name answers `already_named`.
@@ -657,19 +657,15 @@ database merely broke.
 
 ### Checking a stored pass again
 
-`npm run pass -- --site <domain> --replay <scanId>` runs a stored deep pass again through the
-pass's own steps (SPEC §6, D64, D65): which searches it would measure now, the sizing, the rival
-conclusion, the prompts that follow the rivals, the topics and their prune, and the health checks.
-It costs 0¢ and reaches neither production nor a vendor. It prints the measured searches and why a
-stored one is no longer measured, the rivals with any left out or waiting, the sizings, the cost
-against the stored pass, the checks, the topics and the prompts, and exits 0 when the acceptance
-list holds. A stored weekly pass runs production's own step after the report (`finishWeekly`): the
-topics, the rivals' monthly re-check where it is due, and the health checks.
+`npm run pass -- --site <domain> --replay <scanId>` runs production's own step after a stored
+weekly report again (`finishWeekly`, SPEC §6): the topics, the rivals' monthly re-check where it is
+due, and the health checks. It costs 0¢ and reaches neither production nor a vendor. It prints each
+of them with the ledger, and exits 0 when the acceptance list holds. No other pass is replayed.
 
 The pass is read from `scripts/pass/snapshot/<first 8 of the scan id>.json`. To add one, run the
 statement in `scripts/pass/export.sql` through the Supabase connector, read-only, in the checked
 chunks `scripts/pass/assemble.mjs` describes. The file it writes holds the site's own rows, so it is
-gitignored and never committed; `RK_PASS_SNAPSHOTS=<dir>` reads it from another folder. A pass older
+gitignored and never committed. A pass older
 than 30 days can no longer be exported: its pages' html was pruned (§8).
 
 | Flag | Does |

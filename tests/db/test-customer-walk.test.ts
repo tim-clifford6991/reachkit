@@ -82,7 +82,7 @@ async function send(step: "website" | "email", typed: string, visitId = ""): Pro
   return led(step === "website" ? sendWebsite({}, form) : sendEmailAddress(visitId, {}, form));
 }
 
-/** Our own site with two finished weeks and eight published articles, every word of it invented. */
+/** Our own site with two finished weeks and eight published articles, one corrected many times since, every word of it invented. */
 async function seedOwnSite(): Promise<void> {
   const [{ assembleReport }, { fullSections, VERDICT }, { measured }] = await Promise.all([import("@/lib/scan/store"), import("../scan/report/fixtures"), import("@/lib/measure/measured")]);
   const user = one("insert into users (email, plan_status, paid_through) values ('owner@example.com', 'active', now() + interval '1 year') returning id;");
@@ -107,6 +107,8 @@ async function seedOwnSite(): Promise<void> {
     );
     run(`insert into publications (draft_id, site_id, destination, live_url, published_at, delivery_state) values ('${draft}', '${site}', 'hosted', 'https://content.${OWN}/slug-${i}', now() - interval '${i + 1} days', 'delivered');`);
   }
+  // Newer corrections of one live page, more than the articles read at once: each of the eight is still found.
+  run(`insert into drafts (opportunity_id, site_id, state, title, body_md, meta, hard_rules_passed) select opportunity_id, site_id, state, title, body_md, '{"correction":{}}'::jsonb, true from drafts cross join generate_series(1, 43) where title = 'Onboarding tools 0';`);
 }
 
 /** Every table's rows, as one hash a table. */

@@ -53,11 +53,11 @@ type Article = Tables<"drafts"> & { opportunities: Tables<"opportunities"> };
 async function ownArticles(): Promise<Article[]> {
   const siteId = await ownSiteId();
   if (siteId === null) return [];
-  const rows = held(await db().from("drafts").select("*, opportunities!inner(*)").eq("site_id", siteId).eq("state", "published").eq("hard_rules_passed", true).not("body_md", "is", null).order("created_at", { ascending: false }).order("id").limit(WEEK * 6)) as Article[];
+  const rows = held(await db().from("drafts").select("*, opportunities!inner(*)").eq("site_id", siteId).eq("state", "published").eq("hard_rules_passed", true).not("body_md", "is", null).is("meta->>correction", null).order("created_at", { ascending: false }).order("id").limit(WEEK * 6)) as Article[];
   const seen = new Set<string>();
-  return rows.filter(({ opportunities: topic, meta }) => {
+  return rows.filter(({ opportunities: topic }) => {
     const search = topic.target_query;
-    if (search === null || seen.has(search) || FAMILY_OF[topic.type as OpportunityType] !== "write" || (meta as { correction?: unknown } | null)?.correction != null) return false;
+    if (search === null || seen.has(search) || FAMILY_OF[topic.type as OpportunityType] !== "write") return false;
     return seen.add(search);
   });
 }
