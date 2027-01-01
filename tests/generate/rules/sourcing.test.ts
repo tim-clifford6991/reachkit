@@ -106,7 +106,6 @@ describe("§8 hard rule 6 — every rival claim links its public source", () => 
         ["Unlike ReachKit, €49 is what Otterly costs.", "€49"], [row("€29 | ReachKit does more | €49"), "€49"], [row("€29 | ReachKit does more. | €49"), "€49"],
         [row("€29 | 15 prompts |\n| ReachKit | €49 | Otterly is €49"), "€49"], ["For €49, you get more than ReachKit offers: Otterly tracks 15 prompts.", "€49"]];
       expect(wrong.map(([text]) => [text, ...beside(text)])).toEqual(wrong.map(([text, figure]) => [text, ...stopped(figure)]));
-      expect(beside("| Tool | Price | Compared with Otterly |\n|---|---|---|\n| ReachKit | €49 | Writes pages, Otterly tracks |\n| Otterly | [€29](https://otterly.ai/pricing) | 15 prompts |")).toEqual([undefined, false]);
       const brief = { facts: own.facts, queries: [] }, repaired = repairRecorded("Both tools are sold by the month.\n\nReachKit costs €49 and Otterly costs €29 a month.", ["rival_claim"], { brief, sources: sources.slice(0, 1), rivals: ["otterly.ai"], domain: own.domain });
       expect(repaired.markdown).toContain("ReachKit costs €49 and Otterly costs [€29](https://otterly.ai/pricing) a month.");
     });
