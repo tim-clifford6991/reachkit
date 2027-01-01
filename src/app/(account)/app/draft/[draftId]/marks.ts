@@ -23,6 +23,8 @@ export interface MarkInputs {
   /** The customer's own never-claim list, word for word as they recorded it. */
   doNotClaim: readonly string[];
   rivals: readonly string[];
+  /** The business as its pages name it; absent where the site could not be read. */
+  business?: { readonly businessName: string | null; readonly domain: string } | undefined;
   /** What the brief handed the writer — rules 8–12 read nothing else. */
   brief: BriefRuleInputs;
 }
@@ -187,7 +189,7 @@ export function liveBreaks(source: string, inputs: MarkInputs): Break[] {
 
   // The battery's own order (`HARD_RULES`), so a break list reads the way a recorded failure list reads.
   push(checkUnsourcedTestimonial({ markdown: body }));
-  push(checkRivalSource({ markdown: body, rivals: inputs.rivals, sources: outsideSources(inputs.brief), language: inputs.brief.language }));
+  push(checkRivalSource({ markdown: body, rivals: inputs.rivals, sources: outsideSources(inputs.brief), own: inputs.business && { ...inputs.business, facts: inputs.brief.facts }, language: inputs.brief.language }));
   push(checkHiddenText({ markdown: body }) ?? checkMachineAddress({ rendered }));
   // The rule that reads the brief's **passages** runs only where the brief
   // was recorded. Empty is "not recorded", never "no facts": against an

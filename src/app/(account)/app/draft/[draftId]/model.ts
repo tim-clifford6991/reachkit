@@ -120,6 +120,8 @@ export interface RuleFacts {
   readonly doNotClaim: readonly string[];
   /** The rival domains and names recorded for the site. */
   readonly rivals: readonly string[];
+  /** The business's own name and domain: its figure beside a rival is its own. */
+  readonly business?: { readonly businessName: string | null; readonly domain: string };
   /** The target search and every search the row absorbed. */
   readonly queries: readonly string[];
 }

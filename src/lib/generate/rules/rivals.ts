@@ -30,6 +30,8 @@ export interface RivalReading {
   rivals: readonly string[];
   factPages?: readonly string[] | undefined;
   sources?: readonly RivalSource[] | undefined;
+  /** The business itself and its own facts, which hold what a sentence says of it beside a rival. */
+  own?: { businessName: string | null; domain: string; facts: readonly string[] } | undefined;
   language?: string | undefined;
 }
 
@@ -64,20 +66,36 @@ export function sourceOf(raw: string, words: string, sources: readonly RivalSour
   return null;
 }
 
-/** The figures a sentence states about a rival with no fact's page linked beside them, each with the sources of that rival
+/** Each stated figure, and whether it is said of the business: named since the figure before with no rival beside it, or
+ *  named last, where the words straight after the figure name no rival. Any doubt leaves it the rival's. */
+function ownedFigures(text: string, a: RivalReading, rival: (words: string) => boolean): { figure: ReturnType<typeof statedFigures>[number]; ours: boolean }[] {
+  let from = 0, last = false;
+  return statedFigures(text, a.language, 0).map((figure) => {
+    const before = text.slice(from, figure.at), us = a.own !== undefined && namesBrand(before, a.own), them = rival(before);
+    from = figure.at + figure.raw.length;
+    last = !them && (us || last);
+    return { figure, ours: last && (us || !rival(text.slice(from).split(/[,;:|(–—]/u)[0]!)) };
+  });
+}
+
+/** The figures a sentence states about a rival with no fact's page linked beside them, and any of the business's its own facts do not hold, each with the sources of that rival
  *  that state it (`held`) and those its source is certain from (`certain`): the rival's own pages and research, else the one page there is. */
 export function unlinkedRivalFigures(sentence: { text: string; hasLink: boolean; links?: readonly string[] }, a: RivalReading): { figure: string; held: RivalSource[]; certain: RivalSource[] }[] {
   const pages = a.factPages === undefined ? null : new Set(a.factPages.map(urlKey));
   if (pages === null ? sentence.hasLink : (sentence.links ?? []).some((link) => pages.has(urlKey(link)))) return [];
-  const { text } = sentence, named = a.rivals.filter((rival) => namesBrand(text, { businessName: null, domain: rival }));
+  const { text } = sentence, namedBy = (words: string): string[] => a.rivals.filter((rival) => namesBrand(words, { businessName: null, domain: rival })), named = namedBy(text);
   if (named.length === 0) return [];
   const own = (source: RivalSource): boolean => named.some((rival) => sameHost(source.url, rival.trim().toLowerCase()) || source.of?.includes(rival) === true);
   const theirs = (a.sources ?? []).filter((source) => own(source) || named.some((rival) => namesBrand(source.text, { businessName: null, domain: rival })));
-  return statedFigures(text, a.language, 0).map((figure) => {
+  const figures = ownedFigures(text, a, (words) => namedBy(words).length > 0);
+  return figures.flatMap(({ figure, ours }) => {
     // A small count is held only as the sentence uses it: "7-day trial" never holds "7 engines".
     const written = asWritten(text, figure), small = !isStatedFigure(text, figure, a.language);
-    const held = theirs.filter((source) => (small ? sourceOf(written, text, [source]) !== null : heldBy(source.text, text, figure, a.language)));
-    const certain = held.filter(own);
+    const holds = (source: RivalSource): boolean => (small ? sourceOf(written, text, [source]) !== null : heldBy(source.text, text, figure, a.language));
+    if (ours) return a.own!.facts.some((fact) => holds({ url: "", text: fact })) ? [] : [{ figure: written, held: [], certain: [] }];
+    const held = theirs.filter(holds), certain = held.filter(own);
+    // The same number said of the business too: a link could land on the wrong one.
+    if (figures.some((each) => each.ours && each.figure.raw === figure.raw)) return { figure: written, held, certain: [] };
     return { figure: written, held, certain: certain.length > 0 ? certain : new Set(held.map((source) => urlKey(source.url))).size === 1 ? held : [] };
   });
 }

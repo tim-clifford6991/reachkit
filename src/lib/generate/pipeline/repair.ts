@@ -204,6 +204,7 @@ const rivalReading = (inputs: RepairInputs): RivalReading => ({
   rivals: inputs.rivals ?? [],
   factPages: [...inputs.sources, ...(inputs.brief.marketFacts ?? [])].map((source) => source.url),
   sources: outsideSources({ sources: inputs.sources, marketFacts: inputs.brief.marketFacts, domain: inputs.domain }),
+  own: inputs.domain === undefined ? undefined : { domain: inputs.domain, businessName: inputs.products?.find((product) => product.domain === inputs.domain)?.name ?? null, facts: inputs.brief.facts },
   language: inputs.language,
 });
 

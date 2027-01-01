@@ -52,6 +52,7 @@ export function DraftEditor(p: {
     () => ({
       doNotClaim: view.ruleFacts.doNotClaim,
       rivals: view.ruleFacts.rivals,
+      business: view.ruleFacts.business,
       brief: {
         facts: view.writtenFrom.facts.map((fact) => fact.passage),
         queries: view.ruleFacts.queries,

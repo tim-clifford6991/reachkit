@@ -273,13 +273,15 @@ async function ruleFactsOf(siteId: string, read: Promise<{ opportunity: Opportun
     const [site, opportunity] = await Promise.all([readSiteFacts(siteId), read]);
     if (site === null) return NO_RULE_FACTS;
 
+    const business = { businessName: site.businessName ?? null, domain: site.domain };
     if (opportunity === null) {
-      return { doNotClaim: site.doNotClaim, rivals: site.rivals, queries: [] };
+      return { doNotClaim: site.doNotClaim, rivals: site.rivals, business, queries: [] };
     }
     const { targetSearches } = await import("@/lib/generate/pipeline");
     return {
       doNotClaim: site.doNotClaim,
       rivals: site.rivals,
+      business,
       // The battery's own projection of "the searches this row targets",
       // not a second reading of the same columns.
       queries: targetSearches(opportunity.opportunity),

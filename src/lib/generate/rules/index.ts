@@ -161,6 +161,7 @@ export function runDeterministicRules(
         ? {}
         : { factPages: [...(a.factPages ?? []), ...a.brief.marketFacts.map((fact) => fact.url)] }),
       sources: outsideSources({ ...a.brief, domain: a.site.domain }),
+      own: { ...a.site, facts: a.brief.facts },
       language: a.brief.language,
     }),
     unsafe_markup: checkHiddenText({ markdown: drawn }) ?? checkMachineAddress({ rendered: renderOf(drawn) }),
