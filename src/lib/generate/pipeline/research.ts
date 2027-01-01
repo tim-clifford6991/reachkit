@@ -282,7 +282,7 @@ type SerpRead = Parameters<typeof serpOrganic>[1];
 
 /** The target's SERP and the searches written for the page's sources: on the normal queue, whose links are not `goto` redirects. A draft's earlier job step posts the same reads. */
 export function researchSerps(a: { siteId: string; locale: Locale; target: string; look?: readonly string[] }, waitMs: number): SerpRead[] {
-  const base = { locale: a.locale, mode: "std", untilMs: Date.now() + waitMs, loadAsyncAiOverview: false, scope: { site: a.siteId }, freshnessDays: CACHE_WINDOWS_D.serp } as const;
+  const base = { locale: a.locale, mode: "std", untilMs: Date.now() + waitMs, loadAsyncAiOverview: false, scope: { site: a.siteId }, freshnessDays: CACHE_WINDOWS_D.serp, emptyHolds: true } as const;
   return [{ ...base, query: a.target }, ...(a.look ?? []).map((query) => ({ ...base, query }))];
 }
 

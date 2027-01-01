@@ -15,6 +15,7 @@ import { heldRowsBefore, readCache } from "@/lib/costs/cache";
 import { AI_OVERVIEW_TEXT_MAX_CHARS, ASYNC_AIO_SURCHARGE_MULTIPLIER, CACHE_WINDOWS_D, PRICE_BOOK, VENDOR } from "@/lib/config/constants";
 import type { Locale } from "@/lib/locale/locales";
 import { mapMeasured, unmeasured, type Measured } from "@/lib/measure/measured";
+import { DAY_MS } from "@/lib/scan/weekly/week";
 import {
   asArray,
   asNumber,
@@ -96,7 +97,7 @@ function markUnread(serp: SerpResult, flagged: boolean): SerpResult {
 }
 
 /** `[]` is the vendor's own zero-result — a SERP with no organic rows and
- *  no AI Overview — so the seam never caches it (§6.4). */
+ *  no AI Overview — so the seam serves it only to an `emptyHolds` read (§6.4). */
 export function parseSerp(result: unknown): SerpResult[] | undefined {
   if (!isRecord(result)) return undefined;
   if (result.items === null || result.items === undefined) return [];
@@ -166,8 +167,11 @@ function wrappedIn(serp: SerpResult | undefined): number {
 /** A stored SERP with a result behind a Google redirect, which no caller is served. */
 const wrappedRead = (stored: unknown): boolean => Array.isArray(stored) && wrappedIn(stored[0] as SerpResult | undefined) > 0;
 
-/** What no caller buying a SERP is served: one behind redirects, or one stored before the vendor repaired swapped results. */
-const unservable = (stored: unknown, storedAt?: Date): boolean => (storedAt !== undefined && storedAt.getTime() < CACHE_WINDOWS_D.serpRepairedFrom) || wrappedRead(stored);
+/** An empty SERP past its own window, which an `emptyHolds` read asks again. */
+const emptyBefore = (stored: unknown, storedAt: Date): boolean => Array.isArray(stored) && stored.length === 0 && storedAt.getTime() < Date.now() - CACHE_WINDOWS_D.serpEmpty * DAY_MS;
+
+/** What no caller buying a SERP is served: one behind redirects, one stored before the vendor repaired swapped results, or an old empty one. */
+const unservable = (stored: unknown, storedAt?: Date): boolean => (storedAt !== undefined && (storedAt.getTime() < CACHE_WINDOWS_D.serpRepairedFrom || emptyBefore(stored, storedAt))) || wrappedRead(stored);
 
 /** One `ops_events` row for a bought Google read nothing can be read from: most of its links behind Google redirects or,
  *  on the normal queue, none where the search's last stored read had some. The normal queue's first of a Berlin day mails
@@ -238,6 +242,8 @@ export async function serpOrganic(
     depth?: SerpDepth;
     /** Google's own search parameters (`search_param`), at the same price: `&tbs=qdr:y` is the past year. */
     searchParam?: string;
+    /** An empty SERP is this read's answer for `CACHE_WINDOWS_D.serpEmpty`, never bought again inside it. */
+    emptyHolds?: true;
   }
 ): Promise<Measured<SerpResult>> {
   if (operatorRefused(SOURCE, a.query)) return unmeasured("undeterminable", new Date());
@@ -252,6 +258,7 @@ export async function serpOrganic(
     source: SOURCE,
     cacheKey,
     unusable: unservable,
+    ...(a.emptyHolds ? { emptyHolds: a.emptyHolds } : {}),
     freshnessDays: a.freshnessDays,
     costCents: flagged ? surchargedCents(base, pages) : base * pages,
     ...(flagged ? { settleCents: (r: readonly SerpResult[] | null) => settledCents(base, pages, a.mode, r) } : {}),
