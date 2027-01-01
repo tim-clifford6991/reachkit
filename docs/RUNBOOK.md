@@ -17,8 +17,7 @@ the local suites below are its exception path only (CI down, or a failure only C
 red. The timer runs `/root/ops/reachkit/bin/hygiene.sh`, which runs that script with `--box`; its log
 is `/root/ops/reachkit/log/hygiene.log`. `rk-guard` (`/root/ops/reachkit/bin/resource-guard.sh`)
 reports low memory, swap, load, leaked processes and heavy work in the main checkout. `node
-scripts/box.mjs` (`npm run box`) reports worktrees and leftovers by hand; `--clean` never removes a
-worktree.
+scripts/box.mjs` (`npm run box`) reports worktrees and leftovers by hand.
 
 **Deploys.** `rk-deployer` (`/root/ops/reachkit/bin/deployer.sh`) takes main's head to production
 once per UTC day when `main` moved since the last production deploy, never starting 07:30–08:30 UTC. A commit whose build
@@ -702,8 +701,8 @@ product's own stages (SPEC §7, D41, D43) and prints its path, each check's resu
 The box holds no database key, so the site's production rows are read from
 `scripts/page/snapshot/<domain>.json`: the report, the profile, the pages the scan read, the
 market, the knowledge base with the founder's answers, and the pages ReachKit has live.
-`scripts/page/run.ts` names each member, and `scripts/eval-content/snapshot.ts` gives the queries the
-export is taken with through the Supabase connector. The research reads, the one search and the
+`scripts/page/run.ts` names each member and gives the queries the export is taken with through the
+Supabase connector. The research reads, the one search and the
 model calls are live and count towards the test sites' 1,000¢ day (SPEC §0 *Test site*, `CAPS.TEST_DAY_C`). Nothing
 is written to a database or published. A page the checks stop exits 2 and still writes its text, so
 the failure can be read.
@@ -763,10 +762,8 @@ checks hold a pass to, so they are facts about the business, never a pass's own 
 A site with a `place` is held to it (SPEC §6, D67, #1318): the pass stored that place, every
 searched term and measured search names it or says "near me", Google's results were read from the
 city where the vendor lists it, and a national chain is a rival only where one of the pass's own
-results shows it. A site with no `place` fails where the pass stored one. The tracked prompts (at most 24)
-the concluded market yields are generated at 0¢ and checked too: the kind recorded is one the
-panel allows, a business that is not software is asked nothing in software's words, and a local
-site's prompts name its place.
+results shows it. A site with no `place` fails where the pass stored one. The kind of business
+recorded is one the panel allows.
 
 **The vendor's city list** is `GET /v3/serp/google/locations/<country>`, free, and 19 MB for the
 United States. A pass reads it once for a site that serves one place and keeps the city's name on
@@ -1040,7 +1037,7 @@ desc`. The baseline stands for every row of `20261228100000` and earlier; those 
 are in git. A later file is applied when a row carries its version and name.
 `version` is the key, so a new file takes a version no other file has.
 
-Verify a migration against a throwaway database first, never the shared scratch one:
+Verify a migration against a throwaway database first, never one a run is using:
 
 ```sh
 psql -h 127.0.0.1 -U reachkit -d postgres -c "create database reachkit_check"
@@ -1101,13 +1098,12 @@ statement on the table, and a time outside 07:30–08:30 UTC and Sunday 20:00 to
 `layout` suites talk to; its `README.md` is the detail.
 
 ```sh
-eval "$(scripts/db-substrate/up.sh --run)"   # one worktree, one database
+eval "$(scripts/db-substrate/up.sh)"         # one worktree, one database
 npx vitest run --project db --maxWorkers=1   # exception path only; `schema · RLS` runs it in CI
 scripts/db-substrate/down.sh                 # the moment the suite finishes
 ```
 
-Without `--run` you get the shared database, and two runs delete each other's rows. It does not
-start PostgreSQL. Stop the stack before removing a worktree; `down.sh --orphans` finds every stack
+It does not start PostgreSQL. Stop the stack before removing a worktree; `down.sh --orphans` finds every stack
 whose directory is gone. To put the box's tools back after a reboot:
 
 ```sh

@@ -7,12 +7,23 @@
 // file — this box's database key is a placeholder, so they are exported
 // through the Supabase connector:
 //
-//   * `report`, `scan`, `siteProfile`, `site`, `market`, `pages` — as
-//     `scripts/eval-content/snapshot.ts` describes them;
+//   * `report`, `scan`, `siteProfile`, `site`, `market` — the stored rows;
+//   * `pages` — the pages the site's scans read, the latest read of each
+//     address and no sitemap: title, h1 and text through the product's
+//     `visibleText`, `examples` from its `prose`;
 //   * `knowledge` — `site_profiles.knowledge` and the founder's answers
 //     (`business_edits.answers`), where the site has them;
 //   * `written` — the pages ReachKit wrote for the site that are live
 //     (`drafts` in `published`): title, address, type, question and text.
+//
+//   select id, tier, status, finished_at, report from scans
+//     where domain = '<domain>' and report is not null
+//     order by (status = 'done') desc, finished_at desc limit 1;
+//   select site_name, products, claims, voice from site_profiles where domain = '<domain>';
+//   select voice_text, do_not_claim, country, language, market from sites where domain = '<domain>';
+//   select f.payload->>'url' as url, f.payload->>'readAt' as "readAt", f.payload->>'html' as html
+//     from fetches f join scans s on s.id = f.scan_id
+//     where f.source = 'egress.safeFetch' and s.domain = '<domain>' and f.payload ? 'html';
 //
 // # What it does
 //
@@ -57,9 +68,10 @@ import { confirmedProfile } from "@/lib/site-profile/business/confirm";
 import { NO_EDITS } from "@/lib/site-profile/business/types";
 import { knowledgeBase, knowledgeIsEmpty } from "@/lib/site-profile/knowledge/merge";
 import type { FounderAnswers, StoredKnowledge } from "@/lib/site-profile/knowledge/types";
-import { inventoryOf, type Snapshot } from "../eval-content/snapshot";
+import { derivePurpose } from "@/lib/site-profile/purpose";
+import type { InventoryRow, VoiceSummary } from "@/lib/site-profile/types";
 import { cents } from "../lib/money.mjs";
-import { proofLedger } from "./ledger";
+import { pageLedger } from "./ledger";
 import { servePages } from "./measured-text";
 
 export interface Options {
@@ -75,9 +87,24 @@ export interface Options {
 }
 
 /** A site's production rows, as `npm run page` reads them. */
-export interface PageSnapshot extends Snapshot {
+interface PageSnapshot {
+  domain: string;
+  /** The scan whose report this is. */
+  scan: { id: string; tier: string; status: string; finishedAt: string };
+  report: unknown;
+  siteProfile: { siteName: string | null; products: string[]; claims: string[]; voice: VoiceSummary | null } | null;
+  /** An absent `country` and `language` is the United States in English. */
+  site: { voiceText: string | null; doNotClaim: string[]; country?: string | null; language?: string | null } | null;
+  /** `sites.market`: the market the site holds now, which the report's own reading may be older than. */
+  market?: unknown;
+  pages: { url: string; readAt: string; title: string; h1: string; text: string; examples?: string[] }[];
   knowledge?: { stored: StoredKnowledge; answers: FounderAnswers };
   written?: { title: string; url: string; type: OpportunityType; question: string | null; markdown: string }[];
+}
+
+/** The crawl's inventory, as the link selector reads it. */
+function inventoryOf(snapshot: PageSnapshot): InventoryRow[] {
+  return snapshot.pages.map(({ url, title, h1 }) => ({ url, title, h1, purpose: derivePurpose({ url, title, h1 }) }));
 }
 
 interface CachedResearch {
@@ -262,8 +289,8 @@ export async function main(opts: Options): Promise<number> {
   servePages({ siteId: SITE_ID, domain: opts.site, pages, country: locale.country, language: locale.language });
 
   // The run is refused past `--cap-cents`; the product's own `CAPS.DRAFT_C` still bounds the page.
-  const ledger = proofLedger(opts.capCents, 0, "page");
-  const cost = ledger.contextFor(1);
+  const ledger = pageLedger(opts.capCents);
+  const { cost } = ledger;
   const started = Date.now();
   try {
     const facts = allowedFacts(await readAllFacts({ siteId: SITE_ID, target: topic }), []);
@@ -370,7 +397,7 @@ export async function main(opts: Options): Promise<number> {
       facts,
       adds: async () => null,
       links,
-      demoPhrases: snapshot.pages.flatMap((page) => (page as { examples?: string[] }).examples ?? []),
+      demoPhrases: snapshot.pages.flatMap((page) => page.examples ?? []),
     });
     const row = outcome.draftId === null ? null : await store.draftById(outcome.draftId);
 

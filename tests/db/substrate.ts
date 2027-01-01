@@ -1,25 +1,9 @@
 // tests/db/substrate.ts — where the live-schema suites get the substrate
 // from (issue #224).
 //
-// Nineteen files each carried their own copy of these facts: the host, the
-// port, the role, the password, `REACHKIT_DB_NAME ?? "reachkit_scratch"`,
-// `SUPABASE_URL ?? "http://127.0.0.1:3001"`, a hand-rolled HS256 signer and
-// a `psql` wrapper differing only in whether it took stdin. Nineteen copies
-// of one fact is nineteen chances for a run to talk to the wrong database —
-// which is exactly what #220 had just finished making possible, by giving
-// each run its own.
-//
-// **Read once, at import.** `scripts/db-substrate/up.sh --run` exports
-// `REACHKIT_DB_NAME` and `SUPABASE_URL` for the run that owns them; a
-// process started without those exports falls back to the shared scratch
-// database, which is what every one of the nineteen already did and is why
-// the fallbacks are here rather than being an error. A suite that reads
-// `process.env` itself after this module loaded would be reading a value
-// this module has already decided, so nothing here re-reads.
-//
-// **No behaviour change.** Every value below is the value the nineteen
-// already computed, and every helper does what theirs did — including
-// `psql`'s optional `input`, which one of them needed and the rest omitted.
+// **Read once, at import.** `scripts/db-substrate/up.sh` exports
+// `REACHKIT_DB_NAME` and `SUPABASE_URL` for the run that owns them. Without
+// them nothing answers, so a run never reaches another run's database.
 //
 // Not a live-schema suite itself: this file is imported by them, runs no
 // test and touches no database at import.
@@ -29,29 +13,24 @@ import { readdirSync } from "node:fs";
 import path from "node:path";
 
 /** Where the substrate listens. `RK_DB_PORT` lets two engineers each run
- *  their own server; unset, it is the shared one CI uses. */
+ *  their own server; unset, it is the one CI uses. */
 export const DB_HOST = "127.0.0.1";
 export const DB_PORT = process.env.RK_DB_PORT ?? "5432";
 export const DB_USER = "reachkit";
 export const DB_PASSWORD = "reachkit";
 
-/** This run's database. `up.sh --run` names it after the worktree so two
- *  runs cannot wipe each other (#220); without that export a process gets
- *  the shared scratch database, as every suite did before it existed. */
-export const DB_NAME = process.env.REACHKIT_DB_NAME ?? "reachkit_scratch";
+/** This run's database. `up.sh` names it after the worktree so two runs
+ *  cannot wipe each other. */
+export const DB_NAME = process.env.REACHKIT_DB_NAME ?? "no_run_is_up";
 
 /** The REST façade in front of it — what a Supabase client is pointed at. */
-export const REST_URL = process.env.SUPABASE_URL ?? "http://127.0.0.1:3001";
+export const REST_URL = process.env.SUPABASE_URL ?? "http://127.0.0.1:9";
 
 /** The same connection string `env.ts` would be given for this run. */
 export const DATABASE_URL = `postgresql://${DB_USER}:${DB_PASSWORD}@${DB_HOST}:${DB_PORT}/${DB_NAME}`;
 
 /**
  * `psql` against this run's database.
- *
- * `input` is optional because one caller pipes a migration in on stdin and
- * the other eighteen do not — one helper covering both rather than two that
- * drift.
  */
 export function psql(args: string[], input?: string): string {
   return execFileSync("psql", ["-h", DB_HOST, "-p", DB_PORT, "-U", DB_USER, "-d", DB_NAME, "-q", ...args], {

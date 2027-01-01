@@ -7,11 +7,11 @@
 #
 #   * the roles, `auth` schema and `auth.uid()`/`auth.role()` shims that
 #     live outside `supabase/migrations/` (`shim.sql`)
-#   * PostgREST on :3002, with the substrate's generated JWT secret
-#   * the `/rest/v1` proxy on :3001 — the documented `SUPABASE_URL`
-#   * postgres-meta on :8090, the type generator the staleness check diffs
-#     — plus its admin app, which the package binds on :8091 and which no
-#     setting can move (see the port block below)
+#   * PostgREST, with the substrate's generated JWT secret
+#   * the `/rest/v1` proxy — the run's `SUPABASE_URL`
+#   * postgres-meta, the type generator the staleness check diffs
+#     — plus its admin app on the next port, which no setting can move (see
+#     the port block below)
 #
 # Idempotent **by recorded pid, never by liveness** (issue #296). Re-running
 # for the same run finds its own services through the state file and returns
@@ -20,25 +20,20 @@
 # that had one run reading and dropping another run's schema, and it is gone
 # from every probe in this file.
 #
-# **One run, one database (`--run`, issue #220).** Every suite that reaches
-# the substrate begins by dropping and rebuilding `public`, so two runs
-# sharing a database delete each other's rows mid-flight: the layout sweep's
-# seeded account vanishes and every `/app` address redirects to `/signin`,
-# which reads exactly like a broken screen. Passing `--run [id]` gives this
-# run its own database — `reachkit_scratch_<id>` — with its own PostgREST,
-# its own proxy and its own postgres-meta on ports derived from the id, so
-# concurrent runs never share state and no lock is needed.
+# **One run, one database.** Every suite that reaches the substrate begins by
+# dropping and rebuilding `public`, so two runs sharing a database delete each
+# other's rows mid-flight. Each run has its own database —
+# `reachkit_scratch_<id>` — with its own PostgREST, proxy and postgres-meta on
+# ports derived from the id, so concurrent runs share no state and need no lock.
 #
-# The id defaults to the basename of the current directory, which on this
-# layout is the worktree — so each worktree gets one database and reuses
-# it, rather than accumulating one per invocation.
-#
-# **CI passes `--run` too** (#1013): each job takes an id of its own
-# (`.github/actions/db-substrate`) and drops its database when it ends.
+# `--run <id>` names the run. Without an id it is the basename of the current
+# directory, the worktree, so each worktree gets one database and reuses it.
+# CI gives each job an id of its own (`.github/actions/db-substrate`) and drops
+# its database when it ends.
 #
 # Writes the generated keys to `$GITHUB_ENV` when running under Actions, and
 # prints every binding as an `export` line on **stdout** so a local caller
-# can `eval "$(scripts/db-substrate/up.sh --run)"`. Progress goes to stderr,
+# can `eval "$(scripts/db-substrate/up.sh)"`. Progress goes to stderr,
 # so that `eval` sees bindings and nothing else.
 set -euo pipefail
 
@@ -54,16 +49,15 @@ cd "$(dirname "$0")"
 
 # --- The run id ------------------------------------------------------------
 #
-# `--run` with no value takes the caller's directory name; `--run <id>` takes
-# what it is given. No flag at all is the shared substrate CI uses.
+# The caller's directory name, or what `--run <id>` gives.
 # `--print-env` first prints the bindings this call would export and starts nothing.
 PRINT_ENV=""
 if [[ "${1:-}" == "--print-env" ]]; then PRINT_ENV=1; shift; fi
-RUN_ID=""
+RUN_ID="$CALLER_DIR"
 if [[ "${1:-}" == "--run" ]]; then
   RUN_ID="${2:-$CALLER_DIR}"
 elif [[ $# -gt 0 ]]; then
-  echo "db-substrate: unknown argument '$1' (expected [--print-env] --run [id])" >&2
+  echo "db-substrate: unknown argument '$1' (expected [--print-env] [--run [id]])" >&2
   exit 2
 fi
 
@@ -71,13 +65,11 @@ fi
 # it. Deterministic on purpose: re-running for the same id finds the services
 # it started last time already listening and leaves them alone, which is what
 # makes this idempotent per run rather than only per machine.
-if [[ -n "$RUN_ID" ]]; then
-  # `printf` and not a here-string: the latter appends a newline, which
-  # `tr -c` turns into a trailing `_` and Postgres then carries in the
-  # database name for the life of the run.
-  RUN_SLUG="$(printf '%s' "$RUN_ID" | tr -c 'a-zA-Z0-9' '_' | tr 'A-Z' 'a-z' | cut -c1-40)"
-  RUN_OFFSET=$(( $(cksum <<<"$RUN_SLUG" | cut -d' ' -f1) % 200 ))
-fi
+# `printf` and not a here-string: the latter appends a newline, which
+# `tr -c` turns into a trailing `_` and Postgres then carries in the
+# database name for the life of the run.
+RUN_SLUG="$(printf '%s' "$RUN_ID" | tr -c 'a-zA-Z0-9' '_' | tr 'A-Z' 'a-z' | cut -c1-40)"
+RUN_OFFSET=$(( $(cksum <<<"$RUN_SLUG" | cut -d' ' -f1) % 200 ))
 
 # How wide one run's block of ports is.
 #
@@ -108,18 +100,11 @@ DB_HOST="${DB_HOST:-127.0.0.1}"
 DB_PORT="${RK_DB_PORT:-${DB_PORT:-5432}}"
 DB_USER="${DB_USER:-reachkit}"
 DB_PASSWORD="${DB_PASSWORD:-reachkit}"
-if [[ -n "$RUN_ID" ]]; then
-  RUN_PORT_BASE=$(( 3200 + RUN_OFFSET * PORTS_PER_RUN ))
-  DB_NAME="${DB_NAME:-reachkit_scratch_${RUN_SLUG}}"
-  POSTGREST_PORT="${POSTGREST_PORT:-$(( RUN_PORT_BASE + 0 ))}"
-  PROXY_PORT="${PROXY_PORT:-$(( RUN_PORT_BASE + 1 ))}"
-  PGMETA_PORT="${PGMETA_PORT:-$(( RUN_PORT_BASE + 2 ))}"
-else
-  DB_NAME="${DB_NAME:-reachkit_scratch}"
-  POSTGREST_PORT="${POSTGREST_PORT:-3002}"
-  PROXY_PORT="${PROXY_PORT:-3001}"
-  PGMETA_PORT="${PGMETA_PORT:-8090}"
-fi
+RUN_PORT_BASE=$(( 3200 + RUN_OFFSET * PORTS_PER_RUN ))
+DB_NAME="${DB_NAME:-reachkit_scratch_${RUN_SLUG}}"
+POSTGREST_PORT="${POSTGREST_PORT:-$(( RUN_PORT_BASE + 0 ))}"
+PROXY_PORT="${PROXY_PORT:-$(( RUN_PORT_BASE + 1 ))}"
+PGMETA_PORT="${PGMETA_PORT:-$(( RUN_PORT_BASE + 2 ))}"
 # postgres-meta's admin app. Derived rather than chosen, because the package
 # derives it: naming it here is what lets this run reserve it, refuse a
 # foreigner on it, and record it — the fourth port is a port of this run's
@@ -155,15 +140,25 @@ fi
 # So liveness is no longer the question. The question is whether **this run's
 # own** processes are alive, and the answer is a recorded pid.
 STATE_DIR="${REACHKIT_SUBSTRATE_STATE:-/tmp/reachkit-substrate}"
-STATE_FILE="${STATE_DIR}/${RUN_SLUG:-shared}.state"
-
-
-# `--network host` inside the docker containers, so 127.0.0.1 means the same
-# thing there as it does to `psql` and to vitest.
-DOCKER_DB_URL="$DATABASE_URL"
+STATE_FILE="${STATE_DIR}/${RUN_SLUG}.state"
 
 # Progress on stderr, bindings on stdout — see the header on `eval`.
 log() { echo "db-substrate: $*" >&2; }
+
+# This run's bindings: to `$GITHUB_ENV` under Actions, and as `export` lines
+# on stdout for a caller to `eval`.
+report_bindings() {
+  local lines="RK_DB_PORT=${DB_PORT}
+REACHKIT_DB_NAME=${DB_NAME}
+PGMETA_PORT=${PGMETA_PORT}
+DATABASE_URL=${DATABASE_URL}
+SUPABASE_URL=http://127.0.0.1:${PROXY_PORT}
+SUPABASE_ANON_KEY=${ANON}
+SUPABASE_SERVICE_ROLE=${SERVICE_ROLE}
+SUPABASE_SERVICE_ROLE_KEY=${SERVICE_ROLE}"
+  [[ -z "${GITHUB_ENV:-}" ]] || echo "$lines" >> "$GITHUB_ENV"
+  sed 's/^/export /' <<<"$lines"
+}
 
 # Answers `$1` (a URL) within `$2` seconds?
 wait_for_http() {
@@ -271,60 +266,33 @@ trap on_exit EXIT
 # of orphans on this box.
 mkdir -p "$STATE_DIR"
 
-# The shared stack is included from #296. It used to be idempotent only
-# through the port probes below — "something answers :3002, so it is mine" —
-# which is precisely the assumption this issue removes. Recording it and
-# reusing it by pid gives it the same lifecycle every `--run` stack has, and
-# leaves no path in this file that decides ownership from liveness.
 if [[ -f "$STATE_FILE" ]]; then
   # shellcheck disable=SC1090
   source "$STATE_FILE"
   if ours_and_alive "${STATE_POSTGREST_PID:-}" postgrest; then
-    log "run ${RUN_ID:-shared} already up — reusing db ${STATE_DB_NAME}, ports ${STATE_POSTGREST_PORT}/${STATE_PROXY_PORT}/${STATE_PGMETA_PORT}"
-    # The same bindings a fresh start reports, through both doors: a job that
-    # ran this twice would otherwise get its environment written once.
-    if [[ -n "${GITHUB_ENV:-}" ]]; then
-      {
-        echo "REACHKIT_DB_NAME=${STATE_DB_NAME}"
-        echo "PGMETA_PORT=${STATE_PGMETA_PORT}"
-        echo "DATABASE_URL=${STATE_DATABASE_URL}"
-        echo "SUPABASE_URL=http://127.0.0.1:${STATE_PROXY_PORT}"
-        echo "SUPABASE_ANON_KEY=${STATE_ANON}"
-        echo "SUPABASE_SERVICE_ROLE=${STATE_SERVICE_ROLE}"
-        echo "SUPABASE_SERVICE_ROLE_KEY=${STATE_SERVICE_ROLE}"
-      } >> "$GITHUB_ENV"
-    fi
-    cat <<EOF
-export RK_DB_PORT=${STATE_DB_PORT:-$DB_PORT}
-export REACHKIT_DB_NAME=${STATE_DB_NAME}
-export PGMETA_PORT=${STATE_PGMETA_PORT}
-export DATABASE_URL=${STATE_DATABASE_URL}
-export SUPABASE_URL=http://127.0.0.1:${STATE_PROXY_PORT}
-export SUPABASE_ANON_KEY=${STATE_ANON}
-export SUPABASE_SERVICE_ROLE=${STATE_SERVICE_ROLE}
-export SUPABASE_SERVICE_ROLE_KEY=${STATE_SERVICE_ROLE}
-EOF
+    log "run ${RUN_ID} already up — reusing db ${STATE_DB_NAME}, ports ${STATE_POSTGREST_PORT}/${STATE_PROXY_PORT}/${STATE_PGMETA_PORT}"
+    DB_PORT="${STATE_DB_PORT:-$DB_PORT}" DB_NAME="$STATE_DB_NAME" DATABASE_URL="$STATE_DATABASE_URL"
+    PROXY_PORT="$STATE_PROXY_PORT" PGMETA_PORT="$STATE_PGMETA_PORT" ANON="$STATE_ANON" SERVICE_ROLE="$STATE_SERVICE_ROLE"
+    report_bindings
     exit 0
   fi
-  log "run ${RUN_ID:-shared} has a stale state file (its processes are gone) — starting fresh"
+  log "run ${RUN_ID} has a stale state file (its processes are gone) — starting fresh"
   rm -f "$STATE_FILE"
 fi
 
-if [[ -n "$RUN_ID" ]]; then
-  for other in "$STATE_DIR"/*.state; do
-    [[ -e "$other" ]] || continue
-    [[ "$other" == "$STATE_FILE" ]] && continue
-    # shellcheck disable=SC1090
-    ( source "$other"
-      if [[ "${STATE_CALLER_PATH:-}" == "$CALLER_PATH" ]] && ours_and_alive "${STATE_POSTGREST_PID:-}" postgrest; then
-        echo "db-substrate: ${CALLER_PATH} already has a live stack as run '${STATE_RUN_ID}'." >&2
-        echo "db-substrate: use it (scripts/db-substrate/up.sh --run ${STATE_RUN_ID}), or stop it first" >&2
-        echo "db-substrate: (scripts/db-substrate/down.sh --run ${STATE_RUN_ID}). Two ids for one worktree" >&2
-        echo "db-substrate: is what left 41 orphaned processes holding 1.66 GB on 2026-09-07 (#273)." >&2
-        exit 3
-      fi ) || exit $?
-  done
-fi
+for other in "$STATE_DIR"/*.state; do
+  [[ -e "$other" ]] || continue
+  [[ "$other" == "$STATE_FILE" ]] && continue
+  # shellcheck disable=SC1090
+  ( source "$other"
+    if [[ "${STATE_CALLER_PATH:-}" == "$CALLER_PATH" ]] && ours_and_alive "${STATE_POSTGREST_PID:-}" postgrest; then
+      echo "db-substrate: ${CALLER_PATH} already has a live stack as run '${STATE_RUN_ID}'." >&2
+      echo "db-substrate: use it (scripts/db-substrate/up.sh --run ${STATE_RUN_ID}), or stop it first" >&2
+      echo "db-substrate: (scripts/db-substrate/down.sh --run ${STATE_RUN_ID}). Two ids for one worktree" >&2
+      echo "db-substrate: is what left 41 orphaned processes holding 1.66 GB on 2026-09-07 (#273)." >&2
+      exit 3
+    fi ) || exit $?
+done
 
 # --- 0b. The run's ports are the run's, or this stops (issue #296) ---------
 #
@@ -348,14 +316,10 @@ done
 
 # This run's own database, created once and reused. `create database` cannot
 # run inside a transaction and has no `if not exists`, so existence is asked
-# first — the same shape `shim.sql` uses for its roles. Without `--run` this
-# is skipped entirely and the shared `reachkit_scratch` is used, which is
-# what CI does.
-if [[ -n "$RUN_ID" ]]; then
-  if [[ "$(PGPASSWORD="$DB_PASSWORD" psql "$ADMIN_URL" -Atqc "select 1 from pg_database where datname = '${DB_NAME}'")" != "1" ]]; then
-    log "creating database ${DB_NAME}"
-    PGPASSWORD="$DB_PASSWORD" psql "$ADMIN_URL" -v ON_ERROR_STOP=1 -q -c "create database \"${DB_NAME}\";"
-  fi
+# first — the same shape `shim.sql` uses for its roles.
+if [[ "$(PGPASSWORD="$DB_PASSWORD" psql "$ADMIN_URL" -Atqc "select 1 from pg_database where datname = '${DB_NAME}'")" != "1" ]]; then
+  log "creating database ${DB_NAME}"
+  PGPASSWORD="$DB_PASSWORD" psql "$ADMIN_URL" -v ON_ERROR_STOP=1 -q -c "create database \"${DB_NAME}\";"
 fi
 
 PGPASSWORD="$DB_PASSWORD" psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -Atqc 'select version()' >&2
@@ -372,15 +336,11 @@ SECRET="$(sed -n 's/^SECRET=//p' <<<"$KEYS")"
 
 # --- 4. PostgREST ----------------------------------------------------------
 #
-# Docker in CI; a native binary where there is none. The native path exists
-# because per-run isolation needs a **second** instance, and the machine this
-# substrate was built for has no Docker at all (owner ruling 2026-09-02) —
-# so without it `--run` would work in CI and nowhere else, which is the
-# opposite of what issue #220 is about. `POSTGREST_BIN` names a binary
+# Docker in CI; a native binary where there is none. `POSTGREST_BIN` names a binary
 # explicitly; otherwise one on `PATH` is used. CI has neither, so CI takes
-# the container exactly as before.
+# the container.
 POSTGREST_BIN="${POSTGREST_BIN:-$(command -v postgrest || true)}"
-CONTAINER_SUFFIX="${RUN_ID:+-$RUN_SLUG}"
+CONTAINER_SUFFIX="-$RUN_SLUG"
 
 if [[ -n "$POSTGREST_BIN" ]]; then
   log "starting ${POSTGREST_BIN} on :${POSTGREST_PORT}"
@@ -404,7 +364,7 @@ else
   POSTGREST_IMAGE="$(./pull-postgrest.sh)"
   log "starting ${POSTGREST_IMAGE} on :${POSTGREST_PORT}"
   docker run -d --name "reachkit-postgrest${CONTAINER_SUFFIX}" --network host \
-    -e PGRST_DB_URI="$DOCKER_DB_URL" \
+    -e PGRST_DB_URI="$DATABASE_URL" \
     -e PGRST_DB_SCHEMAS=public \
     -e PGRST_DB_ANON_ROLE=anon \
     -e PGRST_DB_POOL=4 \
@@ -452,16 +412,12 @@ wait_for_http "http://127.0.0.1:${PGMETA_PORT}/health" 60 || {
 # than re-derived from a port: a port says something is listening, and only
 # a pid says it is ours.
 #
-# Every run records, the shared one included (#296): it is what makes step 0
-# above able to reuse a stack by pid instead of by liveness, and what lets
-# `down.sh --run shared` stop it.
-#
 # All four ports are recorded, the admin port with them, so
 # `run_claiming_port` can name the run holding any port this stack occupies —
 # a port bound but not written down is exactly how the collision in #296 went
 # unexplained.
 cat > "$STATE_FILE" <<EOF
-STATE_RUN_ID=${RUN_ID:-shared}
+STATE_RUN_ID=${RUN_ID}
 STATE_CALLER_PATH=${CALLER_PATH}
 STATE_DB_NAME=${DB_NAME}
 STATE_DB_PORT=${DB_PORT}
@@ -477,36 +433,9 @@ STATE_PGMETA_PID=${PGMETA_PID:-}
 STATE_ANON=${ANON}
 STATE_SERVICE_ROLE=${SERVICE_ROLE}
 EOF
-log "recorded run ${RUN_ID:-shared} in ${STATE_FILE}"
+log "recorded run ${RUN_ID} in ${STATE_FILE}"
 
 # --- 7. Report -------------------------------------------------------------
-# The same bindings, in the shape Actions reads. Identical in content to the
-# `export` lines below, so a job that ever passes `--run` needs no second
-# edit here; with no `--run` every value is the one CI has always had.
-if [[ -n "${GITHUB_ENV:-}" ]]; then
-  {
-    echo "REACHKIT_DB_NAME=${DB_NAME}"
-    echo "PGMETA_PORT=${PGMETA_PORT}"
-    echo "DATABASE_URL=${DATABASE_URL}"
-    echo "SUPABASE_URL=http://127.0.0.1:${PROXY_PORT}"
-    echo "SUPABASE_ANON_KEY=${ANON}"
-    echo "SUPABASE_SERVICE_ROLE=${SERVICE_ROLE}"
-    echo "SUPABASE_SERVICE_ROLE_KEY=${SERVICE_ROLE}"
-  } >> "$GITHUB_ENV"
-fi
+report_bindings
 
-# Every binding this run needs, as `export` lines a caller can `eval`. The
-# database name and the three ports are what differ between runs, so they
-# travel here rather than being re-derived by whoever reads them.
-cat <<EOF
-export RK_DB_PORT=${DB_PORT}
-export REACHKIT_DB_NAME=${DB_NAME}
-export PGMETA_PORT=${PGMETA_PORT}
-export DATABASE_URL=${DATABASE_URL}
-export SUPABASE_URL=http://127.0.0.1:${PROXY_PORT}
-export SUPABASE_ANON_KEY=${ANON}
-export SUPABASE_SERVICE_ROLE=${SERVICE_ROLE}
-export SUPABASE_SERVICE_ROLE_KEY=${SERVICE_ROLE}
-EOF
-
-log "up${RUN_ID:+ (run ${RUN_SLUG})} — db ${DB_NAME}, postgrest :${POSTGREST_PORT}, proxy :${PROXY_PORT}, postgres-meta :${PGMETA_PORT} (admin :${PGMETA_ADMIN_PORT})"
+log "up (run ${RUN_SLUG}) — db ${DB_NAME}, postgrest :${POSTGREST_PORT}, proxy :${PROXY_PORT}, postgres-meta :${PGMETA_PORT} (admin :${PGMETA_ADMIN_PORT})"

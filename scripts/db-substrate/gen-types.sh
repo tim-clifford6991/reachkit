@@ -10,5 +10,5 @@
 #
 # Usage: gen-types.sh > src/lib/db/types.generated.ts
 set -euo pipefail
-PGMETA_PORT="${PGMETA_PORT:-8090}"
+: "${PGMETA_PORT:?eval \"\$(scripts/db-substrate/up.sh)\" first}"
 curl -sf "http://127.0.0.1:${PGMETA_PORT}/generators/typescript?included_schemas=public&detect_one_to_one_relationships=true"

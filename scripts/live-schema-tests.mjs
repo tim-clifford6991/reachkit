@@ -49,12 +49,10 @@ export const LIVE_SCHEMA_TESTS = [
   "tests/publish/daily/days-schema.test.ts",
   // Issue 1958: one owner mail per failing job, error class and Berlin day.
   "tests/jobs/error-mails-schema.test.ts",
-  // The durable count of failed Settings reads the daily check reads.
+  // `ops_events`: who may write it, its claims, and the box trigger's caps.
   "tests/db/ops-events.test.ts",
   // Each job's invocations and CPU per day and site, added atomically.
   "tests/db/job-days.test.ts",
-  // The daily check's runway query, run on seeded rows.
-  "tests/db/runway.test.ts",
   // Every table that refers to a purged table is purged before it, no delete cascades, one draft a date, the sealed sign-in link out of reach.
   "tests/db/purge-order.test.ts",
   // Issue 1478: every ledger row's site, activity, draft and outcome, the

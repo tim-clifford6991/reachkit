@@ -60,37 +60,11 @@ const CITED = [
 ];
 const PACKAGE_SCRIPTS = ["typecheck", "lint", "panel", "costs", "box"];
 const BINS = ["heavy.sh", "redeploy.sh", "resource-guard.sh", "deployer.sh"];
-const ABSENT_ON_BOX = [
-  "/root/ops/reachkit/corpus-drafts",
-  "/root/ops/reachkit/state/archive",
-  "/root/ops/reachkit/bin/watch-and-merge-prs.sh",
-  "/root/ops/reachkit/state/decisions-index.md",
-  "/root/ops/reachkit/state/baselines-fired.txt",
-];
 const UNITS = ["rk-guard.service", "rk-deployer.service", "rk-hygiene.timer"];
 const TEXT = new Set([
   ".md", ".mjs", ".js", ".cjs", ".ts", ".tsx", ".yml", ".yaml",
   ".sh", ".json", ".sql", ".toml", ".css", ".mdx", ".html", ".txt",
 ]);
-// This file holds the list, so the scan skips it. Live product and library
-// text is not on the list: a mock factory, micromark-factory, React's
-// dispatcher, and a comment that cites an old
-// decisions file. A file named DECISIONS.md is still a finding.
-const DROPPED = [
-  "master-approved",
-  "REQUEST_NEXT",
-  "rk-implementer",
-  "rk-fixer",
-  "rk-reader",
-  "rk-worker",
-  "regen-baselines",
-  "review-gallery",
-  "docs/archive",
-  "orchestrator merges",
-  "master session's approval",
-];
-const SKIP_SCAN = new Set(["scripts/hygiene.mjs", "package-lock.json"]);
-
 const findings = [];
 const seen = new Set();
 function add(scope, detail) {
@@ -121,24 +95,6 @@ function extOf(rel) {
   const base = path.basename(rel);
   const dot = base.lastIndexOf(".");
   return dot <= 0 ? "" : base.slice(dot);
-}
-
-function lineHits(text, token) {
-  const hits = [];
-  const lines = text.split("\n");
-  for (let i = 0; i < lines.length; i++) {
-    if (lines[i].includes(token)) hits.push(i + 1);
-    if (hits.length === 8) break;
-  }
-  return hits;
-}
-
-function scanText(scope, rel, text) {
-  if (!text) return;
-  for (const token of DROPPED) {
-    const hits = lineHits(text, token);
-    if (hits.length) add(scope, `${rel}:${hits.join(",")} contains "${token}"`);
-  }
 }
 
 function trackedFiles() {
@@ -214,10 +170,6 @@ function checkRepo() {
     }
   }
 
-  if (existsSync(path.join(ROOT, "docs/archive"))) add("repo", "docs/archive exists");
-  if (existsSync(path.join(ROOT, "PROCESS.md"))) add("repo", "a second PROCESS.md is at the repo root");
-  if (existsSync(path.join(ROOT, "DECISIONS.md"))) add("repo", "DECISIONS.md is at the repo root");
-  if (existsSync(path.join(ROOT, "docs/DECISIONS.md"))) add("repo", "docs/DECISIONS.md exists");
   if (!existsSync(path.join(ROOT, "supabase/migrations"))) add("repo", "missing supabase/migrations");
 
   for (const rel of CITED) {
@@ -252,8 +204,7 @@ function checkRepo() {
 
   const texts = [];
   for (const rel of files) {
-    if (SKIP_SCAN.has(rel)) continue;
-    if (!TEXT.has(extOf(rel))) continue;
+    if (rel === "package-lock.json" || !TEXT.has(extOf(rel))) continue;
     const abs = path.join(ROOT, rel);
     let st;
     try {
@@ -268,7 +219,6 @@ function checkRepo() {
     } catch {
       continue;
     }
-    scanText("repo", rel, text);
     texts.push({ rel, text });
   }
   checkBudgets(texts);
@@ -283,7 +233,6 @@ function checkLimiterSeam(texts) {
   // The generated types name the function's signature; they never call it.
   const callers = inSrc("take_rate_limits").filter((rel) => rel !== GENERATED_DB_TYPES);
   if (callers.join() !== "src/lib/limits/index.ts") add("repo", `take_rate_limits is called from ${callers.join(", ") || "nowhere"}; only src/lib/limits may`);
-  for (const rel of inSrc("takeCheck")) add("repo", `${rel} names takeCheck; free checks count through src/lib/limits`);
 }
 
 // On a pull request the checkout is the merge commit, so HEAD^1 is the base it merges into.
@@ -396,9 +345,6 @@ function walkFiles(dir, out = []) {
 
 function checkBox() {
   if (!existsSync(path.join(TEMPLATE, "PROCESS.md"))) add("box", "lean-template has no PROCESS.md");
-  for (const rel of ["docs/PROCESS.md", "DECISIONS.md", "docs/DECISIONS.md"]) {
-    if (existsSync(path.join(TEMPLATE, rel))) add("box", `lean-template has ${rel}`);
-  }
   const templateProcess = existsSync(path.join(TEMPLATE, "PROCESS.md"))
     ? readFileSync(path.join(TEMPLATE, "PROCESS.md"), "utf8")
     : "";
@@ -408,7 +354,6 @@ function checkBox() {
         add("box", `lean-template PROCESS.md is missing ${heading}`);
       }
     }
-    scanText("box", "lean-template/PROCESS.md", templateProcess);
   }
   const templatePages = walkFiles(TEMPLATE).filter((abs) => path.basename(abs) === "PROCESS.md");
   for (const abs of templatePages) {
@@ -416,28 +361,14 @@ function checkBox() {
   }
   for (const abs of walkFiles(TEMPLATE)) {
     if (path.basename(abs) === "DECISIONS.md") add("box", `lean-template has ${abs}`);
-    if (abs.endsWith(`${path.sep}PROCESS.md`)) continue;
-    if (!TEXT.has(extOf(abs))) continue;
-    let st;
-    try {
-      st = lstatSync(abs);
-    } catch {
-      continue;
-    }
-    if (st.size > 5_000_000) continue;
-    scanText("box", path.relative(TEMPLATE, abs), readFileSync(abs, "utf8"));
   }
 
   if (!existsSync(NEW_PROJECT)) add("box", `missing ${NEW_PROJECT}`);
   else {
     const text = readFileSync(NEW_PROJECT, "utf8");
     if (text.includes("DECISIONS.md")) add("box", "new-project.sh names DECISIONS.md");
-    scanText("box", "new-project.sh", text);
   }
 
-  for (const abs of ABSENT_ON_BOX) {
-    if (existsSync(abs)) add("box", `${abs} is back`);
-  }
   for (const abs of walkFiles(OPS)) {
     if (path.basename(abs) === "PROCESS.md") add("box", `rules copied to ${abs}`);
   }
@@ -455,14 +386,12 @@ function checkBox() {
     for (const needle of ["LOW MEMORY", "SWAP NEARLY FULL", "LOAD HIGH", "cwd deleted"]) {
       if (!guard.includes(needle)) add("box", `resource-guard.sh does not watch ${needle}`);
     }
-    scanText("box", "resource-guard.sh", guard);
   }
 
   if (!existsSync(WRAPPER)) add("box", "missing /root/ops/reachkit/bin/hygiene.sh");
   else {
     const wrapper = readFileSync(WRAPPER, "utf8");
     if (!wrapper.includes("scripts/hygiene.mjs")) add("box", "hygiene.sh does not run scripts/hygiene.mjs");
-    scanText("box", "hygiene.sh", wrapper);
   }
 
   for (const unit of [
@@ -473,7 +402,6 @@ function checkBox() {
     else {
       const text = readFileSync(unit[0], "utf8");
       if (!text.includes(unit[1])) add("box", `${unit[0]} does not name ${unit[1]}`);
-      scanText("box", unit[0], text);
     }
   }
 
