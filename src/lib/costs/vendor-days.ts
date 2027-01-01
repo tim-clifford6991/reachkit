@@ -112,7 +112,6 @@ async function upsert(rows: readonly VendorDayRow[]): Promise<void> {
   if (error) throw new Error(`vendor_days: ${error.message}`);
 }
 
-const DASHBOARD = "https://app.dataforseo.com/";
 const SPEND_DAYS = 7;
 
 /** The days a balance lasts at the trailing week's spend, `null` where the
@@ -168,7 +167,7 @@ async function readUsage(day: string, now: Date): Promise<{ done: true } | { deg
       runwayOf(Number(opening.balance_cents), spend).low;
     if (runway.low && !toldToday) {
       const { reportIncident } = await import("@/lib/mail/ops");
-      await reportIncident({ occasion: "vendor-low", balanceCents: reading.balanceCents, daysLeft: runway.daysLeft, dashboard: DASHBOARD });
+      await reportIncident({ occasion: "vendor-low", balanceCents: reading.balanceCents, daysLeft: runway.daysLeft });
     }
   }
 

@@ -206,7 +206,7 @@ export function buildDestinationBroken(a: { held: number; href: string; at: Date
     blocks: [
       { block: "pill", text: NEEDS_YOU },
       { block: "heading", text: BROKEN_HEADING },
-      { block: "stats", shape: "tiles", items: [{ label: BROKEN_HELD, value: measured(a.held, a.at), format: "integer" }] },
+      { block: "stats", items: [{ label: BROKEN_HELD, value: measured(a.held, a.at), format: "integer" }] },
       { block: "paragraph", text: BROKEN_LINE, vars: { host: a.host } },
       ...signInAction(BROKEN_ACTION, a.href),
       { block: "paragraph", text: REACH_A_PERSON },

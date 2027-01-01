@@ -43,7 +43,7 @@ export async function recordAsSite(c: CostContext, a: { siteId: string; domain: 
   const document: StoredDocument = { url, status: 200, html, bytes: Buffer.byteLength(html), readAt: readAt.toISOString() };
   // No older copy is served: what the business changed since stands in every read after this one.
   await recordOwnPage(c, { cacheKey: url, freshnessDays: 0, run: async () => document });
-  await writeSiteProfile({ domain: a.domain, siteName: name, products: own.offers.map((offer) => offer.name), claims: [], voice: null, inventory: [], pagesRead: 0, refreshedAt: readAt });
+  await writeSiteProfile({ domain: a.domain, siteName: name, inventory: [], pagesRead: 0, refreshedAt: readAt });
   await writeSiteReading(a.domain, { products: own.offers.map((offer) => offer.name) });
   return {
     name,

@@ -26,7 +26,8 @@ import type { BillingSummary, PlanState } from "./billing";
 import { OFFER_CHECKIN_DAYS, SITE_PRICE_EUR_CENTS } from "@/lib/config/constants";
 import type { PlanPrice } from "@/lib/account/billing";
 import { euros, priceCentsAt } from "@/lib/account/offer/launch";
-import { notificationRows, type NotificationRow, type NotifyKind } from "./notifications";
+import type { NotifyKind } from "@/lib/mail/kinds";
+import { notificationRows, type NotificationRow } from "./notifications";
 
 /** The destination read model, entire — **the registry's own `DestinationView`, not a narrower copy
  * of it**.

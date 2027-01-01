@@ -128,7 +128,6 @@ export function PageFrame(p: {
   markdown: string;
   address: string | null;
   badge: string | null;
-  lang: string | null;
   title: { text: string; href: string | null } | null;
 }): ReactNode {
   return (
@@ -154,11 +153,11 @@ export function PageFrame(p: {
           <td style={{ padding: "14px 16px" }}>
             <Eyebrow>{p.label}</Eyebrow>
             {p.title === null ? null : (
-              <div lang={p.lang ?? undefined} style={{ paddingBottom: "6px", fontSize: token("--h4"), fontWeight: 700, lineHeight: 1.35 }}>
+              <div style={{ paddingBottom: "6px", fontSize: token("--h4"), fontWeight: 700, lineHeight: 1.35 }}>
                 {p.title.href === null ? p.title.text : <Link href={p.title.href} style={{ color: token("--color-base-content") }}>{p.title.text}</Link>}
               </div>
             )}
-            <div lang={p.lang ?? undefined} style={{ fontSize: SMALL_SIZE, lineHeight: 1.55, whiteSpace: "pre-wrap", color: token("--color-base-content") }}>
+            <div style={{ fontSize: SMALL_SIZE, lineHeight: 1.55, whiteSpace: "pre-wrap", color: token("--color-base-content") }}>
               {p.markdown}
             </div>
           </td>

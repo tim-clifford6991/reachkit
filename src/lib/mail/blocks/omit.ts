@@ -1,5 +1,5 @@
 // BUILD §12 — "a missing number omits its section, never prints 0", decided once for both bodies.
-// An unmeasured `stat`, `hero` or `list` goes with its note; a measured zero prints; a measured-empty list is a written line, rendered not omitted.
+// An unmeasured `stat`, `hero` or `list` goes whole; a measured zero prints; a measured-empty list is a written line, rendered not omitted.
 import type { MailBlock } from "./types";
 
 /** A block with no `Measured` value (heading, action, notice, page body) is never dropped. */

@@ -4,9 +4,6 @@
 // `readConfirmedBusiness`'s — the crawl's, the market's and the customer's — and this turns them
 // into the bounded block a prompt carries.
 //
-// **No new model call and no new table.** Two database reads on the draft
-// path, both through the read both screens already use.
-//
 // **It cannot return the derived row.** `promptProfile` takes a
 // `BusinessProfile`, which only `confirmedProfile` produces, and
 // `confirmedProfile` subtracts the customer's removals every time it runs.
@@ -19,9 +16,7 @@
 // a shape for. The customer's corrections or the knowledge base unread is
 // different: see `confirmedForWriting` below.
 import { confirmedProfile } from "@/lib/site-profile/business/confirm";
-import type { MarketConclusion } from "@/lib/market/infer/types";
 import type { ListicleHeld } from "../templates/listicle";
-import { readingInForce } from "./market";
 import { demoStatements } from "../rules/demo";
 import { lapsedOffers } from "./lapsed";
 import { promptProfile, type PromptProfile } from "./profile-block";
@@ -51,19 +46,13 @@ export interface ConfirmedForWriting {
  *
  * **One read, and it is the one both screens use.** `readConfirmedBusiness` is the single path to
  * the three readings — the crawl's, the market's and the customer's — so the writer does not get a
- * third. It costs the draft path one `scans` query the caller has in hand already; that is the
- * price of there being one path rather than two, and it is worth paying, because a second path is
+ * third: a second path is
  * how the writer and the screen come to disagree about what a customer confirmed.
  *
- * **A decisions or knowledge read that failed throws**, so the day tries again: a page that is late
+ * **A market, decisions or knowledge read that failed throws**, so the day tries again: a page that is late
  * is a disappointment; a page that names a service the customer deleted is a promise they never made.
  */
-export async function confirmedForWriting(a: {
-  siteId: string;
-  domain: string;
-  /** The site's market in force. Absent, the profile keeps the report's own reading. */
-  market?: MarketConclusion | null;
-}): Promise<ConfirmedForWriting> {
+export async function confirmedForWriting(a: { siteId: string; domain: string }): Promise<ConfirmedForWriting> {
   const { readConfirmedBusiness } = await import("@/lib/site-profile/business/confirmed");
   const readings = await readConfirmedBusiness({ siteId: a.siteId, domain: a.domain, forWriting: true });
 
@@ -72,11 +61,7 @@ export async function confirmedForWriting(a: {
   const off = readings.edits.factsOff, examples = readings.knowledge.demoPhrases.flatMap(examplePhrases);
   return {
     profile: promptProfile(
-      confirmedProfile({
-        profile: readings.profile,
-        market: readingInForce(readings.market, a.market ?? null, readings.edits.answers.buyers ?? null),
-        edits: readings.edits,
-      }),
+      confirmedProfile(readings),
       knowledgeOf(readings.knowledge, readings.edits)
     ),
     factsOff: [...off, ...examples],

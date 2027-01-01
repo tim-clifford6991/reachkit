@@ -3,9 +3,8 @@
 //
 // The weekly step for one site, through the real Search Console client with
 // every vendor answered by fixtures: the host is verified by the meta method
-// and its sitemap submitted, each page's reading is stored, and the ladder
-// reads it. Without credentials nothing is asked and the ladder still shows
-// what ReachKit's own rows prove. A page the hub never accepted is announced
+// and its sitemap submitted, and each page's reading is stored. Without
+// credentials nothing is asked and the reading still holds what ReachKit's own rows prove. A page the hub never accepted is announced
 // once, and never twice. No suite calls Google.
 import { generateKeyPairSync } from "node:crypto";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -18,8 +17,8 @@ vi.mock("@/lib/db", () => ({ dbAdmin: () => db.client, db: () => db.client }));
 import { readSearchEngines, readWaitingPages } from "@/lib/publish/destinations/hosted/search-engines";
 import { WEBSUB_HUB } from "@/lib/publish/destinations/hosted/announce";
 import { searchVerificationOfSite } from "@/lib/publish/destinations/hosted/store";
-import { ladderOf } from "@/lib/measure/ladder";
-import { readingOf } from "@/lib/measure/page-reading";
+import { googleStateOf } from "@/lib/measure/ladder";
+import { googleRead, readingOf } from "@/lib/measure/page-reading";
 import { stored as asStored, weekWith } from "../../measure/reading-fixture";
 
 const NOW = new Date(Date.UTC(2026, 9, 19, 6, 0, 0));
@@ -103,7 +102,7 @@ const hub = () => sent.filter((request) => request.url === WEBSUB_HUB);
 describe("issue 1553 — a live hosted host is verified, and each page's way to being found is stored", () => {
   beforeEach(seed);
 
-  it("fixture answers verify the host by the meta method, submit its sitemap, and produce each page's ladder", async () => {
+  it("fixture answers verify the host by the meta method, submit its sitemap, and produce each page's reading", async () => {
     await readSearchEngines({
       siteId: "s1", scanId: "scan-1",
       now: NOW,
@@ -122,7 +121,9 @@ describe("issue 1553 — a live hosted host is verified, and each page's way to 
 
     // The older page: indexed, shown 40 times by page alone, absent from its own result,
     // so Search Console's place 34 — and its own question's answer linked nobody.
-    expect(ladderOf(stored("pub-old"), 0)).toEqual({ crawled: true, indexed: true, impressions: 40, showing: true, bestPlace: 34, placeSource: "gsc", cited: false });
+    expect(stored("pub-old")).toMatchObject({ place: { value: 34, source: "gsc" }, linkedBy: [] });
+    expect(googleRead(stored("pub-old")?.google)?.impressions).toBe(40);
+    expect(googleStateOf(stored("pub-old"), false)).toMatchObject({ added: true, shown: true });
     expect(stored("pub-old")?.google).toMatchObject({ indexed: true, bestPlace: 34.2, bestQuery: "How to  rank", shownLately: true });
     // Google's two rows for the day, one per form of the address, are added.
     expect(db.rows("publications")[0]?.search_reading).toMatchObject({ google: { days: { "2026-10-12": 40 } } });
@@ -130,10 +131,12 @@ describe("issue 1553 — a live hosted host is verified, and each page's way to 
     // The newer page: Googlebot counted, unknown to Google, cited by AI.
     // An index crawler is not an AI app answering someone.
     expect(stored("pub-new")).toMatchObject({ aiReads: 0, reached: expect.not.objectContaining({ readByAi: expect.anything() }) });
-    expect(ladderOf(stored("pub-new"), 2)).toEqual({ crawled: true, indexed: false, impressions: 0, showing: false, bestPlace: null, placeSource: null, cited: true });
+    expect(stored("pub-new")).toMatchObject({ place: null, linkedBy: [expect.anything()] });
+    expect(googleRead(stored("pub-new")?.google)?.impressions).toBe(0);
+    expect(googleStateOf(stored("pub-new"), false)).toMatchObject({ added: false, shown: false });
   });
 
-  it("without credentials it asks no engine, and the ladder shows only what ReachKit's rows prove", async () => {
+  it("without credentials it asks no engine, and the reading holds only what ReachKit's rows prove", async () => {
     db.rows("scans")[0]!.report = asStored(
       weekWith({
         domain: HOST,
@@ -148,15 +151,16 @@ describe("issue 1553 — a live hosted host is verified, and each page's way to 
     expect(sent).toEqual([]);
     expect(db.rows("destinations")[0]?.search_verification).toBeNull();
     // Seen at 7 on its own result is indexed and placed; impressions are not drawn.
-    expect(ladderOf(stored("pub-old"), 0)).toEqual({ crawled: false, indexed: true, impressions: null, showing: true, bestPlace: 7, placeSource: "serp", cited: false });
-    expect(ladderOf(stored("pub-new"), 2)).toEqual({ crawled: true, indexed: null, impressions: null, showing: null, bestPlace: null, placeSource: null, cited: true });
+    expect(stored("pub-old")).toMatchObject({ place: { value: 7, source: "serp" }, linkedBy: [] });
+    expect(googleStateOf(stored("pub-old"), false)).toMatchObject({ added: true, shown: true });
+    expect(stored("pub-new")).toMatchObject({ place: null, linkedBy: [expect.anything()] });
+    expect(googleStateOf(stored("pub-new"), false)).toMatchObject({ added: null, shown: null });
   });
 
   it("a host whose verification Google refuses stores the reason on each hosted page, and no impressions", async () => {
     const refusing = async (url: string, opts: SafeFetchOpts) => (url.includes("/webResource") ? ok({}, 403) : google(url, opts));
     await readSearchEngines({ siteId: "s1", scanId: "scan-1", now: NOW, deps: { accounts: [ACCOUNT], gscSend: refusing, announce: async () => ok({}) } });
     expect(db.rows("publications").find((row) => row.id === "pub-old")?.search_reading).toMatchObject({ google: { unread: "verify_refused" } });
-    expect(ladderOf(stored("pub-old"), 0).impressions).toBeNull();
   });
 
   it("a page the hub never accepted is announced once, and never twice", async () => {

@@ -2,7 +2,7 @@
 import { promptSiteName } from "@/lib/market/prompts/names";
 import { writeSiteLocale } from "@/lib/locale/site";
 import type { RecordPage } from "@/lib/site-profile/own-record";
-import { measureDomain, withMeasuredPages, type DomainMeasurement } from "@/lib/measure";
+import { measureDomain } from "@/lib/measure";
 import { logStage, type StageName } from "../stages";
 import { attempt, failed, type StageArgs } from "./sections";
 import { readSiteLocale } from "./place";
@@ -22,27 +22,6 @@ export async function runStages(a: StageArgs): Promise<void> {
   } finally {
     await crawl.reading;
   }
-}
-
-/** The score's Content over the site's measured pages (ReachKit's live pages newest first, then the crawl's), up to the tier's allowance.
- *  An unreadable list of our pages leaves the crawl's to stand alone. */
-async function measuredContent(a: StageArgs, m: DomainMeasurement, crawled: readonly string[]): Promise<DomainMeasurement["drivers"]["answerability"]> {
-  let ours: readonly string[] = [];
-  try {
-    const { readLivePages } = await import("@/lib/known-content/ours");
-    ours = await readLivePages(a.siteId);
-  } catch (error) {
-    console.log(JSON.stringify({ event: "live_pages_unread", because: error instanceof Error ? error.message : String(error) }));
-  }
-  const read = await withMeasuredPages(a.cost, {
-    measurement: m,
-    domain: a.domain,
-    tier: a.tier,
-    at: a.startedAt,
-    pages: [...ours, ...crawled],
-    ...(a.sinceDays === undefined ? {} : { ownWindowDays: a.sinceDays }),
-  });
-  return read.drivers.answerability;
 }
 
 /** The crawl of the customer's own site, while it runs. */
@@ -71,7 +50,6 @@ async function stagesOf(a: StageArgs, crawl: SiteCrawl): Promise<void> {
       {
         domain,
         at: a.startedAt,
-        tier: a.tier,
         ...(a.locale === undefined ? {} : { locale: a.locale }),
         ...(a.sinceDays === undefined ? {} : { ownWindowDays: a.sinceDays }),
         listingDecides: true,
@@ -114,12 +92,8 @@ async function stagesOf(a: StageArgs, crawl: SiteCrawl): Promise<void> {
         tier: a.tier,
         locale: measurement.locale,
       });
-      const content = await measuredContent(a, measurement, crawl.pages.map((page) => page.url));
       // SPEC §9: the technical-issue checks run over exactly this crawl, nothing fetched beyond its set.
       if (!sections.sealed) {
-        if (sections.measurement !== null) {
-          sections.measurement = { ...sections.measurement, drivers: { ...sections.measurement.drivers, answerability: content } };
-        }
         if (profile !== null) sections.siteName = promptSiteName(profile.siteName, domain);
         sections.siteCrawl = readingOf(crawl);
         sections.pagesRead = crawl.pages.map(({ url, title, h1, text, unread }) => ({ url, title, h1, text, ...(unread === undefined ? {} : { unread }) }));

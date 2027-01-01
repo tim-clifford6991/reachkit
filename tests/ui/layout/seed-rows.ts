@@ -62,7 +62,6 @@ export function liveSiteIssues(domain: string): SiteIssuesSection {
   return {
     pagesChecked: 40,
     checkedPages: own,
-    stoppedBy: "complete",
     issues: [
       { ...fix, check: "slow_pages", count: 2, over: 38, unit: "pages", pages: own.slice(0, 2), ms: [4_210, 5_380] },
       { ...fix, check: "broken_links", count: 1, over: 61, unit: "links", pages: [page("/blog/old-post")], from: [page("/pricing")] },

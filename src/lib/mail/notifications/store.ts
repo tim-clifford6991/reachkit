@@ -6,7 +6,8 @@
 // table. Both callers are server-side with the user already authenticated, one inside a job with no
 // request.
 import { dbAdmin, type Json } from "@/lib/db";
-import type { NotifyKind, NotifyPrefs } from "./index";
+import { TOGGLE_KINDS, type NotifyKind } from "../kinds";
+import type { NotifyPrefs } from "./index";
 
 /** `'unreadable'` covers a query error and a missing user row: the choice is unknown, which is not "chose nothing". */
 export type StoredPrefs =
@@ -65,11 +66,10 @@ export async function firstMondayMailSent(userId: string): Promise<boolean> {
 /** The sparse object as the total one callers want, and the only place this defaulting happens. */
 export function prefsFrom(
   stored: Readonly<Record<string, unknown>>,
-  kinds: readonly NotifyKind[],
   mondayMailSent = false
 ): NotifyPrefs {
   const out = {} as Record<NotifyKind, boolean>;
-  for (const kind of kinds) {
+  for (const kind of TOGGLE_KINDS) {
     const chosen = stored[kind];
     out[kind] = typeof chosen === "boolean" ? chosen : !(kind === "draft-ready" && mondayMailSent);
   }

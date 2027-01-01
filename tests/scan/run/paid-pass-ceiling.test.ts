@@ -109,12 +109,6 @@ const CEILING_MS = TIMING.paidPassCeilingS * 1000;
 const QUEUE_DEADLINE_MS = VENDOR.stdQueueDeadlineMin * 60 * 1000;
 
 const MEASUREMENT: DomainMeasurement = {
-  drivers: {
-    foundations: measured(52, AT),
-    answerability: measured(38, AT),
-    searchPresence: measuredZero(0, AT),
-    aiPresence: unmeasured("not_attempted", AT),
-  },
   text: { home: "Onboarding for product teams.", pricing: null },
   onPage: measured(ON_PAGE, AT),
   pricing: null,

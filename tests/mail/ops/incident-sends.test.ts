@@ -10,9 +10,9 @@ import { applyEnvFixture } from "../env-fixture";
 
 applyEnvFixture();
 
-const { reportIncident } = await import("../../../src/lib/mail/ops");
+const { EVER, reportIncident, tellOnce } = await import("../../../src/lib/mail/ops");
 const { readDay } = await import("@/lib/mail/ops/day");
-const { sendOwnerDigest } = await import("@/lib/mail/ops/incident");
+const { sendOwnerDigest, tellOwner } = await import("@/lib/mail/ops/incident");
 const { ownerAlias } = await import("@/lib/account/owner");
 const { __setVendorTransportForTesting } = await import("../resend-stub");
 type OpsIncident = import("../../../src/lib/mail/templates/ops").OpsIncident;
@@ -59,6 +59,26 @@ describe("#759 — the incident alert leaves, on every occasion", () => {
       expect(String(part).trim()).not.toBe("");
     }
   });
+});
+
+it("a database outage over hourly runs and many customers mails each owner address once a job", async () => {
+  vi.stubGlobal("fetch", async () => { throw new TypeError("fetch failed"); });
+  const keys = new Map<string, Set<string>>();
+  __setVendorTransportForTesting(async (payload, key) => {
+    const to = String((JSON.parse(payload) as { to: string[] }).to[0]);
+    keys.set(to, (keys.get(to) ?? new Set()).add(key));
+    return { status: 200, headers: {}, body: JSON.stringify({ id: "v" }) };
+  });
+  const recorded: boolean[] = [];
+  for (let run = 0; run < 3; run++) {
+    for (const site of ["cafe.example", "plumber.example", "bakery.example"]) {
+      recorded.push(await tellOnce("address/securing", site, (event) => reportIncident({ occasion: "address-securing", host: site }, undefined, event), EVER));
+      recorded.push(await tellOnce("page-not-stored", site, (event) => tellOwner("page-not-stored", [site], undefined, event)));
+    }
+  }
+  expect(keys.size).toBeGreaterThan(0);
+  for (const each of keys.values()) expect(each.size).toBe(2);
+  expect(recorded.some(Boolean), "nothing is recorded as told").toBe(false);
 });
 
 // The owner's daily digest over a seeded day.

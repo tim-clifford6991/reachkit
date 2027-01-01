@@ -1,6 +1,6 @@
 // BUILD §12 — the occasion of the `published` mail: one message with the live address and all four
 // check outcomes, whatever they were. The outcome never enters the decision to send; only an
-// unrecorded check, a page without an address or no account stops it. The customer's switch is
+// unrecorded check, a page without an address or a customer who has left stops it. The customer's switch is
 // asked inside `sendEmail`, which the outcome never reaches either. Page 1 only (docs/SPEC.md §8
 // The first page's live mail only): later pages are told in the Monday mail. It lives here, not in
 // `src/lib/publish/verify/`, so publishing does not import the mail seam; the job runs the check,
@@ -14,6 +14,7 @@ import { siteZone } from "@/lib/scan/weekly/week";
 import { isTestCustomer } from "@/lib/test-customer/mark";
 import { firstLinesText } from "../templates/first-page";
 import { tellOwner } from "../ops/incident";
+import { customerAddress } from "../recipient";
 import { sendEmail } from "../send";
 import { buildPublished, type PublishedPage } from "../templates/published";
 
@@ -43,16 +44,8 @@ export async function sendPublishedMail(publicationId: string): Promise<Publishe
   const failed: readonly CheckId[] = telling.result.outcome === "found" ? telling.failed : ["reachable"];
   if (telling.opens !== undefined && failed.length > 0 && !isTestCustomer(site.domain)) await tellOwner("first-page-failed", failed.map((check) => `${check} ${site.domain ?? new URL(telling.liveUrl).hostname}`));
 
-  const { data: users, error: userError } = await dbAdmin()
-    .from("users")
-    .select("email")
-    .eq("id", site.user_id)
-    .limit(1);
-  if (userError !== null) {
-    throw new Error(`sendPublishedMail(${publicationId}): ${userError.message}`);
-  }
-  const to = users?.[0]?.email;
-  if (to === undefined) return { sent: false, reason: "no-account" };
+  const to = await customerAddress(site.user_id, new Date());
+  if (to === null) return { sent: false, reason: "no-account" };
 
   const page = await pageOf(publicationId).catch(() => null);
   const mail = buildPublished({ telling, timeZone: siteZone(site.timezone), counting: await countsVisits(telling.siteId), ...(page === null ? {} : { page }) });

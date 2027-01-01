@@ -30,7 +30,7 @@ async function readingOf(html: string, ranked: readonly RankedRow[]) {
     readRobots: async () => ({ ok: false, reason: "not read here" }),
     rankedKeywords: async (_c, a) => (bought.push(a.listing), measured<RankedResult>({ rows: [...ranked], total: ranked.length }, AT)),
   };
-  const measurement = await measureDomain(cost, { domain: DOMAIN, at: AT, tier: "free" }, ports);
+  const measurement = await measureDomain(cost, { domain: DOMAIN, at: AT }, ports);
   const args = { domain: DOMAIN, sections: { marketThin: null } } as unknown as StageArgs;
   return { read: marketReadingOf(args, measurement), bought, thin: args.sections.marketThin };
 }

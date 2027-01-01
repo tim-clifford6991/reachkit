@@ -79,15 +79,23 @@ export async function mailOwners(mail: OpsAlertMail, event: string, logOutcome: 
 const DIGEST = "owner-digest";
 const today = () => new Date().toISOString().slice(0, 10);
 
-/** Tells the owner once per cause and UTC day. A claim the database could not answer still tells, and one not told is given back. */
-export async function tellOnce(jobId: string, cause: string, tell: () => Promise<boolean>): Promise<void> {
-  const key = { jobId, errorName: cause, day: today() };
+/** The `day` of a claim that holds for ever. */
+export const EVER = "1970-01-01";
+
+/** Tells once per cause and `day`, by default the UTC day; true where this one went out and is recorded. One not told is given back. A claim the
+ *  database could not answer still tells, under the one vendor key `tell` is handed: the vendor sends one mail a job and day, whatever the cause. */
+export async function tellOnce(jobId: string, cause: string, tell: (event?: string) => Promise<boolean>, day = today()): Promise<boolean> {
+  const key = { jobId, errorName: cause, day };
   try {
     const claimed = await claimOwnerMail(key, new Date()).catch(() => null);
-    if (claimed === false) return;
-    if (!(await tell()) && claimed === true) await releaseOwnerMail(key);
+    if (claimed === false) return false;
+    if (claimed === null) return (await tell(`unclaimed/${jobId}/${today()}`), false);
+    const told = await tell();
+    if (!told) await releaseOwnerMail(key);
+    return told;
   } catch {
     log(jobId, "threw");
+    return false;
   }
 }
 
@@ -115,7 +123,7 @@ async function named(rows: readonly DigestRow[]): Promise<DigestRow[]> {
 
 /** Stores an occasion for the next digest, one row per short code. Where no row can be written, those lines go now as a mail
  *  of their own, so nothing is dropped. True when stored or accepted. */
-export async function tellOwner(occasion: string, codes: readonly string[], period = today()): Promise<boolean> {
+export async function tellOwner(occasion: string, codes: readonly string[], period = today(), event?: string): Promise<boolean> {
   const rows = (codes.length > 0 ? codes : ["-"]).map((code) => ({ read: occasion, code: code.slice(0, 40) }));
   try {
     await writeOpsEvents(DIGEST, rows);
@@ -124,7 +132,7 @@ export async function tellOwner(occasion: string, codes: readonly string[], peri
   } catch {
     // Told at once below.
   }
-  return mailOwners(buildLinesNow(linesOf(rows)), `${period}/${occasion}/${rows.map((row) => row.code).join(",")}`, (outcome) => log(occasion, outcome));
+  return mailOwners(buildLinesNow(linesOf(rows)), event ?? `${period}/${occasion}/${rows.map((row) => row.code).join(",")}`, (outcome) => log(occasion, outcome));
 }
 
 /** Where each incident goes: a mail told at once, or the digest rows' short codes. A new occasion without a route fails typecheck. */
@@ -160,12 +168,12 @@ const ROUTE: Route = {
   hot: (i) => [i.because === null ? `${i.stories ?? "?"} stories, ${i.events} events, ${i.offered.length} offered: ${i.offered.join("; ")}` : `none, because ${i.because}`],
 };
 
-/** Whether the occasion was told at once or stored, for a caller that stamps its own once-ness. */
-export async function reportIncident(incident: OpsIncident, period?: string): Promise<boolean> {
+/** Whether the occasion was told at once or stored, for a caller that stamps its own once-ness. `event` is the whole vendor key, over `period`. */
+export async function reportIncident(incident: OpsIncident, period?: string, event?: string): Promise<boolean> {
   const routed = (ROUTE[incident.occasion] as (i: OpsIncident) => OpsAlertMail | readonly string[])(incident);
-  if (Array.isArray(routed)) return tellOwner(incident.occasion, routed, period);
+  if (Array.isArray(routed)) return tellOwner(incident.occasion, routed, period, event);
   const mail = routed as OpsAlertMail;
-  return mailOwners(mail, `${period ?? today()}/${JSON.stringify(incident)}`, (outcome) => log(incident.occasion, outcome));
+  return mailOwners(mail, event ?? `${period ?? today()}/${JSON.stringify(incident)}`, (outcome) => log(incident.occasion, outcome));
 }
 
 /** One page of rows per digest: a larger backlog is the next day's. */

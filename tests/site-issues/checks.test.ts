@@ -40,7 +40,6 @@ function crawl(pages: CheckedPage[], over: Partial<CrawlReading> = {}): CrawlRea
     fetchedKeys: new Set(pages.map((p) => p.key)),
     brokenKeys: new Set(),
     sitemap: "found",
-    stoppedBy: "complete",
     ...over,
   };
 }
@@ -196,7 +195,6 @@ describe("the nine checks, over the crawled set", () => {
 describe("a check that could not run says why — never 'no issues found'", () => {
   it("no crawl: every page check carries crawl_not_run, and the AI-reader check still runs off robots.txt", () => {
     const section = checkSite({ crawl: null, robots: ROBOTS, blockedAgents: [] });
-    expect(section.stoppedBy).toBe("not_run");
     for (const i of section.issues) {
       if (i.check === "ai_readers_blocked") expect(ran(i).count).toBe(0);
       else expect(i).toEqual({ check: i.check, ran: false, because: "crawl_not_run" });
