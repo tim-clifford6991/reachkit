@@ -646,37 +646,6 @@ describe("the daily loop: pick → generate → tell → publish → +24h check 
   );
 
   it(
-    "the window runs out and the page goes out once, at the customer's own address",
-    async () => {
-      const draftId = await generateTonightsPage();
-      await enterReviewAndTell(draftId);
-
-      const at = whenItIsDue();
-      await closeTheWindow(draftId, at);
-
-      const result = await publish({
-        draftId,
-        destination: "hosted",
-        by: { kind: "system", job: "publish/execute" },
-        at,
-      });
-      expect(result.ok).toBe(true);
-      if (!result.ok) throw new Error("unreachable");
-      expect(theDraftRow().state).toBe("published");
-
-      // The outcome is recorded as it happened, and the 24-hour check is
-      // due because the delivery came back with an address — never because
-      // of the destination's kind.
-      const publication = db.rows("publications")[0];
-      expect(publication?.delivery_state).toBe("delivered");
-      expect(String(publication?.live_url)).toBe(`${LIVE_BASE}${LIVE_PATH}`);
-      const due = new Date(String(publication?.verify_due_at)).getTime() - at.getTime();
-      expect(due).toBe(PUBLISH_VERIFY_DELAY_H * 3_600_000);
-    },
-    JOURNEY_TIMEOUT_MS
-  );
-
-  it(
     "the stop hold: a page prepared before a stop is still there, in the state it was in",
     async () => {
       const draftId = await generateTonightsPage();
@@ -859,7 +828,7 @@ describe("the daily loop: pick → generate → tell → publish → +24h check 
   );
 
   it(
-    "+24h: ReachKit looks at the page, records what it saw, and tells the customer either way",
+    "the window runs out and the page goes out once, at the customer's own address; +24h: ReachKit looks at the page, records what it saw, and tells the customer either way",
     async () => {
       const draftId = await generateTonightsPage();
       await enterReviewAndTell(draftId);
@@ -872,6 +841,10 @@ describe("the daily loop: pick → generate → tell → publish → +24h check 
         at,
       });
       if (!published.ok) throw new Error("the page did not go out");
+      // The 24-hour check is due because the delivery came back with an address, never because of the destination's kind.
+      const delivered = db.rows("publications")[0]!;
+      expect([theDraftRow().state, delivered.delivery_state, delivered.live_url]).toEqual(["published", "delivered", `${LIVE_BASE}${LIVE_PATH}`]);
+      expect(new Date(String(delivered.verify_due_at)).getTime() - at.getTime()).toBe(PUBLISH_VERIFY_DELAY_H * 3_600_000);
 
       // The live page, as the check finds it a day later.
       livePage.html = `<html><head><title>${PAGE_BODY.title}</title></head><body>${String(db.rows("drafts").find((d) => d.id === draftId)?.body_md)}</body></html>`;
@@ -1085,6 +1058,15 @@ describe("the daily loop: pick → generate → tell → publish → +24h check 
     db.seed("drafts", [{ id: "stopped", site_id: SITE_ID, state: "skipped", scheduled_for: null, meta: { gaveUpDate: date } }]); db.seed("fetches", [...db.rows("fetches"), ...[["failed", 150], ["rewrite", cents - 150]].map(([id, cost]) => ({ id, scan_id: SCAN_ID, site_id: SITE_ID, draft_id: "stopped", activity: "draft", source: "generate.write", cost_cents: cost, ...(cents === CAPS.DAILY_SITE_C ? {} : { created_at: new Date(EVENING.getTime() + 300_000).toISOString() }) }))]);
     await draftGenerate.perSubject!({ data: dayEvent({ siteId: SITE_ID, ...SITE_CLOCK }, { publishDate: date, hour: EVENING, again: true, rewrite: "retry" }).data, now: new Date(EVENING.getTime() + 540_000), step: (_name: string, body: () => Promise<unknown>) => body() } as never);
     const spent = ledger().reduce((sum, row) => sum + row.costCents, 0) - cents, ended = String(db.rows("draft_days").find((d) => d.publish_date === date)?.reason); expect(cents === CAPS.DAILY_SITE_C ? [modelCalls.length === 0, ended.endsWith(";ceiling:site")] : [db.rows("drafts").some((d) => d.scheduled_for === date && d.state === "in_review"), spent > 0 && spent <= 4 * DAY_PAGE_C]).toEqual([true, true]); // a delivery opens at most four contexts
+  }, JOURNEY_TIMEOUT_MS);
+  it("a day whose customer decisions cannot be read buys no page, is sent again, and is written once they can", async () => {
+    const [date, { draftGenerate, dayEvent }] = [nextPublishDate(EVENING, SITE_CLOCK), await import("../../src/jobs/draft-generate"), await seedOneOpportunity()];
+    const run = () => draftGenerate.perSubject!({ data: dayEvent({ siteId: SITE_ID, ...SITE_CLOCK }, { publishDate: date, hour: EVENING }).data, now: EVENING, step: (_name: string, body: () => Promise<unknown>) => body() } as never);
+    db.unreadable.add("site_profile_edits");
+    await expect(run()).rejects.toThrow("business edits: could not read");
+    expect([modelCalls.length, db.rows("drafts").length, await engine.missedDays([{ siteId: SITE_ID, publishDate: date, hour: EVENING }])]).toEqual([0, 0, [{ siteId: SITE_ID, publishDate: date, hour: EVENING, again: true, rewrite: "retry" }]]);
+    db.unreadable.clear();
+    expect([await run(), theDraftRow().state]).toEqual([expect.objectContaining({ outcome: "ran" }), "in_review"]);
   }, JOURNEY_TIMEOUT_MS);
   it("a day a harm stop left with no page is decided again by a newer weekly commit", async () => {
     const date = nextPublishDate(EVENING, SITE_CLOCK);

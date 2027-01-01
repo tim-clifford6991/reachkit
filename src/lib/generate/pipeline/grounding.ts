@@ -214,8 +214,8 @@ export function fitFactRead<T extends { text: string; source: { kind: "page"; ur
  *  last (hard rule 1): the picker's horizon and filters choose new passages only. Undefined where the page no longer says
  *  it or the customer switched it off. */
 export async function recordedRead(siteId: string, recorded: { passage: string; url: string }, facts: readonly SourcedFact[] = []): Promise<SourcedFact | undefined> {
-  const { refusedPassages } = await import("../voice/confirmed"), today = facts.find((sourced) => sourced.fact.passage === recorded.passage);
-  if (today !== undefined || (await refusedPassages({ siteId })).includes(recorded.passage)) return today;
+  const { readBusinessEdits } = await import("@/lib/site-profile/business/edits"), today = facts.find((sourced) => sourced.fact.passage === recorded.passage);
+  if (today !== undefined || (await readBusinessEdits(siteId)).factsOff.includes(recorded.passage)) return today;
   const says = (page: MeasuredText | null) => page !== null && urlKey(page.url) === urlKey(recorded.url) && checkGrounding({ grounded: { ...recorded, readAt: page.measuredAt }, sourceText: page.text }) === null;
   const own = await readPageText(siteId, recorded.url), page = says(own) ? own : await readReportPage(siteId);
   return page === null || !says(page) ? undefined : { fact: { url: recorded.url, readAt: page.measuredAt, passage: recorded.passage }, sourceText: page.text, ...(page === own ? {} : { report: true as const }) };

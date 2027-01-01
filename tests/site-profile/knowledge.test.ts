@@ -27,7 +27,7 @@ const { buildKnowledge } = await import("../../src/lib/site-profile/knowledge/bu
 const { canReread, refreshKnowledge } = await import("../../src/lib/site-profile/knowledge/refresh");
 const { lapsedOffers } = await import("../../src/lib/generate/voice/lapsed");
 const { confirmedForWriting } = await import("../../src/lib/generate/voice/confirmed");
-const { allowedFacts, readAllFacts } = await import("../../src/lib/generate/pipeline/grounding");
+const { allowedFacts, readAllFacts, recordedRead } = await import("../../src/lib/generate/pipeline/grounding");
 
 const AT = new Date("2026-10-03T09:00:00.000Z");
 const EMPTY: PageReading = {
@@ -385,6 +385,21 @@ describe("before a day's page is written, the facts are the site's own today", (
     expect(await lists({ products: [" boiler service"] })).toEqual([["Drain cleaning"], ["Drain cleaning"]]);
     expect(await lists({})).toEqual([["Boiler service", "Drain cleaning"], ["Boiler Service", "Drain cleaning"]]);
     expect(knowledgeBase({ stored, answers: {}, removed: [] })).toEqual(knowledgeBase({ stored, answers: {} }));
+  });
+
+  it.each([["decisions", "site_profile_edits"], ["knowledge", "site_profiles"]])("the %s unread, nothing is handed to the writer", async (_what, table) => {
+    db.unreadable.add(table);
+    await expect(handed()).rejects.toThrow(`stubbed read failure: ${table}`);
+    if (table === "site_profile_edits") await expect(recordedRead("site-1", { passage: FREE_SCAN, url: OFFER })).rejects.toThrow(table);
+  });
+
+  it("one stored page of another shape is dropped alone, and the next build asks about that page only", async () => {
+    const row = db.rows("site_profiles")[0]!, stored = row.knowledge as { pages: { url: string }[] }, warned = vi.spyOn(console, "warn").mockImplementation(() => {});
+    row.knowledge = { ...stored, pages: stored.pages.map((page) => (page.url === HOME ? { ...page, reading: "old" } : page)) };
+    expect(await handed()).toContain(FREE_SCAN);
+    expect(warned.mock.calls).toEqual([[JSON.stringify({ event: "stored_knowledge_dropped", pages: [HOME], kept: 1 })]]);
+    await buildKnowledge(cost, { siteId: "site-1", domain: "example.com" });
+    expect(llmMock.mock.calls.map(([, call]) => call.input.page.url)).toEqual([HOME]);
   });
 
   it.each([

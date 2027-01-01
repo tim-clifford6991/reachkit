@@ -50,6 +50,11 @@ describe("issue 1468 — a business carried out where it is stays local", () => 
     expect(reads({ offeringType: "Handwerksbäckerei mit Einzelhandel", category: "Bäckerei, Brot, Backwaren" }, [], searches(3, 5))).toBe(true);
   });
 
+  it("a brief reads no town: its reach decides, whatever the words or the map say", () => {
+    expect(reads({ reach: "national", kind: "local-service", offeringType: "cleaning services", category: "office cleaning services" }, [], searches(5, 5))).toBe(false);
+    expect(reads({ reach: "local", kind: "local-service", offeringType: "installation", category: "boiler installation" }, [], searches(0, 5))).toBe(true);
+  });
+
   it("the map is corroboration, never the reason: no map, or software, is national", () => {
     expect(reads({ offeringType: "full-service restaurant", category: "restaurant" }, [], searches(0, 5))).toBe(false);
     expect(reads({ offeringType: "restaurant booking software", category: "restaurant software" }, [], searches(3, 5))).toBe(false);

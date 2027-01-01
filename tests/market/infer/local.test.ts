@@ -4,7 +4,7 @@ import "../../generate/env";
 import { describe, expect, it } from "vitest";
 import type { MarketEvidence } from "@/lib/market/infer/evidence";
 import { concludeRivals, type RivalsAnswer } from "@/lib/market/infer/infer";
-import { localTerms } from "@/lib/market/infer/terms";
+import { candidateTerms, localTerms, searchedTerms } from "@/lib/market/infer/terms";
 import type { MarketConclusion } from "@/lib/market/infer/types";
 import { marketSeeds, measuredMarketOf, neverMeasured } from "@/lib/market/questions/measured";
 import { matchLocation } from "@/lib/vendors/dataforseo/locations";
@@ -41,6 +41,14 @@ describe("terms and measured searches", () => {
       AUSTIN
     );
     expect(terms.map((t) => t.term)).toEqual(["emergency plumber austin", "plumber austin tx"]);
+  });
+
+  it("a market that holds ten sizes what a new brief proposes, keeps the ten most searched and takes its word on their meaning", () => {
+    const keep = Array.from({ length: 10 }, (_, n) => ({ term: `held ${n}`, volume: 100 - n }));
+    const sized = candidateTerms([{ term: "boiler repair", otherMeaning: false }, { term: "held 0", otherMeaning: true }], { brands: [], keep });
+    const read = searchedTerms(sized, [...keep.map((t) => ({ keyword: t.term, searchVolume: t.volume })), { keyword: "boiler repair", searchVolume: 99.5 }]);
+    expect(read.terms.map((t) => t.term)).toEqual(["held 0", "boiler repair", ...keep.slice(1, 9).map((t) => t.term)]);
+    expect(read.searchTerm).toBe("boiler repair");
   });
 
   it("a term read for the whole country is neither a seed nor a measured term of a business in one place", () => {
