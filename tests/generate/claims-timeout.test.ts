@@ -105,7 +105,7 @@ it.each([
   ["acme vs globex", "an agency with no product page", ["/blog", "/product-led-content", "/careers"], ["/product-led-content", "/services/web-design", "/services/plan-pricing-advice", "/services/print", "/about"], ["/", "/about", "/services/plan-pricing-advice", "/services/web-design"]],
   ["acme vs globex", "a bakery's shop", ["/collections/bread", "/pages/about-us", "/pages/product-recall"], [], ["/", "/collections/bread", "/pages/about-us"]],
   ["acme vs globex", "a software site", ["/solutions/agencies", "/features", "/pricing", "/about"], ["/features/reports"], ["/", "/features", "/pricing"]],
-  ["globex alternatives", "an agency with no product page", ["/blog", "/product-led-content"], ["/services/web-design", "/services/plan-pricing-advice", "/about"], ["/services/plan-pricing-advice"]],
+  ["globex alternatives", "an agency with no product page", ["/blog", "/product-led-content"], ["/services/web-design", "/services/plan-advice", "/about"], ["/services/plan-advice"]],
   ["globex alternatives", "a plumber with no services page", ["/boiler-repair", "/about"], [], ["/"]],
   ["best plan pricing tools", "a software site", ["/solutions/agencies", "/features", "/pricing", "/about"], ["/features/reports"], ["/features", "/pricing"]],
 ])("\"%s\" reads the main pages of %s (production, 1 Jan: one wrong page)", async (targetQuery, _, links, sitemap, reads) => {
