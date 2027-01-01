@@ -298,8 +298,8 @@ async function askedBeside(c: CostContext, read: SerpRead): Promise<{ organic: s
   };
 }
 
-/** How many owners must answer a page's question: two, or one beside the business where the page sets it against others. */
-export const ownersNeeded = (a: { target: string; options?: boolean | undefined }): number => (compares({ target: a.target, ...(a.options === undefined ? {} : { options: a.options }) }) ? 1 : 2);
+/** How many owners must answer a page's question: two, one beside the business where the page sets it against others, or none where it asks about the business itself (`asksOfOwn`). */
+export const ownersNeeded = (a: { target: string; options?: boolean | undefined; ofOwn?: boolean | undefined }): number => (compares({ target: a.target, ...(a.options === undefined ? {} : { options: a.options }) }) ? 1 : a.ofOwn === true ? 0 : 2);
 
 export async function researchMarket(
   c: CostContext,
@@ -319,6 +319,8 @@ export async function researchMarket(
     /** A page that compares options: the rivals in force and the products its top results name, inside `RESEARCH.options`, and an
      *  alternatives search's product is read as its baseline. */
     options?: boolean;
+    /** Its question is about the business itself (`asksOfOwn`). */
+    ofOwn?: boolean;
     /** A how-to: its claims are the task's own instructions. */
     howTo?: boolean;
     /** The one competitor a comparison sets the site against (`pairedRival`): more of its own pages are read. */
@@ -444,7 +446,7 @@ export async function researchMarket(
   const tiers = { rivals: inForce, products: [...inForce, ...named.map((product) => product.domain)], pages, capped };
   const sourced = await toOriginals(ownPagesFirst(facts), pages, languagePack(a.locale.language).reported, async (url) => (namesake({ domain: registrableDomain(url) ?? hostOf(url) }) ? null : readPage(c, url)));
   const ordered = withRoom(byTier(newestCredible(tiered(sourced, tiers), a.today), (tier) => inTurn(tier, pages)), RESEARCH.briefFacts, RESEARCH.outsideRoom);
-  const minimum = ownersNeeded({ target, options: a.options });
+  const minimum = ownersNeeded({ target, options: a.options, ofOwn: a.ofOwn });
   const products = rivalDomains
     .map((domain) => ({ domain, pages: [...new Set(ordered.filter((fact) => fact.product === domain).map((fact) => fact.url))], ...(names.has(domain) ? { name: names.get(domain)! } : {}) }))
     .filter((product) => product.pages.length > 0);

@@ -56,7 +56,7 @@ export interface SourceAsk {
   rivals: readonly string[];
   /** Sites the week already cites enough. */
   capped: ReadonlySet<string>;
-  /** How many owners must answer it. */
+  /** How many owners must answer it; with none needed, what is found is added and nothing found is enough. */
   need: number;
   /** Whether a wider question is one this site may write: no page of its answers it and the customer refused none like it. `null`, not read. */
   free: (question: string, title: string) => Promise<boolean | null>;
@@ -141,7 +141,7 @@ export async function findSources(c: CostContext, a: SourceAsk): Promise<Finding
       let queued = 0;
       const reads = researchSerps({ siteId: a.siteId, locale: a.locale, target: question, look: plan }, Math.max(0, a.waitMs - (Date.now() - startedAt)));
       const serps = await Promise.all(reads.map((read) => serpOrganic(c, { ...read, onFailure: (failed: { taskId?: string }) => void (queued += failed.taskId === undefined ? 0 : 1) })));
-      if (serps[0]!.kind === "zero") return EMPTY;
+      if (serps[0]!.kind === "zero") return a.need === 0 ? strong() : EMPTY;
       // A search not read says nothing of what it would have found, so no round is judged without it.
       const unread = serps.filter((serp) => serp.kind === "unmeasured").length;
       if (unread > 0) return { waiting: unread, ...(unread > queued ? { lost: true as const } : {}) };

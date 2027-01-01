@@ -7,7 +7,10 @@ import { missingFrom, researchedAs } from "@/lib/generate/standard";
 import { TEMPLATES } from "@/lib/generate/templates";
 import { readOpportunity } from "@/lib/opportunities/row";
 import { opportunityById, storeScope } from "@/lib/opportunities/store";
-import { pack } from "../generate/fixtures";
+import { buildPack } from "@/lib/generate/pipeline/pack";
+import { ownersNeeded } from "@/lib/generate/pipeline/research";
+import { asksOfOwn } from "@/lib/opportunities/derive/topics";
+import { FACTS, opportunity, pack, report } from "../generate/fixtures";
 import { AT, storedWriteRow } from "./stored-write-row";
 
 function rivalOf(domain: string): unknown {
@@ -43,12 +46,20 @@ it("the day writes a committed row as its stored type, reading only its cached r
   expect([topic.writeAs, (await dayTypes(row.site_id, topic)).type, asked]).toEqual(["how_to", "how_to", ["/rest/v1/fetches"]]);
 });
 
-it.each(["why doesn't google show my website", "why is my boiler losing pressure"])("%s, stored as documentation, is researched as its own type and records what research did not find", async (query) => {
+it.each(["what is chatgpt seo called", "why doesn't google show my website", "how does ai search work"])("%s, stored as documentation with a product source, is researched as its own type and records what research did not find", async (query) => {
   const stored = storedWriteRow("bulle-baeckerei.de");
-  const row = { ...stored, type: "keyword_page", target_query: query, page_type: "product", evidence: { ...(stored.evidence as object), query }, plan_write_as: "documentation" as const };
+  const row = { ...stored, type: "keyword_page", target_query: query, page_type: "product", source: "product", evidence: { ...(stored.evidence as object), query }, plan_write_as: "documentation" as const };
   vi.stubGlobal("fetch", async () => Response.json([]));
   const { type, own } = await dayTypes(row.site_id, readOpportunity(row));
   expect(type).toBe("qa");
   expect(TEMPLATES[researchedAs(type!, own)].research).toBe(true);
   expect(missingFrom(pack({ type: type!, claims: [] }))).toContain("outside_sources");
+});
+
+it("a question about the business itself needs no outside source, and one of its market does", () => {
+  const scanned = report();
+  const packed = (targetQuery: string) =>
+    buildPack({ type: "qa", opportunity: opportunity({ targetQuery }), site: { businessName: "Example", domain: "example.com", doNotClaim: [], rivals: [] }, category: "project management software", byline: null, voice: null, profile: null, facts: FACTS, research: { facts: [], products: [] }, report: scanned, sitePages: [], links: [], now: new Date(AT) });
+  const read = (query: string) => [ownersNeeded({ target: query, ofOwn: asksOfOwn(query, scanned) }), packed(query).missing.includes("outside_sources")];
+  expect([read("what is example"), read("what is a seat limit")]).toEqual([[0, false], [2, true]]);
 });

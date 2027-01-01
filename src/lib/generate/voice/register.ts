@@ -7,8 +7,8 @@
 //   * **guide** — a neutral guide in the third person, for a formal or
 //     regulated business: a law, tax, finance, insurance or medical practice,
 //     or one whose own voice text says it writes formally.
-//   * **short** — a short answer of `VOICE.short.words`, for a simple
-//     documentation question, or where the customer chose it.
+//   * **short** — a short answer of `VOICE.short.words`, only where the
+//     customer chose it.
 //
 // The customer may fix the voice in Settings (`sites.writing_voice`); it is
 // never a step, and where they have not, it is chosen here. `voice_text` —
@@ -18,7 +18,6 @@
 // Data and a pure function: no model, no I/O. The lists are drafted
 // defaults the owner corrects.
 import { VOICE } from "@/lib/config/constants";
-import type { Language } from "@/lib/locale/locales";
 import type { ContentType } from "@/lib/opportunities/content-type";
 import type { LengthRange } from "../length";
 
@@ -45,27 +44,12 @@ const REGULATED_RE =
 /** A voice text that says the business writes formally. */
 const FORMAL_VOICE_RE = /\b(?:formal|third[- ]person|impersonal|reserved|authoritative|clinical|institutional|förmlich|sachlich|distanziert|dritten? person)\b/iu;
 
-/** How a simple question opens: one a fact settles — is it, can it, what is
- *  it, what does it cost, when, where. */
-const SIMPLE_OPENING: Readonly<Record<Language, RegExp>> = {
-  en: /^(?:is|are|can|could|does|do|did|should|will|what is|what are|what does|what's|when|where|who|how much|how long|how many|how often)\b/i,
-  de: /^(?:ist|sind|kann|können|darf|dürfen|muss|müssen|gibt es|was ist|was sind|was kostet|was kosten|wie viel|wie viele|wie lange|wie oft|wann|wo|wer)\b/i,
-};
-/** A question that asks for a choice among options is never simple. */
-const COMPARES_RE = /\b(?:best|better|top|vs\.?|versus|compare[ds]?|comparison|alternatives?|beste[rnms]?|vergleich|alternativen?)\b/i;
-/** The types a short answer suits: one question, or one concept. */
+/** The types a short answer suits. */
 const SHORT_TYPES: readonly ContentType[] = ["qa", "documentation"];
 
 /** Whether the business is one that is written for formally. */
 export function writesFormally(a: { voiceText: string | null; category: string }): boolean {
   return REGULATED_RE.test(a.category) || FORMAL_VOICE_RE.test(a.voiceText ?? "");
-}
-
-/** Whether `question` is one a short answer settles. */
-export function simpleQuestion(question: string, language: Language): boolean {
-  const text = question.trim();
-  const words = text.split(/\s+/).filter(Boolean).length;
-  return words > 0 && words <= VOICE.short.questionWords && SIMPLE_OPENING[language].test(text) && !COMPARES_RE.test(text);
 }
 
 /**
@@ -77,9 +61,7 @@ export function chooseVoice(a: {
   setting: WritingVoice | null;
   voiceText: string | null;
   category: string;
-  question: string;
   type: ContentType;
-  language: Language;
 }): PageVoice {
   const formal = writesFormally(a);
   const short = SHORT_TYPES.includes(a.type);
@@ -87,8 +69,6 @@ export function chooseVoice(a: {
     const voice = a.setting === "short" && !short ? (formal ? "guide" : "ours") : a.setting;
     return { voice, person: voice === "guide" || (voice === "short" && formal) ? "third" : "we", chosen: "customer" };
   }
-  // A Q&A has a word floor a short answer cannot meet, so only its customer picks short for it.
-  if (a.type === "documentation" && simpleQuestion(a.question, a.language)) return { voice: "short", person: formal ? "third" : "we", chosen: "automatic" };
   return formal ? { voice: "guide", person: "third", chosen: "automatic" } : { voice: "ours", person: "we", chosen: "automatic" };
 }
 

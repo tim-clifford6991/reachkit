@@ -1,4 +1,4 @@
-// SPEC §7 (3) — documentation. No research call.
+// SPEC §7 (3) — what a page on the business itself is written to: a Q&A whose question names it (`asksOfOwn`), and a page stored as documentation.
 import { asked, business, CASES } from "./sections";
 import type { Template } from "./types";
 

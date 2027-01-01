@@ -53,16 +53,14 @@ export interface ResearchRead { R: number; Q: number; F: number; stepPages: numb
  *  must show a buyer asks it, having no measured volume. */
 interface ReadHalf { type: WrittenType; read: ResearchRead | null; demand?: boolean }
 
-const factsNeed = (type: WrittenType) => TEMPLATES[type].packMustHold.find((each) => each.need === "facts_on_topic")?.min;
 /** The least research a type is written from (seo-master's R/Q/F test); a type not named is unchecked until its draft.
- *  A listicle's options are read off on-topic results; documentation and an offering are
+ *  A listicle's options are read off on-topic results; an offering is
  *  written from the site's own facts on the topic. */
 const READ_MARKS: Partial<Record<WrittenType, { R?: number; F?: number; stepPages?: number; facts?: number; key?: string }>> = {
   qa: { R: 3, F: 1, key: "asked" },
   how_to: { R: 3, stepPages: 2, F: 1, key: "asked" },
   listicle: { R: 3, F: 1 },
-  documentation: { facts: factsNeed("documentation") },
-  offering: { facts: factsNeed("offering") },
+  offering: { facts: TEMPLATES.offering.packMustHold.find((each) => each.need === "facts_on_topic")?.min },
 };
 /** Whether a read shows buyers ask its search: one "People also ask", or `ASKED_DEMAND_RESULTS` results. */
 export const showsDemand = (r: { asked?: number; R: number | null }): boolean => (r.asked ?? 0) > 0 || (r.R ?? 0) >= ASKED_DEMAND_RESULTS;
@@ -113,8 +111,8 @@ function readParts({ type, read, demand }: ReadHalf): PartMark[] {
   ];
 }
 
-/** Whether a page must show a buyer asks it: documentation or an offering on a search with no measured volume. */
-export const mustShowDemand = (o: Pick<Opportunity, "volume">, type: WrittenType): boolean => (o.volume?.kind ?? "unmeasured") === "unmeasured" && (type === "documentation" || type === "offering");
+/** Whether a page must show a buyer asks it: an offering on a search with no measured volume. */
+export const mustShowDemand = (o: Pick<Opportunity, "volume">, type: WrittenType): boolean => (o.volume?.kind ?? "unmeasured") === "unmeasured" && type === "offering";
 
 /** The owner's ladder for a page's type, top down. */
 const LADDER: readonly WrittenType[] = ["listicle", "how_to", "qa"];
@@ -153,7 +151,7 @@ export function packNeeds(type: WrittenType, own?: WrittenType): readonly PackRe
 export const researchedAs = (type: WrittenType, own?: WrittenType): WrittenType => (TEMPLATES[type].research || own === undefined ? type : own);
 
 /** What a pack must hold. */
-const mustHold = (pack: Pick<ContextPack, "type" | "own" | "pair">): readonly PackRequirement[] => (pack.pair !== undefined ? templateOf(pack).packMustHold : packNeeds(pack.type, pack.own));
+const mustHold = (pack: Pick<ContextPack, "type" | "own" | "pair" | "ofOwn">): readonly PackRequirement[] => (pack.pair !== undefined || pack.ofOwn === true ? templateOf(pack).packMustHold : packNeeds(pack.type, pack.own));
 
 /** The business facts a pack holds: its passages and its knowledge base's texts. */
 const factTexts = (pack: Omit<ContextPack, "missing">): string[] => [...pack.facts.map((fact) => fact.passage), ...knowledgeTexts(pack.profile?.knowledge)];

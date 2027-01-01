@@ -228,7 +228,9 @@ it("a waiting page on research from before the present rules is ended by the tic
   };
   const early = "2026-12-15T05:03:00Z", left = ["in_review", "queued", []];
   expect([await tick("2026-12-15T08:03:00Z"), await tick(early, { state: "approved" }), await tick(early, {}, new Date("2026-12-14T11:03:00Z")), await tick(early, {}, due, "bakery.example")]).toEqual([left, ["approved", "queued", []], left, left]);
-  expect(await tick(early)).toEqual(["skipped", "open", [`draft:${SITE_ID}:${date}:again:retry`]]);
+  // A page stored as documentation counts as the type its topic has now.
+  const stored = { meta: { pack: { version: 1, type: "documentation", facts: [], claims: [], builtAt: "2026-12-14T09:10:00.000Z" } } };
+  for (const over of [{}, stored]) expect(await tick(early, over)).toEqual(["skipped", "open", [`draft:${SITE_ID}:${date}:again:retry`]]);
   expect([db.rows("drafts")[0]!.scheduled_for, await decide()]).toEqual([null, { ok: true, opportunityId: "t0" }]);
   setOpportunityStore(null);
   setBillingStore(null);
@@ -264,14 +266,14 @@ it("one live article on old research that Google does not hold is researched aga
   const ids = ["older", "between", "uncounted", "indexed", "shown", "unread", "edited", "fresh", "offering"];
   state.rows = ids.map((id) => ({ ...(live.row as object), id, site_id: SITE_ID, scan_id: "scan", family: "write", type: "keyword_page", target_query: id, target_ref: id, title: id, evidence: { family: "write", query: id }, acceptance: { form: "top20", query: id }, status: "queued", absorbed_queries: [], created_at: at.toISOString() }) as never);
   state.livePages = ids.map((id) => ({ ...live, url: url(id), topicId: id, held: id === "edited" ? "edited" as const : null, researchedAt: id === "fresh" ? "2027-01-02T00:00:00.000Z" : id === "between" ? "2027-01-01T08:08:00.000Z" : id === "uncounted" ? "2026-12-03T00:00:00.000Z" : "2026-11-01T00:00:00.000Z", ...(id === "uncounted" ? {} : { sources: id === "between" ? 1 : 4 }), ...(id === "unread" ? {} : { reading: { google: { impressions: id === "shown" ? 3 : 0, indexed: id === "indexed" } } as never }) }));
-  db.seed("drafts", ids.map((id) => ({ id: `d-${id}`, site_id: SITE_ID, opportunity_id: id, state: "published", title: `The ${id} page`, body_md: "x", meta: { contentType: id === "offering" ? "offering" : "how_to" }, transitions: [] })));
+  db.seed("drafts", ids.map((id) => ({ id: `d-${id}`, site_id: SITE_ID, opportunity_id: id, state: "published", title: `The ${id} page`, body_md: "x", meta: { contentType: id === "offering" ? "offering" : id === "between" ? "documentation" : "how_to" }, transitions: [] })));
   db.seed("publications", ids.map((id) => ({ id: `p-${id}`, site_id: SITE_ID, draft_id: `d-${id}`, live_url: url(id), published_at: at.toISOString(), unpublished_at: null })));
   const next = (n: number, open = ["acme.example"]) => nextArticle(SITE_ID, day(n), open);
   expect([await next(0, []), await next(0, ["bakery.example"]), db.rows("ops_events")]).toEqual([null, null, []]);
   const first = await next(0);
   expect([first, await next(0)]).toEqual([{ live: { opportunityId: "uncounted", url: url("uncounted"), from: "d-uncounted", title: "The uncounted page", type: "how_to" }, day: "2026-12-14", tries: 1 }, null]);
   // Cut off, it has one more try; then the fewest sources, which a written page or weak sources ends for good.
-  expect([(await next(1))?.tries, (await next(2))?.live.opportunityId]).toEqual([2, "between"]);
+  expect([(await next(1))?.tries, (await next(2))?.live]).toMatchObject([2, { opportunityId: "between", type: "qa" }]);
   await settleArticle(SITE_ID, { live: { ...first!.live, opportunityId: "between", url: url("between") }, day: "2026-12-16", tries: 1 }, "step_failed:pack", null);
   expect((await next(3))?.live.opportunityId).toBe("older");
   expect(db.rows("ops_events").map((row) => JSON.parse(row.read as string).outcome)).toEqual(["started", "no_strong_sources", "started"]);

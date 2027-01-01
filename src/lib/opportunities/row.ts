@@ -4,7 +4,6 @@ import type {
   PageType, PlanReason, PlanWriteAs, TopicSource, UnreadyReason, Winnability,
 } from "./types";
 import { isSourceHost } from "@/lib/market/rivals/domains";
-import { contentTypeOf } from "./content-type";
 
 /** The row as `opportunities` stores it. `jsonb` members arrive parsed and
  *  with their dates still ISO strings — `readOpportunity` revives them. */
@@ -113,8 +112,8 @@ export function readOpportunity(row: OpportunityRow): Opportunity {
   // A row stored before rivals left sources out can still name one as its holder.
   const evidence = stored.family === "write" && stored.rival != null && isSourceHost(stored.rival.domain) ? { ...stored, rival: null } : stored;
   const type = row.type as OpportunityType, source = (row.source ?? null) as TopicSource | null, pageType = (row.page_type ?? null) as PageType | null;
-  // Documentation reads no public page, so one stored on a topic of another type would be written unresearched: the topic's own type stands.
-  const writeAs = row.plan_write_as === "documentation" && contentTypeOf({ type, targetQuery: row.target_query, evidence, source, pageType }) !== "documentation" ? null : row.plan_write_as;
+  // Documentation reads no public page, so a topic stored as it would be written unresearched: its own type stands.
+  const writeAs = row.plan_write_as === "documentation" ? null : row.plan_write_as;
   return {
     id: row.id,
     siteId: row.site_id,
