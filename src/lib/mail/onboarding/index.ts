@@ -17,6 +17,7 @@ import { localDay, siteZone } from "@/lib/scan/weekly/week";
 import { sendOnce } from "../once";
 import { sendEmail } from "../send";
 import { isBareName } from "@/lib/market/homepage";
+import { readHomepage } from "@/lib/market/homepage-store";
 import { buildConnected, buildHomepageLive, buildSetupDone } from "../templates/account/onboarding";
 import type { AccountMail } from "../templates/magic-link";
 import { holdMail, mailWaits, owedSince, oweMail } from "../unsent";
@@ -180,7 +181,7 @@ async function searchesFound(siteId: string): Promise<{ n: number | null; partia
 }
 
 async function setupDoneMail(site: SiteRow, now: Date): Promise<AccountMail> {
-  const [{ n, partial }, rivals, week, host] = await Promise.all([searchesFound(site.id), trackedRivals(site.id), committedWeek(site.id), connectedHost(site)]);
+  const [{ n, partial }, rivals, week, host, home] = await Promise.all([searchesFound(site.id), trackedRivals(site.id), committedWeek(site.id), connectedHost(site), readHomepage(site.id)]);
   return buildSetupDone({
     domain: site.domain,
     market: site.category?.trim() || null,
@@ -188,6 +189,7 @@ async function setupDoneMail(site: SiteRow, now: Date): Promise<AccountMail> {
     searches: n,
     partial,
     connected: host !== null,
+    homepage: home !== null,
     week: week.days.flatMap((day) =>
       day.opportunity.targetQuery === null ? [] : [{ date: day.date, search: day.opportunity.targetQuery }]
     ),

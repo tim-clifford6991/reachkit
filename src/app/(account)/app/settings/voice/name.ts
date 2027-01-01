@@ -9,7 +9,8 @@ export const readBusinessName = cache(async function readBusinessName(): Promise
   try {
     const [{ readSiteProfile }, { readBusinessEdits }] = await Promise.all([import("@/lib/site-profile"), import("@/lib/site-profile/business/edits")]);
     const [profile, edits] = await Promise.all([readSiteProfile(account.domain), readBusinessEdits(account.siteId)]);
-    return edits.own.name ?? profile?.siteName ?? null;
+    // A homepage we keep shows only what the business saved, so here too an emptied name is gone.
+    return edits.own.name ?? (account.homepage !== undefined ? null : profile?.siteName) ?? null;
   } catch (error) {
     return spare(null)(error);
   }

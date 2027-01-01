@@ -4,7 +4,7 @@ import { z } from "zod";
 import { accountStore } from "@/lib/account/store";
 import { dbAdmin } from "@/lib/db";
 import { homepageOf, isBareName } from "@/lib/market/homepage";
-import { readHomepage } from "@/lib/market/homepage-store";
+import { readHomepage, type HomepageSite } from "@/lib/market/homepage-store";
 import { parseStoredMarket, writeSiteMarket } from "@/lib/market/infer/stored";
 import { HostnameTakenError, isOwnHost } from "@/lib/publish/destinations/hosted/label";
 import { parseDomain } from "@/lib/scan/domain";
@@ -33,7 +33,7 @@ export async function homepageStep(body: z.infer<typeof HomepageBody>): Promise<
 
   const siteId = held.siteId, home = siteId === null ? null : await readHomepage(siteId);
   if (siteId === null || home === null) return refused("not_started");
-  return body.step === "name" ? name(siteId, userId, home.domain, body) : live(siteId, home.domain);
+  return body.step === "name" ? name(siteId, userId, home, body) : live(siteId, home.domain);
 }
 
 async function marketOf(siteId: string) {
@@ -56,13 +56,14 @@ async function start(userId: string, held: { siteId: string | null; domain: stri
   return done("start", { siteId });
 }
 
-/** Puts the bought name on the site and nothing else: what the business told us came first and stands. The first check starts once. */
-async function name(siteId: string, userId: string, current: string | null, body: z.infer<typeof HomepageBody>): Promise<Answer> {
-  const parsed = parseDomain(body.domain ?? current ?? "");
+/** Puts the bought name on the site and nothing else: what the business told us came first and stands. */
+async function name(siteId: string, userId: string, held: HomepageSite, body: z.infer<typeof HomepageBody>): Promise<Answer> {
+  const parsed = parseDomain(body.domain ?? held.domain ?? "");
   // A longer name would read as an article host at the edge.
   if (!parsed.ok || !isBareName(parsed.domain) || isOwnHost(parsed.domain)) return refused("bad_domain", 400);
   const domain = parsed.domain;
-  if (current !== null && current !== domain) return refused("already_named");
+  // A mistyped name is put right the same way, until the homepage is approved under it.
+  if (held.domain !== null && held.domain !== domain && held.homepage.approved === true) return refused("already_named");
   const logo = body.logo === undefined ? null : Buffer.from(body.logo, "base64"), type = logo === null ? null : (await import("@/lib/site-profile/logo")).sniffLogo(logo);
   if (logo !== null && type === null) return refused("bad_logo", 400);
   const { data, error } = await dbAdmin().from("sites").select("setup_completed_at").eq("id", siteId).single();
@@ -73,23 +74,27 @@ async function name(siteId: string, userId: string, current: string | null, body
   if (!holders.ok) return refused("unavailable", 503);
   if (holders.by.length > 0) return refused("taken");
 
-  const { stored, homepage } = await marketOf(siteId);
-  await writeSiteMarket(siteId, { stored: { ...stored, homepage: { ...homepage, ...(body.colour === undefined ? {} : { colour: body.colour }) } }, domain });
   const [{ applySetupChoice }, { attach }] = await Promise.all([import("@/lib/publish/setup/apply"), import("@/lib/publish/setup/free-host")]);
+  let destinationId: string;
   try {
-    // Pages are written and wait for it; it serves nothing until the `live` step.
-    await attach((await applySetupChoice({ siteId, hostname: domain })).destinationId);
+    // The host first: where another site holds it nothing is written, so the next name is free to try.
+    destinationId = (await applySetupChoice({ siteId, hostname: domain })).destinationId;
   } catch (failure) {
     if (failure instanceof HostnameTakenError) return refused("taken");
     throw failure;
   }
+  const { stored, homepage } = await marketOf(siteId);
+  await writeSiteMarket(siteId, { stored: { ...stored, homepage: { ...homepage, ...(body.colour === undefined ? {} : { colour: body.colour }) } }, domain });
+  // Pages are written and wait for it; it serves nothing until the `live` step.
+  await attach(destinationId);
   if (logo !== null && type !== null) {
     const profiles = await import("@/lib/site-profile/store");
     if ((await profiles.readSiteProfile(domain)) === null) await profiles.writeSiteProfile({ domain, siteName: null, products: [], claims: [], voice: null, inventory: [], pagesRead: 0, refreshedAt: new Date() });
     await profiles.writeSiteLogo(domain, { bytes: logo, type, source: "customer" });
   }
   (await import("@/lib/publish/destinations/hosted/cache")).invalidateHosted({ siteId });
-  if ((await (await import("@/lib/scan/deep/remeasure")).latestPass(siteId)) === null) await (await import("@/jobs/weekly-refresh")).sendFirstPass({ siteId, domain });
+  // Once a name: a corrected one is checked anew, and a check still running for the old one stops itself.
+  if ((await (await import("@/lib/scan/deep/remeasure")).latestPass(siteId))?.domain !== domain) await (await import("@/jobs/weekly-refresh")).sendFirstPass({ siteId, domain });
   return done("name", { siteId, domain });
 }
 

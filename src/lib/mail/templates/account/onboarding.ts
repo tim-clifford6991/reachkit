@@ -12,6 +12,7 @@ const SETUP_PREHEADER = "mail.account.setup_done.preheader" satisfies CopyKey;
 const SETUP_PREHEADER_FOUND = "mail.account.setup_done.preheader.found" satisfies CopyKey;
 const SETUP_PREHEADER_FOUND_ONE = "mail.account.setup_done.preheader.found.one" satisfies CopyKey;
 const ADDRESS_WAITING = "next-publish.address-waiting" satisfies CopyKey;
+const HOMEPAGE_WAITING = "next-publish.homepage-waiting" satisfies CopyKey;
 const SETUP_FOUND = "mail.account.setup_done.found" satisfies CopyKey;
 const SETUP_PARTIAL = "mail.account.setup_done.partial" satisfies CopyKey;
 const SETUP_MARKET = "mail.account.setup_done.market" satisfies CopyKey;
@@ -46,6 +47,8 @@ export interface SetupDoneInput {
   readonly partial: boolean;
   /** Whether the website is connected; until then no page has a day. */
   readonly connected: boolean;
+  /** Whether that website is the homepage we keep, which is ours to put live. */
+  readonly homepage?: boolean;
   /** The committed week's dated pages, `YYYY-MM-DD`, and search. */
   readonly week: readonly { readonly date: string; readonly search: string }[];
   readonly planHref: string;
@@ -82,7 +85,7 @@ export function buildSetupDone(a: SetupDoneInput): AccountMail {
     rows.length === 0
       ? { block: "paragraph", text: SETUP_WEEK_NONE }
       : { block: "list", items: measured(rows, a.at), emptyLine: SETUP_WEEK_NONE },
-    ...(a.connected || rows.length === 0 ? [] : [{ block: "notice", text: ADDRESS_WAITING } satisfies MailBlock]),
+    ...(a.connected || rows.length === 0 ? [] : [{ block: "notice", text: a.homepage ? HOMEPAGE_WAITING : ADDRESS_WAITING } satisfies MailBlock]),
     { block: "action", label: SETUP_ACTION, href: a.planHref },
     { block: "notice", text: REACH_A_PERSON },
   ];

@@ -118,7 +118,7 @@ function Where(p: { destination: SettingsDestination; words: PublishingWords }):
         text: (
           <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
             <span className={d.hostname === null ? "" : "font-mono break-all"}>{d.hostname ?? w["settings.destination.hosted"]}</span>
-            {broken ? null : (
+            {broken || (!live && d.hostname !== null && isBareName(d.hostname)) ? null : (
               <span className={live ? "badge badge-success badge-soft badge-sm" : "badge badge-warning badge-soft badge-sm"}>
                 {live ? <Check size={14} strokeWidth={1.75} aria-hidden /> : null}
                 {w[live ? "settings.destination.hostname.live" : "settings.destination.hostname.waiting"]}

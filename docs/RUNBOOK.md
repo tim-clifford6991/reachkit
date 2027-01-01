@@ -377,15 +377,16 @@ Otherwise the way to run one by hand is **the Inngest dashboard**, on the `reach
 #### A business with no website: its homepage
 
 Each step is one box trigger call, `{"kind":"homepage","email":"<their sign-in address>","step":"<step>"}`, sent as above.
-It answers 200, or a reason and changes nothing.
+It answers 200, or a 4xx with a reason and changes nothing. After a 5xx, send the same call again.
 
 1. The customer pays, then `start`. Setup asks for its name, kind and place. Do this before they open setup: an account with a website answers `has_website`.
 2. After setup, buy the name by hand in Vercel, with the customer as the registrant and auto-renew off. Then `name` with `"domain"`, and optionally
-   `"colour":"#rrggbb"` and `"logo"` (base64, at most 500 KB). It puts the name on the site, starts the first pass once, and serves nothing yet. Send it again with the same name to change the colour or the logo.
+   `"colour":"#rrggbb"` and `"logo"` (base64, at most 500 KB). It puts the name on the site, starts the first pass once, and serves nothing yet. Send it again to change the colour or the logo. A `taken` or mistyped name is put right the same way, with the right `"domain"` and the logo again,
+   and the first pass then runs for that name. After `live` another name answers `already_named`.
 3. Open their account and read `/setup/preview` and the first week's pages. Then `live`. Their name is served at once, or from the next hourly check while its records settle.
 
-Renew the name by hand each year while they pay. Release it to them on request: unlock it in Vercel and send them the transfer code. Where 24 hours
-after a check its name still does not open, the owner gets one mail.
+Renew the name by hand each year while they pay. Release it to them on request: unlock it in Vercel and send them the transfer code. Where, after `live`,
+its name still does not open 24 hours after the first failed check, the owner gets one mail.
 
 ### Reading what a job did
 

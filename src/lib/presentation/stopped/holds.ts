@@ -4,7 +4,7 @@ import type { CopyKey } from "../copy/index.ts";
 
 /** What holds every page of a site, first match wins: ReachKit's own stop outranks the customer's
  * causes, and `unread` is last, since a cause that was read is truer than one that could not be. */
-export const SITE_HOLDS = ["reachkit_stopped", "unpaid", "ended", "address_waiting", "publishing_paused", "destination_broken", "unread"] as const;
+export const SITE_HOLDS = ["reachkit_stopped", "unpaid", "ended", "homepage_waiting", "address_waiting", "publishing_paused", "destination_broken", "unread"] as const;
 export type SiteHold = (typeof SITE_HOLDS)[number];
 
 /** `checks` holds one page alone, until its text passes. */
@@ -14,6 +14,7 @@ export const HELD_COPY_KEY = {
   reachkit_stopped: "next-publish.stopped",
   unpaid: "next-publish.unpaid",
   ended: "next-publish.ended",
+  homepage_waiting: "next-publish.homepage-waiting",
   address_waiting: "next-publish.address-waiting",
   publishing_paused: "next-publish.paused",
   destination_broken: "next-publish.destination-broken",
