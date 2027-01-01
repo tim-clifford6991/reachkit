@@ -186,14 +186,14 @@ export interface SettingsFacts {
   /** From `sites.market`. */
   concluded: MarketConcluded | null;
   /** `sites.country` and `sites.language`, and the other markets the newest pass read the site
-   * declaring (`alsoServes`). Absent reads as the default pair, declaring none. */
+   * declaring (`alsoServes`). Absent only where unread. */
   locale?: { current: Locale; alsoServes: readonly string[] };
   vetoHours: number;
   publishTime: string;
   timeZone: string;
   publishingEnabled: boolean;
   voiceText: string;
-  /** `sites.writing_voice`. Absent reads as not chosen. */
+  /** `sites.writing_voice`; `null` is not chosen. Absent only where unread. */
   writingVoice?: WritingVoice | null;
   doNotClaim: readonly string[];
   /** `destinations` (§10), health included — read as a state. */
@@ -219,7 +219,7 @@ export interface SettingsFacts {
 }
 
 /** The reads with no honest degraded arm, named so a panel can say which ones it states. */
-export type SettingsRead = "answers" | "measured" | "publishing" | "publishingOn" | "site" | "notify" | "card" | "destinations";
+export type SettingsRead = "answers" | "measured" | "publishing" | "publishingOn" | "site" | "notify" | "card" | "destinations" | "locale" | "writingVoice";
 
 /** The model when every read a panel states landed; else it throws, and the panel's boundary draws its error. */
 export function readsLanded(settings: SettingsModel, ...reads: readonly SettingsRead[]): SettingsModel {

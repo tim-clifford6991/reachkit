@@ -34,8 +34,11 @@ export async function dayInputs(a: { siteId: string; site: SiteFacts; report: St
   const ending = await endingPrices(a.siteId, new Date());
   const lasting = (text: string) => !ending.some((change) => undatedPrice(text, change, locale.language)) && !said.lapsed.some((offer) => offer.test(text));
   const confirmed = { ...said, profile: lastingOnly(said.profile, lasting) };
-  // The voice the customer fixed in Settings, where they did.
-  const writingVoice = await store.writingVoice(a.siteId);
+  // The voice the customer fixed in Settings, where they did. A failed read never stops the day's page.
+  const writingVoice = await store.writingVoice(a.siteId).catch((error: unknown) => {
+    console.warn(JSON.stringify({ event: "writing_voice_unread", siteId: a.siteId, error: String(error).slice(0, 200) }));
+    return null;
+  });
 
   // SPEC §7: the page is written for the site's market in force (`sites.market`) — the report's
   // category is the one that pass was bought under, and stands in only where no market is stored.

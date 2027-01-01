@@ -140,9 +140,8 @@ export async function readLiveSettingsFacts(
       settle("destinations", logged("destinations", () => import("@/lib/publish/destinations"), (m) => m.listDestinations(siteId), siteId)),
       settle("card", demo ? Promise.resolve(undefined) : readAccountFacts(userId)),
       concludedFor(siteId),
-      localeFor(siteId),
-      // A read that fails is "not chosen": the select then shows what ReachKit does, which is choose.
-      logged("writingVoice", () => import("@/lib/generate/store"), async (m) => m.generateStore().writingVoice(siteId), siteId).catch(spare(null)),
+      settle("locale", recorded(localeFor(siteId), "locale", siteId)),
+      settle("writingVoice", logged("writingVoice", () => import("@/lib/generate/store"), (m) => m.generateStore().writingVoice(siteId), siteId)),
       // The record's value, this site's own, as setup reads it.
       import("@/lib/publish/destinations/hosted/hostname").then((m) => m.siteEdgeOf(siteId)),
     ]);
@@ -170,7 +169,7 @@ export async function readLiveSettingsFacts(
     competitors: answers?.rivals ?? [],
     measuredRivals: measured?.rivals ?? null,
     concluded,
-    ...locale,
+    locale,
 
     // §9's three publishing settings, and the switch; an unread one is never drawn.
     vetoHours: publishing?.vetoHours ?? 0,
@@ -192,33 +191,23 @@ export async function readLiveSettingsFacts(
   };
 }
 
-/** The stored pair, and the markets the newest pass read the site declaring. Fails soft: a read
- * that raised leaves the default pair. */
-async function localeFor(siteId: string): Promise<Pick<SettingsFacts, "locale">> {
-  try {
-    const [{ dbAdmin }, { DEFAULT_LOCALE, localeOf }] = await Promise.all([import("@/lib/db"), import("@/lib/locale/locales")]);
-    const [site, newest] = await Promise.all([
-      dbAdmin().from("sites").select("country, language").eq("id", siteId).limit(1),
-      dbAdmin().from("scans").select("id")
-        .eq("site_id", siteId)
-        .not("report", "is", null)
-        .order("created_at", { ascending: false })
-        .limit(1),
-    ]);
-    // The id first: a path sorted over a site's rows unpacks every stored report to answer from one.
-    const id = newest.data?.[0]?.id;
-    const read = id === undefined ? null : await dbAdmin().from("scans").select("alsoServes:report->locale->alsoServes").eq("id", id).limit(1);
-    const row = site.data?.[0];
-    const tags = read?.data?.[0]?.alsoServes;
-    return {
-      locale: {
-        current: localeOf(row?.country, row?.language) ?? DEFAULT_LOCALE,
-        alsoServes: Array.isArray(tags) ? tags.filter((tag): tag is string => typeof tag === "string") : [],
-      },
-    };
-  } catch (error) {
-    return spare({})(error);
-  }
+/** The pair the site is measured in, where a failed read throws, and the markets the newest pass read the site
+ * declaring, which only order the list. */
+async function localeFor(siteId: string): Promise<NonNullable<SettingsFacts["locale"]>> {
+  const [{ dbAdmin }, { writingLocale }] = await Promise.all([import("@/lib/db"), import("@/lib/locale/site")]);
+  const [current, newest] = await Promise.all([
+    writingLocale(siteId),
+    dbAdmin().from("scans").select("id")
+      .eq("site_id", siteId)
+      .not("report", "is", null)
+      .order("created_at", { ascending: false })
+      .limit(1),
+  ]);
+  // The id first: a path sorted over a site's rows unpacks every stored report to answer from one.
+  const id = newest.data?.[0]?.id;
+  const read = id === undefined ? null : await dbAdmin().from("scans").select("alsoServes:report->locale->alsoServes").eq("id", id).limit(1);
+  const tags = read?.data?.[0]?.alsoServes;
+  return { current, alsoServes: Array.isArray(tags) ? tags.filter((tag): tag is string => typeof tag === "string") : [] };
 }
 
 /** The market and rivals ReachKit concluded, with their reasons. Fails soft: a read that raised
