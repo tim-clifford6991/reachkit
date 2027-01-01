@@ -23,9 +23,9 @@ import { recordForHost, type DnsRecord } from "@/lib/publish/setup/cards";
 import type { ACCOUNT_NOTE_KEYS } from "@/lib/account/identity/notes";
 import { formatDateTime, formatDayDate } from "../_shell/format";
 import type { BillingSummary, PlanState } from "./billing";
-import { OFFER_CHECKIN_DAYS } from "@/lib/config/constants";
+import { OFFER_CHECKIN_DAYS, SITE_PRICE_EUR_CENTS } from "@/lib/config/constants";
 import type { PlanPrice } from "@/lib/account/billing";
-import { euros } from "@/lib/account/offer/launch";
+import { euros, priceCentsAt } from "@/lib/account/offer/launch";
 import { notificationRows, type NotificationRow, type NotifyKind } from "./notifications";
 
 /** The destination read model, entire — **the registry's own `DestinationView`, not a narrower copy
@@ -274,6 +274,8 @@ export function billingSummaryOf(billing: BillingFacts, timeZone: string, now: D
         surfaceHref: billing.surfaceHref,
         // Ended draws no amount: Start Again states the day's price.
         price: plan === null || !live ? null : euros(plan.cents),
+        site: plan?.siteCents === undefined || !live ? null : euros(plan.siteCents),
+        startPrice: plan === null || live ? null : euros(priceCentsAt(now) + (plan.siteCents === undefined ? 0 : SITE_PRICE_EUR_CENTS)),
         customerSince: taken === null ? null : formatDayDate(taken, timeZone),
         place: place?.place ?? null,
         late: taken !== null && billing.founder?.late === true,

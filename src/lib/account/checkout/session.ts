@@ -114,11 +114,11 @@ export async function createCheckoutSession(a: {
 
   try {
     const session = await stripe(mode).checkout.sessions.create({
-      ...toVendorParams(checkoutParams(now(), restart !== null, mode, a.origin.kind === "first-page" || a.origin.kind === "test" ? a.origin.title : null)),
+      ...toVendorParams(checkoutParams(now(), restart !== null, mode, a.origin.kind === "first-page" || a.origin.kind === "test" ? a.origin.title : null, a.origin.kind === "site" || restart?.site === true)),
       ...(restart === null ? returnUrls(returnTo.url) : { success_url: restartedUrl(returnTo.url), cancel_url: returnTo.url.href }),
       ...(restart === null ? { metadata } : { metadata: { ...metadata, userId: restart.userId }, customer: restart.customerId }),
       // Given here, Stripe lets nobody change it, so every mail reaches the owner.
-      ...(a.origin.kind === "test" && { customer_email: a.origin.email }),
+      ...((a.origin.kind === "test" || a.origin.kind === "site") && { customer_email: a.origin.email }),
       ...(a.origin.kind === "first-page" && a.origin.email !== null && { customer_email: a.origin.email }),
     });
     if (session.url === null || session.url === undefined) {

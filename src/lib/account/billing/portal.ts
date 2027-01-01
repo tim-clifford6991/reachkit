@@ -16,7 +16,7 @@
 // customer is a capability this repository declares.
 //
 // `subscription_update` is `false` because there is one plan: no upgrades, downgrades, annual
-// billing, seats or add-ons. It is stated rather than omitted so that a reader meets the decision
+// billing or seats, and the site's line is never dropped alone: cancelling ends both. It is stated rather than omitted so that a reader meets the decision
 // instead of an absence.
 //
 // **`returnTo` is parsed, never prefix-matched.** `checkReturnTo` is

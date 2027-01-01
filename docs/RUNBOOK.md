@@ -102,6 +102,12 @@ Each setting is the owner's, in live and in test mode separately unless it says 
 - **The prices:** `unit_amount` 4900 for `STRIPE_PRICE_ID` and 7900 for `STRIPE_LIST_PRICE_ID` · `eur` · `month` · `tax_behavior inclusive`, the four fields
   `scripts/check-price.mjs` compares on every build. They are immutable on a Stripe price: a wrong
   one is fixed with a new price, never an edit.
+- **A business with no website.** Its checkout is ours alone to open: one box trigger call (§4), `{"kind":"checkout","email":"<theirs>"}`,
+  answers the address of Stripe's page, good for 24 hours. It sells the plan at the day's price and €29 a month for the site; the €29
+  needs no Price in Stripe. `already_paying` means that address has a running plan, `deleted` a deleted account, `has_website` an ended one that has its own. Then the year's name, by hand: charge the saved
+  card twice the registry's yearly price, rounded up to a whole euro, as a **payment** on that customer, never an invoice: our webhook
+  reads every invoice as the subscription's. Buy the name only once the charge has succeeded. If the buy fails, refund that payment the
+  same day; their access stays on, and the one *refund by hand* mail it sends you needs nothing more.
 - **The four Stripe bindings move together.** `STRIPE_SECRET_KEY`, `STRIPE_PRICE_ID`,
   `STRIPE_LIST_PRICE_ID` and `STRIPE_WEBHOOK_SECRET` are replaced as one, on both targets, then redeployed. A live key with a
   test price fails the build; a crossed webhook secret is silent until a payment's webhook answers
@@ -379,7 +385,7 @@ Otherwise the way to run one by hand is **the Inngest dashboard**, on the `reach
 Each step is one box trigger call, `{"kind":"homepage","email":"<their sign-in address>","step":"<step>"}`, sent as above.
 It answers 200, or a 4xx with a reason and changes nothing. After a 5xx, send the same call again.
 
-1. The customer pays, then `start`. Setup asks for its name, kind and place. Do this before they open setup: an account with a website answers `has_website`.
+1. The customer pays through the checkout we open (*Stripe dashboard*, above), and setup asks for its name, kind and place. Only one who paid another way needs `start`, before they open setup: an account with a website answers `has_website`.
 2. After setup, buy the name by hand in Vercel, with the customer as the registrant and auto-renew off. Then `name` with `"domain"`, and optionally
    `"colour":"#rrggbb"` and `"logo"` (base64, at most 500 KB). It puts the name on the site, starts the first pass once, and serves nothing yet. Send it again to change the colour or the logo. A `taken` or mistyped name is put right the same way, with the right `"domain"` and the logo again,
    and the first pass then runs for that name. After `live` another name answers `already_named`.

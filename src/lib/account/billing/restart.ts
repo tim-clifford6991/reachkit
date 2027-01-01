@@ -16,6 +16,7 @@ import { accountMode } from "../stripe/mode";
 import { isTransient } from "../stripe/transient";
 import { unlessMissing } from "./end-now";
 import { endsAt, paidThroughOf } from "./period";
+import { hasSiteLine } from "./plan-price";
 import { hasEnded, recordedStatus } from "./status";
 import { billingStore, type BillingRow } from "./store";
 
@@ -114,8 +115,11 @@ export async function startAgain(userId: string, returnTo: string): Promise<Star
   if (customerId === null || accountMode(read.account) === "test") return { kind: "failed" };
   const paid = await paidRestartOn(userId, customerId);
   if (paid !== "none") return { kind: paid };
+  // Both lines come back together; unread, nothing is sold rather than a plan without its site.
+  const site = await hasSiteLine(read.account.stripe_subscription_id, "main");
+  if (site === null) return { kind: "failed" };
   const { createCheckoutSession } = await import("../checkout/session");
-  const started = await createCheckoutSession({ origin: { kind: "restart", userId, customerId }, returnTo });
+  const started = await createCheckoutSession({ origin: { kind: "restart", userId, customerId, site }, returnTo });
   return started.ok ? { kind: "checkout", url: started.url } : { kind: "failed" };
 }
 

@@ -280,12 +280,14 @@ export const SETTINGS_COPY = Object.freeze({
   "settings.billing.ended.pages.past": "Your pages went offline on {date}. Start Again and they come back.",
   "settings.billing.cancelled.pages": "Your pages go offline on {date}. Resume and they stay live.",
   "settings.billing.start": "Start Again for {price}",
+  "settings.billing.start.unpriced": "Start Again",
   "settings.billing.payment-failed": "Your last payment didn’t go through.",
   "settings.billing.pay": "Pay in Stripe",
   "settings.billing.next-invoice": "Next invoice",
   "settings.billing.access-until": "Access until",
   "settings.billing.status": "Status",
   "settings.billing.plan": "Plan",
+  "settings.billing.site": "Website",
   "settings.billing.billed": "Billed in euros. Cancel any time, and it all runs until the period ends.",
   // One control, because there is one destination. The control says where it goes, and the line
   // under it says what is there: §4.7's own three, `Update card`, `invoices`, `Cancel plan`.

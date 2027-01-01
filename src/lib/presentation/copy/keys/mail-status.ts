@@ -6,6 +6,8 @@ export const MAIL_STATUS_COPY = Object.freeze({
   "mail.paid.fact.price": "Price",
   "mail.magicLink.paid.received": "We received your payment and opened your account.",
   "mail.magicLink.paid.preheader": "One quick check and one record to add, three short fields to copy.",
+  "mail.magicLink.paid.site.preheader": "Four quick questions about your business.",
+  "mail.magicLink.paid.site.line": "Four quick questions about your business. Then we do the rest.",
   "mail.reason.paid": "Sent once, because this address was used to pay for ReachKit.",
   "mail.setupReminder.step": "Step {step} of {steps}",
   "mail.setupReminder.row.pay": "Payment",

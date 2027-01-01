@@ -23,7 +23,10 @@ export type CheckoutOrigin =
   | { kind: "pricing" }
   /** A written free first page: `email` only where this buyer proved it theirs, since Stripe's page shows it. */
   | { kind: "first-page"; scanId: string; email: string | null; title: string }
-  | { kind: "restart"; userId: string; customerId: string }
+  /** `site`: the ended subscription had the site's line, so the new one has it too. */
+  | { kind: "restart"; userId: string; customerId: string; site?: boolean }
+  /** A business with no website, agreed on a call: the one checkout that sells the site beside the pages, opened only by us. */
+  | { kind: "site"; email: string }
   /** The owner's running test customer (`src/lib/test-customer/checkout.ts`): the one origin in Stripe's test mode. */
   | { kind: "test"; scanId: string; email: string; title: string };
 

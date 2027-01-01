@@ -160,6 +160,7 @@ export const stripeErrors = {
   connection: (): Error => new Stripe.errors.StripeConnectionError({ message: "An error occurred with our connection to Stripe." }),
   unavailable: (): Error => new Stripe.errors.StripeAPIError({ message: "Service unavailable", statusCode: 503 }),
   rateLimited: (): Error => new Stripe.errors.StripeRateLimitError({ message: "Too many requests", statusCode: 429 }),
+  refused: (): Error => new Stripe.errors.StripePermissionError({ message: "The provided key does not have the required permissions.", statusCode: 403 }),
   disputed: (): Error =>
     new Stripe.errors.StripeInvalidRequestError({ message: "Charge is disputed.", code: "charge_disputed", statusCode: 400 }),
 };

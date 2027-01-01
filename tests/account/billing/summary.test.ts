@@ -134,4 +134,11 @@ describe("a launch customer reads the same on the old €49 Price and on the lis
     expect(await planOf("sub_coupon")).toMatchObject({ cents: 4900, launch: true });
     expect(await planOf("sub_list")).toMatchObject({ cents: 7900, launch: false });
   });
+
+  it("reads the plan and the site apart, whichever line Stripe lists first", async () => {
+    sub("sub_both", "price_list_fixture", 7900, [{ id: "launch-offer", amount_off: 3000 }]);
+    const both = vendor.subscriptions.get("sub_both") as { items: { data: unknown[] } };
+    both.items.data.unshift({ price: { id: "price_inline", unit_amount: 2900, product: { metadata: { line: "site" } } } });
+    expect(await planOf("sub_both")).toMatchObject({ cents: 4900, launch: true, siteCents: 2900 });
+  });
 });
