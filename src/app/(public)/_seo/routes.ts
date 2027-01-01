@@ -95,6 +95,12 @@ export const PUBLIC_ROUTE_SEO = Object.freeze({
     description: "meta.about.description",
     indexable: true,
   },
+  websiteSetup: {
+    route: "/website-setup",
+    title: "meta.website.title",
+    description: "meta.website.description",
+    indexable: true,
+  },
   privacy: {
     route: "/privacy",
     title: "meta.privacy.title",

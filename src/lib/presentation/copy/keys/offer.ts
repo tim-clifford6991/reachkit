@@ -17,7 +17,7 @@ export const OFFER_COPY = Object.freeze({
   "plan.site": "Your website, built and hosted",
   // Beside Subscribe on that business's checkout.
   "offer.site.lines": "{price} a month for your pages and {sitePrice} a month for your website.",
-  "offer.site.name": "Your website’s name is charged to this card yearly, at the price we agree. It is refunded only if we cannot buy the name.",
+  "offer.site.name": "Your website’s name is charged to this card yearly, at twice what it costs us. We agree the first price.\nLater years are charged without notice. It is refunded only if we cannot buy the name.",
 
   // What the offer says when the vendor refuses to open checkout.
   "offer.checkout.refused": "We couldn’t start checkout. Try again in a moment.",

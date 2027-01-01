@@ -56,6 +56,8 @@ export const META_COPY = Object.freeze({
   "meta.how.description": "We learn your business and see who buyers find. We write your pages and put them live every week.",
   "meta.about.title": "About · ReachKit",
   "meta.about.description": "Your buyers ask AI who to choose. We write the pages that answer them.",
+  "meta.website.title": "We’ll Set Up Your Website · ReachKit",
+  "meta.website.description": "No website? We build your homepage on your own web address and write new pages every week.",
   // The pages Google still ranks from earlier versions. An article's own title and description are its data; the two slots below carry them.
   "meta.compare.title": "ReachKit vs {count} SEO and AI Tools",
   "meta.compare.description": "Tools show you the work, we do it. See what each does well, and which to pick.",

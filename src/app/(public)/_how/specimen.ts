@@ -70,6 +70,14 @@ const PLUMBER = Object.freeze({
     not_moving: "Toilet repair in Austin: running, leaking or clogged",
   },
   report: { score: 27 },
+  /** Its homepage's parts that no fact above holds; the phone is a number reserved for examples. */
+  home: {
+    phone: "(512) 555-0100",
+    area: "Austin and nearby",
+    hours: "Monday to Friday 7:00–17:00",
+    offers: ["Plumbing repair", "Water heaters", "Drain cleaning"],
+    ask: "Will I know the price before you start?",
+  },
 });
 
 /** An invented cafe's finished page; `.example` can be no one's address. */

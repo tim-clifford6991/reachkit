@@ -88,6 +88,9 @@ export function Footer(): React.JSX.Element {
           <Link href="/how-it-works" className={LINK}>
             {copy("chrome.nav.works")}
           </Link>
+          <Link href="/website-setup" className={LINK}>
+            {copy("website.eyebrow")}
+          </Link>
           <Link href="/pricing" className={LINK}>
             {copy("chrome.nav.pricing")}
           </Link>
