@@ -12,7 +12,13 @@ import type { Opportunity } from "./types";
 import type { ResearchRead } from "@/lib/generate/standard";
 import { addDays, daysToNextMonday, localDay } from "@/lib/scan/weekly/week";
 
-interface RankAsk { now: Date; from?: string; keepLater?: boolean; days?: number }
+interface RankAsk {
+  now: Date;
+  from?: string;
+  days?: number;
+  /** Set where one date takes one more topic: what it already tried, which it passes over, as it does the topics of later days. */
+  tried?: readonly string[];
+}
 
 /** The first date the week plans: the day after the latest drafted date or the one it names, never before `at`'s own in the site's `zone`. */
 export function firstOpenDay(drafted: readonly DraftedPage[], at: Date, zone: string): string {
@@ -25,42 +31,47 @@ async function ranked(siteId: string, a: RankAsk) {
   // On demand, the week starts at the date being written; on Monday, at the first date with no page.
   const store = opportunityStore(), from = a.from ?? firstOpenDay(await store.draftedPages(siteId, 1), a.now, await store.siteZone(siteId));
   const planned = await store.plannedRows(siteId);
-  // A recommit fills its own date and the spares: the days after it stay as committed.
-  const kept = a.keepLater ? planned.filter((r) => r.planned_for != null && r.planned_for > from) : [], later = new Set(kept.map((r) => r.id));
+  const passed = new Set(a.tried === undefined ? [] : [...a.tried, ...planned.flatMap((r) => (r.planned_for != null && r.planned_for > from ? [r.id] : []))]);
   await assessReadiness(siteId, { at: a.now, now: a.now });
   // SPEC §5: only a site's very first commit, with no plan and no Monday pass, carries the search its free page was written for.
   const monday = await store.weeklyCommit(siteId), first = monday === null && planned.length === 0, carry = first ? ((await store.freePageSearch?.(siteId)) ?? undefined) : undefined;
   // Before the first weekly pass, the dated days stop where that Monday's pass opens the next week: a Wednesday 5, a Monday 7.
-  const days = a.days ?? (a.keepLater ? 1 : monday === null ? daysToNextMonday(from) : WEEK_PLAN.days);
-  const rows = (await store.openRankable(siteId)).filter((r) => !later.has(r.id));
+  const days = a.days ?? (monday === null ? daysToNextMonday(from) : WEEK_PLAN.days);
+  const rows = (await store.openRankable(siteId)).filter((r) => !passed.has(r.id));
   const input = { rows, at: a.now, from, days, ...(carry === undefined ? {} : { carry }) };
   const order = choose(input), best = new Set([...order.committed, ...order.rejected.filter((r) => r.reason === "after_the_week")].slice(0, WEEK_RESEARCH.rowsMax).map((r) => r.opportunityId));
-  return { input, order, best: [...best].flatMap((id) => rows.filter((r) => r.id === id)), later, top: Math.max(0, ...kept.map((r) => r.plan_place ?? 0)), from, days, first };
+  return { input, order, best: [...best].flatMap((id) => rows.filter((r) => r.id === id)), from, days, first };
 }
 
 /** A date's page as its day reads it, never planned: its row (a fix an earlier plan dated is none), else the first spare, less what the attempt already `tried`. */
-export async function plannedTopic(siteId: string, date: string, tried: readonly string[] = []): Promise<{ open: OpportunityRow[]; topic: Opportunity | null }> {
+export async function plannedTopic(siteId: string, date: string, tried: readonly string[] = []): Promise<Opportunity | null> {
   const held = await opportunityStore().plannedRows(siteId);
-  const open = held.filter((row) => row.status === "open" && row.ready && row.family !== "fix"), left = open.filter((each) => !tried.includes(each.id)), row = left.find((r) => r.planned_for === date) ?? left.find((r) => r.planned_for == null);
-  return { open, topic: row === undefined ? null : readOpportunity(row) };
+  const left = held.filter((row) => row.status === "open" && row.ready && row.family !== "fix" && !tried.includes(row.id)), row = left.find((r) => r.planned_for === date) ?? left.find((r) => r.planned_for == null);
+  return row === undefined ? null : readOpportunity(row);
 }
 
 /** The rows whose research the week's commit checks, best first. */
 export const weekCandidates = async (siteId: string, now: Date, days?: number): Promise<OpportunityRow[]> => (await ranked(siteId, { now, ...(days === undefined ? {} : { days }) })).best;
 
-/** Commits and returns the site's week, from `from` where it is given; what is chosen is `choose`'s. `research` is the
- *  row checks the Monday job already made; a best row it lacks is read from the cache. */
-export async function planWeek(siteId: string, a: { now?: Date; from?: string; keepLater?: boolean; days?: number; research?: ReadonlyMap<string, ResearchRead | null> } = {}): Promise<readonly PlanEntry[] & { from: string; days: number; rejected: Record<string, { n: number; ids?: string[] }> }> {
-  const now = a.now ?? new Date(), store = opportunityStore();
-  const { input, order, best, later, top, from, days, first } = await ranked(siteId, { ...a, now });
+type Research = ReadonlyMap<string, ResearchRead | null>;
+
+/** What `choose` takes of the site's ready rows. `research` is the row checks the Monday job already made; a best row it
+ *  lacks is read from the cache. */
+async function chosen(siteId: string, a: RankAsk & { research?: Research }) {
+  const store = opportunityStore(), { now } = a, { input, order, best, from, days, first } = await ranked(siteId, a);
   // The best rows are then ordered by what research the cache holds for them.
   const unread = best.filter((r) => !a.research?.has(r.id)), held = store.researchHeld === undefined || unread.length === 0 ? new Map() : await store.researchHeld(siteId, unread, now);
   const choice = store.researchHeld === undefined && a.research === undefined ? order : choose({ ...input, research: new Map([...held, ...(a.research ?? [])]) });
-  // The day keeps place 0, which no later row holds; the spares follow the kept rows so no two rows share a place.
-  const entries = choice.committed.map((e) => (e.plannedFor === null ? { ...e, place: top + e.place } : e)), rejected: Record<string, { n: number; ids?: string[] }> = {};
+  return { choice, from, days, first };
+}
+
+/** Commits and returns the site's week, from `from` where it is given; what is chosen is `choose`'s. */
+export async function planWeek(siteId: string, a: { now?: Date; from?: string; days?: number; research?: Research } = {}): Promise<readonly PlanEntry[] & { from: string; days: number; rejected: Record<string, { n: number; ids?: string[] }> }> {
+  const { choice, from, days, first } = await chosen(siteId, { ...a, now: a.now ?? new Date() });
+  const entries = choice.committed, rejected: Record<string, { n: number; ids?: string[] }> = {};
   for (const r of choice.rejected) { const tally = (rejected[r.reason] ??= r.reason === "after_the_week" ? { n: 0 } : { n: 0, ids: [] }); tally.n++; tally.ids?.push(r.opportunityId); }
-  await store.commitPlan(siteId, entries, a.keepLater ? from : undefined);
-  console.log(JSON.stringify({ event: "week_planned", siteId, from, days: Math.min(entries.length, days), spares: Math.max(0, entries.length - days), kept: later.size, rejected, ...(first ? { carried: choice.carried ?? { reason: "no_card" } } : {}) }));
+  await opportunityStore().commitPlan(siteId, entries);
+  console.log(JSON.stringify({ event: "week_planned", siteId, from, days: Math.min(entries.length, days), spares: Math.max(0, entries.length - days), rejected, ...(first ? { carried: choice.carried ?? { reason: "no_card" } } : {}) }));
   return Object.assign(entries, { from, days, rejected });
 }
 
@@ -71,9 +82,9 @@ export async function planFirstWeek(siteId: string, now: Date = new Date(), rese
   return planWeek(siteId, { now, ...(research === undefined ? {} : { research }) });
 }
 
-/** The page a date's run writes: its planned row where it still stands, else the next spare; nothing ranks here. A date
- *  no commit covers is committed from the date; one whose slot and spares are used up while ready rows wait commits its
- *  own date and spares, once. One the attempt `tried` is passed over. `null` where nothing left can be written. */
+/** The page a date's run writes: its planned row where it still stands, else the next spare, else the next ready topic no
+ *  later day holds, which is committed to the date so Plan shows it. A date no commit covers is committed from the date.
+ *  One the attempt `tried` is passed over. `null` where nothing left can be written. */
 export async function pageForDay(siteId: string, date: string, now: Date = new Date(), tried: readonly string[] = []): Promise<Opportunity | null> {
   const store = opportunityStore(), held = await store.plannedRows(siteId);
   if (!held.some((row) => row.planned_for != null && row.planned_for >= date)) {
@@ -82,12 +93,12 @@ export async function pageForDay(siteId: string, date: string, now: Date = new D
     // The 0¢ evening check, on the week's rows alone.
     await assessReadiness(siteId, { at: now, now, only: new Set(held.map((row) => row.id)) });
   }
-  const { open, topic } = await plannedTopic(siteId, date, tried);
+  const topic = await plannedTopic(siteId, date, tried);
   if (topic !== null) return topic;
-  const waiting = (await store.countUnused(siteId)) - open.length;
-  if (waiting <= 0 || !(await store.claimRecommit(siteId, date))) return null;
-  await planWeek(siteId, { now, from: date, keepLater: true });
-  return (await plannedTopic(siteId, date, tried)).topic;
+  const [next] = (await chosen(siteId, { now, from: date, days: 1, tried })).choice.committed;
+  if (next === undefined) return null;
+  await store.commitPlan(siteId, [next], date);
+  return plannedTopic(siteId, date, tried);
 }
 
 /** The committed week as the digest, the calendar and the daily job read it: the open dated rows, by date, and the open

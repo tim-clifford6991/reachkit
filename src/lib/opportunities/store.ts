@@ -216,7 +216,6 @@ export function supabaseOpportunityStore(): OpportunityStore {
       if (error) throw new Error(`opportunities.weeklyCommit: ${error.message}`);
       return data?.[0]?.week_start ?? null;
     },
-    claimRecommit: async (siteId, date) => (await import("@/lib/ops/events")).claimOpsEvent("week_recommitted", siteId, date, date),
     researchHeld: async (siteId, rows, now) => (await import("@/lib/generate/research-queue")).researchHeld(siteId, rows, now),
     freePageSearch: async (siteId) => (await import("@/lib/mail/leads/store")).freePageSearch(siteId),
     async freePageLive(siteId) {

@@ -25,6 +25,7 @@ import { isNewPage } from "./derive/same-question";
 import { brandsOf, productsNamed, sourceOf } from "./derive/topics";
 import { measuredVolume } from "./intent";
 import { pageTypeOf } from "./page-type";
+import { assessReadiness } from "./readiness";
 import { readOpportunity } from "./row";
 import { opportunityStore } from "./store";
 import { isResting, OUTSIZED, type BusinessFit, type Evidence, type Opportunity, type PageType, type TopicSource } from "./types";
@@ -178,25 +179,35 @@ function titled(o: Opportunity, angle: Answer["pages"][number]["angle"] | undefi
 
 interface Placed { o: Opportunity; fit: BusinessFit; evidence: Evidence; title?: string; absorbs: string[] }
 
-/** Each topic the answer places, with what its row stores. An index it was not shown, or a pair naming neither side, is no answer. Pure. */
+/** Every topic shown, with what its row stores: one the answer leaves out, or pairs with nothing it can repeat, goes last in the
+ *  order. None where the answer names no topic shown. Pure. */
 export function placed(answer: Answer, g: Gathered, now: Date): Placed[] {
   const { topics, taken } = g, brands = brandsOf(g), contextOf = contextsOf(g), products = (query: string | null | undefined) => productsNamed(query ?? "", { market: g.market, rivals: brands.rivals });
-  const named = new Set(answer.repeats.map(({ i }) => i)), not = new Map(answer.not_ours.map(({ i, why }) => [i, why] as const));
-  const order = [...new Set(answer.order)].filter((i) => topics[i] !== undefined && !named.has(i) && !not.has(i));
-  const same = new Map<number, { ref: string; topic?: number }>();
+  if (![...answer.order, ...[...answer.repeats, ...answer.not_ours].map(({ i }) => i)].some((i) => topics[i] !== undefined)) return [];
+  const not = new Set(answer.not_ours.map(({ i }) => i)), pairs = new Map<number, { ref: string; topic?: number }>();
   for (const { i, page, topic } of answer.repeats) {
     const o = topics[i], to = page === null ? undefined : taken[page], other = topic === null ? undefined : topics[topic];
     // Two searches that name different products are never one question, whatever the answer says.
-    if (o === undefined || same.has(i)) continue;
-    if (to !== undefined && (to.search === undefined || products(o.targetQuery) === products(to.search))) same.set(i, { ref: to.ref });
-    else if (other !== undefined && order.includes(topic!) && products(o.targetQuery) === products(other.targetQuery)) same.set(i, { ref: other.id, topic: topic! });
+    if (o === undefined || pairs.has(i)) continue;
+    if (to !== undefined && (to.search === undefined || products(o.targetQuery) === products(to.search))) pairs.set(i, { ref: to.ref });
+    else if (other !== undefined && !not.has(topic!) && products(o.targetQuery) === products(other.targetQuery)) pairs.set(i, { ref: other.id, topic: topic! });
   }
+  // Topics that repeat each other in a circle leave none standing, so each keeps its place in the order.
+  const circles = [...pairs.keys()].filter((i) => {
+    let at = pairs.get(i)!.topic;
+    for (let n = 0; at !== undefined && at !== i && n < pairs.size; n++) at = pairs.get(at)?.topic;
+    return at === i;
+  });
+  for (const i of circles) pairs.delete(i);
+  // A repeat of a repeat follows to what stands.
+  const standing = (to: { ref: string; topic?: number }): { ref: string; topic?: number } => (to.topic === undefined || !pairs.has(to.topic) ? to : standing(pairs.get(to.topic)!));
+  const same = new Map([...pairs].map(([i, to]) => [i, standing(to)] as const));
+  const order = [...new Set([...answer.order, ...topics.keys()])].filter((i) => topics[i] !== undefined && !same.has(i) && !not.has(i));
   const pages = new Map(answer.pages.map((page) => [page.i, page] as const));
   return topics.flatMap((o, i): Placed[] => {
     const kept: Evidence = { ...o.evidence, same: undefined }, at = order.indexOf(i), choice = { at: now, rank: at < 0 ? topics.length : at }, held = same.get(i);
     if (held !== undefined) return [{ o, fit: o.businessFit ?? 2, evidence: { ...kept, choice, same: held.ref } as Evidence, absorbs: [] }];
     if (not.has(i)) return [{ o, fit: 0 as const, evidence: { ...kept, choice } as Evidence, absorbs: [] }];
-    if (at < 0) return [];
     const page = pages.get(i), context = contextOf(o), fact = g.knowledge?.[page?.angle.fact ?? -1];
     // A sentence naming what no source holds is left out, as a title is.
     const said = (text: string | undefined) => (text !== undefined && text.trim() !== "" && namesAreReal(text, context) ? text.trim() : undefined);
@@ -219,7 +230,9 @@ export async function askTopics(a: { siteId: string; scanId: string; now: Date }
   const g = await gather(a.siteId, a.now);
   // The test customer's topics are stored judged, and it buys nothing.
   if (g === null || g.topics.length === 0 || isTestCustomer(g.report.domain)) return null;
-  const ask = (c: CostContext) => llm<Answer>(c, { site: JUDGE_CALL_SITE, tier: "sonnet", locale: g.locale, schema: SCHEMA, input: inputOf(g) });
+  // An answer that names no topic is none, so the week's spend never serves it back.
+  const schema = SCHEMA.refine((answer) => placed(answer, g, a.now).length > 0);
+  const ask = (c: CostContext) => llm<Answer>(c, { site: JUDGE_CALL_SITE, tier: "sonnet", locale: g.locale, schema, input: inputOf(g) });
   const answer = await withCostContext({ scanId: a.scanId, cap: "WEEK", policyVersion: DRAFT_POLICY_VERSION, rollUp: "none", activity: "weekly" }, async (c) => {
     const first = await ask(c);
     return first.kind === "unmeasured" && first.reason !== "not_attempted" && first.because !== "cut_off" ? ask(c) : first;
@@ -252,7 +265,7 @@ export async function storeTopics({ siteId, scanId, rows, missing }: Judged): Pr
   await recordOpsEvent("topics_missing", { searches: missing }, scanId, siteId);
 }
 
-/** Judges the topics on a day no judged topic is left to write, from the site's latest paid pass: a first week whose call failed, or one all used up. */
+/** Judges the topics on a day no judged topic is left to write, and checks them for that day, from the site's latest paid pass: a first week whose call failed, or one all used up. */
 export async function judgeWhereNone(siteId: string, now: Date, step: <T>(name: string, body: () => Promise<T>) => Promise<T>): Promise<void> {
   const judged = await step("topics", async () => {
     const open = (await opportunityStore().openRankable(siteId)).map(readOpportunity).filter(isNewPage);
@@ -260,5 +273,9 @@ export async function judgeWhereNone(siteId: string, now: Date, step: <T>(name: 
     const report = await opportunityStore().currentReport(siteId);
     return report === null ? null : askTopics({ siteId, scanId: report.scanId, now });
   });
-  if (judged !== null) await step("topics-store", () => storeTopics(judged));
+  if (judged === null) return;
+  await step("topics-store", async () => {
+    await storeTopics(judged);
+    await assessReadiness(siteId, { at: now, now, only: new Set(judged.rows.map((row) => row.id)) });
+  });
 }
