@@ -5,35 +5,18 @@
 // it. No function here returns a rate.
 import { VETO } from "@/lib/config/constants";
 import { dbAdmin } from "@/lib/db";
+import type { PublishingSettings } from "../types";
+import { isResolvableZone } from "./clock";
 import { governingVetoHours, isWholeDays, vetoHoursFromDays } from "./veto";
-
-export interface PublishingSettings {
-  /** 0..168, always a whole multiple of 24. */
-  vetoHours: number;
-  /** `HH:mm`, 24-hour, read in `timezone`. */
-  publishTime: string;
-  /** IANA name, or `null` where the customer has stated none. */
-  timezone: string | null;
-}
 
 /** The three fields a patch can name; the list is closed. */
 export type SettingsField = "vetoHours" | "publishTime" | "timezone";
 
 const HH_MM = /^([01][0-9]|2[0-3]):[0-5][0-9]$/;
 
+export { isResolvableZone } from "./clock";
 /** Re-exported from the `veto.ts` leaf, which the settings screen's formatter reads without parsing every binding. */
 export { vetoDaysFromHours, vetoHoursFromDays } from "./veto";
-
-/** Does the runtime resolve this IANA zone? Its database is the only source, with no second list to go stale. */
-export function isResolvableZone(zone: unknown): zone is string {
-  if (typeof zone !== "string" || zone.length === 0) return false;
-  try {
-    new Intl.DateTimeFormat("en-US", { timeZone: zone });
-    return true;
-  } catch {
-    return false;
-  }
-}
 
 /** Every failed field, not just the first; the patch is refused whole. */
 export function invalidFields(patch: Partial<PublishingSettings>): readonly SettingsField[] {

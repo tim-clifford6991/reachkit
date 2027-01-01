@@ -1,7 +1,7 @@
 // BUILD §9 — the one on-disk shape of `publications.verify`, and its only reader, shared by
 // `due.ts`, `verify.ts` and `site.ts`. The discriminant is stored, so the separation of
 // `page_not_found` and `could_not_confirm` survives `jsonb`. An unreadable row is `null`, never a
-// fabricated outcome, and `dueNow` offers the publication again.
+// fabricated outcome, and it is not checked again: `dueNow` asks only rows with none.
 import { measured, unmeasured, type Measured, type UnmeasuredReason } from "@/lib/measure/measured";
 import type { NotConfirmed, SiteCondition, SiteConditionKind, VerifyChecks, VerifyOutcome } from "../types";
 import { CHECK_IDS, type CheckId } from "./checks";
@@ -63,7 +63,8 @@ function asObject(value: unknown): Record<string, unknown> | null {
     : null;
 }
 
-function asDate(value: unknown): Date | null {
+/** A stored moment, or `null` where there is none to read. */
+export function dateOrNull(value: unknown): Date | null {
   if (typeof value !== "string") return null;
   const at = new Date(value);
   return Number.isNaN(at.getTime()) ? null : at;
@@ -72,7 +73,7 @@ function asDate(value: unknown): Date | null {
 function readMeasured(value: unknown): Measured<boolean> | null {
   const row = asObject(value);
   if (row === null) return null;
-  const at = asDate(row.at);
+  const at = dateOrNull(row.at);
   if (at === null) return null;
   if (row.kind === "unmeasured") {
     const reason = row.reason;
@@ -101,7 +102,7 @@ function readChecks(value: unknown): VerifyChecks | null {
 function readCondition(value: unknown): SiteCondition | null {
   const row = asObject(value);
   if (row === null) return null;
-  const foundAt = asDate(row.foundAt);
+  const foundAt = dateOrNull(row.foundAt);
   if (foundAt === null) return null;
   if (!CONDITION_KINDS.includes(row.kind as SiteConditionKind)) return null;
   return { kind: row.kind as SiteConditionKind, foundAt };
@@ -111,7 +112,7 @@ function readCondition(value: unknown): SiteCondition | null {
 export function readStoredCheck(payload: unknown): RecordedCheck | null {
   const row = asObject(payload);
   if (row === null) return null;
-  const checkedAt = asDate(row.checkedAt);
+  const checkedAt = dateOrNull(row.checkedAt);
   if (checkedAt === null) return null;
   const siteCondition = readCondition(row.siteCondition);
 

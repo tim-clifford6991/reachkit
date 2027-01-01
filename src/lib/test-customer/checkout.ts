@@ -1,6 +1,7 @@
 // The test customer's payment, in Stripe's test mode: whether it can start, the checkout its free page opens, and its end.
 // Every checkout is kept by its session's id, which is all that makes a test payment one of ours (`src/lib/account/stripe/mode.ts`).
-import { LaunchCouponWrong, PriceObjectMismatch, PriceObjectUnknown, assertTestPriceMatchesSpec, isResourceMissing } from "@/lib/account/checkout/price-object";
+import { LaunchCouponWrong, PriceObjectMismatch, PriceObjectUnknown, assertTestPriceMatchesSpec } from "@/lib/account/checkout/price-object";
+import { isResourceMissing } from "@/lib/account/stripe/transient";
 import { createCheckoutSession, offerAt } from "@/lib/account/checkout/session";
 import { BACK_MARKER } from "@/lib/account/identity/addresses";
 import { ownerAlias } from "@/lib/account/owner";

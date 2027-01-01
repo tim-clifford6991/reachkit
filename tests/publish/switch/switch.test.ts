@@ -13,7 +13,8 @@ import { fakeDb, installTransitionRpc, type Row } from "../harness";
 const db = fakeDb();
 vi.mock("@/lib/db", () => ({ dbAdmin: () => db.client, db: () => db.client }));
 
-import { heldPages, isPublishingOn, resumeOrder, setPublishing } from "@/lib/publish/switch";
+import { savePublishingSettings } from "@/lib/publish/settings";
+import { heldPages, isPublishingOn, setPublishing } from "@/lib/publish/switch";
 import { transition } from "@/lib/publish/machine";
 import type { Actor } from "@/lib/publish/types";
 
@@ -123,14 +124,14 @@ describe("the held set is derived, never stored", () => {
   });
 });
 
-describe("resume order is the order they were held, oldest first, and drops none", () => {
+describe("the held pages are listed in the order they were held, oldest first, and none is dropped", () => {
   it("a backlog of thirty returns thirty ids in publishable_since order", async () => {
     const rows = Array.from({ length: 30 }, (_, i) =>
       draft(`d${String(29 - i).padStart(2, "0")}`, "approved", `2026-09-${String(i + 1).padStart(2, "0")}T00:00:00.000Z`)
     );
     db.seed("drafts", rows);
 
-    const order = await resumeOrder("s1");
+    const order = (await heldPages("s1")).draftIds;
     expect(order).toHaveLength(30);
     expect(order[0]).toBe("d29");
     expect(order[29]).toBe("d00");
@@ -142,19 +143,19 @@ describe("resume order is the order they were held, oldest first, and drops none
       draft("a", "failed", "2026-09-10T00:00:00.000Z"),
       draft("c", "in_review", "2026-09-12T00:00:00.000Z"),
     ]);
-    const before = await resumeOrder("s1");
+    const before = (await heldPages("s1")).draftIds;
     await setPublishing("s1", false);
     await setPublishing("s1", true);
-    expect(await resumeOrder("s1")).toEqual(before);
+    expect((await heldPages("s1")).draftIds).toEqual(before);
     expect(before).toEqual(["a", "b", "c"]);
   });
 
-  it("two pages held in the same instant still resume in a stable order", async () => {
+  it("two pages held in the same instant still list in a stable order", async () => {
     db.seed("drafts", [
       draft("z", "approved", "2026-09-10T00:00:00.000Z"),
       draft("a", "approved", "2026-09-10T00:00:00.000Z"),
     ]);
-    expect(await resumeOrder("s1")).toEqual(["a", "z"]);
+    expect((await heldPages("s1")).draftIds).toEqual(["a", "z"]);
   });
 });
 
@@ -202,22 +203,6 @@ describe("REQ-092 c5 — a ReachKit stop is a second reason to hold, not a secon
       "failed",
     ]);
   });
-
-  it("a draft in review or approved when a stop begins resumes in delivery order once it lifts", async () => {
-    db.seed("drafts", [
-      draft("third", "approved", "2026-09-12T00:00:00.000Z"),
-      draft("first", "in_review", "2026-09-10T00:00:00.000Z"),
-      draft("second", "approved", "2026-09-11T00:00:00.000Z"),
-    ]);
-    const before = await resumeOrder("s1");
-    expect(before).toEqual(["first", "second", "third"]);
-
-    // The stop runs and lifts. No page was skipped, none was marked
-    // published, and the backlog drains in the order it accrued.
-    expect(await resumeOrder("s1")).toEqual(before);
-    expect(db.rows("drafts").some((row) => row.state === "skipped")).toBe(false);
-    expect(db.rows("drafts").some((row) => row.state === "published")).toBe(false);
-  });
 });
 
 describe("a page held while the switch is off keeps its place in the order", () => {
@@ -238,4 +223,13 @@ describe("a page held while the switch is off keeps its place in the order", () 
     await transition("d1", "failed", CUSTOMER, { at: AT });
     expect(db.rows("drafts")[0]?.publishable_since).toBe("2026-09-10T00:00:00.000Z");
   });
+});
+
+it("saving the settings: a page that is approved or being written is not handed a deadline", async () => {
+  db.reset();
+  db.seed("sites", [{ id: "s1", veto_hours: 24, publish_time: "09:00", timezone: "Europe/Berlin" }]);
+  db.seed("drafts", ["in_review", "approved", "drafting"].map((state) => ({ id: state, site_id: "s1", state, transitions: [], meta: {}, told: null, veto_deadline: null, scheduled_for: null, created_at: "2027-01-01T00:00:00.000Z" })));
+  db.rpcs.set("save_publishing_settings", () => null);
+  await savePublishingSettings("s1", { vetoHours: 48 }, { kind: "customer", userId: "u1" });
+  expect((db.rpcCalls[0]!.args.p_drafts as { draft_id: string }[]).map((each) => each.draft_id)).toEqual(["in_review"]);
 });

@@ -36,19 +36,10 @@ import { DAY_MS } from "@/lib/scan/weekly/week";
 import { endSubscriptionNow } from "../billing";
 import { sendGoodbye } from "./goodbye";
 import { lifecycleStore } from "./store";
-import { unpublishEverything, type UnpublishAllResult } from "./unpublish-all";
-
-export interface DeleteAccountResult {
-  readonly signedOut: true;
-  readonly subscriptionEndedAt: Date;
-  readonly stillLive: UnpublishAllResult["stillLive"];
-  readonly purgeDueAt: Date;
-  /** Whether the Goodbye went now; where it could not, its reason is stored and the maintenance tick tries again. */
-  readonly mailSent: boolean;
-}
+import { unpublishEverything } from "./unpublish-all";
 
 export type DeleteAccount =
-  | { ok: true; result: DeleteAccountResult }
+  | { ok: true }
   | { ok: false; reason: "store" | "no_site" | "unpublish" | "subscription" | "already_deleted" };
 
 export async function deleteAccount(a: {
@@ -88,7 +79,7 @@ export async function deleteAccount(a: {
   invalidateHosted({ siteId: a.siteId });
 
   // 4 — every session, not this one alone.
-  const sessions = await store.endSessions(userId, now);
+  const sessions = await store.endSessions(userId);
   if (!sessions.ok) console.error(JSON.stringify({ event: "deleted_account_sessions_unended", userId }));
 
   // 5 — the churn list, kept past the purge; a failure is logged and never undoes the deletion.
@@ -112,14 +103,5 @@ export async function deleteAccount(a: {
   const unsent = await sendGoodbye(userId, facts);
   if (unsent !== null) await oweMail({ mail: "goodbye", id: userId, facts }, unsent, a.siteId);
 
-  return {
-    ok: true,
-    result: {
-      signedOut: true,
-      subscriptionEndedAt: ended.endedAt,
-      stillLive,
-      purgeDueAt,
-      mailSent: unsent === null,
-    },
-  };
+  return { ok: true };
 }

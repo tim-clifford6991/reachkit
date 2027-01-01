@@ -13,8 +13,7 @@
 // import, and "computes no predicate of their own" is not a lexical property. Deleting that test
 // because the lint rule exists would leave a check that looks like it holds and does not.
 //
-// `billingStore` is exported for the suites alone: nothing in `src/` outside
-// this module imports it, which `tests/account/billing/single-gate.test.ts` holds.
+// `billingStore` is the module's rows, for the jobs and mails that list accounts and sites.
 export { accessCause, accountsWithAccess, hasActiveAccess, payingSitesAt, sitesWithActiveAccess, type AccessCause } from "./gate";
 export { accessEndedAt, hasEnded, NO_PLAN_RUNNING, type AccessAccount } from "./status";
 export { servingStateOf } from "./hosted-serving";

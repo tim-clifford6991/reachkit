@@ -4,7 +4,7 @@ import { env } from "@/lib/config/env";
 import { SITE_LINE } from "../checkout/params";
 import { stripe, type Stripe, type StripeMode } from "../stripe/client";
 import { accountMode } from "../stripe/mode";
-import { isTransient } from "../stripe/transient";
+import { isResourceMissing, isTransient } from "../stripe/transient";
 import { billingStore } from "./store";
 
 /** `cents` is the pages plan alone; `siteCents` is the site's line, only on a subscription that has one. */
@@ -50,7 +50,7 @@ export async function hasSiteLine(subscriptionId: string | null, mode: StripeMod
   try {
     return (await stripe(mode).subscriptions.retrieve(subscriptionId, { expand: [PRODUCTS] }, { timeout: 5000, maxNetworkRetries: 0 })).items.data.some(isSite);
   } catch (error) {
-    return (error as { code?: unknown }).code === "resource_missing" ? false : null;
+    return isResourceMissing(error) ? false : null;
   }
 }
 

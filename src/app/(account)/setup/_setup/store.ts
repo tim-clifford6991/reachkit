@@ -230,7 +230,7 @@ export function liveSetupStore(): SetupStore {
     /** The stamp last: a finish that failed before it is finished by the next press, which writes the same rows again. */
     async commitSetup(a): Promise<void> {
       await writeSite(a.siteId, a.submission);
-      await attach((await applySetupChoice({ siteId: a.siteId, hostname: a.hostname })).destinationId);
+      await attach(await applySetupChoice({ siteId: a.siteId, hostname: a.hostname }));
       await updateSite(a.siteId, { setup_completed_at: new Date().toISOString(), setup_step: null });
     },
 

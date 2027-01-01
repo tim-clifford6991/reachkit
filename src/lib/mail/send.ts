@@ -6,13 +6,14 @@
 // the body. It never throws and retries nothing; the caller's `event` makes a retry of the same
 // occasion one mail.
 import { isOwnerAlias } from "@/lib/account/owner";
+import { digestOf } from "@/lib/crypto/keys";
 import { recordOpsEvent } from "@/lib/ops/events";
 import type { CopyKey } from "@/lib/presentation/copy";
 import type { CopyVars, MailBlock } from "./blocks/types";
 import { MAIL_KINDS, type MailKind, type NotifyKind } from "./kinds";
 import { stoppedByPreference } from "./notifications";
 import { composeMail, type MeasurementState, type OptOutControl } from "./shell/compose";
-import { recipientDigest, sendViaVendor } from "./vendor/resend";
+import { sendViaVendor } from "./vendor/resend";
 
 interface SendCommon {
   to: string;
@@ -102,7 +103,7 @@ async function withFounderName(blocks: readonly MailBlock[]): Promise<readonly M
 export async function sendEmail(input: SendInput): Promise<SendResult> {
   const founder = input.blocks.some((block) => block.block === "founder");
   const m: SendInput = founder ? { ...input, blocks: await withFounderName(input.blocks) } : input;
-  const recipient = recipientDigest(m.to);
+  const recipient = digestOf(m.to);
 
   let composed: Awaited<ReturnType<typeof composeMail>>;
   try {

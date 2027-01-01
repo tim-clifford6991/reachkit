@@ -17,7 +17,7 @@ applyEnvFixture();
 
 const { exportEverything } = await import("@/lib/account/export");
 const { memoryExportStore, newMemoryExport, page } = await import("./memory-store");
-const { drain, unzip } = await import("./unzip");
+const { unzip } = await import("./unzip");
 
 describe("REQ-078 c2 / REQ-076 c5 (b) — a lapsed customer's export is complete", () => {
   let state = newMemoryExport();
@@ -38,7 +38,7 @@ describe("REQ-078 c2 / REQ-076 c5 (b) — a lapsed customer's export is complete
     // which is the property, stated as strongly as a test can state it.
     const result = await exportEverything("site-1");
     if (!result.ok) throw new Error(`expected an archive, got ${result.reason}`);
-    const files = unzip(await drain(result.archive)).map((entry) => entry.path);
+    const files = unzip(result.archive).map((entry) => entry.path);
     expect(files).toContain("pages/mine.md");
     expect(files).toContain("pages/also-mine.md");
     expect(result.pages).toBe(2);

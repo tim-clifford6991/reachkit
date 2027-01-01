@@ -4,10 +4,8 @@
 // deadline is the moment it becomes publishable, and whether it has arrived is
 // `publishable_and_due`'s question, one clock per pass. No settings read: the governing pair
 // arrives on the `DraftView`.
-import type { DraftView } from "../types";
+import type { DraftView, PublishingSettings } from "../types";
 import { localDateOf, nextPublishTimeAtOrAfter, publishDateAtOrAfter } from "../settings/clock";
-import { settingsOf } from "../settings/pair";
-import type { PublishingSettings } from "../settings/settings";
 
 /** The two conjuncts, closed.
  * - `window` — no veto window running, so nothing has yet expired.
@@ -25,7 +23,7 @@ export function becomesPublishable(d: DraftView): PublishableAnswer {
 
   if (d.claimRecheckOutstanding) return { publishable: false, because: "claim_recheck" };
 
-  return { publishable: true, at: publishMoment(d.vetoDeadline, d.scheduledFor ?? null, settingsOf(d.governing), d.first === true || d.atOnce === true) };
+  return { publishable: true, at: publishMoment(d.vetoDeadline, d.scheduledFor ?? null, d.governing, d.first === true || d.atOnce === true) };
 }
 
 /** The first publish time at or after `became`; a page that missed its own day's publish time goes out that day at once,

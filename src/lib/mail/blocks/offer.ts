@@ -21,9 +21,9 @@ export function priceLinesOf(at: Date): PriceLines {
     return { standard: null, price: copy("offer.banner.price", { price: priceAt(at) }), tag: null, lock: null };
   }
   const slots = offerSlots(at);
-  const [before = "", after = ""] = copy("offer.banner.standard", { standardPrice: STRUCK }).split(STRUCK);
+  const [before = "", after = ""] = copy("offer.banner.standard", { listPrice: STRUCK }).split(STRUCK);
   return {
-    standard: { before, figure: slots.standardPrice, after },
+    standard: { before, figure: slots.listPrice, after },
     price: copy("offer.banner.price", { price: slots.price }),
     tag: copy("offer.price.off.said", { percentOff: slots.percentOff }),
     lock: copy("offer.locked.ends", { endsOn: slots.endsOn }),
