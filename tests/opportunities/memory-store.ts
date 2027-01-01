@@ -34,8 +34,6 @@ export interface MemoryState {
   /** The site's own drafted pages, newest first (issue 1209); absent reads
    *  as none. */
   drafted?: DraftedPage[];
-  /** The on-demand recommits recorded, one per date; absent reads as none. */
-  recommits?: { siteId: string; date: string }[];
   /** The `week_start` of the site's last measured weekly pass; absent reads as none. */
   weeklyCommit?: string | null;
   statusChangedAt: Map<string, Date>;
@@ -281,13 +279,6 @@ export function memoryStore(state: MemoryState): OpportunityStore {
 
     async weeklyCommit() {
       return state.weeklyCommit ?? null;
-    },
-
-    async claimRecommit(siteId, date) {
-      const recommits = (state.recommits ??= []);
-      if (recommits.some((r) => r.siteId === siteId && r.date === date)) return false;
-      recommits.push({ siteId, date });
-      return true;
     },
 
     async setReadiness(opportunityId, reason) {

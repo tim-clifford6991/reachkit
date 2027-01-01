@@ -55,9 +55,9 @@ interface OpsEvents {
   /** `code` is the news event's key; no `outcome` until its topic landed or was refused. */
   hot_topic: { code: string; read: { day: Day; signal: string; at: string; outcome?: string } };
   hot_topic_failed: { code: ScanId; read: { key: string; because: string } };
-  week_recommitted: { code: Day; read: Day };
   market_footprint: { code: "open"; read: FootprintRow };
-  /** Written no more; the kind stays while `ops_events_claim_idx` lists it. */
+  /** These two are written no more; the kinds stay while `ops_events_claim_idx` lists them. */
+  week_recommitted: { code: Day; read: Day };
   week_replanned: { code: string; read: string };
   week_research: { code: Day; read: WeekResearch };
   /** `code` is `test:<date>:<n>`, `site:<day>:1` or `revalidate:<n>`; `read` the job key, or the domains cleared. */

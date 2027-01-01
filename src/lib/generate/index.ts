@@ -135,7 +135,7 @@ export async function decideDayPage(a: { siteId: string; publishDate: string; no
     return asked.answer;
   };
   for (;;) {
-    const next = inTest() ? (await plannedTopic(a.siteId, a.publishDate)).topic : await pageForDay(a.siteId, a.publishDate, a.now, passed);
+    const next = inTest() ? await plannedTopic(a.siteId, a.publishDate) : await pageForDay(a.siteId, a.publishDate, a.now, passed);
     if (next === null || late()) return { ok: false, because: unread ? "unread" : "no_opportunity" };
     const answer = asks && isNewPage(next) ? await answerOf(next) : "apart";
     if (answer === "apart") return { ok: true, opportunityId: next.id, cents };

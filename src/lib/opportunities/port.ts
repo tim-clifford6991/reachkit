@@ -80,8 +80,6 @@ export interface OpportunityStore {
   plannedRows(siteId: string): Promise<readonly OpportunityRow[]>;
   /** The `week_start` of the site's last measured weekly pass, which names the commit it made; `null` before the first. */
   weeklyCommit(siteId: string): Promise<string | null>;
-  /** Records the one recommit `date` allows; `false` where it is held. */
-  claimRecommit(siteId: string, date: string): Promise<boolean>;
   /** Each row's research as the cache holds it, at 0¢; absent, none is read and the week keeps the ranking's order. */
   researchHeld?(siteId: string, rows: readonly OpportunityRow[], now: Date): Promise<ReadonlyMap<string, import("@/lib/generate/standard").ResearchRead | null>>;
   /** SPEC §5: the search the free page of the scan the site was bought from was written for; absent or `null`, none. */

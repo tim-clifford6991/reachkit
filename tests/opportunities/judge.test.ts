@@ -19,8 +19,8 @@ vi.mock("@/lib/mail/ops/incident", () => ({ tellOwner: told }));
 vi.mock("@/lib/ops/events", async (original) => ({ ...(await original<typeof import("@/lib/ops/events")>()), recordOpsEvent: async () => {} }));
 vi.mock("@/lib/locale/site", () => ({ siteLocale: async () => ({ country: "GB", language: "en" }) }));
 
-const { askTopics, storeTopics } = await import("@/lib/opportunities/judge");
-const { planWeek, weekSupply } = await import("@/lib/opportunities/plan");
+const { askTopics, judgeWhereNone, storeTopics } = await import("@/lib/opportunities/judge");
+const { committedWeek, pageForDay, planWeek, weekSupply } = await import("@/lib/opportunities/plan");
 const { whyOf } = await import("@/lib/opportunities/why");
 
 /** A row as the database gives it back, its dates text. */
@@ -103,4 +103,44 @@ it("every planned page says why in words its stored reason bears out", () => {
   const said = (parts: { part: string; n: number; volume?: number; fit?: number }[]) => whyOf({ parts })[0];
   expect([said([{ part: "demand", n: 1 }]), said([{ part: "demand", n: 1, volume: 20 }]), said([{ part: "fit", n: 2 }]), said([{ part: "fit", n: 1, fit: 3 }])]).toEqual(["Buyers ask this question before they buy.", "Buyers search for this every month.", "What your business offers helps with this search.", "A close fit for what your business offers."]);
   expect([whyOf({}), whyOf(null)]).toEqual([["What your business offers helps with this search."], []]);
+});
+
+it.each<[string, { order: number[]; repeats: [number, number][] }, (string | number | undefined)[]]>([
+  ["a pair naming different products goes last in the order", { order: [1, 2, 3, 4], repeats: [[0, 1]] }, [4, 0, 1, 2, 3]],
+  ["a repeat of a repeat follows to the topic that stands", { order: [0, 1, 2], repeats: [[4, 3], [3, 2]] }, [0, 1, 2, "t2", "t2"]],
+  ["a circle falls back to the order, and what repeats it follows", { order: [0, 1], repeats: [[2, 3], [3, 2], [4, 3]] }, [0, 1, 2, 3, "t3"]],
+  ["a topic left out goes last", { order: [4, 3, 1], repeats: [] }, [3, 2, 4, 1, 0]],
+  ["an answer naming no topic stores nothing", { order: [9], repeats: [] }, Array(5).fill(undefined)],
+])("%s", async (_case, { order, repeats }, stored) => {
+  const searches = ["xero for cafes", "sage for cafes", "invoice for a wedding cake", "bill for a cake", "cake invoice wording"];
+  const market = { category: "invoicing", synonyms: [], buyer: "Bakers", job: "Bill a cake", differentiators: [], notOurMarket: [], categoryReason: "", rivals: [{ name: "Xero", domain: "xero.com" }, { name: "Sage", domain: "sage.com" }] } as unknown as MarketConclusion;
+  const state = newMemoryState({ report: defaultReport(), market, rows: searches.map((search, n) => row(`t${n}`, search, { cluster_key: `t${n}` })) });
+  setOpportunityStore(memoryStore(state));
+  createMock.mockResolvedValue(toolUseMessage({ order, pages: [], repeats: repeats.map(([i, topic]) => ({ i, page: null, topic })), not_ours: [], missing: [] }, 900, 60, "topic-judge"));
+  const judged = await askTopics({ siteId: SITE_ID, scanId: SCAN_ID, now: AT });
+  if (judged !== null) await storeTopics(judged);
+  expect(state.rows.map(({ evidence }) => { const { same, choice } = evidence as { same?: string; choice?: { rank: number } }; return same ?? choice?.rank; })).toEqual(stored);
+});
+
+it("topics judged on a dry day fill that same day though the week still holds later dates", async () => {
+  const state = newMemoryState({ report: defaultReport(), rows: [row("done", "fix a dripping tap", { status: "done", plan_place: 0, planned_for: "2099-01-02" }), row("new", "replace a tap washer")] });
+  setOpportunityStore(memoryStore(state));
+  createMock.mockResolvedValue(toolUseMessage({ order: [0], pages: [], repeats: [], not_ours: [], missing: [] }, 900, 60, "topic-judge"));
+  await judgeWhereNone(SITE_ID, AT, (_name, body) => body());
+  expect([state.rows[1]!.ready, (await pageForDay(SITE_ID, "2099-01-01", AT))?.id]).toEqual([true, "new"]);
+});
+
+it("a date past its spares takes each next ready topic once, in order, shown on Plan, and never a later day's", async () => {
+  const date = "2099-01-01", plans = [[0, date], [1, null], [2, "2099-01-02"]] as const;
+  const state = newMemoryState({ report: defaultReport(), rows: Array.from({ length: 9 }, (_, n) => row(`t${n}`, `tap question ${n}`, {
+    business_fit: 2, ready: true, unready_reason: null, evidence: { ...earlier(`tap question ${n}`), choice: { at: AT, rank: n } }, ...(plans[n] === undefined ? {} : { plan_place: plans[n][0], planned_for: plans[n][1] }),
+  })) });
+  setOpportunityStore(memoryStore(state));
+  const tried: string[] = [], shown: string[][] = [];
+  for (let next = await pageForDay(SITE_ID, date, AT); next !== null; next = await pageForDay(SITE_ID, date, AT, tried)) {
+    tried.push(next.id);
+    shown.push((await committedWeek(SITE_ID)).days.map((day) => day.opportunity.id));
+  }
+  expect(tried).toEqual(["t0", "t1", "t3", "t4", "t5", "t6", "t7", "t8"]);
+  expect(shown).toEqual([["t0", "t2"], ["t0", "t2"], ...tried.slice(2).map((id) => [id, "t2"])]);
 });
