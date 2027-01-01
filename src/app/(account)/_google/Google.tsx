@@ -79,6 +79,9 @@ function Disconnect(p: { words: GoogleWords; onDone: () => void }): React.JSX.El
   );
 }
 
+/** Whether the way on is a longer button, which Settings draws under the answer: beside the state it squeezes the state's words. */
+const standsBelow = (p: { model: GoogleModel; empty: boolean }): boolean => p.model.state === "no_match" || p.model.state === "ended" || p.empty;
+
 /** The one dialog of both places: it connects, and once connected says what was read and disconnects. */
 function GoogleDialog(p: Props & { kind: Place; empty: boolean; onDone: () => void }): React.JSX.Element {
   const { model, words: w } = p;
@@ -91,6 +94,7 @@ function GoogleDialog(p: Props & { kind: Place; empty: boolean; onDone: () => vo
     await new Promise<void>((resolve) => window.addEventListener("pageshow", () => resolve(), { once: true }));
     return { ok: false, line: null };
   }
+  const below = standsBelow(p);
   const opener = model.state === "ended" ? "settings.google.again" : model.state === "no_match" || p.empty ? "settings.google.another" : "settings.google.open";
   return (
     <EditDialog
@@ -98,7 +102,7 @@ function GoogleDialog(p: Props & { kind: Place; empty: boolean; onDone: () => vo
       lead={w["settings.google.lead"]}
       testId="google-dialog"
       words={w}
-      {...(p.kind === "setup" ? { openerClass: "btn btn-soft btn-primary min-h-11" } : {})}
+      {...(p.kind === "setup" || below ? { openerClass: "btn btn-soft btn-primary min-h-11" } : {})}
       {...(connected ? {} : { save: connect, verb: w[opener], submit: w["settings.google.connect"] })}
     >
       <p className={CARD_LEAD}>{fill(w["settings.google.access"], { domain: model.domain })}</p>
@@ -115,14 +119,17 @@ function GoogleDialog(p: Props & { kind: Place; empty: boolean; onDone: () => vo
 /** Settings › Market's line, under *Your website*. */
 export function GoogleLine(p: Props): React.JSX.Element {
   const { text, empty, spot, clear } = useAnswer(p);
+  const below = standsBelow({ model: p.model, empty });
+  const dialog = <GoogleDialog {...p} kind="settings" empty={empty} onDone={clear} />;
   return (
     <>
-      <SettingLine label={p.words["settings.google.label"]} value={{ kind: "node", text: <State {...p} /> }} testId="business-google" action={<GoogleDialog {...p} kind="settings" empty={empty} onDone={clear} />} />
+      <SettingLine label={p.words["settings.google.label"]} value={{ kind: "node", text: <State {...p} /> }} testId="business-google" action={below ? null : dialog} />
       {text === null ? null : (
         <p ref={spot} tabIndex={-1} className="pb-2 text-sm wrap-anywhere" data-testid="google-answer">
           {text}
         </p>
       )}
+      {below ? <div className="pb-2">{dialog}</div> : null}
     </>
   );
 }
@@ -156,7 +163,7 @@ export function GoogleCard(p: Props): React.JSX.Element {
             )}
           </li>
         </ul>
-        <p className="text-sm text-base-content/70 wrap-anywhere">{w["setup.google.optional"]}</p>
+        {p.model.state === "connected" ? null : <p className="text-sm text-base-content/70 wrap-anywhere">{w["setup.google.optional"]}</p>}
       </div>
     </section>
   );
