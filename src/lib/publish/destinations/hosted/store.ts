@@ -271,16 +271,16 @@ export async function hostedIdentity(a: { siteId: string; domain: string }): Pro
         .then((read) => (read.error === null ? mainSiteOf(read.data?.[0]?.main_site ?? null) : null))
         .catch(() => null),
     ]);
-    return identityOfRows({ domain: a.domain, profile: profile.data?.[0], market: site.data?.[0]?.market, removedClaims: edits === null ? null : (edits.removed.claims ?? []), mainSite });
+    return identityOfRows({ domain: a.domain, own: edits?.own.name, profile: profile.data?.[0], market: site.data?.[0]?.market, removedClaims: edits === null ? null : (edits.removed.claims ?? []), mainSite });
   } catch {
     return fallback;
   }
 }
 
 /** The identity off its stored rows, pure, so the scorecard (`scripts/panel/score.ts`) draws the page the host does. */
-export function identityOfRows({ domain, profile: row, market: stored, removedClaims, mainSite }: { domain: string; profile: IdentityRow | undefined; market: unknown; removedClaims: readonly string[] | null; mainSite: MainSite | null }): HostedIdentity {
-  // The main site's own Organization name where given, so page and markup never contradict it; else the stored brand.
-  const name = mainSite?.organization.name ?? (row === undefined ? null : storedSiteName(row, row.home_title)) ?? domain;
+export function identityOfRows({ domain, own, profile: row, market: stored, removedClaims, mainSite }: { domain: string; own?: string | undefined; profile: IdentityRow | undefined; market: unknown; removedClaims: readonly string[] | null; mainSite: MainSite | null }): HostedIdentity {
+  // The name the business gave itself; else the main site's own Organization name, so page and markup never contradict it; else the stored brand.
+  const name = own ?? mainSite?.organization.name ?? (row === undefined ? null : storedSiteName(row, row.home_title)) ?? domain;
   const claims = Array.isArray(row?.claims) ? row.claims.flatMap((entry) => (typeof entry === "string" && entry.trim() !== "" ? [entry.trim()] : [])) : [];
   // A claim the customer removed is never printed, so where their removals could not be read none is.
   const removed = removedClaims?.map((entry) => entry.trim().toLowerCase());

@@ -11,6 +11,7 @@ import { OVERVIEW_COPY } from "./keys/overview.ts";
 import { OVERVIEW_PAGES_COPY } from "./keys/overview-pages.ts";
 import { CALENDAR_COPY } from "./keys/calendar.ts";
 import { DRAFT_COPY } from "./keys/draft.ts";
+import { BUSINESS_COPY } from "./keys/business.ts";
 import { SETTINGS_COPY } from "./keys/settings.ts";
 import { SETUP_COPY } from "./keys/setup.ts";
 import { PUBLISH_COPY } from "./keys/publish.ts";
@@ -41,6 +42,7 @@ const ENTRIES = {
   ...OVERVIEW_PAGES_COPY,
   ...CALENDAR_COPY,
   ...DRAFT_COPY,
+  ...BUSINESS_COPY,
   ...SETTINGS_COPY,
   ...SETUP_COPY,
   ...PUBLISH_COPY,

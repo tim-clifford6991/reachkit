@@ -48,6 +48,6 @@ export async function readBusinessUnderstanding(a: { siteId: string; domain: str
     edits:
       edits === null
         ? null
-        : { job: edits.job, added: edits.added, removed: edits.removed, buyers: edits.answers.buyers ?? null },
+        : { name: edits.own.name, job: edits.job, added: edits.added, removed: edits.removed, buyers: edits.answers.buyers ?? null },
   });
 }

@@ -72,7 +72,7 @@ export function understandBusiness(a: {
   const job = (edits.job ?? "").trim() || (current?.job ?? "").trim() || (profile?.job ?? "").trim() || null;
 
   return {
-    name: brandName([a.storedName, profile?.brandTokens[0]], a.domain) ?? domainBrand(a.domain),
+    name: edits.name ?? brandName([a.storedName, profile?.brandTokens[0]], a.domain) ?? domainBrand(a.domain),
     job,
     sells,
     buyers,

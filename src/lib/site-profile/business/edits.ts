@@ -18,7 +18,8 @@
 // Nothing here is a sentence the product speaks, and nothing here decides
 // anything: the decisions are applied by `./confirm.ts`, which is pure. This
 // file moves rows.
-import { dbAdmin } from "@/lib/db";
+import { dbAdmin, type Json } from "@/lib/db";
+import { ownFacts } from "../knowledge/own";
 import { founderAnswers } from "../knowledge/types";
 import { BUSINESS_LISTS, NO_EDITS, type BusinessEdits, type BusinessList } from "./types";
 
@@ -73,6 +74,7 @@ export async function readBusinessEdits(siteId: string): Promise<BusinessEdits> 
     seen: listRecord(row.seen),
     factsOff: stringList(row.facts_off),
     answers: founderAnswers(row.answers),
+    own: ownFacts((row.answers as { own?: unknown } | null)?.own),
   };
 }
 
@@ -89,6 +91,7 @@ export async function writeBusinessEdits(a: {
   edits: BusinessEdits;
   seen: Readonly<Record<BusinessList, readonly string[]>>;
 }): Promise<void> {
+  const own = ownFacts(a.edits.own);
   const { error } = await dbAdmin()
     .from("site_profile_edits")
     .upsert(
@@ -103,7 +106,7 @@ export async function writeBusinessEdits(a: {
         job: a.edits.job,
         seen: Object.fromEntries(BUSINESS_LISTS.map((list) => [list, [...(a.seen[list] ?? [])]])),
         facts_off: [...a.edits.factsOff],
-        answers: founderAnswers(a.edits.answers),
+        answers: { ...founderAnswers(a.edits.answers), ...(Object.keys(own).length === 0 ? {} : { own: own as unknown as Json }) },
         edited_at: new Date().toISOString(),
       },
       { onConflict: "site_id" }

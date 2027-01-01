@@ -3,7 +3,7 @@ import { wordsOf } from "@/lib/presentation/copy";
 import { ROW_COPY_KEY } from "@/app/(account)/setup/_setup/stages";
 import { DESTINATION_COPY_KEY } from "./destinations";
 
-export const navWords = () => wordsOf(["shell.workspace", ...Object.values(DESTINATION_COPY_KEY)]);
+export const navWords = () => wordsOf(["shell.workspace", "shell.nav.business.short", ...Object.values(DESTINATION_COPY_KEY)]);
 export type NavWords = ReturnType<typeof navWords>;
 export const passWords = () => wordsOf(["setup.pass.started", ...Object.values(ROW_COPY_KEY)]);
 export type PassWords = ReturnType<typeof passWords>;

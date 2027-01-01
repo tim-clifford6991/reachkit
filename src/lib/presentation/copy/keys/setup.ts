@@ -191,16 +191,14 @@ export const SETUP_COPY = Object.freeze({
   // ── After setup: the week that needs nothing more ──────────────────
   "setup.next.after": "After This, Nothing to Do",
 
-  // SPEC §5: the five optional questions, each one field, in Settings › Your business.
-  "setup.business.questions": "Five Things Only You Know",
+  // SPEC §5: the founder's questions. `buyers`, `edge` and `asked` are no longer asked; an answer given to one still shows.
   "setup.business.question.buyers": "Who buys from you, and why?",
   "setup.business.question.edge": "What do you do that your competitors don’t?",
   "setup.business.question.asked": "What do buyers ask before they buy?",
-  "setup.business.question.result": "A result a customer got, in numbers if you have them",
   "setup.business.question.byline": "Your name and one line about you, shown on your pages as the writer",
 
   // ── SPEC §5: the DNS record as its own step after setup.
-  /** Links to Settings › Your Business, where the website is changed. */
+  /** Links to Settings › Market, where the website is changed. */
   "setup.connect.wrong-site": "Not your website? Change it",
   "setup.connect.title": "Connect Your Website",
   // The two ways onward. Neither is a lesser path, and the note under them says so.

@@ -38,10 +38,10 @@ import { comparisonTable, withTableSums } from "./table";
 import { targetOf, titleRuleFor } from "./title";
 import type { FaqEntry } from "./write";
 
-/** The site as the rules read it. The one name the product holds for the business is the brand the profile measured
+/** The site as the rules read it. The name the business gave itself, else the brand the profile measured
  *  off their own home page: what the site calls itself. */
-export function siteRulesOf(site: Pick<SiteFacts, "domain" | "doNotClaim" | "rivals" | "timeZone">, report: StoredReport, young = false): SiteRuleInputs {
-  const businessName = report.market.kind === "unmeasured" ? null : (report.market.value.profile.brandTokens[0] ?? null);
+export function siteRulesOf(site: Pick<SiteFacts, "businessName" | "domain" | "doNotClaim" | "rivals" | "timeZone">, report: StoredReport, young = false): SiteRuleInputs {
+  const businessName = site.businessName ?? (report.market.kind === "unmeasured" ? null : (report.market.value.profile.brandTokens[0] ?? null));
   return { businessName, domain: site.domain, doNotClaim: site.doNotClaim, rivals: site.rivals, timeZone: site.timeZone, ...(young ? { young } : {}) };
 }
 

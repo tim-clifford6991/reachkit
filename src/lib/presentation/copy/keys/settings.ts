@@ -43,12 +43,7 @@ export const SETTINGS_COPY = Object.freeze({
    * stored field, and a field the site was not read for has no group on the screen at all rather
    * than an empty one — so there is no "not measured" sentence per field, only the one for a
    * profile nobody has read. */
-  "settings.business.title": "What We Know About Your Business",
   "settings.business.lead": "Change any line. Your next page follows it.",
-  // The group heads.
-  "settings.business.job": "What you do",
-  "settings.business.group.buyers": "Your Buyers",
-  "settings.business.group.offer": "What You Offer",
   "settings.business.unread": "We haven’t read your website yet. You can fill in any line yourself.",
   "settings.business.products": "What you sell",
   "settings.business.claims": "What you promise",
@@ -86,26 +81,21 @@ export const SETTINGS_COPY = Object.freeze({
   "settings.line.empty.added": "Nothing added yet",
   "settings.line.more": "+{n}",
   "settings.dialog.add.placeholder": "Add one",
-  "settings.business.asks.value": "{n} questions",
-  "settings.business.asks.one": "1 question",
   "settings.business.read-at": "Last read {on}",
   "settings.business.read-never": "Not read yet",
   "settings.business.read-line": "Last read {on} · {count} pages",
-  // SPEC §0 and §5: the knowledge base — what the pages were read to say, each with its page, and
-  // the founder's five answers. The five questions themselves are `setup.business.question.*`.
-  "settings.knowledge.lead": "Read from your own pages, each with the page it came from. Your pages are written from this.",
-  "settings.knowledge.things.lead": "Optional. Each one you add can appear on a page.",
-  "settings.knowledge.questions": "What buyers ask",
+  // The badge on a line the business gave.
   "settings.knowledge.from-you": "You told us",
   "settings.business.read-again": "Read My Site Again Now",
   "settings.business.reading-again": "We’re reading your pages again, and Last read shows when it’s done. Pages you added since our last check are read on {date}.",
   "settings.business.read-again.failed": "We couldn’t read your website this time. Check that it opens, then try again after {time}.",
   "settings.business.read-again.next": "You can read your site again after {time}.",
 
-  // ── The tab bar: Your business · Pages · Account. Account reuses `settings.account.title`.
+  // ── The tab bar: Market · Pages · Account. Account reuses `settings.account.title`.
   "settings.tabs.label": "Settings sections",
-  "settings.tab.business": "Your Business",
+  "settings.tab.market": "Market",
   "settings.tab.pages": "Pages",
+  "settings.market.business-link": "Your name, hours and what you offer are in Your Business.",
 
   "settings.market.domain": "Your website",
   "settings.market.your-market": "Your market",

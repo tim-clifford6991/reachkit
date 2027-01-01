@@ -85,6 +85,8 @@ export function EditDialog(p: {
   show?: boolean;
   /** A line whose change has its own name opens on it, and saves on it. */
   verb?: string;
+  /** A press outside leaves it open, so typed words are not lost. */
+  keep?: boolean;
   words: DialogWords;
   children: React.ReactNode;
 }): React.JSX.Element | null {
@@ -139,11 +141,13 @@ export function EditDialog(p: {
             </Body>
           )}
         </div>
-        <form method="dialog" className="modal-backdrop">
-          <button tabIndex={-1} aria-hidden="true">
-            {p.words["settings.close"]}
-          </button>
-        </form>
+        {p.keep === true ? null : (
+          <form method="dialog" className="modal-backdrop">
+            <button tabIndex={-1} aria-hidden="true">
+              {p.words["settings.close"]}
+            </button>
+          </form>
+        )}
       </dialog>
     </>
   );
@@ -257,16 +261,17 @@ export function fromSetting(answer: SettingAnswer, words: DialogWords): DialogAn
 }
 
 /** One text field, held as typed so a refused save keeps the words. */
-export function TextField(p: { name: string; label: string; value: string; rows?: number; placeholder?: string | null; email?: boolean }): React.JSX.Element {
-  const [text, setText] = useState(p.value);
+export function TextField(p: { name: string; label: string; value?: string | undefined; rows?: number; placeholder?: string | null; email?: boolean; type?: "tel"; maxLength?: number }): React.JSX.Element {
+  const [text, setText] = useState(p.value ?? "");
   const shared = {
     name: p.name,
     "aria-label": p.label,
     value: text,
+    maxLength: p.maxLength,
     ...(p.placeholder == null ? {} : { placeholder: p.placeholder }),
   };
   return p.rows === undefined ? (
-    <input className="input w-full min-w-0" {...shared} {...(p.email === true ? { type: "email", autoComplete: "email" } : {})} onChange={(e) => setText(e.target.value)} />
+    <input className="input w-full min-w-0" {...shared} {...(p.email === true ? { type: "email", autoComplete: "email" } : { type: p.type ?? "text" })} onChange={(e) => setText(e.target.value)} />
   ) : (
     <textarea className="textarea h-auto w-full min-w-0" rows={p.rows} {...shared} onChange={(e) => setText(e.target.value)} />
   );

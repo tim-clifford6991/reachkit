@@ -1,4 +1,4 @@
-// SPEC §5 and §7 — the readings behind the confirmed business profile Settings › Your business draws and the writer uses.
+// SPEC §5 and §7 — the readings behind the confirmed business profile Your Business draws and the writer uses.
 //
 // **It decides nothing.** `./confirm.ts` applies the customer's decisions
 // and is pure; `./edits.ts` moves the row. This file fetches the readings

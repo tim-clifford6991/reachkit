@@ -2,7 +2,6 @@
 import { wordsOf } from "@/lib/presentation/copy";
 import type { Words } from "@/lib/presentation/copy/fill";
 import { BROKEN_LINE_KEY, LINE_KEY, STATE_KEY } from "@/lib/publish/destinations/view";
-import { QUESTION_COPY } from "./questions";
 import { HELD_KEYS } from "../../setup/words";
 import { DESTINATION_KEYS } from "../../_destination/words";
 import { ACCOUNT_NOTE_KEYS } from "@/lib/account/identity/notes";
@@ -17,7 +16,7 @@ import { WRITING_VOICE_OPTIONS } from "./voice-state";
 export const tabWords = () => wordsOf(["settings.tabs.label", ...Object.values(SETTINGS_TAB_COPY_KEY)]);
 export type TabWords = ReturnType<typeof tabWords>;
 
-const DIALOG = [
+export const DIALOG = [
   "settings.answer.refused", "settings.answer.saved", "settings.answer.saved-next-page", "settings.answer.saved-window", "settings.answer.saved-facts", "settings.close", "settings.save", "settings.cancel-edit",
   "settings.business.remove", "settings.dialog.add.placeholder", "settings.business.add", "settings.show", "settings.show.name", "settings.change",
   "settings.change.name",
@@ -71,9 +70,8 @@ const MARKET_REFUSALS = ["settings.locale.refused" as const, "settings.market.pl
 
 export const businessWords = () =>
   wordsOf([
-    ...LIST, ...Object.values(QUESTION_COPY), ...MARKET_REFUSALS, ...HELD_KEYS,
-    "settings.business.title", "settings.business.group.buyers", "settings.business.group.offer", "settings.business.job", "settings.knowledge.from-you",
-    "settings.knowledge.lead", "settings.knowledge.things.lead", "settings.market.domain", "settings.market.refused.held.yours",
+    ...LIST, ...MARKET_REFUSALS, ...HELD_KEYS,
+    "settings.tab.market", "settings.market.business-link", "shell.nav.business", "settings.market.domain", "settings.market.refused.held.yours",
     "settings.market.category.starts-now", "settings.market.domain.starts-now", "settings.market.domain.unchanged",
     "settings.market.category.unchanged", "settings.market.category.cleared", "settings.market.where.country", "settings.market.where.lead",
     "settings.market.where.results", "settings.market.place.none", "settings.market.place.unchanged", "settings.market.overridden", "settings.market.consequence.market",

@@ -1,19 +1,15 @@
-// The five things a customer may do to their business profile.
+// What a customer may do to their business profile, from Your Business and from Settings.
 //
-// Save a list, reword what the business does, switch a quotable
-// fact off, switch it back on. Each is a Server Function, each reads the
-// stored decisions, changes one of them and writes the row back — the
-// read-modify-write shape `./panel-actions.ts`'s `writeClaims` already uses
-// for the do-not-claim list, and for the same reason: the list is the unit
-// the database holds, so a change to one member is a write of the list.
+// Each is a Server Function: it reads the stored decisions, changes only the
+// fields its dialog named and writes the row back, so saving one block never
+// clears another.
 //
 // **Every one of them records what the customer has seen.** They are looking at the screen as they
 // press, so everything on it has been in front of them, and only what a later pass finds is new.
 // `seenNow` takes that list off the same derived reading the screen drew.
 //
-// **`revalidatePath` on the tab, and nothing wider.** The decision changes
-// this one screen (a fact's, the page detail that draws it); the rest of
-// Settings and the Overview read nothing that moved.
+// **`revalidatePath` on the two screens that draw it** (a fact's, the page
+// detail too), and nothing wider.
 //
 // SPEC §4: "Every action answers." Each returns the same three arms `SettingAnswer` already
 // carries, so the panel says *saved* or *not saved* in words rather than leaving the customer to
@@ -23,22 +19,24 @@
 // style but the rule: a `"use server"` module may export only those, and a
 // constant beside them fails `next build` with "Only async functions are
 // allowed to be exported in a `use server` file" — and then once per form
-// that imported it. The four wire names are in `./panel-state.ts` with the
+// that imported it. The wire names are in `./panel-state.ts` with the
 // rest of the screen's, which is the reason that file exists.
 "use server";
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { z } from "zod";
 import { SIGNIN_PATH } from "@/lib/account/identity/addresses";
+import { KNOWLEDGE_BASE, OWN_FACTS } from "@/lib/config/constants";
 import { saysAny } from "@/lib/generate/rules/text";
 import { BUSINESS_LISTS, type BusinessEdits, type BusinessList } from "@/lib/site-profile/business/types";
+import { asksSaved, offersSaved, putIn, takeOut, withinLimits, type AskChange, type OfferChange } from "@/lib/site-profile/business/change";
+import { DESTINATION_HREF } from "../_shell/destinations";
 import { SETTINGS_TAB_HREF } from "./tabs";
 import { FOUNDER_QUESTIONS, founderAnswers } from "@/lib/site-profile/knowledge/types";
 import {
   BUSINESS_FACT_FIELD,
   BUSINESS_ITEM_FIELD,
-  BUSINESS_ANSWER_FIELD,
-  BUSINESS_JOB_FIELD,
   BUSINESS_LIST_FIELD,
   BUSINESS_REMOVED_FIELD,
   type SettingAnswer,
@@ -85,6 +83,7 @@ async function write(change: (stored: BusinessEdits) => BusinessEdits, answersOv
     const facts = await readBusinessFacts(account);
     const stored = await readBusinessEdits(account.siteId);
     const edits = change(stored);
+    if (!withinLimits(edits) && withinLimits(stored)) return REFUSED;
     await writeBusinessEdits({
       siteId: account.siteId,
       edits,
@@ -93,40 +92,17 @@ async function write(change: (stored: BusinessEdits) => BusinessEdits, answersOv
     // Corrected here, so Overview does not ask again. The change is stored whatever becomes of the mark.
     if (answersOverview) await (await import("@/lib/market/infer/stored")).confirmMarket(account.siteId).catch(() => false);
     const { recordSettingsChanges } = await import("@/lib/fact-changes/settings");
-    recorded = await recordSettingsChanges(account.siteId, stored, edits);
+    recorded = await recordSettingsChanges(account.siteId, stored, edits, facts.knowledge);
   } catch {
     return REFUSED;
   }
 
-  revalidatePath(SETTINGS_TAB_HREF.business);
+  revalidatePath(SETTINGS_TAB_HREF.market);
+  revalidatePath(DESTINATION_HREF.business);
   // `now`: the next page ReachKit writes is written from what is on this
   // screen, and the screen itself already shows the change. `next-page`
   // would be a promise about a later moment, which is not what happened.
   return { answer: "saved", effect: recorded ? "facts" : "now" };
-}
-
-/** Adds to one of the per-field lists, without duplicating. */
-function withEntry(
-  stored: Readonly<Partial<Record<BusinessList, readonly string[]>>>,
-  list: BusinessList,
-  entry: string
-): Partial<Record<BusinessList, readonly string[]>> {
-  const current = stored[list] ?? [];
-  const already = current.some((value) => value.toLocaleLowerCase() === entry.toLocaleLowerCase());
-  return { ...stored, [list]: already ? current : [...current, entry] };
-}
-
-/** Takes out of one of the per-field lists. */
-function withoutEntry(
-  stored: Readonly<Partial<Record<BusinessList, readonly string[]>>>,
-  list: BusinessList,
-  entry: string
-): Partial<Record<BusinessList, readonly string[]>> {
-  const current = stored[list] ?? [];
-  return {
-    ...stored,
-    [list]: current.filter((value) => value.toLocaleLowerCase() !== entry.toLocaleLowerCase()),
-  };
 }
 
 /**
@@ -145,39 +121,42 @@ export async function saveBusinessListAction(form: FormData): Promise<SettingAns
   if (list === undefined) return REFUSED;
   return write((stored) => {
     let next = stored;
-    for (const entry of removed) {
-      next = { ...next, removed: withEntry(next.removed, list, entry), added: withoutEntry(next.added, list, entry) };
-    }
-    for (const entry of added) {
-      next = { ...next, added: withEntry(next.added, list, entry), removed: withoutEntry(next.removed, list, entry) };
-    }
+    for (const entry of removed) next = takeOut(next, list, entry);
+    for (const entry of added) next = putIn(next, list, entry);
     return next;
-  }, list === "products");
+  });
 }
 
-/**
- * Rewords what the business does.
- *
- * An empty submission clears the customer's wording rather than storing a
- * blank sentence, so the derived reading comes back — which is the only way
- * back to it, and is what a customer emptying the field is asking for.
- */
-export async function rewordBusinessJobAction(form: FormData): Promise<SettingAnswer> {
-  const entry = typed(form, BUSINESS_JOB_FIELD).trim();
-  return write((stored) => ({ ...stored, job: entry === "" ? null : entry }));
+/** The own facts a form field may carry; `job` is the one kept in its own column. */
+const FACT_FIELDS = ["name", "place", "phone", "address", "area", "hours"] as const;
+
+/** Saves the single-text facts a form names and no other: an emptied one goes back to what the website says. */
+export async function saveBusinessFactsAction(form: FormData): Promise<SettingAnswer> {
+  return write((stored) => ({
+    ...stored,
+    ...(form.has("job") ? { job: typed(form, "job").replace(/\s+/g, " ").trim().slice(0, OWN_FACTS.JOB_CHARS) || null } : {}),
+    own: { ...stored.own, ...Object.fromEntries(FACT_FIELDS.filter((field) => form.has(field)).map((field) => [field, typed(form, field)])) },
+  }));
 }
 
-/**
- * Saves the five answers as the form left them. An emptied field clears its answer; none of them is
- * required.
- */
-export async function saveFounderAnswersAction(form: FormData): Promise<SettingAnswer> {
-  const answers = founderAnswers(
-    Object.fromEntries(
-      FOUNDER_QUESTIONS.map((question) => [question, typed(form, `${BUSINESS_ANSWER_FIELD}${question}`)])
-    )
-  );
-  return write((stored) => ({ ...stored, answers }));
+const Offers = z.array(z.object({ from: z.string().nullable(), to: z.string().max(OWN_FACTS.LINE_CHARS).nullable(), price: z.string().max(OWN_FACTS.LINE_CHARS).nullish() })).max(OWN_FACTS.LINES);
+
+/** Saves the lines of what it offers that a dialog changed. */
+export async function saveOffersAction(changes: readonly OfferChange[]): Promise<SettingAnswer> {
+  const read = Offers.safeParse(changes);
+  if (!read.success) return REFUSED;
+  const lines = read.data.map(({ from, to, price }): OfferChange => ({ from, to: to?.replace(/\s+/g, " ").trim() ?? null, ...(price === undefined ? {} : { price: price?.trim() ?? null }) }));
+  return write((stored) => offersSaved(stored, lines), true);
+}
+
+const Asks = z.array(z.object({ question: z.string().trim().min(1).max(KNOWLEDGE_BASE.ITEM_CHARS), answer: z.string().trim().max(KNOWLEDGE_BASE.ANSWER_CHARS).nullable() })).max(OWN_FACTS.LINES);
+
+/** Saves the founder's answers a form names and the buyers' questions a dialog changed; every other answer stays. */
+export async function saveAsksAction(form: FormData, changes: readonly AskChange[]): Promise<SettingAnswer> {
+  const read = Asks.safeParse(changes);
+  if (!read.success) return REFUSED;
+  const given = Object.fromEntries(FOUNDER_QUESTIONS.filter((question) => form.has(question)).map((question) => [question, typed(form, question)]));
+  return write((stored) => asksSaved({ ...stored, answers: founderAnswers({ ...stored.answers, ...given }) }, read.data));
 }
 
 /** The live page's detail, where the facts card is drawn. */

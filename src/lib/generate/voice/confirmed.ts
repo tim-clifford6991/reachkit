@@ -80,7 +80,7 @@ export async function confirmedForWriting(a: {
   const readings = await readConfirmedBusiness({ siteId: a.siteId, domain: a.domain });
   if (!readings.editsRead) return NOTHING_CONFIRMED;
 
-  const { knowledgeBase } = await import("@/lib/site-profile/knowledge/merge");
+  const { knowledgeOf } = await import("@/lib/site-profile/knowledge/merge");
   const { examplePhrases } = await import("../pipeline/grounding");
   const off = readings.edits.factsOff, examples = readings.knowledge.demoPhrases.flatMap(examplePhrases);
   return {
@@ -90,7 +90,7 @@ export async function confirmedForWriting(a: {
         market: readingInForce(readings.market, a.market ?? null, readings.edits.answers.buyers ?? null),
         edits: readings.edits,
       }),
-      knowledgeBase({ stored: readings.knowledge, answers: readings.edits.answers, removed: readings.edits.removed.products })
+      knowledgeOf(readings.knowledge, readings.edits)
     ),
     factsOff: [...off, ...examples],
     neverRepeat: [...off, ...demoStatements(examples)],

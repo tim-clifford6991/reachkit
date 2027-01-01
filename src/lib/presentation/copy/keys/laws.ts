@@ -46,11 +46,14 @@ export const LAWS_COPY = Object.freeze({
   "unmeasured.not-attempted": "We didn’t check {what}, because the check stopped early.",
   "unmeasured.not-yet": "We couldn’t check this yet.",
   "unmeasured.dash": "—",
-  // The label over the three nav rows; the uppercase is the eyebrow role's, not the string's.
+  // The label over the nav rows; the uppercase is the eyebrow role's, not the string's.
   "shell.workspace": "Workspace",
   "shell.nav.overview": "Overview",
   // The page's one name to a customer; its route stays `/app/calendar`.
   "shell.nav.week": "This Week",
+  "shell.nav.business": "Your Business",
+  // The phone bar has a quarter of the screen for it; its accessible name is the whole one.
+  "shell.nav.business.short": "Business",
   "shell.nav.settings": "Settings",
   /** SPEC §4 — the side panel that "collapses to an icon rail". The checkbox
    *  that holds that choice is the one control keyboard and screen readers

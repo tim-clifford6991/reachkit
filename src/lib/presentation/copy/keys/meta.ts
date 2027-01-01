@@ -122,6 +122,7 @@ export const META_COPY = Object.freeze({
   // sentence, never as a sentence of ours. The key above stays the floor: a
   // draft with no title yet, and an id that resolves to nothing, read it.
   "meta.app.draft.title.page": "{title} · ReachKit",
+  "meta.app.business.title": "Your Business · ReachKit",
   "meta.app.settings.title": "Settings · ReachKit",
   "meta.app.setup.title": "Setup · ReachKit",
   // The DNS step after setup is its own address, so it says which screen it is

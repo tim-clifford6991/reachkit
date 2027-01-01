@@ -29,7 +29,7 @@ import { widths } from "./widths";
  *  literal here behind. */
 const WIDTH = widths()[0];
 
-const APP_ADDRESSES = ["/app", "/app/calendar", "/app/settings"] as const;
+const APP_ADDRESSES = ["/app", "/app/calendar", "/app/business", "/app/settings"] as const;
 
 function baseURL(): string {
   const url = getBaseURL();

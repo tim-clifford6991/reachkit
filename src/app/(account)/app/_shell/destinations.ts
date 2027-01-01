@@ -1,24 +1,20 @@
-// BUILD §4.4 — "nav **Overview / Calendar / Settings**" · "No other navigation."
+// SPEC §4 — the menu: Overview, This Week, Your Business, Settings, and no other navigation.
 //
-// "One destination list, made structural. Exactly three, one tuple, consumed by both the sidebar
-// and the mobile tab bar — so a fourth cannot appear on one breakpoint only, and cannot appear at
-// all without a type change."
-//
-// The three maps below are keyed by `Destination`, so each is total by
-// construction: a fourth member is a compile error in three places at once,
-// not a nav entry that silently renders with no address and no name.
-import { Calendar, House, Settings, type LucideIcon } from "lucide-react";
+// One tuple, read by both the side panel and the phone bar, so a destination
+// cannot appear on one breakpoint only. The maps below are keyed by
+// `Destination`, so each is total by construction: a new member is a compile
+// error, not a nav entry that renders with no address and no name.
+import { Building2, Calendar, House, Settings, type LucideIcon } from "lucide-react";
 import type { CopyKey } from "@/lib/presentation/copy";
 
-export const DESTINATIONS = ["overview", "calendar", "settings"] as const;
+export const DESTINATIONS = ["overview", "calendar", "business", "settings"] as const;
 export type Destination = (typeof DESTINATIONS)[number];
 
-/** The address each destination is reached at. `ARCHITECTURE.md`'s module
- *  row names them: "`/app` (Overview · Calendar · Settings)" — Overview is
- *  `/app` itself, not a fourth address `/app` redirects to. */
+/** The address each destination is reached at; Overview is `/app` itself. */
 export const DESTINATION_HREF: Record<Destination, string> = {
   overview: "/app",
   calendar: "/app/calendar",
+  business: "/app/business",
   settings: "/app/settings",
 };
 
@@ -30,14 +26,15 @@ export const DESTINATION_HREF: Record<Destination, string> = {
 export const DESTINATION_COPY_KEY = {
   overview: "shell.nav.overview",
   calendar: "shell.nav.week",
+  business: "shell.nav.business",
   settings: "shell.nav.settings",
 } as const satisfies Record<Destination, CopyKey>;
 
-/** Each destination's glyph. A `Record` over the one tuple, so a fourth
- *  destination without a glyph is a compile error. */
+/** Each destination's glyph. */
 export const DESTINATION_ICON: Record<Destination, LucideIcon> = {
   overview: House,
   calendar: Calendar,
+  business: Building2,
   settings: Settings,
 };
 
@@ -70,7 +67,7 @@ function under(pathname: string, prefix: string): boolean {
  * **Overview is the whole of `/app` that nothing else claims** (SPEC §4): `/app`, `/app/pages` and
  * `/app/rivals` are all the Overview destination.
  *
- * So the two specific destinations are matched first, by their own
+ * So the specific destinations are matched first, by their own
  * prefixes; `OFF_MENU_PREFIXES` then takes the routes that are on no
  * destination by design; and what is left under `/app` is Overview. A screen
  * added beside Pages needs no entry here, which is the point — the old

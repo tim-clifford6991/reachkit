@@ -1,4 +1,4 @@
-// The one read Settings › Your business makes.
+// The one read of the business Your Business and Settings › Market make.
 //
 // The shape `./provider.ts` sets for the rest of Settings: resolve the
 // signed-in account, then read live. The
@@ -22,19 +22,18 @@ import { cache } from "react";
 import { requireSetUpAccount } from "../_session/account";
 import { confirmedProfile, quotableFacts } from "@/lib/site-profile/business/confirm";
 import type { BusinessProfile, QuotableFact } from "@/lib/site-profile/business/types";
-import { knowledgeBase } from "@/lib/site-profile/knowledge/merge";
+import { knowledgeOf } from "@/lib/site-profile/knowledge/merge";
+import type { OwnFacts } from "@/lib/site-profile/knowledge/own";
 import type { FounderAnswers, KnowledgeBase } from "@/lib/site-profile/knowledge/types";
 
 export interface BusinessModel {
   readonly profile: BusinessProfile;
-  /** Whether the customer has ever corrected anything. The screen's lead
-   *  line differs: a first read is "learned from your site", and after an
-   *  edit the same card is partly theirs. */
-  readonly edited: boolean;
   /** SPEC §0: the knowledge base, the founder's answers in it. */
   readonly knowledge: KnowledgeBase;
-  /** The five answers as stored, which the fields open on. */
+  /** The answers as stored, which the fields open on. */
   readonly answers: FounderAnswers;
+  /** What the business says of itself, which stands over what was read. */
+  readonly own: OwnFacts;
 }
 
 export const readBusiness = cache(async function readBusiness(): Promise<BusinessModel> {
@@ -49,9 +48,9 @@ export const readBusiness = cache(async function readBusiness(): Promise<Busines
   });
   return {
     profile,
-    edited: facts.edited,
-    knowledge: knowledgeBase({ stored: facts.knowledge, answers: facts.edits.answers, removed: facts.edits.removed.products }),
+    knowledge: knowledgeOf(facts.knowledge, facts.edits, true),
     answers: facts.edits.answers,
+    own: facts.edits.own,
   };
 });
 
