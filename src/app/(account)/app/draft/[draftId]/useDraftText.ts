@@ -20,7 +20,7 @@ import type { DraftWords } from "./words";
 /** The fields the customer edits, as one value. */
 type DraftText = Omit<SaveBody, "draftId">;
 
-function sameText(a: DraftText, b: DraftText): boolean {
+export function sameText(a: DraftText, b: DraftText): boolean {
   return (
     a.title === b.title &&
     a.bodyMd === b.bodyMd &&

@@ -13,8 +13,8 @@
 // it would be the only way to break the promise, and there is no screen that renders it.
 //
 // **The same header on every public route** (docs/SPEC.md §1 Same chrome
-// on every public page: no exceptions). What changes between routes is where the scan
-// goes — on `/` it brings the hero's own field into view, elsewhere it links
+// on every public page: no exceptions). What changes between routes is where the free first
+// page goes — on `/` it brings the hero's own field into view, elsewhere it links
 // to the landing — and the report address adds its copy control beside the
 // pair. `_chrome/action.ts`'s `headerActionFor` is that one rule.
 //
@@ -38,8 +38,8 @@
 // **The header knows who is signed in.** No session is read here: the marketing pages are served
 // static, so the header's client leaf asks after paint (`_chrome/HeaderArm.tsx`). The
 // routes that render per request declare it themselves. The reads beneath it (the scanned-sites
-// count, the newest articles, the founder's line) are taken at build and never regenerated: the
-// static pages' CSP lists their inline scripts by hash.
+// count, the newest articles, the founder's line) are taken at build, and again on the hour by
+// the pages that state a price.
 import type React from "react";
 import { Header } from "./_chrome/Header";
 import { Footer } from "./_chrome/Footer";

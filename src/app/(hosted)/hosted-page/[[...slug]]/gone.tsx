@@ -5,7 +5,7 @@ import type React from "react";
 import { copy, readerTag } from "@/lib/presentation/copy/reader";
 import { Surface } from "@/ui/layout";
 import { hostedHtml, hostedLanguageOf } from "../../document";
-import { normaliseHost } from "../../resolve-host";
+import { normaliseHost } from "../../host-name";
 import { AboutCard, Glyph, HostedFooter, HostedHeader, indexPathOf, type HostedBusiness } from "./chrome";
 
 const ROBOTS = "noindex";

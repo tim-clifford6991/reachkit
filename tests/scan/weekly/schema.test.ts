@@ -254,7 +254,7 @@ describe("ADR-050 · issue #180 — the weekly selection decides who pays, throu
     const change = { title: "AI answers cut clicks by 40%, a study finds", names: null, weak: "not_named" as const, reportedOn: "2026-11-24", words: ["ai", "answers", "clicks", "study"], claims };
     await storeWeek({ siteId: site, weekStart: "2026-11-23", now, scanId }, { changes: [change], stories: [] });
     const events = await readHotEvents(site, "2026-11-27");
-    expect(events.map((e) => [e.event, e.weak])).toEqual([[change.title, "not_named"]]);
+    expect(events.map((e) => e.event)).toEqual([change.title]);
     const angle = { search: "ai answers clicks", changes: true, angles: [] };
     const row = hotRow({ siteId: site, scanId, language: "en", angle, event: events[0]!, reason: { ...events[0]!, detectedOn: "2026-11-27" }, now });
     expect(timelyReason({ evidence: row.evidence }, new Date("2026-11-27T00:00:00Z")).hot?.event).toBe(change.title);

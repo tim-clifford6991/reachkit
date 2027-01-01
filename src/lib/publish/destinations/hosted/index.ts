@@ -15,12 +15,12 @@ import { livePagesForSite, siteForDraft } from "./store";
 
 export { taggedForHosted } from "./cache";
 export {
+  draftAsPage,
   hostedIdentity,
   livePageBySlug,
   livePagesForSite,
   readDescription,
   readFaq,
-  retiredSlugsForSite,
 } from "./store";
 export { hostedAnswerRow, type HostedAnswerRow } from "./answer";
 export type { HostedIdentity, HostedListing, HostedPage } from "./store";

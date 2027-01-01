@@ -1,4 +1,4 @@
-// The read-as chips, kind · industry and where it sells, worded once for the report and the scan that becomes it.
+// The read-as chips, kind · industry and where it sells, worded once.
 import { COUNTRIES } from "@/lib/locale/locales";
 import { fill } from "@/lib/presentation/copy/fill";
 import type { BusinessKind } from "@/lib/market/kinds";

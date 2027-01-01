@@ -1,4 +1,4 @@
-// The hero's one proof: how many sites the free scan has read, drawn only from
+// The hero's one proof: how many sites ReachKit has read, drawn only from
 // 100 distinct sites scanned (docs/SPEC.md §1 Sites scanned from 100). Below that it is no
 // row, never a placeholder or a 0. From 8 sites with a logo at build, the count is the
 // logo band's label under the hero instead (§1 Our own report only).

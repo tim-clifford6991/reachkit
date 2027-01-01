@@ -1,6 +1,7 @@
 // src/lib/account/offer/places.ts — the founder places: the first live paid checkouts started before the Founding 20 Launch ends hold one each, never freed.
 import { isOwnerEmail } from "@/lib/account/owner";
 import { CACHE_CEILING_S, FOUNDING_ENDS_AT, OFFER_PLACES } from "@/lib/config/constants";
+import { offerCached } from "@/lib/scan/report-cache";
 import { offerStore } from "./store";
 
 /** The place this checkout took, or why it took none. */
@@ -54,4 +55,13 @@ export async function placesTaken(): Promise<{ taken: number; left: number; of: 
   const held = await offerStore().heldPlaces().catch(() => null);
   if (held === null) return null;
   return { taken: held.length, left: Math.max(0, OFFER_PLACES - held.length), of: OFFER_PLACES };
+}
+
+/** That count, kept under the offer's tag for every page; a read that failed throws and is not kept. */
+export function keptPlaces(): Promise<{ taken: number; left: number; of: number }> {
+  return offerCached("places", async () => {
+    const places = await placesTaken();
+    if (places === null) throw new Error("places unread");
+    return places;
+  });
 }

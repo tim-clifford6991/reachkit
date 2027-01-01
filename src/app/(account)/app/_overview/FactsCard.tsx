@@ -1,7 +1,7 @@
 // SPEC §7 *A fact the business changed* — each change to live pages while it waits and until the next Monday check: how
 // many pages and when, what changed, its stop, and closed under them every page with its old and new sentence.
 import type React from "react";
-import type { Example, FactRow, RivalNotice } from "@/lib/fact-changes/stop";
+import type { Example, FactRow } from "@/lib/fact-changes/stop";
 import Link from "next/link";
 import { copy } from "@/lib/presentation/copy";
 import { FactSentences, factWhen } from "./FactSentences";
@@ -25,11 +25,11 @@ function headOf(fact: FactRow, held: boolean): string {
 const leftLine = (k: number): string => copy(k === 1 ? "mail.weekly.fact.left.one" : "mail.weekly.fact.left.many", { k });
 
 /** The head and what stands open with it; the pages start closed where there are any. */
-function Row(p: { id: string; head: string; source: string | null; pages: number; children: React.ReactNode }): React.JSX.Element {
+function Row(p: { id: string; head: string; source: string; pages: number; children: React.ReactNode }): React.JSX.Element {
   const open = (
     <>
       <h2 id={p.id} className="text-base font-semibold break-words">{p.head}</h2>
-      {p.source === null ? null : <p className="text-sm break-words text-base-content/70">{p.source}</p>}
+      <p className="text-sm break-words text-base-content/70">{p.source}</p>
     </>
   );
   if (p.pages === 0) return <div className="flex min-w-0 flex-col gap-1">{open}</div>;
@@ -95,23 +95,12 @@ function Fact(p: { fact: FactRow; held: boolean }): React.JSX.Element {
 }
 
 /** `held` where nothing can publish now, so no time is said. With no change to tell there is no card. */
-export function FactsCard(p: { facts: readonly FactRow[]; rival: RivalNotice | null; held: boolean }): React.JSX.Element | null {
-  const { facts, rival } = p;
-  if (facts.length === 0 && rival === null) return null;
-  const removed = rival?.changed.filter((page) => page.before !== "") ?? [];
+export function FactsCard(p: { facts: readonly FactRow[]; held: boolean }): React.JSX.Element | null {
+  if (p.facts.length === 0) return null;
   return (
     <section className="card card-border min-w-0 bg-base-100" data-testid="overview-facts">
       <ul className="list min-w-0">
-        {facts.map((fact) => <Fact key={fact.key} fact={fact} held={p.held} />)}
-        {rival === null ? null : (
-          <li className="list-row flex min-w-0 flex-col gap-3 p-4 sm:p-5" data-testid="overview-fact-rival">
-            <Row id="fact-rival" head={copy(rival.n === 1 ? "mail.weekly.fact.rival.done.one" : "mail.weekly.fact.rival.done", { n: rival.n })} source={null} pages={removed.length}>
-              {removed.map((page) => (
-                <p key={page.draftId} className="min-w-0 break-words">{copy("mail.weekly.fact.rival.example", { title: page.title, before: page.before })}</p>
-              ))}
-            </Row>
-          </li>
-        )}
+        {p.facts.map((fact) => <Fact key={fact.key} fact={fact} held={p.held} />)}
       </ul>
     </section>
   );

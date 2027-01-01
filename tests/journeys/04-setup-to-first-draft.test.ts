@@ -400,11 +400,6 @@ beforeEach(() => {
 
   opportunities = newOpportunityState({
     now: new Date("2026-09-06T12:00:00.000Z"),
-    // The site's profile, as the scan that just ran derived it. §7's
-    // ranking takes its intent term from it and ranks nothing without one
-    // — an order derived from a classification we could not make is
-    // exactly what `rankOpen` refuses to produce.
-    profile: PROFILE_ANSWER,
   });
   setOpportunityStore({ ...opportunityMemoryStore(opportunities), currentReport: async () => (scanRows.at(-1)?.report ?? null) as never });
   setBillingStore(payingStore(() => true, supabaseBillingStore()));

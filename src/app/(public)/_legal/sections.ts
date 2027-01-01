@@ -9,12 +9,11 @@
 // this adds is the cut: the parsed blocks are split into runs at each
 // top-level heading, so the page can give each heading an `id` to anchor
 // to and render the run beneath it.
-import { toHtml, type Block, type HtmlClasses } from "@/lib/publish/render/markdown";
+import { inlineText, toHtml, type Block, type HtmlClasses } from "@/lib/publish/render/markdown";
 
 /** One heading in the document, as the contents list needs it. */
 export interface LegalHeading {
   readonly id: string;
-  readonly text: string;
   readonly level: number;
   /** The section's own number as the document writes it ("1", "4a"), or null. */
   readonly number: string | null;
@@ -30,19 +29,6 @@ export interface LegalSection {
 }
 
 const NUMBERED = /^(\d+[a-z]?)\.\s+(.+)$/;
-
-/** The plain text of a heading's inline children, for the list's own link
- *  text and for the slug. Structure inside a section title — a `code`
- *  span, a bolded word — is text in a contents list. */
-function textOf(children: readonly { text?: string; children?: readonly unknown[] }[]): string {
-  let out = "";
-  for (const child of children) {
-    if (typeof child.text === "string") out += child.text;
-    else if (Array.isArray(child.children))
-      out += textOf(child.children as Parameters<typeof textOf>[0]);
-  }
-  return out;
-}
 
 /** A heading's anchor. Derived from its own words, so a link that has been
  *  shared keeps working while the heading does; `-2`, `-3` … where a
@@ -65,7 +51,7 @@ function slugOf(text: string, taken: Set<string>): string {
  * will carry.
  *
  * Only the **shallowest** level, which is what a contents list is: after
- * `demoteHeadings` a body's `##` is an `<h3>`, and a document that starts
+ * `headingsUnderTitle` a body's shallowest heading is an `<h2>`, and a document that starts
  * at `###` is still a document whose sections are its `###`s. A deeper
  * heading is a subsection and belongs under its section, not beside it.
  */
@@ -77,18 +63,17 @@ export function legalHeadings(blocks: readonly Block[]): LegalHeading[] {
   const out: LegalHeading[] = [];
   for (const block of blocks) {
     if (block.kind !== "heading" || block.level !== top) continue;
-    const text = textOf(block.children as Parameters<typeof textOf>[0]);
+    const text = inlineText(block.children);
     const numbered = NUMBERED.exec(text);
     const title = numbered?.[2] ?? text;
     // The anchor is the title's alone, so renumbering a document keeps every shared link.
-    out.push({ id: slugOf(title, taken), text, level: block.level, number: numbered?.[1] ?? null, title });
+    out.push({ id: slugOf(title, taken), level: block.level, number: numbered?.[1] ?? null, title });
   }
   return out;
 }
 
 /** The document cut at its section headings; blocks before the first one form a section with no heading. */
-export function legalSections(blocks: readonly Block[], classes: HtmlClasses): LegalSection[] {
-  const headings = legalHeadings(blocks);
+export function legalSections(blocks: readonly Block[], headings: readonly LegalHeading[], classes: HtmlClasses): LegalSection[] {
   const top = headings[0]?.level;
   const out: { heading: LegalHeading | null; headingHtml: string; blocks: Block[] }[] = [];
   let next = 0;

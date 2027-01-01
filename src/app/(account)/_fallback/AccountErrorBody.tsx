@@ -3,8 +3,7 @@
 //
 // "The error page is the same shape with one written line", inside the app.
 // The control is the Overview, for `not-found.tsx`'s reason beside it: a
-// signed-in customer whose screen failed is going back to one place, and it
-// is not a scan field.
+// signed-in customer whose screen failed is going back to one place.
 //
 // **This boundary is above the app shell.** `error.js` wraps its own segment's children, so a throw
 // anywhere under `(account)` — including inside `(account)/app/layout.tsx`, which is where the

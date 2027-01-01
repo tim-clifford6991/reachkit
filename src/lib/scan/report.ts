@@ -56,13 +56,12 @@ export type AnswerCell =
   | {
       kind: "unmeasured";
       reason: "undeterminable" | "not_attempted";
-      /** What the engine last said, where heard: a vendor failure's kind, never a message. Optional: "Retry this part" and the engine column read it
+      /** What the engine last said, where heard: a vendor failure's kind, never a message. Optional: the engine column reads it
        *  to say why a column is blank rather than drawing a miss. */
       because?: string;
     };
 
-/** Re-exported so a screen or fixture can name the type without a runtime edge into the market leaf: `_fixture/states.ts` is reachable from
- *  middleware, and importing `matrix.ts` there pulls `node:net` into the Edge bundle and fails the build. */
+/** Re-exported so a screen or fixture can name the type without a runtime edge into the market leaf. */
 export type { EngineCell } from "@/lib/market/questions/matrix";
 
 /** One question as the screen stores it: the number the list shows, the wording behind `GeneratedText` (reached only through `renderQuestion`),

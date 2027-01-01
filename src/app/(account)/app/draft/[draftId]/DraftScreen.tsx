@@ -18,7 +18,6 @@ import { COMMAND_TARGET, publishing } from "../../calendar/publishing";
 import type { SourcesModel } from "../../calendar/week-screen";
 import type { DraftCommand } from "./actions";
 import { DayTimeline, DecidePanel, daySteps } from "./DecidePanel";
-import { DraftArticle } from "./DraftArticle";
 import { DraftEditor } from "./DraftEditor";
 import { DraftHead } from "./DraftHead";
 import { DraftTabs } from "./DraftTabs";
@@ -27,9 +26,9 @@ import { factPresentIn } from "./grounded";
 import { goneFact, HeldAlert } from "./HeldAlert";
 import { LiveAddress, LiveRail } from "./LivePage";
 import type { DraftView } from "./model";
-import { REFUSED_COPY_KEY } from "./save";
+import { PublishedPageView } from "./PublishedPageView";
 import { SHAPE } from "./shape";
-import { useDraftText } from "./useDraftText";
+import { sameText, useDraftText } from "./useDraftText";
 import type { DraftWords } from "./words";
 
 /** The writes this screen can ask for. All are §9 edges and go to the
@@ -45,6 +44,7 @@ export function DraftScreen(p: {
   view: DraftView;
   /** The label, resolved on the server by `renderGenerated`, the one sink for model text, as a plain string. */
   generatedLabel: string;
+  article: React.ReactNode; // The page as its readers get it, drawn on the server from the stored text.
   facts?: React.ReactNode; // Facts we can quote: a server boundary the live arm draws.
   reads?: React.ReactNode; // A hosted page's AI reads, in How It's Doing.
   google?: React.ReactNode; // The live page's one line on Google.
@@ -70,6 +70,8 @@ export function DraftScreen(p: {
   const [frame, setFrame] = useState<PreviewFrame>("desktop");
   const draft = useDraftText(view, p.words);
   const { bodyMd } = draft.text;
+  // The frame draws the stored text, so words a save refused are shown where they are: in the editor.
+  if (!editing && draft.refused !== null) setEditing(true);
   /** The state a press asks for, until the server answers: the stage chip and the rail's controls both read it. */
   const [state, expect] = useOptimistic(view.state);
   const [deciding, startDeciding] = useTransition();
@@ -122,7 +124,13 @@ export function DraftScreen(p: {
     <>
       {draft.rulesFailed ? <HeldAlert gone={goneFact(draft.recordedChecks, view.grounded)} words={p.words} /> : null}
       {live === null || stopped ? null : <LiveAddress url={live.url} words={p.words} />}
-      <DraftArticle view={view} bodyMd={bodyMd} faq={draft.text.faq} words={p.words} />
+      <PublishedPageView
+        url={view.publisher.url}
+        // A live or stopped page is no preview.
+        {...(view.takeDown === null ? { caption: p.words["draft.preview.caption"] } : {})}
+      >
+        {p.article}
+      </PublishedPageView>
       {/* Where the customer has edited, the note that keeps the generated-content label from speaking for their words. */}
       {editedNote === null ? null : (
         <p className="text-xs text-base-content/70" data-testid="draft-edited-note">
@@ -131,13 +139,16 @@ export function DraftScreen(p: {
       )}
       {draft.unsaved ? (
         <p className="text-xs text-base-content/70" data-testid="draft-unsaved">
-          {draft.refused === null ? p.words["draft.edit.saving"] : p.words[REFUSED_COPY_KEY[draft.refused]]}
+          {p.words["draft.edit.saving"]}
         </p>
       ) : null}
       {p.record}
       {timeline}
     </>
   );
+
+  // The editor was left and its words are stored: the article and what is read from the text are drawn again from them.
+  const redraw = !editing && live === null && !draft.unsaved && !sameText({ ...draft.text, title: draft.title }, view);
 
   return (
     <div className={SHAPE.screen} data-testid="draft-view">
@@ -191,12 +202,19 @@ export function DraftScreen(p: {
         </section>
       </div>
       {draft.openVersion === null ? null : <OpenVersion draftId={draft.openVersion} />}
+      {redraw ? <Redraw /> : null}
     </div>
   );
 }
 
-/** Moves to the version a live page's edit wrote. Mounted only then: the
- *  router is the one thing the rest of this screen never needs. */
+/** Reads the screen again, once per mount. */
+function Redraw(): null {
+  const router = useRouter();
+  useEffect(() => router.refresh(), [router]);
+  return null;
+}
+
+/** Moves to the version a live page's edit wrote. */
 function OpenVersion(p: { draftId: string }): null {
   const router = useRouter();
   useEffect(() => {

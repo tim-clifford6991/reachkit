@@ -295,7 +295,7 @@ export async function main(opts: Options): Promise<number> {
   try {
     const facts = allowedFacts(await readAllFacts({ siteId: SITE_ID, target: topic }), []);
     const chosen = siteLinkTargets({ domain: opts.site, inventory, query: topic, selfUrl: null });
-    const known = (snapshot.written ?? []).map((page) => ({ source: "reachkit" as const, ref: page.url, url: page.url, title: page.title, headings: [], live: true, publishedAt: null }));
+    const known = (snapshot.written ?? []).map((page) => ({ source: "reachkit" as const, url: page.url, title: page.title, publishedAt: null }));
     const links = [...chosen, ...knownLinkTargets(known, { domain: opts.site, query: topic, already: chosen })];
 
     // 2. The context pack.

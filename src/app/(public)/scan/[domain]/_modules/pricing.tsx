@@ -37,7 +37,7 @@ const ARMS = [
 ];
 export const slotsOf = (arm: (typeof ARMS)[number]) => {
   const s = offerSlots(new Date((arm.ends ?? Date.parse(FOUNDING_ENDS_AT)) - 1));
-  return { ...s, price: arm.ends === null ? s.standardPrice : s.price, avatar: "", days: s.guaranteeDays };
+  return { ...s, price: arm.ends === null ? s.standardPrice : s.price, days: s.guaranteeDays };
 };
 
 const units = (): ClockUnits => [copy("offer.clock.days"), copy("offer.clock.hours"), copy("offer.clock.minutes"), copy("offer.clock.seconds")];
@@ -152,8 +152,8 @@ export function PlainPrice(p: { s: ReturnType<typeof slotsOf>; small?: boolean }
 }
 
 /** A sale's clock under its line. */
-function SaleClock(p: { ends: number; s: ReturnType<typeof slotsOf>; line: string; timer?: string; chip?: string }): React.JSX.Element {
-  return <Deadline builtAt={now().getTime()} ends={p.ends} chip={p.chip} words={{ ends: p.line, timer: p.timer ?? copy("offer.banner.timer", p.s), units: units() }} />;
+function SaleClock(p: { ends: number; s: ReturnType<typeof slotsOf>; line: string; chip?: string }): React.JSX.Element {
+  return <Deadline builtAt={now().getTime()} ends={p.ends} chip={p.chip} words={{ ends: p.line, timer: copy("offer.banner.timer", p.s), units: units() }} />;
 }
 
 /** The launch places left; its height, two lines on a phone, is held from first paint, so what follows never moves when the count arrives. */
@@ -182,8 +182,8 @@ function Guarantee(): React.JSX.Element {
   );
 }
 
-/** Under Start, a quiet way to the page's scan field for anyone not ready yet. */
-const ScanFirst = (p: { href?: string }): React.ReactNode =>
+/** Under Start, a quiet way to the free first page for anyone not ready yet. */
+const FirstStep = (p: { href?: string }): React.ReactNode =>
   p.href === undefined ? null : (
     <a href={p.href} className="link link-primary inline-flex min-h-6 items-center self-start text-sm">
       {copy("turn.first")}
@@ -193,23 +193,32 @@ const ScanFirst = (p: { href?: string }): React.ReactNode =>
 /** The price heading turns with its card in the browser, so the static page never shows two prices. */
 export const PriceHeading = (): React.JSX.Element => phased((arm) => copy("landing.price.heading", slotsOf(arm)));
 
-/** One phase's price panel: the price, what it keeps, the clock and places in a sale, then Start and what follows it. */
-function Panel(p: { arm: (typeof ARMS)[number]; start: React.ReactNode; refused?: Refused; taken?: number | null; firstPage?: boolean; scanFirst?: string }): React.JSX.Element {
+/** The dark card's clock chips and places line take the text's own colour, so they hold in both themes. */
+const DARK_CHIP = "bg-current/15 rounded-box py-2 text-center text-xl font-bold";
+const DARK_PLACES = "w-full text-center font-bold";
+
+/** One phase's price, with the clock and places in a sale, and a refused checkout's line above Start. */
+function PriceBlock(p: { arm: (typeof ARMS)[number]; refused?: Refused; taken?: number | null; dark?: boolean }): React.JSX.Element {
   const s = slotsOf(p.arm);
-  const refusedLine = (refusal: CheckoutRefusal): React.JSX.Element => (
-    <div role="alert" className="alert alert-error">
-      <span>{refusalLine(refusal)}</span>
-    </div>
-  );
+  const refusedLine = (refusal: CheckoutRefusal): React.JSX.Element =>
+    p.dark ? (
+      <p role="alert" className="font-semibold">
+        {refusalLine(refusal)}
+      </p>
+    ) : (
+      <div role="alert" className="alert alert-error">
+        <span>{refusalLine(refusal)}</span>
+      </div>
+    );
   return (
-    <div className="flex flex-col gap-4">
+    <>
       {p.arm.ends === null ? (
         <PlainPrice s={s} />
       ) : (
         <>
           <SalePrice s={s} />
-          <SaleClock ends={p.arm.ends} s={s} line={copy("offer.locked.ends", s)} />
-          {p.arm.phase === "launch" ? <Places s={s} taken={p.taken} /> : null}
+          <SaleClock ends={p.arm.ends} s={s} line={copy("offer.locked.ends", s)} chip={p.dark ? DARK_CHIP : undefined} />
+          {p.arm.phase === "launch" ? <Places s={s} taken={p.taken} badge={p.dark ? DARK_PLACES : undefined} /> : null}
         </>
       )}
       {p.refused === REFUSED_IN_QUERY ? (
@@ -219,23 +228,22 @@ function Panel(p: { arm: (typeof ARMS)[number]; start: React.ReactNode; refused?
       ) : p.refused ? (
         refusedLine(p.refused)
       ) : null}
+    </>
+  );
+}
+
+/** One phase's price panel: the price block, then Start and what follows it. */
+function Panel(p: { arm: (typeof ARMS)[number]; start: React.ReactNode; refused?: Refused; taken?: number | null; firstPage?: boolean; firstStep?: string }): React.JSX.Element {
+  return (
+    <div className="flex flex-col gap-4">
+      <PriceBlock arm={p.arm} refused={p.refused} taken={p.taken} />
       {p.start}
       <Guarantee />
-      <ScanFirst href={p.scanFirst} />
+      <FirstStep href={p.firstStep} />
       {p.firstPage !== false && <p className="text-base-content/70 text-center text-sm">{p.firstPage ? linked(copy("turn.free"), copy("offer.free.link")) : copy("turn.free")}</p>}
     </div>
   );
 }
-
-/** The dark card's clock chips and places line take the text's own colour, so they hold in both themes. */
-const DARK_CHIP = "bg-current/15 rounded-box py-2 text-center text-xl font-bold";
-const DARK_PLACES = "w-full text-center font-bold";
-
-const darkRefused = (refusal: CheckoutRefusal): React.JSX.Element => (
-  <p role="alert" className="font-semibold">
-    {refusalLine(refusal)}
-  </p>
-);
 
 /** The report's dark price card (board OfferReport): the sale's name, the price, the clock and the places, Start and the guarantee; the
  *  tiles beside it say what we do. The surface is the page's ink, so it stays dark-on-light in both themes. */
@@ -253,24 +261,9 @@ export function PriceCard(p: { startAction: () => Promise<void>; refused?: Refus
           const s = slotsOf(arm);
           return (
             <div className="flex flex-col gap-3">
-              {arm.ends === null ? (
-                <PlainPrice s={s} />
-              ) : (
-                <>
-                  <SalePrice s={s} />
-                  <SaleClock ends={arm.ends} s={s} line={copy("offer.locked.ends", s)} chip={DARK_CHIP} />
-                  {arm.phase === "launch" ? <Places s={s} taken={p.taken} badge={DARK_PLACES} /> : null}
-                </>
-              )}
-              {p.refused === REFUSED_IN_QUERY ? (
-                <Suspense fallback={null}>
-                  <WhenRefused lines={{ refused: darkRefused("refused"), limited: darkRefused("limited"), sold: darkRefused("sold") }} />
-                </Suspense>
-              ) : p.refused ? (
-                darkRefused(p.refused)
-              ) : null}
+              <PriceBlock arm={arm} refused={p.refused} taken={p.taken} dark />
               <form action={p.startAction}>
-                <StartButton label={copy("offer.start.priced", s)} className="btn-lg h-auto min-h-12 py-3" submit />
+                <StartButton label={copy("offer.start.priced", s)} className="btn-lg h-auto min-h-12 py-3" />
               </form>
               <p className="text-center text-sm">
                 <b className="me-1.5">{copy("offer.guarantee.title", s)}</b>
@@ -287,7 +280,7 @@ export function PriceCard(p: { startAction: () => Promise<void>; refused?: Refus
 /** One card: the name, what we do, the price panel, then what follows payment; from `lg` side by side, one DOM order at every width. */
 export function PricingCard(
   p: {
-    startAction?: () => Promise<void>;
+    startAction: () => Promise<void>;
     refused?: Refused;
     /** The founder places taken, read on the server; left out, the browser reads them once. */
     taken?: number | null;
@@ -295,14 +288,15 @@ export function PricingCard(
     firstPage?: boolean;
     /** Whether the card brings the tiles; the report's first screen already draws them. */
     tiles?: boolean;
-    /** The page's scan field, linked under Start. */
-    scanFirst?: string;
-  } = {}
+    /** The page's own ask for the free first page, linked under Start. */
+    firstStep?: string;
+  }
 ): React.JSX.Element {
-  const start = (label: string): React.ReactNode => {
-    const button = <StartButton label={label} className="btn-lg h-auto min-h-12 py-3 text-balance" submit={p.startAction !== undefined} />;
-    return p.startAction ? <form action={p.startAction}>{button}</form> : button;
-  };
+  const start = (label: string): React.ReactNode => (
+    <form action={p.startAction}>
+      <StartButton label={label} className="btn-lg h-auto min-h-12 py-3 text-balance" />
+    </form>
+  );
 
   return (
     <section className={`card card-border bg-base-100 overflow-hidden ${FLOAT}`}>
@@ -320,7 +314,7 @@ export function PricingCard(
         </div>
         {/* Start Now lands here, so the price and the paying button show together. */}
         <div id="offer" className="min-w-0 lg:row-span-2">
-          {phased((arm) => <Panel arm={arm} start={start(copy("offer.start.priced", slotsOf(arm)))} refused={p.refused} taken={p.taken} firstPage={p.firstPage} scanFirst={p.scanFirst} />)}
+          {phased((arm) => <Panel arm={arm} start={start(copy("offer.start.priced", slotsOf(arm)))} refused={p.refused} taken={p.taken} firstPage={p.firstPage} firstStep={p.firstStep} />)}
         </div>
         {/* Under the bonuses from `lg`, after Start on a phone. */}
         <div className="text-base-content/70 flex min-w-0 flex-col gap-2 text-sm lg:col-start-1">

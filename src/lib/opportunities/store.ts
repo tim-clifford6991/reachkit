@@ -2,7 +2,7 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import { readingOf } from "@/lib/measure/page-reading";
 import { reportOrNone, siteScan, type StoredReport } from "@/lib/scan/report";
-import { linkBackOf, type Evidence, type Opportunity, type PlanReason } from "./types";
+import { NEW_PAGES, type Evidence, type Opportunity, type PlanReason } from "./types";
 import { REPLACED } from "@/lib/publish/destinations/hosted/moved";
 import { DAY_MS, siteZone } from "@/lib/scan/weekly/week";
 import { dbAdmin, type Json, type TablesInsert } from "@/lib/db";
@@ -44,14 +44,14 @@ export function supabaseOpportunityStore(): OpportunityStore {
 
     async openRankable(siteId) {
       const { data, error } = await dbAdmin().from("opportunities").select(COLUMNS).eq("site_id", siteId)
-        .eq("status", "open").neq("family", "fix").order("created_at", { ascending: true });
+        .eq("status", "open").in("family", NEW_PAGES).order("created_at", { ascending: true });
       if (error) throw new Error(`opportunities.openRankable: ${error.message}`);
-      return (data ?? []).map(storedRow).filter((row) => linkBackOf(row) === null);
+      return (data ?? []).map(storedRow);
     },
 
     async countUnused(siteId) {
       const { data, error } = await dbAdmin().from("opportunities").select("id, type, target_query")
-        .eq("site_id", siteId).eq("status", "open").eq("ready", true).neq("family", "fix");
+        .eq("site_id", siteId).eq("status", "open").eq("ready", true).in("family", NEW_PAGES);
       if (error) throw new Error(`opportunities.countUnused: ${error.message}`);
       return (data ?? []).length;
     },
@@ -142,9 +142,9 @@ export function supabaseOpportunityStore(): OpportunityStore {
       return at === undefined ? null : new Date(at);
     },
 
-    async latestCompletedScanAt(siteId, except) {
-      const completed = dbAdmin().from("scans").select("created_at").eq("site_id", siteId).in("status", ["done", "degraded"]);
-      const { data, error } = await (except === undefined ? completed : completed.neq("id", except)).order("created_at", { ascending: false }).limit(1);
+    async latestCompletedScanAt(siteId) {
+      const { data, error } = await dbAdmin().from("scans").select("created_at")
+        .eq("site_id", siteId).in("status", ["done", "degraded"]).order("created_at", { ascending: false }).limit(1);
       if (error) throw new Error(`opportunities.latestCompletedScanAt: ${error.message}`);
       const at = data?.[0]?.created_at;
       return at === undefined ? null : new Date(at);
@@ -152,13 +152,6 @@ export function supabaseOpportunityStore(): OpportunityStore {
 
     byId: async (opportunityId) => (await rowsById([opportunityId]))[0] ?? null,
     byIds: rowsById,
-
-    async openFixPages(siteId) {
-      const { data, error } = await dbAdmin().from("opportunities").select(COLUMNS)
-        .eq("site_id", siteId).eq("status", "open").eq("type", "fix_page").order("created_at", { ascending: true });
-      if (error) throw new Error(`opportunities.openFixPages: ${error.message}`);
-      return (data ?? []).map(storedRow);
-    },
 
     setFitBand: (opportunityId, band) => updateRow("setFitBand", opportunityId, { fit_band: band }),
 
@@ -183,7 +176,7 @@ export function supabaseOpportunityStore(): OpportunityStore {
       const { readBusinessEdits } = await import("@/lib/site-profile/business/edits");
       const edits = current === null ? null : await readBusinessEdits(siteId).catch(() => null);
       const market = current === null ? null : spokenMarket(current, edits?.answers.buyers, edits?.job);
-      return { market, competitors: site?.competitors ?? [], knowledge, area: site?.stored.area?.place ?? null, adoptedAt: site?.stored.adoptedAt ?? null };
+      return { market, competitors: site?.competitors ?? [], knowledge, adoptedAt: site?.stored.adoptedAt ?? null };
     },
 
     async commitPlan(siteId, entries, keepAfter) {
@@ -261,36 +254,9 @@ export function supabaseOpportunityStore(): OpportunityStore {
     rest: (opportunityId, until) =>
       updateRow("rest", opportunityId, { status: "open", rest_until: until.toISOString(), ready: false, unready_reason: "resting" }, ["open", "queued"]),
 
-    async hostedHostFor(siteId) {
-      const { data, error } = await dbAdmin()
-        .from("destinations")
-        .select("hostname")
-        .eq("site_id", siteId).eq("kind", "hosted").is("deleted_at", null)
-        .limit(1);
-      if (error) throw new Error(`opportunities.hostedHostFor: ${error.message}`);
-      return data?.[0]?.hostname ?? null;
-    },
-
-    hostedOwnPages: (siteId) => import("@/lib/publish/destinations/hosted/store").then((m) => m.hostedOwnPagesOfSite(siteId)).catch(() => ({ host: "", slugs: [] })),
-
-    async refreshKnownContent(a) {
-      try {
-        const { refreshKnownContentFor } = await import("@/lib/known-content");
-        await refreshKnownContentFor(a);
-      } catch {
-        // `refreshKnownContentFor` logs what it could not read; a pass does
-        // not fail because of it.
-      }
-    },
-
     refreshPages: async (siteId) => (await import("./refresh")).ownLivePages(siteId),
 
     inventoryFor: (domain) => import("@/lib/site-profile/store").then(async (m) => (await m.readSiteProfile(domain))?.inventory ?? []).catch(() => []),
-
-    async profileForSite(siteId) {
-      const market = (await siteScan<{ market: StoredReport["market"] | null }>("market:report->market", siteId))?.market;
-      return market == null || market.kind === "unmeasured" ? null : market.value.profile;
-    },
 
     currentReport: currentReportOf,
   };

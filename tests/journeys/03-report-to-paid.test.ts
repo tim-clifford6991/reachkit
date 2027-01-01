@@ -394,7 +394,7 @@ describe("Start → Checkout → webhook → magic link → /setup (JN-002 steps
   });
 
   it("step 1 — one offer, one control, and nothing asked before payment", async () => {
-    const html = renderToStaticMarkup(PricingCard() as never);
+    const html = renderToStaticMarkup(PricingCard({ startAction: async () => {} }) as never);
 
     // What we do, the edit-or-stop line, the one control and the cancel
     // line — the same component `/pricing` renders, which is what makes

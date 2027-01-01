@@ -30,6 +30,7 @@ import { writtenLine } from "../../_shell/written";
 import { AiReads } from "./AiReads";
 import { GoogleLine } from "./GoogleLine";
 import { DraftScreen } from "./DraftScreen";
+import { FramedArticle } from "./FramedArticle";
 import { draftWords } from "./words";
 import { whyLineOf } from "@/lib/opportunities/why";
 import { PageFacts } from "./PageFacts";
@@ -123,5 +124,5 @@ export default async function DraftPage(p: {
   const planWhy = view.target.kind === "target" ? whyLineOf(view.target.why?.planReason) : null;
   const volume = view.target.kind === "target" ? view.target.target.volume : null;
   const volumeLine = volume === null || volume.kind === "unmeasured" ? null : formatCount(volume.value);
-  return <DraftScreen view={view} generatedLabel={generated.label} facts={facts} reads={reads} google={google} record={record} sources={sources} planWhy={planWhy} volumeLine={volumeLine} words={draftWords()} />;
+  return <DraftScreen view={view} generatedLabel={generated.label} article={<FramedArticle view={view} />} facts={facts} reads={reads} google={google} record={record} sources={sources} planWhy={planWhy} volumeLine={volumeLine} words={draftWords()} />;
 }

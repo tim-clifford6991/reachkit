@@ -1,6 +1,6 @@
 // SPEC §2 *Site Fixes* — what the scan measured and found, as rows of the first screen's list: a found problem first, then the checks
 // that found something, each with its severity dot, count and who does the work; lines to paste open under their row. Rendered from
-// `model.ts`'s problems and `checks.ts`'s checks only. The tone rides beside the word and never instead of it.
+// `model.ts`'s problem and `checks.ts`'s checks only. The tone rides beside the word and never instead of it.
 import type React from "react";
 import { copy, type CopyKey } from "@/lib/presentation/copy";
 import { SEVERITY } from "@/lib/presentation/bands";
@@ -32,16 +32,6 @@ export const METHOD_ANCHOR: Readonly<Record<ProblemName, string>> = Object.freez
 });
 export const FIRST_PAGE_ANCHOR = "first-page";
 
-const PROBLEM_CAUSE: Readonly<Record<ProblemName, CopyKey>> = Object.freeze({
-  blocked_readers: "problem.blocked-readers.cause",
-  missing_pages: "problem.missing-pages.cause",
-});
-
-/** A problem the scan measured and found: the only kind that carries a fix. */
-export function problemFailed(card: ProblemCard): boolean {
-  return card.fix.kind === "paste" || card.fix.kind === "we_write";
-}
-
 /** A check the scan ran and found something to fix. */
 function checkFailed(card: CheckCard): boolean {
   return card.fix.kind === "paste" || card.fix.kind === "doer_only";
@@ -51,26 +41,26 @@ function checkFailed(card: CheckCard): boolean {
  *  that list something. With nothing listed, the line counts what ran and passed; `null` only where nothing
  *  ran at all. The checks that could not run are one line, `notRun`. */
 export function fixesOf(
-  all: readonly ProblemCard[],
+  problem: ProblemCard,
   allChecks: readonly CheckCard[]
-): { cards: readonly ProblemCard[]; checks: readonly CheckCard[]; line: string | null; notRun: string | null } {
-  const cards = all.filter(problemFailed);
+): { problem: ProblemCard | null; checks: readonly CheckCard[]; line: string | null; notRun: string | null } {
+  const found = problem.fix.kind === "paste";
   const checks = allChecks.filter(checkFailed);
-  const [problems, quick] = [String(cards.length), String(checks.length)];
-  const passed = [...all, ...allChecks].filter((card) => card.fix.kind === "none_needed").length;
+  const quick = String(checks.length);
+  const passed = [problem, ...allChecks].filter((card) => card.fix.kind === "none_needed").length;
   const one = checks.length === 1;
   const line =
-    cards.length === 0 && checks.length === 0
+    !found && checks.length === 0
       ? passed === 0
         ? null
         : passed === 1
           ? copy("problem.section.none.one")
           : copy("problem.section.none", { n: String(passed) })
       : checks.length === 0
-        ? copy("problem.section.sub.problems", { problems })
-        : cards.length === 0
+        ? copy("problem.section.sub.problems")
+        : !found
           ? copy(one ? "problem.section.sub.checks.one" : "problem.section.sub.checks", { checks: quick })
-          : copy(one ? "problem.section.sub.one-check" : "problem.section.sub", { problems, checks: quick });
+          : copy(one ? "problem.section.sub.one-check" : "problem.section.sub", { checks: quick });
   const unrun = allChecks.filter((card) => card.fix.kind === "not_run" || card.fix.kind === "unknown");
   const names = unrun.map((card) => copy(card.title)).join(", ");
   const notRun =
@@ -79,7 +69,7 @@ export function fixesOf(
       : unrun.length === 1
         ? copy("check.not-run.line.one", { names })
         : copy("check.not-run.line", { n: String(unrun.length), names });
-  return { cards, checks, line, notRun };
+  return { problem: found ? problem : null, checks, line, notRun };
 }
 
 /** A check's dot: its severity's tone, said to a screen reader by the row. */
@@ -134,18 +124,22 @@ function FixRow(p: { row: Row }): React.JSX.Element {
   );
 }
 
-/** The found problems first, then the checks that found something, with the not-run line and the method's link under them. */
-export function FixRows(p: { cards: readonly ProblemCard[]; checks: readonly CheckCard[]; notRun: string | null }): React.JSX.Element {
+/** The found problem first, then the checks that found something, with the not-run line and the method's link under them. */
+export function FixRows(p: { problem: ProblemCard | null; checks: readonly CheckCard[]; notRun: string | null }): React.JSX.Element {
   const rows: Row[] = [
-    ...p.cards.map((card) => ({
-      key: card.problem,
-      title: copy(card.title),
-      count: card.count,
-      severity: card.severity,
-      doer: card.doer,
-      note: copy(PROBLEM_CAUSE[card.problem]),
-      lines: card.fix.kind === "paste" ? card.fix.lines : [],
-    })),
+    ...(p.problem === null
+      ? []
+      : [
+          {
+            key: "blocked_readers",
+            title: copy("problem.blocked-readers.title"),
+            count: p.problem.count,
+            severity: p.problem.severity,
+            doer: "problem.blocked-readers.doer" as const,
+            note: copy("problem.blocked-readers.cause"),
+            lines: p.problem.fix.kind === "paste" ? p.problem.fix.lines : [],
+          },
+        ]),
     ...p.checks.map((card) => ({
       key: card.check,
       title: copy(card.title),

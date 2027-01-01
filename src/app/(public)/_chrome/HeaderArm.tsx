@@ -45,8 +45,8 @@ function armHere(pathname: string | null): HeaderAction {
  * A way to the landing's field, in whichever of its two forms this route
  * takes: on the landing it is a button that brings the field into view with
  * the cursor in it, so the page keeps exactly one submit control; everywhere
- * else it is a link to that field on the landing. Every scan in the chrome
- * is this (SPEC §1 One field).
+ * else it is a link to that field on the landing. Every free first page in the
+ * chrome is this (SPEC §1 One field).
  */
 export function ToField(p: { className: string; children: React.ReactNode }): React.JSX.Element {
   return armHere(usePathname()).kind === "landing" ? (
@@ -60,7 +60,7 @@ export function ToField(p: { className: string; children: React.ReactNode }): Re
   );
 }
 
-/** The header buttons' words, written by the server: the scan, Start by phase, and a paid first page's way on. */
+/** The header buttons' words, written by the server: the free first page, Start by phase, and a paid first page's way on. */
 export type CtaWords = { scan: string; start: Partial<Record<Phase, string>>; builtAt: number; overview: string };
 
 /** The pages with their own price card at `#start`: the report and the free first page. */
@@ -71,10 +71,10 @@ const UNPAID = "group-has-[[data-paid],[data-no-sale]]/shell:hidden";
 
 /** Narrower from `lg` to `xl`, where a report's copy link and the nav share the bar. */
 const SCAN = `${SCAN_LOOK} lg:max-xl:px-2 max-md:hidden ${UNPAID}`;
-/** On a page with its own price card the plain Start gives way; the price card is a `div`, so the scan section the landing names `#start` is not one. */
+/** On a page with its own price card the plain Start gives way; the price card is a `div`, so the section the landing names `#start` is not one. */
 const GIVES_WAY = "group-has-[div#start]/shell:hidden";
 
-/** The header's two asks: Start Now solid, narrower on a phone so the wordmark fits, and from `md` the scan; below it the scan is in the menu. */
+/** The header's two asks: Start Now solid, narrower on a phone so the wordmark fits, and from `md` the free first page; below it that is in the menu. */
 export function HeaderCta(p: { words: CtaWords }): React.JSX.Element {
   const path = usePathname() ?? "";
   const owns = STARTS.some((prefix) => path.startsWith(prefix));

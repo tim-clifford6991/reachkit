@@ -5,7 +5,7 @@
 // shape that changes fails to compile here rather than drifting quietly
 // into a suite that keeps passing.
 import "./env";
-import type { KnownPage } from "@/lib/known-content/types";
+import type { KnownPage } from "@/lib/known-content/store";
 import type { CostContext } from "../../src/lib/costs";
 import type { Opportunity } from "../../src/lib/opportunities";
 import type { StoredReport } from "../../src/lib/scan/report";
@@ -142,7 +142,7 @@ export interface MemoryStore extends GenerateStore {
   site: SiteFacts | null;
   storedReport: StoredReport | null;
   inventory: InventoryRow[];
-  /** #928: the pages this site already has, as `known_content` holds them. */
+  /** #928: the pages this site already has. */
   known: KnownPage[];
   cluster: Map<string, ClusterPage[]>;
   seed(row: Partial<DraftRow> & { id: string }): DraftRow;

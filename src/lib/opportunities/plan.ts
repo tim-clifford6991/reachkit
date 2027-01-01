@@ -8,7 +8,7 @@ import { supplyTag } from "./client";
 import type { DraftedPage, PlanEntry } from "./port";
 import { readOpportunity, type OpportunityRow } from "./row";
 import { opportunityStore } from "./store";
-import type { Opportunity } from "./types";
+import { NEW_PAGES, type Opportunity } from "./types";
 import type { ResearchRead } from "@/lib/generate/standard";
 import { addDays, daysToNextMonday, localDay } from "@/lib/scan/weekly/week";
 
@@ -43,10 +43,10 @@ async function ranked(siteId: string, a: RankAsk) {
   return { input, order, best: [...best].flatMap((id) => rows.filter((r) => r.id === id)), from, days, first };
 }
 
-/** A date's page as its day reads it, never planned: its row (a fix an earlier plan dated is none), else the first spare, less what the attempt already `tried`. */
+/** A date's page as its day reads it, never planned: its row (a fix or an update an earlier plan dated is none), else the first spare, less what the attempt already `tried`. */
 export async function plannedTopic(siteId: string, date: string, tried: readonly string[] = []): Promise<Opportunity | null> {
   const held = await opportunityStore().plannedRows(siteId);
-  const left = held.filter((row) => row.status === "open" && row.ready && row.family !== "fix" && !tried.includes(row.id)), row = left.find((r) => r.planned_for === date) ?? left.find((r) => r.planned_for == null);
+  const left = held.filter((row) => row.status === "open" && row.ready && NEW_PAGES.some((family) => family === row.family) && !tried.includes(row.id)), row = left.find((r) => r.planned_for === date) ?? left.find((r) => r.planned_for == null);
   return row === undefined ? null : readOpportunity(row);
 }
 

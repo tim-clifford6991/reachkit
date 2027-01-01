@@ -85,13 +85,10 @@ export function draftOnTopic(d: { id: string; created_at: string; state: string;
   };
 }
 
-/** Q8 (SPEC §6 *How long a topic rests*): the newest draft on the row's topic — the row, its cluster, its absorbed
- *  searches, or the same page for a refresh — where that draft is one the checks stopped; `null` otherwise. Pure. */
+/** Q8 (SPEC §6 *How long a topic rests*): the newest draft on the row's topic — the row, its cluster or its absorbed
+ *  searches — where that draft is one the checks stopped; `null` otherwise. Pure. */
 export function newestStop(o: Opportunity, drafts: readonly DraftOnTopic[]): DraftOnTopic | null {
-  if (o.family === "fix") return null;
-  const page = o.family === "improve" && o.targetRef !== null ? canonicalUrl(o.targetRef) : null;
-  const samePage = (d: DraftOnTopic) => page !== null && d.row.family === "improve" && d.row.targetRef !== null && canonicalUrl(d.row.targetRef) === page;
-  const newest = drafts.find((d) => d.row.id === o.id || sameTopic(o, d.row) || samePage(d));
+  const newest = drafts.find((d) => d.row.id === o.id || sameTopic(o, d.row));
   return newest?.stopped === true ? newest : null;
 }
 
