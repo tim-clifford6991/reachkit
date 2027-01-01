@@ -24,7 +24,6 @@ export function weekListOf(week: WeekModel, checks: WeekChecks = UNREAD): WeekLi
   if (week.cells.length === 0) return null;
   const today = week.cells.find((cell) => cell.day === week.today);
   return {
-    timeZone: week.timeZone,
     today: week.today,
     skippedToday: today !== undefined && nothingToWrite(today),
     pages: pagesThisWeek(week),

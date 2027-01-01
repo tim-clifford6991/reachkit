@@ -1,142 +1,38 @@
-// tests/app/overview/alerts.test.ts — BUILD §4.5 item 5.
-//
-// "up to two alerts": the cap, the ordering that makes it deterministic and
-// the one control per alert.
+// What waits on the customer: the one page Overview's head asks about, and the technical issues Site Fixes lists.
 import { describe, expect, it } from "vitest";
-import { OVERVIEW_ALERT_CAP } from "@/lib/config/constants";
-import {
-  readAlerts,
-  waitingIssues,
-  type WaitingDraft,
-} from "@/app/(account)/app/_overview/alerts";
+import { needsYouFirst, waitingIssues, type WaitingDraft } from "@/app/(account)/app/_overview/alerts";
 import type { SiteIssue, SiteIssuesSection } from "@/lib/site-issues/types";
-import { NEEDS_YOU_COPY } from "@/lib/publish/record/lines";
 
-/** The instant every window below is measured against. Fixed, because a
- *  duration read from the wall clock is a different assertion every run. */
 const AT = new Date(Date.UTC(2026, 8, 3, 12, 0));
+const DAY = 86_400_000;
 
-const item = (over: Partial<WaitingDraft> = {}): WaitingDraft => ({
-  kind: "pending_veto",
-  title: "a draft",
-  since: new Date(Date.UTC(2026, 8, 3)),
-  vetoDeadline: new Date(Date.UTC(2026, 8, 4)),
-  href: "/app/draft/1",
-  ...over,
-});
+const item = (over: Partial<WaitingDraft> = {}): WaitingDraft => ({ title: "a draft", since: new Date(Date.UTC(2026, 8, 3)), href: "/app/draft/1", cause: { kind: "live_edit" }, ...over });
 
-describe("the cap and the remainder", () => {
-  it("with five waiting items exactly two alerts come back", () => {
-    const five = Array.from({ length: 5 }, (_, i) => item({ href: `/app/draft/${i}` }));
-    const { alerts } = readAlerts(five, AT);
-    expect(alerts).toHaveLength(OVERVIEW_ALERT_CAP);
+describe("the page Overview's head asks about", () => {
+  it("is the one waiting longest, whatever order the read returned, and the read's own list is left as it was", () => {
+    const pages = [item({ title: "new", since: new Date(Date.UTC(2026, 8, 2)) }), item({ title: "old", since: new Date(Date.UTC(2026, 8, 1)) })];
+    expect([needsYouFirst(pages, AT)?.title, needsYouFirst([...pages].reverse(), AT)?.title]).toEqual(["old", "old"]);
+    expect(pages.map((page) => page.title)).toEqual(["new", "old"]);
   });
 
-  it("the remainder is never a third alert", () => {
-    const { alerts } = readAlerts(
-      Array.from({ length: 9 }, (_, i) => item({ href: `/${i}` })),
-      AT
-    );
-    expect(alerts.length).toBeLessThanOrEqual(OVERVIEW_ALERT_CAP);
-  });
-});
-
-describe("each alert has exactly one control", () => {
-  it("every alert carries one href and no second action field", () => {
-    const { alerts } = readAlerts([item({ href: "/app/draft/veto" })], AT);
-    expect(alerts[0]?.href).toBe("/app/draft/veto");
-    expect(Object.keys(alerts[0] ?? {}).filter((k) => k.toLowerCase().includes("href"))).toEqual([
-      "href",
-    ]);
-  });
-
-  it("its line and its control's label are two keys, both from the registry", () => {
-    const { alerts } = readAlerts([item()], AT);
-    expect(alerts[0]?.key).not.toBe(alerts[0]?.actionKey);
-  });
-});
-
-describe("ordering is the resolver's, never the caller's array order", () => {
-  it("an item that cannot proceed without the customer outranks a page awaiting review", () => {
-    const { alerts } = readAlerts([
-      item({ kind: "pending_veto", href: "/veto" }),
-      item({ kind: "needs_you", href: "/needs" }),
-    ], AT);
-    expect(alerts[0]?.kind).toBe("needs_you");
-  });
-
-  it("within a kind the oldest waits first", () => {
-    const { alerts } = readAlerts([
-      item({ href: "/new", since: new Date(Date.UTC(2026, 8, 4)) }),
-      item({ href: "/old", since: new Date(Date.UTC(2026, 8, 1)) }),
-    ], AT);
-    expect(alerts[0]?.href).toBe("/old");
-  });
-
-  it("the same items in a different order produce the same two alerts", () => {
-    const items = [
-      item({ kind: "needs_you", href: "/a", since: new Date(Date.UTC(2026, 8, 1)) }),
-      item({ kind: "pending_veto", href: "/b", since: new Date(Date.UTC(2026, 8, 2)) }),
-      item({ kind: "pending_veto", href: "/c", since: new Date(Date.UTC(2026, 8, 3)) }),
-    ];
-    const forwards = readAlerts(items, AT).alerts.map((a) => a.href);
-    const backwards = readAlerts([...items].reverse(), AT).alerts.map((a) => a.href);
-    expect(backwards).toEqual(forwards);
-  });
-
-  it("the caller's own array is not mutated", () => {
-    const items = [item({ kind: "pending_veto", href: "/b" }), item({ kind: "needs_you", href: "/a" })];
-    readAlerts(items, AT);
-    expect(items.map((i) => i.href)).toEqual(["/b", "/a"]);
-  });
-});
-
-// ── issue 880: the alert states the page's own cause, and offers the act
-// that matches it ─────────────────────────────────────────────────────
-describe("issue 880 — a needs-you alert says why, from the page's own record", () => {
-  const needsYou = (cause: WaitingDraft["cause"]): ReturnType<typeof readAlerts>["alerts"][number] => {
-    const [alert] = readAlerts([item({ kind: "needs_you", cause, href: "/app/draft/1" })], AT).alerts;
-    if (alert === undefined) throw new Error("no alert");
-    return alert;
-  };
-
-  it("a page the system rescues or sets aside is no alert at all (owner O7)", () => {
+  it("is never a page the system rescues or sets aside itself", () => {
     const stopped: NonNullable<WaitingDraft["cause"]>[] = [{ kind: "rules", rules: ["brand_gap"] }, { kind: "step", step: "claim_check" }, { kind: "adds" }, { kind: "elsewhere" }, { kind: "pack", missing: [] }];
-    expect(readAlerts(stopped.map((cause) => item({ kind: "needs_you", cause })), AT).alerts).toEqual([]);
+    expect(needsYouFirst(stopped.map((cause) => item({ cause })), AT)).toBeNull();
   });
 
-  it("the customer's own edit of a live page stays an alert, read where it is", () => {
-    const alert = needsYou({ kind: "live_edit" });
-    expect(alert.lineKey).toBe(NEEDS_YOU_COPY.live_edit);
-    expect(alert.actionKey).toBe("overview.alert.needs-you.read");
-    expect(alert.href).toBe("/app/draft/1");
+  it("a publish tried to exhaustion is re-attempted for seven days, and only then asked about", () => {
+    const since = (days: number) => new Date(AT.getTime() - days * DAY).toISOString();
+    expect(needsYouFirst([item({ cause: { kind: "delivery", since: since(7) } })], AT)).toBeNull();
+    expect(needsYouFirst([item({ cause: { kind: "delivery", since: since(8) } })], AT)).not.toBeNull();
   });
 
-  it("a publish tried to exhaustion is re-attempted for seven days, and only then an alert", () => {
-    const day = 86_400_000;
-    const since = (days: number) => new Date(AT.getTime() - days * day).toISOString();
-    expect(readAlerts([item({ kind: "needs_you", cause: { kind: "delivery", since: since(7) } })], AT).alerts).toEqual([]);
-    expect(needsYou({ kind: "delivery", since: since(8) }).lineKey).toBe(NEEDS_YOU_COPY.delivery);
-  });
-
-  it("a page waiting on the destination opens the settings and keeps the delivery line", () => {
+  it("opens the settings where it waits on the destination, and the page itself otherwise, a record with no cause included", () => {
     for (const cause of [{ kind: "destination" }, { kind: "delivery" }] as const) {
-      const alert = needsYou(cause);
-      expect(alert.actionKey, cause.kind).toBe("overview.alert.needs-you.action");
-      expect(alert.href, cause.kind).toBe("/app/settings/pages#publishing");
-      expect(alert.lineKey, cause.kind).toBe(NEEDS_YOU_COPY[cause.kind]);
+      expect(needsYouFirst([item({ cause })], AT), cause.kind).toMatchObject({ actionKey: "overview.alert.needs-you.action", href: "/app/settings/pages#publishing" });
     }
-  });
-
-  it("a page whose record states no cause is read, not reconnected on a guess", () => {
-    expect(needsYou({ kind: "unknown" }).actionKey).toBe("overview.alert.needs-you.read");
-    expect(needsYou(null).actionKey).toBe("overview.alert.needs-you.read");
-  });
-
-  it("the veto arm is untouched — it needs no cause and keeps its own two keys", () => {
-    const [alert] = readAlerts([item({ kind: "pending_veto" })], AT).alerts;
-    expect(alert?.lineKey).toBe("overview.alert.pending-veto.due");
-    expect(alert?.actionKey).toBe("overview.alert.pending-veto.action");
+    for (const cause of [{ kind: "live_edit" }, { kind: "unknown" }, null] as const) {
+      expect(needsYouFirst([item({ cause })], AT)).toMatchObject({ actionKey: "overview.alert.needs-you.read", href: "/app/draft/1" });
+    }
   });
 });
 
@@ -184,17 +80,6 @@ describe("technical issues in Needs you", () => {
     expect(before).toHaveLength(2);
     expect(after.map((w) => w.check)).toEqual(["phone_usability"]);
     expect(waitingIssues(null, MONDAY)).toEqual([]);
-  });
-
-  it("drafts outrank issues, Critical outranks Worth fixing, and the issue remainder is counted on its own line", () => {
-    const issues = waitingIssues(
-      section([ran("slow_pages", 3), ran("sitemap", 1, { severity: "critical", unit: "site", over: 1, pages: null }), ran("broken_links", 7)]),
-      MONDAY
-    );
-    const { alerts, issuesOverflow } = readAlerts([...issues, item()], AT);
-    expect(alerts.map((a) => a.kind)).toEqual(["pending_veto", "site_issue"]);
-    expect(alerts[1]).toMatchObject({ severity: "critical", figure: { count: 1, over: 1 }, href: "/app/issues?fix=sitemap" });
-    expect(issuesOverflow).toEqual({ remaining: 2 });
   });
 });
 

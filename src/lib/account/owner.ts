@@ -1,5 +1,6 @@
 // The owner is an account signed in at one of `OWNER_EMAILS`; an account or site that cannot be read is a customer's.
 import { createHash } from "node:crypto";
+import { notFound } from "next/navigation";
 import { env } from "@/lib/config/env";
 import { dbAdmin } from "@/lib/db";
 
@@ -27,6 +28,13 @@ export async function isOwner(userId: string): Promise<boolean> {
   const { data, error } = await dbAdmin().from("users").select("email").eq("id", userId).limit(1);
   const email = error === null ? data?.[0]?.email : undefined;
   return email !== undefined && isOwnerEmail(email);
+}
+
+/** Anyone but the signed-in owner gets a page that is not there. */
+export async function ownerOnly(): Promise<void> {
+  const { currentSession } = await import("@/lib/account/identity");
+  const session = await currentSession();
+  if (session === null || !(await isOwner(session.userId))) notFound();
 }
 
 /** Whether the site's account is an owner's. */

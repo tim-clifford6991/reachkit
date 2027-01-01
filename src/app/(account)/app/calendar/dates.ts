@@ -11,13 +11,10 @@
 // hazard at all, and two days are the same day exactly when their strings
 // are equal.
 //
-// **Locale.** `../_shell/format.ts` already chose `en-US`, once, and gave its reason ("MVP is
-// US-English only: one `SERP_LOCATION` constant"; `Intl` needs the BCP-47 spelling of that pair).
-// This file reuses that choice rather than minting a second one, and the `DayKey` itself comes from
-// `localDay`, so its shape owes nothing to that choice.
+// The `DayKey` itself comes from `localDay`, so its shape owes nothing to the locale.
 import { tz } from "@date-fns/tz";
 import { eachDayOfInterval, endOfISOWeek, endOfMonth, startOfISOWeek, startOfMonth } from "date-fns";
-import { SHELL_LOCALE } from "../_shell/format";
+import { LOCALE } from "@/lib/presentation/format";
 import { WEEK_PLAN } from "@/lib/config/constants";
 import { addDays } from "@/lib/scan/weekly/week";
 
@@ -84,12 +81,12 @@ export function gridDays(month: MonthKey): readonly DayKey[] {
 
 /** The date numeral a grid cell carries. */
 export function dayNumber(day: DayKey): string {
-  return new Intl.DateTimeFormat(SHELL_LOCALE, { timeZone: "UTC", day: "numeric" }).format(utcOf(day));
+  return new Intl.DateTimeFormat(LOCALE, { timeZone: "UTC", day: "numeric" }).format(utcOf(day));
 }
 
 /** The date the day panel heads with. */
 export function fullDate(day: DayKey): string {
-  return new Intl.DateTimeFormat(SHELL_LOCALE, {
+  return new Intl.DateTimeFormat(LOCALE, {
     timeZone: "UTC",
     weekday: "short",
     month: "short",
@@ -101,7 +98,7 @@ export function fullDate(day: DayKey): string {
 /** The weekday a date falls on, short — the phone list's left column. Read from the date rather
  * than from a list of seven strings. */
 export function weekdayShort(day: DayKey): string {
-  return new Intl.DateTimeFormat(SHELL_LOCALE, { timeZone: "UTC", weekday: "short" }).format(
+  return new Intl.DateTimeFormat(LOCALE, { timeZone: "UTC", weekday: "short" }).format(
     utcOf(day)
   );
 }
@@ -112,7 +109,7 @@ export { serviceWeek } from "@/lib/opportunities/days";
 /** A stored `HH:mm` publish time as the shell's clock writes it: "4:00 PM". */
 export function clockTime(hhmm: string): string {
   const [h, m] = hhmm.split(":").map(Number);
-  return new Intl.DateTimeFormat(SHELL_LOCALE, { timeZone: "UTC", hour: "numeric", minute: "2-digit" }).format(
+  return new Intl.DateTimeFormat(LOCALE, { timeZone: "UTC", hour: "numeric", minute: "2-digit" }).format(
     new Date(Date.UTC(2026, 0, 1, h ?? 0, m ?? 0))
   );
 }

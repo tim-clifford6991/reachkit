@@ -10,8 +10,8 @@ export function storedPageOf(report: StoredReport): StoredReport["freePage"] {
   const keyword = best.targetQuery ?? "";
   return {
     opportunityId: `${report.scanId}:${best.targetRef}`,
-    title: fromStored("questions.wording", keyword),
-    slug: fromStored("opportunities.proposed_slug", best.targetRef),
+    title: fromStored(keyword),
+    slug: fromStored(best.targetRef),
     target: { keyword, volume: best.volume === null || best.volume.kind === "unmeasured" ? 0 : best.volume.value },
     beats: best.evidence.family === "write" ? (best.evidence.rival?.domain ?? null) : null,
     format: best.type,

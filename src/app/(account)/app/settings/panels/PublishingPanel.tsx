@@ -11,7 +11,7 @@ import { fill } from "@/lib/presentation/copy/fill";
 import { VETO } from "@/lib/config/constants";
 import { isBareName } from "@/lib/market/homepage";
 import { addressSecuring, asksForPress, recordAdded } from "@/lib/publish/destinations/view";
-import { vetoHoursFromDays } from "@/lib/publish/settings/veto";
+import { isWholeDays, vetoDaysFromHours, vetoHoursFromDays } from "@/lib/publish/settings/veto";
 import { CheckConnection } from "../../../_destination/CheckConnection";
 import { CnameRecord, SendSteps } from "../../../_destination/CnameRecord";
 import { SettingLine } from "./SettingRow";
@@ -22,18 +22,18 @@ import { CARD, CARD_BODY, CARD_LEAD, CARD_TITLE } from "../frame";
 import { useLanding } from "../landing";
 import { savePublishTimeAction, saveTimeZoneAction, saveVetoHoursAction, setPublishingAction } from "../panel-actions";
 import { OFF, ON, PUBLISHING_ENABLED_FIELD, PUBLISH_TIME_FIELD, TIME_ZONE_FIELD, VETO_HOURS_FIELD } from "../panel-state";
-import { formatVetoWindow, vetoIsWholeDays, vetoWindowDays, zoneLabel } from "../format";
+import { zoneLabel } from "../format";
 import type { DestinationHealth, SettingsDestination, SettingsModel } from "../model";
 import { NO_NEXT_PAGE, type NextPage } from "../next-page";
 import { Linked } from "../Linked";
-import { CALENDAR_HREF } from "../../_overview/week";
-import { SHELL_LOCALE } from "../../_shell/format";
+import { DESTINATION_HREF } from "../../_shell/destinations";
+import { LOCALE } from "@/lib/presentation/format";
 import type { PublishingWords, VetoWords } from "../words";
 
 /** The window as a written line. A stored window that is not whole days renders as the hours it is, never "1.5 days". */
 export function vetoWindowLabel(hours: number, w: VetoWords): string {
-  if (!vetoIsWholeDays(hours)) return formatVetoWindow(hours);
-  const days = vetoWindowDays(hours);
+  if (!isWholeDays(hours)) return `${hours}h`;
+  const days = vetoDaysFromHours(hours);
   return fill(w[days === 1 ? "settings.publishing.veto.one-day" : "settings.publishing.veto.days"], { days: String(days) });
 }
 
@@ -53,7 +53,7 @@ function publishTimes(current: string): readonly string[] {
 function clockLabel(time: string): string {
   const [h, m] = time.split(":").map(Number);
   if (h === undefined || m === undefined || Number.isNaN(h) || Number.isNaN(m)) return time;
-  return new Intl.DateTimeFormat(SHELL_LOCALE, { timeZone: "UTC", hour: "numeric", minute: "2-digit" }).format(Date.UTC(2026, 0, 1, h, m));
+  return new Intl.DateTimeFormat(LOCALE, { timeZone: "UTC", hour: "numeric", minute: "2-digit" }).format(Date.UTC(2026, 0, 1, h, m));
 }
 
 const NOTE = "text-sm text-base-content/70 wrap-anywhere";
@@ -78,8 +78,8 @@ function ZoneSelect(p: { current: string; words: PublishingWords }): React.JSX.E
 /** − and +, whole days within `VETO`'s bounds; the form carries the hours the writer stores. */
 function WindowStepper(p: { hours: number; words: PublishingWords }): React.JSX.Element {
   const w = p.words;
-  const [days, setDays] = useState(vetoWindowDays(p.hours));
-  const hours = days === vetoWindowDays(p.hours) ? p.hours : vetoHoursFromDays(days);
+  const [days, setDays] = useState(vetoDaysFromHours(p.hours));
+  const hours = days === vetoDaysFromHours(p.hours) ? p.hours : vetoHoursFromDays(days);
   const press = "btn btn-outline btn-square border-base-300 text-primary size-11";
   return (
     <div className="flex items-center gap-3">
@@ -138,7 +138,7 @@ function Where(p: { destination: SettingsDestination; words: PublishingWords }):
               {securing ? null : <CnameRecord record={d.dns} added={recordAdded(d.hostnameState, d.reason)} {...(live ? { state: broken ? null : ("live" as const) } : {})} words={w} />}
               {securing || (live && !broken) ? null : <SendSteps host={d.dns.name} again={live} words={w} />}
               {/* The destination names its own host: nothing is sent. */}
-              <CheckConnection pressClass={CHECK_PRESS} words={w} />
+              <CheckConnection redraw pressClass={CHECK_PRESS} words={w} />
             </>
           )}
           </div>
@@ -219,7 +219,7 @@ export function PublishingPanel(p: { settings: SettingsModel; next?: NextPage; w
             {next.first ? null : (
               <Moment icon={<Clock4 {...icon} />} title={fill(w["settings.publishing.flow.window"], { window: stop })}>
                 <span className="text-base-content/70 wrap-anywhere">
-                  <Linked sentence={w["settings.publishing.flow.window.note"]} word={w["shell.nav.week"]} href={CALENDAR_HREF} />
+                  <Linked sentence={w["settings.publishing.flow.window.note"]} word={w["shell.nav.week"]} href={DESTINATION_HREF.calendar} />
                 </span>
               </Moment>
             )}

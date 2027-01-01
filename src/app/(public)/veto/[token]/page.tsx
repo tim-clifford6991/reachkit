@@ -47,7 +47,7 @@ import { copy } from "@/lib/presentation/copy";
 import { previewVetoLink, redeemVetoLink, vetoLinkPath } from "@/lib/publish/publishable";
 import type { VetoPreview } from "@/lib/publish/publishable";
 import { whyLineOf, writtenDay } from "@/lib/opportunities/why";
-import { formatTime } from "@/app/(account)/app/_shell/format";
+import { formatCount, formatShortDay, formatTime } from "@/lib/presentation/format";
 import { isPlannedStopToken, previewPlannedStop, stopPlannedPage, type PlannedPreview } from "@/lib/opportunities/stop";
 import { PUBLIC_ROUTE_SEO } from "../../_seo/routes";
 import { staticMetadata } from "../../_seo/metadata";
@@ -166,13 +166,6 @@ const ARMS = {
  *  `?done=1` on a live link shows the ask saying it is not stopped yet, and stops nothing. */
 const DONE = "done";
 
-/** The locale this page writes its moment and its volume in. "MVP is US-English only: one
- * `SERP_LOCATION` constant" — spelled the way `Intl` spells it, the same derivation
- * `src/lib/mail/blocks/format.ts` and `_shell/format.ts` each make at their own boundary.
- * `src/lib` never imports `src/app` and this page is neither of theirs, so the pin is named once
- * more here rather than reached for across a seam it may not cross. */
-const PAGE_LOCALE = "en-US";
-
 /**
  * How the moment is written: `Mon 19 Oct, 4:00 PM`, as the board draws it —
  * weekday, day, short month, then the clock as the app writes it, in the
@@ -189,19 +182,7 @@ const PAGE_LOCALE = "en-US";
  * order the set draws is fixed, not the locale's to choose.
  */
 function writeMoment(publishes: { at: Date; timeZone: string }): string {
-  return `${writeDay(publishes)}, ${formatTime(publishes.at, publishes.timeZone)}`;
-}
-
-/** `Mon 19 Oct`: the day half of `writeMoment`. */
-function writeDay(at: { at: Date; timeZone: string }): string {
-  const parts = new Intl.DateTimeFormat(PAGE_LOCALE, {
-    timeZone: at.timeZone,
-    weekday: "short",
-    day: "numeric",
-    month: "short",
-  }).formatToParts(at.at);
-  const part = (type: Intl.DateTimeFormatPartTypes): string => parts.find((p) => p.type === type)?.value ?? "";
-  return `${part("weekday")} ${part("day")} ${part("month")}`;
+  return `${formatShortDay(publishes.at, publishes.timeZone)}, ${formatTime(publishes.at, publishes.timeZone)}`;
 }
 
 /**
@@ -209,7 +190,7 @@ function writeDay(at: { at: Date; timeZone: string }): string {
  * fall on one day, as the board draws it, and the day too where they do not.
  */
 function timeline(mailedAt: Date | null, publishes: { at: Date; timeZone: string }): { sent: string | null; live: string } {
-  const sameDay = mailedAt !== null && writeDay({ at: mailedAt, timeZone: publishes.timeZone }) === writeDay(publishes);
+  const sameDay = mailedAt !== null && formatShortDay(mailedAt, publishes.timeZone) === formatShortDay(publishes.at, publishes.timeZone);
   const write = (at: Date): string => (sameDay ? formatTime(at, publishes.timeZone) : writeMoment({ at, timeZone: publishes.timeZone }));
   return { sent: mailedAt === null ? null : write(mailedAt), live: write(publishes.at) };
 }
@@ -226,7 +207,7 @@ function writeSearch(query: string, volume: number | null): React.JSX.Element {
     <>
       <span className="font-mono">{query}</span>
       {volume === null ? null : (
-        <span className="ms-1">{copy("publish.veto.ask.row.volume", { volume: new Intl.NumberFormat(PAGE_LOCALE).format(volume) })}</span>
+        <span className="ms-1">{copy("publish.veto.ask.row.volume", { volume: formatCount(volume) })}</span>
       )}
     </>
   );

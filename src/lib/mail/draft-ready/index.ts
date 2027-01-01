@@ -8,6 +8,7 @@
 // statement the caller is least able to see. It lives here, not in the veto leaf, so publishing
 // does not import the mail seam for one occasion.
 import { hasEnded } from "@/lib/account/billing";
+import { formatDateTime } from "@/lib/presentation/format";
 import { dbAdmin } from "@/lib/db";
 import { newsToJoin, sendOnboardingMails } from "../onboarding";
 import { env } from "@/lib/config/env";
@@ -60,19 +61,6 @@ function stopHref(token: string): string {
   return new URL(vetoLinkPath(token), env.NEXT_PUBLIC_APP_URL).toString();
 }
 
-/** The publish moment in the customer's zone, else UTC, the zone the page publishes in. */
-function writePublishesAt(at: Date, timeZone: string): string {
-  return new Intl.DateTimeFormat("en-US", {
-    timeZone,
-    year: "numeric",
-    month: "short",
-    day: "numeric",
-    hour: "numeric",
-    minute: "2-digit",
-    timeZoneName: "short",
-  }).format(at);
-}
-
 /** Tells the customer their page is in review, called right after the `generating → in_review` move, never before. */
 export async function sendDraftReadyMail(a: {
   draftId: string;
@@ -114,7 +102,7 @@ export async function sendDraftReadyMail(a: {
     readHref: readHref(a.draftId),
     held: await siteHold(draft.siteId),
     untimed: waitsItsTurn(draft.scheduledFor ?? null, await overdueDay(draft.siteId, settingsOf(draft.governing), await neverClaimOf(draft.siteId), at)),
-    publishesAt: writePublishesAt(telling.publishesAt, account.timeZone),
+    publishesAt: formatDateTime(telling.publishesAt, account.timeZone),
     ...(telling.stopAction.token !== ""
       ? { stopHref: stopHref(telling.stopAction.token) }
       : {}),

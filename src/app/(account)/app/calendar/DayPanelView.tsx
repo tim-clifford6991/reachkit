@@ -17,13 +17,13 @@
 
 import type React from "react";
 import Link from "next/link";
-import { useEffect, useOptimistic, useRef, useState, useTransition } from "react";
+import { useEffect, useOptimistic, useRef, useTransition } from "react";
 import { ArrowLeft, ExternalLink } from "lucide-react";
 import { fill } from "@/lib/presentation/copy/fill";
-import { actionsFor, type DayCommand } from "./actions";
+import { actionsFor } from "./actions";
 import { DayStateBadge } from "./DayCard";
 import { STAGE_OF } from "./stages";
-import { COMMAND_TARGET, publishing } from "./publishing";
+import { ask, COMMAND_TARGET } from "./publishing";
 import { say } from "../../../_toast/say";
 import { TakeDownControl } from "./TakeDown";
 import { useWritable } from "../_shell/writable";
@@ -34,30 +34,21 @@ import type { Brief, ReasonRow } from "./brief";
 import { SourcedBody } from "./PageSources";
 import type { CalendarWords } from "./words";
 
-/** This Week draws every stage. */
 import type { State } from "@/lib/publish/types";
-
-/** The writes the pane can ask for. Both are §9 edges and go to the state machine through the seam. */
-export function ask(command: DayCommand, draftId: string): ReturnType<typeof publishing.skip> {
-  return publishing[command]({ draftId });
-}
 
 /** The day's controls, from `actionsFor`: the one way in is primary, the live page opens in a new tab, a stop warns. */
 function DayActions(p: {
   cell: DayCell;
-  onCommand: (command: DayCommand, draftId: string) => void;
-  /** A write is in flight: every command is inert, so a second press cannot ask for an edge the page has left. */
+  onStop: (draftId: string) => void;
+  /** A stop is in flight: a second press cannot ask for an edge the page has left. */
   busy: boolean;
-  pressed: DayCommand | null;
   /** A live page's own stop, which takes it off the site. */
   takeDown: string | null;
-  /** Only the commands: a day with nothing written has nothing to open. */
-  commandsOnly?: boolean;
   words: CalendarWords;
 }): React.JSX.Element | null {
   const writable = useWritable();
   // Where nothing may be written only the links stay.
-  const actions = actionsFor(p.cell).filter((action) => (p.commandsOnly !== true || action.kind === "command") && (writable || action.kind === "link"));
+  const actions = actionsFor(p.cell).filter((action) => writable || action.kind === "link");
   if (actions.length === 0 && (p.takeDown === null || !writable)) return null;
   return (
     <div className="flex min-w-0 flex-wrap items-center gap-2" data-testid="day-actions">
@@ -98,9 +89,9 @@ function DayActions(p: {
             className="btn btn-ghost btn-warning min-h-11"
             data-testid={`day-action-${action.key}`}
             disabled={p.busy}
-            onClick={() => p.onCommand(action.command, action.draftId)}
+            onClick={() => p.onStop(action.draftId)}
           >
-            {p.pressed === action.command ? <span className="loading loading-spinner loading-xs" aria-hidden /> : null}
+            {p.busy ? <span className="loading loading-spinner loading-xs" aria-hidden /> : null}
             {p.words[action.key]}
           </button>
         );
@@ -197,7 +188,7 @@ export function DayPanelView(p: {
         <DayTitle title={pane.title} label={pane.titleLabel} />
         {pane.next === null || !writable ? null : <p className="grow-0 text-sm" data-testid="day-next">{pane.next}</p>}
         {pane.moved === null ? null : <p className="grow-0 text-sm">{pane.moved}</p>}
-        <PlannedStop cell={card.cell} words={p.words} />
+        <PlannedStop href={page?.stopHref} words={p.words} />
         <ChosenAndRead facts={pane.facts} brief={pane.brief} words={p.words} />
       </Panel>
     );
@@ -251,24 +242,10 @@ function ChosenAndRead(p: { facts: readonly PaneFact[]; brief: Brief; words: Cal
   );
 }
 
-/** A planned day that already has its row offers its stop, as the actions allow; one with no draft, the mail's signed stop. */
-function PlannedStop(p: { cell: DayCell; words: CalendarWords }): React.JSX.Element | null {
-  const [busy, startTransition] = useTransition();
-  const [pressed, setPressed] = useState<DayCommand | null>(null);
-  const writable = useWritable();
-  const href = p.cell.page?.stopHref;
-  if (!writable) return null;
-  if (href !== undefined) {
-    return <Link href={href} className="btn btn-ghost btn-warning min-h-11 self-start" data-testid="day-action-calendar.week.stop">{p.words["calendar.week.stop"]}</Link>;
-  }
-  function command(asked: DayCommand, draftId: string): void {
-    setPressed(asked);
-    startTransition(async () => {
-      const outcome = await ask(asked, draftId);
-      say(p.words[outcome.ok ? "draft.answer.veto" : "calendar.answer.refused"], outcome.ok ? "ok" : "bad");
-    });
-  }
-  return <DayActions cell={p.cell} onCommand={command} busy={busy} pressed={busy ? pressed : null} takeDown={null} commandsOnly words={p.words} />;
+/** A planned day has no draft yet, so its stop is the mail's signed one. */
+function PlannedStop(p: { href: string | undefined; words: CalendarWords }): React.JSX.Element | null {
+  if (!useWritable() || p.href === undefined) return null;
+  return <Link href={p.href} className="btn btn-ghost btn-warning min-h-11 self-start" data-testid="day-action-planned-stop">{p.words["publish.veto.ask.action"]}</Link>;
 }
 
 /** The arm for a written or live page, and the one place on this screen that owns a write in flight. */
@@ -287,13 +264,11 @@ function PageDayPanel(p: {
   const writable = useWritable();
   const [state, expect] = useOptimistic<State>(p.state);
   const [busy, startTransition] = useTransition();
-  const [pressed, setPressed] = useState<DayCommand | null>(null);
 
-  function command(asked: DayCommand, draftId: string): void {
-    setPressed(asked);
+  function stop(draftId: string): void {
     startTransition(async () => {
-      expect(COMMAND_TARGET[asked]);
-      const outcome = await ask(asked, draftId);
+      expect(COMMAND_TARGET.stop);
+      const outcome = await ask("stop", draftId);
       say(p.words[outcome.ok ? "draft.answer.veto" : "calendar.answer.refused"], outcome.ok ? "ok" : "bad");
     });
   }
@@ -318,7 +293,7 @@ function PageDayPanel(p: {
         </p>
       ))}
       {pane.next === null || !writable ? null : <p className="grow-0 text-sm" data-testid="day-next">{pane.next}</p>}
-      <DayActions cell={shown} onCommand={command} busy={busy} pressed={busy ? pressed : null} takeDown={stage === null ? null : takeDown} words={p.words} />
+      <DayActions cell={shown} onStop={stop} busy={busy} takeDown={stage === null ? null : takeDown} words={p.words} />
       {pane.why === null ? null : <p className="grow-0 text-sm">{pane.why}</p>}
       {pane.adds === null ? null : <p className="grow-0 text-sm" data-testid="day-adds">{pane.adds}</p>}
       {pane.unread !== null ? (

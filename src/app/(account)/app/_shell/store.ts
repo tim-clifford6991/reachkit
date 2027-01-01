@@ -6,15 +6,15 @@
 //
 // Each fact and whose rows it comes from:
 //
-//   weeks / firstDueOn   §11's weekly measurement — `weeksAlreadyStamped`
-//                        over this site's own Mondays, and `nextDueOn`
+//   lastWeek / firstDueOn §11's weekly measurement — `lastMeasuredWeek`
+//                        and `nextDueOn`
 //   pass                 the newest deep pass's `scans` row
 //   waiting              §9's `in_review` and `needs_attention` drafts
 //   next / hold          `goesLive` and `siteHold`, the one answer every
 //                        screen and mail reads
 //   coming               §9's pages on their way and §7's committed week, less
 //                        the dates a draft or a decided day accounts for
-//   stopped              §6.5 / §11's stop, through `stopCause`
+//   stopped              §6.5 / §11's stop
 //
 // **A site with nothing yet reads empty, and that is the right answer.** A customer who signed in
 // the day they paid has no measured week, no page waiting and no scheduled publish; §4.4's frame
@@ -35,10 +35,9 @@ import { goesLive, waitsItsTurn, withChecks, type GoesLive } from "@/lib/publish
 import { readPublishingSettings } from "@/lib/publish/settings";
 import { enteredReviewAt } from "@/lib/publish/settings/save";
 import { readHold, readNeverClaim, readOverdue, readStop } from "./stop";
-import { nextDueOn } from "@/lib/scan/weekly";
+import { lastMeasuredWeek, nextDueOn } from "@/lib/scan/weekly";
 import { lastPass } from "@/lib/scan/deep/pass-end";
-import { measuredWeeksOf } from "./week-rows";
-import { localDate } from "./format";
+import { localDay as localDate } from "@/lib/config/zone";
 import { pageTitle } from "@/lib/presentation/page-title";
 import type { ComingDay, NextPage, ShellFacts, WaitingPage } from "./model";
 import { spare } from "../_session/demo";
@@ -223,8 +222,8 @@ async function plannedTopics(siteId: string, today: string): Promise<ComingDay[]
 /** The weekly clock's next date. */
 export const readDueOn = cache((site: ShellSite): Promise<Date> => nextDueOn({ siteId: site.siteId, now: clock() }));
 
-/** This site's own Mondays and which of them were measured. */
-export const readMeasuredWeeks = cache((site: ShellSite) => measuredWeeksOf({ site, now: clock() }));
+/** The site's latest measured Monday; `undefined` where it could not be read, since the frame draws on without it. */
+export const readLastWeek = cache((site: ShellSite) => lastMeasuredWeek(site.siteId).catch(spare(undefined)));
 
 /** The site's week of service today, as This Week and the Monday mail count it. */
 export const weekOfService = (site: ShellSite): number => serviceWeek(localDate(site.createdAt, site.timeZone), localDate(clock(), site.timeZone));
@@ -267,8 +266,8 @@ export async function readShellFacts(site: ShellSite): Promise<ShellFacts> {
   // The frame's one clock read, through the seam. The shell draws on every `/app` screen, so a wall
   // clock here would move every signed-in baseline whatever the screen under it did.
   const today = localDate(clock(), site.timeZone);
-  const [weeks, firstDueOn, pass, waits, blog, { when, stopped, hold, overdue }, pages, topics, hasLogo] = await Promise.all([
-    readMeasuredWeeks(site),
+  const [lastWeek, firstDueOn, pass, waits, blog, { when, stopped, hold, overdue }, pages, topics, hasLogo] = await Promise.all([
+    readLastWeek(site),
     readDueOn(site),
     readPass(site),
     readWaiting(site).catch(spare(null)),
@@ -283,7 +282,7 @@ export async function readShellFacts(site: ShellSite): Promise<ShellFacts> {
     domain: site.domain,
     hasLogo,
     timeZone: site.timeZone,
-    weeks,
+    lastWeek,
     week: weekOfService(site),
     firstDueOn,
     pass,

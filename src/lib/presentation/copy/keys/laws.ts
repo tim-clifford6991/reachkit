@@ -11,7 +11,6 @@ import type { CopyPartition } from "../registry.ts";
 export const LAWS_COPY = Object.freeze({
   "stopped.work.line": "We stopped our own work today, so no page was written. Your market didn’t change.",
   "stopped.work.needs-nothing": "Nothing is needed from you. We start again on our own.",
-  "stopped.work.resumes-on": "We expect to start again on {date}.",
   "stopped.work.no-time-promised": "We can’t say yet when we’ll resume.",
   "next-publish.stopped": "We stopped our own work, so no page goes live yet. Nothing is needed from you.",
   "next-publish.scheduled": "Next page goes live {at}",
@@ -34,16 +33,12 @@ export const LAWS_COPY = Object.freeze({
   "next-publish.ready": "Next page, {on}. Ready.",
   "next-publish.topic": "Next page planned for {on}",
   "next-publish.monday-check": "The Monday check on {on} plans the next pages.",
-  // The label that rides with a written page's body wherever it is shown; it declares no slot, so a passed title is ignored.
+  // The label that rides with a written page's body wherever it is shown.
   "generated.page.written": "Written by ReachKit",
   // A written page the customer has saved an edit to credits them.
   "generated.page.edited": "Written by ReachKit · edited by you",
-  // The free report's free-page card (`BUILD.md` §4.1 module 5) renders a
-  // proposed page's title, which is model text and therefore reaches the
-  // screen only through `renderGenerated`, which resolves this key for the
-  // label that must ride with it.
+  // The label that rides with a planned page's proposed title.
   "generated.page.proposed": "proposed by ReachKit · not yet written",
-  "generated.page.offered": "free · written by ReachKit when you ask · {pageTitle}",
   "unmeasured.undeterminable": "We couldn’t check {what} this time.",
   "unmeasured.not-attempted": "We didn’t check {what}, because the check stopped early.",
   "unmeasured.dash": "—",

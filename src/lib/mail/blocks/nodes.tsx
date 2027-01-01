@@ -310,7 +310,7 @@ function arm(block: MailBlock): ReactNode {
     case "pageBody":
       return (
         <PageFrame
-          label={generatedLabel({ pageTitle: block.pageTitle, written: block.written }).label}
+          label={generatedLabel({ written: block.written })}
           markdown={block.markdown}
           address={block.address === undefined ? null : block.address}
           badge={block.badge === undefined ? null : copy(block.badge)}

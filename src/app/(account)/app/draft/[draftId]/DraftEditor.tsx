@@ -9,7 +9,7 @@ import { ArrowLeft, Check, LoaderCircle } from "lucide-react";
 import { askedAt, type FaqEntry } from "@/lib/publish/render/faq";
 import { parseMarkdown } from "@/lib/publish/render/markdown";
 import { fill } from "@/lib/presentation/copy/fill";
-import { formatCount, formatTime } from "../../_shell/format";
+import { formatCount, formatTime } from "@/lib/presentation/format";
 import { PageSkeleton } from "../../_shell/skeletons";
 import { TONE_BADGE } from "../../calendar/stages";
 import { CLAIM_COPY_KEY, CLAIM_TONE } from "./claim";
@@ -18,6 +18,7 @@ import { WARNING_RULES } from "@/lib/generate/rules/types";
 import { goneFact, HeldAlert } from "./HeldAlert";
 import { liveBreaks, type MarkInputs } from "./marks";
 import type { DraftView } from "./model";
+import { SearchResult } from "./ReviewCards";
 import { REFUSED_COPY_KEY } from "./save";
 import type { DraftBuffer } from "./useDraftText";
 import type { DraftWords } from "./words";
@@ -48,16 +49,10 @@ export function DraftEditor(p: {
   const { text, unsaved, refused, savedAt, claim, edit, flush } = draft;
   const { bodyMd } = text;
 
-  /** The title is read too: a page renamed after its business is a break the moment it is typed. */
   const markInputs = useMemo<MarkInputs>(
     () => ({
-      title: draft.title,
-      // The domain's own tokens, never a measured brand (`marks.ts`).
-      businessName: null,
-      domain: view.domain,
       doNotClaim: view.ruleFacts.doNotClaim,
       rivals: view.ruleFacts.rivals,
-      pageType: view.ruleFacts.pageType,
       brief: {
         facts: view.writtenFrom.facts.map((fact) => fact.passage),
         queries: view.ruleFacts.queries,
@@ -65,7 +60,7 @@ export function DraftEditor(p: {
         ...(view.writtenFrom.marketFacts === undefined ? {} : { marketFacts: view.writtenFrom.marketFacts }),
       },
     }),
-    [draft.title, view.domain, view.ruleFacts, view.writtenFrom]
+    [view.ruleFacts, view.writtenFrom]
   );
 
   /** The banner's alone: whether the page publishes is the saved battery's answer. */
@@ -109,25 +104,6 @@ export function DraftEditor(p: {
       ) : null}
       {p.words[CLAIM_COPY_KEY[claim.state]]}
     </span>
-  );
-
-  /** Off the buffer; the domain alone, since a page in review has no path yet. */
-  const searchResult = (
-    <section className="card card-border bg-base-100 min-w-0" data-testid="draft-search-result">
-      <div className="card-body min-w-0 gap-1">
-        <h2 className="eyebrow">{p.words["draft.editor.tab.search"]}</h2>
-        {/* A domain is a value: the box scrolls, it is never cut (`src/ui/type.css`). */}
-        <span className="num min-w-0 max-w-full overflow-x-auto text-xs opacity-70" tabIndex={0}>
-          {view.domain}
-        </span>
-        <p className="text-primary min-w-0 text-lg wrap-anywhere" data-testid="draft-search-title">
-          {draft.title}
-        </p>
-        <p className="min-w-0 text-sm opacity-70 wrap-anywhere" data-testid="draft-search-description">
-          {text.description}
-        </p>
-      </div>
-    </section>
   );
 
   const stateBadge = refused !== null ? (
@@ -223,7 +199,7 @@ export function DraftEditor(p: {
         inputs={markInputs}
         address={view.publisher.url}
         words={p.words}
-        searchResult={searchResult}
+        searchResult={<SearchResult title={draft.title} description={text.description} publisher={view.publisher} words={p.words} />}
       />
       {fields.length === 0 ? null : (
         <section className="flex min-w-0 flex-col gap-2" aria-labelledby={QUESTIONS_ID} data-testid="draft-editor-questions">

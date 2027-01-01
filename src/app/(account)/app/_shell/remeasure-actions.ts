@@ -10,13 +10,14 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { remeasureRefusal, writtenLine } from "./written";
+import { copy } from "@/lib/presentation/copy";
+import { remeasureRefusal } from "./written";
 import { REMEASURE_CATEGORY_FIELD, type RemeasureState } from "./remeasure-shared";
 
 export async function remeasureAction(_previous: RemeasureState, form: FormData): Promise<RemeasureState> {
   const raw = form.get(REMEASURE_CATEGORY_FIELD);
   const category = typeof raw === "string" ? raw.trim() : "";
-  if (category === "") return { answer: "refused", line: writtenLine("setup.remeasure.refused.empty") ?? "" };
+  if (category === "") return { answer: "refused", line: copy("setup.remeasure.refused.empty") };
 
   // A missing session goes to sign-in and a missing zone to its own screen,
   // as every account screen is sent (`requireSetUpAccount`).

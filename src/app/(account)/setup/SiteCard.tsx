@@ -3,8 +3,8 @@
 
 import type React from "react";
 import { useEffect, useId, useRef } from "react";
-import { COUNTRIES, LANGUAGES, SUPPORTED_LOCALES, localeFromKey, localeKey } from "@/lib/locale/locales";
-import { fill } from "@/lib/presentation/copy/fill";
+import { SUPPORTED_LOCALES, localeFromKey, localeKey } from "@/lib/locale/locales";
+import { LocaleOptions } from "@/app/_business/LocaleOptions";
 import { PlaceField } from "@/app/_business/PlaceField";
 import { SiteMark } from "@/ui/SiteMark";
 import { Refused } from "./Refused";
@@ -118,14 +118,7 @@ export function SiteCard(p: {
             onChange={(event) => p.setLocale(event.target.value)}
           >
             {p.locale === UNREAD ? <option value={UNREAD}>{w["setup.locale.unread"]}</option> : null}
-            {SUPPORTED_LOCALES.map((each) => (
-              <option key={localeKey(each)} value={localeKey(each)}>
-                {fill(w["setup.locale.option"], {
-                  country: COUNTRIES[each.country].location,
-                  language: LANGUAGES[each.language].name,
-                })}
-              </option>
-            ))}
+            <LocaleOptions keys={SUPPORTED_LOCALES.map(localeKey)} words={w} />
           </select>
           {p.locale === UNREAD ? null : <p className={NOTE} data-testid="setup-locale-note">{w["setup.locale.note"]}</p>}
         </div>

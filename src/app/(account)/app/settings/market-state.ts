@@ -1,15 +1,5 @@
-// BUILD §4.7 — the shape the market and competitors forms carry between a
-// submit and the answer they get back.
-//
-// A file of its own for the reason `./account-state.ts` is one: a
-// `"use server"` module may export only async functions, so the state, its
-// initial value, the fields' wire names and the two refusal maps cannot
-// live beside the Server Functions that produce them. Both this file's
-// importers — `./change-actions.ts` and the two panels — need all of them.
-//
-// **One state for all four forms.** Website, market, add-a-rival and
-// remove-a-rival answer the same three things: nothing yet, saved, or
-// refused with a line and the value kept.
+// BUILD §4.7 — what the market and competitors forms and their Server Functions share: a `"use server"` module may
+// export only async functions.
 import type { CopyKey } from "@/lib/presentation/copy";
 import type { SaveDomainResult } from "@/lib/market/changes";
 import type { RivalRefusal } from "@/lib/market/setup/rivals";
@@ -23,8 +13,6 @@ export const MARKET_LOCALE_FIELD = "market_locale";
 export const MARKET_PLACE_FIELD = "market_place";
 
 export type MarketChangeState =
-  /** Nothing submitted yet in this render. */
-  | { answer: "idle" }
   /** Written, or already the stored answer. */
   | {
       answer: "saved";
@@ -33,11 +21,8 @@ export type MarketChangeState =
       /** Why nothing had to be measured: it is the answer already in force, or the field was cleared where the market is ReachKit's own. */
       note?: "unchanged" | "cleared";
     }
-  /** Refused, and nothing was written. `value` is what they typed, kept
-   *  intact — `Input`'s contract ("the invalid value stays intact"): a
-   *  customer told a domain is already in the set must not also have to
-   *  retype it. */
-  | { answer: "refused"; lineKey: MarketRefusalKey; value: string };
+  /** Refused, and nothing was written. */
+  | { answer: "refused"; lineKey: MarketRefusalKey };
 
 /** What a press of *Read My Site Again Now* answered. */
 export type ReadAgainState = { answer: "started"; said: string } | { answer: "refused"; line: string };

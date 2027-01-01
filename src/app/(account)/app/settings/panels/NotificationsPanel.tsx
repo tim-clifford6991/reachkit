@@ -22,7 +22,7 @@ import { CARD, CARD_BODY, CARD_LEAD, CARD_TITLE } from "../frame";
 import { useLanding } from "../landing";
 import type { NotificationRow } from "../notifications";
 import { Linked } from "../Linked";
-import { CALENDAR_HREF } from "../../_overview/week";
+import { DESTINATION_HREF } from "../../_shell/destinations";
 import type { SettingsModel } from "../model";
 import type { NotificationsWords } from "../words";
 
@@ -40,7 +40,7 @@ function RowLine(p: { row: NotificationRow; words: NotificationsWords }): React.
       <p className={`flex min-w-0 items-start gap-2 text-sm ${INK}`} data-testid="notification-draft-ready-off">
         <Info size={16} strokeWidth={1.75} aria-hidden className="mt-0.5 shrink-0 text-primary" />
         <span className="min-w-0 wrap-anywhere">
-          <Linked sentence={w["settings.notifications.draft-ready.off"]} word={w["shell.nav.week"]} href={CALENDAR_HREF} />
+          <Linked sentence={w["settings.notifications.draft-ready.off"]} word={w["shell.nav.week"]} href={DESTINATION_HREF.calendar} />
         </span>
       </p>
     );

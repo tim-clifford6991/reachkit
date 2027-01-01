@@ -5,6 +5,7 @@
 // Footer links are the caller's: each carries a token only it can sign. A page and an opportunity
 // are named by their search: titles are model text, which mails keep out (§8).
 import { MAIL_PACE_WEEKS } from "@/lib/config/constants";
+import { formatCount } from "@/lib/presentation/format";
 import { env } from "@/lib/config/env";
 import { measured, unmeasured, type Measured } from "@/lib/measure/measured";
 import type { Tile } from "@/lib/measure/results";
@@ -13,7 +14,7 @@ import { copy, type CopyKey } from "@/lib/presentation/copy";
 import { HELD_COPY_KEY, type SiteHold } from "@/lib/presentation/stopped";
 import { feedAddress, pasteLink } from "@/lib/site-profile/blog-link";
 import type { weekSupply } from "@/lib/opportunities";
-import { formatCount, formatMailDayMonth, formatMailWeekday } from "../../blocks/format";
+import { formatMailDayMonth, formatMailWeekday } from "../../blocks/format";
 import type { CopyVars, ListRow, MailBlock, StatRow } from "../../blocks/types";
 
 const ACTION = "mail.weekly.action" satisfies CopyKey;
@@ -54,7 +55,7 @@ type WeekSupply = NonNullable<Awaited<ReturnType<typeof weekSupply>>>;
 const NEXT_EMPTY = { measuring: "mail.weekly.next.measuring", exhausted: "mail.weekly.next.exhausted", short: "mail.weekly.next.short", shortOne: "mail.weekly.next.short.one", unmeasured: "mail.weekly.next.unmeasured" } as const satisfies Record<string, CopyKey>;
 const NEXT_ITEM = "mail.weekly.next.item" satisfies CopyKey;
 const NEXT_WHY = "mail.weekly.next.why" satisfies CopyKey;
-const NEXT_STOP = "mail.weekly.next.stop" satisfies CopyKey;
+const NEXT_STOP = "publish.veto.ask.action" satisfies CopyKey;
 const NEXT_EDIT = "mail.weekly.next.edit" satisfies CopyKey;
 const NEXT_ALL = "mail.weekly.next.all" satisfies CopyKey;
 const NEXT_FEW = { one: "mail.weekly.next.few.one", many: "mail.weekly.next.few" } as const satisfies Record<string, CopyKey>;

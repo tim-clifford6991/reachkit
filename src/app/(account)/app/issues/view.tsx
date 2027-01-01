@@ -5,7 +5,7 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { ArrowLeft, Check } from "lucide-react";
 import { copy } from "@/lib/presentation/copy";
-import { formatCount } from "../_overview/present";
+import { formatCount } from "@/lib/presentation/format";
 import { Failed } from "../_shell/Part";
 import { partWords } from "../_shell/words";
 import { FixList } from "./FixList";

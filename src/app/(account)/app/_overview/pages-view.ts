@@ -8,7 +8,7 @@ import type { Label } from "@/lib/opportunities/verdicts/types";
 import type { PageResult, Tile, TileKey, TileWeek } from "@/lib/measure/results";
 import { besideWords, lineWords, reasonWords, type Said } from "@/lib/measure/results-words";
 import type { GrowthWeek } from "@/ui/charts/GrowthLine";
-import { formatCount, formatDayMonth, formatShortDay } from "../_shell/format";
+import { formatCount, formatDayMonth, formatShortDay } from "@/lib/presentation/format";
 import type { AiMark } from "./ai-mark";
 import type { AiQuestionRow } from "./ai-pages";
 import type { PageColumn } from "./frame";

@@ -16,7 +16,7 @@ import { readPublished } from "../_overview/content-provider";
 import { readUnderstanding } from "../_overview/understanding-provider";
 import { requireSetUpAccount } from "../_session/account";
 import { spare } from "../_session/demo";
-import { formatDate, formatShortDay, formatTime } from "../_shell/format";
+import { formatDate, formatShortDay, formatTime } from "@/lib/presentation/format";
 import { Part } from "../_shell/Part";
 import { readHasLogo, readPublishNext } from "../_shell/provider";
 import { CardSkeleton } from "../_shell/skeletons";

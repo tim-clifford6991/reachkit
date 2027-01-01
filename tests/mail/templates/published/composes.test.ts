@@ -16,7 +16,8 @@ import { describe, expect, it } from "vitest";
 import type { PublishedTelling } from "@/lib/publish/verify/telling";
 
 const { COPY } = await import("@/lib/presentation/copy");
-const { buildPublished, formatCheckedAt } = await import("@/lib/mail/templates/published");
+const { buildPublished } = await import("@/lib/mail/templates/published");
+const { formatDateTime } = await import("@/lib/presentation/format");
 const { composeMail } = await import("@/lib/mail/shell/compose");
 const { renderBlocksText } = await import("@/lib/mail/blocks/text");
 const { renderBlocksHtml } = await import("../../blocks/html");
@@ -48,7 +49,7 @@ const FOUND: PublishedTelling = {
   copy: "mail.published.verified",
 };
 
-const STAMP = formatCheckedAt(CHECKED_AT, ZONE);
+const STAMP = formatDateTime(CHECKED_AT, ZONE);
 
 describe("issue #457 — the found arm composes once its paragraph is written", () => {
   const mail = () => buildPublished({ telling: FOUND, timeZone: ZONE });

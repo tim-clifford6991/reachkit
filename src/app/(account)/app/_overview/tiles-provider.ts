@@ -3,7 +3,6 @@
 import { cache } from "react";
 import { weekStartFor } from "@/lib/scan/weekly/week";
 import { requireSetUpAccount } from "../_session/account";
-import { readAnswers } from "./answers-provider";
 import { readPublished } from "./content-provider";
 import { aiQuestionsOf, type AiQuestions } from "./ai-pages";
 import { buildTiles, type TilesView } from "./tiles-build";
@@ -16,7 +15,7 @@ export type AccountTiles = TilesView & { questions: AiQuestions | null; googleRe
 export const readTiles = cache(async function readTiles(): Promise<AccountTiles | null> {
   const account = await requireSetUpAccount();
   try {
-    const [published, answers] = await Promise.all([readPublished(), readAnswers().catch(spare(null))]);
+    const published = await readPublished();
     if (published.pages === null) return null;
     const week = weekStartFor({ at: published.now, zone: account.timeZone });
     // Imported at the call: the stores resolve `@/lib/db`.
@@ -31,7 +30,6 @@ export const readTiles = cache(async function readTiles(): Promise<AccountTiles 
       passes: stored.passes,
       rows: stored.pages,
       visits,
-      pageQuestions: answers?.pageQuestions ?? [],
       domain: account.domain,
       gsc: stored.gsc,
       week,

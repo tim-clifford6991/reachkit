@@ -4,6 +4,7 @@
 // `could_not_confirm`, which would read "none failed". A condition of the site is its own block
 // with its own date, never a fifth check row.
 import type { CopyKey } from "@/lib/presentation/copy";
+import { formatDateTime } from "@/lib/presentation/format";
 import type { PublishedTelling } from "@/lib/publish/verify/telling";
 import { CHECK_IDS, type CheckId } from "@/lib/publish/verify/checks";
 import type { SiteConditionKind, VerifyChecks, VerifyOutcome } from "@/lib/publish/types";
@@ -48,22 +49,6 @@ const SITE_CONDITION_LINE: Readonly<Record<SiteConditionKind, CopyKey>> = Object
   robots_blocks_site: "mail.published.site_condition.robots_blocks_site",
 });
 
-/** The shell's US-English `SHELL_LOCALE`, restated since `src/lib` never imports `src/app`. */
-const MAIL_LOCALE = "en-US";
-
-/** When the check ran, in the customer's zone, with the zone named so nobody has to guess. */
-export function formatCheckedAt(at: Date, timeZone: string): string {
-  return new Intl.DateTimeFormat(MAIL_LOCALE, {
-    timeZone,
-    year: "numeric",
-    month: "short",
-    day: "numeric",
-    hour: "numeric",
-    minute: "2-digit",
-    timeZoneName: "short",
-  }).format(at);
-}
-
 /** A check that could not run has no row: there is nothing in it to tell the customer. */
 function checkRows(checks: VerifyChecks): ListRow[] {
   return CHECK_IDS.flatMap((id) => {
@@ -95,7 +80,7 @@ export function buildPublished(a: {
   page?: PublishedPage;
 }): PublishedMail {
   const { telling } = a;
-  const checkedAt = formatCheckedAt(telling.result.checkedAt, a.timeZone);
+  const checkedAt = formatDateTime(telling.result.checkedAt, a.timeZone);
   const found = telling.result.outcome === "found";
   const opens = telling.opens ?? telling.liveUrl;
   // A "No" on an address we run is ours to fix, so no notice beside it asks the customer to.
@@ -126,7 +111,7 @@ export function buildPublished(a: {
     blocks.push({
       block: "notice",
       text: SITE_CONDITION_LINE[telling.siteCondition.kind],
-      vars: { foundAt: formatCheckedAt(telling.siteCondition.foundAt, a.timeZone) },
+      vars: { foundAt: formatDateTime(telling.siteCondition.foundAt, a.timeZone) },
     });
   }
   // The one button, after the evidence.

@@ -17,7 +17,7 @@ export type DayWords = ReturnType<typeof dayWords>;
 export const calendarWords = () =>
   wordsOf([
     ...SOURCES_KEYS, ...DAY_KEYS, ...ACTION_KEYS, ...STOP_KEYS, "calendar.spares.title", "calendar.spares.note", "calendar.pages.link",
-    "calendar.day.held-for-fix.link", "calendar.week.next", "draft.back", "calendar.pane.search.heading", "calendar.week.stop",
+    "calendar.week.next", "draft.back", "calendar.pane.search.heading",
     "draft.answer.veto", "calendar.answer.refused", "calendar.pane.body.label",
     "calendar.pane.why.heading", "calendar.pane.research.heading",
   ]);

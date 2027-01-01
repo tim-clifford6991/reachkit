@@ -1,18 +1,11 @@
 // src/lib/locale/language/en.ts — English (SPEC §6). The US English words and templates.
 import { TITLE } from "@/lib/config/constants";
 import { EN_PROMPTS } from "./prompts/en";
+import { clean, lowerFirst } from "./text";
 import type { LanguagePack } from "./types";
 
 function sentenceCase(text: string): string {
   return text.charAt(0).toUpperCase() + text.slice(1);
-}
-
-function lowerFirst(text: string): string {
-  return /^[A-Z][a-z]/.test(text) ? text[0]!.toLowerCase() + text.slice(1) : text;
-}
-
-function clean(text: string): string {
-  return text.replace(/\s+/g, " ").trim().replace(/[.?!]+$/, "");
 }
 
 /** Whether the thing asked about, before its "for …" or "in …", is more than one: "ai tools for shops", not "service for shops". */
@@ -72,7 +65,6 @@ export const EN: LanguagePack = {
     homeSection: "(?:for )?(?:homeowners?|households?|consumers?|individuals?)(?: customers?)?|(?:residential|domestic)(?: [\\p{L}\\d]+)*",
     tradeBuyers: "business(?:es)?|b2b|saas|trade (?:customers?|accounts?|buyers?|prices?)|wholesale|offices?|workplaces?|companies|firms|commercial|corporate|agencies|startups?|founders?|teams|retailers|for (?:restaurants|cafes|cafés|hotels|landlords|schools)",
     homeBuyers: "homes?(?! (?:services?|care|improvement|builders?|office))|homeowners?|households?|consumers?|residential|domestic|famil(?:y|ies)|individuals",
-    agency: "agency|agencies|consultants?|consultancy|consultancies|consulting|services|service providers?|companies|firms?",
     wordSense: "synonyms?|antonyms?|another word|other words?|word for|words?|meaning|define|definition|pronounce|pronunciation|thesaurus|dictionary|crossword",
     appended: "and|plus|including|but|or|instead",
     addedOn: "also|too|instead|not just|not only|rather than|more than",

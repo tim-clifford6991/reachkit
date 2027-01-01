@@ -10,7 +10,7 @@ import { NO_CHECKS, type RecordedChecks } from "@/lib/generate/rules/types";
 import { sameFaq } from "@/lib/publish/render/faq";
 import { fill } from "@/lib/presentation/copy/fill";
 import { say } from "../../../../_toast/say";
-import { formatTime } from "../../_shell/format";
+import { formatTime } from "@/lib/presentation/format";
 import { claimAfterSave } from "./claim";
 import type { ClaimState, DraftView } from "./model";
 import { draftStore, REFUSED_COPY_KEY, type SaveBody, type SavedCheck, type SaveRefusal } from "./save";

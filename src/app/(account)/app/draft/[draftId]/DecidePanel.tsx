@@ -1,5 +1,5 @@
 // SPEC §7 — a page's rail: when the page goes live on its own, Edit and Stop (or, on a page that
-// needs the customer, Edit and Skip), what Stop does, the page's day and the copy-out buttons.
+// needs the customer, the same two), what Stop does, the page's day and the copy-out buttons.
 // Only a page that waits for its customer's press has a solid primary, *Put This Page Live*; every other goes live on its own.
 //
 // Below `md` the controls and Stop's line are a bar at the foot (`SHAPE.foot`): one set of buttons
@@ -11,8 +11,10 @@
 import type React from "react";
 import { CircleCheck, CircleStop, Clock4, Pencil } from "lucide-react";
 import { fill } from "@/lib/presentation/copy/fill";
+import type { FaqEntry } from "@/lib/publish/render/faq";
 import { HELD_COPY_KEY } from "@/lib/presentation/stopped";
-import { formatDateTime, formatShortDay, formatTime, localDate } from "../../_shell/format";
+import { formatDateTime, formatShortDay, formatTime } from "@/lib/presentation/format";
+import { localDay as localDate } from "@/lib/config/zone";
 import { draftActionsFor, type DraftCommand } from "./actions";
 import { CopyOut } from "./CopyOut";
 import { useWritable } from "../../_shell/writable";
@@ -105,6 +107,7 @@ export function DecidePanel(p: {
   pressed: DraftCommand | null;
   /** The body as it now stands, for the copy-out buttons. */
   bodyMd: string;
+  faq: readonly FaqEntry[];
   onEdit: () => void;
   onCommand: (command: DraftCommand) => void;
   words: DraftWords;
@@ -117,7 +120,8 @@ export function DecidePanel(p: {
    *  pressed the controls leave and so does it. */
   const counting = publishesAt !== null && actions.length > 0;
 
-  const stops = actions.some((action) => action.kind === "command" && action.command === "veto");
+  // A page that needs its customer has no day to lose, so what Stop does is said in review alone.
+  const stops = p.state === "in_review" && actions.some((action) => action.kind === "command" && action.command === "stop");
 
   return (
     <aside
@@ -173,7 +177,7 @@ export function DecidePanel(p: {
                     type="button"
                     className={`btn min-h-11 ${action.command === "putLive" ? "btn-primary" : "btn-ghost btn-warning border-warning/30"}`}
                     data-testid={`draft-action-${action.key}`}
-                    aria-describedby={action.command === "veto" ? STOP_NOTE_ID : undefined}
+                    aria-describedby={stops && action.command === "stop" ? STOP_NOTE_ID : undefined}
                     disabled={p.deciding}
                     onClick={() => p.onCommand(action.command)}
                   >
@@ -210,7 +214,7 @@ export function DecidePanel(p: {
 
         {/* Copy-out is always here — for a draft and a published page alike: the words are theirs,
             for any destination. */}
-        <CopyOut bodyMd={p.bodyMd} words={p.words} />
+        <CopyOut bodyMd={p.bodyMd} faq={p.faq} words={p.words} />
       </div>
     </aside>
   );

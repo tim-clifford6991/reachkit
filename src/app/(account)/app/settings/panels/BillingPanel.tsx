@@ -175,9 +175,7 @@ export function BillingPanel(p: { billing: BillingSummary; restarted?: boolean; 
                 <span className="flex min-w-0" data-testid="action-invoices">{manage}</span>
               </>
             ) : (
-              <span className="flex min-w-0" data-testid="action-cancel">
-                <span className="flex min-w-0" data-testid="action-invoices">{manage}</span>
-              </span>
+              <span className="flex min-w-0" data-testid="action-invoices">{manage}</span>
             )}
           </span>
         </div>

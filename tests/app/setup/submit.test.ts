@@ -4,7 +4,6 @@ import type { SetupProgressState, SetupStore, SetupSubmission } from "@/app/(acc
 import { HostnameTakenError } from "@/lib/publish/destinations/hosted/label";
 import { setBillingStore } from "../../stores";
 
-const PAID_AT = new Date(Date.UTC(2026, 8, 5, 9, 30, 0));
 const SITE = "site-1";
 const USER = "user-1";
 
@@ -35,7 +34,6 @@ function storeOf(
     readProgress: async (): Promise<SetupProgressState> => ({
       complete: false,
       siteId: SITE,
-      paidAt: PAID_AT,
     }),
     commitSetup: async (a) => {
       recorder.committed.push(a);
@@ -88,7 +86,7 @@ it("a name chosen in an earlier setup stands for the same website, and not for a
 describe('REQ-025 c4 — "when they return to it, then they are not asked the three decisions again"', () => {
   it("a second submit refuses with already_complete and starts no second pass", async () => {
     const { store, recorder } = storeOf({
-      readProgress: async () => ({ complete: true, siteId: SITE, completedAt: PAID_AT }),
+      readProgress: async () => ({ complete: true, siteId: SITE }),
     });
     const result = await completeSetup(store, { userId: USER, submission: SUBMISSION });
     expect(result).toEqual({ ok: false, refused: "already_complete" });
@@ -189,7 +187,7 @@ describe("the completion is committed before the pass is enqueued", () => {
 describe("siteId is never read from the request body", () => {
   it("the site written to is the one the store resolved from the account, not one the caller named", async () => {
     const { store, recorder } = storeOf({
-      readProgress: async () => ({ complete: false, siteId: "the-real-site", paidAt: PAID_AT }),
+      readProgress: async () => ({ complete: false, siteId: "the-real-site" }),
     });
     await completeSetup(store, {
       userId: USER,

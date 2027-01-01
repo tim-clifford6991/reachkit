@@ -54,9 +54,6 @@ export const MAIL_COPY = Object.freeze({
   "mail.optout.label": "Opt out of all follow-up mail",
 
   // Lead capture, the giveaway page and the nurture sequence (`BUILD.md` §4.2).
-  // The four `mail.firstPageUnavailable.<cause>` keys are named for the four `FirstPageFailure`
-  // members: `FIRST_PAGE_UNAVAILABLE_COPY` (`src/lib/mail/leads/giveaway.ts`) is a `Record` over
-  // that union, so a cause with no key of its own is a compile error.
 
   // BUILD §4.3's setup reminder; the last three ask a stamped founder who is not live to connect.
   "mail.setupReminder.subject": "Finish setup for your first page",
@@ -207,7 +204,6 @@ export const MAIL_COPY = Object.freeze({
   "mail.weekly.next.day.new.today": "{day} · New page · goes live today, {time}",
   "mail.weekly.next.day.new": "{day} · New page · goes live {date}, {time}",
   "mail.weekly.next.why": "Why: {reason}",
-  "mail.weekly.next.stop": "Stop This Page",
   "mail.weekly.next.edit": "Edit",
   "mail.weekly.next.all": "See All {n} in This Week",
   "mail.weekly.calm": "Nothing needs you this week.",
@@ -281,7 +277,6 @@ export const MAIL_COPY = Object.freeze({
   "mail.draftReady.fact.nobody": "nobody",
   "mail.draftReady.subject": "Your next page is ready",
   "mail.draftReady.first.subject": "Your first page is ready",
-  "mail.draftReady.stopAction": "Stop This Page",
 
   // BUILD §12's `published` mail.
   // **Three lines for three outcomes, and the last two must stay two.** `mail.published.not_found`
@@ -379,9 +374,8 @@ export const MAIL_COPY = Object.freeze({
   // decides whether to look now, and the body is where the occasions differ.
   "mail.ops.spend-ceiling.subject": "Spend alert",
   "mail.ops.spend-ceiling.heading": "Spend Ceiling",
-  /** Reached the ceiling: free scanning is refused for the rest of the UTC
-   *  day and paid passes are holding. */
-  "mail.ops.spend-ceiling.reached": "Today’s spend has reached the daily ceiling. Free scanning is refused for the rest of the UTC day; paid passes are holding.",
+  /** Reached the ceiling: free pages are refused for the rest of the UTC day. */
+  "mail.ops.spend-ceiling.reached": "Today’s spend has reached the daily ceiling. Free pages are refused for the rest of the UTC day; paid passes are holding.",
   /** One site reached `CAPS.DAILY_SITE_C`, its own share of the day. The opposite news to `reached`:
    * the product is still serving everybody else, and the fact row names which site. */
   "mail.ops.spend-ceiling.site-reached": "One site has reached its own daily cap. Its paid calls are refused for the rest of the UTC day; every other site is unaffected and the product’s own ceiling is untouched.",

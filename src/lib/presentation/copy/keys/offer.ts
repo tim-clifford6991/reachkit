@@ -120,18 +120,15 @@ export const OFFER_COPY = Object.freeze({
   "pricing.faq.sites.a": "Each plan covers one website and up to {weekPages} new pages a week.",
   "mail.offer.price": "{price} a month, not {listPrice}, if you start by {endsOn}",
   "mail.offer.plain": "{price} a month, everything included",
-  // The launch's three deadline mails; `{endsAt}` is `mail.deadline.endsAt`.
+  // The launch's two deadline mails; `{endsAt}` is `mail.deadline.endsAt`.
   "mail.deadline.endsAt": "{endsOn}, 23:59 UTC",
   // The inbox line of the three-days and last-day mails.
   "mail.deadline.preheader": "Ends {endsAt}.",
-  "mail.deadline.open.subject": "{price}, not {listPrice}, until {endsOn}",
-  "mail.deadline.open.body.1": "We write up to {weekPages} new pages a week for {domain} and put them live.",
   "mail.deadline.three.subject": "3 days left for {price}",
   "mail.deadline.three.body.2": "After that it is {listPrice} a month. Start now and save {yearSaving} every year you stay.",
   "mail.deadline.last.subject": "{price} a month ends {endsOn}",
   "mail.deadline.last.body.1": "{endsOn} is the last day to get {price} a month for {domain}.",
   "mail.deadline.last.body.2": "After that it is {listPrice} a month. That is {saving} more, every month you stay.",
-  "mail.deadline.open.heading": "Lock In {price} a Month",
   "mail.deadline.three.heading": "{days} Days Left for {price}",
   "mail.deadline.last.heading": "{price} a Month Ends {endsOn}",
   // A Checkout from the lead's report was opened or expired and not paid; it names the domain, never who opened it.

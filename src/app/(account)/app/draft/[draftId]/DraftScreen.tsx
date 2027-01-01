@@ -12,9 +12,9 @@ import { parseAsString, useQueryState } from "nuqs";
 import { ArrowLeft } from "lucide-react";
 import { fill } from "@/lib/presentation/copy/fill";
 import { say } from "../../../../_toast/say";
-import { formatDate } from "../../_shell/format";
+import { formatDate } from "@/lib/presentation/format";
 import { useWritable } from "../../_shell/writable";
-import { COMMAND_TARGET, publishing } from "../../calendar/publishing";
+import { ask, COMMAND_TARGET } from "../../calendar/publishing";
 import type { SourcesModel } from "../../calendar/week-screen";
 import type { DraftCommand } from "./actions";
 import { DayTimeline, DecidePanel, daySteps } from "./DecidePanel";
@@ -30,15 +30,6 @@ import { PublishedPageView } from "./PublishedPageView";
 import { SHAPE } from "./shape";
 import { sameText, useDraftText } from "./useDraftText";
 import type { DraftWords } from "./words";
-
-/** The writes this screen can ask for. All are §9 edges and go to the
- *  state machine through the seam. */
-function ask(
-  command: DraftCommand,
-  draftId: string,
-): ReturnType<typeof publishing.veto> {
-  return publishing[command]({ draftId });
-}
 
 export function DraftScreen(p: {
   view: DraftView;
@@ -176,6 +167,7 @@ export function DraftScreen(p: {
             deciding={deciding}
             pressed={deciding ? pressed : null}
             bodyMd={bodyMd}
+            faq={draft.text.faq}
             onEdit={openEditor}
             onCommand={decide}
             words={p.words}

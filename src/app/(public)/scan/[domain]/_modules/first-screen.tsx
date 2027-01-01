@@ -131,7 +131,7 @@ export function FirstScreen(p: {
           <ScoreStrip verdict={report.verdict} {...(p.rescored === undefined ? {} : { rescored: p.rescored })} counts={<BuyerCounts ai={p.shown.aiAnswers} presence={p.shown.presence} />} />
           <div className="col-span-full grid min-w-0 gap-5 md:grid-cols-2 md:[grid-template-areas:'page_price'_'list_list'_'tiles_tiles'] xl:grid-cols-[minmax(0,1fr)_minmax(0,1.35fr)_minmax(0,23rem)] xl:[grid-template-areas:'page_list_price'_'tiles_tiles_price']">
             <div className="min-w-0 md:[grid-area:page]">
-              {written === null ? <FreePageAsk domain={domain} /> : <FreePageCard section={written.section} scanId={report.scanId} domain={report.domain} written={written.page} />}
+              {written === null ? <FreePageAsk domain={domain} /> : <FreePageCard section={written.section} domain={report.domain} written={written.page} />}
             </div>
             <div className="min-w-0 md:[grid-area:list]">
               <MissingPagesList pages={p.missing ?? []} freeSearch={written?.section.target.keyword ?? null} />

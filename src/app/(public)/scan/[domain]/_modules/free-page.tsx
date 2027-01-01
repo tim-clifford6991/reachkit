@@ -7,6 +7,7 @@ import type React from "react";
 import { Link } from "lucide-react";
 import { FIRST_PAGE_ANCHOR } from "../_problems/cards";
 import { copy, type CopyKey } from "@/lib/presentation/copy";
+import { formatCount } from "@/lib/presentation/format";
 import { fromStored, renderGenerated } from "@/lib/presentation/generated";
 import { firstLinesOf, type FirstLine } from "@/lib/presentation/first-lines";
 import { hostFor } from "@/lib/publish/destinations/hosted/label";
@@ -71,24 +72,16 @@ function FirstLines(p: { address: string; title: string; lines: FirstLine[]; lab
 
 export function FreePageCard(p: {
   section: FreePageSection;
-  scanId: string;
   domain: string;
   written: WrittenPage;
 }): React.JSX.Element {
   const { section } = p;
   // The free page is a draft the writer stored on the scan; its text is model text.
-  const written = {
-    state: "written" as const,
-    pageId: p.scanId,
-    title: fromStored("drafts.title", p.written.title),
-    slug: section.slug,
-    body: fromStored("drafts.body", p.written.markdown),
-  };
-  const title = renderGenerated(written.title, written);
-  const slug = renderGenerated(section.slug, written);
+  const title = renderGenerated(fromStored(p.written.title), { written: true });
+  const slug = renderGenerated(section.slug, { written: true });
   // The hosted address the page would go live at, never a path on their own domain (SPEC §5).
   const address = `${hostFor({ label: null, domain: p.domain })}/${slug.text}`;
-  const body = renderGenerated(written.body, written);
+  const body = renderGenerated(fromStored(p.written.markdown), { written: true });
 
   return (
     <section id={FIRST_PAGE_ANCHOR} aria-labelledby="first-page-h" className="card ring-success/40 bg-(--ok-bg) ring-1" data-testid="report-first-page">
@@ -107,7 +100,7 @@ export function FreePageCard(p: {
           <Row label={copy("free-page.row.target")}>
             <Num phrase>{`“${section.target.keyword}”`}</Num>
           </Row>
-          <Row label={copy("free-page.row.searched")}>{copy("free-page.searched.value", { volume: section.target.volume.toLocaleString("en-US") })}</Row>
+          <Row label={copy("free-page.row.searched")}>{copy("free-page.searched.value", { volume: formatCount(section.target.volume) })}</Row>
           <Row label={copy("free-page.row.beats")}>
             {section.beats === null ? <span>{copy("place.report.first-page.rival")}</span> : <Num>{section.beats}</Num>}
           </Row>

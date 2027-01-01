@@ -30,11 +30,7 @@ export async function readPublishedPages(siteId: string, at: Date = new Date()):
     const title = listedName(stored, row.live_url);
     if (Number.isNaN(publishedAt.getTime()) || title === "") continue;
     // Model-written, so it is listed only with its label.
-    const generated = fromStored("drafts.title", stored);
-    const written =
-      stored === ""
-        ? null
-        : renderGenerated(generated, { state: "written", pageId: row.id, title: generated, edited: typeof row.drafts?.first_edited_at === "string" });
+    const written = stored === "" ? null : renderGenerated(fromStored(stored), { written: true, edited: typeof row.drafts?.first_edited_at === "string" });
     const ladder = ladders.get(row.id);
     pages.push({
       id: row.id,

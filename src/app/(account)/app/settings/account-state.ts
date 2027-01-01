@@ -1,11 +1,5 @@
-// BUILD §4.7 — the shape the account card's email-change form carries
-// between a submit and the answer it gets back.
-//
-// A file of its own for the reason `src/app/(public)/signin/state.ts` is
-// one: a `"use server"` module may export only async functions, so the
-// state, its initial value and the field's wire name cannot live beside the
-// Server Function that produces them. Both this file's importers — the
-// action and the panel — need all three.
+// BUILD §4.7 — what the account card's email-change form and its Server Function share: a `"use server"` module may
+// export only async functions.
 
 /** The native `name` on the one field. Internal, not a sentence: it is a wire name a browser puts
  * in `FormData`, which is why `Input` takes a `name` prop at all. */
@@ -20,23 +14,3 @@ export type EmailChangeRefusal =
   | "setup.connect.send.limited"
   | "settings.account.email-change-unavailable";
 
-export type EmailChangeState =
-  /** Nothing submitted yet in this render. */
-  | { answer: "idle" }
-  /** The link is out. The card does not say so in a line of its own: the
-   *  read that follows shows the address awaiting confirmation and when it
-   *  lapses, which is the same fact stated where the customer will look for
-   *  it again tomorrow. */
-  | { answer: "sent" }
-  /** Refused. `value` is what they typed, kept intact — `Input`'s contract ("the invalid value stays
-   * intact"): a customer told "that address already belongs to an account" must not also have to
-   * retype it. */
-  | { answer: "refused"; lineKey: EmailChangeRefusal; value: string };
-
-export const EMAIL_CHANGE_INITIAL: EmailChangeState = { answer: "idle" };
-
-/** The written line a state owes, or `null`. `idle` and `sent` own no
- *  sentence, which is a decision and not an omission — see `sent` above. */
-export function refusalKeyOf(state: EmailChangeState): EmailChangeRefusal | null {
-  return state.answer === "refused" ? state.lineKey : null;
-}

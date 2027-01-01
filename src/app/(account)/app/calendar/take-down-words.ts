@@ -3,7 +3,7 @@
 import type { Words } from "@/lib/presentation/copy/fill";
 import type { ControlWords } from "./TakeDown";
 
-const STOP = { action: "draft.action.veto", done: "draft.stop.done", refused: "draft.stop.refused" } as const;
+const STOP = { action: "publish.veto.ask.action", done: "draft.stop.done", refused: "draft.stop.refused" } as const;
 const PUT_BACK = { action: "draft.action.put-back", done: "draft.put-back.done", refused: "draft.put-back.refused", claimed: "draft.put-back.claimed" } as const;
 export const STOP_KEYS = Object.values(STOP);
 export const PUT_BACK_KEYS = Object.values(PUT_BACK);

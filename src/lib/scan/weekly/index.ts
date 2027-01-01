@@ -9,8 +9,7 @@ export type { UnmeasuredPart } from "./account";
 export { accountForWeek, nextDueOn } from "./account";
 export { windowWeeks } from "./movement";
 export { weekKey, weekStartFor } from "./week";
-// The shell's "Week n" counts through `weeksAlreadyStamped`, so "a week was measured" has one meaning and one spelling (`weekKey`).
-export { weeksAlreadyStamped } from "./store";
+export { lastMeasuredWeek } from "./store";
 // Overview's series is a window of weeks: `readWeekScans` reads the trailing window in one round trip.
 export type { WeekReport } from "./store";
 export { readWeekScans } from "./store";

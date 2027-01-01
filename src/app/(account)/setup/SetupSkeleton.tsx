@@ -8,7 +8,7 @@
 import type React from "react";
 import { Surface } from "@/ui/layout";
 import { Box, Waiting } from "../app/_shell/skeletons";
-import { BAR, BAR_INNER, BODY, FRAME, QUESTION, QUESTION_HEAD, REGION, SETUP_ARMS } from "./frame";
+import { BAR, BAR_INNER, BODY, FRAME, QUESTION, QUESTION_HEAD, SETUP_ARMS } from "./frame";
 import { SetupHeader } from "./SetupHeader";
 import { headerWords } from "./words";
 
@@ -18,7 +18,7 @@ export function SetupSkeleton(): React.JSX.Element {
       <SetupHeader step={null} words={headerWords()} />
       <Surface arms={SETUP_ARMS}>
         <div className={BODY}>
-          <div className={QUESTION} data-frame={REGION.columns}>
+          <div className={QUESTION}>
             <div className={QUESTION_HEAD}>
               <Box className="h-5 w-40" />
               <Box className="h-15 w-full sm:h-10" />
@@ -31,7 +31,7 @@ export function SetupSkeleton(): React.JSX.Element {
       </Surface>
 
       <footer className={BAR}>
-        <div className={BAR_INNER} data-frame={REGION.bar}>
+        <div className={BAR_INNER}>
           <Box className="ms-auto h-11 w-50" />
         </div>
       </footer>

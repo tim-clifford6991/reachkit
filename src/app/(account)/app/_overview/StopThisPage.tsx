@@ -1,24 +1,5 @@
-// SPEC §4 — "Stop this page", and the words it answers in.
-//
-// Two rules meet on this one button:
-//
-//   · **"Every action answers."** Stop confirms or refuses in words on
-//     screen. There is no optimistic arm: the line is set from what the
-//     machine answered, and while the call is in flight the control says so
-//     by being busy rather than by claiming a result.
-//   · **"Screens and mail say *Stop this page*."** "Veto" is the internal
-//     word and the name of the mechanism, and it is not printed here.
-//
-// **It writes through the one seam.** `publishing.veto` is the calendar's
-// declared machine (`calendar/publishing.ts`), which is the only path from a
-// click to §9's `transition()`. This screen holds no second copy of the
-// rule, checks no ownership of its own — the Server Function does, keyed on
-// `(id, site_id)` — and decides nothing about which states may be stopped.
-//
-// **A stop changes the screen**, and the Server Function revalidates `/app`
-// once the machine confirms: the card leaves, the head falls back to the
-// series' own line and the week strip loses its review day. Nothing here
-// mutates a model in place, and nothing is set before the answer arrives.
+// SPEC §4 — *Stop This Page* on Overview. Nothing is set before the answer arrives: the line says what the engine answered,
+// and the screen is read again on a stop, so the card leaves.
 "use client";
 
 import type React from "react";
@@ -38,9 +19,6 @@ export function StopThisPage(p: { draftId: string; words: StopWords }): React.JS
   if (!useWritable()) return null;
 
   const stop = (): void => {
-    // The Server Function revalidates `/app` on a stop, so the screen that
-    // comes back no longer holds this card. Nothing is set optimistically:
-    // the line below is whatever the machine answered.
     startTransition(async () => {
       setAnswer((await stopPage(p.draftId).catch(() => false)) ? "stopped" : "refused");
     });
@@ -60,7 +38,7 @@ export function StopThisPage(p: { draftId: string; words: StopWords }): React.JS
         ) : (
           <CircleStop size={20} strokeWidth={1.75} aria-hidden />
         )}
-        {p.words["overview.waiting.stop"]}
+        {p.words["publish.veto.ask.action"]}
       </button>
       {/* Always mounted so screen readers announce the answer when it arrives. */}
       <p

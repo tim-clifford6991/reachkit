@@ -567,19 +567,16 @@ describe("Start → Checkout → webhook → magic link → /setup (JN-002 steps
   it("step 2 — and where they land is the gate's decision, not the route's", async () => {
     await untilTheAccountIsOpen();
     const siteId = accounts.sites[0]?.id as string;
-    const unfinished = { complete: false as const, siteId, paidAt: new Date() };
+    const unfinished = { complete: false as const, siteId };
 
     // Setup unfinished: everything not on the way out goes to /setup, and
-    // setup's own screens and endpoints are let through.
+    // setup's own screens are let through.
     expect(setupRedirectFor({ setup: unfinished, path: APP_PATH })).toBe(SETUP_PATH);
     expect(setupRedirectFor({ setup: unfinished, path: SETUP_PATH })).toBeNull();
-    expect(setupRedirectFor({ setup: unfinished, path: "/api/setup" })).toBeNull();
     // Leaving never requires finishing setup (REQ-070 c2, REQ-076 c3).
-    for (const way of ["/app/settings/account", "/api/export", "/api/stripe/portal"]) {
-      expect(setupRedirectFor({ setup: unfinished, path: way }), way).toBeNull();
-    }
+    expect(setupRedirectFor({ setup: unfinished, path: "/app/settings/account" })).toBeNull();
     // Once it is finished they are never asked again.
-    const finished = { complete: true as const, siteId, completedAt: new Date() };
+    const finished = { complete: true as const, siteId };
     expect(setupRedirectFor({ setup: finished, path: SETUP_PATH })).toBe(APP_PATH);
   });
 

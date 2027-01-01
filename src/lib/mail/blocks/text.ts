@@ -100,7 +100,7 @@ export function renderBlocksText(blocks: readonly MailBlock[]): {
             ...(block.address === undefined ? [] : [block.address]),
             ...(block.badge === undefined ? [] : [copy(block.badge)]),
             ...(block.pageHref === undefined ? [] : [actionLine(block.pageTitle, block.pageHref)]),
-            generatedLabel({ pageTitle: block.pageTitle, written: block.written }).label,
+            generatedLabel({ written: block.written }),
             block.markdown,
           ].join("\n")
         );

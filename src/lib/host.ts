@@ -27,3 +27,23 @@ export function withinSite(urlOrHost: string, own: Own): boolean {
   const host = hostOf(urlOrHost);
   return addressesOf(own).map(hostOf).some((mine) => mine !== "" && (host === mine || host.endsWith(`.${mine}`)));
 }
+
+/** An address as a browser's bar shows it: the host and the path, without the scheme; one that will not parse, as given. */
+export function hostAndPath(url: string): string {
+  try {
+    const { host, pathname } = new URL(url);
+    return `${host}${pathname === "/" ? "" : pathname}`;
+  } catch {
+    return url;
+  }
+}
+
+/** A page of a site already named: its path, or the host where the path is the root. */
+export function pathOrHost(url: string): string {
+  try {
+    const { host, pathname } = new URL(url);
+    return pathname === "/" ? host : pathname;
+  } catch {
+    return url;
+  }
+}

@@ -8,8 +8,7 @@ import { BLOG_LINK, feedAddress, pasteLink, type BlogLink } from "@/lib/site-pro
 import { copyValueWords, type CopyValueWords } from "../../_destination/words";
 import type { DayKey } from "../calendar/dates";
 import type { IssuesReading, WaitingIssue } from "../_overview/alerts";
-import { formatCount } from "../_overview/present";
-import { SHELL_LOCALE } from "../_shell/format";
+import { formatCount, formatDay } from "@/lib/presentation/format";
 
 export type FixTone = WaitingIssue["severity"] | "not_run";
 
@@ -54,10 +53,6 @@ export interface SiteFixesScreen {
 }
 
 const ONE_PLACE = new Intl.NumberFormat("en-GB", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
-
-function scanDay(at: Date, timeZone: string): string {
-  return new Intl.DateTimeFormat(SHELL_LOCALE, { timeZone, weekday: "long", day: "numeric", month: "long" }).format(at);
-}
 
 function rowOf(issue: WaitingIssue, total: number): FixRow {
   const named = issue.pages.length;
@@ -109,9 +104,9 @@ function byRank(a: FixRow, b: FixRow): number {
  *  `blog` is the hosted blog the main site does not link, where it holds. */
 export function siteFixesScreen(reading: IssuesReading | null, blog: BlogLink | null, timeZone: string, next: DayKey): SiteFixesScreen {
   const words = { back: copy("overview.issues.back"), fixLabel: copy("overview.issues.fix"), newTab: copy("draft.live.new-tab"), list: copy("overview.issues.title") };
-  const date = reading?.measuredAt == null ? null : scanDay(reading.measuredAt, timeZone);
+  const date = reading?.measuredAt == null ? null : formatDay(reading.measuredAt, timeZone);
   const lead = date === null ? copy("overview.issues.lead") : `${copy("overview.issues.lead")} ${copy("overview.issues.found", { date })}`;
-  const again = scanDay(new Date(`${next}T12:00:00Z`), "UTC");
+  const again = formatDay(new Date(`${next}T12:00:00Z`), "UTC");
   if (reading === null) return { lead, state: "unreadable", line: copy("chrome.error.part.line"), summary: null, rows: [], words };
   // The blog link is read apart from the checks, so it stands before the first one.
   if ((date === null || reading.pagesChecked === null) && blog !== null) return { lead, state: "fixes", line: null, summary: null, rows: [blogRow(blog, again)], words };

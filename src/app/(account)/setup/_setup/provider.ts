@@ -8,9 +8,8 @@ import { euros } from "@/lib/account/offer/launch";
 import { placeText } from "@/lib/locale/place";
 import type { StoredReport } from "@/lib/scan/report";
 import { liveSetupStore, siteAddressFor } from "./store";
-import type { PassProgress } from "./progress";
 import type { SetupStore } from "../submit";
-import type { OnboardingStage } from "@/lib/scan/deep/progress";
+import type { DeepPassProgress, OnboardingStage } from "@/lib/scan/deep/progress";
 
 /** The signed-in founder, or §4.3's refusal. `src/middleware.ts` has already refused a request
  * carrying no cookie at all, so the `null` arm is the forged, expired or ended one — answered the
@@ -147,7 +146,7 @@ export const readSetupSiteId = cache(async function readSetupSiteId(): Promise<s
  * the pass as not running rather than latching a deadline against a site
  * that does not exist.
  */
-export const readPassProgress = cache(async function readPassProgress(): Promise<PassProgress> {
+export const readPassProgress = cache(async function readPassProgress(): Promise<DeepPassProgress> {
   const founder = await currentFounder();
   if (founder.siteId === "") return { running: false, degraded: false };
   const { passProgressFor } = await import("@/lib/scan/deep/progress");

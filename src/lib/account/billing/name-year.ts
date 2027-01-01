@@ -5,7 +5,7 @@
 import { NAME_YEAR, USD_PER_EUR } from "@/lib/config/constants";
 import { dbAdmin } from "@/lib/db";
 import { everyRow } from "@/lib/db/rows";
-import { formatMailDate } from "@/lib/mail/blocks/format";
+import { formatDate } from "@/lib/presentation/format";
 import { reportIncident, tellOnce } from "@/lib/mail/ops/incident";
 import { sendEmail } from "@/lib/mail/send";
 import { buildNameYear } from "@/lib/mail/templates/account";
@@ -192,7 +192,7 @@ async function askBank(n: HeldName, to: string, invoice: Stripe.Invoice): Promis
   const href = invoice.hosted_invoice_url;
   if (href == null) return void (await noteUnsent(event, "no_link"));
   // The day before it expires: the check that renews it runs once a night.
-  const by = formatMailDate(new Date(Date.parse(n.expires) - DAY_MS), "UTC");
+  const by = formatDate(new Date(Date.parse(n.expires) - DAY_MS), "UTC");
   const mail = buildNameYear({ name: n.name, price: `€${invoice.total / 100}`, by, href });
   const sent = await sendEmail({ kind: "account", to, event, subject: mail.subject, subjectVars: mail.subjectVars, preheader: mail.preheader, blocks: mail.blocks });
   if (sent.sent) await stripe().invoices.update(invoice.id, { metadata: { asked: new Date().toISOString() } });

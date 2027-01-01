@@ -21,8 +21,3 @@ export const ENGINE_STANDING: Readonly<Record<EngineStanding, CopyKey>> = Object
   no_answer: "calendar.why.engine.no-answer",
   unmeasured: "ai-answers.engine.not-measured",
 });
-
-/** The same grouping every count on these screens is formatted with
- *  (`format.ts` fixes the locale once). Re-exported here so the calendar and
- *  the draft screen format a volume the one way. */
-export { formatCount } from "./format";

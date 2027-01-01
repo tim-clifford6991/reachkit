@@ -56,16 +56,6 @@ export async function destinationWaitingToConnect(siteId: string): Promise<boole
   return (await liveDestinations(siteId)).some(addressWaiting);
 }
 
-/** What the site publishes to and whether it works, from the stored row, never
- *  re-checked. `null` with no live destination. */
-export async function destinationStanding(
-  siteId: string
-): Promise<{ kind: DestinationKind; healthy: boolean } | null> {
-  const [row] = await liveDestinations(siteId);
-  if (row === undefined) return null;
-  return { kind: row.kind, healthy: row.health === "ok" };
-}
-
 /** Every live destination as a surface sees it, from its stored check: a screen never waits on a vendor. */
 export async function listDestinations(siteId: string): Promise<DestinationView[]> {
   return Promise.all((await liveDestinations(siteId)).map(storedHealthView));

@@ -40,12 +40,8 @@ const CLEAN = [
 ].join("\n");
 
 const INPUTS: MarkInputs = {
-  title: "How to choose a CRM for a small team",
-  businessName: null,
-  domain: "example.com",
   doNotClaim: ["the best CRM on the market", "guaranteed results"],
   rivals: ["hubspot.com"],
-  pageType: "answer",
   brief: {
     facts: ["A five-person team runs out of limits long before it runs out of features."],
     queries: ["best crm for small teams"],
@@ -120,6 +116,12 @@ describe("where a break is placed", () => {
     );
   });
 
+  it("a break in a heading never runs into the paragraph under it", () => {
+    const md = `${CLEAN}\n\n## Guaranteed results\n\nA second paragraph that says nothing of the kind.`;
+    const found = liveBreaks(md, INPUTS).find((b) => b.rule === "do_not_claim");
+    expect(md.slice(found?.from ?? 0, found?.to ?? 0)).toBe("Guaranteed results");
+  });
+
   it("a block-scoped rule underlines the block, found by asking the rule itself", () => {
     const md = [
       CLEAN,
@@ -160,12 +162,8 @@ describe("what it declines to run", () => {
     // moment later; over-reporting would be this screen accusing them of a
     // break the battery does not hold.
     const bare: MarkInputs = {
-      title: "",
-      businessName: null,
-      domain: "",
       doNotClaim: [],
       rivals: [],
-      pageType: null,
       brief: { facts: [], queries: [] },
     };
     expect(rules("Short.", bare)).toContain("first_block_answers");

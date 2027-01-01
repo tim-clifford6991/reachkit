@@ -20,10 +20,6 @@ export const CONTENT_RECENT_WEEKS = 4 as const;
 /** SPEC §7: a context pack drops a rival pricing fact read more than this many days ago. */
 export const RIVAL_PRICE_MAX_AGE_D = 30 as const;
 
-/** Up to two alerts; the remainder is stated as a count with where to see
- *  it, never as a third alert. */
-export const OVERVIEW_ALERT_CAP = 2 as const;
-
 // ── The draft editor's two intervals — BUILD §4.6
 /** Autosave, in milliseconds: above ordinary inter-keystroke pauses and
  *  below the point at which a customer feels their work is at risk. A pause

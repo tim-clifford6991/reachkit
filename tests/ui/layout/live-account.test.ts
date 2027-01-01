@@ -155,7 +155,7 @@ const STATES: readonly {
     open: async (page) => {
       await page.locator(`${byTestId("dns-guide")}[data-guide="godaddy"]`).waitFor();
       await page.locator(`${byTestId("dns-steps")} > summary`).click();
-      await page.locator(byTestId("connect-check")).click();
+      await page.locator(byTestId("check-connection-press")).click();
       await page.locator('[data-line="points_elsewhere"]').waitFor();
     },
     draws: { [`${byTestId("dns-edit")}:visible`]: 1, [`${byTestId("connect-standing")}:visible`]: 0, "[data-line]": 1 },
@@ -223,7 +223,7 @@ const STATES: readonly {
     name: "address being made secure",
     cookie: getUnconnectedAccountCookie,
     before: () => sql(`update destinations set health_reason = 'unreachable' where site_id = '${UNCONNECTED_ACCOUNT.siteId}';`),
-    draws: { [byTestId("connect-standing")]: 1, [byTestId("connect-check")]: 1, [byTestId("dns-record")]: 0, [byTestId("web-person")]: 0 },
+    draws: { [byTestId("connect-standing")]: 1, [byTestId("check-connection-press")]: 1, [byTestId("dns-record")]: 0, [byTestId("web-person")]: 0 },
   },
   {
     name: "settings with an address being made secure",
@@ -238,7 +238,7 @@ const STATES: readonly {
     cookie: getUnconnectedAccountCookie,
     paying: true,
     open: async (page) => {
-      await page.locator(byTestId("connect-check")).click();
+      await page.locator(byTestId("check-connection-press")).click();
       await page.locator('[data-line="points_elsewhere"]').waitFor();
       await page.locator(`${byTestId("dns-guide")}[data-guide="godaddy"]`).waitFor();
     },

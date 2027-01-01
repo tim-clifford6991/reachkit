@@ -2,7 +2,6 @@
 // tiles with the list models their details render, so a tile, its detail's card and its list are
 // counted once, from the same rows. Pure: stored reads in, the whole model out.
 import type { ContentModel, PublishedRead } from "@/lib/measure/published";
-import type { AnswerQuestion } from "./answers-model";
 import { aiPagesFor, type AiPages } from "./ai-pages";
 import { googlePagesOf, type GooglePages } from "./google-pages";
 import { questionsAsked } from "@/lib/market/prompts/rate";
@@ -29,8 +28,6 @@ export function buildTiles(a: {
   passes: readonly TilePass[];
   rows: readonly TilePage[];
   visits: Visits | null;
-  /** The latest asking of each page's question, for the AI list's per-engine marks. */
-  pageQuestions: readonly AnswerQuestion[];
   /** The site's domain, which a stored answer's mention is read against. */
   domain: string;
   /** The site's Search Console property; `null` where it has none. */
@@ -44,7 +41,7 @@ export function buildTiles(a: {
   const latest = [...a.passes].sort((x, y) => x.weekStart.localeCompare(y.weekStart)).at(-1);
   const window = latest === undefined ? null : aiWindowOf(a.passes, a.rows, latest.weekStart);
   const read = visits === null ? [] : visits.aiRead;
-  const aiPages = aiPagesFor(pages.pages, a.pageQuestions, now, { asked: [...(window?.asked ?? [])], answered: [...(window?.answered ?? [])], linked: [...(window?.linked ?? [])], mentioned: [...(window?.mentioned ?? [])] }, read);
+  const aiPages = aiPagesFor(pages.pages, now, { asked: [...(window?.asked ?? [])], answered: [...(window?.answered ?? [])], linked: [...(window?.linked ?? [])], mentioned: [...(window?.mentioned ?? [])] }, read);
   const order = new Map(results.rows.map((row, i) => [row.id, i]));
   const listed = [...pages.pages].sort((x, y) => (order.get(x.id) ?? order.size) - (order.get(y.id) ?? order.size));
   const google = googlePagesOf(listed, now, serpReadOf(a.passes, a.rows), a.gsc, newSince(a.passes));

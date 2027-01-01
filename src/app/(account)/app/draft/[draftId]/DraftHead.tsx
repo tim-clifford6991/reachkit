@@ -4,7 +4,7 @@
 import type React from "react";
 import { CircleCheck, Plus, RefreshCw, Search } from "lucide-react";
 import { fill } from "@/lib/presentation/copy/fill";
-import { formatCount } from "../../_shell/format";
+import { formatCount } from "@/lib/presentation/format";
 import { STAGE_OF, TONE_BADGE, type State } from "../../calendar/stages";
 import { wordCount, type ClaimState, type DraftView } from "./model";
 import { SHAPE } from "./shape";

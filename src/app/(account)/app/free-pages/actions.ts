@@ -2,9 +2,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { notFound } from "next/navigation";
-import { currentSession } from "@/lib/account/identity";
-import { isOwner } from "@/lib/account/owner";
+import { ownerOnly } from "@/lib/account/owner";
 import { now } from "@/lib/config/now";
 import { copy, type CopyKey } from "@/lib/presentation/copy";
 import { isChannel } from "./channels";
@@ -13,11 +11,6 @@ import { isChannel } from "./channels";
 export interface Said {
   readonly problem?: string;
   readonly typed?: string;
-}
-
-async function ownerOnly(): Promise<void> {
-  const session = await currentSession();
-  if (session === null || !(await isOwner(session.userId))) notFound();
 }
 
 const PROBLEM = {
