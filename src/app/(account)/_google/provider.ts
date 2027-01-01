@@ -37,20 +37,25 @@ async function offered(kind: ConnectionKind, place: ConnectPlace, account: AppAc
   return (await declaredAnswers(account.siteId)).area?.place != null;
 }
 
-/** The connections to draw, in the place's order; none for a closed kind or the live demo. */
+/** The connections to draw, in the place's order: each one offered here, and each whose access we hold, which can always be ended. None for the live demo. */
 export const readGoogle = cache(async function readGoogle(place: ConnectPlace): Promise<readonly GoogleModel[]> {
   const asked = await appAccount();
   if (!asked.ok || isDemoAccount(asked.account)) return [];
-  const { connectionsPossible, openFor, standingOf } = await import("@/lib/google/connection");
-  const possible = ORDER[place].filter(connectionsPossible);
-  if (possible.length === 0) return [];
+  const { openFor, standingOf } = await import("@/lib/google/connection");
   const { pageAccount } = await import("@/lib/account/identity");
   const email = (await pageAccount())?.email ?? "", { account } = asked;
   const models = await Promise.all(
-    possible.map(async (kind) => (openFor(email, kind) && (await offered(kind, place, account)) ? [modelOf(kind, account, await standingOf(account.siteId, kind))] : []))
+    ORDER[place].map(async (kind) => {
+      const standing = await standingOf(account.siteId, kind), held = standing.state === "connected" || standing.state === "choose";
+      if (!openFor(email, kind)) return held ? [closedModel(modelOf(kind, account, { ...standing, state: "connected" }))] : [];
+      return held || (await offered(kind, place, account)) ? [modelOf(kind, account, standing)] : [];
+    })
   );
   return models.flat();
 });
+
+/** Access held while its kind is closed: nothing is read or left to choose, so it promises no check and only disconnects. */
+const closedModel = (model: GoogleModel): GoogleModel => ({ ...model, line: null, read: copy("settings.google.state.connected") });
 
 function modelOf(kind: ConnectionKind, account: AppAccount, { state, checked_at, read_at }: ConnectionStanding): GoogleModel {
   const { siteId, domain } = account, zone = siteZone(account.timeZone), now = new Date();

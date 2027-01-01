@@ -197,7 +197,7 @@ even with `VERCEL_TEAM_ID` set. Renewing a customer's name spends on the team's 
 ### Rotating the root secret
 
 `IP_HASH_SALT` is the root every server key is derived from (`src/lib/crypto/keys.ts`). It seals a
-stored sign-in link and signs every mailed link. `IP_HASH_SALT_PREVIOUS`
+stored sign-in link and a customer's Google access, and signs every mailed link. `IP_HASH_SALT_PREVIOUS`
 only opens and verifies; nothing new is sealed or signed under it. The owner does every step.
 Production and preview each have their own root. Rotate **one target at a time**.
 
@@ -207,8 +207,9 @@ Production and preview each have their own root. Rotate **one target at a time**
 2. **Drop that target's `IP_HASH_SALT_PREVIOUS` after the longest link lifetime**, then redeploy that
    target. Sign-in links last hours and planned-page links end on their day, but unsubscribe and
    opt-out links never expire. The law gives an unsubscribe link 30 days after the mail was sent,
-   so wait 30 days. After a leak, drop it at once; links mailed
-   earlier then answer "invalid".
+   so wait 30 days. Google access is sealed again under the new root at each site's Monday check, or
+   sooner when its screen opens. After a leak, drop it at once; links mailed
+   earlier then answer "invalid", and Google access not yet sealed again reads *Access ended*.
 
 ---
 

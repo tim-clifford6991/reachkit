@@ -13,6 +13,8 @@ const VERSION = "v1";
 export interface Sealer {
   seal(value: unknown): string;
   unseal(sealed: string): unknown;
+  /** The same value under the current key, where only the previous one still opens it; else `null`. */
+  reseal(sealed: string): string | null;
 }
 
 /** `label` is a literal, never composed: changing it makes every value sealed under it undecryptable. */
@@ -51,5 +53,11 @@ export function sealer(label: string, fail: (operation: "seal" | "unseal") => Er
     }
     throw fail("unseal");
   }
-  return { seal, unseal };
+  function reseal(sealed: string): string | null {
+    const [current, ...older] = keysFor(label);
+    if (older.length === 0 || opened(sealed, current!) !== undefined) return null;
+    const value = older.map((key) => opened(sealed, key)).find((one) => one !== undefined);
+    return value === undefined ? null : seal(value);
+  }
+  return { seal, unseal, reseal };
 }
