@@ -92,7 +92,6 @@ const DB = [
   /^src\/lib\/scan\/(challenged|page-facts)\.ts$/,
   /^src\/lib\/publish\/attempt\/(unpublish|window)\.ts$/,
   /^src\/lib\/limits\//,
-  /^src\/lib\/known-content\/store\.ts$/,
   /^src\/lib\/scan\/weekly\/(index|access|store|market-changes)\.ts$/,
   /^src\/lib\/generate\/test-draft\.ts$/,
   /^src\/lib\/account\/billing\/(index|gate|store)\.ts$/,

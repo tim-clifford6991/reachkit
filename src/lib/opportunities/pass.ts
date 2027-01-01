@@ -7,7 +7,6 @@ import { recordOpsEvent } from "@/lib/ops/events";
 import { FREE_SCAN_POLICY_VERSION } from "@/lib/scan/ceilings";
 import { storedRivalRows } from "@/lib/vendors/dataforseo/labs";
 import type { StoredReport } from "@/lib/scan/report";
-import { assessFixPages } from "./fix-page";
 import { deriveOpportunities, type DeriveInput } from "./derive";
 import { afterReadiness, shortfallOf } from "./derive/ledger";
 import { assessReadiness } from "./readiness";
@@ -56,23 +55,16 @@ export async function deriveForPass(
     rivalRows?: ReturnType<typeof cachedRivalRows>;
   }
 ): Promise<PassOutcome> {
-  const store = opportunityStore();
-  const [hostedHost, inventory] = await Promise.all([store.hostedHostFor(a.siteId), store.inventoryFor(a.report.domain)]);
+  if (a.tier === "weekly" && !a.hasActiveAccess) return { tier: a.tier, added: 0 };
 
-  // Before the derivation, so the net-new rule reads this pass's index of the site and not last week's. Never throws.
-  await store.refreshKnownContent({ siteId: a.siteId, inventory });
-
+  const store = opportunityStore(), inventory = await store.inventoryFor(a.report.domain);
   // A market that cannot be read leaves only the searches the report read, never a pass that derives nothing.
   const { market, competitors } = await store.marketFor(a.siteId).catch(() => ({ market: null, competitors: [] as readonly string[] }));
   const { report } = a, searchRivals = report.rivals.kind === "measured" ? report.rivals.value.map((rival) => rival.domain) : [];
   const rivalRows = await a.rivalRows?.([...(market?.rivals.map((rival) => rival.domain) ?? []), ...competitors, ...searchRivals]).catch(() => undefined);
 
-  // Fixes this scan shows cleared retire first, so a fixed page is not re-derived beside its closed row.
-  await assessFixPages(a.siteId, { report: a.report });
-  if (a.tier === "weekly" && !a.hasActiveAccess) return { tier: a.tier, added: 0 };
-
   // One derivation over fixed measurements; a pass with no money left spends none.
-  const derived = c.capHit() ? null : await deriveOpportunities(c, { siteId: a.siteId, scanId: report.scanId, report, ownRanked: report.ownRanked, rankedCounts: rankedCountsOf(report), hostedHost, inventory, market, competitors, ...(a.tier === "weekly" ? {} : { shown: await shownBeside(a.siteId) }), ...(rivalRows === undefined ? {} : { rivalRows }) });
+  const derived = c.capHit() ? null : await deriveOpportunities(c, { siteId: a.siteId, scanId: report.scanId, report, ownRanked: report.ownRanked, rankedCounts: rankedCountsOf(report), inventory, market, competitors, ...(a.tier === "weekly" ? {} : { shown: await shownBeside(a.siteId) }), ...(rivalRows === undefined ? {} : { rivalRows }) });
   // A deep pass changed what the site holds, so its next evening commits the week again.
   if (a.tier === "deep") await store.commitPlan(a.siteId, []);
   const added = derived?.created.length ?? 0;

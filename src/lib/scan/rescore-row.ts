@@ -58,6 +58,6 @@ export function rescoreRow(
     home: report.onPage.kind === "unmeasured" ? null : homeOf(new Date(report.onPage.at).getTime(), reads),
     rendered: reads.filter((r) => r.source === "on_page/instant_pages").map((r) => ({ created_at: r.created_at, facts: r.facts })),
   };
-  const result = rescoreScan({ id: scan.id, status: scan.status, score: scan.score, drivers: driversOf(scan.drivers), report, ...read, ...said, startedAt: scan.createdAt, freePageState: scan.freePageState ?? null });
+  const result = rescoreScan({ id: scan.id, status: scan.status, score: scan.score, drivers: driversOf(scan.drivers), report, ...read, ...said, startedAt: scan.createdAt });
   return { scan, report, result };
 }

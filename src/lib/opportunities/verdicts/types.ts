@@ -16,8 +16,6 @@
 // holds the two apart.
 import type { Measured } from "@/lib/measure/measured";
 import type { SearchRows } from "@/lib/measure/page-reading";
-import type { SiteIssuesSection } from "@/lib/site-issues/types";
-import type { Barrier } from "../types";
 
 /** The three §9 names. */
 export type Verdict = "working" | "too_early" | "not_working";
@@ -114,8 +112,7 @@ export interface AiCitation {
 export type PageMeasured = Measured<number> & { readonly ai?: AiCitation };
 
 /**
- * What one week measured, in exactly the three readings the three acceptance forms are decided
- * from, no more and no fewer.
+ * What one week measured, in exactly the readings its pages are judged from, no more and no fewer.
  *
  * **An absent key and an `unmeasured` value are different facts and are never merged.** A key that
  * is absent says the thing left the tracked set — which is terminal. A key that is present carrying
@@ -138,12 +135,4 @@ export interface WeekMeasurements {
    * (SPEC §6). `unmeasured` where none of the week's asks of it answered; a key absent is a prompt
    * this week did not ask. */
   readonly promptCitations: ReadonlyMap<string, Measured<readonly string[]>>;
-  /** Whether each barrier is cleared, keyed by the `Barrier` a
-   *  `gate_cleared` test records. A key absent is a gate this week did not
-   *  look at — `not_measured`, and never one of the five causes: a barrier
-   *  is a member of a closed set and cannot leave a tracked set. */
-  readonly gatesCleared: ReadonlyMap<Barrier, Measured<boolean>>;
-  /** SPEC §9's checks this week, as an `issues_cleared` test reads them.
-   *  `null` where the week's report carries none. */
-  readonly siteIssues: SiteIssuesSection | null;
 }

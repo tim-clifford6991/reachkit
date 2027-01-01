@@ -12,7 +12,6 @@ export interface ScanRef {
   siteId: string | null;
   /** The public report of its domain, or its site's newest finished pass. */
   isCurrent: boolean;
-  freePageState?: string | null;
 }
 
 /** A `scans` row as stored, with its report's checksum. */

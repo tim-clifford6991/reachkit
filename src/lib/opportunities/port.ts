@@ -2,8 +2,6 @@
 import type { OwnLivePage } from "./refresh";
 import type { DraftOnTopic } from "./drafted";
 import type { KnowledgeDigest } from "@/lib/site-profile/knowledge/read";
-import type { Profile } from "@/lib/market/questions/profile";
-import type { HostedOwnPages } from "@/lib/publish/destinations/hosted/own-page";
 import type { StoredReport } from "@/lib/scan/report";
 import type { InventoryRow } from "@/lib/site-profile/types";
 import type { MarketConclusion } from "@/lib/market/infer/types";
@@ -51,10 +49,10 @@ export interface DraftedPage {
 
 export interface OpportunityStore {
   insert(row: OpportunityInsert): Promise<InsertOutcome>;
-  /** Open, non-`fix` rows for one site — the unused-supply set, and the set the ranking orders. `unblock` is excluded
-   *  here, once, so no caller downstream has to restate the predicate. */
+  /** One site's open new pages — the unused supply, and what the week is chosen from. An update of a live page or an old
+   *  Fix row is excluded here, once, so no caller downstream has to restate the predicate. */
   openRankable(siteId: string): Promise<readonly OpportunityRow[]>;
-  /** The count behind supply depth: open, not the Fix family, and ready (SPEC §6: an unready row is no day of supply). */
+  /** The count behind supply depth: open new pages that are ready (SPEC §6: an unready row is no day of supply). */
   countUnused(siteId: string): Promise<number>;
   /** Open, queued and done non-Fix rows: every search the site already holds a topic for. */
   clusterable(siteId: string): Promise<readonly OpportunityRow[]>;
@@ -94,13 +92,10 @@ export interface OpportunityStore {
    *  the moment supply hit zero. `null` where the site has never held one. */
   lastStatusChangeAt(siteId: string): Promise<Date | null>;
   /** Fallback for `exhaustedSince` on a site that has never held an
-   *  opportunity: the completion time of its most recent completed scan, other than `except`. */
-  latestCompletedScanAt(siteId: string, except?: string): Promise<Date | null>;
+   *  opportunity: the completion time of its most recent completed scan. */
+  latestCompletedScanAt(siteId: string): Promise<Date | null>;
   byId(opportunityId: string): Promise<OpportunityRow | null>;
   byIds(opportunityIds: readonly string[]): Promise<OpportunityRow[]>;
-  /** Open `fix_page` rows for one site, ready or not, oldest first — the
-   *  rows readiness assesses and a week's scan retires. */
-  openFixPages(siteId: string): Promise<readonly OpportunityRow[]>;
   /** Records whether a row passes readiness, with its reason when it does
    *  not. The two are written together, as the schema's biconditional asks. */
   setReadiness(opportunityId: string, reason: UnreadyReason | null): Promise<void>;
@@ -122,8 +117,6 @@ export interface OpportunityStore {
     competitors: readonly string[];
     /** The site's knowledge base as fit is shown it. Absent or `null` reads as none. */
     knowledge?: KnowledgeDigest | null;
-    /** Where the business serves (`sites.market.area`). Absent or `null` reads as nowhere named. */
-    area?: MarketConclusion["serves"];
     /** When the market in force was concluded. Absent or `null` reads as never changed. */
     adoptedAt?: string | null;
   }>;
@@ -146,23 +139,8 @@ export interface OpportunityStore {
    * skipped (SPEC §7): it is `open` and not ready (`resting`) until `until`. `open` and `queued`
    * move; `done` and `dismissed` stay. */
   rest(opportunityId: string, until: Date): Promise<void>;
-  /** The host the site's live hosted destination serves at, or `null`. */
-  hostedHostFor(siteId: string): Promise<string | null>;
-  /** The pages the site's hosted destination could update — its host and the slugs of ReachKit's
-   * live publications there — or `null` where the site's destination is not hosted. A read that
-   * fails updates nothing: an update is never made ready on a guess. */
-  hostedOwnPages(siteId: string): Promise<HostedOwnPages | null>;
-  /** The pages the crawl read of this domain (`site_profiles.inventory`) — the update candidates
-   * the Improve family matches to the market's questions (SPEC §7). Empty where no profile could
-   * be read: Improve then reads only the ranked urls, never a guessed page. */
+  /** The pages the crawl read of this domain (`site_profiles.inventory`); empty where no profile could be read. */
   inventoryFor(domain: string): Promise<readonly InventoryRow[]>;
-  /** The profile the ranking's intent term is classified against — §6.7's
-   *  own, read out of the current report's `market` alone. `null` where it
-   *  has none, which makes the ranking empty rather than guessed. */
-  profileForSite(siteId: string): Promise<Profile | null>;
-  /** SPEC §7: re-reads both sources of known content and writes what they say, before a pass
-   * derives. Never throws — a source that could not be read leaves its own rows as they were. */
-  refreshKnownContent(a: { siteId: string; inventory: readonly InventoryRow[] }): Promise<void>;
   /** The live pages ReachKit wrote for this site, each at its current version and marked with the customer's hold on it. */
   refreshPages(siteId: string): Promise<readonly OwnLivePage[]>;
 }

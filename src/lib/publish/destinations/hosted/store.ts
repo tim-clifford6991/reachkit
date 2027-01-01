@@ -13,7 +13,6 @@ import { liveUrlOnHost } from "./address";
 import { addressOf, REPLACED, slugOf as addressSlug, type AddressRow } from "./moved";
 import { ADDRESS_COLUMNS, toAddressRow } from "./answer";
 import type { OwnPage } from "./home";
-import type { HostedOwnPages } from "./own-page";
 import { storedSiteName } from "@/lib/site-profile/site-name";
 import { pageTitle } from "@/lib/presentation/page-title";
 import { siteZone } from "@/lib/scan/weekly/week";
@@ -415,18 +414,6 @@ export async function siteForDraft(draftId: string): Promise<Pick<HostedSite, "s
   if (destinations.error !== null) throw new Error(`siteForDraft(${draftId}): ${destinations.error.message}`);
   const host = hostedHostIn(destinations.data);
   return host === null ? null : { siteId: draft.site_id, host: host.hostname };
-}
-
-/** The host and live slugs a hosted destination could update; `null` where the site has no destination. A failed read, or
- *  no host, offers no page, never a guess, as an update is offered only where deliverable. */
-export async function hostedOwnPagesOfSite(siteId: string): Promise<HostedOwnPages | null> {
-  const { data, error } = await readLiveDestinations(siteId);
-  if (error === null && data?.length === 0) return null;
-  const host = hostedHostIn(data)?.hostname;
-  if (host === undefined) return { host: "", slugs: [] };
-  // Offered only where deliverable: a failed read offers no page, and the next read offers it again.
-  const pages = await livePagesForSite(siteId, host).catch(() => []);
-  return { host, slugs: pages.map((page) => page.slug) };
 }
 
 /** The index's `google-site-verification` token, public by design; `null` for one never issued. */

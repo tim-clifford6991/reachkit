@@ -1,4 +1,4 @@
-// The Write targets a report measured, best first (SPEC §2): what its buyers are read from, and whether a page a report was stored with still stands.
+// The Write targets a report measured, best first (SPEC §2): what its buyers are read from, and who holds the search of a page a report was stored with.
 //
 // The candidates are `writeCandidates`', the same derivation the paid engine plans from. A search that is only a rival's brand or own price
 // comes last, then the owner's Write type order (`comparePrecedence`), the search's right-sized band and how often it is searched. A report that sized no
@@ -57,14 +57,6 @@ export function rankedFreePages(report: Omit<StoredReport, "freePage">): Candida
   return ranked.map((entry) => entry.candidate);
 }
 
-/** The re-score's rewrite of a stored free page. It never picks one. A stored card stands while it is still a
- *  candidate, or while what it was read from is unmeasured, and one that is no longer a candidate becomes none. */
-export function freePageChanges(report: StoredReport): { path: string[]; value: unknown }[] {
-  const page = report.freePage;
-  if (page === null || report.questions.kind === "unmeasured" || report.market.kind === "unmeasured") return [];
-  return rankedFreePages(report).some((candidate) => freePageId(report.scanId, candidate.targetRef) === page.opportunityId) ? [] : [{ path: ["freePage"], value: null }];
-}
-
 /** The business holding a stored free page's search, read off its stored
  *  top ten by `holderOf`, as the missing pages read it; a stored holder with
  *  no stored top ten stands only where it is no source. */
@@ -75,8 +67,4 @@ export function beatsOf(report: StoredReport): string | null {
   const reading = sourceReadingOf(report, report.rivals.kind === "unmeasured" ? [] : report.rivals.value.map((rival) => rival.domain));
   if (serp === undefined || serp.kind === "unmeasured") return isSourceRow({ domain: page.beats }, reading) ? null : page.beats;
   return holderOf(serp.value, ownOf(report), reading, report.verdict.measuredAt)?.domain ?? null;
-}
-
-function freePageId(scanId: string, slug: string): string {
-  return `${scanId}:${slug}`;
 }

@@ -13,7 +13,7 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import { DRAFT_RUN_FLOOR_MS } from "@/lib/config/constants";
 import { dbAdmin, type TablesInsert, type TablesUpdate } from "@/lib/db";
 import { everyRow } from "@/lib/db/rows";
-import type { KnownPage } from "@/lib/known-content/types";
+import type { KnownPage } from "@/lib/known-content/store";
 import { reportOrNone, type StoredReport } from "@/lib/scan/report";
 import { siteZone } from "@/lib/scan/weekly/week";
 import { readStoredCheck } from "@/lib/publish/verify/stored";
@@ -135,10 +135,9 @@ export interface GenerateStore {
   livePages(siteId: string): Promise<{ url: string; markdown: string }[]>;
   /** The site profile's page inventory for the domain — every page the last crawl read, with its purpose. Empty where no pass has built one. */
   siteInventory(domain: string): Promise<readonly InventoryRow[]>;
-  /** SPEC §7: every page this site already has — ours and the crawl's — for the links a new page
-   * may carry. Empty where the index could not be read, which offers no link rather than a guessed
-   * one. */
-  knownPages(siteId: string): Promise<readonly KnownPage[]>;
+  /** SPEC §7: every live page this site has — ours and the crawl's `inventory` — for the links a new page may carry.
+   * Empty where ours could not be read, which offers no link rather than a guessed one. */
+  knownPages(siteId: string, inventory: readonly InventoryRow[]): Promise<readonly KnownPage[]>;
   /** This site's live pages written for opportunities in `clusterKey`: published, not unpublished,
    * and not found gone by the day-after check (SPEC §7). */
   clusterPages(siteId: string, clusterKey: string): Promise<ClusterPage[]>;
@@ -393,10 +392,10 @@ export function supabaseGenerateStore(): GenerateStore {
       });
     },
 
-    async knownPages(siteId) {
+    async knownPages(siteId, inventory) {
       try {
-        const { knownContentFor } = await import("@/lib/known-content");
-        return await knownContentFor(siteId);
+        const { knownPagesOf } = await import("@/lib/known-content/store");
+        return await knownPagesOf(siteId, inventory);
       } catch {
         return [];
       }
