@@ -137,6 +137,26 @@ describe("take down: the live version at the address, through unpublish() as the
   });
 });
 
+describe("a read that fails is never an answer", () => {
+  const deps = { ...adapter({ ok: true, outcome: "removed" }), announce: async () => ({ ok: true, status: 200 }) as never };
+  const press = { draftId: "d-new", userId: "u1", at: AT, deps };
+
+  it.each(["publications", "drafts"])("Stop answers failed where %s cannot be read, and the next press finishes", async (table) => {
+    db.unreadable.add(table);
+    expect(await takeDown(press)).toEqual({ ok: false, refused: "failed" });
+    db.unreadable.clear();
+    expect(await takeDown(press)).toEqual({ ok: true });
+    expect([draftRow("d-new").state, draftRow("d-old").state]).toEqual(["unpublished", "unpublished"]);
+  });
+
+  it.each(["publications", "drafts"])("Put back answers failed where %s cannot be read", async (table) => {
+    await takeDown(press);
+    db.unreadable.add(table);
+    expect(await putBack(press)).toEqual({ ok: false, refused: "failed" });
+    expect(pub("p-new").unpublished_at).not.toBeNull();
+  });
+});
+
 describe("put back: the same version at the same address, through the state machine, for 7 days", () => {
   async function takenDownAt(at: Date, from = "d-new"): Promise<ReturnType<typeof adapter>> {
     seed();

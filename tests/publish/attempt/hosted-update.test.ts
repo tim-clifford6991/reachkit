@@ -12,6 +12,7 @@ const db = fakeDb();
 vi.mock("@/lib/db", () => ({ dbAdmin: () => db.client, db: () => db.client }));
 vi.mock("next/cache", () => ({ revalidateTag: () => undefined }));
 
+import { slugify } from "@/lib/opportunities/derive/candidate";
 import { ownLivePages } from "@/lib/opportunities/refresh";
 import { publish } from "@/lib/publish/attempt";
 import { takeDown } from "@/lib/publish/attempt/take-down";
@@ -113,6 +114,41 @@ describe("a hosted site updates a page ReachKit published there", () => {
     expect(db.rows("publications").find((row) => row.id === "pub-0")).toMatchObject({ unpublished_at: AT.toISOString(), unpublish_outcome: "replaced" });
     expect(update.search_reading).toEqual({ at: "2026-09-14T00:00:00.000Z" });
     expect((await livePagesForSite("s1", "blog.example.com"))[0]?.firstPublishedAt).toEqual(new Date("2026-09-12T09:00:00.000Z"));
+  });
+});
+
+describe("two searches that share one slug", () => {
+  const liveAt = () => db.rows("publications").filter((row) => row.unpublished_at == null).map((row) => [row.draft_id, row.live_url]);
+  /** The page waiting to go out, as the topic and meta given. */
+  function seedNew(topic: Row, meta: Row = {}): void {
+    seed(OWN_PAGE);
+    Object.assign(db.rows("opportunities")[1]!, { family: "write", target_ref: "x", proposed_slug: slugify("Onboarding checklist++"), ...topic });
+    db.rows("drafts")[1]!.meta = meta;
+  }
+
+  it("a new page takes the next free address, and the live one stays", async () => {
+    seedNew({});
+    expect(await publishUpdate()).toMatchObject({ ok: true, liveUrl: `${OWN_PAGE}-2` });
+    expect(liveAt()).toEqual([["d0", OWN_PAGE], ["d1", `${OWN_PAGE}-2`]]);
+  });
+
+  it.each([
+    ["a correction", {}, { correction: { at: OWN_PAGE, from: "d0" } }],
+    ["a link", {}, { correction: { at: OWN_PAGE, from: "d0", link: "https://blog.example.com/b" } }],
+    ["a customer's edit", { family: "improve", proposed_slug: null, target_ref: OWN_PAGE }, { first_edited_at: "2026-09-16T00:00:00.000Z" }],
+  ])("%s still replaces the live version", async (_what, topic, meta) => {
+    seedNew(topic, meta);
+    expect(await publishUpdate()).toMatchObject({ ok: true, liveUrl: OWN_PAGE });
+    expect(liveAt()).toEqual([["d1", OWN_PAGE]]);
+  });
+
+  it("a retry keeps its address, its own row left out", async () => {
+    seedNew({ proposed_slug: "pricing" });
+    db.rows("drafts")[1]!.state = "failed";
+    const own = { ...db.rows("publications")[0], id: "pub-1", draft_id: "d1", delivery_state: "failed", live_url: "https://blog.example.com/pricing" };
+    db.seed("publications", [...db.rows("publications"), own]);
+    expect(await publishUpdate()).toMatchObject({ ok: true, liveUrl: "https://blog.example.com/pricing" });
+    expect(liveAt()).toHaveLength(2);
   });
 });
 

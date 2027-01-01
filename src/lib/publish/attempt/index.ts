@@ -19,7 +19,8 @@ import type {
 import { checkPageLinks, type AskAddress } from "../links/live";
 import { withCitations } from "@/lib/generate/citations";
 import { claim, type HeldBy } from "./claim";
-import { liveVersionsAt } from "./unpublish";
+import { slugOf } from "../destinations/hosted/moved";
+import { liveVersions, liveVersionsAt } from "./unpublish";
 import type { AnnounceSend } from "../destinations/hosted/announce";
 
 export type { FailureReason } from "../types";
@@ -100,8 +101,10 @@ export async function publish(a: PublishArgs): Promise<PublishResult> {
   if (rendered === null) {
     return failWith(a, claimed.publicationId, claimed.attemptNo, "destination_rejected", at);
   }
+  const slug = rendered.updateOf === undefined ? await freeSlug(rendered.slug, { draftId: a.draftId, siteId: claimed.siteId, destination: a.destination }) : rendered.slug;
+  if (slug === null) return failWith(a, claimed.publicationId, claimed.attemptNo, "network", at);
   // SPEC §7: every link is asked once, and the page that goes out links none that is gone.
-  const page = await withLiveLinks(rendered, a.draftId, at, a.askAddress);
+  const page = await withLiveLinks({ ...rendered, slug }, a.draftId, at, a.askAddress);
 
   // Everything above has committed. The egress seam bounds each request (BUILD §6.4); `PUBLISH_DELIVER_TIMEOUT_MS` bounds
   // the whole attempt, since several slow requests would otherwise hold a claim open unbounded.
@@ -124,6 +127,8 @@ export async function publish(a: PublishArgs): Promise<PublishResult> {
   // Unread, an older version could stay live beside this one: retried, and nothing goes live meanwhile.
   if (live === null) return failWith(a, claimed.publicationId, claimed.attemptNo, "network", at);
   const replaced = live.filter((row) => row.id !== claimed.publicationId);
+  // Only an update replaces a live page: an address taken since it was chosen is chosen again by the retry.
+  if (page.updateOf === undefined && replaced.length > 0) return failWith(a, claimed.publicationId, claimed.attemptNo, "network", at);
   // One write: this version delivered, and the versions it replaces stop being live at its moment (no row deleted).
   const recorded = await dbAdmin().rpc("publish_delivered", {
     p_id: claimed.publicationId,
@@ -165,6 +170,16 @@ export async function publish(a: PublishArgs): Promise<PublishResult> {
     ...(liveUrl === null ? {} : { liveUrl }),
     alreadyPublished: false,
   };
+}
+
+/** The new page's slug, or its next free number where another draft is live there; `null` where the live pages could not be read. */
+async function freeSlug(slug: string, a: { draftId: string; siteId: string; destination: DestinationKind }): Promise<string | null> {
+  const live = await liveVersions(a);
+  if (live === null) return null;
+  const taken = new Set(live.filter((row) => row.draft_id !== a.draftId).map((row) => slugOf(row.live_url)));
+  let free = slug;
+  for (let n = 2; taken.has(free); n++) free = `${slug}-${n}`;
+  return free;
 }
 
 /** The page as it goes out: links asked, gone ones removed, and `drafts.meta.linkCheck` written beside the delivered

@@ -4,13 +4,14 @@
 // `(draft_id, destination)` is a post's at-most-once key, never a retry key.
 // Due: `delivery_state = 'failed'`, the page still in `failed`, and `attempt_no` inside `MAX_RETRIES` with the moment passed;
 // or the page resting on retries exhausted, re-attempted once a day (`reattemptDue`).
+// A page still in `failed` with no retry left is settled here, since nothing else finds it.
 // Neither the switch nor the paid check is asked here: the claim's guards read them at the attempt, so a held page is offered again next tick.
 // One statement for the failed rows and one for their destinations, never one per page.
 import { PUBLISH_RETRY_BACKOFF_MIN } from "@/lib/config/constants";
 import { dbAdmin } from "@/lib/db";
 import { everyRow } from "@/lib/db/rows";
-import type { Actor } from "../types";
-import { MAX_RETRIES, REATTEMPT_BY, reattemptDue } from "./retry";
+import type { Actor, FailureReason, TransitionRecord } from "../types";
+import { MAX_RETRIES, REATTEMPT_BY, reattemptDue, scheduleRetry } from "./retry";
 
 /** One page whose retry has come round, addressed as `publishApproved()` takes it. */
 export interface DueRetry {
@@ -48,6 +49,9 @@ export async function dueRetries(now: Date): Promise<readonly DueRetry[]> {
   }
 
   const rows = failed.data ?? [];
+  for (const row of rows) {
+    if (row.drafts?.state === "failed" && retryDueAt(new Date(row.claimed_at), row.attempt_no) === null) await settleFailed(row, now);
+  }
   const reattempt = (row: FailedRow) => reattemptDue({ state: row.drafts?.state, transitions: row.drafts?.transitions, claimedAt: new Date(row.claimed_at) }, now);
   const due = rows.filter((row) => {
     if (reattempt(row)) return true;
@@ -92,6 +96,13 @@ export async function dueRetries(now: Date): Promise<readonly DueRetry[]> {
 
   logSweep({ failed: rows.length, due: retries.length });
   return retries;
+}
+
+/** The move to `needs_attention` its last attempt could not make, for the reason that attempt recorded. */
+async function settleFailed(row: FailedRow, now: Date): Promise<void> {
+  const moves = Array.isArray(row.drafts?.transitions) ? (row.drafts.transitions as Partial<TransitionRecord>[]) : [];
+  const reason = (moves.at(-1)?.reason ?? "timeout") as FailureReason;
+  await scheduleRetry({ draftId: row.draft_id, siteId: row.drafts?.site_id ?? "", reason, attemptNo: row.attempt_no, by: REATTEMPT_BY, at: now, switchOn: true });
 }
 
 /** The due pages as one list a site, oldest date first and undated last, so a site's pages are attempted in turn. */
