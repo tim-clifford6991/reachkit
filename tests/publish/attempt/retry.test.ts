@@ -24,11 +24,8 @@ const AT = new Date(Date.UTC(2026, 8, 15, 12, 0, 0));
 const ALL_REASONS: FailureReason[] = [
   "network",
   "timeout",
-  "destination_unavailable",
-  "rate_limited",
-  "dns_not_pointed",
   "destination_rejected",
-  "no_destination",
+  "page_refused",
 ];
 
 function seed(state = "failed", over: Row = {}): void {
@@ -64,7 +61,7 @@ describe("retried only while the reason is one a repeated attempt could clear", 
     if (RETRYABLE.includes(reason)) {
       expect(decision.kind).toBe("retry");
     } else {
-      expect(decision).toEqual({ kind: "needs_attention", because: "reason_needs_customer" });
+      expect(decision).toEqual({ kind: "needs_attention", because: reason === "page_refused" ? "step_failed:page_refused" : "reason_needs_customer" });
     }
   });
 

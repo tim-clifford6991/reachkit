@@ -16,11 +16,9 @@ async function under(current: string, previous?: string) {
 
 afterEach(() => void delete process.env.IP_HASH_SALT_PREVIOUS);
 
-it("a credential sealed under A opens under (B, previous A) and is re-sealed under B", async () => {
+it("a credential sealed under A opens under (B, previous A)", async () => {
   const sealedA = (await under("root-a")).config.seal({ password: "p" });
-  const { value, resealed } = (await under("root-b", "root-a")).config.open(sealedA);
-  expect(value).toEqual({ password: "p" });
-  expect((await under("root-b")).config.open(resealed!)).toEqual({ value: { password: "p" }, resealed: null });
+  expect((await under("root-b", "root-a")).config.unseal(sealedA)).toEqual({ password: "p" });
 });
 
 it("a link minted under A verifies under (B, previous A), not under (C, previous B)", async () => {

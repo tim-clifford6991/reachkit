@@ -9,7 +9,7 @@ import { generateStore, type DraftRow } from "@/lib/generate/store";
 import { readHomepage } from "@/lib/market/homepage-store";
 import { ceilingRoom } from "../ceilings";
 import { addressWaiting, readLiveDestinations } from "../destinations/store";
-import type { PublishingSettings } from "../settings/settings";
+import type { PublishingSettings } from "../types";
 import { publishingSwitch } from "../switch";
 import type { State } from "../types";
 import { nextHour, publishMoment } from "./predicate";

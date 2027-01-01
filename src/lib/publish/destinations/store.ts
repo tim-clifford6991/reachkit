@@ -4,6 +4,7 @@
 import { cache } from "react";
 import { dbAdmin, type TablesUpdate } from "@/lib/db";
 import type { DestinationHealth, DestinationKind, HealthReason } from "../types";
+import { dateOrNull } from "../verify/stored";
 
 /** The row as read here, with nowhere for a vendor message to live. */
 export interface DestinationRecord {
@@ -80,12 +81,6 @@ export function hostedHostIn(rows: readonly LiveDestination[] | null): HostedHos
     checkedAt: checked !== null && (asked === null || checked > asked) ? checked : asked,
     since: dateOrNull(row.created_at),
   };
-}
-
-/** A stored stamp, or `null` where it is absent or unreadable. */
-export function dateOrNull(at: string | null | undefined): Date | null {
-  const ms = at == null ? Number.NaN : Date.parse(at);
-  return Number.isNaN(ms) ? null : new Date(ms);
 }
 
 /** `readLiveDestinations` as a list, as surfaces render one, kept to one by the index. */

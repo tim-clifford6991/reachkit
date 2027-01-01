@@ -47,7 +47,7 @@ describe("§4.3 — the destination is written in one transaction", () => {
       hostname: "content.example.com",
     });
 
-    expect(applied).toEqual({ ok: true, destinationId: applied.destinationId, connected: false });
+    expect(applied).toBe(db.tables.destinations![0]!.id);
     expect(db.tables.destinations).toHaveLength(1);
     expect(db.tables.destinations![0]!.kind).toBe("hosted");
   });

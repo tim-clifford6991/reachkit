@@ -12,7 +12,8 @@ import {
 import { env } from "@/lib/config/env";
 import { dbAdmin } from "@/lib/db";
 import type { DestinationHealth } from "../../types";
-import { dateOrNull, hostedHostFor, STILL_NOT_LIVE, writeHealth } from "../store";
+import { dateOrNull } from "../../verify/stored";
+import { hostedHostFor, STILL_NOT_LIVE, writeHealth } from "../store";
 import { isTestCustomer } from "@/lib/test-customer/mark";
 import { invalidateHosted } from "./cache";
 import { isOwnHost } from "./label";

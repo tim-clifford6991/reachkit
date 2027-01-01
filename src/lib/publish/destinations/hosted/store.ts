@@ -10,7 +10,7 @@ import { dbAdmin } from "@/lib/db";
 import { everyRow } from "@/lib/db/rows";
 import { hostedHostIn, readLiveDestinations } from "../store";
 import { liveUrlOnHost } from "./address";
-import { REPLACED } from "./moved";
+import { REPLACED, slugOf } from "./moved";
 import type { OwnPage } from "./home";
 import { storedSiteName } from "@/lib/site-profile/site-name";
 import { pageTitle } from "@/lib/presentation/page-title";
@@ -48,8 +48,8 @@ export interface HostedPublisher {
 export type HostedGrounding = RecordedFact;
 
 /** One live hosted page as a list draws it, with no body. `slug` is the published address's last segment. `liveUrl` is
- *  that slug on the host addressed now (SPEC §7), since the host is the site's and can move, so the canonical, the
- *  sitemap entry and the record agree. */
+ *  that slug on the host addressed now (SPEC §7), since the host is the site's and can move, so the canonical and the
+ *  sitemap entry agree. */
 export interface HostedListing {
   publicationId: string;
   siteId: string;
@@ -148,13 +148,6 @@ export async function hostedSiteForHostname(host: string): Promise<HostedSite | 
   const domain = row.sites?.domain ?? null;
   if (domain === null || domain.trim() === "") return null;
   return { siteId: row.site_id, domain, host: name };
-}
-
-function slugOf(liveUrl: string): string | null {
-  const marker = liveUrl.lastIndexOf("/");
-  if (marker < 0) return null;
-  const slug = liveUrl.slice(marker + 1);
-  return slug === "" ? null : slug;
 }
 
 function toListing(row: PublicationRow, host: string): HostedListing | null {

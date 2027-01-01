@@ -26,10 +26,13 @@ export function reattemptDue(page: { state: unknown; transitions: unknown; claim
   return now.getTime() - page.claimedAt.getTime() >= 23 * 3_600_000;
 }
 
+/** Why a page its address refused is ended: a stop of ours, never one the customer is told to clear. */
+const PAGE_REFUSED = "step_failed:page_refused";
+
 export type RetryDecision =
   | { kind: "retry"; dueAt: Date; retryNo: number }
   | { kind: "withheld" }
-  | { kind: "needs_attention"; because: "reason_needs_customer" | "retries_exhausted" };
+  | { kind: "needs_attention"; because: "reason_needs_customer" | "retries_exhausted" | typeof PAGE_REFUSED };
 
 export interface RetryFacts {
   reason: FailureReason;
@@ -42,7 +45,7 @@ export interface RetryFacts {
  *  a due retry is withheld by the switch. */
 export function decideRetry(facts: RetryFacts, at: Date): RetryDecision {
   if (!isRetryable(facts.reason)) {
-    return { kind: "needs_attention", because: "reason_needs_customer" };
+    return { kind: "needs_attention", because: facts.reason === "page_refused" ? PAGE_REFUSED : "reason_needs_customer" };
   }
 
   const retriesSoFar = Math.max(0, facts.attemptNo - 1);

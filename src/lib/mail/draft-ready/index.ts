@@ -28,7 +28,7 @@ import {
   vetoLinkPath,
 } from "@/lib/publish/publishable";
 import { sendEmail, type SendResult } from "../send";
-import { pairKeyOf, settingsOf } from "@/lib/publish/settings/pair";
+import { pairKeyOf } from "@/lib/publish/settings/pair";
 import { siteZone } from "@/lib/scan/weekly/week";
 import { hostedHostFor } from "@/lib/publish/destinations/store";
 import { addressSecuring } from "@/lib/publish/destinations/view";
@@ -113,7 +113,7 @@ export async function sendDraftReadyMail(a: {
     // SPEC §8: *Read the full page* deep-links to the page's address in the app, the one the calendar opens.
     readHref: readHref(a.draftId),
     held: await siteHold(draft.siteId),
-    untimed: waitsItsTurn(draft.scheduledFor ?? null, await overdueDay(draft.siteId, settingsOf(draft.governing), await neverClaimOf(draft.siteId), at)),
+    untimed: waitsItsTurn(draft.scheduledFor ?? null, await overdueDay(draft.siteId, draft.governing, await neverClaimOf(draft.siteId), at)),
     publishesAt: writePublishesAt(telling.publishesAt, account.timeZone),
     ...(telling.stopAction.token !== ""
       ? { stopHref: stopHref(telling.stopAction.token) }

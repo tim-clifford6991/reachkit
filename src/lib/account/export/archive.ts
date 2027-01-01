@@ -12,7 +12,7 @@
 // worktree and the behavioural half — a lapsed site exports a complete
 // archive — is not a lexical property at all.
 //
-// **Resolve, then stream**. Every record and every body is in hand before the first byte of the zip
+// **Resolve, then answer**. Every record and every body is in hand before the first byte of the zip
 // is produced. A failure before that point returns `{ ok: false }` and no archive; there is no
 // point after it at which a failure is possible, which is the strongest form of "not given a
 // partial archive presented as complete" — the customer cannot receive a short zip wearing a valid
@@ -21,12 +21,12 @@ import { EXPORT_DEADLINE_MS } from "@/lib/config/constants";
 import { pageFile } from "./frontmatter";
 import { buildManifest, type ExportManifest } from "./manifest";
 import { exportStore } from "./store";
-import { zipStream, type ZipEntry } from "./zip";
+import { zipBytes } from "./zip";
 
 type ExportFailure = "record_unreadable" | "timeout" | "internal";
 
 export type ExportResult =
-  | { ok: true; archive: ReadableStream<Uint8Array>; filename: string; pages: number }
+  | { ok: true; archive: Uint8Array<ArrayBuffer>; filename: string; pages: number }
   | { ok: false; reason: ExportFailure; lineKey: "export.failed" };
 
 /** The one written line an unproduceable export is told in. The sentence is the owner's; this
@@ -40,8 +40,7 @@ function failed(reason: ExportFailure): ExportResult {
 }
 
 /** The manifest as it goes into the archive: the same values, as JSON a
- *  customer's own tools can read, with dates as ISO strings and `draftId`
- *  dropped — a ReachKit row id is our bookkeeping, not their content. */
+ *  customer's own tools can read, with dates as ISO strings. */
 function manifestJson(manifest: ExportManifest): string {
   return `${JSON.stringify(
     {
@@ -65,37 +64,17 @@ function filenameFor(now: Date): string {
 }
 
 async function build(siteId: string): Promise<ExportResult> {
-  const read = await exportStore().pages(siteId);
-  if (!read.ok) return failed("record_unreadable");
+  const store = exportStore();
+  const [read, published] = await Promise.all([store.pages(siteId), store.publications(siteId)]);
+  if (!read.ok || !published.ok) return failed("record_unreadable");
 
-  let manifest: ExportManifest;
-  try {
-    manifest = await buildManifest(siteId);
-  } catch {
-    return failed("record_unreadable");
-  }
-
-  const rows = new Map(read.pages.map((page) => [page.id, page]));
+  const manifest = buildManifest(read.pages, published.publications);
   const encoder = new TextEncoder();
-  const entries: ZipEntry[] = [
+  const archive = zipBytes([
     { path: MANIFEST_PATH, bytes: encoder.encode(manifestJson(manifest)) },
-  ];
-
-  for (const page of manifest.pages) {
-    const row = rows.get(page.draftId);
-    // A page in the manifest with no row behind it is a read that changed
-    // under us, not an empty page: the archive would be short by one page
-    // and say nothing about it.
-    if (row === undefined || row.body_md === null) return failed("record_unreadable");
-    entries.push({ path: page.path, bytes: encoder.encode(pageFile(page, row.body_md)) });
-  }
-
-  return {
-    ok: true,
-    archive: zipStream(entries),
-    filename: filenameFor(new Date()),
-    pages: manifest.pages.length,
-  };
+    ...manifest.pages.map((page) => ({ path: page.path, bytes: encoder.encode(pageFile(page, page.body)) })),
+  ]);
+  return { ok: true, archive, filename: filenameFor(new Date()), pages: manifest.pages.length };
 }
 
 /**

@@ -4,7 +4,7 @@
 // the update-and-append, conditional on the checked state, so two movers cannot both win.
 // A refusal is a value, never an exception, and its `state` is the one the page still holds.
 import type { StopReason } from "../record/needs-you";
-import { governingVetoHours } from "../settings/veto";
+import { toPublishingSettings } from "../settings/settings";
 import { outsideOf } from "../ceilings";
 import { dbAdmin, type Json } from "@/lib/db";
 import type { Actor, DraftView, State, ToldRecord, TransitionRecord } from "../types";
@@ -196,7 +196,6 @@ type DraftRow = Parameters<typeof outsideOf>[0] & {
   told: unknown;
   transitions: unknown;
   hard_rules_passed: boolean | null;
-  publishable_since: string | null;
   first?: unknown;
   sites?: {
     veto_hours?: number | null;
@@ -211,7 +210,7 @@ export async function machineDraftFor(draftId: string): Promise<MachineDraft | n
   const { data, error } = await dbAdmin()
     .from("drafts")
     .select(
-      "id, site_id, state, veto_deadline, told, transitions, hard_rules_passed, publishable_since, scheduled_for, correction:meta->correction, first:meta->first_page, sites(veto_hours, publish_time, timezone)"
+      "id, site_id, state, veto_deadline, told, transitions, hard_rules_passed, scheduled_for, correction:meta->correction, first:meta->first_page, sites(veto_hours, publish_time, timezone)"
     )
     .eq("id", draftId)
     .single();
@@ -239,20 +238,13 @@ export function toMachineDraft(row: DraftRow): MachineDraft {
     scheduledFor: row.scheduled_for ?? null,
     first: row.first === true,
     ...((row.correction as { until?: unknown } | null)?.until === undefined ? {} : { atOnce: true as const }),
-    governing: {
-      vetoHours: governingVetoHours(row.sites?.veto_hours),
-      publishTime: publishTimeOf(row.sites?.publish_time ?? null),
-      timezone: typeof row.sites?.timezone === "string" ? row.sites.timezone : null,
-    },
+    governing: toPublishingSettings({
+      veto_hours: row.sites?.veto_hours ?? null,
+      publish_time: row.sites?.publish_time ?? null,
+      timezone: row.sites?.timezone ?? null,
+    }),
   };
   return { ...view, hardRulesPassed: row.hard_rules_passed === true, transitions, ...(outsideOf(row) === undefined ? {} : { outside: outsideOf(row) }) };
-}
-
-/** BUILD §10's column default (`default '09:00'`), read back as `HH:mm`; the same value, never a second decision. */
-function publishTimeOf(value: string | null): string {
-  if (value === null) return "09:00";
-  const [hh = "09", mm = "00"] = value.split(":");
-  return `${hh.padStart(2, "0")}:${mm.padStart(2, "0")}`;
 }
 
 function toldOf(value: unknown): ToldRecord | null {

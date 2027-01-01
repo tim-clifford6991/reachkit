@@ -171,7 +171,7 @@ export async function redeemLink(
     const verified = await identityAuth().verifyLink(io, link);
     if (!verified.ok) return deadLink(verified.reason, { userId: account.id, purpose });
     if (verified.userId !== account.id) return deadLink("unknown", { userId: account.id, purpose });
-    return completeEmailChange({ account, verified, now });
+    return completeEmailChange({ account, verified });
   }
 
   const verified = await identityAuth().verifyLink(io, link);

@@ -129,7 +129,7 @@ describe("put back (issue 1532): only the customer, only after their own take-do
     for (const record of [
       takenDown(new Date(AT.getTime() - 7 * DAY)),
       takenDown(new Date(AT.getTime() - DAY), { reason: "unpublish" }),
-      takenDown(new Date(AT.getTime() - DAY), { actor: { kind: "system", job: "content/recheck" } }),
+      takenDown(new Date(AT.getTime() - DAY), { actor: { kind: "system", job: "publish/execute" } }),
     ]) {
       seedDraft("unpublished", { transitions: [record] });
       const result = await transition("d1", "published", CUSTOMER, { at: AT });

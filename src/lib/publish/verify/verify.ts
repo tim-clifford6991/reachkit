@@ -17,7 +17,7 @@ import { measured, unmeasured, type Measured } from "@/lib/measure/measured";
 import { parseOnPage } from "@/lib/measure/parse";
 import { dbAdmin, type Json } from "@/lib/db";
 import type { SiteCondition, VerifyChecks, VerifyOutcome } from "../types";
-import { classify } from "./answer";
+import { classify, sameAddress } from "./answer";
 import { bodyCoverage } from "./coverage";
 import { dispositionOf, DISPOSITION_COLUMNS, PublicationNotFound, type DispositionRow } from "./due";
 import { conditionFrom, type RobotsReading, type SitemapReading } from "./site";
@@ -86,20 +86,6 @@ function locations(xml: string): string[] {
 
 function isSitemapIndex(xml: string): boolean {
   return /<sitemapindex\b/i.test(xml);
-}
-
-function sameAddress(a: string, b: string): boolean {
-  const normalise = (value: string): string | null => {
-    try {
-      const url = new URL(value);
-      return `${url.protocol}//${url.hostname.toLowerCase()}${url.pathname.replace(/\/+$/, "")}`;
-    } catch {
-      return null;
-    }
-  };
-  const left = normalise(a);
-  const right = normalise(b);
-  return left !== null && right !== null && left === right;
 }
 
 /** Reads the site's sitemap, following an index up to `VERIFY.sitemapMaxDocuments`. Three readings:

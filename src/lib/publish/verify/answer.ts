@@ -30,7 +30,7 @@ const NO_SUCH_PAGE: readonly number[] = [404, 410];
 
 /** Origin and path, host lowercased, trailing slash, query and fragment dropped: `?utm_source=…` is not a redirect
  *  away, and one that leaves the page changes the path or host. */
-function sameAddress(a: string, b: string): boolean {
+export function sameAddress(a: string, b: string): boolean {
   const normalise = (value: string): string | null => {
     let url: URL;
     try {

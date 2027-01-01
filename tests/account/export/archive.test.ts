@@ -13,7 +13,7 @@ applyEnvFixture();
 
 const { exportEverything } = await import("@/lib/account/export");
 const { memoryExportStore, newMemoryExport, page, publication } = await import("./memory-store");
-const { drain, unzip } = await import("./unzip");
+const { unzip } = await import("./unzip");
 
 let state = newMemoryExport();
 
@@ -32,7 +32,7 @@ async function archiveOf(siteId = "site-1"): Promise<Map<string, string>> {
   if (!result.ok) throw new Error(`expected an archive, got ${result.reason}`);
   const decoder = new TextDecoder();
   return new Map(
-    unzip(await drain(result.archive)).map((entry) => [entry.path, decoder.decode(entry.bytes)])
+    unzip(result.archive).map((entry) => [entry.path, decoder.decode(entry.bytes)])
   );
 }
 
@@ -85,7 +85,7 @@ describe("REQ-078 c3 — every page, in every state, as Markdown", () => {
     const first = await exportEverything("site-1");
     const second = await exportEverything("site-1");
     if (!first.ok || !second.ok) throw new Error("expected two archives");
-    expect([...(await drain(first.archive))]).toEqual([...(await drain(second.archive))]);
+    expect([...first.archive]).toEqual([...second.archive]);
   });
 
   it("the filename and the page count come back with the archive", async () => {

@@ -71,8 +71,7 @@ export interface EmptyFacts {
   /**
    * A page was planned for this date and did not go live on it, because it was held — the
    * publishing machine refused every route into an attempt and took no transition, so the page is
-   * still there, in the state it was in, waiting its turn in the resume order
-   * (`src/lib/publish/switch`'s `resumeOrder`).
+   * still there, in the state it was in, waiting its turn.
    *
    * It is not `pageCannotGoLive`. That arm is for a page that can no longer
    * go live at all — `skipped` or `unpublished`, both terminal — and a held

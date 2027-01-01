@@ -22,8 +22,6 @@ export interface StillLiveDestination {
 export interface UnpublishAllResult {
   readonly takenDown: number;
   readonly stillLive: readonly StillLiveDestination[];
-  /** It stays off until the customer switches it on themselves. */
-  readonly publishingSwitchedOff: true;
   readonly lineKey: "danger.some-still-live" | "danger.all-taken-down";
 }
 
@@ -87,7 +85,6 @@ export async function unpublishEverything(a: {
     result: {
       takenDown,
       stillLive,
-      publishingSwitchedOff: true,
       lineKey: stillLive.length === 0 ? "danger.all-taken-down" : "danger.some-still-live",
     },
   };

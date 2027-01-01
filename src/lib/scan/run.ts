@@ -51,7 +51,7 @@ export interface RunScanArgs {
 export async function runScan(a: RunScanArgs): Promise<{ scanId: string; status: ScanStatus; fundsRefused?: true }> {
   const parameters = passParameters(a.tier, a.first === true);
   // A first pass keeps the stored `deep` label on its row, report and reads, so new rows and stored ones read alike.
-  const tier: Tier = a.first === true ? "deep" : a.tier;
+  const tier = a.first === true ? "deep" : a.tier;
   const startedAt = new Date();
 
   const parsed = parseDomain(a.domain);

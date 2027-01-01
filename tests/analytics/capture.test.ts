@@ -23,7 +23,8 @@ vi.mock("@/lib/egress", () => ({
   },
 }));
 
-const { ANALYTICS_EVENTS, capture, subjectDigest } = await import("../../src/lib/analytics");
+const { digestOf } = await import("../../src/lib/crypto/keys");
+const { ANALYTICS_EVENTS, capture } = await import("../../src/lib/analytics");
 
 const body = (): Record<string, unknown> => sent.calls[0]?.body as Record<string, unknown>;
 
@@ -47,9 +48,9 @@ describe("the closed list — five events, and the type admits no sixth", () => 
 
 describe("what leaves — a hashed subject, the tier, and nothing else", () => {
   it("sends the event and the digest of its subject, never the subject", async () => {
-    await capture("scan_started", { subject: "Example.com ", tier: "free" });
+    await capture("scan_started", { subject: "Example.com ", tier: "deep" });
     expect(body().event).toBe("scan_started");
-    expect(body().distinct_id).toBe(subjectDigest("example.com"));
+    expect(body().distinct_id).toBe(digestOf("example.com"));
     expect(JSON.stringify(sent.calls[0])).not.toContain("example.com");
   });
 
@@ -67,9 +68,9 @@ describe("what leaves — a hashed subject, the tier, and nothing else", () => {
   });
 
   it("the digest is stable and is not the subject", () => {
-    expect(subjectDigest("site-1")).toBe(subjectDigest(" SITE-1 "));
-    expect(subjectDigest("site-1")).toHaveLength(12);
-    expect(subjectDigest("site-1")).not.toContain("site");
+    expect(digestOf("site-1")).toBe(digestOf(" SITE-1 "));
+    expect(digestOf("site-1")).toHaveLength(12);
+    expect(digestOf("site-1")).not.toContain("site");
   });
 });
 
@@ -86,7 +87,7 @@ describe("it never fails the thing it reports on", () => {
     delete process.env.POSTHOG_API_KEY;
     vi.resetModules();
     const fresh = await import("../../src/lib/analytics");
-    await expect(fresh.capture("scan_started", { subject: "a.com", tier: "free" })).resolves.toBe(false);
+    await expect(fresh.capture("scan_started", { subject: "a.com", tier: "deep" })).resolves.toBe(false);
     expect(sent.calls).toEqual([]);
     process.env.POSTHOG_API_KEY = key;
     vi.resetModules();
