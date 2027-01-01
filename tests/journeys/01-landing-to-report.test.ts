@@ -31,7 +31,6 @@ import { pollTheQueueAtOnce } from "../vendors/harness";
 import type { FetchOutcome } from "../../src/lib/egress/types";
 import { categoryOf } from "@/lib/scan/sections";
 
-
 // A stranger's own domain, deliberately not a reserved name: the fixture
 // arms answer for `example.com` and its subdomains only (#104), so a
 // journey that ran on one would never touch the store it is here to prove.
@@ -182,7 +181,7 @@ function vendorAnswer(url: string): unknown {
 // ── The database ────────────────────────────────────────────────────────
 
 /** `append_scan_stage_event`, as Postgres applies it
- *  (`supabase/migrations/20260911120000_scans_stage_events.sql`): every
+ *  (`append_scan_stage_event`): every
  *  append in call order, and nothing after the first ending. The harness
  *  records RPCs without applying them; this is the one this journey's
  *  progress stream reads back, so it is applied here, from the record. */

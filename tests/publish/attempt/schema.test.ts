@@ -18,27 +18,9 @@
 // **Run this file with `--no-file-parallelism`** alongside the rest of the
 // `db` project — every file in it resets and rebuilds the same physical
 // `public` schema.
-import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import {
-  psql,
-  psqlRows,
-} from "../../db/substrate";
+import { psql, psqlRows, resetSchema, applyMigrations } from "../../db/substrate";
 import "../../opportunities/env";
-
-const MIGRATIONS = path.resolve(import.meta.dirname, "../../../supabase/migrations");
-const APPLIED = [
-  "00000000000001_baseline.sql",
-  "20260906120000_publications_core.sql",
-  "20260906120100_drafts_publishing.sql",
-  "20260906120200_sites_publishing.sql",
-  // REQ-060 c4's column (issue #156). Same topic, later file.
-  "20260907120000_publications_seo.sql",
-  // The page's own acceptance test, written at claim (#795).
-  "20260916140000_publications_acceptance.sql",
-  // The page a retired address now answers with (issue 1506).
-  "20261018120000_publications_merged_into.sql",
-];
 
 /** One tuple-only row per line, `|`-separated columns — easy to split. */
 /** Runs `sql` and returns whether it raised (never throws itself). */
@@ -51,21 +33,12 @@ function raises(sql: string): boolean {
   }
 }
 
-function resetSchema(): void {
-  psql([
-    "-v",
-    "ON_ERROR_STOP=1",
-    "-c",
-    "drop schema public cascade; create schema public; grant usage on schema public to anon, authenticated, service_role;",
-  ]);
-}
-
 let SITE_ID = "";
 let SCAN_ID = "";
 
 beforeAll(() => {
   resetSchema();
-  for (const file of APPLIED) psql(["-v", "ON_ERROR_STOP=1", "-f", path.join(MIGRATIONS, file)]);
+  applyMigrations();
   const [user] = psqlRows(
     `insert into users (email, plan_status) values ('attempt@example.com', 'active') returning id;`
   );
@@ -90,8 +63,8 @@ let draftCounter = 0;
 function insertDraft(state = "approved"): string {
   draftCounter += 1;
   const [opportunity] = psqlRows(
-    `insert into opportunities (site_id, scan_id, type, family, target_query, proposed_slug, title) values (` +
-      `'${SITE_ID}', '${SCAN_ID}', 'answer_page', 'write', 'q ${draftCounter}', 'slug-${draftCounter}', 'T ${draftCounter}') returning id;`
+    `insert into opportunities (site_id, scan_id, type, family, target_query, proposed_slug, title, target_ref, fit_band, effort, evidence, acceptance) values (` +
+      `'${SITE_ID}', '${SCAN_ID}', 'answer_page', 'write', 'q ${draftCounter}', 'slug-${draftCounter}', 'T ${draftCounter}', 'ref', 'winnable', 0.5, '{"family":"write"}', '{"check":"c"}') returning id;`
   );
   const [draft] = psqlRows(
     `insert into drafts (opportunity_id, site_id, state, title) values ('${opportunity?.[0]}', '${SITE_ID}', '${state}', 'T ${draftCounter}') returning id;`
@@ -103,8 +76,8 @@ function insertDraft(state = "approved"): string {
 
 /** Claims a publication, returning whether the database refused it. */
 function claim(draftId: string, destination: string, columns: Record<string, string> = {}): boolean {
-  const names = ["draft_id", "site_id", "destination", "mode", ...Object.keys(columns)];
-  const values = [`'${draftId}'`, `'${SITE_ID}'`, `'${destination}'`, "'autopilot'", ...Object.values(columns)];
+  const names = ["draft_id", "site_id", "destination", ...Object.keys(columns)];
+  const values = [`'${draftId}'`, `'${SITE_ID}'`, `'${destination}'`, ...Object.values(columns)];
   return raises(`insert into publications (${names.join(", ")}) values (${values.join(", ")});`);
 }
 
@@ -148,7 +121,7 @@ describe("a merged address names the page it answers with (issue 1506)", () => {
   function claimed(): string {
     const draft = insertDraft();
     const [row] = psqlRows(
-      `insert into publications (draft_id, site_id, destination, mode) values ('${draft}', '${SITE_ID}', 'hosted', 'autopilot') returning id;`
+      `insert into publications (draft_id, site_id, destination) values ('${draft}', '${SITE_ID}', 'hosted') returning id;`
     );
     return row?.[0] ?? "";
   }
@@ -196,8 +169,8 @@ describe("the attempt's own columns", () => {
   });
 });
 
-describe("ADR-082 Decision 6 — unpublish_outcome records which of five things happened", () => {
-  it.each(["removed", "returned_to_draft", "named_for_removal", "already_gone", "unreachable"])(
+describe("ADR-082 Decision 6 — unpublish_outcome records which of six things happened", () => {
+  it.each(["removed", "returned_to_draft", "named_for_removal", "already_gone", "unreachable", "replaced"])(
     "the constraint permits %s",
     (outcome) => {
       const draft = insertDraft();
@@ -205,15 +178,15 @@ describe("ADR-082 Decision 6 — unpublish_outcome records which of five things 
     }
   );
 
-  it("it permits exactly five and no sixth", () => {
+  it("it permits exactly six and no seventh", () => {
     const [row] = psqlRows(
       `select (select count(*) from regexp_matches(pg_get_constraintdef(oid), '''[a-z_]+''', 'g')) ` +
         `from pg_constraint where conrelid = 'public.publications'::regclass ` +
         `and pg_get_constraintdef(oid) like '%unpublish_outcome%';`
     );
-    expect(row).toEqual(["5"]);
+    expect(row).toEqual(["6"]);
     const draft = insertDraft();
-    expect(claim(draft, "dest-sixth", { unpublish_outcome: "'tidied'" })).toBe(true);
+    expect(claim(draft, "dest-seventh", { unpublish_outcome: "'tidied'" })).toBe(true);
   });
 });
 

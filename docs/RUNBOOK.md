@@ -250,8 +250,7 @@ before any claim: no or wrong secret 401 (unset secret: every call), any other b
 day's cap 429 `{kind, count, cap}`. The caps a UTC day per site are `BOX_TRIGGER_CAP` (`src/lib/config/constants/costs.ts`), counted only from
 its `box_trigger` rows in `ops_events`, each claimed before its send through `box_trigger_claim`, which counts the day's claims and inserts under one lock; `<n>` is one more than any
 key already stored for that date. A conflicting claim answers 409 `retry`, a claim that
-cannot be written 503 (so the route refuses every call until migration `20261127120000_jobs_box_trigger_claims`
-is applied), and a send that throws 502 (the claim still counts). Accepted is 202 with the key. Every
+cannot be written 503 (so the route refuses every call where that function is missing), and a send that throws 502 (the claim still counts). Accepted is 202 with the key. Every
 authenticated call adds one owner-digest line `box-trigger`; unauthenticated calls add at most one a
 day.
 
@@ -1037,7 +1036,9 @@ month for Vercel, Supabase, the job platform and Resend with no figure; a figure
 
 ### Migrations
 
-`supabase/migrations/` holds them, applied in filename order. **There is no migration tool.** A
+`supabase/migrations/` holds them, applied in filename order. `00000000000001_baseline.sql` is the whole
+schema, as every migration up to `20261228100000` built it: it builds a new database and is never run on production, and a
+change is a new file beside it, never an edit to it. **There is no migration tool.** A
 migration reaches the live project by hand, through the Supabase SQL editor or the connector's
 `execute_sql`; its `apply_migration` records a version of its own that matches no file:
 
@@ -1051,20 +1052,14 @@ migration reaches the live project by hand, through the Supabase SQL editor or t
    gets a row in the same change that answers it.
 
 **What is applied:** `select version, name from supabase_migrations.schema_migrations order by version
-desc`. Match a file to its row by name, not version: most rows before 2026-12-09 carry the
-connector's version, not the file's. A file whose name has no row is not applied, with two exceptions: the 38 files before
-`20260909` are the five `v3_chunk` rows, and `sites_market` is recorded as `20261002120000_sites_market`.
+desc`. The baseline stands for every row of `20261228100000` and earlier; those rows stay, and the files behind them
+are in git. A later file is applied when a row carries its version and name.
 `version` is the key, so a new file takes a version no other file has.
 
 Verify a migration against a throwaway database first, never the shared scratch one:
 
 ```sh
 psql -h 127.0.0.1 -U reachkit -d postgres -c "create database reachkit_check"
-# Supabase's auth schema, which a bare Postgres has not got; without it every
-# migration carrying an RLS policy dies at: schema "auth" does not exist
-psql -h 127.0.0.1 -U reachkit -d reachkit_check \
-  -c "create schema auth" \
-  -c "create or replace function auth.uid() returns uuid language sql stable as \$\$ select nullif(current_setting('request.jwt.claim.sub', true),'')::uuid \$\$"
 for f in $(ls supabase/migrations/*.sql | sort); do
   psql -h 127.0.0.1 -U reachkit -d reachkit_check -v ON_ERROR_STOP=1 -q -f "$f" || echo "FAILED: $f"
 done

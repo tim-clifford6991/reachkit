@@ -15,6 +15,7 @@ import { dbAdmin } from "@/lib/db";
 import type { CanonicalDomain } from "../../../src/lib/scan/domain.ts";
 import type { Admission, NetworkKey } from "../../../src/lib/scan/admission.ts";
 import {
+  applyMigrations,
   DB_HOST,
   DB_NAME,
   DB_PASSWORD,
@@ -29,21 +30,6 @@ const IP_HASH_SALT = "test-salt-fixture-test-salt-fixture";
 
 // ── Live-substrate connection facts (REQ-003 c7's concurrency suite only;
 // every other suite below never lets these values reach a socket) ────────
-const REPO_ROOT = path.resolve(import.meta.dirname, "../../..");
-const CLAIM_MIGRATIONS = [
-  path.join(REPO_ROOT, "supabase/migrations/00000000000001_baseline.sql"),
-  path.join(REPO_ROOT, "supabase/migrations/00000000000005_scans_freepath.sql"),
-  path.join(REPO_ROOT, "supabase/migrations/00000000000006_scans_freepath_claim.sql"),
-  path.join(REPO_ROOT, "supabase/migrations/20260904110000_scans_current.sql"),
-  // The day's spend ledger admission reads before it counts free scans
-  // (issue #329) — the real `fetches_spend_since`, so a claim here is
-  // admitted on a readable ledger rather than refused on a missing one
-  // (issue #792).
-  path.join(REPO_ROOT, "supabase/migrations/20260903080000_fetches.sql"),
-  path.join(REPO_ROOT, "supabase/migrations/20260909200000_fetches_daily_spend.sql"),
-  path.join(REPO_ROOT, "supabase/migrations/20260910090000_fetches_money.sql"),
-  path.join(REPO_ROOT, "supabase/migrations/20261031170000_rate_limits.sql"),
-];
 
 const ENV_FIXTURE: Record<string, string> = {
   DATABASE_URL: `postgresql://${DB_USER}:${DB_PASSWORD}@${DB_HOST}:${DB_PORT}/${DB_NAME}`,
@@ -324,22 +310,7 @@ describe("REQ-003 c7 — two simultaneous claims resolve to one scan (live subst
 
   function resetAndApplySchema(): void {
     resetSchema();
-    for (const file of CLAIM_MIGRATIONS) psql(["-v", "ON_ERROR_STOP=1", "-f", file]);
-    // `domain_blocks` (BP-002's table) has no migration in this repo yet —
-    // WO-012, not in wave W2 (see `src/lib/scan/admission.ts`'s own header
-    // gap 1). `isRemoved` fails closed to `removed` when that table is
-    // missing, which would make every claim below refuse before ever
-    // reaching the in-flight/insert path this suite exists to exercise.
-    // This is a minimal, test-only stand-in table — not a migration, not
-    // shipped — so the concurrency suite can reach that path; flagged once
-    // here per constitution rule 4.2, mirroring `admission-check.test.ts`'s
-    // own note on the same gap.
-    psql([
-      "-v",
-      "ON_ERROR_STOP=1",
-      "-c",
-      "create table domain_blocks (domain text primary key); grant select, insert, update, delete on domain_blocks to anon, authenticated, service_role;",
-    ]);
+    applyMigrations();
     reloadRestSchema();
   }
 

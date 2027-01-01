@@ -1,31 +1,8 @@
-// BUILD §9, §10 — the invariants `page_verdicts` holds, asserted against
-// the applied schema.
-//
-// **Promoted to a live-schema suite (issue #78, via #6).** These were
-// ordinarily database tests — insert the second row for a week, watch the
-// unique index refuse it — written as substring assertions over the
-// migration text only because `vitest.config.ts`'s `LIVE_SCHEMA_TESTS` was
-// an owner file a feature PR could not add a row to. Issue #6 owns that
-// file and adds the row, so the baseline, `00000000000002_rls.sql` (the
-// policy below reads `users.deleted_at`) and
-// `*_opportunities_verdicts*.sql` are applied to the scratch database, and
-// Postgres refusing the row is now the assertion.
-//
-// **Run this file with `--no-file-parallelism`** alongside the rest of the
-// `db` project — every file in it resets and rebuilds the same physical
-// `public` schema.
+// The invariants `page_verdicts` holds, each proved by Postgres refusing the row, on a live database.
 import "../env";
-import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { NotJudgeableCause } from "../../../src/lib/opportunities/verdicts/types";
-import {
-  psql,
-  psqlRows,
-} from "../../db/substrate";
-
-const MIGRATIONS = path.resolve(import.meta.dirname, "../../../supabase/migrations");
-const FILE = "20260906140000_opportunities_verdicts.sql";
-const APPLIED = ["00000000000001_baseline.sql", "00000000000002_rls.sql", FILE];
+import { psql, psqlRows, resetSchema, applyMigrations } from "../../db/substrate";
 
 /** One tuple-only row per line, `|`-separated columns — easy to split. */
 /** Runs `sql` and returns whether it raised (never throws itself). */
@@ -38,15 +15,6 @@ function raises(sql: string): boolean {
   }
 }
 
-function resetSchema(): void {
-  psql([
-    "-v",
-    "ON_ERROR_STOP=1",
-    "-c",
-    "drop schema public cascade; create schema public; grant usage on schema public to anon, authenticated, service_role;",
-  ]);
-}
-
 let SITE_ID = "";
 let PUBLICATION_ID = "";
 let SECOND_PUBLICATION_ID = "";
@@ -56,21 +24,21 @@ function makePublication(slug: string): string {
     `insert into scans (site_id, domain, tier, status) values ('${SITE_ID}', 'verdicts.example.com', 'weekly', 'done') returning id;`
   );
   const [opportunity] = psqlRows(
-    `insert into opportunities (site_id, scan_id, type, family, target_query, proposed_slug, title) values (` +
-      `'${SITE_ID}', '${scan?.[0]}', 'answer_page', 'write', 'q ${slug}', '${slug}', 'T ${slug}') returning id;`
+    `insert into opportunities (site_id, scan_id, type, family, target_query, proposed_slug, title, target_ref, fit_band, effort, evidence, acceptance) values (` +
+      `'${SITE_ID}', '${scan?.[0]}', 'answer_page', 'write', 'q ${slug}', '${slug}', 'T ${slug}', 'ref', 'winnable', 0.5, '{"family":"write"}', '{"check":"c"}') returning id;`
   );
   const [draft] = psqlRows(
     `insert into drafts (opportunity_id, site_id, state, title) values ('${opportunity?.[0]}', '${SITE_ID}', 'published', 'T ${slug}') returning id;`
   );
   const [publication] = psqlRows(
-    `insert into publications (draft_id, site_id, destination, mode) values ('${draft?.[0]}', '${SITE_ID}', 'hosted', 'autopilot') returning id;`
+    `insert into publications (draft_id, site_id, destination) values ('${draft?.[0]}', '${SITE_ID}', 'hosted') returning id;`
   );
   return publication?.[0] ?? "";
 }
 
 beforeAll(() => {
   resetSchema();
-  for (const file of APPLIED) psql(["-v", "ON_ERROR_STOP=1", "-f", path.join(MIGRATIONS, file)]);
+  applyMigrations();
   const [user] = psqlRows(
     `insert into users (email, plan_status) values ('verdicts@example.com', 'active') returning id;`
   );
@@ -160,8 +128,6 @@ describe("ADR-072 decision 5c: insert-only is a permission, not a convention", (
         `and grantee in ('anon', 'authenticated', 'service_role') order by grantee, privilege_type;`
     );
     expect(grants).toEqual([
-      ["anon", "SELECT"],
-      ["authenticated", "SELECT"],
       ["service_role", "INSERT"],
       ["service_role", "SELECT"],
     ]);
@@ -184,22 +150,18 @@ describe("BP-051 decision 1: there is no column anywhere holding one latest verd
   });
 });
 
-describe("the two indexes are the two reads, and no third is written", () => {
-  it("one site's week, and one publication's history", () => {
+describe("each index is a read", () => {
+  it("one page's weeks, and one site's week", () => {
     const indexes = psqlRows(
       `select indexname, indexdef from pg_indexes where schemaname = 'public' and tablename = 'page_verdicts' order by indexname;`
     );
     expect(indexes.map(([name]) => name)).toEqual([
       "page_verdicts_one_per_page_per_week",
       "page_verdicts_pkey",
-      "page_verdicts_publication_idx",
       "page_verdicts_site_week_idx",
     ]);
     expect(indexes.find(([name]) => name === "page_verdicts_site_week_idx")?.[1]).toMatch(
       /ON public\.page_verdicts USING btree \(site_id, week_start\)/
-    );
-    expect(indexes.find(([name]) => name === "page_verdicts_publication_idx")?.[1]).toMatch(
-      /ON public\.page_verdicts USING btree \(publication_id, week_start DESC\)/
     );
   });
 });

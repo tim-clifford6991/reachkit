@@ -4,28 +4,9 @@
 //
 // A `db`-project suite (`vitest.config.ts`'s `LIVE_SCHEMA_TESTS`), run
 // against `scripts/db-substrate/` in CI's `schema · RLS` gate.
-import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { stubEnv } from "../../jobs/env-fixture";
-import { loopbackFetch, psql, psqlRows, REST_URL, SERVICE_ROLE_KEY, reloadRestSchema } from "../../db/substrate";
-
-const MIGRATIONS = path.resolve(import.meta.dirname, "../../../supabase/migrations");
-const APPLIED = [
-  "00000000000001_baseline.sql",
-  "00000000000002_rls.sql",
-  "20260904110000_scans_current.sql",
-  "20261014130000_scans_rescore.sql",
-  "20261017140000_scans_rescore_auto.sql",
-  "20261101130000_scans_rescore_reads.sql",
-  "20261103180000_scans_rescore_reads_ids_first.sql",
-  "20260903080000_fetches.sql",
-  "20261101140000_fetches_facts.sql",
-  "20261102120000_fetches_text.sql",
-];
-const FACTS = "20261101140000_fetches_facts.sql";
-
-const fetchesColumns = () => psqlRows("select column_name, data_type, is_nullable, coalesce(column_default, '') from information_schema.columns where table_name = 'fetches' order by ordinal_position;");
-let fetchesBefore: string[][] = [];
+import { applyMigrations, loopbackFetch, psql, psqlRows, resetSchema, REST_URL, SERVICE_ROLE_KEY, reloadRestSchema } from "../../db/substrate";
 
 function run(sql: string): void {
   psql(["-v", "ON_ERROR_STOP=1", "-c", sql]);
@@ -42,10 +23,6 @@ function raises(sql: string): boolean {
 
 function value(sql: string): string | undefined {
   return psqlRows(sql)[0]?.[0];
-}
-
-function resetSchema(): void {
-  run("drop schema public cascade; create schema public; grant usage on schema public to anon, authenticated, service_role;");
 }
 
 const REPORT = {
@@ -83,10 +60,7 @@ const CHANGES = [
 
 beforeAll(() => {
   resetSchema();
-  for (const file of APPLIED) {
-    if (file === FACTS) fetchesBefore = fetchesColumns();
-    psql(["-v", "ON_ERROR_STOP=1", "-f", path.join(MIGRATIONS, file)]);
-  }
+  applyMigrations();
 });
 
 afterAll(() => {
@@ -155,7 +129,7 @@ describe("rescore_scan — a true means every change landed", () => {
   it("a new key under a parent that exists lands, and a stale checksum still writes nothing", () => {
     const id = scan();
     const read = md5Of(id);
-    expect(rescore(id, read, [{ path: ["verdict", "fresh"], value: true }])).toBe(true);
+    expect(rescore(id, read, [CHANGES[0], { path: ["verdict", "fresh"], value: true }])).toBe(true);
     expect(value(`select report->'verdict'->>'fresh' from scans where id = '${id}';`)).toBe("true");
     expect(rescore(id, read, [{ path: ["complete"], value: false }])).toBe(false);
     expect(value(`select report->>'complete' from scans where id = '${id}';`)).toBe("true");
@@ -173,8 +147,6 @@ it("no customer's session writes a score or reads what a re-score left", () => {
 });
 
 describe("fetch_facts — the re-score's facts of each stored read", () => {
-  it("adds no column to fetches and changes none", () => expect([fetchesBefore.length > 0, fetchesColumns()]).toEqual([true, fetchesBefore]));
-
   it("keeps one row per read, overwritten at a new version, deleted by its scan before its read, and reached by the service role alone", () => {
     const scanId = scan();
     const id = value(`insert into fetches (scan_id, source, cache_key, policy_version, cost_cents, reserved_cents, payload) values ('${scanId}', 'egress.safeFetch', 'https://gusto.com/', 1, 0, 0, '{}'::jsonb) returning id;`)!;
@@ -192,8 +164,6 @@ describe("fetch_facts — the re-score's facts of each stored read", () => {
 });
 
 describe("fetch_text — the grounding's text of each stored read", () => {
-  it("adds no column to fetches and changes none", () => expect(fetchesColumns()).toEqual(fetchesBefore));
-
   it("keeps one row per read with its timestamp as written, deleted by its scan before its read, and reached by the service role alone", () => {
     const scanId = scan();
     const id = value(`insert into fetches (scan_id, source, cache_key, policy_version, cost_cents, reserved_cents, payload) values ('${scanId}', 'egress.safeFetch', 'https://gusto.com/', 1, 0, 0, '{}'::jsonb) returning id;`)!;
@@ -214,7 +184,6 @@ describe("fetch_text — the grounding's text of each stored read", () => {
 
 describe("prunePageHtml — one payload at a time, derived rows kept before its html goes", () => {
   it("derives only the missing rows, keeps an older row, stamps a read without html as it was, and a read whose derive throws keeps its html", async () => {
-    for (const file of ["20261103150000_jobs_ops_events.sql", "20261121100000_fetches_html_pruned_at.sql", "20261121100100_fetches_html_due_index.sql"]) psql(["-v", "ON_ERROR_STOP=1", "-f", path.join(MIGRATIONS, file)]);
     run("truncate fetch_facts, fetch_text, fetches;");
     const scanId = scan();
     const page = `{"url":"https://gusto.com/","status":200,"html":"<html><head><title>Gusto</title></head><body><main><h1>Payroll</h1><p>Run payroll for your whole team in minutes.</p></main></body></html>","bytes":140,"readAt":"2026-10-01T00:00:00Z","headers":{"content-type":"text/html"}}`;

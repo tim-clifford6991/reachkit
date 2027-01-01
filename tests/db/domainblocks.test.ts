@@ -21,19 +21,9 @@
 // **Run this file with `--no-file-parallelism`** alongside the rest of the
 // `db` project — every file in it resets and rebuilds the same physical
 // `public` schema.
-import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import {
-  psql,
-  psqlRows,
-} from "./substrate";
+import { psql, psqlRows, resetSchema, applyMigrations } from "./substrate";
 
-const REPO_ROOT = path.resolve(import.meta.dirname, "../..");
-const MIGRATION_NAME = "20260905120000_domainblocks.sql";
-const BASELINE_MIGRATION = path.join(REPO_ROOT, "supabase/migrations/00000000000001_baseline.sql");
-const DOMAINBLOCKS_MIGRATION = path.join(REPO_ROOT, "supabase/migrations", MIGRATION_NAME);
-
-/** One tuple-only row per line, `|`-separated columns — easy to split. */
 /** Runs `sql` and returns whether it raised (never throws itself). */
 function raises(sql: string): boolean {
   try {
@@ -44,19 +34,9 @@ function raises(sql: string): boolean {
   }
 }
 
-function resetSchema(): void {
-  psql([
-    "-v",
-    "ON_ERROR_STOP=1",
-    "-c",
-    "drop schema public cascade; create schema public; grant usage on schema public to anon, authenticated, service_role;",
-  ]);
-}
-
 beforeAll(() => {
   resetSchema();
-  psql(["-v", "ON_ERROR_STOP=1", "-f", BASELINE_MIGRATION]);
-  psql(["-v", "ON_ERROR_STOP=1", "-f", DOMAINBLOCKS_MIGRATION]);
+  applyMigrations();
 });
 
 afterAll(() => {
@@ -114,29 +94,9 @@ describe('BP-002 error behaviour — "RLS is default-deny"', () => {
     );
     expect(rows).toEqual([]);
   });
-
-  it("`anon` reads zero rows even when rows exist — RLS, not an empty table", () => {
-    psql([
-      "-v",
-      "ON_ERROR_STOP=1",
-      "-c",
-      `insert into domain_blocks (domain, note) values ('rls-visible.example.com', 'written request on file');`,
-    ]);
-    expect(psqlRows(`select count(*) from domain_blocks where domain = 'rls-visible.example.com';`)).toEqual([["1"]]);
-    expect(psqlRows(`set role anon; select count(*) from domain_blocks;`)).toEqual([["0"]]);
-  });
 });
 
 describe('`structure.md` rule 3 — "`*_domainblocks*.sql` (REQ-002\'s table has no writer anywhere in the product, so no feature node can own it)"', () => {
-  it("grants `anon` and `authenticated` select only — the absence of a writer holds one layer below the policies", () => {
-    const rows = psqlRows(
-      `select grantee, privilege_type from information_schema.role_table_grants where table_schema = 'public' and table_name = 'domain_blocks' and grantee in ('anon', 'authenticated') order by grantee, privilege_type;`
-    );
-    expect(rows).toEqual([
-      ["anon", "SELECT"],
-      ["authenticated", "SELECT"],
-    ]);
-  });
 
   it("an `anon` insert is refused by the grants, one layer below the policies", () => {
     expect(

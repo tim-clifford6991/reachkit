@@ -1,100 +1,7 @@
-// tests/account/columns.test.ts
-//
-// WO-272 `## Test plan` — acceptance quoted from BP-017, BP-002, BP-059,
-// REQ-073 and `structure.md` (this node carries no requirement of its own
-// and cites, never inherits — BP-017 `satisfies: []`).
-//
-// **Substrate note (owner ruling, 2026-09-03; Docker unavailable on this
-// host):** `supabase db reset`
-// cannot run. In its place this file resets and re-applies
-// `00000000000001_baseline.sql`, `00000000000003_users_notify_column.sql`
-// and `00000000000004_sites_timezone_column.sql` against native PostgreSQL
-// 18 at `127.0.0.1:5432`, database `reachkit_scratch`, via `psql` spawned
-// from `child_process` — the same mechanism, same database,
-// `tests/db/rls.test.ts` uses. RLS is not
-// under test here (BP-017's delta, not BP-002's policies), so
-// `00000000000002_rls.sql` is not applied.
-//
-// **Run this file with `--no-file-parallelism`** alongside `tests/db/*`: all reset and
-// rebuild the same physical `public` schema on the one scratch database.
-import { readdirSync, readFileSync } from "node:fs";
-import path from "node:path";
+// The account and site columns the app reads and writes, against the whole schema on a live database.
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import {
-  psql,
-  psqlRows,
-} from "../db/substrate";
+import { psql, psqlRows, resetSchema, applyMigrations } from "../db/substrate";
 
-const REPO_ROOT = path.resolve(import.meta.dirname, "../..");
-const BASELINE_MIGRATION = path.join(
-  REPO_ROOT,
-  "supabase/migrations/00000000000001_baseline.sql"
-);
-const USERS_NOTIFY_MIGRATION = path.join(
-  REPO_ROOT,
-  "supabase/migrations/00000000000003_users_notify_column.sql"
-);
-const SITES_TIMEZONE_MIGRATION = path.join(
-  REPO_ROOT,
-  "supabase/migrations/00000000000004_sites_timezone_column.sql"
-);
-// BUILD §13 (issue #33) — the three payment migrations this file also
-// applies and asserts. They land here rather than in a file of their own
-// because `vitest.config.ts`'s `LIVE_SCHEMA_TESTS` list is the owner's and
-// already names this path: a fourth db-project file would have to be added
-// there to run at all, and would reset the same physical schema besides.
-const USERS_BILLING_MIGRATION = path.join(
-  REPO_ROOT,
-  "supabase/migrations/20260906090000_users_billing_columns.sql"
-);
-const USERS_PROVISIONING_MIGRATION = path.join(
-  REPO_ROOT,
-  "supabase/migrations/20260906090100_users_provisioning_keys.sql"
-);
-const SITES_PROVISIONING_MIGRATION = path.join(
-  REPO_ROOT,
-  "supabase/migrations/20260906090200_sites_provisioning_columns.sql"
-);
-// BUILD §13 · §4.7 (issue #35) — the two identity migrations. They land in
-// this file for the reason the three payment ones do: `vitest.config.ts`'s
-// `LIVE_SCHEMA_TESTS` list is the owner's and already names this path, so a
-// db-project file of their own would not run at all, and would reset the
-// same physical schema besides.
-//
-// `00000000000002_rls.sql` is applied before them, and only for its first
-// line — it is where `users.deleted_at` is added, and the in-use check
-// REQ-077 c2 needs reads that column (ADR-051 point 5). Its policies are
-// BP-002's and are not under test here.
-const RLS_MIGRATION = path.join(REPO_ROOT, "supabase/migrations/00000000000002_rls.sql");
-const USERS_IDENTITY_COLUMNS_MIGRATION = path.join(
-  REPO_ROOT,
-  "supabase/migrations/20260906100000_users_identity_columns.sql"
-);
-const USERS_IDENTITY_LINKS_MIGRATION = path.join(
-  REPO_ROOT,
-  "supabase/migrations/20260906100100_users_identity_links.sql"
-);
-// Issue #468 — identity moves onto Supabase Auth: `auth_links` and
-// `users.sessions_valid_from` go, and `users.id` becomes `auth.users.id`
-// (a foreign key added only where `auth.users` exists — not on this
-// substrate, which has no GoTrue).
-const USERS_IDENTITY_SUPABASE_AUTH_MIGRATION = path.join(
-  REPO_ROOT,
-  "supabase/migrations/20260910120000_users_identity_supabase_auth.sql"
-);
-// BUILD §13 (issue #34) — the two subscription and hosting migrations, on
-// the same footing and for the same reason: `LIVE_SCHEMA_TESTS` is the
-// owner's list and already names this path.
-const USERS_SUBSCRIPTION_MIGRATION = path.join(
-  REPO_ROOT,
-  "supabase/migrations/20260906120000_users_subscription_columns.sql"
-);
-const SITES_HOSTING_MIGRATION = path.join(
-  REPO_ROOT,
-  "supabase/migrations/20260906120100_sites_hosting_columns.sql"
-);
-
-/** One tuple-only row per line, `|`-separated columns — easy to split. */
 /** Runs `sql` and returns whether it raised (never throws itself). */
 function raises(sql: string): boolean {
   try {
@@ -106,33 +13,12 @@ function raises(sql: string): boolean {
 }
 
 beforeAll(() => {
-  psql([
-    "-v",
-    "ON_ERROR_STOP=1",
-    "-c",
-    "drop schema public cascade; create schema public; grant usage on schema public to anon, authenticated, service_role;",
-  ]);
-  psql(["-v", "ON_ERROR_STOP=1", "-f", BASELINE_MIGRATION]);
-  psql(["-v", "ON_ERROR_STOP=1", "-f", USERS_NOTIFY_MIGRATION]);
-  psql(["-v", "ON_ERROR_STOP=1", "-f", SITES_TIMEZONE_MIGRATION]);
-  psql(["-v", "ON_ERROR_STOP=1", "-f", USERS_BILLING_MIGRATION]);
-  psql(["-v", "ON_ERROR_STOP=1", "-f", USERS_PROVISIONING_MIGRATION]);
-  psql(["-v", "ON_ERROR_STOP=1", "-f", SITES_PROVISIONING_MIGRATION]);
-  psql(["-v", "ON_ERROR_STOP=1", "-f", RLS_MIGRATION]);
-  psql(["-v", "ON_ERROR_STOP=1", "-f", USERS_IDENTITY_COLUMNS_MIGRATION]);
-  psql(["-v", "ON_ERROR_STOP=1", "-f", USERS_IDENTITY_LINKS_MIGRATION]);
-  psql(["-v", "ON_ERROR_STOP=1", "-f", USERS_SUBSCRIPTION_MIGRATION]);
-  psql(["-v", "ON_ERROR_STOP=1", "-f", SITES_HOSTING_MIGRATION]);
-  psql(["-v", "ON_ERROR_STOP=1", "-f", USERS_IDENTITY_SUPABASE_AUTH_MIGRATION]);
+  resetSchema();
+  applyMigrations();
 });
 
 afterAll(() => {
-  psql([
-    "-v",
-    "ON_ERROR_STOP=1",
-    "-c",
-    "drop schema public cascade; create schema public; grant usage on schema public to anon, authenticated, service_role;",
-  ]);
+  resetSchema();
 });
 
 function freshUserId(): string {
@@ -423,18 +309,7 @@ describe(
       ).toEqual([]);
     });
 
-    it("users.id is tied to auth.users.id by a constraint guarded on auth.users existing, not valid, with no on-delete action", () => {
-      const sql = readFileSync(USERS_IDENTITY_SUPABASE_AUTH_MIGRATION, "utf8").replace(/^\s*--.*$/gm, "");
-      expect(sql).toMatch(/to_regclass\('auth\.users'\)\s+is\s+not\s+null/i);
-      expect(sql).toMatch(
-        /add\s+constraint\s+users_id_auth_users_fkey\s+foreign\s+key\s+\(id\)\s+references\s+auth\.users\s+\(id\)\s+not\s+valid/i
-      );
-      // ADR-051 point 2: the purge deletes `users` and then the auth user;
-      // a cascade nobody wrote must never do it instead.
-      expect(sql).not.toMatch(/on\s+delete/i);
-    });
-
-    it("where auth.users does not exist — this substrate — the guard skips the constraint and the migration still applies", () => {
+    it("where auth.users does not exist — this substrate — the guard skips the constraint and the schema still builds", () => {
       expect(psqlRows(`select coalesce(to_regclass('auth.users')::text, '<none>');`)).toEqual([["<none>"]]);
       expect(
         psqlRows(`select conname from pg_constraint where conname = 'users_id_auth_users_fkey';`)
@@ -447,32 +322,12 @@ describe(
       );
       expect(rows[0]?.[0]).toMatch(/auth\.users\.id/);
     });
-
-    it("applying it twice is a no-op — every statement is guarded", () => {
-      expect(raises(readFileSync(USERS_IDENTITY_SUPABASE_AUTH_MIGRATION, "utf8"))).toBe(false);
-    });
   }
 );
 
 describe(
   'REQ-024 c4 — "never to a dead end": the newest link is the working one, and since #468 Supabase is what keeps it so',
   () => {
-    const LATER = readdirSync(path.join(REPO_ROOT, "supabase/migrations"))
-      .filter((name) => name.endsWith(".sql") && name > path.basename(USERS_IDENTITY_SUPABASE_AUTH_MIGRATION))
-      // Comments stripped: a rollback note may *name* the old statement.
-      .map((name) =>
-        readFileSync(path.join(REPO_ROOT, "supabase/migrations", name), "utf8").replace(/^\s*--.*$/gm, "")
-      );
-
-    it("no later migration re-creates a table of one-time links", () => {
-      for (const sql of LATER) expect(sql).not.toMatch(/create\s+table\s+(public\.)?auth_links/i);
-    });
-
-    it("the drop is `if exists`, so a replay on a database that never had the table is safe", () => {
-      const sql = readFileSync(USERS_IDENTITY_SUPABASE_AUTH_MIGRATION, "utf8");
-      expect(sql).toMatch(/drop\s+table\s+if\s+exists\s+auth_links/i);
-      expect(sql).toMatch(/drop\s+column\s+if\s+exists\s+sessions_valid_from/i);
-    });
 
     it("the pending change still names its one link — pending_email_token_hash stays, now holding Supabase's hashed_token", () => {
       const userId = freshUserId();
@@ -489,24 +344,6 @@ describe(
   }
 );
 // ── BUILD §13, issue #34 — the subscription gate and the hosting clock
-
-describe("`structure.md` rule 3a — a column added after the baseline arrives in its own migration, never in the baseline", () => {
-  it("the baseline file holds none of the columns the later migrations add", () => {
-    const baselineText = readFileSync(BASELINE_MIGRATION, "utf8");
-    for (const column of [
-      "notify",
-      "timezone",
-      "checkout_session_id",
-      "first_signed_in_at",
-      "provisioned_from_scan_id",
-      "pending_email",
-      "auth_links",
-      "sessions_valid_from",
-    ]) {
-      expect(baselineText, column).not.toMatch(new RegExp(`\\b${column}\\b`));
-    }
-  });
-});
 
 describe("ADR-050 — users.paid_through is the gate, and plan_status carries the landmine", () => {
   it("paid_through is timestamptz, NOT NULL, and defaults to now()", () => {
@@ -597,7 +434,7 @@ describe("REQ-076 c10, c11 — the hosted-retention clock and the two notice sta
     expect(rows).toEqual([["sites_hosted_serving_ends_at_idx"]]);
   });
 
-  it("ADR-051 point 2 — nothing added by these two migrations cascades", () => {
+  it("ADR-051 point 2 — nothing cascades from an account or a site", () => {
     const rows = psqlRows(
       `select conname from pg_constraint where contype = 'f' and confdeltype <> 'a' and conrelid in ('public.users'::regclass, 'public.sites'::regclass);`
     );

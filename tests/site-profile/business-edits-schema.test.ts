@@ -6,16 +6,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { psql, psqlRows } from "../db/substrate";
-
-const MIGRATIONS = path.resolve(import.meta.dirname, "../../supabase/migrations");
-const APPLIED = [
-  "00000000000001_baseline.sql",
-  "00000000000002_rls.sql",
-  "20260912090000_sites_profile.sql",
-  "20260921120000_sites_profile_edits.sql",
-  "20261003130000_sites_profile_knowledge.sql",
-];
+import { psql, psqlRows, resetSchema, applyMigrations } from "../db/substrate";
 
 function raises(sql: string): boolean {
   try {
@@ -24,15 +15,6 @@ function raises(sql: string): boolean {
   } catch {
     return true;
   }
-}
-
-function resetSchema(): void {
-  psql([
-    "-v",
-    "ON_ERROR_STOP=1",
-    "-c",
-    "drop schema public cascade; create schema public; grant usage on schema public to anon, authenticated, service_role;",
-  ]);
 }
 
 let OWNER_ID = "";
@@ -68,7 +50,7 @@ function columnOf(column: string): string[] {
 
 beforeAll(() => {
   resetSchema();
-  for (const file of APPLIED) psql(["-v", "ON_ERROR_STOP=1", "-f", path.join(MIGRATIONS, file)]);
+  applyMigrations();
   OWNER_ID = makeUser("owner-926@example.com");
   OTHER_ID = makeUser("other-926@example.com");
   OWNED_SITE = makeSite(OWNER_ID, "owned-926.example.com");
@@ -101,7 +83,7 @@ describe("#926 — the corrections are keyed by site and live with it", () => {
     // this one — a delete that would silently drop a customer's decisions
     // fails instead, and `src/lib/account/lifecycle/purge.ts` is what
     // clears the row first.
-    const doomed = makeSite(OWNER_ID, "doomed-926.example.com");
+    const doomed = makeSite(makeUser("doomed-926@example.com"), "doomed-926.example.com");
     psql(["-c", `insert into site_profile_edits (site_id) values ('${doomed}');`]);
     expect(raises(`delete from sites where id = '${doomed}';`)).toBe(true);
 
@@ -113,8 +95,7 @@ describe("#926 — the corrections are keyed by site and live with it", () => {
   it("the purge names this table, before `sites`", () => {
     // The other half of the same claim, and the half a schema cannot state:
     // a table with no cascade that nothing purges is a row that outlives the
-    // account. Read off the purge's own source, the way
-    // `tests/account/lifecycle/schema.test.ts` reads the migrations — the
+    // account. Read off the purge's own source — the
     // order is a literal in that file, and exporting it to be asserted
     // would widen a module's surface for a test's convenience.
     const purge = readFileSync(

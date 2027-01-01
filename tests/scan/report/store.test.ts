@@ -2,7 +2,7 @@
 //
 // The write half: one transaction, and a pass that produced no report
 // never touches the pointer. The transaction itself is the migration's
-// (`store_current_report`, `20260905120000_scans_current_flip.sql`) — what
+// (`store_current_report`) — what
 // this suite decides is that the pipeline reaches it exactly once per pass,
 // with the arguments the promise rests on, and holds no lock of its own.
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -94,7 +94,7 @@ describe("the row the pass writes", () => {
 
   it("ledgers the money the pass spent, to the fraction of a cent it spent (issue #449)", async () => {
     // `scans.cost_cents` and `store_current_report`'s parameter are
-    // `numeric(12,4)` (`20260910090100_scans_money.sql`), so the settled
+    // `numeric(12,4)`, so the settled
     // figure goes through whole. It used to be rounded **up** to the next
     // integer cent, which made the roll-up disagree with the `fetches`
     // rows it summarises — 6.3¢ spent, 7¢ recorded.
