@@ -98,7 +98,6 @@ export function titleRuleFor(pack: ContextPack, page: TitledPage): TitleRuleInpu
     rivals: pack.type === "listicle" ? [...new Set([...named, ...domains])].filter((name) => name.length > 2) : [],
     places: [...text(market.area?.place?.name), ...text(market.area?.place?.region)],
     holds: `${evidence}\n${pageCounts}`,
-    year: new Date(pack.builtAt).getUTCFullYear(),
     titles: pack.pages.flatMap((each) => text(each.title)),
     description: page.description,
     ...(pack.locale === undefined ? {} : { language }),

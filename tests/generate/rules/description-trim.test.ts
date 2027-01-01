@@ -17,7 +17,6 @@ const rule = (description: string): TitleRuleInputs => ({
   rivals: ["Profound"],
   places: [],
   holds: "7",
-  year: 2026,
   titles: [],
   description,
 });
