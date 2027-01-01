@@ -20,6 +20,8 @@ export interface OwnLivePage {
   /** The topic that made the page ours, and when the research it stands on was done; "" where that is not stored. */
   topicId?: string;
   researchedAt?: string;
+  /** How many independent sources that research holds; absent where it stores no count. */
+  sources?: number;
   /** The address a refresh is published to. */
   url: string;
   /** When the current version went live. */
@@ -131,10 +133,11 @@ export async function ownLivePages(siteId: string): Promise<OwnLivePage[]> {
     const shown = publication.destination === "hosted" ? googleRead(reading?.google) : null;
     // A version that says nothing new is dated as the one it replaced, so it does not look newer than its words.
     const dated = typeof meta.datedAs === "string" ? new Date(meta.datedAs) : null;
-    const builtAt = (meta.pack as { builtAt?: unknown } | null | undefined)?.builtAt;
+    const pack = meta.pack as { builtAt?: unknown; mix?: { independent?: unknown } | null } | null | undefined, sources = pack?.mix?.independent;
     pages.set(url, {
       url,
-      researchedAt: typeof builtAt === "string" ? builtAt : "",
+      researchedAt: typeof pack?.builtAt === "string" ? pack.builtAt : "",
+      ...(typeof sources === "number" ? { sources } : {}),
       publishedAt: dated !== null && !Number.isNaN(dated.getTime()) ? dated : new Date(publication.published_at),
       row: readOpportunity(opportunity),
       title: (publication.drafts?.title ?? "").trim(),

@@ -238,23 +238,23 @@ it("the setting takes domains only", async () => {
   vi.resetModules();
 });
 
-it("one live article on old research that Google does not hold is researched again a day, oldest first, twice at most, none of a type that uses no research, and a stop keeps its topic", async () => {
+it("one live article on old research that Google does not hold is researched again a day, fewest sources first, twice at most, none of a type that uses no research, and a stop keeps its topic", async () => {
   const { state, store, at } = await dayBesideLive([]), { nextArticle, settleArticle } = await import("../../src/lib/generate/research-again");
   const live = state.livePages![0]!, url = (id: string) => `https://acme.example/${id}`, day = (n: number) => new Date(at.getTime() + n * 86_400_000);
-  const ids = ["newer", "older", "indexed", "shown", "unread", "edited", "fresh", "offering"];
+  const ids = ["older", "between", "uncounted", "indexed", "shown", "unread", "edited", "fresh", "offering"];
   state.rows = ids.map((id) => ({ ...(live.row as object), id, site_id: SITE_ID, scan_id: "scan", family: "write", type: "keyword_page", target_query: id, target_ref: id, title: id, evidence: { family: "write", query: id }, acceptance: { form: "top20", query: id }, status: "queued", absorbed_queries: [], created_at: at.toISOString() }) as never);
-  state.livePages = ids.map((id) => ({ ...live, url: url(id), topicId: id, held: id === "edited" ? "edited" as const : null, researchedAt: id === "fresh" ? "2027-01-02T00:00:00.000Z" : id === "newer" ? "2026-12-03T00:00:00.000Z" : "2026-11-01T00:00:00.000Z", ...(id === "unread" ? {} : { reading: { google: { impressions: id === "shown" ? 3 : 0, indexed: id === "indexed" } } as never }) }));
+  state.livePages = ids.map((id) => ({ ...live, url: url(id), topicId: id, held: id === "edited" ? "edited" as const : null, researchedAt: id === "fresh" ? "2027-01-02T00:00:00.000Z" : id === "between" ? "2027-01-01T08:08:00.000Z" : id === "uncounted" ? "2026-12-03T00:00:00.000Z" : "2026-11-01T00:00:00.000Z", ...(id === "uncounted" ? {} : { sources: id === "between" ? 1 : 4 }), ...(id === "unread" ? {} : { reading: { google: { impressions: id === "shown" ? 3 : 0, indexed: id === "indexed" } } as never }) }));
   db.seed("drafts", ids.map((id) => ({ id: `d-${id}`, site_id: SITE_ID, opportunity_id: id, state: "published", title: `The ${id} page`, body_md: "x", meta: { contentType: id === "offering" ? "offering" : "how_to" }, transitions: [] })));
   db.seed("publications", ids.map((id) => ({ id: `p-${id}`, site_id: SITE_ID, draft_id: `d-${id}`, live_url: url(id), published_at: at.toISOString(), unpublished_at: null })));
   const next = (n: number, open = ["acme.example"]) => nextArticle(SITE_ID, day(n), open);
   expect([await next(0, []), await next(0, ["bakery.example"]), db.rows("ops_events")]).toEqual([null, null, []]);
   const first = await next(0);
-  expect([first, await next(0)]).toEqual([{ live: { opportunityId: "older", url: url("older"), from: "d-older", title: "The older page", type: "how_to" }, day: "2026-12-14", tries: 1 }, null]);
-  // Cut off, it has one more try; then the next oldest, which a written page or weak sources ends for good.
-  expect([(await next(1))?.tries, (await next(2))?.live.opportunityId]).toEqual([2, "newer"]);
-  await settleArticle(SITE_ID, { live: { ...first!.live, opportunityId: "newer", url: url("newer") }, day: "2026-12-16", tries: 1 }, "step_failed:pack", null);
-  expect(await next(3)).toBeNull();
-  expect(db.rows("ops_events").map((row) => JSON.parse(row.read as string).outcome)).toEqual(["started", "no_strong_sources"]);
+  expect([first, await next(0)]).toEqual([{ live: { opportunityId: "uncounted", url: url("uncounted"), from: "d-uncounted", title: "The uncounted page", type: "how_to" }, day: "2026-12-14", tries: 1 }, null]);
+  // Cut off, it has one more try; then the fewest sources, which a written page or weak sources ends for good.
+  expect([(await next(1))?.tries, (await next(2))?.live.opportunityId]).toEqual([2, "between"]);
+  await settleArticle(SITE_ID, { live: { ...first!.live, opportunityId: "between", url: url("between") }, day: "2026-12-16", tries: 1 }, "step_failed:pack", null);
+  expect((await next(3))?.live.opportunityId).toBe("older");
+  expect(db.rows("ops_events").map((row) => JSON.parse(row.read as string).outcome)).toEqual(["started", "no_strong_sources", "started"]);
   // A day without room for a new page after it begins none.
   db.rows("ops_events").length = 0;
   db.seed("fetches", [{ id: "f", scan_id: SCAN_ID, cost_cents: 100, created_at: day(4).toISOString() }]);

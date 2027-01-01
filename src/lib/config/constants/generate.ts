@@ -339,8 +339,8 @@ export const OUTSIDE_SITE_PAGES_A_WEEK = 3;
  *  the job route's 300 s, about 45 minutes in all, the queue's own turnaround (`VENDOR.stdQueueDeadlineMin`). */
 export const RESEARCH_COLLECT = Object.freeze({ rounds: 11, stepMs: 240_000, askMs: 20_000 });
 
-/** When the present source rules reached production: research stored before it predates them. */
-export const SOURCE_RULES_FROM = "2027-01-01T02:28:00.000Z";
+/** When the last change of how sources are found reached production: research stored before it predates the present rules. */
+export const SOURCE_RULES_FROM = "2027-01-01T12:35:00.000Z";
 
 /** How an article's sources are found (`pipeline/find.ts`): the searches a round asks beside the question's own, the
  *  results read and the pages judged a round on their first `judgeWords`, the rounds a question gets, the sources kept,
