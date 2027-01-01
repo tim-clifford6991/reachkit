@@ -2,11 +2,8 @@
 // call was asked for it.
 //
 // The one profile call answers a business's lines, its kind and its reach. A scan stored before
-// that holds none of the three. A new derivation reaches a paying site's stored scans at 0¢
-// (SPEC §2), so this reads them from
-// what the scan already holds: its profile (the category, the offering type, the town), the place
-// it measured in, the home page's structured data, its searches' maps, and on a paying site the
-// market the paid pass concluded. It asks no model and buys nothing.
+// that holds none of the three, so this reads them from what the scan already holds: its profile (the category, the offering type, the town), the place
+// it measured in, the home page's structured data and its searches' maps. It asks no model and buys nothing.
 //
 // It under-reports. A field the stored words do not decide is left unread,
 // and the report says so; it is never guessed. In particular a category that
@@ -282,13 +279,10 @@ function text(value: unknown): string {
  *
  * - **Lines.** The stored category's lines (`linesOfCategory`); none where
  *   the category is empty or a placeholder.
- * - **Kind.** A paying site's concluded market's kind, as the paid pass read
- *   it. Else the kind the category and the offering type name together
+ * - **Kind.** The kind the category and the offering type name together
  *   (`kindOfProfile`), then the home page's structured data (one kind
  *   only). Else unread.
- * - **Reach.** A paying site's market: a place the founder gave or the pass settled is local; one
- *   read as selling nationally or online is international for a kind that is bought from anywhere
- *   (software, teaching) and national otherwise. A free scan: a kind bought from anywhere is
+ * - **Reach.** A kind bought from anywhere is
  *   international; a town measured or read, or an in-person trade in the structured data, is local,
  *   as is a business met in person whose offering a map bears out. Else unread: a shop, a firm or a
  *   trade that names no town may sell across its country or beyond, and nothing stored says which.
@@ -299,9 +293,6 @@ export function retrofitReading(a: {
   measuredInTown: boolean;
   schemaTypes: readonly string[];
   serps: readonly MarketSerp[];
-  /** A paying site's market: the kind and place its pass concluded
-   *  (`sites.market.current`) and the place the founder gave (`area`). */
-  market?: { kind?: unknown; serves?: unknown; area?: { place?: unknown } } | null;
 }): Retrofit {
   const p = a.profile;
   const out: Retrofit = {};
@@ -313,23 +304,17 @@ export function retrofitReading(a: {
   }
 
   const stored = isBusinessKind(p.kind) ? p.kind : null;
-  const concluded = a.market?.kind;
   const kind =
     stored ??
-    (isBusinessKind(concluded) ? concluded : null) ??
     kindOfProfile(category, offeringType, text(p.town) !== "" && !isPlaceholder(text(p.town))) ??
     kindOfSchema(a.schemaTypes);
   if (stored === null && kind !== null) out.kind = kind;
 
   if (p.reach !== "local" && p.reach !== "national" && p.reach !== "international") {
     const anywhere = kind !== null && !BUSINESS_KINDS[kind].placed;
-    const market = a.market;
     const town = typeof p.town === "string" ? p.town : undefined;
     let reach: Reach | null;
-    const served = market?.area !== undefined ? market.area.place : market?.serves;
-    if (served !== undefined) {
-      reach = served !== null ? "local" : anywhere ? "international" : "national";
-    } else if (anywhere) {
+    if (anywhere) {
       reach = "international";
     } else {
       // The same rule, with the map read only for a business the customer meets in person: a shop

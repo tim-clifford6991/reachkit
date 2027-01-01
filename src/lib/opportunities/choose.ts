@@ -18,10 +18,6 @@ export interface ChooseInput extends RankLoad {
   days?: number; // dated days the week holds, `WEEK_PLAN.days` where absent
   /** The cached research of the best-ranked rows; absent, the order is the ranking's. */
   research?: ReadonlyMap<string, ResearchRead | null>;
-  /** The committed week's stored verdicts, which a re-plan keeps for a row `research` does not hold. */
-  verdicts?: ReadonlyMap<string, Pick<PlanEntry, "writeAs" | "reason">>;
-  /** Committed dates by row: a row the rules still rank keeps its date (a short one does not), and only the other dates are filled. */
-  keep?: ReadonlyMap<string, string>;
   /** SPEC §5: the search a site's free page was written for, on its first commit: its ready new page takes the first open date. */
   carry?: string;
 }
@@ -47,8 +43,7 @@ export function choose(input: ChooseInput): Choice {
   // A row it cannot lift leaves the week exactly as without it: the duplicate stop and the standard win.
   if (input.carry !== undefined && why !== null) return { ...choose({ ...input, carry: undefined }), carried: { reason: why } };
   const days = input.days ?? WEEK_PLAN.days, dates = Array.from({ length: days }, (_, place) => addDays(input.from, place));
-  const kept = (entry: Joined) => dates.includes(input.keep?.get(entry.opportunityId) ?? "") && entry.reason.research?.state !== "short", pinned = new Map(ranked.filter(kept).map((entry) => [input.keep!.get(entry.opportunityId)!, entry]));
-  const lift = carried !== undefined && !kept(carried) ? [carried] : [], rest = ranked.filter((entry) => !kept(entry) && !lift.includes(entry)), dated = [...lift, ...timelyFirst(rest.splice(0, dates.length - pinned.size - lift.length))], week = [...dates.map((date) => pinned.get(date) ?? dated.shift()), ...rest.splice(0, WEEK_PLAN.spares)];
+  const lift = carried !== undefined ? [carried] : [], rest = ranked.filter((entry) => !lift.includes(entry)), dated = [...lift, ...timelyFirst(rest.splice(0, dates.length - lift.length))], week = [...dates.map(() => dated.shift()), ...rest.splice(0, WEEK_PLAN.spares)];
   return {
     committed: week.flatMap((entry, place) => (entry === undefined ? [] : [{ opportunityId: entry.opportunityId, place, plannedFor: dates[place] ?? null, writeAs: entry.writeAs ?? null, reason: entry.reason, ...(entry.set === undefined ? {} : { set: entry.set }) }])),
     rejected: [...rejected, ...rest.map((entry) => ({ opportunityId: entry.opportunityId, ...(entry.reason.research?.state === "short" ? { reason: "short" as const, short: entry.reason.research.short ?? [] } : { reason: "after_the_week" as const }) }))],
@@ -60,11 +55,9 @@ export function choose(input: ChooseInput): Choice {
  *  what its research fills and storing that type where it is filled; a type with no pass mark at the commit is queued. */
 function byResearch(ranked: Joined[], input: ChooseInput): Joined[] {
   const rows = new Map(input.rows.map((row) => [row.id, readOpportunity(row)]));
-  const stored = (entry: Joined, kept = input.research!.has(entry.opportunityId) ? undefined : input.verdicts?.get(entry.opportunityId)): Joined | undefined => (kept?.reason.research == null ? undefined : { ...entry, ...(kept.writeAs == null ? {} : { writeAs: kept.writeAs }), reason: { ...entry.reason, research: kept.reason.research } });
   const all = inTurn(ranked, rows, input);
   if (input.research === undefined) return all;
   const head = all.slice(0, WEEK_RESEARCH.rowsMax).map((entry): Joined => {
-    if (stored(entry) !== undefined) return stored(entry)!;
     const o = rows.get(entry.opportunityId), read = input.research!.get(entry.opportunityId);
     const type = entry.set?.type === undefined && o !== undefined ? typeTheResearchFills(o, read ?? null) : null;
     const hot = o === undefined ? null : hotResearch(o), standard = hot?.standard ?? (read === undefined || type === null ? { parts: [], met: true, pending: false } : meetsStandard({ type, read, demand: mustShowDemand(o!, type) }));
@@ -77,7 +70,7 @@ function byResearch(ranked: Joined[], input: ChooseInput): Joined[] {
   });
   // Each tier takes its turns afresh in rank order, as the research may have changed a row's type.
   const place = new Map(ranked.map((entry, at) => [entry.opportunityId, at])), byPlace = head.sort((a, b) => place.get(a.opportunityId)! - place.get(b.opportunityId)!);
-  return [...TIERS.flatMap((state) => inTurn(byPlace.filter((entry) => (entry.reason.research?.state ?? "met") === state), rows, input)), ...all.slice(WEEK_RESEARCH.rowsMax).map((entry) => stored(entry) ?? entry)];
+  return [...TIERS.flatMap((state) => inTurn(byPlace.filter((entry) => (entry.reason.research?.state ?? "met") === state), rows, input)), ...all.slice(WEEK_RESEARCH.rowsMax)];
 }
 
 /** `after`: it names a kept row's product, so it ranks after the rest. */
@@ -89,7 +82,7 @@ const TURNS: ReadonlySet<PointPart> = new Set<PointPart>(["demand", "works_here"
 /** SPEC §7: rows equally ready take turns by page type and subject, the type published least lately first, each type in rank order.
  *  Fit 2 and 3 share the turns, so a 2 may pass a 3; fit 0 and 1 always wait behind them, and one that `ranksLast` behind those. An order and nothing more: a
  *  type with no row left passes its turn, and every row keeps a place. A row naming a kept row's product and an update of a live page take no turn from the rest. */
-function inTurn(ranked: readonly Joined[], rows: ReadonlyMap<string, Opportunity>, input: Pick<ChooseInput, "published" | "adoptedAt" | "keep">): Joined[] {
+function inTurn(ranked: readonly Joined[], rows: ReadonlyMap<string, Opportunity>, input: Pick<ChooseInput, "published" | "adoptedAt">): Joined[] {
   const taken = new Map<string, number>();
   const placed = ranked.map((entry, at) => {
     const o = rows.get(entry.opportunityId), type = entry.writeAs ?? (o === undefined ? null : contentTypeOf(o)) ?? "update";
@@ -157,7 +150,7 @@ function oneTopicEach(ranked: readonly Ranked[], input: JoinInput, rejected: Cho
   return [...out, ...later];
 }
 
-type JoinInput = Pick<ChooseInput, "rows" | "live" | "topTens" | "market" | "profile" | "at" | "adoptedAt" | "keep">;
+type JoinInput = Pick<ChooseInput, "rows" | "live" | "topTens" | "market" | "profile" | "at" | "adoptedAt">;
 
 const joinOf = (input: JoinInput) => ({ topTens: input.topTens, shown: shownFor((input.live ?? []).map((page) => ({ search: page.row.targetQuery, reading: page.reading }))), market: input.market ?? null, brandTokens: input.profile?.brandTokens ?? [] });
 

@@ -227,20 +227,6 @@ export function storedSiteName(row: { domain: string; site_name: string | null }
   return brandName([row.site_name], row.domain, [homeTitle]);
 }
 
-/**
- * The name the re-score writes over a stored one: the name the row reads as, where the column still
- * holds something else — a whole page title, a call to action, a placeholder or a protection page's
- * name. `null` where the stored name already reads as itself.
- */
-export function rewrittenSiteName(
-  row: { domain: string; site_name: string | null },
-  homeTitle?: string | null,
-): { from: string; to: string | null } | null {
-  if (row.site_name === null) return null;
-  const to = storedSiteName(row, homeTitle);
-  return to === row.site_name ? null : { from: row.site_name, to };
-}
-
 function schemaNames(node: unknown, found: string[]): void {
   if (Array.isArray(node)) {
     for (const item of node) schemaNames(item, found);

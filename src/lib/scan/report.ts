@@ -114,8 +114,6 @@ export interface PageQuestionsSection {
   rows: readonly PageQuestionRow[];
   /** The pages whose question left the set this week: a page's verdict reads it, and it says which week a retired question stopped. */
   retired: readonly RetiredPageQuestion[];
-  /** The re-score read this section's stored answers for rivals: it reads none again, filled or not. Absent where it has not. */
-  rivalsRead?: true;
 }
 
 /** One published page's own question as this pass asked it, shaped like the AI-answers row so one reader draws both. */

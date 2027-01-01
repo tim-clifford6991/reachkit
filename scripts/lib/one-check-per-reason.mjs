@@ -7,10 +7,10 @@ const PARTS = {
   predicates: { kind: "use", home: ["src/lib/opportunities/cluster.ts"], names: ["oneQuestion", "liveQuestion", "liveTwin", "oneHead", "alreadyCovered", "closestKnown"], what: "a same-question predicate, which only src/lib/opportunities/cluster.ts may export or call" },
   // §6's refresh floor is compared in derive/known.ts alone; its constant's declaration is no comparison.
   floor: { kind: "ref", home: ["src/lib/opportunities/derive/known.ts"], names: ["REFRESH_MIN_AGE_DAYS"], what: "REFRESH_MIN_AGE_DAYS, which only src/lib/opportunities/derive/known.ts may compare against" },
-  // Only Monday's pass ranks: the day, the jobs and the replan read what it committed.
+  // Only Monday's pass ranks: the day and the jobs read what it committed.
   // Harm (the customer's no): whose a live page is, `holdOf`, is derived in standing.ts alone; everything else reads `held`.
   holds: { kind: "ref", home: ["src/lib/publish/take-down/standing.ts"], only: /^src\/lib\/(?:opportunities|generate|fact-changes|publish)\//, names: ["first_edited_at", "takenDownByCustomer", "stoppedRefreshes"], what: "the customer's hold, which only src/lib/publish/take-down/standing.ts may derive; read `held` or `holdOf`" },
-  ranking: { kind: "import", only: /^src\/(?:lib\/generate|jobs)\/|^src\/lib\/scan\/replan\.ts$/, names: ["choose", "rankingOf", "liveTwinIds"], what: "the ranking (choose, rankingOf, liveTwinIds), which the day, the jobs and the replan may not import" },
+  ranking: { kind: "import", only: /^src\/(?:lib\/generate|jobs)\//, names: ["choose", "rankingOf", "liveTwinIds"], what: "the ranking (choose, rankingOf, liveTwinIds), which the day and the jobs may not import" },
 };
 
 const nameOf = (node) => (node?.type === "Identifier" ? node.name : node?.type === "MemberExpression" && !node.computed ? node.property.name : node?.type === "Literal" ? node.value : null);

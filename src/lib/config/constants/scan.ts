@@ -397,19 +397,6 @@ export const SCORING = Object.freeze({                    // BUILD §5
   answerabilityFloor: 1,
 } as const);
 
-/** The guard an automatic re-score's dry run must hold before the tick asks for the apply (SPEC §2,
- * the owner may correct it). A score that moves further than this, or a scored scan that loses its
- * number, is a move nobody expected; the dry run is held for the master session to read, and
- * nothing is written. */
-export const RESCORE_GUARD = Object.freeze({
-  maxScoreMove: 15,
-  /** A report with at least this many measured rivals that a re-score leaves with none. */
-  rivalsLostFrom: 3,
-} as const);
-
-/** How long an answered re-score run is kept; the runs the next one reads are kept past it. */
-export const RESCORE_RUNS_KEPT_DAYS = 30;
-
 /** SPEC §0 and §2: how a score says how sure it is, and how Presence weighs its two halves. `z` is
  * the Wilson interval's (95%) over the AI answers each rate is read from; a score whose range is
  * wider than `roughWidth` points, or read from fewer than `closeMinReads` Google results, is a

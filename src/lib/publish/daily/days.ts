@@ -169,7 +169,7 @@ export async function startedBetween(siteId: string, from: string, to: string): 
 
 /** The owed days no due hour recorded (a missed tick, or a run killed first) or one left with research still queued;
  *  a first day was not owed. And, `again`, a day the generator left with no page, a harm stop's too, before a newer
- *  commit (a weekly pass's or a re-plan's that changed the week), decided once more against that week, or else
+ *  commit (a weekly pass's), decided once more against that week, or else
  *  re-sent once under `retry`; a day whose run failed is the same, once no row of its is still being written. Throws when unreadable. */
 export async function missedDays<T extends DraftDay & { readonly hour?: Date }>(days: readonly T[]): Promise<readonly (T & { again?: true; rewrite?: string; pending?: true })[]> {
   if (days.length === 0) return [];
@@ -451,10 +451,7 @@ function databaseDraftDayStore(): DraftDayStore {
       // The week's plan is committed minutes after its scan closes; the commit step's own record is the time it was.
       const { opsEvents } = await import("@/lib/ops/events");
       const [commit] = week == null ? [] : await opsEvents("week_research", { siteId, code: week }, { newest: true, limit: 1 });
-      // A re-plan that changed the week commits it again; its claim reads the date it planned from, else `unchanged`, `held`, `empty` or `no-week`.
-      const replan = (await opsEvents("week_replanned", { siteId }, { newest: true })).find((row) => !["unchanged", "held", "empty", "no-week"].includes(row.read));
-      const times = [commit?.at, replan?.at].filter((at) => at !== undefined);
-      return times.length === 0 ? null : times.reduce((a, b) => (Date.parse(a) >= Date.parse(b) ? a : b));
+      return commit?.at ?? null;
     },
     async domainOf(siteId) {
       const { data, error } = await dbAdmin().from("sites").select("domain").eq("id", siteId).limit(1);

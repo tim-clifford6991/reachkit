@@ -26,7 +26,6 @@ import { challengedHomesOrThrow, unreadByProtection } from "./challenged";
 import { oneScan, readStoredReport, REPORT_VERSION } from "./report";
 import { invalidateReport } from "./report-cache";
 import type { ScanWrite } from "./rescore-port";
-import { withoutRawRules } from "./sections";
 import { shownScore } from "./shown-score";
 import type {
   AiAnswersSection,
@@ -167,22 +166,12 @@ export async function storePublicReportAsRead(domain: string): Promise<void> {
   if (error) throw new Error(`storePublicReportAsRead: could not write ${row.id}: ${error.message}`);
 }
 
-/** Rewrites a stored report without its raw robots rules, under the checksum it was read with; its new checksum, or `null` where the report changed since. */
-async function dropRawRules(client: ReturnType<typeof dbAdmin>, w: ScanWrite): Promise<string | null> {
-  const [row] = checked(await client.from("scans").select("report").eq("id", w.id)) ?? [];
-  if (row === undefined) return null;
-  const report = withoutRawRules(row.report as Record<string, unknown>) as Json;
-  return checked(await client.from("scans").update({ report }).eq("id", w.id).eq("report_md5", w.md5).select("report_md5"))?.[0]?.report_md5 ?? null;
-}
-
 /** The re-score's write, through the run's own client: `false` where the report changed after it was read. */
 export async function writeRescored(client: ReturnType<typeof dbAdmin>, w: ScanWrite): Promise<boolean> {
-  const md5 = w.rawRules === true ? await dropRawRules(client, w) : w.md5;
-  if (md5 === null) return false;
   const ok = checked(
     await client.rpc("rescore_scan", {
       p_id: w.id,
-      p_md5: md5,
+      p_md5: w.md5,
       p_changes: w.changes.map((c) => ({ path: c.path.map(String), value: c.value as Json })),
       // A null score is stored as null; the generated argument types leave null out.
       p_score: w.score as number,

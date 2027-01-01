@@ -95,24 +95,3 @@ it("the access gate: the owner's account has access with its term over, a custom
     vi.unstubAllEnvs();
   }
 });
-it("the daily prune of re-score runs keeps the newest, one not finished, the guard's count and the deployed derivation's, however old", async () => {
-  psql(["-v", "ON_ERROR_STOP=1", "-c", `insert into rescore_runs (summary, requested_at, finished_at, derivation, scans_unreadable) values ${[
-    ["deployed", 90, "here", 0], ["gone", 80, "old", 0], ["unfinished", 70, "old", null], ["counted", 60, "old", 0], ["gone too", 50, "old", null], ["newest", 40, "old", null],
-  ].map(([name, days, derivation, unreadable]) => `('${name}', now() - interval '${days} days', ${name === "unfinished" ? "null" : "now()"}, '${derivation}', ${unreadable})`).join(", ")};`]);
-  reloadRestSchema();
-  const left = () => psqlRows("select summary from rescore_runs order by summary;").flat();
-  stubEnv(false);
-  vi.stubEnv("SUPABASE_URL", REST_URL);
-  vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", SERVICE_ROLE_KEY);
-  vi.stubGlobal("fetch", loopbackFetch);
-  try {
-    const { rescoreRunsPrune } = await import("@/lib/scan/derivation");
-    await rescoreRunsPrune(new Date(), "here", false);
-    expect(left()).toHaveLength(6);
-    await vi.waitFor(() => rescoreRunsPrune(new Date(), "here", true), { timeout: 10_000, interval: 250 });
-    expect(left()).toEqual(["counted", "deployed", "newest", "unfinished"]);
-  } finally {
-    vi.unstubAllGlobals();
-    vi.unstubAllEnvs();
-  }
-});

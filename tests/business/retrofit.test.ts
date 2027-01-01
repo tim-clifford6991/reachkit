@@ -87,15 +87,6 @@ describe("what the stored words decide", () => {
     expect(three.reduce((sum, o) => sum + o.weight, 0)).toBeCloseTo(1, 3);
   });
 
-  it("a paying site's market decides its kind and reach", () => {
-    const base = { measuredInTown: false, schemaTypes: [], serps: [] };
-    const profile = { category: "AI content marketing software", offeringType: "SaaS" };
-    expect(retrofitReading({ ...base, profile, market: { kind: "software", serves: null } })).toMatchObject({ kind: "software", reach: "international" });
-    expect(
-      retrofitReading({ ...base, profile: { category: "accountants", offeringType: "firm" }, market: { kind: "professional-services", serves: { name: "Manchester" } } })
-    ).toMatchObject({ kind: "professional-services", reach: "local" });
-  });
-
   it("leaves unread what nothing stored decides, and keeps what the profile already read", () => {
     const base = { measuredInTown: false, schemaTypes: [], serps: [] };
     expect(retrofitReading({ ...base, profile: { category: "<UNKNOWN>" } })).toEqual({});

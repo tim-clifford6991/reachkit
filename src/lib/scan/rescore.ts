@@ -1,11 +1,10 @@
 // A stored scan scored again by the current code from what was stored, at no new DataForSEO cost: the report's SERPs, AI Overview references,
-// ranked rows, on-page facts and access rules, the home read in `fetches` and the stored rival sets go through the same pure functions a new pass runs
-// (`verdictOf`, the drivers, `cardsOf`, `unreadByProtection`, `rivalHome`). It buys nothing, asks no model and reaches no network.
-// What a pass never kept stands as stored and the scan says so (`kept`). Content is read from the stored reads of the home, pricing and measured pages.
+// ranked rows, on-page facts and access rules, and the home read in `fetches` go through the same pure functions a new pass runs
+// (`verdictOf`, the drivers, `cardsOf`, `unreadByProtection`). It buys nothing, asks no model and reaches no network.
+// What a pass never kept stands as stored and the scan says so (`kept`), Content among it.
 import { ownOf, withinSite, type Own } from "@/lib/host";
 import { retrofitReading, type Retrofit } from "@/lib/business/retrofit";
 import { aiPresenceOf, aiPresenceRangeOf, aiSampleOf, classifyReferences, foundationsOf, searchPresenceOf, searchPresenceRangeOf } from "@/lib/measure/drivers";
-import { contentOf, measuredPagesOf } from "@/lib/measure/pages";
 import { marketsServedFrom } from "@/lib/locale/read";
 import { measured, unmeasured, type Measured } from "@/lib/measure/measured";
 import { foldSerps, outcomeOf, type InputOutcome, type ScanInput } from "@/lib/measure/partition";
@@ -13,11 +12,8 @@ import type { OnPageFacts } from "@/lib/measure/parse";
 import type { Drivers } from "@/lib/measure/score";
 import { verdictOf, type Verdict } from "@/lib/measure/verdict";
 import type { CoherenceVerdict } from "@/lib/market/coherence/check";
-import { rivalHome } from "@/lib/market/infer/rival-home";
-import type { RivalConclusion } from "@/lib/market/infer/types";
 import type { RivalSizeBand } from "@/lib/market/rivals/band";
 import type { RivalCandidate } from "@/lib/market/rivals/derive";
-import { isOwnDomain, registrableDomain } from "@/lib/market/rivals/domains";
 import { brandOf } from "@/lib/market/questions/select";
 import { askedWords, citedPagesOf, countedFor, pageOf } from "@/lib/market/prompts/answer";
 import { freePageChanges } from "@/lib/opportunities/free-page";
@@ -28,9 +24,8 @@ import { AI_ANSWER_SOURCES, type RankedRow } from "@/lib/vendors/dataforseo/type
 import { cardsOf, reachOfReport } from "./cards";
 import { readAsProtection, unreadByProtection } from "./challenged";
 import { clearedProfileOf, withdrawnMarketOf, withdrawnPresenceOf } from "./rescore-blank";
-import { marketEvidence, type EvidenceReport } from "./market-evidence";
-import { onPageOf, type PageFacts } from "./page-facts";
-import { anothers, cellGuarded, cellLinked, pageCellChanges, pageRivalChanges, withOwnAddress } from "./page-rivals";
+import type { PageFacts } from "./page-facts";
+import { anothers, cellGuarded, cellLinked, pageCellChanges, withOwnAddress } from "./page-rivals";
 import { localeOfReport, type AnswerCell, type EngineCell, type PromptAnswer, type StoredReport } from "./report";
 import { rivalCellsOf } from "./sections";
 import { shownScore } from "./shown-score";
@@ -102,14 +97,6 @@ export interface RescoreScan {
   siteName: string | null;
   /** The AI Mode and ChatGPT answers this scan bought, as `fetches` keeps them: source, cache key (search first) and what it said. Empty where none. */
   answers: readonly StoredAnswer[];
-  /** The stored answers were read for this scan, so a page question's unread rivals are settled now, filled or not. */
-  answersRead?: true;
-  /** A paying site's market (`sites.market`): the kind and place its pass
-   *  concluded and the place the founder gave; absent on a free scan. */
-  market?: { kind?: unknown; serves?: unknown; area?: { place?: unknown }; rivals?: readonly { name: string; domain: string }[] } | null;
-  /** The site's measured pages as this scan's own reads hold them (ReachKit's live pages newest first, then its own reads in order),
-   *  with each address's stored read facts. Absent where the scan ledgered no read of its own: Content stands as stored. */
-  measured?: { pages: readonly string[]; reads: ReadonlyMap<string, PageFacts> };
   /** When the scan was asked for (`scans.created_at`): a report dated before it was dated by a cached page read, and is re-dated by it. Absent, the stored date stands. */
   startedAt?: string;
   /** `scans.free_page_state`: a written page keeps the card it was written for, so the re-score leaves that card alone. */
@@ -231,37 +218,6 @@ function cardsAfter(
   };
 }
 
-export const KEPT_CONTENT_UNREAD = "content: the reads of its home or pricing page are not stored under this scan, so its stored value stands";
-export const KEPT_CONTENT_PAGES = "content: some of the pages it would read have no stored read, so it reads the ones that do";
-
-/** Content over the home page, the pricing page and the site's measured pages from their stored reads, as `withMeasuredPages` reads them.
- *  `null` where this cannot be read from what is stored. */
-function contentFrom(r: RescoreReport, scan: RescoreScan, at: Date, kept: string[]): Measured<number> | null {
-  const m = scan.measured;
-  if (m === undefined || r.onPage.kind === "unmeasured") return null;
-  const home = scan.home?.facts;
-  // A home read as the vendor's browser drew it is not the stored read here.
-  if (home === undefined || !home.document || scan.rendered.length > 0) {
-    kept.push(KEPT_CONTENT_UNREAD);
-    return null;
-  }
-  const pricingUrl = home.pricingUrl;
-  const pricing = pricingUrl === null ? null : m.reads.get(pricingUrl);
-  if (pricing === undefined) {
-    kept.push(KEPT_CONTENT_UNREAD);
-    return null;
-  }
-  const wanted = measuredPagesOf({ tier: r.tier, domain: r.domain, pricingUrl, pages: m.pages });
-  if (wanted.some((url) => !m.reads.has(url))) kept.push(KEPT_CONTENT_PAGES);
-  const urls = measuredPagesOf({ tier: r.tier, domain: r.domain, pricingUrl, pages: m.pages.filter((url) => m.reads.has(url)) });
-  return contentOf({
-    onPage: r.onPage,
-    pricing: pricing === null ? null : onPageOf(pricing, at),
-    pages: urls.map((url) => onPageOf(m.reads.get(url)!, at)),
-    at,
-  });
-}
-
 /** What `kept` says of a scan whose AI Overviews were stored without their
  *  text, and of a battery answer whose text is no longer stored. */
 export const KEPT_NO_OVERVIEW_TEXT = "AI presence: its AI Overviews were stored without their text, so a brand they name only in words is not counted";
@@ -308,13 +264,12 @@ export function rescoreScan(scan: RescoreScan): Rescored {
   // (with why it was not read) stands.
   const foundations = r.onPage.kind === "unmeasured" ? dated(stored?.foundations ?? r.verdict.factors.foundations, at) : foundationsOf({ onPage: r.onPage, robots, at });
 
-  // Content, from the stored reads of the pages it reads; where they are
-  // not stored, the stored value stands.
-  const answerability = contentFrom(r, scan, at, kept) ?? dated(stored?.answerability ?? r.verdict.factors.answerability, at);
+  // Content reads pages a report does not keep, so its stored value stands.
+  const answerability = dated(stored?.answerability ?? r.verdict.factors.answerability, at);
 
   // The profile as this re-score completes it. A free scan's town its profile no longer reads as a market still stands: its searches were bought there.
   const profile = clearedProfileOf(r);
-  const reading = readingOf(r, profile, scan.market ?? null);
+  const reading = readingOf(r, profile);
   const read = withReading(r, profile, reading);
   const cards = cardsAfter(read, scan, kept);
   const withdrawn = withdrawnMarketOf(r, scan, at);
@@ -383,7 +338,7 @@ export function rescoreScan(scan: RescoreScan): Rescored {
 
   const before = membersOf(r);
   const freePage = withdrawn ?? (scan.freePageState === "written" ? [] : freePageChanges({ ...read, ...after, scanId: scan.id } as unknown as StoredReport));
-  const changes = [...(r.answersAt === scan.report.answersAt ? [] : [{ path: ["answersAt"], value: r.answersAt }]), ...changesOf(before, after), ...(withdrawn === null ? profileChanges(r, profile, reading) : []), ...promptChanges(r, scan), ...pageCellChanges(r, guarded), ...pageRivalChanges(r, scan), ...servedChanges(r, scan), ...freePage];
+  const changes = [...(r.answersAt === scan.report.answersAt ? [] : [{ path: ["answersAt"], value: r.answersAt }]), ...changesOf(before, after), ...(withdrawn === null ? profileChanges(r, profile, reading) : []), ...promptChanges(r, scan), ...pageCellChanges(r, guarded), ...servedChanges(r, scan), ...freePage];
   // A new date is a change though `same` reads past dates: the whole
   // verdict is written again, every member of it carrying that date.
   if (at.getTime() !== new Date(r.verdict.measuredAt).getTime() && !changes.some((c) => c.path.length === 1 && c.path[0] === "verdict")) {
@@ -407,7 +362,7 @@ function servedChanges(r: RescoreReport, scan: Pick<RescoreScan, "home">): Repor
 }
 
 /** Each tracked-prompt answer re-read from its stored text (`readPromptAnswer`): what it counts for and its statements; one whose text is gone keeps only the same-name guard. */
-function promptChanges(r: RescoreReport, scan: Pick<RescoreScan, "siteName" | "answers" | "market" | "measured">): ReportChange[] {
+function promptChanges(r: RescoreReport, scan: Pick<RescoreScan, "siteName" | "answers">): ReportChange[] {
   const section = r.prompts;
   // A stored blob is not checked by its type: a section that lost a list is
   // left as stored.
@@ -431,9 +386,9 @@ function promptChanges(r: RescoreReport, scan: Pick<RescoreScan, "siteName" | "a
     if (stored?.citedUrls != null) next.cited = citedPagesOf(stored.citedUrls, ownOf(r));
     const text = stored?.whole ?? stored?.text ?? null;
     if (text !== null) {
-      const { possiblyOther, ...counted } = countedFor({ ...next, named: answer.named || answer.possiblyOther === true, text, hosts: stored?.citedUrls ?? [], ownDomain: ownOf(r), siteName: section.siteName, town: r.locale?.place?.name, pages: scan.measured?.pages });
+      const { possiblyOther, ...counted } = countedFor({ ...next, named: answer.named || answer.possiblyOther === true, text, hosts: stored?.citedUrls ?? [], ownDomain: ownOf(r), siteName: section.siteName, town: r.locale?.place?.name });
       Object.assign(next, counted, possiblyOther ? { possiblyOther: true } : { possiblyOther: undefined });
-      const rivals = scan.market?.rivals ?? answer.rivals.map((domain) => ({ name: brandOf(domain), domain }));
+      const rivals = answer.rivals.map((domain) => ({ name: brandOf(domain), domain }));
       next.states = next.named ? statementsOf({ text, siteName: section.siteName, ownDomain: ownOf(r), rivals, language }) : [];
     } else if (next.named && !next.linked && anothers(next.cited ?? [], ownOf(r), section.siteName, r.locale?.place?.name)) Object.assign(next, { named: false, possiblyOther: true, states: [] });
     const fill = (x: PromptAnswer): Record<string, unknown> => ({ ...x, cited: x.cited ?? [], states: x.states ?? [], possiblyOther: x.possiblyOther ?? false }), was = fill(answer), now = fill(next);
@@ -454,7 +409,7 @@ function scanDate(stored: Date | string, startedAt: string | undefined): Date {
 }
 
 /** The lines, kind and reach a stored profile lacks, read from what the scan stored (`retrofitReading`). None where no profile is. */
-function readingOf(r: RescoreReport, profile: Record<string, unknown> | null, market: RescoreScan["market"] | null): Retrofit {
+function readingOf(r: RescoreReport, profile: Record<string, unknown> | null): Retrofit {
   if (profile === null) return {};
   const serps: MarketSerp[] = [];
   for (const serp of r.serps) if (serp.kind !== "unmeasured") serps.push(serp.value);
@@ -463,7 +418,6 @@ function readingOf(r: RescoreReport, profile: Record<string, unknown> | null, ma
     measuredInTown: reachOfReport(r).measuredInTown,
     schemaTypes: r.onPage.kind === "unmeasured" ? [] : r.onPage.value.schemaTypes,
     serps,
-    market,
   });
 }
 
@@ -534,60 +488,4 @@ function changesOf(before: RescoredMembers, after: RescoredMembers): ReportChang
     row.engines.forEach((engine, j) => put(["aiAnswers", "rows", i, "engines", j, "cell"], old.engines[j]?.cell, engine.cell));
   });
   return changes;
-}
-
-// ── The site's stored rivals ────────────────────────────────────────────
-
-/** One site's stored rival set, and the report its evidence is read from. */
-export interface RescoreSite {
-  id: string;
-  domain: string;
-  /** `sites.competitors`. */
-  competitors: readonly string[];
-  /** `sites.market.current.rivals`; `null` where no market is stored. */
-  rivals: readonly RivalConclusion[] | null;
-  /** The founder chose the rivals: they stand. */
-  overridden: boolean;
-  /** The site's current report. */
-  report: EvidenceReport | null;
-}
-
-export interface RehomedSite {
-  rivals: RivalConclusion[];
-  competitors: string[];
-  moved: readonly { name: string; from: string; to: string | null }[];
-}
-
-/** A stored rival set re-read with the current `rivalHome` rule: a rival stored under a store, directory or platform moves to its own site
- *  where the stored answers give one, else is dropped. No model is asked. `null` where nothing moves. */
-export function rehomeSite(site: RescoreSite): RehomedSite | null {
-  if (site.overridden || site.rivals === null) return null;
-  const evidence = marketEvidence({
-    domain: site.domain,
-    siteName: null,
-    headline: null,
-    pages: [],
-    products: [],
-    claims: [],
-    report: site.report,
-  });
-  const moved: { name: string; from: string; to: string | null }[] = [];
-  const rivals: RivalConclusion[] = [];
-  const taken = new Set<string>();
-  for (const rival of site.rivals) {
-    const home = rivalHome(rival, evidence);
-    const to = home === null || taken.has(home) || isOwnDomain(home, ownOf({ domain: site.domain, answersAt: site.report?.answersAt })) ? null : home;
-    if (to !== rival.domain) moved.push({ name: rival.name, from: rival.domain, to });
-    if (to === null) continue;
-    taken.add(to);
-    rivals.push({ ...rival, domain: to });
-  }
-  if (moved.length === 0) return null;
-  const competitors: string[] = [];
-  for (const domain of site.competitors) {
-    const move = moved.find((m) => m.from === (registrableDomain(domain) ?? domain));
-    const to = move === undefined ? domain : move.to;
-    if (to !== null && !competitors.includes(to)) competitors.push(to);
-  }
-  return { rivals, competitors, moved };
 }

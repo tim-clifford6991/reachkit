@@ -32,18 +32,12 @@ inspect(){ python3 -c "import json;print('Authorization: Bearer '+json.load(open
   | curl -sf -m 20 -H @- "https://api.vercel.com/v13/deployments/$1?teamId=$TEAM" \
   | python3 -c "import sys,json;print({'READY':'Ready','ERROR':'Error','CANCELED':'Canceled'}.get(json.load(sys.stdin).get('readyState'),''))" 2>/dev/null; }
 sync_jobs(){ curl -s -o /dev/null -w '%{http_code}' -X PUT https://reachkit.app/api/jobs; }
-ask_rescore(){ # $1 = the shipped sha: starts scan/rescore, retried for a minute while the domain still serves the last build; prints the last code
-  local c _i; for _i in 1 2 3 4 5 6; do
-    c=$(printf 'Authorization: Bearer %s' "$(cat /root/ops/reachkit/secrets/box-trigger.secret)" | curl -s -m 30 -o /dev/null -w '%{http_code}' -X POST https://reachkit.app/api/ops/trigger \
-      -H @- -H 'content-type: application/json' -d "{\"kind\":\"rescore\",\"sha\":\"$1\"}")
-    [ "$c" = 202 ] && break; sleep 10; done; echo "$c"; }
 if [ -n "$DRY" ]; then
   hm(){ echo "${REDEPLOY_HM:-0000}"; }
   main_head(){ echo "${REDEPLOY_HEAD:-}"; }
   post(){ echo "deploy production $(body "$1")" >> $S/dry.calls; echo '{"id":"dpl_dryhand"}'; }
   inspect(){ cat "$S/dry.inspect" 2>/dev/null; }
   sync_jobs(){ echo "inngest PUT" >> $S/dry.calls; echo 200; }
-  ask_rescore(){ echo "rescore $1" >> $S/dry.calls; echo 202; }
 fi
 unlisted(){ # $1 = the commit to ship: each migration it adds to production's that $S/migrations-applied.txt does not call applied or later.
   # Commits that cannot be read are logged and ship as before; a list that cannot be read names nothing, so it holds only a new migration.
@@ -54,7 +48,7 @@ unlisted(){ # $1 = the commit to ship: each migration it adds to production's th
   for f in $added; do f=${f##*/}
     awk -v f="$f" '$1==f && ($2=="applied" || $2=="later"){ok=1} END{exit !ok}' "$S/migrations-applied.txt" 2>/dev/null || echo "$f"; done | paste -sd' '; }
 try() {
-  local waits age head r id st c e tries hm; hm=$(hm)
+  local waits age head r id st c tries hm; hm=$(hm)
   # The publish and the daily write run then (PROCESS rule 4).
   if [ "$hm" -ge 0730 ] && [ "$hm" -lt 0830 ]; then
     echo "$(date -u +%F' '%H:%M) redeploy refused: no production deploy starts 07:30-08:30 UTC trigger=hand reason=\"$REASON\"" | tee -a "$L"; return 5
@@ -83,7 +77,7 @@ try() {
         [ "$st" = Ready ] && { echo "$head" > $S/deploy-prod.sha; date +%s > $S/deploy-prod.at; rm -f "$S/deploy-prod.tries.$head"; }
         # a timed-out poll leaves the in-flight mark to expire, so nothing builds over a build that may still land
         [ -n "$st" ] && rm -f $S/deploy-prod.inflight
-        c=$(sync_jobs); e="not asked"; [ "$st" = Ready ] && e=$(ask_rescore "$head"); echo "$(date -u +%F' '%H:%M) production $id ${st:-timeout}; inngest sync $c; rescore $e" >> "$L" ) >/dev/null 2>&1 &
+        c=$(sync_jobs); echo "$(date -u +%F' '%H:%M) production $id ${st:-timeout}; inngest sync $c" >> "$L" ) >/dev/null 2>&1 &
       return 0;;
     *) echo "$(date -u +%F' '%H:%M) redeploy refused: $id trigger=hand reason=\"$REASON\"" | tee -a "$L"; return 1;; esac
 }

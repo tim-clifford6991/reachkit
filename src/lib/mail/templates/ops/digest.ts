@@ -59,7 +59,6 @@ const JOB: Readonly<Record<JobId, CopyKey>> = Object.freeze({
   "lead/first-page": "ops.digest.job.lead-first-page",
   "account/maintenance": "ops.digest.job.maintenance",
   "account/daily": "ops.digest.job.daily",
-  "scan/rescore": "ops.digest.job.rescore",
   "scan/finish-reads": "ops.digest.job.finish-reads",
 });
 
@@ -78,7 +77,6 @@ const EVENTS: Readonly<Record<string, (code: string) => Line[]>> = Object.freeze
   "dead-lettered": jobIn,
   "job-stale": jobIn,
   "market-too-small": nothing,
-  "replan-committed": domainIn,
   "serp-unreadable": nothing,
   "page-not-stored": (code: string) => [said(code)],
   "mail-unsent": nothing,
