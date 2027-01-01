@@ -3,7 +3,7 @@
 The nine features below are the product. Anything not needed by one of them is out of scope (§11).
 UI, and a screen's order and wording, are in `docs/DESIGN.md`.
 Every customer-visible sentence is a key in `src/lib/presentation/copy/keys/`. A missing sentence is drafted and shipped, never `TODO(copy)`; the owner corrects the wording (owner, 2026-09-16). A mail whose subject or body is empty sends nothing.
-Pinned numbers live in `src/lib/config/constants/`. A row states the current outcome in one or two sentences, with its ruling; how the code meets it is the code's to say. A ruling cell names the numbered rulings in force, which are the owner's, and the date of the newest ruling; the rest is in git.
+Pinned numbers live in `src/lib/config/constants/`. A row states the current outcome in one or two sentences, with its ruling; how is the code's to say. A ruling cell names the numbered rulings in force, which are the owner's, and the date of the newest ruling; the rest is in git.
 
 ## §0 Terms
 
