@@ -202,9 +202,8 @@ export function writeEvidence(index: number): string {
   }).replaceAll("'", "''");
 }
 
-/** §7's acceptance test for the same row. `{"check": "..."}` was not one of
- *  the three forms either: `doneWhen` fell through both named arms to
- *  `gate_cleared`, which is the one form a Write row can never carry. */
+/** §7's acceptance test for the same row. `{"check": "..."}` is neither
+ *  of the two forms. */
 export function acceptanceFor(index: number): string {
   return JSON.stringify({ form: "top20", query: `onboarding tools ${index}` }).replaceAll("'", "''");
 }

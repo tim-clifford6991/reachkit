@@ -37,7 +37,6 @@ const DID_CHECKED = "mail.weekly.did.checked" satisfies CopyKey;
 const FACT = {
   said: { competitor: "mail.weekly.fact.competitor", now: "mail.weekly.fact.now", gone: "mail.weekly.fact.gone", settings: "mail.weekly.fact.settings" },
   example: "mail.weekly.fact.example",
-  rival: { one: "mail.weekly.fact.rival.done.one", many: "mail.weekly.fact.rival.done", example: "mail.weekly.fact.rival.example" },
   pending: { one: "mail.weekly.fact.pending.one", many: "mail.weekly.fact.pending" },
   paused: { one: "mail.weekly.fact.paused.one", many: "mail.weekly.fact.paused" },
   done: { one: "mail.weekly.fact.done.one", many: "mail.weekly.fact.done" },
@@ -331,7 +330,6 @@ function didBlocks(did: WeeklyDid, calendar: WeeklyCalendar | undefined): readon
   else if (aside !== undefined && aside.n > 1) lines.push({ block: "paragraph", text: SET_ASIDE[aside.arm].many, vars: { n: String(aside.n) } });
   for (const change of did.market ?? []) lines.push({ block: "paragraph", text: change.line, vars: change.vars });
   for (const fact of did.facts ?? []) lines.push({ block: "list", items: measured(factRows(fact), did.at), emptyLine: DID });
-  if (did.rival !== undefined) lines.push({ block: "list", items: measured(rivalRows(did.rival), did.at), emptyLine: DID });
   if (did.checked !== undefined) {
     lines.push({ block: "paragraph", text: DID_CHECKED, vars: { searches: formatCount(did.checked.searches), questions: formatCount(did.checked.questions) } });
   }
@@ -356,12 +354,6 @@ function factRows(f: WeeklyFact): ListRow[] {
     ...(f.k > WRITTEN_OUT ? [{ label: FACT.left.more, vars: { m: String(f.k - WRITTEN_OUT) } }] : []),
   ];
 }
-
-/** The competitor claims removed: how many pages, and one page's removed sentence. */
-const rivalRows = (r: NonNullable<WeeklyDid["rival"]>): ListRow[] => [
-  { label: r.n === 1 ? FACT.rival.one : FACT.rival.many, vars: { n: String(r.n) } },
-  ...(r.example === undefined ? [] : [{ label: FACT.rival.example, vars: { title: r.example.title, before: r.example.before } }]),
-];
 
 /** Overview's four tiles, each with its figure, what it is read against and its lines, in the tile's own words. */
 function resultBlocks(r: WeeklyResults): readonly MailBlock[] {

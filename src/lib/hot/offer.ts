@@ -23,11 +23,11 @@ export const HOT_FAILED = "hot_topic_failed";
 export const topicUnstored = async (siteId: string, scanId: string | null): Promise<boolean> => scanId !== null && (await opsEventHeld(HOT_FAILED, siteId, scanId));
 
 /** The topic an event's angle becomes; a write row publishes under its ref, as `insertFor` proposes it. */
-export function hotRow(a: { siteId: string; scanId: string; language: Language; angle: HotAngle; event: Pick<HotEvent, "claims" | "weak">; reason: HotReason; now: Date }): OpportunityInsert {
+export function hotRow(a: { siteId: string; scanId: string; language: Language; angle: HotAngle; event: Pick<HotEvent, "claims">; reason: HotReason; now: Date }): OpportunityInsert {
   const { angle } = a, ref = slugify(angle.search, a.language);
   return {
     site_id: a.siteId, scan_id: a.scanId, type: "keyword_page", family: "write", target_query: angle.search, target_ref: ref, proposed_slug: ref, title: null, volume: null,
-    evidence: { family: "write", query: angle.search, volume: unmeasured<number>("not_attempted", a.now), rival: null, hot: { claims: a.event.claims, reason: a.reason, changes: angle.changes, ...(a.event.weak === undefined ? {} : { weak: a.event.weak }) } },
+    evidence: { family: "write", query: angle.search, volume: unmeasured<number>("not_attempted", a.now), rival: null, hot: { claims: a.event.claims, reason: a.reason, changes: angle.changes } },
     acceptance: { form: "top20", query: angle.search }, fit_band: "reach", business_fit: null, source: "category",
   };
 }

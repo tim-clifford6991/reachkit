@@ -227,7 +227,7 @@ function databaseFinish(): FinishStore {
     async row(scanId) {
       const { data, error } = await (await client())
         .from("scans")
-        .select("id, domain, created_at, status, score, drivers, report, report_md5, site_id, is_current, free_page_state")
+        .select("id, domain, created_at, status, score, drivers, report, report_md5, site_id, is_current")
         .eq("id", scanId)
         .limit(1);
       if (error !== null) throw new Error(error.message);
@@ -244,7 +244,6 @@ function databaseFinish(): FinishStore {
         report: s.report,
         siteId: s.site_id,
         isCurrent: s.is_current === true,
-        freePageState: s.free_page_state,
       };
     },
     homeReads: (domain) => databaseRescoreReads(domain),

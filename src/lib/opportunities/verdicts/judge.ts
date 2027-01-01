@@ -28,7 +28,6 @@
 import { measured, measuredZero, unmeasured, type Measured } from "@/lib/measure/measured";
 import { intentFor, type IntentPrompt, type PageIntent } from "../intent";
 import { addressOf, consoleAbsent, consolePlace, placeOf, SAME_WEEK_MS } from "@/lib/measure/page-reading";
-import { evaluateAcceptance } from "./evaluate";
 import { weekMeasurementsFrom } from "./measurements";
 import { movementFor } from "./movement";
 import {
@@ -189,9 +188,7 @@ interface OnePage {
 /**
  * One page's standing for one week.
  *
- * Order is load-bearing throughout: the three causes this node holds that
- * `evaluateAcceptance` cannot observe, then the evaluation, then the verdict, then the movement. A cause found
- * before evaluation is a page not evaluated.
+ * Order is load-bearing throughout: the three causes that are stored state, then the verdict, then the movement.
  */
 function judgeOne(a: {
   page: PublishedPage;
@@ -206,9 +203,8 @@ function judgeOne(a: {
   const { page } = a;
   const lastJudgedWeek = lastVerdictWeek(a.priorRows);
 
-  // 1. The three causes this node supplies and `evaluateAcceptance`
-  //    cannot: they are stored state and a stored record, not readings of
-  //    a measurement. `page_not_found` is read from what the one check at
+  // 1. The three causes that are stored state and a stored record, not
+  //    readings of a measurement. `page_not_found` is read from what the one check at
   //    24 hours recorded and from nothing else — this file issues no
   //    request of any kind. Asked afresh each week, so a page put back is
   //    judged again; a cause already on the page's last row adds no second.
@@ -221,28 +217,17 @@ function judgeOne(a: {
     };
   }
 
-  // 2. A fix page's gate or site check is decided from the week; every page is otherwise labelled
-  //    from its own reading. The week's answers to its tracked prompt citing it are an AI link too.
-  const acceptance = page.acceptance;
-  const fix =
-    acceptance.form === "gate_cleared" || acceptance.form === "issues_cleared"
-      ? evaluateAcceptance({ acceptance, week: a.measurements })
-      : null;
+  // 2. Every page is labelled from its own reading. The week's answers to its tracked prompt citing it are an AI link too.
   const citation = citationOf(page, a.intent, a.measurements);
   const cited = citation !== null && citation.cited.kind === "measured";
   const reading = page.reading ?? null;
-  const label =
-    cited || (fix?.decided === true && fix.passes)
-      ? "working"
-      : fix?.decided === false || reading === null
-        ? null
-        : verdict(reading, a.measurements.measuredAt);
+  const label = cited ? "working" : reading === null ? null : verdict(reading, a.measurements.measuredAt);
   const place = consolePlaceOf(page, a.measurements) ?? rowPlaceOf(page, a.measurements);
   // A page this week cannot label, or would call not moving on a place it did not read, writes no
   // row, so a miss is never permanent.
   if (label === null || (label === "not_moving" && place?.kind === "unmeasured")) return { standing: NOT_MEASURED, row: null };
   const judged = VERDICT_OF[label];
-  const measuredAt = fix?.decided === true ? fix.measuredAt : a.measurements.measuredAt;
+  const { measuredAt } = a.measurements;
 
   const movement =
     place === null
@@ -289,7 +274,7 @@ function heldCause(page: PublishedPage, week: WeekMeasurements): NotJudgeableCau
 }
 
 /** The figure this page's test was decided from, where its form yields one. Only `top20` does: a
- * named-on question and a cleared gate are booleans, and the decline is about "the measurement for
+ * named-on question is a boolean, and the decline is about "the measurement for
  * its target search". */
 function measurementOf(page: PublishedPage, week: WeekMeasurements): Measured<number> | null {
   if (page.acceptance.form !== "top20") return null;
@@ -318,7 +303,7 @@ function rowPlaceOf(page: PublishedPage, week: WeekMeasurements): Measured<numbe
  *  `named_on` page's opportunity recorded. */
 function searchOf(page: PublishedPage): string | null {
   if (page.acceptance.form === "top20") return page.acceptance.query;
-  return page.acceptance.form === "named_on" ? (page.targetQuery ?? null) : null;
+  return page.targetQuery ?? null;
 }
 
 /** Every address a page's rows are counted at: where it answers now, and where it answered before. */

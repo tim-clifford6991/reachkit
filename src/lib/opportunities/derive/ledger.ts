@@ -6,7 +6,7 @@ export const LEDGER_SOURCES = ["product", "problem", "category", "best_x", "ai_g
 export type LedgerSource = (typeof LEDGER_SOURCES)[number];
 
 /** An open topic a pass dismissed, and why. */
-export interface Dismissal { id: string; query: string | null; by: "rival_price" | "rival_brand" | "rivals_compared" | "not_a_search" | "website_left" }
+export interface Dismissal { id: string; query: string | null; by: "rival_price" | "rival_brand" | "rivals_compared" | "not_a_search" | "off_market" | "website_left" }
 
 export interface SupplyLedger {
   /** How many topics each source offered, and how many became rows. */

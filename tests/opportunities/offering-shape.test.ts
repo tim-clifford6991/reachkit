@@ -6,13 +6,12 @@
 import "./env";
 import { afterEach, describe, expect, it } from "vitest";
 import type { MarketConclusion } from "../../src/lib/market/infer/types";
-import type { Profile } from "../../src/lib/market/questions/profile";
 import { queryKey } from "../../src/lib/opportunities/cluster";
 import { contentTypeOf } from "../../src/lib/opportunities/content-type";
 import { offeringTopTen, resultClass, type KindOfBusiness, type TopTenRead } from "../../src/lib/opportunities/derive/top-ten-kind";
 import { pageTypeOf } from "../../src/lib/opportunities/page-type";
 import { pageForDay } from "../../src/lib/opportunities/plan";
-import { assessReadiness } from "../../src/lib/opportunities/readiness";
+import { assessReadiness, eligible } from "../../src/lib/opportunities/readiness";
 import { readOpportunity, type OpportunityRow } from "../../src/lib/opportunities/row";
 import { TEMPLATES } from "../../src/lib/generate/templates";
 import { memoryStore, newMemoryState } from "./memory-store";
@@ -115,16 +114,6 @@ function market(over: Partial<MarketConclusion> & Pick<MarketConclusion, "catego
   return { buyer: "", job: "", synonyms: [], differentiators: [], notOurMarket: [], categoryReason: "", rivals: [], ...over };
 }
 
-const PROFILE: Profile = {
-  category: "plumbing services",
-  offeringType: "plumbing repair",
-  job: "fix a leak, a blocked drain or a water heater",
-  audienceTerms: [],
-  namedRivals: [],
-  vocabulary: ["plumber", "plumbing", "drain", "water heater", "leak"],
-  brandTokens: ["austin plumbery"],
-};
-
 function row(id: string, search: string, type: "keyword_page" | "answer_page" | "listed_page"): OpportunityRow {
   const volume = { kind: "measured", value: 880, at: AT.toISOString() };
   const evidence =
@@ -142,7 +131,7 @@ function row(id: string, search: string, type: "keyword_page" | "answer_page" | 
 
 /** The plumber's open rows behind the store, with the SERPs `topTens` holds. */
 function standUp(rows: OpportunityRow[], topTens: ReadonlyMap<string, TopTenRead>) {
-  const state = newMemoryState({ profile: PROFILE, market: market({ category: "residential plumbing", kind: "local-service", serves: { name: "Austin", region: "Texas" } }), now: AT });
+  const state = newMemoryState({ market: market({ category: "residential plumbing", kind: "local-service", serves: { name: "Austin", region: "Texas" } }), now: AT });
   state.rows.push(...rows);
   setOpportunityStore({ ...memoryStore(state), topTenRows: async () => topTens });
   return state;
@@ -217,5 +206,10 @@ describe("readiness stores the shape, and every reader types the row by it", () 
     await assessReadiness(SITE_ID, { at: AT, now: AT });
     expect(writes).toEqual([]);
     expect(typed(state.rows[0]!)).toBe("offering");
+  });
+
+  it("a topic nobody has judged fills no day, nor does one the business does not sell", () => {
+    const judged = (business_fit: number | null) => eligible(readOpportunity({ ...row("j", "drain repair", "keyword_page"), business_fit }), AT);
+    expect([judged(null), judged(1), judged(0)]).toEqual(["not_assessed", null, "low_fit"]);
   });
 });

@@ -37,7 +37,7 @@ import { hostOf } from "@/lib/host";
 import { reachRank } from "@/lib/site-profile/purpose";
 import type { InventoryRow, PagePurpose } from "@/lib/site-profile/types";
 import { knownLinkTargets as chooseKnownLinks } from "@/lib/known-content/links";
-import type { KnownPage } from "@/lib/known-content/types";
+import type { KnownPage } from "@/lib/known-content/store";
 import { topicWords } from "../rules/gaps";
 import { linkWords, pageName, sameWord } from "./text";
 
@@ -239,7 +239,7 @@ export function actionUrl(closing: string, links: readonly { url: string; label:
 /**
  * The pages the site already has that a page about `query` may link to.
  *
- * The vetting — live, on this site, not itself — and the ranking are
+ * The vetting — on this site, not itself — and the ranking are
  * `known-content/links.ts`'s, which is the one place that decides what a
  * link candidate is. This is where the day's page asks for them, beside the
  * inventory's pages and the cluster's, and it drops the ones those two

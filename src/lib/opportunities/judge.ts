@@ -21,7 +21,6 @@ import { openingTextOf } from "@/lib/presentation/first-lines";
 import { isTestCustomer } from "@/lib/test-customer/mark";
 import { queryKey, topTenRowsOf } from "./cluster";
 import { isRising } from "./content-type";
-import { isNewPage } from "./derive/same-question";
 import { brandsOf, productsNamed, sourceOf } from "./derive/topics";
 import { measuredVolume } from "./intent";
 import { pageTypeOf } from "./page-type";
@@ -109,7 +108,7 @@ async function gather(siteId: string, now: Date) {
     ...stopped.map((row) => ({ ref: row.id, title: row.title ?? row.query, search: row.query, refused: true as const })),
   ];
   const standing = new Set([...taken.map((page) => page.ref), ...ours.map((page) => page.url), ...inventory.map((page) => page.url), ...stopped.map((row) => row.id), ...held.map((row) => row.id)]);
-  const topics = open.map(readOpportunity).filter((o) => isNewPage(o) && o.targetQuery !== null && !isResting(o, now) && !settled(o, sited.adoptedAt, (ref) => standing.has(ref))).sort(byNeed).slice(0, TOPIC_JUDGE.shown);
+  const topics = open.map(readOpportunity).filter((o) => o.targetQuery !== null && !isResting(o, now) && !settled(o, sited.adoptedAt, (ref) => standing.has(ref))).sort(byNeed).slice(0, TOPIC_JUDGE.shown);
   const topTens = await store.topTenRows([...new Set(topics.map((o) => o.scanId))]).catch(() => new Map<string, { rows: { title?: string }[] }>());
   return { report, market: sited.market, knowledge: sited.knowledge ?? null, locale, taken, topics, ranks: new Map([...topTens, ...topTenRowsOf(report)].map(([search, read]) => [search, read.rows.slice(0, 5).flatMap((row) => (row.title ? [row.title] : []))] as const)) };
 }
@@ -268,7 +267,7 @@ export async function storeTopics({ siteId, scanId, rows, missing }: Judged): Pr
 /** Judges the topics on a day no judged topic is left to write, and checks them for that day, from the site's latest paid pass: a first week whose call failed, or one all used up. */
 export async function judgeWhereNone(siteId: string, now: Date, step: <T>(name: string, body: () => Promise<T>) => Promise<T>): Promise<void> {
   const judged = await step("topics", async () => {
-    const open = (await opportunityStore().openRankable(siteId)).map(readOpportunity).filter(isNewPage);
+    const open = (await opportunityStore().openRankable(siteId)).map(readOpportunity);
     if (!open.some((o) => o.businessFit == null) || open.some((o) => o.ready)) return null;
     const report = await opportunityStore().currentReport(siteId);
     return report === null ? null : askTopics({ siteId, scanId: report.scanId, now });

@@ -146,21 +146,6 @@ describe("positions — each search's rows, from which a page takes its own plac
   });
 });
 
-describe("gatesCleared — the barriers the scan can observe, and only those", () => {
-  it("robots and noindex are read off the same facts a Fix opportunity is derived from", () => {
-    const week = weekMeasurementsFrom({ report: reportWithOwnPlace(3), week: WEEK });
-    expect(week.gatesCleared.has("robots_disallow")).toBe(true);
-    expect(week.gatesCleared.has("blocked_ai_agent")).toBe(true);
-    expect(week.gatesCleared.has("noindex")).toBe(true);
-  });
-
-  it("the two barriers nothing measures get no key — a gate the product does not look at is not_measured", () => {
-    const week = weekMeasurementsFrom({ report: reportWithOwnPlace(3), week: WEEK });
-    expect(week.gatesCleared.has("login_wall")).toBe(false);
-    expect(week.gatesCleared.has("js_only")).toBe(false);
-  });
-});
-
 describe("the week's own identity", () => {
   it("carries the week it was asked about, the report's own measurement date and the domain it measured", () => {
     const report = reportWithOwnPlace(3);

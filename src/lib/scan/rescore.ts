@@ -3,7 +3,6 @@
 // (`verdictOf`, the drivers, `cardsOf`, `unreadByProtection`). It buys nothing, asks no model and reaches no network.
 // What a pass never kept stands as stored and the scan says so (`kept`), Content among it.
 import { ownOf, withinSite, type Own } from "@/lib/host";
-import { retrofitReading, type Retrofit } from "@/lib/business/retrofit";
 import { aiPresenceOf, aiPresenceRangeOf, aiSampleOf, classifyReferences, foundationsOf, searchPresenceOf, searchPresenceRangeOf } from "@/lib/measure/drivers";
 import { marketsServedFrom } from "@/lib/locale/read";
 import { measured, unmeasured, type Measured } from "@/lib/measure/measured";
@@ -15,7 +14,6 @@ import type { RivalSizeBand } from "@/lib/market/rivals/band";
 import type { RivalCandidate } from "@/lib/market/rivals/derive";
 import { brandOf } from "@/lib/market/questions/select";
 import { askedWords, citedPagesOf, countedFor, pageOf } from "@/lib/market/prompts/answer";
-import { freePageChanges } from "@/lib/opportunities/free-page";
 import { statementsOf } from "@/lib/market/prompts/misstated";
 import type { PresenceCard } from "@/lib/market/rivals/presence";
 import type { MarketSerp, QuestionView } from "@/lib/market/views";
@@ -97,8 +95,6 @@ export interface RescoreScan {
   answers: readonly StoredAnswer[];
   /** When the scan was asked for (`scans.created_at`): a report dated before it was dated by a cached page read, and is re-dated by it. Absent, the stored date stands. */
   startedAt?: string;
-  /** `scans.free_page_state`: a written page keeps the card it was written for, so the re-score leaves that card alone. */
-  freePageState?: string | null;
 }
 
 /** One bought AI Mode or ChatGPT answer, as `fetches` keeps it. */
@@ -140,8 +136,6 @@ export interface Rescored {
   status: ScanStatus;
   /** What stands as stored on this scan, and why. */
   kept: readonly string[];
-  /** What the stored profile gains of the business's reading; empty where it holds it all, or nothing stored decides the rest. */
-  reading: Retrofit;
 }
 
 /** Every `Measured` under one verdict carries the verdict's date
@@ -262,11 +256,7 @@ export function rescoreScan(scan: RescoreScan): Rescored {
   // Content reads pages a report does not keep, so its stored value stands.
   const answerability = dated(stored?.answerability ?? r.verdict.factors.answerability, at);
 
-  // The profile as this re-score completes it. A free scan's town its profile no longer reads as a market still stands: its searches were bought there.
-  const profile = clearedProfileOf(r);
-  const reading = readingOf(r, profile);
-  const read = withReading(r, profile, reading);
-  const cards = cardsAfter(read, scan, kept);
+  const cards = cardsAfter(withClearedProfile(r), scan, kept);
   const withdrawn = withdrawnMarketOf(r, scan, at);
   // A home read that was a protection's page is no reading of the site: the report says what a new scan of it would say.
   const protection = r.onPage.kind !== "unmeasured" && scan.home !== null && readAsProtection({ home: scan.home, rendered: scan.rendered });
@@ -332,14 +322,13 @@ export function rescoreScan(scan: RescoreScan): Rescored {
   }
 
   const before = membersOf(r);
-  const freePage = withdrawn ?? (scan.freePageState === "written" ? [] : freePageChanges({ ...read, ...after, scanId: scan.id } as unknown as StoredReport));
-  const changes = [...(r.answersAt === scan.report.answersAt ? [] : [{ path: ["answersAt"], value: r.answersAt }]), ...changesOf(before, after), ...(withdrawn === null ? profileChanges(r, profile, reading) : []), ...promptChanges(r, scan), ...pageCellChanges(r, guarded), ...servedChanges(r, scan), ...freePage];
+  const changes = [...(r.answersAt === scan.report.answersAt ? [] : [{ path: ["answersAt"], value: r.answersAt }]), ...changesOf(before, after), ...promptChanges(r, scan), ...pageCellChanges(r, guarded), ...servedChanges(r, scan), ...(withdrawn ?? [])];
   // A new date is a change though `same` reads past dates: the whole
   // verdict is written again, every member of it carrying that date.
   if (at.getTime() !== new Date(r.verdict.measuredAt).getTime() && !changes.some((c) => c.path.length === 1 && c.path[0] === "verdict")) {
     changes.unshift({ path: ["verdict"], value: after.verdict });
   }
-  return { before, after, changes, drivers, score: shownScore(after), status: statusAfter(scan.status, before.verdict, after.verdict), kept, reading };
+  return { before, after, changes, drivers, score: shownScore(after), status: statusAfter(scan.status, before.verdict, after.verdict), kept };
 }
 
 /** The other markets the stored home read declares (`marketsServed`),
@@ -403,35 +392,11 @@ function scanDate(stored: Date | string, startedAt: string | undefined): Date {
   return Number.isNaN(started.getTime()) || measured.getTime() >= started.getTime() ? measured : started;
 }
 
-/** The lines, kind and reach a stored profile lacks, read from what the scan stored (`retrofitReading`). None where no profile is. */
-function readingOf(r: RescoreReport, profile: Record<string, unknown> | null): Retrofit {
-  if (profile === null) return {};
-  const serps: MarketSerp[] = [];
-  for (const serp of r.serps) if (serp.kind !== "unmeasured") serps.push(serp.value);
-  return retrofitReading({
-    profile,
-    measuredInTown: reachOfReport(r).measuredInTown,
-    schemaTypes: r.onPage.kind === "unmeasured" ? [] : r.onPage.value.schemaTypes,
-    serps,
-  });
-}
-
-/** The report with its cleared profile completed by `reading`. */
-function withReading(r: RescoreReport, profile: Record<string, unknown> | null, reading: Retrofit): RescoreReport {
+/** The report with every profile field that names nothing taken out. */
+function withClearedProfile(r: RescoreReport): RescoreReport {
+  const profile = clearedProfileOf(r);
   if (r.market.kind === "unmeasured" || profile === null) return r;
-  if (profile === r.market.value.profile && Object.keys(reading).length === 0) return r;
-  return { ...r, market: { ...r.market, value: { ...r.market.value, profile: { ...profile, ...reading } as typeof r.market.value.profile } } };
-}
-
-/** The profile's new members, each written at its own path; a profile that
- *  lost a field that named nothing is written whole. */
-function profileChanges(r: RescoreReport, profile: Record<string, unknown> | null, reading: Retrofit): ReportChange[] {
-  const path = ["market", "value", "profile"];
-  const gained = (["offerings", "kind", "reach"] as const).filter((key) => reading[key] !== undefined);
-  if (profile !== null && r.market.kind !== "unmeasured" && profile !== r.market.value.profile) {
-    return [{ path, value: { ...profile, ...Object.fromEntries(gained.map((key) => [key, reading[key]])) } }];
-  }
-  return gained.map((key) => ({ path: [...path, key], value: reading[key] }));
+  return { ...r, market: { ...r.market, value: { ...r.market.value, profile: profile as typeof r.market.value.profile } } };
 }
 
 /** A factor the current code cannot measure on this scan degrades it, as it

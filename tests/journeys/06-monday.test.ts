@@ -426,7 +426,7 @@ beforeEach(() => {
   scans = [];
   statusWrites = [];
 
-  opportunities = opportunityDoubles.newMemoryState({ now: MONDAY, profile: PROFILE_ANSWER });
+  opportunities = opportunityDoubles.newMemoryState({ now: MONDAY });
   setOpportunityStore(opportunityDoubles.memoryStore(opportunities));
 
   // Everyone pays: the flow under test is Monday's, not billing's.
@@ -598,7 +598,7 @@ describe("Monday: the week is re-measured, judged, and told (JN-005)", () => {
   it("a pass reads Search Console before its supply, and one whose supply throws fails that step alone, owes its mail, and tells no failure", async () => {
     const told = () => db.queries.filter((q) => (q.table === "ops_events" && q.verb === "insert" && JSON.stringify(q.values).includes("weekly-failed")) || (q.table === "scans" && q.verb === "update" && q.values?.status === "failed"));
     db.answer = (q) => (["domain_blocks", "fetches"].includes(q.table) ? [] : null);
-    setOpportunityStore({ ...opportunityDoubles.memoryStore(opportunities), hostedHostFor: () => Promise.reject(new Error("supply")) });
+    setOpportunityStore({ ...opportunityDoubles.memoryStore(opportunities), inventoryFor: () => Promise.reject(new Error("supply")) });
     const { startWeeklyScan } = await import("../../src/jobs/weekly-refresh"), report = () => db.rpcCalls.find((c) => c.fn === "store_current_report")?.args.p_report;
     // The journey's scans row keeps no report, so the supply step reads the stored one; the owed mail is a step called, not a write.
     const ran: string[] = [], once = async <T,>(name: string, body: () => Promise<T>) => (ran.push(name), name.startsWith("mail-owed-") ? (null as T) : name.startsWith("supply-") ? ((scans.at(-1)!.report = report()), body()) : body());

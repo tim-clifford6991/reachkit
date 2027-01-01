@@ -120,9 +120,7 @@ export function askedAs(choice: Choice, search: string): string {
 
 /** §4.6's `done-when`: the acceptance test recorded at creation, in the owner's words. Owner-owed,
  * so it renders as nothing until written — never as a placeholder and never as a sentence this
- * file composes. `gate_cleared` is unreachable on the calendar: the Fix family is excluded from
- * the ranked list by the store, once, and is never a page on a date. It is reachable from the
- * draft screen, which reads any draft's own opportunity, and the arm answers it.
+ * file composes.
  *
  * Exported for that screen: both this and `askedAs` word a fact the draft
  * screen states too, and one wording of one fact is the rule this whole
@@ -132,10 +130,7 @@ export function doneWhen(choice: Choice): string {
   if (acceptance.form === "top20") {
     return writtenLine("calendar.done-when.top20", { query: acceptance.query }) ?? "";
   }
-  if (acceptance.form === "named_on") {
-    return writtenLine("calendar.done-when.named-on", { question: acceptance.question }) ?? "";
-  }
-  return writtenLine("calendar.done-when.gate-cleared") ?? "";
+  return acceptance.form === "named_on" ? (writtenLine("calendar.done-when.named-on", { question: acceptance.question }) ?? "") : "";
 }
 
 /** The date the evidence under this choice was measured on — the panel's one provenance line. The
