@@ -50,7 +50,7 @@ export function MarketPanel(p: {
   serves: readonly string[] | null;
   /** Whether the website is the homepage we keep: its name is not changed here, and nothing was read from it. */
   ours: boolean;
-  /** The Google connection's line; absent where it is closed. */
+  /** A line a Google connection; none where both are closed. */
   google?: React.ReactNode;
   words: BusinessWords;
 }): React.JSX.Element {

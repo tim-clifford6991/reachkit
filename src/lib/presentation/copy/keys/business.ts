@@ -41,5 +41,12 @@ export const BUSINESS_COPY = Object.freeze({
   "business.question.wrong": "What do customers often get wrong before they buy?",
   "business.pages.title": "Latest Pages",
   "business.pages.all": "See All Pages",
+  // Where a connected Google Business Profile says more than a card does.
+  "business.profile.more": "Your Google profile has something to add here. Press Change to see it.",
+  "business.profile.says": "On your Google profile: {value}",
+  "business.profile.use": "Use This",
+  "business.profile.use.label": "Use this for {field}",
+  "business.profile.offers": "Also on your Google profile",
+  "business.profile.unread": "We couldn’t reach your Google profile just now. Reload the page to try again.",
   "business.undo.hint": "Empty a field to go back to what your website says.",
 }) satisfies CopyPartition;

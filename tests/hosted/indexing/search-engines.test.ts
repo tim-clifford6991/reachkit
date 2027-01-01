@@ -295,27 +295,31 @@ describe("issue 1553 — a live hosted host is verified, and each page's way to 
 describe("a founder's own Google connection", () => {
   const TOKEN = "1//founder-refresh-token", DOMAIN = "cafe-aroma.example";
   const PAGE = `https://www.${DOMAIN}/menu`;
-  type Answers = { sites?: FetchOutcome; token?: FetchOutcome; analytics?: FetchOutcome };
+  type Answers = { sites?: FetchOutcome; token?: FetchOutcome; analytics?: FetchOutcome; profiles?: FetchOutcome; profile?: FetchOutcome };
+  const MANAGE = "https://www.googleapis.com/auth/business.manage";
   const SITES = ok({ siteEntry: [{ siteUrl: `sc-domain:${DOMAIN}`, permissionLevel: "siteFullUser" }] });
   const founders = (answers: Answers = {}) => async (url: string, opts: SafeFetchOpts): Promise<FetchOutcome> => {
     sent.push({ url, opts });
-    if (url.endsWith("/token")) return opts.body?.includes("authorization_code") ? ok({ refresh_token: TOKEN, scope: "https://www.googleapis.com/auth/webmasters.readonly" }) : (answers.token ?? ok({ access_token: "fixture-access", expires_in: 3600 }));
+    if (url.endsWith("/token")) return opts.body?.includes("authorization_code") ? ok({ refresh_token: TOKEN, scope: answers.profiles ? MANAGE : "https://www.googleapis.com/auth/webmasters.readonly" }) : (answers.token ?? ok({ access_token: "fixture-access", expires_in: 3600 }));
+    if (url.includes("/accounts/-/locations?")) return answers.profiles ?? ok({});
+    if (url.includes("categories:batchGet")) return ok({ categories: [{ serviceTypes: [{ serviceTypeId: "job:cake", displayName: "Cakes to order" }] }] });
+    if (url.includes("/v1/locations/")) return answers.profile ?? ok({});
     if (url.endsWith("/sites")) return answers.sites ?? SITES;
     if (url.endsWith("/searchAnalytics/query")) return answers.analytics ?? ok({ rows: [{ keys: [PAGE, "brunch cafe"], impressions: 90, position: 14 }, { keys: [`https://content.${DOMAIN}/x`, "ours already"], impressions: 9, position: 3 }] });
     return ok({});
   };
-  const row = (siteId = "s1") => db.rows("google_connections").find((one) => one.site_id === siteId)!;
+  const row = (siteId = "s1", kind = "search_console") => db.rows("google_connections").find((one) => one.site_id === siteId && one.kind === kind)!;
   const revoked = () => sent.some((request) => request.url.endsWith("/revoke"));
   let logs: string[] = [];
 
-  async function load(env: Record<string, string> = { GOOGLE_SEARCH_CONSOLE_OPEN: "true" }) {
+  async function load(env: Record<string, string> = { GOOGLE_SEARCH_CONSOLE_OPEN: "true", GOOGLE_BUSINESS_PROFILE_OPEN: "true" }) {
     for (const [name, value] of Object.entries({ GOOGLE_OAUTH_CLIENT_ID: "client", GOOGLE_OAUTH_CLIENT_SECRET: "client-secret", ...env })) vi.stubEnv(name, value);
     vi.resetModules();
     return import("@/lib/google/connection");
   }
   type Engine = Awaited<ReturnType<typeof load>>;
   async function back(engine: Engine, answers: Answers = {}, more: Record<string, string> = { code: "one-time" }, by = "s1") {
-    const href = new URL((await engine.startConnect({ siteId: "s1", from: "setup", now: NOW }))!);
+    const href = new URL((await engine.startConnect({ siteId: "s1", kind: answers.profiles ? "business_profile" : "search_console", from: "setup", now: NOW }))!);
     const query = new URLSearchParams({ state: href.searchParams.get("state")!, ...more });
     const finish = (siteId: string) => engine.finishConnect({ siteId, domain: DOMAIN, query, now: NOW, send: founders(answers) });
     return { href, query, finish, said: await finish(by) };
@@ -338,12 +342,14 @@ describe("a founder's own Google connection", () => {
 
   it("closed, it opens for the one account under review and asks neither Google nor the database for anyone", async () => {
     const closed = await load({});
-    expect([closed.connectionsPossible(), closed.openFor("founder@example.com")]).toEqual([false, false]);
+    expect([closed.connectionsPossible("search_console"), closed.openFor("founder@example.com", "search_console")]).toEqual([false, false]);
     db.queries.length = 0;
     await monday(closed);
     expect([await closed.shownSearches("s1"), sent, db.queries]).toEqual([[], [], []]);
     const review = await load({ GOOGLE_REVIEW_ACCOUNT: "review@example.com" });
-    expect([review.openFor("founder@example.com"), review.openFor("Review@example.com")]).toEqual([false, true]);
+    expect([review.openFor("founder@example.com", "search_console"), review.openFor("Review@example.com", "search_console")]).toEqual([false, true]);
+    const one = await load({ GOOGLE_SEARCH_CONSOLE_OPEN: "true" });
+    expect([one.openFor("founder@example.com", "search_console"), one.openFor("founder@example.com", "business_profile")]).toEqual([true, false]);
   });
 
   it("asks for read-only access, keeps it sealed, and is finished once, by the founder who started it", async () => {
@@ -352,11 +358,11 @@ describe("a founder's own Google connection", () => {
     expect([other.said.answer, sent]).toEqual(["failed", []]);
     expect(other.href.searchParams.get("scope")).toBe("https://www.googleapis.com/auth/webmasters.readonly");
     expect(other.href.searchParams.get("redirect_uri")).toMatch(/\/api\/google\/callback$/);
-    expect(await other.finish("s1")).toEqual({ from: "setup", answer: "connected" });
+    expect(await other.finish("s1")).toEqual({ from: "setup", kind: "search_console", answer: "connected" });
     expect(row()).toMatchObject({ state: "connected", properties: [`sc-domain:${DOMAIN}`] });
     expect(JSON.stringify(db.rows("google_connections"))).not.toContain(TOKEN);
     expect((await other.finish("s1")).answer).toBe("failed");
-    const late = await engine.startConnect({ siteId: "s1", from: "settings", now: new Date(NOW.getTime() - 3_600_000) });
+    const late = await engine.startConnect({ siteId: "s1", kind: "search_console", from: "settings", now: new Date(NOW.getTime() - 3_600_000) });
     expect((await engine.finishConnect({ siteId: "s1", domain: DOMAIN, query: new URLSearchParams({ state: new URL(late!).searchParams.get("state")!, code: "one-time" }), now: NOW, send: founders() })).answer).toBe("failed");
   });
 
@@ -368,7 +374,7 @@ describe("a founder's own Google connection", () => {
       expect((await back(engine, { sites })).said.answer).toBe(answer);
       expect([row().sealed ?? null, revoked()]).toEqual([null, true]);
     }
-    expect((await engine.standingOf("s1")).state).toBe("no_match");
+    expect((await engine.standingOf("s1", "search_console")).state).toBe("no_match");
   });
 
   it("reads on Monday, is not measured where Google does not answer, and drops an access that ended", async () => {
@@ -388,9 +394,59 @@ describe("a founder's own Google connection", () => {
     const engine = await load();
     await back(engine);
     db.seed("google_connections", [...db.rows("google_connections"), { site_id: "s2", kind: "search_console", state: "connected", sealed: "x" }]);
-    expect([await engine.disconnect("s1", founders()), row(), revoked()]).toEqual([true, undefined, false]);
+    expect([await engine.disconnect("s1", "search_console", founders()), row(), revoked()]).toEqual([true, undefined, false]);
     db.seed("google_connections", []);
     await back(engine);
-    expect([await engine.disconnect("s1", founders()), db.rows("google_connections"), revoked()]).toEqual([true, [], true]);
+    expect([await engine.disconnect("s1", "search_console", founders()), db.rows("google_connections"), revoked()]).toEqual([true, [], true]);
+  });
+
+  const shop = (id: string, websiteUri?: string) => ({ name: `locations/${id}`, title: "Café Aroma", storefrontAddress: { locality: "Leeds" }, ...(websiteUri === undefined ? {} : { websiteUri }) });
+  const OURS = { profiles: ok({ locations: [shop("1", `https://www.${DOMAIN}/`), shop("2", "https://other.example")] }) };
+  const PROFILE = ok({
+    languageCode: "en",
+    categories: { primaryCategory: { name: "categories/gcid:bakery" } },
+    regularHours: { periods: [{ openDay: "FRIDAY", openTime: { hours: 18 }, closeDay: "SATURDAY", closeTime: { hours: 1, minutes: 30 } }, { openDay: "MONDAY", openTime: {}, closeDay: "TUESDAY", closeTime: {} }] },
+    serviceArea: { places: { placeInfos: [{ placeName: "Leeds" }, { placeName: "York" }] } },
+    serviceItems: [{ structuredServiceItem: { serviceTypeId: "job:cake" } }, { freeFormServiceItem: { label: { displayName: "Brunch" } } }, { structuredServiceItem: { serviceTypeId: "job:unnamed" } }],
+  });
+  const opening = async (answers: Answers) => (await import("@/lib/google/profile")).readProfile({ siteId: "s1", now: NOW, send: founders(answers) });
+
+  it("sends a Business Profile nothing but a GET, from every call its client has", async () => {
+    await load();
+    const { profileClient } = await import("@/lib/vendors/gbp");
+    const client = profileClient({ refreshToken: TOKEN, clientId: "client", clientSecret: "client-secret" }, founders({ ...OURS, profile: PROFILE }));
+    for (const call of Object.values(client) as ((id: string) => Promise<unknown>)[]) await call("locations/1");
+    const asked = sent.filter((request) => !request.url.endsWith("/token"));
+    expect([asked.length, new Set(asked.map((request) => request.opts.method))]).toEqual([3, new Set(["GET"])]);
+  });
+
+  it("takes the one profile that shows the website, reads it live, and keeps nothing it says", async () => {
+    const engine = await load();
+    const { href, said } = await back(engine, OURS);
+    expect([href.searchParams.get("scope"), said.kind, said.answer, row("s1", "business_profile").properties]).toEqual([MANAGE, "business_profile", "connected", ["locations/1"]]);
+    expect(await opening({ profile: PROFILE })).toMatchObject({ hours: "Monday open 24 hours\nFriday 18:00–1:30", area: "Leeds, York", services: ["Cakes to order", "Brunch"] });
+    expect(JSON.stringify(db.rows("google_connections"))).not.toMatch(/Aroma|Leeds|Brunch|18:00/);
+    expect([await opening({ profile: ok({}, 503) }), row("s1", "business_profile").state]).toEqual(["unread", "connected"]);
+    expect([await opening({ profile: ok({}, 404) }), row("s1", "business_profile")]).toMatchObject([null, { state: "ended", sealed: null }]);
+  });
+
+  it("asks which profile where none or several show the website, and keeps only one the account holds", async () => {
+    const engine = await load();
+    expect((await back(engine, { profiles: ok({}) })).said.answer).toBe("empty");
+    const several = { profiles: ok({ locations: [shop("1"), shop("2")] }) };
+    await back(engine, several);
+    expect([(await engine.standingOf("s1", "business_profile")).state, await opening({ profile: PROFILE })]).toEqual(["choose", null]);
+    const { chooseProfile } = await import("@/lib/google/profile");
+    const choose = (id: string) => chooseProfile({ siteId: "s1", id, now: NOW, send: founders(several) });
+    expect([await choose("locations/9"), await choose("locations/2"), row("s1", "business_profile").properties]).toEqual([false, true, ["locations/2"]]);
+  });
+
+  it("ends one connection and leaves the other, and ends the grant only with the last", async () => {
+    const engine = await load();
+    await back(engine);
+    await back(engine, OURS);
+    expect([await engine.disconnect("s1", "business_profile", founders()), row().state, revoked()]).toEqual([true, "connected", false]);
+    await back(engine, OURS);
+    expect([await engine.disconnect("s1", "all", founders()), db.rows("google_connections"), revoked()]).toEqual([true, [], true]);
   });
 });

@@ -1,6 +1,6 @@
-// SPEC §5 *Google Search Console*: a founder's own connection, from the press to the weekly reading. One row a site and kind.
+// SPEC §5 *Google connections*: a founder's own connections, from the press to the weekly reading. One row a site and kind.
 // The refresh token is sealed, held only while connected, and leaves this file only for Google; no line here logs one.
-// Closed (`GOOGLE_SEARCH_CONSOLE_OPEN` absent) nothing is drawn or read, but for the one account Google's review uses.
+// Closed (its kind's setting absent) nothing is drawn or read, but for the one account Google's review uses.
 import { createHash, randomBytes } from "node:crypto";
 import { domainToASCII } from "node:url";
 import { GOOGLE_CONNECTION, SEARCH_READING_WINDOW_D } from "@/lib/config/constants";
@@ -8,15 +8,17 @@ import { env } from "@/lib/config/env";
 import { macFor } from "@/lib/crypto/keys";
 import { sealer } from "@/lib/crypto/seal";
 import { dbAdmin, type Json, type Tables, type TablesUpdate } from "@/lib/db";
+import { withinSite } from "@/lib/host";
 import { normalised } from "@/lib/measure/page-reading";
 import { DAY_MS } from "@/lib/scan/weekly/week";
-import { gscClient, type GscProperty, type GscRefusal, type GscSend } from "@/lib/vendors/gsc";
-import { exchangeCode, revokeGrant, signInUrl, type SignInClient } from "@/lib/vendors/gsc/signin";
+import { profileClient } from "@/lib/vendors/gbp";
+import { gscClient, type GscAccess, type GscProperty, type GscRefusal, type GscSend } from "@/lib/vendors/gsc";
+import { exchangeCode, revokeGrant, signInUrl, type ConnectionKind, type SignInClient } from "@/lib/vendors/gsc/signin";
 
-const KIND = "search_console";
 const CALLBACK_PATH = "/api/google/callback";
 const tokens = sealer("google-connection-token", (operation) => new Error(`could not ${operation} a Google connection.`));
 
+export type { ConnectionKind };
 /** The two places a founder connects from, and the only two they are sent back to. */
 export type ConnectPlace = "setup" | "settings";
 export type ConnectAnswer = "connected" | "no-match" | "empty" | "declined" | "failed";
@@ -28,50 +30,56 @@ export interface ShownSearch {
   position: number;
 }
 
-const HELD = "state, sealed, connected_at, checked_at, read_at, reading";
-type Row = Pick<Tables<"google_connections">, "state" | "sealed" | "connected_at" | "checked_at" | "read_at" | "reading">;
+const HELD = "state, sealed, properties, connected_at, checked_at, read_at, reading";
+type Row = Pick<Tables<"google_connections">, "state" | "sealed" | "properties" | "connected_at" | "checked_at" | "read_at" | "reading">;
 
 /** What a screen may know of a connection: never its token. */
-export type ConnectionStanding = Pick<Row, "checked_at" | "read_at"> & { state: "none" | "connected" | "no_match" | "ended" };
+export type ConnectionStanding = Pick<Row, "checked_at" | "read_at"> & { state: "none" | "connected" | "choose" | "no_match" | "ended" };
 
 function signInClient(): SignInClient | null {
   const { GOOGLE_OAUTH_CLIENT_ID: clientId, GOOGLE_OAUTH_CLIENT_SECRET: clientSecret } = env;
   return clientId === undefined || clientSecret === undefined ? null : { clientId, clientSecret, redirectUri: new URL(CALLBACK_PATH, env.NEXT_PUBLIC_APP_URL).href };
 }
 
+/** Whether a kind is open to customers, each by its own setting. */
+const isOpen = (kind: ConnectionKind): boolean => (kind === "search_console" ? env.GOOGLE_SEARCH_CONSOLE_OPEN : env.GOOGLE_BUSINESS_PROFILE_OPEN) === true;
+
 /** Whether anyone at all may be connected, so a closed deployment asks nothing of the database. */
-export const connectionsPossible = (): boolean => signInClient() !== null && (env.GOOGLE_SEARCH_CONSOLE_OPEN === true || env.GOOGLE_REVIEW_ACCOUNT !== undefined);
+export const connectionsPossible = (kind: ConnectionKind): boolean => signInClient() !== null && (isOpen(kind) || env.GOOGLE_REVIEW_ACCOUNT !== undefined);
 
 /** Whether this account may connect: everyone once open, until then only the one named for Google's review. */
-export const openFor = (email: string): boolean =>
-  connectionsPossible() && (env.GOOGLE_SEARCH_CONSOLE_OPEN === true || email.trim().toLowerCase() === env.GOOGLE_REVIEW_ACCOUNT?.toLowerCase());
+export const openFor = (email: string, kind: ConnectionKind): boolean =>
+  connectionsPossible(kind) && (isOpen(kind) || email.trim().toLowerCase() === env.GOOGLE_REVIEW_ACCOUNT?.toLowerCase());
 
-async function openForSite(siteId: string): Promise<boolean> {
-  if (!connectionsPossible()) return false;
-  if (env.GOOGLE_SEARCH_CONSOLE_OPEN === true) return true;
+async function openForSite(siteId: string, kind: ConnectionKind): Promise<boolean> {
+  if (!connectionsPossible(kind)) return false;
+  if (isOpen(kind)) return true;
   const site = await dbAdmin().from("sites").select("user_id").eq("id", siteId).limit(1);
   const owner = site.data?.[0]?.user_id;
   if (owner === undefined) return false;
   const user = await dbAdmin().from("users").select("email").eq("id", owner).limit(1);
-  return openFor(user.data?.[0]?.email ?? "");
+  return openFor(user.data?.[0]?.email ?? "", kind);
 }
 
-async function rowOf(siteId: string): Promise<Row | null> {
-  const { data, error } = await dbAdmin().from("google_connections").select(HELD).eq("site_id", siteId).eq("kind", KIND).limit(1);
+async function rowOf(siteId: string, kind: ConnectionKind): Promise<Row | null> {
+  const { data, error } = await dbAdmin().from("google_connections").select(HELD).eq("site_id", siteId).eq("kind", kind).limit(1);
   if (error !== null) throw new Error(`google connection: ${error.message}`);
   return data[0] ?? null;
 }
 
 /** How the connection stands, for a screen that has already asked `openFor`. Throws where unreadable. */
-export async function standingOf(siteId: string): Promise<ConnectionStanding> {
-  const row = await rowOf(siteId);
-  return row === null ? { state: "none", checked_at: null, read_at: null } : { state: row.state as ConnectionStanding["state"], checked_at: row.checked_at, read_at: row.read_at };
+export async function standingOf(siteId: string, kind: ConnectionKind): Promise<ConnectionStanding> {
+  const row = await rowOf(siteId, kind);
+  if (row === null) return { state: "none", checked_at: null, read_at: null };
+  // Access with no profile named: the founder says which one is this business.
+  const state = row.state === "connected" && row.properties.length === 0 ? "choose" : (row.state as ConnectionStanding["state"]);
+  return { state, checked_at: row.checked_at, read_at: row.read_at };
 }
 
 /** Written only on the connection that was read, so one made or ended meanwhile stands. Named by when it was made: a filter is part
  *  of an address, and the token belongs in none. */
-async function writeHeld(siteId: string, connectedAt: string, change: TablesUpdate<"google_connections">): Promise<void> {
-  const { error } = await dbAdmin().from("google_connections").update(change).eq("site_id", siteId).eq("kind", KIND).eq("state", "connected").eq("connected_at", connectedAt);
+async function writeHeld(siteId: string, kind: ConnectionKind, connectedAt: string, change: TablesUpdate<"google_connections">): Promise<void> {
+  const { error } = await dbAdmin().from("google_connections").update(change).eq("site_id", siteId).eq("kind", kind).eq("state", "connected").eq("connected_at", connectedAt);
   if (error !== null) throw new Error(`google connection: ${error.message}`);
 }
 
@@ -116,22 +124,36 @@ export function propertiesFor(domain: string, held: readonly GscProperty[]): str
   return verified.filter((url) => /^https?:\/\/[^/]+\/?$/i.test(url) && hostOf(url) === site);
 }
 
+/** What a Google account holds of this website: what to keep of it, or why there is nothing to keep; `null` where Google did not answer. */
+async function foundIn(kind: ConnectionKind, access: GscAccess, domain: string, send?: GscSend): Promise<{ properties: string[] } | "empty" | "no-match" | null> {
+  if (kind === "business_profile") {
+    const held = await profileClient(access, send).profiles();
+    if (held === null || held.length === 0) return held === null ? null : "empty";
+    const shown = held.filter((profile) => profile.website !== null && withinSite(profile.website, domain));
+    return { properties: shown.length === 1 ? [shown[0]!.id] : [] };
+  }
+  const held = await gscClient(access, send).sites();
+  if (held === null || held.length === 0) return held === null ? null : "empty";
+  const properties = propertiesFor(domain, held);
+  return properties.length === 0 ? "no-match" : { properties };
+}
+
 /** Where Google is asked for access; `null` where the press could not be kept. The state is stored hashed, for one return. */
-export async function startConnect(a: { siteId: string; from: ConnectPlace; now: Date }): Promise<string | null> {
+export async function startConnect(a: { siteId: string; kind: ConnectionKind; from: ConnectPlace; now: Date }): Promise<string | null> {
   const client = signInClient();
   if (client === null) return null;
   const state = randomBytes(32).toString("base64url");
   const { error } = await dbAdmin()
     .from("google_connections")
-    .upsert({ site_id: a.siteId, kind: KIND, attempt_hash: hashOf(state), attempt_at: a.now.toISOString(), attempt_from: a.from }, { onConflict: "site_id,kind" });
-  return error === null ? signInUrl({ client, state, verifier: verifierOf(state) }) : null;
+    .upsert({ site_id: a.siteId, kind: a.kind, attempt_hash: hashOf(state), attempt_at: a.now.toISOString(), attempt_from: a.from }, { onConflict: "site_id,kind" });
+  return error === null ? signInUrl({ kind: a.kind, client, state, verifier: verifierOf(state) }) : null;
 }
 
 /** The founder back from Google. `siteId` is the signed-in founder's own, so a return started by anyone else matches no row;
  *  the first return takes the attempt, so a second finds none. Never throws. */
-export async function finishConnect(a: { siteId: string; domain: string; query: URLSearchParams; now: Date; send?: GscSend }): Promise<{ from: ConnectPlace; answer: ConnectAnswer }> {
-  let from: ConnectPlace = "settings";
-  const said = (answer: ConnectAnswer) => ({ from, answer });
+export async function finishConnect(a: { siteId: string; domain: string; query: URLSearchParams; now: Date; send?: GscSend }): Promise<{ from: ConnectPlace; kind: ConnectionKind; answer: ConnectAnswer }> {
+  let from: ConnectPlace = "settings", kind: ConnectionKind = "search_console";
+  const said = (answer: ConnectAnswer) => ({ from, kind, answer });
   try {
     const state = a.query.get("state") ?? "", client = signInClient();
     if (client === null || state === "") return said("failed");
@@ -139,35 +161,35 @@ export async function finishConnect(a: { siteId: string; domain: string; query: 
       .from("google_connections")
       .update({ attempt_hash: null, attempt_at: null })
       .eq("site_id", a.siteId)
-      .eq("kind", KIND)
       .eq("attempt_hash", hashOf(state))
       .gt("attempt_at", new Date(a.now.getTime() - GOOGLE_CONNECTION.attemptMs).toISOString())
-      .select("attempt_from");
+      .select("kind, attempt_from");
     const attempt = taken.data?.[0];
     if (taken.error !== null || attempt === undefined) return said("failed");
     from = attempt.attempt_from === "setup" ? "setup" : "settings";
+    kind = attempt.kind as ConnectionKind;
     const code = a.query.get("code");
     if (code === null) return said(a.query.get("error") === "access_denied" ? "declined" : "failed");
 
-    const granted = await exchangeCode({ client, code, verifier: verifierOf(state) }, a.send);
+    const granted = await exchangeCode({ kind, client, code, verifier: verifierOf(state) }, a.send);
     if (granted === null || granted === "declined") return said(granted ?? "failed");
     const { refreshToken } = granted;
-    const held = await gscClient({ ...client, refreshToken }, a.send).sites();
-    const properties = held === null ? [] : propertiesFor(a.domain, held);
+    const found = await foundIn(kind, { ...client, refreshToken }, a.domain, a.send);
+    const connected = found !== null && typeof found === "object";
     const change: TablesUpdate<"google_connections"> | null =
-      properties.length > 0
-        ? { state: "connected", sealed: tokens.seal(refreshToken), properties, connected_at: a.now.toISOString(), checked_at: null, read_at: null, reading: null }
-        : held !== null && held.length > 0
+      connected
+        ? { state: "connected", sealed: tokens.seal(refreshToken), properties: found.properties, connected_at: a.now.toISOString(), checked_at: null, read_at: null, reading: null }
+        : found === "no-match"
           ? { state: "no_match", ...FORGOTTEN, checked_at: a.now.toISOString() }
           : null;
-    const stored = change === null ? null : await dbAdmin().from("google_connections").update(change).eq("site_id", a.siteId).eq("kind", KIND).select("site_id");
+    const stored = change === null ? null : await dbAdmin().from("google_connections").update(change).eq("site_id", a.siteId).eq("kind", kind).select("site_id");
     const kept = stored !== null && stored.error === null && stored.data.length > 0;
-    if (kept && properties.length > 0) return said("connected");
+    if (kept && connected) return said("connected");
     // Nothing was kept of it, so it ends here.
     await endGrant(refreshToken, a.send);
-    return said(held?.length === 0 ? "empty" : kept ? "no-match" : "failed");
+    return said(found === "empty" ? "empty" : kept ? "no-match" : "failed");
   } catch {
-    log("google_connection_unfinished", { siteId: a.siteId });
+    log("google_connection_unfinished", { siteId: a.siteId, kind });
     return said("failed");
   }
 }
@@ -175,8 +197,10 @@ export async function finishConnect(a: { siteId: string; domain: string; query: 
 /** What goes with the access. */
 const FORGOTTEN = { sealed: null, properties: [], reading: null, read_at: null } satisfies TablesUpdate<"google_connections">;
 
-const log = (event: string, fields: Record<string, unknown>): void => console.log(JSON.stringify({ event, ...fields }));
+export const log = (event: string, fields: Record<string, unknown>): void => console.log(JSON.stringify({ event, ...fields }));
 const day = (at: Date): string => at.toISOString().slice(0, 10);
+
+const KIND = "search_console";
 
 /** Each search the website's own pages were shown for, most shown first. Another host of the domain, ours among them, is left out. */
 function shownOf(domain: string, rows: readonly { page: string; query: string; impressions: number; position: number }[]): ShownSearch[] {
@@ -189,53 +213,69 @@ function shownOf(domain: string, rows: readonly { page: string; query: string; i
   return [...shown.values()].sort((x, y) => y.impressions - x.impressions).slice(0, GOOGLE_CONNECTION.kept);
 }
 
+/** A connection's access opened for one reading, and the only two ways to write what came of it. `null` where the kind is closed
+ *  or nothing is held; one no key of ours opens can never be read again, so it ends here. */
+export async function heldAccess(a: { siteId: string; kind: ConnectionKind; now: Date; send?: GscSend }): Promise<{
+  access: GscAccess;
+  properties: readonly string[];
+  write: (change: TablesUpdate<"google_connections">) => Promise<void>;
+  end: (state: "ended" | "no_match", revoke: boolean) => Promise<void>;
+} | null> {
+  const client = signInClient();
+  if (client === null || !(await openForSite(a.siteId, a.kind))) return null;
+  const { sealed, connected_at: made, properties = [] } = (await rowOf(a.siteId, a.kind)) ?? {};
+  if (sealed == null || made == null) return null;
+  const refreshToken = opened(sealed);
+  const write = (change: TablesUpdate<"google_connections">): Promise<void> => writeHeld(a.siteId, a.kind, made, change);
+  const end = async (state: "ended" | "no_match", revoke: boolean): Promise<void> => {
+    await write({ state, ...FORGOTTEN, checked_at: a.now.toISOString() });
+    if (revoke && refreshToken !== null) await endGrant(refreshToken, a.send);
+    log("google_connection_read", { siteId: a.siteId, kind: a.kind, outcome: state });
+  };
+  if (refreshToken === null) return (await end("ended", false), null);
+  return { access: { ...client, refreshToken }, properties, write, end };
+}
+
 /** The week's reading, before the week is measured, and again for a changed website. An unread one keeps the connection and is not
  *  measured; an ended or unmatched one drops the access. Never throws. */
 export async function readConnection(a: { siteId: string; domain: string; now: Date; send?: GscSend }): Promise<void> {
   try {
-    const client = signInClient();
-    if (client === null || !(await openForSite(a.siteId))) return;
-    const { sealed, connected_at: made } = (await rowOf(a.siteId)) ?? {};
-    if (sealed == null || made == null) return;
-    const checked_at = a.now.toISOString(), refreshToken = opened(sealed);
-    const end = async (state: "ended" | "no_match"): Promise<void> => {
-      await writeHeld(a.siteId, made, { state, ...FORGOTTEN, checked_at });
-      if (state === "no_match" && refreshToken !== null) await endGrant(refreshToken, a.send);
-      log("google_connection_read", { siteId: a.siteId, outcome: state });
-    };
-    // One no key of ours opens can never be read again.
-    if (refreshToken === null) return await end("ended");
+    const connection = await heldAccess({ ...a, kind: KIND });
+    if (connection === null) return;
+    const { write, end } = connection, checked_at = a.now.toISOString();
     let refusal: GscRefusal | undefined;
-    const google = gscClient({ ...client, refreshToken }, a.send, (last) => (refusal = last));
+    const google = gscClient(connection.access, a.send, (last) => (refusal = last));
     const held = await google.sites();
-    if (held === null && refusal?.step === "token" && refusal.googleReason === "invalid_grant") return await end("ended");
+    if (held === null && refusal?.step === "token" && refusal.googleReason === "invalid_grant") return await end("ended", false);
     const properties = held === null ? [] : propertiesFor(a.domain, held);
-    if (held !== null && properties.length === 0) return await end("no_match");
+    if (held !== null && properties.length === 0) return await end("no_match", true);
     const start = day(new Date(a.now.getTime() - SEARCH_READING_WINDOW_D * DAY_MS));
     const read = await Promise.all(properties.map((property) => google.performance(property, start, day(a.now), true, GOOGLE_CONNECTION.rows)));
     if (held === null || read.includes(null)) {
-      await writeHeld(a.siteId, made, { checked_at });
-      return log("google_connection_read", { siteId: a.siteId, outcome: "unread", ...refusal });
+      await write({ checked_at });
+      return log("google_connection_read", { siteId: a.siteId, kind: KIND, outcome: "unread", ...refusal });
     }
     const searches = shownOf(a.domain, read.flatMap((rows) => rows ?? []));
-    await writeHeld(a.siteId, made, { checked_at, read_at: checked_at, properties, reading: { searches } as unknown as Json });
-    log("google_connection_read", { siteId: a.siteId, outcome: "read", searches: searches.length });
+    await write({ checked_at, read_at: checked_at, properties, reading: { searches } as unknown as Json });
+    log("google_connection_read", { siteId: a.siteId, kind: KIND, outcome: "read", searches: searches.length });
   } catch (error) {
-    log("google_connection_failed", { siteId: a.siteId, message: String(error) });
+    log("google_connection_failed", { siteId: a.siteId, kind: KIND, message: String(error) });
   }
 }
 
 /** The searches the last check read, or none where there is no connection, it ended, or that check could not be made. */
 export async function shownSearches(siteId: string): Promise<readonly ShownSearch[]> {
-  if (!(await openForSite(siteId))) return [];
-  const row = await rowOf(siteId);
+  if (!(await openForSite(siteId, KIND))) return [];
+  const row = await rowOf(siteId, KIND);
   if (row?.state !== "connected" || row.read_at === null || row.read_at !== row.checked_at) return [];
   return (row.reading as { searches?: ShownSearch[] } | null)?.searches ?? [];
 }
 
-/** Deletes the connection with its access and its reading; `false` where it still stands. Nothing to delete is done. */
-export async function disconnect(siteId: string, send?: GscSend): Promise<boolean> {
-  const { data, error } = await dbAdmin().from("google_connections").delete().eq("site_id", siteId).eq("kind", KIND).select("sealed");
+/** Deletes one kind of connection, or all of a site's, with the access and the reading; `false` where it still stands. Nothing to
+ *  delete is done. */
+export async function disconnect(siteId: string, kind: ConnectionKind | "all", send?: GscSend): Promise<boolean> {
+  const held = dbAdmin().from("google_connections").delete().eq("site_id", siteId);
+  const { data, error } = await (kind === "all" ? held : held.eq("kind", kind)).select("sealed");
   if (error !== null) return false;
   for (const { sealed } of data) {
     const refreshToken = sealed === null ? null : opened(sealed);

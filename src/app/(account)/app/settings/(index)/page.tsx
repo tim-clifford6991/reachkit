@@ -75,7 +75,7 @@ export default function SettingsMarketTab(): React.JSX.Element {
 
 /** The website's reading may fail alone: the address, the market and where the business sells are declared answers and still change. */
 async function Market(): Promise<React.JSX.Element> {
-  const [{ homepage }, all, business, google] = await Promise.all([requireSetUpAccount(), recorded(readSettings(), "settings"), soft(readBusiness(), "business"), soft(readGoogle(), "google")]);
+  const [{ homepage }, all, business, google] = await Promise.all([requireSetUpAccount(), recorded(readSettings(), "settings"), soft(readBusiness(), "business"), soft(readGoogle("settings"), "google")]);
   const settings = readsLanded(all, "answers", "measured", "locale");
   const screen = await screenOf({ site: settings, business, market: null, voice: null });
   if (screen.business === null) throw new Error("settings: the market card has no read");
@@ -89,7 +89,7 @@ async function Market(): Promise<React.JSX.Element> {
         locale={settings.locale}
         serves={business === null ? null : business.profile.lists.audienceTerms.map((item) => item.text)}
         ours={homepage !== undefined}
-        google={google === null ? null : <GoogleLine model={google} words={googleWords()} />}
+        google={google?.map((model) => <GoogleLine key={model.kind} model={model} words={googleWords()} />)}
         words={businessWords()}
       />
       {business === null ? <Failed testId="settings-reading-failed" words={partWords()} /> : null}

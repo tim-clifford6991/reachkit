@@ -135,7 +135,9 @@ const schema = z.object({
   GOOGLE_OAUTH_CLIENT_SECRET: z.string().min(1).optional(),
   // Whether customers may connect Search Console. `.optional()`: absent is closed, until Google has verified the sign-in.
   GOOGLE_SEARCH_CONSOLE_OPEN: z.stringbool().optional(),
-  // The one account of ours that may connect while it is closed, for Google's review.
+  // Whether customers may connect their Business Profile. `.optional()`: absent is closed, until Google has also granted API access.
+  GOOGLE_BUSINESS_PROFILE_OPEN: z.stringbool().optional(),
+  // The one account of ours that may connect while either is closed, for Google's review.
   GOOGLE_REVIEW_ACCOUNT: z.email().optional(),
   // The live demo's site: ReachKit's own domain. `.optional()`: unset, only the demo fails, never the boot.
   DEMO_DOMAIN: z.string().min(1).optional(),
@@ -173,7 +175,7 @@ const SERVER_ONLY_KEYS = [
   "BOX_TRIGGER_SECRET",
   // A service-account key that acts on every verified host.
   "GOOGLE_SEARCH_CONSOLE_KEYS",
-  // With a founder's refresh token it reads their Search Console.
+  // With a founder's refresh token it reads their Search Console and their Business Profile.
   "GOOGLE_OAUTH_CLIENT_SECRET",
 ] as const satisfies readonly (keyof Env)[];
 

@@ -3,7 +3,7 @@
 "use client";
 
 import type React from "react";
-import { useState } from "react";
+import { Suspense, use, useEffect, useRef, useState } from "react";
 import { Plus, X } from "lucide-react";
 import { KindField } from "@/app/_business/KindField";
 import { KNOWLEDGE_BASE, OWN_FACTS } from "@/lib/config/constants";
@@ -15,7 +15,9 @@ import { saveAsksAction, saveBusinessFactsAction, saveOffersAction } from "../se
 import { EditDialog, fromSetting, TextField, type DialogAnswer } from "../settings/EditDialog";
 import { CARD_LEAD } from "../settings/frame";
 import { ON } from "../settings/panel-state";
+import { same } from "@/lib/site-profile/knowledge/own";
 import type { AskLine, OfferLine } from "@/lib/site-profile/knowledge/lines";
+import type { ReachAdds, ReachField } from "./profile";
 import type { BlockWords } from "./words";
 
 const FIELD = "flex min-w-0 flex-col gap-1";
@@ -69,8 +71,46 @@ interface Fact {
   hint?: string;
 }
 
+/** What the customer's Google profile says for a field, and the press that fills the field with it. Nothing is stored until Save. */
+function ProfileSays(p: { fact: Fact; adds: Promise<ReachAdds>; onUse: (value: string) => void; words: BlockWords }): React.JSX.Element | null {
+  const value = use(p.adds).says[p.fact.name as ReachField];
+  if (value === undefined) return null;
+  return (
+    <div className="flex min-w-0 flex-col items-start gap-2 md:flex-row md:items-center md:justify-between" data-testid={`business-profile-${p.fact.name}`}>
+      <p className="min-w-0 text-sm wrap-anywhere whitespace-pre-line">{fill(p.words["business.profile.says"], { value })}</p>
+      <button type="button" className="btn btn-soft btn-sm min-h-11 shrink-0" aria-label={fill(p.words["business.profile.use.label"], { field: p.fact.label })} onClick={() => p.onUse(value)}>
+        {p.words["business.profile.use"]}
+      </button>
+    </div>
+  );
+}
+
+function FactField(p: { fact: Fact; adds?: Promise<ReachAdds>; words: BlockWords }): React.JSX.Element {
+  const { fact } = p;
+  const field = useRef<HTMLDivElement>(null);
+  // Each press mounts the field afresh on the profile's words, and focus on it is what says so.
+  const [used, setUsed] = useState({ value: fact.value, press: 0 });
+  useEffect(() => {
+    if (used.press > 0) field.current?.querySelector<HTMLElement>("input, textarea")?.focus();
+  }, [used]);
+  return (
+    <div ref={field} className="flex min-w-0 flex-col gap-2">
+      <label className={FIELD}>
+        <span className={LABEL}>{fact.label}</span>
+        <TextField key={used.press} name={fact.name} label={fact.label} value={used.value} maxLength={fact.max} {...(fact.rows === undefined ? {} : { rows: fact.rows })} {...(fact.phone ? { type: "tel" as const } : {})} />
+        {fact.hint === undefined ? null : <span className={CARD_LEAD}>{fact.hint}</span>}
+      </label>
+      {p.adds === undefined ? null : (
+        <Suspense fallback={null}>
+          <ProfileSays fact={fact} adds={p.adds} onUse={(value) => setUsed(({ press }) => ({ value, press: press + 1 }))} words={p.words} />
+        </Suspense>
+      )}
+    </div>
+  );
+}
+
 /** A dialog of single facts; an untouched one is not sent, so the site's word for it still stands. */
-function FactsDialog(p: { label: string; lead?: string; testId: string; facts: readonly Fact[]; kind?: string; words: BlockWords }): React.JSX.Element {
+function FactsDialog(p: { label: string; lead?: string; testId: string; facts: readonly Fact[]; adds?: Promise<ReachAdds>; kind?: string; words: BlockWords }): React.JSX.Element {
   const w = p.words;
   async function save(form: FormData): Promise<DialogAnswer> {
     const out = new FormData();
@@ -82,11 +122,7 @@ function FactsDialog(p: { label: string; lead?: string; testId: string; facts: r
     <EditDialog label={p.label} lead={p.lead ?? null} testId={p.testId} save={save} keep words={w}>
       <div className={BODY}>
         {p.facts.map((fact) => (
-          <label key={fact.name} className={FIELD}>
-            <span className={LABEL}>{fact.label}</span>
-            <TextField name={fact.name} label={fact.label} value={fact.value} maxLength={fact.max} {...(fact.rows === undefined ? {} : { rows: fact.rows })} {...(fact.phone ? { type: "tel" as const } : {})} />
-            {fact.hint === undefined ? null : <span className={CARD_LEAD}>{fact.hint}</span>}
-          </label>
+          <FactField key={fact.name} fact={fact} {...(p.adds === undefined ? {} : { adds: p.adds })} words={w} />
         ))}
         <p className={CARD_LEAD}>{w["business.undo.hint"]}</p>
         {p.kind === undefined ? null : (
@@ -117,13 +153,14 @@ export function BasicsDialog(p: { name: string; job: string; place: string; kind
   );
 }
 
-export function ReachDialog(p: { phone: string; address: string; area: string; hours: string; words: BlockWords }): React.JSX.Element {
+export function ReachDialog(p: { phone: string; address: string; area: string; hours: string; adds: Promise<ReachAdds>; words: BlockWords }): React.JSX.Element {
   const w = p.words;
   return (
     <FactsDialog
       label={w["business.reach.title"]}
       lead={w["business.reach.lead"]}
       testId="business-dialog-reach"
+      adds={p.adds}
       facts={[
         { name: "phone", label: w["business.reach.phone"], value: p.phone, max: OWN_FACTS.PHONE_CHARS, phone: true },
         { name: "address", label: w["business.reach.address"], value: p.address, max: OWN_FACTS.LINE_CHARS, hint: w["business.reach.address.hint"] },
@@ -136,10 +173,11 @@ export function ReachDialog(p: { phone: string; address: string; area: string; h
 }
 
 /** The lines a dialog still holds: those it opened on, by their place, then the new ones. */
-function useLines(count: number): { ids: readonly number[]; add: () => void; remove: (id: number) => void } {
+function useLines(count: number): { ids: readonly number[]; next: number; add: () => void; remove: (id: number) => void } {
   const [lines, setLines] = useState(() => ({ ids: Array.from({ length: count }, (_, at) => at), next: count }));
   return {
     ids: lines.ids,
+    next: lines.next,
     add: () => setLines(({ ids, next }) => ({ ids: [...ids, next], next: next + 1 })),
     remove: (id) => setLines(({ ids, next }) => ({ ids: ids.filter((each) => each !== id), next })),
   };
@@ -177,13 +215,44 @@ function PriceField(p: { id: number; value?: string; words: BlockWords }): React
   );
 }
 
-function OfferLines(p: { lines: readonly OfferLine[]; title: string; asksPrice: boolean; words: BlockWords }): React.JSX.Element {
+/** The services on the customer's Google profile that no line holds, each a press that adds a line. */
+function AlsoOnProfile(p: { adds: Promise<readonly string[]>; held: readonly string[]; full: boolean; onAdd: (name: string) => void; words: BlockWords }): React.JSX.Element | null {
+  const names = use(p.adds).filter((name) => !p.held.some((held) => same(held, name)));
+  if (names.length === 0) return null;
+  return (
+    <div className="flex min-w-0 flex-col gap-2" data-testid="business-profile-offers">
+      <p className={LABEL}>{p.words["business.profile.offers"]}</p>
+      <div className="flex min-w-0 flex-wrap gap-2">
+        {names.map((name) => (
+          <button key={name} type="button" className="btn btn-soft btn-sm h-auto min-h-11 max-w-full" disabled={p.full} onClick={() => p.onAdd(name)}>
+            <Plus size={16} strokeWidth={1.75} aria-hidden />
+            <span className="min-w-0 wrap-anywhere">{name}</span>
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function OfferLines(p: { lines: readonly OfferLine[]; adds: Promise<readonly string[]>; title: string; asksPrice: boolean; words: BlockWords }): React.JSX.Element {
   const w = p.words;
-  const { ids, add, remove } = useLines(p.lines.length);
+  const { ids, next, add, remove } = useLines(p.lines.length);
+  // The names new lines opened on, by line; the last one added takes the focus.
+  const [given, setGiven] = useState<Readonly<Record<number, string>>>({});
+  const [last, setLast] = useState<number | null>(null);
+  const list = useRef<HTMLUListElement>(null);
+  useEffect(() => {
+    if (last !== null) list.current?.querySelector<HTMLElement>(`[name="name.${last}"]`)?.focus();
+  }, [last]);
+  function addNamed(name: string): void {
+    setGiven({ ...given, [next]: name });
+    setLast(next);
+    add();
+  }
   const own = ids.filter((id) => p.lines[id]?.yours !== false).length;
   return (
     <div className={BODY}>
-      <ul className="list min-w-0">
+      <ul ref={list} className="list min-w-0">
         {ids.map((id) => {
           const line = p.lines[id];
           return (
@@ -191,9 +260,9 @@ function OfferLines(p: { lines: readonly OfferLine[]; title: string; asksPrice: 
               <div className="flex min-w-0 items-end gap-2">
                 <label className={`${FIELD} grow`}>
                   <span className={LABEL}>{w["business.offer.name"]}</span>
-                  <TextField name={`name.${id}`} label={w["business.offer.name"]} value={line?.name} maxLength={OWN_FACTS.LINE_CHARS} />
+                  <TextField name={`name.${id}`} label={w["business.offer.name"]} value={line?.name ?? given[id]} maxLength={OWN_FACTS.LINE_CHARS} />
                 </label>
-                <Remove item={line?.name ?? w["business.offer.name"]} onRemove={() => remove(id)} words={w} />
+                <Remove item={line?.name ?? given[id] ?? w["business.offer.name"]} onRemove={() => remove(id)} words={w} />
               </div>
               <Price id={id} line={line} asked={p.asksPrice} words={w} />
               {line === undefined ? null : <From url={line.url} yours={line.yours} words={w} />}
@@ -202,6 +271,9 @@ function OfferLines(p: { lines: readonly OfferLine[]; title: string; asksPrice: 
         })}
       </ul>
       <AddLine label={p.title} full={own >= OWN_FACTS.OFFERS ? w["business.offer.full"] : null} onAdd={add} words={w} />
+      <Suspense fallback={null}>
+        <AlsoOnProfile adds={p.adds} held={ids.flatMap((id) => given[id] ?? [])} full={own >= OWN_FACTS.OFFERS} onAdd={addNamed} words={w} />
+      </Suspense>
       <p className={CARD_LEAD}>{w["business.undo.hint"]}</p>
     </div>
   );
@@ -231,7 +303,7 @@ function offerChanges(form: FormData, lines: readonly OfferLine[]): OfferChange[
   ];
 }
 
-export function OffersDialog(p: { title: string; lead: string | null; lines: readonly OfferLine[]; asksPrice: boolean; words: BlockWords }): React.JSX.Element {
+export function OffersDialog(p: { title: string; lead: string | null; lines: readonly OfferLine[]; adds: Promise<readonly string[]>; asksPrice: boolean; words: BlockWords }): React.JSX.Element {
   const w = p.words;
   async function save(form: FormData): Promise<DialogAnswer> {
     if (unnamed(form, "name", "price", p.lines.length)) return { ok: false, line: w["business.offer.name.missing"] };
@@ -243,7 +315,7 @@ export function OffersDialog(p: { title: string; lead: string | null; lines: rea
   }
   return (
     <EditDialog label={p.title} lead={p.lead} testId="business-dialog-offers" save={save} keep words={w}>
-      <OfferLines lines={p.lines} title={p.title} asksPrice={p.asksPrice} words={w} />
+      <OfferLines lines={p.lines} adds={p.adds} title={p.title} asksPrice={p.asksPrice} words={w} />
     </EditDialog>
   );
 }

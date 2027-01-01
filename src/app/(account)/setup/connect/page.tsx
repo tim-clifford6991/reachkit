@@ -18,6 +18,7 @@
 import type React from "react";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
+import type { ConnectionKind } from "@/lib/google/connection";
 import { copy } from "@/lib/presentation/copy";
 import { GoogleCard } from "../../_google/Google";
 import { readGoogle } from "../../_google/provider";
@@ -31,11 +32,14 @@ import { connectWords } from "../words";
  * layout's fallback is the floor, not a name. */
 export const metadata: Metadata = { title: copy("meta.app.setup.connect.title") };
 
-export default async function ConnectPage(p: { searchParams: Promise<{ google?: string | string[] }> }): Promise<React.JSX.Element> {
-  const [model, { google: answer }] = await Promise.all([readConnect(), p.searchParams]);
+export default async function ConnectPage(p: { searchParams: Promise<Partial<Record<ConnectionKind, string | string[]>>> }): Promise<React.JSX.Element> {
+  const [model, answers] = await Promise.all([readConnect(), p.searchParams]);
   // The address went live while the founder was at Google: the answer is said on Settings' own line.
-  if (model === null) redirect(typeof answer === "string" ? `${SETTINGS_TAB_HREF.market}?google=${encodeURIComponent(answer)}#${SETTINGS_ANCHOR.market}` : "/app");
-  const google = await readGoogle().catch(() => null);
+  if (model === null) {
+    const kind = (["business_profile", "search_console"] as const).find((each) => typeof answers[each] === "string");
+    redirect(kind === undefined ? "/app" : `${SETTINGS_TAB_HREF.market}?${kind}=${encodeURIComponent(String(answers[kind]))}#${SETTINGS_ANCHOR.market}`);
+  }
+  const google = await readGoogle("setup").catch(() => []);
 
-  return <ConnectScreen hostname={model.hostname} record={model.record} added={model.added} publishTime={model.publishTime} pass={model.pass} freePage={model.freePage} google={google === null ? null : <GoogleCard model={google} words={googleWords()} />} words={connectWords()} />;
+  return <ConnectScreen hostname={model.hostname} record={model.record} added={model.added} publishTime={model.publishTime} pass={model.pass} freePage={model.freePage} google={google.length === 0 ? null : <GoogleCard models={google} words={googleWords()} />} words={connectWords()} />;
 }

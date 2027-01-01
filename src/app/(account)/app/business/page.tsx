@@ -28,6 +28,7 @@ import { readBusinessName } from "../settings/voice/name";
 import { readAgainWords } from "../settings/words";
 import { AsksDialog, BasicsDialog, OffersDialog, ReachDialog } from "./Dialogs";
 import { askLines, offerLines } from "@/lib/site-profile/knowledge/lines";
+import { offerAdds, reachAdds } from "./profile";
 import { founderAsks, offerWords } from "./screen";
 import { blockWords } from "./words";
 
@@ -127,6 +128,13 @@ function Said(p: { yours: boolean; children: React.ReactNode }): React.JSX.Eleme
   );
 }
 
+/** The card's last line, which arrives when Google answers: the profile has something to add, or could not be read. */
+const FromProfile = (p: { line: Promise<string | null> }): React.JSX.Element => <Suspense fallback={null}><ProfileLine line={p.line} /></Suspense>;
+async function ProfileLine(p: { line: Promise<string | null> }): Promise<React.JSX.Element | null> {
+  const line = await p.line;
+  return line === null ? null : <p className={CARD_LEAD} data-testid="business-profile-line">{line}</p>;
+}
+
 async function Reach(): Promise<React.JSX.Element> {
   const { domain, homepage } = await requireSetUpAccount();
   const [{ knowledge, own }, site] = await Promise.all([recorded(readBusiness(), "business"), homepage === undefined ? import("@/lib/site-profile/store").then((m) => m.readMainSite(domain)) : null]);
@@ -137,8 +145,10 @@ async function Reach(): Promise<React.JSX.Element> {
     { label: copy("business.reach.area"), value: own.area ?? "", yours: true },
     { label: copy("business.reach.hours"), value: hours, yours: own.hours !== undefined },
   ].filter((line) => line.value !== "");
+  const address = own.address ?? "", area = own.area ?? "";
+  const adds = reachAdds({ phone, address, area, hours }, { phone: own.phone !== undefined, address: address !== "", area: area !== "", hours: own.hours !== undefined }, homepage !== undefined);
   return (
-    <Block id="reach" title={copy("business.reach.title")} change={<ReachDialog phone={phone} address={own.address ?? ""} area={own.area ?? ""} hours={hours} words={blockWords(homepage !== undefined)} />}>
+    <Block id="reach" title={copy("business.reach.title")} change={<ReachDialog phone={phone} address={address} area={area} hours={hours} adds={adds} words={blockWords(homepage !== undefined)} />}>
       {lines.length === 0 ? <Empty>{copy("business.reach.empty")}</Empty> : null}
       {lines.map((line) => (
         <div key={line.label} className="flex min-w-0 flex-col">
@@ -146,15 +156,16 @@ async function Reach(): Promise<React.JSX.Element> {
           <Said yours={line.yours}>{line.value}</Said>
         </div>
       ))}
+      <FromProfile line={adds.then(({ more, unread }) => (unread ? copy("business.profile.unread") : more ? copy("business.profile.more") : null))} />
     </Block>
   );
 }
 
 async function Offers(): Promise<React.JSX.Element> {
-  const [{ homepage }, business, understanding] = await Promise.all([requireSetUpAccount(), recorded(readBusiness(), "business"), soft(readUnderstanding(), "understanding")]);
-  const words = offerWords(homepage?.kind ?? understanding?.kind ?? null), lines = offerLines(business), title = copy(words.title);
+  const [{ siteId, homepage }, business, understanding] = await Promise.all([requireSetUpAccount(), recorded(readBusiness(), "business"), soft(readUnderstanding(), "understanding")]);
+  const words = offerWords(homepage?.kind ?? understanding?.kind ?? null), lines = offerLines(business), title = copy(words.title), adds = offerAdds(siteId, lines);
   return (
-    <Block id="offers" title={title} change={<OffersDialog title={title} lead={words.lead === null ? null : copy(words.lead)} lines={lines} asksPrice={words.asksPrice} words={blockWords(homepage !== undefined)} />}>
+    <Block id="offers" title={title} change={<OffersDialog title={title} lead={words.lead === null ? null : copy(words.lead)} lines={lines} adds={adds} asksPrice={words.asksPrice} words={blockWords(homepage !== undefined)} />}>
       {lines.length === 0 ? <Empty>{copy("business.offer.empty")}</Empty> : null}
       <ul hidden={lines.length === 0} className="flex min-w-0 flex-col gap-1.5">
         {lines.slice(0, OFFERS_SHOWN).map((line) => (
@@ -168,6 +179,7 @@ async function Offers(): Promise<React.JSX.Element> {
         ))}
       </ul>
       {lines.length > OFFERS_SHOWN ? <span className="badge badge-ghost badge-sm">{copy("settings.line.more", { n: lines.length - OFFERS_SHOWN })}</span> : null}
+      <FromProfile line={adds.then((names) => (names.length === 0 ? null : copy("business.profile.more")))} />
     </Block>
   );
 }
