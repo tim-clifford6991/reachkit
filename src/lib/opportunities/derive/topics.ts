@@ -1,6 +1,6 @@
-// SPEC §6 *Topics by business fit*: where a topic comes from, and the write targets a pass proposes from the business outward.
+// SPEC §6 *Where topics come from*: where a topic comes from, and the write targets a pass proposes from the business outward.
 // Pure. `sourceOf` reads a search's own words, never `ai_gap`, which only a measured answer claims (`write.ts`, `market/competitor-wins.ts`).
-// `proposedTopics` are the searches beside the twelve measured; the one fit judgement writes down only those at fit 3.
+// `proposedTopics` are the searches beside the twelve measured; the week's one judgement says what each is worth.
 import { PRICE_FILLER, SHAPES, languagePack } from "@/lib/locale/language";
 import { measuredLocale, type Language } from "@/lib/locale/locales";
 import { ASKED_TOPICS } from "@/lib/config/constants";
@@ -166,7 +166,7 @@ export function rivalNamesOf(a: { report: StoredReport; market: MarketConclusion
   return [...concluded, ...read];
 }
 
-/** A search the pass proposes, before its fit is known. */
+/** A search the pass proposes, before it is judged. */
 export interface ProposedTopic {
   query: string;
   source: TopicSource;
@@ -210,11 +210,6 @@ export function brandsOf(a: {
   const rivals = rivalNamesOf(a).map((rival) => rival.name);
   const clean = (list: string[]) => [...new Set(list.map(normalise).filter((b) => b.length > 2))];
   return { own: clean(own), rivals: clean(rivals) };
-}
-
-/** Whether `text` names `brand`, as these rules compare names. */
-export function namesBrand(text: string, brand: string): boolean {
-  return names(normalise(text), [normalise(brand)]);
 }
 
 /** One SERP the site's research read for what buyers ask beside it: its search, its "People also
@@ -349,10 +344,8 @@ export function proposedTopics(a: {
   max: number;
   /** The comparisons standing in for a rival's own price (`rivalPriceOf`) or for a search comparing rivals (`standInsFor`). */
   comparisons?: readonly { query: string; rival: string; inPlaceOf?: string }[];
-  /** The buyer's own searches the pass wrote (`derive/buyer-searches.ts`), problems first. */
+  /** The searches the last judgement asked for, and the questions shown beside the free page. */
   written?: readonly string[];
-  /** Those of `written` one kind of buyer types, each a problem of theirs. */
-  ofKinds?: readonly string[];
   /** The language the comparisons are written in. Absent is English. */
   language?: Language;
   /** What buyers were seen asking beside the site's searches (`askedTopics`). */
@@ -402,8 +395,7 @@ export function proposedTopics(a: {
   const derived = market === null ? [] : comparisonsOf({ rivals: market.rivals, product: own[0] ?? null, ownSearched: ownSearched(market), searchedOnly: true, language });
 
   const turns: Offer[][] = [
-    (a.written ?? []).filter((query) => a.ofKinds?.includes(query) !== true).map(plain),
-    (a.ofKinds ?? []).map((query) => [query, "problem", null]),
+    (a.written ?? []).map(plain),
     rows.map((row) => plain(row.keyword)),
     // Never a rival's name asked about as a word.
     (a.asked ?? []).filter((topic) => askedOnMarket(topic.query, { own, rivals }))
@@ -431,7 +423,7 @@ function rivalFor(topic: ProposedTopic, a: { report: StoredReport; market: Marke
 export const writeTypeOf = (query: string) => (SHAPES.comparison.test(query) ? "comparison_page" : "keyword_page");
 
 /**
- * A proposal as a Write candidate, unscored until the fit it was judged at is set on it.
+ * A proposal as a Write candidate, unjudged until the week's judgement.
  *
  * Nothing about it was measured in a top ten, and nothing here says it was:
  * its rival's address and position are `unmeasured`, its volume is the
@@ -459,7 +451,7 @@ export function candidateFor(
     ...(topic.asked === undefined ? {} : { askedBeside: topic.asked }),
     ...trendRead(topic.trend, at),
     ...(topic.difficulty == null ? {} : { target: targetFactsOf({ difficulty: topic.difficulty, footprint: difficultyFootprint(a.ownRanked, proofOf(a.report)), answerRow: undefined, at }) }),
-    ...(topic.inPlaceOf === undefined ? {} : { inPlaceOf: topic.inPlaceOf }), ...("topUp" in topic ? { topUp: true as const } : {}),
+    ...(topic.inPlaceOf === undefined ? {} : { inPlaceOf: topic.inPlaceOf }),
     ...(topic.prompt === undefined ? {} : { prompt: topic.prompt }),
     ...(topic.win === undefined ? {} : { win: topic.win }),
   };

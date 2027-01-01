@@ -91,7 +91,7 @@ export interface DoNothing {
 export interface TargetWhy {
   readonly fit: "answer" | "helps" | null;
   readonly rival: string | null;
-  /** The points the committed week placed it by (`opportunities.plan_reason`). */
+  /** Why the committed week holds it (`opportunities.plan_reason`). */
   readonly planReason?: PlanReason | null;
 }
 

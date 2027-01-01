@@ -1,12 +1,14 @@
 // The week's one sum (SPEC §6 *Weekly cap*, CAPS.WEEK_C): the real cost seam, with only the network answered here.
 import "../generate/env";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { defaultReport } from "../opportunities/fixtures";
 import { CAPS, WEEK_AFTER_C } from "@/lib/config/constants";
 import { DEFAULT_LOCALE } from "@/lib/locale/locales";
 import type { Profile } from "@/lib/market/questions/profile-types";
 
 const WEEK = "33333333-3333-4333-8333-333333333333";
 const rows = new Map<string, { cost_cents: number; tier: string }>();
+const report = defaultReport();
 const calls = { vendor: [] as string[], rows: [] as Record<string, unknown>[], model: 0, claims: [] as string[] };
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 vi.stubGlobal("fetch", async (input: string | URL | Request, init?: RequestInit) => {
@@ -23,7 +25,8 @@ vi.stubGlobal("fetch", async (input: string | URL | Request, init?: RequestInit)
     calls.model++;
     return json({ id: "m", type: "message", role: "assistant", model: "m", content: [{ type: "text", text: '{"claims":[]}' }], stop_reason: "end_turn", usage: { input_tokens: 1, output_tokens: 1 } });
   }
-  if (url.pathname.endsWith("/scans") && (init?.method ?? "GET") === "GET") return json([{ ...rows.get((url.searchParams.get("id") ?? "").slice(3)), site_id: "44444444-4444-4444-8444-444444444444" }]);
+  if (url.pathname.endsWith("/sites")) return json([{ id: "s", domain: "example.com", category: "plumbing", competitors: [] }]);
+  if (url.pathname.endsWith("/scans") && (init?.method ?? "GET") === "GET") return json([{ report, ...rows.get((url.searchParams.get("id") ?? "").slice(3)), site_id: "44444444-4444-4444-8444-444444444444" }]);
   if (url.pathname.endsWith("/fetches") && init?.method === "POST") calls.rows.push(JSON.parse(String(init.body)) as Record<string, unknown>);
   if (url.pathname.includes("/rpc/")) return json(0);
   return json([]);
@@ -48,10 +51,15 @@ describe("a site's week spends from one sum", () => {
     await withStoredPassSpend({ scanId: WEEK, cap: "WEEK", holdBackCents: TIER_PARAMETERS.weekly.afterC }, async (pass) => {
       expect(pass.capHit()).toBe(true);
     });
-    const titles = await withCostContext({ scanId: WEEK, cap: "WEEK", policyVersion: 1, rollUp: "none", activity: "weekly" }, (c) =>
-      c.recordFetch({ source: "llm.topic-title", cacheKey: "titles", freshnessDays: 0, costCents: 3, run: async () => ({}) })
+    // The news lanes come between the pass and the judgement, and leave its room alone.
+    const { recordMarketChanges } = await import("@/lib/scan/weekly/market-changes"), { offerHotTopics } = await import("@/lib/hot/offer"), week = { siteId: "s", scanId: WEEK, now: new Date("2026-11-20T08:00:00Z") };
+    await recordMarketChanges({ ...week, weekStart: "2026-11-16" });
+    await offerHotTopics(week);
+    expect([calls.vendor, calls.model, calls.claims]).toEqual([[], 0, ["eq.hot_topic", "eq.market_changes_pass"]]);
+    const judged = await withCostContext({ scanId: WEEK, cap: "WEEK", policyVersion: 1, rollUp: "none", activity: "weekly" }, (c) =>
+      c.recordFetch({ source: "llm.topic-judge", cacheKey: "topics", freshnessDays: 0, costCents: 12, run: async () => ({}) })
     );
-    expect(titles).not.toEqual({ skipped: "cap" });
+    expect(judged).not.toEqual({ skipped: "cap" });
   });
 
   it("the Monday commit's research is refused once the week is spent and asks the vendor nothing, so its row stays queued", async () => {
@@ -77,7 +85,7 @@ describe("a site's week spends from one sum", () => {
     const event = { key: "news:k", signal: "news", event: "Acme 5", names: "Acme 5", date: "2026-11-18", a: "a.com", b: "b.com", title: "Acme 5 ships", claims: [] } as const;
     const profile = { category: "crm", job: "track deals", audienceTerms: [] } as unknown as Profile;
     const angle = await withCostContext({ scanId: WEEK, cap: "DRAFT", policyVersion: 1, rollUp: "none", priorCents: CAPS.DRAFT_C }, (c) =>
-      angleFor(c, { event: { ...event, claims: [] }, locale: DEFAULT_LOCALE, market: null, profile, domain: "example.com", knowledge: null })
+      angleFor(c, { event: { ...event, claims: [] }, locale: DEFAULT_LOCALE, market: null, profile, knowledge: null })
     );
     expect(angle).toMatchObject({ miss: "unmeasured" });
     expect(calls.model).toBe(0);

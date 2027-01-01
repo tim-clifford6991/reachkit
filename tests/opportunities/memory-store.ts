@@ -11,26 +11,20 @@
 // ('open','queued')`, and `status_changed_at` moving only when `status`
 // does.
 import "./env";
-import type { KnownPage } from "@/lib/known-content/types";
 import { linkBackOf } from "@/lib/opportunities/types";
-import type { DraftedPage, InsertOutcome, OpportunityStore } from "../../src/lib/opportunities/port";
+import type { DraftedPage, InsertOutcome, JudgedVersion, OpportunityStore } from "../../src/lib/opportunities/port";
 import type { OpportunityInsert, OpportunityRow } from "../../src/lib/opportunities/row";
 import type { MarketConclusion } from "../../src/lib/market/infer/types";
 import type { Profile } from "../../src/lib/market/questions/profile";
 import type { HostedOwnPages } from "../../src/lib/publish/destinations/hosted/own-page";
 import { dismissedSearchesOf } from "../../src/lib/opportunities/row";
-import { topTensOf, type Dismissal, type Fold } from "../../src/lib/opportunities/cluster";
+import { topTensOf } from "../../src/lib/opportunities/cluster";
 import type { AskedBeside } from "../../src/lib/opportunities/derive/topics";
 import type { OwnLivePage } from "../../src/lib/opportunities/refresh";
-import type { JudgedVersion } from "../../src/lib/opportunities/rank/kinds";
 import type { StoredReport } from "../../src/lib/scan/report";
 import type { InventoryRow } from "../../src/lib/site-profile/types";
 
 export interface MemoryState {
-  /** The passes' ledger of the rows they merged away. */
-  merged?: ReadonlyMap<string, Dismissal>;
-  /** The candidates they folded into a row. */
-  folded?: readonly Fold[];
   /** What buyers were seen asking beside the site's searches (D62's store,
    *  issue 1519); absent reads as none. */
   asked?: AskedBeside[];
@@ -62,11 +56,6 @@ export interface MemoryState {
   report: StoredReport | null;
   /** The pages the crawl read of the site's domain (#780). */
   inventory: InventoryRow[];
-  /** SPEC §7 (2026-09-20, #928): the pages this site already has — ours
-   *  and the crawl's, as `known_content` holds them.
-   *  A suite that gives none is a site whose index is empty, which is the
-   *  state of every site before its first refresh: nothing is covered. */
-  knownContent: KnownPage[];
   /** The site's live pages of ours, as `refreshPages` answers them; absent
    *  reads as none. */
   livePages?: OwnLivePage[];
@@ -85,7 +74,6 @@ export function newMemoryState(over: Partial<MemoryState> = {}): MemoryState {
     judged: [],
     report: null,
     inventory: [],
-    knownContent: [],
     ...over,
   };
 }
@@ -197,7 +185,7 @@ export function memoryStore(state: MemoryState): OpportunityStore {
 
     async dismissedSearches(siteId) {
       const rows = state.rows.filter((row) => row.site_id === siteId && row.status === "dismissed" && row.family !== "fix");
-      return dismissedSearchesOf(rows, [{ dismissed: [...(state.merged?.values() ?? [])], folded: state.folded ?? [] }]);
+      return dismissedSearchesOf(rows);
     },
 
     async setCluster(opportunityId, clusterKey, absorbedQueries) {
@@ -372,13 +360,6 @@ export function memoryStore(state: MemoryState): OpportunityStore {
 
     async inventoryFor() {
       return state.inventory;
-    },
-
-    // #928. The narrowing is the database's in production; here the whole
-    // of this site's index is offered and the scoring — which is what the
-    // rule actually turns on — is the real one.
-    async knownContentNear({ query }) {
-      return query.trim() === "" ? [] : state.knownContent;
     },
 
     async refreshKnownContent() {},

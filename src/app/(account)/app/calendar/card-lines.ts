@@ -12,8 +12,6 @@ import { copy, type CopyKey } from "@/lib/presentation/copy";
 import { SITE_CHECK_TITLE } from "@/lib/presentation/site-issues";
 import { pageTypeWord } from "@/lib/presentation/page-type";
 import type { ContentType } from "@/lib/opportunities/content-type";
-import type { PlanReason } from "@/lib/opportunities/types";
-import { whyOf } from "@/lib/opportunities/why";
 import { writtenLine } from "../_shell/written";
 import { dayNumber, weekdayShort, type DayKey } from "./dates";
 import type { EmptyCause } from "./empty";
@@ -59,20 +57,6 @@ export function shortCauseFor(cell: DayCell): string | null {
  * The panel states the full line. */
 export function horizonShortFor(cell: DayCell): string | null {
   return cell.horizonMarker ? writtenLine("calendar.horizon.short") : null;
-}
-
-/** A page's one why label, from the reason the week stored for it, or
- *  `null` where none is stored or no part says more than the fit. */
-export function whyLineOf(reason: PlanReason | null | undefined): string | null {
-  const found = whyOf(reason);
-  return found === undefined ? null : writtenLine(found.key, found.values);
-}
-
-/** The same reason as Plan's day row says it: one sentence, never invented
- *  where nothing is stored. */
-export function whySentenceOf(reason: PlanReason | null | undefined): string | null {
-  const found = whyOf(reason);
-  return found === undefined ? null : writtenLine(found.sentence, found.values);
 }
 
 /** The two words a card draws under the filter that is on, or `null`. Both

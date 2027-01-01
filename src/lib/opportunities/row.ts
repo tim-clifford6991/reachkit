@@ -4,7 +4,6 @@ import type {
   PageType, PlanReason, PlanWriteAs, TopicSource, UnreadyReason, Winnability,
 } from "./types";
 import { isSourceHost } from "@/lib/market/rivals/domains";
-import type { Dismissal, Fold } from "./cluster";
 import { contentTypeOf } from "./content-type";
 
 /** The row as `opportunities` stores it. `jsonb` members arrive parsed and
@@ -93,29 +92,17 @@ export function reviveDates(value: unknown): unknown {
 export interface DismissedSearch {
   id: string;
   query: string;
-  volume: number | null;
+  /** The customer refused it: no later pass offers it again, in these words or any other. */
   stopped: boolean;
-  fit?: number | null;
-  /** The topic a pass merged it into and by which link; absent where it was not merged. */
-  merged?: Pick<Dismissal, "into" | "by">;
-  /** A pass dismissed it for its words alone, by a rule that then had no question of the business or of a page. */
-  recorded?: true;
-  /** On a stopped new page's own search: what the same-question judgement is shown of it. */
-  topic?: Pick<Opportunity, "targetQuery" | "title" | "evidence">;
+  fit: number | null;
+  title: string | null;
 }
 
-const MERGED: ReadonlySet<Dismissal["by"]> = new Set<Dismissal["by"]>(["key", "words", "top_ten", "same_question"]);
-
-/** The dismissed rows' searches as the passes' ledgers explain them: a row's own, and with a stopped topic's every one
- *  it absorbed or a pass judged one question with it. Folds by shared results or the market's words may be other topics. */
-export function dismissedSearchesOf(rows: readonly Pick<OpportunityRow, "id" | "target_query" | "volume" | "stopped" | "absorbed_queries" | "business_fit" | "family" | "title" | "evidence">[], passes: readonly { dismissed?: readonly Dismissal[]; folded?: readonly Fold[] }[]): DismissedSearch[] {
-  const lost = new Map(passes.flatMap((pass) => pass.dismissed ?? []).map((one) => [one.id, one] as const));
-  const folds = passes.flatMap((pass) => pass.folded ?? []);
+/** The dismissed rows' searches: a row's own, and every one a stopped row absorbed with it. */
+export function dismissedSearchesOf(rows: readonly Pick<OpportunityRow, "id" | "target_query" | "stopped" | "absorbed_queries" | "business_fit" | "title">[]): DismissedSearch[] {
   return rows.flatMap((row) => {
-    const stopped = row.stopped === true, dismissal = lost.get(row.id);
-    const queries = [row.target_query, ...(stopped ? [...(row.absorbed_queries ?? []), ...folds.flatMap((fold) => (fold.into === row.id && fold.by === "same_question" ? [fold.query] : []))] : [])];
-    const topic = stopped && (row.family === "write" || row.family === "earn") ? { targetQuery: row.target_query, title: row.title, evidence: row.evidence as Evidence } : undefined;
-    return queries.flatMap((query, at) => (query === null ? [] : [{ id: row.id, query, volume: row.volume, stopped, fit: row.business_fit ?? null, ...(at === 0 && topic !== undefined ? { topic } : {}), ...(dismissal === undefined ? {} : MERGED.has(dismissal.by) ? { merged: dismissal } : { recorded: true as const }) }]));
+    const stopped = row.stopped === true;
+    return [row.target_query, ...(stopped ? (row.absorbed_queries ?? []) : [])].flatMap((query) => (query === null ? [] : [{ id: row.id, query, stopped, fit: row.business_fit ?? null, title: row.title }]));
   });
 }
 

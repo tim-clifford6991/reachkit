@@ -9,7 +9,7 @@ import { hostOf } from "@/lib/host";
 import type { Example } from "@/lib/fact-changes/stop";
 import { accessCause } from "@/lib/account/billing";
 import { PAGES_LANDING_PATH } from "@/lib/account/identity/addresses";
-import { copy, type CopyKey } from "@/lib/presentation/copy";
+import type { CopyKey } from "@/lib/presentation/copy";
 import type { SiteHold } from "@/lib/presentation/stopped";
 import { measured, type Measured } from "@/lib/measure/measured";
 import { pagesLive } from "@/lib/measure/publications";
@@ -23,7 +23,7 @@ import { readTileRows } from "@/lib/measure/results-store";
 import { committedWeek, opportunityById, weekSupply } from "@/lib/opportunities";
 import { placedByDay, plannedByDay, serviceWeek } from "@/lib/opportunities/days";
 import { plannedStopPath } from "@/lib/opportunities/stop";
-import { whyOf } from "@/lib/opportunities/why";
+import { whyLineOf } from "@/lib/opportunities/why";
 import { scheduledPagesFor } from "@/lib/publish/record";
 import { becameUpdate, critical, needsYouOf, setAsideOf } from "@/lib/publish/record/needs-you";
 import { fromMail } from "@/lib/publish/reads/count";
@@ -399,13 +399,13 @@ async function theWeek(siteId: string, weekStart: string, at: Date): Promise<Mea
     const opportunity = open.get(entry.opportunityId) ?? (await opportunityById(entry.opportunityId).catch(() => null));
     // No target search, nothing to name: another name would be a second identity.
     if (opportunity === null || opportunity === undefined || opportunity.targetQuery === null) continue;
-    const why = whyOf(opportunity.planReason);
+    const why = whyLineOf(opportunity.planReason);
     const draftHref = entry.draftId === null ? null : appHref(`/app/draft/${encodeURIComponent(entry.draftId)}`);
     days.push({
       // The page's planned title, as This Week names it; its search only where no title was stored.
       targetQuery: pageTitle(opportunity.title?.trim() || opportunity.targetQuery, locale?.language),
       day: entry.day,
-      ...(why === undefined ? {} : { why: copy(why.sentence, why.values) }),
+      ...(why === null ? {} : { why }),
       // A written page is stopped where it is read; a planned one by its own signed link.
       stopHref: draftHref ?? appHref(plannedStopPath({ siteId, opportunityId: opportunity.id, day: entry.day })),
       editHref: draftHref ?? appHref(`/app/calendar?day=${entry.day}`),

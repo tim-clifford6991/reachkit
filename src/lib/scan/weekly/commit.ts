@@ -4,31 +4,32 @@
 import { RESEARCH_COLLECT, WEEK_PLAN } from "@/lib/config/constants";
 import type { Checks, WeekRow } from "@/lib/generate/research-queue";
 import { judgeWeek, planWeek } from "@/lib/opportunities";
-import { rankWeek, weekCandidates } from "@/lib/opportunities/plan";
+import { askTopics, storeTopics, type Judged } from "@/lib/opportunities/judge";
+import { weekCandidates } from "@/lib/opportunities/plan";
 import type { OpportunityRow } from "@/lib/opportunities/row";
 import { opportunityStore } from "@/lib/opportunities/store";
 import type { PlanReason } from "@/lib/opportunities/types";
-import { claimOpsEvent, opsEventRead, type WeekResearch } from "@/lib/ops/events";
-import { titleWeek } from "./titles";
+import { claimOpsEvent, type WeekResearch } from "@/lib/ops/events";
 import { addDays, daysToNextMonday, localDay } from "./week";
 
 const weekRows = (rows: readonly OpportunityRow[]): WeekRow[] => rows.map((row) => ({ id: row.id, target_query: row.target_query }));
 
-/** What the pass's top-up offered and wrote as rows, from the pass's stored supply row; `null` where none is stored. */
-async function topUpOf(siteId: string, scanId: string | undefined): Promise<{ offered: number; kept: number } | null> {
-  if (scanId === undefined) return null;
-  const record = (await opsEventRead("supply_pass", siteId, scanId))?.topUp;
-  if (record === undefined) return null;
-  const sources = Object.values(record.sources);
-  return { offered: sources.reduce((n, s) => n + s.offered, 0), kept: sources.reduce((n, s) => n + s.added, 0) };
-}
-
-/** The week's events as topics, and its verdicts, then the `WEEK_RESEARCH.rowsMax` best-ranked writable rows the commit checks, with the ranking it commits from. */
-export async function judgeWeekRows(a: { siteId: string; scanId?: string; weekStart: string; now: Date }): Promise<{ rows: WeekRow[]; ranking: string }> {
+/** The week's events as topics, and its verdicts, then the one judgement of every open topic, asked and not yet stored. */
+export async function judgeWeekTopics(a: { siteId: string; scanId?: string; weekStart: string; now: Date }): Promise<Judged | null> {
   if (a.scanId !== undefined) await (await import("@/lib/hot/offer")).offerHotTopics({ siteId: a.siteId, scanId: a.scanId, now: a.now });
   await judgeWeek({ siteId: a.siteId, week: a.weekStart });
-  const { rows, ranking } = await rankWeek(a.siteId, a.now);
-  return { rows: weekRows(rows), ranking };
+  return a.scanId === undefined ? null : askTopics({ siteId: a.siteId, scanId: a.scanId, now: a.now });
+}
+
+/** Stores the judgement, then the `WEEK_RESEARCH.rowsMax` best-ranked ready rows, whose research the commit checks. */
+export async function judgedWeekRows(a: { siteId: string; now: Date; judged: Judged | null }): Promise<WeekRow[]> {
+  if (a.judged !== null) await storeTopics(a.judged);
+  return weekRows(await weekCandidates(a.siteId, a.now));
+}
+
+/** A new site's topics judged as Monday's are; nothing is asked once a week is committed. */
+export async function judgeFirstWeek(a: { siteId: string; scanId: string; now: Date }): Promise<Judged | null> {
+  return (await opportunityStore().plannedRows(a.siteId)).length > 0 ? null : askTopics(a);
 }
 
 /** A new site's best rows, their own target SERPs posted on the normal queue right after derive; none once a week is committed. */
@@ -41,10 +42,9 @@ export async function postFirstWeek(a: { siteId: string; scanId: string; now: Da
 }
 
 /** Commits the week from the checks, then records once per site and week what it was short of (SPEC §7). */
-export async function commitWeek(a: { siteId: string; scanId?: string; weekStart: string; now: Date; rows: readonly WeekRow[]; ranking: string; checks: Checks }): Promise<void> {
+export async function commitWeek(a: { siteId: string; weekStart: string; now: Date; rows: readonly WeekRow[]; checks: Checks }): Promise<void> {
   // The pass plans a full week from its first unwritten date, and records the span it planned.
-  const week = await planWeek(a.siteId, { now: a.now, ranking: a.ranking, research: new Map(a.checks) });
-  await titleWeek(a.siteId, a.scanId);
+  const week = await planWeek(a.siteId, { now: a.now, research: new Map(a.checks) });
   await recordWeek(a, week, { from: week.from, days: week.days });
 }
 
@@ -59,7 +59,7 @@ export async function recordFirstWeek(a: { siteId: string; now: Date; rows: read
   await recordWeek({ ...a, weekStart: today }, week, { from: first ?? today, days });
 }
 
-async function recordWeek(a: { siteId: string; scanId?: string; weekStart: string; rows: readonly WeekRow[]; checks: Checks }, week: readonly { opportunityId: string; plannedFor: string | null; reason: Pick<PlanReason, "research"> }[], span: { from: string; days: number }): Promise<void> {
+async function recordWeek(a: { siteId: string; weekStart: string; rows: readonly WeekRow[]; checks: Checks }, week: readonly { opportunityId: string; plannedFor: string | null; reason: Pick<PlanReason, "research"> }[], span: { from: string; days: number }): Promise<void> {
   const marks = week.flatMap((entry) => entry.reason.research ?? []);
   const count = (state: string) => marks.filter((mark) => mark.state === state).length;
   const short: Record<string, number> = {};
@@ -71,7 +71,6 @@ async function recordWeek(a: { siteId: string; scanId?: string; weekStart: strin
     at_margin: count("at_margin"),
     queued: count("queued"),
     short: { rows: count("short"), ...short },
-    top_up: await topUpOf(a.siteId, a.scanId).catch(() => null),
     spares_met: spares.filter((entry) => ["met", "at_margin"].includes(entry.reason.research?.state ?? "")).length,
     // Not measured is never met: a spare the commit did not check is counted apart.
     spares_unchecked: spares.filter((entry) => entry.reason.research === undefined).length,

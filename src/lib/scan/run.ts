@@ -117,7 +117,7 @@ export async function runScan(a: RunScanArgs): Promise<{ scanId: string; status:
       cap: parameters.cap,
       ceilingS: parameters.ceilingS,
       priorCents,
-      holdBackCents: parameters.typingReserveC + parameters.afterC,
+      holdBackCents: parameters.pricingReserveC + parameters.afterC,
     },
     async (bounds, cost) => {
       try {
@@ -230,8 +230,8 @@ export async function spendOnStoredReport(
   const report = await readScanReport(a.scanId);
   // What the test customer's scan would lead to came with it.
   if (report === null || isTestCustomer(report.domain)) return;
-  const { cap, afterC, typingReserveC } = passParameters(a.tier, a.first === true);
-  await withStoredPassSpend({ scanId: a.scanId, cap, holdBackCents: afterC + (a.beforeSupply === true ? typingReserveC : 0) }, (cost) =>
+  const { cap, afterC, pricingReserveC } = passParameters(a.tier, a.first === true);
+  await withStoredPassSpend({ scanId: a.scanId, cap, holdBackCents: afterC + (a.beforeSupply === true ? pricingReserveC : 0) }, (cost) =>
     body({ report, cost })
   );
 }

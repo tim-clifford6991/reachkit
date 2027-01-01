@@ -385,10 +385,10 @@ function Reason({ row, words }: { row: ReasonRow; words: CalendarWords }): React
   );
 }
 
-/** Each stored reason as one sentence, then the parts that lowered its rank as a quiet note. */
+/** Each stored reason as one sentence. */
 function WhyWeChose(p: { brief: Brief; words: CalendarWords }): React.JSX.Element | null {
-  const { reasons, notes } = p.brief;
-  if (reasons.length === 0 && notes.length === 0) return null;
+  const { reasons } = p.brief;
+  if (reasons.length === 0) return null;
   return (
     <Section heading={p.words["calendar.pane.why.heading"]}>
       <ul className="list min-w-0" data-testid="day-why">
@@ -400,11 +400,6 @@ function WhyWeChose(p: { brief: Brief; words: CalendarWords }): React.JSX.Elemen
           </li>
         ))}
       </ul>
-      {notes.map((note) => (
-        <p key={note} className="grow-0 text-xs text-base-content/70">
-          {note}
-        </p>
-      ))}
     </Section>
   );
 }

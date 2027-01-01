@@ -41,7 +41,7 @@ import { pageTitle } from "@/lib/presentation/page-title";
 import { siteLocale } from "@/lib/locale/site";
 import type { Language } from "@/lib/locale/locales";
 import { writtenLine } from "../_shell/written";
-import { whyLineOf, whySentenceOf } from "./card-lines";
+import { newsOf, whyLineOf } from "@/lib/opportunities/why";
 import { pageTargetOf } from "../_shell/page-target";
 import { dayKeyOf, daysOfMonth, planHorizonEnd, type DayKey, type MonthKey } from "./dates";
 import { readStop } from "../_shell/stop";
@@ -211,7 +211,7 @@ function pageOn(a: {
     needsYou: a.page.needsYou,
     update: isUpdate(a.choice),
     type: typeOf(a.choice, a.writeAs),
-    whyLine: whySentenceOf(a.choice.planReason),
+    whyLine: whyLineOf(a.choice.planReason),
     ...hotOf(a.choice),
     startedAt: a.startedAt,
     ...endOf(a.page.ended, a.timeZone, a.language),
@@ -250,14 +250,14 @@ function plannedOn(day: DayKey, row: Opportunity, language: Language, now: Date)
     needsYou: null,
     update: isUpdate(choice),
     type: typeOf(choice, row.writeAs),
-    whyLine: whySentenceOf(choice.planReason),
+    whyLine: whyLineOf(choice.planReason),
     ...hotOf(choice),
   };
 }
 
 /** What a hot page, and a page one moved, carry to the card and the pane, as their reasons stored it; and the stored reason and evidence. */
 function hotOf({ planReason: reason, evidence }: Choice): Pick<DraftOnDay, "hotLine" | "moved" | "movedOut" | "plan"> {
-  return { plan: { reason: reason ?? null, evidence }, ...(reason?.hot === undefined ? {} : { hotLine: whyLineOf(reason) }), ...(reason?.moved === undefined ? {} : { moved: reason.moved }), ...(reason?.movedOut === undefined ? {} : { movedOut: reason.movedOut }) };
+  return { plan: { reason: reason ?? null, evidence }, ...(reason?.hot === undefined ? {} : { hotLine: newsOf(reason)?.label ?? null }), ...(reason?.moved === undefined ? {} : { moved: reason.moved }), ...(reason?.movedOut === undefined ? {} : { movedOut: reason.movedOut }) };
 }
 
 // ── The month ───────────────────────────────────────────────────────────

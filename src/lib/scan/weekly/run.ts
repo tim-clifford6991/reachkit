@@ -112,7 +112,7 @@ export async function finishWeekly(a: WeeklyPass, claim: WeeklyClaim, measured: 
       let threw = false;
       try {
         try {
-          // Typing goes first so the rival re-check spends what it leaves, never the reserve held for it.
+          // The topics are gathered and priced first, so the rival re-check spends what that leaves, never the reserve held for it.
           await deriveForPass(cost, {
             tier: "weekly",
             siteId: a.siteId,

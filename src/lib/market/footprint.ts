@@ -152,23 +152,3 @@ export async function provenBeforeBuying(a: { siteId?: string; domain: StoredRep
   const { volume, count } = provenOf(footprintRows({ report, market: a.market, readings: [] }), earlier);
   return { volume, count };
 }
-
-/** What `footprintOpen` reads and writes: the opportunity store's members. */
-interface FootprintStore {
-  footprintOpened?(siteId: string): Promise<boolean>;
-  openFootprint?(siteId: string, row: FootprintRow): Promise<void>;
-  refreshPages(siteId: string): Promise<readonly { reading?: Reading }[]>;
-}
-
-/** Whether the site's market footprint is open: recorded once, else read from its stored rows, which are logged.
- *  `record` (the Monday pass) records the first opening, so the gate never closes again. */
-export async function footprintOpen(store: FootprintStore, siteId: string, a: { report: StoredReport | null; market: MarketConclusion | null; record: boolean }): Promise<boolean> {
-  if ((await store.footprintOpened?.(siteId)) === true) return true;
-  // Unreadable pages leave the report's rows to decide.
-  const pages = await store.refreshPages(siteId).catch(() => []);
-  const rows = footprintRows({ ...a, readings: pages.map((page) => page.reading) });
-  const opening = rows.find(opensGate), open = opening !== undefined;
-  console.log(JSON.stringify({ event: "market_footprint", siteId, open, rows }));
-  if (opening !== undefined && a.record) await store.openFootprint?.(siteId, opening);
-  return open;
-}

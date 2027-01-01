@@ -1,107 +1,65 @@
 // SPEC §7 *The week is committed on Monday*: the week a pass commits from stored rows, and the page a date's run writes.
-import { gunzipSync, gzipSync } from "node:zlib";
 import { unstable_cache } from "next/cache";
-import { SUPPLY_SHORT_BELOW, WEEK_PLAN, WEEK_RESEARCH } from "@/lib/config/constants";
+import { PLAN_DEPTH, SUPPLY_SHORT_BELOW, WEEK_PLAN, WEEK_RESEARCH } from "@/lib/config/constants";
 import { stoppedOnCeiling } from "@/lib/scan/market-floor";
-import { choose, liveTwinsOf } from "./choose";
-import { firstOpenDay, loadRanking, subjectsHeld, topTensFor, writableDays, type RankLoad } from "./rank/open";
+import { choose } from "./choose";
 import { assessReadiness } from "./readiness";
 import { supplyTag } from "./client";
-import type { PlanEntry } from "./port";
+import type { DraftedPage, PlanEntry } from "./port";
 import { readOpportunity, type OpportunityRow } from "./row";
-import type { OwnLivePage } from "./refresh";
 import { opportunityStore } from "./store";
 import type { Opportunity } from "./types";
 import type { ResearchRead } from "@/lib/generate/standard";
-import { addDays, daysToNextMonday, mondayOf } from "@/lib/scan/weekly/week";
+import { addDays, daysToNextMonday, localDay } from "@/lib/scan/weekly/week";
 
-interface RankAsk { now: Date; from?: string; record?: boolean; keepLater?: boolean; days?: number }
+interface RankAsk { now: Date; from?: string; keepLater?: boolean; days?: number }
 
-/** What holds a question against a second page: our live pages, and the free page its buyer put on their own website. */
-async function holdingPages(siteId: string, read?: RankLoad["live"]): Promise<readonly OwnLivePage[]> {
-  const store = opportunityStore(), [ours, theirs] = await Promise.all([read ?? store.refreshPages(siteId), store.freePageLive?.(siteId)]);
-  return theirs == null ? ours : [...ours, theirs];
+/** The first date the week plans: the day after the latest drafted date or the one it names, never before `at`'s own in the site's `zone`. */
+export function firstOpenDay(drafted: readonly DraftedPage[], at: Date, zone: string): string {
+  return [localDay(at, zone), ...drafted.flatMap((page) => [addDays(page.date, 1), page.nextFrom ?? ""])].sort().at(-1)!;
 }
 
-/** The week's one readiness check, after its verdicts and refreshes, then its ranking: a day is planned only from a
- *  ready row, and `best` is the `WEEK_RESEARCH.rowsMax` rows whose research the commit reads. */
+/** The site's one readiness check, then its topics in the judgement's order: a day is planned only from a ready row, and
+ *  `best` is the `WEEK_RESEARCH.rowsMax` rows whose research the commit reads. */
 async function ranked(siteId: string, a: RankAsk) {
   // On demand, the week starts at the date being written; on Monday, at the first date with no page.
   const store = opportunityStore(), from = a.from ?? firstOpenDay(await store.draftedPages(siteId, 1), a.now, await store.siteZone(siteId));
   const planned = await store.plannedRows(siteId);
   // A recommit fills its own date and the spares: the days after it stay as committed.
   const kept = a.keepLater ? planned.filter((r) => r.planned_for != null && r.planned_for > from) : [], later = new Set(kept.map((r) => r.id));
-  // A week is over from the Monday after its first date, whether or not that Monday's pass committed the next one.
-  const start = planned.flatMap((r) => r.planned_for ?? []).sort()[0], opens = a.record === true || start === undefined || mondayOf(from) > start;
-  // In a new week a topic found before the market changed fills a place nothing else does; a later day waits for its fit.
-  const { waiting } = await assessReadiness(siteId, { at: a.now, now: a.now, ...(opens ? {} : { scoredBut: later }) });
+  await assessReadiness(siteId, { at: a.now, now: a.now });
   // SPEC §5: only a site's very first commit, with no plan and no Monday pass, carries the search its free page was written for.
   const monday = await store.weeklyCommit(siteId), first = monday === null && planned.length === 0, carry = first ? ((await store.freePageSearch?.(siteId)) ?? undefined) : undefined;
   // Before the first weekly pass, the dated days stop where that Monday's pass opens the next week: a Wednesday 5, a Monday 7.
   const days = a.days ?? (a.keepLater ? 1 : monday === null ? daysToNextMonday(from) : WEEK_PLAN.days);
-  const top = Math.max(0, ...kept.map((r) => r.plan_place ?? 0));
-  const load = await loadRanking(siteId, a.now, undefined, a.record === true), live = await holdingPages(siteId, load.live).catch(() => load.live ?? []), free = (r: OpportunityRow) => !later.has(r.id);
-  // A running week holds what still waits, so what it committed ranks as it did.
-  const input = { ...load, live, adoptedAt: opens ? load.adoptedAt : null, rows: load.rows.filter(free), subjects: subjectsHeld(kept, load.subjects), at: a.now, from, days, ...(carry === undefined ? {} : { carry }) };
+  const rows = (await store.openRankable(siteId)).filter((r) => !later.has(r.id));
+  const input = { rows, at: a.now, from, days, ...(carry === undefined ? {} : { carry }) };
   const order = choose(input), best = new Set([...order.committed, ...order.rejected.filter((r) => r.reason === "after_the_week")].slice(0, WEEK_RESEARCH.rowsMax).map((r) => r.opportunityId));
-  return { input, order, best: [...best].flatMap((id) => input.rows.filter((r) => r.id === id)), later, top, from, days, first, waiting };
+  return { input, order, best: [...best].flatMap((id) => rows.filter((r) => r.id === id)), later, top: Math.max(0, ...kept.map((r) => r.plan_place ?? 0)), from, days, first };
 }
 
-/** The open ready rows, or those of `rows`, a live page of ours already is, with its search (`liveTwinsOf`), read from stored rows and never ranked. */
-export async function liveTwinIds(siteId: string, now: Date, asNew = false, rows?: readonly OpportunityRow[]): Promise<Map<string, string[]>> {
-  const store = opportunityStore(), [held, live, market, profile] = await Promise.all([rows ?? store.openRankable(siteId), holdingPages(siteId).catch(() => []), store.marketFor(siteId).then((read) => read.market, () => null), store.profileForSite(siteId)]);
-  const ready = held.filter((row) => row.status === "open" && row.ready), topTens = await store.topTens([...new Set([...ready.map((row) => row.scan_id), ...live.map((page) => page.row.scanId)])]);
-  return liveTwinsOf({ rows: ready, live, market, profile, topTens, at: now }, asNew);
-}
-
-/** A date's page as its day reads it, never planned: its row (a fix an earlier plan dated is none), else the first spare, less a live page's twin, whose date the next spare or the recommit takes, and less what the attempt already `tried`. */
-export async function plannedTopic(siteId: string, date: string, now: Date = new Date(), tried: readonly string[] = []): Promise<{ open: OpportunityRow[]; topic: Opportunity | null }> {
-  const held = await opportunityStore().plannedRows(siteId), twins = await liveTwinIds(siteId, now, true, held);
-  const open = held.filter((row) => row.status === "open" && row.ready && row.family !== "fix" && !twins.has(row.id)), left = open.filter((each) => !tried.includes(each.id)), row = left.find((r) => r.planned_for === date) ?? left.find((r) => r.planned_for == null);
+/** A date's page as its day reads it, never planned: its row (a fix an earlier plan dated is none), else the first spare, less what the attempt already `tried`. */
+export async function plannedTopic(siteId: string, date: string, tried: readonly string[] = []): Promise<{ open: OpportunityRow[]; topic: Opportunity | null }> {
+  const held = await opportunityStore().plannedRows(siteId);
+  const open = held.filter((row) => row.status === "open" && row.ready && row.family !== "fix"), left = open.filter((each) => !tried.includes(each.id)), row = left.find((r) => r.planned_for === date) ?? left.find((r) => r.planned_for == null);
   return { open, topic: row === undefined ? null : readOpportunity(row) };
 }
 
-type RankedWeek = Awaited<ReturnType<typeof ranked>>;
-
-/** A ranking as a job step's stored JSON carries it, its maps, sets and dates kept, zipped. */
-const packed = (week: RankedWeek): string => gzipSync(JSON.stringify(week, function (this: Record<string, unknown>, key, value: unknown) {
-  const raw = this[key];
-  return raw instanceof Map ? { $map: [...raw] } : raw instanceof Set ? { $set: [...raw] } : raw instanceof Date ? { $date: raw.getTime() } : value;
-})).toString("base64");
-const unpacked = (ranking: string): RankedWeek => JSON.parse(gunzipSync(Buffer.from(ranking, "base64")).toString(), (_key, value) => (value?.$map ? new Map(value.$map) : value?.$set ? new Set(value.$set) : value?.$date !== undefined ? new Date(value.$date) : value));
-
-/** Monday's one readiness check and ranking: the rows whose research the commit checks, best first, and the ranking it commits from. */
-export async function rankWeek(siteId: string, now: Date): Promise<{ rows: OpportunityRow[]; ranking: string }> {
-  const week = await ranked(siteId, { now, record: true, days: WEEK_PLAN.days });
-  // A job step holds 4 MB, so what grows with the live pages is left out and the commit reads it again.
-  return { rows: week.best, ranking: packed({ ...week, input: { ...week.input, live: [], topTens: new Map() } }) };
-}
-
-/** `rankWeek`'s ranking once the research is read, minutes later: a row stopped or drafted since is left out, and a date drafted since is not planned again.
- *  Live pages that cannot be read fail the step, which is retried, so no live page's twin is planned. */
-async function rankedEarlier(siteId: string, ranking: string, now: Date): Promise<RankedWeek> {
-  const store = opportunityStore(), week = unpacked(ranking), [rows, drafted, live, zone] = await Promise.all([store.openRankable(siteId), store.draftedPages(siteId, 1), holdingPages(siteId), store.siteZone(siteId)]);
-  const topTens = await topTensFor(week.input.rows, undefined, live.map((page) => page.row.scanId));
-  const ids = new Set(rows.map((r) => r.id)), open = (r: OpportunityRow) => ids.has(r.id), from = firstOpenDay(drafted, now, zone);
-  return { ...week, from, best: week.best.filter(open), input: { ...week.input, live, topTens, from, rows: week.input.rows.filter(open) } };
-}
-
-/** The rows a new site's first week checks the research of, best first. */
-export const weekCandidates = async (siteId: string, now: Date): Promise<OpportunityRow[]> => (await ranked(siteId, { now })).best;
+/** The rows whose research the week's commit checks, best first. */
+export const weekCandidates = async (siteId: string, now: Date, days?: number): Promise<OpportunityRow[]> => (await ranked(siteId, { now, ...(days === undefined ? {} : { days }) })).best;
 
 /** Commits and returns the site's week, from `from` where it is given; what is chosen is `choose`'s. `research` is the
- *  row checks the Monday job already made; a best row it lacks is read from the cache. `ranking` is `rankWeek`'s, never ranked again. */
-export async function planWeek(siteId: string, a: { now?: Date; from?: string; keepLater?: boolean; days?: number; ranking?: string; research?: ReadonlyMap<string, ResearchRead | null> } = {}): Promise<readonly PlanEntry[] & { from: string; days: number; rejected: Record<string, { n: number; ids?: string[] }> }> {
+ *  row checks the Monday job already made; a best row it lacks is read from the cache. */
+export async function planWeek(siteId: string, a: { now?: Date; from?: string; keepLater?: boolean; days?: number; research?: ReadonlyMap<string, ResearchRead | null> } = {}): Promise<readonly PlanEntry[] & { from: string; days: number; rejected: Record<string, { n: number; ids?: string[] }> }> {
   const now = a.now ?? new Date(), store = opportunityStore();
-  const { input, order, best, later, top, from, days, first, waiting } = await (a.ranking === undefined ? ranked(siteId, { ...a, now }) : rankedEarlier(siteId, a.ranking, now));
-  // The ranking's best rows are then ordered by what research the cache holds for them.
+  const { input, order, best, later, top, from, days, first } = await ranked(siteId, { ...a, now });
+  // The best rows are then ordered by what research the cache holds for them.
   const unread = best.filter((r) => !a.research?.has(r.id)), held = store.researchHeld === undefined || unread.length === 0 ? new Map() : await store.researchHeld(siteId, unread, now);
   const choice = store.researchHeld === undefined && a.research === undefined ? order : choose({ ...input, research: new Map([...held, ...(a.research ?? [])]) });
   // The day keeps place 0, which no later row holds; the spares follow the kept rows so no two rows share a place.
   const entries = choice.committed.map((e) => (e.plannedFor === null ? { ...e, place: top + e.place } : e)), rejected: Record<string, { n: number; ids?: string[] }> = {};
   for (const r of choice.rejected) { const tally = (rejected[r.reason] ??= r.reason === "after_the_week" ? { n: 0 } : { n: 0, ids: [] }); tally.n++; tally.ids?.push(r.opportunityId); }
-  // A day with only waiting topics left keeps the week's record, so the next day is not taken for a new week.
-  if (entries.length > 0 || waiting === 0) await store.commitPlan(siteId, entries, a.keepLater ? from : undefined);
+  await store.commitPlan(siteId, entries, a.keepLater ? from : undefined);
   console.log(JSON.stringify({ event: "week_planned", siteId, from, days: Math.min(entries.length, days), spares: Math.max(0, entries.length - days), kept: later.size, rejected, ...(first ? { carried: choice.carried ?? { reason: "no_card" } } : {}) }));
   return Object.assign(entries, { from, days, rejected });
 }
@@ -124,12 +82,12 @@ export async function pageForDay(siteId: string, date: string, now: Date = new D
     // The 0¢ evening check, on the week's rows alone.
     await assessReadiness(siteId, { at: now, now, only: new Set(held.map((row) => row.id)) });
   }
-  const { open, topic } = await plannedTopic(siteId, date, now, tried);
+  const { open, topic } = await plannedTopic(siteId, date, tried);
   if (topic !== null) return topic;
   const waiting = (await store.countUnused(siteId)) - open.length;
   if (waiting <= 0 || !(await store.claimRecommit(siteId, date))) return null;
   await planWeek(siteId, { now, from: date, keepLater: true });
-  return (await plannedTopic(siteId, date, now, tried)).topic;
+  return (await plannedTopic(siteId, date, tried)).topic;
 }
 
 /** The committed week as the digest, the calendar and the daily job read it: the open dated rows, by date, and the open
@@ -155,7 +113,7 @@ export async function weekChosenOn(siteId: string): Promise<string | null> {
 // nowhere; a screen's copy is held at most 5 minutes and cleared by any opportunity write.
 
 export interface Depth {
-  /** Days of pages: writable days up to `PLAN_DEPTH`. */
+  /** Days of pages: ready topics up to `PLAN_DEPTH`. */
   unused: number;
   /** Set only while `unused` is 0, so a stale date is never read as live. */
   exhaustedSince: Date | null;
@@ -172,7 +130,8 @@ export async function supplyDepth(siteId: string, held = true): Promise<Depth> {
 
 async function readDepth(siteId: string): Promise<Depth> {
   const store = opportunityStore();
-  if ((await store.countUnused(siteId)) > 0) return { unused: await writableDays(siteId, await liveTwinIds(siteId, new Date())), exhaustedSince: null };
+  const ready = (await store.openRankable(siteId)).filter((row) => row.ready).length;
+  if (ready > 0) return { unused: Math.min(ready, PLAN_DEPTH), exhaustedSince: null };
   // Since the last non-Fix status change, else the scan that last looked and found nothing, else no date.
   return { unused: 0, exhaustedSince: (await store.lastStatusChangeAt(siteId)) ?? (await store.latestCompletedScanAt(siteId)) };
 }
@@ -186,12 +145,13 @@ export async function supplyMeasured(siteId: string): Promise<boolean> {
 }
 
 /** What a site's zero supply is: `measured` — a market used up; `unmeasured` — never measured;
- * `measuring` — a ceiling stopped the pass, so it is being measured again. */
+ * `measuring` — a ceiling stopped the pass, or topics wait that nobody has judged. */
 export type SupplyState = "measured" | "unmeasured" | "measuring";
 
 export async function supplyState(siteId: string): Promise<SupplyState> {
   const report = await opportunityStore().currentReport(siteId, ["stoppedReason"]);
   if (report !== null && stoppedOnCeiling(report.stoppedReason)) return "measuring";
+  if ((await opportunityStore().openRankable(siteId)).some((row) => row.unready_reason === "not_assessed")) return "measuring";
   return (await supplyMeasured(siteId)) ? "measured" : "unmeasured";
 }
 

@@ -194,14 +194,13 @@ export type WriteRival = { domain: string; url: Measured<string>; position: Meas
 /** What a draft's research read: the top-result addresses it quoted, the rivals in force whose pages it read, and its searches. */
 export type StoppedInputs = { topResults: string[]; rivals: string[]; searches: string[] };
 
+/** What the one judgement stored of a topic: when, its place among the topics judged then (0 the best), who the page is for and what it adds. */
+export type Judged = { at: Date; rank: number; reader?: string; adds?: string };
+
 /** §7's evidence, by family; every value is copied at creation, so an explanation still reads right after the next pass.
- *  `unscored` is why the row's `business_fit` is null, until a pass scores it; `titledFor` the pass its title was last asked
- *  for; `subject` what its searcher is sorting out, as the fit call named it, absent until a pass names it;
- *  `apart` the searches that share its top ten and were judged another question, none a live page's at the time;
- *  `uncovered` the searches of live pages near its words, judged not to answer it; `judged` the other pairs a pass read,
- *  by the other's search: whether one page answers both or the answer left it out, and both as they then stood (`as`);
- *  the row waits on each that is a live page; `asked` the day's own question: the mark of the topic and the live pages it was asked of, and whether one answers it. */
-export type Evidence = { unscored?: string; titledFor?: string; subject?: string; apart?: string[]; uncovered?: string[]; judged?: Record<string, { same: boolean; as: string }>; asked?: { as: string; repeat: boolean } } & (
+ *  `choice` is the one judgement's; `priced` when its search was last priced with none found; `same` the address of the page of the site judged to answer it, which holds it;
+ *  `asked` the day's own question: the mark of the topic and the live pages it was asked of, and whether one answers it. */
+export type Evidence = { choice?: Judged; priced?: Date; same?: string; asked?: { as: string; repeat: boolean } } & (
   | {
       family: "write";
       query: string;
@@ -215,7 +214,6 @@ export type Evidence = { unscored?: string; titledFor?: string; subject?: string
       trend?: ReadTrend;
       /** The search comparing rivals that this comparison with the business stands in for. */
       inPlaceOf?: string;
-      topUp?: true; // the week's top-up added it, which the commit's record counts
       /** The tracked prompt whose answer gave a competitor and not the site, which this search words (`ai_gap`). */
       prompt?: { id: string; text: string };
       /** SPEC §6 *Where topics come from*: which signal found it, the competitor, and the stored row that shows the site absent. */
@@ -223,11 +221,10 @@ export type Evidence = { unscored?: string; titledFor?: string; subject?: string
       /** The search's stored results page asks for a provider's own page (`derive/top-ten-kind.ts` `offeringTopTen`),
        *  so it is written as an offering page. Absent where it does not, or no fresh one is stored. */
       shape?: "offering";
-      /** `null` once judged with no passage; absent where not judged since the call named one. */
+      /** The passage of the business's own that ties the topic to it. */
       fitFact?: FitFact | null;
-      /** The angle the topic keeps (`market/questions/angle.ts`); `null` where none passed, absent where judged before. */
+      /** The angle the page keeps (`market/questions/angle.ts`); `null` where none passed or its question was widened. */
       angle?: TopicAngle | null;
-      lookFor?: string[]; // The title call's searches for this page's sources; absent where not asked by today's instruction.
       hot?: { claims: HotClaim[]; reason?: HotReason; changes?: boolean; weak?: HotEvent["weak"] }; // A timely page's event: the reports its pack cites, its reason, whether it changes what a buyer does, why it ranks lower.
     }
   | {
@@ -259,7 +256,6 @@ export type Evidence = { unscored?: string; titledFor?: string; subject?: string
       trend?: ReadTrend;
       fitFact?: FitFact | null;
       angle?: TopicAngle | null;
-      lookFor?: string[];
     }
 );
 
@@ -275,15 +271,8 @@ export type Acceptance =
 /** §7's three bands. Internal handles; the words are `BAND_LABELS`'. */
 export type Winnability = "winnable" | "reach" | "not-yet";
 
-/** The band a target outsized for this site carries (SPEC §6's right-sizing law). It holds nothing:
- * the ranking scores it lower (`rank/points.ts`), and the cluster collapse keeps a right-sized
- * candidate over it. */
+/** The band a target outsized for this site carries (SPEC §6's right-sizing law). It holds nothing: the judgement is told of it. */
 export const OUTSIZED: Winnability = "not-yet";
-
-/** Whether a target is right-sized for the site today. */
-export function qualifiesForADay(fitBand: Winnability | null): boolean {
-  return fitBand !== null && fitBand !== OUTSIZED;
-}
 
 /** SPEC §0 *Business fit*: 0–3, how much the business's own offering is the answer to a search.
  * Judged once by the pass and stored (§6). */
@@ -381,23 +370,16 @@ export function addRejections(a: RejectionCount, b: RejectionCount): RejectionCo
   return Object.fromEntries((Object.keys(a) as (keyof RejectionCount)[]).map((key) => [key, a[key] + b[key]])) as unknown as RejectionCount;
 }
 
-/** Which of the one list's rules placed a row, so a plan can say why. */
-export type PlaceRule = "best";
-
-/** One part of a row's points, as the plan stores it. */
-/** `ai_gap` and `linked_by_ai` score no row now; a stored reason may still hold them. */
-export type PointPart = "fit" | "demand" | "ai_gap" | "rising" | "timely" | "linked_by_ai" | "new_site" | "outsized" | "no_demand" | "no_footprint" | "works_here" | "not_working_here";
-
-/** `opportunities.plan_reason`: the points a committed row ranked by, the parts they sum from, and the rule that placed it. */
+/** `opportunities.plan_reason`: why the week holds the page. */
 export interface PlanReason {
-  points: number;
-  /** A `works_here` or `not_working_here` part stores the subject or content type it was judged on and the live pages it counted; a
-   *  `fit` part the fit judged and a `demand` part the volume measured, which weeks committed before them read off `n`. */
-  parts: { part: PointPart; n: number; fit?: number; volume?: number; kind?: ContentType; subject?: string; working?: number; notMoving?: number }[];
-  rule: PlaceRule | null;
+  /** Who the page is for and what it adds, a sentence each. */
+  reader?: string;
+  adds?: string;
+  /** What a week committed before the one judgement stored in their place. */
+  parts?: { part: string; n?: number; volume?: number; fit?: number }[];
   /** What the commit read of its research: `queued` where none is cached, `short` under its type's pass mark, by part. */
   research?: { state: "met" | "at_margin" | "queued" | "short"; R: number | null; Q: number | null; F: number | null; estWords: number | null; urls: string[]; short?: string[] };
-  /** The dated event a timely page ranked for (SPEC §7 *A page for what is new in the market*); from an earlier daily placement, a page's first day before one moved it, and the pages it moved out of the week. */
+  /** The dated event a timely page is on (SPEC §7 *A page for what is new in the market*); from an earlier daily placement, a page's first day before one moved it, and the pages it moved out of the week. */
   hot?: HotReason;
   moved?: { from: string; search: string };
   movedOut?: { search: string; day: string }[];

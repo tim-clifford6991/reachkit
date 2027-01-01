@@ -53,8 +53,6 @@ export function refreshOfPage(
       since: measured(page.publishedAt, at),
       ...(link === undefined ? {} : { link }),
     },
-    // The live version is then this row's, and its page still counts for its subject.
-    ...(row.evidence.subject === undefined ? {} : { subject: row.evidence.subject }),
     ...("target" in row.evidence && row.evidence.target !== undefined ? { target: row.evidence.target } : {}),
   };
   return {

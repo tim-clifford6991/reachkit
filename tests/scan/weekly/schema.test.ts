@@ -249,15 +249,15 @@ describe("ADR-050 · issue #180 — the weekly selection decides who pays, throu
     reloadRestSchema();
     const { storeWeek } = await import("../../../src/lib/scan/weekly/market-changes"), { readHotEvents } = await import("../../../src/lib/hot/detect");
     await (await import("../../../src/lib/scan/weekly/store")).claimMarketWeek({ siteId: site, weekStart: "2026-11-23", scanId });
-    const { hotRow } = await import("../../../src/lib/hot/offer"), { timelyOf } = await import("../../../src/lib/hot/timely");
+    const { hotRow } = await import("../../../src/lib/hot/offer"), { timelyReason } = await import("../../../src/lib/hot/timely");
     const claims = ["a.com", "b.com"].map((host) => ({ url: `https://${host}/s`, publisher: host, publishedAt: "2026-11-24", quote: "AI answers cut clicks by 40%." }));
     const change = { title: "AI answers cut clicks by 40%, a study finds", names: null, weak: "not_named" as const, reportedOn: "2026-11-24", words: ["ai", "answers", "clicks", "study"], claims };
     await storeWeek({ siteId: site, weekStart: "2026-11-23", now, scanId }, { changes: [change], stories: [] });
     const events = await readHotEvents(site, "2026-11-27");
     expect(events.map((e) => [e.event, e.weak])).toEqual([[change.title, "not_named"]]);
-    const angle = { search: "ai answers clicks", title: null, angle: null, fact: null, fit: null, changes: true, angles: [] };
+    const angle = { search: "ai answers clicks", changes: true, angles: [] };
     const row = hotRow({ siteId: site, scanId, language: "en", angle, event: events[0]!, reason: { ...events[0]!, detectedOn: "2026-11-27" }, now });
-    expect(timelyOf({ evidence: row.evidence }, new Date("2026-11-27T00:00:00Z"))).toBe(2);
+    expect(timelyReason({ evidence: row.evidence }, new Date("2026-11-27T00:00:00Z")).hot?.event).toBe(change.title);
     psql(["-c", "delete from market_changes; delete from ops_events;"]);
   });
 });

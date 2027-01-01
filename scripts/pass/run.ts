@@ -479,7 +479,7 @@ export async function main(o: Options): Promise<number> {
 
   // The cost: the stored pass, less its calls this run did not make again,
   // plus the calls it never made.
-  const replayed = new Set([RANKED, KEYWORDS, SUGGESTIONS, "market-searches", "rival-inference", "topic-buyer-searches", "topic-fit", "topic-same-question"]);
+  const replayed = new Set([RANKED, KEYWORDS, SUGGESTIONS, "market-searches", "rival-inference", "topic-judge", "topic-same-question"]);
   const again = (row: FetchRow): boolean =>
     lookups.some((lookup) => lookup.source === row.source && (lookup.key === row.cache_key || lookup.served === "stored answer, same evidence"));
   const notAgain = snapshot.fetches.filter((f) => f.scan_id === scan.id && replayed.has(f.source) && !f.cache_key.startsWith(`${o.site}|`) && !again(f));
@@ -530,7 +530,7 @@ export async function main(o: Options): Promise<number> {
     const change = was === undefined ? "new" : was.status !== row.status ? `${String(was.status)} → ${row.status}` : row.status;
     const volume = row.volume === null ? "no volume" : `${row.volume}/mo`;
     if (was !== undefined && was.status === row.status && was.volume === row.volume && row.status !== "open") continue;
-    say(`  ${change.padEnd(18)} ${row.target_query} — ${row.type}, ${volume}${["no_intent", "low_fit", "fit_unscored"].includes(String(row.unready_reason)) ? `, ${row.unready_reason}` : ""}${was !== undefined && was.volume !== row.volume ? " (volume read by this pass)" : ""}`);
+    say(`  ${change.padEnd(18)} ${row.target_query} — ${row.type}, ${volume}${["low_fit", "not_assessed"].includes(String(row.unready_reason)) ? `, ${row.unready_reason}` : ""}${was !== undefined && was.volume !== row.volume ? " (volume read by this pass)" : ""}`);
   }
 
   const set = parsePromptSet(after.site.tracked_prompts);

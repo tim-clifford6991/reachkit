@@ -84,7 +84,7 @@ const EVENTS: Readonly<Record<string, (code: string) => Line[]>> = Object.freeze
   "weekly-failed": (code: string) => (/^\d{4}-\d{2}-\d{2}/.test(code) ? [{ text: WEEK_OF, vars: { day: dayMonth(code.slice(0, 10)) } } as const] : []),
   hot: nothing,
   "box-trigger": nothing,
-  "fit-unscored": (code: string) => domainIn(code.split(" ").at(-1)!),
+  "topics-unjudged": (code: string) => domainIn(code.split(" ").at(-1)!),
   "model-call-failed": nothing,
   "free-page-asked": nothing,
   "free-page-delivered": nothing,

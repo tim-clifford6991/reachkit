@@ -121,6 +121,9 @@ export async function runFirstPass(a: {
   // and the first draft hide the queue's minutes; a row still queued at the commit is committed queued, never short.
   // Research never holds the release: a step that fails is logged and the week is committed from what is held.
   const week = { siteId: a.siteId, scanId: result.scanId }, held = <T>(body: () => Promise<T[]>) => body().catch((error: unknown) => (console.warn(JSON.stringify({ event: "first_week_research_failed", siteId: a.siteId, detail: String(error) })), []));
+  const unjudged = (error: unknown) => (console.warn(JSON.stringify({ event: "first_week_unjudged", siteId: a.siteId, detail: String(error) })), null);
+  const judged = await step("first-week-topics", async () => (await import("./commit")).judgeFirstWeek({ ...week, now: new Date() })).catch(unjudged);
+  if (judged !== null) await step("first-week-topics-store", async () => (await import("@/lib/opportunities/judge")).storeTopics(judged)).catch(unjudged);
   const rows = await step("first-week-research", () => held(async () => (await import("./commit")).postFirstWeek({ ...week, now: new Date() })));
 
   await step("voice", async () => {
@@ -150,7 +153,6 @@ export async function runFirstPass(a: {
     // so Plan has a week before the first evening either way. Never holds the release.
     try {
       await planFirstWeek(a.siteId, new Date(), new Map(checks));
-      await (await import("./titles")).titleWeek(a.siteId, result.scanId);
       await (await import("./commit")).recordFirstWeek({ siteId: a.siteId, now: new Date(), rows, checks });
     } catch (error) {
       console.warn(JSON.stringify({ event: "first_week_not_planned", siteId: a.siteId, detail: String(error) }));
