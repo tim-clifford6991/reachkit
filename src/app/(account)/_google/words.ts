@@ -6,7 +6,7 @@ export const googleWords = () =>
   wordsOf([
     ...DIALOG, "settings.google.open", "settings.google.connect", "settings.google.another", "settings.google.again", "settings.google.state.none",
     "settings.google.state.connected", "settings.google.state.ended", "settings.google.declined", "settings.google.failed", "settings.google.disconnect",
-    "settings.google.disconnected", "settings.google.disconnect.refused", "settings.profile.state.choose", "settings.profile.choose.open",
-    "settings.profile.choose.label", "settings.profile.choose.save", "business.profile.unread", "setup.google.title", "setup.google.optional",
+    "settings.google.disconnected", "settings.google.disconnect.refused", "settings.google.state.choose", "settings.google.chosen",
+    "settings.google.choose.refused", "settings.google.unreached", "setup.google.title", "setup.google.optional",
   ]);
 export type GoogleWords = ReturnType<typeof googleWords>;
