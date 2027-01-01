@@ -73,10 +73,10 @@ describe("the writer names what buyers choose on, and code holds each value to i
 
 describe("a comparison with one competitor states the price the business itself repeats, and never another product's", () => {
   const offer = (name: string, page: string, ...prices: string[]) => ({ name, features: ["Writes pages for you"], prices, uses: [], from: `https://own.example${page}` });
-  const own = (offerings: ReturnType<typeof offer>[], ending = "none") => {
+  const own = (offerings: ReturnType<typeof offer>[], ending = "none", rival = "rival") => {
     const profileOf = (held: typeof offerings) => ({ ...STORED.profile!, knowledge: { ...STORED.profile!.knowledge!, offerings: held } });
     const lasting = (text: string) => !text.includes(ending), { kind, passage, url, title, product } = claim("rival.example", "rival_features", "Tracks brand mentions in AI answers.");
-    const pack = buildPack({ type: "listicle", opportunity: opportunity({ targetQuery: "own vs rival", title: "own vs rival" }), site: siteInputs({ businessName: "Own", domain: "own.example", rivals: ["rival.example"] }), category: "", byline: null, voice: null, profile: profileOf(offerings.map((each) => ({ ...each, prices: each.prices.filter(lasting) }))), offered: profileOf(offerings), lasting, facts: [], research: { facts: [{ kind, passage, url, title, product: product!, readAt: new Date(STORED.builtAt) }], products: [{ domain: "rival.example", pages: [url] }] }, report: scanned(), sitePages: [], links: [], now: new Date(STORED.builtAt) });
+    const pack = buildPack({ type: "listicle", opportunity: opportunity({ targetQuery: `own vs ${rival}`, title: `own vs ${rival}` }), site: siteInputs({ businessName: "Own", domain: "own.example", rivals: ["rival.example"] }), category: "", byline: null, voice: null, profile: profileOf(offerings.map((each) => ({ ...each, prices: each.prices.filter(lasting) }))), offered: profileOf(offerings), lasting, facts: [], research: { facts: [{ kind, passage, url, title, product: product!, readAt: new Date(STORED.builtAt) }], products: [{ domain: "rival.example", name: rival, pages: [url] }] }, report: scanned(), sitePages: [], links: [], now: new Date(STORED.builtAt) });
     return /^\| Pricing \| (.*) \| We didn’t find this \|$/m.exec(comparisonTable(pack, 1)!.markdown)?.[1] ?? null;
   };
   const site = offer("Your website", "/website-setup", "€29 a month"), plan = offer("The Founding 20", "/pricing", "€49 a month");
@@ -90,6 +90,7 @@ describe("a comparison with one competitor states the price the business itself 
     ["the plan gives a standard price first", own([offer("The Founding 20", "/pricing", "€79", "€49 a month")]), "The Founding 20: [€49 a month](https://own.example/pricing)"],
     ["a free tool stands beside the plan", own([offer("Own checker", "/tools", "Free"), plan]), "The Founding 20: [€49 a month](https://own.example/pricing)"],
     ["the evening of 1 January, the add-on beside it", own([site, ...evening]), "[€49 a month](https://own.example/pricing)"],
+    ["the competitor's name holds a word of the add-on's", own([site, ...evening], "none", "website grader"), "[€49 a month](https://own.example/pricing)"],
     ["the same evening, its price held back", own([site, ...evening], "€49"), null],
     ["a one-off is on more pages than the plan", own([offer("Call", "/", "€299 one-off"), offer("Setup", "/setup", "€299 one-off"), plan]), null],
     ["a plumber's one priced job", own([offer("Boiler service", "/prices", "£90")]), "Boiler service: [£90](https://own.example/prices)"],

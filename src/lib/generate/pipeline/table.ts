@@ -24,13 +24,14 @@ import { safeHref } from "../links/apply";
 import { literalClaimMatch } from "../claims/literal";
 import { isPlaceholderCell } from "../rules/cells";
 import { topicWords } from "../rules/gaps";
+import { namedRivals } from "../rules/rivals";
 import { dayIn } from "../rules/when-said";
 import { TABLE_ROW_RE, splitSentences } from "../rules/text";
 import type { PromptKnowledge } from "../voice/profile-block";
 import type { ContextPack } from "./pack";
 import { TERMS_RES } from "./claims";
 import { completeTables, currenciesOf } from "./sources";
-import { sameSite, topicStems } from "./source-tier";
+import { sameSite, topicStems, withoutNames } from "./source-tier";
 import { claimRate, moneyAs, rateOf, taxNote, type Rate } from "./sums";
 
 type Criterion = "pricing" | "does";
@@ -190,8 +191,10 @@ function lowestOf<T>(priced: readonly T[], rate: (each: T) => Rate | null): T | 
 type Offerings = PromptKnowledge["offerings"];
 
 /** Of the offerings with a price, the one the page's topic is about, else the one named after the business. */
-function offeringFor(pack: Pick<TablePack, "business" | "target">, listed: Offerings): Offerings[number] | undefined {
-  const topic = topicWords([pack.target.question, ...pack.target.searches].join(" "));
+function offeringFor(pack: Pick<TablePack, "business" | "target" | "products" | "pair">, listed: Offerings): Offerings[number] | undefined {
+  // The one competitor's name may hold a word of an offering's ("Website Grader"), and says nothing of which offering is meant.
+  const rival = [...namedRivals(pack.business.rivals, pack.business.market), ...pack.products].filter((product) => product.domain === pack.pair);
+  const topic = topicWords([pack.target.question, ...pack.target.searches].map((text) => withoutNames(text, rival)).join(" "));
   const shared = (offering: Offerings[number]): number => [...topicWords(offering.name)].filter((word) => topic.has(word)).length;
   // On a page that lists products like the business's, the business's own product is the offering named after it.
   const own = new Set([pack.business.name ?? "", (pack.business.domain || "").split(".")[0] ?? ""].map((name) => name.trim().toLowerCase()).filter(Boolean));
@@ -201,7 +204,7 @@ function offeringFor(pack: Pick<TablePack, "business" | "target">, listed: Offer
 /** The price the business sets beside one competitor's: that of `offeringFor`, else the one its offerings state on the most
  *  of its pages. `null` where two are stated on as many, or where it is charged by the month for something else. A free
  *  offer stands only as `offeringFor` and where nothing has a price. */
-export function ownPriceOf(pack: Pick<TablePack, "business" | "target">, offerings: Offerings): Exclude<ContextPack["ownPrice"], undefined> {
+export function ownPriceOf(pack: Parameters<typeof offeringFor>[0], offerings: Offerings): Exclude<ContextPack["ownPrice"], undefined> {
   const byMonth = (text: string): boolean => monthly({ text, url: null, rate: rateOf(text) }) !== null;
   const paid = offerings.some((offering) => offering.prices.some((text) => PRICE_RE.test(text)));
   const stated = offerings.flatMap((offering) => {
