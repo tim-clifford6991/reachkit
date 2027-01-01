@@ -19,7 +19,6 @@ import type { WrittenType } from "../../../src/lib/opportunities/content-type";
 const SEARCH = "best dentist portland";
 
 const PARTS: PageParts = {
-  slug: "dentist-portland",
   description: "The best dentist in Portland for a cleaning: $95, evenings and Saturdays, booked online in two minutes.",
   answer: "A cleaning at the practice costs $95 and takes forty minutes, with evening and Saturday times you can book online.",
   takeaways: ["A cleaning is $95.", "Evenings and Saturdays.", "Booked online."],

@@ -70,12 +70,6 @@ export function rulesAsked(a: RuleSwitches, fitAsked: boolean): HardRule[] {
   return HARD_RULES.filter((rule) => !SWITCHED_RULES.includes(rule) || on[rule] === true);
 }
 
-/** Whether the battery both ran in full and found nothing: the one answer
- *  that lets a page move toward review. */
-export function batteryCleared(outcome: BatteryOutcome): boolean {
-  return outcome.passed && outcome.claim.state === "passed" && outcome.fit.state === "passed";
-}
-
 /** Observability: which rules failed and the duplicated ref. **Never** the
  *  draft body, the grounded passage, or a list entry. */
 function logBattery(a: { failed: readonly RuleFailure[]; claimState: string; fitState: string }): void {
@@ -102,7 +96,7 @@ export interface DeterministicInputs extends PageWords {
   /** The writer's words, before code lays out its table, sources, closing and links: what every rule reads but the
    *  page-level ones. */
   markdown: string;
-  /** The page as code laid it out, where it differs: what the page-level rules read (unsafe markup, a near duplicate,
+  /** The page as code laid it out, where it differs: what the page-level rules read (unsafe markup,
    *  its blocks). Absent, they read `markdown`. */
   laid?: string;
   /** The title as written. The fit check reads it: a title is the first
@@ -125,16 +119,13 @@ export interface DeterministicInputs extends PageWords {
   factPages?: readonly string[];
   /** The site's demo phrases and menu lines. Absent, the demo-text check asks nothing. */
   demoPhrases?: readonly string[];
-  /** What the page's structure is held to. Passed only for a page this product generated; absent,
-   * `required_blocks` asks nothing. */
+  /** What the page's structure is held to. Absent, `required_blocks` asks nothing. */
   blocks?: BlockRuleInputs;
-  /** What the `<title>` is held to. Passed only for a page this product generated; absent, `title`
-   * asks nothing. */
+  /** What the `<title>` is held to. Absent, `title` asks nothing. */
   titleRule?: TitleRuleInputs;
   /** The page's language. */
   language?: Language;
-  /** What the page must cite. Passed only for a generated page whose type is built from outside
-   * facts; absent, `cites_market` asks nothing. */
+  /** What the page must cite, where its type is built from outside facts; absent, `cites_market` asks nothing. */
   cites?: CitesRuleInputs;
 }
 

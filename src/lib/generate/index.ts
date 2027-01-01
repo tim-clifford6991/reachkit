@@ -44,7 +44,7 @@ import { readRecordedRules, stops } from "./record";
 import { dayTypes, researchFor } from "./research-queue";
 import { dayInputs } from "./day-inputs";
 import type { LinkTarget } from "./links/select";
-import { generateDraft, targetSearches, type GenerateOutcome } from "./pipeline";
+import { generateDraft, targetSearches } from "./pipeline";
 import { pageAdds } from "./pipeline/adds";
 import { readPage } from "./pipeline/read-page";
 import { buildPack, readPack, type ContextPack, type PackMeasurements } from "./pipeline/pack";
@@ -63,7 +63,6 @@ export { type ClaimVerdict } from "./claims/check";
 export { claimRecheckOutstanding, outstandingMatch } from "./claims/outstanding";
 
 export { type GenerateOutcome } from "./pipeline";
-export { type PipelineStep } from "./pipeline";
 export { type ContextPack } from "./pipeline/pack";
 export { type Template } from "./templates";
 export { PageStopped, type GenerateStore, type LeftPage } from "./store";
@@ -168,8 +167,8 @@ export async function generateDayPage(a: {
   now?: Date;
   /** Set where it is not the attempt's first topic, so it has only what the date's cap has left (`openDayCost`). */
   further?: number | undefined;
-  /** The day's topic as `decideDayPage` chose it, where a step of its own did. */
-  opportunityId?: string;
+  /** The day's topic as `decideDayPage` chose it. */
+  opportunityId: string;
 }): Promise<DayPageOutcome> {
   const now = a.now ?? new Date();
   const startedAt = Date.now();
@@ -177,8 +176,7 @@ export async function generateDayPage(a: {
   if (!ready.ok) return ready;
   const { site, report } = ready;
 
-  // The week's page for the date, after a 0¢ check that it still stands — never a re-ranking of the open pool.
-  const opportunity = a.opportunityId === undefined ? await pageForDay(a.siteId, a.publishDate, now) : await opportunityById(a.opportunityId);
+  const opportunity = await opportunityById(a.opportunityId);
   if (opportunity === null) return { ok: false, because: "no_opportunity" };
 
   try {
@@ -239,8 +237,6 @@ interface PageInput {
   report: StoredReport;
   opportunity: Opportunity;
   publishDate: string | null;
-  /** The date's row, where one is already written. */
-  draftId?: string;
 }
 
 /** A written draft queues its opportunity (SPEC §7); a test draft moves no topic. The row itself is ended by `stopPage`, in the caller's own step. */
@@ -283,7 +279,7 @@ async function writePage(a: PageInput & { attempts: number; startedAt?: number }
   const packFor = async (o: Opportunity): Promise<{ topic: Opportunity; pack: ContextPack; links: LinkTarget[]; adds: ReturnType<typeof pageAdds>; unready?: "pending" | "lost" | "unsupported" } | null> => {
     // 1. Decide (code only): which of the seven types.
     // The commit's stored type stands; a row with none takes the type its cached research fills, read at 0¢.
-    const { type, own } = await dayTypes(a.siteId, o, new Date(), cost);
+    const { type, own } = await dayTypes(a.siteId, o, cost);
     // A live page's edit whose version was never saved leaves its row open, and a day can be handed it.
     if (type === null) return null;
     const as = researchedAs(type, own);
@@ -322,7 +318,7 @@ async function writePage(a: PageInput & { attempts: number; startedAt?: number }
     const market = await researchFor(cost, { ...a, o, type, as, own, locale, writingFor });
     // Each top result whole, from the ledger: a stored research row holds only its address, and no request carries its words.
     const adds = pageAdds(async () => {
-      const top = await Promise.all((market.topResults ?? []).map((page) => readPage(cost, page.url)));
+      const top = await Promise.all((market.topResults ?? []).map((url) => readPage(cost, url)));
       return { top: top.every((page) => page !== null) ? top : null, livePages, facts, knowledge: confirmed.profile?.knowledge, language: locale.language };
     });
     // A page on the wider question its sources answer still answers the topic's own search, so the row keeps its target.
@@ -335,25 +331,18 @@ async function writePage(a: PageInput & { attempts: number; startedAt?: number }
     return { topic, pack: packOf(topic, market), links, adds, ...(unready === undefined ? {} : { unready }) };
   };
 
-  // One row for the date across every attempt.
-  let draftId = a.draftId;
-  // The pack is built once for an opportunity: a write call tried again is written from the pack
-  // the first one was.
-  const packs = new Map<string, Awaited<ReturnType<typeof packFor>>>();
+  const built = await packFor(opportunity);
+  // Research the vendor refused for credit is unmeasured, and no page is written from it.
+  if (cost.fundsRefused?.() === true) return { ok: false, because: "vendor_funds" };
+  if (built === null) return { ok: false, because: "step_failed", draftId: null, step: "pack" };
+  // Research still on the queue, or whose claims calls were all lost, is not measured: no row and no rest, and the topic is tried again.
+  if (built.unready === "pending") return { ok: false, because: "research_pending" };
+  if (built.unready === "lost") return { ok: false, because: "step_failed", draftId: null, step: "research" };
+  // No stored source supports an answer to its question, or to a wider one: the topic rests and the day takes the next.
+  if (built.unready === "unsupported") return { ok: false, because: "step_failed", draftId: null, step: "pack" };
   let retry: { shorter?: true } = {};
   for (let attempt = 1; ; attempt++) {
-    const key = `${opportunity.id}:${opportunity.type}`;
-    if (!packs.has(key)) packs.set(key, await packFor(opportunity));
-    // Research the vendor refused for credit is unmeasured, and no page is written from it.
-    if (cost.fundsRefused?.() === true) return { ok: false, because: "vendor_funds" };
-    const built = packs.get(key) ?? null;
-    if (built === null) return { ok: false, because: "step_failed", draftId: draftId ?? null, step: "pack" };
-    // Research still on the queue, or whose claims calls were all lost, is not measured: no row and no rest, and the topic is tried again.
-    if (built.unready === "pending") return { ok: false, because: "research_pending" };
-    if (built.unready === "lost") return { ok: false, because: "step_failed", draftId: draftId ?? null, step: "research" };
-    // No stored source supports an answer to its question, or to a wider one: the topic rests and the day takes the next.
-    if (built.unready === "unsupported") return { ok: false, because: "step_failed", draftId: draftId ?? null, step: "pack" };
-    const last: GenerateOutcome = await generateDraft(cost, {
+    const last = await generateDraft(cost, {
       siteId: a.siteId,
       opportunity: built.topic,
       scheduledFor: a.publishDate,
@@ -364,28 +353,20 @@ async function writePage(a: PageInput & { attempts: number; startedAt?: number }
       links: built.links,
       demoPhrases,
       intent: intentFor({ query: opportunity.targetQuery, volume: opportunity.volume }, site.prompts ?? []),
-      ...(draftId === undefined ? {} : { draftId }), ...retry,
+      ...retry,
     });
-    if (last.draftId !== null) draftId = last.draftId;
     if (last.ok) return { ok: true, draftId: last.draftId };
     if (cost.fundsRefused?.() === true) return { ok: false, because: "vendor_funds" };
-    if (last.reason === "rules") {
-      return { ok: false, because: "rules", draftId: draftId ?? null };
-    }
+    if (last.reason === "rules") return { ok: false, because: "rules", draftId: last.draftId };
     // A write call that did not answer is tried once more, its one flag asking a page cut off at its cap for a shorter one,
     // never the same input again; a refused answer is not. The ceiling and the job's clock would stop it too.
-    if (last.step === "write" && last.answered !== true && attempt < a.attempts && !cost.capHit() && Date.now() - startedAt < PIPELINE.writeAgainBeforeMs) {
+    if (last.answered !== true && attempt < a.attempts && !cost.capHit() && Date.now() - startedAt < PIPELINE.writeAgainBeforeMs) {
       retry = last.answered === "cut_off" ? { shorter: true } : {};
       continue;
     }
     // A step that did not run before any row was written leaves nothing to
     // rest: the opportunity stays open for the next evening.
-    return {
-      ok: false,
-      because: "step_failed",
-      draftId: draftId ?? null,
-      step: last.step,
-    };
+    return { ok: false, because: "step_failed", draftId: null, step: "write" };
   }
 }
 

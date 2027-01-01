@@ -5,7 +5,7 @@
 // Gone is 404 or 410 and nothing else: a timeout, a 403 or a 500 is about the asking, so the link stays `unchecked`.
 // One bounded `GET` through `safeFetch`, which has no `HEAD`.
 import { CROSS_LINKS } from "@/lib/config/constants";
-import { linksOf, renderOf, sourceBlocksOf, splitSentences } from "@/lib/generate/rules/text";
+import { LIST_ITEM_RE, MARKER_RE, TABLE_ROW_RE, linksOf, renderOf, sourceBlocksOf, splitSentences } from "@/lib/generate/rules/text";
 import { onSite, urlKey } from "@/lib/generate/links/select";
 
 export type LinkStatus = "live" | "gone" | "unchecked";
@@ -78,10 +78,7 @@ export async function checkLinks(urls: readonly string[], ask: AskAddress = askO
 }
 
 const LINK_RE = /\[([^\]\n]*)\]\(([^)\s]+)\)/g;
-const MARKER_RE = /^[ \t]*(?:>[ \t]?|#{1,6}[ \t]+|(?:[-*+]|\d+[.)])[ \t]+)/;
 const HEADING_RE = /^[ \t]*#{1,6}[ \t]+/;
-const LIST_RE = /^[ \t]*(?:[-*+]|\d+[.)])[ \t]+/;
-const ROW_RE = /^[ \t]*\|.*\|[ \t]*$/;
 const DELIMITER_RE = /^[ \t]*\|(?:[ \t]*:?-{1,}:?[ \t]*\|)+[ \t]*$/;
 
 /** The page without its gone links; `gone` is the set of `urlKey`s answered gone. */
@@ -115,12 +112,12 @@ export function withoutGoneLinks(
       edits.set(block.from, { from: block.from, to: block.to, text: unwrapped(block.raw) });
       continue;
     }
-    if (lines.some((line) => ROW_RE.test(line))) {
+    if (lines.some((line) => TABLE_ROW_RE.test(line))) {
       // A row citing a gone source is the claim and goes; the header row only loses the link.
       const kept = lines.flatMap((line, index) => {
         const url = goneSource(line);
         const header = DELIMITER_RE.test(lines[index + 1] ?? "");
-        if (url !== null && ROW_RE.test(line) && !header && !DELIMITER_RE.test(line)) {
+        if (url !== null && TABLE_ROW_RE.test(line) && !header && !DELIMITER_RE.test(line)) {
           removed.push({ url, kind: "source", text: renderOf(line.replace(/\|/g, " ")).replace(/\s+/g, " ").trim() });
           return [];
         }
@@ -134,7 +131,7 @@ export function withoutGoneLinks(
     const rest = block.raw.slice(marker.length);
     // A listed link that is only the link would be a bare name unwrapped, so the line goes.
     const only = /^\[([^\]\n]*)\]\(([^)\s]+)\)[.]?$/.exec(rest.trim());
-    if (LIST_RE.test(block.raw) && only !== null && isGone(only[2] ?? "")) {
+    if (LIST_ITEM_RE.test(block.raw) && only !== null && isGone(only[2] ?? "")) {
       removed.push({ url: only[2] ?? "", kind: onSite(only[2] ?? "", a.domain) ? "site" : "source", text: renderOf(only[1] ?? "").trim() });
       edits.set(block.from, { from: block.from, to: block.to, text: "" });
       continue;

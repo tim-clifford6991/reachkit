@@ -38,9 +38,8 @@ async function write(a: { siteId: string; publishDate: string; now: Date }, test
   if (left > 0) return { outcome: "research_pending", draftId: null };
   const written = await testing("write", () => generateDayPage({ ...day, opportunityId: decided.opportunityId }));
   const draftId = "draftId" in written ? written.draftId : null;
-  // A short pack reads as one, with the step that names what it lacked, never as a failed step.
   const step = "step" in written ? written.step : undefined;
-  if (draftId === null) return { outcome: written.ok ? "in_review" : step?.startsWith("pack:") ? "pack:short" : written.because, draftId, ...(step === undefined ? {} : { step }) };
+  if (draftId === null) return { outcome: written.ok ? "in_review" : written.because, draftId, ...(step === undefined ? {} : { step }) };
   return { outcome: await testing("end", () => end(draftId)), draftId };
 }
 

@@ -18,22 +18,16 @@
 // stays in `generating`, which is not a state anything publishes from, until
 // the caller rests it (`../index.ts`).
 //
-// **A date has one row across every attempt.** A rewrite is handed the row the earlier attempt
-// wrote and rewrites it in place. The row's recorded passage is frozen by a trigger, so a rewrite
-// is grounded on that passage.
-//
 // **A step that failed is not a rule that failed.** A model that did not
 // answer, the ceiling stopping a call, and a short pack all give
 // `step_failed`: they do not populate `failed`.
 //
 // **The hard rules bind what ReachKit generates, never what the customer
 // writes.** An edit the customer saves does not come through here.
-import { MAX_AUTOMATIC_ATTEMPTS } from "@/lib/config/constants";
 import type { CostContext } from "@/lib/costs";
-import type { Tier } from "@/lib/llm/tiers";
 import type { Opportunity } from "@/lib/opportunities";
 import type { PageIntent } from "@/lib/opportunities/intent";
-import { readRecordedFact, recordedFactValue } from "../fact";
+import { recordedFactValue } from "../fact";
 import { bodyWords } from "../length";
 import { applyLinks } from "../links/apply";
 import { neverASource } from "./original";
@@ -41,15 +35,14 @@ import type { LinkTarget } from "../links/select";
 import { actionUrl, urlKey } from "../links/select";
 import { recordedRulesValue, recordedRunValue, recordedVerdictValue } from "../record";
 import { deployedStandard, meetsStandard } from "../standard";
-import { batteryCleared, type BatteryOutcome } from "../rules";
+import type { BatteryOutcome } from "../rules";
 import { renumberSteps, withoutBrokenLinks } from "../rules/blocks";
 import { linksOf } from "../rules/text";
 import { namesBrand } from "../rules/brand";
-import type { GroundedFact, HardRule, RuleFailure, SiteRuleInputs } from "../rules/types";
-import { generateStore, type DraftRow } from "../store";
-import { profileItemsUsed } from "../voice/profile-block";
+import type { HardRule, RuleFailure, SiteRuleInputs } from "../rules/types";
+import { generateStore } from "../store";
 import { layoutPage, withClosing, type LaidPage } from "./compose";
-import { recordedRead, type SourcedFact } from "./grounding";
+import type { SourcedFact } from "./grounding";
 import type { AddsRecord } from "./adds";
 import { offPage, type ContextPack } from "./pack";
 import { batteryBasis, checkPage, storedClaim, tabledHeading } from "./battery";
@@ -61,33 +54,26 @@ import { comparisonTable, withTable, withTableSums } from "./table";
 import { titleOf, unclaimedSuperlatives } from "./title";
 import { competitorOf, writePage, type PageParts } from "./write";
 
-/** The stages a page can stop at without a rule failing. */
-export type PipelineStep = "write";
-
 /** The state a row this function writes is left in. The edge into
  *  `in_review` — with the veto clock it starts — is the publishing engine's. */
 const GENERATING = "generating";
 
 export type GenerateOutcome =
-  | { ok: true; draftId: string; grounded: GroundedFact | null }
+  | { ok: true; draftId: string }
   | {
       ok: false;
       reason: "rules";
-      draftId: string | null;
+      draftId: string;
       failed: RuleFailure[];
-      /** `drafts.hard_rule_attempts` after this run. */
-      attempt: number;
     }
   | {
       ok: false;
       reason: "step_failed";
-      draftId: string | null;
-      step: PipelineStep;
-      /** On `write`: the writer answered and its answer was refused, so buying it again would fail the same way; `cut_off`, it ran past its output cap and is asked again only for a shorter page. */
+      /** The writer answered and its answer was refused, so buying it again would fail the same way; `cut_off`, it ran past its output cap and is asked again only for a shorter page. */
       answered?: true | "cut_off";
     };
 
-/** Observability: per-step outcome, which rules failed, the attempt number.
+/** Observability: per-step outcome and which rules failed.
  *  **Never** the prompt, the voice text, the draft body or a passage. */
 function logRun(detail: Record<string, string | number | boolean | null | string[]>): void {
   console.log(JSON.stringify({ event: "draft_generated", ...detail }));
@@ -107,8 +93,8 @@ export interface GenerateInputs {
    *  the caller already holds it, and a second read could return a row the
    *  ranking has since moved. */
   opportunity: Opportunity;
-  /** The site-local calendar date this page is for. `null` only for a stopped row that gave up its
-   * date, which is rewritten and never inserted. */
+  /** The site-local calendar date this page is for. `null` is the free first page, which
+   * is for no date. */
   scheduledFor: string | null;
   site: SiteRuleInputs;
   /** Where the website opened, where the caller knows it and no stored read does. */
@@ -127,11 +113,6 @@ export interface GenerateInputs {
   demoPhrases?: readonly string[];
   /** What the page is for, recorded on its row. */
   intent?: PageIntent | null;
-  /** The row an earlier attempt wrote for this date, to rewrite. */
-  draftId?: string;
-  /** The writer's tier, where a caller has another ceiling than a customer's
-   *  page. */
-  tier?: Tier;
   /** The last write ran past its output cap: this one is asked for a shorter page, never the same input again. */ shorter?: true;
   /** Why the last draft of this page was refused. */ refused?: readonly RuleFailure[];
 }
@@ -158,23 +139,15 @@ export async function generateDraft(c: CostContext, a: GenerateInputs): Promise<
   // The ceiling, before anything runs.
   if (c.capHit()) {
     logRun({ siteId: a.siteId, step: "write", outcome: "cap" });
-    return { ok: false, reason: "step_failed", draftId: a.draftId ?? null, step: "write" };
+    return { ok: false, reason: "step_failed" };
   }
 
   // §8 hard rule 1: a page stands on a passage of the customer's own, else on
-  // research alone and says nothing of the business. A rewrite stands on the
-  // passage its row already records — the trigger refuses any other.
-  const existing = a.draftId === undefined ? null : await store.draftById(a.draftId);
-  // A rewrite's calls are its row's from the first one.
-  if (existing !== null) await c.forDraft?.(existing.id);
-  const recorded = existing === null ? null : readRecordedFact(existing.grounded_fact);
-  const pinned = recorded === null ? undefined : await recordedRead(a.siteId, recorded, a.facts);
-  if (existing !== null && recorded !== null && pinned === undefined) return lostFact(a.siteId, existing);
+  // research alone and says nothing of the business.
   // On the page's subject, else the fit fact its business section carries; never off a page comparing a product it does not name.
   const ownFact = (passage?: string) => a.facts.find((each) => each.fact.passage === passage && !offPage(pack, each.fact.url));
-  const grounding = pinned ?? ownFact(onTopicFacts(pack)[0]?.passage) ?? ownFact(pack.fitFact?.passage) ?? ownFact(pack.facts.find((fact) => !offPage(pack, fact.url))?.passage) ?? a.facts.find((each) => !offPage(pack, each.fact.url));
+  const grounding = ownFact(onTopicFacts(pack)[0]?.passage) ?? ownFact(pack.fitFact?.passage) ?? ownFact(pack.facts.find((fact) => !offPage(pack, fact.url))?.passage) ?? a.facts.find((each) => !offPage(pack, each.fact.url));
 
-  const priorRepairs = recordedRepairs(existing?.meta);
   const baseMeta = {
     // The pack, whole: what the page was written from, read back by the draft screen's *written
     // from your business* and by an edit's checks.
@@ -182,24 +155,18 @@ export async function generateDraft(c: CostContext, a: GenerateInputs): Promise<
     contentType: pack.type,
     // The market the page was written for.
     ...(pack.business.market === null || pack.business.market === undefined ? {} : { market: pack.business.market }),
-    ...(pack.profile === null ? {} : { profileItems: profileItemsUsed(pack.profile) }),
     // The search the page should rank for and the prompt it should be cited for, as decided with
     // its topic.
     ...(a.intent === undefined || a.intent === null ? {} : { intent: a.intent }),
     // Why the week committed the slot this page fills.
     ...(a.opportunity.planReason == null ? {} : { why: a.opportunity.planReason }),
-    ...(priorRepairs.length === 0 ? {} : { repairs: priorRepairs }),
   };
-  /** The date's row, written or rewritten. `attribution` is the byline the caller read (SPEC §7),
+  /** The page's row. `attribution` is the byline the caller read (SPEC §7),
    * never what a model wrote. */
   const writeRow = async (fields: { title: string | null; body_md: string | null; meta: Record<string, unknown> }): Promise<string> => {
-    const row = { ...fields, grounded_fact: grounding === undefined ? null : recordedFactValue(grounding.fact) };
-    if (existing !== null) {
-      await store.patchDraft(existing.id, row);
-      return existing.id;
-    }
     const id = await store.insertDraft({
-      ...row,
+      ...fields,
+      grounded_fact: grounding === undefined ? null : recordedFactValue(grounding.fact),
       site_id: a.siteId,
       opportunity_id: a.opportunity.id,
       state: GENERATING,
@@ -222,14 +189,17 @@ export async function generateDraft(c: CostContext, a: GenerateInputs): Promise<
     template,
     pack,
     length,
-    ...(a.tier === undefined ? {} : { tier: a.tier }), ...(a.shorter === true ? { shorter: true as const } : {}), ...(a.refused === undefined ? {} : { refused: a.refused }),
+    ...(a.shorter === true ? { shorter: true as const } : {}), ...(a.refused === undefined ? {} : { refused: a.refused }),
     ...(a.demoPhrases === undefined ? {} : { demoPhrases: a.demoPhrases }),
     ...(competitorOf(a.opportunity) === null ? {} : { competitor: competitorOf(a.opportunity)! }),
   };
 
   // 3. Write: one call.
   const written = await writePage(c, writing);
-  if (written.kind === "unmeasured") return stepFailed(a.siteId, "write", a.draftId, written.because === "cut_off" ? "cut_off" : written.because === "list_unread");
+  if (written.kind === "unmeasured") {
+    logRun({ siteId: a.siteId, step: "write", outcome: "step_failed" });
+    return { ok: false, reason: "step_failed", ...(written.because === "cut_off" ? { answered: "cut_off" } : written.because === "list_unread" ? { answered: true } : {}) };
+  }
 
   const tidy = {
     title: titleOf(pack),
@@ -310,7 +280,7 @@ export async function generateDraft(c: CostContext, a: GenerateInputs): Promise<
       // on this page* reads.
       links: a.links.map((link) => ({ url: link.url, label: link.label, source: link.source, why: link.why ?? null })),
       length: { words: bodyWords(page.markdown), floor: length.floor, ceiling: length.ceiling, ...(basis.short ? { typeFloor: basis.noRoomFor } : {}) },
-      ...(repairs.length === 0 ? {} : { repairs: [...priorRepairs, ...repairs] }),
+      ...(repairs.length === 0 ? {} : { repairs }),
       // The rules this run asked of the page and the ones it failed first and then cleared, for the
       // draft screen's Checks list.
       ...(outcome === undefined ? {} : { checks: recordedRunValue(outcome, broken, a.site.young), standard: (({ parts, met }) => ({ parts, met, version: deployedStandard(), ...(packShort.length === 0 ? {} : { packShort }) }))(standardOf(page, outcome)) }),
@@ -332,7 +302,7 @@ export async function generateDraft(c: CostContext, a: GenerateInputs): Promise<
     return { ...checked, page: { ...candidate, laid: { ...laid, body: { ...laid.body, description: checked.description } }, writer: checked.writer, markdown: checked.markdown } };
   };
 
-  const record = async (checked: Awaited<ReturnType<typeof check>>, repairs: readonly RepairRecord[], attempts: number | null): Promise<AddsRecord | null> => {
+  const record = async (checked: Awaited<ReturnType<typeof check>>, repairs: readonly RepairRecord[]): Promise<AddsRecord | null> => {
     const adds = await a.adds(checked.page.writer);
     await store.patchDraft(draftId, {
       title: checked.page.laid.body.title,
@@ -345,54 +315,27 @@ export async function generateDraft(c: CostContext, a: GenerateInputs): Promise<
       // The publishing engine's guard on `generating → in_review`, written
       // here and nowhere else. An unrun fit check leaves it false: "we could
       // not check" is not "it passed".
-      hard_rules_passed: batteryCleared(checked.outcome),
-      ...(attempts === null ? {} : { hard_rule_attempts: Math.min(attempts, MAX_AUTOMATIC_ATTEMPTS) }),
+      hard_rules_passed: checked.outcome.passed,
+      ...(checked.outcome.passed ? {} : { hard_rule_attempts: 1 }),
     });
     return adds;
   };
 
-  const attemptsBefore = existing?.hard_rule_attempts ?? 0;
   const checked = await check(page), { repairs } = checked;
-
-  const attempt = attemptsBefore + 1;
-  const adds = await record(checked, repairs, checked.outcome.passed ? null : attempt);
+  const adds = await record(checked, repairs);
 
   if (checked.outcome.passed) {
     const short = standardOf(checked.page, checked.outcome).parts.filter((part) => part.state === "short").map((part) => `${part.part}:${part.have}/${part.need}`);
     logRun({ siteId: a.siteId, draftId, outcome: "passed", type: pack.type, short, adds: adds?.specifics.length ?? null, ...shortfall, costCents: Math.round(c.spentCents()) });
-    return { ok: true, draftId, grounded: grounding?.fact ?? null };
+    return { ok: true, draftId };
   }
 
   // A page that still fails is stopped: never queued, no day taken.
-  logRun({ siteId: a.siteId, draftId, outcome: "rules", attempt, type: pack.type, ...shortfall });
+  logRun({ siteId: a.siteId, draftId, outcome: "rules", type: pack.type, ...shortfall });
   return {
     ok: false,
     reason: "rules",
     draftId,
     failed: checked.outcome.failed,
-    attempt,
   };
-}
-
-/** The repairs an earlier attempt recorded on this row. */
-function recordedRepairs(meta: unknown): RepairRecord[] {
-  const value = (meta as { repairs?: unknown } | null)?.repairs;
-  return Array.isArray(value) ? (value as RepairRecord[]) : [];
-}
-
-/** Hard rule 1 on a rewrite: the passage the row records is no longer on its page, and the trigger will not let the row
- *  stand on another. Recorded on that row and counted like any other, so the caller stops it with why. */
-async function lostFact(siteId: string, row: DraftRow): Promise<Extract<GenerateOutcome, { reason: "rules" }>> {
-  const failed: RuleFailure[] = [{ rule: "grounding" }];
-  const attempt = row.hard_rule_attempts + 1;
-  await generateStore().patchDraft(row.id, { rule_failures: failed, hard_rule_attempts: Math.min(attempt, MAX_AUTOMATIC_ATTEMPTS), hard_rules_passed: false });
-  logRun({ siteId, draftId: row.id, outcome: "rules", failed: "grounding", attempt });
-  return { ok: false, reason: "rules", draftId: row.id, failed, attempt };
-}
-
-/** A step that did not run. On a rewrite the date's row already exists, and the failure names it so
- * the caller can rest it. */
-function stepFailed(siteId: string, step: PipelineStep, draftId: string | undefined, answered: boolean | "cut_off" = false): GenerateOutcome {
-  logRun({ siteId, step, outcome: "step_failed" });
-  return { ok: false, reason: "step_failed", draftId: draftId ?? null, step, ...(answered === false ? {} : { answered }) };
 }

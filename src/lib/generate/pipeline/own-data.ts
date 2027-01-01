@@ -10,6 +10,7 @@ import { languagePack } from "@/lib/locale/language";
 import type { Language } from "@/lib/locale/locales";
 import type { StoredReport } from "@/lib/scan/report";
 import { topicWords } from "../rules/gaps";
+import { dayIn } from "../rules/when-said";
 
 /** The one own-data fact a page states once. */
 export interface OwnDataFact {
@@ -33,7 +34,7 @@ export function ownDataFact(report: Report, searches: readonly string[], busines
   const topic = topicWords(searches.join(" "));
   const measuredAt = at.toISOString().slice(0, 10);
   // As a person writes the day in the page's language; the search is named by the page's subject, never quoted raw.
-  const date = new Intl.DateTimeFormat(language === "de" ? "de-DE" : "en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).format(at);
+  const date = dayIn(language, at);
   const say = languagePack(language).ownData, prompts = report.prompts;
   const prompt = (prompts?.asked ?? [])
     .map((asked) => ({ answers: (prompts?.answers ?? []).filter((answer) => answer.promptId === asked.id), on: shared(topic, asked.text) }))

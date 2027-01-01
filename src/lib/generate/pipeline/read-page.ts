@@ -10,7 +10,7 @@ import { brandOf } from "@/lib/market/questions/select";
 import { elementsOf, visibleText, withoutElements } from "@/lib/measure/parse";
 import { openSite } from "@/lib/site-address";
 import { datedOf, datesOf, type PageDates } from "./dated";
-import { reportedPages, sourcedBlocks, type ReportedPage, type SourcedBlock } from "./original";
+import { reportedPages, sourcedBlocks, type SourcedBlock } from "./original";
 
 /** The `fetches.source` of every outside page read. */
 export const RESEARCH_READ_SOURCE = "generate.research.read";
@@ -28,7 +28,7 @@ export interface ReadPage extends PageDates {
   /** Its passages that state a figure and link another site. */
   sourced?: SourcedBlock[];
   /** The pages of other publishers it reports on. */
-  reports?: ReportedPage[];
+  reports?: string[];
   /** The products it links by name. */
   links?: ProductLink[];
 }
@@ -153,8 +153,8 @@ export async function readPage(c: CostContext, url: string, serp?: string): Prom
     cacheKey: url,
     freshnessDays: RESEARCH.freshnessDays,
     costCents: 0,
-    // A row without its links was kept before the whole page was, so it cannot stand in for a read.
-    unusable: (payload) => (payload as ReadPage).links === undefined,
+    // A row without its links, or whose reports are not addresses, was kept in an older shape and cannot stand in for a read.
+    unusable: (payload) => (payload as ReadPage).links === undefined || (payload as ReadPage).reports?.some((url) => typeof url !== "string") === true,
     run: async () => {
       const page = await fetchPage(url);
       if (page === null) throw new Unread(url);

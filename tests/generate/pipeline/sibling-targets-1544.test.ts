@@ -36,7 +36,7 @@ const PLUMBER: Business = {
     "How long does a burst pipe repair take?",
     "Can a leaking water heater tank be fixed?",
   ],
-  related: [{ search: "plumber call out fee night", volume: 320 }],
+  related: ["plumber call out fee night"],
 };
 
 const BOARDS: Business = {
@@ -73,7 +73,7 @@ const STEUERBERATER: Business = {
 function inputs(business: Business, sitePages: SitePage[]): PackInputs {
   return {
     type: "qa",
-    opportunity: opportunity({ targetQuery: business.target, targetRef: business.target.replace(/\s+/g, "-"), title: null, absorbedQueries: [...business.peopleAlsoAsk, ...(business.related ?? []).map((row) => row.search)] }),
+    opportunity: opportunity({ targetQuery: business.target, targetRef: business.target.replace(/\s+/g, "-"), title: null, absorbedQueries: [...business.peopleAlsoAsk, ...(business.related ?? [])] }),
     site: { businessName: business.name, domain: business.domain, doNotClaim: [], rivals: [] },
     category: business.category,
     writingFor: null,

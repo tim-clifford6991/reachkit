@@ -13,7 +13,8 @@ import type { StoredReport } from "@/lib/scan/report";
 import { literalClaimMatch } from "../claims/literal";
 import type { NamedRival } from "../rules/rivals";
 import { namedIn } from "./source-tier";
-import { dayIn, type TableRow } from "./table";
+import { dayIn } from "../rules/when-said";
+import type { TableRow } from "./table";
 
 interface Read { search: string; engine: (typeof BATTERY_ENGINES)[number]; own: boolean; others: readonly string[] }
 

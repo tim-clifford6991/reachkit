@@ -172,7 +172,6 @@ const CLEAN_MARKDOWN = [
 const PAGE_BODY = {
   title: "Project management software for small teams: guests view free",
   question: "Which project management software should a small team pick?",
-  slug: "best-project-management-software",
   description:
     "How to choose project management software for a small team: count the seats you actually need before you compare any plan's price.",
   bodyMarkdown: CLEAN_MARKDOWN,
@@ -206,7 +205,12 @@ const { CAPS, VETO, PUBLISH_VERIFY_DELAY_H, PUBLISH_RETRY_BACKOFF_MIN } = await 
 const { isDraftDue, nextPublishDate, openDraftDays } = await import("../../src/jobs/site-clock");
 const { localClock } = await import("../../src/lib/scan/weekly/week");
 const engine = await import("../../src/jobs/engine");
-const { generateDayPage, PageStopped } = await import("../../src/lib/generate");
+const { decideDayPage, generateDayPage: writeDayPage, PageStopped } = await import("../../src/lib/generate");
+/** The date's topic decided and then its page written, as the day's loop does. */
+const generateDayPage = async (day: { siteId: string; publishDate: string; opportunityId?: string }) => {
+  const decided = day.opportunityId === undefined ? await decideDayPage({ ...day, now: new Date() }) : { ok: true as const, opportunityId: day.opportunityId };
+  return decided.ok ? writeDayPage({ ...day, opportunityId: decided.opportunityId }) : decided;
+};
 const { pageForDay } = await import("../../src/lib/opportunities");
 const { transition, toMachineDraft } = await import("../../src/lib/publish/machine");
 const { publish } = await import("../../src/lib/publish/attempt");

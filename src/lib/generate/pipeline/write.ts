@@ -11,7 +11,6 @@ import { PAGE_BLOCKS, REGISTER_FLOOR, TITLE, WRITE_AIM_MAX_WORDS, WRITE_USUAL_WO
 import type { CostContext } from "@/lib/costs";
 import { hostOf } from "@/lib/host";
 import { llm } from "@/lib/llm";
-import type { Tier } from "@/lib/llm/tiers";
 import { countryInstruction, languagePack } from "@/lib/locale/language";
 import { DEFAULT_LOCALE } from "@/lib/locale/locales";
 import { unmeasured, type Measured } from "@/lib/measure/measured";
@@ -71,7 +70,6 @@ const listOrText = <T extends z.ZodType>(list: ListName, schema: T) =>
 const PLAN = z.strictObject({ reader: z.string(), answer: z.string(), outline: z.array(z.string()), onlyUs: z.string() });
 
 const PAGE = z.strictObject({
-  slug: z.string(),
   description: z.string(),
   answer: z.string(),
   takeaways: listOrText("takeaways", TAKEAWAYS),
@@ -102,7 +100,6 @@ const TABLED_SCHEMA = ANSWER_SCHEMA.extend({
 /** What the writer returns: the page in the template's parts. */
 export interface PageParts {
   plan?: z.infer<typeof PLAN>;
-  slug: string;
   description: string;
   answer: string;
   takeaways: z.infer<typeof TAKEAWAYS>;
@@ -193,7 +190,6 @@ export interface DraftBody {
   title: string;
   /** The H1: the title. */
   heading: string;
-  slug: string;
   description: string;
   bodyMarkdown: string;
 }
@@ -284,8 +280,6 @@ export interface WriteInputs {
   pack: ContextPack;
   /** The words of body text the page is held to. */
   length: LengthRange;
-  /** The customer's page on the writer tier; a tier is named only by a caller with another ceiling. */
-  tier?: Tier;
   /** The site's demo phrases: the phrases `do_not_claim` reads beside the list, named to the writer. */
   demoPhrases?: readonly string[];
   /** The competitor this page's question was found winning (`competitorOf`). */
@@ -443,7 +437,7 @@ export async function writePage(c: CostContext, a: WriteInputs): Promise<Measure
   const written = partsOf(
     await llm(c, {
       site: a.pack.first !== undefined ? "first-page.write" : "generate.write",
-      tier: a.tier ?? "writer",
+      tier: "writer",
       schema: schemaFor(a) as z.ZodType<Answer>,
       input: inputFor(a, facts),
     })

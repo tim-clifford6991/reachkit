@@ -58,9 +58,9 @@ type Research = ReadonlyMap<string, ResearchRead | null>;
 /** What `choose` takes of the site's ready rows. `research` is the row checks the Monday job already made; a best row it
  *  lacks is read from the cache. */
 async function chosen(siteId: string, a: RankAsk & { research?: Research }) {
-  const store = opportunityStore(), { now } = a, { input, order, best, from, days, first } = await ranked(siteId, a);
+  const store = opportunityStore(), { input, order, best, from, days, first } = await ranked(siteId, a);
   // The best rows are then ordered by what research the cache holds for them.
-  const unread = best.filter((r) => !a.research?.has(r.id)), held = store.researchHeld === undefined || unread.length === 0 ? new Map() : await store.researchHeld(siteId, unread, now);
+  const unread = best.filter((r) => !a.research?.has(r.id)), held = store.researchHeld === undefined || unread.length === 0 ? new Map() : await store.researchHeld(siteId, unread);
   const choice = store.researchHeld === undefined && a.research === undefined ? order : choose({ ...input, research: new Map([...held, ...(a.research ?? [])]) });
   return { choice, from, days, first };
 }
