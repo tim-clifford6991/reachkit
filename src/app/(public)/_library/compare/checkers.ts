@@ -58,7 +58,7 @@ export const CHECKERS: readonly Comparison[] = [
     group: "checker",
     title: "ReachKit vs SEO Site Checkup",
     description:
-      "SEO Site Checkup grades a page on 70+ factors, one free check a day. ReachKit's free scan reads your market and lists technical issues.",
+      "SEO Site Checkup grades a page on 70+ factors, one free check a day. ReachKit writes your first page free, and its plan puts pages live every week.",
     summary: "A broad page grader with monitoring and client reports. ReachKit shows who gets your buyers and puts pages live.",
     intro:
       `SEO Site Checkup grades a page against a long list of technical factors and returns a percentage score with passed, failed and warning counts. Around it sits a full toolset: backlinks, rank tracking, monitoring and white-label reports. Where SEO Site Checkup grades the page, ReachKit starts from your market. Its paid plan shows which searches buyers make, who shows up instead of you and which technical issues to fix, and puts pages live every week.${FREE_FIRST}`,
@@ -143,7 +143,7 @@ export const CHECKERS: readonly Comparison[] = [
     group: "checker",
     title: "ReachKit vs Screaming Frog",
     description:
-      "Screaming Frog's SEO Spider crawls 500 URLs free on your desktop. ReachKit's free scan runs in the browser and reads your market too.",
+      "Screaming Frog's SEO Spider crawls 500 URLs free on your desktop. ReachKit writes your first page free, and its plan puts pages live every week.",
     summary: "A desktop program that reads every page of a site, for professionals. ReachKit shows who gets your buyers and puts pages live.",
     intro:
       `The Screaming Frog SEO Spider is a desktop crawler for Windows, macOS and Linux that walks your whole site and audits it for over 300 SEO issues. It is a professional instrument and one of the best known in SEO. ReachKit's paid plan runs in the browser, reads up to ${P.pages} pages for the common technical issues, and adds what a crawl cannot see: the searches buyers make and who shows up instead of you. It then writes up to ${P.weekPages} new pages a week.${FREE_FIRST}`,
@@ -275,7 +275,7 @@ export const CHECKERS: readonly Comparison[] = [
     group: "checker",
     title: "ReachKit vs Yoast SEO",
     description:
-      "Yoast's free online SEO checker needs no email. ReachKit's free scan adds your market: the searches buyers make and who wins them.",
+      "Yoast's free online SEO checker looks at a page's technical health. ReachKit writes your first page free, and its plan puts pages live every week.",
     summary: "A free online checker and a WordPress plugin. ReachKit shows who gets your buyers and puts pages live.",
     intro:
       `Yoast runs a free online SEO checker: you enter a URL and run the scan, and you do not need to share an email address. It checks the page's key elements and its technical health. Yoast is also the WordPress plugin that puts SEO feedback beside the post as you write. ReachKit's paid plan checks the common technical issues too, and adds the searches buyers in your market make and who shows up instead of you.${FREE_FIRST}`,
