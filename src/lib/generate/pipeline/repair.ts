@@ -13,7 +13,7 @@ import { renumberSteps } from "../rules/blocks";
 import { namesBrand } from "../rules/brand";
 import { quotable, quotationsIn } from "../rules/people";
 import { leansBack } from "../rules/standalone";
-import { checkRivalSource, hostToken, labelOf, numeralRe, outsideSources, sourceOf, unlinkedRivalFigure, type RivalReading } from "../rules/rivals";
+import { checkRivalSource, hostToken, labelOf, numeralRe, outsideSources, sourceOf, unlinkedRivalFigures, type RivalReading } from "../rules/rivals";
 import { MARKER_RE, TABLE_ROW_RE, applyEdits, hasLink, laidWords, linksOf, pageText, renderOf, sentencesOf, sourceBlocksOf, splitSentences, type Edit, type PageWords } from "../rules/text";
 import type { HardRule, RuleFailure } from "../rules/types";
 import { stops } from "../record";
@@ -211,9 +211,14 @@ const rivalReading = (inputs: RepairInputs): RivalReading => ({
  *  as the sentence uses it. Any other is left for the battery; a table is left whole. */
 function repairRivalFigures(markdown: string, inputs: RepairInputs, reading: RivalReading): string {
   return mapSentences(markdown, inputs.language ?? "en", (piece) => {
-    const text = wordsOf(piece), found = unlinkedRivalFigure({ text, hasLink: hasLink(piece), links: linksOf(piece) }, reading);
-    const url = found === null ? null : sourceOf(found.figure, text, found.certain);
-    return url === null ? piece : piece.replace(numeralRe(found!.figure), `[${found!.figure}](${url})`);
+    const text = wordsOf(piece), found = unlinkedRivalFigures({ text, hasLink: hasLink(piece), links: linksOf(piece) }, reading);
+    // A link never stands in for a figure of the sentence that no source holds.
+    if (found.some((each) => each.held.length === 0)) return piece;
+    for (const { figure, certain } of found) {
+      const url = sourceOf(figure, text, certain);
+      if (url !== null) return piece.replace(numeralRe(figure), `[${figure}](${url})`);
+    }
+    return piece;
   });
 }
 

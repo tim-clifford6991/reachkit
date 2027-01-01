@@ -4,7 +4,7 @@ import { hostOf } from "@/lib/host";
 import { escapeRegExp } from "@/lib/regexp";
 import { namesBrand } from "./brand";
 import type { MarketFactRead } from "./brief";
-import { backedBy, isStatedFigure, statedFigures, valuesIn } from "./figures";
+import { heldBy, isStatedFigure, statedFigures } from "./figures";
 import { urlKey } from "../links/select";
 import { PRICE_RE } from "../price";
 import { sentencesOf } from "./text";
@@ -42,7 +42,7 @@ function asWritten(text: string, figure: { raw: string; at: number }): string {
 /** The numeral standing alone — not the "12" inside "120" or "1.25", and not the "2" glued into
  * "B2B". */
 export function numeralRe(raw: string): RegExp {
-  return new RegExp(`(?<![\\p{L}\\d.,])${escapeRegExp(raw)}(?![\\p{L}\\d])`, "u");
+  return new RegExp(`(?<![\\p{L}\\d.,])${escapeRegExp(raw)}(?![\\p{L}\\d]|[.,\\u00a0\\u202f]\\d)`, "u");
 }
 
 /** The page that states this figure as the sentence uses it —
@@ -57,39 +57,40 @@ export function sourceOf(raw: string, words: string, sources: readonly RivalSour
   // A price in its currency or a share is specific alone: "€29 a month" is what "Lite €29 /month" states.
   for (const each of [needle, /^[$€£]|%$/.test(raw) ? raw : null]) {
     // On number boundaries, so "4 of" is never read off "14 of".
-    const states = each === null ? null : new RegExp(`(?<![\\p{L}\\d.,])${escapeRegExp(each.toLowerCase())}(?![\\p{L}\\d])`, "u");
+    const states = each === null ? null : new RegExp(`(?<![\\p{L}\\d.,])${escapeRegExp(each.toLowerCase())}(?![\\p{L}\\d]|[.,\\u00a0\\u202f]\\d)`, "u");
     const url = states === null ? undefined : sources.find((source) => states.test(source.text.replace(/\s+/g, " ").toLowerCase()))?.url;
     if (url !== undefined) return url;
   }
   return null;
 }
 
-/** The first figure a sentence states about a rival with no fact's page linked beside it, the sources of that rival that
- *  state it (`held`), and those its source is certain from (`certain`): the rival's own pages and research, else the one page there is. */
-export function unlinkedRivalFigure(sentence: { text: string; hasLink: boolean; links?: readonly string[] }, a: RivalReading): { figure: string; held: RivalSource[]; certain: RivalSource[] } | null {
+/** The figures a sentence states about a rival with no fact's page linked beside them, each with the sources of that rival
+ *  that state it (`held`) and those its source is certain from (`certain`): the rival's own pages and research, else the one page there is. */
+export function unlinkedRivalFigures(sentence: { text: string; hasLink: boolean; links?: readonly string[] }, a: RivalReading): { figure: string; held: RivalSource[]; certain: RivalSource[] }[] {
   const pages = a.factPages === undefined ? null : new Set(a.factPages.map(urlKey));
-  if (pages === null ? sentence.hasLink : (sentence.links ?? []).some((link) => pages.has(urlKey(link)))) return null;
-  const named = a.rivals.filter((rival) => namesBrand(sentence.text, { businessName: null, domain: rival }));
-  const figure = named.length === 0 ? undefined : statedFigures(sentence.text, a.language, 0)[0];
-  if (figure === undefined) return null;
-  // A small count is held only as the sentence uses it: "7-day trial" never holds "7 engines".
-  const written = asWritten(sentence.text, figure), small = !isStatedFigure(sentence.text, figure, a.language);
-  const states = (source: RivalSource): boolean => small ? sourceOf(written, sentence.text, [source]) !== null : backedBy(sentence.text, figure, valuesIn([source.text], a.language ?? "en")).length > 0;
-  const theirs = (source: RivalSource): boolean => named.some((rival) => sameHost(source.url, rival.trim().toLowerCase()) || source.of?.includes(rival) === true);
-  const held = (a.sources ?? []).filter((source) => (theirs(source) || named.some((rival) => namesBrand(source.text, { businessName: null, domain: rival }))) && states(source));
-  const own = held.filter(theirs);
-  return { figure: written, held, certain: own.length > 0 ? own : new Set(held.map((source) => urlKey(source.url))).size === 1 ? held : [] };
+  if (pages === null ? sentence.hasLink : (sentence.links ?? []).some((link) => pages.has(urlKey(link)))) return [];
+  const { text } = sentence, named = a.rivals.filter((rival) => namesBrand(text, { businessName: null, domain: rival }));
+  if (named.length === 0) return [];
+  const own = (source: RivalSource): boolean => named.some((rival) => sameHost(source.url, rival.trim().toLowerCase()) || source.of?.includes(rival) === true);
+  const theirs = (a.sources ?? []).filter((source) => own(source) || named.some((rival) => namesBrand(source.text, { businessName: null, domain: rival })));
+  return statedFigures(text, a.language, 0).map((figure) => {
+    // A small count is held only as the sentence uses it: "7-day trial" never holds "7 engines".
+    const written = asWritten(text, figure), small = !isStatedFigure(text, figure, a.language);
+    const held = theirs.filter((source) => (small ? sourceOf(written, text, [source]) !== null : heldBy(source.text, text, figure, a.language)));
+    const certain = held.filter(own);
+    return { figure: written, held, certain: certain.length > 0 ? certain : new Set(held.map((source) => urlKey(source.url))).size === 1 ? held : [] };
+  });
 }
 
-/** A rival's figure no source holds stops the page; with none, one a source holds and no link stands beside is a warning. */
+/** Each figure of a sentence or table row about a rival is judged: the first no source of that rival holds stops the page;
+ *  where all are held, a missing link is a warning. */
 export function checkRivalSource(a: RivalReading & { markdown: string }): RuleFailure | null {
   if (a.rivals.length === 0) return null;
   let unlinked: RuleFailure | null = null;
   for (const sentence of sentencesOf(a.markdown)) {
-    const found = unlinkedRivalFigure(sentence, a);
-    if (found === null) continue;
-    if (found.held.length === 0) return { rule: "rival_claim", detail: { rule: "rival_claim", kind: "source", figure: found.figure } };
-    unlinked ??= { rule: "rival_claim", detail: { rule: "rival_claim", kind: "unlinked", figure: found.figure } };
+    const found = unlinkedRivalFigures(sentence, a), unheld = found.find((each) => each.held.length === 0);
+    if (unheld !== undefined) return { rule: "rival_claim", detail: { rule: "rival_claim", kind: "source", figure: unheld.figure } };
+    if (found[0] !== undefined) unlinked ??= { rule: "rival_claim", detail: { rule: "rival_claim", kind: "unlinked", figure: found[0].figure } };
   }
   return unlinked;
 }

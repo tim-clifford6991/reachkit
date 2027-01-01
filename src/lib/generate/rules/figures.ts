@@ -34,7 +34,7 @@ export function ownMeasurementIn(sentence: string, own: ReadonlySet<string>): st
 // A currency's code joined to its amount is no name: "SEK199" states 199, "B2B" states nothing.
 const CODES = [...(Intl.supportedValuesOf?.("currency") ?? ["USD", "EUR", "GBP"]), "Rs", "kr"].join("|");
 const FIGURE_RE = new RegExp(`(?:(?<![\\p{L}\\d.,])|(?<=(?<![\\p{L}\\d])(?:${CODES})))\\d+(?:[.,\\u00a0\\u202f]\\d+)*`, "gu");
-const CODE_BEFORE_RE = new RegExp(`(?<![\\p{L}\\d])(?:${CODES})\\s?$`, "u"), CODE_AFTER_RE = new RegExp(`^\\s?(?:${CODES})(?![\\p{L}])`, "u");
+const CODE_BEFORE_RE = new RegExp(`(?<![\\p{L}\\d])(${CODES})\\s?$`, "u"), CODE_AFTER_RE = new RegExp(`^\\s?(${CODES})(?![\\p{L}])`, "u");
 
 function separatorsOf(language: string): { group: string; decimal: string } {
   const parts = new Intl.NumberFormat(language).formatToParts(12345.6);
@@ -94,8 +94,14 @@ export function isStatedFigure(text: string, figure: { raw: string; at: number; 
   return isPriceOrShare(before, after);
 }
 
-const isPriceOrShare = (before: string, after: string): boolean =>
-  /[$€£¥]\s*$/u.test(before) || /^\s*(?:[%€$£¥]|(?:usd|eur|euros?|gbp|percent|prozent)(?![\p{L}]))/iu.test(after) || CODE_BEFORE_RE.test(before) || CODE_AFTER_RE.test(after);
+/** One name for each way a currency or a share is written. */
+const UNIT: Readonly<Record<string, string>> = { $: "USD", "€": "EUR", "£": "GBP", "¥": "JPY", EURO: "EUR", EUROS: "EUR", PERCENT: "%", PROZENT: "%" };
+/** The currency, or "%", a figure stands beside; `null` where it is no price or share. */
+function unitBeside(before: string, after: string): string | null {
+  const said = /([$€£¥])\s*$/u.exec(before)?.[1] ?? CODE_BEFORE_RE.exec(before)?.[1] ?? /^\s*([%€$£¥]|(?:usd|eur|euros?|gbp|percent|prozent)(?![\p{L}]))/iu.exec(after)?.[1] ?? CODE_AFTER_RE.exec(after)?.[1];
+  return said === undefined ? null : (UNIT[said.toUpperCase()] ?? said.toUpperCase());
+}
+const isPriceOrShare = (before: string, after: string): boolean => unitBeside(before, after) !== null;
 
 /** A year is not a number for the figure rules (SPEC §7). */
 export function isYear(raw: string): boolean {
@@ -128,12 +134,13 @@ export function acceptedValues(text: string, language: string = "en"): string[] 
   });
 }
 
+/** A page's markup can split a price into spans, read back as "$ 117 . 33". */
+const joined = (text: string): string => text.replace(/(\d) ([.,]) (?=\d)/g, "$1$2");
+
 /** Every value the figures of these texts may be read as: in the page's language and, since a source may write its
  *  prices another way ("49.90 €" on a German page), in English. */
 export function valuesIn(texts: readonly string[], language: string): Set<string> {
-  // A page's markup can split a price into spans, read back as "$ 117 . 33".
-  const whole = texts.map((text) => text.replace(/(\d) ([.,]) (?=\d)/g, "$1$2"));
-  return new Set(whole.flatMap((text) => [...new Set([language, "en"])].flatMap((each) => acceptedValues(text, each))));
+  return new Set(texts.map(joined).flatMap((text) => [...new Set([language, "en"])].flatMap((each) => acceptedValues(text, each))));
 }
 
 /** What backs a figure a text states, as values to accept in turn; none where nothing does. A clock's number backs any
@@ -143,6 +150,14 @@ export function backedBy(text: string, figure: { raw: string; at: number; values
   if (isPriceOrShare(text.slice(0, figure.at), text.slice(figure.at + figure.raw.length))) return [];
   const clock = figure.values.map((value) => `${CLOCK}${value}`);
   return clock.some((value) => accepted.has(value)) ? clock : [];
+}
+
+/** Whether a source holds a figure a text states: a price only by a price in its currency, a share only by a share. */
+export function heldBy(source: string, text: string, figure: { raw: string; at: number; values: readonly string[] }, language: string = "en"): boolean {
+  const unitOf = (words: string, each: { raw: string; at: number }) => unitBeside(words.slice(0, each.at), words.slice(each.at + each.raw.length));
+  const unit = unitOf(text, figure), whole = joined(source);
+  if (unit === null) return backedBy(text, figure, valuesIn([source], language)).length > 0;
+  return [language, "en"].some((as) => figuresOf(whole, as).some((each) => unitOf(whole, each) === unit && each.values.some((value) => figure.values.includes(value))));
 }
 
 /** Every value a text states: its figures, and its numbers written as
