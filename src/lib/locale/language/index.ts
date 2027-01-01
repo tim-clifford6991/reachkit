@@ -56,6 +56,8 @@ export const SHAPES = Object.freeze({
   problem: pattern(atStart("askStart"), anywhere("pain")),
   pain: pattern(anywhere("pain")),
   howTo: pattern(atStart("howToStart")),
+  /** Worded as a question, by its first word. */
+  question: pattern(`^(?:${LANGUAGE_PACKS.map((pack) => pack.title.asksStart).join("|")})${AFTER}`),
   solution: pattern(anywhere("solution")),
   informational: pattern(atStart("informationalStart"), anywhere("definition")),
   listicle: pattern(anywhere("versus", "alternatives", "compare", "best")),
