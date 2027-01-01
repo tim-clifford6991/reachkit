@@ -10,9 +10,12 @@ import type { Measured } from "../../../src/lib/measure/measured";
 import {
   AT,
   CLEAN_MARKDOWN,
+  FACTS,
   GROUNDED,
   SOURCE_TEXT,
   fakeCost,
+  opportunity,
+  pack,
   siteInputs,
 } from "../fixtures";
 
@@ -66,6 +69,24 @@ describe("the checks read the FAQ the page is published with", () => {
     const outcome = await run(CLEAN_MARKDOWN, { doNotClaim: ["HIPAA compliant"] }, answer);
     expect(outcome.failed.map((failure) => failure.rule)).toEqual([rule]);
     expect(outcome.passed).toBe(false);
+  });
+});
+
+describe.each(["written", "edited"])("a figure in the description of a page as %s", (as) => {
+  const passage = "The starter plan includes 60 boards.";
+  const held = pack();
+  const input = {
+    opportunity: opportunity(),
+    site: siteInputs(),
+    ...(as === "written"
+      ? { pack: { ...held, facts: [...held.facts, { ...held.facts[0]!, passage }] }, facts: FACTS }
+      : { pack: held, facts: [...FACTS, { fact: { ...GROUNDED, passage }, sourceText: passage }], ownWords: true as const }),
+  };
+  it.each([["passes where a source holds it", "60", []], ["is stopped where none does", "47", ["47"]]])("%s", async (_, figure, stopped) => {
+    const { batteryBasis, batteryInputs } = await import("../../../src/lib/generate/pipeline/battery");
+    const page = { title: "Which plan fits a small team?", heading: "Which plan fits a small team?", description: `Get ${figure} boards on the starter plan.`, sections: [], faq: [] };
+    const outcome = await runHardRules(fakeCost(), batteryInputs(batteryBasis(input), page, CLEAN_MARKDOWN));
+    expect(outcome.failed.flatMap(({ detail }) => (detail?.rule === "traceable_numerals" ? [detail.figure] : []))).toEqual(stopped);
   });
 });
 

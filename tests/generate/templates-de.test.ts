@@ -21,7 +21,6 @@ const rule = (over: Partial<TitleRuleInputs> = {}): TitleRuleInputs => ({
   asks: false,
   places: ["Düsseldorf"],
   holds: "5 Bäckereien. Die Lieferung ins Büro ist kostenlos.\n5",
-  year: 2026,
   titles: [],
   description: DESCRIPTION,
   language: "de",

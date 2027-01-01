@@ -33,7 +33,7 @@ import { checkHiddenText, checkMachineAddress } from "./hidden";
 import { checkUnsourcedTestimonial } from "./people";
 import { checkRivalSource } from "./rivals";
 import { pageText, renderOf, withoutLaid, withoutReferenceLists, type PageWords } from "./text";
-import { checkTitle, titleFigures, type TitleRuleInputs } from "./title";
+import { checkTitle, figureUnowned, type TitleRuleInputs } from "./title";
 import { stops } from "../record";
 import { HARD_RULES, SWITCHED_RULES } from "./types";
 import type { GroundedFact, HardRule, ModelRule, RuleFailure, SiteRuleInputs } from "./types";
@@ -181,10 +181,10 @@ export function runDeterministicRules(
   };
 }
 
-/** A figure the title or its description states that no source holds. */
+/** A figure the title states beside a rival that no product it names owns. */
 function titleFigure(a: DeterministicInputs): RuleFailure | null {
-  const figure = a.titleRule == null ? undefined : titleFigures(a.title, a.titleRule, a.markdown)[0]?.figure;
-  return figure === undefined ? null : { rule: "traceable_numerals", detail: { rule: "traceable_numerals", figure } };
+  const figure = a.titleRule == null ? null : figureUnowned(a.title, a.titleRule);
+  return figure === null ? null : { rule: "traceable_numerals", detail: { rule: "traceable_numerals", figure } };
 }
 
 /** The page as published, with what code laid out: its figures are sourced by construction, so numerals read the writer's words. */

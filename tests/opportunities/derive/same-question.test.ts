@@ -21,31 +21,16 @@ beforeEach(() => {
   createMock.mockReset();
 });
 
-it("keeps a pair only between two different searches it was shown", async () => {
-  createMock.mockImplementation(async (request: { messages: { content: string }[] }) => {
-    const { topics } = JSON.parse(request.messages[0]!.content) as { topics: { i: number; search: string; ask?: true }[] };
-    const at = (search: string) => topics.find((topic) => topic.search === search)!.i;
-    return toolUseMessage(
-      {
-        pairs: [
-          { i: at("acme cost"), sameAs: at("acme pricing") },
-          // Issue 1208: the model pairing a search with itself, and with an
-          // index it was not shown.
-          { i: at("acme pricing"), sameAs: at("acme pricing") },
-          { i: at("acme for small business"), sameAs: 99 },
-        ],
-      },
-      100,
-      20,
-      SAME_QUESTION_CALL_SITE
-    );
-  });
+it.each([
+  ["a repeat", { same: 0, stops: [] }, { same: "live", stops: [] }],
+  ["none", { same: null, stops: [] }, { same: null, stops: [] }],
+  ["a stopped topic", { same: null, stops: [1] }, { same: null, stops: ["stopped"] }],
+  ["a stopped topic named as the repeat", { same: 1, stops: [] }, { same: null, stops: ["stopped"] }],
+  ["an index not shown", { same: 99, stops: [99] }, { same: null, stops: [] }],
+])("reads %s", async (_, answer, judged) => {
+  createMock.mockResolvedValue(toolUseMessage(answer, 100, 20, SAME_QUESTION_CALL_SITE));
   const { ctx, sources } = fakeCost();
-  const judged = await judgeSameQuestion(ctx, {
-    searches: ["Acme cost", "acme pricing", "acme for small business"],
-    topics: ["best acme"],
-  });
-  expect(judged).toEqual({ same: new Map([["acme cost", "acme pricing"]]), stops: new Map(), read: new Set(["acme cost", "acme pricing", "acme for small business"]) });
+  expect(await judgeSameQuestion(ctx, { search: "New", topics: ["new", "live", "stopped"], live: new Set(["live"]), stopped: new Set(["stopped"]) })).toEqual(judged);
   expect(sources).toEqual([SAME_QUESTION_CALL_SITE]);
 });
 
@@ -57,6 +42,6 @@ it("shows a live page by its title and how its body opens, or by its title alone
 
 it("asks nothing where there is nothing to compare", async () => {
   const { ctx, sources } = fakeCost();
-  expect((await judgeSameQuestion(ctx, { searches: ["best seo software"], topics: [] })).same.size).toBe(0);
+  expect(await judgeSameQuestion(ctx, { search: "best seo software", topics: [] })).toEqual({ same: null, stops: [] });
   expect(sources).toEqual([]);
 });
