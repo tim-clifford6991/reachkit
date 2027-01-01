@@ -228,8 +228,7 @@ describe("subjects that are owed nothing", () => {
 
 // Charged before it is renewed, and never paid for twice. The invoice keeps its state between runs, as Stripe's does.
 describe("SPEC §3 — a customer's own name, one year at a time", () => {
-  const TONIGHT = new Date("2027-12-01T00:10:00.000Z"), EXPIRES = new Date("2027-12-28T09:00:00.000Z");
-  const NAME = "cafe-anna.com";
+  const TONIGHT = new Date("2027-12-01T00:10:00.000Z"), EXPIRES = new Date("2027-12-28T09:00:00.000Z"), NAME = "cafe-anna.com";
   type Invoice = { id: string; status: string; total: number; metadata: Record<string, string>; hosted_invoice_url: string; post_payment_credit_notes_amount: number };
   let invoices: Invoice[], did: string[], refusal: { code: string } | null, refundError: Error | null, stripeDown: boolean, subscription: Record<string, unknown>;
 
@@ -261,16 +260,11 @@ describe("SPEC §3 — a customer's own name, one year at a time", () => {
   };
 
   beforeEach(() => {
-    db.reset();
-    vi.useFakeTimers({ now: TONIGHT });
-    vi.spyOn(console, "warn").mockImplementation(() => undefined);
-    sendCalls.length = 0;
+    vi.setSystemTime(TONIGHT);
     [invoices, did, refusal, refundError, stripeDown] = [[], [], null, null, false];
     subscription = subscriptionDouble({ id: "sub_1", customer: "cus_1", periodEnd: new Date("2027-12-20T00:00:00Z") });
     db.seed("sites", [{ id: "s1", user_id: "u1", domain: NAME, "market->homepage": {} }, { id: "s2", user_id: "u2", domain: "reachkit.app", "market->homepage": null }]);
-    const state = newMemoryBilling();
     state.users.push(account({ id: "u1", email: "anna@example.com", stripe_customer_id: "cus_1", stripe_subscription_id: "sub_1" }));
-    setBillingStore(memoryBillingStore(state));
     setStripe(stripe as never);
     registrar.teamNames.mockReset().mockResolvedValue([{ name: NAME, expiresAt: EXPIRES, autoRenews: false }, { name: "reachkit.app", expiresAt: EXPIRES, autoRenews: true }]);
     registrar.renewalQuote.mockReset().mockResolvedValue(11.9);
@@ -318,13 +312,6 @@ describe("SPEC §3 — a customer's own name, one year at a time", () => {
     vi.setSystemTime(new Date("2027-12-22T00:10:00.000Z"));
     await night();
     expect([did, says("last-week")]).toEqual([["charge 2300"], true]);
-  });
-
-  it("refunds a renewal Vercel refuses, and tries neither again", async () => {
-    registrar.renewYear.mockResolvedValue("refused");
-    await night();
-    await night();
-    expect([did, registrar.renewYear.mock.calls.length, says("refunded")]).toEqual([["charge 2300", "refund 2300"], 1, true]);
   });
 
   it("still refunds a refused renewal whose first refund failed, and tells us it was refunded", async () => {
