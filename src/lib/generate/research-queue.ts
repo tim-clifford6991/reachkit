@@ -205,7 +205,7 @@ export async function researchHeld(siteId: string, rows: readonly WeekRow[], now
   // A rival's own pages that read, found as research finds it: its home page's links, then its sitemap.
   const ownPagesRead = async (domain: string, paired: boolean): Promise<ReadPage[]> => {
     const [home, sitemap] = await rivalSite(domain);
-    return (await Promise.all(mainPages(domain, home, sitemap, paired ? marketWords : null).map((page) => cached(page.url)))).flatMap((page) => (page == null ? [] : [page]));
+    return (await Promise.all(mainPages(domain, home, sitemap, marketWords, paired).map((page) => cached(page.url)))).flatMap((page) => (page == null ? [] : [page]));
   };
   const read = async (target: string): Promise<ResearchRead | null> => {
     const serp = await cachedSerp(researchSerps({ siteId, locale, target }, 0)[0]!, DRAFT_POLICY_VERSION);

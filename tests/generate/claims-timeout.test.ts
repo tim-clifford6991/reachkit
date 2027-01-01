@@ -102,15 +102,18 @@ it.each([["acme.app", "Acme", "acme.ai", "acme vs globex", "globex.com"], ["rosa
 });
 
 it.each([
-  ["an agency with no product page", ["/blog", "/product-led-content", "/careers"], ["/product-led-content", "/services/web-design", "/services/plan-pricing-advice", "/services/print", "/about"], ["/", "/about", "/services/plan-pricing-advice", "/services/web-design"]],
-  ["a bakery's shop", ["/collections/bread", "/pages/about-us", "/pages/product-recall"], [], ["/", "/collections/bread", "/pages/about-us"]],
-  ["a software site", ["/solutions/agencies", "/features", "/pricing", "/about"], ["/features/reports"], ["/", "/features", "/pricing"]],
-])("a comparison with %s reads its home page and main pages (production, 1 Jan: one wrong page)", async (_, links, sitemap, reads) => {
+  ["acme vs globex", "an agency with no product page", ["/blog", "/product-led-content", "/careers"], ["/product-led-content", "/services/web-design", "/services/plan-pricing-advice", "/services/print", "/about"], ["/", "/about", "/services/plan-pricing-advice", "/services/web-design"]],
+  ["acme vs globex", "a bakery's shop", ["/collections/bread", "/pages/about-us", "/pages/product-recall"], [], ["/", "/collections/bread", "/pages/about-us"]],
+  ["acme vs globex", "a software site", ["/solutions/agencies", "/features", "/pricing", "/about"], ["/features/reports"], ["/", "/features", "/pricing"]],
+  ["globex alternatives", "an agency with no product page", ["/blog", "/product-led-content"], ["/services/web-design", "/services/plan-advice", "/about"], ["/services/plan-advice"]],
+  ["globex alternatives", "a plumber with no services page", ["/boiler-repair", "/about"], [], ["/"]],
+  ["best plan pricing tools", "a software site", ["/solutions/agencies", "/features", "/pricing", "/about"], ["/features/reports"], ["/features", "/pricing"]],
+])("\"%s\" reads the main pages of %s (production, 1 Jan: one wrong page)", async (targetQuery, _, links, sitemap, reads) => {
   Object.assign(site, { links: links.map((path) => `<a href="${path}">Read</a>`).join(""), sitemap: `<urlset>${sitemap.map((path) => `<loc>https://globex.example${path}</loc>`).join("")}</urlset>` });
   createMock.mockReset().mockImplementation(async () => toolUseMessage({ claims: [], pages: [] }));
   const read = new Set<string>();
   const ledger = { ...cost, recordFetch: async (call: { source: string; cacheKey: string; run: () => Promise<unknown> }) => ({ payload: call.source === "generate.research.read" ? (read.add(call.cacheKey), { ...pages[0]!, url: call.cacheKey, links: [] }) : /serp|dataforseo/.test(call.source) ? { organic: [], peopleAlsoAsk: [], relatedSearches: [] } : await call.run(), fresh: true, costCents: 0, storedAt: null }) } as unknown as CostContext;
-  await researchFor(ledger, { siteId: SITE_ID, site: { domain: "acme.example", category: "plan pricing", rivals: ["globex.example"] } as never, report: report(), publishDate: "2027-01-01", o: opportunity({ targetQuery: "acme vs globex" }), type: "listicle", as: "listicle", locale: { country: "US", language: "en" }, writingFor: { category: "plan pricing", synonyms: [], market: null } as never });
+  await researchFor(ledger, { siteId: SITE_ID, site: { domain: "acme.example", category: "plan pricing", rivals: ["globex.example"] } as never, report: report(), publishDate: "2027-01-01", o: opportunity({ targetQuery }), type: "listicle", as: "listicle", locale: { country: "US", language: "en" }, writingFor: { category: "plan pricing", synonyms: [], market: null } as never });
   expect([...read].filter((url) => new URL(url).hostname === "globex.example").map((url) => new URL(url).pathname).sort()).toEqual(reads);
 });
 

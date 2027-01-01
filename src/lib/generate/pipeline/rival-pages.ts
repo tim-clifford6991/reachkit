@@ -25,23 +25,25 @@ const FILE_RE = /\.(?!html?$)[a-z0-9]{2,5}$/i;
 
 /**
  * A rival's main pages, as its home page's links and then its sitemap name them: its pricing page and its product or
- * features page, a shallower address before a deeper one and an address before a link's label. Of the one competitor a
- * comparison is with, `market` holds the market's words, and its home page and what a buyer weighs before paying are
- * read too; where it has no one product page, so are the offers nearest the market and its about page.
+ * features page, a shallower address before a deeper one and an address before a link's label. On a page that compares,
+ * `market` holds the market's words, and a company with no product page is read from the offer nearest them, else its
+ * home page. Of the one competitor a comparison is with (`paired`), its home page and what a buyer weighs before paying
+ * are read too; where it has no one product page, so are two offers and its about page.
  */
-export function mainPages(domain: string, home: { html: string; url: string } | null, sitemap: readonly string[], market: readonly string[] | null): { kind: RivalPageKind; url: string }[] {
+export function mainPages(domain: string, home: { html: string; url: string } | null, sitemap: readonly string[], market: readonly string[] | null, paired: boolean): { kind: RivalPageKind; url: string }[] {
   // A post is no main page, whatever its link's label opens on.
   const own = ownAddresses(domain, home, sitemap).filter(({ url }) => derivePurpose({ url, title: "", h1: "" }) !== "blog"), wanted = topicWords((market ?? []).join(" "));
-  const named = (name: RegExp) =>
+  const named = (name: RegExp, nearest = paired) =>
     own
       .flatMap(({ url, segments, label }) => {
         const by = name.test(segments[0]!) ? 0 : name.test(label.replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-|-$/g, "")) ? 1 : null;
         return by === null ? [] : [{ url, by, depth: segments.length, near: [...topicWords(segments.join(" ").replace(/-/g, " "))].filter((word) => wanted.has(word)).length }];
       })
-      .sort((x, y) => x.by - y.by || x.depth - y.depth || y.near - x.near);
+      .sort((x, y) => x.by - y.by || x.depth - y.depth || (nearest ? y.near - x.near : 0));
   const features = named(NAMES.features)[0];
-  const offers = market === null || features?.depth === 1 ? [] : [...onePerPage(named(NAMES.offer)).slice(0, RESEARCH.offerPages - (features === undefined ? 0 : 1)), ...named(NAMES.about).slice(0, 1)];
-  const asFeatures = [...(features === undefined ? [] : [features]), ...offers, ...(market === null || home === null ? [] : [home]), ...(market === null ? [] : beforePaying(own))];
+  const offers = onePerPage(named(NAMES.offer, true)), homes = home === null ? [] : [home];
+  const ofPaired = () => [...(features?.depth === 1 ? [] : [...offers.slice(0, RESEARCH.offerPages - (features === undefined ? 0 : 1)), ...named(NAMES.about).slice(0, 1)]), ...homes, ...beforePaying(own)];
+  const asFeatures = [...(features === undefined ? [] : [features]), ...(paired ? ofPaired() : market === null || features !== undefined ? [] : [...offers, ...homes].slice(0, 1))];
   // One page that is both is read once.
   return onePerPage([...named(NAMES.pricing).slice(0, 1).map(({ url }) => ({ kind: "rival_pricing" as const, url })), ...asFeatures.map(({ url }) => ({ kind: "rival_features" as const, url }))]);
 }
