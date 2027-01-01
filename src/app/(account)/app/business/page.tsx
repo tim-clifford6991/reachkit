@@ -140,7 +140,7 @@ async function Offers(): Promise<React.JSX.Element> {
   return (
     <Block id="offers" title={title} change={<OffersDialog title={title} lead={words.lead === null ? null : copy(words.lead)} lines={lines} asksPrice={words.asksPrice} words={blockWords()} />}>
       {lines.length === 0 ? <Empty>{copy("business.offer.empty")}</Empty> : null}
-      <ul className="flex min-w-0 flex-col gap-1.5">
+      <ul hidden={lines.length === 0} className="flex min-w-0 flex-col gap-1.5">
         {lines.slice(0, OFFERS_SHOWN).map((line) => (
           <li key={line.name} className="flex min-w-0 flex-wrap items-center justify-between gap-x-3">
             <span className="min-w-0 wrap-anywhere">{line.name}</span>
@@ -163,7 +163,7 @@ async function Asks(): Promise<React.JSX.Element> {
   return (
     <Block id="asks" title={copy("business.asks.title")} change={<AsksDialog founder={founder} lines={lines} words={blockWords()} />}>
       {all.length === 0 ? <Empty>{copy("business.asks.empty")}</Empty> : null}
-      <ul className="flex min-w-0 flex-col gap-2">
+      <ul hidden={all.length === 0} className="flex min-w-0 flex-col gap-2">
         {all.slice(0, ASKS_SHOWN).map((ask) => (
           <li key={ask.question} className="flex min-w-0 flex-col">
             <span className={`min-w-0 wrap-anywhere ${ask.answer === "" ? "" : "text-sm font-semibold"}`}>{ask.question}</span>

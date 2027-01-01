@@ -352,7 +352,7 @@ export const REPORT_COPY = Object.freeze({
   "landing.faq.choose.q": "How do you choose what to write about?",
   "landing.faq.choose.a": "We pick what a buyer asks before choosing a business like yours. We skip anything a page of yours already answers.\nSubjects that work for you move up the list, and ones that don’t move down. You see the reason for every page.",
   "landing.faq.facts.q": "Where do the facts come from, and what if one is wrong?",
-  "landing.faq.facts.a": "Facts about you come from your website and from what you tell us. Other facts come from public sources, linked on the page.\nIf a fact about you is wrong, correct it on your website or in your account. New pages follow, and our next Monday check looks for live pages to correct too.",
+  "landing.faq.facts.a": "Facts about you come from your website and from what you tell us. Other facts come from public sources, linked on the page.\nIf a fact about you is wrong, correct it on your website or your account. New pages follow, and our next Monday check looks for live pages to correct too.",
   "landing.faq.control.q": "Can I read, change or stop a page before it goes live?",
   "landing.faq.control.a": "Yes. Every page waits in your account first, usually for {hours} hours.\nRead it there, change any words, or stop it. You never have to approve one: do nothing, and it goes live.",
   "landing.faq.results.q": "When will I see results?",
