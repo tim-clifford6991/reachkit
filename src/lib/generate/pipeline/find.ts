@@ -110,6 +110,7 @@ type Judged = FoundSource | (Omit<FoundSource, "standing"> & { standing: "repeat
 /** Each page's standing on `question` and the work it carries, told from the pages judged `earlier`, from how it opens; `null` where the call did not answer. */
 export async function judgePages(c: CostContext, a: { locale: Locale; question: string; pages: readonly { url: string; read: Pick<ReadPage, "title" | "text" | "reports"> }[]; earlier?: readonly Judged[] }): Promise<Judged[] | null> {
   const earlier = a.earlier ?? [], works = earlier.map((page) => page.work ?? page.url);
+  const firstHand = new Set(works.filter((_, at) => earlier[at]!.copy === false));
   const answer = await llm(c, {
     site: "generate.source_judge",
     tier: "sonnet",
@@ -121,8 +122,11 @@ export async function judgePages(c: CostContext, a: { locale: Locale; question: 
   return answer.value.pages.sort((x, y) => x.page - y.page).flatMap(({ page: at, owner, standing, answers, sameAs, copy }): Judged[] => {
     const page = a.pages[at - earlier.length - 1];
     if (page === undefined) return [];
-    const work = (sameAs !== null && sameAs < at ? works[sameAs - 1] : undefined) ?? page.url;
+    const same = sameAs !== null && sameAs < at ? works[sameAs - 1] : undefined;
+    // Two publishers' own works are two, though one roundup retells both.
+    const work = same === undefined || (!copy && firstHand.has(same)) ? page.url : same;
     works[at - 1] = work;
+    if (!copy) firstHand.add(work);
     const held = { url: page.url, title: page.read.title, owner, work, copy };
     return [answers && standing !== "repeats" ? { ...held, standing } : { ...held, standing: standing === "repeats" ? "repeats" : "off", reports: (page.read.reports ?? []).map((report) => (typeof report === "string" ? report : report.url)) }];
   });
