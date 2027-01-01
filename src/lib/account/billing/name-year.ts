@@ -16,8 +16,7 @@ import { DAY_MS } from "@/lib/scan/weekly/week";
 import { autoRenewOff, renewalOrder, renewalQuote, renewYear, teamNames } from "@/lib/vendors/vercel/registrar";
 import { stripe, type Stripe } from "../stripe/client";
 import { accountMode } from "../stripe/mode";
-import { isTransient } from "../stripe/transient";
-import { unlessMissing } from "./end-now";
+import { isTransient, unlessMissing } from "../stripe/transient";
 import { endsAt } from "./period";
 import { billingStore, type BillingRow } from "./store";
 

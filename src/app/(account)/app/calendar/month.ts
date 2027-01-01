@@ -147,8 +147,7 @@ export interface CalendarFacts extends Pick<MonthModel, "unread" | "behind"> {
    * The dates whose planned page did not go live on them because it was held, and which no stronger
    * cause accounts for.
    *
-   * A date, not a draft: the page is still there — it kept its state and its place in `resumeOrder`
-   * (`src/lib/publish/switch`) — and it goes out on a later date, so it is not on this one to be
+   * A date, not a draft: the page is still there — it kept its state — and it goes out on a later date, so it is not on this one to be
    * read off. What the calendar has left of it is the date it vacated, and that date must not
    * inherit "there was nothing worth publishing".
    */

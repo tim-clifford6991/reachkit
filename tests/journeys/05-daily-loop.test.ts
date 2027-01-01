@@ -104,10 +104,9 @@ const jobEvents: { name: string; data: Record<string, unknown> }[] = [];
 
 vi.mock("@/jobs/client", async () => (await import("./harness")).jobsClient((name, data) => jobEvents.push({ name, data })));
 
-vi.mock("@/lib/publish/destinations/registry", async (original) => {
-  const { adapterFor } = await original<typeof import("@/lib/publish/destinations/registry")>();
-  const down = async () => ({ ok: false as const, reason: "destination_unavailable" as const });
-  return { adapterFor: (kind: "hosted") => (outage.on ? { ...adapterFor(kind)!, deliver: down } : adapterFor(kind)) };
+vi.mock("@/lib/publish/destinations/hosted/deliver", async (original) => {
+  const { addressFor } = await original<typeof import("@/lib/publish/destinations/hosted/deliver")>();
+  return { addressFor: async (...a: Parameters<typeof addressFor>) => (outage.on ? Promise.reject(new Error("unreadable")) : addressFor(...a)) };
 });
 
 vi.mock("@/lib/egress", () => ({
@@ -214,7 +213,7 @@ const { issueVetoLink, tellingFor, toldCurrentPair } = await import("../../src/l
 const { becomesPublishable } = await import("../../src/lib/publish/publishable/predicate");
 const { hashToken, redeemVeto } = await import("../../src/lib/publish/publishable/veto");
 const { PUBLISHABLE_RULE } = await import("../../src/lib/publish/publishable/rule");
-const { heldPages, resumeOrder, setPublishing } = await import("../../src/lib/publish/switch");
+const { heldPages, setPublishing } = await import("../../src/lib/publish/switch");
 const { readCalendarFacts } = await import("../../src/app/(account)/app/calendar/store");
 const { monthOf, dayKeyOf } = await import("../../src/app/(account)/app/calendar/dates");
 const { CHECK_IDS } = await import("../../src/lib/publish/verify/checks");
@@ -668,7 +667,7 @@ describe("the daily loop: pick → generate → tell → publish → +24h check 
 
       const pages = await heldPages(SITE_ID);
       expect(pages.count).toBe(1);
-      expect(await resumeOrder(SITE_ID)).toEqual([draftId]);
+      expect((await heldPages(SITE_ID)).draftIds).toEqual([draftId]);
 
       // ReachKit's own stop is the second reason no attempt begins, in the same set and order; `reachKitStopped()`
       // reads `KILL_SWITCH`, bound once at module load, so the journey drives it through the machine's declared dependency.
@@ -691,7 +690,7 @@ describe("the daily loop: pick → generate → tell → publish → +24h check 
       expect(stopped).toMatchObject({ ok: false, reason: "held" });
       expect(theDraftRow().state).toBe("approved");
       expect((await heldPages(SITE_ID)).count).toBe(1);
-      expect(await resumeOrder(SITE_ID)).toEqual([draftId]);
+      expect((await heldPages(SITE_ID)).draftIds).toEqual([draftId]);
 
       // And when both stops lift, the same page resumes, in the state it was held in.
       const out = await publish({
@@ -731,7 +730,7 @@ describe("the daily loop: pick → generate → tell → publish → +24h check 
       // The destination is unavailable. §9: "Failed publish: back in the queue with a written reason."
       outage.on = true;
       const failed = await engine.publishApproved({ draftId, destinationId: DEST_ID });
-      expect(failed).toEqual({ degraded: "publish:destination_unavailable" });
+      expect(failed).toEqual({ degraded: "publish:timeout" });
       expect(theDraftRow().state).toBe("failed");
       const publication = db.rows("publications")[0]!;
       expect(publication.delivery_state).toBe("failed");
@@ -801,7 +800,7 @@ describe("the daily loop: pick → generate → tell → publish → +24h check 
       for (let attempt = 1; attempt <= MAX_RETRIES + 1; attempt += 1) {
         const outcome = await engine.publishApproved({ draftId, destinationId: DEST_ID });
         expect(outcome, `attempt ${attempt}`).toEqual({
-          degraded: "publish:destination_unavailable",
+          degraded: "publish:timeout",
         });
       }
 

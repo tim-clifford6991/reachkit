@@ -120,8 +120,7 @@ export class PurgeIncomplete extends Error {
 
 /** Every tombstoned account whose promised date has arrived. One indexed
  *  scan on `purge_due_at`; an account with `deleted_at` and no
- *  `purge_due_at` is never returned, and is reported, because a tombstone
- *  with no promised date is a fault rather than a state. */
+ *  `purge_due_at` is never returned. */
 export async function accountsDueForPurge(now: Date): Promise<readonly string[]> {
   const read = await lifecycleStore().accountsDueForPurge(now);
   if (!read.ok) {

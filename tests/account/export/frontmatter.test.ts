@@ -10,7 +10,6 @@ import type { ExportManifestPage } from "@/lib/account/export/manifest";
 function entry(a: Partial<ExportManifestPage> = {}): ExportManifestPage {
   return {
     path: "pages/a-page.md",
-    draftId: "draft-1",
     title: "A page",
     state: "published",
     publishedAt: new Date("2026-09-02T09:00:00.000Z"),

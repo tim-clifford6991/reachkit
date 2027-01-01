@@ -4,7 +4,7 @@
 // outcome is never due again; `dueNow` selects on `verify is null` alone.
 import { dbAdmin } from "@/lib/db";
 import type { VerifyDisposition } from "../types";
-import { readStoredCheck } from "./stored";
+import { dateOrNull, readStoredCheck } from "./stored";
 
 /** Declared in the `types.ts` leaf, since the page record names it and declaring it here would
  * close `record/ → verify/ → types.ts` into a cycle. */
@@ -21,12 +21,6 @@ interface DispositionRow {
 
 /** The columns `dispositionOf` reads, for a caller selecting the row itself. */
 export const DISPOSITION_COLUMNS = "id, live_url, published_at, unpublished_at, verify_due_at, verify";
-
-function asDate(value: string | null): Date | null {
-  if (value === null) return null;
-  const at = new Date(value);
-  return Number.isNaN(at.getTime()) ? null : at;
-}
 
 export class PublicationNotFound extends Error {
   constructor(readonly publicationId: string) {
@@ -46,8 +40,8 @@ export function dispositionOf(row: DispositionRow, now: Date): VerifyDisposition
 
   if (row.live_url === null) return { kind: "never", because: "no_live_address" };
 
-  const dueAt = asDate(row.verify_due_at);
-  const unpublishedAt = asDate(row.unpublished_at);
+  const dueAt = dateOrNull(row.verify_due_at);
+  const unpublishedAt = dateOrNull(row.unpublished_at);
   if (unpublishedAt !== null && (dueAt === null || unpublishedAt.getTime() < dueAt.getTime())) {
     return { kind: "never", because: "taken_down_first" };
   }

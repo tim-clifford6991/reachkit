@@ -158,7 +158,7 @@ export async function buyMarketChanges(
   const pages = [...kept.flatMap(({ story }) => story.slice(0, MARKET_CHANGES.sources)), ...kept.flatMap(({ story }) => story.slice(MARKET_CHANGES.sources))];
   for (let at = 0; at < pages.length && !c.capHit(); at += perCall) {
     facts.push(...(await readClaims(c, pages.slice(at, at + perCall).map((page) => ({ ...page, kind: "recent" as const })), {
-      locale: a.locale, search: a.market.category, rivals: [], today: a.today, siteId: a.siteId, calls: 1, onLost: () => void (lost = true),
+      locale: a.locale, search: a.market.category, rivals: [], today: a.today, calls: 1, onLost: () => void (lost = true),
     })));
   }
   return told(kept.flatMap(({ story, names, weak, fate }) => {

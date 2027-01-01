@@ -419,30 +419,22 @@ function markInline(nodes: readonly Inline[], passage: string, done: { hit: bool
   return out;
 }
 
-/** One block, with the passage marked inside it if it is there and has not
- *  been found yet. Split out so the short-answer box can carry the mark
- *  too: a page grounded in its own opening answer is the ordinary case. */
-function markBlock(block: Block, passage: string, done: { hit: boolean }): Block {
+/** One block with each run of its text redrawn, in reading order. Nothing of a fence, a rule or a guide is the page's prose. */
+function mapInline(block: Block, draw: (nodes: readonly Inline[]) => Inline[]): Block {
   switch (block.kind) {
-    // Nothing of ours to mark: a fence is verbatim, a rule has no text,
-    // and a guide's label is ReachKit's own rather than the page's prose.
     case "code":
     case "rule":
     case "guides":
       return block;
     case "list":
-      return { ...block, items: block.items.map((item) => markInline(item, passage, done)) };
+      return { ...block, items: block.items.map((item) => draw(item)) };
     case "table":
-      return {
-        ...block,
-        head: block.head.map((cell) => markInline(cell, passage, done)),
-        rows: block.rows.map((row) => row.map((cell) => markInline(cell, passage, done))),
-      };
+      return { ...block, head: block.head.map((cell) => draw(cell)), rows: block.rows.map((row) => row.map((cell) => draw(cell))) };
     case "answer":
     case "takeaways":
-      return { ...block, children: block.children.map((child) => markBlock(child, passage, done)) };
+      return { ...block, children: block.children.map((child) => mapInline(child, draw)) };
     default:
-      return { ...block, children: markInline(block.children, passage, done) };
+      return { ...block, children: draw(block.children) };
   }
 }
 
@@ -463,7 +455,7 @@ export function markPassage(
   const needle = passage.trim();
   if (needle === "") return { blocks: [...blocks], marked: false };
   const done = { hit: false };
-  const out = blocks.map((block) => markBlock(block, needle, done));
+  const out = blocks.map((block) => mapInline(block, (nodes) => markInline(nodes, needle, done)));
   return { blocks: out, marked: done.hit };
 }
 
@@ -477,33 +469,11 @@ function redirectInline(nodes: readonly Inline[], finalOf: (href: string) => Red
   });
 }
 
-function redirectBlock(block: Block, finalOf: (href: string) => Redrawn | null): Block {
-  switch (block.kind) {
-    case "list":
-      return { ...block, items: block.items.map((item) => redirectInline(item, finalOf)) };
-    case "table":
-      return {
-        ...block,
-        head: block.head.map((cell) => redirectInline(cell, finalOf)),
-        rows: block.rows.map((row) => row.map((cell) => redirectInline(cell, finalOf))),
-      };
-    case "answer":
-    case "takeaways":
-      return { ...block, children: block.children.map((child) => redirectBlock(child, finalOf)) };
-    case "code":
-    case "rule":
-    case "guides":
-      return block;
-    default:
-      return { ...block, children: redirectInline(block.children, finalOf) };
-  }
-}
-
 /** SPEC §7: a link is redrawn by `finalOf` (`null` keeps it) at render, at where a moved address
  * answers now or with its click report, so the stored body is not edited and the page's dates do
  * not move. */
 export function withLinksMoved(blocks: readonly Block[], finalOf: (href: string) => Redrawn | null): Block[] {
-  return blocks.map((block) => redirectBlock(block, finalOf));
+  return blocks.map((block) => mapInline(block, (nodes) => redirectInline(nodes, finalOf)));
 }
 
 // ── links to a retired address ──────────────────────────────────────────
@@ -516,32 +486,10 @@ function unlinkInline(nodes: readonly Inline[], gone: (href: string, text: strin
   });
 }
 
-function unlinkBlock(block: Block, gone: (href: string, text: string) => boolean): Block {
-  switch (block.kind) {
-    case "code":
-    case "rule":
-    case "guides":
-      return block;
-    case "list":
-      return { ...block, items: block.items.map((item) => unlinkInline(item, gone)) };
-    case "table":
-      return {
-        ...block,
-        head: block.head.map((cell) => unlinkInline(cell, gone)),
-        rows: block.rows.map((row) => row.map((cell) => unlinkInline(cell, gone))),
-      };
-    case "answer":
-    case "takeaways":
-      return { ...block, children: block.children.map((child) => unlinkBlock(child, gone)) };
-    default:
-      return { ...block, children: unlinkInline(block.children, gone) };
-  }
-}
-
 /** SPEC §7: a link `gone` refuses, by its address and its words, is unwrapped at render, its words
  * kept, as the link step does (`generate/links/apply.ts`). No live page's text is edited. */
 export function withoutLinksTo(blocks: readonly Block[], gone: (href: string, text: string) => boolean): Block[] {
-  return blocks.map((block) => unlinkBlock(block, gone));
+  return blocks.map((block) => mapInline(block, (nodes) => unlinkInline(nodes, gone)));
 }
 
 // ── serialisation ───────────────────────────────────────────────────────
@@ -758,13 +706,4 @@ function shiftHeadings(blocks: readonly Block[], by: number): Block[] {
 /** Every heading one level down, for the draft screen, which prints its own `<h1>` above a body the writer controls,
  *  so a `##` earns its own step as an `<h3>` rather than being restyled (`heading-scale.test.ts`). `h6` stays `h6`.
  *  A transform over blocks, so `renderMarkdownHtml` and the copy-out publish unshifted bytes. */
-export function demoteHeadings(blocks: readonly Block[]): Block[] {
-  return blocks.map((block) => {
-    if (block.kind === "answer" || block.kind === "takeaways") {
-      return { ...block, children: demoteHeadings(block.children) };
-    }
-    return block.kind === "heading" && block.level < 6
-      ? { ...block, level: (block.level + 1) as 2 | 3 | 4 | 5 | 6 }
-      : block;
-  });
-}
+export const demoteHeadings = (blocks: readonly Block[]): Block[] => shiftHeadings(blocks, 1);

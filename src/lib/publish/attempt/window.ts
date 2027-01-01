@@ -12,7 +12,6 @@ import { outsideOf } from "../ceilings";
 import { dbAdmin, type Json } from "@/lib/db";
 import { everyRow } from "@/lib/db/rows";
 import { dayOver, keepsDate, localDateOf, publishDateAtOrAfter, reviewDeadline } from "../settings/clock";
-import { settingsOf } from "../settings/pair";
 import { readPublishingSettings } from "../settings";
 import { failedGuard, machineDraftFor, transition } from "../machine";
 import { firstDeadline, firstPageToCome, STOP_MS } from "../publishable/first";
@@ -76,7 +75,7 @@ export async function enterReview(a: { draftId: string; at: Date; by?: Actor; un
   const hours = (await isOwnerSite(draft.siteId)) ? 0 : draft.governing.vetoHours > 0 ? draft.governing.vetoHours : VETO.defaultHours;
   // A fact's correction is no day's page: it takes no date, and at 0 h goes at the next publish time.
   const correction = draft.outside === "correction";
-  const settings = settingsOf(draft.governing);
+  const settings = draft.governing;
   const first = draft.outside === undefined && hours > 0 && (draft.first === true || (await firstPageToCome(draft.siteId))) ? await metaOf(a.draftId) : null;
   const deadline =
     first !== null

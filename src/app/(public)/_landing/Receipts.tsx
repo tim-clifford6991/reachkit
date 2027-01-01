@@ -94,7 +94,7 @@ export function Receipts(): React.JSX.Element {
             <>
               <span className="sr-only">{copy("offer.banner.standard", s)} </span>
               <s aria-hidden className="text-base-content/70 me-2 text-base font-normal">
-                {s.standardPrice}
+                {s.listPrice}
               </s>
               {s.price}
             </>

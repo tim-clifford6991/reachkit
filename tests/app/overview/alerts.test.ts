@@ -16,7 +16,7 @@ describe("the page Overview's head asks about", () => {
   });
 
   it("is never a page the system rescues or sets aside itself", () => {
-    const stopped: NonNullable<WaitingDraft["cause"]>[] = [{ kind: "rules", rules: ["brand_gap"] }, { kind: "step", step: "claim_check" }, { kind: "adds" }, { kind: "elsewhere" }, { kind: "pack", missing: [] }];
+    const stopped: NonNullable<WaitingDraft["cause"]>[] = [{ kind: "rules", rules: ["brand_gap"] }, { kind: "step", step: "claim_check" }, { kind: "pack", missing: [] }];
     expect(needsYouFirst(stopped.map((cause) => item({ cause })), AT)).toBeNull();
   });
 

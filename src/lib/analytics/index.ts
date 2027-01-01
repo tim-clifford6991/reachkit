@@ -11,8 +11,7 @@
 // `capture()` takes no string outside it.
 //
 // **No PII leaves here.** The subject of every event — a domain, a user id,
-// a site id — is hashed before it goes (`subjectDigest`, the twelve hex
-// characters `recipientDigest` already uses for mail), so PostHog holds a
+// a site id — is hashed before it goes (`digestOf`), so PostHog holds a
 // stable handle for a funnel and never an address, an email or a customer's
 // site. The only properties an event carries are the scan's tier, a Start's
 // surface, and a page view's load times with its route pattern, country,
@@ -28,9 +27,9 @@
 // worse than no analytics.
 //
 // Every byte leaves through `safeFetch`, the one door (BUILD §6.4).
-import { createHash } from "node:crypto";
 import { after } from "next/server";
 import { env } from "@/lib/config/env";
+import { digestOf } from "@/lib/crypto/keys";
 import { safeFetch } from "@/lib/egress";
 import { isTestCustomer } from "@/lib/test-customer/mark";
 
@@ -39,12 +38,11 @@ export const ANALYTICS_EVENTS = ["scan_started", "start_pressed", "paid", "draft
 
 export type AnalyticsEvent = (typeof ANALYTICS_EVENTS)[number];
 
-/** The one property any event carries: which pass began. Closed, because a
- *  free scan and a paid one are the funnel's own two halves. */
-export type ScanTier = "free" | "deep" | "weekly";
+/** The one property any event carries: which pass began, a site's first or its weekly one. */
+export type ScanTier = "deep" | "weekly";
 
 /** Where a Start was pressed; closed, and sent only from a surface that draws a Start. */
-export type StartSurface = "report" | "pricing" | "how_it_works" | "landing" | "first_page" | "banner";
+export type StartSurface = "report" | "pricing" | "how_it_works" | "landing";
 
 /** One page view's real load times, in rounded milliseconds, and where it was: never a path, an address or a browser string. */
 export type WebVitals = {
@@ -70,13 +68,6 @@ const CAPTURE_PATH = "/i/v0/e/";
 /** Two seconds: an event is worth a moment of a job's time and not more.
  *  Nothing downstream waits on the answer. */
 const TIMEOUT_MS = 2_000;
-
-/** A stable handle for one subject, and nothing that identifies it. The
- *  same digest mail's own log line uses, so an operator comparing the two
- *  sees the same twelve characters for the same address. */
-export function subjectDigest(subject: string): string {
-  return createHash("sha256").update(subject.trim().toLowerCase()).digest("hex").slice(0, 12);
-}
 
 function log(event: AnalyticsEvent, outcome: string): void {
   console.log(JSON.stringify({ event: "analytics", name: event, outcome }));
@@ -111,7 +102,7 @@ export async function capture(
     body: JSON.stringify({
       api_key: key,
       event,
-      distinct_id: subjectDigest(subject),
+      distinct_id: digestOf(subject),
       properties: {
         // No person profile: this is a server event about a pass, a payment
         // or a page, and nothing here is a person PostHog should model.

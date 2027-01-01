@@ -37,7 +37,7 @@ const ARMS = [
 ];
 export const slotsOf = (arm: (typeof ARMS)[number]) => {
   const s = offerSlots(new Date((arm.ends ?? Date.parse(FOUNDING_ENDS_AT)) - 1));
-  return { ...s, price: arm.ends === null ? s.standardPrice : s.price, days: s.guaranteeDays };
+  return { ...s, price: arm.ends === null ? s.listPrice : s.price, days: s.guaranteeDays };
 };
 
 const units = (): ClockUnits => [copy("offer.clock.days"), copy("offer.clock.hours"), copy("offer.clock.minutes"), copy("offer.clock.seconds")];
@@ -103,7 +103,7 @@ export function StruckPrice(p: { s: ReturnType<typeof slotsOf>; small?: boolean 
         {copy("offer.banner.standard", p.s)} {p.s.price} {copy("price.interval")}
       </span>
       <s aria-hidden className={`${p.small ? "text-xl" : "text-3xl"} decoration-2`}>
-        {p.s.standardPrice}
+        {p.s.listPrice}
       </s>
       <span aria-hidden className={`${p.small ? "text-4xl" : "text-6xl"} leading-none font-bold`}>
         {p.s.price}

@@ -112,16 +112,6 @@ describe("what waits on the destination, and what does not", () => {
 });
 
 describe("one sentence per cause, and every one of them written", () => {
-  it("a new page that adds too little is its own cause, not a step that failed (issue 1143)", () => {
-    expect(needsYouCauseOf("step_failed:adds")).toEqual({ kind: "adds" });
-    expect(waitsOnDestination({ kind: "adds" })).toBe(false);
-  });
-
-  it("a page held for being too close to one elsewhere is its own cause, and waits on no destination (issue 1144)", () => {
-    expect(needsYouCauseOf("step_failed:elsewhere")).toEqual({ kind: "elsewhere" });
-    expect(waitsOnDestination({ kind: "elsewhere" })).toBe(false);
-  });
-
   it("a short pack is its own cause and names what it lacked, by handle (issue 1252)", () => {
     expect(needsYouCauseOf("step_failed:pack:options,own_price")).toEqual({ kind: "pack", missing: ["options", "own_price"] });
     expect(needsYouCauseOf("step_failed:pack")).toEqual({ kind: "pack", missing: [] });
@@ -146,7 +136,7 @@ describe("what is critical for the customer", () => {
 
   it.each([
     ...["reason_needs_customer", "live_edit", "something_new"].map((reason) => [reason, true] as const),
-    ...["rules:brand_gap", "step_failed:claim_check", "step_failed:adds", "step_failed:elsewhere", "step_failed:pack:buyer_questions"].map((reason) => [reason, false] as const),
+    ...["rules:brand_gap", "step_failed:claim_check", "step_failed:pack:buyer_questions"].map((reason) => [reason, false] as const),
   ])("%s is critical: %s (a destination to fix, their words, an unread cause; never a writing stop)", (reason, told) => {
     expect(critical(needsYouCauseOf(reason), NOW)).toBe(told);
     expect(critical(null, NOW)).toBe(false);

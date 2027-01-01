@@ -1,5 +1,5 @@
 // Every server key comes from the one root secret here, each under its own HKDF label, so a rotation has one place to change.
-import { createHmac, hkdfSync, timingSafeEqual } from "node:crypto";
+import { createHash, createHmac, hkdfSync, timingSafeEqual } from "node:crypto";
 import { env } from "@/lib/config/env";
 
 const KEY_BYTES = 32;
@@ -53,3 +53,6 @@ export function readToken(label: string, token: string, { separator = ".", signs
 export function rootMac(data: string): Buffer {
   return createHmac("sha256", env.IP_HASH_SALT).update(data).digest();
 }
+
+/** Twelve characters that stand for an address, a site or an id in a log or at a vendor, and never lead back to it. */
+export const digestOf = (subject: string): string => createHash("sha256").update(subject.trim().toLowerCase()).digest("hex").slice(0, 12);

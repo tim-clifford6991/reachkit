@@ -47,7 +47,6 @@ describe("REQ-076 c1 — what the card reads", () => {
     expect(result.summary).toEqual({
       state: "active",
       paidThrough: PAID_THROUGH,
-      cancelledAt: null,
       pagesOfflineOn: null,
       planStatus: "active",
     });

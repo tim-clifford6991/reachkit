@@ -6,7 +6,6 @@ import type { CostContext } from "@/lib/costs";
 import { hostOf } from "@/lib/host";
 import { llm } from "@/lib/llm";
 import type { Locale } from "@/lib/locale/locales";
-import { recordOpsEvent } from "@/lib/ops/events";
 import { admittedClaims, TERMS_RES } from "./claims";
 import type { ReadPage } from "./read-page";
 import type { MarketFact, Wanted } from "./research";
@@ -61,7 +60,7 @@ export type SourceLabel = z.infer<typeof CLAIMS_SCHEMA>["pages"][number]["source
 export async function readClaims(
   c: CostContext,
   pages: readonly (ReadPage & Wanted)[],
-  a: { locale: Locale; search: string; rivals: readonly string[]; today: Date; siteId?: string; page?: string; calls?: number; howTo?: boolean; onLost?: (all: boolean) => void }
+  a: { locale: Locale; search: string; rivals: readonly string[]; today: Date; calls?: number; howTo?: boolean; onLost?: (all: boolean) => void }
 ): Promise<MarketFact[]> {
   const facts: MarketFact[] = [];
   const calls = a.calls ?? RESEARCH.calls;
@@ -121,10 +120,7 @@ export async function readClaims(
     const first = await claimsOf(batch);
     const half = Math.ceil(batch.length / 2);
     const tried = (first.because === "timeout" || first.because === "cut_off") && batch.length > 1 ? await Promise.all([claimsOf(batch.slice(0, half)), claimsOf(batch.slice(half))]) : [first];
-    const lost = tried.flatMap((each) => each.lost.map((page) => page.url));
-    // A page whose claims were never read is counted by the daily check, never dropped unseen.
-    if (lost.length > 0) void recordOpsEvent("research_claims_dropped", { page: a.page ?? a.search, lost }, tried.find((each) => each.lost.length > 0)!.because.slice(0, 40), a.siteId ?? null);
-    return lost.length;
+    return tried.reduce((sum, each) => sum + each.lost.length, 0);
   }));
   const lost = lostPages.reduce((sum, count) => sum + count, 0);
   if (lost > 0) a.onLost?.(lost === read.length);

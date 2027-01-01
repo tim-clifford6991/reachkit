@@ -11,6 +11,7 @@
 // of the amount every existing customer agreed to. Inclusive means the day registration is set up,
 // the bill stays where it was and the tax comes out of it. That is not a preference; it is the
 // difference between a silent price rise and none.
+import { isResourceMissing } from "../stripe/transient";
 import { phaseAt } from "@/lib/account/offer/launch";
 import {
   LAUNCH_COUPON_ID,
@@ -101,16 +102,6 @@ export class PriceObjectUnknown extends Error {
     this.name = "PriceObjectUnknown";
     this.keyMode = keyMode;
   }
-}
-
-/** Whether the vendor's own answer was "there is no such object". Read off
- *  the error's `code` rather than through `instanceof`: the SDK is
- *  constructed lazily behind `stripe()` and its error classes would have to
- *  be imported at module load to be compared against, while `code` is the
- *  stable, documented handle and is what a double can honestly wear. */
-export function isResourceMissing(error: unknown): boolean {
-  if (typeof error !== "object" || error === null) return false;
-  return (error as { code?: unknown }).code === "resource_missing";
 }
 
 /** What the comparison reads off a live Price. Narrower than the SDK's own
