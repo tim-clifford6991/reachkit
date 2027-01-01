@@ -296,13 +296,13 @@ describe("the transport sends only the paths the endpoint modules use (BUILD §6
   const soon = () => Date.now() + 20;
 
   const CASES: Record<(typeof APPROVED_EXPORTS)[number], { run: () => Promise<unknown>; sent: string[] }[]> = {
-    rankedKeywords: [{ run: () => dataforseo.rankedKeywords(fakeCostContext().ctx, { domain: "example.com", rows: constants.PRICE_BOOK.RANKED_FREE_ROWS, locale: US }), sent: ["POST /v3/dataforseo_labs/google/ranked_keywords/live"] }],
+    rankedKeywords: [{ run: () => dataforseo.rankedKeywords(fakeCostContext().ctx, { domain: "example.com", rows: constants.PRICE_BOOK.RANKED_RIVAL_ROWS, locale: US }), sent: ["POST /v3/dataforseo_labs/google/ranked_keywords/live"] }],
     keywordSuggestions: [{ run: () => dataforseo.keywordSuggestions(fakeCostContext().ctx, { seed: "crm", rows: constants.VENDOR.suggestionsRows, volume: { min: 0, max: 1000, maxDifficulty: 50 }, locale: US }), sent: ["POST /v3/dataforseo_labs/google/keyword_suggestions/live"] }],
     keywordOverview: [{ run: () => dataforseo.keywordOverview(fakeCostContext().ctx, { keywords: ["crm"], locale: US }), sent: ["POST /v3/dataforseo_labs/google/keyword_overview/live"] }],
     serpOrganic: [
       { run: () => dataforseo.serpOrganic(fakeCostContext().ctx, { query: "crm", mode: "live", loadAsyncAiOverview: false, locale: US, scope: SCOPE, freshnessDays: 7 }), sent: ["POST /v3/serp/google/organic/live/advanced"] },
       {
-        run: () => dataforseo.serpOrganic(fakeCostContext().ctx, { query: "crm", mode: "std", loadAsyncAiOverview: false, locale: US, scope: SCOPE, freshnessDays: 7, pollMs: 0 }),
+        run: () => dataforseo.serpOrganic(fakeCostContext().ctx, { query: "crm", mode: "std", loadAsyncAiOverview: false, locale: US, scope: SCOPE, freshnessDays: 7 }),
         sent: ["POST /v3/serp/google/organic/task_post", "GET /v3/serp/google/organic/task_get/advanced/task-id-fixture"],
       },
     ],

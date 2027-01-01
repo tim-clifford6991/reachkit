@@ -4,7 +4,7 @@ import { AI_BLOG_ENGINES, WEEK_PLAN } from "@/lib/config/constants";
 import type { MarketWeek } from "@/lib/mail/templates/ops/incident";
 import { googleRead, readingOf } from "@/lib/measure/page-reading";
 import { dbAdmin } from "@/lib/db";
-import { everyRow } from "@/lib/db/rows";
+import { everyRow, rowsOf } from "@/lib/db/rows";
 import { isTestCustomer } from "@/lib/test-customer/mark";
 import { addDays } from "./week";
 
@@ -34,11 +34,6 @@ export function visitsSite(a: { domain: string; reads: readonly { engine: string
     visits: a.pages.length === 0 ? null : [...counted].map(([source, visits]) => ({ source, visits })),
     clicks: google.length === 0 ? null : google.reduce((sum, reading) => sum + reading.clicks, 0),
   };
-}
-
-function rowsOf<T>(result: { data: T[] | null; error: { message: string } | null }, what: string): T[] {
-  if (result.error !== null) throw new Error(`readVisitsWeek: could not read ${what}: ${result.error.message}`);
-  return result.data ?? [];
 }
 
 /** The paying hosted sites' lines over the seven dates from `from`; `null` where none is hosted. A site with no live page

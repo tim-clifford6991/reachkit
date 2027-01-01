@@ -3,7 +3,6 @@
 import { readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import type { CostContext } from "../../src/lib/costs";
 import { measured, unmeasured, type Measured } from "../../src/lib/measure/measured";
 import { finishReads, unreadSearches, type FinishStore, type FinishVendor } from "../../src/lib/scan/finish-reads";
 import { readStoredReport, type StoredReport } from "../../src/lib/scan/report";
@@ -40,7 +39,7 @@ function zeroOfTwelve(): Record<string, unknown> {
   report.questions = {
     kind: "measured",
     at: PASS_AT,
-    value: KEYWORDS.map((keyword, i) => ({ id: `q${i + 1}`, text: "", search: { keyword, volume: 1000 - i }, phrasing: "model" })),
+    value: KEYWORDS.map((keyword, i) => ({ id: `q${i + 1}`, text: "", search: { keyword, volume: 1000 - i } })),
   };
   report.tier = "weekly";
   report.serps = KEYWORDS.map(() => unmeasured("undeterminable", new Date(PASS_AT), "deadline"));
@@ -73,7 +72,6 @@ function storeOf(report: Record<string, unknown>) {
     row: async () => structuredClone(row),
     homeReads: async () => [],
     siteName: async () => "Zapier",
-    rivals: async () => null,
     async writeScan(w) {
       if (w.md5 !== row.md5) return false;
       written.push(w);
@@ -105,13 +103,8 @@ function serpFor(query: string): SerpResult {
 
 function vendorOf(a: { answer?: (query: string) => Measured<SerpResult> | "throw" } = {}) {
   const asked: string[] = [];
-  const opened: string[] = [];
   const vendor: FinishVendor = {
-    async spend(scanId, body) {
-      opened.push(scanId);
-      return body({} as CostContext);
-    },
-    async read(_cost, r) {
+    async read(r) {
       asked.push(r.query);
       const answer = a.answer?.(r.query) ?? measured(serpFor(r.query), NOW);
       if (answer === "throw") throw new Error("vendor down");
@@ -119,7 +112,7 @@ function vendorOf(a: { answer?: (query: string) => Measured<SerpResult> | "throw
       return answer;
     },
   };
-  return { vendor, asked, opened };
+  return { vendor, asked };
 }
 
 const finish = (store: FinishStore, vendor: FinishVendor) => finishReads({ scanId: ZAPIER.id, now: NOW, version: "abc1234", untilMs: Infinity }, store, vendor);
@@ -131,13 +124,12 @@ it("names a paid cell with no settled failure, never one that said why it stayed
 });
 
 describe("a pass with 0 of 12 read finishes to 12 of 12", () => {
-  it("reads the twelve on the pass's ledger, merges them and scores the report", async () => {
+  it("reads the twelve, merges them and scores the report", async () => {
     const db = storeOf(zeroOfTwelve());
     const v = vendorOf();
     const result = await finish(db.store, v.vendor);
 
     expect(result).toEqual({ finished: true, asked: 12, read: 12, written: true });
-    expect(v.opened).toEqual([ZAPIER.id]);
     expect([...v.asked].sort()).toEqual([...KEYWORDS].sort());
 
     const after = readStoredReport(db.row().report) as StoredReport;
@@ -147,17 +139,6 @@ describe("a pass with 0 of 12 read finishes to 12 of 12", () => {
     expect(after.presence).not.toBeNull();
     expect(after.rivals.kind).toBe("measured");
     expect(db.written[0]).toMatchObject({ md5: md5(zeroOfTwelve()), by: "finish-reads@abc1234" });
-  });
-
-  it("reads in the town the pass was measured in", async () => {
-    const leeds = { name: "Leeds", region: "West Yorkshire", location: "Leeds,West Yorkshire,England,United Kingdom" };
-    const report = { ...zeroOfTwelve(), locale: { country: "GB", language: "en", place: leeds, placeFrom: "page_text" } };
-    const locales: unknown[] = [];
-    const v = vendorOf();
-    const vendor: FinishVendor = { ...v.vendor, read: (cost, r) => (locales.push(r.locale), v.vendor.read(cost, r)) };
-    await finish(storeOf(report).store, vendor);
-    expect(locales).toHaveLength(12);
-    for (const locale of locales) expect(locale).toEqual({ country: "GB", language: "en", place: leeds });
   });
 
   it("a report that changed under the write gets the same reads, bought once; one that keeps changing is retried", async () => {
@@ -204,21 +185,5 @@ describe("a weekly pass's searches whose queued task outlived its ceiling", () =
       expect(await finish(db.store, vendorOf().vendor)).toMatchObject({ read: 7, written: true });
       expect(db.row().status).toBe(capRefused ? "degraded" : "done");
     }
-  });
-
-  it("a page question whose task outlived the pass is read to its own depth, and one read in time stands", async () => {
-    const row = (search: string, cell: object) => ({ publicationId: search, liveUrl: `https://zapier.com/${search}`, question: { n: 13, wording: { source: "model", text: search }, search }, cell, engines: [{ engine: "ai_overview", cell }, { engine: "ai_mode", cell: { kind: "no_answer" } }], organic: null, depth: 30 });
-    const inTime = row("read", { kind: "no_answer" });
-    const pageQuestions = { measuredAt: PASS_AT, ownDomain: "zapier.com", tracked: 14, cap: 24, retired: [], rows: [row("late", { kind: "unmeasured", reason: "undeterminable" }), inTime] };
-    const db = storeOf({ ...zeroOfTwelve(), serps: KEYWORDS.map((keyword) => measured(serpFor(keyword), NOW)), pageQuestions });
-    const v = vendorOf();
-    const depths: unknown[] = [];
-    const vendor: FinishVendor = { ...v.vendor, read: (cost, r) => (depths.push([r.query, r.depth]), v.vendor.read(cost, r)) };
-    expect(await finish(db.store, vendor)).toMatchObject({ asked: 1, read: 1, written: true });
-    expect(depths).toEqual([["late", 30]]);
-    const rows = (db.row().report as { pageQuestions: { rows: unknown[] } }).pageQuestions.rows;
-    expect(rows[0]).toMatchObject({ cell: { kind: "answered", namesCustomer: true }, engines: [{ cell: { kind: "answered" } }, { cell: { kind: "no_answer" } }], organic: [{ position: 1 }, { position: 2 }, { position: 3 }] });
-    expect(rows[1]).toEqual(inTime);
-    expect(await finish(db.store, vendor)).toMatchObject({ asked: 0, written: false });
   });
 });

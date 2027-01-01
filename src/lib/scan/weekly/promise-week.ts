@@ -4,7 +4,7 @@ import { WEEK_PLAN } from "@/lib/config/constants";
 import type { MarketWeek } from "@/lib/mail/templates/ops/incident";
 import { opsEvents, type WeekResearch } from "@/lib/ops/events";
 import { dbAdmin } from "@/lib/db";
-import { everyRow } from "@/lib/db/rows";
+import { everyRow, rowsOf } from "@/lib/db/rows";
 import { becameUpdate } from "@/lib/publish/record/needs-you";
 import { isTestCustomer } from "@/lib/test-customer/mark";
 import { addDays } from "./week";
@@ -77,11 +77,6 @@ export function promiseSite(a: { domain: string; dates: readonly string[]; draft
   // A site short of researched spares or with a day uncovered: its buffer is below the margin.
   const low = supply !== null && (supply.spares < WEEK_PLAN.spares || supply.uncovered > 0);
   return { domain: a.domain, kept, days: a.dates.length, stopped, unrecorded, missed, standard: measured === 0 ? null : { met, of: measured }, supply, low };
-}
-
-function rowsOf<T>(result: { data: T[] | null; error: { message: string } | null }, what: string): T[] {
-  if (result.error !== null) throw new Error(`readPromiseWeek: could not read ${what}: ${result.error.message}`);
-  return result.data ?? [];
 }
 
 /** The paying sites' lines: the seven dates from `from`, and the supply committed on `weekStart`. `null` where no site

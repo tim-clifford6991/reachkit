@@ -27,5 +27,5 @@ export async function alertStillSecuring(row: DestinationRecord, found: HealthRe
   if (await boxMayRun(row.site_id)) return;
   const { reportIncident, tellOnce } = await import("@/lib/mail/ops");
   const host = row.hostname;
-  await tellOnce("address/securing", row.id, () => reportIncident({ occasion: "address-securing", host }), first.at.slice(0, 10));
+  await tellOnce("address/securing", row.id, (event) => reportIncident({ occasion: "address-securing", host }, undefined, event), first.at.slice(0, 10));
 }

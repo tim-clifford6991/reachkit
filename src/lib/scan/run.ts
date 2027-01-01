@@ -6,18 +6,16 @@
 // A ceiling gives back what was measured: sections start `unmeasured / not_attempted` and fill as stages complete, never a 0 nobody measured.
 // Degradation never throws: a callee that raises becomes `undeterminable` at its stage. A pass `failed` only where it produced no report.
 import { captureInBackground } from "@/lib/analytics";
-import { CAPS } from "@/lib/config/constants";
 import type { CostContext } from "@/lib/costs";
-import type { Locale } from "@/lib/locale/locales";
 import { readStoredLocale } from "@/lib/locale/site";
 import { withScanBounds, withStoredPassSpend } from "./ceilings";
 import { parseDomain } from "./domain";
 import { oneScan, readScanReport, type StoppedReason, type StoredReport, type Tier } from "./report";
-import { emitEnding, type StageName } from "./stages";
+import type { StageName } from "./stages";
 import { storeCurrentReport, type ScanStatus } from "./store";
 import { passParameters, type PassTier } from "./pass/tier";
 import { freshSections } from "./pass/sections";
-import { adoptClaimedRow, claimPassRow } from "./pass/row";
+import { adoptClaimedRow } from "./pass/row";
 import { runStages } from "./pass/sequence";
 import { composeReport, score } from "./pass/compose";
 import { proofStore, provenForPass } from "@/lib/market/footprint";
@@ -29,25 +27,22 @@ export { claimOnboardingPass } from "./pass/row";
 
 export interface RunScanArgs {
   domain: string;
-  siteId?: string;
+  siteId: string;
   tier: PassTier;
   /** A site's first weekly pass (`passParameters` names its differences): setup's, and each *Measure again*. */
   first?: boolean;
   /** The row this pass writes to, where the caller claimed one: the weekly `(site_id, week_start)` row is the once-a-week guarantee,
-   *  so the report goes into it rather than a second row. Absent, the pass generates its own id. */
+   *  so the report goes into it rather than a second row. Absent on a first pass, which adopts its site's claimed row. */
   scanId?: string;
   /** The category the founder confirmed (`sites.category`): the market's seed ahead of the inferred one, its words joining
    *  the relevance guard's support set. Absent, the pass seeds from the profile. */
   category?: string;
-  /** The site's stored country and language from setup: every vendor read is made in it. Absent, the pass reads it from the address and home page. */
-  locale?: Locale;
   /** The founder's *Measure again now* also asks the tracked buyer prompts, so no founder waits for Monday to see a mention rate. */
   asksTrackedPrompts?: boolean;
   /** "Missing values omit the row, never repeat last week": the start of this pass's period (a weekly pass's site-local Monday).
    *  The site's documents, ranked rows and SERPs are served from cache only where read since, so every factor carries this pass's date. */
   measuredSince?: Date;
-  /** Called as each stage is entered: `stages.ts`'s bus is in-process only, so a reader in another process (the onboarding progress screen)
-   *  needs this durable write. Awaited, so stages are never reported out of order; a throw would stop the pass, so the caller swallows its own failures. */
+  /** Called as each stage is entered, the durable write the onboarding progress screen reads. Awaited, so stages are never reported out of order; a throw would stop the pass, so the caller swallows its own failures. */
   onStage?: (stage: StageName) => void | Promise<void>;
   /** The report of a pass the vendor refused for credit is stored `failed`, in the one write, so no reader ever sees it measured. */
   failsWhenFundsRefused?: true;
@@ -70,11 +65,7 @@ export async function runScan(a: RunScanArgs): Promise<{ scanId: string; status:
   let scanId: string;
   let priorCents = 0;
   if (parameters.adoptsClaim) {
-    const claimed = await adoptClaimedRow({
-      tier,
-      ...(a.scanId === undefined ? {} : { scanId: a.scanId }),
-      ...(a.siteId === undefined ? {} : { siteId: a.siteId }),
-    });
+    const claimed = await adoptClaimedRow({ tier, siteId: a.siteId });
     if (claimed === null) {
       logPass({ scanId: "", tier, stoppedReason: "failed", status: "failed", because: "no_claimed_slot" });
       return { scanId: "", status: "failed" };
@@ -82,31 +73,22 @@ export async function runScan(a: RunScanArgs): Promise<{ scanId: string; status:
     scanId = claimed.id;
     const carried = Number(claimed.costCents ?? 0);
     priorCents = Number.isFinite(carried) ? carried : 0;
-  } else if (a.scanId !== undefined) {
-    scanId = a.scanId;
-    // A weekly row taken back after a failure keeps the week's one budget; a fresh row reads 0.
-    priorCents = await readSpentCents(scanId);
   } else {
-    scanId = crypto.randomUUID();
-    const { claimed } = await claimPassRow({
-      scanId,
-      domain,
-      tier,
-      ...(a.siteId === undefined ? {} : { siteId: a.siteId }),
-    });
-    if (!claimed) throw new Error(`runScan: the scan row ${scanId} already exists`);
+    // A weekly pass writes to the row its week claimed; one taken back after a failure keeps the week's one budget, and a fresh row reads 0.
+    if (a.scanId === undefined) throw new Error("runScan: a weekly pass needs the row its week claimed");
+    scanId = a.scanId;
+    priorCents = await readSpentCents(scanId);
   }
 
   // The test customer is measured by nobody: its scan is one our own site already has.
-  if (isTestCustomer(domain)) return (await import("@/lib/test-customer/stored")).storedScan({ scanId, domain, tier, ...(a.siteId === undefined ? {} : { siteId: a.siteId }), ...(a.onStage === undefined ? {} : { onStage: a.onStage }) });
+  if (isTestCustomer(domain)) return (await import("@/lib/test-customer/stored")).storedScan({ scanId, domain, tier, siteId: a.siteId, ...(a.onStage === undefined ? {} : { onStage: a.onStage }) });
 
   // One of the product events, as the pass begins: not awaited, since no analytics vendor gets a second of the pass. The subject is hashed in the seam.
   captureInBackground("scan_started", { subject: domain, tier });
 
   // 2. The pass. `sections` lives out here so a ceiling that discards the body's return still gives back what was measured; `spend` holds the context.
   // A paying site is measured in its stored country and language; one with none is read in stage one and stored there.
-  const storedLocale =
-    a.locale ?? (a.siteId === undefined ? null : await readStoredLocale(a.siteId).catch(() => null));
+  const storedLocale = await readStoredLocale(a.siteId).catch(() => null);
 
   const sections = freshSections(startedAt);
   const spend = { cents: 0, degraded: false, fundsRefused: false };
@@ -130,7 +112,7 @@ export async function runScan(a: RunScanArgs): Promise<{ scanId: string; status:
           parameters,
           sections,
           startedAt,
-          ...(a.siteId === undefined ? {} : { siteId: a.siteId }),
+          siteId: a.siteId,
           ...(a.onStage === undefined ? {} : { onStage: a.onStage }),
           ...(a.category === undefined ? {} : { category: a.category }),
           ...(storedLocale === null ? {} : { locale: storedLocale }),
@@ -151,7 +133,7 @@ export async function runScan(a: RunScanArgs): Promise<{ scanId: string; status:
   // From here the report is being composed, so a stage still in flight writes nothing more; set after the bounds settle so late answers are in.
   // The card and the score's AI input are one read: a SERP read that nothing scored is counted here, since scoring buys nothing.
   if (sections.aiAnswers === null && sections.serps.some((serp) => serp.kind !== "unmeasured")) {
-    score({ domain, sections, parameters });
+    score({ domain, sections });
   }
   sections.sealed = true;
   const measuredUnder = sections.concludedCategory ?? a.category;
@@ -165,25 +147,18 @@ export async function runScan(a: RunScanArgs): Promise<{ scanId: string; status:
     startedAt,
   });
   // Stored once per pass, before the card that is sized by it.
-  const proven = await provenForPass(await proofStore(), { ...(a.siteId === undefined ? {} : { siteId: a.siteId }), report: composed.report, market: sections.market }).catch(() => undefined);
+  const proven = await provenForPass(await proofStore(), { siteId: a.siteId, report: composed.report, market: sections.market }).catch(() => undefined);
   if (proven !== undefined) composed.report.proven = proven;
-  // The ending is published after the row is stored, never before: it makes the browser resolve the address again, and before the store
-  // that races the write. The `finally` ends the stream even when the store raises, and then says there is no report.
   // Kept with the pass so its late reads can tell a pass a cap held back from one whose reads were only still out.
   composed.report.capRefused = spend.degraded;
-  let stored: { scanId: string; status: ScanStatus } | undefined;
-  try {
-    stored = await storeCurrentReport({
-      report: composed.report,
-      ...(a.siteId === undefined ? {} : { siteId: a.siteId }),
-      drivers: composed.drivers,
-      degraded: spend.degraded || composed.sectionMissing,
-      ...(a.failsWhenFundsRefused === true && spend.fundsRefused ? { failed: true } : {}),
-      costCents: spend.cents,
-    });
-  } finally {
-    await emitEnding(scanId, stored === undefined || stored.status === "failed" ? { kind: "no_report", stoppedReason: "failed" } : ending);
-  }
+  const stored = await storeCurrentReport({
+    report: composed.report,
+    siteId: a.siteId,
+    drivers: composed.drivers,
+    degraded: spend.degraded || composed.sectionMissing,
+    ...(a.failsWhenFundsRefused === true && spend.fundsRefused ? { failed: true } : {}),
+    costCents: spend.cents,
+  });
 
   logPass({
     scanId,
@@ -206,7 +181,7 @@ export async function runScan(a: RunScanArgs): Promise<{ scanId: string; status:
 
   // 4. A pass that found too little market tells the owner at once where its parameters say `immediate`; `digest` waits for Monday.
   // Imported at the call; `reportIncident` never throws.
-  if (composed.marketTooSmall && a.siteId !== undefined && parameters.marketTooSmallAlert === "immediate") {
+  if (composed.marketTooSmall && parameters.marketTooSmallAlert === "immediate") {
     const { reportIncident } = await import("@/lib/mail/ops");
     await reportIncident({ occasion: "market-too-small", tier });
   }
@@ -236,11 +211,12 @@ export async function spendOnStoredReport(
   );
 }
 
-/** What one scan row has spent: an unreadable total is not a zero. */
+/** What one scan row has spent: an unreadable total is not a zero, so the pass does not start on one. */
 async function readSpentCents(scanId: string): Promise<number> {
   const row = await oneScan<{ cost_cents: number | string | null }>("cost_cents", "id", scanId);
   const spent = Number(row?.cost_cents);
-  return Number.isFinite(spent) ? spent : CAPS.FREE_C;
+  if (!Number.isFinite(spent)) throw new Error(`runScan: could not read what ${scanId} has spent`);
+  return spent;
 }
 
 function logPass(fields: {

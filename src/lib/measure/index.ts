@@ -58,7 +58,7 @@ export interface MeasurePorts {
   readRobots: (origin: string) => Promise<RobotsPolicy | { ok: false; reason: string }>;
   rankedKeywords: (
     c: CostContext,
-    a: { domain: string; rows: 50 | 100 | 300; locale: Locale; listing?: boolean; onFailure?: (failure: VendorFailure) => void }
+    a: { domain: string; rows: 100 | 300; locale: Locale; listing?: boolean; onFailure?: (failure: VendorFailure) => void }
   ) => Promise<Measured<RankedResult>>;
   /** The vendor's rendered read (SPEC §6), asked once for a home page whose plain read was a
    * bot-protection page (SPEC §2). Absent, it is not asked. */

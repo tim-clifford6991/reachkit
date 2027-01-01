@@ -79,7 +79,7 @@ function fakeCost(opts: { capped?: boolean } = {}): CostContext & { ledgered: Le
   let inFlight = 0;
   const context = {
     ledgered,
-    cap: "FREE",
+    cap: "WEEK",
     async recordFetch<P>(call: { source: string; cacheKey: string; costCents: number; run: () => Promise<P> }) {
       if (inFlight > 0) throw new Error("recordFetch was called concurrently");
       inFlight++;

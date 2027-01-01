@@ -1,14 +1,12 @@
 // BUILD §6.2 — aiMode and llmScraper: the paid battery's two AI-answer engines
 // The ChatGPT scraper has no live variant, so its type admits none.
-// Paid battery only (§6.2/§6.3): no type tells a free `CostContext` from a paid one, so each reads `c.cap` and under `FREE`
-// returns `unmeasured / not_attempted` without reaching the vendor (§6.5: caps degrade, never throw).
 // `CACHE_WINDOWS_D.aiBattery` is six days, not seven, because the weekly trigger can land early and must not get last week's answer.
 // The key carries whose purchase it is (`CacheScope`), so customers sharing a search do not share a bill.
 // No answer is the vendor's zero-result `[]`, never cached (§6.4), and surfaces as `answered: false`.
 import type { CostContext } from "@/lib/costs";
 import { AI_FAN_OUTS_MAX, AI_RETRIEVED_MAX, CACHE_WINDOWS_D, PRICE_BOOK } from "@/lib/config/constants";
 import type { Locale } from "@/lib/locale/locales";
-import { mapMeasured, unmeasured, type Measured } from "@/lib/measure/measured";
+import { mapMeasured, type Measured } from "@/lib/measure/measured";
 import {
   asArray,
   asString,
@@ -131,10 +129,6 @@ function adoptOf(paths: EndpointPaths, untilMs?: number) {
   return { read: (taskId: string, until: number) => collectTask(paths, taskId, until), ...(untilMs === undefined ? {} : { untilMs }) };
 }
 
-function paidOnly<T>(c: CostContext, at: Date): Measured<T> | undefined {
-  return c.cap === "FREE" ? unmeasured<T>("not_attempted", at) : undefined;
-}
-
 export async function aiMode(
   c: CostContext,
   a: {
@@ -162,8 +156,6 @@ export async function aiMode(
     abortMs?: number;
   }
 ): Promise<Measured<AiAnswer>> {
-  const refused = paidOnly<AiAnswer>(c, new Date());
-  if (refused) return refused;
   let reused = false;
   const cacheKey = `${a.query}|${placeCacheKey(a.locale)}|${scopeKey(a.scope)}${runKey(a.run, a.asOf)}`;
   const rows = await ledgered<AiAnswer>(c, {
@@ -195,8 +187,6 @@ export async function llmScraper(
   c: CostContext,
   a: { query: string; mode: "std"; scope: CacheScope; locale: Locale; onFailure?: OnVendorFailure; untilMs?: number; run?: number; asOf?: string }
 ): Promise<Measured<AiAnswer>> {
-  const refused = paidOnly<AiAnswer>(c, new Date());
-  if (refused) return refused;
   const rows = await ledgered<AiAnswer>(c, {
     source: AI_ANSWER_SOURCES.chatgpt,
     cacheKey: `${a.query}|${localeCacheKey(a.locale)}|${scopeKey(a.scope)}${runKey(a.run, a.asOf)}`,

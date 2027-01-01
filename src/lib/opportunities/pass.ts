@@ -4,7 +4,7 @@ import { SUPPLY_SHORT_BELOW } from "@/lib/config/constants";
 import type { CostContext } from "@/lib/costs";
 import { siteLocale } from "@/lib/locale/site";
 import { recordOpsEvent } from "@/lib/ops/events";
-import { FREE_SCAN_POLICY_VERSION } from "@/lib/scan/ceilings";
+import { SCAN_POLICY_VERSION } from "@/lib/scan/ceilings";
 import { storedRivalRows } from "@/lib/vendors/dataforseo/labs";
 import type { StoredReport } from "@/lib/scan/report";
 import { deriveOpportunities, type DeriveInput } from "./derive";
@@ -25,7 +25,7 @@ export const rankedCountsOf = (report: StoredReport): RankedCounts => rankedCoun
 /** SPEC §6 *Where topics come from*: each competitor's ranked rows its sizing cached, 0¢; a miss reads as nothing read. */
 export const cachedRivalRows = (siteId: string) => async (domains: readonly string[]): Promise<NonNullable<DeriveInput["rivalRows"]>> => {
   const locale = await siteLocale(siteId);
-  const read = await Promise.all([...new Set(domains)].map(async (domain) => [domain, await storedRivalRows({ domain, locale, policyVersion: FREE_SCAN_POLICY_VERSION })] as const));
+  const read = await Promise.all([...new Set(domains)].map(async (domain) => [domain, await storedRivalRows({ domain, locale, policyVersion: SCAN_POLICY_VERSION })] as const));
   return new Map(read.flatMap(([domain, rows]) => (rows === null ? [] : [[domain, rows] as const])));
 };
 

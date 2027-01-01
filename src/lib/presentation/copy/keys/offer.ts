@@ -120,7 +120,7 @@ export const OFFER_COPY = Object.freeze({
   "pricing.faq.sites.a": "Each plan covers one website and up to {weekPages} new pages a week.",
   "mail.offer.price": "{price} a month, not {listPrice}, if you start by {endsOn}",
   "mail.offer.plain": "{price} a month, everything included",
-  // The launch's three deadline mails; `{endsAt}` is `mail.deadline.endsAt`.
+  // The launch's two deadline mails; `{endsAt}` is `mail.deadline.endsAt`.
   "mail.deadline.endsAt": "{endsOn}, 23:59 UTC",
   // The inbox line of the three-days and last-day mails.
   "mail.deadline.preheader": "Ends {endsAt}.",

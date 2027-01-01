@@ -3,14 +3,10 @@
 // is an argument.
 import { BATTERY } from "@/lib/config/constants";
 
-/** Where a rival in the set came from. */
-export type RivalOrigin = "suggested" | "typed";
-
 export interface Rival {
   /** The registrable domain, canonicalised by the caller before it got here — so "already in the
    * set however it is typed" is a plain equality on this field. */
   readonly domain: string;
-  readonly origin: RivalOrigin;
 }
 
 export type RivalSet = readonly Rival[];
@@ -48,7 +44,6 @@ export function addRival(
   set: RivalSet,
   a: {
     domain: string | null;
-    origin: RivalOrigin;
     ownDomain: string | null;
     resolves: boolean;
   }
@@ -64,7 +59,7 @@ export function addRival(
   if (!a.resolves) return { ok: false, because: "does_not_resolve" };
   if (set.length >= BATTERY.COMPETITORS_MAX) return { ok: false, because: "set_full" };
 
-  return { ok: true, set: Object.freeze([...set, Object.freeze({ domain, origin: a.origin })]) };
+  return { ok: true, set: Object.freeze([...set, Object.freeze({ domain })]) };
 }
 
 /** Removes one rival by its canonical domain. A domain that is not in the

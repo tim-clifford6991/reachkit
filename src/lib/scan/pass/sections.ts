@@ -1,23 +1,17 @@
 // src/lib/scan/pass/sections.ts — what a pass accumulates, the stage arguments, and the helpers every stage shares.
-import { ownOf } from "@/lib/host";
-import { AI_READER_AGENTS } from "@/lib/config/constants";
-import { understandBusiness } from "@/lib/business/understanding";
 import type { CostContext } from "@/lib/costs";
-import type { CoherenceVerdict } from "@/lib/market/coherence/check";
-import { EMPTY_STORED_MARKET, type MarketConclusion } from "@/lib/market/infer/types";
+import type { MarketConclusion } from "@/lib/market/infer/types";
 import type { BatteryAnswers } from "@/lib/market/questions/matrix";
 import type { PageQuestionCandidate } from "@/lib/market/questions/tracked";
 import { marketSetOf, type MarketSet, type NeedRows, type SuggestionRow } from "@/lib/market/questions/market-set";
-import type { Question } from "@/lib/market/questions/phrase";
+import type { Question } from "@/lib/market/questions/template";
 import type { Profile } from "@/lib/market/questions/profile";
 import type { SelectedSearch } from "@/lib/market/questions/select";
 import { poolFrom, type PoolRow } from "@/lib/market/questions/widen";
 import type { RivalCandidate } from "@/lib/market/rivals/derive";
-import { ownPresenceBySearch, type PresenceCard } from "@/lib/market/rivals/presence";
+import type { PresenceCard } from "@/lib/market/rivals/presence";
 import type { RivalSize } from "@/lib/market/rivals/size";
-import type { MarketSerp } from "@/lib/market/views";
 import { DEFAULT_LOCALE, type Locale } from "@/lib/locale/locales";
-import type { PlaceFrom } from "@/lib/locale/place";
 import type { DomainMeasurement } from "@/lib/measure";
 import { measured, unmeasured, type Measured } from "@/lib/measure/measured";
 import type { CacheScope, RankedRow, SerpResult } from "@/lib/vendors/dataforseo/types";
@@ -25,11 +19,10 @@ import type { Bounds } from "../ceilings";
 import type { CanonicalDomain } from "../domain";
 import type { ThinFootprint } from "../search-footprint";
 import type { PageQuestionsSection, RetiredPageQuestion, AiAnswersSection, MarketPromptAnswer, PromptsSection, Tier } from "../report";
-import { blockedAgentsOf, categoryOf } from "../sections";
 import { proofOf, type Proof } from "@/lib/opportunities/winnability/bars";
 import type { CrawlReading } from "@/lib/site-issues/checks";
 import type { CrawledPage } from "@/lib/site-profile/crawl-page";
-import type { StageSummary, StageName } from "../stages";
+import type { StageName } from "../stages";
 import type { TierParameters } from "./tier";
 
 // ── The sections a pass accumulates ─────────────────────────────────────
@@ -42,8 +35,6 @@ export interface Sections {
   /** Why that listing named no market, where it did not: the pass then
    *  guesses none, and the report keeps the reason. */
   marketThin: ThinFootprint | null;
-  /** Which evidence named the town the pass measured in; `null` where a conclusion settled the place. */
-  placeFrom: PlaceFrom | null;
   marketRows: Measured<readonly SuggestionRow[]>;
   /** The rows of the buyer's needs, which no selection reads. */
   needRows: readonly NeedRows[];
@@ -66,7 +57,7 @@ export interface Sections {
   /** The site's name as an AI answer is read for it (`promptSiteName`), from this pass's profile; `null` until built, then the domain's label is read. */
   siteName: string | null;
   rivals: Measured<RivalCandidate[]>;
-  /** §6.6's sizing, where the tier says so: the customer's rivals (`checking_your_presence`), then this pass's own top-ten domains (`scoring`).
+  /** §6.6's sizing: the customer's rivals (`checking_your_presence`), then this pass's own top-ten domains (`scoring`).
    *  A pass that read neither keeps `freshSections`' arm, never a zero, which would satisfy every winnability bar.
    *  One entry per domain; a fresh measurement replaces a carried-forward one. */
   rivalSizes: Measured<RivalSize[]>;
@@ -77,7 +68,6 @@ export interface Sections {
   sources: readonly string[];
   aiAnswers: AiAnswersSection | null;
   presence: PresenceCard | null;
-  coherence: CoherenceVerdict;
   /** The site profile's one crawl, as SPEC §9's checks read it. `null` until
    *  the crawl has run — and after a crawl that raised, which the checks
    *  report as not run rather than as a site with no issues. */
@@ -112,7 +102,6 @@ export function freshSections(at: Date): Sections {
     profile: unmeasured("not_attempted", at),
     marketFrom: null,
     marketThin: null,
-    placeFrom: null,
     marketRows: unmeasured("not_attempted", at),
     needRows: [],
     selected: [],
@@ -133,7 +122,6 @@ export function freshSections(at: Date): Sections {
     sources: [],
     aiAnswers: null,
     presence: null,
-    coherence: { verdict: "unjudgeable", measuredCount: 0 },
     siteCrawl: null,
     pagesRead: null,
     concludedCategory: undefined,
@@ -187,14 +175,14 @@ export interface StageArgs {
   parameters: TierParameters;
   sections: Sections;
   /** Whose site this pass measures. */
-  siteId?: string;
+  siteId: string;
   /** The pass's own start, so a stage that needs a date before the home
    *  document has been read has one that is not `new Date()`. */
   startedAt: Date;
   onStage?: (stage: StageName) => void | Promise<void>;
   /** `RunScanArgs.category`, carried to the market stage. */
   category?: string;
-  /** `RunScanArgs.locale`. Stages read `localeOfPass`, never this. */
+  /** The site's stored locale. Stages read `localeOfPass`, never this. */
   locale?: Locale;
   /** `RunScanArgs.asksTrackedPrompts`. */
   asksTrackedPrompts?: boolean;
@@ -230,10 +218,9 @@ export function poolOf(sections: Sections): PoolRow[] {
   return poolFrom({ own: sections.measurement?.ownRankedRows ?? [], rivals });
 }
 
-/** Whose purchase this pass's vendor calls are: a pass buys for its site, else for the domain. Never shared, since cost is stated per customer.
- *  Derived from `siteId` rather than passed in, so there is no second value to disagree. */
+/** Whose purchase this pass's vendor calls are: its site's. Never shared, since cost is stated per customer. */
 export function cacheScope(a: StageArgs): CacheScope {
-  return a.siteId === undefined ? { domain: a.domain } : { site: a.siteId };
+  return { site: a.siteId };
 }
 
 /** The tier's SERP window, narrowed to the pass's own period: a weekly pass's AI input is never a SERP bought before its week. */
@@ -253,11 +240,6 @@ export function serpAbortFor(pass: Bounds, parameters: TierParameters): number {
   return Math.max(1, Math.min(parameters.serpAbortMs, pass.remainingMs()));
 }
 
-/** How this tier's Google organic reads are queued. */
-export function queueOf(parameters: TierParameters): { priority?: "high"; pollMs: number } {
-  return { ...(parameters.serpPriority === "high" ? { priority: parameters.serpPriority } : {}), pollMs: parameters.serpPollMs };
-}
-
 /** The battery nobody bought: both engines on the arm that says we did not
  *  get to them. It is what a ceiling leaves behind — never a `zero`, which would claim the
  *  engines were asked and said nothing. */
@@ -266,7 +248,7 @@ export function noBattery(at: Date): BatteryAnswers {
 }
 
 /** The market the report records, from what the pass has read so far: where questions were chosen from the ranked pool instead,
- *  the market is that pool and says the suggestions were not read. */
+ *  the market is that pool. */
 export function marketOf(s: Sections, at: Date): Measured<MarketSet> {
   if (s.profile.kind === "unmeasured") {
     // Where the site's listing in search named no market, the record says which way it fell short.
@@ -276,56 +258,10 @@ export function marketOf(s: Sections, at: Date): Measured<MarketSet> {
   return { kind: s.marketRows.kind, value: marketSetOf({ profile: s.profile.value, suggestions: s.marketRows.value, pool: poolOf(s), needs: s.needRows }), at };
 }
 
-// Google's own reader heads the pinned list, so the name is never written twice.
-const [GOOGLE_READER] = AI_READER_AGENTS;
-
-/** What a finished stage tells the waiting screen, copied from what the
- *  pass already holds; a field it does not hold yet is left out. */
-export function summaryAt(stage: StageName, a: Pick<StageArgs, "domain" | "sections" | "startedAt" | "locale">): StageSummary {
-  const s = a.sections;
-  const summary: { -readonly [K in keyof StageSummary]: StageSummary[K] } = {};
-  // The crawl runs beside the later stages, so its count rides on whichever exit follows it.
-  const pages = s.siteCrawl?.pages.length ?? 0;
-  if (pages > 0) summary.pagesRead = pages;
-  const robots = s.measurement?.robots;
-  if (stage === "reading_access_rules" && robots !== undefined && robots.kind !== "unmeasured") {
-    const blocked = blockedAgentsOf(robots);
-    summary.readers = { google: blocked.includes(GOOGLE_READER) ? "out" : "in", ai: blocked.length > 0 ? "out" : "in" };
-  }
-  if (stage === "reading_your_market") {
-    const market = marketOf(s, a.startedAt);
-    const category = categoryOf(market);
-    if (category !== null) summary.category = category;
-    if (market.kind !== "unmeasured") {
-      // The report's own reading, so the screen and the report name the same buyer and town.
-      const read = understandBusiness({
-        domain: a.domain,
-        profile: market.value.profile,
-        locale: localeOfPass(a),
-        market: s.market === null ? null : { ...EMPTY_STORED_MARKET, current: s.market },
-        edits: { buyers: s.founderBuyer },
-      });
-      if (read.kind !== null) summary.kind = read.kind;
-      const buyer = read.buyers[0];
-      if (buyer !== undefined) summary.buyer = buyer;
-      if (read.where.place !== null) summary.place = read.where.place.name;
-      else if (read.where.reach === "national" || read.where.reach === "international") {
-        summary.reach = read.where.reach;
-        summary.country = read.where.country;
-      }
-    }
-  }
-  if (stage === "asking_the_twelve") {
-    const searches = ownPresenceBySearch({ serps: s.serps as readonly Measured<MarketSerp>[], selected: s.selected, ownDomain: ownOf({ domain: a.domain, answersAt: s.measurement?.answersAt }) });
-    summary.searches = searches.map((search) => ({ words: search.keyword, onPageOne: search.present }));
-  }
-  return summary;
-}
-
 function marketFromPool(s: Sections, at: Date): Measured<MarketSet> {
   const rows = s.marketRows;
   if (s.profile.kind === "unmeasured" || rows.kind !== "unmeasured") throw new Error("marketFromPool: a profile and unread suggestions only");
   const pool = poolOf(s);
   if (pool.length === 0 || s.selected.length === 0) return unmeasured(rows.reason, at);
-  return measured({ ...marketSetOf({ profile: s.profile.value, suggestions: [], pool, needs: s.needRows }), suggestionsUnread: rows.reason }, at);
+  return measured(marketSetOf({ profile: s.profile.value, suggestions: [], pool, needs: s.needRows }), at);
 }

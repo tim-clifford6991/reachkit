@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fakeDb, type DbQuery } from "../run/harness";
-import { PRICE_BOOK } from "../../../src/lib/config/constants";
+import { PRICE_BOOK, VENDOR } from "../../../src/lib/config/constants";
 import { briefAnswer, toolUseMessage } from "../../llm/fixtures";
 import { asQueue, pollTheQueueAtOnce, type SeenRequest } from "../../vendors/harness";
 import type { FetchOutcome, RobotsPolicy } from "../../../src/lib/egress/types";
@@ -78,19 +78,12 @@ vi.mock("@anthropic-ai/sdk", () => {
         const input = request.messages[0]?.content ?? "";
         const answer = scripted?.(input);
         if (answer === undefined) throw new Error("blocked-site-market: a model call with no scripted answer");
-        return toolUseMessage(answer, 900, 220, input.includes('"keywords"') ? "question-phrasing" : "brief");
+        return toolUseMessage(answer, 900, 220, "brief");
       },
     };
   }
   return { default: ScriptedAnthropic };
 });
-
-/** The phrasing as a double, for the cases that are not about the wording. */
-function echoPhrasing(input: string): unknown | undefined {
-  if (!input.includes('"keywords"')) return undefined;
-  const asked = JSON.parse(input) as { keywords: { id: string; keyword: string }[] };
-  return { questions: asked.keywords.map((row) => ({ id: row.id, text: `What is the best ${row.keyword}?` })) };
-}
 
 // ── DataForSEO ──────────────────────────────────────────────────────────
 
@@ -133,7 +126,7 @@ function answerQuery(query: DbQuery): unknown[] | null {
   if (query.table === "domain_blocks" || query.table === "fetches") return [];
   if (query.table !== "scans") return null;
   const columns = new Map(query.filters);
-  if (columns.has("id")) return [{ id: scanId, status: "running", stopped_reason: null, stage_events: [] }];
+  if (columns.has("id")) return [{ id: scanId, status: "running", stopped_reason: null }];
   return [];
 }
 
@@ -148,7 +141,7 @@ beforeEach(() => {
   scanId = `1387138${pass % 10}-1387-4387-8387-13871387138${Math.floor(pass / 10)}`;
   db.answer = answerQuery;
   db.singles.set("scans", { id: scanId });
-  pollTheQueueAtOnce(2000);
+  pollTheQueueAtOnce(VENDOR.stdQueuePollIntervalS * 1000);
   const answer = asQueue(vendor);
   let index = 0;
   vi.stubGlobal(
@@ -197,7 +190,7 @@ describe("a paying site whose home was not read never stores a guessed market (S
     // The row the paid pass adopts, claimed before it.
     db.answer = (query) =>
       query.table === "scans" && query.verb === "select" && new Map(query.filters).get("site_id") === "site-1797"
-        ? [{ id: scanId, fromIncompleteRescan: false }]
+        ? [{ id: scanId, cost_cents: 0 }]
         : query.table === "sites"
           ? [{ id: "site-1797", domain, category: null, competitors: [], tracked_prompts: null, market: null, country: null, language: null }] : answerQuery(query);
     const { runScan } = await import("../../../src/lib/scan/run");
@@ -265,7 +258,7 @@ describe("a paying site whose home was not read never stores a guessed market (S
 
   it("a paying protected .com whose listing reads as the United Kingdom is measured again there before anything else is bought (R11)", async () => {
     served = PROTECTED["sage.com"] as Served;
-    scripted = (input) => echoPhrasing(input) ?? (input.includes('"evidence"') ? briefAnswer(TRADES_PROFILE) : undefined);
+    scripted = (input) => input.includes('"evidence"') ? briefAnswer(TRADES_PROFILE) : undefined;
     const { written } = await paidPass("sage.com", widened(listingFixture("local-service-trades-directory")), true, tradesMarket);
 
     // One extra ranked read, in the listing's country, and every purchase after it there too.

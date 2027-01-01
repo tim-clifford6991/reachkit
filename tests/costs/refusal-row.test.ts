@@ -57,7 +57,7 @@ function fetchInserts(): Record<string, unknown>[] {
 }
 
 async function inContext<T>(body: Parameters<typeof withCostContext<T>>[1]): Promise<T> {
-  return withCostContext({ scanId: "scan-479", cap: "FREE", policyVersion: 1, rollUp: "none" }, body);
+  return withCostContext({ scanId: "scan-479", cap: "FIRST_PAGE", policyVersion: 1, rollUp: "none" }, body);
 }
 
 beforeEach(() => {

@@ -417,14 +417,13 @@ export async function recheckRivals(a: {
   at: Date;
 }): Promise<{ changed: boolean; added: readonly RivalConclusion[]; dropped: readonly string[] }> {
   const none = { changed: false, added: [], dropped: [] };
-  const [{ readSiteMarket, writeSiteMarket }, { inferRivals }, { settleRivals }, { seenByDomain }, { withoutCategoryBrands, withoutCategoryNames }, { ownKeywords }] =
+  const [{ readSiteMarket, writeSiteMarket }, { inferRivals }, { settleRivals }, { seenByDomain }, { withoutCategoryNames }] =
     await Promise.all([
       import("@/lib/market/infer/stored"),
       import("@/lib/market/infer/infer"),
       import("@/lib/market/infer/stability"),
       import("@/lib/market/infer/presence"),
       import("@/lib/market/rivals/category-name"),
-      import("@/lib/market/infer/demand"),
     ]);
   // A pass its ceiling stopped did not finish reading its market: its few answers are no measure of who competes in it.
   if (a.report.stoppedReason === "time_ceiling") {
@@ -437,11 +436,7 @@ export async function recheckRivals(a: {
 
   const siteName = await storedName(a.domain);
   const locale = await siteLocale(a.siteId);
-  // A volume an earlier pass read under the category's own words is no product's, and is not carried into this read.
-  const demand = withoutCategoryBrands(market.demand, market, {
-    own: ownKeywords({ domain: a.domain, siteName }),
-    language: locale.language,
-  });
+  const { demand } = market;
   // A conclusion reached, with or without the model, is the month's re-check.
   const checkedAt = a.at.toISOString();
   // A founder's own rivals stand. Their brand volumes are still read, since a comparison is derived only for a searched name, never under the category's words.

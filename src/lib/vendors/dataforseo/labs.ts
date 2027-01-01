@@ -1,7 +1,6 @@
 // BUILD §6.3 — DataForSEO Labs: rankedKeywords, keywordSuggestions, keywordOverview
-// Labs is live-only at the vendor, so none takes a `mode`. The row count sets both the price (§6.1) and the §6.4 window:
-// a free scan's 50 rows 7d, a paid pass's own 300 and a rival's 100 30d. Suggestions take 30d.
-// Per-rival `ranked_keywords` on the free path is on the never-list (§6.4); that is the caller's tier logic.
+// Labs is live-only at the vendor, so none takes a `mode`. The row count sets the price (§6.1): a site's own 300 or a rival's 100,
+// both read monthly, since Search Console holds the week's places. Suggestions take 30d.
 import type { CostContext } from "@/lib/costs";
 import { readCache } from "@/lib/costs/cache";
 import { CACHE_WINDOWS_D, PRICE_BOOK, VENDOR } from "@/lib/config/constants";
@@ -16,25 +15,7 @@ const RANKED_SOURCE = "dataforseo_labs/google/ranked_keywords";
 const rankedKey = (domain: string, rows: RankedRows, locale: Locale, listing: boolean): string =>
   `${domain}|${rows}|${localeCacheKey(locale)}|p${VENDOR.rankedPayloadVersion}|etv${listing ? "|listing" : ""}`;
 
-export type RankedRows = typeof PRICE_BOOK.RANKED_FREE_ROWS | typeof PRICE_BOOK.RANKED_RIVAL_ROWS | typeof PRICE_BOOK.RANKED_PAID_ROWS;
-
-/** Row count → the price-book pin that prices it. The three admitted
- *  counts are the three pinned rows; there is no formula and no fourth. */
-function rankedCostCents(rows: RankedRows): number {
-  switch (rows) {
-    case PRICE_BOOK.RANKED_FREE_ROWS:
-      return PRICE_BOOK.RANKED_FREE_COST_C;
-    case PRICE_BOOK.RANKED_RIVAL_ROWS:
-      return PRICE_BOOK.RANKED_RIVAL_COST_C;
-    case PRICE_BOOK.RANKED_PAID_ROWS:
-      return PRICE_BOOK.RANKED_PAID_COST_C;
-  }
-}
-
-/** Row count → §6.4 window: a paid pass reads its own rows monthly, as a rival's, since Search Console holds the week's places. */
-function rankedFreshnessDays(rows: RankedRows): number {
-  return rows === PRICE_BOOK.RANKED_FREE_ROWS ? CACHE_WINDOWS_D.own : CACHE_WINDOWS_D.rival;
-}
+export type RankedRows = typeof PRICE_BOOK.RANKED_RIVAL_ROWS | typeof PRICE_BOOK.RANKED_PAID_ROWS;
 
 /**
  * The rows, and the vendor's `total_count` beside them: every search the target ranks for, whatever `limit` bought.
@@ -145,10 +126,10 @@ export async function rankedKeywords(
     // `rankedPayloadVersion` keeps bare-array entries from reading as `{ rows, total }` with no rows;
     // `|etv` keeps unordered rows from serving as a domain's top keywords.
     cacheKey: rankedKey(a.domain, a.rows, a.locale, listing),
-    freshnessDays: rankedFreshnessDays(a.rows),
-    costCents: rankedCostCents(a.rows),
+    freshnessDays: CACHE_WINDOWS_D.rival,
+    costCents: a.rows === PRICE_BOOK.RANKED_RIVAL_ROWS ? PRICE_BOOK.RANKED_RIVAL_COST_C : PRICE_BOOK.RANKED_PAID_COST_C,
     // A domain the database does not hold keeps that answer for its window, so no week and no retried step buys it again.
-    ...(a.rows === PRICE_BOOK.RANKED_FREE_ROWS ? {} : { emptyHolds: true as const }),
+    emptyHolds: true,
     fetch: () =>
       callEndpoint({ live: `${LABS}/ranked_keywords/live` }, "live", a.locale, {
         target: a.domain,

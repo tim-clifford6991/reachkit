@@ -190,7 +190,6 @@ export function parseStoredMarket(value: unknown, named?: string | null): Stored
     ...(str(value.confirmedAt) === null ? {} : { confirmedAt: str(value.confirmedAt)! }),
     ...(homepageOf(value) === null ? {} : { homepage: homepageOf(value)! }),
     lastChange: changeOf(value.lastChange),
-    ...(isRecord(value.withdrawn) ? { withdrawn: value.withdrawn } : {}),
   };
 }
 
@@ -223,7 +222,8 @@ function siteMarketOf(row: Pick<Database["public"]["Tables"]["sites"]["Row"], "d
   return { domain, category: sameName(row.category, "") ? null : row.category, country, language, competitors: domainsOf(row.competitors), stored: parseStoredMarket(row.market, row.category) };
 }
 
-function domainsOf(competitors: unknown): string[] {
+/** `sites.competitors` as the domains it names, in the customer's order, each once; a value that is no list reads as none. */
+export function domainsOf(competitors: unknown): string[] {
   return [...new Set(strings(competitors).flatMap((entry) => registrableDomain(entry) ?? []))];
 }
 

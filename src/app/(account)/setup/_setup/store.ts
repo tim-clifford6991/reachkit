@@ -132,15 +132,14 @@ async function writeLocale(siteId: string, a: { domain: string; asked: string | 
   if (locale !== null) await writeSiteLocale(siteId, locale);
 }
 
-/** The market and competitors the site's own report found, for a site that holds none: the first pass concludes them again.
- *  A market corrected on the free report is the founder's, and stands. */
+/** The market and competitors the site's own report found, for a site that holds none: the first pass concludes them again. */
 async function adoptReport(siteId: string, domain: string): Promise<void> {
   const site = await readSiteMarket(siteId);
   if (site === null || site.category !== null) return;
   const report = await (await import("./provider")).readReportFor(domain);
   if (report === null || report.category === null) return;
   await writeSiteMarket(siteId, {
-    stored: { ...site.stored, categoryOverridden: report.corrected },
+    stored: site.stored,
     category: report.category,
     ...(site.competitors.length > 0 ? {} : { competitors: report.rivals.slice(0, BATTERY.COMPETITORS_MAX) }),
   });

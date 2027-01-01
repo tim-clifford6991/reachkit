@@ -28,7 +28,8 @@ function facts(weeks: readonly (readonly (readonly AnswerMark[])[])[]): AnswersF
   return {
     weeks: weeks.map((week, w) => ({
       weekStart: new Date(AT.getTime() - (weeks.length - 1 - w) * 7 * 86_400_000),
-      questions: week.map((marks, i) => question(i + 1, marks)),
+      questions: [],
+      pageQuestions: week.map((marks, i) => question(i + 1, marks)),
     })),
     measuredAt: AT,
   };
@@ -41,15 +42,15 @@ describe("the grid", () => {
         [["links_to_you", "no_answer", "no_answer"]],
         [["names_others", "no_answer", "no_answer"], ["links_to_you", "no_answer", "no_answer"]],
       ]));
-    expect(model.questions.map((q) => q.n)).toEqual([1, 2]);
-    expect(model.questions[0]?.marks[0]).toBe("names_others");
+    expect(model.pageQuestions.map((q) => q.n)).toEqual([1, 2]);
+    expect(model.pageQuestions[0]?.marks[0]).toBe("names_others");
   });
 
   it("states no rank position and no sentiment, because it holds neither", () => {
     // SPEC §4, 2026-09-20: "'AI rank position' and sentiment are never
     // shown." A field that does not exist cannot be rendered by mistake.
     const model = assembleAnswers(facts([[["links_to_you", "no_answer", "no_answer"]]]));
-    const members = Object.keys(model.questions[0] ?? {});
+    const members = Object.keys(model.pageQuestions[0] ?? {});
     expect(members).not.toContain("position");
     expect(members).not.toContain("rank");
     expect(members).not.toContain("sentiment");

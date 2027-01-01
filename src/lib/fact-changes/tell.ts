@@ -8,7 +8,7 @@ export async function tellEnding({ siteId, ...told }: Told & { siteId: string })
   try {
     // Imported at the call, so a step with nothing to tell loads no mail.
     const { reportIncident, tellOnce } = await import("@/lib/mail/ops");
-    return await tellOnce(`facts/price-${told.cause}`, siteId, () => reportIncident({ occasion: "price-ending", ...told }), told.day);
+    return await tellOnce(`facts/price-${told.cause}`, siteId, (event) => reportIncident({ occasion: "price-ending", ...told }, undefined, event), told.day);
   } catch (error) {
     console.warn(JSON.stringify({ event: "price_ending_not_told", siteId, error: error instanceof Error ? error.message : String(error) }));
     return false;

@@ -6,7 +6,7 @@
 // No cost figure is ever rendered to a customer: this is for the owner's mail only.
 import { BILLED_DRIFT } from "@/lib/config/constants";
 import { dbAdmin } from "@/lib/db";
-import { everyRow } from "@/lib/db/rows";
+import { everyRow, rowsOf } from "@/lib/db/rows";
 import { isTestCustomer } from "@/lib/test-customer/mark";
 import { SERP_SOURCES } from "../health-record";
 import { addDays, DAY_MS } from "./week";
@@ -147,16 +147,6 @@ export function costWeek(a: {
     serp: a.serp === undefined || a.serp === null || a.serp.reads === 0 ? null : a.serp,
     drift: drifting.length === 0 ? null : { over: BILLED_DRIFT, sources: drifting },
   };
-}
-
-interface QueryResult<T> {
-  data: T[] | null;
-  error: { message: string } | null;
-}
-
-function rowsOf<T>(result: QueryResult<T>, what: string): T[] {
-  if (result.error) throw new Error(`readCostWeek: could not read ${what}: ${result.error.message}`);
-  return result.data ?? [];
 }
 
 /** What the ledger holds since `since`, or `null` where it cannot say. */

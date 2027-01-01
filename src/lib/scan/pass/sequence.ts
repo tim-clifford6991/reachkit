@@ -3,8 +3,8 @@ import { promptSiteName } from "@/lib/market/prompts/names";
 import { writeSiteLocale } from "@/lib/locale/site";
 import type { RecordPage } from "@/lib/site-profile/own-record";
 import { measureDomain } from "@/lib/measure";
-import { enterStage, exitStage, type StageName } from "../stages";
-import { attempt, failed, type StageArgs, summaryAt } from "./sections";
+import { logStage, type StageName } from "../stages";
+import { attempt, failed, type StageArgs } from "./sections";
 import { readSiteLocale } from "./place";
 import { readMarket } from "./market";
 import { sizeSerpRivals, sizeTrackedRivals } from "./rivals";
@@ -29,26 +29,22 @@ interface SiteCrawl {
   reading: Promise<void>;
 }
 
-/** Nothing ends a stage early: a paid pass's ceilings are read between calls. */
-const never = (): boolean => false;
-
 async function stagesOf(a: StageArgs, crawl: SiteCrawl): Promise<void> {
   const { scanId, bounds, cost, domain, sections } = a;
 
-  /** Entry, recorded on the scan's own log and reported to the optional
-   *  durable hook, in that order and never one without the other. */
+  /** Entry, logged and reported to the optional durable hook, in that order. */
   const enter = async (stage: StageName): Promise<void> => {
-    await enterStage(scanId, stage);
+    logStage(scanId, stage, false);
     await a.onStage?.(stage);
   };
-  const exit = (stage: StageName): Promise<void> => exitStage(scanId, stage, summaryAt(stage, a));
+  const exit = (stage: StageName): void => logStage(scanId, stage, true);
 
   if (bounds.stopNow() !== null) return;
   await enter("reading_your_site");
   // A business with no website is read from its own record; one that cannot be read ends the stage, and nothing is fetched in its place.
   let record: RecordPage | null = null;
   const measurement = await attempt("reading_your_site", async () => {
-    if (a.siteId !== undefined) record = await (await import("@/lib/site-profile/own-record")).recordAsSite(cost, { siteId: a.siteId, domain });
+    record = await (await import("@/lib/site-profile/own-record")).recordAsSite(cost, { siteId: a.siteId, domain });
     return measureDomain(
       cost,
       {
@@ -56,15 +52,15 @@ async function stagesOf(a: StageArgs, crawl: SiteCrawl): Promise<void> {
         at: a.startedAt,
         ...(a.locale === undefined ? {} : { locale: a.locale }),
         ...(a.sinceDays === undefined ? {} : { ownWindowDays: a.sinceDays }),
-        ...(a.siteId === undefined ? {} : { listingDecides: true }),
+        listingDecides: true,
       },
       (record as RecordPage | null)?.ports
     );
   });
   if (!failed(measurement)) sections.measurement = measurement;
-  await exit("reading_your_site");
+  exit("reading_your_site");
   const siteLocale = failed(measurement) || measurement.homeRefusal !== null ? null : readSiteLocale(measurement);
-  if (siteLocale !== null && a.siteId !== undefined && a.locale === undefined) {
+  if (siteLocale !== null && a.locale === undefined) {
     // The reading is the site's from here on; a failed write costs nothing this pass, and the next pass reads the site again.
     await writeSiteLocale(a.siteId, siteLocale, domain).catch((error: unknown) =>
       console.log(
@@ -123,26 +119,26 @@ async function stagesOf(a: StageArgs, crawl: SiteCrawl): Promise<void> {
   // waits for nothing, so it has nothing to spend its budget on.
   if (bounds.stopNow() !== null) return;
   await enter("reading_access_rules");
-  await exit("reading_access_rules");
+  exit("reading_access_rules");
 
   if (bounds.stopNow() !== null) return;
   await enter("reading_your_market");
-  await readMarket(a, never);
-  await exit("reading_your_market");
+  await readMarket(a);
+  exit("reading_your_market");
 
   if (bounds.stopNow() !== null) return;
   await enter("checking_your_presence");
   await sizeTrackedRivals(a);
-  await exit("checking_your_presence");
+  exit("checking_your_presence");
 
   if (bounds.stopNow() !== null) return;
   await enter("asking_the_twelve");
   // Beside the twelve, not after them: a standard-queue ask costs its wait however many are queued, so asking together costs no time.
-  await Promise.all([askTheTwelve(a), askThePageQuestions(a, never), askTheMarketPrompts(a), askTheTrackedPrompts(a)]);
-  await exit("asking_the_twelve");
+  await Promise.all([askTheTwelve(a), askThePageQuestions(a), askTheMarketPrompts(a), askTheTrackedPrompts(a)]);
+  exit("asking_the_twelve");
 
   // Scoring buys nothing and is synchronous (§6.6's "zero extra cost"), so it is not raced. Its one purchase, `sizeSerpRivals`, is here because the twelve's
-  // top tens first exist now; it runs only where `sizesRivals` says so. A ceiling met during the asks still scores what they bought; only the purchase is skipped.
+  // top tens first exist now. A ceiling met during the asks still scores what they bought; only the purchase is skipped.
   if (bounds.stopNow() !== null) {
     await crawl.reading;
     score(a);
@@ -151,5 +147,5 @@ async function stagesOf(a: StageArgs, crawl: SiteCrawl): Promise<void> {
   await enter("scoring");
   await Promise.all([sizeSerpRivals(a), crawl.reading]);
   score(a);
-  await exit("scoring");
+  exit("scoring");
 }

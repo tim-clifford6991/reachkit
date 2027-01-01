@@ -10,7 +10,6 @@ import { foldSerps, outcomeOf, type InputOutcome, type ScanInput } from "@/lib/m
 import type { OnPageFacts } from "@/lib/measure/parse";
 import type { Drivers } from "@/lib/measure/score";
 import { verdictOf, type Verdict } from "@/lib/measure/verdict";
-import type { CoherenceVerdict } from "@/lib/market/coherence/check";
 import type { RivalSizeBand } from "@/lib/market/rivals/band";
 import type { RivalCandidate } from "@/lib/market/rivals/derive";
 import { brandOf } from "@/lib/market/questions/select";
@@ -60,7 +59,6 @@ export interface RescoreReport extends Pick<
   | "sources"
   | "rivals"
   | "presence"
-  | "coherence"
   | "siteIssues"
   | "measuredCategory"
   | "marketPrompts"
@@ -118,7 +116,6 @@ export interface RescoredMembers {
   rivals: Measured<RivalCandidate[]>;
   sources: readonly string[];
   presence: PresenceCard | null;
-  coherence: CoherenceVerdict;
   aiAnswers: RescoreAnswers | null;
 }
 
@@ -156,7 +153,6 @@ function membersOf(r: RescoreReport): RescoredMembers {
     rivals: r.rivals,
     sources: r.sources,
     presence: r.presence,
-    coherence: r.coherence,
     aiAnswers: r.aiAnswers,
   };
 }
@@ -167,9 +163,9 @@ function cardsAfter(
   r: RescoreReport,
   scan: Pick<RescoreScan, "siteName" | "answers">,
   kept: string[]
-): Pick<RescoredMembers, "rivals" | "sources" | "presence" | "coherence" | "aiAnswers"> {
+): Pick<RescoredMembers, "rivals" | "sources" | "presence" | "aiAnswers"> {
   if (r.presence === null || r.questions.kind === "unmeasured") {
-    return { rivals: r.rivals, sources: r.sources, presence: r.presence, coherence: r.coherence, aiAnswers: r.aiAnswers };
+    return { rivals: r.rivals, sources: r.sources, presence: r.presence, aiAnswers: r.aiAnswers };
   }
   const cards = cardsOf({
     serps: r.serps,
@@ -207,7 +203,6 @@ function cardsAfter(
     rivals: r.rivals.kind === "unmeasured" ? r.rivals : measured(cards.rivals, r.rivals.at),
     sources: cards.sources,
     presence: cards.presence,
-    coherence: cards.coherence,
     aiAnswers,
   };
 }
@@ -434,7 +429,7 @@ function changesOf(before: RescoredMembers, after: RescoredMembers): ReportChang
   const put = (path: readonly (string | number)[], from: unknown, to: unknown): void => {
     if (!same(from, to)) changes.push({ path, value: to });
   };
-  for (const key of ["verdict", "complete", "onPage", "siteIssues", "rivals", "sources", "presence", "coherence"] as const) {
+  for (const key of ["verdict", "complete", "onPage", "siteIssues", "rivals", "sources", "presence"] as const) {
     put([key], before[key], after[key]);
   }
   const was = before.aiAnswers;

@@ -62,7 +62,7 @@ export async function namesDue(now: Date): Promise<readonly string[]> {
 }
 
 function tell(n: HeldName, because: Extract<OpsIncident, { occasion: "name-renewal" }>["because"]): Promise<boolean> {
-  return tellOnce("name-renewal", `${n.name}/${because}`, () => reportIncident({ occasion: "name-renewal", name: n.name, expires: n.expires, because }));
+  return tellOnce("name-renewal", `${n.name}/${because}`, (event) => reportIncident({ occasion: "name-renewal", name: n.name, expires: n.expires, because }, undefined, event));
 }
 
 /** One name's night. In its last week we are told whatever stopped it, a read that failed included. */

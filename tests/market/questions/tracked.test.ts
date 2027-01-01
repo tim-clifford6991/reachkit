@@ -260,15 +260,5 @@ describe("issue #919 — the arithmetic is pure", () => {
     const candidates = pages(3);
     // A negative or absurd `selected` cannot make the cap bigger.
     expect(trackedQuestions({ selected: -5, candidates, misses: NO_MISSES, now: NOW }).tracked).toBe(3);
-    // A cap of zero asks no page question and retires none.
-    const none = trackedQuestions({ selected: 0, candidates, misses: NO_MISSES, now: NOW, max: 0 });
-    expect(none.asked).toEqual([]);
-    expect(none.retired).toEqual([]);
-    expect(none.waiting).toHaveLength(3);
-    // A retirement window below one week would retire every page on its
-    // first pass; the floor is one.
-    expect(
-      trackedQuestions({ selected: 0, candidates, misses: NO_MISSES, now: NOW, retireAfter: 0 }).retired
-    ).toEqual([]);
   });
 });

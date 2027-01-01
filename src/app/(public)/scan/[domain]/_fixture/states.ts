@@ -8,7 +8,7 @@ import { AI_READER_AGENTS } from "@/lib/config/constants";
 import { measured, measuredZero } from "@/lib/measure/measured";
 import { fromStored } from "@/lib/presentation/generated";
 import type { CanonicalDomain } from "@/lib/scan/domain";
-import type { Question } from "@/lib/market/questions/phrase";
+import type { Question } from "@/lib/market/questions/template";
 import type { AnswerCell, EngineCell, StoredQuestion, StoredReport } from "@/lib/scan/report";
 import type { AddressState } from "../_address/state";
 
@@ -104,7 +104,6 @@ const MEASURED_QUESTIONS: Question[] = QUESTION_WORDING.map((text, index) => ({
   id: `q${index + 1}`,
   text,
   search: { keyword: SEARCHES[index]!, volume: VOLUMES[index]!, intent: "solution", score: 1, rank: index + 1 },
-  phrasing: "model",
 }));
 
 function serpFor(index: number): StoredReport["serps"][number] {
@@ -128,7 +127,6 @@ const FIXTURE_RECORD = {
   tier: "free",
   complete: true,
   stoppedReason: "complete",
-  fromIncompleteRescan: false,
   market: { kind: "unmeasured", reason: "not_attempted", at: MEASURED_AT },
   questions: { kind: "unmeasured", reason: "not_attempted", at: MEASURED_AT },
   serps: [],
@@ -140,8 +138,6 @@ const FIXTURE_RECORD = {
   onPage: { kind: "unmeasured", reason: "not_attempted", at: MEASURED_AT },
   robots: { kind: "unmeasured", reason: "not_attempted", at: MEASURED_AT },
   siteIssues: null,
-  coherence: { verdict: "unjudgeable", measuredCount: 0 },
-  correctionState: "none",
   // The category a pass measured under. The fixture pass was handed none.
   measuredCategory: null,
 } as const satisfies Pick<
@@ -152,7 +148,6 @@ const FIXTURE_RECORD = {
   | "tier"
   | "complete"
   | "stoppedReason"
-  | "fromIncompleteRescan"
   | "market"
   | "questions"
   | "serps"
@@ -164,8 +159,6 @@ const FIXTURE_RECORD = {
   | "onPage"
   | "robots"
   | "siteIssues"
-  | "coherence"
-  | "correctionState"
   | "measuredCategory"
 >;
 
@@ -189,8 +182,6 @@ export const FIXTURE_REPORT: StoredReport = {
   // S2). The record's own arm above is `unmeasured`, which draws a report with no category at all —
   // a real state, kept for the degraded fixture, and the wrong one for the complete report the
   // owner reviews.
-  //
-  // `totalVolume` is here because `MarketSet` declares it, and no surface renders it.
   market: measured(
     {
       profile: {
@@ -205,7 +196,6 @@ export const FIXTURE_REPORT: StoredReport = {
         brandTokens: ["example"],
       },
       suggestions: SEARCHES.map((keyword, index) => ({ keyword, volume: 8100 - index * 600 })),
-      totalVolume: 12400,
     },
     MEASURED_AT
   ),
@@ -388,7 +378,6 @@ export const FIXTURE_COLD_START_REPORT: StoredReport = {
         brandTokens: ["example"],
       },
       suggestions: COLD_SEARCHES.map((keyword, index) => ({ keyword, volume: 2400 - index * 150 })),
-      totalVolume: 9800,
     },
     MEASURED_AT
   ),

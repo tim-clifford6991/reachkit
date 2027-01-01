@@ -106,9 +106,8 @@ export function envelope(result: unknown): unknown {
   return { tasks: [{ id: "task-fixture", status_code: 20000, status_message: "Ok.", result: [result] }] };
 }
 
-/** Anthropic's SDK client for a scan: the brief of the site, the
- *  question phrasing (as the vendor answers under a forced tool, issue
- *  512) and the week's judgement. Every input is recorded in `calls`. */
+/** Anthropic's SDK client for a scan: the brief of the site and
+ *  the week's judgement (as the vendor answers under a forced tool). Every input is recorded in `calls`. */
 export function anthropicForScan(a: { profile: Parameters<typeof import("../llm/fixtures").briefAnswer>[0]; calls: string[] }) {
   class FakeAnthropic {
     messages = {
@@ -122,13 +121,7 @@ export function anthropicForScan(a: { profile: Parameters<typeof import("../llm/
         if (task?.startsWith("You judge Google searches")) return toolUseMessage({ searches: searches!.map((search) => ({ search, verdict: "on_market" })) }, 900, 220, "market-searches");
         // The week's judgement keeps every topic it is shown, in the order shown.
         if (topics !== undefined) return toolUseMessage({ order: topics.map(({ i }) => i), pages: [], repeats: [], not_ours: [], missing: [] }, 900, 220, "topic-judge");
-        const keywords = (JSON.parse(input) as { keywords: { id: string; keyword: string }[] }).keywords;
-        return toolUseMessage(
-          { questions: keywords.map((row) => ({ id: row.id, text: `What's the best ${row.keyword}?` })) },
-          900,
-          220,
-          "question-phrasing"
-        );
+        throw new Error("journey: a model call with no scripted answer");
       },
     };
   }

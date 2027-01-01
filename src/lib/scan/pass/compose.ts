@@ -18,7 +18,7 @@ import { assembleReport } from "../store";
 import { marketOf, type Sections, type StageArgs } from "./sections";
 import { reportLocale } from "./place";
 
-export function score(a: Pick<StageArgs, "domain" | "sections" | "parameters">): void {
+export function score(a: Pick<StageArgs, "domain" | "sections">): void {
   const { domain, sections } = a;
   const own = ownOf({ domain, answersAt: sections.measurement?.answersAt });
   const serps = sections.serps as readonly Measured<MarketSerp>[];
@@ -36,7 +36,7 @@ export function score(a: Pick<StageArgs, "domain" | "sections" | "parameters">):
     },
     siteName: sections.siteName,
     town: sections.measurement?.locale.place?.name,
-    coverage: a.parameters.asyncAiOverview ? "async_included" : "cached_only",
+    coverage: "async_included",
   });
   sections.rivals = measured(cards.rivals, sections.questions.at);
   sections.sources = cards.sources;
@@ -61,8 +61,6 @@ export function score(a: Pick<StageArgs, "domain" | "sections" | "parameters">):
     town: sections.measurement?.locale.place?.name,
     measuredAt: sections.questions.at,
   });
-
-  sections.coherence = cards.coherence;
 }
 
 // ── Composition ─────────────────────────────────────────────────────────
@@ -118,7 +116,6 @@ export function composeReport(a: {
     domain: a.domain,
     tier: a.tier,
     stoppedReason: a.stoppedReason,
-    fromIncompleteRescan: false,
     verdict,
     blockedAgents: blockedAgentsOf(robots),
     aiAnswers: s.aiAnswers,
@@ -140,8 +137,6 @@ export function composeReport(a: {
     onPage,
     robots,
     siteIssues: checkSite({ crawl: s.siteCrawl, robots, blockedAgents: blockedAgentsOf(robots) }),
-    coherence: s.coherence,
-    correctionState: "none",
     // The category the pass was handed, so a category change and its clearing are visible; `null` where it seeded from the profile.
     measuredCategory: a.category ?? null,
     marketPrompts: s.marketPrompts,
@@ -153,7 +148,7 @@ export function composeReport(a: {
   const report: StoredReport = {
     ...assembled,
     ...(m?.answersAt === undefined ? {} : { answersAt: m.answersAt }),
-    ...(measuredIn === null ? {} : { locale: s.placeFrom === null ? measuredIn : { ...measuredIn, placeFrom: s.placeFrom } }),
+    ...(measuredIn === null ? {} : { locale: measuredIn }),
     ...(statedPlace === null ? {} : { statedPlace }),
     ...(s.marketFrom === null || market.kind === "unmeasured" ? {} : { marketFrom: s.marketFrom }),
   };

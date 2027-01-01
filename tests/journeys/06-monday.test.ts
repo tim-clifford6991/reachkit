@@ -287,10 +287,9 @@ interface ScanRow {
   tier: string;
   week_start: string | null;
   status: string;
+  cost_cents: number;
   report: unknown;
-  /** #181's stamp: when the digest for this site-week was accepted by the
-   *  send seam. Null until it was — including for a send the seam refused,
-   *  which is what leaves the week open for the next tick. */
+  /** When the digest for this site-week was accepted; null leaves the week open for the next tick. */
   digest_sent_at?: string | null;
 }
 
@@ -338,6 +337,7 @@ function answerQuery(query: DbQuery): unknown[] | typeof UNIQUE_VIOLATION | null
       week_start: (values.week_start as string | null) ?? null,
       digest_sent_at: (values.digest_sent_at as string | null) ?? null,
       status: String(values.status ?? "running"),
+      cost_cents: 0,
       report: null,
     });
     return [{ id: values.id }];
@@ -719,7 +719,7 @@ describe("Monday: the week is re-measured, judged, and told (JN-005)", () => {
 
   it("the digest is told once", async () => {
     // Through the sender the tick calls: the row `claimWeek` writes, with no report, reads back as a partial week, which still sends.
-    scans.push({ id: "scan-told", site_id: SITE_ID, tier: "weekly", week_start: "2026-08-31", status: "done", report: null, digest_sent_at: null });
+    scans.push({ id: "scan-told", site_id: SITE_ID, tier: "weekly", week_start: "2026-08-31", status: "done", cost_cents: 0, report: null, digest_sent_at: null });
 
     // The digest's lines are written, so the mail composes: the vendor is handed it once, and the week is stamped so the next tick does not tell it again.
     for (const key of DIGEST_KEYS) expect(COPY[key].trim(), key).not.toBe("");

@@ -135,7 +135,7 @@ export async function recordOwnPage(
 async function tellNotStored(url: string): Promise<void> {
   try {
     const { tellOnce, tellOwner } = await import("@/lib/mail/ops/incident");
-    await tellOnce("page-not-stored", url, () => tellOwner("page-not-stored", [url.replace(/^https?:\/\//, "")]));
+    await tellOnce("page-not-stored", url, (event) => tellOwner("page-not-stored", [url.replace(/^https?:\/\//, "")], undefined, event));
   } catch (failure) {
     console.warn(JSON.stringify({ event: "page_not_stored_untold", url, detail: String(failure) }));
   }

@@ -1,7 +1,6 @@
-// The rivals, both cards and the coherence verdict, counted over SERPs a pass already holds. One function for a pass's last stage and the re-score of a stored report,
+// The rivals and both cards, counted over SERPs a pass already holds. One function for a pass's last stage and the re-score of a stored report,
 // so a re-scored report says what a new pass over the same SERPs would.
 import type { Own } from "@/lib/host";
-import { checkCoherence, type CoherenceVerdict } from "@/lib/market/coherence/check";
 import { buildAiAnswersCard, type AiAnswersCard, type BatteryAnswers } from "@/lib/market/questions/matrix";
 import type { RivalSizeBand } from "@/lib/market/rivals/band";
 import { deriveRivals, type RivalCandidate } from "@/lib/market/rivals/derive";
@@ -56,7 +55,6 @@ export interface Cards {
   sources: string[];
   presence: PresenceCard;
   card: AiAnswersCard;
-  coherence: CoherenceVerdict;
 }
 
 export function cardsOf(a: {
@@ -108,6 +106,5 @@ export function cardsOf(a: {
       town: a.town,
       coverage: a.coverage,
     }),
-    coherence: checkCoherence({ serps: readSerps, measuredCount: readSerps.length }),
   };
 }

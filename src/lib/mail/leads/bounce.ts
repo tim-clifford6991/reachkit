@@ -62,7 +62,7 @@ export async function tellOwnerIfPaying(email: string, cause: Stop["cause"] | "s
     const domains = await payingDomainsOf(address);
     if (domains.length === 0) return;
     const once = `${address}/${cause}`;
-    await tellOnce("mail/stopped", once, () => reportIncident({ occasion: "mail-stopped", domains, cause }, once), EVER);
+    await tellOnce("mail/stopped", once, (event) => reportIncident({ occasion: "mail-stopped", domains, cause }, once, event), EVER);
   } catch {
     // A failed alert is logged and does not make the vendor redeliver.
     console.warn(JSON.stringify({ event: "mail_webhook", outcome: "owner-alert-failed" }));

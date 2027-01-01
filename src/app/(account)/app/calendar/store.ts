@@ -26,7 +26,7 @@
 // **A planned page speaks its search.** Its `title` is the search it targets; a written page's own
 // title replaces it, labelled. Its `askedAs` is `templateQuestion`, the deterministic question
 // form, which is code and not copy.
-import { templateQuestion } from "@/lib/market/questions/phrase";
+import { templateQuestion } from "@/lib/market/questions/template";
 import { unmeasured, type Measured } from "@/lib/measure/measured";
 import { cache } from "react";
 import {

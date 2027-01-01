@@ -169,7 +169,7 @@ export async function finishWeekly(a: WeeklyPass, claim: WeeklyClaim, measured: 
 /** One digest line per attempt: the claim on its scan row makes a retried or re-delivered step tell nothing more. Never throws. */
 async function tellWeekFailed(claim: WeeklyClaim, reason: "failed" | "market_unanswered"): Promise<void> {
   const { reportIncident, tellOnce } = await import("@/lib/mail/ops");
-  await tellOnce("weekly-failed", claim.scanId, () => reportIncident({ occasion: "weekly-failed", weekStart: claim.weekStart, reason }), claim.weekStart);
+  await tellOnce("weekly-failed", claim.scanId, (event) => reportIncident({ occasion: "weekly-failed", weekStart: claim.weekStart, reason }, undefined, event), claim.weekStart);
 }
 
 /** No re-check has concluded yet in the site-local month the week starts in. */

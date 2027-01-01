@@ -369,22 +369,7 @@ export const OWN_DOCUMENT_MAX_BYTES = 6_000_000 as const;     // BUILD §6.4
  *  brings it back. */
 export const REPORT_REMOVED_STATUS = 410 as const;
 
-/** A pass's seconds and cents per stage.
- *  The market's row holds the brief, a second where the first was lost, and a keyword read asked twice; the twelve go out at once and are waited for past their row. */
-export const STAGE_BUDGETS = Object.freeze({
-  reading_your_site: Object.freeze({ seconds: 10, cents: 2.0 }),
-  reading_access_rules: Object.freeze({ seconds: 1, cents: 0 }),
-  reading_your_market: Object.freeze({ seconds: 22, cents: 5.0 }),
-  checking_your_presence: Object.freeze({ seconds: 1, cents: 0 }),
-  asking_the_twelve: Object.freeze({ seconds: 5, cents: 5.0 }),
-  scoring: Object.freeze({ seconds: 1, cents: 0 }),
-});
-
-/** The most the phrasing call can bill, rounded up: two attempts at Haiku's price, 2 × 700 tokens out (0.70¢) and
- *  2 × ~1,420 in (~0.28¢, estimated for twelve 80-character searches in the longest locale), ~0.98¢. */
-export const PHRASING_RESERVE_C = 1.0;
-
-/** All twelve at once: a paid question is three calls and waves of four overrun an invocation's ceiling; queued free reads would start late waves after the scan's time.
+/** All twelve at once: a paid question is three calls and waves of four overrun an invocation's ceiling.
  *  The cap is still checked against every reservation in flight. */
 export const PAID_SERP_FANOUT = 12;
 
