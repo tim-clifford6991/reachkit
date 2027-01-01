@@ -55,32 +55,30 @@ Pinned numbers live in `src/lib/config/constants/`. Each section states the outc
 | Only what it does today | warn | Public pages state only what the product does today, and describe autopilot: a page goes live on its own, and the customer may edit or stop it first. | owner, 2026-10-10 |
 | Every old address answers | warn | Every address an earlier ReachKit published answers again: 301 to today's page, or 410. A customer's hosted page is never moved by it. | owner, 2026-10-15 |
 
-**Done when** `Example.com`, `https://www.example.com/pricing` and `EXAMPLE.COM` hit the same report. `/pricing` states the price of a checkout started now and has one checkout control (owner, 2026-12-24). The landing footer has `/privacy`, `/terms` and `/imprint`.
+**Done when** At `/scan/{domain}`, `Example.com` and `EXAMPLE.COM` open the same report. `/pricing` states the price of a checkout started now and has one checkout control (owner, 2026-12-24). The landing footer has `/privacy`, `/terms` and `/imprint`.
 
 ## §2 Free scan
 
-**User gets** The free first page, with no account; scans made before keep their report. Named stages with elapsed times (no spinner, % or countdown). A permanent public report, the site's newest free scan (customers' scans are private): score, band, limiting factor, a first page, linked by mail on request, the missing searches and the price first; then AI-answers card, Google-search card, technical issues (§9), DIY method.
+**User gets** The free first page, with no account; no visitor starts a scan. A report made before stays at its address (customers' scans are private): score, band, limiting factor, the missing searches and the price first; then AI-answers card, Google-search card, technical issues (§9), DIY method.
 
 | name | block/warn | outcome protected | ruling |
 |---|---|---|---|
-| Cost and time | warn | A free pass costs at most 12¢, runs at most 50 s and outlives the HTTP response; its site profile reads up to 20 pages. | owner, 2026-12-07 |
 | A first page from a website | warn | One question its pages leave open, from its facts and proof, in their language (English, German or we say so), at most 45¢ with retries; or we ask. No page failing a check is given. | owner, 2026-12-27 |
 | The free first page | warn | Open to any visitor; a page asked for always works. A website, stored at once, then an address: one page each, two new a network a day, more kept for later. An address that had its page is sent to its mailbox, never shown it. An address is shown to its giver alone. The owner may make one for a contact: no address, no mail, a link. Data goes after 12 months, 30 days with no address, never while its account exists. | owner, 2026-12-28; 2026-12-29 |
-| Repeat and cool-down | warn | A domain rescanned in 7 days gets its stored report. A failed free pass cools down 24 h unless our time limit cut it off. The market may be corrected once in 7 days from cached answers. A site's domain gets no free scan, retry or correction. `/scans` rebuilds when a report changes. | owner R1, 2026-12-09; 2026-12-21 |
-| Free scan bounds | warn | Per IP, corrections and retries too: 5 an hour, 20 a UTC day, 1 running. A day: 3 a domain, 200 in all; FAQ tool 3 a network, 10 in all. The press refuses with the wait. Takedowns (`domain_blocks`) show a removal line, then 410; no free page. | owner, 2026-12-09; 2026-12-29 |
-| Fail closed | warn | An unreadable bound, day's spend or takedown list refuses the scan and logs it; the list also bars retry or correction. | owner, 2026-09-16 |
-| A thin market is reported as it is | warn | A scan widens its search for buyer searches inside its cap; fewer than four are reported as they are. | owner, 2026-09-17 |
-| Retry this part | warn | A card a ceiling cut off shows a dash, a line per unmeasured part and "Scan This Part Again": that part, singly, in the 12¢ cap and free bounds, never leaving less on the report. | owner, 2026-09-22 |
+| Old reports are only read | warn | A report made before opens as it was and offers the free first page. Nothing rescans, retries or corrects it; a part not measured shows a dash and its line. `/scans` rebuilds when a report changes. | owner, 2026-12-31 |
+| Tool bounds and takedowns | warn | A day: FAQ tool 3 a network, 10 in all. Takedowns (`domain_blocks`) show a removal line, then 410; no free page. | owner, 2026-12-09; 2026-12-29 |
+| Fail closed | warn | An unreadable bound, day's spend or takedown list refuses the free page and logs it. | owner, 2026-09-16 |
+| A thin market is reported as it is | warn | A weekly scan widens its search for buyer searches inside its cap; fewer than four are reported as they are. | owner, 2026-09-17 |
 | Measurement line | warn | Every report with a figure says in one always-visible line where Google was searched; a reused answer carries its own date. | owner, 2026-09-22 |
 | A site that cannot be read | warn | An unreadable home page, an error page or a bot-protection page is never read as the site: no score, competitors or invented number, one line saying why. Where protection or a slow home kept the reader off, the market is read from the site's Google listing and the report says so. A protection's name is never the site's name. | owner, 2026-10-10 |
 | A placeholder names nothing | warn | An empty, `unknown` or bracketed value is no category, name or profile field; a reading with nothing left says *Not read yet*. | owner, 2026-10-10 |
 | A score always says how sure | warn | A site that was read always has a score with a 95% range, said to be rough or close. Where AI answered none of at least 4 searches, Presence is Google's alone and the card says so. | owner, 2026-10-15 |
 | Google bar counts what Google card counts | warn | The Google half of Presence is the first-page share of the measured searches the card shows, a local-pack place counting as first page. | owner R10, 2026-10-23 |
 | One reading of the business | warn | What it offers, its kind and its reach read the same on every surface: the customer's own words, then the paid market, then the scan's profile. A business that serves one town is measured there only on the site's own evidence that it serves it. | owner, 2026-10-15 |
-| Channel tag | warn | A free scan started with an allow-listed `?ref=` stores the tag on the scan, and a payment counts under it. No cookie, no browser storage, never shown, never sent to PostHog. | owner D7, 2026-11-15 |
+| Channel tag | warn | A free page asked for with an allow-listed `?ref=` stores the tag on its scan row, and a payment counts under it. No cookie, no browser storage, never shown, never sent to PostHog. | owner D7, 2026-11-15 |
 | Who's first names a source | warn | Where a directory or publication comes first in a search, it is named as a source, not a competitor. The title claims only whom buyers see. | owner rulings 103.4, 79, 2026-11-24 |
 
-**Done when** A stranger gets a scored report from `/`; the same URL is the same report a day later.
+**Done when** A stranger gets a free page from `/`; an old report's URL is the same report a day later.
 
 ## §3 Pay and sign-in
 
@@ -231,7 +229,7 @@ Pinned numbers live in `src/lib/config/constants/`. Each section states the outc
 | name | block/warn | outcome protected | ruling |
 |---|---|---|---|
 | Unwritten keys send nothing | warn | A mail with an unwritten registry key is not sent. Every mail is from `hello@reachkit.app`; the six founder-block mails as "Tim at ReachKit". | SPEC, 2026-09-12 |
-| Sent, or stores why | warn | A sign-in chase, setup reminder, setup-done, connected, broken-destination, hosting-end, cancellation, win-back, nurture, report or Goodbye mail that fails stores why, is tried each tick for an hour and hourly after, and stops with one digest line at its first failed try 3 days after the first. A failed read of who is due fails the run, never "nothing due"; a retry reuses its link; no link, no mail. A cancellation with its price unread goes without it. | 2026-12-23 |
+| Sent, or stores why | warn | A sign-in chase, setup reminder, setup-done, connected, broken-destination, hosting-end, cancellation, win-back, nurture or Goodbye mail that fails stores why, is tried each tick for an hour and hourly after, and stops with one digest line at its first failed try 3 days after the first. A failed read of who is due fails the run, never "nothing due"; a retry reuses its link; no link, no mail. A cancellation with its price unread goes without it. | 2026-12-23 |
 | One-click unsubscribe | warn | Only a mail with a stop control carries one-click unsubscribe headers, applied on one POST with no session. The opt-out and the switches never reach each other. | 2026-10-23 |
 | An opt-out stops marketing only | warn | The address-wide opt-out stops the lead follow-up and the win-back, no system mail (sign-in, billing, account, pages). Bounces are the provider's; a spam complaint is an opt-out. | owner rulings 102.2, 105, 2026-11-24 |
 | The Monday mail | warn | Sent once per measured week, on the hourly tick after its pass ends. One not sent stores why and, unless switched off, retries hourly. First and inbox line: last week's new pages, the tile's visits, none unread. Then *What We Did*, the results, *This Week's Pages*, a pace line to week 8, *Open Your Overview*. Results: Overview's four tiles; a fall in words, an uncounted tile blank. The first three pages: title, why, *Stop This Page*, *Edit*; no spare. An empty week states its supply. | owner, 2026-12-28 |

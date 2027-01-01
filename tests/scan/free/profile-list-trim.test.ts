@@ -1,22 +1,5 @@
-// tests/scan/free/profile-list-trim.test.ts — issue 898
-//
-// The production smoke of `figma.com` on 2026-09-18, through the real free
-// pass: the route, the pipeline, the cost seam and its ledger, the market
-// chain and selection are all real; DataForSEO is doubled at the global
-// `fetch` its transport issues, and `@anthropic-ai/sdk` is doubled at the
-// vendor client.
-//
-// What happened live: the model answered with **seven** brand tokens
-// against a cap of six, and the whole seven-field answer was thrown away
-// for it — twice, because the seam re-asked the same question. With no
-// profile there is no category, so `readMarket` bought no
-// `keyword_suggestions` at all and the report stored no question, no score
-// and no band. The pass ended `complete`, and nothing the visitor saw said
-// why.
-//
-// Both halves are asserted here: the over-full answer is now kept and the
-// pass buys its market, and an answer that really is unusable still fails —
-// with the cause named, rather than an empty report that reads as finished.
+// A paid pass over the model's own answers: a list over its cap is kept and trimmed, an unusable answer fails with the cause named, and the profile
+// is asked again only where the first call gave no answer. The pass, the cost seam, the market chain and selection are real; DataForSEO and the model are doubled at the vendor.
 import { APIUserAbortError } from "@anthropic-ai/sdk/error";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fakeDb, type DbQuery } from "../run/harness";
@@ -34,15 +17,7 @@ let scanId = "";
 let run = 0;
 
 const db = fakeDb();
-vi.mock("@/lib/free-page/turn", async (original) => ({ ...(await original<object>()), flowOpen: () => false })); // The free page is closed.
 vi.mock("@/lib/db", () => ({ dbAdmin: () => db.client, db: () => db.client }));
-vi.mock("next/server", () => ({
-  after: (task: () => Promise<void>) => {
-    void task();
-  },
-}));
-vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
-
 // ── The customer's own server ───────────────────────────────────────────
 
 const HOME_HTML = `<!doctype html><html><head><title>Figma</title>
@@ -99,8 +74,6 @@ const profileCalls: unknown[] = [];
 /** How long each profile request takes to answer, in order, or that it fails at once as an overloaded vendor does; none waits once this is empty. */
 let profileDelays: (number | "fails")[] = [];
 const profileAt: number[] = [];
-/** The wording call never answers. */
-let wordingHangs = false;
 
 vi.mock("@anthropic-ai/sdk", () => {
   class FakeAnthropic {
@@ -123,7 +96,6 @@ vi.mock("@anthropic-ai/sdk", () => {
             usage: { input_tokens: 900, output_tokens: 220 },
           };
         }
-        if (wordingHangs) await new Promise((_, reject) => options?.signal?.addEventListener("abort", () => reject(new APIUserAbortError())));
         const answer = {
           questions: (JSON.parse(input) as { keywords: { id: string; keyword: string }[] }).keywords.map((row) => ({
             id: row.id,
@@ -196,27 +168,13 @@ function vendorAnswer(url: string, task: Record<string, unknown>): unknown {
 
 // ── The database ────────────────────────────────────────────────────────
 
-function recordedLog(): unknown[] {
-  const log: unknown[] = [];
-  for (const call of db.rpcCalls) {
-    if (call.fn !== "append_scan_stage_event" || call.args.p_scan_id !== scanId) continue;
-    if (log.some((event) => typeof event === "object" && event !== null && "ending" in event)) break;
-    log.push(call.args.p_event);
-  }
-  return log;
-}
-
 function answerQuery(query: DbQuery): unknown[] | null {
   if (query.verb !== "select") return null;
   if (query.table === "domain_blocks") return [];
   if (query.table === "fetches") return [];
   if (query.table !== "scans") return null;
   const columns = new Map(query.filters);
-  if (columns.has("id")) return [{ id: scanId, status: "running", stopped_reason: null, stage_events: recordedLog() }];
-  const claimed = db.queries.some((q) => q.table === "scans" && q.verb === "insert");
-  if (claimed && columns.get("status") === "running" && columns.get("tier") === "free" && columns.has("domain")) {
-    return [{ id: scanId, fromIncompleteRescan: false }];
-  }
+  if (columns.has("id")) return [{ id: scanId, status: "running", stopped_reason: null, stage_events: [] }];
   return [];
 }
 
@@ -229,7 +187,6 @@ beforeEach(() => {
   profileCalls.length = 0;
   profileAt.length = 0;
   profileDelays = [];
-  wordingHangs = false;
   profileAnswer = OVER_FULL_PROFILE;
   run += 1;
   scanId = `8988988${run}-8988-4898-8898-898898898898`;
@@ -259,18 +216,8 @@ afterEach(() => {
 });
 
 async function scan(): Promise<Record<string, unknown>> {
-  const { POST } = await import("../../../src/app/api/scan/route");
-  const { progress } = await import("../../../src/lib/scan/stages");
-  const started = await POST(
-    new Request("https://app.example.com/api/scan", {
-      method: "POST",
-      headers: { "content-type": "application/json", "x-forwarded-for": `203.0.113.${run}` },
-      body: JSON.stringify({ value: DOMAIN }),
-    })
-  );
-  expect(started.status).toBe(200);
-  const { scanId: startedId } = (await started.json()) as { scanId: string };
-  for await (const event of progress(startedId)) if ("ending" in event) break;
+  const { runScan } = await import("../../../src/lib/scan/run");
+  await runScan({ domain: DOMAIN, tier: "weekly", scanId });
   const store = db.rpcCalls.find((c) => c.fn === "store_current_report");
   if (!store) throw new Error("the pass stored no report");
   return store.args;
@@ -282,7 +229,7 @@ function passLine(): Record<string, unknown> {
   return JSON.parse(lines[0]!) as Record<string, unknown>;
 }
 
-describe("figma's own answer: an over-full list no longer empties the report (issue 898)", () => {
+describe("figma's own answer: an over-full list no longer empties the report ", () => {
   it("the fixture is the incident: seven brand tokens against a cap of six", () => {
     expect(OVER_FULL_PROFILE.brandTokens.length).toBe(PROFILE_LIST_BOUNDS.brandTokens.max + 1);
   });
@@ -324,7 +271,7 @@ describe("figma's own answer: an over-full list no longer empties the report (is
   }, 30_000);
 });
 
-describe("an answer that really is unusable still fails, and the pass says so (issue 898)", () => {
+describe("an answer that really is unusable still fails, and the pass says so ", () => {
   beforeEach(() => {
     // A missing required field: nothing can be trimmed into existence, and
     // a second ask really might get it right — so each call retries its parse
@@ -340,10 +287,6 @@ describe("an answer that really is unusable still fails, and the pass says so (i
       market: { kind: string };
       questions: { kind: string };
     };
-    // The report's own state carries it: an unmeasured market is what the
-    // address reads to tell the visitor the report could not be built
-    // (`_address/resolve.ts`, `notice.market-unread`), instead of showing
-    // an empty one and naming a driver the empty market took down with it.
     expect(report.market.kind).toBe("unmeasured");
     expect(report.questions.kind).toBe("unmeasured");
 
@@ -370,14 +313,6 @@ describe("a home page whose profile names nothing it sells gives no market, and 
 });
 
 describe("the profile is asked once, and again only where the first call gave no answer", () => {
-  /** `AbortSignal.timeout` on the faked clock. */
-  const timeoutsOnTheClock = () =>
-    vi.spyOn(AbortSignal, "timeout").mockImplementation((ms) => {
-      const clock = new AbortController();
-      setTimeout(() => clock.abort(), ms);
-      return clock.signal;
-    });
-
   /** The pass on a fake clock; the ledger is read the moment it stores its report, so a losing call must be ledgered by then. */
   async function scanWithProfileDelays(delays: (number | "fails")[]) {
     profileDelays = delays;
@@ -408,21 +343,11 @@ describe("the profile is asked once, and again only where the first call gave no
     expect(profiles).toHaveLength(1);
   }, 30_000);
 
-  it("a slow call is never sent twice: the stage clock ends the market read, and the cap holds", async () => {
-    timeoutsOnTheClock();
-    const { report, ledger, profiles } = await scanWithProfileDelays([40_000]);
-    expect(report.market.kind).toBe("unmeasured");
+  it("a slow call is never sent twice, and the cap holds", async () => {
+    const { report, ledger, profiles } = await scanWithProfileDelays([15_000]);
+    expect(report.market.kind).toBe("measured");
     expect(profileAt).toHaveLength(1);
     expect(profiles).toHaveLength(1);
-    expect(ledger.reduce((sum, row) => sum + row.cost_cents, 0)).toBeLessThanOrEqual(CAPS.FREE_C);
-  }, 30_000);
-
-  it("the clock runs out on the wording: the searches chosen are still asked, and our own abort is not a vendor fault", async () => {
-    wordingHangs = true;
-    timeoutsOnTheClock();
-    const { report, ledger } = await scanWithProfileDelays([2_000]);
-    expect(report).toMatchObject({ stoppedReason: "complete", questions: { kind: "measured" } });
-    expect((report as unknown as { serps: { kind: string }[] }).serps.map((s) => s.kind)).toEqual(["measured", "measured", "measured"]);
-    expect(ledger.find((row) => row.source === "question-phrasing")).toMatchObject({ payload: { failure: "stopped" } });
+    expect(ledger.reduce((sum, row) => sum + row.cost_cents, 0)).toBeLessThanOrEqual(CAPS.WEEK_C);
   }, 30_000);
 });

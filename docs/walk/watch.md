@@ -68,8 +68,8 @@ step is a finding, not an emergency. The switch is RUNBOOK §5:
 3. Confirm: a stopped job logs `"outcome":"stopped","by":"kill-switch"`, and the account shell shows
    the stopped notice.
 
-What it stops: a first pass, `draft/generate`, `publish/execute`, `publish/retry`, free-scan
-admission, the weekly run, and publishing. What it **does not** stop: sign-in, the account screens,
+What it stops: a first pass, `draft/generate`, `publish/execute`, `publish/retry`, the free
+first page, the weekly run, and publishing. What it **does not** stop: sign-in, the account screens,
 billing, the Stripe webhook and hosted pages that are already live. It writes no row and sends no
 mail (its alert copy is still empty), so write down the time yourself. To release it, do the same
 three steps with `false`.

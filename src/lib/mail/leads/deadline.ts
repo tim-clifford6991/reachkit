@@ -12,7 +12,7 @@ import { sendOnce } from "../once";
 import { sendEmail } from "../send";
 import { isCheckoutMark } from "./checkout";
 import { hoursAfter } from "./clock";
-import { isOver, isPaused } from "./passed";
+import { isOver } from "./passed";
 import { leadStore, type DeadlineLead, type LeadPatch, type LeadRow } from "./store";
 
 const HOUR_MS = 3_600_000;
@@ -110,7 +110,7 @@ export function heldForLastDay(now: Date): boolean {
  *  The 3-days mail never takes the third place, which is the last day's. */
 function target(leads: readonly DeadlineLead[], newest: DeadlineLead | undefined, testDomains: ReadonlySet<string>, mail: DeadlineMail): DeadlineLead | null {
   const most = mail === "three" ? NURTURE_MAX_TOUCHES - 1 : NURTURE_MAX_TOUCHES;
-  const open = leads.filter((lead) => lead.touch_count - skipsOf(lead).length < most && !isPaused(lead) && (lead.flow !== true || (lead.first_page_state === "sent" && lead.id === newest?.id)) && !testDomains.has(lead.domain.toLowerCase()));
+  const open = leads.filter((lead) => lead.touch_count - skipsOf(lead).length < most && (lead.flow !== true || (lead.first_page_state === "sent" && lead.id === newest?.id)) && !testDomains.has(lead.domain.toLowerCase()));
   return open.sort((left, right) => right.scanned_at.localeCompare(left.scanned_at))[0] ?? null;
 }
 

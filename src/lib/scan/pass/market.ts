@@ -327,9 +327,8 @@ async function withFounderEdits(siteId: string, profile: Profile): Promise<Profi
   }
 }
 
-/** The chosen searches as questions in the template's words, as many as `purseCents` can ask: they stand where the model's wording is late or lost,
- *  and where the stage's clock ran out before they were worded. */
-export function askAsChosen(a: StageArgs, purseCents: number): void {
+/** The chosen searches as questions in the template's words, as many as `purseCents` can ask: they stand where the model's wording is late or lost. */
+function askAsChosen(a: StageArgs, purseCents: number): void {
   const { sections } = a;
   if (sections.questions.kind !== "unmeasured") return;
   const place = localeOfPass(a).place;

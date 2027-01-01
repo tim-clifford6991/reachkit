@@ -9,17 +9,8 @@ import { renderQuestion } from "@/lib/presentation/generated";
 import { writePageDate } from "@/lib/publish/render/byline";
 import { escapeRegExp } from "@/lib/regexp";
 import type { AiAnswersSection, AnswerCell, StoredQuestion, StoredReport } from "@/lib/scan/report";
-import type { CanonicalDomain } from "@/lib/scan/domain";
-import type { RetryPart } from "@/lib/scan/retry";
 import { MonoIn, Num, SLOT } from "../_address/measured";
-import { RetryPartControl } from "../_address/retry-part";
-import { retryPartWords } from "../_address/words";
 import { aiFigureOf, answerQuoteOf } from "@/lib/scan/sections";
-
-/** Which part this retry re-runs. A bound handle, not an inline attribute: the string-literal sweep
- * reads every JSX attribute string, and a handle that looks like a sentence to a sweep is a handle
- * that will be flagged by it. */
-const AI_ANSWERS_PART: RetryPart = "ai_answers";
 
 /** The reuse date as `report-view.tsx` writes the measurement date, "2 Sep 2026". Written here
  * rather than threaded down from there because it is a *different* date — the report has one
@@ -152,12 +143,6 @@ export function AiAnswersDetail(p: {
 }
 
 /** A part that could not be produced is one written line, and the rest of the report stays usable. */
-export function AiAnswersAbsent(p: { retry?: CanonicalDomain }): React.JSX.Element {
-  return (
-    <div className="flex min-w-0 flex-col items-start gap-3">
-      <p className="text-sm">{copy("ai-answers.absent")}</p>
-      {/* Only a part the pass's ceiling cut off is offered again here; any other re-scan is the report's one control (SPEC §1). */}
-      {p.retry !== undefined ? <RetryPartControl domain={p.retry} part={AI_ANSWERS_PART} words={retryPartWords()} /> : null}
-    </div>
-  );
+export function AiAnswersAbsent(): React.JSX.Element {
+  return <p className="text-sm">{copy("ai-answers.absent")}</p>;
 }

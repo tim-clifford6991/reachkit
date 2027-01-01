@@ -1,4 +1,4 @@
-// scripts/local-run.mjs — what `npm run panel`, `npm run pass` and `npm run free-scan` share:
+// scripts/local-run.mjs — what `npm run panel` and `npm run pass` share:
 // a process that runs the product's own code live against the vendors, on
 // the repository's own local database (`scripts/db-substrate/`), rebuilt from
 // `supabase/migrations`, holding no production key.

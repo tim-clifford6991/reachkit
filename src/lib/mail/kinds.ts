@@ -16,7 +16,6 @@ export interface KindRow {
 
 export const MAIL_KINDS = Object.freeze({
   "magic-link": { occasionsFrom: "§13", stoppable: false },
-  report: { occasionsFrom: "§12", stoppable: false },
   "first-page": { occasionsFrom: "§4.2", stoppable: false },
   "first-page-unavailable": { occasionsFrom: "§4.2", stoppable: false },
   nurture: { occasionsFrom: "§4.2", stoppable: "opt-out" },

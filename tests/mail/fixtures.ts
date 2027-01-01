@@ -14,12 +14,12 @@ export const AT = new Date("2026-09-05T00:00:00.000Z");
 
 export const HEADING_KEY = "band.score.dominant" satisfies CopyKey; // "Dominant"
 export const LABEL_KEY = "band.winnability.winnable" satisfies CopyKey;
-export const EMPTY_KEY = "control.retry" satisfies CopyKey;
+export const EMPTY_KEY = "severity.mid" satisfies CopyKey;
 export const ACTION_KEY = "severity.low" satisfies CopyKey; // "Minor"
 
 export const HEADING_TEXT = "Dominant";
 export const LABEL_TEXT = "Good";
-export const EMPTY_TEXT = "Try again";
+export const EMPTY_TEXT = "Worth fixing";
 
 export function num(value: number): Measured<number> {
   return value === 0 ? measuredZero(0, AT) : measured(value, AT);

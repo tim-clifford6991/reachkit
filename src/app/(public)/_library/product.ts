@@ -29,5 +29,4 @@ export const PRODUCT = Object.freeze({
   /** Pages of a site a paid pass reads at most: "100". */
   pages: String(SITE_PROFILE.MAX_PAGES),
   /** Pages of a site the free scan reads at most: "20". */
-  freePages: String(SITE_PROFILE.FREE_MAX_PAGES),
 });

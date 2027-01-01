@@ -13,7 +13,6 @@ import { Gift, ShieldCheck } from "lucide-react";
 import { FOUNDING_ENDS_AT, OFFER_CHECKIN_DAYS, OFFER_VIDEO_DAYS } from "@/lib/config/constants";
 import { LEFT_SLOT, SALES, offerSlots, type Phase } from "@/lib/account/offer/launch";
 import { now } from "@/lib/config/now";
-import { turned, turnedKey } from "@/lib/free-page/turn";
 import { copy, type CopyKey } from "@/lib/presentation/copy";
 import { FLOAT } from "@/ui/lift";
 import { HOW_FACTS } from "@/app/(public)/_how/facts";
@@ -51,7 +50,7 @@ export const phased = (draw: (arm: (typeof ARMS)[number]) => React.ReactNode): R
 
 const TILES = ["offer.tile.write", "offer.tile.publish", "offer.tile.track", "offer.tile.report"] as const satisfies readonly CopyKey[];
 
-const BONUSES: readonly CopyKey[] = ["offer.bonus.call", turnedKey("offer.bonus.video"), "offer.bonus.checkins", "offer.bonus.direct"];
+const BONUSES: readonly CopyKey[] = ["offer.bonus.call", "turn.bonus.video", "offer.bonus.checkins", "offer.bonus.direct"];
 
 /** What we do every week, in four tiles; one column on a phone. */
 export function Work(p: { className?: string }): React.JSX.Element {
@@ -187,31 +186,12 @@ function Guarantee(): React.JSX.Element {
 const ScanFirst = (p: { href?: string }): React.ReactNode =>
   p.href === undefined ? null : (
     <a href={p.href} className="link link-primary inline-flex min-h-6 items-center self-start text-sm">
-      {turned("pricing.scan.first")}
+      {copy("turn.first")}
     </a>
   );
 
 /** The price heading turns with its card in the browser, so the static page never shows two prices. */
 export const PriceHeading = (): React.JSX.Element => phased((arm) => copy("landing.price.heading", slotsOf(arm)));
-
-/** The scan wait's teaser, nothing to press: a sale's price and clock; after it nothing, as only a sale's price is locked (Terms §4). */
-export function PriceTeaser(): React.JSX.Element {
-  return phased((arm) => {
-    if (arm.ends === null) return null;
-    const s = slotsOf(arm);
-    return (
-      <section className="card border-primary bg-base-100 border-2" aria-labelledby="price-teaser">
-        <div className="card-body gap-4 p-5">
-          <h2 id="price-teaser" className="text-lg font-bold">
-            {copy("offer.teaser", s)}
-          </h2>
-          <SalePrice s={s} />
-          <SaleClock ends={arm.ends} s={s} line={copy("offer.teaser.ends", { weekPages: String(HOW_FACTS.weekPages) })} timer={copy("offer.teaser.timer", s)} />
-        </div>
-      </section>
-    );
-  });
-}
 
 /** One phase's price panel: the price, what it keeps, the clock and places in a sale, then Start and what follows it. */
 function Panel(p: { arm: (typeof ARMS)[number]; start: React.ReactNode; refused?: Refused; taken?: number | null; firstPage?: boolean; scanFirst?: string }): React.JSX.Element {
@@ -242,7 +222,7 @@ function Panel(p: { arm: (typeof ARMS)[number]; start: React.ReactNode; refused?
       {p.start}
       <Guarantee />
       <ScanFirst href={p.scanFirst} />
-      {p.firstPage !== false && <p className="text-base-content/70 text-center text-sm">{p.firstPage ? linked(turned("offer.free"), copy("offer.free.link")) : turned("offer.free")}</p>}
+      {p.firstPage !== false && <p className="text-base-content/70 text-center text-sm">{p.firstPage ? linked(copy("turn.free"), copy("offer.free.link")) : copy("turn.free")}</p>}
     </div>
   );
 }

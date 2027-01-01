@@ -1,4 +1,4 @@
-// What the website says instead of the free scan once the free page is open; `free-page/turn.ts` pairs each with the sentence it replaces.
+// What the website says around the free first page.
 import type { CopyPartition } from "../registry.ts";
 
 export const FREE_ASK_COPY = Object.freeze({

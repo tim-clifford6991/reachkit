@@ -78,20 +78,6 @@ describe("the row the pass writes", () => {
     expect(argsOfLastCall().p_score).toBeNull();
   });
 
-  it("carries the correction's superseded scan only when there is one", async () => {
-    await storeCurrentReport({ report: assembleReport(fullSections()), drivers: DRIVERS, degraded: false, costCents: 6 });
-    expect(argsOfLastCall().p_supersedes_scan_id).toBeNull();
-
-    await storeCurrentReport({
-      report: assembleReport(fullSections()),
-      supersedesScanId: "22222222-2222-4222-8222-222222222222",
-      drivers: DRIVERS,
-      degraded: false,
-      costCents: 6,
-    });
-    expect(argsOfLastCall().p_supersedes_scan_id).toBe("22222222-2222-4222-8222-222222222222");
-  });
-
   it("ledgers the money the pass spent, to the fraction of a cent it spent (issue #449)", async () => {
     // `scans.cost_cents` and `store_current_report`'s parameter are
     // `numeric(12,4)`, so the settled

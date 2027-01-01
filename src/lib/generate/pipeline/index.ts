@@ -60,7 +60,7 @@ import { profileItemsUsed } from "../voice/profile-block";
 import { layoutPage, withClosing, type LaidPage } from "./compose";
 import { recordedRead, type SourcedFact } from "./grounding";
 import type { AddsRecord } from "./adds";
-import { packStatements, type ContextPack } from "./pack";
+import type { ContextPack } from "./pack";
 import type { FitVerdict } from "../claims/fit";
 import { batteryBasis, checkPage, storedClaim, tabledHeading } from "./battery";
 import { FIX_OWED, owedParts, tryFix, type FixStop } from "./fix-call";
@@ -109,7 +109,7 @@ function logRun(detail: Record<string, string | number | boolean | null | string
   console.log(JSON.stringify({ event: "draft_generated", ...detail }));
 }
 
-export { competitorOf, packStatements };
+export { competitorOf };
 
 /** The target search and every search the row absorbed — what the page is
  *  written for, as the pack and the checks read it. */

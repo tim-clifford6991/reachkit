@@ -1,11 +1,7 @@
-// The six stage handles for one scan, one per dataset boundary of §6.3's free-scan list, and the stream carrying their transitions, a heartbeat
-// and exactly one `ending` to `progress(scanId)`. No word a visitor reads appears here: the handles are internal.
-// Producers (`enterStage`, `exitStage`, `emitEnding`) record transitions on the scan's own row (`scans.stage_events`), and `progress()` reads them back:
-// the pass and the progress route run in different invocations, so an in-process bus would leave the visitor on the first stage forever.
-// One read of `scans` is the transport and also answers whether the `scanId` exists, so an unknown id yields nothing (a 404) instead of hanging.
+// The six stage handles of one scan and the producers that record its transitions on the scan's own row (`scans.stage_events`), where setup's
+// progress reads them back (`deep/progress.ts`). No word a customer reads appears here: the handles are internal.
 import { dbAdmin, type Json } from "@/lib/db";
-import { BATTERY, TIMING } from "@/lib/config/constants";
-import { sleep } from "@/lib/config/sleep";
+import { BATTERY } from "@/lib/config/constants";
 import { isBusinessKind, type BusinessKind } from "@/lib/market/kinds";
 import { isCountry, type Country } from "@/lib/locale/locales";
 import type { Ending } from "./ceilings";
@@ -103,45 +99,16 @@ export function asSummary(value: unknown): StageSummary | undefined {
 
 export type StageEvent =
   | { stage: StageName; done: boolean; summary?: StageSummary }
-  | { heartbeat: true } // ≥ every 30 s
-  | { ending: Ending }; // terminal; the stream then closes
-
-// ── The transport: the scan's own recorded log ───────────────────────────
-// `scans.stage_events` is an ordered jsonb log of `StageEvent` values: producers append one per transition, `progress()` replays and re-reads it.
-// Not LISTEN/NOTIFY: PostgREST carries no `LISTEN`, and a notification is not durable while subscribers usually attach after the pass started.
-// The in-process wake below is only an optimisation: it carries nothing and only saves a local subscriber one poll.
-
-/** How long a subscriber waits before re-reading the log when no local producer nudged it: one second bounds a stage's on-screen lag
- *  and costs one primary-key read a second. */
-const POLL_INTERVAL_MS = 1000;
-
-/** Exactly the columns `progress()` reads: the recorded log, the two the row states its own end in, and the
- *  report's `version`, which every stored report carries, in place of the whole blob on every poll. */
-interface ScanProgressRow {
-  stage_events: unknown;
-  status: string | null;
-  stopped_reason: string | null;
-  reportVersion: number | null;
-}
+  | { ending: Ending }; // terminal
 
 // ── The producers ────────────────────────────────────────────────────────
 
-/** Wakers registered by subscribers in this process: never the transport, only a shorter wait for a read it would make anyway. */
-const localWakers = new Map<string, Set<() => void>>();
-
-function wakeLocal(scanId: string): void {
-  const wakers = localWakers.get(scanId);
-  if (wakers === undefined) return;
-  for (const wake of [...wakers]) wake();
-}
-
-/** One line per stage transition, entry and exit only; heartbeats and the ending are accounted elsewhere. */
+/** One line per stage transition, entry and exit only. */
 function logStageTransition(scanId: string, stage: StageName, done: boolean): void {
   console.log(JSON.stringify({ event: "stage_transition", scanId, stage, done }));
 }
 
-/** Records one event on the scan's log, then nudges local subscribers. A failed recording logs and returns: a pass is never taken down by its
- *  own progress stream, which degrades to what the row says. "No event after the ending" is `append_scan_stage_event`'s `where`, so it cannot be raced. */
+/** Records one event on the scan's log. A failed recording logs and returns: a pass is never taken down by its own progress. "No event after the ending" is `append_scan_stage_event`'s `where`, so it cannot be raced. */
 async function publish(scanId: string, event: StageEvent): Promise<void> {
   try {
     const { error } = await dbAdmin().rpc("append_scan_stage_event", {
@@ -159,7 +126,6 @@ async function publish(scanId: string, event: StageEvent): Promise<void> {
     );
     return;
   }
-  wakeLocal(scanId);
 }
 
 /** Reports a stage's entry, as `runScan` starts a unit of measurable work. */
@@ -178,135 +144,4 @@ export async function exitStage(scanId: string, stage: StageName, summary?: Stag
 /** Reports the one terminal `Ending`; a second call is a no-op by the append's own guard. */
 export async function emitEnding(scanId: string, ending: Ending): Promise<void> {
   await publish(scanId, { ending });
-}
-
-// ── progress(scanId) — the reader side ───────────────────────────────────
-
-/** One `StageEvent` as it came back out of the `jsonb` log: a handle this engine no longer names, or an older shape, is dropped rather than sent
- *  as something the client has no arm for. */
-function asStageEvent(value: unknown): StageEvent | null {
-  if (typeof value !== "object" || value === null) return null;
-  const record = value as Record<string, unknown>;
-  if ("ending" in record) {
-    const ending = record.ending;
-    return typeof ending === "object" && ending !== null ? { ending: ending as Ending } : null;
-  }
-  if ("stage" in record) {
-    const stage = record.stage;
-    if (typeof stage !== "string" || !(STAGES as readonly string[]).includes(stage)) return null;
-    const done = record.done === true;
-    const summary = done ? asSummary(record.summary) : undefined;
-    return summary === undefined ? { stage: stage as StageName, done } : { stage: stage as StageName, done, summary };
-  }
-  if (record.heartbeat === true) return { heartbeat: true };
-  return null;
-}
-
-/** The `Ending` a row states about itself, for a log that carries none: a pass frozen before recording it (since swept by `stuck.ts`)
- *  or one older than the log. Only a present non-`running` `status` is an ending; a `failed` row, or one holding no report, ended without one. */
-function endingOf(row: ScanProgressRow): Ending | null {
-  if (typeof row.status !== "string" || row.status === "running") return null;
-  if (row.status === "failed" || (row.reportVersion ?? null) === null) return { kind: "no_report", stoppedReason: "failed" };
-  switch (row.stopped_reason) {
-    case "complete":
-      return { kind: "report", complete: true, stoppedReason: "complete" };
-    case "time_ceiling":
-    case "spend_ceiling":
-      return { kind: "report", complete: false, stoppedReason: row.stopped_reason };
-    case "site_unreadable":
-      return { kind: "report", complete: false, stoppedReason: "site_unreadable", refusal: null };
-    default:
-      return { kind: "no_report", stoppedReason: "failed" };
-  }
-}
-
-/** What one read of the scan's row says: every event so far and the row's own ending, if any. `null` is "no such scan" (a 404),
- *  and a read error fails closed the same way. */
-async function readLog(scanId: string): Promise<{ events: StageEvent[]; ending: Ending | null } | null> {
-  const { data, error } = await dbAdmin()
-    .from("scans")
-    .select("stage_events, status, stopped_reason, reportVersion:report->version")
-    .eq("id", scanId)
-    .limit(1);
-  if (error !== null) return null;
-  const row = data?.[0];
-  if (row === undefined) return null;
-  const recorded = Array.isArray(row.stage_events) ? row.stage_events : [];
-  const events: StageEvent[] = [];
-  for (const element of recorded) {
-    const event = asStageEvent(element);
-    if (event !== null) events.push(event);
-  }
-  return { events, ending: endingOf(row as ScanProgressRow) };
-}
-
-/** Replays what this scan has recorded, so a subscriber who joins late (or in another process) still sees earlier stages, then re-reads
- *  until the one ending, with a heartbeat at least every `TIMING.progressHeartbeatS`.
- *  The first event is never waited for: a known scan with nothing recorded yields a heartbeat at once, so the route can decide 200 or 404. */
-export async function* progress(scanId: string): AsyncIterable<StageEvent> {
-  let log = await readLog(scanId);
-  if (log === null) return;
-
-  const wakers = localWakers.get(scanId) ?? new Set<() => void>();
-  localWakers.set(scanId, wakers);
-  // A nudge that lands while this subscriber is busy — reading, or handing
-  // an event to the route — is remembered rather than lost, so the next
-  // wait is skipped instead of sitting out a poll for an event already in
-  // the log.
-  let wake: (() => void) | null = null;
-  let nudged = false;
-  const waker = (): void => {
-    const w = wake;
-    wake = null;
-    if (w === null) nudged = true;
-    else w();
-  };
-  wakers.add(waker);
-
-  try {
-    let delivered = 0;
-    let opened = false;
-    let lastEventAt = Date.now();
-    while (true) {
-      while (delivered < log.events.length) {
-        const event = log.events[delivered]!;
-        delivered += 1;
-        opened = true;
-        lastEventAt = Date.now();
-        yield event;
-        if ("ending" in event) return;
-      }
-
-      // The row has ended and never recorded its ending: the row's own
-      // word is the last one, and the stream closes on it.
-      if (log.ending !== null) {
-        yield { ending: log.ending };
-        return;
-      }
-
-      if (!opened || Date.now() - lastEventAt >= TIMING.progressHeartbeatS * 1000) {
-        opened = true;
-        lastEventAt = Date.now();
-        yield { heartbeat: true };
-        continue;
-      }
-
-      if (!nudged) {
-        await Promise.race([
-          new Promise<void>((resolve) => {
-            wake = resolve;
-          }),
-          sleep(POLL_INTERVAL_MS),
-        ]);
-      }
-      wake = null;
-      nudged = false;
-      const next = await readLog(scanId);
-      if (next === null) return;
-      log = next;
-    }
-  } finally {
-    wakers.delete(waker);
-    if (wakers.size === 0) localWakers.delete(scanId);
-  }
 }

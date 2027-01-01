@@ -2,11 +2,10 @@
 // `tests/mail/leads/memory-store.ts`, which mirrors the partial unique index on `(lower(email),
 // domain)`, the whole enforcement of one sequence per address and domain; `patchLead` reports it as
 // `conflict: true`.
-import { dbAdmin, type Json } from "@/lib/db";
+import { dbAdmin } from "@/lib/db";
 import { everyRow } from "@/lib/db/rows";
 import { isDomainRemoved } from "@/lib/scan/removal";
 import { oneScan } from "@/lib/scan/report";
-import { invalidateReport } from "@/lib/scan/report-cache";
 
 /** Four lifetimes plus a stop. Set when a sequence is created; every later value is terminal. */
 export type SequenceState = "waiting" | "running" | "finished" | "dropped" | "stopped";
@@ -17,17 +16,11 @@ export type FirstPageState = "pending" | "written" | "sent" | "notice_sent" | "a
 /** The one cause read and written; older rows with other causes stay in the table and are never read. */
 const OPT_OUT = "opt_out";
 
-/** The report's one free page, on the scan. `writing` is a claim, `written` carries the page, `refused` is recorded once; unclaimed is `null`. */
-export type ScanFirstPage =
-  | { readonly state: "writing"; readonly claimedAt: Date }
-  | { readonly state: "written"; readonly title: string; readonly markdown: string }
-  | { readonly state: "refused" };
-
-/** How a claimed write ends: the page, the refusal, or the claim released. */
-export type ScanFirstPageSettlement =
-  | { readonly state: "written"; readonly title: string; readonly markdown: string; readonly card?: unknown }
-  | { readonly state: "refused" }
-  | { readonly state: "released" };
+/** A free report's written free page, on its scan. */
+export interface ScanFirstPage {
+  readonly title: string;
+  readonly markdown: string;
+}
 
 export interface LeadRow {
   readonly id: string;
@@ -121,29 +114,12 @@ export interface LeadStore {
   /** Idempotent: a second opt-out succeeds, and an older row of another cause becomes an opt-out. */
   addSuppression(email: string): Promise<{ ok: true } | { ok: false }>;
 
-  /** Written onto the lead at capture, since a unique index cannot reach through `scan_id` to `scans.domain`. */
-  scanDomain(scanId: string): Promise<{ ok: true; domain: string | null } | { ok: false }>;
-
-  /** The id of the domain's public report: the scan a lead is captured on. */
-  publicScan(domain: string): Promise<{ ok: true; scanId: string | null } | { ok: false }>;
-
-  /** A free scan's report blob, untyped; `ports.ts` reads it. `null` with no report, or on a paid scan. */
+  /** A free scan's report blob, untyped. `null` with no report, or on a paid scan. */
   scanReport(scanId: string): Promise<{ ok: true; report: unknown } | { ok: false }>;
 
-  /** A free scan's stored free page, or `null` where no writer holds it. */
+  /** A free scan's written free page, or `null` where it has none. */
   scanFirstPage(scanId: string): Promise<{ ok: true; page: ScanFirstPage | null } | { ok: false }>;
 
-  /** Claims the scan for one write when unheld or held since before `staleBefore`; a conditional update, so two ticks cannot both win. */
-  claimScanFirstPage(
-    scanId: string,
-    now: Date,
-    staleBefore: Date
-  ): Promise<{ ok: true; claimed: boolean } | { ok: false }>;
-
-  settleScanFirstPage(
-    scanId: string,
-    settlement: ScanFirstPageSettlement
-  ): Promise<{ ok: true } | { ok: false }>;
 }
 
 /** SPEC §5: the search the free page of the scan a site was bought from was written for, or `null`. A failed read is no
@@ -169,30 +145,8 @@ const FINISHED_SCANS = ["done", "degraded"] as const;
 /** Postgres' unique-violation class: the unique index, reported as an outcome, not a failure. */
 const UNIQUE_VIOLATION = "23505";
 
-interface ScanFirstPageRow {
-  readonly free_page_state: "writing" | "written" | "refused" | null;
-  readonly free_page_claimed_at: string | null;
-  readonly free_page_title: string | null;
-  readonly free_page_markdown: string | null;
-}
-
-/** The four columns as one union; a `written` row without its page reads as unclaimed, never mailed empty. */
-function firstPageOf(row: ScanFirstPageRow): ScanFirstPage | null {
-  switch (row.free_page_state) {
-    case "writing":
-      return { state: "writing", claimedAt: new Date(row.free_page_claimed_at ?? 0) };
-    case "written":
-      return row.free_page_title === null || row.free_page_markdown === null
-        ? null
-        : { state: "written", title: row.free_page_title, markdown: row.free_page_markdown };
-    case "refused":
-      return { state: "refused" };
-    default:
-      return null;
-  }
-}
-
-const publicScan: LeadStore["publicScan"] = (domain) =>
+/** The id of the domain's public report. */
+const publicScan = (domain: string): Promise<{ ok: true; scanId: string | null } | { ok: false }> =>
   oneScan<{ id: string }>("id", "domain", domain).then((scan) => ({ ok: true, scanId: scan?.id ?? null }), () => ({ ok: false }));
 
 export function supabaseLeadStore(): LeadStore {
@@ -321,18 +275,6 @@ export function supabaseLeadStore(): LeadStore {
       return error ? { ok: false } : { ok: true };
     },
 
-    async scanDomain(scanId) {
-      const { data, error } = await dbAdmin()
-        .from("scans")
-        .select("domain")
-        .eq("id", scanId)
-        .limit(1);
-      if (error) return { ok: false };
-      return { ok: true, domain: data?.[0]?.domain ?? null };
-    },
-
-    publicScan,
-
     async scanReport(scanId) {
       const { data, error } = await dbAdmin()
         .from("scans")
@@ -347,51 +289,14 @@ export function supabaseLeadStore(): LeadStore {
     async scanFirstPage(scanId) {
       const { data, error } = await dbAdmin()
         .from("scans")
-        .select("free_page_state, free_page_claimed_at, free_page_title, free_page_markdown")
+        .select("free_page_state, free_page_title, free_page_markdown")
         .eq("id", scanId)
         .eq("tier", "free")
         .limit(1);
       if (error) return { ok: false };
       const row = data?.[0];
-      return { ok: true, page: row === undefined ? null : firstPageOf(row as ScanFirstPageRow) };
-    },
-
-    async claimScanFirstPage(scanId, now, staleBefore) {
-      const claim = { free_page_state: "writing", free_page_claimed_at: now.toISOString() };
-      const fresh = await dbAdmin()
-        .from("scans")
-        .update(claim)
-        .eq("id", scanId)
-        .is("free_page_state", null)
-        .select("id");
-      if (fresh.error) return { ok: false };
-      if ((fresh.data?.length ?? 0) > 0) return { ok: true, claimed: true };
-      const stale = await dbAdmin()
-        .from("scans")
-        .update(claim)
-        .eq("id", scanId)
-        .eq("free_page_state", "writing")
-        .lt("free_page_claimed_at", staleBefore.toISOString())
-        .select("id");
-      if (stale.error) return { ok: false };
-      return { ok: true, claimed: (stale.data?.length ?? 0) > 0 };
-    },
-
-    async settleScanFirstPage(scanId, settlement) {
-      // A page is stored with the card it was written for, in one update, so the report and a later mail name its search.
-      const read = settlement.state === "written" && settlement.card != null ? await dbAdmin().from("scans").select("report").eq("id", scanId).limit(1) : null;
-      if (read?.error) return { ok: false };
-      const report = read?.data?.[0]?.report;
-      const patch =
-        settlement.state === "written"
-          ? { free_page_state: "written", free_page_title: settlement.title, free_page_markdown: settlement.markdown, ...(report == null ? {} : { report: { ...(report as Record<string, Json>), freePage: settlement.card as Json } }) }
-          : settlement.state === "refused"
-            ? { free_page_state: "refused" }
-            : { free_page_state: null, free_page_claimed_at: null };
-      const { data, error } = await dbAdmin().from("scans").update(patch).eq("id", scanId).select("domain");
-      if (error) return { ok: false };
-      if (data?.[0] !== undefined) invalidateReport(data[0].domain);
-      return { ok: true };
+      const { free_page_state: state, free_page_title: title, free_page_markdown: markdown } = row ?? {};
+      return { ok: true, page: state !== "written" || title == null || markdown == null ? null : { title, markdown } };
     },
   };
 }

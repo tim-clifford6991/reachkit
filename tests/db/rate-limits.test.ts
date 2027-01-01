@@ -64,12 +64,11 @@ describe("rate_limits — one count every instance shares", () => {
   });
 
   it("keys are hashes", async () => {
-    const scanId = "5b0c7e0e-8d2f-4d7a-9f53-0c2b8c1f6a11";
     const network = admission.networkKeyOf(headers);
-    await limits.takeLimits("lead", { network, email: "Owner@Example.com", scanId });
+    await limits.takeLimits("lead", { network, email: "Owner@Example.com" });
     await limits.takeLimits("sign_in", { network, email: "owner@example.com" });
     const keys = psqlRows("select key from rate_limits;").map(([k]) => k ?? "");
-    expect(keys).toHaveLength(6);
+    expect(keys).toHaveLength(5);
     for (const k of keys) expect(k).toMatch(/^[0-9a-f]{64}$/);
     expect(keys).not.toContain(network);
     expect(() => run("insert into rate_limits (scope, key, window_start) values ('lead.email.86400', 'owner@example.com', now());")).toThrow();

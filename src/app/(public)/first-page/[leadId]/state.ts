@@ -34,7 +34,6 @@ export type FirstPageState =
       missing: readonly MissingPage[];
       language: Language;
     }
-  | { kind: "writing"; domain: string; scanId: string }
   // Paid: the site this lead bought from the scan; `search` is its written free page's, `day` the date a row on it is planned for.
   | { kind: "yours"; domain: string; search: string | null; day: string | null }
   /** Their free page is written: `at` is when it goes live, or `null` until the website is connected. */
@@ -42,7 +41,7 @@ export type FirstPageState =
   | { kind: "live"; domain: string; search: string; url: string }
   | { kind: "failed"; domain: string; scanId: string; cause: CopyKey };
 
-/** The page's own reason lines, each ending on the ask; the mail keeps its own. */
+/** The page's own reason lines, each ending on the ask. */
 const CAUSE: Readonly<Record<FirstPageFailure, CopyKey>> = {
   "no-page-to-write": "first-page.failed.no-page-to-write",
   "writing-failed": "first-page.failed.writing-failed",
@@ -91,7 +90,6 @@ const FIXTURES: Readonly<Record<string, () => FirstPageState>> = {
     const page = written(FIXTURE_REPORT, FIXTURE_REPORT.freePage?.title.text ?? "", FIXTURE_MARKDOWN);
     return { ...page, section: page.section === null ? null : { ...page.section, built: FIXTURE_BUILT(page.domain) } };
   },
-  "example-writing": () => ({ kind: "writing", domain: FIXTURE_REPORT.domain, scanId: FIXTURE_REPORT.scanId }),
   "example-failed": () => ({ kind: "failed", domain: FIXTURE_REPORT.domain, scanId: FIXTURE_REPORT.scanId, cause: CAUSE["writing-failed"] }),
   "example-removed": () => ({ kind: "removed", domain: "removed.example.com" }),
   "example-yours": () => ({ kind: "yours", domain: FIXTURE_REPORT.domain, search: FIXTURE_REPORT.freePage?.target.keyword ?? null, day: "2026-12-14" }),
@@ -124,9 +122,8 @@ async function paid(siteId: string, domain: string): Promise<FirstPageState> {
   return { kind: "yours", domain, search, day: day !== null && day >= new Date().toISOString().slice(0, 10) ? day : null };
 }
 
-function stateOf(lead: LeadRow, report: StoredReport | null, page: { title: string; markdown: string } | null): FirstPageState {
-  if (page !== null && report !== null) return written(report, page.title, page.markdown);
-  if (lead.first_page_state === "pending") return { kind: "writing", domain: lead.domain, scanId: lead.scan_id };
+function stateOf(lead: LeadRow, report: StoredReport, page: { title: string; markdown: string } | null): FirstPageState {
+  if (page !== null) return written(report, page.title, page.markdown);
   // A bounced page is `abandoned` too: nobody holds its link, so it is told as the cause the row stored.
   return { kind: "failed", domain: lead.domain, scanId: lead.scan_id, cause: CAUSE[asFailure(lead.first_page_failure)] };
 }
@@ -165,11 +162,11 @@ export async function resolveFirstPage(leadId: string): Promise<FirstPageState |
   const site = await soldAs(lead);
   if (site === "taken") return { kind: "taken", domain: lead.domain };
   if (site !== null) return paid(site, lead.domain);
-  const report = lead.first_page_state === "pending" ? null : reportOrNone(held.report);
-  if (report === null && lead.first_page_state !== "pending") return null;
+  const report = reportOrNone(held.report);
+  if (report === null) return null;
   // The page is the scan's, shown only to a lead whose own state reached it.
   const given = lead.first_page_state === "written" || lead.first_page_state === "sent";
   const stored = given ? await leadStore().scanFirstPage(lead.scan_id) : null;
   if (stored !== null && !stored.ok) throw new Error("first page: page read failed");
-  return stateOf(lead, report, stored?.page?.state === "written" ? stored.page : null);
+  return stateOf(lead, report, stored?.page ?? null);
 }

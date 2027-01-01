@@ -37,7 +37,7 @@ export const PRICE_BOOK = Object.freeze({
  *  retry loop cannot consume the product's shared ceiling and refuse every
  *  other customer's pass, draft and publish until midnight. It is read over
  *  the same ledger, for every paid call made against a scan row that carries
- *  a `site_id`; a free scan has no site and is bounded by `FREE_BOUNDS`.
+ *  a `site_id`; a call without a site is bounded by its own cap.
  *  30 days at it stay under the launch price a month (SPEC §6 *Per-site daily cap*). No recorded day lost a kept page
  *  at it. It is under `DRAFT_C`, so in one UTC day it ends a site's writing first, and a deep pass that spends all
  *  of `DEEP_C` leaves that day's page to the next. The call that reaches it may finish past it.
@@ -154,15 +154,11 @@ export const INFERENCE_PRICE_BOOK = Object.freeze({
  *  The budget is the call and not the attempt because how many attempts
  *  `llm()` spends is its own retry policy, which no caller can see, so one
  *  budget per call is the only figure the pass's arithmetic can be written
- *  from: two calls × `haiku` = 30 s of the 60 the platform
- *  allows the free pass's invocation (`maxDuration`,
- *  `src/app/api/scan/route.ts`), leaving the other 30 to everything else that
- *  pass buys. */
+ *  from: two calls × `haiku` = 30 s of the pass's own ceiling. */
 export const INFERENCE_TIMEOUT_MS = Object.freeze({
   haiku: 15_000,
   /** One judgement over every candidate of a pass: a longer answer on a
-   *  slower model, made once, in the paid pass's derivation step and never on
-   *  the free path. */
+   *  slower model, made once, in the pass's derivation step. */
   sonnet: 60_000,
   /** One call that writes a whole page, or fixes one (SPEC §7): up to 12 288 output tokens on Opus
    * 5.5, whose writes took 61 s at p95 and its fixes 33 s. The draft job's invocation is bounded

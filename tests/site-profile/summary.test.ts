@@ -63,7 +63,7 @@ describe("the prompt is bounded however large the site is", () => {
   it("the one call it issues carries the pages and the fixed instruction, and nothing else of the customer's", async () => {
     llmMock.mockResolvedValueOnce({ kind: "unmeasured", reason: "undeterminable", at: AT });
 
-    await deriveVoice(fakeCost(), { domain: "example.com", pages: [page(1, 200)], tier: "free" });
+    await deriveVoice(fakeCost(), { domain: "example.com", pages: [page(1, 200)] });
 
     expect(llmMock).toHaveBeenCalledTimes(1);
     const call = llmMock.mock.calls[0]![1] as { site: string; input: Record<string, unknown> };
@@ -76,7 +76,7 @@ describe("a reading that did not come back is not invented", () => {
   it("hands back the unmeasured result untouched — no default voice, no name from the domain", async () => {
     llmMock.mockResolvedValueOnce({ kind: "unmeasured", reason: "undeterminable", at: AT });
 
-    const result = await deriveVoice(fakeCost(), { domain: "example.com", pages: [page(1, 200)], tier: "free" });
+    const result = await deriveVoice(fakeCost(), { domain: "example.com", pages: [page(1, 200)] });
 
     expect(result).toEqual({ kind: "unmeasured", reason: "undeterminable", at: AT });
   });

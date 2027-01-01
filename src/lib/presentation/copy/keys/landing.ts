@@ -17,12 +17,8 @@ export const LANDING_COPY = Object.freeze({
   /** The hero's paid offer: what is bought, and the button that opens the checkout. */
   "landing.hero.paid": "Up to {weekPages} new pages, live every week",
   "landing.hero.paid.start": "Put My Pages Live",
-  /** The two lines under Start, one tick each. */
-  "landing.hero.offer.free": "Free report. Free first page.",
-  "landing.hero.offer.quick": "No account. Under a minute.",
   /** The count of sites scanned, drawn only from a stored count of 100 or more. */
   "landing.hero.proof.scanned": "{count}+ sites scanned",
-  "landing.hero.proof.scanned.line": "with the free scan",
   /** The logo band's label, drawn from 8 sites with a logo: what the logos are, never customers. */
   "landing.proof.label": "{count}+ Sites Scanned",
   "landing.proof.pause": "Pause the logos",

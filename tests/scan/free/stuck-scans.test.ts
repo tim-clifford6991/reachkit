@@ -1,34 +1,13 @@
-// tests/scan/free/stuck-scans.test.ts — issue #438
-//
-// The sweep that finishes a free pass nobody is coming back for, and the
-// engine seam the maintenance tick reaches it through.
-//
-// The live check on 2026-09-10 found the defect this closes: a claimed
-// row `running` at zero cents with no `fetches` rows and no `finished_at`,
-// because the invocation that was to run the pass had been frozen the
-// moment the response went out. The row is not inert — §6.4's in-flight
-// bound reads exactly `status = 'running'`, so it refuses that network's
-// next visitor for ever. Every case below is about the row, never about
-// the pipeline.
-//
-// `@/lib/db` is doubled with a PostgREST-shaped builder, on the same
-// footing as `tests/scan/free/admission-claim.test.ts`'s own harness: what
-// is under test is which filters the queries carry and what the answers
-// mean, and a real socket would discriminate neither.
+// The sweep that finishes a weekly pass nobody is coming back for: which filters its queries carry and what the answers mean.
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { applyEnvFixture } from "../../mail/env-fixture";
 
-// `@/jobs/account-maintenance` parses the environment the moment it is imported (its
-// own static half reaches the deep pass, which reaches the model tiers),
-// and the seam suite at the foot of this file imports it. Fixture values;
-// no vendor and no database is reached with them.
 applyEnvFixture();
 
 vi.mock("@/lib/db", () => ({ dbAdmin: vi.fn() }));
 
 import { dbAdmin } from "@/lib/db";
-import { FREE_BOUNDS, TIMING } from "@/lib/config/constants";
-import { progress } from "@/lib/scan/stages";
+import { TIMING } from "@/lib/config/constants";
 import { finishScanLeftRunning, scansLeftRunning } from "@/lib/scan/stuck";
 
 /** One recorded call: the table, the verb, every filter in the order the
@@ -88,7 +67,6 @@ function fakeClient(): unknown {
 }
 
 const NOW = new Date("2026-09-10T04:18:00.000Z");
-/** The stuck row the live check found, by its own id. */
 const GHOST = "2507cd65-a899-4dd1-9fbb-b7284eca688d";
 
 beforeEach(() => {
@@ -97,48 +75,14 @@ beforeEach(() => {
   vi.mocked(dbAdmin).mockReturnValue(fakeClient() as ReturnType<typeof dbAdmin>);
 });
 
-/** The row is a ghost only once the invocation it ran in cannot exist any
- *  more: the platform's ceiling, plus the margin between the row's own
- *  clock and that freeze (issue #456). Never `reportCeilingS` — a row at
- *  the design ceiling is storing its partial report, not stuck. */
-const STALE_AFTER_MS = (TIMING.platformCeilingS + TIMING.sweepMarginS) * 1000;
-
-describe("scansLeftRunning — which free passes are not coming back", () => {
-  it("asks for free rows still running older than their invocation, and weekly rows older than the bound a weekly pass ends within", async () => {
+describe("scansLeftRunning — which weekly passes are not coming back", () => {
+  it("asks for weekly rows older than the bound a weekly pass ends within, oldest first and bounded", async () => {
     answer = { data: [{ id: GHOST }], error: null };
-    expect(await scansLeftRunning(NOW)).toEqual([GHOST, GHOST]);
-    expect(calls[1]!.filters).toEqual([["tier", "eq", "weekly"], ["status", "eq", "running"], ["created_at", "lt", new Date(NOW.getTime() - TIMING.weeklyPassEndsWithinS * 1000).toISOString()]]);
-
-    const call = calls[0]!;
-    expect(call.table).toBe("scans");
-    expect(call.verb).toBe("select");
-    expect(call.filters).toContainEqual(["tier", "eq", "free"]);
-    expect(call.filters).toContainEqual(["status", "eq", "running"]);
-  });
-
-  it("the threshold is the platform's ceiling plus the margin, read from the pins and never written twice", async () => {
-    await scansLeftRunning(NOW);
-    const cutoff = calls[0]!.filters.find(([column, op]) => column === "created_at" && op === "lt");
-    expect(cutoff).toBeDefined();
-    expect(new Date(cutoff![2]).getTime()).toBe(NOW.getTime() - STALE_AFTER_MS);
-  });
-
-  it("a row at the design ceiling is not this sweep's business — that pass is storing its partial report", async () => {
-    // The defect issue #456 closes: keyed on `reportCeilingS`, this sweep
-    // raced a pass that had just reached its own ceiling and was writing
-    // the partial report ADR-021 promises the reader. The query is what
-    // decides it, so the assertion is on the boundary the query carries —
-    // a row that old is not matched by `created_at < cutoff`.
-    await scansLeftRunning(NOW);
-    const cutoff = new Date(calls[0]!.filters.find(([c, op]) => c === "created_at" && op === "lt")![2]);
-    const atDesignCeiling = new Date(NOW.getTime() - TIMING.reportCeilingS * 1000);
-    expect(atDesignCeiling.getTime()).toBeGreaterThan(cutoff.getTime());
-  });
-
-  it("is bounded and ordered — oldest first, and never an unbounded walk of the table", async () => {
-    await scansLeftRunning(NOW);
-    expect(calls[0]!.limit).toBe(FREE_BOUNDS.scansPerDay);
+    expect(await scansLeftRunning(NOW)).toEqual([GHOST]);
+    expect(calls).toHaveLength(1);
+    expect(calls[0]!.filters).toEqual([["tier", "eq", "weekly"], ["status", "eq", "running"], ["created_at", "lt", new Date(NOW.getTime() - TIMING.weeklyPassEndsWithinS * 1000).toISOString()]]);
     expect(calls[0]!.order).toEqual({ column: "created_at", ascending: true });
+    expect(calls[0]!.limit).toBeGreaterThan(0);
   });
 
   it("a database that cannot answer is a fault, not an empty sweep", async () => {
@@ -147,7 +91,7 @@ describe("scansLeftRunning — which free passes are not coming back", () => {
   });
 });
 
-describe("finishScanLeftRunning — the row stops blocking the next visitor", () => {
+describe("finishScanLeftRunning — the week is due again", () => {
   it("finishes it as failed, with a reason and an instant, and touches nothing else", async () => {
     answer = { data: [{ id: GHOST }], error: null };
     expect(await finishScanLeftRunning(GHOST)).toEqual({ finished: true });
@@ -180,10 +124,4 @@ describe("finishScanLeftRunning — the row stops blocking the next visitor", ()
     answer = { data: null, error: { message: "the database is unreachable" } };
     await expect(finishScanLeftRunning(GHOST)).rejects.toThrow(/unreachable/);
   });
-});
-
-it.each([[null, "no_report"], [1, "report"]])("a `done` row whose report version is %s ends its stream as %s", async (reportVersion, kind) => {
-  answer = { data: [{ stage_events: [], status: "done", stopped_reason: "complete", reportVersion }], error: null };
-  for await (const event of progress(GHOST)) expect(event).toMatchObject({ ending: { kind } });
-  expect.assertions(1);
 });

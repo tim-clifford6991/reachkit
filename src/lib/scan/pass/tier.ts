@@ -11,36 +11,26 @@ export interface TierParameters {
   /** §6.4: live mode only where a human is waiting; everything scheduled runs on the standard queue. It is AI Mode's surface: Google organic reads are all queued (`serpPriority`). */
   serpMode: "live" | "std";
   /** The queue priority of this tier's Google organic reads: none is live, since the live surface failed where queued tasks answered in seconds.
-   *  `high` only for the free scan's waiting visitor: that queue hides each result's address behind a Google redirect, and a paid pass reads addresses. */
+   *  `high` hides each result's address behind a Google redirect, and a paid pass reads addresses. */
   serpPriority: "high" | "normal";
   /** How often this tier asks the queue whether a Google read is ready. */
   serpPollMs: number;
-  /** §6.2: the question-SERPs count Google's actual AI answers at every tier; without it most AI Overviews came back with no sources.
-   *  A correction's re-run switches it off: that is the correction's parameter, not this table's. */
+  /** §6.2: the question-SERPs count Google's actual AI answers at every tier; without it most AI Overviews came back with no sources. */
   asyncAiOverview: boolean;
-  /** Whether the ceiling below is raced — the free report's, which a
-   *  visitor is waiting on. A paid pass reads its ceiling between calls, as
-   *  it reads the cap. */
-  deadlineApplies: boolean;
-  /** The pass's time ceiling in seconds: the free report's `reportCeilingS`, or a paid pass's `paidPassCeilingS`, which fits its job invocation. */
+  /** The pass's time ceiling in seconds: `paidPassCeilingS`, which fits its job invocation. */
   ceilingS: number;
   /** How many of the twelve are bought at once: one wave at every tier, since a queued read costs its wait whether one task is posted or twelve. */
   serpFanout: number;
-  /** A free scan is never started outside admission control: it adopts the claimed row and never inserts a second. A first pass adopts the row
-   *  `claimOnboardingPass` holds for the site. */
+  /** A first pass adopts the row `claimOnboardingPass` holds for the site, and never inserts a second. */
   adoptsClaim: boolean;
-  /** §6.4 never pulls per-rival `ranked_keywords` on the free path; §6.3's paid list buys `ranked_keywords`@100 ×rivals monthly.
+  /** §6.3's paid list buys `ranked_keywords`@100 ×rivals monthly.
    *  The monthly cadence is the cache window's (`CACHE_WINDOWS_D.rival`), not a second schedule: a weekly pass inside it spends nothing. */
   sizesRivals: boolean;
   /** How many tracked rivals one pass of this tier sizes again when their 30 days are up; `null` sizes every one due. */
   rivalResizes: number | null;
   /** §6.2's paid battery (ChatGPT std + AI Mode std, the AI Overview riding the SERP), bought per question inside `asking_the_twelve`.
-   *  `false` on the free path, which makes zero AI Optimization API calls (§6.2, §6.1). A parameter, not a branch, as `sizesRivals` is.
-   *  Belt and braces: `aiMode` and `llmScraper` also refuse under a `FREE` cost context, since a breach is money spent against a promise. */
+   *  A parameter, not a branch. `aiMode` and `llmScraper` also refuse under a `FREE` cost context. */
   battery: boolean;
-  /** Whether each stage runs inside its own budget (`STAGE_BUDGETS`): the free path's only, since those budgets fit the free path's sums.
-   *  Paid passes are bounded by the cap between stages; a per-stage clock would cut work nobody waits on. A row, so the pipeline branches on no tier. */
-  stageBudgets: boolean;
   /** §6.4's SERP window for this tier's target SERPs: "SERPs 30d (except the weekly target re-check)". A tier's fact, passed down to `serpOrganic`.
    *  At 30 days a weekly pass would be served a cached SERP wearing this week's date (`CACHE_WINDOWS_D.serpWeeklyRecheck`); passes a human waits for buy at 30. */
   serpWindowDays: number;
@@ -57,7 +47,7 @@ export interface TierParameters {
    *  so no question is shown without a SERP. Paid tiers buy all twelve, bounded by their ceiling. */
   questionsFitThePurse: boolean;
   /** The wall clock one question's SERP request may hold, carried per call so each tier can have its own figure.
-   *  Free: `VENDOR.requestAbortMs`, re-asking a timed-out read once. Paid: `VENDOR.paidSerpAbortMs`, never past the pass's ceiling (`serpAbortFor`). */
+   *  `VENDOR.paidSerpAbortMs`, never past the pass's ceiling (`serpAbortFor`). */
   serpAbortMs: number;
   /** Whether the pass asks the published pages' own questions beside the twelve: the weekly pass alone, since the rule is stated in weeks
    *  ("8 weeks without a mention") and a second pass in a week would spend a week of a question's life. */
@@ -71,8 +61,6 @@ export interface TierParameters {
   batteryOnTheTwelve: boolean;
   /** Whether the pass asks the site's tracked buyer prompts (`TRACKED_PROMPTS.ENGINES` × `RUNS`): the weekly pass alone, since the measure is a weekly rate. */
   trackedPrompts: boolean;
-  /** Whether a pass that stored chosen searches unread sends `scan/finish-reads` to read them in the background inside the same cap: the free path alone. */
-  finishesReads: boolean;
   /** Whether the pass measures in the town its home page states: the free pass, which has no stored place or market call. A paid pass re-checks the site's market before seeding and measures
    *  the one that stands, in the place that conclusion settled; a founder's category stands. */
   measuresStatedPlace: boolean;
@@ -82,56 +70,22 @@ export interface TierParameters {
   afterC: number;
 }
 
-/** The tiers a pass runs at: a site's first pass is the weekly pass with `first`, so the stored `deep` label names no parameters. */
-export type PassTier = Exclude<Tier, "deep">;
+/** The one tier a pass runs at: a site's first pass is the weekly pass with `first`, so the stored `deep` label names no parameters, and `free` is only on stored reports. */
+export type PassTier = Exclude<Tier, "deep" | "free">;
 
 export const TIER_PARAMETERS: Readonly<Record<PassTier, TierParameters>> = Object.freeze({
-  free: Object.freeze({
-    cap: "FREE",
-    // eslint-disable-next-line local/serp-normal-queue -- the free report answers inside its 50 s ceiling.
-    serpMode: "live",
-    // eslint-disable-next-line local/serp-normal-queue -- the free report answers inside its 50 s ceiling.
-    serpPriority: "high",
-    serpPollMs: VENDOR.waitedQueuePollIntervalS * 1000,
-    asyncAiOverview: true,
-    deadlineApplies: true,
-    ceilingS: TIMING.reportCeilingS,
-    serpFanout: PAID_SERP_FANOUT,
-    adoptsClaim: true,
-    sizesRivals: false,
-    rivalResizes: null,
-    battery: false,
-    stageBudgets: true,
-    serpWindowDays: CACHE_WINDOWS_D.serp,
-    extraSeeds: SELECTION.maxExtraSeeds,
-    ladderStopsAt: "questions",
-    marketTooSmallAlert: "none",
-    questionsFitThePurse: true,
-    serpAbortMs: VENDOR.requestAbortMs,
-    pageQuestions: false,
-    askReserveS: TIMING.freePassAskReserveS,
-    marketPrompts: 0,
-    batteryOnTheTwelve: false,
-    trackedPrompts: false,
-    finishesReads: true,
-    measuresStatedPlace: true,
-    typingReserveC: 0,
-    afterC: 0,
-  }),
   weekly: Object.freeze({
     cap: "WEEK",
     serpMode: "std",
     serpPriority: "normal",
     serpPollMs: VENDOR.stdQueuePollIntervalS * 1000,
     asyncAiOverview: true,
-    deadlineApplies: false,
     ceilingS: TIMING.paidPassCeilingS,
     serpFanout: PAID_SERP_FANOUT,
     adoptsClaim: false,
     sizesRivals: true,
     rivalResizes: WEEKLY_RIVAL_RESIZES,
     battery: true,
-    stageBudgets: false,
     serpWindowDays: CACHE_WINDOWS_D.serpWeeklyRecheck,
     extraSeeds: SELECTION.maxExtraSeeds,
     ladderStopsAt: "twelve",
@@ -143,7 +97,6 @@ export const TIER_PARAMETERS: Readonly<Record<PassTier, TierParameters>> = Objec
     marketPrompts: 0,
     batteryOnTheTwelve: false,
     trackedPrompts: true,
-    finishesReads: false,
     measuresStatedPlace: false,
     typingReserveC: TYPING_RESERVE_C,
     afterC: WEEK_AFTER_C,
@@ -169,5 +122,5 @@ const FIRST_PASS: Readonly<Partial<TierParameters>> = Object.freeze({
 
 /** The parameters one pass runs with: its tier's, and a first pass's differences over the weekly row. */
 export function passParameters(tier: PassTier, first = false): TierParameters {
-  return first && tier === "weekly" ? { ...TIER_PARAMETERS.weekly, ...FIRST_PASS } : TIER_PARAMETERS[tier];
+  return first ? { ...TIER_PARAMETERS[tier], ...FIRST_PASS } : TIER_PARAMETERS[tier];
 }

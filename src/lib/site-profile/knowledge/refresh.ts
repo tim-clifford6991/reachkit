@@ -63,7 +63,7 @@ async function refreshProfile(c: CostContext, siteId: string, profile: SiteProfi
   });
   const words = new Map([...held.map((page) => [page.url, page.text] as const), ...[...changed].map(([url, page]) => [url, page.whole] as const)]);
   const served = inventory.flatMap((row) => (words.has(row.url) ? [{ ...row, text: words.get(row.url)!.slice(0, SITE_PROFILE.PAGE_SAMPLE_CHARS) }] : []));
-  const reading = await deriveVoice(c, { domain: profile.domain, pages: voicePages(served, []), tier: "weekly", locale: await siteLocale(siteId) });
+  const reading = await deriveVoice(c, { domain: profile.domain, pages: voicePages(served, []), locale: await siteLocale(siteId) });
   const read = reading.kind === "unmeasured" || readsAsUnread(reading.value.voice.text, reading.value.voice.tone) ? null : reading.value;
   await writeSiteProfile({ ...profile, inventory, ...(read === null ? {} : { products: read.products, claims: read.claims, voice: read.voice }) });
 }

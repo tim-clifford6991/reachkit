@@ -1,20 +1,15 @@
 // src/lib/scan/pass/row.ts — the scans row a pass writes to: adopted or claimed.
 import { dbAdmin } from "@/lib/db";
-import { takeLimits } from "@/lib/limits";
-import type { NetworkKey } from "../admission";
 import { parseDomain, type CanonicalDomain } from "../domain";
 import type { Tier } from "../report";
 
 interface RunningScanRow {
   id: string;
-  /** Read under an alias, so the column name appears only inside the select string: `admission.ts` is its one writer, and its suite asserts that by pattern over `src/`. */
-  fromIncompleteRescan: boolean;
   /** What the row already carries (setup's rival suggestion, on the onboarding row), counted into the pass's own context. */
   costCents?: number | string | null;
 }
 
-/** The running row already claimed for this pass, or `null`: a free scan's by the id admission gave it, a site's first pass by its site.
- *  Never by domain: a retry or correction of the same domain may hold a newer row. */
+/** The running row already claimed for this pass, or `null`: by its id, or a site's first pass by its site. Never by domain. */
 export async function adoptClaimedRow(a: {
   tier: Tier;
   scanId?: string;
@@ -24,7 +19,7 @@ export async function adoptClaimedRow(a: {
   if (held === undefined) return null;
   const { data, error } = await dbAdmin()
     .from("scans")
-    .select("id, fromIncompleteRescan:from_incomplete_rescan, costCents:cost_cents")
+    .select("id, costCents:cost_cents")
     .eq("tier", a.tier)
     .eq("status", "running")
     .eq(column, held)
@@ -35,15 +30,13 @@ export async function adoptClaimedRow(a: {
 }
 
 /** Inserts the `running` row a paid pass writes to, before any spend: `fetches.scan_id` and `opportunities.scan_id` reference it.
- *  The free path, deep pass and weekly pass adopt or claim their own rows; every other pass claims here, and `store_current_report` updates it.
+ *  The first pass and weekly pass adopt or claim their own rows; every other pass claims here, and `store_current_report` updates it.
  *  No `week_start`, `is_current` or cost: this is the row, not the report. */
 export async function claimPassRow(a: {
   scanId: string;
   domain: CanonicalDomain;
   tier: Tier;
   siteId?: string;
-  /** The visitor's network, so the row counts against their free bounds. */
-  network?: string;
 }): Promise<{ claimed: boolean }> {
   const { error } = await dbAdmin()
     .from("scans")
@@ -53,13 +46,10 @@ export async function claimPassRow(a: {
       tier: a.tier,
       status: "running",
       ...(a.siteId === undefined ? {} : { site_id: a.siteId }),
-      ...(a.network === undefined ? {} : { network_hash: a.network }),
     });
   // The row already exists: a claim made earlier under the same id.
   if (error?.code === UNIQUE_VIOLATION) return { claimed: false };
   if (error) throw new Error(`runScan: could not claim the scan row: ${error.message}`);
-  // A correction or a part retry counts as a free scan; its route has already asked the visitor's bounds.
-  if (a.tier === "free") await takeLimits("free_scan", { domain: a.domain, ...(a.network === undefined ? {} : { network: a.network as NetworkKey }) });
   return { claimed: true };
 }
 

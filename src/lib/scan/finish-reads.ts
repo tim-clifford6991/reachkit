@@ -1,10 +1,7 @@
-// A free pass that ends with chosen searches unread (`not_attempted` or `undeterminable`) stores `finishingReads` and sends `scan/finish-reads`.
-// That job reads only those searches, once, with the pass's own query, locale and settings, cache first, on the pass's own ledger under the 12¢ free cap; no second budget.
+// A weekly pass's searches, the twelve's and its page questions', whose queued task outlived its ceiling are read after it, from the task its post paid for.
 // The report is rewritten and re-scored through `rescoreRow`/`rescore_scan`, checksum-guarded, keeping the old one under `report.previous`.
-// Stored scans are never read again by this: that would be new DataForSEO spend. Only a report a pass marked is finished.
-// A weekly pass's searches, the twelve's and its page questions', whose queued task outlived its ceiling are read the same way after it, from the task its post paid for (`finishLateSerps`).
 import { ownOf } from "@/lib/host";
-import { CACHE_WINDOWS_D, CAPS, PAID_SERP_FANOUT, TIMING, VENDOR } from "@/lib/config/constants";
+import { PAID_SERP_FANOUT, VENDOR } from "@/lib/config/constants";
 import type { CostContext, VendorFailure } from "@/lib/costs";
 import { measured, measuredZero, unmeasured, type Measured } from "@/lib/measure/measured";
 import type { Locale } from "@/lib/locale/locales";
@@ -31,55 +28,22 @@ export interface UnreadSearch {
 /** A paid cell with no settled failure: its task may still be out. */
 const stillOwed = (cell: { kind: string; because?: string } | undefined): boolean => cell?.kind === "unmeasured" && (cell.because === undefined || cell.because === "deadline");
 
-/** The searches of a report that were chosen and not read. A search the
- *  vendor answered with nothing is read; on a free report the two arms that say
- *  nobody knows are unread, on a paid one any cell with no settled failure, since a task posted just before the seal leaves its cell as it was. */
-export function unreadSearches(report: Pick<StoredReport, "tier" | "questions" | "serps" | "pageQuestions">): UnreadSearch[] {
+/** The searches of a paid report with no settled answer: a task posted just before the seal leaves its cell as it was. */
+export function unreadSearches(report: Pick<StoredReport, "questions" | "serps" | "pageQuestions">): UnreadSearch[] {
   const out: UnreadSearch[] = [];
   (report.questions.kind === "unmeasured" ? [] : report.questions.value).forEach((question, index) => {
-    const serp = report.serps[index];
-    const unread =
-      report.tier !== "free"
-        ? stillOwed(serp)
-        : serp === undefined || (serp.kind === "unmeasured" && (serp.reason === "not_attempted" || serp.reason === "undeterminable"));
-    if (unread) out.push({ index, keyword: question.search.keyword });
+    if (stillOwed(report.serps[index])) out.push({ index, keyword: question.search.keyword });
   });
-  if (report.tier !== "free") {
-    report.pageQuestions?.rows.forEach((row, index) => {
-      if (stillOwed(row.cell)) out.push({ index, keyword: row.question.search, page: { depth: row.depth ?? VENDOR.serpDepth } });
-    });
-  }
+  report.pageQuestions?.rows.forEach((row, index) => {
+    if (stillOwed(row.cell)) out.push({ index, keyword: row.question.search, page: { depth: row.depth ?? VENDOR.serpDepth } });
+  });
   return out;
-}
-
-/** What the free cap still holds after `spentCents`. */
-function leftCents(spentCents: number): number {
-  return Math.max(0, CAPS.FREE_C - spentCents);
-}
-
-/** The marker a free pass stores where it left searches unread and the cap
- *  still holds money to read them with; `null` otherwise, and then nothing is
- *  sent. */
-export function finishingOf(
-  report: Pick<StoredReport, "tier" | "questions" | "serps" | "pageQuestions">,
-  spentCents: number,
-  at: Date
-): { searches: number; since: Date } | null {
-  const searches = unreadSearches(report).length;
-  if (report.tier !== "free" || searches === 0 || leftCents(spentCents) <= 0) return null;
-  return { searches, since: at };
 }
 
 // ── The job ─────────────────────────────────────────────────────────────
 
-/** A `scans` row as this job reads it: the re-score's row, plus what the row
- *  has already spent. */
-export interface FinishRow extends StoredScanRow {
-  costCents: number | null;
-}
-
 export interface FinishStore {
-  row(scanId: string): Promise<FinishRow | null>;
+  row(scanId: string): Promise<StoredScanRow | null>;
   homeReads(domain: string): Promise<readonly StoredRead[]>;
   siteName(domain: string): Promise<string | null>;
   /** The market's rivals an answer is read for; `null` where no market is concluded. */
@@ -89,10 +53,9 @@ export interface FinishStore {
 }
 
 export interface FinishVendor {
-  /** The pass's own ledger: opens on the row's `cost_cents` under the free
-   *  cap and adds this spend to it at close. */
+  /** The pass's own ledger: opens on the row's `cost_cents` under the week's cap and adds this spend to it at close. */
   spend<T>(scanId: string, body: (cost: CostContext) => Promise<T>): Promise<T>;
-  /** One question's SERP, as the free pass asks it. */
+  /** One question's SERP, as the pass asked it. */
   read(
     cost: CostContext,
     a: { query: string; depth?: number; locale: Locale; domain: string; untilMs: number; onFailure: (failure: VendorFailure) => void }
@@ -114,34 +77,25 @@ export const WRITE_ATTEMPTS = 3;
 /** The members the rewrite may move, compared with the stored report. */
 const MEMBERS = ["serps", "verdict", "complete", "onPage", "siteIssues", "rivals", "sources", "presence", "coherence", "aiAnswers"] as const;
 
-/**
- * Reads the searches a free pass left unread, once, and rewrites its report.
- *
- * Idempotent: the marker is the request, and the write that answers it sets
- * the marker to `null` under the checksum read here. A second delivery finds
- * no marker and does nothing; a retried step is served what the first bought
- * from the cache at 0¢. A report that changed under the write is read again and
- * the same reads merged onto it, so nothing paid for is lost or asked twice.
- */
+/** Reads the searches a pass left unread, once, and rewrites its report. A report that changed under the write is read again and the same reads
+ *  merged onto it, so nothing paid for is lost or asked twice. */
 export async function finishReads(
-  a: { scanId: string; now: Date; version: string; untilMs?: number },
-  store: FinishStore = databaseFinish(),
-  vendor: FinishVendor = vendorFinish()
+  a: { scanId: string; now: Date; version: string; untilMs: number },
+  store: FinishStore,
+  vendor: FinishVendor
 ): Promise<FinishResult> {
   const opened = await openReport(a.scanId, store);
   if ("because" in opened) return { finished: false, because: opened.because };
   const { report, row } = opened;
 
-  // 1. The unread searches, read once, with what the cap still holds.
+  // 1. The unread searches, read once.
   const unread = unreadSearches(report);
   const at = report.questions.at;
   const cells = new Map<number, Measured<SerpResult>>();
   const pageCells = new Map<number, Measured<SerpResult>>();
-  if (unread.length > 0 && (report.tier !== "free" || leftCents(row.costCents ?? CAPS.FREE_C) > 0)) {
-    // A free pass measured in its town finishes its reads there too, not in the country.
+  if (unread.length > 0) {
     const place = report.locale?.place;
     const locale = place === undefined ? localeOfReport(report) : { ...localeOfReport(report), place };
-    const untilMs = a.untilMs ?? Date.now() + TIMING.paidPassCeilingS * 1000;
     await vendor.spend(a.scanId, async (cost) => {
       let next = 0;
       const worker = async (): Promise<void> => {
@@ -149,8 +103,6 @@ export async function finishReads(
           const search = unread[next];
           next += 1;
           if (search === undefined) return;
-          // Only a free report's reads buy; a paid one's collect what its posts already paid for.
-          if (report.tier === "free" && cost.capHit()) continue;
           const heard: { failure: VendorFailure | null } = { failure: null };
           let cell: Measured<SerpResult>;
           try {
@@ -159,7 +111,7 @@ export async function finishReads(
               ...(search.page === undefined ? {} : { depth: search.page.depth }),
               locale,
               domain: report.domain,
-              untilMs,
+              untilMs: a.untilMs,
               onFailure: (failure) => {
                 heard.failure = failure;
               },
@@ -170,8 +122,8 @@ export async function finishReads(
           if (cell.kind === "unmeasured" && heard.failure !== null) {
             cell = unmeasured(cell.reason, cell.at, heard.failure.vendorFailure);
           }
-          // A paid cell nothing was posted for keeps what the pass wrote.
-          if (report.tier !== "free" && cell.kind === "unmeasured" && heard.failure === null && !("because" in ((search.page === undefined ? report.serps[search.index] : report.pageQuestions?.rows[search.index]?.cell) ?? {}))) continue;
+          // A cell nothing was posted for keeps what the pass wrote.
+          if (cell.kind === "unmeasured" && heard.failure === null && !("because" in ((search.page === undefined ? report.serps[search.index] : report.pageQuestions?.rows[search.index]?.cell) ?? {}))) continue;
           (search.page === undefined ? cells : pageCells).set(search.index, cell);
         }
       };
@@ -179,10 +131,10 @@ export async function finishReads(
     });
   }
 
-  // A paid report none of whose tasks has settled is left as it was.
+  // A report none of whose tasks has settled is left as it was.
   const pending = (cell: Measured<SerpResult>) => cell.kind === "unmeasured" && cell.because === "deadline";
   const all = [...cells.values(), ...pageCells.values()];
-  if (!opened.marked && all.every(pending)) return { finished: true, asked: all.length, read: 0, written: false };
+  if (all.every(pending)) return { finished: true, asked: all.length, read: 0, written: false };
 
   // 2. Merged onto the report as it stands, read again where it changed under the write.
   let held: OpenedReport = opened;
@@ -203,11 +155,9 @@ export async function finishReads(
 }
 
 interface OpenedReport {
-  row: FinishRow;
+  row: StoredScanRow;
   blob: Record<string, unknown>;
   report: StoredReport;
-  /** A free pass's request to finish it. */
-  marked: boolean;
 }
 
 /** The report as stored now, or why there is nothing to finish on it. */
@@ -215,12 +165,11 @@ async function openReport(scanId: string, store: FinishStore): Promise<OpenedRep
   const row = await store.row(scanId);
   if (row === null || row.report === null || typeof row.report !== "object") return { finished: false, because: "no_report" };
   const blob = row.report as Record<string, unknown>;
-  const marked = blob.finishingReads !== undefined && blob.finishingReads !== null;
-  if (!marked && blob.tier === "free") return { finished: false, because: "nothing_to_finish" };
+  if (blob.tier === "free") return { finished: false, because: "nothing_to_finish" };
   try {
     const bare = { ...blob };
     for (const key of ["previous", "previousColumns", "rescoredAt", "rescoredBy"]) delete bare[key];
-    return { row, blob, report: readStoredReport(bare), marked };
+    return { row, blob, report: readStoredReport(bare) };
   } catch {
     return { finished: false, because: "unreadable" };
   }
@@ -229,12 +178,12 @@ async function openReport(scanId: string, store: FinishStore): Promise<OpenedRep
 /** The report with the new cells in place of the unread ones, scored again and written under its checksum: `done` is false where it changed since it was read, `null` where it cannot be scored. */
 async function mergeReads(
   a: { now: Date; version: string },
-  { row, blob, report, marked }: OpenedReport,
+  { row, blob, report }: OpenedReport,
   { cells, pageCells }: Record<"cells" | "pageCells", ReadonlyMap<number, Measured<SerpResult>>>,
   store: FinishStore
 ): Promise<{ done: boolean; measured: number; of: number } | null> {
   const at = report.questions.at;
-  const merged: Record<string, unknown> = marked ? { ...blob, finishingReads: null } : { ...blob };
+  const merged: Record<string, unknown> = { ...blob };
   const twelve = report.questions.kind === "unmeasured" ? [] : report.questions.value;
   const serps = twelve.map((_, i) => cells.get(i) ?? report.serps[i] ?? unmeasured<SerpResult>("not_attempted", at));
   merged.serps = stored(serps);
@@ -284,7 +233,7 @@ async function mergeReads(
   // Decided again as `statusOf` decides a pass: reads that were only still out no longer degrade it; a cap's refusal, or one not kept, still does.
   const done = scored.result.status === "degraded" && blob.capRefused === false && report.stoppedReason === "complete" && !sectionMissingOf({ ...report, ...after, serps });
 
-  const changes: ReportChange[] = marked ? [{ path: ["finishingReads"], value: null }, ...pageChanges] : pageChanges;
+  const changes: ReportChange[] = pageChanges;
   for (const key of MEMBERS) {
     const now = key === "serps" ? merged.serps : stored(after[key]);
     if (!same(blob[key], now)) changes.push({ path: [key], value: now });
@@ -306,7 +255,7 @@ async function mergeReads(
 // ── The database and the vendor ─────────────────────────────────────────
 
 /** The database, imported at the call: a job reaches this module. */
-export function databaseFinish(): FinishStore {
+function databaseFinish(): FinishStore {
   async function client() {
     const { dbAdmin } = await import("@/lib/db");
     return dbAdmin();
@@ -315,18 +264,17 @@ export function databaseFinish(): FinishStore {
     async row(scanId) {
       const { data, error } = await (await client())
         .from("scans")
-        .select("id, domain, created_at, status, score, drivers, report, report_md5, site_id, is_current, cost_cents, free_page_state")
+        .select("id, domain, created_at, status, score, drivers, report, report_md5, site_id, is_current, free_page_state")
         .eq("id", scanId)
         .limit(1);
       if (error !== null) throw new Error(error.message);
       const s = data?.[0];
       if (s === undefined) return null;
-      const spent = Number(s.cost_cents);
       return {
         id: s.id,
         domain: s.domain,
         createdAt: s.created_at,
-        status: s.status as FinishRow["status"],
+        status: s.status as StoredScanRow["status"],
         score: s.score,
         drivers: s.drivers,
         md5: s.report_md5!,
@@ -334,8 +282,6 @@ export function databaseFinish(): FinishStore {
         siteId: s.site_id,
         isCurrent: s.is_current === true,
         freePageState: s.free_page_state,
-        // An unreadable total is the whole cap spent.
-        costCents: s.cost_cents === null || !Number.isFinite(spent) ? null : spent,
       };
     },
     homeReads: (domain) => databaseRescoreReads(domain),
@@ -365,36 +311,6 @@ export function databaseFinish(): FinishStore {
 async function databaseRescoreReads(domain: string): Promise<readonly StoredRead[]> {
   const { databaseRescore } = await import("./rescore-db");
   return databaseRescore().homeReads(domain);
-}
-
-/** The free pass's own ledger and its own SERP read: the same query, locale,
- *  queue, AI Overview and cache window as `askTheTwelve`. The one bound that
- *  differs is the request's: nobody is waiting, so a read gets a paid pass's
- *  `paidSerpAbortMs` rather than the 10 s that timed it out. */
-export function vendorFinish(): FinishVendor {
-  return {
-    async spend(scanId, body) {
-      const { withStoredPassSpend } = await import("./ceilings");
-      return withStoredPassSpend({ scanId, cap: "FREE" }, body);
-    },
-    async read(cost, a) {
-      const { serpOrganic } = await import("@/lib/vendors/dataforseo/serp");
-      return serpOrganic(cost, {
-        query: a.query,
-        locale: a.locale,
-        mode: "std",
-        // eslint-disable-next-line local/serp-normal-queue -- the free report's unread searches, finished while its visitor waits.
-        priority: "high",
-        pollMs: VENDOR.waitedQueuePollIntervalS * 1000,
-        loadAsyncAiOverview: true,
-        scope: { domain: a.domain },
-        freshnessDays: CACHE_WINDOWS_D.serp,
-        abortMs: VENDOR.paidSerpAbortMs,
-        untilMs: a.untilMs,
-        onFailure: a.onFailure,
-      });
-    },
-  };
 }
 
 /** A ledger row of one of the pass's Google reads: its key and what it holds, a stored answer or the task still out. */

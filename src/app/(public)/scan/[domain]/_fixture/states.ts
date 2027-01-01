@@ -495,53 +495,33 @@ const FIXTURE_ARMS: Readonly<Record<string, (domain: CanonicalDomain) => Address
       kind: "report",
       report: FIXTURE_DEGRADED_REPORT,
       notice: { kind: "incomplete", unmeasured: ["foundations", "presence"] },
-      control: { kind: "rescan", because: "incomplete" },
-      correction: { offered: true, as: "first" },
     }),
     "reused.example.com": () => ({
       kind: "report",
       report: FIXTURE_REUSED_REPORT,
       notice: null,
-      control: { kind: "none" },
-      correction: { offered: true, as: "first" },
     }),
     "cut-off.example.com": () => ({
       kind: "report",
       report: FIXTURE_CUT_OFF_REPORT,
-      retryParts: ["ai_answers", "presence", "free_page"],
       notice: { kind: "incomplete", unmeasured: ["foundations", "presence"] },
-      control: { kind: "rescan", because: "incomplete" },
-      correction: { offered: true, as: "first" },
     }),
     "unread.example.com": () => ({
       kind: "report",
       report: FIXTURE_UNREAD_REPORT,
       notice: { kind: "market_unread" },
-      control: { kind: "none" },
-      correction: { offered: true, as: "first" },
     }),
-    // The same report where a scan is offered: its one button in place of the date line.
-    "unread-offered.example.com": () => ({ kind: "report", report: FIXTURE_UNREAD_REPORT, notice: { kind: "market_unread" }, control: { kind: "rescan", because: "incomplete" }, correction: { offered: true, as: "first" } }),
-    "page-refused.example.com": () => ({ kind: "report", report: { ...FIXTURE_REPORT, freePage: null }, notice: null, control: { kind: "none" }, correction: { offered: true, as: "first" } }),
     "cold-start.example.com": () => ({
       kind: "report",
       report: FIXTURE_COLD_START_REPORT,
       notice: null,
-      control: { kind: "none" },
-      correction: { offered: true, as: "first" },
-    }),
-    "starting.example.com": (domain) => ({ kind: "starting", domain }),
-    "scanning.example.com": (domain) => ({
-      kind: "scanning",
-      domain,
-      scanId: "fixture-scan-id",
     }),
     "refused.example.com": (domain) => ({
       kind: "refused",
       domain,
-      refusal: { reason: "network-limit", retryAfterSeconds: 2220 },
+      refusal: { reason: "no-public-report" },
     }),
-    "cooldown.example.com": (domain) => ({ kind: "cooldown", domain, retryAfterSeconds: 86_400 }),
+    "none.example.com": (domain) => ({ kind: "none", domain }),
     "removed.example.com": (domain) => ({ kind: "removed", domain }),
   });
 
@@ -563,7 +543,5 @@ export function fixtureStateFor(domain: CanonicalDomain): AddressState | null {
     kind: "report",
     report: { ...FIXTURE_REPORT, verdict: { ...FIXTURE_REPORT.verdict, domain } },
     notice: null,
-    control: { kind: "none" },
-    correction: { offered: true, as: "first" },
   };
 }

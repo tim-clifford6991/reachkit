@@ -14,8 +14,6 @@ export const FIRST_PAGE_COPY = Object.freeze({
   "first-page.not-live": "Not live yet",
   "first-page.caption": "Written with AI from your own site. Only you have this link.",
   "first-page.list.here": "This Page",
-  "first-page.writing.title": "We’re Writing Your Page",
-  "first-page.writing.line": "It usually takes a few minutes. We email you when it’s ready.",
   "first-page.failed.title": "Your Pages Start When You Do",
   "first-page.failed.no-page-to-write": "We had too little to write your free page from. Start, and we research your market in depth.",
   "first-page.failed.writing-failed": "We couldn't write your free page this time. Start, and we plan your first week from a deeper look.",
@@ -34,9 +32,4 @@ export const FIRST_PAGE_COPY = Object.freeze({
   "first-page.paid.live.line": "Your page on “{search}” is on your site now, researched and checked.",
   "first-page.overview": "Open Your Overview",
 
-  "mail.firstPage.lead": "We wrote this page for {domain} from your own site. Start, and we put it live.",
-  "mail.firstPage.button": "Read My Page",
-  "mail.firstPage.first_of_n.one": "It’s the one page we found for your site.",
-  "mail.firstPage.preheader.counted": "We read {pagesRead} pages of your site.",
-  "mail.report.intro": "Your free report for {domain} is ready, at a link that lasts.",
 }) satisfies CopyPartition;

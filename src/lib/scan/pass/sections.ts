@@ -21,12 +21,10 @@ import type { PlaceFrom } from "@/lib/locale/place";
 import type { DomainMeasurement } from "@/lib/measure";
 import { measured, unmeasured, type Measured } from "@/lib/measure/measured";
 import type { CacheScope, RankedRow, SerpResult } from "@/lib/vendors/dataforseo/types";
-import type { StageOutcome } from "../budgets";
 import type { Bounds } from "../ceilings";
 import type { CanonicalDomain } from "../domain";
-import type { RetryPart } from "../retry";
 import type { ThinFootprint } from "../search-footprint";
-import type { PageQuestionsSection, RetiredPageQuestion, AiAnswersSection, MarketPromptAnswer, PromptsSection, StoredReport, Tier } from "../report";
+import type { PageQuestionsSection, RetiredPageQuestion, AiAnswersSection, MarketPromptAnswer, PromptsSection, Tier } from "../report";
 import { blockedAgentsOf, categoryOf } from "../sections";
 import { proofOf, type Proof } from "@/lib/opportunities/winnability/bars";
 import type { CrawlReading } from "@/lib/site-issues/checks";
@@ -44,7 +42,7 @@ export interface Sections {
   /** Why that listing named no market, where it did not: the pass then
    *  guesses none, and the report keeps the reason. */
   marketThin: ThinFootprint | null;
-  /** Which evidence named the town a free pass measured in; `null` where it measured in none, or a paid pass settled the place. */
+  /** Which evidence named the town the pass measured in; `null` where a conclusion settled the place. */
   placeFrom: PlaceFrom | null;
   marketRows: Measured<readonly SuggestionRow[]>;
   /** The rows of the buyer's needs, which no selection reads. */
@@ -103,36 +101,6 @@ export interface Sections {
   /** True once the report is being composed: an uncancellable call may answer after its stage was abandoned, and its paid answer is kept until here.
    *  After it, `composeReport` reads `sections`, and a write would mutate a composed report. */
   sealed: boolean;
-}
-
-/** A stage that did not run: nothing spent, nothing cut off. A retry skips stages this way, and each still reports its exit so the screen's list reads through. */
-export const SKIPPED_STAGE: StageOutcome<void> = Object.freeze({ spent: false, value: undefined });
-
-/** The market a retry starts from, read back off the report instead of bought again: `MarketSet` and each `Question` carry what they were built from,
- *  so the retry asks the same twelve in the same words. An `unmeasured` market or questions resume `unmeasured`; nothing here improves a report. */
-export function resumeMarket(sections: Sections, report: StoredReport): void {
-  const market = report.market;
-  sections.profile =
-    market.kind === "unmeasured"
-      ? unmeasured(market.reason, market.at)
-      : { kind: market.kind, value: market.value.profile, at: market.at };
-  sections.marketRows =
-    market.kind === "unmeasured"
-      ? unmeasured(market.reason, market.at)
-      : { kind: market.kind, value: market.value.suggestions, at: market.at };
-  sections.needRows = market.kind === "unmeasured" ? [] : (market.value.needs ?? []);
-  sections.marketFrom = report.marketFrom ?? null;
-  sections.questions = report.questions;
-  sections.selected =
-    report.questions.kind === "unmeasured" ? [] : report.questions.value.map((question) => question.search);
-}
-
-/** The question SERPs a retry not retrying them starts from, so both cards are rebuilt from the answers already shown.
- *  The battery is `noBattery` per question, which is what every free report stores (§6.4), so nothing measured is lost. */
-export function resumeSerps(sections: Sections, report: StoredReport): void {
-  const at = report.verdict.measuredAt;
-  for (const serp of report.serps) sections.serps.push(serp);
-  for (let i = 0; i < report.serps.length; i += 1) sections.battery.push(noBattery(at));
 }
 
 /** Everything outstanding, before any stage has run. `not_attempted` is
@@ -217,10 +185,8 @@ export interface StageArgs {
   domain: CanonicalDomain;
   tier: Tier;
   parameters: TierParameters;
-  correction: boolean;
   sections: Sections;
-  /** Whose site this pass measures. Absent on the free path, which has no
-   *  site and therefore no tracked rivals to size. */
+  /** Whose site this pass measures. */
   siteId?: string;
   /** The pass's own start, so a stage that needs a date before the home
    *  document has been read has one that is not `new Date()`. */
@@ -234,8 +200,6 @@ export interface StageArgs {
   asksTrackedPrompts?: boolean;
   /** `RunScanArgs.measuredSince`, as days before the pass started: the oldest stored read this pass may be served. */
   sinceDays?: number;
-  /** The report this pass re-measures one part of, and which part; it makes `reading_your_market` read the stored report instead of buying (see `retry.ts`). */
-  retry?: { report: StoredReport; part: RetryPart };
 }
 
 /** The country and language this pass measures in: what stage one settled, the site's stored answer else its home page. Nothing is bought before that,
@@ -266,7 +230,7 @@ export function poolOf(sections: Sections): PoolRow[] {
   return poolFrom({ own: sections.measurement?.ownRankedRows ?? [], rivals });
 }
 
-/** Whose purchase this pass's vendor calls are: a paid pass buys for its site, the free path for the domain. Never shared, since cost is stated per customer.
+/** Whose purchase this pass's vendor calls are: a pass buys for its site, else for the domain. Never shared, since cost is stated per customer.
  *  Derived from `siteId` rather than passed in, so there is no second value to disagree. */
 export function cacheScope(a: StageArgs): CacheScope {
   return a.siteId === undefined ? { domain: a.domain } : { site: a.siteId };
@@ -284,10 +248,8 @@ export function untilCeiling(bounds: Bounds, parameters: TierParameters): number
   return Date.now() + Math.max(0, bounds.remainingMs() - parameters.askReserveS * 1000);
 }
 
-/** The wall clock one SERP request may hold: the tier's bound, and on a pass with no stage budgets never more than its ceiling leaves.
- *  The free stage clock does not shorten it: a shorter one only buys aborted, billed calls. */
+/** The wall clock one SERP request may hold: the tier's bound, never more than its ceiling leaves. */
 export function serpAbortFor(pass: Bounds, parameters: TierParameters): number {
-  if (parameters.stageBudgets) return parameters.serpAbortMs;
   return Math.max(1, Math.min(parameters.serpAbortMs, pass.remainingMs()));
 }
 
@@ -296,25 +258,8 @@ export function queueOf(parameters: TierParameters): { priority?: "high"; pollMs
   return { ...(parameters.serpPriority === "high" ? { priority: parameters.serpPriority } : {}), pollMs: parameters.serpPollMs };
 }
 
-/** What a pass keeps beyond one request's bound to ledger and score its
- *  answer, so waiting for a read never runs the pass into its ceiling. */
-const SERP_SETTLE_MS = 2_000;
-
-/** Whether the pass's clock holds one more whole SERP read: on the free path one request's bound plus settling time before the ceiling;
- *  a paid pass's bound is already cut to its ceiling. */
-export function roomForOneRead(pass: Bounds, parameters: TierParameters): boolean {
-  if (!parameters.stageBudgets) return pass.remainingMs() > 0;
-  return pass.remainingMs() >= parameters.askReserveS * 1000 + parameters.serpAbortMs + SERP_SETTLE_MS;
-}
-
-/** Whether the pass still waits for its posted Google reads: until `untilCeiling`, when every queued read gives up by itself. */
-export function stillCollecting(pass: Bounds, parameters: TierParameters): boolean {
-  return pass.remainingMs() > parameters.askReserveS * 1000;
-}
-
 /** The battery nobody bought: both engines on the arm that says we did not
- *  get to them. It is what the free path stores for every question, and
- *  what a ceiling leaves behind — never a `zero`, which would claim the
+ *  get to them. It is what a ceiling leaves behind — never a `zero`, which would claim the
  *  engines were asked and said nothing. */
 export function noBattery(at: Date): BatteryAnswers {
   return { aiMode: unmeasured("not_attempted", at), chatgpt: unmeasured("not_attempted", at) };

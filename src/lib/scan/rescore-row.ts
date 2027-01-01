@@ -1,4 +1,4 @@
-// One stored scan's row scored again: its report read as stored, and whether the row moves.
+// One stored scan's row scored again: its report read as stored.
 import type { Measured } from "@/lib/measure/measured";
 import type { Drivers } from "@/lib/measure/score";
 import { homeOf, type StoredRead } from "./home-reads";
@@ -60,10 +60,4 @@ export function rescoreRow(
   };
   const result = rescoreScan({ id: scan.id, status: scan.status, score: scan.score, drivers: driversOf(scan.drivers), report, ...read, ...said, startedAt: scan.createdAt, freePageState: scan.freePageState ?? null });
   return { scan, report, result };
-}
-
-/** Whether a scan's row is rewritten: a member of its report moved, or its
- *  score or status did. */
-export function moves(row: Row): boolean {
-  return row.result.changes.length > 0 || row.scan.score !== row.result.score || row.scan.status !== row.result.status;
 }

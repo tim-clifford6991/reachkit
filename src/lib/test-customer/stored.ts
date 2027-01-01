@@ -8,7 +8,6 @@ import { DEFAULT_LOCALE, localeOf } from "@/lib/locale/locales";
 import { readSiteMarket, writeSiteMarket } from "@/lib/market/infer/stored";
 import type { Drivers } from "@/lib/measure/score";
 import { recordOpsEvent } from "@/lib/ops/events";
-import { freePageOf } from "@/lib/opportunities/free-page";
 import { storedSiteName } from "@/lib/site-profile/site-name";
 import { REPORT_VERSION, readStoredReport, type StoredReport, type Tier } from "@/lib/scan/report";
 import { STAGES, asSummary, emitEnding, enterStage, exitStage, type StageName } from "@/lib/scan/stages";
@@ -112,8 +111,7 @@ export async function storedScan(a: { scanId: string; domain: string; tier: Tier
   if (held(await db().from("scans").select("id").eq("id", a.scanId).limit(1)).length === 0) return { scanId: a.scanId, status: "failed" };
   const stored = without(readStoredReport(move(row.report)), "previous", "previousColumns", "finishingReads");
   // The pages asked about are ours.
-  const report: StoredReport = { ...stored, scanId: a.scanId, tier: a.tier, pageQuestions: null };
-  report.freePage = freePageOf(report);
+  const report: StoredReport = { ...stored, scanId: a.scanId, tier: a.tier, pageQuestions: null, freePage: null };
   await copyProfile(a.domain, move);
   if (a.siteId !== undefined) await copySite({ siteId: a.siteId, scanId: a.scanId, domain: a.domain, from: row.site_id!, first: a.tier !== "weekly" }, move);
 

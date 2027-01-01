@@ -25,35 +25,27 @@ import type {
 export interface MemoryState {
   leads: LeadRow[];
   suppressions: Map<string, string>;
-  scans: Map<string, string>;
   reports: Map<string, unknown>;
-  /** The scans' stored free pages (issue 826); absent reads as unclaimed. */
+  /** The scans' stored free pages (issue 826). */
   firstPages: Map<string, ScanFirstPage>;
   failFirstPageRead: boolean;
-  failInsert: boolean;
-  failScanRead: boolean;
   failLeadRead: boolean;
   failSuppressionRead: boolean;
   failSuppressionWrite: boolean;
   failReportRead: boolean;
-  nextId: number;
 }
 
 export function newMemoryState(): MemoryState {
   return {
     leads: [],
     suppressions: new Map(),
-    scans: new Map(),
     reports: new Map(),
     firstPages: new Map(),
     failFirstPageRead: false,
-    failInsert: false,
-    failScanRead: false,
     failLeadRead: false,
     failSuppressionRead: false,
     failSuppressionWrite: false,
     failReportRead: false,
-    nextId: 1,
   };
 }
 
@@ -61,7 +53,7 @@ export function newMemoryState(): MemoryState {
 export function notedState(): MemoryState {
   const state = newMemoryState();
   state.reports.set("scan-1", JSON.parse(JSON.stringify(FIXTURE_REPORT)));
-  state.firstPages.set("scan-1", { state: "written", title: "A page", markdown: "# A page" });
+  state.firstPages.set("scan-1", { title: "A page", markdown: "# A page" });
   return state;
 }
 
@@ -97,8 +89,7 @@ export function memoryStore(state: MemoryState): LeadStore {
 
   return {
     async insertLead(a) {
-      if (state.failInsert) return { ok: false };
-      const id = `lead-${state.nextId++}`;
+      const id = `lead-${state.leads.length + 1}`;
       state.leads.push(blankLead({ id, scan_id: a.scanId, email: a.email, domain: a.domain }));
       return { ok: true, id };
     },
@@ -189,16 +180,6 @@ export function memoryStore(state: MemoryState): LeadStore {
       return { ok: true };
     },
 
-    async scanDomain(scanId) {
-      if (state.failScanRead) return { ok: false };
-      return { ok: true, domain: state.scans.get(scanId) ?? null };
-    },
-
-    async publicScan(domain) {
-      if (state.failScanRead) return { ok: false };
-      return { ok: true, scanId: [...state.scans].find(([, held]) => held === domain)?.[0] ?? null };
-    },
-
     async scanReport(scanId) {
       if (state.failReportRead) return { ok: false };
       return { ok: true, report: state.reports.get(scanId) ?? null };
@@ -207,23 +188,6 @@ export function memoryStore(state: MemoryState): LeadStore {
     async scanFirstPage(scanId) {
       if (state.failFirstPageRead) return { ok: false };
       return { ok: true, page: state.firstPages.get(scanId) ?? null };
-    },
-
-    // The conditional update, mirrored: only an unclaimed scan, or one whose
-    // writer's claim went stale, is taken.
-    async claimScanFirstPage(scanId, now, staleBefore) {
-      const held = state.firstPages.get(scanId);
-      const free =
-        held === undefined || (held.state === "writing" && held.claimedAt.getTime() < staleBefore.getTime());
-      if (!free) return { ok: true, claimed: false };
-      state.firstPages.set(scanId, { state: "writing", claimedAt: now });
-      return { ok: true, claimed: true };
-    },
-
-    async settleScanFirstPage(scanId, settlement) {
-      if (settlement.state === "released") state.firstPages.delete(scanId);
-      else state.firstPages.set(scanId, settlement);
-      return { ok: true };
     },
   };
 }

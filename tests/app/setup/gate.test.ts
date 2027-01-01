@@ -171,7 +171,7 @@ describe("every middleware rule matches the path as the CDN routes it, however i
   });
 
   it("finds a nonce route under an encoded spelling", async () => {
-    expect((await signedOut("/scan%2Frefused")).headers.get("content-security-policy")).toContain("'nonce-");
+    expect((await signedOut("/first-page%2Fexample")).headers.get("content-security-policy")).toContain("'nonce-");
   });
 
   it("a signed-in path the decode leaves outside a header's bytes is still served", async () => {

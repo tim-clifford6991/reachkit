@@ -1,18 +1,14 @@
-// The free tools, at the address v1 and v2 published: the two page tools and the free scan, which
-// is what v2's AI visibility check became. Each card shows what its tool returns, read off the
+// The free tools, at the address v1 and v2 published: the page tools, beside the free first page. Each card shows what its tool returns, read off the
 // example business.
 import type React from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowRight, CircleQuestionMark, Eye, Globe, ListChecks, Search, Sparkles } from "lucide-react";
-import { bandOf } from "@/lib/measure/bands";
-import { flowOpen, turned, turnedKey } from "@/lib/free-page/turn";
 import type { ToolSlug } from "@/lib/analytics/ref";
 import { copy, type CopyKey } from "@/lib/presentation/copy";
 import { PUBLIC_ROUTE_SEO } from "../_seo/routes";
 import { staticMetadata } from "../_seo/metadata";
 import { WebsiteField } from "../_landing/WebsiteField";
-import { EXAMPLES } from "../_how/specimen";
 import { ExampleTag, FinishedPage } from "../_how/visuals";
 import { BAND, LibraryPage, Tile, Compare } from "../_library/parts";
 import { onPageChecks } from "./_check/checks";
@@ -26,7 +22,6 @@ export const metadata: Metadata = staticMetadata(PUBLIC_ROUTE_SEO.tools);
 const PAGE_TEST_ID = "tools";
 const CARD = "card bg-base-100 shadow-(--shadow-card) w-full min-w-0";
 const TILE = `${CARD} motion-safe:transition-transform motion-safe:duration-200 hover:-translate-y-0.5`;
-const WELL = "rounded-box bg-base-200 flex min-w-0 flex-col gap-2 p-3";
 const ICON = { size: 16, strokeWidth: 1.75, "aria-hidden": true } as const;
 const SMALL = "text-base-content/70 text-sm";
 const SLASH = "/";
@@ -69,21 +64,6 @@ function OnPageExample(): React.JSX.Element {
           </span>
         ))}
       </span>
-    </div>
-  );
-}
-
-function ScanExample(): React.JSX.Element {
-  const score = EXAMPLES.plumber.report.score;
-  return (
-    <div className={`${WELL} flex-row items-center`}>
-      <span
-        aria-hidden
-        className="radial-progress text-warning after:hidden [--size:2.5rem] [--thickness:5px]"
-        style={{ "--value": score } as React.CSSProperties}
-      />
-      <strong data-example>{copy("how.start.score", { score, max: 100 })}</strong>
-      <span className="badge badge-soft badge-warning">{copy(`band.score.${bandOf(score)}` as CopyKey)}</span>
     </div>
   );
 }
@@ -163,11 +143,11 @@ export default function ToolsPage(): React.JSX.Element {
       aside={
         <div className={`${CARD} border-primary/30 bg-primary/5 border-[1.5px]`}>
           <div className="card-body gap-3">
-            <CardHead icon={Search} name={turnedKey("tools.scan.name")} solid />
-            {flowOpen() ? <FinishedPage /> : <ScanExample />}
-            <p>{turned("tools.scan.line")}</p>
+            <CardHead icon={Search} name="turn.tools.name" solid />
+            <FinishedPage />
+            <p>{copy("flow.site.lead")}</p>
             <WebsiteField />
-            <p className={SMALL}>{turned("landing.hero.assurance")}</p>
+            <p className={SMALL}>{copy("flow.site.under")}</p>
           </div>
         </div>
       }

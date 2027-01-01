@@ -47,7 +47,7 @@ beforeEach(async () => {
 const CEILING = DAILY_PRODUCT_CEILING.baseC;
 const WARN = CEILING * SPEND_ALERT_AT.warn;
 
-describe("the day is UTC, and what it promises is a duration", () => {
+describe("the day is UTC", () => {
   it("`dayStartedAt` is midnight UTC of the instant's own day, whatever hour it is", () => {
     const lateInTheDay = new Date("2026-09-09T23:41:07.512Z");
     expect(daily.dayStartedAt(lateInTheDay).toISOString()).toBe("2026-09-09T00:00:00.000Z");
@@ -56,16 +56,6 @@ describe("the day is UTC, and what it promises is a duration", () => {
     expect(daily.dayStartedAt(new Date("2026-09-09T00:00:01.000Z")).toISOString()).toBe(
       "2026-09-09T00:00:00.000Z"
     );
-  });
-
-  it("`secondsUntilDayRollsOver` is an elapsed duration and never a clock time", () => {
-    const at = new Date("2026-09-09T23:00:00.000Z");
-    const seconds = daily.secondsUntilDayRollsOver(at);
-    expect(seconds).toBe(3600);
-    // The shape REQ-003's refusals promise: a number of seconds, bounded by
-    // the day, never an instant.
-    expect(seconds).toBeLessThanOrEqual(86_400);
-    expect(daily.secondsUntilDayRollsOver(new Date("2026-09-09T00:00:00.000Z"))).toBe(86_400);
   });
 });
 

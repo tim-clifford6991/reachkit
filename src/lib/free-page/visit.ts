@@ -2,7 +2,7 @@
 // An address is never confirmed: one that has had its page is answered in the same words whatever we hold, and its link goes by mail alone.
 import { signToken, readToken } from "@/lib/crypto/keys";
 import { takeLimits } from "@/lib/limits";
-import { ADDRESS_FORM } from "@/lib/mail/leads/capture";
+import { ADDRESS_FORM } from "@/lib/mail/leads/suppress";
 import { leadStore, type LeadRow } from "@/lib/mail/leads/store";
 import { tellOwner } from "@/lib/mail/ops/incident";
 import { normaliseAddress } from "@/lib/mail/leads/suppress";

@@ -184,7 +184,6 @@ export const OPS_COPY = Object.freeze({
   "ops.digest.event.card-failed": "Customers whose card failed: {n}",
   "ops.digest.event.warn": "Spend passed four fifths of the day’s limit: {n}",
   "ops.digest.event.reached": "Spend reached the day’s limit again: {n}",
-  "ops.digest.event.free-scan-bound": "Free scans refused at a daily limit: {n}",
   "ops.digest.event.other": "Something this mail has no words for: {n}",
   "ops.digest.job.draft": "Writing pages",
   "ops.digest.job.publish": "Publishing pages",

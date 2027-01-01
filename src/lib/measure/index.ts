@@ -13,9 +13,8 @@
 // made once the ceiling is hit: `not_attempted`, never a 0, never an
 // estimate.
 //
-// **Tier changes parameters, never arithmetic.** `tier` is read exactly
-// twice, both as a table lookup: how many ranked rows to buy and how many
-// measured pages Content reads beyond the home and pricing page. No formula, parser or driver differs by
+// **Tier changes parameters, never arithmetic.** `tier` is read
+// once, as a table lookup: how many measured pages Content reads beyond the home and pricing page. No formula, parser or driver differs by
 // tier — the free and paid readings of the same bytes are identical.
 //
 // **No clock.** Every figure this file computes carries one date, the caller's `at`: the moment the
@@ -70,21 +69,6 @@ export type { Measured } from "./measured";
 export { type ProtectionVendor } from "./challenge";
 
 export type { Tier } from "./pages";
-
-/** The one place `tier` is read: three parameter tables. Free buys the free row count, measures the
- * home and the detected pricing page only, and gives up on a slow home page sooner; the paid tiers
- * buy the paid row count, measure up to the battery's page cap beyond them, and wait the fetcher's
- * own time for the home page. */
-const RANKED_ROWS_BY_TIER: Readonly<Record<Tier, 50 | 100 | 300>> = Object.freeze({
-  free: PRICE_BOOK.RANKED_FREE_ROWS,
-  deep: PRICE_BOOK.RANKED_PAID_ROWS,
-  weekly: PRICE_BOOK.RANKED_PAID_ROWS,
-});
-const HOME_READ_MS_BY_TIER: Readonly<Record<Tier, number | undefined>> = Object.freeze({
-  free: SLOW_HOME.FREE_READ_MS,
-  deep: undefined,
-  weekly: undefined,
-});
 
 /** The three seams this file crosses, as a port record so a test can
  * double them at the module boundary without a network, a database or a
@@ -156,7 +140,6 @@ async function readDocument(
   ports: MeasurePorts,
   url: string,
   windowDays: number = CACHE_WINDOWS_D.own,
-  timeoutMs?: number,
   home = false
 ): Promise<DocumentRead> {
   // Kept beside the ledgered refusal, which stores no date, so its `readAt` can date the `unmeasured` arm.
@@ -165,9 +148,7 @@ async function readDocument(
     cacheKey: url,
     freshnessDays: windowDays,
     run: async () => {
-      // A caller's own time bounds the whole read, every form of the address in it: the robots check before the page waits on the signal alone.
-      const opts = timeoutMs === undefined ? OWN_FETCH_OPTS : { ...OWN_FETCH_OPTS, timeoutMs, signal: AbortSignal.timeout(timeoutMs) };
-      const ask = (at: string) => ports.fetchDocument(at, opts);
+      const ask = (at: string) => ports.fetchDocument(at, OWN_FETCH_OPTS);
       const { outcome, openedAt } = home ? await openSite(url, ask) : { outcome: await ask(url) };
       if (outcome.ok) return toStoredDocument(outcome, openedAt);
       stash.failure = outcome;
@@ -210,7 +191,7 @@ async function readHomeAgain(c: CostContext, ports: MeasurePorts, first: Documen
   let again: DocumentRead | null = null;
   if (waitMs <= HOME_RETRY.MAX_WAIT_MS) {
     if (waitMs > 0) await sleep(waitMs);
-    again = await readDocument(c, ports, first.url, 0, undefined, true); // a window of none: the answer just stored is not served back
+    again = await readDocument(c, ports, first.url, 0, true); // a window of none: the answer just stored is not served back
     if (again.error === null && !(again.facts.kind === "unmeasured" && again.facts.reason === "not_attempted")) return again;
   }
   const last = again?.error ?? error;
@@ -347,9 +328,8 @@ export async function measureDomain(
   const at = a.at;
   // 1. The home document. Its facts keep its own `readAt`, which is how
   //    `src/lib/scan/challenged.ts` finds the read a report was measured from. An error or
-  //    rate-limit answer is asked once more. A free pass gives up on it sooner, so a slow site's
-  //    rendered read and its listing still fit the stage.
-  const plain = await readHomeAgain(c, ports, await readDocument(c, ports, homeUrl, windowDays, HOME_READ_MS_BY_TIER[a.tier], true));
+  //    rate-limit answer is asked once more.
+  const plain = await readHomeAgain(c, ports, await readDocument(c, ports, homeUrl, windowDays, true));
   // What is read beside the home page is asked for where that opened; the ledger keeps one key for it.
   const siteUrl = plain.openedAt ?? homeUrl;
   // 1'. A bot-protection page in its place: the vendor's browser is asked
@@ -431,7 +411,7 @@ export async function measureDomain(
     try {
       const ranked = await ports.rankedKeywords(c, {
         domain: a.domain,
-        rows: RANKED_ROWS_BY_TIER[a.tier],
+        rows: PRICE_BOOK.RANKED_PAID_ROWS,
         locale,
         ...listingWanted({ unread: (plain.protection !== null && drawn === null) || slow, html: home.html }),
         onFailure: (failure) => {

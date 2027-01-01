@@ -1,18 +1,14 @@
 // The landing (docs/DESIGN.md *Landing order*, board PubLanding): the hero's scan and Start, one week of the work,
 // the score, the four chapters, the guarantee, the three bills, the to-do list and the offer card it ends on. The hero's Start and the card's both open the checkout.
 //
-// A Server Component, served static: it reads no session, no cookie and no query. A
-// refusal's `?problem=&value=` is read in the browser; `/scan/refused` serves the same page per
-// request without JavaScript.
+// A Server Component, served static: it reads no session, no cookie and no query.
 import type React from "react";
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import { Check, Sparkles } from "lucide-react";
 import { Surface } from "@/ui/layout";
 import { copy } from "@/lib/presentation/copy";
-import type { LandingSearchParams } from "./_landing/ScanForm";
-import { WebsiteField } from "./_landing/WebsiteField";
-import { turned } from "@/lib/free-page/turn";
+import { WebsiteField, type RefusedWebsite } from "./_landing/WebsiteField";
 import { HeroDemo } from "./_landing/HeroDemo";
 import { demoOrigins } from "@/app/_root/csp";
 import { HeroProof, ProofBand } from "./_landing/HeroProof";
@@ -32,7 +28,7 @@ import { startCheckout } from "./pricing/actions";
 import { PriceHeading, PricingCard } from "./scan/[domain]/_modules/pricing";
 
 /** The two lines under the field, one tick each. */
-const offer = (): readonly string[] => [turned("landing.hero.offer.free"), turned("landing.hero.offer.quick")];
+const offer = (): readonly string[] => [copy("turn.hero.free"), copy("turn.hero.quick")];
 
 /** Bound to names: the copy sweep reads a bare JSX attribute string as voice. */
 const PAGE_NAME = "landing";
@@ -97,7 +93,7 @@ const BLOCKS_PAINT = "render";
 const DEMO = demoOrigins();
 
 export default function LandingPage(props: {
-  searchParams?: Promise<LandingSearchParams> | LandingSearchParams;
+  searchParams?: Promise<RefusedWebsite> | RefusedWebsite;
 }): React.JSX.Element {
   // A plain object is a refusal a per-request page hands in; Next's own promise is never read.
   const prefill = props.searchParams instanceof Promise ? undefined : props.searchParams;

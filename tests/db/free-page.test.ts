@@ -491,7 +491,7 @@ it("an address that goes live while an older check runs stays connected, and one
 });
 
 it("what a visitor gave goes when its time is over, with its account or on request, and nothing an account or someone else's request holds goes with it", async () => {
-  const [{ forgetExpired }, { boxTrigger }, { purgeAccount }, report, { setIdentityAuth }] = await Promise.all([import("@/lib/free-page/forget"), import("@/lib/ops/trigger"), import("@/lib/account/lifecycle"), import("@/lib/mail/leads/report"), import("../stores")]);
+  const [{ forgetExpired }, { boxTrigger }, { purgeAccount }, checkoutReads, { setIdentityAuth }] = await Promise.all([import("@/lib/free-page/forget"), import("@/lib/ops/trigger"), import("@/lib/account/lifecycle"), import("@/lib/mail/leads/checkouts"), import("../stores")]);
   // What a public report rests on is still there when it is stored.
   const stored: string[] = [], scans = await import("@/lib/scan/store");
   vi.spyOn(scans, "storePublicReportAsRead").mockImplementation(async (domain) => void stored.push(`${domain} ${one(`select count(*) from fetches where scan_id in (select id from scans where domain = '${domain}');`)}`));
@@ -540,7 +540,7 @@ it("what a visitor gave goes when its time is over, with its account or on reque
   run(`insert into opportunities (site_id, scan_id, type, family, target_query, target_ref, proposed_slug, fit_band, effort, evidence, acceptance, status) select id, '${kept.topic}', 'answer_page', 'write', 'q', 't-q', 't-q', 'winnable', 0.5, '{"family":"write"}', '{}', 'open' from sites where domain = 't-bought.com';
     insert into email_suppressions (email, cause) values ('t-old@example.com', 'opt_out');`);
 
-  const checkouts = vi.spyOn(report, "readCheckouts").mockResolvedValue(null), checkout = (scanId: string | null, status: "open" | "complete", email: string | null = null) => ({ scanId, email, status, createdAt: Date.now() - 60_000, endsAt: Date.now() + 23 * 3_600_000 });
+  const checkouts = vi.spyOn(checkoutReads, "readCheckouts").mockResolvedValue(null), checkout = (scanId: string | null, status: "open" | "complete", email: string | null = null) => ({ scanId, email, status, createdAt: Date.now() - 60_000, endsAt: Date.now() + 23 * 3_600_000 });
   await expect(forgetExpired(new Date())).rejects.toThrow(/checkouts/);
   expect(left(gone)).toEqual(Object.keys(gone));
   checkouts.mockResolvedValue({ whole: true, list: [checkout(kept.paying, "open"), checkout(kept.paid, "complete")] });

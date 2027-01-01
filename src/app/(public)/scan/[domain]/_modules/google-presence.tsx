@@ -6,15 +6,8 @@ import { Search } from "lucide-react";
 import { copy } from "@/lib/presentation/copy";
 import type { PresenceSection } from "@/lib/scan/report";
 import { presenceFigureOf } from "@/lib/scan/sections";
-import type { CanonicalDomain } from "@/lib/scan/domain";
-import type { RetryPart } from "@/lib/scan/retry";
 import { LinkSummary } from "../_address/link-summary";
 import { MonoIn, Num, SLOT } from "../_address/measured";
-import { RetryPartControl } from "../_address/retry-part";
-import { retryPartWords } from "../_address/words";
-
-/** This part's retry, bound rather than inline — see `ai-answers.tsx` for why the sweep requires it. */
-const PRESENCE_PART: RetryPart = "presence";
 
 /** A column head, repeated beside its value in the stacked shape and hidden from `sm` where the
  * real head row takes over. It writes no sentence of its own — the caller passes the same
@@ -171,12 +164,6 @@ export function GooglePresenceDetail(p: { section: PresenceSection }): React.JSX
 }
 
 /** Named as absent in one written line; the rest of the report stays usable. */
-export function GooglePresenceAbsent(p: { retry?: CanonicalDomain }): React.JSX.Element {
-  return (
-    <div className="flex min-w-0 flex-col items-start gap-3">
-      <p className="text-sm">{copy("presence.absent")}</p>
-      {/* The same control the AI part draws; both are counted over the same SERPs, so the missing part is that stage's. */}
-      {p.retry !== undefined ? <RetryPartControl domain={p.retry} part={PRESENCE_PART} words={retryPartWords()} /> : null}
-    </div>
-  );
+export function GooglePresenceAbsent(): React.JSX.Element {
+  return <p className="text-sm">{copy("presence.absent")}</p>;
 }

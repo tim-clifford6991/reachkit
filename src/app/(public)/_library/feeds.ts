@@ -4,7 +4,6 @@
 import { copy } from "@/lib/presentation/copy";
 import { priceAt } from "@/lib/account/offer/launch";
 import { now } from "@/lib/config/now";
-import { turned } from "@/lib/free-page/turn";
 import { ANSWERS, COMPARISONS, TEARDOWNS } from ".";
 import { HOW_FACTS } from "../_how/facts";
 import { TOOLS } from "../tools/_check/tools";
@@ -67,7 +66,7 @@ export function llmsText(origin: string): string {
     "",
     `## ${copy("chrome.footer.product")}`,
     "",
-    line(turned("landing.submit.label"), "/", start),
+    line(copy("flow.site.button"), "/", start),
     line(copy("chrome.nav.works"), "/how-it-works", copy("meta.how.description")),
     line(copy("chrome.nav.pricing"), "/pricing", copy("meta.pricing.description", { weekPages: HOW_FACTS.weekPages, price: priceAt(now()) })),
     line(copy("chrome.nav.scans"), "/scans", copy("meta.scans.description")),

@@ -8,7 +8,7 @@ const { recipientDigest, sendViaVendor } = await import("../../../src/lib/mail/v
 const { __setVendorTransportForTesting } = await import("../resend-stub");
 
 const SEND = {
-  kind: "report", event: "scan-1",
+  kind: "first-page", event: "scan-1",
   to: "Reader@Example.com",
   subject: "A subject, already rendered",
   html: "<p>the html body</p>",
@@ -175,7 +175,7 @@ describe("BUILD §12 — the log carries no address and no body", () => {
     const record = JSON.parse(line) as Record<string, unknown>;
     expect(record).toEqual({
       event: "mail_send",
-      kind: "report",
+      kind: "first-page",
       recipient: recipientDigest(SEND.to),
       key: expect.stringMatching(/^[0-9a-f]{12}$/),
       outcome: "sent",

@@ -6,12 +6,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { applyEnvFixture } from "../mail/env-fixture";
 
 applyEnvFixture();
-const flow = vi.hoisted(() => ({ open: false }));
-vi.mock("@/lib/config/constants", async (original) => {
-  const real = await original<typeof import("@/lib/config/constants")>();
-  return { ...real, FREE_PAGE: { ...real.FREE_PAGE, get open() { return flow.open; } } };
-});
-
 const { runJob } = await import("@/jobs/run");
 const { sendOwnerDigest } = await import("@/lib/mail/ops/incident");
 const { __setVendorTransportForTesting } = await import("../mail/resend-stub");
@@ -96,7 +90,7 @@ it("two maintenance ticks on one day send one owner digest", async () => {
   expect(delivered).toHaveLength(1);
 });
 
-it("the owner owes a founder's video a day after payment until the free page opens, then a day after setup, and none before it", async () => {
+it("the owner owes a founder's video a day after setup, and none before it", async () => {
   const [{ founderDues }, { setBillingStore }, billing] = await Promise.all([import("@/lib/account/offer/due"), import("../stores"), import("../account/billing/memory-store")]);
   const rows: Record<string, object[]> = {
     offer_spots: ["set-up", "not-yet"].map((user_id, i) => ({ place: i + 1, user_id, taken_at: "2026-12-28T12:00:00Z" })),
@@ -107,11 +101,8 @@ it("the owner owes a founder's video a day after payment until the free page ope
   /** Who is due in the digest of `day`, and by when. */
   const due = async (day: number) => (await founderDues(new Date(Date.UTC(2026, 11, day - 1, 7)), new Date(Date.UTC(2026, 11, day, 7)))).map((each) => [each.domain, each.by.toISOString()]);
   try {
-    expect([await due(29), await due(30)]).toEqual([[["bakery.example", "2026-12-29T12:00:00.000Z"], ["saas.example", "2026-12-29T12:00:00.000Z"]], []]);
-    flow.open = true;
     expect([await due(29), await due(30)]).toEqual([[], [["bakery.example", "2026-12-30T15:00:00.000Z"]]]);
   } finally {
-    flow.open = false;
     setBillingStore(null);
     vi.unstubAllGlobals();
   }
