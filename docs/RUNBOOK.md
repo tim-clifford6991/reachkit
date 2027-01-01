@@ -106,7 +106,7 @@ Each setting is the owner's, in live and in test mode separately unless it says 
   answers the address of Stripe's page, good for 24 hours. It sells the plan at the day's price and €29 a month for the site; the €29
   needs no Price in Stripe. `already_paying` means that address has a running plan, `deleted` a deleted account, `has_website` an ended one that has its own. Then the year's name, by hand: charge the saved
   card twice the registry's yearly price, rounded up to a whole euro, as a **payment** on that customer, never an invoice: our webhook
-  reads every invoice as the subscription's. Buy the name only once the charge has succeeded. If the buy fails, refund that payment the
+  reads every invoice as the subscription's, save the yearly ones `name-years` makes for a renewal. Buy the name only once the charge has succeeded. If the buy fails, refund that payment the
   same day; their access stays on, and the one *refund by hand* mail it sends you needs nothing more.
 - **The four Stripe bindings move together.** `STRIPE_SECRET_KEY`, `STRIPE_PRICE_ID`,
   `STRIPE_LIST_PRICE_ID` and `STRIPE_WEBHOOK_SECRET` are replaced as one, on both targets, then redeployed. A live key with a
