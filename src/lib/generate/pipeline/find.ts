@@ -6,7 +6,7 @@ import { RESEARCH, SOURCE_RULES_FROM, SOURCES } from "@/lib/config/constants";
 import type { CostContext } from "@/lib/costs";
 import { hostOf } from "@/lib/host";
 import { llm } from "@/lib/llm";
-import type { Locale } from "@/lib/locale/locales";
+import { listedRegion, type Locale } from "@/lib/locale/locales";
 import { googleWrapper } from "@/lib/market/rivals/domains";
 import { serpOrganic } from "@/lib/vendors/dataforseo";
 import type { Brief } from "@/lib/market/infer/types";
@@ -68,7 +68,13 @@ export interface SourceAsk {
   waitMs: number;
   /** The question is a live page's own, never widened. */
   fixed?: boolean;
+  /** The one competitor a comparison is with: its sources are independent word on it, and its question is never widened. */
+  competitor?: Competitor | undefined;
 }
+
+interface Competitor { domain: string; name: string | null }
+/** What a buyer comparing needs to know of a competitor, in place of a search naming the pair, which only the two of them write about. */
+const askedOf = ({ domain, name }: Competitor): string => `What should a buyer know about ${name ?? domain}, the business at ${domain}: what it does, for whom, at what price, and how its customers rate it?`;
 
 const PLAN = z.strictObject({ searches: z.array(z.strictObject({ fact: z.string(), owner: z.string(), search: z.string() })) });
 const JUDGED = z.strictObject({ pages: z.array(z.strictObject({ page: z.number().int(), owner: z.string(), standing: z.enum(["owns", "checked", "repeats"]), answers: z.boolean(), sameAs: z.number().int().nullable(), copy: z.boolean() })) });
@@ -79,12 +85,17 @@ const SEARCH_TASK =
   "Give each fact one Google `search`, in the language and country of `locale`, that would bring up that owner's own page: the owner's name, then plain words for the fact. Never a search that finds sellers writing about the subject. Name no document whose name may have changed.";
 const INDUSTRY_TASK = " `industry` names bodies that set or publish facts of this trade, with their websites. Where one of them owns a fact the answer depends on, search for its page first; where none does, leave them out.";
 const AGAIN_TASK = " `weak` lists what earlier searches found and why it was not enough. Look for other owners, or other facts that answer `question` as well.";
+const COMPETITOR_SEARCH_TASK =
+  " `question` is about `competitor`, whose own pages are already read. So each fact's owner is someone independent of it: a site where its customers review it, the press, whoever studied or tested it, or a public register. Name it in every search, with its trade or its place where others may share its name.";
 const JUDGE_TASK =
   "An article will answer `question`. Each of `pages` is how a web page opens. For each give `owner`: who publishes it. Give `standing` for what it says on `question`: " +
   "`owns` where the fact is the publisher's own, about its own product, rule, data or study; `checked` where the publisher is independent of whoever sells the thing and measured, tested or reported it first-hand; " +
   "`repeats` for everything else: a business giving advice on a subject it sells into, a roundup, or a page that retells what others found. Give `answers`: true only where the page states something that answers `question` itself, not just its wider subject. " +
   "A page's work is the one study, report, announcement, rule or story its answer rests on. Give `sameAs`: the lowest number, in `earlier` or `pages`, of a page before it that carries the same work, be either the original, a mirror, a reprint, a syndicated copy or a summary of it; else null. Two works on one subject are not the same work. " +
   "Give `copy`: true where the page carries a work that another publisher put out, false where the work is its publisher's own.";
+const COMPETITOR_JUDGE_TASK =
+  " `question` is about `competitor`. `answers` is true where the page states any one of the things `question` asks, and only where its website, trade or place shows it means that very business: false for another of the same or a like name, and where the page does not show which. " +
+  "A page that shows its customers' own ratings or reviews is `checked`. What the competitor says of itself, on a profile or a listing too, is `repeats`.";
 const WIDER_TASK =
   "Too few strong sources answer `question`. Give `wider`: a broader question the same buyer asks, which includes `question` and which official bodies, makers, published studies or independent tests do answer, with the article's `title`. " +
   "It must still be what someone looking for `business` would search for, stay the same kind of page, be worded as they would type it, and not be answered by a page in `taken`. The title says plainly what the article answers, with no year and no name of the business. `null` where there is no such question.";
@@ -108,7 +119,7 @@ async function once<T>(c: CostContext, key: string, ask: () => Promise<T | null>
 type Judged = FoundSource | (Omit<FoundSource, "standing"> & { standing: "repeats" | "off"; reports: string[] });
 
 /** Each page's standing on `question` and the work it carries, told from the pages judged `earlier`, from how it opens; `null` where the call did not answer. */
-export async function judgePages(c: CostContext, a: { locale: Locale; question: string; pages: readonly { url: string; read: Pick<ReadPage, "title" | "text" | "reports"> }[]; earlier?: readonly Judged[] }): Promise<Judged[] | null> {
+export async function judgePages(c: CostContext, a: { locale: Locale; question: string; pages: readonly { url: string; read: Pick<ReadPage, "title" | "text" | "reports"> }[]; earlier?: readonly Judged[]; competitor?: object | undefined }): Promise<Judged[] | null> {
   const earlier = a.earlier ?? [], works = earlier.map((page) => page.work ?? page.url);
   const firstHand = new Set(works.filter((_, at) => earlier[at]!.copy === false));
   const answer = await llm(c, {
@@ -116,7 +127,7 @@ export async function judgePages(c: CostContext, a: { locale: Locale; question: 
     tier: "sonnet",
     locale: a.locale,
     schema: JUDGED,
-    input: { task: JUDGE_TASK, question: a.question, ...(earlier.length > 0 ? { earlier: earlier.map(({ url, title, owner }, at) => ({ page: at + 1, site: hostOf(url), title, owner })) } : {}), pages: a.pages.map(({ url, read }, at) => ({ page: earlier.length + at + 1, site: hostOf(url), title: read.title, opens: read.text.split(" ").slice(0, SOURCES.judgeWords).join(" ") })) },
+    input: { task: JUDGE_TASK + (a.competitor === undefined ? "" : COMPETITOR_JUDGE_TASK), question: a.question, ...(a.competitor === undefined ? {} : { competitor: a.competitor }), ...(earlier.length > 0 ? { earlier: earlier.map(({ url, title, owner }, at) => ({ page: at + 1, site: hostOf(url), title, owner })) } : {}), pages: a.pages.map(({ url, read }, at) => ({ page: earlier.length + at + 1, site: hostOf(url), title: read.title, opens: read.text.split(" ").slice(0, SOURCES.judgeWords).join(" ") })) },
   });
   if (answer.kind === "unmeasured") return null;
   return answer.value.pages.sort((x, y) => x.page - y.page).flatMap(({ page: at, owner, standing, answers, sameAs, copy }): Judged[] => {
@@ -136,22 +147,25 @@ export async function findSources(c: CostContext, a: SourceAsk): Promise<Finding
   const startedAt = Date.now();
   // A step's reads and judgement need the time a long wait for the queue has used.
   const late = (): boolean => Date.now() - startedAt > SOURCES.roundMs;
-  const foreign = (url: string): boolean => hostOf(url) !== "" && googleWrapper(url) === null && !pressWire(url) && !listingOnly(url) && ![a.own, ...a.rivals, ...a.capped].some((site) => sameSite(hostOf(url), site));
+  // A review site lists businesses, and on a competitor is where its customers speak.
+  const foreign = (url: string): boolean => hostOf(url) !== "" && googleWrapper(url) === null && !pressWire(url) && (a.competitor !== undefined || !listingOnly(url)) && ![a.own, ...a.rivals, ...a.capped, ...(a.competitor === undefined ? [] : [a.competitor.domain])].some((site) => sameSite(hostOf(url), site));
 
-  /** One question asked twice at most; its strong sources, or what is still to come. */
-  const ask = async (question: string): Promise<FoundSource[] | Unfinished> => {
+  const competitor = a.competitor === undefined ? undefined : { ...a.competitor, trade: a.market.category, place: a.locale.place === undefined ? null : [a.locale.place.name, listedRegion(a.locale.place)].filter(Boolean).join(", ") };
+
+  /** One question asked twice at most, beside the results of its own `target` search; its strong sources, or what is still to come. */
+  const ask = async (question: string, target = question): Promise<FoundSource[] | Unfinished> => {
     const judged: Judged[] = [];
     const strong = (): FoundSource[] => byOwner(judged.filter((page): page is FoundSource => page.standing === "owns" || page.standing === "checked"));
     for (let round = 1; round <= SOURCES.rounds; round++) {
       const key = `${a.siteId}:${a.topic}:${question}:${round}`;
       const weak = judged.map(({ owner, standing }) => ({ owner, standing }));
       const plan = await once(c, `search:${key}`, async () => {
-        const answer = await llm(c, { site: "generate.source_search", tier: "sonnet", locale: a.locale, schema: PLAN, input: { task: SEARCH_TASK + (a.industry.length > 0 ? INDUSTRY_TASK : "") + (round > 1 ? AGAIN_TASK : ""), question, ...(a.industry.length > 0 ? { industry: a.industry } : {}), ...(round > 1 ? { weak } : {}) } });
+        const answer = await llm(c, { site: "generate.source_search", tier: "sonnet", locale: a.locale, schema: PLAN, input: { task: SEARCH_TASK + (a.industry.length > 0 ? INDUSTRY_TASK : "") + (competitor === undefined ? "" : COMPETITOR_SEARCH_TASK) + (round > 1 ? AGAIN_TASK : ""), question, ...(competitor === undefined ? {} : { competitor }), ...(a.industry.length > 0 ? { industry: a.industry } : {}), ...(round > 1 ? { weak } : {}) } });
         return answer.kind === "unmeasured" ? null : answer.value.searches.map((each) => each.search.replace(OPERATOR_RE, "").trim()).filter((search) => search !== "").slice(0, SOURCES.searches);
       });
       if (plan === null) return LOST;
       let queued = 0;
-      const reads = researchSerps({ siteId: a.siteId, locale: a.locale, target: question, look: plan }, Math.max(0, a.waitMs - (Date.now() - startedAt)));
+      const reads = researchSerps({ siteId: a.siteId, locale: a.locale, target, look: plan }, Math.max(0, a.waitMs - (Date.now() - startedAt)));
       const serps = await Promise.all(reads.map((read) => serpOrganic(c, { ...read, onFailure: (failed: { taskId?: string }) => void (queued += failed.taskId === undefined ? 0 : 1) })));
       if (serps[0]!.kind === "zero") return a.need === 0 ? strong() : EMPTY;
       // A search not read says nothing of what it would have found, so no round is judged without it.
@@ -164,7 +178,7 @@ export async function findSources(c: CostContext, a: SourceAsk): Promise<Finding
       const fresh = [...new Set([...linked, ...results])].filter((url) => foreign(url) && !judged.some((page) => page.url === url)).slice(0, SOURCES.read);
       const pages = (await Promise.all(fresh.map(async (url) => ({ url, read: await readPage(c, url) })))).filter((page): page is { url: string; read: ReadPage } => page.read !== null).slice(0, SOURCES.judged);
       if (pages.length === 0) continue;
-      const verdicts = await once(c, `judge:${key}`, () => judgePages(c, { locale: a.locale, question, pages, earlier: judged }));
+      const verdicts = await once(c, `judge:${key}`, () => judgePages(c, { locale: a.locale, question, pages, earlier: judged, competitor }));
       if (verdicts === null) return LOST;
       judged.push(...verdicts);
       if (strong().length >= a.need) break;
@@ -173,10 +187,10 @@ export async function findSources(c: CostContext, a: SourceAsk): Promise<Finding
     return strong();
   };
 
-  const own = await ask(a.question);
+  const own = await (a.competitor === undefined ? ask(a.question) : ask(askedOf(a.competitor), a.question));
   if ("waiting" in own) return own;
   const kept = { question: a.question, sources: own.slice(0, SOURCES.kept), enough: own.length >= a.need };
-  if (kept.enough || a.fixed === true) return logged(a, kept);
+  if (kept.enough || a.fixed === true || a.competitor !== undefined) return logged(a, kept);
   const wider = await once(c, `wider:${a.siteId}:${a.topic}:${a.question}`, async () => {
     const answer = await llm(c, {
       site: "generate.source_wider",
@@ -199,7 +213,7 @@ export async function findSources(c: CostContext, a: SourceAsk): Promise<Finding
   return logged(a, found.length < a.need ? kept : { ...wider.next, broadened: true, sources: found.slice(0, SOURCES.kept), enough: true });
 }
 
-function logged(a: Pick<SourceAsk, "siteId" | "question" | "need">, found: FoundSources): FoundSources {
-  console.log(JSON.stringify({ event: "draft_sources_found", siteId: a.siteId, question: a.question, need: a.need, enough: found.enough, broadened: found.broadened === true ? found.question : null, sources: found.sources.map((source) => source.url) }));
+function logged(a: Pick<SourceAsk, "siteId" | "question" | "need" | "competitor">, found: FoundSources): FoundSources {
+  console.log(JSON.stringify({ event: "draft_sources_found", siteId: a.siteId, question: a.question, competitor: a.competitor?.domain ?? null, need: a.need, enough: found.enough, broadened: found.broadened === true ? found.question : null, sources: found.sources.map((source) => source.url) }));
   return found;
 }
