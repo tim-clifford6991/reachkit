@@ -247,7 +247,7 @@ describe("SPEC §6 (D49, issue 1270) — keywordOverview reads a list's search v
 describe('BUILD §6.4 — "Cache windows: own domain 7d · rivals 30d … suggestions 30d"', () => {
   it.each([
     [50, "own"],
-    [300, "own"],
+    [300, "rival"],
     [100, "rival"],
   ] as const)("rankedKeywords @%i rows passes CACHE_WINDOWS_D.%s", async (rows, window) => {
     stubVendorFetch(() => envelope({ items: [] }));
@@ -279,7 +279,7 @@ describe('BUILD §6.4 — "Cache windows: own domain 7d · rivals 30d … sugges
 });
 
 describe("keywordSuggestions buys inside the right-sizing window (issue 846)", () => {
-  it("the request for a site ranking for 848 with a proven search of 2120 filters difficulty to its band, and volume to its own only where no difficulty is known, and orders by volume, largest first", async () => {
+  it("the request for a site ranking for 848 with a proven search of 2120 filters difficulty to its ceiling, and volume only where no difficulty is known, and orders by volume, largest first", async () => {
     const { suggestionsWindow } = await import("../../src/lib/market/questions/market-set.ts");
     const stub = stubVendorFetch(() => envelope({ items: [] }));
     const { ctx } = fakeCostContext();
@@ -291,15 +291,15 @@ describe("keywordSuggestions buys inside the right-sizing window (issue 846)", (
       filters: [
         ["keyword_info.search_volume", ">=", 10],
         "and",
-        [["keyword_properties.keyword_difficulty", "<=", 60], "or", ["keyword_properties.keyword_difficulty", "=", null]],
+        [["keyword_properties.keyword_difficulty", "<=", 59], "or", ["keyword_properties.keyword_difficulty", "=", null]],
         "and",
-        [["keyword_properties.keyword_difficulty", "<=", 60], "or", ["keyword_info.search_volume", "<=", 9600]],
+        [["keyword_properties.keyword_difficulty", "<=", 59], "or", ["keyword_info.search_volume", "<=", 8480]],
       ],
       order_by: ["keyword_info.search_volume,desc"],
     });
   });
 
-  it("two passes in one band share a key and each reads only its own window; a band change is a miss", async () => {
+  it("a seed is bought once a market whatever the window, and each pass reads only its own; a full answer mostly past it is read past", async () => {
     const items = [{ keyword: "crm", keyword_info: { search_volume: 9000 }, keyword_properties: { keyword_difficulty: 38 } }, { keyword: "unsized crm", keyword_info: { search_volume: 900 } }, { keyword: "small crm", keyword_info: { search_volume: 700 } }];
     stubVendorFetch(() => envelope({ items }));
     const { ctx, calls } = fakeCostContext();
@@ -308,13 +308,12 @@ describe("keywordSuggestions buys inside the right-sizing window (issue 846)", (
       return got.kind === "unmeasured" ? null : got.value.map((row) => row.keyword);
     };
     expect(await read(1000, 33)).toEqual(["unsized crm", "small crm"]);
-    expect(await read(800, 35)).toEqual(["small crm"]);
     // An easy search comes back however many search it; one of unknown difficulty over the limit does not.
-    expect(await read(800, 39)).toEqual(["crm", "small crm"]);
+    expect(await read(800, 41)).toEqual(["crm", "small crm"]);
     expect(new Set(calls.map((call) => call.cacheKey)).size).toBe(1);
-    await read(1000, 41);
-    await read(1201, 33);
-    expect(new Set(calls.map((call) => call.cacheKey)).size).toBe(3);
+    const row = (difficulty: number) => ({ keyword: "crm", searchVolume: 900, difficulty });
+    const full = (hard: number) => Array.from({ length: 50 }, (_, i) => row(i < hard ? 90 : 20));
+    expect([full(26), full(25), full(26).slice(1)].map((stored) => calls[0]?.unusable?.(stored))).toEqual([true, false, false]);
   });
 });
 

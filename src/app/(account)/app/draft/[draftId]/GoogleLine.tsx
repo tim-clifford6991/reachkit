@@ -18,7 +18,7 @@ async function Line(p: Asked): Promise<React.JSX.Element> {
   const [tiles, due] = await Promise.all([readTiles(), readNextDueOn()]);
   const id = tiles?.pages.pages.find((page) => page.draftId === p.draftId)?.id;
   // A version the lists no longer name, or lists that could not be read: the page's own reading speaks.
-  const row = tiles?.google.rows.find((each) => each.id === id) ?? { reading: p.reading, state: googleStateOf(p.reading, false), line: { kind: "unread" as const }, takesTurns: false };
+  const row = tiles?.google.rows.find((each) => each.id === id) ?? { reading: p.reading, state: googleStateOf(p.reading, false), line: { kind: "unread" as const }, undated: false };
   return <>{googleWords(row, formatShortDay(due, p.timeZone), p.timeZone)}</>;
 }
 

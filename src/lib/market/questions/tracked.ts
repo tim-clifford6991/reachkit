@@ -25,9 +25,8 @@
 // ever had, in the reports that recorded them; what it loses is its slot.
 // Nothing here writes anything, and no caller may read "retired" as "drop
 // the history".
-import { BATTERY, PAGE_QUESTION_READ, PAGE_QUESTION_RETIRE_WEEKS, TRACKED_QUESTIONS_MAX, VENDOR } from "@/lib/config/constants";
-import type { SerpDepth } from "@/lib/vendors/dataforseo/transport";
-import { millisecondsInDay, millisecondsInWeek } from "date-fns/constants";
+import { PAGE_QUESTION_READ, PAGE_QUESTION_RETIRE_WEEKS, TRACKED_QUESTIONS_MAX } from "@/lib/config/constants";
+import { millisecondsInWeek } from "date-fns/constants";
 
 /** One published page that could carry a tracked question. */
 export interface PageQuestionCandidate {
@@ -51,8 +50,6 @@ export interface PageQuestionCandidate {
   linked: boolean;
   /** The page has never had a stored reading, so it is due one. */
   unread?: boolean;
-  /** When Search Console was read, where it had shown the page for this search in the days before; absent where it had not. */
-  consoleAt?: string;
 }
 
 /** How many consecutive weekly passes have asked this page's question and
@@ -98,8 +95,8 @@ function tierOf(candidate: PageQuestionCandidate, now: Date): number {
 
 /** Among the rest asked equally long ago: seen past the climbing band, then linked by AI, then the others. */
 function restOf(candidate: PageQuestionCandidate): number {
-  const { CLIMBING, DEPTH_MAX } = PAGE_QUESTION_READ;
-  if (candidate.position !== null && candidate.position > CLIMBING.to && candidate.position <= DEPTH_MAX) return 0;
+  const { CLIMBING, SEEN_TO } = PAGE_QUESTION_READ;
+  if (candidate.position !== null && candidate.position > CLIMBING.to && candidate.position <= SEEN_TO) return 0;
   return candidate.linked ? 1 : 2;
 }
 
@@ -122,26 +119,6 @@ function slotOrder(now: Date, lastAsked: LastAskedByPage): (a: PageQuestionCandi
     const right = b.position ?? Number.MAX_SAFE_INTEGER;
     return left - right || a.publicationId.localeCompare(b.publicationId);
   };
-}
-
-/** The asked slots read deep; past them a thin market's extra slots read one
- *  page of ten, so the weekly spend stays flat whatever the market selects. */
-const DEEP_SLOTS = TRACKED_QUESTIONS_MAX - BATTERY.QUESTIONS;
-
-/** How deep a page's own result is read: until it is seen, all the way in its
- *  deep weeks only; then a page of ten past where it was last seen, never
- *  shallower than the verdict's own line. `slot` is its place among the asked, from 0. */
-export function slotDepth(candidate: Pick<PageQuestionCandidate, "position" | "publishedAt">, slot: number, now: Date): SerpDepth {
-  if (slot >= DEEP_SLOTS) return VENDOR.serpDepth;
-  const { DEEP_WEEKS, DEPTH_MAX, DEPTH_MIN, DEPTH_PAST } = PAGE_QUESTION_READ;
-  if (candidate.position === null) return (DEEP_WEEKS as readonly (number | null)[]).includes(weeksLive(candidate, now)) ? DEPTH_MAX : DEPTH_MIN;
-  const depth = Math.ceil((candidate.position + DEPTH_PAST) / 10) * 10;
-  return Math.min(DEPTH_MAX, Math.max(DEPTH_MIN, depth)) as SerpDepth;
-}
-
-/** Search Console's last weekly reading placed the page, so its Google result is not bought. */
-export function placedByConsole(candidate: Pick<PageQuestionCandidate, "consoleAt">, now: Date): boolean {
-  return candidate.consoleAt !== undefined && now.getTime() - Date.parse(candidate.consoleAt) < PAGE_QUESTION_READ.CONSOLE_MAX_AGE_D * millisecondsInDay;
 }
 
 /**

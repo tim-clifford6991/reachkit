@@ -89,10 +89,10 @@ export const OVERVIEW_COPY = Object.freeze({
   // ── A live page's state on Google. A dash alone reads as "none"; the first says why the cell is empty.
   "overview.google.unmeasured.sr": "Not measured",
   "overview.google.line.added": "Added by Google. Not shown in a search yet.",
-  "overview.google.line.visited": "Visited by Google {date}. Not in results yet.",
+  "overview.google.line.visited": "Visited by Google {date}. Not shown yet.",
   "overview.google.line.unvisited": "Not visited by Google yet.",
   "overview.google.line.unchecked": "Not checked yet. Next check {date}.",
-  "overview.google.line.turns": "Not checked this week. New pages go first.",
+  "overview.google.line.unread": "Not checked on Google.",
   "overview.google.blog-link": "We found no link Google can follow from your website to {host}. Copy one in Site Fixes.",
   "overview.google.unread": "We couldn’t check Google this week. These are the places from {date}.",
 
@@ -285,7 +285,7 @@ export const OVERVIEW_COPY = Object.freeze({
   "overview.place.same": "Place {n}, same for {k} weeks",
   "overview.place.gsc": "About place {n}, from your Search Console",
   "overview.place.other": "{place}, for “{search}”",
-  "overview.place.none": "Not in results yet",
+  "overview.place.none": "Not shown yet",
 
   // ── The owner's walk with one test customer.
   "overview.walk.title": "Test Customer",

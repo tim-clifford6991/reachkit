@@ -126,8 +126,8 @@ export interface PageQuestionRow {
   question: StoredQuestion;
   cell: AnswerCell;
   engines: readonly EngineCell[];
-  /** The organic rows of the Google result bought for this question, to the depth bought, which the page's verdict reads its place from.
-   *  `null` where unreadable this week; absent on older rows. */
+  /** The organic rows of a Google result once bought for this question, which the page's verdict reads its place from.
+   *  No pass buys one now, so only older rows hold it; `null` where it was unreadable that week. */
   organic?: readonly { url: string; position: number; title?: string }[] | null;
   /** How deep `organic` was bought; absent on a row bought ten deep. */
   depth?: number;

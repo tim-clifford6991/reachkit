@@ -330,8 +330,8 @@ export async function measureDomain(
      * from the address and the home document. */
     locale?: Locale;
     /** SPEC §6: how old a stored read may be and still be this pass's own, so a weekly pass is
-     * served no read from the week before. Narrows the own window for the documents and the ranked
-     * rows; never widens it. Absent, the window is `CACHE_WINDOWS_D.own` as before. */
+     * served no read from the week before. Narrows the own window for the documents;
+     * never widens it. Absent, the window is `CACHE_WINDOWS_D.own` as before. */
     ownWindowDays?: number;
     /** A paying pass (R11): where the locale was guessed and the listing
      *  reads as another supported country, the ranked rows are bought again
@@ -433,7 +433,6 @@ export async function measureDomain(
         domain: a.domain,
         rows: RANKED_ROWS_BY_TIER[a.tier],
         locale,
-        ...(a.ownWindowDays === undefined ? {} : { windowDays }),
         ...listingWanted({ unread: (plain.protection !== null && drawn === null) || slow, html: home.html }),
         onFailure: (failure) => {
           heard.failure = failure;

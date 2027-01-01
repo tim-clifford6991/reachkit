@@ -27,7 +27,7 @@
 // per page.
 import { measured, measuredZero, unmeasured, type Measured } from "@/lib/measure/measured";
 import { intentFor, type IntentPrompt, type PageIntent } from "../intent";
-import { addressOf, placeOf, consolePlace } from "@/lib/measure/page-reading";
+import { addressOf, consoleAbsent, consolePlace, placeOf, SAME_WEEK_MS } from "@/lib/measure/page-reading";
 import { evaluateAcceptance } from "./evaluate";
 import { weekMeasurementsFrom } from "./measurements";
 import { movementFor } from "./movement";
@@ -237,7 +237,7 @@ function judgeOne(a: {
       : fix?.decided === false || reading === null
         ? null
         : verdict(reading, a.measurements.measuredAt);
-  const place = consolePlaceOf(page, a.measurements) ?? measurementOf(page, a.measurements);
+  const place = consolePlaceOf(page, a.measurements) ?? rowPlaceOf(page, a.measurements);
   // A page this week cannot label, or would call not moving on a place it did not read, writes no
   // row, so a miss is never permanent.
   if (label === null || (label === "not_moving" && place?.kind === "unmeasured")) return { standing: NOT_MEASURED, row: null };
@@ -306,6 +306,14 @@ function consolePlaceOf(page: PublishedPage, week: WeekMeasurements): Measured<n
   return measured(place.value, week.measuredAt);
 }
 
+/** The week's place from its rows, or a measured absence where none holds the page and Search Console, read this week, does not either:
+ *  a page that dropped out is judged on that, never left on its last verdict. */
+function rowPlaceOf(page: PublishedPage, week: WeekMeasurements): Measured<number> | null {
+  const place = measurementOf(page, week);
+  const read = page.reading != null && Math.abs(week.measuredAt.getTime() - Date.parse(page.reading.at)) < SAME_WEEK_MS;
+  return place?.kind === "unmeasured" && read && consoleAbsent(page.reading) ? measuredZero(0, week.measuredAt) : place;
+}
+
 /** The search a page is placed on: its `top20` test's, or the target a
  *  `named_on` page's opportunity recorded. */
 function searchOf(page: PublishedPage): string | null {
@@ -329,7 +337,10 @@ function previousPlace(
   if (previous === null) return null;
   const then = earlier.get(previous.week);
   const place = then === undefined || then === null ? null : measurementOf(page, then);
-  return place === null || place.kind === "unmeasured" ? previous : { week: previous.week, value: place };
+  // Ranked rows silent on a page say nothing against the place its row recorded: Search Console may have held it.
+  const rows = page.acceptance.form === "top20" ? then?.positions.get(page.acceptance.query) : undefined;
+  const silent = place?.kind === "zero" && rows?.kind !== "unmeasured" && rows?.value.serp === null;
+  return place === null || place.kind === "unmeasured" || silent ? previous : { week: previous.week, value: place };
 }
 
 /** The most recent recorded measurement for this page — the figure the

@@ -32,8 +32,8 @@ export interface GooglePageRow {
   state: GoogleState;
   /** Live since the newest pass, so the next one reads it. */
   isNew: boolean;
-  /** Search Console reads every page weekly; without it an older page is read only in its turn, so no date is promised. */
-  takesTurns: boolean;
+  /** Only Search Console reads a page on Google, so one without it past its first check is promised no date. */
+  undated: boolean;
 }
 
 export interface GooglePages {
@@ -64,7 +64,7 @@ export function googlePagesOf(all: readonly PublishedPage[], now: Date, serpRead
       reading,
       state: googleStateOf(reading, serpRead.has(page.id)),
       isNew: isNew(page.publishedAt),
-      takesTurns: gsc?.sitemapAt == null && !isNew(page.publishedAt),
+      undated: gsc?.sitemapAt == null && !isNew(page.publishedAt),
     };
   });
   return { rows };

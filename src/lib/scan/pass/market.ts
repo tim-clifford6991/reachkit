@@ -1,6 +1,6 @@
 // src/lib/scan/pass/market.ts — reading the market: the profile, the searches and the twelve chosen.
-import { BATTERY, MARKET_TERMS, PRICE_BOOK, PROFILE_HEDGE_MS, SELECTION, STAGE_BUDGETS, TRACKED_PROMPTS, TRACKED_QUESTIONS_MAX } from "@/lib/config/constants";
-import { deriveMarketSet, joinMarketSets, type NeedRows, type SuggestionRow } from "@/lib/market/questions/market-set";
+import { BATTERY, PRICE_BOOK, PROFILE_AGAIN_MS, SELECTION, STAGE_BUDGETS } from "@/lib/config/constants";
+import { deriveMarketSet, joinMarketSets, type SuggestionRow } from "@/lib/market/questions/market-set";
 import { phraseQuestions, templateQuestions } from "@/lib/market/questions/phrase";
 import { deriveProfile, type Profile } from "@/lib/market/questions/profile";
 import { selectTwelve, type SelectedSearch } from "@/lib/market/questions/select";
@@ -54,36 +54,14 @@ function listingReadingOf(a: StageArgs, measurement: DomainMeasurement): { searc
 
 /** Whether the stage still has time to ask for the profile again. */
 function roomForAnotherProfile(bounds: Bounds): boolean {
-  return bounds.stopNow() === null && bounds.remainingMs() >= PROFILE_HEDGE_MS;
+  return bounds.stopNow() === null && bounds.remainingMs() >= PROFILE_AGAIN_MS;
 }
 
 type ProfileRead = Awaited<ReturnType<typeof deriveProfile>> | StageFailure;
 
-/** The profile call, sent once more if it has not settled in `PROFILE_HEDGE_MS`, since the model's slow tail outlives the stage clock.
- *  The first to answer is read; the other is aborted and awaited so its billed call is ledgered. */
-async function hedgedProfile(a: StageArgs, reading: NonNullable<ReturnType<typeof marketReadingOf>>, abandoned: () => boolean): Promise<ProfileRead> {
-  const stop = new AbortController();
-  // No call outlives the stage's own clock (the pass's on a paid tier), so none is left unledgered when the pass ends.
-  const deadline = setTimeout(() => stop.abort(), a.bounds.remainingMs());
-  const ask = (): Promise<ProfileRead> => attempt("reading_your_market", () => deriveProfile(a.cost, { locale: localeOfPass(a), ...reading }, stop.signal));
-  const answered = (read: ProfileRead): boolean => !failed(read) && read.kind !== "unmeasured";
-  try {
-    const first = ask();
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const slow = await Promise.race([first.then(() => false), new Promise<boolean>((resolve) => (timer = setTimeout(() => resolve(true), PROFILE_HEDGE_MS)))]);
-    clearTimeout(timer);
-    if (!slow || abandoned() || a.bounds.stopNow() !== null) return await first;
-    const calls = [first, ask()];
-    const read = await new Promise<ProfileRead>((resolve) => {
-      let pending = 2;
-      for (const call of calls) void call.then((settled) => (answered(settled) || --pending === 0 ? resolve(settled) : undefined));
-    });
-    stop.abort();
-    await Promise.all(calls);
-    return read;
-  } finally {
-    clearTimeout(deadline);
-  }
+/** The profile call. None outlives the stage's own clock (the pass's on a paid tier), so none is left unledgered when the pass ends. */
+function askedProfile(a: StageArgs, reading: NonNullable<ReturnType<typeof marketReadingOf>>): Promise<ProfileRead> {
+  return attempt("reading_your_market", () => deriveProfile(a.cost, { locale: localeOfPass(a), ...reading }, AbortSignal.timeout(a.bounds.remainingMs())));
 }
 
 /** Counts only: never a search, a title or a snippet. */
@@ -103,7 +81,7 @@ export async function readMarket(a: StageArgs, abandoned: () => boolean): Promis
   if (pages === null) return;
   let reading = pages;
 
-  let profile = await hedgedProfile(a, pages, abandoned);
+  let profile = await askedProfile(a, pages);
   if (abandoned()) return;
   // The pages were read but the model gave no profile or named no category: a site that ranks has a listing in search, read in their place
   // as for a bot-protected site, but only where the pass still has time for this call and the phrasing after it.
@@ -116,7 +94,7 @@ export async function readMarket(a: StageArgs, abandoned: () => boolean): Promis
     const again = listing ?? (unanswered ? reading : null);
     if (again !== null) {
       reading = again;
-      profile = await hedgedProfile(a, again, abandoned);
+      profile = await askedProfile(a, again);
       if (abandoned()) return;
     }
   }
@@ -294,7 +272,8 @@ export async function readMarket(a: StageArgs, abandoned: () => boolean): Promis
       }
     }
     await phrase(a, abandoned);
-    if (!abandoned()) await readNeeds(a, ownRanked);
+    // Each need was sized with the market's terms, so its topics are grown from its own volume and nothing more is bought.
+    if (!abandoned()) sections.needRows = (sections.market?.needs ?? []).map(({ term, volume }) => ({ need: term, rows: volume > 0 ? [{ keyword: term, volume }] : [] }));
   };
 
   sections.selected = spread((limit) => selectTwelve({ profile: selecting, market: [...bought], ownRanked, proven, ...category(), limit }));
@@ -333,31 +312,6 @@ export async function readMarket(a: StageArgs, abandoned: () => boolean): Promis
   // Nobody read this market: that is unread, never a market with no searches in it.
   if (sections.marketRows.kind === "unmeasured" && sections.selected.length === 0) return;
   return judgeThenPhrase();
-}
-
-/** Everything a paid pass may still ask: the twelve's searches, and each tracked question's search and engines. */
-const ASKS_LEFT = BATTERY.QUESTIONS + TRACKED_QUESTIONS_MAX * (1 + TRACKED_PROMPTS.ENGINES);
-
-/** The keyword rows of each of the buyer's needs, for the country: the stored ones at 0¢, and `NEEDS_BOUGHT` more while the purse still
- *  holds every question. A site with no concluded market has none. */
-export async function readNeeds(a: StageArgs, ownRanked: number): Promise<void> {
-  const { bounds, sections } = a;
-  const { country, language } = localeOfPass(a);
-  let bought = 0;
-  const mayBuy = (): boolean => bought < MARKET_TERMS.NEEDS_BOUGHT && affordsSeed({ remainingCents: bounds.remainingCents(), selected: ASKS_LEFT, priority: a.parameters.serpPriority }) && ++bought > 0;
-  // A need the vendor holds no rows for keeps that answer for its 30 days.
-  const cost: StageArgs["cost"] = { ...a.cost, recordFetch: (call) => a.cost.recordFetch({ ...call, emptyHolds: true, mayBuy }) };
-  const read: NeedRows[] = [];
-  for (const { term, volume } of sections.market?.needs ?? []) {
-    if (bounds.stopNow() !== null) break;
-    const found = await attempt("reading_your_market", () =>
-      deriveMarketSet(cost, { seeds: [term], ownRanked, proven: sections.proven, locale: { country, language } })
-    );
-    const rows = failed(found) || found.kind === "unmeasured" ? [] : found.value;
-    const own = volume > 0 && !rows.some((row) => row.keyword.toLowerCase() === term.toLowerCase()) ? [{ keyword: term, volume }] : [];
-    read.push({ need: term, rows: [...own, ...rows] });
-  }
-  if (!sections.sealed) sections.needRows = read;
 }
 
 /** The profile with the customer's own corrections applied; the profile as read where their edits cannot be read. */

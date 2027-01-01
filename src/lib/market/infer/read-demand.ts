@@ -4,13 +4,13 @@
 import type { Locale } from "@/lib/locale/locales";
 import type { CostContext } from "@/lib/costs";
 import { measured, unmeasured, type Measured } from "@/lib/measure/measured";
-import { byDemand, comparisonsOf, keywordsOwed, mergeDemand, ownKeywords, searched, searchesOwed } from "./demand";
+import { demandOwed, mergeDemand } from "./demand";
 import type { BrandDemand, RivalConclusion } from "./types";
 
 /**
  * The market's brand demand with `rivals` read. Buys only the names the
- * stored read does not hold, so a pass that concludes the candidates it
- * concluded last week buys nothing. Unmeasured where the vendor did not
+ * stored read does not hold: the market's own are read with its terms
+ * (`readMarketTerms`), so only a rival concluded since is bought. Unmeasured where the vendor did not
  * answer: the caller then keeps the order and the volumes it had.
  */
 export async function readBrandDemand(
@@ -25,20 +25,7 @@ export async function readBrandDemand(
     locale: Locale;
   }
 ): Promise<Measured<BrandDemand>> {
-  const own = ownKeywords(a);
-  const owed = keywordsOwed({ demand: a.demand, rivals: a.rivals, own, at: a.at });
-  // SPEC §6: the comparison searches these rivals yield are read in this same call, so a comparison
-  // topic carries a volume. They are derived from the volumes already held — a brand read for the
-  // first time here joins a pair on the next read.
-  const held = a.demand ?? { at: a.at.toISOString(), own: 0, brands: {} };
-  const wanted = comparisonsOf({
-    rivals: byDemand(a.rivals, held),
-    product: own[0] ?? null,
-    ownSearched: searched(held.own),
-    searchedOnly: false,
-    language: a.locale.language,
-  }).map((comparison) => comparison.query);
-  const owedSearches = searchesOwed({ demand: a.demand, wanted, at: a.at });
+  const { own, brands: owed, searches: owedSearches } = demandOwed({ ...a, language: a.locale.language });
   if (owed.length === 0 && owedSearches.length === 0 && a.demand !== undefined) return measured(a.demand, a.at);
   if (owed.length === 0 && a.demand === undefined) return unmeasured("not_attempted", a.at);
   const { keywordOverview } = await import("@/lib/vendors/dataforseo");

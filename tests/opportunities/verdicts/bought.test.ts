@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { weekMeasurementsFrom } from "../../../src/lib/opportunities/verdicts/measurements";
 import { placeOf, type PageReading } from "../../../src/lib/measure/page-reading";
 import { judgeWeek } from "../../../src/lib/opportunities/verdicts/judge";
-import { pageQuestionsSectionOf } from "../../../src/lib/scan/sections";
+import { pageQuestionsSectionOf, withLateSerp } from "../../../src/lib/scan/sections";
 import { measured } from "../../../src/lib/measure/measured";
 import type { StoredReport } from "../../../src/lib/scan/report";
 import { serp } from "../fixtures";
@@ -20,15 +20,16 @@ const PAGE = "https://content.example.com/onboarding-checklist";
 /** A week whose twelve do not include the page's target, with the page's own
  *  question asked and its Google result bought: `organic` is that result. */
 function weekWithPageSerp(organic: { position: number; url: string }[], over: Partial<StoredReport> = {}): StoredReport {
-  const pageQuestions = pageQuestionsSectionOf({
-    asked: [{ publicationId: "pub-1", liveUrl: PAGE, question: "What goes in an onboarding checklist?", search: TARGET, position: null, publishedAt: null, linked: false, depth: 100 }],
-    serps: [measured(serp({ organic: organic.map((row) => ({ ...row, domain: new URL(row.url).hostname, title: "A page" })) }), AT)],
+  const section = pageQuestionsSectionOf({
+    asked: [{ publicationId: "pub-1", liveUrl: PAGE, question: "What goes in an onboarding checklist?", search: TARGET, position: null, publishedAt: null, linked: false }],
     battery: [],
     retired: [],
     selected: 1,
     ownDomain: DOMAIN,
     measuredAt: AT,
   });
+  const result = measured(serp({ organic: organic.map((row) => ({ ...row, domain: new URL(row.url).hostname, title: "A page" })) }), AT);
+  const pageQuestions = section && { ...section, rows: section.rows.map((row) => ({ ...withLateSerp(row, result, { ownDomain: DOMAIN, siteName: null, rivals: null }), depth: 100 })) };
   // A site the keyword database holds no ranked row for: its rows are
   // complete, and silent.
   return { ...reportWithOwnPlace(null, { ownRanked: measured(0, AT), ownRankedRows: [] }), pageQuestions, ...over };
@@ -82,5 +83,21 @@ describe("condition 3 — a page never seen in any stored result is never not wo
     fakeStore({ pages: [page(readingAt(40, { weeksAgo: 8 }))], report: week });
     const seen = await judgeWeek({ siteId: SITE_ID, week: WEEK });
     expect(seen.standings[0]?.standing).toMatchObject({ kind: "verdict", verdict: "not_working" });
+  });
+
+  it("a question no Google result is bought for: not there where Search Console read none or the complete ranked rows are silent, else no row", async () => {
+    const asked = { publicationId: "pub-1", liveUrl: PAGE, question: "What goes in an onboarding checklist?", search: TARGET, position: null, publishedAt: null, linked: false };
+    const pageQuestions = pageQuestionsSectionOf({ asked: [asked], battery: [], retired: [], selected: 1, ownDomain: DOMAIN, measuredAt: AT });
+    const report = { ...reportWithOwnPlace(null, { ownRanked: measured(0, AT), ownRankedRows: [] }), pageQuestions };
+    const google = { indexed: true, lastCrawl: null, impressions: 9, clicks: 0, bestPlace: null, bestQuery: null, shownLately: false };
+    const fell = { ...readingAt(40, { weeksAgo: 8 }), place: null };
+    const judged = async (reading: PageReading, volume: number | null) => {
+      const store = fakeStore({ pages: [{ ...page(reading), volume }], report });
+      await judgeWeek({ siteId: SITE_ID, week: WEEK });
+      return store.inserted.map((row) => [row.verdict, row.measured?.kind]);
+    };
+    expect(await judged({ ...fell, google }, null)).toEqual([["not_working", "zero"]]);
+    expect(await judged(fell, 90)).toEqual([["not_working", "zero"]]);
+    expect(await judged({ ...fell, google: { unread: "performance_unread" } }, null)).toEqual([]);
   });
 });

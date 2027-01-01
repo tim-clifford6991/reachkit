@@ -4,8 +4,7 @@ import "../env";
 import { afterEach, describe, expect, it } from "vitest";
 import { judgeWeek } from "../../../src/lib/opportunities/verdicts/judge";
 import { pageQuestionsSectionOf } from "../../../src/lib/scan/sections";
-import { measured } from "../../../src/lib/measure/measured";
-import { serp } from "../fixtures";
+import { measured, unmeasured } from "../../../src/lib/measure/measured";
 import { AT, DOMAIN, SITE_ID, WEEK, fakeStore, pageOf, releaseStore, reportWithOwnPlace } from "./harness";
 
 afterEach(releaseStore);
@@ -31,18 +30,9 @@ function thirteenPagesTwelveAsked() {
       position: null,
       publishedAt: null,
       linked: false,
-      depth: 100,
     })),
     // Each answer read its sources, and cited a rival.
-    serps: asked.map(() =>
-      measured(
-        serp({
-          aiOverview: { present: true, asynchronousAiOverview: true, referenceDomains: ["appcues.com"], referenceUrls: ["https://appcues.com/a"] },
-        }),
-        AT
-      )
-    ),
-    battery: [],
+    battery: asked.map(() => ({ aiMode: measured({ answered: true, text: "Appcues.", citedDomains: ["appcues.com"], citedUrls: ["https://appcues.com/a"] }, AT), chatgpt: unmeasured("not_attempted", AT) })),
     retired: [],
     selected: 1,
     ownDomain: DOMAIN,

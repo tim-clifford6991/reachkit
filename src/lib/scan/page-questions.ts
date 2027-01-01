@@ -7,7 +7,7 @@
 import { dbAdmin } from "@/lib/db";
 import { PAGE_QUESTION_RETIRE_WEEKS } from "@/lib/config/constants";
 import { namesOrLinks } from "@/lib/measure/drivers";
-import { googleRead, readingOf } from "@/lib/measure/page-reading";
+import { readingOf } from "@/lib/measure/page-reading";
 import { templateQuestion } from "@/lib/market/questions/template";
 import type { LastAskedByPage, MissesByPage, PageQuestionCandidate } from "@/lib/market/questions/tracked";
 import { lastAskedByPage, missesByPage } from "@/lib/market/questions/tracked";
@@ -54,7 +54,6 @@ export async function pageQuestionCandidates(a: {
     if (seen.has(key)) continue;
     seen.add(key);
     const reading = readingOf(row.search_reading);
-    const google = googleRead(reading?.google);
     candidates.push({
       publicationId: row.id,
       liveUrl: row.live_url,
@@ -64,8 +63,6 @@ export async function pageQuestionCandidates(a: {
       publishedAt: row.published_at ?? null,
       linked: (reading?.linkedBy ?? []).length > 0,
       unread: reading === null,
-      // A place on another search, or one Google has stopped showing the page for, says nothing of this week.
-      ...(reading !== null && google?.shownLately === true && google.bestPlace !== null && normalise(google.bestQuery ?? "") === key ? { consoleAt: reading.at } : {}),
     });
   }
   return candidates;

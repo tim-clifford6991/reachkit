@@ -20,7 +20,6 @@ import { DEFAULT_LOCALE, type Locale } from "@/lib/locale/locales";
 import type { PlaceFrom } from "@/lib/locale/place";
 import type { DomainMeasurement } from "@/lib/measure";
 import { measured, unmeasured, type Measured } from "@/lib/measure/measured";
-import type { SerpDepth } from "@/lib/vendors/dataforseo/transport";
 import type { CacheScope, RankedRow, SerpResult } from "@/lib/vendors/dataforseo/types";
 import type { StageOutcome } from "../budgets";
 import type { Bounds } from "../ceilings";
@@ -57,9 +56,8 @@ export interface Sections {
    *  the engines' prose has no member to travel in. */
   battery: BatteryAnswers[];
   /** The page questions, beside the twelve and never inside them: a page question in `serps` or `battery` would move a published score by being asked.
-   *  Three parallel arrays, in the order asked. `depth` is fixed when asked, since a late read is collected by it. */
-  pageAsked: (PageQuestionCandidate & { depth: SerpDepth })[];
-  pageSerps: Measured<SerpResult>[];
+   *  Two parallel arrays, in the order asked. */
+  pageAsked: PageQuestionCandidate[];
   pageBattery: BatteryAnswers[];
   /** The pages whose question ran out of weeks this pass. */
   pageRetired: RetiredPageQuestion[];
@@ -155,7 +153,6 @@ export function freshSections(at: Date): Sections {
     serps: [],
     battery: [],
     pageAsked: [],
-    pageSerps: [],
     pageBattery: [],
     pageRetired: [],
     pageRivals: null,
