@@ -8,7 +8,6 @@ import type { ToolTag } from "@/lib/analytics/ref";
 import type { HotOutcome } from "@/lib/hot/offer";
 import type { OwedMail } from "@/lib/mail/unsent";
 import type { Judged } from "@/lib/fact-changes/detect";
-import type { FootprintRow } from "@/lib/market/footprint";
 import type { SupplyLedger } from "@/lib/opportunities/derive/ledger";
 import type { StoryOutcome } from "@/lib/scan/weekly/market-changes";
 
@@ -54,10 +53,6 @@ interface OpsEvents {
   /** `code` is the news event's key; no `outcome` until its topic landed or was refused. */
   hot_topic: { code: string; read: { day: Day; signal: string; at: string; outcome?: string } };
   hot_topic_failed: { code: ScanId; read: { key: string; because: string } };
-  market_footprint: { code: "open"; read: FootprintRow };
-  /** These two are written no more; the kinds stay while `ops_events_claim_idx` lists them. */
-  week_recommitted: { code: Day; read: Day };
-  week_replanned: { code: string; read: string };
   week_research: { code: Day; read: WeekResearch };
   /** `code` is `test:<date>:<n>`, `site:<day>:1` or `revalidate:<n>`; `read` the job key, or the domains cleared. */
   box_trigger: { code: string; read: { key: string } | { domains: string[] } };
@@ -102,7 +97,7 @@ type Held<K extends OpsKind> = K extends JsonKind ? Partial<Read<K>> | null : Re
 
 const JSON_KINDS: Record<JsonKind, true> = {
   supply_pass: true, topics_missing: true, draft_test: true, hot_topic: true, hot_topic_failed: true,
-  market_footprint: true, week_research: true, box_trigger: true, market_changes_pass: true, mail_owed: true, facts_judged: true, rival_change_held: true,
+  week_research: true, box_trigger: true, market_changes_pass: true, mail_owed: true, facts_judged: true, rival_change_held: true,
 };
 
 const encoded = (read: unknown): string => (typeof read === "string" ? read : JSON.stringify(read));
@@ -280,7 +275,7 @@ export async function claimBoxTrigger(a: { siteId: string; code: string; key: st
 }
 
 // Must equal the kind list of `ops_events_claim_idx`; a new kind needs a migration that rebuilds that index.
-export const CLAIM_KINDS = ["hot_topic", "hot_topic_failed", "week_recommitted", "market_footprint", "week_replanned", "week_research"] as const satisfies readonly OpsKind[];
+export const CLAIM_KINDS = ["hot_topic", "hot_topic_failed", "week_research"] as const satisfies readonly OpsKind[];
 export type ClaimKind = (typeof CLAIM_KINDS)[number];
 
 /** Postgres's unique-violation code: the index already holds the key. */

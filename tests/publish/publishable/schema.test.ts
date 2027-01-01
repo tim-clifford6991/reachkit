@@ -156,8 +156,8 @@ describe("the settings save is one statement", () => {
     expect(bodyContains("save_publishing_settings", "interval ''")).toBe(false);
   });
 
-  it("it never reaches a draft belonging to another site", () => {
-    const theirs = insertDraft({ other: true, columns: { told: `'{"kind":"theirs"}'::jsonb` } });
+  it.each([{ other: true }, { state: "approved" }])("it never reaches another site's draft, or one that left review: %o", (where) => {
+    const theirs = insertDraft({ ...where, columns: { told: `'{"kind":"theirs"}'::jsonb` } });
     const touched = save({
       drafts: `[{"draft_id":"${theirs}","veto_deadline":"2026-10-03T09:00:00Z","clear_told":true}]`,
     });

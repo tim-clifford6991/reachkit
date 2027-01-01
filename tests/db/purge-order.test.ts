@@ -1,4 +1,4 @@
-// The account purge cannot stop half way: every table referring to a table it empties is emptied first, and nothing cascades. A date's one draft and the access gate's query, and the prune of re-score runs, run on the same full schema.
+// The account purge cannot stop half way: every table referring to a table it empties is emptied first, and nothing cascades. A date's one draft and the access gate's query run on the same full schema.
 import { beforeAll, expect, it, vi } from "vitest";
 import { stubEnv } from "../jobs/env-fixture";
 import { applyEnvFixture } from "../mail/env-fixture";
@@ -15,7 +15,7 @@ it("every table referring to a purged table is purged before it", () => {
     // The free report a site was bought from belongs to no site, so the purge never deletes that scan.
     "sites_provisioned_from_scan_id_fkey",
     // The purge clears the links from scans outside the account; its own scans go in one statement by site.
-    "scans_supersedes_scan_id_fkey", "scans_remeasure_of_fkey",
+    "scans_remeasure_of_fkey",
     // A merge names a page of the same site, and one statement deletes all of a site's pages.
     "publications_merged_into_fkey",
   ];

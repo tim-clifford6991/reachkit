@@ -88,7 +88,6 @@ describe("no function in `public` is executable by a session unless allow-listed
     expect(functionNames()).toEqual(
       expect.arrayContaining([
         "apply_setup_choice",
-        "known_content_near",
         "publish_transition",
         "save_publishing_settings",
         "store_current_report",

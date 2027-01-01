@@ -565,53 +565,6 @@ export type Database = {
         }
         Relationships: []
       }
-      known_content: {
-        Row: {
-          id: string
-          live: boolean
-          published_at: string | null
-          ref: string
-          search: unknown
-          seen_at: string
-          site_id: string
-          source: string
-          title: string
-          url: string | null
-        }
-        Insert: {
-          id?: string
-          live?: boolean
-          published_at?: string | null
-          ref: string
-          search?: never
-          seen_at?: string
-          site_id: string
-          source: string
-          title: string
-          url?: string | null
-        }
-        Update: {
-          id?: string
-          live?: boolean
-          published_at?: string | null
-          ref?: string
-          search?: never
-          seen_at?: string
-          site_id?: string
-          source?: string
-          title?: string
-          url?: string | null
-        }
-        Relationships: [
-          {
-            foreignKeyName: "known_content_site_id_fkey"
-            columns: ["site_id"]
-            isOneToOne: false
-            referencedRelation: "sites"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
       leads: {
         Row: {
           converted_at: string | null
@@ -1168,74 +1121,10 @@ export type Database = {
         }
         Relationships: []
       }
-      rescore_runs: {
-        Row: {
-          auto: boolean
-          derivation: string | null
-          error: string | null
-          finished_at: string | null
-          held: string | null
-          id: string
-          mode: string
-          requested_at: string
-          rescored_by: string | null
-          scans_changed: number | null
-          scans_left: number | null
-          scans_read: number | null
-          scans_unreadable: number | null
-          scans_written: number | null
-          sites_moved: number | null
-          stale_scans: string[] | null
-          started_at: string | null
-          summary: string | null
-        }
-        Insert: {
-          auto?: boolean
-          derivation?: string | null
-          error?: string | null
-          finished_at?: string | null
-          held?: string | null
-          id?: string
-          mode?: string
-          requested_at?: string
-          rescored_by?: string | null
-          scans_changed?: number | null
-          scans_left?: number | null
-          scans_read?: number | null
-          scans_unreadable?: number | null
-          scans_written?: number | null
-          sites_moved?: number | null
-          stale_scans?: string[] | null
-          started_at?: string | null
-          summary?: string | null
-        }
-        Update: {
-          auto?: boolean
-          derivation?: string | null
-          error?: string | null
-          finished_at?: string | null
-          held?: string | null
-          id?: string
-          mode?: string
-          requested_at?: string
-          rescored_by?: string | null
-          scans_changed?: number | null
-          scans_left?: number | null
-          scans_read?: number | null
-          scans_unreadable?: number | null
-          scans_written?: number | null
-          sites_moved?: number | null
-          stale_scans?: string[] | null
-          started_at?: string | null
-          summary?: string | null
-        }
-        Relationships: []
-      }
       scans: {
         Row: {
           came_from: string | null
           carried_cents: number
-          correction_state: string
           cost_cents: number
           created_at: string
           digest_sent_at: string | null
@@ -1247,7 +1136,6 @@ export type Database = {
           free_page_markdown: string | null
           free_page_state: string | null
           free_page_title: string | null
-          from_incomplete_rescan: boolean
           health: Json | null
           id: string
           is_current: boolean
@@ -1264,7 +1152,6 @@ export type Database = {
           stage_events: NonNullable<Json>
           status: string
           stopped_reason: string
-          supersedes_scan_id: string | null
           tier: string
           tile_reads: Json | null
           week_start: string | null
@@ -1273,7 +1160,6 @@ export type Database = {
         Insert: {
           came_from?: string | null
           carried_cents?: number
-          correction_state?: string
           cost_cents?: number
           created_at?: string
           digest_sent_at?: string | null
@@ -1285,7 +1171,6 @@ export type Database = {
           free_page_markdown?: string | null
           free_page_state?: string | null
           free_page_title?: string | null
-          from_incomplete_rescan?: boolean
           health?: Json | null
           id?: string
           is_current?: boolean
@@ -1302,7 +1187,6 @@ export type Database = {
           stage_events?: NonNullable<Json>
           status: string
           stopped_reason?: string
-          supersedes_scan_id?: string | null
           tier: string
           tile_reads?: Json | null
           week_start?: string | null
@@ -1310,7 +1194,6 @@ export type Database = {
         Update: {
           came_from?: string | null
           carried_cents?: number
-          correction_state?: string
           cost_cents?: number
           created_at?: string
           digest_sent_at?: string | null
@@ -1322,7 +1205,6 @@ export type Database = {
           free_page_markdown?: string | null
           free_page_state?: string | null
           free_page_title?: string | null
-          from_incomplete_rescan?: boolean
           health?: Json | null
           id?: string
           is_current?: boolean
@@ -1339,7 +1221,6 @@ export type Database = {
           stage_events?: NonNullable<Json>
           status?: string
           stopped_reason?: string
-          supersedes_scan_id?: string | null
           tier?: string
           tile_reads?: Json | null
           week_start?: string | null
@@ -1357,13 +1238,6 @@ export type Database = {
             columns: ["site_id"]
             isOneToOne: false
             referencedRelation: "sites"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "scans_supersedes_scan_id_fkey"
-            columns: ["supersedes_scan_id"]
-            isOneToOne: false
-            referencedRelation: "scans"
             referencedColumns: ["id"]
           },
         ]
@@ -1807,27 +1681,6 @@ export type Database = {
         }
         Returns: undefined
       }
-      known_content_near: {
-        Args: { p_limit?: number; p_query: string; p_site_id: string }
-        Returns: {
-          id: string
-          live: boolean
-          published_at: string | null
-          ref: string
-          search: unknown
-          seen_at: string
-          site_id: string
-          source: string
-          title: string
-          url: string | null
-        }[]
-        SetofOptions: {
-          from: "*"
-          to: "known_content"
-          isOneToOne: false
-          isSetofReturn: true
-        }
-      }
       publish_delivered: {
         Args: { p_id: string; p_replaced: string[]; p_row: Json }
         Returns: undefined
@@ -1856,25 +1709,6 @@ export type Database = {
         Args: { s: Database["public"]["Tables"]["scans"]["Row"] }
         Returns: string
       }
-      rescore_reports: {
-        Args: {
-          p_after_created_at?: string
-          p_after_id?: string
-          p_limit?: number
-        }
-        Returns: {
-          created_at: string
-          domain: string
-          drivers: Json
-          id: string
-          is_current: boolean
-          report: Json
-          report_md5: string
-          score: number
-          site_id: string
-          status: string
-        }[]
-      }
       rescore_scan: {
         Args: {
           p_at: string
@@ -1900,8 +1734,6 @@ export type Database = {
       }
       scan_activity: { Args: { p_scan_id: string }; Returns: string }
       scan_ledger_cents: { Args: { p_scan_id: string }; Returns: number }
-      show_limit: { Args: Record<PropertyKey, never>; Returns: number }
-      show_trgm: { Args: { "": string }; Returns: string[] }
       store_current_report: {
         Args: {
           p_correction_state: string
