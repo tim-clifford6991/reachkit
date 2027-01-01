@@ -40,7 +40,7 @@ function byJudgement(a: Opportunity, b: Opportunity): number {
 export function choose(input: ChooseInput): Choice {
   const rows = input.rows.map(readOpportunity), ready = rows.filter((o) => o.ready).sort(byJudgement);
   const lead = input.carry === undefined ? undefined : carriedRow([...ready, ...rows], input.carry);
-  const ranked = byResearch((lead?.ready ? [lead, ...ready.filter((o) => o !== lead)] : ready).map((o) => ({ o, entry: { opportunityId: o.id, reason: { reader: o.evidence.choice?.reader, adds: o.evidence.choice?.adds, ...timelyReason(o, input.at) } } })), input);
+  const ranked = byResearch((lead?.ready ? [lead, ...ready.filter((o) => o !== lead)] : ready).map((o) => ({ o, entry: { opportunityId: o.id, reason: { reader: o.evidence.choice?.reader, adds: o.evidence.choice?.adds, ...(o.evidence.family === "write" && o.evidence.shown !== undefined ? { shown: true as const } : {}), ...timelyReason(o, input.at) } } })), input);
   const carried = ranked.find((entry) => entry.opportunityId === lead?.id);
   const why = lead === undefined ? "not_a_candidate" : carried === undefined ? "unready" : carried.reason.research?.state === "short" ? "short" : null;
   // A row it cannot lift leaves the week exactly as without it: readiness and the standard win.

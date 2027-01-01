@@ -493,6 +493,59 @@ export type Database = {
           },
         ]
       }
+      google_connections: {
+        Row: {
+          attempt_at: string | null
+          attempt_from: string | null
+          attempt_hash: string | null
+          checked_at: string | null
+          connected_at: string | null
+          kind: string
+          properties: string[]
+          read_at: string | null
+          reading: Json | null
+          sealed: string | null
+          site_id: string
+          state: string
+        }
+        Insert: {
+          attempt_at?: string | null
+          attempt_from?: string | null
+          attempt_hash?: string | null
+          checked_at?: string | null
+          connected_at?: string | null
+          kind: string
+          properties?: string[]
+          read_at?: string | null
+          reading?: Json | null
+          sealed?: string | null
+          site_id: string
+          state?: string
+        }
+        Update: {
+          attempt_at?: string | null
+          attempt_from?: string | null
+          attempt_hash?: string | null
+          checked_at?: string | null
+          connected_at?: string | null
+          kind?: string
+          properties?: string[]
+          read_at?: string | null
+          reading?: Json | null
+          sealed?: string | null
+          site_id?: string
+          state?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "google_connections_site_id_fkey"
+            columns: ["site_id"]
+            isOneToOne: false
+            referencedRelation: "sites"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       job_days: {
         Row: {
           cpu_ms: number

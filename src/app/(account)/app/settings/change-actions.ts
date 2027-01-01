@@ -87,7 +87,10 @@ export async function saveDomainAction(form: FormData): Promise<MarketChangeStat
   const result = await saveDomain({ siteId: account.siteId, domain: value });
   if (!result.ok) return { answer: "refused", lineKey: DOMAIN_REFUSAL_KEY[result.because] };
   if (!result.changed) return { answer: "saved", note: "unchanged" };
-  return measureNow({ ...account, domain: (await declaredAnswers(account.siteId)).domain }, result.moved);
+  const changed = { ...account, domain: (await declaredAnswers(account.siteId)).domain };
+  // The connected Google account may not hold the new website, and the next line says so.
+  await (await import("@/lib/google/connection")).readConnection({ siteId: account.siteId, domain: changed.domain, now: new Date() });
+  return measureNow(changed, result.moved);
 }
 
 /** The market: any word a customer uses for theirs is one. */

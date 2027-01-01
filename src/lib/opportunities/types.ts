@@ -140,6 +140,8 @@ export type Evidence = { choice?: Judged; priced?: Date; same?: string; asked?: 
       /** A "People also ask" question or related search the site's stored SERP for `term` showed, bought at `serpAt`:
        *  demand observed, not measured. `newSince` is the earlier week's read of `term` that did not show it. */
       askedBeside?: { term: string; serpAt: Date; newSince?: Date };
+      /** The best place the founder's own Search Console showed the website at for it, when this was derived. */
+      shown?: { place: number };
       trend?: ReadTrend;
       /** The search comparing rivals that this comparison with the business stands in for. */
       inPlaceOf?: string;
@@ -288,6 +290,8 @@ export interface PlanReason {
   /** Who the page is for and what it adds, a sentence each. */
   reader?: string;
   adds?: string;
+  /** Google already showed the website for the search, by the founder's own Search Console. */
+  shown?: true;
   /** What a week committed before the one judgement stored in their place. */
   parts?: { part: string; n?: number; volume?: number; fit?: number }[];
   /** What the commit read of its research: `queued` where none is cached, `short` under its type's pass mark, by part. */

@@ -94,6 +94,8 @@ const PURGE_ORDER: readonly {
   { table: "job_days", column: "site_id", from: "siteIds" },
   // The hosted addresses, released at Search Console and at the host while the rows that name them still stand, so a failed release is retried.
   { table: HOSTED_HOSTS_TABLE, column: "hostname", from: "hostedHosts" },
+  // The founder's access to their own Google account, and what it last read.
+  { table: "google_connections", column: "site_id", from: "siteIds" },
   // Destination credentials.
   { table: "destinations", column: "site_id", from: "siteIds" },
   { table: "sites", column: "user_id", from: "userIds" },

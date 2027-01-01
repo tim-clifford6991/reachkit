@@ -7,7 +7,7 @@
 // credentials nothing is asked and the reading still holds what ReachKit's own rows prove. A page the hub never accepted is announced
 // once, and never twice. No suite calls Google.
 import { generateKeyPairSync } from "node:crypto";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fakeDb } from "../../publish/harness";
 import type { FetchOutcome, SafeFetchOpts } from "@/lib/egress";
 
@@ -288,5 +288,109 @@ describe("issue 1553 — a live hosted host is verified, and each page's way to 
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+// A founder's own Search Console, through the same client with Google answered by fixtures.
+describe("a founder's own Google connection", () => {
+  const TOKEN = "1//founder-refresh-token", DOMAIN = "cafe-aroma.example";
+  const PAGE = `https://www.${DOMAIN}/menu`;
+  type Answers = { sites?: FetchOutcome; token?: FetchOutcome; analytics?: FetchOutcome };
+  const SITES = ok({ siteEntry: [{ siteUrl: `sc-domain:${DOMAIN}`, permissionLevel: "siteFullUser" }] });
+  const founders = (answers: Answers = {}) => async (url: string, opts: SafeFetchOpts): Promise<FetchOutcome> => {
+    sent.push({ url, opts });
+    if (url.endsWith("/token")) return opts.body?.includes("authorization_code") ? ok({ refresh_token: TOKEN, scope: "https://www.googleapis.com/auth/webmasters.readonly" }) : (answers.token ?? ok({ access_token: "fixture-access", expires_in: 3600 }));
+    if (url.endsWith("/sites")) return answers.sites ?? SITES;
+    if (url.endsWith("/searchAnalytics/query")) return answers.analytics ?? ok({ rows: [{ keys: [PAGE, "brunch cafe"], impressions: 90, position: 14 }, { keys: [`https://content.${DOMAIN}/x`, "ours already"], impressions: 9, position: 3 }] });
+    return ok({});
+  };
+  const row = (siteId = "s1") => db.rows("google_connections").find((one) => one.site_id === siteId)!;
+  const revoked = () => sent.some((request) => request.url.endsWith("/revoke"));
+  let logs: string[] = [];
+
+  async function load(env: Record<string, string> = { GOOGLE_SEARCH_CONSOLE_OPEN: "true" }) {
+    for (const [name, value] of Object.entries({ GOOGLE_OAUTH_CLIENT_ID: "client", GOOGLE_OAUTH_CLIENT_SECRET: "client-secret", ...env })) vi.stubEnv(name, value);
+    vi.resetModules();
+    return import("@/lib/google/connection");
+  }
+  type Engine = Awaited<ReturnType<typeof load>>;
+  async function back(engine: Engine, answers: Answers = {}, more: Record<string, string> = { code: "one-time" }, by = "s1") {
+    const href = new URL((await engine.startConnect({ siteId: "s1", from: "setup", now: NOW }))!);
+    const query = new URLSearchParams({ state: href.searchParams.get("state")!, ...more });
+    const finish = (siteId: string) => engine.finishConnect({ siteId, domain: DOMAIN, query, now: NOW, send: founders(answers) });
+    return { href, query, finish, said: await finish(by) };
+  }
+  const monday = (engine: Engine, answers: Answers = {}, days = 7) => engine.readConnection({ siteId: "s1", domain: DOMAIN, now: new Date(NOW.getTime() + days * 86_400_000), send: founders(answers) });
+
+  beforeEach(() => {
+    sent = [];
+    logs = [];
+    db.reset();
+    db.seed("users", [{ id: "u1", email: "founder@example.com" }]);
+    db.seed("sites", [{ id: "s1", user_id: "u1" }, { id: "s2", user_id: "u2" }]);
+    for (const level of ["log", "error", "warn"] as const) vi.spyOn(console, level).mockImplementation((...line) => void logs.push(line.join(" ")));
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllEnvs();
+    expect(logs.join()).not.toMatch(/founder-refresh-token|fixture-access|client-secret|one-time/);
+  });
+
+  it("closed, it opens for the one account under review and asks neither Google nor the database for anyone", async () => {
+    const closed = await load({});
+    expect([closed.connectionsPossible(), closed.openFor("founder@example.com")]).toEqual([false, false]);
+    db.queries.length = 0;
+    await monday(closed);
+    expect([await closed.shownSearches("s1"), sent, db.queries]).toEqual([[], [], []]);
+    const review = await load({ GOOGLE_REVIEW_ACCOUNT: "review@example.com" });
+    expect([review.openFor("founder@example.com"), review.openFor("Review@example.com")]).toEqual([false, true]);
+  });
+
+  it("asks for read-only access, keeps it sealed, and is finished once, by the founder who started it", async () => {
+    const engine = await load();
+    const other = await back(engine, {}, undefined, "s2");
+    expect([other.said.answer, sent]).toEqual(["failed", []]);
+    expect(other.href.searchParams.get("scope")).toBe("https://www.googleapis.com/auth/webmasters.readonly");
+    expect(other.href.searchParams.get("redirect_uri")).toMatch(/\/api\/google\/callback$/);
+    expect(await other.finish("s1")).toEqual({ from: "setup", answer: "connected" });
+    expect(row()).toMatchObject({ state: "connected", properties: [`sc-domain:${DOMAIN}`] });
+    expect(JSON.stringify(db.rows("google_connections"))).not.toContain(TOKEN);
+    expect((await other.finish("s1")).answer).toBe("failed");
+    const late = await engine.startConnect({ siteId: "s1", from: "settings", now: new Date(NOW.getTime() - 3_600_000) });
+    expect((await engine.finishConnect({ siteId: "s1", domain: DOMAIN, query: new URLSearchParams({ state: new URL(late!).searchParams.get("state")!, code: "one-time" }), now: NOW, send: founders() })).answer).toBe("failed");
+  });
+
+  it("keeps no access where it was declined, unanswered, empty or not this website's", async () => {
+    const engine = await load();
+    expect((await back(engine, {}, { error: "access_denied" })).said.answer).toBe("declined");
+    for (const [answer, sites] of [["failed", ok({}, 500)], ["empty", ok({})], ["no-match", ok({ siteEntry: [{ siteUrl: `https://${DOMAIN}/`, permissionLevel: "siteUnverifiedUser" }, { siteUrl: "sc-domain:other.example", permissionLevel: "siteOwner" }] })]] as const) {
+      sent = [];
+      expect((await back(engine, { sites })).said.answer).toBe(answer);
+      expect([row().sealed ?? null, revoked()]).toEqual([null, true]);
+    }
+    expect((await engine.standingOf("s1")).state).toBe("no_match");
+  });
+
+  it("reads on Monday, is not measured where Google does not answer, and drops an access that ended", async () => {
+    const engine = await load();
+    await monday(engine);
+    expect(sent).toEqual([]);
+    await back(engine);
+    await monday(engine);
+    expect(await engine.shownSearches("s1")).toEqual([{ query: "brunch cafe", impressions: 90, position: 14 }]);
+    await monday(engine, { analytics: ok({}, 503) }, 14);
+    expect([row().state, await engine.shownSearches("s1")]).toEqual(["connected", []]);
+    await monday(engine, { token: ok({ error: "invalid_grant" }, 400) }, 21);
+    expect(row()).toMatchObject({ state: "ended", sealed: null, reading: null });
+  });
+
+  it("disconnects by deleting the access, and ends the grant only where no other connection could rest on it", async () => {
+    const engine = await load();
+    await back(engine);
+    db.seed("google_connections", [...db.rows("google_connections"), { site_id: "s2", kind: "search_console", state: "connected", sealed: "x" }]);
+    expect([await engine.disconnect("s1", founders()), row(), revoked()]).toEqual([true, undefined, false]);
+    db.seed("google_connections", []);
+    await back(engine);
+    expect([await engine.disconnect("s1", founders()), db.rows("google_connections"), revoked()]).toEqual([true, [], true]);
   });
 });

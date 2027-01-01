@@ -78,6 +78,9 @@ export async function deleteAccount(a: {
   // Every cached address on the site answers 410 from the next request.
   invalidateHosted({ siteId: a.siteId });
 
+  // The access to their Google account goes now; where it cannot, the purge takes it.
+  await import("@/lib/google/connection").then(({ disconnect }) => disconnect(a.siteId)).catch(() => false);
+
   // 4 — every session, not this one alone.
   const sessions = await store.endSessions(userId);
   if (!sessions.ok) console.error(JSON.stringify({ event: "deleted_account_sessions_unended", userId }));

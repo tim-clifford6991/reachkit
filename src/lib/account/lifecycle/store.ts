@@ -258,6 +258,11 @@ export function supabaseLifecycleStore(): LifecycleStore {
         }
         return { ok: true };
       }
+      if (a.table === "google_connections") {
+        const { disconnect } = await import("@/lib/google/connection");
+        for (const siteId of a.values) if (!(await disconnect(siteId))) return { ok: false, message: "a Google connection could not be deleted" };
+        return { ok: true };
+      }
       if (a.table === "site_profiles") {
         for (const domain of a.values) {
           const free = await dbAdmin().from("scans").select("id").eq("domain", domain).is("site_id", null).limit(1);

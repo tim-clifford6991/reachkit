@@ -1,10 +1,10 @@
-// Google Search Console under ReachKit's own account: verify each live hosted host as a URL-prefix property by meta tag,
+// Google Search Console, under ReachKit's own account or a founder's read-only access: verify each live hosted host as a URL-prefix property by meta tag,
 // submit its sitemap, read URL Inspection and Search Analytics. Every call is free.
 // An account holds 1,000 properties (`GSC_PROPERTIES_PER_ACCOUNT`), so `GOOGLE_SEARCH_CONSOLE_KEYS` is one key or an array;
 // a host stays with the account the destination row names. No key means no pool, and nothing is asked.
 // No payload leaves this file: each call answers a small typed value or `null`, and no key, token or body is logged;
 // a refusal reaches `onRefused` as its step, its status and Google's one-word reason.
-// Auth is one JWT signed with `node:crypto`, exchanged for an access token (Google's server-to-server OAuth).
+// Our own auth is one JWT signed with `node:crypto`, a founder's their refresh token; either is exchanged for an access token.
 import { createPrivateKey, createSign } from "node:crypto";
 import { env } from "@/lib/config/env";
 import { safeFetch, type FetchOutcome, type SafeFetchOpts } from "@/lib/egress";
@@ -15,22 +15,35 @@ export interface GscAccount {
   private_key: string;
 }
 
+/** A founder's own access, as their sign-in gave it (`./signin.ts`). It reads and can change nothing. */
+export interface GscAccess {
+  refreshToken: string;
+  clientId: string;
+  clientSecret: string;
+}
+
+/** A property an account holds; an unverified one shows it no figures. */
+export interface GscProperty {
+  siteUrl: string;
+  verified: boolean;
+}
+
 /** The HTTP door; injected by tests, so no suite calls Google. */
 export type GscSend = (url: string, opts: SafeFetchOpts) => Promise<FetchOutcome>;
 
-export type GscStep = "token" | "verify" | "add" | "sitemap" | "analytics" | "inspect" | "remove";
+export type GscStep = "token" | "sites" | "verify" | "add" | "sitemap" | "analytics" | "inspect" | "remove";
 export interface GscRefusal {
   step: GscStep;
   status: number | null;
   googleReason: string | null;
 }
 
-const TOKEN_URL = "https://oauth2.googleapis.com/token";
+export const TOKEN_URL = "https://oauth2.googleapis.com/token";
 const SCOPES = "https://www.googleapis.com/auth/siteverification https://www.googleapis.com/auth/webmasters";
 const VERIFY_API = "https://www.googleapis.com/siteVerification/v1";
 const WEBMASTERS_API = "https://www.googleapis.com/webmasters/v3/sites";
 const INSPECT_URL = "https://searchconsole.googleapis.com/v1/urlInspection/index:inspect";
-const OPTS = { respectRobots: false, timeoutMs: 15000, maxBytes: 8_000_000 } as const;
+export const OPTS = { respectRobots: false, timeoutMs: 15000, maxBytes: 8_000_000 } as const;
 
 function isAccount(value: unknown): value is GscAccount {
   const key = value as Partial<GscAccount> | null;
@@ -70,7 +83,7 @@ export function assertionFor(account: GscAccount, nowS: number): string {
   return `${head}.${claims}.${base64url(signature)}`;
 }
 
-function json(outcome: FetchOutcome): unknown {
+export function json(outcome: FetchOutcome): unknown {
   if (!outcome.ok) return null;
   try {
     return JSON.parse(outcome.html) as unknown;
@@ -89,8 +102,14 @@ function googleReason(outcome: FetchOutcome | null): string | null {
   return typeof reason === "string" && /^[A-Za-z_]{1,64}$/.test(reason) ? reason : null;
 }
 
+/** What is exchanged for an access token: our signed assertion, or a founder's refresh token. */
+const grantOf = (account: GscAccount | GscAccess, nowS: number): Record<string, string> =>
+  "refreshToken" in account
+    ? { grant_type: "refresh_token", refresh_token: account.refreshToken, client_id: account.clientId, client_secret: account.clientSecret }
+    : { grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer", assertion: assertionFor(account, nowS) };
+
 /** One authorised Google client, for one account. */
-export function gscClient(account: GscAccount, send: GscSend = safeFetch, onRefused?: (refusal: GscRefusal) => void) {
+export function gscClient(account: GscAccount | GscAccess, send: GscSend = safeFetch, onRefused?: (refusal: GscRefusal) => void) {
   const refuse = (step: GscStep, outcome: FetchOutcome | null): void =>
     onRefused?.({ step, status: outcome?.status ?? null, googleReason: googleReason(outcome) });
   let token: { value: string; until: number } | null = null;
@@ -102,10 +121,7 @@ export function gscClient(account: GscAccount, send: GscSend = safeFetch, onRefu
       ...OPTS,
       method: "POST",
       headers: { "Content-Type": "application/x-www-form-urlencoded" },
-      body: new URLSearchParams({
-        grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer",
-        assertion: assertionFor(account, nowS),
-      }).toString(),
+      body: new URLSearchParams(grantOf(account, nowS)).toString(),
     }).catch(() => null);
     const body = outcome === null ? null : (json(outcome) as { access_token?: unknown; expires_in?: unknown } | null);
     if (typeof body?.access_token !== "string") return (refuse("token", outcome), null);
@@ -130,6 +146,14 @@ export function gscClient(account: GscAccount, send: GscSend = safeFetch, onRefu
   const property = (siteUrl: string) => `${WEBMASTERS_API}/${encodeURIComponent(siteUrl)}`;
 
   return {
+    /** The properties the account holds; `null` where Google did not answer. */
+    async sites(): Promise<GscProperty[] | null> {
+      const outcome = await call("sites", WEBMASTERS_API, "GET");
+      if (outcome === null || !success(outcome)) return null;
+      const entries = (json(outcome) as { siteEntry?: unknown } | null)?.siteEntry ?? [];
+      if (!Array.isArray(entries)) return null;
+      return (entries as { siteUrl?: unknown; permissionLevel?: unknown }[]).flatMap(({ siteUrl, permissionLevel }) => (typeof siteUrl === "string" ? [{ siteUrl, verified: permissionLevel !== "siteUnverifiedUser" }] : []));
+    },
     /** The meta tag's `content` for this property, or `null`. */
     async metaToken(siteUrl: string): Promise<string | null> {
       const outcome = await call("verify", `${VERIFY_API}/token`, "POST", { site: site(siteUrl), verificationMethod: "META" });
@@ -172,13 +196,14 @@ export function gscClient(account: GscAccount, send: GscSend = safeFetch, onRefu
       siteUrl: string,
       start: string,
       end: string,
-      byQuery = true
+      byQuery = true,
+      rowLimit = 25000
     ): Promise<{ page: string; query: string; date: string; impressions: number; clicks: number; position: number }[] | null> {
       const outcome = await call("analytics", `${property(siteUrl)}/searchAnalytics/query`, "POST", {
         startDate: start,
         endDate: end,
         dimensions: byQuery ? ["page", "query"] : ["page", "date"],
-        rowLimit: 25000,
+        rowLimit,
       });
       if (outcome === null || !success(outcome)) return null;
       const rows = (json(outcome) as { rows?: unknown } | null)?.rows;

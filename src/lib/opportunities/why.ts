@@ -1,5 +1,5 @@
 // SPEC §7 — why the week chose a page, as This Week, the stop page and the Monday mail say it: the event it is on, then the
-// one judgement's two sentences.
+// one judgement's two sentences, then that Google already shows the website for it.
 import { copy, type CopyKey } from "@/lib/presentation/copy";
 import type { PlanReason } from "./types";
 
@@ -32,7 +32,7 @@ export function newsOf(reason: PlanReason | null | undefined): { label: string; 
 
 /** The stored reason, a sentence each: what it helps with where it holds no other, and none where no reason is stored. */
 export function whyOf(reason: PlanReason | null | undefined): string[] {
-  const said = [newsOf(reason)?.sentence, reason?.reader, reason?.adds].flatMap((text) => (text == null || text.trim() === "" ? [] : [text]));
+  const said = [newsOf(reason)?.sentence, reason?.reader, reason?.adds, reason?.shown === true ? copy("calendar.reason.shown") : null].flatMap((text) => (text == null || text.trim() === "" ? [] : [text]));
   if (reason == null || said.length > 0) return said;
   const earlier = EARLIER.find(([name, , when]) => reason.parts?.some((part) => part.part === name && (when?.(part) ?? true)));
   return [copy(earlier?.[1] ?? "calendar.reason.fit.helps")];

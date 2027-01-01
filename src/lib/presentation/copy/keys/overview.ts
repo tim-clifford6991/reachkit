@@ -263,7 +263,7 @@ export const OVERVIEW_COPY = Object.freeze({
   "overview.place.down": "Place {n}, down {k}",
   "overview.place.new": "Place {n}, new this week",
   "overview.place.same": "Place {n}, same for {k} weeks",
-  "overview.place.gsc": "About place {n}, from your Search Console",
+  "overview.place.gsc": "About place {n} on Google",
   "overview.place.other": "{place}, for “{search}”",
   "overview.place.none": "Not shown yet",
 
