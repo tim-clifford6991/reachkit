@@ -7,7 +7,6 @@
 //
 //   npm run page -- --site reachkit.app --type listicle
 //   npm run page -- --site reachkit.app --type how_to --topic "how to get cited by chatgpt"
-//   npm run page -- --site reachkit.app --type qa --look "a search|another"   # the source searches the title call stores
 //   npm run page -- --site reachkit.app --type qa --fresh           # rebuild the pack
 //   npm run page -- --site reachkit.app --type qa --pack-only       # stage 2 only, no write call
 //   npm run page -- --site reachkit.app --type qa --out .review/page
@@ -94,7 +93,6 @@ async function main() {
       site,
       type,
       topic: flag("--topic", null),
-      look: flag("--look", "").split("|").map((search) => search.trim()).filter(Boolean),
       fresh: argv.includes("--fresh"),
       packOnly: argv.includes("--pack-only"),
       outDir: path.resolve(ROOT, flag("--out", ".review/page")),

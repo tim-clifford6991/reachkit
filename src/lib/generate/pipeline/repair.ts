@@ -1,29 +1,20 @@
-// A stopped draft is repaired from its failures, not re-rolled blind.
-//
-// Two things, both read off the battery's own failures:
-//
-//   1. **A repair in code** for the rules whose breach is mechanical. Nothing here writes a word: a repair drops a
-//      sentence (and the paragraph or section it leaves broken), or links a figure to the page that states it. The battery
-//      then reads the repaired text again, so a repair is never trusted.
-//
-//   2. **What the next attempt is told** (`fixNotes`): each rule the page broke and the sentences that broke it, so a
-//      regeneration is written against its failures rather than from the same inputs blind.
+// A page's words edited in code: nothing here writes a word of its own. A repair drops a sentence (and the paragraph or
+// section it leaves broken), or links a figure to the page that states it. The battery then reads the text again, so a repair is never trusted.
 //
 // Deterministic, no I/O. The rules' own text model (`../rules/text.ts`) is the only notion of a block and a sentence
 // used here, so a repair and the check that reads it cannot disagree about where a sentence ends.
 import { literalClaimMatch } from "../claims/literal";
 import { widenNumberLinks } from "../links/text";
-import { isYear, pageTraceableNumerals, poolPassages, untraceableIn, withheldMeasurements, type BriefRuleInputs } from "../rules/brief";
+import { isYear, pageTraceableNumerals, untraceableIn, withheldMeasurements, type BriefRuleInputs } from "../rules/brief";
 import { figuresOf, isStatedFigure, ownMeasurementIn } from "../rules/figures";
 import { urlKey } from "../links/select";
 import { hostOf } from "@/lib/host";
 import { renumberSteps } from "../rules/blocks";
 import { namesBrand } from "../rules/brand";
-import { checkUnsourcedTestimonial, quotable, quotationsIn } from "../rules/people";
-import type { ProseRuleInputs } from "../rules/prose";
+import { quotable, quotationsIn } from "../rules/people";
 import { leansBack } from "../rules/standalone";
 import { checkRivalSource, factPageKeys, hostToken, labelOf, unsourcedRivalFigure } from "../rules/rivals";
-import { blocksOf, hasLink, laidWords, linksOf, pageText, renderOf, sentencesOf, sourceBlocksOf, splitSentences, type PageWords } from "../rules/text";
+import { hasLink, laidWords, linksOf, pageText, renderOf, sentencesOf, sourceBlocksOf, splitSentences, type PageWords } from "../rules/text";
 import type { HardRule, RuleFailure } from "../rules/types";
 import { languagePack, speaksAsWe } from "@/lib/locale/language";
 import type { Language } from "@/lib/locale/locales";
@@ -31,7 +22,7 @@ import { GENERIC_TOKENS } from "@/lib/market/questions/select";
 import { escapeRegExp } from "@/lib/regexp";
 import { topicWords } from "../rules/gaps";
 import type { Template } from "../templates";
-import type { ContextPack } from "./pack";
+import { offPage, type ContextPack } from "./pack";
 import { isSentence, linkedPassage, sourceSentence } from "./compose";
 import { opensOnProduct } from "./source-tier";
 import type { PageParts } from "./write";
@@ -40,21 +31,14 @@ import type { PageParts } from "./write";
 export const MECHANICAL_RULES: readonly HardRule[] = Object.freeze([
   "traceable_numerals",
   // A rival's figure left without its page is linked to the fact's page that states it; a sentence still unsourced is
-  // dropped. The FAQ is the fix call's.
+  // dropped.
   "rival_claim",
   // A sentence the fit check named, or every business sentence where it could not run, is dropped unless it is the
   // whole short answer. No word is written.
   "fit_claim",
-  // A sentence stating a do-not-claim entry word for word is dropped, so the customer's no costs no fix call.
+  // A sentence stating a do-not-claim entry word for word is dropped, so the customer's no costs nothing.
   "do_not_claim",
 ] as const);
-
-/** A rule the first attempt broke and the sentences that broke it, as the
- *  next attempt's prompt carries them. Model-facing only, never shown. */
-export interface FixNote {
-  rule: HardRule;
-  sentences: string[];
-}
 
 /** What the rules about the business's own name read. */
 export interface SiteNames {
@@ -93,8 +77,8 @@ export interface RepairInputs {
   rivals?: readonly string[]; domain?: string;
   /** Every product the page may name, this business among them: what a sentence of the short answer names to stand alone. */
   products?: readonly { domain: string; name?: string | null }[];
-  /** What the prose check reads, so a phrase it counts too often is dropped by its own count. */
-  prose?: ProseRuleInputs;
+  /** The page's language. */
+  language?: Language;
   /** The sentences the fit check named (`fit_claim`'s `detail.sentences`). */
   fit?: readonly string[];
   /** The free first page, whose judgement reads again what a drop leaves: a named sentence goes alone, and a named heading with its section. */
@@ -224,7 +208,7 @@ function ownSentence(piece: string, page: string, brief: BriefRuleInputs, langua
 
 function repairNumerals(markdown: string, inputs: RepairInputs): string {
   const traceable = pageTraceableNumerals(markdown, inputs.brief);
-  const withheld = withheldMeasurements(inputs.brief), language = inputs.prose?.language ?? "en";
+  const withheld = withheldMeasurements(inputs.brief), language = inputs.language ?? "en";
   const laid = laidWords(inputs.brief.answerCounts);
   let page = markdown;
   return mapSentences(markdown, language, (piece) => {
@@ -257,7 +241,7 @@ function repairNumerals(markdown: string, inputs: RepairInputs): string {
 function repairRivalFigures(markdown: string, inputs: RepairInputs): string {
   const rivals = inputs.rivals ?? [], pages = factPageKeys(inputs.sources.map((source) => source.url));
   if (rivals.length === 0) return markdown;
-  return mapSentences(markdown, inputs.prose?.language ?? "en", (piece) => {
+  return mapSentences(markdown, inputs.language ?? "en", (piece) => {
     const text = wordsOf(piece);
     const figure = unsourcedRivalFigure({ text, hasLink: hasLink(piece), links: linksOf(piece) }, rivals, pages);
     if (figure === null) return piece;
@@ -276,7 +260,7 @@ function withoutUnsourcedRivals(markdown: string, inputs: RepairInputs): string 
   const factPages = [...inputs.sources.map((source) => source.url), ...(inputs.brief.marketFacts ?? []).map((fact) => fact.url)];
   const laid = laidWords(inputs.brief.answerCounts);
   const fails = (piece: string): boolean => !laid(piece) && checkRivalSource({ markdown: piece, rivals: [...(inputs.rivals ?? [])], factPages }) !== null;
-  return mapSentences(withoutRows(markdown, (_, raw) => fails(raw)).markdown, inputs.prose?.language ?? "en", (piece) => (fails(piece) ? null : piece), inputs.tabled, false, undefined, inputs.products);
+  return mapSentences(withoutRows(markdown, (_, raw) => fails(raw)).markdown, inputs.language ?? "en", (piece) => (fails(piece) ? null : piece), inputs.tabled, false, undefined, inputs.products);
 }
 
 /** The repairable rules among a battery's failures, in repair order. */
@@ -289,7 +273,7 @@ export function repairable(failed: readonly RuleFailure[]): HardRule[] {
  *  input unchanged where no repair applied; the caller re-runs the battery. */
 export function repairRecorded(markdown: string, rules: readonly HardRule[], inputs: RepairInputs): { markdown: string; dropped: Partial<Record<HardRule, string[]>> } {
   const dropped: Partial<Record<HardRule, string[]>> = {};
-  const language = inputs.prose?.language ?? "en";
+  const language = inputs.language ?? "en";
   let out = markdown;
   for (const rule of MECHANICAL_RULES) {
     if (!rules.includes(rule)) continue;
@@ -425,12 +409,6 @@ export function withoutBusiness(markdown: string, site: SiteNames, language: Lan
 export function sentencesFor(markdown: string, failure: RuleFailure, brief: BriefRuleInputs, title: string, faq: PageWords["faq"]): string[] {
   const sentences = sentencesOf(markdown);
   switch (failure.rule) {
-    // The rule is its own oracle: the quoted blocks it still fails when handed each alone are the ones that broke it.
-    case "grounding": {
-      const raw = sourceBlocksOf(markdown);
-      const quotable = brief.marketFacts === undefined ? {} : { quotable: poolPassages(brief) };
-      return blocksOf(markdown).filter((_, index) => checkUnsourcedTestimonial({ markdown: raw[index]!.raw, ...quotable }) !== null).map((block) => block.text);
-    }
     case "traceable_numerals": {
       const read = pageText({ title, description: "", markdown, faq });
       const traceable = pageTraceableNumerals(read, brief);
@@ -445,49 +423,13 @@ export function sentencesFor(markdown: string, failure: RuleFailure, brief: Brie
       const figure = failure.detail !== undefined && "figure" in failure.detail ? failure.detail.figure : null;
       return said !== undefined ? [said] : figure === null ? [] : sentences.filter((s) => !s.hasLink && numeralRe(figure).test(s.text)).map((s) => s.text);
     }
-    // By the headings they name; the pipeline and the fix brief say what each asks.
-    case "distinct_headings":
-    case "standalone_lead":
-      return failure.detail !== undefined && "headings" in failure.detail ? failure.detail.headings : [];
     case "do_not_claim":
       return failure.detail !== undefined && "matchedEntry" in failure.detail ? [failure.detail.matchedEntry] : [];
     case "fit_claim":
       return failure.detail !== undefined && "sentences" in failure.detail ? failure.detail.sentences : [];
-    case "first_block_answers": {
-      const first = blocksOf(markdown).find((block) => !block.heading);
-      return first === undefined ? [] : [first.text];
-    }
-    // Not a sentence: the block the page lacks, by its handle.
-    case "required_blocks":
-      return failure.detail !== undefined && "block" in failure.detail ? [failure.detail.block] : [];
-    // Each habit by its handle; the pipeline says each in full (`proseNotes`).
-    case "plain_prose":
-      return failure.detail !== undefined && failure.detail.rule === "plain_prose" ? failure.detail.faults.map((fault) => fault.tell) : [];
     default:
       return [];
   }
-}
-
-/** What the next attempt is told: every rule this page broke, with the
- *  sentences that broke it where a rule can point at them. */
-export function fixNotes(
-  markdown: string,
-  failed: readonly RuleFailure[],
-  brief: BriefRuleInputs,
-  title = "",
-  faq: PageWords["faq"] = []
-): FixNote[] {
-  // The title is the row's, which no fix call can change.
-  return failed.filter((failure) => failure.rule !== "title").map((failure) => ({
-    rule: failure.rule,
-    sentences: [...new Set(sentencesFor(markdown, failure, brief, title, faq))].slice(0, NOTE_SENTENCES_MAX),
-  }));
-}
-
-/** A fact off a page comparing a product the page does not name: `/compare/semrush` on a page about Analyze AI. */
-export function offPage(pack: Pick<ContextPack, "target" | "products">, url: string): boolean {
-  const compared = /\/compare\/([^/?#.-]+)/i.exec(url)?.[1]?.toLowerCase();
-  return compared !== undefined && ![pack.target.question, ...pack.target.searches, ...pack.products.map((product) => product.domain)].join(" ").toLowerCase().includes(compared);
 }
 
 /** The pack's own facts on the page's subject, in its order: each shares a content word with the target or the market,

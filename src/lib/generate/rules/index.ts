@@ -6,7 +6,7 @@
 // on a list page only (about 1¢).
 //
 // **Every rule runs, and the failure list carries all of them** — not the
-// first. The one fix call is told every check the page failed.
+// first.
 //
 // **An unrun fit check fails every business sentence.** "We could not check"
 // is never a pass, and never a stop of its own: the fit drop removes them.
@@ -27,20 +27,18 @@ import { checkCitesMarket, type CitesRuleInputs } from "./cites";
 import { checkDemoText } from "./demo";
 import { brandSentences, fitCheck, type FitVerdict } from "../claims/fit";
 import type { PromptProfile } from "../voice/profile-block";
-import { checkDistinctHeadings } from "./headings";
 import { checkHonestRow } from "./honest";
 import { checkGrounding } from "./grounding";
 import { checkHiddenText, checkMachineAddress } from "./hidden";
 import { checkUnsourcedTestimonial } from "./people";
-import { checkProse, proseText, type ProseRuleInputs } from "./prose";
 import { checkRivalSource } from "./rivals";
 import { pageText, renderOf, withoutLaid, withoutReferenceLists, type PageWords } from "./text";
-import { checkStandaloneLead } from "./standalone";
 import { checkTitle, titleFigures, type TitleRuleInputs } from "./title";
 import { stops } from "../record";
 import { HARD_RULES, SWITCHED_RULES } from "./types";
 import type { GroundedFact, HardRule, ModelRule, RuleFailure, SiteRuleInputs } from "./types";
 import type { PageType } from "@/lib/opportunities/types";
+import type { Language } from "@/lib/locale/locales";
 
 /** `fit` is the fit verdict the page is held to, carried beside the claim
  *  check's: an unrun check is read as failed on every business sentence, and keeps `notRun`.
@@ -64,13 +62,10 @@ export interface BatteryOutcome {
 export function rulesAsked(a: RuleSwitches, fitAsked: boolean): HardRule[] {
   const on: Record<string, boolean> = {
     required_blocks: a.blocks != null,
-    distinct_headings: a.distinctHeadings === true,
     fit_claim: fitAsked,
     do_not_claim: a.site.doNotClaim.length > 0 || (a.demoPhrases ?? []).length > 0,
     title: a.titleRule != null,
-    plain_prose: a.prose != null,
     cites_market: a.cites != null,
-    standalone_lead: a.prose != null,
   };
   return HARD_RULES.filter((rule) => !SWITCHED_RULES.includes(rule) || on[rule] === true);
 }
@@ -94,13 +89,11 @@ function logBattery(a: { failed: readonly RuleFailure[]; claimState: string; fit
   );
 }
 
-/** What `rulesAsked` reads: whether each switch's input is handed over, so the writer is told the
- * same rules (`./brief-lines.ts`). */
-export type RuleSwitches = Pick<DeterministicInputs, "pageType" | "demoPhrases" | "distinctHeadings"> & {
+/** What `rulesAsked` reads: whether each switch's input is handed over. */
+export type RuleSwitches = Pick<DeterministicInputs, "pageType" | "demoPhrases"> & {
   site: { doNotClaim: readonly string[] };
   blocks?: unknown;
   titleRule?: unknown;
-  prose?: unknown;
   cites?: unknown;
 };
 
@@ -135,15 +128,11 @@ export interface DeterministicInputs extends PageWords {
   /** What the page's structure is held to. Passed only for a page this product generated; absent,
    * `required_blocks` asks nothing. */
   blocks?: BlockRuleInputs;
-  /** Whether the page's H2s must differ. Passed only for a Q&A this product generated; absent,
-   * `distinct_headings` asks nothing. */
-  distinctHeadings?: boolean;
   /** What the `<title>` is held to. Passed only for a page this product generated; absent, `title`
    * asks nothing. */
   titleRule?: TitleRuleInputs;
-  /** What the page's wording is held to. Passed only for a page this product generated; absent,
-   * `plain_prose` asks nothing — a founder's own words are theirs. */
-  prose?: ProseRuleInputs;
+  /** The page's language. */
+  language?: Language;
   /** What the page must cite. Passed only for a generated page whose type is built from outside
    * facts; absent, `cites_market` asks nothing. */
   cites?: CitesRuleInputs;
@@ -187,11 +176,8 @@ export function runDeterministicRules(
     required_blocks:
       checkRequiredBlocks({ markdown: a.laid ?? a.markdown, title: a.title, blocks: a.blocks ?? null }) ??
       (a.blocks == null ? null : checkHonestRow({ ...honest, rivals: a.site.rivals })),
-    distinct_headings: checkDistinctHeadings({ markdown: a.markdown, apply: a.distinctHeadings === true }),
     title: checkTitle({ title: a.title, ...(a.heading === undefined ? {} : { heading: a.heading }), rule: a.titleRule ?? null }),
-    plain_prose: checkProse({ markdown: a.markdown, prose: a.prose ?? null }),
     cites_market: checkCitesMarket({ markdown: a.markdown, cites: a.cites ?? null }),
-    standalone_lead: checkStandaloneLead({ markdown: a.markdown, language: a.prose?.language ?? null }),
   };
 }
 
@@ -232,14 +218,7 @@ export async function runHardRules(
     question?: string;
   }
 ): Promise<BatteryOutcome> {
-  const read = withoutSources(given);
-  // An English page is also read by `slopless`. Loaded here and nowhere at import, so no browser
-  // bundle carries a linter.
-  const prose =
-    read.prose === undefined || read.prose.language !== "en" || read.prose.flagged !== undefined
-      ? read.prose
-      : { ...read.prose, flagged: await (await import("./prose-lint")).lintProse(proseText(read.markdown, read.prose.passages)) };
-  const a = { ...read, ...(prose === undefined ? {} : { prose }), knowledge: given.knowledge };
+  const a = { ...withoutSources(given), knowledge: given.knowledge };
   // Assembled in `HARD_RULES` order below rather than in whatever order the
   // calls happen to be written in.
   const deterministic = runDeterministicRules(a);
@@ -252,7 +231,7 @@ export async function runHardRules(
     businessName: a.site.businessName,
     domain: a.site.domain,
     titleOwed: (a.titleRule?.business?.length ?? 0) > 0,
-    ...(a.prose === undefined ? {} : { language: a.prose.language }),
+    ...(a.language === undefined ? {} : { language: a.language }),
     ...(a.brief.marketFacts === undefined ? {} : { claims: a.brief.marketFacts }),
     faq: a.faq,
     ...(given.question === undefined ? {} : { description: a.description }),

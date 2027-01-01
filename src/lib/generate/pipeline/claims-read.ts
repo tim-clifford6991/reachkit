@@ -66,13 +66,12 @@ export async function readClaims(
   const facts: MarketFact[] = [];
   const calls = a.calls ?? RESEARCH.calls;
   const kept = pages.slice(0, RESEARCH.pagesPerCall * calls);
-  // Few pages leave a call room to read further into each: what a platform's guide rules out often stands low on it.
-  const further = kept.length > RESEARCH.fewPages * calls ? 0 : RESEARCH.readWordsFew - RESEARCH.readWords;
   const sells = (page: ReadPage & Wanted): boolean => page.product !== undefined || a.rivals.some((rival) => sameSite(hostOf(page.url), rival));
   const read = kept.map((page) => {
     if (page.rest === undefined) return page;
-    const more = page.rest.split(" "), terms = sells(page) ? termsIn(more.slice(further).join(" ")) : "";
-    return { ...page, text: [page.text, ...more.slice(0, further), ...(terms === "" ? [] : [terms])].join(" ") };
+    // A source is read whole, since what a guide rules out often stands low on it; a seller's page is its offer and its terms.
+    const terms = sells(page) ? termsIn(page.rest) : page.rest.split(" ").slice(0, RESEARCH.sourceWords - RESEARCH.readWords).join(" ");
+    return { ...page, text: terms === "" ? page.text : `${page.text} ${terms}` };
   });
   // Dealt in turn, so the first pages read, the top results, never all ride the one call that can time out.
   const batches = Array.from({ length: Math.min(calls, read.length) }, (_, call) => read.filter((_, at) => at % calls === call));

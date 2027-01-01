@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { languagePack } from "../../../src/lib/locale/language";
 import { toOriginals } from "../../../src/lib/generate/pipeline/original";
 import type { MarketFact } from "../../../src/lib/generate/pipeline/research";
-import { bySite, byTier, citedIndependent, mixOf, tiered, withRoom } from "../../../src/lib/generate/pipeline/source-tier";
+import { byOwner, byTier, citedIndependent, mixOf, tiered, withRoom } from "../../../src/lib/generate/pipeline/source-tier";
 
 const rivals = ["otterly.ai", "peec.ai", "tryprofound.com", "tryanalyze.ai"];
 const fact = (url: string, at: number, product?: string) => ({ url, passage: `claim ${at}`, kind: product === undefined ? "study" : "rival_pricing", ...(product === undefined ? {} : { product }) }) as unknown as MarketFact;
@@ -44,8 +44,8 @@ describe("a page's tier and the strong count follow the claims call's label, aft
     expect(await read("en", 'The guild says dough "must rest overnight before baking".', "Nothing here.")).toEqual([[from, "other"]]);
     expect(await read("en", "The guild says sourdough needs a long rise.", "Nothing here.")).toEqual([[from, "other"]]);
   });
-  it("fills the two study slots from two sites when another site's story is read (production, 5 Dec: one site could fill both)", () => {
-    const pages = ["https://www.techrepublic.com/a", "https://techrepublic.com/b", "https://www.theverge.com/c"].map((url) => ({ url }));
-    expect(bySite(pages).slice(0, 2).map((page) => page.url)).toEqual(["https://www.techrepublic.com/a", "https://www.theverge.com/c"]);
+  it("counts one owner once, by its site or its name (production, 5 Dec: one site could fill both)", () => {
+    const pages = [["https://www.techrepublic.com/a", "TechRepublic"], ["https://techrepublic.com/b", "Staff"], ["https://blog.theverge.com/c", "The Verge"], ["https://theverge.example/d", "the verge"]].map(([url, owner]) => ({ url: url!, owner: owner! }));
+    expect(byOwner(pages).map((page) => page.url)).toEqual(["https://www.techrepublic.com/a", "https://blog.theverge.com/c"]);
   });
 });

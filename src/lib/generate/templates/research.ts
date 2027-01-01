@@ -1,19 +1,13 @@
 // SPEC §7 (4) — research: what ReachKit measured in this site's market.
-import { businessSection } from "./how-to";
+import { business } from "./sections";
 import type { Template } from "./types";
 
 export const research: Template = {
   type: "research",
-  for: "Publish original data: what was measured in this business's market, with no other customer named and no other company's scan score.",
-  sections: [
-    { key: "findings", task: "State the findings, each with its figure from `measurements`." },
-    { key: "method", task: "Say how it was measured: the questions, the engines, the dates, and what is not measured." },
-    { key: "data", task: "The data: after the opening paragraph, one GFM table of the measured figures.", block: "table" },
-    { key: "meaning", task: "Say what it means for a buyer." },
-    businessSection("Say where it stands in the data, linking its product page."),
-  ],
+  does: "Publish what was measured in this business's market, from `measurements`: the findings with their figures, how and when it was measured and what was not, and what it means for a buyer. No other customer is named, and no other company's scan score.",
+  sections: [{ key: "findings" }, { key: "method" }, { key: "data", block: "table" }, { key: "meaning" }, business()],
   blocks: { table: { rivals: 0 }, faq: { max: 6 } },
-  length: { floor: 1000, target: 1300, ceiling: 1600 },
+  length: { floor: 1000, ceiling: 1600 },
   research: false,
   sources: 2,
   packMustHold: [{ need: "measured_questions", min: 10 }, { need: "changed_figures" }],

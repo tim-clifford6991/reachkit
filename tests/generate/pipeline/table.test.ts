@@ -169,6 +169,13 @@ describe("the table is laid out from the pack", () => {
 });
 
 describe("the table is dated (D52, issue 1267)", () => {
+  it("holds the lowest published price each option charges the same way, in one currency and for the same time", () => {
+    const priced = (...passages: string[]) => comparisonTable(packOf([...passages.map((passage) => claim("a.example", "rival_pricing", passage)), claim("a.example", "rival_features", "Boxes of bread each week."), claim("b.example", "rival_features", "Bread from one oven."), claim("c.example", "rival_features", "Rolls at the door.")]), 2)!.markdown;
+    expect(priced("Team €89 per month.", "Lite €29 per month.", "Studio €49 per month.")).toContain("Lite, €29 a month");
+    expect(priced("Prices start from €49 per month.", "Lite €29 per month.")).toContain("Lite, €29 a month");
+    expect(priced("Team €89 per month.", "Lite $29 per month.", "Loaf €4 per visit.")).toContain("Team, €89 a month");
+  });
+
   it("says when the prices were last checked: the day the oldest of its rivals' price pages was read, and nothing under a table without prices", () => {
     expect(comparisonTable(STORED, 2)?.checked).toBe("Prices last checked 4 October 2026.");
     const older: PackClaim = { ...claim("b.example", "rival_features", "Weekly reports on AI visibility."), readAt: "2026-09-28T09:00:00.000Z" };

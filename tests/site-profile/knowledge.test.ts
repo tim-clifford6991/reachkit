@@ -25,6 +25,7 @@ const { promptProfile } = await import("../../src/lib/generate/voice/profile-blo
 const { textRowOf } = await import("../../src/lib/measure/text-store");
 const { buildKnowledge } = await import("../../src/lib/site-profile/knowledge/build");
 const { canReread, refreshKnowledge } = await import("../../src/lib/site-profile/knowledge/refresh");
+const { lapsedOffers } = await import("../../src/lib/generate/voice/lapsed");
 const { confirmedForWriting } = await import("../../src/lib/generate/voice/confirmed");
 const { allowedFacts, readAllFacts } = await import("../../src/lib/generate/pipeline/grounding");
 
@@ -381,5 +382,18 @@ describe("before a day's page is written, the facts are the site's own today", (
     expect(await lists({ products: [" boiler service"] })).toEqual([["Drain cleaning"], ["Drain cleaning"]]);
     expect(await lists({})).toEqual([["Boiler service", "Drain cleaning"], ["Boiler Service", "Drain cleaning"]]);
     expect(knowledgeBase({ stored, answers: {}, removed: [] })).toEqual(knowledgeBase({ stored, answers: {} }));
+  });
+
+  it.each([
+    ["a scan once given away", "ReachKit free scan: see where you stand", "Your scan and first page are free", "A free trial of seven days"],
+    ["a plumber's old check", "Free boiler check", "Book the free boiler check", "Free parking"],
+    ["a German bakery's tasting", "Kostenlose Verkostung", "Kommen Sie zur kostenlosen Verkostung", "Gratis Parkplätze"],
+  ])("a free offer only a side page names may be over, one the home page, the prices or the owner names is not: %s", (_, name, line, other) => {
+    const offering = (offer: string) => ({ name: offer, features: [], prices: [], uses: [] });
+    const pageOf = (url: string, offers: string[]) => ({ url, hash: url, reading: { ...EMPTY, offerings: offers.map(offering) } });
+    const over = (home: string[], prices: string[] = [], said: unknown = {}) => lapsedOffers({ pages: [pageOf(HOME, home), pageOf("https://example.com/pricing", prices), pageOf("https://example.com/tools", [name])], readAt: MONDAY, demoPhrases: [] } as never, said);
+    const [offer, ...more] = over([other]);
+    expect([more.length, offer!.test(line), offer!.test(other)]).toEqual([0, true, false]);
+    for (const stands of [over([name]), over([], [name]), over([], [], { offers: [{ name }] })]) expect(stands).toEqual([]);
   });
 });

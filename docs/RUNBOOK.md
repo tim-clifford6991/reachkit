@@ -679,18 +679,6 @@ It rebuilds this worktree's local database (`scripts/db-substrate/`), so do not 
 `vitest --project db` or the layout sweep in the same worktree. `RK_PASS_VERBOSE=1` prints the
 pass's own log lines.
 
-### Measuring how pages read
-
-`npm run eval:content -- --prose` scores stored pages, and pages people wrote on the panel's sites,
-with the prose check (SPEC §7, issue 1390) and rewrites `docs/walk/prose-gate.md`. It spends
-nothing; `--cached` reads no page again. The thresholds are `PROSE` in
-`src/lib/config/constants.ts`: change one, run this, and read how many of people's pages it stops.
-
-`npm run eval:content -- --prose --write [--sites a,b] [--cap-cents 75]` writes one page for each
-site of `scripts/eval-content/prose/proof-sites.json` through the write call, the prose check and
-its fix call, and keeps them under `.review/walk/prose-gate/`. It spends on the writer tier and is in
-the spend log.
-
 ### Testing one page
 
 `npm run page -- --site <domain> --type <type> [--topic "<q>"]` writes one page through the
@@ -700,7 +688,6 @@ product's own stages (SPEC §7, D41, D43) and prints its path, each check's resu
 | Flag | Does |
 |---|---|
 | `--topic "<q>"` | the question the page is for; without it, the type's own default for the site's market, or the site's first live page for an update |
-| `--look "<q>\|<q>"` | the source searches the title call would have stored for the page, at most three |
 | `--fresh` | rebuilds the context pack; without it a rerun reuses the one cached under `.review/page/packs/` and spends nothing on research |
 | `--out <dir>` | where the page (`<type>.md`), its pack (`<type>.pack.json`) and the run's record are written; `.review/page` by default |
 | `--cap-cents <n>` | the run's ceiling: a call that could pass it is refused. 120 by default, what one page with its retry and fix can reserve; `CAPS.DRAFT_C` bounds the page too |

@@ -2,12 +2,11 @@
 
 /** SPEC §7 — the five-stage pipeline's own bounds.
  *
- * `fixBeforeMs`: the one fix call is started only while the page has been
- * in the making for less than this, so research, the write call and the fix
- * call stay inside the draft job's invocation (`TIMING.jobsCeilingS`).
+ * `writeAgainBeforeMs`: a write call that did not answer is asked again only while the page has been in the making for less than
+ * this, so it stays inside the draft job's invocation (`TIMING.jobsCeilingS`).
  * `askBeforeMs`: no further topic is asked against the live pages past this, so two unanswered asks still fit. */
 export const PIPELINE = Object.freeze({
-  fixBeforeMs: 165_000,
+  writeAgainBeforeMs: 165_000,
   askBeforeMs: 120_000,
 } as const);
 
@@ -157,41 +156,11 @@ export const PAGE_BLOCKS = Object.freeze({
   businessPromises: 2,
 } as const);                                                   // §7
 
-/** SPEC §7 — what the prose check holds a generated page to (`src/lib/generate/rules/prose.ts`).
- * Each threshold is set above what the pages people wrote reach and below what the stored pages
- * did (`docs/walk/prose-gate.md`, `npm run eval:content -- --prose`). */
-export const PROSE = Object.freeze({
-  /** Joining dashes: more than `perThousand` a thousand words, and at least
-   *  `least` — a short page with one aside is not stopped. People's pages
-   *  reached 6.4; the stored pages' middle was 8.5. */
-  dashes: { perThousand: 7, least: 4 },
-  /** A sentence of this many words or more is one a reader hears said
-   *  again. It may be said `PAGE_BLOCKS.taglineRepeats` times. */
-  repeatedSentence: { minWords: 4 },
-  /** A run of `longWords` words said `longTimes` times — a tagline, one over
-   *  its cap — or of `shortWords` said `shortTimes` times. People's pages
-   *  said a run of four words four times and one of six three times. */
-  repeatedPhrase: { shortWords: 4, shortTimes: 6, longWords: 7, longTimes: 3 },
-  /** The items of one list that turn on the same label ("— result:"). */
-  listScaffold: { minItems: 3 },
-  /** Sentence lengths' standard deviation over their mean, under `least`,
-   *  on a page of `minSentences` sentences or more. People's pages went as
-   *  low as 0.31, so this stops only a page of sentences all one length. */
-  evenSentences: { least: 0.3, minSentences: 20 },
-  /** Tell phrases (`machine.tells`): one construction used `samePattern`
-   *  times, or `most` of any kind together. People's pages reached two of a
-   *  construction and six together. */
-  tellPhrases: { samePattern: 3, most: 7 },
-} as const);                                                   // §7
-
 /** SPEC §7 — the page's voice (`src/lib/generate/voice/register.ts`). The
  *  short answer's length is the owner's; a simple question's longest is
  *  drafted. */
 export const VOICE = Object.freeze({
-  short: { words: { floor: 600, target: 750, ceiling: 900 }, questionWords: 10 },
-  /** Named statistics or quotations a page aims to carry, each from the
-   *  pack with its source. */
-  evidence: { min: 2, max: 4 },
+  short: { words: { floor: 600, ceiling: 900 }, questionWords: 10 },
 } as const);                                                   // §7
 
 /** SPEC §7 — what the stage-4 `title` check holds a page's `<title>` and its meta description to.
@@ -258,25 +227,24 @@ export const RESEARCH = Object.freeze({
    * many sitemaps of an index. */
   sitemaps: 3,
   sitemapUrls: 2000,
-  /** The searches the title call writes for a page's sources, and the results of them the picking call reads. */
+  /** The searches the title call writes for a page's sources. */
   looks: 3,
   /** The pages of other publishers a read page is kept as reporting on. */
   reported: 5,
-  /** A page is read for claims up to this many words. */
+  /** The words of a page kept apart as its opening, which is what is read of a seller's own page beside its terms. */
   readWords: 1500,
-  /** Where a call reads at most `fewPages` pages, up to this many words of each. */
-  readWordsFew: 2000,
-  fewPages: 3,
+  /** An article's source is read up to this many words, which is the whole of nearly every page. */
+  sourceWords: 5000,
   /** A page with fewer readable words than this states nothing to cite. */
   minWords: 80,
   /** SPEC §7: a page's research is at most two model calls, so the pages read are split over two;
    * seven to a call is the most one reads. */
   calls: 2,
   pagesPerCall: 7,
-  claimsPerPage: 5,
+  claimsPerPage: 7,
   /** Shared over a call's pages, each quoted in at most `claimWords`: what `generate.research`'s output cap holds. */
   claimsPerCall: 21,
-  claimWords: 40,
+  claimWords: 60,
   /** The market facts a context pack carries. */
   briefFacts: 24,
   /** Of `briefFacts`, the slots rivals' and products' own pages leave to the other claims there are (SPEC §7). */
@@ -304,16 +272,8 @@ export const RESEARCH = Object.freeze({
   freshnessDays: 7,
 } as const);
 
-/** SPEC §7 — a refresh closes the gap to the pages above it. The research
- *  step records the H2 and H3 headings of the top results it reads; a
- *  subtopic `coveredBy` of them head and the page does not is a gap, at most
- *  `sectionsMax` of them. The owner's are 2 and 3; `headingsPerPage` is a drafted bound on what one page's markup
- *  yields. */
-export const HEADING_GAPS = Object.freeze({
-  coveredBy: 2,
-  sectionsMax: 3,
-  headingsPerPage: 40,
-} as const);
+/** The most H2 and H3 headings kept of one read page. */
+export const HEADINGS_PER_PAGE = 40;
 
 /** SPEC §7 — *a new page adds what the web does not say*: `min` sentences with a figure neither the top results nor the
  *  site's other pages state, fewer being recorded and never a stop; `max` is a drafted bound on the list kept. */
@@ -360,8 +320,8 @@ export const DRAFT_EDIT_MAX_CHARS = 200_000;
  *  long a read serves the saves after it. */
 export const EDIT_SOURCES = Object.freeze({ pages: 4, timeoutMs: 5_000, freshnessDays: 10 / (24 * 60) });
 
-/** The share of its maximum a new page aims at: below the stop line, as the old midpoint was. */
-export const WRITE_AIM_SHARE = 0.8;
+/** SPEC §7 *Length*: what an answer usually takes, as the writer is told it, inside its type's own range. */
+export const WRITE_USUAL_WORDS = Object.freeze({ min: 900, max: 1500 } as const);
 
 /** SPEC §7: the words of page each outside claim supports, and the fewest a page built from them is given. */
 export const CLAIM_WORDS = Object.freeze({ each: 100, least: 500 });
@@ -401,6 +361,13 @@ export const OUTSIDE_SITE_PAGES_A_WEEK = 3;
  *  the job route's 300 s, about 45 minutes in all, the queue's own turnaround (`VENDOR.stdQueueDeadlineMin`). */
 export const RESEARCH_COLLECT = Object.freeze({ rounds: 11, stepMs: 240_000, askMs: 20_000 });
 
+/** How an article's sources are found (`pipeline/find.ts`): the searches a round asks beside the question's own, the
+ *  results read and the pages judged a round on their first `judgeWords`, the rounds a question gets, the sources kept,
+ *  and the pages a wider question is told are taken. `roundMs`: past this much of a step, the rest is the next step's,
+ *  since a judgement and its reads take up to 70 s of the job's 300. */
+export const SOURCES = Object.freeze({ searches: 3, read: 16, judged: 12, judgeWords: 500, rounds: 2, kept: 6, taken: 80, roundMs: 120_000 } as const);
+
+
 /** seo-master's test of a result: the first `results` organic rows are read, a readable one holds `words`, and a
  *  laid-out how-to has `steps` step headings. */
 export const RESEARCH_READ = Object.freeze({ results: 8, words: 300, steps: 3 });
@@ -423,5 +390,5 @@ export const TOOL_FAQ = Object.freeze({ chars: 18_000 } as const);
  *  for a retry; a site with more is read in a part of each page. `sentenceChars`: what is read of a visitor's own words. `writeChars`: the text the
  *  writer is handed, `answeringShare` of it for the pages the answer was found on. `chatGptMs`: how long ChatGPT is waited for.
  *  `questions` are asked for of a website and `toldQuestions` of a visitor's own words; `againChars`: the text read when none of the first was open, so that a page
- *  from their words and its fix still fit the page's cents. `answerWords`: a short answer over this many is sent to the page's fix. */
-export const FIRST_PAGE = Object.freeze({ pages: 20, chars: 70_000, sentenceChars: 1000, writeChars: 24_000, answeringShare: 0.75, chatGptMs: 60_000, questions: 10, toldQuestions: 3, againChars: 35_000, answerWords: 90 } as const);
+ *  from their words and its check still fit the page's cents. */
+export const FIRST_PAGE = Object.freeze({ pages: 20, chars: 70_000, sentenceChars: 1000, writeChars: 24_000, answeringShare: 0.75, chatGptMs: 60_000, questions: 10, toldQuestions: 3, againChars: 35_000 } as const);

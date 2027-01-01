@@ -97,10 +97,6 @@ function textDay(text: string): string | undefined {
 export const daysIn = (text: string): string[] => [...text.matchAll(new RegExp(DATE_TEXT, "giu"))].flatMap((found) => textDay(found[1]!) ?? []);
 
 const MONTH_YEAR = `(?<![\\p{L}])(?:${MONTH})\\.?\\s+\\d{4}(?!\\d)`;
-
-/** Whether a text states a day, or a month and its year, in any supported language. */
-export const statesDate = (text: string): boolean => new RegExp(`${DATE_TEXT}|${MONTH_YEAR}`, "iu").test(text);
-
 const YEARLESS = `(?<![\\p{L}\\d.])(\\d{1,2}\\.\\s?\\d{1,2}\\.(?!\\s?\\d)|(?:${MONTH})\\.?\\s+\\d{1,2}(?:${TH}|(?![\\d:]|${TH}))(?!,?\\s+\\d{4})|\\d{1,2}(?:\\.|${TH})?\\s+(?:of\\s+)?(?:${MONTH})(?![\\p{L}])(?!\\.?,?\\s+\\d{4}))`;
 
 /** `daysIn`, and every day stated with no year as the one nearest to `at`. */

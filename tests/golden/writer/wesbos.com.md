@@ -7,9 +7,3 @@
 | unsafe_markup | passed | — |
 | traceable_numerals | passed | — |
 | first_block_answers | passed | — |
-| plain_prose | passed | — |
-| standalone_lead | warns {"headings":["How do you check it worked?","Should you learn JavaScript before React?"]} | — |
-
-## What the fix call is told
-
-Nothing: the page passes.

@@ -38,9 +38,7 @@ async function write(a: { siteId: string; publishDate: string; now: Date }, test
   let left = await testing("research-post", () => askDayResearch({ ...research, waitMs: RESEARCH_COLLECT.askMs }));
   for (let round = 1; left > 0 && round <= RESEARCH_COLLECT.rounds; round++) left = await testing(`research-collect-${round}`, () => askDayResearch({ ...research, waitMs: RESEARCH_COLLECT.stepMs }));
   if (left > 0) return { outcome: "research_pending", draftId: null };
-  const wrote = await testing("write", () => generateDayPage({ ...day, opportunityId: decided.opportunityId }));
-  // A write with no room left for its fix owes it, and makes it in its own step, as the date's run does.
-  const written = !wrote.ok && wrote.because === "fix_owed" ? await testing("fix", async () => (await import("./fix-step")).fixOwedPage({ draftId: wrote.draftId, now: a.now, publishDate: a.publishDate })) : wrote;
+  const written = await testing("write", () => generateDayPage({ ...day, opportunityId: decided.opportunityId }));
   const draftId = "draftId" in written ? written.draftId : null;
   // A short pack reads as one, with the step that names what it lacked, never as a failed step.
   const step = "step" in written ? written.step : undefined;

@@ -95,14 +95,6 @@ export type PageKind =
   | "legal" | "contact" | "pricing" | "about" | "blog" | "features" | "product"
   | "docs" | "changelog" | "customers" | "reviews" | "book" | "quote";
 
-/** One turn of phrase a model reaches for, as the prose check counts it. */
-export interface TellPhrase {
-  pattern: string;
-  re: RegExp;
-  /** A single word, counted with the rest and never a construction a page repeats. */
-  word?: true;
-}
-
 export interface LanguagePack {
   language: Language;
   /** Where a noun keeps its capital mid-sentence, which the English sentence-case repair would lower: the polite
@@ -110,13 +102,6 @@ export interface LanguagePack {
   nounCapitals?: { polite: RegExp };
   /** Where one word can name a whole market ("Buchhaltungssoftware"), as nouns are joined. */
   joinsWords?: true;
-  /** The habits a reader knows a generated page by (SPEC §7). */
-  machine: {
-    /** What the prose check counts. */
-    tells: readonly TellPhrase[];
-    /** The same habits, as the writer is told to avoid them. */
-    avoid: readonly string[];
-  };
   /** The path words and the headings a site in this language names its own
    *  pages by, beside the English ones every site may use. */
   pages: {
@@ -215,7 +200,7 @@ export interface LanguagePack {
     answersSource(date: string): string;
     rankedSource(date: string): string;
   };
-  /** How a sentence opens that leans on the one before it, lower case (`standalone_lead`). */
+  /** How a sentence opens that leans on the one before it, lower case (`rules/standalone.ts`). */
   backReferences: readonly string[];
   /** Where a sentence opens on things the one before it named: "Ask for each of these…", „Fragen Sie nach jedem davon…“. */
   pointsBack: RegExp;

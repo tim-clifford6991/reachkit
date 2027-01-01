@@ -1,13 +1,6 @@
-// SPEC §7 — each H2 section opens on a sentence that answers on its own: an AI answer
-// lifts a passage that stands alone. A warning only (`WARNING_RULES`), shown in the Checks list and
-// never a stop.
+// Whether a sentence stands on its own or leans on the one before it: what a repair may leave, and what a page may be grounded on.
 import { languagePack } from "@/lib/locale/language";
 import type { Language } from "@/lib/locale/locales";
-import { blocksOf, sourceBlocksOf, splitSentences } from "./text";
-import type { RuleFailure } from "./types";
-
-const H2_RE = /^##[ \t]+/;
-const TABLE_RE = /^[ \t]*\|/;
 
 const tokens = (text: string): string[] => text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
 
@@ -31,23 +24,4 @@ export function leansBack(heading: string, sentence: string, language: Language)
   if (opensOnBackReference(sentence, language)) return true;
   const asked = contentWords(heading, language);
   return asked.size > 0 && ![...contentWords(sentence, language)].some((word) => pack.supports(word, asked));
-}
-
-/** The H2 headings whose section's first sentence leans back, in page order. */
-export function leaningSections(markdown: string, language: Language): string[] {
-  const source = sourceBlocksOf(markdown);
-  const blocks = blocksOf(markdown);
-  return blocks.flatMap((block, index) => {
-    const next = blocks[index + 1];
-    if (!H2_RE.test(source[index]!.raw) || next === undefined || next.heading || TABLE_RE.test(source[index + 1]!.raw)) return [];
-    const first = splitSentences(next.text)[0] ?? "";
-    return first !== "" && leansBack(block.text, first, language) ? [block.text] : [];
-  });
-}
-
-/** `null` where the rule is not asked (a founder's own page) or every section stands alone. */
-export function checkStandaloneLead(a: { markdown: string; language: Language | null }): RuleFailure | null {
-  if (a.language === null) return null;
-  const headings = leaningSections(a.markdown, a.language);
-  return headings.length === 0 ? null : { rule: "standalone_lead", detail: { rule: "standalone_lead", headings } };
 }

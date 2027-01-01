@@ -8,7 +8,7 @@ import { HARD_RULES, NO_CHECKS, SWITCHED_RULES, type HardRule } from "@/lib/gene
 import { COPY } from "@/lib/presentation/copy";
 import { CHECKS, checkList } from "@/app/(account)/app/draft/[draftId]/checks";
 
-const ASKED = HARD_RULES.filter((rule) => rule !== "distinct_headings" && rule !== "fit_claim");
+const ASKED = HARD_RULES.filter((rule) => rule !== "cites_market" && rule !== "fit_claim");
 const RUN = recordedChecks([], { asked: ASKED, fixed: ["traceable_numerals"] });
 const PAGE = { grounded: true, claim: { state: "passed", at: new Date(0) }, recorded: RUN } as const;
 
@@ -30,7 +30,7 @@ describe("the list says what the run recorded", () => {
     const list = checkList(PAGE);
     expect(list.rows.map((row) => row.rule)).toEqual([...HARD_RULES]);
     expect(list.fixed).toBe(1);
-    expect(statusOf(list, "distinct_headings")).toBe("skipped");
+    expect(statusOf(list, "cites_market")).toBe("skipped");
   });
 
   it("a rule the run failed is drawn as failed, and is not counted as fixed", () => {

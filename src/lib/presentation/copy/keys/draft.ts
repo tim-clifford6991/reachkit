@@ -150,10 +150,7 @@ export const DRAFT_COPY = Object.freeze({
   "draft.checks.rule.first-block-answers": "Answers its own question in the first lines",
   "draft.checks.rule.required-blocks": "Every section this kind of page needs is there",
   "draft.checks.rule.cites-market": "Links the outside sources it is built from",
-  "draft.checks.rule.distinct-headings": "Each heading asks a different question",
   "draft.checks.rule.no-demo-text": "No menu or sample text from your site",
-  "draft.checks.rule.standalone-lead": "Each section starts with a sentence that makes sense on its own",
-  "draft.checks.rule.plain-prose": "Reads like a person wrote it: no stock phrases, few dashes, varied sentences",
 
   // The edit arm. The back link, the two state badges the read view's claim
   // badge cannot say (`draft.claim.outstanding` is the third), the two save

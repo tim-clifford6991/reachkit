@@ -176,7 +176,7 @@ export async function startWeeklyScan(
 
     // SPEC §7: the week judged, its best rows' own SERPs bought and their research checked, then committed before it is told.
     if (outcome.ran && outcome.status !== "failed") {
-      const [{ askWeekResearch, checkWeekResearch }, { commitWeek, judgeWeekRows }] = await Promise.all([import("@/lib/generate/research-queue"), import("@/lib/scan/weekly/commit")]);
+      const [{ askWeekResearch, checkWeekResearch, findWeekSources }, { commitWeek, judgeWeekRows }] = await Promise.all([import("@/lib/generate/research-queue"), import("@/lib/scan/weekly/commit")]);
       const week = { siteId: a.siteId, scanId: outcome.scanId, weekStart: a.weekStart, now: a.now };
       // With no scan named it is offered no news, whose outcome would reach the owner's digest as a customer's.
       const { rows, ranking } = await step(`rank-${a.siteId}`, () => judgeWeekRows(isTestCustomer(domain) ? { siteId, weekStart, now } : week)), at = (n: number) => rows.slice(n * WEEK_RESEARCH.batch, (n + 1) * WEEK_RESEARCH.batch);
@@ -187,6 +187,8 @@ export async function startWeeklyScan(
       await step(`commit-${a.siteId}`, () => commitWeek({ ...week, rows, ranking, checks }));
       for (let n = 1, left = 1; left > 0 && n <= TIMING.weeklyCollectRounds; n++) left = (await step(`facts-${a.siteId}-${n}`, async () => (await import("@/lib/fact-changes")).correctChangedFacts({ siteId: a.siteId, pass: { domain: a.domain, scanId: week.scanId }, now: a.now, untilMs: Date.now() + TIMING.paidPassCeilingS * 1000 }))).left;
       await step(`links-${a.siteId}`, async () => (await import("@/lib/generate/unlink-gone")).unlinkGonePages({ siteId: a.siteId, domain: a.domain, since: a.now }));
+      // Last, on what the week's sum has left: a topic it does not reach has its sources found on its day.
+      for (let n = 1, still = 1; still > 0 && n <= TIMING.weeklyCollectRounds; n++) still = await step(`sources-${a.siteId}-${n}`, () => findWeekSources({ ...week, waitMs: n === 1 ? RESEARCH_COLLECT.askMs : RESEARCH_COLLECT.stepMs }));
     }
   } finally {
     // Also where a step above died for good, supply too: the week is measured, so its mail is owed whatever became of its plan.

@@ -52,13 +52,12 @@ export const CAPS = Object.freeze({
   WEEK_C: 75,
   /** A day's pages on Opus 5.5, reserved at the vendor's own input count (`INFERENCE_INPUT_RESERVE`): research on
    *  Sonnet 5.5 (two calls of ~7.3¢ reserved, ~13¢ billed), a write reserved at its 12 288-token cap (~36¢, ~23¢
-   *  billed), its one retry (~36¢), a list page's fit check (~1.3¢) and the fix (~29¢ reserved) come to ~116¢, so a retried
-   *  write is never refused its fix. A day with no retry bills about 37¢ before any fix. The owner set 250¢: two
-   *  expensive failed attempts (~164¢ on one day) plus one more full write and its fix. It paces a day's
+   *  billed), its one retry (~36¢), and a list page's fit check (~1.3¢) come to ~87¢.
+   *  The owner set 250¢: two failed attempts plus one more page. It paces a day's
    *  pages and is never why a day has none: past it, each attempt of a date with no page opens with one page's room. */
   DRAFT_C: 250,
   /** One website's free first page (SPEC §2), summed over every retry on its scan row. Reserved: the read ~10¢, its judgement
-   *  ~2.5¢, ChatGPT 0.12¢, a write or its fix ~15¢ each and each check ~5¢; billed, about 20¢, 13¢ more with a fix and 4¢ more with a last look. */
+   *  ~2.5¢, ChatGPT 0.12¢, a write ~15¢ and each check ~5¢; billed, about 20¢, and 4¢ more with a last look. */
   FIRST_PAGE_C: 45,
   /** One use of the FAQ tool, reserved whole before its one call: about 1.9¢ at the most for 18 000 characters, 0.7 to 0.9¢ billed in its first try.
    *  `ABUSE_LIMITS.tool_faq_day` of them are 25¢ of `FREE_DAY_C`, what the free pages kept for the day leave of their share
@@ -136,7 +135,7 @@ export const INFERENCE_PRICE_BOOK = Object.freeze({
    *  market, rival and business-fit judgements (SPEC §6). */
   sonnet: Object.freeze({ inCentsPerM: 200, outCentsPerM: 1000 } as const),
   /** `claude-opus-5-5`'s list price per million tokens, in cents: the tier a
-   *  customer's page and its fix are written on (SPEC §0 *Strongest models*).
+   *  customer's page is written on (SPEC §0 *Strongest models*).
    *  4 US dollars in and 20 out per million tokens, the standard price on
    *  https://platform.claude.com/docs/en/about-claude/pricing. */
   writer: Object.freeze({ inCentsPerM: 400, outCentsPerM: 2000 } as const),
@@ -160,11 +159,11 @@ export const INFERENCE_TIMEOUT_MS = Object.freeze({
   /** One judgement over every candidate of a pass: a longer answer on a
    *  slower model, made once, in the pass's derivation step. */
   sonnet: 60_000,
-  /** One call that writes a whole page, or fixes one (SPEC §7): up to 12 288 output tokens on Opus
-   * 5.5, whose writes took 61 s at p95 and its fixes 33 s. The draft job's invocation is bounded
-   * by `TIMING.jobsCeilingS`; `PIPELINE.fixBeforeMs` keeps the fix call inside it. */
+  /** One call that writes a whole page (SPEC §7): up to 12 288 output tokens on Opus
+   * 5.5, whose writes took 61 s at p95. The draft job's invocation is bounded
+   * by `TIMING.jobsCeilingS`; `PIPELINE.writeAgainBeforeMs` keeps its one retry inside it. */
   writer: 120_000,
-  /** The claims reading of up to seven pages: Sonnet 5.5 took 14.2 s at p95 and 14.7 s at most on the cited pages. */
+  /** A news topic's angle. */
   research: 20_000,
 } as const);
 
@@ -191,7 +190,7 @@ export const INFERENCE_MAX_RETRIES = 0 as const;
  *   offerings, kind and reach: ~120 more.
  * - `question-phrasing` — at most `BATTERY.QUESTIONS` `{ id, text }`
  *   pairs of one question each: ~30 a pair, ~360 needed.
- * - `generate.write`, `generate.fix` — a whole page in parts (SPEC §7).
+ * - `generate.write` — a whole page in parts (SPEC §7).
  * - `generate.fit_check` — `{ suspected: { index, claims, of, nearest, supported }[] }`, at most 15 of ~80 each: a
  *   cut-off answer is no answer, and every sentence of the business would then be dropped. */
 /** The most words a page's one write call is asked for: 2,400 at 3.25 tokens a word is about 7,800 of
@@ -248,25 +247,27 @@ export const INFERENCE_MAX_OUTPUT_TOKENS = Object.freeze({
    * tokens with its links, FAQ and parts' framing (7,520 tokens for 2,311 words), and the same
    * input wrote 6,526 tokens one run and over 8,192 the next, so 12 288 holds a page at its
    * ceiling with the writer's spread; the writer is asked for at most `WRITE_AIM_MAX_WORDS`. About
-   * 36¢ reserved a write: research ~15¢ + write ~36¢ + fit ~1.3¢ is ~52¢; a retry and the fix fit
-   * `CAPS.DRAFT_C`. `generate.fix` is the one fix call of stage 4 and returns the page whole
-   * again. */
+   * 36¢ reserved a write: research ~15¢ + write ~36¢ + fit ~1.3¢ is ~52¢; a retry fits
+   * `CAPS.DRAFT_C`. */
   "generate.write": 12288,
-  "generate.fix": 12288,
   /** The lead's free first page (SPEC §2): the same write call, sized so the
    *  seam's reservation — two attempts — fits `CAPS.FREE_C`. 3 072 tokens is
    *  a page of about 1,800 words in parts; a lead's page is a Q&A or a
    *  documentation page, at most 1,500. */
   "generate.write_free": 3072,
   /** The claims read off at most `RESEARCH.pagesPerCall` public pages: `RESEARCH.claimsPerCall` quotations of at
-   *  most `RESEARCH.claimWords` words with their labels, ~110 each, and a label a page. One cut off all the same is
+   *  most `RESEARCH.claimWords` words with their labels, ~140 each, and a label a page. One cut off all the same is
    *  asked again as two halves (`readClaims`). */
-  "generate.research": 2560,
+  "generate.research": 3328,
   /** `{ results: { result, about, event, sensitive, names }[] }` over at most
    *  `RESEARCH.recentJudged` news results: ~35 a result. */
   "generate.news_fit": 400,
-  /** `{ read: number[] }`, at most `RESEARCH.looks` result numbers: ~15 needed. */
-  "generate.source_pick": 128,
+  /** Three facts with their owners and searches (`pipeline/find.ts`): ~60 each. */
+  "generate.source_search": 500,
+  /** A verdict on each of at most `SOURCES.judged` pages: ~45 each. */
+  "generate.source_judge": 900,
+  /** A wider question and its title: ~60. */
+  "generate.source_wider": 250,
   /** `{ changes, angles: string[] }`, at most three searches of under fifteen words. */
   "generate.hot_angle": 300,
   "generate.fit_check": 1536,
@@ -320,6 +321,8 @@ export const INFERENCE_SITE_TIMEOUT_MS: Readonly<Partial<Record<keyof typeof INF
   "tool.faq": 25_000,
   "topic-buyer-searches": 20_000,
   "generate.news_fit": 20_000,
+  // Up to seven sources of 5,000 words each.
+  "generate.research": 40_000,
 });
 
 /** A call site asked fewer times than the seam's two, where a retry buys
@@ -332,8 +335,6 @@ export const INFERENCE_ATTEMPTS: Readonly<Partial<Record<keyof typeof INFERENCE_
   "topic-title": 1,
   // A page whose answer was missed waits for the next pass.
   "generate.fact_change": 1,
-  // A missed pick reads the results in their order.
-  "generate.source_pick": 1,
   "rival-inference": 1,
 });
 

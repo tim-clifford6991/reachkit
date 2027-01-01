@@ -37,7 +37,7 @@ const NEED_PART: Readonly<Record<PackNeed, Part>> = {
 };
 
 const SECTION_BLOCKS: ReadonlySet<string> = new Set(["sections", "steps", "table"]);
-const LINK_BLOCKS: ReadonlySet<string> = new Set(["link_markup", "business_section", "closing"]);
+const LINK_BLOCKS: ReadonlySet<string> = new Set(["link_markup", "closing"]);
 
 /** The parts one battery failure says a written page is short of. */
 export function partsOf(failure: RuleFailure): Part[] {
@@ -78,7 +78,7 @@ const READ_MARKS: Partial<Record<WrittenType, { R?: number; F?: number; stepPage
 export const showsDemand = (r: { asked?: number; R: number | null }): boolean => (r.asked ?? 0) > 0 || (r.R ?? 0) >= ASKED_DEMAND_RESULTS;
 
 /** What the page half reads: the battery's failures on a written body, beside what it was written to. */
-interface PageHalf { failed: readonly RuleFailure[]; markdown: string; sections: number; basis: Pick<BatteryBasis, "pack" | "template" | "length" | "citesMin">; /** Writer's notes the repair dropped: a style warning. */ notes?: number }
+interface PageHalf { failed: readonly RuleFailure[]; markdown: string; sections: number; basis: Pick<BatteryBasis, "pack" | "length" | "citesMin">; /** Writer's notes the repair dropped: a style warning. */ notes?: number }
 
 /** The one standard a page is held to, from its research before it is written or from its body after. */
 export function meetsStandard(a: ResearchHalf | PageHalf | ReadHalf): Standard {
@@ -88,9 +88,9 @@ export function meetsStandard(a: ResearchHalf | PageHalf | ReadHalf): Standard {
     parts = readParts(a);
   } else if ("failed" in a) {
     const short = (part: Part) => a.failed.some((failure) => partsOf(failure).includes(part));
-    const { pack, template, length } = a.basis;
+    const { pack, length } = a.basis;
     parts = [
-      mark("sections", a.sections, sectionBounds(template).min, short("sections")),
+      mark("sections", a.sections, 1, short("sections")),
       mark("sources", citedSources(a.markdown, sourcingUrls(pack.claims)), a.basis.citesMin, short("sources")),
       ...(length === null ? [] : [mark("words", bodyWords(a.markdown), length.floor, short("words"))]),
       mark("title", short("title") ? 0 : 1, 1, short("title")),
@@ -120,7 +120,7 @@ function readParts({ type, read, demand }: ReadHalf): PartMark[] {
   if (marks === undefined) return parts;
   const template = TEMPLATES[type];
   const repeat = template.sections.find((slot) => slot.key === marks.key)?.repeat?.max ?? 0;
-  // The draft's own room, with the questions its question slots take: its gaps are not known before its research.
+  // The draft's own room, with the questions its question slots take.
   const room = lengthRangeFor(template, { questions: Math.min(r.Q, repeat), fitted: true });
   return [
     ...parts,
@@ -244,7 +244,7 @@ function factsHeld(facts: SectionFacts, pack: ContextPack): number {
 export function fittedTemplate(pack: ContextPack, kept = false): Template {
   const template = pack.own === undefined ? templateOf(pack) : { ...templateOf(pack), packMustHold: packNeeds(pack.type, pack.own) };
   const sections = template.sections.filter(
-    (slot) => (slot.onlyWith === undefined || factsHeld(slot.onlyWith.facts, pack) >= slot.onlyWith.min) && !(kept && slot.when === "gaps")
+    (slot) => (slot.onlyWith === undefined || factsHeld(slot.onlyWith.facts, pack) >= slot.onlyWith.min)
   );
   const held = template.blocks.faq;
   const faq = held === null ? null : { max: Math.min(held.max, pack.questions.length) };
@@ -252,9 +252,7 @@ export function fittedTemplate(pack: ContextPack, kept = false): Template {
   const length = template.length;
   const max = "ceiling" in length ? (kept ? (length.kept ?? length.ceiling) : length.ceiling) : null;
   if (sections.length === template.sections.length && asked && (max === null || max === ("ceiling" in length ? length.ceiling : null))) return template;
-  // The gap sections are counted in no share, so a page's share is as it was before they existed.
-  const counted = (slots: readonly Template["sections"][number][]) => sectionBounds({ ...template, sections: slots.filter((slot) => slot.when !== "gaps") }).max;
-  const share = counted(sections) / counted(template.sections);
+  const share = sectionBounds({ ...template, sections }).max / sectionBounds(template).max;
   return {
     ...template,
     sections,

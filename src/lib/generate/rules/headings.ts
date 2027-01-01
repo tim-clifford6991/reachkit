@@ -9,12 +9,7 @@
 // longer one's words, or open with the same `DISTINCT_HEADINGS.opening`
 // words. Words are compared as written, lower-cased; nothing is stemmed and
 // no word is left out, so the measure is the one a reader would make.
-//
-// The check reads a Q&A's question headings and no other page's: a
-// comparison's options are headed alike on
-// purpose ("What does A cost?", "What does B cost?").
 import { DISTINCT_HEADINGS } from "@/lib/config/constants";
-import type { RuleFailure } from "./types";
 
 const wordsOf = (heading: string): string[] => heading.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
 
@@ -30,19 +25,4 @@ export function alikeHeadings(one: string, other: string): boolean {
   let shared = 0;
   for (const word of said) if (also.has(word)) shared++;
   return shared / Math.max(said.size, also.size) >= DISTINCT_HEADINGS.overlap;
-}
-
-const H2_RE = /^##[ \t]+(.+?)[ \t]*#*$/gm;
-
-export function checkDistinctHeadings(a: { markdown: string; apply: boolean }): RuleFailure | null {
-  if (!a.apply) return null;
-  const headings = [...a.markdown.matchAll(H2_RE)].map((match) => match[1]!.trim());
-  for (let later = 1; later < headings.length; later++) {
-    for (let earlier = 0; earlier < later; earlier++) {
-      if (alikeHeadings(headings[earlier]!, headings[later]!)) {
-        return { rule: "distinct_headings", detail: { rule: "distinct_headings", headings: [headings[earlier]!, headings[later]!] } };
-      }
-    }
-  }
-  return null;
 }
