@@ -197,7 +197,7 @@ even with `VERCEL_TEAM_ID` set. Renewing a customer's name spends on the team's 
 ### Rotating the root secret
 
 `IP_HASH_SALT` is the root every server key is derived from (`src/lib/crypto/keys.ts`). It seals a
-stored sign-in link and signs every mailed link. `IP_HASH_SALT_PREVIOUS`
+stored sign-in link and a customer's Google access, and signs every mailed link. `IP_HASH_SALT_PREVIOUS`
 only opens and verifies; nothing new is sealed or signed under it. The owner does every step.
 Production and preview each have their own root. Rotate **one target at a time**.
 
@@ -207,8 +207,8 @@ Production and preview each have their own root. Rotate **one target at a time**
 2. **Drop that target's `IP_HASH_SALT_PREVIOUS` after the longest link lifetime**, then redeploy that
    target. Sign-in links last hours and planned-page links end on their day, but unsubscribe and
    opt-out links never expire. The law gives an unsubscribe link 30 days after the mail was sent,
-   so wait 30 days. After a leak, drop it at once; links mailed
-   earlier then answer "invalid".
+   so wait 30 days. Google access is sealed again under the new root by that night's `account/daily`.
+   After a leak, drop it at once; links mailed earlier then answer "invalid", and Google access not yet sealed again reads *Access ended*.
 
 ---
 
@@ -225,7 +225,7 @@ not in it is unreachable over HTTP. `src/jobs/client.ts` is the only file that n
 | `weekly/refresh` | cron `41 * * * *` | weekly scan per active site, gated on that site's local Monday. The tick's step is `due`; each due site is sent as `weekly/refresh/subject`, keyed `weekly:{site}:{week}:{hour}` (the tick's UTC hour, so a released week is taken again on the next tick), to its own run; an hour with no site due enters no step, (`weekly-refresh-subject`, bounded as the draft one), whose steps include up to three `late-answers-…` (free reads of queued answers, #1160), `search-…` and, last, `mail-owed-…`. The same tick sends each measured week with no Monday mail as its own run, keyed `monday-mail:{scan}:{hour}`, step `tell-…`; its `monday_mail` row in `ops_events` says where it stands | (stopped inside the run, not by the runner) |
 | `lead/nurture` | cron `26 * * * *` | retries the free first pages still owed, then advances sequences over `next_touch_at` | |
 | `account/maintenance` | cron `*/15 * * * *` | what falls due at any minute: sign-in chase, payment with no account, hosting-end notice, purge, setup reminder, stuck weekly scan, cancellation mail, owed mails, destination health, and a cached report at its price boundary. Step `due` asks for all of them; each with something due then runs in its own step (`purge`, `owed-mails`, …), retried alone. One step of the job at a time, across ticks | |
-| `account/daily` | cron `10 0 * * *` | what falls due once a day, each in its own step, retried alone: `vendor-days`, `hashes`, `job-days`, `page-html` (up to 96 batches, §8), `free-pages`, `name-years` (a customer's own name: auto-renew off, and the year charged, then renewed), `waiting-pages`, then from 07:10 UTC `win-back` and `owner-digest`. The run waits between the two groups, so its `job_runs` row is written after 07:10 | |
+| `account/daily` | cron `10 0 * * *` | what falls due once a day, each in its own step, retried alone: `vendor-days`, `hashes`, `google-access`, `job-days`, `page-html` (up to 96 batches, §8), `free-pages`, `name-years` (a customer's own name: auto-renew off, and the year charged, then renewed), `waiting-pages`, then from 07:10 UTC `win-back` and `owner-digest`. The run waits between the two groups, so its `job_runs` row is written after 07:10 | |
 | `lead/first-page` | event `lead/first-page` | sent when a visitor asks for their free page: writes and mails that page in step `deliver`; `degraded` where nothing arrived yet, and the `lead/nurture` tick retries it. Five at once, ten starts a minute | ● |
 
 Two ids are sendable events (`src/jobs/types.ts`, `JobEvent`):

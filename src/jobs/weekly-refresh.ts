@@ -142,9 +142,11 @@ export async function startWeeklyScan(
   const pass = { siteId, domain, zone, now, ...(a.early === true ? { early: true, weekStart } : {}) };
   // Each a step of its own: a retried step measures on the row its first attempt claimed, and each fits the function limit.
   const claim = await step(`claim-${siteId}`, () => claimWeekly(pass));
-  // Before the week is measured, so its proof and its topics stand on this week's reading. Never throws.
+  // Before the week is measured, so its proof and its topics stand on this week's reading. A step that dies for good costs its reading, never the week.
   const google = await import("@/lib/google/connection");
-  if (!("ran" in claim) && google.connectionsPossible("search_console")) await step(`google-${siteId}`, () => google.readConnection({ siteId, domain, now }));
+  if (!("ran" in claim) && google.connectionsPossible("search_console")) {
+    await step(`google-${siteId}`, () => google.readConnection({ siteId, domain, now })).catch((error) => google.log("google_connection_failed", { siteId, message: String(error) }));
+  }
   const scanned = "ran" in claim ? claim : { claim, measured: await step(`scan-${siteId}`, () => measureWeekly(pass, claim)) };
   // What the week says about the business is stored before its topics are judged on it; a week about to be released reads nothing more.
   // A read that died for good costs itself, never the week's topics.

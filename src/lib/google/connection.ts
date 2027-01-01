@@ -1,13 +1,15 @@
 // SPEC §5 *Google connections*: a founder's own connections, from the press to the weekly reading. One row a site and kind.
 // The refresh token is sealed, held only while connected, and leaves this file only for Google; no line here logs one.
-// Closed (its kind's setting absent) nothing is drawn or read, but for the one account Google's review uses.
+// Closed (its kind's setting absent) nothing is offered or read, but for the one account Google's review uses; access already held
+// is still shown, and can be ended.
 import { createHash, randomBytes } from "node:crypto";
 import { domainToASCII } from "node:url";
 import { GOOGLE_CONNECTION, SEARCH_READING_WINDOW_D } from "@/lib/config/constants";
 import { env } from "@/lib/config/env";
-import { macFor } from "@/lib/crypto/keys";
+import { isRotating, macFor } from "@/lib/crypto/keys";
 import { sealer } from "@/lib/crypto/seal";
 import { dbAdmin, type Json, type Tables, type TablesUpdate } from "@/lib/db";
+import { everyRow } from "@/lib/db/rows";
 import { withinSite } from "@/lib/host";
 import { normalised } from "@/lib/measure/page-reading";
 import { DAY_MS } from "@/lib/scan/weekly/week";
@@ -44,7 +46,7 @@ function signInClient(): SignInClient | null {
 /** Whether a kind is open to customers, each by its own setting. */
 const isOpen = (kind: ConnectionKind): boolean => (kind === "search_console" ? env.GOOGLE_SEARCH_CONSOLE_OPEN : env.GOOGLE_BUSINESS_PROFILE_OPEN) === true;
 
-/** Whether anyone at all may be connected, so a closed deployment asks nothing of the database. */
+/** Whether anyone at all may connect, so a closed deployment's Monday asks nothing of the database. */
 export const connectionsPossible = (kind: ConnectionKind): boolean => signInClient() !== null && (isOpen(kind) || env.GOOGLE_REVIEW_ACCOUNT !== undefined);
 
 /** Whether this account may connect: everyone once open, until then only the one named for Google's review. */
@@ -61,13 +63,28 @@ async function openForSite(siteId: string, kind: ConnectionKind): Promise<boolea
   return openFor(user.data?.[0]?.email ?? "", kind);
 }
 
+/** The stored row. Access sealed under the previous key is sealed again here, so it outlives that key; a write that fails leaves
+ *  the old seal, which still opens, to the next read. */
 async function rowOf(siteId: string, kind: ConnectionKind): Promise<Row | null> {
   const { data, error } = await dbAdmin().from("google_connections").select(HELD).eq("site_id", siteId).eq("kind", kind).limit(1);
   if (error !== null) throw new Error(`google connection: ${error.message}`);
-  return data[0] ?? null;
+  const row = data[0] ?? null;
+  const sealed = row?.sealed == null ? null : tokens.reseal(row.sealed);
+  if (row === null || row.connected_at === null || sealed === null) return row;
+  await writeHeld(siteId, kind, row.connected_at, { sealed }).catch((failed) => log("google_connection_reseal_failed", { siteId, kind, message: String(failed) }));
+  return { ...row, sealed };
 }
 
-/** How the connection stands, for a screen that has already asked `openFor`. Throws where unreadable. */
+/** Reads every connection that holds access while a key is being changed, which seals it again: closed, or never opened by its
+ *  customer, none waits for a read of its own. With no previous key there is nothing to do. */
+export async function resealAll(): Promise<void> {
+  if (!isRotating()) return;
+  const { data, error } = await everyRow(() => dbAdmin().from("google_connections").select("site_id, kind").eq("state", "connected").order("site_id").order("kind"));
+  if (error !== null) throw new Error(`google connections: ${error.message}`);
+  for (const { site_id, kind } of data) await rowOf(site_id, kind as ConnectionKind);
+}
+
+/** How the connection stands, whether or not its kind is open. Throws where unreadable. */
 export async function standingOf(siteId: string, kind: ConnectionKind): Promise<ConnectionStanding> {
   const row = await rowOf(siteId, kind);
   if (row === null) return { state: "none", checked_at: null, read_at: null };

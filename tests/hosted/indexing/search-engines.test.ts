@@ -444,6 +444,18 @@ describe("a founder's own Google connection", () => {
     expect([await choose("locations/9"), await choose("locations/2"), row("s1", "business_profile").properties]).toEqual([false, true, ["locations/2"]]);
   });
 
+  it("keeps both kinds of access through two root changes while closed, still shown, and ends them", async () => {
+    await back(await load(), OURS);
+    await back(await load());
+    const closed = { GOOGLE_SEARCH_CONSOLE_OPEN: "false", GOOGLE_BUSINESS_PROFILE_OPEN: "false" }, [first, second, third] = [process.env.IP_HASH_SALT!, "b".repeat(32), "c".repeat(32)];
+    await (await load({ ...closed, IP_HASH_SALT: second, IP_HASH_SALT_PREVIOUS: first })).resealAll();
+    sent = [];
+    const engine = await load({ ...closed, IP_HASH_SALT: third, IP_HASH_SALT_PREVIOUS: second });
+    expect([(await engine.standingOf("s1", "search_console")).state, (await engine.standingOf("s1", "business_profile")).state, sent]).toEqual(["connected", "connected", []]);
+    // Ending the grant at Google takes the token itself, so it shows the access still opens.
+    expect([await engine.disconnect("s1", "all", founders()), revoked()]).toEqual([true, true]);
+  });
+
   it("ends one connection and leaves the other, and ends the grant only with the last", async () => {
     const engine = await load();
     await back(engine);

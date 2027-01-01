@@ -28,6 +28,8 @@ const NIGHT: readonly Obligation[] = Object.freeze([
   { name: "vendor-days", due: vendorDayReading.due, handOff: orRetry(vendorDayReading.handOff) },
   // The privacy page keeps a hashed network address and its limit counts for two days.
   { name: "hashes", due: () => import("@/lib/limits").then((l) => l.forgetOldHashes()).then(() => []), handOff: nothingLeft },
+  // A customer's Google access is sealed under the root secret, so it is sealed again before a changed root's old one goes.
+  { name: "google-access", due: () => import("@/lib/google/connection").then((g) => g.resealAll()).then(() => []), handOff: nothingLeft },
   // Each job's invocations and CPU a day are kept for a window, then deleted in one statement.
   { name: "job-days", due: jobDaysPrune, handOff: nothingLeft },
   // Raw page html is kept 30 days; the read's cost and its kept facts and text stay.
