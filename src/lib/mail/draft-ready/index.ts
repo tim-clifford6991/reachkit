@@ -15,7 +15,7 @@ import { neverSized } from "@/lib/opportunities/intent";
 import type { TargetEngine } from "@/lib/opportunities/types";
 import { BAND_LABELS } from "@/lib/presentation/bands";
 import { copy, type CopyKey } from "@/lib/presentation/copy";
-import { pageTitle } from "@/lib/presentation/page-title";
+import { writtenTitle } from "@/lib/presentation/page-title";
 import { explainChoice } from "@/lib/opportunities";
 import { machineDraftFor } from "@/lib/publish/machine";
 import { neverClaimOf, overdueDay, siteHold, waitsItsTurn } from "@/lib/publish/publishable/goes-live";
@@ -146,7 +146,7 @@ async function readPage(
 ): Promise<{ page: DraftReadyPage | null; why: DraftReadyWhy | null; free: boolean }> {
   const { data, error } = await dbAdmin()
     .from("drafts")
-    .select("title, body_md, opportunity_id, grounded_fact, free:meta->free_page, sites(language)")
+    .select("title, body_md, opportunity_id, grounded_fact, free:meta->free_page, written:meta->pack->locale->language, sites(language)")
     .eq("id", draftId)
     .limit(1);
   if (error !== null) throw new Error(`sendDraftReadyMail(${draftId}): ${error.message}`);
@@ -155,7 +155,7 @@ async function readPage(
   const title = row?.title ?? null, free = row?.free === true;
   // The page's first lines (SPEC §8), cut as every page mail cuts them: the mail is where a reader decides to open the page.
   const page: DraftReadyPage | null =
-    title === null || title === "" ? null : { title: pageTitle(title, row?.sites?.language), markdown: firstLinesText(row?.body_md ?? "") };
+    title === null || title === "" ? null : { title: writtenTitle({ ...row, title }), markdown: firstLinesText(row?.body_md ?? "") };
 
   const opportunityId = row?.opportunity_id ?? null;
   if (opportunityId === null) return { page, why: null, free };

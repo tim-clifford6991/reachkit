@@ -6,6 +6,7 @@
 // Every read degrades to nothing: an unreadable list is no page questions this week, never an invented row or a throw out of a paid pass.
 import { dbAdmin } from "@/lib/db";
 import { PAGE_QUESTION_RETIRE_WEEKS } from "@/lib/config/constants";
+import { measuredLocale, type Language } from "@/lib/locale/locales";
 import { namesOrLinks } from "@/lib/measure/drivers";
 import { readingOf } from "@/lib/measure/page-reading";
 import { templateQuestion } from "@/lib/market/questions/template";
@@ -15,7 +16,7 @@ import type { RankedRow } from "@/lib/vendors/dataforseo/types";
 import { readStoredReport, type PageQuestionsSection, type StoredReport } from "./report";
 
 /** Every live page that could carry a tracked question, each with the place its target search holds.
- *  One question per page, its own: the opportunity's asked-as form, else `templateQuestion` of its search, as `askedAs` states it elsewhere.
+ *  One question per page, its own: the opportunity's asked-as form, else `templateQuestion` of its search in the language the page was written in, as `askedAs` states it elsewhere.
  *  The place is the page's stored reading, else this pass's ranked rows, so it costs nothing; `null` where neither holds it, which keeps the page.
  *  The order is `trackedQuestions`'s, not decided here. `[]` where no live page, and on any failure. */
 export async function pageQuestionCandidates(a: {
@@ -24,7 +25,7 @@ export async function pageQuestionCandidates(a: {
 }): Promise<readonly PageQuestionCandidate[]> {
   const { data, error } = await dbAdmin()
     .from("publications")
-    .select("id, live_url, published_at, unpublished_at, search_reading, drafts(opportunities(target_query, acceptance))")
+    .select("id, live_url, published_at, unpublished_at, search_reading, drafts(locale:meta->pack->locale, opportunities(target_query, acceptance))")
     .eq("site_id", a.siteId)
     .not("published_at", "is", null);
   if (error !== null || data === null) return [];
@@ -57,7 +58,7 @@ export async function pageQuestionCandidates(a: {
     candidates.push({
       publicationId: row.id,
       liveUrl: row.live_url,
-      question: askedAsOf(opportunity?.acceptance, search),
+      question: askedAsOf(opportunity?.acceptance, search, measuredLocale(row.drafts as Parameters<typeof measuredLocale>[0]).language),
       search,
       position: reading?.place?.value ?? places.get(key) ?? null,
       publishedAt: row.published_at ?? null,
@@ -70,7 +71,7 @@ export async function pageQuestionCandidates(a: {
 
 /** The opportunity's own asked-as form: its acceptance test's question, else the search's template question.
  *  The rule `askedAs` states, written over the stored `jsonb` because the app's projection does not reach this job. */
-function askedAsOf(acceptance: unknown, search: string): string {
+function askedAsOf(acceptance: unknown, search: string, language: Language): string {
   if (
     typeof acceptance === "object" &&
     acceptance !== null &&
@@ -80,7 +81,7 @@ function askedAsOf(acceptance: unknown, search: string): string {
   ) {
     return (acceptance as { question: string }).question;
   }
-  return templateQuestion(search);
+  return templateQuestion(search, language);
 }
 
 /** How many weekly passes running asked each page's question and heard nothing, and how long ago each was last answered, over the last `PAGE_QUESTION_RETIRE_WEEKS` weekly reports.

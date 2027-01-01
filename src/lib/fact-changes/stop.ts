@@ -12,7 +12,7 @@ import { siteLocale } from "@/lib/locale/site";
 import { figuresIn, type Figure } from "@/lib/market/prompts/misstated";
 import { prose } from "@/lib/measure/prose";
 import { copy } from "@/lib/presentation/copy";
-import { pageTitle } from "@/lib/presentation/page-title";
+import { writtenTitle } from "@/lib/presentation/page-title";
 import { vetoLinkPath } from "@/lib/publish/publishable/veto";
 import { siteHold } from "@/lib/publish/publishable/goes-live";
 import type { Actor } from "@/lib/publish/types";
@@ -60,12 +60,13 @@ export interface Example {
 function exampleOf(page: SetPage, version: Version, language: string): Example {
   const [before, after] = [page.spans?.[0]?.from ?? "", page.spans?.[0]?.to ?? ""].map((text) => squash(renderOf(text))) as [string, string];
   const now = after.split(" "), word = before.split(" ").findIndex((each, n) => each !== now[n]);
-  return { draftId: version.id, title: pageTitle(version.title?.trim() || new URL(page.url).pathname, language), url: page.url, before, after, word };
+  return { draftId: version.id, title: writtenTitle({ ...version, title: version.title?.trim() || new URL(page.url).pathname, sites: { language } }), url: page.url, before, after, word };
 }
 
 interface Version {
   id: string;
   title: string | null;
+  written?: unknown;
   transitions: unknown;
   state: string;
   veto_deadline: string | null;
@@ -105,7 +106,7 @@ async function setsOf(siteId: string, keys?: readonly string[]): Promise<FactSet
   const rows = data ?? [];
   const pagesOf = (pages: unknown) => (Array.isArray(pages) ? (pages as unknown as SetPage[]) : []);
   const ids = rows.flatMap((row) => pagesOf(row.pages).flatMap((page) => (page.draftId === null ? [] : [page.draftId])));
-  const read = ids.length === 0 ? { data: [], error: null } : await dbAdmin().from("drafts").select("id, title, transitions, state, veto_deadline, correctedAt:meta->>correctedAt, correction:meta->correction").in("id", ids);
+  const read = ids.length === 0 ? { data: [], error: null } : await dbAdmin().from("drafts").select("id, title, written:meta->pack->locale->language, transitions, state, veto_deadline, correctedAt:meta->>correctedAt, correction:meta->correction").in("id", ids);
   if (read.error) throw new Error(`fact-changes: could not read the set's versions: ${read.error.message}`);
   const versions = (read.data ?? []) as unknown as Version[];
   return rows.map((row) => {
@@ -253,7 +254,7 @@ export interface FactRow {
   zone: string;
   changed: Example[];
   /** The pages left for the customer's own words or their stop, each by its live version. */
-  left: { url: string; live: string; title: string | null }[];
+  left: { url: string; live: string; title: string | null; written?: unknown }[];
   /** This pass corrected a page of it, or first found it with pages left. */
   fresh: boolean;
 }
@@ -288,8 +289,8 @@ async function rowsOf(sets: readonly FactSet[], scanId: string, since: number): 
     }];
   });
   const ids = rows.flatMap((row) => row.left.map((page) => page.live));
-  const titles = new Map<string, string | null>(ids.length === 0 ? [] : ((await dbAdmin().from("drafts").select("id, title").in("id", ids)).data ?? []).map((row) => [row.id, row.title] as const));
-  return rows.map((row) => ({ ...row, left: row.left.map((page) => ({ ...page, title: titles.get(page.live) ?? null })) }));
+  const titles = new Map(ids.length === 0 ? [] : ((await dbAdmin().from("drafts").select("id, title, written:meta->pack->locale->language").in("id", ids)).data ?? []).map(({ id, ...row }) => [id, row] as const));
+  return rows.map((row) => ({ ...row, left: row.left.map((page) => ({ ...page, ...titles.get(page.live) })) }));
 }
 
 export interface FactNotice extends FactRow {

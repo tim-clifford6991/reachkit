@@ -171,6 +171,8 @@ export interface LivePage {
   live: { draft: DraftRow; publishedAt: Date; reading?: unknown };
   meta: Record<string, unknown>;
   words: LiveWords;
+  /** The pair the page was written for. */
+  locale: Locale;
 }
 
 interface Stored { url: string; passage: string; product?: string; sums?: string[] }
@@ -202,7 +204,6 @@ interface Step {
   waiting: ReadonlySet<string>;
   rivals: readonly string[];
   whose: Whose;
-  locale: Locale;
   untilMs: number;
   /** The calls this pass has already bought. */
   bought: number;
@@ -258,7 +259,7 @@ export async function correctRivalFacts(a: Step): Promise<number> {
     if (bought + 2 > FACT_CHANGE_CALLS) return "none";
     if (Date.now() + 2 * INFERENCE_TIMEOUT_MS.sonnet > a.untilMs) return "late";
     const { llm } = await import("@/lib/llm");
-    const answer = await llm(purse, { site: "generate.fact_change", tier: "sonnet", schema: VERDICTS, locale: a.locale, input });
+    const answer = await llm(purse, { site: "generate.fact_change", tier: "sonnet", schema: VERDICTS, locale: page.locale, input });
     if (answer.kind === "unmeasured" || answer.value.found.length === 0) return "none";
     const verdict = judged(lines, answer.value.found, input.theirs, moved.flatMap((claim) => claim.sums ?? []));
     if ("held" in verdict) return (await hold(a.siteId, page, rival, verdict.held), "none");

@@ -4,7 +4,7 @@
 // own words; `SHAPES` is every language's shape words as one pattern each,
 // for the code that reads a search without knowing whose it is.
 import { escapeRegExp } from "@/lib/regexp";
-import { COUNTRIES, DEFAULT_LOCALE, LANGUAGES, listedRegion, type Language, type Locale } from "../locales";
+import { COUNTRIES, DEFAULT_LOCALE, LANGUAGES, listedRegion, ownLanguage, type Language, type Locale } from "../locales";
 import { DE } from "./de";
 import { EN } from "./en";
 import type { LanguagePack, PageKind, ShapeWords } from "./types";
@@ -115,6 +115,10 @@ export function modelInstruction(locale: Locale): string | null {
 export function countryInstruction(locale: Locale): string {
   const country = COUNTRIES[locale.country].location;
   const language = LANGUAGES[locale.language].name;
+  const own = LANGUAGES[ownLanguage(locale.country)].name;
+  // The volumes are the country's, so the searches a model is handed can be in either language.
+  if (own !== language)
+    return `This business's buyers are in ${country} and search in ${language}, and its pages are in ${language}. Write every search, term, question, name of a market and sentence you return in ${language}, with British spelling, never in ${own}. Name prices and places as ${language} speakers there do. A search written in ${own} is not one of these buyers' searches; one whose words both languages share is. Keep brand names, addresses, ids and any value you are told to choose from exactly as given.`;
   return locale.language === "en"
     ? `This business's buyers are in ${country}. Write in English as it is written there, and name searches, prices and places as buyers there do.`
     : `This business's buyers are in ${country} and search in ${language}. Write every search, term, question, name of a market and sentence you return in ${language}, as buyers there write it; never in English, and never as a translation of an English phrase. Keep brand names, addresses, ids and any value you are told to choose from exactly as given.`;

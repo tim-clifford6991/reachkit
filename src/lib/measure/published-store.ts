@@ -2,7 +2,7 @@
 // predicate the hosted sitemap and Settings' count read. Overview reaches it through
 // `content-provider.ts` at the call, and the Monday mail reads it the same way.
 import { fromStored, renderGenerated } from "@/lib/presentation/generated";
-import { pageTitle } from "@/lib/presentation/page-title";
+import { writtenTitle } from "@/lib/presentation/page-title";
 import { readingOf } from "@/lib/measure/page-reading";
 import { readPublications, wentLiveAt, type PublicationRow } from "@/lib/measure/publications";
 import { listedName, standingAt, type PublishedPage } from "./published";
@@ -24,7 +24,7 @@ export async function readPublishedPages(siteId: string, at: Date = new Date()):
     const publishedAt = new Date(wentLive(row));
     // A page with no stored title is named by its address; one with
     // neither cannot be listed, so it is counted nowhere.
-    const stored = pageTitle(row.drafts?.title?.trim() ?? "", row.sites?.language);
+    const stored = writtenTitle({ ...row.drafts, title: row.drafts?.title?.trim() ?? "", sites: row.sites });
     const title = listedName(stored, row.live_url);
     if (Number.isNaN(publishedAt.getTime()) || title === "") continue;
     // Model-written, so it is listed only with its label.

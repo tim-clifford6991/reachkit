@@ -7,6 +7,7 @@ import { readRecordedFact, type RecordedFact } from "@/lib/generate/fact";
 import { madeCounts, type MadeCounts } from "../../render/made-counts";
 import { readFaq, type FaqEntry } from "../../render/faq";
 import { dbAdmin } from "@/lib/db";
+import { measuredLocale, type Locale } from "@/lib/locale/locales";
 import { everyRow } from "@/lib/db/rows";
 import { hostedHostIn, readLiveDestinations } from "../store";
 import { liveUrlOnHost } from "./address";
@@ -57,6 +58,8 @@ export interface HostedListing {
   title: string;
   /** The H1 (SPEC §7) from `drafts.meta.heading`, or `null` where the title is the heading. */
   heading: string | null;
+  /** The pair the page was written for, which its title, dates and surrounding words follow. */
+  locale: Locale;
   /** `drafts.meta.description`, or `null`. */
   description: string | null;
   /** Whose page it is: the header, eyebrow, byline and footer come from this alone. */
@@ -101,7 +104,7 @@ interface PublicationRow {
   live_url: string | null;
   published_at: string | null;
   unpublished_at: string | null;
-  sites: { domain: string | null; category: string | null; timezone: string | null; language?: string | null } | null;
+  sites: { domain: string | null; category: string | null; timezone: string | null } | null;
   drafts: {
     title: string | null;
     attribution: string | null;
@@ -110,6 +113,7 @@ interface PublicationRow {
     dated_as: string | null;
     corrected_at?: string | null;
     content_type: string | null;
+    locale?: unknown;
     body_md?: string | null;
     opportunities: {
       target_query: string;
@@ -120,9 +124,9 @@ interface PublicationRow {
 
 /** The list's one select: only the meta fields a list draws, never a
  *  body, the grounded fact or the whole meta, since every list read would carry each page's text. */
-const SITE_COLUMNS = "sites!inner(domain, category, timezone, language)";
+const SITE_COLUMNS = "sites!inner(domain, category, timezone)";
 const DRAFT_COLUMNS =
-  "title, attribution, heading:meta->>heading, description:meta->>description, dated_as:meta->>datedAs, corrected_at:meta->>correctedAt, content_type:meta->>contentType";
+  "title, attribution, heading:meta->>heading, description:meta->>description, dated_as:meta->>datedAs, corrected_at:meta->>correctedAt, content_type:meta->>contentType, locale:meta->pack->locale";
 const LIST_HEAD = `id, site_id, live_url, published_at, unpublished_at, ${SITE_COLUMNS}, drafts!inner(${DRAFT_COLUMNS}, ` as const;
 const LIST_TAIL = "opportunities!inner(target_query, business_fit))";
 const LIST_COLUMNS = `${LIST_HEAD}${LIST_TAIL}` as const;
@@ -166,14 +170,15 @@ function toListing(row: PublicationRow, host: string): HostedListing | null {
   const liveUrl = liveUrlOnHost({ host, slug });
   const meta = { heading: draft.heading, description: draft.description, datedAs: draft.dated_as, correctedAt: draft.corrected_at ?? null };
   const heading = readHeading(meta);
-  const language = row.sites?.language;
+  const locale = measuredLocale(draft as Parameters<typeof measuredLocale>[0]);
 
   return {
     publicationId: row.id,
     siteId: row.site_id,
     slug,
-    title: pageTitle(draft.title ?? "", language),
-    heading: heading === null ? null : pageTitle(heading, language),
+    title: pageTitle(draft.title ?? "", locale.language),
+    heading: heading === null ? null : pageTitle(heading, locale.language),
+    locale,
     description: readDescription(meta),
     publisher: {
       name: domain,

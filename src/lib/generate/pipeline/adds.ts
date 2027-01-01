@@ -38,6 +38,8 @@ interface Read {
   facts: readonly SourcedFact[];
   knowledge: PromptKnowledge | undefined;
   language: Language;
+  /** The country's own language, which its other pages may be in. */
+  spoken: Language;
 }
 
 /** What the top results and the site's own pages already state; `null` where either was not read, so nothing is claimed
@@ -48,7 +50,7 @@ function saidElsewhere(a: Read): Said | null {
   const texts = new Set([...a.top.map((page) => `${page.text} ${page.rest ?? ""}`), ...a.livePages.map((page) => renderOf(page.markdown)), ...a.facts.filter((fact) => fact.report !== true).map((fact) => fact.sourceText), ...known]);
   const said = new Set<string>();
   // A page may write its prices the English way ("49.90 €" on a German page).
-  for (const language of new Set<Language>([a.language, "en"])) {
+  for (const language of new Set<Language>([a.language, a.spoken, "en"])) {
     for (const text of texts) {
       for (const value of valuesStated(text, language, languagePack(language).numberWords)) said.add(value);
       for (const figure of keyed(text, language)) for (const value of figure.values) said.add(`${figure.kind}${value}`);

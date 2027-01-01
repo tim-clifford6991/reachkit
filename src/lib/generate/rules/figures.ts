@@ -46,8 +46,13 @@ function separatorsOf(language: string): { group: string; decimal: string } {
 
 const valueKey = (value: number): string => String(Math.round(value * 100) / 100);
 
+/** Cents: one or two digits after the last separator are a decimal in every language, so "49,90 €" on a German website is 49.90 under English pages too. */
+const CENTS_RE = /^(\d+|\d{1,3}(?:[.\u00a0\u202f]\d{3})+(?=,)|\d{1,3}(?:[,\u00a0\u202f]\d{3})+(?=\.))[.,](\d{1,2})$/;
+
 /** Every value one written figure may be read as, in that language. */
 function readingsOf(raw: string, language: string): string[] {
+  const cents = CENTS_RE.exec(raw);
+  if (cents !== null) return [valueKey(Number(`${cents[1]!.replace(/\D/g, "")}.${cents[2]!}`))];
   const { group, decimal } = separatorsOf(language);
   // A thin or no-break space groups digits in every language.
   const local = Number(raw.replace(/[\u00a0\u202f]/g, "").split(group).join("").replace(decimal, "."));

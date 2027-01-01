@@ -2,7 +2,7 @@
 // vendor takes a location only by a name on its list ("Austin,Texas,United States"); the match is
 // kept in `sites.market.area`. The list is free, so nothing is ledgered, but large (19 MB for the
 // US), so it is read once a site. Never throws.
-import { COUNTRIES, type Country, type Place } from "@/lib/locale/locales";
+import { COUNTRIES, ownLanguage, type Country, type Place } from "@/lib/locale/locales";
 import { folded, REGION_CODES } from "@/lib/locale/place";
 import { sendGet } from "./transport";
 
@@ -135,7 +135,7 @@ export async function placeNames(country: Country): Promise<(readonly [string, s
   if (list === null) return null;
   const names = KINDS.flatMap((kind) => list.filter((row) => row.kind === kind).map((row) => row.name.split(",").slice(0, -1).join(",")));
   return [...new Set(names)].filter((name) => name !== "").map((name) => {
-    const own = COUNTRIES[country].language === "de" ? (OWN_NAMES[name] ?? OWN_NAMES[name.split(",")[0]!]) : undefined;
+    const own = ownLanguage(country) === "de" ? (OWN_NAMES[name] ?? OWN_NAMES[name.split(",")[0]!]) : undefined;
     return own === undefined ? [name] : [name, own];
   });
 }

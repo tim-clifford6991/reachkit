@@ -9,7 +9,7 @@ import { withCostContext } from "@/lib/costs";
 import { DRAFT_POLICY_VERSION } from "@/lib/generate/cost";
 import { siteSets } from "@/lib/generate/recheck";
 import { generateStore } from "@/lib/generate/store";
-import type { Locale } from "@/lib/locale/locales";
+import { measuredLocale, type Locale } from "@/lib/locale/locales";
 import { siteLocale } from "@/lib/locale/site";
 import { readMeasuredText } from "@/lib/measure/text";
 import { waitingFrom } from "@/lib/generate/unlink-gone";
@@ -102,12 +102,12 @@ export async function correctChangedFacts(step: Step): Promise<{ left: number }>
     let left = 0;
     const theirs: LivePage[] = [];
     // One page that cannot be corrected leaves the rest to be.
-    const correctedAt = async ({ url, live, words }: Pick<LivePage, "url" | "live" | "words">, sets: readonly FactChange[], mentions: readonly Mention[], priorCents: number): Promise<PageOutcome> => {
+    const correctedAt = async ({ url, live, words, locale }: Pick<LivePage, "url" | "live" | "words" | "locale">, sets: readonly FactChange[], mentions: readonly Mention[], priorCents: number): Promise<PageOutcome> => {
       try {
         const opportunity = await opportunityById(live.draft.opportunity_id);
         if (opportunity === null) return { draftId: null, outcome: "left:no_topic", cents: 0 };
         world ??= await siteSets(a.siteId, site, report);
-        return await correctPage({ siteId: a.siteId, scanId: a.scanId, url, live, words, mentions, changes: sets, world: { ...world, opportunity, now: a.now }, language, locale, now: opened, priorCents, whose });
+        return await correctPage({ siteId: a.siteId, scanId: a.scanId, url, live, words, mentions, changes: sets, world: { ...world, opportunity, now: a.now }, locale, now: opened, priorCents, whose });
       } catch (error) {
         console.warn(JSON.stringify({ event: "fact_not_corrected", siteId: a.siteId, url, why: error instanceof Error ? error.message : "error" }));
         return { draftId: null, outcome: "left:error", cents: 0 };
@@ -123,18 +123,20 @@ export async function correctChangedFacts(step: Step): Promise<{ left: number }>
       if (live === null || (live.draft.body_md ?? "") === "") continue;
       const meta = (typeof live.draft.meta === "object" && live.draft.meta !== null ? live.draft.meta : {}) as Record<string, unknown>;
       const words = liveWords(live.draft.title, live.draft.body_md ?? "", meta);
+      // A live page is read and corrected in the pair it was written for, whatever its site's is now.
+      const written = measuredLocale(meta.pack ?? {}), own = written.language;
       const why = holdOf({ meta, transitions: live.draft.transitions, url }, stopped);
-      if (pass !== undefined && why === null) theirs.push({ url, live, meta, words });
-      const unsaid = why !== null ? [] : unclearOn(words, tellable, whose, language).filter((change) => !prices.some((one) => one.pages.some((each) => each.url === url && each.outcome === LEFT_UNCLEAR) && sameOffer(one, change, language)));
-      if (unsaid.length === 0 && mentionsOn(words, changes, whose, language).length === 0) continue;
+      if (pass !== undefined && why === null) theirs.push({ url, live, meta, words, locale: written });
+      const unsaid = why !== null ? [] : unclearOn(words, tellable, whose, own).filter((change) => !prices.some((one) => one.pages.some((each) => each.url === url && each.outcome === LEFT_UNCLEAR) && sameOffer(one, change, language)));
+      if (unsaid.length === 0 && mentionsOn(words, changes, whose, own).length === 0) continue;
       const held = await setsHeld(a.siteId, live.draft.opportunity_id);
       const stoppedOffer = (change: FactChange) => sameEnd.get(change.key)!.some((key) => held.stopped.has(key));
       // A version made for one page of the site replaces the price another page gives too, so only an old price it leaves is told.
       const replaced = (change: FactChange, by: ReadonlySet<string>) => {
         const gone = prices.filter((one) => by.has(one.key) && one.unit === change.unit).flatMap((one) => one.old), rest = change.old.filter((value) => !gone.includes(value));
-        return rest.length < change.old.length && !statesOn(words, change, rest, whose, language);
+        return rest.length < change.old.length && !statesOn(words, change, rest, whose, own);
       };
-      const owed = why === null && mentionsOn(words, eve.filter((change) => !held.keys.has(change.key) && !stoppedOffer(change) && !replaced(change, held.waiting)), whose, language).length > 0;
+      const owed = why === null && mentionsOn(words, eve.filter((change) => !held.keys.has(change.key) && !stoppedOffer(change) && !replaced(change, held.waiting)), whose, own).length > 0;
       if (owed) unready.add(url);
       // An offer's end the page was already corrected for keeps only what stays true.
       const correctedFor = (meta.correction as { sets?: unknown } | undefined)?.sets;
@@ -146,9 +148,9 @@ export async function correctChangedFacts(step: Step): Promise<{ left: number }>
       // A day's step takes the next try, so a price's page is ready before it ends.
       const spent = (page: SetPage | undefined) => spentOn(page, pass === undefined ? undefined : a.scanId);
       // An offer's end the customer stopped is stopped here too, and listed once whatever pages gave it.
-      for (const change of changes) if (stoppedOffer(change) && !changes.some((each) => sameEnd.get(each.key)!.some((key) => sameEnd.get(change.key)!.includes(key)) && tried(each) !== undefined) && mentionsOn(words, [change], whose, language).length > 0) pages.get(change.key)!.set(url, row({ draftId: null, outcome: "left:stopped", cents: 0, live: live.draft.id }, undefined, change.key));
+      for (const change of changes) if (stoppedOffer(change) && !changes.some((each) => sameEnd.get(each.key)!.some((key) => sameEnd.get(change.key)!.includes(key)) && tried(each) !== undefined) && mentionsOn(words, [change], whose, own).length > 0) pages.get(change.key)!.set(url, row({ draftId: null, outcome: "left:stopped", cents: 0, live: live.draft.id }, undefined, change.key));
       const due = changes.filter((change) => !answered(change) && !spent(tried(change)));
-      const mentions = mentionsOn(words, due, whose, language);
+      const mentions = mentionsOn(words, due, whose, own);
       const named = due.filter((change) => mentions.some((mention) => mention.set === change.key));
       // One version goes live at one moment: what is wrong today first, a price about to end by a later day's step.
       const waits = (change: FactChange) => (change.offer === undefined ? change.until : undefined);
@@ -163,7 +165,7 @@ export async function correctChangedFacts(step: Step): Promise<{ left: number }>
         record({ draftId: null, outcome: `left:${why}`, cents: 0, live: live.draft.id });
         continue;
       }
-      const done = await correctedAt({ url, live, words }, touched, mentionsOn(words, touched, whose, language), Math.max(0, ...touched.map((change) => tried(change)?.cents ?? 0)));
+      const done = await correctedAt({ url, live, words, locale: written }, touched, mentionsOn(words, touched, whose, own), Math.max(0, ...touched.map((change) => tried(change)?.cents ?? 0)));
       record(done);
       if (done.outcome === "corrected" || done.outcome === "left:unchanged") unready.delete(url);
       if (done.outcome === "corrected") unclear = unclear.filter((one) => one.page.url !== url || !replaced(one.change, new Set(touched.map((change) => change.key))));
@@ -185,7 +187,7 @@ export async function correctChangedFacts(step: Step): Promise<{ left: number }>
     }
     if (left === 0 && unread.length > 0) await tellEnding({ siteId, domain: site.domain, cause: "unread", day, urls: unread });
     // The business's own facts go first; a page they made a version of is left to it.
-    const waits = left > 0 || pass === undefined ? 0 : await correctRivalFacts({ siteId, scanId, pages: theirs, waiting: linking, rivals: site.rivals, whose, locale, untilMs: a.untilMs, bought: await callsBought(scanId), opened, correct: correctedAt });
+    const waits = left > 0 || pass === undefined ? 0 : await correctRivalFacts({ siteId, scanId, pages: theirs, waiting: linking, rivals: site.rivals, whose, untilMs: a.untilMs, bought: await callsBought(scanId), opened, correct: correctedAt });
     return { left: left + waits };
   } catch (error) {
     console.warn(JSON.stringify({ event: "fact_change_failed", siteId, error: error instanceof Error ? error.message : String(error) }));
