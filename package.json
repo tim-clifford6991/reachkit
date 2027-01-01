@@ -23,8 +23,7 @@
     "pass": "node scripts/pass.mjs",
     "panel": "node scripts/panel.mjs",
     "costs": "node scripts/costs.mjs",
-    "box": "node scripts/box.mjs",
-    "eval:content": "node scripts/eval-content.mjs"
+    "box": "node scripts/box.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "0.123.0",

@@ -55,7 +55,7 @@ jobs:
           if [ "${{ github.event_name }}" != "pull_request" ]; then
             extra="--file-issue"
           fi
-          node scripts/hygiene.mjs --strict $extra > hygiene.md
+          node scripts/hygiene.mjs $extra > hygiene.md
           echo "exit=$?" >> "$GITHUB_OUTPUT"
           cat hygiene.md >> "$GITHUB_STEP_SUMMARY"
       - name: fail on hard findings

@@ -74,7 +74,7 @@ echo "smoke: $BASE_URL · free · GETs only"
 # timing blip elsewhere would otherwise hold every production deploy. A route's
 # own content is asserted by its later step; here only the code is.
 step=cold
-first_byte() { # <path> → "<code> <ms>"; its body and headers stay in $WORK/{body,head}<path with / as _>
+first_byte() { # <path> → "<code> <ms>", or nothing and a named failure; its body and headers stay in $WORK/{body,head}<path with / as _>
   local out
   out=$(curl -sS -o "$WORK/body${1//\//_}" -D "$WORK/head${1//\//_}" -w '%{http_code} %{time_starttransfer}' --max-time 30 "$BASE_URL$1" 2>"$WORK/cold.err") \
     || fail "$step" "GET $1 did not answer ($(tr -d '\n' < "$WORK/cold.err"))"
@@ -93,20 +93,22 @@ late() { # <ms> <budget> <line>
 over=""; slow=""; cold_line=""; warm_line=""
 while read -r route want cold_budget _; do
   read -r code ms <<<"$(first_byte "$route")"
+  [ -n "$code" ] || exit 1 # `fail` ended only the subshell, and has named the route
   [ "$want" = any ] || [ "$code" = "$want" ] || fail "$step" "GET $route answered $code, not $want"
   cold_line="$cold_line · $route ${ms}ms"
   late "$ms" "$cold_budget" "$route ${ms}ms > ${cold_budget}ms cold"
 done <<<"$COLD_ROUTES"
 warm_best() { # <path> → the fastest of three first bytes, in ms
-  local best="" ms
+  local best="" code ms
   for _ in 1 2 3; do
-    read -r _ ms <<<"$(first_byte "$1")"
+    read -r code ms <<<"$(first_byte "$1")"
+    [ -n "$code" ] || exit 1
     [ -z "$best" ] || [ "$ms" -lt "$best" ] && best=$ms
   done
   echo "$best"
 }
 while read -r route _ _ warm_budget; do
-  best=$(warm_best "$route")
+  best=$(warm_best "$route") || exit 1
   warm_line="$warm_line · $route ${best}ms"
   late "$best" "$warm_budget" "$route ${best}ms > ${warm_budget}ms warm (best of 3)"
 done <<<"$COLD_ROUTES"
@@ -129,9 +131,9 @@ if [ "$BASE_URL" = "https://reachkit.app" ]; then
     case $cache in HIT|STALE|PRERENDER|REVALIDATED) cache_line="$cache_line · $route $cache" ;; *) miss "$step" "GET $route answered x-vercel-cache: ${cache:-none}, not a CDN answer (HIT, STALE, PRERENDER or REVALIDATED)" ;; esac
   done
   note "cache ${cache_line# · }"
-  data_line="/scans $(warm_best /scans)ms"
+  data_line="/scans $(warm_best /scans)ms" || exit 1
   newest=$(grep -o 'href="/scan/[^"/?#]*"' "$WORK/body_scans" | head -1 | sed 's/href="\/scan\/\(.*\)"/\1/')
-  [ -z "$newest" ] || data_line="$data_line · /scan/$newest $(warm_best "/scan/$newest")ms"
+  [ -z "$newest" ] || data_line="$data_line · /scan/$newest $(warm_best "/scan/$newest")ms" || exit 1
   note "data pages warm, best of 3, no budget: $data_line"
 fi
 best=""

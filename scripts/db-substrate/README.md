@@ -18,10 +18,10 @@ Every suite that reaches the substrate begins by dropping and rebuilding
 `public`, so **two runs sharing a database delete each other's rows
 mid-flight** — the layout sweep's seeded account vanishes and every `/app`
 address redirects to `/signin`, which reads exactly like a broken screen
-(#219 lost two runs to it). `--run` is the answer: one run, one database.
+(#219 lost two runs to it). So each run has its own database.
 
 ```bash
-eval "$(scripts/db-substrate/up.sh --run)"     # idempotent; see below
+eval "$(scripts/db-substrate/up.sh)"           # idempotent; see below
 npx vitest run --project db --maxWorkers=1
 npx vitest run --project layout --maxWorkers=1
 scripts/db-substrate/down.sh                  # stop the stack when you are done
@@ -76,7 +76,7 @@ discipline in reverse: it signals only pids `up.sh` recorded, checked against
 `/proc/<pid>/cmdline` first, and reports rather than kills anything it cannot
 prove is this run's.
 
-`--run` names the run after the current directory — on this layout, the
+The run is named after the current directory — on this layout, the
 worktree — so each worktree gets **one** database and reuses it rather
 than accumulating one per invocation. `--run <id>` names it explicitly.
 The database is `reachkit_scratch_<id>` and the run's **four** service ports
@@ -98,26 +98,19 @@ running several worktrees it is still worth holding for **memory**, since
 `up.sh` prints every binding as an `export` line on stdout — the database
 name, the proxy URL, the postgres-meta port and the two keys — which is
 what `eval` above consumes; progress goes to stderr. The suites read those
-bindings and fall back to the shared substrate's values when there are
-none, so a run with no `--run` behaves exactly as it did before.
+bindings, and reach no database when there are none.
 
-Without `--run` it uses the shared `reachkit_scratch` on `:3001`/`:3002`/
-`:8090` (postgres-meta's admin app takes `:8091` with it). CI does not use
-it: each job
-passes `--run ci_<run>_<attempt>_<job>` and `.github/actions/db-substrate-down`
+In CI each job passes `--run ci_<run>_<attempt>_<job>` and `.github/actions/db-substrate-down`
 stops the stack and drops the database when the job ends.
 
 ### What `up.sh` starts
 
 PostgreSQL must already be listening (the shared box's native PostgreSQL 18
-on `127.0.0.1:5432`, which is also what CI uses; set `RK_DB_PORT` to point `up.sh` and `tests/db/substrate.ts` at your own cluster instead, and `up.sh --print-env --run` shows the result without starting anything). PostgREST comes from Docker, pinned to
+on `127.0.0.1:5432`, which is also what CI uses; set `RK_DB_PORT` to point `up.sh` and `tests/db/substrate.ts` at your own cluster instead, and `up.sh --print-env` shows the result without starting anything). PostgREST comes from Docker, pinned to
 `ghcr.io/postgrest/postgrest:v16.2` (`pull-postgrest.sh` retries it with backoff, then
 falls back to Docker Hub's `postgrest/postgrest:v16.2`, which refuses anonymous pulls from
 hosted runners), **or** from a native binary where there is no
-Docker: `POSTGREST_BIN`, else one on `PATH`. The native path is what makes
-`--run` work on a machine with no Docker at all — without it, per-run
-isolation would work in CI and nowhere else, which is the opposite of the
-point.
+Docker: `POSTGREST_BIN`, else one on `PATH`.
 
 postgres-meta comes from npm, pinned to `@supabase/postgres-meta@0.99.0`
 and installed outside the tree. The generator has to be that exact build:
@@ -131,10 +124,8 @@ Re-running `up.sh` for the same run finds its own services through the state
 file — a pid it recorded, checked against `/proc/<pid>/cmdline` — and returns
 their bindings. A port answered by anything **else** stops the script, naming
 the port, the pid holding it and the run whose state file claims it. It never
-adopts: "something answers :3002, so it must be mine" is what pointed one
-run's reads at another run's database, and #296 removed the last three places
-this file still asked that question. The shared stack (no `--run`) is recorded
-and reused the same way, and `down.sh --run shared` stops it.
+adopts: a stack taken for ours because it answers is what pointed one run's
+reads at another run's database.
 
 A start that fails part-way stops what it had already started, so a partial
 stack is never left for `down.sh --orphans` to find later.

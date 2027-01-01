@@ -11,7 +11,7 @@
 //   npm run panel -- --env-file ../../.env.local --sites zunicafe.com,savvycal.com
 //   npm run panel -- --env-file ../../.env.local --cap-cents 60
 //   npm run panel -- --env-file ../../.env.local --continue --cap-cents 300   # run the sites today's run did not reach
-//   npm run panel -- --recheck --date 2026-10-07                       # judge a stored run again: 0¢, no database
+//   npm run panel -- --recheck --date 2026-10-11                       # judge a stored run again: 0¢, no database
 //   npm run panel -- --env-file ../../.env.local --keep     # leave the local database up
 //   npm run panel -- --select --days 7                      # the scorecard's read-only export query
 //   npm run panel -- --score pages.json --list              # the numbered links the owner marks good or bad

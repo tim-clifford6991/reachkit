@@ -1,7 +1,7 @@
 // tests/generate/pipeline/report-facts.test.ts — SPEC §7 (2026-10-03,
 // issue 1163): the latest complete report's measurements are dated business
 // facts. Run against the stored report of the dogfood site, as committed in
-// the evaluation snapshot, so the figures are a real pass's.
+// the fixture, so the figures are a real pass's.
 import "../env";
 import { readFileSync } from "node:fs";
 import path from "node:path";
@@ -14,7 +14,7 @@ import { readStoredReport } from "@/lib/scan/report";
 const blob = (): unknown =>
   (
     JSON.parse(
-      readFileSync(path.resolve(__dirname, "../../../scripts/eval-content/snapshot/reachkit.app.json"), "utf8")
+      readFileSync(path.resolve(__dirname, "../fixtures/reachkit.app.json"), "utf8")
     ) as { report: unknown }
   ).report;
 

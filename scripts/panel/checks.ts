@@ -122,9 +122,6 @@ export interface SiteResult {
   /** Every domain this pass's own results showed: its top tens, its local
    *  packs and the sites its AI answers cited. Absent before D67. */
   resultDomains?: readonly string[];
-  /** The tracked prompts the market yields (D69): a first pass asks none,
-   *  so they are generated here, at 0¢. Absent on a run stored before D69. */
-  prompts?: readonly { kind: string; text: string }[];
   /** How many "People also ask" questions and related searches the pass's
    *  own SERPs showed (issue 1519). Absent on a run stored before it. */
   asked?: { peopleAlsoAsk: number; related: number };
@@ -550,39 +547,16 @@ export function checkPlace(r: SiteResult): CheckResult | null {
   return { check, verdict: "pass", detail: `${counted}; read from ${location ?? "the country"}; ${rivals.length} rivals, every national one shown in this place's results`, items: [] };
 }
 
-// ── The tracked prompts fit the kind of business ───────────────────────────
+// ── The kind of business ───────────────────────────────────────────────────
 
-/** Words a software buyer's prompt uses and no other kind's does. */
-const SOFTWARE_WORDS_RE = /\b(tools?|software|platforms?|free trial|engineering team|anbieter|testphase|entwickler)\b/iu;
-/** The prompt kinds that name the market, and so its place. */
-const NAMES_MARKET = new Set(["category", "use-case", "persona", "problem"]);
-
-/**
- * The tracked prompts are a buyer of this kind of business's own questions
- * (SPEC §6, owner D69, issue 1318): the conclusion recorded a kind the
- * panel allows, a kind that is not software asks nothing in software's
- * words, and a local business's prompts name its place (D67).
- */
-export function checkPrompts(r: SiteResult): CheckResult {
-  const check = "the tracked prompts fit the kind of business";
-  if (r.prompts === undefined) return { check, verdict: "review", detail: "stored before the kind of business was recorded (D69)", items: [] };
+/** The conclusion recorded a kind of business the panel allows (SPEC §6, D69). */
+export function checkKind(r: SiteResult): CheckResult {
+  const check = "the kind of business is the site's own";
   const kind = r.market?.kind ?? null;
   const allowed = r.site.kinds ?? [];
-  const items: string[] = [];
-  if (kind === null) items.push("no kind of business was recorded");
-  else if (allowed.length > 0 && !allowed.includes(kind)) items.push(`recorded as ${kind}; it is ${allowed.join(" or ")}`);
-  if (r.prompts.length === 0) items.push("the market yields no prompt");
-  if (kind !== null && kind !== "software") {
-    for (const prompt of r.prompts) if (SOFTWARE_WORDS_RE.test(prompt.text)) items.push(`asks as a software buyer does: ${prompt.text}`);
-  }
-  const place = r.site.place ?? [];
-  if (place.length > 0) {
-    for (const prompt of r.prompts) {
-      if (NAMES_MARKET.has(prompt.kind) && !place.some((name) => holds(prompt.text, name))) items.push(`does not name the place: ${prompt.text}`);
-    }
-  }
-  if (items.length > 0) return { check, verdict: "fail", detail: `${kind ?? "no kind"}; ${items.length} of its ${r.prompts.length} prompts or facts do not fit`, items };
-  return { check, verdict: "pass", detail: `${kind}; ${r.prompts.length} prompts${place.length > 0 ? `, each naming ${place[0]}` : ""}`, items: [] };
+  if (kind === null) return { check, verdict: "fail", detail: "no kind of business was recorded", items: [] };
+  if (allowed.length > 0 && !allowed.includes(kind)) return { check, verdict: "fail", detail: `recorded as ${kind}; it is ${allowed.join(" or ")}`, items: [kind] };
+  return { check, verdict: "pass", detail: kind, items: [] };
 }
 
 // ── What the pass paid for ─────────────────────────────────────────────────
@@ -619,7 +593,7 @@ export function checkSpend(r: SiteResult): CheckResult {
 
 export function checkSite(r: SiteResult): CheckResult[] {
   const place = checkPlace(r);
-  return [checkCategory(r), checkSearchTerm(r), checkLocale(r), checkRivals(r), checkSearches(r), checkQuestions(r), checkAudience(r), checkTopics(r), checkSpend(r), checkPrompts(r), ...(place === null ? [] : [place])];
+  return [checkCategory(r), checkSearchTerm(r), checkLocale(r), checkRivals(r), checkSearches(r), checkQuestions(r), checkAudience(r), checkTopics(r), checkSpend(r), checkKind(r), ...(place === null ? [] : [place])];
 }
 
 /** A defect kind and the sites it affects, for the run's summary. */

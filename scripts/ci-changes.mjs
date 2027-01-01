@@ -99,7 +99,6 @@ const DB = [
   /^src\/app\/\(account\)\/app\/(_session\/account|_overview\/business-(actions|check)|settings\/(provider|store|model))\.ts$/,
   /^src\/lib\/account\/lifecycle\/(purge|index|store)\.ts$/,
   /^src\/lib\/account\/identity\/auth\.ts$/,
-  /^scripts\/daily-check\/(settings-reads|runway)\.mjs$/,
   /^scripts\/local-run\.mjs$/,
   /^tests\/ui\/layout\/seed-rows\.ts$/,
   /^tests\/(mail\/env-fixture|jobs\/env-fixture|opportunities\/env)\.ts$/,

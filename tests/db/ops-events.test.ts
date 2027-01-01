@@ -1,8 +1,7 @@
-// `ops_events`, against a live database: service_role writes and counts it, and no customer's session reaches it.
+// `ops_events`, against a live database: service_role writes it, and no customer's session reaches it.
 //
 // A `db`-project suite (`scripts/live-schema-tests.mjs`), run against `scripts/db-substrate/` in CI's `schema · RLS` gate.
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { SETTINGS_READS_SQL } from "../../scripts/daily-check/settings-reads.mjs";
 import { applyEnvFixture } from "../mail/env-fixture";
 import { REST_URL, SERVICE_ROLE_KEY, applyMigrations, loopbackFetch, psql, psqlRows, resetSchema, reloadRestSchema } from "./substrate";
 
@@ -41,23 +40,7 @@ afterAll(() => {
   resetSchema();
 });
 
-describe("ops_events — the daily check's count of failed Settings reads", () => {
-  it("service_role writes rows and the daily check's query counts them per read over 24 h and 7 d", () => {
-    run(`set role service_role;
-      insert into ops_events (kind, read, site_id, code) values
-        ('settings_read_failed', 'pages', gen_random_uuid(), 'timeout'),
-        ('settings_read_failed', 'pages', null, 'timeout'),
-        ('settings_read_failed', 'billing', null, 'Error');
-      insert into ops_events (at, kind, read, code) values
-        (now() - interval '3 days', 'settings_read_failed', 'billing', 'timeout'),
-        (now() - interval '8 days', 'settings_read_failed', 'billing', 'timeout');
-      reset role;`);
-    expect(psqlRows(SETTINGS_READS_SQL)).toEqual([
-      ["pages", "2", "2"],
-      ["billing", "1", "2"],
-    ]);
-  });
-
+describe("ops_events", () => {
   it("refuses a code longer than 40 characters, so no message or stack is stored", () => {
     expect(() => run(`insert into ops_events (kind, read, code) values ('settings_read_failed', 'pages', repeat('x', 41));`)).toThrow();
   });
