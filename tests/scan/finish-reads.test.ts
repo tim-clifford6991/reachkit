@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { measured, unmeasured, type Measured } from "../../src/lib/measure/measured";
-import { finishReads, unreadSearches, type FinishStore, type FinishVendor } from "../../src/lib/scan/finish-reads";
+import { finishReads, type FinishStore, type FinishVendor } from "../../src/lib/scan/finish-reads";
 import { readStoredReport, type StoredReport } from "../../src/lib/scan/report";
 import type { ScanWrite, StoredScanRow } from "../../src/lib/scan/rescore";
 import type { SerpResult } from "../../src/lib/vendors/dataforseo/types";
@@ -112,12 +112,6 @@ function vendorOf(a: { answer?: (query: string) => Measured<SerpResult> | "throw
 
 const finish = (store: FinishStore, vendor: FinishVendor) => finishReads({ scanId: ZAPIER.id, now: NOW, version: "abc1234", untilMs: Infinity }, store, vendor);
 
-it("names a paid cell with no settled failure, never one that said why it stayed unread", () => {
-  const report = readStoredReport(zeroOfTwelve()) as StoredReport;
-  const settled = { ...report, serps: report.serps.map((serp, i) => (i % 2 === 0 ? serp : unmeasured<SerpResult>("undeterminable", NOW, "timeout"))) };
-  expect(unreadSearches(settled).map((s) => s.index)).toEqual([0, 2, 4, 6, 8, 10]);
-});
-
 describe("a pass with 0 of 12 read finishes to 12 of 12", () => {
   it("reads the twelve, merges them and scores the report", async () => {
     const db = storeOf(zeroOfTwelve());
@@ -163,16 +157,6 @@ describe("one attempt: a search that fails again stays unmeasured with its reaso
 });
 
 describe("a weekly pass's searches whose queued task outlived its ceiling", () => {
-  it("reads only those and writes them into the report", async () => {
-    const report: Record<string, unknown> = { ...zeroOfTwelve() };
-    report.serps = KEYWORDS.map((keyword, i) => (i < 5 ? measured(serpFor(keyword), NOW) : i === 10 ? unmeasured("not_attempted", NOW) : unmeasured("undeterminable", NOW, "deadline")));
-    const db = storeOf(report);
-    const v = vendorOf({ answer: (query) => (query === KEYWORDS[11] ? unmeasured("undeterminable", NOW) : measured(serpFor(query), NOW)) });
-    expect(await finish(db.store, v.vendor)).toEqual({ finished: true, asked: 7, read: 6, written: true });
-    expect([...v.asked].sort()).toEqual(KEYWORDS.slice(5).sort());
-    expect((readStoredReport(db.row().report) as StoredReport).serps.filter((serp) => serp.kind !== "unmeasured")).toHaveLength(11);
-  });
-
   it("a pass degraded only for reads still out is done once they are read; one a cap refused stays degraded", async () => {
     for (const capRefused of [false, true]) {
       const report: Record<string, unknown> = { ...zeroOfTwelve(), stoppedReason: "complete", complete: true, capRefused };

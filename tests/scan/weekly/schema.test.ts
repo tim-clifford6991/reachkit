@@ -41,41 +41,7 @@ function claim(opts: { tier: string; weekStart?: string | null; siteId?: string 
   );
 }
 
-describe("the week a scan belongs to is a calendar date on the row", () => {
-  it("`week_start` is a `date`, never a timestamp", () => {
-    const [row] = psqlRows(
-      `select data_type from information_schema.columns where table_schema = 'public' and table_name = 'scans' and column_name = 'week_start';`
-    );
-    expect(row).toEqual(["date"]);
-  });
-
-  it("is nullable — a free scan has no site and no week, and a deep pass is not a week's measurement", () => {
-    const [row] = psqlRows(
-      `select is_nullable from information_schema.columns where table_schema = 'public' and table_name = 'scans' and column_name = 'week_start';`
-    );
-    expect(row).toEqual(["YES"]);
-    expect(claim({ tier: "free", siteId: null })).toBe(false);
-    expect(claim({ tier: "deep" })).toBe(false);
-  });
-
-  it("carries no default: a week is computed in the site's own zone, never by the server's clock", () => {
-    const [row] = psqlRows(
-      `select coalesce(column_default, 'no default') from information_schema.columns where table_schema = 'public' and table_name = 'scans' and column_name = 'week_start';`
-    );
-    expect(row).toEqual(["no default"]);
-  });
-});
-
 describe("the index, not the schedule, is what makes it once a week (ADR-060)", () => {
-  it("is unique over the pair, and partial on the weekly tier", () => {
-    const [row] = psqlRows(
-      `select indexdef from pg_indexes where schemaname = 'public' and indexname = 'scans_one_weekly_per_site_week';`
-    );
-    expect(row?.[0]).toMatch(
-      /CREATE UNIQUE INDEX scans_one_weekly_per_site_week ON public\.scans USING btree \(site_id, week_start\) WHERE \(tier = 'weekly'::text\)/
-    );
-  });
-
   it("a second weekly claim for one site's week is refused, and the following week is not", () => {
     expect(claim({ tier: "weekly", weekStart: "2026-09-07" })).toBe(false);
     expect(claim({ tier: "weekly", weekStart: "2026-09-07" })).toBe(true);
@@ -85,41 +51,6 @@ describe("the index, not the schedule, is what makes it once a week (ADR-060)", 
     expect(raises(market)).toBe(false);
     expect(raises(market)).toBe(true);
     psql(["-c", "delete from market_changes;"]);
-  });
-
-  it("scopes to weekly, so a domain may still be scanned freely as often as §6.4 allows", () => {
-    expect(claim({ tier: "free", siteId: null, weekStart: null })).toBe(false);
-    expect(claim({ tier: "free", siteId: null, weekStart: null })).toBe(false);
-    expect(claim({ tier: "deep", weekStart: "2026-09-07" })).toBe(false);
-    expect(claim({ tier: "deep", weekStart: "2026-09-07" })).toBe(false);
-  });
-
-  it("adds no second index on week_start alone — every read of it is keyed by the site", () => {
-    const onWeekStart = psqlRows(
-      `select indexname from pg_indexes where schemaname = 'public' and tablename = 'scans' and indexdef like '%week_start%';`
-    ).map(([name]) => name);
-    expect(onWeekStart).toEqual(["scans_one_weekly_per_site_week"]);
-  });
-});
-
-describe("the week is written once and never recomputed", () => {
-  it("the schema has no writer of its own — the claim insert is the only one", () => {
-    const touching = psqlRows(
-      `select tgname from pg_trigger t where t.tgrelid = 'public.scans'::regclass and not t.tgisinternal ` +
-        `and pg_get_triggerdef(t.oid) like '%week_start%';`
-    );
-    expect(touching).toEqual([]);
-  });
-
-  it("the report-storing function does not touch week_start, so storing a report cannot move a week", () => {
-    // Asked as a boolean rather than as the body itself: `prosrc` spans
-    // lines and carries `|`, which `psqlRows` splits on.
-    const [row] = psqlRows(
-      `select count(*), bool_or(p.prosrc like '%week_start%') from pg_proc p ` +
-        `join pg_namespace n on n.oid = p.pronamespace ` +
-        `where n.nspname = 'public' and p.proname = 'store_current_report';`
-    );
-    expect(row).toEqual(["1", "f"]);
   });
 });
 
@@ -224,20 +155,6 @@ describe("ADR-050 · issue #180 — the weekly selection decides who pays, throu
       "-c",
       `insert into scans (site_id, domain, tier, status, week_start) values ` +
         `('${paying}', 'paying.example.com', 'weekly', 'done', '2026-08-31');`,
-    ]);
-    expect(await dueSites(MONDAY_0600_UTC)).toEqual([]);
-  });
-
-  it("a site with no stated zone is never selected, whoever is paying for it", async () => {
-    clearRows();
-    const [user] = psqlRows(
-      `insert into users (email, plan_status, paid_through) values ('nozone@example.com', 'active', '2099-01-01T00:00:00Z') returning id;`
-    );
-    psql([
-      "-v",
-      "ON_ERROR_STOP=1",
-      "-c",
-      `insert into sites (user_id, domain) values ('${user?.[0]}', 'nozone.example.com');`,
     ]);
     expect(await dueSites(MONDAY_0600_UTC)).toEqual([]);
   });

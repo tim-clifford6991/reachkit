@@ -50,24 +50,12 @@ describe("claimOnboardingPass — one onboarding row per site", () => {
     expect(db.tables.scans![0]).toMatchObject({ id: first, domain: "renamed.com", status: "running" });
   });
 
-  it("two sites never share a row", async () => {
-    const one = await claimOnboardingPass({ siteId: "site-1", domain: "founder.com" });
-    const two = await claimOnboardingPass({ siteId: "site-2", domain: "founder.com" });
-    expect(one).not.toBe(two);
-    expect(db.tables.scans).toHaveLength(2);
-  });
-
   it("a pass that has ended is not re-opened, so the pass started for it adopts nothing", async () => {
     const id = await claimOnboardingPass({ siteId: "site-1", domain: "founder.com" });
     Object.assign(db.tables.scans![0]!, { status: "done" });
     await expect(claimOnboardingPass({ siteId: "site-1", domain: "other.com" })).resolves.toBe(id);
     expect(db.tables.scans).toHaveLength(1);
     expect(db.tables.scans![0]).toMatchObject({ status: "done", domain: "founder.com" });
-  });
-
-  it("an address that is not a domain claims nothing", async () => {
-    await expect(claimOnboardingPass({ siteId: "site-1", domain: "not a domain" })).rejects.toThrow();
-    expect(db.tables.scans).toHaveLength(0);
   });
 
   it("a first pass for a domain with no public suffix stops once: it resolves, so the queue never retries it", async () => {

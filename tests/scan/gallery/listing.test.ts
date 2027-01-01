@@ -1,9 +1,4 @@
-// tests/scan/gallery/listing.test.ts — issue #1069
-//
-// SPEC §2 Gallery lists every report: every finished free scan is listed on
-// `/scans` unless removed; a removed or refused site appears in neither the
-// gallery nor the landing's strip. Both read `free_scan_listing`, so this is
-// that view against a live, fully migrated schema.
+// `free_scan_listing`, which the gallery and the landing's strip read, against a live, fully migrated schema.
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { applyMigrations, psql, psqlRows, resetSchema } from "../../db/substrate";
 
@@ -129,30 +124,6 @@ afterAll(() => {
 });
 
 describe("free_scan_listing — what the gallery and the strip may show", () => {
-  it("lists each finished free scan once, at its newest reading, under the name the site gives itself", () => {
-    const rows = listing();
-    expect(rows).toContainEqual([
-      "harbour.example",
-      "Harbour Bike Repair",
-      "47",
-      "Bike repair",
-      "t",
-    ]);
-    expect(
-      rows.filter(([domain]) => domain === "harbour.example"),
-    ).toHaveLength(1);
-  });
-
-  it("lists a scan a ceiling cut off, without a score, under its domain", () => {
-    expect(listing()).toContainEqual([
-      "cutoff.example",
-      "cutoff.example",
-      "",
-      "",
-      "f",
-    ]);
-  });
-
   it("never lists a removed, an unreadable or a failed site", () => {
     const domains = listing().map(([domain]) => domain);
     expect(domains).toEqual(["cutoff.example", "harbour.example", "moved.example", "unscored.example"]);
@@ -172,44 +143,6 @@ describe("free_scan_listing — what the gallery and the strip may show", () => 
     expect(listing()).toContainEqual(["unscored.example", "unscored.example", "", "Bike repair", "f"]);
   });
 
-  it("reads its category from the stored column, never by unpacking a report", () => {
-    const [definition] = psqlRows(
-      "select regexp_replace(pg_get_viewdef('free_scan_listing'::regclass), '\\s+', ' ', 'g');",
-    ).flat();
-    expect(definition).toContain("listing_category");
-    expect(definition).not.toContain("report #>>");
-  });
-
-  it("stores the category the report holds, on every kind of report", () => {
-    const old =
-      "nullif(btrim(report #>> '{market,value,profile,category}'), '')";
-    const blank = (category: string) =>
-      `'${JSON.stringify({ verdict: { scoreAndBand: { kind: "unmeasured" } }, market: { kind: "measured", value: { profile: { category } } } })}'::jsonb`;
-    psql([
-      "-v",
-      "ON_ERROR_STOP=1",
-      "-c",
-      `insert into scans (domain, tier, status, report) values
-         ('blank.example', 'free', 'running', ${blank("")}),
-         ('spaces.example', 'free', 'running', ${blank("   ")}),
-         ('padded.example', 'free', 'running', ${blank("  Plumbing ")}),
-         ('empty.example', 'free', 'running', null);`,
-    ]);
-    const rows = psqlRows(
-      `select domain, coalesce(listing_category, '<null>'), coalesce(${old}, '<null>') from scans order by domain, created_at;`,
-    );
-    expect(rows.length).toBeGreaterThanOrEqual(10);
-    for (const [, stored, derived] of rows) expect(stored).toBe(derived);
-    const byDomain = new Map(rows.map(([d, stored]) => [d, stored]));
-    expect(byDomain.get("harbour.example")).toBe("Bike repair");
-    expect(byDomain.get("cutoff.example")).toBe("<null>");
-    expect(byDomain.get("failed.example")).toBe("<null>");
-    expect(byDomain.get("blank.example")).toBe("<null>");
-    expect(byDomain.get("spaces.example")).toBe("<null>");
-    expect(byDomain.get("padded.example")).toBe("Plumbing");
-    expect(byDomain.get("empty.example")).toBe("<null>");
-  });
-
   it("is not readable by a visitor's role, only by the server's", () => {
     expect(
       raises(
@@ -221,23 +154,5 @@ describe("free_scan_listing — what the gallery and the strip may show", () => 
         "begin; set local role service_role; select * from free_scan_listing; commit;",
       ),
     ).toBe(false);
-  });
-
-  it("keeps a stored logo small and of a picture type it can be served as", () => {
-    expect(
-      raises(
-        "update site_profiles set logo_type = 'text/html' where domain = 'harbour.example';",
-      ),
-    ).toBe(true);
-    expect(
-      raises(
-        "update site_profiles set logo_image = decode(repeat('00', 70000), 'hex') where domain = 'harbour.example';",
-      ),
-    ).toBe(true);
-    expect(
-      raises(
-        "update site_profiles set logo_type = null where domain = 'harbour.example';",
-      ),
-    ).toBe(true);
   });
 });

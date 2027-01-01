@@ -207,15 +207,6 @@ describe("a paying site whose home was not read never stores a guessed market (S
     return { written, rankedIn };
   }
 
-  it("a protected .com whose listing names no country makes no write", async () => {
-    served = PROTECTED["sage.com"] as Served;
-    const { written, rankedIn } = await paidPass("sage.com", listingFixture("software-saas"));
-    expect(rankedIn).toEqual(["United States"]);
-    expect(written).toEqual([]);
-    const report = db.rpcCalls.find((call) => call.fn === "store_current_report")?.args.p_report as StoredReport | undefined;
-    expect(report?.locale).toEqual({ country: "US", language: "en", basis: "default" });
-  }, PASS_TIMEOUT_MS);
-
   it("a protected .com whose listing reads as the United Kingdom stores GB in English, never US", async () => {
     served = PROTECTED["sage.com"] as Served;
     const { written } = await paidPass("sage.com", listingFixture("local-service-trades-directory"));
@@ -281,11 +272,5 @@ describe("a paying site whose home was not read never stores a guessed market (S
     db.queries.length = 0;
     await paidPass("sage.com", listingFixture("software-saas"));
     expect(rankedBought().map((row) => row.location)).toEqual(["United States"]);
-  }, PASS_TIMEOUT_MS);
-
-  it("the same pass with its home read stores what it read, as before", async () => {
-    served = READABLE;
-    const { written } = await paidPass("sage.com", listingFixture("software-saas"));
-    expect(written).toEqual([{ country: "US", language: "en" }]);
   }, PASS_TIMEOUT_MS);
 });

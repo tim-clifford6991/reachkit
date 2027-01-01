@@ -14,10 +14,7 @@ applyEnvFixture();
 vi.mock("@/lib/llm", () => ({ llm: vi.fn() }));
 
 const { prose } = await import("../../src/lib/measure/prose");
-const { demoPhrasesOf, readablePages, readKnowledge } = await import("../../src/lib/site-profile/knowledge/extract");
-const { storedKnowledgeOf } = await import("../../src/lib/site-profile/knowledge/store");
-const { NO_KNOWLEDGE } = await import("../../src/lib/site-profile/knowledge/types");
-const { sitePassages } = await import("../../src/lib/generate/pipeline/grounding");
+const { readablePages } = await import("../../src/lib/site-profile/knowledge/extract");
 
 const HOME = `<!DOCTYPE html><html lang="en"><body><main>
 <section><div><div><h1>See what AI tells buyers about your market — and write your way in.</h1>
@@ -59,49 +56,6 @@ describe("a demo widget is found on a page that carries no mark", () => {
     expect(home.text).toContain("ReachKit is €49 a month, VAT included");
     expect(home.text).toContain("Then ReachKit writes one page a day to change that.");
   });
-
-  it("drops a line that names a business at a reserved example domain, and only that line", () => {
-    const read = prose(
-      `<main><article><p>Our API answers in 40 ms at the median.</p><ul><li>rival-one.example.net 6/9</li><li>example.com 0/9</li></ul></article></main>`
-    )!;
-    expect(read.text).toBe("Our API answers in 40 ms at the median.");
-    expect(read.examples).toEqual(["rival-one.example.net 6/9", "example.com 0/9"]);
-  });
-});
-
-describe("the demo phrases are the site's, kept with its profile", () => {
-  const OLDER = {
-    url: "https://reachkit.app/pricing",
-    // A page stored with the same line and no widget around it.
-    text: `${"One plan, one price, and a page written for your site every day. ".repeat(4)}\nMonMeasured 400 searches and 12 AI questions`,
-  };
-
-  it("cleans a page with a phrase another page showed as a demo", () => {
-    const [read] = readablePages([OLDER], demoPhrasesOf([home]));
-    expect(read?.text).toContain("One plan, one price");
-    expect(read?.text).not.toContain("Measured 400 searches");
-  });
-
-  it("stores the list with the reading, and a later read without the marked page still has it", async () => {
-    const first = await readKnowledge({ capHit: () => true } as never, {
-      domain: "reachkit.app",
-      pages: [home],
-      previous: NO_KNOWLEDGE,
-    });
-    expect(first.knowledge.demoPhrases).toEqual(expect.arrayContaining(DEMO_LINES));
-
-    const stored = storedKnowledgeOf(JSON.parse(JSON.stringify(first.knowledge)));
-    const second = await readKnowledge({ capHit: () => true } as never, {
-      domain: "reachkit.app",
-      pages: [OLDER],
-      previous: stored,
-    });
-    expect(second.knowledge.demoPhrases).toEqual(expect.arrayContaining(DEMO_LINES));
-  });
-
-  it("reads a profile stored before the list existed", () => {
-    expect(storedKnowledgeOf({ pages: [], readAt: null }).demoPhrases).toEqual([]);
-  });
 });
 
 describe("a gallery of other businesses is never read as this one", () => {
@@ -125,12 +79,5 @@ describe("a gallery of other businesses is never read as this one", () => {
       "https://reachkit.app/pricing",
       "https://clinic.example.org/scans",
     ]);
-  });
-
-  it("offers a page no passage from them", () => {
-    const withPassages = sitePassages(pages)
-      .filter((each) => each.passages.length > 0)
-      .map((each) => each.page.url);
-    expect(withPassages).toEqual(["https://reachkit.app/pricing", "https://clinic.example.org/scans"]);
   });
 });

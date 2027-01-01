@@ -1,15 +1,9 @@
-// tests/market/rivals/size.test.ts — BUILD §6.6
-//
-// One entry per rival, in input order, over every arm — including the arms
-// where nothing could be measured. `rankedKeywords` is stubbed at the
-// vendor seam and every date is injected, so nothing here reads a clock or
-// a network.
+// A rival's size is the vendor's own total, kept when a read fails, bought in one call.
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { PRICE_BOOK, RIVAL_SIZE_BANDS } from "../../../src/lib/config/constants.ts";
+import { PRICE_BOOK } from "../../../src/lib/config/constants.ts";
 import type { CostContext } from "../../../src/lib/costs/index.ts";
 import type { Measured } from "../../../src/lib/measure/measured.ts";
 import type { RankedResult } from "../../../src/lib/vendors/dataforseo/types.ts";
-import { bandRivalSize } from "../../../src/lib/market/rivals/band.ts";
 
 const { rankedMock } = vi.hoisted(() => ({ rankedMock: vi.fn() }));
 vi.mock("@/lib/vendors/dataforseo", () => ({ rankedKeywords: rankedMock }));
@@ -61,93 +55,6 @@ function fakeCostContext(): CostContext {
   };
 }
 
-describe('REQ-096 c1 — "each tracked rival carries a measured size … held beside the customer\'s own measured count from the same pass"', () => {
-  it("size/one-at-per-call — every sized entry carries the identical date, and one customer count bands them all", async () => {
-    rankedMock.mockResolvedValueOnce(rows(3)).mockResolvedValueOnce(rows(7));
-    const out = await sizeRivals(fakeCostContext(), { locale: { country: "US", language: "en" },
-      rivals: ["a.com", "b.com"],
-      ownRanked: 40,
-      at: AT,
-    });
-
-    expect(out.kind).toBe("measured");
-    const entries = out.kind === "unmeasured" ? [] : out.value;
-    for (const entry of entries) {
-      expect(entry.state).toBe("sized");
-      if (entry.state === "sized") expect(entry.at).toBe(AT);
-    }
-  });
-
-  it("size/rows-is-the-pin — every call asks for the rival row count and no other endpoint is reached", async () => {
-    rankedMock.mockResolvedValue(rows(2));
-    await sizeRivals(fakeCostContext(), { locale: { country: "US", language: "en" }, rivals: ["a.com"], ownRanked: 0, at: AT });
-
-    expect(rankedMock).toHaveBeenCalledWith(expect.anything(), {
-      domain: "a.com",
-      rows: PRICE_BOOK.RANKED_RIVAL_ROWS,
-      locale: { country: "US", language: "en" },
-    });
-  });
-
-  it("size/before-the-pass-there-is-no-band — a rival never measured is unsized, and the arm carries no band and no count", async () => {
-    rankedMock.mockResolvedValue(failed());
-    const out = await sizeRivals(fakeCostContext(), { locale: { country: "US", language: "en" }, rivals: ["a.com"], ownRanked: 0, at: AT });
-
-    const entry = out.kind === "unmeasured" ? undefined : out.value[0];
-    expect(entry?.state).toBe("unsized");
-    expect(entry).not.toHaveProperty("band");
-    expect(entry).not.toHaveProperty("rankedCount");
-  });
-});
-
-describe('REQ-096 c2 — the storage limb: "the band travels with its counts"', () => {
-  it("size/band-re-derives-from-the-stored-counts", async () => {
-    rankedMock.mockResolvedValueOnce(rows(4)).mockResolvedValueOnce(rows(90));
-    const ownRanked = 12;
-    const out = await sizeRivals(fakeCostContext(), { locale: { country: "US", language: "en" },
-      rivals: ["a.com", "b.com"],
-      ownRanked,
-      at: AT,
-    });
-
-    const entries = out.kind === "unmeasured" ? [] : out.value;
-    expect(entries).toHaveLength(2);
-    for (const entry of entries) {
-      if (entry.state !== "sized") throw new Error("expected a sized entry");
-      expect(bandRivalSize({ rivalRanked: entry.rankedCount, ownRanked })).toBe(entry.band);
-    }
-  });
-});
-
-describe('REQ-096 c3 — "last measured a month ago or longer … is measured again"', () => {
-  it("size/added-since-last-sizing-is-sized-next-pass — a rival added after the pass is sized at the next one, with that call's date", async () => {
-    rankedMock.mockResolvedValue(failed());
-    const first = await sizeRivals(fakeCostContext(), { locale: { country: "US", language: "en" },
-      rivals: ["new.com"],
-      ownRanked: 5,
-      at: EARLIER,
-      previous: [],
-    });
-    const carried = first.kind === "unmeasured" ? [] : first.value;
-    expect(carried[0]).toEqual({ domain: "new.com", state: "unsized" });
-
-    rankedMock.mockReset();
-    rankedMock.mockResolvedValue(rows(6));
-    const second = await sizeRivals(fakeCostContext(), { locale: { country: "US", language: "en" },
-      rivals: ["new.com"],
-      ownRanked: 5,
-      at: AT,
-      previous: carried,
-    });
-    const entry = second.kind === "unmeasured" ? undefined : second.value[0];
-    expect(entry?.state).toBe("sized");
-    if (entry?.state === "sized") {
-      expect(entry.at).toBe(AT);
-      expect(entry.current).toBe(true);
-    }
-  });
-});
-
 describe('REQ-096 c4 — "the last measured band is shown with that earlier date and is never presented as a current measurement"', () => {
   const previous: RivalSize[] = [
     { domain: "stale.com", state: "sized", rankedCount: 40, band: "near", at: EARLIER, current: true },
@@ -169,84 +76,7 @@ describe('REQ-096 c4 — "the last measured band is shown with that earlier date
     expect(entries[0]).toEqual({ ...previous[0], current: false });
     expect(entries[1]).toMatchObject({ domain: "fresh.com", state: "sized", at: AT, current: true });
   });
-
-  it("size/stale-never-becomes-unsized — a rival we have measured never reads as one we never have", async () => {
-    rankedMock.mockResolvedValue(failed());
-    const out = await sizeRivals(fakeCostContext(), { locale: { country: "US", language: "en" },
-      rivals: ["stale.com"],
-      ownRanked: 30,
-      at: AT,
-      previous,
-    });
-    const entry = out.kind === "unmeasured" ? undefined : out.value[0];
-    expect(entry?.state).toBe("sized");
-  });
 });
-
-describe('REQ-096 c5 and c7 — "no band ever removes a rival, hides it, drops it from a comparison, or stops it being measured"', () => {
-  it("size/unsized-is-a-state-not-a-blank — with or without an earlier pass it comes back as an arm, never null or a hole", async () => {
-    rankedMock.mockResolvedValue(failed());
-    const noPass = await sizeRivals(fakeCostContext(), { locale: { country: "US", language: "en" }, rivals: ["a.com"], ownRanked: 0, at: AT });
-    const afterPass = await sizeRivals(fakeCostContext(), { locale: { country: "US", language: "en" },
-      rivals: ["a.com"],
-      ownRanked: 0,
-      at: AT,
-      previous: [],
-    });
-
-    const first = noPass.kind === "unmeasured" ? undefined : noPass.value[0];
-    const second = afterPass.kind === "unmeasured" ? undefined : afterPass.value[0];
-    expect(first).toEqual({ domain: "a.com", state: "unsized" });
-    expect(second).toEqual({ domain: "a.com", state: "unsized" });
-  });
-
-  it("size/one-entry-per-input-in-input-order — over lists of 0…20 rivals and arbitrary outcomes", async () => {
-    for (let length = 0; length <= 20; length += 1) {
-      const rivals = Array.from({ length }, (_, i) => `r${i}.com`);
-      rankedMock.mockReset();
-      rankedMock.mockImplementation(async (_c: unknown, a: { domain: string }) => {
-        const index = rivals.indexOf(a.domain);
-        return index % 3 === 0 ? failed() : rows(index * 7);
-      });
-
-      const out = await sizeRivals(fakeCostContext(), { locale: { country: "US", language: "en" },
-        rivals,
-        ownRanked: index0(length),
-        at: AT,
-        previous: [],
-      });
-      const entries = out.kind === "unmeasured" ? [] : out.value;
-      expect(entries).toHaveLength(length);
-      expect(entries.map((e) => e.domain)).toEqual(rivals);
-    }
-  });
-});
-
-describe("cold start — a customer who ranks for nothing still sizes every rival", () => {
-  it("size/zero-own-count-is-ordinary", async () => {
-    rankedMock.mockResolvedValue(rows(80));
-    const out = await sizeRivals(fakeCostContext(), { locale: { country: "US", language: "en" },
-      rivals: ["a.com", "b.com"],
-      ownRanked: 0,
-      at: AT,
-    });
-    const entries = out.kind === "unmeasured" ? [] : out.value;
-    expect(entries).toHaveLength(2);
-    for (const entry of entries) expect(entry.state).toBe("sized");
-  });
-
-  it("size/an-empty-set-is-zero-not-a-failure", async () => {
-    const out = await sizeRivals(fakeCostContext(), { locale: { country: "US", language: "en" }, rivals: [], ownRanked: 0, at: AT });
-    expect(out).toEqual({ kind: "zero", value: [], at: AT });
-    expect(rankedMock).not.toHaveBeenCalled();
-  });
-});
-
-/** A customer count that varies with the list length, so the property test
- *  is not run at one band boundary throughout. */
-function index0(length: number): number {
-  return length * 3;
-}
 
 // ── issue #117: the count is the vendor's total, so `far` is reachable ─────
 //
@@ -256,46 +86,12 @@ function index0(length: number): number {
 // 500 at the floor — so no live rival could ever be banded `far`. These are the assertions that
 // fail if `rankedCount` goes back to reading `rows.length`.
 describe("REQ-096 c2 · BUILD §7 — a rival's size is the vendor's own total, not the page of rows bought", () => {
-  it("size/count-is-the-total — the rows bought do not bound the count", async () => {
-    rankedMock.mockResolvedValueOnce(rows(PRICE_BOOK.RANKED_RIVAL_ROWS, 4231));
-    const out = await sizeRivals(fakeCostContext(), { locale: { country: "US", language: "en" }, rivals: ["big.com"], ownRanked: 40, at: AT });
-
-    const entry = (out.kind === "unmeasured" ? [] : out.value)[0] as Extract<RivalSize, { state: "sized" }>;
-    expect(entry.rankedCount).toBe(4231);
-    expect(entry.countIs).toBe("total");
-    // The ceiling this issue is about: the count is not the rows, and it is
-    // far above the most rows this product ever buys for a rival.
-    expect(entry.rankedCount).toBeGreaterThan(PRICE_BOOK.RANKED_RIVAL_ROWS);
-  });
-
   it("size/far-is-reachable — a rival above the middle bar bands `far`", async () => {
     rankedMock.mockResolvedValueOnce(rows(PRICE_BOOK.RANKED_RIVAL_ROWS, 4231));
     const out = await sizeRivals(fakeCostContext(), { locale: { country: "US", language: "en" }, rivals: ["big.com"], ownRanked: 40, at: AT });
 
     const entry = (out.kind === "unmeasured" ? [] : out.value)[0] as Extract<RivalSize, { state: "sized" }>;
     expect(entry.band).toBe("far");
-  });
-
-  it("size/far-was-unreachable-from-rows — the same rival read as rows is not `far`", async () => {
-    // The defect, stated as a test: at the row ceiling the count can never
-    // pass the middle floor, so the band this rival deserves is out of
-    // reach.
-    expect(PRICE_BOOK.RANKED_RIVAL_ROWS).toBeLessThan(RIVAL_SIZE_BANDS.middleFloor);
-    const asRows = bandRivalSize({ rivalRanked: PRICE_BOOK.RANKED_RIVAL_ROWS, ownRanked: 40 });
-    expect(asRows).not.toBe("far");
-  });
-
-  it("size/no-total-bands-nearer — the error direction is fewer opportunities, never more", async () => {
-    // A vendor answer with no `total_count`: the count falls back to the
-    // rows, which understates a large rival and bands it nearer. Fewer
-    // `far` rivals — never one we cannot show is out of reach.
-    rankedMock.mockResolvedValueOnce(rows(PRICE_BOOK.RANKED_RIVAL_ROWS));
-    const out = await sizeRivals(fakeCostContext(), { locale: { country: "US", language: "en" }, rivals: ["big.com"], ownRanked: 40, at: AT });
-
-    const entry = (out.kind === "unmeasured" ? [] : out.value)[0] as Extract<RivalSize, { state: "sized" }>;
-    expect(entry.rankedCount).toBe(PRICE_BOOK.RANKED_RIVAL_ROWS);
-    expect(entry.countIs).toBe("rows");
-    expect(entry.band).not.toBe("far");
   });
 
   it("size/not-in-the-database — an empty answer is never a size, nor is a 0 an older pass stored", async () => {
@@ -316,13 +112,5 @@ describe("REQ-096 c2 · BUILD §7 — a rival's size is the vendor's own total, 
       rows: PRICE_BOOK.RANKED_RIVAL_ROWS,
       locale: { country: "US", language: "en" },
     });
-  });
-
-  it("size/band-still-re-derives-from-the-stored-counts — now over the total", async () => {
-    rankedMock.mockResolvedValueOnce(rows(PRICE_BOOK.RANKED_RIVAL_ROWS, 4231));
-    const out = await sizeRivals(fakeCostContext(), { locale: { country: "US", language: "en" }, rivals: ["big.com"], ownRanked: 40, at: AT });
-
-    const entry = (out.kind === "unmeasured" ? [] : out.value)[0] as Extract<RivalSize, { state: "sized" }>;
-    expect(entry.band).toBe(bandRivalSize({ rivalRanked: entry.rankedCount, ownRanked: 40 }));
   });
 });

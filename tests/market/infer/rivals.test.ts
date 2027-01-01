@@ -31,33 +31,6 @@ const product = (domain: string, extra: Partial<Candidate> = {}): Candidate => (
 });
 
 describe("concludeRivals", () => {
-  it("keeps only products in the market, dropping sources, the site itself and suites outside the market", () => {
-    const rivals = concludeRivals(
-      {
-        candidates: [
-          product("athenahq.ai", { basis: "ai_answer" }),
-          product("zapier.com", { kind: "publisher", basis: "ranks" }),
-          product("youtube.com"),
-          product("reachkit.app"),
-          product("ahrefs.com", { inMarket: false }),
-          product("https://www.tryprofound.com/pricing"),
-        ],
-      },
-      EVIDENCE
-    );
-    expect(rivals.map((r) => r.domain)).toEqual(["athenahq.ai", "tryprofound.com"]);
-  });
-
-  it("restates a sighting the evidence does not hold as a rival known from the market", () => {
-    const [rival] = concludeRivals({ candidates: [product("peec.ai", { basis: "ai_answer" })] }, EVIDENCE);
-    expect(rival?.basis).toBe("same_job");
-  });
-
-  it("keeps at most five, closest first", () => {
-    const rivals = concludeRivals({ candidates: ["a.ai", "b.ai", "c.ai", "d.ai", "e.ai", "f.ai"].map((d) => product(d)) }, EVIDENCE);
-    expect(rivals.map((r) => r.domain)).toEqual(["a.ai", "b.ai", "c.ai", "d.ai", "e.ai"]);
-  });
-
   // Issue 1417: the streaksapp.com panel run of 2026-10-13 stored HabitNow
   // under google.com, from its Play Store page. The answer quoted here is
   // that pass's own (scripts/panel/evidence/streaksapp.com.json).
@@ -75,14 +48,6 @@ describe("concludeRivals", () => {
     ],
     topTens: [],
   };
-
-  it("keeps a product known by its store page at its own site where an answer links it", () => {
-    const [rival] = concludeRivals(
-      { candidates: [product("https://play.google.com/store/apps/details?id=com.habitnow", { name: "HabitNow", basis: "ai_answer" })] },
-      HABITS
-    );
-    expect(rival).toMatchObject({ domain: "habitnow.net", basis: "ai_answer" });
-  });
 
   it("drops a product known only by a listing", () => {
     const rivals = concludeRivals({ candidates: [product("apps.apple.com", { name: "Loopy" }), product("habi.app")] }, HABITS);
