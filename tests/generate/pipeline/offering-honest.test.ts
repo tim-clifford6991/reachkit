@@ -8,8 +8,7 @@ import { packToday, unsupported } from "../../../src/lib/fact-changes/correct";
 import { batteryBasis } from "../../../src/lib/generate/pipeline/battery";
 import { forItsBuyers } from "../../../src/lib/generate/pipeline/buyers";
 import { layoutPage } from "../../../src/lib/generate/pipeline/compose";
-import { titleOf, titleRuleFor, unclaimedSuperlatives } from "../../../src/lib/generate/pipeline/title";
-import { titleFaults } from "../../../src/lib/generate/rules/title";
+import { titleOf, unclaimedSuperlatives } from "../../../src/lib/generate/pipeline/title";
 import { buildPack } from "../../../src/lib/generate/pipeline/pack";
 import { AT, opportunity, pack, report, siteInputs } from "../fixtures";
 import type { PageParts } from "../../../src/lib/generate/pipeline/write";
@@ -43,8 +42,6 @@ describe("an offering page claims no superlative its own pages do not state", ()
     expect(body.heading).toBe(body.title);
     expect(body.description).not.toMatch(/\bbest\b/i);
     expect(body.description).toMatch(/^The dentist in Portland/);
-    // The title check reads the search without the word too, so it does not stop the title.
-    expect(titleFaults(body.title, titleRuleFor(offeringPack("offering"), { description: body.description }))).not.toContain("term");
   });
 
   it("keeps it where the business's own pages say it", () => {

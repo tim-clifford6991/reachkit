@@ -109,7 +109,6 @@ export const EN: LanguagePack = {
     free: "free",
     serial: "episode|ep|issue|volume|vol|chapter|season|part",
     banned: TITLE.banned,
-    news: ["breaking", "just released", "just announced", "new", "latest", "now", "this week"],
     tropes: ["(?:unleash|elevat|navigat|demystif)(?:e[sd]?|ing|y|ies|ied|ying)?", "why .+ matters?", "in today['’]s"],
     double: "how to [^:(]*? (?:and|&)",
   },

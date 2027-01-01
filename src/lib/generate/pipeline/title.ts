@@ -4,19 +4,18 @@ import { SHAPES } from "@/lib/locale/language";
 import { brandOf } from "@/lib/market/questions/select";
 import { namedRivals } from "../rules/rivals";
 import { figuresOf as figuresIn } from "../rules/figures";
-import { asksQuestion, countedIn, figuresHeld, figureUnowned, names, undated, withoutSerials, type TitleRuleInputs } from "../rules/title";
+import { figuresHeld, figureUnowned, names, undated, withoutSerials, type TitleRuleInputs } from "../rules/title";
 import { undatedTimely } from "./claims";
 import { packStatements, type ContextPack } from "./pack";
 import { comparisonTable } from "./table";
 import { templateOf } from "../templates";
 import { ownCased, pageTitle } from "@/lib/presentation/page-title";
 
-/** The market as the pack carries it (`sites.market`), read defensively: `searchTerm` and `area`
- * are absent on a market concluded before they were built. */
+/** The market as the pack carries it (`sites.market`), read defensively: `searchTerm` is absent on a market concluded
+ *  before it was built. */
 interface PackMarket {
   searchTerm?: unknown;
   rivals?: unknown;
-  area?: { place?: { name?: unknown; region?: unknown } | null } | null;
 }
 
 const text = (value: unknown): string[] => (typeof value === "string" && value.trim() !== "" ? [value.trim()] : []);
@@ -83,26 +82,11 @@ export function titleRuleFor(pack: ContextPack, page: TitledPage): TitleRuleInpu
   const ownPassages = (domain: string): string => pack.claims.filter((claim) => claim.product === domain).map((claim) => claim.passage).join("\n");
   const rivalOwners = namedRivals(pack.business.rivals ?? [], pack.business.market).map((rival) => ({ names: [...text(rival.name), brandOf(rival.domain)].filter((name) => name.length > 2), holds: ownPassages(rival.domain) }));
   const pageCounts = [...counts.values(), ...listed, pack.questions.length, options ?? 0].filter((count) => count > 1).join(" ");
-  // A count leads a title only as the top results' titles do, two of their first five, and only as the page's steps or numbered items.
-  const serp = [...new Set(pack.claims.filter((claim) => claim.kind === "top_result").map((claim) => claim.title))].slice(0, 5);
-  const sectionCounts = serp.filter((title) => countedIn(title) !== null).length >= 2 ? [counts.get("steps") ?? 0, ...listed] : [];
   const evidence = [...evidenceOf(pack), ...pack.target.searches].join("\n");
   const rule: TitleRuleInputs = {
-    type: pack.type,
     searches: pack.target.searches,
-    terms: [...new Set([...searches, pack.target.question].map(undated))],
-    follow: pack.questions,
-    asks: (searches.length === 0 ? [pack.target.question] : searches).some((search) => asksQuestion(search, language)),
-    // A rival's name is a title's detail only on the page that compares
-    // them: anywhere else it is a claim about a rival the title cannot bear out.
-    rivals: pack.type === "listicle" ? [...new Set([...named, ...domains])].filter((name) => name.length > 2) : [],
-    places: [...text(market.area?.place?.name), ...text(market.area?.place?.region)],
-    holds: `${evidence}\n${pageCounts}`,
-    titles: pack.pages.flatMap((each) => text(each.title)),
     description: page.description,
     ...(pack.locale === undefined ? {} : { language }),
-    ...(pack.hot === true ? { hot: true as const } : {}),
-    ...(options === undefined ? { counts: sectionCounts.filter((count) => count > 1) } : { options }),
     ...(compares && business.length > 0 ? { business } : {}),
     owners: { rivals: rivalOwners, business: { names: business, holds: [...pack.facts.map((fact) => fact.passage), ...packStatements(pack), ownPassages(pack.business.domain)].join("\n") }, page: pageCounts },
   };

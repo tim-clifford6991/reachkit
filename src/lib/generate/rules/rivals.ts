@@ -1,68 +1,116 @@
-// BUILD §8 hard rule 6: no rival metric invented, and every rival claim links, in the same sentence, a page one of
-// the page's facts was read from. A sentence, not a paragraph, so one sourced figure never covers its neighbours.
+// BUILD §8 hard rule 6: no rival metric invented. A rival's figure links, in the same sentence, a page one of the page's
+// facts was read from: without the link it is a warning where a source of that rival holds it, and a stop where none does.
 import { hostOf } from "@/lib/host";
 import { escapeRegExp } from "@/lib/regexp";
 import { namesBrand } from "./brand";
 import type { MarketFactRead } from "./brief";
+import { heldBy, isStatedFigure, statedFigures } from "./figures";
 import { urlKey } from "../links/select";
 import { PRICE_RE } from "../price";
 import { sentencesOf } from "./text";
 import type { RuleFailure } from "./types";
 
-/** A numeral a reader would meet as a figure: digits, optionally with
- *  grouping separators, a decimal part, a percent sign or a currency
- *  symbol. A bare year is still a figure — "raised $4M in 2019" states two
- *  things about a rival and both want a source. */
-const FIGURE_RE = /[$€£]?\d[\d,.]*\s*%?/g;
+/** A page a rival's figure may be held by: its words, and the products its research names it for. */
+export interface RivalSource {
+  url: string;
+  text: string;
+  of?: readonly (string | undefined)[];
+}
 
-const CURRENCIES = new Set(Intl.supportedValuesOf?.("currency") ?? []);
-/** The letters that make the number after them a figure: any currency's code ("SEK199"), a short form of one, a financial year, a multiple. */
-const counts = (letters: string): boolean => CURRENCIES.has(letters.toUpperCase()) || /^(?:euros?|rs|kr|fy|x)$/i.test(letters);
-const SOLD_AFTER_RE = /^\s?(?:[$€£¥]|(?:euros?|percent|prozent)(?!\p{L}))/iu;
+/** The pages the brief was handed that are not the business's own. */
+export function outsideSources(a: { sources?: readonly RivalSource[] | undefined; marketFacts?: readonly MarketFactRead[] | undefined; domain?: string | undefined }): RivalSource[] {
+  const own = a.domain === undefined ? null : hostOf(a.domain);
+  const facts = (a.marketFacts ?? []).map((fact) => ({ url: fact.url, text: fact.passage, of: [fact.product, fact.about] }));
+  return [...facts, ...(a.sources ?? [])].filter((source) => own === null || !sameHost(source.url, own));
+}
 
-/** The first figure a sentence states. A short plain number joined to the letters before it is a name's ("B2B", "Web3"). */
-function firstFigure(sentence: string): string | null {
-  for (const match of sentence.matchAll(FIGURE_RE)) {
-    const figure = match[0].trim(), after = sentence.slice(match.index + figure.length);
-    const joined = /^\d{1,3}[.,]*$/.test(figure) ? /\p{L}+$/u.exec(sentence.slice(0, match.index))?.[0] : undefined;
-    if (joined === undefined || counts(joined) || SOLD_AFTER_RE.test(after) || CURRENCIES.has(/^\s?([A-Z]{3})(?!\p{L})/u.exec(after)?.[1] ?? "")) return figure;
+/** What `rival_claim` reads beside the page. `factPages`: the pages the page's facts were read from; absent on a page
+ *  written before the research step, where any link sources a figure. `sources`: what may hold one (`outsideSources`). */
+export interface RivalReading {
+  rivals: readonly string[];
+  factPages?: readonly string[] | undefined;
+  sources?: readonly RivalSource[] | undefined;
+  /** The business itself and its own facts, which hold what a sentence says of it beside a rival. */
+  own?: { businessName: string | null; domain: string; facts: readonly string[] } | undefined;
+  language?: string | undefined;
+}
+
+/** A figure as the sentence has it, with its currency's mark or its percent sign. */
+function asWritten(text: string, figure: { raw: string; at: number }): string {
+  const end = figure.at + figure.raw.length;
+  return `${/[$€£¥]\s?$/u.exec(text.slice(0, figure.at))?.[0] ?? ""}${figure.raw}${/^\s?%/u.exec(text.slice(end))?.[0] ?? ""}`;
+}
+
+/** The numeral standing alone — not the "12" inside "120" or "1.25", and not the "2" glued into
+ * "B2B". */
+export function numeralRe(raw: string): RegExp {
+  return new RegExp(`(?<![\\p{L}\\d.,])${escapeRegExp(raw)}(?![\\p{L}\\d]|[.,\\u00a0\\u202f]\\d)`, "u");
+}
+
+/** The page that states this figure as the sentence uses it —
+ *  the numeral with the word beside it, so a "2024" in a footer is never
+ *  taken as the source of "2024 customers". `null` where none does. */
+export function sourceOf(raw: string, words: string, sources: readonly RivalSource[]): string | null {
+  const at = numeralRe(raw).exec(words);
+  if (at === null) return null;
+  const after = /^\s*(%|\p{L}+)/u.exec(words.slice(at.index + raw.length))?.[1];
+  const before = /(\p{L}+)\s*$/u.exec(words.slice(0, at.index))?.[1];
+  const needle = after === "%" ? `${raw}%` : after !== undefined ? `${raw} ${after}` : before !== undefined ? `${before} ${raw}` : null;
+  // A price in its currency or a share is specific alone: "€29 a month" is what "Lite €29 /month" states.
+  for (const each of [needle, /^[$€£]|%$/.test(raw) ? raw : null]) {
+    // On number boundaries, so "4 of" is never read off "14 of".
+    const states = each === null ? null : new RegExp(`(?<![\\p{L}\\d.,])${escapeRegExp(each.toLowerCase())}(?![\\p{L}\\d]|[.,\\u00a0\\u202f]\\d)`, "u");
+    const url = states === null ? undefined : sources.find((source) => states.test(source.text.replace(/\s+/g, " ").toLowerCase()))?.url;
+    if (url !== undefined) return url;
   }
   return null;
 }
 
-/** The figure a sentence states about a rival with no fact's page beside
- *  it, or `null`. `pages` is the fact pages' keys; `null` is a page written
- *  before the research step, where any link sources it. */
-export function unsourcedRivalFigure(
-  sentence: { text: string; hasLink: boolean; links?: readonly string[] },
-  rivals: readonly string[],
-  pages: ReadonlySet<string | null> | null
-): string | null {
-  const cited = pages === null ? sentence.hasLink : (sentence.links ?? []).some((link) => pages.has(urlKey(link)));
-  if (cited || !rivals.some((rival) => namesBrand(sentence.text, { businessName: null, domain: rival }))) return null;
-  return firstFigure(sentence.text);
+/** Each stated figure, and whether it is said of the business: named since the figure before with no rival beside it, or
+ *  named last, where the words straight after the figure name no rival. Any doubt leaves it the rival's. */
+function ownedFigures(text: string, a: RivalReading, rival: (words: string) => boolean): { figure: ReturnType<typeof statedFigures>[number]; ours: boolean }[] {
+  let from = 0, last = false;
+  return statedFigures(text, a.language, 0).map((figure) => {
+    const before = text.slice(from, figure.at), us = a.own !== undefined && namesBrand(before, a.own), them = rival(before);
+    from = figure.at + figure.raw.length;
+    last = !them && (us || last);
+    return { figure, ours: last && (us || !rival(text.slice(from).split(/[,;:|(–—]/u)[0]!)) };
+  });
 }
 
-/** The fact pages, as the rule compares them. */
-export function factPageKeys(factPages: readonly string[] | undefined): ReadonlySet<string | null> | null {
-  return factPages === undefined ? null : new Set(factPages.map(urlKey));
+/** The figures a sentence states about a rival with no fact's page linked beside them, and any of the business's its own facts do not hold, each with the sources of that rival
+ *  that state it (`held`) and those its source is certain from (`certain`): the rival's own pages and research, else the one page there is. */
+export function unlinkedRivalFigures(sentence: { text: string; hasLink: boolean; links?: readonly string[] }, a: RivalReading): { figure: string; held: RivalSource[]; certain: RivalSource[] }[] {
+  const pages = a.factPages === undefined ? null : new Set(a.factPages.map(urlKey));
+  if (pages === null ? sentence.hasLink : (sentence.links ?? []).some((link) => pages.has(urlKey(link)))) return [];
+  const { text } = sentence, namedBy = (words: string): string[] => a.rivals.filter((rival) => namesBrand(words, { businessName: null, domain: rival })), named = namedBy(text);
+  if (named.length === 0) return [];
+  const own = (source: RivalSource): boolean => named.some((rival) => sameHost(source.url, rival.trim().toLowerCase()) || source.of?.includes(rival) === true);
+  const theirs = (a.sources ?? []).filter((source) => own(source) || named.some((rival) => namesBrand(source.text, { businessName: null, domain: rival })));
+  const figures = ownedFigures(text, a, (words) => namedBy(words).length > 0);
+  return figures.flatMap(({ figure, ours }) => {
+    // A small count is held only as the sentence uses it: "7-day trial" never holds "7 engines".
+    const written = asWritten(text, figure), small = !isStatedFigure(text, figure, a.language);
+    const holds = (source: RivalSource): boolean => (small ? sourceOf(written, text, [source]) !== null : heldBy(source.text, text, figure, a.language));
+    if (ours) return a.own!.facts.some((fact) => holds({ url: "", text: fact })) ? [] : [{ figure: written, held: [], certain: [] }];
+    const held = theirs.filter(holds), certain = held.filter(own);
+    // The same number said of the business too: a link could land on the wrong one.
+    if (figures.some((each) => each.ours && each.figure.raw === figure.raw)) return { figure: written, held, certain: [] };
+    return { figure: written, held, certain: certain.length > 0 ? certain : new Set(held.map((source) => urlKey(source.url))).size === 1 ? held : [] };
+  });
 }
 
-export function checkRivalSource(a: {
-  markdown: string;
-  rivals: string[];
-  /** The pages the page's facts were read from, either pool. Absent on a
-   *  page written before the research step: any link sources it, as then. */
-  factPages?: readonly string[];
-}): RuleFailure | null {
+/** Each figure of a sentence or table row about a rival is judged: the first no source of that rival holds stops the page;
+ *  where all are held, a missing link is a warning. */
+export function checkRivalSource(a: RivalReading & { markdown: string }): RuleFailure | null {
   if (a.rivals.length === 0) return null;
-  const pages = factPageKeys(a.factPages);
+  let unlinked: RuleFailure | null = null;
   for (const sentence of sentencesOf(a.markdown)) {
-    const figure = unsourcedRivalFigure(sentence, a.rivals, pages);
-    if (figure === null) continue;
-    return { rule: "rival_claim", detail: { rule: "rival_claim", kind: "source", figure } };
+    const found = unlinkedRivalFigures(sentence, a), unheld = found.find((each) => each.held.length === 0);
+    if (unheld !== undefined) return { rule: "rival_claim", detail: { rule: "rival_claim", kind: "source", figure: unheld.figure } };
+    if (found[0] !== undefined) unlinked ??= { rule: "rival_claim", detail: { rule: "rival_claim", kind: "unlinked", figure: found[0].figure } };
   }
-  return null;
+  return unlinked;
 }
 
 /** A rival as the site's market names it: its domain, and its name where

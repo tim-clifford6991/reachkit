@@ -183,7 +183,7 @@ it("a topic whose duplicate check is cut off twice gives the day to the next, ea
   expect(await decide()).toEqual({ ok: false, because: "unread" });
   asked.length = 0;
   said.push("cut_off", "cut_off");
-  expect([await decide(), asked, "asked" in (state.rows[0]!.evidence as object)]).toEqual([{ ok: true, opportunityId: "t1", cents: expect.any(Number) }, ["fix a dripping tap", "fix a dripping tap", "sewer line inspection"], false]);
+  expect([await decide(), asked, "asked" in (state.rows[0]!.evidence as object)]).toEqual([{ ok: true, opportunityId: "t1" }, ["fix a dripping tap", "fix a dripping tap", "sewer line inspection"], false]);
 });
 
 it("a waiting page a live page has since answered is ended before its publish time and its date decided once more for another topic; unread, it waits", async () => {

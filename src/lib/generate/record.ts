@@ -25,7 +25,7 @@
 import { listHash } from "./claims/hash";
 import type { ClaimVerdict } from "./claims/check";
 import type { BatteryOutcome } from "./rules";
-import { HARD_RULES, HIDDEN_RULES, NO_CHECKS, SWITCHED_RULES, WARNING_RULES, type HardRule, type RecordedChecks, type RuleFailure } from "./rules/types";
+import { HARD_RULES, HIDDEN_RULES, NO_CHECKS, SWITCHED_RULES, warnsOnly, type HardRule, type RecordedChecks, type RuleFailure } from "./rules/types";
 
 // ── Hard rule 4: the claim check's verdict ──────────────────────────────
 
@@ -38,10 +38,8 @@ import { HARD_RULES, HIDDEN_RULES, NO_CHECKS, SWITCHED_RULES, WARNING_RULES, typ
  * empty `matchedEntry` for a reader to mistake for one.
  */
 export function recordedVerdictValue(verdict: ClaimVerdict): Record<string, unknown> {
-  const out: Record<string, unknown> = { state: verdict.state, at: verdict.at.toISOString() };
-  if (verdict.state === "passed" || verdict.state === "failed") out.listHash = verdict.listHash;
+  const out: Record<string, unknown> = { state: verdict.state, at: verdict.at.toISOString(), listHash: verdict.listHash };
   if (verdict.state === "failed") out.matchedEntry = verdict.matchedEntry;
-  if (verdict.state === "unrun") out.reason = verdict.reason;
   return out;
 }
 
@@ -65,9 +63,6 @@ export function readRecordedVerdict(payload: unknown): ClaimVerdict | null {
     typeof blob.matchedEntry === "string"
   ) {
     return { state: "failed", listHash: blob.listHash, at, matchedEntry: blob.matchedEntry };
-  }
-  if (blob.state === "unrun" && (blob.reason === "llm_unavailable" || blob.reason === "cap_hit")) {
-    return { state: "unrun", reason: blob.reason, at };
   }
   return null;
 }
@@ -96,7 +91,7 @@ export function checkedAgainstNothing(verdict: ClaimVerdict): boolean {
 /** Whether a failure stops the page: the one predicate every verdict on a generated or edited page reads. A page short
  *  on sections, sources or words is only ever a warning. */
 export function stops(failure: RuleFailure): boolean {
-  return !WARNING_RULES.has(failure.rule);
+  return !warnsOnly(failure.rule, failure.detail !== undefined && "kind" in failure.detail ? failure.detail.kind : undefined);
 }
 
 /**
@@ -175,7 +170,7 @@ const rulesIn = (value: unknown): HardRule[] =>
  *  longer fails are the ones it fixed. */
 export function recordedRunValue(outcome: BatteryOutcome, broken: Iterable<HardRule> = [], young?: true): RecordedRun {
   const failing = new Set(outcome.failed.map((failure) => failure.rule));
-  return { asked: rulesIn(outcome.asked), fixed: rulesIn([...broken]).filter((rule) => !failing.has(rule)), ...(outcome.fit.state !== "unrun" && outcome.fit.notRun === true ? { notRun: rulesIn(["fit_claim"]) } : {}), ...(young ? { hidden: [...HIDDEN_RULES] } : {}) };
+  return { asked: rulesIn(outcome.asked), fixed: rulesIn([...broken]).filter((rule) => !failing.has(rule)), ...(outcome.fit.notRun === true ? { notRun: rulesIn(["fit_claim"]) } : {}), ...(young ? { hidden: [...HIDDEN_RULES] } : {}) };
 }
 
 /** `drafts.meta.checks`, read back, or `null` on a row written before it

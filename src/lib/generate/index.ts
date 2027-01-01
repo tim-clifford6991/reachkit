@@ -84,13 +84,13 @@ export type DayPageOutcome =
   | { ok: false; because: "no_opportunity" }
   /** The duplicate check gave no answer for a topic, and no other was left to write. */
   | { ok: false; because: "unread" }
-  | { ok: false; because: "customer_stop"; cents?: number } // The customer stopped the page while it was written: nothing was saved. `cents`: what a topic with no row spent, which no draft names.
+  | { ok: false; because: "customer_stop" } // The customer stopped the page while it was written: nothing was saved.
   | {
       ok: false;
       because: "rules";
       draftId: string | null;
     }
-  | { ok: false; because: "step_failed"; draftId: string | null; step: string; cents?: number }
+  | { ok: false; because: "step_failed"; draftId: string | null; step: string }
   /** Its research is still on the vendor's queue: no row and no rest, and the next tick asks again. */
   | { ok: false; because: "research_pending" }
   /** A vendor refused the page's research or a model call for lack of credit. */
@@ -116,9 +116,9 @@ async function dayReady(siteId: string, publishDate: string): Promise<NoPage | {
 }
 
 /** The decide stage alone: the topic the day's page is written on, or why the day has none. Each new
- * page's topic is asked alone against the live pages first: a repeat, or no answer, gives the day to the next, and `cents` is what that spent.
+ * page's topic is asked alone against the live pages first: a repeat, or no answer, gives the day to the next.
  * `tried` is what this attempt already ended. */
-export async function decideDayPage(a: { siteId: string; publishDate: string; now: Date; tried?: readonly string[]; further?: number | undefined }): Promise<NoPage | { ok: true; opportunityId: string; stored?: true; cents?: number }> {
+export async function decideDayPage(a: { siteId: string; publishDate: string; now: Date; tried?: readonly string[] }): Promise<NoPage | { ok: true; opportunityId: string; stored?: true }> {
   const ready = await dayReady(a.siteId, a.publishDate);
   if (!ready.ok) return ready;
   // The free page a buyer has read goes first, as it stands.
@@ -126,37 +126,33 @@ export async function decideDayPage(a: { siteId: string; publishDate: string; no
   if (owed !== null && a.tried?.includes(owed) !== true) return { ok: true, opportunityId: owed, stored: true };
   const passed = [...(a.tried ?? [])], asks = !inTest() && !isTestCustomer(ready.site.domain);
   const startedAt = Date.now();
-  let cents = 0, unread = false;
+  let unread = false;
   const late = () => unread && Date.now() - startedAt > PIPELINE.askBeforeMs;
   const answerOf = async (topic: Opportunity): Promise<LiveAnswer> => {
     if (late()) return "unread";
-    const asked = await askLive(ready.report, topic, a);
-    cents += asked.cents;
-    unread ||= asked.answer === "unread";
-    return asked.answer;
+    const answer = await askLive(ready.report, topic, a);
+    unread ||= answer === "unread";
+    return answer;
   };
   for (;;) {
     const next = inTest() ? await plannedTopic(a.siteId, a.publishDate) : await pageForDay(a.siteId, a.publishDate, a.now, passed);
     if (next === null || late()) return { ok: false, because: unread ? "unread" : "no_opportunity" };
     const answer = asks && isNewPage(next) ? await answerOf(next) : "apart";
-    if (answer === "apart") return { ok: true, opportunityId: next.id, cents };
+    if (answer === "apart") return { ok: true, opportunityId: next.id };
     console.log(JSON.stringify({ event: "day_topic_passed", siteId: a.siteId, publishDate: a.publishDate, opportunityId: next.id, answer }));
     passed.push(next.id);
   }
 }
 
 /** What the live pages say of the topic, on the date's budget; an answer already given of the same pages costs nothing. */
-async function askLive(report: StoredReport, topic: Opportunity, day: { siteId: string; publishDate: string; further?: number | undefined }): Promise<{ answer: LiveAnswer; cents: number }> {
+async function askLive(report: StoredReport, topic: Opportunity, day: { siteId: string; publishDate: string }): Promise<LiveAnswer> {
   try {
     const standing = await liveStanding(topic);
-    if (standing === null || standing.answer !== undefined) return { answer: standing?.answer ?? "unread", cents: 0 };
-    return await openDayCost({ scanId: report.scanId, siteId: day.siteId, publishDate: day.publishDate, further: day.further }, async (cost) => {
-      const own = sinceNow(cost);
-      return { answer: await repeatsLivePage(own, { report, topic, standing }), cents: own.spentCents() };
-    });
+    if (standing === null || standing.answer !== undefined) return standing?.answer ?? "unread";
+    return await openDayCost({ scanId: report.scanId, siteId: day.siteId, publishDate: day.publishDate }, (cost) => repeatsLivePage(sinceNow(cost), { report, topic, standing }));
   } catch (error) {
     console.warn(JSON.stringify({ event: "day_topic_unread", siteId: day.siteId, opportunityId: topic.id, because: error instanceof Error ? error.message : String(error) }));
-    return { answer: "unread", cents: 0 };
+    return "unread";
   }
 }
 
@@ -167,8 +163,6 @@ export async function generateDayPage(a: {
   publishDate: string;
   /** The run's due hour, which a topic's rest is counted from. */
   now?: Date;
-  /** Set where it is not the attempt's first topic, so it has only what the date's cap has left (`openDayCost`). */
-  further?: number | undefined;
   /** The day's topic as `decideDayPage` chose it. */
   opportunityId: string;
 }): Promise<DayPageOutcome> {
@@ -182,7 +176,7 @@ export async function generateDayPage(a: {
   if (opportunity === null) return { ok: false, because: "no_opportunity" };
 
   try {
-    return await openDayCost({ scanId: report.scanId, siteId: a.siteId, publishDate: a.publishDate, further: a.further }, async (cost): Promise<DayPageOutcome> => {
+    return await openDayCost({ scanId: report.scanId, siteId: a.siteId, publishDate: a.publishDate }, async (cost): Promise<DayPageOutcome> => {
       const page = { siteId: a.siteId, site, report, opportunity, publishDate: a.publishDate };
       const own = sinceNow(cost);
       let outcome: DayPageOutcome;
@@ -195,7 +189,6 @@ export async function generateDayPage(a: {
       }
       // Out of credit, every topic would be refused the same: the day ends as funds and no topic rests.
       if (!outcome.ok && own.fundsRefused?.() === true) outcome = { ok: false, because: "vendor_funds" };
-      if (!outcome.ok && (outcome.because === "customer_stop" || (outcome.because === "step_failed" && outcome.draftId === null))) outcome = { ...outcome, cents: own.spentCents() };
       // A test draft is one page that moves no topic: its row is ended by `writeTestDraft`.
       if (inTest()) return outcome;
       await settle(outcome, opportunity.id);

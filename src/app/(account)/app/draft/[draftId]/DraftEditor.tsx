@@ -14,7 +14,6 @@ import { PageSkeleton } from "../../_shell/skeletons";
 import { TONE_BADGE } from "../../calendar/stages";
 import { CLAIM_COPY_KEY, CLAIM_TONE } from "./claim";
 import type { EditorPane, PreviewFrame } from "./Editor";
-import { WARNING_RULES } from "@/lib/generate/rules/types";
 import { goneFact, HeldAlert } from "./HeldAlert";
 import { liveBreaks, type MarkInputs } from "./marks";
 import type { DraftView } from "./model";
@@ -53,6 +52,7 @@ export function DraftEditor(p: {
     () => ({
       doNotClaim: view.ruleFacts.doNotClaim,
       rivals: view.ruleFacts.rivals,
+      business: view.ruleFacts.business,
       brief: {
         facts: view.writtenFrom.facts.map((fact) => fact.passage),
         queries: view.ruleFacts.queries,
@@ -68,7 +68,7 @@ export function DraftEditor(p: {
 
   /** A live break or a recorded one holds the page alike; a warning holds nothing, and unchecked text says neither. */
   const rulesLive =
-    breaks.some((each) => !WARNING_RULES.has(each.rule)) || draft.rulesFailed ? (
+    breaks.some((each) => !each.warns) || draft.rulesFailed ? (
       <HeldAlert gone={goneFact(draft.recordedChecks, view.grounded)} words={p.words} />
     ) : !draft.passed ? null : (
       // Nothing broken is a zero state, so it is quiet (`docs/DESIGN.md`).

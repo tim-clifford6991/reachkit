@@ -117,8 +117,7 @@ export const DRAFT_COPY = Object.freeze({
   "draft.checks.rule.no-hidden-text": "No hidden text",
   "draft.checks.rule.no-machine-address": "No instructions aimed at AI",
   "draft.checks.rule.unsafe-markup": "No hidden text or instructions aimed at AI",
-  // A title's specific detail is tried for and never stops a page (SPEC §7): this row names what it stops on.
-  "draft.checks.rule.title": "Title fits, and the heading matches",
+  "draft.checks.rule.title": "Title, heading and description in place",
   "draft.checks.rule.first-block-answers": "Answers its own question in the first lines",
   "draft.checks.rule.required-blocks": "Every section this kind of page needs is there",
   "draft.checks.rule.cites-market": "Links the outside sources it is built from",

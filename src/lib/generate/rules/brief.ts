@@ -15,7 +15,7 @@ import { LANGUAGE_PACKS } from "@/lib/locale/language";
 import { escapeRegExp } from "@/lib/regexp";
 import { urlKey } from "../links/select";
 import { answerBoxOf } from "./blocks";
-import { acceptedValues, backedBy, figuresOf, isStatedFigure, measurementsIn, ownMeasurementIn } from "./figures";
+import { acceptedValues, backedBy, figuresOf, measurementsIn, ownMeasurementIn, statedFigures, valuesIn } from "./figures";
 import { sentencesOf } from "./text";
 import type { RuleFailure } from "./types";
 
@@ -67,19 +67,6 @@ export function poolPassages(brief: BriefRuleInputs): string[] {
   return [...brief.facts, ...(brief.marketFacts ?? []).map((fact) => fact.passage)];
 }
 
-/** A year is not a number for the figure rules (SPEC §7). */
-export function isYear(raw: string): boolean {
-  return /^(?:19|20)\d{2}$/.test(raw);
-}
-
-/** Every value the figures of these texts may be read as: in the page's language and, since a source may write its
- *  prices another way ("49.90 €" on a German page), in English. */
-function valuesIn(texts: readonly string[], language: string): Set<string> {
-  // A page's markup can split a price into spans, read back as "$ 117 . 33".
-  const whole = texts.map((text) => text.replace(/(\d) ([.,]) (?=\d)/g, "$1$2"));
-  return new Set(whole.flatMap((text) => [...new Set([language, "en"])].flatMap((each) => acceptedValues(text, each))));
-}
-
 /** Every value a fact of either pool or a target search states. */
 export function traceableNumerals(brief: BriefRuleInputs): Set<string> {
   return valuesIn([...poolPassages(brief), ...brief.queries], brief.language ?? "en");
@@ -107,16 +94,13 @@ export function pageTraceableNumerals(markdown: string, brief: BriefRuleInputs):
   return out;
 }
 
-/** The figures a sentence states that nothing carries: stated (`isStatedFigure`), not a year, and with no reading
- *  among the traceable ones. */
+/** The figures a sentence states that nothing carries: stated (`statedFigures`), with no reading among the traceable ones. */
 export function untraceableIn(
   words: string,
   traceable: ReadonlySet<string>,
   language: string = "en"
 ): { raw: string; values: string[] }[] {
-  return figuresOf(words, language).filter(
-    (figure) => isStatedFigure(words, figure, language) && !isYear(figure.raw) && backedBy(words, figure, traceable).length === 0
-  );
+  return statedFigures(words, language).filter((figure) => backedBy(words, figure, traceable).length === 0);
 }
 
 /** Each table under the line that says it is made up, in any language: its figures are no claim. */

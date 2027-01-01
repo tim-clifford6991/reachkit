@@ -163,7 +163,6 @@ export const DE: LanguagePack = {
     serial: "folge|episode|ep|ausgabe|heft|band|bd|kapitel|staffel|teil",
     // Whole words, so each inflection is listed: the stem keeps four letters, and "neue" is not
     // "neu" to it.
-    news: ["eilmeldung", "neu", "neue", "neuer", "neues", "neuen", "neuem", "neueste", "neuesten", "neuester", "neuestes", "jetzt", "diese woche", "gerade erschienen", "ab sofort"],
     banned: [
       "fragen, beantwortet",
       "fragen beantwortet",

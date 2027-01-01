@@ -9,7 +9,9 @@ import "../env";
 import { describe, expect, it } from "vitest";
 import { checkGrounding } from "../../../src/lib/generate/rules/grounding";
 import { fitFactRead, newestReads } from "../../../src/lib/generate/pipeline/grounding";
-import { checkRivalSource } from "../../../src/lib/generate/rules/rivals";
+import { checkRivalSource, sourceOf } from "../../../src/lib/generate/rules/rivals";
+import { repairRecorded } from "../../../src/lib/generate/pipeline/repair";
+import { stops } from "../../../src/lib/generate/record";
 import { GROUNDED, SOURCE_TEXT } from "../fixtures";
 
 describe("§8 hard rule 1 — grounded in the customer's own live page", () => {
@@ -66,6 +68,48 @@ describe("§8 hard rule 6 — every rival claim links its public source", () => 
     const failure = checkRivalSource({ markdown, rivals });
     expect(failure?.rule).toBe("rival_claim");
     expect(failure?.detail).toEqual({ rule: "rival_claim", kind: "source", figure: "400" });
+  });
+
+  it("a figure its source holds two lines from the link only warns; one no source of that rival holds stops the page", () => {
+    const sources = [{ url: "https://rival.example/about", text: "400 teams work with us." }, { url: "https://acme.test/pricing", text: "Acme costs €49." }];
+    const page = (figure: string) => `Rival.example ${figure}.\n\nIt is an older product.\n\nSee [their about page](https://rival.example/about).`;
+    const held = checkRivalSource({ markdown: page("serves 400 teams"), rivals, sources }), invented = ["serves 900 teams", "costs €49", "starts at SEK199"].map((figure) => checkRivalSource({ markdown: page(figure), rivals, sources }));
+    expect([held?.detail, stops(held!)]).toEqual([{ rule: "rival_claim", kind: "unlinked", figure: "400" }, false]);
+    expect(invented.map((failure) => [failure?.detail, stops(failure!)])).toEqual(["900", "€49", "199"].map((figure) => [{ rule: "rival_claim", kind: "source", figure }, true]));
+  });
+
+  it("a small count no source of the rival gives that way stops the page; the one it gives only warns", () => {
+    const sources = [{ url: "https://rival.example/pricing", text: "Tracks 4 engines. Free 7-day trial." }];
+    const check = (n: number) => checkRivalSource({ markdown: `Rival.example tracks ${n} engines.`, rivals, sources })!;
+    expect([7, 4].map((n) => [check(n).detail, stops(check(n))])).toEqual([[{ rule: "rival_claim", kind: "source", figure: "7" }, true], [{ rule: "rival_claim", kind: "unlinked", figure: "4" }, false]]);
+  });
+
+  describe("against what Otterly's own page says", () => {
+    const sources = [{ url: "https://otterly.ai/pricing", text: "Lite €29 /month, 15 prompts, 4 of 12 engines. Pro €189 /month. Extra seats €39.50." }, { url: "https://peec.ai/pricing", text: "50 prompts" }, { url: "https://reachkit.app/pricing", text: "€49 a month" }];
+    const judged = (markdown: string) => { const found = checkRivalSource({ markdown, rivals: ["otterly.ai"], sources }); return [found?.detail, found !== null && stops(found)]; };
+    const row = (cells: string) => `| Tool | Price | Holds |\n|---|---|---|\n| Otterly | ${cells} |`;
+    const stopped = (figure: string) => [{ rule: "rival_claim", kind: "source", figure }, true];
+
+    it("every figure of a sentence or a row is judged, so a right first one hides no wrong one after it", () => {
+      expect(["€29 | €49", "€29 | 7 engines", "€29 | 50 prompts"].map((cells) => judged(row(cells)))).toEqual(["€49", "7", "50"].map(stopped));
+      expect(judged("Otterly's €189 plan has 7 engines.")).toEqual(stopped("7"));
+      expect(judged(row("€29 | 15 prompts"))).toEqual([{ rule: "rival_claim", kind: "unlinked", figure: "€29" }, false]);
+    });
+
+    it("a figure belongs to whoever it is said of: the business's own facts hold its own beside a rival's, in either order", () => {
+      const own = { businessName: "ReachKit", domain: "reachkit.app", facts: ["ReachKit is €49 a month."] };
+      const beside = (markdown: string) => { const found = checkRivalSource({ markdown, rivals: ["otterly.ai"], sources: sources.slice(0, 1), own }); return [found?.detail, found !== null && stops(found)]; };
+      const warned = [{ rule: "rival_claim", kind: "unlinked", figure: "29" }, false];
+      expect(["Otterly costs EUR 29 a month and ReachKit costs EUR 49.", "ReachKit costs EUR 49 and Otterly costs EUR 29 a month."].map(beside)).toEqual([warned, warned]);
+      expect(["Otterly costs EUR 49 and ReachKit EUR 29.", row("€29 | €49"), "Otterly, unlike ReachKit, costs €49."].map(beside)).toEqual(["49", "€49", "€49"].map(stopped));
+      const brief = { facts: own.facts, queries: [] }, repaired = repairRecorded("Both tools are sold by the month.\n\nReachKit costs €49 and Otterly costs €29 a month.", ["rival_claim"], { brief, sources: sources.slice(0, 1), rivals: ["otterly.ai"], domain: own.domain });
+      expect(repaired.markdown).toContain("ReachKit costs €49 and Otterly costs [€29](https://otterly.ai/pricing) a month.");
+    });
+
+    it("a price is held only by a price, and no figure by the start of a longer one", () => {
+      expect(["Otterly costs €15 a month.", "Otterly costs $29 a month.", "Otterly costs €39 a month."].map(judged)).toEqual(["€15", "$29", "€39"].map(stopped));
+      expect([sourceOf("€39", "costs €39 a month", sources), sourceOf("€39.50", "costs €39.50 a month", sources)]).toEqual([null, sources[0]!.url]);
+    });
   });
 
   it("a rival named by its name, not its domain, is still a rival", () => {

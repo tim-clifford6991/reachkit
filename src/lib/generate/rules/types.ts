@@ -25,7 +25,7 @@ import type { TitleFault } from "./title";
 export type HardRule =
   /** Words shown as a source's are that source's word for word: the grounded passage and a quoted testimonial. */
   | "grounding"
-  /** SPEC §7: a rival's figure links the page it was read from (`./rivals.ts`). */
+  /** SPEC §7: a rival's figure is held by a source, and links it (`./rivals.ts`). */
   | "rival_claim"
   /** SPEC §7: nothing hidden from the reader and nothing addressed to a machine (`./hidden.ts`); the kind goes in `detail`. */
   | "unsafe_markup"
@@ -35,8 +35,7 @@ export type HardRule =
   /** SPEC §7: the blocks every generated page carries (`./blocks.ts`). The one rule about
    * structure. */
   | "required_blocks"
-  /** SPEC §7: the `<title>` is the search form — its length, its search term, one specific, the
-   * year's place, no banned pattern, no other page's title (`./title.ts`). */
+  /** SPEC §7: the page has a title and a description, and its H1 is its title (`./title.ts`). */
   | "title"
   /** SPEC §7: a how-to or a Q&A links at least `sourcesNeed` of the public pages its pack read
    * claims off (`./cites.ts`). */
@@ -62,8 +61,11 @@ export const HARD_RULES: readonly HardRule[] = Object.freeze([
 ] as const);
 
 /** The rules that only warn: recorded on the draft and shown in its Checks list, never a stop.
- * Every other rule is harm and stops the page, so a new rule stops until it is named here. */
+ * Every other rule is harm and stops the page (`warnsOnly`), so a new rule stops until it is named here. */
 export const WARNING_RULES: ReadonlySet<HardRule> = new Set<HardRule>(["first_block_answers", "required_blocks", "title", "cites_market"]);
+
+/** Whether a failed rule only warns: one of `WARNING_RULES`, or a rival's figure a source holds without its link. */
+export const warnsOnly = (rule: HardRule, kind?: string): boolean => WARNING_RULES.has(rule) || (rule === "rival_claim" && kind === "unlinked");
 
 /** The two rules a new site's shortfall shows as: recorded and counted in `meta.standard`, never drawn. */
 export const HIDDEN_RULES: readonly HardRule[] = Object.freeze(["required_blocks", "cites_market"] as const);
@@ -125,8 +127,8 @@ export interface RuleFailure {
     | { rule: "do_not_claim"; matchedEntry: string; source?: "demo" }
     /** The page's own sentences that claim a fit, as written. */
     | { rule: "fit_claim"; sentences: string[] }
-    /** A rival's figure without its page, as the draft has it. */
-    | { rule: "rival_claim"; kind: "source"; figure: string; }
+    /** A rival's figure without its page, as the draft has it: `source`, no source holds it; `unlinked`, one does, and it only warns. */
+    | { rule: "rival_claim"; kind: "source" | "unlinked"; figure: string; }
     /** The page's own sentence that denies a rival something, on rows stored while that was a stop. */
     | { rule: "rival_claim"; kind: "negative"; sentence: string }
     /** A quoted testimonial that is not, word for word, a passage the page was handed. */

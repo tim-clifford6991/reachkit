@@ -14,13 +14,12 @@ export function withDraftCost<T>(a: { scanId: string; draftId?: string }, body: 
   return withCostContext({ scanId: a.scanId, cap: "DRAFT", policyVersion: DRAFT_POLICY_VERSION, rollUp: "none", ...(a.draftId === undefined ? {} : { draftId: a.draftId }) }, body);
 }
 
-/** The day's one `CAP_DRAFT` context, opened at what the date's drafts ledgered. An attempt's first topic always has room
- *  for one page, as the date's cap paces a day and never ends it; a later one has what is left, `further` being the cents
- *  its earlier topics spent with no row to name. A test draft's opens at its own spend alone. */
-export async function openDayCost<T>(a: { scanId: string; siteId: string; publishDate: string | null; further?: number | undefined }, body: (cost: CostContext) => Promise<T>): Promise<T> {
+/** One topic's `CAP_DRAFT` context, opened at what the date's drafts ledgered and always with room for one page: only the
+ *  site's day and the product's end a day. A test draft's opens at its own spend alone. */
+export async function openDayCost<T>(a: { scanId: string; siteId: string; publishDate: string | null }, body: (cost: CostContext) => Promise<T>): Promise<T> {
   const test = testSpend();
   const spent = test?.cents ?? (await daySpent(a.siteId, a.publishDate));
-  const prior = spent === null ? CAPS.DRAFT_C : test !== undefined ? spent : a.further !== undefined ? spent + a.further : Math.min(spent, CAPS.DRAFT_C - DAY_PAGE_C);
+  const prior = spent === null ? CAPS.DRAFT_C : test !== undefined ? spent : Math.min(spent, CAPS.DRAFT_C - DAY_PAGE_C);
   return withCostContext({ scanId: a.scanId, cap: "DRAFT", policyVersion: DRAFT_POLICY_VERSION, rollUp: "none", priorCents: prior }, (cost) => (test === undefined ? body(cost) : body(cost).finally(() => void (test.cents += cost.spentCents() - prior))));
 }
 
@@ -46,11 +45,6 @@ async function daySpent(siteId: string, publishDate: string | null): Promise<num
 }
 
 /** The most a page's write comes to, then the whole page with its sources, research and fit check. */
-export const WRITE_CENTS = costCentsFor("writer", 0, INFERENCE_MAX_OUTPUT_TOKENS["generate.write"]);
+const WRITE_CENTS = costCentsFor("writer", 0, INFERENCE_MAX_OUTPUT_TOKENS["generate.write"]);
 const SOURCES_CENTS = costCentsFor("sonnet", 0, 2 * SOURCES.rounds * (INFERENCE_MAX_OUTPUT_TOKENS["generate.source_search"] + INFERENCE_MAX_OUTPUT_TOKENS["generate.source_judge"]) + INFERENCE_MAX_OUTPUT_TOKENS["generate.source_wider"]);
 export const DAY_PAGE_C = SOURCES_CENTS + RESEARCH.calls * costCentsFor("research", 0, INFERENCE_MAX_OUTPUT_TOKENS["generate.research"]) + WRITE_CENTS + costCentsFor("haiku", 0, INFERENCE_MAX_OUTPUT_TOKENS["generate.fit_check"]);
-
-/** Whether the date can still pay for a page, so a further topic is never written unread; unread, it cannot. */
-export async function roomForTopic(siteId: string, publishDate: string, rowless: number): Promise<boolean> {
-  return CAPS.DRAFT_C - rowless - ((await daySpent(siteId, publishDate)) ?? CAPS.DRAFT_C) >= WRITE_CENTS;
-}

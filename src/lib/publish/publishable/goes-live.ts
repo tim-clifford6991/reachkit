@@ -85,7 +85,7 @@ export async function withChecks<R extends Checked & { id: string; state: string
   const hash = neverClaim === null ? null : listHash(neverClaim);
   const outdated = (row: R): boolean => {
     const verdict = readRecordedVerdict(row.claim_check);
-    return hash !== null && row.hard_rules_passed === true && ON_ITS_WAY.includes(row.state as State) && verdict !== null && verdict.state !== "unrun" && verdict.listHash !== hash;
+    return hash !== null && row.hard_rules_passed === true && ON_ITS_WAY.includes(row.state as State) && verdict !== null && verdict.listHash !== hash;
   };
   const ids = rows.filter(outdated).map((row) => row.id);
   const read = ids.length === 0 ? null : await dbAdmin().from("drafts").select("id, title, body_md, meta").in("id", ids);
