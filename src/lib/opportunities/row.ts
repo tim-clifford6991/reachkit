@@ -4,6 +4,7 @@ import type {
   PageType, PlanReason, PlanWriteAs, TopicSource, UnreadyReason, Winnability,
 } from "./types";
 import { isSourceHost } from "@/lib/market/rivals/domains";
+import { asksQuestion } from "./derive/top-ten-kind";
 
 /** The row as `opportunities` stores it. `jsonb` members arrive parsed and
  *  with their dates still ISO strings — `readOpportunity` revives them. */
@@ -110,10 +111,13 @@ export function dismissedSearchesOf(rows: readonly Pick<OpportunityRow, "id" | "
 export function readOpportunity(row: OpportunityRow): Opportunity {
   const stored = reviveDates(row.evidence) as Evidence;
   // A row stored before rivals left sources out can still name one as its holder.
-  const evidence = stored.family === "write" && stored.rival != null && isSourceHost(stored.rival.domain) ? { ...stored, rival: null } : stored;
+  const evidence = stored.family === "write" && stored.rival != null && isSourceHost(stored.rival.domain) ? { ...stored, rival: null } : { ...stored };
+  // An offering reads no public page either, so a question stored as one takes its own type and its research.
+  const asks = asksQuestion(row.target_query ?? "");
+  if (asks && "shape" in evidence) delete evidence.shape;
   const type = row.type as OpportunityType, source = (row.source ?? null) as TopicSource | null, pageType = (row.page_type ?? null) as PageType | null;
   // Documentation reads no public page, so a topic stored as it would be written unresearched: its own type stands.
-  const writeAs = row.plan_write_as === "documentation" ? null : row.plan_write_as;
+  const writeAs = row.plan_write_as === "documentation" || (asks && row.plan_write_as === "offering") ? null : row.plan_write_as;
   return {
     id: row.id,
     siteId: row.site_id,

@@ -168,6 +168,17 @@ describe("readiness stores the shape, and every reader types the row by it", () 
     expect(typed(state.rows[0]!)).toBe("how_to");
   });
 
+  it("a question is answered from research though sellers lead its results, and one stored as an offering reads so too", async () => {
+    const search = "how much does an emergency plumber cost", held = row("q", search, "keyword_page");
+    const stored = { ...held, evidence: { ...(held.evidence as object), shape: "offering" }, plan_write_as: "offering" as const };
+    expect(typed(stored)).toBe("qa");
+    expect(readOpportunity(stored).writeAs).toBeUndefined();
+    const state = standUp([held], new Map([[queryKey(search), emergency]]));
+    await assessReadiness(SITE_ID, { at: AT, now: AT });
+    expect(typed(state.rows[0]!)).toBe("qa");
+    expect(TEMPLATES.qa.research).toBe(true);
+  });
+
   it("with no stored results page, or one older than 30 days, the row is typed as before", async () => {
     const stale = { ...emergency, at: new Date(AT.getTime() - 31 * 86_400_000) };
     const state = standUp(

@@ -60,10 +60,13 @@ export function resultClass(row: TopTenRow): ResultClass {
   return isMarketplaceHost(row.domain) ? "third_party" : pageClass(row);
 }
 
+/** Whether a search is worded as a question: a researched page answers it, whoever leads its results. */
+export const asksQuestion = (query: string): boolean => query.includes("?") || SHAPES.question.test(words(query));
+
 /**
  * Whether a stored results page asks for the business's own offering page:
- * at least `minRows` results, not a job seeker's search, not a search to
- * learn something, and either providers' own pages outnumber articles, or
+ * at least `minRows` results, not a job seeker's search, not a question
+ * or a search to learn something, and either providers' own pages outnumber articles, or
  * a local pack, for a business that serves one place, on a search that is
  * not a list, beside few articles. Directories, social and public pages
  * count for neither side.
@@ -75,7 +78,7 @@ export function offeringTopTen(read: Pick<TopTenRead, "rows" | "localPack">, bus
   const count = (kind: ResultClass) => classes.filter((each) => each === kind).length;
   if (count("job") > OFFERING_TOP_TEN.maxJobs) return false;
   const text = words(query);
-  if ([SHAPES.howTo, SHAPES.guide, SHAPES.informational, SHAPES.insights].some((shape) => shape.test(text))) return false;
+  if (asksQuestion(query) || [SHAPES.guide, SHAPES.informational, SHAPES.insights].some((shape) => shape.test(text))) return false;
   const providers = count("provider");
   const articles = count("article");
   if (providers >= OFFERING_TOP_TEN.minProviders && providers > articles) return true;
