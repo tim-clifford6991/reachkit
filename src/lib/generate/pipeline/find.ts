@@ -23,6 +23,9 @@ export interface FoundSource {
   title: string;
   owner: string;
   standing: "owns" | "checked";
+  /** The first address judged that carries the same work, and whether this one only carries it for whoever put it out. */
+  work?: string;
+  copy?: boolean;
 }
 
 export interface FoundSources {
@@ -68,7 +71,7 @@ export interface SourceAsk {
 }
 
 const PLAN = z.strictObject({ searches: z.array(z.strictObject({ fact: z.string(), owner: z.string(), search: z.string() })) });
-const JUDGED = z.strictObject({ pages: z.array(z.strictObject({ page: z.number().int(), owner: z.string(), standing: z.enum(["owns", "checked", "repeats"]), answers: z.boolean() })) });
+const JUDGED = z.strictObject({ pages: z.array(z.strictObject({ page: z.number().int(), owner: z.string(), standing: z.enum(["owns", "checked", "repeats"]), answers: z.boolean(), sameAs: z.number().int().nullable(), copy: z.boolean() })) });
 const WIDER = z.strictObject({ wider: z.strictObject({ question: z.string(), title: z.string() }).nullable() });
 
 const SEARCH_TASK =
@@ -79,7 +82,9 @@ const AGAIN_TASK = " `weak` lists what earlier searches found and why it was not
 const JUDGE_TASK =
   "An article will answer `question`. Each of `pages` is how a web page opens. For each give `owner`: who publishes it. Give `standing` for what it says on `question`: " +
   "`owns` where the fact is the publisher's own, about its own product, rule, data or study; `checked` where the publisher is independent of whoever sells the thing and measured, tested or reported it first-hand; " +
-  "`repeats` for everything else: a business giving advice on a subject it sells into, a roundup, or a page that retells what others found. Give `answers`: true only where the page states something that answers `question` itself, not just its wider subject.";
+  "`repeats` for everything else: a business giving advice on a subject it sells into, a roundup, or a page that retells what others found. Give `answers`: true only where the page states something that answers `question` itself, not just its wider subject. " +
+  "A page's work is the one study, report, announcement, rule or story its answer rests on. Give `sameAs`: the lowest number, in `earlier` or `pages`, of a page before it that carries the same work, be either the original, a mirror, a reprint, a syndicated copy or a summary of it; else null. Two works on one subject are not the same work. " +
+  "Give `copy`: true where the page carries a work that another publisher put out, false where the work is its publisher's own.";
 const WIDER_TASK =
   "Too few strong sources answer `question`. Give `wider`: a broader question the same buyer asks, which includes `question` and which official bodies, makers, published studies or independent tests do answer, with the article's `title`. " +
   "It must still be what someone looking for `business` would search for, stay the same kind of page, be worded as they would type it, and not be answered by a page in `taken`. The title says plainly what the article answers, with no year and no name of the business. `null` where there is no such question.";
@@ -87,11 +92,11 @@ const WIDER_TASK =
 /** A search operator, which the vendor's seam refuses. */
 const OPERATOR_RE = /\b(?:[a-z]+:(?=\S)|(?:site|link|cache|define|filetype|id|info|(?:all)?in(?:anchor|text|title|url)):\s*)/gi;
 
-/** One paid answer, held for the topic so no later step buys it again under the same source rules; `null` where it did not come. */
+/** One paid answer, held for the topic so no later step buys it again under the same source rules (`works`: an answer that does not tell works apart is not reused); `null` where it did not come. */
 async function once<T>(c: CostContext, key: string, ask: () => Promise<T | null>): Promise<T | null> {
   const held = await c.recordFetch<{ value: T | null }>({
     source: "generate.sources",
-    cacheKey: `${SOURCE_RULES_FROM}:${key}`,
+    cacheKey: `works:${SOURCE_RULES_FROM}:${key}`,
     freshnessDays: RESEARCH.freshnessDays,
     costCents: 0,
     unusable: (payload) => (payload as { value: unknown }).value === null,
@@ -100,22 +105,25 @@ async function once<T>(c: CostContext, key: string, ask: () => Promise<T | null>
   return "skipped" in held ? null : held.payload.value;
 }
 
-type Judged = FoundSource | { url: string; title: string; owner: string; standing: "repeats" | "off"; reports: string[] };
+type Judged = FoundSource | (Omit<FoundSource, "standing"> & { standing: "repeats" | "off"; reports: string[] });
 
-/** Each page's standing on `question`, from how it opens; `null` where the call did not answer. */
-export async function judgePages(c: CostContext, a: { locale: Locale; question: string; pages: readonly { url: string; read: Pick<ReadPage, "title" | "text" | "reports"> }[] }): Promise<Judged[] | null> {
+/** Each page's standing on `question` and the work it carries, told from the pages judged `earlier`, from how it opens; `null` where the call did not answer. */
+export async function judgePages(c: CostContext, a: { locale: Locale; question: string; pages: readonly { url: string; read: Pick<ReadPage, "title" | "text" | "reports"> }[]; earlier?: readonly Judged[] }): Promise<Judged[] | null> {
+  const earlier = a.earlier ?? [], works = earlier.map((page) => page.work ?? page.url);
   const answer = await llm(c, {
     site: "generate.source_judge",
     tier: "sonnet",
     locale: a.locale,
     schema: JUDGED,
-    input: { task: JUDGE_TASK, question: a.question, pages: a.pages.map(({ url, read }, at) => ({ page: at + 1, site: hostOf(url), title: read.title, opens: read.text.split(" ").slice(0, SOURCES.judgeWords).join(" ") })) },
+    input: { task: JUDGE_TASK, question: a.question, ...(earlier.length > 0 ? { earlier: earlier.map(({ url, title, owner }, at) => ({ page: at + 1, site: hostOf(url), title, owner })) } : {}), pages: a.pages.map(({ url, read }, at) => ({ page: earlier.length + at + 1, site: hostOf(url), title: read.title, opens: read.text.split(" ").slice(0, SOURCES.judgeWords).join(" ") })) },
   });
   if (answer.kind === "unmeasured") return null;
-  return answer.value.pages.flatMap(({ page: at, owner, standing, answers }): Judged[] => {
-    const page = a.pages[at - 1];
+  return answer.value.pages.sort((x, y) => x.page - y.page).flatMap(({ page: at, owner, standing, answers, sameAs, copy }): Judged[] => {
+    const page = a.pages[at - earlier.length - 1];
     if (page === undefined) return [];
-    const held = { url: page.url, title: page.read.title, owner };
+    const work = (sameAs !== null && sameAs < at ? works[sameAs - 1] : undefined) ?? page.url;
+    works[at - 1] = work;
+    const held = { url: page.url, title: page.read.title, owner, work, copy };
     return [answers && standing !== "repeats" ? { ...held, standing } : { ...held, standing: standing === "repeats" ? "repeats" : "off", reports: (page.read.reports ?? []).map((report) => (typeof report === "string" ? report : report.url)) }];
   });
 }
@@ -152,7 +160,7 @@ export async function findSources(c: CostContext, a: SourceAsk): Promise<Finding
       const fresh = [...new Set([...linked, ...results])].filter((url) => foreign(url) && !judged.some((page) => page.url === url)).slice(0, SOURCES.read);
       const pages = (await Promise.all(fresh.map(async (url) => ({ url, read: await readPage(c, url) })))).filter((page): page is { url: string; read: ReadPage } => page.read !== null).slice(0, SOURCES.judged);
       if (pages.length === 0) continue;
-      const verdicts = await once(c, `judge:${key}`, () => judgePages(c, { locale: a.locale, question, pages }));
+      const verdicts = await once(c, `judge:${key}`, () => judgePages(c, { locale: a.locale, question, pages, earlier: judged }));
       if (verdicts === null) return LOST;
       judged.push(...verdicts);
       if (strong().length >= a.need) break;

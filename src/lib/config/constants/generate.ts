@@ -347,8 +347,9 @@ export const WRITE_AGAIN_MS = RESEARCH_COLLECT.askMs + RESEARCH_COLLECT.rounds *
 /** How an article's sources are found (`pipeline/find.ts`): the searches a round asks beside the question's own, the
  *  results read and the pages judged a round on their first `judgeWords`, the rounds a question gets, the sources kept,
  *  and the pages a wider question is told are taken. `roundMs`: past this much of a step, the rest is the next step's,
- *  since a judgement and its reads take up to 70 s of the job's 300. */
-export const SOURCES = Object.freeze({ searches: 3, read: 16, judged: 12, judgeWords: 500, rounds: 2, kept: 6, taken: 80, roundMs: 120_000 } as const);
+ *  since a judgement and its reads take up to 70 s of the job's 300. `reprint`: two pages sharing this much of the
+ *  shorter one's wording print one story. */
+export const SOURCES = Object.freeze({ searches: 3, read: 16, judged: 12, judgeWords: 500, rounds: 2, kept: 6, taken: 80, roundMs: 120_000, reprint: 0.5 } as const);
 
 
 /** seo-master's test of a result: the first `results` organic rows are read, a readable one holds `words`, and a

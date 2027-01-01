@@ -234,7 +234,7 @@ export const INFERENCE_MAX_OUTPUT_TOKENS = Object.freeze({
   "generate.news_fit": 800,
   /** Three facts with their owners and searches (`pipeline/find.ts`): ~60 each. */
   "generate.source_search": 500,
-  /** A verdict on each of at most `SOURCES.judged` pages: ~45 each. */
+  /** A verdict on each of at most `SOURCES.judged` pages: ~60 each. */
   "generate.source_judge": 900,
   /** A wider question and its title: ~60. */
   "generate.source_wider": 250,

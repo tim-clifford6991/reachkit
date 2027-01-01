@@ -154,3 +154,15 @@ it.each([["lost", false, { lost: true }], ["read, and hold nothing", true, { uns
   expect({ lost: research.lost, unsupported: research.unsupported, pending: research.pending }).toEqual({ lost: undefined, unsupported: undefined, pending: undefined, ...ends });
   expect(research.facts.length).toBe(1);
 });
+
+it.each([["a paper and its copy", 1, 2, ["paper.example", "agency.example"]], ["two studies on one subject", null, 1, ["copies.example", "paper.example"]]])("%s: the search goes on until two works answer (production, 1 Jan: one paper counted twice)", async (_, sameAs, rounds, kept) => {
+  const { findSources } = await vi.importActual<typeof import("../../src/lib/generate/pipeline/find")>("../../src/lib/generate/pipeline/find");
+  vi.spyOn(console, "log").mockImplementation(() => {});
+  let judged = 0;
+  const verdict = (page: number, same: number | null, copy: boolean) => ({ page, owner: `Owner ${page}`, standing: "owns", answers: true, sameAs: same, copy });
+  createMock.mockReset().mockImplementation(async (request: { tools: { name: string }[] }) => toolUseMessage(/search/.test(request.tools[0]!.name) ? { searches: [] } : { pages: judged++ === 0 ? [verdict(1, null, sameAs !== null), verdict(2, sameAs, false)] : [verdict(3, null, false)] }));
+  const organic = () => (judged === 0 ? ["copies.example", "paper.example"] : ["agency.example"]).map((domain, at) => ({ url: `https://${domain}/a`, title: "", position: at + 1, domain }));
+  const ledger = { ...cost, recordFetch: async (call: { source: string; cacheKey: string; run: () => Promise<unknown> }) => ({ payload: call.source === "generate.research.read" ? { ...pages[0]!, url: call.cacheKey, links: [] } : /serp/.test(call.source) ? [{ organic: organic(), aiOverview: { present: false }, peopleAlsoAsk: [], relatedSearches: [] }] : await call.run(), fresh: true, costCents: 0, storedAt: null }) } as unknown as CostContext;
+  const sources = await findSources(ledger, { siteId: SITE_ID, topic: "t", question: "how to descale a boiler", locale: { country: "GB", language: "en" }, market: { category: "plumbing", market: null }, industry: [], own: "example.com", rivals: [], capped: new Set(), need: 2, free: async () => false, taken: async () => [], waitMs: 0 });
+  expect([judged, "sources" in sources && sources.sources.map((source) => new URL(source.url).hostname)]).toEqual([rounds, kept]);
+});
