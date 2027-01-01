@@ -154,9 +154,9 @@ it.each([
 async function dayBesideLive(topics: readonly string[]) {
   const said: ("repeat" | "cut_off")[] = [], asked: string[] = [], at = new Date("2026-12-14T08:00:00Z"), date = "2026-12-15";
   create.mockReset().mockImplementation(async (request: { messages: { content: string }[] }) => {
-    const { topics: shown } = JSON.parse(request.messages[0]!.content) as { topics: { i: number; search: string; ask?: true; live?: true }[] }, mine = shown.find((one) => one.ask)!, next = said.shift();
+    const { asked: mine, topics: shown } = JSON.parse(request.messages[0]!.content) as { asked: { search: string }; topics: { i: number; live?: true }[] }, next = said.shift();
     asked.push(mine.search);
-    const answer = toolUseMessage({ pairs: next === "repeat" ? [{ i: mine.i, sameAs: shown.find((one) => one.live)!.i }] : [] }, 900, 30, "topic-same-question");
+    const answer = toolUseMessage({ same: next === "repeat" ? shown.find((one) => one.live)!.i : null }, 900, 30, "topic-same-question");
     return next === "cut_off" ? { ...answer, stop_reason: "max_tokens" } : answer;
   });
   const row = (id: string, target_query: string, over: object = {}) => ({ id, site_id: SITE_ID, scan_id: "scan", type: "keyword_page", family: "write", target_query, target_ref: id, title: null, volume: null, evidence: { family: "write", query: target_query, volume: { kind: "unmeasured", reason: "no_data", at: at.toISOString() }, fitFact: null }, acceptance: { form: "top20", query: target_query }, fit_band: "reach", status: "open", business_fit: 3, cluster_key: id, absorbed_queries: [], ready: true, unready_reason: null, created_at: at.toISOString(), ...over }) as never;

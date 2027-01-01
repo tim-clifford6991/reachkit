@@ -219,7 +219,7 @@ export const INFERENCE_MAX_OUTPUT_TOKENS = Object.freeze({
   /** Five questions of ~120 with their passages and pages and three open ones, more in German. */
   "tool.faq": 1600,
   "question-phrasing": 700,
-  /** One topic asked against the live pages: `{ pairs }`, ~14 an entry. */
+  /** One topic asked against the others: `{ same, stops }`, one index or null and ~4 for each stopped one named, so ~50 in all. */
   "topic-same-question": 300,
   /** The week's one judgement of at most `TOPIC_JUDGE.shown` topics: their order (~300), ~180 for each of the `TOPIC_JUDGE.detailed`
    *  best with its two sentences and its angle, ~14 a repeat, ~13 one that is not ours, and the searches missing (~150):
