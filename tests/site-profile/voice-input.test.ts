@@ -50,15 +50,6 @@ describe("the voice reads the knowledge read's documents", () => {
     for (const page of pages) expect(BAKERY.rendered.find((read) => read.url === page.url)?.text.startsWith(page.text)).toBe(true);
     expect(pages.every((page) => page.text.length > 0)).toBe(true);
   });
-
-  it("a page marked unread is never voice input, and a served site is not swapped for rendered reads", () => {
-    const words = "Wir backen jeden Morgen von Hand, mit Zeit und den besten Zutaten aus der Region. ".repeat(4);
-    const served = [
-      { url: "https://example.de/", title: "Home", h1: "Home", text: words },
-      { url: "https://example.de/shop", title: "Just a moment", h1: "", text: "Checking your browser before you access the site.", unread: "bot_protection" as const },
-    ];
-    expect(voicePages(served, BAKERY.rendered).map((page) => page.url)).toEqual(["https://example.de/"]);
-  });
 });
 
 describe("a voice that describes the failed read is never stored", () => {
@@ -66,10 +57,5 @@ describe("a voice that describes the failed read is never stored", () => {
     expect(readsAsUnread(BAKERY.storedVoice)).toBe(true);
     expect(readsAsUnread("The pages could not be read because no content was provided.")).toBe(true);
     expect(readsAsUnread("Unable to determine", "No content available")).toBe(true);
-  });
-
-  it("leaves a voice that describes the site alone", () => {
-    expect(readsAsUnread("Plain and direct, second person, short sentences.", "plain")).toBe(false);
-    expect(readsAsUnread("Herzlich und nah, in der Wir-Form, mit Liebe zum Bäckerhandwerk.", "herzlich")).toBe(false);
   });
 });

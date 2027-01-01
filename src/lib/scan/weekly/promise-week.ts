@@ -5,7 +5,6 @@ import type { MarketWeek } from "@/lib/mail/templates/ops/incident";
 import { opsEvents, type WeekResearch } from "@/lib/ops/events";
 import { dbAdmin } from "@/lib/db";
 import { everyRow, rowsOf } from "@/lib/db/rows";
-import { becameUpdate } from "@/lib/publish/record/needs-you";
 import { isTestCustomer } from "@/lib/test-customer/mark";
 import { addDays } from "./week";
 
@@ -19,12 +18,10 @@ export interface PromiseDraft {
   state: string;
   transitions: unknown;
   mendOf: unknown;
-  fallbackFor: unknown;
-  research: unknown;
   met: unknown;
   cause: unknown;
 }
-const DRAFT_COLUMNS = "site_id, scheduled_for, state, transitions, mendOf:meta->mendOf, fallbackFor:meta->fallbackFor, research:meta->research, met:meta->standard->met, cause:meta->pack->live->cause";
+const DRAFT_COLUMNS = "site_id, scheduled_for, state, transitions, mendOf:meta->mendOf, met:meta->standard->met, cause:meta->pack->live->cause";
 
 export interface PromiseDay {
   site_id: string;
@@ -38,9 +35,7 @@ const KEEPING: ReadonlySet<string> = new Set(["in_review", "approved", "publishi
 /** Refreshes that change no substance; they may publish but never keep a day. */
 const COSMETIC: ReadonlySet<unknown> = new Set(["link", "unseen", "structure"]);
 
-const cosmetic = (page: PromiseDraft) => typeof page.mendOf === "string" || (typeof page.fallbackFor !== "string" && COSMETIC.has(page.cause));
-/** The day's last step wrote it anyway: it keeps the day and never meets the standard. */
-const anyway = (page: PromiseDraft) => typeof page.fallbackFor === "string" && !becameUpdate(page);
+const cosmetic = (page: PromiseDraft) => typeof page.mendOf === "string" || COSMETIC.has(page.cause);
 
 function stoppedByCustomer(draft: PromiseDraft): boolean {
   const last = Array.isArray(draft.transitions) ? (draft.transitions.at(-1) as { actor?: { kind?: unknown } } | undefined) : undefined;
@@ -70,8 +65,8 @@ export function promiseSite(a: { domain: string; dates: readonly string[]; draft
   let met = 0;
   let measured = 0;
   for (const page of a.drafts.filter((draft) => !cosmetic(draft))) {
-    if (anyway(page) || typeof page.met === "boolean") measured++;
-    if (!anyway(page) && page.met === true) met++;
+    if (typeof page.met === "boolean") measured++;
+    if (page.met === true) met++;
   }
   const supply = supplyOf(a.research);
   // A site short of researched spares or with a day uncovered: its buffer is below the margin.

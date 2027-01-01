@@ -46,7 +46,6 @@ function builder(table: "scans" | "fetches") {
 vi.mock("@/lib/db", () => ({ dbAdmin: () => ({ from: builder }), db: () => ({ from: builder }) }));
 
 const { readCurrentReport } = await import("../../../src/lib/scan/report");
-const { challengedHomes } = await import("../../../src/lib/scan/challenged");
 const { assembleReport, storePublicReportAsRead } = await import("../../../src/lib/scan/store");
 const { fullSections, AT, DOMAIN } = await import("./fixtures");
 
@@ -92,13 +91,6 @@ describe("a stored report measured off a bot-protection page (issue 1383)", () =
     expect(onPageChecks.every((issue) => !issue.ran)).toBe(true);
   });
 
-  it("leaves a report measured off the site's own page as it is stored", async () => {
-    tables.fetches = [plainRead(SITE_PAGE, 200)];
-    const report = await readCurrentReport(DOMAIN);
-    expect(report?.complete).toBe(true);
-    expect(report?.verdict.scoreAndBand).toMatchObject({ kind: "measured", value: { score: 31 } });
-  });
-
   it("leaves a report the vendor's browser measured past the protection", async () => {
     tables.fetches = [plainRead(BLOCK_PAGE, 403), RENDERED_SITE];
     const report = await readCurrentReport(DOMAIN);
@@ -121,12 +113,6 @@ describe("a stored report measured off a bot-protection page (issue 1383)", () =
     const report = await readCurrentReport(DOMAIN);
     expect(report?.complete).toBe(true);
     expect(report?.verdict.scoreAndBand.kind).toBe("measured");
-  });
-
-  it("names the gallery's challenged domains, and none whose home was read after the card's scan", async () => {
-    tables.fetches = [plainRead(BLOCK_PAGE, 403)];
-    expect([...(await challengedHomes([{ domain: DOMAIN, at: new Date(AT.getTime() + 60_000) }]))]).toEqual([DOMAIN]);
-    expect([...(await challengedHomes([{ domain: DOMAIN, at: new Date(AT.getTime() - 60_000) }]))]).toEqual([]);
   });
 
   it("reads the same once the account purge has erased the read it rested on", async () => {

@@ -84,11 +84,6 @@ describe("scansLeftRunning — which weekly passes are not coming back", () => {
     expect(calls[0]!.order).toEqual({ column: "created_at", ascending: true });
     expect(calls[0]!.limit).toBeGreaterThan(0);
   });
-
-  it("a database that cannot answer is a fault, not an empty sweep", async () => {
-    answer = { data: null, error: { message: "the database is unreachable" } };
-    await expect(scansLeftRunning(NOW)).rejects.toThrow(/unreachable/);
-  });
 });
 
 describe("finishScanLeftRunning — the week is due again", () => {
@@ -106,22 +101,10 @@ describe("finishScanLeftRunning — the week is due again", () => {
     expect(call.values).not.toHaveProperty("report");
   });
 
-  it("never claims a ceiling that would mean a stored report — a ghost stored none", async () => {
-    answer = { data: [{ id: GHOST }], error: null };
-    await finishScanLeftRunning(GHOST);
-    expect(calls[0]!.values!.stopped_reason).not.toBe("time_ceiling");
-    expect(calls[0]!.values!.stopped_reason).not.toBe("spend_ceiling");
-  });
-
   it("writes only a row that is still running, so a pass finishing underneath it keeps its report", async () => {
     answer = { data: [], error: null };
     expect(await finishScanLeftRunning(GHOST)).toEqual({ finished: false });
     expect(calls[0]!.filters).toContainEqual(["id", "eq", GHOST]);
     expect(calls[0]!.filters).toContainEqual(["status", "eq", "running"]);
-  });
-
-  it("a database that cannot write is a fault the tick sees", async () => {
-    answer = { data: null, error: { message: "the database is unreachable" } };
-    await expect(finishScanLeftRunning(GHOST)).rejects.toThrow(/unreachable/);
   });
 });

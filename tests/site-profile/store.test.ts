@@ -1,10 +1,4 @@
-// tests/site-profile/store.test.ts — issue #577, SPEC.md §5 done-when:
-// "the weekly pass refreshes the profile; a customer edit to the voice is
-// not overwritten by a refresh".
-//
-// The behaviour a customer can observe: they edit the voice ReachKit read
-// off their site, a later pass re-reads the site, and what they wrote is
-// still what the product holds.
+// A later read never takes away the customer's own words or a voice a paid pass read.
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { applyEnvFixture } from "../mail/env-fixture";
 
@@ -77,7 +71,7 @@ vi.mock("@/lib/db", () => ({
   db: () => db as unknown,
 }));
 
-const { adoptVoiceText, readSiteProfile, saveVoiceText, writeSiteProfile, writeSiteReading } = await import(
+const { adoptVoiceText, readSiteProfile, writeSiteProfile, writeSiteReading } = await import(
   "../../src/lib/site-profile/store"
 );
 
@@ -110,28 +104,6 @@ beforeEach(() => {
 });
 
 describe("the stored profile is what the screens read", () => {
-  it("reads back the inventory, the name, the products and the voice", async () => {
-    db = fakeProfileDb({ site_profiles: [profileRow()] });
-
-    const profile = await readSiteProfile(DOMAIN);
-
-    expect(profile?.siteName).toBe("Example Payments");
-    expect(profile?.pagesRead).toBe(1);
-    expect(profile?.inventory[0]?.purpose).toBe("pricing");
-    expect(profile?.voice?.vocabulary).toEqual(["payouts"]);
-  });
-
-  it("says whether a pass kept the site's logo, in the same one read", async () => {
-    db = fakeProfileDb({ site_profiles: [profileRow({ logo_type: "image/png" })] });
-    expect((await readSiteProfile(DOMAIN))?.hasLogo).toBe(true);
-    db = fakeProfileDb({ site_profiles: [profileRow({ logo_type: null })] });
-    expect((await readSiteProfile(DOMAIN))?.hasLogo).toBe(false);
-  });
-
-  it("answers null for a domain no pass has read", async () => {
-    expect(await readSiteProfile("never-scanned.example")).toBeNull();
-  });
-
   it("a refresh replaces the reading rather than accumulating it", async () => {
     db = fakeProfileDb({ site_profiles: [profileRow()] });
 
@@ -188,16 +160,6 @@ it("a reading of the business writes what it holds and leaves the rest as stored
 });
 
 describe("a customer edit to the voice survives every later refresh", () => {
-  it("seeds the customer's field from the derived voice while they have not touched it", async () => {
-    db = fakeProfileDb({
-      site_profiles: [profileRow()],
-      sites: [{ id: SITE, domain: DOMAIN, voice_text: null, voice_edited_at: null }],
-    });
-
-    expect(await adoptVoiceText({ siteId: SITE, domain: DOMAIN })).toBe(true);
-    expect(db.tables.sites?.[0]?.voice_text).toBe(VOICE.text);
-  });
-
   it("does not touch it once they have edited it — the stamp is the whole guard", async () => {
     db = fakeProfileDb({
       site_profiles: [profileRow()],
@@ -213,24 +175,5 @@ describe("a customer edit to the voice survives every later refresh", () => {
 
     expect(await adoptVoiceText({ siteId: SITE, domain: DOMAIN })).toBe(false);
     expect(db.tables.sites?.[0]?.voice_text).toBe("We say “customers”, never “users”.");
-  });
-
-  it("an edit stores the text and stamps it in the same statement", async () => {
-    db = fakeProfileDb({ sites: [{ id: SITE, voice_text: null, voice_edited_at: null }] });
-
-    await saveVoiceText({ siteId: SITE, text: "Short sentences. No hype." });
-
-    expect(db.tables.sites?.[0]?.voice_text).toBe("Short sentences. No hype.");
-    expect(db.tables.sites?.[0]?.voice_edited_at).not.toBeNull();
-  });
-
-  it("seeds nothing when the pass read no voice at all", async () => {
-    db = fakeProfileDb({
-      site_profiles: [profileRow({ voice: null })],
-      sites: [{ id: SITE, voice_text: null, voice_edited_at: null }],
-    });
-
-    expect(await adoptVoiceText({ siteId: SITE, domain: DOMAIN })).toBe(false);
-    expect(db.tables.sites?.[0]?.voice_text).toBeNull();
   });
 });

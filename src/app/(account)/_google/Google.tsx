@@ -193,9 +193,21 @@ export function GoogleLine(p: Props): React.JSX.Element {
   const { text, empty, spot, clear } = useAnswer(p);
   const below = standsBelow({ model: p.model, empty });
   const dialog = <GoogleDialog {...p} kind="settings" empty={empty} onDone={clear} />;
+  const line = useRef<HTMLSpanElement>(null), shown = useRef(p.model.state);
+  // A changed state can move the dialog's button, which takes focus with it.
+  useEffect(() => {
+    if (shown.current === p.model.state) return;
+    shown.current = p.model.state;
+    if (document.activeElement === document.body) line.current?.focus();
+  }, [p.model.state]);
+  const state = (
+    <span ref={line} tabIndex={-1} role="group" aria-label={p.model.label}>
+      <State {...p} />
+    </span>
+  );
   return (
     <>
-      <SettingLine label={p.model.label} value={{ kind: "node", text: <State {...p} /> }} testId={`business-${p.model.kind}`} action={below ? null : dialog} />
+      <SettingLine label={p.model.label} value={{ kind: "node", text: state }} testId={`business-${p.model.kind}`} action={below ? null : dialog} />
       {text === null ? null : (
         <p ref={spot} tabIndex={-1} className="pb-2 text-sm wrap-anywhere" data-testid="google-answer">
           {text}

@@ -46,12 +46,12 @@ export const LED_TO = { merged: "calendar.day.merged.line", moved: "calendar.day
 /** "Mon 23", a day as a state line names it. */
 export const named = (day: DayKey): string => `${weekdayShort(day)} ${dayNumber(day)}`;
 
-/** A day's state line: where a page moved, merged or rolled back lives now; who took a
+/** A day's state line: where a page moved or merged lives now; who took a
  *  page off its day and when; why a past day has no page. A coming day's reason is the week's supply line. */
 export function stateLineOf(cell: DayCell): string | null {
   const ended = cell.page?.ended ?? cell.ended;
   if (ended !== undefined && "into" in ended && ended.kind !== "version")
-    return ended.kind === "restored" ? copy("calendar.day.restored.line", { day: named(ended.on) }) : copy(LED_TO[ended.kind], { title: ended.into.title });
+    return copy(LED_TO[ended.kind], { title: ended.into.title });
   if (cell.page !== null) {
     const moved = cell.page.moved?.from as DayKey | undefined;
     return moved === undefined ? null : copy("calendar.day.moved", { day: named(moved) });

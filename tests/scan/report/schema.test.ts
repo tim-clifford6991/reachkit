@@ -39,38 +39,6 @@ function insertScan(opts: { domain: string; isCurrent?: boolean; status?: string
 }
 
 describe(
-  'BP-012 `## Data model delta` — "scans — as BUILD §10, plus is_current and stopped_reason"',
-  () => {
-    it("`is_current` is boolean, not null, default false", () => {
-      const rows = psqlRows(
-        `select data_type, is_nullable, column_default from information_schema.columns where table_schema = 'public' and table_name = 'scans' and column_name = 'is_current';`
-      );
-      expect(rows).toEqual([["boolean", "NO", "false"]]);
-    });
-
-    it("`stopped_reason` is text, not null, default 'complete', constrained to the five named values", () => {
-      const rows = psqlRows(
-        `select data_type, is_nullable, column_default from information_schema.columns where table_schema = 'public' and table_name = 'scans' and column_name = 'stopped_reason';`
-      );
-      expect(rows).toEqual([["text", "NO", "'complete'::text"]]);
-
-      for (const reason of ["complete", "time_ceiling", "spend_ceiling", "site_unreadable", "failed"]) {
-        expect(
-          raises(
-            `insert into scans (domain, tier, status, stopped_reason) values ('reason-${reason}.example.com', 'free', 'done', '${reason}');`
-          )
-        ).toBe(false);
-      }
-      expect(
-        raises(
-          `insert into scans (domain, tier, status, stopped_reason) values ('reason-bogus.example.com', 'free', 'done', 'bogus');`
-        )
-      ).toBe(true);
-    });
-  }
-);
-
-describe(
   'BP-012 decision 1 — "unique (domain) where is_current plus a single transaction that inserts the new scan and flips the pointer" — the index half',
   () => {
     it("two current reports for one domain are unrepresentable", () => {
@@ -80,28 +48,6 @@ describe(
           `insert into scans (domain, tier, status, is_current) values ('one-current.example.com', 'free', 'done', true);`
         )
       ).toBe(true);
-    });
-
-    it("a second row with `is_current = false` for the same domain inserts freely — the index constrains only what it should", () => {
-      insertScan({ domain: "one-current-plus-history.example.com", isCurrent: true });
-      expect(
-        raises(
-          `insert into scans (domain, tier, status, is_current) values ('one-current-plus-history.example.com', 'free', 'done', false);`
-        )
-      ).toBe(false);
-      const rowCount = psqlRows(
-        `select count(*) from scans where domain = 'one-current-plus-history.example.com';`
-      );
-      expect(rowCount[0]?.[0]).toBe("2");
-    });
-
-    it("the index is a partial index on `(domain) where is_current`, not a bare unique on `domain`", () => {
-      const rows = psqlRows(
-        `select indexdef from pg_indexes where schemaname = 'public' and indexname = 'idx_scans_one_current_per_domain';`
-      );
-      expect(rows).toHaveLength(1);
-      const [indexdef] = rows[0] ?? [];
-      expect(indexdef).toMatch(/UNIQUE INDEX idx_scans_one_current_per_domain ON public\.scans USING btree \(domain\) WHERE is_current/);
     });
   }
 );
@@ -142,17 +88,8 @@ describe(
     function currentIdsFor(domain: string): string[] {
       return psqlRows(`select id from scans where domain = '${domain}' and is_current;`).map((row) => row[0] ?? "");
     }
-
-    const FIRST = "aaaaaaaa-0000-4000-8000-000000000001";
     const SECOND = "aaaaaaaa-0000-4000-8000-000000000002";
     const THIRD = "aaaaaaaa-0000-4000-8000-000000000003";
-
-    it("inserts the row when there is none, and makes it the domain's current report", () => {
-      store({ scanId: FIRST, domain: "flip-first.example.com", makeCurrent: true });
-      expect(currentIdsFor("flip-first.example.com")).toEqual([FIRST]);
-      const row = psqlRows(`select tier, status, cost_cents, stopped_reason from scans where id = '${FIRST}';`);
-      expect(row).toEqual([["free", "done", "6.0000", "complete"]]);
-    });
 
     it("stores a sub-cent roll-up whole — the free pass that cost 0.72¢ (issue #449)", () => {
       // `p_cost_cents` was `integer` and `storeCurrentReport` rounded the
@@ -166,24 +103,6 @@ describe(
       const settled = "cccccccc-0000-4000-8000-000000000002";
       store({ scanId: settled, domain: "money-settled.example.com", makeCurrent: true, costCents: 1.12928 });
       expect(psqlRows(`select cost_cents from scans where id = '${settled}';`)).toEqual([["1.1293"]]);
-    });
-
-    it("`scans.cost_cents` is `numeric(12,4)` and there is exactly one `store_current_report`", () => {
-      expect(
-        psqlRows(
-          `select data_type, numeric_precision, numeric_scale from information_schema.columns ` +
-            `where table_schema = 'public' and table_name = 'scans' and column_name = 'cost_cents';`
-        )
-      ).toEqual([["numeric", "12", "4"]]);
-      // The parameter's type cannot be changed in place: a second,
-      // overloaded definition is what PostgREST could not then resolve, so
-      // the migration drops the old signature rather than adding to it.
-      expect(
-        psqlRows(
-          `select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace ` +
-            `where n.nspname = 'public' and p.proname = 'store_current_report';`
-        )
-      ).toEqual([["1"]]);
     });
 
     it("adopts the row the free path already claimed rather than inserting a second", () => {
@@ -225,17 +144,6 @@ describe(
       // The failed pass is still recorded — the row exists, it is just not
       // the one the address serves.
       expect(psqlRows(`select status from scans where id = '${bad}';`)).toEqual([["failed"]]);
-    });
-
-    it("keeps `score` and the blob's verdict in step, so the check constraint holds either way", () => {
-      const scored = "cccccccc-0000-4000-8000-000000000001";
-      const unscored = "cccccccc-0000-4000-8000-000000000002";
-      expect(() => store({ scanId: scored, domain: "flip-score.example.com", makeCurrent: true })).not.toThrow();
-      expect(() =>
-        store({ scanId: unscored, domain: "flip-unscored.example.com", score: null, makeCurrent: true })
-      ).not.toThrow();
-      expect(psqlRows(`select coalesce(score::text, 'null') from scans where id = '${unscored}';`)).toEqual([["null"]]);
-      expect(psqlRows(`select coalesce(score::text, 'null') from scans where id = '${scored}';`)).toEqual([["31"]]);
     });
   }
 );

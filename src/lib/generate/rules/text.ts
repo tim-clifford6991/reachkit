@@ -23,12 +23,14 @@
 // never import from `src/app`).
 import { parseMarkup } from "@/lib/markup";
 
+/** A link's address to its own closing bracket: one that opens inside it ("/wiki/Mercury_(planet)") is part of it. */
+export const HREF = String.raw`(?:[^()\s]|\([^()\s]*\))+`;
 /** `[label](href)` — the label is what a reader meets, the href is what
  *  makes the statement sourced. */
-const MD_LINK_RE = /\[([^\]\n]*)\]\(([^)\s]+)\)/g;
+const MD_LINK_RE = new RegExp(String.raw`\[([^\]\n]*)\]\((${HREF})\)`, "g");
 /** A bare address a destination would linkify. Counts as a link for the
  *  sourcing rules: the reader can open it. */
-const BARE_URL_RE = /https?:\/\/[^\s<>)\]]+/g;
+const BARE_URL_RE = /https?:\/\/(?:[^\s<>()\]]|\([^\s<>()\]]*\))+/g;
 /** True where this fragment of Markdown carries an address a reader can
  *  open: a Markdown link, a bare address, or an `<a href>` embedded in it. */
 export function hasLink(markdownFragment: string): boolean {

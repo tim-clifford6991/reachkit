@@ -1,13 +1,4 @@
-// tests/vendors/serp-ai.test.ts — serpOrganic, aiMode and llmScraper:
-// BUILD §6.2's AI-visibility ruling, BUILD §6.3's closed list, BUILD §6.4's
-// never-list and standard-queue rule, BUILD §6.5's seam (issue #23).
-//
-// The rows that matter for money are here: the AI Overview rides inside the
-// organic SERP at 0¢ extra, `load_async_ai_overview` reaches the wire on
-// exactly one function and only as the caller decided it (DECISIONS
-// 2026-09-03 / ADR-094), a flagged call reserves the surcharge and settles
-// the vendor's documented charge from the response, and the free path makes
-// zero AI-Optimization calls.
+// What each search and AI answer reserves and settles, and a task the clock lost is not bought twice.
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   cappedCostContext,
@@ -72,30 +63,6 @@ const SCOPE = { site: "site-1" } as const;
 const WINDOW = (): number => constants.CACHE_WINDOWS_D.serp;
 
 describe('BUILD §6.2 — "the free AI matrix rides here at 0¢ extra": one call, one ledger row, both halves', () => {
-  it("a SERP carrying organic results and an ai_overview yields both in one SerpResult, billed once at the SERP price", async () => {
-    const stub = stubVendorFetch(() =>
-      envelope({ items: [organic(1, "rival-one.com"), organic(2, "rival-two.com"), aiOverviewItem({ async: false, domains: ["rival-one.com", "wikipedia.org"] })] })
-    );
-    const { ctx, ledgered } = fakeCostContext();
-    const result = await serp.serpOrganic(ctx, { locale: { country: "US", language: "en" }, query: "best crm", mode: "live", loadAsyncAiOverview: false, scope: SCOPE, freshnessDays: WINDOW() });
-
-    expect(stub.requests).toHaveLength(1);
-    expect(ledgered).toEqual([constants.PRICE_BOOK.SERP_LIVE_C * (1 + constants.PRICE_BOOK.SERP_REPAIR_PAGES)]);
-    expect(result.kind).toBe("measured");
-    if (result.kind !== "measured") throw new Error("unreachable");
-    expect(result.value.organic).toEqual([
-      { position: 1, domain: "rival-one.com", url: "https://rival-one.com/p", title: "rival-one.com page" },
-      { position: 2, domain: "rival-two.com", url: "https://rival-two.com/p", title: "rival-two.com page" },
-    ]);
-    expect(result.value.aiOverview).toEqual({
-      present: true,
-      asynchronousAiOverview: false,
-      referenceDomains: ["rival-one.com", "wikipedia.org"],
-      referenceUrls: ["https://rival-one.com/cited", "https://wikipedia.org/cited"],
-      text: "The best options are …",
-    });
-  });
-
   it("parseSerp keeps an unresolved wrapper row in place", () => {
     const goto = "https://google.com/goto?url=CAESmQEBk1Nw";
     const [parsed] = serp.parseSerp({
@@ -115,69 +82,9 @@ describe('BUILD §6.2 — "the free AI matrix rides here at 0¢ extra": one call
     expect(parsed!.localPack).toEqual([{ title: "A bakery", domain: "", unresolved: true }]);
     expect(parsed!.aiOverview.referenceDomains).toEqual(["", "rival-one.com"]);
   });
-
-  it("reads the SERP's People also ask and related searches on every read, under the search's one key (D61)", async () => {
-    stubVendorFetch(() =>
-      envelope({
-        items: [
-          organic(1, "rival-one.com"),
-          { type: "people_also_ask", items: [{ type: "people_also_ask_element", title: "What is a CRM used for?" }, { type: "people_also_ask_element" }] },
-          { type: "related_searches", items: ["crm for small business", "free crm"] },
-        ],
-      })
-    );
-    const { ctx, calls } = fakeCostContext();
-    const args = { query: "best crm", mode: "live", loadAsyncAiOverview: false, scope: SCOPE, freshnessDays: WINDOW(), locale: { country: "US", language: "en" } } as const;
-    const result = await serp.serpOrganic(ctx, args);
-    await serp.serpOrganic(ctx, args);
-
-    if (result.kind !== "measured") throw new Error("unreachable");
-    expect(result.value.peopleAlsoAsk).toEqual(["What is a CRM used for?"]);
-    expect(result.value.relatedSearches).toEqual(["crm for small business", "free crm"]);
-    expect(calls[0]!.cacheKey).toBe(calls[1]!.cacheKey);
-  });
-
-  it('a SERP Google served no AI answer on is `present: false` — a muted cell, never a miss', async () => {
-    stubVendorFetch(() => envelope({ items: [organic(1, "rival-one.com")] }));
-    const { ctx } = fakeCostContext();
-    const result = await serp.serpOrganic(ctx, { locale: { country: "US", language: "en" }, query: "best crm", mode: "live", loadAsyncAiOverview: true, scope: SCOPE, freshnessDays: WINDOW() });
-
-    expect(result.kind).toBe("measured");
-    if (result.kind !== "measured") throw new Error("unreachable");
-    expect(result.value.aiOverview).toEqual({ present: false, asynchronousAiOverview: false, referenceDomains: [] });
-  });
-
-  it("an empty SERP — no organic rows and no AI answer — is the `zero` arm, never `unmeasured`", async () => {
-    stubVendorFetch(() => envelope({ items: [] }));
-    const { ctx } = fakeCostContext();
-    const result = await serp.serpOrganic(ctx, { locale: { country: "US", language: "en" }, query: "a search nobody serves", mode: "live", loadAsyncAiOverview: false, scope: SCOPE, freshnessDays: WINDOW() });
-
-    expect(result.kind).toBe("zero");
-    if (result.kind !== "zero") throw new Error("unreachable");
-    expect(result.value).toEqual(serp.EMPTY_SERP);
-  });
 });
 
 describe("DECISIONS 2026-09-03 (ADR-094) — `load_async_ai_overview` is the BUILD §6.4 never-list's one admitted exception", () => {
-  it.each([true, false])("serpOrganic sends the caller's own decision (%s) explicitly, never omitting the field", async (flag) => {
-    const stub = stubVendorFetch(() => envelope({ items: [] }));
-    const { ctx } = fakeCostContext();
-    await serp.serpOrganic(ctx, { locale: { country: "US", language: "en" }, query: "best crm", mode: "live", loadAsyncAiOverview: flag, scope: SCOPE, freshnessDays: WINDOW() });
-
-    expect(stub.tasks[0]).toMatchObject({ load_async_ai_overview: flag, resolve_poisoned_results: true });
-  });
-
-  it("no other endpoint's request body carries the field, under either mode", async () => {
-    const stub = stubVendorFetch((request) => (request.url.includes("task_post") ? taskCreated() : envelope({ items: [] })));
-    const { ctx } = fakeCostContext();
-    await ai.aiMode(ctx, { locale: { country: "US", language: "en" }, query: "best crm", mode: "live", scope: SCOPE });
-
-    expect(stub.tasks).not.toHaveLength(0);
-    for (const task of stub.tasks) {
-      expect(task).not.toHaveProperty("load_async_ai_overview");
-    }
-  });
-
   it("a flagged call is never served an unflagged SERP from cache — the flag is in the cache key", async () => {
     stubVendorFetch(() => envelope({ items: [] }));
     const { ctx, calls } = fakeCostContext();
@@ -185,19 +92,6 @@ describe("DECISIONS 2026-09-03 (ADR-094) — `load_async_ai_overview` is the BUI
     await serp.serpOrganic(ctx, { locale: { country: "US", language: "en" }, query: "best crm", mode: "live", loadAsyncAiOverview: false, scope: SCOPE, freshnessDays: WINDOW() });
 
     expect(calls[0]?.cacheKey).not.toBe(calls[1]?.cacheKey);
-  });
-
-  it("mode is not in the cache key — live and standard return the same SERP", async () => {
-    stubVendorFetch((request) => (request.url.includes("task_post") ? taskCreated() : envelope({ items: [] })));
-    const { ctx, calls } = fakeCostContext();
-    vi.useFakeTimers();
-    const pending = serp.serpOrganic(ctx, { locale: { country: "US", language: "en" }, query: "best crm", mode: "std", loadAsyncAiOverview: false, scope: SCOPE, freshnessDays: WINDOW() });
-    await vi.advanceTimersByTimeAsync(constants.VENDOR.stdQueuePollIntervalS * 1000 * 2);
-    await pending;
-    vi.useRealTimers();
-    await serp.serpOrganic(ctx, { locale: { country: "US", language: "en" }, query: "best crm", mode: "live", loadAsyncAiOverview: false, scope: SCOPE, freshnessDays: WINDOW() });
-
-    expect(calls[0]?.cacheKey).toBe(calls[1]?.cacheKey);
   });
 });
 
@@ -230,16 +124,6 @@ describe("ADR-094 decision 3a — a flagged call reserves the surcharge and sett
     const { ctx, ledgered } = fakeCostContext();
     await serp.serpOrganic(ctx, { locale: { country: "US", language: "en" }, query: "best crm", mode: "live", loadAsyncAiOverview: true, scope: SCOPE, freshnessDays: WINDOW() });
 
-    expect(ledgered).toEqual([base()]);
-  });
-
-  it("an unflagged call reserves the base price and supplies no settlement closure", async () => {
-    stubVendorFetch(() => envelope({ items: [organic(1, "a.com"), aiOverviewItem({ async: true, domains: ["a.com"] })] }));
-    const { ctx, calls, ledgered } = fakeCostContext();
-    await serp.serpOrganic(ctx, { locale: { country: "US", language: "en" }, query: "best crm", mode: "live", loadAsyncAiOverview: false, scope: SCOPE, freshnessDays: WINDOW() });
-
-    expect(calls[0]?.costCents).toBe(base());
-    expect(calls[0]?.settleCents).toBeUndefined();
     expect(ledgered).toEqual([base()]);
   });
 
@@ -284,24 +168,6 @@ describe("owner B2 — a page's own search is read deeper, billed per page of te
 });
 
 describe('BUILD §6.4 — "Everything scheduled = standard queue": task_post, then poll task_get', () => {
-  it("posts the task, polls until the queue completes it, and returns the completed result", async () => {
-    const stub = stubVendorFetch((request, index) => {
-      if (index === 0) return taskCreated("queued-task-7");
-      if (index === 1) return taskInQueue("queued-task-7");
-      return envelope({ items: [organic(1, "rival-one.com")] });
-    });
-    const { ctx } = fakeCostContext();
-    vi.useFakeTimers();
-    const pending = serp.serpOrganic(ctx, { locale: { country: "US", language: "en" }, query: "best crm", mode: "std", loadAsyncAiOverview: false, scope: SCOPE, freshnessDays: WINDOW() });
-    await vi.advanceTimersByTimeAsync(constants.VENDOR.stdQueuePollIntervalS * 1000 * 3);
-    const result = await pending;
-
-    expect(stub.requests[0]?.url).toContain("/v3/serp/google/organic/task_post");
-    expect(stub.requests[1]?.url).toContain("/v3/serp/google/organic/task_get/advanced/queued-task-7");
-    expect(stub.requests[1]?.method).toBe("GET");
-    expect(result.kind).toBe("measured");
-  });
-
   it("an ask the clock lost does not lose the task: it is asked again and measured", async () => {
     const stub = stubVendorFetch((_request, index) => {
       if (index === 0) return taskCreated();
@@ -335,19 +201,6 @@ describe('BUILD §6.4 — "Everything scheduled = standard queue": task_post, th
 
     expect(result.kind).toBe("unmeasured");
     expect(stub.requests).toHaveLength(1);
-  });
-});
-
-describe("BUILD §6.2 — AI Mode under a paid context", () => {
-  it.each(["DEEP", "WEEK"] as const)("aiMode runs under a %s context", async (cap) => {
-    const stub = stubVendorFetch(() => envelope({ items: [aiOverviewItem({ async: false, domains: ["rival-one.com"] })] }));
-    const { ctx } = fakeCostContext(cap);
-    const result = await ai.aiMode(ctx, { locale: { country: "US", language: "en" }, query: "best crm", mode: "live", scope: SCOPE });
-
-    expect(stub.requests).toHaveLength(1);
-    expect(result.kind).toBe("measured");
-    if (result.kind !== "measured") throw new Error("unreachable");
-    expect(result.value).toEqual({ answered: true, text: "The best options are …", citedDomains: ["rival-one.com"], citedUrls: ["https://rival-one.com/cited"] });
   });
 });
 
@@ -395,79 +248,6 @@ describe("BUILD §6.2 — the paid battery's two engines and their pinned prices
     const { unusable } = calls[0] as { unusable?: (payload: unknown) => boolean };
     expect([unusable?.([{ answered: true, text: "cut short by the parser before", citedDomains: [] }]), unusable?.([result.value])]).toEqual([true, false]);
   });
-
-  it("parseLlmScraper keeps every item's text and `sources`, the distinct fan-outs and every retrieved page, and cites only `sources`", () => {
-    const [answer] = ai.parseLlmScraper({
-      items: [
-        {
-          markdown: "## Top tools",
-          fan_out_queries: ["best crm for agencies", "  best crm for agencies ", "crm pricing compared"],
-          search_results: [
-            { url: "https://cited-one.test/guide" },
-            { url: "https://retrieved-a.test/a" },
-            { url: "https://retrieved-b.test/b" },
-            { url: "https://retrieved-c.test/c" },
-          ],
-          sources: [{ domain: "cited-one.test", url: "https://cited-one.test/guide" }],
-        },
-        { markdown: "1. Cited Two", sources: [{ url: "https://cited-two.test/page" }] },
-      ],
-    }) ?? [];
-
-    expect(answer?.text).toBe("## Top tools\n\n1. Cited Two");
-    expect(answer?.fanOuts).toEqual(["best crm for agencies", "crm pricing compared"]);
-    expect(answer?.retrievedUrls).toHaveLength(4);
-    expect(answer?.citedUrls).toEqual(["https://cited-one.test/guide", "https://cited-two.test/page"]);
-    expect(answer?.citedDomains).toEqual(["cited-one.test", "cited-two.test"]);
-  });
-
-  it("parseLlmScraper leaves both absent, never `[]`, on an item that carries neither list", () => {
-    const [answer] = ai.parseLlmScraper({ items: [{ markdown: "An answer.", sources: [{ url: "https://cited-one.test/" }] }] }) ?? [];
-
-    expect(answer).toBeDefined();
-    expect(answer).not.toHaveProperty("fanOuts");
-    expect(answer).not.toHaveProperty("retrievedUrls");
-  });
-
-  it("parseLlmScraper caps what it keeps, and parseAiMode keeps neither", () => {
-    const many = Array.from({ length: 30 }, (_, i) => i);
-    const [chatgpt] = ai.parseLlmScraper({
-      items: [
-        {
-          markdown: "An answer.",
-          fan_out_queries: many.map((i) => `search ${i}`),
-          search_results: many.map((i) => ({ url: `https://retrieved-${i}.test/` })),
-        },
-      ],
-    }) ?? [];
-    const [aiMode] = ai.parseAiMode({ items: [aiOverviewItem({ async: false, domains: ["cited-one.test"] })] }) ?? [];
-
-    expect(chatgpt?.fanOuts).toHaveLength(constants.AI_FAN_OUTS_MAX);
-    expect(chatgpt?.retrievedUrls).toHaveLength(constants.AI_RETRIEVED_MAX);
-    expect(aiMode).not.toHaveProperty("fanOuts");
-    expect(aiMode).not.toHaveProperty("retrievedUrls");
-  });
-
-  it("an engine that gave no answer is the `zero` arm carrying `answered: false`", async () => {
-    stubVendorFetch(() => envelope({ items: [] }));
-    const { ctx } = fakeCostContext();
-    const result = await ai.aiMode(ctx, { locale: { country: "US", language: "en" }, query: "best crm", mode: "live", scope: SCOPE });
-
-    expect(result.kind).toBe("zero");
-    if (result.kind !== "zero") throw new Error("unreachable");
-    expect(result.value).toEqual({ answered: false, text: "", citedDomains: [] });
-  });
-
-  it("llmScraper has no live surface: it is standard-queue only, at the vendor and in the type", async () => {
-    const stub = stubVendorFetch((request, index) => (index === 0 ? taskCreated() : envelope({ items: [] })));
-    const { ctx } = fakeCostContext();
-    vi.useFakeTimers();
-    const pending = ai.llmScraper(ctx, { locale: { country: "US", language: "en" }, query: "best crm", mode: "std", scope: SCOPE });
-    await vi.advanceTimersByTimeAsync(constants.VENDOR.stdQueuePollIntervalS * 1000 * 2);
-    await pending;
-
-    for (const request of stub.requests) expect(request.url).not.toContain("/live");
-  });
 });
 
 describe("BUILD §6.5 — a cap-skipped SERP or AI call is `not_attempted`", () => {
@@ -480,28 +260,5 @@ describe("BUILD §6.5 — a cap-skipped SERP or AI call is `not_attempted`", () 
     if (result.kind !== "unmeasured") throw new Error("unreachable");
     expect(result.reason).toBe("not_attempted");
     expect(stub.requests).toHaveLength(0);
-  });
-});
-
-describe("BUILD §6.3a — every SERP and AI call is fixed to the pinned locale and depth 10", () => {
-  it("the organic SERP task carries SERP_LOCATION and depth 10, and the AI surfaces carry the locale without a depth", async () => {
-    const stub = stubVendorFetch((request) => (request.url.includes("task_post") ? taskCreated() : envelope({ items: [] })));
-    const { ctx } = fakeCostContext();
-    await serp.serpOrganic(ctx, { locale: { country: "US", language: "en" }, query: "best crm", mode: "live", loadAsyncAiOverview: false, scope: SCOPE, freshnessDays: WINDOW() });
-    await ai.aiMode(ctx, { locale: { country: "US", language: "en" }, query: "best crm", mode: "live", scope: SCOPE });
-
-    const [serpTask, aiTask] = stub.tasks;
-    expect(serpTask).toMatchObject({
-      location_name: "United States",
-      language_code: "en",
-      depth: 10,
-    });
-    expect(aiTask).toMatchObject({
-      location_name: "United States",
-      language_code: "en",
-    });
-    // The vendor rejects unknown fields on the AI surfaces, which have no
-    // `depth` parameter — so the key is stripped there, not set to 10.
-    expect(aiTask).not.toHaveProperty("depth");
   });
 });

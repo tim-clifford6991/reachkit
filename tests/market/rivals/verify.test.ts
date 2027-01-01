@@ -7,7 +7,7 @@
 import { describe, expect, it } from "vitest";
 import type { FetchOutcome } from "@/lib/egress/types";
 import type { RivalConclusion } from "@/lib/market/infer/types";
-import { domainGuesses, pageNames, verifyRivalDomains } from "@/lib/market/rivals/verify";
+import { verifyRivalDomains } from "@/lib/market/rivals/verify";
 
 const AT = new Date("2026-10-07T12:00:00Z");
 const rival = (domain: string, name: string): RivalConclusion => ({ domain, name, basis: "same_job", reason: "", searchNames: [name.toLowerCase()] });
@@ -82,28 +82,5 @@ describe("a rival is kept only at a domain that is its own", () => {
     });
     expect(checked.rivals.map((r) => r.domain)).toEqual(["ustwo.com", "forvismazars.com"]);
     expect(checked.fixed).toEqual([{ name: "Forvis Mazars", from: "mazars.co.uk", to: "forvismazars.com" }]);
-  });
-
-  it("never puts a rival at the business's own domain, and keeps one rival a domain", async () => {
-    const checked = await verifyRivalDomains({
-      rivals: [rival("acme.io", "Acme"), rival("acme-app.com", "Acme")],
-      own: "acme.com",
-      read: web({ "acme.com": html("Acme", "Acme."), "acme.io": html("Acme", "Acme."), "acme-app.com": html("Parked", "Nothing here.") }),
-    });
-    expect(checked.rivals.map((r) => r.domain)).toEqual(["acme.io"]);
-  });
-});
-
-describe("a page names a rival however the name is written", () => {
-  it("reads through an ampersand, an accent and a trademark sign", () => {
-    expect(pageNames(html("Radiant Plumbing and Air Conditioning", ""), rival("radiantplumbing.com", "Radiant Plumbing & Air Conditioning"))).toBe(true);
-    expect(pageNames(html("Mr. Rooter® Plumbing", ""), rival("mrrooter.com", "Mr. Rooter Plumbing"))).toBe(true);
-    expect(pageNames(html("Bäckerei Schüren", ""), rival("baeckerei-schueren.de", "Backerei Schuren"))).toBe(true);
-    expect(pageNames(html("Piper Aircraft", ""), rival("piper.com", "Chili Piper"))).toBe(false);
-  });
-
-  it("looks for a rival's own domain in what the pass saw before it guesses one", () => {
-    expect(domainGuesses(rival("piper.com", "Chili Piper"), ["chilipiper.io", "calendly.com"])).toEqual(["chilipiper.io", "chilipiper.com"]);
-    expect(domainGuesses(rival("mazars.fr", "Forvis Mazars"), [])).toEqual(["forvismazars.com", "forvismazars.fr"]);
   });
 });

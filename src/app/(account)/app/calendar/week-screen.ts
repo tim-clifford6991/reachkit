@@ -343,7 +343,7 @@ function cardOf(
   const kind = page.update ? "update" : "new";
   const label = page.titleLabel === undefined ? {} : { titleLabel: page.titleLabel };
   if (page.ended !== undefined && "into" in page.ended) {
-    const pane = { title: page.title, ...label, line: endedRow(page.ended, stateLine) };
+    const pane = { title: page.title, ...label, line: endedRow(page.ended) };
     return { ...base, kind, title: page.title, ...label, lines: [], pane: { kind: "lines", date, lines: [], ended: pane } };
   }
   if (state === "writing") {
@@ -436,8 +436,7 @@ function cardOf(
 }
 
 /** Where the page lives now: its line with the title linked, or the title alone where another version serves its address. */
-function endedRow(ended: Extract<DayEnd, { into: unknown }>, line: string | null): ReasonRow {
-  if (ended.kind === "restored") return { text: line ?? "", link: null };
+function endedRow(ended: Extract<DayEnd, { into: unknown }>): ReasonRow {
   const [text, after] = ended.kind === "version" ? ["", ""] : copy(LED_TO[ended.kind], { title: "\n" }).split("\n");
   return { text: text!, link: { words: ended.into.title, href: ended.into.url, after: after! } };
 }

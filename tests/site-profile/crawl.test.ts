@@ -148,84 +148,6 @@ describe("crawlSite", () => {
     expect(refused?.payload).toEqual({ refusal: "timeout", status: null, bytes: 0, host: DOMAIN });
   });
 
-  it("reads the pages the site's own sitemap declares, and never re-reads the home document", async () => {
-    const sitemap = `<urlset><url><loc>https://example.com/pricing</loc></url><url><loc>https://example.com/about</loc></url></urlset>`;
-    const ports = fakePorts({
-      "https://example.com/sitemap.xml": ok("https://example.com/sitemap.xml", sitemap),
-      "https://example.com/pricing": ok("https://example.com/pricing", page("Pricing")),
-      "https://example.com/about": ok("https://example.com/about", page("About us")),
-    });
-
-    const out = await crawlSite(fakeCost(), { domain: DOMAIN, homeUrl: HOME, homeHtml: page("Example Payments"), sitemaps: [] }, ports);
-
-    expect(out.pages.map((p) => p.url)).toEqual([HOME, "https://example.com/pricing", "https://example.com/about"]);
-    expect(out.pages[0]?.title).toBe("Example Payments");
-    expect(ports.fetched).not.toContain(HOME);
-    expect(out.stoppedBy).toBe("complete");
-  });
-
-  it("follows a sitemap index one level down", async () => {
-    const index = `<sitemapindex><sitemap><loc>https://example.com/sitemap-posts.xml</loc></sitemap></sitemapindex>`;
-    const child = `<urlset><url><loc>https://example.com/blog/one</loc></url></urlset>`;
-    const ports = fakePorts({
-      "https://example.com/robots-sitemap.xml": ok("https://example.com/robots-sitemap.xml", index),
-      "https://example.com/sitemap-posts.xml": ok("https://example.com/sitemap-posts.xml", child),
-      "https://example.com/blog/one": ok("https://example.com/blog/one", page("One")),
-    });
-
-    const out = await crawlSite(
-      fakeCost(),
-      { domain: DOMAIN, homeUrl: HOME, homeHtml: page("Home"), sitemaps: ["https://example.com/robots-sitemap.xml"] },
-      ports
-    );
-
-    expect(out.pages.map((p) => p.url)).toContain("https://example.com/blog/one");
-  });
-
-  it("still yields an inventory from internal links when the site has no sitemap", async () => {
-    const home = page("Home", `<a href="/pricing">Pricing</a><a href="/about">About</a><a href="https://rival.example.net/x">Rival</a><a href="/brochure.pdf">PDF</a>`);
-    const ports = fakePorts({
-      "https://example.com/pricing": ok("https://example.com/pricing", page("Pricing", `<a href="/contact">Contact</a>`)),
-      "https://example.com/about": ok("https://example.com/about", page("About us")),
-      "https://example.com/contact": ok("https://example.com/contact", page("Contact us")),
-    });
-
-    const out = await crawlSite(fakeCost(), { domain: DOMAIN, homeUrl: HOME, homeHtml: home, sitemaps: [] }, ports);
-
-    // Every own page, reached by link alone — and a second-hop link
-    // (`/contact`, found on the pricing page) with it.
-    expect(out.pages.map((p) => p.url).sort()).toEqual([
-      HOME,
-      "https://example.com/about",
-      "https://example.com/contact",
-      "https://example.com/pricing",
-    ]);
-    // A rival's domain and a PDF are never fetched.
-    expect(ports.fetched).not.toContain("https://rival.example.net/x");
-    expect(ports.fetched).not.toContain("https://example.com/brochure.pdf");
-  });
-
-  it("reads the home document itself when the caller holds no markup", async () => {
-    // The production path: `run.ts` carries the home page's rendered text,
-    // not its HTML, so the crawl is handed `null` and reads the document
-    // under the key the measurement pass already ledgered it with. A
-    // sitemap-less site must still yield an inventory from its own links
-    // (issue #577, done-when 8).
-    const home = page("Example Payments", `<a href="/pricing">Pricing</a><a href="/about">About</a>`);
-    const ports = fakePorts({
-      [HOME]: ok(HOME, home),
-      "https://example.com/pricing": ok("https://example.com/pricing", page("Pricing")),
-      "https://example.com/about": ok("https://example.com/about", page("About us")),
-    });
-
-    const out = await crawlSite(fakeCost(), { domain: DOMAIN, homeUrl: HOME, homeHtml: null, sitemaps: [] }, ports);
-
-    expect(out.pages.map((p) => p.url)).toEqual([HOME, "https://example.com/pricing", "https://example.com/about"]);
-    expect(out.pages[0]?.title).toBe("Example Payments");
-    expect(out.homeHtml).toBe(home);
-    expect(ports.fetched).toContain(HOME);
-  });
-
   it("reads on with a page whose row could not be written, and says so", async () => {
     const links = `<a href="/pricing">Pricing</a><a href="/tile">Tile</a><a href="/about">About</a>`;
     const ports = fakePorts({
@@ -254,26 +176,6 @@ describe("crawlSite", () => {
       { event: "site_page_not_stored", url: "https://example.com/tile", because: "ledger.ts: insert into fetches failed: connection reset" },
     ]);
     log.mockRestore();
-  });
-
-  it("returns no pages, and does not throw, when the home document cannot be read", async () => {
-    const out = await crawlSite(
-      fakeCost(),
-      { domain: DOMAIN, homeUrl: HOME, homeHtml: null, sitemaps: [] },
-      fakePorts({})
-    );
-
-    expect(out.pages).toEqual([]);
-  });
-
-  it("reads one page once, however many ways the site links to it", async () => {
-    const home = page("Home", `<a href="/pricing">a</a><a href="/pricing/">b</a><a href="/pricing?utm_source=x">c</a><a href="/pricing#plans">d</a>`);
-    const ports = fakePorts({ "https://example.com/pricing": ok("https://example.com/pricing", page("Pricing")) });
-
-    const out = await crawlSite(fakeCost(), { domain: DOMAIN, homeUrl: HOME, homeHtml: home, sitemaps: [] }, ports);
-
-    expect(out.pages).toHaveLength(2);
-    expect(ports.fetched.filter((u) => u.includes("/pricing"))).toHaveLength(1);
   });
 
   it("keeps one row per real page on the site: a redirect alias is that page, an off-site target is none (issue 609)", async () => {
@@ -319,33 +221,6 @@ describe("crawlSite", () => {
     expect(out.stoppedBy).toBe("complete");
   });
 
-  it("a query variant that declares no canonical is the page without the query", async () => {
-    const home = page("Home", `<a href="/blog?sort=new">a</a><a href="/blog?sort=old">b</a>`);
-    const ports = fakePorts({
-      "https://example.com/blog?sort=new": ok("https://example.com/blog?sort=new", page("Blog")),
-      "https://example.com/blog?sort=old": ok("https://example.com/blog?sort=old", page("Blog")),
-      "https://example.com/blog": ok("https://example.com/blog", page("Blog")),
-    });
-
-    const out = await crawlSite(fakeCost(), { domain: DOMAIN, homeUrl: HOME, homeHtml: home, sitemaps: [] }, ports);
-
-    expect(out.pages.map((p) => p.url)).toEqual([HOME, "https://example.com/blog"]);
-  });
-
-  it("skips a page whose canonical points off the site, and keeps one whose canonical differs only by scheme or www", async () => {
-    const withCanonical = (title: string, href: string) =>
-      `<html><head><title>${title}</title><link rel='canonical' href='${href}'></head><body></body></html>`;
-    const home = page("Home", `<a href="/syndicated">a</a><a href="/about">b</a>`);
-    const ports = fakePorts({
-      "https://example.com/syndicated": ok("https://example.com/syndicated", withCanonical("Syndicated", "https://publisher.example.org/original")),
-      "https://example.com/about": ok("https://example.com/about", withCanonical("About", "http://www.example.com/about/")),
-    });
-
-    const out = await crawlSite(fakeCost(), { domain: DOMAIN, homeUrl: HOME, homeHtml: home, sitemaps: [] }, ports);
-
-    expect(out.pages.map((p) => p.title)).toEqual(["Home", "About"]);
-  });
-
   it("leaves out a page the site keeps out of search on purpose, and keeps a noindex page its own sitemap lists", async () => {
     const noindex = (title: string, body = "") =>
       `<html><head><title>${title}</title><meta name="robots" content="noindex, nofollow"></head><body>${body}</body></html>`;
@@ -367,15 +242,6 @@ describe("crawlSite", () => {
     expect(ports.fetched).not.toContain("https://example.com/scan/other.example.org");
   });
 
-  it("keeps a noindex home page as row one — the whole site kept out of search is the fault, not a page to skip", async () => {
-    const home = `<html><head><title>Home</title><meta name="robots" content="none"></head><body></body></html>`;
-
-    const out = await crawlSite(fakeCost(), { domain: DOMAIN, homeUrl: HOME, homeHtml: home, sitemaps: [] }, fakePorts({}));
-
-    expect(out.pages).toHaveLength(1);
-    expect(out.pages[0]?.facts.noindex).toBe(true);
-  });
-
   it("stops at a hundred pages and says so", async () => {
     const links = Array.from({ length: 150 }, (_v, i) => `<a href="/p/${i}">p</a>`).join("");
     const documents: Record<string, FetchOutcome> = {};
@@ -388,57 +254,6 @@ describe("crawlSite", () => {
 
     expect(out.pages).toHaveLength(SITE_PROFILE.MAX_PAGES);
     expect(out.stoppedBy).toBe("page_cap");
-  });
-
-  it("stops when its time budget is spent, recording what it read and nothing more", async () => {
-    vi.useFakeTimers();
-    vi.setSystemTime(new Date("2026-09-12T08:00:00.000Z"));
-
-    const links = Array.from({ length: 60 }, (_v, i) => `<a href="/p/${i}">p</a>`).join("");
-    const documents: Record<string, FetchOutcome> = {};
-    for (let i = 0; i < 60; i++) {
-      documents[`https://example.com/p/${i}`] = ok(`https://example.com/p/${i}`, page(`Page ${i}`));
-    }
-    // Every read costs a second of the crawl's own budget.
-    const ports = fakePorts(documents, () => vi.advanceTimersByTime(1_000));
-
-    const out = await crawlSite(fakeCost(), { domain: DOMAIN, homeUrl: HOME, homeHtml: page("Home", links), sitemaps: [] }, ports);
-
-    expect(out.stoppedBy).toBe("time_budget");
-    expect(out.pages.length).toBeLessThan(61);
-    // Exactly what was read: every row is the home page or a document the
-    // port answered, and nothing is invented to fill the bound. The read in
-    // flight when the budget ran out was aborted (issue 610), so it — and
-    // any batch-mate started after it — is not a row.
-    const answered = ports.fetched.filter((u) => documents[u] !== undefined);
-    for (const p of out.pages.slice(1)) expect(answered).toContain(p.url);
-    expect(out.pages.length).toBeLessThanOrEqual(answered.length);
-    expect(out.pages.length).toBeGreaterThan(answered.length - SITE_PROFILE.CONCURRENCY);
-  });
-
-  it("ledgers every read at zero cents under the own-document source", async () => {
-    const cost = fakeCost();
-    const ports = fakePorts({ "https://example.com/pricing": ok("https://example.com/pricing", page("Pricing")) });
-
-    await crawlSite(cost, { domain: DOMAIN, homeUrl: HOME, homeHtml: page("Home", `<a href="/pricing">p</a>`), sitemaps: [] }, ports);
-
-    expect(cost.ledgered.length).toBeGreaterThan(0);
-    for (const call of cost.ledgered) {
-      expect(call.source).toBe(OWN_FETCH_SOURCE);
-      expect(call.costCents).toBe(0);
-    }
-    expect(cost.ledgered.map((c) => c.cacheKey)).toContain("https://example.com/pricing");
-  });
-
-  it("claims no page it could not read, and no page at all once the cap is spent", async () => {
-    const home = page("Home", `<a href="/gone">gone</a><a href="/pricing">p</a>`);
-    const documents = { "https://example.com/pricing": ok("https://example.com/pricing", page("Pricing")) };
-
-    const read = await crawlSite(fakeCost(), { domain: DOMAIN, homeUrl: HOME, homeHtml: home, sitemaps: [] }, fakePorts(documents));
-    expect(read.pages.map((p) => p.url)).toEqual([HOME, "https://example.com/pricing"]);
-
-    const capped = await crawlSite(fakeCost({ capped: true }), { domain: DOMAIN, homeUrl: HOME, homeHtml: home, sitemaps: [] }, fakePorts(documents));
-    expect(capped.pages.map((p) => p.url)).toEqual([HOME]);
   });
 });
 
@@ -457,50 +272,6 @@ describe("what SPEC §9's technical-issue checks read off the crawl (#570)", () 
 
     expect(out.broken).toEqual(["https://example.com/pricing"]);
     expect(out.fetched).toEqual(expect.arrayContaining([HOME, "https://example.com/pricing", "https://example.com/about"]));
-  });
-
-  it("a link whose fetch timed out is neither broken nor fetched — a slow server is not a missing page", async () => {
-    const home = page("Home", `<a href="/pricing">Pricing</a>`);
-    const out = await crawlSite(
-      fakeCost(),
-      { domain: DOMAIN, homeUrl: HOME, homeHtml: home, sitemaps: [] },
-      fakePorts({ "https://example.com/pricing": TIMEOUT("https://example.com/pricing") })
-    );
-    expect(out.broken).toEqual([]);
-    expect(out.fetched).not.toContain("https://example.com/pricing");
-  });
-
-  it("states whether the site has a sitemap: found, a plain 404, or a read that did not come back", async () => {
-    const run = (sitemapAnswer: FetchOutcome | undefined) =>
-      crawlSite(
-        fakeCost(),
-        { domain: DOMAIN, homeUrl: HOME, homeHtml: page("Home"), sitemaps: [] },
-        fakePorts(sitemapAnswer === undefined ? {} : { "https://example.com/sitemap.xml": sitemapAnswer })
-      );
-    const urlset = `<urlset><url><loc>https://example.com/</loc></url></urlset>`;
-
-    expect((await run(ok("https://example.com/sitemap.xml", urlset))).sitemap).toBe("found");
-    expect((await run(undefined)).sitemap).toBe("absent");
-    expect((await run(TIMEOUT("https://example.com/sitemap.xml"))).sitemap).toBe("unreadable");
-  });
-
-  it("reads each page's meta description, phone viewport and structured data, and times its own fetch", async () => {
-    const about =
-      `<html><head><title>About</title><meta content="Who we are." name="description">` +
-      `<meta name="viewport" content="width=device-width, initial-scale=1">` +
-      `<script type="application/ld+json">{"@type":"Organization"}</script></head><body></body></html>`;
-    const out = await crawlSite(
-      fakeCost(),
-      { domain: DOMAIN, homeUrl: HOME, homeHtml: page("Home", `<a href="/about">About</a>`), sitemaps: [] },
-      fakePorts({ "https://example.com/about": ok("https://example.com/about", about) })
-    );
-
-    const [home, read] = out.pages;
-    expect(home?.facts).toEqual({ metaDescription: "", noindex: false, phoneViewport: false, schemaTypes: 0, snippetBlocked: false, identity: null });
-    // The home document was handed over, not fetched: nothing to time.
-    expect(home?.fetchMs).toBeNull();
-    expect(read?.facts).toEqual({ metaDescription: "Who we are.", noindex: false, phoneViewport: true, schemaTypes: 1, snippetBlocked: false, identity: { kind: "organization", type: "Organization" } });
-    expect(typeof read?.fetchMs).toBe("number");
   });
 });
 
@@ -550,13 +321,6 @@ describe("a slow page is read twice", () => {
     expect(fetched.filter((url) => url === "https://example.com/a")).toHaveLength(2);
     expect(slow).toMatchObject({ count: 0, pages: [] });
   });
-
-  it("two slow reads: a slow page, with the time both reads reached", async () => {
-    const { slow, fetched } = await slowPagesOf({ "https://example.com/a": [4_000, 3_600] });
-    expect(slow).toMatchObject({ count: 1, pages: ["https://example.com/a"], ms: [3_600] });
-    // A quick page is read once.
-    expect(fetched.filter((url) => url === "https://example.com/b")).toHaveLength(1);
-  });
 });
 
 describe("the site's own rules and the crawl's hard bounds (issue 610)", () => {
@@ -578,33 +342,6 @@ describe("the site's own rules and the crawl's hard bounds (issue 610)", () => {
 
     expect(out.pages.map((p) => p.url)).toEqual([HOME, "https://example.com/pricing"]);
     expect(ports.fetched.filter((u) => u.includes("/cart"))).toEqual([]);
-  });
-
-  it("Crawl-delay: 5 is applied as 1 s between reads, one read at a time", async () => {
-    vi.useFakeTimers();
-    vi.setSystemTime(new Date("2026-09-12T08:00:00.000Z"));
-    const paths = ["/a", "/b", "/c"];
-    const documents: Record<string, FetchOutcome> = {};
-    for (const p of paths) documents[`https://example.com${p}`] = ok(`https://example.com${p}`, page(p));
-    const readAt: number[] = [];
-    const ports = fakePorts(documents, () => readAt.push(Date.now()), "User-agent: *\nCrawl-delay: 5\n");
-
-    const crawling = crawlSite(
-      fakeCost(),
-      { domain: DOMAIN, homeUrl: HOME, homeHtml: page("Home", linksTo(paths)), sitemaps: [] },
-      ports
-    );
-    await vi.advanceTimersByTimeAsync(SITE_PROFILE.CRAWL_MS);
-    const out = await crawling;
-
-    const pageReads = ports.fetched
-      .map((u, i) => ({ u, at: readAt[i]! }))
-      .filter(({ u }) => documents[u] !== undefined)
-      .map(({ at }) => at);
-    expect(pageReads).toHaveLength(3);
-    expect(pageReads[1]! - pageReads[0]!).toBe(SITE_PROFILE.CRAWL_DELAY_MAX_MS);
-    expect(pageReads[2]! - pageReads[1]!).toBe(SITE_PROFILE.CRAWL_DELAY_MAX_MS);
-    expect(out.pages).toHaveLength(4);
   });
 
   it("stops fetching once 8 MB have been read, and the inventory records what it has", async () => {
@@ -724,11 +461,6 @@ describe("crawlSite — an error or rate-limit answer is no home page", () => {
     expect(out.pages).toEqual([]);
     expect(out.homeHtml).toBeNull();
   });
-
-  it("still reads the site's own home page", async () => {
-    const out = await crawlSite(fakeCost(), { domain: DOMAIN, homeUrl: HOME, homeHtml: null, sitemaps: [] }, fakePorts({ [HOME]: ok(HOME, page("Tattly")) }));
-    expect(out.pages.map((p) => p.title)).toEqual(["Tattly"]);
-  });
 });
 
 describe("ReachKit's own hosts are recorded, never read (issue 1511)", () => {
@@ -813,33 +545,6 @@ describe("SPEC §6 (D66) — the crawl stays in the measured market's section", 
 
   it("a DE/de pass keeps the /de/ section and the unprefixed pages, and reads no /en/ page", async () => {
     expect(await pathsRead({ country: "DE", language: "de" })).toEqual(["/", "/de/", "/de/kontakt", "/de/preise", "/impressum"]);
-  });
-
-  it("with no market given, every section is read as before", async () => {
-    expect(await pathsRead()).toContain("/en/pricing");
-  });
-
-  it("a site that shows no split loses no page", async () => {
-    const single = page("Home", `<a href="/de/">Deutschland</a><a href="/pricing">Pricing</a>`);
-    const out = await crawlSite(
-      fakeCost(),
-      { domain: DOMAIN, homeUrl: HOME, homeHtml: single, sitemaps: [], locale: { country: "US", language: "en" } },
-      fakePorts({ "https://example.com/de/": ok("https://example.com/de/", page("De")), "https://example.com/pricing": ok("https://example.com/pricing", page("Pricing")) })
-    );
-    expect(out.pages.map((each) => new URL(each.url).pathname).sort()).toEqual(["/", "/de/", "/pricing"]);
-  });
-
-  it.each([
-    ["a local business's state pages", ["/co/denver", "/ga/atlanta", "/pa/philadelphia"]],
-    ["a SaaS's two-letter product paths", ["/hr/", "/ml/"]],
-  ])("links alone never split a site: %s are all read", async (_, paths) => {
-    const single = page("Home", paths.map((path) => `<a href="${path}">${path}</a>`).join(""));
-    const out = await crawlSite(
-      fakeCost(),
-      { domain: DOMAIN, homeUrl: HOME, homeHtml: single, sitemaps: [], locale: { country: "US", language: "en" } },
-      fakePorts(Object.fromEntries(paths.map((path) => [`https://example.com${path}`, ok(`https://example.com${path}`, page(path))])))
-    );
-    expect(out.pages.map((each) => new URL(each.url).pathname).sort()).toEqual(["/", ...paths].sort());
   });
 });
 

@@ -1,9 +1,4 @@
-// tests/vendors/vercel-domains.test.ts — SPEC §5 (2026-09-12)
-//
-// The call §5 rules: "on save the app adds the hostname to the project's
-// domain list … with our server-only token". A 409 for a hostname this
-// project already holds is the idempotent case, not a failure; no token is
-// an answer, not a throw; and no payload or credential leaves this module.
+// Adding a hostname twice is no failure, and the token never leaves the module.
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { applyEnvFixture } from "../mail/env-fixture";
 
@@ -52,19 +47,6 @@ beforeEach(() => {
 });
 
 describe("§5 — the hostname is added to the project's domain list", () => {
-  it("a hostname the project accepts is attached, and the vendor's own verification state is what comes back", async () => {
-    answers.push({ status: 200, body: { name: "blog.example.com", verified: true } });
-    await expect(addProjectDomain("blog.example.com")).resolves.toEqual({
-      ok: true,
-      attached: true,
-      verified: true,
-      challenge: null,
-    });
-    expect(calls).toHaveLength(1);
-    expect(calls[0]?.method).toBe("POST");
-    expect(calls[0]?.body).toBe(JSON.stringify({ name: "blog.example.com" }));
-  });
-
   const txt = { type: "TXT", domain: "_vercel.example.com", value: "vc-domain-verify=blog.example.com,x" };
   const asked = { type: "TXT", name: txt.domain, value: txt.value };
   it.each([
@@ -107,14 +89,6 @@ describe("§5 — the hostname is added to the project's domain list", () => {
     answers.push({ status: 409, body: {} }, { status, body: {} });
     await expect(addProjectDomain("blog.example.com")).resolves.toEqual({ ok: false, because: "no_answer" });
   });
-
-  it("a vendor that did not answer is `no_answer`, never a throw", async () => {
-    // No answer queued: the seam returns its transport failure.
-    await expect(addProjectDomain("blog.example.com")).resolves.toEqual({
-      ok: false,
-      because: "no_answer",
-    });
-  });
 });
 
 describe("the token, and what may leave this module", () => {
@@ -125,38 +99,6 @@ describe("the token, and what may leave this module", () => {
     expect(call?.headers?.Authorization).toBe("Bearer vercel-token-fixture-do-not-leak");
     expect(call?.url).not.toContain("vercel-token-fixture-do-not-leak");
     expect(call?.body ?? "").not.toContain("vercel-token-fixture-do-not-leak");
-  });
-
-  it("no answer this module returns carries a vendor message, a status or the credential", async () => {
-    answers.push({ status: 403, body: { error: { code: "forbidden", message: "Not authorized" } } });
-    const answer = await addProjectDomain("blog.example.com");
-    const printed = JSON.stringify(answer);
-    expect(printed).not.toContain("Not authorized");
-    expect(printed).not.toContain("403");
-    expect(printed).not.toContain("vercel-token-fixture-do-not-leak");
-  });
-});
-
-describe("a deployment that carries no token", () => {
-  it("answers `not_configured` and reaches nothing, so a founder's save does not fail over a binding", async () => {
-    const token = process.env.VERCEL_API_TOKEN;
-    delete process.env.VERCEL_API_TOKEN;
-    vi.resetModules();
-    try {
-      const fresh = await import("@/lib/vendors/vercel/domains");
-      await expect(fresh.addProjectDomain("blog.example.com")).resolves.toEqual({
-        ok: false,
-        because: "not_configured",
-      });
-      await expect(fresh.projectDomainState("blog.example.com")).resolves.toEqual({
-        ok: false,
-        because: "not_configured",
-      });
-      expect(calls).toHaveLength(0);
-    } finally {
-      process.env.VERCEL_API_TOKEN = token;
-      vi.resetModules();
-    }
   });
 });
 

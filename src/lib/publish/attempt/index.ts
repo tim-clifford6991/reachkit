@@ -84,7 +84,7 @@ export async function publish(a: PublishArgs): Promise<PublishResult> {
   const slug = rendered.updateOf === undefined ? await freeSlug(rendered.slug, { draftId: a.draftId, siteId: claimed.siteId }) : rendered.slug;
   if (slug === null) return failWith(a, claimed.publicationId, claimed.attemptNo, "network", at);
   // SPEC §7: every link is asked once, and the page that goes out links none that is gone.
-  const page = await withLiveLinks({ ...rendered, slug }, { draftId: a.draftId, siteId: claimed.siteId }, at, a.askAddress);
+  const page = await withLiveLinks({ ...rendered, slug }, a.draftId, at, a.askAddress);
 
   // Bounded, as a slow read would hold the claim open. A throw or a slow read says nothing about the address: retryable.
   const address = await withinDeliveryBound(addressFor(page, a.draftId)).catch(() => ({ refused: "timeout" as const }));
@@ -140,18 +140,14 @@ async function freeSlug(slug: string, a: { draftId: string; siteId: string }): P
   return free;
 }
 
-/** The page as it goes out: links asked, gone ones removed, and `drafts.meta.linkCheck` written beside the delivered
+/** The page as it goes out: links asked, gone ones unwrapped, and `drafts.meta.linkCheck` written beside the delivered
  *  body, which the hosted page and the draft screen read. Never a reason not to publish. */
-async function withLiveLinks(page: RenderedPage, { draftId, siteId }: { draftId: string; siteId: string }, at: Date, ask?: AskAddress): Promise<RenderedPage> {
+async function withLiveLinks(page: RenderedPage, draftId: string, at: Date, ask?: AskAddress): Promise<RenderedPage> {
   if (page.bodyMd.trim() === "") return page;
   try {
-    const site = await dbAdmin().from("sites").select("domain").eq("id", siteId).single();
-    const domain = site.data?.domain;
-    if (typeof domain !== "string" || domain === "") return page;
-
-    const checked = await checkPageLinks({ markdown: page.bodyMd, domain, at, ...(ask === undefined ? {} : { ask }) });
+    const checked = await checkPageLinks({ markdown: page.bodyMd, at, ...(ask === undefined ? {} : { ask }) });
     if (checked.record.links.length === 0) return page;
-    // A removed link takes its sentence's source with it, so the sources are matched again for the body that goes out.
+    // An unwrapped link leaves its sentence unlinked, so the sources are matched again for the body that goes out.
     const meta = withCitations({ body_md: checked.markdown, meta: { ...page.meta, linkCheck: checked.record } }).meta;
     const changed = checked.markdown !== page.bodyMd;
     const written = await dbAdmin()
@@ -163,7 +159,7 @@ async function withLiveLinks(page: RenderedPage, { draftId, siteId }: { draftId:
         JSON.stringify({
           event: "publish_links_removed",
           draftId,
-          removed: checked.record.removed.map((link) => ({ url: link.url, kind: link.kind })),
+          removed: checked.record.removed.map((link) => link.url),
         })
       );
     }

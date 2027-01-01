@@ -90,7 +90,7 @@ const DB = [
   /^src\/(lib\/scan\/deep\/(progress|notice)|app\/\(account\)\/app\/_shell\/(first-page-actions|onboarding))\.ts$/,
   /^src\/lib\/scan\/(admission|report|report-cache)\.ts$/,
   /^src\/lib\/scan\/(challenged|page-facts)\.ts$/,
-  /^src\/lib\/publish\/attempt\/(unpublish|window)\.ts$/,
+  /^src\/lib\/publish\/(attempt\/(unpublish|window)|settings\/(index|save))\.ts$/,
   /^src\/lib\/limits\//,
   /^src\/lib\/scan\/weekly\/(index|access|store|market-changes)\.ts$/,
   /^src\/lib\/generate\/test-draft\.ts$/,

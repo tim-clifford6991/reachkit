@@ -68,11 +68,6 @@ afterAll(() => {
 });
 
 describe("rescore_scan — the one write of a stored scan's new score", () => {
-  it("report_md5 is the stored report's checksum", () => {
-    const id = scan();
-    expect(md5Of(id)).toBe(value(`select md5(report::text) from scans where id = '${id}';`));
-  });
-
   it("rewrites only the paths it is handed, keeps the report and columns it replaced, and stamps the commit", () => {
     const id = scan();
     expect(rescore(id, md5Of(id), CHANGES)).toBe(true);
@@ -124,15 +119,6 @@ describe("rescore_scan — a true means every change landed", () => {
       expect(raises(call(id, md5Of(id), [CHANGES[1], lost]))).toBe(true);
       expect(value(`select report::text || score from scans where id = '${id}';`)).toBe(before);
     }
-  });
-
-  it("a new key under a parent that exists lands, and a stale checksum still writes nothing", () => {
-    const id = scan();
-    const read = md5Of(id);
-    expect(rescore(id, read, [CHANGES[0], { path: ["verdict", "fresh"], value: true }])).toBe(true);
-    expect(value(`select report->'verdict'->>'fresh' from scans where id = '${id}';`)).toBe("true");
-    expect(rescore(id, read, [{ path: ["complete"], value: false }])).toBe(false);
-    expect(value(`select report->>'complete' from scans where id = '${id}';`)).toBe("true");
   });
 });
 

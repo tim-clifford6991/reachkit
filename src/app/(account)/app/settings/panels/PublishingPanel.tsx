@@ -11,7 +11,7 @@ import { fill } from "@/lib/presentation/copy/fill";
 import { VETO } from "@/lib/config/constants";
 import { isBareName } from "@/lib/market/homepage";
 import { addressSecuring, asksForPress, recordAdded } from "@/lib/publish/destinations/view";
-import { isWholeDays, vetoDaysFromHours, vetoHoursFromDays } from "@/lib/publish/settings/veto";
+import { vetoDaysFromHours, vetoHoursFromDays } from "@/lib/publish/settings/veto";
 import { CheckConnection } from "../../../_destination/CheckConnection";
 import { CnameRecord, SendSteps } from "../../../_destination/CnameRecord";
 import { SettingLine } from "./SettingRow";
@@ -30,9 +30,8 @@ import { DESTINATION_HREF } from "../../_shell/destinations";
 import { LOCALE } from "@/lib/presentation/format";
 import type { PublishingWords, VetoWords } from "../words";
 
-/** The window as a written line. A stored window that is not whole days renders as the hours it is, never "1.5 days". */
+/** The window as a written line, in whole days. */
 export function vetoWindowLabel(hours: number, w: VetoWords): string {
-  if (!isWholeDays(hours)) return `${hours}h`;
   const days = vetoDaysFromHours(hours);
   return fill(w[days === 1 ? "settings.publishing.veto.one-day" : "settings.publishing.veto.days"], { days: String(days) });
 }
@@ -79,7 +78,7 @@ function ZoneSelect(p: { current: string; words: PublishingWords }): React.JSX.E
 function WindowStepper(p: { hours: number; words: PublishingWords }): React.JSX.Element {
   const w = p.words;
   const [days, setDays] = useState(vetoDaysFromHours(p.hours));
-  const hours = days === vetoDaysFromHours(p.hours) ? p.hours : vetoHoursFromDays(days);
+  const hours = vetoHoursFromDays(days);
   const press = "btn btn-outline btn-square border-base-300 text-primary size-11";
   return (
     <div className="flex items-center gap-3">
