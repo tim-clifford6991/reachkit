@@ -202,7 +202,8 @@ async function replayOf(
   const read = account === null ? null : await accountStore().siteForAccount(account.id);
   // A delivery that stopped or failed before the site was written writes it here.
   const site = account !== null && read?.ok === true && read.siteId === null ? await insertSiteOf(account.id, await boughtBy(facts), facts, mode) : { siteId: read?.ok === true ? read.siteId : null, retry: false };
-  const marked = await markedForHomepage(site.siteId, facts);
+  // A late replay finds a site that may have its own website by now, which is never turned into a homepage.
+  const marked = (read?.ok === true && read.domain !== null) || (await markedForHomepage(site.siteId, facts));
   logProvision({ sessionId, outcome: "replay" });
   return {
     userId: account?.id ?? null,

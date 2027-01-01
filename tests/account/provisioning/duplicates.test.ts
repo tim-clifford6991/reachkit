@@ -270,6 +270,10 @@ describe("the checkout we open for a business with no website marks its site, so
     db.singles.set("sites", { market: { homepage: { kind: "cafe" } } });
     await provisionFromPayment("cs_site");
     await provisionFromPayment("cs_one");
+    // A late replay, once the site has a website of its own.
+    db.singles.set("sites", { market: null });
+    accounts.sites = accounts.sites.map((site) => ({ ...site, domain: "cafe.example" }));
+    expect(await provisionFromPayment("cs_site")).toMatchObject({ duplicate: "replay", retry: false });
     expect(marks()).toHaveLength(1);
   });
 });
